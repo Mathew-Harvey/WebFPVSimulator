@@ -77710,3 +77710,29 @@ The owner, 2026-11-28 23:08Z: "Push to steam main and design promotional materia
 ### The owner's word, 2026-11-29 11:33Z
 
 On the card "Put the languages on web main too, so Steam can pull them?" the owner picked "Yes, web main then Steam" ("PR 290 goes to web main (the web game looks and plays the same, still English only), then the Steam build pulls it."). That and his "Push to steam main" of 2026-11-28 23:08Z are what this push to main rests on. Latency as stated in PR 290: none in the browser edition (no catalogue fetched, no observer callback in flight); in the Steam edition with a language on, one observer callback in ten seconds of race flight. The browser promotion (local branch, landing PR 36) is not part of it and waits for the Steam update.
+## 2026-11-29: the Steam edition's languages, advertised in the browser game (draft, after the Steam update)
+
+The owner, 2026-11-28 23:08Z: "Push to steam main and design promotional material for the landing page and in game , tastefully". This is the in game half. The languages are in the Steam build only (his word of the same morning), so the promotion is in the browser edition only and says nothing in the Steam one.
+
+### What changed
+
+- The title's Get it on Steam sticker speaks to the one pilot it is true for. A browser whose first language is one the Steam edition has (the Steam build's own `chooseLanguage`, so English first means English) shows the sticker in that language: 日本語版, 中文版, 한국어판, हिन्दी में, En español, Em português, Auf Deutsch, En français, На русском (`STEAM_SPEAKS` in `src/share/patreon.js`). Upright, not italic, because a synthesised italic breaks CJK and Devanagari. Each label is no wider than Get it on Steam, measured at 320, 360 and 390 px, so the masthead row is never wider than it was. Same address, same placement tag, same press.
+- The Browser or Steam page gains one ruled strip under its six panels, "In your language": the nine names in their own scripts and system fonts, the visitor's own one inked, and one line ("English and nine more. It starts in the language Steam is set to, and Settings changes it."). It is not a seventh panel, so the grid keeps its three by two. Its own store button stays Get it on Steam.
+- `scripts/steam-check.js` (`npm run check:steam`) holds it: the strip lists the nine for an English browser with none inked; a browser that reads Japanese first gets 日本語版 marked `lang=ja`, the same store address, 日本語 inked on the page and the page's button in English; one that reads English then Japanese keeps Get it on Steam. On the base the strip and the Japanese sticker are absent, so those checks fail there.
+
+### Latency
+
+None in flight. The sticker's words are chosen once when the title is built (one pass over `navigator.languages`); the strip is built when the page is opened from the menus. No catalogue is fetched in the browser edition, no font is downloaded, and no module joins the boot (`node scripts/gen-preload.js` wrote the same `src/fresh.js`).
+
+### Checked this turn
+
+- `npm run check:steam`: all pass, 28 checks, including the five new ones. The pictures were looked at: the title in Japanese and Portuguese at 1280 by 720, Portuguese at 390 by 844, and the page in Hindi at 1280 by 800 and English at 390 by 780.
+
+### What went wrong
+
+- The first labels were whole sentences ("Em português no Steam"), 30 to 50 px wider than Get it on Steam, which already runs past a 320 px phone's edge (on main as well). Cut to "in that language" beside Steam's mark.
+- At first the page's own store button also turned native, because it carries the title's placement tag. Now only the masthead's sticker does.
+
+### When it ships
+
+After the Steam build that speaks these languages is live: sim PR 290 on main, then the owner's Update Steam. Until then it would advertise something the Steam build does not do yet. The front door's half is landing PR 36, which waits for the same reason.

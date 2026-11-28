@@ -12,7 +12,8 @@
  * saves go to Steam Cloud, it has the PC to itself and can run with vsync
  * off, it hosts race nights on a LAN, it has an Ultra preset and a music
  * player, it flies in the same rooms as the browser, and it asks for
- * nothing after a flight. Achievements and the Steam times tables are a
+ * nothing after a flight, and it is in nine languages besides English
+ * (src/i18n/, in the Steam build only). Achievements and the Steam times tables are a
  * later patch (the owner, 2026-11-28) and are not named here until they
  * are live. And it says, first, that everything a pilot can fly stays free
  * in the browser, because that is true and it is why they are here.
@@ -42,7 +43,8 @@
  */
 
 import { wishlistAllowed } from '../steam/edition.js';
-import { wishlistAnchor } from './patreon.js';
+import { browserSteamLanguage, wishlistAnchor } from './patreon.js';
+import { LANGUAGES } from '../i18n/i18n.js';
 
 /* The panels, in the order they are read. A heading a pilot can take in at
  * a glance, then one plain sentence. */
@@ -54,6 +56,12 @@ export const STEAM_PANELS = [
   ['Ultra graphics', 'A preset for a strong gaming PC, and a music player to pick the songs you fly to.'],
   ['Same rooms', 'Steam pilots and browser pilots fly together. Nobody is left behind.'],
 ];
+
+/* The strip under the panels (the owner, 2026-11-28: the languages are the
+ * Steam edition's calling card). The names are LANGUAGES' own, in their
+ * own scripts, so the strip is legible to exactly the people it is for. */
+export const STEAM_LANGS_HEAD = 'In your language';
+export const STEAM_LANGS_WORDS = 'English and nine more. It starts in the language Steam is set to, and Settings changes it.';
 
 export const STEAM_PAGE_TITLE = 'Browser or Steam?';
 export const STEAM_PAGE_DECK = 'Everything you can fly is free in your browser, and it stays free. The Steam edition is the same game, made to own.';
@@ -141,6 +149,24 @@ export function openSteamPage(from = 'about') {
     grid.append(panel);
   });
 
+  /* The languages, as one strip under the panels: each name in its own
+   * script and its own system font, the visitor's own one inked. */
+  const langs = el('div', 'steam-page-langs');
+  const names = el('ul', 'steam-page-langs-list');
+  const yours = browserSteamLanguage();
+  for (const l of LANGUAGES) {
+    if (l.code === 'en') {
+      continue;
+    }
+    const li = el('li', l.code === yours ? 'is-yours' : '', l.name);
+    li.lang = l.tag;
+    if (l.font) {
+      li.style.fontFamily = `var(--ui-font), ${l.font}`;
+    }
+    names.append(li);
+  }
+  langs.append(el('h3', 'steam-page-name', STEAM_LANGS_HEAD), names, el('p', 'steam-page-words', STEAM_LANGS_WORDS));
+
   const foot = el('div', 'steam-page-foot');
   const buy = wishlistAnchor(from, 'steam-page-buy');
   const stay = el('button', 'steam-page-stay', 'Keep flying free');
@@ -148,7 +174,7 @@ export function openSteamPage(from = 'about') {
   stay.addEventListener('click', closeSteamPage);
   foot.append(el('p', 'steam-page-note', STEAM_PAGE_FOOT), buy, stay);
 
-  sheet.append(close, head, shots, grid, foot);
+  sheet.append(close, head, shots, grid, langs, foot);
   page.append(sheet);
   /* A press on the dark round the sheet closes it, as it does a dialog. */
   page.addEventListener('click', (e) => {

@@ -17,6 +17,9 @@
  *     tagged with the button that opened it;
  *   - while it is up a menu key does not reach the menu behind it, Escape
  *     closes it, and a pad's Back closes it;
+ *   - the nine languages are listed under the panels, and a browser that
+ *     reads one of them first sees the title's sticker in that language
+ *     and that name inked on the page (the owner's ask of 2026-11-28);
  *   - a press on its store link sends one steam_click, sim-title;
  *   - the About room's row opens the same page, tagged about;
  *   - in the Steam edition there is no sticker, no row, and the page will
@@ -52,8 +55,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SHOTS = (process.argv.find((a) => a.startsWith('--shots=')) || '').slice(8);
 
-async function open(url, width, height) {
-  const page = await openPage({ root: ROOT, width, height, url });
+async function open(url, width, height, langs = null) {
+  /* `langs` is what the browser says it reads, navigator.languages, set
+   * before the app's first line, the way a Japanese Windows sets it. */
+  const seed = langs ? [`Object.defineProperty(navigator, 'languages', { get: () => ${JSON.stringify(langs)} });
+    Object.defineProperty(navigator, 'language', { get: () => ${JSON.stringify(langs[0])} });`] : [];
+  const page = await openPage({ root: ROOT, width, height, url, seed });
   const { cdp, sessionId } = page;
   const ev = async (expr) => {
     const r = await cdp.send('Runtime.evaluate', {
@@ -81,13 +88,19 @@ async function open(url, width, height) {
 const FETCHED = `return performance.getEntriesByType('resource').map((e) => e.name)
   .filter((n) => /steampage[.]js|assets[/]steam[/]/.test(n)).length;`;
 
+/* The strip's names, as LANGUAGES writes them, in its order. */
+const NINE = '简体中文 日本語 한국어 हिन्दी Español Português (Brasil) Deutsch Français Русский';
+
 const PAGE = `
   const p = document.querySelector('.steam-page');
   if (!p) { return null; }
   const buy = p.querySelector('a.steam-page-buy');
   return {
     title: p.querySelector('.steam-page-title').textContent,
-    panels: [...p.querySelectorAll('.steam-page-name')].map((n) => n.textContent),
+    panels: [...p.querySelectorAll('.steam-page-grid .steam-page-name')].map((n) => n.textContent),
+    langs: [...p.querySelectorAll('.steam-page-langs-list li')].map((n) => n.textContent),
+    yours: [...p.querySelectorAll('.steam-page-langs-list li.is-yours')].map((n) => n.textContent),
+    buyWords: buy ? buy.textContent : '',
     shots: p.querySelectorAll('img.steam-page-shot').length,
     href: buy ? buy.href : '',
     words: p.textContent,
@@ -129,6 +142,8 @@ async function main() {
       'a press on it opens the page and leaves for nowhere', p ? p.title : 'no page');
     check(Boolean(p) && p.title === 'Browser or Steam?' && p.panels.length === 6, 'the page has its title and six panels', p ? p.panels.join(', ') : '');
     check(Boolean(p) && p.shots === 2 && (await ev(FETCHED)) >= 3, 'and its two pictures, asked for now', '');
+    check(Boolean(p) && p.langs.join(' ') === NINE && p.yours.length === 0,
+      'and the nine languages under the panels, none inked for an English browser', p ? p.langs.join(' ') : '');
     check(Boolean(p) && p.href === 'https://store.steampowered.com/app/4944190/webFPV/?utm_source=sim&utm_campaign=title',
       'its store link is tagged with the button that opened it', p ? p.href : '');
     check(Boolean(p) && p.focus && p.fits, 'the store link has the focus and the sheet fits the window', '');
@@ -183,6 +198,34 @@ async function main() {
     await ev('window.__ui.back(); return 1;');
     const uncaught = web.page.errors.filter((e) => e.startsWith('uncaught:'));
     check(uncaught.length === 0, 'nothing threw', uncaught.slice(0, 2).join(' | '));
+    await web.page.close();
+    web = null;
+
+    /* A browser that reads Japanese first: the title's sticker says so in
+     * Japanese and nothing else about it changes; the page inks its name
+     * and keeps its own store button in English. Then one that reads
+     * English first and Japanese second, which stays as it was. */
+    console.log('  the browser edition, in a browser that reads Japanese');
+    web = await open('/index.html', 1280, 800, ['ja-JP', 'ja']);
+    const ja = await web.ev(`const a = document.querySelector('.brand-chips a.steam-wishlist');
+      const w = a && a.querySelector('.steam-wishlist-word');
+      return a ? { words: a.textContent, lang: w.lang, href: a.href, wide: a.getBoundingClientRect().width } : null;`);
+    check(Boolean(ja) && ja.words === '日本語版' && ja.lang === 'ja', 'the title sticker says 日本語版, marked as Japanese', ja ? `${ja.words} ${ja.lang}` : 'none');
+    check(Boolean(ja) && ja.href === 'https://store.steampowered.com/app/4944190/webFPV/?utm_source=sim&utm_campaign=title',
+      'and still leads to the same store page, tagged title', ja ? ja.href : '');
+    await web.ev("document.querySelector('.brand-chips a.steam-wishlist').click(); return 1;");
+    await web.page.until("Boolean(document.querySelector('.steam-page'))", 10000).catch(() => {});
+    await sleep(600);
+    const jp = await web.ev(PAGE);
+    check(Boolean(jp) && jp.langs.join(' ') === NINE && jp.yours.join(' ') === '日本語',
+      'the page inks 日本語 among the nine', jp ? jp.yours.join(' ') : 'no page');
+    check(Boolean(jp) && jp.buyWords === 'Get it on Steam', 'and its own store button still says Get it on Steam', jp ? jp.buyWords : '');
+    await web.shot('steam-page-ja-1280');
+    await web.page.close();
+    web = null;
+    web = await open('/index.html', 1280, 800, ['en-AU', 'ja']);
+    const enja = await web.ev("const a = document.querySelector('.brand-chips a.steam-wishlist'); return a ? a.textContent : '';");
+    check(enja === 'Get it on Steam', 'a browser that reads English first keeps Get it on Steam', enja);
     await web.page.close();
     web = null;
 

@@ -32,6 +32,7 @@
 
 import { counting, eventsUrl } from './stats.js';
 import { wishlistAllowed } from '../steam/edition.js';
+import { chooseLanguage, LANGUAGES } from '../i18n/i18n.js';
 
 /* The public page. Same address in the landing config and the board app. */
 export const PATREON_URL = 'https://www.patreon.com/cw/webfpv/membership';
@@ -65,6 +66,46 @@ export const STEAM_PAGE_NOTE = 'WebFPV is out on Steam. See what the Steam editi
 /* The button's words, one place for all of them. No price: a sale or a
  * regional price must never make a button wrong. */
 export const STEAM_LABEL = 'Get it on Steam';
+
+/*
+ * THE STEAM EDITION SPEAKS YOUR LANGUAGE. The owner, 2026-11-28: languages
+ * go in the Steam build only, "we can advertise that steam has regional
+ * dilect as a calling card to get people over to steam", and then "design
+ * promotional material for the landing page and in game, tastefully".
+ *
+ * So the title's sticker says it to the one pilot it is true for, in their
+ * own words: a browser whose first language is one the Steam edition has
+ * (chooseLanguage, the rule the Steam build itself starts by) gets the line
+ * below in place of Get it on Steam, and every other browser sees the
+ * sticker as it was. No new button, no new line on the page, no catalogue:
+ * nine short sentences, written here, chosen once when the title is built.
+ * What each one says is only "in that language", beside Steam's own mark,
+ * and no longer than Get it on Steam, so the sticker never outgrows the
+ * row it was fitted to on a phone.
+ */
+export const STEAM_SPEAKS = Object.freeze({
+  'zh-Hans': '中文版',
+  ja: '日本語版',
+  ko: '한국어판',
+  hi: 'हिन्दी में',
+  es: 'En español',
+  'pt-BR': 'Em português',
+  de: 'Auf Deutsch',
+  fr: 'En français',
+  ru: 'На русском',
+});
+
+/* The language this browser asks for first, when the Steam edition has it
+ * and it is not English; otherwise null. */
+export function browserSteamLanguage() {
+  try {
+    const nav = window.navigator || {};
+    const code = chooseLanguage(null, nav.languages || [nav.language], '');
+    return STEAM_SPEAKS[code] ? code : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 /* Where a Steam link stands, as the board counts it: STEAM_PLACES in its
  * src/validate.js is a closed list and a word not on it is refused, so a
@@ -284,6 +325,21 @@ export function wishlistAnchor(placement = 'title', extra = '', onPress = null) 
   const word = document.createElement('span');
   word.className = 'steam-wishlist-word';
   word.textContent = STEAM_LABEL;
+  /* The title's own sticker (no extra class: the Browser or Steam page's
+   * button carries the title's placement too, and stays in English), in
+   * the pilot's own language where Steam has it. */
+  const speak = placement === 'title' && !extra ? browserSteamLanguage() : null;
+  if (speak) {
+    const lang = LANGUAGES.find((l) => l.code === speak);
+    word.textContent = STEAM_SPEAKS[speak];
+    word.lang = lang.tag;
+    word.classList.add('is-native');
+    if (lang.font) {
+      word.style.fontFamily = `var(--ui-font), ${lang.font}`;
+    }
+    a.title = `${STEAM_SPEAKS[speak]}. ${note}`;
+    a.setAttribute('aria-label', a.title);
+  }
   a.append(markSvg(STEAM_MARK, '#ffffff'), word);
   a.addEventListener('click', (event) => {
     if (typeof onPress === 'function') {

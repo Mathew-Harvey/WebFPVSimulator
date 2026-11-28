@@ -3812,6 +3812,11 @@
         box-shadow: 0 0 0 2px #66c0f4, 5px 5px 0 2px var(--ink-line);
       }
       a.steam-wishlist:focus-visible { outline: none; }
+      /* The title's sticker in the pilot's own language (STEAM_SPEAKS in
+         src/share/patreon.js): upright, because a synthesised italic breaks
+         a CJK or Devanagari glyph, and the plate's lean already says it. */
+      a.steam-wishlist .steam-wishlist-word.is-native { font-style: normal; letter-spacing: 0.03em; }
+      a.steam-wishlist .steam-wishlist-word.is-native:is(:lang(zh), :lang(ja), :lang(ko), :lang(hi)) { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; }
       /*
        * BROWSER OR STEAM?, the page a Steam button in the menus opens
        * (src/share/steampage.js). One magazine page laid over the menu: a
@@ -3876,6 +3881,24 @@
       .steam-page-no { font: 800 10px/1 var(--mono-font, monospace); letter-spacing: 0.12em; color: rgba(11, 17, 22, 0.5); }
       .steam-page-name { margin: 5px 0 0; font: italic 900 15px/1.1 var(--ui-font); letter-spacing: 0.02em; text-transform: uppercase; }
       .steam-page-words { margin: 5px 0 0; font: 600 12.5px/1.4 var(--ui-font); text-wrap: pretty; }
+      /* The languages strip: one ruled band under the panels, the names in
+         their own scripts as plain ink, the visitor's own one on an ink chip.
+         Not a seventh panel, so the grid keeps its three by two. */
+      .steam-page-langs {
+        margin-top: 14px; padding: 9px 0 0;
+        border-top: 2.5px solid var(--ink-line);
+      }
+      .steam-page-langs .steam-page-name { margin: 0; }
+      .steam-page-langs-list {
+        display: flex; flex-wrap: wrap; gap: 4px 6px;
+        margin: 7px 0 0; padding: 0; list-style: none;
+      }
+      .steam-page-langs-list li {
+        padding: 2px 7px 3px;
+        font: 700 14px/1.25 var(--ui-font);
+        border: 1.5px solid rgba(11, 17, 22, 0.28);
+      }
+      .steam-page-langs-list li.is-yours { background: var(--ink-line); color: #fffaf0; border-color: var(--ink-line); }
       .steam-page-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 20px; }
       .steam-page-note { flex: 1 1 240px; margin: 0; font: 700 13px/1.4 var(--ui-font); }
       a.steam-wishlist.steam-page-buy {

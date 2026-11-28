@@ -77564,7 +77564,7 @@ The owner, 12:53Z, on the card "Run the nine translations in parallel to finish 
 
 ### What changed
 
-- **The lookup is by id, and English stays in the code.** `src/i18n/i18n.js` hashes the English a maker wrote (FNV-1a of the string with its white space folded) and looks that up in the picked language's catalogue. `scripts/i18n/source.json` is the English by id, 5157 strings; `src/i18n/lang/<code>.js` is one catalogue per language; `src/i18n/patterns.js` lists the 587 strings with a hole for a word or a name. A string is tried whole, then with its numbers out ("Gate 3 of 18" is "Gate {0} of {1}"), then through a pattern whose holes are looked up in turn, then as a label read as a sentence or with the colon of its value, then joined by a separator, sentence by sentence, and line by line.
+- **The lookup is by id, and English stays in the code.** `src/i18n/i18n.js` hashes the English a maker wrote (FNV-1a of the string with its white space folded) and looks that up in the picked language's catalogue. `scripts/i18n/source.json` is the English by id, 5187 strings; `src/i18n/lang/<code>.js` is one catalogue per language; `src/i18n/patterns.js` lists the 594 strings with a hole for a word or a name. A string is tried whole, then with its numbers out ("Gate 3 of 18" is "Gate {0} of {1}"), then through a pattern whose holes are looked up in turn, then as a label read as a sentence or with the colon of its value, then joined by a separator, sentence by sentence, and line by line.
 - **The page is read, not rewritten.** `watchPage` translates what a menu prints with a MutationObserver, so the thousands of inline strings were not touched. `trf(template, ...parts)` is for the few makers that build a sentence from parts (the trick list, the career's place line, the locked chapter line).
 - **In the air the writers say their own words.** `flightText(true)` leaves the observer on added nodes only. The HUD (`setOsd`, the banner, the announcer, the lock marker), the career's objective, timer, coach line and height label hand over words already in the pilot's language (`OSD_WORDS` in `src/ui/ui.js`, made once at boot, null in English and in the browser edition).
 - **Lettering.** `paintTitle` says a title whole before it letters it, with a system font stack per script, so no font is downloaded.
@@ -77579,7 +77579,7 @@ The owner, 12:53Z, on the card "Run the nine translations in parallel to finish 
 
 ### Checked this turn
 
-- `npm run lint:i18n`: ok, 5157 strings, 9 languages, 587 patterns. `node --check` on the touched files. `npm run lint:boot`: 10 of 10.
+- `npm run lint:i18n`: ok, 5187 strings, 9 languages, 594 patterns (run again after the merge below). `node --check` on the touched files. `npm run lint:boot`: 10 of 10.
 - Every literal handed to `tr()` or `trf()` in `src/` is in the source (a scan, 0 missing).
 - Headless Chromium, Steam edition, looked at as pictures: the title page in Hindi, Russian, Chinese and Korean; Settings and the quad room in Hindi; the picker and Advanced in Russian; the trick list in Russian and Hindi; How to fly in Chinese; the career briefing and a lesson in flight in Japanese and German; a race in flight in Hindi and Russian; the pause menu in Spanish; the builder in Chinese (race) and French (map). No page error in any of them. Latin text on screen while flying, listed by a probe: only the music title, in Japanese (race, town) and Russian (house on a whoop).
 - English after the change: a career lesson in flight and a race in the browser edition, no page error (the three network lines are the local board not running).
@@ -77600,3 +77600,9 @@ The owner, 12:53Z, on the card "Run the nine translations in parallel to finish 
 - Names (maps, tracks, people, partners, music, tricks), the firmware bench and Betaflight's own parameter names, the loading jokes, key caps (Enter, Esc, Shift), OSD mode words where a language kept them, the perf HUD's abbreviations.
 - The builder's Load dialog line that counts a map's pieces, the undo and redo tooltips' step names, a default name in a text box ("Untitled track"), the partners' own descriptions, the note on a software renderer, dates in the builder.
 - The Steam store's own language list and the Steam client's language reaching the game (`webfpvDesktop.steam.language`) are in the Steam game's repository, which this branch does not reach.
+
+### Brought up to date with main
+
+- `origin/main` (8379995f) was merged into the branch, not rebased and not forced; the one conflict was this file, kept whole on both sides. Main had gained the day's room changes (hosting in four presses, Leave room, Back to your room), so their 30 new lines of text were found with the same extractor, translated as a last batch and merged: `Back to {0}.`, `Your next room opens {0}.`, the six ways a room opens, `{0} on {1} is still open.` and the rest.
+- After the merge: `npm run lint:i18n` ok, `lint:boot` 10 of 10, the picker and the quad room in Korean with no page error, and ten seconds of Korean race flight with one observer callback.
+- Text that reaches main after this is English in every language until it is added to the catalogues: a string with no entry is shown as written and nothing breaks.

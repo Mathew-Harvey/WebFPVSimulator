@@ -606,5 +606,12 @@ export default [
 "Chapter {0}: {1}",
 "Pick your quad for {0}",
 "{0}, no gates",
-"{0}, time trial"
+"{0}, time trial",
+"Back to {0}.",
+"Back in {0}.",
+"Saved. Your next room opens {0}.",
+"Your room opens {0}, as last time, and you are flying.",
+"{0} on {1} is still open.",
+"{0} is still open.",
+"Code {0}."
 ];

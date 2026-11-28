@@ -112,6 +112,35 @@ let memo = new Map();
 /* Every string this module has written, so the watcher can tell its own
  * work from English that only looks untranslated. */
 let outs = new Set();
+/* What tr() has said since: kept apart from the catalogue's own values and
+ * emptied when it is full, because a speed or a lap time is a new string
+ * every time it changes. Forgetting one costs a lookup that finds nothing. */
+let fresh = new Set();
+const FRESH_MAX = 8000;
+const HAS_LATIN = /[A-Za-z]/;
+
+function keep(out) {
+  if (fresh.size >= FRESH_MAX) {
+    fresh = new Set();
+  }
+  fresh.add(out);
+}
+
+/* Already in the pilot's language: a value of the catalogue, something
+ * tr() said, or a value of the catalogue with numbers put in its holes by
+ * the code that wrote it ("Tor 3 von 18" from "Tor {0} von {1}"), which is
+ * what the HUD's writers hand the page many times a second. */
+function isSaid(s) {
+  if (outs.has(s) || fresh.has(s)) {
+    return true;
+  }
+  let n = 0;
+  const shaped = s.replace(NUM, () => {
+    n += 1;
+    return `{${n - 1}}`;
+  });
+  return n > 0 && outs.has(shaped);
+}
 const MISS = Symbol('miss');
 const MEMO_MAX = 6000;
 
@@ -344,7 +373,12 @@ function lookup(core, depth) {
  * filled, which is what the maker wrote before.
  */
 export function trf(template, ...parts) {
-  return fill(tr(template), parts);
+  /* The template is looked up by its id and not through tr(): "{0}." is a
+   * template with no letter in it, which tr() takes for a number or a time
+   * and hands back, and Hindi and Japanese end a sentence with a mark of
+   * their own. */
+  const t = table === null ? undefined : table.get(keyOf(fold(template)));
+  return fill(t === undefined ? tr(template) : t, parts);
 }
 
 /* The text in the picked language, or the English it was written in. */
@@ -359,13 +393,13 @@ export function tr(s) {
   let out = MISS;
   /* English has a Latin letter in it; a number, a time or a name already
    * in another script has nothing here to find. */
-  if (/[A-Za-z]/.test(s) && !outs.has(s)) {
+  if (HAS_LATIN.test(s) && !isSaid(s.trim())) {
     const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
     const core = fold(m[2]);
     const said = core ? lookup(core, 0) : null;
     if (said !== null) {
       out = m[1] + said + m[3];
-      outs.add(out);
+      keep(out);
     } else if (m[2].includes('\n')) {
       /* A banner of two or three lines, each a sentence of its own with
        * no full stop to part them: line by line, and the lines kept. The
@@ -379,7 +413,7 @@ export function tr(s) {
       });
       if (any) {
         out = m[1] + lines.join('\n') + m[3];
-        outs.add(out);
+        keep(out);
       }
     } else if (misses && core.length > 1) {
       misses.add(core);
@@ -421,7 +455,7 @@ function skipped(el) {
 
 function sayText(node) {
   const src = node.data;
-  if (!src || outs.has(src)) {
+  if (!src || !HAS_LATIN.test(src)) {
     return;
   }
   const out = tr(src);
@@ -430,10 +464,34 @@ function sayText(node) {
   }
 }
 
+/* A text node that arrived on its own, which in the air is a readout being
+ * rewritten: the questions that cost nothing come first (a number, or a
+ * string already answered), and the walk up its ancestors only for a string
+ * that has English in it and has not been seen. */
+function sayLone(node) {
+  const src = node.data;
+  if (!src || !HAS_LATIN.test(src)) {
+    return;
+  }
+  const had = memo.get(src);
+  if (had !== undefined) {
+    if (had !== MISS && had !== src && node.parentNode && !skipped(node.parentNode)) {
+      node.data = had;
+    }
+    return;
+  }
+  if (isSaid(src.trim())) {
+    return;
+  }
+  if (node.parentNode && !skipped(node.parentNode)) {
+    sayText(node);
+  }
+}
+
 function sayAttrs(el) {
   for (const a of ATTRS) {
     const src = el.getAttribute(a);
-    if (src && !outs.has(src)) {
+    if (src && HAS_LATIN.test(src)) {
       const out = tr(src);
       if (out !== src) {
         el.setAttribute(a, out);
@@ -444,9 +502,7 @@ function sayAttrs(el) {
 
 function sayTree(root) {
   if (root.nodeType === 3) {
-    if (root.parentNode && !skipped(root.parentNode)) {
-      sayText(root);
-    }
+    sayLone(root);
     return;
   }
   if (root.nodeType !== 1 || skipped(root)) {
@@ -473,9 +529,7 @@ function sayTree(root) {
 function onChange(records) {
   for (const r of records) {
     if (r.type === 'characterData') {
-      if (r.target.parentNode && !skipped(r.target.parentNode)) {
-        sayText(r.target);
-      }
+      sayLone(r.target);
     } else if (r.type === 'attributes') {
       if (!skipped(r.target)) {
         sayAttrs(r.target);
@@ -659,6 +713,7 @@ async function start() {
 export function useCatalogue(catalogue, patternSources = [], code = 'en') {
   memo = new Map();
   outs = new Set();
+  fresh = new Set();
   if (!catalogue) {
     table = null;
     patterns = [];

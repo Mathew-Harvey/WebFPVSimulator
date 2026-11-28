@@ -1513,6 +1513,7 @@ export class CareerScreens {
     this.altBand = el('div', 'cr-alt-band');
     this.altMark = el('div', 'cr-alt-mark');
     this.altLabel = el('div', 'cr-alt-label');
+    this.altSaid = null;
     this.altEl.append(this.altBand, this.altMark, this.altLabel);
     this.marker = el('div', 'cr-marker');
     this.marker.append(el('div', 'cr-marker-dot'), el('div', 'cr-marker-arrow'));
@@ -1612,7 +1613,20 @@ export class CareerScreens {
     this.altMark.style.top = `${y(height) - 2}px`;
     this.altMark.classList.toggle('in', height >= band[0] && height <= band[1]);
     this.altLabel.style.top = `${y(height) - 9}px`;
-    this.altLabel.textContent = `${height.toFixed(1)} m`;
+    /* Written when the tenth changes and into the node that is there: this
+     * ran every frame, and with another language on (src/i18n/i18n.js) a
+     * replaced text node is what wakes the page watcher in the air. */
+    const alt = height.toFixed(1);
+    if (alt !== this.altSaid) {
+      this.altSaid = alt;
+      const node = this.altLabel.firstChild;
+      const text = trf('{0} m', alt);
+      if (node && node.nodeType === 3) {
+        node.data = text;
+      } else {
+        this.altLabel.textContent = text;
+      }
+    }
   }
 
   /* The marker on the next target: on it when it is on screen, at the edge

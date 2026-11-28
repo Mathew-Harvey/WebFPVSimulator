@@ -143,6 +143,7 @@ i18n.useCatalogue({
   [k('Fly solo')]: 'F1',
   [k('Career, racing and the builder.')]: 'K1.',
   [k('Dogfight')]: 'D1',
+  [k('{0}.')]: '{0}!',
 }, ['Change the {0}'], 'de');
 eq(i18n.translating(), true, 'a catalogue in force');
 eq(i18n.tr('Settings'), 'S1', 'the string itself');
@@ -156,6 +157,7 @@ eq(i18n.tr('Dogfight. Career, racing and the builder.'), 'D1. K1.', 'two sentenc
 eq(i18n.tr('Nothing here'), 'Nothing here', 'a string with no translation stays English');
 eq(i18n.tr('S1'), 'S1', 'its own output is not looked up again');
 eq(i18n.trf('Lap {0} of {1}', 'a', 'b'), 'L b/a', 'trf fills the translated template');
+eq(i18n.trf('{0}.', 'a'), 'a!', 'trf finds a template that has no letter in it');
 eq(i18n.tr('12:03.4'), '12:03.4', 'a time is not text');
 eq(i18n.tr('Settings:'), 'S1:', 'a label with the colon of its value');
 eq(i18n.tr('Settings\nDogfight\nNothing here'), 'S1\nD1\nNothing here', 'a string of several lines, line by line');

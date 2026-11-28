@@ -600,6 +600,13 @@ const QUAD_PICK_CRAFT = [
   { id: '5inch', name: ['Five', 'inch'], art: 'assets/quads/5inch.webp', word: 'five inch' },
 ];
 
+/* A craft's name in two inks, "Five" and "inch". Another language (the
+ * Steam edition) has the name as one phrase and not as those two words, so
+ * there it is said whole and takes the first ink. */
+function craftWords(c) {
+  return translating() ? [tr(c.name.join(' '))] : c.name;
+}
+
 function quadPickCopy(craftId, rec, mapScale, mapId) {
   const town = mapId === 'city';
   const fit = mapScale > 1 ? 'door' : (town ? 'car' : null);
@@ -8647,9 +8654,10 @@ export class Ui {
         card.dataset.craft = c.id;
         card.setAttribute('aria-label', `${c.name.join(' ')}, ${copy.stamp}. ${copy.says}`);
         const name = el('h3', `qp-name${c.id === '5inch' ? ' is-five' : ''}`);
-        name.append(document.createTextNode(c.name[0]));
-        if (c.name[1]) {
-          name.append(document.createTextNode(' '), el('span', 'qp-alt', c.name[1]));
+        const said = craftWords(c);
+        name.append(document.createTextNode(said[0]));
+        if (said[1]) {
+          name.append(document.createTextNode(' '), el('span', 'qp-alt', said[1]));
         }
         names.push(name);
         const pic = el('div', 'qp-pic');
@@ -13995,9 +14003,10 @@ export class Ui {
       img.alt = '';
       img.decoding = 'async';
       const name = el('span', 'qp-mini-name');
-      name.append(document.createTextNode(c.name[0]));
-      if (c.name[1]) {
-        name.append(document.createTextNode(' '), el('span', 'qp-alt', c.name[1]));
+      const said = craftWords(c);
+      name.append(document.createTextNode(said[0]));
+      if (said[1]) {
+        name.append(document.createTextNode(' '), el('span', 'qp-alt', said[1]));
       }
       card.append(img, name);
       card.addEventListener('click', (e) => {
@@ -19772,9 +19781,9 @@ export class Ui {
     }
     /* Whole metres. A tenth of a metre at 30 m/s is three hundredths of a
      * second and reads as a smear of digits. */
-    const text = `${Math.round(distance)} m`;
+    const text = OSD_WORDS ? OSD_WORDS.metres.replace('{0}', Math.round(distance)) : `${Math.round(distance)} m`;
     if (text !== last.text) {
-      this.lockDist.textContent = text;
+      Ui.text(this.lockDist, text);
       last.text = text;
     }
   }
@@ -19855,7 +19864,19 @@ export class Ui {
     const v = value == null ? '' : String(value);
     if (el.__wfText !== v) {
       el.__wfText = v;
-      el.textContent = v;
+      /* Another language (the Steam edition): the one text node is
+       * rewritten where it is. textContent replaces the node, and a node
+       * that arrives is what the page watcher of src/i18n/i18n.js is woken
+       * by in the air, so a readout that changes every frame woke it every
+       * frame to be told the string was already said. Every caller here
+       * hands over words already in the pilot's language. In English the
+       * write is the one it always was. */
+      const c = OSD_WORDS ? el.firstChild : null;
+      if (c && c.nodeType === 3 && c === el.lastChild) {
+        c.data = v;
+      } else {
+        el.textContent = v;
+      }
     }
   }
 
@@ -22016,10 +22037,10 @@ export class Ui {
     ];
     for (const [l, r] of caps) {
       if (l && l.cap) {
-        Ui.text(l.cap, stickCaption(m, 'left'));
+        Ui.text(l.cap, tr(stickCaption(m, 'left')));
       }
       if (r && r.cap) {
-        Ui.text(r.cap, stickCaption(m, 'right'));
+        Ui.text(r.cap, tr(stickCaption(m, 'right')));
       }
     }
     /* The how-to screen's prose names the sticks too, and it is built from
@@ -22164,8 +22185,8 @@ export class Ui {
        * the calibrate screen, so a stick reads the same everywhere it is
        * drawn. See the sticks field in padPickView. */
       const mode = this.settings.stickMode;
-      Ui.text(node.left.cap, stickCaption(mode, 'left'));
-      Ui.text(node.right.cap, stickCaption(mode, 'right'));
+      Ui.text(node.left.cap, tr(stickCaption(mode, 'left')));
+      Ui.text(node.right.cap, tr(stickCaption(mode, 'right')));
       placeSticks(node.left, node.right, pad.sticks || {
         roll: 0, pitch: 0, yaw: 0, throttle: 0,
       }, mode);

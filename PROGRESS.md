@@ -77408,3 +77408,48 @@ Latency: `tr()` is called when a menu or page builds its text, never in the flig
 Checked this turn: `npm run lint:i18n` passes, `node --check` on ui.js and main.js, `lint:boot` 10 of 10, and a headless load of web and Steam editions (no page error, right files requested). `lint:nouns` fails on `scripts/menu-map.js:50`, which also fails on the base, so it is not from this change. Not run: `npm run verify` (no physics, ABI or build change), `shots.js`.
 
 What is not done: most of the game's text is still inline English and untranslated strings show in English. Next: convert the title, solo and multiplayer pages, then HUDs, lessons and the rest, and the other seven languages. Machine drafts need a native reader before they are called done.
+
+## 2026-11-28: Steam languages, the whole game in nine languages (draft, not on main)
+
+The owner, 2026-11-28 09:33Z: "complete this entirew project with self verification". So the foundation above was carried through to every string, in Japanese, Simplified Chinese, Korean, Hindi, Spanish, Brazilian Portuguese, German, French and Russian, and checked by this session and not by a person. It stays a draft: nothing reaches main without the owner's "push to main".
+
+The owner, 12:53Z, on the card "Run the nine translations in parallel to finish sooner?": "Yes, translate in parallel". That word covered one helper per language for translation and nothing else; no review workflow was run. The coordinator (another session, not the owner) asked for one glossary and a consistency pass across the languages at the end, and both were done.
+
+### What changed
+
+- **The lookup is by id, and English stays in the code.** `src/i18n/i18n.js` hashes the English a maker wrote (FNV-1a of the string with its white space folded) and looks that up in the picked language's catalogue. `scripts/i18n/source.json` is the English by id, 5157 strings; `src/i18n/lang/<code>.js` is one catalogue per language; `src/i18n/patterns.js` lists the 587 strings with a hole for a word or a name. A string is tried whole, then with its numbers out ("Gate 3 of 18" is "Gate {0} of {1}"), then through a pattern whose holes are looked up in turn, then as a label read as a sentence or with the colon of its value, then joined by a separator, sentence by sentence, and line by line.
+- **The page is read, not rewritten.** `watchPage` translates what a menu prints with a MutationObserver, so the thousands of inline strings were not touched. `trf(template, ...parts)` is for the few makers that build a sentence from parts (the trick list, the career's place line, the locked chapter line).
+- **In the air the writers say their own words.** `flightText(true)` leaves the observer on added nodes only. The HUD (`setOsd`, the banner, the announcer, the lock marker), the career's objective, timer, coach line and height label hand over words already in the pilot's language (`OSD_WORDS` in `src/ui/ui.js`, made once at boot, null in English and in the browser edition).
+- **Lettering.** `paintTitle` says a title whole before it letters it, with a system font stack per script, so no font is downloaded.
+- **The lint is rewritten.** `npm run lint:i18n` (`scripts/i18n-check.js`): the browser edition is the identity; the source's ids are the hashes; every catalogue has every id, no extra id, the same holes and tags, no dash; every pattern is in the source; the lookup's tries on a catalogue of its own, including the two guards below; the real catalogues load and find a string.
+
+### Latency
+
+- **Browser edition and English: unchanged in the flight loop and the input path.** `tr()` returns its argument, `OSD_WORDS` is null and every HUD write takes the branch it always took. Measured in headless Chromium, ten seconds of race flight: no catalogue file requested, the page's observers called 0 times, in the browser edition and in the Steam edition in English.
+- **Two writes are cheaper than they were, in every edition.** The career's lesson timer built two nodes every frame and now rewrites one text node when the clock's text changes; its height label wrote every frame and now writes when the tenth changes.
+- **Steam with a language on.** The first measure found the watcher woken on most frames: `textContent` replaces the text node, and a node that arrives is what the watcher hears in the air. 35 callbacks in ten seconds of Japanese race flight at 6 frames a second, 4.5 ms in them (0.08 ms a frame, on a container drawing with SwiftShader). After the HUD's guarded writer rewrote the node in place when a language is on, and the watcher asked its cheap questions first: 1 callback in ten seconds of race flight (0.1 ms), 2 in a career lesson (when an objective completes and its list is rebuilt). A lookup in Node costs 0.6 microseconds for a string already said and 8 for one that finds nothing.
+- So the rise with a language on is a null check on each HUD write and one `String.replace` when a number changes. No font, no network and no work in the physics or input path. A frame time measure on a real GPU was not taken; that is the owner's `Measure latency.bat` on the Steam build.
+
+### Checked this turn
+
+- `npm run lint:i18n`: ok, 5157 strings, 9 languages, 587 patterns. `node --check` on the touched files. `npm run lint:boot`: 10 of 10.
+- Every literal handed to `tr()` or `trf()` in `src/` is in the source (a scan, 0 missing).
+- Headless Chromium, Steam edition, looked at as pictures: the title page in Hindi, Russian, Chinese and Korean; Settings and the quad room in Hindi; the picker and Advanced in Russian; the trick list in Russian and Hindi; How to fly in Chinese; the career briefing and a lesson in flight in Japanese and German; a race in flight in Hindi and Russian; the pause menu in Spanish; the builder in Chinese (race) and French (map). No page error in any of them. Latin text on screen while flying, listed by a probe: only the music title, in Japanese (race, town) and Russian (house on a whoop).
+- English after the change: a career lesson in flight and a race in the browser edition, no page error (the three network lines are the local board not running).
+- Not run: `npm run verify` (no physics, plant, ABI or build change), `node scripts/shots.js` (the pictures above were taken by a script of this session's own, in the scratch directory, and are not committed). Not flown and not read by a person: every translation is a machine draft.
+
+### What went wrong
+
+- A filter in the batch tool dropped any string whose first use was in the firmware bench or a web only file, so shared words ("Settings", "On", "Rates", "Export", "Exit") were never sent for translation. Found when the lookup printed "MISS Settings"; 39 strings, now in.
+- A regex that fixed Chinese punctuation swallowed the newline after a line that ended in "?" and merged lines in four batch files. Caught by the batch check (holes differ), restored and redone.
+- A fragment pattern won before the whole sentences written to replace it, and left English in its hole. And a pattern's hole took the next sentence with it ("{0} is a different size from {1}." swallowed what followed). The lookup now refuses a hole that reaches across a full stop, and a pattern that ends in a hole leaves the sentence's own full stop outside it. Both are in the lint.
+- "Seen from above" was read by six translations as "already seen". "Enter" the key was translated as a verb (Russian "Войти"). The quad card printed "5 インチ INCH", because the name is two words in two inks in English and one phrase elsewhere. `trf('{0}.')` handed back the English full stop in Hindi and Japanese, because a template with no letter in it looked like a number to `tr()`. All four were found in the pictures and fixed.
+- The summary this session worked from said Chromium rewrites a text node in place on `textContent`. It does not; the latency measure above is what showed it.
+- The headless walk (`scripts/i18n-collect.js`) timed out once while source files were being edited under it.
+- `lint:nouns` still fails on `scripts/menu-map.js:50`, as on the base.
+
+### Left in English, on purpose or for now
+
+- Names (maps, tracks, people, partners, music, tricks), the firmware bench and Betaflight's own parameter names, the loading jokes, key caps (Enter, Esc, Shift), OSD mode words where a language kept them, the perf HUD's abbreviations.
+- The builder's Load dialog line that counts a map's pieces, the undo and redo tooltips' step names, a default name in a text box ("Untitled track"), the partners' own descriptions, the note on a software renderer, dates in the builder.
+- The Steam store's own language list and the Steam client's language reaching the game (`webfpvDesktop.steam.language`) are in the Steam game's repository, which this branch does not reach.

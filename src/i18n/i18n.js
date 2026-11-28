@@ -736,6 +736,24 @@ export function useCatalogue(catalogue, patternSources = [], code = 'en') {
   colon = current === 'ja' || current === 'zh-Hans' ? '\uff1a' : ':';
 }
 
+/*
+ * THE STEAM GAME'S OWN WORDS. The desktop build has screens of its own that
+ * this repository never sees (its first screen, Quit, the music player, LAN,
+ * the Workshop), so it keeps their translations beside them, in
+ * game/src/steam/lang/<code>.js in the Steam repository: a default export
+ * of the same { id: translation } shape, laid over this catalogue, and an
+ * optional `patterns` list added to this one's. Asked for only inside the
+ * desktop build (DESKTOP is the Electron preload), so the browser, and the
+ * ?edition=steam preview of this checkout, never request a file that is not
+ * there. A missing or broken file is no supplement, never no language.
+ */
+function steamOwn(code) {
+  if (!DESKTOP) {
+    return Promise.resolve(null);
+  }
+  return import(`../steam/lang/${code}.js`).catch(() => null);
+}
+
 export async function setLanguage(code, remember = true) {
   const lang = LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
   useCatalogue(null);
@@ -744,8 +762,8 @@ export async function setLanguage(code, remember = true) {
     useCatalogue({}, [], 'zz');
   } else if (lang.code !== 'en') {
     try {
-      const [cat, pat] = await Promise.all([import(`./lang/${lang.code}.js`), import('./patterns.js')]);
-      useCatalogue(cat.default, pat.default, lang.code);
+      const [cat, pat, own] = await Promise.all([import(`./lang/${lang.code}.js`), import('./patterns.js'), steamOwn(lang.code)]);
+      useCatalogue(own ? { ...cat.default, ...own.default } : cat.default, own && Array.isArray(own.patterns) ? [...pat.default, ...own.patterns] : pat.default, lang.code);
     } catch (e) {
       /* A missing file keeps the page in English rather than blank. */
       useCatalogue(null);

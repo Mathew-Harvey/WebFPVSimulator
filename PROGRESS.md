@@ -77397,6 +77397,153 @@ None measurable. Per frame: one add or one store for the count, and one more pro
 - Web: main fast forwarded from 3eecc13 to this branch. `npm run check:clip` and `npm run check:dirtair` were run again on the exact tree pushed (results in the report to the owner), and the live site was loaded on the new deploy.
 - Steam: handed to the thread that keeps the Steam game up to date, which pulls the web game into the repack (the Steam game's `game/` subtree), with the owner's message attached.
 
+## 2026-11-28 | race kit | Gates back to white vinyl, the mark on the entry face only
+
+- The owner, 2026-11-28 08:44Z, with a recording: "how come the steam trailer gif of this track is white while its still red for me here?" (WCMRC 2026 Winter Heat Grand Finals, trk-cba7f97c). Cause: the board's card and thumbnail are JPEGs drawn once; this track's were drawn on 2026-10-08 and 2026-10-19, before the gate print went race orange on 2026-11-03, and nothing redraws a stored picture. 47 of the board's 63 five inch tracks had a thumbnail older than that. Then, 09:32Z: "fix the tracks please white gates with logos on them as approapiote but on one side, the side of entry", with the board's admin token (used inline in the command, never written down).
+- Change: `src/art/banners.js`, the gate header and sleeves are the vinyl again (vinylShade hems, chequers kept); the race orange and yellow stay on the feather flags. New `markless` option on both painters: the reverse of a branded gate is the white and the chequer with no mark, where it used to carry the default chequered flag device. The three dress builders (`src/render/scene.js`, `src/trackbuilder/view3d.js`, `src/trackbuilder/stage.js`) paint their back set with it. The entry face is the face the existing code already gave the mark (the approach face, scene.js "THE BACK OF A GATE CARRIES NO MARK"); a gate flown both ways keeps its mark on both. A course with no logo of its own still wears the chequered flag device on both faces, because giving it a separate back would be three more textures and more draw calls. Prop gates on maps (`src/props/kit.js`) wear the white too.
+- `scripts/boardcards.js`: new `--tracks`, so the board's pictures can be redrawn for every track without redrawing 141 maps that wear no race kit.
+- Latency: none. Same canvases at the same sizes, the same materials and the same back set (made only for a branded course, as before), so the same draw calls and triangles. Not measured on a GPU.
+- Checks: `check:clip` (builder self test) 2694 passed, 0 failed; `lint:preload` 2 passed. `boardcards.js --dry` drew trk-cba7f97c (unbranded: white gates, device on both faces) and trk-e9486d86 (branded: WCMRC mark on one face, plain backs). Not run: `npm run verify` (no physics, plant, ABI or build change). Not flown.
+- The owner, 2026-11-28 09:46Z: "push to main". Main had moved (c3d9ee2 and 1ef6156, the low dive gate fix from another thread), so origin/main was merged into the branch, `check:clip` and `lint:preload` were run again on the merged tree, and main was fast forwarded to it. The board's 101 track pictures were redrawn with `boardcards.js --all --tracks` and the owner's token from 09:36Z.
+
+## 2026-11-28 | rooms | Hosting a room is four presses and flies, every menu has the way back to your room, and a run that ends in a room no longer strands you on the title
+
+The owner, 2026-11-28 07:42Z, on the web build, with a recording: "I hosted a room but unsure how to fly. If I try to back out to fly it asks if I want to leave hte room. If I select a map it asks if I want to leave the current room", and asked for what was understood and a plan before anything was built. At 07:58Z: "can we make the flow more intuative simpler? less steps? just double click on rooms rather than room then fly now? design a better flow that simplfys what we have", and at 07:59Z to review the first plan against the recording. The plan went to them as four steps on a card, and at 08:40Z they picked "Build all four steps". Branch `claude/project-thread-huyemm`, a draft pull request, not on main.
+
+What the recording was, found by running the real shell against a local board and not by reading: hosting itself worked (six presses, and two pages between the map and the air). The state he was in, on the menus with the room still open, was reproduced one way: a run that ends in a room lands on the results page, whose "Back to title" and Esc were both a plain `title`, which keeps the room, where the pause menu's own Quit to title leaves it. From there nothing on any menu said he was in a room or led back. The room card is drawn over the flight only, his own room in Open rooms said "You are in this room already." and closed, and Host a room asked him to leave the room he was in. Whether that is the route he took is not shown: the recording starts after it.
+
+### What changed
+
+- **The way back, on every menu page** (`src/ui/ui.js` `roomDoorUp`, `src/net/together.js` `backToRoom`). While a pilot is in a room and on the title's side of the shell, the bar that never scrolls has an amber "Back to your room" button with the room's name, the cover's Multiplayer panel and the Multiplayer page's Host a room panel become the room's own ("You are in a room", its name, map and code) and take the cursor, so Enter or A from the front page is back in the air, and the pilot's own room in Open rooms flies it. All are `room-back`. `ui.runUnder` says which side of the shell a page is on, set in `show()`: a page of a paused flight is one Back from the pause menu and has no door.
+- **With another world loaded** (the pilot flew a map alone with the room held): a world the sim ships is seated and flown in this page (`ui.flyRoomWorld`, the same seat and `onFlySeated` a double click on its card uses in a room), so the room is never left. A map or a track from the board goes by the room's link, and that press now says whose room it is (`own` on the join token, `src/net/roomlinks.js`), because the board answers a link to an empty room with 404 while keeping the room a minute, and a pilot alone in a room has emptied it by leaving the page: the join is tried instead of refused on that 404.
+- **The results page in a room** (`resultsExitRows`): "Leave room" and "Quit to title" ("Leaves the room too."), the pause menu's two, in place of "Back to title". Esc still goes to the menus with the room kept, because leaving a room is never one stray press, and the menus have the door now.
+- **Host in four presses** (`openHost`, `flyHosted`, `hostForm`, `rememberHost`). Multiplayer, what to fly, Host a room, double click the map. The first room ever still asks its options, on a page whose button now reads "Open room and fly". After that the choice is kept (`store.host`, read back field by field by `cleanHostChoice`, never a password) and a double click on the hosting page opens the same kind of room and flies. The page's yellow band says which kind ("Your room opens link only, as last time, and you are flying.", or "Opens link only." on a phone on its side, where the band is half the width and its two buttons stack) and has a "Room options" button that changes it without opening anything. "Your room is open" is no longer a page between the host and the air: the room's code and a Copy link button are on a banner at takeoff, shown when the flight is on screen and taken down when it is not, and the invite page is where it also always was, under Pause, Room, Invite pilots. A streamer room still reads its invite page first, because its stream's link is a step nothing else holds. A map card's own "Fly together", on a page that is not hosting, still shows the options: a stray press there must not open a room. Mini game rooms and race rooms come through the same door and keep their own rule pages.
+- **The room's link picture** had the invite page to be drawn under, and no longer does. It is begun the moment a room is asked for (`cardEarly`: everything it is drawn from is known then, and only sending it needs the room's code), so the drawing happens under the page that says the room is opening and the flight waits only for it to be sent, `CARD_CAP_MS` (2 s) at most. `makeRoomCard` is the making, split out of `sendRoomCard`, and asks its caller three times whether this is a moment for work (before the pilot is painted, before the card is drawn, before it is turned to text): in the air the answer is no, the card is owed again, and `frame()` makes it at the first pause or menu.
+- `src/main.js`: "Your room flies X. The others show only there." is said in the air on another world, where it is true. It was said the moment the room and the world differed, which on the new path is the second before the room's own world loads, and the line was then still up over the room's own map.
+- `ui.supportPromptBlocked()` is also true in a room: the after-flight panel sat on the cover's room panel.
+- `index.html`: the bar's button, the band's button and its phone layout. `scripts/rooms-check.js`: scene `flow`, and the pair scene's card line. `scripts/net-selftest.js`: the token's `own`. `scripts/together-shots.js`: the scenes that pressed Start flying.
+
+### Latency
+
+None. Every line is a menu page, a results page, a banner or a room's sheet. Nothing is added to a frame: `together.frame` gained two comparisons (is an in-air banner up while the screen is not the flight, is an open banner owed), and `mpFrame` reads the flight test once where it read it once before. The one piece of real work near a flight is the room's link picture, and it is held out of the air at every step where it does work (see above); what can happen in the air is one request being sent with a body made already. Checked by reading the frame paths in the diff, not by a frame time measure: no headless number here could see a change this size, and a pilot flying a hosted room is the measure.
+
+### Checks this turn
+
+- `npm run check:rooms` on the tree committed: 146 of 146, every scene (pair, shelf, bots, dfpop, votepad, deploy, flow), 209 s. The pair scene printed its `note`: on this run the card went at the first pause. The `flow` scene is 40 of those lines.
+- The `flow` scene on the base (main 3eecc13, `src` and `index.html` stashed, the scene as it stood before its last six lines were written): 5 passed, 13 failed, then a timeout. With the change it passes.
+- The pair scene alone, three runs on the last tree but one: 37 of 37 each, the card at the pause in all three.
+- `npm run net:selftest`: all passed. `npm run lint:preload`: 2 of 2. `npm run check:hostwhoop`: 0 failed. `npm run check:roompick`: all passed. `npm run check:balldoor`: all passed.
+- `node scripts/together-shots.js --only=host,door,keys,gamehost,gamehostball` before the card was moved, and `--only=host,keys` on the tree committed: every line passes but host's fold line (below), the link picture's line among them.
+- A scratch edge probe, not kept, 15 of 15: a room on Hoshino Shoji with Bardwell's house flown alone, then back by the door in the same page, the same seat, still host; a room on a map published to the local board, Bardwell flown alone, then back by the room's link, alone in the room, in 5.5 s, the same code, still host. Before the fix that second trip ended on "No such room".
+- The `flow` scene in a window of 844 by 390 (a scratch copy with the window changed, not kept): 40 of 40, and its pictures were looked at: the bar's button, the cover, the hosting band.
+- Pictures of each new page at 1280 by 720 were looked at. Four are in the project's files, none in the repository.
+- `npm run lint:shell` and `npm run check:minigames` fail, as listed under "Found and not touched", the same on main.
+- Main moved while this was being checked (3eecc13 to 29ec1f2: the low dive gate fix and the white gates, neither in a room file but for 15 lines of `src/main.js` about time off the ground). Merged into the branch, PROGRESS.md the one conflict, both sides kept whole. On the merged tree: `npm run check:rooms` 146 of 146 again (227 s, the card note printed again), `npm run net:selftest` all passed, `npm run lint:preload` 2 of 2. The other checks above were not run again after the merge: nothing they read changed in it.
+- Not run: `npm run verify` (nothing here is physics, the plant, the ABI or the build), `node scripts/shots.js`, `check:longflight`. Not flown by a person, and not run against the live board.
+
+### What went wrong
+
+- The door's first test was `mode === 'title'` in main.js, which is still false while ui paints the title (ui paints, then main hears). Replaced by ui's own `runUnder`.
+- The takeoff banner's 12 seconds outlived a short flight and sat over the menus, and on a room whose map had to load it was up over the loading page. It is tied to the flight being on screen now, both ways.
+- The after-flight support panel covered the cover's room panel.
+- The first way back with another world loaded was the room's link for every room, and for a pilot alone in the room it lost the room: the page reload dropped the socket, the room was empty, and the board's answer to a link for an empty room is 404, "No such room". Found by a scratch edge probe, not by the new check, which until then only ever had the room's own world loaded. Worlds the sim ships no longer leave the page at all, the link's press carries `own` for the rest, and the `flow` scene flies another map alone and comes back.
+- "Your room flies X" over the room's own map, above.
+- On a phone on its side the hosting band's words were squeezed to a column by the second button. Its buttons stack there now and the sentence is the short one.
+- The room's link picture. The first cut drew it after the board's welcome and gave it 1.5 s before takeoff, and on the last full run of `check:rooms` it had not arrived (one cold run in five on this container, whose software renderer starves every async step: the same card takes 3 to 4 s here). That was the invite page's job going missing, so it is begun at the press now. It still misses takeoff on this container most runs, by the encoder alone, and is then made at the first pause, which the check now takes as the promise it is and says so with a `note` line. Not measured on real hardware: the stages are an import, two pictures, a canvas and a JPEG, which is a fraction of a second there, but that is a reading and not a measure.
+- A scratch probe drove the solo picker with `ui.show('freestyle')` from the cover and reported that a double click would not fly: with no mode answered the shell is still on the gate, and `flyIfLinked` never flies off the gate. The probe's fault, and the reason `flyRoomWorld` answers the gate.
+
+### Found and not touched
+
+- **A host who sits on the pad about 30 seconds before a friend joins is not seen to move on that friend's page at first.** `check:rooms`' pair scene, with a 30 second wait put in before the second browser joins: "the second browser draws the host's craft where it is" fails, and the next line, the second move, passes. The same on main 3eecc13 with its own script and the same wait. It showed up here only because a late card made the scene wait. Not reproduced by hand and not traced: it may be the check's `__holdCraft` on a craft that has been at rest, or it may be real. Its own ticket.
+- `npm run lint:shell` reports 12 problems on this container (seven screens' overflow against the baseline, the stick help fold by 1 px, and four lines about the gate's cards), the identical list on main 3eecc13 here. The entry before this one reports it passing from another container the same day. The baseline was not touched.
+- `npm run check:minigames`: 2 lines fail (herd "the round's HUD is up and the map's own steps aside", goats "and steps aside while the fight is on"), the same two on main 3eecc13 (`--only=herd,goats`).
+- `together-shots --only=host`: "every room row is above the fold, Quit to title included (Quit to title ends at 680 of 720)", the same on main, as the entry of the names fix already records.
+
+### Not done
+
+- A board map's or a track's room, with another world loaded and other pilots in it, goes back by the link, and a host who takes longer than the board's fifteen seconds is no longer host when they land. In page for those too would need the board's lists loaded from wherever the door is pressed.
+- The touch legend was left alone.
+
+### For the Steam repack
+
+`src/ui/ui.js`, `src/net/together.js` and `src/main.js` are files the repack edits. Everything here is the rooms' flow and is wanted there as it is here: take upstream's side on these lines. The kept choice lives in `webfpv.together.v1` beside the avatar. `cardEarly` does nothing in the Steam edition, as `oweCard` does nothing there.
+
+### On main
+
+The owner, 2026-11-28 10:43Z, on the report of draft PR 293 (what changed, what to fly, the latency line, and the question of which check to run, with "fly it" recommended): "push to main". That word covers the whole of this entry and nothing else. Main had not moved since the merge above (29ec1f2), so main is fast forwarded to this branch, no force. No check was run again for the push: no file changed after the merged tree's run of `check:rooms` (146 of 146), `net:selftest` and `lint:preload` but this file. `npm run verify` and `node scripts/shots.js` were not run, and the owner flies it live. After the push the live site is loaded on the new deploy, and a deploy that does not come up clean is undone with a revert commit on main and written up in the next entry.
+
+## 2026-11-28 | rooms | Leave room goes back to the Multiplayer page, and Play with bots no longer drops back to Mini games after a run quit from a pause page
+
+The owner, 2026-11-28 11:17Z, flying the build of the entry above on the live site, with two pictures (Quad Ball's "How do you want to play?" door over the Mini games page, and the Mini games page with no door): "another bug, i hosted a room i left the room but i didn't get taken back to the step before... just a menu in a 'room'? then i return the start menu started another multi playter, picke dminit games - play with bots and that took me back to the mini games mentu".
+
+Two reports, and they are two things. Both were run against the real shell and a local board before anything was changed.
+
+### Play with bots went back to the Mini games page
+
+Not reproduced by any plain room route (host, leave, quit, Mini games, Quad Ball, Play with bots: the match page opened every time). Found by reading `pickerShelfChosen`, shown with the state forced, and then by a route with no room in it at all.
+
+`ui.returnTo` is the pause chain's pointer: 'paused' while a page (Settings, the map cards, the quad picker) is one Back from a paused run. The only thing that ever wrote it again was the next page opened through `act()`. Quit to title, a results page and the air itself all left it standing. The doors that open the map cards without `act()` (a mini game's panel through `playMapGame`, and Host a room) then read a run that had been over for minutes, and `pickerShelfChosen` refuses another aircraft inside a paused run: it writes a note on a picker that is not on screen, and returns. So with the whoop seated, a five inch game's door (Quad Ball, Goat herding, Drift) shut on the Mini games page behind it with nothing said, every time, until the page was reloaded.
+
+The route that shows it, no room needed: fly, pause, pick the whoop from the pause menu's Quad row, open Settings from the pause menu and come back, fly on, quit to the title, Mini games, Quad Ball, Play with bots. The same stale pointer did a second thing: a run that ends on its results page after such a pause, then Change map, then Back, was a pause menu with no run under it.
+
+The fix is the root and one place (`Ui.show` in `src/ui/ui.js`): `returnTo` goes back to 'title' whenever the title, the flight or a results page comes up. None of the three is ever a page of a paused run, and the page opened from the next pause writes 'paused' again as it always did.
+
+This is older than today's room change: the new check fails the same five lines on main db4a625 and on 29ec1f2, the tree before the room flow.
+
+**Not shown: that this was the owner's own route.** It needs a page opened from a pause menu at some point in the visit and another aircraft seated than the game's (the whoop). Both are ordinary in an evening of rooms, and it is the only way found in which that door shuts on that page, but the pictures do not say which presses came before them.
+
+### Leave room left a pause menu over the room's map
+
+Reproduced, and it was doing what it was written to do: Leave room dropped the room and kept the pilot where they were, on the pause menu over the room's map, with a toast that said "Flying solo" and a note on the row that said "Fly on here, solo." The owner read it as a menu in a room that led nowhere, and the way to the menus was a second press (Quit to title) they had to find.
+
+The reading taken of "the step before": the page the room was reached from.
+
+- **Leave room lands on the Multiplayer page** for the room's way (freestyle, whoops, race), with the cursor on Host a room, so another room is one press and Back is the page that asks what to fly (`Ui.roomLeft` in `src/ui/ui.js`, asked for by `leave()` in `src/net/together.js` through the shell's new `leftRoom`). The run ends by the same `act('title')` Quit to title uses, so the shell hears it once and nothing of the room's flight is under the menus.
+- **Out of a mini game's room it is the Mini games page**, on that game's panel, as that room's "Back to Mini games" already was. Its pause and its results page have that one way out now and not two rows that land on the same page.
+- **Every way out says where it lands** (`roomExitRows`, one list for the pause menu and the results page): "Leave room: Back to Multiplayer." and "Quit to title: Leaves the room too." The box that asks first says "You go back to the Multiplayer page." or "You go back to Mini games." in place of "You carry on flying solo where you are."
+- The toast is "You left the room." Nobody is flying when it is said, on either path.
+- A room left from a menu page (no run up) leaves the pilot on that page, as before.
+
+**What this takes away:** flying on alone on the same map after leaving is no longer one press. It is Fly solo and the map again. If the owner wants that kept, it is a third row and not a change to this one.
+
+Latency: none. Menu pages and one assignment in `show()`; nothing in the frame, the input path, the physics or the wire.
+
+### Checks
+
+- `scripts/minigames-check.js` has a new scene, `afterpause`, in `npm run check:minigames`: the route above with no room, then all three five inch games' doors. 19 of 19 with the fix. With main db4a625's `src` under this branch's script, 5 fail: "and Escape is the results page again, not a pause menu" (it is `paused`), Quad Ball's "and with bots opens its own page, not the Mini games page again" (the title's Mini games page, the whoop still seated), and the three that follow from that door having shut. The same five on 29ec1f2's `src`.
+- `scripts/rooms-check.js` (`npm run check:rooms`): the `flow` scene leaves a room and reads the pause rows, the box's words, the page landed on, the way and the cursor, the toast, that no run is under the menus, and Back; the `bots` scene reads a game room's one way out and leaves it by the room page's Leave. Its two helpers that left a room and flew on (`leaveRoom`, then `toFlight`) fly again from the menus now (`soloAgain`). On the final tree: 156 of 156 (250 s; the pair scene's note about the card at takeoff printed, as it does on main). Four lines were added to `flow` after that run, for Leave room from a results page (the same two rows, the box, the Multiplayer page, nothing under it), and `--only=flow` was run with them: 51 of 51.
+- With main db4a625's `src`, `node scripts/rooms-check.js --only=flow,bots`: 46 passed, 11 failed, every one a new line: the three in `bots`, the seven in `flow`, and the wait that follows them.
+- `node scripts/together-shots.js --only=lobby,shelf,teach`, the three scenes that leave a room (its helper waits for the Multiplayer page now, and `lobby` has a line for the landing): all passed, 48 lines. The script is still not an npm script.
+- `node scripts/minigames-check.js --only=menu,afterpause`: all passed, 43 and 19. The whole of `npm run check:minigames` after it, because the line in `show()` is under every page: 190 pass, 2 fail (herd "the round's HUD is up and the map's own steps aside", goats "and steps aside while the fight is on"), and `--only=herd,goats` with main's `src` fails the same two.
+- `npm run check:infected:shell`: all passed, 43 lines.
+- `npm run net:selftest`: all passed. `npm run lint:preload`: 2 of 2.
+- `npm run lint:shell`: 12 problems, and the list is identical with this branch's `src` and with main's (the two outputs diffed): the seven screens' overflow, the stick help fold by 1 px and the four gate lines the entry above records. The baseline was not touched.
+- Not run: `npm run verify` (nothing here is physics, the plant, the ABI or the build), `node scripts/shots.js`. Not flown by a person, and not run against the live board.
+
+### What went wrong
+
+- The first hour went on room routes for the Play with bots report, because the owner's sentence put it after a room. None of them failed. It was the map cards' own refusal, read in the code, that pointed at the stale pointer.
+- The first probe for the Quad Ball door waited for any match page and the door is one, so it reported a pass on the wrong page. And a press inside the door's 300 ms of deafness was a flake of the probe's own.
+- A probe seeded the whoop into storage and the hosting page put the five inch back (the maps shelf seats its own way). The pause menu's Quad row is the natural way to have the whoop under a five inch door.
+- The new line "Back from there is the page that asks what to fly" failed on its first run: the after-flight support panel takes the first Back when it is up. The check presses Back once more when the panel is shown. The panel is right to be there (below).
+- `together.js` first kept "Flying solo" for the path where the shell does not land the pilot. That path is a room left from a menu page, where nobody is flying either, so the words were wrong on both and the toast is one sentence now. It was changed while a full `check:rooms` was running, so that run (156 of 156) is not counted above and the suite was run again on the final tree.
+
+### Found and not touched
+
+- **The after-flight support panel can come up over the right of the Multiplayer page after Leave room**, as it does on any title page after any flight exit, and it takes the first Back. It is not new and not the room's, so it was left; it is the first thing the owner may notice on the new landing.
+- `npm run check:minigames`' two lines and `npm run lint:shell`'s twelve, above, are main's in this container and none of them is this change's.
+- "Flying solo." still ends the two banners for a room that closed under a pilot (`together.js`), where the pilot is in the air and it is true.
+
+### For the Steam repack
+
+`src/ui/ui.js`, `src/net/together.js` and `src/main.js` again, and all of it is wanted there as it is here: take upstream's side on these lines.
+
+### On main
+
+The owner, 2026-11-28 12:27Z, on the report of draft PR 294 (what changed, the reading taken of "the step before" and what it takes away, what to fly, the latency line, and the question of which check to run, with "fly it" recommended): "push to main and steam main". The first half covers the whole of this entry and nothing else. Main had not moved (db4a625, fetched), so main is fast forwarded to this branch, no force. No check was run again for the push: no file changed after the runs listed above but this one. `npm run verify` and `node scripts/shots.js` were not run, and the owner flies it live. After the push the live site is loaded on the new deploy, and a deploy that does not come up clean is undone with a revert commit on main and written up in the next entry.
+
+The second half, "steam main", is the Steam repack's main, which is another repository and takes this by a subtree pull of the sim's main. It is passed, with the owner's own message, to the thread that keeps the Steam game up to date. Nothing in this repository changes for it.
+
 ## 2026-11-28: Steam languages, the foundation (draft, not on main)
 
 The owner, 2026-11-28, on which surfaces get languages: "what ever just steam, we can advertise that steam has regional dilect as a calling card to get people over to steam". So the browser edition, board and landing page stay English and the languages are a Steam selling point. The plan the owner saw: Simplified Chinese, Japanese, Korean, Hindi, Spanish, Brazilian Portuguese, German, French, Russian; Hindi only for "Indian"; no Traditional Chinese yet.

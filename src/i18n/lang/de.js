@@ -5212,5 +5212,7 @@ export default {
 "1v8rl29": "Zurück zu deinem Raum",
 "1dlg9d7": "{0} auf {1} ist noch offen.",
 "43llu3": "{0} ist noch offen.",
-"114ntqg": "Code {0}."
+"114ntqg": "Code {0}.",
+"1f3j9rd": "{0} wird geladen",
+"zumnfl": "{0}, bereit"
 };

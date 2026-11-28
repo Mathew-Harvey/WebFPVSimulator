@@ -613,5 +613,7 @@ export default [
 "Your room opens {0}, as last time, and you are flying.",
 "{0} on {1} is still open.",
 "{0} is still open.",
-"Code {0}."
+"Code {0}.",
+"Loading {0}",
+"{0}, Seated"
 ];

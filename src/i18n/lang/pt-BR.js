@@ -5212,5 +5212,7 @@ export default {
 "1v8rl29": "Voltar para a sua sala",
 "1dlg9d7": "{0} em {1} continua aberta.",
 "43llu3": "{0} continua aberta.",
-"114ntqg": "Código {0}."
+"114ntqg": "Código {0}.",
+"1f3j9rd": "Carregando {0}",
+"zumnfl": "{0}, posicionado"
 };

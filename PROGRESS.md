@@ -77606,3 +77606,24 @@ The owner, 12:53Z, on the card "Run the nine translations in parallel to finish 
 - `origin/main` (8379995f) was merged into the branch, not rebased and not forced; the one conflict was this file, kept whole on both sides. Main had gained the day's room changes (hosting in four presses, Leave room, Back to your room), so their 30 new lines of text were found with the same extractor, translated as a last batch and merged: `Back to {0}.`, `Your next room opens {0}.`, the six ways a room opens, `{0} on {1} is still open.` and the rest.
 - After the merge: `npm run lint:i18n` ok, `lint:boot` 10 of 10, the picker and the quad room in Korean with no page error, and ten seconds of Korean race flight with one observer callback.
 - Text that reaches main after this is English in every language until it is added to the catalogues: a string with no entry is shown as written and nothing breaks.
+
+## 2026-11-29: Steam languages, ready for main (still on the draft)
+
+The owner, 2026-11-28 23:08Z: "Push to steam main and design promotional material for the landing page and in game , tastefully". The Steam build takes `game/` from this repository's main by subtree pull, so the Steam half needs this branch on main first. That is also a web deploy, so it went to him as a card ("Put the languages on web main too, so Steam can pull them?", recommended "Yes, web main then Steam"). Not answered when this was written, so nothing is on main.
+
+### What changed
+
+- `src/fresh.js` regenerated (`node scripts/gen-preload.js`). It had not been run since `src/i18n/` arrived, so the deploy's import map left `i18n.js` and the nine catalogues at their bare addresses: `npm run lint:preload` and `npm run check:fresh` both failed on the branch and pass on main. No module joins the boot.
+- `setLanguage` lays the Steam game's own translations over the catalogue: `../steam/lang/<code>.js` (in the Steam repository, `game/src/steam/lang/`), asked for only when `window.webfpvDesktop` is there, merged before the patterns compile, a missing file being no supplement. The Steam thread found about 350 lines that exist only in that repository (its first screen, Quit, the music player, LAN, the Workshop) and translated them there, so no file under its `game/src/i18n/` is edited.
+- Batch 37: "Loading {0}" and "{0}, Seated" in all nine, which that thread's collector found English. "By {0}" stays English (two letters, under the patterns' floor).
+
+### Checked this turn, on a clean worktree of the branch
+
+- Pass: `lint:i18n` (5189 strings, 596 patterns), `lint:boot`, `lint:preload`, `check:fresh`, `check:steam`, `check:careerui`, `check:career`, `lint:responsive`, `check:firstflight`.
+- Fail the same way on main 8379995f in this container, so not this branch's: `lint:memory` (sunny pulls in `src/maps/built/sea.js`), `check:longflight` ("the shell kept drawing frames", 25 against 26 on main, wants more than 30), `check:builder` (the same four: passes by touch, the Nationals qualifier's Spiral down, five inch empty, official tracks).
+- Not run: `npm run verify` (no physics, plant, ABI or build change).
+
+### What went wrong
+
+- The missing `gen-preload` run should have been caught before the PR was called ready. It was caught by the checks run for the push.
+- The first batch of checks ran in the working tree while the promotion was being edited in it, so three of its failures were the edits'. Rerun on a separate worktree.

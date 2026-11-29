@@ -9841,6 +9841,8 @@ export class Ui {
         what.focus();
         return;
       }
+      /* A feel ticket carries its tune whichever door it leaves by. The
+       * rest of the context is the one snapshotted as the form opened. */
       const payload = {
         kind: kind.value,
         title: title.value,
@@ -9848,7 +9850,7 @@ export class Ui {
         expected: expected.value,
         steps: steps.value,
         reporter: reporter.value,
-        context,
+        context: kind.value === 'feel' ? { ...context, ...this.feelTuneContext() } : context,
       };
       sending = true;
       send.disabled = true;
@@ -9891,9 +9893,23 @@ export class Ui {
    * a data point.
    */
   feelSnapshot() {
+    return { ...this.bugSnapshot(), ...this.feelTuneContext() };
+  }
+
+  /*
+   * The tune half of a feel report on its own, so that every door a feel
+   * ticket leaves by carries it. The bug form offers "Flight feel" as a
+   * kind beside its door to the feel form, and until 2026-11-29 a ticket of
+   * that kind went with the bug context alone: bug-05bb711f asked for more
+   * physics to tweak and arrived without the custom tune that two tune
+   * reports from the same radio and course had carried that morning, and
+   * bug-bc2f82fb and bug-57f79cfb arrived the same way. Five keys, so a
+   * feel ticket from the form spends what one from the feel dialog does
+   * and nothing more.
+   */
+  feelTuneContext() {
     const s = this.settings || {};
     return {
-      ...this.bugSnapshot(),
       tune: s.tune || '',
       tuneName: tuneById(s.tune).name,
       pids: pidsSummary(s.pids, s.tune),

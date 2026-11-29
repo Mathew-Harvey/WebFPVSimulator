@@ -61,7 +61,7 @@ export const STEAM_PANELS = [
  * Steam edition's calling card). The names are LANGUAGES' own, in their
  * own scripts, so the strip is legible to exactly the people it is for. */
 export const STEAM_LANGS_HEAD = 'In your language';
-export const STEAM_LANGS_WORDS = 'English and nine more. It starts in the language Steam is set to, and Settings changes it.';
+export const STEAM_LANGS_WORDS = 'English and nine more. It follows your Steam or Windows language, and Settings changes it.';
 
 export const STEAM_PAGE_TITLE = 'Browser or Steam?';
 export const STEAM_PAGE_DECK = 'Everything you can fly is free in your browser, and it stays free. The Steam edition is the same game, made to own.';

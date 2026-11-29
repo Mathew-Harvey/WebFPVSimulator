@@ -77736,3 +77736,5 @@ None in flight. The sticker's words are chosen once when the title is built (one
 ### When it ships
 
 After the Steam build that speaks these languages is live: sim PR 290 on main, then the owner's Update Steam. Until then it would advertise something the Steam build does not do yet. The front door's half is landing PR 36, which waits for the same reason.
+
+- Correction, 2026-11-29: the strip's line said the game "starts in the language Steam is set to". Hindi is a "Game Support Only" language on Steam (the Steam thread, from Steam's localization page), so the Steam client cannot be set to it; the game also follows the Windows language list (`chooseLanguage`). The line is now "It follows your Steam or Windows language, and Settings changes it.", and the landing page's line says the same.

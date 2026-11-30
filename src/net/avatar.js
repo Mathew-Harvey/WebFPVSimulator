@@ -54,9 +54,12 @@ const ATLAS_URL = new URL('../../assets/avatar/parts.png', import.meta.url).href
  * the eight parts a portrait is drawn from, then `title`, the career's word
  * for how far the pilot has flown (src/career/titles.js), which the room
  * prints beside the handle and the portrait never reads. The editor never
- * sets it: src/net/together.js adds it to the look it sends. */
+ * sets it: src/net/together.js adds it to the look it sends. And `quad`,
+ * the number of the quad the pilot flies (src/net/roomquads.js), which
+ * together.js adds the same way, so the others draw it at its size: the
+ * owner's pick of 2026-11-30, everyone flies their own quad. */
 export const LOOK_FIELDS = ['face', 'hair', 'eyes', 'acc', 'skin', 'hairColour', 'eyeColour', 'livery'];
-export const AVATAR_FIELDS = [...LOOK_FIELDS, 'title'];
+export const AVATAR_FIELDS = [...LOOK_FIELDS, 'title', 'quad'];
 
 export const HEADS = ['oval', 'round', 'sharp', 'square'];
 /* The styles after the twin tails are drawn here rather than cut from the
@@ -177,6 +180,9 @@ export const FIELD_COUNTS = {
   eyeColour: EYE_COLOURS.length,
   livery: LIVERIES.length + 1,
   title: TITLE_IDS.length + 1,
+  /* Every number the board keeps (its AVATAR_MAX, 31): a quad this page
+   * does not know is kept, and drawn as the room's (roomquads.js). */
+  quad: 32,
 };
 
 export const EXPRESSIONS = ['calm', 'hello', 'laugh', 'wow', 'smug', 'oops', 'fierce', 'crash'];
@@ -231,6 +237,7 @@ export function rollAvatar(rand = Math.random) {
     /* A roll is a face, not a career: the title is added when a room is
      * sent the look (src/net/together.js). */
     title: 0,
+    quad: 0,
   };
 }
 

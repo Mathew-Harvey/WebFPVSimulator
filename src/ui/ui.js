@@ -23611,11 +23611,14 @@ export class Ui {
     const air = this.settings.airframe;
     const whoop = air === 'whoop65';
     const only = (world && world.craftOnly) || (room && room.infected);
-    const swap = only ? '' : (room ? (room.host ? 'room-quad' : '') : 'quad-swap');
+    /* A room of own quads (roomlinks.js ownQuadRoom, the owner's pick of
+     * 2026-11-30, "Everyone flies their own quad"): each pilot swaps their
+     * own, as alone. */
+    const swap = only ? '' : (room && !room.ownQuads ? (room.host ? 'room-quad' : '') : 'quad-swap');
     const other = whoop ? '5 inch' : 'whoop';
     const note = only
       ? `${room && room.infected ? 'Infected' : world.name} is flown on whoops only.`
-      : room
+      : room && !room.ownQuads
         ? (room.host ? `Everybody in the room flies the same quad. Pick the ${other} to swap everybody with you.` : 'Everybody in the room flies the same quad, and the host picks it.')
         : `Pick the ${other} to swap to it. You start again from the spawn.`;
     const go = () => {

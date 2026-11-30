@@ -64,9 +64,10 @@ import { ROOM_MAX, STREAM_MAX, roomsUrl } from './link.js';
 import { RoomRace, RACE_LAPS_MAX } from './roomrace.js';
 import { TOGETHER_CSS } from './togetherstyle.js';
 import {
-  CODE_RE, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode, readRoomAddress,
+  CODE_RE, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode, ownQuadRoom, readRoomAddress,
   roomUrl, takeJoinToken, writeJoinToken,
 } from './roomlinks.js';
+import { roomQuadIndex } from './roomquads.js';
 import {
   ACC_ORDER, EXPRESSIONS, EYE_COLOURS, EYE_ORDER, HAIR_COLOURS, HAIR_ORDER, HAIR_STYLE_ORDER, LIVERIES, PART_NAMES, SKINS, SKIN_ORDER, WEARS,
   avatarCanvas, beardOf, cleanAvatar, eyeStyleOf, eyesOf, faceOf, headOf, inkOf, liveryCss, liveryInk, markOf, paintAvatar, rollAvatar, skinOf, toneOf,
@@ -419,9 +420,13 @@ export function fmtMs(ms) {
 /* The look a room is sent: the pilot's own parts and the career's title,
  * read from the key the career keeps for it, so a room never loads the
  * career to say how far the pilot has flown. */
-function withTitle(avatar) {
-  return { ...cleanAvatar(avatar), title: savedTitleNumber() };
+/* `quad`: the number of the quad this pilot flies (src/net/roomquads.js),
+ * so the others draw it at its size: everyone flies their own quad, the
+ * owner's pick of 2026-11-30. */
+function withTitle(avatar, quad = 0) {
+  return { ...cleanAvatar(avatar), title: savedTitleNumber(), quad };
 }
+
 
 /*
  * HOW THIS PILOT OPENED THEIR LAST ROOM, kept so the next one opens the
@@ -1046,7 +1051,7 @@ export function createTogether(shell) {
       url: roomsUrl(boardOrigin(), override),
       key: raterKey(),
       handle: readPilotName() || '',
-      avatar: withTitle(store.avatar),
+      avatar: withTitle(store.avatar, (quadSent = ownQuad())),
       pick: store.pick,
       onEvent: (name, data) => heard(name, data),
     });
@@ -1152,6 +1157,10 @@ export function createTogether(shell) {
    * link, because a five inch among whoops is a different race and is
    * drawn to the others as one of theirs. */
   function sameCraft(r) {
+    /* A room of own quads seats nobody (ownQuadRoom). */
+    if (ownQuadRoom(r)) {
+      return true;
+    }
     return Boolean(r) && shell.whoop() === (craftForRoom(r) === 'whoop65');
   }
 
@@ -1191,6 +1200,8 @@ export function createTogether(shell) {
     shell.roomInfo({
       /* map: the map's name, for the menus' way back to the room. */
       code: r.code, name: r.name, map: r.mapName, n: session.link.pilots.size, host: isHost(), race: RoomRace.racing(r.way), freestyle: r.way === 'freestyle',
+      /* Everyone flies their own quad here (ownQuadRoom). */
+      ownQuads: ownQuadRoom(r),
       vote: voteForShell(),
       ribbon: r.game === 'ribbon' ? {
         phase: ribbonNow ? ribbonNow.state.phase : 'pit',
@@ -1447,7 +1458,7 @@ export function createTogether(shell) {
       quadHeard(r, true);
     }
     if (!sameWorld(r) || !sameCraft(r)) {
-      if (r.way === 'freestyle' && shell.flyWorld && shell.flyWorld(r.map, craftForRoom(r))) {
+      if (r.way === 'freestyle' && shell.flyWorld && shell.flyWorld(r.map, ownQuadRoom(r) && shell.airframe ? shell.airframe() : craftForRoom(r))) {
         toast(`Back to ${r.name}.`);
         return;
       }
@@ -3353,7 +3364,7 @@ export function createTogether(shell) {
           /* A new name goes with the look: the board shows it where the
            * room shows pilots' own names (the owner's report of 2026-10-28),
            * and a new picked handle where it shows made up ones. */
-          session.look(withTitle(now), name !== wasName ? name : undefined, pickMoved && store.pick ? store.pick : undefined);
+          session.look(withTitle(now, ownQuad()), name !== wasName ? name : undefined, pickMoved && store.pick ? store.pick : undefined);
           oweCard();
         }
         if (after) after();
@@ -4845,7 +4856,8 @@ export function createTogether(shell) {
   }
 
   function swapRow(r) {
-    return isHost() && r.way === 'freestyle' && r.game !== 'infected' && !racingNow() && !currentVote() ? h('button.btn.ghost', {
+    /* A room of own quads has nobody to swap: each pilot picks their own. */
+    return isHost() && r.way === 'freestyle' && r.game !== 'infected' && !ownQuadRoom(r) && !racingNow() && !currentVote() ? h('button.btn.ghost', {
       type: 'button', 'data-k': 'swap-quad', on: { click: () => sheetSwapQuad() },
     }, h('span', { text: 'Swap quads' }), h('small', { text: 'Everyone swaps' })) : null;
   }
@@ -7064,7 +7076,29 @@ export function createTogether(shell) {
   /* What a double click on the hosting map page opens, for its band. */
   tellHostKind();
 
+  /* The number of the quad this pilot flies, for their look. */
+  function ownQuad() {
+    return roomQuadIndex(shell.airframe ? shell.airframe() : (shell.whoop() ? 'whoop65' : '5inch'));
+  }
+  let quadSent = -1;
+
   return {
+    /*
+     * The quad this pilot flies changed, or may have: the room is told
+     * with their look, once a change, so the others draw the new one
+     * (src/render/roomcraft.js). The board keeps the newest look of a
+     * second's worth.
+     */
+    quadChanged() {
+      const q = ownQuad();
+      if (q === quadSent) {
+        return;
+      }
+      quadSent = q;
+      if (session && room()) {
+        session.look(withTitle(store.avatar, q));
+      }
+    },
     /* For the frame loop: the session while in a room or getting back
      * into one, never one still knocking, which has no room to draw. */
     get session() {

@@ -332,10 +332,10 @@ async function soloAgain(page, name = 'Bardwell') {
 
 /* Host a room from the map picker's Fly together, as a pilot does, with
  * `form` pressing whatever the host sheet should have pressed. */
-async function hostFromPicker(page, form = async () => {}) {
+async function hostFromPicker(page, form = async () => {}, map = 'bardwell') {
   await page.evaluate("(() => { window.__ui.show('freestyle'); return 1; })()");
   await page.until("document.querySelector('.wp-rooms') !== null", 30000);
-  await page.evaluate("(() => { window.__ui.picker.select('map:bardwell'); return 1; })()");
+  await page.evaluate(`(() => { window.__ui.picker.select('map:${map}'); return 1; })()`);
   await page.until("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Fly together')", 10000);
   await page.evaluate("(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Fly together').click(); return 1; })()");
   const st = await page.until(`${T} && ['meet', 'host'].includes(window.__together().sheet)`, 20000).then(() => state(page));
@@ -395,6 +395,87 @@ function endChecks(page) {
 }
 
 /* ------------------------------------------------------------------ */
+
+/*
+ * OWN QUADS: the owner's pick of 2026-11-30, "Everyone flies their own
+ * quad". A five inch hosts a free room and a whoop joins it: nobody is put
+ * on the other's quad, each draws the other at the other's own size (the
+ * whoop with ducts, in the second mesh), and a swap from the pause menu in
+ * the room is the pilot's own and reaches the other page.
+ */
+async function sceneOwnQuads() {
+  console.log('\nownquads: a five inch and a whoop in one room, each on their own');
+  /* The town, life size: a whoop there flies a world 1 / 3.43 of itself
+   * (worldScaleFor), so the two are drawn at different sizes. */
+  const a = await open('Left Pilot', true, '&map=city&craft=5inch');
+  const b = await open('Right Pilot', true, '&map=city&craft=whoop65');
+  try {
+    await hostFromPicker(a, async () => {}, 'city');
+    if ((await state(a)).sheet === 'meet') {
+      await pressKey(a, 'keep');
+      await sheetIs(a, 'host');
+    }
+    await pressKey(a, 'open');
+    check('the five inch opens a room', await pass(a.until(`${T} && window.__together().inRoom`, 20000)));
+    const code = (await state(a)).code;
+    await flying(a);
+    await joinByCode(b, code);
+    check('the whoop joins it', await pass(b.until(`${T} && window.__together().inRoom && window.__together().code === ${JSON.stringify(code)}`, 20000)));
+    await flying(b);
+    await wait(3000);
+    const air = async (p) => p.evaluate('window.__ui.settings.airframe');
+    check('and is still on its whoop, not put on the host\'s five inch', await air(b) === 'whoop65', await air(b));
+    check('the host is still on its five inch', await air(a) === '5inch', await air(a));
+    const rc = (p) => p.evaluate('window.__roomCraft()');
+    const near = (x, y) => Math.abs(x - y) < 1e-3 * Math.max(1, Math.abs(y));
+    const aOwn = (await rc(a)).own;
+    const bOwn = (await rc(b)).own;
+    check('the two are not the same size here', !near(aOwn, bOwn), JSON.stringify([aOwn, bOwn]));
+    check('the host draws the whoop with ducts, at the size the whoop is on its own page',
+      await until(async () => { const r = await rc(a); return r && r.other.count === 1 && near(r.other.size, bOwn); }, 15000, 200),
+      JSON.stringify({ host: await rc(a), whoopOwn: bOwn }));
+    check('and the whoop draws the five inch bare, at the five inch\'s own size',
+      await until(async () => { const r = await rc(b); return r && near(r.bodies.size, aOwn) && r.other.count === 0; }, 15000, 200),
+      JSON.stringify({ whoop: await rc(b), fiveOwn: aOwn }));
+    /* Where each is, across two world scales. */
+    const bHome = await craftOf(b);
+    const q1 = [bHome[0] + 1, bHome[1] + 1.2, bHome[2]];
+    await moveTo(b, bHome, q1);
+    const drawnOther = `(() => {
+      const s = window.__mapScene ? window.__mapScene() : null;
+      let m = null;
+      if (s) s.traverse((o) => { if (o.name === 'room-craft-bodies-other') m = o; });
+      if (!m || !m.count) return [];
+      const M = new m.matrix.constructor();
+      m.getMatrixAt(0, M);
+      return [M.elements[12], M.elements[13], M.elements[14]];
+    })()`;
+    check('the host draws the whoop where the whoop is', await until(async () => {
+      const p = await a.evaluate(drawnOther);
+      return p.length === 3 && dist(p, q1) < 0.6;
+    }, 15000, 150), JSON.stringify({ want: q1, drawn: await a.evaluate(drawnOther) }));
+    const aHome = await craftOf(a);
+    const p1 = [aHome[0], aHome[1] + 1.2, aHome[2] + 1];
+    await moveTo(a, aHome, p1);
+    check('and the whoop draws the five inch where it is', await drawsNear(b, p1), JSON.stringify({ want: p1, drawn: await b.evaluate(DRAWN) }));
+    /* The whoop swaps to a five inch from its pause menu, in the room. */
+    await b.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
+    const row = await b.evaluate("(() => { const it = window.__ui.quadSwapItem(); return it ? it.action : null; })()");
+    check('in a room of own quads the pause row is the pilot\'s own swap, not the host\'s', row === 'quad-swap', String(row));
+    await b.evaluate("(() => { window.__ui.act('quad-swap'); return 1; })()");
+    check('and swaps the whoop to a five inch', await pass(b.until("window.__ui.settings.airframe === '5inch'", 15000)));
+    await b.evaluate("(() => { window.__ui.act('resume'); return 1; })()");
+    check('which the host sees: the five inch drawn bare now',
+      await until(async () => { const r = await rc(a); return r && r.other.count === 0 && r.bodies.count === 1 && near(r.bodies.size, aOwn); }, 15000, 200),
+      JSON.stringify(await rc(a)));
+    check('the host stays on its own five inch throughout', await air(a) === '5inch');
+    endChecks(a);
+    endChecks(b);
+  } finally {
+    await close(b);
+    await close(a);
+  }
+}
 
 async function scenePair() {
   console.log('\npair: two browsers in a private room');
@@ -1221,6 +1302,7 @@ async function sceneFlow() {
 
 try {
   if (wanted('pair')) { await freshBoard(); await scenePair(); }
+  if (wanted('ownquads')) { await freshBoard(); await sceneOwnQuads(); }
   if (wanted('shelf')) { await freshBoard(); await sceneShelf(); }
   if (wanted('bots')) { await freshBoard(); await sceneBots(); }
   if (wanted('dfpop')) { await freshBoard(); await sceneDfPop(); }

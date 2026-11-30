@@ -76,6 +76,19 @@ export function isBuiltInWorld(id) {
  * of quads changes it (swapQuad in src/net/together.js). Until the quad
  * picker of 2026-10-28 a freestyle world named its own aircraft instead.
  */
+/*
+ * A ROOM OF OWN QUADS: a freestyle room with no game (the owner's pick of
+ * 2026-11-30 on "How should the new quads work in multiplayer rooms?":
+ * "Everyone flies their own quad"). Nobody is put on another quad by it,
+ * and a pilot changes theirs from the pause menu as they would alone. A
+ * race room is still its class's quad, for a fair race, and a game room
+ * still the host's, because a game's touches, hits and goals are counted
+ * at one size.
+ */
+export function ownQuadRoom(r) {
+  return Boolean(r && r.way === 'freestyle' && !r.game);
+}
+
 export function craftForRoom(room) {
   if (!room) {
     return '5inch';
@@ -117,7 +130,10 @@ export function roomUrl(base, room, { invite = '', mp = true } = {}) {
   for (const [k, v] of Object.entries(worldParamsOf(room))) {
     url.searchParams.set(k, v);
   }
-  url.searchParams.set('craft', craftForRoom(room));
+  /* A room of own quads names none: the pilot opening it flies theirs. */
+  if (!ownQuadRoom(room)) {
+    url.searchParams.set('craft', craftForRoom(room));
+  }
   if (mp) {
     url.searchParams.set('mp', '1');
   }

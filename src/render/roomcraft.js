@@ -62,6 +62,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LIVERIES, liveryIndex } from '../net/avatar.js';
 import { WORLD_SCALE } from './frame.js';
+import { roomQuadOf } from '../net/roomquads.js';
 
 /* The five inch's own numbers (configs/airframes.js), not the collider's
  * live ones, which follow whatever this pilot is flying. */
@@ -270,6 +271,37 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
   const bodyMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   const body = new THREE.InstancedMesh(airframeGeometry(whoop), bodyMat, capacity);
   body.name = 'room-craft-bodies';
+  /*
+   * EVERYONE FLIES THEIR OWN QUAD (the owner's pick of 2026-11-30). A
+   * pilot's look says which (src/net/roomquads.js), and they are drawn at
+   * its size and, a whoop, with ducts. The room's own kind is `body`; the
+   * other kind is a second mesh, made the first time a pilot flies one and
+   * drawn only while somebody does, so a room of one kind still costs the
+   * three calls it always did, and a mixed room one more.
+   */
+  let other = null;
+  let no = 0;
+  const otherMesh = () => {
+    if (!other) {
+      other = new THREE.InstancedMesh(airframeGeometry(!whoop), bodyMat, capacity);
+      other.name = 'room-craft-bodies-other';
+      other.frustumCulled = false;
+      other.castShadow = false;
+      other.receiveShadow = false;
+      other.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      other.setColorAt(0, new THREE.Color(1, 1, 1));
+      other.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      other.count = 0;
+      group.add(other);
+    }
+    return other;
+  };
+  /* The world scale another pilot's quad flies this map at (frame.js
+   * WORLD_SCALE on their page), from the shell, which knows the map
+   * (setWorldScaleOf): a pilot is drawn the size they are on their own
+   * page. Without it, or for a pilot whose look says no quad, the size
+   * this page's own quad is, which is what a room of one quad drew. */
+  let worldScaleOf = null;
   const discMat = new THREE.MeshBasicMaterial({
     color: 0xfff4e0, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: true,
   });
@@ -420,6 +452,7 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
   function begin() {
     n = 0;
     nd = 0;
+    no = 0;
   }
 
   /*
@@ -454,11 +487,22 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
     }
     p.set(pose.px, pose.py, pose.pz);
     q.set(pose.qx, pose.qy, pose.qz, pose.qw);
-    drawn.setScalar(scale / WORLD_SCALE);
-    tagMat.uniforms.uLift.value = 0.09 / WORLD_SCALE;
+    /* Their own quad, at the size it is on their own page (roomQuadOf). */
+    const own = scale === 1 ? roomQuadOf(pilot.avatar) : null;
+    const theirs = own && worldScaleOf ? worldScaleOf(own) : NaN;
+    const ws = Number.isFinite(theirs) && theirs > 0 ? theirs : WORLD_SCALE;
+    drawn.setScalar(scale / ws);
+    tagMat.uniforms.uLift.value = 0.09 / Math.min(ws, WORLD_SCALE);
     m4.compose(p, q, drawn);
-    body.setMatrixAt(n, m4);
-    body.setColorAt(n, colour.setHex(livery));
+    if (own && own.ducted !== whoop) {
+      const o = otherMesh();
+      o.setMatrixAt(no, m4);
+      o.setColorAt(no, colour.setHex(livery));
+      no += 1;
+    } else {
+      body.setMatrixAt(n - no, m4);
+      body.setColorAt(n - no, colour.setHex(livery));
+    }
     if (pose.spinning) {
       discs.setMatrixAt(nd, m4);
       nd += 1;
@@ -520,7 +564,16 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
 
   function end() {
     thinTags();
-    body.count = n;
+    body.count = n - no;
+    body.visible = n - no > 0;
+    if (other) {
+      other.count = no;
+      other.visible = no > 0;
+      if (no) {
+        other.instanceMatrix.needsUpdate = true;
+        other.instanceColor.needsUpdate = true;
+      }
+    }
     discs.count = nd;
     tags.count = n;
     group.visible = n > 0;
@@ -550,6 +603,10 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
 
   function dispose() {
     group.removeFromParent();
+    if (other) {
+      other.geometry.dispose();
+      other.dispose();
+    }
     for (const m of [body, discs, tags]) {
       m.geometry.dispose();
       m.material.dispose();
@@ -560,6 +617,10 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
 
   return {
     group, begin, add, end, forget, dispose,
+    /* fn(quad) the world scale a quad of roomquads.js flies this map at. */
+    setWorldScaleOf: (fn) => {
+      worldScaleOf = typeof fn === 'function' ? fn : null;
+    },
     /* How many tags the last frame drew, and the most, for the checks. */
     tagged: () => tagged,
     tagMost: TAG_MOST,

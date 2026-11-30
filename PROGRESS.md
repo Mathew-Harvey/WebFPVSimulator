@@ -77785,7 +77785,7 @@ One more draw call only in a room where both a ducted and a bare quad fly; none 
 
 ### Checked this turn
 
-- `node scripts/rooms-check.js ownquads`: 15 passed. A five inch host and a whoop joiner in the city: no swap row, each drawn at the other's size, positions agree both ways, the pilot's own swap from pause.
+- `node scripts/rooms-check.js` (every scene, against the board branch): 175 passed, 0 failed. `ownquads` alone: 15 passed. A five inch host and a whoop joiner in the city: no swap row, each drawn at the other's size, positions agree both ways, the pilot's own swap from pause.
 - `node scripts/rooms-check.js pair`: 37 passed. `node scripts/net-selftest.js` passes, its "face in range" check now carrying a quad. `npm run lint:preload`: 2 of 2.
 - Not run: `npm run verify` (no physics, plant, ABI or build change). Not flown.
 

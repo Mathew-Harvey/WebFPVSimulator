@@ -65,19 +65,19 @@ export const STEAM_LANGS_WORDS = 'English and nine more. It follows your Steam o
 
 /* The hangar's strip (the owner, 2026-11-30: the Steam edition's quads are
  * the update's third calling card, beside the languages and the lighter
- * town). Ten quads, the seven new ones named as the hangar names them, and
+ * town). Ten quads, the eight the browser lacks named as the hangar names them, and
  * no number a pilot would read as a spec. */
 export const STEAM_HANGAR_HEAD = 'The hangar: ten quads';
-export const STEAM_HANGAR_WORDS = 'Seven more to fly: a big whoop, a toothpick, a tiny trainer, a three and a half inch, a dead cat, a six inch and a long range. Turn each one round before you take it up.';
+export const STEAM_HANGAR_WORDS = 'Eight more than you have here: a five inch freestyle, a big whoop, a toothpick, a tiny trainer, a three and a half inch, a dead cat, a six inch and a long range. Turn each one round before you take it up.';
 
 export const STEAM_PAGE_TITLE = 'Browser or Steam?';
 export const STEAM_PAGE_DECK = 'Everything you can fly is free in your browser, and it stays free. The Steam edition is the same game, made to own.';
 export const STEAM_PAGE_FOOT = 'One payment. It backs the sim, and the Steam edition never asks again.';
 
-/* Two pictures of the Steam edition, from its store page. */
+/* Two pictures of the Steam edition, teasers for its hangar and its languages. */
 const SHOTS = [
-  ['race.jpg', 'A five inch quad coming through a start gate on a race track'],
-  ['flip.jpg', 'A quad upside down over the yard, halfway through a flip'],
+  ['hangar.jpg', 'The Steam edition\'s hangar: ten quads to pick from, the toothpick turned live in 3D beside its Speed, Punch, Float and Size'],
+  ['languages.jpg', 'The Steam edition\'s title page in Japanese, Korean, Hindi and Russian'],
 ];
 
 let open = null;

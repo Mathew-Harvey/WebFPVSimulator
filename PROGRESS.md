@@ -77760,3 +77760,7 @@ None in flight. The page is built when it is opened from the menus; no new pictu
 ### When it ships
 
 After the quads are on Steam main (repack PR 22) and the owner has run Update Steam, together with PR 295's languages strip.
+
+### 2026-11-30, later: teaser pictures, and pushed to main
+
+The owner, 2026-11-30 11:59Z: "its all pushed to main, and running on the steam game, please update the landing page and web game to promote these, things, language and quad selection with screen shot teasers, encouraging people to buy the steam game". So the page's two pictures are now teasers: `assets/steam/hangar.jpg` (the hangar with the toothpick picked, a real Steam render from the quads thread) and `assets/steam/languages.jpg` (four cards of the Steam title page in Japanese, Korean, Hindi and Russian, shot with `?edition=steam&lang=`). They replace `race.jpg` and `flip.jpg`, which nothing else named. 53 KB and 74 KB, at the old 720 by 405, fetched only when the page opens, as before. The hangar strip now says eight more than the browser has, because the browser edition has two quads (the five inch and the whoop; the 1.0.2 bug hunt's claims check, `configs/airframes.js`). `npm run check:steam`: all pass on this tree. Latency: none, nothing joins the boot or the flight loop.

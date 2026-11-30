@@ -481,9 +481,9 @@ console.log('avatars');
       face: 99, hair: -1, eyes: 2.5, acc: '3', skin: NaN, livery: 1e9,
     }].every((x) => inRange(cleanAvatar(x))));
   check('a face in range is kept as it is', JSON.stringify(cleanAvatar({
-    face: 3, hair: 7, eyes: 5, acc: 8, skin: 5, hairColour: 8, eyeColour: 5, livery: 12, title: 4,
+    face: 3, hair: 7, eyes: 5, acc: 8, skin: 5, hairColour: 8, eyeColour: 5, livery: 12, title: 4, quad: 3,
   })) === JSON.stringify({
-    face: 3, hair: 7, eyes: 5, acc: 8, skin: 5, hairColour: 8, eyeColour: 5, livery: 12, title: 4,
+    face: 3, hair: 7, eyes: 5, acc: 8, skin: 5, hairColour: 8, eyeColour: 5, livery: 12, title: 4, quad: 3,
   }));
   let allIn = true;
   let bare = 0;

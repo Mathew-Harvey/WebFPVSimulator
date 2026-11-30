@@ -563,6 +563,7 @@
     'src/net/roombots.js',
     'src/net/roomcard.js',
     'src/net/roomlinks.js',
+    'src/net/roomquads.js',
     'src/net/roomrace.js',
     'src/net/together.js',
     'src/net/togetherstyle.js',

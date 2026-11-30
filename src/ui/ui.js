@@ -11628,7 +11628,8 @@ export class Ui {
          * decoration, and decoration is what gives way.
          */
         { label: 'The machine', section: true },
-        this.roomInfo ? roomCraftItem(s, this.roomInfo) : (onlyCraftItem(s) || craftItem(s, midRun)),
+        /* A room of own quads is the pilot's own row, as alone. */
+        this.roomInfo && !this.roomInfo.ownQuads ? roomCraftItem(s, this.roomInfo) : (onlyCraftItem(s) || craftItem(s, midRun)),
         ...quadAskRow(s, this.roomInfo),
         tuneItem(s, midRun),
         {
@@ -16746,8 +16747,12 @@ export class Ui {
      * on the world cards with nothing changed.
      */
     /* In a room the quad is the room's (roomCraftItem), so a world picked
-     * from inside one is flown on it, and there is nothing to ask. */
-    if (!this.quadPicking && !this.roomInfo && (action.startsWith('map:') || action.startsWith('boardmap:'))) {
+     * from inside one is flown on it, and there is nothing to ask. Except a
+     * room of own quads (ownQuadRoom in src/net/roomlinks.js, the owner's
+     * pick of 2026-11-30, "Everyone flies their own quad"): its host is
+     * asked here as a pilot alone is, when the room has opened and its map
+     * is flown (flyHosted in src/net/together.js). */
+    if (!this.quadPicking && !(this.roomInfo && !this.roomInfo.ownQuads) && (action.startsWith('map:') || action.startsWith('boardmap:'))) {
       const world = entry.item.map || null;
       if (!world || world.mode === 'freestyle') {
         const key = action.startsWith('boardmap:')
@@ -23611,11 +23616,14 @@ export class Ui {
     const air = this.settings.airframe;
     const whoop = air === 'whoop65';
     const only = (world && world.craftOnly) || (room && room.infected);
-    const swap = only ? '' : (room ? (room.host ? 'room-quad' : '') : 'quad-swap');
+    /* A room of own quads (roomlinks.js ownQuadRoom, the owner's pick of
+     * 2026-11-30, "Everyone flies their own quad"): each pilot swaps their
+     * own, as alone. */
+    const swap = only ? '' : (room && !room.ownQuads ? (room.host ? 'room-quad' : '') : 'quad-swap');
     const other = whoop ? '5 inch' : 'whoop';
     const note = only
       ? `${room && room.infected ? 'Infected' : world.name} is flown on whoops only.`
-      : room
+      : room && !room.ownQuads
         ? (room.host ? `Everybody in the room flies the same quad. Pick the ${other} to swap everybody with you.` : 'Everybody in the room flies the same quad, and the host picks it.')
         : `Pick the ${other} to swap to it. You start again from the spawn.`;
     const go = () => {

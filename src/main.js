@@ -139,7 +139,7 @@ import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById } from './maps/registry.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
-import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
+import { airframeById, simIdFor, worldScaleFor, WORLD_SCALE_SNAP } from '../configs/airframes.js';
 import { buildWhoopCraft } from './render/whoopcraft.js';
 import { hoverStickPercent, packRestVolts, normaliseRates, ratesAreDefault, ratesDiff, ratesSummary, TOUCH_RATE_DEFAULTS } from '../configs/rates.js';
 import { clearPidsFor, PID_AXES, pidCliKey, pidsDiffFor, SLIDER_KEYS, SLIDERS } from '../configs/pids.js';
@@ -5032,6 +5032,8 @@ export async function boot({ loading, bootStart, mapId }) {
     },
     airborne: () => mode === 'flight' && !landed && !launchStaging,
     whoop: () => ui.settings.airframe === 'whoop65',
+    /* The quad flown, for the look a room draws it from (roomquads.js). */
+    airframe: () => ui.settings.airframe,
     /*
      * The room's quad changed under the pilot: the host swapped quads, and
      * a room is one aircraft for everybody in it (swapQuad in
@@ -5231,6 +5233,8 @@ export async function boot({ loading, bootStart, mapId }) {
         mpCraft.dispose();
       }
       mpCraft = buildRoomCraft({ whoop, capacity: size });
+      /* Each pilot at their own quad's size here (roomquads.js). */
+      mpCraft.setWorldScaleOf(roomQuadWorldScale);
       mpCraftWhoop = whoop;
       mpCraftSize = size;
       shell.keepAcrossMaps(mpCraft.group);
@@ -5270,6 +5274,9 @@ export async function boot({ loading, bootStart, mapId }) {
       mpEnsureCraft(whoop, size);
       return;
     }
+    /* Everyone flies their own quad (src/net/roomquads.js): the room told
+     * when this pilot's changes. */
+    together.quadChanged();
     const world = mpWorldNow();
     const same = Boolean(world && world.map === room.map);
     const inAir = mode === 'flight' && ui.screen === 'flight';
@@ -9219,6 +9226,19 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Seat the scale; true when it moved. Everything the shell derived from
    * the old one follows: the hull, the rest height and the drawn craft. The
    * caller owns the world's solids, which have to be uploaded again. */
+  /* The world scale a quad another pilot flies would have on this map, as
+   * wantWorldScale gives this page's: the room's craft draws them at it,
+   * so each is the size they are on their own page (everyone flies their
+   * own quad, the owner's pick of 2026-11-30). From the room's own numbers
+   * (roomquads.js), so a quad this page cannot fly is drawn right too. */
+  function roomQuadWorldScale(q) {
+    const entry = view ? mapById(view.id) : null;
+    if (entry && entry.whoopYard && q.id === 'whoop65') {
+      return 1;
+    }
+    const ws = q.home / mapScaleOf(view);
+    return Math.abs(ws - 1) <= WORLD_SCALE_SNAP ? 1 : ws;
+  }
   function seatWorldScale() {
     const want = wantWorldScale();
     if (want === WORLD_SCALE) {
@@ -15402,7 +15422,26 @@ export async function boot({ loading, bootStart, mapId }) {
     return (performance.now() - t0) / n;
   };
   /* The other pilots' craft: how many it is built for and drew last frame. */
-  window.__roomCraft = () => (mpCraft ? { size: mpCraftSize, drawn: mpCraft.group.getObjectByName('room-craft-bodies').count, tagged: mpCraft.tagged(), most: mpCraft.tagMost } : null);
+  window.__roomCraft = () => {
+    if (!mpCraft) {
+      return null;
+    }
+    /* Each mesh's count and the size of its first instance, for the own
+     * quads check (scripts/rooms-check.js ownquads), and this page's own
+     * drawn size, 1 / WORLD_SCALE. */
+    const sizes = (name) => {
+      const m = mpCraft.group.getObjectByName(name);
+      if (!m || !m.count) {
+        return { count: 0, size: 0 };
+      }
+      const e = m.instanceMatrix.array;
+      return { count: m.count, size: Math.hypot(e[0], e[1], e[2]) };
+    };
+    return {
+      size: mpCraftSize, drawn: mpCraft.group.getObjectByName('room-craft-bodies').count, tagged: mpCraft.tagged(), most: mpCraft.tagMost,
+      kind: mpCraftWhoop ? 'ducted' : 'bare', bodies: sizes('room-craft-bodies'), other: sizes('room-craft-bodies-other'), own: 1 / WORLD_SCALE,
+    };
+  };
   /* The yard track's race and where it stands, for the harness. */
   window.__yard = () => (yard ? {
     id: yard.track.id,

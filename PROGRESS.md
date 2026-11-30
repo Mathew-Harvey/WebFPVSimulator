@@ -77764,3 +77764,41 @@ After the quads are on Steam main (repack PR 22) and the owner has run Update St
 ### 2026-11-30, later: teaser pictures, and pushed to main
 
 The owner, 2026-11-30 11:59Z: "its all pushed to main, and running on the steam game, please update the landing page and web game to promote these, things, language and quad selection with screen shot teasers, encouraging people to buy the steam game". So the page's two pictures are now teasers: `assets/steam/hangar.jpg` (the hangar with the toothpick picked, a real Steam render from the quads thread) and `assets/steam/languages.jpg` (four cards of the Steam title page in Japanese, Korean, Hindi and Russian, shot with `?edition=steam&lang=`). They replace `race.jpg` and `flip.jpg`, which nothing else named. 53 KB and 74 KB, at the old 720 by 405, fetched only when the page opens, as before. The hangar strip now says eight more than the browser has, because the browser edition has two quads (the five inch and the whoop; the 1.0.2 bug hunt's claims check, `configs/airframes.js`). `npm run check:steam`: all pass on this tree. Latency: none, nothing joins the boot or the flight loop.
+
+## 2026-11-30: everyone flies their own quad in a free room (draft)
+
+The owner, 2026-11-30 12:29Z, hosting a Steam room: "in single player the quad hanger is avialble from the paused menu but in a multi player room where i'm hosting the quad hanger just shows whoop and 5 inch". Asked how the new quads should work in rooms, he picked "Everyone flies their own quad" (12:32:54Z).
+
+### What changed
+
+- `src/net/roomquads.js` (new): a closed, append only list of the ten quads the browser and the Steam game fly, each with its home scale and whether it has ducts. A pilot's quad travels with their look as the board's avatar field `quad`, a number from 0 to 31; 0 is "not said", what an older page sends.
+- `src/render/roomcraft.js`: each peer is drawn at `scale / worldScale(theirQuad)` on this page's map, so a whoop beside a five inch is a whoop's size, and a ducted quad in a bare frame room (or the other way round) goes in a second InstancedMesh built only when one is needed. A quad that says nothing is drawn as before.
+- `src/net/roomlinks.js`: `ownQuadRoom(r)`, a freestyle room with no game. Its link names no quad.
+- `src/net/together.js`: such a room seats nobody (no host swap row, `sameCraft` true, back to the room on the pilot's own quad), sends the quad in the look and again when it changes, at most as often as the board takes a look.
+- `src/ui/ui.js`: in such a room the pause row is the pilot's own quad swap, as alone.
+- `src/main.js`: the shell's `airframe`, `quadChanged` each frame (one compare), and `roomQuadWorldScale`, the same world scale rule the seat uses (the snap, and the whoop at Bardwell's).
+- Races and game rooms keep the room's one quad, as before.
+
+### Latency
+
+One more draw call only in a room where both a ducted and a bare quad fly; none otherwise. One integer compare per frame in a room. Checked by reading and by the headless room scene below; no frame was timed.
+
+### Checked this turn
+
+- `node scripts/rooms-check.js` (every scene, against the board branch): 175 passed, 0 failed. `ownquads` alone: 15 passed. A five inch host and a whoop joiner in the city: no swap row, each drawn at the other's size, positions agree both ways, the pilot's own swap from pause.
+- `node scripts/rooms-check.js pair`: 37 passed. `node scripts/net-selftest.js` passes, its "face in range" check now carrying a quad. `npm run lint:preload`: 2 of 2.
+- Not run: `npm run verify` (no physics, plant, ABI or build change). Not flown.
+
+### Risks
+
+- The pose unit is still the host's quad, so a whoop host's room reaches about 327 m from the origin, which a fast quad on a big map could pass.
+- The board must deploy first (its branch of the same name keeps `quad` in a look); an old board drops the field and every pilot is drawn as the room's quad, which is today's behaviour.
+
+### 2026-11-30, later: the host's quad and the Quad screen in the room
+
+The owner, 2026-11-30 12:56Z: "i still can't change to any quad in freetlye maps when in multi player room, nor can i pick any quad when settin gup the room root cause this and appreciate the issue before fixing this time". He was flying Steam main, which has none of this draft. The root cause, laid out to him first: a room was built as one quad, whoop or five inch, named by its pose unit, and every room path read the quad from that. It blocked a pilot's own quad in five places: the quad picker skipped once a room is open, the pause row being the host's swap everybody, a pilot on another quad swapped as they arrive (the Steam game's hangar clause in `sameCraft`), the Quad screen's Aircraft row a readout of the room's, and a pilot's quad not sent to anybody. This draft had the last three. He picked "Build it as laid out" (12:58:58Z), which adds the first two, for free rooms only; races and mini game rooms stay one quad.
+
+- `src/ui/ui.js` `pickerAction`: in a room of own quads the host is asked their quad when the room has opened and its map is flown (flyHosted), as a pilot alone is.
+- `src/ui/ui.js` the Quad screen: in a room of own quads the Aircraft row is the pilot's own, not `roomCraftItem`.
+- `scripts/rooms-check.js` ownquads: the host sits on Bardwell's and hosts the town, and is asked their quad when the room opens; the joiner's Quad screen row is their own.
+- Checked on this tree: `node scripts/rooms-check.js` (every scene, against the board branch): 177 passed, 0 failed. The flow scene's "another map flown alone" now answers the quad picker, which a room of own quads asks there as alone does. `npm run lint:preload` 2 of 2, `node scripts/net-selftest.js` all passed. Not flown.

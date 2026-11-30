@@ -99,6 +99,7 @@ const PAGE = `
     title: p.querySelector('.steam-page-title').textContent,
     panels: [...p.querySelectorAll('.steam-page-grid .steam-page-name')].map((n) => n.textContent),
     langs: [...p.querySelectorAll('.steam-page-langs-list li')].map((n) => n.textContent),
+    hangar: (p.querySelector('.steam-page-hangar .steam-page-name') || {}).textContent || '',
     yours: [...p.querySelectorAll('.steam-page-langs-list li.is-yours')].map((n) => n.textContent),
     buyWords: buy ? buy.textContent : '',
     shots: p.querySelectorAll('img.steam-page-shot').length,
@@ -144,6 +145,7 @@ async function main() {
     check(Boolean(p) && p.shots === 2 && (await ev(FETCHED)) >= 3, 'and its two pictures, asked for now', '');
     check(Boolean(p) && p.langs.join(' ') === NINE && p.yours.length === 0,
       'and the nine languages under the panels, none inked for an English browser', p ? p.langs.join(' ') : '');
+    check(Boolean(p) && p.hangar === 'The hangar: ten quads', 'and the hangar strip under them', p ? p.hangar : '');
     check(Boolean(p) && p.href === 'https://store.steampowered.com/app/4944190/webFPV/?utm_source=sim&utm_campaign=title',
       'its store link is tagged with the button that opened it', p ? p.href : '');
     check(Boolean(p) && p.focus && p.fits, 'the store link has the focus and the sheet fits the window', '');

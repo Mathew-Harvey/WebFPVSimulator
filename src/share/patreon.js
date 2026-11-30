@@ -57,7 +57,7 @@ export const INSTAGRAM_NOTE = 'WebFPV on Instagram: clips, maps and updates. Ope
  * function names keep the old word so the callers did not all move. */
 export const STEAM_URL = 'https://store.steampowered.com/app/4944190/webFPV/';
 
-export const STEAM_NOTE = 'WebFPV is out on Steam. Fly offline, keep your career in Steam Cloud, race on a LAN. Opens the store page in a new tab.';
+export const STEAM_NOTE = 'WebFPV is out on Steam. Ten quads, ten languages, offline flying and Steam Cloud saves. Opens the store page in a new tab.';
 
 /* The About row's note: the row opens the Browser or Steam page in the
  * menus (src/share/steampage.js), not a tab. */

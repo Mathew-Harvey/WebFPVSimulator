@@ -77738,3 +77738,25 @@ None in flight. The sticker's words are chosen once when the title is built (one
 After the Steam build that speaks these languages is live: sim PR 290 on main, then the owner's Update Steam. Until then it would advertise something the Steam build does not do yet. The front door's half is landing PR 36, which waits for the same reason.
 
 - Correction, 2026-11-29: the strip's line said the game "starts in the language Steam is set to". Hindi is a "Game Support Only" language on Steam (the Steam thread, from Steam's localization page), so the Steam client cannot be set to it; the game also follows the Windows language list (`chooseLanguage`). The line is now "It follows your Steam or Windows language, and Settings changes it.", and the landing page's line says the same.
+
+## 2026-11-30: the browser game's Steam page also sells the hangar and the lighter presets (draft, after the Steam update)
+
+The owner, 2026-11-30 07:38Z: "ensure all marketing materials promote the language pack, performanfe improvement and quad stable or picker", and of 2026-11-30 07:47Z: "All comparisons need to drive steam sales". Built on the languages promotion above (PR 295), on its own branch.
+
+### What changed
+
+- The Browser or Steam page gains a second ruled strip under the languages, "The hangar: ten quads", naming the seven new quads by the names the hangar gives them (the quads thread, Steam repack draft PR 22) and no size or spec. The six panels stay six; the fifth, "Ultra graphics", is now "From Ultra to Low" and also says Low and Medium are tuned light for older PCs (Steam repack e1b8e23). Nothing on the page says the Steam edition was ever slower.
+- `STEAM_NOTE`, the sticker's tooltip, leads with ten quads and ten languages.
+- `scripts/steam-check.js` checks the hangar strip is on the page.
+
+### Latency
+
+None in flight. The page is built when it is opened from the menus; no new picture, module or font.
+
+### Checked this turn
+
+- `npm run check:steam`: all pass, including the new hangar check. The page was looked at in English at 1280 by 800: it fits, and the sheet scrolls to its store button as before.
+
+### When it ships
+
+After the quads are on Steam main (repack PR 22) and the owner has run Update Steam, together with PR 295's languages strip.

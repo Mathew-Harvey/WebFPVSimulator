@@ -11628,7 +11628,8 @@ export class Ui {
          * decoration, and decoration is what gives way.
          */
         { label: 'The machine', section: true },
-        this.roomInfo ? roomCraftItem(s, this.roomInfo) : (onlyCraftItem(s) || craftItem(s, midRun)),
+        /* A room of own quads is the pilot's own row, as alone. */
+        this.roomInfo && !this.roomInfo.ownQuads ? roomCraftItem(s, this.roomInfo) : (onlyCraftItem(s) || craftItem(s, midRun)),
         ...quadAskRow(s, this.roomInfo),
         tuneItem(s, midRun),
         {
@@ -16746,8 +16747,12 @@ export class Ui {
      * on the world cards with nothing changed.
      */
     /* In a room the quad is the room's (roomCraftItem), so a world picked
-     * from inside one is flown on it, and there is nothing to ask. */
-    if (!this.quadPicking && !this.roomInfo && (action.startsWith('map:') || action.startsWith('boardmap:'))) {
+     * from inside one is flown on it, and there is nothing to ask. Except a
+     * room of own quads (ownQuadRoom in src/net/roomlinks.js, the owner's
+     * pick of 2026-11-30, "Everyone flies their own quad"): its host is
+     * asked here as a pilot alone is, when the room has opened and its map
+     * is flown (flyHosted in src/net/together.js). */
+    if (!this.quadPicking && !(this.roomInfo && !this.roomInfo.ownQuads) && (action.startsWith('map:') || action.startsWith('boardmap:'))) {
       const world = entry.item.map || null;
       if (!world || world.mode === 'freestyle') {
         const key = action.startsWith('boardmap:')

@@ -407,7 +407,9 @@ async function sceneOwnQuads() {
   console.log('\nownquads: a five inch and a whoop in one room, each on their own');
   /* The town, life size: a whoop there flies a world 1 / 3.43 of itself
    * (worldScaleFor), so the two are drawn at different sizes. */
-  const a = await open('Left Pilot', true, '&map=city&craft=5inch');
+  /* The host sits on another map, so the room's map is flown when it
+   * opens, which is where a host is asked their quad. */
+  const a = await open('Left Pilot', true, '&map=bardwell&craft=5inch');
   const b = await open('Right Pilot', true, '&map=city&craft=whoop65');
   try {
     await hostFromPicker(a, async () => {}, 'city');
@@ -418,12 +420,23 @@ async function sceneOwnQuads() {
     await pressKey(a, 'open');
     check('the five inch opens a room', await pass(a.until(`${T} && window.__together().inRoom`, 20000)));
     const code = (await state(a)).code;
-    await flying(a);
+    /* Setting the room up asks the host's quad, as flying alone does. */
+    const asked = await pass(a.until("Boolean(document.querySelector('.qp-page'))", 30000));
+    check('the host is asked their quad when the room opens', asked);
+    if (asked) {
+      await wait(450);
+      await a.tap('Enter');
+    }
+    await flying(a, 120000);
     await joinByCode(b, code);
     check('the whoop joins it', await pass(b.until(`${T} && window.__together().inRoom && window.__together().code === ${JSON.stringify(code)}`, 20000)));
     await flying(b);
     await wait(3000);
     const air = async (p) => p.evaluate('window.__ui.settings.airframe');
+    /* The Quad screen's Aircraft row in the room is the pilot's own, not
+     * the room's readout. */
+    const craftRow = await b.evaluate("(() => { const u = window.__ui; const was = u.screen; u.screen = 'quad'; const it = u.items().find((x) => x.label === 'Aircraft'); u.screen = was; return it ? String(it.action || (it.cards ? 'cards' : '')) : null; })()");
+    check('the Quad screen in the room offers the pilot\'s own quads', craftRow !== null && craftRow !== 'room-quad' && craftRow !== 'noop', String(craftRow));
     check('and is still on its whoop, not put on the host\'s five inch', await air(b) === 'whoop65', await air(b));
     check('the host is still on its five inch', await air(a) === '5inch', await air(a));
     const rc = (p) => p.evaluate('window.__roomCraft()');
@@ -1197,7 +1210,15 @@ async function sceneFlow() {
     await page.until(`${GATE_PAGE} === 'solo'`, 8000);
     await page.evaluate("(() => { window.__ui.act('way-freestyle-5inch'); return 1; })()");
     await page.until("window.__ui.screen === 'freestyle' && document.querySelector('.wp-card')", 30000);
-    check('another map, flown alone from the Fly solo page', (await doubleClickMap(page, 'Hoshino')) === 'ok'
+    /* A room of own quads asks the quad there, as alone (the owner's pick
+     * of 2026-11-30): Enter flies the one it opens on. */
+    const hoshino = await doubleClickMap(page, 'Hoshino');
+    await page.until("Boolean(document.querySelector('.qp-page')) || (window.__mode === 'flight' && window.__ui.screen === 'flight')", 30000).catch(() => {});
+    if (await page.evaluate("Boolean(document.querySelector('.qp-page'))")) {
+      await wait(450);
+      await page.tap('Enter');
+    }
+    check('another map, flown alone from the Fly solo page', hoshino === 'ok'
       && await pass(page.until("window.__mode === 'flight' && window.__ui.screen === 'flight' && window.__ui.settings.map === 'office'", 120000)), await page.evaluate('window.__ui.settings.map'));
     const seat = await state(page);
     check('keeps the room', seat.inRoom && seat.code === code, JSON.stringify(seat));

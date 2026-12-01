@@ -7251,6 +7251,66 @@
         .loading-sweep { animation: none; opacity: 0; }
       }
 
+      /* THE REPLAY (src/lapreplay/view.js): a bar along the foot of the
+         picture while the two holograms replay the lap; the pause menu
+         and the OSD are hidden under it (tg-watching), and the music and
+         the feedback chip with them (tg-replay), so the picture is the
+         room and the two quads. */
+      .tg-replay .music-dock, .tg-replay .bug-chip { visibility: hidden !important; }
+      .replay {
+        position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+        z-index: 2147483000; width: min(1400px, calc(100vw - 32px)); box-sizing: border-box;
+        display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+        font-family: var(--ui-font); color: var(--cream);
+        background: rgba(26, 36, 28, 0.92); border-radius: 4px;
+        box-shadow: inset 0 0 0 1px rgba(232, 168, 184, 0.35), 0 12px 30px rgba(0, 0, 0, 0.5);
+      }
+      .replay-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+      .replay-title { font-weight: 600; font-size: 16px; }
+      .replay-times { color: var(--slate); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .replay-you { color: #ffb340; font-weight: 600; }
+      .replay-ghost { color: #7fd4ff; font-weight: 600; }
+      .replay-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      /* The timeline and the stick lanes under it, drawn on canvases. */
+      .replay-timeline, .replay-lanes {
+        display: block; width: 100%; border-radius: 4px; background: #101216;
+        cursor: pointer; touch-action: none;
+      }
+      .replay-timeline { height: 24px; }
+      .replay-lanes { height: 72px; }
+      .replay-lanes[hidden], .replay-note[hidden] { display: none; }
+      .replay-note { font-size: 12px; color: var(--slate); }
+      .replay-clock { min-width: 10em; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--slate); }
+      .replay-btn {
+        padding: 4px 10px; cursor: pointer; white-space: nowrap;
+        font: inherit; font-size: 14px; color: var(--cream);
+        background: #121a14; border: 1px solid rgba(244, 236, 214, 0.25); border-radius: 4px;
+      }
+      .replay-btn:hover { border-color: var(--sakura); }
+      .replay-btn[hidden] { display: none; }
+      .replay-delta { font-weight: 600; }
+      .replay-delta.gained { color: var(--mint); }
+      .replay-delta.lost { color: #ff6b5e; }
+      /* As wide for the ghost as for you, so the bar keeps its shape when F is pressed. */
+      .replay-follow { min-width: 9.5em; }
+      .replay-rate { min-width: 3.5em; }
+      .replay-view { min-width: 7.5em; }
+      .replay-align { min-width: 6em; }
+      /* The orbit's: over the room, under the bar, while the orbit is on. */
+      .replay-surface {
+        position: fixed; inset: 0; z-index: 2147482999; touch-action: none; cursor: grab;
+      }
+      .replay-surface[hidden] { display: none; }
+      .replay-btn[aria-pressed="false"] { opacity: 0.55; }
+      /* Side by side: each picture's name over its top left corner. */
+      .replay-pane {
+        position: fixed; z-index: 2147483000; padding: 3px 9px; border-radius: 4px;
+        font-family: var(--ui-font); font-size: 14px; background: rgba(26, 36, 28, 0.82);
+      }
+      .replay-pane[hidden] { display: none; }
+      @media (max-width: 520px) {
+        .replay-lanes { height: 64px; }
+      }
       .name-dialog {
         position: absolute; inset: 0; z-index: 8;
         display: flex; align-items: center; justify-content: center;

@@ -88,6 +88,9 @@ import { buildGhostCraft } from './render/ghostcraft.js';
 import { buildPropView } from './render/propview.js';
 import { warmPrograms } from './render/warm.js';
 import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './share/ghostdata.js';
+import { TRACE_RATE_HZ, TRACE_STEP_MS, TraceBook, TraceLap, TraceRecorder } from './lapreplay/trace.js';
+import { chasedLabel } from './lapreplay/words.js';
+import { lineOfGhost, lineOfTrace, stationsOfRaceGates, throughPlane } from './lapreplay/lines.js';
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
@@ -4121,6 +4124,29 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   const ghostRecorder = new GhostRecorder();
   const ghostBook = new GhostBook();
+  /*
+   * THE REPLAY'S LAP TRACE (src/lapreplay/trace.js): the lap a ghost records,
+   * a hundred times a second, with the sticks and the plant's own numbers
+   * in it, for the replay. Fed at the same places the ghost recorder is,
+   * on from the first frame, downstream of the physics. traceBook keeps
+   * this session's best and previous trace per course, so a session ghost
+   * can be replayed from its trace; traceLast is the newest lap's.
+   *
+   * traceChased holds, for each lap cut and not yet made into a trace, the
+   * lap the gate gaps were read against on it (gapLap: the chased ghost,
+   * or with Ghost off the session's best, unseen), paired with its trace
+   * by the lap time. traceLastRef is that lap for traceLast: the ghost the
+   * replay flies beside it. Made once a lap, never per frame or per step,
+   * and dropped with the course.
+   */
+  const lapTrace = new TraceRecorder();
+  lapTrace.setEnabled(true);
+  const traceBook = new TraceBook();
+  const tracePos = new THREE.Vector3();
+  const traceQuat = new THREE.Quaternion();
+  let traceLast = null;
+  const traceChased = [];
+  let traceLastRef = null;
   const ghostRig = buildGhostCraft();
   /*
    * Session lived, like the craft. It is parented into whichever scene
@@ -4591,6 +4617,13 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   function ghostCourseChanged() {
     ghostRecorder.abort();
+    lapTrace.abort();
+    traceLast = null;
+    traceLastRef = null;
+    traceChased.length = 0;
+    if (lapReplay) {
+      lapReplay.close();
+    }
     ghostLap = null;
     gapLap = null;
     ghostChased = null;
@@ -4614,6 +4647,7 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     syncGhostRow();
+    syncReplayRow();
     const listing = ghostListing();
     if (!listing || race.freestyle) {
       return;
@@ -4660,6 +4694,30 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     const lapDone = race.laps.length > lapsBefore;
+    /* A trace is made a fifth of a second after its lap, when its tail has
+     * been flown, so it is collected here a few frames later. */
+    traceCollect(lapTrace.takeDone());
+    if (lapDone) {
+      /* What this lap chased, read before the re-arm below swaps it. */
+      const cutOk = lapTrace.cut(lapStartBefore, race.lastLapMs, race.lastSplits, {
+        course: ghostCourseKey(),
+        craft: runAirframe,
+        /* The room's multiple of life size, what the OSD divides a speed
+         * by (hudLifeScale), so a speed reads as the pilot saw it. */
+        roomScale: view ? hudLifeScale() : null,
+        /* The camera's uptilt in degrees, for the replay's goggle view. */
+        cameraAngle: camTilt,
+      }, WORLD_SCALE);
+      if (cutOk) {
+        traceChased.push({ durationMs: race.lastLapMs, ghost: gapLap });
+        if (traceChased.length > 8) {
+          traceChased.shift();
+        }
+      }
+    }
+    if (race.lapStartMs != null && race.lapStartMs !== lapStartBefore) {
+      lapTrace.lapBegan(race.lapStartMs);
+    }
     /*
      * The gap, read at the gate just crossed, BEFORE any re-arm below:
      * your split against the split of the ghost you were actually chasing
@@ -6995,6 +7053,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * The seed pose is stale for the same reason. */
     if (at) {
       ghostRecorder.cutHere();
+      lapTrace.markCut();
     }
     ghostPrev.valid = false;
     groundHasPrev = false;
@@ -7245,6 +7304,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The lap being recorded and the gap read against it are gone with the
      * lap: the next one records from its own first crossing. */
     ghostRecorder.abort();
+    lapTrace.abort();
     ghostGap = null;
     return true;
   }
@@ -7922,6 +7982,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * choosing the map again lets them out, so there is one finish to each.
    */
   let goatsDoneFor = null;
+  /* The pause menu's Replay (src/ui/ui.js): the newest lap flown again. */
+  ui.onReplayLap = () => openReplay();
   /* The pause menu's Let the goats out (src/ui/ui.js): the herd back on the
    * street, and the finish free to be called again. */
   ui.onGoatsOut = () => {
@@ -8357,6 +8419,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A fresh run records from its own first crossing. The session book
      * keeps what earlier runs flew; only the in-flight recording dies. */
     ghostRecorder.abort();
+    lapTrace.abort();
     ghostGap = null;
     ghostChased = null;
     ghostRig.setPresence(0);
@@ -11730,6 +11793,234 @@ export async function boot({ loading, bootStart, mapId }) {
     return out;
   }
 
+  /* One sample for the replay's trace. The pose goes to the scene the way
+   * the trick detector's does, through frame.js and the spawn, so nothing
+   * new crosses the frame boundary; the state block and the sticks go as
+   * they are. */
+  function tracePush(ms, st) {
+    poseFromState(st, tracePos);
+    simQuatToThree(st[7], st[8], st[9], st[10], traceQuat);
+    traceQuat.premultiply(qSpawn);
+    lapTrace.push(
+      ms, tracePos.x, tracePos.y, tracePos.z,
+      traceQuat.x, traceQuat.y, traceQuat.z, traceQuat.w,
+      st, rcHeld,
+    );
+  }
+
+  /* The traces made since the last call, into the book; the newest is the
+   * lap the replay plays. */
+  function traceCollect(laps) {
+    if (!laps) {
+      return;
+    }
+    for (const lap of laps) {
+      traceBook.keep(lap.meta.course, lap);
+      traceLast = lap;
+      const at = traceChased.findIndex((c) => c.durationMs === lap.durationMs);
+      traceLastRef = at >= 0 ? traceChased[at].ghost : null;
+      if (at >= 0) {
+        traceChased.splice(0, at + 1);
+      }
+    }
+    syncReplayRow();
+  }
+
+  /* The Replay row on the pause menu, with what it will play. None until a
+   * lap has been flown on this track, so the pause menu is no longer than
+   * it was until there is something to replay, and none where there is no
+   * race: freestyle has no gates to time. */
+  function syncReplayRow() {
+    if (!race || race.freestyle || !traceLast) {
+      ui.setReplayRow(null);
+      return;
+    }
+    const ref = traceLastRef;
+    const lapWords = `Your last lap, ${formatTime(traceLast.durationMs)}`;
+    ui.setReplayRow({
+      note: ref
+        ? `${lapWords} and ${replayRefName(ref)}, flown again together in the room, start to finish.`
+        : `${lapWords}, flown again in the room, start to finish.`,
+    });
+  }
+
+  /* The ghost the newest lap chased, in words: who and their time, the
+   * session's best named the previous best when this lap beat it. */
+  function replayRefName(ref) {
+    return chasedLabel(ghostLabelFor(ref).replace(/\s+/g, ' '), ref.label === 'Session best', traceLast.durationMs, ref.durationMs);
+  }
+
+  /*
+   * THE REPLAY (src/lapreplay/view.js): the newest lap and the ghost it
+   * chased, start to finish, replayed in the room as two holograms, over
+   * the pause with the menu and the OSD hidden as the watching camera hides
+   * them. Back (Esc) returns to the pause menu. Loaded the first time it is
+   * opened; null until then.
+   */
+  let lapReplay = null;
+  const replaySplitSize = new THREE.Vector2();
+  const replaySplitClear = new THREE.Color();
+  let lapReplayLoading = null;
+  function lapReplayReady() {
+    if (lapReplay) {
+      return Promise.resolve(lapReplay);
+    }
+    if (!lapReplayLoading) {
+      lapReplayLoading = import('./lapreplay/view.js').then(({ LapReplay }) => {
+        lapReplay = new LapReplay({ keep: (g) => shell.keepAcrossMaps(g) });
+        return lapReplay;
+      }).catch((e) => {
+        lapReplayLoading = null;
+        throw e;
+      });
+    }
+    return lapReplayLoading;
+  }
+
+  function openReplay() {
+    /* A lap just finished has its trace made a fifth of a second later:
+     * taken now, so a pilot who pauses on the line replays that lap. */
+    lapTrace.flush();
+    traceCollect(lapTrace.takeDone());
+    if (!traceLast || !race || mode !== 'paused' || ui.screen !== 'paused') {
+      return Promise.resolve(false);
+    }
+    const lap = traceLast;
+    const ref = traceLastRef && traceLastRef.splits.length === lap.splits.length ? traceLastRef : null;
+    const stations = stationsOfRaceGates(race.gates || []);
+    const n = stations.length;
+    if (!n) {
+      return Promise.resolve(false);
+    }
+    /* The openings it runs between, the start to the finish. i counts
+     * openings along the lap, station i % n. */
+    const last = lap.splits.length;
+    /* When a line went through opening i (throughPlane), from its split. */
+    const through = (line, splits, i) => throughPlane(line, stations[i % n], i ? splits[i - 1] : 0);
+    const span = (line, splits) => [through(line, splits, 0), through(line, splits, last)];
+    const lapLine = lineOfTrace(lap);
+    const refLine = ref ? lineOfGhost(ref) : null;
+    /* The ghost's sticks, where it was a lap of this session and its
+     * trace was kept: the book's lap of the same time (a ghost keeps it to
+     * the millisecond, src/game/ghost.js finish). A board ghost is poses
+     * only. */
+    const course = lap.meta.course;
+    const refTrace = ref ? [traceBook.best(course), traceBook.previous(course), traceBook.replaced(course)]
+      .find((tr) => tr && tr !== lap && Math.abs(tr.durationMs - ref.durationMs) < 1) : null;
+    const gateWord = (i) => (i % n !== 0 ? `Gate ${i % n}` : i === 0 ? 'Start' : 'Finish');
+    const marks = [];
+    const ghostMarks = [];
+    for (let i = 0; i <= last; i += 1) {
+      marks.push({ ms: through(lapLine, lap.splits, i), name: gateWord(i) });
+      if (refLine) {
+        ghostMarks.push(through(refLine, ref.splits, i));
+      }
+    }
+    return lapReplayReady().then((rp) => {
+      if (traceLast !== lap || mode !== 'paused' || ui.screen !== 'paused') {
+        return false;
+      }
+      introMs = -1;
+      document.documentElement.classList.add('tg-watching', 'tg-replay');
+      /* A room's race line is the live flight's guide; over a replay it is
+       * clutter. Off while the replay is open, as the pilot's setting has
+       * it again after. */
+      if (view && view.setRaceLine) {
+        view.setRaceLine(false);
+      }
+      /* So is the next gate cue, the gate lit green for the live race:
+       * over the replay it lit the gate the paused flight wants, nothing
+       * to do with either quad. Dark while it is open, the pilot's setting
+       * again after. */
+      if (view && view.setGuidance) {
+        view.setGuidance(false);
+      }
+      ui.overlay = rp;
+      rp.open({
+        lapLine,
+        refLine,
+        you: span(lapLine, lap.splits),
+        ghost: refLine ? span(refLine, ref.splits) : null,
+        title: 'The whole lap',
+        marks,
+        ghostMarks: refLine ? ghostMarks : null,
+        lapTrace: lap,
+        refTrace: refTrace || null,
+        scale: 1 / WORLD_SCALE,
+        size: simLenToWorld(1),
+        /* Side by side, the goggles as this lap flew them. */
+        tiltRad: cameraTiltRad(lap.meta.cameraAngle ?? camTilt),
+        onClose: () => {
+          document.documentElement.classList.remove('tg-watching', 'tg-replay');
+          applyRaceLine(ui.settings);
+          if (view && view.setGuidance) {
+            view.setGuidance(ui.settings.nextGateCue !== false);
+          }
+          ui.overlay = null;
+        },
+      });
+      return true;
+    }, (e) => {
+      notice = { text: `Could not open the replay.\n${e.message ?? e}`, untilMs: performance.now() + 5000 };
+      return false;
+    });
+  }
+
+  /*
+   * The replay side by side (src/lapreplay/view.js drawSplit): the
+   * frame drawn twice, once through your goggles and once through the
+   * ghost's, each into its pane of the canvas, the rest of it black. The
+   * whole post chain draws each, as it draws the flight, with the lens
+   * set as in flight for a picture of the flight's shape (16:9) and the
+   * pilot's fisheye; the canvas viewport and scissor say where it lands.
+   * Paused under it, so twice the drawing costs no flight anything.
+   */
+  function drawReplaySplit() {
+    const r = shell.renderer;
+    const cam = shell.camera;
+    const size = r.getSize(replaySplitSize);
+    const aspect = 16 / 9;
+    const was = { aspect: cam.aspect, fov: cam.fov };
+    cam.aspect = aspect;
+    cam.fov = fpvFov(ui.settings.cameraFov, aspect);
+    cam.updateProjectionMatrix();
+    setFisheye(view.post, ui.settings.fisheye, cam.fov, aspect);
+    r.setRenderTarget(null);
+    r.setScissorTest(false);
+    r.getClearColor(replaySplitClear);
+    const alpha = r.getClearAlpha();
+    r.setClearColor(0x000000, 1);
+    r.clear();
+    r.setClearColor(replaySplitClear, alpha);
+    r.setScissorTest(true);
+    const drawn = lapReplay.drawSplit(cam, size.x, size.y, (pane) => {
+      const y = size.y - pane.y - pane.h;
+      r.setViewport(pane.x, y, pane.w, pane.h);
+      r.setScissor(pane.x, y, pane.w, pane.h);
+      setCameraNear(fpvNear(cam.position));
+      view.post.render();
+    });
+    r.setScissorTest(false);
+    r.setViewport(0, 0, size.x, size.y);
+    cam.aspect = was.aspect;
+    cam.fov = was.fov;
+    cam.updateProjectionMatrix();
+    return drawn;
+  }
+
+  /* Once a frame while the replay is open, in the camera chain: the two
+   * holograms, the camera, and the session's own craft and ghosts out of
+   * the way. */
+  function lapReplayFrame(nowWall) {
+    shell.camera.up.set(0, 1, 0);
+    watchHome.fov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+    lapReplay.frame(nowWall, shell.camera, shell.quad.parent, watchWorld, watchHome);
+    shell.quad.visible = false;
+    ghostRig.setPresence(0);
+    parkGhostExtras();
+    setCameraNear(fpvNear(shell.camera.position));
+  }
+
   /*
    * One axis of the slope, from the two one sided differences either side
    * of the craft, limited so a STEP cannot be read as a RAMP.
@@ -12882,6 +13173,11 @@ export async function boot({ loading, bootStart, mapId }) {
                 statePrev = stNow;
               }
             }
+            /* The replay's trace takes this step as it finally stands, on
+             * every tenth millisecond of the simulation's own clock. */
+            if ((simTimeMs + i + 1) % TRACE_STEP_MS === 0) {
+              tracePush(simTimeMs + i + 1, stNow);
+            }
           }
           if (steps === 1) {
             statePrev = stateCurr;
@@ -13766,6 +14062,8 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.camera.fov = fov;
         shell.camera.updateProjectionMatrix();
       }
+    } else if (lapReplay && lapReplay.on && !camOverride) {
+      lapReplayFrame(nowWall);
     } else if (watchCam && watchCam.on && !camOverride) {
       watchFrame(nowWall);
     } else if (introMs >= 0 && (mode === 'flight' || mode === 'paused') && !camOverride) {
@@ -13979,8 +14277,11 @@ export async function boot({ loading, bootStart, mapId }) {
      * way and for the same reason; this is the other half of it, in one
      * place because every branch that is not the attract camera wants the
      * offset gone. Cheap: a property read on the frames it is already off.
+     * The replay shifts it too, to keep its picture above its bar
+     * (src/lapreplay/view.js lift), and is let off while open; the first
+     * frame after it closes clears it here like any other.
      */
-    if (!(mode === 'title' && !camOverride)
+    if (!(mode === 'title' && !camOverride) && !(lapReplay && lapReplay.on && !camOverride)
         && shell.camera.view && shell.camera.view.enabled) {
       shell.camera.clearViewOffset();
     }
@@ -14076,7 +14377,7 @@ export async function boot({ loading, bootStart, mapId }) {
       /* Watching another pilot, the shadows and the grass's wind go with
        * the camera riding behind them: at the parked quad they would end
        * in a hard edge a field away from the quad on screen. */
-      const focus = camOverride || (watchCam && watchCam.on)
+      const focus = camOverride || (watchCam && watchCam.on) || (lapReplay && lapReplay.on)
         ? shell.camera.position
         : (mode === 'title' ? shell.quad.position : pCurr);
       view.updateShadowFocus(focus);
@@ -14256,7 +14557,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * its inputs moved: see src/render/fisheye.js. */
       setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
-      view.post.render();
+      if (!(lapReplay && lapReplay.splitOn && drawReplaySplit())) {
+        view.post.render();
+      }
       gpuGate.submitted(performance.now());
       timerDraws += 1;
       if (timerJudging) {
@@ -16178,6 +16481,78 @@ export async function boot({ loading, bootStart, mapId }) {
     const key = ghostCourseKey();
     const lap = which === 'previous' ? ghostBook.previous(key) : ghostBook.best(key);
     return lap ? ghostToBase64(encodeGhost(lap)) : null;
+  };
+  /* The replay's trace, so a capture can ASSERT one was made: how many
+   * samples the recorder holds, and the newest, best and previous lap of
+   * this course in brief. */
+  window.__lapTrace = () => {
+    lapTrace.flush();
+    traceCollect(lapTrace.takeDone());
+    const key = ghostCourseKey();
+    const best = traceBook.best(key);
+    const previous = traceBook.previous(key);
+    return {
+      on: lapTrace.on,
+      course: key,
+      held: lapTrace.count,
+      last: traceLast ? traceLast.summary() : null,
+      best: best ? best.summary() : null,
+      previous: previous ? previous.summary() : null,
+    };
+  };
+  /* A lap and the ghost it chased, handed in whole as plain arrays (the
+   * shapes __lapTraceLap and a decoded ghost have), so a capture can
+   * replay a lap flown elsewhere, in the Node rig, on a track the page
+   * cannot fly through itself. Harness only. */
+  window.__replayLoad = ({ lap, ghost }) => {
+    traceLast = new TraceLap({
+      rateHz: TRACE_RATE_HZ,
+      durationMs: lap.durationMs,
+      splits: lap.splits.slice(),
+      cuts: [],
+      lead: lap.lead,
+      count: lap.count,
+      data: Float32Array.from(lap.data),
+      worldScale: 1,
+      meta: { course: ghostCourseKey(), ...(lap.meta || {}) },
+    });
+    traceLastRef = ghost ? new GhostLap({
+      rateHz: ghost.rateHz,
+      durationMs: ghost.durationMs,
+      count: ghost.count,
+      splits: ghost.splits.slice(),
+      pos: Float32Array.from(ghost.pos),
+      quat: Float32Array.from(ghost.quat),
+    }, { label: 'Session best' }) : null;
+    syncReplayRow();
+    return traceLast.summary();
+  };
+  /* The replay, so a capture can open one and ASSERT what it shows:
+   * __lapReplay('open') opens it as the pause menu's row would (a
+   * promise); any other word is the replay's own act ('play', 'seek',
+   * 'step', 'follow', 'back'). Returns its state. Harness only. */
+  window.__lapReplay = (what, arg) => {
+    if (what === 'open') {
+      return openReplay().then(() => (lapReplay ? lapReplay.state() : { open: false }));
+    }
+    if (lapReplay && what) {
+      lapReplay.act(what, arg);
+    }
+    /* targetLit: whether a gate is lit as the race's next, for the check
+     * that the replay puts the cue out and the flight gets it back. */
+    const targetLit = Boolean(view && view.targetAim && view.targetAim().active);
+    return lapReplay ? { ...lapReplay.state(), targetLit } : { open: false, targetLit };
+  };
+  /* One of those laps whole, samples and all, as plain arrays, so a capture
+   * can read the trace against the ghost of the same lap. Harness only. */
+  window.__lapTraceLap = (which) => {
+    window.__lapTrace();
+    const key = ghostCourseKey();
+    const lap = which === 'last' ? traceLast : which === 'previous' ? traceBook.previous(key) : traceBook.best(key);
+    return lap ? {
+      durationMs: lap.durationMs, lead: lap.lead, count: lap.count, splits: lap.splits,
+      cuts: lap.cuts, meta: lap.meta, data: Array.from(lap.data),
+    } : null;
   };
   /*
    * Replay mode: advance the replay clock by a fixed amount for

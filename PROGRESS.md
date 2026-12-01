@@ -77838,3 +77838,16 @@ The owner, 2026-11-30 11:59Z: "its all pushed to main, and running on the steam 
 
 - The probe's own flight into the gap did not hold height (a constant pitch stick in Acro, and too little throttle for the Realistic whoop), so it says nothing and is not counted; `__hit`, the frame loop's own query, is what the shell evidence rests on.
 - The first module hold ramped in one second and overshot to 1.87 m of a 2.28 m limit. A margin that thin would fail on a plant change for a reason that is not this table, so the ramp is two seconds.
+
+### To main, by the standing rule of 2026-11-10
+
+- Every condition held: reproduced on main a38914b (the house's own sweep, the module and the real shell's `__hit`, all above); the fix is the cause, the solid's shape, and nothing drawn moved; `check:heads` fails 3 on the base and passes 103 of 103 with it, and is an npm script; every check for what it touches passed on the tree pushed, run in a clean worktree of 0ab556f0, or failed the same line as on main (`goats-check`'s one, `lint:nouns`' 148). Not the physics, the plant, the module ABI or the build. Production served main a38914b byte for byte before the push, so the tree checked is the tree served.
+- Pushed 2026-12-01 00:29:38Z, a38914b to 0ab556f0, a fast forward, nothing forced. The fix is 404f7fb9; 7138c268 is the 2026-11-30 run's record merged, PROGRESS only.
+- Live check: by 00:31:32Z https://webfpv.org/sim/ served this tree's src/maps/heads/heads.js (a1906abc975c250b), page Last-Modified 00:30:41Z; index.html, src/main.js, src/fresh.js and src/ui/ui.js the repository's own. A fresh Playwright profile booted https://webfpv.org/sim/ to the shell in 10.2 s with no page error and no console error, and `?map=heads&craft=whoop65&fly=1` reached flight on the whoop with none either; there `__hit` answered no hit along both lines under the table and `obstacle` into a chair.
+- The Steam repack does not have it: it arrives by the repack's subtree pull, which was not asked for. src/maps/heads/heads.js is not a file the repack's notes name.
+- No verification scale was picked by the owner for this turn. Not flown by a person.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:32:22Z): 24 open, the 23 above and bug-7ca48902, filed at 00:16:38Z after the triage began and read (above); 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:33:23Z to 00:33:34Z: 24 updates, 24 answered 200. bug-b68f1abd `fixed`, naming 404f7fb9 on main. The other 23 `wontfix`: bug-b8840ed5 says what the camera and the column do near a pad, that a lower Camera angle helps and that the lesson is passed to the owner; bug-daaeccec says Springs back holds height and Stays put is the other choice; bug-5b0e7c51 says 3D mode was on and where to turn it off; the three feel notes off stock name their Motor power or weight; the rest say no code defect, numbers kept for the feel work and the Tunes panel. Afterwards the board lists 0 open and 0 in progress.
+- The first try at closing, from Python's own HTTP client, was refused 403 on its first GET, before any write; the run's earlier reads were curl, so the closing went through curl too.

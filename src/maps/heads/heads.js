@@ -138,6 +138,15 @@ const EAVE_UP = 4.9;
 /* How far the walls go into the ground under the basement's slab. */
 const FOOT = FL - 0.3;
 
+/* The dining table, plan metres on the main floor: its top's plan, the
+ * top's underside and its upper face over the floor, and the four chairs'
+ * middles, two on the south side and two on the north (mainFloor says what
+ * of it is solid; scripts/heads-check.js flies under it). */
+export const DINING = {
+  x0: 1.6, y0: 5.6, x1: 3.2, y1: 6.6, under: 0.7, top: 0.75,
+  chairs: [[1.9, 5.35], [2.9, 5.35], [1.9, 6.85], [2.9, 6.85]],
+};
+
 /* The rooms, inside faces. */
 const MAIN = { x0: TX, x1: MW.x1, y0: TX, y1: MW.y1 - TX };
 const FAMILY = { x0: TS.x0 + TX, x1: 13.75, y0: TX, y1: TS.y1 - TX };
@@ -955,11 +964,16 @@ function desk(H, x0, y0, x1, y1) {
 
 /* Four legs under a top that covers x0..x1, y0..y1, from h0 up to h1:
  * square, `t` thick, `inset` in from its edges. Drawn only; whatever they
- * hold up is solid on its own. */
-function legs(H, m, x0, y0, x1, y1, h0, h1, t, inset) {
+ * hold up is solid on its own. With `solid`, a name, each leg is also a
+ * solid of its own from the same numbers, for furniture a craft can fly
+ * under (the dining table). */
+function legs(H, m, x0, y0, x1, y1, h0, h1, t, inset, solid = null) {
   for (const x of [x0 + inset, x1 - inset - t]) {
     for (const y of [y0 + inset, y1 - inset - t]) {
       H.paint(m, x, y, h0, x + t, y + t, h1);
+      if (solid) {
+        H.hidden(x, y, h0, x + t, y + t, h1, 'obstacle', solid);
+      }
     }
   }
 }
@@ -999,17 +1013,37 @@ function mainFloor(H) {
     H.paint('homeCushion', a, m.y0 + 0.2, FM + 0.45, b, 0.95, FM + 0.64);
   }
   legs(H, 'homeWood', 3.6, m.y0, 4.4, 0.95, FM, FM + 0.1, 0.05, 0.03);
-  /* Dining: the table and its chairs as one block. */
-  H.box('homeWood', 1.6, 5.6, FM + 0.7, 3.2, 6.6, FM + 0.75, { name: 'table' });
-  H.hidden(1.2, 5.2, FM, 3.6, 7.0, FM + 0.75, 'obstacle', 'table and chairs');
-  /* Legs under the table and every chair, drawn: the block above is what
-   * a craft meets (the owner, 2026-10-21, "the chairs in the house need
-   * legs"). */
-  legs(H, 'homeWood', 1.6, 5.6, 3.2, 6.6, FM, FM + 0.7, 0.06, 0.05);
-  for (const [x, y] of [[1.9, 5.35], [2.9, 5.35], [1.9, 6.85], [2.9, 6.85]]) {
+  /*
+   * Dining: the table on four legs, and two chairs along each side.
+   *
+   * WHAT IS SOLID is what is drawn, and under the top is air, as under
+   * Nick's dining table (../house/house.js, diningRoom and tuck). The top
+   * is a solid and so is each leg. Each chair is one block from the floor
+   * to the top's height, from its back to the table's edge: the seat stands
+   * 0.1 m off the edge and 0.22 m under the top, and both are slots a craft
+   * wedges in (the gap rule, GAP_MIN in ../../props/parts.js), so a chair
+   * and the edge it faces are closed together, the way a tucked in chair
+   * and its table are. Between the two chairs on a side is 0.6 m, and
+   * under the top 0.7 m, both wider than the rule: lines a whoop flies.
+   *
+   * It was one block for the whole set, the floor to the top and 0.4 m
+   * past the table at either end, where nothing is drawn. When the owner
+   * asked for legs (2026-10-21, "the chairs in the house need legs") they
+   * were drawn over the block, so the gap between two chairs looked open
+   * and was a wall: bug-b68f1abd, "i expected to be able to fly underneath
+   * tables however clipped on the chairs that i wasnt touching", the
+   * craft set down against that face between the two south chairs.
+   * scripts/heads-check.js flies under it both ways, and the module lifts
+   * off the floor under it.
+   */
+  const dt = DINING;
+  H.box('homeWood', dt.x0, dt.y0, FM + dt.under, dt.x1, dt.y1, FM + dt.top, { name: 'table' });
+  legs(H, 'homeWood', dt.x0, dt.y0, dt.x1, dt.y1, FM, FM + dt.under, 0.06, 0.05, 'table leg');
+  for (const [x, y] of dt.chairs) {
     H.paint('homeWood', x - 0.2, y - 0.15, FM + 0.44, x + 0.2, y + 0.15, FM + 0.48);
     H.paint('homeWood', x - 0.2, y < 6 ? y - 0.15 : y + 0.11, FM + 0.48, x + 0.2, y < 6 ? y - 0.11 : y + 0.15, FM + 0.95);
     legs(H, 'homeWood', x - 0.2, y - 0.15, x + 0.2, y + 0.15, FM, FM + 0.44, 0.035, 0.015);
+    H.hidden(x - 0.2, y < dt.y0 ? y - 0.15 : dt.y1, FM, x + 0.2, y < dt.y0 ? dt.y0 : y + 0.15, FM + dt.top, 'obstacle', 'dining chair');
   }
   /* Kitchen: counters on the shared wall and the back wall, the fridge,
    * the cabinets over them, the sink under the window. */

@@ -64,7 +64,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadSim, SIM_OK, simErrorName } from '../tests/lib/simmod.js';
-import { headsLayout, basementFloorAt, S, FL, FG, FM, FU, worldAt, FRAME } from '../src/maps/heads/heads.js';
+import { headsLayout, basementFloorAt, S, FL, FG, FM, FU, worldAt, FRAME, DINING } from '../src/maps/heads/heads.js';
 import { headsDocument } from '../src/maps/heads/yard.js';
 import { MATERIALS as HOME_MATERIALS } from '../src/props/homes.js';
 import { GAP_MIN } from '../src/props/parts.js';
@@ -369,6 +369,12 @@ function groundChecks(placed) {
 /* 3. The lines a pilot flies                                          */
 /* ------------------------------------------------------------------ */
 
+/* The dining table's lines: between the two south chairs, along the
+ * table's middle, and half way from the floor to the underside of its top. */
+const DINING_GAP_X = (DINING.chairs[0][0] + DINING.chairs[1][0]) / 2;
+const DINING_MID_Y = (DINING.y0 + DINING.y1) / 2;
+const DINING_LOW = FM + DINING.under / 2;
+
 /* Each line is plan points [px, py, h], real metres, flown straight from
  * one to the next. */
 const LINES = [
@@ -398,6 +404,15 @@ const LINES = [
    * src/props/street.js). */
   ['under Heads\' car, across from the gap by the sedan', [[16.0, -3.15, 0.06], [18.9, -3.15, 0.06]]],
   ['under Heads\' car, along it from the street', [[17.4, -6.0, 0.06], [17.4, -0.6, 0.06]]],
+  /* Under the dining table (DINING in heads.js), half way up to its top,
+   * the ball's whole radius of air under it: north from the living room
+   * between the two chairs on each side, and end to end along its middle
+   * between the legs. It was one solid block from the floor to the top,
+   * wider than the table at both ends, so a whoop flown at the drawn gap
+   * between two chairs met a wall where it could see air (bug-b68f1abd,
+   * "clipped on the chairs that i wasnt touching"). */
+  ['under the dining table between its chairs, from the living room', [[DINING_GAP_X, 3.6, DINING_LOW], [DINING_GAP_X, 7.5, DINING_LOW]]],
+  ['under the dining table end to end, between its legs', [[1.0, DINING_MID_Y, DINING_LOW], [4.2, DINING_MID_Y, DINING_LOW]]],
   ['down Street A through the intersection', [[40.0, -14.5, 1.5], [-38.0, -14.5, 1.5]]],
   ['up the cross street', [[-15.0, -40.0, 1.5], [-15.0, 30.0, 1.5]]],
 ];
@@ -917,6 +932,18 @@ async function moduleBlock(placed) {
   check('two lift offs in the basement agree to the bit', c.hash === d.hash, c.hash.slice(0, 16));
   check('lifting off the basement floor and holding a metre and a half touches nothing', c.touched === 0 && c.top > 1.2,
     `${c.touched} steps in contact, up to ${r3(c.top)} m`);
+  /* Under the dining table, the plant's own world: off the oak between
+   * the legs and held half way up to the top (bug-b68f1abd: the plant met
+   * a block there, in contact from the first step). */
+  const [ux, uy, uz] = worldAt(DINING_GAP_X, DINING_MID_Y, FM);
+  const under = { x: ux, y: uy, z: uz, yaw: 0 };
+  const hold = S * (DINING_LOW - FM);
+  const ceiling = S * DINING.under;
+  const low = (t) => Math.min(hold, hold * (t / 2000));
+  const e = await hoverFlight(wasm, config, colliders, placed, 3000, low, under);
+  check('lifting off the floor under the dining table and holding half way to its top touches nothing',
+    e.touched === 0 && e.top > 0.8 * hold && e.top < ceiling - CRAFT_WORLD_R,
+    `${e.touched} steps in contact, up to ${r3(e.top)} m, the top's underside ${r3(ceiling)} m up`);
 }
 
 

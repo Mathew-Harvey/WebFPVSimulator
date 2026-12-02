@@ -542,6 +542,11 @@ body.career-flight:not(.career-score) #ui .score-combo { visibility: hidden; }
   background: var(--c-amber); color: var(--c-ink); font-weight: 900; border: 3px solid var(--c-ink);
 }
 #career .cr-note { margin: 0; padding: 9px 13px; border-left: 6px solid var(--c-mint); background: rgba(125,255,180,0.2); font-size: clamp(13px, 1vw, 16px); line-height: 1.45; font-weight: 600; }
+#career .cr-demo-btn { align-self: flex-start; margin-top: 4px; }
+#career .cr-demo { margin-top: 6px; padding: 10px; background: var(--c-card); border: 3px solid var(--c-ink); box-shadow: 4px 4px 0 var(--c-ink); }
+#career .cr-demo[hidden] { display: none; }
+#career .cr-demo-pic svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; }
+#career .cr-demo-cap { margin: 8px 0 0; font-size: clamp(13px, 1vw, 16px); line-height: 1.4; font-weight: 700; color: var(--c-ink); }
 #career .cr-sticks { display: flex; gap: 12px; justify-content: center; }
 #career .cr-gimbal { flex: 1 1 0; max-width: 170px; text-align: center; opacity: 0.45; }
 #career .cr-gimbal.is-used { opacity: 1; }

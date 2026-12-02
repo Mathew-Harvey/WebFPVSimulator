@@ -118,6 +118,7 @@
     'src/capture.js',
     'src/career/controller.js',
     'src/career/curriculum.js',
+    'src/career/demos.js',
     'src/career/geometry.js',
     'src/career/icons.js',
     'src/career/maps.js',

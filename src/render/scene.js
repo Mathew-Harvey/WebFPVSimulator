@@ -58,6 +58,7 @@ import { PIPE_OD as RACEGOW_PIPE_OD_TRUE,
   ROOM_WIDTH as ROOM_WIDTH_TRUE, ROOM_DEPTH as ROOM_DEPTH_TRUE,
   ROOM_HEIGHT as ROOM_HEIGHT_TRUE } from '../trackbuilder/racegow.js';
 import { MICRO_SCALE } from '../game/track.js';
+import { CORNER, cornerPlace } from '../game/pilotscorner.js';
 
 /*
  * A RACEGOW ROOM, IN THE SCENE'S METRES RATHER THAN RACEGOW'S OWN.
@@ -3398,7 +3399,7 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
         });
       }
       if (course.trackClass !== 'micro') {
-        pilotsCorner(course, s, n, height, colliders, baker);
+        pilotsCorner(course, s, height, colliders, baker);
       }
     }
   }
@@ -3422,30 +3423,30 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
  *
  * WHICH WAY IS BEHIND. Away from the first station the lap flies, which is where the pads launch to. Plan geometry at
  * scene build, nothing per frame.
+ *
+ * NEVER IN THE LAP. Put 5.5 m behind the pads on every track for a month, it stood in the racing line on 17 of the
+ * board's 52 tracks with pads, every one published before it existed. Where it goes, and the sizes below, are
+ * src/game/pilotscorner.js, which keeps it off the line and off every other piece of the track.
  */
-const CORNER = {
-  back: 5.5,      /* pads to the middle of the shade, metres */
-  net: 2.4,       /* pads to the net */
-  netH: 2.2,
-  shade: 3,       /* the pop up's square side */
-  legH: 2.3,
-  peak: 0.55,
-  tableW: 1.8,
-  tableD: 0.7,
-  tableH: 0.74,
-};
-function pilotsCorner(course, s, pads, height, colliders, baker) {
+function pilotsCorner(course, s, height, colliders, baker) {
+  /*
+   * WHERE, decided in src/game/pilotscorner.js against the racing line and everything else on the track, because
+   * this file cannot be loaded by a check in plain Node. The owner's place when it is clear, the nearest clear place
+   * along the start line or further back when it is not, and nowhere when nothing in reach is clear: a corner that
+   * stands in the lap is a wall across somebody's start and finish gate (bug-10188c67).
+   */
+  const place = cornerPlace(course, s);
+  if (!place) {
+    return;
+  }
   const mats = sharedObstacleMats();
-  const first = (course.stations || [])[0];
-  let fx = first ? first.x - s.x : Math.sin(s.yaw);
-  let fz = first ? first.z - s.z : Math.cos(s.yaw);
-  const fl = Math.hypot(fx, fz) || 1;
-  fx /= fl;
-  fz /= fl;
-  /* Across, to the pilots' right as they face the course. */
-  const ax = -fz;
-  const az = fx;
-  const at = (back, across) => ({ x: s.x - fx * back + ax * across, z: s.z - fz * back + az * across });
+  const { fx, fz, ax, az } = place;
+  /* Behind the pads and across, to the pilots' right as they face the course, from the slot the corner was given. */
+  const at = (back, across) => {
+    const b = back + place.deeper;
+    const a = across + place.across;
+    return { x: s.x - fx * b + ax * a, z: s.z - fz * b + az * a };
+  };
   const yaw = Math.atan2(fx, fz);
   const g = new THREE.Group();
   const tube = 0.025;
@@ -3512,11 +3513,9 @@ function pilotsCorner(course, s, pads, height, colliders, baker) {
   const tb = at(CORNER.back + 0.4, CORNER.tableW / 2);
   colliders.add('obstacle', ta.x, ty + CORNER.tableH * 0.5, ta.z, tb.x, ty + CORNER.tableH * 0.5, tb.z, CORNER.tableH * 0.5);
 
-  /* The net: as wide as the pads and the shade, between them, on two posts. The pads' row is read off the start
-   * block's own spacing and pad size, as the loop that places them does: a fixed 1.2 m a pad left a row of eight at
-   * 3 m spacing standing 10 m wider than its net. */
-  const padRow = (pads - 1) * (s.dims.spacing || 0) + (s.dims.padSize || 0);
-  const width = Math.max(CORNER.shade + 2, padRow + 2);
+  /* The net: as wide as the pads and the shade, in front of the shade, on two posts. Its width is netWidth's, the
+   * pads' own row: a fixed 1.2 m a pad left a row of eight at 3 m spacing standing 10 m wider than its net. */
+  const width = place.width;
   const na = at(CORNER.net, -width / 2);
   const nb = at(CORNER.net, width / 2);
   const ya = height(na.x, na.z);

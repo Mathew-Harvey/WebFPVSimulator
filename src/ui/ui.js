@@ -8255,6 +8255,24 @@ export class Ui {
   }
 
   /*
+   * THE REPLAY'S ROW on the pause menu, under the Ghost row: the newest lap
+   * and the ghost it chased, flown again together in the room
+   * (src/lapreplay/view.js, drawn by the shell over this menu). The shell sets
+   * it with a note that says what will be replayed (syncReplayRow in
+   * main.js), or null where there is no lap to replay.
+   */
+  setReplayRow(row) {
+    this.replayRow = row || null;
+    if (this.screen === 'paused') {
+      this.renderMenu();
+    }
+  }
+
+  replayItems() {
+    return this.replayRow ? [{ label: 'Replay', action: 'replay-lap', note: this.replayRow.note }] : [];
+  }
+
+  /*
    * THE GOAT MAP'S ROW on the pause menu, as an array to spread in place,
    * when the map is the goat map (`goatsOn`, which goatFrame in main.js
    * keeps). A goat in Heads' garage stays there through every crash and
@@ -12534,6 +12552,7 @@ export class Ui {
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
+        ...this.replayItems(),
         ...(trouble ? [trouble] : []),
         ...this.goatItems(),
         { label: 'Does it feel wrong?', section: true },
@@ -18225,6 +18244,11 @@ export class Ui {
       this.screenSeq = (this.screenSeq || 0) + 1;
     }
     this.closeDrop();
+    /* What the shell drew over the pause menu (this.overlay, the replay)
+     * goes with the pause, by whatever route the pilot left it. */
+    if (this.overlay && this.overlay.isOpen && screen !== 'paused') {
+      this.overlay.close();
+    }
     /* A flight is the only thing that moves a mini game's best, and the
      * title is where the panels show them: read again on the next draw. */
     if (screen === 'flight' || screen === 'title') {
@@ -24223,6 +24247,14 @@ export class Ui {
       this.act('resume');
       return;
     }
+    /* The replay's row (replayItems): the replay over this menu, which
+     * stays paused under it. */
+    if (action === 'replay-lap') {
+      if (this.onReplayLap) {
+        this.onReplayLap();
+      }
+      return;
+    }
     /* Career. Its card on the gate and its rows in a lesson's
      * pause belong to the career, which main.js routes (onCareer). */
     if (typeof action === 'string' && action.startsWith('career') && this.onCareer) {
@@ -25639,6 +25671,29 @@ export class Ui {
      * not see the held switch as a press when it stops listening.
      */
     if (this.padListening) {
+      this.padPrev = now;
+      return;
+    }
+    /*
+     * WHAT THE SHELL DREW OVER THE MENU (this.overlay, the replay in
+     * src/lapreplay/view.js): while it is open the sticks and buttons are its
+     * keys, as keydowns on the document, which is where it listens. Up and
+     * down move, select and roll right are Enter, back and roll left are
+     * Escape. The menu behind hears nothing.
+     */
+    if (this.overlay && this.overlay.isOpen) {
+      const send = (k) => document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: k, code: k, bubbles: true, cancelable: true,
+      }));
+      if (now.up && !this.padPrev.up) {
+        send('ArrowUp');
+      } else if (now.down && !this.padPrev.down) {
+        send('ArrowDown');
+      } else if ((now.back && !this.padPrev.back) || (now.left && !this.padPrev.left)) {
+        send('Escape');
+      } else if ((now.select && !this.padPrev.select) || (now.right && !this.padPrev.right)) {
+        send('Enter');
+      }
       this.padPrev = now;
       return;
     }

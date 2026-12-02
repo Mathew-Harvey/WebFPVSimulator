@@ -242,6 +242,8 @@ export class MotorAudio {
     /* How many times the context has been asked back without a gesture since
      * it last ran: see stateChanged. */
     this.selfWakes = 0;
+    /* The context time the live update last scheduled at: see update. */
+    this.liveT = -1;
   }
 
   /* P12: steady state AudioNode count. */
@@ -432,6 +434,8 @@ export class MotorAudio {
 
   attach(ctx, destination) {
     this.ctx = ctx;
+    /* A new context's clock starts again from zero: see update. */
+    this.liveT = -1;
     this.watchState(ctx);
     const out = destination || ctx.destination;
     /* One place where nodes come into existence, so the P12 count cannot
@@ -991,6 +995,46 @@ export class MotorAudio {
       return;
     }
     const t = atTime == null ? this.ctx.currentTime : atTime;
+    /*
+     * NOTHING IS SCHEDULED ON A CLOCK THAT HAS STOPPED.
+     *
+     * A Steam review of 2026-12-03: after nearly an hour in one session the
+     * frame rate fell and kept falling until the sticks lagged, and leaving
+     * to the title and coming back cured it. This was it. The browser
+     * suspends a context for its own reasons (an output device changing or
+     * sleeping, which a monitor's HDMI audio does, a sleep, a tab put away;
+     * see wake), and a radio pilot makes no gesture to ask it back. Its
+     * currentTime stops. Chromium drops an automation event from a param's
+     * timeline only once the clock has run past it, so with the clock
+     * stopped every setTargetAtTime below, thirteen a frame, stayed on its
+     * timeline at the same instant, and each new one is inserted by a walk
+     * along the ones already there. Measured headless in the real shell:
+     * script time per frame 1.1 ms rising to 4.4 ms in eight minutes, with
+     * setTargetAtTime alone 1.8 s of a 15 s profile, and none of it with the
+     * clock running. A stopped context makes no sound, so there is nothing
+     * to schedule; the first frame after it runs again sets every target
+     * from where the flight is then. The same holds for a context that says
+     * 'running' while its clock does not move, which is what a lost output
+     * device can leave behind: a frame whose time is not past the last one
+     * scheduled adds nothing the last one did not. That also skips the
+     * frames an uncapped frame rate draws inside one 128 sample render
+     * quantum, which all scheduled at the same instant anyway, so the most a
+     * target waits is that quantum, under 3 ms. Only the live path: an
+     * offline render passes atTime and its context reads 'suspended' until
+     * it renders. scripts/audio-clock-check.js holds this.
+     */
+    const live = atTime == null;
+    if (live && (this.ctx.state !== 'running' || !(t > this.liveT))) {
+      if (!this.enabled) {
+        this.music.pause();
+      } else {
+        this.music.tick(t);
+      }
+      return;
+    }
+    if (live) {
+      this.liveT = t;
+    }
     /*
      * MASTER_CEILING is headroom, and it is the number that makes A3's true
      * peak bar hold at every volume setting rather than only at the default.

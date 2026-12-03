@@ -272,6 +272,7 @@ import {
   closeCallCount, drawMangaPage, drawRunCard, mangaPanels, pageSentence,
 } from './mangapage.js';
 import { paintTitle, setLettering } from './lettering.js';
+import { dartSvg } from './dart.js';
 import {
   GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_WAYS, GATE_ROOMS, GATE_SIDES, SOLO_PANELS, paintGatePilot, quadBadgeSvg, sceneFor,
 } from './gatepages.js';
@@ -19850,7 +19851,12 @@ export class Ui {
     this.lock = el('div', 'lock is-off');
     this.lockBox = el('div', 'lock-box');
     this.lockBox.append(el('i', 'lc tl'), el('i', 'lc tr'), el('i', 'lc bl'), el('i', 'lc br'));
+    /* The chevron is the game's dart (src/ui/dart.js), radius 17, in
+     * currentColor. It was a border triangle 30 by 27, within two degrees
+     * of equilateral, which turned to a gate points at three places
+     * (bug-b2b4f75e). */
     this.lockArrow = el('div', 'lock-arrow');
+    this.lockArrow.innerHTML = dartSvg(17);
     this.lockDist = el('div', 'lock-dist', '');
     this.lock.append(this.lockBox, this.lockArrow, this.lockDist);
     /* Last written values. Every one of these is a style write per frame if

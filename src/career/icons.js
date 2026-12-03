@@ -22,6 +22,8 @@
  * with WebFPV. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { dartSvg } from '../ui/dart.js';
+
 export const INK = '#0b1116';
 export const MEDAL_FILL = Object.freeze({
   gold: '#ffd45c',
@@ -160,6 +162,18 @@ export function lessonGlyph(lesson) {
 
 export function glyphOf(kind) {
   return svg(GLYPHS[kind] || GLYPHS.takeoff, `cr-glyph cr-glyph-${kind}`);
+}
+
+/*
+ * The marker's arrow, at the edge of the picture while the next target is
+ * off it: the game's dart (src/ui/dart.js), amber in an ink line, pointing
+ * up, turned by the marker. Radius 17 is the old triangle's reach and the
+ * line is the mini games' 3 px. It was a CSS border triangle 30 by 26,
+ * which is equilateral and so pointed three ways at once (bug-b2b4f75e).
+ */
+export const MARKER_ARROW_R = 17;
+export function markerArrowSvg() {
+  return dartSvg(MARKER_ARROW_R, { fill: '#ffd45c', stroke: INK, line: 3 });
 }
 
 /* A star, filled when earned. Three to a lesson: finishing, silver, gold. */

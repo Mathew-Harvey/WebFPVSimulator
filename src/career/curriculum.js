@@ -241,7 +241,7 @@ export const CHAPTERS = [
             'Ease the stick down to land. Gently is the whole trick.',
           ],
           sticks: [{ stick: 'throttle', dir: 'up' }],
-          note: 'Angle mode levels the quad for you, and this lesson shows you the quad from behind. Real pilots fly from the quad\'s own camera, and you will too from lesson three.',
+          note: 'Angle mode, also called self level, levels the quad for you whenever you let go of the stick. Show me puts it next to Acro, the mode racers and freestyle pilots fly. This lesson shows you the quad from behind. Real pilots fly from the quad\'s own camera, and you will too from lesson three.',
         },
         objectives: [
           { kind: 'takeoff', text: 'Take off', hint: 'Push {throttle} up, slowly.' },
@@ -512,7 +512,7 @@ export const CHAPTERS = [
             'Tap the other way to undo it. Small and often.',
           ],
           sticks: [{ stick: 'pitch', dir: 'tap' }, { stick: 'roll', dir: 'tap' }, { stick: 'throttle', dir: 'hold' }],
-          note: 'Everything from here on is flown in Acro.',
+          note: 'Acro mode has no self levelling: the quad keeps the angle you leave it at. Show me puts it next to Angle. Everything from here on is flown in Acro.',
         },
         objectives: [
           { kind: 'takeoff', text: 'Take off', hint: 'A little throttle and a little forward tilt.' },
@@ -903,7 +903,7 @@ export const CHAPTERS = [
   {
     id: 'c6',
     title: 'Segmented Flips and Rolls',
-    blurb: 'Stopping a rotation where you mean to: knife edge, inverted, and rotations in steps.',
+    blurb: 'Stopping a rotation where you mean to: knife edge, upside down, and rotations in steps.',
     mode: 'acro',
     lessons: [
       {
@@ -937,19 +937,19 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: built(trainingField('trk-c4a91062', 'Training Field')),
         briefing: {
-          goal: 'Half a roll to upside down, hold it for a second, and half a roll back.',
+          goal: 'Roll half way over so the quad is upside down, hold it there for a second, then roll back to level. Upside down, not backwards.',
           why: 'Upside down, throttle pushes you at the ground. Hang there with the throttle low, then come back.',
           steps: [
             'Climb high, well above the rooftops.',
-            'Half roll and stop, throttle low.',
-            'Half roll back and catch it with throttle.',
+            'Roll half way over and stop, upside down. Throttle low.',
+            'Roll the rest of the way back to level and catch it with throttle.',
           ],
           sticks: [{ stick: 'roll', dir: 'tap' }, { stick: 'throttle', dir: 'down' }],
         },
         objectives: [
           { kind: 'takeoff', text: 'Take off and climb', minHeight: 4, hint: 'High.' },
-          { kind: 'attitude', text: 'Hang inverted for 1 s', pose: 'inverted', seconds: 1, minHeight: 3, hint: 'Half a roll, throttle low.' },
-          { kind: 'level', text: 'Back to level', seconds: 0.4, hint: 'Half roll back, then throttle.' },
+          { kind: 'attitude', text: 'Hang upside down for 1 s', pose: 'inverted', seconds: 1, minHeight: 3, hint: 'Half a roll, not a flip. Throttle low.' },
+          { kind: 'level', text: 'Back to level', seconds: 0.4, hint: 'Roll back to level, then throttle.' },
         ],
         medals: { gold: 12000, silver: 24000 },
         crashTip: 'Throttle low while you are upside down, or it drives you into the ground.',
@@ -961,20 +961,20 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: built(trainingField('trk-c4a91063', 'Training Field')),
         briefing: {
-          goal: 'A roll in two halves: half a roll, a clear stop upside down, then the other half the same way.',
+          goal: 'One roll, done in two halves: roll half way over and stop, upside down, then roll the other half the same way to finish level.',
           why: 'A rotation in segments shows you have the stick, not the other way round. Judges call it a segmented roll.',
           steps: [
-            'Half a roll and stop upside down.',
+            'Roll half way over and stop, upside down.',
             'Hold it there for a beat: count "one".',
-            'The second half, the same direction.',
+            'Roll the second half the same way, back to level.',
           ],
           sticks: [{ stick: 'roll', dir: 'tap' }],
         },
         objectives: [
           { kind: 'takeoff', text: 'Take off and climb', minHeight: 4, hint: 'High.' },
           {
-            kind: 'segmented', text: 'A segmented roll', axis: 'roll', mode: 'same', minHeight: 3,
-            hint: 'Half, stop, half, same way.',
+            kind: 'segmented', text: 'A roll in two halves, with a stop upside down', axis: 'roll', mode: 'same', minHeight: 3,
+            hint: 'Half a roll, a stop, then the other half the same way.',
           },
         ],
         medals: { gold: 14000, silver: 28000 },
@@ -987,7 +987,7 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: built(trainingField('trk-c4a91064', 'Training Field')),
         briefing: {
-          goal: 'A flip in two halves: half a flip, a clear stop upside down, then the other half the same way.',
+          goal: 'One flip, done in two halves: flip half way over, nose first, and stop upside down, then flip the other half the same way to finish level.',
           why: 'The same discipline on the pitch axis, where the stop is harder because the nose points at the ground.',
           steps: [
             'Climb really high, higher than for any trick before, then half a flip forward and stop, upside down.',
@@ -999,8 +999,8 @@ export const CHAPTERS = [
         objectives: [
           { kind: 'takeoff', text: 'Take off and climb', minHeight: 4, hint: 'High.' },
           {
-            kind: 'segmented', text: 'A segmented flip', axis: 'pitch', mode: 'same', minHeight: 3,
-            hint: 'Half, stop, half, same way.',
+            kind: 'segmented', text: 'A flip in two halves, with a stop upside down', axis: 'pitch', mode: 'same', minHeight: 3,
+            hint: 'Half a flip, a stop, then the other half the same way.',
           },
         ],
         medals: { gold: 14000, silver: 28000 },
@@ -1013,7 +1013,7 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: built(trainingField('trk-c4a91065', 'Training Field')),
         briefing: {
-          goal: 'Half a roll to upside down, a stop, and half a roll back the way you came.',
+          goal: 'Roll half way over and stop, upside down, then roll back the way you came to finish level.',
           why: 'A rewind undoes a rotation: the same axis, the other direction. It is the first trick that looks like a trick.',
           steps: [
             'Half a roll and stop upside down.',
@@ -1024,7 +1024,7 @@ export const CHAPTERS = [
         },
         objectives: [
           { kind: 'takeoff', text: 'Take off and climb', minHeight: 4, hint: 'High.' },
-          { kind: 'segmented', text: 'An invert rewind', axis: 'roll', mode: 'back', minHeight: 3, hint: 'Half, stop, half back.' },
+          { kind: 'segmented', text: 'An invert rewind', axis: 'roll', mode: 'back', minHeight: 3, hint: 'Half a roll, a stop, then half a roll back the way you came.' },
         ],
         medals: { gold: 14000, silver: 28000 },
         crashTip: 'Same as the segmented roll, but the second half goes back the other way.',
@@ -2129,22 +2129,23 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: place('bardwell'),
         briefing: {
-          goal: 'The race\'s line along Joshua Bardwell\'s woods: the north corner, over the fence, the top of the woods, into the trees and the west gate. Then thread between two trees twice.',
+          goal: 'The race\'s line along Joshua Bardwell\'s woods: the north corner, over the fence, the top of the woods, into the trees and the west gate. Then fly between two trees, two times.',
           why: 'Trees are the hardest proximity there is: thin, everywhere, and they do not move for you. Flying a line through them is what makes a freestyle pilot.',
           steps: [
             'East from the lawn to the north corner frame, then over the fence.',
             'West along the top of the woods and into the trees.',
-            'Out through the west gate, then find two trees close together and fly between them.',
+            'Out through the west gate. Then find two trees close together and fly between them.',
+            'Do it a second time, between any two trees. Two separate passes.',
           ],
           sticks: [{ stick: 'roll', dir: 'both' }, { stick: 'yaw', dir: 'both' }, { stick: 'throttle', dir: 'hold' }],
         },
         objectives: [
           {
-            kind: 'gap', text: 'Along the woods',
+            kind: 'gap', text: 'First, along the woods',
             names: ['THE NORTH CORNER', 'OVER THE FENCE', 'THE TOP OF THE WOODS', 'INTO THE TREES', 'THE WEST GATE'], ordered: true,
             hint: 'Follow the marker, frame to frame.',
           },
-          { kind: 'close', text: 'Thread two trees, twice', kinds: ['thread'], count: 2, hint: 'Between two trunks, level.' },
+          { kind: 'close', text: 'Then, fly between two trees, two times', kinds: ['thread'], count: 2, hint: 'Level, without touching. Two separate passes.' },
         ],
         /* PROVISIONAL: about 160 m of frames, then the threads. */
         medals: { gold: 40000, silver: 75000 },
@@ -2184,19 +2185,20 @@ export const CHAPTERS = [
         camera: 'fpv',
         world: place('heads'),
         briefing: {
-          goal: 'Round Heads\' house from Infinity Loops: out through the side gate, back through the garage gate, and 600 points of close calls along the way.',
+          goal: 'Round Heads\' house from Infinity Loops, in two parts. First, out through the side gate and back in through the garage gate. Then, score 600 points of close calls along the walls and fences.',
           why: 'Heads flies this yard close to everything. A proximity run is a line that keeps you near walls, fences and under the eaves the whole way round.',
           steps: [
             'Out of the garage, skim along the house to the side gate.',
             'Round the back, low along the fences.',
-            'In through the garage gate. Skims, threads and unders all count.',
+            'In through the garage gate. The 600 points only start counting once both gates are done.',
+            'Then fly the walls and fences close: skims, threads and unders all count.',
           ],
           sticks: [{ stick: 'roll', dir: 'both' }, { stick: 'yaw', dir: 'both' }, { stick: 'throttle', dir: 'hold' }],
           note: 'Heads\' house, flown on a whoop.',
         },
         objectives: [
-          { kind: 'gap', text: 'Side gate and garage gate', names: ['SIDE GATE', 'THE GARAGE GATE'], hint: 'Follow the marker.' },
-          { kind: 'close', text: '600 points of close calls', kinds: ['skim', 'thread', 'under'], points: 600, hint: 'Along the walls and fences.' },
+          { kind: 'gap', text: 'First, the side gate and the garage gate', names: ['SIDE GATE', 'THE GARAGE GATE'], hint: 'Follow the marker. No points yet.' },
+          { kind: 'close', text: 'Then, score 600 points of close calls', kinds: ['skim', 'thread', 'under'], points: 600, hint: 'Only close calls from now on count. Along the walls and fences.' },
         ],
         /* PROVISIONAL. */
         medals: { gold: 45000, silver: 80000 },

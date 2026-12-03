@@ -77904,6 +77904,33 @@ The owner, 2026-11-30 11:59Z: "its all pushed to main, and running on the steam 
 - Read again before closing (00:43:41Z and 00:45:28Z): 39 open, the 37 above and two filed after the triage began, both read: bug-e51bb9c3 (feel, twitchy, 00:24:43Z, a DJI `HID Interface` 2ca3:1021 on the AETR guess, 215 s flown, every axis moving, nothing dead or missing, Actual 600 deg/s, stock hover line) and bug-291e9d27 (tune, 00:40:49Z, flown at Weight 105 and Motor power 100, its line the setting at filing, Weight 95 at 90, the known case). 0 in progress.
 - Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:45:37Z to 00:46:00Z: 39 updates, 39 answered 200. bug-10188c67 `fixed`, naming 437d20e5 on main. The other 38 `wontfix`: bug-1ce179db a look note passed to the owner; bug-d90f5d83 not reproduced, what the second objective asks, and the announcement passed to the owner; bug-d05873e1 points at Settings, Pilot, Fullscreen in flight; bug-428d5dd1 says 3D was on and where to turn it off; bug-d3f56968 says the radio reached every end and the line is stock; the off stock feel notes and tune reports name their settings; the rest say no code defect, kept for the feel work and the Tunes panel. Afterwards (00:46:00Z) the board lists 0 open and 0 in progress.
 
+## 2026-12-02: clearer lesson goals, Show me pictures, Angle or Acro intro (Steam review, thread "Make lesson goals clearer for new pilots")
+
+A new pilot's Steam review (flying about 20 hours, reading Chinese) said some lesson tasks could not be understood without guessing: "keep threading two trees", the half flips and half rolls, "inverted" (upside down or backwards?), and the Heads' Yard lesson where the 600 points were thought to be scored in the first part. It asked for a short demo and for Angle and Acro to be explained.
+
+### What changed
+
+- `src/career/curriculum.js`: wording only. Tree Line and Heads' Yard now say "First, ..." and "Then, ..." on their two jobs, and say the 600 points only count after both gates (checked in `objectives.js`: only the active objective hears the counter). "Thread two trees, twice" is "Fly between two trees, two times, two separate passes". Inverted is "upside down, not backwards" in lessons 6-2 to 6-5, and the segmented lessons say what the two halves are. Lessons 1-1 and 3-1 explain Angle (self level) and Acro in their notes. Lesson titles are unchanged (the zh-Hans title for Inverted Hang is now 倒挂悬停, because 倒飞 was the word the reviewer found unclear).
+- `src/career/demos.js` (new): a Show me button on the briefing of 15 lessons (flip, back flip, roll, roll each way, double, knife edge, upside down, segmented roll and flip, rewind, skim, thread, under, and Angle against Acro). SVG with SMIL animation, built when the button is pressed and thrown away when it is pressed again. Nothing loads or runs before that, so nothing touches the flight loop, input or physics.
+- `src/career/screens.js`, `style.js`: the button under the goal, the panel, the focus order (gamepad walks Show me, Fly, Back).
+- 47 new or changed English strings translated into all nine languages (machine drafts, like the rest); 27 old ones dropped where nothing else uses them. `scripts/i18n/source.json`, `src/i18n/lang/*.js`.
+- `tests/career/career-demos.test.js` (new, in `check:career`): every picture draws and has words, every named lesson exists, the new strings are in the source, the old wordings are gone.
+- `src/fresh.js` regenerated (`git add -N` first: the served list is read from git).
+
+### Checks run this turn
+
+- `npm run check:career` 187 passed, `npm run check:careerui` 208 passed, `lint:i18n` ok (5213 strings, 9 languages), `lint:preload` 2 of 2, `lint:nouns` 148 (the same count as before; my French line first made it 149 with "course", reworded).
+- Looked at the briefing in headless Chromium (Show me open on 6-2 and 6-3), and every picture frame drawn and viewed.
+- Not run: `npm run verify` (nothing here is physics, the plant, the ABI or the build), `shots.js`, the Steam repack. Not flown.
+
+### The slowdown after about an hour (not reproduced)
+
+Soak probes in headless Chromium (software rendering, 480 by 300, Low): free flight on the field 6,588 frames, heap 12 to 13.5 MB flat; a career lesson (3-5) 9,448 frames, heap 17.5 to 18.2 MB flat; the same lesson as Steam in Simplified Chinese, 14,767 frames, heap 18.5 to 19.3 MB then back to 18.8, DOM nodes 1,584 flat, three.js geometries 174 to 182 once then flat, textures and programs flat. The i18n memo and the log arrays in main.js are all capped. So no JS or GPU object growth was found, and no fix was made. The report's own hint (RTX 2060 on a 4K screen, a long Steam session, fine again after leaving the race) fits GPU load or heat on a 4K surface as well as a leak. Nothing was run on a real GPU, or on the repack.
+
+### What went wrong
+
+- `git stash` with an intent-to-add file failed, so a baseline lint run compared the same tree twice; the extra noun came from my own French line.
+- First soak sat on the title; the page needs `ui.onAction('fly')` or `__career.open` to leave it.
 ## 2026-12-02 | perf | Long sessions slowed down: the motor sound piled up on a stopped audio clock
 
 The ask: a Steam review (Ryzen 5 3600, RTX 2060, 4K, Windows 11) said that after nearly an hour of play the frame rate fell and kept falling until the screen lagged, and leaving to the title and coming back cured it. The owner: "Let's enhance and fix the memory leak".

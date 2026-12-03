@@ -60,6 +60,7 @@ import {
   checkSvg, coachSvg, lessonGlyph, lockSvg, medalSvg, starSvg,
 } from './icons.js';
 import { sticksHtml } from './sticks.js';
+import { demoCaption, demoKindOf, demoSvg } from './demos.js';
 import { sticksIn } from './words.js';
 import { SMALL_WINDOW, injectCareerStyle } from './style.js';
 import { achievementSvg } from '../steam/achievementart.js';
@@ -1436,7 +1437,8 @@ export class CareerScreens {
 
     const job = el('div', 'cr-panel cr-brief-job');
     job.append(el('span', 'cr-kick', 'The job'));
-    job.append(el('p', 'cr-goal', sticksIn(lesson.briefing.goal, stickMode, { keys })));
+    const goalAt = el('p', 'cr-goal', sticksIn(lesson.briefing.goal, stickMode, { keys }));
+    job.append(goalAt);
     const steps = el('ol', 'cr-steps');
     for (const s of lesson.briefing.steps) {
       steps.append(el('li', null, sticksIn(s, stickMode, { keys })));
@@ -1444,6 +1446,32 @@ export class CareerScreens {
     job.append(steps);
     if (lesson.briefing.note) {
       job.append(el('p', 'cr-note', sticksIn(lesson.briefing.note, stickMode, { keys })));
+    }
+    /* Show me: a small drawing of the move, built when it is asked for and
+     * dropped when it is put away (./demos.js). Nothing is made until then. */
+    const demoKind = demoKindOf(lesson.id);
+    let showBtn = null;
+    if (demoKind) {
+      showBtn = button('Show me', null, 'cr-demo-btn');
+      showBtn.setAttribute('aria-expanded', 'false');
+      const panel = el('div', 'cr-demo');
+      panel.hidden = true;
+      showBtn.addEventListener('click', () => {
+        const open = panel.hidden;
+        panel.textContent = '';
+        panel.hidden = !open;
+        showBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        showBtn.firstChild.textContent = tr(open ? 'Hide' : 'Show me');
+        if (open) {
+          const pic = el('div', 'cr-demo-pic');
+          pic.innerHTML = demoSvg(demoKind);
+          panel.append(pic, el('p', 'cr-demo-cap', demoCaption(demoKind)));
+          if (panel.scrollIntoView) {
+            panel.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+          }
+        }
+      });
+      goalAt.after(showBtn, panel);
     }
     page.append(job);
 
@@ -1477,8 +1505,9 @@ export class CareerScreens {
     page.append(go);
     b.append(page);
     b.append(legendBar([['Enter', 'Fly'], ['Esc', 'Back'], ['R', 'In flight: restart'], ['Esc', 'In flight: pause']]));
-    this.hoverFocus([this.flyBtn, back]);
-    this.setFocus([this.flyBtn, back], 0);
+    const reach = showBtn ? [showBtn, this.flyBtn, back] : [this.flyBtn, back];
+    this.hoverFocus(reach);
+    this.setFocus(reach, showBtn ? 1 : 0);
     this.settle();
   }
 

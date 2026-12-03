@@ -680,10 +680,14 @@ body.career-score #career .cr-obj { top: 150px; }
   position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
   border: 3px solid var(--c-amber); box-shadow: 0 0 0 2px var(--c-ink);
 }
+/* The arrow is the game's dart (markerArrowSvg in icons.js), on a 40 px
+   square centred on the marker's point, so the turn is about that point.
+   It was a border triangle 30 by 26, equilateral, which points three ways
+   at once (bug-b2b4f75e). Its ink line is drawn in the SVG. */
 #career .cr-marker .cr-marker-arrow {
-  position: absolute; left: -15px; top: -18px; width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent;
-  border-bottom: 26px solid var(--c-amber); filter: drop-shadow(0 0 2px var(--c-ink)); display: none;
+  position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; display: none;
 }
+#career .cr-marker .cr-marker-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
 #career .cr-marker.edge .cr-marker-dot { display: none; }
 #career .cr-marker.edge .cr-marker-arrow { display: block; }
 #career .cr-marker .cr-marker-dist { position: absolute; left: 22px; top: -10px; font-size: 14px; font-weight: 800; color: var(--c-amber); text-shadow: 1px 1px 0 var(--c-ink); white-space: nowrap; }

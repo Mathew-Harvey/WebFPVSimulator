@@ -146,6 +146,7 @@
     "check:path": "node scripts/path-check.js",
     "check:raceline": "node scripts/raceline-check.js",
     "check:corner": "node scripts/corner-check.js",
+    "check:dart": "node scripts/dart-check.js",
     "check:features": "node scripts/features-check.js",
     "check:fresh": "node scripts/fresh-check.js",
     "check:glloss": "node scripts/glloss-check.js",

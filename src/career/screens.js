@@ -57,7 +57,7 @@ import {
   TITLES, branchStats, lessonRecord, lessonUnlocked, levelAnswers, liveriesEarned, partStats, titleOf, totals,
 } from './progress.js';
 import {
-  checkSvg, coachSvg, lessonGlyph, lockSvg, medalSvg, starSvg,
+  checkSvg, coachSvg, lessonGlyph, lockSvg, markerArrowSvg, medalSvg, starSvg,
 } from './icons.js';
 import { sticksHtml } from './sticks.js';
 import { demoCaption, demoKindOf, demoSvg } from './demos.js';
@@ -1545,7 +1545,9 @@ export class CareerScreens {
     this.altSaid = null;
     this.altEl.append(this.altBand, this.altMark, this.altLabel);
     this.marker = el('div', 'cr-marker');
-    this.marker.append(el('div', 'cr-marker-dot'), el('div', 'cr-marker-arrow'));
+    const arrow = el('div', 'cr-marker-arrow');
+    arrow.innerHTML = markerArrowSvg();
+    this.marker.append(el('div', 'cr-marker-dot'), arrow);
     this.markerDist = el('div', 'cr-marker-dist');
     this.marker.append(this.markerDist);
     this.popEl = el('div', 'cr-pop');

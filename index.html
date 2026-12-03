@@ -7786,16 +7786,18 @@
       .lock-box .lc.br { right: 0; bottom: 0; border-left: 0; border-top: 0; }
       /* The chevron is the state where the pilot cannot see the target at
          all, so it is the loudest thing this mark ever draws: bigger than
-         the bracket's ticks, and breathing, because a still triangle on the
-         edge of a moving frame is a thing the eye stops reporting. */
+         the bracket's ticks, and breathing, because a still arrow on the
+         edge of a moving frame is a thing the eye stops reporting. It is
+         the game's dart, an SVG of radius 17 that ui.js puts in it
+         (src/ui/dart.js), on a 34 px square centred on the anchor. It was
+         a border triangle 30 by 27, within two degrees of equilateral,
+         which turned to a gate points at three places (bug-b2b4f75e). */
       .lock-arrow {
         position: absolute; left: 0; top: 0; display: none;
-        width: 0; height: 0;
-        border-left: 15px solid transparent;
-        border-right: 15px solid transparent;
-        border-bottom: 27px solid currentColor;
+        width: 34px; height: 34px;
         transform-origin: 50% 50%;
       }
+      .lock-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
       .lock.is-edge .lock-arrow { display: block; }
       /* Shallow on purpose. Deep enough to catch the eye at the edge of the
          frame, never so deep that the chevron is missing from a frame: a

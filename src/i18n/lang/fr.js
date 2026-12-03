@@ -5221,7 +5221,7 @@ export default {
 "1i87yep": "Rentre par le portail du garage. Les 600 points ne comptent qu'une fois les deux portails passés.",
 "qhip9c": "Puis vole près des murs et des clôtures : skims, threads et unders comptent tous.",
 "4dh9z8": "D'abord, le portillon latéral et le portail du garage",
-"1rdburv": "Suis le repère. Pas encore de points.",
+"156nmh9": "Suis le repère. Les frôlements ici ne comptent pas encore pour les 600.",
 "1vl4ief": "Ensuite, marque 600 points de frôlements",
 "1whkyrs": "À partir de maintenant, seuls les frôlements comptent. Le long des murs et des clôtures.",
 "1ah0jco": "Angle remet le quad à plat quand tu lâches le stick. Acro garde l'angle où tu l'as laissé.",

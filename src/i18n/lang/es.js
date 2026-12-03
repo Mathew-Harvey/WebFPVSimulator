@@ -5221,7 +5221,7 @@ export default {
 "1i87yep": "Entra por la puerta del garaje. Los 600 puntos solo cuentan cuando las dos puertas están hechas.",
 "qhip9c": "Luego vuela pegado a paredes y vallas: skims, threads y unders cuentan todos.",
 "4dh9z8": "Primero, la puerta lateral y la puerta del garaje",
-"1rdburv": "Sigue la marca. Aún sin puntos.",
+"156nmh9": "Sigue la marca. Las pasadas cercanas aquí todavía no cuentan para los 600.",
 "1vl4ief": "Luego, suma 600 puntos de pasadas cercanas",
 "1whkyrs": "Desde ahora solo cuentan las pasadas cercanas. Por las paredes y las vallas.",
 "1ah0jco": "Angle nivela el quad cuando sueltas el stick. Acro conserva el ángulo en que lo dejaste.",

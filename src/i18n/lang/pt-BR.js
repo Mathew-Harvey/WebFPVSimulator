@@ -5221,7 +5221,7 @@ export default {
 "1i87yep": "Entre pelo portão da garagem. Os 600 pontos só começam a contar depois dos dois portões.",
 "qhip9c": "Depois voe rente às paredes e às cercas: skims, threads e unders contam todos.",
 "4dh9z8": "Primeiro, o portão lateral e o portão da garagem",
-"1rdburv": "Siga a marca. Ainda sem pontos.",
+"156nmh9": "Siga a marca. As passadas rentes aqui ainda não contam para os 600.",
 "1vl4ief": "Depois, some 600 pontos de passadas rentes",
 "1whkyrs": "Daqui em diante só contam as passadas rentes. Ao longo das paredes e das cercas.",
 "1ah0jco": "O Angle nivela o quad quando você solta o stick. O Acro mantém o ângulo em que você o deixou.",

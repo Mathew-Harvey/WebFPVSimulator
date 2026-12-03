@@ -5221,7 +5221,7 @@ export default {
 "1i87yep": "Durch das Garagentor hinein. Die 600 Punkte zählen erst, wenn beide Tore geschafft sind.",
 "qhip9c": "Dann dicht an Wänden und Zäunen fliegen: Skims, Threads und Unders zählen alle.",
 "4dh9z8": "Zuerst das Seitentor und das Garagentor",
-"1rdburv": "Folge der Markierung. Noch keine Punkte.",
+"156nmh9": "Folge der Markierung. Knappe Manöver hier zählen noch nicht zu den 600.",
 "1vl4ief": "Dann 600 Punkte mit knappen Manövern sammeln",
 "1whkyrs": "Ab jetzt zählen nur knappe Manöver. An Wänden und Zäunen entlang.",
 "1ah0jco": "Angle richtet den Quad auf, wenn du den Stick loslässt. Acro behält den Winkel, in dem du ihn losgelassen hast.",

@@ -2197,7 +2197,7 @@ export const CHAPTERS = [
           note: 'Heads\' house, flown on a whoop.',
         },
         objectives: [
-          { kind: 'gap', text: 'First, the side gate and the garage gate', names: ['SIDE GATE', 'THE GARAGE GATE'], hint: 'Follow the marker. No points yet.' },
+          { kind: 'gap', text: 'First, the side gate and the garage gate', names: ['SIDE GATE', 'THE GARAGE GATE'], hint: 'Follow the marker. Close calls here do not count toward the 600 yet.' },
           { kind: 'close', text: 'Then, score 600 points of close calls', kinds: ['skim', 'thread', 'under'], points: 600, hint: 'Only close calls from now on count. Along the walls and fences.' },
         ],
         /* PROVISIONAL. */

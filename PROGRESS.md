@@ -78018,3 +78018,12 @@ The ask: a Steam review (Ryzen 5 3600, RTX 2060, 4K, Windows 11) said that after
 ### To main, on the owner's word
 
 - Mat, 2026-12-03 01:03Z in the thread: "Push main and steam main". Branch merged with main aa68410 (PROGRESS conflict only, both kept), `check:audioclock` re-run on that exact tree, then main fast forwarded to it, nothing forced. The Steam half is the repack's PR 30, by the same word.
+
+## 2026-12-03: review of the 2026-12-02 lesson goals change (Mat: "Check sonnets fix")
+
+Read the merged diff (ff2243f) again and checked it in the shell.
+
+- Found and fixed: Heads' Yard's first hint said "No points yet", but the lesson shows the score counter from takeoff (`career-score` on the body for any lesson with a close objective, `src/career/screens.js`), so a pilot sees points climb in the first part. Those do not count toward the 600, because only the active objective hears the counter. The hint now says so: "Follow the marker. Close calls here do not count toward the 600 yet." Translated into all nine languages, the old string's id swapped out of source.json and every catalogue.
+- Checked and kept: arrows reach Show me on the briefing and Enter presses it (`listKey2` and `pressFocus`), focus still opens on Fly; the picture's turns go the right way (positive SVG turn is clockwise, so a nose down flip in the side view and a right roll from behind are positive, the left roll first in "a roll each way" is negative); in the Steam edition in Japanese the goal, the caption and the Hide label all arrive translated (headless, lessons 6-2 and px-5, no page error).
+- Correction to the 2026-12-02 entry's leak section: the thread "Fix slowdown in long flying sessions" found the cause, which a stick-only probe could not see: Web Audio parameter targets piling up on a stalled audio clock (sim PR 300). The heap was flat because it is not a memory leak.
+- Checks: `lint:i18n` ok, `check:career` 187, `lint:nouns` 148 (main's count). Not run: verify, shots. Not flown.

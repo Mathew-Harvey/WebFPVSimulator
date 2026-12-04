@@ -3437,6 +3437,16 @@ function thrNote(mode, side) {
 }
 
 /*
+ * WHAT THE THROTTLE KEYS DO IN 3D, on the Keyboard throttle row and the How
+ * to fly screen. bug-4643c5dd: in 3D the keys stay where they are left, from
+ * the middle, whichever way that row is set, so both say so and say where 3D
+ * is turned off. The row's note is no longer than Springs back's own, so the
+ * help box keeps the size it has always had there.
+ */
+const KEY_THROTTLE_3D_NOTE = '3D mode is on, so this changes nothing: in 3D the throttle keys stay where you leave them, the middle is no thrust and the bottom is full reverse. To spring back to hover, turn 3D mode off, the first row of this screen.';
+const KEY_HOWTO_3D_THROTTLE = 'Throttle, in 3D mode: it stays where you leave it, the middle is no thrust and the bottom is full reverse. To hold height when you let go, turn it off in Settings, Pilot, 3D mode.';
+
+/*
  * What each key pair does, named for the channel this mode put on it. The
  * four rows used to be constants, which is what a Mode 1 pilot on a keyboard
  * was reading when the arrows turned out to be throttle.
@@ -3444,13 +3454,17 @@ function thrNote(mode, side) {
  * The throttle row also follows what the keys do when let go, which is the
  * pilot's choice since bug-3a7be142. "Let go and it holds height" was the
  * promise that ticket caught the keys breaking, and it is true again now.
+ * In 3D it is not, whatever the choice: the keys stay put from the middle
+ * (applyKeyboardCollective), so the row says that instead (bug-4643c5dd).
  */
-function keyHowtoRows(mode, keyThrottle = 'hover') {
+function keyHowtoRows(mode, keyThrottle = 'hover', threeD = false) {
   const c = stickChannels(mode);
   const say = {
-    throttle: normaliseKeyThrottle(keyThrottle) === 'hold'
-      ? 'Throttle. It stays where you leave it, like a radio. A tap moves it about a percent, a longer hold moves it faster.'
-      : 'Throttle. Tap for a nudge, hold to climb, long hold to punch. Let go and it holds height.',
+    throttle: threeD === true
+      ? KEY_HOWTO_3D_THROTTLE
+      : normaliseKeyThrottle(keyThrottle) === 'hold'
+        ? 'Throttle. It stays where you leave it, like a radio. A tap moves it about a percent, a longer hold moves it faster.'
+        : 'Throttle. Tap for a nudge, hold to climb, long hold to punch. Let go and it holds height.',
     pitch: 'Pitch. Forward is stick forward, nose down, fly forward.',
     yaw: 'Yaw, left and right on the spot.',
     roll: 'Roll.',
@@ -11912,12 +11926,26 @@ export class Ui {
          * snapping, or for the throttle to hold position". The note says it
          * is the keyboard only, for the same reason the Stick mode note says
          * what a radio ignores.
+         *
+         * IN 3D THIS ROW CHANGES NOTHING EITHER, the Gamepad throttle row's
+         * lesson again. bug-4643c5dd, the keyboard with 3D on: "i try to make
+         * the throttel stick bunce back and it's just say's put", asking "to
+         * fix the but or tell me how to fix it". applyKeyboardCollective in
+         * src/input/input.js holds the collective in 3D whatever this is set
+         * to, because 3D has no idle at the bottom to spring back to, and the
+         * row went on promising Springs back. So while 3D is on, both
+         * choices' note says so and names the row that does what the pilot
+         * wanted. scripts/threedrow-check.js reads it against the keys in
+         * flight, and scripts/input-selftest.js holds the keys to "changes
+         * nothing".
          */
         choice(
           'Keyboard throttle',
-          s.keyThrottle === 'hold'
-            ? 'Stays put: the throttle keys move the throttle and it stays wherever you leave it, the way a radio\'s does. A tap moves it about a percent, a longer hold moves it faster. The keyboard only.'
-            : 'Springs back: a tap nudges, a hold climbs, and letting go settles the throttle at hover for this quad, its weight, its throttle cap and its pack, so it holds height. Back on the ground it goes to idle. The keyboard only.',
+          s.mode3d === true
+            ? KEY_THROTTLE_3D_NOTE
+            : s.keyThrottle === 'hold'
+              ? 'Stays put: the throttle keys move the throttle and it stays wherever you leave it, the way a radio\'s does. A tap moves it about a percent, a longer hold moves it faster. The keyboard only.'
+              : 'Springs back: a tap nudges, a hold climbs, and letting go settles the throttle at hover for this quad, its weight, its throttle cap and its pack, so it holds height. Back on the ground it goes to idle. The keyboard only.',
           KEY_THROTTLE_MODES,
           s.keyThrottle,
           (id) => (id === 'hold' ? 'Stays put' : 'Springs back'),
@@ -19015,7 +19043,7 @@ export class Ui {
           ['Turtle', 'If you tip over on the blocks, TURTLE MODE takes over. Pitch or roll to flip. You do not have to time it. Centre the stick, then press L and launch again.'],
         ]
       : [
-        ...keyHowtoRows(this.settings.stickMode, this.settings.keyThrottle),
+        ...keyHowtoRows(this.settings.stickMode, this.settings.keyThrottle, this.settings.mode3d === true),
         ['L', 'Launch control, if you turned it on in Quad. Pitch, centre, punch.'],
         ['M', 'Switches Angle and Acro in flight, and keeps the choice.'],
         ['R, then Escape', 'Back to the start line, and pause.'],

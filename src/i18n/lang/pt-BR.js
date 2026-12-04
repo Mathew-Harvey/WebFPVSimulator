@@ -5238,5 +5238,7 @@ export default {
 "1fh5sa2": "Um skim: voe ao longo de uma parede, rente e estável, sem encostar nela.",
 "nz5u1v": "Entre duas árvores: passe pelo vão nivelado, sem encostar em nenhuma das duas.",
 "2jkbpz": "Under: passe por baixo de uma ponte ou de uma passarela, nivelado, sem encostar.",
-"3ywr4q": "Mostrar"
+"3ywr4q": "Mostrar",
+"lvmv9w": "O modo 3D está ligado, então isto não muda nada: no 3D o acelerador das teclas fica onde você deixar, o meio é empuxo zero e a parte de baixo é reverso total. Para voltar ao pairado, desligue o modo 3D, a primeira linha desta tela.",
+"17yqo6m": "Acelerador, no modo 3D: fica onde você deixa, o meio é empuxo zero e a parte de baixo é reverso total. Para manter a altura ao soltar, desligue em Configurações, Piloto, Modo 3D."
 };

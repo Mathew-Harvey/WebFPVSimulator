@@ -5238,5 +5238,7 @@ export default {
 "1fh5sa2": "Ein Skim: dicht und ruhig an einer Wand entlangfliegen, ohne sie zu berühren.",
 "nz5u1v": "Zwischen zwei Bäumen: waagerecht durch die Lücke fliegen, ohne einen der beiden zu berühren.",
 "2jkbpz": "Under: waagerecht unter einer Brücke oder einem Steg hindurchfliegen, ohne sie zu berühren.",
-"3ywr4q": "Zeig es mir"
+"3ywr4q": "Zeig es mir",
+"lvmv9w": "Der 3D-Modus ist an, deshalb ändert das nichts: In 3D bleibt das Gas der Tasten, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit es auf das Schweben zurückfedert, schalte den 3D-Modus aus, die erste Zeile dieses Bildschirms.",
+"17yqo6m": "Gas, im 3D-Modus: Es bleibt, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit er beim Loslassen die Höhe hält, schalte ihn unter Einstellungen, Pilot, 3D-Modus aus."
 };

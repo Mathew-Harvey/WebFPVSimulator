@@ -5238,5 +5238,7 @@ export default {
 "1fh5sa2": "Un skim : vole le long d'un mur, près et stable, sans le toucher.",
 "nz5u1v": "Entre deux arbres : passe dans l'espace à plat, sans toucher ni l'un ni l'autre.",
 "2jkbpz": "Under : passe sous un pont ou une passerelle, à plat, sans la toucher.",
-"3ywr4q": "Montre-moi"
+"3ywr4q": "Montre-moi",
+"lvmv9w": "Le mode 3D est activé, donc ceci ne change rien : en 3D, les gaz au clavier restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour qu'ils reviennent au stationnaire, désactive le mode 3D, la première ligne de cet écran.",
+"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D."
 };

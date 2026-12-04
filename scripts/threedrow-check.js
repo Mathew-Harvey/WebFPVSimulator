@@ -18,6 +18,10 @@
  *     radio and the mouse; one more press turns it off;
  *   - a profile with 3D on from before is asked once at Fly;
  *   - flying with it on puts "3D mode is on" in the banner;
+ *   - in 3D the Gamepad throttle row (bug-ccc6de42) and the Keyboard
+ *     throttle row (bug-4643c5dd) say they change nothing and where 3D is
+ *     turned off, and How to fly's throttle keys stop promising a height
+ *     hold; with 3D off each says its own choice again;
  *   - Check sticks shows a pick button per channel, and pressing Roll then
  *     pushing another axis right puts roll on that axis.
  *
@@ -260,6 +264,59 @@ try {
   check('and each says where to turn 3D off',
     seen.every((r) => /turn 3D mode off/i.test(r.note) && /first row/.test(r.note)),
     seen.map((r) => r.note).join(' | '));
+  /*
+   * bug-4643c5dd, the keyboard with 3D on: "i try to make the throttel stick
+   * bunce back and it's just say's put". The pilot picked Springs back on
+   * Keyboard throttle, whose note said letting go settles at hover, and the
+   * keys stayed put, because in 3D applyKeyboardCollective holds the
+   * collective whatever that row says. The Gamepad throttle row's lesson,
+   * on the row beside it: while 3D is on, both choices' note says the row
+   * changes nothing and where 3D is turned off, and How to fly's throttle
+   * line stops promising a height hold. scripts/input-selftest.js holds the
+   * keys to "changes nothing" in 3D.
+   */
+  const KB_ROW = `(() => {
+    const it = window.__ui.items().find((r) => r.label === 'Keyboard throttle');
+    return {
+      row: (window.__ui.items()[window.__ui.cursor] || {}).label,
+      value: it && it.value,
+      note: it ? String(it.note) : '',
+      set: window.__input.keyThrottle,
+      fly3d: Boolean(window.__input.mode3d),
+    };
+  })()`;
+  const HOWTO_THROTTLE = `(() => {
+    window.__ui.show('howto');
+    window.__ui.setHowtoSource('keyboard');
+    const dt = [...document.querySelectorAll('.howto-keys dt')].find((d) => /^(W and S|Up and down)$/.test(d.textContent)
+      && /^Throttle/.test(d.nextElementSibling.textContent));
+    return dt ? dt.nextElementSibling.textContent : '';
+  })()`;
+  await page.evaluate("(() => { window.__ui.show('pilot'); window.__ui.setCursor(window.__ui.items().findIndex((it) => it.label === 'Keyboard throttle')); return 1; })()");
+  await wait(300);
+  const keys = [];
+  for (let i = 0; i < 2; i += 1) {
+    keys.push(await page.evaluate(KB_ROW));
+    await page.tap('ArrowRight');
+    await wait(250);
+  }
+  check('in 3D, Right on Keyboard throttle still steps through both choices, and the input takes each',
+    keys.every((r) => r.row === 'Keyboard throttle' && r.fly3d) && new Set(keys.map((r) => r.set)).size === 2,
+    JSON.stringify(keys.map((r) => [r.row, r.value, r.set, r.fly3d])));
+  check('so both notes say 3D mode is on and this row changes nothing',
+    keys.every((r) => /3D mode is on/.test(r.note) && /changes nothing/.test(r.note)),
+    keys.map((r) => r.note).join(' | '));
+  check('say the keys stay where they are left, and neither promises a spring back to hover',
+    keys.every((r) => /stay where you leave them/.test(r.note) && !/^Springs back/.test(r.note)
+      && !/settles the throttle at hover/.test(r.note) && !/holds height/.test(r.note)),
+    keys.map((r) => r.note).join(' | '));
+  check('and each says where to turn 3D off',
+    keys.every((r) => /turn 3D mode off/i.test(r.note) && /first row/.test(r.note)),
+    keys.map((r) => r.note).join(' | '));
+  const howto3d = await page.evaluate(HOWTO_THROTTLE);
+  check('How to fly\'s throttle keys, in 3D, say they stay put and never that letting go holds height',
+    /3D mode/.test(howto3d) && /stays where you leave it/.test(howto3d) && !/Let go and it holds height/.test(howto3d),
+    howto3d);
   /* Check sticks, by hand. */
   await page.evaluate("(() => { window.__ui.show('pilot'); window.__ui.act('calibrate-check'); return 1; })()");
   await wait(300);
@@ -284,6 +341,14 @@ try {
   const off = await page.evaluate(PAD_ROW);
   check('with 3D off the Gamepad throttle note says what its choice does, and nothing about 3D',
     !/3D mode is on/.test(off.note) && /^(Upper half|Whole stick|Right trigger):/.test(off.note), off.note);
+  const kbOff = await page.evaluate(KB_ROW);
+  check('and the Keyboard throttle note is its choice\'s own again',
+    !/3D mode is on/.test(kbOff.note)
+      && new RegExp(`^${kbOff.set === 'hold' ? 'Stays put' : 'Springs back'}:`).test(kbOff.note), `${kbOff.set}: ${kbOff.note}`);
+  const howtoOff = await page.evaluate(HOWTO_THROTTLE);
+  check('as is How to fly\'s throttle line',
+    !/3D mode/.test(howtoOff) && (kbOff.set === 'hold' ? /stays where you leave it, like a radio/.test(howtoOff)
+      : /Let go and it holds height/.test(howtoOff)), `${kbOff.set}: ${howtoOff}`);
   /*
    * A PROFILE THAT ALREADY HAS 3D ON, from before the question existed, is
    * asked once at Fly (tell3d), with the cursor on Turn 3D off. Escape

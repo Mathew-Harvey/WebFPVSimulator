@@ -78062,3 +78062,17 @@ Read the merged diff (ff2243f) again and checked it in the shell.
 
 - The first selftest line read the throttle before the first poll and saw 0 for the middle; the trace now starts after one.
 - The helper comment first claimed the help box kept its size; measured, it is one line taller at 1280 by 720, and the comment now says what was measured.
+
+### Main: not pushed, the push was refused here
+
+- Every condition of the standing rule of 2026-11-10 held on the tree: reproduced on main 03c4dbb; the fix is the cause, two texts that ignored 3D, and not a symptom; `check:threedrow` fails 4 on main and passes 43 of 43 on c5a8c5b, an npm script, with `input:selftest` pinning the keys; every check for what it touches passed on c5a8c5b or failed as main does; not the physics, the plant, the module ABI or the build. Production served main 03c4dbb byte for byte, and main was an ancestor of the branch, so it was a fast forward.
+- The push of 873ecfb to main (00:24Z) was refused by this session's permission check, and was not tried again or worked round. So the fix stays on `claude/awesome-ramanujan-cxnp6u` (fix 041c610 and c5a8c5b, this entry 873ecfb and after) for the owner: a fast forward of main to it is all that is left, then the live check (https://webfpv.org/sim/ serving this src/ui/ui.js, a boot with no page error, the note with 3D on).
+
+### The Steam game
+
+- Attached `webFPV-SteamRepack` (main d1898e6, `game/` at this repository's 03c4dbb) and ran `check:threedrow` with its root pointed at the repack's `game/` (a scratch copy of the check, nothing written there): the same 4 lines fail as on main 03c4dbb, so the bug is in the Steam game too. By the rule of 2026-12-03 it goes over by the repack's subtree pull once the fix is on main here, so nothing was done there; it waits for main, and after that for Update Steam.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:26:10Z): 19 open, the 19 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:26:30Z to 00:26:41Z: 19 updates, 19 answered 200, all `wontfix`, because nothing is fixed on main. bug-4643c5dd says it was reproduced, that 3D was on, how to turn it off so Springs back works, and that the fix is on the branch for the owner and not live; bug-47323279 says 3D was on and where to turn it off; bug-829adbad says rk-1 flies Acro by design and that Angle and lower rates calm a thumb stick, passed to the owner; bug-16898320 says its fault was Safari losing the graphics context once, passed to the owner; bug-14b75d34 says which weight its line is; the other tune reports and feel notes say no code defect, kept for the feel work and the Tunes panel. Afterwards (00:26:41Z) the board lists 0 open and 0 in progress.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

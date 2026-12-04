@@ -3440,8 +3440,9 @@ function thrNote(mode, side) {
  * WHAT THE THROTTLE KEYS DO IN 3D, on the Keyboard throttle row and the How
  * to fly screen. bug-4643c5dd: in 3D the keys stay where they are left, from
  * the middle, whichever way that row is set, so both say so and say where 3D
- * is turned off. The row's note is no longer than Springs back's own, so the
- * help box keeps the size it has always had there.
+ * is turned off. The row's note is 219 characters against Springs back's 220;
+ * at 1280 by 720 it wraps to one line more (172 px against 150) in the same
+ * right hand column, and at 844 by 390 the box is the 73 px Springs back's is.
  */
 const KEY_THROTTLE_3D_NOTE = '3D mode is on, so this changes nothing: in 3D the throttle keys stay where you leave them, the middle is no thrust and the bottom is full reverse. To spring back to hover, turn 3D mode off, the first row of this screen.';
 const KEY_HOWTO_3D_THROTTLE = 'Throttle, in 3D mode: it stays where you leave it, the middle is no thrust and the bottom is full reverse. To hold height when you let go, turn it off in Settings, Pilot, 3D mode.';

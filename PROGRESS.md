@@ -78111,3 +78111,12 @@ Read the merged diff (ff2243f) again and checked it in the shell.
 ### What went wrong
 
 - The 2026-12-04 run's record was missing from main's PROGRESS.md and was found only by fetching the run branches, after the triage. Its fix is still off main.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:22:18Z): 20 open, the 20 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:22:25Z to 00:22:33Z: 20 updates, 20 answered 200, all `wontfix`, because nothing was fixed. bug-66b307f5 says not reproduced, that the first flag had counted and the lesson was waiting on the one behind, the 14 degree window and 0.7 s, how far the nose carries on after a key, and to let go early and tap onto the flag, the carry passed to the owner; bug-c5e38e0d gives the path to reverse pitch (Settings, Pilot, Check sticks, hold the right stick forward, R, Enter), why the stick modes could not, and that 3D was on and where to turn it off; bug-69950076 says the browser drew without the graphics card and to turn hardware acceleration on; bug-0fe2ed14, bug-05a8f648 and bug-34f87988 say their asks are passed to the owner; the tune reports say their hover line is their own Motor power; the feel notes say no code defect, kept for the feel work. Afterwards (00:22:33Z) the board lists 0 open and 0 in progress.
+
+### Not on main
+
+- Nothing was fixed, so nothing goes to main by the rule of 2026-11-10, and the Steam game has nothing to take (the rule of 2026-12-03 is for a bug the run reproduces). This record is on `claude/awesome-ramanujan-xqnsqi`, which is `claude/awesome-ramanujan-cxnp6u` (the 2026-12-04 fix, still waiting) plus this entry.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

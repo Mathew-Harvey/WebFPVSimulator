@@ -78027,3 +78027,25 @@ Read the merged diff (ff2243f) again and checked it in the shell.
 - Checked and kept: arrows reach Show me on the briefing and Enter presses it (`listKey2` and `pressFocus`), focus still opens on Fly; the picture's turns go the right way (positive SVG turn is clockwise, so a nose down flip in the side view and a right roll from behind are positive, the left roll first in "a roll each way" is negative); in the Steam edition in Japanese the goal, the caption and the Hide label all arrive translated (headless, lessons 6-2 and px-5, no page error).
 - Correction to the 2026-12-02 entry's leak section: the thread "Fix slowdown in long flying sessions" found the cause, which a stick-only probe could not see: Web Audio parameter targets piling up on a stalled audio clock (sim PR 300). The heap was flat because it is not a memory leak.
 - Checks: `lint:i18n` ok, `check:career` 187, `lint:nouns` 148 (main's count). Not run: verify, shots. Not flown.
+
+## 2026-12-05: the Builder on the front page, and Maps and Tracks made by pilots in Fly solo and Multiplayer
+
+Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page in both steam and web", "add tracks / maps to the single player and multi player menues", "test all logic to ensure that it works correctly for all users", "bug sweep then push to main and steam main ready for release".
+
+### What changed
+
+- The cover (`GATE_SIDES`) has a fourth panel, Builder, the same door, picture and drawings as the solo page's Builder panel, which stays. The cover's grid is four columns; the name box's one column is the box's width now, because a lettered name wider than a narrower panel took Multiplayer's narration past the panel's edge.
+- Maps and Tracks, kicker "Made by pilots" (`GATE_PILOTS`, `GATE_MP_PILOTS` in src/ui/gatepages.js), on Fly solo between Freestyle and the Builder, and on Multiplayer's first page before Mini games. Alone it is the Freestyle panel's way in (`act('way-freestyle-5inch')`) with the picker showing only what pilots built and shared; with friends it hosts on the same shelves (`pickRoomWorld('freestyle', { page: 'mpway' })`), and Back is the page it was pressed on. The other shelves are one tab away in both.
+- The picker (src/picker/picker.js) has a `pilots` state: the official tier set aside, a "Made by pilots" chip to turn it off and on (only where the host passes `pilotsChip`, so the board's copy is unchanged), and an empty shelf saying no pilot has shared one yet. The shell turns it on from the two panels only, and any screen that is not a picker turns it off, so the next door in sees the whole shelf.
+- Pictures: three thumbnails pilots published with their builds, copied once from the board and shrunk (JimmyD's City, All skills! by JPV, Whoop Triple Stack by andAgainFPV), 78 KB together, `assets/gate/pilots-*.jpg`. Fetched only when the solo page or Multiplayer's first page is drawn.
+- Seven new player-facing lines in the nine Steam languages (source.json and every catalogue, by hand, not by the batch tool's merge, which rewrites whole catalogues).
+
+### Latency
+
+- None in flight: menus and the picker only, nothing runs while a quad is flying. Bandwidth: 78 KB of pictures on two menu pages.
+
+### Checks this turn
+
+- `node scripts/rooms-check.js --only=pilots`, new scene: for a pilot with a name and a face and for a guest with neither, the cover's four panels and the Builder's door and picture, Fly solo's Maps and Tracks (pictures load, only the pilot's builds on the maps and five inch shelves, chip on, Back to Fly solo, Freestyle after it whole again), Multiplayer's Maps and Tracks (hosting, pilots' builds only, Back to Multiplayer's first page, a double click on a pilot's map opens a room on that map and flies, the guest meeting their pilot first), no page error. 43 of 43.
+- `node scripts/minigames-check.js`: its two panel lists updated to the owner's new pages. Two fails on main too, unchanged by this (the round's HUD and the map's own stepping aside).
+- `npm run lint:i18n` ok. Pictures looked at headless (1600 x 900), against the live board for the picker.

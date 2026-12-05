@@ -100,7 +100,54 @@ export const GATE_SIDES = [
     caption: 'Dogfights, ribbons, goats, drift, Quad Ball and motocross. Alone or with friends.',
     action: 'gate-games',
   },
+  /* The builder, on the cover as its fourth panel by the owner's ask of
+   * 2026-12-05 ("add track/ map builder a the front page in both steam and
+   * web"). The same door as the solo page's Builder panel (ui.js
+   * BUILDER_CARD), which stays there too, and the same picture and
+   * drawings, so the two read as one place. */
+  {
+    id: 'builder',
+    label: 'Builder',
+    kicker: 'Make',
+    art: 'assets/gate/builder.jpg',
+    caption: 'Draw your own track or map from above, then fly it.',
+    action: 'builder',
+  },
 ];
+
+/*
+ * MAPS AND TRACKS MADE BY PILOTS, a panel on the solo page and on
+ * Multiplayer's first page, by the owner's ask of 2026-12-05 ("add tracks /
+ * maps to the single player and multi player menues"). It opens the map
+ * picker with the official tier set aside (picker.js `pilots`), so what is
+ * on the page is what other pilots built and shared to the board, on every
+ * shelf; on Multiplayer the picker is hosting, so the map picked is the
+ * room's. "Maps and Tracks" is what the board calls the same shelves.
+ *
+ * The three pictures are thumbnails pilots published with their builds,
+ * copied from the board once (a map, a five inch track and a whoop
+ * track), so the panel shows pilots' work and fetches nothing at run time.
+ */
+export const GATE_PILOTS = {
+  id: 'pilots',
+  label: 'Maps and Tracks',
+  kicker: 'Made by pilots',
+  arts: ['assets/gate/pilots-map.jpg', 'assets/gate/pilots-five.jpg', 'assets/gate/pilots-whoop.jpg'],
+  caption: 'Every track and map other pilots have built and shared.',
+  action: 'gate-pilots',
+};
+
+/* The same shelves on Multiplayer's first page: the map picked is the
+ * room's. Its own action, because the page's others turn to the rooms page
+ * and this one goes straight to the maps. */
+export const GATE_MP_PILOTS = {
+  id: 'mw-pilots',
+  label: 'Maps and Tracks',
+  kicker: 'Made by pilots',
+  arts: GATE_PILOTS.arts,
+  caption: 'Host a room on a track or map another pilot built.',
+  action: 'gate-pilots-room',
+};
 
 /*
  * The Mini games door, a panel at the end of the solo page. It stood on the
@@ -625,6 +672,13 @@ const SCENES = {
   'freestyle-5inch': () => [
     { cls: 'gp-free-sfx', svg: svg('0 0 220 70', sfx(10, 54, 'WHOOSH!', 40, -7)) },
   ],
+  /* A pilot's build on the board: the quad that flies it and the pilot
+   * saying so. */
+  pilots: () => [
+    { cls: 'gp-pilots-bub', svg: svg('0 0 170 100', bubble(170, 80, ['I BUILT', 'THIS!'], [40, 98])) },
+    { cls: 'gp-pilots-quad', svg: svg('0 0 180 110', streaks(116, 54, -24, 90, 7, 16, 51) + quad(116, 54, 0.8, 66, AMBER)) },
+  ],
+  'mw-pilots': () => SCENES.pilots(),
   builder: () => [
     { cls: 'gp-pencil', svg: svg('0 0 124 82', pencil()) },
     { cls: 'gp-build-bub', svg: svg('0 0 170 100', bubble(170, 80, ['MAKE YOUR', 'OWN!'], [130, 98])) },

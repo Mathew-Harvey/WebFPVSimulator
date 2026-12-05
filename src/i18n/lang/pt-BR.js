@@ -5238,5 +5238,11 @@ export default {
 "1fh5sa2": "Um skim: voe ao longo de uma parede, rente e estável, sem encostar nela.",
 "nz5u1v": "Entre duas árvores: passe pelo vão nivelado, sem encostar em nenhuma das duas.",
 "2jkbpz": "Under: passe por baixo de uma ponte ou de uma passarela, nivelado, sem encostar.",
-"3ywr4q": "Mostrar"
+"3ywr4q": "Mostrar",
+"1uh6p8c": "EU FIZ",
+"17qa8v4": "ESSA!",
+"13cozil": "Todas as pistas e mapas que outros pilotos fizeram e compartilharam.",
+"yjdo88": "Abra uma sala numa pista ou mapa que outro piloto fez.",
+"1hcy6f6": "Nenhum piloto compartilhou um nesta prateleira ainda.",
+"ya1k7u": "Desenhe sua própria pista ou mapa visto de cima, depois voe."
 };

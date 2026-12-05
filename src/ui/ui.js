@@ -274,7 +274,8 @@ import {
 import { paintTitle, setLettering } from './lettering.js';
 import { dartSvg } from './dart.js';
 import {
-  GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_WAYS, GATE_ROOMS, GATE_SIDES, SOLO_PANELS, paintGatePilot, quadBadgeSvg, sceneFor,
+  GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_PILOTS, GATE_MP_WAYS, GATE_PILOTS, GATE_ROOMS, GATE_SIDES, SOLO_PANELS, paintGatePilot,
+  quadBadgeSvg, sceneFor,
 } from './gatepages.js';
 import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
@@ -6603,6 +6604,9 @@ export class Ui {
      * host a room"). { way } while it lasts, null otherwise.
      */
     this.hostPick = null;
+    /* The picker opened on the pilots' half of its shelves (Made by
+     * pilots), by the front screen's Maps and Tracks panels. */
+    this.pilotsView = false;
     /* What a double click on the hosting map page opens, in a few words
      * ("link only"), from src/net/together.js; empty before a pilot has
      * opened a first room, when the page of options is asked instead. */
@@ -10781,11 +10785,16 @@ export class Ui {
         const tail = trouble ? [trouble] : [];
         /* Multiplayer's first page, what to fly together. */
         if (page === 'mpway') {
+          /* Maps and Tracks made by pilots before Mini games: a room on a
+           * pilot's build (gatepages.js GATE_MP_PILOTS). */
+          const ways = [...GATE_MP_WAYS];
+          ways.splice(ways.findIndex((c) => c.way === 'games'), 0, GATE_MP_PILOTS);
           return [
-            ...GATE_MP_WAYS.map((c) => ({
+            ...ways.map((c) => ({
               label: c.label,
               card: c.id,
               art: c.art,
+              arts: c.arts,
               kicker: c.kicker,
               caption: c.caption,
               action: c.action,
@@ -10898,6 +10907,16 @@ export class Ui {
             kicker: panel(BUILDER_CARD.id).kicker,
             caption: panel(BUILDER_CARD.id).caption,
             action: BUILDER_CARD.action,
+          },
+          /* Maps and Tracks made by pilots: the picker with the official
+           * tier set aside (gatepages.js GATE_PILOTS). */
+          {
+            label: GATE_PILOTS.label,
+            card: GATE_PILOTS.id,
+            arts: GATE_PILOTS.arts,
+            kicker: GATE_PILOTS.kicker,
+            caption: GATE_PILOTS.caption,
+            action: GATE_PILOTS.action,
           },
           /* The track of the week, once the board has said which. */
           ...(week ? [week] : []),
@@ -16327,6 +16346,13 @@ export class Ui {
         } : null,
         rooms: '',
         roomsPicture: this.roomsOn ? 'assets/gate/freestyle.jpg' : '',
+        /* Made by pilots, the official tier set aside: on from the front
+         * screen's Maps and Tracks panels, and a chip on every shelf. */
+        pilots: Boolean(this.pilotsView),
+        pilotsChip: true,
+        onPilots: (on) => {
+          this.pilotsView = on;
+        },
       });
       this.pickerFed = '';
       /* A pointer on the rows takes the keys there, and a pointer on the
@@ -16358,6 +16384,7 @@ export class Ui {
     this.freestyleCards.hidden = true;
     this.boardMapStrip.hidden = true;
     this.picker.setShelf(this.pickerShelf());
+    this.picker.setPilots(Boolean(this.pilotsView));
     this.pickerFed = '';
     this.pickerOpened = false;
     this.feedPicker();
@@ -17132,13 +17159,15 @@ export class Ui {
     }
   }
 
-  pickRoomWorld(way, { move = false, game = '' } = {}) {
+  pickRoomWorld(way, { move = false, game = '', page = '' } = {}) {
     const shelf = { freestyle: 'maps', '5inch': 'five', whoop: 'whoop' }[way] || 'maps';
     this.mapGamePick = false;
     /* move: the host of a room taking it to another map, from the pause
-     * menu, which is where the pilot goes back to. */
+     * menu, which is where the pilot goes back to. page: the gate page
+     * Back returns to, when it is not the rooms page (Maps and Tracks is
+     * pressed on Multiplayer's first page). */
     const pick = {
-      way, move, game: move ? '' : game, from: this.onGate() ? 'gate' : this.screen,
+      way, move, game: move ? '' : game, from: this.onGate() ? 'gate' : this.screen, page,
     };
     if (isCardScreen(this.screen) && this.pickerShelf() === shelf) {
       this.hostPick = pick;
@@ -18253,6 +18282,11 @@ export class Ui {
     }
     if (this.hostPick && !isCardScreen(screen)) {
       this.endHostPick();
+    }
+    /* Maps and Tracks' pilots' half is for the visit to the picker it
+     * opened; the next door in sees the whole shelf. */
+    if (!isCardScreen(screen)) {
+      this.pilotsView = false;
     }
     if (this.fightPick && !isCardScreen(screen)) {
       this.endFightPick();
@@ -23992,6 +24026,7 @@ export class Ui {
     }
     if (this.hostPick && isCardScreen(this.screen)) {
       const fromGate = this.hostPick.from === 'gate';
+      const page = this.hostPick.page || 'together';
       this.endHostPick();
       if (this.onUiSound) {
         this.onUiSound('back');
@@ -23999,7 +24034,7 @@ export class Ui {
       if (fromGate && this.roomsOn) {
         this.mode = null;
         this.craftGate = true;
-        this.gatePage = this.backToGames() || 'together';
+        this.gatePage = this.backToGames() || page;
         this.gateTurn = 'back';
         this.show('title');
         this.setCursor(this.titleStop());
@@ -24341,6 +24376,30 @@ export class Ui {
           saveSettings(this.settings);
         }
         this.renderMenu();
+      }
+      return;
+    }
+    /*
+     * MAPS AND TRACKS MADE BY PILOTS (gatepages.js GATE_PILOTS). Alone it
+     * is the Freestyle panel's own way in, with the picker set to the
+     * pilots' half; Back is the solo page, as it is from Freestyle. With
+     * friends it is hosting a room on the maps shelf the same way, and
+     * Back is Multiplayer's first page, where it was pressed. The other
+     * shelves are one tab away in both.
+     */
+    if (action === 'gate-pilots') {
+      this.pilotsView = true;
+      this.act('way-freestyle-5inch');
+      return;
+    }
+    if (action === 'gate-pilots-room') {
+      if (this.roomsOn && this.onFlyTogether) {
+        this.pilotsView = true;
+        this.roomWay = 'freestyle';
+        this.pickRoomWorld('freestyle', { page: 'mpway' });
+        if (this.picker) {
+          this.picker.setPilots(true);
+        }
       }
       return;
     }

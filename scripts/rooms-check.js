@@ -60,13 +60,22 @@
  *            room is the Multiplayer page, on Host a room, and not a
  *            pause menu over the map; Room options changes what the
  *            next room opens as (the owner's recording of 2026-11-28)
+ *   pilots   the front screen's Builder and Maps and Tracks panels (the
+ *            owner's ask of 2026-12-05), for a pilot with a name and a face
+ *            and for a guest with neither: the cover's Builder opens the
+ *            builder; Fly solo's Maps and Tracks is the picker with only
+ *            the pilots' builds on every shelf, and the next door in sees
+ *            the whole shelf again; Multiplayer's is the same shelves
+ *            hosting, a double click on a pilot's map opens a room on it
+ *            (the guest meets their pilot first), and Back from it is
+ *            Multiplayer's first page
  *
  * Every scene ends with no console error and no uncaught error on any page.
  * Failed network loads are not counted, because the board going away on
  * purpose is a failed load. Nothing here times anything: other browser
  * checks share the machine, so every wait polls for its outcome.
  *
- * Usage: node scripts/rooms-check.js [--only=pair,shelf,bots,dfpop,votepad,deploy,flow]
+ * Usage: node scripts/rooms-check.js [--only=pair,shelf,bots,dfpop,votepad,deploy,flow,pilots]
  *
  * This file is part of WebFPVSimulator.
  *
@@ -96,6 +105,7 @@ import * as shellUi from '../src/ui/ui.js';
 import { roomsUrl } from '../src/net/link.js';
 import { RoomSession } from '../src/net/room.js';
 import { rollAvatar } from '../src/net/avatar.js';
+import { starterMap } from '../src/maps/built/starter.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { SETTINGS_KEY } = shellUi;
@@ -1219,6 +1229,138 @@ async function sceneFlow() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+
+/* A map and a track a pilot published, on the scene's own board, as the
+ * builders publish them. */
+const PILOT_MAP = { id: 'trk-9117a001', name: 'Pilots yard' };
+const PILOT_TRACK = { id: 'trk-9117a002', name: 'Pilots loop' };
+async function publishPilotBuilds() {
+  const gates = [0, 1, 2].map((i) => ({
+    id: `el-${i + 1}`,
+    type: 'gate',
+    name: `Gate ${i + 1}`,
+    position: { x: 5 + (i * 4), y: 8 + (i * 3), z: 0 },
+    yaw: 0,
+    pitch: 0,
+    yawOverridden: false,
+    dims: {
+      clearW: 1.524, clearH: 1.524, sillH: 0, levels: 1,
+    },
+  }));
+  const track = {
+    schemaVersion: 1,
+    id: PILOT_TRACK.id,
+    name: PILOT_TRACK.name,
+    createdUtc: '2026-01-01T00:00:00Z',
+    modifiedUtc: '2026-01-01T00:00:00Z',
+    field: { width: 60, depth: 40, gridSize: 1 },
+    settings: { tangentScale: 0.4, minCurveRadius: 2, samplesPerSegment: 24 },
+    branding: { logo: null, logoName: '' },
+    elements: gates,
+    sequence: gates.map((g, i) => ({ id: `sq-${i + 1}`, elementId: g.id })),
+  };
+  for (const [kind, body] of [
+    ['tracks', { author: 'Builder Bee', document: track }],
+    ['maps', { author: 'Builder Bee', document: { ...starterMap(), ...PILOT_MAP }, plan: null }],
+  ]) {
+    const res = await fetch(`${boardOrigin}/api/${kind}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`publishing ${body.document.id}: ${await res.text()}`);
+  }
+}
+
+/* The names on the picker's panels, as a pilot reads them. */
+const PICKER_NAMES = "[...document.querySelectorAll('.wp-card')].map((c) => c.getAttribute('aria-label') || '')";
+const PILOTS_CHIP = "(() => { const b = document.querySelector('.wp-chip.is-pilots'); return b ? b.getAttribute('aria-pressed') : 'none'; })()";
+
+async function scenePilots() {
+  console.log('\npilots: the Builder on the cover, and Maps and Tracks made by pilots, alone and hosting');
+  await publishPilotBuilds();
+  for (const who of [{ name: 'Named Pilot', met: true }, { name: '', met: false }]) {
+    const tag = who.met ? 'a pilot with a name and a face' : 'a guest';
+    const page = await open(who.name || 'Guest', who.met, '');
+    if (!who.met) {
+      await page.evaluate("(() => { localStorage.removeItem('webfpv.pilot.name'); return 1; })()");
+    }
+    try {
+      await page.until(`${GATE_PAGE} === 'cover'`, 30000);
+      const cover = await page.evaluate(CARD_NAMES);
+      check(`${tag}: the cover has four panels, the Builder last`, cover.length === 4 && /builder/i.test(cover[3]), cover.join(', '));
+      const coverActs = await page.evaluate("window.__ui.items().filter((i) => i.card).map((i) => i.action)");
+      check(`${tag}: the cover's Builder is the builder's door`, coverActs[3] === 'builder', coverActs.join(', '));
+      const art = await page.evaluate("(() => { const i = document.querySelector('.gate-page-cover .gate-card-builder img'); return i ? i.getAttribute('src') : ''; })()");
+      check(`${tag}: and it has a picture`, art === 'assets/gate/builder.jpg', art);
+
+      /* FLY SOLO, Maps and Tracks. */
+      await page.evaluate("(() => { window.__ui.act('gate-solo'); return 1; })()");
+      await page.until(`${GATE_PAGE} === 'solo'`, 8000);
+      const solo = await page.evaluate(CARD_NAMES);
+      check(`${tag}: Fly solo has Maps and Tracks beside the Builder`, solo.some((n) => /maps and tracks/i.test(n)) && solo.some((n) => /builder/i.test(n)), solo.join(', '));
+      const pics = await page.evaluate("[...document.querySelectorAll('.gate-card-pilots img')].map((i) => i.getAttribute('src'))");
+      check(`${tag}: with its three pictures`, pics.length === 3 && pics.every((p) => /^assets\/gate\/pilots-/.test(p)), pics.join(', '));
+      const loaded = await page.until("[...document.querySelectorAll('.gate-card-pilots img')].every((i) => i.complete && i.naturalWidth > 0)", 10000).then(() => true, () => false);
+      check(`${tag}: and every picture loads`, loaded);
+      await page.evaluate("(() => { window.__ui.act('gate-pilots'); return 1; })()");
+      await page.until(`window.__ui.screen === 'freestyle' && ${PICKER_NAMES}.some((n) => n.includes(${JSON.stringify(PILOT_MAP.name)}))`, 30000)
+        .catch(() => {});
+      let names = await page.evaluate(PICKER_NAMES);
+      check(`${tag}: it opens the maps with the pilot's map on them`, names.some((n) => n.includes(PILOT_MAP.name)), names.join(' | '));
+      check(`${tag}: and none of the shipped worlds`, !names.some((n) => /bardwell|the town|hibari yard/i.test(n)), names.join(' | '));
+      check(`${tag}: its Made by pilots chip is on`, (await page.evaluate(PILOTS_CHIP)) === 'true');
+      await page.evaluate("(() => { document.querySelectorAll('.wp-shelf')[1].click(); return 1; })()");
+      await page.until(`window.__ui.screen === 'courses' && ${PICKER_NAMES}.some((n) => n.includes(${JSON.stringify(PILOT_TRACK.name)}))`, 30000)
+        .catch(() => {});
+      names = await page.evaluate(PICKER_NAMES);
+      check(`${tag}: the five inch shelf shows the pilot's track, and only pilots' builds`, names.some((n) => n.includes(PILOT_TRACK.name))
+        && (await page.evaluate("document.querySelectorAll('.wp-offs .wp-card').length")) === 0, names.join(' | '));
+      await page.tap('Escape');
+      await page.until(`${GATE_PAGE} === 'solo'`, 8000).catch(() => {});
+      check(`${tag}: Back is Fly solo`, (await page.evaluate(`${GATE_PAGE}`)) === 'solo', String(await page.evaluate(`${GATE_PAGE}`)));
+      await page.evaluate("(() => { window.__ui.act('way-freestyle-5inch'); return 1; })()");
+      await page.until(`window.__ui.screen === 'freestyle' && ${PICKER_NAMES}.some((n) => /bardwell/i.test(n))`, 30000).catch(() => {});
+      names = await page.evaluate(PICKER_NAMES);
+      check(`${tag}: Freestyle after it shows the whole shelf again`, names.some((n) => /bardwell/i.test(n)) && (await page.evaluate(PILOTS_CHIP)) === 'false', names.slice(0, 4).join(' | '));
+      await page.tap('Escape');
+      await page.until(`${GATE_PAGE} === 'solo'`, 8000).catch(() => {});
+
+      /* MULTIPLAYER, Maps and Tracks: hosting on a pilot's map. */
+      await page.evaluate("(() => { window.__ui.act('gate-together'); return 1; })()");
+      await page.until(`${GATE_PAGE} === 'mpway'`, 8000);
+      const ways = await page.evaluate(CARD_NAMES);
+      check(`${tag}: Multiplayer's first page has Maps and Tracks before Mini games`, ways.length === 5 && /maps and tracks/i.test(ways[3]) && /mini games/i.test(ways[4]), ways.join(', '));
+      await page.evaluate("(() => { window.__ui.act('gate-pilots-room'); return 1; })()");
+      await page.until(`window.__ui.screen === 'freestyle' && document.querySelector('.room-picker.is-hosting') && ${PICKER_NAMES}.some((n) => n.includes(${JSON.stringify(PILOT_MAP.name)}))`, 30000)
+        .catch(() => {});
+      names = await page.evaluate(PICKER_NAMES);
+      check(`${tag}: it is the map page hosting, the pilots' builds only`, (await page.evaluate("Boolean(document.querySelector('.room-picker.is-hosting'))"))
+        && names.some((n) => n.includes(PILOT_MAP.name)) && !names.some((n) => /bardwell/i.test(n)), names.join(' | '));
+      /* Back first: it is the page it was pressed on. */
+      await page.tap('Escape');
+      check(`${tag}: Back from it is Multiplayer's first page`, await pass(page.until(`${GATE_PAGE} === 'mpway'`, 8000)), String(await page.evaluate(`${GATE_PAGE}`)));
+      await page.evaluate("(() => { window.__ui.act('gate-pilots-room'); return 1; })()");
+      await page.until(`window.__ui.screen === 'freestyle' && document.querySelector('.room-picker.is-hosting') && ${PICKER_NAMES}.some((n) => n.includes(${JSON.stringify(PILOT_MAP.name)}))`, 30000);
+      check(`${tag}: a double click on the pilot's map`, (await doubleClickMap(page, PILOT_MAP.name)) === 'ok');
+      if (!who.met) {
+        check(`${tag}: meets their pilot first`, await pass(sheetIs(page, 'meet')));
+        await pressKey(page, 'keep');
+      }
+      check(`${tag}: asks the room's options`, await pass(sheetIs(page, 'host')), JSON.stringify(await state(page)));
+      await pressKey(page, 'open');
+      check(`${tag}: and the room opens`, await pass(page.until(`${T} && window.__together().inRoom`, 20000)), JSON.stringify(await state(page)));
+      const rooms = await (await fetch(`${boardOrigin}/api/rooms/${(await state(page)).code}`)).json().catch(() => ({}));
+      const onMap = JSON.stringify(rooms);
+      check(`${tag}: on the pilot's map`, onMap.includes(PILOT_MAP.id) || onMap.includes(PILOT_MAP.name), onMap.slice(0, 300));
+      check(`${tag}: and flying`, await pass(flying(page, 60000)), JSON.stringify(await state(page)));
+      endChecks(page);
+    } catch (e) {
+      failures += 1;
+      console.log(`  FAIL  ${tag}: ${e.stack || e.message}`);
+    } finally {
+      await close(page);
+    }
+  }
+}
+
 try {
   if (wanted('pair')) { await freshBoard(); await scenePair(); }
   if (wanted('shelf')) { await freshBoard(); await sceneShelf(); }
@@ -1227,6 +1369,7 @@ try {
   if (wanted('votepad')) { await freshBoard(); await sceneVotePad(); }
   if (wanted('deploy')) { await freshBoard(); await sceneDeploy(); }
   if (wanted('flow')) { await freshBoard(); await sceneFlow(); }
+  if (wanted('pilots')) { await freshBoard(); await scenePilots(); }
 } catch (e) {
   failures += 1;
   console.log(`  FAIL  ${e.stack || e.message}`);

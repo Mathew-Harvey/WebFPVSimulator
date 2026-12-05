@@ -5238,5 +5238,11 @@ export default {
 "1fh5sa2": "Un skim: vuela a lo largo de una pared, cerca y estable, sin tocarla.",
 "nz5u1v": "Entre dos árboles: pasa por el hueco nivelado, sin tocar ninguno de los dos.",
 "2jkbpz": "Under: pasa por debajo de un puente o de una pasarela, nivelado, sin tocarlo.",
-"3ywr4q": "Mostrar"
+"3ywr4q": "Mostrar",
+"1uh6p8c": "¡LO HICE",
+"17qa8v4": "YO!",
+"13cozil": "Todos los circuitos y mapas que otros pilotos han hecho y compartido.",
+"yjdo88": "Abre una sala en un circuito o mapa que hizo otro piloto.",
+"1hcy6f6": "Ningún piloto ha compartido uno en este estante todavía.",
+"ya1k7u": "Dibuja tu propio circuito o mapa desde arriba, y luego vuélalo."
 };

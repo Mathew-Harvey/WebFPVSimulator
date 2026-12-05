@@ -5238,5 +5238,11 @@ export default {
 "1fh5sa2": "Ein Skim: dicht und ruhig an einer Wand entlangfliegen, ohne sie zu berühren.",
 "nz5u1v": "Zwischen zwei Bäumen: waagerecht durch die Lücke fliegen, ohne einen der beiden zu berühren.",
 "2jkbpz": "Under: waagerecht unter einer Brücke oder einem Steg hindurchfliegen, ohne sie zu berühren.",
-"3ywr4q": "Zeig es mir"
+"3ywr4q": "Zeig es mir",
+"1uh6p8c": "HAB ICH",
+"17qa8v4": "GEBAUT!",
+"13cozil": "Jede Strecke und jede Karte, die andere Piloten gebaut und geteilt haben.",
+"yjdo88": "Eröffne einen Raum auf einer Strecke oder Karte, die ein anderer Pilot gebaut hat.",
+"1hcy6f6": "In diesem Regal hat noch kein Pilot etwas geteilt.",
+"ya1k7u": "Zeichne deine eigene Strecke oder Karte von oben, dann flieg sie."
 };

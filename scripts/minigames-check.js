@@ -422,7 +422,10 @@ async function sceneFrontDoor() {
     /* Multiplayer first. */
     await ev("document.querySelector('.gate-card-together').click(); return 1;");
     await until("return window.__ui.gatePageNow() === 'mpway'", 5000);
-    check('Multiplayer asks five inch racing, whoop racing, freestyle or mini games', (await ev(cards)) === 'mw-5inch,mw-whoop,mw-freestyle,mw-games', await ev(cards));
+    /* And Maps and Tracks made by pilots, before Mini games (the owner,
+     * 2026-12-05: "add tracks / maps to the single player and multi player
+     * menues"); scripts/rooms-check.js --only=pilots presses it. */
+    check('Multiplayer asks five inch racing, whoop racing, freestyle, pilots\' maps and tracks or mini games', (await ev(cards)) === 'mw-5inch,mw-whoop,mw-freestyle,mw-pilots,mw-games', await ev(cards));
     await ev("document.querySelector('.gate-card-mw-whoop').click(); return 1;");
     check('whoop racing turns to host, find, a code and your pilot', await until("return window.__ui.gatePageNow() === 'together'", 5000));
     check('which say whoop', await ev("return document.querySelector('.gate-head-kick').textContent === 'Whoop racing' && /whoop track/i.test(window.__ui.items().find((i) => i.card === 'mp-host').caption);"));
@@ -494,7 +497,9 @@ async function sceneMenu() {
      * with no way to them that a pilot could see). Read where it is drawn,
      * and Back from its page goes to the cover, on that panel. */
     const coverCards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
-    check('the cover is Fly solo, Multiplayer and Mini games', coverCards === 'solo,together,games', coverCards);
+    /* The Builder joined it on 2026-12-05 ("add track/ map builder a the
+     * front page"). */
+    check('the cover is Fly solo, Multiplayer, Mini games and the Builder', coverCards === 'solo,together,games,builder', coverCards);
     const coverDrawn = await until("const e = document.querySelector('.gate-page-cover .gate-card-games'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width >= 120 && r.height >= 120 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2;", 5000);
     check('and the Mini games panel is drawn inside the window', coverDrawn);
     await ev("document.querySelector('.gate-page-cover .gate-card-games').click(); return 1;");

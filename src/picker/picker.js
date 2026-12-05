@@ -368,6 +368,7 @@ border:4px solid var(--wp-ink);background:var(--wp-ink);overflow:hidden;transfor
 .wp-chips{display:flex;flex-wrap:wrap;gap:8px}
 .wp-chip{appearance:none;cursor:pointer;font:inherit;font-weight:800;font-size:13px;line-height:1;color:var(--wp-ink);background:var(--wp-paper);border:3px solid var(--wp-ink);height:42px;padding:0 13px}
 .wp-chip[aria-pressed=true]{background:var(--wp-ink);color:var(--wp-paper)}
+.wp-chip.is-pilots[aria-pressed=true]{background:var(--wp-sakura);color:var(--wp-ink)}
 .wp-strip{display:flex;flex-direction:column;gap:14px;padding:4px 6px 12px;min-width:0}
 .wp-tier{display:flex;align-items:center;gap:12px;margin:4px 2px 0}
 .wp-tier .wp-kick{transform:skewX(-8deg)}
@@ -637,6 +638,11 @@ export function createPicker(host, opts = {}) {
     needle: '',
     selected: opts.selected || '',
     loading: opts.loading || '',
+    /* Made by pilots only: the official tier set aside, so a shelf shows
+     * what other pilots built and shared (the front screen's Maps and
+     * Tracks panels, src/ui/gatepages.js GATE_PILOTS). Only a host that
+     * passes pilotsChip offers the switch; the board's picker is as it was. */
+    pilots: Boolean(opts.pilots),
     rooms: opts.rooms || '',
   };
   const root = make(doc, 'div', 'wp');
@@ -792,7 +798,9 @@ export function createPicker(host, opts = {}) {
   }
 
   function lists() {
-    const { official, pilots } = sortShelf(state.entries, state.shelf, state.order, state.needle);
+    const sorted = sortShelf(state.entries, state.shelf, state.order, state.needle);
+    const official = state.pilots ? [] : sorted.official;
+    const { pilots } = sorted;
     return { official, pilots, all: [...official, ...pilots] };
   }
 
@@ -909,6 +917,27 @@ export function createPicker(host, opts = {}) {
         paint();
       });
       chips.append(b);
+    }
+    if (opts.pilotsChip) {
+      const b = make(doc, 'button', 'wp-chip is-pilots', 'Made by pilots');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.pilots));
+      b.addEventListener('click', () => {
+        setPilots(!state.pilots, true);
+      });
+      chips.append(b);
+    }
+  }
+
+  function setPilots(on, user) {
+    const want = Boolean(on);
+    if (want === state.pilots) {
+      return;
+    }
+    state.pilots = want;
+    paint();
+    if (user && opts.onPilots) {
+      opts.onPilots(want);
     }
   }
 
@@ -1086,7 +1115,8 @@ export function createPicker(host, opts = {}) {
     strip.replaceChildren();
     if (!official.length && !pilots.length) {
       strip.append(make(doc, 'p', 'wp-empty', state.loading
-        || (state.needle ? 'Nothing on this shelf matches that.' : 'Nothing on this shelf yet.')));
+        || (state.needle ? 'Nothing on this shelf matches that.'
+          : (state.pilots ? 'No pilot has shared one on this shelf yet.' : 'Nothing on this shelf yet.'))));
       return;
     }
     const cards = [];
@@ -1378,6 +1408,8 @@ export function createPicker(host, opts = {}) {
       paint();
     },
     setShelf: (id) => setShelf(id, false),
+    setPilots: (on) => setPilots(on, false),
+    pilots: () => state.pilots,
     setRooms(text) {
       const t = text ? String(text) : '';
       if (t !== state.rooms) {

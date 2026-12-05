@@ -5238,5 +5238,11 @@ export default {
 "1fh5sa2": "Un skim : vole le long d'un mur, près et stable, sans le toucher.",
 "nz5u1v": "Entre deux arbres : passe dans l'espace à plat, sans toucher ni l'un ni l'autre.",
 "2jkbpz": "Under : passe sous un pont ou une passerelle, à plat, sans la toucher.",
-"3ywr4q": "Montre-moi"
+"3ywr4q": "Montre-moi",
+"1uh6p8c": "C'EST MOI",
+"17qa8v4": "QUI L'AI FAIT !",
+"13cozil": "Tous les circuits et toutes les cartes que d'autres pilotes ont créés et partagés.",
+"yjdo88": "Ouvre un salon sur un circuit ou une carte créé par un autre pilote.",
+"1hcy6f6": "Aucun pilote n'en a encore partagé sur cette étagère.",
+"ya1k7u": "Dessine ton propre circuit ou ta carte vue d'en haut, puis vole dessus."
 };

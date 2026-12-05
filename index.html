@@ -2827,17 +2827,19 @@
         gap: clamp(10px, 1.4vw, 18px);
       }
       .gate-page-cover .gate-grid {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
       }
-      /* Mini games on the cover is a plain third column: the solo page's
-         named area means nothing on this grid, and a name the grid does not
-         have puts the card in an implicit track nobody can see. */
-      .gate-page-cover .gate-card-games { grid-area: auto; }
-      /* Multiplayer's first page: what to fly together, four panels in a
-         row (src/ui/gatepages.js GATE_MP_WAYS). */
+      /* Mini games and the Builder on the cover are plain third and fourth
+         columns: the solo page's named areas mean nothing on this grid, and
+         a name the grid does not have puts the card in an implicit track
+         nobody can see. */
+      .gate-page-cover .gate-card-games,
+      .gate-page-cover .gate-card-builder { grid-area: auto; }
+      /* Multiplayer's first page: what to fly together, five panels in a
+         row (src/ui/gatepages.js GATE_MP_WAYS and GATE_MP_PILOTS). */
       .gate-page-mpway .gate-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         grid-template-rows: minmax(0, 1fr);
       }
       .gate-page-solo .gate-grid {
@@ -2845,7 +2847,7 @@
         grid-template-rows: repeat(2, minmax(0, 1fr));
         grid-template-areas:
           "career career career career five five five five whoop whoop whoop whoop"
-          "career career career career free free free build build games games games";
+          "career career career career free free pilots pilots build build games games";
       }
       .gate-page-together .gate-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -2867,10 +2869,11 @@
         grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.62fr);
         grid-template-areas:
           "career career career career five five five five whoop whoop whoop whoop"
-          "career career career career free free free build build games games games"
+          "career career career career free free pilots pilots build build games games"
           "career career career career week week week week week week week week";
       }
       .gate-card-week { grid-area: week; }
+      .gate-card-pilots { grid-area: pilots; }
       .gate-card-mp-host { grid-area: host; }
       .gate-card-mp-find { grid-area: find; }
       .gate-card-mp-code { grid-area: code; }
@@ -3036,6 +3039,10 @@
       .gp-free-sfx { left: 30%; top: 14%; width: 30%; max-width: 210px; }
       .gp-pencil { right: 7%; top: 12%; width: 32%; max-width: 130px; }
       .gp-build-bub { left: 6%; top: 28%; width: 52%; max-width: 190px; }
+      /* Maps and Tracks (gatepages.js GATE_PILOTS): the pilot's bubble on
+         the big picture, the quad crossing the two small ones. */
+      .gp-pilots-bub { left: 5%; top: 16%; width: 40%; max-width: 170px; }
+      .gp-pilots-quad { right: 4%; top: 40%; width: 34%; max-width: 170px; }
       .gp-sign { left: 50%; top: 0; width: 44%; max-width: 300px; transform: translateX(-50%); }
       .gp-arrivals { left: 50%; top: 34%; width: 76%; max-width: 480px; transform: translateX(-50%); }
       /* Sized by height, because the panel is a wide strip. */
@@ -3115,6 +3122,12 @@
       }
       .gate-page-cover .gate-card-name { font-size: clamp(30px, 4.2vw, 60px); }
       .gate-page-cover .gate-card-blurb { font-size: clamp(13px, 1.2vw, 16px); padding: 7px 12px; }
+      /* Four panels to the cover since the Builder joined it (2026-12-05):
+         the name's lettering can be wider than a narrower panel's box, and
+         the box's one column grew to it and took the narration with it, past
+         the panel's edge, which cut the end off Multiplayer's line. The
+         column is the box's width now, whatever the name measures. */
+      .gate-page-cover .gate-card-nm { grid-template-columns: minmax(0, 1fr); }
       .gate-page-cover .gate-card-kicker { font-size: 12.5px; padding: 4px 11px; }
       .gate-card-mp-host .gate-card-name, .gate-card-career .gate-card-name { font-size: clamp(26px, 3vw, 42px); }
       /*
@@ -5373,7 +5386,7 @@
         .gate-card-blurb { display: none; }
         .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
         .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
-        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx { display: none; }
+        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx, .gp-pilots-bub { display: none; }
         .gate-folio { display: none; }
         /* The art is half a phone's width here, so the mark comes down with
            it. Same box on every card that has one, as ever. */
@@ -5470,7 +5483,7 @@
         .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }
         .gate-card-name, .gate-card-mp-host .gate-card-name { font-size: clamp(15px, 4.4vh, 20px); }
         .gate-page-cover .gate-card-name { font-size: clamp(22px, 7vh, 32px); }
-        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-medal, .gp-watch, .gp-pencil, .gp-dog-sfx { display: none; }
+        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-medal, .gp-watch, .gp-pencil, .gp-dog-sfx, .gp-pilots-bub, .gp-pilots-quad { display: none; }
         .gate-card-mark { width: 38px; height: 38px; right: calc(var(--gc-bleed) + 6px); top: 5px; }
         .gate-card-chips { display: none; }
       }

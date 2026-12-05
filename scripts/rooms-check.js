@@ -1337,6 +1337,7 @@ async function scenePilots() {
       /* Back first: it is the page it was pressed on. */
       await page.tap('Escape');
       check(`${tag}: Back from it is Multiplayer's first page`, await pass(page.until(`${GATE_PAGE} === 'mpway'`, 8000)), String(await page.evaluate(`${GATE_PAGE}`)));
+      check(`${tag}: on Maps and Tracks`, await page.evaluate("(window.__ui.items()[window.__ui.cursor] || {}).card === 'mw-pilots'"));
       await page.evaluate("(() => { window.__ui.act('gate-pilots-room'); return 1; })()");
       await page.until(`window.__ui.screen === 'freestyle' && document.querySelector('.room-picker.is-hosting') && ${PICKER_NAMES}.some((n) => n.includes(${JSON.stringify(PILOT_MAP.name)}))`, 30000);
       check(`${tag}: a double click on the pilot's map`, (await doubleClickMap(page, PILOT_MAP.name)) === 'ok');
@@ -1351,6 +1352,18 @@ async function scenePilots() {
       const onMap = JSON.stringify(rooms);
       check(`${tag}: on the pilot's map`, onMap.includes(PILOT_MAP.id) || onMap.includes(PILOT_MAP.name), onMap.slice(0, 300));
       check(`${tag}: and flying`, await pass(flying(page, 60000)), JSON.stringify(await state(page)));
+      /* In the room, Maps and Tracks is the rooms page, whose Host a room
+       * is the way back into the room: one room at a time. */
+      if (who.met) {
+        await endRun(page);
+        await page.tap('Escape');
+        await page.until(`${GATE_PAGE} === 'cover'`, 10000);
+        await page.evaluate("(() => { window.__ui.act('gate-together'); return 1; })()");
+        await page.until(`${GATE_PAGE} === 'mpway'`, 8000);
+        await page.evaluate("(() => { window.__ui.act('gate-pilots-room'); return 1; })()");
+        check(`${tag}: in a room, Maps and Tracks is the rooms page with the way back`, await pass(page.until(`${GATE_PAGE} === 'together'`, 8000))
+          && (await page.evaluate(CARD_NAMES)).some((n) => /back to your room/i.test(n)) && (await state(page)).inRoom, (await page.evaluate(CARD_NAMES)).join(', '));
+      }
       endChecks(page);
     } catch (e) {
       failures += 1;

@@ -5367,7 +5367,8 @@
         .gate-page-solo .gate-grid,
         .gate-page-solo .gate-grid.has-week,
         .gate-page-together .gate-grid,
-        .gate-page-games .gate-grid {
+        .gate-page-games .gate-grid,
+        .gate-page-mpway .gate-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           grid-template-rows: none;
           grid-auto-rows: minmax(0, 1fr);
@@ -5375,6 +5376,11 @@
           gap: 10px;
         }
         .gate-page-cover .gate-grid { grid-template-columns: minmax(0, 1fr); }
+        /* Five panels on Multiplayer's first page since Maps and Tracks
+           joined it: five strips a phone wide cut their kickers off, so they
+           take the two column grid like every other page, and the odd one
+           out, Mini games, takes the whole last row. */
+        .gate-page-mpway .gate-card:last-child { grid-column: 1 / -1; }
         .gate-card { grid-area: auto; box-shadow: 5px 5px 0 var(--gc-ink); }
         .gate-card-career { grid-column: 1 / -1; }
         .gate-card-chips { display: none; }

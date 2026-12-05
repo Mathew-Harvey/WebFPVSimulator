@@ -78049,3 +78049,12 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 - `node scripts/rooms-check.js --only=pilots`, new scene: for a pilot with a name and a face and for a guest with neither, the cover's four panels and the Builder's door and picture, Fly solo's Maps and Tracks (pictures load, only the pilot's builds on the maps and five inch shelves, chip on, Back to Fly solo, Freestyle after it whole again), Multiplayer's Maps and Tracks (hosting, pilots' builds only, Back to Multiplayer's first page, a double click on a pilot's map opens a room on that map and flies, the guest meeting their pilot first), no page error. 43 of 43.
 - `node scripts/minigames-check.js`: its two panel lists updated to the owner's new pages. Two fails on main too, unchanged by this (the round's HUD and the map's own stepping aside).
 - `npm run lint:i18n` ok. Pictures looked at headless (1600 x 900), against the live board for the picker.
+
+### 2026-12-05: bug sweep of the Builder and Maps and Tracks panels
+
+- In a room, Multiplayer's Maps and Tracks now goes to the rooms page with "Back to your room" instead of opening a second host pick (`gate-pilots-room` checks `roomDoorUp()`).
+- Back from hosting a pilot's map lands with the cursor on Maps and Tracks, not on Freestyle (`mpWayCard`).
+- On a phone held upright Multiplayer's first page was five strips and cut the kickers off ("RACE INDOO"). It now takes the two column grid the other pages use, Mini games across the last row.
+- Steam: the Made by pilots chip was hidden by the room picker's `nth-child(3)` rule in `game/src/steam/sheet.js`; fixed in the repack.
+- Checks: `node scripts/rooms-check.js --only=pilots` 46 of 46, now covering the in room case. `node scripts/minigames-check.js`: 2 fail ("the round's HUD is up and the map's own steps aside", "and steps aside while the fight is on"), the same two that fail on main before this change. Phone shots at 390x844 and 844x390 looked at.
+- Latency: none in flight; menus only.

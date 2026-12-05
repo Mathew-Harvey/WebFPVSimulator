@@ -19265,7 +19265,7 @@ export class Ui {
        * the front page is back in it (roomDoorUp). */
       const coverWant = this.roomDoorUp() ? 'together' : (this.gateSide || 'solo');
       const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || 'mg-dogfight')
-        : page === 'mpway' ? `mw-${this.roomWay || '5inch'}` : 'mp-host';
+        : page === 'mpway' ? (this.mpWayCard || `mw-${this.roomWay || '5inch'}`) : 'mp-host';
       const at = items.findIndex((it) => it.card === want);
       return at >= 0 ? at : this.firstStop(items);
     }
@@ -24393,6 +24393,17 @@ export class Ui {
       return;
     }
     if (action === 'gate-pilots-room') {
+      /* Back lands on this panel again (titleStop). */
+      this.mpWayCard = GATE_MP_PILOTS.id;
+      /* In a room already: hosting another is out of this one first, so
+       * this is the rooms page, whose Host a room is the way back into
+       * the room held (roomDoorUp), as every other way on this page is. */
+      if (this.roomDoorUp()) {
+        this.roomWay = 'freestyle';
+        this.titleCardKey = '';
+        this.turnGate('together');
+        return;
+      }
       if (this.roomsOn && this.onFlyTogether) {
         this.pilotsView = true;
         this.roomWay = 'freestyle';
@@ -24462,6 +24473,7 @@ export class Ui {
       const way = action.slice('mpway:'.length);
       if (GATE_MP_WAYS.some((w) => w.way === way)) {
         this.roomWay = way;
+        this.mpWayCard = '';
         this.titleCardKey = '';
         this.turnGate('together');
       }

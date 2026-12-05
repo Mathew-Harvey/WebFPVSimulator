@@ -1,7 +1,7 @@
 /*
- * floor.js: the yard track's floor logos, Average Jane & Joe's and RaceGOW6, for a
+ * floor.js: the yard track's floor logos, Damagd's, the (CircleS) mark and RaceGOW6, for a
  * map with no picture of its own to put them in (Nick Burns' house, whose
- * one sheet is his stickers). One small atlas of the two pictures and one
+ * one sheet is his stickers). One small atlas of the pictures and one
  * lit mesh of their quads, so one draw call, and only while it is in view:
  * the mesh is a few metres across and the renderer leaves it out when the
  * camera is not looking at the lawn. Heads' and Bardwell's places cut these

@@ -1347,7 +1347,7 @@ function scaledParts(a) {
  */
 /*
  * THE YARD TRACK out the back (../yardtrack/), the owner's ask of
- * 2026-10-24 and since 2026-11-21 RaceGOW6 Track 5 (Tracks 3 and 4 before it) on the lawn north east of the woodshed and
+ * 2026-10-24 and since 2026-12-05 RaceGOW6 Track 6 (Tracks 3 to 5 before it) on the lawn north east of the woodshed and
  * its chopping block, turned a quarter so its start gate is at the east end
  * and a run is flown in toward the shed, north of the line the map's own
  * race leaves the start pads on. This place is life size and a five inch

@@ -19,7 +19,7 @@
  *          gate on either side of it, and where a run is set down
  *   soft   the cat may cross but never stops: under the low parts of the
  *          racing line, in the mouth of a scoring plane that has no pipe,
- *          on the track's two floor logos, round the start
+ *          on the track's floor logos, round the start
  *   roof   how high the lowest solid over a cell is, so a leap never goes
  *          up into a gate's top bar or a tree's crown
  *   clear  how far a cell is from the nearest hard one, so a place to sit,
@@ -873,6 +873,8 @@ export function makeLawn({ track, solids = null, parts = null, starts = null }) 
     way,
     cellX: (k) => cx(k % cols),
     cellZ: (k) => cz((k - (k % cols)) / cols),
+    /* Every place a run is set down, for a cat that begins clear of them (./cat.js). */
+    starts: [track.start, ...(starts || [])].filter(Boolean).map((p) => ({ x: p.x, z: p.z })),
     centre: { x: (track.box.x0 + track.box.x1) / 2, z: (track.box.z0 + track.box.z1) / 2 },
     reach: hyp2(track.box.x1 - track.box.x0, track.box.z1 - track.box.z0) / 2 + M,
     top: (track.box.top ?? 10 * S) - g,

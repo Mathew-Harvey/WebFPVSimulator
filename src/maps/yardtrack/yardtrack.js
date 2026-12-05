@@ -1,7 +1,7 @@
 /*
  * yardtrack.js: a RaceGOW track standing in a house map's yard, timed. The
  * owner's ask of 2026-10-24: the board's RaceGOW6 track (./course.js, Track 3
- * then, Track 4 from 2026-11-07, Track 5 from 2026-11-21)
+ * then, Track 4 from 2026-11-07, Track 5 from 2026-11-21, Track 6 from 2026-12-05)
  * "functional (with timer callout and gates etc) placed in heads front yard,
  * in nicks back yard and in josh bardwells yard near the wood chopping shed
  * out the back ... with logos on the floor of sponsors, i should be able to
@@ -217,6 +217,49 @@ function gatePipes(P, m, s, put, r, rw) {
 }
 
 /*
+ * The holes in the lattice, added to `openings` (see the call): per scored
+ * station, the upright nearest each edge of its opening, and the hole is the
+ * span between their faces. `r` is the pipe's radius, `S` the yard's scale.
+ * Nothing is added that is already there.
+ */
+function latticeHoles(parts, gates, openings, S, r) {
+  const posts = parts.filter((p) => p.name === 'yard gate' && Math.hypot(p.a[0] - p.b[0], p.a[2] - p.b[2]) < 1e-4);
+  for (const gt of gates) {
+    const a = gt.aperture;
+    const ux = Math.cos(gt.heading);
+    const uz = -Math.sin(gt.heading);
+    const lo = gt.position.y + a.centreY - a.clearH / 2;
+    const hi = lo + a.clearH;
+    const stood = [-1, 1].map((s) => {
+      const ex = gt.position.x + (s * ux * a.clearW) / 2;
+      const ez = gt.position.z + (s * uz * a.clearW) / 2;
+      let best = null;
+      let bd = 1e9;
+      for (const p of posts) {
+        const d = Math.hypot(p.a[0] - ex, p.a[2] - ez);
+        if (d < bd && d < 2.5 * r + 0.04 * S && Math.min(p.a[1], p.b[1]) < lo + 0.1 * S && Math.max(p.a[1], p.b[1]) > hi - 0.1 * S) {
+          bd = d;
+          best = p;
+        }
+      }
+      return best;
+    });
+    if (!stood[0] || !stood[1]) {
+      continue;
+    }
+    const [p, q] = stood;
+    const wide = Math.hypot(q.a[0] - p.a[0], q.a[2] - p.a[2]);
+    const o = {
+      id: gt.elementId, x: (p.a[0] + q.a[0]) / 2, y: (lo + hi) / 2, z: (p.a[2] + q.a[2]) / 2,
+      ux: (q.a[0] - p.a[0]) / wide, uz: (q.a[2] - p.a[2]) / wide, hw: wide / 2 - p.r, hh: a.clearH / 2,
+    };
+    if (!openings.some((e) => Math.hypot(e.x - o.x, e.z - o.z) < 0.05 * S && Math.abs(e.y - o.y) < 0.05 * S)) {
+      openings.push(o);
+    }
+  }
+}
+
+/*
  * THE TRACK IN A YARD. spot: { x, z, y, yaw, scale, pipe, start, id }:
  *   x, z, y   where the course's middle stands, world metres
  *   yaw       quarter turns only (snapped)
@@ -233,7 +276,7 @@ function gatePipes(P, m, s, put, r, rw) {
  *   centre   { x, z }, leaveR the radius past which the run is reset, and
  *            top the height over which it is too
  *   ask      { x0, x1, z0, z1 }: the landing zone, world rectangle
- *   logos    { x, z, yaw, w, d } the two ground logo pieces' rectangles
+ *   logos    { x, z, yaw, w, d } the ground logo pieces' rectangles
  *   openings { id, x, y, z, ux, uz, hw, hh }: every hole with pipe either
  *            side of it, in the world: its middle, the unit way across it
  *            over the ground, and its half width and half height
@@ -308,6 +351,14 @@ export function yardTrack(spot) {
       virtual: Boolean(st.virtual),
     };
   });
+  /* The gaps in the lattice that pipe happens to bound: a station of the
+   * track that has no pipe of its own (an unbuilt gate) but has an upright
+   * standing at each edge of its opening, the whole height of it, built by
+   * the pieces round it. It is a hole with pipe either side as surely as a
+   * gate's, so the yard's cat keeps out of it too (./catlawn.js). Found
+   * from the pipe that was made, never from the document, so it is the
+   * hole a pilot sees. */
+  latticeHoles(P.list, gates, openings, spot.scale, r);
   /* The middle, the reach and the top, from everything built and scored. */
   let x0 = Infinity;
   let x1 = -Infinity;
@@ -342,7 +393,7 @@ export function yardTrack(spot) {
   const reach = Math.hypot((x1 - x0) / 2, (z1 - z0) / 2);
   const [sx, sz] = F.at(course.spawn.x, course.spawn.z);
   const pad = spot.scale * ASK_REAL_M;
-  /* The two ground logo pieces in the yard, document metres to the room's
+  /* The ground logo pieces in the yard, document metres to the room's
    * (trackdoc.js's toScene, MICRO_SCALE about the field's middle) and on
    * into the yard's. */
   const field = course.field;
@@ -435,9 +486,9 @@ function askZone(x0, x1, z0, z1, sx, sz, logos, pad) {
 export { leftTrack, inAskZone } from '../../game/yardrace.js';
 
 /*
- * THE TRACK'S OWN FLOOR LOGOS, the two its author published with it on the
- * board: Average Jane & Joe's on one ground logo piece and RaceGOW6 on
- * the smaller one. The pictures are the board's own, saved as WebP
+ * THE TRACK'S OWN FLOOR LOGOS, the three its author published with it on the
+ * board: Damagd's, the (CircleS) mark and RaceGOW6, one to a ground logo
+ * piece. The pictures are the board's own, saved as WebP
  * (assets/yardtrack/, NOTICE), fetched only by the three maps that stand
  * the track.
  *
@@ -448,10 +499,13 @@ export { leftTrack, inAskZone } from '../../game/yardrace.js';
  */
 export const FLOOR_MARKS = [
   {
-    key: 'averagejane', url: new URL('../../../assets/yardtrack/averagejane.webp', import.meta.url).href, aspect: 304 / 180,
+    key: 'damagd', url: new URL('../../../assets/yardtrack/damagd.webp', import.meta.url).href, aspect: 597 / 137,
   },
   {
-    key: 'racegow6', url: new URL('../../../assets/yardtrack/racegow6.webp', import.meta.url).href, aspect: 384 / 241,
+    key: 'circles', url: new URL('../../../assets/yardtrack/circles.webp', import.meta.url).href, aspect: 255 / 256,
+  },
+  {
+    key: 'racegow6', url: new URL('../../../assets/yardtrack/racegow6.webp', import.meta.url).href, aspect: 287 / 180,
   },
 ];
 

@@ -1,6 +1,6 @@
 /*
  * yardtrack-check.js: the yard track (src/maps/yardtrack/), RaceGOW6 Track
- * 5 in Heads' front yard, Nick Burns' back yard and out the back of Joshua
+ * 6 in Heads' front yard, Nick Burns' back yard and out the back of Joshua
  * Bardwell's, proved in plain Node to stand clear of each place and to time
  * a lap the way the shell times it (src/game/yardrace.js).
  *
@@ -11,7 +11,7 @@
  *                through the race: every station in order, three laps
  *   3. leave     flying out of reach resets the race; a disarmed race (a
  *                five inch at Bardwell's) scores nothing
- *   4. floor     Average Jane & Joe's and RaceGOW6 inside the board's two ground
+ *   4. floor     Damagd's, the (CircleS) mark and RaceGOW6 inside the board's ground
  *                logo pieces, apart, flat on the grass, at their own shape
  *   5. zone      Bardwell's landing zone holds the track and not the
  *                map's own start
@@ -136,9 +136,18 @@ for (const M of MAPS) {
   check('nothing of the place in the track\'s way', hits.size === 0, [...hits].slice(0, 6).join(', ') || `${probes.length} probes`);
   /* A floating gate hangs on its pole: no foot, and nothing of it down at the grass (the owner, 2026-11-07, seeing legs under Track 4's hung gates). */
   const gatesBuilt = courseFromDocument(courseDocument()).structures.filter((q) => (q.type === 'gate' || q.type === 'doubleStack') && !q.unbuilt);
-  const standing = gatesBuilt.filter((q) => !q.floating).length;
+  /* A foot under each upright that is built, on a piece that is not hung; an upright a piece has lost (meshSides) has none. */
+  const wantFeet = gatesBuilt.reduce((n, q) => {
+    if (q.floating === true && q.dims.sillH > 0) {
+      return n;
+    }
+    const sd = q.meshSides || null;
+    const up = (key) => (!sd || Boolean(sd[key])) && (!sd?.stretches || Boolean(sd.stretches[0]?.[key] ?? true));
+    return n + (up('xNeg') ? 1 : 0) + (up('xPos') ? 1 : 0);
+  }, 0);
+  const hung = gatesBuilt.filter((q) => q.floating === true && q.dims.sillH > 0).length;
   const feetDrawn = t.parts.filter((p) => p.name === 'yard gate foot').length;
-  check('only gates that stand have feet', feetDrawn === standing * 2, `${feetDrawn} feet, ${standing} standing gates, ${gatesBuilt.length - standing} floating`);
+  check('only gates that stand have feet', feetDrawn === wantFeet, `${feetDrawn} feet, ${wantFeet} wanted, ${hung} hung`);
   check('the track is all in the layout', t.parts.every((p) => L.parts.includes(p)), `${t.parts.length} parts`);
 
   /* 2. laps */
@@ -187,7 +196,7 @@ for (const M of MAPS) {
   });
   const inside = (f, g) => f[0] >= g[0] - 1e-6 && f[1] >= g[1] - 1e-6 && f[2] <= g[2] + 1e-6 && f[3] <= g[3] + 1e-6;
   const feet = quads.map(foot);
-  check('two floor logos, the track\'s own', quads.map((q) => q.cell).join() === FLOOR_MARKS.map((m) => m.key).join(), quads.map((q) => q.cell).join(', '));
+  check('floor logos, the track\'s own', quads.map((q) => q.cell).join() === FLOOR_MARKS.map((m) => m.key).join(), quads.map((q) => q.cell).join(', '));
   check('each at its picture\'s shape', quads.every((q, i) => Math.abs(q.w / q.h - FLOOR_MARKS[i].aspect) < 1e-9));
   check('each inside a ground logo piece', feet.every((f) => rects.some((g) => inside(f, g))));
   let apart = true;

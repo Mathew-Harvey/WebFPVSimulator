@@ -143,6 +143,8 @@ const FLAT_TOP = 0.2;
 const AIR_TOP = 0.52;
 const UP_TOP = 0.6;
 const NOSE = 0.35;
+/* A cat's metres: how far from where a run is set down it begins. */
+const BEGIN_CLEAR = 1.6;
 /* How fast it goes, its metres a second: the creep of a stalk, a walk, the
  * low trot between two stops, and flat out. */
 const CREEP = 0.3;
@@ -240,12 +242,18 @@ export function makeMind({ lawn, rig, controls, face, marks, seed = 7, light = 0
     jumped: false, tookOff: false, eyeOn: false, eye: false, efx: 0, efz: 0, closing: 0,
   };
   /* Where the cat stands when nothing has put it anywhere: a place to rest
-   * near the middle of its lawn. */
+   * near the middle of its lawn, and not where a run is set down: a craft
+   * that appears there must not appear on the cat, so a place within
+   * BEGIN_CLEAR of one is only taken when there is no other. */
   {
     let best = -1;
     let bd = 1e18;
     for (let r = 0; r < lawn.rests; r += 1) {
-      const d = Math.abs(hyp2(lawn.restX[r] - lawn.centre.x, lawn.restZ[r] - lawn.centre.z) - lawn.reach * 0.55) + 2 * rnd();
+      let near = false;
+      for (const p of lawn.starts) {
+        near = near || hyp2(lawn.restX[r] - p.x, lawn.restZ[r] - p.z) < BEGIN_CLEAR * S;
+      }
+      const d = Math.abs(hyp2(lawn.restX[r] - lawn.centre.x, lawn.restZ[r] - lawn.centre.z) - lawn.reach * 0.55) + 2 * rnd() + (near ? 1e6 : 0);
       if (d < bd) {
         bd = d;
         best = r;

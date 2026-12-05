@@ -56,7 +56,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ELEMENTS, KIND, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, gateFlagHeight, hasMissingSides, isLetterPiece, isPvcPipe, isFloating, isDecor, isJoined, openingSizesOf, isPlain, isUnbuilt, letterOfPiece, trackClassOf, virtualApertureDims } from '../trackbuilder/elements.js';
+import { ELEMENTS, KIND, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, gateFlagHeight, hasMissingSides, isLetterPiece, isPvcPipe, isFloating, isDecor, isJoined, openingSizesOf, isPlain, isUnbuilt, letterOfPiece, trackClassOf, virtualApertureDims, MARKER_SCORE_REACH } from '../trackbuilder/elements.js';
 import {
   normalize, elementById, aperturesOf, startPadsOf, logosOf, logoForDecal, dressOrder,
 } from '../trackbuilder/model.js';
@@ -594,6 +594,19 @@ function buildCourse(raw) {
        * the clearance it is measured against are in the same units.
        */
       const dims = scaledDims(virtualApertureDims(el, knot.seq, cls), SCALE);
+      /*
+       * WIDER THAN IT IS DRAWN ON THE FIVE INCH FIELD, so a flag rounded wide
+       * on its pass side still counts. See MARKER_SCORE_REACH. The inner edge
+       * stays on the pole: only the far edge and the top move, and `outward`
+       * is worked out again from the new width so the centre is where that
+       * edge needs it.
+       */
+      if (cls !== 'micro' && dims.clearW < MARKER_SCORE_REACH) {
+        dims.clearW = MARKER_SCORE_REACH;
+        dims.clearH = Math.max(dims.clearH, MARKER_SCORE_REACH);
+        dims.centerH = dims.clearH * 0.5;
+        dims.outward = dims.clearW * 0.5 - clearance * SCALE;
+      }
       const t = knot.tangent;
       const travel = { x: t.x, y: t.z, z: -t.y };
       const heading = headingForTravel(travel.x, travel.z);

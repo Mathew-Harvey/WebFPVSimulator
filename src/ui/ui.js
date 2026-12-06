@@ -1063,11 +1063,12 @@ export function gravityScaleFor(weight, airframeId, real = false) {
  * still being built, and the clock.
  *
  *   'off'     Lines only: the geometry, and no trick names, no run clock
- *             and no board; the clock slot carries the airtime. THE
- *             DEFAULT. The value is still called 'off', because it is
- *             stored in every returning pilot's settings.
+ *             and no board; the clock slot carries the airtime. The
+ *             default until 2026-12-06. The value is still called 'off',
+ *             because it is stored in returning pilots' settings.
  *   'free'    Tricks too, named and scored as they land, in the same
  *             combos, with no clock and no board. The run never ends.
+ *             THE DEFAULT since 2026-12-06.
  *   'scored'  Tricks too, two minutes from the first thing scored, the
  *             tricks' own total to the board and the whole count kept as
  *             this browser's best on the map (src/game/counterbest.js).
@@ -1078,7 +1079,7 @@ export function gravityScaleFor(weight, airframeId, real = false) {
  * removes is a trick name on the screen that the pilot has not asked to be
  * judged by.
  *
- * See DEFAULTS.freestyleScoring for why off is the default.
+ * See DEFAULTS.freestyleScoring for why Free flight is the default.
  */
 export const FREESTYLE_SCORING = ['off', 'free', 'scored'];
 const FREESTYLE_SCORING_LABEL = { off: 'Lines only', free: 'Free flight', scored: 'Scored run' };
@@ -1089,11 +1090,16 @@ const FREESTYLE_SCORING_LABEL = { off: 'Lines only', free: 'Free flight', scored
  * anything. It is about the tricks and only the tricks: the lines are
  * geometry and are counted in every position. The argument for it is at
  * DEFAULTS.freestyleScoring.
+ *
+ * Since trick names are on by default (2026-12-06) it no longer tells a
+ * pilot to distrust them, which would be a strange thing for the default
+ * to say about itself. It says they are still being tuned, which is true,
+ * and where a miss goes, because a reported miss is a flight the recogniser
+ * can be checked against and a quiet one is not. "Report bug" is the chip's
+ * own first words, on the flight, pause and results screens, and F8.
  */
-const SCORING_WARNING = 'Trick names are an unfinished feature and still being built.'
-  + ' The recogniser misses tricks it should name and puts the wrong name on some of'
-  + ' the ones it catches, so read them as a work in progress rather than as a verdict'
-  + ' on your flying.';
+const SCORING_WARNING = 'Trick names are still being tuned. If one you flew is missed or gets the'
+  + ' wrong name, Report bug tells us which.';
 
 /* `where` is the world seated: the town, Your map, or this map when it came
  * from the board. */
@@ -1730,7 +1736,9 @@ const DEFAULTS = {
    * board away and leaves the scoring on, so a pilot can still see whether
    * the thing they just flew counted.
    *
-   * AND 'off' IS THE DEFAULT, WHICH IS THE POINT OF THIS FIELD. The trick
+   * 'off' WAS THE DEFAULT UNTIL 2026-12-06, and the paragraph below is why,
+   * kept because the reason it gave is the bar the recogniser had to clear
+   * before it could change. The trick
    * recogniser is not finished, and the whole of what this field does is
    * decide whether a pilot is shown its answers. It still misses shapes it should name and
    * still names some of them wrong, and a wrong name is worse than no name:
@@ -1750,13 +1758,29 @@ const DEFAULTS = {
    * no stored value for anyone, so the default applies once and the pilot's
    * own choice persists after that. It also ends a real ambiguity: Ui's own
    * `this.freestyleRun` is the last run's SUMMARY, not a mode.
+   *
+   * 'free' IS THE DEFAULT SINCE 2026-12-06, the owner's pick of "On for
+   * everyone, once" (12:13Z) on "Turn trick names and scoring on by default
+   * on every freestyle map?", after the work on trick detection that day
+   * (PROGRESS.md 2026-12-06): a beginner's Powerloop and Split-S named, the
+   * tricks that end in a lap no longer cut short, and the shown trick list
+   * held to a sweep that fails when it goes stale. Free flight rather than a
+   * scored run, because the argument above about a clock ending practice is
+   * unchanged. "Once" is the tricksOn block in loadSettings: a pilot sitting
+   * on Lines only is moved to Free flight one time, and a pilot who puts it
+   * back keeps it.
    */
-  freestyleScoring: 'off',
+  freestyleScoring: 'free',
   /*
    * WHETHER THE ONE TIME SCORING RESET HAS RUN. See the block in
    * loadSettings that reads it, which is the whole of what it is for.
    */
   scoringReset: false,
+  /*
+   * WHETHER THE ONE TIME MOVE TO TRICK NAMES HAS RUN (2026-12-06). See the
+   * block in loadSettings after the scoring reset, which reads it.
+   */
+  tricksOn: false,
   flightStyle: 'expert',
   /* PROP WASH, the owner's ask of 2026-10-16: "turn off prop wash toggle in
    * menu". On is the full model and the default, so nobody's flight changes
@@ -2660,6 +2684,24 @@ export function loadSettings() {
   if (!s.scoringReset) {
     s.freestyleScoring = DEFAULTS.freestyleScoring;
     s.scoringReset = true;
+  }
+  /*
+   * THE ONE TIME MOVE TO TRICK NAMES, the owner's pick of 2026-12-06: "On
+   * for everyone, once". The default became Free flight that day, but a
+   * returning pilot's blob holds 'off' whether or not they ever chose it,
+   * because 'off' was the default it was saved under, so a new default
+   * alone would reach only pilots who had never opened the page. So 'off'
+   * moves to 'free' here, ONCE: the flag rides in the same blob, the first
+   * save records it, and a pilot who sets Lines only again keeps it for
+   * good. 'scored' is left alone, because a pilot on it has already got
+   * trick names and asked for more. It comes after the scoring reset so a
+   * blob old enough to run both lands on the new default and stays there.
+   */
+  if (!s.tricksOn) {
+    if (s.freestyleScoring === 'off') {
+      s.freestyleScoring = 'free';
+    }
+    s.tricksOn = true;
   }
   /*
    * THE FIRST FLIGHT GUIDES A SAVED PROFILE HAS ALREADY HAD.
@@ -6186,8 +6228,9 @@ const WAYS = [
      * ink between them. The two small ones are the map picker's own
      * thumbnails, so the browser has them when the picker opens. */
     arts: ['assets/gate/freestyle.jpg', 'assets/thumbs/house.jpg', 'assets/thumbs/yard.jpg'],
-    /* No clock and no score in the line, because neither is on until a
-     * pilot asks for them. See DEFAULTS.freestyleScoring. The maps are
+    /* No clock in the line, because a clock is on only when a pilot asks
+     * for a scored run. Trick names are the switch the line names, on by
+     * default since 2026-12-06. See DEFAULTS.freestyleScoring. The maps are
      * named so the card says there is more than the town, and the board's
      * are counted in so a pilot knows the shelf keeps growing. */
     blurb: "Every freestyle map: the town, the houses of Nick Burns, Heads and Joshua Bardwell, Thomas More's Shop, Sunnyfield, Shiokaze Point, Hibari Yard, and every map pilots have built and published to the board. No clock, no gates, and trick names are a switch inside.",
@@ -23489,7 +23532,9 @@ export class Ui {
      * press in the room, Enter on a keyboard or roll right on a radio, was
      * stepping it from off to Free flight. A pilot who has not asked for the
      * scorer should not get it from the press they used to walk into a room.
-     * See DEFAULTS.freestyleScoring.
+     * See DEFAULTS.freestyleScoring. With Free flight the default since
+     * 2026-12-06 the same press would step it on to a scored run, a clock
+     * and a public board, which is the same mistake one position further.
      *
      * The list still opens, so the row stays reachable from a radio: roll
      * right opens it, pitch walks it, roll right again confirms. What is
@@ -26087,8 +26132,9 @@ export class Ui {
      * public board, for a pilot who thought they had pressed Escape and
      * has no memory of asking for any of it. Roll right was the same bug
      * one position milder, and the hint under the screen tells a radio
-     * pilot to roll. See DEFAULTS.freestyleScoring for why off is what a
-     * pilot gets without asking.
+     * pilot to roll. See DEFAULTS.freestyleScoring for what a pilot gets
+     * without asking, which since 2026-12-06 is Free flight, so the same
+     * nudge would take it to Lines only.
      *
      * So the sticks get the keyboard's rule. On a card screen roll right
      * chooses and roll left goes back, which is what the hint promises,

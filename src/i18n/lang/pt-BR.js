@@ -83,7 +83,7 @@ export default {
 "1bzi0ge": "Só linhas",
 "1alp0wf": "Voo livre",
 "8mnt2": "Rodada pontuada",
-"18paobh": "Os nomes de manobras são um recurso inacabado, ainda em construção. O reconhecedor deixa passar manobras que deveria nomear e põe o nome errado em algumas das que pega, então veja isso como um trabalho em andamento e não como um veredito sobre o seu voo.",
+"1qd47u4": "Os nomes de manobras ainda estão sendo ajustados. Se uma que você voou passar batido ou vier com o nome errado, conte qual em Relatar bug.",
 "1x6e3uk": "Só linhas: {0} conta vãos, rasantes, passagens por baixo, passagens entre, passadas baixas e a perseguição em combos. Sem nomes de manobras e sem relógio.",
 "1tdwoca": "Voo livre: manobras também, nomeadas e pontuadas quando você acerta, nos mesmos combos, sem relógio e sem quadro, e a rodada nunca acaba.",
 "1prur0f": "Voo livre adiciona nomes de manobras, o modo certo para aprender um Powerloop, e uma rodada pontuada adiciona dois minutos e o quadro de recordes.",

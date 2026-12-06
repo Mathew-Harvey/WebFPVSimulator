@@ -56,7 +56,7 @@
  * exactly the mistake this is meant to be able to catch.
  */
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { PATTERNS, TrickDetector } from '../src/game/trickdetect.js';
 import { trickByName } from '../src/game/tricks.js';
 import { ObstacleField, OB_BAR, OB_POLE } from '../src/game/obstacles.js';
@@ -513,7 +513,14 @@ function flyLap(opts = {}) {
   const tanEnd = tangentAt(phEnd);
   const outDir = norm(add(tanEnd, mul(outAt(phEnd), 1.1)));
   let ep = at(phEnd);
-  let en = tanEnd;
+  /*
+   * The nose the lap ENDED with, not the tangent. For a lap flown nose along
+   * the rail (the Mavvy family) the tangent is a quarter turn off the nose,
+   * and snapping to it in one step was a 90 ms quarter yaw the recogniser
+   * rightly measured, sitting between a Mavvelmann's lap and the flip and
+   * roll after it, so the pattern could never match (2026-12-06).
+   */
+  let en = noseOf(phEnd);
   let eu = upOf(phEnd, 1);
   /*
    * The steps that FOLLOW the lap, flown on the way out: an Immelmann is
@@ -676,6 +683,16 @@ function whyNotFlyable(steps) {
   const lapAt = steps.findIndex((s) => s.path !== undefined);
   if (lapAt > 0 && steps.slice(0, lapAt).some((s) => s.path !== undefined)) {
     return 'a lap before a lap';
+  }
+  /*
+   * A stall the LAP asks for, which flyLap does not fly: it enters every lap
+   * at speed along the tangent. A Half Matty is a Split-S with half a second
+   * of stall after the roll, and flown without the stall it is a Split-S, so
+   * the sweep was recording the recogniser's right answer as a miss and the
+   * trick list hid a trick nobody had tested (2026-12-06).
+   */
+  if (lap && lap.stallMs) {
+    return 'a stall before the lap, which this planner does not fly';
   }
   return null;
 }
@@ -1058,6 +1075,7 @@ function sweepEverything() {
  * fly a ballistic arc, so it cannot fly a Jump Rope; a pilot can. What the
  * rig cannot demonstrate it says nothing about, rather than marking it bad.
  */
+let checking = false;
 function writeProven(out) {
   const { rows, skips } = out;
   const q = (n) => `'${n.replace(/'/g, "\\'")}'`;
@@ -1093,14 +1111,39 @@ ${notFlown}
 };
 `;
   const path = new URL('../src/game/proven.js', import.meta.url);
+  /*
+   * --check compares instead of writing. The committed file was found on
+   * 2026-12-06 claiming eight tricks landed that the sweep on the same
+   * commit had never landed once, and a trick list built on it promised
+   * pilots Blindflips and Half Mattys that never paid. So the file is held
+   * to a fresh sweep, `npm run trick:proven:check`.
+   */
+  if (checking) {
+    const was = readFileSync(path, 'utf8');
+    if (was === body) {
+      console.log(`\nsrc/game/proven.js matches a fresh sweep: ${rows.length} flown, ${skips.length} not flown.`);
+      return true;
+    }
+    const a = was.split('\n');
+    const b = body.split('\n');
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      if (a[i] !== b[i]) {
+        console.log(`  committed  ${a[i] ?? '(nothing)'}\n  swept      ${b[i] ?? '(nothing)'}`);
+      }
+    }
+    console.log('\nFAIL src/game/proven.js is stale: run `npm run trick:proven` and commit it.');
+    return false;
+  }
   writeFileSync(path, body);
   console.log(`\nwrote src/game/proven.js: ${rows.length} flown, ${skips.length} not flown.`);
+  return true;
 }
 
 async function main() {
   const only = (process.argv.find((a) => a.startsWith('--only=')) || '').split('=')[1] || '';
   const showing = (process.argv.find((a) => a.startsWith('--show=')) || '').split('=')[1] || '';
   const writing = process.argv.includes('--write');
+  checking = process.argv.includes('--check');
   if (showing) {
     const bank = Number((process.argv.find((a) => a.startsWith('--bank=')) || '=0').split('=')[1]);
     for (const nm of showing.split(',')) { show(nm.trim(), { bankDeg: bank }); }
@@ -1133,11 +1176,12 @@ async function main() {
       : `\n${over} samples were paid MORE than the trick they flew.`);
     /* Only from a clean sweep. Evidence written out of a run that told a lie
      * somewhere is not evidence. */
-    if (writing && over === 0) { writeProven(swept); }
+    let fresh = true;
+    if ((writing || checking) && over === 0) { fresh = writeProven(swept); }
     if (writing && over !== 0) {
       console.log('NOT written: a sweep with an over-claim in it is not evidence.');
     }
-    process.exit(over === 0 ? 0 : 1);
+    process.exit(over === 0 && fresh ? 0 : 1);
   }
   console.log('trick-sweep: the same shape, perturbed the way a human varies it.');
   console.log('A WRONG name is a failure. Silence is not: it is the scorer being honest.\n');

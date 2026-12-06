@@ -4788,6 +4788,7 @@ export class TrickDetector {
       return true;
     }
     let wait = -1;
+    let lapNext = false;
     for (const pat of PATTERNS) {
       if (pat.steps.length <= this.pending.length) {
         continue;
@@ -4796,6 +4797,9 @@ export class TrickDetector {
         continue;
       }
       const next = pat.steps[this.pending.length];
+      if (next.path !== undefined) {
+        lapNext = true;
+      }
       /*
        * `gapMs` is a pause the trick is FLOWN with, as opposed to `stallMs`
        * which is a pause the craft is nearly stationary for. A Wall Ride
@@ -4808,7 +4812,45 @@ export class TrickDetector {
         wait = w;
       }
     }
+    /*
+     * A LAP ALREADY UNDER WAY CAN BE THE NEXT STEP, and the settle window
+     * cannot see it coming. A Matty Twister is a roll and then a half lap
+     * over the rail; the roll closed, the lap's gate opened 110 ms later,
+     * and the lap then took a second and a half to wind and close. The
+     * settle timer ran out first, the roll was named a bare Roll, and when
+     * the lap closed it stood alone and was named a Matty Flip: 50 and 200
+     * for a 350 point trick. A half yaw before a Blindflip has no single of
+     * its own, so it was simply dropped and the lap came out a Powerloop.
+     * Every [rotation, lap] pattern in the catalogue went this way in the
+     * sweep (PROGRESS.md 2026-12-06).
+     *
+     * So the buffer also waits while a lap is open that began after the
+     * last thing buffered and within the gap a pattern allows between its
+     * steps, when the buffer is the front of a pattern whose next step is a
+     * lap. It is bounded: the lap closes, or runs out at PATH_MAX_MS, and a
+     * lap that opened later than STEP_GAP_MAX could not join the pattern
+     * anyway, so a street of posts flown past one after another holds
+     * nothing (see pathCouldClaim for why that matters).
+     */
+    if (lapNext && this.lapFollows(this.pending[this.pending.length - 1])) {
+      return true;
+    }
     return wait >= 0 && this.nowMs - this.lastCloseMs < wait;
+  }
+
+  /* Is a lap open whose gate opened after this primitive began and close
+   * enough after it ended to be the next step of one trick? See hold. */
+  lapFollows(prim) {
+    for (const run of this.paths) {
+      if (!run.open) {
+        continue;
+      }
+      const gate = run.openMs || run.startMs;
+      if (gate >= prim.startMs && gate - prim.endMs <= STEP_GAP_MAX) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

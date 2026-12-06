@@ -83,7 +83,7 @@ export default {
 "1bzi0ge": "Nur Linien",
 "1alp0wf": "Freiflug",
 "8mnt2": "Wertungslauf",
-"18paobh": "Tricknamen sind eine unfertige Funktion, an der noch gebaut wird. Die Erkennung übersieht Tricks, die sie benennen sollte, und gibt manchen den falschen Namen. Sieh sie also als Baustelle und nicht als Urteil über dein Fliegen.",
+"1qd47u4": "Tricknamen werden noch feinjustiert. Fehlt ein Trick, den du geflogen bist, oder trägt er den falschen Namen, sag uns mit Bug melden, welcher es war.",
 "1x6e3uk": "Nur Linien: {0} zählt Gaps, Skims, Unterflüge, Durchflüge, tiefe Überflüge und die Verfolgung zu Combos. Keine Tricknamen und keine Uhr.",
 "1tdwoca": "Freiflug: auch Tricks, benannt und gewertet, sobald du sie landest, in denselben Combos, ohne Uhr und ohne Board, und der Lauf endet nie.",
 "1prur0f": "Freiflug bringt Tricknamen dazu, ideal um einen Powerloop zu lernen, und ein Wertungslauf bringt zwei Minuten und das Highscore-Board dazu.",

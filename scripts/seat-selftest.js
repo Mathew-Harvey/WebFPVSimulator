@@ -351,6 +351,41 @@ function marked(over) {
     gm(s) === '110/100' && s.stockTune === 2, gm(s));
 }
 
+/*
+ * TRICK NAMES ON BY DEFAULT, the owner's pick of 2026-12-06, "On for
+ * everyone, once". Not an aircraft's setting, but this is the stub browser
+ * that loads a stored blob the way a returning pilot's page does, which is
+ * the only place the "once" can be seen. The first two checks and the last
+ * failed before the change: the default was 'off' and nothing moved a
+ * returning pilot off it. The middle two hold what the change must not do.
+ */
+{
+  store.clear();
+  let s = loadSettings();
+  check('scoring: a new pilot gets Free flight, trick names on',
+    s.freestyleScoring === 'free', s.freestyleScoring);
+  store.clear();
+  stored({ airframe: '5inch', airframeAsked: true, scoringReset: true, freestyleScoring: 'off' });
+  s = loadSettings();
+  check('scoring: a returning pilot on Lines only moves to Free flight once',
+    s.freestyleScoring === 'free' && s.tricksOn === true, `${s.freestyleScoring}, tricksOn ${s.tricksOn}`);
+  s.freestyleScoring = 'off';
+  save(s);
+  s = loadSettings();
+  check('scoring: Lines only set back after the move is the pilot\'s and stays',
+    s.freestyleScoring === 'off', s.freestyleScoring);
+  store.clear();
+  stored({ airframe: '5inch', airframeAsked: true, scoringReset: true, freestyleScoring: 'scored' });
+  s = loadSettings();
+  check('scoring: a pilot on a scored run is not moved',
+    s.freestyleScoring === 'scored', s.freestyleScoring);
+  store.clear();
+  stored({ airframe: '5inch', airframeAsked: true, freestyleScoring: 'scored' });
+  s = loadSettings();
+  check('scoring: a blob from before the old reset lands on the new default',
+    s.freestyleScoring === 'free' && s.scoringReset === true && s.tricksOn === true, s.freestyleScoring);
+}
+
 const w = Math.max(...rows.map((r) => r[0].length));
 console.log('seat-selftest: each aircraft\'s own settings, and its own dump\n');
 for (const [name, status, detail] of rows) {

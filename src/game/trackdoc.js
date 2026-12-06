@@ -796,6 +796,32 @@ function buildCourse(raw) {
   }
 
   /*
+   * WHERE ON THE RACING LINE EACH STATION IS, as arc length in metres from
+   * the line's start: the first sample of the segment that leaves the
+   * station's knot. The flight line (src/render/flightline.js) draws the
+   * stretch between two stations by these, so a gate the lap flies twice is
+   * found at each of its two passes rather than at whichever sample happens
+   * to be nearest its frame.
+   */
+  if (path.samples.length) {
+    const firstOf = new Map();
+    for (const sm of path.samples) {
+      if (!firstOf.has(sm.segment)) {
+        firstOf.set(sm.segment, sm.s);
+      }
+    }
+    const lastS = path.samples[path.samples.length - 1].s;
+    for (const [knot, idx] of knotStation) {
+      const k = path.knots.indexOf(knot);
+      let at = null;
+      for (let seg = k; seg < path.knots.length - 1 && at == null; seg += 1) {
+        at = firstOf.has(seg) ? firstOf.get(seg) : null;
+      }
+      stations[idx].lineS = at == null ? lastS : at;
+    }
+  }
+
+  /*
    * THE FACES OF A GROUP THAT NO PASS GOES THROUGH, which are still built.
    *
    * The world builds a gate for every station and for nothing else, so a gate

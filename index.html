@@ -1814,6 +1814,26 @@
        * and was still counted as asked, three times. Above, the card clears
        * the clock and the banner on every window measured down to 400 px.
        */
+      /*
+       * THE FLIGHT LINE'S ONE TIME CARD (src/ui/ui.js buildFlightLineCard) is
+       * the Weight card's make, but it hangs on nothing: it sits at the left
+       * of the picture, middle height, clear of the next gate ahead, the
+       * banner and the clock, with no pointer, because there is nothing to
+       * point at but the ribbon itself.
+       */
+      .osd-air-hint.osd-fl-hint {
+        position: absolute; top: 50%; bottom: auto; left: 16px;
+        transform: translateY(-50%);
+        max-width: min(62vw, 280px);
+      }
+      .osd-air-hint.osd-fl-hint::after { display: none; }
+      /* A short screen (the sheet's 560 px line): the launch banner is
+         centred and wide there, measured at 844 by 390 reaching 215 px from
+         the left, so the card is held narrower than that. */
+      @media (max-height: 560px) {
+        .osd-air-hint.osd-fl-hint { max-width: 170px; padding: 8px 10px; }
+        .osd-air-hint.osd-fl-hint .osd-air-hint-body { font-size: 12px; line-height: 1.35; }
+      }
       .osd-air-hint.osd-invite-hint {
         max-width: min(calc(100% - 28px), 300px);
         top: auto; bottom: calc(100% + 10px);

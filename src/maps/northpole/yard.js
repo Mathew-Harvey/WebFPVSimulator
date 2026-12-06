@@ -74,7 +74,7 @@ export function northpoleDocument() {
     mode: 'freestyle',
     field: { width: W, depth: D, gridSize: 1 },
     settings: { tangentScale: 1.1, minCurveRadius: 2.5, samplesPerSegment: 48 },
-    scene: { time: 'dusk', ground: 'concrete' },
+    scene: { time: 'golden', ground: 'concrete' },
     branding: { logos: [] },
     credit: null,
     elements,

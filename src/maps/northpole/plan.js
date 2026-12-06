@@ -64,7 +64,41 @@ function roof(I, m, cx, cz, len, dep, eaveY, ridgeY, o = {}) {
   ];
   I.prism(m, axis, prof(0, th), e0, e1);
   if (snow) {
-    I.prism(snow, axis, prof(0.28, 0.3), e0 + 0.1, e1 - 0.1);
+    const ice = o.ice ?? 1;
+    const lift = 0.28 * ice;
+    I.prism(snow, axis, prof(lift, 0.3 * ice), e0 + 0.1, e1 - 0.1);
+    /* A COMIC'S SNOW IS A BLANKET, not a slab: it rolls over the eave in
+     * a round lip, and icicles hang from the lip. The lip is a cylinder
+     * along each eave, so its silhouette is round and the two band ramp
+     * gives it a lit top and a shaded belly with one ink line between,
+     * which is how a manga page draws a snowy roof. The icicles are
+     * dressing (near only, gone on Low); a hidden strip under each eave
+     * makes the fringe solid to its mean length, so what is drawn there
+     * is what is hit. */
+    const roll = 0.24 * ice;
+    const yE = eaveY - drop + lift - 0.3 * ice * 0.5;
+    const r = rng(Math.round(Math.abs(cx * 31 + cz * 17 + eaveY * 7)) + 1);
+    for (const sd of [-1, 1]) {
+      const a = c + sd * (run - roll * 0.4);
+      const A = axis === 'x' ? [e0 + 0.1, yE, a] : [a, yE, e0 + 0.1];
+      const B = axis === 'x' ? [e1 - 0.1, yE, a] : [a, yE, e1 - 0.1];
+      I.cyl(snow, A, B, roll, 8);
+      const step = 0.55 * ice;
+      const mean = 0.45 * ice;
+      I.dress(() => {
+        for (let u = e0 + 0.3 * ice; u < e1 - 0.3 * ice; u += step * r.range(0.7, 1.3)) {
+          const len = mean * r.range(0.4, 1.8);
+          const rad = 0.075 * ice * r.range(0.8, 1.3);
+          const [x, z] = axis === 'x' ? [u, a] : [a, u];
+          I.cone('npIce', x, yE - roll * 0.6, z, rad, -len, 5);
+        }
+      });
+      if (axis === 'x') {
+        I.hidden(e0 + 0.1, yE - roll - mean, a - roll, e1 - 0.1, yE + roll, a + roll, 'wall', 'snow lip');
+      } else {
+        I.hidden(a - roll, yE - roll - mean, e0 + 0.1, a + roll, yE + roll, e1 - 0.1, 'wall', 'snow lip');
+      }
+    }
   }
   const seg = run / n;
   for (let i = 0; i < n; i += 1) {
@@ -107,15 +141,15 @@ function gable(I, m, axis, at, t, c, half, eaveY, ridgeY, n = 8) {
  * canopy you hit, three tiers of whorls with snow on them. */
 function fir(I, x, z, h, r, m = null) {
   const R = h * r.range(0.26, 0.32);
-  I.post('arBark', x, z, -0.2, 1.6, 0.22, { kind: 'tree', name: 'fir trunk' });
-  I.cap('arFir', [x, 1.6, z], [x, h * 0.62, z], R * 0.42, { kind: 'canopy', name: 'fir', draw: false });
-  const mat = m ?? (r.chance(0.5) ? 'arFir' : 'arFirDark');
+  I.post('npBark', x, z, -0.2, 1.6, 0.22, { kind: 'tree', name: 'fir trunk' });
+  I.cap('npFir', [x, 1.6, z], [x, h * 0.62, z], R * 0.42, { kind: 'canopy', name: 'fir', draw: false });
+  const mat = m ?? (r.chance(0.5) ? 'npFir' : 'npFirDark');
   for (let k = 0; k < 3; k += 1) {
     const rk = R * (1 - 0.26 * k);
     const base = 1.1 + k * h * 0.27;
     const th = h * (k === 2 ? 0.5 : 0.42);
     I.cone(mat, x, base, z, rk, th, 7);
-    I.cone('arSnow', x, base + th * 0.42, z, rk * 0.66, th * 0.6, 7);
+    I.cone('npSnowTip', x, base + th * 0.42, z, rk * 0.66, th * 0.6, 7);
   }
 }
 
@@ -248,7 +282,7 @@ function hallShell(I) {
   for (const s of [-1, 1]) {
     gable(I, 'npTimber', 'x', wx(s * lx), S * t, wz(0), S * lz, wy(wall), wy(HALL.ridge));
   }
-  roof(I, 'npRoof', wx(0), wz(0), S * 2 * lx, S * 2 * lz, wy(wall), wy(HALL.ridge), { over: S * 0.5, th: S * 0.12, n: 18 });
+  roof(I, 'npRoof', wx(0), wz(0), S * 2 * lx, S * 2 * lz, wy(wall), wy(HALL.ridge), { over: S * 0.5, th: S * 0.12, n: 18, ice: 2 });
   /* The posts at the corners and the sill and head beams, outside, in the
    * dark timber: the frame the comic inks. */
   for (const [x, z] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
@@ -451,8 +485,8 @@ function trainTable(I) {
   for (const [x, z] of [[2.0, 2.4], [2.5, 2.2], [5.6, 2.4], [6.0, 2.1], [5.2, 2.6]]) {
     const [fx, fy, fz] = hallAt(x, top, z);
     const h = S * r.range(0.25, 0.4);
-    I.post('arBark', fx, fz, fy, fy + h * 0.3, S * 0.02, { kind: 'pole', name: 'toy fir' });
-    I.cone('arFir', fx, fy + h * 0.2, fz, h * 0.32, h * 0.8, 7);
+    I.post('npBark', fx, fz, fy, fy + h * 0.3, S * 0.02, { kind: 'pole', name: 'toy fir' });
+    I.cone('npFir', fx, fy + h * 0.2, fz, h * 0.32, h * 0.8, 7);
   }
 }
 
@@ -653,13 +687,13 @@ function hallTree(I) {
   const [tx, , tz] = hallAt(x, 0, z);
   /* The tub, the trunk, the canopy's solid, four tiers. */
   hallBox(I, 'npRed', x - 0.35, 0, z - 0.35, x + 0.35, 0.45, z + 0.35, { kind: 'wall', name: 'tub' });
-  I.post('arBark', tx, tz, wy(0.45), wy(1.0), S * 0.08, { kind: 'tree', name: 'tree trunk' });
+  I.post('npBark', tx, tz, wy(0.45), wy(1.0), S * 0.08, { kind: 'tree', name: 'tree trunk' });
   for (let k = 0; k < 4; k += 1) {
     const rk = R * (1 - 0.22 * k);
     const base = 0.9 + k * (h - 1.0) * 0.23;
     const th = (h - 1.0) * (k === 3 ? 0.42 : 0.34);
-    I.cone(k % 2 ? 'npTreeInDark' : 'npTreeIn', tx, wy(base), tz, S * rk, S * th, 9);
-    I.post('arFir', tx, tz, wy(base + th * 0.1), wy(base + th * 0.55), S * rk * 0.55, { kind: 'canopy', name: 'tree', draw: false });
+    I.cone(k % 2 ? 'npTreeInDark' : 'npTreeIn', tx, wy(base), tz, S * rk, S * th, 20);
+    I.post('npFir', tx, tz, wy(base + th * 0.1), wy(base + th * 0.55), S * rk * 0.55, { kind: 'canopy', name: 'tree', draw: false });
   }
   /* The star. */
   const [sx, sy, sz] = hallAt(x, h + 0.15, z);
@@ -728,10 +762,58 @@ function hallLights(I) {
 
 /* The hall: the shell first, so its chunk is everything outside it; the
  * inside in a chunk of its own. */
+/* PLANKS THE PEN CAN DRAW. A wall of one flat colour is what read as a
+ * polygon on the first mock up. A comic draws a timber wall's boards: the
+ * battens outside, the lining's joints inside and the floor's boards, each
+ * a strip a shade darker that the black pen outlines. All drawn only and
+ * all in colours the hall already draws, so no new batch. */
+const HALL_WALLS = () => {
+  const { lx, lz } = HALL;
+  return [
+    ['x', lz, -lx, lx, [DOORS.bay, [-5.6, -4.4, 1.4, 2.6], [4.4, 5.6, 1.4, 2.6]], 1],
+    ['x', -lz, -lx, lx, [DOORS.fire, [-5.6, -4.4, 1.6, 2.8], [3.0, 4.0, 1.6, 2.8]], -1],
+    ['z', lx, -lz, lz, [DOORS.side, [-3.0, -2.0, 1.4, 2.6]], 1],
+    ['z', -lx, -lz, lz, [[-2.4, -1.4, 1.4, 2.6], [3.2, 4.2, 1.4, 2.6]], -1],
+  ];
+};
+function boards(I, m, side, step, w, y0, y1, fine, chimneyGap = false) {
+  const { t } = HALL;
+  for (const [axis, at, a0, a1, holes, out] of HALL_WALLS()) {
+    const n = side * out;
+    const f0 = at + n * (t / 2 + 0.005);
+    const f1 = at + n * (t / 2 + 0.03);
+    const [q0, q1] = [Math.min(f0, f1), Math.max(f0, f1)];
+    for (let u = a0 + step; u < a1 - step * 0.5; u += step) {
+      if (chimneyGap && axis === 'x' && out < 0 && u > FLUE.x0 - 0.1 && u < FLUE.x1 + 0.1) {
+        continue;
+      }
+      let spans = [[y0, y1]];
+      for (const [h0, h1, c0, c1] of holes) {
+        if (u + w / 2 > h0 - 0.06 && u - w / 2 < h1 + 0.06) {
+          spans = spans.flatMap(([s0, s1]) => [[s0, Math.min(s1, c0 - 0.1)], [Math.max(s0, c1 + 0.1), s1]]).filter(([s0, s1]) => s1 - s0 > 0.1);
+        }
+      }
+      for (const [s0, s1] of spans) {
+        if (axis === 'x') {
+          hallPaint(I, m, u - w / 2, s0, q0, u + w / 2, s1, q1, fine);
+        } else {
+          hallPaint(I, m, q0, s0, u - w / 2, q1, s1, u + w / 2, fine);
+        }
+      }
+    }
+  }
+}
+
 function toyHall(I) {
   I.inChunk('npHallOut', () => {
     hallShell(I);
     chimney(I);
+    boards(I, 'npTimberDark', 1, 0.7, 0.09, 0.3, HALL.wall - 0.25, false, true);
+    drifts(I, wx(-HALL.lx) - 0.4, wz(-HALL.lz) - 0.4, wx(HALL.lx) + 0.4, wz(HALL.lz) + 0.4, null, null, [
+      ['+z', wx(DOORS.bay[0] - 1.6), wx(DOORS.bay[1] + 1.6)],
+      ['+x', wz(DOORS.side[0] - 0.3), wz(DOORS.side[1] + 0.3)],
+      ['-z', wx(FLUE.x0 - 0.6), wx(FLUE.x1 + 0.6)],
+    ]);
   });
   I.inChunk('npHallIn', () => {
     /* The floor's boards, paint on the ground. */
@@ -739,6 +821,29 @@ function toyHall(I) {
     /* The lining on the walls' inside faces, a whisker proud, with the
      * same holes; and on the gables and the roof's underside. */
     lining(I);
+    boards(I, 'npLiningDark', -1, 0.55, 0.035, 0.3, HALL.wall - 0.3, true);
+    /* the wainscot rail at the height of an elf's hand */
+    for (const [axis, at, a0, a1, holes, out] of HALL_WALLS()) {
+      const q = at - out * (HALL.t / 2 + 0.04);
+      const [q0, q1] = [Math.min(q, at - out * (HALL.t / 2)), Math.max(q, at - out * (HALL.t / 2))];
+      let spans = [[a0, a1]];
+      for (const [h0, h1, c0, c1] of holes) {
+        if (c0 < 1.08 && c1 > 1.0) {
+          spans = spans.flatMap(([s0, s1]) => [[s0, Math.min(s1, h0)], [Math.max(s0, h1), s1]]).filter(([s0, s1]) => s1 - s0 > 0.05);
+        }
+      }
+      for (const [s0, s1] of spans) {
+        if (axis === 'x') {
+          hallPaint(I, 'npBeam', s0, 1.0, q0, s1, 1.08, q1, true);
+        } else {
+          hallPaint(I, 'npBeam', q0, 1.0, s0, q1, 1.08, s1, true);
+        }
+      }
+    }
+    /* the floor's boards */
+    for (let z = -HALL.lz + 0.4; z < HALL.lz; z += 0.4) {
+      hallPaint(I, 'npTimber', -HALL.lx, 0.004, z - 0.012, HALL.lx, 0.008, z + 0.012, true);
+    }
     fireplace(I);
     beltLine(I);
     trainTable(I);
@@ -761,6 +866,41 @@ export const MARKER = { x: 0, z: 2, h: 9, r: 0.45 };
 /* A cottage: four walls, a lit window each side of a painted door, a
  * pitched roof with icing on its eaves. `face` is the way its door looks:
  * '+x', '-x', '+z', '-z'. Gingerbread or white. */
+/* Snow drifted against a building's walls: squashed balls in a row a
+ * little proud of each wall, round to the cel ramp, and a hidden strip of
+ * their core so a skid along a wall's foot hits what it sees. `skip` is the
+ * door's span [u0, u1] on the `face` side. */
+function drifts(I, x0, z0, x1, z1, skip = null, face = null, more = []) {
+  const r = rng(Math.round(Math.abs(x0 * 13 + z0 * 29)) + 3);
+  const sides = [['-z', x0, x1, z0, -1], ['+z', x0, x1, z1, 1], ['-x', z0, z1, x0, -1], ['+x', z0, z1, x1, 1]];
+  for (const [f, a0, a1, at, sgn] of sides) {
+    const alongX = f === '-z' || f === '+z';
+    let segs = [[a0, a1]];
+    for (const [sf, s0, s1] of [...(skip ? [[face, skip[0], skip[1]]] : []), ...more]) {
+      if (sf === f) {
+        segs = segs.flatMap(([q0, q1]) => [[q0, Math.min(q1, s0)], [Math.max(q0, s1), q1]]);
+      }
+    }
+    for (const [u0, u1] of segs) {
+      if (u1 - u0 < 0.8) {
+        continue;
+      }
+      for (let u = u0 + 0.5; u < u1 - 0.3; u += r.range(1.1, 1.7)) {
+        const rad = r.range(0.7, 1.1);
+        const off = at + sgn * rad * 0.35;
+        const [x, z] = alongX ? [u, off] : [off, u];
+        I.ball('npSnow', x, 0, z, rad, r.range(0.4, 0.6), true);
+      }
+      const h = 0.3;
+      if (alongX) {
+        I.hidden(u0, 0, Math.min(at, at + sgn * 0.55), u1, h, Math.max(at, at + sgn * 0.55), 'wall', 'drift');
+      } else {
+        I.hidden(Math.min(at, at + sgn * 0.55), 0, u0, Math.max(at, at + sgn * 0.55), h, u1, 'wall', 'drift');
+      }
+    }
+  }
+}
+
 function cottage(I, cx, cz, face, o = {}) {
   const len = o.len ?? 8;
   const dep = o.dep ?? 7;
@@ -796,21 +936,108 @@ function cottage(I, cx, cz, face, o = {}) {
   /* The door and the windows on the face. */
   const n = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] }[face];
   const fc = [cx + n[0] * sx / 2, cz + n[1] * sz / 2];
-  const pane = (along, y0, y1, w, m) => {
-    const d = 0.08;
+  const pane = (along, y0, y1, w, m, d = 0.08) => {
     if (alongX) {
       I.paint(m, fc[0] + along - w / 2, y0, fc[1] - d, fc[0] + along + w / 2, y1, fc[1] + d);
     } else {
       I.paint(m, fc[0] - d, y0, fc[1] + along - w / 2, fc[0] + d, y1, fc[1] + along + w / 2);
     }
   };
+  /* A line along the face at height y from along a0 to a1, standing
+   * `out` proud of it: a sill's roll of snow. */
+  const along = (a0, a1, y, out, r, m) => {
+    const p0 = alongX ? [fc[0] + a0, y, fc[1] + n[1] * out] : [fc[0] + n[0] * out, y, fc[1] + a0];
+    const p1 = alongX ? [fc[0] + a1, y, fc[1] + n[1] * out] : [fc[0] + n[0] * out, y, fc[1] + a1];
+    I.cyl(m, p0, p1, r, 7, null, true);
+  };
+  const trim = o.trimM ?? 'npIcing';
+  const shut = o.shutterM ?? (wallM === 'npWhite' ? 'npGreen' : 'npRed');
   pane(0, 0, 2.3, 1.2, o.doorM ?? 'npRed');
-  pane(0, 2.3, 2.45, 1.4, 'npIcing');
-  for (const s of [-1, 1]) {
-    pane(s * 2.3, 1.4, 2.8, 1.2, 'npWindow');
-    pane(s * 2.3, 1.25, 1.4, 1.5, 'npIcing');
-    pane(s * 2.3, 2.8, 2.95, 1.5, 'npIcing');
+  pane(0, 2.3, 2.45, 1.4, trim, 0.1);
+  /* The door's panels and its knob, so the pen has something to draw. */
+  pane(0, 0.25, 1.05, 0.8, o.doorPanelM ?? 'npGingerDark', 0.1);
+  pane(0, 1.25, 2.05, 0.8, o.doorPanelM ?? 'npGingerDark', 0.1);
+  pane(0.42, 1.1, 1.22, 0.12, 'npGold', 0.13);
+  const wins = o.windows ?? [-2.3, 2.3];
+  for (const wa of wins) {
+    pane(wa, 1.4, 2.8, 1.2, 'npWindow');
+    /* the frame's cross: four panes */
+    pane(wa, 2.06, 2.14, 1.2, trim, 0.1);
+    pane(wa, 1.4, 2.8, 0.08, trim, 0.1);
+    pane(wa, 1.25, 1.4, 1.5, trim, 0.1);
+    pane(wa, 2.8, 2.95, 1.5, trim, 0.1);
+    /* shutters, folded back */
+    pane(wa - 0.95, 1.35, 2.85, 0.55, shut, 0.12);
+    pane(wa + 0.95, 1.35, 2.85, 0.55, shut, 0.12);
+    /* snow on the sill */
+    along(wa - 0.72, wa + 0.72, 1.36, 0.16, 0.1, 'npSnow');
   }
+  /* HALF TIMBERING (Santa's house): the dark frame on the white, every
+   * line of it one the pen inks. Posts between the openings, a rail at
+   * the sills and one at the heads, on every side. */
+  if (o.timber) {
+    const T = o.timber;
+    const tw = 0.22;
+    const sides = alongX
+      ? [['z', z1, x0, x1, face === '+z'], ['z', z0, x0, x1, face === '-z'], ['x', x0, z0, z1, false], ['x', x1, z0, z1, false]]
+      : [['x', x1, z0, z1, face === '+x'], ['x', x0, z0, z1, face === '-x'], ['z', z0, x0, x1, false], ['z', z1, x0, x1, false]];
+    for (const [ax, at, a0, a1, front] of sides) {
+      const mid = (a0 + a1) / 2;
+      const open = front ? [[-0.8, 0.8], ...wins.map((w) => [w - 1.3, w + 1.3])] : [];
+      const box = (u0, y0, u1, y1) => {
+        const d = 0.1;
+        if (ax === 'z') {
+          I.paint(T, u0, y0, at - d, u1, y1, at + d, true);
+        } else {
+          I.paint(T, at - d, y0, u0, at + d, y1, u1, true);
+        }
+      };
+      const L = a1 - a0;
+      const nPost = Math.max(2, Math.round(L / 1.8));
+      for (let i = 1; i < nPost; i += 1) {
+        const u = a0 + (i * L) / nPost;
+        const rel = u - mid;
+        if (open.some(([q0, q1]) => rel > q0 - tw && rel < q1 + tw)) {
+          continue;
+        }
+        box(u - tw / 2, 0.3, u + tw / 2, wallH - 0.2);
+      }
+      box(a0, 0, a1, 0.35);
+      for (const y of [1.15, 3.05]) {
+        let u = a0;
+        const cuts = open.map(([q0, q1]) => [mid + q0, mid + q1]).sort((p, q) => p[0] - q[0]);
+        for (const [c0, c1] of cuts) {
+          if (c0 > u) {
+            box(u, y, c0, y + tw);
+          }
+          u = Math.max(u, c1);
+        }
+        if (u < a1) {
+          box(u, y, a1, y + tw);
+        }
+      }
+    }
+  }
+  /* Icing scallops under the eaves, all round: a comic's gingerbread. */
+  if (o.scallops !== false) {
+    const sc = 0.5;
+    const ring = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
+    I.dress(() => {
+      for (const [ax0, az0, ax1, az1] of ring) {
+        const L = Math.hypot(ax1 - ax0, az1 - az0);
+        const k = Math.round(L / sc);
+        const ox = az1 === az0 ? 0 : (ax0 === x0 ? -1 : 1);
+        const oz = az1 === az0 ? (az0 === z0 ? -1 : 1) : 0;
+        for (let i = 0; i < k; i += 1) {
+          const t = (i + 0.5) / k;
+          I.ball(trim, ax0 + (ax1 - ax0) * t + ox * 0.08, wallH - 0.32, az0 + (az1 - az0) * t + oz * 0.08, 0.2, 0.75, true);
+        }
+      }
+    });
+  }
+  /* Snow drifted against the walls, round mounds the two bands shade,
+   * and solid to their core. Not across the door. */
+  drifts(I, x0, z0, x1, z1, alongX ? [fc[0] - 1.2, fc[0] + 1.2] : [fc[1] - 1.2, fc[1] + 1.2], face);
   /* Gumdrops along the ridge. */
   if (o.gumdrops !== false) {
     const cols = ['npRed', 'npGreen', 'npGold', 'npPink'];
@@ -828,14 +1055,21 @@ function village(I) {
   const { x, z } = SQUARE;
   const r = rng(5);
   const H = 22;
-  I.post('arBark', x, z, 0, 3, 0.7, { kind: 'tree', name: 'square tree trunk' });
+  I.post('npBark', x, z, 0, 3, 0.7, { kind: 'tree', name: 'square tree trunk' });
   for (let k = 0; k < 5; k += 1) {
     const rk = 8 * (1 - 0.18 * k);
     const base = 2 + k * 3.8;
     const th = k === 4 ? 6.5 : 5.2;
-    I.cone(k % 2 ? 'arFirDark' : 'arFir', x, base, z, rk, th, 10);
-    I.cone('arSnow', x, base + th * 0.45, z, rk * 0.6, th * 0.58, 10);
-    I.post('arFir', x, z, base + 0.6, base + th * 0.5, rk * 0.55, { kind: 'canopy', name: 'square tree', draw: false });
+    I.cone(k % 2 ? 'npFirDark' : 'npFir', x, base, z, rk, th, 18);
+    I.cone('npSnowTip', x, base + th * 0.45, z, rk * 0.6, th * 0.58, 18);
+    /* Baubles on the tier's hem, big enough to read across the square. */
+    const nb = 7 - k;
+    for (let b = 0; b < nb; b += 1) {
+      const a = (b / nb) * Math.PI * 2 + k * 0.7;
+      const rr = rk * 0.78;
+      I.ball(b % 2 ? 'npRed' : 'npGold', x + rr * Math.cos(a), base + th * 0.12, z + rr * Math.sin(a), 0.45, 1, true);
+    }
+    I.post('npFir', x, z, base + 0.6, base + th * 0.5, rk * 0.55, { kind: 'canopy', name: 'square tree', draw: false });
   }
   I.ball('npStar', x, H + 1.0, z, 1.0, 1);
   I.post('npStar', x, z, H, H + 1.8, 0.8, { kind: 'pole', name: 'star', draw: false });
@@ -879,8 +1113,16 @@ function village(I) {
     const pz = z + 24 * Math.sin(a);
     posts.push([px, pz]);
     I.post('npIron', px, pz, 0, 4.2, 0.12, { kind: 'pole', name: 'lamp post' });
-    I.box('npWindow', px - 0.3, 4.2, pz - 0.3, px + 0.3, 4.9, pz + 0.3, { kind: 'wall', name: 'lantern' });
-    I.paint('npIron', px - 0.38, 4.9, pz - 0.38, px + 0.38, 5.05, pz + 0.38);
+    /* A lantern, not a box: an iron base, a glass that tapers out, a
+     * pointed iron cap and a ring on top, and snow on the cap. */
+    I.box('npWindow', px - 0.26, 4.25, pz - 0.26, px + 0.26, 4.9, pz + 0.26, { kind: 'wall', name: 'lantern' });
+    I.paint('npIron', px - 0.32, 4.15, pz - 0.32, px + 0.32, 4.27, pz + 0.32);
+    for (const [ex, ez] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      I.paint('npIron', px + ex * 0.27 - 0.03, 4.25, pz + ez * 0.27 - 0.03, px + ex * 0.27 + 0.03, 4.9, pz + ez * 0.27 + 0.03);
+    }
+    I.cone('npIron', px, 4.9, pz, 0.44, 0.42, 4);
+    I.cone('npSnow', px, 5.02, pz, 0.34, 0.34, 8, true);
+    I.cyl('npIron', [px, 5.28, pz - 0.03], [px, 5.28, pz + 0.03], 0.09, 8, null, true);
   }
   for (let i = 0; i < posts.length; i += 1) {
     const a = posts[i];
@@ -897,7 +1139,7 @@ function village(I) {
 export const SANTA = { x: -78, z: 10 };
 function santasHouse(I) {
   const { x, z } = SANTA;
-  cottage(I, x, z, '+x', { len: 16, dep: 11, wall: 6, ridge: 10.5, wallM: 'npWhite', roofM: 'npRed', doorM: 'npGreen', gumdrops: false });
+  cottage(I, x, z, '+x', { len: 16, dep: 11, wall: 6, ridge: 10.5, wallM: 'npCream', roofM: 'npRed', doorM: 'npGreen', gumdrops: false, timber: 'npBeam', trimM: 'npWhite', shutterM: 'npGreen', doorPanelM: 'npGreenDark', windows: [-5, -2.4, 2.4, 5], scallops: false });
   /* The porch: a roof on four posts in front of the door. */
   const px0 = x + 5.5;
   const px1 = x + 9.5;
@@ -956,6 +1198,23 @@ function stable(I) {
   for (const gx of [x0 + 0.2, x1 - 0.2]) {
     gable(I, 'npTimber', 'x', gx, 0.4, z, dep / 2, wall, ridge, 5);
   }
+  /* Battens on the back and the ends, outside, for the pen; twine on the
+   * bales; drifts along the back and the ends. */
+  for (let bx = x0 + 0.8; bx < x1 - 0.4; bx += 0.85) {
+    I.paint('npTimberDark', bx - 0.06, 0.2, z0 - 0.04, bx + 0.06, wall - 0.1, z0, true);
+  }
+  for (const [ex, sg] of [[x0, -1], [x1, 1]]) {
+    for (let bz = z0 + 0.8; bz < z1 - 0.4; bz += 0.85) {
+      I.paint('npTimberDark', ex + (sg > 0 ? 0 : -0.04), 0.2, bz - 0.06, ex + (sg > 0 ? 0.04 : 0), wall - 0.1, bz + 0.06, true);
+    }
+  }
+  for (let i = 0; i < 7; i += 1) {
+    const hx = x0 + 2 + i * 3.1;
+    for (const tw of [0.5, 1.3]) {
+      I.paint('npTimberDark', hx + tw - 0.04, ly + 0.2, z0 + 0.58, hx + tw + 0.04, ly + 1.12, z0 + 2.02, true);
+    }
+  }
+  drifts(I, x0, z0, x1, z1, null, null, [['+z', x0, x1]]);
   lights(I, [x0, wall - 0.3, z1 + 0.2], [x1, wall - 0.3, z1 + 0.2], 0.5, 1.0, 0.13);
   /* The reindeer at home, one a stall. */
   for (let i = 0; i < 6; i += 1) {
@@ -1073,22 +1332,60 @@ export const ICE_ARCHES = [
 ];
 function lake(I) {
   const { x, z, rx, rz } = LAKE;
-  I.poly('npLakeIce', 'arIceDeep', ellipse(x, z, rx, rz, 40), -0.2, 0.04);
+  I.poly('npLakeIce', 'npIceDeep', ellipse(x, z, rx, rz, 40), -0.2, 0.04);
+  /* A ROUND ARCH OF ICE, not posts and a lintel: two legs that spring
+   * into a half ring, extruded through the arch's depth, a cap of snow on
+   * its crown. Solid as the legs and a box for every twenty fourth of the ring,
+   * each to that segment's corners, which keep out of the opening the
+   * gap names (ICE ARCH in poleGaps): the legs spring at h - 1.5. */
   for (const a of ICE_ARCHES) {
     const hs = a.span / 2;
-    I.box('arIce', a.x - hs - 3, 0, a.z - 2, a.x - hs, a.h, a.z + 2, { kind: 'wall', name: 'ice pillar' });
-    I.box('arIce', a.x + hs, 0, a.z - 2, a.x + hs + 3, a.h, a.z + 2, { kind: 'wall', name: 'ice pillar' });
-    I.box('arIceDeep', a.x - hs - 3.5, a.h, a.z - 2.4, a.x + hs + 3.5, a.h + 2.6, a.z + 2.4, { kind: 'wall', name: 'ice lintel' });
-    I.paint('arSnow', a.x - hs - 3.5, a.h + 2.6, a.z - 2.4, a.x + hs + 3.5, a.h + 2.9, a.z + 2.4);
+    const T = 2.6;
+    const ys = a.h - 1.5;
+    const N = 16;
+    const ring = (r0, r1, f0, f1, lift = 0) => {
+      const pts = [];
+      for (let i = 0; i <= N; i += 1) {
+        const t = Math.PI * (f0 + (f1 - f0) * (i / N));
+        pts.push([a.x + r1 * Math.cos(t), ys + lift + r1 * Math.sin(t)]);
+      }
+      for (let i = N; i >= 0; i -= 1) {
+        const t = Math.PI * (f0 + (f1 - f0) * (i / N));
+        pts.push([a.x + r0 * Math.cos(t), ys + lift + r0 * Math.sin(t)]);
+      }
+      return pts;
+    };
+    I.prism('npIce', 'z', ring(hs, hs + T, 0, 1), a.z - 2, a.z + 2);
+    I.prism('npSnow', 'z', ring(hs + T - 0.05, hs + T + 0.45, 0.22, 0.78), a.z - 2.15, a.z + 2.15);
+    I.box('npIce', a.x - hs - T, 0, a.z - 2, a.x - hs, ys, a.z + 2, { kind: 'wall', name: 'ice leg' });
+    I.box('npIce', a.x + hs, 0, a.z - 2, a.x + hs + T, ys, a.z + 2, { kind: 'wall', name: 'ice leg' });
+    const K = 24;
+    for (let i = 0; i < K; i += 1) {
+      const t0 = Math.PI * (i / K);
+      const t1 = Math.PI * ((i + 1) / K);
+      const xs = [hs * Math.cos(t0), hs * Math.cos(t1), (hs + T) * Math.cos(t0), (hs + T) * Math.cos(t1)];
+      const yv = [hs * Math.sin(t0), hs * Math.sin(t1), (hs + T) * Math.sin(t0), (hs + T) * Math.sin(t1)];
+      /* the inner arc's chord is inside the drawn ring, so the box starts
+       * there: from the higher of its two inner corners on the inside. */
+      const inner = Math.min(hs * Math.sin(t0), hs * Math.sin(t1));
+      const y0 = i === 0 || i === K - 1 ? 0 : inner;
+      I.hidden(a.x + Math.min(...xs) * 0.98, ys + y0, a.z - 2, a.x + Math.max(...xs) * 0.98, ys + Math.max(...yv), a.z + 2, 'wall', 'ice arch');
+    }
   }
-  /* The pressure ridge: tilted slabs in a line, drawn as boxes of
-   * different heights. */
+  /* The pressure ridge: shards of lake ice shoved up in a line, leaning
+   * every way, drawn like the ridge's crystals and solid as a post in
+   * each. */
   const r = rng(12);
-  for (let i = 0; i < 14; i += 1) {
-    const px = x - 30 + i * 4.2;
+  for (let i = 0; i < 22; i += 1) {
+    const px = x - 30 + i * 2.7 + r.range(-0.6, 0.6);
     const pz = z + 18 + r.range(-1.5, 1.5);
-    const h = r.range(1.2, 3.2);
-    I.box(i % 3 ? 'arIce' : 'arIceDeep', px, 0, pz - r.range(0.8, 1.5), px + 3.2, h, pz + r.range(0.8, 1.5), { kind: 'wall', name: 'ice slab' });
+    const h = r.range(1.2, 3.4);
+    const rad = r.range(0.8, 1.3);
+    const m = i % 3 ? 'npIce' : 'npIceDeep';
+    const top = [px + r.range(-0.8, 0.8), h, pz + r.range(-0.8, 0.8)];
+    I.cyl(m, [px, 0, pz], top, rad, 5, rad * 0.6);
+    I.cone(m, top[0], top[1], top[2], rad * 0.6, rad * 1.3, 5);
+    I.post(m, (px + top[0]) / 2, (pz + top[2]) / 2, 0, h + rad * 0.5, rad * 0.75, { kind: 'wall', name: 'ice shard', draw: false });
   }
 }
 
@@ -1137,9 +1434,9 @@ function ridge(I) {
    * its width, so nothing solid stands far over what is drawn.
    */
   const ranks = [
-    { front: z0, base: 20, amp: 12, m: 'arIce', snow: 'arSnow' },
-    { front: z0 - 14, base: 34, amp: 16, m: 'arIceDeep', snow: 'arSnow' },
-    { front: z0 - 30, base: 52, amp: 22, m: 'arIceBlue', snow: 'arSnow' },
+    { front: z0, base: 20, amp: 12, m: 'npIce', snow: 'npSnow' },
+    { front: z0 - 14, base: 34, amp: 16, m: 'npIceDeep', snow: 'npSnow' },
+    { front: z0 - 30, base: 52, amp: 22, m: 'npIceBlue', snow: 'npSnow' },
   ];
   ranks.forEach((k, n) => {
     const sides = n === 0 ? [[-215, gorge[0]], [gorge[1], 215]] : [[-215, 215]];
@@ -1161,13 +1458,57 @@ function ridge(I) {
        * hand in front of the face. */
       const cap = [...pts.map(([x, y]) => [x, y + 0.4]), ...[...pts].reverse().map(([x, y]) => [x, y - 3.5 - r.range(0, 2)])];
       I.prism(k.snow, 'z', cap, z1, k.front + 0.3);
+      /* The cornice: snow rolled over the front edge of the skyline, a
+       * round lip the two bands shade light on top and dark beneath. */
+      for (let i = 0; i + 1 < pts.length; i += 1) {
+        const [ax, ay] = pts[i];
+        const [bx, by] = pts[i + 1];
+        I.cyl(k.snow, [ax, ay - 0.6, k.front + 0.5], [bx, by - 0.6, k.front + 0.5], 1.1, 7, null, n > 0);
+      }
+      /* ICE SHARDS, the front rank only. The owner, 2026-12-06: the first
+       * mock up's ridge was "poly world". A manga page draws an ice cliff
+       * as a crowd of crystals, each a few flat faces that the two band
+       * ramp puts in light or shade and the pen outlines, leaning out of
+       * the mass. Each is a tapering five sided column with a point, close
+       * enough to the next that no gap shows between them, and solid as a
+       * post inside it. */
+      if (n === 0) {
+        const at = (x) => {
+          for (let i = 0; i + 1 < pts.length; i += 1) {
+            if (x >= pts[i][0] && x <= pts[i + 1][0]) {
+              const t = (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0]);
+              return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
+            }
+          }
+          return pts[pts.length - 1][1];
+        };
+        for (let x = a0 + 2.5; x < a1 - 2; x += r.range(2.6, 4.2)) {
+          const rad = r.range(2.2, 3.4);
+          if (x + rad > gorge[0] - 1 && x - rad < gorge[1] + 1) {
+            continue;
+          }
+          const h = at(x) * r.range(0.72, 1.0);
+          const zc = k.front + r.range(0.4, 1.8);
+          const lean = r.range(-1.2, 1.2);
+          const m = r.chance(0.5) ? 'npIce' : 'npIceDeep';
+          const top = [x + lean, h, zc + r.range(0.2, 1.2)];
+          I.cyl(m, [x, 0, zc], top, rad, 5, rad * 0.62);
+          const tip = rad * r.range(1.4, 2.2);
+          I.cone(m, top[0], top[1], top[2], rad * 0.62, tip, 5);
+          /* a snow cap on the shoulder of the tallest */
+          if (h > 14) {
+            I.cone('npSnowTip', top[0], top[1] + tip * 0.25, top[2], rad * 0.5, tip * 0.5, 10, true);
+          }
+          I.post(m, x + lean * 0.5, zc, 0, h + tip * 0.3, rad * 0.7, { kind: 'wall', name: 'ice shard', draw: false });
+        }
+      }
     }
   });
   /* The bridge over the gorge, in the front rank. */
-  I.box('arIceDeep', gorge[0] - 2, RIDGE.bridge[0], -160, gorge[1] + 2, RIDGE.bridge[1], -153, { kind: 'wall', name: 'ice bridge' });
-  I.paint('arSnow', gorge[0] - 2, RIDGE.bridge[1], -160, gorge[1] + 2, RIDGE.bridge[1] + 0.5, -153);
+  I.box('npIceDeep', gorge[0] - 2, RIDGE.bridge[0], -160, gorge[1] + 2, RIDGE.bridge[1], -153, { kind: 'wall', name: 'ice bridge' });
+  I.paint('npSnow', gorge[0] - 2, RIDGE.bridge[1], -160, gorge[1] + 2, RIDGE.bridge[1] + 0.5, -153);
   /* The gorge's floor of blue ice, so the cut reads as a cut. */
-  I.paint('arIceDeep', gorge[0], 0, z1, gorge[1], 0.05, z0);
+  I.paint('npIceDeep', gorge[0], 0, z1, gorge[1], 0.05, z0);
   /* The weather station, on a shelf of the front rank: a hut and a
    * lattice mast. */
   const wsx = -120;

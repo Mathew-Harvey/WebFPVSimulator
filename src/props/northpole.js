@@ -92,4 +92,32 @@ export const MATERIALS = {
   npBulbBlue: { f: 0x8ac4ff, noCast: true, light: true },
   npStar: { f: 0xfff2a8, noCast: true, light: true },
   npFire: { f: 0xff8a3a, noCast: true, light: true },
+  /* The map's own copies of Hyoura Island's snow, ice, firs and bark, so
+   * this map can draw them in two bands (below) without changing Hyoura. */
+  npSnow: { c: 0xf6f3f7, tint: 0x9ca2cf },
+  /* the snow on a fir's tiers, drawn as a whorl like the tier under it
+   * (CONIFER_TONES in ./kit.js), so it lies in clumps on the boughs */
+  npSnowTip: { c: 0xf6f3f7, tint: 0x9ca2cf },
+  npIce: { c: 0xdff3f7, tint: 0x6f92bc },
+  npIceDeep: { c: 0x9fd4e6, tint: 0x4f73a6 },
+  npIceBlue: { c: 0x6fb6d6, tint: 0x3d5c94 },
+  npFir: { c: 0x3f6656, tint: 0x2c3e52 },
+  npFirDark: { c: 0x30524a, tint: 0x24324a },
+  npBark: { c: 0x5a463e, tint: 0x3a3048 },
 };
+
+/*
+ * TWO BANDS, a manga page's light and shade with nothing between, as the
+ * house maps' rooms are (src/props/homes.js). The owner, 2026-12-06, on the
+ * first mock up: "currently it looks like poly world, but we need manga
+ * comic or cell shading". Three bands put a middle tone on every face turned
+ * part way from the sun, which is what reads as plastic polygons; two put
+ * each face in the light or in its tinted shade, and the map's black pen
+ * (src/maps/northpole/index.js) draws the edge between them. The same
+ * program with a two texel ramp instead of three: no cost.
+ */
+for (const spec of Object.values(MATERIALS)) {
+  if (spec.c !== undefined) {
+    spec.bands = 2;
+  }
+}

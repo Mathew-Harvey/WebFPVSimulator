@@ -148,70 +148,154 @@ function finish(pos, nor, col) {
   return g;
 }
 
+/*
+ * ROUND SHAPES, for the sleigh and the team. The owner, 2026-12-06, on the
+ * first mock up: "now we need better models, currently it looks like poly
+ * world". The first sleigh was stacked boxes. These are the shapes a comic
+ * draws a sleigh and a reindeer with: a scrolled tub, curling runners, a
+ * round Santa, a deer of ovals. `add` bakes any three geometry, posed by
+ * a position, a rotation and a scale, into the same arrays the boxes went
+ * into, so the sleigh is still one mesh and the team one more: the same two
+ * draw calls, a few thousand more triangles, built once.
+ */
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+function add(pos, nor, col, geo, at, rot, scale, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  _e.set(rot[0], rot[1], rot[2]);
+  _q.setFromEuler(_e);
+  _m.compose(new THREE.Vector3(at[0], at[1], at[2]), _q, new THREE.Vector3(scale[0], scale[1], scale[2]));
+  /* applyMatrix4 carries the normals through the normal matrix, so an
+   * oval keeps its smooth shading. */
+  g.applyMatrix4(_m);
+  const c = new THREE.Color(hex);
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+  for (let i = 0; i < p.count; i += 1) {
+    pos.push(p.getX(i), p.getY(i), p.getZ(i));
+    nor.push(n.getX(i), n.getY(i), n.getZ(i));
+    col.push(c.r, c.g, c.b);
+  }
+  g.dispose();
+}
+const SPHERE = new THREE.SphereGeometry(1, 12, 8);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1);
+const CONE = new THREE.ConeGeometry(1, 1, 10, 1);
+const ball = (P, at, s, hex) => add(P[0], P[1], P[2], SPHERE, at, [0, 0, 0], s, hex);
+/* A rod from a to b, radius r (r1 at b if given). */
+function rod(P, a, b, r, hex, r1 = r) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = d.length();
+  const g = new THREE.CylinderGeometry(r1, r, len, 8, 1);
+  g.translate(0, len / 2, 0);
+  _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  _m.compose(new THREE.Vector3(a[0], a[1], a[2]), _q, new THREE.Vector3(1, 1, 1));
+  g.applyMatrix4(_m);
+  add(P[0], P[1], P[2], g, [0, 0, 0], [0, 0, 0], [1, 1, 1], hex);
+  g.dispose();
+}
+/* A tube through points, for runners and antlers. */
+function tube(P, pts, r, hex, seg = 20) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const g = new THREE.TubeGeometry(curve, seg, r, 6, false);
+  add(P[0], P[1], P[2], g, [0, 0, 0], [0, 0, 0], [1, 1, 1], hex);
+  g.dispose();
+}
+
 function sleighGeometry() {
   const pos = [];
   const nor = [];
   const col = [];
-  /* The body: a tub, its high curled back and a lower front. */
-  box(pos, nor, col, 0, 0.55, -2.2, 1.7, 0.9, 2.6, RED);
-  box(pos, nor, col, 0, 1.3, -3.35, 1.7, 1.2, 0.35, RED);
-  box(pos, nor, col, 0, 1.95, -3.25, 1.75, 0.18, 0.5, GOLDTRIM);
-  box(pos, nor, col, 0, 0.95, -0.95, 1.7, 0.35, 0.3, RED);
-  box(pos, nor, col, 0, 1.12, -0.95, 1.75, 0.08, 0.36, GOLDTRIM);
-  box(pos, nor, col, 0.88, 0.55, -2.2, 0.06, 0.2, 2.6, GOLDTRIM);
-  box(pos, nor, col, -0.88, 0.55, -2.2, 0.06, 0.2, 2.6, GOLDTRIM);
-  /* The runners, curling up at the front. */
-  for (const x of [0.7, -0.7]) {
-    box(pos, nor, col, x, -0.15, -2.1, 0.1, 0.1, 3.4, GOLDTRIM);
-    box(pos, nor, col, x, 0.15, -0.35, 0.1, 0.6, 0.1, GOLDTRIM);
-    box(pos, nor, col, x, 0.42, -0.5, 0.1, 0.1, 0.35, GOLDTRIM);
-    box(pos, nor, col, x, 0.2, -1.4, 0.08, 0.5, 0.08, GOLDTRIM);
-    box(pos, nor, col, x, 0.2, -2.9, 0.08, 0.5, 0.08, GOLDTRIM);
+  const P = [pos, nor, col];
+  /* The tub: a side profile, low scrolled front, a seat, a high back that
+   * curls over, extruded across the sleigh with a round bevel so its every
+   * edge is a soft line. Profile in (z, y): z forward. */
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.4, 0.25);
+  sh.quadraticCurveTo(-0.05, 0.35, -0.1, 0.95);
+  sh.quadraticCurveTo(-0.15, 1.25, -0.45, 1.15);
+  sh.quadraticCurveTo(-0.7, 0.95, -1.2, 0.9);
+  sh.lineTo(-2.6, 0.95);
+  sh.quadraticCurveTo(-3.1, 1.0, -3.2, 1.8);
+  sh.quadraticCurveTo(-3.25, 2.35, -3.7, 2.25);
+  sh.quadraticCurveTo(-3.95, 2.1, -3.7, 1.9);
+  sh.quadraticCurveTo(-3.55, 1.2, -3.55, 0.25);
+  sh.lineTo(-0.4, 0.25);
+  const tub = new THREE.ExtrudeGeometry(sh, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 2, curveSegments: 10 });
+  /* the shape is drawn in x,y: turn it so its x runs along z */
+  tub.rotateY(-Math.PI / 2);
+  tub.translate(0.75, 0, 0);
+  add(pos, nor, col, tub, [0, 0, 0], [0, 0, 0], [1, 1, 1], RED);
+  tub.dispose();
+  /* Gold piping along the tub's rim on each side, and a scroll on the
+   * front. */
+  for (const x of [0.86, -0.86]) {
+    tube(P, [[x, 1.12, -0.2], [x, 0.97, -0.7], [x, 0.98, -1.6], [x, 1.0, -2.6], [x, 1.6, -3.15], [x, 2.25, -3.55]], 0.05, GOLDTRIM);
+    tube(P, [[x, 0.45, -0.6], [x, 0.45, -2.0], [x, 0.45, -3.3]], 0.05, GOLDTRIM, 6);
   }
-  /* The sack behind Santa, bulging, a present on top. */
-  box(pos, nor, col, 0, 1.45, -2.85, 1.2, 1.1, 0.9, SACK);
-  box(pos, nor, col, 0, 2.1, -2.8, 0.8, 0.35, 0.7, SACK);
-  box(pos, nor, col, 0.25, 2.35, -2.75, 0.4, 0.35, 0.4, 0x2f8a5a);
-  /* Santa: coat, belt, beard, face, hat with its bobble, arms to the reins. */
-  box(pos, nor, col, 0, 1.45, -1.9, 0.95, 1.0, 0.75, RED);
-  box(pos, nor, col, 0, 1.2, -1.9, 1.0, 0.16, 0.8, BLACK);
-  box(pos, nor, col, 0, 1.2, -1.49, 0.22, 0.18, 0.04, GOLDTRIM);
-  box(pos, nor, col, 0, 2.05, -1.88, 0.6, 0.38, 0.55, SKIN);
-  box(pos, nor, col, 0, 1.82, -1.6, 0.62, 0.5, 0.18, FUR);
-  box(pos, nor, col, 0, 2.3, -1.88, 0.66, 0.12, 0.6, FUR);
-  box(pos, nor, col, 0, 2.5, -1.95, 0.5, 0.32, 0.48, RED);
-  box(pos, nor, col, 0, 2.65, -2.25, 0.2, 0.2, 0.2, FUR);
-  box(pos, nor, col, 0.55, 1.55, -1.45, 0.22, 0.22, 0.7, RED);
-  box(pos, nor, col, -0.55, 1.55, -1.45, 0.22, 0.22, 0.7, RED);
+  add(pos, nor, col, new THREE.TorusGeometry(0.22, 0.05, 6, 14), [0, 1.0, -0.05], [0, Math.PI / 2, 0], [1, 1, 1], GOLDTRIM);
+  /* The runners: long, and curling up and back over at the front. */
+  for (const x of [0.7, -0.7]) {
+    tube(P, [[x, -0.12, -3.7], [x, -0.18, -2.0], [x, -0.15, -0.3], [x, 0.15, 0.35], [x, 0.65, 0.4], [x, 0.75, 0.05], [x, 0.55, -0.1]], 0.07, GOLDTRIM, 30);
+    for (const z of [-0.9, -2.0, -3.1]) {
+      rod(P, [x, -0.15, z], [x * 0.95, 0.3, z], 0.045, GOLDTRIM);
+    }
+  }
+  /* The sack behind Santa, bulging, its neck tied, presents spilling. */
+  ball(P, [0, 1.65, -2.85], [0.62, 0.62, 0.5], SACK);
+  rod(P, [0, 2.15, -2.9], [0, 2.45, -2.95], 0.12, SACK, 0.2);
+  add(pos, nor, col, new THREE.TorusGeometry(0.13, 0.04, 5, 10), [0, 2.2, -2.9], [Math.PI / 2, 0, 0], [1, 1, 1], GOLDTRIM);
+  box(pos, nor, col, 0.45, 2.15, -2.55, 0.36, 0.36, 0.36, 0x2f8a5a);
+  box(pos, nor, col, -0.4, 2.05, -2.6, 0.3, 0.3, 0.3, 0x3f6ab0);
+  /* Santa: a round coat, a belt, a white beard and fur, a face, the hat
+   * flopping back with its bobble, arms out to the reins, black mitts. */
+  ball(P, [0, 1.55, -1.85], [0.55, 0.62, 0.48], RED);
+  add(pos, nor, col, new THREE.TorusGeometry(0.5, 0.07, 6, 18), [0, 1.35, -1.85], [Math.PI / 2, 0, 0], [1.05, 0.92, 1], BLACK);
+  box(pos, nor, col, 0, 1.35, -1.4, 0.2, 0.18, 0.08, GOLDTRIM);
+  ball(P, [0, 2.25, -1.8], [0.3, 0.3, 0.3], SKIN);
+  ball(P, [0, 2.05, -1.58], [0.3, 0.32, 0.2], FUR);
+  ball(P, [0.0, 2.27, -1.52], [0.07, 0.06, 0.06], 0xe07a6a);
+  add(pos, nor, col, new THREE.TorusGeometry(0.28, 0.08, 6, 14), [0, 2.45, -1.82], [Math.PI / 2, 0, 0], [1, 1, 1], FUR);
+  add(pos, nor, col, CONE, [0, 2.75, -1.95], [-0.7, 0, 0], [0.27, 0.6, 0.27], RED);
+  ball(P, [0, 2.88, -2.3], [0.11, 0.11, 0.11], FUR);
+  for (const s of [1, -1]) {
+    rod(P, [s * 0.45, 1.8, -1.8], [s * 0.38, 1.45, -1.25], 0.13, RED, 0.11);
+    ball(P, [s * 0.36, 1.42, -1.18], [0.12, 0.12, 0.12], BLACK);
+    ball(P, [s * 0.3, 1.1, -1.55], [0.2, 0.2, 0.32], BLACK);
+  }
   /* The shafts from the sleigh to the team. */
-  box(pos, nor, col, 0.45, 0.75, 0.2, 0.08, 0.08, 2.0, GOLDTRIM);
-  box(pos, nor, col, -0.45, 0.75, 0.2, 0.08, 0.08, 2.0, GOLDTRIM);
+  rod(P, [0.45, 0.75, -0.2], [0.45, 0.85, 1.3], 0.04, GOLDTRIM);
+  rod(P, [-0.45, 0.75, -0.2], [-0.45, 0.85, 1.3], 0.04, GOLDTRIM);
   return finish(pos, nor, col);
 }
 
-/* One reindeer in the flying stretch, nose +Z, at (x, y, z). */
+/* One reindeer in the flying stretch, nose +Z, at (x, y, z): a body of
+ * ovals, a neck reaching forward, a long head, legs tucked in front and
+ * stretched behind, branched antlers, a red collar and a gold bell. */
 function reindeer(pos, nor, col, x, y, z) {
-  box(pos, nor, col, x, y, z, 0.5, 0.55, 1.4, DEER);
-  box(pos, nor, col, x, y - 0.18, z + 0.05, 0.42, 0.22, 1.1, DEER_PALE);
-  box(pos, nor, col, x, y + 0.35, z + 0.75, 0.32, 0.5, 0.32, DEER);
-  box(pos, nor, col, x, y + 0.62, z + 1.0, 0.3, 0.28, 0.5, DEER);
-  box(pos, nor, col, x, y + 0.6, z + 1.28, 0.16, 0.14, 0.12, BLACK);
-  box(pos, nor, col, x, y + 0.2, z - 0.7, 0.14, 0.18, 0.14, DEER_PALE);
-  /* Front legs tucked forward, back legs stretched out behind. */
-  box(pos, nor, col, x + 0.16, y - 0.4, z + 0.75, 0.11, 0.11, 0.55, DEER);
-  box(pos, nor, col, x - 0.16, y - 0.4, z + 0.75, 0.11, 0.11, 0.55, DEER);
-  box(pos, nor, col, x + 0.16, y - 0.3, z - 0.95, 0.11, 0.11, 0.7, DEER);
-  box(pos, nor, col, x - 0.16, y - 0.3, z - 0.95, 0.11, 0.11, 0.7, DEER);
-  /* Antlers: two tines a side. */
+  const P = [pos, nor, col];
+  ball(P, [x, y, z], [0.3, 0.32, 0.72], DEER);
+  ball(P, [x, y - 0.12, z + 0.05], [0.26, 0.22, 0.58], DEER_PALE);
+  ball(P, [x, y + 0.1, z - 0.72], [0.1, 0.12, 0.1], DEER_PALE);
+  rod(P, [x, y + 0.1, z + 0.5], [x, y + 0.55, z + 0.85], 0.15, DEER, 0.12);
+  ball(P, [x, y + 0.62, z + 1.0], [0.16, 0.16, 0.3], DEER);
+  ball(P, [x, y + 0.56, z + 1.26], [0.11, 0.1, 0.12], DEER_PALE);
+  ball(P, [x, y + 0.6, z + 1.37], [0.06, 0.05, 0.05], BLACK);
   for (const s of [1, -1]) {
-    box(pos, nor, col, x + s * 0.16, y + 0.95, z + 0.85, 0.06, 0.4, 0.06, ANTLER);
-    box(pos, nor, col, x + s * 0.28, y + 1.15, z + 0.85, 0.3, 0.06, 0.06, ANTLER);
-    box(pos, nor, col, x + s * 0.38, y + 1.3, z + 0.9, 0.06, 0.3, 0.06, ANTLER);
-    box(pos, nor, col, x + s * 0.2, y + 1.2, z + 1.0, 0.06, 0.06, 0.25, ANTLER);
+    add(pos, nor, col, CONE, [x + s * 0.13, y + 0.8, z + 0.92], [0, 0, s * -0.9], [0.05, 0.16, 0.04], DEER);
+    /* legs: front tucked, back stretched */
+    rod(P, [x + s * 0.14, y - 0.1, z + 0.45], [x + s * 0.14, y - 0.42, z + 0.7], 0.07, DEER, 0.05);
+    rod(P, [x + s * 0.14, y - 0.42, z + 0.7], [x + s * 0.14, y - 0.5, z + 0.95], 0.05, BLACK, 0.045);
+    rod(P, [x + s * 0.14, y - 0.12, z - 0.45], [x + s * 0.14, y - 0.3, z - 1.0], 0.08, DEER, 0.05);
+    rod(P, [x + s * 0.14, y - 0.3, z - 1.0], [x + s * 0.14, y - 0.34, z - 1.2], 0.05, BLACK, 0.045);
+    /* antlers: a beam back and up, two tines */
+    tube(P, [[x + s * 0.08, y + 0.75, z + 0.95], [x + s * 0.2, y + 1.0, z + 0.85], [x + s * 0.32, y + 1.25, z + 0.7], [x + s * 0.4, y + 1.45, z + 0.75]], 0.03, ANTLER, 8);
+    rod(P, [x + s * 0.2, y + 1.0, z + 0.85], [x + s * 0.24, y + 1.2, z + 1.0], 0.025, ANTLER, 0.015);
+    rod(P, [x + s * 0.3, y + 1.22, z + 0.72], [x + s * 0.42, y + 1.32, z + 0.9], 0.025, ANTLER, 0.015);
   }
-  /* A red harness band with a gold bell. */
-  box(pos, nor, col, x, y + 0.05, z + 0.4, 0.54, 0.6, 0.12, RED);
-  box(pos, nor, col, x, y - 0.25, z + 0.55, 0.14, 0.14, 0.14, GOLDTRIM);
+  add(pos, nor, col, new THREE.TorusGeometry(0.17, 0.045, 5, 12), [x, y + 0.3, z + 0.65], [0.75, 0, 0], [1, 1, 1], RED);
+  ball(P, [x, y + 0.12, z + 0.78], [0.08, 0.08, 0.08], GOLDTRIM);
 }
 
 /* The team, three pairs on a harness line, as the second mesh. Its
@@ -226,8 +310,8 @@ function teamGeometry() {
     reindeer(pos, nor, col, -0.62, 1.1 + k * 0.1, z);
   }
   /* The harness lines, gold, from the shafts out to the lead pair. */
-  box(pos, nor, col, 0.62, 1.05, 4.6, 0.05, 0.05, 6.0, GOLDTRIM);
-  box(pos, nor, col, -0.62, 1.05, 4.6, 0.05, 0.05, 6.0, GOLDTRIM);
+  rod([pos, nor, col], [0.45, 0.85, 1.3], [0.62, 1.4, 8.0], 0.03, GOLDTRIM);
+  rod([pos, nor, col], [-0.45, 0.85, 1.3], [-0.62, 1.4, 8.0], 0.03, GOLDTRIM);
   return finish(pos, nor, col);
 }
 

@@ -40,6 +40,7 @@ import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
+import { INK_COLOR } from '../../render/comic.js';
 import { mergeProps } from '../sunny/palette.js';
 import { chunkOf, cellOf } from './frame.js';
 import { poleLayout, tourPoints, hallAt } from './plan.js';
@@ -88,6 +89,9 @@ function wireCurve(w) {
 }
 
 const UNIT_BALL = new THREE.SphereGeometry(1, 10, 7);
+/* A small ball (a bulb, an icing scallop, a bauble) is a few pixels on
+ * screen: six by four is round enough there at under half the triangles. */
+const SMALL_BALL = new THREE.SphereGeometry(1, 6, 4);
 
 function drawPole(kit, I, low) {
   const skip = (t) => low && t.fine;
@@ -133,7 +137,7 @@ function drawPole(kit, I, low) {
     }
     kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
     m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
-    kit.add(b.m, UNIT_BALL, m4.clone());
+    kit.add(b.m, b.r < 0.5 ? SMALL_BALL : UNIT_BALL, m4.clone());
   }
   for (const p of I.polys) {
     if (skip(p)) {
@@ -250,7 +254,39 @@ function drawSnow(kit) {
   const g = new THREE.PlaneGeometry(2400, 2400, 4, 4);
   g.rotateX(-Math.PI / 2);
   kit.begin(0, 0, 0, 0, 'npGround');
-  kit.add('arSnow', g);
+  kit.add('npSnow', g);
+}
+
+/*
+ * THE HOUSE MAPS' PEN. The owner, 2026-12-06, on the first mock up: "it
+ * looks like poly world, but we need manga comic or cell shading". The
+ * first mock up drew with the 2026-10-31 maps' pen (inkFacets false), which
+ * leaves a round thing's facets unlined and so leaves the map's boxes,
+ * roofs and rooms as blocks of colour with no line between them. This is
+ * the pen Nick Burns' house draws with (src/maps/house/index.js, houseInk):
+ * the comic layer's near black rather than the look's violet, the inside
+ * corner drawn full, so a wall meets its floor and a roof its gable in ink,
+ * and a convex crease a tenth keener so a round thing's shallow facets stay
+ * unlined. With the two band ramp (src/props/northpole.js) each face is
+ * light or shade and the pen draws the edge between. Uniforms on this
+ * world's own copy of the ink pass: the same passes, taps and programs.
+ */
+const POLE_KEEN = 0.9;
+const POLE_CORNER_KEEN = 0.5;
+const POLE_SATURATION = 0.96;
+function poleInk(post) {
+  const u = post && post.ink && post.ink.mat && post.ink.mat.uniforms;
+  if (!u) {
+    return;
+  }
+  u.uInk.value.setHex(INK_COLOR);
+  u.uConcaveAmount.value = 1;
+  u.uSens.value *= POLE_KEEN;
+  u.uConcave.value *= POLE_CORNER_KEEN;
+  const g = post.grade && post.grade.mat && post.grade.mat.uniforms;
+  if (g && g.uSaturation) {
+    g.uSaturation.value = POLE_SATURATION;
+  }
 }
 
 export async function buildMap(shell, onProgress, options) {
@@ -270,8 +306,9 @@ export async function buildMap(shell, onProgress, options) {
   };
   const doc = northpoleDocument();
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: doc, extra, sponsorMarks: false, markSpots: [],
+    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [],
   });
+  poleInk(map.post);
   map.id = 'northpole';
   map.source = 'northpole';
   /* The sleigh, not the plane: see src/render/balloons.js. */

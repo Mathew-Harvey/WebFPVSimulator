@@ -821,6 +821,7 @@ export const CONIFER_TONES = new Set([
   'stCedar0', 'stCedar1', 'stCedar2', 'tgCedar0', 'tgCedar1', 'tgCedar2',
   'afCedar', 'afCedarDeep', 'kiCedar', 'kiCedarDeep', 'kzFir',
   'alPine0', 'alPine1', 'alPine2', 'rxCedar', 'arFir', 'arFirDark',
+  'npFir', 'npFirDark', 'npTreeIn', 'npTreeInDark', 'npSnowTip',
 ]);
 
 const CYL = new Map();

@@ -31,7 +31,7 @@ const MEASURE = `(async () => {
     jun: santaSeason(day(6, 15), ''), nov30: santaSeason(day(11, 30), ''),
     off: santaSeason(day(12, 25), '?hat=0'), on: santaSeason(day(6, 15), '?a=1&hat=1'),
   };
-  const parts = santaHatParts(0.0085, 0, 0.0240, 0.0150);
+  const parts = santaHatParts(0.0140, 0, 0.0240, 0.0150);
   let tris = 0; let top = -Infinity; let behind = true;
   for (const { geo } of parts) {
     const p = geo.getAttribute('position');

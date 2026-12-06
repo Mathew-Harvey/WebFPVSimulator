@@ -57,14 +57,14 @@ export function santaSeason(date = new Date(), search = globalThis.location?.sea
 }
 
 /* Leaned back (toward +z, the tail) by this much. */
-const LEAN = 0.38;
+const LEAN = 0.55;
 
 /*
  * The hat's parts, base centred on the origin, y up, front at -z, `size`
  * the base radius in metres: [{ geo, hex }], each a non-indexed geometry of
  * position and normal, already leaned, scaled and moved to (x, y, z). The
- * caller paints and merges them. Height is 1.25 x size, bobble included
- * about 1.5 x size.
+ * caller paints and merges them. Height is 1 x size, bobble included
+ * about 1.25 x size.
  */
 export function santaHatParts(size, x, y, z) {
   const out = [];
@@ -77,7 +77,7 @@ export function santaHatParts(size, x, y, z) {
     g.translate(x, y, z);
     return g;
   };
-  const h = size * 1.25;
+  const h = size * 1.0;
   /* The cone: open at the bottom, which the plate hides. */
   out.push({ geo: lean(new THREE.CylinderGeometry(size * 0.12, size, h, 8, 1, true), h / 2), hex: SANTA_RED });
   /* The band round its foot, a little proud of the cone. */

@@ -862,7 +862,7 @@ export function buildHeroCraft(opts = {}) {
    * behind the camera. In season only.
    */
   if (santaSeason()) {
-    for (const { geo, hex } of santaHatParts(0.0085, 0, TOP_Y1, 0.0150)) {
+    for (const { geo, hex } of santaHatParts(0.0140, 0, TOP_Y1, 0.0150)) {
       add('vinyl', geo, hex);
     }
   }

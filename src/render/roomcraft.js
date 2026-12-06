@@ -200,7 +200,7 @@ function airframeGeometry(whoop) {
   /* The festive hat (santahat.js), merged into the one airframe: no extra
    * draw, on the canopy, behind the camera box. In season only. */
   if (santaSeason()) {
-    for (const { geo, hex } of santaHatParts(0.0140, 0, 0.0285, 0.016)) {
+    for (const { geo, hex } of santaHatParts(0.0165, 0, 0.0285, 0.016)) {
       parts.push(paint(geo, hex));
     }
   }

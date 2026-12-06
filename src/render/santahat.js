@@ -56,34 +56,53 @@ export function santaSeason(date = new Date(), search = globalThis.location?.sea
   return from > until ? (md >= from || md <= until) : (md >= from && md <= until);
 }
 
-/* Leaned back (toward +z, the tail) by this much. */
-const LEAN = 0.55;
+/* How far the cone curls over, in radians at its tip: a Santa hat's flop. */
+const CURL = 1.9;
 
 /*
- * The hat's parts, base centred on the origin, y up, front at -z, `size`
- * the base radius in metres: [{ geo, hex }], each a non-indexed geometry of
- * position and normal, already leaned, scaled and moved to (x, y, z). The
- * caller paints and merges them. Height is 1 x size, bobble included
- * about 1.25 x size.
+ * The hat's parts, base centred on the origin and flat, y up, front at -z,
+ * `size` the base radius in metres: [{ geo, hex }], each a non-indexed
+ * geometry of position and normal, moved to (x, y, z). The caller paints
+ * and merges them. The cone curls back toward the tail as it rises, so a
+ * wide hat stays low (the roof craft-check pins) and still reads as a hat
+ * from behind and above. About 0.7 x size tall with the bobble.
  */
 export function santaHatParts(size, x, y, z) {
   const out = [];
-  const lean = (geo, lift) => {
+  const h = size * 1.15;
+  const rise = (t) => (h * Math.sin(CURL * t)) / CURL;
+  const back = (t) => (h * (1 - Math.cos(CURL * t))) / CURL;
+  const finish = (geo) => {
     geo.deleteAttribute('uv');
     const g = geo.index ? geo.toNonIndexed() : geo;
     g.clearGroups();
-    g.translate(0, lift, 0);
-    g.rotateX(LEAN);
-    g.translate(x, y, z);
     return g;
   };
-  const h = size * 1.0;
-  /* The cone: open at the bottom, which the plate hides. */
-  out.push({ geo: lean(new THREE.CylinderGeometry(size * 0.12, size, h, 8, 1, true), h / 2), hex: SANTA_RED });
-  /* The band round its foot, a little proud of the cone. */
-  const bandH = size * 0.30;
-  out.push({ geo: lean(new THREE.CylinderGeometry(size * 1.08, size * 1.08, bandH, 8, 1, true), bandH / 2), hex: SANTA_WHITE });
-  /* The bobble on the tip. */
-  out.push({ geo: lean(new THREE.IcosahedronGeometry(size * 0.2, 0), h + size * 0.06), hex: SANTA_WHITE });
+  /* The cone, open at the bottom, which the plate hides: three bands, each
+   * ring carried along the curl. */
+  const cone = finish(new THREE.CylinderGeometry(size * 0.12, size, h, 8, 3, true));
+  {
+    const p = cone.getAttribute('position');
+    for (let i = 0; i < p.count; i += 1) {
+      const t = p.getY(i) / h + 0.5;
+      p.setXYZ(i, p.getX(i), rise(t), p.getZ(i) + back(t));
+    }
+    cone.computeVertexNormals();
+    cone.translate(x, y, z);
+  }
+  out.push({ geo: cone, hex: SANTA_RED });
+  /* The band round its foot, flat on the plate, a little proud of the cone. */
+  const bandH = size * 0.26;
+  const band = finish(new THREE.CylinderGeometry(size * 1.08, size * 1.08, bandH, 8, 1, true));
+  band.translate(x, y + bandH / 2, z);
+  out.push({ geo: band, hex: SANTA_WHITE });
+  /* The bobble at the curled tip, a little further along it. */
+  const bob = finish(new THREE.IcosahedronGeometry(size * 0.22, 0));
+  bob.translate(
+    x,
+    y + rise(1) + size * 0.08 * Math.cos(CURL),
+    z + back(1) + size * 0.08 * Math.sin(CURL),
+  );
+  out.push({ geo: bob, hex: SANTA_WHITE });
   return out;
 }

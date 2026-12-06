@@ -31,7 +31,7 @@ const MEASURE = `(async () => {
     jun: santaSeason(day(6, 15), ''), nov30: santaSeason(day(11, 30), ''),
     off: santaSeason(day(12, 25), '?hat=0'), on: santaSeason(day(6, 15), '?a=1&hat=1'),
   };
-  const parts = santaHatParts(0.0140, 0, 0.0240, 0.0150);
+  const parts = santaHatParts(0.0165, 0, 0.0240, 0.0150);
   let tris = 0; let top = -Infinity; let behind = true;
   for (const { geo } of parts) {
     const p = geo.getAttribute('position');
@@ -60,7 +60,7 @@ const s = r.season;
 ok(s.dec1 && s.dec25 && s.jan6, 'on 1 Dec, 25 Dec and 6 Jan');
 ok(!s.jan7 && !s.jun && !s.nov30, 'off 7 Jan, in June and 30 Nov');
 ok(!s.off && s.on, '?hat=0 forces off, ?hat=1 forces on');
-ok(r.tris <= 60, `${r.tris} triangles (limit 60)`);
+ok(r.tris <= 100, `${r.tris} triangles (limit 100)`);
 ok(r.top < 0.0396, `five inch hat top ${(r.top * 1000).toFixed(1)} mm under the 39.6 mm roof`);
 ok(r.behind, 'every vertex behind the lens plane, tilt 0 to 75 degrees');
 for (const f of ['herocraft', 'whoopcraft', 'roomcraft']) {

@@ -523,7 +523,7 @@ export function buildWhoopCraft(opts = {}) {
 function withSantaHat(bodyGeo) {
   bodyGeo.computeBoundingBox();
   const bb = bodyGeo.boundingBox;
-  const size = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.105;
+  const size = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.12;
   const cx = (bb.min.x + bb.max.x) / 2;
   const cz = bb.min.z + (bb.max.z - bb.min.z) * 0.62;
   const list = [bodyGeo];

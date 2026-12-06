@@ -596,18 +596,21 @@ export const MAPS = [
   /*
    * NORTH POLE WORKSHOP, on the owner's ask of 6 December 2026: a toy hall
    * to fly with a whoop, open snow round it for the five inch, and the
-   * balloon chase as Santa's sleigh. MOCK UP for the owner's approval
-   * (src/maps/northpole/). The hall is built at the whoop's scale inside a
-   * life size map, as Bardwell's yard track is, so a whoop flies it at
-   * room scale (`whoopYard`).
+   * balloon chase as Santa's sleigh (src/maps/northpole/), built on his
+   * "ok lets build it" after two rounds of mock ups. The hall is built at
+   * the whoop's scale inside a life size map, as Bardwell's yard track is,
+   * so a whoop flies it at room scale (`whoopYard`). `season` lifts it to
+   * the head of the freestyle list from 1 December to 6 January, the Santa
+   * hats' window, and leaves it where it stands the rest of the year.
    */
   {
     id: 'northpole',
     name: 'North Pole Workshop',
     mode: 'freestyle',
-    note: "Santa's village at dusk. Drop down the chimney into the toy hall, thread the belts, the train tunnel and the mail tube on a whoop, then chase the sleigh over the snow on a five inch.",
+    note: "Santa's village in the late sun. Drop down the chimney into the toy hall, thread the belts, the train tunnel and the mail tube on a whoop, then chase the sleigh over the snow on a five inch.",
     buildMs: MAP_BUILD_MS.northpole,
     whoopYard: true,
+    season: [[12, 1], [1, 6]],
     load: () => import('./northpole/index.js'),
   },
   /*
@@ -700,6 +703,27 @@ export const MAPS = [
 
 /* The house's document id (src/maps/house/yard.js), here so the stamps can
  * key the map without loading the house to find it (src/share/stamps.js). */
+/*
+ * True when a map's `season`, [[month, day], [month, day]] with months from
+ * 1 and both ends inclusive, holds `date` by its local calendar. A season
+ * may run over the new year. A map with no season is never in one.
+ */
+export function inSeason(map, date = new Date()) {
+  const season = map && map.season;
+  if (!season) {
+    return false;
+  }
+  const md = (date.getMonth() + 1) * 100 + date.getDate();
+  const from = season[0][0] * 100 + season[0][1];
+  const until = season[1][0] * 100 + season[1][1];
+  return from > until ? (md >= from || md <= until) : (md >= from && md <= until);
+}
+
+/* The maps in season first, each half in the order given. */
+export function seasonFirst(maps, date = new Date()) {
+  return [...maps.filter((m) => inSeason(m, date)), ...maps.filter((m) => !inSeason(m, date))];
+}
+
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
 
 /* Heads' house's document id (src/maps/heads/yard.js), for the same reason. */

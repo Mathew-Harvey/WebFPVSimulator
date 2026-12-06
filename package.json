@@ -35,6 +35,7 @@
     "capture:minigame": "node scripts/capture-minigame.mjs",
     "check:ekimae": "node scripts/ekimae-check.js",
     "check:arctic": "node scripts/arctic-check.js",
+    "check:northpole": "node scripts/northpole-check.js",
     "check:fest": "node scripts/fest-check.js",
     "check:concert": "node scripts/concert-check.js",
     "check:school": "node scripts/school-check.js",

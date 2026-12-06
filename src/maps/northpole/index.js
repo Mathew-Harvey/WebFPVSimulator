@@ -1,8 +1,8 @@
 /*
- * index.js: the North Pole Workshop as a map. MOCK UP, stage 3 of the
- * owner's four (2026-12-06). Built the way Hyoura Island is
+ * index.js: the North Pole Workshop as a map. Built on the
+ * owner's word of 2026-12-06, the way Hyoura Island is
  * (../arctic/index.js): the built map's pipeline does the sky, the ink, the
- * shadows, the colliders, the cull, the named gaps and the marks, at dusk;
+ * shadows, the colliders, the cull, the named gaps and the marks, in the late sun;
  * this file hands it the document (./yard.js) and the plan (./plan.js) as
  * one structure, draws what the parts cannot say, lays the snow and names
  * the world.
@@ -43,7 +43,8 @@ import { qualityFor } from '../../render/quality.js';
 import { INK_COLOR } from '../../render/comic.js';
 import { mergeProps } from '../sunny/palette.js';
 import { chunkOf, cellOf } from './frame.js';
-import { poleLayout, tourPoints, hallAt } from './plan.js';
+import { poleLayout, tourPoints, hallAt, WHOOP_SPAWN, poleMarkSpots } from './plan.js';
+import { partnerAllowed } from '../../steam/edition.js';
 import { northpoleDocument } from './yard.js';
 
 /* How near the dressing is drawn, by preset; Low draws none of it. */
@@ -306,13 +307,21 @@ export async function buildMap(shell, onProgress, options) {
   };
   const doc = northpoleDocument();
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [],
+    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: poleMarkSpots(partnerAllowed),
   });
   poleInk(map.post);
   map.id = 'northpole';
   map.source = 'northpole';
+  /* A whoop starts in the toy hall, by its doors, facing the tree: see
+   * adoptSpawn in src/main.js. Same heading as the square's start, which
+   * also looks north at the hall. */
+  const [wsx, , wsz] = hallAt(WHOOP_SPAWN.at[0], 0, WHOOP_SPAWN.at[2]);
+  map.whoopSpawn = { ...map.spawn, x: wsx, z: wsz, y: 0.5 };
   /* The sleigh, not the plane: see src/render/balloons.js. */
   map.chaseSkin = 'sleigh';
+  /* The presents fall under parachutes, slowly enough to dive after: see
+   * `rise` in src/game/balloons.js. */
+  map.chaseRise = -1.6;
   for (const name of ['plot', 'kerb', 'verge', 'terrain', 'ruts']) {
     const m = map.scene.getObjectByName(name);
     if (m) {
@@ -348,14 +357,35 @@ export async function buildMap(shell, onProgress, options) {
   }
   const stats = map.stats;
   const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
-  if (near) {
-    const focus = map.updateShadowFocus;
-    map.updateShadowFocus = (target) => {
-      focus(target);
+  /*
+   * THE HALL'S INSIDE IS DRAWN ONLY NEAR THE HALL. Seen from the far side
+   * of the snowfield it is a few pixels through a door, and it is the most
+   * detailed thing on the map: the belts, the shelves, the loft, the toys.
+   * Past HALL_SEEN metres from the hall's middle (half its length beyond
+   * the bay doors, the square's far side) the whole group is skipped, a
+   * flag per frame and no new work. It casts no shadow outside the hall
+   * either: its walls are the hall's, which stay.
+   */
+  const HALL_SEEN = 110;
+  const [hcx, , hcz] = hallAt(0, 0, 0);
+  const cullHall = () => {
+    if (inside) {
+      const p = shell.camera.position;
+      inside.visible = Math.hypot(p.x - hcx, p.z - hcz) < HALL_SEEN;
+    }
+  };
+  const focus = map.updateShadowFocus;
+  map.updateShadowFocus = (target) => {
+    focus(target);
+    if (near) {
       near.to(shell.camera.position);
-    };
+    }
+    cullHall();
+  };
+  if (near) {
     near.to(shell.camera.position);
   }
+  cullHall();
   map.stats = () => ({ ...(stats ? stats() : {}), palette, near: near ? near.stats() : null });
   map.attract = {
     path: tourPoints().map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 6,

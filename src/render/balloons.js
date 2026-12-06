@@ -183,11 +183,12 @@ const SPHERE = new THREE.SphereGeometry(1, 12, 8);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 10, 1);
 const CONE = new THREE.ConeGeometry(1, 1, 10, 1);
 const ball = (P, at, s, hex) => add(P[0], P[1], P[2], SPHERE, at, [0, 0, 0], s, hex);
-/* A rod from a to b, radius r (r1 at b if given). */
-function rod(P, a, b, r, hex, r1 = r) {
+/* A rod from a to b, radius r (r1 at b if given), `sides` round and capped
+ * unless `open`. */
+function rod(P, a, b, r, hex, r1 = r, sides = 8, open = false) {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = d.length();
-  const g = new THREE.CylinderGeometry(r1, r, len, 8, 1);
+  const g = new THREE.CylinderGeometry(r1, r, len, sides, 1, open);
   g.translate(0, len / 2, 0);
   _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   _m.compose(new THREE.Vector3(a[0], a[1], a[2]), _q, new THREE.Vector3(1, 1, 1));
@@ -333,6 +334,20 @@ function presentGeometry() {
   box(pos, nor, col, 0, 0, 0, 1.64, 1.44, 0.3, band);
   box(pos, nor, col, 0.25, 0.85, 0, 0.45, 0.3, 0.25, band);
   box(pos, nor, col, -0.25, 0.85, 0, 0.45, 0.3, 0.25, band);
+  /* The little parachute it falls under (the owner's pick of decision 4 in
+   * the design: presents fall, and the pilot dives after them): a dome in
+   * the present's own colour, paler, and four cords to the box's corners.
+   * Cheap on purpose, 64 triangles: the mesh is instanced for every
+   * balloon and shard slot, 112, live or not, so each triangle here is 112
+   * in every view. Eight panels a canopy has anyway, and a cord is three
+   * sided and open, which the pen draws as a line. */
+  const P = [pos, nor, col];
+  const dome = new THREE.SphereGeometry(1.5, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2);
+  add(pos, nor, col, dome, [0, 2.4, 0], [0, 0, 0], [1, 0.55, 1], 0xf4f0ea);
+  dome.dispose();
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    rod(P, [sx * 0.75, 0.7, sz * 0.75], [sx * 1.05, 2.4, sz * 1.05], 0.035, band, 0.035, 3, true);
+  }
   return finish(pos, nor, col);
 }
 

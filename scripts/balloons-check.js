@@ -244,5 +244,42 @@ console.log('balloons-check: the builder piece');
   check(balloonChaseOf(placeDocument(twoDoc)).radius === 50, 'and the first is the one flown');
 }
 
+console.log('balloons-check: presents that fall');
+{
+  /* The North Pole Workshop's presents sink under parachutes (world.rise
+   * below zero) and land on what is under them, never below it. */
+  const fall = { ...world, rise: -1.6 };
+  const g = new BalloonChase(fall, 7);
+  const craft = { x: 200, y: 2, z: 200 };
+  let fell = false;
+  let under = Infinity;
+  let landed = 0;
+  let alive = 0;
+  const lastY = new Float64Array(g.by.length).fill(NaN);
+  for (let c = BALLOON_EVERY; c <= 120000; c += BALLOON_EVERY) {
+    g.step(true, craft, craft);
+    for (let i = 0; i < g.by.length; i += 1) {
+      if (g.born[i] < 0) {
+        if (!Number.isNaN(lastY[i])) {
+          landed += 1;
+        }
+        lastY[i] = NaN;
+        continue;
+      }
+      alive += 1;
+      if (!Number.isNaN(lastY[i]) && g.by[i] < lastY[i] - 1e-9 && g.clockMs - g.born[i] > 2000) {
+        fell = true;
+      }
+      under = Math.min(under, g.by[i] - fall.ceilingAt(g.bx[i], g.bz[i]));
+      lastY[i] = g.by[i];
+    }
+  }
+  check(alive > 0 && fell, 'a dropped present sinks once its drop has settled');
+  check(under > -0.05, `no present is ever under the roof or the snow (lowest ${under.toFixed(2)} m above it)`);
+  check(landed > 0, `presents leave the round when they land or time out (${landed})`);
+  const r = fly(7);
+  check(r.g.rise > 0, 'a map that says nothing keeps the balloons rising');
+}
+
 console.log(`\nballoons-check: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

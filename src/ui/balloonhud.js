@@ -52,6 +52,7 @@ export class BalloonHud {
     this.root = el('div', 'balloon-hud is-off');
     this.box = el('div', 'balloon-box score-cut');
     const head = el('div', 'balloon-head', 'Balloons');
+    this.head = head;
     this.points = el('div', 'balloon-points', '0');
     this.clock = el('div', 'balloon-clock', clockText(0));
     this.best = el('div', 'balloon-best', '');
@@ -63,6 +64,12 @@ export class BalloonHud {
     root.append(this.root);
     this.visible = false;
     this.last = { points: -1, sec: -1, best: -2, streak: -1, over: null, next: -1 };
+  }
+
+  /* The box's title: Balloons, or Presents where the chase is Santa's
+   * sleigh dropping them (the North Pole Workshop). */
+  setHead(text) {
+    this.head.textContent = tr(text);
   }
 
   setVisible(on) {

@@ -567,6 +567,7 @@ const MAP_MODULE_PREFIX = {
   arctic: '/src/maps/arctic/',
   haikyo: '/src/maps/haikyo/',
   concert: '/src/maps/concert/',
+  northpole: '/src/maps/northpole/',
   school: '/src/maps/school/',
 };
 
@@ -1758,15 +1759,23 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function adoptSpawn() {
     ballSeatTeam = 0;
-    startX = view.spawn.x;
-    startZ = view.spawn.z;
-    startYaw = view.spawn.yaw;
-    startPitch = view.spawn.pitch || 0;
+    /* A WHOOP STARTS IN ITS ROOM on a map that builds one at the whoop's
+     * scale inside a life size world (`whoopYard`), when the map names the
+     * spot: the North Pole Workshop's toy hall (src/maps/northpole/). Any
+     * other craft, and any map that names none, starts where it always did.
+     * Read at every run's start, so a craft changed between runs starts in
+     * its own place. */
+    const micro = view.whoopSpawn && airframeById(runAirframe).trackClass === 'micro';
+    const sp = micro ? view.whoopSpawn : view.spawn;
+    startX = sp.x;
+    startZ = sp.z;
+    startYaw = sp.yaw;
+    startPitch = sp.pitch || 0;
     /* Terrain here is not at y = 0. Spawning without its height puts the
      * craft underground, looking up at the lit underside of the terrain.
      * spawn.y is a fromY hint so a deck spawn is not the grass under it. */
-    startY = view.spawn.y != null
-      ? view.height(startX, startZ, view.spawn.y)
+    startY = sp.y != null
+      ? view.height(startX, startZ, sp.y)
       : groundAt(startX, startZ);
     qSpawn.setFromAxisAngle(AXIS_Y, startYaw);
     qSpawnInv.copy(qSpawn).invert();
@@ -2305,6 +2314,9 @@ export async function boot({ loading, bootStart, mapId }) {
       radius,
       altMin: bc.height,
       speedScale: bc.speed,
+      /* A map whose presents fall rather than rise (the North Pole
+       * Workshop's, src/maps/northpole/index.js). */
+      rise: Number.isFinite(view.chaseRise) ? view.chaseRise : undefined,
       ceilingAt(x, z) {
         const i = Math.floor((x - x0g) / CELL);
         const j = Math.floor((z - z0g) / CELL);
@@ -2371,6 +2383,7 @@ export async function boot({ loading, bootStart, mapId }) {
       balloonView = new balloonMods.BalloonView();
     }
     balloonView.setSkin(view.chaseSkin);
+    ui.balloonHud.setHead(view.chaseSkin === 'sleigh' ? 'Presents' : 'Balloons');
     balloonView.attach(view.scene, shell.renderer, shell.camera, view.post && view.post.rtScene);
     balloonFor = view;
     balloonBest = readBalloonBest();
@@ -7709,6 +7722,7 @@ export async function boot({ loading, bootStart, mapId }) {
     airfield: 'airfield', hotaru: 'hotaru',
     arctic: 'arctic',
     haikyo: 'haikyo',
+    northpole: 'northpole',
   };
   function markMapWord(mark) {
     return String(mark.key).startsWith('city#') ? 'city' : (MARK_MAP_WORDS[view.source] || null);
@@ -10296,6 +10310,14 @@ export async function boot({ loading, bootStart, mapId }) {
     if (view.id === 'school') {
       notice = {
         text: 'The board keeps no runs for Midori Gakuen, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for the North Pole Workshop: NORTHPOLE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'northpole') {
+      notice = {
+        text: 'The board keeps no runs for the North Pole Workshop, so its runs stay here.',
         untilMs: performance.now() + 4200,
       };
       return;

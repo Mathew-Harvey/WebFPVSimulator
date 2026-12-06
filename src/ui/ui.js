@@ -42,7 +42,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS } from '../maps/registry.js';
+import { MAPS, seasonFirst } from '../maps/registry.js';
 import { tr, LANGUAGES, SHIPPED, currentLanguage, setLanguage, flightText, scriptFont, translating } from '../i18n/i18n.js';
 import {
   CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle,
@@ -1155,7 +1155,8 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
     || mapId === 'hotaru' || mapId === 'dunes' || mapId === 'fest' || mapId === 'arctic'
     || mapId === 'haikyo'
     || mapId === 'ekimae'
-    || mapId === 'hayate' || mapId === 'park' || mapId === 'concert' || mapId === 'yume' || mapId === 'school';
+    || mapId === 'hayate' || mapId === 'park' || mapId === 'concert' || mapId === 'yume' || mapId === 'school'
+    || mapId === 'northpole';
   const where = mapId === 'house' ? "Nick's house"
     : mapId === 'heads' ? "Heads' house"
       : mapId === 'bardwell' ? "Joshua's house"
@@ -1166,6 +1167,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'park' ? 'Hinode Park'
           : mapId === 'yume' ? 'Yumeboshi Land'
           : mapId === 'arctic' ? 'Hyoura Island'
+          : mapId === 'northpole' ? 'the North Pole Workshop'
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
@@ -1294,6 +1296,9 @@ const HAYATE_OFF_BOARD = 'The board keeps no runs for Hayate Circuit, so a run f
 const FEST_OFF_BOARD = 'The board keeps no runs for Tonbo Fest, so a run flown there stays here.'
 /* Hanabi Sound, the same way. */
 const CONCERT_OFF_BOARD = 'The board keeps no runs for Hanabi Sound, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* The North Pole Workshop, the same way. */
+const NORTHPOLE_OFF_BOARD = 'The board keeps no runs for the North Pole Workshop, so a run flown there stays here.'
   + ' Fly the town for a run that can go up.';
 /* Tsukimi Danchi, the same way. */
 const HAIKYO_OFF_BOARD = 'The board keeps no runs for Tsukimi Danchi, so a run flown there stays here.'
@@ -11514,7 +11519,8 @@ export class Ui {
        * and Ridgeline MX stay: flown here they are only maps, with no
        * filming score (main.js filmFrame). */
       const miniOnly = !this.mapGamePick && !this.fightPick && !this.hostPick;
-      const worlds = MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school')));
+      /* A map in its season, the North Pole Workshop over Christmas, leads. */
+      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school'))));
       const cards = worlds.length > 1 || !seatedFreestyleMap(s) ? worlds.map((x) => ({
         label: x.name,
         note: x.note,
@@ -12718,7 +12724,8 @@ export class Ui {
           || this.settings.map === 'haikyo'
           || this.settings.map === 'ekimae'
           || this.settings.map === 'hayate' || this.settings.map === 'park' || this.settings.map === 'concert' || this.settings.map === 'yume'
-          || this.settings.map === 'school';
+          || this.settings.map === 'school'
+          || this.settings.map === 'northpole';
         return [
           { label: 'Fly again', action: 'restart', primary: true },
           ...(this.changeMapItem() ? [this.changeMapItem()] : []),
@@ -12778,6 +12785,7 @@ export class Ui {
                           : this.settings.map === 'haikyo' ? HAIKYO_OFF_BOARD
                           : this.settings.map === 'hayate' ? HAYATE_OFF_BOARD
                           : this.settings.map === 'concert' ? CONCERT_OFF_BOARD
+                          : this.settings.map === 'northpole' ? NORTHPOLE_OFF_BOARD
                       : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
                 ? 'A run with no tricks in it is not a score. Fly one and it appears here.'
                 : (run && run.timed === false

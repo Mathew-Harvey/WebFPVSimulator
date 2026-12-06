@@ -31,7 +31,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Pole, rng } from './frame.js';
+import { Pole, rng, chunkOf } from './frame.js';
+import { PARTNERS, MAP_ONLY_PARTNERS, PATRON_MAP_BRANDS, shownOn } from '../../partners/roster.js';
+import { signAspect } from '../../art/partnermark.js';
 
 /* ------------------------------------------------------------------ */
 /* Shared shapes                                                       */
@@ -1575,6 +1577,78 @@ function forest(I, r) {
 /* ------------------------------------------------------------------ */
 
 let LAYOUT = null;
+/* ------------------------------------------------------------------ */
+/* The partners' boards                                                */
+/* ------------------------------------------------------------------ */
+
+/*
+ * THE VILLAGE NOTICE BOARDS the partners' signs hang on, as Hyoura
+ * Island's harbour boards (../arctic/plan.js): round the square outside the
+ * lamp ring, facing in, a timber frame with a snow cap on two legs a craft
+ * can fly between. Each { x, z, face }, `face` the way its sign looks. In
+ * the Steam edition, which shows no partner, they are plain boards.
+ */
+const BOARD = { w: 5.2, h: 2.6, t: 0.3, lift: 2.4 };
+const BOARDS = [
+  { x: -31, z: 18, face: '+x' }, { x: -31, z: 42, face: '+x' },
+  { x: 31, z: 18, face: '-x' }, { x: 31, z: 42, face: '-x' },
+  { x: -16, z: 2, face: '+z' }, { x: 16, z: 2, face: '+z' },
+  { x: -13, z: 57, face: '-z' }, { x: 13, z: 57, face: '-z' },
+];
+
+function noticeBoards(I) {
+  for (const b of BOARDS) {
+    const alongZ = b.face === '-x' || b.face === '+x';
+    const hw = BOARD.w / 2;
+    const ht = BOARD.t / 2;
+    const [x0, x1, z0, z1] = alongZ ? [b.x - ht, b.x + ht, b.z - hw, b.z + hw] : [b.x - hw, b.x + hw, b.z - ht, b.z + ht];
+    const y0 = BOARD.lift;
+    I.box('npCream', x0, y0, z0, x1, y0 + BOARD.h, z1, { kind: 'wall', name: 'notice board' });
+    I.deco('npTimberDark', x0 - 0.08, y0 - 0.1, z0 - 0.08, x1 + 0.08, y0, z1 + 0.08);
+    I.deco('npTimberDark', x0 - 0.08, y0 + BOARD.h, z0 - 0.08, x1 + 0.08, y0 + BOARD.h + 0.12, z1 + 0.08);
+    /* a little pitched roof with snow on it */
+    roof(I, 'npRed', b.x, b.z, BOARD.w + 0.4, 0.9, y0 + BOARD.h + 0.12, y0 + BOARD.h + 0.6, { axis: alongZ ? 'z' : 'x', over: 0.15, th: 0.1, n: 2, ice: 0.5 });
+    for (const sd of [-1, 1]) {
+      const [px, pz] = alongZ ? [b.x, b.z + sd * (hw - 0.4)] : [b.x + sd * (hw - 0.4), b.z];
+      I.post('npTimberDark', px, pz, 0, y0, 0.14, { kind: 'pole', name: 'board leg' });
+    }
+  }
+}
+
+/* The brands that show on this map, partners first, as the roster lists. */
+export const BRANDS = [...PARTNERS, ...MAP_ONLY_PARTNERS, ...PATRON_MAP_BRANDS].filter((p) => shownOn(p, 'northpole'));
+
+/* Konex Drone's one hidden sign: on the hall's west wall inside, low under
+ * the wainscot rail, between the front end of the gift racks and the mail
+ * room's partition, facing the aisle. 13 cm off the wall's face, which
+ * clears the lining's joints by 3 cm. It first stood in front of the west
+ * window, in the air, which check:northpole caught. */
+export const HIDDEN_KONEX = (() => {
+  const [x, y, z] = hallAt(-HALL.lx + HALL.t / 2, 0.65, 2.05);
+  return { p: [x + 0.13, y, z], n: [1, 0, 0], w: 2.4 };
+})();
+
+/* Each brand's sign on its board's face, as the pipeline's markSpots take
+ * them, and the hidden one. */
+export function poleMarkSpots(allowed = () => true) {
+  const spots = BRANDS.filter((b) => b.slug !== 'konexdrone' && allowed(b.slug)).slice(0, BOARDS.length).map((brand, i) => {
+    const b = BOARDS[i];
+    const out = { '-x': [-1, 0, 0], '+x': [1, 0, 0], '-z': [0, 0, -1], '+z': [0, 0, 1] }[b.face];
+    const ht = BOARD.t / 2;
+    const x = b.x + out[0] * ht * 1.2;
+    const z = b.z + out[2] * ht * 1.2;
+    const y = BOARD.lift + BOARD.h / 2;
+    const w = Math.min(BOARD.w - 0.5, (BOARD.h - 0.3) * signAspect(brand));
+    return { slug: brand.slug, p: [x, y, z], n: out, up: [0, 1, 0], w, chunk: chunkOf(x, z) };
+  });
+  const konex = BRANDS.find((b) => b.slug === 'konexdrone');
+  if (konex && allowed(konex.slug)) {
+    const { p, n, w } = HIDDEN_KONEX;
+    spots.push({ slug: konex.slug, key: 'northpole#konexdrone~hidden', p: [...p], n: [...n], up: [0, 1, 0], w, chunk: 'npHallIn' });
+  }
+  return spots;
+}
+
 export function poleLayout() {
   if (LAYOUT) {
     return LAYOUT;
@@ -1583,6 +1657,7 @@ export function poleLayout() {
   const r = rng(2026);
   toyHall(I);
   village(I);
+  noticeBoards(I);
   santasHouse(I);
   stable(I);
   rink(I);

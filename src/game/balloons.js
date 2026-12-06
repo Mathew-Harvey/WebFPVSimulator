@@ -138,6 +138,10 @@ export class BalloonChase {
     this.vHardTurn = HARD_TURN_SPEED * scale;
     this.altMin = Number.isFinite(world.altMin) ? world.altMin : ALT_MIN;
     this.altMax = Math.max(ALT_MAX, this.altMin + 24);
+    /* What they do once dropped: rise on helium (RISE), or, where the map
+     * says (the North Pole Workshop's presents, `rise` below zero), sink
+     * under a parachute and come to rest on what they land on. */
+    this.rise = Number.isFinite(world.rise) ? world.rise : RISE;
     /* A small sky cannot hold a seventy metre leg. */
     this.legMin = Math.min(LEG_MIN, world.radius * 1.1);
     /* Plane, now and at the feed before, for the render's interpolation. */
@@ -502,10 +506,15 @@ export class BalloonChase {
       }
       this.bvx[i] -= this.bvx[i] * k;
       this.bvz[i] -= this.bvz[i] * k;
-      this.bvy[i] += (RISE - this.bvy[i]) * k;
+      this.bvy[i] += (this.rise - this.bvy[i]) * k;
       this.bx[i] += this.bvx[i] * DT;
       this.by[i] += this.bvy[i] * DT;
       this.bz[i] += this.bvz[i] * DT;
+      /* A falling one that reaches the roof or the snow under it has
+       * landed, and is out of the round as one that drifted off is. */
+      if (this.rise < 0 && this.by[i] <= this.world.ceilingAt(this.bx[i], this.bz[i]) + BALLOON_R) {
+        this.born[i] = -1;
+      }
     }
   }
 

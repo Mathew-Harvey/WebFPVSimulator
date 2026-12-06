@@ -1920,6 +1920,15 @@ const DEFAULTS = {
    */
   raceLine: false,
   /*
+   * FLIGHT LINE: on a five inch race track, an ink ribbon with amber arrows
+   * from the gate just flown, through the next, to the one after it, so a new
+   * pilot can read which way round a tricky set of gates goes. The owner's
+   * pick of 2026-12-06 (option 3 of the mock ups), ON by default, with a card
+   * the first time it is seen saying it was added and where it is turned off.
+   * One draw call, built once, nothing per frame (src/render/flightline.js).
+   */
+  flightLine: true,
+  /*
    * Shadows off: the picture without the sun's shadow map, on any preset.
    * The map is a second draw of the scene and a lookup in every lit pixel,
    * which is most of what Medium and High cost over Low on an integrated
@@ -2148,6 +2157,36 @@ function markAirHintSeen() {
     localStorage.setItem(AIR_HINT_KEY, '1');
   } catch (e) {
     /* Private mode: dismissed for this session, which is all it can be. */
+  }
+}
+
+/*
+ * THE FLIGHT LINE'S CARD, once per browser, the Weight card's way: its own
+ * key and never a field in the settings blob. The owner asked on
+ * 2026-12-06 for the line to be on for everybody and for a card to say it
+ * has been added and how to turn it off, so a returning pilot who finds a
+ * ribbon on the track knows it is new and that it is theirs to switch off.
+ */
+const FLIGHT_LINE_HINT_KEY = 'webfpv.flightlinehint.v1';
+/* How long the card must have been on screen before a takeoff counts as
+ * having read it. A pilot who throttles straight up off the start block
+ * has not, so the card is put away and comes back on the next set down. */
+const FLIGHT_LINE_HINT_READ_MS = 4000;
+
+function flightLineHintSeen() {
+  try {
+    return localStorage.getItem(FLIGHT_LINE_HINT_KEY) === '1';
+  } catch (e) {
+    /* Private mode: once per session, as the Weight card. */
+    return false;
+  }
+}
+
+function markFlightLineHintSeen() {
+  try {
+    localStorage.setItem(FLIGHT_LINE_HINT_KEY, '1');
+  } catch (e) {
+    /* Private mode: dismissed for this session. */
   }
 }
 
@@ -7020,7 +7059,7 @@ export class Ui {
     this.perfSort = new Float32Array(PERF_RING);
     this.perfRingN = 0;
     this.perfRingI = 0;
-    this.osd.append(this.osdPerf, this.osdCross, top, packBlock, flightBlock, sticks, this.osdLaunch, this.buildTargetLock());
+    this.osd.append(this.osdPerf, this.osdCross, top, packBlock, flightBlock, sticks, this.osdLaunch, this.buildTargetLock(), this.buildFlightLineCard());
     r.append(this.osd);
     /*
      * THE BANNER IS NEVER PRINTED ON THE CLOCK (core.md CORE-4). The
@@ -12166,6 +12205,14 @@ export class Ui {
             : 'Off: no green or red gate and no arrow. Every gate looks the same and you find the next one yourself. The race still counts gates in order.',
           s.nextGateCue,
           (v) => { s.nextGateCue = v; },
+        ),
+        toggle(
+          'Flight line',
+          s.flightLine
+            ? 'On: on a race track, a ribbon with arrows from the gate you have just flown, through the next one, to the one after it, showing which way to go. It moves on each time a gate counts. Whoop rooms have the Race line instead.'
+            : 'Off: no ribbon on race tracks. Turn it on to see which way to go through the next two gates.',
+          s.flightLine,
+          (v) => { s.flightLine = v; },
         ),
         toggle(
           'Race line',
@@ -21924,6 +21971,9 @@ export class Ui {
     if (air.tune) {
       air.tune.hint.hidden = true;
     }
+    if (this.flCard) {
+      this.flCard.card.hidden = true;
+    }
     /* The invitation is put away like the cards. A pause brings it back with
      * the flight, and one that had already counted as asked is not counted
      * again; leaving for any other screen ends the landing it belonged to. */
@@ -21938,6 +21988,91 @@ export class Ui {
     if (air.box.__wfClass === 'osd-air is-aloft') {
       Ui.klass(air.box, 'osd-air');
     }
+  }
+
+  /*
+   * THE FLIGHT LINE'S CARD: "New: Flight line", what it is and where it is
+   * switched off, with Got it and Turn it off. It sits at the left of the
+   * picture, middle height, so it covers neither the next gate ahead nor
+   * the launch banner and the clock above, and only its buttons take a
+   * pointer, so it can never swallow a touch stick aimed past it.
+   */
+  buildFlightLineCard() {
+    const card = el('div', 'osd-air-hint osd-fl-hint');
+    card.hidden = true;
+    card.setAttribute('role', 'status');
+    card.append(el('p', 'osd-air-hint-title', 'New: Flight line'));
+    card.append(el(
+      'p',
+      'osd-air-hint-body',
+      'A ribbon on the track now shows which way to go through the next two'
+      + ' gates. Turn it off any time in Settings, Screen, Flight line.',
+    ));
+    const actions = el('div', 'osd-invite-actions');
+    const ok = btn('osd-air-hint-btn', 'Got it');
+    const off = btn('osd-air-hint-btn osd-invite-no', 'Turn it off');
+    actions.append(ok, off);
+    card.append(actions);
+    ok.addEventListener('click', () => this.dismissFlightLineCard());
+    off.addEventListener('click', () => {
+      this.dismissFlightLineCard();
+      this.settings.flightLine = false;
+      this.writeSettings();
+    });
+    this.flCard = { card, upAt: 0, done: false };
+    return card;
+  }
+
+  /*
+   * Raised and retired from the flight frame, beside setAirSlider. `show` is
+   * the line being on screen on a race track; `aloft` the quad off the pads.
+   * It goes up on the ground, never under a dialog or the Weight card or the
+   * invitation (one card at a time), and on a takeoff it is remembered as
+   * read only if it had been up long enough to read. One storage read, ever.
+   */
+  setFlightLineCard(show, aloft = false, quiet = false) {
+    const fl = this.flCard;
+    if (!fl || fl.done) {
+      return;
+    }
+    const card = fl.card;
+    const air = this.osdAir;
+    const busy = quiet
+      || Boolean(this.nameDialog && !this.nameDialog.hidden)
+      || Boolean(air && !air.hint.hidden)
+      || Boolean(air && air.tune && !air.tune.hint.hidden)
+      || Boolean(this.invite && this.invite.up);
+    if (!card.hidden) {
+      if (!show || busy) {
+        card.hidden = true;
+      } else if (aloft) {
+        if (performance.now() - fl.upAt >= FLIGHT_LINE_HINT_READ_MS) {
+          this.dismissFlightLineCard();
+        } else {
+          card.hidden = true;
+        }
+      }
+      return;
+    }
+    if (!show || aloft || busy) {
+      return;
+    }
+    if (flightLineHintSeen()) {
+      fl.done = true;
+      return;
+    }
+    card.hidden = false;
+    fl.upAt = performance.now();
+  }
+
+  dismissFlightLineCard() {
+    const fl = this.flCard;
+    if (!fl || fl.done) {
+      return;
+    }
+    fl.done = true;
+    fl.card.hidden = true;
+    markFlightLineHintSeen();
   }
 
   dismissAirHint() {

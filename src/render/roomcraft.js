@@ -62,6 +62,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LIVERIES, liveryIndex } from '../net/avatar.js';
 import { WORLD_SCALE } from './frame.js';
+import { santaHatParts, santaSeason } from './santahat.js';
 
 /* The five inch's own numbers (configs/airframes.js), not the collider's
  * live ones, which follow whatever this pilot is flying. */
@@ -196,8 +197,23 @@ function airframeGeometry(whoop) {
       parts.push(flip(paint(duct, DARK)));
     }
   }
+  /* The festive hat (santahat.js), merged into the one airframe: no extra
+   * draw, on the canopy, behind the camera box. In season only. */
+  if (santaSeason()) {
+    for (const { geo, hex } of santaHatParts(0.0300, 0, 0.0285, 0.0120)) {
+      parts.push(paint(geo, hex));
+    }
+  }
+  /* mergeGeometries refuses parts whose attributes differ and returns null,
+   * and the hat comes with no uv while a box or a cylinder keeps its own.
+   * Nothing here reads a uv (the material is vertex colour only), so every
+   * part drops it and they all agree. */
+  for (const p of parts) p.deleteAttribute('uv');
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
+  if (!merged) {
+    throw new Error('roomcraft: airframe merge failed');
+  }
   return merged;
 }
 

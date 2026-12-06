@@ -111,7 +111,7 @@ import {
 } from './elements.js';
 import { PRESETS } from './presets.js';
 import { ELEMENTS, PALETTE_ORDER, GATE_FLAG_H, flagSideOf, flagSideSigns, elementByKey, elementHeight,
-  virtualApertureDims, countElementsByType, formatElementCounts,
+  virtualApertureDims, MARKER_SCORE_REACH, countElementsByType, formatElementCounts,
   GATE_PRESETS, MICRO_GATE_PRESETS, applyGatePreset, matchingGatePreset, presetHeight, levelPitchFor, FRAME_TUBE_OD,
   KIND, FREESTYLE_PALETTE_ORDER, MICRO_PALETTE_ORDER, PALETTE_EXTRA, paletteItems, docModeOf, isTrafficType, apertureShapeOf,
   TUNING, tuningFor, ROAD_NODES_MAX, defaultDims, defaultPitch, SINK_MAX, lowestBase,
@@ -6227,7 +6227,12 @@ function suiteScoring() {
   const flagSt = flagCourse.stations.find((s) => s.type === 'flag');
   check('a flag in the order is a virtual gate', Boolean(flagSt && flagSt.virtual));
   const dims = virtualApertureDims(fl, turn.sequence[1]);
-  check('the square is the clearance corridor plus the pad', flagSt && Math.abs(flagSt.clearW - dims.clearW) < 1e-9,
+  /* The square the builder draws is the corridor plus the pad. The one the
+   * race scores on the five inch field reaches MARKER_SCORE_REACH from the
+   * pole, so a flag rounded wide on its pass side still counts (a new
+   * pilot's report of 2026-12-05; scripts/flag-round-check.js). */
+  check('the scored square reaches MARKER_SCORE_REACH, never less than the drawn one',
+    flagSt && Math.abs(flagSt.clearW - Math.max(dims.clearW, MARKER_SCORE_REACH)) < 1e-9,
     flagSt ? `${flagSt.clearW}` : 'missing');
   check('the pad is real, so the square is wider than the corridor',
     dims.clearW > (turn.sequence[1].clearance ?? 0) * 2 + 1e-9,
@@ -6238,8 +6243,8 @@ function suiteScoring() {
   const flagPole = flagCourse.structures.find((s) => s.type === 'flag');
   const acrossPole = Math.hypot(flagSt.x - flagPole.x, flagSt.z - flagPole.z);
   check('and its inner edge is still on the pole',
-    Math.abs(acrossPole - dims.clearW / 2) < 1e-6,
-    `${acrossPole.toFixed(4)} vs ${(dims.clearW / 2).toFixed(4)}`);
+    Math.abs(acrossPole - flagSt.clearW / 2) < 1e-6,
+    `${acrossPole.toFixed(4)} vs ${(flagSt.clearW / 2).toFixed(4)}`);
   const flagRace = raceFromCourse(flagCourse);
   const flagG = flagRace.gates.find((g) => g.virtual);
   check('the race scores the flag square', Boolean(flagG && flagG.virtual));

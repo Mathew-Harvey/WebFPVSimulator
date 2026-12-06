@@ -55,6 +55,7 @@ import { celMaterial } from './celmat.js';
 import { tintMaterial } from './livery.js';
 import { CRAFT_ARM, CRAFT_PROP_R } from '../game/collide.js';
 import { WORLD_SCALE } from './frame.js';
+import { santaHatParts, santaSeason } from './santahat.js';
 import { CAMERA_MOUNT_FORWARD, CAMERA_MOUNT_UP } from './lens.js';
 
 const MOTOR_ARM = CRAFT_ARM / Math.SQRT2;
@@ -854,6 +855,17 @@ export function buildHeroCraft(opts = {}) {
       inked[finishName].push(g);
     }
   };
+
+  /*
+   * THE FESTIVE HAT (santahat.js): three small parts merged into the vinyl
+   * finish, so no draw call and a few hundred triangles, on the top plate
+   * behind the camera. In season only.
+   */
+  if (santaSeason()) {
+    for (const { geo, hex } of santaHatParts(0.0300, 0, TOP_Y1, 0.0120)) {
+      add('vinyl', geo, hex);
+    }
+  }
 
   const a = MOTOR_ARM;
   const motors = [

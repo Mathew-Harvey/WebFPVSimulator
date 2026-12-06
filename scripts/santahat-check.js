@@ -79,10 +79,25 @@ const MEASURE = `(async () => {
       }
     }
   });
-  return { season, tris, top, offAxis, clear, wOff, wFound };
+  /* Other pilots' quads: the room craft, built for real, both airframes.
+   * Its airframe merge once came back null in season (the hat had no uv,
+   * the boxes did), which emptied every room of other pilots. */
+  const { buildRoomCraft } = await import('/src/render/roomcraft.js');
+  const room = {};
+  for (const whoop of [false, true]) {
+    let ok = false; let err = '';
+    try {
+      const rc = buildRoomCraft({ capacity: 2, whoop });
+      rc.group.traverse((o) => {
+        if (o.name === 'room-craft-bodies' && o.geometry && o.geometry.getAttribute('position')) ok = true;
+      });
+    } catch (e) { err = String(e); }
+    room[whoop ? 'whoop' : 'five'] = { ok, err };
+  }
+  return { season, tris, top, offAxis, clear, wOff, wFound, room };
 })()`;
 
-const page = await openPage({ root, width: 640, height: 360 });
+const page = await openPage({ root, width: 640, height: 360, url: '/index.html?hat=1' });
 let r;
 try {
   await page.until('!!window.__boot && window.__boot().frames > 2', 30000);
@@ -107,6 +122,8 @@ ok(r.clear > 0.004, `${(r.clear * 1000).toFixed(1)} mm clear of the antenna mast
  * is about 80 degrees off the lens axis, so a hat more than 85 degrees off
  * it, at every tilt the shell offers (0 to 70), is in no pilot's picture. */
 ok(r.wFound > 0 && r.wOff > 85, `whoop: ${r.wFound / 3} hat triangles, nearest ${r.wOff.toFixed(1)} degrees off the lens axis, tilt 0 to 70 (needs over 85)`);
+ok(r.room.five.ok, `room craft five inch body built with the hat ${r.room.five.err}`);
+ok(r.room.whoop.ok, `room craft whoop body built with the hat ${r.room.whoop.err}`);
 ok(r.offAxis > 85, `five inch: nearest hat vertex ${r.offAxis.toFixed(1)} degrees off the lens axis, tilt 0 to 70 (needs over 85)`);
 for (const f of ['herocraft', 'whoopcraft', 'roomcraft']) {
   const src = fs.readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8');

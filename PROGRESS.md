@@ -78106,3 +78106,11 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 - Latency: no change in flight. Mesh count per craft unchanged (25 five inch, 17 whoop, `?hat=0` against `?hat=1`), so no draw call; triangles 9474 to 9754 (five inch), 4646 to 5206 (whoop, with its ink shell), a one off cost when the craft is built. Room craft: +280 per instanced pilot, one draw for all. Nothing per frame. Proxies only, not timed on a GPU.
 - Not run: `npm run verify` (no physics, ABI or build change), `shots.js`. Not flown.
 - Push: the owner, 2026-12-06 05:36Z: "push the hats for 2 quads to web main, for all quads to steam main". Merged main (flight line and flag fix, a7aaa15) into the branch first, no force.
+
+## 2026-12-06 | festive hat | fix: other pilots' quads were missing in rooms in season
+
+- Found by the Steam thread (its `tests/roomquads.test.js` builds the room craft in Node): in season, roomcraft.js's airframe merge returned null, because the hat's parts carry no uv and the boxes and cylinders keep theirs, so `mergeGeometries` refused the set. Every room's other pilots' bodies had no geometry. Live on web main 56b1e14 for about ten minutes.
+- What went wrong: `check:santahat` read roomcraft.js's source and never built it, so it could not see a null merge; the renders built the five inch and the whoop only.
+- Fix: every room craft part drops its uv before the merge (the material is vertex colour only, nothing reads one), and a failed merge now throws instead of handing a null geometry to the InstancedMesh.
+- Check: `check:santahat` now builds `buildRoomCraft` for both airframes in a page with `?hat=1` and asserts the body has geometry. It fails on 56b1e14 (both airframes) and passes with the fix.
+- Push: on the coordinator's relay of the owner's standing rule for live breakage (push the suspected fix first).

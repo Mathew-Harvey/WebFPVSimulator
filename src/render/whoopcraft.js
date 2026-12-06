@@ -58,6 +58,7 @@
 import * as THREE from 'three';
 import { celMaterial } from './celmat.js';
 import { WORLD_SCALE } from './frame.js';
+import { santaHatParts, santaSeason } from './santahat.js';
 import { PROP_SPIN, inkShell } from './herocraft.js';
 import { HOUSE_LIVERY, tintMaterial } from './livery.js';
 import { WHOOP_TRUE_DIMS, MICRO_SCALE } from '../../configs/airframes.js';
@@ -413,6 +414,9 @@ export function buildWhoopCraft(opts = {}) {
     }
     const [bodySec, ductSec, motorSec, postSec, camSec, bladeSec] = model.sections;
     body.geometry = sectionGeometry(bodySec, model.palette);
+    if (santaSeason()) {
+      body.geometry = withSantaHat(body.geometry);
+    }
     if (inkOn) {
       inkShell(body, 0.00020, ink, fog);
     }
@@ -508,6 +512,34 @@ export function buildWhoopCraft(opts = {}) {
     propSpin: PROP_SPIN,
     paint,
   };
+}
+
+/*
+ * The festive hat (santahat.js) merged into the body geometry: no draw call,
+ * about forty triangles, on the top of the body a little behind its middle,
+ * so it is behind the camera. Sized to the body, which is where a 65 mm
+ * whoop's hat has to be small.
+ */
+function withSantaHat(bodyGeo) {
+  bodyGeo.computeBoundingBox();
+  const bb = bodyGeo.boundingBox;
+  const size = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.085;
+  const cx = (bb.min.x + bb.max.x) / 2;
+  const cz = bb.min.z + (bb.max.z - bb.min.z) * 0.62;
+  const list = [bodyGeo];
+  for (const { geo, hex } of santaHatParts(size, cx, bb.max.y - size * 0.1, cz)) {
+    const n = geo.getAttribute('position').count;
+    const c = new THREE.Color(hex);
+    const rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) {
+      rgb[i * 3] = c.r;
+      rgb[i * 3 + 1] = c.g;
+      rgb[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    list.push(geo);
+  }
+  return mergeSections(list);
 }
 
 /* Two geometries of the same attributes as one. */

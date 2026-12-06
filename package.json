@@ -203,6 +203,7 @@
     "trick:sweep": "node scripts/trick-sweep.js",
     "trick:proven": "node scripts/trick-sweep.js --all --write",
     "check:craft": "node scripts/craft-check.js",
+    "check:santahat": "node scripts/santahat-check.js",
     "check:seat": "node scripts/seat-check.js",
     "check:firstflight": "node scripts/firstflight-check.js",
     "check:tuneinvite": "node scripts/tuneinvite-check.js",

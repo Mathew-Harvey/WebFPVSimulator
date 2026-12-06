@@ -62,6 +62,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LIVERIES, liveryIndex } from '../net/avatar.js';
 import { WORLD_SCALE } from './frame.js';
+import { santaHatParts, santaSeason } from './santahat.js';
 
 /* The five inch's own numbers (configs/airframes.js), not the collider's
  * live ones, which follow whatever this pilot is flying. */
@@ -194,6 +195,13 @@ function airframeGeometry(whoop) {
       const duct = cylinder(PROP_R + 0.006, 0.022, 16, sx * MOTOR, ROTOR_Y - 0.004, sz * MOTOR, true);
       add(duct, DARK, false);
       parts.push(flip(paint(duct, DARK)));
+    }
+  }
+  /* The festive hat (santahat.js), merged into the one airframe: no extra
+   * draw, on the canopy, behind the camera box. In season only. */
+  if (santaSeason()) {
+    for (const { geo, hex } of santaHatParts(0.0085, 0, 0.0285, 0.016)) {
+      parts.push(paint(geo, hex));
     }
   }
   const merged = mergeGeometries(parts, false);

@@ -5244,5 +5244,7 @@ export default {
 "13cozil": "Tous les circuits et toutes les cartes que d'autres pilotes ont créés et partagés.",
 "yjdo88": "Ouvre un salon sur un circuit ou une carte créé par un autre pilote.",
 "1hcy6f6": "Aucun pilote n'en a encore partagé sur cette étagère.",
-"ya1k7u": "Dessine ton propre circuit ou ta carte vue d'en haut, puis vole dessus."
+"ya1k7u": "Dessine ton propre circuit ou ta carte vue d'en haut, puis vole dessus.",
+"lvmv9w": "Le mode 3D est activé, donc ceci ne change rien : en 3D, les gaz au clavier restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour qu'ils reviennent au stationnaire, désactive le mode 3D, la première ligne de cet écran.",
+"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D."
 };

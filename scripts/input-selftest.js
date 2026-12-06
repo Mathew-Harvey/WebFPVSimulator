@@ -3121,6 +3121,53 @@ section('in 3D every Gamepad throttle choice flies the same throttle (bug-ccc6de
   }
 }
 
+/*
+ * bug-4643c5dd: in 3D the Keyboard throttle row changes nothing either, and
+ * since that ticket the row's note and How to fly say so (src/ui/ui.js). The
+ * claim pinned to the input: from the middle, where 3D's no thrust is, the
+ * same keys held and let go move the collective the same on Springs back and
+ * on Stays put, and a key let go leaves it where it was, in the air and on
+ * the ground. If Springs back ever starts to spring in 3D, this fails and
+ * the note is wrong.
+ */
+section('in 3D both Keyboard throttle choices fly the same keys (bug-4643c5dd)');
+{
+  const fly = (mode) => {
+    const rig = new Rig(null);
+    const im = rig.im;
+    im.setKeyThrottle(mode);
+    im.set3d(true);
+    const trace = [];
+    const hold = (code, ms) => { im.keys.add(code); rig.run(ms); trace.push(im.channels.throttle); };
+    const release = (code, ms) => { im.keys.delete(code); rig.run(ms); trace.push(im.channels.throttle); };
+    rig.run(200);
+    trace.push(im.channels.throttle);
+    hold('KeyW', 900);
+    const up = im.channels.throttle;
+    im.noteLanded(false);
+    release('KeyW', 1500);
+    const afterUp = im.channels.throttle;
+    hold('KeyS', 1400);
+    release('KeyS', 1000);
+    const afterDown = im.channels.throttle;
+    im.noteLanded(true);
+    rig.run(1000);
+    trace.push(im.channels.throttle);
+    return { trace, up, afterUp, afterDown, landed: im.channels.throttle };
+  };
+  const spring = fly('hover');
+  const put = fly('hold');
+  check('3D rests the keys at the middle, on both choices', spring.trace[0] === 0.5 && put.trace[0] === 0.5,
+    JSON.stringify([spring.trace, put.trace]));
+  check('Springs back and Stays put fly the same throttle through the same keys',
+    spring.trace.length === put.trace.length && spring.trace.every((v, i) => v === put.trace[i]),
+    JSON.stringify([spring.trace, put.trace]));
+  check('W let go in the air leaves it where it was: no spring to hover',
+    spring.up > 0.6 && spring.afterUp === spring.up, `${spring.up} -> ${spring.afterUp}`);
+  check('S let go leaves it under the middle, in reverse, and touching down changes nothing',
+    spring.afterDown < 0.5 && spring.landed === spring.afterDown, `${spring.afterDown} -> ${spring.landed}`);
+}
+
 /* ------------------------------------------------------------------------
  * A radio the browser lists with no axes is named, not dropped in silence.
  * bug-ca2e5b4b, 2026-11-06: "I have a gamepad, a joystick, and a RadioMaster

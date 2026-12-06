@@ -5244,5 +5244,7 @@ export default {
 "13cozil": "Jede Strecke und jede Karte, die andere Piloten gebaut und geteilt haben.",
 "yjdo88": "Eröffne einen Raum auf einer Strecke oder Karte, die ein anderer Pilot gebaut hat.",
 "1hcy6f6": "In diesem Regal hat noch kein Pilot etwas geteilt.",
-"ya1k7u": "Zeichne deine eigene Strecke oder Karte von oben, dann flieg sie."
+"ya1k7u": "Zeichne deine eigene Strecke oder Karte von oben, dann flieg sie.",
+"lvmv9w": "Der 3D-Modus ist an, deshalb ändert das nichts: In 3D bleibt das Gas der Tasten, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit es auf das Schweben zurückfedert, schalte den 3D-Modus aus, die erste Zeile dieses Bildschirms.",
+"17yqo6m": "Gas, im 3D-Modus: Es bleibt, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit er beim Loslassen die Höhe hält, schalte ihn unter Einstellungen, Pilot, 3D-Modus aus."
 };

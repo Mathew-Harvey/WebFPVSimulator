@@ -5244,5 +5244,7 @@ export default {
 "13cozil": "Todas as pistas e mapas que outros pilotos fizeram e compartilharam.",
 "yjdo88": "Abra uma sala numa pista ou mapa que outro piloto fez.",
 "1hcy6f6": "Nenhum piloto compartilhou um nesta prateleira ainda.",
-"ya1k7u": "Desenhe sua própria pista ou mapa visto de cima, depois voe."
+"ya1k7u": "Desenhe sua própria pista ou mapa visto de cima, depois voe.",
+"lvmv9w": "O modo 3D está ligado, então isto não muda nada: no 3D o acelerador das teclas fica onde você deixar, o meio é empuxo zero e a parte de baixo é reverso total. Para voltar ao pairado, desligue o modo 3D, a primeira linha desta tela.",
+"17yqo6m": "Acelerador, no modo 3D: fica onde você deixa, o meio é empuxo zero e a parte de baixo é reverso total. Para manter a altura ao soltar, desligue em Configurações, Piloto, Modo 3D."
 };

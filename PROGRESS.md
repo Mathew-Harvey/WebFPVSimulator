@@ -78114,3 +78114,4 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 - Fix: every room craft part drops its uv before the merge (the material is vertex colour only, nothing reads one), and a failed merge now throws instead of handing a null geometry to the InstancedMesh.
 - Check: `check:santahat` now builds `buildRoomCraft` for both airframes in a page with `?hat=1` and asserts the body has geometry. It fails on 56b1e14 (both airframes) and passes with the fix.
 - Push: on the coordinator's relay of the owner's standing rule for live breakage (push the suspected fix first).
+- Then: `src/fresh.js` did not list `src/render/santahat.js` (`npm run lint:preload` said STALE, so the hat module loaded at its bare address outside the deploy stamp). Regenerated with `node scripts/gen-preload.js`; lint:preload 2 passed. Found by the Steam thread. What went wrong: lint:preload was not in this change's checks, and it should be for any new module.

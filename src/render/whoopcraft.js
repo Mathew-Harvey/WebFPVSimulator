@@ -516,17 +516,17 @@ export function buildWhoopCraft(opts = {}) {
 
 /*
  * The festive hat (santahat.js) merged into the body geometry: no draw call,
- * about forty triangles, on the top of the body a little behind its middle,
- * so it is behind the camera. Sized to the body, which is where a 65 mm
- * whoop's hat has to be small.
+ * a few hundred triangles, on the top of the body a little behind its middle,
+ * so it is behind the camera. Sized to the body.
  */
 function withSantaHat(bodyGeo) {
   bodyGeo.computeBoundingBox();
   const bb = bodyGeo.boundingBox;
-  const size = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.12;
+  const size = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.22;
   const cx = (bb.min.x + bb.max.x) / 2;
-  const cz = bb.min.z + (bb.max.z - bb.min.z) * 0.62;
+  const cz = bb.min.z + (bb.max.z - bb.min.z) * 0.68;
   const list = [bodyGeo];
+  const from = bodyGeo.getAttribute('position').count;
   for (const { geo, hex } of santaHatParts(size, cx, bb.max.y - size * 0.1, cz)) {
     const n = geo.getAttribute('position').count;
     const c = new THREE.Color(hex);
@@ -539,7 +539,10 @@ function withSantaHat(bodyGeo) {
     geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
     list.push(geo);
   }
-  return mergeSections(list);
+  const merged = mergeSections(list);
+  /* Where the hat's vertices start, for scripts/santahat-check.js. */
+  merged.userData.santaHatFrom = from;
+  return merged;
 }
 
 /* Two geometries of the same attributes as one. */

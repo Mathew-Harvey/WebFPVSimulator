@@ -858,11 +858,11 @@ export function buildHeroCraft(opts = {}) {
 
   /*
    * THE FESTIVE HAT (santahat.js): three small parts merged into the vinyl
-   * finish, so no draw call and about forty triangles, on the top plate
+   * finish, so no draw call and a few hundred triangles, on the top plate
    * behind the camera. In season only.
    */
   if (santaSeason()) {
-    for (const { geo, hex } of santaHatParts(0.0165, 0, TOP_Y1, 0.0150)) {
+    for (const { geo, hex } of santaHatParts(0.0300, 0, TOP_Y1, 0.0120)) {
       add('vinyl', geo, hex);
     }
   }

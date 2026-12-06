@@ -2,17 +2,19 @@
  * santahat.js: a small festive hat for every quad, in season.
  *
  * WHAT IT COSTS. Nothing per frame and no draw call. The hat is three tiny
- * parts (a red cone, a white band, a white bobble, about forty triangles in
- * all) that the three craft builders MERGE into a mesh they already draw:
+ * parts (a red cone, a white roll, a white bobble, 280 triangles in all) that the three craft builders MERGE into a mesh they already draw:
  * the five inch's vinyl finish (src/render/herocraft.js), the whoop's body
  * (src/render/whoopcraft.js) and the room craft's one instanced airframe
  * (src/render/roomcraft.js). It is built once when the craft is built.
  *
- * WHERE IT SITS. On top of the stack, behind the camera, leaning back. The
- * FPV lens is at the nose and looks forward and up, so everything the hat
- * is made of is behind the lens plane at every camera angle the shell
- * offers: it never shows in the pilot's picture and cannot block it.
- * scripts/santahat-check.js holds that, the triangle count and the roof.
+ * WHERE IT SITS. On the top plate behind the camera, flopping to the
+ * pilot's right so it clears the antenna at the tail. The FPV lens is at
+ * the nose and looks forward and up, and every part of the hat is more than
+ * 85 degrees off its axis at every tilt the shell offers, so it never shows
+ * in the pilot's picture, even on the widest lens. It stands over the
+ * collider's roof on purpose: it is paint, like the antenna, and
+ * scripts/craft-check.js measures the aircraft with ?hat=0.
+ * scripts/santahat-check.js holds the view, the antenna and the count.
  *
  * WHEN. 1 December to 6 January, by the local date when the craft is built.
  * `?hat=0` or `?hat=1` in the page's address forces it off or on, for a
@@ -56,53 +58,59 @@ export function santaSeason(date = new Date(), search = globalThis.location?.sea
   return from > until ? (md >= from || md <= until) : (md >= from && md <= until);
 }
 
-/* How far the cone curls over, in radians at its tip: a Santa hat's flop. */
-const CURL = 1.9;
+/* How far the cone curls over, in radians at its tip: a Santa hat's flop,
+ * to the pilot's right, so it clears the antenna at the tail and the camera
+ * at the nose. Past a right angle, so the bobble hangs. */
+const CURL = 2.05;
 
 /*
  * The hat's parts, base centred on the origin and flat, y up, front at -z,
  * `size` the base radius in metres: [{ geo, hex }], each a non-indexed
  * geometry of position and normal, moved to (x, y, z). The caller paints
- * and merges them. The cone curls back toward the tail as it rises, so a
- * wide hat stays low (the roof craft-check pins) and still reads as a hat
- * from behind and above. About 0.7 x size tall with the bobble.
+ * and merges them.
+ *
+ * A Santa hat as people draw one: a plush white roll round the foot, a red
+ * cone half again as tall as it is wide that flops over to one side, and a
+ * white bobble hanging off the end. Normals are smooth (made before the
+ * parts are unindexed), so it shades as cloth and not as a faceted cone.
  */
 export function santaHatParts(size, x, y, z) {
   const out = [];
-  const h = size * 1.15;
+  const h = size * 1.5;
   const rise = (t) => (h * Math.sin(CURL * t)) / CURL;
-  const back = (t) => (h * (1 - Math.cos(CURL * t))) / CURL;
+  const side = (t) => (h * (1 - Math.cos(CURL * t))) / CURL;
   const finish = (geo) => {
     geo.deleteAttribute('uv');
     const g = geo.index ? geo.toNonIndexed() : geo;
     g.clearGroups();
+    g.translate(x, y, z);
     return g;
   };
-  /* The cone, open at the bottom, which the plate hides: three bands, each
-   * ring carried along the curl. */
-  const cone = finish(new THREE.CylinderGeometry(size * 0.12, size, h, 8, 3, true));
+  /* The cone, open at the bottom, which the roll and the plate hide. Each
+   * ring is carried along the curl and turned with it, so the cone bends
+   * like cloth instead of shearing. */
+  const cone = new THREE.CylinderGeometry(size * 0.10, size * 0.92, h, 10, 5, true);
   {
     const p = cone.getAttribute('position');
     for (let i = 0; i < p.count; i += 1) {
       const t = p.getY(i) / h + 0.5;
-      p.setXYZ(i, p.getX(i), rise(t), p.getZ(i) + back(t));
+      const a = CURL * t;
+      const rx = p.getX(i);
+      p.setXYZ(i, side(t) + rx * Math.cos(a), rise(t) - rx * Math.sin(a), p.getZ(i));
     }
     cone.computeVertexNormals();
-    cone.translate(x, y, z);
   }
-  out.push({ geo: cone, hex: SANTA_RED });
-  /* The band round its foot, flat on the plate, a little proud of the cone. */
-  const bandH = size * 0.26;
-  const band = finish(new THREE.CylinderGeometry(size * 1.08, size * 1.08, bandH, 8, 1, true));
-  band.translate(x, y + bandH / 2, z);
-  out.push({ geo: band, hex: SANTA_WHITE });
-  /* The bobble at the curled tip, a little further along it. */
-  const bob = finish(new THREE.IcosahedronGeometry(size * 0.22, 0));
-  bob.translate(
-    x,
-    y + rise(1) + size * 0.08 * Math.cos(CURL),
-    z + back(1) + size * 0.08 * Math.sin(CURL),
-  );
-  out.push({ geo: bob, hex: SANTA_WHITE });
+  out.push({ geo: finish(cone), hex: SANTA_RED });
+  /* The roll round its foot: a fat ring sat on the plate. */
+  const tube = size * 0.2;
+  const roll = new THREE.TorusGeometry(size * 0.92, tube, 5, 10);
+  roll.rotateX(Math.PI / 2);
+  roll.translate(0, tube * 0.9, 0);
+  out.push({ geo: finish(roll), hex: SANTA_WHITE });
+  /* The bobble, hung off the end of the flop. */
+  const r = size * 0.26;
+  const bob = new THREE.IcosahedronGeometry(r, 1);
+  bob.translate(side(1) + r * 0.6 * Math.sin(CURL), rise(1) + r * 0.6 * Math.cos(CURL), 0);
+  out.push({ geo: finish(bob), hex: SANTA_WHITE });
   return out;
 }

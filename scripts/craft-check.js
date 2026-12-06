@@ -188,6 +188,10 @@ async function measure(airframeId) {
     root,
     width: 960,
     height: 540,
+    /* Without the festive hat (src/render/santahat.js). It is paint, as the
+     * antenna is, and stands over the roof on purpose; measured, it would
+     * make this check pass or fail by the date. */
+    url: '/index.html?hat=0',
     seed: [`try {
       const k = ${JSON.stringify(SETTINGS_KEY)};
       const s = JSON.parse(localStorage.getItem(k) || '{}');

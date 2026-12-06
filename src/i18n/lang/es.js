@@ -5246,5 +5246,8 @@ export default {
 "1hcy6f6": "Ningún piloto ha compartido uno en este estante todavía.",
 "ya1k7u": "Dibuja tu propio circuito o mapa desde arriba, y luego vuélalo.",
 "lvmv9w": "El modo 3D está activado, así que esto no cambia nada: en 3D el acelerador de las teclas se queda donde lo dejas, el centro es empuje cero y la parte baja es reversa total. Para que vuelva al estacionario, desactiva el modo 3D, la primera fila de esta pantalla.",
-"17yqo6m": "Acelerador, en modo 3D: se queda donde lo dejas, el centro es empuje cero y la parte baja es reversa total. Para que mantenga la altura al soltar, desactívalo en Configuración, Piloto, Modo 3D."
+"17yqo6m": "Acelerador, en modo 3D: se queda donde lo dejas, el centro es empuje cero y la parte baja es reversa total. Para que mantenga la altura al soltar, desactívalo en Configuración, Piloto, Modo 3D.",
+"xkhy8u": "Clava un Powerloop y un Split-S",
+"un999q": "En cualquier orden. Powerloop: primero por debajo, luego arriba y por encima. Split-S: por encima, medio roll, tira hasta completar.",
+"8qnaq8": "Un Split-S sobre la valla o la pasarela. Los dos trucos pueden ir en cualquier orden."
 };

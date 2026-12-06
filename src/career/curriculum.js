@@ -1533,14 +1533,29 @@ export const CHAPTERS = [
            * 2026-11-27. */
           steps: [
             'A Powerloop round the footbridge or the billboard: under it, up and over.',
-            'A Split-S over the billboard or the footbridge.',
+            'A Split-S over the billboard or the footbridge. The two tricks can come in either order.',
             'Then line up from far out and fly the container tunnel.',
           ],
           sticks: [{ stick: 'pitch', dir: 'back' }, { stick: 'roll', dir: 'tap' }, { stick: 'throttle', dir: 'hold' }],
         },
+        /*
+         * ONE OBJECTIVE FOR BOTH TRICKS, met in either order. They were two
+         * objectives until 2026-12-06, and objectives are judged one at a
+         * time, so a Split-S flown before the Powerloop went to the
+         * Powerloop's objective, was told "not that one" and was thrown
+         * away. Nothing on the briefing said the order mattered, and a
+         * beginner who had needed many tries for each in 9-2 and 9-3 could
+         * land both in this run and still not pass it (a pilot's report,
+         * pasted by the owner on 2026-12-06). The trick judge already takes
+         * its needs in any order, as 10-1's flip and roll do.
+         */
         objectives: [
-          { kind: 'trick', text: 'Land a Powerloop', need: [{ names: ['Powerloop', 'Inverted 360 Powerloop'] }], hint: 'Under it first, then up and over.' },
-          { kind: 'trick', text: 'Land a Split-S', need: [{ names: ['Split-S'] }], hint: 'Over it, half roll, pull through.' },
+          {
+            kind: 'trick',
+            text: 'Land a Powerloop and a Split-S',
+            need: [{ names: ['Powerloop', 'Inverted 360 Powerloop'] }, { names: ['Split-S'] }],
+            hint: 'Either order. Powerloop: under it, then up and over. Split-S: over it, half roll, pull through.',
+          },
           { kind: 'gap', text: 'The container tunnel', names: ['CONTAINER TUNNEL'], hint: 'Line up from well back.' },
         ],
         medals: { gold: 45000, silver: 80000 },

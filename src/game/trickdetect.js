@@ -296,6 +296,14 @@ const PATH_MIN_RADIUS = 0.45;
 const PATH_REVERSE_TURNS = 0.08;
 /* A lap cannot run forever: past this it is drift, not a trick. */
 const PATH_MAX_MS = 20000;
+
+/*
+ * The slowest the path may move across a lap's axis and still have a
+ * direction worth turning, in metres per second. A stalled float at the top
+ * of a loop drifts a few centimetres a second, which is noise and not a
+ * heading. See THE PATH'S OWN TURN in stepOneLap.
+ */
+const TURN_SPEED_MIN = 0.5;
 /*
  * Whether the lap's axis lies clearly enough along ONE body axis for the
  * loop's own turn to be attributed to it.
@@ -1794,6 +1802,14 @@ class PathRun {
      */
     this.windProj = [0, 0, 0];
     /*
+     * The flight path's direction across the axis on the last step, and
+     * whether there is one. See THE PATH'S OWN TURN in stepOneLap.
+     */
+    this.tvx = 0;
+    this.tvy = 0;
+    this.tvz = 0;
+    this.haveTv = false;
+    /*
      * The same alignments as MAGNITUDES, which is what decides ownership.
      * Averaging the signed components cannot tell a craft rolling about its
      * nose from one yawing through the lap: both average towards nothing.
@@ -1803,6 +1819,10 @@ class PathRun {
      */
     this.magRoll = 0;
     this.magPerp = 0;
+    /* The same per sample, for the wing and the up axis apart. See PITCH
+     * OR YAW in debankLap. */
+    this.magPitch = 0;
+    this.magYaw = 0;
     this.alignN = 0;
     /*
      * The last millisecond this run was winding at all, as against lastMs
@@ -1901,6 +1921,7 @@ class PathRun {
     this.obstacle = null;
     this.offMs = 0;
     this.have = false;
+    this.haveTv = false;
     this.rate = 0;
     this.dirSign = 0;
     this.clearHistory();
@@ -3285,6 +3306,7 @@ export class TrickDetector {
        * open but stop counting, so a loop that clips the rail is still one
        * loop rather than two halves. */
       run.have = false;
+      run.haveTv = false;
       return;
     }
     if (!run.have) {
@@ -3292,6 +3314,7 @@ export class TrickDetector {
       run.py = cy;
       run.pz = cz;
       run.have = true;
+      run.haveTv = false;
       return;
     }
 
@@ -3305,10 +3328,64 @@ export class TrickDetector {
     const signed = crx * ob.dx + cry * ob.dy + crz * ob.dz;
     const prevLen = Math.sqrt(run.px * run.px + run.py * run.py + run.pz * run.pz);
     const nowLen = Math.sqrt(len2);
+    run.px0 = run.px;
+    run.py0 = run.py;
+    run.pz0 = run.pz;
     run.px = cx;
     run.py = cy;
     run.pz = cz;
     const dTurns = signed / (prevLen * nowLen * TURN);
+    /*
+     * THE PATH'S OWN TURN, which is not the same number as the winding.
+     *
+     * The winding is how far the craft's POSITION went round the axis. A
+     * straight line past a bar winds too: flown under the footbridge from
+     * six metres out to six metres past, the craft sweeps most of half a
+     * turn about the deck while flying dead level, and the lap's gate opens
+     * early enough on the run in (PATH_RATE_ON) to count that. A craft does
+     * not rotate to fly a straight line, so the body never turned through
+     * it, but the residual below took it off the body's pitch as if it had.
+     * A clean Powerloop flown big and slow, the way a beginner flies one,
+     * wound 1.32 turns, had 1.32 taken off a body pitch of 1.0, and came out
+     * at 0.66: a 1/2 Flip. Measured in Hibari Yard round the footbridge,
+     * PROGRESS.md 2026-12-06.
+     *
+     * What the craft's attitude follows is the direction of the PATH: a
+     * craft holding a loop points its thrust at the middle, so it turns as
+     * far as its velocity turns, and a straight line turns it by nothing.
+     * This is the change of direction of the velocity across the axis, the
+     * difference of the radius vectors already measured, so it costs a
+     * cross product and two square roots a step and asks nothing new of the
+     * caller. Below TURN_SPEED_MIN the direction means nothing (the top of a
+     * stalled float) and the step is skipped, keeping the last direction.
+     * The small angle form is the winding's own: a step is a millisecond.
+     */
+    let dHead = 0;
+    {
+      const vx = (cx - run.px0) / dt;
+      const vy = (cy - run.py0) / dt;
+      const vz = (cz - run.pz0) / dt;
+      const v2 = vx * vx + vy * vy + vz * vz;
+      if (v2 >= TURN_SPEED_MIN * TURN_SPEED_MIN * m * m) {
+        if (run.haveTv) {
+          const tx = run.tvy * vz - run.tvz * vy;
+          const ty = run.tvz * vx - run.tvx * vz;
+          const tz = run.tvx * vy - run.tvy * vx;
+          const s2 = tx * ob.dx + ty * ob.dy + tz * ob.dz;
+          const tl = Math.sqrt(run.tvx * run.tvx + run.tvy * run.tvy + run.tvz * run.tvz);
+          dHead = s2 / (tl * Math.sqrt(v2) * TURN);
+          /* Small angle or nothing: a step that turned the path by more than
+           * a fifth of a turn is a reset or a teleport, not flight. */
+          if (dHead > 0.2 || dHead < -0.2) {
+            dHead = 0;
+          }
+        }
+        run.tvx = vx;
+        run.tvy = vy;
+        run.tvz = vz;
+        run.haveTv = true;
+      }
+    }
     /*
      * A first order low pass on the winding rate. The raw per millisecond
      * angle is tiny and noisy; what decides whether a run opens is the
@@ -3363,9 +3440,9 @@ export class TrickDetector {
          * the sweep builds its attitudes out of the same position maths the
          * winding uses, so both were wrong the same way and cancelled.
          */
-        run.windProj[AXIS_ROLL] += dTurns * ar;
-        run.windProj[AXIS_PITCH] += dTurns * ap;
-        run.windProj[AXIS_YAW] += dTurns * ay;
+        run.windProj[AXIS_ROLL] += dHead * ar;
+        run.windProj[AXIS_PITCH] += dHead * ap;
+        run.windProj[AXIS_YAW] += dHead * ay;
       }
       if (run.open && circling) {
         run.alignSum[AXIS_ROLL] += ar;
@@ -3373,6 +3450,8 @@ export class TrickDetector {
         run.alignSum[AXIS_YAW] += ay;
         run.magRoll += ar < 0 ? -ar : ar;
         run.magPerp += Math.sqrt(ap * ap + ay * ay);
+        run.magPitch += ap < 0 ? -ap : ap;
+        run.magYaw += ay < 0 ? -ay : ay;
         run.alignN += 1;
       }
     }
@@ -3445,6 +3524,8 @@ export class TrickDetector {
         run.alignSum[2] = 0;
         run.magRoll = 0;
         run.magPerp = 0;
+        run.magPitch = 0;
+        run.magYaw = 0;
         run.alignN = 0;
         run.invSamples = 0;
         run.trackSamples = 0;
@@ -3878,7 +3959,19 @@ export class TrickDetector {
        * on pitch at 0.64 against a yaw of 0, and the comparison picks pitch
        * for it just as the old shortcut did.
        */
-      best = Math.abs(align[AXIS_PITCH]) >= Math.abs(align[AXIS_YAW])
+      /*
+       * By MAGNITUDE, sample by sample, as the roll question above is, and
+       * not by the signed mean. A half roll inside the lap turns the wing
+       * over, so the rail lies along +wing before it and -wing after it and
+       * the signed mean of the pitch alignment cancels to nothing while the
+       * rail never left the wing. A Split-S flown slowly, the roll taking
+       * most of the lap, read pitch 0.08 against a yaw of 0.19, had its
+       * half loop put on yaw, and was named a Split Yaw: a 300 point trick
+       * for a 100 point one (PROGRESS.md 2026-12-06). A yaw that really
+       * sweeps the rail onto the up axis, a Cinnamon Roll, keeps that axis
+       * on the up axis in magnitude too, so it still lands on yaw.
+       */
+      best = run.magPitch >= run.magYaw
         ? AXIS_PITCH
         : AXIS_YAW;
       owned = perp;
@@ -3928,7 +4021,14 @@ export class TrickDetector {
     /* The winning axis carries the turn, so its own sign carries it too:
      * the bar special case that used to reach across to yaw here is gone,
      * because best already IS yaw whenever yaw is the larger half. */
-    const signOf = align[best];
+    /*
+     * The turn goes back the way it was taken off: the sign of what the
+     * per sample subtraction removed from this axis, which follows the wing
+     * through a roll where the mean alignment cannot. The mean is the
+     * fallback for a lap that removed nothing from it.
+     */
+    const took = conv * run.windProj[best];
+    const signOf = took !== 0 ? took * (measured < 0 ? -1 : 1) : align[best];
     out[best] += spin * (signOf < 0 ? -1 : 1);
     return out;
   }

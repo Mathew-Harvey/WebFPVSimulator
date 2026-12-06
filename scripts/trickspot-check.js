@@ -253,9 +253,9 @@ const barsNear = (p, r) => field.items.filter((o) => o.kind === OB_BAR && Math.h
  * loop's bottom, once round, and out level at the loop's speed, deck-check's
  * flight with the axis free. The craft runs along `go` at the bottom.
  */
-async function flyOnce(centre, go, { r = 3.4, secs = 2.9 } = {}) {
+async function flyOnce(centre, go, { r = 3.4, secs = 2.9, oy = 0 } = {}) {
   const e2 = mul(go, -1);
-  const lap = circlePath(centre, V(0, -1, 0), e2, r, secs, 0, -1);
+  const lap = circlePath(add(centre, V(0, oy, 0)), V(0, -1, 0), e2, r, secs, 0, -1);
   const p0 = lap(0);
   const v0 = len(p0.v);
   const start = sub(p0.p, mul(norm(p0.v), 12));
@@ -334,6 +334,79 @@ const counted = new Set();
     check('and a wider one', clean(wide, 'Powerloop'), said(wide));
     if (clean(one, 'Powerloop') && clean(wide, 'Powerloop')) {
       counted.add('billboard');
+    }
+  }
+}
+
+/*
+ * THE BEGINNER'S POWERLOOP, which is bigger and slower than the rig's. A
+ * pilot's report pasted by the owner on 2026-12-06: lessons 9-2 and 9-3
+ * passed only after many tries of "more or less clean" loops, and 10-3 never.
+ * Flown round the footbridge, a clean loop with the deck inside it, no
+ * contact, a whole turn of pitch, read 1/2 Flip when it was big (4.5 m), slow
+ * (3.5 s a turn) or centred low under the deck. The lap was counted every
+ * time; what failed was the pitch the lap carried, because the residual took
+ * the winding of the straight run in and out off the body's own turn. See
+ * THE PATH'S OWN TURN in src/game/trickdetect.js.
+ *
+ * And the other side, so forgiving is not lying: a loop so slow that the
+ * craft floats over the top upright never flipped, and names no Powerloop.
+ */
+{
+  const deck = barsNear(plan(elementOf('bridge')), 2).filter((o) => o.wide > 0)[0];
+  if (deck) {
+    const c = V(deck.cx, deck.cy, deck.cz);
+    const go = across(deck);
+    const big = await fly(c, go, { r: 4.5, secs: 3.34 });
+    const slow = await fly(c, go, { secs: 3.5 });
+    const low = await fly(c, go, { oy: -1.5 });
+    check('a beginner\'s big loop round the footbridge is a Powerloop', big.same && /^Powerloop$/.test(big.names) && big.contacts === 0, said(big));
+    check('and a slow one', slow.same && slow.names === 'Powerloop' && slow.contacts === 0, said(slow));
+    check('and one centred low, the deck near its top', low.same && low.names === 'Powerloop' && low.contacts === 0, said(low));
+    const float = await fly(c, go, { secs: 5 });
+    check('a loop so slow it floats over the top upright, never flipping, is not a Powerloop',
+      float.same && !/Powerloop/.test(float.names), said(float));
+  }
+}
+
+/*
+ * THE BEGINNER'S SPLIT-S, flown on the sticks the way the lesson says: in
+ * over the footbridge with height, a half roll, then pull through and out
+ * under the deck. Slow, so the roll takes most of the half lap: the rail then
+ * sits on +wing before the roll and -wing after it, the signed mean of the
+ * pitch alignment cancelled, the half loop was put on yaw, and a 100 point
+ * Split-S was paid as a 300 point Split Yaw, or named nothing. See PITCH OR
+ * YAW in src/game/trickdetect.js.
+ */
+async function splitOnce(deck, { v, s, h = 4.2, x0 = 2.5 }) {
+  const go = across(deck);
+  const top = V(deck.cx, deck.cy, deck.cz);
+  const mid = add(top, add(mul(go, x0 - v * 0.62), V(0, h, 0)));
+  const start = sub(mid, mul(go, 12));
+  const head = Math.atan2(go.x, go.z);
+  const rig = await makeRig({
+    wasmBytes, diffText, colliders: world.colliders, field: world.field, spawn: V(start.x, 0, start.z), spawnYaw: Math.PI, groundY: 0,
+  });
+  rig.hold(200, 0, 0, 0, 0.5);
+  rig.settle(start, head, 2.0);
+  rig.fly(rampPath(start, mid, (12 * 1.9) / v, v), { heading: head });
+  const TURN = Math.PI * 2;
+  rig.stickUntil([0.85, 0, 0, 0.52], 1500, (cr, i, a) => Math.abs(a.p) >= TURN * 0.46);
+  rig.stickUntil([-0.3, 0, 0, 0.55], 180, (cr) => Math.abs(cr.rates.p) < 2.4);
+  rig.stickUntil([0, -s, 0, 0.45], 2500, (cr, i, a) => a.q >= TURN * 0.44);
+  rig.stickUntil([0, 0.22, 0, 0.6], 340, (cr) => Math.abs(cr.rates.q) < 2.4);
+  rig.hold(1500, 0, 0, 0, 0.55);
+  return { names: rig.done(900).map((t) => t.name).join(' + '), contacts: rig.stats.contacts };
+}
+{
+  const deck = barsNear(plan(elementOf('bridge')), 2).filter((o) => o.wide > 0)[0];
+  if (deck) {
+    for (const o of [{ v: 7, s: 0.2 }, { v: 7, s: 0.42 }, { v: 9, s: 0.2 }]) {
+      const a = await splitOnce(deck, o);
+      const b = await splitOnce(deck, o);
+      const got = { ...a, same: a.names === b.names && a.contacts === b.contacts };
+      check(`a slow Split-S over the footbridge, ${o.v} m/s in, pulled at ${o.s} stick, is a Split-S`,
+        got.same && got.names === 'Split-S' && got.contacts === 0, said(got));
     }
   }
 }

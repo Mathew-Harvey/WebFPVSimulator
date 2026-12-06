@@ -5246,5 +5246,8 @@ export default {
 "1hcy6f6": "Aucun pilote n'en a encore partagé sur cette étagère.",
 "ya1k7u": "Dessine ton propre circuit ou ta carte vue d'en haut, puis vole dessus.",
 "lvmv9w": "Le mode 3D est activé, donc ceci ne change rien : en 3D, les gaz au clavier restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour qu'ils reviennent au stationnaire, désactive le mode 3D, la première ligne de cet écran.",
-"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D."
+"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D.",
+"xkhy8u": "Pose un Powerloop et un Split-S",
+"un999q": "Dans n'importe quel ordre. Powerloop : dessous d'abord, puis monte et passe par-dessus. Split-S : au-dessus, demi-roll, tire jusqu'au bout.",
+"8qnaq8": "Un Split-S au-dessus du panneau ou de la passerelle. Les deux figures peuvent venir dans n'importe quel ordre."
 };

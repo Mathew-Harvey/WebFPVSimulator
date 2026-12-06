@@ -594,6 +594,23 @@ export const MAPS = [
     load: () => import('./arctic/index.js'),
   },
   /*
+   * NORTH POLE WORKSHOP, on the owner's ask of 6 December 2026: a toy hall
+   * to fly with a whoop, open snow round it for the five inch, and the
+   * balloon chase as Santa's sleigh. MOCK UP for the owner's approval
+   * (src/maps/northpole/). The hall is built at the whoop's scale inside a
+   * life size map, as Bardwell's yard track is, so a whoop flies it at
+   * room scale (`whoopYard`).
+   */
+  {
+    id: 'northpole',
+    name: 'North Pole Workshop',
+    mode: 'freestyle',
+    note: "Santa's village at dusk. Drop down the chimney into the toy hall, thread the belts, the train tunnel and the mail tube on a whoop, then chase the sleigh over the snow on a five inch.",
+    buildMs: MAP_BUILD_MS.northpole,
+    whoopYard: true,
+    load: () => import('./northpole/index.js'),
+  },
+  /*
    * TSUKIMI DANCHI, on the owner's ask of 31 October 2026 (a city bando,
    * "we want the maps to feel like manga comic like the town"): an
    * abandoned 1970s housing estate in the middle of the town's kind of
@@ -744,6 +761,8 @@ export const HAIKYO_DOC_ID = 'trk-4a1c7d0e';
 
 /* Hyoura Island's (src/maps/arctic/yard.js), the same way. */
 export const ARCTIC_DOC_ID = 'trk-a7c71c00';
+/* The North Pole Workshop's (src/maps/northpole/yard.js), the same way. */
+export const NORTHPOLE_DOC_ID = 'trk-40e1e2ab';
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

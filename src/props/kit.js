@@ -292,7 +292,7 @@ export function propMaterial(name, look = null) {
   if (!s) {
     throw new Error(`props: no material named ${name}`);
   }
-  const dim = Boolean(look && look.flats && (s.f !== undefined || s.net) && !LIGHTS.has(name));
+  const dim = Boolean(look && look.flats && (s.f !== undefined || s.net) && !LIGHTS.has(name) && !s.light);
   const key = dim ? `${look.key}:${name}` : name;
   let m = MATS.get(key);
   if (m) {

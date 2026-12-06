@@ -117,6 +117,141 @@ function propGeometry() {
   return g;
 }
 
+/*
+ * THE SANTA CHASE'S SKIN (the North Pole Workshop, the owner's ask of
+ * 2026-12-06): the same game drawn as Santa's sleigh behind six reindeer,
+ * and presents for balloons. The same three draw calls: the sleigh and
+ * Santa are the plane's mesh, the team is the propeller's (it bobs at a
+ * gallop where the propeller spun), and a present is the balloons'
+ * instance. A map asks for it with `chaseSkin: 'sleigh'`.
+ *
+ * Nose along local +Z as the plane's. The sleigh sits behind the game's
+ * point and the team runs out ahead of it, about thirteen metres nose to
+ * tail, so the whole of it reads from a hundred metres away.
+ */
+const RED = 0xd23c3a;
+const GOLDTRIM = 0xe8b83c;
+const SACK = 0xa8865a;
+const FUR = 0xfbf9f4;
+const SKIN = 0xf2c4a0;
+const BLACK = 0x2c2a33;
+const DEER = 0x8a5a3a;
+const DEER_PALE = 0xe8d6b8;
+const ANTLER = 0xe0cfae;
+
+function finish(pos, nor, col) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+
+function sleighGeometry() {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  /* The body: a tub, its high curled back and a lower front. */
+  box(pos, nor, col, 0, 0.55, -2.2, 1.7, 0.9, 2.6, RED);
+  box(pos, nor, col, 0, 1.3, -3.35, 1.7, 1.2, 0.35, RED);
+  box(pos, nor, col, 0, 1.95, -3.25, 1.75, 0.18, 0.5, GOLDTRIM);
+  box(pos, nor, col, 0, 0.95, -0.95, 1.7, 0.35, 0.3, RED);
+  box(pos, nor, col, 0, 1.12, -0.95, 1.75, 0.08, 0.36, GOLDTRIM);
+  box(pos, nor, col, 0.88, 0.55, -2.2, 0.06, 0.2, 2.6, GOLDTRIM);
+  box(pos, nor, col, -0.88, 0.55, -2.2, 0.06, 0.2, 2.6, GOLDTRIM);
+  /* The runners, curling up at the front. */
+  for (const x of [0.7, -0.7]) {
+    box(pos, nor, col, x, -0.15, -2.1, 0.1, 0.1, 3.4, GOLDTRIM);
+    box(pos, nor, col, x, 0.15, -0.35, 0.1, 0.6, 0.1, GOLDTRIM);
+    box(pos, nor, col, x, 0.42, -0.5, 0.1, 0.1, 0.35, GOLDTRIM);
+    box(pos, nor, col, x, 0.2, -1.4, 0.08, 0.5, 0.08, GOLDTRIM);
+    box(pos, nor, col, x, 0.2, -2.9, 0.08, 0.5, 0.08, GOLDTRIM);
+  }
+  /* The sack behind Santa, bulging, a present on top. */
+  box(pos, nor, col, 0, 1.45, -2.85, 1.2, 1.1, 0.9, SACK);
+  box(pos, nor, col, 0, 2.1, -2.8, 0.8, 0.35, 0.7, SACK);
+  box(pos, nor, col, 0.25, 2.35, -2.75, 0.4, 0.35, 0.4, 0x2f8a5a);
+  /* Santa: coat, belt, beard, face, hat with its bobble, arms to the reins. */
+  box(pos, nor, col, 0, 1.45, -1.9, 0.95, 1.0, 0.75, RED);
+  box(pos, nor, col, 0, 1.2, -1.9, 1.0, 0.16, 0.8, BLACK);
+  box(pos, nor, col, 0, 1.2, -1.49, 0.22, 0.18, 0.04, GOLDTRIM);
+  box(pos, nor, col, 0, 2.05, -1.88, 0.6, 0.38, 0.55, SKIN);
+  box(pos, nor, col, 0, 1.82, -1.6, 0.62, 0.5, 0.18, FUR);
+  box(pos, nor, col, 0, 2.3, -1.88, 0.66, 0.12, 0.6, FUR);
+  box(pos, nor, col, 0, 2.5, -1.95, 0.5, 0.32, 0.48, RED);
+  box(pos, nor, col, 0, 2.65, -2.25, 0.2, 0.2, 0.2, FUR);
+  box(pos, nor, col, 0.55, 1.55, -1.45, 0.22, 0.22, 0.7, RED);
+  box(pos, nor, col, -0.55, 1.55, -1.45, 0.22, 0.22, 0.7, RED);
+  /* The shafts from the sleigh to the team. */
+  box(pos, nor, col, 0.45, 0.75, 0.2, 0.08, 0.08, 2.0, GOLDTRIM);
+  box(pos, nor, col, -0.45, 0.75, 0.2, 0.08, 0.08, 2.0, GOLDTRIM);
+  return finish(pos, nor, col);
+}
+
+/* One reindeer in the flying stretch, nose +Z, at (x, y, z). */
+function reindeer(pos, nor, col, x, y, z) {
+  box(pos, nor, col, x, y, z, 0.5, 0.55, 1.4, DEER);
+  box(pos, nor, col, x, y - 0.18, z + 0.05, 0.42, 0.22, 1.1, DEER_PALE);
+  box(pos, nor, col, x, y + 0.35, z + 0.75, 0.32, 0.5, 0.32, DEER);
+  box(pos, nor, col, x, y + 0.62, z + 1.0, 0.3, 0.28, 0.5, DEER);
+  box(pos, nor, col, x, y + 0.6, z + 1.28, 0.16, 0.14, 0.12, BLACK);
+  box(pos, nor, col, x, y + 0.2, z - 0.7, 0.14, 0.18, 0.14, DEER_PALE);
+  /* Front legs tucked forward, back legs stretched out behind. */
+  box(pos, nor, col, x + 0.16, y - 0.4, z + 0.75, 0.11, 0.11, 0.55, DEER);
+  box(pos, nor, col, x - 0.16, y - 0.4, z + 0.75, 0.11, 0.11, 0.55, DEER);
+  box(pos, nor, col, x + 0.16, y - 0.3, z - 0.95, 0.11, 0.11, 0.7, DEER);
+  box(pos, nor, col, x - 0.16, y - 0.3, z - 0.95, 0.11, 0.11, 0.7, DEER);
+  /* Antlers: two tines a side. */
+  for (const s of [1, -1]) {
+    box(pos, nor, col, x + s * 0.16, y + 0.95, z + 0.85, 0.06, 0.4, 0.06, ANTLER);
+    box(pos, nor, col, x + s * 0.28, y + 1.15, z + 0.85, 0.3, 0.06, 0.06, ANTLER);
+    box(pos, nor, col, x + s * 0.38, y + 1.3, z + 0.9, 0.06, 0.3, 0.06, ANTLER);
+    box(pos, nor, col, x + s * 0.2, y + 1.2, z + 1.0, 0.06, 0.06, 0.25, ANTLER);
+  }
+  /* A red harness band with a gold bell. */
+  box(pos, nor, col, x, y + 0.05, z + 0.4, 0.54, 0.6, 0.12, RED);
+  box(pos, nor, col, x, y - 0.25, z + 0.55, 0.14, 0.14, 0.14, GOLDTRIM);
+}
+
+/* The team, three pairs on a harness line, as the second mesh. Its
+ * origin is the sleigh's, so it bobs about the same point. */
+function teamGeometry() {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  for (let k = 0; k < 3; k += 1) {
+    const z = 2.3 + k * 2.4;
+    reindeer(pos, nor, col, 0.62, 1.1 + k * 0.1, z);
+    reindeer(pos, nor, col, -0.62, 1.1 + k * 0.1, z);
+  }
+  /* The harness lines, gold, from the shafts out to the lead pair. */
+  box(pos, nor, col, 0.62, 1.05, 4.6, 0.05, 0.05, 6.0, GOLDTRIM);
+  box(pos, nor, col, -0.62, 1.05, 4.6, 0.05, 0.05, 6.0, GOLDTRIM);
+  return finish(pos, nor, col);
+}
+
+/*
+ * A present, the balloon's instance: a box with its ribbon both ways and a
+ * bow. Its size is the balloon's (a radius one cube, scaled by the balloon's
+ * own scale), and it takes the balloon's colour per instance; the ribbon is
+ * the same colour taken darker by its vertex colour, as the cel shading
+ * would darken it, so one instanced draw still carries it.
+ */
+function presentGeometry() {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const paper = 0xffffff;
+  const band = 0x5a5a5a;
+  box(pos, nor, col, 0, 0, 0, 1.6, 1.4, 1.6, paper);
+  box(pos, nor, col, 0, 0, 0, 0.3, 1.44, 1.64, band);
+  box(pos, nor, col, 0, 0, 0, 1.64, 1.44, 0.3, band);
+  box(pos, nor, col, 0.25, 0.85, 0, 0.45, 0.3, 0.25, band);
+  box(pos, nor, col, -0.25, 0.85, 0, 0.45, 0.3, 0.25, band);
+  return finish(pos, nor, col);
+}
+
 /* A tiny LCG for the shards' spread: render only, so it needs no more. */
 let shardSeed = 1;
 function rnd() {
@@ -140,7 +275,8 @@ export class BalloonView {
     this.group.add(this.plane, this.prop);
 
     this.balloonMat = celMaterial({ color: 0xffffff, spec: 0.6, specWidth: 0.04, rim: 0.4 });
-    this.balloons = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), this.balloonMat, INSTANCES);
+    this.balloonGeo = new THREE.SphereGeometry(1, 10, 8);
+    this.balloons = new THREE.InstancedMesh(this.balloonGeo, this.balloonMat, INSTANCES);
     this.balloons.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.balloons.frustumCulled = false;
     this.balloons.castShadow = false;
@@ -168,6 +304,36 @@ export class BalloonView {
     this.tmpC = new THREE.Color();
     this.propAngle = 0;
     this.scene = null;
+    this.skin = 'plane';
+    this.planeGeo = this.plane.geometry;
+    this.propGeo = this.prop.geometry;
+    this.sleighGeo = null;
+  }
+
+  /*
+   * Which skin is drawn: 'plane' (the balloon chase) or 'sleigh' (the
+   * Santa chase). Between rounds, from the map; geometry is built the
+   * first time a skin is asked for and kept, nothing on a frame.
+   */
+  setSkin(skin) {
+    const want = skin === 'sleigh' ? 'sleigh' : 'plane';
+    if (want === this.skin) {
+      return;
+    }
+    if (want === 'sleigh' && !this.sleighGeo) {
+      this.sleighGeo = { body: sleighGeometry(), team: teamGeometry(), gift: presentGeometry() };
+      this.teamMat = celMaterial({ color: 0xffffff });
+      this.teamMat.vertexColors = true;
+      this.giftMat = celMaterial({ color: 0xffffff, spec: 0.25, specWidth: 0.03 });
+      this.giftMat.vertexColors = true;
+    }
+    const sl = want === 'sleigh';
+    this.plane.geometry = sl ? this.sleighGeo.body : this.planeGeo;
+    this.prop.geometry = sl ? this.sleighGeo.team : this.propGeo;
+    this.prop.material = sl ? this.teamMat : this.propMat;
+    this.balloons.geometry = sl ? this.sleighGeo.gift : this.balloonGeo;
+    this.balloons.material = sl ? this.giftMat : this.balloonMat;
+    this.skin = want;
   }
 
   /* Into a map's scene, with the programs linked before anything flies. */
@@ -189,9 +355,16 @@ export class BalloonView {
 
   dispose() {
     this.detach();
-    this.plane.geometry.dispose();
-    this.prop.geometry.dispose();
-    this.balloons.geometry.dispose();
+    this.planeGeo.dispose();
+    this.propGeo.dispose();
+    this.balloonGeo.dispose();
+    if (this.sleighGeo) {
+      this.sleighGeo.body.dispose();
+      this.sleighGeo.team.dispose();
+      this.sleighGeo.gift.dispose();
+      this.teamMat.dispose();
+      this.giftMat.dispose();
+    }
     this.balloons.dispose();
     this.planeMat.dispose();
     this.propMat.dispose();
@@ -275,13 +448,23 @@ export class BalloonView {
     /* The blade's long axis is local Y: spin it about local Z, then into
      * the plane's own basis. */
     this.m.makeBasis(this.left, this.up, this.fwd);
-    this.q.setFromAxisAngle(this.s.set(0, 0, 1), this.propAngle);
-    this.prop.matrix.makeRotationFromQuaternion(this.q).premultiply(this.m);
-    this.prop.matrix.setPosition(
-      px + this.fwd.x * 2.55,
-      py + this.fwd.y * 2.55,
-      pz + this.fwd.z * 2.55,
-    );
+    if (this.skin === 'sleigh') {
+      /* The team bobs at a gallop and rocks nose to tail: the propeller's
+       * clock, a rise of a hand's width, a few degrees of pitch. */
+      const ph = this.propAngle * 0.16;
+      const bob = 0.14 * Math.sin(ph);
+      this.q.setFromAxisAngle(this.s.set(1, 0, 0), 0.05 * Math.cos(ph));
+      this.prop.matrix.makeRotationFromQuaternion(this.q).premultiply(this.m);
+      this.prop.matrix.setPosition(px + this.up.x * bob, py + this.up.y * bob, pz + this.up.z * bob);
+    } else {
+      this.q.setFromAxisAngle(this.s.set(0, 0, 1), this.propAngle);
+      this.prop.matrix.makeRotationFromQuaternion(this.q).premultiply(this.m);
+      this.prop.matrix.setPosition(
+        px + this.fwd.x * 2.55,
+        py + this.fwd.y * 2.55,
+        pz + this.fwd.z * 2.55,
+      );
+    }
     this.prop.matrixWorldNeedsUpdate = true;
 
     /* The balloons. */

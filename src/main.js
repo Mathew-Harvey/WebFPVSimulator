@@ -526,6 +526,9 @@ MAP_MODULE_COUNT.hayate = 10;
 MAP_MODULE_COUNT.concert = 5;
 /* Midori Gakuen (src/maps/school/): its four. */
 MAP_MODULE_COUNT.school = 4;
+/* The North Pole Workshop (src/maps/northpole/): its four and Hyoura
+ * Island's frame.js, whose builder it shares. */
+MAP_MODULE_COUNT.northpole = 5;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -2367,6 +2370,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!balloonView) {
       balloonView = new balloonMods.BalloonView();
     }
+    balloonView.setSkin(view.chaseSkin);
     balloonView.attach(view.scene, shell.renderer, shell.camera, view.post && view.post.rtScene);
     balloonFor = view;
     balloonBest = readBalloonBest();

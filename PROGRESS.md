@@ -78093,3 +78093,15 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 ### What went wrong
 
 - The first `git fetch` named this branch beside main, the branch is not on the remote, and the whole fetch failed, so main's tracking ref stayed at 03c4dbb for a minute and the branch looked three commits ahead of it. Fetched main alone: the branch and main are both 4735e5d.
+
+### The ticket filed during the triage
+
+- bug-1813fe57 (wrong, "Dont recognize xbox controller", "Worked fine before, but now doesn't. Shows in Win + R but can't recognize in game"), filed 00:12:06Z from Stick help, Chrome 158 on Windows, read before closing. Its pad list is empty with the Gamepad API present (`pads.api` true, `listed` 0, not even a disconnected slot), so Chrome showed the page no controller at all, while Windows' own panel (joy.cpl) did. The case of bug-1e3a3a1b and the others closed the same way: the page reads only what the browser lists. src/input/input.js is unchanged since 83bcb5f (2026-11-23), so nothing on the site moved under "worked fine before". Not reproduced: no Xbox pad here.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:16:50Z): 18 open, the 17 above and bug-1813fe57, read above; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:17:38Z to 00:17:46Z: 18 updates, 18 answered 200, all `wontfix`, because nothing was fixed. bug-1813fe57 says not reproduced, that Chrome listed no controller and nothing about controllers changed on the site, and what to try (a button pressed with the tab in front, a replug or pairing again, other apps closed, Chrome restarted or Edge); bug-f94c511c and bug-46d32404 say 3D mode was on, what it does and where to turn it off (bug-46d32404 also in Turkish, and its drift cars passed to the owner); bug-0adfd3f3 says its line is the Weight set at filing beside the Weight 120 tune; bug-dc0ef3f3 and bug-fb603b53 name the radio's 12 Hz and the Stick path row; bug-a22e7914 and bug-16d9e1b1 name their frame rates; bug-76b0d1ff names Thumb stick size; bug-45cbf74f and bug-e3c0cc7f say their asks are passed to the owner; the other feel notes and tune reports say no code defect, numbers kept for the feel work and the Tunes panel. Afterwards (00:17:49Z) the board lists 0 open and 0 in progress.
+
+### Not on main
+
+- Nothing was fixed, so nothing goes to main by the rule of 2026-11-10, and a PROGRESS only commit there would still be a deploy. This record is on `claude/awesome-ramanujan-knp50p` for the owner to take with the next merge. No verification scale was picked by the owner for this turn; nothing in the tree changed, so none is needed.

@@ -83,7 +83,7 @@ export default {
 "1bzi0ge": "Nur Linien",
 "1alp0wf": "Freiflug",
 "8mnt2": "Wertungslauf",
-"18paobh": "Tricknamen sind eine unfertige Funktion, an der noch gebaut wird. Die Erkennung übersieht Tricks, die sie benennen sollte, und gibt manchen den falschen Namen. Sieh sie also als Baustelle und nicht als Urteil über dein Fliegen.",
+"1qd47u4": "Tricknamen werden noch feinjustiert. Fehlt ein Trick, den du geflogen bist, oder trägt er den falschen Namen, sag uns mit Bug melden, welcher es war.",
 "1x6e3uk": "Nur Linien: {0} zählt Gaps, Skims, Unterflüge, Durchflüge, tiefe Überflüge und die Verfolgung zu Combos. Keine Tricknamen und keine Uhr.",
 "1tdwoca": "Freiflug: auch Tricks, benannt und gewertet, sobald du sie landest, in denselben Combos, ohne Uhr und ohne Board, und der Lauf endet nie.",
 "1prur0f": "Freiflug bringt Tricknamen dazu, ideal um einen Powerloop zu lernen, und ein Wertungslauf bringt zwei Minuten und das Highscore-Board dazu.",
@@ -5246,5 +5246,8 @@ export default {
 "1hcy6f6": "In diesem Regal hat noch kein Pilot etwas geteilt.",
 "ya1k7u": "Zeichne deine eigene Strecke oder Karte von oben, dann flieg sie.",
 "lvmv9w": "Der 3D-Modus ist an, deshalb ändert das nichts: In 3D bleibt das Gas der Tasten, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit es auf das Schweben zurückfedert, schalte den 3D-Modus aus, die erste Zeile dieses Bildschirms.",
-"17yqo6m": "Gas, im 3D-Modus: Es bleibt, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit er beim Loslassen die Höhe hält, schalte ihn unter Einstellungen, Pilot, 3D-Modus aus."
+"17yqo6m": "Gas, im 3D-Modus: Es bleibt, wo du es lässt, die Mitte ist kein Schub und ganz unten ist voller Rückwärtsschub. Damit er beim Loslassen die Höhe hält, schalte ihn unter Einstellungen, Pilot, 3D-Modus aus.",
+"xkhy8u": "Lande einen Powerloop und einen Split-S",
+"un999q": "Reihenfolge egal. Powerloop: erst darunter, dann hoch und darüber. Split-S: darüber, halbe Rolle, durchziehen.",
+"8qnaq8": "Ein Split-S über der Plakatwand oder der Fußgängerbrücke. Die beiden Tricks dürfen in beliebiger Reihenfolge kommen."
 };

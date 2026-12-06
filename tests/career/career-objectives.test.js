@@ -550,3 +550,26 @@ test('the counter is heard only while flying, and only by a judge that listens',
   hover(gaps, 0, 100, [80, 30, 3], { height: 3 });
   assert.equal(gaps.counter([{ kind: 'skim', points: 100 }]), false, 'a gap lesson does not count skims');
 });
+
+/*
+ * 10-3 FREESTYLE FINAL TAKES ITS TWO TRICKS IN EITHER ORDER. A pilot's report
+ * pasted by the owner on 2026-12-06: the Powerloop and the Split-S each
+ * passed in their own lessons, and the final, which wants both, never did.
+ * They were two objectives judged one at a time, so a Split-S flown first
+ * went to the Powerloop's objective and was thrown away.
+ */
+test('10-3 Freestyle Final: a Split-S before the Powerloop counts', () => {
+  const lap = (name) => ({ name, axis: 'pitch', turns: 1, parts: [{ kind: 'path', obstacle: 'bar', turns: 1, dir: 1 }] });
+  for (const order of [['Split-S', 'Powerloop'], ['Powerloop', 'Split-S']]) {
+    const run = createRun(lessonById('10-3'), { W, D });
+    let t = hover(run, 0, 300, [80, 60, 6], { height: 6 });
+    assert.equal(run.status().index, 0);
+    assert.equal(run.trick(lap(order[0])), true, `${order[0]} first counts`);
+    t = hover(run, t, 50, [80, 60, 6], { height: 6 });
+    assert.equal(run.status().index, 0, 'one of the two is not both');
+    assert.equal(run.trick(lap(order[0])), false, `a second ${order[0]} is not the other trick`);
+    assert.equal(run.trick(lap(order[1])), true, `then ${order[1]} counts`);
+    hover(run, t, 50, [80, 60, 6], { height: 6 });
+    assert.equal(run.status().index, 1, `${order.join(' then ')}: on to the container tunnel`);
+  }
+});

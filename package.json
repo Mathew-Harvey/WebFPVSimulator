@@ -205,6 +205,7 @@
     "park:fly": "node scripts/park-fly.js",
     "trick:sweep": "node scripts/trick-sweep.js",
     "trick:proven": "node scripts/trick-sweep.js --all --write",
+    "trick:proven:check": "node scripts/trick-sweep.js --all --check",
     "check:craft": "node scripts/craft-check.js",
     "check:santahat": "node scripts/santahat-check.js",
     "check:seat": "node scripts/seat-check.js",

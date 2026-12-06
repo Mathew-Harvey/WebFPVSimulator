@@ -83,7 +83,7 @@ export default {
 "1bzi0ge": "Lignes seules",
 "1alp0wf": "Vol libre",
 "8mnt2": "Run noté",
-"18paobh": "Les noms de figures sont une fonction inachevée, encore en construction. La reconnaissance rate des figures qu'elle devrait nommer et se trompe de nom sur certaines, alors vois ça comme un chantier en cours et pas comme un verdict sur ton pilotage.",
+"1qd47u4": "Les noms de figures sont encore en réglage. Si une figure que tu as faite est ratée ou mal nommée, dis-nous laquelle avec Signaler un bug.",
 "1x6e3uk": "Lignes seules : {0} compte les gaps, les rase-mottes, les passages dessous, les passages entre, les passages bas et la poursuite en combos. Pas de noms de figures et pas de chrono.",
 "1tdwoca": "Vol libre : les figures aussi, nommées et notées quand tu les poses, dans les mêmes combos, sans chrono ni tableau, et le run ne finit jamais.",
 "1prur0f": "Le vol libre ajoute les noms de figures, le mode idéal pour apprendre un Powerloop, et un run noté ajoute deux minutes et le tableau des records.",
@@ -5246,5 +5246,8 @@ export default {
 "1hcy6f6": "Aucun pilote n'en a encore partagé sur cette étagère.",
 "ya1k7u": "Dessine ton propre circuit ou ta carte vue d'en haut, puis vole dessus.",
 "lvmv9w": "Le mode 3D est activé, donc ceci ne change rien : en 3D, les gaz au clavier restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour qu'ils reviennent au stationnaire, désactive le mode 3D, la première ligne de cet écran.",
-"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D."
+"17yqo6m": "Gaz, en mode 3D : ils restent là où tu les laisses, le milieu ne donne aucune poussée et le bas est la poussée inversée à fond. Pour garder la hauteur en relâchant, désactive-le dans Paramètres, Pilote, Mode 3D.",
+"xkhy8u": "Pose un Powerloop et un Split-S",
+"un999q": "Dans n'importe quel ordre. Powerloop : dessous d'abord, puis monte et passe par-dessus. Split-S : au-dessus, demi-roll, tire jusqu'au bout.",
+"8qnaq8": "Un Split-S au-dessus du panneau ou de la passerelle. Les deux figures peuvent venir dans n'importe quel ordre."
 };

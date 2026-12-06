@@ -56,7 +56,7 @@
 "1bzi0ge": "Lines only",
 "1alp0wf": "Free flight",
 "8mnt2": "Scored run",
-"18paobh": "Trick names are an unfinished feature and still being built. The recogniser misses tricks it should name and puts the wrong name on some of the ones it catches, so read them as a work in progress rather than as a verdict on your flying.",
+"1qd47u4": "Trick names are still being tuned. If one you flew is missed or gets the wrong name, Report bug tells us which.",
 "1x6e3uk": "Lines only: {0} counts gaps, skims, unders, threads, low passes and the chase into combos. No trick names and no clock.",
 "1tdwoca": "Free flight: tricks too, named and scored as you land them in the same combos, with no clock and no board, and the run never ends.",
 "1prur0f": "Free flight adds trick names, the one to learn a Powerloop in, and a scored run adds two minutes and the high score board.",
@@ -5219,5 +5219,8 @@
 "1hcy6f6": "No pilot has shared one on this shelf yet.",
 "ya1k7u": "Draw your own track or map from above, then fly it.",
 "lvmv9w": "3D mode is on, so this changes nothing: in 3D the throttle keys stay where you leave them, the middle is no thrust and the bottom is full reverse. To spring back to hover, turn 3D mode off, the first row of this screen.",
-"17yqo6m": "Throttle, in 3D mode: it stays where you leave it, the middle is no thrust and the bottom is full reverse. To hold height when you let go, turn it off in Settings, Pilot, 3D mode."
+"17yqo6m": "Throttle, in 3D mode: it stays where you leave it, the middle is no thrust and the bottom is full reverse. To hold height when you let go, turn it off in Settings, Pilot, 3D mode.",
+"xkhy8u": "Land a Powerloop and a Split-S",
+"un999q": "Either order. Powerloop: under it, then up and over. Split-S: over it, half roll, pull through.",
+"8qnaq8": "A Split-S over the billboard or the footbridge. The two tricks can come in either order."
 }

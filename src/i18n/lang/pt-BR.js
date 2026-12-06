@@ -83,7 +83,7 @@ export default {
 "1bzi0ge": "Só linhas",
 "1alp0wf": "Voo livre",
 "8mnt2": "Rodada pontuada",
-"18paobh": "Os nomes de manobras são um recurso inacabado, ainda em construção. O reconhecedor deixa passar manobras que deveria nomear e põe o nome errado em algumas das que pega, então veja isso como um trabalho em andamento e não como um veredito sobre o seu voo.",
+"1qd47u4": "Os nomes de manobras ainda estão sendo ajustados. Se uma que você voou passar batido ou vier com o nome errado, conte qual em Relatar bug.",
 "1x6e3uk": "Só linhas: {0} conta vãos, rasantes, passagens por baixo, passagens entre, passadas baixas e a perseguição em combos. Sem nomes de manobras e sem relógio.",
 "1tdwoca": "Voo livre: manobras também, nomeadas e pontuadas quando você acerta, nos mesmos combos, sem relógio e sem quadro, e a rodada nunca acaba.",
 "1prur0f": "Voo livre adiciona nomes de manobras, o modo certo para aprender um Powerloop, e uma rodada pontuada adiciona dois minutos e o quadro de recordes.",
@@ -5246,5 +5246,8 @@ export default {
 "1hcy6f6": "Nenhum piloto compartilhou um nesta prateleira ainda.",
 "ya1k7u": "Desenhe sua própria pista ou mapa visto de cima, depois voe.",
 "lvmv9w": "O modo 3D está ligado, então isto não muda nada: no 3D o acelerador das teclas fica onde você deixar, o meio é empuxo zero e a parte de baixo é reverso total. Para voltar ao pairado, desligue o modo 3D, a primeira linha desta tela.",
-"17yqo6m": "Acelerador, no modo 3D: fica onde você deixa, o meio é empuxo zero e a parte de baixo é reverso total. Para manter a altura ao soltar, desligue em Configurações, Piloto, Modo 3D."
+"17yqo6m": "Acelerador, no modo 3D: fica onde você deixa, o meio é empuxo zero e a parte de baixo é reverso total. Para manter a altura ao soltar, desligue em Configurações, Piloto, Modo 3D.",
+"xkhy8u": "Acerte um Powerloop e um Split-S",
+"un999q": "Em qualquer ordem. Powerloop: por baixo primeiro, depois para cima e por cima. Split-S: por cima, meio roll, puxe até o fim.",
+"8qnaq8": "Um Split-S sobre o outdoor ou a passarela. As duas manobras podem vir em qualquer ordem."
 };

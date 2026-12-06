@@ -3980,7 +3980,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * The run's shape is the pilot's choice, made on the Freestyle screen and
    * re-read every time a run starts: 'scored' is two minutes and a board,
    * 'free' is neither, and 'off' names no tricks. See
-   * DEFAULTS.freestyleScoring in src/ui/ui.js for why off is the default.
+   * DEFAULTS.freestyleScoring in src/ui/ui.js for why Free flight is the
+   * default since 2026-12-06.
    *
    * THE COUNTER (FREESTYLE-MAPS-PLAN.md section 7, Stage C) is what the
    * switch now decides a part of. Decision 2 (2026-09-24): the geometry,
@@ -14862,7 +14863,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * never ended. It is the one sentence a freestyle pilot reads before
        * they fly, so as far as the seat was concerned the scorer was on and
        * the Scoring row was a lie. See DEFAULTS.freestyleScoring in
-       * src/ui/ui.js for why off is what a pilot gets without asking.
+       * src/ui/ui.js for what a pilot gets without asking.
        *
        * OFF PROMISED NOTHING, because nothing started: the line was dropped
        * and the banner was the takeoff prompt on its own. Since the counter

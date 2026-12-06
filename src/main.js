@@ -8429,6 +8429,14 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     view.setRaceLine(Boolean(s.raceLine));
   }
+  /* The flight line: a five inch race track's ribbon through the next two
+   * gates (src/render/flightline.js). On by default, the owner's ask of
+   * 2026-12-06; a no op on a world without one. */
+  function applyFlightLine(s) {
+    if (view && view.setFlightLine) {
+      view.setFlightLine(s.flightLine !== false);
+    }
+  }
 
   /*
    * A SHELF OF THE MAP PICKER SWAPS THE WORLD AND THE PILOT STAYS PUT.
@@ -8464,6 +8472,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A new view is a new set of solids, whether or not the place is kept. */
     uploadPlantWorld();
     applyRaceLine(ui.settings);
+    applyFlightLine(ui.settings);
     applyGuidance(ui.settings);
     /* And a new GPU cost: the old world's average says nothing about this
      * one's. See reset in gpugate.js. */
@@ -9818,6 +9827,7 @@ export async function boot({ loading, bootStart, mapId }) {
     audio.setEnabled(s.sound);
     applyMix(s);
     applyRaceLine(s);
+    applyFlightLine(s);
     applyGuidance(s);
     /* Last, after the weight, the aircraft, the pack and the rates above
      * have all settled on what the run is flying. */
@@ -14613,12 +14623,17 @@ export async function boot({ loading, bootStart, mapId }) {
          * away, not retired, so it comes back in a free flight. */
         quiet: Boolean(fightGame && fightGame.infRules),
       });
+      /* The flight line's one time card (src/ui/ui.js setFlightLineCard):
+       * up on the ground while the line is on screen, the same quiet. */
+      ui.setFlightLineCard(Boolean(view && view.flightLine && view.flightLine.state.shown), aloft,
+        Boolean(fightGame && fightGame.infRules));
       /* The chips fade on the same test: see syncChipFade. */
       ui.syncChipFade(aloft, nowWall);
       updateTargetLock();
     } else if (mode !== 'paused') {
       ui.setStickOverlay({ show: false, roll: 0, pitch: 0, yaw: 0, throttle: 0 });
       ui.setAirSlider(false);
+      ui.setFlightLineCard(false);
       ui.syncChipFade(false, nowWall);
       ui.setTargetLock(LOCK_OFF);
     }
@@ -15349,6 +15364,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * `race` at call time; this one captured the object identity at boot, so
    * after a map swap it answered with the previous map's race. */
   window.__race = () => race;
+  /* The flight line's state, for scripts/flightline-check.js: harness only. */
+  window.__flightLine = () => (view && view.flightLine ? view.flightLine.state : null);
   /* Flying together, for scripts/together-shots.js: what is on screen and
    * the room it is in, or null before anything asked for a room. */
   window.__together = () => (together ? together.debugState() : null);

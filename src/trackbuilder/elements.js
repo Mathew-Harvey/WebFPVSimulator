@@ -627,6 +627,34 @@ export const MICRO_MARKER_GATE_PAD = POLE_FROM_GATE_MIN;
 export const MICRO_MARKER_GATE_MIN_W = POLE_FROM_GATE_MIN * 2;
 
 /*
+ * HOW FAR FROM THE POLE A FLAG OR A CONE IS SCORED, on the five inch field,
+ * metres: the width of the square the RACE tests, which is wider than the
+ * square the builder draws.
+ *
+ * The drawn square is the clearance corridor plus MARKER_GATE_PAD, 4.5 m from
+ * the pole for a 1.5 m clearance, and the race used to score exactly that. The
+ * game draws no square beside a flag (the owner asked for the light on the
+ * flag and no gate box), so a pilot has nothing to tell them where it ends,
+ * and a new pilot rounding a flag at speed goes wide. Rounded on the right
+ * side at 5 m or more it never counted, however many times round: measured on
+ * the board's WCMRC Summer Round 2 2026, every one of its eight flags scored a
+ * circle at 4 m and none at 5 m (a new pilot's report, 2026-12-05: "i'll fly
+ * around and around trying to get them to trigger but no dice").
+ *
+ * A turn marker's rule is which SIDE it is passed on, not how close, so the
+ * scored square reaches out from the pole on the pass side far enough to take
+ * any line a pilot would call rounding the flag. Its inner edge is still on
+ * the pole, so the wrong side still scores nothing. It is a bound rather than
+ * the whole half plane because the square is tested whenever the flag is the
+ * target, and a ray across the whole field could be crossed by the leg that
+ * leads to it. Tall as it is wide, so a pilot holding height over a 2.5 m flag
+ * is scored too. The micro class keeps the drawn square: a RaceGOW pole stands
+ * 14 inches from a gate in a five metre room, and a wider square there would
+ * reach into the lattice.
+ */
+export const MARKER_SCORE_REACH = 10;
+
+/*
  * The scoring square a flag or a cone assigns on its pass side.
  *
  * Width is the clearance corridor plus MARKER_GATE_PAD, never less than

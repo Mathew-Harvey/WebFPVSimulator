@@ -98,6 +98,7 @@ import { GUIDE, guideFromPolyline } from '../game/guide.js';
 import { alsoOpenings, travelAxis } from '../game/race.js';
 import { buildGuideMesh } from './marks.js';
 import { createRaceLine } from './raceline.js';
+import { createFlightLine } from './flightline.js';
 /* The printed vinyl a course is dressed in, shared with the track builder's
  * own preview so an author sees the gates they will fly. See src/art/. */
 import {
@@ -6531,6 +6532,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * createRaceLine in raceline.js). Null on every other world, and null until
    * then, which setNextGate reads. */
   let raceLine = null;
+  /* The five inch race track's flight line, the ink ribbon through the next
+   * two gates (src/render/flightline.js). Null in a room and on a world with
+   * no course; built only when the setting turns it on. */
+  let flightLine = null;
   /* Where the target is, and which way round the pilot is to it. One
    * object, filled in place, read by the frame loop and by the shell's
    * screen mark, so neither of them allocates per frame. */
@@ -6622,6 +6627,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * reads it for how far ahead to lay its dots. */
     if (raceLine) {
       raceLine.setTarget(i, follow);
+    }
+    if (flightLine) {
+      flightLine.setTarget(i, follow);
     }
     if (!guidanceOn) {
       i = -1;
@@ -7569,6 +7577,11 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       scene, course, colliders, gates,
     });
   }
+  /* A race track on the field can show the flight line. Nothing is built
+   * until the setting asks for it. */
+  if (course && course.trackClass !== 'micro') {
+    flightLine = createFlightLine({ scene, course, gates });
+  }
 
   progress(1);
 
@@ -7736,6 +7749,16 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     get raceLine() {
       return raceLine;
     },
+    /* The flight line: a five inch race track's ribbon through the next two
+     * gates, on or off. A no op on every world without one. */
+    setFlightLine(on) {
+      if (flightLine) {
+        flightLine.setEnabled(on);
+      }
+    },
+    get flightLine() {
+      return flightLine;
+    },
     /*
      * The contact surface. The third argument is the height the query is made
      * FROM, which the city needs so a quad can fly under the overbridge and
@@ -7805,6 +7828,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       if (raceLine) {
         raceLine.dispose();
         raceLine = null;
+      }
+      if (flightLine) {
+        flightLine.dispose();
+        flightLine = null;
       }
       /* The craft and the ghost rig are the session's, not this world's.
        * The shell keeps that register, so this does not have to name them

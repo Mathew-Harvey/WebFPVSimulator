@@ -78334,3 +78334,20 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 - The first Node probe sampled every tree's crown in 1 cm steps of height as well as radius and would have run for hours; stopped, and rewritten to solve the underside's height in closed form, 2.5 s.
 - The music probe first waited for the quad picker on the race field, which a `?fly=1` link to a race does not show; it was pointed at Kodama Onsen's link, which does.
 - The side picture's camera looked past the cedar it was aimed at; the foreground trees carry the comparison, and the under picture is the one aimed true.
+
+### To main, by the standing rule of 2026-11-10
+
+- Every condition held: reproduced on main 3c02961 (the Node sweep, the shell's `__hit` against a ray through the drawn scene, and `check:cedar` failing 2190 of 2190); the fix is the cause, the whorl's underside, and not a symptom; `check:cedar` block 6 fails on the base and passes on the fix, and is an npm script; every check for what it touches passed on the tree pushed, or failed the same line as on main (`lint:memory`'s one). Not the physics, the plant, the module ABI or the build. Production served main 3c02961 byte for byte before the push, so the tree checked is the tree served.
+- Pushed 2026-12-07 00:50:29Z, 3c02961 to bfc475c, a fast forward, nothing forced. The fix is 6844b8c; bfc475c is this entry's first part.
+- Live check: by 00:52:11Z https://webfpv.org/sim/ served this tree's src/props/kit.js (9875cb41d6e1e966), page Last-Modified 00:51:22Z. A fresh Playwright profile booted https://webfpv.org/sim/ to the shell in 15.2 s with no page error and no console error, and `?map=cedar&fly=1` reached flight on Kodama Onsen with none either; there, beside the trunk the probe used, a ray up meets the drawn underside at 10.34 m and the frame loop's query meets `canopy` at 10.58 m, the needles now at or below the solid.
+
+### The Steam game
+
+- Attached `webFPV-SteamRepack` (main 5d6a0ad5, `game/` at this repository's 3c02961e) and ran `check:cedar` with its root pointed at the repack's `game/` (a scratch copy of the check, nothing written there): 2190 of 2190 trees, the most 2.267 m, the same as main here. So the bug was in the Steam game.
+- Once the fix was on main here: on the repack's branch `claude/cedar-crowns-1796604569`, one `git subtree pull --prefix=game ... main --squash`, 3c02961e to bfc475cc, no conflict (44275179 squashed, 4a16718e the merge), and the record in the repack's own PROGRESS.md (3b63280e). On that exact tree: in `game/` `check:cedar` all passed (0 of 2190) and the twelve map checks above with `lint:preload` and `lint:boot`; at the repack's root `npm test` 440 of 440, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. Main fast forwarded 5d6a0ad5 to 3b63280e, nothing forced.
+- Pushing the repack's main does not reach players: Update Steam on the owner's PC builds and uploads, so the fix waits for it there.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:54:01Z): 12 open, the 12 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:54:47Z to 00:54:53Z: 12 updates, 12 answered 200. bug-813cc0f4 `fixed`, naming bfc475c and 6844b8c on main and saying the Steam game waits for Update Steam. The other 11 `wontfix`: bug-04d4c07a says where the music mute and the Music level are and that the dock fades in flight; bug-385dca49 says Angle levels the quad and M flies Acro; bug-d1958f5a and bug-a7509016 name their Motor power and what softens a touchy throttle; bug-2be0ea88 says Motor power is at its top stop and passes the ask on; the rest are feel notes and tunes kept, no code defect. Afterwards the board lists 0 open and 0 in progress.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

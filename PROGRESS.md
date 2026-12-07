@@ -78377,3 +78377,9 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 
 - Read again before closing (00:54:01Z): 12 open, the 12 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:54:47Z to 00:54:53Z: 12 updates, 12 answered 200. bug-813cc0f4 `fixed`, naming bfc475c and 6844b8c on main and saying the Steam game waits for Update Steam. The other 11 `wontfix`: bug-04d4c07a says where the music mute and the Music level are and that the dock fades in flight; bug-385dca49 says Angle levels the quad and M flies Acro; bug-d1958f5a and bug-a7509016 name their Motor power and what softens a touchy throttle; bug-2be0ea88 says Motor power is at its top stop and passes the ask on; the rest are feel notes and tunes kept, no code defect. Afterwards the board lists 0 open and 0 in progress.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-07 | main | Trick detection (PR 305) to web main on the owner's word
+
+- The owner, 2026-12-07 12:57Z: "push to web and steam main", answering PR 305 (the two 2026-12-06 entries for claude/project-thread-sy50u1 above). Main had moved by three commits (the 2026-12-07 bug board run: conifer whorls in `src/props/kit.js`, `scripts/cedar-check.js`, PROGRESS.md); merged into the branch, the one conflict was PROGRESS.md, both sides kept in date order. Main is then fast forwarded to the branch, never forced.
+- The Steam half goes to the thread "Bring the Steam game up to date", which owns the repack's subtree pulls.
+- Trick names are on by default from this deploy, the owner's pick of 2026-12-06 12:13Z ("On for everyone, once"): a returning pilot on Lines only lands on Free flight once.

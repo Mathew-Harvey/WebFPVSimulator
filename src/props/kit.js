@@ -706,8 +706,9 @@ function turnedInside(g) {
  * tucked up and in. This is that shape: `points` tips at radius 1 on the
  * base, a notch between each pair at NOTCH_R, lifted NOTCH_Y, every side
  * vertex given the round cone's normal for its angle so the cel ramp shades
- * the tier round and not in facets, and a shallow underside, which a pilot
- * flying under a crown sees, faced down.
+ * the tier round and not in facets, and an underside, which a pilot flying
+ * under a crown sees, faced down and no higher than the base the tier's
+ * solid stands on (UNDER_Y, below).
  *
  * Unit size, standing on the origin: radius 1, height 1. Indexed, with uv,
  * so it bakes beside three's own shapes without un-indexing a batch.
@@ -720,7 +721,33 @@ function turnedInside(g) {
  * tier's height. */
 const NOTCH_K = 0.78;
 const NOTCH_Y = 0.17;
-const UNDER_Y = 0.24;
+/*
+ * THE UNDERSIDE'S CENTRE, of the tier's height, and it is UNDER the rim, not
+ * lifted inside it (bug-813cc0f4, 2026-12-07: "these trees are broken",
+ * "ended up bailing on the leaves", on Kodama Onsen).
+ *
+ * It was 0.24, a centre tucked up into the tier. Every tier solid on every
+ * map was sized inside the flat bottomed cone it replaced, so the town's
+ * cone rule (coneSolid in ./street.js, and Kodama Onsen's crownSolid) puts
+ * the foot of its capsule ON the base at the axis, and the other maps' balls
+ * on the base sit within a tenth of their radius of it. So the solid hung
+ * up to 0.24 of the tier's height below the needles drawn over it: on
+ * Kodama Onsen 0.9 to 2.3 m under every one of its 2190 crowns, a ceiling
+ * of air a craft met beside a trunk a body length under the branches it
+ * could see. The plan view below held; the underside never did.
+ *
+ * At the base itself, 0, the fan still rises from the centre to the
+ * notches, which stand NOTCH_Y up, and a capsule's round foot rises slower
+ * than that beside the axis, so a little of it is still uncovered. Four
+ * per cent under the rim covers the cone rule's capsule in a tier up to
+ * four times as tall as it is wide, and the cedars' lowest tiers by 4.7
+ * cm at the least (scripts/cedar-check.js, block 6, holds them). Drawn, it
+ * is a point a twenty fifth of the tier's height below the rim, under the
+ * middle of the tier, lit as every underside face is, straight down.
+ * Nothing solid moved: the whorl came down to the solids, as the tips went
+ * out to them.
+ */
+const UNDER_Y = -0.04;
 /*
  * WHAT IS SOLID DOES NOT MOVE. Every map's tier solid was sized inside the
  * cone it drew (the town's coneSolid and its copies), which is inside the
@@ -777,7 +804,7 @@ export function whorlGeometry(points, open = false) {
      * clockwise seen from outside. */
     idx.push(n + i, (i + 1) % n, i);
   }
-  /* Underside: the same rim faced down, to a centre lifted inside. An open
+  /* Underside: the same rim faced down, to a centre just under it. An open
    * whorl has none, for a map that drew an open cone where a tier is only
    * ever seen from above (Hotaru Valley's Low). */
   const base = n * 2;

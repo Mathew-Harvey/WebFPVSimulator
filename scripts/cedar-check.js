@@ -18,6 +18,10 @@
  *                 craft's radius, and its opening wider and taller than
  *                 the gap rule
  *   5. slots      the gap rule inside the place's own boxes
+ *   6. crowns     under every cedar's crown, beside the trunk where a craft
+ *                 fits, nothing solid hangs below the needles drawn: the
+ *                 whorl rebuilt from src/props/kit.js's own numbers, placed
+ *                 as src/maps/cedar/index.js draws it (bug-813cc0f4)
  *
  * Usage: node scripts/cedar-check.js
  *
@@ -357,6 +361,159 @@ function slotsBlock(own) {
     found.length ? `${found.length}: ${found.slice(0, 60).map((f) => `${f.a} and ${f.b}, ${r3(f.w)} m ${f.axis}, ${at(f.mid)}`).join('; ')}` : `${own.filter((s) => s.box).length} boxes`);
 }
 
+/* ------------------------------------------------------------------ */
+/* 6. Crowns                                                           */
+/* ------------------------------------------------------------------ */
+
+/*
+ * THE NEEDLES ARE WHERE THE SOLID IS. bug-813cc0f4, on this map, a pilot on
+ * the keys: "these trees are broken", "ended up bailing on the leaves".
+ *
+ * Each tier of a cedar is solid as a capsule up its axis (crownSolid in
+ * src/maps/cedar/forest.js, the town's cone rule), and the capsule's foot
+ * reaches the tier's base at the axis, as it did in the flat bottomed cone
+ * it was sized in. Since 2026-11-01 the tier is drawn as the kit's whorl
+ * (whorlGeometry in src/props/kit.js), whose underside is a fan from the
+ * rim to a centre at UNDER_Y of the tier's height. That centre stood at
+ * 0.24, so under every crown the needles were drawn 0.9 to 2.3 m above
+ * where the solid began: a craft climbing beside a trunk hit a ceiling of
+ * air a body length under the branches it could see. Measured on all 2190
+ * trees, and in the real shell, where the frame loop's own query answered
+ * `canopy` 0.9 to 1.7 m under the first thing drawn.
+ *
+ * The whorl is rebuilt here from the kit's own numbers, read off its
+ * source because the kit imports three.js, which plain Node does not have
+ * (scripts/towers-check.js reads its colours the same way), and placed as
+ * drawTrees places it: at the tier's height on the tree's axis, turned by
+ * its spin, scaled by its radius, height and ellipse. A guard throws if
+ * either file stops saying what is restated here, so the rebuild cannot
+ * drift from the drawing without this check noticing.
+ *
+ * The test is under each tree's lowest crown, from the trunk's solid plus
+ * the craft's radius (nearer the axis than that the trunk is what a craft
+ * meets) out to the canopy's radius, every centimetre and every five
+ * degrees: the underside drawn there is at or below the solid's bottom.
+ */
+async function whorlNumbers() {
+  const kit = await readFile(join(root, 'src/props/kit.js'), 'utf8');
+  const num = (name) => {
+    const m = kit.match(new RegExp(`^const ${name} = (-?[0-9.]+);`, 'm'));
+    if (!m) {
+      throw new Error(`src/props/kit.js has no const ${name}: restate the whorl in scripts/cedar-check.js`);
+    }
+    return Number(m[1]);
+  };
+  if (!/export function coniferPoints\(seg\) \{\s*return Math\.max\(3, Math\.floor\(seg \/ 2\)\);/.test(kit)
+    || !/const rimR = \(i\) => \(i % 2 \? tip \* NOTCH_K : tip\);/.test(kit)
+    || !/const rimY = \(i\) => \(i % 2 \? NOTCH_Y : 0\);/.test(kit)
+    || !/pos\.push\(0, UNDER_Y, 0\);/.test(kit)) {
+    throw new Error('src/props/kit.js builds its whorl differently: restate it in scripts/cedar-check.js');
+  }
+  const index = await readFile(join(root, 'src/maps/cedar/index.js'), 'utf8');
+  const seg = index.match(/whorlGeometry\(coniferPoints\((\d+)\)\)/);
+  if (!seg || !/_s\.set\(w\.r, w\.h, w\.r \* w\.ell\);/.test(index) || !/_q\.setFromAxisAngle\(_up, w\.spin\);/.test(index)) {
+    throw new Error('src/maps/cedar/index.js draws its whorls differently: restate it in scripts/cedar-check.js');
+  }
+  const points = Math.max(3, Math.floor(Number(seg[1]) / 2));
+  const NOTCH_K = num('NOTCH_K');
+  const NOTCH_Y = num('NOTCH_Y');
+  const a = Math.PI / points;
+  const f = (NOTCH_K * Math.sin(a)) / Math.hypot(1 - NOTCH_K * Math.cos(a), NOTCH_K * Math.sin(a));
+  const tip = num('HOLD') / f;
+  const rim = [];
+  for (let i = 0; i < 2 * points; i += 1) {
+    const ang = (i / (2 * points)) * Math.PI * 2;
+    const R = i % 2 ? tip * NOTCH_K : tip;
+    rim.push([Math.cos(ang) * R, i % 2 ? NOTCH_Y : 0, Math.sin(ang) * R]);
+  }
+  return { rim, under: num('UNDER_Y') };
+}
+
+/* The unit whorl's underside at plan (u, w), as a share of its height, or
+ * null outside its rim: the fan triangle from the centre to the two rim
+ * points either side of the direction. */
+function undersideOf(W, u, w) {
+  const n = W.rim.length;
+  for (let i = 0; i < n; i += 1) {
+    const A = W.rim[i];
+    const B = W.rim[(i + 1) % n];
+    const det = A[0] * B[2] - A[2] * B[0];
+    const al = (u * B[2] - w * B[0]) / det;
+    const be = (A[0] * w - A[2] * u) / det;
+    if (al >= -1e-9 && be >= -1e-9) {
+      return al + be > 1 + 1e-9 ? null : W.under + al * (A[1] - W.under) + be * (B[1] - W.under);
+    }
+  }
+  return null;
+}
+
+async function crownsBlock(L) {
+  console.log('\n6. crowns');
+  const W = await whorlNumbers();
+  const key = (x, z) => `${x.toFixed(6)},${z.toFixed(6)}`;
+  const byAxis = new Map();
+  for (const p of L.parts) {
+    if (p.t === 'cap' && (p.kind === 'canopy' || p.kind === 'tree') && p.a[0] === p.b[0] && p.a[2] === p.b[2]) {
+      const k = key(p.a[0], p.a[2]);
+      if (!byAxis.has(k)) {
+        byAxis.set(k, []);
+      }
+      byAxis.get(k).push(p);
+    }
+  }
+  let worst = -Infinity;
+  let where = '';
+  let under = 0;
+  let missing = 0;
+  for (const t of L.T.trees) {
+    const [x, , z] = worldAt(t.px, t.py, 0);
+    const caps = byAxis.get(key(x, z)) ?? [];
+    const trunk = caps.find((p) => p.kind === 'tree');
+    const crowns = caps.filter((p) => p.kind === 'canopy');
+    if (!trunk || !crowns.length) {
+      missing += 1;
+      continue;
+    }
+    /* The lowest crown solid: its foot is the lower end's centre less its radius. */
+    const low = crowns.reduce((m, p) => (Math.min(p.a[1], p.b[1]) < Math.min(m.a[1], m.b[1]) ? p : m));
+    const c0 = Math.min(low.a[1], low.b[1]);
+    const whorls = [...t.tiers, t.leader];
+    let gap = -Infinity;
+    let at = null;
+    for (let d = trunk.r + CRAFT_WORLD_R; d < low.r; d += 0.01) {
+      const solidBottom = c0 - Math.sqrt(low.r * low.r - d * d);
+      for (let k = 0; k < 72; k += 1) {
+        const th = (k / 72) * Math.PI * 2;
+        const dx = d * Math.cos(th);
+        const dz = d * Math.sin(th);
+        let drawn = Infinity;
+        for (const w of whorls) {
+          const c = Math.cos(w.spin);
+          const s = Math.sin(w.spin);
+          const v = undersideOf(W, (c * dx - s * dz) / w.r, (s * dx + c * dz) / (w.r * w.ell));
+          if (v !== null && w.y + v * w.h < drawn) {
+            drawn = w.y + v * w.h;
+          }
+        }
+        if (drawn - solidBottom > gap) {
+          gap = drawn - solidBottom;
+          at = { d, y: solidBottom };
+        }
+      }
+    }
+    if (gap > 1e-6) {
+      under += 1;
+    }
+    if (gap > worst) {
+      worst = gap;
+      where = `plan ${JSON.stringify([r3(t.px), r3(t.py)])}, ${r3(at.d)} m from the axis at ${r3(at.y)} m`;
+    }
+  }
+  check('every cedar has a trunk and a crown solid on its axis', missing === 0, `${L.T.trees.length - missing} of ${L.T.trees.length}`);
+  check('under every crown, beside the trunk where a craft fits, nothing solid hangs below the needles drawn', under === 0,
+    `${under} of ${L.T.trees.length} trees hang under, the most ${r3(worst)} m (${where}); the kit's UNDER_Y ${W.under}`);
+}
+
 async function main() {
   console.log('Kodama Onsen');
   const L = layoutBlock();
@@ -364,6 +521,7 @@ async function main() {
   linesBlock(near);
   gapsBlock(placed, near);
   slotsBlock(own);
+  await crownsBlock(L);
   console.log(failures ? `\n${failures} failed` : '\nall passed');
   process.exitCode = failures ? 1 : 0;
 }

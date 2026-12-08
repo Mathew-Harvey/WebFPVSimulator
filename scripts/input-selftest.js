@@ -2626,6 +2626,96 @@ section('a menu opened from flight waits for the sticks and asks a roll to be he
   check('buttons are not held either, but a press inside the settle is swallowed like the rest',
     buttons.join() === 'select@1008,back@1200', buttons.join());
 
+  /*
+   * bug-62ec6a8f, a TX16S MK3: "I press the pause, and it pauses for a
+   * second, then starts playing immediately". Its report's record read
+   * "select 478ms on paused", 422, 444, 444 and 429: five pauses, five
+   * selects of Resume, every one in the first 62 ms after the settle ends at
+   * that page's 120 frames a second, and its button 2, a menu key, had read
+   * both up and down. That is a menu button that never rests, and the
+   * settle asked only about the sticks. Here at the ticket's own pace: a
+   * poll every 25/3 ms, the first one credited the clamp because the menu's
+   * clock last ran before the flight, and select changing every three polls.
+   * On main 5d43593 this fired "select@425" first and then on every change,
+   * the first inside the ticket's 422 to 478 ms.
+   */
+  const chatter = (key, everyMs, fromMs, toMs) => {
+    const s = [[0, flags(), true]];
+    let on = false;
+    for (let t = fromMs; t < toMs; t += everyMs) {
+      on = !on;
+      s.push([t, on ? flags({ [key]: true }) : flags(), true]);
+    }
+    s.push([toMs, flags(), true]);
+    return s;
+  };
+  {
+    g = opened();
+    const fired = [];
+    let prev = flags();
+    for (let i = 0; i < 600; i += 1) {
+      const t = (i * 25) / 3;
+      const now = flags({ select: Math.floor(i / 3) % 2 === 1 });
+      if (stepPadGate(g, now, true, i === 0 ? PAD_DT_MAX_MS : 25 / 3)) {
+        for (const k of KEYS) {
+          if (now[k] && !prev[k]) {
+            fired.push(`${k}@${Math.round(t)}`);
+          }
+        }
+      }
+      prev = now;
+    }
+    check('bug-62ec6a8f at its own pace: a select changing every 25 ms from the pause on never selects Resume in five seconds',
+      fired.length === 0 && g.settling === true, fired.slice(0, 3).join());
+  }
+  for (const every of [16, 48, 120, 400]) {
+    const fired = drive(opened(), chatter('select', every, 0, 5000), 5000);
+    check(`a select changing every ${every} ms, never resting for the settle, never acts`, fired.length === 0, fired.slice(0, 3).join());
+  }
+  {
+    const fired = drive(opened(), chatter('back', 48, 0, 5000), 5000);
+    check('nor does a back changing every 48 ms, which is Resume on the pause menu', fired.length === 0, fired.slice(0, 3).join());
+  }
+  {
+    /* A change inside the settle starts the count again, as a stick does. */
+    g = opened();
+    let openAt = null;
+    for (let t = 0; t < 2000 && openAt === null; t += 16) {
+      const now = flags({ select: t >= 96 && t < 304 });
+      if (stepPadGate(g, now, true, 16)) {
+        openAt = t;
+      }
+    }
+    check('a switch pressed at 96 ms and let go at 304 ms holds the settle shut until half a second after the release',
+      openAt !== null && openAt >= 304 + PAD_SETTLE_MS - 16 && openAt <= 304 + PAD_SETTLE_MS + 16, String(openAt));
+  }
+  {
+    /* Changed, not pressed: a switch latched on through the visit is at
+     * rest, and the radio still drives the menu. */
+    g = opened();
+    let openAt = null;
+    for (let t = 0; t < 2000 && openAt === null; t += 16) {
+      if (stepPadGate(g, flags({ select: true }), true, 16)) {
+        openAt = t;
+      }
+    }
+    check('a switch latched on from the moment the menu opens is a radio at rest: the settle ends on time',
+      openAt !== null && openAt <= PAD_SETTLE_MS, String(openAt));
+    const latched = drive(opened(), [[0, flags({ select: true }), true], [1000, flags(), true], [1200, flags({ select: true }), true]], 2000);
+    check('and the same switch let go and thrown again after the settle selects, once',
+      latched.join() === 'select@1200', latched.join());
+    const after = drive(opened(), chatter('select', 32, 0, 400).concat([[1600, flags({ select: true }), true]]), 2400);
+    check('a button that chattered and then rested gives the radio back: thrown after a quiet settle it selects',
+      after.join() === 'select@1600', after.join());
+  }
+  g = opened();
+  stepPadGate(g, flags({ select: true, back: true }), true, 16);
+  closePadGate(g);
+  const closedClean = g.select === null && g.back === null;
+  openPadGate(g);
+  check('opening and closing forget the buttons the settle last saw, so a visit never compares with the one before',
+    closedClean && g.select === null && g.back === null && stepPadGate(g, flags(), true, PAD_SETTLE_MS) === true);
+
   /* The settle restarts on movement, and only counts time it saw. */
   g = opened();
   const fidget = [[0, flags(), true]];

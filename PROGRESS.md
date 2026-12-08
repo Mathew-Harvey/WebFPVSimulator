@@ -78484,3 +78484,4 @@ Not flown by a person.
 
 - The owner, 2026-12-08 07:35Z: "Push to main on web and steam", answering PR 306 (the entry above, for claude/project-thread-niljqa), whose description stated the latency rise (a race: two draw calls; a cat: the yard cat's cost per cat, at most three; nothing on a map with neither). Main had moved by five commits (the 2026-12-08 bug board run: the pause menu's padgate fix); merged into the branch, the one conflict was PROGRESS.md, both sides kept in date order. Main is then fast forwarded to the branch, never forced.
 - The Steam half goes to the thread "Bring the Steam game up to date", which owns the repack's subtree pulls.
+- On the merged tree before the push: `check:mapgate -- --browser` 41 of 41, builder selftest 2701 of 2701, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `scripts/input-selftest.js` 544 of 544.

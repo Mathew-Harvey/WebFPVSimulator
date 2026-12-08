@@ -1136,11 +1136,14 @@ export class View2D {
     if (!freestyle && this.host.path && this.host.path.samples.length > 1) {
       this.drawGuidePaint(ctx, this.host.path);
     }
-    if (!freestyle && this.host.pathVisible && this.host.path) {
+    /* A map's race (src/maps/built/gaterace.js): its line and its numbers, always, because it has no other
+     * drawing of the way round. A map with no order has neither. */
+    const mapRace = freestyle && doc.sequence.length > 0;
+    if ((!freestyle && this.host.pathVisible && this.host.path) || (mapRace && this.host.path)) {
       this.drawPath(ctx, this.host.path);
     }
 
-    const numbers = freestyle ? new Map() : sequenceNumbers(doc);
+    const numbers = freestyle && !mapRace ? new Map() : sequenceNumbers(doc);
     /* Roads first, because they are paint on the ground and everything
      * stands on them; vehicles last, over a bridge they pass under, because
      * a car an author cannot see is a car they cannot drag. */
@@ -1507,6 +1510,21 @@ export class View2D {
       ctx.globalAlpha = selected || hovered ? 0.9 : 0.45;
       ctx.lineWidth = 1;
       ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    /* A cat lives on a square Roam each way of where it is put: the plan shows the ground it has. */
+    if (el.type === 'cat' && el.dims && el.dims.roam > 0) {
+      const r = el.dims.roam;
+      const a = this.toScreen({ x: el.position.x - r, y: el.position.y + r });
+      const b = this.toScreen({ x: el.position.x + r, y: el.position.y - r });
+      ctx.beginPath();
+      ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      ctx.strokeStyle = selected ? C.selected : (hovered ? '#ffffff' : C.structEdge);
+      ctx.globalAlpha = selected || hovered ? 0.9 : 0.45;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;

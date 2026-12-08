@@ -71,6 +71,7 @@ import { stationLegMin } from '../game/race.js';
  * the road tool's own tests. */
 import { trafficOf } from '../maps/built/traffic.js';
 import { roadOf } from '../maps/built/road.js';
+import { MAX_CATS } from '../maps/built/mapcattrack.js';
 import {
   footprint, laneClashes, lineShapeDist, roadReach, startOverlaps,
 } from './roadtool.js';
@@ -985,6 +986,8 @@ function label(el) {
  *   fs-balloons      warn  a second balloon chase on the map, which is not
  *                          flown: the map flies the first one it holds
  *                          (balloonChaseOf in src/maps/built/index.js)
+ *   fs-cats          warn  a fourth cat on the map, which is not in it: a
+ *                          map has room for three (src/maps/built/mapcat.js)
  *   fs-slot          warn  a space between two elements narrower than the
  *                          gap rule's 1.4 m but more than a few centimetres:
  *                          a slot a five inch aims at and cannot fit through
@@ -1253,6 +1256,18 @@ export function freestyleReport(doc) {
     out.push(warn('fs-balloons', `${cap(names(it.el))} is not flown: a map flies one balloon chase, ${names(chases[0].el)}. Remove one of them.`, {
       elementId: it.el.id,
       otherId: chases[0].el.id,
+    }));
+  }
+
+  /*
+   * Three cats a map. Each is a drawing and a mind the map pays for every
+   * frame it is in view (src/maps/built/mapcat.js MAX_CATS), so one past the
+   * third sits on the plan and is never in the map.
+   */
+  const cats = placed.items.filter((it) => it.el.type === 'cat');
+  for (const it of cats.slice(MAX_CATS)) {
+    out.push(warn('fs-cats', `${cap(names(it.el))} is not in the map: a map has room for ${MAX_CATS} cats, and this is one more. Remove one of them.`, {
+      elementId: it.el.id,
     }));
   }
 

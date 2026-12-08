@@ -4862,6 +4862,9 @@ kase('map: every tool', async () => {
     const bad = [];
     for (const id of ids) {
       await page.evaluate(`window.trackBuilder.pickTool(${JSON.stringify(id)}), 1`);
+      /* A piece with an introduction (the cat) shows it the first time it is
+       * armed; Got it keeps the tool in hand, as a person would press it. */
+      await page.evaluate("(() => { const b = document.querySelector('#tb-modal.tb-intro button, #tb-modal .tb-intro button, .tb-modal.tb-intro button'); if (b) { b.click(); } return 1; })()");
       await mouse(page, 'mouseMoved', spot.x - 3, spot.y - 3, 0);
       await mouse(page, 'mouseMoved', spot.x, spot.y, 0);
       await page.sleep(120);

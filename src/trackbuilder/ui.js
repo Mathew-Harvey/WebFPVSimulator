@@ -1145,7 +1145,7 @@ export class Panels {
 
     if (freestyle) {
       if (isSequenceable(element)) {
-        host.append(el('p', 'tb-help', 'On a map this is furniture: nothing is timed through it and there is no order to fly it in. It is solid, and it is there to thread.'));
+        this.renderMapRaceRow(host, doc, element);
       }
       return;
     }
@@ -2394,6 +2394,48 @@ export class Panels {
     return card;
   }
 
+  /*
+   * A MAP'S RACE, on the inspector of a piece that can be in it: whether it is, which gate it is, and the two things
+   * an author does with it here, turn round the way it is flown and take it out. A piece not in it is furniture, to
+   * thread, and one press puts it on the end of the race. src/maps/built/gaterace.js is what flies it.
+   */
+  renderMapRaceRow(host, doc, element) {
+    const entries = doc.sequence.filter((s) => s.elementId === element.id);
+    const marker = kindOf(element) === KIND.MARKER;
+    if (!entries.length) {
+      host.append(el('h3', null, 'Race'));
+      host.append(el('p', 'tb-help', doc.sequence.length
+        ? `Not in this map\u2019s race, so it is there to thread. Add it and it becomes gate ${doc.sequence.length + 1}.`
+        : 'Not in a race: on a map a gate is there to thread. Put gates in order and the map has a race of its own, timed from the first gate, with the next gate lit and the flight line showing the way.'));
+      const row = el('div', 'tb-row-btns');
+      row.append(button(doc.sequence.length ? 'Add to the race' : 'Start a race here', 'tb-btn', () => this.host.addToSequence(element.id),
+        'Put it on the end of the map\u2019s race'));
+      if (!doc.sequence.length) {
+        row.append(button('How races work', 'tb-btn', () => this.host.openRaceIntro(), 'A page on racing your map'));
+      }
+      host.append(row);
+      return;
+    }
+    host.append(el('h3', null, 'In the race'));
+    for (const seq of entries) {
+      const card = el('div', 'tb-card');
+      const head = el('div', 'tb-card-head');
+      const number = gateNumberOf(doc, seq.id);
+      head.append(
+        el('span', number == null ? 'tb-num tb-num-bend' : 'tb-num', number == null ? '\u00b7' : String(number)),
+        el('span', 'tb-card-title', number == null ? 'A bend in the line' : `Gate ${number} of ${doc.sequence.length}`),
+      );
+      card.append(head);
+      card.append(el('p', 'tb-face', faceLabel(doc, seq)));
+      const row = el('div', 'tb-row-btns');
+      row.append(button(marker ? 'Other side' : 'Reverse', 'tb-btn', () => this.host.flipFace(seq.id),
+        marker ? 'Go round it the other way. X' : 'Fly through it the other way. X'));
+      row.append(button('Take out', 'tb-btn tb-danger', () => this.host.removeSequenceEntry(seq.id), 'Take it out of the race. It stays on the map'));
+      card.append(row);
+      host.append(card);
+    }
+  }
+
   renderFieldSettings(host, doc) {
     host.append(el('p', 'tb-help', 'Nothing selected. Click an element to edit it, or drag a box on empty ground to select several.'));
     if (docModeOf(doc) === 'freestyle') {
@@ -3116,6 +3158,28 @@ export class Panels {
           }, { text: true }));
         }
       }
+    }
+    /* A map's race (renderMapRaceRow, said shortly): which gate this is, or one press to put it in. And the cat's
+     * page, for the piece that has one. */
+    if (isSequenceable(element)) {
+      const seq = doc.sequence.find((q) => q.elementId === id);
+      const row = el('div', 'tb-row-btns tb-card-race');
+      if (seq) {
+        const number = gateNumberOf(doc, seq.id);
+        row.append(el('span', 'tb-num', number == null ? '\u00b7' : String(number)),
+          el('span', 'tb-help', number == null ? 'A bend in the race' : `Gate ${number} of the race`));
+        row.append(button(kindOf(element) === KIND.MARKER ? 'Other side' : 'Reverse', 'tb-btn', () => this.host.flipFace(seq.id),
+          'Fly it the other way. X'));
+      } else {
+        row.append(button(doc.sequence.length ? `Make it gate ${doc.sequence.length + 1}` : 'Start a race here', 'tb-btn',
+          () => this.host.addToSequence(id), 'Put it on the end of the map\u2019s race'));
+      }
+      card.append(row);
+    }
+    if (element.type === 'cat') {
+      const row = el('div', 'tb-row-btns');
+      row.append(button('What does the cat do?', 'tb-btn', () => this.host.openCatIntro(), 'A page on the black cat'));
+      card.append(row);
     }
     card.append(actions);
     /* After the buttons, so a sentence appearing or going after a press moves nothing that is under the finger. */
@@ -4025,10 +4089,23 @@ export class Panels {
      * and no length, because a map has no lap; the drawer is the inspector and the report, so it says Details.
      */
     if (docModeOf(doc) === 'freestyle') {
-      this.stripNode = null;
-      this.stripSig = '';
       const report = this.host.report ?? null;
+      /* A MAP'S RACE: the gates in order as a strip, as a track's lap is, and the button that picks them. Only
+       * once there is a gate on the map to race through. */
+      const racing = doc.sequence.length > 0;
+      const canRace = racing || doc.elements.some((e) => isSequenceable(e));
+      if (!racing) {
+        this.stripNode = null;
+        this.stripSig = '';
+      }
+      const raceOn = this.host.armed === 'route';
       bar.append(
+        ...(racing ? [this.lapStrip()] : []),
+        ...(canRace ? [button(racing ? 'Race' : 'Make a race', raceOn ? 'tb-btn on' : 'tb-btn', () => this.host.raceTool(),
+          racing ? 'Pick the gates in the order they are flown. Backspace takes the last one off' : 'Turn the gates on this map into a race of your own')] : []),
+        ...(raceOn && racing
+          ? [button('Start over', 'tb-btn', () => this.host.startOrderOver(), 'Empty the race and pick it again. One undo brings it back')]
+          : []),
         fig('Things', String(doc.elements.length)),
         fig('Solids', report ? String(report.solids) : '0'),
         fig('Warnings', String(bad), bad ? 'bad' : 'good'),
@@ -4207,6 +4284,12 @@ export class Panels {
       return touched
         ? `${n} node${n === 1 ? '' : 's'} laid. Tap the next, tap the first to close a loop, tap the last again to finish. Backspace takes one back.${esc}`
         : `${n} node${n === 1 ? '' : 's'} laid. Click the next, click the first to close a loop, double click or Enter to finish. Backspace takes one back. Esc cancels.`;
+    }
+    if (armed === 'route') {
+      const put = touched ? ' Tap Race again to put the tool away.' : ' Backspace takes the last gate off. Esc puts the tool away.';
+      return doc.sequence.length
+        ? `Race: ${tap.toLowerCase()} the gate that comes next. ${doc.sequence.length} in so far, and the line shows the way round.${put}`
+        : `Race: ${tap.toLowerCase()} the gate the race starts at, then the next, in the order they are flown. Flags and cones count too, flown round.${put}`;
     }
     if (armed === 'vehicle') {
       return doc.elements.some((e) => kindOf(e) === KIND.ROAD)

@@ -616,10 +616,37 @@ simulator flies it as a freestyle map in the town's art style
   the race canvas, and the builder takes `?mode=` out of the address once it
   has read it, so a reload opens whatever the author switched to since.
 * It has **a scene**, a time of day and a ground, below.
-* **Nothing on a map is in `sequence`.** The builder never adds to it, and a
-  gate placed on a map is furniture: solid, drawn in the town's palette, and
-  flown through for style. `settings` is written and means nothing on a map.
+* **A map may have a race.** A gate placed on a map is furniture: solid,
+  drawn in the town's palette, and flown through for style. Its author can
+  also put gates in order, and then `sequence` is the map's race, read the
+  way a track's is. See **A race on a map** below. A map with an empty
+  `sequence`, which is every map written before 2026-12-07, has no race.
+  `settings` is written and means nothing on a map.
 * The race warnings do not apply to a map. It has its own, below.
+
+### A race on a map
+
+The owner's ask of 2026-12-07: a map's builder can order the gates they
+placed into a track, and the map flies it as one. Nothing new is written:
+it is `sequence`, exactly as a race track's, entries pointing at a gate, a
+flag, a cone or a pole on the map.
+
+* **Adding a piece to a map's race pins its heading** (`yawOverridden`
+  written `true`), because a gate on a map stands where its author threaded
+  it between buildings and turning it to face along the line would put it
+  in a wall. Only the entry sign is chosen for it, and Reverse flips it.
+* **The simulator reads it with `courseFromDocument`**, as it reads a race
+  track, with one difference: a map's gates are scored at the document's
+  own size, because a map stands them up at that size
+  (`src/props/course.js`), where a race field builds its gates 15 percent
+  larger.
+* **It is timed beside the run, the way a yard track is**
+  (`src/maps/built/gaterace.js`, `src/game/yardrace.js`): the map stays a
+  freestyle map, the clock starts on the first gate, the next gate is lit
+  and the flight line shows the way, and flying well away from the race
+  puts it back to its first gate. A race of flags alone has nothing to
+  start a clock on and is not timed.
+* The race warnings do not apply to a map; its own do.
 
 ### The scene
 
@@ -713,6 +740,7 @@ different wreck, advert or colour.
 | `tree` | T | Nature | any | `sakura` `street` `pine` | `size` 1x [0.5, 3] scale, `variant` 1 [1, 99] count |
 | `gap` | J | Scoring | any |  | `width` 4 m [1, 40], `height` 3 m [1, 40] |
 | `balloonChase` | none | Scoring | any |  | `radius` 80 m [30, 200], `height` 14 m [8, 40], `speed` 1x [0.5, 1.5] scale |
+| `cat` | none | Nature | any |  | `size` 2x [1, 4] scale, `roam` 15 m [8, 30] |
 
 The furniture a map may also hold is the builder's own: `gate`,
 `flaggedGate`, `doubleStack`, `ladder`, `diveGate`, `barrier`,
@@ -997,6 +1025,7 @@ through is a trap, not a line.
 | `fs-slot` | warn | a space between two elements' solids wider than 5 cm and narrower than 1.4 m |
 | `fs-sails` | warn | an element's solids stand in the disc a windmill's sails turn through, which `fs-overlap` cannot see because the sails are not solids |
 | `fs-balloons` | warn | a second `balloonChase` on the map, which is not flown: a map flies the first one it holds |
+| `fs-cats` | warn | a fourth `cat` on the map, which is not in it: a map has room for three |
 | `fs-gap-blocked` | warn | a named gap has a solid across its window |
 | `fs-outside` | warn | an element stands outside the plot, or its solids reach more than half a metre past its edge |
 | `fs-buried` | warn | an asset is sunk wholly under the ground (its highest solid top is within 2 cm of the paving or under it), so nothing of it is drawn or solid |

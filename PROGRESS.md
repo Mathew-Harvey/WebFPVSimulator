@@ -78383,3 +78383,35 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 - The owner, 2026-12-07 12:57Z: "push to web and steam main", answering PR 305 (the two 2026-12-06 entries for claude/project-thread-sy50u1 above). Main had moved by three commits (the 2026-12-07 bug board run: conifer whorls in `src/props/kit.js`, `scripts/cedar-check.js`, PROGRESS.md); merged into the branch, the one conflict was PROGRESS.md, both sides kept in date order. Main is then fast forwarded to the branch, never forced.
 - The Steam half goes to the thread "Bring the Steam game up to date", which owns the repack's subtree pulls.
 - Trick names are on by default from this deploy, the owner's pick of 2026-12-06 12:13Z ("On for everyone, once"): a returning pilot on Lines only lands on Free flight once.
+
+## 2026-12-08 | claude/project-thread-niljqa | A race through a map's own gates, and the black cat on a map
+
+The owner, 2026-12-07 23:39Z: "In the map builder for freestyle maps, make it so I can order race gates I add and that makes a track, and the gates light up in order as a fly and the flight ribbon works. The map builder should introduce this concept to people nicely. Also in the map builder a the cat, again with a way to introduce the cat and what is does".
+
+### What changed
+
+- A map may now carry a `sequence`, its race. `src/maps/built/gaterace.js` (`mapRaceOf`) turns it into a yard style track, and the shell times it with the yard's own race (`src/game/yardrace.js`, the yard HUD), so the map stays a freestyle map: fly the race or fly off and the race waits at the start (40 m past the race's reach resets it). A map with no order has no race and pays nothing.
+- The next gate glows (`src/maps/built/gatelights.js`: ONE additive plane moved from gate to gate, green on the face to fly through, red behind; a flag gets a ring round its pole) and the flight line (`src/render/flightline.js`, the race tracks' own ribbon) is built for the race and follows it. `view.setTrackGate` is the map's own call, apart from the main race's `setNextGate`, and `yardLight()` in `src/main.js` calls it on every pass, reset and load.
+- `courseFromDocument` scores a map's gate through the hole the map stands up (`stationScale`, 1 on a map), not the race class's scale, because a map's pieces are never scaled.
+- A gate added to a map's race keeps the heading its author gave it (`addToSequence`, `yawOverridden` on a map): on a race track the order turns the gates, on a map the author already did.
+- The black cat is a piece (`cat`, Nature, ghost: never solid): the yard cat's own mind and drawing (`makeCat`) on a patch the piece names (`src/maps/built/mapcattrack.js`, `mapcat.js`), up to three on a map (`MAX_CATS`, warning `fs-cats` past it). Each cat is guarded: a throw while building or living puts that cat away for the visit instead of stopping the map or raising the fault banner (the guard owed on the yard cat, not yet given to the yards themselves).
+- The builder: a Race button on a map's foot bar, the Fly order tool on a map with the coach saying what a click does, numbers and the way round on the plan and in the room, a Race row on every gate's card (Add to the race, Reverse, Take out) and an In the race list on the map's card. Two magazine intro pages, each shown once per browser (`webfpv.trackbuilder.intros.v1`) and again from a button: "Race your map" (picture from the real game, assets/gate/maprace.jpg) and "The black cat" (assets/gate/cat.jpg, from the black cat pictures). Player text carries no sizes or counts of parts.
+- The board needs no change: it stores a map's document whole, `sequence` included.
+- Bandwidth: the cat's code (the yard cat's, about 300 KB) is fetched only by a map that has a cat (a dynamic import in `src/maps/built/index.js`); a static import had put it in every built map's preload, which `lint:preload` showed when it went stale. The race's two small modules are preloaded.
+
+### Latency
+
+- A map with no race and no cat: no change (nothing is built). A race: one more draw call for the glow, one for the flight line (the same as a race track's), both built at load, no per frame work but a matrix copy on a pass. A cat: the yard cat's own cost per cat (one draw call in view, about 10 microseconds of CPU a frame), at most three. Proxies only, no GPU in this container.
+
+### Checks run on this tree
+
+- `npm run check:mapgate` (new, scripts/mapgate-check.js): 28 passed in Node; with `-- --browser` 41 of 41 in the real shell on the built map seeded with a four gate race and a cat: the race is timed, the glow stands in gate 1, a teleport through each gate in order moves the race and the glow on, the flight line is drawn, the cat is there, no page error (the board's stats beacon, unserved here, filtered).
+- Builder selftest 2701 of 2701 (it caught the missing `cat` row in schema.md first), `check:yardtrack` all passed, `check:flightline` 658 of 658, `check:balloons` 34 of 34, `check:props` passed, `check:flaground` 1948 of 1948, `lint:i18n` ok (new strings fall back to English in the other languages), `lint:nouns` 148 retired names, the same 148 as on the base. `check:builder`: one failure was this change's (the cat's intro opened on arming and the walk of every map tool clicked under it; the walk now presses Got it as a person would, and the case passes); four more fail the same way on origin/main 5d43593, run there with `--only` (passes by touch, the Nationals qualifier's Spiral down button, five inch empty, official tracks), so they are not this change's.
+
+### What went wrong
+
+- The first mapgate heading test failed on the test itself (two gates created before either was pushed shared an id); fixed in the test.
+- The cat's code first went into every map's preload (above); now lazy, preload regenerated, `lint:preload` and `lint:boot` clean.
+- The intro pages first came with a Cancel beside Not now and Got it; `modal` takes `noClose` now and the intros use it.
+
+Not flown by a person.

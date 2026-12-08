@@ -58,7 +58,10 @@ export function inAskZone(t, x, z) {
 export class YardRace {
   constructor(track) {
     this.track = track;
-    this.race = new Race(track.gates, 'micro');
+    /* A yard's is a whoop room's track; a freestyle map's own race
+     * (src/maps/built/gaterace.js) says it is the five inch field's, which
+     * scores through a deeper box. */
+    this.race = new Race(track.gates, track.trackClass === 'full' ? 'full' : 'micro');
     this.near = false;
     this.armed = true;
   }

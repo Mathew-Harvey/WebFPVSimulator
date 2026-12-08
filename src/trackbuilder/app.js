@@ -315,6 +315,8 @@ const CANVAS_NAMES = { full: 'five inch', micro: 'whoop', freestyle: 'freestyle'
  * (MENUS-PLAN.md 1.25). A browser that already has a saved document has read
  * it, whoever saved it.
  */
+/* Which of the map pages (introPage) this visitor has seen, a comma list: race, cat. */
+export const INTRO_KEY = 'webfpv.trackbuilder.intros.v1';
 const SAVED_ONCE_KEY = 'webfpv.trackbuilder.savedonce.v1';
 
 function savedOnce() {
@@ -397,8 +399,8 @@ const CHOICES = [
     label: 'Freestyle',
     art: '../../assets/gate/freestyle.jpg',
     quad: '../../assets/quads/5inch.webp',
-    blurb: `A map of your own on a ${groundOf('freestyle').words}. Buildings, cranes, a skate set and named gaps wherever you put them, flown on the five inch with no gates and no clock.`,
-    facts: ['No gates', groundOf('freestyle').fact, 'Five inch'],
+    blurb: `A map of your own on a ${groundOf('freestyle').words}. Buildings, cranes, a skate set, named gaps and a black cat wherever you put them, flown on the five inch, with a race through your own gates if you want one.`,
+    facts: ['Your own race', groundOf('freestyle').fact, 'Five inch'],
   },
 ];
 
@@ -1498,7 +1500,10 @@ export class App {
     /* A map has no flying order, so no line to derive. What it has instead
      * is the world it builds, and the report checks that. */
     if (docModeOf(this.doc) === 'freestyle') {
-      this.path = null;
+      /* Unless its builder has put gates in order: a map's race (src/maps/built/gaterace.js) has the line a
+       * track's has, drawn on the plan and in the room so the way round is seen while it is built. Its warnings
+       * are still the map's. */
+      this.path = this.doc.sequence.length ? buildPath(this.doc) : null;
       this.report = freestyleReport(this.doc);
       this.warnings = sortWarnings(this.report.warnings);
       return;
@@ -2018,6 +2023,9 @@ export class App {
     if (this.armed === 'letter') {
       this.sayOnce('arm letter', `Pick the letter under the tool, then click the ${wordsFor(this.doc).place}. Each gap in it is a gate to fly through: a W has the one between its two Vs, a B has two.`);
     }
+    if (this.armed === 'cat' && !this.introSeen('cat')) {
+      this.openCatIntro();
+    }
     if (this.armed === 'road') {
       this.sayOnce('arm road', 'Click to lay the road’s nodes: it bends through them the way a car can drive. Click the first node to close a loop, press Enter or double click to finish it open, Escape to stop.');
     } else if (this.armed === 'vehicle') {
@@ -2428,7 +2436,7 @@ export class App {
         const yaw = def.kind === KIND.ANNOTATION ? 0 : this.newYawFor(type);
         /* It stands at the height the room found under the pointer (`world.z`): a roof, a container, the
          * paving. Paint has no height to take and the plan gives none, and a bar on legs starts at its own. */
-        const high = def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION && !def.standsFree && Number.isFinite(world.z) && world.z > 0;
+        const high = def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION && !def.standsFree && type !== 'cat' && Number.isFinite(world.z) && world.z > 0;
         const element = createElement(d, type, high ? world : { x: world.x, y: world.y }, yaw);
         if (def.kind === KIND.DECAL && this.armedLogoId
           && logosOf(d).some((l) => l.id === this.armedLogoId)) {
@@ -2548,6 +2556,9 @@ export class App {
   rebuildPathForDrag() {
     if (this.pathVisible || docModeOf(this.doc) !== 'freestyle') {
       this.rebuildPath();
+    } else if (this.doc.sequence.length) {
+      /* A map's race: the line follows the gate being dragged, and the map's report waits for the drop. */
+      this.path = buildPath(this.doc);
     }
   }
 
@@ -6480,6 +6491,115 @@ export class App {
     (current || grid.querySelector('.tb-choose-card')).focus();
   }
 
+  /*
+   * TWO PAGES THAT INTRODUCE WHAT A MAP CAN HOLD, the owner's ask of 2026-12-07: "The map builder should introduce
+   * this concept to people nicely" of a map's race, and "a way to introduce the cat and what is does". Each is a page
+   * of the quad picker's magazine, as the chooser is (tb-chooser in index.html): a picture from the game in an ink
+   * frame and three panels that say what it is, how to make it and what the pilot sees. Shown by itself the first
+   * time an author reaches for either (raceTool, and arming or placing a cat), kept in INTRO_KEY so it is not shown
+   * again, and always there behind a button: How races work on a gate's card, What does the cat do? on a cat's.
+   * Words a pilot reads, so no lengths and no counts of anything.
+   */
+  introPage(title, art, lede, steps, actions) {
+    const body = document.createElement('div');
+    body.className = 'tb-intro-page';
+    const frame = document.createElement('div');
+    frame.className = 'tb-intro-art';
+    const img = document.createElement('img');
+    img.src = art.src;
+    img.alt = art.alt;
+    img.decoding = 'async';
+    frame.append(img);
+    if (art.sfx) {
+      const sfx = document.createElement('span');
+      sfx.className = 'tb-intro-sfx';
+      sfx.textContent = art.sfx;
+      sfx.setAttribute('aria-hidden', 'true');
+      frame.append(sfx);
+    }
+    const text = document.createElement('div');
+    text.className = 'tb-intro-text';
+    const p = document.createElement('p');
+    p.className = 'tb-intro-lede';
+    p.textContent = lede;
+    const list = document.createElement('ol');
+    list.className = 'tb-intro-steps';
+    for (const [head, line] of steps) {
+      const li = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = head;
+      const span = document.createElement('span');
+      span.textContent = line;
+      li.append(strong, span);
+      list.append(li);
+    }
+    text.append(p, list);
+    body.append(frame, text);
+    this.modal(title, body, actions, { cls: 'tb-chooser tb-intro', noClose: true });
+    this.nodes.modal.querySelector('.tb-row-btns .tb-btn')?.focus({ preventScroll: true });
+  }
+
+  /* Whether this visitor has seen one of the pages, and that they now have. */
+  introSeen(which) {
+    try {
+      return (localStorage.getItem(INTRO_KEY) || '').split(',').includes(which);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  markIntroSeen(which) {
+    try {
+      const had = (localStorage.getItem(INTRO_KEY) || '').split(',').filter(Boolean);
+      if (!had.includes(which)) {
+        localStorage.setItem(INTRO_KEY, [...had, which].join(','));
+      }
+    } catch (e) {
+      /* Storage refused: the page shows again next time, which is no harm. */
+    }
+  }
+
+  /* The race button on a map's bar: the page the first time, the Race tool after. */
+  raceTool() {
+    if (!this.introSeen('race')) {
+      this.openRaceIntro();
+      return;
+    }
+    this.arm('route');
+  }
+
+  openRaceIntro() {
+    this.markIntroSeen('race');
+    const racing = this.doc.sequence.length > 0;
+    this.introPage('Race your map', {
+      src: '../../assets/gate/maprace.jpg',
+      alt: 'A gate on a freestyle map glowing green, with the flight line ribbon running through it to the next gate',
+      sfx: 'GO!',
+    }, 'Your gates can be more than something to thread. Put them in order and the map has a race of its own, flown on the five inch, right in the middle of everything you built.', [
+      ['Pick the order', 'Press Race, then click the gates one after another in the order they are flown. Flags and cones count too, flown round. A number appears over each, and a line shows the way round.'],
+      ['Turn it round', 'Every gate keeps the way you turned it. If the race goes through one backwards, pick it and press Reverse.'],
+      ['Fly it', 'The next gate glows green and the flight line ribbon shows the way through the next two. Fly through the first gate and the clock starts; fly off to play the rest of the map and the race waits for you at the start.'],
+    ], [
+      { label: racing ? 'Carry on picking' : 'Pick the gates', run: () => { if (this.armed !== 'route') { this.arm('route'); } } },
+      { label: 'Not now', run: () => {} },
+    ]);
+  }
+
+  openCatIntro() {
+    this.markIntroSeen('cat');
+    this.introPage('The black cat', {
+      src: '../../assets/gate/cat.jpg',
+      alt: 'The black cat crouched on a lawn, looking up with big gold eyes',
+      sfx: 'NYA',
+    }, 'A cat that lives on your map. It is not scenery: it hunts your quad. It is never solid and it never touches you, so it is something to play with, never something to crash into.', [
+      ['Put it down', 'Place it on the ground where it should live. The dashed square is its patch: Roam makes it bigger or smaller, and it keeps to it.'],
+      ['Watch it hunt', 'Fly near and it notices you, stares, creeps up low, wiggles and pounces. Hover over it and it leaps and bats at the quad.'],
+      ['Make it yours', 'Size 1 is a real cat; bigger reads better from up high. Up to three cats on one map, and if the map has a race, they lie in wait beside the line.'],
+    ], [
+      { label: 'Got it', run: () => {} },
+    ]);
+  }
+
   /* Whether the chooser is the dialog that is up. */
   choosing() {
     return !this.nodes.modal.hidden && Boolean(this.nodes.modal.querySelector('.tb-choose'));
@@ -7257,7 +7377,12 @@ export class App {
     close.className = 'tb-btn';
     close.textContent = actions.length || opts.primary ? 'Cancel' : 'Close';
     close.addEventListener('click', () => this.closeModal());
-    row.append(close);
+    /* An intro page carries its own way out (Not now, Got it), and a Cancel
+     * beside it would be a second word for the same press. Escape and the
+     * backdrop still close it. */
+    if (!opts.noClose) {
+      row.append(close);
+    }
     box.append(row);
     back.append(box);
     /* The keyboard goes into the dialog, onto the box itself, so Tab reaches

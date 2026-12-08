@@ -401,6 +401,25 @@ export const PROP_TYPES = {
     limits: { radius: [30, 200, M], height: [8, 40, M], speed: [0.5, 1.5, X] },
     labels: { radius: 'Radius', height: 'Height', speed: 'Speed' },
   },
+  /*
+   * THE BLACK CAT, the owner's ask of 2026-12-07 ("in the map builder a the
+   * cat, again with a way to introduce the cat and what is does"): the yard
+   * cat (src/maps/yardtrack/) on any map, living on the patch of ground Roam
+   * each way of where it is put (src/maps/built/mapcat.js). A picture and a
+   * mind: nothing of it is solid, and it never touches the quad. Last, for the
+   * reason at windmill.
+   */
+  cat: {
+    label: 'Black cat',
+    key: '',
+    group: 'nature',
+    turns: 'any',
+    ghost: true,
+    note: 'A black cat that lives here. It watches your quad, stalks it, crouches and pounces, and bats at it as it goes by, but it never touches you, so it is never something to crash into. Roam is how far it wanders each way. Size 1 is a real cat; bigger reads better from the air.',
+    dims: { size: 2, roam: 15 },
+    limits: { size: [1, 4, X], roam: [8, 30, M] },
+    labels: { size: 'Size', roam: 'Roam' },
+  },
 };
 
 /* The builder's own types a freestyle palette also offers, in order. */
@@ -649,6 +668,8 @@ export function approxHeight(type, dims, style, tilt = 0) {
     case 'gap': return d.height ?? 1;
     /* The spot on the ground the plane flies round: nothing stands on it. */
     case 'balloonChase': return 0.05;
+    /* A cat sitting up, at its Size. */
+    case 'cat': return 0.6 * (d.size ?? 2);
     /* The hand rail, 0.88 over the top step. */
     case 'stairs': return (d.steps ?? 7) * 0.17 + 0.95;
     case 'tree': return (TREE_H[style] ?? TREE_H.sakura) * (d.size ?? 1);

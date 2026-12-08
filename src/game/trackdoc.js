@@ -429,6 +429,11 @@ function buildCourse(raw) {
   /* How much larger than the author's figures this track is built. One on a
    * RaceGOW room, 15 percent on the field. See gateScaleFor. */
   const gateScale = gateScaleFor(cls);
+  /* A MAP'S RACE (src/maps/built/gaterace.js) is scored through the gates the map stands up, and those are the
+   * document's own size (src/props/course.js), not the field's 15 percent larger build, so the hole that scores
+   * and the glow round it are the hole the pilot sees. Only the stations read this on a map; nothing builds a
+   * race field from one. */
+  const stationScale = docModeOf(doc) === 'freestyle' ? 1 : gateScale;
   const warnings = [...repairs];
 
   /* One structure per element. Markers stand on the field; flags and cones
@@ -732,7 +737,7 @@ function buildCourse(raw) {
     /* The hole's own across offset is part of the letter and so goes through the obstacle scale with it, as the pipe
      * does. (Positions are never scaled: the piece stands where the author put it.) */
     const f = apertureFrame(el.yaw, el.pitch);
-    const across = letter ? (ap.centerX ?? 0) * gateScale : 0;
+    const across = letter ? (ap.centerX ?? 0) * stationScale : 0;
     const pos = toScene(field, {
       x: el.position.x + f.widthAxis.x * across,
       y: el.position.y + f.widthAxis.y * across,
@@ -749,7 +754,7 @@ function buildCourse(raw) {
     if (!letter) {
       const ax = gateAcross(yaw);
       const ay = gateUp(yaw, tilt);
-      const centreHere = elev(el.position.z) + ap.centerH * gateScale;
+      const centreHere = elev(el.position.z) + ap.centerH * stationScale;
       for (const m of doc.elements) {
         if (m.joinedTo !== el.id || !isJoined(m)) {
           continue;
@@ -757,13 +762,13 @@ function buildCourse(raw) {
         const apM = aperturesOf(m)[0];
         const at = toScene(field, m.position);
         const dx = at.x - pos.x;
-        const dy = elev(m.position.z) + apM.centerH * gateScale - centreHere;
+        const dy = elev(m.position.z) + apM.centerH * stationScale - centreHere;
         const dz = at.z - pos.z;
         also.push({
           across: dx * ax.x + dy * ax.y + dz * ax.z,
           up: dx * ay.x + dy * ay.y + dz * ay.z,
-          clearW: apM.clearW * gateScale,
-          clearH: apM.clearH * gateScale,
+          clearW: apM.clearW * stationScale,
+          clearH: apM.clearH * stationScale,
         });
       }
     }
@@ -777,14 +782,14 @@ function buildCourse(raw) {
       z: pos.z,
       baseY: elev(el.position.z),
       /* Height of THIS opening's centre above the structure's base, built. */
-      centreY: ap.centerH * gateScale,
-      clearW: ap.clearW * gateScale,
-      clearH: ap.clearH * gateScale,
+      centreY: ap.centerH * stationScale,
+      clearW: ap.clearW * stationScale,
+      clearH: ap.clearH * stationScale,
       ...(also.length ? { also } : {}),
       ...(ap.shape ? { shape: ap.shape } : {}),
       /* The hole as this pass scores it: its corners about its own point, in the frame the pass test works in, which
        * is the document's across axis when the pass is along the normal and the other way round when it is not. */
-      ...(ap.shape === 'poly' ? { poly: stationPolygon(ap.poly, gateScale, along) } : {}),
+      ...(ap.shape === 'poly' ? { poly: stationPolygon(ap.poly, stationScale, along) } : {}),
       yaw,
       pitch: tilt,
       name: structure.name,

@@ -118,6 +118,11 @@ import { lookOf, kitLook, paintLights, paintSky, paintPost, skyLook } from './lo
 import { STF_PAINTED } from '../../game/egg.js';
 import { chooseStfSpot, choosePartnerSpots, choosePatronSpots, chooseHiddenSpot, HIDDEN_PATRON, partnerKey, stfKey } from './egg.js';
 import { choosePatrons } from '../../partners/patrons.js';
+import { mapRaceOf } from './gaterace.js';
+import { makeGateLights } from './gatelights.js';
+
+/* A map with no cat: the set mapcat.js would hand back, without loading it. */
+const NO_CATS = Object.freeze({ cats: [], update() {}, stats: () => [] });
 import { trafficOf, uploadTraffic, roadKeepOut } from './traffic.js';
 import { buildRoadMesh, roadCover } from './roadmesh.js';
 import { buildCars } from './cars.js';
@@ -1709,6 +1714,35 @@ export async function buildMap(shell, onProgress, options) {
   const dims = shell.resize();
   pipeline.setSize(dims.w, dims.h);
 
+  /*
+   * THE MAP'S RACE, when its builder put gates in order (./gaterace.js), and
+   * the glow and flight line that show the way round it (./gatelights.js):
+   * timed by the shell as a yard track is, beside the run. Null on a map
+   * with no order, which then builds and pays for nothing of it. The start
+   * gate is lit from the first frame, so the way in is the first thing seen.
+   */
+  const gateRace = mapRaceOf(doc, placed.spawn);
+  const gateLights = gateRace ? makeGateLights(scene, gateRace) : null;
+  if (gateLights) {
+    gateLights.setTarget(0, gateRace.gates.length > 1 ? 1 : -1);
+  }
+  /* The map's cats (./mapcat.js), before the programs are warmed for the
+   * reason given there. None on a map with no cat, and then the cat's code
+   * is not fetched either: it is the yard cat's whole mind and body, about
+   * 300 KB, and every map that does not have one would download it for
+   * nothing. A static import would put it in every built map's preload. */
+  const hasCat = placed.items.some((it) => it.el && it.el.type === 'cat');
+  const catSet = hasCat ? (await import('./mapcat.js')).addMapCats({
+    scene,
+    items: placed.items,
+    race: gateRace,
+    spawn: placed.spawn,
+    colliders,
+    shell,
+    lite: q.id === 'low',
+    sun,
+  }) : NO_CATS;
+
   scene.add(shell.quad);
   /* Every program the yard draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -1844,7 +1878,37 @@ export async function buildMap(shell, onProgress, options) {
       for (const t of turning) {
         t.turn.rotation.x = rotorAngle(t.tag, step);
       }
+      if (catSet.cats.length) {
+        catSet.update(step);
+      }
     },
+    /*
+     * THE MAP'S RACE, for the shell (./gaterace.js): the shape a yard track
+     * has, so the shell times it with the yard's YardRace and HUD, or null.
+     * setTrackGate lights the gate that race wants next and moves the flight
+     * line with it; it is the yard race's, apart from setNextGate, which is
+     * the run's own race and has no gates on a map.
+     */
+    yardTrack: gateRace,
+    setTrackGate(i, follow) {
+      if (gateLights) {
+        gateLights.setTarget(i, follow);
+      }
+    },
+    /* The flight line's setting and its state, as a race track's view has
+     * them (src/render/scene.js). A no op on a map with no race. */
+    setFlightLine(on) {
+      if (gateLights) {
+        gateLights.setFlightLine(on);
+      }
+    },
+    get flightLine() {
+      return gateLights ? gateLights.flightLine : null;
+    },
+    /* The first cat, for the harness, as a yard's is (window.__yardCat),
+     * and all of them. */
+    yardCat: catSet.cats[0] ?? null,
+    mapCats: catSet.cats,
     /*
      * THE SAILS, for the shell: null on a map with no windmill, and then the
      * shell seats nothing. Otherwise src/props/windmill.js sailsOf's answer,
@@ -2002,9 +2066,15 @@ export async function buildMap(shell, onProgress, options) {
       inkFar: pipeline.inkFar,
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
       manga: { lines: pipeline.manga.ok, tone: pipeline.manga.tone },
+      /* The race through the map's gates, and its cats. */
+      race: gateRace ? { gates: gateRace.gates.length, line: gateRace.line.length, leaveR: gateRace.leaveR } : null,
+      cats: catSet.stats(),
       buildMs,
     }),
     dispose() {
+      if (gateLights) {
+        gateLights.dispose();
+      }
       ground.cancelLogos();
       shell.evictSessionRoots(scene);
       roads.dispose();

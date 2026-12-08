@@ -79,7 +79,7 @@ import {
 import {
   gateLayout, gateDraw, flagLayout, flagDraw, coneLayout, coneDraw, poleMarkerLayout,
   barrierLayout, barrierDraw, hpoleLayout, padsLayout, padsDraw, gapLayout, decalLayout,
-  balloonChaseLayout,
+  balloonChaseLayout, catLayout,
 } from './course.js';
 
 const CODE = {
@@ -108,6 +108,7 @@ const CODE = {
   windmill: [windmillLayout, windmillDraw],
   gap: [gapLayout, null],
   balloonChase: [balloonChaseLayout, null],
+  cat: [catLayout, null],
 };
 
 /* Every prop, its data and its code, keyed by type. */

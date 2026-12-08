@@ -1526,7 +1526,7 @@ export class View3D {
       const k = el ? ELEMENTS[el.type]?.kind : null;
       /* A window, a car, a label, a ring and a balloon chase's mast are not
        * things to stand on. */
-      if (el && el.type !== 'balloonChase' && ![KIND.ZONE, KIND.VEHICLE, KIND.ANNOTATION, KIND.DECAL, KIND.ROAD].includes(k)) {
+      if (el && el.type !== 'balloonChase' && el.type !== 'cat' && ![KIND.ZONE, KIND.VEHICLE, KIND.ANNOTATION, KIND.DECAL, KIND.ROAD].includes(k)) {
         t = h.distance;
         break;
       }
@@ -3256,7 +3256,8 @@ export class View3D {
       this.pathLine = null;
     }
     const path = this.host.path;
-    if (this.content && this.host.pathVisible && path && path.samples.length > 1) {
+    const shown = this.host.pathVisible || (this.builtFreestyle && this.host.doc.sequence.length > 0);
+    if (this.content && shown && path && path.samples.length > 1) {
       this.pathLine = this.buildPath(path);
       this.content.add(this.pathLine);
     }
@@ -3455,6 +3456,9 @@ export class View3D {
     }
     if (el.type === 'balloonChase') {
       return this.buildBalloonChase(el, false, true);
+    }
+    if (el.type === 'cat') {
+      return this.buildCatMarker(el, false, true);
     }
     const asset = FS && def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION ? FS.assetOf(el) : null;
     if (!asset) {
@@ -4290,13 +4294,21 @@ export class View3D {
     } else if (roadKind === KIND.VEHICLE) {
       g.add(this.buildCarOutline(ringFor));
     }
+    /* A MAP'S RACE (src/maps/built/gaterace.js): the line round it and a number over each gate in it, the way a
+     * track shows its order, so the way round is seen while it is built. Nothing on a map with no order. */
+    this.pathLine = null;
+    if (doc.sequence.length && this.host.path && this.host.path.samples.length > 1) {
+      this.pathLine = this.buildPath(this.host.path);
+      g.add(this.pathLine);
+      this.buildTagSpecs(doc);
+    }
     this.sweepAssets(used);
     this.content = g;
     (fs ? fs.root : this.root).add(g);
     this.buildTraffic(doc);
     this.faceSig = this.signature();
     this.applyHover();
-    /* A track's numbers are HTML over the canvas and a map has none, so any a track left are taken away. */
+    /* A track's numbers are HTML over the canvas; a map has them only for its race, so any others are taken away. */
     this.syncBubbles();
   }
 
@@ -4590,6 +4602,9 @@ export class View3D {
     }
     if (el.type === 'balloonChase') {
       return this.buildBalloonChase(el, selected);
+    }
+    if (el.type === 'cat') {
+      return this.buildCatMarker(el, selected);
     }
     if (def.kind === KIND.ROAD || def.kind === KIND.VEHICLE) {
       /* Drawn all together by buildTraffic, the way the simulator draws
@@ -4911,6 +4926,69 @@ export class View3D {
       color: tone, dashSize: 4, gapSize: 3, transparent: true, opacity: selected ? 0.95 : 0.6, depthWrite: false,
     }));
     line.computeLineDistances();
+    holder.add(line);
+    return holder;
+  }
+
+  /*
+   * THE BLACK CAT (src/maps/built/mapcat.js), as the builder shows it: the
+   * simulator's cat is a mesh the game poses, so the room has a little one of
+   * its own sitting where it lives, at its Size, ink black with gold eyes, and
+   * the ground it may wander drawn as a dashed square Roam each way, which is
+   * the only place the game will let it go.
+   */
+  buildCatMarker(el, selected, ghost = false) {
+    const k = Math.max(1, el.dims.size || 2);
+    const roam = Math.max(1, el.dims.roam || 15);
+    const holder = new THREE.Group();
+    holder.position.set(el.position.x, el.position.y, 0);
+    holder.rotation.z = el.yaw || 0;
+    const fur = new THREE.MeshBasicMaterial({
+      color: selected ? COL.frameSel : 0x24242e, transparent: ghost, opacity: ghost ? 0.55 : 1, depthWrite: !ghost,
+    });
+    const eye = new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: ghost, opacity: ghost ? 0.55 : 1 });
+    const parts = [];
+    /* Sitting up, facing +x: a body, a head, two ears, two eyes and a tail curled round. Metres of a real cat,
+     * times its Size. */
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), fur);
+    body.scale.set(1.15, 0.95, 1.35);
+    body.position.set(0, 0, 0.2);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), fur);
+    head.position.set(0.06, 0, 0.47);
+    parts.push(body, head);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4).rotateX(Math.PI / 2), fur);
+      ear.position.set(0.05, side * 0.065, 0.58);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), eye);
+      ball.position.set(0.155, side * 0.042, 0.48);
+      parts.push(ear, ball);
+    }
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 16, Math.PI * 1.2), fur);
+    tail.position.set(-0.05, 0, 0.04);
+    tail.rotation.z = Math.PI * 0.4;
+    parts.push(tail);
+    const cat = new THREE.Group();
+    cat.scale.setScalar(k);
+    for (const m of parts) {
+      if (!ghost) {
+        this.register(m, el);
+      }
+      cat.add(m);
+    }
+    holder.add(cat);
+    const tone = selected ? COL.frameSel : 0x24242e;
+    const square = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
+      square.push(x * roam, y * roam, 0.1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(square, 3));
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+      color: tone, dashSize: 1.5, gapSize: 1, transparent: true, opacity: selected ? 0.95 : 0.5, depthWrite: false,
+    }));
+    line.computeLineDistances();
+    /* The square is the world's, not turned with the cat. */
+    line.rotation.z = -(el.yaw || 0);
     holder.add(line);
     return holder;
   }

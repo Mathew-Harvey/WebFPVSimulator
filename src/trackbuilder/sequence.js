@@ -51,6 +51,12 @@ export function addToSequence(doc, elementId, apertureIndex = 0, atIndex = null)
   /* A gate that is flown is not decor (isDecor in elements.js), and is not combined into another one's (isJoined). */
   delete el.decor;
   delete el.joinedTo;
+  /* ON A MAP A GATE KEEPS THE WAY ITS AUTHOR TURNED IT. It stands among buildings, threaded between them, and turning
+   * it to face along the line (applyAutoFaces) would put it into a wall. Pinned, only which way through it is
+   * chosen, and Reverse changes that. */
+  if (doc.mode === 'freestyle') {
+    el.yawOverridden = true;
+  }
   const entry = createSequenceEntry(doc, elementId, apertureIndex);
   if (atIndex == null || atIndex < 0 || atIndex >= doc.sequence.length) {
     doc.sequence.push(entry);

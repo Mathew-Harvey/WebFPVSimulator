@@ -8117,6 +8117,16 @@ export async function boot({ loading, bootStart, mapId }) {
     yard.setRecordKey(recordKey());
     yard.setWeight(runWeight);
     yard.setTuned(offStock());
+    yardLight();
+  }
+
+  /* The gate the yard race wants next, lit, and the flight line with it, on
+   * a world that draws them: a freestyle map's own race (src/maps/built/
+   * gatelights.js). A no op on a house map's yard, which lights nothing. */
+  function yardLight() {
+    if (yard && view.setTrackGate) {
+      view.setTrackGate(yard.race.nextSceneIndex(), yard.race.followSceneIndex());
+    }
   }
 
   /* One frame's travel, scored as the race above scores its own: a beep
@@ -8126,6 +8136,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     const r = yard.step(prev, curr, simNow, nowWall, allow);
+    if (r.passed != null || r.left) {
+      yardLight();
+    }
     if (r.passed != null && typeof audio.event === 'function') {
       audio.event('gate');
     }
@@ -8493,6 +8506,8 @@ export async function boot({ loading, bootStart, mapId }) {
     applyRaceLine(ui.settings);
     applyFlightLine(ui.settings);
     applyGuidance(ui.settings);
+    /* A world rebuilt round the pilot lights the gate its race was on. */
+    yardLight();
     /* And a new GPU cost: the old world's average says nothing about this
      * one's. See reset in gpugate.js. */
     gpuGate.reset(true);

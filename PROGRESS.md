@@ -78438,3 +78438,7 @@ Mat, 2026-12-05 02:00Z in the thread: "add track/ map builder a the front page i
 
 - Read again before closing (00:34:27Z): 15 open, the 15 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:35:04Z to 00:35:11Z: 15 updates, 15 answered 200, all `wontfix`, because nothing is fixed on main. bug-62ec6a8f says it was reproduced, what did it (a menu button that keeps changing, channel 11 on that radio), that the fix is on the branch for the owner and not live, and what to do until then; bug-5e94b09b says why the whoop's number is a third of the five inch's on a full size field; bug-e55dcf07 says the blur is Low graphics at half resolution and where to raise it; bug-7e8f98b0 says Throttle mid and expo shape the curve; bug-b7f6b243 passes the crosshair ask on; the rest are feel notes and tunes kept, no code defect. Afterwards (00:35:11Z) the board lists 0 open and 0 in progress.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+### The owner's word, and main
+
+- The owner, 2026-12-08, answering this run's report and its question whether to fast forward main and pull the fix into the Steam game: "Yes , push to web and steam main". It covers this fix (1582b66) and this run's records on main here, and the repack's subtree pull of them to its main, under the checks the repack's CLAUDE.md names. Main had not moved from 5d43593 (fetched 00:45:47Z), so main is fast forwarded to the branch, nothing forced.

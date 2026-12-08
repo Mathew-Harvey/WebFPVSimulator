@@ -136,6 +136,14 @@ navigator.getGamepads = () => [null, null, null, null];`;
  * the default AETR one, marked stored, which is what the ticket's "map:
  * calibrated" is), and fullscreen off because a page with no gesture is
  * refused it anyway.
+ *
+ * `window.__chatter`, when set to { button, everyMs }, is a menu button that
+ * never rests, which is bug-62ec6a8f's TX16S: the button flips on the first
+ * read of the pads once `everyMs` has passed since its last flip. Tied to
+ * the reads rather than to a timer so the page sees a change on every frame
+ * it polls, however slowly this machine draws: the frame loop reads the pads
+ * several times a frame, all inside a millisecond or two, and frames here
+ * are 8 ms apart at the very fastest.
  */
 const TX15_SEED = `window.__pad = {
   index: 0,
@@ -146,7 +154,21 @@ const TX15_SEED = `window.__pad = {
   axes: [0, 0, -0.3, 0, -1, 0, -1, -1],
   buttons: Array.from({ length: 24 }, () => ({ pressed: false, touched: false, value: 0 })),
 };
-navigator.getGamepads = () => [window.__pad];
+window.__chatter = null;
+navigator.getGamepads = () => {
+  const c = window.__chatter;
+  if (c) {
+    const t = performance.now();
+    if (!(t < c.next)) {
+      const v = !window.__pad.buttons[c.button].pressed;
+      window.__pad.buttons[c.button] = { pressed: v, touched: v, value: v ? 1 : 0 };
+      window.__pad.timestamp += 1;
+      c.next = t + c.everyMs;
+      c.flips = (c.flips || 0) + 1;
+    }
+  }
+  return [window.__pad];
+};
 try {
   localStorage.setItem('webfpv_stick_map_v1', '{}');
   const k = ${JSON.stringify(SETTINGS_KEY)};
@@ -1429,6 +1451,7 @@ async function pausePage(page) {
   const fly = async () => {
     await ev(`${PAST_GATE}
       const pad = window.__pad;
+      window.__chatter = null;
       pad.axes = [0, 0, -0.3, 0, -1, 0, -1, -1];
       for (let i = 0; i < 24; i += 1) { pad.buttons[i] = { pressed: false, touched: false, value: 0 }; }
       pad.timestamp += 1;
@@ -1440,14 +1463,17 @@ async function pausePage(page) {
   /*
    * Press Escape with the radio doing `init`, then run `steps`, a list of
    * [ms after the press, change], and watch the screen for `ms`. Axes are the
-   * device's: 0 roll, 1 pitch, 2 throttle, 3 yaw. Returns when it resumed, if
-   * it did.
+   * device's: 0 roll, 1 pitch, 2 throttle, 3 yaw. A change may set `chatter`,
+   * { button, everyMs } or null, which is window.__chatter in TX15_SEED.
+   * Returns when it resumed, if it did, and how often a chattering button
+   * changed.
    */
   const replay = (init, steps, ms) => page.evaluate(`(async () => {
     const pad = window.__pad; const ui = window.__ui;
     const apply = (c) => {
       if (c.axes) for (const [i, v] of Object.entries(c.axes)) pad.axes[i] = v;
       if (c.buttons) for (const [i, v] of Object.entries(c.buttons)) pad.buttons[i] = { pressed: Boolean(v), touched: Boolean(v), value: v ? 1 : 0 };
+      if ('chatter' in c) window.__chatter = c.chatter ? { ...c.chatter, next: 0, flips: 0 } : null;
       pad.timestamp += 1;
     };
     const todo = ${JSON.stringify(steps)}.slice();
@@ -1463,8 +1489,9 @@ async function pausePage(page) {
       if (pausedAt !== null && ui.screen === 'flight' && resumedAt === null) resumedAt = Math.round(t);
       await new Promise((r) => setTimeout(r, 8));
     }
-    apply({ axes: { 0: 0, 1: 0 }, buttons: { 0: 0, 1: 0, 2: 0, 3: 0 } });
-    return { pausedAt, resumedAt, hot, screen: ui.screen };
+    const flips = window.__chatter ? window.__chatter.flips : null;
+    apply({ axes: { 0: 0, 1: 0 }, buttons: { 0: 0, 1: 0, 2: 0, 3: 0 }, chatter: null });
+    return { pausedAt, resumedAt, hot, screen: ui.screen, flips };
   })()`);
   /* Resume with the keyboard, the way the pilot who paused with it would. */
   const back = async () => {
@@ -1533,6 +1560,45 @@ async function pausePage(page) {
   check('a switch on button 0 thrown while the hand is still on the radio, inside the settle: swallowed',
     r.resumedAt === null && r.screen === 'paused', JSON.stringify(r));
   await back();
+
+  /*
+   * bug-62ec6a8f, a TX16S MK3: "I press the pause, and it pauses for a
+   * second, then starts playing immediately". Its report's record said
+   * "select 478ms on paused" five times running, each in the first 62 ms the
+   * settle allowed, and its button 2, a menu key, had read both up and down:
+   * a menu button that never rests. The settle asked only about the sticks,
+   * so on main 5d43593 every replay of this resumed the pause menu on the
+   * button's first change after the settle, the record reading "select" on
+   * "paused" as the ticket's did. Changing on every frame is the worst case
+   * of it; scripts/input-selftest.js steps slower ones.
+   */
+  await fly();
+  r = await replay({ chatter: { button: 2, everyMs: 6 } }, [], WINDOW);
+  const busy = await ev('return JSON.stringify(ui.padLogReport());').then(JSON.parse);
+  check('a menu button that never rests, button 2 changing on every frame, does not resume the pause menu: bug-62ec6a8f',
+    r.resumedAt === null && r.screen === 'paused' && r.flips > 20, JSON.stringify(r));
+  check('and it never reached the menu: the radio is still settling and nothing is on the record',
+    busy.gate === 'settling' && busy.last.length === 0, JSON.stringify(busy));
+  await back();
+
+  await fly();
+  r = await replay({ chatter: { button: 1, everyMs: 6 } }, [], WINDOW);
+  check('nor does button 1 doing the same, which is Back, which is Resume there',
+    r.resumedAt === null && r.screen === 'paused' && r.flips > 20, JSON.stringify(r));
+  await back();
+
+  /* Changed, not pressed: a switch latched on is at rest. */
+  await fly();
+  r = await replay({ buttons: { 2: 1 } }, [[1200, { axes: { 0: 0.8 } }], [1700, { axes: { 0: 0 } }]], 3200);
+  check('a switch latched on button 2 through the pause is a radio at rest: a roll right held after the settle resumes it',
+    r.resumedAt !== null && r.resumedAt >= 1300 && r.resumedAt <= 1900 && r.screen === 'flight', JSON.stringify(r));
+
+  /* And a button that stops chattering gives the radio back. */
+  await fly();
+  r = await replay({ chatter: { button: 2, everyMs: 6 } },
+    [[400, { chatter: null, buttons: { 2: 0 } }], [2000, { axes: { 0: 0.8 } }], [2500, { axes: { 0: 0 } }]], 3400);
+  check('and once a chattering button rests, the radio drives the menu again: roll right held after the settle resumes it',
+    r.resumedAt !== null && r.resumedAt >= 2100 && r.resumedAt <= 2700 && r.screen === 'flight', JSON.stringify(r));
 
   /* And the radio still works when it is meant. */
   await fly();

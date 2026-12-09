@@ -1207,6 +1207,31 @@ export async function postTime({
 }
 
 /*
+ * A LAP OF A FREESTYLE MAP'S GATE RACE, to that map's board (the board's
+ * /api/maps/:id/times, the owner's ask of 2026-12-09). The track's body
+ * without a three lap total or a ghost, which a map's board does not keep.
+ */
+export async function postMapTime({
+  mapId, name, lapMs, weight, tags, origin,
+}) {
+  const board = trimOrigin(origin || boardOrigin());
+  const body = { name, lapMs };
+  if (Number.isInteger(weight)) {
+    body.weight = weight;
+  }
+  const kinds = Array.isArray(tags) ? tags.filter((t) => TIME_TAGS.includes(t)) : [];
+  if (kinds.length) {
+    body.tags = kinds;
+  }
+  const res = await fetch(`${board}/api/maps/${encodeURIComponent(mapId)}/times`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return readJson(res);
+}
+
+/*
  * The posted times on one course, for the ghost picker: id, name, lapMs and
  * whether the board holds a recording, best first, the board's own order.
  * Same standing as fetchTrackList: a board that is down means an empty

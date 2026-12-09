@@ -136,6 +136,7 @@
     "check:yard": "node scripts/yardtrack-check.js",
     "check:cat": "node scripts/yardcat-check.js",
     "check:mapgate": "node scripts/mapgate-check.js",
+    "check:mapboard": "node scripts/mapboard-check.js",
     "check:windmill": "node scripts/windmill-check.js",
     "check:room": "node scripts/room-check.js",
     "check:rooms": "node scripts/rooms-check.js",

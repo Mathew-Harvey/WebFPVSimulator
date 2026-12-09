@@ -78626,3 +78626,22 @@ None in flight. The lap hook adds one comparison on the frame a lap counts; the 
 - `lint:shell`: the same 12 problems as main (worktree of origin/main run beside it), none new. `lint:nouns` fails 148 on main and here alike. `lint:i18n` ok. `seat:selftest` 41 of 41, `firstflight:selftest` 67 of 67, `lint:boot` 10 of 10, `check:fresh` after `gen-preload` (the two new modules were unlisted at first).
 - A headless Chromium against a local board on this branch: Fly solo shows both cards, Clubs opens from a `?club=` link, joining shows the name, a lap posted through the page's module lands as the leader, a slower one changes nothing, a lap on another track goes nowhere, and Fly on the club's track seats it and reaches flight. No page errors.
 - Not run: `npm run verify` (no physics, plant, ABI or build change). Not flown by a person.
+
+## 2026-12-09 | claude/project-thread-x2joh2 | A published map's gate race posts to the map's own board
+
+The owner, 2026-12-09, on the new board: "should see a all time leader board also on tracks and maps with tracks on them". The board gained `/api/maps/:id/times` (board PR 91, which deploys first). Here, a lap a published map's gate race counts (the yard race the shell already times it with, `yardStep`) goes to that map's board through `postMapTime` in `src/share/board.js`, on the same terms as a track's new best (`maybeAutoPost`): web edition only, Post my new bests on, a pilot name, faster than the last lap this browser posted there, from an idle turn. Only the published map the view is flying: the yard's own race and a career lesson are yard races too and post nothing. No ghost and no three lap total, which a map's board does not keep.
+
+### Latency
+
+None in flight: one boolean test on the frame a lap counts; the post is from an idle turn. Checked by reading the frame path.
+
+### What went wrong
+
+- The first draft read the page's `sharedMap`, which stays set after a pilot leaves the map for another world, so a lap of the yard's own race would have posted to the last map opened. It reads `view.shared` on the built world instead, and the check pins that.
+
+### Checks
+
+- `check:mapboard` (new, wired into package.json): the body and address of a map lap, and the guards on the hook. 10 of 10.
+- `check:mapgate` 28 of 28, `check:fresh` 27 of 27, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:board` PASS against the board branch beside it. `lint:shell` prints the same as the branch before this change.
+- A headless Chromium boots the page with no page error. Not flown by a person; nobody has flown a map race lap to a board yet, because no map on the live board has a race.
+- Not run: `npm run verify` (no physics, plant, ABI or build change).

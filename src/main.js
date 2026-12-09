@@ -114,7 +114,7 @@ import { lostStickNotice, noRadioNotice } from './ui/stickhelp.js';
  * when a pilot opens it, not at boot (loadCareer). */
 import {
   adoptMapFromLocation, adoptMostFlownTrack, adoptShareFromLocation, boardPageUrl, fetchGhost,
-  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postTime,
+  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postMapTime, postTime,
 } from './share/board.js';
 import { findBoardTwin, hasFlyableTrack, inspectCourse, publishCurrentCourse, pushOwnedListing, seatedCourseKey, suggestRemixName, syncOwnedIdentity } from './share/listing.js';
 import {
@@ -8283,6 +8283,47 @@ export async function boot({ loading, bootStart, mapId }) {
         (ui.settings.volume / 10) * (ui.settings.calloutLevel / 10),
       );
     }
+    if (r.lap) {
+      maybePostMapLap(yard.race.lastLapMs, yard.race.log[yard.race.log.length - 1]);
+    }
+  }
+
+  /*
+   * A NEW BEST ON A PUBLISHED MAP'S GATE RACE goes to that map's board,
+   * under the same rule as a track's new best (maybeAutoPost): only with
+   * Post my new bests on and a pilot name, only faster than the last lap
+   * this browser posted there, and from an idle turn, never inside the
+   * frame. The owner's ask of 2026-12-09, an all time board on maps that
+   * carry a race. Never from the Steam game, which reaches the board only
+   * on a community feature the pilot opened. A board that refuses or is
+   * down changes nothing: the lap is still on the HUD and in the record.
+   */
+  function maybePostMapLap(ms, entry) {
+    /* The map being flown, from the view and not the page's sharedMap: the
+     * yard's own race and a career lesson are yard races too, and neither
+     * is a published map's. */
+    const shared = view && view.id === 'built' && !view.careerKey ? view.shared : null;
+    if (STEAM_EDITION || replayMode || !shared || !shared.id || !ui.settings.autoPost || !Number.isFinite(ms)) {
+      return;
+    }
+    const mapId = shared.id;
+    const postedKey = `map:${mapId}`;
+    const weight = entry && Number.isInteger(entry.weight) ? entry.weight : runWeight;
+    const tags = [
+      ...(runStyle === 'arcade' ? ['arcade'] : []),
+      ...(entry && entry.tuned ? ['tuned'] : []),
+    ];
+    idleTurn().then(() => {
+      const name = readPilotName();
+      const lapMs = Math.round(ms);
+      const posted = readPostedBest(postedKey);
+      if (!name || (posted != null && lapMs >= posted)) {
+        return;
+      }
+      postMapTime({ mapId, name, lapMs, weight, tags })
+        .then(() => writePostedBest(postedKey, lapMs))
+        .catch(() => {});
+    });
   }
 
   /* A clean set down: on a whoop only track with a five inch, inside the

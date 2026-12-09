@@ -3547,7 +3547,8 @@ const BOARD_STUB = (board = {}) => `(() => {
       const id = decodeURIComponent(one[1]);
       return answer(200, { id, official: Boolean(board.official[id]), times: [] });
     }
-    if (method === 'GET' && /\\/api\\/tracks$/.test(url)) return answer(200, { tracks: board.tracks || [] });
+    /* With or without ?plans=0: the board's starters ask for the list without its plans (fetchTrackList). */
+    if (method === 'GET' && /\\/api\\/tracks(\\?|$)/.test(url)) return answer(200, { tracks: board.tracks || [] });
     const doc = url.match(/\\/api\\/tracks\\/([^/]+)\\/document$/);
     if (method === 'GET' && doc && board.documents && board.documents[decodeURIComponent(doc[1])]) {
       return answer(200, board.documents[decodeURIComponent(doc[1])]);

@@ -8391,12 +8391,20 @@ export async function boot({ loading, bootStart, mapId }) {
      * spawn adoptSpawn just set.
      */
     resetCraft(null);
+    /*
+     * The run's machine is settled by here (the pack, 3D), so the race
+     * files under it from this run on. The pack used to be missed: a Pack
+     * charge chosen from the pause waits for the next run, which this is,
+     * and the laps of it were filed under the old charge's key until some
+     * other setting moved. A key that did not move costs nothing
+     * (Race.setRecordKey).
+     */
+    race.setRecordKey(raceRecordKey());
+    ui.setBest(race.bestMs, view.mode);
     race.reset();
     yardReset();
     if (run3d !== was3d) {
       race.setTuned(offStock());
-      race.setRecordKey(raceRecordKey());
-      ui.setBest(race.bestMs, view.mode);
     }
     /* A new run starts quiet: last run's final lap is not called over it. */
     lapVoice.stop();

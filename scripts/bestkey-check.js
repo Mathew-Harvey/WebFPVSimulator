@@ -14,7 +14,9 @@
  *   2. track B seated, with a best of 12.345 s already filed under A's key:
  *      B's key is not A's and B holds no best;
  *   3. track A again with the same best filed: A still holds it, so a best
- *      still survives a reload on its own track.
+ *      still survives a reload on its own track;
+ *   4. track A in flight: a Pack charge picked in the pause, then Restart
+ *      run, and the race files under the new charge.
  *
  * Reads the race's key from window.__race() and falls back to the machine
  * key (window.__realism().key) on a tree whose harness does not report it,
@@ -40,7 +42,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { openPage } from '../tests/lib/page.js';
+import { answerQuadPicker, openPage } from '../tests/lib/page.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 import { FIVE_INCH_PRESETS } from '../src/trackbuilder/presets5.js';
 
@@ -114,7 +116,44 @@ check('track A again keeps the same key', a2.key === a.key, a2.key);
 check('and its own best survives a reload', a2.bestMs === BEST_MS, String(a2.bestMs));
 check('the key still starts as every best does, for the readers of webfpv.best', a.key.startsWith('webfpv.best.'), a.key);
 
-const errors = [...a.errors, ...b.errors, ...a2.errors];
+/*
+ * 4. THE PACK, chosen from the pause, waits for the next run, and a Restart
+ * run is that run: the race has to file its laps under the new charge from
+ * then on. Found again by the 2026-12-09 sweep (first reported, unfixed, as
+ * finding 10 of the 2026-09-29 review): the reset settled the pack and
+ * never moved the race's key, so the laps went under the old charge.
+ */
+const pack = await (async () => {
+  const doc = JSON.parse(JSON.stringify(FIVE_INCH_PRESETS[0]));
+  const page = await openPage({ root: ROOT, width: 1024, height: 640, seed: [seed(doc, 'bestkey-a')] });
+  try {
+    await page.until('window.__shellReady === true && !!window.__ui', 120000);
+    await page.until("(() => { const m = window.__map && window.__map(); return m && m.ready && m.id === 'custom'; })()", 120000);
+    await page.evaluate("(() => { const ui = window.__ui; ui.firstRun = false; ui.craftGate = false; ui.mode = 'race'; ui.show('title'); ui.act('fly'); return 1; })()");
+    await page.until("window.__ui.screen === 'launch' || window.__ui.screen === 'flight'", 30000)
+      .then(() => page.evaluate("window.__ui.screen === 'launch'"))
+      .then((onLaunch) => (onLaunch ? page.tap('Enter') : null))
+      .catch(() => {});
+    await answerQuadPicker(page, 20000).catch(() => {});
+    await page.until("window.__ui.screen === 'flight'", 60000);
+    const before = JSON.parse(await page.evaluate('JSON.stringify({ key: window.__race().key ?? null, machine: window.__realism().key })'));
+    await page.evaluate("(() => { const ui = window.__ui; ui.act('pause'); ui.show('paused'); ui.settings.packVoltage = 3.8; ui.onSettings(ui.settings); return 1; })()");
+    const paused = JSON.parse(await page.evaluate('JSON.stringify({ key: window.__race().key ?? null, machine: window.__realism().key })'));
+    await page.evaluate("(() => { window.__ui.act('restart'); return 1; })()");
+    await page.until("window.__ui.screen === 'flight'", 60000);
+    const after = JSON.parse(await page.evaluate('JSON.stringify({ key: window.__race().key ?? null, machine: window.__realism().key })'));
+    const errors = page.errors.filter((e) => !/Failed to load resource|net::ERR_/.test(e));
+    return { before, paused, after, errors };
+  } finally {
+    await page.close();
+  }
+})();
+check('a run flown on a full pack files under it', pack.before.machine.includes('.4.20') && pack.before.key === a.key, `${pack.before.key}`);
+check('a Pack charge picked in the pause waits for the next run', pack.paused.machine.includes('.4.20') && pack.paused.key === a.key, `${pack.paused.key}`);
+check('Restart run flies the new charge and files its laps under it', pack.after.machine.includes('.3.80')
+  && pack.after.key === `${pack.after.machine}${a.key.slice(a.key.lastIndexOf('.t'))}`, `${pack.after.key} with the machine at ${pack.after.machine}`);
+
+const errors = [...a.errors, ...b.errors, ...a2.errors, ...pack.errors];
 check('no page error on any visit', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

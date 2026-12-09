@@ -137,6 +137,35 @@ export const GATE_PILOTS = {
   action: 'gate-pilots',
 };
 
+/*
+ * MY TIMES, a panel on the solo page (the leaderboards redesign of
+ * 2026-12-09): every track the pilot has flown and their best on each,
+ * kept on this computer (src/share/mytimes.js). The picture is the race
+ * field with a lap time stamped over it, made once from race.jpg.
+ */
+export const GATE_TIMES = {
+  id: 'mytimes',
+  label: 'My times',
+  kicker: 'Your laps',
+  art: 'assets/gate/mytimes.jpg',
+  caption: 'Every track you have flown and your best on each.',
+  action: 'mytimes',
+};
+
+/*
+ * CLUBS, beside it: a club's race night on one board for everybody with
+ * its code, browser and Steam alike, without being anybody's friend
+ * (src/share/clubs.js). Reached only by a code or a link, never listed.
+ */
+export const GATE_CLUBS = {
+  id: 'clubs',
+  label: 'Clubs',
+  kicker: 'Race nights',
+  art: 'assets/gate/clubs.jpg',
+  caption: 'Join your club by its code and race on one board.',
+  action: 'clubs',
+};
+
 /* The same shelves on Multiplayer's first page: the map picked is the
  * room's. Its own action, because the page's others turn to the rooms page
  * and this one goes straight to the maps. */

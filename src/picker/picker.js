@@ -406,6 +406,7 @@ background:var(--wp-paper);color:var(--wp-ink);border:2.5px solid var(--wp-ink);
 .wp-cmeta{position:absolute;left:calc(16% + 12px);bottom:7px;display:flex;gap:8px;font-weight:800;font-size:12px;line-height:1;color:var(--wp-cream);text-shadow:1px 1px 0 var(--wp-ink);white-space:nowrap}
 .wp-stars{color:var(--wp-amber);letter-spacing:.08em}
 .wp-cmeta .wp-mint{color:var(--wp-mint)}
+.wp-cmeta .wp-you{background:var(--wp-mint);color:var(--wp-ink);text-shadow:none;padding:2px 5px 1px;margin:-2px 0}
 .wp-card:hover{transform:skewX(var(--lean)) translate(-2px,-2px);box-shadow:5px 5px 0 var(--wp-ink)}
 .wp-card[aria-current=true]{z-index:2;transform:skewX(var(--lean)) translate(-4px,-4px);box-shadow:0 0 0 4px var(--wp-sakura),9px 9px 0 4px var(--wp-ink)}
 .wp-card[aria-current=true] .wp-fl{opacity:1}
@@ -979,9 +980,18 @@ export function createPicker(host, opts = {}) {
       add(f);
     }
     if (entry.kind === 'track') {
+      /* The simulator hands each track the pilot's own best, or null for
+       * one they have not flown; the board's page has no pilot, so its
+       * entries carry no `mine` at all and keep their one line. */
+      const own = entry.mine !== undefined;
+      if (own) {
+        add(entry.mine
+          ? `Your best ${formatLap(entry.mine.ms)}${entry.mine.tags ? ` (${entry.mine.tags})` : ''}`
+          : 'Not flown yet', Boolean(entry.mine));
+      }
       add(entry.best
         ? `${entry.best.three ? 'Record, 3 laps' : 'Record'} ${formatLap(entry.best.ms)}, ${entry.best.name || 'a pilot'}`
-        : 'No times yet');
+        : (own ? 'No record posted yet' : 'No times yet'));
     }
     const stars = starsOf(entry.rating);
     if (bits.length) {
@@ -1060,7 +1070,7 @@ export function createPicker(host, opts = {}) {
   function cardFor(entry) {
     const stamp = stampOf(entry);
     const sig = [entry.name, entry.official, entry.thumb, entry.fallback, entry.rating.count, entry.rating.avg,
-      entry.best ? entry.best.ms : '', stamp.text].join('|');
+      entry.best ? entry.best.ms : '', entry.mine ? entry.mine.ms : '', stamp.text].join('|');
     const had = built.get(entry.key);
     if (had && had.sig === sig) {
       return had.el;
@@ -1077,6 +1087,12 @@ export function createPicker(host, opts = {}) {
     const meta = make(doc, 'span', 'wp-cmeta');
     const stars = starsOf(entry.rating);
     meta.append(make(doc, 'span', 'wp-stars', stars || '☆☆☆☆☆'));
+    /* The pilot's own best first, because it is the number the card is
+     * for: a track flown fifty times used to say nothing about it at all
+     * (src/share/mytimes.js). The board's record stays beside it. */
+    if (entry.mine) {
+      meta.append(make(doc, 'span', 'wp-you', `You ${formatLap(entry.mine.ms)}`));
+    }
     if (entry.best) {
       meta.append(make(doc, 'span', 'wp-mint', formatLap(entry.best.ms)));
     }

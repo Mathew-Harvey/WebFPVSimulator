@@ -17969,7 +17969,7 @@ export class Ui {
     this.roomFrom = ROOM_PARENTS.has(this.screen) ? this.screen : null;
     this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
     this.show('standings');
-    if (!track.id) {
+    if (!track.id || STEAM_EDITION) {
       this.standingsTimes = [];
       this.paintStandings();
       this.renderMenu();
@@ -18093,7 +18093,8 @@ export class Ui {
       return [];
     }
     const out = [];
-    if (t.id) {
+    /* The Steam game's copy of the board holds no times: its own only. */
+    if (t.id && !STEAM_EDITION) {
       out.push('board');
     }
     out.push('me');
@@ -18163,6 +18164,13 @@ export class Ui {
       this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
     }
     this.show('clubs');
+    if (this.clubsLede) {
+      /* The Steam game says what going online means here, once, on the
+       * page where the pilot decides to (its PLAN.md B7). */
+      this.clubsLede.textContent = STEAM_EDITION
+        ? 'Race your club on one board, with pilots on Steam and in the browser. A club goes online: its code, your name in it and your laps on its tracks.'
+        : 'Race your club on one board. Join by the code your organiser gives you, or start one.';
+    }
     this.renderMenu();
   }
 

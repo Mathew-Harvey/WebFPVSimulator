@@ -33,6 +33,7 @@
 
 import { boardOrigin } from './board.js';
 import { raterKey } from './rating.js';
+import { DESKTOP, STEAM_EDITION, allowReach } from '../steam/edition.js';
 import { PICK_A, PICK_B } from '../net/picks.js';
 
 const STORE_KEY = 'webfpv.clubs.v1';
@@ -109,7 +110,33 @@ export function randomPick() {
   return [r(PICK_A.length), r(PICK_B.length), 10 + r(90)];
 }
 
+/*
+ * THE STEAM EDITION IS OFFLINE until the pilot says yes (its PLAN.md B7).
+ * Joining or starting a club is that yes, for the board's clubs routes and
+ * nothing else, the way Fly together's is for rooms: each call asks the
+ * desktop to open them, which it does only while the content profile
+ * allows community features, and the page's own guard is told the same.
+ * Nothing here runs until the pilot opens Clubs or has joined one. On the
+ * web this is nothing.
+ */
+async function openClubs(origin) {
+  if (!STEAM_EDITION) {
+    return true;
+  }
+  let ok = false;
+  try {
+    ok = Boolean(DESKTOP && DESKTOP.app && typeof DESKTOP.app.community === 'function' && await DESKTOP.app.community(true));
+  } catch (e) {
+    ok = false;
+  }
+  allowReach(`${origin}/api/clubs`, ok);
+  return ok;
+}
+
 async function call(path, body = null, origin = boardOrigin()) {
+  if (!(await openClubs(origin))) {
+    throw new Error('Clubs need the game online, and it could not go online.');
+  }
   const res = await fetch(`${origin}/api/clubs${path}`, body ? {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

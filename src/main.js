@@ -8420,11 +8420,16 @@ export async function boot({ loading, bootStart, mapId }) {
      * files under it from this run on. The pack used to be missed: a Pack
      * charge chosen from the pause waits for the next run, which this is,
      * and the laps of it were filed under the old charge's key until some
-     * other setting moved. A key that did not move costs nothing
-     * (Race.setRecordKey).
+     * other setting moved. A key that did not move is left alone, and the
+     * HUD's best with it.
      */
-    race.setRecordKey(raceRecordKey());
-    ui.setBest(race.bestMs, view.mode);
+    {
+      const key = raceRecordKey();
+      if (!race.freestyle && key !== race.key) {
+        race.setRecordKey(key);
+        ui.setBest(race.bestMs, view.mode);
+      }
+    }
     race.reset();
     yardReset();
     if (run3d !== was3d) {

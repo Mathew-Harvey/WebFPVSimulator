@@ -6,8 +6,9 @@
  * src/game/dogfight.js, held in Node by scripts/dogfight-selftest.js);
  * this is the shell's half of it: R reaches the game as a teleport and the
  * missile on the pilot catches them, R with nothing on them costs nothing,
- * and the set down (X) reaches the game as a teleport too, because every
- * move of the craft goes through resetCraft in src/main.js.
+ * and the set down (X) puts the craft down where it was on the arena's
+ * pitch and reaches the game as a teleport too, because every move of the
+ * craft goes through resetCraft in src/main.js.
  *
  * The missile is put on the game by its own methods rather than waited for
  * from a bot: where a bot fires from is its brain's business and the seeded
@@ -59,8 +60,8 @@ const KEY = (code, key) => `window.dispatchEvent(new KeyboardEvent('keydown', { 
 
 /* A page on map `id` (its view's id `viewId`), with a dogfight of one bot
  * held still, the round running, and `body` run against it. A link to the
- * arena flies at once; one to the field opens on the title, and the first
- * placing of the craft puts it in flight. */
+ * arena flies at once; a map whose link opens on the title is put in
+ * flight by the first placing of the craft. */
 async function session(id, viewId, body) {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: `/index.html?map=${id}&fly=1` });
   const ev = async (body) => {
@@ -156,24 +157,24 @@ async function main() {
     check('R does not shake it: the missile catches the pilot, a direct hit', caught.hp === caught.max - 55 && caught.hits === fired.was.hits + 1 && caught.on === 0, JSON.stringify(caught));
     check('and it is not counted a dodge', caught.dodged === 0, JSON.stringify(caught));
     check('the pilot is back on the spawn', caught.d < 1, JSON.stringify(caught));
-  });
 
-  /* The set down reaches the game as a teleport. On the open field, where
-   * there is ground to set down on: over the arena's pitch the search finds
-   * no spot, on main as here, and X falls back to the full reset that R's
-   * lines above hold. The craft is put low and X pressed at once, inside
-   * the set down's reach: left to hover it climbs out of it. */
-  await session('field', 'custom', async ({ ev, at, spawn }) => {
+    /* The set down reaches the game as a teleport, here on the arena's
+     * pitch, where until 2026-12-09 it found no spot at all and fell back
+     * to the full reset (restSpotAt's seat rule, held in Node by check:clip).
+     * The craft is put low and X pressed at once, inside the set down's
+     * reach: left to hover it climbs out of it. */
     await ev(`${G} const step = g.step.bind(g); g.__teleports = 0; g.step = (m, t) => { if (t) g.__teleports += 1; return step(m, t); }; return 1;`);
+    check('up again, for the set down', await fly(20, -8, 3));
+    await ev(`${G} g.__teleports = 0; return 1;`);
     await sleep(400);
     const quiet = await ev(`${G} return g.__teleports;`);
     const low = at(20, -8, 1.5);
     await ev(`window.__placeCraft(...${JSON.stringify(low)}); ${KEY('KeyX', 'x')}`);
     await sleep(1200);
-    const setDown = await ev(`${G} const c = window.__craftState(); return { teleports: g.__teleports,
+    const setDown = await ev(`${G} const c = window.__craftState(); return { teleports: g.__teleports, landed: c.landed,
       fromPlace: Math.hypot(c.worldX - ${low[0]}, c.worldZ - ${low[2]}) / g.k, fromSpawn: Math.hypot(c.worldX - ${spawn.x}, c.worldZ - ${spawn.z}) / g.k };`);
     check('flying on, no feed is a teleport', quiet === 0, `${quiet}`);
-    check('X sets the craft down near where it was, not back on the spawn', setDown.fromPlace < 4 && setDown.fromSpawn > 10, JSON.stringify(setDown));
+    check('X over the pitch sets the craft down where it was, not back on the spawn', setDown.fromPlace < 1 && setDown.fromSpawn > 10, JSON.stringify(setDown));
     check('and the game is told it was put there', setDown.teleports >= 1, JSON.stringify(setDown));
   });
   console.log(failures ? `${failures} failed` : 'all passed');

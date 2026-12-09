@@ -4012,8 +4012,13 @@ const FOOTPRINT = [[1, 0], [-1, 0], [0, 1], [0, -1],
   [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2]];
 const FLAT_TOL = 0.5;
 /* A millimetre over a seated box top. Not behaviour, a margin: the boxes
- * are float32 and the hull is float64, and exactly touching reads as clear
- * today, measured, but a rounding the other way would refuse a whole roof. */
+ * are float32 and the hull is float64, and exactly touching read as clear
+ * where this was measured, but a rounding the other way would refuse a
+ * whole roof. It did, on 2026-12-09: the Quad Ball arena's pitch is a box
+ * 0.06 m high, its top 0.0599999986 in float32, and a hull seated on it
+ * touched it with no overlap at all, which the seat rule in restSpotAt did
+ * not take, so X found no spot anywhere on the pitch and fell back to the
+ * full reset. A touch (an overlap of nothing) is seated too now. */
 const SEAT_CLEAR = 0.001;
 /* How far the parked hull must be able to rise before it meets anything, in
  * swept radii: a whole swept diameter, which is room to lift off the surface
@@ -4090,7 +4095,7 @@ export function restSpotAt(colliders, surfaceAt, restHeight, px, pz, fromY, out)
     const hull = (y, rise = 0) => colliders.hit(px, y, pz, px, y + rise, pz, craftVerticalHalf(0), 0, 0, 0, 1, craftVerticalOffset());
     let kind = hull(seat + restHeight);
     if (kind >= 0 && colliders.hitMoving < 0 && colliders.hitIndex >= 0 && colliders.fbox[colliders.hitIndex] === 1
-      && colliders.hitNy > 0.5 && colliders.hitPen === 0 && colliders.hitOverlap > 0
+      && colliders.hitNy > 0.5 && colliders.hitPen === 0 && colliders.hitOverlap >= 0
       && colliders.hitOverlap <= restHeight) {
       seat += colliders.hitOverlap + SEAT_CLEAR;
       kind = hull(seat + restHeight);

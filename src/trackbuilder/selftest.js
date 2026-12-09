@@ -6944,6 +6944,18 @@ function suiteRecoverSpot() {
   check('a box ten centimetres up is something in the way, not a floor: set down off it',
     findRestSpot(tallBox, cityRoof, rest, 0, 7.5, 0, null, out) && Math.max(Math.abs(out.x), Math.abs(out.z)) > 2
     && out.surface === 6.2, spot());
+  /* The Quad Ball arena's pitch, as it is built: a box 0.06 m high under
+   * the whole floor, whose top is 0.0599999986 in float32, and the ground
+   * a millimetre under it. A hull seated on it touches it with no overlap,
+   * which the seat rule did not take, so X over the pitch found nothing
+   * and fell back to the full reset (2026-12-09). */
+  const pitch = new Colliders();
+  pitch.addBox('wall', -74, 0, -49, 74, 0.06, 49);
+  pitch.build();
+  const pitchAt = (x, z, y) => Math.max(0.059, pitch.topAt(x, z, y, 0.5));
+  check('over a box floor whose top rounds down in float32, set down straight below on it, a millimetre clear',
+    findRestSpot(pitch, pitchAt, rest, -6, 1.6, -8, null, out) && out.x === -6 && out.z === -8
+    && Math.abs(out.surface - 0.06) < 0.002 && out.y === out.surface + rest && clearAt(pitch, out.x, out.y, out.z), spot());
   check('in the open over flat ground, straight down',
     findRestSpot(null, flat, rest, 3, 5, 4, null, out) && out.x === 3 && out.z === 4 && out.y === rest, spot());
   check('and a single spot can be asked about on its own',

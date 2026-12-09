@@ -175,7 +175,11 @@ async function sceneHerd() {
     await ev("window.__ui.dogfight = { game: 'goats', bots: 3, skill: 'ace', round: '3m' }; return 1;");
     check('the round is built on the map\'s herd', await until(`${G} return Boolean(g && g.herd && g.total === g.herd.count);`, 30000));
     check('nothing is fired in goat herding', await ev('return window.__input.weaponsLive === false'));
-    check('the round\'s HUD is up and the map\'s own steps aside', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && document.querySelector('.goat-hud').classList.contains('is-off')", 5000));
+    /* The map's own score box steps aside; its arrow at the garage stays,
+     * the owner's word of 2026-11-11 ("show the herding target always"),
+     * so the box is what is asked about and not the whole .goat-hud. */
+    check('the round\'s HUD is up and the map\'s own steps aside', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && document.querySelector('.goat-box').classList.contains('is-off')", 5000));
+    check('and the arrow at the garage stays up in the round', await ev("return !document.querySelector('.goat-aim').classList.contains('is-off')"));
     check('the herd is handed the bots', await ev(`${G} return g.pen.nOthers === 3 && g.pen.others[2] < 1e8 && g.pen.others[8] < 1e8;`));
     await ev('window.__stick(0, 0, 0, 0.7); return 1;');
     check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
@@ -901,7 +905,9 @@ try {
   if (wanted('touch')) await sceneTouch();
   if (wanted('herd')) await sceneHerd();
   if (wanted('driftbots')) await sceneDriftBots();
-  if (wanted('goats')) await sceneMapGame('goats', 'goat-hud');
+  /* The goat map's score box: its arrow at the garage is up in a fight
+   * too, by the owner's word of 2026-11-11 (sceneHerd). */
+  if (wanted('goats')) await sceneMapGame('goats', 'goat-box');
   if (wanted('drift')) await sceneMapGame('drift', 'film-hud', false);
   if (wanted('dogfight')) await sceneDogfight();
   if (wanted('ribbon')) await sceneRibbon();

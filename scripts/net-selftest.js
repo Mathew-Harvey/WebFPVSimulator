@@ -1466,11 +1466,22 @@ if (!boardDir) {
     if (pickWords(await hashPick(key)) !== want) hashed = false;
   }
   check('the picker opens on the handle the board would make from the key', hashed);
-  check('the same avatar fields', same(board.AVATAR_FIELDS, AVATAR_FIELDS));
+  /* The board's fields that this client does not send yet, each read by
+   * the board as 0 when a page leaves it out, which it promises for a page
+   * from before it: `quad`, a pilot's own quad in a room (the board's
+   * 8cb9325, 2026-11-30), whose half here is PR 297, held a draft by the
+   * owner. When it lands, AVATAR_FIELDS carries it and this is empty, and
+   * the two lines below are exact again. Anything else the board adds still
+   * fails them. */
+  const notSent = ['quad'].filter((k) => !AVATAR_FIELDS.includes(k));
+  check('the same avatar fields, and the board\'s own after them only those it reads as 0 unsaid',
+    same(board.AVATAR_FIELDS, [...AVATAR_FIELDS, ...notSent]), `${board.AVATAR_FIELDS.join(',')} / ${AVATAR_FIELDS.join(',')}`);
   let kept = true;
   for (let i = 0; i < 500; i += 1) {
     const a = rollAvatar(rnd);
-    if (!same(board.normaliseAvatar(a), a)) kept = false;
+    const want = { ...a };
+    for (const k of notSent) want[k] = 0;
+    if (!same(board.normaliseAvatar(a), want)) kept = false;
   }
   check('every face this client can roll, the board keeps as it is', kept);
 }

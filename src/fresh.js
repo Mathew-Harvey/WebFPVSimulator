@@ -681,6 +681,7 @@
     'src/share/bugs.js',
     'src/share/card.js',
     'src/share/cardgif.js',
+    'src/share/clubs.js',
     'src/share/flightlog.js',
     'src/share/ghostdata.js',
     'src/share/listing.js',

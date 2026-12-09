@@ -18453,11 +18453,19 @@ export class Ui {
     if (action.startsWith('club-fly:')) {
       const t = c.tracks[Number(action.slice('club-fly:'.length))];
       if (t) {
+        this.clubNote = `Loading ${t.name}`;
+        this.renderMenu();
         this.openBoardCourse(t.id, () => {
+          this.clubNote = '';
           if (seatIsRace(this.settings) && this.onFlySeated) {
             this.onFlySeated();
           }
-        });
+        }, (why) => {
+          this.clubNote = why === 'dropped' ? '' : `${t.name} could not be loaded. It may not be in this game yet.`;
+          if (this.screen === 'club') {
+            this.renderMenu();
+          }
+        }, { id: t.id, name: t.name, author: '', board: boardOrigin() });
       }
       return true;
     }
@@ -19736,9 +19744,12 @@ export class Ui {
    * the pilot walked away from the load rather than the load failing, so a
    * caller with a note of its own does not write "could not be loaded"
    * about a load nobody is waiting for (round 2 review R2D-10). */
-  openBoardCourse(id, then = null, failed = null) {
+  openBoardCourse(id, then = null, failed = null, known = null) {
+    /* `known` is a club's track (src/share/clubs.js): the Clubs page can be
+     * reached before the board's list was ever read. */
     const track = (this.boardCourses || []).find((t) => t.id === id)
-      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null);
+      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null)
+      || (known && known.id === id ? known : null);
     if (!track || this.openingBoardCourse) {
       return;
     }

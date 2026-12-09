@@ -78592,3 +78592,37 @@ Not flown by a person.
 - Web: pushed 2026-12-09 01:38:42Z, c714b14 to f243060, a fast forward, nothing forced. By 01:40:25Z https://webfpv.org/sim/ served this tree's src/main.js, src/game/collide.js, dogfight.js, dogroom.js, src/net/remote.js and room.js byte for byte (page Last-Modified 01:39:34Z), and a fresh headless Chromium booted it to the shell in 22.6 s with no page error and no console error.
 - Steam: on the repack's branch `claude/issues-1796780461`, one subtree pull, c714b14 to f243060, no conflict; the simulator's padNav change landed in the Steam game's `padNavRaw`, the stick half under its D-pad. Two edits there, recorded in its PROGRESS: `net:selftest`'s "a face in range is kept as it is", which failed on Steam main before the pull because that game's look carries `quad` (PR 297, taken there), now has it; and `game/node_modules`, a symlink into a cloud container committed by accident on 2026-12-05, untracked and ignored by name. Checked there on the exact tree, including `check:padnav`, `check:dogfight:reset`, `check:threedrow`, `check:ball`, the goat scenes, `npm test` 451 of 451, `test:crlf`, `lint:dashes`, `lint:steamworks` and `stage.js --check`; its `check:rooms` fails the same 2 before and after the pull (it waits for the web's room sheet). Steam main fast forwarded 6a5c4249 to bada26a4 at 01:48:45Z. It reaches players with Update Steam, which the owner runs tonight.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-09 | claude/project-thread-x2joh2 | Leaderboards redesign: your best on every card, My times, Clubs
+
+The owner, 2026-12-09, after the design canvas: "Build it for steam and web". The trigger was a Steam pilot: "shows no times saved on all the courses despite me setting times in each. also no easy leaderboard view?", and a club that wants one board without everybody being Steam friends.
+
+### What was wrong
+
+- A course card showed the board's record only (`picker.js` `entry.best`). A lap reached the board only by Post on the results screen with a name, so a pilot who never posted saw "No times yet" on every track they had flown. On Steam the shelf answers times with 404, so every card said it.
+- `recordKey()` in src/main.js had no track in it: one per setup "best" was shared by every track, so the results screen's "New track record" and the PB stamp compared laps across tracks. The key now ends in a hash of the track (`myTimesKey`). Old keys are left where they are, unread: append only, and a best from before today was never one track's anyway.
+
+### What changed
+
+- `src/share/mytimes.js` (new): the pilot's own laps, one row per track and class, in this browser. A lap is filed from an idle turn after the frame that counted it (`noteMyLap`), never inside the flight frame.
+- Every track card says "You 21.35" beside the record; the hero says "Your best" with the setup words it was flown on (Arcade, Tuned, Weight, 3D, Realistic physics).
+- My times (Fly solo card, and a page of rows): every track flown, best and days, each row opens Standings, which has a Showing row: Everyone or Just me.
+- Results has "Post my new bests on their own", off by default, web only, shown once a name is set.
+- Clubs (`src/share/clubs.js`, the board's `src/clubs.js`): join by an eight letter code or a `?club=` link, start one on the seated board track, each track's leader and your place, the club's page for a screen at the field. A clean lap on a club track goes to the club from the same idle turn; laps on Arcade, a tune, a changed weight or 3D stay off it. School safe clubs show picked names only.
+- Fly solo has My times and Clubs as a strip under the four panels (index.html grid, new art in assets/gate/).
+
+### Latency
+
+None in flight. The lap hook adds one comparison on the frame a lap counts; the filing, the localStorage write and any club post run from an idle turn. Card reads happen at menu time. Checked by reading the frame path, not measured on a GPU.
+
+### What went wrong
+
+- The first gate layout had nowhere for two more cards: the solo grid's named areas left them in an implicit row, drawn as two slivers. Found on a screenshot, not by a lint.
+- Setting the club title's text dropped its lettered canvas, so the title vanished. It is lettered again after each change.
+- `openBoardCourse` only knew tracks from the board list, so Fly on a club track did nothing if the pilot came to Clubs first. It now takes the club's own track as a fallback.
+
+### Checks
+
+- `lint:shell`: the same 12 problems as main (worktree of origin/main run beside it), none new. `lint:nouns` fails 148 on main and here alike. `lint:i18n` ok. `seat:selftest` 41 of 41, `firstflight:selftest` 67 of 67, `lint:boot` 10 of 10, `check:fresh` after `gen-preload` (the two new modules were unlisted at first).
+- A headless Chromium against a local board on this branch: Fly solo shows both cards, Clubs opens from a `?club=` link, joining shows the name, a lap posted through the page's module lands as the leader, a slower one changes nothing, a lap on another track goes nowhere, and Fly on the club's track seats it and reaches flight. No page errors.
+- Not run: `npm run verify` (no physics, plant, ABI or build change). Not flown by a person.

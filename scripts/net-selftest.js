@@ -1415,6 +1415,63 @@ console.log('when things go wrong');
   peers.setIce(null, 2);
   check('a room that stops allowing links says so', JSON.stringify(said[said.length - 1]) === '["p2p",false]' || !peers.announced);
 
+  /*
+   * A link dropped while its own offer or answer is still in the air. A
+   * real RTCPeerConnection rejects what is pending on it once it is closed,
+   * and that rejection used to fail the pilot by id, which took down the
+   * link that had just replaced it: a fresh offer went unanswered, the
+   * board was told the pair was off a link they were never on, and the
+   * pilot was cooled for fifteen seconds. Here the first offer's remote
+   * description is slow and a fresh offer from the same pilot replaces it.
+   */
+  class SlowPC extends PC {
+    setRemoteDescription(d) {
+      if (d.sdp === 'slow') {
+        return new Promise((resolve, reject) => { this.rejectLater = () => reject(new Error('closed')); });
+      }
+      return super.setRemoteDescription(d);
+    }
+
+    async setLocalDescription(d) {
+      if (this.closed) throw new Error('closed');
+      return super.setLocalDescription(d);
+    }
+
+    close() {
+      super.close();
+      if (this.rejectLater) this.rejectLater();
+    }
+  }
+  const raceSaid = [];
+  const racePeers = new Peers({
+    link: {
+      p2p: () => true,
+      direct: (id, on) => raceSaid.push(['direct', id, on]),
+      signal: (to, d) => raceSaid.push(['signal', to, d.type]),
+    },
+    RTC: SlowPC,
+    now: () => clock,
+    onPose: () => {},
+  });
+  racePeers.setIce({ servers: [{ urls: 'stun:x' }] }, 5);
+  const slowAnswer = racePeers.signal(1, { type: 'offer', sdp: 'slow' });
+  await settle();
+  await racePeers.signal(1, { type: 'offer', sdp: 'v=0 fresh' });
+  await slowAnswer;
+  await settle();
+  check('a link replaced while its answer was in the air leaves the new one standing, answered and not cooled',
+    racePeers.links.has(1) && !racePeers.cooldown.has(1)
+      && JSON.stringify(raceSaid) === '[["signal",1,"answer"]]', JSON.stringify(raceSaid));
+  racePeers.want([9]);
+  const slowOffer = racePeers.links.get(9);
+  racePeers.reset();
+  racePeers.setIce({ servers: [{ urls: 'stun:x' }] }, 5);
+  racePeers.want([9]);
+  await settle();
+  check('and an offer whose link a fresh room closed does not take down the link offered after it',
+    slowOffer && slowOffer.pc.closed && racePeers.links.has(9) && racePeers.links.get(9) !== slowOffer && !racePeers.cooldown.has(9));
+  racePeers.reset();
+
   /* A pose over a direct link reaches the room's remote pilots. */
   const s = new RoomSession({
     url: 'ws://never.invalid/', key: 'b'.repeat(32), handle: 'Skittles', WebSocketImpl: Hanging, RTC: null, now: () => 5000,

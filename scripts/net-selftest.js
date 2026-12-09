@@ -56,6 +56,9 @@ import {
   BoardClock, COUNT_JOIN_MS, RACE_LAPS_MAX, RACE_WAYS, RoomRace,
 } from '../src/net/roomrace.js';
 import { QUICK, WAVE } from '../src/net/together.js';
+import {
+  BOT_ID_FIRST, BOTS_MOST, KIND_BOTS, botPilot, botsMaxFor, createRoomBots, isBotId,
+} from '../src/net/roombots.js';
 import { FieldWatch, TRAIL_CAP } from '../src/net/fieldwatch.js';
 
 let failures = 0;
@@ -1487,6 +1490,70 @@ console.log('when things go wrong');
   s.peerPose(7, wrongKind);
   check('one from somebody not in the room, cut short or of another kind is dropped', !s.remotes.has(8) && s.peerPoses === 1);
   s.link.leave();
+}
+
+/*
+ * THE HOST'S BOTS (src/net/roombots.js), against a stand in for the
+ * session: no check loaded createRoomBots before, and it is what seats
+ * every bot a dogfight, a ribbon round, goat herding, Quad Ball and
+ * Infected open with, and what flies their poses to the room.
+ */
+console.log('the host\'s bots');
+{
+  let clock = 1000;
+  const json = [];
+  const frames = [];
+  const fake = {
+    inRoom: true,
+    you: 1,
+    units: SCALES[0],
+    now: () => clock,
+    link: {
+      hostId: 1,
+      sendJson: (m) => { json.push(m); return true; },
+      sendPose: (bytes) => { frames.push(bytes); return true; },
+    },
+  };
+  const bots = createRoomBots(fake);
+  check('a bot\'s id is one of the board\'s seats and nothing else', isBotId(BOT_ID_FIRST) && isBotId(BOT_ID_FIRST + BOTS_MOST - 1)
+    && !isBotId(BOT_ID_FIRST - 1) && !isBotId(BOT_ID_FIRST + BOTS_MOST) && !isBotId(1));
+  check('Infected seats more bots than the other games', botsMaxFor('infected') > botsMaxFor('dogfight'));
+  const seat = botPilot({ id: BOT_ID_FIRST + 2, name: 'Rotor', skill: 'ace' });
+  check('a seat is drawn as a pilot with its name, its skill and a livery', seat.bot && seat.handle === 'Rotor' && seat.skill === 'ace'
+    && Number.isInteger(seat.avatar.livery) && seat.avatar.livery >= 1);
+
+  const adding = bots.add('ace');
+  check('the host asks the board for a seat at the skill picked', JSON.stringify(json[json.length - 1]) === '{"t":"botAdd","skill":"ace"}');
+  let listened = 0;
+  bots.on('seats', () => { throw new Error('a listener that throws'); });
+  const counted = () => { listened += 1; };
+  bots.on('seats', counted);
+  bots.heard([{ id: BOT_ID_FIRST, name: 'Rotor', skill: 'ace' }, { id: 7, name: 'not a bot' }, null]);
+  check('the add answers with the seat the board gave', (await adding) === BOT_ID_FIRST);
+  check('only bot seats are kept, and a listener that throws does not stop the next', bots.seats().length === 1 && listened === 1);
+  bots.off('seats', counted);
+
+  bots.pose(BOT_ID_FIRST, 1, 2, 3, 0, 0, -1, 0, 1, 0);
+  check('a seated bot\'s pose goes up in one frame of the bots\' kind', frames.length === 1 && frames[0][0] === KIND_BOTS
+    && frames[0][1] === 1 && frames[0][2] === BOT_ID_FIRST && frames[0].length === 2 + 16);
+  bots.pose(BOT_ID_FIRST, 1, 2, 3.5, 0, 0, -1, 0, 1, 0);
+  check('and no faster than the room\'s pose rate', frames.length === 1);
+  clock += 50;
+  bots.pose(BOT_ID_FIRST + 1, 4, 5, 6, 0, 0, -1, 0, 1, 0);
+  check('a pose for a seat the board has not given is not sent', frames.length === 2 && frames[1][1] === 1);
+
+  fake.link.hostId = 2;
+  clock += 50;
+  bots.pose(BOT_ID_FIRST, 1, 2, 4, 0, 0, -1, 0, 1, 0);
+  const asked = json.length;
+  check('a page that is no longer the host flies no bots and asks for none',
+    frames.length === 2 && (await bots.add('rookie')) === null && json.length === asked);
+  fake.link.hostId = 1;
+
+  bots.heard([]);
+  clock += 50;
+  bots.pose(BOT_ID_FIRST, 1, 2, 5, 0, 0, -1, 0, 1, 0);
+  check('a seat the board takes away stops flying', frames.length === 2 && bots.seats().length === 0);
 }
 
 console.log('the board and this client agree');

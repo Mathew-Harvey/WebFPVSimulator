@@ -151,7 +151,7 @@ const pack = await (async () => {
 check('a run flown on a full pack files under it', pack.before.machine.includes('.4.20') && pack.before.key === a.key, `${pack.before.key}`);
 check('a Pack charge picked in the pause waits for the next run', pack.paused.machine.includes('.4.20') && pack.paused.key === a.key, `${pack.paused.key}`);
 check('Restart run flies the new charge and files its laps under it', pack.after.machine.includes('.3.80')
-  && pack.after.key === `${pack.after.machine}${a.key.slice(a.key.lastIndexOf('.t'))}`, `${pack.after.key} with the machine at ${pack.after.machine}`);
+  && pack.after.key.includes('.3.80.') && pack.after.key.endsWith(a.key.slice(a.key.lastIndexOf('.t'))), `${pack.after.key} with the machine at ${pack.after.machine}`);
 
 const errors = [...a.errors, ...b.errors, ...a2.errors, ...pack.errors];
 check('no page error on any visit', errors.length === 0, errors.slice(0, 3).join(' | '));

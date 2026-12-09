@@ -78592,3 +78592,36 @@ Not flown by a person.
 - Web: pushed 2026-12-09 01:38:42Z, c714b14 to f243060, a fast forward, nothing forced. By 01:40:25Z https://webfpv.org/sim/ served this tree's src/main.js, src/game/collide.js, dogfight.js, dogroom.js, src/net/remote.js and room.js byte for byte (page Last-Modified 01:39:34Z), and a fresh headless Chromium booted it to the shell in 22.6 s with no page error and no console error.
 - Steam: on the repack's branch `claude/issues-1796780461`, one subtree pull, c714b14 to f243060, no conflict; the simulator's padNav change landed in the Steam game's `padNavRaw`, the stick half under its D-pad. Two edits there, recorded in its PROGRESS: `net:selftest`'s "a face in range is kept as it is", which failed on Steam main before the pull because that game's look carries `quad` (PR 297, taken there), now has it; and `game/node_modules`, a symlink into a cloud container committed by accident on 2026-12-05, untracked and ignored by name. Checked there on the exact tree, including `check:padnav`, `check:dogfight:reset`, `check:threedrow`, `check:ball`, the goat scenes, `npm test` 451 of 451, `test:crlf`, `lint:dashes`, `lint:steamworks` and `stage.js --check`; its `check:rooms` fails the same 2 before and after the pull (it waits for the web's room sheet). Steam main fast forwarded 6a5c4249 to bada26a4 at 01:48:45Z. It reaches players with Update Steam, which the owner runs tonight.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-09 | Deep bug sweep and test coverage (thread "Full bug sweep and complete test coverage") | Draft, branch claude/project-thread-kcx65q
+
+- Ask: the owner, 2026-12-09 06:21Z: "Please do a deep and complete bug search, test coverage should be complete once we are bug free, self verify". The sweep covered this simulator, the board and the Steam repack; this entry is the simulator's half. Every fix below was reproduced on main 8b33c86 first and has a check that fails there and passes here.
+
+### Fixed
+
+- Race bests were one per machine, not per track (4d94bb7). `recordKey()` named the config, pack, airframe, weight and tuning but every race track is the one map id `custom`, so the Nationals qualifier and Chapter 1 filed under the same `webfpv.best.*` key: a short track's lap stood as the HUD Best on a long one. `raceRecordKey()` adds a hash of `ghostCourseKey()`, the key the ghosts already use. Consequence the owner should know: bests filed under the old shared key cannot be traced to a track, so every pilot's HUD Best restarts per track. Check: `check:bestkey` (new), 2 fail on main.
+- The yard race ignored a mid run machine change (0704d0d). `applySettings` told only the main race, which a freestyle map never times, so a lap flown at Weight 120 on Heads' yard was filed as the 100 g best. The yard now hears the same calls. Check: `check:yardmachine` (new), 4 fail on main.
+- Restart after a Pack charge change kept the old key (d0cd41b, finding 10 of the 2026-09-29 review), and fixing it exposed a lost record (1c47e7c): `Race.setRecordKey` re-read storage even for the same key while a new record is written off the frame up to 2 s later, so a re-key inside that window brought the old best back and a slower lap overwrote the real one. A key that did not move is now a no-op. Checks: `check:bestkey`'s Restart line, `racebest:selftest` (new, 4 fail on main).
+- The yard race scored behind a mini game (900f3e0): a dogfight on Heads, then a pass through the yard's start gate, started the hidden yard clock, which beeped, called laps and filed bests. Check: `check:yardfight` (new), 2 fail on main.
+- The mini game frame called `matchMedia('(pointer: coarse)')` every frame (f595d63), 35 calls in 2 s; now cached and kept current by its change event, 0. A line in `check:yardfight`.
+- A direct link dropped partway through an offer took down the link that replaced it (fa66406, src/net/peers.js): the old attempt's catch failed the pilot by id. It now fails only the link it owns. `net:selftest`, 2 new lines that fail on main.
+- The overview pilot card read about 250 m/s for a pilot who had just reset and sat still (3809afa, src/net/fieldwatch.js): speed was measured across the reset's jump. `net:selftest`, 2 new lines that fail on main.
+- Stale checks: `check:features`' Results lines (Change track sits under Fly again since 2026-11-13, d493b90) and `check:builder`'s board stub, which did not answer `/api/tracks?plans=0` (611fbb1), the cause of 2 of its 4 recorded reds ("five inch empty", "official tracks").
+
+### Coverage added
+
+- `counterbest:selftest` (24, src/game/counterbest.js, which no check loaded), `racebest:selftest` (9), `check:bestkey`, `check:yardmachine`, `check:yardfight`, and in `net:selftest` the room bots (createRoomBots had no check), peers and FieldWatch lines.
+
+### Found, not fixed
+
+- Owner calls: the balloon chase best and the counter best are per map, not per airframe; the yard HUD's "Gate N of M" counts flags. `lint:devices` 13 problems, the same 13 on main (whoop room tablet cards, freestyle results rows). `check:builder` "passes by touch" and "the Nationals qualifier, built from an empty canvas" red as on main. Pose wire reach past 327 m in a whoop room, already open (a wire change).
+- Files no check names directly (they load inside browser checks): src/share/stamps.js, summary.js, bugs.js, steampage.js; src/trackbuilder/edit3d.js, stageroom.js, bundlemaker.js; src/net/avatarparts.js.
+
+### Checks on the merged tree (987bf54 and this entry)
+
+- Node: `net:selftest` all passed (with the board's branch beside it), `racebest:selftest` 9 of 9, `counterbest:selftest` 24 of 24, `score:selftest` all passed, `lapclock:selftest` 6 of 6, `input:selftest` 544 of 544, `ghost:selftest` all passed, `dogfight:selftest` 44 of 44, `ribbons:selftest` 57 of 57, `firstflight:selftest` 67 of 67, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `check:clip` 2702 of 2702, `lint:i18n` ok.
+- Shell, one at a time: `check:bestkey`, `check:yardmachine`, `check:yardfight`, `check:minigames` all passed; `check:features` 205 of 205 (204 on a first run beside 13 orphaned headless browsers, 205 alone).
+- Not run: `npm run verify` (no physics, plant, ABI or build change), `lint:shell` (container fonts), `node scripts/shots.js`. Not flown.
+- What went wrong: the first `check:features` run on the merged tree shared the machine with orphaned browsers from the sweep and failed one line; run alone it was clean.
+- Latency: slightly lower in a mini game (one `matchMedia` call and its allocation gone per frame); one branch added to `yardStep`; the rest runs on a settings change, a reset or a network event. Judged by call counts and the diff; no GPU here.
+- Steam: the same main.js, peers.js and fieldwatch.js are in the repack's `game/`; they go there by the subtree pull once this is on main.

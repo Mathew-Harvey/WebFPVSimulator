@@ -8157,6 +8157,25 @@ export async function boot({ loading, bootStart, mapId }) {
     yardLight();
   }
 
+  /*
+   * A MACHINE CHANGE MID RUN REACHES THE YARD'S RACE TOO. A Weight, Air
+   * grip, Motor power, prop wash or Realistic physics change from the pause
+   * lands at once, and applySettings tells the main race: the lap it lands
+   * in is filed Tuned, the next laps carry the new weight, and the record
+   * key follows the machine. Until 2026-12-09 it told only the main race,
+   * and on a freestyle map the main race is a freestyle one that has no
+   * lap, so the yard's race and a map's own race kept the machine they
+   * started on: a lap flown heavy was filed as the best of the stock
+   * weight, and the HUD went on showing the old machine's best. The yard's
+   * own `currentLapMs` decides, not the main race's, which is never timed
+   * on a map. Nothing per frame: it runs from applySettings only.
+   */
+  function yardMachineMoved() {
+    if (yard) {
+      yard.race.noteChange();
+    }
+  }
+
   /* The gate the yard race wants next, lit, and the flight line with it, on
    * a world that draws them: a freestyle map's own race (src/maps/built/
    * gatelights.js). A no op on a house map's yard, which lights nothing. */
@@ -9612,6 +9631,9 @@ export async function boot({ loading, bootStart, mapId }) {
       if (realMoved && race.currentLapMs(simTimeMs) != null) {
         race.noteChange();
       }
+      if (realMoved) {
+        yardMachineMoved();
+      }
       /*
        * The scale follows the airframe as well as the slider, because the
        * base lives on the airframe entry; and the test is on the SCALE, not
@@ -9640,6 +9662,7 @@ export async function boot({ loading, bootStart, mapId }) {
           if (midLap) {
             race.noteChange();
           }
+          yardMachineMoved();
         } else {
           ui.settings.weight = runWeight;
           ui.paintAir();
@@ -9655,6 +9678,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * the next one is counted under the new. At boot this is the first
        * time the race hears it, before anything can be flown. */
       race.setWeight(runWeight);
+      if (yard) {
+        yard.setWeight(runWeight);
+      }
     }
     /*
      * FLIGHT FEEL TUNING: AIR GRIP AND MOTOR POWER, on the Weight's rule and
@@ -9724,6 +9750,7 @@ export async function boot({ loading, bootStart, mapId }) {
         if (race.currentLapMs(simTimeMs) != null) {
           race.noteChange();
         }
+        yardMachineMoved();
         /* Motor power moves where hover sits on the stick, and the keyboard's
          * throttle springs back to it: see syncKeyHover. */
         syncKeyHover();
@@ -9732,6 +9759,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * the lap the change landed in is thrown away and the next is counted
        * under the new machine. */
       race.setTuned(offStock());
+      if (yard) {
+        yard.setTuned(offStock());
+      }
       /* What the airtime is filed under from here on: the combination the
        * module is flying, and only while the mode is on and something is off
        * stock. Weight counts, because it is one of the three the question is
@@ -9772,6 +9802,10 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     }
     race.setRecordKey(raceRecordKey());
+    /* And the yard's, on the same machine: see yardMachineMoved. */
+    if (yard) {
+      yard.setRecordKey(recordKey());
+    }
     ui.setBest(race.bestMs, view.mode);
     if (!worldMatchesSettings()) {
       syncWorld();
@@ -15520,6 +15554,14 @@ export async function boot({ loading, bootStart, mapId }) {
     started: yard.started,
     next: yard.race.next,
     laps: yard.race.laps.slice(),
+    /* The key its best is filed under, the best it holds, the weight its
+     * laps are stamped with and whether the running lap was flown on two
+     * machines: scripts/yardmachine-check.js, harness only. */
+    key: yard.race.key,
+    bestMs: yard.race.bestMs,
+    weight: yard.race.weight,
+    mixed: yard.race.mixed,
+    tuned: yard.race.tuned,
     asking: ui.yardHud.asking,
     start: { ...yard.track.start },
     centre: { ...yard.track.centre },

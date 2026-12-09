@@ -18220,6 +18220,7 @@ export class Ui {
     this.clubBusy = true;
     if (this.clubTitle) {
       this.clubTitle.textContent = 'Club';
+      letterHeading(this.clubTitle);
     }
     if (this.clubLede) {
       this.clubLede.textContent = showCode(code);
@@ -18253,7 +18254,9 @@ export class Ui {
       return;
     }
     if (this.clubTitle) {
+      /* Text set on a lettered title drops its canvas: letter it again. */
       this.clubTitle.textContent = c.name;
+      letterHeading(this.clubTitle);
     }
     if (this.clubLede) {
       this.clubLede.textContent = [

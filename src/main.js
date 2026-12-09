@@ -5463,6 +5463,37 @@ export async function boot({ loading, bootStart, mapId }) {
     return `webfpv.best.${h.toString(16)}.${runVoltage.toFixed(2)}${style}${craft}${gravPart}${airPart}${kvPart}${washPart}${part3d}${realPart}`;
   }
 
+  /*
+   * THE RACE'S RECORD IS FILED PER TRACK AS WELL AS PER MACHINE.
+   *
+   * recordKey above names the machine and nothing else, and every race
+   * track is the one map id 'custom', so until 2026-12-09 every track a
+   * pilot flew shared ONE personal best: a 9 second lap on a short track
+   * stood as the Best on the HUD of a 40 second one, the long track could
+   * never say New track record again, and the first lap on a short track
+   * after a long one always did. The goats, the balloons, the dogfight and
+   * the yard races were each keyed per map already; the race track was the
+   * one that was not.
+   *
+   * The track is named by the key the ghosts already file their laps under
+   * (ghostCourseKey: the board's id for a seated track, the draft's id and
+   * save time for the pilot's own, the lesson's for the career), hashed so
+   * the key stays short and cannot carry an airframe's id into
+   * lapKindOfKey. Appended last, so a key still starts with the machine's
+   * and every reader of `webfpv.best` keeps working. The bests filed under
+   * the old shared key cannot be given back to the track they were set on,
+   * because the key never said which, and they are left where they are,
+   * as the record key's other changes have left theirs.
+   */
+  function raceRecordKey() {
+    const course = ghostCourseKey();
+    let h = 5381;
+    for (let i = 0; i < course.length; i += 1) {
+      h = ((h * 33) ^ course.charCodeAt(i)) >>> 0;
+    }
+    return `${recordKey()}.t${h.toString(16)}`;
+  }
+
   let mode = 'title'; /* title, flight, paused, results */
   let simTimeMs = 0;
   /*
@@ -6180,7 +6211,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * here for the same reason: whether a lap may go to the board is decided
    * by the run it was flown in, not by what the menu says afterwards. */
   let runLaps = lapsForRun();
-  race.setRecordKey(recordKey());
+  race.setRecordKey(raceRecordKey());
   ui.setBest(race.bestMs, view.mode);
 
   /*
@@ -8345,7 +8376,7 @@ export async function boot({ loading, bootStart, mapId }) {
     yardReset();
     if (run3d !== was3d) {
       race.setTuned(offStock());
-      race.setRecordKey(recordKey());
+      race.setRecordKey(raceRecordKey());
       ui.setBest(race.bestMs, view.mode);
     }
     /* A new run starts quiet: last run's final lap is not called over it. */
@@ -8531,7 +8562,7 @@ export async function boot({ loading, bootStart, mapId }) {
       yard = view.yardTrack ? new YardRace(view.yardTrack) : null;
       race.setWeight(runWeight);
       race.setTuned(offStock());
-      race.setRecordKey(recordKey());
+      race.setRecordKey(raceRecordKey());
       ui.setBest(race.bestMs, view.mode);
       adoptSpawn();
       ui.setShare(view.share || null);
@@ -9740,7 +9771,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
       });
     }
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     if (!worldMatchesSettings()) {
       syncWorld();
@@ -9809,7 +9840,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (sim.init(nextText) === SIM_OK) {
         ratesText = nextRates;
         configText = nextText;
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reseatAfterConfigSwap(before);
       } else if (sim.init(configText) === SIM_OK) {
@@ -9842,7 +9873,7 @@ export async function boot({ loading, bootStart, mapId }) {
         configText = nextText;
         adoptSimClock();
         sim.setCellVoltage(runVoltage);
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reset();
       } else if (sim.init(configText) === SIM_OK) {
@@ -9958,7 +9989,7 @@ export async function boot({ loading, bootStart, mapId }) {
     configName = entry.id === 'custom' ? 'your edits' : `${entry.id}.diff`;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     publishPids();
     notice = { text: `Flying ${entry.name}`, untilMs: performance.now() + 2400 };
@@ -10801,7 +10832,7 @@ export async function boot({ loading, bootStart, mapId }) {
     configText = nextText;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     reset();
     publishPids();
@@ -16314,6 +16345,10 @@ export async function boot({ loading, bootStart, mapId }) {
     next: race && !race.freestyle ? race.next : -1,
     lapStartMs: race ? race.lapStartMs : null,
     mixed: race ? race.mixed : false,
+    /* The key the race files its best under and the best it holds, for
+     * scripts/bestkey-check.js: harness only. */
+    key: race ? race.key : null,
+    bestMs: race ? race.bestMs : null,
     gates: race && !race.freestyle
       ? race.gates.map((g) => ({ x: g.x, y: g.y, z: g.z, az: g.az })) : [],
   });

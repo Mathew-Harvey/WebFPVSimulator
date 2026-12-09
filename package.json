@@ -76,6 +76,7 @@
     "check:gatesettings": "node scripts/gate-settings-check.js",
     "check:hostwhoop": "node scripts/host-whoop-check.js",
     "check:retry": "node scripts/retry-check.js",
+    "check:bestkey": "node scripts/bestkey-check.js",
     "check:ghosttop": "node scripts/ghosttop-check.js",
     "check:week": "node scripts/week-check.js",
     "check:freeze": "node scripts/freeze-check.js",

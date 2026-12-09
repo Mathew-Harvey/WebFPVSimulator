@@ -1825,10 +1825,13 @@ async function scenarioResults() {
     check('results: the board rank stamp, from the standings already in hand', r.stamps.includes('#4On the board'), r.stamps.join(' | '));
     check('results: and no board request was made to draw the page', r.calls === callsBefore, `${callsBefore} before, ${r.calls} after`);
     check('results: the best lap gate by gate, the gate that lost the most marked', r.cells.length === 6 && /^2\s*2\.70\+0\.10$/.test(r.worst) && /gate 2/.test(r.line) && /14\.70/.test(r.line), `${r.cells.join(' ')}; worst ${r.worst}; ${r.line}`);
-    check('results: Next track is the second row and names the next board track', r.rows[0] === 'Fly again' && r.rows[1] === 'Next track=Kingston Loop', r.rows.join(' | '));
-    /* R2M-9: the nearest faster board lap with a ghost is the third row,
-     * from the times main.js already holds, and pressing it arms that lap
-     * and flies. The pilot's fastest in RESULTS_LOG is 14.80: Ana's 14.40
+    /* Change track has stood under Fly again since 2026-11-13 (the owner's
+     * "Add this button everywhere it makes sense", changeMapItem in ui.js),
+     * so Next track is the third row and the chase the fourth. */
+    check('results: Next track is the third row, under Change track, and names the next board track', r.rows[0] === 'Fly again' && r.rows[1] === 'Change track' && r.rows[2] === 'Next track=Kingston Loop', r.rows.join(' | '));
+    /* R2M-9: the nearest faster board lap with a ghost is the fourth row
+     * (Change track above it), from the times main.js already holds, and
+     * pressing it arms that lap and flies. The pilot's fastest in RESULTS_LOG is 14.80: Ana's 14.40
      * is the nearest faster, Bo's 12.00 is the record, Cy's 14.90 is slower. */
     const rival = await json(page, `(() => {
       const ui = window.__ui;
@@ -1840,7 +1843,7 @@ async function scenarioResults() {
       const before = window.__board.calls.length;
       ui.showResults(${RESULTS_LOG}, 14100, 14100, null, { threeMs: null, trackClass: 'full' });
       const rows = ui.items().map((it) => ({ label: it.label, action: it.action }));
-      const first = rows.slice(0, 3).map((r) => r.label);
+      const first = rows.slice(0, 4).map((r) => r.label);
       const fastest = ui.resultsFastest;
       ui.boardGhostTimes = [{ id: 'tm-cy', name: 'Cy', lapMs: 14900, hasGhost: true }];
       ui.showResults(${RESULTS_LOG}, 14100, 14100, null, { threeMs: null, trackClass: 'full' });
@@ -1860,7 +1863,7 @@ async function scenarioResults() {
       ui.boardGhostTimes = null;
       return { first, fastest, top, chased, calls: window.__board.calls.length - before };
     })()`);
-    check('results: the third row chases the nearest faster board lap, by name and gap', rival.first[2] === 'Chase Ana, 0.4 s faster', `${rival.first.join(' | ')} (fastest ${rival.fastest})`);
+    check('results: the fourth row chases the nearest faster board lap, by name and gap', rival.first[3] === 'Chase Ana, 0.4 s faster', `${rival.first.join(' | ')} (fastest ${rival.fastest})`);
     check('results: a pilot ahead of every recorded lap is offered the record', rival.top.includes('Chase the record'), rival.top.join(' | '));
     check('results: pressing it arms that lap by its id, and drawing it asked the board nothing', rival.chased === 'tm-ana' && rival.calls === 0, JSON.stringify({ chased: rival.chased, calls: rival.calls }));
     await page.until("window.__ui.screen === 'flight'", 20000)

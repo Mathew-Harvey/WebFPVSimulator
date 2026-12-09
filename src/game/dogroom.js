@@ -94,6 +94,9 @@ export class DogfightRoom extends Dogfight {
     this.tvx = f(); this.tvy = f(); this.tvz = f();
     this.tfx = f(); this.tfy = f(); this.tfz = f();
     this.tux = f(); this.tuy = f(); this.tuz = f();
+    /* The reset count of the pose last drawn for a puppet, -1 before the
+     * first: when it moves, that pilot was put back (see remote). */
+    this.heardResets = new Int8Array(n).fill(-1);
     /* A puppet's gun as its page says it is. */
     this.gunOn = new Uint8Array(n);
     /* What this page last told the others of its own guns. */
@@ -244,6 +247,8 @@ export class DogfightRoom extends Dogfight {
     this.lockOn[s] = -1;
     this.lockMs[s] = 0;
     this.firing[s] = 0;
+    this.heardResets[s] = -1;
+    this.putBack[s] = 0;
     this.zero(s);
     this.whole(s);
     return s;
@@ -361,6 +366,23 @@ export class DogfightRoom extends Dogfight {
     }
     if (!this.puppet[s]) {
       return;
+    }
+    /*
+     * PUT BACK, BY THEIR OWN PAGE'S WORD. bug-946e931d's room half: a
+     * missile from this page (its pilot's, or a bot it flies) homing on
+     * another pilot who pressed R lost them as the solo game did, because
+     * all this page saw was the quad jump to the spawn. The pose carries
+     * the sender's reset count (resetCraft's mpResets, two bits on the
+     * wire), which moves when the craft is put back and at no other time,
+     * so it is the reset and never a pilot who only lagged: a gap in the
+     * stream is a cut too, and catching on a cut would blow up a slow
+     * connection. The next feed catches it (caughtOnReset).
+     */
+    if (typeof pose.resets === 'number') {
+      if (this.heardResets[s] >= 0 && pose.resets !== this.heardResets[s]) {
+        this.putBack[s] = 1;
+      }
+      this.heardResets[s] = pose.resets;
     }
     const t = this.now();
     const dt = (t - this.seenAt[s]) / 1000;

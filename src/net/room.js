@@ -102,7 +102,7 @@ export class RoomSession {
     this.posesSent = 0;
     this.posesHeard = 0;
     this.scratch = {
-      px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1, cut: false, spinning: false,
+      px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1, cut: false, spinning: false, resets: 0,
     };
     this.link = new RoomLink({
       url,

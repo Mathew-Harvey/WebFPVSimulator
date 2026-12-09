@@ -350,6 +350,10 @@ export class Dogfight {
     this.hot = new Uint8Array(n);
     this.firing = new Uint8Array(n);
     this.isBot = new Uint8Array(n);
+    /* Put somewhere they did not fly to since the last feed: this page's
+     * pilot by the step's teleported, a room's other pilots by their pose's
+     * reset count (DogfightRoom.remote). See caughtOnReset. */
+    this.putBack = new Uint8Array(n);
     /* Flown somewhere else: a room's other pilots, and its bots on any
      * page but the host's. Never flown here, never judged here. */
     this.puppet = new Uint8Array(n);
@@ -444,6 +448,7 @@ export class Dogfight {
     this.eventCount = 0;
     this.pAlive.fill(0);
     this.mAlive.fill(0);
+    this.putBack.fill(0);
     this.havePrevMe = false;
     this.meFlying = false;
     for (let i = 0; i < this.cap; i += 1) {
@@ -724,9 +729,17 @@ export class Dogfight {
       }
     }
     const armed = this.running;
-    /* Put back, not flown: a missile on the pilot catches them. */
-    if (teleported && armed && this.hittable(ME)) {
-      this.caughtOnReset();
+    /* Put back, not flown: a missile on a pilot put back catches them. */
+    if (teleported) {
+      this.putBack[ME] = 1;
+    }
+    for (let i = 0; i < this.cap; i += 1) {
+      if (this.putBack[i]) {
+        this.putBack[i] = 0;
+        if (armed && this.hittable(i)) {
+          this.caughtOnReset(i);
+        }
+      }
     }
     /* The pilot's guns, then the bots'. */
     this.firing[ME] = 0;
@@ -1228,29 +1241,31 @@ export class Dogfight {
   }
 
   /*
-   * A MISSILE ON THE PILOT WHEN THEY ARE PUT BACK CATCHES THEM.
+   * A MISSILE ON A PILOT WHEN THEY ARE PUT BACK CATCHES THEM.
    * bug-946e931d, 2026-12-08: "You can just click R when a missile is
    * coming at you, and it wont hit you." R, the radio's restart switch,
    * Auto reset and a set down put the craft somewhere it did not fly to,
    * and the seeker read that jump as a break: the pilot was off its nose,
    * so the missile lost them for good, flew on and counted a dodge, the
    * results' Dodged medal with it. A break is flown and a reset is not, so
-   * a missile homing on the pilot when it happens goes off on them where
-   * they now are, a direct hit for its owner, as it would have on a craft
-   * stuck where it was. A pop puts the rest back to flying on, as any pop
-   * does. Only a missile this page judges: in a room another pilot's is
-   * judged on their page (DogfightRoom.damage), so it is left as it was.
+   * a missile homing on pilot i when they are put back goes off on them
+   * where they now are, a direct hit for its owner, as it would have on a
+   * craft stuck where it was. A pop puts the rest back to flying on, as any
+   * pop does. Whether the hit counts is damage()'s to say, as for any hit:
+   * here always; in a room only for a missile this page judges (its pilot's
+   * or its bots'), and another page's goes off here for looks while its own
+   * page, which sees the same reset in the pose's reset count, judges it.
    */
-  caughtOnReset() {
+  caughtOnReset(i) {
     for (let s = 0; s < MISSILES; s += 1) {
       const owner = this.mOwner[s];
-      if (!this.mAlive[s] || this.mTarget[s] !== ME || owner < 0 || this.puppet[owner]) {
+      if (!this.mAlive[s] || this.mTarget[s] !== i || owner < 0 || owner === i) {
         continue;
       }
       this.mAlive[s] = 0;
-      this.event('boom', owner, ME, 0, 'missile', this.x[ME], this.y[ME], this.z[ME], true);
-      this.damage(ME, owner, MISSILE.direct, 'missile', this.x[ME], this.y[ME], this.z[ME]);
-      if (!this.hittable(ME)) {
+      this.event('boom', owner, i, 0, 'missile', this.x[i], this.y[i], this.z[i], true);
+      this.damage(i, owner, MISSILE.direct, 'missile', this.x[i], this.y[i], this.z[i]);
+      if (!this.hittable(i)) {
         return;
       }
     }

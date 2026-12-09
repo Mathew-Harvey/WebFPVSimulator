@@ -352,6 +352,30 @@ console.log('a remote pilot');
   }
   check('a jump faster than the ghost\'s cut speed is held, never drawn between', crossed === 0);
 
+  /* The drawn pose says which reset it belongs to, so a dogfight room can
+   * tell a pilot put back from a gap in the stream (DogfightRoom.remote,
+   * bug-946e931d): both are cuts, only one moves the count. */
+  {
+    const rr = new RemotePilot(4);
+    const at = [[0, 0, 0], [50, 1, 0], [100, 2, 0], [150, 40, 1], [200, 41, 1], [250, 42, 1]];
+    for (const [c, x, n] of at) rr.push({ ...base, clock: c, resets: n, px: x, py: 3, pz: 0 }, 3000 + c);
+    const oo = {};
+    let wrong = 0;
+    let saw = 0;
+    let gap = 0;
+    for (let t = 3000; t < 3500; t += 5) {
+      rr.sample(t, oo);
+      saw |= 1 << oo.resets;
+      if ((oo.px < 20 && oo.resets !== 0) || (oo.px > 20 && oo.resets !== 1)) wrong += 1;
+    }
+    for (let t = 1100; t < 1400; t += 5) {
+      r.sample(t, o);
+      if (o.resets !== 0) gap += 1;
+    }
+    check('a drawn pose carries its own reset count, the old one before the jump and the new one after', wrong === 0 && saw === 3, `${wrong} wrong, seen ${saw}`);
+    check('and a jump with no reset keeps the count it had', gap === 0, `${gap}`);
+  }
+
   /* Repeats and old poses are dropped. */
   check('a repeated pose is dropped', r.push({ ...base, clock: 150, px: 99, py: 0, pz: 0 }, 1200) === false);
   check('an older pose is dropped', r.push({ ...base, clock: 120, px: 99, py: 0, pz: 0 }, 1210) === false);

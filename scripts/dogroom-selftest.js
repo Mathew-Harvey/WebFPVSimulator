@@ -24,7 +24,9 @@
  */
 
 import { DogfightRoom } from '../src/game/dogroom.js';
-import { ME, HITS, SHIELD_MS, DOGFIGHT_EVERY } from '../src/game/dogfight.js';
+import {
+  ME, HITS, SHIELD_MS, DOGFIGHT_EVERY, MISSILE,
+} from '../src/game/dogfight.js';
 
 let failed = 0;
 let passed = 0;
@@ -412,6 +414,135 @@ check(B.over && !B.dismissed, 'and its results put the table up again');
   const us = Number(process.hrtime.bigint() - t0) / 1000 / N;
   console.log(`  cost  ${us.toFixed(2)} us a feed, host, 3 bots and 8 others`);
   check(us < 60, 'a room feed stays cheap', `${us.toFixed(1)} us`);
+}
+
+/*
+ * A RESET IN A ROOM IS NOT A DODGE, bug-946e931d's room half. The host's
+ * bot locks a missile on another pilot, whose poses this page draws; 25 m
+ * before impact that pilot is put back on the ground 90 m off its nose.
+ * Their page says so in the pose's reset count, and the host's page, which
+ * judges its bot's missile, sends the hit. The same jump with no reset
+ * counted is a pilot whose stream had a gap, and is not caught. On the
+ * victim's own page another page's missile goes off on them for looks and
+ * is not judged there.
+ */
+{
+  const resetPose = (resets) => {
+    const p = posed(0, 10, 0, 1, 0, 0, 0, 1, 0);
+    p.resets = resets;
+    return p;
+  };
+  const roomRound = (P, ids) => ({
+    phase: 'live', hits: 'arcade', round: 'none', n: 1, goAt: clock.t - SHIELD_MS - 1000, endAt: 0, winner: null,
+    rows: ids.map((id) => ({
+      id, hp: HITS.arcade.hp, pops: 0, popped: 0, dealt: 0, backAt: 0,
+    })),
+  });
+  const shooterSees = (counted) => {
+    const H = new DogfightRoom(world(), { now, seed: 5 });
+    H.setYou(1, true);
+    H.setBots([{ id: 201, name: 'MOCHI', skill: 'rookie' }]);
+    H.remote(2, resetPose(0), { handle: 'Lou' });
+    H.heard(roomRound(H, [1, 2, 201]), toLocal);
+    const me = {
+      x: 0, y: 30, z: -80, fx: 1, fy: 0, fz: 0, ux: 0, uy: 1, uz: 0, flying: true, gun: false, missile: false,
+    };
+    const lou = H.slotOf(2);
+    const bot = H.slotOf(201);
+    for (let n = 0; n < 50; n += 1) {
+      clock.t += DOGFIGHT_EVERY;
+      H.remote(2, resetPose(0), null);
+      H.step(me);
+      H.takeOutbox();
+      H.eventCount = 0;
+    }
+    H.isBot[bot] = 0;
+    H.x[bot] = 150; H.y[bot] = 10; H.z[bot] = 0;
+    H.fx[bot] = -1; H.fy[bot] = 0; H.fz[bot] = 0;
+    H.lockOn[bot] = lou;
+    H.lockMs[bot] = MISSILE.lockMs;
+    H.rack[bot] = MISSILE.rack;
+    H.missileAt[bot] = 0;
+    const launched = H.launch(bot, H.clockMs);
+    H.isBot[bot] = 1;
+    H.takeOutbox();
+    let jumped = false;
+    let caughtNow = 0;
+    let missileHits = 0;
+    let dodged = 0;
+    for (let n = 0; n < 300; n += 1) {
+      clock.t += DOGFIGHT_EVERY;
+      const s = H.incoming(lou);
+      if (!jumped && s >= 0 && Math.hypot(H.mx[s] - 0, H.my[s] - 10, H.mz[s]) < 25) {
+        const p = posed(0, 0.05, 90, 1, 0, 0, 0, 1, 0);
+        p.resets = counted ? 1 : 0;
+        p.cut = true;
+        H.remote(2, p, null);
+        jumped = true;
+        H.step(me);
+        const out = H.takeOutbox() || [];
+        caughtNow = out.filter((m) => m.t === 'dfHit' && m.to === 2 && m.w === 'missile').length;
+        missileHits += caughtNow;
+      } else {
+        if (jumped) {
+          const p = posed(0, 0.05, 90, 1, 0, 0, 0, 1, 0);
+          p.resets = counted ? 1 : 0;
+          H.remote(2, p, null);
+        } else {
+          H.remote(2, resetPose(0), null);
+        }
+        H.step(me);
+        const out = H.takeOutbox() || [];
+        missileHits += out.filter((m) => m.t === 'dfHit' && m.to === 2 && m.w === 'missile' && m.by === 201).length;
+      }
+      for (let e = 0; e < H.eventCount; e += 1) {
+        if (H.events[e].type === 'dodge') dodged += 1;
+      }
+      H.eventCount = 0;
+    }
+    return {
+      launched, jumped, caughtNow, missileHits, dodged, puppetDodged: H.dodged[lou],
+    };
+  };
+  const reset = shooterSees(true);
+  check(reset.launched && reset.jumped && reset.caughtNow === 1 && reset.puppetDodged === 0,
+    'the host\'s bot\'s missile catches another pilot put back, sent as a hit on that very feed', JSON.stringify(reset));
+  const lag = shooterSees(false);
+  check(lag.launched && lag.jumped && lag.caughtNow === 0,
+    'the same jump with no reset counted is a gap in the stream, and is not caught', JSON.stringify(lag));
+
+  /* The victim's own page: the host's bot's missile, heard and drawn. */
+  const V = new DogfightRoom(world(), { now, seed: 6 });
+  V.setYou(2, false);
+  V.remote(201, posed(150, 10, 0, -1, 0, 0, 0, 1, 0), { handle: 'MOCHI', bot: true, skill: 'rookie' });
+  V.remote(1, posed(0, 30, -80, 1, 0, 0, 0, 1, 0), { handle: 'Host' });
+  V.heard(roomRound(V, [1, 2, 201]), toLocal);
+  const vme = {
+    x: 0, y: 10, z: 0, fx: 1, fy: 0, fz: 0, ux: 0, uy: 1, uz: 0, flying: true, gun: false, missile: false,
+  };
+  for (let n = 0; n < 30; n += 1) {
+    clock.t += DOGFIGHT_EVERY;
+    V.remote(201, posed(150, 10, 0, -1, 0, 0, 0, 1, 0), null);
+    V.step(vme);
+    V.takeOutbox();
+    V.eventCount = 0;
+  }
+  V.shieldUntil[ME] = 0;
+  V.heardLaunch({
+    t: 'dfLaunch', n: 1, by: 201, to: 2, x: 30, y: 10, z: 0, dx: -1, dy: 0, dz: 0,
+  });
+  const before = V.incoming(ME);
+  V.eventCount = 0;
+  clock.t += DOGFIGHT_EVERY;
+  V.step({ ...vme, x: 0, y: 0.05, z: 90, flying: false }, true);
+  const sent = (V.takeOutbox() || []).filter((m) => m.t === 'dfHit').length;
+  let boomed = 0;
+  for (let e = 0; e < V.eventCount; e += 1) {
+    if (V.events[e].type === 'boom' && V.events[e].to === ME) boomed += 1;
+  }
+  check(before >= 0 && V.incoming(ME) < 0 && boomed === 1 && sent === 0 && V.hp[ME] === HITS.arcade.hp,
+    'on the pilot\'s own page another page\'s missile goes off on them for looks, and is that page\'s to judge',
+    JSON.stringify({ before, after: V.incoming(ME), boomed, sent, hp: V.hp[ME] }));
 }
 
 console.log(`${passed} passed, ${failed} failed`);

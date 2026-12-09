@@ -313,7 +313,7 @@ function missileAt(lockFirst) {
  * missile's nose left the pilot whole and counted a dodge.
  */
 function resetUnderMissile({
-  to = null, hp = 0, second = false, shield = false, target = ME, room = false,
+  to = null, hp = 0, second = false, shield = false, target = ME,
 } = {}) {
   const g = new Dogfight(world(1, false), { bots: 2, skill: 'rookie', round: '3m', hits: 'arcade' }, 7);
   const me = {
@@ -328,7 +328,6 @@ function resetUnderMissile({
   }
   for (let n = 0; n < 300; n += 1) g.step(me);
   if (hp) g.hp[ME] = hp;
-  if (room) g.puppet[1] = 1;
   g.lockOn[1] = target; g.lockMs[1] = MISSILE.lockMs;
   g.launch(1, g.clockMs);
   if (second) {
@@ -385,8 +384,7 @@ function resetUnderMissile({
   check(none.hit === 0 && none.hp === HITS.arcade.hp && none.caughtNow === 0, 'a missile on somebody else is not the pilot\'s to catch', JSON.stringify(none));
   const shielded = resetUnderMissile({ to: spots[1], shield: true });
   check(shielded.caughtNow === 0 && shielded.hp === HITS.arcade.hp, 'a shielded pilot is not caught', JSON.stringify(shielded));
-  const puppet = resetUnderMissile({ to: spots[1], room: true });
-  check(puppet.caughtNow === 0, 'a missile another page judges is left to that page', JSON.stringify(puppet));
+  /* In a room, which page judges the hit: scripts/dogroom-selftest.js. */
 }
 {
   /* Nothing in the air: a reset costs nothing. */

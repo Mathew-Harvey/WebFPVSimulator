@@ -170,9 +170,12 @@ export class RemotePilot {
 
   /*
    * The pose to draw at localMs, written into out = { px, py, pz, qx, qy,
-   * qz, qw, cut, spinning }. Returns false before the first pose. cut is
-   * true while the draw time sits inside a teleport, the renderer's cue to
-   * fade, as it is for a ghost.
+   * qz, qw, cut, spinning, resets }. Returns false before the first pose.
+   * cut is true while the draw time sits inside a teleport, the renderer's
+   * cue to fade, as it is for a ghost. resets is the reset count of the
+   * pose drawn, so a reader can tell the craft being put back from a gap
+   * in the stream, which cut cannot: a dogfight room catches a missile on
+   * a pilot put back and must not on one who only lagged (DogfightRoom).
    */
   sample(localMs, out) {
     if (!this.n) {
@@ -276,10 +279,13 @@ export class RemotePilot {
     out.qy = qy;
     out.qz = qz;
     out.qw = qw;
+    /* Not a cut, so the same count either side. */
+    out.resets = this.reset[i2];
     return true;
   }
 
   copyPose(i, out) {
+    out.resets = this.reset[i];
     out.px = this.pos[i * 3];
     out.py = this.pos[i * 3 + 1];
     out.pz = this.pos[i * 3 + 2];

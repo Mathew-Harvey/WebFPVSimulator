@@ -15,6 +15,9 @@
  * then the fight is ended and the same pass starts the yard's clock, so the
  * race still works once the game is over.
  *
+ * On the same fight, one more line from the same sweep: the fight's frame
+ * no longer asks matchMedia on every frame.
+ *
  * Not part of `npm run verify`. Run it as `npm run check:yardfight`.
  *
  * This file is part of WebFPVSimulator.
@@ -59,7 +62,13 @@ const seed = `try {
   localStorage.setItem('webfpv.flightlinehint.v1', '1');
 } catch (e) { /* Storage refused: the check then fails on what it finds. */ }`;
 
-const page = await openPage({ root: ROOT, width: 1024, height: 640, seed: [seed] });
+/* Every matchMedia call the page makes, counted, for the frame cost line
+ * below. */
+const countMedia = `(() => { const real = window.matchMedia && window.matchMedia.bind(window);
+  window.__mediaAsked = 0;
+  if (real) { window.matchMedia = (q) => { window.__mediaAsked += 1; return real(q); }; } })();`;
+
+const page = await openPage({ root: ROOT, width: 1024, height: 640, seed: [seed, countMedia] });
 const ev = (body) => page.evaluate(`(async () => { ${body} })()`);
 try {
   await page.until('window.__shellReady === true && !!window.__ui', 120000);
@@ -88,6 +97,17 @@ try {
   const fight = await page.until("(() => { const d = window.__dogfight && window.__dogfight(); return Boolean(d) && !d.room; })()", 60000)
     .then(() => true, () => false);
   check('a dogfight builds on Heads\' house', fight);
+  /*
+   * And a fight's frame asks the browser's media engine nothing: fightFrame
+   * used to call matchMedia for the fire buttons on every frame, a new
+   * MediaQueryList each time, in the flight loop (found by the same sweep).
+   * Read over two seconds of the fight in flight, against the frames drawn.
+   */
+  const m0 = JSON.parse(await ev('return JSON.stringify({ asked: window.__mediaAsked, t: performance.now() });'));
+  await sleep(2000);
+  const m1 = JSON.parse(await ev('return JSON.stringify({ asked: window.__mediaAsked, t: performance.now() });'));
+  check('a fight\'s frames ask matchMedia nothing', m1.asked - m0.asked === 0, `${m1.asked - m0.asked} calls in ${Math.round(m1.t - m0.t)} ms of flight`);
+
   await ev(before);
   await sleep(600);
   await ev(through);

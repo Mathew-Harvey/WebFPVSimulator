@@ -3486,12 +3486,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fightView.frame(g, t, shell.camera.position, dtMs, nowMs);
     /* Not over a menu: the pause and its dialogs are read, not flown. */
     const on = ui.screen === 'flight';
-    let touch = false;
-    try {
-      touch = window.matchMedia('(pointer: coarse)').matches;
-    } catch (e) {
-      touch = false;
-    }
+    const touch = coarsePointerNow;
     /* The fire buttons only while the plant flies, which is the only time
      * fightStep lets them fire (dogfighthud.js .is-grounded). */
     fightHud.setVisible(on, { touch: touch && ui.screen === 'flight', aloft: Boolean(fightMe.flying) });
@@ -3663,6 +3658,18 @@ export async function boot({ loading, bootStart, mapId }) {
   }
   function reducedMotion() {
     return reduceMotionNow;
+  }
+  /* A finger for a pointer, for the fight HUD's fire buttons, read the same
+   * way and for the same reason: fightFrame asked matchMedia for it on every
+   * frame of every mini game, a new MediaQueryList each time, the one
+   * per frame call the review of 2026-11-09 did not catch (the deep bug
+   * sweep of 2026-12-09). */
+  const coarsePointerQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(pointer: coarse)')
+    : null;
+  let coarsePointerNow = Boolean(coarsePointerQuery && coarsePointerQuery.matches);
+  if (coarsePointerQuery && coarsePointerQuery.addEventListener) {
+    coarsePointerQuery.addEventListener('change', (e) => { coarsePointerNow = Boolean(e.matches); });
   }
   /* The impact frame answers to three switches: the manga layer (a
    * freestyle map without Clean FPV), its own row in Settings, and the

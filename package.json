@@ -136,6 +136,7 @@
     "check:haikyo": "node scripts/haikyo-check.js",
     "check:yard": "node scripts/yardtrack-check.js",
     "check:yardmachine": "node scripts/yardmachine-check.js",
+    "check:yardfight": "node scripts/yardfight-check.js",
     "check:cat": "node scripts/yardcat-check.js",
     "check:mapgate": "node scripts/mapgate-check.js",
     "check:windmill": "node scripts/windmill-check.js",

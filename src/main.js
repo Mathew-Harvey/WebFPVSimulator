@@ -8191,6 +8191,23 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!yard) {
       return;
     }
+    /*
+     * NOT UNDER A MINI GAME. yardFrame has always taken the HUD down while
+     * a fight, a herd or a round is on (fightGame), and the race went on
+     * scoring behind it: a dogfight across Heads' yard beeped at its gates,
+     * ran its clock, called its laps out loud over the fight and filed them
+     * as the yard's best (the deep bug sweep of 2026-12-09). The game is
+     * what is being played, so the race waits at its start gate until the
+     * game is over. One branch a frame; the reset runs once, on the frame
+     * the game finds a race under way.
+     */
+    if (fightGame) {
+      if (yard.started || yard.race.next !== 0) {
+        yard.reset();
+        yardLight();
+      }
+      return;
+    }
     const r = yard.step(prev, curr, simNow, nowWall, allow);
     if (r.passed != null || r.left) {
       yardLight();
@@ -8210,7 +8227,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* A clean set down: on a whoop only track with a five inch, inside the
    * painted zone, the swap is offered, once a landing. */
   function yardLanded() {
-    if (!yard || !view.yardWhoopOnly || runAirframe === 'whoop65' || yardAsked || replayMode) {
+    if (!yard || !view.yardWhoopOnly || runAirframe === 'whoop65' || yardAsked || replayMode || fightGame) {
       return;
     }
     const p = shell.quad.position;

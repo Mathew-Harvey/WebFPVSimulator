@@ -179,6 +179,33 @@ console.log('the overview\'s speeds are real metres');
   f.setLife(0);
   check('a life scale that is not one reads as 1', f.life === 1);
 }
+{
+  /* A reset: the craft is put back 100 m away, the reader draws the jump
+   * as a cut, and the pilot then sits on the pad. The card read the jump
+   * as speed, 250 m/s, for a pilot who was not moving. */
+  const f = new FieldWatch();
+  let t = 1000;
+  let x = 0;
+  for (let i = 0; i < 60; i += 1) {
+    t += 16;
+    x += 20 * 0.016;
+    f.note(1, x, 2, 0, false, t);
+  }
+  const flying = f.progress(1).speed;
+  for (let i = 0; i < 25; i += 1) {
+    t += 16;
+    f.note(1, x, 2, 0, true, t);
+  }
+  let worst = 0;
+  for (let i = 0; i < 60; i += 1) {
+    t += 16;
+    f.note(1, -100, 2, 0, false, t);
+    worst = Math.max(worst, f.progress(1).speed);
+  }
+  check(`a reset across the field is not read as speed (flying ${flying.toFixed(1)}, after it at most ${worst.toFixed(1)} m/s)`,
+    Math.abs(flying - 20) < 1 && worst <= flying + 0.5);
+  check(`and a pilot parked after it reads as slowing to a stop (${f.progress(1).speed.toFixed(2)} m/s)`, f.progress(1).speed < 1);
+}
 
 console.log('the pose wire');
 {

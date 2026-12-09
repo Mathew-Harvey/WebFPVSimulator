@@ -122,9 +122,18 @@ export class FieldWatch {
       p.broke = true;
       return;
     }
-    /* The speed, from the drawn pose, a few times a second. */
+    /* The speed, from the drawn pose, a few times a second. Not across a
+     * break: the first pose after a cut is where the craft was put, and
+     * measured from where it was before, a reset to the start read as the
+     * whole jump over a few hundred ms, 250 m/s on the pilot card of a
+     * pilot parked on the pad. The measure starts again from here. */
     const sdt = t - p.st;
-    if (sdt >= 50) {
+    if (p.broke) {
+      p.sx = px;
+      p.sy = py;
+      p.sz = pz;
+      p.st = t;
+    } else if (sdt >= 50) {
       const dx = px - p.sx;
       const dy = py - p.sy;
       const dz = pz - p.sz;

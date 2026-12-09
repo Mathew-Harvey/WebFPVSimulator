@@ -6900,6 +6900,12 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A room's other pilots are told the craft was put somewhere it did not
      * fly to, so they cut to it rather than sweep it through the scenery. */
     mpResets += 1;
+    /* And a mini game is told the same, on its next feed: every move of the
+     * craft comes through here, so none is read as flight. The set down
+     * and Reset to Last gate did not say, so the next feed took the jump
+     * for a velocity and, in a dogfight, a missile on the pilot for a
+     * dodge (bug-946e931d, see caughtOnReset in src/game/dogfight.js). */
+    fightTeleported = true;
     /* Wherever it lands, the open air it last flew through is somewhere
      * else now. The next frame in the open records it again. */
     haveRecoverFrom = false;

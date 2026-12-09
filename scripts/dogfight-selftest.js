@@ -304,6 +304,106 @@ function missileAt(lockFirst) {
   check(g.over, 'three minutes end the round');
 }
 
+/*
+ * A reset is not a dodge. bug-946e931d, 2026-12-08: "You can just click R
+ * when a missile is coming at you, and it wont hit you." A missile locked
+ * on the pilot from 150 m; when it is 25 m out the pilot is put back on
+ * the ground somewhere else, the feed marked teleported as the shell marks
+ * every reset (resetCraft in src/main.js). On main e9e1e50 a spawn off the
+ * missile's nose left the pilot whole and counted a dodge.
+ */
+function resetUnderMissile({
+  to = null, hp = 0, second = false, shield = false, target = ME, room = false,
+} = {}) {
+  const g = new Dogfight(world(1, false), { bots: 2, skill: 'rookie', round: '3m', hits: 'arcade' }, 7);
+  const me = {
+    x: 0, y: 10, z: 0, fx: 1, fy: 0, fz: 0, ux: 0, uy: 1, uz: 0, flying: true, gun: false, missile: false,
+  };
+  g.step(me);
+  /* Two shooters held still, out east, facing the pilot. */
+  for (const [i, z] of [[1, 0], [2, 6]]) {
+    g.isBot[i] = 0;
+    g.x[i] = 150; g.y[i] = 10; g.z[i] = z;
+    g.fx[i] = -1; g.fy[i] = 0; g.fz[i] = 0;
+  }
+  for (let n = 0; n < 300; n += 1) g.step(me);
+  if (hp) g.hp[ME] = hp;
+  if (room) g.puppet[1] = 1;
+  g.lockOn[1] = target; g.lockMs[1] = MISSILE.lockMs;
+  g.launch(1, g.clockMs);
+  if (second) {
+    g.lockOn[2] = ME; g.lockMs[2] = MISSILE.lockMs;
+    g.launch(2, g.clockMs);
+  }
+  const ev = { hit: 0, dodge: 0, pop: 0, boom: 0 };
+  let reset = false;
+  let caughtNow = -1;
+  for (let n = 0; n < 1200; n += 1) {
+    let teleported = false;
+    if (to && !reset) {
+      let near = Infinity;
+      for (let s = 0; s < g.mAlive.length; s += 1) {
+        if (g.mAlive[s]) near = Math.min(near, Math.hypot(g.mx[s] - me.x, g.my[s] - me.y, g.mz[s] - me.z));
+      }
+      if (near < 25) {
+        Object.assign(me, to, { flying: false });
+        if (shield) g.shieldUntil[ME] = Infinity;
+        teleported = true;
+        reset = true;
+      }
+    }
+    g.step(me, teleported);
+    let hitHere = 0;
+    for (let e = 0; e < g.eventCount; e += 1) {
+      const x = g.events[e];
+      if (x.to === ME && ev[x.type] !== undefined) ev[x.type] += 1;
+      if (x.to === ME && x.type === 'hit') hitHere += 1;
+    }
+    if (teleported) caughtNow = hitHere;
+    g.eventCount = 0;
+  }
+  return {
+    ...ev, caughtNow, hp: g.hp[ME], dodged: g.dodged[ME], pops1: g.pops[1], hits1: g.hits[1], left: g.mAlive.reduce((a, b) => a + b, 0),
+  };
+}
+{
+  const flown = resetUnderMissile();
+  check(flown.hit === 1 && flown.dodged === 0, 'a missile locked on a pilot who flies straight on hits them', JSON.stringify(flown));
+  /* West along its line, north off its nose, south off it, and just short
+   * of where it is. */
+  const spots = [{ x: -60, y: 0.05, z: 0 }, { x: 0, y: 0.05, z: 90 }, { x: 10, y: 0.05, z: -80 }, { x: 20, y: 0.05, z: 0 }];
+  const caught = spots.map((to) => resetUnderMissile({ to }));
+  check(caught.every((r) => r.hit === 1 && r.dodge === 0 && r.dodged === 0 && r.hp === HITS.arcade.hp - MISSILE.direct),
+    'R with a missile on the pilot is a direct hit wherever the reset puts them, and never a dodge', JSON.stringify(caught));
+  check(caught.every((r) => r.caughtNow === 1 && r.left === 0 && r.hits1 === 1),
+    'on the feed of the reset itself, credited to its owner, and the missile is spent', JSON.stringify(caught));
+  const popped = resetUnderMissile({ to: spots[1], hp: 50 });
+  check(popped.pop === 1 && popped.pops1 === 1, 'a hit that empties the pilot pops them, and the pop is the shooter\'s', JSON.stringify(popped));
+  const two = resetUnderMissile({ to: spots[1], hp: 40, second: true });
+  check(two.hit === 1 && two.pop === 1 && two.caughtNow === 1, 'two on the pilot: the first pops them and the second flies on, as at any pop', JSON.stringify(two));
+  const none = resetUnderMissile({ to: spots[1], target: 2 });
+  check(none.hit === 0 && none.hp === HITS.arcade.hp && none.caughtNow === 0, 'a missile on somebody else is not the pilot\'s to catch', JSON.stringify(none));
+  const shielded = resetUnderMissile({ to: spots[1], shield: true });
+  check(shielded.caughtNow === 0 && shielded.hp === HITS.arcade.hp, 'a shielded pilot is not caught', JSON.stringify(shielded));
+  const puppet = resetUnderMissile({ to: spots[1], room: true });
+  check(puppet.caughtNow === 0, 'a missile another page judges is left to that page', JSON.stringify(puppet));
+}
+{
+  /* Nothing in the air: a reset costs nothing. */
+  const g = new Dogfight(world(1, false), { bots: 1, skill: 'rookie', round: '3m', hits: 'arcade' }, 7);
+  const me = {
+    x: 0, y: 10, z: 0, fx: 1, fy: 0, fz: 0, ux: 0, uy: 1, uz: 0, flying: true, gun: false, missile: false,
+  };
+  g.isBot[1] = 0;
+  for (let n = 0; n < 300; n += 1) g.step(me);
+  g.mAlive.fill(0);
+  g.eventCount = 0;
+  g.step({ ...me, x: 50, y: 0.05, flying: false }, true);
+  let hit = 0;
+  for (let e = 0; e < g.eventCount; e += 1) if (g.events[e].type === 'hit') hit += 1;
+  check(hit === 0 && g.hp[ME] === HITS.arcade.hp, 'a reset with no missile on the pilot costs nothing');
+}
+
 /* Landed, nothing starts. */
 {
   const g = new Dogfight(world(), { bots: 3 }, 5);

@@ -724,6 +724,10 @@ export class Dogfight {
       }
     }
     const armed = this.running;
+    /* Put back, not flown: a missile on the pilot catches them. */
+    if (teleported && armed && this.hittable(ME)) {
+      this.caughtOnReset();
+    }
     /* The pilot's guns, then the bots'. */
     this.firing[ME] = 0;
     if (armed && this.live(ME) && this.meFlying) {
@@ -1219,6 +1223,35 @@ export class Dogfight {
       this.dodged[tgt] += 1;
       if (tgt === ME) {
         this.event('dodge', owner, tgt, 0, 'missile', x, y, z);
+      }
+    }
+  }
+
+  /*
+   * A MISSILE ON THE PILOT WHEN THEY ARE PUT BACK CATCHES THEM.
+   * bug-946e931d, 2026-12-08: "You can just click R when a missile is
+   * coming at you, and it wont hit you." R, the radio's restart switch,
+   * Auto reset and a set down put the craft somewhere it did not fly to,
+   * and the seeker read that jump as a break: the pilot was off its nose,
+   * so the missile lost them for good, flew on and counted a dodge, the
+   * results' Dodged medal with it. A break is flown and a reset is not, so
+   * a missile homing on the pilot when it happens goes off on them where
+   * they now are, a direct hit for its owner, as it would have on a craft
+   * stuck where it was. A pop puts the rest back to flying on, as any pop
+   * does. Only a missile this page judges: in a room another pilot's is
+   * judged on their page (DogfightRoom.damage), so it is left as it was.
+   */
+  caughtOnReset() {
+    for (let s = 0; s < MISSILES; s += 1) {
+      const owner = this.mOwner[s];
+      if (!this.mAlive[s] || this.mTarget[s] !== ME || owner < 0 || this.puppet[owner]) {
+        continue;
+      }
+      this.mAlive[s] = 0;
+      this.event('boom', owner, ME, 0, 'missile', this.x[ME], this.y[ME], this.z[ME], true);
+      this.damage(ME, owner, MISSILE.direct, 'missile', this.x[ME], this.y[ME], this.z[ME]);
+      if (!this.hittable(ME)) {
+        return;
       }
     }
   }

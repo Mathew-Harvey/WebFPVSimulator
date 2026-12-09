@@ -296,6 +296,10 @@ import {
 } from './fc.js';
 import { STEAM_EDITION, steamLine, wishlistAllowed } from '../steam/edition.js';
 import { listMyTimes, myTagsText, myTimesReader, trackTimesKey } from '../share/mytimes.js';
+import {
+  clubPageUrl, createClub, forgetClub, joinClub, manageClub, myClubs, randomPick, readClub, readClubCode,
+  rememberClub, showCode,
+} from '../share/clubs.js';
 import { fcDumpKeyFor, readFcDump, writeFcDump } from '../fc/dump.js';
 /*
  * The pilot's own tracks live in this browser, and the Track room lists
@@ -328,7 +332,7 @@ const SCREEN_ACTIONS = new Set([
   'courses', 'race', 'freestyle', 'pilot', 'quad', 'launch', 'standings', 'rates', 'pids', 'fc',
   'howto', 'tricks', 'credits', 'trackbuilder', 'trackbuilder-new', 'mapbuilder', 'builder', 'remix', 'editown',
   'choosepad', 'calibrate', 'calibrate-check', 'stickhelp', 'stickhelp-calibrate', 'stickhelp-check',
-  'advanced', 'card-launch', 'mytimes',
+  'advanced', 'card-launch', 'mytimes', 'clubs',
 ]);
 
 /*
@@ -454,7 +458,7 @@ function dayWords(utc) {
 
 /* The rooms whose list is their content, sized to the window by
  * fitMenuHeight. */
-const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused', 'mytimes']);
+const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused', 'mytimes', 'clubs', 'club']);
 
 /*
  * ONE NAME PER ROOM, and it is the name of what the room holds
@@ -7866,6 +7870,42 @@ export class Ui {
     this.screens.mytimes = mytimes;
 
     /*
+     * CLUBS: a group board by code (src/share/clubs.js, the board's
+     * src/clubs.js). The same Steam pilot asked for a board their club could
+     * race on without everybody being Steam friends. Clubs lists the ones
+     * this computer joined and the way in; Club is one of them. Rows, so a
+     * pad and a radio reach every part of it.
+     */
+    const clubsPage = el('div', 'screen screen-page screen-clubs');
+    clubsPage.append(el('h2', null, 'Clubs'));
+    this.clubsLede = el('p', 'rates-lede', 'Race your club on one board. Join by the code your organiser gives you, or start one.');
+    clubsPage.append(this.clubsLede);
+    const clubsBlock = wrapMenu();
+    this.clubsMenu = clubsBlock.menu;
+    this.clubsMenu.classList.add('menu-scroll');
+    this.clubsHelp = clubsBlock.help;
+    clubsPage.append(clubsBlock.stage);
+    this.screens.clubs = clubsPage;
+
+    const clubPage = el('div', 'screen screen-page screen-club');
+    this.clubTitle = el('h2', null, 'Club');
+    clubPage.append(this.clubTitle);
+    this.clubLede = el('p', 'rates-lede', '');
+    clubPage.append(this.clubLede);
+    const clubBlock = wrapMenu();
+    this.clubMenu = clubBlock.menu;
+    this.clubMenu.classList.add('menu-scroll');
+    this.clubHelp = clubBlock.help;
+    clubPage.append(clubBlock.stage);
+    this.screens.club = clubPage;
+    /* A ?club= link from a club's page: offered first on Clubs. */
+    try {
+      this.clubPending = readClubCode(new URLSearchParams(window.location.search).get('club'));
+    } catch (e) {
+      this.clubPending = null;
+    }
+
+    /*
      * THE LAUNCH CARD: the room the first design of this was missing.
      *
      * main.js latches runVoltage, runStyle and runLaps at run start, and
@@ -12477,6 +12517,12 @@ export class Ui {
      * times are forty menu rows would make the cursor walk them one press at
      * a time to reach Back.
      */
+    if (this.screen === 'clubs') {
+      return this.clubsItems();
+    }
+    if (this.screen === 'club') {
+      return this.clubItems();
+    }
     if (this.screen === 'mytimes') {
       const cls = airframeById(this.settings.airframe).trackClass;
       const rows = listMyTimes(cls);
@@ -13513,6 +13559,8 @@ export class Ui {
       launch: this.launchMenu,
       standings: this.standingsMenu,
       mytimes: this.myTimesMenu,
+      clubs: this.clubsMenu,
+      club: this.clubMenu,
       rates: this.ratesMenu,
       pids: this.pidsMenu,
       fc: this.fcMenu,
@@ -13934,6 +13982,8 @@ export class Ui {
       launch: this.launchHelp,
       standings: this.standingsHelp,
       mytimes: this.myTimesHelp,
+      clubs: this.clubsHelp,
+      club: this.clubHelp,
       rates: this.ratesHelp,
       pids: this.pidsHelp,
       fc: this.fcHelp,
@@ -18095,6 +18145,345 @@ export class Ui {
       line.append(el('span', 'standings-rank', String(i + 1)), who, el('span', 'standings-lap', formatTime(d.ms)));
       table.append(line);
     });
+  }
+
+  /* The board track seated now, as a club wants it, or null. */
+  seatedBoardTrack() {
+    const listing = liveListing('custom');
+    if (!listing || !listing.shareId) {
+      return null;
+    }
+    const seat = activeCourseSummary();
+    return { id: listing.shareId, name: (seat && seat.name) || listing.name || 'This track' };
+  }
+
+  showClubs() {
+    if (this.screen !== 'club') {
+      this.clubsFrom = ROOM_PARENTS.has(this.screen) || this.screen === 'title' ? this.screen : null;
+      this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
+    }
+    this.show('clubs');
+    this.renderMenu();
+  }
+
+  clubsItems() {
+    const held = myClubs();
+    const out = [];
+    if (this.clubPending && !held.some((c) => c.code === this.clubPending)) {
+      out.push({
+        label: `Join ${showCode(this.clubPending)}`,
+        action: `club-open:${this.clubPending}`,
+        note: 'The club in the link you opened.',
+      });
+    }
+    for (const c of held) {
+      out.push({
+        label: c.name,
+        value: showCode(c.code),
+        action: `club-open:${c.code}`,
+        note: [
+          c.tracks.length ? `Races ${c.tracks.map((t) => t.name).join(', ')}.` : '',
+          c.you ? `You show as ${c.you}.` : '',
+          c.organiserKey ? 'You run this club.' : '',
+        ].filter(Boolean).join(' '),
+      });
+    }
+    out.push({
+      label: 'Join a club',
+      action: 'club-enter',
+      note: 'Type the code your organiser gave you: eight letters and numbers.',
+    });
+    const seat = this.seatedBoardTrack();
+    out.push({
+      label: 'Start a club',
+      action: 'club-start',
+      disabled: !seat,
+      note: seat
+        ? `On ${seat.name}. You can add two more tracks after, and share the code.`
+        : 'Seat a track from Maps and Tracks first, then start the club on it.',
+    });
+    out.push({
+      label: 'Names in a new club',
+      value: this.clubNewSafe ? 'Picked only' : 'Typed or picked',
+      action: 'club-newsafe',
+      note: 'Picked only is for schools and young pilots: everybody gets a name made from two words and a number.',
+    });
+    out.push({ label: 'Back', action: 'back' });
+    return out;
+  }
+
+  /* Open one club and read it from the board. */
+  openClub(code) {
+    this.clubCode = code;
+    this.clubData = null;
+    this.clubErr = '';
+    this.clubBusy = true;
+    if (this.clubTitle) {
+      this.clubTitle.textContent = 'Club';
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = showCode(code);
+    }
+    this.show('club');
+    this.renderMenu();
+    readClub(code).then((club) => {
+      if (this.clubCode !== code) {
+        return;
+      }
+      this.clubData = club;
+      if (club.you) {
+        rememberClub(club);
+      }
+      this.paintClubHead();
+    }).catch((e) => {
+      if (this.clubCode === code) {
+        this.clubErr = e.status === 404 ? 'No club has that code. Check it with your organiser.' : 'The board did not answer. Try again in a moment.';
+      }
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' && this.clubCode === code) {
+        this.renderMenu();
+      }
+    });
+  }
+
+  paintClubHead() {
+    const c = this.clubData;
+    if (!c) {
+      return;
+    }
+    if (this.clubTitle) {
+      this.clubTitle.textContent = c.name;
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = [
+        showCode(c.code),
+        `Night ${c.night}`,
+        `${c.members} member${c.members === 1 ? '' : 's'}`,
+        c.scoring === 'three' ? 'Best three in a row' : 'Best lap',
+        c.closed ? 'Closed for the night' : '',
+      ].filter(Boolean).join(' · ');
+    }
+  }
+
+  clubItems() {
+    const c = this.clubData;
+    const back = { label: 'Back', action: 'back' };
+    if (this.clubErr) {
+      return [{ label: this.clubErr, info: true, disabled: true }, back];
+    }
+    if (!c) {
+      return [{ label: this.clubBusy ? 'Reading the club' : 'No club open', info: true, disabled: true }, back];
+    }
+    const held = myClubs().find((x) => x.code === c.code) || null;
+    const three = c.scoring === 'three';
+    const timeOf = (r) => formatTime(three ? r.three : r.ms);
+    const out = [];
+    if (this.clubNote) {
+      out.push({ label: this.clubNote, info: true, disabled: true });
+    }
+    if (!c.you) {
+      const name = readPilotName();
+      out.push({
+        label: 'Join this club',
+        action: 'club-join',
+        disabled: c.closed,
+        note: c.closed ? 'This club is closed for the night.'
+          : c.safe ? 'You get a picked name, made from two words and a number.'
+            : `You show as ${name || 'the name you type'}. Your clean laps on its tracks go to its board.`,
+      });
+    }
+    c.tracks.forEach((t, i) => {
+      const lead = t.standings[0] || null;
+      const mine = c.you ? t.standings.find((r) => r.name === c.you.name) : null;
+      const at = mine ? t.standings.indexOf(mine) + 1 : 0;
+      out.push({
+        label: t.name,
+        value: lead ? timeOf(lead) : 'No times',
+        action: `club-fly:${i}`,
+        note: [
+          lead ? `Leader ${lead.name}, ${timeOf(lead)}.` : 'Nobody has a time on it tonight.',
+          c.you ? (mine ? `You are ${at} of ${t.standings.length}, ${timeOf(mine)}.` : 'You have no time on it yet.') : '',
+          'Press to fly it.',
+        ].filter(Boolean).join(' '),
+      });
+    });
+    if (c.tracks.length > 1) {
+      out.push({
+        label: 'Tonight, all tracks',
+        value: c.overall[0] ? c.overall[0].name : 'Nobody yet',
+        info: true,
+        disabled: true,
+        note: c.overall.length
+          ? c.overall.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} ${formatTime(r.ms)}`).join('   ')
+          : 'A pilot is on this table once they have a time on every track.',
+      });
+    }
+    out.push({
+      label: 'Open the club board',
+      action: 'club-page',
+      note: 'Its page on Maps and Tracks, made for a screen at the field. It keeps itself up to date.',
+    });
+    if (c.you) {
+      out.push({
+        label: 'Your name here',
+        value: c.you.name,
+        action: 'club-name',
+        note: c.safe ? 'Press for another picked name.' : 'Press to change the name this club shows.',
+      });
+    }
+    if (held && held.organiserKey) {
+      const seat = this.seatedBoardTrack();
+      if (seat && c.tracks.length < 3 && !c.tracks.some((t) => t.id === seat.id)) {
+        out.push({ label: `Add ${seat.name}`, action: 'club-addtrack', note: 'Adds the track you have seated to this club.' });
+      }
+      out.push({ label: 'Start a new night', action: 'club-newnight', note: 'Keeps tonight\'s podium and clears the times. Members stay.' });
+      out.push({ label: c.closed ? 'Open again' : 'Close for the night', action: 'club-close', note: c.closed ? 'Times and new members are taken again.' : 'No more times or new members until you open it again.' });
+    }
+    if (held) {
+      out.push({ label: 'Leave this club', action: 'club-leave', note: 'Forgets it on this computer. Your times stay on its board.' });
+    }
+    out.push(back);
+    return out;
+  }
+
+  /* One call to the board from a club row, then the club drawn again. */
+  clubDo(work, done = null) {
+    this.clubNote = '';
+    this.clubBusy = true;
+    Promise.resolve().then(work).then((club) => {
+      if (club && club.code) {
+        this.clubData = club;
+        this.paintClubHead();
+      }
+      if (done) {
+        done(club);
+      }
+    }).catch((e) => {
+      this.clubNote = e && e.message ? e.message : 'The board did not answer.';
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' || this.screen === 'clubs') {
+        this.renderMenu();
+      }
+    });
+  }
+
+  async clubAskName(title) {
+    const got = await this.askForm({
+      title,
+      confirmLabel: 'Join',
+      fields: [{
+        key: 'name', label: '', value: readPilotName() || '', maxLength: 24, placeholder: 'Name', rules: nameRules(),
+      }],
+    });
+    return got ? got.name : null;
+  }
+
+  clubAct(action) {
+    if (action === 'clubs') {
+      this.showClubs();
+      return true;
+    }
+    if (action.startsWith('club-open:')) {
+      this.openClub(action.slice('club-open:'.length));
+      return true;
+    }
+    if (action === 'club-newsafe') {
+      this.clubNewSafe = !this.clubNewSafe;
+      this.renderMenu();
+      return true;
+    }
+    if (action === 'club-enter') {
+      this.askForm({
+        title: 'Join a club',
+        confirmLabel: 'Find it',
+        fields: [{
+          key: 'code', label: '', value: '', maxLength: 9, placeholder: 'Club code',
+          rules: 'Eight letters and numbers, from your organiser.', save: (v) => readClubCode(v) || '',
+        }],
+      }).then((got) => {
+        if (got && got.code) {
+          this.openClub(got.code);
+        }
+      });
+      return true;
+    }
+    if (action === 'club-start') {
+      const seat = this.seatedBoardTrack();
+      if (!seat) {
+        return true;
+      }
+      this.askForm({
+        title: 'Start a club',
+        confirmLabel: 'Start it',
+        fields: [{ key: 'name', label: '', value: '', maxLength: 32, placeholder: 'Club name', rules: 'A club name is 2 to 32 letters, numbers and spaces.' }],
+      }).then((got) => {
+        if (!got || !got.name) {
+          return;
+        }
+        const cls = airframeById(this.settings.airframe).trackClass;
+        createClub({ name: got.name, safe: Boolean(this.clubNewSafe), scoring: cls === 'micro' ? 'three' : 'lap', tracks: [seat.id] })
+          .then((made) => this.openClub(made.code))
+          .catch((e) => {
+            this.clubsLede.textContent = e.message || 'The board did not answer.';
+          });
+      });
+      return true;
+    }
+    const c = this.clubData;
+    if (!c) {
+      return action.startsWith('club-');
+    }
+    if (action === 'club-join' || action === 'club-name') {
+      if (c.safe) {
+        this.clubDo(() => joinClub(c.code, { pick: randomPick() }));
+        return true;
+      }
+      this.clubAskName(action === 'club-join' ? 'Your name in this club' : 'Change your name here').then((name) => {
+        if (name) {
+          this.clubDo(() => joinClub(c.code, { name }));
+        }
+      });
+      return true;
+    }
+    if (action.startsWith('club-fly:')) {
+      const t = c.tracks[Number(action.slice('club-fly:'.length))];
+      if (t) {
+        this.openBoardCourse(t.id, () => {
+          if (seatIsRace(this.settings) && this.onFlySeated) {
+            this.onFlySeated();
+          }
+        });
+      }
+      return true;
+    }
+    if (action === 'club-page') {
+      openNamedWindow(clubPageUrl(c.code), BOARD_WINDOW);
+      return true;
+    }
+    if (action === 'club-addtrack') {
+      const seat = this.seatedBoardTrack();
+      if (seat) {
+        this.clubDo(() => manageClub(c.code, { op: 'tracks', tracks: [...c.tracks.map((t) => t.id), seat.id] }));
+      }
+      return true;
+    }
+    if (action === 'club-newnight') {
+      this.clubDo(() => manageClub(c.code, { op: 'newnight' }));
+      return true;
+    }
+    if (action === 'club-close') {
+      this.clubDo(() => manageClub(c.code, { op: c.closed ? 'open' : 'close' }));
+      return true;
+    }
+    if (action === 'club-leave') {
+      forgetClub(c.code);
+      this.clubData = null;
+      this.showClubs();
+      return true;
+    }
+    return false;
   }
 
   /*
@@ -24659,6 +25048,18 @@ export class Ui {
       this.show(from);
       return;
     }
+    if (this.screen === 'club') {
+      this.clubCode = null;
+      this.clubNote = '';
+      this.showClubs();
+      return;
+    }
+    if (this.screen === 'clubs' && this.clubsFrom) {
+      const from = this.clubsFrom;
+      this.clubsFrom = null;
+      this.show(from);
+      return;
+    }
     if (this.screen === 'mytimes' && this.myTimesFrom) {
       const from = this.myTimesFrom;
       this.myTimesFrom = null;
@@ -25007,6 +25408,12 @@ export class Ui {
       }
       return;
     }
+    if (action === 'autopost') {
+      this.settings.autoPost = !this.settings.autoPost;
+      saveSettings(this.settings);
+      this.renderMenu();
+      return;
+    }
     if (action === 'leaderboard') {
       openNamedWindow(boardPageUrl(this.share && this.share.board, this.settings.airframe), BOARD_WINDOW);
       return;
@@ -25017,12 +25424,6 @@ export class Ui {
      * from the one it named. The board takes ?track= and opens that track's
      * sheet, so the link says which.
      */
-    if (action === 'autopost') {
-      this.settings.autoPost = !this.settings.autoPost;
-      saveSettings(this.settings);
-      this.renderMenu();
-      return;
-    }
     if (action === 'seat-board') {
       const listing = liveListing('custom');
       const id = (listing && listing.shareId) || (this.coursePublished && this.coursePublished.id) || '';
@@ -25166,6 +25567,9 @@ export class Ui {
     }
     if (action === 'mytimes') {
       this.showMyTimes();
+      return;
+    }
+    if (typeof action === 'string' && (action === 'clubs' || action.startsWith('club-')) && this.clubAct(action)) {
       return;
     }
     if (typeof action === 'string' && action.startsWith('mytimes:')) {

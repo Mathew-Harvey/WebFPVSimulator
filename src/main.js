@@ -136,6 +136,8 @@ import {
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
 import { recordMyLap, trackTimesKey } from './share/mytimes.js';
+import { clubsRacing, postClubLap } from './share/clubs.js';
+import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById } from './maps/registry.js';
@@ -5569,6 +5571,22 @@ export async function boot({ loading, bootStart, mapId }) {
       const did = recordMyLap({ key, cls, name: myTimesName(), docId: myTimesDocId(), ms, threeMs, tags });
       if (did) {
         ui.myTimesChanged = true;
+      }
+      /* A club the pilot joined races this board track: the lap goes to it
+       * too, from this idle turn. A lap flown on Arcade, a tune, a changed
+       * weight or in 3D stays off a club's board, so a club compares like
+       * with like; Realistic physics is the club's own call and goes. */
+      const shareId = key.startsWith('share:') ? key.slice('share:'.length) : '';
+      const stock = tags.every((t) => t === 'Realistic physics');
+      if (shareId && stock && clubsRacing(shareId).length) {
+        postClubLap({ trackId: shareId, lapMs: ms, threeMs, edition: STEAM_EDITION ? 'steam' : 'web' })
+          .then((bests) => {
+            if (bests.length) {
+              ui.clubBests = bests;
+              ui.myTimesChanged = true;
+            }
+          })
+          .catch(() => {});
       }
     });
   }

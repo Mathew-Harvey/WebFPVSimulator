@@ -231,7 +231,13 @@ export class Peers {
       const d = l.pc.localDescription;
       this.link.signal(id, { type: d.type, sdp: d.sdp });
     } catch (e) {
-      this.fail(id, e.message || 'offer');
+      /* Only this attempt's own link fails. One that was dropped while it
+       * was in the air (a reset, a fresh offer, the pilot gone) rejects as
+       * its connection closes, and failing by id then took down the link
+       * that had replaced it and cooled the pilot for fifteen seconds. */
+      if (this.links.get(id) === l) {
+        this.fail(id, e.message || 'offer');
+      }
     }
   }
 
@@ -255,7 +261,10 @@ export class Peers {
         const d = l.pc.localDescription;
         this.link.signal(from, { type: d.type, sdp: d.sdp });
       } catch (e) {
-        this.fail(from, e.message || 'answer');
+        /* As in offer: a replaced link's rejection is not the new one's. */
+        if (this.links.get(from) === l) {
+          this.fail(from, e.message || 'answer');
+        }
       }
       return;
     }
@@ -266,7 +275,9 @@ export class Peers {
     try {
       await l.pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
     } catch (e) {
-      this.fail(from, e.message || 'answer');
+      if (this.links.get(from) === l) {
+        this.fail(from, e.message || 'answer');
+      }
     }
   }
 

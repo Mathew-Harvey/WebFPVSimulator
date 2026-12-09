@@ -56,6 +56,9 @@ import {
   BoardClock, COUNT_JOIN_MS, RACE_LAPS_MAX, RACE_WAYS, RoomRace,
 } from '../src/net/roomrace.js';
 import { QUICK, WAVE } from '../src/net/together.js';
+import {
+  BOT_ID_FIRST, BOTS_MOST, KIND_BOTS, botPilot, botsMaxFor, createRoomBots, isBotId,
+} from '../src/net/roombots.js';
 import { FieldWatch, TRAIL_CAP } from '../src/net/fieldwatch.js';
 
 let failures = 0;
@@ -175,6 +178,33 @@ console.log('the overview\'s speeds are real metres');
   check(`a whoop at 10 m/s in a house reads 10 m/s, not 35 (${pr.speed.toFixed(2)})`, Math.abs(pr.speed - 10) < 0.2);
   f.setLife(0);
   check('a life scale that is not one reads as 1', f.life === 1);
+}
+{
+  /* A reset: the craft is put back 100 m away, the reader draws the jump
+   * as a cut, and the pilot then sits on the pad. The card read the jump
+   * as speed, 250 m/s, for a pilot who was not moving. */
+  const f = new FieldWatch();
+  let t = 1000;
+  let x = 0;
+  for (let i = 0; i < 60; i += 1) {
+    t += 16;
+    x += 20 * 0.016;
+    f.note(1, x, 2, 0, false, t);
+  }
+  const flying = f.progress(1).speed;
+  for (let i = 0; i < 25; i += 1) {
+    t += 16;
+    f.note(1, x, 2, 0, true, t);
+  }
+  let worst = 0;
+  for (let i = 0; i < 60; i += 1) {
+    t += 16;
+    f.note(1, -100, 2, 0, false, t);
+    worst = Math.max(worst, f.progress(1).speed);
+  }
+  check(`a reset across the field is not read as speed (flying ${flying.toFixed(1)}, after it at most ${worst.toFixed(1)} m/s)`,
+    Math.abs(flying - 20) < 1 && worst <= flying + 0.5);
+  check(`and a pilot parked after it reads as slowing to a stop (${f.progress(1).speed.toFixed(2)} m/s)`, f.progress(1).speed < 1);
 }
 
 console.log('the pose wire');
@@ -1415,6 +1445,63 @@ console.log('when things go wrong');
   peers.setIce(null, 2);
   check('a room that stops allowing links says so', JSON.stringify(said[said.length - 1]) === '["p2p",false]' || !peers.announced);
 
+  /*
+   * A link dropped while its own offer or answer is still in the air. A
+   * real RTCPeerConnection rejects what is pending on it once it is closed,
+   * and that rejection used to fail the pilot by id, which took down the
+   * link that had just replaced it: a fresh offer went unanswered, the
+   * board was told the pair was off a link they were never on, and the
+   * pilot was cooled for fifteen seconds. Here the first offer's remote
+   * description is slow and a fresh offer from the same pilot replaces it.
+   */
+  class SlowPC extends PC {
+    setRemoteDescription(d) {
+      if (d.sdp === 'slow') {
+        return new Promise((resolve, reject) => { this.rejectLater = () => reject(new Error('closed')); });
+      }
+      return super.setRemoteDescription(d);
+    }
+
+    async setLocalDescription(d) {
+      if (this.closed) throw new Error('closed');
+      return super.setLocalDescription(d);
+    }
+
+    close() {
+      super.close();
+      if (this.rejectLater) this.rejectLater();
+    }
+  }
+  const raceSaid = [];
+  const racePeers = new Peers({
+    link: {
+      p2p: () => true,
+      direct: (id, on) => raceSaid.push(['direct', id, on]),
+      signal: (to, d) => raceSaid.push(['signal', to, d.type]),
+    },
+    RTC: SlowPC,
+    now: () => clock,
+    onPose: () => {},
+  });
+  racePeers.setIce({ servers: [{ urls: 'stun:x' }] }, 5);
+  const slowAnswer = racePeers.signal(1, { type: 'offer', sdp: 'slow' });
+  await settle();
+  await racePeers.signal(1, { type: 'offer', sdp: 'v=0 fresh' });
+  await slowAnswer;
+  await settle();
+  check('a link replaced while its answer was in the air leaves the new one standing, answered and not cooled',
+    racePeers.links.has(1) && !racePeers.cooldown.has(1)
+      && JSON.stringify(raceSaid) === '[["signal",1,"answer"]]', JSON.stringify(raceSaid));
+  racePeers.want([9]);
+  const slowOffer = racePeers.links.get(9);
+  racePeers.reset();
+  racePeers.setIce({ servers: [{ urls: 'stun:x' }] }, 5);
+  racePeers.want([9]);
+  await settle();
+  check('and an offer whose link a fresh room closed does not take down the link offered after it',
+    slowOffer && slowOffer.pc.closed && racePeers.links.has(9) && racePeers.links.get(9) !== slowOffer && !racePeers.cooldown.has(9));
+  racePeers.reset();
+
   /* A pose over a direct link reaches the room's remote pilots. */
   const s = new RoomSession({
     url: 'ws://never.invalid/', key: 'b'.repeat(32), handle: 'Skittles', WebSocketImpl: Hanging, RTC: null, now: () => 5000,
@@ -1430,6 +1517,70 @@ console.log('when things go wrong');
   s.peerPose(7, wrongKind);
   check('one from somebody not in the room, cut short or of another kind is dropped', !s.remotes.has(8) && s.peerPoses === 1);
   s.link.leave();
+}
+
+/*
+ * THE HOST'S BOTS (src/net/roombots.js), against a stand in for the
+ * session: no check loaded createRoomBots before, and it is what seats
+ * every bot a dogfight, a ribbon round, goat herding, Quad Ball and
+ * Infected open with, and what flies their poses to the room.
+ */
+console.log('the host\'s bots');
+{
+  let clock = 1000;
+  const json = [];
+  const frames = [];
+  const fake = {
+    inRoom: true,
+    you: 1,
+    units: SCALES[0],
+    now: () => clock,
+    link: {
+      hostId: 1,
+      sendJson: (m) => { json.push(m); return true; },
+      sendPose: (bytes) => { frames.push(bytes); return true; },
+    },
+  };
+  const bots = createRoomBots(fake);
+  check('a bot\'s id is one of the board\'s seats and nothing else', isBotId(BOT_ID_FIRST) && isBotId(BOT_ID_FIRST + BOTS_MOST - 1)
+    && !isBotId(BOT_ID_FIRST - 1) && !isBotId(BOT_ID_FIRST + BOTS_MOST) && !isBotId(1));
+  check('Infected seats more bots than the other games', botsMaxFor('infected') > botsMaxFor('dogfight'));
+  const seat = botPilot({ id: BOT_ID_FIRST + 2, name: 'Rotor', skill: 'ace' });
+  check('a seat is drawn as a pilot with its name, its skill and a livery', seat.bot && seat.handle === 'Rotor' && seat.skill === 'ace'
+    && Number.isInteger(seat.avatar.livery) && seat.avatar.livery >= 1);
+
+  const adding = bots.add('ace');
+  check('the host asks the board for a seat at the skill picked', JSON.stringify(json[json.length - 1]) === '{"t":"botAdd","skill":"ace"}');
+  let listened = 0;
+  bots.on('seats', () => { throw new Error('a listener that throws'); });
+  const counted = () => { listened += 1; };
+  bots.on('seats', counted);
+  bots.heard([{ id: BOT_ID_FIRST, name: 'Rotor', skill: 'ace' }, { id: 7, name: 'not a bot' }, null]);
+  check('the add answers with the seat the board gave', (await adding) === BOT_ID_FIRST);
+  check('only bot seats are kept, and a listener that throws does not stop the next', bots.seats().length === 1 && listened === 1);
+  bots.off('seats', counted);
+
+  bots.pose(BOT_ID_FIRST, 1, 2, 3, 0, 0, -1, 0, 1, 0);
+  check('a seated bot\'s pose goes up in one frame of the bots\' kind', frames.length === 1 && frames[0][0] === KIND_BOTS
+    && frames[0][1] === 1 && frames[0][2] === BOT_ID_FIRST && frames[0].length === 2 + 16);
+  bots.pose(BOT_ID_FIRST, 1, 2, 3.5, 0, 0, -1, 0, 1, 0);
+  check('and no faster than the room\'s pose rate', frames.length === 1);
+  clock += 50;
+  bots.pose(BOT_ID_FIRST + 1, 4, 5, 6, 0, 0, -1, 0, 1, 0);
+  check('a pose for a seat the board has not given is not sent', frames.length === 2 && frames[1][1] === 1);
+
+  fake.link.hostId = 2;
+  clock += 50;
+  bots.pose(BOT_ID_FIRST, 1, 2, 4, 0, 0, -1, 0, 1, 0);
+  const asked = json.length;
+  check('a page that is no longer the host flies no bots and asks for none',
+    frames.length === 2 && (await bots.add('rookie')) === null && json.length === asked);
+  fake.link.hostId = 1;
+
+  bots.heard([]);
+  clock += 50;
+  bots.pose(BOT_ID_FIRST, 1, 2, 5, 0, 0, -1, 0, 1, 0);
+  check('a seat the board takes away stops flying', frames.length === 2 && bots.seats().length === 0);
 }
 
 console.log('the board and this client agree');

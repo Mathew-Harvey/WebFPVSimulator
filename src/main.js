@@ -11434,11 +11434,24 @@ export async function boot({ loading, bootStart, mapId }) {
      * bug-2d93629e, a pause menu that resumed itself off a radio being
      * handled.
      */
+    /*
+     * THE STICK PUSHED UP IS UP. The pitch channel is the aircraft's, where
+     * forward is nose down and so negative (the wizard's "Pull the stick
+     * fully back, toward you" is its positive end), and this read it as a
+     * menu's: up for pulled back. So on every radio and pad the stick pushed
+     * up moved the cursor down, the other way from the arrow keys and from
+     * Betaflight's own stick menus, and inside the guarded "Turn on 3D
+     * mode?" a pad pilot's push up lit Turn 3D on, which A then took. Of the
+     * reports flown in 3D since the guard of 2026-11-25 most were on game
+     * pads (the 2026-11-30 bug board run's count); with a fake Xbox pad on
+     * main c714b14 the cursor went down from 3D mode on a push up, and in
+     * the question a push up and A turned 3D on.
+     */
     if (input.mapUsable()) {
       const c = input.channels;
       return {
-        up: c.pitch > NAV_DEFLECT,
-        down: c.pitch < -NAV_DEFLECT,
+        up: c.pitch < -NAV_DEFLECT,
+        down: c.pitch > NAV_DEFLECT,
         right: c.roll > NAV_DEFLECT,
         left: c.roll < -NAV_DEFLECT,
         select: btn.select,

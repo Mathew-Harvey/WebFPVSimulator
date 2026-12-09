@@ -71,6 +71,7 @@
     "check:feelform": "node scripts/feelform-check.js",
     "check:touchfullscreen": "node scripts/touchfullscreen-check.js",
     "check:threedrow": "node scripts/threedrow-check.js",
+    "check:padnav": "node scripts/padnav-check.js",
     "check:autoreset": "node scripts/autoreset-check.js",
     "check:gatesettings": "node scripts/gate-settings-check.js",
     "check:hostwhoop": "node scripts/host-whoop-check.js",

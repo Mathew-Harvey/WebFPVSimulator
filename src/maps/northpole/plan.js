@@ -139,16 +139,35 @@ function gable(I, m, axis, at, t, c, half, eaveY, ridgeY, n = 8) {
   }
 }
 
-/* A fir, Hyoura Island's (../arctic/cape.js fir): a trunk you hit, a
- * canopy you hit, three tiers of whorls with snow on them. */
+/*
+ * A fir, Hyoura Island's (../arctic/cape.js fir): a trunk you hit, a
+ * canopy you hit, three tiers of whorls with snow on them.
+ *
+ * THE CANOPY STANDS ON THE LOWEST TIER (bug-46355ba7, 2026-12-09: "I was
+ * stuck under a tree, even x didnt let me out"). Its capsule's lower end
+ * was at 1.6 m, so its round foot, the canopy's radius below that, hung 0.4
+ * to 1.6 m under the lowest tier's base (FIR_BASE) and on the big firs
+ * through the snow: round every trunk, under branches drawn at 1.1 m, a
+ * dome of solid air from the ground up. A craft flown in under a fir met it
+ * a body length from the trunk it could see, was set down beside it, met
+ * it again on the way up and was set down again, by X as by the stuck
+ * rule. The foot is now on the tier's base at the axis, the town's cone
+ * rule (crownSolid in ../cedar/forest.js), which the whorl's underside is
+ * drawn to cover (UNDER_Y in ../../props/kit.js). The radius and the top
+ * are as they were and the lower end only rises, so the new solid is
+ * inside the old one: nothing that was air is solid now.
+ * scripts/northpole-check.js holds it, for both maps.
+ */
+export const FIR_BASE = 1.1;
 function fir(I, x, z, h, r, m = null) {
   const R = h * r.range(0.26, 0.32);
+  const rho = R * 0.42;
   I.post('npBark', x, z, -0.2, 1.6, 0.22, { kind: 'tree', name: 'fir trunk' });
-  I.cap('npFir', [x, 1.6, z], [x, h * 0.62, z], R * 0.42, { kind: 'canopy', name: 'fir', draw: false });
+  I.cap('npFir', [x, FIR_BASE + rho, z], [x, h * 0.62, z], rho, { kind: 'canopy', name: 'fir', draw: false });
   const mat = m ?? (r.chance(0.5) ? 'npFir' : 'npFirDark');
   for (let k = 0; k < 3; k += 1) {
     const rk = R * (1 - 0.26 * k);
-    const base = 1.1 + k * h * 0.27;
+    const base = FIR_BASE + k * h * 0.27;
     const th = h * (k === 2 ? 0.5 : 0.42);
     I.cone(mat, x, base, z, rk, th, 7);
     I.cone('npSnowTip', x, base + th * 0.42, z, rk * 0.66, th * 0.6, 7);
@@ -695,7 +714,13 @@ function hallTree(I) {
     const base = 0.9 + k * (h - 1.0) * 0.23;
     const th = (h - 1.0) * (k === 3 ? 0.42 : 0.34);
     I.cone(k % 2 ? 'npTreeInDark' : 'npTreeIn', tx, wy(base), tz, S * rk, S * th, 20);
-    I.post('npFir', tx, tz, wy(base + th * 0.1), wy(base + th * 0.55), S * rk * 0.55, { kind: 'canopy', name: 'tree', draw: false });
+    /* The lowest tier's solid stands on its base, as a fir's canopy does
+     * (see fir): its foot hung 0.54 m (1.9 world) under it, past the
+     * tub's rim.
+     * The tiers above stand in the tier under them, which is drawn. */
+    const cr = k === 0 ? Math.min(rk * 0.55, th * 0.55) : rk * 0.55;
+    const c0 = k === 0 ? base + cr : base + th * 0.1;
+    I.post('npFir', tx, tz, wy(c0), wy(base + th * 0.55), S * cr, { kind: 'canopy', name: 'tree', draw: false });
   }
   /* The star. */
   const [sx, sy, sz] = hallAt(x, h + 0.15, z);
@@ -1071,7 +1096,15 @@ function village(I) {
       const rr = rk * 0.78;
       I.ball(b % 2 ? 'npRed' : 'npGold', x + rr * Math.cos(a), base + th * 0.12, z + rr * Math.sin(a), 0.45, 1, true);
     }
-    I.post('npFir', x, z, base + 0.6, base + th * 0.5, rk * 0.55, { kind: 'canopy', name: 'square tree', draw: false });
+    /* The lowest tier's solid stands on its base, as a fir's canopy does
+     * (see fir). Its foot hung 3.8 m under it, 1.8 m into the snow, a dome
+     * 3.5 m round the trunk at the ground under branches drawn at 2 m. So
+     * it is a ball on the old capsule's upper end with its foot on the
+     * base, inside the old capsule. The tiers above stand in the tier
+     * under them, which is drawn. */
+    const cr = k === 0 ? Math.min(rk * 0.55, th * 0.5) : rk * 0.55;
+    const c0 = k === 0 ? base + cr : base + 0.6;
+    I.post('npFir', x, z, c0, base + th * 0.5, cr, { kind: 'canopy', name: 'square tree', draw: false });
   }
   I.ball('npStar', x, H + 1.0, z, 1.0, 1);
   I.post('npStar', x, z, H, H + 1.8, 0.8, { kind: 'pole', name: 'star', draw: false });

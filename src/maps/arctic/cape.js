@@ -323,14 +323,21 @@ function firs(I) {
   return n;
 }
 
+/* The canopy's foot is on the lowest tier's base at the axis, FIR_BASE over
+ * the snow: it was at 1.6 m less the canopy's radius, 0.25 to 1.2 m under
+ * the lowest tier's base (bug-46355ba7, on the North Pole's copy of this
+ * fir, whose comment has the whole of it). The new solid is inside the old,
+ * and scripts/northpole-check.js holds both maps. */
+const FIR_BASE = 1.1;
 function fir(I, x, g, z, h, r) {
   const R = h * r.range(0.26, 0.32);
+  const rho = R * 0.42;
   I.post('arBark', x, z, g - 0.2, g + 1.6, 0.22, { kind: 'tree', name: 'fir trunk' });
-  I.cap('arFir', [x, g + 1.6, z], [x, g + h * 0.62, z], R * 0.42, { kind: 'canopy', name: 'fir', draw: false });
+  I.cap('arFir', [x, g + FIR_BASE + rho, z], [x, g + h * 0.62, z], rho, { kind: 'canopy', name: 'fir', draw: false });
   const m = r.chance(0.5) ? 'arFir' : 'arFirDark';
   for (let k = 0; k < 3; k += 1) {
     const rk = R * (1 - 0.26 * k);
-    const base = g + 1.1 + k * h * 0.27;
+    const base = g + FIR_BASE + k * h * 0.27;
     const th = h * (k === 2 ? 0.5 : 0.42);
     I.cone(m, x, base, z, rk, th, 7);
     I.cone('arSnow', x, base + th * 0.42, z, rk * 0.66, th * 0.6, 7);

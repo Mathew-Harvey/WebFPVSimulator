@@ -78734,3 +78734,15 @@ None in flight: one boolean test on the frame a lap counts; the post is from an 
 - What went wrong: the first `check:features` run on the merged tree shared the machine with orphaned browsers from the sweep and failed one line; run alone it was clean.
 - Latency: slightly lower in a mini game (one `matchMedia` call and its allocation gone per frame); one branch added to `yardStep`; the rest runs on a settings change, a reset or a network event. Judged by call counts and the diff; no GPU here.
 - Steam: the same main.js, peers.js and fieldwatch.js are in the repack's `game/`; they go there by the subtree pull once this is on main.
+
+## 2026-12-10 | claude/project-thread-hewc7t | Release: PR 307 then PR 308 to main, board first, then the Steam game
+
+The owner, 2026-12-10 10:38Z: "ok we need to prepare the steam main release, with media and all code to main and bug checked", and 10:56Z: "ensure we get the new linux build , and the new leader boards on tracks etc etc, and the entire steam build is ready to go and bug free".
+
+- Board first: PR 91 then PR 92 merged on the board's main a5a28e4; `npm test` all passed, with BOARD_SELFTEST_DATABASE_URL on a scratch Postgres 16 too (the clubs and map_times tables, the store parity test). Live: /board/api/clubs/<code> answers "No club has that code." and /board/club/<code> is served.
+- Then here: PR 307 merged first, PR 308 after, so a pilot's bests are re-keyed once. The overlap PR 308's record named: recordKey already ends in the course (coursePart, from myTimesKey) after 307, so raceRecordKey() now returns recordKey() and adds no second hash. PROGRESS.md conflicts kept both sides whole.
+- Checks on the merged tree: racebest, counterbest, link, ghost, net and stats self tests pass; lint:preload, lint:fc, lint:presets, lint:i18n, lint:responsive pass; check:bestkey, check:mapboard, check:yardmachine, check:yardfight, check:community, lint:boot, check:fresh pass. lint:catalog cannot run here (vendor/betaflight not checked out), the same on main. `npm run verify`: 17 of 18, check 1 SKIP (no emcc), check 16 map-isolation FAIL with 53 city modules fetched of 70, the resource timing buffer's known open question (two more boot modules lower the count again); determinism cbcf8c24bde7 unchanged, every physics row as before. `git diff --stat vendor/betaflight` empty.
+- Pushed as a fast forward to main 328b2d8. The live site served the new src/main.js byte for byte within two minutes and booted headless with no page error and no console error.
+- Steam main 3346d492 took this main by subtree pull, with repack PR 34 and 35. Release notes and art for Steam update 1.0.6 are in the project's files, not in this repository.
+- Latency: none in flight, as the two PRs stated (one comparison on the frame a lap counts; one per frame matchMedia call removed in mini games). Judged from the diff and call counts, no GPU here.
+- Not flown by a person.

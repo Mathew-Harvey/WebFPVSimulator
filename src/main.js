@@ -3490,12 +3490,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fightView.frame(g, t, shell.camera.position, dtMs, nowMs);
     /* Not over a menu: the pause and its dialogs are read, not flown. */
     const on = ui.screen === 'flight';
-    let touch = false;
-    try {
-      touch = window.matchMedia('(pointer: coarse)').matches;
-    } catch (e) {
-      touch = false;
-    }
+    const touch = coarsePointerNow;
     /* The fire buttons only while the plant flies, which is the only time
      * fightStep lets them fire (dogfighthud.js .is-grounded). */
     fightHud.setVisible(on, { touch: touch && ui.screen === 'flight', aloft: Boolean(fightMe.flying) });
@@ -3667,6 +3662,18 @@ export async function boot({ loading, bootStart, mapId }) {
   }
   function reducedMotion() {
     return reduceMotionNow;
+  }
+  /* A finger for a pointer, for the fight HUD's fire buttons, read the same
+   * way and for the same reason: fightFrame asked matchMedia for it on every
+   * frame of every mini game, a new MediaQueryList each time, the one
+   * per frame call the review of 2026-11-09 did not catch (the deep bug
+   * sweep of 2026-12-09). */
+  const coarsePointerQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(pointer: coarse)')
+    : null;
+  let coarsePointerNow = Boolean(coarsePointerQuery && coarsePointerQuery.matches);
+  if (coarsePointerQuery && coarsePointerQuery.addEventListener) {
+    coarsePointerQuery.addEventListener('change', (e) => { coarsePointerNow = Boolean(e.matches); });
   }
   /* The impact frame answers to three switches: the manga layer (a
    * freestyle map without Clean FPV), its own row in Settings, and the
@@ -5591,6 +5598,38 @@ export async function boot({ loading, bootStart, mapId }) {
     });
   }
 
+  /*
+   * THE RACE'S RECORD IS FILED PER TRACK AS WELL AS PER MACHINE.
+   *
+   * recordKey above names the machine and nothing else, and every race
+   * track is the one map id 'custom', so until 2026-12-09 every track a
+   * pilot flew shared ONE personal best: a 9 second lap on a short track
+   * stood as the Best on the HUD of a 40 second one, the long track could
+   * never say New track record again, and the first lap on a short track
+   * after a long one always did. The goats, the balloons, the dogfight and
+   * the yard races were each keyed per map already; the race track was the
+   * one that was not.
+   *
+   * The track is named by the key the ghosts already file their laps under
+   * (ghostCourseKey: the board's id for a seated track, the draft's id and
+   * save time for the pilot's own, the lesson's for the career), hashed so
+   * the key stays short and cannot carry an airframe's id into
+   * lapKindOfKey. Appended last, so a key still starts with the machine's
+   * and every reader of `webfpv.best` keeps working. The bests filed under
+   * the old shared key cannot be given back to the track they were set on,
+   * because the key never said which, and they are left where they are,
+   * as the record key's other changes have left theirs.
+   */
+  function raceRecordKey() {
+    /*
+     * The leaderboards redesign (2026-12-09) put the course inside recordKey
+     * itself (coursePart, from myTimesKey), so the key already names the
+     * track and appending a second hash here would orphan every best a
+     * second time. One key, one reset.
+     */
+    return recordKey();
+  }
+
   let mode = 'title'; /* title, flight, paused, results */
   let simTimeMs = 0;
   /*
@@ -6308,7 +6347,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * here for the same reason: whether a lap may go to the board is decided
    * by the run it was flown in, not by what the menu says afterwards. */
   let runLaps = lapsForRun();
-  race.setRecordKey(recordKey());
+  race.setRecordKey(raceRecordKey());
   ui.setBest(race.bestMs, view.mode);
 
   /*
@@ -8254,6 +8293,25 @@ export async function boot({ loading, bootStart, mapId }) {
     yardLight();
   }
 
+  /*
+   * A MACHINE CHANGE MID RUN REACHES THE YARD'S RACE TOO. A Weight, Air
+   * grip, Motor power, prop wash or Realistic physics change from the pause
+   * lands at once, and applySettings tells the main race: the lap it lands
+   * in is filed Tuned, the next laps carry the new weight, and the record
+   * key follows the machine. Until 2026-12-09 it told only the main race,
+   * and on a freestyle map the main race is a freestyle one that has no
+   * lap, so the yard's race and a map's own race kept the machine they
+   * started on: a lap flown heavy was filed as the best of the stock
+   * weight, and the HUD went on showing the old machine's best. The yard's
+   * own `currentLapMs` decides, not the main race's, which is never timed
+   * on a map. Nothing per frame: it runs from applySettings only.
+   */
+  function yardMachineMoved() {
+    if (yard) {
+      yard.race.noteChange();
+    }
+  }
+
   /* The gate the yard race wants next, lit, and the flight line with it, on
    * a world that draws them: a freestyle map's own race (src/maps/built/
    * gatelights.js). A no op on a house map's yard, which lights nothing. */
@@ -8267,6 +8325,23 @@ export async function boot({ loading, bootStart, mapId }) {
    * at a gate and the lap called out loud. */
   function yardStep(prev, curr, simNow, nowWall, allow) {
     if (!yard) {
+      return;
+    }
+    /*
+     * NOT UNDER A MINI GAME. yardFrame has always taken the HUD down while
+     * a fight, a herd or a round is on (fightGame), and the race went on
+     * scoring behind it: a dogfight across Heads' yard beeped at its gates,
+     * ran its clock, called its laps out loud over the fight and filed them
+     * as the yard's best (the deep bug sweep of 2026-12-09). The game is
+     * what is being played, so the race waits at its start gate until the
+     * game is over. One branch a frame; the reset runs once, on the frame
+     * the game finds a race under way.
+     */
+    if (fightGame) {
+      if (yard.started || yard.race.next !== 0) {
+        yard.reset();
+        yardLight();
+      }
       return;
     }
     const r = yard.step(prev, curr, simNow, nowWall, allow);
@@ -8329,7 +8404,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* A clean set down: on a whoop only track with a five inch, inside the
    * painted zone, the swap is offered, once a landing. */
   function yardLanded() {
-    if (!yard || !view.yardWhoopOnly || runAirframe === 'whoop65' || yardAsked || replayMode) {
+    if (!yard || !view.yardWhoopOnly || runAirframe === 'whoop65' || yardAsked || replayMode || fightGame) {
       return;
     }
     const p = shell.quad.position;
@@ -8510,12 +8585,25 @@ export async function boot({ loading, bootStart, mapId }) {
      * spawn adoptSpawn just set.
      */
     resetCraft(null);
+    /*
+     * The run's machine is settled by here (the pack, 3D), so the race
+     * files under it from this run on. The pack used to be missed: a Pack
+     * charge chosen from the pause waits for the next run, which this is,
+     * and the laps of it were filed under the old charge's key until some
+     * other setting moved. A key that did not move is left alone, and the
+     * HUD's best with it.
+     */
+    {
+      const key = raceRecordKey();
+      if (!race.freestyle && key !== race.key) {
+        race.setRecordKey(key);
+        ui.setBest(race.bestMs, view.mode);
+      }
+    }
     race.reset();
     yardReset();
     if (run3d !== was3d) {
       race.setTuned(offStock());
-      race.setRecordKey(recordKey());
-      ui.setBest(race.bestMs, view.mode);
     }
     /* A new run starts quiet: last run's final lap is not called over it. */
     lapVoice.stop();
@@ -8700,7 +8788,7 @@ export async function boot({ loading, bootStart, mapId }) {
       yard = view.yardTrack ? new YardRace(view.yardTrack) : null;
       race.setWeight(runWeight);
       race.setTuned(offStock());
-      race.setRecordKey(recordKey());
+      race.setRecordKey(raceRecordKey());
       ui.setBest(race.bestMs, view.mode);
       adoptSpawn();
       ui.setShare(view.share || null);
@@ -9750,6 +9838,9 @@ export async function boot({ loading, bootStart, mapId }) {
       if (realMoved && race.currentLapMs(simTimeMs) != null) {
         race.noteChange();
       }
+      if (realMoved) {
+        yardMachineMoved();
+      }
       /*
        * The scale follows the airframe as well as the slider, because the
        * base lives on the airframe entry; and the test is on the SCALE, not
@@ -9778,6 +9869,7 @@ export async function boot({ loading, bootStart, mapId }) {
           if (midLap) {
             race.noteChange();
           }
+          yardMachineMoved();
         } else {
           ui.settings.weight = runWeight;
           ui.paintAir();
@@ -9793,6 +9885,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * the next one is counted under the new. At boot this is the first
        * time the race hears it, before anything can be flown. */
       race.setWeight(runWeight);
+      if (yard) {
+        yard.setWeight(runWeight);
+      }
     }
     /*
      * FLIGHT FEEL TUNING: AIR GRIP AND MOTOR POWER, on the Weight's rule and
@@ -9862,6 +9957,7 @@ export async function boot({ loading, bootStart, mapId }) {
         if (race.currentLapMs(simTimeMs) != null) {
           race.noteChange();
         }
+        yardMachineMoved();
         /* Motor power moves where hover sits on the stick, and the keyboard's
          * throttle springs back to it: see syncKeyHover. */
         syncKeyHover();
@@ -9870,6 +9966,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * the lap the change landed in is thrown away and the next is counted
        * under the new machine. */
       race.setTuned(offStock());
+      if (yard) {
+        yard.setTuned(offStock());
+      }
       /* What the airtime is filed under from here on: the combination the
        * module is flying, and only while the mode is on and something is off
        * stock. Weight counts, because it is one of the three the question is
@@ -9909,7 +10008,11 @@ export async function boot({ loading, bootStart, mapId }) {
         }
       });
     }
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
+    /* And the yard's, on the same machine: see yardMachineMoved. */
+    if (yard) {
+      yard.setRecordKey(recordKey());
+    }
     ui.setBest(race.bestMs, view.mode);
     if (!worldMatchesSettings()) {
       syncWorld();
@@ -9978,7 +10081,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (sim.init(nextText) === SIM_OK) {
         ratesText = nextRates;
         configText = nextText;
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reseatAfterConfigSwap(before);
       } else if (sim.init(configText) === SIM_OK) {
@@ -10011,7 +10114,7 @@ export async function boot({ loading, bootStart, mapId }) {
         configText = nextText;
         adoptSimClock();
         sim.setCellVoltage(runVoltage);
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reset();
       } else if (sim.init(configText) === SIM_OK) {
@@ -10127,7 +10230,7 @@ export async function boot({ loading, bootStart, mapId }) {
     configName = entry.id === 'custom' ? 'your edits' : `${entry.id}.diff`;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     publishPids();
     notice = { text: `Flying ${entry.name}`, untilMs: performance.now() + 2400 };
@@ -11000,7 +11103,7 @@ export async function boot({ loading, bootStart, mapId }) {
     configText = nextText;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     reset();
     publishPids();
@@ -15692,6 +15795,14 @@ export async function boot({ loading, bootStart, mapId }) {
     started: yard.started,
     next: yard.race.next,
     laps: yard.race.laps.slice(),
+    /* The key its best is filed under, the best it holds, the weight its
+     * laps are stamped with and whether the running lap was flown on two
+     * machines: scripts/yardmachine-check.js, harness only. */
+    key: yard.race.key,
+    bestMs: yard.race.bestMs,
+    weight: yard.race.weight,
+    mixed: yard.race.mixed,
+    tuned: yard.race.tuned,
     asking: ui.yardHud.asking,
     start: { ...yard.track.start },
     centre: { ...yard.track.centre },
@@ -16517,6 +16628,10 @@ export async function boot({ loading, bootStart, mapId }) {
     next: race && !race.freestyle ? race.next : -1,
     lapStartMs: race ? race.lapStartMs : null,
     mixed: race ? race.mixed : false,
+    /* The key the race files its best under and the best it holds, for
+     * scripts/bestkey-check.js: harness only. */
+    key: race ? race.key : null,
+    bestMs: race ? race.bestMs : null,
     gates: race && !race.freestyle
       ? race.gates.map((g) => ({ x: g.x, y: g.y, z: g.z, az: g.az })) : [],
   });

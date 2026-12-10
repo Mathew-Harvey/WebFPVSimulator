@@ -495,7 +495,17 @@ export class Race {
   /* Best laps are only comparable on the same config and pack voltage;
    * the shell keys the record accordingly and swaps it here. */
   setRecordKey(key) {
-    if (this.freestyle) {
+    /*
+     * THE SAME KEY AGAIN IS NOTHING TO DO. A new record is written to
+     * storage off the flight frame (the requestIdleCallback in tryPass),
+     * up to two seconds after the lap, so reading the key back inside that
+     * window got the OLD best: a settings nudge or a reset straight after a
+     * record lap put the slower time back on the HUD, and the next lap
+     * between the two was called New track record and written over the
+     * real one. The best in memory is already this key's, so a key that
+     * has not moved keeps it.
+     */
+    if (this.freestyle || key === this.key) {
       return;
     }
     this.key = key;

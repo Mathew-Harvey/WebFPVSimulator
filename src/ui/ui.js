@@ -274,7 +274,7 @@ import {
 import { paintTitle, setLettering } from './lettering.js';
 import { dartSvg } from './dart.js';
 import {
-  GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_PILOTS, GATE_MP_WAYS, GATE_PILOTS, GATE_ROOMS, GATE_SIDES, SOLO_PANELS, paintGatePilot,
+  GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_PILOTS, GATE_MP_WAYS, GATE_PILOTS, GATE_ROOMS, GATE_TIMES, GATE_CLUBS, GATE_SIDES, SOLO_PANELS, paintGatePilot,
   quadBadgeSvg, sceneFor,
 } from './gatepages.js';
 import { formatScore } from '../game/score.js';
@@ -295,6 +295,11 @@ import {
   downloadCli, drawAttitude, FcSession, paintPageStrip, paintTabStrip,
 } from './fc.js';
 import { STEAM_EDITION, steamLine, wishlistAllowed } from '../steam/edition.js';
+import { listMyTimes, myTagsText, myTimesReader, trackTimesKey } from '../share/mytimes.js';
+import {
+  clubPageUrl, createClub, forgetClub, joinClub, manageClub, myClubs, randomPick, readClub, readClubCode,
+  rememberClub, showCode,
+} from '../share/clubs.js';
 import { fcDumpKeyFor, readFcDump, writeFcDump } from '../fc/dump.js';
 /*
  * The pilot's own tracks live in this browser, and the Track room lists
@@ -327,7 +332,7 @@ const SCREEN_ACTIONS = new Set([
   'courses', 'race', 'freestyle', 'pilot', 'quad', 'launch', 'standings', 'rates', 'pids', 'fc',
   'howto', 'tricks', 'credits', 'trackbuilder', 'trackbuilder-new', 'mapbuilder', 'builder', 'remix', 'editown',
   'choosepad', 'calibrate', 'calibrate-check', 'stickhelp', 'stickhelp-calibrate', 'stickhelp-check',
-  'advanced', 'card-launch',
+  'advanced', 'card-launch', 'mytimes', 'clubs',
 ]);
 
 /*
@@ -421,11 +426,39 @@ const FILM_START_MS = 10000;
  */
 const COURSE_PLAN_MS = 50;
 
-const ROOM_PARENTS = new Set(['courses', 'freestyle', 'launch', 'quad', 'pilot', 'results']);
+const ROOM_PARENTS = new Set(['courses', 'freestyle', 'launch', 'quad', 'pilot', 'results', 'mytimes']);
+
+/* The standings' two halves, as the Showing row names them. */
+const STANDINGS_SCOPE_LABEL = { board: 'Everyone', me: 'Just me' };
+
+/*
+ * A day as a pilot says it: Today, Yesterday, or the date. `utc` is an ISO
+ * string; the words are the pilot's own calendar.
+ */
+function dayWords(utc) {
+  const t = Date.parse(utc);
+  if (!Number.isFinite(t)) {
+    return 'a while ago';
+  }
+  const d = new Date(t);
+  const now = new Date();
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  if (days <= 0) {
+    return 'today';
+  }
+  if (days === 1) {
+    return 'yesterday';
+  }
+  if (days < 7) {
+    return `${days} days ago`;
+  }
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
 
 /* The rooms whose list is their content, sized to the window by
  * fitMenuHeight. */
-const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused']);
+const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused', 'mytimes', 'clubs', 'club']);
 
 /*
  * ONE NAME PER ROOM, and it is the name of what the room holds
@@ -1781,6 +1814,14 @@ const DEFAULTS = {
    * block in loadSettings after the scoring reset, which reads it.
    */
   tricksOn: false,
+  /*
+   * POST MY NEW BESTS ON THEIR OWN (2026-12-09, the leaderboards redesign).
+   * Off by default: a time on the public board carries the pilot's name,
+   * and that is the pilot's choice to make once, on the results screen,
+   * after a lap they chose to post by hand. On, a new best on a board track
+   * goes up from the results screen in an idle turn, never during a lap.
+   */
+  autoPost: false,
   flightStyle: 'expert',
   /* PROP WASH, the owner's ask of 2026-10-16: "turn off prop wash toggle in
    * menu". On is the full model and the default, so nobody's flight changes
@@ -7811,6 +7852,60 @@ export class Ui {
     this.screens.standings = standings;
 
     /*
+     * MY TIMES: every track this pilot has flown, and their best on each
+     * (src/share/mytimes.js). The leaderboards redesign of 2026-12-09, from a
+     * Steam pilot who raced every course and found no time on any card. A
+     * list of rows rather than a drawn table, because here each row IS a
+     * thing to press: it opens that track's standings.
+     */
+    const mytimes = el('div', 'screen screen-page screen-mytimes');
+    mytimes.append(el('h2', null, 'My times'));
+    this.myTimesLede = el('p', 'rates-lede', '');
+    mytimes.append(this.myTimesLede);
+    const myTimesBlock = wrapMenu();
+    this.myTimesMenu = myTimesBlock.menu;
+    this.myTimesMenu.classList.add('menu-scroll');
+    this.myTimesHelp = myTimesBlock.help;
+    mytimes.append(myTimesBlock.stage);
+    this.screens.mytimes = mytimes;
+
+    /*
+     * CLUBS: a group board by code (src/share/clubs.js, the board's
+     * src/clubs.js). The same Steam pilot asked for a board their club could
+     * race on without everybody being Steam friends. Clubs lists the ones
+     * this computer joined and the way in; Club is one of them. Rows, so a
+     * pad and a radio reach every part of it.
+     */
+    const clubsPage = el('div', 'screen screen-page screen-clubs');
+    clubsPage.append(el('h2', null, 'Clubs'));
+    this.clubsLede = el('p', 'rates-lede', 'Race your club on one board. Join by the code your organiser gives you, or start one.');
+    clubsPage.append(this.clubsLede);
+    const clubsBlock = wrapMenu();
+    this.clubsMenu = clubsBlock.menu;
+    this.clubsMenu.classList.add('menu-scroll');
+    this.clubsHelp = clubsBlock.help;
+    clubsPage.append(clubsBlock.stage);
+    this.screens.clubs = clubsPage;
+
+    const clubPage = el('div', 'screen screen-page screen-club');
+    this.clubTitle = el('h2', null, 'Club');
+    clubPage.append(this.clubTitle);
+    this.clubLede = el('p', 'rates-lede', '');
+    clubPage.append(this.clubLede);
+    const clubBlock = wrapMenu();
+    this.clubMenu = clubBlock.menu;
+    this.clubMenu.classList.add('menu-scroll');
+    this.clubHelp = clubBlock.help;
+    clubPage.append(clubBlock.stage);
+    this.screens.club = clubPage;
+    /* A ?club= link from a club's page: offered first on Clubs. */
+    try {
+      this.clubPending = readClubCode(new URLSearchParams(window.location.search).get('club'));
+    } catch (e) {
+      this.clubPending = null;
+    }
+
+    /*
      * THE LAUNCH CARD: the room the first design of this was missing.
      *
      * main.js latches runVoltage, runStyle and runLaps at run start, and
@@ -11020,6 +11115,15 @@ export class Ui {
             caption: GATE_PILOTS.caption,
             action: GATE_PILOTS.action,
           },
+          /* My times and Clubs (gatepages.js GATE_TIMES, GATE_CLUBS). */
+          ...[GATE_TIMES, GATE_CLUBS].map((g) => ({
+            label: g.label,
+            card: g.id,
+            art: g.art,
+            kicker: g.kicker,
+            caption: g.caption,
+            action: g.action,
+          })),
           /* The track of the week, once the board has said which. */
           ...(week ? [week] : []),
           /* The mini games' one door, under Fly solo (gatepages.js
@@ -12413,6 +12517,40 @@ export class Ui {
      * times are forty menu rows would make the cursor walk them one press at
      * a time to reach Back.
      */
+    if (this.screen === 'clubs') {
+      return this.clubsItems();
+    }
+    if (this.screen === 'club') {
+      return this.clubItems();
+    }
+    if (this.screen === 'mytimes') {
+      const cls = airframeById(this.settings.airframe).trackClass;
+      const rows = listMyTimes(cls);
+      this.myTimesRows = rows;
+      const out = rows.map((r, i) => ({
+        label: r.name || 'A track',
+        value: formatTime(r.best),
+        action: `mytimes:${i}`,
+        note: [
+          `Your best ${formatTime(r.best)}${myTagsText(r) ? `, flown on ${myTagsText(r)}` : ''}.`,
+          cls === 'micro' && Number.isFinite(r.three) ? `Best three in a row ${formatTime(r.three)}.` : '',
+          `${r.laps} lap${r.laps === 1 ? '' : 's'}, last flown ${dayWords(r.lastUtc)}.`,
+          'Press for its standings.',
+        ].filter(Boolean).join(' '),
+      }));
+      if (!out.length) {
+        out.push({
+          label: 'No laps yet',
+          info: true,
+          disabled: true,
+          note: cls === 'micro'
+            ? 'Fly any whoop track and every clean lap is kept here, with your best on each.'
+            : 'Fly any five inch track and every clean lap is kept here, with your best on each.',
+        });
+      }
+      out.push({ label: 'Back', action: 'back' });
+      return out;
+    }
     if (this.screen === 'standings') {
       const t = this.standingsFor;
       if (!t) {
@@ -12431,6 +12569,21 @@ export class Ui {
       const best = times.length ? times[0] : null;
       const room = t.trackClass === 'micro';
       const bestMs = best ? (room ? best.threeMs : best.lapMs) : null;
+      /* Whose times: the board's, or this pilot's own (src/share/mytimes.js).
+       * A track the board has never seen has only the second. */
+      const scopes = this.standingsScopes();
+      if (scopes.length > 1) {
+        rows.push({
+          label: 'Showing',
+          value: STANDINGS_SCOPE_LABEL[this.standingsScope] || 'Everyone',
+          action: 'standings-scope',
+          note: 'Everyone on the public board, or just your own laps on this track, day by day. Press to switch.',
+        });
+      }
+      if (!t.id) {
+        rows.push({ label: 'Back', action: 'back' });
+        return rows;
+      }
       rows.push({
         label: 'Fly this track',
         action: 'standings-fly',
@@ -12952,6 +13105,17 @@ export class Ui {
           }),
           publishAction(listing, this.coursePublished),
         ]),
+        /* Offered once the pilot has a name and the track is on the board:
+         * from then on a new best posts itself. Never in the Steam game,
+         * which sends nothing to the public board. */
+        ...(!STEAM_EDITION && listing.shareId && readPilotName() ? [{
+          label: 'Post my new bests on their own',
+          value: this.settings.autoPost ? 'On' : 'Off',
+          action: 'autopost',
+          note: this.settings.autoPost
+            ? `On. A new best on a board track goes up under ${readPilotName()} when the run ends. Press to stop.`
+            : `Off. Press to have a new best on a board track go up under ${readPilotName()} when the run ends.`,
+        }] : []),
         editAction(listing, activeCourseSummary()),
         ...(onBoard ? [{
           label: 'This track on Maps and Tracks',
@@ -13394,6 +13558,9 @@ export class Ui {
       quad: this.quadMenu,
       launch: this.launchMenu,
       standings: this.standingsMenu,
+      mytimes: this.myTimesMenu,
+      clubs: this.clubsMenu,
+      club: this.clubMenu,
       rates: this.ratesMenu,
       pids: this.pidsMenu,
       fc: this.fcMenu,
@@ -13814,6 +13981,9 @@ export class Ui {
       quad: this.quadHelp,
       launch: this.launchHelp,
       standings: this.standingsHelp,
+      mytimes: this.myTimesHelp,
+      clubs: this.clubsHelp,
+      club: this.clubHelp,
       rates: this.ratesHelp,
       pids: this.pidsHelp,
       fc: this.fcHelp,
@@ -16578,12 +16748,14 @@ export class Ui {
     const board = boardOrigin();
     const shelf = this.pickerShelf();
     const out = [];
+    const cls = airframeById(this.settings.airframe).trackClass;
     for (const it of this.items()) {
       if (it.course && it.course.kind !== 'new') {
         const key = courseCardKey(it);
+        const mine = this.myTimeOfCard(it, cls);
         if (it.course.kind === 'board') {
           const [e] = this.pickerLib.entriesFrom({ tracks: [it.course.track], board });
-          out.push({ ...e, key, shelf, item: it });
+          out.push({ ...e, key, shelf, item: it, mine });
           continue;
         }
         const local = it.course.kind === 'local';
@@ -16606,6 +16778,7 @@ export class Ui {
           note: local ? 'Yours, saved in this browser.' : 'On the builder\'s canvas now.',
           stamp: local ? 'Yours' : 'Seated',
           pin: true,
+          mine,
           thumb: share ? `${board}/api/tracks/${share}/thumb` : '',
           fallback: share ? `${board}/api/tracks/${share}/card` : '',
           item: it,
@@ -16632,6 +16805,40 @@ export class Ui {
     return out;
   }
 
+  /*
+   * The pilot's own best on one course card (src/share/mytimes.js), as the
+   * picker draws it: { ms, three, tags, laps } or null. The store is read
+   * once and kept until a lap changes it or the room is entered again, so
+   * a render of fifty cards is one parse and not fifty.
+   */
+  myTimeOfCard(it, cls) {
+    if (!it || !it.course) {
+      return null;
+    }
+    if (!this.myTimesRead || this.myTimesChanged) {
+      this.myTimesRead = myTimesReader();
+      this.myTimesChanged = false;
+    }
+    let key = null;
+    let docId = null;
+    const c = it.course;
+    if (c.kind === 'board' || c.kind === 'official') {
+      key = trackTimesKey({ shareId: c.track && c.track.id });
+      docId = c.track ? c.track.id : null;
+    } else if (c.kind === 'local') {
+      docId = c.track ? c.track.id : null;
+      key = trackTimesKey({ docId });
+    } else if (c.kind === 'current') {
+      const listing = liveListing('custom');
+      docId = listing && listing.doc ? listing.doc.id : null;
+      key = trackTimesKey({ shareId: listing && listing.shareId, docId });
+    }
+    const row = this.myTimesRead(key, cls, docId);
+    return row ? {
+      ms: row.best, three: row.three, tags: myTagsText(row), laps: row.laps,
+    } : null;
+  }
+
   /* Hand the picker the room's entries, when they changed. Runs on every
    * render of the room, so the test is a string and the repaint is not. */
   feedPicker() {
@@ -16639,7 +16846,7 @@ export class Ui {
       return;
     }
     const entries = this.pickerEntries();
-    const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.times}:${e.thumb}:${e.stamp || ''}`).join('|')}`;
+    const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
     const loading = this.screen === 'courses' ? this.boardLoading : this.boardMapsLoading;
     if (fed !== this.pickerFed) {
       this.pickerFed = fed;
@@ -16773,6 +16980,8 @@ export class Ui {
       { ...fly, id: 'card-fly' },
       ...(kind === 'current' ? [{ id: 'card-launch', label: 'Before you fly' }] : []),
       ...(kind === 'board' ? [{ id: 'card-standings', label: 'Standings' }] : []),
+      /* The pilot's own laps on it, once there are any (src/share/mytimes.js). */
+      ...(entry.mine ? [{ id: 'my-times', label: 'My times' }] : []),
       ...(kind !== 'current' ? [{ id: 'card-builder', label: 'Open in builder' }] : []),
       ...copy,
     ];
@@ -16816,6 +17025,31 @@ export class Ui {
     }
     if (id === 'copy-link') {
       this.copyPickerLink(entry, ev && ev.currentTarget);
+      return;
+    }
+    if (id === 'my-times') {
+      const c = entry.item && entry.item.course;
+      const cls = airframeById(this.settings.airframe).trackClass;
+      if (!c) {
+        return;
+      }
+      const t = c.track || {};
+      const listing = c.kind === 'current' ? liveListing('custom') : null;
+      const shareId = c.kind === 'board' || c.kind === 'official' ? t.id : (listing && listing.shareId) || null;
+      const docId = c.kind === 'local' ? t.id : (listing && listing.doc ? listing.doc.id : null);
+      this.showStandings({
+        id: c.kind === 'board' ? t.id : (listing && listing.shareId) || null,
+        timesKey: trackTimesKey({ shareId, docId }),
+        docId,
+        name: entry.name,
+        gates: t.gates || 0,
+        author: t.author || '',
+        board: t.board || '',
+        trackClass: cls,
+      });
+      this.standingsScope = 'me';
+      this.paintStandings();
+      this.renderMenu();
       return;
     }
     if (id === 'fly-together') {
@@ -17713,12 +17947,15 @@ export class Ui {
    * fetching, from the endpoint the ghost picker already calls.
    */
   showStandings(track) {
-    if (!track || !track.id) {
+    if (!track || (!track.id && !track.timesKey)) {
       return;
     }
     this.standingsFor = track;
     this.standingsTimes = null;
     this.standingsError = '';
+    /* The Steam game's copy of the board holds no times, so it opens on the
+     * pilot's own, as does a track the board has never seen. */
+    this.standingsScope = !track.id || STEAM_EDITION ? 'me' : 'board';
     /*
      * The navigation is done HERE rather than through act('standings').
      *
@@ -17732,6 +17969,12 @@ export class Ui {
     this.roomFrom = ROOM_PARENTS.has(this.screen) ? this.screen : null;
     this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
     this.show('standings');
+    if (!track.id || STEAM_EDITION) {
+      this.standingsTimes = [];
+      this.paintStandings();
+      this.renderMenu();
+      return;
+    }
     const key = track.id;
     this.standingsLoading = key;
     fetchTrackTimes(track.id, track.board || undefined)
@@ -17791,6 +18034,10 @@ export class Ui {
     if (!t) {
       return;
     }
+    if (this.standingsScope === 'me') {
+      this.paintMyStandings(t, table);
+      return;
+    }
     if (this.standingsTimes == null) {
       table.append(el('div', 'standings-note', 'Reading the board'));
       return;
@@ -17837,6 +18084,446 @@ export class Ui {
       line.append(el('span', 'standings-lap', formatTime(room ? row.threeMs : row.lapMs)));
       table.append(line);
     });
+  }
+
+  /* Which scopes the standings can show for the track on screen. */
+  standingsScopes() {
+    const t = this.standingsFor;
+    if (!t) {
+      return [];
+    }
+    const out = [];
+    /* The Steam game's copy of the board holds no times: its own only. */
+    if (t.id && !STEAM_EDITION) {
+      out.push('board');
+    }
+    out.push('me');
+    return out;
+  }
+
+  /* The pilot's own row for the track on the standings, or null. */
+  standingsMine(t) {
+    const cls = t.trackClass === 'micro' ? 'micro' : 'full';
+    const read = myTimesReader();
+    const key = t.timesKey || trackTimesKey({ shareId: t.id });
+    return read(key, cls, t.docId || t.id || null);
+  }
+
+  /*
+   * JUST ME: the pilot's own laps on one track, kept in this browser. The
+   * best, the best three, how many laps, and the best of each day newest
+   * first, with what it gained on the day before: the line a pilot reads to
+   * see they are getting faster.
+   */
+  paintMyStandings(t, table) {
+    const row = this.standingsMine(t);
+    if (!row) {
+      table.append(el('div', 'standings-note', 'No laps of yours on this track yet. Every clean lap you fly here is kept, and your best shows on its card.'));
+      return;
+    }
+    const room = t.trackClass === 'micro';
+    const sum = el('div', 'standings-note');
+    sum.textContent = [
+      `Your best ${formatTime(row.best)}${myTagsText(row) ? `, flown on ${myTagsText(row)}` : ''}.`,
+      room && Number.isFinite(row.three) ? `Best three in a row ${formatTime(row.three)}.` : '',
+      `${row.laps} lap${row.laps === 1 ? '' : 's'} since ${dayWords(row.firstUtc)}.`,
+    ].filter(Boolean).join(' ');
+    table.append(sum);
+    const head = el('div', 'standings-row standings-head');
+    head.append(el('span', 'standings-rank', ''), el('span', 'standings-pilot', 'Day'), el('span', 'standings-lap', 'Best lap'));
+    table.append(head);
+    const days = (row.days || []).slice().reverse();
+    days.forEach((d, i) => {
+      const line = el('div', 'standings-row');
+      if (d.ms === row.best) {
+        line.classList.add('is-me');
+      }
+      const older = days[i + 1];
+      const who = el('span', 'standings-pilot', dayWords(`${d.d}T12:00:00Z`));
+      if (older && d.ms < older.ms) {
+        who.append(' ', el('span', 'standings-weight', `${((older.ms - d.ms) / 1000).toFixed(2)} faster`));
+      }
+      line.append(el('span', 'standings-rank', String(i + 1)), who, el('span', 'standings-lap', formatTime(d.ms)));
+      table.append(line);
+    });
+  }
+
+  /* The board track seated now, as a club wants it, or null. */
+  seatedBoardTrack() {
+    const listing = liveListing('custom');
+    if (!listing || !listing.shareId) {
+      return null;
+    }
+    const seat = activeCourseSummary();
+    return { id: listing.shareId, name: (seat && seat.name) || listing.name || 'This track' };
+  }
+
+  showClubs() {
+    if (this.screen !== 'club') {
+      this.clubsFrom = ROOM_PARENTS.has(this.screen) || this.screen === 'title' ? this.screen : null;
+      this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
+    }
+    this.show('clubs');
+    if (this.clubsLede) {
+      /* The Steam game says what going online means here, once, on the
+       * page where the pilot decides to (its PLAN.md B7). */
+      this.clubsLede.textContent = STEAM_EDITION
+        ? 'Race your club on one board, with pilots on Steam and in the browser. A club goes online: its code, your name in it and your laps on its tracks.'
+        : 'Race your club on one board. Join by the code your organiser gives you, or start one.';
+    }
+    this.renderMenu();
+  }
+
+  clubsItems() {
+    const held = myClubs();
+    const out = [];
+    if (this.clubPending && !held.some((c) => c.code === this.clubPending)) {
+      out.push({
+        label: `Join ${showCode(this.clubPending)}`,
+        action: `club-open:${this.clubPending}`,
+        note: 'The club in the link you opened.',
+      });
+    }
+    for (const c of held) {
+      out.push({
+        label: c.name,
+        value: showCode(c.code),
+        action: `club-open:${c.code}`,
+        note: [
+          c.tracks.length ? `Races ${c.tracks.map((t) => t.name).join(', ')}.` : '',
+          c.you ? `You show as ${c.you}.` : '',
+          c.organiserKey ? 'You run this club.' : '',
+        ].filter(Boolean).join(' '),
+      });
+    }
+    out.push({
+      label: 'Join a club',
+      action: 'club-enter',
+      note: 'Type the code your organiser gave you: eight letters and numbers.',
+    });
+    const seat = this.seatedBoardTrack();
+    out.push({
+      label: 'Start a club',
+      action: 'club-start',
+      disabled: !seat,
+      note: seat
+        ? `On ${seat.name}. You can add two more tracks after, and share the code.`
+        : 'Seat a track from Maps and Tracks first, then start the club on it.',
+    });
+    out.push({
+      label: 'Names in a new club',
+      value: this.clubNewSafe ? 'Picked only' : 'Typed or picked',
+      action: 'club-newsafe',
+      note: 'Picked only is for schools and young pilots: everybody gets a name made from two words and a number.',
+    });
+    out.push({ label: 'Back', action: 'back' });
+    return out;
+  }
+
+  /* Open one club and read it from the board. */
+  openClub(code) {
+    this.clubCode = code;
+    this.clubData = null;
+    this.clubErr = '';
+    this.clubBusy = true;
+    if (this.clubTitle) {
+      this.clubTitle.textContent = 'Club';
+      letterHeading(this.clubTitle);
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = showCode(code);
+    }
+    this.show('club');
+    this.renderMenu();
+    readClub(code).then((club) => {
+      if (this.clubCode !== code) {
+        return;
+      }
+      this.clubData = club;
+      if (club.you) {
+        rememberClub(club);
+      }
+      this.paintClubHead();
+    }).catch((e) => {
+      if (this.clubCode === code) {
+        this.clubErr = e.status === 404 ? 'No club has that code. Check it with your organiser.' : 'The board did not answer. Try again in a moment.';
+      }
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' && this.clubCode === code) {
+        this.renderMenu();
+      }
+    });
+  }
+
+  paintClubHead() {
+    const c = this.clubData;
+    if (!c) {
+      return;
+    }
+    if (this.clubTitle) {
+      /* Text set on a lettered title drops its canvas: letter it again. */
+      this.clubTitle.textContent = c.name;
+      letterHeading(this.clubTitle);
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = [
+        showCode(c.code),
+        `Night ${c.night}`,
+        `${c.members} member${c.members === 1 ? '' : 's'}`,
+        c.scoring === 'three' ? 'Best three in a row' : 'Best lap',
+        c.closed ? 'Closed for the night' : '',
+      ].filter(Boolean).join(' · ');
+    }
+  }
+
+  clubItems() {
+    const c = this.clubData;
+    const back = { label: 'Back', action: 'back' };
+    if (this.clubErr) {
+      return [{ label: this.clubErr, info: true, disabled: true }, back];
+    }
+    if (!c) {
+      return [{ label: this.clubBusy ? 'Reading the club' : 'No club open', info: true, disabled: true }, back];
+    }
+    const held = myClubs().find((x) => x.code === c.code) || null;
+    const three = c.scoring === 'three';
+    const timeOf = (r) => formatTime(three ? r.three : r.ms);
+    const out = [];
+    if (this.clubNote) {
+      out.push({ label: this.clubNote, info: true, disabled: true });
+    }
+    if (!c.you) {
+      const name = readPilotName();
+      out.push({
+        label: 'Join this club',
+        action: 'club-join',
+        disabled: c.closed,
+        note: c.closed ? 'This club is closed for the night.'
+          : c.safe ? 'You get a picked name, made from two words and a number.'
+            : `You show as ${name || 'the name you type'}. Your clean laps on its tracks go to its board.`,
+      });
+    }
+    c.tracks.forEach((t, i) => {
+      const lead = t.standings[0] || null;
+      const mine = c.you ? t.standings.find((r) => r.name === c.you.name) : null;
+      const at = mine ? t.standings.indexOf(mine) + 1 : 0;
+      out.push({
+        label: t.name,
+        value: lead ? timeOf(lead) : 'No times',
+        action: `club-fly:${i}`,
+        note: [
+          lead ? `Leader ${lead.name}, ${timeOf(lead)}.` : 'Nobody has a time on it tonight.',
+          c.you ? (mine ? `You are ${at} of ${t.standings.length}, ${timeOf(mine)}.` : 'You have no time on it yet.') : '',
+          'Press to fly it.',
+        ].filter(Boolean).join(' '),
+      });
+    });
+    if (c.tracks.length > 1) {
+      out.push({
+        label: 'Tonight, all tracks',
+        value: c.overall[0] ? c.overall[0].name : 'Nobody yet',
+        info: true,
+        disabled: true,
+        note: c.overall.length
+          ? c.overall.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} ${formatTime(r.ms)}`).join('   ')
+          : 'A pilot is on this table once they have a time on every track.',
+      });
+    }
+    out.push({
+      label: 'Open the club board',
+      action: 'club-page',
+      note: 'Its page on Maps and Tracks, made for a screen at the field. It keeps itself up to date.',
+    });
+    if (c.you) {
+      out.push({
+        label: 'Your name here',
+        value: c.you.name,
+        action: 'club-name',
+        note: c.safe ? 'Press for another picked name.' : 'Press to change the name this club shows.',
+      });
+    }
+    if (held && held.organiserKey) {
+      const seat = this.seatedBoardTrack();
+      if (seat && c.tracks.length < 3 && !c.tracks.some((t) => t.id === seat.id)) {
+        out.push({ label: `Add ${seat.name}`, action: 'club-addtrack', note: 'Adds the track you have seated to this club.' });
+      }
+      out.push({ label: 'Start a new night', action: 'club-newnight', note: 'Keeps tonight\'s podium and clears the times. Members stay.' });
+      out.push({ label: c.closed ? 'Open again' : 'Close for the night', action: 'club-close', note: c.closed ? 'Times and new members are taken again.' : 'No more times or new members until you open it again.' });
+    }
+    if (held) {
+      out.push({ label: 'Leave this club', action: 'club-leave', note: 'Forgets it on this computer. Your times stay on its board.' });
+    }
+    out.push(back);
+    return out;
+  }
+
+  /* One call to the board from a club row, then the club drawn again. */
+  clubDo(work, done = null) {
+    this.clubNote = '';
+    this.clubBusy = true;
+    Promise.resolve().then(work).then((club) => {
+      if (club && club.code) {
+        this.clubData = club;
+        this.paintClubHead();
+      }
+      if (done) {
+        done(club);
+      }
+    }).catch((e) => {
+      this.clubNote = e && e.message ? e.message : 'The board did not answer.';
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' || this.screen === 'clubs') {
+        this.renderMenu();
+      }
+    });
+  }
+
+  async clubAskName(title) {
+    const got = await this.askForm({
+      title,
+      confirmLabel: 'Join',
+      fields: [{
+        key: 'name', label: '', value: readPilotName() || '', maxLength: 24, placeholder: 'Name', rules: nameRules(),
+      }],
+    });
+    return got ? got.name : null;
+  }
+
+  clubAct(action) {
+    if (action === 'clubs') {
+      this.showClubs();
+      return true;
+    }
+    if (action.startsWith('club-open:')) {
+      this.openClub(action.slice('club-open:'.length));
+      return true;
+    }
+    if (action === 'club-newsafe') {
+      this.clubNewSafe = !this.clubNewSafe;
+      this.renderMenu();
+      return true;
+    }
+    if (action === 'club-enter') {
+      this.askForm({
+        title: 'Join a club',
+        confirmLabel: 'Find it',
+        fields: [{
+          key: 'code', label: '', value: '', maxLength: 9, placeholder: 'Club code',
+          rules: 'Eight letters and numbers, from your organiser.', save: (v) => readClubCode(v) || '',
+        }],
+      }).then((got) => {
+        if (got && got.code) {
+          this.openClub(got.code);
+        }
+      });
+      return true;
+    }
+    if (action === 'club-start') {
+      const seat = this.seatedBoardTrack();
+      if (!seat) {
+        return true;
+      }
+      this.askForm({
+        title: 'Start a club',
+        confirmLabel: 'Start it',
+        fields: [{ key: 'name', label: '', value: '', maxLength: 32, placeholder: 'Club name', rules: 'A club name is 2 to 32 letters, numbers and spaces.' }],
+      }).then((got) => {
+        if (!got || !got.name) {
+          return;
+        }
+        const cls = airframeById(this.settings.airframe).trackClass;
+        createClub({ name: got.name, safe: Boolean(this.clubNewSafe), scoring: cls === 'micro' ? 'three' : 'lap', tracks: [seat.id] })
+          .then((made) => this.openClub(made.code))
+          .catch((e) => {
+            this.clubsLede.textContent = e.message || 'The board did not answer.';
+          });
+      });
+      return true;
+    }
+    const c = this.clubData;
+    if (!c) {
+      return action.startsWith('club-');
+    }
+    if (action === 'club-join' || action === 'club-name') {
+      if (c.safe) {
+        this.clubDo(() => joinClub(c.code, { pick: randomPick() }));
+        return true;
+      }
+      this.clubAskName(action === 'club-join' ? 'Your name in this club' : 'Change your name here').then((name) => {
+        if (name) {
+          this.clubDo(() => joinClub(c.code, { name }));
+        }
+      });
+      return true;
+    }
+    if (action.startsWith('club-fly:')) {
+      const t = c.tracks[Number(action.slice('club-fly:'.length))];
+      if (t) {
+        this.clubNote = `Loading ${t.name}`;
+        this.renderMenu();
+        this.openBoardCourse(t.id, () => {
+          this.clubNote = '';
+          if (seatIsRace(this.settings) && this.onFlySeated) {
+            this.onFlySeated();
+          }
+        }, (why) => {
+          this.clubNote = why === 'dropped' ? '' : `${t.name} could not be loaded. It may not be in this game yet.`;
+          if (this.screen === 'club') {
+            this.renderMenu();
+          }
+        }, { id: t.id, name: t.name, author: '', board: boardOrigin() });
+      }
+      return true;
+    }
+    if (action === 'club-page') {
+      openNamedWindow(clubPageUrl(c.code), BOARD_WINDOW);
+      return true;
+    }
+    if (action === 'club-addtrack') {
+      const seat = this.seatedBoardTrack();
+      if (seat) {
+        this.clubDo(() => manageClub(c.code, { op: 'tracks', tracks: [...c.tracks.map((t) => t.id), seat.id] }));
+      }
+      return true;
+    }
+    if (action === 'club-newnight') {
+      this.clubDo(() => manageClub(c.code, { op: 'newnight' }));
+      return true;
+    }
+    if (action === 'club-close') {
+      this.clubDo(() => manageClub(c.code, { op: c.closed ? 'open' : 'close' }));
+      return true;
+    }
+    if (action === 'club-leave') {
+      forgetClub(c.code);
+      this.clubData = null;
+      this.showClubs();
+      return true;
+    }
+    return false;
+  }
+
+  /*
+   * Open My times. Back returns to wherever it was opened from, and a
+   * track's standings opened from it come back to it.
+   */
+  showMyTimes() {
+    this.myTimesFrom = ROOM_PARENTS.has(this.screen) || this.screen === 'title' ? this.screen : null;
+    this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
+    this.show('mytimes');
+    if (this.myTimesLede) {
+      const cls = airframeById(this.settings.airframe).trackClass;
+      const rows = listMyTimes(cls);
+      const laps = rows.reduce((a, r) => a + (Number(r.laps) || 0), 0);
+      const week = Date.now() - 7 * 86400000;
+      const fresh = rows.filter((r) => Date.parse(r.bestUtc) >= week).length;
+      this.myTimesLede.textContent = rows.length
+        ? `${cls === 'micro' ? 'Whoop' : 'Five inch'} · ${rows.length} track${rows.length === 1 ? '' : 's'} · ${laps} lap${laps === 1 ? '' : 's'} · ${fresh} new best${fresh === 1 ? '' : 's'} this week`
+        : (cls === 'micro' ? 'Whoop' : 'Five inch');
+    }
+    this.renderMenu();
   }
 
   /*
@@ -18629,6 +19316,7 @@ export class Ui {
       /* Both halves on every entry. The library is read here rather than
        * cached for the session because the builder is another page: a
        * pilot who saves a track and comes back should see it. */
+      this.myTimesRead = null;
       this.loadLocalCourses();
       this.loadBoardCourses();
     }
@@ -19064,9 +19752,12 @@ export class Ui {
    * the pilot walked away from the load rather than the load failing, so a
    * caller with a note of its own does not write "could not be loaded"
    * about a load nobody is waiting for (round 2 review R2D-10). */
-  openBoardCourse(id, then = null, failed = null) {
+  openBoardCourse(id, then = null, failed = null, known = null) {
+    /* `known` is a club's track (src/share/clubs.js): the Clubs page can be
+     * reached before the board's list was ever read. */
     const track = (this.boardCourses || []).find((t) => t.id === id)
-      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null);
+      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null)
+      || (known && known.id === id ? known : null);
     if (!track || this.openingBoardCourse) {
       return;
     }
@@ -24379,6 +25070,24 @@ export class Ui {
       this.show(from);
       return;
     }
+    if (this.screen === 'club') {
+      this.clubCode = null;
+      this.clubNote = '';
+      this.showClubs();
+      return;
+    }
+    if (this.screen === 'clubs' && this.clubsFrom) {
+      const from = this.clubsFrom;
+      this.clubsFrom = null;
+      this.show(from);
+      return;
+    }
+    if (this.screen === 'mytimes' && this.myTimesFrom) {
+      const from = this.myTimesFrom;
+      this.myTimesFrom = null;
+      this.show(from);
+      return;
+    }
     if (this.screen === 'pids' && this.pidsFrom) {
       /* Same contract as Rates above. */
       const from = this.pidsFrom;
@@ -24721,6 +25430,12 @@ export class Ui {
       }
       return;
     }
+    if (action === 'autopost') {
+      this.settings.autoPost = !this.settings.autoPost;
+      saveSettings(this.settings);
+      this.renderMenu();
+      return;
+    }
     if (action === 'leaderboard') {
       openNamedWindow(boardPageUrl(this.share && this.share.board, this.settings.airframe), BOARD_WINDOW);
       return;
@@ -24870,6 +25585,38 @@ export class Ui {
         board: listing.board || '',
         trackClass: seat && seat.doc ? trackClassOf(seat.doc) : 'full',
       });
+      return;
+    }
+    if (action === 'mytimes') {
+      this.showMyTimes();
+      return;
+    }
+    if (typeof action === 'string' && (action === 'clubs' || action.startsWith('club-')) && this.clubAct(action)) {
+      return;
+    }
+    if (typeof action === 'string' && action.startsWith('mytimes:')) {
+      const r = (this.myTimesRows || [])[Number(action.slice(8))];
+      if (!r) {
+        return;
+      }
+      const shareId = r.key.startsWith('share:') ? r.key.slice(6) : null;
+      this.showStandings({
+        id: shareId,
+        timesKey: r.key,
+        docId: r.docId || null,
+        name: r.name || 'A track',
+        gates: 0,
+        trackClass: r.cls === 'micro' ? 'micro' : 'full',
+      });
+      this.roomFrom = 'mytimes';
+      return;
+    }
+    if (action === 'standings-scope') {
+      const scopes = this.standingsScopes();
+      const at = scopes.indexOf(this.standingsScope);
+      this.standingsScope = scopes[(at + 1) % scopes.length] || 'board';
+      this.paintStandings();
+      this.renderMenu();
       return;
     }
     if (action === 'standings-fly') {

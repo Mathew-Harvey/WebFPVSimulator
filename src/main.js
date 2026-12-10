@@ -114,7 +114,7 @@ import { lostStickNotice, noRadioNotice } from './ui/stickhelp.js';
  * when a pilot opens it, not at boot (loadCareer). */
 import {
   adoptMapFromLocation, adoptMostFlownTrack, adoptShareFromLocation, boardPageUrl, fetchGhost,
-  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postTime,
+  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postMapTime, postTime,
 } from './share/board.js';
 import { findBoardTwin, hasFlyableTrack, inspectCourse, publishCurrentCourse, pushOwnedListing, seatedCourseKey, suggestRemixName, syncOwnedIdentity } from './share/listing.js';
 import {
@@ -128,12 +128,16 @@ import {
   clearPendingTime,
   readEditKey,
   readPendingTime,
+  readPostedBest,
   shareSeatIsStandIn,
   writePendingTime,
   writePostedBest,
   writeShareImport,
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
+import { recordMyLap, trackTimesKey } from './share/mytimes.js';
+import { clubsRacing, postClubLap } from './share/clubs.js';
+import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById } from './maps/registry.js';
@@ -5460,7 +5464,131 @@ export async function boot({ loading, bootStart, mapId }) {
      * exactly 1.0 at the stock weight, the bare `gravPart`, and this suffix
      * is what keeps it off the old 1.0 records the note above protects. */
     const realPart = runReal ? '.real' : '';
-    return `webfpv.best.${h.toString(16)}.${runVoltage.toFixed(2)}${style}${craft}${gravPart}${airPart}${kvPart}${washPart}${part3d}${realPart}`;
+    /*
+     * AND THE TRACK, LAST, BECAUSE IT WAS NEVER THERE. Every suffix above
+     * names the machine, and none named the course, so a pilot's "best" was
+     * one number across every track they had flown on that setup: the
+     * results said "New track record" on a short track after a long one and
+     * never again on the long one. A Steam pilot reported the other face of
+     * it on 2026-12-09 ("shows no times saved on all the courses"). The
+     * suffix is a hash of the track's times key (myTimesKey below), so every
+     * record now belongs to one track. The old keys stay where they are,
+     * untouched and unread, on the append-only rule above: they were never a
+     * record of any one track to carry forward.
+     */
+    const course = myTimesKey();
+    let ch = 5381;
+    for (let i = 0; course && i < course.length; i += 1) {
+      ch = ((ch * 33) ^ course.charCodeAt(i)) >>> 0;
+    }
+    const coursePart = course ? `.t${ch.toString(16)}` : '';
+    return `webfpv.best.${h.toString(16)}.${runVoltage.toFixed(2)}${style}${craft}${gravPart}${airPart}${kvPart}${washPart}${part3d}${realPart}${coursePart}`;
+  }
+
+  /*
+   * Which track this is for the pilot's own times (src/share/mytimes.js):
+   * the board's id when the seat came from the board, the document's when it
+   * is the pilot's own, the world's when the world has gates of its own. A
+   * menu-time read (the seat is in storage), never a flight frame's.
+   */
+  function myTimesKey() {
+    try {
+      if (careerWorld && careerWorld.doc && careerWorld.doc.id) {
+        return trackTimesKey({ docId: careerWorld.doc.id });
+      }
+      if (!view) {
+        return null;
+      }
+      if (view.id === 'custom') {
+        const listing = inspectCourse();
+        return trackTimesKey({ shareId: listing && listing.shareId, docId: listing && listing.doc ? listing.doc.id : null });
+      }
+      const k = loadedCourseKey(view);
+      return trackTimesKey({ worldId: k ? `${view.id}:${k}` : view.id });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* The flown document's own id, or null. */
+  function myTimesDocId() {
+    try {
+      if (careerWorld && careerWorld.doc) {
+        return careerWorld.doc.id || null;
+      }
+      if (view && view.id === 'custom') {
+        const listing = inspectCourse();
+        return listing && listing.doc ? listing.doc.id || null : null;
+      }
+    } catch (e) {
+      /* No document is no id. */
+    }
+    return null;
+  }
+
+  /* The name the times page shows for the track being flown. */
+  function myTimesName() {
+    try {
+      if (careerWorld && careerWorld.doc) {
+        return careerWorld.doc.name || '';
+      }
+      if (view && view.id === 'custom') {
+        const listing = inspectCourse();
+        return (listing && listing.name) || '';
+      }
+      return (view && view.name) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /*
+   * A lap was counted on this frame: file it in the pilot's own times, in
+   * an idle turn after the frame, never inside it. The setup words go with
+   * the lap, so a best on Arcade or at Weight 120 says so on its card
+   * rather than vanishing into a list the pilot cannot see.
+   */
+  function noteMyLap(ms, entry) {
+    if (!Number.isFinite(ms) || replayMode) {
+      return;
+    }
+    const tags = [
+      ...(runStyle === 'arcade' ? ['Arcade'] : []),
+      ...(entry && entry.tuned ? ['Tuned'] : []),
+      ...(runWeight !== WEIGHT_STOCK ? [`Weight ${runWeight}%`] : []),
+      ...(run3d ? ['3D'] : []),
+      ...(runReal ? ['Realistic physics'] : []),
+    ];
+    const cls = view ? (view.trackClass ?? 'full') : 'full';
+    const raced = race;
+    idleTurn().then(() => {
+      /* The three in a row, read here rather than on the lap's frame. */
+      const threeMs = raced && raced.bestThreeMs ? raced.bestThreeMs() : null;
+      const key = myTimesKey();
+      if (!key) {
+        return;
+      }
+      const did = recordMyLap({ key, cls, name: myTimesName(), docId: myTimesDocId(), ms, threeMs, tags });
+      if (did) {
+        ui.myTimesChanged = true;
+      }
+      /* A club the pilot joined races this board track: the lap goes to it
+       * too, from this idle turn. A lap flown on Arcade, a tune, a changed
+       * weight or in 3D stays off a club's board, so a club compares like
+       * with like; Realistic physics is the club's own call and goes. */
+      const shareId = key.startsWith('share:') ? key.slice('share:'.length) : '';
+      const stock = tags.every((t) => t === 'Realistic physics');
+      if (shareId && stock && clubsRacing(shareId).length) {
+        postClubLap({ trackId: shareId, lapMs: ms, threeMs, edition: STEAM_EDITION ? 'steam' : 'web' })
+          .then((bests) => {
+            if (bests.length) {
+              ui.clubBests = bests;
+              ui.myTimesChanged = true;
+            }
+          })
+          .catch(() => {});
+      }
+    });
   }
 
   let mode = 'title'; /* title, flight, paused, results */
@@ -8155,6 +8283,47 @@ export async function boot({ loading, bootStart, mapId }) {
         (ui.settings.volume / 10) * (ui.settings.calloutLevel / 10),
       );
     }
+    if (r.lap) {
+      maybePostMapLap(yard.race.lastLapMs, yard.race.log[yard.race.log.length - 1]);
+    }
+  }
+
+  /*
+   * A NEW BEST ON A PUBLISHED MAP'S GATE RACE goes to that map's board,
+   * under the same rule as a track's new best (maybeAutoPost): only with
+   * Post my new bests on and a pilot name, only faster than the last lap
+   * this browser posted there, and from an idle turn, never inside the
+   * frame. The owner's ask of 2026-12-09, an all time board on maps that
+   * carry a race. Never from the Steam game, which reaches the board only
+   * on a community feature the pilot opened. A board that refuses or is
+   * down changes nothing: the lap is still on the HUD and in the record.
+   */
+  function maybePostMapLap(ms, entry) {
+    /* The map being flown, from the view and not the page's sharedMap: the
+     * yard's own race and a career lesson are yard races too, and neither
+     * is a published map's. */
+    const shared = view && view.id === 'built' && !view.careerKey ? view.shared : null;
+    if (STEAM_EDITION || replayMode || !shared || !shared.id || !ui.settings.autoPost || !Number.isFinite(ms)) {
+      return;
+    }
+    const mapId = shared.id;
+    const postedKey = `map:${mapId}`;
+    const weight = entry && Number.isInteger(entry.weight) ? entry.weight : runWeight;
+    const tags = [
+      ...(runStyle === 'arcade' ? ['arcade'] : []),
+      ...(entry && entry.tuned ? ['tuned'] : []),
+    ];
+    idleTurn().then(() => {
+      const name = readPilotName();
+      const lapMs = Math.round(ms);
+      const posted = readPostedBest(postedKey);
+      if (!name || (posted != null && lapMs >= posted)) {
+        return;
+      }
+      postMapTime({ mapId, name, lapMs, weight, tags })
+        .then(() => writePostedBest(postedKey, lapMs))
+        .catch(() => {});
+    });
   }
 
   /* A clean set down: on a whoop only track with a five inch, inside the
@@ -9982,6 +10151,36 @@ export async function boot({ loading, bootStart, mapId }) {
         ...(row.tuned ? ['tuned'] : []),
       ],
     };
+  }
+
+  /*
+   * POST MY NEW BESTS ON THEIR OWN (Settings autoPost, off by default and
+   * only offered on the results screen once the pilot has a name). After
+   * the results are up, in an idle turn: a lap faster than the last one
+   * this browser posted to this track goes up exactly as the Post row would
+   * send it. Never a publish, never a name dialog: a track that is not on
+   * the board, or a pilot with no name, is left to the rows on the screen.
+   * The Steam game has no such row (src/ui/ui.js), so it never gets here.
+   */
+  function maybeAutoPost() {
+    if (replayMode || !ui.settings.autoPost || !readPilotName()) {
+      return;
+    }
+    idleTurn().then(() => {
+      if (mode !== 'results') {
+        return;
+      }
+      const listing = inspectCourse();
+      const row = race.boardRow();
+      if (!listing || !listing.shareId || !listing.canPostTime || !row || !Number.isFinite(row.lapMs)) {
+        return;
+      }
+      const posted = readPostedBest(listing.shareId);
+      if (posted != null && row.lapMs >= posted) {
+        return;
+      }
+      submitBoardTime();
+    });
   }
 
   async function submitBoardTime() {
@@ -13473,6 +13672,9 @@ export async function boot({ loading, bootStart, mapId }) {
            * on the last lap of one too, which the results screen covers but
            * the ear still hears. Read off the entry the flash was written
            * from, so the voice and the screen say the same lap. */
+          if (race.laps.length > lapsBefore) {
+            noteMyLap(race.lastLapMs, race.log[race.log.length - 1]);
+          }
           if (race.laps.length > lapsBefore && ui.settings.sound) {
             lapVoice.say(
               lapCall(race.log.length, race.lastLapMs, race.lastLapRecord, race.lastThreeBest),
@@ -13518,6 +13720,7 @@ export async function boot({ loading, bootStart, mapId }) {
              * the tuned air or motors, so the Upload row can say why. */
             offBoard: race.hasTunedLaps(),
           });
+          maybeAutoPost();
         }
       }
       /* Steam edition: career. The lesson's frame, on the same rendered

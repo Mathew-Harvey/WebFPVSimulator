@@ -2862,12 +2862,16 @@
         grid-template-columns: repeat(5, minmax(0, 1fr));
         grid-template-rows: minmax(0, 1fr);
       }
+      /* My times and Clubs (the leaderboards redesign of 2026-12-09) are a
+         strip across the foot, as the track of the week is: two short
+         panels beside each other, under the four. */
       .gate-page-solo .gate-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-template-rows: repeat(2, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.62fr);
         grid-template-areas:
           "career career career career five five five five whoop whoop whoop whoop"
-          "career career career career free free pilots pilots build build games games";
+          "career career career career free free pilots pilots build build games games"
+          "career career career career times times times times clubs clubs clubs clubs";
       }
       .gate-page-together .gate-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -2890,9 +2894,11 @@
         grid-template-areas:
           "career career career career five five five five whoop whoop whoop whoop"
           "career career career career free free pilots pilots build build games games"
-          "career career career career week week week week week week week week";
+          "career career career career times times clubs clubs week week week week";
       }
       .gate-card-week { grid-area: week; }
+      .gate-card-mytimes { grid-area: times; }
+      .gate-card-clubs { grid-area: clubs; }
       .gate-card-pilots { grid-area: pilots; }
       .gate-card-mp-host { grid-area: host; }
       .gate-card-mp-find { grid-area: find; }

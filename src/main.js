@@ -13270,9 +13270,11 @@ export async function boot({ loading, bootStart, mapId }) {
           /* And, with flight feel tuning on and a slider off stock, the same
            * sim time filed under the combination it was flown on: what the
            * end of the flight is asked about. An empty key is stock, so the
-           * common frame pays for one comparison. */
+           * common frame pays for one comparison. With the stick source the
+           * frame was flown on, because the ticket must name what flew it
+           * and not what holds the sticks on Results (TuneLog). */
           if (tuneLogKey !== '') {
-            tuneLog.add(tuneLogKey, tuneLogMeta, flown * MS_PER_STEP);
+            tuneLog.add(tuneLogKey, tuneLogMeta, flown * MS_PER_STEP, input.source);
           }
         }
         simStepIdx += flown;

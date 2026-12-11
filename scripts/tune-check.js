@@ -11,7 +11,7 @@
  * shell, on the field, in headless Chromium, and asks the page and the
  * module rather than the source.
  *
- * Five pages, because the situations must not share a profile:
+ * Six pages, because the situations must not share a profile:
  *
  *   STOCK       default settings. The module is called once, to seat the
  *               five inch's default Air grip of 110 (TUNE_DEFAULTS in
@@ -40,6 +40,10 @@
  *               the board's own validator. The page the numbers come from.
  *               Whether that spring number holds altitude is not asked here:
  *               scripts/motor-kv-check.js flies it against the module.
+ *   TOUCH       the mode on, Air grip 85, thirty seconds flown on the thumb
+ *               plates of a tablet. The ticket says touch, what flew it,
+ *               though on Results the plates are away and the keyboard holds
+ *               the sticks (bug-1870aa84).
  *
  * Overlap is judged against the Weight slider alone, never against nothing:
  * a 390 px wide desktop window already has the Weight block on the pack bar
@@ -52,6 +56,7 @@
  * and are never committed.
  *
  * Usage: node scripts/tune-check.js [--no-flight]
+ *        [--only=stock|untouched|phone|motor|tuned|touch]
  *   --no-flight  skip the thirty second flight and feed the end of flight
  *                question an injected flight instead. Seconds, not minutes.
  * Exit code is the number of failures.
@@ -819,14 +824,126 @@ async function motorPage(inspect) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 6. A tune flown on the touch sticks                                 */
+/* ------------------------------------------------------------------ */
+
+/*
+ * bug-1870aa84, 2026-12-10: 337 s on the touch sticks, Air grip 175, and the
+ * tune reached the board as input "keyboard". The ticket read the stick path's
+ * source at Send, and off flight the plates are put away, so on Results and
+ * the title the source is the keyboard for every touch pilot: of the 592
+ * tunes on the board that day, none said touch. Measured on main 59647ee with
+ * this page: every frame of the flight on the touch sticks, the ticket
+ * "keyboard". Real airtime, on the plates' own throttle (setThrottle, the
+ * sticky throttle the hand over sets), so the frame loop files it.
+ */
+async function touchPage(inspect) {
+  note('TOUCH: the mode on, Air grip 85, thirty seconds on the thumb plates of a tablet');
+  const { page, ev } = await openFlight({ patch: { feelTuning: true, airGrip: 85 }, width: 1024, height: 600, touch: true });
+  try {
+    const a = await ev(`const i = window.__input; return { source: i.source, hand: i.hand,
+      plates: document.getElementById('ui').classList.contains('touch-fly-on'), tuned: window.__air().tuned };`);
+    check(a.source === 'the touch sticks' && a.hand === 'thumbs' && a.plates, 'in flight the thumb plates are up and fly the quad', JSON.stringify(a));
+    check(a.tuned === true, 'Air grip 85 is off stock', String(a.tuned));
+    const t0 = Date.now();
+    const up = await ev(`
+      const ts = window.__input.touchSource;
+      let hover = 0.3;
+      let prev = null;
+      const out = { maxAbove: 0, frames: 0, onPlates: 0, faulted: false, capped: false };
+      await new Promise((done) => {
+        const s0 = performance.now();
+        function f(now) {
+          const t = (now - s0) / 1000;
+          const g = window.__ground();
+          out.maxAbove = Math.max(out.maxAbove, g.above);
+          let thr = 0.6;
+          if (t >= 0.9) {
+            const dt = prev ? Math.max(0.001, (now - prev.t) / 1000) : 0.016;
+            const vz = prev ? (g.above - prev.above) / dt : 0;
+            const err = 3 - g.above;
+            hover = Math.min(0.7, Math.max(0.15, hover + 0.03 * err * dt));
+            thr = Math.min(0.85, Math.max(0.1, hover + 0.08 * err - 0.05 * vz));
+          }
+          prev = { t: now, above: g.above };
+          ts.setThrottle(thr);
+          out.frames += 1;
+          out.onPlates += window.__input.source === 'the touch sticks' ? 1 : 0;
+          const a = window.__air();
+          if (window.__frameFault) { out.faulted = true; }
+          if ((a.flown ? a.flown.ms : 0) >= 30500 || out.faulted) {
+            done();
+          } else if (t > 240) {
+            out.capped = true;
+            done();
+          } else {
+            requestAnimationFrame(f);
+          }
+        }
+        requestAnimationFrame(f);
+      });
+      ts.setThrottle(0);
+      return out;`);
+    const secs = ((Date.now() - t0) / 1000).toFixed(0);
+    check(!up.faulted && !up.capped && up.maxAbove > 1, 'flew until the log held thirty seconds of airtime', `${secs} s of wall clock, ${up.maxAbove.toFixed(1)} m up`);
+    check(up.frames > 0 && up.onPlates === up.frames, 'on the touch sticks for every frame of it', `${up.onPlates} of ${up.frames}`);
+    const flown = await ev('return window.__air().flown');
+    check(flown && flown.key === '5inch:100:85:100' && flown.input === 'touch', 'the flight log files the airtime as flown on touch', flown ? `${flown.key} ${flown.input}` : 'null');
+
+    await ev('window.__scoreFinish(); return 1;');
+    await page.until("window.__ui.screen === 'results'", 8000).catch(() => {});
+    const now = await ev('const st = window.__ui.stickProbe(); return { screen: window.__ui.screen, source: st.source };');
+    note(`     on ${now.screen} the stick path's source is ${now.source}: the plates are put away off flight`);
+    const dlg = await dialogUp(ev, 9000);
+    check(dlg.up && /Did that feel better than stock\?/.test(dlg.title), 'a touch pilot is asked about the tune', dlg.title);
+    await sleep(400);
+    await ev(clickText('Better than stock'));
+    await sleep(500);
+    await ev(clickText('Send'));
+    for (let i = 0; i < 20 && (await ev('return window.__posted.length')) < 1; i += 1) {
+      await sleep(150);
+    }
+    const posted = await ev('return window.__posted');
+    const body = posted[posted.length - 1];
+    check(posted.length === 1 && body && body.kind === 'tune', 'Send posts one ticket of kind tune', `${posted.length} posts`);
+    if (body) {
+      check(body.tune.input === 'touch', 'and it says the tune was flown on touch, what flew it, not what holds the sticks on Results', String(body.tune.input));
+      check(body.tune.airGrip === 85 && body.tune.airtimeS >= 30, 'with the numbers and the airtime that were flown', JSON.stringify({ g: body.tune.airGrip, s: body.tune.airtimeS }));
+      if (inspect) {
+        const got = inspect(body);
+        check(!got.error && got.tune && got.tune.input === 'touch', 'the board\'s own validator takes it and keeps touch', got.error || (got.tune && got.tune.input));
+      } else {
+        note('     skip  the board\'s own validator: no checkout of the board beside this one');
+      }
+    }
+    const late = await ev('return window.__frameFault ? window.__frameFault.message : null');
+    const uncaught = page.errors.filter((x) => x.startsWith('uncaught:'));
+    check(late === null && uncaught.length === 0, 'no frame faulted and nothing threw', [late, ...uncaught.slice(0, 2)].filter(Boolean).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* `--only=touch` (or stock, untouched, phone, motor, tuned) runs one page. */
+const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice('--only='.length);
+
 async function main() {
   const inspect = await boardValidator();
+  const pages = [
+    ['stock', () => stockPage()],
+    ['untouched', () => untouchedPage()],
+    ['phone', () => phonePage()],
+    ['motor', () => motorPage(inspect)],
+    ['tuned', () => tunedPage(inspect)],
+    ['touch', () => touchPage(inspect)],
+  ];
   try {
-    await stockPage();
-    await untouchedPage();
-    await phonePage();
-    await motorPage(inspect);
-    await tunedPage(inspect);
+    for (const [name, run] of pages) {
+      if (!ONLY || ONLY === name) {
+        await run();
+      }
+    }
   } catch (e) {
     fails += 1;
     console.log(`  FAIL  the run did not complete: ${e.stack || e.message}`);

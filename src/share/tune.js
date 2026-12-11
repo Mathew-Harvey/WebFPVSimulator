@@ -229,28 +229,67 @@ export function tuneKey(airframe, weight, airGrip, motorKv) {
  * slider mid flight, and a question about "the tune" has to name one, so the
  * log keeps every combination with its airtime and the question is asked about
  * the one that was flown longest. Fed once a frame from the physics branch
- * with the steps that frame took; a Map lookup and an add, no allocation once
- * the combination is known.
+ * with the steps that frame took; Map lookups and adds, no allocation once
+ * the combination and its stick source are known.
+ *
+ * WHAT IT WAS FLOWN WITH, kept here with the airtime, because nothing read at
+ * the moment of sending can say. bug-1870aa84 (2026-12-10) was 337 s on the
+ * touch sticks and its tune went to the board as "keyboard": the ticket took
+ * its input from the stick path's source at Send, and on Results and the
+ * title the plates are put away, so the source a touch pilot sends from is
+ * always the keyboard. Every tune on the board until then (592) said keyboard
+ * or pad and none said touch. So `source` is the stick path's own word on the
+ * frame the airtime was flown (src/input/input.js writes it), kept per
+ * combination as it arrives and turned into a kind only when asked, and the
+ * dominant entry carries `input`: the kind with the most airtime on it.
  */
 export class TuneLog {
   constructor() {
     this.ms = new Map();
     this.meta = new Map();
+    /* key -> (stick source -> ms flown with it). */
+    this.by = new Map();
   }
 
   clear() {
     this.ms.clear();
     this.meta.clear();
+    this.by.clear();
   }
 
-  add(key, meta, ms) {
+  add(key, meta, ms, source = '') {
     const had = this.ms.get(key);
+    let by = this.by.get(key);
     if (had === undefined) {
       this.meta.set(key, meta);
       this.ms.set(key, ms);
+      by = new Map();
+      this.by.set(key, by);
     } else {
       this.ms.set(key, had + ms);
     }
+    const was = by.get(source);
+    by.set(source, was === undefined ? ms : was + ms);
+  }
+
+  /* The kind of input a combination was flown with longest, by
+   * inputKindFromSource's closed list, or 'unknown' if nothing said. */
+  inputOf(key) {
+    const by = this.by.get(key);
+    const kinds = new Map();
+    for (const [source, ms] of by || []) {
+      const kind = inputKindFromSource(source);
+      kinds.set(kind, (kinds.get(kind) || 0) + ms);
+    }
+    let best = 'unknown';
+    let bestMs = -1;
+    for (const [kind, ms] of kinds) {
+      if (ms > bestMs) {
+        best = kind;
+        bestMs = ms;
+      }
+    }
+    return best;
   }
 
   /* The combination with the most airtime, or null if nothing was logged. */
@@ -260,6 +299,9 @@ export class TuneLog {
       if (best === null || ms > best.ms) {
         best = { key, ms, ...this.meta.get(key) };
       }
+    }
+    if (best) {
+      best.input = this.inputOf(best.key);
     }
     return best;
   }

@@ -189,6 +189,7 @@ import {
   MOTOR_KV_STOCK,
   SUPERSEDED_TUNE,
   SUPERSEDED_WHOOP_TUNE,
+  TUNE_INPUTS,
   TUNE_MIN_AIR_MS,
   TUNE_VERDICTS,
   airtimeWords,
@@ -10852,7 +10853,12 @@ export class Ui {
         airtimeS: flight.airtimeS,
         flightMode: st && st.flying,
         tuneId: this.settings.tune,
-        input: inputKindFromSource(st && st.source),
+        /* What the flight was flown with, from the tune log (TuneLog in
+         * src/share/tune.js), never the source holding the sticks now: on
+         * this screen a touch pilot's plates are put away and the source is
+         * the keyboard (bug-1870aa84). The source now only for a flight
+         * that does not say, which the log always does. */
+        input: TUNE_INPUTS.includes(flight.input) ? flight.input : inputKindFromSource(st && st.source),
         rates: this.settings.rates,
         context: this.feelSnapshot(),
       });

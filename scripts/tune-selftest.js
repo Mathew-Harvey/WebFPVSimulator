@@ -223,6 +223,28 @@ check('the old stock is what moves once',
   check('the combination flown longest is the one asked about', top && top.key === ka && top.ms === 11000 && top.weight === 120,
     top ? `${top.key} ${top.ms} ms` : 'null');
   check('a dominant entry carries its meta', top && top.airGrip === 85 && top.gravityScale === 1.944);
+  /* What it was flown with, bug-1870aa84: a tune flown on the touch sticks
+   * went to the board as "keyboard", because the ticket read the source
+   * holding the sticks on Results. The log keeps the source per frame. */
+  check('a log fed with no source says it does not know what flew it', top && top.input === 'unknown', top ? top.input : 'null');
+  {
+    const t = new TuneLog();
+    t.add(ka, a, 1000, 'the keyboard');
+    t.add(ka, a, 30000, 'the touch sticks');
+    t.add(kb, b, 2000, 'the keyboard');
+    const d = t.dominant();
+    check('a combination flown on the touch sticks is filed as touch, not as what holds the sticks later',
+      d && d.key === ka && d.input === 'touch', d ? `${d.key} ${d.input}` : 'null');
+    t.add(ka, a, 20000, 'a radio whose stick order is a guess');
+    t.add(ka, a, 20000, 'a radio');
+    const p = t.dominant();
+    check('the input is the kind flown longest, a radio\'s two words counted as one pad', p && p.input === 'pad' && p.ms === 71000, p ? `${p.input} ${p.ms}` : 'null');
+    const s = t.dominant();
+    check('dominant hands back a fresh entry each time', s !== p && s.input === p.input);
+    t.clear();
+    t.add(kb, b, 5000, 'the keyboard');
+    check('clear forgets the sources too', t.dominant().input === 'keyboard');
+  }
   log.clear();
   check('clear empties it', log.dominant() === null);
   check('keys name the airframe, so a whoop tune is never a five inch one',

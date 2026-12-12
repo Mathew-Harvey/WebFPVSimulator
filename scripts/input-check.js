@@ -371,6 +371,46 @@ const DRIVE = (lay) => `(async () => {
   return log;
 })()`;
 
+/*
+ * The check step's guided check (calVerify in input.js), done from inside
+ * the page as a pilot does it on the radio `lay` describes: each move as it
+ * is asked, on the stick that is that channel on this radio (throttle up
+ * and roll and yaw right at +1, pitch back at -1, as DRIVE makes them),
+ * then hands off with the throttle at `thrDown`. `flip` names channels whose
+ * stick runs the other way on this radio. Returns 'done' once Save unlocks.
+ */
+const VERIFY = (lay, flip = []) => `(async () => {
+  const lay = ${JSON.stringify(lay)};
+  const flip = ${JSON.stringify(flip)};
+  const pad = window.__pad;
+  const im = window.__input;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const set = (i, v) => { pad.axes[i] = v; pad.timestamp += 1; };
+  const sign = (ch) => (flip.includes(ch) ? -1 : 1);
+  const push = { throttle: [lay.thr, 1], roll: [lay.roll, sign('roll')], pitch: [lay.pitch, -sign('pitch')], yaw: [lay.yaw, sign('yaw')] };
+  const down = lay.thrDown == null ? -1 : lay.thrDown;
+  const hands = () => { set(lay.roll, 0); set(lay.pitch, 0); set(lay.yaw, 0); set(lay.thr, down); };
+  const until = async (fn, limit = 6000) => {
+    const t0 = performance.now();
+    while (performance.now() - t0 < limit) {
+      if (fn()) { return true; }
+      await sleep(20);
+    }
+    return false;
+  };
+  for (let k = 0; k < 16; k += 1) {
+    const v = im.calibrationView();
+    if (!v || v.step !== 'confirm' || !v.verify) { return 'not on the check step: ' + (v && v.step); }
+    hands();
+    if (v.verify.allDone) { return 'done'; }
+    if (!await until(() => im.calibrationView().verify.phase === 'ask')) { return 'never asked after ' + v.verify.at; }
+    const at = im.calibrationView().verify.at;
+    set(push[at][0], push[at][1]);
+    if (!await until(() => im.calibrationView().verify.phase === 'back')) { return at + ' never checked: ' + im.calibrationView().hint; }
+  }
+  return 'asked too many times';
+})()`;
+
 async function bootPage(extra = {}) {
   const page = await openPage({
     root,
@@ -686,6 +726,16 @@ async function mousePage(page) {
   let onConfirm = true;
   await page.until("(() => { const v = window.__input.calibrationView(); return v && v.step === 'confirm'; })()", 3000).catch(() => { onConfirm = false; });
   check('Enter on that step skips it', onConfirm);
+  /* Save waits for the guided check (the owner, 2026-12-12: "Ensure stick
+   * calibration wizard is idiot proof"), which is then done as asked. */
+  await page.until("/Check 1 of 4/.test(window.__ui.calPrompt.textContent)", 3000).catch(() => {});
+  const locked = await ev('return JSON.stringify({ saveDisabled: ui.calSaveBtn.disabled, kicker: ui.calKicker.textContent, prompt: ui.calPrompt.textContent });').then(JSON.parse);
+  check('the check step locks Save and asks for the four moves again', locked.saveDisabled === true
+    && /Check 1 of 4/.test(locked.prompt) && /0 of 4 checked/.test(locked.kicker), JSON.stringify(locked));
+  const verified = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }));
+  check('the guided check passes on the sticks as calibrated', verified === 'done', verified);
   await page.until('!window.__ui.calSaveBtn.disabled', 3000).catch(() => {});
   const atConfirm = await ev(`
     return JSON.stringify({ saveDisabled: ui.calSaveBtn.disabled, skipHidden: ui.calSkipBtn.hidden, zeroHidden: ui.calZeroBtn.hidden, kicker: ui.calKicker.textContent });
@@ -797,8 +847,12 @@ async function mousePage(page) {
     JSON.stringify(head));
   check('named as the check rather than as the wizard', /Check sticks/.test(head.kicker), head.kicker);
   check('carrying the saved mapping, yaw still on axis 4', head.yaw === 4 && head.axes === 6, JSON.stringify(head));
-  check('Save is offered and the stick mode button is up; Reverse waits for a stick',
-    head.canSave === true && head.modeHidden === false && head.revHidden === true, JSON.stringify(head));
+  check('Save waits for the guided check, the stick mode button is up; Reverse waits for a stick',
+    head.canSave === false && head.modeHidden === false && head.revHidden === true, JSON.stringify(head));
+  const checkedHere = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }));
+  check('the guided check passes on the saved mapping', checkedHere === 'done', checkedHere);
 
   /* Move roll, which this radio has on axis 0. */
   await page.evaluate("window.__pad.axes[0] = 1; window.__pad.timestamp += 1;");
@@ -834,6 +888,14 @@ async function mousePage(page) {
   check('the draft records it', after.rev.roll === true && after.rev.pitch === false, JSON.stringify(after.rev));
   check('the button becomes the way back', after.label === 'Un-reverse roll', after.label);
   check('and the SAVED map is untouched until Save', after.savedRev === false);
+  await page.until('window.__ui.calCanSave === false', 3000).catch(() => {});
+  check('a channel reversed by hand is checked again before Save', await ev('return ui.calCanSave === false && input.calibrationView().verify.done.roll === false;'));
+  /* This radio's roll is taken to run the other way, which is why the
+   * pilot reversed it: pushed right, the stick reads where it read left. */
+  const rechecked = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }, ['roll']));
+  check('which it is, and Save comes back', rechecked === 'done', rechecked);
 
   /* And the other ticket: the drawn sticks on the wrong hands. */
   const modeBefore = await ev('return JSON.stringify({ mode: ui.settings.stickMode, left: ui.calStickLeft.cap.textContent });').then(JSON.parse);

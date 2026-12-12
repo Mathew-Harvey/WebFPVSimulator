@@ -187,6 +187,17 @@ class Rig {
     return false;
   }
 
+  /* Step until fn() is true, or give up; sim time again. */
+  until(fn, limitMs = 6000) {
+    for (let e = 0; e < limitMs; e += 16) {
+      this.step(16);
+      if (fn()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   waitPhase(phase, limitMs = 6000) {
     for (let e = 0; e < limitMs; e += 16) {
       this.step(16);
@@ -263,6 +274,96 @@ function driveWizard(rig, lay) {
   return true;
 }
 
+/*
+ * The check step's guided check (calVerify and CAL.VERIFY_DELTA in
+ * input.js), done as a pilot does it on the radio `lay` describes: each
+ * move as it is asked, on the stick that IS that channel on this radio, the
+ * way driveWizard makes it (throttle up and roll and yaw right at +full,
+ * pitch back at -full), then hands off, the throttle to `thrDown` (or where
+ * driveWizard returned it). `flip` names channels whose stick runs the
+ * other way on this radio. Returns true once Save unlocks, or a reason.
+ */
+function verifyAll(rig, lay, flip = []) {
+  const full = lay.full ?? 1;
+  const down = lay.thrDown ?? lay.thrReturn ?? lay.thrRest ?? -1;
+  const sign = (ch) => (flip.includes(ch) ? -1 : 1);
+  const push = {
+    throttle: [lay.thr, full], roll: [lay.roll, sign('roll') * full], pitch: [lay.pitch, -sign('pitch') * full], yaw: [lay.yaw, sign('yaw') * full],
+  };
+  const hands = () => {
+    for (const ch of ['roll', 'pitch', 'yaw']) {
+      rig.ax(lay[ch], 0);
+    }
+    rig.ax(lay.thr, down);
+  };
+  for (let k = 0; k < 16; k += 1) {
+    const v = rig.view();
+    if (!v || v.step !== 'confirm' || !v.verify) {
+      return `not on the check step: ${v && v.step}`;
+    }
+    hands();
+    if (v.verify.allDone) {
+      rig.step();
+      return rig.view().canSave === true ? true : 'checked, and Save still locked';
+    }
+    if (!rig.until(() => rig.view().verify.phase === 'ask', 3000)) {
+      return `never asked after ${v.verify.at}: ${rig.view().hint}`;
+    }
+    const at = rig.view().verify.at;
+    const [axis, value] = push[at];
+    rig.ax(axis, value);
+    if (!rig.until(() => rig.view().verify.phase === 'back', 3000)) {
+      return `${at} never checked: ${rig.view().hint}`;
+    }
+  }
+  return 'asked too many times';
+}
+
+/*
+ * The same check made AS MAPPED: each channel's axis moved to the end the
+ * draft reads as full that way, reversals included, and the rest to where
+ * the draft reads zero. For the cases that are about saving a draft as it
+ * stands (a standard layout, a reversal made on purpose), not about what a
+ * radio's sticks really are. Returns true once Save unlocks, or a reason.
+ */
+function verifyAsMapped(rig) {
+  const c = rig.im.calibration;
+  const zero = (ch) => {
+    const spec = c.draft[ch];
+    return ch === 'throttle' ? (c.draft.reverse[ch] ? spec.high : spec.low) : spec.center;
+  };
+  const full = (ch) => {
+    const spec = c.draft[ch];
+    const rev = c.draft.reverse && c.draft.reverse[ch];
+    if (ch === 'throttle') {
+      return rev ? spec.low : spec.high;
+    }
+    return rev ? spec.neg : spec.pos;
+  };
+  for (let k = 0; k < 16; k += 1) {
+    const v = rig.view();
+    if (!v || v.step !== 'confirm' || !v.verify) {
+      return `not on the check step: ${v && v.step}`;
+    }
+    for (const ch of ['roll', 'pitch', 'yaw', 'throttle']) {
+      rig.ax(c.draft[ch].axis, zero(ch));
+    }
+    if (v.verify.allDone) {
+      rig.step();
+      return rig.view().canSave === true ? true : 'checked, and Save still locked';
+    }
+    if (!rig.until(() => rig.view().verify.phase === 'ask', 3000)) {
+      return `never asked after ${v.verify.at}: ${rig.view().hint}`;
+    }
+    const at = rig.view().verify.at;
+    rig.ax(c.draft[at].axis, full(at));
+    if (!rig.until(() => rig.view().verify.phase === 'back', 3000)) {
+      return `${at} never checked: ${rig.view().hint}`;
+    }
+  }
+  return 'asked too many times';
+}
+
 /* ------------------------------------------------------------------------
  * 1. The step list: a four axis radio is never asked for a menu switch.
  *    bug-89b2c85c, "at step 7 of calibration i can't continue, i don't
@@ -303,7 +404,9 @@ section('the wizard on a radio the guess gets wrong');
     a3 && a3.lo === 0 && a3.hi === 0, JSON.stringify(a3));
   check('the claimed axes are marked', v.axes[0].mapped && v.axes[4].mapped && !v.axes[3].mapped);
   check('skip moves to the check step', rig.im.skipCalibrationSelect() && rig.view().step === 'confirm');
-  check('and the check step can save', rig.view().canSave === true);
+  check('where Save waits for the guided check', rig.view().canSave === false && rig.im.acceptCalibration() === false);
+  const checked = verifyAll(rig, lay);
+  check('the four checks pass on the sticks as calibrated, and then the check step can save', checked === true, String(checked));
   check('accept keeps the map', rig.im.acceptCalibration() === true);
   const m = rig.im.map;
   check('yaw was learned on axis 4, not the guess\'s axis 3', m.yaw.axis === 4);
@@ -364,12 +467,14 @@ section('the preview during identification');
 section('a gamepad throttle that springs back, and the pilot lets go');
 {
   const rig = new Rig(makePad([0, 0, 0, 0], 4, 'Xbox'));
-  const drove = driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: 0, thrReturn: 0,
-  });
+  };
+  const drove = driveWizard(rig, lay);
   check('the wizard completes', drove === true, String(drove));
   check('the check step is quiet, the spring was detected on its own',
     rig.view().canZeroThrottle === false);
+  check('the guided check passes', verifyAll(rig, lay) === true);
   rig.im.acceptCalibration();
   const t = rig.im.map.throttle;
   check('zero throttle is at rest, not at the bottom of the stick',
@@ -385,10 +490,12 @@ section('a gamepad throttle that springs back, and the pilot lets go');
 section('a radio throttle that parks at the bottom, which must not be touched');
 {
   const rig = new Rig(makePad([0, 0, -1, 0], 4, 'TX16S'));
-  const drove = driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  const drove = driveWizard(rig, lay);
   check('the wizard completes', drove === true, String(drove));
+  check('the guided check passes', verifyAll(rig, lay) === true);
   rig.im.acceptCalibration();
   const t = rig.im.map.throttle;
   check('the map is the plain one', t.low === -1 && t.high === 1 && !t.sprung, JSON.stringify(t));
@@ -422,6 +529,9 @@ section('a radio throttle that springs, and the pilot holds it down as told');
   check('and taken with the stick at rest', rig.im.zeroThrottleHere() === true);
   check('after which the check step reads 0 and stops offering',
     rig.view().channels.throttle === 0 && rig.view().canZeroThrottle === false);
+  check('the guided check passes', verifyAll(rig, {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrDown: 0,
+  }) === true);
   rig.im.acceptCalibration();
   const t = rig.im.map.throttle;
   check('the saved map has zero at rest and is marked sprung',
@@ -454,6 +564,9 @@ section('a radio throttle that springs, and the pilot never lets go until the ch
   rig.ax(2, 0); rig.step();
   check('the hand comes off: 50 percent, and the offer', rig.view().throttlePercent === 50 && rig.view().canZeroThrottle === true);
   check('which is taken', rig.im.zeroThrottleHere() === true && rig.view().throttlePercent === 0);
+  check('the guided check passes', verifyAll(rig, {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrDown: 0,
+  }) === true);
   rig.im.acceptCalibration();
   const t = rig.im.map.throttle;
   check('and saved with zero at rest', t.low === 0 && t.high === 1 && t.sprung === true, JSON.stringify(t));
@@ -464,10 +577,12 @@ section('a radio throttle that springs, and the pilot never lets go until the ch
    * the roll step. The bottom is the sweep's far end, which is what the
    * release check looks at, not `low`. */
   const rig = new Rig(makePad([0, 0, 0, 0], 4, 'Xbox, stick held down'));
-  const drove = driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: 0, thrReturn: 0, holdAfter: -1,
-  });
+  };
+  const drove = driveWizard(rig, lay);
   check('a detected spring, then the stick held at the bottom: the wizard still completes', drove === true, String(drove));
+  check('the guided check passes', verifyAll(rig, { ...lay, thrDown: -1 }) === true);
   rig.im.acceptCalibration();
   const t = rig.im.map.throttle;
   check('and the map is the gamepad\'s', t.low === 0 && t.high === 1 && t.sprung === true, JSON.stringify(t));
@@ -596,7 +711,7 @@ section('a radio throttle that springs, held down at the centre step and let go 
  *     one of six steps is a channel backwards for good, and until this
  *     there was no way to see it or change it.
  * ---------------------------------------------------------------------- */
-section('a backwards channel, and the reverse that fixes it');
+section('a backwards channel, and the check that fixes it');
 {
   /* A pilot who pushed the pitch stick FORWARD on the step that said to
    * pull it back. Everything else done correctly. */
@@ -617,10 +732,26 @@ section('a backwards channel, and the reverse that fixes it');
     rig.view().channels.pitch === 1, String(rig.view().channels.pitch));
   check('and the check step names the channel being moved', rig.view().moving === 'pitch', String(rig.view().moving));
   check('and offers to reverse it', rig.view().canReverse === true);
-  check('and says so in the hint', /press R to reverse pitch/.test(rig.view().hint), rig.view().hint);
-  check('reversing returns the channel it turned round', rig.im.reverseMovingChannel() === 'pitch');
-  check('the same stick now reads the other way', rig.view().channels.pitch === -1, String(rig.view().channels.pitch));
-  check('and the button offer becomes the way back', /Un-reverse|reversed/.test(rig.view().hint) || rig.view().reverse.pitch === true);
+  check('and Save waits for the guided check', rig.view().canSave === false && rig.im.acceptCalibration() === false);
+  rig.ax(1, 0); rig.step();
+  /* The guided check asks for pitch back again, and this time it is done
+   * as asked: the channel reads the wrong way and is turned round for the
+   * pilot, with no key to find. */
+  const lay = {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrDown: -1,
+  };
+  const checked = verifyAll(rig, lay);
+  check('the guided check completes', checked === true, String(checked));
+  check('having reversed pitch itself', rig.im.calibration.draft.reverse.pitch === true
+    && rig.im.calibration.draft.reverse.roll === false, JSON.stringify(rig.im.calibration.draft.reverse));
+  /* R still works on the check step, and a channel turned round by hand
+   * is checked again before Save. */
+  rig.ax(0, 1); rig.step();
+  check('R still reverses the stick being moved', rig.im.reverseMovingChannel() === 'roll');
+  rig.ax(0, 0); rig.step();
+  check('and roll is asked for again before Save', rig.view().canSave === false && rig.view().verify.done.roll === false);
+  check('which puts it back, on a radio whose roll was right all along', verifyAll(rig, lay) === true
+    && rig.im.calibration.draft.reverse.roll === false);
   rig.im.acceptCalibration();
   check('the saved map carries the reversal', rig.im.map.reverse.pitch === true
     && rig.im.map.reverse.roll === false, JSON.stringify(rig.im.map.reverse));
@@ -633,10 +764,12 @@ section('a backwards channel, and the reverse that fixes it');
   /* Every channel, including the throttle, whose reversal is the dangerous
    * one: a throttle mapped backwards is full power with the stick down. */
   const rig = new Rig(makePad([0, 0, -1, 0], 4, 'All four'));
-  const drove = driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  const drove = driveWizard(rig, lay);
   check('the wizard completes', drove === true, String(drove));
+  check('the guided check passes', verifyAll(rig, lay) === true);
   rig.im.acceptCalibration();
   check('nothing is reversed to begin with',
     Object.values(rig.im.map.reverse).every((v) => v === false), JSON.stringify(rig.im.map.reverse));
@@ -692,9 +825,11 @@ section('a backwards channel, and the reverse that fixes it');
 section('the check step, opened on its own against the saved map');
 {
   const rig = new Rig(makePad([0, 0, -1, 0], 4, 'Already calibrated'));
-  driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  driveWizard(rig, lay);
+  verifyAll(rig, lay);
   rig.im.acceptCalibration();
   const saved = JSON.stringify(rig.im.map);
   check('it opens', rig.im.startCalibrationCheck() === true);
@@ -713,6 +848,11 @@ section('the check step, opened on its own against the saved map');
   rig.im.startCalibrationCheck();
   rig.ax(3, 1); rig.step();
   rig.im.reverseMovingChannel();
+  rig.ax(3, 0); rig.step();
+  check('Save waits for the guided check here too', rig.im.acceptCalibration() === false);
+  /* The pilot reversed yaw because on their radio it runs the other way:
+   * pushed right, it reads where the old map read left. */
+  check('the check passes with yaw running the other way on this radio', verifyAll(rig, lay, ['yaw']) === true);
   check('and saving writes it back', rig.im.acceptCalibration() === true && rig.im.map.reverse.yaw === true);
   check('without disturbing the axis assignments', rig.im.map.yaw.axis === 3 && rig.im.map.roll.axis === 0);
 }
@@ -1146,10 +1286,12 @@ section('the restart switch');
 section('saving when storage refuses');
 {
   const rig = new Rig(makePad([0, 0, -1, 0], 4), memoryStorage({ throwOn: 'stick_map' }));
-  const drove = driveWizard(rig, {
+  const lay = {
     roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  const drove = driveWizard(rig, lay);
   check('the wizard completes', drove === true, String(drove));
+  check('the guided check passes', verifyAll(rig, lay) === true);
   check('accept still succeeds', rig.im.acceptCalibration() === true);
   check('but the result says the map did not stick', rig.im.calResult === 'saved-unstored');
   check('while the map stays calibrated for this session', rig.im.map.stored === true);
@@ -1746,6 +1888,7 @@ section('a standard gamepad flies its sticks in the pilot\'s mode, not the radio
     check('M moves the channels with the drawing: Mode 1 throttle on the right stick, pitch on the left',
       d.throttle.axis === 3 && d.pitch.axis === 1 && d.roll.axis === 2 && d.yaw.axis === 0, JSON.stringify(d));
     check('and a reversal the pilot made rides across', d.reverse.roll === true);
+    check('the guided check passes as mapped', verifyAsMapped(rig) === true);
     check('saving it makes it the pilot\'s own', im.acceptCalibration() && im.map.stored === true
       && im.map.throttle.axis === 3 && im.mapReport().map === 'calibrated');
     im.setStickMode(2);
@@ -2089,6 +2232,10 @@ section('Firefox on Linux calls an EdgeTX radio a gamepad: bug-c9423f3e, bug-9cc
       if (reverse) {
         maker.im.reverseChannel(reverse);
       }
+      const checked = verifyAsMapped(maker);
+      if (checked !== true) {
+        throw new Error(`set up: the guided check, ${checked}`);
+      }
       if (!maker.im.acceptCalibration()) {
         throw new Error('set up: Save refused the standard draft');
       }
@@ -2220,6 +2367,7 @@ section('a standard gamepad that rests like a radio');
     check('past four, still to a hundredth: a radio dressed as a gamepad', rig.im.padSummary().radioAsGamepad === true);
     check('and the flight map is left as it is: the verdict only offers the wizard', rig.im.mapReport().guess === 'standard');
     rig.im.startCalibrationCheck();
+    check('the guided check passes as mapped', verifyAsMapped(rig) === true);
     check('saving a mapping answers it', rig.im.acceptCalibration() && rig.im.padSummary().radioAsGamepad === false);
   }
   {
@@ -2967,9 +3115,11 @@ section('the check step picks a stick by hand: "let us pick which stick does wha
 {
   /* A radio whose wizard put roll and yaw on each other's axes. */
   const rig = new Rig(makePad([0, 0, -1, 0, 0], 4, 'Picked by hand'));
-  driveWizard(rig, {
+  const lay = {
     roll: 3, pitch: 1, yaw: 0, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  driveWizard(rig, lay);
+  verifyAll(rig, lay);
   rig.im.acceptCalibration();
   const saved = JSON.stringify(rig.im.map);
   rig.im.startCalibrationCheck();
@@ -3005,6 +3155,7 @@ section('the check step picks a stick by hand: "let us pick which stick does wha
   check('nothing is saved until Save', JSON.stringify(rig.im.map) === saved);
   check('pressing a channel twice stops listening', rig.im.listenForChannel('pitch') === true
     && rig.im.listenForChannel('pitch') === false && rig.view().listening === null);
+  check('the guided check passes as picked', verifyAsMapped(rig) === true);
   check('saving keeps the hand picked axes', rig.im.acceptCalibration() === true
     && rig.im.map.roll.axis === 0 && rig.im.map.yaw.axis === 3 && rig.im.map.throttle.axis === 2);
   /* The throttle on a stick that springs to the middle: zero at rest. */
@@ -3037,9 +3188,11 @@ section('a hand pick records the end of a push, not where it crossed the bar (BU
     }
   };
   const rig = new Rig(makePad([0, 0, -1, 0, 0], 4, 'Picked by hand, slowly'));
-  driveWizard(rig, {
+  const lay = {
     roll: 3, pitch: 1, yaw: 0, thr: 2, thrRest: -1, thrReturn: -1,
-  });
+  };
+  driveWizard(rig, lay);
+  verifyAll(rig, lay);
   rig.im.acceptCalibration();
   rig.im.startCalibrationCheck();
   rig.im.listenForChannel('roll');
@@ -3463,6 +3616,167 @@ section('a poll stamped before the last one runs no clock backwards: bug-e464f14
   stale(rig, 15);
   check('the thumb sticks are never handed a negative time', dts.length > 10 && dts.every((d) => d >= 0),
     String(Math.min(...dts)));
+}
+
+/* ------------------------------------------------------------------------
+ * The wizard made hard to get wrong. The owner, 2026-12-12: "Ensure stick
+ * calibration wizard is idiot proof", after bug-9e603d1c, "Las palancas
+ * se mueven de lado equivocado", a radio whose saved map had roll and
+ * pitch on each other's axes. Every case below is a mistake a pilot can
+ * make and the way out the wizard now gives them.
+ * ---------------------------------------------------------------------- */
+section('the guided check: roll and pitch identified on each other\'s sticks (bug-9e603d1c)');
+{
+  /* An AETR radio: roll on axis 0, pitch 1, throttle 2, yaw 3. On the roll
+   * step the pilot moves the pitch stick, and on the pitch step the roll
+   * stick, which is the report's saved map exactly. */
+  const rig = new Rig(makePad([0, 0, -1, 0], 4, 'NATIONS RADIOMASTER SIM'));
+  const asMade = {
+    roll: 1, pitch: 0, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
+  };
+  check('the wizard takes the wrong sticks, as it always has', driveWizard(rig, asMade) === true);
+  const d0 = rig.im.calibration.draft;
+  check('so the draft is the report\'s: roll on axis 1, pitch on axis 0', d0.roll.axis === 1 && d0.pitch.axis === 0);
+  check('and Save waits for the guided check', rig.view().canSave === false && rig.im.acceptCalibration() === false);
+  /* The check asks again, and this time the pilot does as the prompt says,
+   * on the radio's real sticks. */
+  const real = {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrDown: -1,
+  };
+  rig.until(() => rig.view().verify.phase === 'ask');
+  check('the check asks for the throttle first', rig.view().verify.at === 'throttle' && /Check 1 of 4/.test(rig.view().prompt), rig.view().prompt);
+  rig.ax(2, 1); rig.until(() => rig.view().verify.phase === 'back'); rig.ax(2, -1);
+  rig.until(() => rig.view().verify.phase === 'ask');
+  check('then roll, on the right stick', rig.view().verify.at === 'roll' && /right stick fully to the right/.test(rig.view().prompt), rig.view().prompt);
+  rig.ax(0, 1); rig.until(() => rig.view().verify.phase === 'back'); rig.ax(0, 0);
+  check('the stick pushed reads as pitch, which is said, and nothing is changed on one push',
+    /That moved pitch/.test(rig.view().hint) && rig.im.calibration.draft.roll.axis === 1, rig.view().hint);
+  rig.until(() => rig.view().verify.phase === 'ask');
+  rig.ax(0, 1); rig.until(() => rig.view().verify.phase === 'back'); rig.ax(0, 0);
+  const d1 = rig.im.calibration.draft;
+  check('the same stick again: it is roll now, and pitch has roll\'s old stick',
+    d1.roll.axis === 0 && d1.pitch.axis === 1 && /It is roll now/.test(rig.view().hint), `${JSON.stringify([d1.roll.axis, d1.pitch.axis])} ${rig.view().hint}`);
+  const checked = verifyAll(rig, real);
+  check('the rest of the check passes on the real sticks', checked === true, String(checked));
+  check('and Save keeps it', rig.im.acceptCalibration() === true);
+  const m = rig.im.map;
+  check('saved: roll on axis 0, pitch on axis 1, throttle and yaw untouched',
+    m.roll.axis === 0 && m.pitch.axis === 1 && m.throttle.axis === 2 && m.yaw.axis === 3, JSON.stringify(m));
+  rig.ax(0, 1); rig.step();
+  check('the right stick right is roll right', rig.im.channels.roll > 0.9 && Math.abs(rig.im.channels.pitch) < 0.05, JSON.stringify(rig.im.channels));
+  rig.ax(0, 0); rig.ax(1, -1); rig.step();
+  check('and pulled back is pitch back', rig.im.channels.pitch > 0.9 && Math.abs(rig.im.channels.roll) < 0.05, JSON.stringify(rig.im.channels));
+}
+{
+  /* A thumb that strays: one push of the wrong stick changes nothing. */
+  const rig = new Rig(makePad([0, 0, -1, 0], 4, 'A stray thumb'));
+  const lay = {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
+  };
+  driveWizard(rig, lay);
+  const before = JSON.stringify(rig.im.calibration.draft);
+  rig.until(() => rig.view().verify.phase === 'ask');
+  rig.ax(3, 1); rig.until(() => rig.view().verify.phase === 'back'); rig.ax(3, 0);
+  check('yaw nudged when throttle was asked: said, and the draft is as it was',
+    /That moved yaw/.test(rig.view().hint) && JSON.stringify(rig.im.calibration.draft) === before, rig.view().hint);
+  check('and the check then goes on as normal', verifyAll(rig, lay) === true
+    && JSON.stringify(rig.im.calibration.draft) === before);
+}
+
+section('the identify steps say which stick is already taken, and offer the stick mode');
+{
+  /* A Mode 1 pilot whose screen says Mode 2: on the pitch step, "pull the
+   * right stick back" is their throttle, already taken. */
+  const rig = new Rig(makePad([0, 0, -1, 0], 4, 'Mode 1 hands'));
+  rig.im.startCalibration();
+  rig.waitStep('sweep');
+  for (const i of [0, 1, 2, 3]) {
+    rig.ax(i, 1); rig.step(); rig.ax(i, -1); rig.step(); rig.ax(i, i === 2 ? -1 : 0); rig.step();
+  }
+  rig.waitStep('throttle');
+  check('the throttle step names the throttle\'s stick and the way to change it',
+    /left stick/.test(rig.view().prompt) && /press M/.test(rig.view().hint), `${rig.view().prompt} | ${rig.view().hint}`);
+  rig.ax(2, 1); rig.waitPhase('release'); rig.ax(2, -1); rig.waitStep('roll');
+  rig.ax(0, 1); rig.waitPhase('release'); rig.ax(0, 0); rig.waitStep('pitch');
+  rig.ax(2, 1); rig.run(200);
+  const v = rig.view();
+  check('the throttle pushed on the pitch step is named as taken', v.claimed === 'throttle' && /already throttle/.test(v.hint), v.hint);
+  check('with the stick mode as the way out', /press M to change the stick mode/.test(v.hint), v.hint);
+  check('and nothing is taken for pitch', rig.im.calibration.draft.pitch === null && v.phase === 'hold');
+  rig.ax(2, -1); rig.run(100);
+  rig.im.setStickMode(1);
+  check('in Mode 1 the pitch prompt is the left stick', /left stick fully back/.test(rig.view().prompt), rig.view().prompt);
+}
+
+section('a throttle pushed the wrong way no longer holds the wizard for ever');
+{
+  /* A gamepad: the throttle rests in the middle. Pushed DOWN on the step
+   * that said up, then held down as the release said. */
+  const rig = new Rig(makePad([0, 0, 0, 0], 4, 'Down for up'));
+  rig.im.startCalibration();
+  rig.waitStep('sweep');
+  for (const i of [0, 1, 2, 3]) {
+    rig.ax(i, 1); rig.step(); rig.ax(i, -1); rig.step(); rig.ax(i, 0); rig.step();
+  }
+  rig.waitStep('throttle');
+  rig.ax(2, -1);
+  check('the push down is taken', rig.waitPhase('release'));
+  rig.run(3000);
+  const v = rig.view();
+  check('held there, the throttle step is asked again', v.step === 'throttle' && v.phase === 'hold'
+    && rig.im.calibration.draft.throttle === null, JSON.stringify([v.step, v.phase]));
+  check('saying which way is up', /all the way UP/.test(v.hint), v.hint);
+  rig.run(1000);
+  check('and the same push, still held, is not taken again', rig.view().phase === 'hold'
+    && rig.im.calibration.draft.throttle === null, rig.view().phase);
+  rig.ax(2, 1);
+  check('pushed up, it is taken', rig.waitPhase('release'));
+  rig.ax(2, -1);
+  check('and the wizard goes on to roll', rig.waitStep('roll'), rig.view().step);
+  check('with full up as full', rig.im.calibration.draft.throttle.high === 1, JSON.stringify(rig.im.calibration.draft.throttle));
+}
+{
+  /* A radio throttle held up after it was taken is not a wrong push: its
+   * rest is the bottom, far from the top. */
+  const rig = new Rig(makePad([0, 0, -1, 0], 4, 'Slow reader'));
+  rig.im.startCalibration();
+  rig.waitStep('sweep');
+  for (const i of [0, 1, 2, 3]) {
+    rig.ax(i, 1); rig.step(); rig.ax(i, -1); rig.step(); rig.ax(i, i === 2 ? -1 : 0); rig.step();
+  }
+  rig.waitStep('throttle');
+  rig.ax(2, 1); rig.waitPhase('release');
+  rig.run(4000);
+  check('a radio throttle held at the top a while stays taken', rig.view().phase === 'release'
+    && rig.im.calibration.draft.throttle && rig.im.calibration.draft.throttle.high === 1);
+}
+
+section('the centre step names the axis that will not settle');
+{
+  const rig = new Rig(makePad([0, 0, -1, 0, 0, 0], 4, 'A dial left wobbling'));
+  rig.im.startCalibration();
+  for (let t = 0; t < 4000; t += 100) {
+    rig.ax(5, (t / 100) % 2 ? 0.3 : 0);
+    rig.run(100);
+  }
+  const v = rig.view();
+  check('still on the centre step', v.step === 'center');
+  check('and the hint names axis 5', /Axis 5 keeps moving/.test(v.hint), v.hint);
+}
+
+section('the check names a stick that no channel reads');
+{
+  const rig = new Rig(makePad([0, 0, -1, 0, 0, 0], 4, 'Six axes'));
+  const lay = {
+    roll: 0, pitch: 1, yaw: 3, thr: 2, thrRest: -1, thrReturn: -1,
+  };
+  driveWizard(rig, lay);
+  rig.until(() => rig.view().verify.phase === 'ask');
+  rig.ax(4, 1); rig.run(100);
+  check('axis 4 moved on the check step is named, with the way to give it a channel',
+    /axis 4, which no channel reads/.test(rig.view().hint), rig.view().hint);
+  rig.ax(4, 0); rig.step();
+  check('start again is offered', rig.view().canRestart === true);
 }
 
 console.log(failed ?`\n${failed} failed, ${passed} passed` : `\nall ${passed} passed`);

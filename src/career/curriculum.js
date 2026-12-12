@@ -2149,7 +2149,7 @@ export const CHAPTERS = [
           steps: [
             'East from the lawn to the north corner frame, then over the fence.',
             'West along the top of the woods and into the trees.',
-            'Out through the west gate. Then find two trees close together and fly between them.',
+            'Out through the west gate. Then fly between any two trees that stand side by side, under their branches.',
             'Do it a second time, between any two trees. Two separate passes.',
           ],
           sticks: [{ stick: 'roll', dir: 'both' }, { stick: 'yaw', dir: 'both' }, { stick: 'throttle', dir: 'hold' }],
@@ -2160,7 +2160,14 @@ export const CHAPTERS = [
             names: ['THE NORTH CORNER', 'OVER THE FENCE', 'THE TOP OF THE WOODS', 'INTO THE TREES', 'THE WEST GATE'], ordered: true,
             hint: 'Follow the marker, frame to frame.',
           },
-          { kind: 'close', text: 'Then, fly between two trees, two times', kinds: ['thread'], count: 2, hint: 'Level, without touching. Two separate passes.' },
+          /* Any two trunks up to 8 m apart, face to face, under their
+           * branches (src/career/trees.js): bug-3828b4de, and the owner's
+           * "Yes for more leniency for the trees" of 2026-12-12. A thread
+           * still counts too. */
+          {
+            kind: 'between', text: 'Then, fly between two trees, two times', count: 2, gap: 8, kinds: ['thread'],
+            hint: 'Any two trees side by side, under the branches. Two separate passes.',
+          },
         ],
         /* PROVISIONAL: about 160 m of frames, then the threads. */
         medals: { gold: 40000, silver: 75000 },

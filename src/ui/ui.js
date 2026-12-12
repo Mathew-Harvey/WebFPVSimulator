@@ -8124,10 +8124,15 @@ export class Ui {
      */
     this.calRevBtn = btn('name-dialog-btn', 'Reverse');
     this.calRevBtn.hidden = true;
-    /* Only on the check step, where the two drawn gimbals are captioned
-     * and a pilot can see that they are on the wrong hands. */
+    /* On every step since 2026-12-12 (the owner: "Ensure stick calibration
+     * wizard is idiot proof"): the steps name a stick by its side, and a
+     * pilot whose throttle is on the other hand has to be able to say so
+     * where the words are wrong, not only on the last step. */
     this.calModeBtn = btn('name-dialog-btn', 'Swap stick mode');
     this.calModeBtn.hidden = true;
+    /* From the top, for a pilot who knows a step went wrong. */
+    this.calRestartBtn = btn('name-dialog-btn', 'Start again');
+    this.calRestartBtn.hidden = true;
     this.calSaveBtn = btn('name-dialog-btn on', 'Save mapping');
     this.calSaveBtn.disabled = true;
     this.calCancelBtn.addEventListener('click', () => this.act('calibrate-cancel'));
@@ -8135,9 +8140,10 @@ export class Ui {
     this.calZeroBtn.addEventListener('click', () => this.act('calibrate-zero-throttle'));
     this.calRevBtn.addEventListener('click', () => this.act('calibrate-reverse'));
     this.calModeBtn.addEventListener('click', () => this.act('calibrate-stick-mode'));
+    this.calRestartBtn.addEventListener('click', () => this.act('calibrate-restart'));
     this.calSaveBtn.addEventListener('click', () => this.act('calibrate-save'));
     calBtns.append(
-      this.calCancelBtn, this.calSkipBtn, this.calZeroBtn,
+      this.calCancelBtn, this.calRestartBtn, this.calSkipBtn, this.calZeroBtn,
       this.calRevBtn, this.calModeBtn, this.calSaveBtn,
     );
     /*
@@ -23024,13 +23030,19 @@ export class Ui {
       if (this.calModeBtn) {
         this.calModeBtn.hidden = true;
       }
+      if (this.calRestartBtn) {
+        this.calRestartBtn.hidden = true;
+      }
       if (this.calAssign) {
         this.calAssign.hidden = true;
       }
       return;
     }
     const n = view.stepIndex + 1;
-    this.calKicker.textContent = `Step ${n} of ${view.stepCount}, ${view.title}`;
+    /* The guided check's count, while it is under way (calVerify). */
+    const vf = view.verify;
+    const checked = vf && !vf.allDone ? `, ${vf.order.filter((c) => vf.done[c]).length} of ${vf.order.length} checked` : '';
+    this.calKicker.textContent = `Step ${n} of ${view.stepCount}, ${view.title}${checked}`;
     this.calPrompt.textContent = view.prompt;
     this.calHint.textContent = view.hint;
     this.calCanSave = Boolean(view.canSave);
@@ -23073,8 +23085,12 @@ export class Ui {
       }
     }
     if (this.calModeBtn) {
-      this.calModeBtn.hidden = !this.calOnConfirm;
+      this.calModeBtn.hidden = false;
       Ui.text(this.calModeBtn, `Stick mode ${normaliseStickMode(this.settings.stickMode)}`);
+    }
+    this.calCanRestart = Boolean(view.canRestart);
+    if (this.calRestartBtn) {
+      this.calRestartBtn.hidden = !view.canRestart;
     }
     const ch = view.channels || { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
     placeSticks(this.calStickLeft, this.calStickRight, ch, this.settings.stickMode);
@@ -26452,8 +26468,9 @@ export class Ui {
       }
       /*
        * R REVERSES WHAT THEY ARE MOVING, and M puts the drawn sticks on the
-       * other hands. Both are only live on the check step, both are named
-       * in the hint under the prompt as it changes, and neither is bound to
+       * other hands. R is live on the check step and M on every step (the
+       * steps name sticks by side), both are named in the hint under the
+       * prompt as it changes, and neither is bound to
        * the pad: the pilot is holding a stick to aim these, so a stick
        * gesture would fight the aiming. See bug-b0d085f0 and bug-873a84ec.
        */
@@ -26464,7 +26481,7 @@ export class Ui {
         this.act('calibrate-reverse');
         return true;
       }
-      if (code === 'KeyM' && this.calOnConfirm) {
+      if (code === 'KeyM') {
         if (this.onUiSound) {
           this.onUiSound('adjust');
         }

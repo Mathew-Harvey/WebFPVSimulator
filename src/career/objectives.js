@@ -52,6 +52,7 @@
 import {
   DEG, angleDiff, attitude, crossesDisc, docToWorld, headingOf, inZone, v3, yawDir, zoneCentre,
 } from './geometry.js';
+import { crossedPair } from './trees.js';
 
 /* ---------------------------------------------------------------- *
  * Preparing a lesson: the document frame's numbers into world ones.
@@ -789,6 +790,45 @@ const JUDGES = {
   },
 
   /*
+   * between { count, gap, kinds, apartMs }: fly between two trees, `count`
+   * separate passes (./trees.js). A pass is the path crossing the line
+   * between two trunks no more than `gap` metres apart, under their
+   * branches; a paid close call of a kind in `kinds` (a thread) counts too,
+   * so nothing the old rule took is refused. Two passes closer than
+   * `apartMs` on the sim clock are one: a craft through a clump crosses
+   * two pairs in a frame. The trunks come from the shell's own solids
+   * (ctx.treePairs) the first frame they are asked for; a run with no
+   * shell to ask, the Node rig's, counts the close calls alone.
+   */
+  between: {
+    start: () => ({ n: 0, lastMs: -Infinity, nowMs: 0, pairs: null }),
+    frame(s, o, f, ctx) {
+      s.nowMs = f.simMs;
+      if (!s.done && !f.landed) {
+        if (!s.pairs) {
+          s.pairs = (ctx.treePairs && ctx.treePairs(o.gap ?? 8)) || new Float64Array(0);
+        }
+        if (f.prev && f.simMs - s.lastMs >= (o.apartMs ?? 1000) && crossedPair(f.prev, f.pos, s.pairs) >= 0) {
+          s.n += 1;
+          s.lastMs = f.simMs;
+          s.last = 'Between two trees';
+        }
+      }
+      s.progress = Math.min(1, s.n / (o.count ?? 1));
+      s.done = s.progress >= 1;
+    },
+    counter(s, o, e) {
+      if (!(o.kinds || []).includes(e.kind) || !(e.points > 0) || s.nowMs - s.lastMs < (o.apartMs ?? 1000)) {
+        return false;
+      }
+      s.n += 1;
+      s.lastMs = s.nowMs;
+      s.last = e.name || e.kind;
+      return true;
+    },
+  },
+
+  /*
    * combo { links, need }: one combo, banked clean (src/game/score.js): at
    * least `links` things in it, and with `need`, every kind named there in
    * it ('trick', 'gap', 'skim', 'thread', 'under'). A combo lost to a crash
@@ -886,6 +926,9 @@ export function createRun(lesson, world = {}) {
   };
   const ctx = {
     dtMs: 0, height: 0, elapsedMs: 0, gatesPerLap: world.gatesPerLap || 0, heightAt,
+    /* The map's trunk pairs within a gap, for the between judge: a
+     * function, so the pairs are read once the world is built. */
+    treePairs: typeof world.treePairs === 'function' ? world.treePairs : null,
   };
   let index = 0;
   /* When the objective under way became the one under way, on the run's

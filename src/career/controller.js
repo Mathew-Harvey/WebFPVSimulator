@@ -18,6 +18,7 @@
  *   shell.camera, shell.canvas                 to put markers on screen
  *   shell.scene()                              the world's scene
  *   shell.gatesPerLap(), shell.gapZones(), shell.groundAt(x, z)
+ *   shell.colliders()                          the world's solids, for trees
  *   shell.stickMode(), shell.uiScreen()
  *   shell.presence(values)                     Steam's rich presence
  *   shell.onResult(info)                       achievements and stats
@@ -62,6 +63,7 @@
 import * as THREE from 'three';
 import { chapterOf, lessonById } from './curriculum.js';
 import { createRun } from './objectives.js';
+import { treePairs, trunksOf } from './trees.js';
 import {
   clearKnown, decodeSave, encodeSave, lessonRecord, loadProgress, markKnown, mergeProgress,
   nextUp, recordRun, saveProgress, setLevel, titleOf,
@@ -473,6 +475,9 @@ export function createCareer(shell) {
       W: field ? field.width : 160,
       D: field ? field.depth : 160,
       gatesPerLap: shell.gatesPerLap(),
+      /* The trees a lesson is flown between, from the world's own solids
+       * (./trees.js), read when the objective first asks. */
+      treePairs: (gap) => treePairs(trunksOf(shell.colliders ? shell.colliders() : null), gap),
     });
     objectiveAt = -1;
     lastStatus = run.status();
@@ -960,6 +965,8 @@ export function createCareer(shell) {
       return;
     }
     const before = run.status();
+    /* status() hands out the live state, so the count is taken now. */
+    const passesBefore = before.current && before.current.kind === 'between' ? before.current.state.n : -1;
     const st = run.frame(f);
     const t = f.simMs;
     lastSimMs = t;
@@ -980,6 +987,12 @@ export function createCareer(shell) {
     if (st.current && st.current.kind === 'rings' && before.current && before.current.kind === 'rings'
       && st.current.state.index > before.current.state.index) {
       shell.sound('gate');
+    }
+    /* A pass between two trees seen in this frame (src/career/trees.js):
+     * stamped as the close call that counted is, below in counter. The
+     * objective's last pass clears it, and says Clear instead. */
+    if (passesBefore >= 0 && st.index === before.index && st.current && st.current.state.n > passesBefore) {
+      betweenStamp(st.current);
     }
     syncObjective(t);
     lastStatus = st;
@@ -1038,12 +1051,19 @@ export function createCareer(shell) {
       return;
     }
     const before = run.status();
-    if (run.counter(events) && before.current && before.current.kind === 'close') {
+    if (run.counter(events) && before.current && (before.current.kind === 'close' || before.current.kind === 'between')) {
       const st = run.status().current;
       const n = st && st.state ? st.state.n : 0;
       const of = before.current.objective.count;
       screens.stamp(of ? `${n} OF ${of}` : 'CLOSE', INKS.sakura, 52);
     }
+  }
+
+  /* The stamp for a pass between two trees, n of count. */
+  function betweenStamp(cur) {
+    const of = cur.objective.count;
+    screens.stamp(of ? `${cur.state.n} OF ${of}` : 'TREES', INKS.sakura, 52);
+    shell.sound('gate');
   }
 
   function crash() {

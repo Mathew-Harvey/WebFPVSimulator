@@ -1560,7 +1560,7 @@ export class CareerScreens {
     this.screen = 'flight';
     /* The counter's total and combo are shown for a lesson that is scored
      * by them: a score run, a combo, or close calls. */
-    document.body.classList.toggle('career-score', lesson.objectives.some((o) => o.kind === 'score' || o.kind === 'combo' || o.kind === 'close'));
+    document.body.classList.toggle('career-score', lesson.objectives.some((o) => o.kind === 'score' || o.kind === 'combo' || o.kind === 'close' || o.kind === 'between'));
     this.objKicker.textContent = `${lessonPlace(lesson)}  ${tr(lesson.title)}`;
     this.listKey = '';
     this.objSaid = null;

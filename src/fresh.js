@@ -130,6 +130,7 @@
     'src/career/titles.js',
     'src/career/tracks.js',
     'src/career/tree.js',
+    'src/career/trees.js',
     'src/career/visuals.js',
     'src/career/words.js',
     'src/fc/catalog-data.js',

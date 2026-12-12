@@ -145,6 +145,9 @@ const GLYPHS = {
     <path d="M36 10 L50 26 M50 10 L36 26" stroke="#f3ead4" stroke-width="5" stroke-linecap="round"/>
     <path d="M53 11 H60 L55.5 17 C61.5 17 61.5 26 54.5 25.5 L52.5 24.5" fill="none" stroke="#f3ead4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
+/* Between two trees (src/career/trees.js) is drawn as the close call it
+ * grew out of: a thread between two uprights. */
+GLYPHS.between = GLYPHS.close;
 
 /* The glyph for a lesson: its most telling objective. */
 export function lessonGlyph(lesson) {
@@ -152,7 +155,7 @@ export function lessonGlyph(lesson) {
     return svg(GLYPHS[lesson.glyph], `cr-glyph cr-glyph-${lesson.glyph}`);
   }
   const kinds = lesson.objectives.map((o) => o.kind);
-  const pick = ['combo', 'trick', 'segmented', 'attitude', 'gap', 'close', 'gates', 'orbit', 'rings', 'face', 'land', 'hold', 'score', 'speed', 'takeoff']
+  const pick = ['combo', 'trick', 'segmented', 'attitude', 'gap', 'close', 'between', 'gates', 'orbit', 'rings', 'face', 'land', 'hold', 'score', 'speed', 'takeoff']
     .find((k) => kinds.includes(k)) || 'takeoff';
   if (pick === 'segmented') {
     return svg(GLYPHS.trick, 'cr-glyph cr-glyph-trick');

@@ -404,7 +404,50 @@ const CAL = {
    */
   PICK_DWELL_MS: 400,
   PICK_SETTLE: 0.02,
+  /*
+   * THE CHECK STEP CHECKS (the owner, 2026-12-12: "Ensure stick calibration
+   * wizard is idiot proof", after bug-9e603d1c, "the sticks move on the
+   * wrong side"). Save used to be live from the check step's first frame,
+   * and the check was the pilot's eyes alone: a stick moved on the wrong
+   * named step was saved as it was mapped. Now the step asks for the four
+   * moves again, one at a time (VERIFY_ORDER), and Save waits for all four.
+   * A move counts when one channel is at VERIFY_DELTA with a VERIFY_GAP
+   * lead over every other, held VERIFY_HOLD_MS, and the next is asked once
+   * every channel is back under VERIFY_REST: the same clear lead discipline
+   * the identify steps and movingChannel use, a little firmer, because a
+   * second look is meant to be the sure one.
+   */
+  VERIFY_DELTA: 0.6,
+  VERIFY_GAP: 0.25,
+  VERIFY_HOLD_MS: 250,
+  VERIFY_REST: 0.25,
+  VERIFY_REST_MS: 150,
+  /*
+   * A THROTTLE PUSHED THE WRONG WAY used to hold the wizard for ever. On a
+   * throttle that rests mid travel (a gamepad's stick, a sprung radio), a
+   * push down is a big enough move to be taken, and it was taken with the
+   * bottom as full; then "put the throttle all the way back down" can only
+   * be answered at the end the wizard thinks is full, and the release never
+   * comes. Held there this long, on an axis whose rest is no further than
+   * THROTTLE_MID_SPAN from that end, it is a push the wrong way, and the
+   * step is asked again with a line saying which way is up.
+   */
+  THROTTLE_WRONG_MS: 2500,
+  THROTTLE_MID_SPAN: 1.2,
+  /* The centre step names the axis that will not hold still once it has
+   * failed to settle for this long: a switch or a dial nudged, or a thumb
+   * still on a stick. It used to say only "waiting". */
+  UNSTEADY_MS: 3000,
+  /* A stick already claimed by an earlier step, moved this far on a later
+   * one, is named: "that stick is already throttle". */
+  CLAIMED_DELTA: 0.45,
 };
+
+/* The check step's four moves, in the order the identify steps asked
+ * them, and the sign each reads when made as asked: throttle up, roll
+ * right, pitch back, yaw right are all positive through readGamepad, as
+ * the identify steps' preview draws them. */
+export const VERIFY_ORDER = ['throttle', 'roll', 'pitch', 'yaw'];
 
 const PAD_PICK = {
   WIGGLE: 0.34,
@@ -1146,6 +1189,33 @@ function releaseWaitsOn(c, axes) {
   return back ? -1 : own;
 }
 
+/* The check step's guided check, fresh: nothing checked yet, and waiting
+ * for the sticks to be at rest before the first ask. See CAL.VERIFY_DELTA. */
+function newVerify() {
+  return {
+    at: VERIFY_ORDER[0],
+    phase: 'back',
+    holdMs: 0,
+    cand: null,
+    done: { throttle: false, roll: false, pitch: false, yaw: false },
+    allDone: false,
+    note: '',
+    unmapped: -1,
+    miss: null,
+  };
+}
+
+/* A channel to be checked again: after a reverse by hand, a pick by hand,
+ * or a swap that gave it a different stick. */
+function unverify(v, ch) {
+  if (!v || !VERIFY_ORDER.includes(ch)) {
+    return;
+  }
+  v.done[ch] = false;
+  v.allDone = false;
+  v.at = VERIFY_ORDER.find((o) => !v.done[o]);
+}
+
 function expandRange(min, max, axes) {
   const n = Math.min(axes.length, min.length);
   for (let i = 0; i < n; i += 1) {
@@ -1447,11 +1517,24 @@ function calPrompt(c, mode) {
       yaw: 'Push the stick you want for yaw fully to the right.',
     }[c.listen.channel];
   }
+  const side = (ch) => stickSideOf(mode, ch);
+  if (c.step === 'confirm' && c.verify && !c.verify.allDone) {
+    const v = c.verify;
+    if (v.phase === 'back' || !v.at) {
+      return 'Sticks to the centre, and the throttle all the way down.';
+    }
+    const n = VERIFY_ORDER.indexOf(v.at) + 1;
+    return `Check ${n} of ${VERIFY_ORDER.length}: ` + {
+      throttle: `push the throttle (your ${side('throttle')} stick) all the way up and hold it.`,
+      roll: `hold the ${side('roll')} stick fully to the right.`,
+      pitch: `pull the ${side('pitch')} stick fully back, toward you.`,
+      yaw: `hold the ${side('yaw')} stick fully to the right.`,
+    }[v.at];
+  }
   if (c.step === 'confirm') {
     return `Move the sticks. Left is ${stickCaption(mode, 'left').toLowerCase()},`
       + ` right is ${stickCaption(mode, 'right').toLowerCase()}.`;
   }
-  const side = (ch) => stickSideOf(mode, ch);
   if (c.phase === 'release') {
     /* The stick that carries the throttle as well says to leave the throttle
      * down, because "come back to the centre" is an instruction to let go,
@@ -1470,7 +1553,7 @@ function calPrompt(c, mode) {
     }[c.step] || 'Return to rest.';
   }
   return {
-    throttle: 'Push the throttle all the way up and hold it.',
+    throttle: `Push the throttle (your ${side('throttle')} stick) all the way up and hold it.`,
     roll: `Hold the ${side('roll')} stick fully to the right.`,
     pitch: `Pull the ${side('pitch')} stick fully back, toward you.`,
     yaw: `Hold the ${side('yaw')} stick fully to the right.`,
@@ -1481,11 +1564,16 @@ function calPrompt(c, mode) {
   }[c.step] || '';
 }
 
-function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocked = null) {
+function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocked = null, mode = DEFAULT_STICK_MODE, claimed = null) {
   if (!gp) {
     return 'Radio disconnected. Plug it back in, joystick mode.';
   }
+  const side = (ch) => stickSideOf(mode, ch);
   if (c.step === 'center') {
+    if (c.unsteadyMs >= CAL.UNSTEADY_MS && c.noisy >= 0) {
+      return `Waiting until the reading is steady. Axis ${c.noisy} keeps moving: if it is a switch or`
+        + ' a dial, leave it where it is; if it is a stick, let go of it.';
+    }
     return 'Waiting until the reading is steady.';
   }
   if (c.step === 'sweep') {
@@ -1555,10 +1643,15 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
     return `Back to rest to continue: let the sticks come back to the centre (axis ${worst} is still off it).`;
   }
   if (c.step === 'confirm') {
+    const v = c.verify;
+    const note = v && v.note ? `${v.note} ` : '';
     /* A throttle reading this high with the sticks sitting where the pilot
      * left them is a quad that will fly itself. Say the number, because the
      * gimbal alone does not make it obvious, and name the way out. */
-    if (idleThrottle > CAL.THROTTLE_IDLE) {
+    /* Not while the guided check has the throttle pushed up on purpose:
+     * "reading 100 percent" is then the answer it asked for. */
+    const pushing = Boolean(v && !v.allDone) && idleThrottle >= CAL.VERIFY_DELTA;
+    if (idleThrottle > CAL.THROTTLE_IDLE && !pushing) {
       return `Throttle is reading ${Math.round(idleThrottle * 100)} percent right now.`
         + ' If that is where your throttle sits when you let go, press T or'
         + ' Throttle zero is here.';
@@ -1570,6 +1663,15 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
      * screen that shows them the problem, at the moment they are looking
      * at it. See movingChannel and reverseChannel.
      */
+    /* The guided check under way (calVerify): what it is doing, and a
+     * stick no channel reads, named. */
+    if (v && !v.allDone && !c.listen) {
+      if (v.unmapped >= 0) {
+        return `${note}That stick is axis ${v.unmapped}, which no channel reads. To give it one, press`
+          + ' that channel\'s button below and push the stick, or Start again.';
+      }
+      return `${note}Save mapping unlocks once all four are checked. A wrong stick or a wrong way is put right as you go.`;
+    }
     if (moving) {
       const rev = c.draft && c.draft.reverse && c.draft.reverse[moving];
       return `Moving ${moving}${rev ? ', reversed' : ''}.`
@@ -1581,7 +1683,7 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
       : (c.draft && c.draft.select
         ? 'Enter, Save mapping, or the switch you just assigned. Escape cancels.'
         : 'Enter or Save mapping keeps it. Escape cancels.');
-    return `Move one stick at a time and watch it. ${keep}`;
+    return `${note}${v && v.allDone ? 'All four check out. ' : ''}Move one stick at a time and watch it. ${keep}`;
   }
   if (c.step === 'select') {
     return 'This radio reports no buttons, so one channel can be the button.'
@@ -1607,6 +1709,28 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
         + ' If that is a switch or a dial, put it back.';
     }
     return 'One direction at a time. Diagonals are ignored.';
+  }
+  /* A stick an earlier step took, moved on this one. The throttle's is
+   * nearly always a pilot whose throttle is on the other hand from the
+   * stick mode this screen draws, so that is the way out it names. */
+  if (claimed) {
+    const want = {
+      roll: `the ${side('roll')} stick, to the right`,
+      pitch: `the ${side('pitch')} stick, pulled back`,
+      yaw: `the ${side('yaw')} stick, to the right`,
+    }[c.step] || 'another stick';
+    const name = c.step[0].toUpperCase() + c.step.slice(1);
+    return `That stick is already ${claimed}. ${name} is ${want}.`
+      + (claimed === 'throttle'
+        ? ` If your throttle is on your ${side('throttle') === 'left' ? 'right' : 'left'} stick, press M to change the stick mode.`
+        : ' If an earlier step took the wrong stick, Start again.');
+  }
+  if (c.step === 'throttle' && c.wrongThrottle) {
+    return 'Asked again: push the throttle all the way UP, away from you, and hold it. Then all the way down.';
+  }
+  if (c.step === 'throttle') {
+    return `Stick mode ${mode} puts the throttle on the ${side('throttle')} stick.`
+      + ' If yours is on the other side, press M to change the stick mode.';
   }
   return 'Hold it there. Diagonals are ignored.';
 }
@@ -4021,6 +4145,8 @@ export class InputManager {
       c.draft.reverse = cloneReverse(null);
     }
     c.draft.reverse[channel] = !c.draft.reverse[channel];
+    /* Turned round by hand, so it is checked again before Save. */
+    unverify(c.verify, channel);
     return true;
   }
 
@@ -4136,6 +4262,163 @@ export class InputManager {
     c.fromGuess = false;
     c.listen = null;
     c.picked = { channel: ch, axis: best };
+    /* Both channels this pick touched are checked again before Save. */
+    unverify(c.verify, ch);
+    if (other) {
+      unverify(c.verify, other);
+    }
+  }
+
+  /*
+   * ONE POLL OF THE GUIDED CHECK, the check step's four moves asked again
+   * (CAL.VERIFY_DELTA has the why).
+   *
+   * Each ask is answered by whichever channel the draft says moved:
+   *   - the channel asked for, the way asked: checked.
+   *   - the channel asked for, the other way: it is reversed, and checked.
+   *     The pilot was asked for right and pushed what they call right.
+   *   - another channel: the stick under the pilot's thumb is the one they
+   *     call this channel, so it becomes this channel, measured from this
+   *     push, and the channel that had it takes this one's old stick and is
+   *     asked for again. That is the wrong stick on a named step, the one
+   *     mistake the identify steps could not see (bug-9e603d1c's roll and
+   *     pitch on each other's axes), put right by the pilot's second answer.
+   * A stick the draft does not read at all is named in the hint, with the
+   * way to give it a channel.
+   */
+  calVerify(c, gp, axes, dtMs) {
+    if (!c.verify) {
+      c.verify = newVerify();
+    }
+    const v = c.verify;
+    if (v.allDone) {
+      return;
+    }
+    const ch = this.readGamepad(gp, c.draft);
+    let best = null;
+    let bestMag = 0;
+    let secondMag = 0;
+    for (const name of VERIFY_ORDER) {
+      const mag = Math.abs(ch[name] || 0);
+      if (mag > bestMag) {
+        secondMag = bestMag;
+        bestMag = mag;
+        best = name;
+      } else if (mag > secondMag) {
+        secondMag = mag;
+      }
+    }
+    if (v.phase === 'back') {
+      v.holdMs = bestMag < CAL.VERIFY_REST ? v.holdMs + dtMs : 0;
+      if (v.holdMs >= CAL.VERIFY_REST_MS) {
+        v.phase = 'ask';
+        v.holdMs = 0;
+        v.cand = null;
+      }
+      return;
+    }
+    if (bestMag < CAL.VERIFY_DELTA || bestMag - secondMag < CAL.VERIFY_GAP) {
+      v.holdMs = 0;
+      v.cand = null;
+      /* Nothing the draft reads is moving: is a stick it does not read? */
+      v.unmapped = -1;
+      if (c.rest) {
+        const pick = pickUnusedAxis(axes, c.rest, usedAxes(c.draft));
+        if (pick.best >= 0 && pick.bestAbs >= CAL.IDENT_DELTA && bestMag < CAL.VERIFY_REST) {
+          v.unmapped = pick.best;
+        }
+      }
+      return;
+    }
+    v.unmapped = -1;
+    if (v.cand !== best) {
+      v.cand = best;
+      v.holdMs = 0;
+    }
+    v.holdMs += dtMs;
+    if (v.holdMs < CAL.VERIFY_HOLD_MS) {
+      return;
+    }
+    const asked = v.at;
+    const name = (n) => n[0].toUpperCase() + n.slice(1);
+    if (best === asked) {
+      v.miss = null;
+      if (asked !== 'throttle' && ch[asked] < 0) {
+        if (!c.draft.reverse) {
+          c.draft.reverse = cloneReverse(null);
+        }
+        c.draft.reverse[asked] = !c.draft.reverse[asked];
+        v.note = `${name(asked)} moved the wrong way, so it is reversed now.`;
+      } else {
+        v.note = '';
+      }
+      v.done[asked] = true;
+    } else if (v.miss && v.miss.asked === asked && v.miss.got === best) {
+      /* The same stick, twice, for the same ask: that stick is this
+       * channel to this pilot. Once could be a stray thumb. */
+      this.verifyTake(c, asked, best, axes);
+      v.note = `That stick was set as ${best}. It is ${asked} now, and ${best} is asked for again.`;
+      v.done[asked] = true;
+      v.done[best] = false;
+      v.miss = null;
+    } else {
+      v.miss = { asked, got: best };
+      v.note = `That moved ${best}. If that stick is your ${asked}, do it once more and it will be.`;
+      v.phase = 'back';
+      v.holdMs = 0;
+      v.cand = null;
+      return;
+    }
+    v.phase = 'back';
+    v.holdMs = 0;
+    v.cand = null;
+    v.at = VERIFY_ORDER.find((o) => !v.done[o]) || null;
+    v.allDone = !v.at;
+  }
+
+  /*
+   * The stick that `other` reads becomes `asked`, measured from the push the
+   * pilot is holding now, which was made as `asked` is asked for, so its
+   * direction is right with no reverse. `other` takes `asked`'s old stick,
+   * as the hand pick swaps (calListen, reshapeSpec), so no two channels
+   * ever read one axis. Rest is the wizard's own centre step's, or on the
+   * check opened alone, the axes when it opened.
+   */
+  verifyTake(c, asked, other, axes) {
+    const moved = c.draft[other];
+    const axis = moved.axis;
+    const old = c.draft[asked];
+    const oldAxis = old && Number.isInteger(old.axis) ? old.axis : -1;
+    const rest = c.rest && axis < c.rest.length ? c.rest[axis] : 0;
+    const live = axes[axis];
+    const hi = Math.max(c.max && axis < c.max.length ? c.max[axis] : live, live);
+    const lo = Math.min(c.min && axis < c.min.length ? c.min[axis] : live, live);
+    let spec;
+    if (asked === 'throttle') {
+      const end = live >= rest ? hi : lo;
+      spec = { axis, low: rest, high: end };
+      if (Math.abs(end - rest) < 1.5) {
+        spec.sprung = true;
+      }
+    } else {
+      const toward = live >= rest;
+      const pos = toward ? hi : lo;
+      const far = toward ? lo : hi;
+      /* The other side's reach as seen, or the mirror of this side's when
+       * this check has not seen that side yet. */
+      const neg = Math.abs(far - rest) >= 0.5 ? far : rest - (pos - rest);
+      spec = { axis, center: rest, pos, neg };
+    }
+    c.draft[other] = oldAxis >= 0 ? reshapeSpec(other, old, oldAxis) : null;
+    c.draft[asked] = spec;
+    if (!c.draft.reverse) {
+      c.draft.reverse = cloneReverse(null);
+    }
+    c.draft.reverse[asked] = false;
+    if (c.draft.select && c.draft.select.axis === axis) {
+      c.draft.select = null;
+    }
+    c.fromGuess = false;
   }
 
   /* Reverse whichever channel the pilot is moving, and say which it was so
@@ -4223,6 +4506,13 @@ export class InputManager {
       return false;
     }
     if (!c.draft.roll || !c.draft.pitch || !c.draft.yaw || !c.draft.throttle) {
+      return false;
+    }
+    /* Not until the guided check has seen all four (calVerify). Enter, the
+     * button, a pad's A and the no-button radio's hold gesture all come
+     * here, and the hold gesture could fire on the check step's first
+     * frame while the pilot was only holding a stick to look at it. */
+    if (!c.verify || !c.verify.allDone) {
       return false;
     }
     /* select rides along in the draft and cloneMap keeps it. A radio with
@@ -4514,7 +4804,26 @@ export class InputManager {
     /* Only ever asked on the check step: everywhere else the gimbals are
      * showing the wizard's own preview and "which one is moving" is a
      * question the step itself is already answering. */
+    const verify = c.step === 'confirm' && !c.listen ? (c.verify || newVerify()) : null;
     const moving = c.step === 'confirm' ? movingChannel(channels) : null;
+    /* On an identify step, a stick an earlier step claimed, moved further
+     * than anything unclaimed: named, because "hold it there" said nothing
+     * to the pilot moving the wrong stick. */
+    let claimed = null;
+    if (gp && c.rest && c.phase === 'hold' && IDENT_CHANNELS.includes(c.step)) {
+      const live = snapshotAxes(gp);
+      const free = pickUnusedAxis(live, c.rest, usedAxes(c.draft));
+      for (const owner of IDENT_CHANNELS) {
+        const spec = c.draft[owner];
+        if (owner === c.step || !spec || !Number.isInteger(spec.axis) || spec.axis >= live.length) {
+          continue;
+        }
+        const d = Math.abs(live[spec.axis] - c.rest[spec.axis]);
+        if (d >= CAL.CLAIMED_DELTA && d > free.bestAbs + CAL.IDENT_GAP && (!claimed || d > claimed.d)) {
+          claimed = { channel: owner, d };
+        }
+      }
+    }
     return {
       step: c.step,
       phase: c.phase,
@@ -4526,7 +4835,20 @@ export class InputManager {
       waiting: Boolean(c.waiting) || !gp,
       travelled,
       need,
-      canSave: c.step === 'confirm',
+      /* Only once the guided check has seen all four. See calVerify. */
+      canSave: c.step === 'confirm' && Boolean(verify && verify.allDone) && !c.listen,
+      /* The guided check, for the screen's list of four. */
+      verify: verify ? {
+        order: VERIFY_ORDER.slice(),
+        done: { ...verify.done },
+        at: verify.at,
+        phase: verify.phase,
+        allDone: verify.allDone,
+      } : null,
+      /* A stick an earlier step claimed, being moved on this one. */
+      claimed: claimed ? claimed.channel : null,
+      /* Start again is offered once there is something to start again. */
+      canRestart: c.step !== 'center' || Boolean(c.checkOnly),
       /* Only the menu switch is ever skippable, and only because the hold
        * gesture covers the radio that is asked for one. See
        * skipCalibrationSelect. */
@@ -4556,7 +4878,7 @@ export class InputManager {
       checkOnly: Boolean(c.checkOnly),
       title: calTitle(c),
       prompt: calPrompt(c, this.stickMode),
-      hint: calHint(c, travelled, need, gp, c.step === 'confirm' ? channels.throttle : 0, moving, blocked),
+      hint: calHint(c, travelled, need, gp, c.step === 'confirm' ? channels.throttle : 0, moving, blocked, this.stickMode, claimed ? claimed.channel : null),
     };
   }
 
@@ -4573,6 +4895,10 @@ export class InputManager {
     }
     if (c.step === 'confirm' && c.listen) {
       this.calListen(c, axes, dtMs);
+      return;
+    }
+    if (c.step === 'confirm') {
+      this.calVerify(c, gp, axes, dtMs);
       return;
     }
     if (c.step === 'center') {
@@ -4593,12 +4919,26 @@ export class InputManager {
   }
 
   calCenter(c, axes, dtMs) {
+    /* How long this step has gone without settling, and the axis that last
+     * broke the hold, for the hint (CAL.UNSTEADY_MS). */
+    c.unsteadyMs = (c.unsteadyMs || 0) + dtMs;
     if (!c.restGuess || c.restGuess.length !== axes.length) {
       c.restGuess = axes.slice();
       c.holdMs = 0;
+      c.noisy = -1;
       return;
     }
     if (maxAbsDelta(axes, c.restGuess) > CAL.REST_NOISE) {
+      let worst = -1;
+      let worstD = 0;
+      for (let i = 0; i < axes.length; i += 1) {
+        const d = Math.abs(axes[i] - c.restGuess[i]);
+        if (d > worstD) {
+          worstD = d;
+          worst = i;
+        }
+      }
+      c.noisy = worst;
       c.restGuess = axes.slice();
       c.holdMs = 0;
       return;
@@ -4643,7 +4983,9 @@ export class InputManager {
       const pick = pickUnusedAxis(axes, c.rest, usedAxes(c.draft));
       const bar = pick.best < 0 ? CAL.IDENT_DELTA : identBar(c, pick.best, axes[pick.best]);
       const unique = pick.bestAbs - pick.secondAbs >= CAL.IDENT_GAP * (bar / CAL.IDENT_DELTA);
-      if (pick.best < 0 || pick.bestAbs < bar || !unique) {
+      const refused = channel === 'throttle' && c.wrongPush && pick.best === c.wrongPush.axis
+        && Math.sign(axes[pick.best] - c.rest[pick.best]) === c.wrongPush.side;
+      if (pick.best < 0 || pick.bestAbs < bar || !unique || refused) {
         c.holdMs = 0;
         return;
       }
@@ -4655,6 +4997,9 @@ export class InputManager {
       const rest = c.rest[pick.best];
       if (channel === 'throttle') {
         c.draft.throttle = throttleSpec(pick.best, rest, sample, c.min, c.max);
+        c.wrongThrottle = false;
+        c.wrongPush = null;
+        c.wrongMs = 0;
       } else {
         c.draft[channel] = channelSpec(pick.best, rest, sample, c.min, c.max);
       }
@@ -4663,6 +5008,27 @@ export class InputManager {
       return;
     }
     const spec = c.draft[channel];
+    /* A throttle held at the end the wizard took for full, on an axis that
+     * rests mid travel, for CAL.THROTTLE_WRONG_MS: pushed the wrong way,
+     * and "all the way back down" can never be answered. Asked again. */
+    if (channel === 'throttle' && spec && c.rest && spec.axis < axes.length
+      && Math.abs(spec.high - c.rest[spec.axis]) <= CAL.THROTTLE_MID_SPAN
+      && Math.abs(axes[spec.axis] - spec.high) <= CAL.NEAR_REST) {
+      c.wrongMs = (c.wrongMs || 0) + dtMs;
+      if (c.wrongMs >= CAL.THROTTLE_WRONG_MS) {
+        /* That push, which way it went, is refused from now on: the
+         * pilot holding it there is the pilot for whom it is down. */
+        c.wrongPush = { axis: spec.axis, side: Math.sign(spec.high - c.rest[spec.axis]) };
+        c.draft.throttle = null;
+        c.phase = 'hold';
+        c.holdMs = 0;
+        c.wrongMs = 0;
+        c.wrongThrottle = true;
+        return;
+      }
+    } else {
+      c.wrongMs = 0;
+    }
     if (releaseWaitsOn(c, axes) >= 0) {
       c.holdMs = 0;
       return;
@@ -5150,6 +5516,8 @@ export class InputManager {
       const draft = cloneMap(standardGuessMap(m));
       draft.reverse = cloneReverse(c.draft.reverse);
       c.draft = draft;
+      /* Every channel is on another stick now: checked again from the top. */
+      c.verify = newVerify();
     }
     return m;
   }

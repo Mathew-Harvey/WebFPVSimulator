@@ -11591,6 +11591,11 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (action === 'calibrate-cancel') {
       input.cancelCalibration();
       ui.show(calReturn);
+    } else if (action === 'calibrate-restart') {
+      /* Start again: the whole wizard from Centre, from the check opened on
+       * its own too, because a pilot who wants to start again wants the
+       * steps that make a mapping. The saved map keeps flying until Save. */
+      input.startCalibration();
     } else if (action === 'calibrate-reverse') {
       /* No notice, for the reason on calibrate-zero-throttle below: the
        * calibrate branch of the frame loop blanks the banner every frame.
@@ -18682,6 +18687,9 @@ export async function boot({ loading, bootStart, mapId }) {
     gatesPerLap: () => (race && race.gates ? race.gates.length : 0),
     gapZones: careerGapZones,
     groundAt: (x, z) => (view && view.height ? view.height(x, z, 1, 1) : 0),
+    /* The world's solids, which the career reads its trees from
+     * (src/career/trees.js): Tree Line's between two trees. */
+    colliders: () => (view && view.colliders) || null,
     stickMode: () => ui.settings.stickMode,
     /* No radio or pad chosen: the briefing names the keys. */
     flyingOnKeys: () => !input.firstGamepad(),

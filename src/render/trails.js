@@ -167,6 +167,17 @@ export function buildTrails() {
     }
     let want = 0;
     for (const p of field.pilots.values()) want += p.n;
+    /* Nothing kept is nothing to draw, and the arrays are only made for
+     * something to draw: grow(0) makes none. A pilot alone in a room, or a
+     * room whose pilots are all in the menus, opens the overview over a
+     * field with no sample in it, and this read aA.array of the arrays
+     * never made, on every frame it was up (bug-3da9be53, 2026-12-11:
+     * the frame fault banner and the flight stopped). */
+    if (!want) {
+      geo.instanceCount = 0;
+      mesh.visible = false;
+      return 0;
+    }
     grow(want);
     const A = aA.array;
     const B = aB.array;

@@ -75,7 +75,7 @@
  * purpose is a failed load. Nothing here times anything: other browser
  * checks share the machine, so every wait polls for its outcome.
  *
- * Usage: node scripts/rooms-check.js [--only=pair,shelf,bots,dfpop,votepad,deploy,flow,pilots]
+ * Usage: node scripts/rooms-check.js [--only=alone,pair,shelf,bots,dfpop,votepad,deploy,flow,pilots]
  *
  * This file is part of WebFPVSimulator.
  *
@@ -1374,7 +1374,95 @@ async function scenePilots() {
   }
 }
 
+/*
+ * A pilot alone in their room opens the overview from the room's page
+ * (bug-3da9be53, 2026-12-11). The room's field had kept no trail sample,
+ * nobody else having flown in it, so the trails asked for room for none,
+ * were never given arrays, and read one anyway: "null is not an object
+ * (evaluating 'aA.array')" from src/render/trails.js on every frame the
+ * overview was up, the frame fault banner over the field, the flight
+ * stopped. The same happens in a full room whose pilots are all in the
+ * menus, which is a field with nothing kept too.
+ */
+async function sceneAlone() {
+  console.log('\nalone: the overview over a field nobody has flown');
+  const page = await open('Lone Pilot');
+  try {
+    /* The trails themselves, before the shell: a field with nothing kept,
+     * and one whose only pilot was seen at a cut and so has no sample,
+     * each drawn at every trail length there is. */
+    const direct = await page.evaluate(`(async () => {
+      const { buildTrails, TRAIL_LENGTHS } = await import('/src/render/trails.js');
+      const { FieldWatch } = await import('/src/net/fieldwatch.js');
+      const out = [];
+      for (const cut of [false, true]) {
+        const field = new FieldWatch();
+        if (cut) field.note(7, 1, 2, 3, true, 1000);
+        const trails = buildTrails();
+        for (const len of TRAIL_LENGTHS) {
+          try {
+            const k = trails.update(field, 2000, len.ms, () => 0xffcc88, () => 1, () => 0);
+            out.push({ cut, len: len.key, kept: [...field.pilots.values()].map((p) => p.n), k, visible: trails.mesh.visible });
+          } catch (e) {
+            out.push({ cut, len: len.key, error: String(e && e.message) });
+          }
+        }
+        trails.dispose();
+      }
+      /* And the control: a pilot flown five metres is drawn, and the same
+       * trails over an empty field afterwards draw nothing again. */
+      const flown = new FieldWatch();
+      flown.note(7, 0, 1, 0, false, 1000);
+      flown.note(7, 5, 1, 0, false, 1200);
+      const trails = buildTrails();
+      const drawn = TRAIL_LENGTHS.filter((len) => len.ms).map((len) => trails.update(flown, 1300, len.ms, () => 0xffcc88, () => 1, () => 0));
+      const after = trails.update(new FieldWatch(), 1300, 20000, () => 0xffcc88, () => 1, () => 0);
+      const control = { drawn, after, visible: trails.mesh.visible };
+      trails.dispose();
+      return { out, control };
+    })()`);
+    check('the trails draw nothing, and do not throw, over a field with nothing kept',
+      direct.out.length === 8 && direct.out.every((r) => !r.error && r.k === 0 && r.visible === false), JSON.stringify(direct.out.filter((r) => r.error || r.k || r.visible)));
+    check('and a pilot flown is drawn at every length, and nothing once the field is empty again',
+      direct.control.drawn.length === 3 && direct.control.drawn.every((k) => k >= 1) && direct.control.after === 0 && direct.control.visible === false,
+      JSON.stringify(direct.control));
+
+    await hostFromPicker(page);
+    await sheetIs(page, 'host');
+    await pressKey(page, 'open');
+    check('the room opens with this pilot alone in it', await pass(page.until(`${T} && window.__together().inRoom && window.__together().pilots === 1`, 20000)),
+      JSON.stringify(await state(page)));
+    await flying(page);
+    await roomPage(page);
+    check('the room\'s page offers the overview', await page.evaluate('Boolean(document.querySelector(\'#tg [data-k="overview"]\'))'));
+    await pressKey(page, 'overview');
+    check('it opens', await pass(page.until(`${T} && window.__together().overviewing === true`, 8000)));
+    const up = await pass(page.until("window.__watch().phase === 'riding' && window.__watch().overview.on", 15000));
+    /* The trails run on every frame of it: give it a second of them. */
+    const cam0 = (await page.evaluate('window.__watch()')).cam;
+    await wait(1000);
+    const ov = await page.evaluate('window.__watch()');
+    const fault = await page.evaluate('window.__frameFault ? window.__frameFault.message : ""');
+    check('the camera is up over the field and nothing kept is drawn', up && ov.overview.steps === 0 && ov.cam[1] > ov.craft[1] + 3,
+      JSON.stringify({ cam: ov.cam, craft: ov.craft, overview: ov.overview }));
+    check('and no frame fault while it is up', fault === '', fault);
+    /* Frames still run: a held pan key moves the camera. */
+    await holdUntil(page, 'KeyD', `(() => { const c = window.__watch().cam; const a = ${JSON.stringify(cam0)}; return Math.hypot(c[0] - a[0], c[2] - a[2]) > 0.5; })()`, 4000);
+    const moved = await page.evaluate('window.__watch().cam');
+    check('the overview still answers its keys', dist(moved, cam0) > 0.5, JSON.stringify({ cam0, moved }));
+    const home = await holdUntil(page, 'Escape', `${T} && window.__together().overviewing === false`);
+    check('Esc flies home and the flight carries on', home && await pass(flying(page, 15000)) && !(await page.evaluate('window.__watch()')).overview.on);
+    endChecks(page);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  alone: ${e.stack || e.message}`);
+  } finally {
+    await close(page);
+  }
+}
+
 try {
+  if (wanted('alone')) { await freshBoard(); await sceneAlone(); }
   if (wanted('pair')) { await freshBoard(); await scenePair(); }
   if (wanted('shelf')) { await freshBoard(); await sceneShelf(); }
   if (wanted('bots')) { await freshBoard(); await sceneBots(); }

@@ -78866,3 +78866,8 @@ The owner, 2026-12-10 10:38Z: "ok we need to prepare the steam main release, wit
 - No code changed, so no lint was run and nothing went to main. The one check run was the live probe above, a direct fetch of a served map through a real browser.
 - The Steam game was not attached: its rule is for a bug the run reproduces, and none was.
 - Not run: `npm run verify`, `node scripts/shots.js`, because nothing changed. Not flown by a person.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:15:06Z): 17 open, the 17 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:15:19Z to 00:15:24Z: 17 updates, 17 answered 200, every one `wontfix`, none `fixed` because nothing was fixed. bug-a24dafaf says its load failure was a dropped fetch the page recovered from and the live site serves the map whole; bug-c91a165d passes the reversed pitch on the touch sticks to the owner as a feature ask and points at Settings, Pilot, 3D mode; bug-17a1f082 points at the same 3D row; the other feel notes and tunes say kept, no code defect. Afterwards the board lists 0 open and 0 in progress.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

@@ -34,6 +34,11 @@
  *            who is only out of the round, in it or in the pit, a line
  *            that says why, and POP! still up and gone for a real pop
  *            (bug-85f93166)
+ *   dfhost   the host starts a round from the pause, once from the menu
+ *            row and once with G, after the board has heard it is away,
+ *            and is in the round and back in the air (bug-6df5b5a2)
+ *   dfempty  a round ends with nobody on this page's table, and its
+ *            results say ROUND OVER instead of stopping the flight
  *   votepad  the host moves the room while the page flies on a pad, which
  *            the question tells "Pause, then Room, to follow": the pause
  *            menu comes up with nothing of the room's over it, its Room
@@ -75,7 +80,7 @@
  * purpose is a failed load. Nothing here times anything: other browser
  * checks share the machine, so every wait polls for its outcome.
  *
- * Usage: node scripts/rooms-check.js [--only=alone,pair,shelf,bots,dfpop,votepad,deploy,flow,pilots]
+ * Usage: node scripts/rooms-check.js [--only=dfhost,dfempty,alone,pair,shelf,bots,dfpop,votepad,deploy,flow,pilots]
  *
  * This file is part of WebFPVSimulator.
  *
@@ -1461,7 +1466,166 @@ async function sceneAlone() {
   }
 }
 
+/*
+ * THE HOST'S START HAS THE HOST IN IT. bug-6df5b5a2 and bug-f1dccded,
+ * "dogfight starts without you" (a GX12 on Brave, the room's host, on
+ * Bardwell and on the cedars): the first round, started in the air, was
+ * fine; the second, started from the pause menu's Start a dogfight round,
+ * said "This round started without you. You fly the next one." to the
+ * host who started it, and so did every one after. The board deals into a
+ * round everybody here and not in the menus, and a page in its pause menu
+ * has told the board it is away (main.js mpFrame), so the start reached
+ * the board before the page said it was back, and the host was dealt out
+ * of their own round. With bots alone it went on without them; with one
+ * bot it was refused, a seat short. Here the page hosts, pauses until the
+ * board has heard it is away, as a pilot reading the menu has, and starts
+ * from the menu row; then the same with G over the pause.
+ */
+async function sceneDfHost() {
+  console.log('\ndfhost: a dogfight room\'s host starts a round from the pause, and is in it');
+  const kite = bot('Kite Runner', 551);
+  const moss = bot('Moss Comet', 553);
+  const fern = bot('Fern Glider', 557);
+  const room = await hostRoom(kite, {
+    name: 'Dogfight', way: 'freestyle', map: 'bardwell', mapName: "Bardwell's house", scale: 50, game: 'dogfight',
+  });
+  const page = await open('Host Pilot');
+  const G = 'window.__dogfight && window.__dogfight()';
+  const dfState = (b) => {
+    const r = b.heard.filter((h) => h.name === 'dogfight').pop();
+    return r && r.data && r.data.dogfight ? r.data.dogfight : null;
+  };
+  /* The board has told `b` this page's pilot is away, or back. */
+  const heardAway = (b, id, on) => {
+    const r = b.heard.filter((h) => h.name === 'away' && h.data.id === id).pop();
+    return Boolean(r && r.data.on === on);
+  };
+  /* Into the pause as a pilot opens it, and held there until the board
+   * has heard it: the state a host is in while reading the menu. */
+  async function pauseHeard(b, you) {
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
+    await page.until("window.__ui.screen === 'paused'", 8000);
+    return until(() => heardAway(b, you, true), 10000, 50);
+  }
+  try {
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 20000);
+    await flying(page);
+    await page.until(`${G} && window.__dogfight().room === true`, 20000);
+    kite.s.leave();
+    check('the page is host once the host goes', await pass(page.until(`${T} && window.__together().host === window.__together().you`, 15000)));
+    const you = (await state(page)).you;
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('room-roster'); return 1; })()");
+    await page.until("Boolean(document.querySelector('#tg .botroster'))", 8000);
+    await page.evaluate("(() => { document.querySelector('#tg .botroster [data-k=\"add-0\"]').click(); return 1; })()");
+    await page.until(`${G} && (() => { const g = window.__dogfight(); for (let i = 1; i < g.cap; i += 1) if (g.isBot[i] && !g.puppet[i]) return true; return false; })()`, 10000);
+    await toFlight(page);
+    moss.s.join(room.code, {});
+    check('a pilot joins the page\'s room, with a bot in a seat', await until(() => moss.s.inRoom, 8000));
+
+    /* The menu row, read for a moment first. */
+    check('in the pause, the board hears the host is away', await pauseHeard(moss, you));
+    const row = await page.evaluate("(window.__ui.items().find((i) => i.action === 'room-df-start') || {}).label || ''");
+    check('the pause offers Start a dogfight round', row === 'Start a dogfight round', row);
+    await page.evaluate("(() => { window.__ui.act('room-df-start'); return 1; })()");
+    const started = await until(() => {
+      const d = dfState(moss);
+      return d && d.phase === 'count';
+    }, 10000, 50);
+    const rows1 = (dfState(moss) || { rows: [] }).rows.map((r) => r.id);
+    check('the start from the menu row begins a round', started, JSON.stringify(dfState(moss)));
+    check('and the host who pressed it is in it, with the bot and the pilot', rows1.includes(you) && rows1.length === 3, JSON.stringify({ you, rows: rows1 }));
+    check('and is back in the air for it', await pass(flying(page, 10000)));
+    const live = await pass(page.until(`${G} && window.__dogfight().state.phase === 'live'`, 20000));
+    const me = await page.evaluate(`(() => { const g = window.__dogfight(); return { inFight: g.inFight[0], alive: g.alive[0] }; })()`);
+    check('on the page, live, the host is in the fight and alive', live && me.inFight === 1 && me.alive === 1, JSON.stringify(me));
+    const said = await page.evaluate(BANNER);
+    check('and is not told it started without them', !/without you|next one/i.test(said), said);
+
+    /* The round ends: the bot dropped and the pilot gone leave one. */
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('room-roster'); return 1; })()");
+    await page.until("Boolean(document.querySelector('#tg .botroster [data-k^=\"drop-\"]'))", 8000);
+    await page.evaluate("(() => { document.querySelector('#tg .botroster [data-k^=\"drop-\"]').click(); return 1; })()");
+    moss.s.leave();
+    check('the round ends with the bot dropped and the pilot gone', await pass(page.until(`${G} && window.__dogfight().state.phase === 'results'`, 15000)));
+    await toFlight(page);
+
+    /* G over the pause, with one other pilot: a seat short without the
+     * host, so the board refused it outright. */
+    fern.s.join(room.code, {});
+    check('another pilot joins', await until(() => fern.s.inRoom, 8000));
+    check('in the pause again, the board hears the host is away', await pauseHeard(fern, you));
+    await tapLoose(page, 'KeyG');
+    const again = await until(() => {
+      const d = dfState(fern);
+      return d && d.phase === 'count';
+    }, 10000, 50);
+    const rows2 = (dfState(fern) || { rows: [] }).rows.map((r) => r.id);
+    check('G over the pause begins a round with the host in it', again && rows2.includes(you) && rows2.length === 2, JSON.stringify({ you, d: dfState(fern) }));
+    check('and the host is back in the air for it', await pass(flying(page, 10000)));
+    check('and the board hears the host is back', await until(() => heardAway(fern, you, false), 8000, 50));
+    endChecks(page);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  dfhost: ${e.stack || e.message}`);
+  } finally {
+    kite.s.leave();
+    moss.s.leave();
+    fern.s.leave();
+    await close(page);
+  }
+}
+
+/*
+ * A ROUND'S TABLE WITH NOBODY ON IT. Found while reproducing bug-6df5b5a2:
+ * the host dealt out of a round of bots dropped the bots, which ends it,
+ * and the results' title read a winner off a table this page had nobody
+ * for, a TypeError in DogfightHud.showResult on every frame and the frame
+ * fault banner over the flight. The same for any pilot watching a round
+ * (they came in after GO) whose pilots leave. Here: a page joins a round
+ * two Node pilots are in, which it never draws, and one of them leaves.
+ */
+async function sceneDfEmpty() {
+  console.log('\ndfempty: a dogfight round ends with nobody on this page\'s table');
+  const kite = bot('Kite Runner', 651);
+  const moss = bot('Moss Comet', 653);
+  const room = await hostRoom(kite, {
+    name: 'Dogfight', way: 'freestyle', map: 'bardwell', mapName: "Bardwell's house", scale: 50, game: 'dogfight',
+  });
+  const page = await open('Watching Pilot');
+  const G = 'window.__dogfight && window.__dogfight()';
+  try {
+    moss.s.join(room.code, {});
+    await until(() => moss.s.inRoom, 8000);
+    kite.s.link.raceSend({ t: 'dfStart' });
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 20000);
+    await flying(page);
+    await page.until(`${G} && window.__dogfight().room === true && window.__dogfight().state.phase === 'live'`, 20000);
+    const watching = await page.evaluate(`(() => { const g = window.__dogfight(); return { inFight: g.inFight[0], table: g.standings().length }; })()`);
+    check('the page watches a round it has nobody on the table for', watching.inFight === 0 && watching.table === 0, JSON.stringify(watching));
+    moss.s.leave();
+    check('a pilot leaving leaves one, and the round ends', await pass(page.until(`${G} && window.__dogfight().state.phase === 'results'`, 15000)));
+    await wait(600);
+    const fault = await page.evaluate('window.__frameFault ? window.__frameFault.message : ""');
+    check('no frame fault over the results', fault === '', fault);
+    const title = await page.evaluate("(() => { const h = window.__dogfightHud(); const t = h && h.result.querySelector('h2'); return t ? t.lastChild.textContent : ''; })()");
+    check('the table says the round is over', title === 'ROUND OVER', title);
+    check('and the flight carries on', await page.evaluate("window.__mode === 'flight' && window.__ui.screen === 'flight'"));
+    endChecks(page);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  dfempty: ${e.stack || e.message}`);
+  } finally {
+    kite.s.leave();
+    moss.s.leave();
+    await close(page);
+  }
+}
+
 try {
+  if (wanted('dfhost')) { await freshBoard(); await sceneDfHost(); }
+  if (wanted('dfempty')) { await freshBoard(); await sceneDfEmpty(); }
   if (wanted('alone')) { await freshBoard(); await sceneAlone(); }
   if (wanted('pair')) { await freshBoard(); await scenePair(); }
   if (wanted('shelf')) { await freshBoard(); await sceneShelf(); }

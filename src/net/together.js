@@ -2092,6 +2092,33 @@ export function createTogether(shell) {
     return Boolean(r && r.game === 'ribbon');
   }
 
+  /*
+   * THE HOST'S START HAS THE HOST IN IT. bug-6df5b5a2 and bug-f1dccded,
+   * "dogfight starts without you": the board deals into a round everybody
+   * here and not away, and every bot (its dogfightStart, ribbonStart,
+   * goatsStart, ballStart, drStart and infSeats), and a page in its pause
+   * menu has told the board this pilot is away (main.js mpFrame). The
+   * pause's Start row sent the start and resumed after it, and G over the
+   * pause sent it and stayed paused, so the start reached the board while
+   * the host was still away: the host was dealt out of the round they had
+   * just started and told "This round started without you", on every round
+   * started that way, and with a single bot the board refused the start
+   * outright, a seat short. So the host is back in the air, and the board
+   * is told so, on the same socket ahead of the start, which the board
+   * reads in order. Only from the pause over the room's own world: a host
+   * on another map is away for a reason a start does not change, and a
+   * host in the air was never away.
+   */
+  function sendStart(msg) {
+    if (shell.paused() && sameWorld(room())) {
+      shell.resume();
+      if (session.link.awayOn) {
+        session.away(false);
+      }
+    }
+    session.link.raceSend(msg);
+  }
+
   /* The host's start: everybody here, in the air or not, gets a ribbon. */
   function ribbonStart() {
     if (!ribbonRoom() || !isHost()) {
@@ -2105,7 +2132,7 @@ export function createTogether(shell) {
       toast('Ribbon cutting needs two pilots. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'rbStart' });
+    sendStart({ t: 'rbStart' });
     return true;
   }
 
@@ -2143,7 +2170,7 @@ export function createTogether(shell) {
       toast('A dogfight needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'dfStart' });
+    sendStart({ t: 'dfStart' });
     return true;
   }
 
@@ -2187,7 +2214,7 @@ export function createTogether(shell) {
       toast('Goat herding needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'gtStart', total: goatsHerd });
+    sendStart({ t: 'gtStart', total: goatsHerd });
     return true;
   }
 
@@ -2236,7 +2263,7 @@ export function createTogether(shell) {
       toast('Quad Ball needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'blStart' });
+    sendStart({ t: 'blStart' });
     return true;
   }
 
@@ -2324,7 +2351,7 @@ export function createTogether(shell) {
       toast('Drift Matsuri needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'drStart' });
+    sendStart({ t: 'drStart' });
     return true;
   }
 
@@ -2366,7 +2393,7 @@ export function createTogether(shell) {
       toast('Infected needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    session.link.raceSend({ t: 'ifStart' });
+    sendStart({ t: 'ifStart' });
     return true;
   }
 

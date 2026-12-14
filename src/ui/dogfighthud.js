@@ -886,7 +886,12 @@ export class DogfightHud {
     const meRow = rows.find((r) => r.slot === ME);
     const won = top && top.slot === ME && (rows.length === 1 || rows[1].pops < top.pops);
     const tie = top && rows.length > 1 && rows[1].pops === top.pops && (top.slot === ME || rows[1].slot === ME);
-    const title = won ? 'YOU WIN!' : (tie ? 'A DRAW!' : `${nameOf(top.slot, this.g)} WINS`);
+    /* A room's round can end with nobody in it this page still has: a
+     * pilot watching it (came in after GO) when its last pilots leave and
+     * its bots are dropped, which is what ends it. The table is then
+     * empty, and reading a winner off it stopped the flight with a frame
+     * fault, found beside bug-6df5b5a2. Ribbon cutting's says the same. */
+    const title = won ? 'YOU WIN!' : (tie ? 'A DRAW!' : (top ? `${nameOf(top.slot, this.g)} WINS` : 'ROUND OVER'));
     const h = el('h2');
     h.append(el('small', null, extra.kicker || 'Dogfight'), document.createTextNode(title));
     const table = el('table');

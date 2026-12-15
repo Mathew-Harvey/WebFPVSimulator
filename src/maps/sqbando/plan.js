@@ -131,7 +131,7 @@ function gableRoof(I, m, u0, v0, u1, v1, eave, ridge, axis = 'u', over = 0.5, fa
     I.lines = I.lines || [];
     /* where the second rafter is missing, half way down the slope's top */
     const q2 = a0 + ((a1 - a0) * 2) / steps;
-    I.lines.push({ name: `ROOF DROP ${I.lines.length}`, a: w(q2, ridge + 2, c + (half - over) * 0.25), b: w(q2, G + 2, c + (half - over) * 0.25), r: 0.6 });
+    I.lines.push({ name: `ROOF DROP ${I.lines.length}`, a: w(q2, ridge + 2, c + (half - over) * 0.25), b: w(q2, G + 4.6, c + (half - over) * 0.25), r: 0.6 });
   }
 }
 
@@ -233,6 +233,123 @@ function hollow(I, b) {
   }
   /* the floor inside, swept concrete */
   I.paint('sqConcrete', xs[0] + t, y0, zs[0] + t, xs[1] - t, y0 + 0.02, zs[1] - t);
+  inside(I, b, { x0: xs[0] + t, x1: xs[1] - t, z0: zs[0] + t, z1: zs[1] - t, fh, floors, doorTop: y0 + doorH, eave });
+}
+
+/*
+ * INSIDE A BUILDING, the owner's "make these maps special" of 2026-12-15:
+ * the halls were empty boxes. A building of two or three floors keeps its
+ * upper floors, concrete slabs over the doors, each fallen through in one
+ * long void so a quad climbs from the ground floor to the next and out of
+ * an upper window; where the roof has come in too, the void is under it,
+ * so the drop from the sky goes to the ground. A wide hall has a row of
+ * steel columns down its middle; every hall has a heap or two of what came
+ * down. All of it two metres off the walls, so every doorway stays open.
+ */
+function inside(I, b, c) {
+  const W = c.x1 - c.x0;
+  const D = c.z1 - c.z0;
+  const alongX = b.axis ? b.axis === 'u' : W >= D;
+  const len = alongX ? W : D;
+  const wid = alongX ? D : W;
+  /* a box from long axis [a0, a1] by cross axis [b0, b1], world */
+  const box = (m, a0, b0, a1, b1, y0, y1, o) => (alongX
+    ? I.box(m, c.x0 + a0, y0, c.z0 + b0, c.x0 + a1, y1, c.z0 + b1, o)
+    : I.box(m, c.x0 + b0, y0, c.z1 - a1, c.x0 + b1, y1, c.z1 - a0, o));
+  const at = (a, q) => (alongX ? [c.x0 + a, c.z0 + q] : [c.x0 + q, c.z1 - a]);
+  /* the void: under a fallen roof, its span; under a flat roof's hole, it;
+   * otherwise most of the way along one side */
+  let v0 = len * 0.55;
+  let v1 = len * 0.85;
+  let q0 = wid * 0.2;
+  let q1 = wid * 0.8;
+  if (b.fall) {
+    /* gableRoof's fractions run from the long axis's low world end */
+    const lo = alongX ? 0 : len;
+    const f = (k) => Math.abs(lo - len * k);
+    v0 = Math.min(f(b.fall[0]), f(b.fall[1])) + 0.3;
+    v1 = Math.max(f(b.fall[0]), f(b.fall[1])) - 0.3;
+    q0 = 0.4;
+    q1 = wid - 0.4;
+  } else if (b.hole) {
+    const [fu0, fu1, fv0, fv1] = b.hole;
+    const a = alongX ? [fu0, fu1] : [1 - fv1, 1 - fv0];
+    const q = alongX ? [1 - fv1, 1 - fv0] : [fu0, fu1];
+    v0 = len * a[0];
+    v1 = len * a[1];
+    q0 = wid * q[0];
+    q1 = wid * q[1];
+  }
+  if (c.floors >= 2 && wid > 5) {
+    let under = c.doorTop + 0.12;
+    for (let f = 1; f < c.floors; f += 1) {
+      const y = Math.max(G + f * c.fh - 0.3, under);
+      if (y + 0.3 > c.eave - 2.4) {
+        break;
+      }
+      const slab = (a0, b0, a1, b1) => {
+        if (a1 - a0 > 0.2 && b1 - b0 > 0.2) {
+          box('sqConcrete', a0, b0, a1, b1, y, y + 0.3, { name: 'upper floor' });
+        }
+      };
+      slab(0, 0, v0, wid);
+      slab(v1, 0, len, wid);
+      slab(v0, 0, v1, q0);
+      slab(v0, q1, v1, wid);
+      /* the broken edge: a joist or two left across the void */
+      const mid = (v0 + v1) / 2;
+      if (v1 - v0 > 6) {
+        box('sqRustDark', mid - 0.1, q0, mid + 0.1, q1, y + 0.05, y + 0.3, { kind: 'pole', name: 'joist' });
+        I.lines = I.lines || [];
+        const [lx, lz] = at(mid - (v1 - v0) / 4, (q0 + q1) / 2);
+        I.lines.push({ name: `CLIMB ${I.lines.length}`, a: [lx, G + 1.5, lz], b: [lx, c.eave - 1.5, lz], r: 0.6 });
+      }
+      under = y + c.fh;
+    }
+  }
+  /* a winding house keeps its steam winding engine: a concrete bed, the
+   * rope drum across the hall, a cylinder either side lying along it */
+  let engine = null;
+  if (/Winding House/.test(b.name) && wid > 6 && len > 11.5) {
+    /* off the void where there is room, and never within reach of a door */
+    const a = Math.min(len - 4.8, Math.max(6.4, (v0 + v1) / 2 > len / 2 ? v0 * 0.5 : (v1 + len) / 2));
+    engine = a;
+    const q = wid / 2;
+    const span = Math.min(3.2, wid - 4.4);
+    box('sqConcrete', a - 2.2, q - span / 2 - 0.4, a + 2.2, q + span / 2 + 0.4, G, G + 0.8, { name: 'engine bed' });
+    const [ex, ez] = at(a, q);
+    const [ax, az] = at(a, q - span / 2);
+    const [bx, bz] = at(a, q + span / 2);
+    I.cyl('sqSteel', [ax, G + 2.2, az], [bx, G + 2.2, bz], 1.35, 18);
+    for (const [cx, cz] of [[ax, az], [bx, bz]]) {
+      I.cyl('sqRustDark', [cx + (ex - cx) * 0.02, G + 2.2, cz + (ez - cz) * 0.02], [cx + (ex - cx) * 0.1, G + 2.2, cz + (ez - cz) * 0.1], 1.5, 18);
+    }
+    I.cap('sqSteel', [ax, G + 2.2, az], [bx, G + 2.2, bz], 1.4, { kind: 'rock', name: 'winding drum', draw: false });
+    for (const sq of [-1, 1]) {
+      const [c0x, c0z] = at(a - 0.4, q + sq * (span / 2 + 0.1));
+      const [c1x, c1z] = at(a - 3.4, q + sq * (span / 2 + 0.1));
+      I.cap('sqRustDark', [c0x, G + 1.35, c0z], [c1x, G + 1.35, c1z], 0.55, { kind: 'rock', name: 'engine cylinder' });
+    }
+  }
+  /* columns down the middle of a wide hall, off the void's joists */
+  if (wid > 9) {
+    for (let a = 4; a < len - 3.5; a += 6.5) {
+      const [x, z] = at(a, wid / 2);
+      if ((a > v0 - 1 && a < v1 + 1) || (engine !== null && Math.abs(a - engine) < 5)) continue;
+      I.post('sqRust', x, z, G, c.eave, 0.18, { kind: 'pole', name: 'column' });
+    }
+  }
+  /* what came down: a heap on the floor, off the walls and the middle */
+  const heaps = Math.min(3, Math.floor(len / 12));
+  for (let k = 0; k < heaps; k += 1) {
+    const a = len * (k + 0.5) / heaps;
+    if ((a > v0 - 2 && a < v1 + 2) || (engine !== null && Math.abs(a - engine) < 5)) continue;
+    const [x, z] = at(a, k % 2 ? wid * 0.25 : wid * 0.75);
+    const R = Math.min(1.3, wid * 0.1);
+    if (R < 0.6) continue;
+    I.ball('sqRubble', x, G, z, R, 0.45);
+    I.cap('sqRubble', [x - R * 0.3, G, z], [x + R * 0.3, G, z], R * 0.38, { kind: 'rock', name: 'rubble' });
+  }
 }
 
 function block(I, b) {

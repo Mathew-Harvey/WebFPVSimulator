@@ -191,6 +191,49 @@ function openOak(I, x, z, h, r, o = {}) {
   return { x, z, cy, R, Rv };
 }
 
+/*
+ * THE DEAD OAK: stag headed, bare, silver grey, every limb and branch a
+ * line to thread. Built like an open oak's skeleton with a third order of
+ * twigs and no leaf, its limbs kept off one axis so there is a window
+ * through its middle (DEAD OAK, a named gap).
+ */
+export const DEAD_OAK = { x: 62, z: -12, h: 12, window: 'x' };
+function deadOak(I, r) {
+  const { x, z, h, window } = DEAD_OAK;
+  const y = H;
+  const R = h * 0.42;
+  const Rv = h * 0.34;
+  const cy = y + h * 0.6;
+  const split = y + h * 0.32;
+  const tr = 0.3 + h * 0.026;
+  I.cap('sqDeadwood', [x, y - 0.2, z], [x, split, z], tr, { kind: 'tree', name: 'dead oak' });
+  const ax = window === 'x' ? 0 : Math.PI / 2;
+  const bearings = [];
+  for (const side of [1, -1]) {
+    for (const t of [-0.4, 0.4]) {
+      bearings.push(ax + side * (Math.PI / 2 + t));
+    }
+  }
+  for (const a of bearings) {
+    const d = R * r.range(0.4, 0.52);
+    const e = [x + Math.cos(a) * d, cy + Rv * r.range(-0.1, 0.2), z + Math.sin(a) * d];
+    I.cap('sqDeadwood', [x, split - 0.3, z], e, tr * 0.5, { kind: 'tree', name: 'dead limb' });
+    for (let b = 0; b < 3; b += 1) {
+      const ba = a + (b - 1) * 0.35 + r.range(-0.1, 0.1);
+      const el = r.range(-0.2, 0.9);
+      const t = [x + Math.cos(ba) * Math.cos(el) * R, cy + Math.sin(el) * Rv, z + Math.sin(ba) * Math.cos(el) * R];
+      I.cap('sqDeadwood', e, t, Math.max(0.07, tr * 0.2), { kind: 'tree', name: 'dead branch' });
+      for (let k = 0; k < 2; k += 1) {
+        const ta = ba + (k ? 0.35 : -0.35);
+        const tw = [t[0] + Math.cos(ta) * 1.4, t[1] + r.range(0.4, 1.2), t[2] + Math.sin(ta) * 1.4];
+        I.cap('sqDeadwood', t, tw, 0.05, { kind: 'tree', name: 'dead twig' });
+      }
+    }
+  }
+  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 3.2, 9, r), y, y + 0.06);
+  return { x, z, cy, R, Rv };
+}
+
 /* An irregular ring of points round (x, z), radius about `rad`. */
 function blob(x, z, rad, n, r) {
   const out = [];
@@ -244,6 +287,7 @@ function forked(I, p, r) {
  * THE TREES OF THE FIELD, the ones the lines are flown round. Each is
  * { x, z, h, ... } and named for the line it is in the footage for.
  */
+export const TRIG = [-46, 16];
 export const HEDGE_GATE = { x: -4, w: 3.6 };
 export const SWING = { x: -85, z: 40, h: 11, reach: 4.6, y: 4.4 };
 export const GOAL = { x: 8, z: 42, w: 5, h: 2.1 };
@@ -281,6 +325,7 @@ function fieldTrees(I, r) {
     I.box('sqBark', lx - 0.14, H + 1.05, sw.z - 0.62, lx + 0.14, H + 1.15, sw.z + 0.62, { name: 'swing seat' });
     I.poly('sqTrack', 'sqTrack', blob(lx, sw.z, 1.3, 8, r), H, H + 0.03);
   }
+  CROWNS.push({ name: 'DEAD OAK', along: DEAD_OAK.window, ...deadOak(I, r) });
   for (const s of SOLO) {
     const t = openOak(I, s.x, s.z, s.h, r, { window: s.window });
     if (s.window) {
@@ -425,6 +470,14 @@ function details(I, r, keepOut) {
     I.cap('sqWhite', [gl.x - gl.w / 2, H + 0.05, gl.z - 1.4], [gl.x + gl.w / 2, H + 0.05, gl.z - 1.4], 0.04, { kind: 'pole', name: 'goal stay' });
     I.poly('sqTrack', 'sqTrack', blob(gl.x, gl.z + 1.5, 2.2, 8, r), H, H + 0.025);
     I.ball('sqWhite', gl.x + 3.5, H + 0.11, gl.z + 4, 0.11, 1);
+  }
+  /* the trig point on the hill's top, white, its brass plate on top */
+  {
+    const [tx, tz] = TRIG;
+    I.cyl('sqWhite', [tx, H, tz], [tx, H + 1.25, tz], 0.46, 4, 0.32);
+    I.cyl('sqSteel', [tx, H + 1.25, tz], [tx, H + 1.3, tz], 0.12, 8);
+    I.post('sqWhite', tx, tz, H, H + 1.25, 0.3, { kind: 'pole', name: 'trig point', draw: false });
+    I.poly('sqTrack', 'sqTrack', blob(tx, tz, 1.4, 8, r), H, H + 0.03);
   }
   /* a fallen limb in the grass by the clump: hop it or thread under its
    * raised end */
@@ -596,7 +649,7 @@ export function treesLayout() {
   const near = (x, z, px, pz, d) => (x - px) ** 2 + (z - pz) ** 2 < d * d;
   const keepOut = (x, z) => near(x, z, SPAWN.x, SPAWN.z, 8)
     || near(x, z, LONE_OAK.x, LONE_OAK.z, 9) || near(x, z, PAIR.x, PAIR.z, 9) || near(x, z, CLUMP.x, CLUMP.z + 3, 12)
-    || SOLO.some((t) => near(x, z, t.x, t.z, 6)) || near(x, z, SWING.x + 2, SWING.z, 9) || near(x, z, GOAL.x, GOAL.z, 7);
+    || SOLO.some((t) => near(x, z, t.x, t.z, 6)) || near(x, z, SWING.x + 2, SWING.z, 9) || near(x, z, GOAL.x, GOAL.z, 7) || near(x, z, DEAD_OAK.x, DEAD_OAK.z, 8) || near(x, z, TRIG[0], TRIG[1], 3);
   details(I, r, keepOut);
   LAYOUT = { parts: [...I.P.list], I };
   return LAYOUT;

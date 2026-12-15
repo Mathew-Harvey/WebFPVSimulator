@@ -28,7 +28,7 @@ import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
-import { drawIsle, wireLines, nearCull, houseInk } from './draw.js';
+import { drawIsle, wireLines, nearCull, houseInk, flocks } from './draw.js';
 import { bandoLayout, tourPoints, G } from './plan.js';
 import { sqbandoDocument } from './yard.js';
 
@@ -93,6 +93,17 @@ export async function buildMap(shell, onProgress, options) {
   map.attract = { path: tourPoints().map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 6 };
   map.scene.add(wireLines(I));
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  /* rooks round the chimney's top and over the Hesketh headframe */
+  const birds = flocks(map.scene, [
+    { c: [-40, G + 44, 0], n: 9, r: [7, 16], h: [2, 10], w: 0.32 },
+    { c: [100, G + 18, 33], n: 6, r: [10, 22], h: [4, 12], w: -0.26 },
+  ], 7);
+  birds.update(0);
+  const anim = map.updateAnim;
+  map.updateAnim = (step) => {
+    anim.call(map, step);
+    birds.update(step);
+  };
   map.cardLens = CARD_LENS;
   return map;
 }

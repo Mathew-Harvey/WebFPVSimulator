@@ -154,10 +154,10 @@ function checkMap(id, name, layout, gaps, doc, spawn) {
     let blocked = null;
     for (let t = 0; t <= 1 + 1e-9 && !blocked; t += 0.01) {
       const c = L.a.map((q, i) => q + (L.b[i] - q) * t);
-      for (const [dy, dz] of [[0, 0], [L.r - CRAFT_R, 0], [-(L.r - CRAFT_R), 0], [0, L.r - CRAFT_R], [0, -(L.r - CRAFT_R)]]) {
-        const p = hit(c[0], c[1] + dy, c[2] + dz, CRAFT_R);
+      for (const [dx, dy, dz] of [[0, 0, 0], ...[[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap((d) => [d, d.map((q) => -q)]).map((d) => d.map((q) => q * (L.r - CRAFT_R)))]) {
+        const p = hit(c[0] + dx, c[1] + dy, c[2] + dz, CRAFT_R);
         if (p) {
-          blocked = `${p.name} at ${c[0].toFixed(1)}, ${(c[1] + dy).toFixed(1)}, ${(c[2] + dz).toFixed(1)}`;
+          blocked = `${p.name} at ${(c[0] + dx).toFixed(1)}, ${(c[1] + dy).toFixed(1)}, ${(c[2] + dz).toFixed(1)}`;
           break;
         }
       }

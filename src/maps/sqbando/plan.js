@@ -61,37 +61,75 @@ function spaint(I, m, u0, y0, v0, u1, y1, v1, fine = true) {
  * A gabled roof over a box from u0..u1, v0..v1, its ridge along `axis`
  * ('u' or 'v'), drawn as one prism and solid as stepped boxes under it.
  */
-function gableRoof(I, m, u0, v0, u1, v1, eave, ridge, axis = 'u', over = 0.5) {
+/*
+ * A GABLED ROOF, solid as stepped hidden boxes over its attic. `fall` is a
+ * stretch of it that has come in, [from, to] as fractions of its length:
+ * no sheets, no attic there, only the steel rafters and the ridge, so the
+ * hall under it opens to the sky and a quad drops in between the rafters
+ * (the owner's "make these maps special" of 2026-12-15; the footage's
+ * roofs are holed like this all over the site).
+ */
+function gableRoof(I, m, u0, v0, u1, v1, eave, ridge, axis = 'u', over = 0.5, fall = null) {
   const th = 0.3;
   const n = 6;
-  if (axis === 'u') {
-    const c = Z((v0 + v1) / 2);
-    const half = Math.abs(v1 - v0) / 2 + over;
-    const k = (ridge - eave) / (half - over);
-    const e = eave - k * over;
-    I.prism(m, 'x', [[c - half, e], [c, ridge], [c + half, e], [c + half, e - th], [c, ridge - th], [c - half, e - th]], X(u0) - over, X(u1) + over);
-    I.prism('sqBrick', 'x', [[c - half + over, eave], [c, ridge - th], [c + half - over, eave]], X(u0), X(u1));
+  const alongU = axis === 'u';
+  const c = alongU ? Z((v0 + v1) / 2) : X((u0 + u1) / 2);
+  const half = (alongU ? Math.abs(v1 - v0) : Math.abs(u1 - u0)) / 2 + over;
+  const k = (ridge - eave) / (half - over);
+  const e = eave - k * over;
+  /* the long axis, world: lo to hi */
+  const lo = alongU ? X(u0) : Z(Math.max(v0, v1));
+  const hi = alongU ? X(u1) : Z(Math.min(v0, v1));
+  const at = (f) => lo + (hi - lo) * f;
+  const spans = fall ? [[0, fall[0]], [fall[1], 1]] : [[0, 1]];
+  const ax = alongU ? 'x' : 'z';
+  for (const [f0, f1] of spans) {
+    const e0 = at(f0) - (f0 === 0 ? over : 0);
+    const e1 = at(f1) + (f1 === 1 ? over : 0);
+    I.prism(m, ax, [[c - half, e], [c, ridge], [c + half, e], [c + half, e - th], [c, ridge - th], [c - half, e - th]], e0, e1);
+    I.prism('sqBrick', ax, [[c - half + over, eave], [c, ridge - th], [c + half - over, eave]], at(f0), at(f1));
     for (let i = 0; i < n; i += 1) {
       const a0 = (half - over) * i / n;
       const a1 = (half - over) * (i + 1) / n;
       const top = ridge - k * a0;
-      I.hidden(X(u0), eave, c - a1, X(u1), top, c - a0, 'wall', 'roof');
-      I.hidden(X(u0), eave, c + a0, X(u1), top, c + a1, 'wall', 'roof');
+      for (const sd of [-1, 1]) {
+        const p0 = c + sd * a0;
+        const p1 = c + sd * a1;
+        if (alongU) {
+          I.hidden(at(f0), eave, Math.min(p0, p1), at(f1), top, Math.max(p0, p1), 'wall', 'roof');
+        } else {
+          I.hidden(Math.min(p0, p1), eave, at(f0), Math.max(p0, p1), top, at(f1), 'wall', 'roof');
+        }
+      }
     }
-  } else {
-    const c = X((u0 + u1) / 2);
-    const half = Math.abs(u1 - u0) / 2 + over;
-    const k = (ridge - eave) / (half - over);
-    const e = eave - k * over;
-    I.prism(m, 'z', [[c - half, e], [c, ridge], [c + half, e], [c + half, e - th], [c, ridge - th], [c - half, e - th]], Z(Math.max(v0, v1)) - over, Z(Math.min(v0, v1)) + over);
-    I.prism('sqBrick', 'z', [[c - half + over, eave], [c, ridge - th], [c + half - over, eave]], Z(Math.max(v0, v1)), Z(Math.min(v0, v1)));
-    for (let i = 0; i < n; i += 1) {
-      const a0 = (half - over) * i / n;
-      const a1 = (half - over) * (i + 1) / n;
-      const top = ridge - k * a0;
-      I.hidden(c - a1, eave, Z(Math.max(v0, v1)), c - a0, top, Z(Math.min(v0, v1)), 'wall', 'roof');
-      I.hidden(c + a0, eave, Z(Math.max(v0, v1)), c + a1, top, Z(Math.min(v0, v1)), 'wall', 'roof');
+  }
+  if (fall) {
+    const w = (q, y, cc) => (alongU ? [q, y, cc] : [cc, y, q]);
+    const a0 = at(fall[0]);
+    const a1 = at(fall[1]);
+    I.cap('sqRustDark', w(a0, ridge - 0.25, c), w(a1, ridge - 0.25, c), 0.14, { kind: 'pole', name: 'ridge beam' });
+    const steps = Math.max(3, Math.round(Math.abs(a1 - a0) / 2.2));
+    for (let i = 1; i < steps; i += 1) {
+      if (i % 3 === 2 || i % 5 === 4) continue;
+      const q = a0 + ((a1 - a0) * i) / steps;
+      for (const sd of [-1, 1]) {
+        /* some rafters have gone one side only */
+        if ((i * 7 + (sd > 0 ? 3 : 0)) % 4 === 0) continue;
+        I.cap('sqRustDark', w(q, eave + 0.1, c + sd * (half - over - 0.25)), w(q, ridge - 0.3, c), 0.11, { kind: 'pole', name: 'rafter' });
+      }
     }
+    /* the purlins that held the sheets, a few left, sagging nothing */
+    for (const t of [0.5]) {
+      for (const sd of [-1, 1]) {
+        const cc = c + sd * (half - over) * t;
+        I.cap('sqRustDark', w(a0, ridge - k * (half - over) * t - 0.25, cc), w(a1, ridge - k * (half - over) * t - 0.25, cc), 0.08, { kind: 'pole', name: 'purlin' });
+      }
+    }
+    /* for scripts/squad-check.js: the drop in, down the gap's middle */
+    I.lines = I.lines || [];
+    /* where the second rafter is missing, half way down the slope's top */
+    const q2 = a0 + ((a1 - a0) * 2) / steps;
+    I.lines.push({ name: `ROOF DROP ${I.lines.length}`, a: w(q2, ridge + 2, c + (half - over) * 0.25), b: w(q2, G + 2, c + (half - over) * 0.25), r: 0.6 });
   }
 }
 
@@ -200,7 +238,30 @@ function block(I, b) {
   hollow(I, b);
   if (b.roof === 'gable') {
     const span = b.axis === 'v' ? b.u1 - b.u0 : b.v1 - b.v0;
-    gableRoof(I, b.rm ?? 'sqRoof', b.u0, b.v0, b.u1, b.v1, eave, eave + span * 0.28, b.axis ?? 'u');
+    gableRoof(I, b.rm ?? 'sqRoof', b.u0, b.v0, b.u1, b.v1, eave, eave + span * 0.28, b.axis ?? 'u', 0.5, b.fall);
+  } else if (b.hole) {
+    /* a flat roof fallen in: the slab round a hole, joists across it */
+    const [fu0, fu1, fv0, fv1] = b.hole;
+    const hu0 = b.u0 + (b.u1 - b.u0) * fu0;
+    const hu1 = b.u0 + (b.u1 - b.u0) * fu1;
+    const hv0 = b.v0 + (b.v1 - b.v0) * fv0;
+    const hv1 = b.v0 + (b.v1 - b.v0) * fv1;
+    const slab = (a0, c0, a1, c1) => sbox(I, 'sqBrickDark', a0, eave - 0.3, c0, a1, eave + 0.5, c1, { name: 'flat roof' });
+    slab(b.u0 - 0.2, b.v0 - 0.2, hu0, b.v1 + 0.2);
+    slab(hu1, b.v0 - 0.2, b.u1 + 0.2, b.v1 + 0.2);
+    slab(hu0, b.v0 - 0.2, hu1, hv0);
+    slab(hu0, hv1, hu1, b.v1 + 0.2);
+    let gone = null;
+    for (let k = 1, u = hu0 + 2.4; u < hu1 - 1; k += 1, u += 2.4) {
+      if (k % 3 === 2) {
+        gone = gone ?? u;
+        continue;
+      }
+      sbox(I, 'sqRustDark', u - 0.12, eave - 0.25, hv0, u + 0.12, eave + 0.1, hv1, { kind: 'pole', name: 'joist' });
+    }
+    I.lines = I.lines || [];
+    const um = gone ?? (hu0 + hu1) / 2;
+    I.lines.push({ name: `ROOF DROP ${I.lines.length}`, a: [X(um), eave + 3, Z((hv0 + hv1) / 2)], b: [X(um), G + 2, Z((hv0 + hv1) / 2)], r: 0.6 });
   } else {
     sbox(I, 'sqBrickDark', b.u0 - 0.2, eave - 0.3, b.v0 - 0.2, b.u1 + 0.2, eave + 0.5, b.v1 + 0.2, { name: 'flat roof' });
   }
@@ -252,39 +313,77 @@ function ruin(I, r) {
 }
 
 /*
- * THE CHIMNEY: a round tapering brick stack, 6.5 m across at its foot (the
- * listing), its top open. The bore is open to the depth a quad can see into
- * from above, then floored in soot, so what is seen is what is flown.
+ * THE CHIMNEY: a round tapering brick stack, its top open and its bore
+ * open all the way down, on a square brick plinth with the flue arch
+ * through it north and south. The owner's "make these maps special" of
+ * 2026-12-15: the dive Squadding Quads fly beside the stack can now be
+ * flown down inside it, and out through the arch at its foot. What is
+ * drawn is a lathe (outer wall, lip, bore) so the bore is seen as the hole
+ * it is; what is solid is rings of capsules in the wall, overlapping, so
+ * the bore and the arch are air and the brick is not.
  */
-export const CHIMNEY = { u: 0, v: 0, h: 44, r0: 3.25, r1: 2.2, bore: 1.6, deep: 7 };
+export const CHIMNEY = { u: 0, v: 0, h: 44, r0: 3.25, r1: 2.2, bore: 1.6, plinth: 4, base: 5.5, arch: 3.6 };
+export function chimneyBore() {
+  const { u, v, h, bore, base } = CHIMNEY;
+  return { x: X(u), z: Z(v), top: G + h, foot: G + base, bore };
+}
 function chimney(I) {
-  const { u, v, h, r0, r1, bore, deep } = CHIMNEY;
+  const { u, v, h, r0, r1, bore, plinth, base, arch } = CHIMNEY;
   const x = X(u);
   const z = Z(v);
   const yTop = G + h;
-  /* the shaft, solid below the bore */
-  I.cap('sqBrickDark', [x, G - 0.5, z], [x, yTop, z], r1 + 0.3, { name: 'chimney', draw: false });
-  I.cyl('sqBrickDark', [x, G - 0.5, z], [x, yTop, z], r0, 16, r1);
+  const y0 = G + base;
+  const rAt = (y) => r0 + (r1 - r0) * ((y - G) / h);
+  /* the stack: drawn as one lathe, solid as rings of overlapping capsules */
+  I.tubes = I.tubes || [];
+  I.tubes.push({ m: 'sqBrickDark', inner: 'sqBrick', x, z, y0, y1: yTop, r0: rAt(y0), r1, bore, seg: 20 });
+  const bands = 10;
+  const ring = 24;
+  for (let i = 0; i < bands; i += 1) {
+    const ya = y0 + ((yTop - y0) * i) / bands;
+    const yb = y0 + ((yTop - y0) * (i + 1)) / bands;
+    const R = rAt(ya);
+    const rc = (R + bore) / 2;
+    const pr = (R - bore) / 2 + 0.04;
+    for (let k = 0; k < ring; k += 1) {
+      const t = (k / ring) * Math.PI * 2;
+      I.cap('sqBrickDark', [x + Math.cos(t) * rc, ya + pr * 0.2, z + Math.sin(t) * rc], [x + Math.cos(t) * rc, yb - pr * 0.2, z + Math.sin(t) * rc], pr, { kind: 'wall', name: 'chimney', draw: false });
+    }
+  }
   /* the steel straps round it, every few metres */
-  for (let y = G + 6; y < yTop - 2; y += 4.5) {
-    const t = (y - G) / h;
-    const rr = r0 + (r1 - r0) * t + 0.06;
-    I.cyl('sqSoot', [x, y, z], [x, y + 0.25, z], rr, 16, rr, true);
+  for (let y = y0 + 3; y < yTop - 2; y += 4.5) {
+    const rr = rAt(y) + 0.06;
+    I.cyl('sqSoot', [x, y, z], [x, y + 0.25, z], rr, 20, rr, true);
   }
-  /* the open top: a soot floor down the bore, a moss lip round it, and the
-   * rim solid as a ring of posts so the bore itself is air */
-  I.cyl('sqSoot', [x, yTop - deep, z], [x, yTop - deep + 0.1, z], bore + 0.4, 12);
+  /* moss on the lip */
   for (let k = 0; k < 14; k += 1) {
-    const a = (k / 14) * Math.PI * 2;
+    const t = (k / 14) * Math.PI * 2;
     const rr = (r1 + bore) / 2;
-    I.ball('sqOlive', x + Math.cos(a) * rr, yTop + 0.1, z + Math.sin(a) * rr, (r1 - bore) / 2 + 0.12, 0.6);
+    I.ball('sqOlive', x + Math.cos(t) * rr, yTop + 0.05, z + Math.sin(t) * rr, (r1 - bore) / 2 + 0.1, 0.5);
   }
-  const ring = 10;
-  for (let k = 0; k < ring; k += 1) {
-    const a = (k / ring) * Math.PI * 2;
-    const rr = (r1 + bore) / 2;
-    I.post('sqBrickDark', x + Math.cos(a) * rr, z + Math.sin(a) * rr, yTop - deep, yTop + 0.3, (r1 - bore) / 2 + 0.05, { kind: 'wall', name: 'chimney rim', draw: false });
+  /* the plinth: four brick walls round the bore's square, the flue arch
+   * through the north and south ones, a stone band at its top */
+  const o = plinth;
+  const n = bore + 0.1;
+  const half = arch / 2 > n ? n : arch / 2;
+  for (const sz of [-1, 1]) {
+    I.wall('sqBrick', { axis: 'x', at: z + sz * (o + n) / 2, t: o - n, from: x - o, to: x + o, y0: G, y1: y0, holes: [{ from: x - half, to: x + half, y0: G, y1: G + arch }] }, { name: 'chimney plinth' });
   }
+  for (const sx of [-1, 1]) {
+    I.box('sqBrick', Math.min(x + sx * n, x + sx * o), G, z - n, Math.max(x + sx * n, x + sx * o), y0, z + n, { name: 'chimney plinth' });
+  }
+  for (const sz of [-1, 1]) {
+    I.box('sqConcrete', x - o - 0.15, y0 - 0.5, Math.min(z + sz * n, z + sz * (o + 0.15)), x + o + 0.15, y0, Math.max(z + sz * n, z + sz * (o + 0.15)), { name: 'plinth band' });
+  }
+  for (const sx of [-1, 1]) {
+    I.box('sqConcrete', Math.min(x + sx * n, x + sx * (o + 0.15)), y0 - 0.5, z - n, Math.max(x + sx * n, x + sx * (o + 0.15)), y0, z + n, { name: 'plinth band' });
+  }
+  /* the arch's soot, and the floor of the bore */
+  I.paint('sqSoot', x - n, G, z - o, x + n, G + 0.03, z + o, true);
+  /* the dive, for scripts/squad-check.js: down the bore's middle from over
+   * the lip to the arch, clear for the craft in a tube of this radius */
+  I.lines = I.lines || [];
+  I.lines.push({ name: 'CHIMNEY DIVE', a: [x, yTop + 2, z], b: [x, G + 1.8, z], r: bore - 0.25 });
 }
 
 /*
@@ -517,13 +616,13 @@ function woods(I, r, keepOut) {
 const BLOCKS = [
   { name: 'Lamp House', u0: 34.6, u1: 50, v0: 46.4, v1: 78.1, h: 8, roof: 'gable', axis: 'v', floors: 2 },
   { name: 'Old Dust Sampling Laboratory', u0: 3.3, u1: 20.6, v0: 39.5, v1: 55.6, h: 5, floors: 1 },
-  { name: 'Old Fan House', u0: 77.7, u1: 93.3, v0: -3.9, v1: 16.7, h: 9, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Old Fan House', u0: 77.7, u1: 93.3, v0: -3.9, v1: 16.7, h: 9, roof: 'gable', axis: 'v', floors: 2, fall: [0.35, 0.7] },
   { name: 'Institute Winding House', u0: 15.1, u1: 24.6, v0: -36.4, v1: -23.2, h: 10, floors: 2 },
-  { name: 'Platt Winding House', u0: 92.8, u1: 106.4, v0: -33.2, v1: -22.7, h: 9, roof: 'gable', axis: 'u', floors: 2 },
+  { name: 'Platt Winding House', u0: 92.8, u1: 106.4, v0: -33.2, v1: -22.7, h: 9, roof: 'gable', axis: 'u', floors: 2, fall: [0.4, 0.75] },
   { name: 'Store', u0: -13.2, u1: -5, v0: -32.5, v1: -17, h: 5, roof: 'gable', axis: 'v', floors: 1 },
   { name: 'Electricians Workshop', u0: 151.4, u1: 162.6, v0: -26.1, v1: -18.4, h: 5, roof: 'gable', axis: 'u', floors: 1 },
   { name: 'Hesketh Winding House', u0: 140.9, u1: 168.5, v0: -5.7, v1: 40, h: 13, roof: 'gable', axis: 'v', floors: 2 },
-  { name: 'Hesketh Power House', u0: 143, u1: 166, v0: 40, v1: 71, h: 10, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Hesketh Power House', u0: 143, u1: 166, v0: 40, v1: 71, h: 10, roof: 'gable', axis: 'v', floors: 2, fall: [0.2, 0.55] },
   { name: 'Pump House', u0: -122.7, u1: -117, v0: -7.1, v1: 1.9, h: 5, floors: 1 },
   { name: 'Old Methane Store', u0: -82.5, u1: -58.3, v0: -0.7, v1: 5.3, h: 4 },
   { name: 'outbuildings', u0: -47.6, u1: -21, v0: -9.2, v1: 11.6, h: 6, roof: 'gable', axis: 'u', floors: 1 },
@@ -531,10 +630,10 @@ const BLOCKS = [
   { name: 'Main Office', u0: -12.2, u1: 10.1, v0: 109.2, v1: 142.9, h: 11, roof: 'gable', axis: 'v', floors: 3 },
   { name: 'Wage Office', u0: 10.5, u1: 18.7, v0: 108.2, v1: 133.9, h: 9, floors: 2 },
   { name: 'Laboratory', u0: 19.4, u1: 37.4, v0: 117.6, v1: 143.7, h: 9, roof: 'gable', axis: 'u', floors: 2 },
-  { name: 'Pit Head Baths', u0: 38, u1: 122.8, v0: 104, v1: 149.8, h: 10, floors: 2 },
+  { name: 'Pit Head Baths', u0: 38, u1: 122.8, v0: 104, v1: 149.8, h: 10, floors: 2, hole: [0.3, 0.5, 0.3, 0.65] },
   { name: 'Rescue Station', u0: 124, u1: 140.9, v0: 100, v1: 119.2, h: 8, roof: 'gable', axis: 'u', floors: 2 },
-  { name: 'Geology Office', u0: 158, u1: 179.1, v0: 98.3, v1: 141, h: 8, roof: 'gable', axis: 'v', floors: 2 },
-  { name: 'workshop', u0: 50.1, u1: 60.9, v0: -8.8, v1: 31, h: 6, roof: 'gable', axis: 'v', floors: 1 },
+  { name: 'Geology Office', u0: 158, u1: 179.1, v0: 98.3, v1: 141, h: 8, roof: 'gable', axis: 'v', floors: 2, fall: [0.6, 0.85] },
+  { name: 'workshop', u0: 50.1, u1: 60.9, v0: -8.8, v1: 31, h: 6, roof: 'gable', axis: 'v', floors: 1, fall: [0.55, 0.8] },
   { name: 'shed', u0: 146, u1: 162, v0: -40, v1: -28, h: 6, roof: 'gable', axis: 'u' },
 ];
 /* Every building's footprint, so a wall knows when it backs onto another
@@ -670,6 +769,9 @@ export function bandoGaps() {
   }
   g.push({ name: 'GANTRY', x: X(GANTRY.u), z: Z((CUT.v0 + CUT.v1) / 2), along: 'x', w: CUT.v1 - CUT.v0 - 3.2, h0: 0.5, h1: GANTRY.y0 - 0.2, points: 250 });
   g.push({ name: 'BOILER HOUSE', x: X(12), z: Z(36), along: 'z', w: 4.6, h0: G + 0.2, h1: G + 5.2, points: 250 });
+  /* out of the chimney's foot through the flue arch (the dive's exit) */
+  const c = chimneyBore();
+  g.push({ name: 'THE FLUE', x: c.x, z: c.z, along: 'z', w: 2 * Math.min(CHIMNEY.arch / 2, c.bore + 0.1) - 0.1, h0: G + 0.1, h1: G + CHIMNEY.arch - 0.1, points: 1500 });
   return g;
 }
 
@@ -759,6 +861,56 @@ function details(I, r) {
       bush(u + r.range(-2.5, 2.5), v + r.range(-2.5, 2.5), r.range(1.2, 2.2), greens[r.int(0, 3)]);
     }
   }
+  /* SELF SEEDED TREES, the footage's site: birch and sycamore have come up
+   * all over the colliery since it closed, between the buildings, against
+   * their walls and inside the roofless ones, so most lines on the site go
+   * between trees (the owner's "make these maps special" of 2026-12-15).
+   * Off the doors, the headframes, the stack and the drive, and off every
+   * building by more than a crown. */
+  const seeded = [];
+  const clear = (u, v, R) => !(inside(u, v, R + 1.2) || inYard(u, v) || nearFrame(u, v) || Math.hypot(u - CHIMNEY.u, v - CHIMNEY.v) < 14 || nearWay(X(u), Z(v), R + 4)
+      || (u > CONVEYOR.u0 - 6 && u < CONVEYOR.u1 + 6 && Math.abs(v - CONVEYOR.v) < 7)
+      || (u > SOLAR.u0 - 4 && u < SOLAR.u1 + 4 && v > SOLAR.v0 - 4 && v < SOLAR.v1 + 4)
+      || (u > PODS.u0 - 4 && u < PODS.u1 + 4 && v > PODS.v0 - 4 && v < PODS.v1 + 4)
+      || (u > -95 && u < -6 && v > 82 && v < 106) || (u > -26 && u < -6 && v > 98 && v < 167)
+      || (v > CUT.bank - 2 && v < CUT.v1 + 3));
+  /* in groves, as they come up: a few trees close, crowns meeting, rough
+   * grass under them, scrub at their edge */
+  for (let k = 0; k < 200 && seeded.length < 110; k += 1) {
+    const gu = r.range(-130, 195);
+    const gv = r.range(-36, 165);
+    if (!clear(gu, gv, 4)) continue;
+    const n = r.int(3, 6);
+    let grown = 0;
+    for (let j = 0; j < n * 3 && grown < n; j += 1) {
+      const u = gu + r.range(-7, 7);
+      const v = gv + r.range(-7, 7);
+      const h = r.range(7, 13);
+      const R = h * 0.26;
+      if (!clear(u, v, R) || seeded.some(([a, b]) => Math.hypot(a - u, b - v) < 3.8)) continue;
+      seeded.push([u, v]);
+      birch(I, X(u), Z(v), G, h, r, 2);
+      grown += 1;
+    }
+    if (grown) {
+      const pts = [];
+      for (let q = 0; q < 8; q += 1) {
+        const a = (q / 8) * Math.PI * 2;
+        const d = r.range(6, 10);
+        pts.push([X(gu + Math.cos(a) * d), Z(gv + Math.sin(a) * d)]);
+      }
+      I.poly('sqGrassAutumn', 'sqGrassAutumn', pts, G, G + 0.025, true);
+    }
+  }
+  /* and up through the fallen roofs: a sycamore in the baths' hall and one
+   * in the power house, their crowns out through the holes, a heap of the
+   * roof under each */
+  for (const [u, v, h] of [[76, 126, 18], [150, 57, 17]]) {
+    birch(I, X(u), Z(v), G, h, r, 3);
+    const R = 1.6;
+    I.ball('sqRubble', X(u + 3), G, Z(v + 2), R, 0.45);
+    I.cap('sqRubble', [X(u + 3) - R * 0.3, G, Z(v + 2)], [X(u + 3) + R * 0.3, G, Z(v + 2)], R * 0.38, { kind: 'rock', name: 'rubble' });
+  }
   /* inside the ruins: scrub, rubble heaps, a fallen beam */
   for (const ru of FOOTPRINTS.filter((f) => /Boiler|Heapstead|Tub/.test(f.name))) {
     for (let k = 0; k < 5; k += 1) {
@@ -832,7 +984,8 @@ function details(I, r) {
     }
     I.cap('sqRustDark', corner(u, -1, false).map((q, i) => (i === 1 ? G + 1.2 : q)), corner(u, 1, false).map((q, i) => (i === 1 ? G + 1.2 : q)), 0.07, { kind: 'pole', name: 'trestle tie' });
   }
-  I.lines = [{ name: 'CONVEYOR', a: [X(cv.u0 + 0.5), cv.y0 + cv.h / 2, Z(cv.v)], b: [X(cv.u1 - 0.5), cv.y1 + cv.h / 2, Z(cv.v)], r: Math.min(hw, cv.h / 2) - 0.25 }];
+  I.lines = I.lines || [];
+  I.lines.push({ name: 'CONVEYOR', a: [X(cv.u0 + 0.5), cv.y0 + cv.h / 2, Z(cv.v)], b: [X(cv.u1 - 0.5), cv.y1 + cv.h / 2, Z(cv.v)], r: Math.min(hw, cv.h / 2) - 0.25 });
   /* coal tubs left on the cutting's rails */
   for (const u of [18, 21.2, 24.4, -42, -38.8, 200]) {
     sbox(I, 'sqRust', u, 0.3, -49.5, u + 2.6, 1.3, -48.5, { name: 'coal tub' });

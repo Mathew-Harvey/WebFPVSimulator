@@ -100,6 +100,97 @@ function oak(I, x, z, h, r, o = {}) {
   I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 2.4 + h * 0.08, 9, r), y, y + 0.06);
 }
 
+/*
+ * AN OPEN OAK, the owner's "make these maps special" of 2026-12-15, after
+ * the footage: the field's oaks are not balls of leaves but crowns you can
+ * see the sky through, limbs and branches carrying clumps of leaf with air
+ * between them, and Gaz's lines go through that air. So a field oak is a
+ * trunk, three to five limbs climbing out, two or three branches off each
+ * limb's end, and a clump of leaf on every branch tip and limb end: no core,
+ * so the middle of the crown is limbs and air. Every limb and branch is
+ * solid as drawn, every clump a capsule inside what is drawn.
+ *
+ *   o.window  'x' or 'z': keep the crown open along that axis through its
+ *             middle, a window to fly straight through (a named gap)
+ *   o.low     a low limb reaching out level at that height, to flip under
+ */
+export const WINDOW_SPREAD = 0.42;
+function openOak(I, x, z, h, r, o = {}) {
+  const y = H;
+  const R = h * (o.spread ?? 0.48);
+  const Rv = h * 0.34;
+  const cy = y + h * 0.6;
+  const split = y + h * (o.split ?? 0.3);
+  const tr = 0.3 + h * 0.028;
+  I.cap('sqBark', [x, y - 0.2, z], [x, split, z], tr, { kind: 'tree', name: 'oak trunk' });
+  const tone = ['sqOak', 'sqOakDark', 'sqOakLight', 'sqOak'][r.int(0, 3)];
+  const crown = { crown: [x, cy, z], crownSy: Rv / R };
+  const leaf = (lx, ly, lz, lr) => {
+    I.ball(tone, lx, ly, lz, lr, 0.82);
+    Object.assign(I.balls[I.balls.length - 1], crown);
+    I.cap('sqOak', [lx, ly - 0.04, lz], [lx, ly + 0.04, lz], lr * 0.6, { kind: 'canopy', name: 'oak crown', draw: false });
+  };
+  /* the limbs' bearings: evenly round, or, round a window, in the two
+   * sides clear of it, so the window's axis has no limb near it */
+  const limbs = o.limbs ?? r.int(3, 5);
+  const a0 = r.range(0, Math.PI * 2);
+  const bearings = [];
+  if (o.window) {
+    const ax = o.window === 'x' ? 0 : Math.PI / 2;
+    const per = Math.max(2, Math.round(limbs / 2));
+    for (const side of [1, -1]) {
+      for (let k = 0; k < per; k += 1) {
+        const t = per === 1 ? 0.5 : k / (per - 1);
+        bearings.push(ax + side * (Math.PI / 2 + (t - 0.5) * (Math.PI - 2 * (WINDOW_SPREAD + 0.75))));
+      }
+    }
+  } else {
+    for (let k = 0; k < limbs; k += 1) {
+      bearings.push(a0 + (k / limbs) * Math.PI * 2 + r.range(-0.3, 0.3));
+    }
+  }
+  const tipSpread = o.window ? 0.32 : 0.5;
+  for (const a of bearings) {
+    /* the limb: up and out from the split to about half the crown */
+    const d = R * r.range(0.42, 0.55);
+    const ey = cy + Rv * r.range(-0.15, 0.15);
+    const e = [x + Math.cos(a) * d, ey, z + Math.sin(a) * d];
+    I.cap('sqBark', [x, split - 0.3, z], e, tr * 0.5, { kind: 'tree', name: 'oak limb' });
+    leaf(e[0], e[1] + 0.3, e[2], R * r.range(0.2, 0.25));
+    /* its branches, out to the crown's skin, each with its clump and a
+     * second, smaller one partway along, so the crown is full at its rim
+     * and open in its middle */
+    const nb = r.int(3, 4);
+    for (let b = 0; b < nb; b += 1) {
+      const ba = a + (b / (nb - 1) - 0.5) * 2 * tipSpread + r.range(-0.08, 0.08);
+      const el = r.range(-0.4, 0.85);
+      const lr = R * r.range(0.21, 0.27);
+      const reach = R - lr * 0.6;
+      const t = [x + Math.cos(ba) * Math.cos(el) * reach, cy + Math.sin(el) * (Rv - lr * 0.5), z + Math.sin(ba) * Math.cos(el) * reach];
+      I.cap('sqBark', e, t, Math.max(0.07, tr * 0.22), { kind: 'tree', name: 'oak branch' });
+      leaf(t[0], t[1], t[2], lr);
+      const f = r.range(0.45, 0.6);
+      const up = lr * r.range(0.5, 0.9);
+      leaf(e[0] + (t[0] - e[0]) * f, e[1] + (t[1] - e[1]) * f + up, e[2] + (t[2] - e[2]) * f, lr * 0.8);
+    }
+  }
+  /* a crown of the open kind still has a top: two clumps over the middle,
+   * high enough to leave a window under them */
+  for (let k = 0; k < 2; k += 1) {
+    const ta = (o.window === 'x' ? Math.PI / 2 : o.window === 'z' ? 0 : a0) + k * Math.PI;
+    leaf(x + Math.cos(ta) * R * 0.22, cy + Rv * 0.72, z + Math.sin(ta) * R * 0.22, R * 0.27);
+  }
+  if (o.low) {
+    const a = o.lowDir ?? a0 + 0.5;
+    const e = [x + Math.cos(a) * R * 1.0, y + o.low + 0.35, z + Math.sin(a) * R * 1.0];
+    I.cap('sqBark', [x, y + o.low, z], e, 0.17, { kind: 'tree', name: 'low limb' });
+    I.ball('sqOakDark', e[0], e[1] + 1.0, e[2], 1.4, 0.7);
+    I.cap('sqOak', [e[0], e[1] + 1.0, e[2]], [e[0], e[1] + 1.05, e[2]], 0.8, { kind: 'canopy', name: 'low leaves', draw: false });
+  }
+  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 2.4 + h * 0.08, 9, r), y, y + 0.06);
+  return { x, z, cy, R, Rv };
+}
+
 /* An irregular ring of points round (x, z), radius about `rad`. */
 function blob(x, z, rad, n, r) {
   const out = [];
@@ -153,27 +244,33 @@ function forked(I, p, r) {
  * THE TREES OF THE FIELD, the ones the lines are flown round. Each is
  * { x, z, h, ... } and named for the line it is in the footage for.
  */
-export const LONE_OAK = { x: -10, z: 5, h: 13, low: 1.7, lowDir: 0.3 };
+export const LONE_OAK = { x: -10, z: 5, h: 13, low: 1.7, lowDir: 0.3, window: 'x' };
 export const PAIR = { x: 45, z: -35, h: 10, fork: 1.0 };
 export const CLUMP = { x: -60, z: -40, h: 11 };
 export const SOLO = [
-  { x: 70, z: 35, h: 13 }, { x: -85, z: 40, h: 11 }, { x: 15, z: -80, h: 10 },
-  { x: 110, z: -20, h: 12 }, { x: -120, z: -10, h: 13 }, { x: 95, z: 75, h: 9 }, { x: -40, z: 70, h: 10 },
+  { x: 70, z: 35, h: 13, window: 'z', name: 'CROWN WINDOW' }, { x: -85, z: 40, h: 11 }, { x: 15, z: -80, h: 10 },
+  { x: 110, z: -20, h: 12 }, { x: -120, z: -10, h: 13, window: 'x', name: 'WEST CROWN' }, { x: 95, z: 75, h: 9 }, { x: -40, z: 70, h: 10 },
   { x: 30, z: 20, h: 9 }, { x: -30, z: -25, h: 11 }, { x: 85, z: -70, h: 12 }, { x: -100, z: -75, h: 11 },
   { x: 140, z: 30, h: 10 }, { x: -140, z: 70, h: 12 }, { x: 55, z: 80, h: 8 }, { x: -70, z: 15, h: 9 },
   { x: 5, z: -40, h: 8 },
 ];
 
+const CROWNS = [];
 function fieldTrees(I, r) {
-  oak(I, LONE_OAK.x, LONE_OAK.z, LONE_OAK.h, r, { low: LONE_OAK.low, lowDir: LONE_OAK.lowDir, limbs: 5, spread: 0.48 });
+  CROWNS.length = 0;
+  const L = LONE_OAK;
+  CROWNS.push({ name: 'THROUGH THE CROWN', along: L.window, ...openOak(I, L.x, L.z, L.h, r, { low: L.low, lowDir: L.lowDir, limbs: 4, spread: 0.5, window: L.window }) });
   forked(I, PAIR, r);
   /* the clump of three: crowns that meet with a window between them */
   const c = CLUMP;
-  oak(I, c.x - 4, c.z, c.h, r, { spread: 0.3, limbs: 3 });
-  oak(I, c.x + 4, c.z + 1, c.h * 0.9, r, { spread: 0.3, limbs: 3 });
-  oak(I, c.x + 1, c.z + 7, c.h * 0.85, r, { spread: 0.3, limbs: 3 });
+  openOak(I, c.x - 4, c.z, c.h, r, { spread: 0.32, limbs: 3 });
+  openOak(I, c.x + 4, c.z + 1, c.h * 0.9, r, { spread: 0.32, limbs: 3 });
+  openOak(I, c.x + 1, c.z + 7, c.h * 0.85, r, { spread: 0.32, limbs: 3 });
   for (const s of SOLO) {
-    oak(I, s.x, s.z, s.h, r);
+    const t = openOak(I, s.x, s.z, s.h, r, { window: s.window });
+    if (s.window) {
+      CROWNS.push({ name: s.name, along: s.window, ...t });
+    }
   }
 }
 
@@ -410,6 +507,7 @@ function town(I, r) {
 
 /* The named gaps: the lines in Squadding Quads' footage. */
 export function treeGaps() {
+  treesLayout();
   const g = [];
   const p = PAIR;
   /* the V's clear width at its foot, 3 m up, between the stems' skins */
@@ -417,6 +515,12 @@ export function treeGaps() {
   const w = 2 * (forkStem(p, 1, y0) - p.x) - 2 * STEM_R - 0.05;
   g.push({ name: 'KNIFE EDGE', x: p.x, z: p.z, along: 'z', w, h0: H + y0, h1: H + 4.6, points: 1000 });
   g.push({ name: 'UNDER THE LIMB', x: LONE_OAK.x + Math.cos(LONE_OAK.lowDir) * 3.2, z: LONE_OAK.z + Math.sin(LONE_OAK.lowDir) * 3.2, along: 'z', w: 3, h0: H + 0.3, h1: H + LONE_OAK.low - 0.25, points: 500 });
+  /* the windows through the open crowns, at the crown's middle, the
+   * width the limbs and clumps leave (squad-check measures it) */
+  for (const c of CROWNS) {
+    const w = c.R * 0.42;
+    g.push({ name: c.name, x: c.x, z: c.z, along: c.along, w, h0: c.cy - c.Rv * 0.08, h1: c.cy + c.Rv * 0.32, points: 750 });
+  }
   g.push({ name: 'THE CLUMP', x: CLUMP.x - 1.6, z: CLUMP.z + 1.5, along: 'z', w: 2.4, h0: H + 0.5, h1: H + 3.2, points: 500 });
   return g;
 }

@@ -147,6 +147,19 @@ export function drawIsle(kit, I, low) {
     kit.begin(0, 0, 0, 0, cellOf(c, (c.a[0] + c.b[0]) / 2, (c.a[2] + c.b[2]) / 2));
     kit.cyl(c.m, c.a, c.b, c.r, c.seg, c.rTop);
   }
+  /* A hollow stack (the Bando's chimney): the outer wall and its lip as
+   * one lathe, the bore as another facing in, so the open top is seen as
+   * the hole it is. Lathe faces point out for a profile that climbs, so
+   * the bore's profile runs down. */
+  for (const t of I.tubes || []) {
+    kit.begin(0, 0, 0, 0, cellOf(t, t.x, t.z));
+    const out = new THREE.LatheGeometry([new THREE.Vector2(t.r0, t.y0), new THREE.Vector2(t.r1, t.y1), new THREE.Vector2(t.bore, t.y1)], t.seg);
+    out.translate(t.x, 0, t.z);
+    kit.add(t.m, out);
+    const bore = new THREE.LatheGeometry([new THREE.Vector2(t.bore, t.y1), new THREE.Vector2(t.bore, t.y0 - 0.6)], t.seg);
+    bore.translate(t.x, 0, t.z);
+    kit.add(t.inner, bore);
+  }
   for (const c of I.cones) {
     if (skip(c)) {
       continue;
@@ -314,4 +327,80 @@ export function houseInk(post) {
   if (g && g.uSaturation) {
     g.uSaturation.value = 0.96;
   }
+}
+
+/*
+ * THE BIRDS, the owner's "make these maps special" of 2026-12-15: rooks
+ * wheeling round the Bando's chimney top and over its headframes, and over
+ * the Field's clump, as they do in every frame of the footage. Life costs
+ * one draw call a map: every bird is an instance of one ink black V, posed
+ * each frame from the clock the shell hands updateAnim (simulated time, so
+ * a paused flight pauses them) and never from frame time. Drawn only: a
+ * bird gets out of a quad's way, so none of them is solid.
+ *
+ * A flock is { c: [x, y, z], n, r: [min, max], h: [min, max], w } (w the
+ * turn rate, radians a second, its sign the way round).
+ */
+const BIRD = (() => {
+  /* a rook from below and behind: two swept wings and a wedge of tail,
+   * 0.9 m tip to tip, its tips raised so a flap reads as a flap */
+  const v = [
+    0, 0, 0.22, -0.45, 0.12, -0.05, 0, 0, -0.08,
+    0, 0, 0.22, 0, 0, -0.08, 0.45, 0.12, -0.05,
+    0, 0, -0.08, -0.09, 0, -0.32, 0.09, 0, -0.32,
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+})();
+
+export function flocks(scene, list, seed = 1) {
+  const birds = [];
+  let s = seed >>> 0;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (const f of list) {
+    for (let k = 0; k < f.n; k += 1) {
+      birds.push({
+        c: f.c, w: f.w * (0.85 + rnd() * 0.3), a0: rnd() * Math.PI * 2,
+        r: f.r[0] + rnd() * (f.r[1] - f.r[0]), h: f.h[0] + rnd() * (f.h[1] - f.h[0]), ph: rnd() * 100,
+      });
+    }
+  }
+  const mat = new THREE.MeshBasicMaterial({ color: 0x1c1a22, side: THREE.DoubleSide, fog: true });
+  const mesh = new THREE.InstancedMesh(BIRD, mat, birds.length);
+  mesh.name = 'birds';
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const p = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  return {
+    update(ms) {
+      const t = ms / 1000;
+      for (let i = 0; i < birds.length; i += 1) {
+        const b = birds[i];
+        const a = b.a0 + b.w * t;
+        /* each bird's own wander in and out and up and down */
+        const r = b.r * (1 + 0.18 * Math.sin(t * 0.31 + b.ph));
+        p.set(b.c[0] + Math.cos(a) * r, b.c[1] + b.h + 1.6 * Math.sin(t * 0.47 + b.ph), b.c[2] + Math.sin(a) * r);
+        /* heading along the circle, banked into it */
+        const dir = b.w > 0 ? 1 : -1;
+        e.set(0, -a - (dir * Math.PI) / 2 + Math.PI, -dir * 0.35);
+        q.setFromEuler(e);
+        /* flap in bursts, glide between: the tips' rise is the flap */
+        const burst = Math.sin(t * 0.9 + b.ph) > 0.2;
+        const flap = burst ? Math.sin(t * 11 + b.ph * 3) : 0.35;
+        sc.set(1, 0.4 + 1.6 * flap, 1);
+        m4.compose(p, q, sc);
+        mesh.setMatrixAt(i, m4);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
 }

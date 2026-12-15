@@ -28,8 +28,8 @@ import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
-import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
-import { treesLayout, tourPoints, H } from './plan.js';
+import { drawIsle, wireLines, nearCull, houseInk, flocks } from '../sqbando/draw.js';
+import { treesLayout, tourPoints, H, CLUMP, LONE_OAK } from './plan.js';
 import { sqtreesDocument } from './yard.js';
 
 const NEAR_R = { medium: 60, high: 80 };
@@ -93,6 +93,17 @@ export async function buildMap(shell, onProgress, options) {
   map.attract = { path: tourPoints().map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 6 };
   map.scene.add(wireLines(I));
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  /* rooks wheeling over the clump and a pair over the lone oak */
+  const birds = flocks(map.scene, [
+    { c: [CLUMP.x, H + 14, CLUMP.z], n: 7, r: [8, 18], h: [2, 9], w: 0.28 },
+    { c: [LONE_OAK.x, H + 16, LONE_OAK.z], n: 2, r: [6, 10], h: [0, 4], w: -0.4 },
+  ], 11);
+  birds.update(0);
+  const anim = map.updateAnim;
+  map.updateAnim = (step) => {
+    anim.call(map, step);
+    birds.update(step);
+  };
   map.cardLens = CARD_LENS;
   return map;
 }

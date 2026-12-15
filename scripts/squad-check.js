@@ -161,6 +161,19 @@ function checkMap(id, name, layout, gaps, doc, spawn) {
 checkMap('sqbando', SQBANDO_NAME, bandoLayout(), bandoGaps(), sqbandoDocument(), bandoSpawn());
 checkMap('sqtrees', SQTREES_NAME, treesLayout(), treeGaps(), sqtreesDocument(), treesSpawn());
 
+console.log('squad-check: the start stands on the raised ground');
+{
+  const { G } = await import('../src/maps/sqbando/plan.js');
+  const { H } = await import('../src/maps/sqtrees/plan.js');
+  for (const [f, name, val, y] of [['sqbando', 'G', G, bandoSpawn().y], ['sqtrees', 'H', H, treesSpawn().y]]) {
+    const src = readFileSync(new URL(`../src/maps/${f}/index.js`, import.meta.url), 'utf8');
+    /* buildBuilt seats the pads with topUnder from padBase, which reaches
+     * only PLATFORM_REACH above it: padBase must be the plateau's top or
+     * the craft starts inside the hidden plateau box and cannot take off. */
+    say(new RegExp(`padBase: ${name},`).test(src) && Math.abs(val - y) < 0.1, `${f} seats its pads on the plateau (padBase ${name} = ${val})`, `spawn y ${y}`);
+  }
+}
+
 console.log('squad-check: the pen');
 const draw = readFileSync(new URL('../src/maps/sqbando/draw.js', import.meta.url), 'utf8');
 say(/kit\.add\(b\.m, crownLump\(b\.far \? LOW_BALL : CLUMPS\[/.test(draw) && /if \(low\) \{\s*kit\.add\(b\.m, LOW_BALL/.test(draw), 'crown balls are the town\'s clumps on Medium and High, shaded as one crown');

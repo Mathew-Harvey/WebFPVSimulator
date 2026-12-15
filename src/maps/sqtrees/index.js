@@ -29,7 +29,7 @@ import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
 import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
-import { treesLayout, tourPoints } from './plan.js';
+import { treesLayout, tourPoints, H } from './plan.js';
 import { sqtreesDocument } from './yard.js';
 
 const NEAR_R = { medium: 60, high: 80 };
@@ -58,7 +58,11 @@ export async function buildMap(shell, onProgress, options) {
       drawIsle(kit, I, low);
     },
     floor: () => 0,
-    padBase: 0,
+    /* The pads stand on the raised ground (the plan's H), which is a
+     * hidden box: from the paving's 0, topUnder reaches only 0.55 m up, so
+     * the craft was seated at 0 inside that box and could not lift off
+     * (the owner, 2026-12-15 11:06Z: "both new maps i can't take off"). */
+    padBase: H,
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: sqtreesDocument(), extra, sponsorMarks: false, markSpots: [] });

@@ -148,6 +148,22 @@ function checkMap(id, name, layout, gaps, doc, spawn) {
   if (ways.length) {
     say(shut === 0, `every doorway is clear for the craft (${ways.length} doorways)`, shut ? `${shut} blocked, first ${firstShut}` : '');
   }
+  /* A sloped line (the Bando's conveyor): its middle clear for the craft
+   * end to end, inside a tube of radius r. */
+  for (const L of I.lines || []) {
+    let blocked = null;
+    for (let t = 0; t <= 1 + 1e-9 && !blocked; t += 0.01) {
+      const c = L.a.map((q, i) => q + (L.b[i] - q) * t);
+      for (const [dy, dz] of [[0, 0], [L.r - CRAFT_R, 0], [-(L.r - CRAFT_R), 0], [0, L.r - CRAFT_R], [0, -(L.r - CRAFT_R)]]) {
+        const p = hit(c[0], c[1] + dy, c[2] + dz, CRAFT_R);
+        if (p) {
+          blocked = `${p.name} at ${c[0].toFixed(1)}, ${(c[1] + dy).toFixed(1)}, ${(c[2] + dz).toFixed(1)}`;
+          break;
+        }
+      }
+    }
+    say(!blocked, `${L.name} is clear for the craft end to end`, blocked || '');
+  }
   const named = doc.elements.filter((e) => e.type === 'gap');
   say(named.length === gaps.length && named.every((e) => e.name && e.points > 0), 'every gap is in the document, named, with points', `${named.length}`);
   say(new Set(named.map((e) => e.name)).size === named.length, 'no two gaps share a name');

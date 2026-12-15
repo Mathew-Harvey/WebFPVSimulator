@@ -473,7 +473,9 @@ function birch(I, x, z, y, h, r, lumps = 3) {
   /* The solid is a short capsule in the first lump, which sits on the
    * trunk's axis, so it is inside what is drawn on every preset. */
   I.cap('sqGold', [x, y + h * 0.6 - R * 0.12, z], [x, y + h * 0.6 + R * 0.12, z], R * 0.6, { kind: 'canopy', name: 'crown', draw: false });
-  const tones = ['sqGold', 'sqOrange', 'sqOlive', 'sqGold'];
+  /* Summer, as every frame of the footage: the site is green and the
+   * scrub has taken the ruins (the detail pass of 2026-12-15). */
+  const tones = ['sqOak', 'sqOakLight', 'sqOlive', 'sqOakDark'];
   /* one tone a tree, shaded as one mass (crownLump in draw.js) */
   const tone = tones[r.int(0, 3)];
   for (let k = 0; k < lumps; k += 1) {
@@ -681,6 +683,216 @@ export function tourPoints() {
   return [[X(8), G + 12, Z(80)], [X(-20), G + 50, Z(10)], [X(60), G + 30, Z(-30)], [X(150), G + 20, Z(-50)], [X(220), G + 40, Z(20)], [X(100), G + 45, Z(90)]];
 }
 
+/*
+ * THE DETAIL PASS, the owner's of 2026-12-15 ("now we need to add details
+ * that make it aaa quality map ... implement for both maps"), from the
+ * footage: the scrub that has taken the site (bushes against every
+ * building and inside the ruins, ivy up the corners), the heritage lamps
+ * along the drive, the second, square chimney, the inclined conveyor from
+ * the Platt headframe (a sloped lattice tube, a line to fly up), coal tubs
+ * left on the cutting's rails, rubble in the ruins, puddles on the yard,
+ * and past the woods the patchwork of fields and a line of pylons. Every
+ * drawn thing a quad can reach is solid; flowers, ivy and puddles are
+ * paint, a few centimetres proud.
+ */
+export const CONVEYOR = { u0: 32, u1: 70, v: -30, y0: G + 3, y1: G + 14, w: 2.8, h: 2.8 };
+export const CHIMNEY2 = { u0: -33, u1: -29.5, v0: 17, v1: 20.5, h: 24 };
+function details(I, r) {
+  const ways = I.ways || [];
+  const nearWay = (x, z, d) => ways.some((w) => Math.abs(w.x - x) < d + (w.along === 'z' ? w.w / 2 : 0) && Math.abs(w.z - z) < d + (w.along === 'x' ? w.w / 2 : 0));
+  const inside = (u, v, pad = 0) => FOOTPRINTS.some((f) => u > f.u0 - pad && u < f.u1 + pad && v > f.v0 - pad && v < f.v1 + pad);
+  const inYard = (u, v) => u > YARD.u0 - 3 && u < YARD.u1 + 3 && v > YARD.v0 - 3 && v < YARD.v1 + 3;
+  const nearFrame = (u, v) => HEADFRAMES.some((f) => Math.hypot(u - f.u, v - f.v) < 16);
+  const bush = (u, v, R, m) => {
+    const x = X(u);
+    const z = Z(v);
+    I.ball(m, x, G + R * 0.5, z, R, 0.8);
+    Object.assign(I.balls[I.balls.length - 1], { crown: [x, G + R * 0.4, z], crownSy: 0.8 });
+    I.cap(m, [x, G + R * 0.45, z], [x, G + R * 0.55, z], R * 0.55, { kind: 'canopy', name: 'scrub', draw: false });
+  };
+  const greens = ['sqHedge', 'sqOakDark', 'sqOak', 'sqOakLight'];
+  /* scrub hugging the buildings, off the doorways */
+  for (const f of FOOTPRINTS) {
+    const per = 2 * ((f.u1 - f.u0) + (f.v1 - f.v0));
+    const n = Math.round(per / 7);
+    for (let k = 0; k < n; k += 1) {
+      const t = r.range(0, per);
+      const R = r.range(1.0, 2.0);
+      const off = R + 0.6;
+      let u;
+      let v;
+      const a = f.u1 - f.u0;
+      const b = f.v1 - f.v0;
+      if (t < a) { u = f.u0 + t; v = f.v0 - off; } else if (t < a + b) { u = f.u1 + off; v = f.v0 + t - a; } else if (t < 2 * a + b) { u = f.u1 - (t - a - b); v = f.v1 + off; } else { u = f.u0 - off; v = f.v1 - (t - 2 * a - b); }
+      if (inside(u, v, R) || inYard(u, v) || nearFrame(u, v) || nearWay(X(u), Z(v), R + 3) || Math.hypot(u - CHIMNEY.u, v - CHIMNEY.v) < 8
+        || (v > CUT.bank - 2 && v < CUT.v1 + 2) || (u > CONVEYOR.u0 - 4 && u < CONVEYOR.u1 + 4 && Math.abs(v - CONVEYOR.v) < 5)) {
+        continue;
+      }
+      bush(u, v, R, greens[r.int(0, 3)]);
+    }
+    /* ivy up two corners, on the brick either side of the corner, where
+     * no opening is (they start 2.2 m in) */
+    I.dress(() => {
+      for (const [cu, cv, du, dv] of [[f.u0, f.v0, 1, 0], [f.u1, f.v1, -1, 0]]) {
+        const top = G + r.range(2.5, 5.5);
+        for (let y = G; y < top; y += 0.9) {
+          const w = r.range(0.7, 1.5) * (1 - (y - G) / (top - G) * 0.5);
+          spaint(I, 'sqOakDark', cu, y, cv - 0.06 * (cv === f.v0 ? 1 : -1), cu + du * w, Math.min(top, y + 0.95), cv - 0.02 * (cv === f.v0 ? 1 : -1));
+        }
+      }
+    });
+  }
+  /* and scrub out in the open grass between the buildings, in little
+   * thickets of two or three, as the site has gone back to scrub */
+  for (let k = 0; k < 70; k += 1) {
+    const u = r.range(-130, 200);
+    const v = r.range(-35, 170);
+    if (inside(u, v, 4) || inYard(u, v) || nearFrame(u, v) || Math.hypot(u - CHIMNEY.u, v - CHIMNEY.v) < 10 || nearWay(X(u), Z(v), 6)
+      || (u > CONVEYOR.u0 - 4 && u < CONVEYOR.u1 + 4 && Math.abs(v - CONVEYOR.v) < 5)
+      || (u > SOLAR.u0 - 3 && u < SOLAR.u1 + 3 && v > SOLAR.v0 - 3 && v < SOLAR.v1 + 3)
+      || (u > PODS.u0 - 3 && u < PODS.u1 + 3 && v > PODS.v0 - 3 && v < PODS.v1 + 3)
+      || (u > -95 && u < -8 && v > 84 && v < 104) || (u > -24 && u < -8 && v > 100 && v < 165)) {
+      continue;
+    }
+    const n = r.int(1, 3);
+    for (let j = 0; j < n; j += 1) {
+      bush(u + r.range(-2.5, 2.5), v + r.range(-2.5, 2.5), r.range(1.2, 2.2), greens[r.int(0, 3)]);
+    }
+  }
+  /* inside the ruins: scrub, rubble heaps, a fallen beam */
+  for (const ru of FOOTPRINTS.filter((f) => /Boiler|Heapstead|Tub/.test(f.name))) {
+    for (let k = 0; k < 5; k += 1) {
+      const u = r.range(ru.u0 + 3, ru.u1 - 3);
+      const v = r.range(ru.v0 + 2.5, ru.v1 - 2.5);
+      if (nearWay(X(u), Z(v), 4)) continue;
+      if (/Boiler/.test(ru.name) && (Math.abs(v - (ru.v0 + 9)) < 3.5 || Math.abs(v - (ru.v1 - 9)) < 3.5 || Math.abs(u - 12) < 5 || Math.abs(u + 8) < 5 || Math.abs(v - 20) < 4)) continue;
+      if (k % 2) {
+        bush(u, v, r.range(1.0, 1.6), greens[r.int(0, 3)]);
+      } else {
+        const R = r.range(1.0, 1.7);
+        I.ball('sqRubble', X(u), G, Z(v), R, 0.45);
+        I.cap('sqRubble', [X(u) - R * 0.3, G, Z(v)], [X(u) + R * 0.3, G, Z(v)], R * 0.38, { kind: 'rock', name: 'rubble' });
+      }
+    }
+  }
+  /* the heritage lamps along the drive, black posts, a lantern each */
+  const lamp = (u, v) => {
+    const x = X(u);
+    const z = Z(v);
+    I.post('sqSoot', x, z, G, G + 4.2, 0.09, { kind: 'pole', name: 'lamp post' });
+    I.box('sqLamp', x - 0.2, G + 4.2, z - 0.2, x + 0.2, G + 4.75, z + 0.2, { name: 'lantern' });
+    I.cone('sqSoot', x, G + 4.75, z, 0.34, 0.32, 4);
+    I.box('sqSoot', x - 0.26, G + 4.12, z - 0.26, x + 0.26, G + 4.2, z + 0.26, { name: 'lantern' });
+  };
+  for (let u = -84; u < -22; u += 13) {
+    lamp(u, 88.6);
+  }
+  for (let v = 106; v < 158; v += 13) {
+    lamp(-10.6, v);
+  }
+  /* the second chimney, square, by the boiler house's west end */
+  const c2 = CHIMNEY2;
+  sbox(I, 'sqBrickDark', c2.u0 - 0.6, G, c2.v0 - 0.6, c2.u1 + 0.6, G + 2.2, c2.v1 + 0.6, { name: 'chimney plinth' });
+  sbox(I, 'sqBrick', c2.u0, G + 2.2, c2.v0, c2.u1, G + c2.h, c2.v1, { name: 'square chimney' });
+  sbox(I, 'sqSoot', c2.u0 - 0.25, G + c2.h - 1.2, c2.v0 - 0.25, c2.u1 + 0.25, G + c2.h, c2.v1 + 0.25, { name: 'chimney cap' });
+  /* THE CONVEYOR: a sloped lattice tube from the Platt headframe down to a
+   * trestle by the Institute winding house, open end to end, a line to
+   * fly up or down its middle. Chords at the corners, a frame every 4 m,
+   * braces on its sides, trestles under it. */
+  const cv = CONVEYOR;
+  const yAt = (u) => cv.y0 + (cv.y1 - cv.y0) * ((u - cv.u0) / (cv.u1 - cv.u0));
+  const hw = cv.w / 2;
+  const corner = (u, sv, top) => [X(u), yAt(u) + (top ? cv.h : 0), Z(cv.v + sv * hw)];
+  for (const sv of [-1, 1]) {
+    for (const top of [false, true]) {
+      I.cap('sqRust', corner(cv.u0, sv, top), corner(cv.u1, sv, top), 0.12, { kind: 'pole', name: 'conveyor chord' });
+    }
+  }
+  for (let u = cv.u0; u <= cv.u1 + 1e-9; u += 4) {
+    I.cap('sqRust', corner(u, -1, false), corner(u, 1, false), 0.08, { kind: 'pole', name: 'conveyor frame' });
+    I.cap('sqRust', corner(u, -1, true), corner(u, 1, true), 0.08, { kind: 'pole', name: 'conveyor frame' });
+    for (const sv of [-1, 1]) {
+      I.cap('sqRust', corner(u, sv, false), corner(u, sv, true), 0.08, { kind: 'pole', name: 'conveyor frame' });
+      if (u + 4 <= cv.u1 + 1e-9) {
+        I.cap('sqRustDark', corner(u, sv, false), corner(u + 4, sv, true), 0.06, { kind: 'pole', name: 'conveyor brace' });
+      }
+    }
+    /* the walkway grating along its floor, drawn only, between the chords */
+    if (u + 4 <= cv.u1 + 1e-9) {
+      I.dress(() => {
+        I.cyl('sqSteel', corner(u, -0.4, false), corner(u + 4, -0.4, false), 0.05, 4);
+        I.cyl('sqSteel', corner(u, 0.4, false), corner(u + 4, 0.4, false), 0.05, 4);
+      });
+    }
+  }
+  for (let u = cv.u0 + 2; u < cv.u1 - 2; u += 9) {
+    for (const sv of [-1, 1]) {
+      const top = corner(u, sv, false);
+      I.cap('sqRust', [top[0], G, top[2] + sv * 0.6], [top[0], top[1] - 0.05, top[2]], 0.14, { kind: 'pole', name: 'trestle leg' });
+    }
+    I.cap('sqRustDark', corner(u, -1, false).map((q, i) => (i === 1 ? G + 1.2 : q)), corner(u, 1, false).map((q, i) => (i === 1 ? G + 1.2 : q)), 0.07, { kind: 'pole', name: 'trestle tie' });
+  }
+  I.lines = [{ name: 'CONVEYOR', a: [X(cv.u0 + 0.5), cv.y0 + cv.h / 2, Z(cv.v)], b: [X(cv.u1 - 0.5), cv.y1 + cv.h / 2, Z(cv.v)], r: Math.min(hw, cv.h / 2) - 0.25 }];
+  /* coal tubs left on the cutting's rails */
+  for (const u of [18, 21.2, 24.4, -42, -38.8, 200]) {
+    sbox(I, 'sqRust', u, 0.3, -49.5, u + 2.6, 1.3, -48.5, { name: 'coal tub' });
+    sbox(I, 'sqRustDark', u - 0.06, 1.2, -49.56, u + 2.66, 1.34, -48.44, { name: 'coal tub' });
+    sbox(I, 'sqSoot', u + 0.3, 0.05, -49.4, u + 2.3, 0.3, -48.6, { name: 'coal tub' });
+  }
+  /* puddles on the yard, paint */
+  I.dress(() => {
+    for (let k = 0; k < 9; k += 1) {
+      const u = r.range(YARD.u0 + 4, YARD.u1 - 4);
+      const v = r.range(YARD.v0 + 4, YARD.v1 - 4);
+      if (Math.hypot(u - SPAWN.u, v - SPAWN.v) < 6) continue;
+      const pts = [];
+      const rad = r.range(0.8, 2.2);
+      for (let j = 0; j < 7; j += 1) {
+        const t = (j / 7) * Math.PI * 2;
+        pts.push([X(u) + Math.cos(t) * rad * r.range(0.6, 1.2), Z(v) + Math.sin(t) * rad * r.range(0.5, 1.0)]);
+      }
+      I.poly('sqSoot', 'sqSoot', pts, G + 0.04, G + 0.045, true);
+    }
+    /* wild flowers in the grass round the offices and the yard's edge */
+    for (let k = 0; k < 260; k += 1) {
+      const u = r.range(-110, 200);
+      const v = r.range(-30, 170);
+      if (inside(u, v, 1) || inYard(u, v)) continue;
+      const m = r.chance(0.5) ? 'sqFlowerY' : 'sqFlowerW';
+      spaint(I, m, u - 0.07, G + 0.16, v - 0.07, u + 0.07, G + 0.28, v + 0.07);
+    }
+  });
+  /* past the woods: the patchwork of fields with their hedges, and a line
+   * of pylons, as every wide shot of the footage has them */
+  const fields = ['sqGrassGreen', 'sqStraw', 'sqGrassAutumn', 'sqGrassGreen'];
+  for (const [x0, z0, x1, z1] of [[-520, -560, -260, -330], [-260, -560, -20, -380], [260, -540, 520, -300], [300, -300, 560, -60], [320, 120, 560, 380], [-560, 200, -300, 460], [-300, 300, -40, 520], [80, 320, 340, 560]]) {
+    I.poly(fields[r.int(0, 3)], 'sqHedge', [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], G, G + 0.02);
+    I.box('sqHedge', x0, G, z0 - 1.2, x1, G + 2.4, z0, { name: 'field hedge' });
+    I.box('sqHedge', x0 - 1.2, G, z0, x0, G + 2.4, z1, { name: 'field hedge' });
+  }
+  const pyl = [[-420, -300], [-300, -120], [-200, 60], [-120, 250], [-40, 440]];
+  for (const [px, pz] of pyl) {
+    for (const [dx, dz] of [[-2.6, -2.6], [2.6, -2.6], [2.6, 2.6], [-2.6, 2.6]]) {
+      I.cap('sqPylon', [px + dx, G, pz + dz], [px + dx * 0.25, G + 36, pz + dz * 0.25], 0.2, { kind: 'pole', name: 'pylon' });
+    }
+    for (const y of [G + 24, G + 30]) {
+      I.cap('sqPylon', [px - 7.5, y, pz], [px + 7.5, y, pz], 0.18, { kind: 'pole', name: 'pylon arm' });
+    }
+    I.dress(() => {
+      for (let y = G + 6; y < G + 34; y += 6) {
+        const k = 2.6 * (1 - 0.75 * (y - G) / 36);
+        I.cyl('sqPylon', [px - k, y, pz - k], [px + k, y + 6, pz + k], 0.08, 4);
+        I.cyl('sqPylon', [px + k, y, pz - k], [px - k, y + 6, pz + k], 0.08, 4);
+      }
+    });
+  }
+  for (let k = 0; k + 1 < pyl.length; k += 1) {
+    for (const dx of [-7, 7]) {
+      I.wire('sqSteel', [pyl[k][0] + dx, G + 23.5, pyl[k][1]], [pyl[k + 1][0] + dx, G + 23.5, pyl[k + 1][1]], 7, 0.05);
+    }
+  }
+}
+
 let LAYOUT = null;
 export function bandoLayout() {
   if (LAYOUT) {
@@ -731,6 +943,7 @@ export function bandoLayout() {
   };
   woods(I, r, keepOut);
   skyline(I, r);
+  details(I, r);
   LAYOUT = { parts: [...I.P.list], I };
   return LAYOUT;
 }

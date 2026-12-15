@@ -244,9 +244,150 @@ function ground(I, r) {
   }
 }
 
+/*
+ * THE DETAIL PASS, the owner's of 2026-12-15 ("the field is good, now we
+ * need to add details that make it aaa quality map"). What a walker sees on
+ * the hill, each solid where it is drawn and each a thing to fly round:
+ * benches on the mown paths, a bin and the footpath's waymark posts, a
+ * fallen oak limb by the clump, gorse and hawthorn along the brow of the
+ * hill, molehills, wild flowers and tufts in the uncut strips (drawn only,
+ * dropped on Low), and a line of pylons across the far fields.
+ */
+function details(I, r, keepOut) {
+  const bench = (x, z, yaw) => {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    /* axis aligned: a bench faces along z (yaw 0) or along x */
+    const along = Math.abs(c) > Math.abs(s);
+    const L = 0.9;
+    const D = 0.22;
+    const box = (m, a0, y0, b0, a1, y1, b1, o) => (along
+      ? I.box(m, x + a0, y0, z + b0, x + a1, y1, z + b1, o)
+      : I.box(m, x + b0, y0, z + a0, x + b1, y1, z + a1, o));
+    const back = (along ? c : s) > 0 ? -1 : 1;
+    box('sqBark', -L, H + 0.42, -D, L, H + 0.5, D, { name: 'bench seat' });
+    box('sqBark', -L, H + 0.6, back * D, L, H + 0.95, back * (D + 0.07), { name: 'bench back' });
+    for (const a of [-L + 0.15, L - 0.15]) {
+      box('sqSteel', a - 0.04, H, -D, a + 0.04, H + 0.42, D, { name: 'bench leg' });
+      box('sqSteel', a - 0.04, H + 0.42, back * D, a + 0.04, H + 0.95, back * (D + 0.05), { name: 'bench leg' });
+    }
+  };
+  bench(-88, 52, 0);
+  bench(18, 22, 0);
+  bench(-58, -60, Math.PI);
+  bench(92, -84, Math.PI / 2);
+  /* the bin by the first bench, and waymark posts where the paths meet */
+  I.post('sqFence', -85.6, 52.8, H, H + 0.9, 0.24, { kind: 'pole', name: 'bin' });
+  I.cyl('sqSteel', [-85.6, H + 0.9, 52.8], [-85.6, H + 0.96, 52.8], 0.27, 8);
+  for (const [x, z] of [[-30, 30], [125, -10], [-35, -55], [138, 88]]) {
+    I.post('sqBark', x + 2, z + 2, H, H + 1.25, 0.07, { kind: 'pole', name: 'waymark post' });
+    I.dress(() => {
+      I.box('sqFlowerY', x + 1.93, H + 1.0, z + 1.86, x + 2.07, H + 1.14, z + 1.93, { solid: false });
+    });
+  }
+  /* a fallen limb in the grass by the clump: hop it or thread under its
+   * raised end */
+  I.cap('sqBark', [CLUMP.x - 14, H + 0.35, CLUMP.z + 10], [CLUMP.x - 6, H + 1.6, CLUMP.z + 14], 0.32, { kind: 'tree', name: 'fallen limb' });
+  I.cap('sqBark', [CLUMP.x - 9, H + 0.8, CLUMP.z + 12.4], [CLUMP.x - 8.2, H + 2.2, CLUMP.z + 10.6], 0.12, { kind: 'tree', name: 'snag' });
+  /* gorse and hawthorn along the brow, where the mower never goes */
+  for (let x = -190; x < 190; x += r.range(9, 18)) {
+    const z = EDGE.z - r.range(1.5, 5);
+    if (keepOut(x, z)) continue;
+    const big = r.range(1.1, 1.9);
+    const m = r.chance(0.35) ? 'sqHedge' : 'sqOakDark';
+    I.ball(m, x, H + big * 0.55, z, big, 0.75);
+    Object.assign(I.balls[I.balls.length - 1], { crown: [x, H + big * 0.4, z], crownSy: 0.75 });
+    I.cap(m, [x, H + big * 0.5, z], [x, H + big * 0.6, z], big * 0.55, { kind: 'canopy', name: 'gorse', draw: false });
+    if (m === 'sqHedge' && r.chance(0.6)) {
+      I.dress(() => {
+        for (let k = 0; k < 5; k += 1) {
+          const a = r.range(0, Math.PI * 2);
+          I.box('sqFlowerY', x + Math.cos(a) * big * 0.85 - 0.08, H + big * r.range(0.4, 0.9) - 0.08, z + Math.sin(a) * big * 0.85 - 0.08,
+            x + Math.cos(a) * big * 0.85 + 0.08, H + big * r.range(0.4, 0.9) + 0.08, z + Math.sin(a) * big * 0.85 + 0.08, { solid: false });
+        }
+      });
+    }
+  }
+  /* molehills, low mounds of bare earth */
+  for (let k = 0; k < 36; k += 1) {
+    const x = r.range(-150, 150);
+    const z = r.range(-110, 85);
+    if (keepOut(x, z)) continue;
+    I.ball('sqTrack', x, H, z, r.range(0.3, 0.45), 0.5);
+  }
+  /* wild flowers and tufts of seed heads in the uncut strips, where the
+   * mower left them: drawn only, thin blades that lean (no cone tufts,
+   * which read as little pyramids), dropped on Low */
+  const strips = [[-150, -110, -70, -75], [20, -110, 120, -95], [-140, 0, -60, 25], [30, 40, 110, 70], [-20, 60, 60, 85]];
+  I.dress(() => {
+    for (const [x0, z0, x1, z1] of strips) {
+      const n = Math.round(((x1 - x0) * (z1 - z0)) / 22);
+      for (let k = 0; k < n; k += 1) {
+        const x = r.range(x0 + 2, x1 - 2);
+        const z = r.range(z0 + 2, z1 - 2);
+        if (keepOut(x, z)) continue;
+        if (r.chance(0.35)) {
+          const m = r.chance(0.6) ? 'sqFlowerY' : 'sqFlowerW';
+          for (let j = 0; j < 4; j += 1) {
+            const fx = x + r.range(-0.5, 0.5);
+            const fz = z + r.range(-0.5, 0.5);
+            const fy = H + r.range(0.3, 0.5);
+            I.cyl('sqStrawLong', [fx, H, fz], [fx, fy, fz], 0.015, 3);
+            I.box(m, fx - 0.06, fy, fz - 0.06, fx + 0.06, fy + 0.08, fz + 0.06, { solid: false });
+          }
+        } else {
+          for (let j = 0; j < 6; j += 1) {
+            const a = r.range(0, Math.PI * 2);
+            const lean = r.range(0.08, 0.25);
+            const tall = r.range(0.45, 0.85);
+            I.cyl(j % 3 ? 'sqStrawLong' : 'sqStraw', [x, H, z], [x + Math.cos(a) * lean, H + tall, z + Math.sin(a) * lean], 0.025, 3);
+          }
+        }
+      }
+    }
+  });
+  /* pylons across the far fields to the east, wires between, drawn only */
+  const pyl = [[260, -200], [300, -80], [340, 40], [380, 160]];
+  for (const [px, pz] of pyl) {
+    I.dress(() => {
+      for (const [dx, dz] of [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]]) {
+        I.cyl('sqPylon', [px + dx, H, pz + dz], [px + dx * 0.25, H + 34, pz + dz * 0.25], 0.18, 4);
+      }
+      for (const y of [H + 22, H + 28]) {
+        I.cyl('sqPylon', [px - 7, y, pz], [px + 7, y, pz], 0.16, 4);
+      }
+      I.cone('sqPylon', px, H + 34, pz, 1.2, 4, 4);
+    });
+  }
+  for (let k = 0; k + 1 < pyl.length; k += 1) {
+    for (const dx of [-6.5, 6.5]) {
+      I.wire('sqSteel', [pyl[k][0] + dx, H + 21.5, pyl[k][1]], [pyl[k + 1][0] + dx, H + 21.5, pyl[k + 1][1]], 6, 0.05);
+    }
+  }
+}
+
 /* The town below the hill: rows of brick semis with dark roofs, and its
  * trees, drawn only, past the slope. */
 function town(I, r) {
+  /* the streets between the rows, and a street tree or two */
+  for (let row = 0; row < 6; row += 1) {
+    const z = EDGE.foot + 11 + row * 28;
+    I.poly('sqTarmac', 'sqTarmac', [[-380, z], [380, z], [380, z + 6], [-380, z + 6]], 0, 0.03);
+    for (let x = -350; x < 350; x += r.range(24, 40)) {
+      const tx = x + r.range(-3, 3);
+      I.post('sqBark', tx, z + 7.2, 0, 3.4, 0.16, { kind: 'tree', name: 'street tree' });
+      I.ball(r.chance(0.5) ? 'sqOak' : 'sqOakLight', tx, 4.6, z + 7.2, 2.1, 0.9);
+      Object.assign(I.balls[I.balls.length - 1], { crown: [tx, 4.6, z + 7.2], crownSy: 0.9 });
+      I.cap('sqOak', [tx, 4.55, z + 7.2], [tx, 4.65, z + 7.2], 1.1, { kind: 'canopy', name: 'street tree crown', draw: false });
+    }
+  }
+  /* the parish church's spire over the roofs, the town's landmark */
+  I.box('sqStone', 58, 0, EDGE.foot + 60, 66, 16, EDGE.foot + 68, { name: 'church tower' });
+  I.cone('sqHouseRoof', 62, 16, EDGE.foot + 64, 5.2, 14, 8);
+  I.cap('sqHouseRoof', [62, 16, EDGE.foot + 64], [62, 24, EDGE.foot + 64], 1.4, { kind: 'pole', name: 'spire', draw: false });
+  I.box('sqStone', 66, 0, EDGE.foot + 61, 86, 9, EDGE.foot + 67, { name: 'church nave' });
+  I.prism('sqHouseRoof', 'x', [[EDGE.foot + 60.6, 9], [EDGE.foot + 64, 12.5], [EDGE.foot + 67.4, 9]], 66, 86.3);
+  I.hidden(66, 9, EDGE.foot + 62.5, 86, 11.5, EDGE.foot + 65.5, 'wall', 'roof');
   for (let row = 0; row < 6; row += 1) {
     const z = EDGE.foot + 20 + row * 28;
     for (let x = -360; x < 360; x += r.range(14, 20)) {
@@ -254,8 +395,15 @@ function town(I, r) {
       const w = r.range(9, 12);
       const d = 8;
       const m = r.chance(0.7) ? 'sqHouse' : 'sqHouseCream';
-      I.box(m, x, 0, z, x + w, 6, z + d, { solid: false, fine: false });
+      /* solid, as everything drawn is: the slope can be flown down to them */
+      I.box(m, x, 0, z, x + w, 6, z + d, { name: 'house' });
       I.prism('sqHouseRoof', 'x', [[z - 0.3, 6], [z + d / 2, 8.6], [z + d + 0.3, 6]], x - 0.2, x + w + 0.2);
+      I.hidden(x, 6, z + 1.5, x + w, 7.6, z + d - 1.5, 'wall', 'roof');
+      /* a chimney stack on the ridge, and a front path and gate post */
+      if (r.chance(0.7)) {
+        const cx = x + w * r.range(0.2, 0.8);
+        I.box('sqBrickDark', cx - 0.4, 7.4, z + d / 2 - 0.4, cx + 0.4, 9.4, z + d / 2 + 0.4, { name: 'chimney stack' });
+      }
     }
   }
 }
@@ -293,6 +441,12 @@ export function treesLayout() {
   fieldTrees(I, r);
   treeLine(I, r);
   town(I, r);
+  /* the details keep off the start, the trees' feet and the named gaps */
+  const near = (x, z, px, pz, d) => (x - px) ** 2 + (z - pz) ** 2 < d * d;
+  const keepOut = (x, z) => near(x, z, SPAWN.x, SPAWN.z, 8)
+    || near(x, z, LONE_OAK.x, LONE_OAK.z, 9) || near(x, z, PAIR.x, PAIR.z, 9) || near(x, z, CLUMP.x, CLUMP.z + 3, 12)
+    || SOLO.some((t) => near(x, z, t.x, t.z, 6));
+  details(I, r, keepOut);
   LAYOUT = { parts: [...I.P.list], I };
   return LAYOUT;
 }

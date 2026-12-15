@@ -78,6 +78,12 @@ export const MATERIALS = {
   sqHouse: { c: 0xb86a4e, tint: WARM },
   sqHouseRoof: { c: 0x5a4a52, tint: 0x342a40 },
   sqHouseCream: { c: 0xe8d8b8, tint: T },
+  /* the detail pass of 2026-12-15: wild flowers in the long grass, the
+   * heritage lamps' glass, a pylon's galvanised steel */
+  sqFlowerY: { c: 0xf2cf3e, tint: 0x8a6a4a, noCast: true },
+  sqFlowerW: { c: 0xf6f2e4, tint: 0x8a83a8, noCast: true },
+  sqLamp: { c: 0xfff1c4, tint: 0xb89a6a },
+  sqPylon: { c: 0x9aa0a6, tint: 0x4a5466 },
 };
 
 /* TWO BANDS, as the North Pole's (./northpole.js): light or shade and the

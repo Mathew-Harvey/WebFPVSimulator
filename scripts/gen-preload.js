@@ -108,6 +108,8 @@ const MAP_ROOTS = {
   ekimae: 'src/maps/ekimae/index.js',
   arctic: 'src/maps/arctic/index.js',
   northpole: 'src/maps/northpole/index.js',
+  sqbando: 'src/maps/sqbando/index.js',
+  sqtrees: 'src/maps/sqtrees/index.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

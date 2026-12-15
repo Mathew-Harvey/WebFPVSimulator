@@ -74,21 +74,26 @@ function oak(I, x, z, h, r, o = {}) {
     const e = [x + Math.cos(a) * R * 1.0, y + o.low + 0.35, z + Math.sin(a) * R * 1.0];
     I.cap('sqBark', [x, y + o.low, z], e, 0.17, { kind: 'tree', name: 'low limb' });
     I.ball('sqOakDark', e[0], e[1] + 1.0, e[2], 1.4, 0.7);
-    I.cap('sqOak', [e[0], e[1] + 1.0, e[2]], [e[0], e[1] + 1.1, e[2]], 0.92, { kind: 'canopy', name: 'low leaves', draw: false });
+    I.cap('sqOak', [e[0], e[1] + 1.0, e[2]], [e[0], e[1] + 1.05, e[2]], 0.8, { kind: 'canopy', name: 'low leaves', draw: false });
   }
+  /* one tone a tree: the crown is shaded as one mass (see crownLump in
+   * ../sqbando/draw.js), so lumps of three greens would read as patches */
   const tones = ['sqOak', 'sqOakDark', 'sqOakLight', 'sqOak'];
+  const tone = tones[r.int(0, 3)];
   /* the core, solid, and the lumps round it on the ellipsoid's skin */
-  I.ball('sqOakDark', x, cy, z, R * 0.62, Rv / R);
-  I.cap('sqOak', [x, cy - Rv * 0.35, z], [x, cy + Rv * 0.35, z], R * 0.6, { kind: 'canopy', name: 'oak crown', draw: false });
-  const n = o.lumps ?? 11;
+  I.ball(tone, x, cy, z, R * 0.62, Rv / R);
+  Object.assign(I.balls[I.balls.length - 1], { crown: [x, cy, z], crownSy: Rv / R });
+  I.cap('sqOak', [x, cy - Rv * 0.04, z], [x, cy + Rv * 0.04, z], Math.min(R, Rv) * 0.5, { kind: 'canopy', name: 'oak crown', draw: false });
+  const n = o.lumps ?? 7;
   for (let k = 0; k < n; k += 1) {
     const az = a0 + (k / n) * Math.PI * 2 * 2.618;
     const el = Math.asin(r.range(-0.55, 0.95));
-    const lr = R * r.range(0.34, 0.46);
+    const lr = R * r.range(0.42, 0.55);
     const lx = x + Math.cos(az) * Math.cos(el) * (R - lr * 0.55);
     const lz = z + Math.sin(az) * Math.cos(el) * (R - lr * 0.55);
     const ly = cy + Math.sin(el) * (Rv - lr * 0.4);
-    I.ball(tones[k % 4], lx, ly, lz, lr, 0.85);
+    I.ball(tone, lx, ly, lz, lr, 0.85);
+    Object.assign(I.balls[I.balls.length - 1], { crown: [x, cy, z], crownSy: Rv / R });
     I.cap('sqOak', [lx, ly - 0.05, lz], [lx, ly + 0.05, lz], lr * 0.7, { kind: 'canopy', name: 'oak crown', draw: false });
   }
   /* the ring of uncut grass round its foot */
@@ -136,8 +141,9 @@ function forked(I, p, r) {
       const lx = tx + sd * dx;
       const ly = y + topY + dy;
       const lz = p.z + dz;
-      I.ball(r.chance(0.5) ? 'sqOak' : 'sqOakDark', lx, ly, lz, rr, 0.75);
-      I.cap('sqOak', [lx, ly - 0.1, lz], [lx, ly + 0.1, lz], rr * 0.66, { kind: 'canopy', name: 'oak crown', draw: false });
+      I.ball(sd < 0 ? 'sqOak' : 'sqOakDark', lx, ly, lz, rr, 0.75);
+      Object.assign(I.balls[I.balls.length - 1], { crown: [tx + sd * 0.6, y + topY + 1.2, p.z], crownSy: 0.85 });
+      I.cap('sqOak', [lx, ly - 0.03, lz], [lx, ly + 0.03, lz], rr * 0.6, { kind: 'canopy', name: 'oak crown', draw: false });
     }
   }
   I.poly('sqStrawLong', 'sqStrawLong', circle(p.x, p.z, 2.6, 10), y, y + 0.12);

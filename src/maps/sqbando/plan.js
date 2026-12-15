@@ -295,7 +295,7 @@ function headframe(I, f) {
     const a1 = ((k + 1) / seg) * Math.PI * 2;
     I.cap('sqRust', [wx, wy + Math.sin(a0) * wr, cz + Math.cos(a0) * wr], [wx, wy + Math.sin(a1) * wr, cz + Math.cos(a1) * wr], 0.17, { kind: 'pole', name: 'sheave wheel' });
   }
-  I.cap('sqSteel', [cx - hw * 0.85, wy, cz], [wx + 0.3, wy, cz], 0.22, { name: 'axle' });
+  I.cap('sqSteel', [cx - hw * 0.85, wy, cz], [wx + 0.1, wy, cz], 0.22, { name: 'axle' });
   I.dress(() => {
     for (let k = 0; k < 12; k += 1) {
       const a = (k / 12) * Math.PI * 2;
@@ -395,12 +395,17 @@ function birch(I, x, z, y, h, r, lumps = 3) {
   const pale = r.chance(0.55);
   I.post(pale ? 'sqBirch' : 'sqBark', x, z, y, y + h * 0.55, 0.16, { kind: 'tree', name: 'trunk' });
   const R = h * r.range(0.2, 0.26);
-  I.cap('sqGold', [x, y + h * 0.5, z], [x, y + h * 0.82, z], R * 0.72, { kind: 'canopy', name: 'crown', draw: false });
+  /* The solid is a short capsule in the first lump, which sits on the
+   * trunk's axis, so it is inside what is drawn on every preset. */
+  I.cap('sqGold', [x, y + h * 0.6 - R * 0.12, z], [x, y + h * 0.6 + R * 0.12, z], R * 0.6, { kind: 'canopy', name: 'crown', draw: false });
   const tones = ['sqGold', 'sqOrange', 'sqOlive', 'sqGold'];
+  /* one tone a tree, shaded as one mass (crownLump in draw.js) */
+  const tone = tones[r.int(0, 3)];
   for (let k = 0; k < lumps; k += 1) {
     const a = r.range(0, Math.PI * 2);
-    const d = lumps === 1 ? 0 : R * 0.45;
-    I.ball(tones[(k + r.int(0, 3)) % 4], x + Math.cos(a) * d, y + h * (0.6 + 0.12 * k), z + Math.sin(a) * d, R * (lumps === 1 ? 1.15 : 1 - 0.15 * k), 0.85);
+    const d = lumps === 1 || k === 0 ? 0 : R * 0.45;
+    I.ball(tone, x + Math.cos(a) * d, y + h * (0.6 + 0.12 * k), z + Math.sin(a) * d, R * (lumps === 1 ? 1.15 : 1 - 0.15 * k), 0.85);
+    Object.assign(I.balls[I.balls.length - 1], { crown: [x, y + h * 0.68, z], crownSy: 1, far: lumps === 1 });
   }
 }
 
@@ -453,7 +458,7 @@ const BLOCKS = [
   { name: 'Rescue Station', u0: 124, u1: 140.9, v0: 100, v1: 119.2, h: 8, roof: 'gable', axis: 'u', floors: 2 },
   { name: 'Geology Office', u0: 158, u1: 179.1, v0: 98.3, v1: 141, h: 8, roof: 'gable', axis: 'v', floors: 2 },
   { name: 'workshop', u0: 50.1, u1: 60.9, v0: -8.8, v1: 31, h: 6, roof: 'gable', axis: 'v', floors: 1 },
-  { name: 'shed', u0: 140.9, u1: 162, v0: -40, v1: -28, h: 6, roof: 'gable', axis: 'u' },
+  { name: 'shed', u0: 146, u1: 162, v0: -40, v1: -28, h: 6, roof: 'gable', axis: 'u' },
 ];
 
 /* The mechanical and electrical fitters' shop: three long gabled bays. */
@@ -565,11 +570,11 @@ export function bandoGaps() {
   for (const f of HEADFRAMES) {
     const w = wheelOf(f);
     g.push({ name: `${f.name} TOWER`, x: w.cx, z: w.cz, along: 'z', w: f.w * 0.9 - 0.8, h0: G + 1, h1: G + f.tie - 0.3, points: 250 });
-    const g0 = w.wx + 0.4;
+    const g0 = w.wx + 0.45;
     const g1 = w.frameX - 0.3;
     g.push({ name: `${f.name} WHEEL`, x: (g0 + g1) / 2, z: w.cz, along: 'z', w: g1 - g0, h0: w.deck + 0.7, h1: w.head - 0.4, points: 1000 });
   }
-  g.push({ name: 'GANTRY', x: X(GANTRY.u), z: Z((CUT.v0 + CUT.v1) / 2), along: 'x', w: CUT.v1 - CUT.v0 - 2, h0: 0.5, h1: GANTRY.y0 - 0.2, points: 250 });
+  g.push({ name: 'GANTRY', x: X(GANTRY.u), z: Z((CUT.v0 + CUT.v1) / 2), along: 'x', w: CUT.v1 - CUT.v0 - 3.2, h0: 0.5, h1: GANTRY.y0 - 0.2, points: 250 });
   g.push({ name: 'BOILER HOUSE', x: X(12), z: Z(36), along: 'z', w: 4.6, h0: G + 0.2, h1: G + 5.2, points: 250 });
   return g;
 }

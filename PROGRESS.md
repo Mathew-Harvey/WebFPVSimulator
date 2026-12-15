@@ -78946,3 +78946,16 @@ Mat asked for two partner maps for Squadding Quads, mock ups for his approval be
 Latency, proxies only (headless SwiftShader, no GPU): bando High 47 to 72 calls, 0.31 to 0.48M tris per view, Low 28 to 34 calls, 0.27M tris; tree field High 43 to 55 calls, 0.15 to 0.28M tris, Low 29 to 37 calls, 0.17M tris. Under Tsukimi Danchi (94 calls, 0.56M) and inside the North Pole's call range. The first bando pass drew 0.62 to 0.86M tris on High because every far birch had three lumps; far trees now have one, line side two, the cutting's edge three.
 
 What went wrong: a slope prism profile was a zero area sliver and drew nothing; the first oaks read as acacias; the straw was too pale against Gaz's footage. Not run: npm checks, verify, any lint (mock up, not for main). Not flown.
+
+## 2026-12-15: Squadding Quads Bando and Squadding Quads Field, BUILT (draft, not main)
+
+The owner, 10:16Z on the mock ups: "ok lets build it, ensure the art style is correct- cell shading and manga rather than poly world. Both maps are official Squadding Quads Bando and Squadding Quads Field". Built worlds are official by being shipped (src/picker/picker.js), so no admin step; the admin token he pasted was not used.
+
+- Art: the faceted crowns were the poly world look. A crown ball is now the town's clump of lumps (src/render/clump.js) on Medium and High, baked with its normals turned out from its whole crown's middle (crownLump in src/maps/sqbando/draw.js), so the two band ramp draws one light and one shade across the crown and the pen inks its scalloped outline, not every lump. One tone a tree. Far birches are the 80 face round blob, shaded the same. Low draws the round blob. Same pen and bands as the North Pole (houseInk, bands 2).
+- Names: Squadding Quads Bando (sqbando) and Squadding Quads Field (sqtrees), player notes with no dev details. Thumbnails from map cardLens views (scripts/boardcards.js --worlds --only).
+- New check `npm run check:squad` (scripts/squad-check.js): every named gap air and clear for a five inch, in the document once; start clear; crown solids inside the drawn crown; the pen and bands in place. On its first run it found nine faults, all fixed: the three wheel gaps crossed the axle (axle shortened to the wheel, gap starts 0.45 m off it), the Hesketh tower's bottom bay had the OSM shed in it (shed starts east of the tower), the gantry gap clipped its pier (gap 1.2 m narrower), and every birch and oak crown solid poked out of its drawn crown (now short capsules in the first lump).
+- Wiring: gen-preload MAP_ROOTS gains both; MAP_MODULE_COUNT 4 and 3 (files under each prefix).
+
+Latency (proxies, headless SwiftShader, no GPU): Bando High 47 to 73 calls, 0.33 to 0.53M tris per view (Tsukimi Danchi 94 calls, 0.56M); Low 28 to 34 calls, 0.21M. Field High 43 to 56 calls, 0.15 to 0.28M; Low 29 to 37 calls, 0.10 to 0.11M. New maps, so nothing existing changes cost; nothing touches input, physics or the flight loop.
+
+Checks run: check:squad all pass, lint:preload, lint:boot, lint:frame, lint:quality, lint:attract, lint:i18n, check:mapboard pass. lint:nouns fails 148 on the base too (French strings), unchanged. lint:catalog cannot run here (no vendor/betaflight checkout). Not run: verify (no physics change). Not flown.

@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { INK_COLOR } from '../../render/comic.js';
 import { chunkOf, cellOf } from '../northpole/frame.js';
+import { clumpBlob, CLUMP_SHAPES } from '../../render/clump.js';
 
 /* A level polygon's top and walls, faced outward. */
 function polyGeometry(pts, y0, y1) {
@@ -63,10 +64,65 @@ function wireCurve(w) {
   return new THREE.QuadraticBezierCurve3(a, c, b);
 }
 
-const UNIT_BALL = new THREE.SphereGeometry(1, 10, 7);
 /* A small ball (a bulb, an icing scallop, a bauble) is a few pixels on
  * screen: six by four is round enough there at under half the triangles. */
 const SMALL_BALL = new THREE.SphereGeometry(1, 6, 4);
+
+/*
+ * CROWNS AS CLUMPS. The owner, 2026-12-15, on building these maps: "ensure
+ * the art style is correct- cell shading and manga rather than poly world".
+ * A ten by seven sphere under the two band ramp shows its facets and its
+ * many sided outline, which is the poly world look. So on Medium and High a
+ * crown ball is the town's clump of lumps (clumpBlob in
+ * src/render/clump.js): a scalloped outline, normals half sphere half lump
+ * so each lump takes one clean toon band, 180 faces. Each gets one of the
+ * eight shapes and its own spin from its position, so no two read alike,
+ * and no rng is drawn. Low keeps a rounded 80 face icosahedron, as the
+ * built maps' Low does. The solids are unchanged: every crown solid is a
+ * capsule well inside what is drawn.
+ */
+const LOW_BALL = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 1) {
+    v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+})();
+const CLUMPS = Array.from({ length: CLUMP_SHAPES }, (_, k) => clumpBlob(k));
+const spinOf = (x, z) => {
+  const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453);
+  return h - Math.floor(h);
+};
+
+/*
+ * ONE SHADE FOR THE WHOLE CROWN. A clump's own normals still give each lump
+ * its own light and shade, and the pen inks the crease between lumps, so a
+ * tree of seven lumps read as a heap of rocks. A painter shades a crown as
+ * one round mass: lit on the sun's side, one clean shadow on the other. So
+ * each lump is baked in place with its normals turned to point out from
+ * its crown's middle (b.crown, the ellipsoid the tree's lumps sit on, its
+ * squash b.crownSy), the anime tree's trick. The scalloped outline stays,
+ * the two band ramp draws one terminator across the whole crown, and the
+ * pen, which finds edges by the turn of the normal, draws the silhouette
+ * and leaves the inside clean. Same triangles; only the normals move.
+ */
+const _p = new THREE.Vector3();
+function crownLump(unit, m, c, sy) {
+  const g = unit.clone();
+  g.applyMatrix4(m);
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const k = 1 / Math.max(0.3, sy);
+  for (let i = 0; i < pos.count; i += 1) {
+    _p.set(pos.getX(i) - c[0], (pos.getY(i) - c[1]) * k * k, pos.getZ(i) - c[2]).normalize();
+    nor.setXYZ(i, _p.x, _p.y, _p.z);
+  }
+  return g;
+}
 
 export function drawIsle(kit, I, low) {
   const skip = (t) => low && t.fine;
@@ -106,13 +162,32 @@ export function drawIsle(kit, I, low) {
     }
   }
   const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s3 = new THREE.Vector3();
+  const v3 = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
   for (const b of I.balls) {
     if (skip(b)) {
       continue;
     }
     kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
-    m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
-    kit.add(b.m, b.r < 0.5 ? SMALL_BALL : UNIT_BALL, m4.clone());
+    if (b.r < 0.5) {
+      m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
+      kit.add(b.m, SMALL_BALL, m4.clone());
+      continue;
+    }
+    const f = spinOf(b.x, b.z);
+    q.setFromAxisAngle(UP, f * Math.PI * 2);
+    s3.set(b.r, b.r * b.sy, b.r);
+    m4.compose(v3.set(b.x, b.y, b.z), q, s3);
+    if (low) {
+      kit.add(b.m, LOW_BALL, m4.clone());
+      continue;
+    }
+    /* A tree a pilot only sees across the site (b.far) is the 80 face
+     * round blob, shaded the same way: at that distance its outline is a
+     * few pixels and the clump's 180 faces buy nothing. */
+    kit.add(b.m, crownLump(b.far ? LOW_BALL : CLUMPS[Math.floor(f * CLUMP_SHAPES) % CLUMP_SHAPES], m4, b.crown || [b.x, b.y, b.z], b.crownSy || b.sy));
   }
   for (const p of I.polys) {
     if (skip(p)) {

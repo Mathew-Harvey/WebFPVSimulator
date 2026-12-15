@@ -23,7 +23,7 @@ import { W, D, planOf } from '../northpole/frame.js';
 import { spawnAt, treeGaps } from './plan.js';
 
 export const SQTREES_DOC_ID = 'trk-5c7ee500';
-export const SQTREES_NAME = 'Squadding Quads Tree Field';
+export const SQTREES_NAME = 'Squadding Quads Field';
 
 const DEG = Math.PI / 180;
 

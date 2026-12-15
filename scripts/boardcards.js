@@ -419,6 +419,11 @@ const WORLDS = [
   /* The North Pole Workshop, added 6 December 2026: the square, its tree
    * and the toy hall's doors from over the cottages. */
   { id: 'northpole', file: 'northpole.jpg', name: 'North Pole Workshop', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
+  /* Squadding Quads' Bando and Field, added 15 December 2026: the
+   * colliery over the boiler house to the chimney and the headframes, and
+   * the field's lone oak and fork with the town below the hill. */
+  { id: 'sqbando', file: 'sqbando.jpg', name: 'Squadding Quads Bando', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
+  { id: 'sqtrees', file: 'sqtrees.jpg', name: 'Squadding Quads Field', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

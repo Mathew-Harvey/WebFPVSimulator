@@ -42,6 +42,10 @@ function drawGround(kit) {
   kit.add('sqCinder', g);
 }
 
+/* The board's picture and share card (CARD_LENS, src/share/orbit.js
+ * placeCardCamera), from over the yard's north west corner: the chimney, the boiler house and the headframes past it. */
+const CARD_LENS = { eye: [-95, 38, -95], at: [10, 12, 20] };
+
 export async function buildMap(shell, onProgress, options) {
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
@@ -85,5 +89,6 @@ export async function buildMap(shell, onProgress, options) {
   map.attract = { path: tourPoints().map(([x, y, z]) => ({ x, y, z })), speed: 9, lookAhead: 20, aimDrop: 6 };
   map.scene.add(wireLines(I));
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  map.cardLens = CARD_LENS;
   return map;
 }

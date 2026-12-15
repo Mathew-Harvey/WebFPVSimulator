@@ -533,9 +533,11 @@ MAP_MODULE_COUNT.school = 4;
 /* The North Pole Workshop (src/maps/northpole/): its four and Hyoura
  * Island's frame.js, whose builder it shares. */
 MAP_MODULE_COUNT.northpole = 5;
-/* Squadding Quads' mock ups: four each and the North Pole's frame. */
-MAP_MODULE_COUNT.sqbando = 5;
-MAP_MODULE_COUNT.sqtrees = 5;
+/* Squadding Quads' Bando (src/maps/sqbando/): its four, draw.js among
+ * them. The Field (src/maps/sqtrees/) has three of its own and draws with
+ * the Bando's draw.js, which its prefix does not match. */
+MAP_MODULE_COUNT.sqbando = 4;
+MAP_MODULE_COUNT.sqtrees = 3;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.

@@ -614,22 +614,27 @@ export const MAPS = [
     load: () => import('./northpole/index.js'),
   },
   /*
-   * SQUADDING QUADS' BANDO and TREE FIELD: MOCK UPS for the owner's
-   * approval of 2026-12-15, on a branch, not for main as they stand.
+   * SQUADDING QUADS' BANDO and FIELD, partner maps on the owner's ask of
+   * 15 December 2026 ("ok lets build it ... Both maps are official"), the
+   * two spots Squadding Quads films: Chatterley Whitfield Colliery laid out
+   * from OpenStreetMap's footprints (src/maps/sqbando/), and the hilltop
+   * tree field from their footage (src/maps/sqtrees/). Official by being
+   * shipped, as every world here is. Built on the North Pole's pipeline and
+   * pen, crowns drawn as the town's clumps.
    */
   {
     id: 'sqbando',
     name: 'Squadding Quads Bando',
     mode: 'freestyle',
-    note: 'Mock up.',
+    note: "Squadding Quads' local bando, an old colliery: dive the chimney, thread the headframe towers past the winding wheels, run the trackbed cutting under the gantry and weave the roofless boiler house.",
     buildMs: MAP_BUILD_MS.sqbando,
     load: () => import('./sqbando/index.js'),
   },
   {
     id: 'sqtrees',
-    name: 'Squadding Quads Tree Field',
+    name: 'Squadding Quads Field',
     mode: 'freestyle',
-    note: 'Mock up.',
+    note: "The hilltop field Squadding Quads flies: knife edge the forked oak, flip under the lone oak's low limb, split the clump and chase the mown stripes, with the town below the edge.",
     buildMs: MAP_BUILD_MS.sqtrees,
     load: () => import('./sqtrees/index.js'),
   },

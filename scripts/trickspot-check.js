@@ -50,6 +50,12 @@
  *   the bug     the loop the old briefing asked for, over the tall container
  *               stack, both ways and wider, names no Powerloop, with no
  *               contact. This is why the words above refuse a container.
+ *   the pilot   a Powerloop round the footbridge flown on the sticks the way
+ *               a pilot flies one, a punch up behind the deck, a float over
+ *               the top and a dive back under it, ten to twenty metres tall,
+ *               is a Powerloop (bug-44bae16e, where it came apart into a
+ *               Flip and a half); and the same loops pulled out over the
+ *               deck instead of back under it are not.
  *
  * Every flight is flown twice and must name the same thing both times.
  *
@@ -407,6 +413,147 @@ async function splitOnce(deck, { v, s, h = 4.2, x0 = 2.5 }) {
       const got = { ...a, same: a.names === b.names && a.contacts === b.contacts };
       check(`a slow Split-S over the footbridge, ${o.v} m/s in, pulled at ${o.s} stick, is a Split-S`,
         got.same && got.names === 'Split-S' && got.contacts === 0, said(got));
+    }
+  }
+}
+
+/*
+ * THE PILOT'S POWERLOOP, flown on the sticks and big. bug-44bae16e, on lesson
+ * 9-2 at the footbridge: "it doesn't accept most powerloop strategies ...
+ * the coaching doesn't explain anything but telling you all you did is flip",
+ * and "If I cruise under the bridge and do a sick ass powerloop over it and
+ * back under it again then it should count".
+ *
+ * Every loop above is a circle the rig's guidance flies, four metres or so
+ * round the deck. A pilot flies it on the sticks: cruise under the deck, pull
+ * back with the throttle up, punch up behind it, float over the top with the
+ * throttle down and the nose coming round, dive back down in front of it and
+ * fly out under it again. That top is ten to twenty metres over the deck and
+ * slow, and the dive is straight at the gap, so the winding about the deck
+ * fell under the lap's off gate in the far half, the lap closed over the deck
+ * as a half, and the loop came out a Flip, a 1/2 Flip, or a Flip and a Matty
+ * Flip. See HALF WAY ROUND A BAR IS NOT STOPPED in src/game/trickdetect.js.
+ *
+ * The flight: the rig's guidance law brings the craft in level under the
+ * deck; the pull, the punch, the float and (where given) the dive are held
+ * sticks, each to a measured amount of pitch rather than a stopwatch, as a
+ * pilot flies by eye; and the guidance law takes it from wherever that left
+ * it to the gap under the deck, along a cubic from its own position and
+ * velocity, and out the far side. Only a flight that went under the deck,
+ * over its rail and back under it with no contact is asked anything: the
+ * check fails if the geometry is not the trick, rather than judging a flight
+ * that was not one.
+ */
+function cubicTo(p0, v0, p1, v1, T) {
+  const fn = (t) => {
+    const u = Math.min(Math.max(t / T, 0), 1);
+    const u2 = u * u;
+    const u3 = u2 * u;
+    /* The Hermite basis and its two time derivatives, the velocity terms
+     * already in time units. */
+    const h = [2 * u3 - 3 * u2 + 1, (u3 - 2 * u2 + u) * T, -2 * u3 + 3 * u2, (u3 - u2) * T];
+    const d = [(6 * u2 - 6 * u) / T, 3 * u2 - 4 * u + 1, (-6 * u2 + 6 * u) / T, 3 * u2 - 2 * u];
+    const a = [(12 * u - 6) / (T * T), (6 * u - 4) / T, (-12 * u + 6) / (T * T), (6 * u - 2) / T];
+    const at = (k) => add(add(mul(p0, k[0]), mul(v0, k[1])), add(mul(p1, k[2]), mul(v1, k[3])));
+    return { p: at(h), v: at(d), a: at(a), done: t >= T };
+  };
+  fn.total = T;
+  return fn;
+}
+async function pilotOnce(deck, go, {
+  v, sUp, tUp, punchMs = 0, tTop, sTop, over = 0.55, sDive = null, tDive = 0, dive = 0.88, outY = null,
+}) {
+  const TURN = Math.PI * 2;
+  const under = V(deck.cx, 2.2, deck.cz);
+  const out = outY === null ? under : V(under.x, outY, under.z);
+  const start = sub(under, mul(go, 22));
+  const head = Math.atan2(-go.x, -go.z);
+  const rig = await makeRig({
+    wasmBytes, diffText, colliders: world.colliders, field: world.field, spawn: V(start.x, 0, start.z), spawnYaw: Math.PI, groundY: 0,
+  });
+  const trail = [];
+  const watch = () => {
+    const c = rig.craft();
+    trail.push(c.p);
+  };
+  rig.hold(200, 0, 0, 0, 0.5);
+  rig.settle(start, head, 2.0);
+  rig.fly(rampPath(start, under, (22 * 1.9) / v, v), { heading: head });
+  rig.stickUntil(() => { watch(); return [0, -sUp, 0, tUp]; }, 3000, (c, i, a) => a.q >= TURN * 0.25);
+  if (punchMs > 0) {
+    rig.stickUntil(() => { watch(); return [0, 0, 0, 1]; }, punchMs, null);
+  }
+  rig.stickUntil(() => { watch(); return [0, -sTop, 0, tTop]; }, 4000, (c, i, a) => a.q >= TURN * (over - 0.25));
+  if (sDive !== null) {
+    rig.stickUntil(() => { watch(); return [0, -sDive, 0, tDive]; }, 4000, (c, i, a) => a.q >= TURN * (dive - over));
+  }
+  const c = rig.craft();
+  const vo = Math.max(6, len(c.v));
+  const T = Math.max(0.6, ((sDive !== null ? 1.2 : 1.6) * len(sub(out, c.p))) / Math.max(4, (len(c.v) + vo) / 2));
+  rig.fly(cubicTo(c.p, c.v, out, mul(go, vo), T), { heading: head, watch });
+  const exit = (t) => ({
+    p: add(out, mul(go, vo * t)), v: mul(go, vo), a: V(0, 0, 0), done: t >= 2,
+  });
+  exit.total = 2;
+  rig.fly(exit, { heading: head, watch });
+  rig.hold(700, 0, 0, 0, 0.45);
+  const names = rig.done(700).map((t) => t.name).join(' + ');
+  /* Where the flight crossed the deck's own line, and how high: under, over
+   * and under again is the trick; the deck is 4.45 m to its underside and
+   * its rail stands to 6.35. */
+  const crossings = [];
+  for (let i = 1; i < trail.length; i += 1) {
+    const a = (trail[i - 1].x - deck.cx) * go.x + (trail[i - 1].z - deck.cz) * go.z;
+    const b = (trail[i].x - deck.cx) * go.x + (trail[i].z - deck.cz) * go.z;
+    if ((a < 0) !== (b < 0)) {
+      crossings.push(trail[i].y);
+    }
+  }
+  const top = Math.max(...trail.map((p) => p.y));
+  return { names, contacts: rig.stats.contacts, crossings, top };
+}
+async function pilot(deck, go, opts) {
+  const a = await pilotOnce(deck, go, opts);
+  const b = await pilotOnce(deck, go, opts);
+  return { ...a, same: a.names === b.names && a.contacts === b.contacts };
+}
+const flownAs = (got) => `crossed the deck's line at ${got.crossings.map((y) => y.toFixed(1)).join(', ')} m, top ${got.top.toFixed(1)} m; ${said(got)}`;
+const underOverUnder = (got, deck) => got.crossings.length === 3 && got.crossings[0] < 4.45
+  && got.crossings[1] > 6.35 && got.crossings[2] < 4.45 && got.contacts === 0;
+{
+  const deck = barsNear(plan(elementOf('bridge')), 2).filter((o) => o.wide > 0)[0];
+  if (deck) {
+    const go = across(deck);
+    const PUNCHED = {
+      v: 11, sUp: 0.6, tUp: 1, punchMs: 250, tTop: 0.25, sTop: 0.6, sDive: 0.5, tDive: 0.55,
+    };
+    const SLOWER = {
+      v: 8, sUp: 0.4, tUp: 0.75, tTop: 0.25, sTop: 0.4, sDive: 0.6, tDive: 0.65,
+    };
+    const FLOATED = {
+      v: 10, sUp: 0.55, tUp: 1, punchMs: 300, tTop: 0.2, sTop: 0.3, over: 0.62,
+    };
+    for (const [what, opts, dirs] of [
+      ['punched up behind the deck, floated over and dived back under it', PUNCHED, [1, -1]],
+      ['flown in slower, floated over and dived back under it', SLOWER, [1, -1]],
+      ['floated high over the top on the sticks and flown back under it', FLOATED, [1]],
+    ]) {
+      for (const dir of dirs) {
+        const got = await pilot(deck, mul(go, dir), opts);
+        check(`the pilot's Powerloop round the footbridge, ${what}${dir < 0 ? ', from the other end of the lane' : ''}, is a Powerloop`,
+          got.same && underOverUnder(got, deck) && got.names === 'Powerloop', flownAs(got));
+      }
+    }
+    /* And the other side, so the far half is not a blank cheque: the same
+     * loops, with the dive pulled out over the deck and flown on over it
+     * instead of back under it, went under, up and over and never came back
+     * under. Each is half a lap at most, and none is a Powerloop. */
+    for (const [what, opts] of [['punched', PUNCHED], ['slower', SLOWER], ['floated', FLOATED]]) {
+      const got = await pilot(deck, go, { ...opts, outY: 9.5 });
+      const geometry = got.crossings.length >= 2 && got.crossings[0] < 4.45
+        && got.crossings[1] > 6.35 && got.crossings.slice(2).every((y) => y > 6.35);
+      check(`the ${what} loop pulled out over the deck instead of under it is not a Powerloop`,
+        got.same && geometry && got.contacts === 0 && !/Powerloop/.test(got.names), flownAs(got));
     }
   }
 }

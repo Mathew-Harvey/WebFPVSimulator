@@ -1862,6 +1862,10 @@ class PathRun {
     /* Rate of winding, turns per second, low pass filtered so a single
      * noisy millisecond cannot open or close a run on its own. */
     this.rate = 0;
+    /* How fast the PATH is turning about the axis, turns per second, on the
+     * same filter, signed as the winding is. See HALF WAY ROUND A BAR IS NOT
+     * STOPPED in stepOneLap. */
+    this.turnRate = 0;
     /*
      * Winding accumulated since this obstacle was engaged, whether or not a
      * run is open, plus the rolling snapshots a run backdates itself from.
@@ -1923,6 +1927,7 @@ class PathRun {
     this.have = false;
     this.haveTv = false;
     this.rate = 0;
+    this.turnRate = 0;
     this.dirSign = 0;
     this.clearHistory();
   }
@@ -3394,6 +3399,9 @@ export class TrickDetector {
     const inst = dTurns / dt;
     run.rate += (inst - run.rate) * 0.02;
     const mag = run.rate < 0 ? -run.rate : run.rate;
+    /* The path's own turn as a rate, on the same filter. Read only by the
+     * off gate below: see HALF WAY ROUND A BAR IS NOT STOPPED. */
+    run.turnRate += (dHead / dt - run.turnRate) * 0.02;
     /* Metres per second around the axis, against metres per second towards
      * or away from it. See PATH_TANGENT_RATIO. */
     const tangent = mag * TURN * nowLen;
@@ -3648,7 +3656,44 @@ export class TrickDetector {
       this.closePath(run, upZ);
       return;
     }
-    if (mag < PATH_RATE_OFF) {
+    /*
+     * HALF WAY ROUND A BAR IS NOT STOPPED.
+     *
+     * The off gate is for a lap the craft has simply stopped flying, and it
+     * reads that off the WINDING rate alone, which is the speed round the
+     * axis over the distance from it. That is slow wherever the craft is far
+     * from the bar, and the far half of a Powerloop flown the way a pilot
+     * flies one is all far: a punch up behind the bar, a float over the top
+     * ten or twenty metres above it, and a dive back down at the gap. At the
+     * top the winding fell under the gate for longer than the hold while the
+     * path was still turning from up, through backwards, to down; in the
+     * dive it fell under it while the craft flew straight at the bar. Either
+     * way the lap closed over the bar, under to over, which is a half; the
+     * rest came back as a second half, over to under; and the loop was named
+     * a Flip, a 1/2 Flip, or a Flip and a Matty Flip, and the lesson said
+     * "That was a Flip" (bug-44bae16e). Measured round the footbridge in
+     * Hibari Yard on the real plant, stick flown loops that went under the
+     * deck, over the top and back under it with no contact: 8 of 85 named
+     * Powerloop before this, 67 after, and none lost (PROGRESS.md
+     * 2026-12-15).
+     *
+     * So while a bar lap is on the far side from where it began, which is
+     * the only place the second half of a figure can be, the craft has not
+     * stopped while its path is still turning the lap's way about the bar,
+     * held to the path side's own off gate (PATH_TURN_OFF, on the path's own
+     * turn measured above and signed as the winding is), or while it is
+     * closing on the bar at least as fast as a lap has to go round one to
+     * open (PATH_TANGENT_ON). A departure is neither: it flies away and
+     * straight, and closes on the same hold as before. A pole has no far
+     * side and is untouched. Nothing is loosened: the high water mark still
+     * advances only while the winding is on and circling, so the far half
+     * adds no turns of its own, a reversal still ends the lap, and a lap
+     * that never comes back under is still a half.
+     */
+    const farSide = ob.kind === OB_BAR && run.startSide !== 0 && side !== run.startSide;
+    const stillRound = farSide && (run.turnRate * run.dirSign >= PATH_TURN_OFF
+      || radial <= -PATH_TANGENT_ON * m);
+    if (mag < PATH_RATE_OFF && !stillRound) {
       run.offMs += dtMs;
       if (run.offMs >= PATH_OFF_HOLD_MS) {
         this.closePath(run, upZ);

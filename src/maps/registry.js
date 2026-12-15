@@ -614,6 +614,26 @@ export const MAPS = [
     load: () => import('./northpole/index.js'),
   },
   /*
+   * SQUADDING QUADS' BANDO and TREE FIELD: MOCK UPS for the owner's
+   * approval of 2026-12-15, on a branch, not for main as they stand.
+   */
+  {
+    id: 'sqbando',
+    name: 'Squadding Quads Bando',
+    mode: 'freestyle',
+    note: 'Mock up.',
+    buildMs: MAP_BUILD_MS.sqbando,
+    load: () => import('./sqbando/index.js'),
+  },
+  {
+    id: 'sqtrees',
+    name: 'Squadding Quads Tree Field',
+    mode: 'freestyle',
+    note: 'Mock up.',
+    buildMs: MAP_BUILD_MS.sqtrees,
+    load: () => import('./sqtrees/index.js'),
+  },
+  /*
    * TSUKIMI DANCHI, on the owner's ask of 31 October 2026 (a city bando,
    * "we want the maps to feel like manga comic like the town"): an
    * abandoned 1970s housing estate in the middle of the town's kind of

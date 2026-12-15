@@ -1,0 +1,638 @@
+/*
+ * plan.js: Squadding Quads' bando, Chatterley Whitfield Colliery near
+ * Stoke-on-Trent, as a MOCK UP for the owner's approval (2026-12-15). Not
+ * for main: the owner asked for mock ups of both Squadding Quads maps before
+ * anything is built.
+ *
+ * WHERE THE NUMBERS COME FROM. Every building's footprint is OpenStreetMap's
+ * outline of it (the colliery's buildings are mapped one by one and named:
+ * the boiler house, the lamp house, the Hesketh winding house, the four
+ * shafts), turned into a frame that runs along the old railway cutting, so
+ * the site's grid lies on the world's axes. u runs along the cutting toward
+ * the north east, v across it toward the north west, metres, from the
+ * chimney. The world is x = u - 40, z = -v. The chimney's base (6.5 m) is the
+ * listed building record's; its height, the headframes' and the
+ * buildings' are read off Squadding Quads' footage against each other and
+ * are the mock up's guesses until Gaz gives real ones.
+ *
+ * THE GROUND. The plant's ground is flat at zero, so the cutting is the
+ * zero and the colliery stands on a plateau G metres up: solid boxes north
+ * and south of the cutting, drawn as one plane each.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { Pole, rng } from '../northpole/frame.js';
+
+/* The plateau's height over the cutting's floor. */
+export const G = 6;
+/* The cutting, in v: its floor, the brick wall on its north side and the
+ * wooded bank on its south. In u it runs the length of the site. */
+export const CUT = { v0: -56, v1: -42, bank: -68, u0: -175, u1: 262 };
+
+const X = (u) => u - 40;
+const Z = (v) => -v;
+
+/* A box in the site's frame, u and v as OSM gives them, y over the cutting. */
+function sbox(I, m, u0, y0, v0, u1, y1, v1, opts) {
+  return I.box(m, X(Math.min(u0, u1)), y0, Z(Math.max(v0, v1)), X(Math.max(u0, u1)), y1, Z(Math.min(v0, v1)), opts);
+}
+function shidden(I, u0, y0, v0, u1, y1, v1, name = 'hidden') {
+  return I.hidden(X(Math.min(u0, u1)), y0, Z(Math.max(v0, v1)), X(Math.max(u0, u1)), y1, Z(Math.min(v0, v1)), 'wall', name);
+}
+function spaint(I, m, u0, y0, v0, u1, y1, v1, fine = true) {
+  return I.paint(m, X(Math.min(u0, u1)), y0, Z(Math.max(v0, v1)), X(Math.max(u0, u1)), y1, Z(Math.min(v0, v1)), fine);
+}
+
+/*
+ * A gabled roof over a box from u0..u1, v0..v1, its ridge along `axis`
+ * ('u' or 'v'), drawn as one prism and solid as stepped boxes under it.
+ */
+function gableRoof(I, m, u0, v0, u1, v1, eave, ridge, axis = 'u', over = 0.5) {
+  const th = 0.3;
+  const n = 6;
+  if (axis === 'u') {
+    const c = Z((v0 + v1) / 2);
+    const half = Math.abs(v1 - v0) / 2 + over;
+    const k = (ridge - eave) / (half - over);
+    const e = eave - k * over;
+    I.prism(m, 'x', [[c - half, e], [c, ridge], [c + half, e], [c + half, e - th], [c, ridge - th], [c - half, e - th]], X(u0) - over, X(u1) + over);
+    I.prism('sqBrick', 'x', [[c - half + over, eave], [c, ridge - th], [c + half - over, eave]], X(u0), X(u1));
+    for (let i = 0; i < n; i += 1) {
+      const a0 = (half - over) * i / n;
+      const a1 = (half - over) * (i + 1) / n;
+      const top = ridge - k * a0;
+      I.hidden(X(u0), eave, c - a1, X(u1), top, c - a0, 'wall', 'roof');
+      I.hidden(X(u0), eave, c + a0, X(u1), top, c + a1, 'wall', 'roof');
+    }
+  } else {
+    const c = X((u0 + u1) / 2);
+    const half = Math.abs(u1 - u0) / 2 + over;
+    const k = (ridge - eave) / (half - over);
+    const e = eave - k * over;
+    I.prism(m, 'z', [[c - half, e], [c, ridge], [c + half, e], [c + half, e - th], [c, ridge - th], [c - half, e - th]], Z(Math.max(v0, v1)) - over, Z(Math.min(v0, v1)) + over);
+    I.prism('sqBrick', 'z', [[c - half + over, eave], [c, ridge - th], [c + half - over, eave]], Z(Math.max(v0, v1)), Z(Math.min(v0, v1)));
+    for (let i = 0; i < n; i += 1) {
+      const a0 = (half - over) * i / n;
+      const a1 = (half - over) * (i + 1) / n;
+      const top = ridge - k * a0;
+      I.hidden(c - a1, eave, Z(Math.max(v0, v1)), c - a0, top, Z(Math.min(v0, v1)), 'wall', 'roof');
+      I.hidden(c + a0, eave, Z(Math.max(v0, v1)), c + a1, top, Z(Math.min(v0, v1)), 'wall', 'roof');
+    }
+  }
+}
+
+/* Rows of windows painted on the long faces of a block: white frames round
+ * dark glass, `floors` of them, one every `bay` metres. */
+function windows(I, u0, v0, u1, v1, y0, floors, fh, bay = 3.2, axis = 'u') {
+  I.dress(() => {
+    for (let f = 0; f < floors; f += 1) {
+      const wy0 = y0 + f * fh + fh * 0.32;
+      const wy1 = wy0 + fh * 0.48;
+      if (axis === 'u') {
+        for (let u = u0 + bay * 0.6; u < u1 - bay * 0.4; u += bay) {
+          for (const [v, d] of [[v0, -1], [v1, 1]]) {
+            spaint(I, 'sqFrame', u - 0.75, wy0 - 0.12, v + d * 0.02, u + 0.75, wy1 + 0.12, v + d * 0.1);
+            spaint(I, 'sqWindow', u - 0.6, wy0, v + d * 0.1, u + 0.6, wy1, v + d * 0.14);
+          }
+        }
+      } else {
+        for (let v = v0 + bay * 0.6; v < v1 - bay * 0.4; v += bay) {
+          for (const [u, d] of [[u0, -1], [u1, 1]]) {
+            spaint(I, 'sqFrame', u + d * 0.02, wy0 - 0.12, v - 0.75, u + d * 0.1, wy1 + 0.12, v + 0.75);
+            spaint(I, 'sqWindow', u + d * 0.1, wy0, v - 0.6, u + d * 0.14, wy1, v + 0.6);
+          }
+        }
+      }
+    }
+  });
+}
+
+/* A brick block: a solid body, a gabled or flat roof, its windows. */
+function block(I, b) {
+  const y0 = G;
+  const eave = G + b.h;
+  sbox(I, b.m ?? 'sqBrick', b.u0, y0, b.v0, b.u1, eave, b.v1, { name: b.name });
+  if (b.roof === 'gable') {
+    const span = b.axis === 'v' ? b.u1 - b.u0 : b.v1 - b.v0;
+    gableRoof(I, b.rm ?? 'sqRoof', b.u0, b.v0, b.u1, b.v1, eave, eave + span * 0.28, b.axis ?? 'u');
+  } else {
+    sbox(I, 'sqBrickDark', b.u0 - 0.2, eave, b.v0 - 0.2, b.u1 + 0.2, eave + 0.5, b.v1 + 0.2, { name: 'parapet' });
+  }
+  if (b.floors) {
+    windows(I, b.u0, b.v0, b.u1, b.v1, y0, b.floors, b.h / b.floors, 3.2, b.axis === 'v' ? 'v' : 'u');
+  }
+}
+
+/*
+ * A roofless ruin: four brick walls, each with its doors and the gaps where
+ * the windows were, and steel columns standing inside where the roof was.
+ * The main boiler house is one (its roof and its high steelwork came off in
+ * the late twentieth century, the listing says), and a quad flies through it.
+ */
+function ruin(I, r) {
+  const t = 0.6;
+  const y0 = G;
+  const y1 = G + r.h;
+  const ww = (axis, at, a0, a1, holes) => I.wall('sqBrick', { axis, at, t, from: a0, to: a1, y0, y1, holes }, { name: r.name });
+  /* window gaps along each wall, and the doors given */
+  const gaps = (a0, a1, doors) => {
+    const out = [];
+    for (let a = a0 + 4; a < a1 - 3; a += 6) {
+      out.push({ from: a, to: a + 2.2, y0: y0 + 3.2, y1: y0 + 6.4 });
+    }
+    for (const d of doors) {
+      out.push({ from: d - 2.5, to: d + 2.5, y0, y1: y0 + 5.5 });
+    }
+    return out;
+  };
+  /* walls along u at v0 and v1 (world z), along v at u0 and u1 (world x) */
+  ww('x', Z(r.v0), X(r.u0), X(r.u1), gaps(X(r.u0), X(r.u1), (r.doorsU ?? []).map(X)));
+  ww('x', Z(r.v1), X(r.u0), X(r.u1), gaps(X(r.u0), X(r.u1), (r.doorsU2 ?? []).map(X)));
+  ww('z', X(r.u0), Z(r.v1), Z(r.v0), gaps(Z(r.v1), Z(r.v0), (r.doorsV ?? []).map(Z)));
+  ww('z', X(r.u1), Z(r.v1), Z(r.v0), gaps(Z(r.v1), Z(r.v0), (r.doorsV2 ?? []).map(Z)));
+  /* the steel frame that is left: columns and a few beams, rusted */
+  for (let u = r.u0 + 8; u < r.u1 - 4; u += 10) {
+    for (const v of [r.v0 + 6, r.v1 - 6]) {
+      I.post('sqRust', X(u), Z(v), y0, y1 + 1.5, 0.25, { kind: 'pole', name: 'stanchion' });
+    }
+    sbox(I, 'sqRustDark', u - 0.2, y1 + 1.2, r.v0 + 6, u + 0.2, y1 + 1.6, r.v1 - 6, { name: 'beam' });
+  }
+  /* the boilers: two rows of five, long drums on the floor */
+  if (r.boilers) {
+    for (const v of [r.v0 + 9, r.v1 - 9]) {
+      for (let k = 0; k < 5; k += 1) {
+        const u = r.u0 + 10 + k * ((r.u1 - r.u0 - 20) / 4);
+        I.cap('sqSoot', [X(u), y0 + 1.6, Z(v - 4)], [X(u), y0 + 1.6, Z(v + 4)], 1.4, { name: 'boiler' });
+      }
+    }
+  }
+}
+
+/*
+ * THE CHIMNEY: a round tapering brick stack, 6.5 m across at its foot (the
+ * listing), its top open. The bore is open to the depth a quad can see into
+ * from above, then floored in soot, so what is seen is what is flown.
+ */
+export const CHIMNEY = { u: 0, v: 0, h: 44, r0: 3.25, r1: 2.2, bore: 1.6, deep: 7 };
+function chimney(I) {
+  const { u, v, h, r0, r1, bore, deep } = CHIMNEY;
+  const x = X(u);
+  const z = Z(v);
+  const yTop = G + h;
+  /* the shaft, solid below the bore */
+  I.cap('sqBrickDark', [x, G - 0.5, z], [x, yTop, z], r1 + 0.3, { name: 'chimney', draw: false });
+  I.cyl('sqBrickDark', [x, G - 0.5, z], [x, yTop, z], r0, 16, r1);
+  /* the steel straps round it, every few metres */
+  for (let y = G + 6; y < yTop - 2; y += 4.5) {
+    const t = (y - G) / h;
+    const rr = r0 + (r1 - r0) * t + 0.06;
+    I.cyl('sqSoot', [x, y, z], [x, y + 0.25, z], rr, 16, rr, true);
+  }
+  /* the open top: a soot floor down the bore, a moss lip round it, and the
+   * rim solid as a ring of posts so the bore itself is air */
+  I.cyl('sqSoot', [x, yTop - deep, z], [x, yTop - deep + 0.1, z], bore + 0.4, 12);
+  for (let k = 0; k < 14; k += 1) {
+    const a = (k / 14) * Math.PI * 2;
+    const rr = (r1 + bore) / 2;
+    I.ball('sqOlive', x + Math.cos(a) * rr, yTop + 0.1, z + Math.sin(a) * rr, (r1 - bore) / 2 + 0.12, 0.6);
+  }
+  const ring = 10;
+  for (let k = 0; k < ring; k += 1) {
+    const a = (k / ring) * Math.PI * 2;
+    const rr = (r1 + bore) / 2;
+    I.post('sqBrickDark', x + Math.cos(a) * rr, z + Math.sin(a) * rr, yTop - deep, yTop + 0.3, (r1 - bore) / 2 + 0.05, { kind: 'wall', name: 'chimney rim', draw: false });
+  }
+}
+
+/*
+ * A HEADFRAME: a steel lattice tower over the shaft, a deck on top, the
+ * sheave wheel standing in an A frame over the deck under a crosshead, and
+ * back legs raking down toward the headframe's winding house (`back`, a
+ * world direction). Two lines through it, both named gaps:
+ *
+ *   the TOWER: the bottom bay of the tower is open front and back, under
+ *   the first tie, the shaft's collar under it;
+ *   the WHEEL: the wheel stands to one side of the A frame, and between its
+ *   rim and the far leg is the gap Squadding Quads call the wheel of death.
+ *
+ * The legs, ties, braces and the wheel's rim are solid as capsules as
+ * they are drawn; the spokes are drawn only, inside the rim.
+ */
+export const HEADFRAMES = [
+  { name: 'PLATT', u: 76, v: -30, h: 17, w: 5.6, d: 4.6, wheel: 3.2, back: [1, 0], tie: 5.5 },
+  { name: 'HESKETH', u: 140, v: -33, h: 22, w: 6.4, d: 5.2, wheel: 3.6, back: [0, -1], tie: 6 },
+  { name: 'WINSTANLEY', u: -123, v: -28, h: 19, w: 6, d: 4.8, wheel: 3.4, back: [1, 0], tie: 5.5 },
+];
+export function wheelOf(f) {
+  const hw = f.w / 2;
+  const cx = X(f.u);
+  const wx = cx - hw * 0.3;
+  const deck = G + f.h;
+  const wy = deck + 0.6 + f.wheel + 0.2;
+  const head = wy + f.wheel + 0.9;
+  return { cx, cz: Z(f.v), hw, hd: f.d / 2, wx, wy, deck, head, frameX: cx + hw * 0.85 };
+}
+function headframe(I, f) {
+  const { cx, cz, hw, hd, wx, wy, deck, head, frameX } = wheelOf(f);
+  const y0 = G;
+  const legs = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+  const taper = (y) => 1 - 0.16 * ((y - y0) / f.h);
+  const at = (k, y) => [cx + legs[k][0] * taper(y), y, cz + legs[k][1] * taper(y)];
+  for (let k = 0; k < 4; k += 1) {
+    I.cap('sqRust', at(k, y0), at(k, deck), 0.3, { kind: 'pole', name: 'headframe leg' });
+  }
+  /* ties round the tower every `tie` metres, and braces in each bay: the
+   * side faces all the way up, the front and back above the bottom bay */
+  const levels = [];
+  for (let y = y0 + f.tie; y < deck - 0.5; y += f.tie) {
+    levels.push(y);
+  }
+  levels.push(deck);
+  let prev = y0;
+  levels.forEach((y, i) => {
+    for (let k = 0; k < 4; k += 1) {
+      I.cap('sqRust', at(k, y), at((k + 1) % 4, y), 0.16, { kind: 'pole', name: 'headframe tie' });
+    }
+    for (const [a, b] of [[1, 2], [3, 0], ...(i > 0 ? [[0, 1], [2, 3]] : [])]) {
+      I.cap('sqRustDark', at(a, prev), at(b, y), 0.1, { kind: 'pole', name: 'brace' });
+      I.cap('sqRustDark', at(b, prev), at(a, y), 0.1, { kind: 'pole', name: 'brace' });
+    }
+    prev = y;
+  });
+  /* the deck, with a handrail */
+  const s = taper(deck);
+  I.box('sqRustDark', cx - hw * s - 0.3, deck, cz - hd * s - 0.3, cx + hw * s + 0.3, deck + 0.4, cz + hd * s + 0.3, { name: 'deck' });
+  I.dress(() => {
+    for (const sz of [-1, 1]) {
+      I.cyl('sqRust', [cx - hw * s - 0.3, deck + 1.1, cz + sz * (hd * s + 0.3)], [cx + hw * s + 0.3, deck + 1.1, cz + sz * (hd * s + 0.3)], 0.04, 4);
+    }
+  });
+  /* the A frames either side of the wheel, along z, and the crosshead */
+  for (const x of [cx - hw * 0.85, frameX]) {
+    I.cap('sqRust', [x, deck + 0.4, cz - hd * s], [x, head, cz], 0.2, { kind: 'pole', name: 'a frame' });
+    I.cap('sqRust', [x, deck + 0.4, cz + hd * s], [x, head, cz], 0.2, { kind: 'pole', name: 'a frame' });
+  }
+  I.cap('sqRust', [cx - hw * 0.85, head, cz], [frameX, head, cz], 0.24, { kind: 'pole', name: 'crosshead' });
+  /* the wheel: a rim of capsules, a hub on its axle, spokes drawn */
+  const wr = f.wheel;
+  const seg = 18;
+  for (let k = 0; k < seg; k += 1) {
+    const a0 = (k / seg) * Math.PI * 2;
+    const a1 = ((k + 1) / seg) * Math.PI * 2;
+    I.cap('sqRust', [wx, wy + Math.sin(a0) * wr, cz + Math.cos(a0) * wr], [wx, wy + Math.sin(a1) * wr, cz + Math.cos(a1) * wr], 0.17, { kind: 'pole', name: 'sheave wheel' });
+  }
+  I.cap('sqSteel', [cx - hw * 0.85, wy, cz], [wx + 0.3, wy, cz], 0.22, { name: 'axle' });
+  I.dress(() => {
+    for (let k = 0; k < 12; k += 1) {
+      const a = (k / 12) * Math.PI * 2;
+      I.cyl('sqRustDark', [wx, wy, cz], [wx, wy + Math.sin(a) * wr, cz + Math.cos(a) * wr], 0.06, 4);
+    }
+  });
+  /* the back legs, from the deck down toward the winding house */
+  const [bx, bz] = f.back;
+  const run = f.h * 0.75;
+  const side = [-bz, bx];
+  const half = (bx !== 0 ? hd : hw) * s;
+  const foot = (sd) => [cx + bx * (hw + run) + side[0] * sd * (half + 1.2), y0, cz + bz * (hd + run) + side[1] * sd * (half + 1.2)];
+  const top = (sd) => [cx + bx * hw * s + side[0] * sd * half, deck, cz + bz * hd * s + side[1] * sd * half];
+  for (const sd of [-1, 1]) {
+    I.cap('sqRust', top(sd), foot(sd), 0.3, { kind: 'pole', name: 'back leg' });
+    I.box('sqConcrete', foot(sd)[0] - 1, y0, foot(sd)[2] - 1, foot(sd)[0] + 1, y0 + 0.8, foot(sd)[2] + 1, { name: 'back leg foot' });
+  }
+  for (let t = 0.25; t < 0.9; t += 0.25) {
+    const p = (sd) => [top(sd)[0] + (foot(sd)[0] - top(sd)[0]) * t, deck + (y0 - deck) * t, top(sd)[2] + (foot(sd)[2] - top(sd)[2]) * t];
+    I.cap('sqRustDark', p(-1), p(1), 0.12, { kind: 'pole', name: 'back leg tie' });
+  }
+  /* the shaft's brick collar at its foot, front and back, under the gap */
+  for (const sz of [-1, 1]) {
+    I.box('sqBrickBlue', cx - hw - 0.6, y0, cz + sz * hd - 0.5, cx + hw + 0.6, y0 + 0.9, cz + sz * hd + 0.5, { name: 'collar' });
+  }
+}
+
+/*
+ * THE CUTTING, the old railway along the site's south side: a cinder bed,
+ * the brick wall that holds the colliery up on its north side, the wooded
+ * bank on its south. Its two ends close in trees and a bank.
+ */
+function cutting(I, r) {
+  const { v0, v1, bank, u0, u1 } = CUT;
+  /* the floor, cinder, drawn over the ground plane */
+  I.poly('sqCinder', 'sqCinder', [[X(u0), Z(v1)], [X(u1), Z(v1)], [X(u1), Z(v0)], [X(u0), Z(v0)]], 0, 0.05);
+  /* the rails: two lines, some of them lifted */
+  I.dress(() => {
+    for (const vv of [-48.2, -49.8]) {
+      sbox(I, 'sqRustDark', u0 + 4, 0.05, vv - 0.05, u1 - 4, 0.18, vv + 0.05);
+    }
+  });
+  /* the north wall: brick, buttressed */
+  I.wall('sqBrick', { axis: 'x', at: Z(v1) - 0.4, t: 0.8, from: X(u0), to: X(u1), y0: 0, y1: G + 0.4, holes: [] }, { name: 'cutting wall' });
+  for (let u = u0 + 6; u < u1; u += 12) {
+    sbox(I, 'sqBrickDark', u - 0.6, 0, v1 - 1.4, u + 0.6, G, v1 - 0.8, { name: 'buttress' });
+  }
+  /* the south bank: a slope drawn as one prism, solid as steps */
+  I.prism('sqGrassAutumn', 'x', [[Z(v0), 0], [Z(bank), G], [Z(bank) + 0.01, G - 0.01]], X(u0), X(u1));
+  const steps = 6;
+  for (let i = 0; i < steps; i += 1) {
+    const va = v0 + (bank - v0) * (i / steps);
+    const vb = v0 + (bank - v0) * ((i + 1) / steps);
+    shidden(I, u0, 0, vb, u1, G * ((i + 1) / steps), va, 'bank');
+  }
+  /* the ends, closed */
+  shidden(I, u0 - 30, 0, bank, u0, G, v1, 'cutting end');
+  shidden(I, u1, 0, bank, u1 + 30, G, v1, 'cutting end');
+  /* trees on the bank and in the bed's edge, gold in November */
+  for (let u = u0 + 3; u < u1 - 3; u += 5.5) {
+    const v = r.range(bank + 2, v0 - 1);
+    const y = G * Math.min(1, Math.max(0, (v0 - v) / (v0 - bank)));
+    if (r.chance(0.2)) continue;
+    birch(I, X(u + r.range(-1.5, 1.5)), Z(v), y, r.range(8, 14), r);
+  }
+  /* scrub along the foot of the wall: the trackbed is growing in */
+  for (let u = u0 + 10; u < u1 - 6; u += r.range(14, 26)) {
+    birch(I, X(u), Z(v1 - 2.5 - r.range(0, 1.5)), 0, r.range(5, 8), r);
+  }
+}
+
+/*
+ * THE CONVEYOR GANTRY over the cutting by the Hesketh heapstead: a steel
+ * truss on two brick piers, the mine car circuit's crossing. Flown under.
+ */
+export const GANTRY = { u: 128, w: 4, y0: 6.5, y1: 9.5 };
+function gantry(I) {
+  const { u, w, y0, y1 } = GANTRY;
+  sbox(I, 'sqBrickDark', u - w / 2 - 1, 0, CUT.v0 - 1, u + w / 2 + 1, y0, CUT.v0 + 1.2, { name: 'gantry pier' });
+  sbox(I, 'sqRust', u - w / 2, y0, CUT.bank, u + w / 2, y0 + 0.5, CUT.v1 + 4, { name: 'gantry deck' });
+  sbox(I, 'sqRoofDark', u - w / 2, y1, CUT.bank, u + w / 2, y1 + 0.4, CUT.v1 + 4, { name: 'gantry roof' });
+  for (let v = CUT.bank; v <= CUT.v1 + 4; v += 3) {
+    for (const s of [-1, 1]) {
+      I.post('sqRust', X(u + s * w / 2), Z(v), y0 + 0.5, y1, 0.08, { kind: 'pole', name: 'gantry truss' });
+    }
+  }
+  I.dress(() => {
+    for (const s of [-1, 1]) {
+      spaint(I, 'sqRoof', u + s * w / 2 - 0.05, y0 + 0.5, CUT.bank, u + s * w / 2 + 0.05, y0 + 1.6, CUT.v1 + 4);
+    }
+  });
+}
+
+/* A birch or a sycamore in its November gold: a pale trunk and a crown of
+ * three lumps. The crown is solid as one capsule inside what is drawn. */
+function birch(I, x, z, y, h, r, lumps = 3) {
+  const pale = r.chance(0.55);
+  I.post(pale ? 'sqBirch' : 'sqBark', x, z, y, y + h * 0.55, 0.16, { kind: 'tree', name: 'trunk' });
+  const R = h * r.range(0.2, 0.26);
+  I.cap('sqGold', [x, y + h * 0.5, z], [x, y + h * 0.82, z], R * 0.72, { kind: 'canopy', name: 'crown', draw: false });
+  const tones = ['sqGold', 'sqOrange', 'sqOlive', 'sqGold'];
+  for (let k = 0; k < lumps; k += 1) {
+    const a = r.range(0, Math.PI * 2);
+    const d = lumps === 1 ? 0 : R * 0.45;
+    I.ball(tones[(k + r.int(0, 3)) % 4], x + Math.cos(a) * d, y + h * (0.6 + 0.12 * k), z + Math.sin(a) * d, R * (lumps === 1 ? 1.15 : 1 - 0.15 * k), 0.85);
+  }
+}
+
+/* The woods: the strip south of the cutting is all trees, and the site's
+ * edges are scrub between the buildings, as the footage shows. */
+function woods(I, r, keepOut) {
+  const belts = [
+    { u0: -175, u1: 262, v0: -200, v1: -72, step: 7 },
+    { u0: -175, u1: -140, v0: -40, v1: 200, step: 8 },
+    { u0: 175, u1: 262, v0: -40, v1: 100, step: 8 },
+    { u0: -130, u1: -60, v0: 10, v1: 60, step: 9 },
+    { u0: 20, u1: 140, v0: -40, v1: 10, step: 10 },
+  ];
+  for (const b of belts) {
+    for (let v = b.v0; v < b.v1; v += b.step) {
+      for (let u = b.u0; u < b.u1; u += b.step) {
+        const fu = u + r.range(0, b.step);
+        const fv = v + r.range(0, b.step);
+        if (keepOut(fu, fv) || r.chance(0.25)) continue;
+        /* Cost: lumps are most of the map's triangles, so a tree a pilot
+         * only sees from afar is one ball, a tree beside a line is two,
+         * and only the cutting's edge keeps three. */
+        const far = fv < -110 || fu < -150 || fu > 200 || fv > 120;
+        const edge = fv > -84 && fv < -60;
+        birch(I, X(fu), Z(fv), G, r.range(9, 16), r, far ? 1 : edge ? 3 : 2);
+      }
+    }
+  }
+}
+
+/* The buildings, OSM's footprints in the site frame (see the header). */
+const BLOCKS = [
+  { name: 'Lamp House', u0: 34.6, u1: 50, v0: 46.4, v1: 78.1, h: 8, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Old Dust Sampling Laboratory', u0: 3.3, u1: 20.6, v0: 39.5, v1: 55.6, h: 5, floors: 1 },
+  { name: 'Old Fan House', u0: 77.7, u1: 93.3, v0: -3.9, v1: 16.7, h: 9, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Institute Winding House', u0: 15.1, u1: 24.6, v0: -36.4, v1: -23.2, h: 10, floors: 2 },
+  { name: 'Platt Winding House', u0: 92.8, u1: 106.4, v0: -33.2, v1: -22.7, h: 9, roof: 'gable', axis: 'u', floors: 2 },
+  { name: 'Store', u0: -13.2, u1: -5, v0: -32.5, v1: -17, h: 5, roof: 'gable', axis: 'v', floors: 1 },
+  { name: 'Electricians Workshop', u0: 151.4, u1: 162.6, v0: -26.1, v1: -18.4, h: 5, roof: 'gable', axis: 'u', floors: 1 },
+  { name: 'Hesketh Winding House', u0: 140.9, u1: 168.5, v0: -5.7, v1: 40, h: 13, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Hesketh Power House', u0: 143, u1: 166, v0: 40, v1: 71, h: 10, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'Pump House', u0: -122.7, u1: -117, v0: -7.1, v1: 1.9, h: 5, floors: 1 },
+  { name: 'Old Methane Store', u0: -82.5, u1: -58.3, v0: -0.7, v1: 5.3, h: 4 },
+  { name: 'outbuildings', u0: -47.6, u1: -21, v0: -9.2, v1: 11.6, h: 6, roof: 'gable', axis: 'u', floors: 1 },
+  { name: 'Weigh Bridge', u0: -51.1, u1: -44.5, v0: 71.4, v1: 85.6, h: 4 },
+  { name: 'Main Office', u0: -12.2, u1: 10.1, v0: 109.2, v1: 142.9, h: 11, roof: 'gable', axis: 'v', floors: 3 },
+  { name: 'Wage Office', u0: 10.5, u1: 18.7, v0: 108.2, v1: 133.9, h: 9, floors: 2 },
+  { name: 'Laboratory', u0: 19.4, u1: 37.4, v0: 117.6, v1: 143.7, h: 9, roof: 'gable', axis: 'u', floors: 2 },
+  { name: 'Pit Head Baths', u0: 38, u1: 122.8, v0: 104, v1: 149.8, h: 10, floors: 2 },
+  { name: 'Rescue Station', u0: 124, u1: 140.9, v0: 100, v1: 119.2, h: 8, roof: 'gable', axis: 'u', floors: 2 },
+  { name: 'Geology Office', u0: 158, u1: 179.1, v0: 98.3, v1: 141, h: 8, roof: 'gable', axis: 'v', floors: 2 },
+  { name: 'workshop', u0: 50.1, u1: 60.9, v0: -8.8, v1: 31, h: 6, roof: 'gable', axis: 'v', floors: 1 },
+  { name: 'shed', u0: 140.9, u1: 162, v0: -40, v1: -28, h: 6, roof: 'gable', axis: 'u' },
+];
+
+/* The mechanical and electrical fitters' shop: three long gabled bays. */
+function fittersShop(I) {
+  const u0 = 54.3;
+  const u1 = 113.7;
+  const v0 = 15.2;
+  const v1 = 69.1;
+  const n = 3;
+  const bay = (v1 - v0) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = v0 + k * bay;
+    sbox(I, 'sqBrick', u0, G, a, u1, G + 7, a + bay, { name: 'fitters shop' });
+    gableRoof(I, k === 1 ? 'sqRoofMoss' : 'sqRoof', u0, a, u1, a + bay, G + 7, G + 11, 'u', 0.3);
+    windows(I, u0, a, u1, a + bay, G, 1, 7, 4, 'u');
+  }
+}
+
+/* The tub hall, south of the cutting: a long ruined shed, roof half gone. */
+function tubHall(I) {
+  const u0 = 36.7;
+  const u1 = 107.9;
+  const v0 = -95.2;
+  const v1 = -79.2;
+  ruin(I, { name: 'Main Tub Hall', u0, u1, v0, v1, h: 6, doorsU2: [50, 72, 94], doorsV: [-87], doorsV2: [-87] });
+  /* the half of its roof that is left, on the west end */
+  gableRoof(I, 'sqRoofMoss', u0, v0, u0 + 30, v1, G + 6, G + 9.5, 'u', 0.3);
+}
+
+/* The yard: tarmac, its white line where Squadding Quads take off, the
+ * red and white barrier at its mouth, the solar field and the battery
+ * pods beside it (from the satellite picture; OSM has neither). */
+export const YARD = { u0: -14, u1: 33, v0: 60, v1: 100 };
+export const SOLAR = { u0: -50, u1: -16, v0: 96, v1: 132 };
+export const PODS = { u0: -100, u1: -55, v0: 100, v1: 128 };
+function yard(I) {
+  const { u0, u1, v0, v1 } = YARD;
+  I.poly('sqTarmac', 'sqTarmac', [[X(u0), Z(v1)], [X(u1), Z(v1)], [X(u1), Z(v0)], [X(u0), Z(v0)]], G, G + 0.04);
+  /* the access road in from the north west, and round the offices */
+  I.poly('sqTarmac', 'sqTarmac', [[X(-90), Z(100)], [X(u0), Z(100)], [X(u0), Z(90)], [X(-90), Z(90)]], G, G + 0.04);
+  I.poly('sqTarmac', 'sqTarmac', [[X(-20), Z(160)], [X(-12), Z(160)], [X(-12), Z(100)], [X(-20), Z(100)]], G, G + 0.04);
+  /* the white line, diagonal across the yard, as at 06:18 in the footage */
+  I.dress(() => {
+    for (let k = 0; k < 24; k += 1) {
+      const u = u0 + 8 + k * 1.1;
+      const v = v0 + 6 + k * 0.7;
+      spaint(I, 'sqLine', u, G + 0.04, v, u + 1.1, G + 0.06, v + 0.25);
+    }
+  });
+  /* the barrier, red and white, on two posts */
+  I.post('sqWhite', X(-28), Z(92), G, G + 1.1, 0.08, { kind: 'pole', name: 'barrier post' });
+  I.post('sqWhite', X(-28), Z(98), G, G + 1.1, 0.08, { kind: 'pole', name: 'barrier post' });
+  for (let k = 0; k < 6; k += 1) {
+    sbox(I, k % 2 ? 'sqWhite' : 'sqBarrierRed', -28.1, G + 0.95, 92 + k, -27.9, G + 1.1, 93 + k, { kind: 'pole', name: 'barrier' });
+  }
+  /* the solar field: rows of tilted panels on legs, flyable between */
+  const s = SOLAR;
+  for (let v = s.v0 + 2; v < s.v1 - 2; v += 4.5) {
+    I.prism('sqSolar', 'x', [[Z(v), G + 0.7], [Z(v + 2.2), G + 1.9], [Z(v + 2.2), G + 1.75], [Z(v), G + 0.55]], X(s.u0), X(s.u1));
+    shidden(I, s.u0, G + 0.5, v, s.u1, G + 1.9, v + 2.2, 'solar panels');
+  }
+  /* a fence round it */
+  I.dress(() => {
+    for (const [a, b] of [[[s.u0 - 1, s.v0 - 1], [s.u1 + 1, s.v0 - 1]], [[s.u0 - 1, s.v1 + 1], [s.u1 + 1, s.v1 + 1]]]) {
+      sbox(I, 'sqFence', a[0], G, a[1] - 0.03, b[0], G + 2, a[1] + 0.03, { solid: false });
+    }
+  });
+  /* the battery pods: rows of teal boxes on a concrete pad */
+  const p = PODS;
+  I.poly('sqConcrete', 'sqConcrete', [[X(p.u0), Z(p.v1)], [X(p.u1), Z(p.v1)], [X(p.u1), Z(p.v0)], [X(p.u0), Z(p.v0)]], G, G + 0.15);
+  for (let u = p.u0 + 2; u < p.u1 - 3; u += 4.2) {
+    for (const v of [p.v0 + 3, p.v0 + 15]) {
+      sbox(I, 'sqTeal', u, G + 0.15, v, u + 3, G + 2.8, v + 8, { name: 'battery pod' });
+    }
+  }
+}
+
+/* Far off: the Staffordshire fields and the town's roofs on the skyline,
+ * drawn only, past the plot. */
+function skyline(I, r) {
+  /* rows of semis along the roads to the north west and the west, as the
+   * footage's skyline: brick, dark roofs */
+  for (let k = 0; k < 140; k += 1) {
+    const a = r.range(Math.PI * 0.55, Math.PI * 1.45);
+    const d = r.range(300, 420);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d - 60;
+    const w = r.range(8, 11);
+    I.box(r.chance(0.7) ? 'sqHouse' : 'sqHouseCream', x, G, z, x + w, G + 6, z + 7, { solid: false, fine: true });
+    I.prism('sqHouseRoof', 'x', [[z - 0.3, G + 6], [z + 3.5, G + 8.4], [z + 7.3, G + 6]], x - 0.2, x + w + 0.2, true);
+  }
+  /* rough ground: darker scrub patches between the buildings */
+  for (let k = 0; k < 40; k += 1) {
+    const u = r.range(-170, 250);
+    const v = r.range(-30, 190);
+    const pts = [];
+    const rad = r.range(6, 16);
+    for (let j = 0; j < 8; j += 1) {
+      const t = (j / 8) * Math.PI * 2;
+      pts.push([X(u) + Math.cos(t) * rad * r.range(0.7, 1.2), Z(v) + Math.sin(t) * rad * r.range(0.7, 1.2)]);
+    }
+    I.poly('sqOlive', 'sqOlive', pts, G, G + 0.03);
+  }
+}
+
+/* The named gaps, each { name, x, z, along, w, h0, h1, points }. */
+export function bandoGaps() {
+  const g = [];
+  for (const f of HEADFRAMES) {
+    const w = wheelOf(f);
+    g.push({ name: `${f.name} TOWER`, x: w.cx, z: w.cz, along: 'z', w: f.w * 0.9 - 0.8, h0: G + 1, h1: G + f.tie - 0.3, points: 250 });
+    const g0 = w.wx + 0.4;
+    const g1 = w.frameX - 0.3;
+    g.push({ name: `${f.name} WHEEL`, x: (g0 + g1) / 2, z: w.cz, along: 'z', w: g1 - g0, h0: w.deck + 0.7, h1: w.head - 0.4, points: 1000 });
+  }
+  g.push({ name: 'GANTRY', x: X(GANTRY.u), z: Z((CUT.v0 + CUT.v1) / 2), along: 'x', w: CUT.v1 - CUT.v0 - 2, h0: 0.5, h1: GANTRY.y0 - 0.2, points: 250 });
+  g.push({ name: 'BOILER HOUSE', x: X(12), z: Z(36), along: 'z', w: 4.6, h0: G + 0.2, h1: G + 5.2, points: 250 });
+  return g;
+}
+
+export const SPAWN = { u: 8, v: 80, deg: -90 };
+export function spawnAt() {
+  return { x: X(SPAWN.u), z: Z(SPAWN.v), y: G + 0.05, deg: SPAWN.deg };
+}
+
+/* The title camera's tour: the yard, the chimney, along the cutting. */
+export function tourPoints() {
+  return [[X(8), G + 12, Z(80)], [X(-20), G + 50, Z(10)], [X(60), G + 30, Z(-30)], [X(150), G + 20, Z(-50)], [X(220), G + 40, Z(20)], [X(100), G + 45, Z(90)]];
+}
+
+let LAYOUT = null;
+export function bandoLayout() {
+  if (LAYOUT) {
+    return LAYOUT;
+  }
+  const I = new Pole();
+  const r = rng(1891);
+  /* the plateau, solid north and south of the cutting */
+  I.hidden(-600, -1, -600, 600, G, Z(CUT.v1), 'wall', 'plateau');
+  I.hidden(-600, -1, Z(CUT.bank), 600, G, 600, 'wall', 'plateau');
+  I.hidden(-600, -1, Z(CUT.v1), X(CUT.u0 - 30), G, Z(CUT.bank), 'wall', 'plateau');
+  I.hidden(X(CUT.u1 + 30), -1, Z(CUT.v1), 600, G, Z(CUT.bank), 'wall', 'plateau');
+  /* and drawn: grass on top, the cutting's floor is the ground plane */
+  const n = Z(CUT.v1);
+  const s = Z(CUT.bank);
+  I.poly('sqGrassAutumn', 'sqGrassAutumn', [[-600, -600], [600, -600], [600, n], [-600, n]], G - 0.3, G);
+  I.poly('sqGrassAutumn', 'sqGrassAutumn', [[-600, s], [600, s], [600, 600], [-600, 600]], G - 0.3, G);
+  I.poly('sqGrassAutumn', 'sqGrassAutumn', [[-600, n], [X(CUT.u0), n], [X(CUT.u0), s], [-600, s]], G - 0.3, G);
+  I.poly('sqGrassAutumn', 'sqGrassAutumn', [[X(CUT.u1), n], [600, n], [600, s], [X(CUT.u1), s]], G - 0.3, G);
+  for (const b of BLOCKS) {
+    block(I, b);
+  }
+  fittersShop(I);
+  ruin(I, { name: 'Main Boiler House', u0: -21.2, u1: 45, v0: 5, v1: 36, h: 9, doorsU: [12], doorsU2: [12, -8], doorsV: [20], doorsV2: [20], boilers: true });
+  ruin(I, { name: 'Hesketh Heapstead', u0: 128, u1: 152, v0: -41, v1: -15, h: 7, doorsU: [], doorsU2: [134], doorsV: [-28], doorsV2: [-28] });
+  ruin(I, { name: 'Winstanley Heapstead', u0: -110, u1: -92, v0: -41, v1: -23.5, h: 6, doorsV: [-32], doorsU2: [-101] });
+  tubHall(I);
+  chimney(I);
+  for (const f of HEADFRAMES) {
+    headframe(I, f);
+  }
+  cutting(I, r);
+  gantry(I);
+  yard(I);
+  const keepOut = (u, v) => {
+    if (v > CUT.bank - 4 && v < CUT.v1 + 3) return true;
+    if (u > -18 && u < 50 && v > -45 && v < 100) return true;
+    for (const b of BLOCKS) {
+      if (u > b.u0 - 4 && u < b.u1 + 4 && v > b.v0 - 4 && v < b.v1 + 4) return true;
+    }
+    for (const f of HEADFRAMES) {
+      if (Math.hypot(u - f.u, v - f.v) < 22) return true;
+    }
+    if (Math.hypot(u, v) < 10) return true;
+    if (u > 30 && u < 112 && v > -100 && v < -75) return true;
+    return false;
+  };
+  woods(I, r, keepOut);
+  skyline(I, r);
+  LAYOUT = { parts: [...I.P.list], I };
+  return LAYOUT;
+}

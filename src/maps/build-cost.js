@@ -112,6 +112,9 @@ export const MAP_BUILD_MS = {
   /* The North Pole Workshop (src/maps/northpole/): the toy hall, the
    * village and a few hundred firs. An estimate until it is measured. */
   northpole: 2600,
+  /* Squadding Quads' bando and tree field: mock ups, estimates. */
+  sqbando: 2600,
+  sqtrees: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

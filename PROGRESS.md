@@ -78938,3 +78938,11 @@ The owner, 2026-12-10 10:38Z: "ok we need to prepare the steam main release, wit
 
 - Read again before closing (00:45:29Z): 12 open, the 12 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:45:45Z to 00:45:51Z: 12 updates, 12 answered 200. bug-44bae16e `fixed`, naming 34a9792 on main, live on reload, and Steam main 7cf1c9f for its next update. The other 11 `wontfix`: bug-2fab55a2 a note about the chase view's lag with nothing measured wrong; the feel notes and the tunes kept, no code defect. Afterwards the board lists 0 open and 0 in progress.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-15: Squadding Quads maps, MOCK UP only (not for main)
+
+Mat asked for two partner maps for Squadding Quads, mock ups for his approval before any build: the bando (Chatterley Whitfield Colliery, laid out from OpenStreetMap footprints in a frame turned 39.5 degrees to the cutting) and the tree field Gaz flies (location not given yet). Map ids `sqbando` and `sqtrees`, registry note "Mock up.", props family `squad`. Built on the North Pole pipeline (Pole frame, two band materials, house pen). Ground is flat in the plant, so the bando sits on a 6 m plateau over its cutting and the tree field on a 14 m hilltop, both solid as stepped hidden boxes.
+
+Latency, proxies only (headless SwiftShader, no GPU): bando High 47 to 72 calls, 0.31 to 0.48M tris per view, Low 28 to 34 calls, 0.27M tris; tree field High 43 to 55 calls, 0.15 to 0.28M tris, Low 29 to 37 calls, 0.17M tris. Under Tsukimi Danchi (94 calls, 0.56M) and inside the North Pole's call range. The first bando pass drew 0.62 to 0.86M tris on High because every far birch had three lumps; far trees now have one, line side two, the cutting's edge three.
+
+What went wrong: a slope prism profile was a zero area sliver and drew nothing; the first oaks read as acacias; the straw was too pale against Gaz's footage. Not run: npm checks, verify, any lint (mock up, not for main). Not flown.

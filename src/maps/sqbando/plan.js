@@ -45,6 +45,8 @@ export const CUT = { v0: -56, v1: -42, bank: -68, u0: -175, u1: 262 };
 
 const X = (u) => u - 40;
 const Z = (v) => -v;
+const u0of = (x) => x + 40;
+const v0of = (z) => -z;
 
 /* A box in the site's frame, u and v as OSM gives them, y over the cutting. */
 function sbox(I, m, u0, y0, v0, u1, y1, v1, opts) {
@@ -911,12 +913,98 @@ function details(I, r) {
     I.ball('sqRubble', X(u + 3), G, Z(v + 2), R, 0.45);
     I.cap('sqRubble', [X(u + 3) - R * 0.3, G, Z(v + 2)], [X(u + 3) + R * 0.3, G, Z(v + 2)], R * 0.38, { kind: 'rock', name: 'rubble' });
   }
+  /* WHAT THE PIT LEFT IN THE GRASS, at flying height: cable drums, oil
+   * drums, stacks of rail, a winding drum, mine tubs on a spur of track,
+   * every one solid as drawn and something to weave round or flip over */
+  const dumps = [];
+  for (let k = 0; k < 400 && dumps.length < 16; k += 1) {
+    const u = r.range(-120, 190);
+    const v = r.range(-34, 160);
+    if (!clear(u, v, 5) || seeded.some(([a, b]) => Math.hypot(a - u, b - v) < 6) || dumps.some(([a, b]) => Math.hypot(a - u, b - v) < 20)) continue;
+    dumps.push([u, v]);
+  }
+  dumps.forEach(([u, v], i) => {
+    const x = X(u);
+    const z = Z(v);
+    switch (i % 5) {
+      case 0: {
+        /* a cable drum on its edge, its cheeks rust, its barrel timber */
+        const R = r.range(1.0, 1.4);
+        for (const d of [-0.55, 0.45]) {
+          I.cyl('sqRustDark', [x + d, G + R, z], [x + d + 0.1, G + R, z], R, 14);
+        }
+        I.cyl('sqBark', [x - 0.45, G + R, z], [x + 0.45, G + R, z], R * 0.55, 12);
+        I.cap('sqRustDark', [x - 0.5, G + R, z], [x + 0.5, G + R, z], R * 0.92, { kind: 'rock', name: 'cable drum', draw: false });
+        break;
+      }
+      case 1: {
+        /* oil drums, a few stood and one on its side */
+        for (let j = 0; j < 4; j += 1) {
+          I.post(j % 2 ? 'sqRust' : 'sqRustDark', x + (j % 2) * 0.7, z + Math.floor(j / 2) * 0.7, G, G + 0.9, 0.3, { kind: 'pole', name: 'oil drum' });
+        }
+        I.cap('sqRust', [x + 1.6, G + 0.3, z], [x + 2.5, G + 0.3, z], 0.3, { kind: 'rock', name: 'oil drum' });
+        break;
+      }
+      case 2: {
+        /* rails in a stack, crossed with sleepers */
+        for (let L = 0; L < 3; L += 1) {
+          const y = G + L * 0.32;
+          I.box('sqBark', x - 0.15, y, z - 1.3, x + 0.15, y + 0.15, z + 1.3, { name: 'sleeper' });
+          I.box('sqBark', x + 5.85, y, z - 1.3, x + 6.15, y + 0.15, z + 1.3, { name: 'sleeper' });
+          for (let q = 0; q < 4 - L; q += 1) {
+            I.box('sqRustDark', x - 0.6, y + 0.15, z - 1 + q * 0.6, x + 6.6, y + 0.32, z - 0.9 + q * 0.6, { name: 'rail' });
+          }
+        }
+        break;
+      }
+      case 3: {
+        /* a winding drum off its engine, lying in the grass, spoked */
+        I.cyl('sqRustDark', [x, G + 2.1, z - 1.6], [x, G + 2.1, z + 1.6], 2.1, 18);
+        I.cap('sqRustDark', [x, G + 2.1, z - 1.5], [x, G + 2.1, z + 1.5], 2.05, { kind: 'rock', name: 'winding drum', draw: false });
+        for (const sz of [-1, 1]) {
+          I.cyl('sqRust', [x, G + 2.1, z + sz * 1.6], [x, G + 2.1, z + sz * 1.75], 2.4, 18);
+        }
+        break;
+      }
+      default: {
+        /* mine tubs on a spur of track, one off the rails */
+        for (const dz of [-0.6, 0.6]) {
+          I.box('sqRustDark', x - 6, G, z + dz - 0.05, x + 6, G + 0.12, z + dz + 0.05, { name: 'rail' });
+        }
+        for (let j = 0; j < 3; j += 1) {
+          const tx = x - 4 + j * 2.6;
+          I.box(j === 1 ? 'sqRustDark' : 'sqRust', tx - 0.75, G + 0.3, z - 0.55, tx + 0.75, G + 1.3, z + 0.55, { name: 'mine tub' });
+          for (const [wx, wz] of [[-0.5, -0.6], [0.5, -0.6], [-0.5, 0.6], [0.5, 0.6]]) {
+            I.cyl('sqSoot', [tx + wx, G + 0.22, z + wz - 0.05], [tx + wx, G + 0.22, z + wz + 0.05], 0.22, 8, null, true);
+          }
+        }
+        I.box('sqRust', x + 4.2, G, z + 1.6, x + 5.7, G + 1.0, z + 2.7, { name: 'mine tub' });
+      }
+    }
+  });
+  /* ivy up the headframes' legs and scrub round their feet, outside the
+   * tower's bay so the TOWER line stays open */
+  for (const f of HEADFRAMES) {
+    const w = wheelOf(f);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const lx = w.cx + sx * (w.hw + 0.35);
+      const lz = w.cz + sz * (w.hd + 0.35);
+      const top = r.range(2.5, 6);
+      for (let y = G + 0.6; y < G + top; y += 0.75) {
+        const R = Math.max(0.58, r.range(0.5, 0.75) * (1 - (y - G) / (top + 2)));
+        I.ball('sqOakDark', lx, y, lz, R, 0.9);
+        Object.assign(I.balls[I.balls.length - 1], { crown: [lx, G + top / 2, lz], crownSy: 2 });
+      }
+      I.cap('sqOakDark', [lx, G + 0.6, lz], [lx, G + Math.max(1.2, top - 1.8), lz], 0.2, { kind: 'canopy', name: 'ivy', draw: false });
+      bush(u0of(lx) + sx * 1.6, v0of(lz) - sz * 1.6, r.range(1.0, 1.5), greens[r.int(0, 3)]);
+    }
+  }
   /* inside the ruins: scrub, rubble heaps, a fallen beam */
   for (const ru of FOOTPRINTS.filter((f) => /Boiler|Heapstead|Tub/.test(f.name))) {
     for (let k = 0; k < 5; k += 1) {
       const u = r.range(ru.u0 + 3, ru.u1 - 3);
       const v = r.range(ru.v0 + 2.5, ru.v1 - 2.5);
-      if (nearWay(X(u), Z(v), 4)) continue;
+      if (nearWay(X(u), Z(v), 4) || HEADFRAMES.some((f) => Math.hypot(u - f.u, v - f.v) < 8)) continue;
       if (/Boiler/.test(ru.name) && (Math.abs(v - (ru.v0 + 9)) < 3.5 || Math.abs(v - (ru.v1 - 9)) < 3.5 || Math.abs(u - 12) < 5 || Math.abs(u + 8) < 5 || Math.abs(v - 20) < 4)) continue;
       if (k % 2) {
         bush(u, v, r.range(1.0, 1.6), greens[r.int(0, 3)]);

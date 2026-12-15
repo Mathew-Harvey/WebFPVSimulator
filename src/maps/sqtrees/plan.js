@@ -244,11 +244,14 @@ function forked(I, p, r) {
  * THE TREES OF THE FIELD, the ones the lines are flown round. Each is
  * { x, z, h, ... } and named for the line it is in the footage for.
  */
+export const HEDGE_GATE = { x: -4, w: 3.6 };
+export const SWING = { x: -85, z: 40, h: 11, reach: 4.6, y: 4.4 };
+export const GOAL = { x: 8, z: 42, w: 5, h: 2.1 };
 export const LONE_OAK = { x: -10, z: 5, h: 13, low: 1.7, lowDir: 0.3, window: 'x' };
 export const PAIR = { x: 45, z: -35, h: 10, fork: 1.0 };
 export const CLUMP = { x: -60, z: -40, h: 11 };
 export const SOLO = [
-  { x: 70, z: 35, h: 13, window: 'z', name: 'CROWN WINDOW' }, { x: -85, z: 40, h: 11 }, { x: 15, z: -80, h: 10 },
+  { x: 70, z: 35, h: 13, window: 'z', name: 'CROWN WINDOW' },  { x: 15, z: -80, h: 10 },
   { x: 110, z: -20, h: 12 }, { x: -120, z: -10, h: 13, window: 'x', name: 'WEST CROWN' }, { x: 95, z: 75, h: 9 }, { x: -40, z: 70, h: 10 },
   { x: 30, z: 20, h: 9 }, { x: -30, z: -25, h: 11 }, { x: 85, z: -70, h: 12 }, { x: -100, z: -75, h: 11 },
   { x: 140, z: 30, h: 10 }, { x: -140, z: 70, h: 12 }, { x: 55, z: 80, h: 8 }, { x: -70, z: 15, h: 9 },
@@ -266,6 +269,18 @@ function fieldTrees(I, r) {
   openOak(I, c.x - 4, c.z, c.h, r, { spread: 0.32, limbs: 3 });
   openOak(I, c.x + 4, c.z + 1, c.h * 0.9, r, { spread: 0.32, limbs: 3 });
   openOak(I, c.x + 1, c.z + 7, c.h * 0.85, r, { spread: 0.32, limbs: 3 });
+  /* the swing oak: a level limb out east, and a rope swing under it */
+  {
+    const sw = SWING;
+    openOak(I, sw.x, sw.z, sw.h, r, { window: 'z', limbs: 4 });
+    const lx = sw.x + sw.reach;
+    I.cap('sqBark', [sw.x, H + sw.y - 0.6, sw.z], [lx + 0.8, H + sw.y + 0.15, sw.z], 0.19, { kind: 'tree', name: 'swing limb' });
+    for (const dz of [-0.55, 0.55]) {
+      I.cap('sqStrawLong', [lx, H + 1.15, sw.z + dz], [lx, H + sw.y + 0.05, sw.z + dz], 0.025, { kind: 'pole', name: 'swing rope' });
+    }
+    I.box('sqBark', lx - 0.14, H + 1.05, sw.z - 0.62, lx + 0.14, H + 1.15, sw.z + 0.62, { name: 'swing seat' });
+    I.poly('sqTrack', 'sqTrack', blob(lx, sw.z, 1.3, 8, r), H, H + 0.03);
+  }
   for (const s of SOLO) {
     const t = openOak(I, s.x, s.z, s.h, r, { window: s.window });
     if (s.window) {
@@ -280,7 +295,23 @@ function treeLine(I, r) {
   for (let x = -200; x < 200; x += r.range(7, 11)) {
     oak(I, x, -128 + r.range(-4, 4), r.range(9, 14), r, { limbs: 3 });
   }
-  I.box('sqHedge', -210, H, -121, 210, H + 2.2, -118.5, { name: 'hedge' });
+  /* the hedge, with the field gate in it, swung open against the hedge:
+   * a line out of the field and back (HEDGE GATE) */
+  const g0 = HEDGE_GATE.x - HEDGE_GATE.w / 2;
+  const g1 = HEDGE_GATE.x + HEDGE_GATE.w / 2;
+  I.box('sqHedge', -210, H, -121, g0 - 0.35, H + 2.2, -118.5, { name: 'hedge' });
+  I.box('sqHedge', g1 + 0.35, H, -121, 210, H + 2.2, -118.5, { name: 'hedge' });
+  for (const x of [g0 - 0.2, g1 + 0.2]) {
+    I.post('sqBark', x, -119.75, H, H + 1.5, 0.13, { kind: 'pole', name: 'gate post' });
+  }
+  /* the gate, five bars, open flat along the hedge's field side */
+  for (let k = 0; k < 5; k += 1) {
+    const y = H + 0.25 + k * 0.27;
+    I.box('sqFrame', g1 + 0.45, y, -117.9, g1 + 0.45 + HEDGE_GATE.w, y + 0.09, -117.75, { name: 'gate bar' });
+  }
+  for (const x of [g1 + 0.45, g1 + 0.45 + HEDGE_GATE.w]) {
+    I.box('sqFrame', x - 0.05, H + 0.1, -117.9, x + 0.05, H + 1.45, -117.75, { name: 'gate stile' });
+  }
   for (const [cx, cz] of [[-170, 20], [-165, 60], [175, -30], [170, 20]]) {
     for (let k = 0; k < 7; k += 1) {
       oak(I, cx + r.range(-14, 14), cz + r.range(-14, 14), r.range(9, 13), r, { limbs: 3 });
@@ -381,6 +412,19 @@ function details(I, r, keepOut) {
     I.dress(() => {
       I.box('sqFlowerY', x + 1.93, H + 1.0, z + 1.86, x + 2.07, H + 1.14, z + 1.93, { solid: false });
     });
+  }
+  /* the kids' goal on the mown grass by the start, no net: shoot it */
+  {
+    const gl = GOAL;
+    for (const x of [gl.x - gl.w / 2, gl.x + gl.w / 2]) {
+      I.post('sqWhite', x, gl.z, H, H + gl.h, 0.06, { kind: 'pole', name: 'goal post' });
+      I.cap('sqWhite', [x, H + gl.h, gl.z], [x, H + 0.05, gl.z - 1.4], 0.04, { kind: 'pole', name: 'goal stay' });
+      I.cap('sqWhite', [x, H + 0.05, gl.z], [x, H + 0.05, gl.z - 1.4], 0.04, { kind: 'pole', name: 'goal stay' });
+    }
+    I.cap('sqWhite', [gl.x - gl.w / 2, H + gl.h, gl.z], [gl.x + gl.w / 2, H + gl.h, gl.z], 0.06, { kind: 'pole', name: 'crossbar' });
+    I.cap('sqWhite', [gl.x - gl.w / 2, H + 0.05, gl.z - 1.4], [gl.x + gl.w / 2, H + 0.05, gl.z - 1.4], 0.04, { kind: 'pole', name: 'goal stay' });
+    I.poly('sqTrack', 'sqTrack', blob(gl.x, gl.z + 1.5, 2.2, 8, r), H, H + 0.025);
+    I.ball('sqWhite', gl.x + 3.5, H + 0.11, gl.z + 4, 0.11, 1);
   }
   /* a fallen limb in the grass by the clump: hop it or thread under its
    * raised end */
@@ -521,6 +565,9 @@ export function treeGaps() {
     const w = c.R * 0.42;
     g.push({ name: c.name, x: c.x, z: c.z, along: c.along, w, h0: c.cy - c.Rv * 0.08, h1: c.cy + c.Rv * 0.32, points: 750 });
   }
+  g.push({ name: 'THE SWING', x: SWING.x + SWING.reach, z: SWING.z, along: 'x', w: 1.0, h0: H + 1.3, h1: H + SWING.y - 0.35, points: 1500 });
+  g.push({ name: 'THE GOAL', x: GOAL.x, z: GOAL.z, along: 'z', w: GOAL.w - 0.2, h0: H + 0.2, h1: H + GOAL.h - 0.1, points: 250 });
+  g.push({ name: 'HEDGE GATE', x: HEDGE_GATE.x, z: -119.75, along: 'z', w: HEDGE_GATE.w, h0: H + 0.2, h1: H + 2.8, points: 250 });
   g.push({ name: 'THE CLUMP', x: CLUMP.x - 1.6, z: CLUMP.z + 1.5, along: 'z', w: 2.4, h0: H + 0.5, h1: H + 3.2, points: 500 });
   return g;
 }
@@ -549,7 +596,7 @@ export function treesLayout() {
   const near = (x, z, px, pz, d) => (x - px) ** 2 + (z - pz) ** 2 < d * d;
   const keepOut = (x, z) => near(x, z, SPAWN.x, SPAWN.z, 8)
     || near(x, z, LONE_OAK.x, LONE_OAK.z, 9) || near(x, z, PAIR.x, PAIR.z, 9) || near(x, z, CLUMP.x, CLUMP.z + 3, 12)
-    || SOLO.some((t) => near(x, z, t.x, t.z, 6));
+    || SOLO.some((t) => near(x, z, t.x, t.z, 6)) || near(x, z, SWING.x + 2, SWING.z, 9) || near(x, z, GOAL.x, GOAL.z, 7);
   details(I, r, keepOut);
   LAYOUT = { parts: [...I.P.list], I };
   return LAYOUT;

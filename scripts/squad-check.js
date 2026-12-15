@@ -115,6 +115,39 @@ function checkMap(id, name, layout, gaps, doc, spawn) {
     const flown = sweep(CRAFT_R, CRAFT_R);
     say(typeof flown === 'number', `${g.name} (${g.points}) is clear for the craft`, typeof flown === 'number' ? `${flown} points` : flown);
   }
+  /* Every building's every doorway is open through the wall, a metre
+   * either side, for the craft: the owner's "fly through every building". */
+  const ways = I.ways || [];
+  if (id === 'sqbando') {
+    const per = new Map();
+    for (const w of ways) {
+      per.set(w.name, (per.get(w.name) || 0) + 1);
+    }
+    const one = [...per].filter(([, n]) => n < 2).map(([k]) => k);
+    say(per.size >= 22 && !one.length, 'every roofed building has a way in and a way out', `${per.size} buildings${one.length ? `, one door only: ${one.join(', ')}` : ''}`);
+  }
+  let shut = 0;
+  let firstShut = '';
+  for (const g of ways) {
+    const hw = g.w / 2 - CRAFT_R - 0.02;
+    for (let s = -1; s <= 1 + 1e-9 && hw > 0; s += 0.5) {
+      for (let u = -hw; u <= hw + 1e-9; u += Math.max(hw / 2, 0.05)) {
+        for (let y = g.h0 + CRAFT_R + 0.05; y <= g.h1 - CRAFT_R + 1e-9; y += 0.5) {
+          const x = g.along === 'x' ? g.x + s : g.x + u;
+          const z = g.along === 'x' ? g.z + u : g.z + s;
+          const p = hit(x, y, z, CRAFT_R);
+          if (p) {
+            shut += 1;
+            firstShut = firstShut || `${g.name} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}: ${p.name}`;
+            s = u = y = Infinity;
+          }
+        }
+      }
+    }
+  }
+  if (ways.length) {
+    say(shut === 0, `every doorway is clear for the craft (${ways.length} doorways)`, shut ? `${shut} blocked, first ${firstShut}` : '');
+  }
   const named = doc.elements.filter((e) => e.type === 'gap');
   say(named.length === gaps.length && named.every((e) => e.name && e.points > 0), 'every gap is in the document, named, with points', `${named.length}`);
   say(new Set(named.map((e) => e.name)).size === named.length, 'no two gaps share a name');
@@ -170,7 +203,7 @@ console.log('squad-check: the start stands on the raised ground');
     /* buildBuilt seats the pads with topUnder from padBase, which reaches
      * only PLATFORM_REACH above it: padBase must be the plateau's top or
      * the craft starts inside the hidden plateau box and cannot take off. */
-    say(new RegExp(`padBase: ${name},`).test(src) && Math.abs(val - y) < 0.1, `${f} seats its pads on the plateau (padBase ${name} = ${val})`, `spawn y ${y}`);
+    say(new RegExp(`padBase: ${name}( \\+ 0\\.04)?,`).test(src) && Math.abs(val - y) < 0.1, `${f} seats its pads on the plateau (padBase ${name} = ${val})`, `spawn y ${y}`);
   }
 }
 

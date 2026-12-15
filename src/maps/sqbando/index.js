@@ -62,7 +62,7 @@ export async function buildMap(shell, onProgress, options) {
      * hidden box: from the paving's 0, topUnder reaches only 0.55 m up, so
      * the craft was seated at 0 inside that box and could not lift off
      * (the owner, 2026-12-15 11:06Z: "both new maps i can't take off"). */
-    padBase: G,
+    padBase: G + 0.04,
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const map = await buildBuilt(shell, onProgress, { ...(options || {}), document: sqbandoDocument(), extra, sponsorMarks: false, markSpots: [] });

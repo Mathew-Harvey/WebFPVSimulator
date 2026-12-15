@@ -95,45 +95,114 @@ function gableRoof(I, m, u0, v0, u1, v1, eave, ridge, axis = 'u', over = 0.5) {
   }
 }
 
-/* Rows of windows painted on the long faces of a block: white frames round
- * dark glass, `floors` of them, one every `bay` metres. */
-function windows(I, u0, v0, u1, v1, y0, floors, fh, bay = 3.2, axis = 'u') {
-  I.dress(() => {
+/*
+ * A BRICK BUILDING YOU CAN FLY THROUGH. The owner, 2026-12-15 11:18Z, on the
+ * first flight: "in the bando map, i should be able to fly through every
+ * building, every one". So a building is four walls (Parts.wall cuts the
+ * openings) round an empty hall, with a door in every wall, a second and
+ * third along a long one, and its windows real openings, every one a line:
+ * in at a door, out of a window. A flat roof is a slab on the walls; a
+ * gabled one keeps its attic solid above the eaves (gableRoof), so the
+ * hall under it is the flyable space. Frames are painted round each window
+ * on the outside face, drawn only, a few centimetres proud.
+ */
+const WALL_T = 0.4;
+function hollow(I, b) {
+  const t = WALL_T;
+  const y0 = G;
+  const eave = G + b.h;
+  const m = b.m ?? 'sqBrick';
+  const floors = b.floors || 1;
+  const fh = b.h / floors;
+  const doorH = Math.min(b.h - 1.2, 4.2);
+  /* the openings of one wall, from a0 to a1 along it (world metres) */
+  const openings = (a0, a1) => {
+    const len = a1 - a0;
+    const n = Math.max(1, Math.round(len / 22));
+    const dw = Math.min(3.4, len * 0.4);
+    const doors = [];
+    for (let k = 0; k < n; k += 1) {
+      doors.push(a0 + len * (k + 0.5) / n);
+    }
+    const holes = doors.map((d) => ({ from: d - dw / 2, to: d + dw / 2, y0, y1: y0 + doorH, door: true }));
     for (let f = 0; f < floors; f += 1) {
-      const wy0 = y0 + f * fh + fh * 0.32;
-      const wy1 = wy0 + fh * 0.48;
-      if (axis === 'u') {
-        for (let u = u0 + bay * 0.6; u < u1 - bay * 0.4; u += bay) {
-          for (const [v, d] of [[v0, -1], [v1, 1]]) {
-            spaint(I, 'sqFrame', u - 0.75, wy0 - 0.12, v + d * 0.02, u + 0.75, wy1 + 0.12, v + d * 0.1);
-            spaint(I, 'sqWindow', u - 0.6, wy0, v + d * 0.1, u + 0.6, wy1, v + d * 0.14);
-          }
+      const wy0 = y0 + f * fh + Math.max(0.9, fh * 0.3);
+      const wy1 = Math.min(y0 + (f + 1) * fh - 0.5, wy0 + Math.max(1.4, fh * 0.48));
+      if (wy1 - wy0 < 1.2) {
+        continue;
+      }
+      for (let a = a0 + 2.2; a < a1 - 2.2; a += b.bay ?? 3.2) {
+        if (doors.some((d) => Math.abs(d - (a + 0.7)) < dw / 2 + 1.2) && wy0 < y0 + doorH + 0.4) {
+          continue;
         }
-      } else {
-        for (let v = v0 + bay * 0.6; v < v1 - bay * 0.4; v += bay) {
-          for (const [u, d] of [[u0, -1], [u1, 1]]) {
-            spaint(I, 'sqFrame', u + d * 0.02, wy0 - 0.12, v - 0.75, u + d * 0.1, wy1 + 0.12, v + 0.75);
-            spaint(I, 'sqWindow', u + d * 0.1, wy0, v - 0.6, u + d * 0.14, wy1, v + 0.6);
+        holes.push({ from: a, to: a + 1.4, y0: wy0, y1: wy1 });
+      }
+    }
+    return holes;
+  };
+  const xs = [X(b.u0), X(b.u1)];
+  const zs = [Z(b.v1), Z(b.v0)];
+  const walls = [
+    { axis: 'x', at: zs[1] - t / 2, out: 1, a0: xs[0], a1: xs[1] },
+    { axis: 'x', at: zs[0] + t / 2, out: -1, a0: xs[0], a1: xs[1] },
+    { axis: 'z', at: xs[0] + t / 2, out: -1, a0: zs[0] + t, a1: zs[1] - t },
+    { axis: 'z', at: xs[1] - t / 2, out: 1, a0: zs[0] + t, a1: zs[1] - t },
+  ];
+  I.ways = I.ways || [];
+  /* An opening whose outside meets a neighbour's wall (the offices are a
+   * terrace, the fan house backs onto the fitters shop) would be a hole
+   * into brick, so it is left out: those walls stand whole. */
+  const faces = (w, h) => {
+    const mid = (h.from + h.to) / 2;
+    const ox = w.axis === 'x' ? mid : w.at + w.out * 1.0;
+    const oz = w.axis === 'x' ? w.at + w.out * 1.0 : mid;
+    if (FEET.some((p) => Math.abs(p[0] - ox) < 1.2 + (w.axis === 'x' ? (h.to - h.from) / 2 : 0) && Math.abs(p[2] - oz) < 1.2 + (w.axis === 'z' ? (h.to - h.from) / 2 : 0))) {
+      return true;
+    }
+    return FOOTPRINTS.some((f) => f.name !== b.name && ox > X(f.u0) - 0.3 && ox < X(f.u1) + 0.3 && oz > Z(f.v1) - 0.3 && oz < Z(f.v0) + 0.3);
+  };
+  for (const w of walls) {
+    const holes = openings(w.a0, w.a1).filter((h) => !faces(w, h));
+    /* every doorway, recorded for scripts/squad-check.js: a way in */
+    for (const h of holes.filter((o) => o.door)) {
+      const mid = (h.from + h.to) / 2;
+      I.ways.push({
+        name: `${b.name} door`, x: w.axis === 'x' ? mid : w.at, z: w.axis === 'x' ? w.at : mid,
+        along: w.axis === 'x' ? 'z' : 'x', w: h.to - h.from, h0: h.y0, h1: h.y1,
+      });
+    }
+    I.wall(m, { axis: w.axis, at: w.at, t, from: w.a0, to: w.a1, y0, y1: eave, holes: holes.map(({ from, to, y0: h0, y1: h1 }) => ({ from, to, y0: h0, y1: h1 })) }, { name: b.name });
+    /* frames round the windows and a dark lintel over the doors, outside */
+    I.dress(() => {
+      const face = w.at + w.out * (t / 2);
+      for (const h of holes) {
+        const trim = h.door ? 'sqBrickDark' : 'sqFrame';
+        const bars = h.door
+          ? [[h.from - 0.2, h.y1, h.to + 0.2, h.y1 + 0.3]]
+          : [[h.from - 0.12, h.y0 - 0.14, h.to + 0.12, h.y0], [h.from - 0.12, h.y1, h.to + 0.12, h.y1 + 0.12],
+            [h.from - 0.12, h.y0, h.from, h.y1], [h.to, h.y0, h.to + 0.12, h.y1]];
+        for (const [a0, c0, a1, c1] of bars) {
+          if (w.axis === 'x') {
+            I.paint(trim, a0, c0, Math.min(face, face + w.out * 0.06), a1, c1, Math.max(face, face + w.out * 0.06));
+          } else {
+            I.paint(trim, Math.min(face, face + w.out * 0.06), c0, a0, Math.max(face, face + w.out * 0.06), c1, a1);
           }
         }
       }
-    }
-  });
+    });
+  }
+  /* the floor inside, swept concrete */
+  I.paint('sqConcrete', xs[0] + t, y0, zs[0] + t, xs[1] - t, y0 + 0.02, zs[1] - t);
 }
 
-/* A brick block: a solid body, a gabled or flat roof, its windows. */
 function block(I, b) {
-  const y0 = G;
   const eave = G + b.h;
-  sbox(I, b.m ?? 'sqBrick', b.u0, y0, b.v0, b.u1, eave, b.v1, { name: b.name });
+  hollow(I, b);
   if (b.roof === 'gable') {
     const span = b.axis === 'v' ? b.u1 - b.u0 : b.v1 - b.v0;
     gableRoof(I, b.rm ?? 'sqRoof', b.u0, b.v0, b.u1, b.v1, eave, eave + span * 0.28, b.axis ?? 'u');
   } else {
-    sbox(I, 'sqBrickDark', b.u0 - 0.2, eave, b.v0 - 0.2, b.u1 + 0.2, eave + 0.5, b.v1 + 0.2, { name: 'parapet' });
-  }
-  if (b.floors) {
-    windows(I, b.u0, b.v0, b.u1, b.v1, y0, b.floors, b.h / b.floors, 3.2, b.axis === 'v' ? 'v' : 'u');
+    sbox(I, 'sqBrickDark', b.u0 - 0.2, eave - 0.3, b.v0 - 0.2, b.u1 + 0.2, eave + 0.5, b.v1 + 0.2, { name: 'flat roof' });
   }
 }
 
@@ -246,6 +315,10 @@ export function wheelOf(f) {
   const head = wy + f.wheel + 0.9;
   return { cx, cz: Z(f.v), hw, hd: f.d / 2, wx, wy, deck, head, frameX: cx + hw * 0.85 };
 }
+/* The back legs' feet, so a winding house's wall does not open a door
+ * onto one (hollow). Filled as the headframes are built, before the
+ * buildings. */
+const FEET = [];
 function headframe(I, f) {
   const { cx, cz, hw, hd, wx, wy, deck, head, frameX } = wheelOf(f);
   const y0 = G;
@@ -312,6 +385,7 @@ function headframe(I, f) {
   for (const sd of [-1, 1]) {
     I.cap('sqRust', top(sd), foot(sd), 0.3, { kind: 'pole', name: 'back leg' });
     I.box('sqConcrete', foot(sd)[0] - 1, y0, foot(sd)[2] - 1, foot(sd)[0] + 1, y0 + 0.8, foot(sd)[2] + 1, { name: 'back leg foot' });
+    FEET.push(foot(sd));
   }
   for (let t = 0.25; t < 0.9; t += 0.25) {
     const p = (sd) => [top(sd)[0] + (foot(sd)[0] - top(sd)[0]) * t, deck + (y0 - deck) * t, top(sd)[2] + (foot(sd)[2] - top(sd)[2]) * t];
@@ -344,7 +418,8 @@ function cutting(I, r) {
     sbox(I, 'sqBrickDark', u - 0.6, 0, v1 - 1.4, u + 0.6, G, v1 - 0.8, { name: 'buttress' });
   }
   /* the south bank: a slope drawn as one prism, solid as steps */
-  I.prism('sqGrassAutumn', 'x', [[Z(v0), 0], [Z(bank), G], [Z(bank) + 0.01, G - 0.01]], X(u0), X(u1));
+  I.prism('sqGrassAutumn', 'x', [[Z(v0), 0], [Z(bank), G], [Z(bank), 0]], X(u0), X(u1));
+  I.prism('sqGrassAutumn', 'x', [[Z(bank), 0], [Z(bank), G], [Z(v0), 0]], X(u0), X(u1));
   const steps = 6;
   for (let i = 0; i < steps; i += 1) {
     const va = v0 + (bank - v0) * (i / steps);
@@ -460,6 +535,16 @@ const BLOCKS = [
   { name: 'workshop', u0: 50.1, u1: 60.9, v0: -8.8, v1: 31, h: 6, roof: 'gable', axis: 'v', floors: 1 },
   { name: 'shed', u0: 146, u1: 162, v0: -40, v1: -28, h: 6, roof: 'gable', axis: 'u' },
 ];
+/* Every building's footprint, so a wall knows when it backs onto another
+ * (hollow, above): the blocks, the fitters shop and the three ruins. */
+const FOOTPRINTS = [
+  ...BLOCKS,
+  { name: 'fitters shop', u0: 54.3, u1: 113.7, v0: 15.2, v1: 69.1 },
+  { name: 'Main Boiler House', u0: -21.2, u1: 45, v0: 5, v1: 36 },
+  { name: 'Hesketh Heapstead', u0: 128, u1: 152, v0: -41, v1: -15 },
+  { name: 'Winstanley Heapstead', u0: -110, u1: -92, v0: -41, v1: -23.5 },
+  { name: 'Main Tub Hall', u0: 36.7, u1: 107.9, v0: -95.2, v1: -79.2 },
+];
 
 /* The mechanical and electrical fitters' shop: three long gabled bays. */
 function fittersShop(I) {
@@ -469,11 +554,11 @@ function fittersShop(I) {
   const v1 = 69.1;
   const n = 3;
   const bay = (v1 - v0) / n;
+  /* one hall under three gables, flown end to end */
+  hollow(I, { name: 'fitters shop', u0, u1, v0, v1, h: 7, floors: 1, bay: 4 });
   for (let k = 0; k < n; k += 1) {
     const a = v0 + k * bay;
-    sbox(I, 'sqBrick', u0, G, a, u1, G + 7, a + bay, { name: 'fitters shop' });
     gableRoof(I, k === 1 ? 'sqRoofMoss' : 'sqRoof', u0, a, u1, a + bay, G + 7, G + 11, 'u', 0.3);
-    windows(I, u0, a, u1, a + bay, G, 1, 7, 4, 'u');
   }
 }
 
@@ -496,7 +581,14 @@ export const SOLAR = { u0: -50, u1: -16, v0: 96, v1: 132 };
 export const PODS = { u0: -100, u1: -55, v0: 100, v1: 128 };
 function yard(I) {
   const { u0, u1, v0, v1 } = YARD;
+  /* The tarmac stands 4 cm proud of the grass, so it is solid at that
+   * height too: the start pads are seated on it and a quad that lands on it
+   * sits on what is drawn, not 4 cm into it (the owner, 2026-12-15: "the
+   * quad starts half sunk into the ground"). */
   I.poly('sqTarmac', 'sqTarmac', [[X(u0), Z(v1)], [X(u1), Z(v1)], [X(u1), Z(v0)], [X(u0), Z(v0)]], G, G + 0.04);
+  shidden(I, u0, G, v0, u1, G + 0.04, v1, 'tarmac');
+  shidden(I, -90, G, 90, u0, G + 0.04, 100, 'tarmac');
+  shidden(I, -20, G, 100, -12, G + 0.04, 160, 'tarmac');
   /* the access road in from the north west, and round the offices */
   I.poly('sqTarmac', 'sqTarmac', [[X(-90), Z(100)], [X(u0), Z(100)], [X(u0), Z(90)], [X(-90), Z(90)]], G, G + 0.04);
   I.poly('sqTarmac', 'sqTarmac', [[X(-20), Z(160)], [X(-12), Z(160)], [X(-12), Z(100)], [X(-20), Z(100)]], G, G + 0.04);
@@ -608,6 +700,10 @@ export function bandoLayout() {
   I.poly('sqGrassAutumn', 'sqGrassAutumn', [[-600, s], [600, s], [600, 600], [-600, 600]], G - 0.3, G);
   I.poly('sqGrassAutumn', 'sqGrassAutumn', [[-600, n], [X(CUT.u0), n], [X(CUT.u0), s], [-600, s]], G - 0.3, G);
   I.poly('sqGrassAutumn', 'sqGrassAutumn', [[X(CUT.u1), n], [600, n], [600, s], [X(CUT.u1), s]], G - 0.3, G);
+  FEET.length = 0;
+  for (const f of HEADFRAMES) {
+    headframe(I, f);
+  }
   for (const b of BLOCKS) {
     block(I, b);
   }
@@ -617,9 +713,6 @@ export function bandoLayout() {
   ruin(I, { name: 'Winstanley Heapstead', u0: -110, u1: -92, v0: -41, v1: -23.5, h: 6, doorsV: [-32], doorsU2: [-101] });
   tubHall(I);
   chimney(I);
-  for (const f of HEADFRAMES) {
-    headframe(I, f);
-  }
   cutting(I, r);
   gantry(I);
   yard(I);

@@ -72,7 +72,7 @@ export const MATERIALS = {
   sqOak: { c: 0x587e3e, tint: 0x2a4442 },
   sqOakDark: { c: 0x3a6232, tint: 0x22363e },
   sqOakLight: { c: 0x7a9a4c, tint: 0x3a5246 },
-  sqDeadwood: { c: 0xb8b0a4, tint: 0x6a6478 },
+  sqDeadwood: { c: 0x9c9286, tint: 0x5a5468 },
   sqBark: { c: 0x7a6a5a, tint: 0x4a4050 },
   sqBirch: { c: 0xe8e2d8, tint: 0x8a83a8 },
   /* far houses and their roofs */

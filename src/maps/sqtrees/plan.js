@@ -101,47 +101,80 @@ function oak(I, x, z, h, r, o = {}) {
 }
 
 /*
- * AN OPEN OAK, the owner's "make these maps special" of 2026-12-15, after
- * the footage: the field's oaks are not balls of leaves but crowns you can
- * see the sky through, limbs and branches carrying clumps of leaf with air
- * between them, and Gaz's lines go through that air. So a field oak is a
- * trunk, three to five limbs climbing out, two or three branches off each
- * limb's end, and a clump of leaf on every branch tip and limb end: no core,
- * so the middle of the crown is limbs and air. Every limb and branch is
- * solid as drawn, every clump a capsule inside what is drawn.
+ * A FIELD OAK, the owner's of 2026-12-15 12:30Z on the open crowns: "we
+ * need to work on the trees, they look trash" (a crown of separate clumps
+ * on bare sticks read as lollipops). So back to the full, low, broad crown
+ * he passed ("the field is good"), done better: a trunk that flares at the
+ * root and tapers, limbs that grow out of it thick and thin out into the
+ * crown so no cut end shows, and a crown of big overlapping lumps round a
+ * core, shaded as one mass (crownLump). Drawn round, solid a little inside.
  *
- *   o.window  'x' or 'z': keep the crown open along that axis through its
- *             middle, a window to fly straight through (a named gap)
+ *   o.window  'x' or 'z': a tunnel through the crown's middle along that
+ *             axis, roofed by the crown, lumps and cores kept out of it (a
+ *             named gap, measured by scripts/squad-check.js)
+ *   o.lift    (x, y, z, r) => y, to raise a lump clear of something (the
+ *             swing, which hangs under the crown's east side)
  *   o.low     a low limb reaching out level at that height, to flip under
  */
-export const WINDOW_SPREAD = 0.42;
+const WIN_HALF = 0.21;
 function openOak(I, x, z, h, r, o = {}) {
   const y = H;
-  const R = h * (o.spread ?? 0.48);
-  const Rv = h * 0.34;
+  const R = h * (o.spread ?? 0.52);
+  const Rv = h * 0.31;
   const cy = y + h * 0.6;
-  const split = y + h * (o.split ?? 0.3);
-  const tr = 0.3 + h * 0.028;
-  I.cap('sqBark', [x, y - 0.2, z], [x, split, z], tr, { kind: 'tree', name: 'oak trunk' });
+  const split = y + h * 0.27;
+  const tr = 0.32 + h * 0.03;
+  /* the trunk: a flare at the root, then a taper to the split */
+  I.cyl('sqBark', [x, y - 0.1, z], [x, y + 0.8, z], tr * 1.55, 9, tr * 1.05);
+  I.cyl('sqBark', [x, y + 0.8, z], [x, split + 0.35, z], tr * 1.05, 9, tr * 0.82);
+  I.cap('sqBark', [x, y - 0.2, z], [x, split, z], tr * 0.82, { kind: 'tree', name: 'oak trunk', draw: false });
   const tone = ['sqOak', 'sqOakDark', 'sqOakLight', 'sqOak'][r.int(0, 3)];
   const crown = { crown: [x, cy, z], crownSy: Rv / R };
-  const leaf = (lx, ly, lz, lr) => {
-    I.ball(tone, lx, ly, lz, lr, 0.82);
-    Object.assign(I.balls[I.balls.length - 1], crown);
-    I.cap('sqOak', [lx, ly - 0.04, lz], [lx, ly + 0.04, lz], lr * 0.6, { kind: 'canopy', name: 'oak crown', draw: false });
+  /* the window, if any: its axis, and a test for a ball that would show in it */
+  const wx = o.window === 'x';
+  const winLo = cy - Rv * 0.08 - 0.15;
+  const winHi = cy + Rv * 0.32 + 0.15;
+  const inWindow = (lx, ly, lz, lr, sy) => {
+    if (!o.window) {
+      return false;
+    }
+    const lat = Math.abs(wx ? lz - z : lx - x);
+    const reach = lr * 0.95;
+    return lat - reach < R * WIN_HALF + 0.15 && ly - reach * sy < winHi && ly + reach * sy > winLo;
   };
-  /* the limbs' bearings: evenly round, or, round a window, in the two
-   * sides clear of it, so the window's axis has no limb near it */
-  const limbs = o.limbs ?? r.int(3, 5);
+  const leaf = (lx, ly, lz, lr, sy = 0.85) => {
+    if (inWindow(lx, ly, lz, lr, sy)) {
+      /* not dropped, moved: out to the window's side, a little smaller, so
+       * the crown keeps its mass and the window is a slot through it */
+      lr *= 0.85;
+      const lat = wx ? lz - z : lx - x;
+      const sd = lat === 0 ? (lx + lz > x + z ? 1 : -1) : Math.sign(lat);
+      const want = sd * (R * WIN_HALF + 0.2 + lr * 0.95);
+      if (wx) {
+        lz = z + want;
+      } else {
+        lx = x + want;
+      }
+    }
+    if (o.lift) {
+      ly = o.lift(lx, ly, lz, lr);
+    }
+    I.ball(tone, lx, ly, lz, lr, sy);
+    Object.assign(I.balls[I.balls.length - 1], crown);
+    I.cap('sqOak', [lx, ly - 0.04, lz], [lx, ly + 0.04, lz], lr * 0.58 * Math.min(1, sy / 0.85), { kind: 'canopy', name: 'oak crown', draw: false });
+  };
+  /* the limbs' bearings: evenly round, or in the two sides clear of the
+   * window so none crosses it */
+  const limbs = o.limbs ?? r.int(4, 6);
   const a0 = r.range(0, Math.PI * 2);
   const bearings = [];
+  const axA = wx ? 0 : Math.PI / 2;
   if (o.window) {
-    const ax = o.window === 'x' ? 0 : Math.PI / 2;
     const per = Math.max(2, Math.round(limbs / 2));
     for (const side of [1, -1]) {
       for (let k = 0; k < per; k += 1) {
         const t = per === 1 ? 0.5 : k / (per - 1);
-        bearings.push(ax + side * (Math.PI / 2 + (t - 0.5) * (Math.PI - 2 * (WINDOW_SPREAD + 0.75))));
+        bearings.push(axA + side * (Math.PI / 2 + (t - 0.5) * 1.1));
       }
     }
   } else {
@@ -149,45 +182,62 @@ function openOak(I, x, z, h, r, o = {}) {
       bearings.push(a0 + (k / limbs) * Math.PI * 2 + r.range(-0.3, 0.3));
     }
   }
-  const tipSpread = o.window ? 0.32 : 0.5;
+  /* each limb: out of the trunk's top, thick, thinning, a bend half way so
+   * it reaches out more than up, its end buried in the crown */
   for (const a of bearings) {
-    /* the limb: up and out from the split to about half the crown */
-    const d = R * r.range(0.42, 0.55);
-    const ey = cy + Rv * r.range(-0.15, 0.15);
-    const e = [x + Math.cos(a) * d, ey, z + Math.sin(a) * d];
-    I.cap('sqBark', [x, split - 0.3, z], e, tr * 0.5, { kind: 'tree', name: 'oak limb' });
-    leaf(e[0], e[1] + 0.3, e[2], R * r.range(0.2, 0.25));
-    /* its branches, out to the crown's skin, each with its clump and a
-     * second, smaller one partway along, so the crown is full at its rim
-     * and open in its middle */
-    const nb = r.int(3, 4);
-    for (let b = 0; b < nb; b += 1) {
-      const ba = a + (b / (nb - 1) - 0.5) * 2 * tipSpread + r.range(-0.08, 0.08);
-      const el = r.range(-0.4, 0.85);
-      const lr = R * r.range(0.21, 0.27);
-      const reach = R - lr * 0.6;
-      const t = [x + Math.cos(ba) * Math.cos(el) * reach, cy + Math.sin(el) * (Rv - lr * 0.5), z + Math.sin(ba) * Math.cos(el) * reach];
-      I.cap('sqBark', e, t, Math.max(0.07, tr * 0.22), { kind: 'tree', name: 'oak branch' });
-      leaf(t[0], t[1], t[2], lr);
-      const f = r.range(0.45, 0.6);
-      const up = lr * r.range(0.5, 0.9);
-      leaf(e[0] + (t[0] - e[0]) * f, e[1] + (t[1] - e[1]) * f + up, e[2] + (t[2] - e[2]) * f, lr * 0.8);
-    }
+    const d = R * r.range(0.5, 0.62);
+    const m = [x + Math.cos(a) * d * 0.45, split + (cy - split) * 0.55, z + Math.sin(a) * d * 0.45];
+    const e = [x + Math.cos(a) * d, cy - Rv * r.range(0.05, 0.25), z + Math.sin(a) * d];
+    I.cyl('sqBark', [x, split - 0.2, z], m, tr * 0.62, 7, tr * 0.45);
+    I.cyl('sqBark', m, e, tr * 0.45, 7, tr * 0.24);
+    I.cap('sqBark', [x, split - 0.2, z], m, tr * 0.45, { kind: 'tree', name: 'oak limb', draw: false });
+    I.cap('sqBark', m, e, tr * 0.24, { kind: 'tree', name: 'oak limb', draw: false });
+    /* a lump on the limb's end, low, so the crown's skirt sits on its limbs */
+    leaf(e[0], e[1] + Rv * 0.1, e[2], R * r.range(0.32, 0.4));
   }
-  /* a crown of the open kind still has a top: two clumps over the middle,
-   * high enough to leave a window under them */
-  for (let k = 0; k < 2; k += 1) {
-    const ta = (o.window === 'x' ? Math.PI / 2 : o.window === 'z' ? 0 : a0) + k * Math.PI;
-    leaf(x + Math.cos(ta) * R * 0.22, cy + Rv * 0.72, z + Math.sin(ta) * R * 0.22, R * 0.27);
+  /* the core: one big mass, or two either side of a window */
+  if (o.window) {
+    const ox = wx ? 0 : 1;
+    const oz = wx ? 1 : 0;
+    for (const sd of [-1, 1]) {
+      const off = R * (WIN_HALF + 0.36);
+      leaf(x + ox * sd * off, cy, z + oz * sd * off, R * 0.34, 0.95);
+    }
+    /* and the crown's roof over it, a row of lumps along the window,
+     * their undersides clear of it, so the slot reads as a tunnel */
+    for (const t of [-0.5, 0, 0.5]) {
+      const lr = R * 0.44;
+      const ly = winHi + 0.1 + lr * 0.95 * 0.75;
+      leaf(x + ox * 0 + (wx ? t * R : 0), ly, z + (wx ? 0 : t * R), lr, 0.75);
+    }
+  } else {
+    leaf(x, cy, z, R * 0.62, Rv / R);
+  }
+  /* the lumps on the crown's skin, overlapping into one mass */
+  const n = o.lumps ?? (o.window ? 22 : 18);
+  for (let k = 0; k < n; k += 1) {
+    const az = a0 + (k / n) * Math.PI * 2 * 2.618;
+    const el = Math.asin(r.range(-0.45, 0.95));
+    const lr = R * r.range(0.29, 0.38);
+    const lx = x + Math.cos(az) * Math.cos(el) * (R - lr * 0.55);
+    const lz = z + Math.sin(az) * Math.cos(el) * (R - lr * 0.55);
+    const ly = cy + Math.sin(el) * (Rv - lr * 0.3);
+    leaf(lx, ly, lz, lr);
   }
   if (o.low) {
     const a = o.lowDir ?? a0 + 0.5;
     const e = [x + Math.cos(a) * R * 1.0, y + o.low + 0.35, z + Math.sin(a) * R * 1.0];
-    I.cap('sqBark', [x, y + o.low, z], e, 0.17, { kind: 'tree', name: 'low limb' });
-    I.ball('sqOakDark', e[0], e[1] + 1.0, e[2], 1.4, 0.7);
-    I.cap('sqOak', [e[0], e[1] + 1.0, e[2]], [e[0], e[1] + 1.05, e[2]], 0.8, { kind: 'canopy', name: 'low leaves', draw: false });
+    I.cyl('sqBark', [x, y + o.low, z], e, 0.24, 7, 0.15);
+    I.cap('sqBark', [x, y + o.low, z], e, 0.15, { kind: 'tree', name: 'low limb', draw: false });
+    /* its leaves: a little cluster of the tree's own green, not one ball */
+    const lc = { crown: [e[0], e[1] + 0.9, e[2]], crownSy: 0.75 };
+    for (const [dx, dy, dz, lr] of [[0, 1.0, 0, 1.15], [0.9, 0.75, 0.5, 0.8], [-0.6, 0.8, -0.7, 0.8], [0.2, 1.55, -0.2, 0.75]]) {
+      I.ball(tone, e[0] + dx, e[1] + dy, e[2] + dz, lr, 0.8);
+      Object.assign(I.balls[I.balls.length - 1], lc);
+    }
+    I.cap('sqOak', [e[0], e[1] + 1.0, e[2]], [e[0], e[1] + 1.05, e[2]], 0.6, { kind: 'canopy', name: 'low leaves', draw: false });
   }
-  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 2.4 + h * 0.08, 9, r), y, y + 0.06);
+  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 2.4 + h * 0.08, 16, r), y, y + 0.02);
   return { x, z, cy, R, Rv };
 }
 
@@ -201,36 +251,44 @@ export const DEAD_OAK = { x: 62, z: -12, h: 12, window: 'x' };
 function deadOak(I, r) {
   const { x, z, h, window } = DEAD_OAK;
   const y = H;
-  const R = h * 0.42;
+  const R = h * 0.46;
   const Rv = h * 0.34;
   const cy = y + h * 0.6;
-  const split = y + h * 0.32;
+  const split = y + h * 0.26;
   const tr = 0.3 + h * 0.026;
-  I.cap('sqDeadwood', [x, y - 0.2, z], [x, split, z], tr, { kind: 'tree', name: 'dead oak' });
+  /* a stag headed oak: a short gnarled bole, limbs that go out nearly level
+   * and then turn up, thinning into crooked branches and twigs */
+  I.cyl('sqDeadwood', [x, y - 0.1, z], [x, y + 0.7, z], tr * 1.5, 8, tr * 1.05);
+  I.cyl('sqDeadwood', [x, y + 0.7, z], [x, split + 0.3, z], tr * 1.05, 8, tr * 0.85);
+  I.cap('sqDeadwood', [x, y - 0.2, z], [x, split, z], tr * 0.85, { kind: 'tree', name: 'dead oak', draw: false });
+  const seg = (p, q, r0, r1, name) => {
+    I.cyl('sqDeadwood', p, q, r0, 6, r1);
+    I.cap('sqDeadwood', p, q, r1, { kind: 'tree', name, draw: false });
+  };
   const ax = window === 'x' ? 0 : Math.PI / 2;
-  const bearings = [];
-  for (const side of [1, -1]) {
-    for (const t of [-0.4, 0.4]) {
-      bearings.push(ax + side * (Math.PI / 2 + t));
+  const bearings = [ax + Math.PI / 2 - 0.45, ax + Math.PI / 2 + 0.5, ax - Math.PI / 2 + 0.4, ax - Math.PI / 2 - 0.5, ax - Math.PI / 2 + 0.05];
+  bearings.forEach((a, i) => {
+    const out = R * r.range(0.32, 0.42);
+    const k = [x + Math.cos(a) * out, split + r.range(0.6, 1.4), z + Math.sin(a) * out];
+    seg([x, split - 0.2, z], k, tr * 0.6, tr * 0.42, 'dead limb');
+    if (i === 4) {
+      /* a limb that broke off short */
+      return;
     }
-  }
-  for (const a of bearings) {
-    const d = R * r.range(0.4, 0.52);
-    const e = [x + Math.cos(a) * d, cy + Rv * r.range(-0.1, 0.2), z + Math.sin(a) * d];
-    I.cap('sqDeadwood', [x, split - 0.3, z], e, tr * 0.5, { kind: 'tree', name: 'dead limb' });
+    const e = [x + Math.cos(a) * R * r.range(0.55, 0.7), cy + Rv * r.range(0.05, 0.4), z + Math.sin(a) * R * r.range(0.55, 0.7)];
+    seg(k, e, tr * 0.42, tr * 0.24, 'dead limb');
     for (let b = 0; b < 3; b += 1) {
-      const ba = a + (b - 1) * 0.35 + r.range(-0.1, 0.1);
-      const el = r.range(-0.2, 0.9);
-      const t = [x + Math.cos(ba) * Math.cos(el) * R, cy + Math.sin(el) * Rv, z + Math.sin(ba) * Math.cos(el) * R];
-      I.cap('sqDeadwood', e, t, Math.max(0.07, tr * 0.2), { kind: 'tree', name: 'dead branch' });
-      for (let k = 0; k < 2; k += 1) {
-        const ta = ba + (k ? 0.35 : -0.35);
-        const tw = [t[0] + Math.cos(ta) * 1.4, t[1] + r.range(0.4, 1.2), t[2] + Math.sin(ta) * 1.4];
-        I.cap('sqDeadwood', t, tw, 0.05, { kind: 'tree', name: 'dead twig' });
+      const ba = a + (b - 1) * 0.45 + r.range(-0.15, 0.15);
+      const t = [e[0] + Math.cos(ba) * R * r.range(0.25, 0.4), e[1] + r.range(0.3, 1.8), e[2] + Math.sin(ba) * R * r.range(0.25, 0.4)];
+      seg(e, t, Math.max(0.08, tr * 0.2), 0.07, 'dead branch');
+      for (let q = 0; q < 2; q += 1) {
+        const ta = ba + (q ? 0.5 : -0.5) + r.range(-0.2, 0.2);
+        const tw = [t[0] + Math.cos(ta) * r.range(0.8, 1.5), t[1] + r.range(-0.2, 0.9), t[2] + Math.sin(ta) * r.range(0.8, 1.5)];
+        I.cap('sqDeadwood', t, tw, 0.045, { kind: 'tree', name: 'dead twig' });
       }
     }
-  }
-  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 3.2, 9, r), y, y + 0.06);
+  });
+  I.poly('sqStrawLong', 'sqStrawLong', blob(x, z, 3.2, 16, r), y, y + 0.02);
   return { x, z, cy, R, Rv };
 }
 
@@ -316,7 +374,7 @@ function fieldTrees(I, r) {
   /* the swing oak: a level limb out east, and a rope swing under it */
   {
     const sw = SWING;
-    openOak(I, sw.x, sw.z, sw.h, r, { window: 'z', limbs: 4 });
+    openOak(I, sw.x, sw.z, sw.h, r, { limbs: 4, lift: (lx, ly, lz, lr) => (lx + lr > sw.x + sw.reach - 1.6 && Math.abs(lz - sw.z) - lr < 1.4 ? Math.max(ly, H + sw.y + 0.7 + lr * 0.85) : ly) });
     const lx = sw.x + sw.reach;
     I.cap('sqBark', [sw.x, H + sw.y - 0.6, sw.z], [lx + 0.8, H + sw.y + 0.15, sw.z], 0.19, { kind: 'tree', name: 'swing limb' });
     for (const dz of [-0.55, 0.55]) {
@@ -346,6 +404,13 @@ function treeLine(I, r) {
   const g1 = HEDGE_GATE.x + HEDGE_GATE.w / 2;
   I.box('sqHedge', -210, H, -121, g0 - 0.35, H + 2.2, -118.5, { name: 'hedge' });
   I.box('sqHedge', g1 + 0.35, H, -121, 210, H + 2.2, -118.5, { name: 'hedge' });
+  /* its top, scalloped, not sawn flat: lumps along it, solid as the box */
+  for (let x = -208; x < 208; x += r.range(1.5, 2.1)) {
+    if (x > g0 - 1.2 && x < g1 + 1.2) continue;
+    const lr = r.range(0.95, 1.25);
+    I.ball('sqHedge', x, H + 1.75, -119.75 + r.range(-0.2, 0.2), lr, 0.7);
+    Object.assign(I.balls[I.balls.length - 1], { crown: [x, H + 1.2, -119.75], crownSy: 0.7 });
+  }
   for (const x of [g0 - 0.2, g1 + 0.2]) {
     I.post('sqBark', x, -119.75, H, H + 1.5, 0.13, { kind: 'pole', name: 'gate post' });
   }
@@ -372,7 +437,7 @@ function ground(I, r) {
   for (let k = 0; k < 60; k += 1) {
     const cx = r.range(-170, 170);
     const cz = r.range(-115, 90);
-    I.poly(r.chance(0.6) ? 'sqStrawLong' : 'sqMown', 'sqStrawLong', blob(cx, cz, r.range(2, 7), 7, r), H, H + 0.03);
+    I.poly(r.chance(0.6) ? 'sqStrawLong' : 'sqMown', 'sqStrawLong', blob(cx, cz, r.range(2, 7), 14, r), H, H + 0.015);
   }
   /* the mower's stripes across the open middle, so the field reads as a
    * field from the air and gives a pilot something to read speed off */
@@ -383,7 +448,7 @@ function ground(I, r) {
   for (let k = 0; k < 14; k += 1) {
     const cx = r.range(-160, 160);
     const cz = r.range(-110, 85);
-    I.poly('sqGrassAutumn', 'sqGrassAutumn', blob(cx, cz, r.range(8, 20), 8, r), H, H + 0.02);
+    I.poly('sqGrassAutumn', 'sqGrassAutumn', blob(cx, cz, r.range(8, 20), 16, r), H, H + 0.02);
   }
   /* the slope down: drawn as one prism along x, solid as steps */
   I.prism('sqStraw', 'x', [[EDGE.z, H], [EDGE.foot, 0], [EDGE.z, 0]], -600, 600);

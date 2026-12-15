@@ -474,11 +474,23 @@ function chimney(I) {
     const rr = rAt(y) + 0.06;
     I.cyl('sqSoot', [x, y, z], [x, y + 0.25, z], rr, 20, rr, true);
   }
-  /* moss on the lip */
-  for (let k = 0; k < 14; k += 1) {
-    const t = (k / 14) * Math.PI * 2;
+  /* moss in patches on the lip, and a self sown sapling up there, as on
+   * any old stack: low, dark, and off the bore */
+  for (const [t, s] of [[0.3, 0.42], [1.1, 0.3], [2.4, 0.38], [3.3, 0.28], [4.6, 0.4], [5.5, 0.3]]) {
     const rr = (r1 + bore) / 2;
-    I.ball('sqOlive', x + Math.cos(t) * rr, yTop + 0.05, z + Math.sin(t) * rr, (r1 - bore) / 2 + 0.1, 0.5);
+    I.ball('sqOakDark', x + Math.cos(t) * rr, yTop + 0.04, z + Math.sin(t) * rr, s, 0.45);
+  }
+  {
+    const t = 2.4;
+    const sx = x + Math.cos(t) * (r1 - 0.15);
+    const sz = z + Math.sin(t) * (r1 - 0.15);
+    I.cap('sqBark', [sx, yTop, sz], [sx + Math.cos(t) * 0.5, yTop + 1.4, sz + Math.sin(t) * 0.5], 0.05, { kind: 'pole', name: 'sapling' });
+    const cx = sx + Math.cos(t) * 0.55;
+    const cz = sz + Math.sin(t) * 0.55;
+    for (const [dx, dy, dz, lr] of [[0, 1.6, 0, 0.55], [0.35, 1.35, 0.2, 0.4], [-0.25, 1.4, -0.3, 0.4]]) {
+      I.ball('sqOak', cx + dx, yTop + dy, cz + dz, lr, 0.85);
+      Object.assign(I.balls[I.balls.length - 1], { crown: [cx, yTop + 1.5, cz], crownSy: 0.85 });
+    }
   }
   /* the plinth: four brick walls round the bore's square, the flue arch
    * through the north and south ones, a stone band at its top */
@@ -652,11 +664,11 @@ function cutting(I, r) {
     const v = r.range(bank + 2, v0 - 1);
     const y = G * Math.min(1, Math.max(0, (v0 - v) / (v0 - bank)));
     if (r.chance(0.2)) continue;
-    birch(I, X(u + r.range(-1.5, 1.5)), Z(v), y, r.range(8, 14), r);
+    birch(I, X(u + r.range(-1.5, 1.5)), Z(v), y, r.range(8, 14), r, 3, true);
   }
   /* scrub along the foot of the wall: the trackbed is growing in */
   for (let u = u0 + 10; u < u1 - 6; u += r.range(14, 26)) {
-    birch(I, X(u), Z(v1 - 2.5 - r.range(0, 1.5)), 0, r.range(5, 8), r);
+    birch(I, X(u), Z(v1 - 2.5 - r.range(0, 1.5)), 0, r.range(5, 8), r, 3, true);
   }
 }
 
@@ -682,20 +694,43 @@ function gantry(I) {
   });
 }
 
-/* A birch or a sycamore in its November gold: a pale trunk and a crown of
- * three lumps. The crown is solid as one capsule inside what is drawn. */
-function birch(I, x, z, y, h, r, lumps = 3) {
+/* A birch or a sycamore: a pale or dark trunk and a crown of lumps. The
+ * crown is solid as one capsule inside its first lump. `lumps` 1 is a far
+ * tree's single blob, 2 and 3 the older two and three lump crowns; `full`
+ * (the trees on the site, the owner's "they look trash" of 2026-12-15
+ * 12:30Z about lollipop crowns) is a tapered trunk into a core lump with
+ * five or six smaller lumps round it, overlapping into one scalloped mass. */
+function birch(I, x, z, y, h, r, lumps = 3, full = false) {
   const pale = r.chance(0.55);
-  I.post(pale ? 'sqBirch' : 'sqBark', x, z, y, y + h * 0.55, 0.16, { kind: 'tree', name: 'trunk' });
   const R = h * r.range(0.2, 0.26);
+  const tones = ['sqOak', 'sqOakLight', 'sqOlive', 'sqOakDark'];
+  const tone = tones[r.int(0, 3)];
+  if (full) {
+    const cy = y + h * 0.64;
+    I.cyl(pale ? 'sqBirch' : 'sqBark', [x, y - 0.1, z], [x, cy, z], 0.24, 7, 0.11);
+    I.cap(pale ? 'sqBirch' : 'sqBark', [x, y, z], [x, cy - R * 0.5, z], 0.11, { kind: 'tree', name: 'trunk', draw: false });
+    I.cap('sqGold', [x, cy - R * 0.08, z], [x, cy + R * 0.08, z], R * 0.5, { kind: 'canopy', name: 'crown', draw: false });
+    const crown = { crown: [x, cy + R * 0.2, z], crownSy: 1.15 };
+    I.ball(tone, x, cy, z, R * 0.8, 0.9);
+    Object.assign(I.balls[I.balls.length - 1], crown);
+    const n = r.int(5, 6);
+    const a0 = r.range(0, Math.PI * 2);
+    for (let k = 0; k < n; k += 1) {
+      const a = a0 + (k / n) * Math.PI * 2 + r.range(-0.25, 0.25);
+      const el = k === n - 1 ? 1.2 : r.range(-0.25, 0.65);
+      const lr = R * r.range(0.55, 0.68);
+      const d = R * 1.05 - lr * 0.5;
+      /* Low draws the core and one lump, as the older two lump crown */
+      I.ball(tone, x + Math.cos(a) * Math.cos(el) * d, cy + Math.sin(el) * d * 1.2, z + Math.sin(a) * Math.cos(el) * d, lr, 0.88, k > 0);
+      Object.assign(I.balls[I.balls.length - 1], crown);
+    }
+    return;
+  }
+  I.post(pale ? 'sqBirch' : 'sqBark', x, z, y, y + h * 0.55, 0.16, { kind: 'tree', name: 'trunk' });
   /* The solid is a short capsule in the first lump, which sits on the
    * trunk's axis, so it is inside what is drawn on every preset. */
   I.cap('sqGold', [x, y + h * 0.6 - R * 0.12, z], [x, y + h * 0.6 + R * 0.12, z], R * 0.6, { kind: 'canopy', name: 'crown', draw: false });
-  /* Summer, as every frame of the footage: the site is green and the
-   * scrub has taken the ruins (the detail pass of 2026-12-15). */
-  const tones = ['sqOak', 'sqOakLight', 'sqOlive', 'sqOakDark'];
   /* one tone a tree, shaded as one mass (crownLump in draw.js) */
-  const tone = tones[r.int(0, 3)];
   for (let k = 0; k < lumps; k += 1) {
     const a = r.range(0, Math.PI * 2);
     const d = lumps === 1 || k === 0 ? 0 : R * 0.45;
@@ -725,7 +760,7 @@ function woods(I, r, keepOut) {
          * and only the cutting's edge keeps three. */
         const far = fv < -110 || fu < -150 || fu > 200 || fv > 120;
         const edge = fv > -84 && fv < -60;
-        birch(I, X(fu), Z(fv), G, r.range(9, 16), r, far ? 1 : edge ? 3 : 2);
+        birch(I, X(fu), Z(fv), G, r.range(9, 16), r, far ? 1 : edge ? 3 : 2, !far && fv > -84 && fv < 70 && fu > -140 && fu < 175);
       }
     }
   }
@@ -1008,7 +1043,7 @@ function details(I, r) {
       const R = h * 0.26;
       if (!clear(u, v, R) || seeded.some(([a, b]) => Math.hypot(a - u, b - v) < 3.8)) continue;
       seeded.push([u, v]);
-      birch(I, X(u), Z(v), G, h, r, 2);
+      birch(I, X(u), Z(v), G, h, r, 2, true);
       grown += 1;
     }
     if (grown) {
@@ -1025,7 +1060,7 @@ function details(I, r) {
    * in the power house, their crowns out through the holes, a heap of the
    * roof under each */
   for (const [u, v, h] of [[76, 126, 18], [150, 57, 17]]) {
-    birch(I, X(u), Z(v), G, h, r, 3);
+    birch(I, X(u), Z(v), G, h, r, 3, true);
     const R = 1.6;
     I.ball('sqRubble', X(u + 3), G, Z(v + 2), R, 0.45);
     I.cap('sqRubble', [X(u + 3) - R * 0.3, G, Z(v + 2)], [X(u + 3) + R * 0.3, G, Z(v + 2)], R * 0.38, { kind: 'rock', name: 'rubble' });
@@ -1076,10 +1111,10 @@ function details(I, r) {
       }
       case 3: {
         /* a winding drum off its engine, lying in the grass, spoked */
-        I.cyl('sqRustDark', [x, G + 2.1, z - 1.6], [x, G + 2.1, z + 1.6], 2.1, 18);
-        I.cap('sqRustDark', [x, G + 2.1, z - 1.5], [x, G + 2.1, z + 1.5], 2.05, { kind: 'rock', name: 'winding drum', draw: false });
+        I.cyl('sqSteel', [x, G + 2.1, z - 1.6], [x, G + 2.1, z + 1.6], 2.1, 18);
+        I.cap('sqSteel', [x, G + 2.1, z - 1.5], [x, G + 2.1, z + 1.5], 2.05, { kind: 'rock', name: 'winding drum', draw: false });
         for (const sz of [-1, 1]) {
-          I.cyl('sqRust', [x, G + 2.1, z + sz * 1.6], [x, G + 2.1, z + sz * 1.75], 2.4, 18);
+          I.cyl('sqRustDark', [x, G + 2.1, z + sz * 1.6], [x, G + 2.1, z + sz * 1.75], 2.4, 18);
         }
         break;
       }
@@ -1103,13 +1138,13 @@ function details(I, r) {
    * tower's bay so the TOWER line stays open */
   for (const f of HEADFRAMES) {
     const w = wheelOf(f);
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    for (const [sx, sz] of [[-1, -1], [1, 1]]) {
       const lx = w.cx + sx * (w.hw + 0.35);
       const lz = w.cz + sz * (w.hd + 0.35);
-      const top = r.range(2.5, 6);
+      const top = r.range(2.2, 4.2);
       for (let y = G + 0.6; y < G + top; y += 0.75) {
         const R = Math.max(0.58, r.range(0.5, 0.75) * (1 - (y - G) / (top + 2)));
-        I.ball('sqOakDark', lx, y, lz, R, 0.9);
+        I.ball('sqOakDark', lx + r.range(-0.06, 0.06), y, lz + r.range(-0.06, 0.06), R, r.range(0.85, 0.95));
         Object.assign(I.balls[I.balls.length - 1], { crown: [lx, G + top / 2, lz], crownSy: 2 });
       }
       I.cap('sqOakDark', [lx, G + 0.6, lz], [lx, G + Math.max(1.2, top - 1.8), lz], 0.2, { kind: 'canopy', name: 'ivy', draw: false });

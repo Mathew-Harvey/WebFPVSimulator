@@ -78959,3 +78959,5 @@ The owner, 10:16Z on the mock ups: "ok lets build it, ensure the art style is co
 Latency (proxies, headless SwiftShader, no GPU): Bando High 47 to 73 calls, 0.33 to 0.53M tris per view (Tsukimi Danchi 94 calls, 0.56M); Low 28 to 34 calls, 0.21M. Field High 43 to 56 calls, 0.15 to 0.28M; Low 29 to 37 calls, 0.10 to 0.11M. New maps, so nothing existing changes cost; nothing touches input, physics or the flight loop.
 
 Checks run: check:squad all pass, lint:preload, lint:boot, lint:frame, lint:quality, lint:attract, lint:i18n, check:mapboard pass. lint:nouns fails 148 on the base too (French strings), unchanged. lint:catalog cannot run here (no vendor/betaflight checkout). Not run: verify (no physics change). Not flown.
+
+2026-12-15 10:56Z, the owner on sim PR 312 and board PR 93: "push to main". Board main fast forwarded to 959a026 first; it was live (thumbnails and registry served) before this push. Sim main fast forwarded to this commit.

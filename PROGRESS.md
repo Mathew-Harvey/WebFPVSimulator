@@ -79020,3 +79020,8 @@ Latency, proxies (headless SwiftShader), the review views: Bando High 59 to 87 c
 - Nothing in the tree changed but this entry, so no check of the tree was run and nothing went to main: the standing rule of 2026-11-10 pushes a reproduced fix, and there is none. The scratch wizard drive above was the only thing run, against main 23fdf71's `src/input/input.js`.
 - The Steam game was not attached: the rule of 2026-12-03 checks it for every bug reproduced, and none was.
 - Not run: `npm run verify`, `node scripts/shots.js`, any lint, because no code changed. Not flown by a person.
+
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:13:23Z): 14 open, the 14 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:13:36Z to 00:13:41Z: 14 updates, 14 answered 200, all `wontfix` because nothing was fixed. bug-eaf1b0d8 says it had no description and that the wizard completes on the radio it names; the feel notes say no fault and no code defect; the tunes are kept in the Tunes panel. Afterwards (00:13:45Z) the board lists 0 open and 0 in progress.
+- No verification scale was picked by the owner for this turn. Not flown by a person.

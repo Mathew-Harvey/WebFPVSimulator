@@ -749,6 +749,55 @@ export function seasonFirst(maps, date = new Date()) {
   return [...maps.filter((m) => inSeason(m, date)), ...maps.filter((m) => !inSeason(m, date))];
 }
 
+/*
+ * THE DAY EACH WORLD SHIPPED, so the picker's Newest can place a world
+ * among the board's maps (src/picker/picker.js sortShelf). Read from the
+ * commit that first added the world's folder, in UTC, on 2026-12-16; a
+ * world added after that is added here the day it ships, and the
+ * simulator's check:worlds fails on a freestyle world without a day.
+ */
+export const WORLD_ADDED = {
+  city: '2026-08-13T06:03:00Z',
+  built: '2026-09-24T12:41:00Z',
+  house: '2026-10-17T16:18:00Z',
+  heads: '2026-10-20T14:03:00Z',
+  bardwell: '2026-10-21T09:45:00Z',
+  warehouse: '2026-10-27T12:41:00Z',
+  goats: '2026-10-28T06:40:00Z',
+  drift: '2026-10-28T08:18:00Z',
+  sunny: '2026-10-28T08:58:00Z',
+  ball: '2026-10-29T18:29:00Z',
+  moto: '2026-10-29T18:46:00Z',
+  hayate: '2026-10-31T03:51:00Z',
+  kaza: '2026-10-31T03:51:00Z',
+  dock: '2026-10-31T03:52:00Z',
+  dunes: '2026-10-31T03:52:00Z',
+  sana: '2026-10-31T03:52:00Z',
+  alps: '2026-10-31T03:53:00Z',
+  arctic: '2026-10-31T03:53:00Z',
+  dome: '2026-10-31T03:53:00Z',
+  hotaru: '2026-10-31T03:53:00Z',
+  touge: '2026-10-31T03:53:00Z',
+  ekimae: '2026-10-31T03:54:00Z',
+  factory: '2026-10-31T03:54:00Z',
+  fest: '2026-10-31T03:54:00Z',
+  fmx: '2026-10-31T03:54:00Z',
+  shiokaze: '2026-10-31T03:54:00Z',
+  airfield: '2026-10-31T03:55:00Z',
+  cedar: '2026-10-31T03:55:00Z',
+  haikyo: '2026-10-31T03:55:00Z',
+  office: '2026-10-31T03:56:00Z',
+  rally: '2026-10-31T03:56:00Z',
+  towers: '2026-10-31T03:59:00Z',
+  park: '2026-10-31T04:02:00Z',
+  concert: '2026-11-02T15:15:00Z',
+  yume: '2026-11-02T15:20:00Z',
+  school: '2026-11-08T10:25:00Z',
+  northpole: '2026-12-06T06:01:00Z',
+  sqbando: '2026-12-15T09:44:00Z',
+  sqtrees: '2026-12-15T09:44:00Z',
+};
+
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
 
 /* Heads' house's document id (src/maps/heads/yard.js), for the same reason. */

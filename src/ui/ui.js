@@ -42,7 +42,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS, seasonFirst } from '../maps/registry.js';
+import { MAPS, WORLD_ADDED, inSeason, seasonFirst } from '../maps/registry.js';
+import {
+  createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
+} from '../share/flown.js';
 import { tr, LANGUAGES, SHIPPED, currentLanguage, setLanguage, flightText, scriptFont, translating } from '../i18n/i18n.js';
 import {
   CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle,
@@ -125,6 +128,7 @@ import {
   boardOrigin, boardPageUrl, fetchMapList, fetchTrackList, fetchTrackTimes, fetchWeek, landingOrigin, mapCardUrl, partnersPageUrl,
   pickFeaturedTracks,
   pickMaps, pickNewestMaps, tuneCodeFrom, wikiPageUrl,
+  fetchPopular, postFlown,
 } from '../share/board.js';
 import { byRating, myStars, ratingShort, ratingWords } from '../share/rating.js';
 /* Career: the gate's first card counts the lessons and opens on the career
@@ -225,6 +229,7 @@ import {
    * by main.js, which owns the fetch. */
   clearShareImport,
   keepStandIn,
+  readEditKey as heldEditKey, readMapListing as heldMapListing,
 } from '../share/session.js';
 import {
   clipKeyForMap,
@@ -16697,10 +16702,140 @@ export class Ui {
     this.pickerFed = '';
     this.pickerOpened = false;
     this.feedPicker();
+    this.loadPopular();
     this.loadRoomCounts();
     if (this.hostPick || this.fightPick) {
       this.paintHostPick();
     }
+  }
+
+  /*
+   * THE HOURS AND THE WORLDS' STARS, from the board's one small answer
+   * (GET /api/popular, src/share/board.js fetchPopular), asked at most once
+   * a minute and only while a picker is showing, never at boot or in the
+   * air. The picker draws without it and is fed again when it lands.
+   */
+  loadPopular() {
+    if (STEAM_EDITION || !this.picker || typeof fetch !== 'function') {
+      return;
+    }
+    const now = Date.now();
+    if (this.popularAsked && now - this.popularAsked < 60000) {
+      return;
+    }
+    this.popularAsked = now;
+    fetchPopular().then((pop) => {
+      if (pop) {
+        this.popular = pop;
+        this.pickerFed = '';
+        this.feedPicker();
+      }
+    });
+  }
+
+  /*
+   * THE FLIGHT CLOCK AND THE ASK ON LEAVING, src/share/flown.js. Called by
+   * show() with the screen being entered while this.screen is still the
+   * one being left. In the air starts the clock on what is being flown;
+   * any other screen stops it; the title or a picker room is leaving the
+   * place, which sends its seconds to the board and, once in a while,
+   * asks for its stars. Web only: the Steam edition sends nothing it was
+   * not asked to.
+   */
+  flightClockStep(screen) {
+    if (STEAM_EDITION) {
+      return;
+    }
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (!this.flightClock) {
+      this.flightClock = createFlightClock();
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        /* Closing the tab is leaving too. A beacon survives it. */
+        window.addEventListener('pagehide', () => {
+          const t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          postFlown(flownPost(this.flightClock.leave(t)));
+        });
+      }
+    }
+    if (screen === 'flight') {
+      const world = MAPS.find((m) => m.id === this.settings.map);
+      const subject = subjectOf({
+        map: this.settings.map, share: this.share, sharedMap: this.sharedMap, worldName: world && world.name,
+      });
+      /* A different place than the one before is the one before left,
+       * from wherever the pilot chose the next: counted, never asked
+       * about, because the pilot is about to be in the air. */
+      postFlown(flownPost(this.flightClock.fly(subject, now)));
+      return;
+    }
+    this.flightClock.land(now);
+    if (screen !== 'title' && screen !== 'courses' && screen !== 'freestyle') {
+      return;
+    }
+    const left = this.flightClock.leave(now);
+    postFlown(flownPost(left));
+    this.maybeAskRating(left, screen);
+  }
+
+  maybeAskRating(left, screen) {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch (e) {
+      storage = null;
+    }
+    if (!left || !shouldAsk(left, {
+      rated: myStars(left.subject.kind, left.subject.id), asked: this.rateAsked, storage,
+    })) {
+      return;
+    }
+    /* Never the pilot's own: a builder flying the track or map they
+     * published from this browser (it holds the edit key) is testing it,
+     * and asking them to rate it would only ask them to vote for
+     * themselves. Its seconds still count: they flew it. */
+    if ((left.subject.kind === 'track' && heldEditKey(left.subject.id))
+      || (left.subject.kind === 'map' && heldMapListing(left.subject.id))) {
+      return;
+    }
+    this.rateAsked = true;
+    const { subject } = left;
+    /* After the room has drawn and the hands that left the flight are
+     * off the keys, and only if the pilot is still where they landed with
+     * nothing else open. */
+    setTimeout(() => {
+      if (this.screen !== screen || !this.nameDialog.hidden || this.flying()) {
+        this.rateAsked = false;
+        return;
+      }
+      const known = subject.kind === 'world'
+        ? this.popular && this.popular.worlds[subject.id]
+        : subject.kind === 'map'
+          ? ((this.boardMapsAll || []).find((m) => m.id === subject.id) || {}).rating
+          : this.share && this.share.rating;
+      const item = {
+        id: subject.id,
+        name: subject.name,
+        board: (subject.kind === 'track' && this.share && this.share.board)
+          || (subject.kind === 'map' && this.sharedMap && this.sharedMap.board) || '',
+        rating: known || null,
+      };
+      this.withTunes((m) => m.openRateAsk(this, {
+        kind: subject.kind,
+        item,
+        onRated: (rating) => {
+          if (subject.kind === 'world' && this.popular) {
+            this.popular.worlds[subject.id] = rating;
+          }
+          const map = subject.kind === 'map' && (this.boardMapsAll || []).find((x) => x.id === subject.id);
+          if (map) {
+            map.rating = rating;
+          }
+          this.pickerFed = '';
+          this.feedPicker();
+        },
+        onDone: (said) => noteRateAsked(subject, { said, storage }),
+      }));
+    }, 700);
   }
 
   /*
@@ -16766,7 +16901,9 @@ export class Ui {
         const key = courseCardKey(it);
         const mine = this.myTimeOfCard(it, cls);
         if (it.course.kind === 'board') {
-          const [e] = this.pickerLib.entriesFrom({ tracks: [it.course.track], board });
+          const t = it.course.track;
+          const flown = this.popular && this.popular.track[t.id];
+          const [e] = this.pickerLib.entriesFrom({ tracks: [flown ? { ...t, flownSeconds: flown } : t], board });
           out.push({ ...e, key, shelf, item: it, mine });
           continue;
         }
@@ -16800,9 +16937,21 @@ export class Ui {
         /* Your map is the starter yard until the pilot builds one, and only
          * the yard has a picture made for it. */
         const own = id === 'built' && Boolean(ownMapId());
+        const pop = this.popular;
         const [e] = this.pickerLib.entriesFrom({
           worlds: [{
-            id, name: it.label, note: it.note, thumb: own ? '' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
+            id,
+            name: it.label,
+            note: it.note,
+            thumb: own ? '' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
+            /* Its stars, its hours and the day it shipped, so the
+             * picker's three orders place it (fetchPopular), and a map in
+             * its season first whatever the order, as seasonFirst puts
+             * it first in the list. */
+            rating: pop && pop.worlds[id],
+            flownSeconds: pop && pop.world[id],
+            added: WORLD_ADDED[id] || '',
+            lead: inSeason(it.map),
           }],
         });
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
@@ -16810,7 +16959,9 @@ export class Ui {
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
         out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
       } else if (it.boardMap) {
-        const [e] = this.pickerLib.entriesFrom({ maps: [it.boardMap], board });
+        const m = it.boardMap;
+        const flown = this.popular && this.popular.map[m.id];
+        const [e] = this.pickerLib.entriesFrom({ maps: [flown ? { ...m, flownSeconds: flown } : m], board });
         out.push({ ...e, key: it.action, item: it });
       }
     }
@@ -16858,7 +17009,7 @@ export class Ui {
       return;
     }
     const entries = this.pickerEntries();
-    const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
+    const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.rating.avg}:${e.hours}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
     const loading = this.screen === 'courses' ? this.boardLoading : this.boardMapsLoading;
     if (fed !== this.pickerFed) {
       this.pickerFed = fed;
@@ -19311,6 +19462,7 @@ export class Ui {
     /* Arriving somewhere is interaction: it stops a preview recorder from
      * starting into the same frame that is still painting the room. */
     this.noteInteraction();
+    this.flightClockStep(screen);
     this.screen = screen;
     /* The page's translator is off in the air (src/i18n/i18n.js). A no-op in
      * English and in the browser edition. */

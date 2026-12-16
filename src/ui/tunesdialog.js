@@ -175,7 +175,10 @@ function starRow({ kind, id, rating, board, onRated }) {
   const summary = el('p', 'lede feel-hint', ratingWords(rating));
   const status = el('p', 'name-dialog-err', '');
   status.setAttribute('role', 'status');
-  const chips = el('div', 'feel-chips');
+  /* Five stars to press, lit up to the one pressed: what a pilot of eight
+   * reads without reading, and each one a thumb's width on a phone. The
+   * count is the button's name for a screen reader. */
+  const chips = el('div', 'feel-chips rate-stars');
   const buttons = [];
   const undo = btn('name-dialog-btn', 'Take my rating back');
   const paint = (mine) => {
@@ -206,7 +209,9 @@ function starRow({ kind, id, rating, board, onRated }) {
     undo.disabled = false;
   };
   for (let n = 1; n <= 5; n += 1) {
-    const b = btn('feel-chip', n === 1 ? '1 star' : `${n} stars`);
+    const b = btn('feel-chip', '\u2605');
+    b.setAttribute('aria-label', n === 1 ? '1 star' : `${n} stars`);
+    b.title = n === 1 ? '1 star' : `${n} stars`;
     b.addEventListener('click', () => { send(n); });
     buttons.push(b);
     chips.append(b);
@@ -240,6 +245,81 @@ export function openRate(ui, {
   const finish = mount(ui, box, () => false);
   close.addEventListener('click', finish);
   row.first.focus();
+}
+
+/*
+ * THE ASK ON LEAVING, src/share/flown.js's: the same stars as Rate this
+ * map, asked once the pilot has left a place they flew for a while. It
+ * closes itself a moment after a star is pressed, and Not now, Escape or a
+ * press beside it are all a no, which `onDone` hears as 'later'.
+ */
+export function openRateAsk(ui, {
+  kind, item, onRated, onDone,
+}) {
+  const box = el('div', 'name-dialog-box bug feel');
+  box.append(el('h2', null, `How was ${item.name}?`));
+  box.append(el(
+    'p',
+    'lede',
+    'Give it one to five stars so other pilots can find the best places to fly. You can change it any time.',
+  ));
+  let said = 'later';
+  let closer = null;
+  const row = starRow({
+    kind,
+    id: item.id,
+    rating: item.rating,
+    board: item.board,
+    onRated: (rating) => {
+      said = 'rated';
+      if (onRated) {
+        onRated(rating);
+      }
+      clearTimeout(closer);
+      closer = setTimeout(() => finish(), 900);
+    },
+  });
+  box.append(row.wrap);
+  const buttons = el('div', 'name-dialog-row');
+  const later = btn('name-dialog-btn', 'Not now');
+  buttons.append(later);
+  box.append(buttons);
+  const close = mount(ui, box, () => false);
+  let done = false;
+  const finish = () => {
+    if (done) {
+      return;
+    }
+    done = true;
+    clearTimeout(closer);
+    close();
+  };
+  /* Every way out (Not now, Escape, the backdrop, a star) ends at
+   * closeNameDialog, so the answer is reported from there once. */
+  const before = ui.nameWait;
+  ui.nameWait = () => {
+    if (typeof before === 'function') {
+      before();
+    }
+    done = true;
+    if (onDone) {
+      onDone(said);
+    }
+  };
+  later.addEventListener('click', finish);
+  /* It arrives uninvited, under hands that may still be pressing whatever
+   * left the flight, so for a short beat nothing in it takes a press: the
+   * same 300 ms deaf period askConfirm keeps, and for the same reason. */
+  const all = [...box.querySelectorAll('button')];
+  for (const b of all) {
+    b.disabled = true;
+  }
+  setTimeout(() => {
+    for (const b of all) {
+      b.disabled = false;
+    }
+    row.first.focus();
+  }, 300);
 }
 
 /* ------------------------------------------------------------------ */

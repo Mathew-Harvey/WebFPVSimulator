@@ -12628,6 +12628,13 @@ export class Ui {
         action: 'card-board',
         note: `${t.name} on the public board, opened on its own page. A link to send somebody. Opens in a new tab.`,
       });
+      /* Every place a track is picked offers its link to copy (Mat,
+       * 2026-12-16), and the link's preview carries the track's picture. */
+      rows.push({
+        label: this.linkCopiedAt && Date.now() - this.linkCopiedAt < 2200 ? 'Link copied' : 'Copy link',
+        action: 'standings-copy',
+        note: `A link to ${t.name} for a message or a post. It opens the track's page, with its picture.`,
+      });
       rows.push({ label: 'Back', action: 'back' });
       return rows;
     }
@@ -17120,14 +17127,22 @@ export class Ui {
   pickerActions(entry) {
     /* Picking a dogfight's arena: the one button fights there. */
     if (this.fightPick) {
-      return [{ id: this.screen === 'courses' ? 'card-fly' : 'fly', label: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here', primary: true }];
+      return [
+        { id: this.screen === 'courses' ? 'card-fly' : 'fly', label: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here', primary: true },
+        ...(this.pickerShareLink(entry) ? [{ id: 'copy-link', label: 'Copy link' }] : []),
+      ];
     }
     /* Hosting: the one button is the room, so Enter and a double click
      * host this map. A map that lives only in this browser cannot be a
      * room's, and says so rather than flying solo instead. */
     if (this.hostPick) {
       return this.roomWorldOf(entry)
-        ? [{ id: 'fly-together', label: this.hostPick.move ? 'Move the room here' : 'Host a room here', primary: true }]
+        ? [
+            { id: 'fly-together', label: this.hostPick.move ? 'Move the room here' : 'Host a room here', primary: true },
+            /* Every place a map or track is picked offers its link (Mat,
+             * 2026-12-16): the link opens it to fly, never the room. */
+            ...(this.pickerShareLink(entry) ? [{ id: 'copy-link', label: 'Copy link' }] : []),
+          ]
         : [{ id: 'host-cant', label: 'Only on this computer', primary: true, disabled: true }];
     }
     const fly = { id: 'fly', label: 'Fly this', primary: true };
@@ -17148,6 +17163,28 @@ export class Ui {
       ...(kind !== 'current' ? [{ id: 'card-builder', label: 'Open in builder' }] : []),
       ...copy,
     ];
+  }
+
+  /* A menu row's Copy link: the row reads Link copied for 2.2 s, drawn
+   * again by renderMenu rather than poked, because rows are rebuilt. */
+  async copyMenuLink(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (e) {
+      window.prompt('Copy this link', url);
+      return;
+    }
+    const screen = this.screen;
+    this.linkCopiedAt = Date.now();
+    this.renderMenu();
+    setTimeout(() => {
+      this.linkCopiedAt = 0;
+      /* Only the page that said Link copied is drawn again: by now the
+       * pilot may be flying. */
+      if (this.screen === screen) {
+        this.renderMenu();
+      }
+    }, 2200);
   }
 
   async copyPickerLink(entry, btn) {
@@ -25846,6 +25883,13 @@ export class Ui {
     }
     /* The standings screen offers the same row and has no card behind it:
      * the track it is showing is the subject. */
+    if (action === 'standings-copy') {
+      const f = this.standingsFor;
+      if (f && f.id) {
+        this.copyMenuLink(boardPageUrl(f.board || boardOrigin(), null, { track: f.id }));
+      }
+      return;
+    }
     if (action === 'card-board' && this.screen === 'standings') {
       if (this.standingsFor) {
         openNamedWindow(

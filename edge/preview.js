@@ -99,8 +99,14 @@ const THUMB_H = 540;
  * there is nothing to ask: a link to one is described from this table. The
  * ids and names are src/maps/registry.js's, and `built` is the starter yard
  * whose picture is the yard's. A link to any other ?map= is the site's own.
+ *
+ * Ten worlds shipped after this table was written were missing from it, so
+ * a shared link to Squadding Quads or Raicho Ridge showed the site's own
+ * card and not the map (found 2026-12-16). `npm run test:edge` now fails on
+ * a freestyle world in the registry that is not here, by its registry
+ * name, or whose picture is not in assets/thumbs.
  */
-const WORLDS = {
+export const WORLDS = {
   city: { name: 'The town', thumb: 'city' },
   house: { name: "Nick Burns' house", thumb: 'house' },
   heads: { name: "Heads' house", thumb: 'heads' },
@@ -128,6 +134,16 @@ const WORLDS = {
   hayate: { name: 'Hayate Circuit', thumb: 'hayate' },
   concert: { name: 'Hanabi Sound', thumb: 'concert' },
   northpole: { name: 'North Pole Workshop', thumb: 'northpole' },
+  moto: { name: 'Ridgeline MX', thumb: 'moto' },
+  dunes: { name: 'Kazesuna Dunes', thumb: 'dunes' },
+  alps: { name: 'Raicho Ridge', thumb: 'alps' },
+  dome: { name: 'Bakuon Dome', thumb: 'dome' },
+  kaza: { name: 'Kazahana Plain', thumb: 'kaza' },
+  sana: { name: 'Kirigaoka Sanatorium', thumb: 'sana' },
+  rally: { name: 'Tanada RX', thumb: 'rally' },
+  fmx: { name: 'Shiroyama FMX', thumb: 'fmx' },
+  sqbando: { name: 'Squadding Quads Bando', thumb: 'sqbando' },
+  sqtrees: { name: 'Squadding Quads Field', thumb: 'sqtrees' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

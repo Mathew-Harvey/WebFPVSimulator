@@ -79062,3 +79062,13 @@ Latency: none in flight (dialog and CSS only, on menus).
 - Ask: the owner, 2026-12-16 07:33Z, on the card "Put the new map order and ratings into 1.1.0 as well?": "Yes, add them to 1.1.0"; then 07:35Z in the ratings thread: "push to main and steam main". Board PR 94 went first (board main fbdad57, live: /api/popular answers 200). PR 313's branch at 96c8c62 merged onto main 3a3f74e (f530167), PROGRESS.md kept both sides.
 - Latency: no change to the flight loop or the input path. The flown clock runs in ui.show(), on menu changes only; the picker sorts when it opens. The rate ask and the hours posts are web only (STEAM_EDITION guarded).
 - Checks on this tree: check:flown all pass; check:rateask all pass; lint:boot 10 of 10; check:career 196 of 196; check:squad all pass.
+
+## 2026-12-16 | Copy link everywhere a map or track is picked, and map pictures in link previews
+
+- Ask: the owner, 2026-12-16 07:39Z: "also ensure that the is the copy link option avalbale at all places i can access maps and tracks, and that share link puts a image of the map or track in the social media share".
+- Found: the picker had Copy link in Fly solo and on the course cards, but not when hosting or moving a room, nor when picking a dogfight or mini game arena, and the Standings page opened the board but had nothing to copy. The board's picker, sheet, community page and room lobby already had it.
+- Built: Copy link as a second button in the host and arena pickers (the primary button and Enter are unchanged), and a Copy link row on Standings that reads Link copied for 2.2 s. New check:copylink (Node, a second): 22 checks over every picker mode; 5 fail on the base.
+- Previews: edge/preview.js's WORLDS table lacked the ten worlds shipped since it was written (Squadding Quads, Raicho Ridge and eight more), so a shared /sim/?map= link to them showed the site's own card. Added, and test:edge now fails on any freestyle world missing from the table or its picture. The live Worker is older still (northpole is not live either): it is redeployed by hand, `npx wrangler deploy --config edge/wrangler.toml`.
+- Not fixed here: 52 of 171 board maps and 13 of 125 board tracks have no card and no thumb, so their links show the site's card. `scripts/boardcards.js` redraws them with an admin token.
+- Latency: no change. Menu buttons and rows only; nothing in the flight loop or input path.
+- Checks on this tree: check:copylink PASS; test:edge all passed; check:flown all pass; check:rateask all pass; lint:preload 2 of 2; lint:shell has the same 12 failures as main and none new.

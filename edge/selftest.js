@@ -29,7 +29,9 @@
 
 import router from './router.js';
 import { previewOf } from './preview.js';
-import { PREVIEW_WAIT_MS } from './preview.js';
+import { PREVIEW_WAIT_MS, WORLDS } from './preview.js';
+import { existsSync } from 'node:fs';
+import { MAPS } from '../src/maps/registry.js';
 
 let asked = null;
 let reply = () => new Response('ok', { status: 200 });
@@ -560,6 +562,22 @@ check('a sleeping board: the crawler gets the untouched page', asleep.html, PAGE
 check(`and gets it within the wait, not the board's minute (${waited} ms)`,
   waited >= PREVIEW_WAIT_MS - 50 && waited < PREVIEW_WAIT_MS + 1500 ? 'yes' : 'no', 'yes');
 check('and the question to the board is withdrawn', withdrawn ? 'yes' : 'no', 'yes');
+
+/*
+ * EVERY SHIPPED WORLD HAS A PREVIEW. A ?map= link to a world the table does
+ * not name is the site's own card, which is how Squadding Quads and nine
+ * others went out without their picture (2026-12-16). Built (Your map) is
+ * Hibari Yard here, as the picker names it.
+ */
+const worlds = MAPS.filter((m) => m.mode === 'freestyle');
+const unnamed = worlds.filter((m) => !Object.hasOwn(WORLDS, m.id)
+  || (m.id !== 'built' && WORLDS[m.id].name !== m.name)
+  || !existsSync(new URL(`../assets/thumbs/${WORLDS[m.id].thumb}.jpg`, import.meta.url)));
+check(`every shipped world (${worlds.length}) has a link preview with its name and picture`,
+  unnamed.map((m) => m.id).join(', ') || 'all', 'all');
+const sq = await preview('/sim/?map=sqbando&craft=5inch&fly=1');
+check('a link to Squadding Quads Bando shows its picture',
+  /og:image" content="[^"]*assets\/thumbs\/sqbando\.jpg"/.test(sq.html) ? 'yes' : 'no', 'yes');
 
 console.log(failures ? `\n${failures} failed` : '\nedge router: all checks passed');
 process.exit(failures ? 1 : 0);

@@ -175,7 +175,10 @@ function starRow({ kind, id, rating, board, onRated }) {
   const summary = el('p', 'lede feel-hint', ratingWords(rating));
   const status = el('p', 'name-dialog-err', '');
   status.setAttribute('role', 'status');
-  const chips = el('div', 'feel-chips');
+  /* Five stars to press, lit up to the one pressed: what a pilot of eight
+   * reads without reading, and each one a thumb's width on a phone. The
+   * count is the button's name for a screen reader. */
+  const chips = el('div', 'feel-chips rate-stars');
   const buttons = [];
   const undo = btn('name-dialog-btn', 'Take my rating back');
   const paint = (mine) => {
@@ -206,7 +209,9 @@ function starRow({ kind, id, rating, board, onRated }) {
     undo.disabled = false;
   };
   for (let n = 1; n <= 5; n += 1) {
-    const b = btn('feel-chip', n === 1 ? '1 star' : `${n} stars`);
+    const b = btn('feel-chip', '\u2605');
+    b.setAttribute('aria-label', n === 1 ? '1 star' : `${n} stars`);
+    b.title = n === 1 ? '1 star' : `${n} stars`;
     b.addEventListener('click', () => { send(n); });
     buttons.push(b);
     chips.append(b);

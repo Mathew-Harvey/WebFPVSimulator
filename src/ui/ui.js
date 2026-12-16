@@ -229,6 +229,7 @@ import {
    * by main.js, which owns the fetch. */
   clearShareImport,
   keepStandIn,
+  readEditKey as heldEditKey, readMapListing as heldMapListing,
 } from '../share/session.js';
 import {
   clipKeyForMap,
@@ -16780,6 +16781,14 @@ export class Ui {
     if (!left || !shouldAsk(left, {
       rated: myStars(left.subject.kind, left.subject.id), asked: this.rateAsked, storage,
     })) {
+      return;
+    }
+    /* Never the pilot's own: a builder flying the track or map they
+     * published from this browser (it holds the edit key) is testing it,
+     * and asking them to rate it would only ask them to vote for
+     * themselves. Its seconds still count: they flew it. */
+    if ((left.subject.kind === 'track' && heldEditKey(left.subject.id))
+      || (left.subject.kind === 'map' && heldMapListing(left.subject.id))) {
       return;
     }
     this.rateAsked = true;

@@ -13,7 +13,8 @@
  *      the seconds (one post, the world's registry id) and opens "How was";
  *   3. pressing five stars rates it on the board, and the dialog closes;
  *   4. flying and leaving it again posts again and does not ask again;
- *   5. the page threw nothing.
+ *   5. the pilot's own published track is counted and not asked about;
+ *   6. the page threw nothing.
  *
  * The two minutes are put on the clock directly rather than flown, so the
  * check takes seconds. Run it as `npm run check:rateask`.
@@ -133,7 +134,7 @@ try {
 
   /* 3 */
   await page.evaluate(`(() => {
-    const b = [...window.__ui.nameDialog.querySelectorAll('button')].find((x) => x.textContent === '5 stars');
+    const b = [...window.__ui.nameDialog.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === '5 stars');
     b.click();
     return 1;
   })()`);
@@ -154,7 +155,21 @@ try {
   check('leaving it again posts again', got.flown.length === 2, JSON.stringify(got.flown));
   check('and does not ask about a place already rated', await page.evaluate('window.__ui.nameDialog.hidden'));
 
-  /* 5 */
+  /* 5: the pilot's own published track, which this browser holds the
+   * edit key for, is counted and never asked about. */
+  await page.evaluate(`(() => {
+    localStorage.setItem('webfpv.share.editkeys.v1', JSON.stringify({ 'trk-0000a11e': 'f'.repeat(32) }));
+    const ui = window.__ui;
+    ui.rateAsked = false;
+    ui.flightClock.fly({ kind: 'track', id: 'trk-0000a11e', name: 'My own track' }, performance.now() - 300000);
+    ui.show('title');
+    return 1;
+  })()`);
+  await new Promise((r) => { setTimeout(r, 1500); });
+  check('the pilot\'s own track is counted', got.flown.length === 3 && got.flown[2].kind === 'track', JSON.stringify(got.flown[2]));
+  check('and never asked about', await page.evaluate('window.__ui.nameDialog.hidden'));
+
+  /* 6 */
   const errors = page.errors.filter((e) => !/Failed to load resource|net::ERR_/.test(e));
   check('the page threw nothing', !errors.length, errors.join(' | ').slice(0, 400));
 } finally {

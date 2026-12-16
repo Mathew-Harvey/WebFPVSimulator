@@ -79072,3 +79072,7 @@ Latency: none in flight (dialog and CSS only, on menus).
 - Not fixed here: 52 of 171 board maps and 13 of 125 board tracks have no card and no thumb, so their links show the site's card. `scripts/boardcards.js` redraws them with an admin token.
 - Latency: no change. Menu buttons and rows only; nothing in the flight loop or input path.
 - Checks on this tree: check:copylink PASS; test:edge all passed; check:flown all pass; check:rateask all pass; lint:preload 2 of 2; lint:shell has the same 12 failures as main and none new.
+
+## 2026-12-16 | PR 314 to main
+
+- Ask: the owner, 2026-12-16 08:00Z: "push to main and steam main". Web main fast forwarded to PR 314's branch; the Steam half goes through the Steam update thread's subtree pull. The link Worker still needs the owner's hand deploy.

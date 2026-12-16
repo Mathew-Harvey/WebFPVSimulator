@@ -98,12 +98,18 @@ export const PICKER_SHELVES = [
   },
 ];
 
-/* The orders a shelf can be put in. Most flown means times posted, which
- * a map has none of, so the maps shelf offers the other two. */
+/*
+ * The orders a shelf can be put in. Most flown is the hours pilots have
+ * spent in the air there, which the board counts for every map, world and
+ * track alike (its /api/popular), the owner's ask of 2026-12-16: "a filter
+ * by popularity (how many hours flight in each map)". It used to be times
+ * posted and so a tracks only order; times posted still breaks a tie, so a
+ * board that sends no hours yet orders the tracks as it always did.
+ */
 export const PICKER_ORDERS = [
   { id: 'rated', label: 'Top rated' },
+  { id: 'flown', label: 'Most flown' },
   { id: 'newest', label: 'Newest' },
-  { id: 'flown', label: 'Most flown', tracksOnly: true },
 ];
 
 function trimOrigin(origin) {
@@ -115,6 +121,22 @@ function trimOrigin(origin) {
 function pictureUrl(board, route, id, slot, utc) {
   const stamp = utc ? `?v=${encodeURIComponent(utc)}` : '';
   return `${trimOrigin(board)}/api/${route}/${encodeURIComponent(id)}/${slot}${stamp}`;
+}
+
+/* The seconds pilots have flown an item, as a whole number, 0 for none. */
+function secondsOf(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/* "3 hours flown", for a fact line. Under an hour says nothing: a map
+ * nobody has flown yet should not read as one nobody likes. */
+export function hoursWords(seconds) {
+  const h = Math.floor(secondsOf(seconds) / 3600);
+  if (!h) {
+    return '';
+  }
+  return `${h.toLocaleString('en')} hour${h === 1 ? '' : 's'} flown`;
 }
 
 function ratingOf(raw) {
@@ -130,8 +152,12 @@ function ratingOf(raw) {
  *
  *   tracks   the board's /api/tracks list, as it sends it
  *   maps     the board's /api/maps list
- *   worlds   [{ id, name, note, thumb, kind: 'world' }], the shipped worlds,
- *            each with its thumbnail's address as the host can reach it
+ *   worlds   [{ id, name, note, thumb, added, rating, flownSeconds,
+ *            lead }], the shipped worlds, each with its thumbnail's address
+ *            as the host can reach it, the day it shipped (WORLD_ADDED in
+ *            src/maps/registry.js) so Newest can place it, and `lead` for
+ *            one the host wants first whatever the order (a map in its
+ *            season)
  *   board    the board's origin, which the pictures are fetched from
  *
  * Every entry carries the item it came from as `item`, so a host's button
@@ -151,13 +177,15 @@ export function entriesFrom({
       author: '',
       note: w.note || '',
       official: true,
+      lead: Boolean(w.lead),
       rating: ratingOf(w.rating),
+      hours: secondsOf(w.flownSeconds),
       best: null,
       times: 0,
-      when: '',
+      when: w.added || '',
       thumb: w.thumb || '',
       fallback: '',
-      facts: w.facts || [],
+      facts: [...(w.facts || []), hoursWords(w.flownSeconds)].filter(Boolean),
       item: w,
     });
   }
@@ -175,6 +203,7 @@ export function entriesFrom({
       note: '',
       official: Boolean(m.official),
       rating: ratingOf(m.rating),
+      hours: secondsOf(m.flownSeconds),
       best: null,
       times: 0,
       when: m.publishedUtc || '',
@@ -185,6 +214,7 @@ export function entriesFrom({
        * don't need to know the dev tricks". */
       facts: [
         m.gaps ? `${m.gaps} gap${m.gaps === 1 ? '' : 's'}` : '',
+        hoursWords(m.flownSeconds),
       ].filter(Boolean),
       item: m,
     });
@@ -209,6 +239,7 @@ export function entriesFrom({
       note: '',
       official: Boolean(t.official),
       rating: ratingOf(t.rating),
+      hours: secondsOf(t.flownSeconds),
       best,
       times: Number(t.times) || 0,
       when: t.publishedUtc || '',
@@ -217,6 +248,7 @@ export function entriesFrom({
       facts: [
         t.gates ? `${t.gates} gate${t.gates === 1 ? '' : 's'}` : '',
         t.designer ? `Designed by ${t.designer}${t.series ? ` for ${t.series}` : ''}` : '',
+        hoursWords(t.flownSeconds),
       ].filter(Boolean),
       item: t,
     });
@@ -237,9 +269,18 @@ function byNewest(a, b) {
 /*
  * One shelf's entries, split and ordered: { official, pilots }. Official
  * first is the owner's rule, so the order chosen applies inside each half
- * and never lifts a pilot's entry over an official one. The worlds the
- * simulator ships keep the order the host gave them, at the head of the
- * official half, because they are the places a new pilot should see first.
+ * and never lifts a pilot's entry over an official one.
+ *
+ * THE WORLDS ARE SORTED WITH THE REST OF THE OFFICIAL HALF. They used to
+ * keep the host's order at its head, so Newest put the board's newest
+ * official map first and the world shipped yesterday thirtieth, and Top
+ * rated could not move them at all (they could not be rated). The owner,
+ * 2026-12-16: "ensure that tracks and maps are sorted into official and
+ * user generated, and that the most recent works". A world now carries the
+ * day it shipped, its stars and its hours like any map, and is ordered by
+ * them. Only a host's `lead` stays first (the North Pole over Christmas),
+ * and the sort is stable, so worlds nobody has rated or flown yet keep the
+ * host's order among themselves.
  */
 export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const want = String(needle || '').trim().toLowerCase();
@@ -250,16 +291,16 @@ export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const cmp = order === 'newest'
     ? (a, b) => byNewest(a, b) || byScore(a, b)
     : order === 'flown'
-      ? (a, b) => b.times - a.times || byScore(a, b)
-      : (a, b) => byScore(a, b) || byNewest(a, b);
-  const worlds = on.filter((e) => e.kind === 'world');
-  const official = on.filter((e) => e.official && e.kind !== 'world').sort(cmp);
+      ? (a, b) => (b.hours || 0) - (a.hours || 0) || b.times - a.times || byScore(a, b)
+      : (a, b) => byScore(a, b) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
+  const lead = on.filter((e) => e.official && e.lead);
+  const official = on.filter((e) => e.official && !e.lead).sort(cmp);
   /* A host's pinned entries, the simulator's own tracks in this browser,
    * lead the pilots' half in the order given: the one just built is the
    * one its builder came here to fly. */
   const pinned = on.filter((e) => !e.official && e.pin);
   const pilots = on.filter((e) => !e.official && !e.pin).sort(cmp);
-  return { official: [...worlds, ...official], pilots: [...pinned, ...pilots] };
+  return { official: [...lead, ...official], pilots: [...pinned, ...pilots] };
 }
 
 /* A lap as the board prints one: 41.38 or 1:03.40. */
@@ -602,7 +643,7 @@ function stampOf(entry) {
  *
  *   entries      from entriesFrom, and setEntries for a fresh list later
  *   shelf        which shelf opens, 'maps', 'five' or 'whoop'
- *   order        'rated', 'newest' or 'flown'
+ *   order        'rated', 'flown' or 'newest'
  *   selected     an entry's key to open on, when it is on the shelf
  *   actions      (entry) => [{ id, label, href?, primary?, disabled? }], the
  *                caption's buttons, the first primary one being Enter's
@@ -904,9 +945,6 @@ export function createPicker(host, opts = {}) {
   function paintChips() {
     chips.replaceChildren();
     for (const o of PICKER_ORDERS) {
-      if (o.tracksOnly && state.shelf === 'maps') {
-        continue;
-      }
       const b = make(doc, 'button', 'wp-chip', o.label);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(o.id === state.order));
@@ -1217,9 +1255,6 @@ export function createPicker(host, opts = {}) {
     }
     const changed = id !== state.shelf;
     state.shelf = id;
-    if (state.shelf === 'maps' && state.order === 'flown') {
-      state.order = 'rated';
-    }
     paint();
     if (changed && user && opts.onShelf) {
       opts.onShelf(id);

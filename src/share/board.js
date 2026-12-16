@@ -1110,6 +1110,66 @@ export async function publishTune({
   return { id: made.id, code: made.code, editKey: made.editKey, board };
 }
 
+/*
+ * HOW LONG PILOTS FLEW A PLACE, one post when a pilot leaves it
+ * (src/share/flown.js). The board adds the seconds to that item's total and
+ * keeps nothing else: no row per flight, no key, no name. Sent as a beacon
+ * where the browser has one, so leaving by closing the tab still counts,
+ * as text/plain so a cross origin board needs no preflight, and never
+ * awaited: a board that does not answer loses a few minutes of a count
+ * and the pilot sees nothing.
+ */
+export function postFlown(post, origin = boardOrigin()) {
+  if (!post) {
+    return false;
+  }
+  const url = `${trimOrigin(origin)}/api/flown`;
+  const body = JSON.stringify({ kind: post.kind, id: post.id, seconds: post.seconds });
+  try {
+    if (typeof navigator !== 'undefined' && navigator.sendBeacon
+      && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) {
+      return true;
+    }
+  } catch (e) {
+    /* No beacon: the fetch below. */
+  }
+  try {
+    fetch(url, {
+      method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain' },
+    }).catch(() => {});
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/*
+ * The hours and the shipped worlds' stars: GET /api/popular, one small
+ * answer for the whole board, { flown: { track, map, world }, worlds },
+ * each id to seconds and each world id to its rating. An older board
+ * answers 404, which reads as nothing flown and nothing rated.
+ */
+export async function fetchPopular(origin = boardOrigin()) {
+  try {
+    const res = await boardGet(`${trimOrigin(origin)}/api/popular`);
+    if (!res.ok) {
+      return null;
+    }
+    const body = await res.json();
+    const flown = body && body.flown && typeof body.flown === 'object' ? body.flown : {};
+    const worlds = body && body.worlds && typeof body.worlds === 'object' ? body.worlds : {};
+    const ratings = {};
+    for (const [id, r] of Object.entries(worlds)) {
+      ratings[id] = cleanRating(r);
+    }
+    return {
+      track: flown.track || {}, map: flown.map || {}, world: flown.world || {}, worlds: ratings,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 /* Give an item 1 to 5 stars, or 0 to take this browser's vote back. The
  * board answers with the new rating; the stars this browser has given are
  * remembered beside the key so a card can show them. */

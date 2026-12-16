@@ -34,7 +34,7 @@
 
 export const RATER_KEY = 'webfpv.rater.v1';
 export const MINE_KEY = 'webfpv.mine.v1';
-export const RATING_KINDS = ['track', 'map', 'setup'];
+export const RATING_KINDS = ['track', 'map', 'world', 'setup'];
 
 /* Held for the life of the page when storage is blocked, so a pilot in a
  * private window still gets one voter per page rather than a new one for

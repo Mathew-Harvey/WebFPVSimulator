@@ -79056,3 +79056,9 @@ Latency: none in flight. The clock is a subtraction at a screen change; the post
 - Board: a shipped world had no way to be rated on the board's page (no sheet); its caption now has Rate it, a small dialog with the board's own stars (board branch).
 - Not changed, noted: the order chip a pilot picked is kept for the visit, so Maps and Tracks opens on Newest if Newest was last pressed (as before this branch).
 Latency: none in flight (dialog and CSS only, on menus).
+
+## 2026-12-16 | Update 1.1.0 | Ratings, Most flown and Newest (PR 313) to main
+
+- Ask: the owner, 2026-12-16 07:33Z, on the card "Put the new map order and ratings into 1.1.0 as well?": "Yes, add them to 1.1.0"; then 07:35Z in the ratings thread: "push to main and steam main". Board PR 94 went first (board main fbdad57, live: /api/popular answers 200). PR 313's branch at 96c8c62 merged onto main 3a3f74e (f530167), PROGRESS.md kept both sides.
+- Latency: no change to the flight loop or the input path. The flown clock runs in ui.show(), on menu changes only; the picker sorts when it opens. The rate ask and the hours posts are web only (STEAM_EDITION guarded).
+- Checks on this tree: check:flown all pass; check:rateask all pass; lint:boot 10 of 10; check:career 196 of 196; check:squad all pass.

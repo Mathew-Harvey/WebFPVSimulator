@@ -244,9 +244,25 @@ export function ratesAreSupersededStock(r) {
  * Configurator's 0.50, thr_expo 0 is no bend. The curve itself is
  * fc/rc.c's rcLookupThrottle over the table generateThrottleCurve builds,
  * nothing is transcribed here.
+ *
+ * WHY THE MID STOPS AT 0.99, one short of Betaflight's own CLI range.
+ * The table is built in initRcProcessing (fc/rc.c, 4.5.1), which divides
+ * each point of the curve above the mid by the square of (100 - thr_mid),
+ * and at thr_mid 100 its twelfth point is above a mid with no room over
+ * it: a divide by zero. A flight controller's ARM core gives 0 for that
+ * and carries on, so the firmware has never minded. In WebAssembly an integer divide by zero traps, and
+ * the trap came out of sim_init as a throw on every boot after the value
+ * was stored: bug-4bcca4f8, "WebFPV failed to start: divide by zero",
+ * fixed by private browsing, which had no stored profile. normaliseRates
+ * clamps a stored 100 to 99 here, and ratesDiff writes only normalised
+ * numbers, so 100 cannot reach the module from the menu. The curve at 99
+ * is the curve at 100 (with the hardware's 0 for the twelfth point, which
+ * full stick weights by nothing) at no expo, meets it at both ends at any
+ * expo, and is never more than 9 thousandths of the travel from it.
+ * scripts/rates-range-check.js flies every end of every field here.
  */
 export const THROTTLE_CURVE_FIELDS = Object.freeze({
-  thrMid: field('Throttle mid', 0, 100, 0.01, 2, '',
+  thrMid: field('Throttle mid', 0, 99, 0.01, 2, '',
     'Where the curve pivots. 0.50 is the factory middle; pilots who hover low often bring it down toward their hover stick so the expo softens the right part of the travel.'),
   thrExpo: field('Throttle expo', 0, 100, 0.01, 2, '',
     'Flattens the throttle around the mid point and steepens the ends, exactly Betaflight\'s thr_expo. 0 is the factory straight line.'),

@@ -67,36 +67,70 @@ export const PAIR_MIN_GAP = 0.4;
 const CROWN_ALLOW = 1.0;
 
 /*
- * The trunks of a map, from its colliders: [{ x, z, r, y0, y1 }], world
- * metres. Empty for no colliders or a map with no trees.
+ * The solids of a set of colliders as arrays, from whichever copy it
+ * holds, or null.
+ *
+ * WHY TWO COPIES. Colliders.build() (src/game/collide.js) freezes the
+ * construction arrays into typed ones (fax ... fr, fkind) and then sets
+ * the construction arrays to null, all but kind, because they are the
+ * larger copy. The shell builds its colliders before a flight, always
+ * (src/maps/built/index.js, src/render/scene.js), so the shell's are the
+ * frozen copy. This read only the construction arrays, and its guard
+ * looked at kind, the one the build keeps, so on the shell's colliders it
+ * found the first tree and threw reading bx: bug-07b9a572, Tree Line's
+ * second objective on Bardwell, "Cannot read properties of null (reading
+ * '1049')", and the screen froze. The career test had built its
+ * colliders and never called build().
+ */
+function solidsOf(col) {
+  if (!col) {
+    return null;
+  }
+  const built = col.built === true;
+  const s = built
+    ? { kind: col.fkind, ax: col.fax, ay: col.fay, az: col.faz, bx: col.fbx, by: col.fby, bz: col.fbz, r: col.fr }
+    : { kind: col.kind, ax: col.ax, ay: col.ay, az: col.az, bx: col.bx, by: col.by, bz: col.bz, r: col.r };
+  for (const k in s) {
+    if (!s[k] || typeof s[k].length !== 'number') {
+      return null;
+    }
+  }
+  s.n = built && Number.isInteger(col.count) ? col.count : s.kind.length;
+  return s;
+}
+
+/*
+ * The trunks of a map, from its colliders, built or not: [{ x, z, r, y0,
+ * y1 }], world metres. Empty for no colliders or a map with no trees.
  */
 export function trunksOf(col) {
   const out = [];
-  if (!col || !Array.isArray(col.kind)) {
+  const s = solidsOf(col);
+  if (!s) {
     return out;
   }
-  for (let i = 0; i < col.kind.length; i += 1) {
-    if (col.kind[i] !== TREE_KIND) {
+  for (let i = 0; i < s.n; i += 1) {
+    if (s.kind[i] !== TREE_KIND) {
       continue;
     }
-    const dx = col.bx[i] - col.ax[i];
-    const dy = col.by[i] - col.ay[i];
-    const dz = col.bz[i] - col.az[i];
+    const dx = s.bx[i] - s.ax[i];
+    const dy = s.by[i] - s.ay[i];
+    const dz = s.bz[i] - s.az[i];
     const h = Math.abs(dy);
     if (h < TRUNK_MIN_H || Math.sqrt(dx * dx + dz * dz) > TRUNK_LEAN * h) {
       continue;
     }
-    const x = (col.ax[i] + col.bx[i]) / 2;
-    const z = (col.az[i] + col.bz[i]) / 2;
-    const y0 = Math.min(col.ay[i], col.by[i]) - col.r[i];
-    const y1 = Math.max(col.ay[i], col.by[i]);
+    const x = (s.ax[i] + s.bx[i]) / 2;
+    const z = (s.az[i] + s.bz[i]) / 2;
+    const y0 = Math.min(s.ay[i], s.by[i]) - s.r[i];
+    const y1 = Math.max(s.ay[i], s.by[i]);
     const same = out.find((t) => Math.abs(t.x - x) < SAME_TRUNK && Math.abs(t.z - z) < SAME_TRUNK);
     if (same) {
       same.y0 = Math.min(same.y0, y0);
       same.y1 = Math.max(same.y1, y1);
-      same.r = Math.max(same.r, col.r[i]);
+      same.r = Math.max(same.r, s.r[i]);
     } else {
-      out.push({ x, z, r: col.r[i], y0, y1 });
+      out.push({ x, z, r: s.r[i], y0, y1 });
     }
   }
   return out;

@@ -186,3 +186,55 @@ test('Tree Line on Bardwell: the map\'s own trees, about six times the pairs, an
   run.frame(frame(0, v(mx + (2 * nx) / len, y, mz + (2 * nz) / len), v(mx - (2 * nx) / len, y, mz - (2 * nz) / len)));
   assert.equal(run.status().current.state.n, 1);
 });
+
+/* bug-07b9a572. The shell builds its colliders before a flight
+ * (src/maps/built/index.js and src/render/scene.js call build()), and the
+ * build frees the construction arrays all but kind. trunksOf read them, so
+ * on the shell's colliders Tree Line's second objective threw on its first
+ * frame, "Cannot read properties of null (reading '1049')", and froze the
+ * screen. Every test above reads colliders nobody built. */
+test('trees: built colliders, the shell\'s, give the trunks unbuilt ones do', () => {
+  const loose = trunksOf(grove(6));
+  const built = grove(6).build();
+  assert.equal(built.bx, null, 'the build frees the construction arrays (if it stops, this test still holds)');
+  const frozen = trunksOf(built);
+  assert.equal(frozen.length, loose.length);
+  frozen.forEach((t, i) => {
+    for (const k of ['x', 'z', 'r', 'y0', 'y1']) {
+      assert.ok(Math.abs(t[k] - loose[i][k]) < 1e-5, `trunk ${i} ${k}: ${t[k]} built, ${loose[i][k]} unbuilt`);
+    }
+  });
+  assert.equal(treePairs(frozen, 8).length, PAIR_STRIDE);
+});
+
+test('Tree Line on Bardwell, built as the shell builds it: no throw, the same pairs, and one flown between counts', () => {
+  const { doc } = normalize(bardwellDocument());
+  const { placed } = seatDocument(doc);
+  placeSolids(bardwellLayout().parts, 0, 0, 0, 0, 'quarter', placed.solids, placed.stats);
+  const loose = new Colliders();
+  addSolids(loose, placed.solids);
+  const col = new Colliders();
+  addSolids(col, placed.solids);
+  col.build();
+  const lesson = lessonById('px-3').objectives[1];
+  const want = treePairs(trunksOf(loose), lesson.gap).length / PAIR_STRIDE;
+  /* The controller's own read (src/career/controller.js newRun): the
+   * shell's colliders, through trunksOf, when the objective first asks. */
+  const run = createRun({ ...lessonById('px-3'), objectives: [lesson] }, {
+    W: 160, D: 160, treePairs: (gap) => treePairs(trunksOf(col), gap),
+  });
+  const pairs = treePairs(trunksOf(col), lesson.gap);
+  assert.equal(pairs.length / PAIR_STRIDE, want, 'the built colliders hold the same pairs');
+  assert.ok(want >= 350, `${want} pairs`);
+  const i = 0;
+  const mx = (pairs[i] + pairs[i + 3]) / 2;
+  const mz = (pairs[i + 1] + pairs[i + 4]) / 2;
+  const nx = -(pairs[i + 4] - pairs[i + 1]);
+  const nz = pairs[i + 3] - pairs[i];
+  const len = Math.hypot(nx, nz);
+  const y = pairs[i + 6] + 1.5;
+  assert.doesNotThrow(() => {
+    run.frame(frame(0, v(mx + (2 * nx) / len, y, mz + (2 * nz) / len), v(mx - (2 * nx) / len, y, mz - (2 * nz) / len)));
+  });
+  assert.equal(run.status().current.state.n, 1);
+});

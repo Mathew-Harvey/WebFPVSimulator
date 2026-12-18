@@ -105,7 +105,10 @@ export function stickPlatform(env = {}) {
     return 'mac';
   }
   if (/linux/i.test(p) || /Linux/.test(ua)) {
-    return env.coarse ? 'android' : 'linux';
+    /* The Steam game's shell is Electron, on a Linux PC or a Steam Deck,
+     * and never a phone whatever its pointer: androidChromeUa in
+     * src/input/input.js says the same. */
+    return env.coarse && !/Electron\//.test(ua) ? 'android' : 'linux';
   }
   return 'other';
 }

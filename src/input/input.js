@@ -734,10 +734,38 @@ function firefoxRadioGuessMap() {
  * token, OculusBrowser: bug-31e24347 and bug-aceaa2c9 brought radios from a
  * Quest 3 in the four axis shape above. The same test as stickPlatform's
  * ANDROID_BROWSER in src/ui/stickhelp.js, copied rather than imported.
+ *
+ * A PHONE ASKING FOR THE DESKTOP SITE says "X11; Linux x86_64" with a Client
+ * Hints platform of Linux, and Chrome on an Android tablet asks for it by
+ * default. Its radio still arrives in Android's layout, because the browser
+ * underneath is still Chrome on Android, but the two strings above no longer
+ * say so. bug-f61dccac, an OpenTX TX15 on an Adreno 640 phone, "I can't
+ * control my throttle": eight axes, flown on the AETR guess, so the throttle
+ * was read from axis 2, the rudder stick, and the throttle stick on axis 4
+ * moved nothing. Stick help has known that phone since September by its
+ * coarse primary pointer (stickPlatform in src/ui/stickhelp.js: a Linux
+ * laptop with a touch screen still points with its touchpad, a phone points
+ * with a finger), and this test now asks the same question, so the guess
+ * and the advice agree on what is Android again. `coarse` is that pointer.
+ * The Steam game's own shell is Electron and is never a phone, a Steam Deck
+ * included, so a string naming Electron keeps the AETR guess whatever the
+ * pointer, and Stick help says Linux there for the same reason.
  */
-export function androidChromeUa(ua, platform = '') {
+export function androidChromeUa(ua, platform = '', coarse = false) {
   const s = String(ua || '');
-  return (/Android|OculusBrowser\//.test(s) || /android/i.test(String(platform || ''))) && !/Firefox\//.test(s);
+  const p = String(platform || '');
+  if (/Firefox\//.test(s)) {
+    return false;
+  }
+  if (/Android|OculusBrowser\//.test(s) || /android/i.test(p)) {
+    return true;
+  }
+  /* stickPlatform's order: anything that names another system is that
+   * system, and only a Linux left over is a phone by its pointer. */
+  if (/windows|chrome ?os|mac/i.test(p) || /iPhone|iPad|iPod|Macintosh|Mac OS X|Windows|CrOS/.test(s)) {
+    return false;
+  }
+  return Boolean(coarse) && (/linux/i.test(p) || /Linux/.test(s)) && !/Electron\//.test(s);
 }
 
 function androidChromeHost() {
@@ -745,7 +773,13 @@ function androidChromeHost() {
   if (!nav) {
     return false;
   }
-  return androidChromeUa(nav.userAgent, nav.userAgentData && nav.userAgentData.platform);
+  let coarse = false;
+  try {
+    coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  } catch (e) {
+    coarse = false;
+  }
+  return androidChromeUa(nav.userAgent, nav.userAgentData && nav.userAgentData.platform, coarse);
 }
 
 function androidExtraAxesPad(gp) {

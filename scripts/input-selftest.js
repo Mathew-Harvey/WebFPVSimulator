@@ -2353,6 +2353,65 @@ section('Chrome on Android with the extra axes mapping: yaw on axis 2, throttle 
     check('a calibrated map on a phone is the pilot\'s', rep.map === 'calibrated' && rep.axes.yaw === 5,
       JSON.stringify(rep));
   }
+  /*
+   * bug-f61dccac, "I can't control my throttle": an OpenTX TX15 on an Adreno
+   * 640 phone whose Chrome had asked for the desktop site, so its string said
+   * "X11; Linux x86_64" and its Client Hints platform Linux. Eight axes, no
+   * mapping, flown on the AETR guess: the ticket's throttle travelled 0.39 to
+   * 0.56, which is axis 2, the rudder stick in Android's layout, and axis 4,
+   * the throttle stick, swept end to end and was read by nothing. The
+   * browser is built here as the page reads it, through the constructor,
+   * with a finger for a primary pointer, the same tell Stick help reads.
+   */
+  const ticketUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36';
+  const steamUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) WebFPV/1.1.0 Chrome/138.0.7204.251 Electron/44.7.2 Safari/537.36';
+  const asBrowser = (ua, coarse, fn) => {
+    const nav = globalThis.navigator;
+    const had = Object.prototype.hasOwnProperty.call(globalThis, 'matchMedia');
+    const oldMatch = globalThis.matchMedia;
+    Object.defineProperty(nav, 'userAgent', { configurable: true, value: ua });
+    Object.defineProperty(nav, 'userAgentData', { configurable: true, value: { platform: 'Linux', mobile: false } });
+    globalThis.matchMedia = (q) => ({ matches: coarse && /\(pointer:\s*coarse\)/.test(q), media: q });
+    try {
+      return fn();
+    } finally {
+      delete nav.userAgent;
+      delete nav.userAgentData;
+      if (had) {
+        globalThis.matchMedia = oldMatch;
+      } else {
+        delete globalThis.matchMedia;
+      }
+    }
+  };
+  const ticketPad = () => makePad([0, 0, 0, 0, -1, 0, 0, 0], 17, 'OpenTX TX15 Joystick (Vendor: 1209 Product: 4f54)');
+  {
+    const rig = asBrowser(ticketUa, true, () => new Rig(ticketPad()));
+    const im = rig.im;
+    rig.step();
+    const rep = im.mapReport();
+    check('bug-f61dccac: a phone asking for the desktop site, a finger for a pointer, is Chrome on Android to the guess',
+      im.androidChrome === true && rep.guess === 'android' && rep.axes.throttle === 4 && rep.axes.yaw === 2,
+      JSON.stringify({ androidChrome: im.androidChrome, guess: rep.guess, axes: rep.axes }));
+    rig.ax(4, 1); rig.step();
+    check('bug-f61dccac: its throttle stick, axis 4, flies the throttle', near(im.channels.throttle, 1),
+      JSON.stringify(im.channels));
+    rig.ax(4, -1); rig.ax(2, 0.13); rig.step();
+    check('bug-f61dccac: its rudder stick, axis 2, is yaw and moves no throttle',
+      im.channels.throttle === 0 && im.channels.yaw > 0, JSON.stringify(im.channels));
+  }
+  {
+    const rig = asBrowser(ticketUa, false, () => new Rig(ticketPad()));
+    rig.step();
+    check('the same string pointing with a touchpad is a Linux desktop and keeps the AETR guess',
+      rig.im.androidChrome === false && rig.im.mapReport().guess === 'aetr', JSON.stringify(rig.im.mapReport()));
+  }
+  {
+    const rig = asBrowser(steamUa, true, () => new Rig(ticketPad()));
+    rig.step();
+    check('the Steam game\'s own shell on Linux, a Steam Deck\'s touch screen included, is never a phone',
+      rig.im.androidChrome === false && rig.im.mapReport().guess === 'aetr', JSON.stringify(rig.im.mapReport()));
+  }
 }
 
 section('a standard gamepad that rests like a radio');
@@ -2455,6 +2514,34 @@ section('stick help: which machine, and what the screen says');
     && [questUa, phoneUa, desktopLinux, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36']
       .every((ua) => androidChromeUa(ua, 'Linux') === (stickPlatform({ userAgent: ua, uaPlatform: 'Linux' }) === 'android'))
     && androidChromeUa('Mozilla/5.0 (Android 14; Mobile; rv:156.0) Gecko/156.0 Firefox/156.0') === false);
+  {
+    /* And with the pointer, which is where they had parted: Stick help called
+     * a Linux string with a finger for a pointer Android, and the guess did
+     * not, so bug-f61dccac's phone was shown Android's advice and flown on a
+     * desktop's layout. Every string, with and without a coarse pointer, and
+     * with the Client Hints platform each would really send. */
+    const steamLinux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) WebFPV/1.1.0 Chrome/138.0.7204.251 Electron/44.7.2 Safari/537.36';
+    const cases = [
+      [questUa, 'Linux'], [phoneUa, 'Android'], [desktopLinux, 'Linux'], [desktopLinux, ''], [steamLinux, 'Linux'],
+      ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36', 'Windows'],
+      ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36', 'Chrome OS'],
+      ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36', 'macOS'],
+    ];
+    const parted = [];
+    for (const [ua, p] of cases) {
+      for (const coarse of [false, true]) {
+        const guess = androidChromeUa(ua, p, coarse);
+        const advice = stickPlatform({ userAgent: ua, uaPlatform: p, maxTouchPoints: coarse ? 5 : 0, coarse }) === 'android';
+        if (guess !== advice) {
+          parted.push(`${ua.slice(13, 40)} ${p} coarse ${coarse}: guess ${guess}, advice ${advice}`);
+        }
+      }
+    }
+    check('bug-f61dccac: the guess and the advice agree on what is Android with the pointer too',
+      parted.length === 0 && androidChromeUa(desktopLinux, 'Linux', true) === true
+      && androidChromeUa(desktopLinux, 'Linux', false) === false && androidChromeUa(steamLinux, 'Linux', true) === false,
+      parted.join('; '));
+  }
   {
     const quest = platformHelp(stickPlatform({ userAgent: questUa, uaPlatform: 'Linux' }), stickBrowser(questUa),
       { fourAxes: true, axisCount: 4 });

@@ -79199,3 +79199,48 @@ Latency: none in flight (dialog and CSS only, on menus).
 - The other way round: a Linux machine that is not a phone and points with a finger only (a touch tablet with no mouse) now gets the Android guess for an uncalibrated radio of five or more axes. Its checks still tell it to calibrate if the radio is wired otherwise. The Steam game's Electron shell is excluded by name.
 - Per channel assignment boxes in the calibration wizard (bug-2c6ae098) are a feature request, not built.
 - No verification scale was picked by the owner for this turn. Not flown by a person, and not tried on a real phone in desktop mode.
+
+## 2026-12-19 | bugs | Scheduled bug board run: twenty nine tickets, no defect reproduced; a phone flown with a radio gets the desktop's flight display (for the owner)
+
+- Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`). Branch `claude/awesome-ramanujan-59v1ba`, at origin/main (23803d9) after `git fetch origin main`; the branch and main were the same commit and the merge base was found.
+- Open at 2026-12-19 00:10Z: 29, filed 2026-12-18 01:18Z to 2026-12-19 00:03Z: 13 `tune`, 10 `feel`, 2 `wrong`, 1 `blocking`, 1 `other`, 2 `report`. None in progress. Every report is module 7a2760f2bbe21aea, main's `dist/sim.wasm`; all but two on the deploy `tq7tu4`. Production served main 23803d9 byte for byte (index.html, src/ui/ui.js, src/main.js, src/ui/stickhelp.js; page Last-Modified 2026-12-18 00:39:40Z). No context carries a fault, a page error or a lost GL context.
+
+### bug-11108207, "Status bar and timer": seen as described, a layout question, not changed
+
+- The report, an ExpressLRS Joystick (calibrated, 49 s flown, a radio the source) on an Adreno 830 phone held sideways in Chrome 159, 855 by 310 CSS px, the whoop free flying Midori Gakuen at Weight 140: "Move it from the center of the screen and make it smaller".
+- Seen on main 23803d9 in headless Chromium against the served tree (scratch, not committed): 855 by 310, touch emulated so `(pointer: coarse)` matches, a fake 7 axis ExpressLRS pad, the whoop on the school by `?map=school&craft=whoop65&fly=1`. The source reads "a radio whose stick order is a guess" and `touch-fly-on` is off, so the OSD is the desk's: the clock at 46 px, its block from 18 to 86 px (22 per cent of the height); the right corner from 191 to 290 px and the stick overlay's block, gimbals and Weight slider, from 166 to 292 px, both into the centre third (103 to 207 px). On the touch sticks at the same size the phone OSD is up: a 28 px clock, both corners one line along the top, and no OSD text in the centre third (text boxes read from the DOM; the thumb plates are the touch overlay's).
+- Why. THE PHONE OSD in index.html (Polish item 14, 2026-09-27) keeps the middle of a phone's picture clear, and every rule of it is keyed to `.touch-fly-on`, which main.js sets while the thumb sticks fly. A phone flown with a radio has no thumb sticks, so it falls through to the desk layout, sized for a desk. The stick overlay was drawn for the keyboard alone when the phone OSD was written; since 2026-10-06 it is drawn for a radio and a gamepad too, on the owner's word, and nothing sized it for a short window. lint:devices' phone OSD section asserts the centre third on the thumb sticks only, so no check sees the radio case.
+- Not changed, because it is the shape of the flight display for every phone and tablet radio pilot, not a defect with a fault, and the run cannot show it safe: the obvious change (the phone OSD on a coarse pointer whatever the source, the overlay smaller or off on a short window) also reaches a Steam Deck if its pointer reads coarse, which this run cannot measure. Settings, Pilot, Stick overlay, Off takes the boxes away today; the clock has no setting.
+
+### bug-38fa3e99, "BETAFPV controller not detected on ChromeOSflex": read, not reproduced
+
+- Chrome 161 on ChromeOS Flex (Intel Xe), on Stick help: "my OS detect the controller .. but the game not". The context's pad list is empty with the Gamepad API present (`api` true, `listed` 0), so the browser handed the page no device at all and nothing in the page can see one. No ChromeOS machine here. Stick help detects the platform (`stickPlatform` says 'chromeos') and gives the generic "If no bar moves" lines, because there is no ChromeOS specific advice to give that anybody has confirmed.
+
+### bug-a3bad830, "Dji remot controller 3 is not connected": read, not reproduced
+
+- Chrome 157 on an Android 10 phone (Adreno 642L), on Stick help, no text beyond the title. The pad list is empty with the API present, as above. A DJI Controller 3 has been listed by Chrome on a Pixel 9 (bug-2a9d8037, four axes), so the device can arrive on Android; this phone did not show it to the browser.
+
+### bug-17766a9b, "russian language": not a software defect
+
+- A message objecting to the game being offered in Russian. Passed to the owner as written; nothing to change in code.
+
+### Read, not fixed
+
+- The room report, sent twice (bug-00f71d20 and bug-72aebd3d, the same text 7 minutes apart): a listed freestyle room on Ekimae, preset chat only, a pilot reported for "words"; the 20 lines carried are preset lines. Left to the admin view, as before.
+- The feel notes, no fault in any context: bug-f4d86fc6, bug-a8cc38bc, bug-7d029f46, bug-7f7a635f, bug-39d425f2, bug-c38212e9, bug-3d115d48 ("the pitch going up seems slower than going down", the Realistic five inch at Weight 140; read as the weight, 1.4 g helping a dive and holding a climb back, not measured), bug-55e2724b, bug-998cd43c, bug-bd91a1a0.
+- The thirteen tunes, kept: bug-46bd85be, bug-be414903, bug-b409a7ac, bug-b43bae43, bug-e457d3eb, bug-1686d169, bug-2f1f51e2, bug-b402b2f6, bug-77044148, bug-1cacbc93, bug-f7159052, bug-72691a60, bug-234ff8a2.
+- Not reproduced, so the Steam game was not checked: the rule of 2026-12-03 covers bugs a run reproduces.
+
+### Checks this turn
+
+- No code changed, so no check was run on a change and none is offered as evidence for one. What was run: the scratch headless Chromium capture above, on main 23803d9, twice (touch sticks, then the fake radio), no page error but the stats beacon to the absent board; and the byte comparison of four served files against main.
+- Not run: `npm run verify`, `node scripts/shots.js` and the targeted lints, because nothing in the tree changed. Not flown by a person.
+
+### Not on main
+
+- Nothing was fixed, so nothing goes to main by the rule of 2026-11-10. This entry is on `claude/awesome-ramanujan-59v1ba` for the owner to take with the next merge, as the 2026-11-28 and 2026-12-06 runs' were.
+
+### For the owner
+
+- A phone flown with a radio gets the desk's flight display (bug-11108207). Should the phone OSD (the 28 px clock, the corners along the top, the middle third clear) apply on a phone whatever the stick source, and should the stick overlay be smaller or off by default on a window under 560 px tall? Either changes what every phone and tablet radio pilot sees, so it waits for your word; with it, the change is a class beside `touch-fly-on` and a radio case in lint:devices' phone OSD section, and the Steam Deck's pointer wants measuring first.
+- bug-17766a9b objects to the Russian translation. Yours to answer or not.

@@ -12496,6 +12496,28 @@ export async function boot({ loading, bootStart, mapId }) {
    * `let` here would be in its temporal dead zone for every line of boot
    * above this one and reset() is reachable from several of them.
    */
+  /* A cursor sitting over the FPV view for a whole run is in the way, on the
+   * web and on Steam alike. It goes while the pilot is flying and comes back
+   * on any menu or pause, and for 1.5 s after the mouse moves so a pilot
+   * reaching for it can find it. Sticks never read the mouse, so this adds
+   * nothing to the input path; the class is written only when it changes. */
+  const CURSOR_IDLE_MS = 1500;
+  let lastMouseMoveMs = -Infinity;
+  let cursorHidden = false;
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') {
+      lastMouseMoveMs = performance.now();
+    }
+  }, { passive: true });
+  function syncFlightCursor(now) {
+    const t = typeof now === 'number' ? now : performance.now();
+    const want = mode === 'flight' && ui.screen === 'flight' && !ovOn && t - lastMouseMoveMs > CURSOR_IDLE_MS;
+    if (want !== cursorHidden) {
+      cursorHidden = want;
+      document.documentElement.classList.toggle('fpv-nocursor', want);
+    }
+  }
+
   function frame(nowWall) {
     /* The timer takes over here the moment the mode says so: see THE LOOP
      * SWAPS LIVE below. */
@@ -15036,6 +15058,7 @@ export async function boot({ loading, bootStart, mapId }) {
       };
       ui.paintFcAttitude();
     }
+    syncFlightCursor(nowWall);
     if (touch) {
       /* Nor while a stick key has taken the sticks from the thumbs: the
        * plates go away and the ghost gimbals come, exactly as on a desktop,

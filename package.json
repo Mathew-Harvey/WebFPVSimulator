@@ -211,6 +211,7 @@
     "lint:propwash": "node scripts/propwash-check.js",
     "lint:3d": "node scripts/threed-check.js",
     "lint:reset": "node scripts/reset-check.js",
+    "lint:cursor": "node scripts/cursor-check.js",
     "lint:responsive": "node scripts/responsive-check.js",
     "lint:scale": "node scripts/scale-check.js",
     "lint:board": "node scripts/board-check.js",

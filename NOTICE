@@ -95,14 +95,14 @@ governs the font software, not images made with it.
 
 ## The yard track's floor marks
 
-    Files       assets/yardtrack/damagd.webp, assets/yardtrack/circles.webp,
+    Files       assets/yardtrack/webleedfpv.webp, assets/yardtrack/ayekay.webp,
                 assets/yardtrack/racegow6.webp
-    Licence     NOT GPLv3. Damagd's logo, the (CircleS) mark and the RaceGOW6 logo are their
+    Licence     NOT GPLv3. weBLEEDfpv's logo, the AyyyKayyy mark and the RaceGOW6 logo are their
                 owners' marks.
 
-The pictures painted on the floor of RaceGOW6 Track 6 where it stands in
+The pictures painted on the floor of RaceGOW6 Track 7 where it stands in
 the house maps' yards (src/maps/yardtrack/). They are the ground logos the
-track's author published with it on the board (trk-7467ede5), decoded from
+track's author published with it on the board (trk-6f6fbfdb), decoded from
 that document and saved as WebP, unchanged but for the format, and are here to
 paint that track as published and for nothing else.
 

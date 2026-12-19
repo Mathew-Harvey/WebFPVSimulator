@@ -1,7 +1,8 @@
 /*
  * yardtrack.js: a RaceGOW track standing in a house map's yard, timed. The
  * owner's ask of 2026-10-24: the board's RaceGOW6 track (./course.js, Track 3
- * then, Track 4 from 2026-11-07, Track 5 from 2026-11-21, Track 6 from 2026-12-05)
+ * then, Track 4 from 2026-11-07, Track 5 from 2026-11-21, Track 6 from 2026-12-05, Track 7 from
+ * 2026-12-19)
  * "functional (with timer callout and gates etc) placed in heads front yard,
  * in nicks back yard and in josh bardwells yard near the wood chopping shed
  * out the back ... with logos on the floor of sponsors, i should be able to
@@ -487,8 +488,8 @@ export { leftTrack, inAskZone } from '../../game/yardrace.js';
 
 /*
  * THE TRACK'S OWN FLOOR LOGOS, the three its author published with it on the
- * board: Damagd's, the (CircleS) mark and RaceGOW6, one to a ground logo
- * piece. The pictures are the board's own, saved as WebP
+ * board: weBLEEDfpv's, the AyyyKayyy mark and RaceGOW6, one to a ground
+ * logo piece. The pictures are the board's own, saved as WebP
  * (assets/yardtrack/, NOTICE), fetched only by the three maps that stand
  * the track.
  *
@@ -499,13 +500,13 @@ export { leftTrack, inAskZone } from '../../game/yardrace.js';
  */
 export const FLOOR_MARKS = [
   {
-    key: 'damagd', url: new URL('../../../assets/yardtrack/damagd.webp', import.meta.url).href, aspect: 597 / 137,
+    key: 'webleedfpv', url: new URL('../../../assets/yardtrack/webleedfpv.webp', import.meta.url).href, aspect: 400 / 169,
   },
   {
-    key: 'circles', url: new URL('../../../assets/yardtrack/circles.webp', import.meta.url).href, aspect: 255 / 256,
+    key: 'ayekay', url: new URL('../../../assets/yardtrack/ayekay.webp', import.meta.url).href, aspect: 353 / 256,
   },
   {
-    key: 'racegow6', url: new URL('../../../assets/yardtrack/racegow6.webp', import.meta.url).href, aspect: 287 / 180,
+    key: 'racegow6', url: new URL('../../../assets/yardtrack/racegow6.webp', import.meta.url).href, aspect: 204 / 128,
   },
 ];
 

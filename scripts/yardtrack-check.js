@@ -1,6 +1,6 @@
 /*
  * yardtrack-check.js: the yard track (src/maps/yardtrack/), RaceGOW6 Track
- * 6 in Heads' front yard, Nick Burns' back yard and out the back of Joshua
+ * 7 in Heads' front yard, Nick Burns' back yard and out the back of Joshua
  * Bardwell's, proved in plain Node to stand clear of each place and to time
  * a lap the way the shell times it (src/game/yardrace.js).
  *
@@ -11,7 +11,7 @@
  *                through the race: every station in order, three laps
  *   3. leave     flying out of reach resets the race; a disarmed race (a
  *                five inch at Bardwell's) scores nothing
- *   4. floor     Damagd's, the (CircleS) mark and RaceGOW6 inside the board's ground
+ *   4. floor     weBLEEDfpv's, the AyyyKayyy mark and RaceGOW6 inside the board's ground
  *                logo pieces, apart, flat on the grass, at their own shape
  *   5. zone      Bardwell's landing zone holds the track and not the
  *                map's own start

@@ -79240,6 +79240,10 @@ Latency: none in flight (dialog and CSS only, on menus).
 
 - Nothing was fixed, so nothing goes to main by the rule of 2026-11-10. This entry is on `claude/awesome-ramanujan-59v1ba` for the owner to take with the next merge, as the 2026-11-28 and 2026-12-06 runs' were.
 
+### The board closed, by the standing rule of 2026-11-07
+
+- Read again before closing (00:21:22Z): 29 open, the 29 above, none filed since the triage began; 0 in progress. Closed with the run's token through `POST /board/api/bugs/:id`, status and resolution, 00:21:41Z to 00:21:52Z: 29 updates, 29 answered 200, all `wontfix`, because nothing was fixed. bug-11108207 says what was seen, that the layout is with the owner, and Settings, Pilot, Stick overlay, Off for the boxes now; bug-38fa3e99 and bug-a3bad830 say the browser handed the page no controller at all, and to move a stick with the tab in front; bug-17766a9b not a software defect, passed to the owner; the room report left to the admin view; the feel notes and tunes kept, no code defect. Afterwards the board lists 0 open and 0 in progress (00:21:56Z).
+
 ### For the owner
 
 - A phone flown with a radio gets the desk's flight display (bug-11108207). Should the phone OSD (the 28 px clock, the corners along the top, the middle third clear) apply on a phone whatever the stick source, and should the stick overlay be smaller or off by default on a window under 560 px tall? Either changes what every phone and tablet radio pilot sees, so it waits for your word; with it, the change is a class beside `touch-fly-on` and a radio case in lint:devices' phone OSD section, and the Steam Deck's pointer wants measuring first.

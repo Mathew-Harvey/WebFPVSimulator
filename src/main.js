@@ -136,7 +136,7 @@ import {
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
 import { recordMyLap, trackTimesKey } from './share/mytimes.js';
-import { clubsRacing, postClubLap } from './share/clubs.js';
+import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
@@ -5556,6 +5556,20 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
 
+  /* Why a lap stays off a club's board (src/share/clubs.js), read from the
+   * setup flying. Realistic physics is left out on purpose: offStock counts
+   * it as Tuned whenever it differs from the quad's default, so a whoop
+   * flown with it on was tagged Tuned and every lap was kept off the club
+   * (Mat, 2026-12-19). */
+  function clubLapWhy() {
+    return clubLapRefusal({
+      arcade: runStyle === 'arcade',
+      tune: offBoardTune(runAirGrip, runMotorKv, runAirframe) || !runWash,
+      weight: runWeight !== WEIGHT_STOCK,
+      is3d: run3d,
+    });
+  }
+
   /*
    * A lap was counted on this frame: file it in the pilot's own times, in
    * an idle turn after the frame, never inside it. The setup words go with
@@ -5575,6 +5589,7 @@ export async function boot({ loading, bootStart, mapId }) {
     ];
     const cls = view ? (view.trackClass ?? 'full') : 'full';
     const raced = race;
+    const clubWhy = clubLapWhy();
     idleTurn().then(() => {
       /* The three in a row, read here rather than on the lap's frame. */
       const threeMs = raced && raced.bestThreeMs ? raced.bestThreeMs() : null;
@@ -5589,18 +5604,27 @@ export async function boot({ loading, bootStart, mapId }) {
       /* A club the pilot joined races this board track: the lap goes to it
        * too, from this idle turn. A lap flown on Arcade, a tune, a changed
        * weight or in 3D stays off a club's board, so a club compares like
-       * with like; Realistic physics is the club's own call and goes. */
+       * with like; Realistic physics is the club's own call and goes
+       * (clubLapWhy, read from the setup and not the Tuned tag). A lap kept
+       * off, or one a club refused, is said on the club's page. */
       const shareId = key.startsWith('share:') ? key.slice('share:'.length) : '';
-      const stock = tags.every((t) => t === 'Realistic physics');
-      if (shareId && stock && clubsRacing(shareId).length) {
+      if (shareId && clubsRacing(shareId).length) {
+        if (clubWhy) {
+          ui.clubLapNote = `Not posted to your club: ${clubWhy}.`;
+          return;
+        }
         postClubLap({ trackId: shareId, lapMs: ms, threeMs, edition: STEAM_EDITION ? 'steam' : 'web' })
           .then((bests) => {
+            const miss = (bests.failed || [])[0];
+            ui.clubLapNote = miss ? `Not posted to ${miss.name}: ${miss.why}` : '';
             if (bests.length) {
               ui.clubBests = bests;
               ui.myTimesChanged = true;
             }
           })
-          .catch(() => {});
+          .catch((e) => {
+            ui.clubLapNote = `Not posted to your club: ${(e && e.message) || 'the board did not answer'}.`;
+          });
       }
     });
   }

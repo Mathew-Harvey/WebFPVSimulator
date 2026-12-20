@@ -18493,6 +18493,11 @@ export class Ui {
     if (this.clubNote) {
       out.push({ label: this.clubNote, info: true, disabled: true });
     }
+    /* Why the last lap was not posted to a club, kept until one is
+     * (main.js noteMyLap). */
+    if (this.clubLapNote) {
+      out.push({ label: this.clubLapNote, info: true, disabled: true });
+    }
     if (!c.you) {
       const name = readPilotName();
       out.push({

@@ -103,6 +103,27 @@ export function clubsRacing(trackId) {
   return myClubs().filter((c) => c.you && c.tracks.some((t) => t.id === trackId));
 }
 
+/*
+ * Why a lap stays off a club's board, or '' when it goes. A club compares
+ * like with like, so Arcade, a tune, a changed weight and 3D stay off it.
+ * Realistic physics is the club's own call and is not in this list: the
+ * caller must not hand a Tuned tag that only Realistic physics earned
+ * (offStock counts that switch as Tuned off the quad's default, which kept
+ * every lap of a pilot who turned it on a whoop off the board, 2026-12-19).
+ */
+export function clubLapRefusal({ arcade = false, tune = false, weight = false, is3d = false } = {}) {
+  if (arcade) {
+    return 'flown on Arcade';
+  }
+  if (tune) {
+    return 'flown with a custom tune';
+  }
+  if (weight) {
+    return 'flown at a changed weight';
+  }
+  return is3d ? 'flown in 3D' : '';
+}
+
 /* A fresh picked handle: three numbers, never text, the same lists the
  * rooms use, for a school safe club. */
 export function randomPick() {
@@ -188,10 +209,13 @@ export async function manageClub(code, body) {
 }
 
 /* A lap on a board track, sent to every joined club that races it. Called
- * from an idle turn. Answers the names of the clubs where it was a best. */
+ * from an idle turn. Answers the names of the clubs where it was a best,
+ * with `failed`: [{ name, why }] for each club that refused it or did not
+ * answer, so the pilot is told (2026-12-19: a refusal used to vanish here). */
 export async function postClubLap({ trackId, lapMs, threeMs = null, edition = 'web' }) {
   const clubs = clubsRacing(trackId);
   const bests = [];
+  bests.failed = [];
   for (const c of clubs) {
     try {
       // eslint-disable-next-line no-await-in-loop
@@ -205,6 +229,7 @@ export async function postClubLap({ trackId, lapMs, threeMs = null, edition = 'w
       if (e.status === 404 || e.code === 'NOT_MEMBER') {
         forgetClub(c.code);
       }
+      bests.failed.push({ name: c.name, why: (e && e.message) || 'The board did not answer.' });
     }
   }
   return bests;

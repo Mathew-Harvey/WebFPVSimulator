@@ -79259,3 +79259,15 @@ Latency: none in flight (dialog and CSS only, on menus).
 - The half lap floor (HALF_LAP_MIN 0.55) still refuses most slow, low Split-S on this grid (194 of the misses on main): the recogniser's own comment says the floor is marginal and waits for `radiusRatio` measured on three real flights before it can come down.
 - A zero Pad deadzone for a radio (bug-0c3b2f71) and per axis boxes in the calibration wizard (bug-a379cf5f) are feature requests, not built.
 - No verification scale was picked by the owner for this turn. Not flown by a person.
+
+## 2026-12-20: club laps with Realistic physics, and refusals said (web half of the Steam Clubs fix)
+
+Mat, 2026-12-19, on Steam: laps flown on a club's track never reached its board; he had only turned Realistic physics on. Then 2026-12-20 00:55Z: "push to main on both for all fixes that are relevent to each repo".
+
+Cause, the same on the web: the lap hook kept a lap off a club unless every tag was Realistic physics, but `offStock()` tags a lap Tuned whenever Realistic physics differs from the quad's default, so a whoop flown with it on never posted, against the hook's own comment. And `postClubLap` caught each club's refusal (closed, not a club track, no answer) and dropped it, as did the hook's `.catch(() => {})`.
+
+Fix: `clubLapRefusal` in src/share/clubs.js decides from the setup (Arcade, a tune or prop wash off, weight, 3D), read on the lap's frame by `clubLapWhy` in main.js. A lap kept off, or refused, puts one line on the club's page ("Not posted to <club>: <why>"); `postClubLap` answers `failed: [{ name, why }]`. A closed club is kept. The Steam half (shelf seats with no board id, rooms on pilots' tracks) is Steam only: the web seats a board track with its share id.
+
+Check: `npm run clublap:selftest` (new), fails on the base (5) and passes. `lint:preload`, `lint:boot` 10 of 10, `check:mapboard` pass. Not flown.
+
+Latency: none in the flight loop. One setup read (four comparisons) on a lap's frame; the post was already in an idle turn.

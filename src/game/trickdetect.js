@@ -3677,22 +3677,42 @@ export class TrickDetector {
      * Powerloop before this, 67 after, and none lost (PROGRESS.md
      * 2026-12-15).
      *
-     * So while a bar lap is on the far side from where it began, which is
-     * the only place the second half of a figure can be, the craft has not
-     * stopped while its path is still turning the lap's way about the bar,
-     * held to the path side's own off gate (PATH_TURN_OFF, on the path's own
-     * turn measured above and signed as the winding is), or while it is
-     * closing on the bar at least as fast as a lap has to go round one to
-     * open (PATH_TANGENT_ON). A departure is neither: it flies away and
-     * straight, and closes on the same hold as before. A pole has no far
-     * side and is untouched. Nothing is loosened: the high water mark still
-     * advances only while the winding is on and circling, so the far half
-     * adds no turns of its own, a reversal still ends the lap, and a lap
-     * that never comes back under is still a half.
+     * So while a bar lap is open, the craft has not stopped while its path
+     * is still turning the lap's way about the bar, held to the path side's
+     * own off gate (PATH_TURN_OFF, on the path's own turn measured above and
+     * signed as the winding is), or while it is closing on the bar at least
+     * as fast as a lap has to go round one to open (PATH_TANGENT_ON). A
+     * departure is neither: it flies away and straight, and closes on the
+     * same hold as before. A pole is untouched. Nothing is loosened: the
+     * high water mark still advances only while the winding is on and
+     * circling, so a stretch held open adds no turns of its own, a reversal
+     * still ends the lap, and a lap that never comes back under is still a
+     * half.
+     *
+     * ON EITHER SIDE OF THE BAR, not only the far one. This first held on
+     * the far side alone, "the only place the second half of a figure can
+     * be", which is true of a lap begun under the bar and false of one begun
+     * over it. A Split-S is all on the near side until its last metres: in
+     * over the bar with height, a half roll and a pull through half a loop
+     * up there, then a dive back at the gap. At the top the winding fell
+     * under the gate during the roll and the pull, and in the dive while the
+     * craft flew at the bar, so the lap closed over the bar as nothing; the
+     * dive opened a second one that wound under half a turn or carried none
+     * of the pull; and the trick came out a 1/2 Roll and a 1/2 Flip, or a
+     * Juicy Flick and a Matty Flip, while lesson 9-3 asked for exactly this
+     * flight ("Fly over the billboard or the footbridge, with height") and
+     * said "That was a ..." (bug-67e3433d). Measured over the footbridge in
+     * Hibari Yard on the real plant, stick flown Split-S entered 8 to 28 m
+     * up (the deck's rail stands to 6.35 m) that crossed over the deck and
+     * back under it with no contact: 210 of 732 named Split-S before this,
+     * 303 after, and none lost (PROGRESS.md 2026-12-20). From 21 m up none
+     * is named either way: there the winding never reaches PATH_RATE_ON on
+     * the way in, so no lap is open to hold, which is the opening gate and
+     * not this one. The Matty family begins over the bar too and is held
+     * open the same way.
      */
-    const farSide = ob.kind === OB_BAR && run.startSide !== 0 && side !== run.startSide;
-    const stillRound = farSide && (run.turnRate * run.dirSign >= PATH_TURN_OFF
-      || radial <= -PATH_TANGENT_ON * m);
+    const stillRound = ob.kind === OB_BAR && run.startSide !== 0
+      && (run.turnRate * run.dirSign >= PATH_TURN_OFF || radial <= -PATH_TANGENT_ON * m);
     if (mag < PATH_RATE_OFF && !stillRound) {
       run.offMs += dtMs;
       if (run.offMs >= PATH_OFF_HOLD_MS) {

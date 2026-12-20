@@ -558,6 +558,110 @@ const underOverUnder = (got, deck) => got.crossings.length === 3 && got.crossing
   }
 }
 
+/*
+ * THE PILOT'S SPLIT-S, flown with height, as lesson 9-3 asks: "Fly over the
+ * billboard or the footbridge, with height", and "More height above the
+ * object before you roll". bug-67e3433d, on that lesson: "IT SAIDS TO DO
+ * SPLIT S I DID IT" and the objective at 0 of 1.
+ *
+ * The slow Split-S above is rolled four metres over the deck. A pilot with
+ * height rolls and pulls through eight to twelve metres over it and then
+ * dives back at the gap, so the roll and the pull are all on the near side
+ * of the deck, far from it, and the lap's off gate closed there: the lap
+ * over the deck came out as nothing, the dive opened a second one that
+ * carried none of the pull, and the trick was named a 1/2 Roll and a 1/2
+ * Flip, or a Juicy Flick and a Matty Flip. See ON EITHER SIDE OF THE BAR in
+ * src/game/trickdetect.js.
+ *
+ * The flight: the rig's guidance law brings the craft in level over the
+ * deck at the height and speed given; the half roll and the pull are held
+ * sticks, each to a measured amount of rotation, braked, as splitOnce flies
+ * them; and the guidance law takes it from wherever that left it to the gap
+ * under the deck and out the way it came. As with the pilot's Powerloop,
+ * only a flight that crossed the deck's line over its rail and then under
+ * the deck with no contact is asked for a name. The guard is the same
+ * flights pulled out over the deck instead of under it: never under, so no
+ * half lap, and no Split-S.
+ */
+async function splitHighOnce(deck, go, {
+  y, v, pull, thr, x0 = 0, outY = 2.2,
+}) {
+  const TURN = Math.PI * 2;
+  const mid = add(V(deck.cx, y, deck.cz), mul(go, x0));
+  const start = sub(mid, mul(go, 22));
+  const head = Math.atan2(-go.x, -go.z);
+  const rig = await makeRig({
+    wasmBytes, diffText, colliders: world.colliders, field: world.field, spawn: V(start.x, 0, start.z), spawnYaw: Math.PI, groundY: 0,
+  });
+  const trail = [];
+  const watch = () => {
+    trail.push(rig.craft().p);
+  };
+  rig.hold(200, 0, 0, 0, 0.5);
+  rig.settle(start, head, 2.0);
+  rig.fly(rampPath(start, mid, (22 * 1.9) / v, v), { heading: head, watch });
+  rig.stickUntil(() => { watch(); return [0.85, 0, 0, 0.5]; }, 1500, (c, i, a) => Math.abs(a.p) >= TURN * 0.46);
+  rig.stickUntil(() => { watch(); return [-0.3, 0, 0, 0.5]; }, 180, (c) => Math.abs(c.rates.p) < 2.4);
+  rig.stickUntil(() => { watch(); return [0, -pull, 0, thr]; }, 4000, (c, i, a) => a.q >= TURN * 0.44);
+  rig.stickUntil(() => { watch(); return [0, 0.22, 0, 0.6]; }, 340, (c) => Math.abs(c.rates.q) < 2.4);
+  const c = rig.craft();
+  const back = mul(go, -1);
+  const out = V(deck.cx, outY, deck.cz);
+  const vo = Math.max(6, len(c.v));
+  const T = Math.max(0.6, (1.4 * len(sub(out, c.p))) / Math.max(4, (len(c.v) + vo) / 2));
+  const backHead = Math.atan2(-back.x, -back.z);
+  rig.fly(cubicTo(c.p, c.v, out, mul(back, vo), T), { heading: backHead, watch });
+  const exit = (t) => ({
+    p: add(out, mul(back, vo * t)), v: mul(back, vo), a: V(0, 0, 0), done: t >= 2,
+  });
+  exit.total = 2;
+  rig.fly(exit, { heading: backHead, watch });
+  rig.hold(700, 0, 0, 0, 0.45);
+  const names = rig.done(700).map((t) => t.name).join(' + ');
+  const crossings = [];
+  for (let i = 1; i < trail.length; i += 1) {
+    const a = (trail[i - 1].x - deck.cx) * go.x + (trail[i - 1].z - deck.cz) * go.z;
+    const b = (trail[i].x - deck.cx) * go.x + (trail[i].z - deck.cz) * go.z;
+    if ((a < 0) !== (b < 0)) {
+      crossings.push(trail[i].y);
+    }
+  }
+  const top = Math.max(...trail.map((p) => p.y));
+  return { names, contacts: rig.stats.contacts, crossings, top };
+}
+async function splitHigh(deck, go, opts) {
+  const a = await splitHighOnce(deck, go, opts);
+  const b = await splitHighOnce(deck, go, opts);
+  return { ...a, same: a.names === b.names && a.contacts === b.contacts };
+}
+{
+  const deck = barsNear(plan(elementOf('bridge')), 2).filter((o) => o.wide > 0)[0];
+  if (deck) {
+    const go = across(deck);
+    const HIGH = [
+      ['in at 12 m and 14 m/s, pulled hard', { y: 12, v: 14, pull: 0.8, thr: 0.45 }],
+      ['in at 14 m and 8 m/s, pulled hard', { y: 14, v: 8, pull: 0.8, thr: 0.45 }],
+      ['in at 16 m and 10 m/s, rolled before the deck', { y: 16, v: 10, pull: 0.8, thr: 0.45, x0: -2 }],
+      ['in at 18 m and 8 m/s, pulled gently', { y: 18, v: 8, pull: 0.6, thr: 0.35 }],
+    ];
+    const overThenUnder = (got) => got.crossings.length === 2 && got.crossings[0] > 6.35
+      && got.crossings[1] < 4.45 && got.contacts === 0;
+    for (const [what, opts] of HIGH) {
+      for (const dir of [1, -1]) {
+        const got = await splitHigh(deck, mul(go, dir), opts);
+        check(`the pilot's Split-S over the footbridge, ${what}, dived back under it${dir < 0 ? ', from the other end of the lane' : ''}, is a Split-S`,
+          got.same && overThenUnder(got) && got.names === 'Split-S', flownAs(got));
+      }
+    }
+    for (const [what, opts] of HIGH) {
+      const got = await splitHigh(deck, go, { ...opts, outY: 9.5 });
+      const geometry = got.crossings.length >= 1 && got.crossings.every((y) => y > 6.35);
+      check(`the same, ${what}, pulled out over the deck instead of under it, is not a Split-S`,
+        got.same && geometry && got.contacts === 0 && !/Split-S/.test(got.names), flownAs(got));
+    }
+  }
+}
+
 check('every object the words may name had its lap counted',
   FLOWN.every((t) => counted.has(t)), `counted: ${[...counted].join(', ') || 'nothing'}`);
 

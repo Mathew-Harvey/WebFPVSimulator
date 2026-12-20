@@ -79207,6 +79207,13 @@ Latency: none in flight (dialog and CSS only, on menus).
 - Checks run this turn, on the tree pushed: `check:yard` all passed in all three yards, `check:house`, `check:heads`, `check:bardwell` all passed, `check:cat` all passed (about 100 s). Not run: `npm run verify` (no physics, plant, ABI or build change), `shots.js`. Not flown. The floor logos' orientation is the thing to look at first.
 - Latency: no change to the flight loop or input. The track is 35 yard parts, the same as Track 6; three floor logos as before; logo files 8 + 12 + 18 kB, fetched only by these three maps. Proxies only: counts of parts and files, not timing.
 
+## 2026-12-19 | cursor | hide the mouse cursor while a flight is live
+
+- Ask: the owner, 2026-12-19 15:48Z (Steam, Windows 11): the cursor sits over the FPV view for the whole run. Only the clean replay hid it. Web has the same gap.
+- Done: `syncFlightCursor` in `src/main.js`, called once per `frameBody`, puts `fpv-nocursor` on `<html>` when `mode === 'flight' && ui.screen === 'flight'`, the overview camera is off and the mouse has been still 1.5 s. A mouse move shows it again for 1.5 s. Pause, any menu and the overview camera show it. The rule is in `index.html` (`cursor: none !important` on the class and its children, which beat the buttons' own cursor). The class is written only on change. New `scripts/cursor-check.js` (`npm run lint:cursor`), static, wired in package.json.
+- Checks run: `lint:cursor` ok, `lint:boot` 10 of 10, `lint:dashes` clean, `node --check src/main.js`. Not run: `npm run verify` (no physics change), `shots.js`, any browser. Not flown. The check is static and cannot see the cursor itself.
+- Latency: no change to the input path or physics; one boolean compare per frame and a classList write only on state change. Proxy only, not timed.
+- Steam: not yet pulled into the repack; it takes this by subtree pull after main.
 ## 2026-12-20 | bugs | Scheduled bug board run: a Split-S flown with height came apart over the bar into a 1/2 Roll and a 1/2 Flip
 
 - Ask: the scheduled bug board run, "pull all bug tickets from the webfpv bug board ... if you can reproduce, then find the root cause, and fix it, then write tests to ensure the bug never happens again". Read with the token the run carries, with curl: `GET /board/api/bugs?status=open&limit=200` and `status=in_progress`, then each open ticket's full report (`GET /board/api/bugs/:id`). Branch `claude/awesome-ramanujan-977w4d`, at origin/main (7600058) after `git fetch origin main`; the branch and main were the same commit and the merge base was found.

@@ -79478,3 +79478,56 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Fail, line for line as on main: `lint:nouns`, `lint:shell`, `lint:input` (2 of 89), `check:glloss` (12 of 13).
 - `lint:memory` was stopped by its time limit this turn, so it says nothing here.
 - Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.
+
+## 2026-12-22 | graphics | New art style, the next step: drawn surfaces, leaves, and only what is in view. A draft
+
+- Ask: the owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Main was given to the look as it then stood and not to this, so this is a draft, behind the same setting (Settings, Screen, New art style, off).
+- Rules it was made to: no hatching ("we don't want to go overboard with the hatching and what not, last time it was too much"), no thicker line, and "ensure we are no worse off and tha tlow and medium graphics doesn' ttake any hits".
+
+### What a pilot sees, in the town and Hibari Yard
+
+- Surfaces that are made of something: tiled roofs, rendered walls with a crack here and there, block walls, patched tarmac, paving, boards, rusted steel, bark. Drawn at load in code (`src/render/surfaces.js`), laid on once at load (`src/render/drawn.js`). One read and one multiply a pixel, no draw call, pass or material more.
+- Trees with leaves: the shade breaks along them and the edge of a crown is ragged. No triangle more.
+- The yard's lane marks are white. On High and Medium the ink had been filling them in, live too: the paint leaned further toward the eye than the tarmac under it, enough at a grazing look for the ink to see a step. With the setting off that is still so, on purpose.
+- The names on the yard's containers are whole letters. The ink cut them up for the same kind of reason.
+
+### What paid for it
+
+- `src/render/inview.js`: the town's merged batches are as wide as the town, so 870,000 of a frame's 980,000 triangles were drawn whichever way the pilot looked. Their triangles are put in order by 24 m cells once, at load, and a frame draws the runs in view. Counted at the views the town is shot from: Medium 1.0 to 1.07 M triangles down to 0.50 to 0.78 M, for a few calls more (483 to 527 is the most).
+- The sky is drawn after what stands in front of it. Same picture.
+- The yard's ground on Low reads one texture and not two.
+- The air's exponential is a parabola within 0.02 of it. THE HAZE THAT IS LIVE COSTS THE YARD ON LOW 8 TO 10 PERCENT here: the entry that put it at level was wrong, or measured with too coarse a rig to see it. Whoever has the setting on today is paying that. This takes it away.
+
+### Measured
+
+- No graphics card here. A software renderer, whole frames read back, main with the setting off and this with it on taking turns, the best of ten passes; two or three runs of each. Main against itself comes within 1 to 3 percent. A proxy, and the ratio on a card will differ.
+
+| new against main, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The town | -4.6 to -7.9% | -11.4 to -12.6% | -8.3 to -9.3% |
+| Hibari Yard | -2.5 to -7.5% | -20 to -22% | -10.7 to -12.4% |
+
+- Script alone, the part no graphics card helps with, is level within the noise everywhere but the town on High, where it is UP 7.1 to 7.7 ms to 8.2 to 8.6, about 1 ms here. It is inside the frame times above. Around half was there with the last step: near first in bands costs changes of material (1.3 ms here, for 4 percent of the frame), and two bands in place of four gave back no script and cost 1.5 percent. Tonight's share was 0.6 ms and is 0.4: the runs in view are kept until what is in view changes. A machine with a quick card and a slow processor, on High, in the town, is where to look at Input to screen.
+- Loading: the tiles take 0.1, 0.2 and 0.4 to 0.5 s here on Low, Medium and High, and marking the town 0.3 to 0.5 s. Memory: about 1.3, 5 and 21 MB of texture on the card, and 12 MB of marks in the town.
+- LATENCY with the setting off: none added in the frame. A page fetches three more small modules, 20 KB compressed.
+
+### Off is the game as it was, shown
+
+- Every shader the two maps compile against main 42b5798c, on Low, Medium and High: the same set, letter for letter, 28 to 45 a map.
+- Twenty pictures at 1600 by 900 with the traffic hidden, five views each of the yard on all three and the town on Medium: not one pixel differs. So are the town's five on High. On Low three of its five are, and in the other two 10 and 139 pixels differ, in the same two small boxes where main differs from itself.
+
+### What went wrong
+
+- The first drawn surfaces had the vertex stage work out where on a tile a point lies, from one byte. A sixth of a frame in the town. It is done at load now.
+- After a lost graphics context two houses in three were gone, and nothing said so: the call that draws many runs belonged to the context that was lost. The new check found it.
+- A shader was built the first time a pilot on High turned toward the sun, live too with the setting on: the light shafts'. It is built under the loading screen now.
+- The yard's ground on Low came out as sand when its own texture went, and got drawn joints.
+- Shadow edges close to are still a little stepped on ground a low sun rakes. Tried: the yard's kept map with texels twice as fine up the light, where the sun stretches them, and a little coarser across. The ends got no better and the long sides, which had been straight, became the saw. Taken out again.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:drawn` (`scripts/drawn-check.js`), 60 odd lines: the tiles, nothing that moves is marked, twelve poses in the town and six in the yard with everything drawn and with what is in view, on Low, Medium and High and without the many runs extension, the sky first and last, a lost context, nothing compiled as the pilot looks about, and the setting off and on and off in one session. All pass. Made to leave out what is within 9 m of the edge of the view, it fails.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`, `check:roads`, `check:props`, `check:yard`, `check:mapgate`, `check:world`, `check:cartrap`, `check:minigames`.
+- Fail, and on main 42b5798c with the same lines, run side by side this turn: `lint:shell`, `lint:nouns`, `lint:attract` (sqtrees), `check:features` (the one that waits for "4 stars"). Fail as they were already recorded to on main, not run there again: `lint:input` (2 of 89), `check:glloss` (12 of 13), `lint:memory` (sunny pulls in built/sea.js; the town and the yard let go of everything).
+- Not flown by a person, and not timed on a graphics card. Steam not touched.

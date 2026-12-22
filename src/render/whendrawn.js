@@ -1,5 +1,5 @@
 /*
- * drawn.js: a word when the game has drawn a picture, for the one thing that
+ * whendrawn.js: a word when the game has drawn a picture, for the one thing that
  * has to copy it while it is there: a film being saved
  * (src/share/filmsave.js). The canvas keeps nothing once the page has shown
  * it, and the shell passes over a frame whenever the graphics card is behind

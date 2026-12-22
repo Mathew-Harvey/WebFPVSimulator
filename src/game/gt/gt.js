@@ -56,6 +56,9 @@ import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
+/* How loud a race car is: as loud as the drift cars, a little over a quad
+ * flown hard, with room over it for the rest of the field. */
+export const LOUD = 0.6;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
@@ -2005,7 +2008,7 @@ export class GtGame {
       return;
     }
     const spec = this.player.spec;
-    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.9 }));
+    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD }));
     if (this.race.cars.length > 1) {
       /* two others, the nearest: anybody further is under these */
       for (let i = 0; i < 2; i += 1) {
@@ -2090,7 +2093,7 @@ export class GtGame {
           if (o.sound) {
             o.sound.dispose();
           }
-          o.sound = new CarSound(this.env.audio, { voice: GT3_VOICE[spec.engine], redline: spec.redline, lite: true, level: 0.75 });
+          o.sound = new CarSound(this.env.audio, { voice: GT3_VOICE[spec.engine], redline: spec.redline, lite: true, level: LOUD * 0.85 });
           o.voice = spec.engine;
         }
         o.of = o.n;

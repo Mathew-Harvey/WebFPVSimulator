@@ -322,8 +322,6 @@ export default [
 "Motor power {0}%",
 "A flight feel tune, {0}.",
 "Fastest lap: {0}, {1}",
-"{0}'s camera",
-"Filmed by {0}",
 "{0}, the winner",
 "{0}, {1} lap",
 "{0}, {1} laps",

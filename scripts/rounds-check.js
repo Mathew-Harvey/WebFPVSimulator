@@ -14,7 +14,7 @@
  * played: a shader linked or a texture sent up in the middle of a run is a
  * frame that comes late, which no average shows.
  *
- *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--games=surf,gtring]
+ *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--newart=1] [--games=surf,gtring]
  *
  * Minutes on a software rasteriser.
  *
@@ -42,6 +42,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).split('=')[1];
 const gfx = arg('gfx', 'low');
 const rounds = Number(arg('rounds', '2'));
+const newArt = arg('newart', '0') === '1';
 const games = arg('games', 'dhridge,surf,drift,gtring').split(',');
 
 /* From the card, and what drives it: the game's own bot, or a held pedal. */
@@ -50,7 +51,7 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.rideAsk = true; u.playMapGame('drift', false)",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
@@ -74,7 +75,7 @@ const page = await openPage({
   width: 480,
   height: 270,
   url: '/index.html',
-  seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true }));
+  seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true, newArt: ${newArt} }));
     window.__made = [];
     for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D']) {
       const real = WebGL2RenderingContext.prototype[k];
@@ -109,7 +110,7 @@ try {
   const held = [];
   for (let n = 1; n <= rounds; n += 1) {
     for (const game of games) {
-      console.log(`round ${n}, ${game}, on ${gfx}`);
+      console.log(`round ${n}, ${game}, on ${gfx}${newArt ? ' with the new art style' : ''}`);
       await ev("u.act('gate-games'); return 1;");
       await until("return u.gatePageNow() === 'games';", 10000);
       await ev(`${CARDS[game]}; return 1;`);
@@ -131,7 +132,7 @@ try {
       await ev("u.act('pause'); u.show('paused'); return 1;");
       await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
       const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
-      check('and the last row on the pause is the front page again', await until("return u.onGate() && !window.__ride();", 60000));
+      check('and the last row on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
       const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
       check('with nothing of the game left on it', left === '', left);
       const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));

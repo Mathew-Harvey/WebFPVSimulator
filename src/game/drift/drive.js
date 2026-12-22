@@ -385,6 +385,9 @@ export class Drive {
     this.me.car.auto = this.prefs.auto;
     this.me.seat(this.C.startS, 0);
     this.voice('sound', id);
+    if (this.hud) {
+      this.hud.engine(DRIFT_CARS[id].redline);
+    }
   }
 
   /* The sound of the car that is being driven, or of the other one: each car

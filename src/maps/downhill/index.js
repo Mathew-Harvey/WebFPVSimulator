@@ -495,12 +495,14 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     x: end.x + end.hz * reach * sd, y: C.course.surf(C.course.finishS) + 0.6, z: end.z - end.hx * reach * sd,
   })), low ? 60 : 220);
   map.scene.add(confetti.mesh);
+  const ahead = new THREE.Vector3();
   const crowdFrame = () => {
     const now = performance.now();
     light.drift(now);
-    growth.frame(shell.camera.position, now);
+    shell.camera.getWorldDirection(ahead);
+    growth.frame(shell.camera.position, now, ahead);
     if (crowd) {
-      crowd.frame(shell.camera.position, riders.bikes, now);
+      crowd.frame(shell.camera.position, riders.bikes, now, ahead);
     }
     for (let k = 0; k < riders.bikes.length; k += 1) {
       const b = riders.bikes[k];

@@ -265,7 +265,8 @@ function plant(id, course, ground, spots, share) {
 
 /*
  * `spots` are the footprints nothing grows through, { x, z, hx, hz }.
- * Returns { group, frame(eye, now), stats(), dispose() }.
+ * Returns { group, frame(eye, now, ahead), stats(), dispose() }; `ahead` the way the
+ * camera looks, because what is behind it need not be sent to the card.
  */
 export function buildGrowth({
   id, course, ground, spots, quality,
@@ -275,6 +276,7 @@ export function buildGrowth({
   const plants = plant(id, course, ground, spots, SHARE[quality] || 1);
   const group = new THREE.Group();
   group.name = 'growth';
+  const was = new THREE.Vector3();
   const time = { value: 0 };
   const eyeU = { value: new THREE.Vector3() };
   const kinds = [];
@@ -384,16 +386,17 @@ varying vec3 vDhC;`)
   let shown = 0;
   return {
     group,
-    frame(eye, now) {
+    frame(eye, now, ahead) {
       time.value = (now / 1000) % 3600;
       eyeU.value.copy(eye);
       const dx = eye.x - lx;
       const dz = eye.z - lz;
-      if (dx * dx + dz * dz < 9) {
+      if (dx * dx + dz * dz < 9 && ahead.dot(was) > 0.92) {
         return;
       }
       lx = eye.x;
       lz = eye.z;
+      was.copy(ahead);
       const far = (reach + SQUARE * 0.75 + 3) * (reach + SQUARE * 0.75 + 3);
       shown = 0;
       for (const k of kinds) {
@@ -402,7 +405,11 @@ varying vec3 vDhC;`)
         for (const r of k.runs) {
           const ex = r.x - lx;
           const ez = r.z - lz;
-          if (ex * ex + ez * ez < far && at + r.a.length <= to.length) {
+          const d2 = ex * ex + ez * ez;
+          /* the widest lens sees 75 degrees off its middle; 110 leaves the
+           * turn since the last look, and a square's own width */
+          if (d2 < far && at + r.a.length <= to.length
+            && ex * ahead.x + ez * ahead.z + (r.a[1] - eye.y) * ahead.y > -0.34 * Math.sqrt(d2) - SQUARE - 2) {
             to.set(r.a, at);
             at += r.a.length;
           }

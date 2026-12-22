@@ -41,8 +41,8 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Parts, block } from './shape.js';
 
-const MAX = 320;
-const MAX_LOW = 70;
+const MAX = 230;
+const MAX_LOW = 52;
 const CLOSE = 9;
 const TICK_MS = 83;
 
@@ -232,7 +232,7 @@ const LOOK = `
 
 /*
  * `people` is [{ x, y, z, cheer }], `course` the line they watch. Returns
- * { group, frame(eye, riders, now), stats(), dispose() }: `riders` a list of
+ * { group, frame(eye, riders, now, ahead), stats(), dispose() }: `riders` a list of
  * { on, x, z } the crowd warms to.
  */
 export function buildCrowd(people, course, low = false) {
@@ -340,16 +340,18 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
   const SC = new THREE.Vector3();
   const near = [];
   const counts = new Array(meshes.length).fill(0);
+  const looked = new THREE.Vector3();
   let last = -Infinity;
   let shown = 0;
   return {
     group,
     list,
-    frame(eye, riders, now) {
-      if (now - last < TICK_MS && now >= last) {
+    frame(eye, riders, now, ahead) {
+      if (now - last < TICK_MS && now >= last && ahead.dot(looked) > 0.92) {
         return;
       }
       last = now;
+      looked.copy(ahead);
       const t = now / 1000;
       near.length = 0;
       const ci = Math.floor(eye.x / CELL);
@@ -364,7 +366,14 @@ float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1
             const c = cells.get(`${ci + i},${cj + j}`);
             if (c) {
               for (let k = 0; k < c.length && near.length < most; k += 1) {
-                near.push(c[k]);
+                /* nobody behind the lens is sent to the card */
+                const q = c[k];
+                const qx = q.x - eye.x;
+                const qy = q.y - eye.y;
+                const qz = q.z - eye.z;
+                if (qx * ahead.x + qy * ahead.y + qz * ahead.z > -0.34 * Math.sqrt(qx * qx + qy * qy + qz * qz) - 3) {
+                  near.push(q);
+                }
               }
             }
           }

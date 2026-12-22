@@ -175,7 +175,11 @@ vec3 dhTones( vec3 c, float n ) {
 }
 /* the pen's marks for one kind of ground, off the shared drawing */
 vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
-  vec3 t = texture( uDhInk, vec3( uv * k, layer ) ).rgb;
+  ${low ? `/* one read, so a wall of rock takes the cliff's drawing at every
+   * distance: a stone's own, over a whole cliff, is courses of brick */
+  bool rock = far > 0.0;
+  vec3 t = texture( uDhInk, rock ? vec3( uv * far, ${cliff} ) : vec3( uv * k, layer ) ).rgb;
+  c *= rock ? 0.68 + 0.64 * t.g : 1.0;` : 'vec3 t = texture( uDhInk, vec3( uv * k, layer ) ).rgb;'}
   ${low ? '' : `if ( far > 0.0 ) {
     /* a stone's own marks are for a stone at hand: across the valley they
      * read as courses of brick, and the cliff's drawing takes over */

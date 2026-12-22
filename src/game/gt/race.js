@@ -166,7 +166,10 @@ export class Race {
       const own = o.field && o.field[i];
       const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
       /* the quickest at the front, near enough: a grid is a qualifying */
-      const share = o.bots > 1 ? i / (o.bots - 1) : 0;
+      const tidy = o.bots > 1 ? i / (o.bots - 1) : 0;
+      /* and where a lap is a race, not so near: with the quickest gone from
+       * the front there would be twenty kilometres and nobody to pass */
+      const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
       const pace = level.best - level.spread * share + (this.rand() - 0.5) * 0.008;
       const slot = slots.shift();
       const c = this.add({

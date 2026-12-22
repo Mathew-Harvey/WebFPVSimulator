@@ -27,6 +27,9 @@ import * as THREE from 'three';
 import { treeMeshes } from './trees.js';
 
 const SQUARE = 96;
+/* Inside this the ones with every leaf on, outside it the same trees with
+ * fewer: a square at a time, so it is one to four squares of them. */
+const CLOSE = { low: 0, medium: 26, high: 44 };
 const NEAR = { low: 84, medium: 128, high: 190 };
 const FAR = { low: 620, medium: 900, high: 1300 };
 /* The height the near ones are modelled at. */
@@ -82,9 +85,9 @@ export function woodMeshes(list, material, { low, tier }) {
   const shapes = {};
   for (const kind of Object.keys(PLAIN)) {
     if (list.some((t) => t.kind === kind)) {
-      shapes[kind] = [101, 733].map((seed) => treeMeshes([{
-        kind, x: 0, y: 0, z: 0, h: TALL, near: true, seed,
-      }], material, low)[0].geometry);
+      shapes[kind] = [101, 733].map((seed) => (low ? [true] : [true, false]).map((near) => treeMeshes([{
+        kind, x: 0, y: 0, z: 0, h: TALL, near, seed,
+      }], material, low)[0].geometry));
     }
   }
   const squares = new Map();
@@ -123,7 +126,9 @@ export function woodMeshes(list, material, { low, tier }) {
     const ball = new THREE.Sphere(new THREE.Vector3((q.x0 + q.x1) / 2, (lo + hi) / 2, (q.z0 + q.z1) / 2), Math.hypot(q.x1 - q.x0 + 12, hi - lo, q.z1 - q.z0 + 12) / 2);
     const near = [];
     for (const [kind, trees] of Object.entries(kinds)) {
-      const m = new THREE.InstancedMesh(shapes[kind][turn % 2], material, trees.length);
+      const looks = shapes[kind][turn % 2];
+      const m = new THREE.InstancedMesh(looks[looks.length - 1], material, trees.length);
+      m.userData.looks = looks;
       trees.forEach((t, i) => {
         const k = t.h / TALL;
         m.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.spin), S.set(k, k, k)));
@@ -149,8 +154,9 @@ export function woodMeshes(list, material, { low, tier }) {
     m.matrixAutoUpdate = false;
     m.visible = false;
     group.add(m);
-    out.push({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: m, is: -1 });
+    out.push({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: m, is: -1, close: false });
   }
+  const c2 = CLOSE[tier] * CLOSE[tier];
   const n2 = NEAR[tier] * NEAR[tier];
   const f2 = FAR[tier] * FAR[tier];
   let lx = Infinity;
@@ -171,6 +177,13 @@ export function woodMeshes(list, material, { low, tier }) {
         const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
         const d = dx * dx + dz * dz;
         const is = d < n2 ? 1 : (d < f2 ? 2 : 0);
+        const close = d < c2;
+        if (close !== q.close) {
+          q.close = close;
+          for (const m of q.near) {
+            m.geometry = m.userData.looks[close ? 0 : 1];
+          }
+        }
         if (is !== q.is) {
           q.is = is;
           q.far.visible = is === 2;
@@ -182,7 +195,7 @@ export function woodMeshes(list, material, { low, tier }) {
     },
     dispose() {
       for (const l of Object.values(shapes)) {
-        for (const g of l) {
+        for (const g of l.flat()) {
           g.dispose();
         }
       }

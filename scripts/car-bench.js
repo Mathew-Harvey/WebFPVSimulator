@@ -22,8 +22,8 @@
  *           before the tyre is, lighter past it, and with the caster of a
  *           drift car (5 to 12 degrees) it turns itself into the slide faster
  *           than hands can, which is why they let it run. How fast and how
- *           far has no table to look up: those two bands are what films of
- *           drivers letting go of the wheel show, read by eye.
+ *           far has no table to look up: those two bands are a judgement,
+ *           and a drift driver's hands on a real base outrank them.
  *
  * This file is part of WebFPVSimulator.
  *

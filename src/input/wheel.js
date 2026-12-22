@@ -51,7 +51,7 @@
  *
  * SAFE HANDS. The force comes in from nothing over most of a second. It is
  * zero when the page is hidden or loses focus, on a pause, on leaving, and a
- * tenth of a second after the game last said anything, whatever the reason.
+ * seventh of a second after the game last said anything, whatever the reason.
  * On a base that lets an effect have an end it has one, two seconds, wound
  * on while the game runs: a browser that dies lets go of the wheel.
  *
@@ -470,7 +470,10 @@ export const FRESH = {
 
 const SEND_MS = 2;
 const FADE_MS = 700;
-const QUIET_MS = 100;
+const QUIET_MS = 150;
+/* after a machine that only stuttered it comes back sooner */
+const BACK_MS = 180;
+const STUTTER_MS = 1500;
 
 const keyOf = (d) => `hid:${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
 
@@ -499,6 +502,8 @@ export class Wheel {
     this.at = 0;
     this.toldAt = -1e9;
     this.fade = 0;
+    this.fadeMs = FADE_MS;
+    this.stutter = -1e9;
     this.live = false;
     this.busy = false;
     this.sentAt = -1e9;
@@ -766,7 +771,13 @@ export class Wheel {
     this.k = Number.isFinite(k) ? Math.min(0, k) : 0;
     this.at = this.angle;
     const t = this.now();
-    this.fade = t - this.toldAt > 250 ? 0 : Math.min(1, this.fade + (t - this.toldAt) / FADE_MS);
+    const gap = t - this.toldAt;
+    if (gap > QUIET_MS * 1.5) {
+      this.fade = 0;
+      this.fadeMs = t - this.stutter < STUTTER_MS ? BACK_MS : FADE_MS;
+    } else {
+      this.fade = Math.min(1, this.fade + gap / this.fadeMs);
+    }
     this.toldAt = t;
     if (!this.speak || this.asleep) {
       return;
@@ -809,7 +820,7 @@ export class Wheel {
       return;
     }
     if (t - this.toldAt > QUIET_MS) {
-      this.calm();
+      this.quiet();
       return;
     }
     const w = this.want();
@@ -844,14 +855,23 @@ export class Wheel {
     }
     this.guard = setTimeout(() => {
       if (this.now() - this.toldAt > QUIET_MS) {
-        this.calm();
+        this.quiet();
       } else {
         this.watch();
       }
     }, QUIET_MS);
   }
 
+  /* Nothing was said for a while: let go of, and remembered, in case it was
+   * only the machine that was busy. */
+  quiet() {
+    const at = this.toldAt;
+    this.calm();
+    this.stutter = at;
+  }
+
   calm() {
+    this.stutter = -1e9;
     this.nm = 0;
     this.k = 0;
     this.fade = 0;

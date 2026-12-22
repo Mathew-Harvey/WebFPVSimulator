@@ -291,6 +291,7 @@ export function paintCar(B, L, size = 2048) {
   P.flats({
     ink: [INK, 'matte'],
     dark: ['#25212f', 'matte'],
+    soot: ['#6b5a5e', 'matte'],
     carbon: ['#332f3f', 'paint'],
     metal: ['#a9a7b4', 'paint'],
     steel: ['#d8d6dd', 'paint'],

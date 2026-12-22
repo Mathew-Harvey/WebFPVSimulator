@@ -30,6 +30,7 @@ import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { Wheel, speaker, layout } from '../src/input/wheel.js';
 import { Learn, LearnTurn } from '../src/ui/wheelpage.js';
+import { rigPad } from '../src/input/input.js';
 import { FakeBase, fakeNavigator } from './fakewheel.js';
 
 const DEG = 180 / Math.PI;
@@ -312,7 +313,7 @@ console.log('letting go');
   }
   {
     const R = await started();
-    for (let i = 0; i < 130; i += 1) {
+    for (let i = 0; i < 180; i += 1) {
       R.time.t += 1;
       R.base.tick();
       await null;
@@ -321,13 +322,21 @@ console.log('letting go');
     }
     await rest();
     ok('a game that has stopped, while the base goes on talking', quiet(R));
+    /* it was the machine, for a moment: back sooner, and still from nothing */
+    R.wheel.push(-8, 0);
+    const first = R.wheel.fade;
+    for (let i = 0; i < 12; i += 1) {
+      R.time.t += 16;
+      R.wheel.push(-8, 0);
+    }
+    ok('and after a stutter it is back in a fifth of a second', first === 0 && R.wheel.fade === 1);
     await R.wheel.close();
   }
   {
     const R = await started();
-    R.time.t += 150;
+    R.time.t += 200;
     await new Promise((r) => {
-      setTimeout(r, 140);
+      setTimeout(r, 190);
     });
     ok('a game that has stopped, and a base that says nothing', quiet(R));
     await R.wheel.close();
@@ -380,6 +389,13 @@ console.log('letting go');
     ok('and never by more than the base has', Math.abs(R.base.force) <= 1);
     await R.wheel.close();
   }
+}
+
+console.log('a rig on a pilot\'s desk');
+{
+  const chrome = (n, v, p) => `${n} (Vendor: ${v} Product: ${p})`;
+  ok('a Simagic base, its pedals and a Moza are not radios', rigPad(chrome('Simagic Alpha', '0483', '0522')) && rigPad(chrome('SIMAGIC P1000', '3670', '0905')) && rigPad(chrome('MOZA R9 Base', '346E', '0002')) && rigPad('046d-c24f-Logitech G29'));
+  ok('a radio, a pad and a flight stick are', ![chrome('OpenTX TX16S Joystick', '1209', '4f54'), chrome('Radiomaster Boxer Joystick', '0483', '5710'), 'Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)', chrome('Logitech Extreme 3D', '046d', 'c215'), chrome('T.16000M', '044f', 'b10a'), '1209-4f54-EdgeTX'].some(rigPad));
 }
 
 console.log('being shown');

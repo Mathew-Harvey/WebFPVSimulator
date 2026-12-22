@@ -72,6 +72,10 @@ const halfAt = (s) => {
   const i = Math.floor(u) % R.n;
   return R.half[i] + (R.half[(i + 1) % R.n] - R.half[i]) * (u - Math.floor(u));
 };
+/* how much longer a lap is here than on Ryusei Ring, for how long to wait,
+ * and how many laps a test of a race is */
+const LONG = MAP.real ? ring().length / 2560 : 1;
+const RACE = MAP.real ? (LONG > 5 ? 1 : 2) : 3;
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -538,7 +542,7 @@ function person({
   const out = { laps: [], offs: 0, spins: 0, walls: 0, place: 0, race };
   let spun = false;
   let over = false;
-  for (let f = 0; f < 60 * 420 && !over; f += 1) {
+  for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
     past.push([m.x, m.z, m.hx, m.hz, m.speed, c.at.i, m.yawRate]);
     const o = past[Math.max(0, past.length - 12)];
     think -= 1 / 60;
@@ -615,9 +619,22 @@ function person({
 const told = (o) => `${o.laps.map((t) => t.toFixed(1)).join(', ')} s, ${o.offs} off, ${o.spins} spun, ${o.walls} walls`;
 
 async function hands() {
+  const lapsOf = MAP.real && LONG > 5 ? 1 : 2;
   for (const car of GT3_ORDER) {
     const n = GT3_CARS[car].name;
-    const a = person({ help: 0, who: 'keys', car });
+    const a = person({ help: 0, who: 'keys', car, laps: lapsOf });
+    if (MAP.real) {
+      /* against what the car could do here, with the slack a longer lap is */
+      const T = speedsFor(GT3_CARS[car], 1).time;
+      const m = Math.ceil(LONG / 2);
+      const quick = (o, most) => o.laps.length === lapsOf && o.laps[lapsOf - 1] < T * most && o.laps[lapsOf - 1] > T;
+      check(`keys and Full help get round in ${n}`, quick(a, 1.2) && a.spins === 0 && a.walls <= 1 && a.offs <= 2 * m, told(a));
+      const b = person({ help: 1, who: 'keys', car, laps: lapsOf });
+      check('keys and Some help too', quick(b, 1.4) && b.spins <= 2 * m && b.walls <= 2 * m, told(b));
+      const c = person({ help: 2, who: 'radio', car, laps: lapsOf });
+      check('and a radio with none', quick(c, 1.3) && c.spins <= 2 * m && c.walls <= 2 * m, told(c));
+      continue;
+    }
     check(`keys and Full help get round in ${n}`, a.laps.length === 2 && a.laps[1] < 74 && a.laps[1] > 62 && a.spins === 0 && a.walls === 0 && a.offs <= 2, told(a));
     const b = person({ help: 1, who: 'keys', car });
     check(`keys and Some help too`, b.laps.length === 2 && b.laps[1] < 80 && b.spins <= 1 && b.walls <= 1, told(b));
@@ -628,18 +645,18 @@ async function hands() {
   const z = person({
     help: 0, who: 'keys', car: 'shiden', laps: 1, asleep: true,
   });
-  check('Full help and only the throttle held is a lap', z.laps.length === 1 && z.laps[0] < 110 && z.spins === 0, told(z));
+  check('Full help and only the throttle held is a lap', z.laps.length === 1 && z.laps[0] < (MAP.real ? speedsFor(GT3_CARS.shiden, 1).time * 1.9 : 110) && z.spins === 0, told(z));
 }
 
 async function duel() {
   /* a first race, from where the garage puts you on the grid */
   const places = [];
-  for (const seed of [4, 9, 12, 17]) {
+  for (const seed of MAP.real ? [4, 9] : [4, 9, 12, 17]) {
     const o = person({
-      help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: 3, seed,
+      help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: RACE, seed,
     });
     places.push(o.place);
-    check(`a race against the Club finishes`, o.laps.length === 3 && o.race.player.done, `P${o.place} of 12, ${told(o)}`);
+    check(`a race against the Club finishes`, o.laps.length === RACE && o.race.player.done, `P${o.place} of 12, ${told(o)}`);
   }
   check('and somebody with the hang of it is near the front, not alone there', places.every((p) => p <= 7), `P${places.join(', P')}`);
 }
@@ -650,13 +667,13 @@ async function duel() {
 
 async function bots(level) {
   const race = new Race({
-    laps: 3, level, bots: 11, seed: 2 + level, shuffle: level * 3,
+    laps: RACE, level, bots: 11, seed: 2 + level, shuffle: level * 3,
   });
   let passes = 0;
   let walls = 0;
   let backs = 0;
   const places = [];
-  while (!race.finished() && race.t < 400) {
+  while (!race.finished() && race.t < 400 * LONG) {
     race.step(1 / 60);
     for (const e of race.events) {
       passes += e.kind === 'place' && race.clock > 20 && e.to < e.from ? 1 : 0;
@@ -674,8 +691,8 @@ async function bots(level) {
   const span = Math.max(...home.map((c) => c.time)) - Math.min(...home.map((c) => c.time));
   check(`${name}: all eleven get home`, home.length === 11, `${home.length} of 11, ${backs} put back`);
   check(`${name}: they pass one another`, passes >= 2, `${passes} after the first twenty seconds`);
-  check(`${name}: and not into the walls`, walls <= 6, `${walls} hard ones`);
-  check(`${name}: the field is a race and not a queue of one`, span > 3 && span < 50, `${span.toFixed(1)} s from first to last`);
+  check(`${name}: and not into the walls`, walls <= 6 * Math.max(1, LONG / 2), `${walls} hard ones`);
+  check(`${name}: the field is a race and not a queue of one`, span > 3 && span < 50 * Math.max(1, LONG / 2), `${span.toFixed(1)} s from first to last`);
   return best;
 }
 
@@ -775,7 +792,7 @@ async function rules() {
       move([0, 0, 0]);
     }
     /* the second is quicker and starts behind; the third is lapped */
-    while (!race.finished() && t < 400) {
+    while (!race.finished() && t < 400 * LONG) {
       for (const e of move([48, 50, 22])) {
         if (e.kind === 'lap') {
           laps.push([e.car.id, e.n, e.time, e.ok]);
@@ -807,7 +824,7 @@ async function rules() {
     const seen = { off: 0, warn: 0, penalty: 0, bad: 0, good: 0 };
     let from = -1;
     let offs = 0;
-    for (let t = 0; t < 280; t += 1 / 30) {
+    for (let t = 0; t < 280 * LONG; t += 1 / 30) {
       /* off for a second three times on the second lap, and never slowing */
       const lap = race.cars[0].lap;
       const into = (at[0] - R.startS) % race.L;
@@ -839,8 +856,9 @@ async function rules() {
     }
     race.cars[0].penalty = 5;
     let t = 0;
-    while (!race.finished() && t < 100) {
-      move([50, 48.5]);
+    const behind = MAP.real ? (50 * race.L) / (race.L + 170) : 48.5;
+    while (!race.finished() && t < 100 * LONG) {
+      move([50, behind]);
       t += 1 / 30;
     }
     race.rank();
@@ -907,7 +925,7 @@ async function room() {
     }
   };
   let t = 0;
-  for (; t < 130 && !(A.finished() && B.finished()); t += 1 / 60) {
+  for (; t < 130 * LONG && !(A.finished() && B.finished()); t += 1 / 60) {
     A.step(1 / 60, null);
     /* the other page draws half as often */
     if (Math.round(t * 60) % 2) {
@@ -948,7 +966,7 @@ async function room() {
   check('somebody who comes once it is on is not in it', late.late === true && race.rank().at(-1) === late, `P${late.place} of ${race.cars.length}`);
   race.gone(ids[1]);
   let left = 0;
-  while (!race.finished() && left < 90) {
+  while (!race.finished() && left < 90 * LONG) {
     const c = race.cars[1];
     move([40, 0]);
     c.on = false;

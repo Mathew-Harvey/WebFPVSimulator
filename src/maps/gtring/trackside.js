@@ -25,7 +25,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { pointAt } from './course.js';
+import { nearest, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 
 /* An oblong turned to a heading: its middle, half its length along hx hz,

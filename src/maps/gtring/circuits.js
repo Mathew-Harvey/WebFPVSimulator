@@ -129,7 +129,7 @@ export const CIRCUITS = {
     ],
   },
   gtparco: {
-    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, laps: 3, seat: 'park',
+    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park',
     run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
     land: {
       x0: -2076, z0: -1296, nx: 517, nz: 337, step: 6, block: 4,
@@ -177,7 +177,7 @@ export const CIRCUITS = {
     ],
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest',
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest',
     run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
     land: {
       x0: -1896, z0: -576, nx: 449, nz: 249, step: 6, block: 4,

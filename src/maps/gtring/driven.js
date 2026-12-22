@@ -183,6 +183,8 @@ export function drivenOf(traffic, slots) {
     base: slots - 2 * PER,
     slots: 2 * PER,
     doubles: 9,
+    /* the lens asks the cars themselves how near they are (map.carGap) */
+    gapAt: () => Infinity,
     poses(clock, out) {
       for (let m = 0; m < out.length; m += 1) {
         out[m].on = false;

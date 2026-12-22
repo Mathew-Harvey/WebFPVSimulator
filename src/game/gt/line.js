@@ -27,7 +27,7 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import { perRing, ring } from '../../maps/gtring/course.js';
+import { circuit, perRing, ring } from '../../maps/gtring/course.js';
 
 const G = 9.81;
 const SWAP = 24;
@@ -111,6 +111,9 @@ export function speedsFor(spec, grip = 1) {
   const down = 0.5 * RHO * (spec.downF + spec.downR);
   const drag = 0.5 * RHO * spec.cda;
   const top = 92;
+  /* less of a hurry where a chicane is so tight that a car thrown from one
+   * side of it to the other is still going the first way */
+  const swap = circuit().swap || SWAP;
   const v = new Float64Array(n);
   const hold = (i, s) => mu * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
   for (let i = 0; i < n; i += 1) {
@@ -123,7 +126,7 @@ export function speedsFor(spec, grip = 1) {
     /* from one lock to the other takes a car a moment, whatever its tyres
      * would hold: how quickly the push from the side may change, m/s3 */
     const turn = Math.abs(P.k[(i + 4) % n] - P.k[(i + n - 4) % n]) / (8 * R.step);
-    v[i] = Math.min(s, Math.cbrt(SWAP / Math.max(1e-6, turn)));
+    v[i] = Math.min(s, Math.cbrt(swap / Math.max(1e-6, turn)));
   }
   const spare = (i, s) => {
     const a = hold(i, s);

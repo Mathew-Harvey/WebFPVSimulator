@@ -112,8 +112,17 @@ function bridge(B, C, gaps, take, o) {
     }
   }
   gaps.push({
-    x: p.x, z: p.z, w: 14, h0: p.y + 0.4, h1: y - 0.3, along: Math.abs(p.hx) > Math.abs(p.hz) ? 'z' : 'x', name: old ? 'Old banking' : `Bridge ${gaps.length}`,
+    x: p.x, z: p.z, w: Math.min(14, 2 * Math.min(C.edge[0][i], C.edge[1][i]) - 1.6), h0: p.y + 0.4, h1: y - 0.3, along: Math.abs(p.hx) > Math.abs(p.hz) ? 'z' : 'x', name: old ? 'Old banking' : `Bridge ${gaps.length}`,
   });
+}
+
+/* Whether everything within r of x, z is behind a wall, and not on some
+ * other part of the lap that comes by there. */
+const NEAR = {
+  s: 0, d: 0, i: 0, j: 0, t: 0, at: -1,
+};
+function offRoad(C, x, z, r) {
+  return !nearest(x, z, -1, NEAR) || Math.abs(NEAR.d) > C.edge[NEAR.d < 0 ? 0 : 1][NEAR.i] + r;
 }
 
 /* The corners worth sitting at: the tightest, no two together. */
@@ -172,7 +181,7 @@ function bank(B, C, G, R, c, n, tools) {
     const s = c.apex + q + R.range(-1.5, 1.5);
     pointAt(s, sg * (C.edge[side][at(s)] + 14 + R.range(-1, 2)), p);
     const y = G.floor(p.x, p.z);
-    if (!free(p.x, p.z, 3) || Math.abs(G.floor(p.x + 2, p.z) - y) > 0.9 || Math.abs(G.floor(p.x, p.z + 2) - y) > 0.9) {
+    if (!offRoad(C, p.x, p.z, 4.2) || !free(p.x, p.z, 3) || Math.abs(G.floor(p.x + 2, p.z) - y) > 0.9 || Math.abs(G.floor(p.x, p.z + 2) - y) > 0.9) {
       continue;
     }
     const m = ['dhRed', 'dhTeal', 'dhYellow', 'dhOrange', 'dhNavy'][Math.floor(R.next() * 5)];

@@ -599,6 +599,8 @@ export function ring() {
    * out the one cut inside the other by the width of a door, and a car went
    * through the rail to be stopped behind it.
    */
+  /* round the outside of a chicane eleven metres round, a length is long */
+  const give = C.real ? 5 : 1.5;
   for (const side of [0, 1]) {
     const sg = side ? 1 : -1;
     const was = R.edge[side].slice();
@@ -615,7 +617,7 @@ export function ring() {
         const rz = sg * R.hx[q];
         const over = rx * (bz - az) - rz * (bx - ax);
         const e = ((ax - x[q]) * (bz - az) - (az - z[q]) * (bx - ax)) / over - RAIL.back;
-        R.edge[side][q] = Math.max(was[q] - 1.5, Math.min(was[q] + 1.5, e));
+        R.edge[side][q] = Math.max(was[q] - give, Math.min(was[q] + give, e));
       }
     }
   }

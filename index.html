@@ -3060,20 +3060,23 @@
       .surf-rows i { font-style: normal; text-align: right; opacity: .55; } .surf-rows i.is-in { opacity: 1; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
       .surf-rows em { font: 900 italic 18px/1.45 var(--ui-font); text-align: right; }
       .surf-rows .is-me { background: var(--amber); }
-      .ride-panel .surf-rows { min-width: 0; margin: 4px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
-      .surf-hud .ride-p-acts { grid-template-columns: 1fr 1fr; }
-      /* a phone on its side: the panel is a page wide and all of it is there */
+      .surf-res { width: min(500px, calc(100vw - 36px)); padding-bottom: 0; }
+      .surf-res .surf-rows { min-width: 0; margin: 6px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
+      .surf-res .ride-b-tabs { margin-top: 6px; } .surf-res .ride-b-tabs button.is-on:not(.is-pick, :focus-visible) { outline: none; } .surf-res .surf-goals { margin-bottom: 0; }
+      /* the buttons are never under the fold, whatever the list above them */
+      .surf-res-foot { position: sticky; bottom: 0; margin: 0 -24px; padding: 2px 24px 20px; background: var(--cream); }
+      /* a phone on its side: two and two, and the first thing on it is the mark */
       @media (max-height: 480px) {
-        .surf-hud .ride-panel { width: min(560px, 74vw); padding: 10px 18px 12px; left: 18px; max-height: 96vh; }
-        .surf-hud .ride-p-time { font-size: 38px; }
-        .surf-hud .ride-p-row { margin: 4px 0 6px; } .surf-hud .ride-p-row b { font-size: 17px; }
-        .ride-panel .surf-rows { font-size: 13px; line-height: 1.45; margin-bottom: 4px; }
-        .surf-hud .ride-p-acts { grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 8px; } .surf-hud .ride-p-acts button.is-first { grid-column: auto; font-size: 13px; } .surf-hud .ride-p-acts button { min-height: 44px; line-height: 1.1; }
+        .surf-hud .surf-res { width: min(600px, calc(100vw - 130px)); padding-bottom: 0; }
+        .surf-res .surf-rows { font-size: 13px; line-height: 1.45; margin: 3px 0 4px; padding-top: 3px; }
+        .surf-res .gs-facts { margin: 5px 0; } .surf-res-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 0 -16px; padding: 4px 16px 11px; }
+        .surf-res-foot .gs-acts { margin-top: 0; } .surf-res-foot .gs-acts button.gs-go { min-height: 44px; font-size: 18px; } .surf-res-foot .gs-acts button { font-size: 13px; }
       }
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe i { position: absolute; left: -10%; right: -10%; height: 130%; top: calc(108% - var(--w) * 140%); background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
       .surf-wipe i:nth-child(1) { background: #17659a; margin-top: -9vh; } .surf-wipe i:nth-child(2) { background: #a9c4e2; margin-top: -4vh; left: -14%; }
-      @media (pointer: coarse) { .surf-meter { bottom: auto; top: 18px; } .surf-hud .ride-tip { bottom: auto; top: 112px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 46vw; font-size: 14px; } .surf-hud .ride-t-again { top: 60px; } }
+      @media (pointer: coarse) { .surf-meter { bottom: 100px; width: 28vw; } .surf-hud .ride-tip { bottom: auto; top: 60px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 40vw; font-size: 14px; } .surf-hud .ride-t-again, .ride-t-cam { left: auto; top: max(8px, env(safe-area-inset-top)); transform: none; padding: 9px 12px; background: var(--cream); font-size: 14px; border-width: 3px; box-shadow: 3px 3px 0 var(--ri); } .surf-hud .ride-t-again { right: calc(max(12px, env(safe-area-inset-right)) + 184px); } .ride-t-cam { right: calc(max(12px, env(safe-area-inset-right)) + 82px); } }
+      @media (max-height: 480px) { .surf-learn { top: 8px; left: auto; right: 290px; transform: none; gap: 9px; max-width: calc(100vw - 512px); padding: 5px 9px 5px 6px; } .surf-ring { min-width: 52px; height: 52px; padding: 5px; } .surf-ring b { padding: 0 6px; font-size: 14px; } .surf-learn-says { font-size: 14px; } .surf-dots { gap: 3px; margin-top: 4px; } .surf-dots i { width: 9px; height: 9px; border-width: 2px; } .surf-hud .ride-flash { top: 27%; } }
       @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }

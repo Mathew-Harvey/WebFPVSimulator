@@ -56,13 +56,26 @@ import { GOALS, SurfGoals } from './surfgoals.js';
 import { SHOTS, planEdit } from './surfedit.js';
 import { MOVES, SurfLesson } from './surflesson.js';
 import { SurfSound } from './surfsound.js';
-import { DOING, NAMES } from '../maps/surf/takes.js';
+import { KITS } from '../maps/surf/surfer.js';
+import { DOING, HZ, NAMES, takeAt } from '../maps/surf/takes.js';
 import { toWire } from '../maps/surf/wire.js';
 import { C_FACE, SET, SIZES } from '../maps/surf/wave.js';
 import { FilmScreen } from '../ui/filmscreen.js';
+import { SetupSheet, make, press, sheetLook } from '../ui/gamesheet.js';
+import {
+  closePadRow, openPadRow, padFaces, setPadRow, standardPad, walkRow,
+} from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 const SIZE_IDS = Object.keys(SIZES);
+/* What the set up page says of each thing there is to pick. */
+const SIZE_SAYS = {
+  clean: 'Room to learn', heavy: 'Big, with barrels', giant: 'The biggest there is',
+};
+const MODE_SAYS = { assist: 'Holds your line when you let go', manual: 'It is all you' };
+const CAM_NAMES = { chase: 'Bot quad', board: 'Your own eyes' };
+const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
+const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 /* What to do about each way of falling off, said once it has happened. */
 const NEXT_TIME = {
@@ -138,7 +151,7 @@ export class Surf {
     this.at = at;
     this.env = env;
     this.course = at.course;
-    this.prefs = { mode: 'assist', size: 'heavy', cam: 'chase', heats: 0, ...readJson(PREF_KEY) };
+    this.prefs = { mode: 'assist', size: 'heavy', cam: 'chase', heats: 0, kit: 0, ...readJson(PREF_KEY) };
     if (!SIZES[this.prefs.size]) {
       this.prefs.size = 'heavy';
     }
@@ -197,8 +210,14 @@ export class Surf {
     at.clock.from = () => this.t;
     this.sound = env.audio ? new SurfSound(env.audio) : null;
     this.hud = root ? this.mountHud(root) : null;
+    this.setup = null;
+    this.wear(this.prefs.kit);
     this.newHeat();
     this.lens(0, true);
+    /* a room's sea does not wait for anybody to read a page */
+    if (!this.shared) {
+      this.setUp();
+    }
     this.paint();
   }
 
@@ -256,7 +275,8 @@ export class Surf {
     col.append(words, dots);
     learn.append(ring, col, skip);
     const heat = el('div', 'surf-heat');
-    const panel = el('div', 'ride-panel');
+    sheetLook();
+    const panel = el('div', 'gs surf-res');
     panel.hidden = true;
     heat.hidden = true;
     const credit = el('div', 'ride-credit', '');
@@ -319,20 +339,24 @@ export class Surf {
     const again = el('button', 'ride-t-again', 'Restart');
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
-    pad.append(steer, hold('ride-t-pedal', 'Speed', 'drive'), hold('ride-t-brake', 'Stall', 'stall'), hold('ride-t-hop', 'Pop', 'pop'), again);
+    const view = el('button', 'ride-t-cam', 'Camera');
+    view.type = 'button';
+    view.addEventListener('click', () => this.toggleCam());
+    pad.append(steer, view, hold('ride-t-pedal', 'Speed', 'drive'), hold('ride-t-brake', 'Stall', 'stall'), hold('ride-t-hop', 'Pop', 'pop'), again);
     box.append(pad);
     this.hasTouch = true;
   }
 
   /* The pilot's own word for a hand: a key, a button or a stick. */
   hand(key) {
-    const way = this.hasTouch ? 0 : (this.keyHands || !this.stickSeen ? 1 : 2);
+    const pad = this.pad === undefined ? standardPad() : this.pad;
+    const way = this.hasTouch ? 0 : (this.keyHands || !(this.stickSeen || pad) ? 1 : (pad ? 3 : 2));
     return {
-      go: ['Speed', 'W', 'Stick forward'],
-      back: ['Stall', 'S', 'Stick back'],
-      left: ['Left', 'A', 'Stick left'],
-      right: ['Right', 'D', 'Stick right'],
-      crouch: ['Pop', 'Space', 'Throttle up'],
+      go: ['Speed', 'W', 'Stick forward', 'RT'],
+      back: ['Stall', 'S', 'Stick back', 'LT'],
+      left: ['Left', 'A', 'Stick left', 'Stick left'],
+      right: ['Right', 'D', 'Stick right', 'Stick right'],
+      crouch: ['Pop', 'Space', 'Throttle up', padFaces(pad).a],
     }[key][way];
   }
 
@@ -412,8 +436,8 @@ export class Surf {
         }),
       };
     });
+    this.shutPages();
     if (this.hud) {
-      this.hud.panel.hidden = true;
       this.hud.heat.hidden = true;
       this.hud.credit.textContent = '';
       this.hud.last.credit = '';
@@ -577,6 +601,9 @@ export class Surf {
     }
   }
 
+  /* The results, on the sheet every game has them on (src/ui/gamesheet.js):
+   * where and how, the mark, the list, what the heat did, what is next, and
+   * last the buttons. */
   showPanel() {
     const H = this.hud;
     if (!H) {
@@ -584,25 +611,28 @@ export class Surf {
     }
     const r = this.result;
     const P = H.panel;
-    P.replaceChildren();
-    P.append(el('div', 'ride-p-kick', `${this.course.name}, ${r.size}, ${MODE_NAMES[r.mode]}`));
-    const big = el('div', 'ride-p-time', mark(r.total));
+    const big = make('h2', 'gs-title is-big', mark(r.total));
     const place = ['', 'You won the heat', 'Second in the heat', 'Third in the heat', 'Fourth in the heat'][r.place];
-    big.append(el('span', 'ride-p-pb', r.pb && r.was ? `New best, up from ${mark(r.was)}` : (this.shared ? (r.pb ? 'New best' : `Your best ${mark(r.was)}`) : place)));
-    P.append(big);
+    const slip = r.pb && r.was ? `New best, up from ${mark(r.was)}` : (this.shared ? (r.pb ? 'New best' : `Your best ${mark(r.was)}`) : place);
+    big.append(make('span', 'gs-badge', slip));
     const rows = el('div', 'surf-rows');
     this.table(rows);
-    P.append(rows);
-    const row = el('div', 'ride-p-row');
-    const cell = (k, v) => {
-      const c = el('div');
-      c.append(el('b', '', v), el('span', '', k));
-      row.append(c);
+    const board = el('div', 'ride-p-board', '');
+    const facts = make('div', 'gs-facts');
+    const fact = (k, v) => {
+      if (v) {
+        const c = el('div', '', k);
+        c.prepend(el('b', '', v));
+        facts.append(c);
+      }
     };
-    cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
-    cell('In the barrel', `${r.tube.toFixed(1)} s`);
-    cell('Best move', this.notes[r.counted[0]] || '');
-    P.append(row);
+    fact('Top speed', `${Math.round(r.top * 3.6)} km/h`);
+    fact('In the barrel', `${r.tube.toFixed(1)} s`);
+    fact('Best move', this.notes[r.counted[0]]);
+    if (this.edit && this.edit.by.size) {
+      const names = [...this.edit.by];
+      fact('Filmed you', names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '));
+    }
     /* what this heat did, then what there is to do next */
     const goals = el('div', 'surf-goals');
     goals.append(el('b', '', `Goals, ${this.goals.done.size} of ${GOALS.length}`));
@@ -613,41 +643,227 @@ export class Surf {
     for (const g of this.goals.up().slice(0, 3 - Math.min(1, did.length))) {
       goals.append(el('div', 'surf-goal', g.says));
     }
-    P.append(goals);
-    const acts = el('div', 'ride-p-acts');
-    const act = (text, fn, first) => {
-      const b = el('button', first ? 'is-first' : '', text);
-      b.type = 'button';
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        b.blur();
-        fn();
-      });
-      acts.append(b);
-    };
-    act('Surf again', () => this.restart(), true);
-    if (!this.shared) {
-      const next = SIZES[SIZE_IDS[(SIZE_IDS.indexOf(this.at.brk.size.id) + 1) % SIZE_IDS.length]];
-      act(`${next.name} waves`, () => this.setSize(next.id));
+    const go = make('div', 'gs-acts');
+    go.append(press('Surf again', () => this.restart(), 'gs-go'));
+    const more = make('div', 'gs-acts');
+    if (this.edit) {
+      more.append(press('Watch your film', () => this.watch()));
     }
-    act(this.mode === 'assist' ? 'Try Manual' : 'Try Assisted', () => this.toggleMode());
-    act('Watch your film', () => this.watch());
-    if (this.edit && this.edit.by.size) {
-      const names = [...this.edit.by];
-      P.append(el('div', 'ride-p-by', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
-    }
+    more.append(press('Set up', () => this.setUp()));
     if (this.env.onFilm) {
-      act('Fly and film', () => this.env.onFilm());
+      more.append(press('Film from a quad', () => this.env.onFilm()));
     }
-    P.append(acts, el('div', 'ride-p-board', ''));
+    const foot = make('div', 'surf-res-foot');
+    foot.append(go, more);
+    P.replaceChildren(make('span', 'gs-tag', `${this.course.name}, ${r.size}, ${MODE_NAMES[r.mode]}`), big, rows, board, facts, goals, foot);
     P.hidden = false;
+    P.scrollTop = 0;
+    this.pick = walkRow(P, go.firstChild, 0, 'is-pick');
+    P.scrollTop = 0;
+    openPadRow(P, {
+      cls: 'is-pick',
+      first: this.pick,
+      onto: (b) => {
+        this.pick = b;
+      },
+    });
     /* The panel's best heats, kept where the bikes' times are: in points, a
      * tenth of a mark each, and more of them is better. */
     if (this.env.board && r.best > 0) {
       this.env.board({
-        host: P.lastChild, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
+        host: board, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
       });
     }
+  }
+
+  /* Whatever page is up is put away. */
+  shutPages() {
+    if (this.setup) {
+      this.setup.close();
+      this.setup = null;
+      this.escape(false);
+    }
+    if (this.hud && !this.hud.panel.hidden) {
+      this.hud.panel.hidden = true;
+      closePadRow(this.hud.panel);
+    }
+  }
+
+  /*
+   * THE PAGE BEFORE THE FIRST HEAT, the shared one (src/ui/gamesheet.js):
+   * what to surf, in what colours and with how much help. Behind it somebody
+   * in those colours is on those waves. It is up on the way in and when it is
+   * asked for, and never between one heat and the next.
+   */
+  setUp() {
+    if (!this.hud || this.setup || (this.shared && !this.edit)) {
+      return;
+    }
+    if (this.screen) {
+      this.unwatch();
+    }
+    this.shutPages();
+    this.hud.heat.hidden = true;
+    if (!this.edit) {
+      this.demo();
+    }
+    this.setup = new SetupSheet(this.hud.box, () => this.page(), {
+      /* back to the results, while there are any */
+      back: () => {
+        if (this.edit) {
+          this.shutPages();
+          this.showPanel();
+        }
+      },
+      turned: () => {
+        this.savePrefs();
+        if (this.sound) {
+          this.sound.event('tick');
+        }
+      },
+    });
+    this.escape(true);
+  }
+
+  /* Escape on the page goes back to the results it came from, before the
+   * shell has it for the pause; with none behind it, it is the pause. */
+  escape(on) {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    if (!this.onEscape) {
+      this.onEscape = (e) => {
+        if (e.code === 'Escape' && this.edit && !this.paused && !this.busy()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.setup.key('Escape');
+        }
+      };
+    }
+    window[on ? 'addEventListener' : 'removeEventListener']('keydown', this.onEscape, true);
+  }
+
+  page() {
+    const id = this.at.brk.size.id;
+    const best = this.bests[`${id}.${this.mode}`] || 0;
+    const round = (list, now, d) => list[(list.indexOf(now) + d + list.length) % list.length];
+    const kit = this.prefs.kit;
+    return {
+      tag: this.course.name,
+      title: 'Set up',
+      best: best ? `Your best heat here is ${mark(best)}` : '',
+      rows: [
+        ...(this.shared ? [] : [{
+          name: 'Waves', value: SIZES[id].name, small: SIZE_SAYS[id], turn: (d) => this.swell(round(SIZE_IDS, id, d)),
+        }]),
+        {
+          name: 'Colours', value: KIT_NAMES[kit], paints: KITS.map((k) => `linear-gradient(90deg, ${css(k.suit)} 50%, ${css(k.board)} 50%)`), paint: kit, turn: (d) => this.wear(round(KITS.map((k, i) => i), kit, d)),
+        },
+        {
+          name: 'Help',
+          value: MODE_NAMES[this.mode],
+          small: MODE_SAYS[this.mode],
+          turn: () => {
+            this.mode = this.mode === 'assist' ? 'manual' : 'assist';
+          },
+        },
+        {
+          name: 'Camera',
+          value: CAM_NAMES[this.camMode] || CAM_NAMES.chase,
+          turn: () => {
+            this.camMode = this.camMode === 'board' ? 'chase' : 'board';
+          },
+        },
+      ],
+      go: { label: 'Surf', act: () => this.restart() },
+      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      keys: this.controls(),
+    };
+  }
+
+  /* The controls, for the hands this player has. */
+  controls() {
+    if (this.hasTouch) {
+      return 'Drag on the left to steer. Speed lets go of the rope, then goes faster. Stall slows you for a barrel. Hold Pop and let go to jump.';
+    }
+    const g = standardPad();
+    if (g && !this.keyHands) {
+      const F = padFaces(g);
+      return `Left stick steers. RT lets go of the rope, then goes faster. LT slows you for a barrel. Hold ${F.a} and let go to jump. RB is the camera, ${F.y} held starts again.`;
+    }
+    if (!this.keyHands && (this.env.keyboard && !this.env.keyboard())) {
+      return 'Steer with the stick. Forward lets go of the rope, then goes faster. Back slows you for a barrel. Throttle up and let go to jump.';
+    }
+    return 'A and D steer. W lets go of the rope, then goes faster. S slows you for a barrel. Hold Space and let go to jump. V is the camera.';
+  }
+
+  /* The pilot's own colours, on their figure wherever this page draws it. */
+  wear(i) {
+    this.prefs.kit = Number.isInteger(i) && KITS[i] ? i : 0;
+    this.people.wear(this.prefs.kit);
+  }
+
+  /* Another sea, picked on the page: a heat surfed on the last one is over. */
+  swell(id) {
+    if (this.shared || !SIZES[id]) {
+      return;
+    }
+    this.prefs.size = id;
+    this.at.setSize(id);
+    this.edit = null;
+    this.demo();
+  }
+
+  /*
+   * What is going on behind the page: one of the lineup's own rides on these
+   * waves, by a figure in the pilot's colours, from the bot quad.
+   */
+  demo() {
+    const T = this.people.learn();
+    this.state = 'page';
+    this.k += SET.length - (((this.k % SET.length) + SET.length) % SET.length) + 1;
+    const take = T[((this.k % T.length) + T.length) % T.length];
+    const from = this.k * this.at.brk.period;
+    this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3), i: 0 };
+    this.t = from + take.go + 1.2;
+    this.people.keep(this.k);
+    this.people.alone(false);
+    this.people.filmCut();
+    this.off = null;
+    this.goAt = 0;
+  }
+
+  playDemo(dt) {
+    const D = this.ridden;
+    const S = this.people.self;
+    this.t += dt;
+    if (this.t > D.end) {
+      this.demo();
+      return;
+    }
+    takeAt(D.take, this.at.brk, this.k, this.t, S);
+    S.k = this.k;
+    S.claim = false;
+    S.since = this.t - this.k * this.at.brk.period - D.take.go;
+    S.z0 = S.z;
+    this.useQuat = false;
+    /* out in front of them and off the wave, with the lip coming after */
+    const cam = this.cam;
+    if (!this.off) {
+      this.off = [S.x, S.y, S.z];
+    }
+    const k = dt > 0 ? 1 - Math.exp(-dt * 2.2) : 0;
+    this.off[0] += (S.x - this.off[0]) * k;
+    this.off[1] += (S.y - this.off[1]) * k;
+    this.off[2] = S.z;
+    cam[0] = this.off[0] + 11;
+    cam[1] = this.off[1] + 2.6;
+    cam[2] = S.z + 13;
+    this.dry(cam, S, false);
+    cam[3] = S.x;
+    cam[4] = S.y * 0.7 + this.off[1] * 0.3 + 1.4;
+    cam[5] = S.z - 1;
+    this.fov = 48;
   }
 
   /* ---------------------------------------------------------------- */
@@ -656,7 +872,7 @@ export class Surf {
 
   savePrefs() {
     writeJson(PREF_KEY, {
-      mode: this.mode, size: this.prefs.size, cam: this.camMode === 'board' ? 'board' : 'chase', heats: this.prefs.heats, learnt: this.prefs.learnt || [],
+      mode: this.mode, size: this.prefs.size, cam: this.camMode === 'board' ? 'board' : 'chase', heats: this.prefs.heats, kit: this.prefs.kit, learnt: this.prefs.learnt || [],
     });
   }
 
@@ -669,6 +885,16 @@ export class Surf {
     this.savePrefs();
     this.k += SET.length;
     this.restart();
+  }
+
+  /* What the pause page's rows are set to now, by what each one does. */
+  pauseValues() {
+    const f = this.camMode === 'friend' ? this.filmers.get(this.friend) : null;
+    return {
+      'ride-cam': f ? f.name : CAM_NAMES[this.camMode] || CAM_NAMES.chase,
+      'ride-mode': MODE_NAMES[this.mode],
+      'ride-size': this.at.brk.size.name,
+    };
   }
 
   nextSize() {
@@ -720,14 +946,34 @@ export class Surf {
     if (this.busy()) {
       return true;
     }
+    if (this.setup) {
+      return this.setup.key(code);
+    }
+    const P = this.hud && !this.hud.panel.hidden ? this.hud.panel : null;
+    const way = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[code];
+    if (P && way) {
+      this.pick = walkRow(P, this.pick, way, 'is-pick');
+      setPadRow(this.pick);
+      return true;
+    }
     switch (code) {
       case 'KeyR':
         this.restart();
         return true;
       case 'Enter':
       case 'NumpadEnter':
-        if (this.state === 'done' && !this.screen) {
-          this.restart();
+        if (P && this.pick && this.pick.isConnected) {
+          this.pick.click();
+        }
+        return true;
+      case 'KeyF':
+        if (P) {
+          this.watch();
+        }
+        return true;
+      case 'KeyG':
+        if (P) {
+          this.setUp();
         }
         return true;
       case 'KeyV':
@@ -781,7 +1027,7 @@ export class Surf {
       st.drive = up ? 1 : 0;
       st.stall = dn ? 1 : 0;
       st.pop = sp;
-      if (!(up || dn || lf || rt || sp) && this.env.keyboard && !this.env.keyboard()) {
+      if (!(up || dn || lf || rt || sp) && ((this.env.keyboard && !this.env.keyboard()) || this.padOn())) {
         this.keyHands = false;
       }
     } else {
@@ -793,6 +1039,7 @@ export class Surf {
         this.legs = true;
       }
       st.pop = Boolean(this.legs) && ch.throttle > 0.7;
+      this.readPad(st);
     }
     if (this.hasTouch) {
       const T = this.touch;
@@ -813,6 +1060,64 @@ export class Surf {
       }
     }
     return st;
+  }
+
+  /*
+   * A game pad, held as in every game on the ground: the left stick steers,
+   * the right trigger goes and the left one slows, A is the legs. The right
+   * stick still does what the quad's does, for whoever came from flying.
+   */
+  readPad(st) {
+    const g = standardPad();
+    this.pad = g;
+    if (!g) {
+      return;
+    }
+    const v = (i) => (g.buttons[i] ? g.buttons[i].value : 0);
+    const x = g.axes[0] || 0;
+    const a = Math.max(0, Math.abs(x) - 0.12) / 0.88;
+    if (a > 0) {
+      /* finer round the middle, all of it at the end */
+      st.steer = Math.sign(x) * Math.min(1, 0.6 * a + 0.45 * a * a);
+    }
+    st.drive = Math.max(st.drive, v(7) > 0.08 ? v(7) : 0);
+    st.stall = Math.max(st.stall, v(6) > 0.08 ? v(6) : 0);
+    /* the left stick is the quad's throttle too, and pushing it is no jump */
+    st.pop = v(0) > 0.5;
+    if (a > 0 || v(7) > 0.08 || v(6) > 0.08 || v(0) > 0.5) {
+      this.stickSeen = true;
+    }
+  }
+
+  /* Somebody has a hand on it. */
+  padOn() {
+    const g = standardPad();
+    return Boolean(g && (Math.abs(g.axes[0] || 0) > 0.4 || [0, 6, 7].some((i) => g.buttons[i] && g.buttons[i].value > 0.3)));
+  }
+
+  /* Its buttons that are a press: the camera, and the heat again for Y held.
+   * One that was down when a page went is not one. */
+  padPress(dtMs, off) {
+    const g = this.pad;
+    if (!g || this.keyHands || off) {
+      this.padCam = true;
+      this.padY = -1;
+      return;
+    }
+    const on = (i) => Boolean(g.buttons[i] && g.buttons[i].pressed);
+    if (on(5) && !this.padCam) {
+      this.toggleCam();
+    }
+    this.padCam = on(5);
+    if (!on(3)) {
+      this.padY = 0;
+    } else if (this.padY >= 0) {
+      this.padY += dtMs;
+      if (this.padY > 450) {
+        this.padY = -1;
+        this.restart();
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -938,18 +1243,22 @@ export class Surf {
   frame(dtMs, ch, paused) {
     const st = this.read(ch);
     const dt = Math.min(100, dtMs) / 1000;
+    this.paused = paused;
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
+    this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
-      if (!paused && st.drive > 0.4 && !this.screen && !this.busy()) {
-        this.restart();
-      } else {
-        this.playEdit(paused ? 0 : dt);
-        this.hear(dtMs, paused || this.edit.rate === 0);
-        this.paint();
-        return;
-      }
+      this.playEdit(paused ? 0 : dt);
+      this.hear(dtMs, paused || this.edit.rate === 0);
+      this.paint();
+      return;
+    }
+    if (this.setup) {
+      this.playDemo(paused ? 0 : dt);
+      this.hear(dtMs, paused);
+      this.paint();
+      return;
     }
     if (!paused || this.shared) {
       this.advance(dt, st);
@@ -1335,13 +1644,27 @@ export class Surf {
     this.fov = FOV_BOARD;
   }
 
+  /* How far right of the middle that is, in halves of the screen. Measured
+   * when a page comes up or the window changes, and not each frame. */
+  beside() {
+    const page = this.setup ? this.setup.el : this.hud.panel;
+    const w = window.innerWidth;
+    if (this.sideOf !== page || this.sideW !== w) {
+      this.sideOf = page;
+      this.sideW = w;
+      this.side = clamp((page.offsetLeft + page.offsetWidth) / w, 0.3, 0.8);
+    }
+    return this.side;
+  }
+
   aim(camera) {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
-    if (this.edit && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
-      /* the results are on the left: the surfer goes in the right of it */
-      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.42));
+    if (this.hud && (this.setup || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
+      /* the page is on the left: the surfer goes in the middle of what it
+       * leaves, however much of a phone it takes */
+      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.beside()));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -1505,7 +1828,7 @@ export class Surf {
     }
     const H = this.hud;
     const e = this.edit;
-    H.panel.hidden = true;
+    this.shutPages();
     const top = () => {
       e.i = 0;
       e.set = -1;
@@ -1586,9 +1909,10 @@ export class Surf {
         node.classList.toggle(cls, on);
       }
     };
-    flag('replay', H.box, 'is-edit', Boolean(this.edit));
+    const page = Boolean(this.edit || this.setup);
+    flag('replay', H.box, 'is-edit', page);
     flag('over', H.box, 'is-over', this.state === 'over');
-    if (this.edit) {
+    if (page) {
       H.wipe.hidden = true;
       L.wipe = -1;
       return;
@@ -1630,8 +1954,10 @@ export class Surf {
     }
     const Q = this.lesson;
     const move = this.state === 'tow' || this.state === 'ride' ? Q.now : null;
-    if (L.move !== move) {
-      L.move = move;
+    /* another pair of hands picked up mid lesson has its own key said */
+    const said = move && `${move} ${this.hand('go')}`;
+    if (L.move !== said) {
+      L.move = said;
       const w = MOVES.find((x) => x.id === move);
       H.learn.hidden = !w;
       if (w) {
@@ -1670,6 +1996,8 @@ export class Surf {
     P.keep(null);
     P.alone(false);
     P.filmCut();
+    P.wear(0);
+    this.shutPages();
     this.at.clock.from = null;
     this.at.clock.t = this.t;
     if (this.sound) {

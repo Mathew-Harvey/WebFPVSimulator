@@ -33,7 +33,11 @@ export const MOVES = [
   { id: 'pump', key: 'crouch', says: 'Hold it down the face, let go at the bottom: a pump' },
   { id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you' },
   { id: 'air', key: 'crouch', then: 'right', says: 'Hold it on the way up, let go at the lip' },
-  { id: 'flip', key: 'back', says: 'In the air: lean back and flip it' },
+  /* Asked for on the water it is a jump that is wanted first: the key for the
+   * flip alone, held down there, only slowed them until the lip shut. */
+  {
+    id: 'flip', key: 'back', says: 'In the air: lean back and flip it', first: { key: 'crouch', then: 'right', says: 'Jump off the lip again, then lean back in the air' },
+  },
 ];
 const FIRST = ['rope', 'down', 'up', 'turn'];
 /* How long a move stays up, ticked, before the next. */

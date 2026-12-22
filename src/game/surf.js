@@ -475,9 +475,9 @@ export class Surf {
     this.edit = null;
     this.result = null;
     /* three riders, a wave of the set each by turns, marked as this heat is:
-     * the easier the hands, the kinder the draw */
+     * the easier the hands, the kinder the draw, and kindest the first time */
     const T = this.people.learn();
-    const kind = this.mode === 'assist' ? 0.66 : 0.95;
+    const kind = this.mode === 'assist' ? 0.66 + 0.03 * Math.min(5, this.prefs.heats) : 0.95;
     const first = Math.floor(Math.random() * NAMES.length);
     this.rivals = [0, 1, 2].map((i) => {
       const who = (first + i * 2) % NAMES.length;
@@ -2150,10 +2150,12 @@ export class Surf {
     const Q = this.lesson;
     const move = this.state === 'tow' || this.state === 'ride' ? Q.now : null;
     /* another pair of hands picked up mid lesson has its own key said */
-    const said = move && `${move} ${this.hand('go')}`;
+    const wet = m.state !== 'air';
+    const said = move && `${move} ${wet} ${this.hand('go')}`;
     if (L.move !== said) {
       L.move = said;
-      const w = MOVES.find((x) => x.id === move);
+      const all = MOVES.find((x) => x.id === move);
+      const w = all && wet && all.first ? all.first : all;
       H.learn.hidden = !w;
       if (w) {
         H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');

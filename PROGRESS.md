@@ -79867,6 +79867,46 @@ those words are a little smaller. All nine languages were read in the page at
 
 `check:surf` now fails when a word of the surfing has no translation (63
 checks). It was tried with a goal misspelt, and said so.
+
+## 2026-12-22, Ryujin Point: somebody who has never played, and somebody hitting every key
+
+The hands in `check:surf` were all people who can surf. Two more were made
+who cannot. One reads the lesson's card for half a second to a second and a
+half, holds the key it says and nothing else, and hits a wrong one in ten.
+The other knows nothing and hits everything. Both found something bad.
+
+**The first card threw people off.** "Drop down the face", with the key for
+left: held, Assisted took it for a cutback as soon as it was past half way
+down, turned the board round into the white water, and the first wave of
+somebody's life was over in about six seconds. A cutback now needs them to be
+at the foot of the wall, out ahead of it, for longer than the drop takes, and
+left held otherwise is a line along the foot of the wall and not out on the
+flat. Held from one second in and never let go, it was a fall in four seconds
+on nearly every wave and is a ride of about twenty now. Cutbacks asked for
+from out ahead come off more often than they did.
+
+**The last card slowed them until it shut.** The backflip's card asked for
+the lean back while they were still on the water, where that is the brake. On
+the water it asks for the jump now, and for the lean once they are up.
+
+On the default waves a first heat that does as the cards say goes from rides
+of 6, 28 and 6 seconds to 40, 29 and 29.
+
+**Hitting every key beat surfing.** Tiny hops, turned half round by whatever
+was held, were worth more than a turn off the lip. An air is worth all of it
+from about a second off the water now and a fifth of it for a hop, and one the
+help had to straighten at the water is worth less. Random hands went from 5.5
+a wave to 4.4 on the default waves, and the people who surf it are where they
+were. They still win a share of heats against the three in Assisted, so those
+three now start as easy as before and get a little better each heat for five.
+
+Tried and taken out again: making the brake in Assisted bring them down the
+wall on the giants. It saved some falls and cost most of the barrels. The
+giants stay hard, and the check says so.
+
+Six checks for all of it in `check:surf` (69 now). On the model as it was,
+four of them fail.
+
 ## 2026-12-23, Downhill, round five: longer tracks, and the bikes in nine languages (draft, not on main)
 
 The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken. The weakest thing on the last list was that a run was over in 35 seconds.
@@ -79900,3 +79940,18 @@ Frames paired against the shorter tracks at the same places, drawn in software w
 The film judge pays half again for two riders in one picture, and calls a money shot when two are framed over a feature (`src/game/film.js`). On both bike tracks every rider was alone, 200 m from the next, and a group of one: neither could ever be won, by a pilot or by a bot. They now come down two, two and one (`PACKS` in `src/maps/downhill/riders.js`), 0.8 seconds apart, the same five bikes and no more drawn than before. The gap is a time and not a distance: a first try in metres came out 5.5 to 11 m for one pair and 10 to 21 m for the other, because the module keeps riders so many seconds apart and one pair had been put down in a slow corner.
 
 `check:downhill` (34) holds a pair to between 3 and 20 m for the whole way down, and flies a plain camera behind one for 45 seconds: 8,865 points and seven money shots in the town, 8,442 and six on the ridge, where one rider alone is worth 4,732 and 4,630 and none. The solo feed of the plant is five riders as it was; where they start is all that moved.
+## 2026-12-22, Ryujin Point: joined with the release branch again, and what standing still films
+
+The release branch at 7925ff5 is merged in: longer downhill tracks and their
+words, the GT circuits and the new surfaces. Its words and these had 63
+strings in common, written twice. The later of each pair was the one in
+force, so the earlier was taken out and nothing read changes. On the joined
+tree: `check:surf` 69 of 69, `lint:i18n`, `lint:preload`, the surf, surftouch,
+surffilm and surfsave scenes, and two players in one room
+(`together-shots --only=surf`), all pass. A picture on High shows no stripes.
+
+The surfing was wrong about hands that do nothing clever, so filming was asked
+the same thing. A quad parked at the best of 450 places over a minute of the
+default waves makes 391 points looking one way and 864 turning to whoever is
+nearest, both a D. The bot pilots chasing them made 1124 to 1522. Following
+the surfer is what pays, and nothing was changed.

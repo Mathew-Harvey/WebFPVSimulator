@@ -65,6 +65,7 @@ import { buildCrowd } from './crowd.js';
 import { buildGrowth } from './growth.js';
 import { drawWindows } from './windows.js';
 import { LandBins, landPaint } from './land.js';
+import { depthFirst } from './first.js';
 import { SKIES, gradeOf, lightOf } from './light.js';
 
 /* The judge's slot for this page's own rider; the guests' follow it. */
@@ -123,6 +124,23 @@ const PAINT = {
 /* The course's slab                                                   */
 /* ------------------------------------------------------------------ */
 
+/* Where the line is timber: the stretches [from, to] of its kickers and its
+ * landings. */
+function rampsOf(course) {
+  const ramps = [];
+  for (const fl of course.flights) {
+    const leg = legAt(course, fl.a - 0.01);
+    if (leg.f && (leg.f.kind === 'gap' || leg.f.kind === 'step')) {
+      ramps.push([leg.s0 + leg.f.at, leg.s0 + leg.f.at + leg.f.ramp]);
+      if (leg.f.kind === 'gap') {
+        const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
+        ramps.push([g1, g1 + leg.f.land]);
+      }
+    }
+  }
+  return ramps;
+}
+
 /*
  * THE SLAB is the course's surface drawn as the riders ride it: across
  * from one side of the line to the other at every station down it, the
@@ -145,17 +163,7 @@ function drawSlab(kit, course, ground, paint, trail) {
     }
     st.push({ s: S[k], h: H[k] });
   }
-  const ramps = [];
-  for (const fl of course.flights) {
-    const leg = legAt(course, fl.a - 0.01);
-    if (leg.f && (leg.f.kind === 'gap' || leg.f.kind === 'step')) {
-      ramps.push([leg.s0 + leg.f.at, leg.s0 + leg.f.at + leg.f.ramp]);
-      if (leg.f.kind === 'gap') {
-        const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
-        ramps.push([g1, g1 + leg.f.land]);
-      }
-    }
-  }
+  const ramps = rampsOf(course);
   /*
    * THE LINE EVERYBODY RIDES wanders as a pack's wheels do, wide to the
    * outside of a corner and tight across its middle. Where it is, is all the
@@ -418,7 +426,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   earth.name = 'land';
   earth.add(...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false));
   map.scene.add(earth);
-  const glass = I.panes.length ? drawWindows(I.panes) : null;
+  const glass = I.panes.length ? drawWindows(I.panes, low) : null;
   if (glass) {
     map.scene.add(glass.mesh);
   }
@@ -443,6 +451,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     mist: !town ? 0.34 : 0.16,
     sunAir: SKIES[id].air,
   });
+  /* the ridge on Low has little in front of anything, and is as well without */
+  const first = low && !town ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
+    (o) => o.material.isMeshToonMaterial && !o.material.transparent && !o.parent.name.startsWith('props:nn'));
   const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
   const focus = map.updateShadowFocus;
   const seen = new THREE.Vector3();
@@ -470,8 +481,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
 
   /* WHAT GROWS, near the camera; nothing through a wall or a prop */
+  const boards = rampsOf(course);
   const growth = buildGrowth({
     id, course, ground, quality: qid,
+    bare: (s) => boards.some(([a, b]) => s > a - 0.3 && s < b + 0.3) || Boolean(legAt(course, s).slab),
     spots: parts.filter((p) => p.t === 'box').map((p) => ({
       x: (p.lo[0] + p.hi[0]) / 2, z: (p.lo[2] + p.hi[2]) / 2, hx: (p.hi[0] - p.lo[0]) / 2, hz: (p.hi[2] - p.lo[2]) / 2,
     })).filter((p) => p.hx > 0.2 && p.hz > 0.2),
@@ -527,6 +540,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     vinyl.dispose();
     light.dispose();
+    if (first) {
+      first.dispose();
+    }
     unworn.forEach((f) => f());
     land.dispose();
     growth.dispose();

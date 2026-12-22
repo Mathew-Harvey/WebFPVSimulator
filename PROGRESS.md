@@ -79439,6 +79439,54 @@ The owner, on round one: the screenshots are too low res, raise the graphical fi
 - Not run: `lint:catalog`, which needs the Betaflight sources, and `npm run verify`: nothing here is the plant, the module ABI or the build.
 - Seen in pictures at Low, Medium and High down both tracks. Not ridden or flown by a person, and the sounds were not heard. New words are in English only.
 
+## 2026-12-22, Downhill, round three: what nobody sees is not painted, and a polish pass
+
+The owner, after round two: "go for anophter round of graphical polish and perforamnce". Still a draft; nothing on test, main or Steam.
+
+### Speed
+
+- `src/maps/downhill/first.js`, new. The walls, the roofs and the hill go down once as depth alone, four meshes for the whole map, before anything is painted. In the town more than half of a frame on High went on walls behind walls. It costs two to four draw calls and the triangles again with only a position each. It is off on the ridge on Low, where there is little in front of anything and it bought nothing.
+- The handlebars are drawn first and the sky last, for the same reason.
+- `light.js`: a face turned from the sun no longer reads a shadow map to be told it is in shade, and the near shadow is four reads on every setting (High had nine).
+- `skin.js`: the hatching is gone altogether, and with its channel gone the drawn texture is two bytes a place and not four.
+- On Low the handlebars have fewer sides (`fine` in `shape.js`).
+
+### Polish
+
+- Pines: each tier carries the shade of the one above it. It is done by turning the normals at a tier's top to the ground, so a frame pays nothing for it. On Low the near ones have a ragged hem.
+- On Low the houses beside the line had panes of glass and nothing round them. The panes now draw their own surround, bars and shutters there, and the doors are there.
+- The trams and the train were boxes with a stripe. They have windows, doors, a face with lamps, wheels and a roof (`coach` in `facade.js`), the same solid box behind.
+- The finish arches have bands and feet; the end of each gap's landing, which a rider looks at for the whole flight, has a banner, and uprights and a beam on the mountain; the stone lanterns have a proper cap.
+- Short grass reaches in over the trail's edge, and the turf there has two tones.
+
+### For the latency rule
+
+- Nothing of input, polling or hand off is touched, and no file outside the two tracks and the ride.
+- Headless Chromium with no GPU, the sum of a frame's passes, a ratio and not a time. Riding at 60 m and 300 m, round two against now, one page at a time: ridge High 1073 and 1048 ms to 824 and 756, town High 1255 and 1038 to 773 and 715; two runs each on Low, ridge 165 and 161 to 156 and 135, town 148 and 138 to 123 and 115. Draw calls up by 2 to 6. Triangles up: town Low 236k to 362k, ridge High 914k to 1195k, positions only for the most part.
+- Parked in a quad at the start on Low, three runs each: ridge 68 to 71, town 74 to 70. That is no change.
+- Input to screen on a real machine has not been read. A real card may gain less than this from not shading, because it already refuses some of it, and pays differently for corners.
+
+### What went wrong
+
+- The first go at grass over the edge grew it out of the timber of the ramps. Growth now asks whether the course is boards or bare rock there.
+- Four ragged tiers on every pine on Low cost a tenth of the ridge's frame. Only the ones near the line have them.
+- The parked comparison was first made with both runs on the same server, so it said the town had got worse when it was comparing a build with itself. The port was written into the script. Run again properly, above.
+- `gen-preload` lists tracked files only, so a new module fails `lint:preload` until it is added to git.
+- `lint:input` gave four failures when ten lints ran at once and the usual two alone.
+
+### Checks this turn
+
+- Pass: `check:ride` 30 of 30, `check:downhill` 26 of 26, `minigames-check` `downhill`, `ride`, `ridetouch`, `menu`, `film`, `together-shots --only=downhill`, `check:driftroom`, `net:selftest`, `lint:preload`, `lint:boot`, `lint:fc`, `lint:quality`, `lint:responsive`, `lint:cursor`, `lint:i18n`, `lint:frame`.
+- Fail, and the same as on main 9be976d: `lint:memory` (sunny), `lint:shell`, `lint:input` (2), `lint:nouns` (148, none of this branch's).
+- Not run: `npm run verify` (no plant, module ABI or build change), `check:takeoff` and `lint:catalog`.
+- Seen in pictures at Low, Medium and High down both tracks. Not ridden by a person. The cover and card pictures are round two's.
+
+### The full suite, run after the entry above
+
+- `npm run verify` on this branch: 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 51"). Run again on main 9be976d in a clean worktree: the same row, number for number, so it is not this branch's. Its cause is written up under "OPEN QUESTIONS: check 16, map-isolation". Determinism, the flight numbers, `world-golden` (36 of 36) and `console-clean` pass.
+- `check:takeoff`: all pass.
+- It found nothing in Downhill to fix. Still not ridden by a person.
+
 ## 2026-12-22, Ryujin Point: a big wave to surf, or to chase and film with a quad
 
 The owner: "and finally make a big wave surfing mini game, where i can chase and film or surf. Research these games, they should stand alone an dbe amamzing in their own right aaa quality", with many rounds of self verification. Then, the same day: run performance tests and bug checks on all new code, write tests to cover it, review how it plays and reads, and keep going round.

@@ -157,7 +157,7 @@ const RIDGE = {
     { len: 32, grade: 0.1, half: 2.6, f: { kind: 'gap', at: 6, ramp: 5, lip: 1.4, gap: 12, depth: 4.5, land: 6 }, name: 'Fire road gap' },
     { len: 22, turn: -90, grade: 0.14, half: 2.6, berm: -1 },
     { len: 20, grade: 0.16, half: 2.6 },
-    { len: 48, grade: 0.07, half: 2.8, f: { kind: 'gap', at: 8, ramp: 6, lip: 1.8, gap: 20, depth: 16, land: 8, water: true }, name: 'Canyon gap' },
+    { len: 48, grade: 0.07, half: 2.8, f: { kind: 'gap', at: 8, ramp: 6, lip: 1.8, gap: 16.5, depth: 16, land: 10, water: true }, name: 'Canyon gap' },
     { len: 18, turn: 90, grade: 0.18, half: 2.6, berm: 1 },
     { len: 30, grade: 0.3, half: 3.0, rocks: true, name: 'Rock garden' },
     { len: 26, grade: 0.22, half: 2.8, f: { kind: 'drop', height: 6 }, name: 'Cliff drop' },

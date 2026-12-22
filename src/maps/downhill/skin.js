@@ -210,52 +210,6 @@ class Pen {
     this.stroke(pts, w, 0.95, 1.2);
   }
 
-  /*
-   * THE HATCH, in blue: what the light's shader lays over a shaded face and
-   * nowhere else (light.js), so a thing turned away from the sun is drawn
-   * there and not only darker. Lines a `gap` apart along (a, -b), broken
-   * where a hand lifts, and a few across them at half the weight. A whole
-   * number of lines to the tile, so it wraps.
-   */
-  hatch(gap, w, a = 1, b = 1, cross = 0.35) {
-    const run = (n, dx, dy, alpha, keep) => {
-      const len = Math.hypot(dx, dy) * S;
-      for (let k = 0; k < n; k += 1) {
-        const x0 = (k + this.r(-0.16, 0.16)) * (S / n);
-        let t = this.r(-0.1, 0.1);
-        while (t < 1) {
-          const l = this.r(50, 170) / len;
-          if (this.r() < keep) {
-            const pts = [];
-            for (let i = 0; i <= 3; i += 1) {
-              const u = t + (l * i) / 3;
-              pts.push([(((x0 + dx * S * t) % S) + S) % S + dx * S * (u - t) + this.r(-1, 1), (((dy * S * t) % S) + S) % S + dy * S * (u - t) + this.r(-1, 1)]);
-            }
-            const xs = pts.map((q) => q[0]);
-            const ys = pts.map((q) => q[1]);
-            this.g.globalCompositeOperation = 'lighter';
-            this.wrap(Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w, (g) => {
-              g.strokeStyle = `rgba(0,0,255,${alpha})`;
-              g.lineCap = 'round';
-              for (let i = 0; i < 3; i += 1) {
-                g.lineWidth = w * [1, 0.8, 0.45][i];
-                g.beginPath();
-                g.moveTo(pts[i][0], pts[i][1]);
-                g.lineTo(pts[i + 1][0], pts[i + 1][1]);
-                g.stroke();
-              }
-            });
-          }
-          t += l + this.r(6, 26) / len;
-        }
-      }
-    };
-    run(Math.round(S / gap), a, -b, 1, 0.9);
-    if (cross > 0) {
-      run(Math.round(S / gap), a, b, 0.55, cross);
-    }
-  }
-
   /* A few short heavy ticks side by side, each a wedge: how a pen says
    * that an edge is chipped or a face is rough. */
   ticks(n, len, w, a = 0.95) {
@@ -339,7 +293,7 @@ class Pen {
    * tile, each with a lit face, a face and a dark face cut by hard edges,
    * black in the joints between them, wide in some and closed in others (more
    * of them closed as `shut` goes up). The
-   * dark faces are hatched even in the sun.
+   * dark faces are ticked.
    */
   blocks(cx, cy, o = {}) {
     const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
@@ -581,7 +535,6 @@ const SURFACES = {
         const y = p.r(S);
         p.stroke([[x, y], [x + p.r(4, 12), y + p.r(-2, 2)]], 2.2, 0.7, 0.8);
       }
-      p.hatch(18.3, 4.4, 1, 1, 0);
     },
   },
   rubble: {
@@ -594,7 +547,6 @@ const SURFACES = {
       for (let i = 0; i < 8; i += 1) {
         p.blot(p.r(S), p.r(S), p.r(12, 34), p.r(8, 22), p.r(80, 170), 0.4);
       }
-      p.hatch(23, 5.4, 1, 1, 0);
     },
   },
   cobble: {
@@ -604,7 +556,6 @@ const SURFACES = {
       p.stones(13, 1.25, { jit: 0.13, round: 11, amp: 34, gap: 4.4, marks: 0.3, heavy: 1.8 });
       p.wash(16, 40, 120, 22);
       p.ticks(12, 11, 3.2, 0.7);
-      p.hatch(26, 6, 1, 1, 0);
     },
   },
   paving: {
@@ -620,7 +571,6 @@ const SURFACES = {
         p.crack(p.r(S), p.r(S), p.r(70, 170), 3.4, p.r(TAU));
       }
       p.ticks(10, 13, 3.2, 0.75);
-      p.hatch(21, 5, 1, 1, 0);
     },
   },
   asphalt: {
@@ -653,7 +603,6 @@ const SURFACES = {
       });
       p.stroke([[x, y], [x + 75, y + 1], [x + 150, y], [x + 151, y + 50], [x + 150, y + 100], [x + 75, y + 99], [x, y + 100], [x - 1, y + 50], [x, y]], 5, 0.9, 1.5);
       p.ticks(16, 16, 3.2, 0.8);
-      p.hatch(18.3, 4.4, 1, 1, 0);
     },
   },
   /* roof tiles, rows of round ends, v down the slope */
@@ -690,7 +639,6 @@ const SURFACES = {
         p.blot(p.r(S), p.r(S), p.r(14, 44), p.r(10, 30), p.r() < 0.6 ? 78 : 168, 0.38);
       }
       p.ticks(18, 12, 3.4, 0.85);
-      p.hatch(24.4, 5.6, 1, 1, 0);
     },
   },
   /* boards laid across v, their grain along u */
@@ -754,7 +702,6 @@ const SURFACES = {
         }
       }
       p.ticks(16, 14, 3.4, 0.85);
-      p.hatch(28.4, 6.4, 1, 1, 0);
     },
   },
   dirt: {
@@ -787,7 +734,6 @@ const SURFACES = {
         p.crack(p.r(S), p.r(S), p.r(50, 130), 3, p.r(TAU));
       }
       p.ticks(13, 12, 3.2, 0.75);
-      p.hatch(12.8, 2.8, 1, 1, 0);
     },
   },
   /* a boulder, or a cliff an arm's length off: broken blocks */
@@ -801,7 +747,6 @@ const SURFACES = {
         p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4.6), Math.PI / 2 + p.r(-0.9, 0.9));
       }
       p.ticks(30, 17, 4, 0.9);
-      p.hatch(20.5, 5, 1, 1, 0);
     },
   },
   grass: {
@@ -832,7 +777,6 @@ const SURFACES = {
       for (let i = 0; i < 74; i += 1) {
         tuft(p.r(S), p.r(S), p.r(12, 30));
       }
-      p.hatch(21.4, 5, 1, 2, 0);
     },
   },
   /* leaves: overlapping scallops, light on the upper edge of each */
@@ -860,7 +804,6 @@ const SURFACES = {
           p.stroke([[x - r, y], [x - r * 0.5, y + r * 0.5], [x, y + r * 0.08], [x + r * 0.5, y + r * 0.5], [x + r, y]], 3.6, 0.95, 0.8);
         }
       }
-      p.hatch(26, 6, 1, 1, 0);
     },
   },
   /* needles: a pine's boughs, short falling strokes in tufts */
@@ -892,7 +835,6 @@ const SURFACES = {
           p.stroke([[x + u * w * 0.8, y + w * 0.05], [x + u * w, y + w * 0.46]], 3.6, 0.9, 1);
         }
       }
-      p.hatch(23.3, 5.6, 1, 2, 0);
     },
   },
   bark: {
@@ -907,7 +849,6 @@ const SURFACES = {
         p.stroke([[x, y], [x + p.r(-7, 7), y + l * 0.35], [x + p.r(-7, 7), y + l * 0.7], [x, y + l]], p.r(3.4, 8), 0.95, 2);
       }
       p.ticks(18, 18, 5, 0.9);
-      p.hatch(32, 8, 1, 1, 0);
     },
   },
   water: {
@@ -957,7 +898,6 @@ const SURFACES = {
         p.stroke([[x, y], [x + p.r(-5, 5), y + l * 0.5], [x + p.r(-9, 9), y + l]], p.r(3, 5), 0.85, 1.5);
       }
       p.ticks(10, 16, 4, 0.8);
-      p.hatch(18.3, 3.8, 1, 1, 0);
     },
   },
   /* what a rider wears and rides, by its own measure and not the world's:
@@ -991,7 +931,6 @@ const SURFACES = {
         p.blot(p.r(S), p.r(S), p.r(6, 22), p.r(4, 12), p.r() < 0.6 ? 66 : 190, 0.6);
       }
       p.ticks(36, 20, 5, 0.95);
-      p.hatch(23.3, 6, 1, 1, 0);
     },
   },
   /* THE SAME ROCK SEEN FROM ACROSS THE VALLEY: this is what `far` reads.
@@ -1005,7 +944,6 @@ const SURFACES = {
         p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.4, 0.4));
       }
       p.ticks(34, 17, 3.6, 0.9);
-      p.hatch(16, 4, 1, 1, 0);
     },
   },
 };
@@ -1033,7 +971,7 @@ let users = 0;
 
 function drawnTexture() {
   const N = SURFACE_NAMES.length;
-  const data = new Uint8Array(S * S * N * 4);
+  const data = new Uint8Array(S * S * N * 2);
   const canvas = document.createElement('canvas');
   canvas.width = S;
   canvas.height = S;
@@ -1047,20 +985,19 @@ function drawnTexture() {
     /* the canvas runs down the page and the world runs up, so the rows are
      * turned over: a stone's heavy edge stays its lower one */
     for (let y = 0; y < S; y += 1) {
-      let at = (layer * S * S + (S - 1 - y) * S) * 4;
+      let at = (layer * S * S + (S - 1 - y) * S) * 2;
       let from = y * S * 4;
       for (let x = 0; x < S; x += 1) {
         data[at] = px[from];
         data[at + 1] = px[from + 1];
-        data[at + 2] = px[from + 2];
-        data[at + 3] = 255;
-        at += 4;
+        at += 2;
         from += 4;
       }
     }
   });
   const t = new THREE.DataArrayTexture(data, S, S, N);
-  t.format = THREE.RGBAFormat;
+  /* two bytes a place and not four: the ink and the paint are all it holds */
+  t.format = THREE.RGFormat;
   t.type = THREE.UnsignedByteType;
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
@@ -1137,18 +1074,14 @@ const fragBody = (wide) => `
       ? ( dhA.x > dhA.z ? vec2( vDhP.z, vDhP.x * sign( vDhN.x ) ) : vec2( vDhP.x, vDhP.z * sign( vDhN.z + 1e-6 ) ) )
       : ( dhA.x > dhA.z ? vec2( vDhP.z, vDhP.y ) : vec2( vDhP.x, vDhP.y ) );
     if ( dhA.y > 0.55 * length( vDhN ) ) dhUv.y = -dhUv.y;
-    vec3 dhK = texture( uDhInk, vec3( dhUv * dhS.x, float( dhL ) ) ).rgb;
+    vec2 dhK = texture( uDhInk, vec3( dhUv * dhS.x, float( dhL ) ) ).rg;
     float dhT = 0.76 + 0.48 * dhK.g;
-    ${wide ? `vec3 dhW = texture( uDhInk, vec3( dhUv * dhS.z, dhS.w ) ).rgb;
+    ${wide ? `vec2 dhW = texture( uDhInk, vec3( dhUv * dhS.z, dhS.w ) ).rg;
     /* the weather, or on rock the whole cliff, drawn harder */
     dhT *= dhS.w > 0.0 ? 0.44 + 1.12 * dhW.g : 0.8 + 0.4 * dhW.g;
-    dhK.r = max( dhK.r, dhW.r * min( dhS.w, 1.0 ) );
-    dhK.b = max( dhK.b, dhW.b * min( dhS.w, 1.0 ) );` : ''}
+    dhK.r = max( dhK.r, dhW.r * min( dhS.w, 1.0 ) );` : ''}
     diffuseColor.rgb *= dhT;
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * ${INK} + 0.004, dhK.r * dhS.y );
-    #ifdef DH_LIT
-      dhHatch = dhK.b;
-    #endif
   }
 `;
 
@@ -1181,9 +1114,6 @@ export function wornOf(mat, name = 'gear', amount = 1) {
     vec3 k = texture( uDhInk, vec3( at * ${(1 / q.m).toFixed(4)}, ${q.at.toFixed(1)} ) ).rgb;
     diffuseColor.rgb *= 1.0 + ${(amount * 0.62).toFixed(3)} * ( k.g - 0.5 );
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * ${INK} + 0.004, k.r * ${(q.ink * amount).toFixed(3)} );
-    #ifdef DH_LIT
-      dhHatch = k.b;
-    #endif
   }`);
   };
   mat.customProgramCacheKey = () => `${key}|dhWorn:${name}:${amount}`;

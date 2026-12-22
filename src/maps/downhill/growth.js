@@ -150,7 +150,7 @@ const GREENS = {
 };
 
 /* Every plant: { k: kind, x, y, z, s, spin, c }. */
-function plant(id, course, ground, spots, share) {
+function plant(id, course, ground, spots, share, bare) {
   const { grid } = ground;
   const out = { grass: [], fern: [], bloom: [] };
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
@@ -188,14 +188,21 @@ function plant(id, course, ground, spots, share) {
         const half = leg.half;
         const u = hash2(salt, 2, 83);
         /* most of them within a couple of metres of the edge */
-        const off = -0.22 + 8.5 * u * u;
+        /* and on the hill one in three is a short one in the turf that comes
+         * in over the edge, which bare was the flattest thing in a corner */
+        const lip = !town && k % 3 === 0;
+        const off = lip ? -0.5 + 0.55 * u : -0.22 + 8.5 * u * u;
         if (town && off < 0.02) {
           continue;
         }
         const x = P.x + P.hz * (half + off) * sd;
         const z = P.z - P.hx * (half + off) * sd;
         const on = ground.near(x, z, nr);
-        if (on && nr.half - Math.abs(nr.d) > 0.3) {
+        if (on && nr.half - Math.abs(nr.d) > (lip ? 0.52 : 0.3)) {
+          continue;
+        }
+        /* nothing grows out of a deck's boards or a bare slab */
+        if (on && bare(nr.s)) {
           continue;
         }
         const g = slope(x, z);
@@ -211,7 +218,7 @@ function plant(id, course, ground, spots, share) {
         }
         const r = hash2(salt, 5, 83);
         const kind = off > 0.7 && r > 0.93 ? 'fern' : (off > 0.2 && r > 0.86 ? 'bloom' : 'grass');
-        put(kind, x, y - 0.03, z, (on ? 0.5 : 0.75) + 0.6 * hash2(salt, 6, 83), salt);
+        put(kind, x, y - 0.03, z, (lip ? 0.32 : (on ? 0.5 : 0.75)) + (lip ? 0.3 : 0.6) * hash2(salt, 6, 83), salt);
       }
     }
   }
@@ -264,16 +271,17 @@ function plant(id, course, ground, spots, share) {
 /* ------------------------------------------------------------------ */
 
 /*
- * `spots` are the footprints nothing grows through, { x, z, hx, hz }.
+ * `spots` are the footprints nothing grows through, { x, z, hx, hz }, and
+ * `bare(s)` is whether the course is boards or rock at s.
  * Returns { group, frame(eye, now, ahead), stats(), dispose() }; `ahead` the way the
  * camera looks, because what is behind it need not be sent to the card.
  */
 export function buildGrowth({
-  id, course, ground, spots, quality,
+  id, course, ground, spots, quality, bare = () => false,
 }) {
   const low = quality === 'low';
   const reach = REACH[quality] || REACH.high;
-  const plants = plant(id, course, ground, spots, SHARE[quality] || 1);
+  const plants = plant(id, course, ground, spots, SHARE[quality] || 1, bare);
   const group = new THREE.Group();
   group.name = 'growth';
   const was = new THREE.Vector3();

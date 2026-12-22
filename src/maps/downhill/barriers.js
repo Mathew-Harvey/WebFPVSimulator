@@ -555,7 +555,7 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2) {
   if ( ! gl_FrontFacing ) diffuseColor.rgb = mix( vec3( 0.56, 0.54, 0.6 ), diffuseColor.rgb, 0.12 );`);
   };
   mat.customProgramCacheKey = () => 'dhVinyl';
-  /* folds down it, and the pen's hatching where it is in shade */
+  /* folds down it */
   const unworn = low ? null : worn(mat, 'cloth', 0.55);
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'barriers';

@@ -2975,7 +2975,7 @@
       .ride-flash small { display: block; margin-top: 6px; font-size: .42em; color: var(--mint); -webkit-text-stroke-width: 8px; }
       .ride-gauge.is-push b { color: var(--amber); }
       .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
-      .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); width: min(410px, 88vw); max-height: 88vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
+      .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(468px, calc(100vw - 40px)); max-height: 92vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
       .ride-credit { position: absolute; right: 26px; bottom: 24px; font: 900 italic 19px/1.2 var(--ui-font); color: var(--cream); -webkit-text-stroke: 6px var(--ri); paint-order: stroke fill; }
       .ride-credit:empty, .ride-hud.is-paused .ride-credit { display: none; }
       .ride-p-by { font: 900 italic 14px/1.3 var(--ui-font); margin: -4px 0 10px; }
@@ -3003,6 +3003,7 @@
       .ride-p-acts button { padding: 11px 5px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
       .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
       .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
+      .ride-p-acts button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
       .ride-touch { position: absolute; inset: 0; }
       .ride-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
       .ride-steer i { position: absolute; left: 24%; bottom: 42px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--ri); }

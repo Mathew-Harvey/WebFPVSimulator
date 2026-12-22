@@ -368,6 +368,7 @@
     'src/maps/downhill/course.js',
     'src/maps/downhill/crowd.js',
     'src/maps/downhill/facade.js',
+    'src/maps/downhill/first.js',
     'src/maps/downhill/ground.js',
     'src/maps/downhill/growth.js',
     'src/maps/downhill/index.js',

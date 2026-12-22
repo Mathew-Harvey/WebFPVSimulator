@@ -156,10 +156,6 @@ ${far ? 'uniform highp sampler2DShadow uDhFarMap;\nuniform float uDhFarPx;' : ''
 /* the map's shadow in this pixel, and what the sun gives it */
 float dhSunlit = 1.0;
 float dhKey = 1.0;
-/* the pen's hatching here, if this surface is drawn on: skin.js, land.js */
-#define DH_LIT
-float dhHatch = 0.0;
-float dhShadeInk = 0.0;
 float dhCut( float s ) {
   float w = clamp( fwidth( s ) * 0.75, 0.07, 0.5 );
   return smoothstep( 0.5 - w, 0.5 + w, s );
@@ -174,34 +170,19 @@ float dhFarAt( vec3 c ) {
   return max( s, away );
 }` : ''}
 ${near ? `
-/* A tent over the near map, each read the GPU's own blend of four. */
+/* Four reads round the place, each the GPU's own blend of four. It was nine
+ * on High, but the edge is cut hard afterwards, so nobody saw the rest. */
 float dhNearAt( vec3 c ) {
-  ${tier === 'high' ? `
-  vec2 uv = c.xy / uDhNearPx + 0.5;
-  vec2 b = floor( uv );
-  vec2 f = uv - b;
-  b = ( b - 0.5 ) * uDhNearPx;
-  vec3 wx = vec3( 4.0 - 3.0 * f.x, 7.0, 1.0 + 3.0 * f.x );
-  vec3 wy = vec3( 4.0 - 3.0 * f.y, 7.0, 1.0 + 3.0 * f.y );
-  vec3 ox = vec3( ( 3.0 - 2.0 * f.x ) / wx.x - 2.0, ( 3.0 + f.x ) / 7.0, f.x / wx.z + 2.0 ) * uDhNearPx;
-  vec3 oy = vec3( ( 3.0 - 2.0 * f.y ) / wy.x - 2.0, ( 3.0 + f.y ) / 7.0, f.y / wy.z + 2.0 ) * uDhNearPx;
-  float s = 0.0;
-  s += wx.x * wy.x * texture( uDhNear, vec3( b + vec2( ox.x, oy.x ), c.z ) );
-  s += wx.y * wy.x * texture( uDhNear, vec3( b + vec2( ox.y, oy.x ), c.z ) );
-  s += wx.z * wy.x * texture( uDhNear, vec3( b + vec2( ox.z, oy.x ), c.z ) );
-  s += wx.x * wy.y * texture( uDhNear, vec3( b + vec2( ox.x, oy.y ), c.z ) );
-  s += wx.y * wy.y * texture( uDhNear, vec3( b + vec2( ox.y, oy.y ), c.z ) );
-  s += wx.z * wy.y * texture( uDhNear, vec3( b + vec2( ox.z, oy.y ), c.z ) );
-  s += wx.x * wy.z * texture( uDhNear, vec3( b + vec2( ox.x, oy.z ), c.z ) );
-  s += wx.y * wy.z * texture( uDhNear, vec3( b + vec2( ox.y, oy.z ), c.z ) );
-  s += wx.z * wy.z * texture( uDhNear, vec3( b + vec2( ox.z, oy.z ), c.z ) );
-  return s / 144.0;` : `
   vec2 o = vec2( 0.75, -0.75 ) * uDhNearPx;
   return 0.25 * ( texture( uDhNear, c + vec3( o.xx, 0.0 ) ) + texture( uDhNear, c + vec3( o.xy, 0.0 ) )
-    + texture( uDhNear, c + vec3( o.yx, 0.0 ) ) + texture( uDhNear, c + vec3( o.yy, 0.0 ) ) );`}
+    + texture( uDhNear, c + vec3( o.yx, 0.0 ) ) + texture( uDhNear, c + vec3( o.yy, 0.0 ) ) );
 }` : ''}
-float dhShade( vec4 sc, float bias ) {
-  float s = 1.0;
+/* facing is how square a face is to the sun: one turned away is in shade
+ * already, and the map is not read to be told so. */
+float dhShade( vec4 sc, float bias, float facing ) {
+  float s = 0.0;
+  if ( facing > -0.02 ) {
+  s = 1.0;
   ${near ? `
   vec3 c = sc.xyz / sc.w;
   c.z += bias;
@@ -209,6 +190,7 @@ float dhShade( vec4 sc, float bias ) {
   float out1 = c.z > 1.0 ? 1.0 : smoothstep( 0.45, 0.49, max( e.x, e.y ) );
   ${far ? `if ( out1 < 1.0 ) s = dhNearAt( c );
   if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar.xyz ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar.xyz );' : '')}
+  }
   return dhCut( s ) * mix( 0.3, 1.0, smoothstep( -0.95, -0.62, vDhFar.w ) );
 }
 `;
@@ -219,9 +201,7 @@ float dhShade( vec4 sc, float bias ) {
 const LAMP = `
     float dhNL = dot( geometryNormal, directLight.direction );
     float dhWd = clamp( fwidth( dhNL ) * 0.8, 0.012, 0.3 );
-    /* the hatching runs a little out of the shade into the light, so a
-     * round thing's shadow ends in strokes and not in a line */
-    dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL - dhHatch * 0.1 ) * dhSunlit;
+    dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL ) * dhSunlit;
     vec3 dhBand = vec3( mix( 0.36, 1.0, dhKey ) );
     vec3 irradiance = dhBand * mix( DH_TINT, vec3( 1.0 ), dhBand ) * directLight.color;
     /* where light turns into shade it is warmer than either */
@@ -233,14 +213,11 @@ const LAMP = `
     #endif
     #if NUM_DIR_LIGHTS > 2
       irradiance += directionalLights[ 2 ].color * ( 0.42 + 0.5 * dot( geometryNormal, directionalLights[ 2 ].direction ) );
-    #endif
-    dhShadeInk = dhHatch * ( 1.0 - dhKey );`;
+    #endif`;
 
-/* What is laid over the lit colour: the hatching always, and an outline, a
- * rim and a shine for what asked for one. Low goes without the last two. */
+/* What is laid over the lit colour: an outline, a rim and a shine for what asked for one. Low goes without the last two. */
 const after = ({ line, rim, gloss }) => `
   {
-    outgoingLight *= 1.0 - 0.1 * dhShadeInk;
     ${line || rim || gloss ? `vec3 dhVd = normalize( vViewPosition );
     float dhEdge = clamp( dot( normal, dhVd ), 0.0, 1.0 );` : ''}
     ${line ? `/* a line inside a round thing's own edge, for whoever is drawn by hand:
@@ -347,9 +324,17 @@ export function gradeOf(post, sky) {
 function sunInSky(scene, dir, warm) {
   scene.traverse((o) => {
     const m = o.material;
+    if (o.name === 'backdrop') {
+      for (const c of o.children) {
+        c.renderOrder = 2;
+      }
+    }
     if (!m || !m.isShaderMaterial || !m.uniforms.uTop || !m.fragmentShader.includes(SKY_OUT)) {
       return;
     }
+    /* after everything that stands in front of it: drawn first, as three
+     * does by default, four fifths of it was painted over */
+    o.renderOrder = 3;
     m.uniforms.uDhSun = { value: dir };
     m.uniforms.uDhWarm = { value: warm };
     m.fragmentShader = m.fragmentShader.replace('varying vec3 vDir;', 'varying vec3 vDir;\n      uniform vec3 uDhSun, uDhWarm;')
@@ -592,9 +577,9 @@ export function lightOf(map, renderer, opts) {
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
           .replace('i < NUM_DIR_LIGHTS', 'i < 1')
           .replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
-          ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0 );'}`)
+          ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0, dot( geometryNormal, directLight.direction ) );'}`)
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
-            ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias ) : 1.0;' : ''))
+            ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias, dot( geometryNormal, directLight.direction ) ) : 1.0;' : ''))
         .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
         .replace('#include <opaque_fragment>', `${after(on)}\n#include <opaque_fragment>`)
         .replace('#include <fog_fragment>', fog(tier));

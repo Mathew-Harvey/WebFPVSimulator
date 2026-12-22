@@ -1766,10 +1766,9 @@ export async function buildMap(shell, onProgress, options) {
    * The light, the air and the shadows of all that stands still, in one map
    * of the whole plot drawn here and not again: src/render/sunworld.js. The
    * parts that turn (mountTurning), the cars, the cat and the craft go on
-   * casting into three's own map every frame. Low has no such map, and gets
-   * these shadows all the same: they are drawn once, before the pilot flies,
-   * and a pixel pays one read for them where it no longer pays for two more
-   * lights. The pilot's Shadows row still turns them off with the rest.
+   * casting into three's own map every frame. Low has no shadows and gets
+   * none here (sunYard in ../../render/quality.js says what they cost it),
+   * and the pilot's Shadows row turns these off with the rest.
    */
   const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
   let sunlight = null;
@@ -1796,7 +1795,7 @@ export async function buildMap(shell, onProgress, options) {
       fog: scene.fog.color,
       casters: keepShadows ? still : null,
       shadow: keepShadows ? {
-        size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05, fine: q.id !== 'low',
+        size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
       } : null,
     });
   }

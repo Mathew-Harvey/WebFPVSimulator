@@ -79401,3 +79401,36 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - After the last small change (the rays weaker on dark things) these were run again: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `check:freeze`, `check:orbit`. `check:cat`, `check:windmill` and `check:town-patrons` were not.
 - The craft's own shadow was looked at in Hibari Yard on High, craft drawn over the slab: it is there, on main and here.
 - Not run: `npm run verify`, because nothing here is the physics, the plant, the ABI or the build. Not flown by a person. The Input to screen reading on a real machine is what decides whether this is as cheap as it counts.
+
+## 2026-12-22 | graphics | The low sun measured against main, frame for frame: Low and Medium give nothing up
+
+- Ask: the owner's pick of "Run the full checks first", then "Self verify, check performance hits and ensure we are no worse off and that low and medium graphics doesn't take any hits". This corrects the entry above where the two differ: what it says of shadows on Low, of the near first order below High, and of the sizes on Medium no longer holds.
+
+### Three hits, found and taken out
+
+- The near first bands were on at every preset. In the town that had Low change shader program 134 times a frame for 113, and Medium 166 for 143. That is the CPU's work, and a machine on Low is as likely short of it as of pixels. High only now; on Low the town makes the calls it made on main (3,181 a frame for 3,174).
+- Low's new shadows in Hibari Yard, one read a pixel of a map drawn at the load. The shader compiler had it cheaper than main (506 to 470). Timed side by side it was 10 to 12 percent slower. Off: Low has no shadows there to replace, so any are a cost that was not there. The one read variant went with it.
+- Medium's kept maps took about 6 MB more than the map they replaced in the town. Now 1216 texels over a smaller patch (34 by 27 m each way) and 768 for what moves: 8.8 MB for 8.4 in the town, 8.3 for 8.4 in the yard. High still takes about 5 MB more in the town.
+
+### How it was timed, and what it is worth
+
+- Two browsers, main 9be976d and this tree, the same scripted flight, one drawing while the other holds, in turns of 9 to 20 frames; each frame's script time, and the time until its last pixel was read back. Main against itself reads within about 5 percent, so nothing smaller than that means anything. The drawing is done by the CPU (no GPU here): it is a ratio, and it is not kind to a texture comparison, which a graphics card does in hardware.
+
+| paired, this against main | script | whole frame |
+|---|---|---|
+| Low, yard / town | 0.0% / -1.3% | +0.7% / -0.7% |
+| Medium, yard / town | -7.7% / see below | -8.1% / -6.4% and -8.6% |
+| High, yard / town | -5.6% / -5.0% | -9.0% / -20.8% |
+
+- Medium's script in the town read +9.4 percent in one run and -3.0 in the next, so it was profiled: 8.94 ms a frame for 9.18. Filling the next map costs 0.26 ms and three's own shadow pass costs 0.38 less.
+- Medium, a flight of 200 to 420 frames, average and worst: town draws 779 to 757 and 1,199 to 1,144; yard draws 264 to 258 and 312 to 296, triangles 194 k to 153 k. One frame draws more triangles than main's worst, 1.42 M for 1.36 M: the first, when the craft is put somewhere new and its map is drawn whole. A reset does the same.
+- Shader compiler, Low: surface 506 to 438 (yard) and 496 to 428 (town), sky 296 to 204. Medium: 849 to 541 and 839 to 552, sky 700 to 602.
+- Loading: the same within the noise on both presets.
+- Went wrong: the first counting harness wrapped the context's constructor, so three took it for WebGL 1 and counted a page nobody has. It showed as thirty thousand console errors, on main as well.
+
+### Checks this turn, on this tree
+
+- `npm run verify`: 17 of 18 pass, and check 1 cannot run here (no emcc, no vendored Betaflight).
+- `check:sunworld` 25 pass, with new lines that hold Low to no kept shadows and Low and Medium to three's own order. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- `node scripts/shots.js`: both maps flown from the title on Low, Medium and High, and looked at.
+- Not flown by a person, and not timed on a graphics card.

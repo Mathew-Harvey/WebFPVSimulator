@@ -2768,7 +2768,7 @@ export async function buildMap(shell, onProgress, options) {
   if (q.shadows && renderer.capabilities.isWebGL2) {
     /* The box stays as wide as it was, so a passing train's shadow is not cut
      * off short, on a map that holds a few hundred triangles of it. */
-    const size = q.id === 'high' ? 1536 : 1024;
+    const size = q.id === 'high' ? 1536 : 768;
     sun.shadow.mapSize.set(size, size);
   }
   const sunlight = sunWorld(renderer, {
@@ -2781,10 +2781,9 @@ export async function buildMap(shell, onProgress, options) {
       size: q.city.sunTown,
       span: q.id === 'high'
         ? { half: [42, 34], reach: [30, 22], top: 12 }
-        : { half: [38, 30], reach: [27, 19], top: 12 },
+        : { half: [34, 27], reach: [24, 17], top: 12 },
       bias: 0.05,
       normalBias: 0.035,
-      fine: true,
     } : null,
   });
   scene.add(shell.quad);
@@ -2958,8 +2957,11 @@ export async function buildMap(shell, onProgress, options) {
     mode: 'freestyle',
     graphics: q.id,
     scene,
-    /* Drawn near first in bands: see nearBandsSort in src/main.js. */
-    nearBands: true,
+    /* Drawn near first in bands: see nearBandsSort in src/main.js. High only.
+     * It trades material switches, which are the CPU's, for pixels not shaded
+     * twice, and a machine on Low or Medium is as likely short of the one as
+     * the other: there three's own order stays, so they take no hit. */
+    nearBands: q.id === 'high',
     post: pipeline,
     colliders,
     /* No gates, no racing line, no lap. */

@@ -17739,6 +17739,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mode: view.mode,
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
+    nearBands: Boolean(view.nearBands),
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

@@ -12,7 +12,9 @@
  *     one it replaces, so shadows jump;
  *   - a graphics context lost and given back, which blanks both maps: every
  *     shadow gone, or everything in shadow, for the rest of the session;
- *   - a map without the sun keeping a shader of one that has it.
+ *   - a map without the sun keeping a shader of one that has it;
+ *   - Low given shadows or an order of drawing that cost it a frame's time it
+ *     did not pay before (the owner, 2026-12-22: Low and Medium take no hit).
  *
  * Usage: node scripts/sunworld-check.js
  *
@@ -121,6 +123,27 @@ async function town() {
   }
 }
 
+/* Measured on 2026-12-22: these shadows made Low about a tenth slower, and
+ * the near first order had it change material a fifth more often. */
+async function plain(map, graphics) {
+  console.log(`\n${map} on ${graphics}: no more than it did`);
+  const { page, ev, errors } = await open(map, graphics);
+  try {
+    const r = await ev(`await frames(2); let lights = 0; __mapScene().traverse((o) => { lights += o.isDirectionalLight ? 1 : 0; });
+      let reads = 0; __mapScene().traverse((o) => { const m = o.material; if (m && m.isMeshToonMaterial && /\\|sun/.test(m.customProgramCacheKey())) { reads += 1; } });
+      return { kept: kept() ?? null, order: __map().nearBands, lights, sunlit: reads };`);
+    if (graphics === 'low') {
+      check('the one sun, and no shadow map kept', r.kept === null && r.lights === 1 && r.sunlit > 0, r);
+    } else {
+      check('the one sun, and its shadows kept', r.kept !== null && r.lights === 1 && r.sunlit > 0, r);
+    }
+    check('and three\'s own order of drawing', r.order === false, r.order);
+    check('no page error', errors().length === 0, errors().slice(0, 2));
+  } finally {
+    await page.close();
+  }
+}
+
 async function other() {
   console.log('\nA map that has none of it (Ekimae on high)');
   const { page, ev, errors } = await open('ekimae', 'high');
@@ -135,7 +158,8 @@ async function other() {
   }
 }
 
-const runs = await Promise.allSettled([yard('high'), yard('low'), town(), other()]);
+const runs = [...await Promise.allSettled([yard('high'), yard('medium'), town(), other()]),
+  ...await Promise.allSettled([plain('built', 'low'), plain('city', 'low'), plain('city', 'medium')])];
 for (const r of runs) {
   if (r.status === 'rejected') {
     check('ran', false, String(r.reason && r.reason.message).slice(0, 400));

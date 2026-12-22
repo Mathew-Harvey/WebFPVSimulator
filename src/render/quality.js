@@ -141,9 +141,12 @@ const PRESETS = {
       shadowMap: 0,
       shadowHalf: 22,
       shadowProxyCell: 0,
-      /* See High's. None in the town: its next map is a few draws a frame. */
+      /* See High's. None: Low has no shadows to replace, so any are a cost
+       * that was not there. Tried in Hibari Yard, drawn once at the load with
+       * one read a pixel, and timed about a tenth slower a frame than Low
+       * without (PROGRESS.md, 2026-12-22). The owner: Low takes no hit. */
       sunTown: 0,
-      sunYard: 2048,
+      sunYard: 0,
       foliageKeep: 0.22,
       /* The town's canopy blobs near the eye drawn at eighty faces, or as
        * clumps with leafClumps, rather than twenty, within this many metres
@@ -206,9 +209,10 @@ const PRESETS = {
       shadowHalf: 18,
       shadowEvery: 3,
       shadowProxyCell: 24,
-      /* See High's. */
-      sunTown: 1536,
-      sunYard: 2048,
+      /* See High's. Sized so that these maps and the small one for what moves
+       * take what the one 1024 colour and depth map took: about 8 MB. */
+      sunTown: 1216,
+      sunYard: 1920,
       foliageKeep: 0.30,
       leafRound: 25,
       leafClumps: true,
@@ -274,9 +278,9 @@ const PRESETS = {
       shadowProxyCell: 24,
       /* The shadows that are drawn once and kept, on the maps lit by the one
        * low sun (src/render/sunworld.js), in texels across: the town keeps
-       * two maps this wide and a yard one of its whole plot. Sized so the
-       * two or three depth maps come to no more memory than the one colour
-       * and depth map they replace. */
+       * two maps this wide and a yard one of its whole plot. On High the
+       * two or three depth maps come to a few megabytes more than the one
+       * colour and depth map they replace. */
       sunTown: 2560,
       sunYard: 4096,
       foliageKeep: 0.48,

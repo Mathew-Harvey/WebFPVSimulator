@@ -133,9 +133,8 @@ function injectAir(shader, w) {
 const DIR_SHADOW = /#if defined\( USE_SHADOWMAP \) && \( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS \)[^#]*directionalShadowMap[^#]*#endif/;
 
 /*
- * Whether a pixel is in the sun. The kept map is read whether or not three's
- * own shadows are on, so Low, which has none, can have the ones that cost it
- * nothing a frame; `movers` says whether there is a map of moving things too.
+ * Whether a pixel is in the sun: the kept map, and `movers` says whether there
+ * is a map of moving things to read too. Low has neither.
  */
 function injectShadow(shader, w) {
   const vs = shader.vertexShader;
@@ -165,14 +164,13 @@ function injectShadow(shader, w) {
   /* Four reads, each already the average of four texels, on a turned square:
    * a low sun draws a texel out to three times its width along the ground,
    * and one read showed every one of them as a step. Drawn tight again after,
-   * so the edge stays a cel's and not a blur. Low takes the one. */
-  const read = w.fine ? `
+   * so the edge stays a cel's and not a blur. */
+  const read = `
     vec3 a = vec3( ${f(0.85 * w.texel[0])}, ${f(0.35 * w.texel[1])}, 0.0 );
     vec3 b = vec3( ${f(-0.35 * w.texel[0])}, ${f(0.85 * w.texel[1])}, 0.0 );
     float lit = 0.25 * ( texture( uSunMap, vSunAt + a ) + texture( uSunMap, vSunAt - a )
       + texture( uSunMap, vSunAt + b ) + texture( uSunMap, vSunAt - b ) );
-    lit = smoothstep( 0.2, 0.8, lit );` : `
-    float lit = texture( uSunMap, vSunAt );`;
+    lit = smoothstep( 0.2, 0.8, lit );`;
   const reach = w.rolling ? `
     vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
     lit = max( lit, smoothstep( 0.7, 1.0, dot( r, r ) ) );` : '';
@@ -680,8 +678,7 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
  *   sun      the world's key light
  *   dome     the sky's, and `fog` the colour the land goes to under it
  *   casters  what is never going to move, or null for a world with no shadows
- *   shadow   { size, span, bias, normalBias, fine }: see makeKeptShadow, and
- *            injectShadow for `fine`
+ *   shadow   { size, span, bias, normalBias }: see makeKeptShadow
  *
  * Returns { kept, step( focus ), stats, dispose }. On WebGL 1, which has no
  * depth comparison, the shadows and the dome stay as they were and only the
@@ -701,7 +698,6 @@ export function sunWorld(renderer, { look, sun, dome, fog, casters, shadow }) {
     airHorizon: look.airHorizon,
     kept: keep,
     movers,
-    fine: Boolean(shadow && shadow.fine),
     rolling: Boolean(keep && shadow.span),
     normalBias: shadow ? shadow.normalBias : 0,
     /* One texel of the kept map, as a share of it. */
@@ -713,7 +709,7 @@ export function sunWorld(renderer, { look, sun, dome, fog, casters, shadow }) {
     w.texel = maps.texel;
   }
   w.key = `|sun${[look.dir, look.warm, look.cool, look.airDensity, look.airMax, look.airHorizon,
-    keep ? 1 : 0, movers ? 1 : 0, w.fine ? 1 : 0, w.rolling ? 1 : 0, w.normalBias, w.texel].join(',')}`;
+    keep ? 1 : 0, movers ? 1 : 0, w.rolling ? 1 : 0, w.normalBias, w.texel].join(',')}`;
   world = w;
   const sky = gl2 ? sunDome(dome, w, fog) : null;
   if (movers) {

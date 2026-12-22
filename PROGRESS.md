@@ -79780,3 +79780,42 @@ those words are a little smaller. All nine languages were read in the page at
 
 `check:surf` now fails when a word of the surfing has no translation (63
 checks). It was tried with a goal misspelt, and said so.
+
+## 2026-12-22, Ryujin Point: somebody who has never played, and somebody hitting every key
+
+The hands in `check:surf` were all people who can surf. Two more were made
+who cannot. One reads the lesson's card for half a second to a second and a
+half, holds the key it says and nothing else, and hits a wrong one in ten.
+The other knows nothing and hits everything. Both found something bad.
+
+**The first card threw people off.** "Drop down the face", with the key for
+left: held, Assisted took it for a cutback as soon as it was past half way
+down, turned the board round into the white water, and the first wave of
+somebody's life was over in about six seconds. A cutback now needs them to be
+at the foot of the wall, out ahead of it, for longer than the drop takes, and
+left held otherwise is a line along the foot of the wall and not out on the
+flat. Held from one second in and never let go, it was a fall in four seconds
+on nearly every wave and is a ride of about twenty now. Cutbacks asked for
+from out ahead come off more often than they did.
+
+**The last card slowed them until it shut.** The backflip's card asked for
+the lean back while they were still on the water, where that is the brake. On
+the water it asks for the jump now, and for the lean once they are up.
+
+On the default waves a first heat that does as the cards say goes from rides
+of 6, 28 and 6 seconds to 40, 29 and 29.
+
+**Hitting every key beat surfing.** Tiny hops, turned half round by whatever
+was held, were worth more than a turn off the lip. An air is worth all of it
+from about a second off the water now and a fifth of it for a hop, and one the
+help had to straighten at the water is worth less. Random hands went from 6.1
+a wave to 4.2 on the default waves, and the people who surf it are where they
+were. They still win a share of heats against the three in Assisted, so those
+three now start as easy as before and get a little better each heat for five.
+
+Tried and taken out again: making the brake in Assisted bring them down the
+wall on the giants. It saved some falls and cost most of the barrels. The
+giants stay hard, and the check says so.
+
+Seven checks for all of it in `check:surf` (69 now). On the model as it was,
+four of them fail.

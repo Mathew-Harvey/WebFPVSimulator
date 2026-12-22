@@ -3458,6 +3458,7 @@ export default {
 "14newth": "R te devuelve a la salida.",
 "16zu76l": "R te devuelve a la línea de salida.",
 "r2swp1": "Escape pausa",
+"1fco4cy": "Salta otra vez desde el labio y échate atrás en el aire",
 "11xt3fz": "Vuela bajo detrás de una cabra y huirá de ti. Empújala al garaje de Heads. Cada cabra es de quien la metió el último, así que róbalas en la puerta.",
 "1xzga63": "¡A pastorear!",
 "ckuwmm": "Elige tu bando y los bots ocupan todos los demás puestos. Empieza en segundos, sin esperar a nadie.",

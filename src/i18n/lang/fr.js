@@ -3458,6 +3458,7 @@ export default {
 "14newth": "R te remet au départ.",
 "16zu76l": "R te remet sur la ligne de départ.",
 "r2swp1": "Escape met en pause",
+"1fco4cy": "Saute encore de la lèvre, puis penche-toi en arrière en l'air",
 "11xt3fz": "Vole bas derrière une chèvre et elle te fuit. Pousse-la dans le garage de Heads. Chaque chèvre appartient à celui qui l'a rentrée en dernier, alors vole-les à la porte.",
 "1xzga63": "Rassemblez !",
 "ckuwmm": "Choisis ton camp et les bots prennent toutes les autres places. Ça démarre en quelques secondes, sans attendre personne.",

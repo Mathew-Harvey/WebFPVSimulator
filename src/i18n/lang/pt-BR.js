@@ -3458,6 +3458,7 @@ export default {
 "14newth": "R coloca você de volta na largada.",
 "16zu76l": "R coloca você de volta na linha de largada.",
 "r2swp1": "Escape pausa",
+"1fco4cy": "Salte do lip de novo e incline para trás no ar",
 "11xt3fz": "Voe baixo atrás de uma cabra e ela foge de você. Empurre-a para a garagem do Heads. Cada cabra é de quem a empurrou por último, então roube na porta.",
 "1xzga63": "Pastoreiem!",
 "ckuwmm": "Escolha o seu lado e os bots ocupam todos os outros lugares. Começa em segundos, sem esperar ninguém.",

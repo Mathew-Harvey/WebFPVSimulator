@@ -3458,6 +3458,7 @@ export default {
 "14newth": "R setzt dich zurück an den Start.",
 "16zu76l": "R setzt dich zurück an die Startlinie.",
 "r2swp1": "Escape pausiert",
+"1fco4cy": "Spring noch mal von der Lippe und lehn dich in der Luft zurück",
 "11xt3fz": "Flieg tief hinter einer Ziege und sie läuft vor dir weg. Treib sie in die Garage von Heads. Jede Ziege gehört dem, der sie zuletzt hineingetrieben hat, also klau sie an der Tür.",
 "1xzga63": "Hütet!",
 "ckuwmm": "Wähl deine Seite und Bots nehmen alle anderen Plätze. Es geht in Sekunden los, ohne auf jemanden zu warten.",

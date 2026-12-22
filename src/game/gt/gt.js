@@ -319,7 +319,8 @@ export class GtGame {
     }
     const spec = GT3_CARS[this.prefs.car];
     const best = bestOf(this.prefs.car, this.prefs.help);
-    const node = el('div', 'gt-page');
+    const page = el('div', 'gt-page gt-garage');
+    let node = page.appendChild(el('div', 'gt-head'));
     node.append(el('span', 'gt-kick', NAME), el('h2', '', spec.name), el('p', '', spec.about));
     const stats = el('div', 'gt-stats');
     /* each against the other three: the bars say which, not how much */
@@ -344,6 +345,7 @@ export class GtGame {
     const first = rows.findIndex((r) => r.go);
     this.selected = this.selected < 0 ? first : Math.min(this.selected, rows.length - 1);
     const pair = el('div', 'gt-row2');
+    node = page.appendChild(el('div', 'gt-opts'));
     rows.forEach((r, i) => {
       const on = i === this.selected;
       if (r.go) {
@@ -354,6 +356,9 @@ export class GtGame {
           this.selected = i;
           r.act();
         });
+        if (i === first) {
+          node = page.appendChild(el('div', 'gt-acts'));
+        }
         (i === first ? node : pair).append(b);
         return;
       }
@@ -387,7 +392,7 @@ export class GtGame {
     if (pair.childElementCount) {
       node.append(pair);
     }
-    this.hud.showPage(node);
+    this.hud.showPage(page);
   }
 
   changed() {
@@ -512,6 +517,7 @@ export class GtGame {
     this.laps = room ? ROOM_LAPS : LAPS[p.laps];
     this.inRoom = Boolean(room);
     this.table = false;
+    this.newBest = false;
     this.race = new Race({
       laps: this.laps,
       level: p.level,
@@ -1033,7 +1039,7 @@ export class GtGame {
     const host = el('div', 'gt-board');
     node.append(host);
     this.env.board({
-      host, splits: this.sheet, course: 'gtring', mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000),
+      host, splits: this.sheet, word: 'This race', course: 'gtring', mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000),
     });
   }
 
@@ -1087,7 +1093,8 @@ export class GtGame {
     const R = this.race;
     const c = this.player;
     const { place } = this.result;
-    const node = el('div', 'gt-page gt-res');
+    const page = el('div', 'gt-page gt-res');
+    let node = page.appendChild(el('div', 'gt-head'));
     const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
     node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
     const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
@@ -1095,8 +1102,6 @@ export class GtGame {
       h.append(el('span', 'gt-new', 'New best lap'));
     }
     node.append(h);
-    this.sheet = this.tableOf();
-    node.append(this.sheet);
     const facts = el('div', 'gt-facts');
     const fact = (k, v) => {
       const d = el('div');
@@ -1105,9 +1110,14 @@ export class GtGame {
     };
     fact('Best lap', c.best < 1e6 ? fmt(c.best) : 'None');
     fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
-    fact('Places made', `${c.slot + 1 - place > 0 ? '+' : ''}${c.slot + 1 - place}`);
+    const up = c.slot + 1 - place;
+    fact(up < 0 ? 'Places lost' : 'Places made', String(Math.abs(up)));
     fact('Contacts', String(c.hits));
     node.append(facts);
+    this.sheet = this.tableOf();
+    const sheet = page.appendChild(el('div', 'gt-list'));
+    sheet.append(this.sheet);
+    node = page.appendChild(el('div', 'gt-acts'));
     const act = (text, fn, first, to) => {
       const b = el('button', `gt-go${first ? ' on' : ''}`, text);
       b.type = 'button';
@@ -1128,10 +1138,10 @@ export class GtGame {
     }, false, pair);
     act('The garage', () => this.garage(), false, pair);
     node.append(pair);
-    this.online(node);
     H.race.hidden = true;
     H.hurry(0);
-    H.showPage(node);
+    H.showPage(page);
+    this.online(sheet);
   }
 
   /* R: back on the road, where it was left; and in practice the lap again
@@ -1516,7 +1526,7 @@ export class GtGame {
       camera.quaternion.copy(this.quat);
     }
     /* a page is on the left: what it is about goes to the right of it */
-    if ((this.state === 'garage' || (this.reel && !this.screen)) && camera.aspect > 1.2) {
+    if ((this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
@@ -1982,18 +1992,19 @@ export class GtGame {
     }
     this.towerAt = now;
     const list = R.order || R.cars;
-    list.forEach((q, i) => {
+    /* where there is not the height for everybody, the ones round the player */
+    const from = clamp(list.indexOf(c) - (H.shown >> 1), 0, list.length - H.shown);
+    for (let i = 0; i < H.shown; i += 1) {
+      const q = list[from + i];
       let gap = '';
-      if (q === c) {
-        gap = '';
-      } else if (q.done && c.done) {
+      if (q !== c && q.done && c.done) {
         gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
-      } else {
-        const g = (c.dist - q.dist) / Math.max(18, (c.speed + q.speed) / 2);
-        gap = R.phase === 'grid' ? '' : (Math.abs(c.dist - q.dist) > L ? `${Math.trunc((q.dist - c.dist) / L)} lap` : signed(g, 1));
+      } else if (q !== c && R.phase !== 'grid') {
+        const laps = Math.trunc((q.dist - c.dist) / L);
+        gap = laps ? `${laps > 0 ? '+' : ''}${laps} lap${Math.abs(laps) === 1 ? '' : 's'}` : signed(R.gapOf(c, q), 1);
       }
-      H.row(i, i + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
-    });
+      H.row(i, from + i + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -2147,6 +2158,9 @@ export class GtGame {
     let id = null;
     let x0 = 0;
     wheel.addEventListener('pointerdown', (e) => {
+      if (id !== null) {
+        return;
+      }
       id = e.pointerId;
       x0 = e.clientX;
       wheel.setPointerCapture(id);
@@ -2167,6 +2181,7 @@ export class GtGame {
     };
     wheel.addEventListener('pointerup', up);
     wheel.addEventListener('pointercancel', up);
+    wheel.addEventListener('lostpointercapture', up);
     const hold = (cls, text, key) => {
       const b = el('button', cls, text);
       b.type = 'button';
@@ -2180,6 +2195,7 @@ export class GtGame {
       };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
+      b.addEventListener('lostpointercapture', off);
       return b;
     };
     const tap = (cls, text, fn) => {

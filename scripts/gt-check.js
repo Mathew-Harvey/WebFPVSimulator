@@ -724,6 +724,8 @@ async function rules() {
       t += 1 / 30;
     }
     const L = race.L;
+    const apart = race.gapOf(race.cars[0], race.cars[1]);
+    check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));
     check('with two sector times in each', sectors === 4, `${sectors}`);

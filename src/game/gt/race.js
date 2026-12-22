@@ -100,6 +100,7 @@ const NOBODY = {
   throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
 };
 
+const MARK = 50;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
 export class Race {
@@ -187,9 +188,12 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      gap: 0, off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
+      off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
       ...c,
     };
+    /* when it went by each fifty metres of the race, the last 256 of them */
+    e.mark = -1;
+    e.marks = new Float32Array(256);
     e.at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
     this.cars.push(e);
     return e;
@@ -487,6 +491,11 @@ export class Race {
       d = was + wrap(c.s - s0, L);
     }
     c.dist = d;
+    const mark = Math.floor(d / MARK);
+    while (c.mark < mark) {
+      c.mark += 1;
+      c.marks[c.mark & 255] = this.clock;
+    }
     if (c.done) {
       return;
     }
@@ -600,10 +609,19 @@ export class Race {
         this.say('place', c, { from: c.place, to: i + 1 });
       }
       c.place = i + 1;
-      const f = list[i - 1];
-      c.gap = f ? Math.max(0, (f.dist - c.dist) / Math.max(12, c.speed)) : 0;
     }
     return list;
+  }
+
+  /* How far `b` is behind `a`, seconds; ahead is less than none. As it is
+   * timed at a track: when each went by the same place, which is the last
+   * one the one behind has got to. */
+  gapOf(a, b) {
+    const m = Math.min(a.mark, b.mark);
+    if (m < 0 || Math.max(a.mark, b.mark) - m > 255) {
+      return (a.dist - b.dist) / 40;
+    }
+    return b.marks[m & 255] - a.marks[m & 255];
   }
 
   finished() {

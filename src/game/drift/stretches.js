@@ -1,0 +1,110 @@
+/*
+ * THE STRETCHES of the classic circuits that are driven sideways, as courses
+ * for the drift game (./circuit.js), and the walls beside them. Nothing here
+ * is drawn, so a check can drive them without a screen.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { ring } from '../../maps/gtring/course.js';
+import { Walls, courseOf } from './course.js';
+
+/* The stretches of each: [name, from, to], metres round the lap. `to` past the
+ * lap's length goes on over the line. The first is the one to begin on. */
+export const STRETCHES = {
+  gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
+  gteifel: [['The Carousel', 14370, 15110], ['Hunters Brook', 3800, 4560], ['Weir Drop', 10130, 10990], ['Dark Forest', 8010, 8330]],
+  gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
+  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
+  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Ford Bend', 1960, 2240], ['Castle', 3540, 3990]],
+};
+const LAP = 'The whole lap';
+const RIM = 0.14;
+
+function piece(R, i0, m, opts) {
+  const pts = [];
+  const wide = [];
+  for (let k = 0; k < m; k += 1) {
+    const i = (((i0 + k) % R.n) + R.n) % R.n;
+    pts.push({ x: R.x[i], z: R.z[i] });
+    wide.push(R.half[i]);
+  }
+  wide.sort((a, b) => a - b);
+  const C = courseOf(pts, { ...opts, half: wide[Math.floor(wide.length * 0.1)] });
+  /* how the road climbs, a share, and how it tips, positive for its right
+   * side low: the bots drive by both */
+  C.rise = new Float32Array(C.n);
+  C.lean = new Float32Array(C.n);
+  const per = C.length / (opts.closed ? m : m - 1);
+  for (let i = 0; i < C.n; i += 1) {
+    const at = i0 + Math.round((i * C.ds) / per);
+    const a = (((at - 4) % R.n) + R.n) % R.n;
+    const b = (((at + 4) % R.n) + R.n) % R.n;
+    C.rise[i] = (R.y[b] - R.y[a]) / (8 * R.step);
+    C.lean[i] = R.bank[((at % R.n) + R.n) % R.n];
+  }
+  return C;
+}
+
+/* The course for a stretch, or for the lap when `which` is below 0, begun
+ * where stretch `from` does: a lap's own line is on its longest straight, and
+ * that is the last place to be handed a drift car. */
+export function circuitCourse(id, name, which, from = -1) {
+  const R = ring();
+  if (which < 0) {
+    const C = piece(R, 0, R.n, { id: from < 0 ? `${id}:lap` : `${id}:lap:${from}`, name, closed: true, laps: 1, start: 0 });
+    const s = from < 0 ? R.startS : STRETCHES[id][from % STRETCHES[id].length][1];
+    C.startS = (s / R.length) * C.length;
+    C.runLength = C.length;
+    C.part = LAP;
+    C.i0 = 0;
+    C.m = R.n;
+    return C;
+  }
+  const S = STRETCHES[id];
+  const [part, a, b] = S[which % S.length];
+  const i0 = Math.round(a / R.step);
+  const m = Math.round((b - a) / R.step) + 1;
+  const C = piece(R, i0, m, { id: `${id}:${a}`, name: `${name}, ${part}`, closed: false });
+  C.part = part;
+  C.i0 = i0;
+  C.m = m;
+  return C;
+}
+
+/* What stands either side of it, and of what leads on from both its ends. */
+export function circuitWalls(C) {
+  const R = ring();
+  const W = new Walls();
+  const on = C.closed ? 0 : 30;
+  for (let side = 0; side < 2; side += 1) {
+    const g = side ? 1 : -1;
+    let px = 0;
+    let pz = 0;
+    for (let k = -on; k <= C.m + on; k += 1) {
+      const i = (((C.i0 + k) % R.n) + R.n) % R.n;
+      const d = g * R.edge[side][i];
+      const x = R.x[i] - R.hz[i] * d;
+      const z = R.z[i] + R.hx[i] * d;
+      if (k > -on) {
+        W.add(px, pz, x, z, RIM);
+      }
+      px = x;
+      pz = z;
+    }
+  }
+  return W;
+}

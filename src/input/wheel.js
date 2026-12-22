@@ -63,8 +63,9 @@
  *                                       positive, gas, brake, clutch, hand
  *                                       0..1, up, down, gear, menu {} }
  *   w.setLock(degrees)                  the car's rim, straight to full lock
- *   w.push(nm, k)                       N m at the rim, right positive, and
- *                                       its change for each radian
+ *   w.push(nm, k, oil)                  N m at the rim, right positive, its
+ *                                       change for each radian, and the car's
+ *                                       own damper, N m for a radian a second
  *   w.calm()                            let go, now
  *   w.close()
  */
@@ -469,6 +470,7 @@ export const FRESH = {
 };
 
 const SEND_MS = 2;
+const OIL_MOST = 2.5;
 const FADE_MS = 700;
 const QUIET_MS = 150;
 /* after a machine that only stuttered it comes back sooner */
@@ -499,6 +501,7 @@ export class Wheel {
     /* what was last asked for */
     this.nm = 0;
     this.k = 0;
+    this.oil = 0;
     this.at = 0;
     this.toldAt = -1e9;
     this.fade = 0;
@@ -577,7 +580,9 @@ export class Wheel {
     }
     let list = [];
     try {
-      list = await this.hid.getDevices();
+      /* the wheel it had last time, or a base known by number: the desktop
+       * game lists a radio here too, and a radio is not a wheel */
+      list = (await this.hid.getDevices()).filter((d) => baseOf(d) || keyOf(d) === this.cfg.dev);
     } catch (e) {
       return false;
     }
@@ -762,13 +767,14 @@ export class Wheel {
 
   /* ---------------------------------------------------- pushing it */
 
-  push(nm, k = 0) {
+  push(nm, k = 0, oil = 0) {
     if (!Number.isFinite(nm)) {
       this.calm();
       return;
     }
     this.nm = nm;
     this.k = Number.isFinite(k) ? Math.min(0, k) : 0;
+    this.oil = oil;
     this.at = this.angle;
     const t = this.now();
     const gap = t - this.toldAt;
@@ -802,6 +808,11 @@ export class Wheel {
     const g = c.strength * this.fade;
     let t = (this.nm + this.k * clamp(this.angle - this.at, -0.35, 0.35)) * g;
     t -= this.rate * c.damp * this.fade;
+    if (this.oil > 0) {
+      /* the car's own steering damper: all of it on a tremble, and never so
+       * much that quick hands have to fight it */
+      t -= OIL_MOST * Math.tanh((this.rate * this.oil) / OIL_MOST) * this.fade;
+    }
     /* the end of the car's lock is a stop, not a thought */
     const full = Math.min(this.lock, c.range / 2) / DEG;
     const past = Math.abs(this.angle) - full;

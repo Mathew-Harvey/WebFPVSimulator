@@ -205,6 +205,10 @@ function makeRays(pipeline, want, sky, opts) {
   const colour = new THREE.Color(want.color).multiplyScalar(want.gain);
   const shaft = new THREE.Vector3();
   const at = new THREE.Vector3();
+  /* Whether its shader has been built. It is drawn on the first frame, which
+   * is under the loading screen, whether the sun is ahead or not: left until
+   * the sun was, the pilot's first turn toward it paid for the build. */
+  let built = false;
   return {
     target,
     shaft,
@@ -216,6 +220,11 @@ function makeRays(pipeline, want, sky, opts) {
       sun.z = Math.min(1, Math.max(0, (ahead - 0.12) / 0.4));
       if (sun.z === 0) {
         shaft.set(0, 0, 0);
+        if (!built) {
+          built = true;
+          r.setRenderTarget(target);
+          pass.quad.render(r);
+        }
         return;
       }
       const p = cam.projectionMatrix.elements;
@@ -223,6 +232,7 @@ function makeRays(pipeline, want, sky, opts) {
       sun.y = 0.5 + (0.5 * at.y * p[5]) / ahead;
       sun.w = p[5] / p[0];
       shaft.set(colour.r, colour.g, colour.b);
+      built = true;
       r.setRenderTarget(target);
       pass.quad.render(r);
     },
@@ -284,8 +294,9 @@ export function glowPipeline(pipeline, want = GLOW_DAY) {
        * is a pen stroke and stays one. */
       float drawn = smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );
       c += ( glow.rgb - c * glow.a ) * uGlowSky * drawn;
-      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : `${line}
-      vec4 glow = texture2D( tGlow, ${uv} );
+      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : `vec2 gradeUv = ${uv};
+      vec3 c = texture2D( tDiffuse, gradeUv ).rgb;
+      vec4 glow = texture2D( tGlow, gradeUv );
       /* Less on what is drawn dark: a wire or an ink line against the sky
        * is a pen stroke and stays one. */
       c += ( glow.rgb - c * glow.a ) * uGlowSky * smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );`));

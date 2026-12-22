@@ -152,7 +152,7 @@ import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
-import { drawn } from './render/drawn.js';
+import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
 import { pollPadRow, setPadSource } from './ui/padkeys.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
@@ -12620,10 +12620,14 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.mode = 'freestyle';
     ui.seatMap(id);
     ui.rideAsk = true;
+    /* the race was asked for in the garage: it is not asked again there */
+    rideAgain = true;
     ui.onFlySeated();
   }
-  function rideStart() {
-    if (rideGame || rideLoading || !view || !view.downhill) {
+  /* `from` is the ride this one takes the place of: it stays where it is until
+   * the other has come, so what is between two cars is never a quad. */
+  function rideStart(from = null) {
+    if (rideGame !== from || rideLoading || !view || !view.downhill) {
       return;
     }
     rideLoading = true;
@@ -12631,8 +12635,11 @@ export async function boot({ loading, bootStart, mapId }) {
     /* What there is to get on is the map's to say: `play` gives the game's
      * class (the cars of src/game/gt/), and without one it is the bike. */
     (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
-      if (view !== at || mode === 'title' || rideGame) {
+      if (view !== at || mode === 'title' || rideGame !== from) {
         return;
+      }
+      if (from) {
+        rideStop();
       }
       reset();
       rideView = at;
@@ -12645,6 +12652,12 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        /* another kind of car on the same road: this one is got out of and
+         * the other is there to be set up */
+        swap: (wheels) => {
+          at.downhill.wheels = wheels;
+          rideStart(rideGame);
+        },
         toTrack,
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */

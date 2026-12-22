@@ -462,7 +462,6 @@ export async function buildMap(shell, onProgress, options) {
     sea = buildSea(brk, sky, { low, anisotropy: aniso });
     water.spray = buildSpray(brk, sea, { low, fine });
     map.scene.add(sea.group, water.spray.group);
-    surfers.learn();
     sea.frame(clock.t);
   };
 

@@ -116,7 +116,12 @@ function build(kit, pose, low) {
   const tube = (hex, pts, rad, o = {}) => P.tube(hex, pts, rad, low
     ? { ...o, round: Math.min(6, o.round || 6), along: Math.min(pts.length, o.along || 5), caps: 1 }
     : { round: 12, caps: 3, along: (pts.length - 1) * 4, ...o });
+  /* which of the parts are what a surfer sees of themselves: the board
+   * and the feet on it. An arm this near the lens is only ever part of one */
+  const own = new Set();
+  const seen = () => own.add(P.out.length - 1);
   P.add(boardOf(kit, low));
+  seen();
   for (const [x, z, s] of [[-0.86, 0, 0.12], [-0.72, 0.13, 0.09], [-0.72, -0.13, 0.09]]) {
     const g = block(0.09, s, 0.012, 0.004, C.fin);
     P.add(g, [x, -0.07 - s / 2, z], [0, 0, 0.35]);
@@ -132,7 +137,9 @@ function build(kit, pose, low) {
     const tw = i === 0 ? 0.45 : 0.12;
     const t = [Math.sin(tw), 0, Math.cos(tw)];
     tube(C.dark, [add(f, [-t[0] * 0.12, 0.012, -t[2] * 0.12]), add(f, [0, 0.03, 0]), add(f, [t[0] * 0.14, 0.012, t[2] * 0.14])], [0.045, 0.055, 0.04], { flat: 0.8, along: 5 });
+    seen();
     tube(C.strap, [add(f, [-0.09, 0.0, 0.05]), add(f, [0, 0.085, 0.055]), add(f, [0.09, 0.0, 0.05])], 0.018, { along: 6, round: 6 });
+    seen();
   }
   /* hips over the back foot, chest over the front, everything leaning into
    * the turn, wound round it, sat back on the rope, or flung out */
@@ -216,7 +223,19 @@ function build(kit, pose, low) {
     const y = 0.09 - 0.07 * q * q;
     tube(kit.hair, [on(0.05 - 0.05 * Math.abs(q), q * 0.085, y), on(-0.05, q * 0.112, y + 0.03 - 0.02 * Math.abs(q)), on(-0.17 - 0.035 * (k % 3), q * 0.12, y + 0.005 - 0.045 * (k % 2))], [0.032, 0.036, 0.004], { along: 5, round: 7 });
   }
-  return P.bake();
+  /* the corners of each part, in the order they are baked */
+  const runs = [];
+  let at = 0;
+  P.out.forEach(({ geometry: q }, i) => {
+    const n = q.index ? q.index.count : q.attributes.position.count;
+    if (own.has(i)) {
+      runs.push([at, n]);
+    }
+    at += n;
+  });
+  const g = P.bake();
+  g.userData.own = runs;
+  return g;
 }
 
 const STAND = {
@@ -253,6 +272,28 @@ export function surferGeometry(kit, low) {
   g.morphTargetsRelative = true;
   g.computeBoundingSphere();
   return g;
+}
+
+/*
+ * The same figure with only what its own eyes see of it: no copy, the same
+ * corners and shapes with a shorter list of triangles over them.
+ */
+export function ownEyes(g) {
+  const own = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    own.setAttribute(name, a);
+  }
+  own.morphAttributes = g.morphAttributes;
+  own.morphTargetsRelative = true;
+  const idx = [];
+  for (const [at, n] of g.userData.own) {
+    for (let i = at; i < at + n; i += 1) {
+      idx.push(g.index ? g.index.getX(i) : i);
+    }
+  }
+  own.setIndex(idx);
+  own.boundingSphere = g.boundingSphere;
+  return own;
 }
 
 /* The ski and its driver, looking back over a shoulder: nose +x, the water

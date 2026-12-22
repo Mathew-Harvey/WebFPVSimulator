@@ -28,7 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { whenDrawn } from '../render/drawn.js';
+import { whenDrawn } from '../render/whendrawn.js';
 import { writeWebmDuration } from './orbitcache.js';
 
 /* What this browser can write, the one the most players open first. */

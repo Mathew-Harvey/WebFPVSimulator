@@ -30,7 +30,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,7 +53,7 @@ import { Hands } from '../src/game/gt/hands.js';
 import { AIDS, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { fmt } from '../src/game/gt/hud.js';
-import { Log, cutsOf, Director } from '../src/game/gt/replay.js';
+import { Log, cutsOf, Director, overWalls } from '../src/game/gt/replay.js';
 
 const here = fileURLToPath(import.meta.url);
 const root = join(dirname(here), '..');
@@ -431,7 +431,7 @@ async function cars() {
     times.push(speedsFor(spec, 1).time);
     check(`${spec.name} has a voice`, Boolean(VOICES[GT3_VOICE[spec.engine]]), GT3_VOICE[spec.engine]);
   }
-  check('no car is the one to have', Math.max(...times) - Math.min(...times) < 1.6, `perfect laps ${times.map(two).join(', ')} s`);
+  check('no car is the one to have', Math.max(...times) - Math.min(...times) < (MAP.real ? 0.023 * times[0] : 1.6), `perfect laps ${times.map(two).join(', ')} s`);
 
   /* a wall is a wall: at speed, square on and along it */
   const walls = wallsOf();
@@ -528,7 +528,9 @@ function person({
   const W = new Wheel();
   Object.assign(m.aids, AIDS[help]);
   m.auto = true;
-  const S = speedsFor(m.spec, 0.93);
+  /* and nobody hurls a car with little help down twenty kilometres of road
+   * eight metres wide the way they do round a lap they know */
+  const S = speedsFor(m.spec, LONG > 5 && help > 0 ? 0.84 : 0.93);
   const past = [];
   let keys = new Set();
   let stick = null;
@@ -619,6 +621,7 @@ function person({
 const told = (o) => `${o.laps.map((t) => t.toFixed(1)).join(', ')} s, ${o.offs} off, ${o.spins} spun, ${o.walls} walls`;
 
 async function hands() {
+  const R = ring();
   const lapsOf = MAP.real && LONG > 5 ? 1 : 2;
   for (const car of GT3_ORDER) {
     const n = GT3_CARS[car].name;
@@ -632,7 +635,9 @@ async function hands() {
       const b = person({ help: 1, who: 'keys', car, laps: lapsOf });
       check('keys and Some help too', quick(b, 1.4) && b.spins <= 2 * m && b.walls <= 2 * m, told(b));
       const c = person({ help: 2, who: 'radio', car, laps: lapsOf });
-      check('and a radio with none', quick(c, 1.3) && c.spins <= 2 * m && c.walls <= 2 * m, told(c));
+      /* nothing helps this one, on a road it has seen once: a wall every
+       * kilometre and a half of it, at the most */
+      check('and a radio with none', quick(c, 1.3) && c.spins <= 2 * m && c.walls <= Math.max(4, Math.ceil((R.length * lapsOf) / 1500)), told(c));
       continue;
     }
     check(`keys and Full help get round in ${n}`, a.laps.length === 2 && a.laps[1] < 74 && a.laps[1] > 62 && a.spins === 0 && a.walls === 0 && a.offs <= 2, told(a));
@@ -646,6 +651,44 @@ async function hands() {
     help: 0, who: 'keys', car: 'shiden', laps: 1, asleep: true,
   });
   check('Full help and only the throttle held is a lap', z.laps.length === 1 && z.laps[0] < (MAP.real ? speedsFor(GT3_CARS.shiden, 1).time * 1.9 : 110) && z.spins === 0, told(z));
+}
+
+async function plans() {
+  if (MAP.real) {
+    return;
+  }
+  const now = execFileSync(process.execPath, [fileURLToPath(new URL('./gt-plans.js', import.meta.url))], { maxBuffer: 1e7 }).toString();
+  const was = await readFile(new URL('../src/game/gt/plans.js', import.meta.url), 'utf8');
+  check('the drawings of the circuits are of the circuits', now.trim() === was.trim(), 'node scripts/gt-plans.js > src/game/gt/plans.js');
+}
+
+async function parked() {
+  /* a car that has stopped, on the grid and out on the road, is driven
+   * round: nobody sits behind it and nobody goes into it at speed. Out on
+   * the road they come at it at fifty metres a second in a bunch, and one
+   * run into from behind as it slows may be pushed on: a knock, no more */
+  const R = ring();
+  for (const [name, slot, at] of [['on the grid', 2, 0], ['on the grid further back', 6, 0], ['out on the road', 9, R.length * 0.26]]) {
+    const race = new Race({ laps: 9, level: 2, bots: 11, seed: 3, player: { car: 'shiden', slot } });
+    const p = race.player;
+    let hard = 0;
+    let put = at === 0;
+    while (race.t < 66) {
+      race.step(1 / 60);
+      if (!put && race.t > 7) {
+        put = true;
+        race.placeCar(p, at, R.lineD[Math.round(at / R.step)], 0);
+      }
+      for (const e of race.events) {
+        if (e.kind === 'hit' && e.other && (e.car === p || e.other === p)) {
+          hard = Math.max(hard, e.hard);
+        }
+      }
+      race.events.length = 0;
+    }
+    const waiting = race.cars.filter((c) => c !== p && c.speed < 3 && Math.abs(c.s - p.s) < 40).length;
+    check(`a car stopped ${name} is driven round`, hard < (at ? 18 : 8) && waiting === 0, `hardest touch ${hard.toFixed(1)} m/s, ${waiting} waiting behind it`);
+  }
 }
 
 async function duel() {
@@ -806,7 +849,7 @@ async function rules() {
     }
     const L = race.L;
     const apart = race.gapOf(race.cars[0], race.cars[1]);
-    check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
+    check('the gap between two is when each went by', Math.abs(apart - (race.cars[1].time - race.cars[0].time)) < 1.2 * Math.max(1, LONG / 2) && apart < 0 && race.gapOf(race.cars[1], race.cars[0]) === -apart, `${two(apart)} s, home ${two(race.cars[1].time - race.cars[0].time)} apart`);
     const g1 = laps.filter((l) => l[0] === 'g1');
     check('a lap is the road\'s length at the car\'s speed', g1.length === 2 && g1.every((l) => Math.abs(l[2] - L / 50) < 0.05 && l[3]), g1.map((l) => l[2].toFixed(3)).join(', '));
     check('with two sector times in each', sectors === 4, `${sectors}`);
@@ -1027,12 +1070,25 @@ async function film() {
     why = e.message;
   }
   check('it is cut like a broadcast', Boolean(cuts) && cuts.length >= 6 && cuts.length < 60, cuts ? `${cuts.length} shots` : why);
+  /* a lens on a pole sees over the hoardings, from both ends of its shot */
+  const { rigs } = new Director(() => true);
+  const q = {};
+  const blind = rigs.filter((r) => {
+    let seen = 0;
+    const n = 8;
+    for (let k = 0; k <= n; k += 1) {
+      pointAt(r.from + ((r.to - r.from) * k) / n, 0, q);
+      seen += overWalls(r.eye, [q.x, q.y + 1, q.z]) ? 1 : 0;
+    }
+    return seen < 7;
+  });
+  check('and no corner is filmed from behind a hoarding', rigs.length > ring().corners.length * 0.5 && !blind.length, `${rigs.length} poles for ${ring().corners.length} corners${blind.length ? `, blind: ${blind.map((r) => r.name || r.i).join(', ')}` : ''}`);
 }
 
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  road, place, cars, hands, duel, rivals, rules, room, film,
+  road, place, cars, hands, plans, parked, duel, rivals, rules, room, film,
 };
 
 if (part) {

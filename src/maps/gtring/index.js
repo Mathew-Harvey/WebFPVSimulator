@@ -238,6 +238,32 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const dressed = new THREE.Group();
   dressed.name = 'trackside';
   dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []));
+  /* What is too small to see from far off is not drawn there: a stack of
+   * tyres a metre high, the lettering on a wall. By the square, asked again
+   * every few metres; past the haze of a long straight nobody sees it go. */
+  const small = [];
+  const far = { low: 420, medium: 650, high: 900 }[tier];
+  for (const m of dressed.children) {
+    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2 }[m.name];
+    if (k && m.geometry.boundingSphere) {
+      small.push({ m, c: m.geometry.boundingSphere.center, d: far * k + m.geometry.boundingSphere.radius });
+    }
+  }
+  let sx = Infinity;
+  let sz = Infinity;
+  const thin = (at) => {
+    if ((at.x - sx) * (at.x - sx) + (at.z - sz) * (at.z - sz) < 64) {
+      return;
+    }
+    sx = at.x;
+    sz = at.z;
+    for (let i = 0; i < small.length; i += 1) {
+      const q = small[i];
+      const dx = q.c.x - sx;
+      const dz = q.c.z - sz;
+      q.m.visible = dx * dx + dz * dz < q.d * q.d;
+    }
+  };
   const leaves = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
@@ -324,12 +350,16 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const frame = () => {
     const now = performance.now();
     light.drift(now);
+    thin(shell.camera.position);
     if (wood) {
       const eye = shell.camera.position;
       wood.frame(eye);
       for (const o of horizon) {
         o.position.x = eye.x;
         o.position.z = eye.z;
+        /* and up and down three hundred metres of hills with it, or from the
+         * top of them there is sky under the mountains */
+        o.position.y = eye.y - 12;
       }
     }
     paint.time.value = (now / 1000) % 3600;
@@ -338,6 +368,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     cars.frame(shell.camera.position);
     fans.time.value = (now / 1000) % 3600;
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
+    if (map.downhill && map.downhill.drifters) {
+      map.downhill.drifters.frame(now);
+    }
   };
   map.updateShadowFocus = (target) => {
     focus(light.aim(target, shell.camera, seen));
@@ -352,6 +385,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
 
   const baseDispose = map.dispose;
   map.dispose = () => {
+    gone = true;
+    if (map.downhill.drifters) {
+      map.downhill.drifters.dispose();
+    }
     cars.dispose();
     if (skin) {
       skin.dispose();
@@ -412,15 +449,52 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     riders: M.riders,
     ride: cars.rideOf,
   };
+  /* what the drift cars need of the map */
+  const road = { name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders };
+  let asked = false;
+  let gone = false;
   map.downhill = {
-    play: () => import('../../game/gt/gt.js').then((m) => m.GtGame),
+    /* which cars are driven here: the race's, or the drift cars
+     * (../../game/drift/circuit.js) when the set up page is asked for them */
+    wheels: '',
+    get kind() {
+      return this.wheels === 'drift' ? 'drift' : undefined;
+    },
+    play() {
+      return this.wheels === 'drift'
+        ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
+        : import('../../game/gt/gt.js').then((m) => m.GtGame);
+    },
+    /* A friend in a car. The bit that is a surfer's hand is a drift car's
+     * here (src/net/pose.js), and theirs is fetched when the first one comes. */
     guest(id, pose, handle, now) {
+      if (pose.spinning) {
+        if (this.drifters) {
+          this.drifters.put(id, pose, handle, now);
+        } else if (!asked) {
+          asked = true;
+          import('../../game/drift/attach.js').then((m) => {
+            if (!gone) {
+              m.driftersOf(map.downhill, road);
+            }
+          }).catch(() => {
+            asked = false;
+          });
+        }
+        return;
+      }
       const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
       if (i >= 0) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
     },
-    sweep: cars.guestSweep,
+    sweep(now) {
+      cars.guestSweep(now);
+      if (this.drifters) {
+        this.drifters.sweep(now);
+      }
+    },
+    drifters: null,
     /* a film of them is heard as well as seen (../../game/reel.js) */
     passing: (audio) => new PassingCar(audio, (k) => {
       const spec = GT3_CARS[cars.entries[k].car];
@@ -430,7 +504,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,
@@ -451,6 +525,25 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   light.bake([props, dressed, woods, earth].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  /* and again for what a game has hung in the world since, with its pictures:
+   * asked for on the grid, so none of it is made in a corner */
+  map.downhill.warm = () => {
+    const send = (t) => {
+      if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
+        shell.renderer.initTexture(t);
+      }
+    };
+    map.scene.traverse((o) => {
+      for (const m of o.material ? [o.material].flat() : []) {
+        send(m.map);
+        send(m.alphaMap);
+        for (const u of Object.values(m.uniforms || {})) {
+          send(u.value);
+        }
+      }
+    });
+    return warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  };
   await walk(map, shell, C, step);
   return map;
 }

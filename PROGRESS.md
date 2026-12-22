@@ -79697,3 +79697,96 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - About 2,000 random keys, taps, crashes, pauses and changes of window over six sessions: no error, and never two pages up at once.
 - `npm run verify` was NOT run in this round: no plant, module or build was changed by the bikes.
 - NOT RIDDEN BY A PERSON. The sounds were measured and not heard. New words are in English only.
+
+## 2026-12-22, Ryujin Point: a night of playing it, finding fault and mending it
+
+The owner, 2026-12-22 15:08Z: "Surfing game play physics can be tricky , find reference games and play them, critically review your game play, the physics of how the wave and surfing works, how to do trivks, how the bot surfs, how the bot films in single player , how multiplayer works, how videos are saved for steam etc etc , Undertake looping self verification with improvements each time". Then 15:31Z: "make good use of the time, work all night". A draft still: nothing here goes to test, main or Steam without the owner's word.
+
+References: one browser surfing game was played (2D, all timing off the lip), one 3D prototype never got past its opening panel, two would not open for this machine's browser and were read about instead, with a console game's list of controls and a board maker's account of how a board trims, stalls and planes.
+
+### What changed for a surfer
+
+- FLOW: one good thing after another without a rest multiplies what is scored, and standing about loses it. Grabs in the air, tail slides, backflips, pumping for speed, a jump that is held and let go. 24 goals. Arms up after a good one.
+- A lesson a move at a time, ticked by doing it and not by reading it. A tip is up as long as it takes to read, names the key or the button in the pilot's hand, and is not said again for a while.
+- THE BARREL. The wall used to catch the lens and drag it to a metre behind the surfer for two seconds, in the best moment of the wave. It gives sideways now, never comes closer than 4.3 m and never goes under water, on all three sizes. "Keep holding" is said as the lip comes over: `check:surf` surfs with a hand that does only what the tip says, and gets into a barrel and out of it 18 times of 18.
+- Your own eyes see your own board and feet. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
+- The set up page, results, keys and pad are the ones every mini game has (`docs/mini-games-pattern.md`).
+
+### The bots, the film, the rooms, Steam
+
+- A bot cuts back to a barrel rather than wait for it standing still, brakes harder on a small wave, gives a barrel up when it is not coming, and ends on a move. 48 rides a size: made 35, 47 and 37 of them (Clean, Heavy, Giant), marks 7.5, 8.5 and 8.0 when made.
+- The bot's film of a heat cuts on the action: a jump is whole in one shot and the big moments are slowed.
+- Filming with the real plant in Node, half a second behind on the sticks: the surfer is in shot 83 to 88 percent of the time, at 73 to 88 km/h at most.
+- Friends in one heat see each other's marks as they come. The two pages' seas were 4 ms apart.
+- `minigames-check --only=surfsave`: on Steam a heat's film saves, and what is saved is the heat that was surfed.
+
+### The picture
+
+- The face of the wave was large flat shapes close to. The pattern it already read draws brush strokes of water being pulled up it now. It goes by fast next to a surfer, which is most of what says how fast they are going. No read was added.
+- THE LIP LANDS. There were 190 puffs a wave where it did, and they were born behind the curtain, so hardly any were seen. They go up ahead of it, in bursts down the line, and each ball of a puff is lit as a ball: by height alone every puff was cut straight across, like paper.
+- Daylight in the barrel's wall. The land and the cliffs drawn again. A trail that comes to a point.
+- The loading sheet, the menu card and the map's picture are taken again, because the old ones no longer looked like the game.
+
+### What went wrong
+
+- TWO FAULTS CAME IN WITH A JOIN, and no check saw either. Main's New art style had, rightly for itself, put the grade's shared coordinate and the contact shade's texel back to how main had them for every map that does not ask. The mini games' maps had been leaning on both. High read 2 percent slower, and faint level stripes came back on the water. The coordinate is worked out once for every map now (`glow.js`: the same expression, so the same picture, though the pixels were not compared one by one). A map with a sky of its own asks for the texel, which mends the downhill and the GT maps as well, and `check:surf` fails if that is lost again. The stripes were looked at before and after on the surf map only.
+- The brush strokes and the bursts first cost Low 2.2 percent. Low now draws the one kind of stroke in place of the other and fewer puffs, and reads -0.4.
+- The view through your own eyes was first half a head with a hole in it. The bots were first made to give a barrel up after 3.5 seconds, and lost barrels they would have had: 7 now.
+- On a phone, after a fall, the line for the next wave was pinned at both ends and stood as a tall empty panel over the buttons. `surftouch` now falls off on both sizes of glass and looks for anything lying on anything else.
+
+### For the latency rule
+
+Frames paired, drawn in software with no GPU, so ratios and not times. The surf map against the start of the night (a374a17): Low +0.4 percent, Medium +0.8, High -0.1, each with quartiles either side of nothing. The town against main (42b5798): Low -0.5, High -1.1. Surfing is 0.1 ms of script a frame, as it was. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.
+
+### Checks this turn, on this tree
+
+- Pass: `check:surf` (62), `check:ride` (54), `check:downhill` (28), `lint:preload`, `lint:quality`, `lint:boot`, `lint:i18n`, `lint:frame`, `lint:presets`; `minigames-check` `surf`, `surfsave`, `surffilm`, `surftouch`, `menu`, `downhill`; `together-shots --only=surf`.
+- Passed earlier tonight and not run again since the last changes to the picture: `minigames-check` `ride` and `film`, `together-shots --only=cards-surf`, `lint:responsive`, `lint:cursor`.
+- `lint:input` stops at "the picker opens from Settings", the same on main 42b5798. `lint:catalog` cannot run here. `npm run verify` was not run: no plant, ABI or build change.
+- Not surfed or flown by a person, the sounds were not heard, and the new words are in English only.
+
+## 2026-12-22, Drift cars: drive them, on the drift maps and on the circuits (draft, not on main)
+
+The owner: "nexdt i want the same treatment for the drift cars. Any track that has drift cars should give me the option of driving them they should be greatly enhacned. and a real car difting sim". Then 14:24Z: full performance tests, bug checks and tests for all new code, a full review of how it plays and reads, scoring right on Steam and on the web, and keep going round. Then 15:11Z: "Ensure this works on some classic gt3 tracks", "realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic", "should rival AC with pure mod", a loop that compares the driving with reference games, single and multi player, and the same menus as the other mini games. Then 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night". None of that is a word to put it on test, main or Steam.
+
+### What was built
+
+- THE CAR (`src/car/carmodel.js`, shared with the race cars). Four tyres with load and slip, springs and dampers, a turbo that takes time to come, a clutch, a limited slip differential and a handbrake, stepped at 480 Hz in plain JavaScript. It is a mini game's car and not the plant: the quad's flight physics is untouched and held while anybody drives. Two cars, called Six and Coupe on the page, in painted liveries.
+- WHERE. Every map with drift cars: Drift Matsuri, Ekimae Drift, Kamome Wharf, Hibari Yard, and any map of a pilot's own that has a drift car on a road. And 18 stretches of the five circuits, each with its lead in, or the whole lap (`src/game/drift/stretches.js`).
+- WHAT. A judged run (line, angle, style, speed), a tandem battle against a bot that leads and then chases, and free drive. Automatic or manual gears.
+- THE FILM. The run that was driven, cut from lenses beside the road, with the smoke. On the web it is watched and not saved, as the owner ruled for the bikes.
+- THE WHEEL (`src/input/wheel.js`, `src/ui/wheelpage.js`). Force from the front tyres' own aligning moment, through the browser's HID interface, with a page to set it up and a slider of its own strength. Shared with the race cars.
+- THE SEAT (`src/game/drift/cabin.js`). A driver's view with a wheel, hands, dials and levers that move.
+- FRIENDS. A room can hold quads filming and cars being driven, and on a circuit race cars and drift cars together. A friend's car costs no byte more than a friend's quad: it is told from a race car by a bit the pose already had.
+- The set up page, results, pause and countdown are the ones in `docs/mini-games-pattern.md`.
+
+### How it was held to the real thing
+
+`npm run bench:drift`: 54 numbers, each beside a published one where there is one, from grip and gearing to how fast the front swings and what the rim does with nobody holding it. All 54 are in their band. Two bands are a judgement and say so in the file. Nothing in it is a claim about another simulator: none was run here, and nobody has driven the two side by side.
+
+### For the latency rule
+
+- FLYING. This branch against main (42b5798), frames paired, drawn in software with no GPU, so these are proxies. Whole frame: Drift Matsuri High +1.2%, Medium +0.9%, Low +2.8% and then level with the order of the pages turned round; the town on Low 2.7% down. A pair of main against itself moves by the same amount, so this is no change that can be measured. Sampling, polling, the step and the hand off are not touched.
+- One thing nearly went down as a rise: script time on Medium and Low first read 20 to 49% up. With the pages opened the other way round it read 6% down, and main against main read 8% down. It is the rig.
+- DRIVING against flying past the same cars from the same places: Drift Matsuri High 188 to 164 draw calls, Low 144 to 111; Ryusei Ring High 111 to 112, Low 68 to 71. The cars' own step is 0.4 to 0.5 ms a frame on this machine.
+- The mirrors in the seat are a fixed picture, because a live one is another pass.
+- Input to screen on a real machine has not been read.
+
+### What went wrong
+
+- The bots crashed on 35 of the first 112 circuit drives. The flat maps had never asked them about a crest, a dip at speed or a road eight metres wide. They now read the rise of the road. The same terms made chasing worse on the flat maps, so they are used only where the road has a rise. Four stretches were wrong for drifting and were swapped for others rather than the bots being let off.
+- A film lens stood behind an advertising hoarding, because the test for a clear view knew trees and not barriers.
+- Changing from race car to drift car showed a quad in between on a slow machine. The old car now stays until the new one is there.
+- Race on another circuit went back to the garage. The shell learned to open every game on its set up page and the race had already begun. Found here and on the circuits' branch in the same hour; theirs is the fix kept.
+- A comment in the bench said its angles came from films of drivers. They did not. It now says they are a judgement.
+- A heavier car (1230 kg) was tried for a calmer tail and put back: more of the chasing bots failed.
+- A steering damper was tried for a rim let go at speed. It made it worse and is not in.
+
+### Checks this turn, on this tree
+
+- `check:drive` 244 passed. `check:wheel` 60. `bench:drift` 54 of 54.
+- `minigames-check` `drive`, `drivetouch`, `drivewheel`, `drivecircuit`, `gttrack`, `pattern`: all passed.
+- `lint:boot`, `lint:preload`, `lint:3d`: clean.
+- Before the last join and not again since: `together-shots` `drive` and `drivecircuit` passed; `gt` passed but for one 404, because the board checked out here has no list for that circuit.
+- Not run: `npm run verify`.
+- No wheel has been plugged into it. The driver was written from the published reports and tried on a pretend wheel, so which way the force pulls, and how strong, are for the owner's hands.

@@ -2939,7 +2939,9 @@
       .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
       .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
-      .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
+      /* the pause sheet has the screen to itself: on a phone the buttons were
+         lying on its rows */
+      .ride-hud.is-paused > * { display: none; }
       .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
       .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
       /* The rush: two sheets of ink strokes round the edge of the frame, cut
@@ -3038,7 +3040,7 @@
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe i { position: absolute; left: -10%; right: -10%; height: 130%; top: calc(108% - var(--w) * 140%); background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
       .surf-wipe i:nth-child(1) { background: #17659a; margin-top: -9vh; } .surf-wipe i:nth-child(2) { background: #a9c4e2; margin-top: -4vh; left: -14%; }
-      @media (pointer: coarse) { .surf-meter { bottom: auto; top: 18px; } .surf-hud .ride-tip { bottom: auto; top: 128px; } .surf-hud .ride-t-again { top: 60px; } }
+      @media (pointer: coarse) { .surf-meter { bottom: auto; top: 18px; } .surf-hud .ride-tip { bottom: auto; top: 112px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 46vw; font-size: 14px; } .surf-hud .ride-t-again { top: 60px; } }
       @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }

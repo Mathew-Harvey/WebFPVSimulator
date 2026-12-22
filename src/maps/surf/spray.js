@@ -56,7 +56,7 @@ void main() {
   vec2 p = vP;
   float s = vS.x * 6.283;
   float drop = step( 1.5, vS.w );
-  float gone = smoothstep( 0.3, 1.0, vS.y );
+  float gone = smoothstep( 0.12, 1.0, vS.y );
   float d;
   vec2 n;
   if ( drop > 0.5 ) {
@@ -80,9 +80,9 @@ void main() {
     float b = ball( p, vec2( 0.0 ), 0.46 * ( 1.0 - gone ) );
     if ( b < d ) { d = b; n = p / 0.46; }
     /* torn round the edge, and it goes in holes: water, never a bubble */
-    vec4 rag = texture2D( uPat, p * 0.085 + vS.x * vec2( 3.7, 9.1 ) );
-    d += ( 0.62 - rag.r ) * ( 0.2 + 0.5 * gone );
-    n += ( vec2( rag.g, rag.b ) - 0.5 ) * 1.1;
+    vec4 rag = texture2D( uPat, p * 0.13 + vS.x * vec2( 3.7, 9.1 ) );
+    d += ( 0.62 - rag.r ) * ( 0.24 + 0.7 * gone );
+    n += ( vec2( rag.g, rag.b ) - 0.5 ) * 0.4;
     if ( d > 0.0 ) discard;
   }
   float lit = n.y * 0.55 + n.x * uView.x * 0.45 + p.y * 0.35 + vS.z * 0.5;
@@ -149,7 +149,7 @@ void main() {
     size = ( 0.2 + 0.4 * s3 ) * rt * ( 0.6 + 1.3 * k );
     g = 7.0;
   } else if ( kind < 1.5 ) {
-    v = vec3( uSea.x * ( 0.95 + 0.4 * s ), ( 4.0 + 7.5 * s3 * ( 0.4 + 0.6 * q.pit ) ) * rt, 2.0 * s2 );
+    v = vec3( uSea.x * ( 0.95 + 0.4 * s ), ( 4.5 + 9.0 * s3 * ( 0.4 + 0.6 * q.pit ) ) * rt, 2.0 * s2 );
     size = ( 0.8 + 1.7 * s2 ) * rt * ( 0.45 + 0.9 * sqrt( k ) );
   } else if ( kind < 2.5 ) {
     v = vec3( uSea.x * ( 0.9 + 0.3 * s ), ( 2.0 + 3.4 * s3 ) * rt, 1.0 );
@@ -158,7 +158,7 @@ void main() {
     /* a barrel shut behind somebody breathes out */
     q.p.x += 0.24 * q.h;
     v = vec3( uSea.x * 0.96, 0.6 + 2.0 * s, 15.0 + 9.0 * s2 );
-    size = ( 0.35 + 0.8 * s3 ) * rt * ( 0.5 + 1.6 * k );
+    size = ( 0.2 + 0.45 * s3 ) * rt * ( 0.5 + 1.6 * k );
     g = 3.0;
   }
   vec3 at = q.p + v * age;
@@ -169,7 +169,7 @@ void main() {
   /* a drop is a streak along the way it goes */
   vec2 c = corner;
   vec3 off = ( cx * c.x + cy * c.y ) * size;
-  float drop = kind < 0.5 && s2 > 0.22 ? 1.0 : ( kind > 0.5 && kind < 1.5 && s3 > 0.72 ? 1.0 : 0.0 );
+  float drop = kind < 0.5 && s2 > 0.22 ? 1.0 : ( ( kind > 0.5 && kind < 1.5 && s3 > 0.66 ) || ( kind > 2.5 && s2 > 0.4 ) ? 1.0 : 0.0 );
   if ( drop > 0.5 ) {
     vec3 way = v - vec3( 0.0, g * age, 0.0 );
     vec2 w = vec2( dot( way, cx ), dot( way, cy ) );

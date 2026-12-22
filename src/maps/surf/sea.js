@@ -429,9 +429,10 @@ void main() {
       col *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, d ) );
     }
   }
-  /* the pen draws the edge of the water and never the folds in the paper:
-   * white water is a heap, and a heap's lines are its own shading */
-  gl_FragColor = vec4( seaAir( col, vW ), white * smoothstep( 0.4, 0.7, foam ) > 0.5 ? ${GRASS_CODE.toFixed(2)} : 1.0 );
+  /* the pen leaves the water alone: white water is a heap whose lines are
+   * its own shading, a crest seen along itself came out as three edges, and
+   * the paper's own steps are drawn harder than any line */
+  gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
 }
 `;
 

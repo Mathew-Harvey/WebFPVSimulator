@@ -281,8 +281,11 @@ void main() {
   float c = clamp( aWave.z, -200.0, 215.0 );
   float z = c + 46.0 * s + ( s < 0.0 ? -( ${f(Z_LINE)} + c - 46.0 ) : ${f(Z_LINE)} - c - 46.0 ) * s * s * abs( s );
   Sea q = seaWith( seaLine( aWave.x, z ), aWave.y, aCol, z, aReach );
+  /* foam goes out before the cloth does, behind the wave and off both ends:
+   * a quad overhead saw it stop along a ruled line */
+  q.foam *= ( 1.0 - smoothstep( 0.05, 0.85, -aReach ) ) * ( 1.0 - smoothstep( ${f(Z_LINE - 170)}, ${f(Z_LINE - 20)}, abs( z ) ) );
   /* white water stands up off the water: lumps, boiling */
-float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
+  float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
   if ( heap > 0.0 ) {
     float l1 = textureLod( uPat, vec2( q.run * 0.021 + uSea.w * 0.01, z * 0.024 ), 1.0 ).a;
     float l2 = textureLod( uPat, vec2( q.run * 0.055, z * 0.06 - uSea.w * 0.02 ), 1.0 ).a;
@@ -349,6 +352,9 @@ void main() {
    * takes over */
   vec4 wide = texture2D( uPat, q * vec2( 0.0041, 0.0027 ) + 0.3 );
   a = mix( wide, a, 0.25 + 0.75 * near );
+  ${tier === 'low' ? '' : `float hand = 1.0 - smoothstep( 35.0, 170.0, dist );
+  b = mix( a.wzyx, b, hand );
+  c = mix( a.zwxy, c, hand );`}
   float chop = ( a.g - 0.5 ) * 0.6 + ( b.g - 0.5 ) * 0.4 * ( 0.3 + 0.7 * near );
   vec3 nn = normalize( n + vec3( b.g - 0.5, 0.0, a.g - 0.5 ) * ( 0.1 + 0.26 * near ) * ( 1.0 - 0.5 * hi ) );
 
@@ -373,9 +379,10 @@ void main() {
 
   /* the strokes: long pale brush marks the water is drawn up the face by */
   ${far ? '' : `float face = smoothstep( 0.02, 0.2, hi ) * ( 1.0 - step( ${f(C_TIP)}, vU.w ) );
-  float stroke = texture2D( uPat, q * vec2( 0.016, 0.15 ) ).g;
-  stroke = cut( 0.63, stroke + 0.05 * ( b.b - 0.5 ) );
-  col = mix( col, mix( uTeal, uGreen, clamp( t * 1.3, 0.0, 1.0 ) ), stroke * face * 0.42 );`}
+  /* bent by the slow pattern, or the same stroke comes round every few metres */
+  float stroke = texture2D( uPat, vec2( q.x * 0.016 + wide.b, q.y * 0.083 + wide.g * 1.7 + a.b * 0.12 ) ).g;
+  stroke = cut( 0.63, stroke + 0.05 * ( b.b - 0.5 ) + 0.3 * ( wide.a - 0.45 ) );
+  col = mix( col, mix( uTeal, uGreen, clamp( t * 1.3, 0.0, 1.0 ) ), stroke * face * 0.42 * ( 1.0 - 0.85 * shade ) );`}
 
   /* THE SKY IN IT, in two flat steps, by how flat the lens lies to it */
   float graze = 1.0 - max( 0.0, dot( nn, -dir ) );
@@ -395,7 +402,8 @@ void main() {
 
   /* FOAM: a web that fills in as there is more of it, then paper */
   ${tier === 'low' ? 'float web = a.r * 0.65 + a.w * 0.35;' : 'float web = a.r * 0.42 + b.r * 0.36 + c.r * 0.22;'}
-  float want = foam;
+  /* and where it is going out it goes by great ragged patches */
+  float want = clamp( foam + ( wide.a + wide.g - 0.95 ) * 3.4 * foam * ( 1.0 - foam ), 0.0, 1.0 );
   /* caps, here and there on open water */
   want = max( want, smoothstep( 0.66, 0.9, a.g ) * 0.36 * ( 1.0 - hi ) );
   float fm = web + want * 1.22 - 1.0;

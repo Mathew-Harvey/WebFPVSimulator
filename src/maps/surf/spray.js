@@ -366,8 +366,8 @@ void main() {
   vec2 at = vec2( vA.y, vA.x * vWide );
   float web = texture2D( uPat, at * 0.13 ).r * 0.7 + texture2D( uPat, at.yx * 0.33 + 0.4 ).r * 0.5;
   /* the sides are torn, never ruled */
-  float a = abs( vA.x ) + ( texture2D( uPat, vec2( at.x * 0.05, 0.3 + 0.2 * sign( vA.x ) ) ).g - 0.4 ) * 0.9;
-  float want = web + 0.34 - 0.75 * smoothstep( 0.0, 0.9, vA.z ) - 0.75 * a * a - 0.3 * smoothstep( 0.02, 0.2, vA.z );
+  float a = abs( vA.x ) + ( texture2D( uPat, vec2( at.x * 0.19, 0.3 + 0.2 * sign( vA.x ) ) ).g - 0.42 ) * 2.6;
+  float want = web + 0.34 - 0.75 * smoothstep( 0.0, 0.9, vA.z ) - 0.75 * a * a - 0.42 * smoothstep( 0.0, 0.1, vA.z );
   if ( want < 0.0 ) discard;
   vec3 col = mix( uFoamShade, uFoam, step( 0.12, want ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
@@ -462,7 +462,7 @@ void main() {
         const a = Math.max(0, j - 1);
         const b = Math.min(T.n - 1, j + 1);
         const age = Math.min(1, (t - T.at[j]) / LIFE);
-        const w = T.w[j] * Math.min(1, 0.3 + 1.6 * age) * (0.6 + 0.9 * age);
+        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age);
         brk.point(S2, T.k, T.u[a], T.z[a], t);
         let dx = S2.x;
         let dy = S2.y;

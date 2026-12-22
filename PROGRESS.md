@@ -79528,3 +79528,11 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - Fail, the same as on the branch under this: `lint:nouns`, none of them this branch's, and `lint:memory` (sunny pulls in sea.js).
 - Not run: `lint:catalog`, `npm run verify`, for the reasons above.
 - Not surfed or flown by a person, and the sounds were not heard. New words are in English only. There is no public list of heats in this branch: the panel calls the hook the release thread is building.
+
+### Then, from the air
+
+- The downhill branch's third round was merged in. Its light and its drawn textures are what this place is made of, so the pictures were taken again on High and Low.
+- Seen from a quad overhead, the white water stopped behind each wave along a ruled line, the small pattern showed as a grid of dots in the middle distance, and the strokes up the face came round every few metres like fence posts. The foam now goes out in ragged patches before the cloth ends, the small patterns give way to the great slow one with distance, and the strokes are bent by it.
+- A board's wake was a taut cream line and read as a tow rope in the barrel. Its sides are torn now.
+- For the latency rule: the same place before and after, frames paired, drawn in software with no GPU: whole frame -0.1% on High and 0.0% on Low, script level. A ratio and not a time.
+- Pass, run again on the merged tree: `check:surf`, `check:ride`, `check:downhill`, `minigames-check` `surf`, `surffilm`, `ride`, `menu`, `together-shots --only=surf`, `lint:preload`, `lint:quality`, `lint:boot`. `lint:shell` was compared row by row with the branch under this and differs only by the new card in the list.

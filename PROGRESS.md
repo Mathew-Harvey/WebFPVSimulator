@@ -80296,3 +80296,12 @@ way. It waits half a second now, and all four sizes pass.
 Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
 
 `together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.
+
+## 2026-12-22, the Mini games page on a laptop
+
+A last walk from the title page to the drift cars, looked at in pictures: at 1366 by 768 and 1280 by 720 the chosen
+card's words pushed its name up over its own tag, and at 1024 by 600 the name left the card. The words came the same
+day with the page of twelve. At 701 to 800 px of height the tag stands aside while a card is chosen and the words are a
+size smaller; under that a card has its tag and its name and no more. Taller windows and phones match neither rule.
+`minigames-check --only=menu` asks it at three sizes now: it failed at all three without the rules and passes with
+them. Latency: none, style rules on a menu page. Not run: `npm run verify`.

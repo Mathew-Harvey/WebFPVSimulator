@@ -525,7 +525,7 @@ async function sceneMenu() {
      * and lies inside the window, at the two sizes a pilot has. */
     const drawn = `const out = []; for (const e of document.querySelectorAll('.gate-card')) { const m = [...e.classList].map((c) => /^gate-card-(mg-[a-z]+)$/.exec(c)).find(Boolean); if (!m) continue; const r = e.getBoundingClientRect(); out.push(m[1] + ':' + (r.width >= 120 && r.height >= 30 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2 ? 'ok' : 'hidden ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join('/'))); } return out.join(' ');`;
     const wanted = 'mg-gtring,mg-drive,mg-surf,mg-dhsteps,mg-dhridge,mg-dogfight,mg-ribbon,mg-ball,mg-goats,mg-infected,mg-drift,mg-moto'.split(',');
-    for (const [w, h] of [[1280, 720], [1024, 600]]) {
+    for (const [w, h] of [[1366, 768], [1280, 720], [1024, 600]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', {
         width: w, height: h, deviceScaleFactor: 1, mobile: false,
       }, page.sessionId);
@@ -538,6 +538,12 @@ async function sceneMenu() {
         got = await ev(drawn);
       }
       check(`all twelve cards are drawn inside the window at ${w}x${h}`, wanted.every((id) => got.includes(`${id}:ok`)), got);
+      /* The chosen card's words pushed its name up over its own tag on every
+       * laptop, and the name is read on the card and not in a list. */
+      const over = await ev(`const all = [...document.querySelectorAll('.gate-page-games .gate-card')]; const was = all.map((c) => c.classList.contains('on')); const out = [];
+        for (const c of all) { all.forEach((q) => q.classList.toggle('on', q === c)); const k = c.querySelector('.gate-card-kicker'); const n = c.querySelector('.gate-card-nm'); if (!k || !n || getComputedStyle(k).visibility === 'hidden') continue; const by = k.getBoundingClientRect().bottom - n.getBoundingClientRect().top; if (by > 3) out.push(c.className + ' ' + Math.round(by)); }
+        all.forEach((q, i) => q.classList.toggle('on', was[i])); return out.join(', ');`);
+      check(`and no name lies over its own tag when its card is chosen at ${w}x${h}`, over === '', over);
     }
     await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
     await sleep(300);

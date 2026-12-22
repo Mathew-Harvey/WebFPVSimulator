@@ -1,0 +1,1663 @@
+/*
+ * drive.js: the drift mode. The pilot in a drift car instead of behind a
+ * quad: a judged run against their own best, a tandem battle against a bot
+ * that drives the same physics, or the road to themselves, alone or with a
+ * room.
+ *
+ * It is what src/main.js drives a ride by (src/game/ride.js is the other
+ * one): frame, cam, aim, key, wire, gate, filmer, dispose, and the plant is
+ * held where it stands for as long as this lasts, so nothing here reaches
+ * the flight.
+ *
+ * WHAT THE HANDS DO REACHES THE TYRES THE SAME FRAME. The keys, the pad and
+ * the radio are read at the top of frame(), the car is stepped 480 times a
+ * second up to now, and what is drawn is the car carried on over the last
+ * part of a step, so there is no frame between a hand and the picture.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { CarModel, CAR_STEP } from '../../car/carmodel.js';
+import { DRIFT_CARS } from '../../car/specs-drift.js';
+import { DRIFT_BODIES } from '../../car/cars-drift.js';
+import {
+  DrawnCar, POSE, P, poseOf,
+} from '../../car/drawncar.js';
+import { CarSound } from '../../car/carsound.js';
+import {
+  Walls, at, driftCourse, find, room, wrapS,
+} from './course.js';
+import { Contact, carToCar, newHit } from './contact.js';
+import { DriftBot, SKILLS, planOf } from './bot.js';
+import { Judge, seatMarks, SLIDE } from './judge.js';
+import { Posts } from './posts.js';
+import { Cams, CAMS, CAM_NAMES } from './cams.js';
+import { DriveHud, big, el } from './hud.js';
+import { Take } from './take.js';
+
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+const PREFS = 'webfpv.drive.prefs.v1';
+const BEST = 'webfpv.drive.best.v1.';
+const GHOST = 'webfpv.drive.ghost.v1.';
+const JUDGE_EVERY = 8;
+/* How far back the chasing car starts, m, and how near two totals are when
+ * nobody has won: they run it again. */
+const GRID_GAP = 9;
+const AGAIN = 2;
+const COUNT_MS = 3000;
+const OUT_MS = 1700;
+const FILMER_GONE_MS = 600;
+const FILM_TILT = (25 * Math.PI) / 180;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+const CARS = Object.keys(DRIFT_CARS);
+const MODES = [
+  ['run', 'Judged run', 'Line, angle and style, out of 100'],
+  ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
+  ['free', 'Free drive', 'No clock, no judges'],
+];
+
+const read = (k, d) => {
+  try {
+    return JSON.parse(localStorage.getItem(k) || 'null') ?? d;
+  } catch (e) {
+    return d;
+  }
+};
+const write = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {
+    /* private, or full: it lasts the session */
+  }
+};
+function prefs() {
+  const p = read(PREFS, {}) || {};
+  return {
+    car: CARS.includes(p.car) ? p.car : CARS[0],
+    livery: Number.isFinite(p.livery) ? p.livery : 0,
+    mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
+    skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
+    auto: p.auto !== false,
+    cam: CAMS.includes(p.cam) ? p.cam : 'chase',
+    ghost: p.ghost !== false,
+  };
+}
+
+/* One car on the course: its physics, its place, its contact, its pose. */
+class Entry {
+  constructor(id, D) {
+    this.id = id;
+    this.on = { i: -1, s: 0, d: 0 };
+    this.probe = { i: -1, s: 0, d: 0 };
+    const { C } = D;
+    this.car = new CarModel(DRIFT_CARS[id], {
+      ground: (x, z, out) => {
+        find(C, x, z, this.probe);
+        const off = Math.abs(this.probe.d) - C.half - D.verge;
+        out.grip = off > 0 ? D.off.grip : 1;
+        out.rough = off > 0 ? D.off.rough : 0;
+        out.drag = off > 0 ? D.off.drag : 0;
+        out.kind = off > 0 ? D.off.kind : 'tarmac';
+      },
+    });
+    this.hit = newHit();
+    this.contact = new Contact(D.walls);
+    this.pose = new Float32Array(POSE);
+    this.input = {
+      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    this.judge = new Judge(C);
+    this.went = 0;
+    this.touchT = 0;
+    this.C = C;
+  }
+
+  seat(s, d, speed = 0) {
+    const p = at(this.C, s, d, {});
+    this.car.reset({ ...p, speed });
+    this.on.i = -1;
+    this.probe.i = -1;
+    find(this.C, this.car.x, this.car.z, this.on, true);
+    this.went = 0;
+  }
+
+  /* Where it is now, and how much further round that is. */
+  place() {
+    const was = this.on.s;
+    find(this.C, this.car.x, this.car.z, this.on);
+    let d = this.on.s - was;
+    if (this.C.closed) {
+      const L = this.C.length;
+      d -= Math.round(d / L) * L;
+    }
+    if (Math.abs(d) < 5) {
+      this.went += d;
+    }
+  }
+
+  draw(ahead) {
+    const { car } = this;
+    poseOf(car, this.input, this.pose);
+    const p = this.pose;
+    /* on over the part of a step that is left, or a screen's beat against
+     * the steps' is seen in everything near */
+    p[P.x] += car.vx * ahead;
+    p[P.z] += car.vz * ahead;
+    const a = car.yawRate * ahead;
+    const hx = p[P.hx] - p[P.hz] * a;
+    const hz = p[P.hz] + p[P.hx] * a;
+    const l = Math.hypot(hx, hz);
+    p[P.hx] = hx / l;
+    p[P.hz] = hz / l;
+    return p;
+  }
+}
+
+export class Drive {
+  constructor(dh, root, env = {}) {
+    this.dh = dh;
+    this.env = env;
+    this.root = root;
+    this.prefs = prefs();
+    const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
+    const C = driftCourse(dh.traffic, { id, name: dh.name });
+    this.C = C;
+    this.walls = Walls.of(dh.map.colliders, C);
+    room(C, this.walls);
+    seatMarks(C, at);
+    this.verge = 1.2;
+    const g = dh.look ? dh.look.groundId : 'concrete';
+    this.off = g === 'grass' || g === 'dirt'
+      ? { grip: 0.62, rough: 1.6, drag: 1.6, kind: g === 'dirt' ? 'gravel' : 'grass' }
+      : { grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac' };
+    this.lite = dh.quality === 'low';
+    this.group = new THREE.Group();
+    this.group.name = 'drive';
+    (env.scene || dh.map.scene).add(this.group);
+    this.fx = dh.fxFor(this.lite ? 200 : 420);
+    this.posts = new Posts(C);
+    this.group.add(this.fx.group, this.posts.group);
+    this.cams = new Cams((a, b) => dh.clear(a, b));
+    this.cam = this.cams.cam;
+    this.take = new Take(this);
+    this.acc = 0;
+    this.n = 0;
+    this.clock = 0;
+    this.hands = { hand: 0, steer: 0, src: '' };
+    this.touch = { steer: 0, gas: false, brake: false, hand: false };
+    this.keysHeld = new Set();
+    this.filmers = new Map();
+    this.friend = 0;
+    this.gateUntil = 0;
+    this.gateSaid = 0;
+    this.sent = {
+      x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false,
+    };
+    this.fq = new THREE.Quaternion();
+    this.fm = new THREE.Matrix4();
+    this.fv = new THREE.Vector3();
+    this.fl = new THREE.Quaternion();
+    this.v3 = new THREE.Vector3();
+    this.me = null;
+    this.them = null;
+    this.drawn = {};
+    this.best = read(BEST + id, null);
+    this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
+    dh.carSet.hide(true);
+    this.hud = root ? new DriveHud(root, C) : null;
+    if (this.hud) {
+      this.mountTouch();
+    }
+    this.sound = env.audio ? new CarSound(env.audio, { voice: 'six', redline: DRIFT_CARS[this.prefs.car].redline }) : null;
+    this.sound2 = null;
+    this.car(this.prefs.car, this.prefs.livery);
+    if (this.friends()) {
+      /* in a room there is no garage to sit in: straight onto the road */
+      this.begin('free');
+    } else {
+      this.toGarage();
+    }
+  }
+
+  friends() {
+    return Boolean(this.env.room && this.env.room());
+  }
+
+  /* The car in the garage, and its paint. */
+  car(id, livery) {
+    const n = DRIFT_BODIES[id].liveries.length;
+    this.prefs.car = id;
+    this.prefs.livery = ((livery % n) + n) % n;
+    write(PREFS, this.prefs);
+    if (this.drawn.me) {
+      this.drawn.me.dispose();
+    }
+    this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light });
+    this.group.add(this.drawn.me.root);
+    this.me = new Entry(id, this);
+    this.me.car.auto = this.prefs.auto;
+    this.me.seat(this.C.startS, 0);
+    if (this.sound) {
+      this.sound.redline = DRIFT_CARS[id].redline;
+    }
+  }
+
+  rival() {
+    if (!this.them || this.them.skill !== this.prefs.skill || this.them.mine !== this.prefs.car) {
+      if (this.drawn.them) {
+        this.drawn.them.dispose();
+      }
+      /* the other car, in a paint of its own for each of the three */
+      const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
+      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light });
+      this.group.add(this.drawn.them.root);
+      this.them = new Entry(id, this);
+      this.them.skill = this.prefs.skill;
+      this.them.mine = this.prefs.car;
+      this.bot = new DriftBot(this.C, planOf(this.C, this.prefs.skill), 3 + this.prefs.skill);
+      this.lead = {};
+      if (this.env.audio && !this.sound2) {
+        this.sound2 = new CarSound(this.env.audio, { voice: 'four', lite: true, redline: DRIFT_CARS[id].redline, level: 0.8 });
+      }
+    }
+    return this.them;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The garage                                                        */
+  /* ---------------------------------------------------------------- */
+
+  toGarage() {
+    this.take.close();
+    this.state = 'garage';
+    this.at = this.at || 0;
+    this.spin = this.spin ?? 0.7;
+    this.fx.clear();
+    this.me.seat(this.C.startS, 0);
+    this.me.judge.reset();
+    if (this.them) {
+      this.drawn.them.visible = false;
+    }
+    this.hideGhost();
+    if (this.hud) {
+      this.hud.playing(false);
+      this.hud.vs.hidden = true;
+      this.hud.panel.hidden = true;
+      this.hud.tip.hidden = true;
+      this.garage();
+    }
+  }
+
+  rows() {
+    const f = this.prefs;
+    const m = MODES.find((q) => q[0] === f.mode);
+    const B = DRIFT_BODIES[f.car];
+    const rows = [
+      ['Car', DRIFT_CARS[f.car].name, f.car === 'r32' ? 'Long, square, a big turbo' : 'Short, quick to swap sides', (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery)],
+      ['Paint', B.liveries[f.livery].name, null, (d) => this.car(f.car, f.livery + d)],
+      ['Mode', m[1], m[2], (d) => {
+        const i = MODES.findIndex((q) => q[0] === f.mode);
+        f.mode = MODES[(i + d + MODES.length) % MODES.length][0];
+      }],
+    ];
+    if (f.mode === 'battle') {
+      rows.push(['Rival', SKILLS[f.skill].name, this.wins >= f.skill ? 'Beaten here' : 'Not beaten here yet', (d) => {
+        f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
+      }]);
+    }
+    rows.push(['Gears', f.auto ? 'Automatic' : 'Manual', f.auto ? null : 'Q and E, or the shoulder buttons', () => {
+      f.auto = !f.auto;
+      this.me.car.auto = f.auto;
+    }]);
+    return rows;
+  }
+
+  garage() {
+    const G = this.hud.garage;
+    const rows = this.rows();
+    this.at = clamp(this.at, 0, rows.length - 1);
+    G.replaceChildren(el('div', 'dr-kick', this.C.name), el('h2', '', 'Drift'));
+    const turn = (i, d) => {
+      this.at = i;
+      rows[i][3](d);
+      write(PREFS, this.prefs);
+      this.garage();
+      if (this.sound) {
+        this.sound.event('count');
+      }
+    };
+    rows.forEach((r, i) => {
+      const row = el('div', `dr-row${i === this.at ? ' is-on' : ''}`);
+      const v = el('b', '', r[1]);
+      if (r[2]) {
+        v.append(el('small', '', r[2]));
+      }
+      if (r[0] === 'Paint') {
+        const p = el('div', 'dr-paints');
+        DRIFT_BODIES[this.prefs.car].liveries.forEach((L, k) => {
+          const c = el('i', k === this.prefs.livery ? 'is-on' : '');
+          const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+          c.style.background = `linear-gradient(90deg, ${hex(L.body)} 55%, ${hex(L.accent)} 55%)`;
+          p.append(c);
+        });
+        v.append(p);
+      }
+      const L = this.hud.button('\u2039', () => turn(i, -1));
+      const R = this.hud.button('\u203a', () => turn(i, 1));
+      L.setAttribute('aria-label', `${r[0]}, the one before`);
+      R.setAttribute('aria-label', `${r[0]}, the next`);
+      row.append(el('span', '', r[0]), L, v, R);
+      G.append(row);
+    });
+    this.turnRow = turn;
+    G.append(this.hud.button('Drive', () => this.begin(), 'is-go'));
+    G.append(el('p', 'dr-help', this.help()));
+    G.hidden = false;
+  }
+
+  help() {
+    if (this.hasTouch) {
+      return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
+    }
+    return 'Keys: W gas, S brake, A and D steer, Space hand brake, Shift clutch.\nPad: triggers, left stick, A hand brake, X clutch.\nRadio: throttle is gas, roll steers, pitch back brakes, pitch forward is the hand brake.\nR restart, V camera, G ghost.';
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* A run                                                             */
+  /* ---------------------------------------------------------------- */
+
+  begin(mode = this.prefs.mode) {
+    this.mode = mode;
+    this.round = 0;
+    this.score = [null, null];
+    this.grid();
+  }
+
+  /* Onto the line, for whichever run it is. */
+  grid() {
+    this.take.close();
+    const { C, me } = this;
+    const duel = this.mode === 'battle';
+    this.leading = !duel || this.round % 2 === 0;
+    me.seat(wrapS(C, C.startS - (duel && !this.leading ? GRID_GAP : 0)), 0);
+    me.judge.reset();
+    if (duel) {
+      const t = this.rival();
+      t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
+      t.judge.reset();
+      this.bot.reset();
+      this.drawn.them.visible = true;
+      this.drawn.them.put(t.draw(0));
+    } else if (this.them) {
+      this.drawn.them.visible = false;
+    }
+    this.fx.clear(true);
+    this.cams.cut();
+    this.take.clear();
+    this.runMs = 0;
+    this.outMs = 0;
+    this.held = true;
+    this.countSaid = 0;
+    this.count = duel ? COUNT_MS : 0;
+    this.state = 'wait';
+    this.ghostRun = this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
+    if (!this.ghostRun) {
+      this.hideGhost();
+    }
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    H.garage.hidden = true;
+    H.panel.hidden = true;
+    H.credit.textContent = '';
+    H.playing(true);
+    H.last.on = null;
+    H.slide.classList.remove('is-on');
+    H.vs.hidden = !duel;
+    H.score.hidden = false;
+    H.text('under', H.under, this.mode === 'run'
+      ? (this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run')
+      : (duel ? (this.leading ? 'You lead' : 'You chase') : (this.hasTouch ? 'Free drive' : 'F: watch your film')));
+    if (duel) {
+      H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
+      H.gapBar.hidden = false;
+    }
+    H.tip.textContent = duel
+      ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
+      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.');
+    H.tip.hidden = false;
+  }
+
+  restart() {
+    if (this.state === 'garage') {
+      return;
+    }
+    if (this.mode === 'free' && this.state === 'run') {
+      /* put back on the road where it is, pointing along it */
+      const s = this.me.on.s;
+      this.me.seat(s, 0, 0);
+      this.me.judge.lose('back');
+      this.me.judge.events.length = 0;
+      this.cams.cut();
+      return;
+    }
+    if (this.mode === 'battle' && this.state === 'done') {
+      this.begin();
+      return;
+    }
+    this.grid();
+  }
+
+  /* The line, crossed as often as the run asks. */
+  finish() {
+    this.state = 'out';
+    this.outMs = OUT_MS;
+    const { C, me } = this;
+    me.judge.bank();
+    const duel = this.mode === 'battle';
+    if (!duel) {
+      const v = me.judge.verdict(C.laps);
+      const was = this.best && this.best.total ? this.best.total : 0;
+      const pb = v.total > was;
+      this.result = { v, was, pb };
+      if (pb) {
+        this.best = { total: v.total, grade: v.grade, points: Math.max(v.points, (this.best && this.best.points) || 0), beat: this.wins };
+        write(BEST + C.id, this.best);
+        this.take.ghost(GHOST + C.id, v.total);
+      }
+      this.say(pb && was ? 'New best!' : 'Finish!', `${v.total} points`, 'good', 1600);
+    } else {
+      this.them.judge.bank();
+      const mine = this.leading ? me.judge.verdict(C.laps) : me.judge.chaseVerdict(C.laps);
+      const theirs = this.leading ? this.them.judge.chaseVerdict(C.laps) : this.them.judge.verdict(C.laps);
+      this.score[this.round % 2] = [mine, theirs];
+      this.say('Finish!', `${mine.total} to ${theirs.total}`, mine.total >= theirs.total ? 'good' : '', 1600);
+    }
+    if (this.sound) {
+      this.sound.cheer(true);
+    }
+  }
+
+  /* A film was closed: back to the verdict, or to the road. */
+  filmOver() {
+    this.held = true;
+    if (this.state === 'film') {
+      this.state = 'run';
+      this.take.clear();
+      this.fx.clear();
+      this.cams.cut();
+      if (this.hud) {
+        this.hud.playing(true);
+      }
+    } else if (this.state === 'done' && this.hud) {
+      this.hud.panel.hidden = false;
+    }
+  }
+
+  say(text, small = '', tone = '', ms = 1100) {
+    if (this.hud) {
+      this.hud.flash(text, small, tone, ms);
+    }
+  }
+
+  done() {
+    this.state = 'done';
+    this.take.start();
+    if (this.hud) {
+      this.hud.playing(false);
+      this.hud.vs.hidden = true;
+      this.panel();
+    }
+  }
+
+  panel() {
+    const H = this.hud;
+    const N = H.panel;
+    N.replaceChildren();
+    const acts = el('div', 'dr-acts');
+    const act = (text, fn, go) => acts.append(H.button(text, fn, go ? 'is-go' : ''));
+    const watch = () => act('Watch your film', () => this.take.watch());
+    const bars = (rows) => {
+      const B = el('div', 'dr-bars');
+      for (const [k, n, of] of rows) {
+        const r = el('div');
+        const u = el('u');
+        const i = el('i');
+        i.style.transform = `scaleX(${clamp(n / of, 0, 1)})`;
+        u.append(i);
+        r.append(el('span', '', k), u, el('em', '', `${n} / ${of}`));
+        B.append(r);
+      }
+      return B;
+    };
+    const facts = (list) => {
+      const F = el('div', 'dr-facts');
+      for (const [k, v] of list) {
+        const d = el('div');
+        d.append(el('b', '', v), el('span', '', k));
+        F.append(d);
+      }
+      return F;
+    };
+    if (this.mode !== 'battle') {
+      const { v, was, pb } = this.result;
+      N.append(el('div', 'dr-kick', `${this.C.name}, judged run`));
+      const top = el('div', 'dr-big');
+      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'First run on the board') : `Best ${was}`));
+      N.append(top, bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
+      N.append(facts([
+        ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
+        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
+      ]));
+      N.append(el('p', 'dr-help', this.advice(v)));
+      act('Run it again', () => this.restart(), true);
+      watch();
+      act('Garage', () => this.toGarage());
+      if (this.env.onFilm) {
+        act('Fly and film', () => this.env.onFilm());
+      }
+    } else {
+      const [a, b] = this.score;
+      const name = SKILLS[this.prefs.skill].name;
+      const last = this.round % 2 === 1;
+      const mine = a[0].total + (b ? b[0].total : 0);
+      const theirs = a[1].total + (b ? b[1].total : 0);
+      const tie = last && Math.abs(mine - theirs) <= AGAIN;
+      const won = last && !tie && mine > theirs;
+      if (won && this.prefs.skill > this.wins) {
+        this.wins = this.prefs.skill;
+        this.best = { ...(this.best || {}), beat: this.wins };
+        write(BEST + this.C.id, this.best);
+      }
+      N.append(el('div', 'dr-kick', `${this.C.name}, against ${name}`));
+      N.append(el('h2', '', !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
+      const D = el('div', 'dr-duel');
+      const line = (x, y, z, tag = 'span') => D.append(el(tag, '', x), el('em', '', y), el(tag, '', z));
+      line('You', '', name);
+      line(String(a[0].total), 'you led', String(a[1].total), 'b');
+      if (b) {
+        line(String(b[0].total), 'you chased', String(b[1].total), 'b');
+        line(String(mine), 'together', String(theirs), 'b');
+      }
+      N.append(D);
+      const v = (b || a)[0];
+      N.append(b
+        ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
+        : bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
+      N.append(el('p', 'dr-help', b ? (v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)) : this.advice(v)));
+      if (!last || tie) {
+        act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
+      } else {
+        act('Battle again', () => this.begin(), true);
+      }
+      watch();
+      act('Garage', () => this.toGarage());
+      if (this.sound && last && !tie) {
+        this.sound.event(won ? 'bank' : 'lose');
+        if (won) {
+          this.sound.cheer(true);
+        }
+      }
+    }
+    if (this.take.by.size) {
+      N.append(el('p', 'dr-help', `Filmed by ${[...this.take.by].join(', ')}`));
+    }
+    N.append(acts);
+    N.hidden = false;
+  }
+
+  /* One thing to do next time: whatever cost the most. */
+  advice(v) {
+    const miss = [
+      [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
+      [(30 - v.angle) * 1.15, 'More angle: throw it in harder, and hold it with the gas and not with the wheel.'],
+      [30 - v.style, 'More style: link the bends without straightening up, and keep the speed in.'],
+      [v.spins ? 16 : 0, 'It came right round: off the gas and steer the way you slide as soon as it feels too far.'],
+      [v.hits > 1 ? 14 : 0, 'Fewer walls: brake a little sooner, and let the slide do the slowing.'],
+    ];
+    miss.sort((a, b) => b[0] - a[0]);
+    return miss[0][1];
+  }
+
+  nextRound() {
+    if (this.round % 2 === 1) {
+      this.round = 0;
+      this.score = [null, null];
+    } else {
+      this.round += 1;
+    }
+    this.grid();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The hands                                                         */
+  /* ---------------------------------------------------------------- */
+
+  mountTouch() {
+    if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+    const pad = el('div', 'dr-touch');
+    const steer = el('div', 'dr-steer');
+    const nub = el('i');
+    steer.append(nub);
+    let id = null;
+    let x0 = 0;
+    steer.addEventListener('pointerdown', (e) => {
+      id = e.pointerId;
+      x0 = e.clientX;
+      steer.setPointerCapture(id);
+      e.preventDefault();
+    });
+    steer.addEventListener('pointermove', (e) => {
+      if (e.pointerId === id) {
+        this.touch.steer = clamp((e.clientX - x0) / 76, -1, 1);
+        nub.style.transform = `translateX(${this.touch.steer * 52}px)`;
+      }
+    });
+    const up = (e) => {
+      if (e.pointerId === id) {
+        id = null;
+        this.touch.steer = 0;
+        nub.style.transform = '';
+      }
+    };
+    steer.addEventListener('pointerup', up);
+    steer.addEventListener('pointercancel', up);
+    const hold = (cls, text, key) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('pointerdown', (e) => {
+        this.touch[key] = true;
+        this.touch.used = true;
+        b.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      const off = () => {
+        this.touch[key] = false;
+      };
+      b.addEventListener('pointerup', off);
+      b.addEventListener('pointercancel', off);
+      return b;
+    };
+    pad.append(steer, hold('dr-t-gas', 'Gas', 'gas'), hold('dr-t-brake', 'Brake', 'brake'), hold('dr-t-hand', 'Hand', 'hand'), this.hud.button('Restart', () => this.restart(), 'dr-t-again'));
+    this.hud.box.insertBefore(pad, this.hud.garage);
+    this.hud.play.push(pad);
+    this.hasTouch = true;
+  }
+
+  /* A game pad with triggers, by the layout every browser gives one; null
+   * for a radio, which comes through the channels like a quad's. */
+  pad() {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) {
+      return null;
+    }
+    for (const g of navigator.getGamepads()) {
+      if (g && g.connected && g.mapping === 'standard' && g.buttons.length >= 16 && g.axes.length >= 4) {
+        return g;
+      }
+    }
+    return null;
+  }
+
+  readHands(ch, dt) {
+    const I = this.me.input;
+    const h = this.hands;
+    const K = this.env.keys ? this.env.keys() : null;
+    const has = (a, b) => Boolean(K && (K.has(a) || (b && K.has(b))));
+    const g = this.pad();
+    const up = has('KeyW', 'ArrowUp');
+    const dn = has('KeyS', 'ArrowDown');
+    const lf = has('KeyA', 'ArrowLeft');
+    const rt = has('KeyD', 'ArrowRight');
+    const hb = has('Space');
+    const cl = has('ShiftLeft', 'ShiftRight');
+    const btn = (i) => (g && g.buttons[i] ? g.buttons[i].value : 0);
+    if (up || dn || lf || rt || hb || cl) {
+      h.src = 'keys';
+    } else if (g && (btn(6) > 0.1 || btn(7) > 0.1 || Math.abs(g.axes[0]) > 0.2 || btn(0) > 0.5)) {
+      h.src = 'pad';
+    } else if (h.src === 'keys' ? !(this.env.keyboard && this.env.keyboard()) && !g : !h.src) {
+      h.src = this.env.keyboard && this.env.keyboard() ? 'keys' : 'radio';
+    }
+    let steer = 0;
+    let gas = 0;
+    let brake = 0;
+    let hand = 0;
+    let clutch = 0;
+    if (h.src === 'pad' && g) {
+      const x = g.axes[0];
+      const a = Math.max(0, Math.abs(x) - 0.09) / 0.91;
+      /* finer round the middle, all of it at the end */
+      steer = Math.sign(x) * (0.55 * a + 0.45 * a * a * a);
+      gas = btn(7);
+      brake = btn(6);
+      hand = btn(0) > 0.5 ? 1 : 0;
+      clutch = btn(2) > 0.5 ? 1 : 0;
+      this.padPress(g);
+    } else if (h.src === 'radio') {
+      if (ch.throttle < 0.4) {
+        h.seen = true;
+      }
+      gas = h.seen ? clamp((ch.throttle - 0.04) / 0.92, 0, 1) : 0;
+      steer = Math.abs(ch.roll) > 0.03 ? clamp(ch.roll, -1, 1) : 0;
+      brake = ch.pitch > 0.1 ? Math.min(1, (ch.pitch - 0.1) * 1.3) : 0;
+      hand = ch.pitch < -0.45 ? 1 : 0;
+      clutch = Math.abs(ch.yaw) > 0.7 ? 1 : 0;
+    } else {
+      gas = up ? 1 : 0;
+      brake = dn ? 1 : 0;
+      hand = hb ? 1 : 0;
+      clutch = cl ? 1 : 0;
+      /* a key is all or nothing and a wheel is not: it is turned, quicker
+       * back than out, and less far the faster the road goes by */
+      const to = ((rt ? 1 : 0) - (lf ? 1 : 0)) * (1 - 0.3 * clamp((this.me.car.speed - 14) / 26, 0, 1));
+      const rate = to === 0 || to * h.steer < 0 ? 9 : 4.6;
+      h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
+      steer = h.steer;
+    }
+    if (h.src !== 'keys') {
+      h.steer = steer;
+    }
+    const T = this.touch;
+    if (T.used || T.steer) {
+      steer = T.steer || steer;
+      gas = T.gas ? 1 : gas;
+      brake = T.brake ? 1 : brake;
+      hand = T.hand ? 1 : hand;
+    }
+    if (this.held) {
+      /* a pedal still down from the last run is let up first */
+      if (gas > 0.12) {
+        gas = 0;
+      } else {
+        this.held = false;
+      }
+    }
+    I.steer = steer;
+    I.throttle = gas;
+    I.brake = brake;
+    I.hand = hand;
+    I.clutch = clutch;
+    I.shift = this.shiftAsk || 0;
+    this.shiftAsk = 0;
+  }
+
+  /* The pad's buttons that are pressed and not held. */
+  padPress(g) {
+    const was = this.padWas || (this.padWas = {});
+    const on = (i, fn) => {
+      const p = Boolean(g.buttons[i] && g.buttons[i].pressed);
+      if (p && !was[i]) {
+        fn();
+      }
+      was[i] = p;
+    };
+    on(3, () => this.toggleCam());
+    on(4, () => {
+      this.shiftAsk = -1;
+    });
+    on(5, () => {
+      this.shiftAsk = 1;
+    });
+    on(8, () => this.restart());
+  }
+
+  /* The garage and the results, from a pad. */
+  padMenu() {
+    const g = this.pad();
+    if (!g) {
+      return;
+    }
+    const was = this.padWas || (this.padWas = {});
+    const on = (i, fn) => {
+      const p = Boolean(g.buttons[i] && g.buttons[i].pressed);
+      if (p && !was[i]) {
+        fn();
+      }
+      was[i] = p;
+    };
+    on(12, () => this.menuKey('ArrowUp'));
+    on(13, () => this.menuKey('ArrowDown'));
+    on(14, () => this.menuKey('ArrowLeft'));
+    on(15, () => this.menuKey('ArrowRight'));
+    on(0, () => this.menuKey('Enter'));
+  }
+
+  menuKey(code) {
+    if (this.state === 'garage') {
+      const n = this.rows().length;
+      if (code === 'ArrowUp' || code === 'KeyW') {
+        this.at = (this.at + n - 1) % n;
+        this.garage();
+      } else if (code === 'ArrowDown' || code === 'KeyS') {
+        this.at = (this.at + 1) % n;
+        this.garage();
+      } else if (code === 'ArrowLeft' || code === 'KeyA') {
+        this.turnRow(this.at, -1);
+      } else if (code === 'ArrowRight' || code === 'KeyD') {
+        this.turnRow(this.at, 1);
+      } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
+        this.begin();
+      } else {
+        return false;
+      }
+      return true;
+    }
+    if (this.state === 'done' && !this.take.screen) {
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
+        if (this.mode === 'battle' && !(this.round % 2 === 1 && Math.abs(this.sum()) > AGAIN)) {
+          this.nextRound();
+        } else {
+          this.restart();
+        }
+        return true;
+      }
+      if (code === 'KeyF') {
+        this.take.watch();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  sum() {
+    const [a, b] = this.score;
+    return a[0].total + (b ? b[0].total : 0) - a[1].total - (b ? b[1].total : 0);
+  }
+
+  busy() {
+    const a = typeof document === 'undefined' ? null : document.activeElement;
+    return Boolean((a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || (this.env.busy && this.env.busy()));
+  }
+
+  key(code) {
+    if (this.busy()) {
+      return true;
+    }
+    if (this.state === 'garage' || this.state === 'done') {
+      return this.menuKey(code);
+    }
+    switch (code) {
+      case 'KeyR':
+        this.restart();
+        return true;
+      case 'KeyV':
+        this.toggleCam();
+        return true;
+      case 'KeyG':
+        this.toggleGhost();
+        return true;
+      case 'KeyM':
+        this.toggleMode();
+        return true;
+      case 'KeyF':
+        /* what a free drive has been, up to now */
+        if (this.mode === 'free' && this.state === 'run' && this.take.ready) {
+          this.state = 'film';
+          this.take.start();
+          this.take.watch();
+          if (this.hud) {
+            this.hud.playing(false);
+          }
+        }
+        return true;
+      case 'KeyQ':
+        this.shiftAsk = -1;
+        return true;
+      case 'KeyE':
+        this.shiftAsk = 1;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  toggleMode() {
+    this.prefs.auto = !this.prefs.auto;
+    this.me.car.auto = this.prefs.auto;
+    write(PREFS, this.prefs);
+    this.say(this.prefs.auto ? 'Automatic' : 'Manual gears', '', 'good', 800);
+  }
+
+  toggleGhost() {
+    this.prefs.ghost = !this.prefs.ghost;
+    write(PREFS, this.prefs);
+    if (!this.prefs.ghost) {
+      this.ghostRun = null;
+      this.hideGhost();
+    }
+    this.say(this.prefs.ghost ? 'Ghost on from the next run' : 'Ghost off', '', 'good', 900);
+  }
+
+  toggleSteady() {}
+
+  toggleCam() {
+    const live = this.live();
+    const i = CAMS.indexOf(this.prefs.cam);
+    if (this.camFriend) {
+      const k = live.findIndex((f) => f.id === this.friend) + 1;
+      if (k > 0 && k < live.length) {
+        this.friend = live[k].id;
+        this.say(`${live[k].name}'s camera`, '', 'good', 900);
+        return;
+      }
+      this.camFriend = false;
+      this.prefs.cam = CAMS[0];
+    } else if (i === CAMS.length - 1 && live.length) {
+      this.camFriend = true;
+      this.friend = live[0].id;
+      this.say(`${live[0].name}'s camera`, '', 'good', 900);
+      return;
+    } else {
+      this.prefs.cam = CAMS[(i + 1) % CAMS.length];
+    }
+    write(PREFS, this.prefs);
+    this.cams.cut();
+    this.say(CAM_NAMES[this.prefs.cam], '', 'good', 800);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The room                                                          */
+  /* ---------------------------------------------------------------- */
+
+  filmer(id, name, bot, x, y, z, qx, qy, qz, qw, now) {
+    let f = this.filmers.get(id);
+    if (!f) {
+      f = { id, q: new THREE.Quaternion() };
+      this.filmers.set(id, f);
+    }
+    f.name = name || 'A friend';
+    f.bot = bot;
+    f.x = x;
+    f.y = y;
+    f.z = z;
+    f.q.set(qx, qy, qz, qw);
+    f.at = now;
+  }
+
+  live() {
+    const now = performance.now();
+    const out = [];
+    for (const f of this.filmers.values()) {
+      if (now - f.at < FILMER_GONE_MS) {
+        out.push(f);
+      } else {
+        this.filmers.delete(f.id);
+      }
+    }
+    return out.sort((a, b) => (a.bot - b.bot) || (a.id - b.id));
+  }
+
+  /* Whose lens has the car: a person's before a bot's, then the nearest. */
+  inFrame(p) {
+    let best = null;
+    let most = Infinity;
+    for (const f of this.filmers.values()) {
+      const dx = p[0] - f.x;
+      const dy = p[1] + 0.7 - f.y;
+      const dz = p[2] - f.z;
+      const m = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (m < 1.5 || m > 60) {
+        continue;
+      }
+      this.fv.set(0, 0, -1).applyQuaternion(this.fq.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(f.q));
+      if ((this.fv.x * dx + this.fv.y * dy + this.fv.z * dz) / m < 0.42) {
+        continue;
+      }
+      const w = m + (f.bot ? 1000 : 0);
+      if (w < most) {
+        most = w;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  /* A friend's own lens, brought part of the way round to the car. */
+  through(x, y, z, q, bot, p) {
+    const C = this.cam;
+    C[0] = x;
+    C[1] = y;
+    C[2] = z;
+    C[3] = p[0];
+    C[4] = p[1] + 0.7;
+    C[5] = p[2];
+    this.cams.useQuat = true;
+    this.cams.fov = 78;
+    this.cams.quat.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(q);
+    this.v3.set(x, y, z);
+    this.fv.set(C[3], C[4], C[5]);
+    this.fm.lookAt(this.v3, this.fv, UP);
+    this.fl.setFromRotationMatrix(this.fm);
+    const off = this.cams.quat.angleTo(this.fl);
+    this.cams.quat.slerp(this.fl, bot ? 1 : (off < 1.25 ? 0.6 : 0));
+  }
+
+  /* The car as the room is told of it: smoking, and braking. */
+  wire() {
+    return this.sent;
+  }
+
+  tell(p) {
+    const w = this.sent;
+    const S = this.drawn.me.root;
+    w.x = p[0];
+    w.y = p[1];
+    w.z = p[2];
+    this.fq.copy(S.quaternion).multiply(this.fl.copy(this.drawn.me.lean.quaternion));
+    w.qx = this.fq.x;
+    w.qy = this.fq.y;
+    w.qz = this.fq.z;
+    w.qw = this.fq.w;
+    w.air = Math.max(p[P.smokeL], p[P.smokeR]) > 0.12;
+    w.down = p[P.brake] > 0.2;
+    const q = this.dh.self;
+    q.on = true;
+    q.x = p[0];
+    q.y = p[1];
+    q.z = p[2];
+    q.hx = p[3];
+    q.hz = p[4];
+    q.vx = p[P.vx];
+    q.vz = p[P.vz];
+  }
+
+  /* A room's round is counted in: a judged run, off the line at `when`. */
+  gate(when) {
+    this.begin('run');
+    this.held = false;
+    this.gateUntil = when;
+    this.gateSaid = 0;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The frame                                                         */
+  /* ---------------------------------------------------------------- */
+
+  frame(dtMs, ch, paused) {
+    const dt = Math.min(100, dtMs);
+    if (this.hud && this.hud.last.paused !== paused) {
+      this.hud.last.paused = paused;
+      this.hud.box.classList.toggle('is-paused', paused);
+    }
+    if (this.state === 'done' || this.state === 'film') {
+      this.take.play(paused ? 0 : dt);
+      if (!paused) {
+        this.padMenu();
+      }
+      return;
+    }
+    if (this.state === 'garage') {
+      this.sit(paused ? 0 : dt);
+      return;
+    }
+    if (!paused) {
+      this.readHands(ch, dt / 1000);
+      this.counting(dt);
+      this.step(dt);
+    }
+    this.show(dt / 1000, paused);
+  }
+
+  /* In the garage: the car on the line, looked at from all round. */
+  sit(dt) {
+    this.padMenu();
+    this.spin += dt * 0.00016;
+    const p = this.me.draw(0);
+    p[P.steer] = 0.42;
+    this.drawn.me.put(p);
+    const C = this.cam;
+    const a = this.spin;
+    const r = 6.1;
+    C[0] = p[0] + Math.cos(a) * r;
+    C[1] = p[1] + 1.35;
+    C[2] = p[2] + Math.sin(a) * r;
+    /* the car stands in the right of the frame: the sheet has the left */
+    const k = this.hud && window.innerWidth > 900 ? 1.35 : 0;
+    C[3] = p[0] + Math.sin(a) * -k;
+    C[4] = p[1] + 0.62;
+    C[5] = p[2] + Math.cos(a) * k;
+    this.cams.useQuat = false;
+    this.cams.roll = 0;
+    this.cams.fov = 46;
+    this.clock += dt;
+    this.fx.frame(this.clock);
+    this.tell(p);
+    if (this.sound) {
+      this.sound.frame(dt, this.heard(this.me, true), true);
+    }
+  }
+
+  counting(dt) {
+    let left = this.count;
+    if (this.gateUntil) {
+      left = this.gateUntil - performance.now();
+      if (left <= 0) {
+        this.gateUntil = 0;
+        this.go();
+      }
+    } else if (this.count > 0) {
+      this.count -= dt;
+      left = this.count;
+      if (left <= 0) {
+        this.count = 0;
+        this.go();
+        this.state = 'run';
+        this.hideTip();
+      }
+    }
+    const n = left > 0 ? Math.ceil(left / 1000) : 0;
+    if (n > 0 && n !== this.countSaid) {
+      this.say(n > 3 ? 'On the line' : String(n), '', '', 900);
+      if (n <= 3 && this.sound) {
+        this.sound.event('count');
+      }
+    }
+    this.countSaid = n;
+  }
+
+  go() {
+    this.say('Go!', '', 'good', 800);
+    if (this.sound) {
+      this.sound.event('go');
+    }
+  }
+
+  hideTip() {
+    if (this.hud) {
+      this.hud.tip.hidden = true;
+    }
+  }
+
+  step(dt) {
+    const { me, them, C } = this;
+    const duel = this.mode === 'battle';
+    const I = me.input;
+    const barred = this.countSaid > 0;
+    const gas = I.throttle;
+    this.acc += dt / 1000;
+    this.clock += dt;
+    if (barred) {
+      /* on the line with the clutch in: the engine is the driver's */
+      I.brake = 1;
+      I.hand = 1;
+      I.clutch = 1;
+    } else if (this.state === 'wait' && gas > 0.12) {
+      this.state = 'run';
+      this.hideTip();
+    } else if (this.state === 'wait') {
+      I.brake = 1;
+    }
+    if (this.state === 'out') {
+      this.outMs -= dt;
+      I.throttle *= 0.25;
+      if (me.car.speed > 9) {
+        I.brake = Math.max(I.brake, 0.35);
+      }
+    }
+    while (this.acc >= CAR_STEP) {
+      this.acc -= CAR_STEP;
+      this.n += 1;
+      me.car.step(CAR_STEP, I);
+      I.shift = 0;
+      if (duel) {
+        if (this.n % 2 === 0 && !barred) {
+          this.drive(CAR_STEP * 2);
+        }
+        if (barred) {
+          Object.assign(them.input, {
+            throttle: 0.5 + 0.2 * Math.sin(this.clock * 0.004), brake: 1, hand: 1, clutch: 1, steer: 0,
+          });
+        }
+        them.car.step(CAR_STEP, them.input);
+      }
+      if (this.n % 2 === 0) {
+        me.contact.car1(me.car, me.hit);
+        if (duel) {
+          them.contact.car1(them.car, them.hit);
+          this.bumped = carToCar(me.car, them.car, me.hit, them.hit) || this.bumped;
+        }
+        for (const g of this.dh.guests.list) {
+          if (g.on) {
+            carToCar(me.car, g, me.hit);
+          }
+        }
+      }
+      if (this.n % JUDGE_EVERY === 0) {
+        this.look(CAR_STEP * JUDGE_EVERY, duel);
+      }
+    }
+    if (this.state === 'run' && this.mode !== 'free' && (me.went >= C.runLength || (duel && this.leading && them.went >= C.runLength + 30))) {
+      this.finish();
+    } else if (this.state === 'out' && this.outMs <= 0) {
+      this.done();
+    }
+  }
+
+  /* The bot's hands, and it put back on the road when it has lost it. */
+  drive(dt) {
+    const { me, them, bot } = this;
+    let lead = null;
+    if (this.leading) {
+      const L = this.lead;
+      L.x = me.car.x;
+      L.z = me.car.z;
+      L.vx = me.car.vx;
+      L.vz = me.car.vz;
+      L.s = me.on.s;
+      L.d = me.on.d;
+      L.slip = me.car.slip;
+      lead = L;
+    }
+    const q = bot.drive(dt, them.car, lead);
+    const I = them.input;
+    I.throttle = q.throttle;
+    I.brake = q.brake;
+    I.steer = q.steer;
+    I.hand = q.hand;
+    I.clutch = q.clutch;
+    I.shift = 0;
+    if (this.state === 'out') {
+      I.throttle *= 0.3;
+    }
+    if (bot.lost) {
+      const s = them.on.s;
+      const went = them.went;
+      them.seat(s + 2, 0, 6);
+      them.went = went + 2;
+      bot.stuck = 0;
+      bot.t = 0;
+      them.judge.lose('back');
+    }
+  }
+
+  /* How near the tail is to the wall it is swung at. */
+  tail(car) {
+    const side = car.slip < 0 ? -1 : 1;
+    const hl = car.spec.length / 2;
+    const hw = car.spec.width / 2;
+    /* the slide's outside: the way it is going, seen from the car */
+    const rx = -car.hz * side;
+    const rz = car.hx * side;
+    return this.walls.ray(car.x - car.hx * hl * 0.92 + rx * hw, car.z - car.hz * hl * 0.92 + rz * hw, rx, rz, 3);
+  }
+
+  look(dt, duel) {
+    const { me, them } = this;
+    me.place();
+    let lead = null;
+    if (duel) {
+      them.place();
+      const dx = them.car.x - me.car.x;
+      const dz = them.car.z - me.car.z;
+      this.apart = Math.max(0, Math.sqrt(dx * dx + dz * dz) - 3.1);
+      if (this.leading) {
+        lead = null;
+      } else {
+        lead = this.lead;
+        lead.slip = them.car.slip;
+        lead.gap = this.apart;
+      }
+    }
+    if (this.posts.touch(me.car) && this.sound) {
+      this.sound.event('post');
+    }
+    if (duel) {
+      this.posts.touch(them.car);
+    }
+    this.struck(me, dt, true);
+    if (duel) {
+      this.struck(them, dt, false);
+    }
+    if (this.state !== 'run') {
+      me.hit.v = 0;
+      me.hit.n = 0;
+      return;
+    }
+    this.runMs += dt * 1000;
+    const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
+    me.judge.step(dt, me.car, me.on, me.hit, gap, lead);
+    if (duel) {
+      const L = this.lead2 || (this.lead2 = {});
+      L.slip = me.car.slip;
+      L.gap = this.apart;
+      them.judge.step(dt, them.car, them.on, them.hit, 9, this.leading ? L : null);
+      them.judge.events.length = 0;
+    }
+    me.hit.n = 0;
+    me.hit.v = 0;
+    this.heardJudge();
+    this.take.put(this.runMs, me, duel ? them : null);
+  }
+
+  /* What a touch looks, sounds and feels like. */
+  struck(e, dt, mine) {
+    const h = e.hit;
+    e.touchT -= dt;
+    if (h.n > 0 && h.v > 0.6) {
+      const k = clamp(h.v / 7, 0, 1);
+      if (e.touchT <= 0 || h.v > 2.5) {
+        e.touchT = 0.09;
+        this.fx.sparks(h.x, 0.35, h.z, e.car.vx, e.car.vz, Math.round(3 + 12 * k));
+        if (mine) {
+          this.cams.bump(0.25 + 0.7 * k);
+          if (this.sound) {
+            this.sound.event('hit', k);
+          }
+          this.rumble(0.3 + 0.7 * k, 0.5, 90 + 180 * k);
+        }
+      }
+      e.scrape = 1;
+    } else {
+      e.scrape = Math.max(0, (e.scrape || 0) - dt * 6);
+      if (h.n > 0 && h.rub > 4) {
+        e.scrape = clamp(h.rub / 14, 0, 1);
+        if (e.touchT <= 0) {
+          e.touchT = 0.05;
+          this.fx.sparks(h.x || e.car.x, 0.3, h.z || e.car.z, e.car.vx, e.car.vz, 2);
+        }
+      }
+    }
+    h.rub = 0;
+    if (!mine) {
+      h.n = 0;
+    }
+  }
+
+  heardJudge() {
+    const J = this.me.judge;
+    const S = this.sound;
+    for (const e of J.events) {
+      switch (e.kind) {
+        case 'link':
+          this.say(e.n > 2 ? `Link x${e.n}` : 'Linked!', '', '', 700);
+          S && S.event('link');
+          break;
+        case 'clip':
+          if (e.q > 0.55) {
+            this.say(e.q > 0.9 ? 'Perfect clip!' : 'Clip!', '', 'good', 750);
+            S && S.event('good');
+          }
+          break;
+        case 'zone':
+          if (e.q > 0.55) {
+            this.say(e.q > 0.85 ? 'Zone filled!' : 'Zone!', '', 'good', 750);
+            S && S.event('good');
+          }
+          break;
+        case 'brush':
+          this.say('Wall kiss!', '', '', 850);
+          S && S.cheer(false);
+          break;
+        case 'doors':
+          this.say('On the door!', '', '', 850);
+          S && S.cheer(false);
+          break;
+        case 'bank':
+          if (e.n > 900) {
+            this.say(`+${big(e.n)}`, e.x > 1 ? `x${Math.floor(e.x)}` : '', '', 950);
+            S && S.event('bank');
+            S && S.cheer(e.n > 6000);
+          }
+          break;
+        case 'spin':
+          this.say('Spun!', '', 'bad', 1000);
+          S && S.event('lose');
+          break;
+        case 'hit':
+          this.say('Wall!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
+          break;
+        default:
+      }
+    }
+    J.events.length = 0;
+  }
+
+  rumble(strong, weak, ms) {
+    if (this.hands.src !== 'pad') {
+      return;
+    }
+    const g = this.pad();
+    const a = g && g.vibrationActuator;
+    if (a && a.playEffect) {
+      a.playEffect('dual-rumble', {
+        startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak), strongMagnitude: Math.min(1, strong),
+      }).catch(() => {});
+    }
+  }
+
+  /* What the sound needs of a car. */
+  heard(e, idle = false) {
+    const H = e.hears || (e.hears = {});
+    const c = e.car;
+    const W = c.wheels;
+    H.rpm = idle ? c.spec.idle : c.rpm;
+    H.load = idle ? 0 : c.throttleAt;
+    H.boost = c.boost || 0;
+    H.blow = c.blow || 0;
+    H.cut = c.limitT > 0 || c.cut > 0 ? 1 : 0;
+    H.gear = c.gear;
+    H.v = c.speed;
+    H.howl = Math.max(W[2].load > 200 ? W[2].speed : 0, W[3].load > 200 ? W[3].speed : 0, (W[0].speed + W[1].speed) * 0.4);
+    H.loose = W[2].kind === 'tarmac' ? 0 : 1;
+    H.scrape = e.scrape || 0;
+    H.pop = c.throttleAt < 0.1 && c.rpm > c.spec.redline * 0.55 && (c.boost > 0.25 || c.blow > 0.2);
+    H.crowd = 0.25;
+    return H;
+  }
+
+  /* What a car drops this frame. */
+  trail(slot, e, body, dt) {
+    const p = e.pose;
+    this.fx.from(slot, p, body, dt);
+    const h = this.heard(e);
+    e.popT = (e.popT || 0) - dt;
+    if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
+      e.popT = 0.06 + 0.1 * Math.random();
+      const z = body.id === 'e82' ? -0.37 : 0.5;
+      const x = body.tail - 0.14;
+      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.17 + 0.12 * Math.random());
+    }
+  }
+
+  show(dt, paused) {
+    const { me, them } = this;
+    const duel = this.mode === 'battle';
+    const ahead = paused ? 0 : this.acc;
+    const p = me.draw(ahead);
+    this.drawn.me.put(p);
+    if (duel) {
+      this.drawn.them.put(them.draw(ahead));
+    }
+    if (!paused) {
+      this.trail(0, me, this.drawn.me.body, dt);
+      if (duel) {
+        this.trail(1, them, this.drawn.them.body, dt);
+      }
+      this.posts.frame(dt);
+      this.race();
+    }
+    this.fx.frame(this.clock);
+    this.tell(p);
+    this.lens(p, paused ? 0 : dt);
+    this.noise(dt * 1000, paused);
+    if (this.hud && !paused) {
+      this.paint(dt * 1000);
+    }
+  }
+
+  lens(p, dt) {
+    if (this.camFriend) {
+      const f = this.filmers.get(this.friend);
+      if (f && performance.now() - f.at < FILMER_GONE_MS) {
+        this.through(f.x, f.y, f.z, f.q, f.bot, p);
+        return;
+      }
+      this.camFriend = false;
+      this.cams.cut();
+    }
+    this.cams.drive(this.prefs.cam, p, dt);
+  }
+
+  noise(ms, quiet) {
+    if (this.sound) {
+      this.sound.frame(ms, this.heard(this.me), quiet);
+    }
+    if (this.sound2) {
+      const e = this.them;
+      const on = this.mode === 'battle' && this.state !== 'garage';
+      const h = this.heard(e);
+      const C = this.cam;
+      const dx = e.car.x - C[0];
+      const dz = e.car.z - C[2];
+      const d = Math.sqrt(dx * dx + dz * dz) || 1;
+      h.near = on ? 1 / (1 + (d * d) / 120) : 0;
+      const fx = C[3] - C[0];
+      const fz = C[5] - C[2];
+      const l = Math.sqrt(fx * fx + fz * fz) || 1;
+      h.side = (-dx * fz + dz * fx) / (l * d);
+      h.closing = -((e.car.vx - this.me.car.vx) * dx + (e.car.vz - this.me.car.vz) * dz) / d;
+      this.sound2.frame(ms, h, quiet || !on);
+    }
+  }
+
+  paint(ms) {
+    const H = this.hud;
+    const { me, them } = this;
+    H.frame(ms, me.car, me.judge, me.car.spec);
+    const L = this.places || (this.places = []);
+    L.length = 0;
+    L.push({ x: me.car.x, z: me.car.z, kind: '' });
+    if (this.mode === 'battle') {
+      L.push({ x: them.car.x, z: them.car.z, kind: 'them' });
+      const lead = this.leading ? them : me;
+      const near = lead.judge.near || 0;
+      H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
+      H.text('vsLine', H.vsLine, this.apart === undefined ? '' : `${Math.round(this.apart)} m ${this.leading ? 'behind you' : 'ahead'}`);
+    }
+    for (const g of this.dh.guests.list) {
+      if (g.on) {
+        L.push({ x: g.x, z: g.z, kind: 'friend' });
+      }
+    }
+    H.put(L);
+    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1) {
+      const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
+      H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${this.best.total}` : ''}`);
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The best run beside this one                                      */
+  /* ---------------------------------------------------------------- */
+
+  readGhost() {
+    const g = read(GHOST + this.C.id, null);
+    return g && Array.isArray(g.at) && g.at.length > 70 && g.at.length % 7 === 0 && g.at.every(Number.isFinite) ? g : null;
+  }
+
+  hideGhost() {
+    if (this.drawn.ghost) {
+      this.drawn.ghost.visible = false;
+    }
+  }
+
+  race() {
+    const g = this.ghostRun;
+    if (!g || this.state === 'out') {
+      this.hideGhost();
+      return;
+    }
+    if (!this.drawn.ghost) {
+      const c = new DrawnCar(g.car && DRIFT_BODIES[g.car] ? g.car : this.prefs.car, g.livery || 0, { size: 512, light: { ...this.dh.light, cheap: true }, shadow: false });
+      c.material.transparent = true;
+      c.material.opacity = 0.34;
+      c.material.depthWrite = false;
+      c.material.userData.ghost = true;
+      c.shade.visible = false;
+      this.drawn.ghost = c;
+      this.ghostPose = new Float32Array(POSE);
+      this.group.add(c.root);
+    }
+    const D = g.at;
+    const t = this.runMs;
+    const n = D.length / 7;
+    let i = clamp(this.gi || 0, 0, n - 2);
+    if (D[i * 7] > t) {
+      i = 0;
+    }
+    while (i < n - 2 && D[(i + 1) * 7] <= t) {
+      i += 1;
+    }
+    this.gi = i;
+    const a = i * 7;
+    const u = clamp((t - D[a]) / Math.max(1, D[a + 7] - D[a]), 0, 1);
+    const mix = (k) => D[a + k] + (D[a + 7 + k] - D[a + k]) * u;
+    const p = this.ghostPose;
+    p[0] = mix(1) / 100;
+    p[2] = mix(2) / 100;
+    const hx = mix(3);
+    const hz = mix(4);
+    const l = Math.hypot(hx, hz) || 1;
+    p[3] = hx / l;
+    p[4] = hz / l;
+    p[6] = mix(5) / 1000;
+    p[7] = mix(6) / 100;
+    /* in the driver's own lap it is in the way */
+    const near = Math.hypot(p[0] - this.me.car.x, p[2] - this.me.car.z) < 3.4;
+    this.drawn.ghost.visible = !near && i < n - 2;
+    this.drawn.ghost.put(p, 1);
+  }
+
+  aim(camera) {
+    this.cams.aim(camera);
+    if (this.state === 'done' && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
+      /* the verdict is on the left: the car goes in the right of the frame */
+      camera.rotateY(Math.atan(Math.tan((this.cams.fov * Math.PI) / 360) * camera.aspect * 0.42));
+    }
+  }
+
+  get useQuat() {
+    return this.cams.useQuat;
+  }
+
+  dispose() {
+    this.take.dispose();
+    this.dh.carSet.hide(false);
+    this.dh.self.on = false;
+    for (const k of ['me', 'them', 'ghost']) {
+      if (this.drawn[k]) {
+        this.drawn[k].dispose();
+      }
+    }
+    this.fx.dispose();
+    this.posts.dispose();
+    this.group.removeFromParent();
+    if (this.sound) {
+      this.sound.dispose();
+    }
+    if (this.sound2) {
+      this.sound2.dispose();
+    }
+    if (this.hud) {
+      this.hud.dispose();
+    }
+  }
+}

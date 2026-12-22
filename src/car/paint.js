@@ -377,7 +377,7 @@ export function carMaterial(map, {
             vec3 H = normalize( directionalLights[ 0 ].direction + V );
             float s = max( dot( N, H ), 0.0 );
             s = smoothstep( 0.989, 0.993, s );
-            outgoingLight = mix( outgoingLight, uCarSun, s * shine * ( 0.7 - 0.45 * glass ) );
+            outgoingLight = mix( outgoingLight, uCarSun, s * shine * ( 0.55 - 0.35 * glass ) );
           #endif
           ${cheap ? '' : `/* a rim, on the side the sky is */
           float rim = smoothstep( 0.46, 0.62, f ) * smoothstep( -0.1, 0.5, dot( N, up ) + 0.3 );

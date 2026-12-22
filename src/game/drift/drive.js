@@ -61,6 +61,8 @@ const GRID_GAP = 9;
 const AGAIN = 2;
 const COUNT_MS = 3000;
 const OUT_MS = 1700;
+/* where a steering wheel's set up is kept: src/input/wheel.js */
+const WHEEL = 'fpv.wheel.v1';
 const FILMER_GONE_MS = 600;
 const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -246,7 +248,18 @@ export class Drive {
     }
     this.sound = env.audio ? new CarSound(env.audio, { voice: 'six', redline: DRIFT_CARS[this.prefs.car].redline }) : null;
     this.sound2 = null;
+    this.wheel = null;
+    this.jolt = 0;
     this.car(this.prefs.car, this.prefs.livery);
+    /* a wheel set up on this machine before is woken; without one, nothing
+     * of it is fetched */
+    if (read(WHEEL, null)) {
+      this.wake().then(() => {
+        if (this.state === 'garage' && this.hud) {
+          this.garage();
+        }
+      });
+    }
     this.toGarage();
   }
 
@@ -345,6 +358,13 @@ export class Drive {
         f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
       }]);
     }
+    if (!this.hasTouch || (this.wheel && this.wheel.ready)) {
+      const w = this.wheel;
+      const set = w && w.ready;
+      rows.push(['Wheel', set ? (w.name || 'Set up') : 'Set up', set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Wheel, pedals and force feedback', () => {
+        this.wheelPage();
+      }]);
+    }
     rows.push(['Gears', f.auto ? 'Automatic' : 'Manual', f.auto ? null : 'Q and E, or the shoulder buttons', () => {
       f.auto = !f.auto;
       this.me.car.auto = f.auto;
@@ -395,7 +415,44 @@ export class Drive {
     G.hidden = false;
   }
 
+  /* The steering wheel, and the page that sets it up. */
+  async wake() {
+    if (!this.wheel) {
+      const m = await import('../../input/wheel.js');
+      this.wheel = m.theWheel();
+      await this.wheel.wake();
+    }
+    return this.wheel;
+  }
+
+  async wheelPage() {
+    if (this.paging) {
+      return;
+    }
+    this.paging = true;
+    try {
+      const [m] = await Promise.all([import('../../ui/wheelpage.js'), this.wake()]);
+      if (this.over || this.state !== 'garage') {
+        this.paging = null;
+        return;
+      }
+      this.paging = m.openWheelPage(this.root, this.wheel, {
+        done: () => {
+          this.paging = null;
+          if (this.state === 'garage' && this.hud) {
+            this.garage();
+          }
+        },
+      });
+    } catch (e) {
+      this.paging = null;
+    }
+  }
+
   help() {
+    if (this.wheel && this.wheel.ready) {
+      return 'Wheel: turn in, pull the hand brake, let the wheel run round into the slide and catch it with the gas.\nThe gear up paddle starts a run. V camera, R restart.';
+    }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
@@ -790,7 +847,10 @@ export class Drive {
     const hb = has('Space');
     const cl = has('ShiftLeft', 'ShiftRight');
     const btn = (i) => (g && g.buttons[i] ? g.buttons[i].value : 0);
-    if (up || dn || lf || rt || hb || cl) {
+    const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
+    if (W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5))) {
+      h.src = 'wheel';
+    } else if (up || dn || lf || rt || hb || cl) {
       h.src = 'keys';
     } else if (g && (btn(6) > 0.1 || btn(7) > 0.1 || Math.abs(g.axes[0]) > 0.2 || btn(0) > 0.5)) {
       h.src = 'pad';
@@ -802,7 +862,26 @@ export class Drive {
     let brake = 0;
     let hand = 0;
     let clutch = 0;
-    if (h.src === 'pad' && g) {
+    I.rim = null;
+    I.gear = null;
+    if (h.src === 'wheel' && !(W && W.on)) {
+      /* unplugged: the car is anybody's */
+      h.src = '';
+    }
+    if (h.src !== 'wheel' && W) {
+      h.rim = W.angle;
+    }
+    if (h.src === 'wheel') {
+      const { car } = this.me;
+      steer = W.steer;
+      I.rim = steer * car.rack() * car.spec.lock;
+      gas = W.gas;
+      brake = W.brake;
+      clutch = W.clutch;
+      hand = W.hand;
+      I.gear = W.gear;
+      this.wheelPress(W);
+    } else if (h.src === 'pad' && g) {
       const x = g.axes[0];
       const a = Math.max(0, Math.abs(x) - 0.09) / 0.91;
       /* finer round the middle, all of it at the end */
@@ -860,6 +939,38 @@ export class Drive {
     this.shiftAsk = 0;
   }
 
+  /* The wheel's own: the paddles, back to the line and the camera. */
+  wheelPress(W) {
+    const was = this.wheelWas || (this.wheelWas = {});
+    const on = (k, p, fn) => {
+      if (p && !was[k]) {
+        fn();
+      }
+      was[k] = p;
+    };
+    on('up', W.up, () => {
+      this.shiftAsk = 1;
+    });
+    on('down', W.down, () => {
+      this.shiftAsk = -1;
+    });
+    on('restart', W.menu.restart, () => this.restart());
+    on('view', W.menu.view, () => this.toggleCam());
+  }
+
+  /* What the rim is given, once a frame after the car has been stepped: the
+   * car's own torque, and a knock for a wall or another car. */
+  feel(dt) {
+    const w = this.wheel;
+    if (!w || this.hands.src !== 'wheel') {
+      return;
+    }
+    const { car } = this.me;
+    w.setLock((car.rack() * car.spec.lock * 180) / Math.PI);
+    w.push(car.rim + this.jolt, car.rimK);
+    this.jolt *= Math.exp(-dt / 45);
+  }
+
   /* The pad's buttons that are pressed and not held. */
   padPress(g) {
     const was = this.padWas || (this.padWas = {});
@@ -882,7 +993,19 @@ export class Drive {
 
   /* The garage and the results, from a pad. */
   padMenu() {
-    const g = this.pad();
+    const W = this.wheel && this.wheel.ready && !this.paging ? this.wheel.read() : null;
+    if (W && W.on) {
+      const was = this.wheelWas || (this.wheelWas = {});
+      if ((W.up && !was.up) || (W.menu.restart && !was.restart)) {
+        this.menuKey('Enter');
+      } else if (W.down && !was.down && this.state === 'garage') {
+        this.menuKey('ArrowDown');
+      }
+      was.up = W.up;
+      was.down = W.down;
+      was.restart = W.menu.restart;
+    }
+    const g = this.paging ? null : this.pad();
     if (!g) {
       return;
     }
@@ -954,7 +1077,7 @@ export class Drive {
   }
 
   key(code) {
-    if (this.busy()) {
+    if (this.busy() || this.paging) {
       return true;
     }
     if (this.state === 'garage' || this.state === 'done') {
@@ -1178,6 +1301,9 @@ export class Drive {
       this.readHands(ch, dt / 1000);
       this.counting(dt);
       this.step(dt);
+      this.feel(dt);
+    } else if (this.wheel) {
+      this.wheel.calm();
     }
     this.show(dt / 1000, paused);
   }
@@ -1428,6 +1554,10 @@ export class Drive {
             this.sound.event('hit', k);
           }
           this.rumble(0.3 + 0.7 * k, 0.5, 90 + 180 * k);
+          /* and in the wheel: the front thrown aside, less so the tail */
+          const c = e.car;
+          const ahead = (h.x - c.x) * c.hx + (h.z - c.z) * c.hz > 0 ? 1 : 0.4;
+          this.jolt = (-h.nx * c.hz + h.nz * c.hx > 0 ? 1 : -1) * ahead * Math.min(9, h.v * 2.4);
         }
       }
       e.scrape = 1;
@@ -1761,6 +1891,13 @@ export class Drive {
   }
 
   dispose() {
+    this.over = true;
+    if (this.paging && this.paging.close) {
+      this.paging.close();
+    }
+    if (this.wheel) {
+      this.wheel.calm();
+    }
     this.take.dispose();
     this.dh.carSet.hide(false);
     if (typeof document !== 'undefined') {

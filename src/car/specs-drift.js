@@ -40,6 +40,11 @@ const BASE = {
   floor: 0.8, fade: 5, sensitivity: 0.12, rolling: 0.014,
   springF: 62000, springR: 46000, dampF: 4700, dampR: 3900, barF: 21000, barR: 7000, travel: 0.085,
   lock: 1.05, ackermann: 0.05, steerRate: 9, caster: 0.92, steerDamp: 0.42, steerSlow: 0.52, steerFast: 0.3, steerMost: 0.72,
+  /* what a real wheel feels: the rim's turn from straight to full lock, a
+   * turn and a quarter as a drift car's quick rack has it; the caster's arm,
+   * long, for a wheel that finds the slide by itself; the tyre's own; the
+   * scrub; and what the pump leaves for the hands. See feel(). */
+  rim: 7.85, trail: 0.042, tyreTrail: 0.032, scrub: 0.03, boostRack: 0.24,
   brake: 7600, bias: 0.72, handbrake: 5200,
   idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 60,
   clutch: 1150, shiftTime: 0.13,

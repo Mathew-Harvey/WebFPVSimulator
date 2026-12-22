@@ -1,0 +1,931 @@
+/*
+ * wheel.js: a real steering wheel with force feedback, its pedals, its
+ * shifter and its hand brake, for any game in here with a car in it.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * TWO WAYS IN, both used at once.
+ *
+ *   The Gamepad API reads anything: pedals on their own cable, a shifter, a
+ *   hand brake, in every browser. It cannot push a wheel.
+ *
+ *   WebHID (Chrome, Edge, Opera and the Steam edition) opens the wheel base
+ *   itself after one press by the pilot, and from then on without one. It
+ *   gives the angle at the wheel's full resolution as often as the base
+ *   sends it, which is many times a frame, and it is the only road by which
+ *   a page can turn a rim. Nothing here asks for it, loads it or listens to
+ *   it until a pilot has set a wheel up: with none, this file is not even
+ *   fetched.
+ *
+ * WHAT IT SPEAKS, by what the base says of itself:
+ *   simagic  Alpha Mini, Alpha, Alpha U and the EVO bases. Their own reports,
+ *            worked out by JacKeTUs for the Linux driver, simagic-ff (GPL-2.0
+ *            or later, https://github.com/JacKeTUs/simagic-ff). The report
+ *            numbers and layouts below are from there.
+ *   pid      the USB standard for force feedback, read out of the base's own
+ *            description: Moza, Asetek, Simucube, VRS, Cammus, the older
+ *            Simagic firmware and most others.
+ *   logitech the classic seven byte commands: G25, G27, G29, Driving Force.
+ *
+ * HOW A PUSH GETS THERE. The car is stepped 480 times a second but in a
+ * bundle each frame, so its torque is known once a frame, and a wheel driven
+ * at 60 Hz by a spring this stiff would shake. So push() takes the torque AND
+ * how it changes with the angle, and each time the base reports where it is,
+ * between frames, the force is worked out again for where the rim is NOW,
+ * less a little for how fast it turns. It is sent at most 500 times a second
+ * and never queued: while one is on its way the next waits and only the
+ * newest goes.
+ *
+ * SAFE HANDS. The force comes in from nothing over most of a second. It is
+ * zero when the page is hidden or loses focus, on a pause, on leaving, and a
+ * tenth of a second after the game last said anything, whatever the reason.
+ * On a base that lets an effect have an end it has one, two seconds, wound
+ * on while the game runs: a browser that dies lets go of the wheel.
+ *
+ *   const w = new Wheel(store)          store { get(), set(o) }, the set up
+ *   await w.wake()                      the wheel set up before, no press
+ *   await w.connect()                   asks the browser's own question; must
+ *                                       be called in a press. true or false
+ *   w.read()                            { on, steer -1..1, angle rad, right
+ *                                       positive, gas, brake, clutch, hand
+ *                                       0..1, up, down, gear, menu {} }
+ *   w.setLock(degrees)                  the car's rim, straight to full lock
+ *   w.push(nm, k)                       N m at the rim, right positive, and
+ *                                       its change for each radian
+ *   w.calm()                            let go, now
+ *   w.close()
+ */
+
+const DEG = 180 / Math.PI;
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+/* The bases known by number: vendor, product (null for all of it), how it
+ * is spoken to, the N m it has, and what to call it. */
+const BASES = [
+  [0x0483, 0x0522, 'simagic', 10, 'Simagic Alpha'],
+  [0x3670, 0x0500, 'simagic', 9, 'Simagic EVO Sport'],
+  [0x3670, 0x0501, 'simagic', 12, 'Simagic EVO'],
+  [0x3670, 0x0502, 'simagic', 18, 'Simagic EVO Pro'],
+  [0x3670, null, 'simagic', 12, 'Simagic'],
+  [0x346e, 0x0005, 'pid', 3.9, 'Moza R3'],
+  [0x346e, 0x0004, 'pid', 5.5, 'Moza R5'],
+  [0x346e, 0x0002, 'pid', 9, 'Moza R9'],
+  [0x346e, 0x0006, 'pid', 12, 'Moza R12'],
+  [0x346e, 0x0000, 'pid', 16, 'Moza R16'],
+  [0x346e, null, 'pid', 9, 'Moza'],
+  [0x2433, null, 'pid', 18, 'Asetek'],
+  [0x16d0, null, 'pid', 17, 'Simucube'],
+  [0x0483, 0xa355, 'pid', 20, 'VRS DirectForce'],
+  [0x3416, null, 'pid', 8, 'Cammus'],
+  [0x046d, 0xc24f, 'logitech', 2.2, 'Logitech G29'],
+  [0x046d, 0xc29b, 'logitech', 2.2, 'Logitech G27'],
+  [0x046d, 0xc299, 'logitech', 2.2, 'Logitech G25'],
+  [0x046d, 0xc29a, 'logitech', 2, 'Logitech Driving Force'],
+  [0x046d, 0xc267, 'logitech', 2.2, 'Logitech G923'],
+  [0x0eb7, null, 'pid', 8, 'Fanatec'],
+  [0x044f, null, 'pid', 4, 'Thrustmaster'],
+];
+
+function baseOf(d) {
+  for (const b of BASES) {
+    if (b[0] === d.vendorId && (b[1] === null || b[1] === d.productId)) {
+      return b;
+    }
+  }
+  return null;
+}
+
+/* ------------------------------------------------- what a base sends us */
+
+const DESKTOP = 0x01;
+const BUTTON = 0x09;
+const PIDP = 0x0f;
+
+const usageAt = (it, i) => {
+  if (it.isRange || (it.usageMinimum !== undefined && it.usageMinimum !== null && !(it.usages && it.usages.length))) {
+    return Math.min(it.usageMinimum + i, it.usageMaximum === undefined ? Infinity : it.usageMaximum);
+  }
+  const u = it.usages || [];
+  return u.length ? u[Math.min(i, u.length - 1)] : 0;
+};
+
+/* Every collection of a device, the ones inside others too. */
+function* within(cs) {
+  for (const c of cs || []) {
+    yield c;
+    yield* within(c.children);
+  }
+}
+
+const bitsOf = (r) => (r.items || []).reduce((n, i) => n + i.reportSize * i.reportCount, 0);
+
+/* The fullest telling of each report of a kind: a browser may give a report
+ * whole at the top and in part further in. */
+function reports(device, kind) {
+  const by = new Map();
+  for (const c of within(device.collections)) {
+    for (const r of c[kind] || []) {
+      const was = by.get(r.reportId);
+      if (!was || bitsOf(r) > bitsOf(was)) {
+        by.set(r.reportId, r);
+      }
+    }
+  }
+  return by;
+}
+
+/* Where each axis and button is in the bits of each report. */
+export function layout(device) {
+  const out = new Map();
+  for (const [id, r] of reports(device, 'inputReports')) {
+    const at = [];
+    let bit = 0;
+    for (const it of r.items || []) {
+      for (let i = 0; i < it.reportCount; i += 1) {
+        const u = usageAt(it, i);
+        const page = u >>> 16;
+        const use = u & 0xffff;
+        if (!it.isConstant && it.isArray !== true) {
+          if (page === DESKTOP && use >= 0x30 && use <= 0x38) {
+            at.push({
+              axis: use - 0x30, bit, size: it.reportSize, lo: it.logicalMinimum, hi: it.logicalMaximum,
+            });
+          } else if (page === BUTTON && it.reportSize === 1) {
+            at.push({ button: use - 1, bit });
+          }
+        }
+        bit += it.reportSize;
+      }
+    }
+    if (at.length) {
+      out.set(id, at);
+    }
+  }
+  return out;
+}
+
+function bitsAt(view, bit, size) {
+  let v = 0;
+  let got = 0;
+  let i = bit >> 3;
+  let skip = bit & 7;
+  while (got < size && i < view.byteLength) {
+    const take = Math.min(8 - skip, size - got);
+    v += ((view.getUint8(i) >> skip) & ((1 << take) - 1)) * 2 ** got;
+    got += take;
+    skip = 0;
+    i += 1;
+  }
+  return v;
+}
+
+export function take(view, at, S) {
+  for (const f of at) {
+    if (f.button !== undefined) {
+      S.buttons[f.button] = bitsAt(view, f.bit, 1);
+    } else {
+      let v = bitsAt(view, f.bit, f.size);
+      let { lo, hi } = f;
+      if (lo < 0 && v >= 2 ** (f.size - 1)) {
+        v -= 2 ** f.size;
+      } else if (hi < lo) {
+        /* 0 to 65535 in a description that has only signed numbers */
+        lo = 0;
+        hi = 2 ** f.size - 1;
+      }
+      S.axes[f.axis] = clamp(((v - lo) / (hi - lo)) * 2 - 1, -1, 1);
+    }
+  }
+}
+
+/* ------------------------------------------------------ how it is pushed */
+
+const lo8 = (v) => v & 0xff;
+const hi8 = (v) => (v >> 8) & 0xff;
+
+/* Two seconds: how long a force lasts with nobody winding it on. */
+const LASTS = 2000;
+
+/*
+ * Each has start(), send(share -1 to 1), wind() called twice a second, and
+ * stop(). send returns the promise of its report, and the last thing stop
+ * does is to have the effect gone.
+ */
+class Simagic {
+  constructor(d) {
+    this.d = d;
+    /* every report of theirs goes to the first there is that is long enough */
+    this.id = 0;
+    this.n = 64;
+    for (const [id, r] of reports(d, 'outputReports')) {
+      const n = bitsOf(r) >> 3;
+      if (n >= 15) {
+        this.id = id;
+        this.n = n;
+        break;
+      }
+    }
+  }
+
+  out(...b) {
+    const a = new Uint8Array(this.n);
+    a.set(b);
+    return this.d.sendReport(this.id, a);
+  }
+
+  async start() {
+    await this.out(0x40, 0xff);
+    await this.out(0x01, 0x01, 0x01, lo8(LASTS), hi8(LASTS), 0, 0, 0, 0, 0xff, 0xff, 0x04, 0x3f);
+    await this.send(0);
+    await this.wind();
+  }
+
+  wind() {
+    return this.out(0x0a, 0x01, 0x01, 0xff, 0);
+  }
+
+  send(f) {
+    const v = Math.round(clamp(f, -1, 1) * 10000);
+    return this.out(0x05, 0x01, lo8(v), hi8(v));
+  }
+
+  async stop() {
+    await this.send(0);
+    await this.out(0x0a, 0x01, 0x03, 0, 0);
+  }
+}
+
+class Logitech {
+  constructor(d) {
+    this.d = d;
+  }
+
+  out(...b) {
+    const a = new Uint8Array(7);
+    a.set(b);
+    return this.d.sendReport(0, a);
+  }
+
+  async start() {
+    /* its own spring off, and the full 900 degrees */
+    await this.out(0xf5);
+    await this.out(0xf8, 0x81, lo8(900), hi8(900));
+    await this.send(0);
+  }
+
+  wind() {
+    return null;
+  }
+
+  send(f) {
+    return this.out(0x11, 0x08, clamp(Math.round(128 + f * 127), 0, 255), 0x80);
+  }
+
+  async stop() {
+    await this.out(0x13);
+  }
+}
+
+/*
+ * THE STANDARD, read out of the base's own description: which report sets an
+ * effect, which its force and which starts it, and in which bits each thing
+ * is. A report is filled by naming what goes in it.
+ */
+const pid = (u) => PIDP * 0x10000 + u;
+
+class Pid {
+  constructor(d) {
+    this.d = d;
+    this.set = this.find(0x21, 'outputReports');
+    this.force = this.find(0x73, 'outputReports');
+    this.op = this.find(0x77, 'outputReports');
+    this.control = this.find(0x96, 'outputReports');
+    this.gain = this.find(0x7d, 'outputReports');
+    this.fresh = this.find(0xab, 'featureReports');
+    this.load = this.find(0x89, 'featureReports');
+    this.block = 1;
+    this.can = Boolean(this.set && this.force && this.op);
+  }
+
+  /* The report inside the collection of this use, or with it in it. */
+  find(use, kind) {
+    const all = reports(this.d, kind);
+    for (const c of within(this.d.collections)) {
+      if (c.usagePage === PIDP && c.usage === use) {
+        for (const x of within([c])) {
+          if (x[kind] && x[kind].length) {
+            return all.get(x[kind][0].reportId);
+          }
+        }
+      }
+    }
+    for (const r of all.values()) {
+      for (const it of r.items || []) {
+        if ((it.usages || []).includes(pid(use))) {
+          return r;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* `v` is { use: value }, a value of { pick: use } naming one out of a
+   * list; what is not named is nought. */
+  fill(r, v) {
+    const a = new Uint8Array((bitsOf(r) + 7) >> 3);
+    let bit = 0;
+    for (const it of r.items || []) {
+      for (let i = 0; i < it.reportCount; i += 1) {
+        let n = 0;
+        if (it.isArray) {
+          for (const k of Object.keys(v)) {
+            const w = v[k];
+            if (w && w.pick !== undefined) {
+              const at = (it.usages && it.usages.length ? it.usages : null);
+              const j = at ? at.indexOf(pid(w.pick)) : (usageAt(it, 0) <= pid(w.pick) && pid(w.pick) <= it.usageMaximum ? pid(w.pick) - it.usageMinimum : -1);
+              if (j >= 0) {
+                n = it.logicalMinimum + j;
+              }
+            }
+          }
+        } else if (!it.isConstant) {
+          /* the standard's own things by their short number, anything of
+           * another page (an axis, a direction) by its whole one */
+          const u = usageAt(it, i);
+          const w = v[u >>> 16 === PIDP ? u & 0xffff : u];
+          if (Object.values(v).some((x) => x && x.pick !== undefined && pid(x.pick) === u)) {
+            n = 1;
+          } else if (typeof w === 'number') {
+            n = clamp(Math.round(w), it.logicalMinimum, it.logicalMaximum);
+          } else if (w && w.share !== undefined) {
+            n = Math.round(w.share >= 0 ? w.share * it.logicalMaximum : -w.share * Math.min(it.logicalMinimum, 0));
+          }
+        }
+        if (n < 0) {
+          n += 2 ** it.reportSize;
+        }
+        for (let b = 0; b < it.reportSize; b += 1) {
+          if (Math.floor(n / 2 ** b) % 2) {
+            a[(bit + b) >> 3] |= 1 << ((bit + b) & 7);
+          }
+        }
+        bit += it.reportSize;
+      }
+    }
+    return a;
+  }
+
+  out(r, v) {
+    return this.d.sendReport(r.reportId, this.fill(r, v));
+  }
+
+  async start() {
+    if (this.control) {
+      /* everything it held let go of, and its motor on */
+      await this.out(this.control, { 0: { pick: 0x9a } });
+      await this.out(this.control, { 0: { pick: 0x97 } });
+    }
+    if (this.gain) {
+      await this.out(this.gain, { 0x7e: { share: 1 } });
+    }
+    if (this.fresh && this.load) {
+      try {
+        await this.d.sendFeatureReport(this.fresh.reportId, this.fill(this.fresh, { 0: { pick: 0x26 } }));
+        const got = await this.d.receiveFeatureReport(this.load.reportId);
+        /* the number is first in some browsers' answers and left out in
+         * others' */
+        const skip = got.byteLength > (bitsOf(this.load) + 7) >> 3 ? 1 : 0;
+        this.block = got.getUint8(skip) || 1;
+      } catch (e) {
+        this.block = 1;
+      }
+    }
+    await this.out(this.set, {
+      0x22: this.block,
+      0x25: { pick: 0x26 },
+      0x50: LASTS,
+      0x52: { share: 1 },
+      0x53: 255,
+      0x56: 1,
+      /* along the wheel's one axis: X on, and a direction of due east */
+      0x10030: 1,
+      0xa0001: { share: 0.25 },
+    });
+    await this.send(0);
+    await this.wind();
+  }
+
+  wind() {
+    return this.out(this.op, { 0x22: this.block, 0x78: { pick: 0x79 }, 0x7c: 1 });
+  }
+
+  send(f) {
+    return this.out(this.force, { 0x22: this.block, 0x70: { share: clamp(f, -1, 1) } });
+  }
+
+  async stop() {
+    await this.send(0);
+    await this.out(this.op, { 0x22: this.block, 0x78: { pick: 0x7b } });
+  }
+}
+
+/* How a base is spoken to: by the standard where it describes it, whoever
+ * made it, since old Simagic firmware does and new does not. */
+export function speaker(d) {
+  const p = new Pid(d);
+  if (p.can) {
+    return p;
+  }
+  const b = baseOf(d);
+  if (b && b[2] === 'simagic') {
+    return new Simagic(d);
+  }
+  if (b && b[2] === 'logitech') {
+    return new Logitech(d);
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------ the wheel */
+
+/* What a set up is before anybody has touched it. `binds` says where each
+ * control is: { dev, axis, from, to } or { dev, button }, and { dev, axis,
+ * way } for the wheel, way -1 where it counts to the left. */
+export const FRESH = {
+  range: 900, peak: 0, strength: 0.7, flip: 1, brakeCurve: 1.6, damp: 0.12, binds: {},
+};
+
+const SEND_MS = 2;
+const FADE_MS = 700;
+const QUIET_MS = 100;
+
+const keyOf = (d) => `hid:${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
+
+export class Wheel {
+  constructor(store, env = {}) {
+    this.store = store;
+    this.nav = env.navigator || (typeof navigator === 'undefined' ? {} : navigator);
+    this.now = env.now || (() => performance.now());
+    this.page = env.page || (typeof window === 'undefined' ? null : window);
+    const kept = (store && store.get()) || {};
+    this.cfg = { ...FRESH, ...kept, binds: { ...(kept.binds || {}) } };
+    this.device = null;
+    this.speak = null;
+    this.S = { axes: [], buttons: [] };
+    this.lock = 450;
+    this.out = {
+      on: false, steer: 0, angle: 0, gas: 0, brake: 0, clutch: 0, hand: 0, up: false, down: false, gear: null, menu: {},
+    };
+    this.rate = 0;
+    this.angle = 0;
+    this.wasAngle = 0;
+    this.angleAt = 0;
+    /* what was last asked for */
+    this.nm = 0;
+    this.k = 0;
+    this.at = 0;
+    this.toldAt = -1e9;
+    this.fade = 0;
+    this.live = false;
+    this.busy = false;
+    this.sentAt = -1e9;
+    this.sent = 0;
+    this.woundAt = 0;
+    /* the share of the last second the base could not give what was asked */
+    this.clip = 0;
+    this.why = '';
+    this.report = (e) => this.heard(e);
+    this.gone = (e) => {
+      if (e.device === this.device) {
+        this.device = null;
+        this.speak = null;
+        this.live = false;
+      }
+    };
+    this.line = Promise.resolve();
+    this.asleep = false;
+    this.away = (e) => {
+      const D = this.page.document;
+      this.asleep = (e && e.type !== 'visibilitychange') || Boolean(D && D.hidden);
+      this.calm();
+    };
+    this.back = () => {
+      this.asleep = false;
+    };
+    this.hid = this.nav.hid || null;
+    if (this.page) {
+      this.page.addEventListener('blur', this.away);
+      this.page.addEventListener('focus', this.back);
+      this.page.addEventListener('pagehide', this.away);
+      if (this.page.document) {
+        this.page.document.addEventListener('visibilitychange', this.away);
+      }
+    }
+    if (this.hid && this.hid.addEventListener) {
+      this.hid.addEventListener('disconnect', this.gone);
+    }
+  }
+
+  /* A browser that can push a wheel at all. */
+  get canPush() {
+    return Boolean(this.hid);
+  }
+
+  /* Set up: something steers. */
+  get ready() {
+    return Boolean(this.cfg.binds.steer);
+  }
+
+  get name() {
+    const b = this.device && baseOf(this.device);
+    return b ? b[4] : ((this.device && this.device.productName) || this.cfg.name || '');
+  }
+
+  get peak() {
+    const b = this.device && baseOf(this.device);
+    return this.cfg.peak || (b ? b[3] : 8);
+  }
+
+  save(change) {
+    Object.assign(this.cfg, change || {});
+    if (this.store) {
+      this.store.set(this.cfg);
+    }
+  }
+
+  async wake() {
+    if (!this.hid || this.device) {
+      return Boolean(this.device);
+    }
+    let list = [];
+    try {
+      list = await this.hid.getDevices();
+    } catch (e) {
+      return false;
+    }
+    return this.pick(list);
+  }
+
+  async connect() {
+    if (!this.hid) {
+      return false;
+    }
+    let list = [];
+    try {
+      /* the known makers first, and anything else that calls itself a
+       * joystick, a wheel or a game controller */
+      const vendors = [...new Set(BASES.map((b) => b[0]))].map((vendorId) => ({ vendorId }));
+      list = await this.hid.requestDevice({
+        filters: [...vendors, { usagePage: 1, usage: 4 }, { usagePage: 1, usage: 5 }, { usagePage: 2, usage: 0xba }],
+      });
+    } catch (e) {
+      this.why = 'refused';
+      return false;
+    }
+    return this.pick(list);
+  }
+
+  /* The one that can be pushed, or else the first with an axis. */
+  async pick(list) {
+    let best = null;
+    for (const d of list || []) {
+      const can = speaker(d) ? 2 : 0;
+      const has = layout(d).size ? 1 : 0;
+      const kept = this.cfg.dev === keyOf(d) ? 0.5 : 0;
+      if ((can || has) && (!best || can + has + kept > best.n)) {
+        best = { d, n: can + has + kept };
+      }
+    }
+    if (!best) {
+      this.why = (list && list.length) ? 'unknown' : 'none';
+      return false;
+    }
+    return this.open(best.d);
+  }
+
+  async open(d) {
+    try {
+      if (!d.opened) {
+        await d.open();
+      }
+    } catch (e) {
+      this.why = 'busy';
+      return false;
+    }
+    this.device = d;
+    this.key = keyOf(d);
+    this.map = layout(d);
+    this.speak = speaker(d);
+    this.why = this.speak ? '' : 'quiet';
+    d.addEventListener('inputreport', this.report);
+    this.cfg.dev = this.key;
+    this.cfg.name = this.name;
+    return true;
+  }
+
+  /* ---------------------------------------------------- reading it */
+
+  /* The base has said where it is: many times a frame. */
+  heard(e) {
+    const at = this.map && this.map.get(e.reportId);
+    if (!at) {
+      return;
+    }
+    take(e.data, at, this.S);
+    const b = this.cfg.binds.steer;
+    if (b && b.dev === this.key) {
+      this.turned((this.S.axes[b.axis] || 0) * (b.way || 1));
+    }
+    this.drive();
+  }
+
+  turned(share) {
+    const t = this.now();
+    const a = (share * this.cfg.range) / 2 / DEG;
+    const dt = (t - this.angleAt) / 1000;
+    this.angle = a;
+    if (dt > 0.0005) {
+      const r = dt > 0.1 ? 0 : (a - this.wasAngle) / dt;
+      /* over about eight thousandths: a count of the encoder is not speed */
+      this.rate += (r - this.rate) * Math.min(1, dt / 0.008);
+      this.wasAngle = a;
+      this.angleAt = t;
+    }
+  }
+
+  /* Everything there is to read: the base, and each pad the browser has. */
+  sources() {
+    const L = this.list || (this.list = []);
+    L.length = 0;
+    if (this.device) {
+      L.push({ id: this.key, axes: this.S.axes, buttons: this.S.buttons });
+    }
+    const pads = this.nav.getGamepads ? this.nav.getGamepads() : [];
+    const seen = {};
+    for (const p of pads || []) {
+      if (p && p.connected !== false) {
+        /* two of the same are told apart by their order */
+        const n = (seen[p.id] || 0) + 1;
+        seen[p.id] = n;
+        L.push({ id: n > 1 ? `${p.id}#${n}` : p.id, axes: p.axes, buttons: p.buttons });
+      }
+    }
+    return L;
+  }
+
+  value(b, L) {
+    if (!b) {
+      return 0;
+    }
+    for (const s of L) {
+      if (s.id === b.dev) {
+        if (b.button !== undefined) {
+          const v = s.buttons[b.button];
+          return v === undefined ? 0 : (typeof v === 'number' ? v : Math.max(v.value, v.pressed ? 1 : 0));
+        }
+        const v = s.axes[b.axis];
+        return v === undefined ? 0 : clamp((v - b.from) / (b.to - b.from), 0, 1);
+      }
+    }
+    return 0;
+  }
+
+  read() {
+    const o = this.out;
+    const B = this.cfg.binds;
+    o.on = false;
+    if (!B.steer) {
+      return o;
+    }
+    const L = this.sources();
+    if (B.steer.dev !== this.key || !this.device) {
+      const s = L.find((x) => x.id === B.steer.dev);
+      if (!s) {
+        return o;
+      }
+      this.turned((s.axes[B.steer.axis] || 0) * (B.steer.way || 1));
+    }
+    o.on = true;
+    o.angle = this.angle;
+    /* a wheel that turns less far than the car's gives all of its lock in
+     * what it has */
+    const full = Math.min(this.lock, this.cfg.range / 2) / DEG;
+    o.full = full;
+    o.steer = clamp(this.angle / full, -1, 1);
+    const dead = (v) => (v < 0.02 ? 0 : (v > 0.98 ? 1 : v));
+    o.gas = dead(this.value(B.gas, L));
+    o.brake = dead(this.value(B.brake, L)) ** this.cfg.brakeCurve;
+    o.clutch = dead(this.value(B.clutch, L));
+    o.hand = dead(this.value(B.hand, L));
+    const press = (k) => this.value(B[k], L) > 0.5;
+    o.up = press('up');
+    o.down = press('down');
+    o.gear = null;
+    if (B.g1) {
+      o.gear = 0;
+      for (let g = 1; g <= 7; g += 1) {
+        if (B[`g${g}`] && press(`g${g}`)) {
+          o.gear = g;
+        }
+      }
+      if (B.gr && press('gr')) {
+        o.gear = -1;
+      }
+    }
+    for (const k of ['restart', 'view']) {
+      o.menu[k] = press(k);
+    }
+    return o;
+  }
+
+  setLock(degrees) {
+    this.lock = degrees;
+  }
+
+  /* ---------------------------------------------------- pushing it */
+
+  push(nm, k = 0) {
+    if (!Number.isFinite(nm)) {
+      this.calm();
+      return;
+    }
+    this.nm = nm;
+    this.k = Number.isFinite(k) ? Math.min(0, k) : 0;
+    this.at = this.angle;
+    const t = this.now();
+    this.fade = t - this.toldAt > 250 ? 0 : Math.min(1, this.fade + (t - this.toldAt) / FADE_MS);
+    this.toldAt = t;
+    if (!this.speak || this.asleep) {
+      return;
+    }
+    if (!this.live) {
+      this.live = true;
+      this.woundAt = t;
+      this.busy = true;
+      const s = this.speak;
+      this.line = this.line.then(() => s.start()).then(() => {
+        this.busy = false;
+      }, () => this.lost());
+      this.watch();
+      return;
+    }
+    this.drive();
+  }
+
+  /* The torque for where the rim is now. */
+  want() {
+    const c = this.cfg;
+    const g = c.strength * this.fade;
+    let t = (this.nm + this.k * clamp(this.angle - this.at, -0.35, 0.35)) * g;
+    t -= this.rate * c.damp * this.fade;
+    /* the end of the car's lock is a stop, not a thought */
+    const full = Math.min(this.lock, c.range / 2) / DEG;
+    const past = Math.abs(this.angle) - full;
+    if (past > 0) {
+      t -= Math.sign(this.angle) * Math.min(past * 40, this.peak * 0.8) * this.fade;
+    }
+    return t;
+  }
+
+  drive() {
+    if (!this.live || this.busy) {
+      return;
+    }
+    const t = this.now();
+    if (t - this.sentAt < SEND_MS) {
+      return;
+    }
+    if (t - this.toldAt > QUIET_MS) {
+      this.calm();
+      return;
+    }
+    const w = this.want();
+    const f = clamp(w / this.peak, -1, 1);
+    this.clip += ((Math.abs(w) > this.peak ? 1 : 0) - this.clip) * Math.min(1, (t - this.sentAt) / 400);
+    this.sentAt = t;
+    this.sent = f;
+    this.busy = true;
+    const done = () => {
+      this.busy = false;
+    };
+    const wind = t - this.woundAt > LASTS / 4;
+    if (wind) {
+      this.woundAt = t;
+    }
+    this.speak.send(f * this.cfg.flip).then(() => (wind ? this.speak && this.speak.wind() : null)).then(done, () => this.lost());
+  }
+
+  /* The base stopped answering: it is let go of and said so, once. */
+  lost() {
+    this.busy = false;
+    this.live = false;
+    this.why = 'lost';
+    this.speak = null;
+  }
+
+  /* A game that says no more is let go of, reports or none. */
+  watch() {
+    clearTimeout(this.guard);
+    if (!this.live) {
+      return;
+    }
+    this.guard = setTimeout(() => {
+      if (this.now() - this.toldAt > QUIET_MS) {
+        this.calm();
+      } else {
+        this.watch();
+      }
+    }, QUIET_MS);
+  }
+
+  calm() {
+    this.nm = 0;
+    this.k = 0;
+    this.fade = 0;
+    this.sent = 0;
+    this.clip = 0;
+    this.toldAt = -1e9;
+    clearTimeout(this.guard);
+    if (this.live && this.speak) {
+      this.live = false;
+      const s = this.speak;
+      this.busy = true;
+      this.line = this.line.then(() => s.stop()).then(() => {
+        this.busy = false;
+      }, () => {
+        this.busy = false;
+      });
+    }
+    this.live = false;
+    return this.line;
+  }
+
+  async close() {
+    await this.calm();
+    if (this.page) {
+      this.page.removeEventListener('blur', this.away);
+      this.page.removeEventListener('focus', this.back);
+      this.page.removeEventListener('pagehide', this.away);
+      if (this.page.document) {
+        this.page.document.removeEventListener('visibilitychange', this.away);
+      }
+    }
+    if (this.hid && this.hid.removeEventListener) {
+      this.hid.removeEventListener('disconnect', this.gone);
+    }
+    const d = this.device;
+    this.device = null;
+    this.speak = null;
+    if (d) {
+      d.removeEventListener('inputreport', this.report);
+      try {
+        await d.close();
+      } catch (e) {
+        /* unplugged: it is closed */
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------ the one there is */
+
+export const KEPT = 'fpv.wheel.v1';
+
+let one = null;
+
+/* The pilot's wheel, for every game: there is one, and its set up is kept in
+ * this browser. */
+export function theWheel() {
+  if (!one) {
+    one = new Wheel({
+      get() {
+        try {
+          return JSON.parse(localStorage.getItem(KEPT) || 'null');
+        } catch (e) {
+          return null;
+        }
+      },
+      set(o) {
+        try {
+          localStorage.setItem(KEPT, JSON.stringify(o));
+        } catch (e) {
+          /* private, or full: it lasts the session */
+        }
+      },
+    });
+  }
+  return one;
+}

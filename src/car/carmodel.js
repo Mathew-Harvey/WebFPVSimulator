@@ -42,9 +42,17 @@
  *   reset({ x, z, hx, hz, speed, gear })
  *   step(dt, input)  a fixed step, CAR_STEP; good to twice that
  *     input: throttle, brake, hand, clutch 0 to 1; steer -1 to 1; shift -1,
- *     0 or 1, acted on once each time it leaves 0
+ *     0 or 1, acted on once each time it leaves 0; rim, for a driver with a
+ *     real steering wheel, how far it is turned in radians, right positive,
+ *     which the front wheels then follow and `steer` is not read. gear, for
+ *     a real gate of a gearbox: the gear the lever is in, 0 out of all of
+ *     them, null for none
  *   push(jx, jz, px, pz)  an impulse, N s, at a point of the world: a wall
  *     or another car
+ *
+ * WHAT A STEERING WHEEL FEELS is `rim`, N m on it, right positive, and
+ * `rimK`, how that changes for each radian it is turned, which is what lets
+ * a wheel be answered between two frames. See feel().
  *
  * SETTABLE at any time: aids { abs, tc, esc, steer } each 0 to 1, `auto`
  * (the gearbox changes for itself), `tow` (what is left of the air ahead,
@@ -183,6 +191,8 @@ export class CarModel {
     this.pitch = -(o.nx * this.hx + o.nz * this.hz) / o.ny;
     this.roll = (-o.nx * this.hz + o.nz * this.hx) / o.ny;
     this.steerAt = 0;
+    this.rim = 0;
+    this.rimK = 0;
     this.gear = gear || (speed > 1 ? this.gearFor(speed) : 1);
     this.shiftT = 0;
     this.shiftTo = 0;
@@ -209,6 +219,8 @@ export class CarModel {
       w.load = w.front ? this.restF : this.restR;
       w.comp = 0;
       w.gy = null;
+      w.rise = 0;
+      w.push = 0;
       w.fx = 0;
       w.fy = 0;
       w.slipR = 0;
@@ -292,10 +304,21 @@ export class CarModel {
    * let go and the wheels run round to it, as they do in a real car, and the
    * slide is damped as a driver's hands damp it.
    */
-  hands(dt, steer, u, v, r, hand = 0) {
+  hands(dt, input, u, v, r) {
+    const steer = clamp(input.steer || 0, -1, 1);
+    const hand = clamp(input.hand || 0, 0, 1);
     const s = this.spec;
     const k = this.aids.steer;
     const lock = s.lock;
+    if (typeof input.rim === 'number') {
+      /* a wheel in the driver's hands is the wheels' own: no help, and no
+       * hurry but its own. The rate is what a rack stands. */
+      const want = clamp(input.rim / this.rack(), -lock, lock);
+      const most = 40 * dt;
+      this.steerAt += clamp(want - this.steerAt, -most, most);
+      this.point();
+      return;
+    }
     const vf = v + r * this.a;
     let want = steer * lock;
     const speed = Math.sqrt(u * u + v * v);
@@ -321,10 +344,65 @@ export class CarModel {
     want = clamp(want, -lock, lock);
     const rate = s.steerRate * dt;
     this.steerAt += clamp(want - this.steerAt, -rate, rate);
+    this.point();
+  }
+
+  /* Turns of the rim to one of the front wheels. */
+  rack() {
+    const s = this.spec;
+    return (s.rim || 7.85) / s.lock;
+  }
+
+  point() {
+    const s = this.spec;
     /* Ackermann, a little of it: the inside wheel turns further */
     const t = this.steerAt * s.ackermann * Math.abs(this.steerAt);
     this.wheels[0].steer = this.steerAt - t;
     this.wheels[1].steer = this.steerAt + t;
+  }
+
+  /*
+   * WHAT THE RIM FEELS, from the same forces the car is moved by.
+   *
+   * Each front wheel turns about a leaning axis that meets the road ahead of
+   * where the tyre stands on it. Its side force therefore pulls it back
+   * straight to the way it is GOING, by two arms:
+   *   the caster's, `trail`, which is the suspension's and always there. It
+   *   is what spins the rim through a driver's hands into the slide;
+   *   the tyre's own, `tyreTrail`, because a rolling tyre is pressed most at
+   *   the back of its patch. It is all there in a small slip and gone just
+   *   as the tyre gives its best, so the rim goes light in the hands a
+   *   moment before the front lets go. That is how a driver knows.
+   * Beside them: what pushes a wheel back or forward has the arm `scrub`,
+   * which a brake on both wheels cancels out and one wheel on a kerb does
+   * not; the weight on the leaning axis brings it home at a walk; and a bump
+   * is a push back too.
+   * All of it goes through the rack, and through the car's own help, which
+   * is `boostRack`, the share that is left for the hands.
+   */
+  feel() {
+    const s = this.spec;
+    const trail = s.trail === undefined ? 0.03 : s.trail;
+    const own = s.tyreTrail === undefined ? 0.035 : s.tyreTrail;
+    const scrub = s.scrub === undefined ? 0.02 : s.scrub;
+    let k = 0;
+    let stiff = 0;
+    for (let i = 0; i < 2; i += 1) {
+      const w = this.wheels[i];
+      const m = w.push;
+      const arm = trail + own * clamp(1 - m / 1.12, -0.05, 1);
+      k -= w.fy * arm;
+      const knock = -w.load * clamp(w.rise / Math.max(Math.abs(this.u), 3), -0.35, 0.35);
+      k += (w.right ? -1 : 1) * (w.fx + knock) * scrub;
+      k -= w.load * scrub * 0.22 * w.sin;
+      if (m < 1 && this.speed > 1) {
+        stiff += (w.most * 1.5 * (1 - m) * arm) / s.peakF;
+      }
+    }
+    const n = this.rack();
+    const left = s.boostRack === undefined ? 0.25 : s.boostRack;
+    this.rim = (k / n) * left;
+    this.rimK = (-stiff / (n * n)) * left;
   }
 
   /* THE GEARBOX: a change takes shiftTime with the drive cut, and on its own
@@ -338,6 +416,18 @@ export class CarModel {
       this.shift(this.gear + (ask > 0 ? 1 : -1));
     }
     this.wasShift = ask;
+    if (typeof input.gear === 'number') {
+      /* a lever in a gate: the car is in the gear it is in, and in none on
+       * the way between two */
+      const g = clamp(input.gear, -1, s.gears.length);
+      this.shiftT = 0;
+      if (g !== this.gear) {
+        this.gear = g;
+        this.shiftTo = g;
+        this.shifts = (this.shifts || 0) + (g !== 0 ? 1 : 0);
+      }
+      return;
+    }
     if (this.holdT > 0) {
       this.holdT -= dt;
     }
@@ -390,7 +480,7 @@ export class CarModel {
     this.slip = speed > 1 ? Math.atan2(v, Math.abs(u) > 0.01 || v !== 0 ? u : 1) : 0;
 
     this.box(dt, input);
-    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r, clamp(input.hand || 0, 0, 1));
+    this.hands(dt, input, u, v, r);
 
     /* ---------------- the body on its springs, and the loads ---------- */
     const q = 0.5 * RHO * speed * speed;
@@ -424,6 +514,7 @@ export class CarModel {
       let rise = w.gy === null ? 0 : (gy - w.gy) / dt;
       w.gy = gy;
       rise = clamp(rise, -3, 3);
+      w.rise = rise;
       const vc = rise - (this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay);
       const k = w.front ? s.springF : s.springR;
       const c = w.front ? s.dampF : s.dampR;
@@ -597,6 +688,7 @@ export class CarModel {
       w.slipA = sy;
       w.slide = slide;
       w.push = m;
+      w.most = most;
       w.speed = Math.sqrt(ux * ux + uy * uy);
       /* the brakes: the pedal's by its balance, the lever on the back pair,
        * eased off a wheel that is about to lock where the car has the aid */
@@ -742,6 +834,7 @@ export class CarModel {
       mz += w.ax * py - w.ay * px;
       w.spin += w.omega * dt;
     }
+    this.feel();
     /* the air, rolling, and loose ground */
     if (speed > 0.01) {
       const slow = drag + (s.rolling * sumN) + (loose / G) * Math.min(1, speed);

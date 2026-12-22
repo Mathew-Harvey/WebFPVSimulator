@@ -334,6 +334,44 @@ export const MAPS = [
     load: () => import('./gtring/index.js'),
   },
   /*
+   * THE REAL CIRCUITS, the owner's "ensure this works on some classic gt3
+   * tracks" of 22 December 2026: the same game on the ground, the widths and
+   * the hills of four of them, under names of our own (src/maps/gtring/
+   * circuits.js says which and where each comes from).
+   */
+  {
+    id: 'gteifel',
+    name: 'Eifelwald',
+    mode: 'freestyle',
+    note: 'The long one: twenty kilometres of old mountain road through the forest, over a hundred corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
+    buildMs: MAP_BUILD_MS.gteifel,
+    load: () => import('./gtring/eifel.js'),
+  },
+  {
+    id: 'gtparco',
+    name: 'Parco Veloce',
+    mode: 'freestyle',
+    note: 'A royal park, long straights under the trees, three chicanes and the last corner that never ends. The fastest lap in GT racing, with the old banking still crumbling in the woods.',
+    buildMs: MAP_BUILD_MS.gtparco,
+    load: () => import('./gtring/parco.js'),
+  },
+  {
+    id: 'gtardennes',
+    name: 'Ardennes',
+    mode: 'freestyle',
+    note: 'Down the hill, through the dip and flat out up the other side, blind over the top. Seven kilometres of forest, valley and quick corners that the best drivers love most.',
+    buildMs: MAP_BUILD_MS.gtardennes,
+    load: () => import('./gtring/ardennes.js'),
+  },
+  {
+    id: 'gteifelgp',
+    name: 'Eifelwald Short',
+    mode: 'freestyle',
+    note: 'The modern circuit beside the old one: a tight first corner in front of the stands, a long climb, a fast last chicane, and room to race wheel to wheel all the way round.',
+    buildMs: MAP_BUILD_MS.gteifelgp,
+    load: () => import('./gtring/eifelgp.js'),
+  },
+  /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
    * event round the station district of a harbour town, under an elevated
@@ -856,6 +894,10 @@ export const WORLD_ADDED = {
   dhridge: '2026-12-22T09:00:00Z',
   surf: '2026-12-22T14:00:00Z',
   gtring: '2026-12-22T21:00:00Z',
+  gteifel: '2026-12-22T21:00:00Z',
+  gtparco: '2026-12-22T21:00:00Z',
+  gtardennes: '2026-12-22T21:00:00Z',
+  gteifelgp: '2026-12-22T21:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -928,6 +970,16 @@ export const DHRIDGE_DOC_ID = 'trk-d41b1d9e';
 export const SURF_DOC_ID = 'trk-5c4f9a7e';
 /* Ryusei Ring's (src/maps/gtring/document.js), the same way. */
 export const GTRING_DOC_ID = 'trk-61e3a1f7';
+export const GTEIFEL_DOC_ID = 'trk-61e3a1f8';
+export const GTPARCO_DOC_ID = 'trk-61e3a1f9';
+export const GTARDENNES_DOC_ID = 'trk-61e3a1fa';
+export const GTEIFELGP_DOC_ID = 'trk-61e3a1fb';
+/* Every circuit the GT cars race on, in the order the garage offers them,
+ * each by its document. One mini game (src/game/gt/), five places. */
+export const GT_RINGS = {
+  gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
+};
+export const onRing = (id) => Boolean(GT_RINGS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

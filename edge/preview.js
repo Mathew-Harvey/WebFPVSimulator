@@ -148,6 +148,10 @@ export const WORLDS = {
   dhridge: { name: 'Raijin Ridge', thumb: 'dhridge' },
   surf: { name: 'Ryujin Point', thumb: 'surf' },
   gtring: { name: 'Ryusei Ring', thumb: 'gtring' },
+  gteifel: { name: 'Eifelwald', thumb: 'gteifel' },
+  gtparco: { name: 'Parco Veloce', thumb: 'gtparco' },
+  gtardennes: { name: 'Ardennes', thumb: 'gtardennes' },
+  gteifelgp: { name: 'Eifelwald Short', thumb: 'gteifelgp' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

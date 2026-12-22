@@ -12620,8 +12620,6 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.mode = 'freestyle';
     ui.seatMap(id);
     ui.rideAsk = true;
-    /* they have been through the set up page, and it was Race they pressed */
-    rideAgain = true;
     ui.onFlySeated();
   }
   /* `from` is the ride this one takes the place of: it stays where it is until

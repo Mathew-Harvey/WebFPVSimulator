@@ -3036,6 +3036,9 @@
       .ride-t-pedal { right: 22px; bottom: 30px; width: 104px; height: 104px; border-radius: 50%; }
       .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
       .ride-t-hop { right: 150px; bottom: 124px; width: 78px; height: 78px; border-radius: 50%; }
+      /* Six and nine letters where English has three and five: Russian's word
+       * for a jump stood out of its button. */
+      html:not([lang="en"]) .ride-t-hop, html:not([lang="en"]) .ride-t-brake, html:not([lang="en"]) .ride-t-pedal { padding: 0; font-size: 14px; }
       .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
       /* the surf game (src/game/surf.js), in the ride's own clothes */
       .surf-hud .ride-top { min-width: 190px; }

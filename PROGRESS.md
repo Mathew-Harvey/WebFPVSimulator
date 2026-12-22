@@ -79744,3 +79744,39 @@ Frames paired, drawn in software with no GPU, so ratios and not times. The surf 
 - Passed earlier tonight and not run again since the last changes to the picture: `minigames-check` `ride` and `film`, `together-shots --only=cards-surf`, `lint:responsive`, `lint:cursor`.
 - `lint:input` stops at "the picker opens from Settings", the same on main 42b5798. `lint:catalog` cannot run here. `npm run verify` was not run: no plant, ABI or build change.
 - Not surfed or flown by a person, the sounds were not heard, and the new words are in English only.
+
+## 2026-12-22, Ryujin Point: the full verify, and its words in the nine Steam languages
+
+`npm run verify` was run on 96c39b8: 17 of 18 pass. Check 1 is skipped (no
+emcc here). The one failure is check 16, map isolation ("MAP_MODULE_COUNT
+says 70 city modules, the browser fetched 48"), which main fails the same way
+with a count that changes from run to run: the browser's resource timing list
+stops at 250 entries. Nothing of the surfing's is in it and nothing was
+changed for it. Determinism, the plant, the goldens and the crash pacing are
+all as they were.
+
+The surfing was English only. It is not now: 297 strings, eleven of them
+patterns, in the nine languages the Steam edition speaks, and among them the
+shared set up page, the film page, the Steam lines, the film round's banner
+and results and the pause rows, which every mini game shows. They are machine
+drafts, like the rest of the catalogue. English and the web edition go through
+one call that hands the string back, so nothing about them changes.
+
+How the lines are written matters as much as the words. In flight the
+watcher hears only what is added, so everything the HUD changes in place asks
+`tr()` itself. A line made of parts goes through `trf()` with its parts said
+first, because a part that nothing knows is left in English in the middle of
+a Japanese line and is not counted as missing. "One bot is", "three bots
+are": both halves had to be written.
+
+What went wrong: "Close" was the button's word and not the bar's, "Frame" was
+a quad's frame, and "3 of 4" read as a page of a book, so the three are looked
+up under names of their own. "R puts you back on the start. Escape pauses" had
+an entry that never matched on any map, because a line of two sentences is
+looked up a sentence at a time: it is three entries now. Russian's word for a
+jump stood out of its round button at a Steam Deck's size, so outside English
+those words are a little smaller. All nine languages were read in the page at
+1280 by 800 with touch, and nothing else is wider than what holds it.
+
+`check:surf` now fails when a word of the surfing has no translation (63
+checks). It was tried with a goal misspelt, and said so.

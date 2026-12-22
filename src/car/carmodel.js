@@ -571,7 +571,11 @@ export class CarModel {
     if (this.aids.tc > 0 && throttle > 0 && u > 1) {
       const over = Math.max(W[2].slipR, W[3].slipR) - 0.09;
       if (over > 0) {
-        throttle *= 1 - this.aids.tc * clamp(over / 0.12, 0, 1);
+        /* a little slip is trimmed by as much as the driver has asked for,
+         * and a wheel that has let go altogether is shut down whatever they
+         * asked for, or on loose ground it would never bite again */
+        const tc = this.aids.tc * clamp(over / 0.12, 0, 1);
+        throttle *= 1 - tc - (1 - tc) * clamp((over - 0.3) / 0.7, 0, 1);
       }
     }
     let yawBrake = 0;

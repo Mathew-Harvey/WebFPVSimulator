@@ -101,6 +101,13 @@ const NOBODY = {
   throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
 };
 
+/* Loose ground is ploughed through at speed and rolled over at a crawl. A
+ * car that comes to rest in the gravel must be able to drive out of it, its
+ * tyres cold and the hill against it. */
+export function bog(v) {
+  return 0.15 + 0.85 * Math.min(1, v / 14);
+}
+
 const MARK = 50;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
@@ -180,7 +187,16 @@ export class Race {
     }
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
-        c.model = new CarModel(c.spec, { ground: (c.ground = tyreGround()) });
+        const under = tyreGround();
+        c.ground = under;
+        c.model = new CarModel(c.spec, {
+          ground: (x, z, out) => {
+            under(x, z, out);
+            if (out.drag > 0) {
+              out.drag *= bog(c.model ? c.model.speed : 0);
+            }
+          },
+        });
         c.tyres = new Tyres(c.model);
         c.heatT = 0;
       }

@@ -1,0 +1,908 @@
+/*
+ * swept.js: the meshes of Ryusei Ring that are swept or gridded and not
+ * built of parts: the road from wall to wall, the land, the sea, the walls
+ * round the lap with their vinyl, the tyres in front of them, the catch
+ * fence, the flags, the half tyre over the ridge road and the five lights.
+ *
+ * Every one is in world metres and is cut into squares of the map, so what
+ * is behind the lens is not drawn. What they are painted with is ./paint.js
+ * (the ground) and one page of prints drawn here in code (the walls). The
+ * words on the walls are this game's own and its own four makers of cars; no
+ * real firm's name or mark is on them.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import {
+  ring, roadHeight, HALF, KERB,
+} from './course.js';
+import { circuitGround, quayZ, PADS, SEA } from './ground.js';
+import { racePath, speedsFor } from '../../game/gt/line.js';
+import { GT3_CARS } from '../../car/specs-gt3.js';
+
+const SQUARE = 175;
+
+/* ------------------------------------------------------------------ */
+/* Meshes by the square                                                */
+/* ------------------------------------------------------------------ */
+
+class Bins {
+  constructor(names) {
+    this.names = names;
+    this.map = new Map();
+  }
+
+  of(x, z) {
+    const key = `${Math.floor((x + 700) / SQUARE)},${Math.floor((z + 525) / SQUARE)}`;
+    let q = this.map.get(key);
+    if (!q) {
+      q = { pos: [], nor: [], idx: [], n: 0, ids: new Map() };
+      for (const [name] of this.names) {
+        q[name] = [];
+      }
+      this.map.set(key, q);
+    }
+    return q;
+  }
+
+  meshes(material, name, o = {}) {
+    const out = [];
+    for (const q of this.map.values()) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(q.nor, 3));
+      for (const [at, size] of this.names) {
+        g.setAttribute(at, new THREE.Float32BufferAttribute(q[at], size));
+      }
+      g.setIndex(q.idx);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, material);
+      m.name = name;
+      m.receiveShadow = true;
+      m.castShadow = Boolean(o.cast);
+      m.renderOrder = o.order || 0;
+      m.matrixAutoUpdate = false;
+      out.push(m);
+    }
+    return out;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The road                                                            */
+/* ------------------------------------------------------------------ */
+
+/* How hard the cars brake at each point of the lap, 0 to 1: off the speeds
+ * the line is driven at. */
+function brakes() {
+  const P = racePath();
+  const { v } = speedsFor(GT3_CARS.shiden, 0.94);
+  const out = new Float64Array(P.n);
+  for (let i = 0; i < P.n; i += 1) {
+    const j = (i + 1) % P.n;
+    const a = (v[i] * v[i] - v[j] * v[j]) / (2 * P.ds[i]);
+    out[i] = Math.max(0, Math.min(1, (a - 3) / 9));
+  }
+  const soft = new Float64Array(P.n);
+  for (let i = 0; i < P.n; i += 1) {
+    let s = 0;
+    for (let q = -6; q <= 6; q += 1) {
+      s += out[(i + q + P.n) % P.n];
+    }
+    soft[i] = s / 13;
+  }
+  return soft;
+}
+
+/*
+ * One ribbon from a metre and a half behind one wall to the same behind the
+ * other, a row every two metres of the lap (every four on Low). What a
+ * column carries is how far across it is, and the paint does the rest, so
+ * the columns stand only where the ground bends: the kerbs' two edges, the
+ * middle, and the fall of the verge.
+ */
+export function roadMeshes(material, low) {
+  const R = ring();
+  const G = circuitGround();
+  const brk = brakes();
+  const bins = new Bins([['dhAt', 4], ['dhRd', 3]]);
+  const every = low ? 2 : 1;
+  const COLS = [0, 2.2, 4.6, HALF, HALF + KERB * 0.5, HALF + KERB, HALF + KERB + 0.6, HALF + 2, HALF + 4.2];
+  const across = (side, i, c) => {
+    const e = G.rim[side][i];
+    return c < COLS.length ? Math.min(COLS[c], e) : (c === COLS.length ? COLS[COLS.length - 1] + (e - COLS[COLS.length - 1]) * 0.5 : e);
+  };
+  const NC = COLS.length + 2;
+  /* where the kerb is narrower than its full width the columns follow it */
+  const place = (side, i, c) => {
+    const w = R.kerb[side][i];
+    if (w > 0.2 && c >= 4 && c <= 6) {
+      return HALF + [w * 0.5, w, w + 0.5][c - 4];
+    }
+    return Math.max(across(side, i, c), 0);
+  };
+  const vert = (q, side, i, c, last) => {
+    const id = (last ? R.n : i) * 64 + side * 32 + c;
+    const had = q.ids.get(id);
+    if (had !== undefined) {
+      return had;
+    }
+    const sg = side ? 1 : -1;
+    const d = sg * place(side, i, c);
+    const y = roadHeight(R, i, (i + 1) % R.n, 0, d);
+    const x = R.x[i] - R.hz[i] * d;
+    const z = R.z[i] + R.hx[i] * d;
+    const g = (R.y[(i + 1) % R.n] - R.y[(i + R.n - 1) % R.n]) / (2 * R.step);
+    const b = Math.abs(d) < 9 ? R.bank[i] : 0;
+    let nx = -g * R.hx[i] - b * R.hz[i];
+    let nz = -g * R.hz[i] + b * R.hx[i];
+    const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
+    nx *= l;
+    nz *= l;
+    const e = R.edge[side][i];
+    q.pos.push(x, y, z);
+    q.nor.push(nx, l, nz);
+    q.dhAt.push(d, last ? R.length : i * R.step, R.kerb[side][i], R.trap[side][i] > 0 ? R.trap[side][i] : e - HALF + 1.2);
+    q.dhRd.push(R.lineD[i], brk[i], e);
+    q.ids.set(id, q.n);
+    q.n += 1;
+    return q.n - 1;
+  };
+  for (let i = 0; i < R.n; i += every) {
+    const last = i + every >= R.n;
+    const j = last ? 0 : i + every;
+    const q = bins.of((R.x[i] + R.x[j]) / 2, (R.z[i] + R.z[j]) / 2);
+    for (let side = 0; side < 2; side += 1) {
+      for (let c = 0; c + 1 < NC; c += 1) {
+        const a = vert(q, side, i, c, false);
+        const b = vert(q, side, i, c + 1, false);
+        const e = vert(q, side, j, c + 1, last);
+        const f = vert(q, side, j, c, last);
+        if (side) {
+          q.idx.push(a, b, e, a, e, f);
+        } else {
+          q.idx.push(a, e, b, a, f, e);
+        }
+      }
+    }
+  }
+  return bins.meshes(material, 'road', { order: 1 });
+}
+
+/* ------------------------------------------------------------------ */
+/* The land                                                            */
+/* ------------------------------------------------------------------ */
+
+export function landMeshes(material) {
+  const G = circuitGround();
+  const { H, nx, nz, x0, z0, step } = G.grid;
+  const bins = new Bins([['dhAt', 4]]);
+  const at = (i, j) => H[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
+  const pad = (x, z) => {
+    let k = 0;
+    for (const p of PADS) {
+      const d = Math.max(p.x0 - x, x - p.x1, p.z0 - z, z - p.z1, 0);
+      k = Math.max(k, 1 - d / 9);
+    }
+    return k;
+  };
+  const vert = (q, i, j) => {
+    const id = j * nx + i;
+    const had = q.ids.get(id);
+    if (had !== undefined) {
+      return had;
+    }
+    const x = x0 + i * step;
+    const z = z0 + j * step;
+    const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * step);
+    const gz = (at(i, j + 1) - at(i, j - 1)) / (2 * step);
+    const l = 1 / Math.sqrt(1 + gx * gx + gz * gz);
+    q.pos.push(x, at(i, j), z);
+    q.nor.push(-gx * l, l, -gz * l);
+    q.dhAt.push(Math.sqrt(gx * gx + gz * gz), pad(x, z), Math.min(60, G.past[id]), at(i, j));
+    q.ids.set(id, q.n);
+    q.n += 1;
+    return q.n - 1;
+  };
+  const B = (nx - 1) / G.bx;
+  const cell = (i, j, w) => {
+    const x = x0 + (i + w / 2) * step;
+    const z = z0 + (j + w / 2) * step;
+    /* what the road lies over, and the sea's bed, is never seen */
+    let hid = true;
+    let drowned = true;
+    for (const [a, b] of [[0, 0], [w, 0], [0, w], [w, w]]) {
+      hid = hid && G.past[(j + b) * nx + i + a] < -0.4;
+      drowned = drowned && at(i + a, j + b) < SEA - 1.5;
+    }
+    if ((hid && w === 1) || drowned) {
+      return;
+    }
+    const q = bins.of(x, z);
+    const a = vert(q, i, j);
+    const b = vert(q, i + w, j);
+    const c = vert(q, i, j + w);
+    const d = vert(q, i + w, j + w);
+    q.idx.push(a, d, b, a, c, d);
+  };
+  for (let b = 0; b < G.bz; b += 1) {
+    for (let a = 0; a < G.bx; a += 1) {
+      if (G.coarse[b * G.bx + a]) {
+        cell(a * B, b * B, B);
+      } else {
+        for (let j = 0; j < B; j += 1) {
+          for (let i = 0; i < B; i += 1) {
+            cell(a * B + i, b * B + j, 1);
+          }
+        }
+      }
+    }
+  }
+  return bins.meshes(material, 'land', { order: 1 });
+}
+
+/* ------------------------------------------------------------------ */
+/* The sea                                                             */
+/* ------------------------------------------------------------------ */
+
+export function seaMesh(material) {
+  const pos = [];
+  const nor = [];
+  const at = [];
+  const idx = [];
+  const X = [-1900, -1200, -800, -640, -500, -400, -350, -300, -200, 0, 200, 350, 450, 560, 640, 800, 1200, 1900];
+  const OUT = [-6, 0, 8, 20, 40, 80, 160, 320, 640, 1500];
+  for (const o of OUT) {
+    for (const x of X) {
+      const c = Math.max(-640, Math.min(640, x));
+      pos.push(x, SEA, quayZ(c) + o);
+      nor.push(0, 1, 0);
+      at.push(o, 0, 0, 0);
+    }
+  }
+  const n = X.length;
+  for (let j = 0; j + 1 < OUT.length; j += 1) {
+    for (let i = 0; i + 1 < n; i += 1) {
+      const a = j * n + i;
+      idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('dhAt', new THREE.Float32BufferAttribute(at, 4));
+  g.setAttribute('dhRd', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, material);
+  m.name = 'sea';
+  m.receiveShadow = true;
+  m.castShadow = false;
+  m.renderOrder = 2;
+  m.matrixAutoUpdate = false;
+  return m;
+}
+
+/* ------------------------------------------------------------------ */
+/* The page of prints                                                  */
+/* ------------------------------------------------------------------ */
+
+const PW = 512;
+const PH = 128;
+/* Two to a row, but for the long ones, which have a row each and are drawn
+ * for a board thirteen times as wide as it is high. */
+const LONG = ['ring', 'webfpv', 'grid', 'tobari', 'mine'];
+const SHORT = ['tengu', 'shiden', 'raiko', 'okami', 'fly', 'ringS', 'petal', 'stripe', 'wave', 'check', 'chevR', 'chevL', 'steel', 'concrete', 'boards', 'bolt'];
+const ROWS = LONG.length + SHORT.length / 2;
+const RUN = ['tengu', 'ringS', 'fly', 'shiden', 'stripe', 'raiko', 'petal', 'fly', 'okami', 'ringS', 'wave', 'bolt'];
+
+/* { u0, u1, v0, v1 } of a print. */
+function cellOf(name) {
+  const l = LONG.indexOf(name);
+  if (l >= 0) {
+    return { u0: 0.001, u1: 0.999, v0: 1 - (l + 1) / ROWS + 0.0006, v1: 1 - l / ROWS - 0.0006 };
+  }
+  const b = ['b150', 'b100', 'b50'].indexOf(name);
+  const k = SHORT.indexOf(b >= 0 ? 'boards' : name);
+  const row = LONG.length + Math.floor(k / 2);
+  const v = { v0: 1 - (row + 1) / ROWS + 0.0006, v1: 1 - row / ROWS - 0.0006 };
+  const u = (k % 2) / 2;
+  if (b >= 0) {
+    return { ...v, u0: u + b / 8 + 0.001, u1: u + (b + 1) / 8 - 0.001 };
+  }
+  return { ...v, u0: u + 0.001, u1: u + 0.499 };
+}
+
+const INK = '#1d1a2b';
+const PAPER = '#f8f4e8';
+const RED = '#d9372f';
+const GOLD = '#f4b92f';
+const NAVY = '#223a70';
+const TEAL = '#1f8f86';
+const PINK = '#f2a0b6';
+
+function drawPrints(K) {
+  const c = document.createElement('canvas');
+  c.width = PW * 2 * K;
+  c.height = PH * ROWS * K;
+  const g = c.getContext('2d');
+  g.scale(K, K);
+  const word = (text, x, y, size, fill, o = {}) => {
+    g.font = `italic 900 ${size}px Inter, "Arial Black", Arial, sans-serif`;
+    g.textAlign = o.align || 'center';
+    g.textBaseline = 'middle';
+    if (o.line) {
+      g.lineJoin = 'round';
+      g.lineWidth = o.lw || 9;
+      g.strokeStyle = o.line;
+      g.strokeText(text, x, y, o.max || PW - 40);
+    }
+    g.fillStyle = fill;
+    g.fillText(text, x, y, o.max || PW - 40);
+  };
+  const field = (fill, w) => {
+    g.fillStyle = fill;
+    g.fillRect(0, 0, w, PH);
+  };
+  const slash = (x, w, fill, lean = 30) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(x + lean, 0);
+    g.lineTo(x + w + lean, 0);
+    g.lineTo(x + w - lean, PH);
+    g.lineTo(x - lean, PH);
+    g.fill();
+  };
+  const petal = (x, y, r, fill) => {
+    for (let k = 0; k < 5; k += 1) {
+      g.save();
+      g.translate(x, y);
+      g.rotate((k / 5) * Math.PI * 2);
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(r * 0.7, -r * 0.4, r * 0.5, -r * 1.05, r * 0.12, -r);
+      g.lineTo(0, -r * 0.84);
+      g.lineTo(-r * 0.12, -r);
+      g.bezierCurveTo(-r * 0.5, -r * 1.05, -r * 0.7, -r * 0.4, 0, 0);
+      g.fill();
+      g.restore();
+    }
+  };
+  /* the ring's own mark: a comet round a circle */
+  const comet = (x, y, r, fill) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x, y, r, 0.5, Math.PI * 2 - 0.35);
+    g.arc(x + r * 0.1, y + r * 0.05, r * 0.66, Math.PI * 2 - 0.35, 0.5, true);
+    g.fill();
+    g.beginPath();
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k / 8) * Math.PI * 2 - 0.3;
+      const q = k % 2 ? r * 0.17 : r * 0.5;
+      g.lineTo(x + r * 0.86 + q * Math.cos(a), y - r * 0.2 + q * Math.sin(a));
+    }
+    g.fill();
+  };
+  /* the four makers' marks, one bold shape each */
+  const mark = {
+    tengu: (x, y, s, f) => { g.fillStyle = f; g.beginPath(); [[-40, -34], [0, -14], [40, -34], [26, 6], [0, 42], [-26, 6]].forEach(([a, b]) => g.lineTo(x + a * s, y + b * s)); g.fill(); },
+    shiden: (x, y, s, f) => { g.fillStyle = f; g.beginPath(); [[8, -46], [-28, 8], [-4, 8], [-14, 46], [30, -12], [6, -12], [22, -46]].forEach(([a, b]) => g.lineTo(x + a * s, y + b * s)); g.fill(); },
+    raiko: (x, y, s, f) => { g.fillStyle = f; for (let k = 0; k < 3; k += 1) { g.save(); g.translate(x, y); g.rotate((k / 3) * Math.PI * 2); g.beginPath(); g.arc(0, -20 * s, 19 * s, Math.PI * 0.75, Math.PI * 2.1); g.lineTo(26 * s, 2 * s); g.fill(); g.restore(); } },
+    okami: (x, y, s, f) => { g.fillStyle = f; g.beginPath(); [[-42, -40], [-14, -20], [14, -20], [42, -40], [36, 6], [12, 24], [0, 44], [-12, 24], [-36, 6]].forEach(([a, b]) => g.lineTo(x + a * s, y + b * s)); g.fill(); },
+  };
+  const draw = {
+    /* the long ones: laid out 13.4 wide to 1, then squashed to their row */
+    ring: (w) => { field(NAVY, w); for (let k = 0; k < 5; k += 1) { slash(150 + k * 26, 13, k % 2 ? RED : PAPER, 26); slash(w - 290 + k * 26, 13, k % 2 ? RED : PAPER, 26); } comet(w / 2 - 520, 66, 44, GOLD); word('RYUSEI RING', w / 2 + 40, 69, 100, PAPER, { max: 960 }); },
+    webfpv: (w) => { field(PAPER, w); slash(-20, 260, RED, 40); slash(w - 240, 300, RED, 40); word('WebFPV', w / 2 - 260, 68, 104, INK, { max: 620 }); word('RACING', w / 2 + 280, 68, 104, RED, { max: 520 }); },
+    grid: (w) => { field(RED, w); for (let i = 0; i < 10; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = PAPER; g.fillRect(i * 32, j * 32, 32, 32); g.fillRect(w - i * 32 - 32, j * 32, 32, 32); } } } word('HARBOUR STRAIGHT', w / 2, 68, 92, PAPER, { max: 1050 }); },
+    tobari: (w) => { field('#a82a26', w); word('TOBARI', w / 2, 68, 100, PAPER); comet(w / 2 - 420, 66, 40, GOLD); comet(w / 2 + 420, 66, 40, GOLD); },
+    mine: (w) => { field('#e7ddcc', w); word('MINE GALLERY', w / 2, 68, 88, INK, { max: 900 }); g.fillStyle = GOLD; g.fillRect(80, 40, 250, 48); g.fillRect(w - 330, 40, 250, 48); },
+    tengu: () => { field(PAPER, PW); slash(-24, 128, RED); mark.tengu(56, 64, 0.95, PAPER); word('TENGU', 320, 68, 98, INK, { max: 330 }); },
+    shiden: () => { field('#3b2a78', PW); mark.shiden(64, 64, 1.05, GOLD); word('SHIDEN', 304, 68, 94, PAPER, { max: 350 }); },
+    raiko: () => { field(GOLD, PW); mark.raiko(66, 66, 1, INK); word('RAIKO', 310, 68, 100, INK, { max: 340 }); },
+    okami: () => { field('#dfe6ec', PW); mark.okami(62, 60, 1, NAVY); word('OKAMI', 310, 68, 98, NAVY, { max: 340 }); slash(PW - 40, 60, TEAL); },
+    fly: () => { field(PAPER, PW); slash(PW - 66, 90, PINK); word('Web', PW / 2 - 118, 68, 88, INK); word('FPV', PW / 2 + 62, 68, 88, RED); },
+    ringS: () => { field(NAVY, PW); comet(66, 66, 40, GOLD); word('RYUSEI', 316, 68, 92, PAPER, { max: 350 }); },
+    petal: () => { field('#f7dfe4', PW); [[64, 62, 44], [196, 78, 34], [310, 52, 46], [440, 74, 40]].forEach(([x, y, r]) => petal(x, y, r, '#ea7f9c')); },
+    stripe: () => { field(PAPER, PW); [RED, INK, NAVY, GOLD, TEAL].forEach((f2, i) => slash(70 + i * 80, 50, f2, 46)); },
+    wave: () => { field('#cfe6ea', PW); for (let r = 0; r < 3; r += 1) { for (let i = -1; i < 10; i += 1) { const x = i * 58 + (r % 2) * 29; const y = 74 + r * 32; for (const [q, f2] of [[34, NAVY], [26, PAPER], [18, NAVY], [10, PAPER]]) { g.fillStyle = f2; g.beginPath(); g.arc(x, y, q, Math.PI, 0); g.fill(); } } } },
+    check: () => { field(PAPER, PW); g.fillStyle = INK; for (let i = 0; i < 16; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillRect(i * 32, j * 32, 32, 32); } } } },
+    bolt: () => { field(TEAL, PW); word('FULL THROTTLE', PW / 2, 68, 60, PAPER, { max: PW - 50 }); },
+    boards: () => { field(PAPER, PW); ['150', '100', '50'].forEach((t, i) => { g.fillStyle = PAPER; g.fillRect(i * 128, 0, 128, 128); g.fillStyle = RED; g.fillRect(i * 128, 0, 128, 12); g.fillRect(i * 128, 116, 128, 12); g.save(); g.translate(i * 128 + 64, 68); g.scale(1.25, 1); word(t, 0, 0, 62, INK, { max: 96 }); g.restore(); }); },
+    /* the steel: two ribs and a flat, bolted */
+    steel: () => { field('#aab0ba', PW); [[0, 10, '#7d8492'], [10, 14, '#d6dbe2'], [24, 16, '#b9bfc9'], [40, 8, '#6f7685'], [48, 12, '#cdd3db'], [60, 14, '#aeb4bf'], [74, 8, '#6f7685'], [82, 30, '#969daa'], [112, 16, '#5b6170']].forEach(([y, h, f2]) => { g.fillStyle = f2; g.fillRect(0, y, PW, h); }); g.fillStyle = INK; for (let x = 32; x < PW; x += 64) { g.beginPath(); g.arc(x, 57, 3.4, 0, 7); g.fill(); } },
+    concrete: () => { field('#b8b2ac', PW); g.fillStyle = '#a49e9b'; g.fillRect(0, 84, PW, 44); g.fillStyle = 'rgba(29,26,43,.55)'; for (let x = 0; x < PW; x += 128) { g.fillRect(x, 0, 3, PH); } g.fillStyle = RED; g.fillRect(0, 0, PW, 16); g.fillStyle = PAPER; for (let x = 0; x < PW; x += 64) { g.fillRect(x, 0, 32, 16); } },
+  };
+  const arrows = (dir) => {
+    field(RED, PW);
+    g.fillStyle = PAPER;
+    for (let k = -1; k < 6; k += 1) {
+      const x = k * 102.4 + 20;
+      g.beginPath();
+      [[0, 10], [38, 10], [80, 64], [38, 118], [0, 118], [42, 64]].forEach(([a, b]) => g.lineTo(dir > 0 ? x + a : x + 80 - a, b));
+      g.fill();
+    }
+  };
+  draw.chevR = () => arrows(1);
+  draw.chevL = () => arrows(-1);
+
+  let seed = 977;
+  const R = (lo, hi) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return lo + (seed / 4294967296) * (hi - lo);
+  };
+  /* a season out of doors: rubber thrown up along the foot, scuffs in the
+   * way of the cars, creases, and the hem's own shade */
+  const wear = (w, k) => {
+    for (let q = 0; q < (w / PW) * 11 * k; q += 1) {
+      const x = R(-10, w);
+      const l = R(24, 90);
+      const h = R(5, 26);
+      g.fillStyle = `rgba(48,42,52,${R(0.12, 0.4)})`;
+      g.beginPath();
+      g.moveTo(x, PH);
+      for (let i = 0; i <= 8; i += 1) {
+        g.lineTo(x + (l * i) / 8, PH - h * Math.sin((Math.PI * i) / 8) * R(0.4, 1.1));
+      }
+      g.fill();
+    }
+    for (let q = 0; q < (w / PW) * 5 * k; q += 1) {
+      const x = R(0, w - 90);
+      const y = R(30, PH - 14);
+      const l = R(20, 90);
+      const t = R(-0.12, 0.12);
+      g.fillStyle = q % 3 ? 'rgba(250,244,232,.5)' : 'rgba(29,26,43,.6)';
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + l, y + l * t - 1);
+      g.lineTo(x + l * 0.4, y + l * t * 0.4 + R(1.2, 2.6));
+      g.fill();
+    }
+    g.fillStyle = 'rgba(29,26,43,.16)';
+    g.fillRect(0, 0, w, 4);
+    g.fillRect(0, PH - 8, w, 8);
+  };
+  LONG.forEach((name, i) => {
+    g.save();
+    g.translate(0, i * PH);
+    g.beginPath();
+    g.rect(0, 0, PW * 2, PH);
+    g.clip();
+    const w = PH * 13.4;
+    g.scale((PW * 2) / w, 1);
+    draw[name](w);
+    wear(w, 0.25);
+    g.restore();
+  });
+  SHORT.forEach((name, i) => {
+    g.save();
+    g.translate((i % 2) * PW, (LONG.length + Math.floor(i / 2)) * PH);
+    g.beginPath();
+    g.rect(0, 0, PW, PH);
+    g.clip();
+    draw[name]();
+    wear(PW, name === 'boards' ? 0.2 : 1);
+    if (name !== 'boards' && name !== 'steel' && name !== 'concrete') {
+      g.fillStyle = 'rgba(29,26,43,.5)';
+      g.fillRect(0, 0, 2.5, PH);
+    }
+    g.restore();
+  });
+  return c;
+}
+
+/* ------------------------------------------------------------------ */
+/* The walls                                                           */
+/* ------------------------------------------------------------------ */
+
+const WALL = 1.06;
+
+/*
+ * `B` is ./layout.js's: its barriers and prints. The wall is a top, a face
+ * toward the road and a back; what is printed on it goes by the eight
+ * metres, three or four of one maker's in a row as a circuit sells them, and
+ * red arrows round the outside of every corner. Returns { meshes, material,
+ * dispose }.
+ */
+export function wallMeshes(B, C, cel, worn, low, sharp) {
+  const bins = new Bins([['uv', 2]]);
+  const tex = new THREE.CanvasTexture(drawPrints(sharp));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = low ? 2 : 8;
+  const quad = (x, z, pts, n, uvs) => {
+    const q = bins.of(x, z);
+    const at = q.n;
+    pts.forEach((p, k) => {
+      const m = n[k] || n[0];
+      q.pos.push(p[0], p[1], p[2]);
+      q.nor.push(m[0], m[1], m[2]);
+      q.uv.push(uvs[k][0], uvs[k][1]);
+    });
+    q.n += 4;
+    q.idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  };
+  const bends = C.corners.map((c) => ({ a: c.s0 - 6, b: c.s1 + 6, side: c.dir > 0 ? -1 : 1, r: c.radius }));
+  for (const run of B.barriers) {
+    const P = run.pts;
+    const n = P.length;
+    const sg = run.side;
+    /* which way each foot of it faces, met with its neighbours: to the road */
+    const face = P.map((p, k) => {
+      const a = P[(k + n - 1) % n];
+      const b = P[(k + 1) % n];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return [(sg * (b.z - a.z)) / l, (-sg * (b.x - a.x)) / l];
+    });
+    for (let k = 0; k < n; k += 1) {
+      const a = P[k];
+      const b = P[(k + 1) % n];
+      const fa = face[k];
+      const fb = face[(k + 1) % n];
+      const bend = bends.find((c) => c.side === sg && a.s >= c.a && a.s <= c.b && c.r < 95);
+      const group = Math.floor(k / 6);
+      const name = bend ? (sg < 0 ? 'chevR' : 'chevL')
+        : (group % 5 === 4 ? (a.city ? 'concrete' : 'steel') : RUN[(group * 5 + (sg > 0 ? 3 : 0)) % RUN.length]);
+      const u = cellOf(name);
+      /* the print reads left to right to whoever is on the road: down the
+       * lap on the left hand, up it on the right */
+      const [uA, uB] = sg < 0 ? [u.u0, u.u1] : [u.u1, u.u0];
+      const y0 = -0.35;
+      const off = 0.02;
+      const pa = [a.x + fa[0] * off, a.z + fa[1] * off];
+      const pb = [b.x + fb[0] * off, b.z + fb[1] * off];
+      const v0 = u.v0;
+      const front = [[pa[0], a.y + y0, pa[1]], [pb[0], b.y + y0, pb[1]], [pb[0], b.y + WALL, pb[1]], [pa[0], a.y + WALL, pa[1]]];
+      const fuv = [[uA, v0], [uB, v0], [uB, u.v1], [uA, u.v1]];
+      const fn = [[fa[0], 0, fa[1]], [fb[0], 0, fb[1]], [fb[0], 0, fb[1]], [fa[0], 0, fa[1]]];
+      const turn = (arr) => (sg < 0 ? arr : [arr[1], arr[0], arr[3], arr[2]]);
+      quad((a.x + b.x) / 2, (a.z + b.z) / 2, turn(front), turn(fn), turn(fuv));
+      /* its top, and its back, in the wall's own stuff */
+      const w = cellOf(a.city ? 'concrete' : 'steel');
+      const T = 0.3;
+      const ba = [a.x - fa[0] * T, a.z - fa[1] * T];
+      const bb = [b.x - fb[0] * T, b.z - fb[1] * T];
+      const top = [[pa[0], a.y + WALL, pa[1]], [pb[0], b.y + WALL, pb[1]], [bb[0], b.y + WALL, bb[1]], [ba[0], a.y + WALL, ba[1]]];
+      const vm = w.v0 + (w.v1 - w.v0) * 0.5;
+      quad(a.x, a.z, turn(top), [[0, 1, 0]], turn([[w.u0, vm], [w.u1, vm], [w.u1, vm + 0.004], [w.u0, vm + 0.004]]));
+      const back = [[bb[0], b.y + y0 - 0.9, bb[1]], [ba[0], a.y + y0 - 0.9, ba[1]], [ba[0], a.y + WALL, ba[1]], [bb[0], b.y + WALL, bb[1]]];
+      const bn = [[-fb[0], 0, -fb[1]], [-fa[0], 0, -fa[1]], [-fa[0], 0, -fa[1]], [-fb[0], 0, -fb[1]]];
+      quad(a.x, a.z, turn(back), turn(bn), turn([[w.u0, w.v0], [w.u1, w.v0], [w.u1, w.v1], [w.u0, w.v1]]));
+    }
+  }
+  /* THE BOARDS AND SIGNS: one quad each */
+  for (const p of B.prints) {
+    const [fx, fz] = p.face ? { 'x+': [1, 0], 'x-': [-1, 0], 'z+': [0, 1], 'z-': [0, -1] }[p.face] : [p.hx, p.hz];
+    const u = cellOf(p.print);
+    const rx = fz;
+    const rz = -fx;
+    const w = p.w / 2;
+    const h = p.h / 2;
+    const x = p.x + fx * 0.02;
+    const z = p.z + fz * 0.02;
+    quad(p.x, p.z, [[x - rx * w, p.y - h, z - rz * w], [x + rx * w, p.y - h, z + rz * w], [x + rx * w, p.y + h, z + rz * w], [x - rx * w, p.y + h, z - rz * w]],
+      [[fx, 0, fz]], [[u.u0, u.v0], [u.u1, u.v0], [u.u1, u.v1], [u.u0, u.v1]]);
+  }
+  const mat = cel({
+    color: 0xffffff, map: tex, bands: 2, tint: 0x5e5880, side: THREE.DoubleSide, cache: false,
+  });
+  const unworn = low ? null : worn(mat, 'cloth', 0.35);
+  const meshes = bins.meshes(mat, 'walls', { cast: !low });
+  return {
+    meshes,
+    material: mat,
+    dispose() {
+      for (const m of meshes) {
+        m.geometry.dispose();
+      }
+      tex.dispose();
+      mat.dispose();
+      if (unworn) {
+        unworn();
+      }
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* The tyres                                                           */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Rows of tyres three high in front of a wall, tied, every third column
+ * white. Half a column is seven flats across and a groove between each, on
+ * vertex colours, and the wall behind hides the rest of it.
+ */
+export function tyreMeshes(B, material, low) {
+  const bins = new Bins([['color', 3]]);
+  const hue = (hex) => {
+    const c = new THREE.Color(hex);
+    return [c.r, c.g, c.b];
+  };
+  const BLACK = hue(0x34323c);
+  const GROOVE = hue(0x17161c);
+  const WHITE = hue(0xe9e4da);
+  const RUST = hue(0xd9372f);
+  const D = 0.66;
+  const ROW = 0.31;
+  const F = low ? 3 : 5;
+  for (const run of B.barriers) {
+    const P = run.pts;
+    const n = P.length;
+    const sg = run.side;
+    let col = 0;
+    for (let k = 0; k < n; k += 1) {
+      const a = P[k];
+      const b = P[(k + 1) % n];
+      if (!a.tyre || !b.tyre) {
+        continue;
+      }
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      const tx = (b.x - a.x) / L;
+      const tz = (b.z - a.z) / L;
+      const nx = sg * tz;
+      const nz = -sg * tx;
+      const m = Math.max(1, Math.round(L / D));
+      for (let q = 0; q < m; q += 1) {
+        const t = (q + 0.5) / m;
+        const x = a.x + (b.x - a.x) * t + nx * 0.04;
+        const z = a.z + (b.z - a.z) * t + nz * 0.04;
+        const y = a.y + (b.y - a.y) * t - 0.03;
+        const G = bins.of(x, z);
+        const r = (L / m) * 0.5;
+        const paint = col % 6 === 0 ? RUST : (col % 6 === 3 ? WHITE : BLACK);
+        col += 1;
+        /* rings: foot, belly and top of each tyre */
+        const rings = [];
+        for (let h = 0; h < 3; h += 1) {
+          const y0 = y + h * ROW;
+          rings.push([y0, r * 0.86, GROOVE], [y0 + ROW * 0.24, r, paint], [y0 + ROW * 0.78, r, paint], [y0 + ROW, r * 0.86, GROOVE]);
+        }
+        const base = G.n;
+        for (const [ry, rr, c] of rings) {
+          for (let f = 0; f <= F; f += 1) {
+            const an = Math.PI * (f / F);
+            const c1 = Math.cos(an);
+            const s1 = Math.sin(an);
+            G.pos.push(x + tx * rr * c1 + nx * rr * s1, ry, z + tz * rr * c1 + nz * rr * s1);
+            G.nor.push(tx * c1 + nx * s1, 0.05, tz * c1 + nz * s1);
+            G.color.push(...c);
+          }
+        }
+        /* the lid */
+        const lid = G.n + rings.length * (F + 1);
+        for (let f = 0; f <= F; f += 1) {
+          const an = Math.PI * (f / F);
+          G.pos.push(x + tx * r * 0.86 * Math.cos(an) + nx * r * 0.86 * Math.sin(an), y + ROW * 3, z + tz * r * 0.86 * Math.cos(an) + nz * r * 0.86 * Math.sin(an));
+          G.nor.push(0, 1, 0);
+          G.color.push(...paint);
+        }
+        G.n += (rings.length + 1) * (F + 1);
+        const put = (i0, i1, i2, i3) => (sg > 0 ? G.idx.push(i0, i2, i1, i0, i3, i2) : G.idx.push(i0, i1, i2, i0, i2, i3));
+        for (let h = 0; h + 1 < rings.length; h += 1) {
+          if (h % 4 === 3) {
+            continue;
+          }
+          for (let f = 0; f < F; f += 1) {
+            const p0 = base + h * (F + 1) + f;
+            put(p0, p0 + 1, p0 + F + 2, p0 + F + 1);
+          }
+        }
+        for (let f = 1; f + 1 <= F; f += 1) {
+          if (sg > 0) {
+            G.idx.push(lid, lid + f + 1, lid + f);
+          } else {
+            G.idx.push(lid, lid + f, lid + f + 1);
+          }
+        }
+      }
+    }
+  }
+  return bins.meshes(material, 'tyres', { cast: !low });
+}
+
+/* The half tyre over the ridge road: a tyre's own section turned through
+ * half a circle, its name round the side in raised white. */
+export function tyreArch(A, material) {
+  const { r0, r1, wide } = A;
+  const w = wide;
+  const prof = [
+    [r0, -w * 0.72, 0x2c2a33], [r0 + 0.35, -w * 0.92, 0x2c2a33], [r0 + 0.5, -w * 0.95, 0xe9e4da], [r0 + 0.95, -w, 0xe9e4da], [r0 + 1.05, -w * 1.01, 0x34323c],
+    [r1 - 0.75, -w * 0.98, 0x34323c], [r1 - 0.6, -w * 0.96, 0xd9372f], [r1 - 0.42, -w * 0.94, 0xd9372f], [r1 - 0.36, -w * 0.93, 0x2c2a33], [r1, -w * 0.78, 0x2c2a33],
+    [r1, -w * 0.4, 0x2c2a33], [r1 - 0.22, -w * 0.38, 0x17161c], [r1 - 0.22, -w * 0.3, 0x17161c], [r1 + 0.03, -w * 0.28, 0x34323c],
+    [r1 + 0.03, w * 0.28, 0x34323c], [r1 - 0.22, w * 0.3, 0x17161c], [r1 - 0.22, w * 0.38, 0x17161c], [r1, w * 0.4, 0x2c2a33],
+    [r1, w * 0.78, 0x2c2a33], [r1 - 0.36, w * 0.93, 0x2c2a33], [r1 - 0.42, w * 0.94, 0xd9372f], [r1 - 0.6, w * 0.96, 0xd9372f], [r1 - 0.75, w * 0.98, 0x34323c],
+    [r0 + 1.05, w * 1.01, 0x34323c], [r0 + 0.95, w, 0xe9e4da], [r0 + 0.5, w * 0.95, 0xe9e4da], [r0 + 0.35, w * 0.92, 0x2c2a33], [r0, w * 0.72, 0x2c2a33], [r0, -w * 0.72, 0x2c2a33],
+  ];
+  const N = 72;
+  const pos = [];
+  const col = [];
+  const c0 = new THREE.Color();
+  const P = (a, r, o) => [A.x - A.hz * r * Math.cos(a) + A.hx * o, A.y + r * Math.sin(a), A.z + A.hx * r * Math.cos(a) + A.hz * o];
+  for (let k = 0; k < N; k += 1) {
+    const a0 = (Math.PI * k) / N;
+    const a1 = (Math.PI * (k + 1)) / N;
+    for (let q = 0; q + 1 < prof.length; q += 1) {
+      const p = prof[q];
+      const e = prof[q + 1];
+      /* blocks cut in the shoulder: every other one stands proud */
+      const cut = (r) => (r >= r1 && k % 2 ? r - 0.16 : r);
+      const v = [P(a0, cut(p[0]), p[1]), P(a0, cut(e[0]), e[1]), P(a1, cut(e[0]), e[1]), P(a1, cut(p[0]), p[1])];
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        pos.push(...v[i]);
+        c0.set(p[2] === e[2] ? p[2] : 0x2c2a33);
+        col.push(c0.r, c0.g, c0.b);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, material);
+  m.name = 'tyre arch';
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.matrixAutoUpdate = false;
+  return m;
+}
+
+/* ------------------------------------------------------------------ */
+/* Flags, the fence and the lights                                     */
+/* ------------------------------------------------------------------ */
+
+/* Every flag in one mesh, blown by the vertex shader: 24 triangles each. */
+export function flagMesh(list, cel, colourOf, low) {
+  const nx = low ? 3 : 6;
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const at = [];
+  const idx = [];
+  const W = 2.1;
+  const H = 1.25;
+  list.forEach((f, k) => {
+    const c = new THREE.Color(colourOf(f.m));
+    const base = pos.length / 3;
+    for (let i = 0; i <= nx; i += 1) {
+      for (let j = 0; j < 2; j += 1) {
+        const u = i / nx;
+        pos.push(f.x + u * W * 0.94, f.y - 0.08 - j * H * (1 - u * 0.12), f.z + u * W * 0.34);
+        nor.push(-0.34, 0.1, 0.94);
+        const s = i === 0 ? 0.86 : 1;
+        col.push(c.r * s, c.g * s, c.b * s);
+        at.push(u, (k * 0.731) % 6.28);
+      }
+    }
+    for (let i = 0; i < nx; i += 1) {
+      const a = base + i * 2;
+      idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('gtWave', new THREE.Float32BufferAttribute(at, 2));
+  g.setIndex(idx);
+  const time = { value: 0 };
+  const mat = cel({
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5e5880, side: THREE.DoubleSide, cache: false,
+  });
+  const was = mat.onBeforeCompile;
+  const user = was && 'comicUser' in was ? was.comicUser : was;
+  mat.onBeforeCompile = function gtFlag(shader, r) {
+    if (user) {
+      user.call(this, shader, r);
+    }
+    shader.uniforms.uGtT = time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 gtWave;\nuniform float uGtT;')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  { float w = cos( gtWave.x * 5.5 - uGtT * 5.2 + gtWave.y ) * gtWave.x; objectNormal = normalize( objectNormal + vec3( -w * 0.9, 0.0, -w * 0.3 ) ); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float w = sin( gtWave.x * 5.5 - uGtT * 5.2 + gtWave.y ) * gtWave.x; transformed.xz += vec2( -0.34, 0.94 ) * w * 0.26; transformed.y -= gtWave.x * gtWave.x * 0.16 + w * 0.05; }`);
+  };
+  mat.customProgramCacheKey = () => 'gtFlag';
+  const m = new THREE.Mesh(g, mat);
+  m.name = 'flags';
+  m.frustumCulled = false;
+  m.castShadow = false;
+  m.receiveShadow = false;
+  m.matrixAutoUpdate = false;
+  return {
+    mesh: m,
+    time,
+    dispose() {
+      g.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+/* The catch fence: posts are its own thin strips and the wire is lines, so
+ * it is seen through. */
+export function fenceLines(list) {
+  const pos = [];
+  for (const f of list) {
+    const top = f.y + f.h;
+    for (let y = f.y + 1.2; y <= top + 0.01; y += 0.42) {
+      pos.push(f.x0, y, f.z, f.x1, y, f.z);
+    }
+    for (let x = f.x0; x <= f.x1; x += 1.05) {
+      pos.push(x, f.y + 1, f.z, x, top, f.z);
+    }
+    for (let x = f.x0; x <= f.x1; x += 5.25) {
+      for (const o of [-0.05, 0, 0.05]) {
+        pos.push(x + o, f.y, f.z, x + o, top - 0.5, f.z, x + o, top - 0.5, f.z, x + o, top + 0.5, f.z - 0.7);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const mat = new THREE.LineBasicMaterial({ color: 0x4a4858, transparent: true, opacity: 0.5 });
+  const m = new THREE.LineSegments(g, mat);
+  m.name = 'fence';
+  m.matrixAutoUpdate = false;
+  return {
+    mesh: m,
+    dispose() {
+      g.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+/* The five lights. `set(n)` lights the first n; -1 is all of them out. */
+export function startLights(list) {
+  const disc = new THREE.CircleGeometry(0.34, 20);
+  disc.rotateY(Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const m = new THREE.InstancedMesh(disc, mat, list.length * 2);
+  m.name = 'start lights';
+  m.frustumCulled = false;
+  const M = new THREE.Matrix4();
+  const OFF = new THREE.Color(0x3a1518);
+  const ON = new THREE.Color(3.2, 0.24, 0.16);
+  list.forEach((l, k) => {
+    m.setMatrixAt(k * 2, M.makeTranslation(l.x, l.y + 0.26, l.z).clone());
+    m.setMatrixAt(k * 2 + 1, M.makeTranslation(l.x, l.y - 0.4, l.z).clone());
+    m.setColorAt(k * 2, OFF);
+    m.setColorAt(k * 2 + 1, OFF);
+  });
+  let was = 0;
+  return {
+    mesh: m,
+    set(n) {
+      if (n === was) {
+        return;
+      }
+      was = n;
+      for (let k = 0; k < list.length; k += 1) {
+        const c = k < n ? ON : OFF;
+        m.setColorAt(k * 2, c);
+        m.setColorAt(k * 2 + 1, c);
+      }
+      m.instanceColor.needsUpdate = true;
+    },
+    dispose() {
+      disc.dispose();
+      mat.dispose();
+      m.dispose();
+    },
+  };
+}

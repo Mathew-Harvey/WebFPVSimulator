@@ -147,6 +147,7 @@ export const WORLDS = {
   dhsteps: { name: 'Sakamichi Steps', thumb: 'dhsteps' },
   dhridge: { name: 'Raijin Ridge', thumb: 'dhridge' },
   surf: { name: 'Ryujin Point', thumb: 'surf' },
+  gtring: { name: 'Ryusei Ring', thumb: 'gtring' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

@@ -1193,7 +1193,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
     || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
-    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf'
+    || mapId === 'dhsteps' || mapId === 'dhridge' || mapId === 'surf' || mapId === 'gtring'
     || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
     || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
     || mapId === 'airfield' || mapId === 'touge'
@@ -1217,7 +1217,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'surf' ? 'Ryujin Point' : mapId === 'gtring' ? 'Ryusei Ring' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1316,6 +1316,7 @@ const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown
 /* The two downhill courses, the same way. */
 const DHSTEPS_OFF_BOARD = 'The board keeps no runs for Sakamichi Steps, so a run flown there stays here.';
 const DHRIDGE_OFF_BOARD = 'The board keeps no runs for Raijin Ridge, so a run flown there stays here.';
+const GTRING_OFF_BOARD = 'The board keeps no runs for Ryusei Ring, so a run flown there stays here.';
 
 /* Ryujin Point, the same way. */
 const SURF_OFF_BOARD = 'The board keeps no runs for Ryujin Point, so a run flown there stays here.';
@@ -1323,7 +1324,7 @@ const SURF_OFF_BOARD = 'The board keeps no runs for Ryujin Point, so a run flown
 /* Which Mini games card a filming map's game is: Drift Matsuri's round
  * is played on four other maps under their own cards. */
 function filmCard(map) {
-  return map === 'moto' ? 'mg-moto' : map === 'dhsteps' ? 'mg-dhsteps' : map === 'dhridge' ? 'mg-dhridge' : map === 'surf' ? 'mg-surf' : 'mg-drift';
+  return map === 'moto' ? 'mg-moto' : map === 'dhsteps' ? 'mg-dhsteps' : map === 'dhridge' ? 'mg-dhridge' : map === 'surf' ? 'mg-surf' : map === 'gtring' ? 'mg-gtring' : 'mg-drift';
 }
 
 /* Kamome Wharf, the same way. */
@@ -3221,6 +3222,7 @@ const GAME_BEST_WORDS = {
   'mg-dhsteps': (n) => `reel ${formatScore(n)}`,
   'mg-dhridge': (n) => `reel ${formatScore(n)}`,
   'mg-surf': (n) => `reel ${formatScore(n)}`,
+  'mg-gtring': (n) => `reel ${formatScore(n)}`,
 };
 
 function gameBestOf(key) {
@@ -3253,6 +3255,9 @@ function gameBestOf(key) {
   }
   if (key.startsWith('webfpv.drift.best.surf:')) {
     return 'mg-surf';
+  }
+  if (key.startsWith('webfpv.drift.best.gtring:')) {
+    return 'mg-gtring';
   }
   return '';
 }
@@ -3288,6 +3293,21 @@ export function readGameBests() {
   } catch (e) {
     /* No storage, or not a best: nothing to show. */
   }
+  /* The drift game's: the best judged run on any road. */
+  let run = null;
+  for (const id of ['drift', 'dock', 'ekimae']) {
+    try {
+      const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${id}`) || 'null');
+      if (v && v.total > 0 && (!run || v.total > run.total)) {
+        run = v;
+      }
+    } catch (e) {
+      /* No storage, or not a best: nothing to show. */
+    }
+  }
+  if (run) {
+    words['mg-drive'] = `Best run ${Math.round(run.total)}`;
+  }
   /* The downhill courses are ridden too (src/game/ride.js, BEST_KEY): the
    * quicker of Assisted and Manual, beside the reel. */
   for (const id of ['dhsteps', 'dhridge']) {
@@ -3307,6 +3327,25 @@ export function readGameBests() {
       const ride = `ride ${(ms / 1000).toFixed(1)} s`;
       words[card] = words[card] ? `${words[card]}, ${ride}` : `Best ${ride}`;
     }
+  }
+  /* And the race cars: the quickest lap in any of them (src/game/gt/gt.js,
+   * BEST_KEY). */
+  let lap = 0;
+  for (const car of ['shiden', 'tengu', 'raiko', 'okami']) {
+    for (const list of ['', '.raw']) {
+      try {
+        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.gt.best.v1.${car}${list}`) || 'null');
+        if (v && v.t > 0 && (!lap || v.t < lap)) {
+          lap = v.t;
+        }
+      } catch (e) {
+        /* No storage, or not a best: nothing to show. */
+      }
+    }
+  }
+  if (lap) {
+    const quick = `lap ${Math.floor(lap / 60)}:${(lap % 60).toFixed(1).padStart(4, '0')}`;
+    words['mg-gtring'] = words['mg-gtring'] ? `${words['mg-gtring']}, ${quick}` : `Best ${quick}`;
   }
   return words;
 }
@@ -5326,10 +5365,25 @@ function dogfightRoomItems(info) {
   ];
 }
 
-/*
- * A Drift Matsuri room's pause rows: the host starts a round and seats
- * bots. Every take is one minute, so there is no length to set.
- */
+/* The pause page's rows for whoever is in a race car (src/game/gt/gt.js). */
+const DRIVE_ROWS = [
+  { label: 'Change the camera', action: 'ride-cam', note: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.' },
+  { label: 'Help', action: 'ride-mode', note: 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.' },
+  { label: 'Arrows on the road', action: 'ride-steady', note: 'The racing line, green to go and red to brake. L does the same.' },
+  { label: 'Race your best lap', action: 'ride-ghost', note: 'In practice your best lap drives round with you. Turn it on or off.' },
+];
+
+/* The pause rows at the wheel of a drift car (src/game/drift/drive.js). */
+function driveItems(room = false) {
+  return [
+    ...(room ? [] : [{ label: 'Back to the line', action: 'ride-restart', note: 'The run again from the start. R does the same.' }]),
+    { label: 'Change the camera', action: 'ride-cam', note: 'Chase, low, bonnet or a bot quad, and the camera of any friend who is filming you. V does the same.' },
+    { label: 'Automatic or Manual', action: 'ride-mode', note: 'Who changes gear. Q and E, or the shoulder buttons, in Manual. M does the same.' },
+    ...(room ? [] : [{ label: 'Race your best run', action: 'ride-ghost', note: 'Your best run drives beside you as a ghost. Turn it on or off.' }]),
+    { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad.' },
+  ];
+}
+
 /* The rows a surfer has, alone or in a room, and the one a pilot has. */
 function surfItems(riding, room = false) {
   if (!riding) {
@@ -5345,11 +5399,18 @@ function surfItems(riding, room = false) {
   ];
 }
 
-function driftRoomItems(info, map = '', riding = false) {
+/*
+ * A Drift Matsuri room's pause rows: the host starts a round and seats
+ * bots. Every take is one minute, so there is no length to set.
+ */
+function driftRoomItems(info, map = '', riding = false, cars = false) {
   const dr = info.drift;
+  const ring = map === 'gtring';
   const surf = map === 'surf';
   const hill = map === 'dhsteps' || map === 'dhridge' || surf;
-  const bike = !hill ? [] : surf ? surfItems(riding, true) : (riding
+  const bike = ring ? (riding
+    ? [...DRIVE_ROWS, { label: 'The garage', action: 'ride-garage', note: 'Another car, another paint.' }, { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad. B does the same.' }]
+    : [{ label: 'Drive a car', action: 'ride-start', note: 'Get in a race car. Friends race you, or film you. B does the same.' }]) : cars ? (riding ? driveItems(true) : [{ label: 'Drive a drift car', action: 'ride-start', note: 'Get in, and your friends film you or drive with you. B does the same.' }]) : !hill ? [] : surf ? surfItems(riding, true) : (riding
     ? [
       { label: 'Change the camera', action: 'ride-cam', note: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.' },
       { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. M does the same.' },
@@ -5360,21 +5421,21 @@ function driftRoomItems(info, map = '', riding = false) {
     return bike;
   }
   const between = dr.phase === 'pit' || dr.phase === 'results';
-  const films = surf ? 'the surfers' : (hill ? 'the riders' : 'the battles');
+  const films = surf ? 'the surfers' : hill ? 'the riders' : (ring ? 'the race' : 'the battles');
   if (!info.host) {
     return [...bike, {
-      label: surf ? 'Ryujin Point' : (hill ? 'Downhill' : 'Drift Matsuri'),
+      label: surf ? 'Ryujin Point' : hill ? 'Downhill' : (ring ? 'Ryusei Ring' : 'Drift Matsuri'),
       value: between ? 'Waiting' : 'Take on',
       action: 'noop',
-      note: `The host starts each round. Everybody ${hill ? 'on a quad ' : ''}films one minute of ${films}, and the best reel wins.`,
+      note: `The host starts each round. Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, and the best reel wins.`,
     }];
   }
   return [
     ...bike,
     {
-      label: between ? (hill ? 'Start a round' : 'Start a drift round') : 'Take on',
+      label: between ? (hill || ring ? 'Start a round' : 'Start a drift round') : 'Take on',
       action: between ? 'room-dr-start' : 'noop',
-      note: between ? `Everybody ${hill ? 'on a quad ' : ''}films one minute of ${films}, the bots too. Or press G while flying.` : 'The next one can start when every take is cut.',
+      note: between ? `Everybody ${hill || ring ? 'on a quad ' : ''}films one minute of ${films}, the bots too. Or press G while flying.` : 'The next one can start when every take is cut.',
     },
     {
       label: 'Fill the roster',
@@ -6865,6 +6926,8 @@ export class Ui {
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
+    /* There are drift cars here, so there is one to drive (src/main.js). */
+    this.driveCars = false;
     this.rideAsk = false;
     this.onRide = null;
     this.onRoom = null;
@@ -12878,30 +12941,37 @@ export class Ui {
          * back on the ground at its own end, and the match goes on. */
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
-          : (this.riding && s.map === 'surf'
-            ? { label: 'Start the heat again', action: 'ride-restart', note: 'Three fresh waves, from the next one in. R does the same.' }
-            : this.riding
-            ? { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
-            : { label: 'Restart run', action: 'restart' }),
+          : this.riding
+            ? (s.map === 'surf'
+              ? { label: 'Start the heat again', action: 'ride-restart', note: 'Three fresh waves, from the next one in. R does the same.' }
+              : s.map === 'gtring'
+              ? { label: 'Back on the road', action: 'ride-restart', note: 'Put back on the track where you left it. R does the same.' }
+              : (this.driveCars
+                ? { label: 'Back to the line', action: 'ride-restart', note: 'The run again from the start. R does the same.' }
+                : { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }))
+            : { label: 'Restart run', action: 'restart' },
         ...this.goatItems(),
         ...ribbonRoomItems(r),
         ...dogfightRoomItems(r),
         ...goatsRoomItems(r),
         ...infectedRoomItems(r),
-        ...driftRoomItems(r, s.map, this.riding),
+        ...driftRoomItems(r, s.map, this.riding, this.driveCars),
         ...ballRoomItems(r),
         roomRow(r),
-        { label: 'Does it feel wrong?', section: true },
-        /* The room's quad, as pictures. See quadSwapItem. */
-        ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
-        tuneItem(s, true),
-        flightModeItem(s, this.flightModeKey()),
-        {
-          label: 'Rates',
-          value: ratesShort(s.rates),
-          action: 'rates',
-          note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
-        },
+        /* at the wheel there is no quad to put right */
+        ...(this.riding && (this.driveCars || s.map === 'gtring') ? [] : [
+          { label: 'Does it feel wrong?', section: true },
+          /* The room's quad, as pictures. See quadSwapItem. */
+          ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
+          tuneItem(s, true),
+          flightModeItem(s, this.flightModeKey()),
+          {
+            label: 'Rates',
+            value: ratesShort(s.rates),
+            action: 'rates',
+            note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+          },
+        ]),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
         ...roomExitRows(r),
@@ -12915,6 +12985,27 @@ export class Ui {
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
         { label: miniGameExitLabel(this.roomsOn), action: 'title', note: 'Ends the heat.' },
+      ];
+    }
+    if (this.screen === 'paused' && this.riding && s.map === 'gtring') {
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        { label: 'Start again', action: 'ride-restart', note: 'The same race, or the same practice, from the beginning.' },
+        ...DRIVE_ROWS,
+        { label: 'The garage', action: 'ride-garage', note: 'Another car, another paint, another race.' },
+        { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad.' },
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: 'Ends the race.' },
+      ];
+    }
+    if (this.screen === 'paused' && this.riding && this.driveCars) {
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        ...driveItems(),
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: 'Ends the drive.' },
       ];
     }
     if (this.screen === 'paused' && this.riding) {
@@ -12977,7 +13068,9 @@ export class Ui {
       return [
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
+        ...(s.map === 'gtring' ? [{ label: 'Drive a car', action: 'ride-start', note: 'Pick a car and race it yourself. B does the same.' }] : []),
         ...(s.map === 'dhsteps' || s.map === 'dhridge' ? [{ label: 'Ride the track', action: 'ride-start', note: 'Get on a bike and ride it yourself, filmed by a bot quad.' }] : (s.map === 'surf' ? surfItems(false) : [])),
+        ...(this.driveCars ? [{ label: 'Drive a drift car', action: 'ride-start', note: 'Get in and drift this road yourself: judged runs, tandem battles, and a film of it after.' }] : []),
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
@@ -13087,7 +13180,7 @@ export class Ui {
         const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
           || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
           || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
-          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf'
+          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge' || this.settings.map === 'surf' || this.settings.map === 'gtring'
           || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
           || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
           || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
@@ -13146,6 +13239,7 @@ export class Ui {
                           : this.settings.map === 'dhsteps' ? DHSTEPS_OFF_BOARD
                           : this.settings.map === 'dhridge' ? DHRIDGE_OFF_BOARD
                           : this.settings.map === 'surf' ? SURF_OFF_BOARD
+                          : this.settings.map === 'gtring' ? GTRING_OFF_BOARD
                           : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
                           : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
                           : this.settings.map === 'alps' ? ALPS_OFF_BOARD
@@ -15546,6 +15640,10 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
+    if (id === 'mg-drive') {
+      this.driveDoor();
+      return;
+    }
     if (!this.roomsOn || !this.onFlyTogether) {
       this.act(c.action);
       return;
@@ -15560,9 +15658,9 @@ export class Ui {
       how = await pages.askPlayHow(this, { letterHeading }, {
         game: c.label,
         quick: id === 'mg-ball',
-        ride: id === 'mg-surf' ? 'surf' : (id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'bike' : ''),
+        ride: id === 'mg-surf' ? 'surf' : id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'bike' : (id === 'mg-gtring' ? 'car' : ''),
         label: `${c.label}: how do you want to play?`,
-        bots: id === 'mg-surf' ? 'Fly the camera. Chase the surfers down the wave and into the barrel against bot pilots, best reel wins.' : id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'Fly the camera. Chase the riders down the hill against bot pilots, best reel wins.' : id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
+        bots: id === 'mg-surf' ? 'Fly the camera. Chase the surfers down the wave and into the barrel against bot pilots, best reel wins.' : id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'Fly the camera. Chase the riders down the hill against bot pilots, best reel wins.' : id === 'mg-gtring' ? 'Fly the camera. Chase the race cars round the track against bot pilots, best reel wins.' : id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
     } catch (e) {
       console.warn('mini games: the pages did not load', e);
@@ -15588,6 +15686,32 @@ export class Ui {
     }
     this.rideAsk = false;
     this.act(how.how === 'bots' ? c.action : c.room);
+  }
+
+  /*
+   * THE DRIFT GAME'S DOOR (drivepages.js): which road, and alone, with
+   * friends or behind the camera. Alone and with friends both end at the
+   * wheel (rideAsk, which src/main.js reads once the map is up).
+   */
+  async driveDoor() {
+    this.gameDooring = true;
+    let to = null;
+    try {
+      const pages = await import('./drivepages.js');
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      to = await pages.askDrive(this, { letterHeading }, { rooms: Boolean(this.roomsOn && this.onFlyTogether) });
+    } catch (e) {
+      console.warn('mini games: the drift page did not load', e);
+    } finally {
+      this.gameDooring = false;
+    }
+    if (!to || !this.onGate()) {
+      return;
+    }
+    this.rideAsk = to.how !== 'film';
+    this.playMapGame(to.map, to.how === 'friends');
   }
 
   /*
@@ -15626,7 +15750,7 @@ export class Ui {
   playMapGameOn(id, room) {
     /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
-    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' ? 'drift' : (id === 'school' ? 'infected' : id);
+    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' || id === 'surf' || id === 'gtring' ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
     if (!entry) {
       return;
@@ -15654,7 +15778,7 @@ export class Ui {
           const how = this.ballHow || '';
           this.ballHow = '';
           this.ballDoor('fly', entry, null, false, 1, how);
-        } else if (game === 'goats' || game === 'drift' || game === 'infected') {
+        } else if (!this.rideAsk && (game === 'goats' || game === 'drift' || game === 'infected')) {
           this.armRoomGame(world, entry, game, false);
         } else {
           this.onFlyTogether(world);
@@ -17969,6 +18093,8 @@ export class Ui {
             ? [this.fightPick.map === 'dhsteps' ? 'Sakamichi Steps' : 'Raijin Ridge', 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
             : this.fightPick.map === 'surf'
             ? ['Ryujin Point', 'The surf is up', 'Set the shoot, then fly.', 'Big wave']
+            : this.fightPick.map === 'gtring'
+            ? ['Ryusei Ring', 'The cars are out', 'Set the shoot, then fly.', 'Ryusei Ring']
             : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
           : ribbon
           ? ['Ribbon cutting', 'Pick a map', `${this.arenaName('ribbon')} is a good first map. Any map works. Double click a map, or choose it and press Fly here.`, 'Ribbon cutting']
@@ -21496,6 +21622,7 @@ export class Ui {
       && this.settings.map !== 'dhsteps'
       && this.settings.map !== 'dhridge'
       && this.settings.map !== 'surf'
+      && this.settings.map !== 'gtring'
       && this.settings.map !== 'ekimae'
       && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),
@@ -25732,6 +25859,10 @@ export class Ui {
       this.playMapGame(action.includes('goats') ? 'goats' : (action.includes('ball') ? 'ball' : 'drift'), action.endsWith('-room'));
       return;
     }
+    if (action === 'gate-drive' || action === 'gate-drive-room') {
+      this.driveDoor();
+      return;
+    }
     if (action === 'gate-moto' || action === 'gate-moto-room') {
       this.playMapGame('moto', action.endsWith('-room'));
       return;
@@ -25750,6 +25881,11 @@ export class Ui {
     }
     if (action === 'gate-surf' || action === 'gate-surf-room') {
       this.playMapGame('surf', action.endsWith('-room'));
+      return;
+    }
+    if (action.startsWith('gate-gtring')) {
+      this.rideAsk = action.endsWith('-ride') || this.rideAsk;
+      this.playMapGame('gtring', action.endsWith('-room'));
       return;
     }
     if (action === 'gate-dhsteps-ride' || action === 'gate-dhridge-ride') {

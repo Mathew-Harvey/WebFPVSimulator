@@ -1656,7 +1656,10 @@ export async function buildMap(shell, onProgress, options) {
    * steps and hands them to poseCars. A map with no vehicle has none of
    * this, and hands the shell no traffic.
    */
-  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic) : null;
+  /* A drift car can be driven (src/game/drift/attach.js): only a map with
+   * one fetches what that takes. */
+  const driving = traffic.vehicles.some((v) => v.drift > 0) ? await import('../../game/drift/attach.js') : null;
+  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic, driving ? driving.drawnFor(look, q.id) : {}) : null;
   if (carSet) {
     scene.add(carSet.group);
   }
@@ -1888,7 +1891,7 @@ export async function buildMap(shell, onProgress, options) {
   });
   const carStats = carSet ? carSet.stats() : { cars: 0, meshes: 0, triangles: 0, puffs: 0 };
 
-  return {
+  const map = {
     id: 'built',
     name: doc.name,
     mode: 'freestyle',
@@ -2146,6 +2149,9 @@ export async function buildMap(shell, onProgress, options) {
       ground.cancelLogos();
       shell.evictSessionRoots(scene);
       roads.dispose();
+      if (map.downhill && map.downhill.dispose) {
+        map.downhill.dispose();
+      }
       if (carSet) {
         carSet.dispose();
       }
@@ -2166,4 +2172,8 @@ export async function buildMap(shell, onProgress, options) {
       }
     },
   };
+  map.downhill = driving ? driving.attachDrive(map, {
+    traffic, look, carSet, doc, quality: q.id,
+  }) : null;
+  return map;
 }

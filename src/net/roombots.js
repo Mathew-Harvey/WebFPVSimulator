@@ -148,7 +148,7 @@ export function createRoomBots(session) {
     for (const [id, p] of at) {
       if (!list.some((s) => s.id === id)) continue;
       quatOf(p[3], p[4], p[5], p[6], p[7], p[8], q);
-      encodePose(up, session.units, Math.round(t), 0x04, p[0], p[1], p[2], q.x, q.y, q.z, q.w);
+      encodePose(up, session.units, Math.round(t), 0x04 | p[9], p[0], p[1], p[2], q.x, q.y, q.z, q.w);
       const o = 2 + n * 16;
       frame[o] = id;
       frame.set(up.subarray(1, 16), o + 1);
@@ -198,15 +198,17 @@ export function createRoomBots(session) {
     off(name, fn) {
       if (name === 'seats') fns.delete(fn);
     },
-    pose(id, x, y, z, fx, fy, fz, ux, uy, uz) {
+    /* `ride` as a pilot's own: ./pose.js FLAG_RIDE, for a bot in a car. */
+    pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride = 0) {
       let p = at.get(id);
       if (!p) {
-        p = new Float64Array(9);
+        p = new Float64Array(10);
         at.set(id, p);
       }
       p[0] = x; p[1] = y; p[2] = z;
       p[3] = fx; p[4] = fy; p[5] = fz;
       p[6] = ux; p[7] = uy; p[8] = uz;
+      p[9] = ride;
       flush();
     },
     heard(seats) {

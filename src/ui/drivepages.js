@@ -1,0 +1,129 @@
+/*
+ * drivepages.js: the way in to the drift game from the Mini games page: which
+ * road, and who with. It is a page of the same magazine as the others
+ * (dogfightpages.js), fetched when it is first asked for.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import {
+  btn, el, page, show,
+} from './dogfightpages.js';
+
+/* The roads with drift cars on them, each with the map's own picture. A map
+ * a pilot built with drift cars on it has the same way in from its pause. */
+const ROADS = [
+  {
+    map: 'drift', name: 'Drift Matsuri', line: 'Wide and fast, under the cherry trees. Start here.', art: 'assets/gate/road-drift.jpg', bends: 'Easy',
+  },
+  {
+    map: 'dock', name: 'Kamome Wharf', line: 'Long slides between the containers, right by the water.', art: 'assets/gate/road-dock.jpg', bends: 'Medium',
+  },
+  {
+    map: 'ekimae', name: 'Ekimae Drift', line: 'City streets with the walls close on both sides.', art: 'assets/gate/road-ekimae.jpg', bends: 'Hard',
+  },
+];
+const SKILLS = ['Rookie', 'Pro', 'Legend'];
+
+const CSS = `
+.dp-roads { padding: 26px 26px 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.dp-road { position: relative; padding: 0; text-align: left; background: var(--cream, #fff6e0); color: #1d1a2b; border: 5px solid #1d1a2b; box-shadow: 6px 6px 0 #1d1a2b; cursor: pointer; transform: rotate(-.6deg); font: inherit; }
+.dp-road:nth-child(2) { transform: rotate(.5deg); }
+.dp-road.is-at { outline: 6px solid var(--sakura, #f39ab8); outline-offset: 1px; transform: rotate(0) scale(1.02); }
+.dp-pic { height: clamp(96px, 23vh, 190px); background-size: cover; background-position: 50% 60%; border-bottom: 5px solid #1d1a2b; }
+.dp-road b { display: block; margin: 10px 12px 2px; font: 900 italic 25px/1.05 var(--ui-font); }
+.dp-road p { margin: 0 12px 10px; font: 800 14px/1.4 var(--ui-font); }
+.dp-road em { position: absolute; left: -9px; top: 12px; padding: 5px 11px; background: var(--mint, #7fd3b4); border: 4px solid #1d1a2b; font: 900 italic 14px/1 var(--ui-font); transform: rotate(-5deg); }
+.dp-road i { position: absolute; right: -8px; top: -12px; min-width: 40px; padding: 7px 9px; text-align: center; background: var(--amber, #ffb03a); border: 4px solid #1d1a2b; font: 900 italic 23px/1 var(--ui-font); transform: rotate(6deg); }
+.dp-road small { display: block; margin: 0 12px 12px; font: 900 12px/1.3 var(--ui-font); color: #7b3156; }
+@media (max-width: 820px) { .dp-roads { grid-template-columns: 1fr; gap: 10px; } .dp-pic { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; height: auto; border-bottom: 0; border-right: 5px solid #1d1a2b; } .dp-road b, .dp-road p, .dp-road small { margin-left: 38%; } }
+`;
+
+/* What has been done on a road, from the browser's own store. */
+export function driveBest(map) {
+  try {
+    const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${map}`) || 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* Resolves { map, how: 'solo' | 'friends' | 'film' }, or null for Back. */
+export function askDrive(ui, kit, { rooms = true } = {}) {
+  return new Promise((resolve) => {
+    if (!document.getElementById('dp-css')) {
+      const s = el('style');
+      s.id = 'dp-css';
+      s.textContent = CSS;
+      document.head.append(s);
+    }
+    const p = page(ui, 'Sideways', 'Pick', 'your road', 'Sideways: pick a road to drift');
+    const body = el('div', 'dp-roads');
+    let at = 0;
+    const cards = ROADS.map((r, i) => {
+      const c = el('button', 'dp-road');
+      c.type = 'button';
+      const pic = el('div', 'dp-pic');
+      pic.style.backgroundImage = `url("${r.art}")`;
+      c.append(pic, el('em', null, r.bends), el('b', null, r.name), el('p', null, r.line));
+      const best = driveBest(r.map);
+      if (best && best.grade) {
+        c.append(el('i', null, best.grade));
+      }
+      if (best && (best.total || best.beat >= 0)) {
+        c.append(el('small', null, [best.total ? `Best run ${best.total}` : '', best.beat >= 0 ? `${SKILLS[best.beat]} beaten` : ''].filter(Boolean).join(', ')));
+      }
+      c.addEventListener('focus', () => pick(i));
+      c.addEventListener('click', () => {
+        pick(i);
+        go('solo');
+      });
+      body.append(c);
+      return c;
+    });
+    const pick = (i) => {
+      at = i;
+      cards.forEach((c, k) => c.classList.toggle('is-at', k === at));
+    };
+    const go = (how) => close({ map: ROADS[at].map, how });
+    const drive = btn('qp-btn qp-fly', 'Drive');
+    const friends = btn('qp-btn', 'Drive with friends');
+    const film = btn('qp-btn', 'Film it from a quad');
+    const back = btn('qp-btn', 'Back');
+    const keys = el('span', 'qp-keys');
+    keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> pick \u00b7 <kbd>Enter</kbd> drive \u00b7 <kbd>Esc</kbd> back';
+    p.caption.append(drive, ...(rooms ? [friends] : []), film, back, keys);
+    const close = show(ui, kit, p, body, (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        pick((at + (e.key === 'ArrowRight' ? 1 : ROADS.length - 1)) % ROADS.length);
+        cards[at].focus();
+        return true;
+      }
+      if (e.key === 'Escape') {
+        close(null);
+        return true;
+      }
+      return false;
+    }, resolve);
+    drive.addEventListener('click', () => go('solo'));
+    friends.addEventListener('click', () => go('friends'));
+    film.addEventListener('click', () => go('film'));
+    back.addEventListener('click', () => close(null));
+    pick(0);
+    drive.focus();
+  });
+}

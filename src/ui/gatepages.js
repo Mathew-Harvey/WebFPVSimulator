@@ -97,7 +97,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross, downhill and surfing. Alone or with friends.',
+    caption: 'Race cars, drift cars, downhill, surfing, dogfights, ribbons, goats, Quad Ball and motocross. Alone or with friends.',
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -247,6 +247,16 @@ export const GATE_GAMES = [
     room: 'gate-infected-room',
   },
   {
+    id: 'mg-drive',
+    label: 'Sideways',
+    kicker: 'New! Drive it',
+    art: 'assets/gate/drive.jpg',
+    caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
+    chips: ['Bots', 'Friends', 'Three roads'],
+    action: 'gate-drive',
+    room: 'gate-drive-room',
+  },
+  {
     id: 'mg-drift',
     label: 'Drift Matsuri',
     kicker: 'Be the camera',
@@ -305,6 +315,16 @@ export const GATE_GAMES = [
     chips: ['Bots', 'Friends', 'Surfing'],
     action: 'gate-surf',
     room: 'gate-surf-room',
+  },
+  {
+    id: 'mg-gtring',
+    label: 'Ryusei Ring',
+    kicker: 'New! GT racing',
+    art: 'assets/gate/gtring.jpg',
+    caption: 'Race a GT car round a circuit by the sea, or chase the pack with your quad and film it.',
+    chips: ['Bots', 'Friends', 'Race cars'],
+    action: 'gate-gtring',
+    room: 'gate-gtring-room',
   },
 ];
 

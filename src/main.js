@@ -547,6 +547,8 @@ MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
+/* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
+MAP_MODULE_COUNT.gtring = 10;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -591,6 +593,7 @@ const MAP_MODULE_PREFIX = {
   dhsteps: '/src/maps/downhill/',
   dhridge: '/src/maps/downhill/',
   surf: '/src/maps/surf/',
+  gtring: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -637,9 +640,11 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
-/* The Downhill maps and Ryujin Point have a loading screen of their own: src/ui/ridecover.js. */
+/* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
+ * own: src/ui/ridecover.js. */
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
-  if ((id === 'dhridge' || id === 'dhsteps' || id === 'surf') && !loading.undress) {
+  if (COVERED.has(id) && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
       m.dressLoading(loading, id);
@@ -2638,8 +2643,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* What the room pump last gave a DogfightRoom of the bot seats. */
   let fightSeats = null;
   let fightBots = null;
-  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
-    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz);
+  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz, ride) => {
+    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride);
   };
   const fightHuds = {
     dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
@@ -3414,7 +3419,11 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       if (bots.mine()) {
         fightBots = bots;
-        g.eachFlown(fightBotPose);
+        /* in a race this page runs, they are at the wheel (src/game/gt/) */
+        g.driving = Boolean(rideGame && rideGame.racers && rideGame.racers(fightBotPose));
+        if (!g.driving) {
+          g.eachFlown(fightBotPose);
+        }
       }
     }
     together.driftReady(Boolean(g.film));
@@ -5496,8 +5505,8 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying && rideGame && !rideGame.film) {
-      const w = rideGame.wire();
+    const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
+    if (w) {
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
@@ -5512,7 +5521,7 @@ export async function boot({ loading, bootStart, mapId }) {
       mpHostId = session.link.hostId;
       session.eachRemote(mpDraw);
       /* The bots this page flies are not in what it hears. */
-      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift') {
+      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift' && !fightGame.driving) {
         fightGame.eachFlown(rideFilmBot);
       }
     }
@@ -10845,9 +10854,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'gtring' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : view.id === 'gtring' ? 'Ryusei Ring' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12076,7 +12085,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDO]|Arrow\w+|Space)$/.test(code)) {
+      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -12555,6 +12564,25 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.riding = false;
     document.body.classList.remove('is-riding');
   }
+  /* The loading screen stays up until the bike or the car somebody asked for
+   * from the menu is there to be got on: without it the map's menu and then
+   * a quad they did not ask for were on the screen first. So the fly that
+   * leads to it goes under the cover too (flyIfLinked, which without this
+   * waits for the loading screen to go). A ride that does not come lets go
+   * of the screen by itself, and the time is there for the one that never
+   * says so. */
+  let rideHeld = 0;
+  function rideHolds() {
+    if (!(ui.rideAsk || rideLoading) || !view || !view.downhill) {
+      rideHeld = 0;
+      return false;
+    }
+    if (!rideHeld) {
+      rideHeld = performance.now();
+      flyIfLinked();
+    }
+    return performance.now() - rideHeld < 15000;
+  }
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
       return;
@@ -12579,6 +12607,13 @@ export async function boot({ loading, bootStart, mapId }) {
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
         room: () => Boolean(together && together.room && together.room()),
+        /* who this page is in it, which are bots, and the host's Start */
+        seat: () => {
+          const who = together && together.room && together.room() ? together.ribbonWho() : null;
+          const bots = who ? together.roomBots() : null;
+          return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+        },
+        begin: () => Boolean(together && together.driftStart()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         board: gameBoard,
@@ -12650,6 +12685,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideStop();
     } else if (rideGame && what === 'restart') {
       rideGame.restart();
+    } else if (rideGame && what === 'garage' && rideGame.garage) {
+      rideGame.garage();
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'mode') {
@@ -12702,7 +12739,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay(view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;
@@ -12711,10 +12748,11 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (st.phase === 'count' && st.n !== rideRoundN) {
       rideRoundN = st.n;
-      rideGame.gate(together.boardToLocal(st.goAt));
+      rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }
   function rideTick(dt) {
+    ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
@@ -15955,7 +15993,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame) {
+    if (finishLoadingOnFrame && !rideHolds()) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end

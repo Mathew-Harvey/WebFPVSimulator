@@ -196,12 +196,15 @@ function pict(g, name, x, INK) {
   g.restore();
 }
 
-function drawPrints(id) {
+function drawPrints(id, K = 1) {
   const rows = Math.ceil(PRINTS.length / COLS);
   const c = document.createElement('canvas');
-  c.width = PW * COLS;
-  c.height = PH * rows;
+  /* K times the size it is laid out at: a rider passes a panel at arm's
+   * length, and at one to one its lettering was a blur there */
+  c.width = PW * COLS * K;
+  c.height = PH * rows * K;
   const g = c.getContext('2d');
+  g.scale(K, K);
   const INK = '#1d1a2b';
   const PAPER = '#f8f4e8';
   const RED = '#e2443c';
@@ -342,7 +345,7 @@ function drawPrints(id) {
 
 /* Returns { mesh, dispose() }. `cel` and `THREE` are handed in, so this
  * file still loads in Node without either. */
-export function drawBarriers(THREE, cel, I, id, low) {
+export function drawBarriers(THREE, cel, I, id, low, sharp = 2) {
   const runs = I.barriers;
   const pos = [];
   const nor = [];
@@ -376,7 +379,9 @@ export function drawBarriers(THREE, cel, I, id, low) {
       if (half === 0 && i > 0) {
         panel += 1;
       }
-      const name = run.print || order[panel % order.length];
+      /* half a panel left at a run's end is half a word: it gets a pattern */
+      const stub = half === 0 && i + 2 >= P.length;
+      const name = run.print || (stub ? 'check' : order[panel % order.length]);
       const k = PRINTS.indexOf(name);
       const u0 = (k % COLS) / COLS;
       const v1 = 1 - Math.floor(k / COLS) / rows;
@@ -484,12 +489,24 @@ export function drawBarriers(THREE, cel, I, id, low) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  const tex = new THREE.CanvasTexture(drawPrints(id));
+  const tex = new THREE.CanvasTexture(drawPrints(id, low ? 1 : sharp));
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = low ? 1 : 4;
+  tex.anisotropy = low ? 1 : 8;
   const mat = cel({
     color: 0xffffff, map: tex, bands: 2, tint: 0x6c6690, side: THREE.DoubleSide, cache: false,
   });
+  /* the back of the vinyl is its cloth, with the print showing through a
+   * little, so nobody reads a word backwards */
+  const wasHook = mat.onBeforeCompile;
+  const user = wasHook && 'comicUser' in wasHook ? wasHook.comicUser : wasHook;
+  mat.onBeforeCompile = function dhVinyl(shader, r) {
+    if (user) {
+      user.call(this, shader, r);
+    }
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  if ( ! gl_FrontFacing ) diffuseColor.rgb = mix( vec3( 0.56, 0.54, 0.6 ), diffuseColor.rgb, 0.12 );`);
+  };
+  mat.customProgramCacheKey = () => 'dhVinyl';
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'barriers';
   mesh.castShadow = !low;

@@ -57,12 +57,13 @@ import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
-import { drawBalls, drawHill, drawPanes, drawPines, drawRocks, paintNoise } from './nature.js';
+import { drawBalls, drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
 import { drawBarriers } from './barriers.js';
 import { sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
 import { buildGrowth } from './growth.js';
+import { drawWindows } from './windows.js';
 import { LandBins, landPaint } from './land.js';
 import { SKIES, gradeOf, lightOf } from './light.js';
 
@@ -328,7 +329,6 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       drawBalls(kit, I.balls, low, cellOf);
       drawPines(kit, I.pines, low);
       drawRocks(kit, I.rocks, low);
-      drawPanes(kit, I.panes);
     },
     floor: ground.floor,
     padBase: C.spawn.y,
@@ -360,6 +360,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   earth.name = 'land';
   earth.add(...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false));
   map.scene.add(earth);
+  const glass = I.panes.length ? drawWindows(I.panes) : null;
+  if (glass) {
+    map.scene.add(glass.mesh);
+  }
   /* THE LIGHT every surface of these maps is drawn in, light.js */
   let lowest = Infinity;
   let highest = -Infinity;
@@ -398,7 +402,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
 
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
-  const vinyl = drawBarriers(THREE, cel, I, id, low);
+  const vinyl = drawBarriers(THREE, cel, I, id, low, qid === 'medium' ? 1.5 : 2);
   map.scene.add(vinyl.mesh);
   const crowd = I.people.length ? buildCrowd(I.people, course, low) : null;
   if (crowd) {
@@ -461,6 +465,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     light.dispose();
     land.dispose();
     growth.dispose();
+    if (glass) {
+      glass.dispose();
+    }
     for (const m of earth.children) {
       m.geometry.dispose();
     }

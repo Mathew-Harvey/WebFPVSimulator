@@ -326,36 +326,6 @@ export function drawRocks(kit, list, low) {
 }
 
 /* ------------------------------------------------------------------ */
-/* The glass                                                           */
-/* ------------------------------------------------------------------ */
-
-/* `list` is B.panes: { m, f, u0, y0, u1, y1, d }, a quad each, on face f. */
-export function drawPanes(kit, list) {
-  const bins = new Bins();
-  for (const p of list) {
-    const { f } = p;
-    const at = f.at + f.sign * p.d;
-    const q = (u, y) => (f.n === 'x' ? [at, y, u] : [u, y, at]);
-    /* the reader's left to right runs one way on +z and -x and the other
-     * on the other two */
-    const flip = (f.n === 'z') === (f.sign > 0);
-    const l = flip ? p.u0 : p.u1;
-    const r = flip ? p.u1 : p.u0;
-    const a = q(l, p.y0);
-    const b = q(r, p.y0);
-    const c = q(r, p.y1);
-    const d = q(l, p.y1);
-    const bin = bins.of(chunkOf(a[0], a[2]), p.m);
-    const n = f.n === 'x' ? [f.sign, 0, 0] : [0, 0, f.sign];
-    for (const v of [a, b, c, a, c, d]) {
-      bin.pos.push(v[0], v[1], v[2]);
-      bin.nor.push(n[0], n[1], n[2]);
-    }
-  }
-  bins.give(kit);
-}
-
-/* ------------------------------------------------------------------ */
 /* Lanterns, flowers and blossom                                       */
 /* ------------------------------------------------------------------ */
 

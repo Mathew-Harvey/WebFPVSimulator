@@ -93,10 +93,7 @@ function person(pose, lite) {
     P.tube(HAIR, [[hx - 0.03, 1.56, 0], [hx - 0.028, 1.68, 0], [hx + 0.004, 1.735, 0]], [0.088, 0.112, 0.085], { round: 14, along: 4 });
     P.tube(HAIR, [[hx + 0.07, 1.7, -0.05], [hx + 0.088, 1.705, 0.045]], [0.036, 0.03], { ...o, along: 2 });
   }
-  /* two dots and a mouth, which is all a face in a crowd is given */
-  for (const z of [-0.036, 0.036]) {
-    P.tube(PHONE, [[hx + 0.092, 1.628, z], [hx + 0.1, 1.628, z]], 0.0125, { round: 6, along: 1 });
-  }
+  /* the eyes, the brows and a shut mouth are the shader's (FACE, below) */
   if (pose.shout) {
     P.tube(0x8a2c34, [[hx + 0.088, 1.572, 0], [hx + 0.096, 1.572, 0]], 0.022, { round: 8, along: 1 });
   }
@@ -144,6 +141,51 @@ vec3 dhPick( vec3 c, vec3 own, float h ) {
 `;
 
 /*
+ * THE FACE AND THE CLOTHES, a pixel at a time, off where the pixel is on the
+ * person: two eyes with a light in them, brows, a mouth, a flush on the
+ * cheek; a stripe, a band, an open jacket or a number on the shirt, the
+ * hem and the collar turned, folds in the trousers, a shine on the hair. It
+ * is no triangle, and it is why a hundred people are not one mannequin.
+ */
+const LOOK = `
+  if ( vDhWho > 0.5 && vDhWho < 1.5 ) {
+    /* the shirt */
+    float k = fract( vDhOwn * 17.0 );
+    vec3 c = diffuseColor.rgb;
+    vec3 two = dot( c, vec3( 0.33 ) ) > 0.42 ? c * vec3( 0.22, 0.26, 0.42 ) : mix( c, vec3( 1.0, 0.95, 0.84 ), 0.82 );
+    float front = step( 0.0, vDhL.x );
+    float body = 1.0 - smoothstep( 0.168, 0.176, abs( vDhL.z ) );
+    if ( k < 0.2 ) c = mix( c, two, dhAt( fract( vDhL.y * 8.5 ) - 0.55 ) );
+    else if ( k < 0.36 ) c = mix( c, two, dhAt( vDhL.y - 1.13 ) * dhAt( 1.24 - vDhL.y ) );
+    else if ( k < 0.54 ) c = mix( c, vec3( 0.86, 0.82, 0.74 ), front * dhAt( 0.05 - abs( vDhL.z ) ) * body );
+    else if ( k < 0.68 ) c = mix( two, c, body );
+    else if ( k < 0.82 ) c = mix( c, two, dhAt( 0.062 - length( vec2( vDhL.z, vDhL.y - 1.2 ) ) ) - dhAt( 0.034 - length( vec2( vDhL.z, vDhL.y - 1.2 ) ) ) * front );
+    c *= 1.0 - 0.28 * body * ( 1.0 - dhAt( vDhL.y - 0.815 ) ) - 0.25 * dhAt( vDhL.y - 1.39 ) * body;
+    diffuseColor.rgb = c;
+  } else if ( vDhWho > 1.5 && vDhWho < 2.5 && vDhL.y > 1.5 ) {
+    /* the face */
+    vec2 p = vec2( abs( vDhL.z ), vDhL.y );
+    float front = step( 0.045, vDhL.x - vDhHx );
+    vec3 c = diffuseColor.rgb;
+    c = mix( c, c * vec3( 1.12, 0.62, 0.52 ), 0.55 * front * dhAt( 0.016 - length( ( p - vec2( 0.056, 1.592 ) ) * vec2( 1.0, 1.4 ) ) ) );
+    c = mix( c, vec3( 0.95, 0.92, 0.88 ), front * dhAt( 0.0168 - length( ( p - vec2( 0.035, 1.627 ) ) * vec2( 1.0, 0.82 ) ) ) );
+    float eye = dhAt( 0.0105 - length( ( p - vec2( 0.033, 1.626 ) ) * vec2( 1.0, 0.72 ) ) );
+    float spark = dhAt( 0.0046 - length( vec2( vDhL.z - sign( vDhL.z ) * 0.034 - 0.004, vDhL.y - 1.6325 ) ) );
+    float brow = dhAt( 0.0042 - abs( p.y - 1.659 + ( p.x - 0.034 ) * ( p.x - 0.034 ) * 9.0 ) ) * dhAt( 0.019 - abs( p.x - 0.036 ) );
+    float smile = dhAt( 0.0034 - abs( p.y - 1.568 - p.x * p.x * 14.0 ) ) * dhAt( 0.03 - p.x );
+    c = mix( c, vec3( 0.03, 0.02, 0.03 ), front * max( eye, max( brow * 0.85, smile * 0.8 ) ) );
+    c = mix( c, vec3( 1.0 ), front * spark );
+    diffuseColor.rgb = c;
+  } else if ( vDhWho > 2.5 && vDhWho < 3.5 ) {
+    /* trousers: a fold behind the knee and a turned hem */
+    diffuseColor.rgb *= 1.0 - 0.3 * dhAt( 0.006 - abs( vDhL.y - 0.45 - vDhL.x * 0.5 ) ) - 0.25 * dhAt( 0.13 - vDhL.y );
+  } else if ( vDhWho > 3.5 ) {
+    /* hair, or a cap: the light round the crown */
+    diffuseColor.rgb += ( diffuseColor.rgb * 0.7 + 0.035 ) * dhAt( 0.008 - abs( vDhL.y - 1.692 - 0.012 * sin( vDhL.z * 60.0 ) ) );
+  }
+`;
+
+/*
  * `people` is [{ x, y, z, cheer }], `course` the line they watch. Returns
  * { group, frame(eye, riders, now), stats(), dispose() }: `riders` a list of
  * { on, x, z } the crowd warms to.
@@ -163,14 +205,33 @@ export function buildCrowd(people, course, low = false) {
       user.call(this, shader, renderer);
     }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>${DECL}`)
+      .replace('#include <common>', `#include <common>${DECL}
+varying vec3 vDhL;
+flat varying float vDhWho;
+flat varying float vDhOwn;
+flat varying float vDhHx;`)
       .replace('#include <color_vertex>', `
+        vDhL = position;
+        vDhOwn = 0.0;
+        vDhHx = 0.015;
+        vDhWho = color.r > 0.98 && color.g > 0.98 ? 1.0 : ( color.r > 0.98 && color.g < 0.02 ? 2.0 : ( color.b > 0.98 && color.r < 0.02 ? 3.0 : ( color.g > 0.98 && color.r < 0.02 ? 4.0 : 0.0 ) ) );
+        #ifdef USE_INSTANCING
+          vDhOwn = fract( instanceMatrix[ 3 ].x * 3.17 + instanceMatrix[ 3 ].z * 5.71 );
+        #endif
         vColor = vec3( 1.0 );
         #ifdef USE_INSTANCING_COLOR
           vColor = dhPick( color, instanceColor, fract( instanceMatrix[ 3 ].x * 3.17 + instanceMatrix[ 3 ].z * 5.71 ) );
         #else
           vColor = color;
         #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vDhL;
+flat varying float vDhWho;
+flat varying float vDhOwn;
+flat varying float vDhHx;
+float dhAt( float v ) { float w = max( fwidth( v ), 1e-4 ) * 0.7; return smoothstep( -w, w, v ); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${LOOK}`);
   };
   mat.customProgramCacheKey = () => 'dhCrowd';
 

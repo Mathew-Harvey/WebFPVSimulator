@@ -12424,6 +12424,7 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame = new Ride(at.downhill, ui.root, {
         audio,
         scene: at.scene,
+        wear: at.wearLight,
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),

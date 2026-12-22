@@ -93,6 +93,8 @@ function windowAt(B, f, u, y, st, o = {}) {
   const lit = F.chance(0.14);
   B.panes.push({
     m: lit ? 'dhWindowLit' : 'dhWindow', f, u0: u - w, y0: y, u1: u + w, y1: y + h, d: 0.05,
+    /* with no frame built, the pane draws its own (./windows.js) */
+    bare: o.near ? null : { trim: st.trim, shutter: st.kind === 'shutter' ? st.shutter : null },
   });
   if (!o.near) {
     return;

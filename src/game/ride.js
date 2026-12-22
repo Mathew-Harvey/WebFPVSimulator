@@ -187,6 +187,9 @@ export class Ride {
     this.bars = new RideBars();
     if (env.scene) {
       env.scene.add(this.bars.group);
+      if (env.wear) {
+        env.wear(this.bars.group, 0.7, 0.55);
+      }
     }
     this.sound = env.audio ? new RideSound(env.audio) : null;
     this.hud = root ? this.mountHud(root) : null;

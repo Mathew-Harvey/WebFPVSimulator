@@ -624,6 +624,12 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
     alone(on) {
       alone = on;
     },
+    /* the pilot's figure, in another of the kits */
+    wear(i) {
+      all[SELF].kit = i;
+      all[SELF].mesh.geometry = kitOf(i);
+      all[SELF].mesh.updateMorphTargets();
+    },
     stats() {
       let tris = 0;
       for (const g of [...geos, skiGeo]) {

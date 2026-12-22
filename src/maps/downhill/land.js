@@ -225,17 +225,35 @@ const HILL = {
     c *= 1.0 - 0.38 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
     bool up = st > 0.78;
     c = dhMark( c, uv, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
-  /* Ryujin Point (../surf/): turf on top, dark rock where it is steep, wet
-   * at the sea's edge, and sand. vDhAt is how steep, and how high. */
+  /* Ryujin Point (../surf/): turf on top, woods on the hills, dark rock where
+   * it is steep, wet at the sea's edge, and sand. It is a view and not a
+   * trail, so what is drawn on it is as big as what it is on: small patches
+   * showed from the water as a net over the hills. vDhAt is how steep, and
+   * how high. */
   surf: (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.4 + ( n2.g - 0.5 ) * 0.2;
     float up1 = vDhAt.y + ( n1.g - 0.5 ) * 3.0 + ( n2.r - 0.5 ) * 0.8;
     float turf = dhE( up1 - 4.4, 0.06 );
-    vec3 sand = dhTones( mix( ${col(0xf0d9a6)}, ${col(0xe2c48c)}, dhE( n1.r - 0.5, 0.03 ) ), n2.g * 0.7 + n1.g * 0.3 );
+    float hand = 1.0 - smoothstep( 40.0, 170.0, distance( vDhP, cameraPosition ) );
+    float fine = mix( 0.5, n2.g, hand );
+    float tuft = mix( 0.62, n2.g + 0.25 * n2.r, 0.45 + 0.55 * hand );
+    vec3 sand = dhTones( mix( ${col(0xf0d9a6)}, ${col(0xe2c48c)}, dhE( n1.r - 0.5, 0.03 ) ), fine * 0.7 + n1.g * 0.3 );
     sand *= mix( vec3( 0.62, 0.66, 0.72 ), vec3( 1.0 ), dhE( vDhAt.y - 0.55 - n1.g * 0.5, 0.03 ) );
-    vec3 green = dhTones( mix( ${col(0x5f9a48)}, ${col(0x9cb554)}, dhE( n1.g - 0.5, 0.03 ) ), n2.g * 0.6 + n1.r * 0.4 );
+    /* the grass: three greens in long drifts, deeper as it steepens */
+    float drift = n1.g * 0.62 + n1.r * 0.2 + fine * 0.18 - 0.28 * clamp( vDhAt.x, 0.0, 1.0 );
+    vec3 green = mix( ${col(0x5a9448)}, ${col(0x76a64c)}, dhE( drift - 0.34, 0.02 ) );
+    green = mix( green, ${col(0x9db657)}, dhE( drift - 0.55, 0.02 ) );
+    /* the woods: a dark mass with a scalloped edge, crowns lit from the sea */
+    float crowns = abs( n2.r - 0.5 ) * 2.0;
+    float wood = n1.r + 0.012 * ( vDhAt.y - 34.0 ) - 0.52 - 0.16 * crowns;
+    wood = min( wood, ( vDhAt.y - 17.0 ) * 0.05 );
+    float trees = dhE( wood, 0.008 );
+    vec3 leaf = mix( ${col(0x234f49)}, ${col(0x33705a)}, dhE( tuft + 0.5 * ( n1.g - 0.5 ) - 0.58, 0.03 ) );
+    leaf = mix( leaf, ${col(0x5d9a62)}, dhE( tuft + 0.6 * ( n1.g - 0.5 ) - 0.8, 0.03 ) );
+    green *= 1.0 - 0.3 * ( 1.0 - trees ) * smoothstep( -0.05, 0.0, wood );
+    green = mix( green, leaf, trees );
     c = mix( sand, green, turf );
-    float scree = dhE( st - 0.7, 0.015 );
+    float scree = dhE( st - 0.7, 0.015 ) * ( 1.0 - trees );
     float wall = dhE( st - 1.05, 0.02 );
     vec3 rock = mix( dhTones( ${col(0x8d8478)}, n2.g ), dhTones( ${col(0x776f72)}, n1.g * 0.5 + n2.r * 0.5 ), wall );
     /* wet and weedy where the sea gets to it */
@@ -243,8 +261,8 @@ const HILL = {
     rock *= mix( vec3( 1.0 ), vec3( 0.44, 0.5, 0.56 ), wet );
     c = mix( c, rock, scree );
     c *= 1.0 - 0.36 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.7 ) );
-    bool up = st > 0.7;
-    c = dhMark( c, uv, up ? ${I.rock.at} : ( up1 > 4.4 ? ${I.grass.at} : ${I.dirt.at} ), up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ( up1 > 4.4 ? ${I.grass.ink} : 0.12 ), up ? ${I.rock.far} : 0.0 );`,
+    bool up = st > 0.7 && trees < 0.5;
+    c = dhMark( c, uv, up ? ${I.rock.at} : ( up1 > 4.4 ? ${I.grass.at} : ${I.dirt.at} ), up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ( up1 > 4.4 ? ${I.grass.ink} * ( 1.0 - trees ) * hand : 0.12 * hand ), up ? ${I.rock.far} : 0.0 );`,
   dhsteps: (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.3 + ( n2.g - 0.5 ) * 0.12;
     float bank = dhE( st - 0.42, 0.012 );
@@ -382,8 +400,11 @@ export function landPaint({
     /* read with the GPU's own slopes: they are wrong only on the line where
      * the drawing turns a corner, and bringing our own cost a third of the
      * whole frame */
-    vec4 n2 = texture( uDhLand, uv / 6.3 );
-    vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};
+    ${id === 'surf' ? `/* bent as it goes, so no tile lies the way the last one did */
+    vec2 far = vDhP.xz + 13.0 * sin( vDhP.zx / 37.0 ) + 5.0 * sin( vDhP.zx / 13.0 + 1.0 );
+    vec4 n1 = texture( uDhLand, far / ${low ? '97.0' : '118.0'} );
+    vec4 n2 = ${low ? 'n1.grba' : 'texture( uDhLand, uv / 17.0 )'};` : `vec4 n2 = texture( uDhLand, uv / 6.3 );
+    vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};`}
     vec3 c;
     ${body(I, low)}
     diffuseColor.rgb = c;

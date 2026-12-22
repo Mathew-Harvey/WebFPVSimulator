@@ -29,8 +29,12 @@
  *
  * THE STICKS: steer -1 to 1 (left to right as the surfer sees it), drive
  * (weight forward: quicker), stall (weight back: slower), and pop, held to
- * crouch and let go to spring. In the air pop is a hand on the board: hold it
- * for as long as you dare and let go before the water.
+ * crouch and let go to spring. What a spring does is up to where it is let
+ * go: low on the face the legs push the board along it, which is a pump, and
+ * high on it they throw it off the top. Weight back in a turn off the top
+ * lets the fins go and the tail comes round. In the air pop is a hand on the
+ * board, held for as long as you dare and let go before the water, and
+ * weight back throws the board over: a flip.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -60,10 +64,14 @@ const G = 9.81;
 const DRAG = 0.0105;
 const DRAG_SLOW = 0.1;
 const DRIVE = 0.3;
-const STALL = 0.02;
+const STALL = 0.026;
 const STALL_SLOW = 0.3;
 const RAIL = 34;
 const RAIL_K = 9;
+/* How much of what a turn takes sideways it gives back along the board: the
+ * water a set rail throws goes out past the tail. Without it a bottom turn
+ * came out at half the speed it went in at, and the wave went by. */
+const CARVE = 0.6;
 /* The most a board is turned, rad/s, and how much of the rail a turn may
  * ask for. */
 const TURN = 2.9;
@@ -79,8 +87,19 @@ const LAND_HELPED = 18.5;
 /* Letting go of a crouch: the spring, m/s, and how long one takes to load. */
 const POP = 3.4;
 const LOAD_S = 0.28;
-/* The spin in the air by the rail, rad/s. */
+/* A pump: legs that push down as the hill turns up put speed into the board,
+ * m/s for a whole crouch let go at the right moment, and none past the speed
+ * a hull can plane at. How low on the face it still is one. */
+const PUMP = 3.6;
+const PUMP_FAST = 25;
+const PUMP_LOW = 0.46;
+/* The fins let go: how much of the rail is left, and how much faster the
+ * board comes round on it. */
+const SLIDE_GRIP = 0.3;
+const SLIDE_TURN = 1.55;
+/* The spin in the air by the rail, and over by the back foot, rad/s. */
 const SPIN = 5.6;
+const FLIP = 6.6;
 /* The fastest a lip throws anybody up, m/s. */
 const AIR_UP = 8.4;
 /* Where the rope has the surfer: which column of the wave, and how long
@@ -105,6 +124,7 @@ export const WHY = {
   side: 'Landed sideways',
   curtain: 'Through the curtain',
   grab: 'Still holding the board',
+  over: 'Landed upside down',
 };
 
 /*
@@ -177,6 +197,12 @@ export class SurfModel {
     this.quit = 0;
     this.legs = 0;
     this.flip = 0;
+    this.over = 0;
+    this.overs = 0;
+    this.slide = 0;
+    this.slid = 0;
+    this.pumped = 0;
+    this.neat = false;
     this.grab = '';
     this.gripS = 0;
     this.gripped = false;
@@ -329,6 +355,11 @@ export class SurfModel {
       /* the back foot lets up before the board is too slow to stay on the
        * wall, and the front one leans in when the barrel is shutting */
       this.brake *= clamp((this.ride - 1.2) * 2, 0, 1) * clamp((this.rel - 9) / 2.5, 0, 1) * clamp((0.9 - this.high) / 0.2, 0, 1);
+      /* out ahead of it, the weight comes back a little by itself: the wave is
+       * worth surfing where it is breaking */
+      if (this.gas < 0.3) {
+        this.brake = Math.max(this.brake, 0.8 * clamp((-0.9 - this.ph) * 0.6, 0, 1) * clamp((this.rel - 11) / 3, 0, 1) * clamp((this.ride - 3) / 3, 0, 1));
+      }
       this.gas = Math.max(this.gas, 0.8 * clamp((this.ph - 1.05) / 0.7, 0, 1));
       /* and the last of the wave is left in front of it: past there it shuts
        * all at once, on whoever is still waiting for one more barrel */
@@ -350,7 +381,7 @@ export class SurfModel {
       this.loaded = false;
       this.load = 0;
     }
-    const low = Math.max(this.load, this.tube > 0 ? 0.85 : 0, st.drive * 0.35, this.grab && !riding ? 0.95 : 0);
+    const low = Math.max(this.load, this.tube > 0 ? 0.85 : 0, st.drive * 0.35, !riding && (this.grab || this.over % 6.28 > 0.05) ? 0.95 : 0);
     this.crouch += (low - this.crouch) * (1 - Math.exp(-8 * dt));
 
     if (riding) {
@@ -423,18 +454,38 @@ export class SurfModel {
     const al = along < 0 ? -along : along;
     /* turning, as tight as the speed lets the rail hold */
     const fast = Math.max(4, al);
-    const yaw = this.lean * Math.min(TURN, TURN_G / fast) * clamp(al / 5, 0.25, 1);
+    /* the back foot down in a turn off the top: the fins let go, the tail
+     * comes round and the board slides until it bites again */
+    const loose = this.quit > 0.5 && this.lean < -0.35 && this.high > 0.5 && this.tube === 0 && al > 7 && this.slid < 0.75 ? 1 : 0;
+    this.slide += (loose - this.slide) * (1 - Math.exp(-(loose ? 12 : 7) * dt));
+    this.slid = this.slide > 0.5 ? this.slid + dt : this.slid;
+    const yaw = this.lean * Math.min(TURN, TURN_G / fast) * clamp(al / 5, 0.25, 1) * (1 + (SLIDE_TURN - 1) * this.slide);
     this.yaw = yaw;
     this.yawBy(yaw * dt);
     const drive = this.gas;
-    const stall = this.brake;
+    const stall = this.brake * (1 - 0.8 * this.slide) * (this.mode === 'assist' && this.quit > 0.5 ? 1.6 : 1);
     const kd = DRAG * (1 - DRIVE * drive) + STALL * stall + S.foam * 0.006;
     const hold = along * (kd * al + DRAG_SLOW + STALL_SLOW * stall);
-    const rail = clamp(across * RAIL_K, -RAIL, RAIL);
-    this.vx += (-fx * hold - bx * rail) * dt;
-    this.vy += (-fy * hold - by * rail - G) * dt;
-    this.vz += (-fz * hold - bz * rail) * dt;
-    if (spring > 0) {
+    const bite = 1 + (SLIDE_GRIP - 1) * this.slide;
+    const rail = clamp(across * RAIL_K * bite, -RAIL * bite, RAIL * bite);
+    const give = al > 6 ? (CARVE * (1 - this.slide) * (1 - this.quit) * rail * across) / al : 0;
+    const push = give - hold;
+    this.vx += (fx * push - bx * rail) * dt;
+    this.vy += (fy * push - by * rail - G) * dt;
+    this.vz += (fz * push - bz * rail) * dt;
+    if (spring > 0 && this.high < PUMP_LOW && S.ph < 1.2) {
+      /* along the nose, and most of all while the board is being turned up
+       * or down the hill, when there is something to push against */
+      const load = (spring / POP - 0.45) / 0.55;
+      const set = 0.4 + 0.6 * clamp(Math.abs(this.lean) * 1.3 + Math.abs(this.climb) * 0.05, 0, 1);
+      const more = PUMP * load * set * clamp((PUMP_FAST - al) / 6, 0, 1);
+      this.vx += fx * more;
+      this.vy += fy * more;
+      this.vz += fz * more;
+      this.pumped = more;
+      this.event = 'pump';
+      spring = 0;
+    } else if (spring > 0) {
       this.vx += nx * spring * 0.4;
       this.vy += ny * spring + (ny < 0.5 ? spring * 0.5 : 0);
       this.event = 'pop';
@@ -458,6 +509,9 @@ export class SurfModel {
       const k = this.climb * (1 - Math.exp(-4.5 * legs * dt));
       this.vx -= S.tx * k;
       this.vy -= S.ty * k;
+      /* and what they take off the climb goes down the line. Thrown away, it
+       * left the board dead under anybody who held the rail over hard */
+      this.vz = Math.sqrt(this.vz * this.vz + 0.5 * (1 - this.quit) * k * (2 * this.climb - k)) * (this.vz < -2 ? -1 : 1);
     }
     if (legs > 0.3 && off < 0.9 && this.u < C_TIP - 2) {
       /* stays down */
@@ -493,6 +547,8 @@ export class SurfModel {
     this.state = 'air';
     this.airMs = 0;
     this.spun = 0;
+    this.over = 0;
+    this.slide = 0;
     this.grab = '';
     this.gripS = 0;
     this.gripped = false;
@@ -524,8 +580,9 @@ export class SurfModel {
     this.airTop = Math.max(this.airTop, this.y);
     const w = this.lean * SPIN * dt;
     this.spun += w;
+    const tip = this.flipping(dt);
     /* the deck comes back level under the feet */
-    const k = 1 - Math.exp(-3.2 * dt);
+    const k = tip ? 0 : 1 - Math.exp(-3.2 * dt);
     this.nx += (0.25 - this.nx) * k;
     this.ny += (1 - this.ny) * k;
     this.nz += (0 - this.nz) * k;
@@ -536,7 +593,7 @@ export class SurfModel {
     this.yawBy(w);
     /* a body in the air comes round to the way it is falling, over the water
      * it is going to land on, unless it is being thrown round */
-    const still = 1 - Math.min(1, Math.abs(this.lean) * 2.5);
+    const still = tip ? 0 : 1 - Math.min(1, Math.abs(this.lean) * 2.5);
     if (still > 0) {
       const S = this.S;
       const ax = this.vx - B.speed - S.q * S.tx;
@@ -559,8 +616,53 @@ export class SurfModel {
     this.land(t + dt);
   }
 
+  /* How long there is before the water, near enough, s: as if it came up to
+   * where the board left it, so if anything too soon. */
+  airLeft() {
+    const v = this.vy;
+    return (v + Math.sqrt(Math.max(0, v * v + 2 * G * Math.max(0.2, this.y - this.S.y)))) / G;
+  }
+
+  /*
+   * OVER THE BACK FOOT. Nose up and on round, for as long as the weight is
+   * back and no hand is on the board. Assisted only begins one there is the
+   * height for and sees it through; in Manual it stops where it is left.
+   */
+  flipping(dt) {
+    const mine = this.quit > 0.5 && !this.gripped && this.airMs > 90;
+    const easy = this.mode === 'assist';
+    const on = this.over % (2 * Math.PI);
+    let go = mine;
+    if (easy) {
+      go = on > 0.05 || (mine && this.airLeft() > (2 * Math.PI) / FLIP - 0.05);
+    }
+    if (!go) {
+      return on > 0.05 && on < 2 * Math.PI - 0.05;
+    }
+    let a = FLIP * dt;
+    if (easy && !mine && on + a >= 2 * Math.PI) {
+      a = 2 * Math.PI - on + 1e-6;
+    }
+    this.over += a;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const {
+      fx, fy, fz, nx, ny, nz,
+    } = this;
+    this.fx = fx * c + nx * s;
+    this.fy = fy * c + ny * s;
+    this.fz = fz * c + nz * s;
+    this.nx = nx * c - fx * s;
+    this.ny = ny * c - fy * s;
+    this.nz = nz * c - fz * s;
+    return true;
+  }
+
   land(t) {
     const B = this.brk;
+    const over = this.over % (2 * Math.PI);
+    const wrong = Math.min(over, 2 * Math.PI - over);
+    this.overs = Math.floor((this.over + 0.9) / (2 * Math.PI));
     let best = 1e9;
     let at = this.u;
     for (let i = 2; i < COLS - 2; i += 1) {
@@ -599,7 +701,11 @@ export class SurfModel {
       return;
     }
     const easy = this.mode === 'assist';
-    if (this.gripped && this.airMs > 260 && !easy) {
+    if (wrong > (easy ? 1.5 : 0.9)) {
+      this.wipe('over');
+      return;
+    }
+    if (this.gripped && this.airMs > 420 && !easy) {
       this.wipe('grab');
       return;
     }
@@ -628,10 +734,16 @@ export class SurfModel {
     if (this.airMs > 480 && this.u < C_TIP) {
       const turns = Math.round(Math.abs(this.spun) / Math.PI);
       const s = this.airMs / 1000;
-      const name = turns >= 2 ? `Air ${turns * 180}` : (turns === 1 ? 'Air reverse' : 'Air');
+      const spin = turns >= 2 ? `Air ${turns * 180}` : (turns === 1 ? 'Air reverse' : 'Air');
+      const flips = this.overs;
+      const name = flips ? `${flips > 1 ? 'Double backflip' : 'Backflip'}${turns >= 2 ? ` ${turns * 180}` : ''}` : spin;
+      /* set down along the way it is going, on the slope, and not dropped */
+      this.neat = this.hit < 7 && Math.abs(go) > 0.93 && wrong < 0.35;
       const held = this.gripS > 0.18 ? this.gripS : 0;
-      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, 0.4 + 0.8 * Math.min(1.8, s) + 0.15 * Math.max(0, up) + 0.65 * turns + (held ? 0.3 + 0.5 * Math.min(1.4, held) : 0));
-      Object.assign(this.tricks[this.tricks.length - 1], { spins: turns, held, grab: held ? this.grab : '' });
+      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, 0.4 + 0.8 * Math.min(1.8, s) + 0.15 * Math.max(0, up) + 0.65 * turns + 0.95 * flips + (held ? 0.3 + 0.5 * Math.min(1.4, held) : 0) + (this.neat ? 0.35 : 0));
+      Object.assign(this.tricks[this.tricks.length - 1], {
+        spins: turns, held, grab: held ? this.grab : '', flips, neat: this.neat,
+      });
     }
     this.turn.yaw = 0;
     this.turn.peak = 0;
@@ -857,10 +969,10 @@ export class SurfModel {
         if (way < 0) {
           const crit = clamp((this.high - 0.35) / 0.55, 0, 1);
           const pts = (0.25 + 1.15 * crit) * (0.35 + 0.65 * near) * (0.35 + 0.65 * hard) * Math.min(1.5, 0.55 + round * 0.32);
-          const name = this.fz < -0.15 ? 'Cutback' : (crit > 0.72 && near > 0.5 ? 'Off the lip' : (hard > 0.55 ? 'Carve' : 'Top turn'));
+          const name = this.slid > 0.18 ? 'Tail slide' : this.fz < -0.15 ? 'Cutback' : (crit > 0.72 && near > 0.5 ? 'Off the lip' : (hard > 0.55 ? 'Carve' : 'Top turn'));
           if (pts > 0.12) {
             /* turned by the knees and not by the rider: half the turn */
-            this.score('turn', name, this.legs > 0.6 && this.want > 0.3 ? pts * 0.45 : pts);
+            this.score('turn', name, (this.legs > 0.6 && this.want > 0.3 ? pts * 0.45 : pts) * (this.slid > 0.18 ? 1.25 : 1));
             this.event = this.event || 'carve';
           }
         } else if (hard > 0.35 && this.high < 0.4) {
@@ -868,6 +980,7 @@ export class SurfModel {
         }
       }
       Q.was = way;
+      this.slid = 0;
       Q.yaw = 0;
       Q.peak = 0;
     }

@@ -1,0 +1,142 @@
+/*
+ * surflesson.js: how to surf, taught by doing it. One move at a time, the key
+ * for it with a ring round it, and the ring fills only as the move is really
+ * made; nothing here is passed by reading. Which move comes next is up to the
+ * wave: the barrel is asked for when there is one coming, the jump when there
+ * is a lip to go off. A move once made is never asked for again.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const clamp = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
+
+/* `key` is what does it: go, back, left, right or crouch, which the page
+ * writes as the pilot's own keys, stick or buttons. `then` is a second one. */
+export const MOVES = [
+  { id: 'rope', key: 'go', says: 'Let go of the rope' },
+  { id: 'down', key: 'left', says: 'Drop down the face' },
+  { id: 'up', key: 'right', says: 'Turn hard, back up to the lip' },
+  { id: 'turn', key: 'left', says: 'Throw it round at the top' },
+  { id: 'pump', key: 'crouch', says: 'Hold it down the face, let go at the bottom: a pump' },
+  { id: 'tube', key: 'back', says: 'Slow down, and let the barrel cover you' },
+  { id: 'air', key: 'crouch', then: 'right', says: 'Hold it on the way up, let go at the lip' },
+  { id: 'flip', key: 'back', says: 'In the air: lean back and flip it' },
+];
+const FIRST = ['rope', 'down', 'up', 'turn'];
+/* How long a move stays up, ticked, before the next. */
+const SHOWN = 1.1;
+
+export class SurfLesson {
+  constructor(done = []) {
+    this.done = new Set((Array.isArray(done) ? done : []).filter((id) => MOVES.some((m) => m.id === id)));
+    this.now = null;
+    this.ring = 0;
+    this.tick = 0;
+  }
+
+  get over() {
+    return this.done.size >= MOVES.length && this.tick <= 0;
+  }
+
+  skip() {
+    for (const m of MOVES) {
+      this.done.add(m.id);
+    }
+    this.now = null;
+    this.tick = 0;
+  }
+
+  /* What to ask for, where the surfer is now. */
+  next(m, pit) {
+    const left = (id) => !this.done.has(id);
+    if (m.state === 'tow') {
+      return left('rope') ? 'rope' : null;
+    }
+    if (m.state === 'air') {
+      return left('air') ? 'air' : (left('flip') ? 'flip' : null);
+    }
+    if (m.state !== 'ride') {
+      return null;
+    }
+    const first = FIRST.find((id) => id !== 'rope' && left(id));
+    if (first) {
+      return first;
+    }
+    if (left('tube') && (m.tube > 0 || (pit > 0.6 && m.ph > -3.5))) {
+      return 'tube';
+    }
+    return ['pump', 'air', 'flip', 'tube'].find((id) => left(id) && (id !== 'tube' || pit > 0.6)) || null;
+  }
+
+  /*
+   * Once a frame, `dt` in seconds. `did` is what happened in it: the names of
+   * the moves the model says were made. True when something was learnt.
+   */
+  look(dt, m, pit, did) {
+    let learnt = false;
+    for (const id of did) {
+      if (!this.done.has(id)) {
+        this.done.add(id);
+        learnt = true;
+        if (id === this.now) {
+          this.tick = SHOWN;
+          this.ring = 1;
+        }
+      }
+    }
+    if (this.tick > 0) {
+      this.tick -= dt;
+      if (this.tick > 0) {
+        return learnt;
+      }
+    }
+    const id = this.next(m, pit);
+    if (id !== this.now) {
+      this.now = id;
+      this.ring = 0;
+    }
+    if (!id) {
+      return learnt;
+    }
+    /* how much of it is done */
+    let r = 0;
+    if (id === 'rope') {
+      r = clamp((m.ph + 5.4) / 3.4) * 0.5;
+    } else if (id === 'down') {
+      r = clamp((0.62 - m.high) / 0.34);
+    } else if (id === 'up') {
+      r = clamp((m.high - 0.12) / 0.5);
+    } else if (id === 'turn') {
+      r = m.climb < 2 && m.high > 0.4 ? clamp(Math.abs(m.turn.yaw) / 1.1) * 0.8 : 0;
+    } else if (id === 'pump') {
+      r = m.high < 0.55 ? 0.85 * m.load : 0;
+    } else if (id === 'tube') {
+      r = m.tube > 0 ? 0.6 + 0.4 * clamp(m.tube) : 0.6 * clamp((m.ph + 3.2) / 3.6);
+    } else if (id === 'air') {
+      r = m.state === 'air' ? 0.8 : 0.7 * m.load;
+    } else if (id === 'flip') {
+      r = 0.9 * clamp(m.over / 6.28);
+    }
+    this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
+    if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9)) {
+      this.done.add(id);
+      this.tick = SHOWN;
+      this.ring = 1;
+      return true;
+    }
+    return learnt;
+  }
+}

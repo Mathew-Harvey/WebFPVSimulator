@@ -114,6 +114,9 @@ export class SurfSound extends RideSound {
       this.shot(900, 0.5, 0.2 + 0.2 * hard, 240);
     } else if (kind === 'pop') {
       this.shot(700, 1.2, 0.35, 70);
+    } else if (kind === 'pump') {
+      this.shot(620, 0.5, 0.35, 260);
+      this.shot(2100, 0.4, 0.22, 300, 'highpass');
     } else if (kind === 'wipe') {
       this.thud(58, 1, 620);
       this.shot(520, 0.3, 1, 1300, 'lowpass');

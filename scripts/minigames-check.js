@@ -1423,8 +1423,14 @@ async function sceneDriveTouch() {
  */
 async function sceneSurf() {
   console.log('surf: from the card to the end of a heat');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html', seed: [PAD_SEED] });
   const { ev, until } = asks(page);
+  const hit = async (i) => {
+    const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
+    await set(false);
+    await set(true);
+    await set(false);
+  };
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
   const key = (type, code) => page.cdp.send('Input.dispatchKeyEvent', {
@@ -1444,6 +1450,21 @@ async function sceneSurf() {
       return;
     }
     check('the loading screen is gone', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 60000));
+    check('the set up page is first, with somebody on those waves behind it', await until(`${R} return Boolean(r.setup) && r.state === 'page' && r.people.self.on;`, 10000));
+    const sheet = await ev("return document.querySelector('.gs.is-setup').textContent;");
+    check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film from a quad', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
+    await hit(12);
+    await hit(12);
+    await hit(12);
+    await hit(15);
+    check('a pad goes up to the colours and turns them', await until(`${R} return r.prefs.kit === 1 && r.people.all[r.people.SELF].kit === 1;`, 5000));
+    await page.tap('KeyW');
+    await page.tap('KeyD');
+    check('keys to the waves: another size, and the sea behind it is that', await until(`${R} return r.at.brk.size.id === 'giant' && r.state === 'page' && r.people.self.on;`, 10000));
+    await page.tap('KeyA');
+    await until(`${R} return r.at.brk.size.id === 'heavy';`, 10000);
+    await page.tap('Enter');
+    check('Enter is away', await until(`${R} return !r.setup && !document.querySelector('.gs.is-setup');`, 5000));
     check('on the rope, on the first wave', await until(`${R} return r.state === 'tow' && r.wave === 0;`, 30000));
     await key('keyDown', 'KeyW');
     check('W lets go of it', await until(`${R} return r.state === 'ride' || r.model.state === 'ride';`, 30000));
@@ -1457,6 +1478,7 @@ async function sceneSurf() {
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
     check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && rows.includes('Waves'), rows);
     check('with nothing of the game lying on them', await ev("return [...document.querySelectorAll('.ride-hud > *')].every((e) => getComputedStyle(e).display === 'none');"));
+    check('and the page can be told what they are set to', JSON.stringify(await ev(`${R} return r.pauseValues();`)) === JSON.stringify({ 'ride-cam': 'Bot quad', 'ride-mode': 'Assisted', 'ride-size': 'Heavy' }));
     await ev("window.__ui.act('resume'); return 1;");
     await row('ride-cam');
     check('Change the camera is their own eyes', await ev(`${R} return r.camMode === 'board';`));
@@ -1473,7 +1495,17 @@ async function sceneSurf() {
     check('then the results are up, over the edit', await until(`${R} return r.state === 'done' && Boolean(r.edit) && !r.hud.panel.hidden;`, 30000));
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the heat on them, and the way to the film', /Watch your film/.test(panel) && /Surf again/.test(panel), panel.slice(0, 200));
-    await ev("[...document.querySelectorAll('.ride-p-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
+    const acts = await ev("return [...document.querySelectorAll('.surf-res .gs-acts button')].map((b) => b.textContent).join();");
+    check('and the buttons every game has, in their order', acts === 'Surf again,Watch your film,Set up,Film from a quad', acts);
+    const lit = () => ev("const b = document.querySelector('.surf-res .is-pick'); return b ? b.textContent : '';");
+    check('a pad is on Surf again first', await lit() === 'Surf again', await lit());
+    await hit(15);
+    check('and one along is the film', await lit() === 'Watch your film', await lit());
+    await page.tap('KeyG');
+    check('G is the set up page, over the film of that heat', await until(`${R} return Boolean(r.setup) && Boolean(r.edit) && r.hud.panel.hidden;`, 5000));
+    await page.tap('Escape');
+    check('Escape is back on the results and not the pause', await until(`${R} return !r.setup && !r.hud.panel.hidden && window.__ui.screen === 'flight';`, 5000));
+    await page.tap('KeyF');
     check('the film is up', await until("return Boolean(document.querySelector('.fs'));", 5000));
     const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film') };");
     check('with no file and no link to one on the web', !saves.video && !saves.link && !saves.save, JSON.stringify(saves));
@@ -1481,8 +1513,22 @@ async function sceneSurf() {
     check('and the end of it says how to keep it', await until("const e = document.querySelector('.fs-steam'); return Boolean(e && e.offsetParent && /Get it on Steam/.test(e.textContent));", 20000));
     await page.tap('Escape');
     check('Escape is back on the results', await until(`${R} return !r.screen && !document.querySelector('.fs') && !r.hud.panel.hidden;`, 5000));
+    await hit(0);
+    check('A on Surf again is the next heat', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden;`, 5000));
+    /* the pad in the water: trigger, stick, the camera and the start again */
+    await ev("const p = window.__pad; p.buttons[7].value = 1; p.buttons[7].pressed = true; p.axes[0] = 0.9; p.timestamp += 1; return 1;");
+    check('the right trigger lets go of the rope, and the left stick steers', await until(`${R} return r.model.state === 'ride' && r.sticks.steer > 0.6 && r.sticks.drive > 0.9 && !r.sticks.pop;`, 30000));
+    check('and the card says it in the pad\'s words', await ev(`${R} return r.hand('go') === 'RT' && r.hand('crouch') === 'A';`));
+    await ev("const p = window.__pad; p.buttons[7].value = 0; p.buttons[7].pressed = false; p.axes[0] = 0; p.timestamp += 1; return 1;");
+    const cam = await ev(`${R} return r.camMode;`);
+    await hit(5);
+    check('the right shoulder is the camera', await until(`${R} return r.camMode !== '${cam}';`, 5000));
+    await hit(5);
+    await ev("const b = window.__pad.buttons[3]; b.pressed = true; b.value = 1; return 1;");
+    check('and Y held is the heat again', await until(`${R} return r.state === 'tow' && r.wave === 0 && r.goAt === 0;`, 8000));
+    await ev("const b = window.__pad.buttons[3]; b.pressed = false; b.value = 0; return 1;");
     await page.tap('KeyR');
-    check('R is a fresh heat', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden;`, 5000));
+    check('R is a fresh heat, with no page before it', await until(`${R} return ['tow', 'sit'].includes(r.state) && r.wave === 0 && r.hud.panel.hidden && !r.setup;`, 5000));
     await row('ride-stop');
     check('Film from a quad is off the board', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     /* what a quad can and cannot do out there */
@@ -1513,8 +1559,16 @@ async function sceneSurfTouch() {
       await ev("window.__ui.onRide('start'); return 1;");
       await until('return Boolean(window.__ride())', 20000);
       await sleep(400);
-      const at = JSON.parse(await ev("const q = (c) => { const e = document.querySelector(c); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: b.width, h: b.height, top: Boolean(t && (e === t || e.contains(t))), on: b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 }; }; return JSON.stringify({ steer: q('.ride-steer'), pedal: q('.ride-t-pedal'), brake: q('.ride-t-brake'), hop: q('.ride-t-hop'), again: q('.ride-t-again') });"));
-      check('steer, speed, stall, pop and restart are on the glass and on top', ['steer', 'pedal', 'brake', 'hop', 'again'].every((k) => at[k] && at[k].on && at[k].top && at[k].w >= 44 && at[k].h >= 36), JSON.stringify(at));
+      const page0 = JSON.parse(await ev("const b = document.querySelector('.gs.is-setup .gs-go').getBoundingClientRect(); const s = document.querySelector('.gs.is-setup'); return JSON.stringify({ x: b.left + b.width / 2, y: b.top + b.height / 2, on: b.top >= 0 && b.bottom <= innerHeight, all: s.scrollHeight <= s.clientHeight + 2 });"));
+      check('the set up page is all there without a scroll', page0.on && page0.all, JSON.stringify(page0));
+      await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: page0.x, y: page0.y }] }, page.sessionId);
+      await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, page.sessionId);
+      check('a tap on Surf is away', await until(`${R} return !r.setup;`, 5000));
+      await sleep(300);
+      const at = JSON.parse(await ev("const q = (c) => { const e = document.querySelector(c); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: b.width, h: b.height, top: Boolean(t && (e === t || e.contains(t))), on: b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 }; }; return JSON.stringify({ steer: q('.ride-steer'), pedal: q('.ride-t-pedal'), brake: q('.ride-t-brake'), hop: q('.ride-t-hop'), again: q('.ride-t-again'), cam: q('.ride-t-cam') });"));
+      check('steer, speed, stall, pop, restart and camera are on the glass and on top', ['steer', 'pedal', 'brake', 'hop', 'again', 'cam'].every((k) => at[k] && at[k].on && at[k].top && at[k].w >= 44 && at[k].h >= 36), JSON.stringify(at));
+      const clash = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent) return null; return e.getBoundingClientRect(); }; const all = ['.surf-learn', '.ride-t-again', '.ride-t-cam', '.surf-meter', '.ride-gauge b', '.ride-t-hop', '.ride-t-brake', '.surf-hud .ride-top', '.touch-pause'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return out;");
+      check('and nothing of it lies on anything else', clash.length === 0, clash.join(', '));
       const touch = (type, points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }, page.sessionId);
       const pedal = { x: at.pedal.x, y: at.pedal.y, id: 1 };
       await touch('touchStart', [pedal]);

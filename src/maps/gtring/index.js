@@ -525,6 +525,25 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   light.bake([props, dressed, woods, earth].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  /* and again for what a game has hung in the world since, with its pictures:
+   * asked for on the grid, so none of it is made in a corner */
+  map.downhill.warm = () => {
+    const send = (t) => {
+      if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
+        shell.renderer.initTexture(t);
+      }
+    };
+    map.scene.traverse((o) => {
+      for (const m of o.material ? [o.material].flat() : []) {
+        send(m.map);
+        send(m.alphaMap);
+        for (const u of Object.values(m.uniforms || {})) {
+          send(u.value);
+        }
+      }
+    });
+    return warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  };
   await walk(map, shell, C, step);
   return map;
 }

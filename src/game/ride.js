@@ -610,7 +610,7 @@ export class Ride {
       return;
     }
     if (this.screen) {
-      if (!this.keyHands && st.brake > 0.7 && this.brakeUp) {
+      if (!this.keyHands && st.brake > 0.7 && this.brakeUp && !this.screen.saving) {
         this.unwatch();
       }
       this.brakeUp = st.brake < 0.2;

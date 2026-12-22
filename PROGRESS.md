@@ -80214,3 +80214,20 @@ For somebody in front of a wheel. A real screen on a desk covers so many degrees
 - Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-22, Ryujin Point: small phones
+
+The surfing's touch page was asked about at 844 by 390 and up, and nowhere
+smaller. The release thread asked at 740 by 360 and 360 by 640 and things lay
+on each other: the lesson on the wave's card and the buttons, the speed on
+Stall, and the heat's marks under the pads between waves. Two sets of rules
+in `index.html`, for a phone on its side up to 800 wide and one stood up to
+520, put one thing under another. Between waves on those the pads that do
+nothing are clear, and still there: a thumb is often on Stall at the fall and
+its letting go has to be heard. Bigger screens match neither rule.
+
+Both sizes are in `surftouch` for good, which now also asks that nothing
+between waves is off the glass. Looked at too at 700 by 320 and 360 by 560,
+for a browser with its bars up. There the barrel's tip touches Pop at 700 by
+320 and the wave's name crosses the meter for its second and a half. The
+results scroll on a phone, as they did.

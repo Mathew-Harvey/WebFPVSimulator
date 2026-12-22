@@ -3122,6 +3122,33 @@
         .ride-medals { gap: 6px 9px; margin: 4px 0 0; font-size: 11px; } .ride-medals i { width: 20px; height: 20px; } .ride-medals b { font-size: 12px; }
       }
       @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-top { top: 74px; } .is-bike .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .is-bike .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
+      /* The surfing on a phone smaller than most, on its side: the lesson has
+       * the top, the wave's card starts under it, and between waves only the
+       * button that does something is seen. The others are clear and not gone:
+       * a thumb is often still on one at the fall, and has to be let go of. */
+      @media (pointer: coarse) and (max-height: 480px) and (max-width: 800px) {
+        .surf-hud .ride-top { left: 12px; top: 90px; }
+        .surf-learn { max-width: calc(100vw - 330px); } .surf-hud .ride-steer i { bottom: 24px; }
+        .surf-hud .ride-tip { max-width: 34vw; } .surf-hud:not(.is-over) .ride-tip { top: 58px; max-width: 29vw; padding: 7px 9px; font-size: 12.5px; line-height: 1.35; }
+        .surf-hud.is-over .ride-top { display: none; } .surf-hud.is-over :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; }
+        .surf-hud.is-over .ride-flash { left: 12px; } .surf-hud.is-over .surf-note { left: 12px; right: calc(34vw + 26px); }
+        .surf-heat { left: calc(50% - 60px); }
+      }
+      /* And stood up: one thing under another, and the thumbs' half kept clear. */
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 520px) {
+        .surf-learn { top: 62px; left: 12px; right: 16px; transform: none; max-width: none; gap: 10px; padding: 6px 10px 6px 7px; }
+        .surf-ring { min-width: 56px; height: 56px; padding: 5px; } .surf-ring b { padding: 0 7px; font-size: 15px; } .surf-learn-says { font-size: 15px; } .surf-skip { margin-left: auto; }
+        .surf-hud .ride-top { left: 12px; top: 164px; padding: 7px 12px 6px 10px; }
+        .surf-hud .ride-tip { top: 164px; left: auto; right: 14px; width: auto; max-width: calc(100vw - 246px); padding: 7px 8px; font-size: 12.5px; line-height: 1.35; }
+        .surf-hud .ride-flash { top: 312px; font-size: 38px; -webkit-text-stroke-width: 8px; }
+        .surf-meter { bottom: 230px; width: 76vw; }
+        .surf-hud .ride-gauge { left: 16px; bottom: 122px; transform: rotate(-3deg); } .surf-hud .ride-gauge b { font-size: 40px; } .surf-hud .ride-gauge span { margin-left: 4px; font-size: 14px; }
+        .surf-hud.is-over .ride-top { display: none; } .surf-hud.is-over :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; }
+        .surf-hud.is-over .ride-tip { top: 62px; left: 12px; max-width: none; font-size: 15px; }
+        .surf-hud.is-over .ride-flash { top: 108px; font-size: 34px; } .surf-hud.is-over .surf-note { top: 168px; left: 12px; right: 16px; max-width: none; transform: none; font-size: 14px; padding: 6px 10px; }
+        .surf-heat { flex-direction: column; gap: 6px; width: calc(100vw - 66px); bottom: 150px; padding: 8px 10px; }
+        .surf-mark { display: flex; align-items: center; gap: 12px; } .surf-mark b { font-size: 40px; } .surf-mark span { margin: 0; } .surf-rows { min-width: 0; width: 100%; }
+      }
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }

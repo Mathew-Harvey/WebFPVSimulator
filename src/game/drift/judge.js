@@ -307,7 +307,7 @@ export class Judge {
           /* the tail's place across the road */
           const sx = -(car.hx * on.hz) + car.hz * on.hx;
           const tail = on.d - sx * hl * 0.8;
-          const deep = clamp(1 - (Math.abs(tail - m.d) - m.wide / 2 - 0.2) / 1.6, 0, 1);
+          const deep = clamp(1 - (Math.abs(tail - m.d) - m.wide / 2 - 0.2) / 2.2, 0, 1);
           this.now[i] += (dt * Math.max(1, car.speed) / m.len) * deep * (a > SLIDE ? 1 : 0.2);
         } else if (this.met[i] === 1) {
           this.close(i, clamp(this.now[i] * 1.15, 0, 1));

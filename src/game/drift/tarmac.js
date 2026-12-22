@@ -79,15 +79,16 @@ function sheet() {
       d[(w(y) * N + w(x + 1)) * 4] = 128 + up * 0.7;
     }
   }
-  /* cracks, wandering */
-  for (let k = 0; k < 3; k += 1) {
-    let x = rnd() * N;
-    let y = rnd() * N;
+  /* a crack, wandering, all of it inside the sheet: the road shows it on one
+   * piece in some, never on two side by side */
+  for (let k = 0; k < 2; k += 1) {
+    let x = N * (0.4 + 0.2 * rnd());
+    let y = N * (0.4 + 0.2 * rnd());
     let a = rnd() * 6.28;
     for (let q = 0; q < 150; q += 1) {
       a += (rnd() - 0.5) * 0.8;
-      x += Math.cos(a);
-      y += Math.sin(a);
+      x = Math.min(N - 4, Math.max(3, x + Math.cos(a)));
+      y = Math.min(N - 4, Math.max(3, y + Math.sin(a)));
       for (const [ox, oy, v] of [[0, 0, 255], [1, 0, 150], [0, 1, 150]]) {
         const i = (w(Math.round(y) + oy) * N + w(Math.round(x) + ox)) * 4 + 3;
         d[i] = Math.max(d[i], v);
@@ -126,6 +127,9 @@ const FRAG = /* glsl */ `
   void main() {
     vec2 at = vRoad.yx;
     vec3 near = texture2D( uMap, at * 0.42 ).rga;
+    /* which pieces of road are cracked */
+    vec2 piece = floor( at * 0.42 );
+    float broke = step( 0.86, fract( sin( dot( piece, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) );
     float patchy = texture2D( uMap, at * vec2( 0.031, 0.027 ) + 0.37 ).g;
     float streak = texture2D( uMap, vec2( at.x * 0.11, at.y * 0.016 ) ).b;
     /* a tyre either side of the line, wider where the cars go sideways */
@@ -136,7 +140,7 @@ const FRAG = /* glsl */ `
     float worn = smoothstep( 0.44, 0.47, patchy ) * 0.075 + smoothstep( 0.6, 0.62, patchy ) * 0.07;
     float edge = smoothstep( uHalf - 0.9, uHalf, abs( at.x ) ) * 0.12;
     float grain = ( near.r - 0.5 ) * 0.62;
-    float dark = clamp( rub + worn + edge + near.b * 0.34 + max( 0.0, -grain ), 0.0, 0.85 );
+    float dark = clamp( rub + worn + edge + near.b * broke * 0.34 + max( 0.0, -grain ), 0.0, 0.85 );
     float light = max( 0.0, grain ) * ( 1.0 - rub );
     float a = dark + light * ( 1.0 - dark );
     gl_FragColor = vec4( mix( uInk, uLight, light / max( a, 0.001 ) ), a );

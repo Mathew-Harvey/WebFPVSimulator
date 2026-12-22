@@ -66,6 +66,11 @@ const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const CARS = Object.keys(DRIFT_CARS);
+/* The maps that ship, which carry no name of their own in their document. */
+const NAMES = {
+  drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf', built: 'Hibari Yard',
+};
+
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
@@ -176,7 +181,7 @@ export class Drive {
     this.root = root;
     this.prefs = prefs();
     const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
-    const C = driftCourse(dh.traffic, { id, name: dh.name });
+    const C = driftCourse(dh.traffic, { id, name: (dh.course && dh.course.name) || NAMES[id] || 'This road' });
     this.C = C;
     this.walls = Walls.of(dh.map.colliders, C);
     room(C, this.walls);
@@ -193,6 +198,9 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 420);
     this.posts = new Posts(C);
     this.group.add(this.fx.group, this.posts.group);
+    if (!this.lite) {
+      this.fx.veil();
+    }
     /* a road nobody can see the stones of is a road at no speed */
     this.tarmac = this.lite ? null : new Tarmac(C, planOf(C, 2));
     if (this.tarmac) {

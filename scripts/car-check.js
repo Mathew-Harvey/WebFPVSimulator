@@ -113,7 +113,7 @@ for (const id of CARS) {
     let least = 9;
     let most = 0;
     let end = 0;
-    for (let n = 0; n < 480 * 7.5; n += 1) {
+    for (let n = 0; n < 480 * 8; n += 1) {
       const t = n * CAR_STEP;
       const to = t < 4 ? eased(car, 1) : 0;
       st += clamp(to - st, -(to === 0 ? 9 : 4.6) * CAR_STEP, (to === 0 ? 9 : 4.6) * CAR_STEP);

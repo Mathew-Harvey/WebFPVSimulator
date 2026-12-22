@@ -80,7 +80,7 @@ export function planOf(C, skill) {
     }
     const big = clamp(c.turn / 1.5, 0.3, 1);
     knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.75 * big });
-    knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.92 * big });
+    knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.95 * Math.max(big, 0.8) });
     knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * 0.75 * big });
   }
   /* two bends the same way with a short straight between are one slide, held
@@ -147,8 +147,8 @@ export function planOf(C, skill) {
  * changes to these, keeping what stayed on the line, at the angle, quickest.
  */
 export const HANDS = {
-  see: 4.954, seeV: 0.118, look: 1.203, early: 0.082, pace: 0.929, angle: 1.029, come: 2.642, hold: -0.005, turn: 1.099, near: 0.425, catch: 0.375,
-  mix: 0.171, again: 0.29, rest: 0.084, gas: 0.989, feed: 0.561, slow: 0.132, lift: 1.868, late: 7.038, throw: 0.142, fast: 4.17, stop: 0.151, run: 0.802,
+  see: 5.038, seeV: 0.149, look: 1.104, early: 0.053, pace: 0.929, angle: 1.224, come: 2.448, hold: 0.002, turn: 0.855, near: 0.451, catch: 0.3,
+  mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
 };
 
 export class DriftBot {
@@ -209,7 +209,7 @@ export class DriftBot {
       const room = gap - car.spec.length - S.gap;
       const lv = Math.sqrt(lead.vx * lead.vx + lead.vz * lead.vz);
       const follow = lv + clamp(room * 0.75, -6, 9);
-      pace = Math.min(pace * 1.02, Math.max(4, follow));
+      pace = Math.min(pace * (1.02 + 0.1 * clamp((gap - 9) / 12, 0, 1)), Math.max(4, follow));
       this.chase = gap;
     }
     const half = C.half - 1.2;

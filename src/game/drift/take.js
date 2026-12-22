@@ -235,7 +235,7 @@ export class Take {
    */
   spot(i, j, s) {
     const { C, dh } = this.D;
-    const looks = [0, 0.25, 0.5, 0.75, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
+    const looks = [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 0.87, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
     const p = {};
     let best = null;
     let most = 0;
@@ -252,11 +252,17 @@ export class Take {
               const dz = e[2] - q[2];
               const d = Math.sqrt(dx * dx + dz * dz);
               near = Math.min(near, d);
+              /* the car and a step to each side of it: a post beside the
+               * line is a post across the picture a moment later */
+              const wx = (-dz / (d || 1)) * 1.3;
+              const wz = (dx / (d || 1)) * 1.3;
               if (!dh.clear(e, [q[0], q[1] + 0.8, q[2]])) {
-                score -= 2.2;
+                score -= 1.6;
+              } else if (!dh.clear(e, [q[0] + wx, q[1] + 0.8, q[2] + wz]) || !dh.clear(e, [q[0] - wx, q[1] + 0.8, q[2] - wz])) {
+                score -= 0.4;
               } else {
                 const face = (dx * q[P.hx] + dz * q[P.hz]) / (d || 1);
-                score += 1 + 0.5 * face - Math.max(0, d - 34) / 30;
+                score += (1 + 0.5 * face - Math.max(0, d - 34) / 30) * 0.56;
               }
             }
             if (near < 3) {

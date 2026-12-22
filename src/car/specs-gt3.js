@@ -1,0 +1,80 @@
+/*
+ * specs-gt3.js: the GT3 cars, as numbers for ./carmodel.js. SI throughout,
+ * the torque curve is [rpm, N m].
+ *
+ * WHAT MAKES A GT3 CAR is wide slicks and a wing: a grip that is a car and
+ * a half of weight at walking pace and two at the end of a straight, so a
+ * fast corner can be taken flat by somebody who believes it and a slow one
+ * cannot; brakes that would stand it on its nose; and an engine that is not
+ * the point of it. It carries a gearbox that changes in a blink, and an
+ * anti lock and a traction control a driver turns up and down.
+ *
+ * FOUR CARS, ONE LAP TIME. The class is balanced, so each is quick in its
+ * own place: where the engine sits is where the weight is, and that is how
+ * each turns. The marques are ours; nobody else's.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const BASE = {
+  mass: 1340, inertia: 1950, inertiaP: 1750, inertiaR: 480,
+  wheelbase: 2.68, frontShare: 0.48, trackF: 1.7, trackR: 1.68, cg: 0.39,
+  tyreR: 0.345, wheelI: 1.35,
+  gripF: 1.56, gripR: 1.6, peakF: 0.105, peakR: 0.1, peakX: 0.095,
+  floor: 0.76, fade: 3.2, sensitivity: 0.09, rolling: 0.012,
+  springF: 128000, springR: 118000, dampF: 8800, dampR: 8200, barF: 46000, barR: 26000, travel: 0.05,
+  lock: 0.42, ackermann: 0.03, steerRate: 4.2, caster: 0.94, steerDamp: 0.34, steerSlow: 0.34, steerFast: 0.115, steerMost: 0.16,
+  brake: 15500, bias: 0.63, handbrake: 5000,
+  idle: 1500, launch: 5200, redline: 8200, engineI: 0.12, friction: 28, pumping: 85,
+  clutch: 1300, shiftTime: 0.055,
+  diff: { preload: 90, lock: 0.42 },
+  gears: [2.7, 1.96, 1.54, 1.27, 1.08, 0.94], reverse: 2.7, final: 3.72,
+  cda: 1.14, downF: 1.42, downR: 1.86,
+  aids: { abs: 1, tc: 0.8, esc: 0, steer: 1 },
+};
+
+export const GT3_CARS = {
+  /* Front engine, long nose, all torque: calm, and early on the power. */
+  tengu: {
+    ...BASE, id: 'tengu', name: 'Tengu V8', engine: 'v8', about: 'Front V8. Steady, strong out of slow corners.',
+    wheelbase: 2.72, frontShare: 0.505, inertia: 2080,
+    torque: [[1000, 380], [2500, 500], [4000, 585], [5500, 610], [6500, 585], [7300, 520], [7900, 400]],
+    redline: 7600, final: 3.42, launch: 4200,
+  },
+  /* Ten cylinders in the middle: turns the moment it is asked. */
+  shiden: {
+    ...BASE, id: 'shiden', name: 'Shiden V10', engine: 'v10', about: 'Mid V10. Turns in now, wants a tidy right foot.',
+    wheelbase: 2.65, frontShare: 0.445, inertia: 1800, peakR: 0.096, gripF: 1.58,
+    torque: [[1000, 300], [3000, 420], [4500, 490], [6500, 535], [7800, 500], [8600, 420], [9000, 300]],
+    redline: 8650, final: 3.96,
+  },
+  /* Six flat behind the back axle: brakes late, drives out hard. */
+  raiko: {
+    ...BASE, id: 'raiko', name: 'Raiko Six', engine: 'flat6', about: 'Rear flat six. Brakes latest, pushes in fast corners.',
+    wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.6, gripR: 1.67, trackF: 1.68, bias: 0.6, downF: 1.3, downR: 1.98,
+    torque: [[1000, 280], [3000, 400], [4500, 455], [6300, 500], [7800, 485], [9000, 420], [9500, 300]],
+    redline: 9150, final: 4.16,
+  },
+  /* A straight six and two turbos: long legs, and it leans on its wing. */
+  okami: {
+    ...BASE, id: 'okami', name: 'Okami Turbo', engine: 'i6t', about: 'Front turbo six. Quick on the straights, soft over the kerbs.',
+    wheelbase: 2.86, frontShare: 0.5, inertia: 2180, springF: 114000, springR: 104000, cda: 1.09,
+    torque: [[1000, 330], [2200, 520], [3200, 640], [5000, 660], [6000, 610], [6800, 500], [7300, 380]],
+    redline: 7050, final: 3.2, launch: 3800,
+    boost: { from: 1500, full: 2600, rise: 11, share: 0.25 },
+  },
+};
+export const GT3_ORDER = ['shiden', 'tengu', 'raiko', 'okami'];

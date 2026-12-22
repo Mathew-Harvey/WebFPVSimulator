@@ -78,8 +78,8 @@ const NODES = [
   [262, -66, 90, ''],
   [318, -214, 24, 'Kabuto'],
   [402, -150, 60, ''],
-  [404, 62, 46, 'Hatoba'],
-  [446, 118, 40, ''],
+  [402, 58, 26, 'Hatoba'],
+  [452, 92, 24, ''],
 ];
 
 /* Heights: [how far from corner a to corner b, as a + share, metres]. */
@@ -583,21 +583,48 @@ export function nearest(x, z, hint, out) {
       return false;
     }
   }
-  /* which side of the point: the segment before it or after */
+  /*
+   * Which two points it is between, and how far from the one to the other:
+   * where the road's own right hand, turning from the one point's to the
+   * next's, goes through it. Dropped square onto the straight between them
+   * instead, a wheel on the inside of a bend would step along the lap at
+   * every joint, and on a hill that is a step up.
+   */
   const f = (x - R.x[at]) * R.hx[at] + (z - R.z[at]) * R.hz[at];
   const i = f < 0 ? (at + n - 1) % n : at;
   const j = (i + 1) % n;
-  const ex = R.x[j] - R.x[i];
-  const ez = R.z[j] - R.z[i];
-  const L2 = ex * ex + ez * ez;
-  let t = ((x - R.x[i]) * ex + (z - R.z[i]) * ez) / L2;
-  t = t < 0 ? 0 : (t > 1 ? 1 : t);
-  const l = Math.sqrt(L2);
+  let a = f < 0 ? (x - R.x[i]) * R.hx[i] + (z - R.z[i]) * R.hz[i] : f;
+  let b = f < 0 ? f : (x - R.x[j]) * R.hx[j] + (z - R.z[j]) * R.hz[j];
+  let lo = 0;
+  let hi = 1;
+  let t = a <= 0 ? 0 : (b >= 0 ? 1 : a / (a - b));
+  let hx = R.hx[i];
+  let hz = R.hz[i];
+  let dx = 0;
+  let dz = 0;
+  for (let q = 0; q < 3; q += 1) {
+    hx = R.hx[i] + (R.hx[j] - R.hx[i]) * t;
+    hz = R.hz[i] + (R.hz[j] - R.hz[i]) * t;
+    dx = x - (R.x[i] + (R.x[j] - R.x[i]) * t);
+    dz = z - (R.z[i] + (R.z[j] - R.z[i]) * t);
+    const g = dx * hx + dz * hz;
+    if (q === 2 || a <= 0 || b >= 0) {
+      break;
+    }
+    if (g > 0) {
+      lo = t;
+      a = g;
+    } else {
+      hi = t;
+      b = g;
+    }
+    t = a - b > 1e-12 ? lo + ((hi - lo) * a) / (a - b) : t;
+  }
   out.i = i;
   out.j = j;
   out.t = t;
   out.at = at;
   out.s = (i + t) * R.step;
-  out.d = ((x - R.x[i] - ex * t) * -ez + (z - R.z[i] - ez * t) * ex) / l;
+  out.d = (dz * hx - dx * hz) / Math.sqrt(hx * hx + hz * hz);
   return true;
 }

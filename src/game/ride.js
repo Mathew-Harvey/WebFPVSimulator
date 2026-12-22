@@ -140,6 +140,7 @@ const FOV_HELMET = 88;
 const FOV_FAST = 9;
 const FOV_CHASE = 72;
 const FOV_FRIEND = 78;
+const LENS_AHEAD = 0.6;
 
 /* A friend's lens: the tilt a filming quad's camera is given, and what
  * counts as having the rider in frame: near enough, far enough, and inside
@@ -485,6 +486,12 @@ export class Ride {
     this.fl.setFromRotationMatrix(this.fm);
     const off = this.quat.angleTo(this.fl);
     this.quat.slerp(this.fl, bot ? 1 : (off < 1.25 ? 0.6 : 0));
+    /* the glass is on the front of their quad: from its middle the picture
+     * had its own frame and props in it */
+    this.v3.set(0, 0, -LENS_AHEAD).applyQuaternion(this.quat);
+    cam[0] += this.v3.x;
+    cam[1] += this.v3.y;
+    cam[2] += this.v3.z;
     this.bars.group.visible = false;
   }
 

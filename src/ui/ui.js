@@ -12878,7 +12878,9 @@ export class Ui {
          * back on the ground at its own end, and the match goes on. */
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
-          : (this.riding
+          : (this.riding && s.map === 'surf'
+            ? { label: 'Start the heat again', action: 'ride-restart', note: 'Three fresh waves, from the next one in. R does the same.' }
+            : this.riding
             ? { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
             : { label: 'Restart run', action: 'restart' }),
         ...this.goatItems(),

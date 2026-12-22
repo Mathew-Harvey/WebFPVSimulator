@@ -78,6 +78,8 @@
  *           riding, then gets on a bike itself with B, the friend's quad
  *           follows it, V looks through the friend's camera, a round puts
  *           it back at the gate, and its edit is cut from their footage
+ *   surf     a room on the big wave: a friend surfs the same wave the page
+ *           sees and is filmed, then the page surfs and the friend films it
  *
  * The race scene also has the host leave in the countdown.
  *
@@ -123,6 +125,11 @@ import { rollAvatar } from '../src/net/avatar.js';
 import { QUICK } from '../src/net/together.js';
 import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
+import { makeBreak } from '../src/maps/surf/wave.js';
+import { toWire, unwire } from '../src/maps/surf/wire.js';
+import { SurfModel, SURF_STEP, TOW_FROM } from '../src/game/surfmodel.js';
+import { SurfBot } from '../src/game/surfbot.js';
+import { RoomRace } from '../src/net/roomrace.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const opts = {
@@ -4639,6 +4646,136 @@ async function sceneDownhill() {
 }
 
 /*
+ * THE SAME SEA, AND YOUR FRIEND FILMS. A room's sea is a function of the
+ * board's clock, so the friend here is only a pilot in Node who knows that
+ * clock and the same wave: they surf it with the surfer's own model, and if
+ * the two pages' seas were not one sea, they would be standing in the air.
+ */
+async function sceneSurf() {
+  console.log('\nsurf: one sea, surfed and filmed by two');
+  const kite = bot('Kite Runner', 377);
+  const clock = new RoomRace({ send: (m) => kite.s.link.raceSend(m), you: () => kite.s.you });
+  const room = await hostRoom(kite, {
+    name: 'Big wave', way: 'freestyle', map: 'surf', mapName: 'Ryujin Point', scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=surf`, seedFor({ met: true, name: 'Tube Pilot', map: 'surf' }));
+  const shot = shooter(page, 'surf');
+  const R = 'window.__ride && window.__ride()';
+  const DH = 'window.__downhill()';
+  const brk = makeBreak('heavy');
+  const model = new SurfModel(brk, 'assist');
+  const surfer = new SurfBot(0.8, 3);
+  const sea = () => (clock.clock.toBoard(performance.now()) / 1000) % 5400;
+  let me = null;
+  const hearing = () => {
+    kite.s.eachRemote((id, pose) => {
+      me = { ...pose, id };
+    });
+    return me;
+  };
+  let hands = null;
+  let k = null;
+  let t = 0;
+  const said = [];
+  const timer = setInterval(() => {
+    for (const h of kite.heard.splice(0)) {
+      if (h.name === 'pong') clock.pong(h.data, performance.now());
+      else said.push(h);
+    }
+    if (!kite.s.inRoom) return;
+    clock.frame();
+    if (!clock.clock.known) return;
+    const now = sea();
+    if (hands === 'surf') {
+      const due = (w) => w * brk.period + TOW_FROM * brk.fall + brk.lineAt(w, -190)[0];
+      if (k === null || model.state === 'down' || model.state === 'out' || Math.abs(now - t) > 2) {
+        k = Math.ceil((now - due(0)) / brk.period);
+        t = due(k);
+        model.reset(k, t);
+      }
+      while (t < now) {
+        model.step(SURF_STEP, surfer.think(model, SURF_STEP, t), t);
+        model.tricks.length = 0;
+        t += SURF_STEP;
+      }
+      const zx = model.fy * model.nz - model.fz * model.ny;
+      const zy = model.fz * model.nx - model.fx * model.nz;
+      const zz = model.fx * model.ny - model.fy * model.nx;
+      /* the turn whose columns are ahead, up and right */
+      const w = Math.sqrt(Math.max(1e-6, 1 + model.fx + model.ny + zz)) / 2;
+      kite.s.uplink(toWire(brk, model.k, model.x, now), model.y, model.z, (model.nz - zy) / (4 * w), (zx - model.fz) / (4 * w), (model.fy - model.nx) / (4 * w), w, false, 0, 0x20 | (model.state === 'air' ? 0x40 : 0));
+    } else if (hands === 'film' && hearing() && me.ride) {
+      const p = unwire({ ...me }, brk, now);
+      const yaw = Math.atan2(-(-9), -(-5));
+      kite.s.uplink(p.px + 9, p.py + 1.5, p.pz + 5, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), true, 0, 0);
+    }
+  }, 40);
+  try {
+    hands = 'surf';
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    const guest = `${DH}.bikes.guests.find((g) => g.on && g.name === 'Kite Runner')`;
+    check('the friend on a board is drawn on one, and not as a quad', await page.until(`Boolean(${guest})`, 60000).then(() => true, () => false));
+    /* The closest of a dozen readings: a slow page's last frame is old by
+     * the time it is asked, and that is the frame's age and not the sea's. */
+    let off = 9;
+    for (let i = 0; i < 12; i += 1) {
+      const its = await page.evaluate(`${DH}.clock.t`);
+      off = Math.min(off, Math.abs(((sea() - its + 2700) % 5400) - 2700));
+      await wait(130);
+    }
+    check('and the two seas are one sea', off < 0.35, `${off.toFixed(3)} s apart`);
+    /* A rider is on the wave for half of its time and is out between. */
+    const seen = await page.until(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return g.z > -120 && g.z < 60 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000).then(() => true, () => false);
+    check('they stand on its water, not in it and not over it', seen, JSON.stringify(await page.evaluate(`(() => { const g = ${guest}; return g ? { x: g.x, y: g.y, z: g.z } : null; })()`)));
+    check('and the page\'s judge has them as a subject', await page.until(`(() => { const g = window.__dogfight && window.__dogfight(); if (!g || !g.pen) return false; const p = g.pen.poses(); return g.film.cars.some((c) => c.friend && p[c.slot] && p[c.slot].on); })()`, 20000).then(() => true, () => false));
+    await page.evaluate(`(() => { window.__rideShot = setInterval(() => { const g = ${guest}; if (g) window.__setCam(g.x + 11, g.y + 0.5, g.z + 8, g.x - 1, g.y + 1.5, g.z); }, 16); return 1; })()`);
+    await page.until(`(() => { const g = ${guest}; return Boolean(g) && g.z > -90 && g.z < 90; })()`, 40000).catch(() => {});
+    await shot('friend-surfs');
+    await page.evaluate('(() => { clearInterval(window.__rideShot); window.__setCam(null); return 1; })()');
+
+    hands = 'film';
+    await page.tap('KeyB');
+    check('B puts the page on a board', await page.until(`Boolean(${R})`, 30000).then(() => true, () => false));
+    check('and the friend hears a surfer', await until(() => hearing() && (me.ride & 0x20) === 0x20, 20000), `${JSON.stringify(me)} of ${JSON.stringify(await page.evaluate('window.__ride().wire()'))}`);
+    check('on the wave the page says they are on', await until(async () => {
+      const at = await page.evaluate(`(() => { const r = window.__ride(); return [r.state, r.model.x, r.model.z]; })()`);
+      if (!hearing() || at[0] === 'wait') return false;
+      const p = unwire({ ...me }, brk, sea());
+      return Math.hypot(p.px - at[1], p.pz - at[2]) < 12;
+    }, 40000, 200));
+    check('the friend is a camera on the ride', await page.until(`${R}.live().some((f) => f.name === 'Kite Runner' && !f.bot)`, 20000).then(() => true, () => false));
+    kite.s.link.raceSend({ t: 'drStart' });
+    check('a round holds the surfer for the next wave', await page.until(`${R}.gateUntil > 0`, 10000).then(() => true, () => false));
+    check('and tows them in after GO', await page.until(`['tow', 'ride'].includes(${R}.state) && performance.now() > window.__ride().gateUntil - 6000`, 60000).then(() => true, () => false), JSON.stringify(await page.evaluate(`(() => { const r = ${R}; return { state: r.state, model: r.model.state, go: r.gateUntil - performance.now(), t: r.t, startAt: r.startAt, k: r.k, wave: r.wave }; })()`)));
+    await page.tap('KeyV');
+    await page.tap('KeyV');
+    check('V twice is the friend\'s camera', await page.evaluate(`${R}.camMode`) === 'friend');
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    check('W lets go of the rope', await page.until(`${R}.model.state === 'ride' || ${R}.model.state === 'down'`, 30000).then(() => true, () => false));
+    await wait(1500);
+    await shot('friends-camera');
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
+    const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
+    check('the pause menu is a surfer\'s in a room', ['Change the camera', 'Film the surfers instead'].every((x) => rows.includes(x)) && !rows.includes('Change the waves'), rows.join(', '));
+    await shot('pause');
+    await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
+    check('off the board, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    clearInterval(timer);
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * HOSTING A MINI GAME IS SET UP AS THE SOLO GAME IS. The owner,
  * 2026-10-29 09:52Z: a double click on a map picking an arena flew it
  * with no bots and no buttons, "entering a mini game should be fool proof
@@ -4918,6 +5055,7 @@ try {
   if (wanted('dogfight')) { await freshBoard(); await sceneDogfight(); }
   if (wanted('goats')) { await freshBoard(); await sceneGoats(); }
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
+  if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
   if (wanted('gamehost')) { await freshBoard(); await sceneGameHost('dogfight'); await freshBoard(); await sceneGameHost('ribbon'); }
   if (wanted('gamehostmaps')) { await freshBoard(); await sceneMapGameHost('goats'); await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostdrift')) { await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }

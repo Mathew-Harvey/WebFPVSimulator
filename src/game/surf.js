@@ -95,6 +95,9 @@ const FOV = 70;
 const FOV_FAST = 9;
 const FOV_BOARD = 86;
 const FOV_FRIEND = 78;
+const LENS_AHEAD = 0.6;
+/* How long the rope has them before the drop, in a room's round. */
+const ROPE_S = 4;
 const HANG = {
   tow: [7.5, 3.2, -7],
   ride: [5.2, 2.0, -6.8],
@@ -384,7 +387,9 @@ export class Surf {
     const lead = (k) => k * B.period + B.lineAt(k, TOW_Z)[0] + TOW_FROM * B.fall;
     if (this.shared) {
       let k = Math.floor(this.t / B.period) - 1;
-      while (lead(k) < this.t + 0.4) {
+      /* a round's first wave: on the rope through the count, up at GO */
+      const go = (this.gateUntil - performance.now()) / 1000 - ROPE_S;
+      while (lead(k) < this.t + Math.max(0.4, go)) {
         k += 1;
       }
       this.k = k;
@@ -796,6 +801,12 @@ export class Surf {
     this.fl.setFromRotationMatrix(this.fm);
     const off = this.quat.angleTo(this.fl);
     this.quat.slerp(this.fl, bot ? 1 : (off < 1.25 ? 0.6 : 0));
+    /* the glass is on the front of their quad: from its middle the picture
+     * had its own frame and props in it */
+    this.v3.set(0, 0, -LENS_AHEAD).applyQuaternion(this.quat);
+    cam[0] += this.v3.x;
+    cam[1] += this.v3.y;
+    cam[2] += this.v3.z;
   }
 
   /* As the room is told of it: a place on a wave (src/maps/surf/wire.js). */
@@ -806,7 +817,7 @@ export class Surf {
       w.x = toWire(this.at.brk, m.k, m.x, this.t);
       w.y = m.y;
       w.z = m.z;
-      this.fm.elements.set(this.basis(m), 0);
+      this.fm.fromArray(this.basis(m));
       this.fq.setFromRotationMatrix(this.fm);
       w.qx = this.fq.x;
       w.qy = this.fq.y;

@@ -79693,6 +79693,7 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 
 - `check:ride` 80 of 80 (26 of them new), `check:downhill` 28, `minigames-check` ride 43, ridetouch 54, rideedges 30, rideloads 12, film 54, menu 53, downhill 30, `together-shots --only=downhill` 20, `check:rides` against the board's branch.
 - `lint:frame`, `lint:boot`, `lint:preload`, `lint:i18n`, `lint:responsive`, `lint:quality` pass.
+- Sound: a linked trick and a medal ring as struck notes, not beeps. Rendered offline to look at the levels: every surface rolls at -20 to -23 dB, the air is 8 dB quieter, a crash and a landing stand out, nothing is not a number. That is a measurement and not a listen.
 - About 2,000 random keys, taps, crashes, pauses and changes of window over six sessions: no error, and never two pages up at once.
 - `npm run verify` was NOT run in this round: no plant, module or build was changed by the bikes.
 - NOT RIDDEN BY A PERSON. The sounds were measured and not heard. New words are in English only.

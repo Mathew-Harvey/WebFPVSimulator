@@ -1621,8 +1621,12 @@ export class Ride {
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, styled, tight: this.model.tight, stunts: this.model.stunts, corners: this.course.legs.filter((l) => l.turn).length, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
     /* a medal not had before is the news, and then a best */
-    this.say(medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0) ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
+    this.say(won ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
     if (this.sound) {
+      if (won) {
+        this.sound.event('medal', medals);
+      }
       this.sound.cheer(true);
     }
     if (this.env.onFinish) {

@@ -49,6 +49,8 @@ import { Tarmac } from './tarmac.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
+import { SetupSheet, make, press } from '../../ui/gamesheet.js';
+import { closePadRow, openPadRow } from '../../ui/padkeys.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
@@ -255,8 +257,8 @@ export class Drive {
      * of it is fetched */
     if (read(WHEEL, null)) {
       this.wake().then(() => {
-        if (this.state === 'garage' && this.hud) {
-          this.garage();
+        if (this.sheet) {
+          this.sheet.draw();
         }
       });
     }
@@ -314,7 +316,6 @@ export class Drive {
   toGarage() {
     this.take.close();
     this.state = 'garage';
-    this.at = this.at || 0;
     this.spin = this.spin ?? 0.7;
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
@@ -328,8 +329,65 @@ export class Drive {
       this.hud.vs.hidden = true;
       this.hud.panel.hidden = true;
       this.hud.tip.hidden = true;
-      this.garage();
+      this.sheets();
     }
+  }
+
+  /* Set up, from the pause and from the verdict: the shell knows it by both
+   * names. */
+  setUp() {
+    this.toGarage();
+  }
+
+  garage() {
+    this.toGarage();
+  }
+
+  /* The set up page, the one every game in here has. */
+  sheets(at = null) {
+    if (this.sheet) {
+      this.sheet.close();
+    }
+    this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
+      turned: () => {
+        write(PREFS, this.prefs);
+        if (this.sound) {
+          this.sound.event('count');
+        }
+      },
+    });
+    if (at !== null) {
+      this.sheet.at = at;
+      this.sheet.draw();
+    }
+  }
+
+  setting() {
+    const f = this.prefs;
+    const s = DRIFT_CARS[f.car];
+    const rows = this.rows();
+    const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
+    const said = f.mode === 'battle' ? '' : (this.best && this.best.total ? `Best here: ${this.best.total}, ${this.best.grade}` : '');
+    return {
+      tag: this.C.name,
+      title: s.name,
+      line: f.car === 'r32' ? 'Long, square, one big turbo. It lets go slowly.' : 'Short and light. Quick to swap sides.',
+      bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
+      best: said,
+      rows,
+      go: { label: 'Drive', act: () => this.begin() },
+      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      keys: this.help(),
+    };
+  }
+
+  /* What the pause's rows are set to now, by what each does. */
+  pauseValues() {
+    return {
+      'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
+      'ride-mode': this.prefs.auto ? 'Automatic' : 'Manual',
+      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
+    };
   }
 
   /* In a room the others are the rivals: there is no battle with a bot. */
@@ -344,75 +402,57 @@ export class Drive {
       f.mode = all[0][0];
     }
     const m = all.find((q) => q[0] === f.mode);
-    const B = DRIFT_BODIES[f.car];
+    const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+    const paints = DRIFT_BODIES[f.car].liveries;
     const rows = [
-      ['Car', DRIFT_CARS[f.car].name, f.car === 'r32' ? 'Long, square, a big turbo' : 'Short, quick to swap sides', (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery)],
-      ['Paint', B.liveries[f.livery].name, null, (d) => this.car(f.car, f.livery + d)],
-      ['Mode', m[1], m[2], (d) => {
-        const i = all.findIndex((q) => q[0] === f.mode);
-        f.mode = all[(i + d + all.length) % all.length][0];
-      }],
+      { name: 'Car', value: DRIFT_CARS[f.car].name, turn: (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery) },
+      {
+        name: 'Paint',
+        value: paints[f.livery].name,
+        paints: paints.map((L) => `linear-gradient(90deg, ${hex(L.body)} 55%, ${hex(L.accent)} 55%)`),
+        paint: f.livery,
+        turn: (d) => this.car(f.car, f.livery + d),
+      },
+      {
+        name: 'Mode',
+        value: m[1],
+        small: m[2],
+        turn: (d) => {
+          const i = all.findIndex((q) => q[0] === f.mode);
+          f.mode = all[(i + d + all.length) % all.length][0];
+        },
+      },
     ];
     if (f.mode === 'battle') {
-      rows.push(['Rival', SKILLS[f.skill].name, this.wins >= f.skill ? 'Beaten here' : 'Not beaten here yet', (d) => {
-        f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
-      }]);
+      rows.push({
+        name: 'Rival',
+        value: SKILLS[f.skill].name,
+        small: this.wins >= f.skill ? 'Beaten here' : 'Not beaten here yet',
+        turn: (d) => {
+          f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
+        },
+      });
     }
-    if (!this.hasTouch || (this.wheel && this.wheel.ready)) {
-      const w = this.wheel;
-      const set = w && w.ready;
-      rows.push(['Wheel', set ? (w.name || 'Set up') : 'Set up', set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Wheel, pedals and force feedback', () => {
-        this.wheelPage();
-      }]);
-    }
-    rows.push(['Gears', f.auto ? 'Automatic' : 'Manual', f.auto ? null : 'Q and E, or the shoulder buttons', () => {
-      f.auto = !f.auto;
-      this.me.car.auto = f.auto;
-    }]);
-    return rows;
-  }
-
-  garage() {
-    const G = this.hud.garage;
-    const rows = this.rows();
-    this.at = clamp(this.at, 0, rows.length - 1);
-    G.replaceChildren(el('div', 'dr-kick', this.C.name), el('h2', '', 'Drift'));
-    const turn = (i, d) => {
-      this.at = i;
-      rows[i][3](d);
-      write(PREFS, this.prefs);
-      this.garage();
-      if (this.sound) {
-        this.sound.event('count');
-      }
-    };
-    rows.forEach((r, i) => {
-      const row = el('div', `dr-row${i === this.at ? ' is-on' : ''}`);
-      const v = el('b', '', r[1]);
-      if (r[2]) {
-        v.append(el('small', '', r[2]));
-      }
-      if (r[0] === 'Paint') {
-        const p = el('div', 'dr-paints');
-        DRIFT_BODIES[this.prefs.car].liveries.forEach((L, k) => {
-          const c = el('i', k === this.prefs.livery ? 'is-on' : '');
-          const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
-          c.style.background = `linear-gradient(90deg, ${hex(L.body)} 55%, ${hex(L.accent)} 55%)`;
-          p.append(c);
-        });
-        v.append(p);
-      }
-      const L = this.hud.button('\u2039', () => turn(i, -1));
-      const R = this.hud.button('\u203a', () => turn(i, 1));
-      L.setAttribute('aria-label', `${r[0]}, the one before`);
-      R.setAttribute('aria-label', `${r[0]}, the next`);
-      row.append(el('span', '', r[0]), L, v, R);
-      G.append(row);
+    rows.push({
+      name: 'Gears',
+      value: f.auto ? 'Automatic' : 'Manual',
+      small: f.auto ? '' : 'Q and E, or the paddles',
+      turn: () => {
+        f.auto = !f.auto;
+        this.me.car.auto = f.auto;
+      },
     });
-    this.turnRow = turn;
-    G.append(this.hud.button('Drive', () => this.begin(), 'is-go'));
-    G.append(el('p', 'dr-help', this.help()));
-    G.hidden = false;
+    const w = this.wheel;
+    const set = Boolean(w && w.ready);
+    if (!this.hasTouch || set) {
+      rows.push({
+        name: 'Wheel',
+        value: set ? (w.name || 'Set up') : 'Set up',
+        small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
+        turn: () => this.wheelPage(),
+      });
+    }
+    return rows;
   }
 
   /* The steering wheel, and the page that sets it up. */
@@ -436,16 +476,23 @@ export class Drive {
         this.paging = null;
         return;
       }
+      /* one page at a time: this one shuts, and is back on the same row */
+      const { at } = this.sheet;
+      this.sheet.close();
+      this.sheet = null;
       this.paging = m.openWheelPage(this.root, this.wheel, {
         done: () => {
           this.paging = null;
-          if (this.state === 'garage' && this.hud) {
-            this.garage();
+          if (this.state === 'garage' && !this.over) {
+            this.sheets(at);
           }
         },
       });
     } catch (e) {
       this.paging = null;
+      if (this.state === 'garage' && !this.sheet) {
+        this.sheets();
+      }
     }
   }
 
@@ -456,7 +503,14 @@ export class Drive {
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
-    return 'Keys: W gas, S brake, A and D steer, Space hand brake, Shift clutch.\nPad: triggers, left stick, A hand brake, X clutch.\nRadio: throttle is gas, roll steers, pitch back brakes, pitch forward is the hand brake.\nR restart, V camera, G ghost.';
+    const more = 'R restart, V camera, M gears, G ghost.';
+    if (this.pad()) {
+      return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch, Y camera.`;
+    }
+    if (this.env.keyboard && !this.env.keyboard()) {
+      return `Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. ${more}`;
+    }
+    return `W gas, S brake, A and D steer, Space hand brake,\nShift clutch. ${more}`;
   }
 
   /* ---------------------------------------------------------------- */
@@ -505,8 +559,12 @@ export class Drive {
     if (!H) {
       return;
     }
-    H.garage.hidden = true;
+    if (this.sheet) {
+      this.sheet.close();
+      this.sheet = null;
+    }
     H.panel.hidden = true;
+    closePadRow(H.panel);
     H.credit.textContent = '';
     H.playing(true);
     H.last.on = null;
@@ -589,6 +647,7 @@ export class Drive {
       }
     } else if (this.state === 'done' && this.hud) {
       this.hud.panel.hidden = false;
+      openPadRow(this.hud.panel, { first: this.hud.panel.querySelector('.gs-go'), sticks: false });
     }
   }
 
@@ -612,9 +671,16 @@ export class Drive {
     const H = this.hud;
     const N = H.panel;
     N.replaceChildren();
-    const acts = el('div', 'dr-acts');
-    const act = (text, fn, go) => acts.append(H.button(text, fn, go ? 'is-go' : ''));
-    const watch = () => act('Watch your film', () => this.take.watch());
+    const first = make('div', 'gs-acts');
+    const acts = make('div', 'gs-acts');
+    const act = (text, fn, go) => (go ? first : acts).append(press(text, fn, go ? 'gs-go' : ''));
+    const tag = (text) => N.append(make('span', 'gs-tag', text));
+    /* what it came to, and what it was made of: side by side on a phone */
+    const two = make('div', 'dr-two');
+    const left = make('div');
+    const right = make('div');
+    two.append(left, right);
+    const line = (text) => left.append(make('p', 'gs-line', text));
     const bars = (rows) => {
       const B = el('div', 'dr-bars');
       for (const [k, n, of] of rows) {
@@ -629,33 +695,35 @@ export class Drive {
       return B;
     };
     const facts = (list) => {
-      const F = el('div', 'dr-facts');
+      const F = make('div', 'gs-facts');
       for (const [k, v] of list) {
         const d = el('div');
-        d.append(el('b', '', v), el('span', '', k));
+        d.append(el('b', '', v), k);
         F.append(d);
       }
       return F;
     };
     if (this.mode !== 'battle') {
       const { v, was, pb } = this.result;
-      N.append(el('div', 'dr-kick', `${this.C.name}, judged run`));
-      const top = el('div', 'dr-big');
-      top.append(el('b', '', String(v.total)), el('i', `is-${v.grade[0].toLowerCase()}`, v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'Your first score here') : (was ? `Best ${was}` : 'Get it sideways to score')));
+      tag(`${this.C.name}, judged run`);
+      const top = make('h2', 'gs-title is-big', String(v.total));
+      top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
+      if (pb) {
+        top.append(make('span', 'gs-badge', was ? `New best, up ${v.total - was}` : 'Your first score here'));
+      }
+      left.append(top);
+      if (!pb) {
+        line(was ? `Best ${was}` : 'Get it sideways to score');
+      }
       const three = bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]);
       const list = el('div', 'dr-board');
-      N.append(top, three, list);
-      N.append(facts([
+      left.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
       ]));
-      N.append(el('p', 'dr-help', this.advice(v)));
-      act('Run it again', () => this.restart(), true);
-      watch();
-      act('Garage', () => this.toGarage());
-      if (this.env.onFilm) {
-        act('Fly and film', () => this.env.onFilm());
-      }
+      line(this.advice(v));
+      right.append(three, list);
+      act('Drive again', () => this.restart(), true);
     } else {
       const [a, b] = this.score;
       const name = SKILLS[this.prefs.skill].name;
@@ -669,22 +737,22 @@ export class Drive {
         this.best = { ...(this.best || {}), beat: this.wins };
         write(BEST + this.C.id, this.best);
       }
-      N.append(el('div', 'dr-kick', `${this.C.name}, against ${name}`));
-      N.append(el('h2', last && !tie ? (won ? 'is-won' : 'is-lost') : '', !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
+      tag(`${this.C.name}, against ${name}`);
+      left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
       const D = el('div', 'dr-duel');
-      const line = (x, y, z, tag = 'span') => D.append(el(tag, '', x), el('em', '', y), el(tag, '', z));
-      line('You', '', name);
-      line(String(a[0].total), 'you led', String(a[1].total), 'b');
+      const pair = (x, y, z, kind = 'span') => D.append(el(kind, '', x), el('em', '', y), el(kind, '', z));
+      pair('You', '', name);
+      pair(String(a[0].total), 'you led', String(a[1].total), 'b');
       if (b) {
-        line(String(b[0].total), 'you chased', String(b[1].total), 'b');
-        line(String(mine), 'together', String(theirs), 'b');
+        pair(String(b[0].total), 'you chased', String(b[1].total), 'b');
+        pair(String(mine), 'together', String(theirs), 'b');
       }
-      N.append(D);
+      left.append(D);
       const v = (b || a)[0];
-      N.append(b
+      right.append(b
         ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
         : bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
-      N.append(el('p', 'dr-help', b ? (v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)) : this.advice(v)));
+      line(b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v));
       if (!last || tie) {
         act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
       } else {
@@ -697,10 +765,10 @@ export class Drive {
             this.begin();
           }, true);
         }
-        act('Battle again', () => this.begin(), !up);
+        if (!up) {
+          act('Drive again', () => this.begin(), true);
+        }
       }
-      watch();
-      act('Garage', () => this.toGarage());
       if (this.sound && last && !tie) {
         this.sound.event(won ? 'bank' : 'lose');
         if (won) {
@@ -709,14 +777,22 @@ export class Drive {
       }
     }
     if (this.take.by.size) {
-      N.append(el('p', 'dr-help', `Filmed by ${[...this.take.by].join(', ')}`));
+      line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
-    N.append(acts);
+    act('Watch your film', () => this.take.watch());
+    act('Set up', () => this.toGarage());
+    if (this.env.onFilm) {
+      act('Film from a quad', () => this.env.onFilm());
+    }
+    right.append(first, acts);
+    N.append(two);
     N.hidden = false;
+    N.scrollTop = 0;
+    openPadRow(N, { first: first.firstChild, sticks: false });
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
-        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)),
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
       });
     }
   }
@@ -801,8 +877,8 @@ export class Drive {
       b.addEventListener('lostpointercapture', off);
       return b;
     };
-    pad.append(steer, hold('dr-t-gas', 'Gas', 'gas'), hold('dr-t-brake', 'Brake', 'brake'), hold('dr-t-hand', 'Hand', 'hand'), this.hud.button('Restart', () => this.restart(), 'dr-t-again'));
-    this.hud.box.insertBefore(pad, this.hud.garage);
+    pad.append(steer, hold('dr-t-gas', 'Gas', 'gas'), hold('dr-t-brake', 'Brake', 'brake'), hold('dr-t-hand', 'Hand', 'hand'), this.hud.button('Camera', () => this.toggleCam(), 'dr-t-cam'), this.hud.button('Restart', () => this.restart(), 'dr-t-again'));
+    this.hud.box.insertBefore(pad, this.hud.panel);
     this.hud.play.push(pad);
     this.hasTouch = true;
   }
@@ -991,7 +1067,8 @@ export class Drive {
     on(8, () => this.restart());
   }
 
-  /* The garage and the results, from a pad. */
+  /* The set up page and the results from the paddles: the one for a gear up
+   * goes, and the other walks the rows. A pad is the pages' own. */
   padMenu() {
     const W = this.wheel && this.wheel.ready && !this.paging ? this.wheel.read() : null;
     if (W && W.on) {
@@ -1005,47 +1082,14 @@ export class Drive {
       was.down = W.down;
       was.restart = W.menu.restart;
     }
-    const g = this.paging ? null : this.pad();
-    if (!g) {
-      return;
-    }
-    const was = this.padWas || (this.padWas = {});
-    const on = (i, fn) => {
-      const p = Boolean(g.buttons[i] && g.buttons[i].pressed);
-      if (p && !was[i]) {
-        fn();
-      }
-      was[i] = p;
-    };
-    on(12, () => this.menuKey('ArrowUp'));
-    on(13, () => this.menuKey('ArrowDown'));
-    on(14, () => this.menuKey('ArrowLeft'));
-    on(15, () => this.menuKey('ArrowRight'));
-    on(0, () => this.menuKey('Enter'));
   }
 
   menuKey(code) {
     if (this.state === 'garage') {
-      const n = this.rows().length;
-      if (code === 'ArrowUp' || code === 'KeyW') {
-        this.at = (this.at + n - 1) % n;
-        this.garage();
-      } else if (code === 'ArrowDown' || code === 'KeyS') {
-        this.at = (this.at + 1) % n;
-        this.garage();
-      } else if (code === 'ArrowLeft' || code === 'KeyA') {
-        this.turnRow(this.at, -1);
-      } else if (code === 'ArrowRight' || code === 'KeyD') {
-        this.turnRow(this.at, 1);
-      } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
-        this.begin();
-      } else {
-        return false;
-      }
-      return true;
+      return Boolean(this.sheet && this.sheet.key(code));
     }
     if (this.state === 'done' && !this.take.screen) {
-      const go = this.hud && code !== 'KeyR' ? this.hud.panel.querySelector('.is-go') : null;
+      const go = this.hud && code !== 'KeyR' ? this.hud.panel.querySelector('.gs-go') : null;
       if (go && (code === 'Enter' || code === 'NumpadEnter')) {
         go.click();
         return true;
@@ -1060,6 +1104,10 @@ export class Drive {
       }
       if (code === 'KeyF') {
         this.take.watch();
+        return true;
+      }
+      if (code === 'KeyG') {
+        this.toGarage();
         return true;
       }
     }
@@ -1892,6 +1940,12 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    if (this.sheet) {
+      this.sheet.close();
+    }
+    if (this.hud) {
+      closePadRow(this.hud.panel);
+    }
     if (this.paging && this.paging.close) {
       this.paging.close();
     }

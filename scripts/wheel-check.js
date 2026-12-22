@@ -312,7 +312,7 @@ console.log('letting go');
   }
   {
     const R = await started();
-    for (let i = 0; i < 130; i += 1) {
+    for (let i = 0; i < 180; i += 1) {
       R.time.t += 1;
       R.base.tick();
       await null;
@@ -321,13 +321,21 @@ console.log('letting go');
     }
     await rest();
     ok('a game that has stopped, while the base goes on talking', quiet(R));
+    /* it was the machine, for a moment: back sooner, and still from nothing */
+    R.wheel.push(-8, 0);
+    const first = R.wheel.fade;
+    for (let i = 0; i < 12; i += 1) {
+      R.time.t += 16;
+      R.wheel.push(-8, 0);
+    }
+    ok('and after a stutter it is back in a fifth of a second', first === 0 && R.wheel.fade === 1);
     await R.wheel.close();
   }
   {
     const R = await started();
-    R.time.t += 150;
+    R.time.t += 200;
     await new Promise((r) => {
-      setTimeout(r, 140);
+      setTimeout(r, 190);
     });
     ok('a game that has stopped, and a base that says nothing', quiet(R));
     await R.wheel.close();

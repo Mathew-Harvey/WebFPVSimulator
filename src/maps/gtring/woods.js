@@ -77,9 +77,11 @@ function plainInto(q, t) {
 
 /*
  * `list` is ./plant.js's. Returns { group, frame(camera position), dispose }.
- * `material` paints both.
+ * `material` paints the ones near and `plain` the far, alike but not the same
+ * one: a material on one drawn thing and on many at once is two programs, and
+ * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, { low, tier }) {
+export function woodMeshes(list, material, plain, { low, tier }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -148,7 +150,7 @@ export function woodMeshes(list, material, { low, tier }) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(far.col, 3));
     g.setIndex(far.idx);
     g.boundingSphere = ball;
-    const m = new THREE.Mesh(g, material);
+    const m = new THREE.Mesh(g, plain);
     m.name = 'trees far';
     m.receiveShadow = !low;
     m.matrixAutoUpdate = false;

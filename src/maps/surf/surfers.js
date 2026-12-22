@@ -52,10 +52,15 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 export function buildSurfers(at, low = false) {
   const group = new THREE.Group();
   group.name = 'surfers';
-  const mat = cel({
+  const paint = () => cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
   });
-  const unworn = wornOf(mat);
+  const mat = paint();
+  /* The skis' own, though it is the same paint: a material on one drawn
+   * thing and on many at once is two programs, and the renderer works out
+   * which from nothing twice a frame. */
+  const skiMat = paint();
+  const unworn = [mat, skiMat].map((m) => wornOf(m));
   const geos = KITS.map(() => null);
   const kitOf = (i) => {
     const k = i % KITS.length;
@@ -92,7 +97,7 @@ export function buildSurfers(at, low = false) {
 
   const skiGeo = skiGeometry(low);
   const MOST = RIDERS + 1;
-  const skis = new THREE.InstancedMesh(skiGeo, mat, MOST);
+  const skis = new THREE.InstancedMesh(skiGeo, skiMat, MOST);
   skis.name = 'skis';
   skis.frustumCulled = false;
   skis.castShadow = true;
@@ -641,17 +646,19 @@ export function buildSurfers(at, low = false) {
      * put on: whatever is in the shade is still its own colour.
      */
     lift() {
-      const was = mat.onBeforeCompile;
-      const key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
-      mat.onBeforeCompile = (sh, r) => {
-        was.call(mat, sh, r);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
+      for (const m of [mat, skiMat]) {
+        const was = m.onBeforeCompile;
+        const key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+        m.onBeforeCompile = (sh, r) => {
+          was.call(m, sh, r);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
 if ( dot( vViewPosition, vViewPosition ) < 0.4 ) discard;
 outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) + vec3( 0.01, 0.014, 0.03 ) );
 #include <opaque_fragment>`);
-      };
-      mat.customProgramCacheKey = () => `${key}|surfer`;
-      mat.needsUpdate = true;
+        };
+        m.customProgramCacheKey = () => `${key}|surfer`;
+        m.needsUpdate = true;
+      }
     },
     frame,
     hide,
@@ -696,8 +703,9 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
         }
       }
       rope.material.dispose();
-      unworn();
+      unworn.forEach((f) => f());
       mat.dispose();
+      skiMat.dispose();
       skis.dispose();
       group.clear();
     },

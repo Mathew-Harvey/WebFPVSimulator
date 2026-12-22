@@ -265,10 +265,12 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       q.m.visible = dx * dx + dz * dz < q.d * q.d;
     }
   };
-  const leaves = cel({
+  const leafy = () => cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
-  const wood = set.real ? woodMeshes(B.trees, leaves, { low, tier }) : null;
+  const leaves = leafy();
+  const leavesFar = leafy();
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {
@@ -404,6 +406,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     coat.dispose();
     leaves.dispose();
+    leavesFar.dispose();
     if (wood) {
       wood.dispose();
     }

@@ -933,6 +933,16 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
 }
 
 /*
+ * A material on one drawn thing and on many at once is two programs, and the
+ * renderer works out which from nothing twice a frame: the drift cars' wheels
+ * did it, a tenth of a millisecond of every flight past them.
+ */
+async function onePaint(ev) {
+  const both = await ev(`const on = new Map(); window.__mapScene().traverse((o) => { for (const m of o.geometry && o.material ? [].concat(o.material) : []) { const q = on.get(m) || new Map(); q.set(Boolean(o.isInstancedMesh), o.name); on.set(m, q); } }); return [...on.values()].filter((q) => q.size > 1).map((q) => [...q.values()].join(' and ')).join(', ');`);
+  check('no material is drawn both by itself and by the dozen', both === '', both);
+}
+
+/*
  * RIDE IT (src/game/ride.js): the pilot on the bike. From the Mini games
  * card's own door to the top of the hill, a run through the gate, the
  * pause's rows, the finish with its results and the edit, and off the bike
@@ -972,6 +982,7 @@ async function sceneRide() {
       return;
     }
     check('and the quad was never seen on the way', await ev('return window.__bare;') === 0, await ev("return window.__bareAt.join(', ')"));
+    await onePaint(ev);
     await ev(`window.__rideSent = [];
       const real = window.fetch;
       const rows = [['Moss', 'GB', 36950], ['Kiri T', 'NZ', 37200], ['Cy Wren', 'AU', 39900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));
@@ -1758,6 +1769,7 @@ async function sceneDrive() {
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
+    await onePaint(ev);
     const SEE = 'r.fx.material.uniforms.uSee.value';
     check('smoke between the driver and their own car is seen through', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
     check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
@@ -2118,6 +2130,7 @@ async function sceneSurf() {
       return;
     }
     check('the loading screen is gone', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 60000));
+    await onePaint(ev);
     check('the set up page is first, with somebody on those waves behind it', await until(`${R} return Boolean(r.setup) && r.state === 'page' && r.people.self.on;`, 10000));
     const sheet = await ev("return document.querySelector('.gs.is-setup').textContent;");
     check('with the waves, the colours, the help and the camera on it', ['Ryujin Point', 'Set up', 'Waves', 'Heavy', 'Colours', 'Help', 'Assisted', 'Camera', 'Bot quad', 'Film from a quad', 'lets go of the rope'].every((w) => sheet.includes(w)), sheet);
@@ -2751,6 +2764,7 @@ async function sceneGtTrack() {
     check('it is kept for the card on the menu', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).track") === 'gtparco');
     await ev('window.__stopAt = null; await window.__lapAt(320, 0.9); return 1;');
     check('and it is run to the flag', await on('gtparco', 'done'));
+    await onePaint(ev);
     const tag = await ev("return document.querySelector('.gt-res .gs-tag').textContent;");
     check('the results name it', /Parco Veloce, 1 lap/.test(tag), tag);
     await until("return document.querySelector('.ride-b-tabs') !== null", 8000);

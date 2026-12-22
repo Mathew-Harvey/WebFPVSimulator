@@ -216,17 +216,23 @@ export class DrawnCar {
     this.key = key;
     this.map = paintCar(this.body, this.livery, size);
     this.material = carMaterial(this.map, light);
+    /* The wheels' own, though it is the same paint: a material that is on one
+     * drawn thing and on four at once is two programs, and the renderer works
+     * out which from nothing, twice a frame for every car there is. */
+    this.rims = carMaterial(this.map, light, this.material.userData.car);
     this.root = new THREE.Group();
     this.root.name = `drift:${this.body.id}`;
     this.lean = new THREE.Group();
     this.shell = new THREE.Mesh(s.shell, this.material);
     this.shell.castShadow = shadow;
     this.shell.receiveShadow = true;
+    this.shell.matrixAutoUpdate = false;
     this.lean.add(this.shell);
-    this.wheels = new THREE.InstancedMesh(s.wheel, this.material, 4);
+    this.wheels = new THREE.InstancedMesh(s.wheel, this.rims, 4);
     this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.wheels.castShadow = false;
     this.wheels.receiveShadow = true;
+    this.wheels.matrixAutoUpdate = false;
     this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
       map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -304,6 +310,7 @@ export class DrawnCar {
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
+    this.rims.dispose();
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();

@@ -80098,6 +80098,24 @@ at ten sizes now, down to 640 by 320 and 360 by 640.
 Flight again on this version, paired against main 42b5798c in software: the
 town whole frame +0.2% on Low and -0.8% on High, inside the noise.
 
+### One paint, one program
+
+The drift cars' thread found it: a material on a mesh and on an instanced mesh
+is two programs, so three.js works out which from nothing, twice a frame. The
+same was in the bikes (their wheels, and the ghost of a best run), the
+surfers' skis and the woods of the real circuits, near and far. Each has a
+second material of the same paint now, and `onePaint` in `minigames-check`
+asks it of the whole scene in ride, surf, gttrack and drive. It failed on the
+bikes' ghost, which reading the code had missed. The motocross map on main has
+it too (`src/maps/moto/bikes.js`, wheels) and is left for a change of its own.
+
+Latency: script time off every frame that has one of these in view, nothing
+added. Not timed for the three small ones. Run on it: check:ride,
+check:downhill, check:surf, check:gt, check:drive, minigames-check ride,
+downhill, surf, gttrack and drive, lint:i18n, lint:preload, lint:boot and one
+round of every game on Low and on High. `npm run verify` was run on 119f149b,
+before this, by another thread: 17 of 18, check 16 failing as on main.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.
@@ -80127,7 +80145,22 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
 - A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
 - The smoke close up was the scales of a fish: every puff had a pen line right round it. A third of them have one now, and they come in different sizes. It also hid the driver's own car and the bend in a tandem, which no check had an eye for and large pictures showed at once. What stands between the lens behind a car and that car is seen through now (`uSee` in `src/car/fx.js`), another car's smoke more than one's own; in a film it is as thick as ever. The two things together are a few more sums at each corner of a puff and about 7% less area drawn.
+- Flying past the drift cars on Low was 0.1 to 0.3 ms of script a frame slower than on main, in either order of the pages, which the first timings had put down to the rig. A profile said where: a car's body and its four wheels were one material on a mesh and on an instanced mesh, which is two programs, so the renderer worked out which from nothing twice a frame for every car. The wheels have their own now. `minigames-check` `drive` fails on any material drawn both ways, and was seen to fail with the fix out. The race cars had it too.
 - With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.
+
+### For the latency rule
+
+- FLYING, frames paired against main (42b5798) on Drift Matsuri, drawn in software, so proxies. High: whole frame 1.4% down. Low, after the fix above: whole frame 0.7% up and script level (2.4 to 2.5 ms), inside what main against itself moves. GL calls on Low 605 to 585, draws 187 to 173. No new work in sampling, polling, the step or the hand off.
+- DRIVING: the smoke is a few more sums at each corner of a puff and less area; nothing is compiled or sent for the first time during a run.
+- Input to screen on a real machine has not been read.
+
+### Checks
+
+- `check:drive` 394, `check:wheel` 60, `bench:drift` 78 of 78, `check:loud`, `check:padnav`: passed.
+- `minigames-check` drive, drivetouch, drivewheel, drivecircuit, drivering, drivesound, gt, gttrack, pattern, menu, film: all passed; drive, drivecircuit, gt and gttrack again after the last change.
+- `together-shots` drive and drivecircuit against the release branch's board: passed, and again after the last change.
+- `lint:i18n`, `lint:boot`, `lint:preload`, `lint:3d`: clean. `lint:nouns` fails as it does on main.
+- Not run: `npm run verify`. Not driven by a person, and no real wheel has been on it.
 
 ## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
 

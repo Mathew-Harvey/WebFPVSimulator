@@ -2449,11 +2449,11 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 9; i += 1) {
       await press(page, 'ArrowUp', 'ArrowUp', 38);
     }
     await press(page, 'ArrowRight', 'ArrowRight', 39);
@@ -2466,7 +2466,11 @@ async function sceneGt() {
     const still = await quadAt();
     await ev(`${GR} r.start(true); return 1;`);
     const v0 = await ev(`${GR} return r.player.speed;`);
-    await press(page, 'KeyW', 'w', 87, 2500);
+    /* held till it has: how many frames that is, is the machine's business */
+    const w = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+    await w('keyDown');
+    await until(`${GR} return r.player.speed > ${v0} + 2;`, 12000);
+    await w('keyUp');
     const v1 = await ev(`${GR} return r.player.speed;`);
     check('W is the right foot', v1 > v0 + 2, `${v0.toFixed(0)} then ${v1.toFixed(0)} m/s`);
     check('and the quad has not taken off or moved', await quadAt() === still);

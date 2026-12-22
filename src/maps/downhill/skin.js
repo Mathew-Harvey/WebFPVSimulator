@@ -1125,9 +1125,11 @@ export function wornOf(mat, name = 'gear', amount = 1) {
  * Give every toon batch under `root` its marks. The batches that carry
  * their colours on the vertices read each vertex's own; one of a single
  * colour is that colour's surface all over. Materials are cloned, because
- * the kit shares them with other maps. Returns { apply(object), dispose() }.
+ * the kit shares them with other maps. `over` is { surface: [metres, ink] }
+ * for a map that wants one drawn at another size. Returns { apply(object),
+ * dispose() }.
  */
-export function skinOf(root, { low = false, anisotropy = 1 } = {}) {
+export function skinOf(root, { low = false, anisotropy = 1, over = {} } = {}) {
   shared = shared || drawnTexture();
   shared.anisotropy = Math.max(shared.anisotropy, anisotropy);
   users += 1;
@@ -1138,7 +1140,7 @@ export function skinOf(root, { low = false, anisotropy = 1 } = {}) {
       byHex.set(spec.c, LAYER[surface]);
     }
   }
-  const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / SURFACES[n].m, SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.057, SURFACES[n].far ? LAYER.cliff : 0));
+  const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / (over[n] ? over[n][0] : SURFACES[n].m), over[n] ? over[n][1] : SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.057, SURFACES[n].far ? LAYER.cliff : 0));
   const uniforms = { uDhInk: { value: shared }, uDhSurf: { value: surf } };
   const made = new Map();
   const wide = !low;

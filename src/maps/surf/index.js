@@ -110,46 +110,78 @@ function horizon(r) {
     }
   };
   const wob = (u, s) => Math.sin(u * 19 + s) * 0.5 + Math.sin(u * 43 + s * 2.1) * 0.28 + Math.sin(u * 7 + s * 0.7) * 0.6;
-  /* the mountain: over the headland's shoulder, where a surfer looks */
-  const M0 = 0.62;
-  const M1 = 1.5;
-  const mid = (M0 + M1) / 2;
-  const peak = r * 0.235;
-  const cone = (u) => {
-    const d = Math.abs(u - 0.5) * 2;
-    return peak * (Math.max(0, 1 - d) ** 1.75 * 0.93 + (d < 0.045 ? 0 : 0) + 0.02) - (d < 0.05 ? (0.05 - d) * peak * 0.4 : 0);
-  };
-  const N = 96;
-  ridge(M0, M1, N, cone, 0x5f86bd, 1.02);
-  /* its shaded side, away from the sun */
-  for (let i = 0; i < N / 2; i += 1) {
-    const u0 = i / N;
-    const u1 = (i + 1) / N;
-    const p0 = M0 + (M1 - M0) * u0;
-    const p1 = M0 + (M1 - M0) * u1;
-    const q = 0.72;
-    const s = (u) => -3 + (cone(u) + 3) * (q + 0.14 * wob(u * 3, 1));
-    tri(at(p0, -3, 1.015), at(p0, s(u0), 1.015), at(p1, s(u1), 1.015), 0x5078b2);
-    tri(at(p0, -3, 1.015), at(p1, s(u1), 1.015), at(p1, -3, 1.015), 0x5078b2);
-  }
-  /* the snow, its hem torn down the gullies */
-  const snow = (u) => peak * (0.6 + 0.09 * (Math.abs(((u * 26) % 2) - 1) - 0.4) + 0.05 * wob(u * 5, 2));
-  for (let i = 0; i < N * 2; i += 1) {
-    const u0 = i / (N * 2);
-    const u1 = (i + 1) / (N * 2);
-    const h0 = cone(u0);
-    const h1 = cone(u1);
-    const s0 = Math.min(h0, snow(u0));
-    const s1 = Math.min(h1, snow(u1));
-    if (h0 - s0 < 0.01 && h1 - s1 < 0.01) {
-      continue;
+  /*
+   * THE MOUNTAIN, over the headland's shoulder where a surfer looks. Laid in
+   * level strips from the foot to the crater, so that everything on it can
+   * run down it: its two sides sweep out as a volcano's do, the edge between
+   * the sunny side and the shaded one wanders, gullies fan out from under the
+   * top, and the snow comes down them in tongues.
+   */
+  const MID = 1.06;
+  const WIDE = 0.5;
+  const PEAK = r * 0.232;
+  /* half its width at `v`, 0 at the foot and 1 at the top */
+  const half = (v) => WIDE * (0.045 + 0.955 * (1 - v ** 0.52));
+  const rag = (v, s) => Math.sin(v * 23 + s) * 0.5 + Math.sin(v * 57 + s * 1.7) * 0.3;
+  const side = (v, s) => MID + s * half(v) * (1 + 0.035 * rag(v, 3 + s) * (1 - v));
+  const place = (u, v, k) => at(side(v, -1) + (side(v, 1) - side(v, -1)) * u, v * PEAK - 3, k);
+  /* what is between two lines u0(v) and u1(v), from v0 to v1. A wide one is
+   * cut across as well: one flat sheet from side to side bows in towards the
+   * eye, in front of everything laid on it */
+  const run = (u0, u1, v0, v1, n, hex, k) => {
+    const cuts = Math.ceil((u1(v0) - u0(v0) + 1e-4) / 0.07);
+    for (let i = 0; i < n; i += 1) {
+      const a = v0 + ((v1 - v0) * i) / n;
+      const b = v0 + ((v1 - v0) * (i + 1)) / n;
+      for (let q = 0; q < cuts; q += 1) {
+        const ua = (v) => u0(v) + ((u1(v) - u0(v)) * q) / cuts;
+        const ub = (v) => u0(v) + ((u1(v) - u0(v)) * (q + 1)) / cuts;
+        tri(place(ua(a), a, k), place(ua(b), b, k), place(ub(b), b, k), hex);
+        tri(place(ua(a), a, k), place(ub(b), b, k), place(ub(a), a, k), hex);
+      }
     }
-    const p0 = M0 + (M1 - M0) * u0;
-    const p1 = M0 + (M1 - M0) * u1;
-    const hex = p0 < mid ? 0xc4d2f0 : 0xfff3e2;
-    tri(at(p0, s0, 1.01), at(p0, h0, 1.01), at(p1, h1, 1.01), hex);
-    tri(at(p0, s0, 1.01), at(p1, h1, 1.01), at(p1, s1, 1.01), hex);
+  };
+  const ZERO = () => 0;
+  const ONE = () => 1;
+  /* where the shade stops: to the shaded side of the middle at the top, and
+   * out along a spur as it comes down */
+  const edge = (v) => 0.47 + 0.05 * rag(v * 0.8, 1) - 0.1 * (1 - v);
+  run(ZERO, ONE, 0, 1, 40, 0x7a9ccb, 1.02);
+  run(ZERO, edge, 0, 1, 40, 0x5479b4, 1.018);
+  /* gullies: each a sliver from under the top, opening as it goes down */
+  const gully = (u0, v0, v1, w, hex, k) => {
+    const mid = (v) => 0.5 + (u0 - 0.5) * (1 + 0.1 * rag(v, u0 * 40));
+    const wide = (v) => w * Math.sin(Math.PI * Math.min(1, Math.max(0, (v0 - v) / (v0 - v1)))) ** 0.8;
+    run((v) => mid(v) - wide(v), (v) => mid(v) + wide(v), v1, v0, 14, hex, k);
+  };
+  for (const [u, v0, v1, w] of [[0.56, 0.8, 0.1, 0.012], [0.63, 0.7, 0.04, 0.016], [0.7, 0.86, 0.22, 0.013], [0.77, 0.6, 0.02, 0.014], [0.84, 0.74, 0.12, 0.012], [0.91, 0.5, 0.04, 0.01]]) {
+    gully(u, v0, v1, w, 0x5f86bd, 1.014);
   }
+  for (const [u, v0, v1, w] of [[0.1, 0.52, 0.06, 0.01], [0.18, 0.74, 0.1, 0.013], [0.27, 0.62, 0.02, 0.013], [0.35, 0.8, 0.2, 0.011]]) {
+    gully(u, v0, v1, w, 0x4567a2, 1.014);
+  }
+  /* the snow: whole over the shoulders, and tongues of it down the ribs */
+  const LINE = 0.64;
+  run(ZERO, ONE, LINE, 1, 16, 0xfff3e2, 1.01);
+  run(ZERO, edge, LINE, 1, 16, 0xbccbee, 1.008);
+  const TONGUES = 13;
+  for (let i = 0; i < TONGUES; i += 1) {
+    const a = i / TONGUES;
+    const b = (i + 1) / TONGUES;
+    const mid = (a + b) / 2 + 0.012 * Math.sin(i * 5.1);
+    const drop = 0.07 + 0.15 * Math.abs(Math.sin(i * 2.4 + 0.6)) * (1 - Math.abs(mid - 0.5));
+    const hex = mid < edge(LINE) ? 0xbccbee : 0xfff3e2;
+    const open = (v) => Math.max(0, (v - LINE + drop) / drop) ** 0.72;
+    run((v) => mid + (a - mid) * open(v), (v) => mid + (b - mid) * open(v), LINE - drop, LINE + 0.002, 7, hex, 1.009);
+    /* and rock showing through it between them */
+    if (i > 0) {
+      const up = 0.03 + 0.12 * Math.abs(Math.sin(i * 1.7));
+      const rock = a < edge(LINE) ? 0x5479b4 : 0x7a9ccb;
+      run((v) => a - 0.013 * (1 - (v - LINE) / up), (v) => a + 0.013 * (1 - (v - LINE) / up), LINE - 0.004, LINE + up, 5, rock, 1.004);
+    }
+  }
+  /* the crater's far lip, seen over the near one */
+  run((v) => 0.3 + (v - 0.985) * 6, (v) => 0.86 - (v - 0.985) * 5, 0.985, 1.012, 2, 0xa9bce6, 1.006);
   /* the hills round its foot, and the islands */
   ridge(0.3, 1.9, 90, (u) => 10 + 9 * wob(u * 1.4, 0.3) + 14 * Math.sin(u * Math.PI), 0x86a8d6, 0.99);
   ridge(3.72, 4.02, 30, (u) => Math.sin(u * Math.PI) ** 0.6 * (17 + 5 * wob(u, 1)), 0x9dbbe0, 1);
@@ -204,8 +236,17 @@ function drawLand(ground, into) {
         const b = node(i + 1, j);
         const c = node(i, j + 1);
         const d = node(i + 1, j + 1);
-        tri(a, b, d);
-        tri(a, d, c);
+        /* cut across between the two corners that face most alike, so the
+         * edge of the light runs along the cuts. All one way, it came down
+         * the cliff as the teeth of a saw */
+        const like = (p, q) => p.n[0] * q.n[0] + p.n[1] * q.n[1] + p.n[2] * q.n[2];
+        if (like(a, d) >= like(b, c)) {
+          tri(a, b, d);
+          tri(a, d, c);
+        } else {
+          tri(a, b, c);
+          tri(b, d, c);
+        }
       }
     }
   }
@@ -291,7 +332,13 @@ export async function buildMap(shell, onProgress, options) {
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   const aniso = fine ? 4 : (low ? 1 : 2);
-  const skin = props ? skinOf(props, { low, anisotropy: aniso }) : null;
+  const skin = props ? skinOf(props, {
+    low,
+    anisotropy: aniso,
+    /* a boulder here is seen across the bay: a stone's own marks on it were
+     * courses of brick */
+    over: { rock: [21, 0.8] },
+  }) : null;
   const land = landPaint({ id: 'surf', low, sun: SKY.sun.at, anisotropy: aniso });
   const earth = new THREE.Group();
   earth.name = 'land';

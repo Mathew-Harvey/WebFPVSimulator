@@ -180,6 +180,7 @@
     'src/game/surfbot.js',
     'src/game/surfgoals.js',
     'src/game/surfjudge.js',
+    'src/game/surflesson.js',
     'src/game/surfmodel.js',
     'src/game/surfsound.js',
     'src/game/track.js',

@@ -57,9 +57,9 @@ import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
-/* How loud a race car is: as loud as the drift cars, a little over a quad
- * flown hard, with room over it for the rest of the field. */
-export const LOUD = 0.6;
+/* How loud a race car is: as loud as the drift cars once the field is round
+ * it, which is what is held by scripts/loud-check.js. */
+export const LOUD = 0.24;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },

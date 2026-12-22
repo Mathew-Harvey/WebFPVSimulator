@@ -67,9 +67,11 @@ const JUDGE_EVERY = 8;
  * nobody has won: they run it again. */
 const GRID_GAP = 9;
 const AGAIN = 2;
-/* How loud the cars are: as loud as a quad flown hard and a little over, with
- * the soft clip at the end of the chain left alone (src/render/audio.js). */
-const LOUD = 0.6;
+/* How loud the cars are: over a quad by enough to be the star and not by so
+ * much that a pilot reaches for the volume, with the music under it still
+ * heard. All four games on the ground are held to that beside each other by
+ * scripts/loud-check.js. */
+const LOUD = 0.33;
 const COUNT_MS = 3000;
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;

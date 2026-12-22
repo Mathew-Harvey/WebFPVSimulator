@@ -197,6 +197,7 @@
     "dogroom:selftest": "node scripts/dogroom-selftest.js",
     "ribbons:selftest": "node scripts/ribbons-selftest.js",
     "check:rounds": "node scripts/rounds-check.js",
+    "check:loud": "node scripts/loud-check.js",
     "check:minigames": "node scripts/minigames-check.js",
     "contact:selftest": "node scripts/contact-selftest.js",
     "score:selftest": "node scripts/score-selftest.js",

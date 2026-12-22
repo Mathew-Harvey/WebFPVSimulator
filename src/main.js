@@ -3038,13 +3038,15 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         },
         onChange: () => ui.act('fight-change'),
+        onWatch: () => reelStart(),
         /* A room's Leave leaves the room, back on the Mini games page, as
          * its pause's Quit to title does. */
         onLeave: () => ui.act(fightGame && fightGame.room ? 'room-title' : 'fight-leave'),
       });
     }
     fightHud = fightHuds[kind];
-    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
+    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideGame.film) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
+    fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();
@@ -3532,7 +3534,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the table's time a solo fight starts its next round, and a
      * room's table is put away: its next round is the host's to start. */
-    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS) {
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !(rideGame && rideGame.film)) {
       fightNewRound();
     }
     const t = feedFraction(ahead);
@@ -5432,7 +5434,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying && rideGame) {
+    if (flying && rideGame && !rideGame.film) {
       const w = rideGame.wire();
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
@@ -12442,6 +12444,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideView = at;
       rideGame = new Ride(at.downhill, ui.root, {
         audio,
+        root: ui.root,
+        canvas: shell.renderer.domElement,
         scene: at.scene,
         wear: at.wearLight,
         keys: () => input.keys,
@@ -12462,6 +12466,60 @@ export async function boot({ loading, bootStart, mapId }) {
       document.body.classList.add('is-riding');
     }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
       rideLoading = false;
+    });
+  }
+  /*
+   * THE PILOT'S OWN FILM (src/game/reel.js) on the downhill courses. The
+   * tape is made with the round and runs while the judge's take does: one
+   * copy of a couple of hundred numbers a frame, sixty times a second at
+   * most, after the camera is where it will be drawn from. Watching it is a
+   * ride with no rider: the craft is held as seated and the lens is the
+   * film's.
+   */
+  let filmTape = null;
+  let filmLib = null;
+  let filmWas = null;
+  function filmTick(clock) {
+    const game = view.filmGame;
+    if (!filmLib) {
+      filmLib = {};
+      import('./game/reel.js').then((m) => {
+        filmLib = m;
+      }).catch((e) => console.warn('film: nothing will be kept', e));
+    }
+    if (!filmLib.Tape || rideGame) {
+      return;
+    }
+    if (!filmTape || filmTape.bikes !== view.downhill.bikes) {
+      filmTape = new filmLib.Tape(view.downhill.bikes);
+    }
+    const on = game.film.running && !(fightGame && fightGame.over);
+    if (on && !filmWas) {
+      filmTape.clear();
+    }
+    filmWas = on;
+    if (on && mode === 'flight' && ui.screen === 'flight') {
+      filmTape.put(clock, shell.camera);
+    }
+  }
+  function reelStart() {
+    if (rideGame || !filmLib || !filmLib.Reel || !filmTape || filmTape.n < 10 || !view || !view.downhill) {
+      return;
+    }
+    const pts = view.filmGame.film.summary;
+    reset({ keepRound: true });
+    rideView = view;
+    rideGame = new filmLib.Reel(filmTape, view.downhill, ui.root, {
+      audio,
+      canvas: shell.renderer.domElement,
+      line: pts && pts.score > 0 ? `${pts.score} points` : '',
+      close: () => {
+        rideStop();
+        /* back to the table, with its whole wait to run again */
+        if (fightGame && fightGame.over) {
+          fightGame.overAtMs = fightGame.clockMs;
+        }
+      },
     });
   }
   ui.onRide = (what) => {
@@ -14958,10 +15016,15 @@ export async function boot({ loading, bootStart, mapId }) {
        * impact frame, or a replay seen through it), never the intro, the
        * finish camera or a chase camera. A uniform, set only when one of
        * its inputs moved: see src/render/fisheye.js. */
-      setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
+      setFisheye(view.post, fpvLens || (rideGame && rideGame.film) || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
       view.post.render();
       gpuGate.submitted(performance.now());
+      /* The pilot's film keeps what was just drawn, after it was handed to
+       * the GPU, so keeping it never holds a frame up. */
+      if (view.downhill && fightGame && fightKind === 'drift') {
+        filmTick(simTimeMs - 1 + a);
+      }
       timerDraws += 1;
       if (timerJudging) {
         timerYield.noteDraw(renderStart);

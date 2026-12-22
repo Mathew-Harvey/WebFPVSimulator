@@ -111,7 +111,7 @@ export function browserSteamLanguage() {
 /* Where a Steam link stands, as the board counts it: STEAM_PLACES in its
  * src/validate.js is a closed list and a word not on it is refused, so a
  * new place is added there first. */
-export const STEAM_PLACES = ['title', 'about', 'prompt', 'page', 'note', 'licence'];
+export const STEAM_PLACES = ['title', 'about', 'prompt', 'page', 'note', 'licence', 'film'];
 
 /*
  * PayPal donations, any amount. PayPal's own no-script donate address takes

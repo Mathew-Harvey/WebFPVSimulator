@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,ridetouch]
+ *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,ridetouch,film]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -1055,6 +1055,92 @@ async function sceneRideTouch() {
   }
 }
 
+/*
+ * THE FILM (src/ui/filmscreen.js): the run a rider rode and the take a pilot
+ * shot, watched back. That it is the actual run, moment for moment; that the
+ * web offers nothing that saves it, no video, no link, no recorder fetched,
+ * and says where it can be kept; and that the Steam edition has the button
+ * and a file comes out of it.
+ */
+async function sceneFilm() {
+  const R = 'const r = window.__ride();';
+  const press = (words) => `const b = [...document.querySelectorAll('.ride-p-acts button, .df-result .df-btn, .fs button')].find((e) => e.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
+  /* a whole run ridden by the ride's own frames, pedalling, off the clock */
+  const RUN = `${R} const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false }); let n = 0; const seen = []; while (r.state !== 'done' && n < 9000) { r.frame(16, null, false); n += 1; if (n % 97 === 0 && r.state === 'run') { seen.push([r.runMs, r.pose.x, r.pose.y, r.pose.z]); } } r.read = real; r.held = true; window.__seen = seen; return r.state === 'done' && seen.length > 8;`;
+  for (const steam of [false, true]) {
+    console.log(`film: a run watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
+    const page = await openPage({
+      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? ['window.webfpvDesktop = {};'] : [],
+    });
+    const { ev, until } = asks(page);
+    try {
+      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      check('the loading screen is gone, and not a clear sheet over the game', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 60000));
+      check('a whole run is ridden', await ev(RUN));
+      check('the results offer the film', await ev(press('Watch your film')));
+      const over = await until("const f = document.querySelector('.fs'); if (!f) return false; const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return Boolean(t && f.contains(t));", 5000);
+      check('and it is up, over everything', over, over ? '' : await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return t ? t.tagName + '.' + t.className + ' in ' + t.parentNode.className : 'nothing'"));
+      const off = await ev(`${R} let worst = 0; for (const q of window.__seen) { r.screen.seek(q[0]); r.playEdit(0); worst = Math.max(worst, Math.hypot(r.pose.x - q[1], r.pose.y - q[2], r.pose.z - q[3])); } return worst;`);
+      check('it is the actual run: the rider is where they were', off < 0.35, `${off.toFixed(3)} m at worst`);
+      await ev(press('The edit'));
+      check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bars.group.visible;`, 5000));
+      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film'), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
+      check('no video and no link to one on the page, and no right click', !saves.video && !saves.link && saves.menu && !saves.rec, JSON.stringify(saves));
+      check(steam ? 'Steam has Save film' : 'the web has no Save film', saves.save === steam);
+      if (steam) {
+        await ev(`URL.createObjectURL = ((f) => (b) => { window.__blob = b; return f.call(URL, b); })(URL.createObjectURL); HTMLAnchorElement.prototype.click = function () { window.__file = this.download; }; ${R} const k = r.take.findIndex((q) => q.t > 2500); r.take.length = k; r.edit.end = r.take[k - 1].t; r.edit.i = 0; r.screen.film.ms = r.edit.end; return 1;`);
+        await ev(press('Save film'));
+        check('and a video comes out of it', await until('return Boolean(window.__blob && window.__file)', 90000), await ev("return window.__blob ? window.__blob.type + ' ' + window.__blob.size + ' ' + window.__file : 'nothing'"));
+        check('of a size that has a picture in it', await ev('return Boolean(window.__blob && window.__blob.size > 60000)'));
+        await until(`${R} return !r.screen.saving;`, 10000);
+        check('with no word about buying what they own', await ev("return !document.querySelector('.fs-steam')"));
+      } else {
+        await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
+        check('the end of it says how to keep it', await until("const e = document.querySelector('.fs-steam'); return Boolean(e && e.offsetParent && /save your films/.test(e.textContent) && /Get it on Steam/.test(e.textContent));", 20000));
+        check('and it can be watched again', await ev(press('Watch it again')) && await until(`${R} return r.edit.rate === 1 && document.querySelector('.fs-end').hidden;`, 3000));
+      }
+      await page.tap('Escape');
+      check('Escape is back on the results, not the pause', await until(`${R} return !r.screen && !document.querySelector('.fs') && !r.hud.panel.hidden && window.__ui.screen === 'flight' && !document.body.classList.contains('is-film');`, 5000));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+  console.log('film: a take shot from the air, watched back');
+  const { page, ev, until } = await flying('dhridge');
+  try {
+    await ev("window.__ui.dogfight = { game: 'drift', bots: 0, skill: 'ace' }; return 1;");
+    await until(`${G} return Boolean(g && g.film);`, 30000);
+    await ev('window.__stick(0, 0, 0, 0.55); return 1;');
+    await until(`${G} return g.startedMs >= 0;`, 20000);
+    /* what the pilot saw, kept beside the tape to hold it to: once a
+     * screen, where the shell may draw oftener, so the way between two of
+     * them is the measure */
+    await ev("window.__saw = []; const go = () => { const c = window.__camGround(); window.__saw.push([c.x, c.y, c.z]); if (window.__saw.length < 6000) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1;");
+    await until(`${G} return g.clockMs - g.startedMs > 7000;`, 200000);
+    await ev(`${G} g.takeFrom -= 61000; window.__filmCut(); return 1;`);
+    check('the table offers the film', await until("return [...document.querySelectorAll('.df-result .df-btn')].some((b) => b.textContent === 'Watch your film')", 20000));
+    await ev(press('Watch your film'));
+    check('and it is up', await until(`${R} return Boolean(r && r.film && document.querySelector('.fs'));`, 5000));
+    const off = await ev(`${R} const T = r.tape; const S = window.__saw; let worst = 0; let at = 0; for (let i = 5; i < T.n; i += 1) { const o = i * T.stride; let best = 9; let k = at; for (let j = at; j + 1 < S.length; j += 1) { const A = S[j]; const B = S[j + 1]; const L = [0, 1, 2].map((m) => B[m] - A[m]); const l2 = L[0] ** 2 + L[1] ** 2 + L[2] ** 2; let u = l2 > 0 ? [0, 1, 2].reduce((q, m) => q + (T.data[o + 1 + m] - A[m]) * L[m], 0) / l2 : 0; u = Math.max(0, Math.min(1, u)); const d = Math.hypot(...[0, 1, 2].map((m) => A[m] + L[m] * u - T.data[o + 1 + m])); if (d < best) { best = d; k = j; } if (d < 1e-4) break; } at = k; worst = Math.max(worst, best); } const w = T.stride; return [T.n, T.ms, worst,  Math.hypot(T.data[(T.n - 1) * w + 1] - T.data[1], T.data[(T.n - 1) * w + 2] - T.data[2])];`);
+    check('it is the actual take: the lens is where the pilot\'s was, all the way', off[0] > 10 && off[1] > 4000 && off[2] < 0.02 && off[3] > 1, JSON.stringify(off));
+    const held = await ev(`${G} return g.sinceOverMs();`);
+    await sleep(2500);
+    check('and the next round waits for it', await ev(`${G} ${R} return g.over && Boolean(r && r.film);`), String(held));
+    await page.tap('Escape');
+    check('Escape is back to the table', await until("return window.__ride() === null && !document.querySelector('.fs') && !document.querySelector('.df-result').classList.contains('is-off') && window.__ui.screen === 'flight'", 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
 /* The two questions every scene asks a page. */
 function asks(page) {
   const ev = async (body) => {
@@ -1082,6 +1168,7 @@ function asks(page) {
 try {
   if (wanted('ride')) await sceneRide();
   if (wanted('ridetouch')) await sceneRideTouch();
+  if (wanted('film')) await sceneFilm();
   if (wanted('menu')) await sceneMenu();
   if (wanted('afterpause')) await sceneAfterPause();
   if (wanted('quadswap')) await sceneQuadSwap();

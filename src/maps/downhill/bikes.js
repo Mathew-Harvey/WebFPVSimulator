@@ -202,6 +202,13 @@ export function buildRiders(look, R, low = false) {
     limber(bike, rd, distance);
     const turn = WHEEL_R * TAU;
     const roll = -((distance - Math.floor(distance / turn) * turn) / WHEEL_R);
+    bike.steer = steer;
+    bike.roll = roll;
+    wheel(k, steer, roll);
+  }
+
+  /* The two wheels of bike k where BODY has it. */
+  function wheel(k, steer, roll) {
     for (let w = 0; w < 2; w += 1) {
       E.set(0, w === 0 ? steer : 0, roll, 'YXZ');
       Q.setFromEuler(E);
@@ -214,6 +221,9 @@ export function buildRiders(look, R, low = false) {
   }
 
   function place(prev, curr, alpha, now) {
+    if (filming) {
+      return;
+    }
     const a = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
     const b = 1 - a;
     for (let k = 0; k < bikes.length; k += 1) {
@@ -260,7 +270,7 @@ export function buildRiders(look, R, low = false) {
    * a puff down. */
   let lastStep = -1;
   function emit(step, poses) {
-    if (!(step >= 0)) {
+    if (!(step >= 0) || filming) {
       return;
     }
     if (step < lastStep) {
@@ -338,6 +348,9 @@ export function buildRiders(look, R, low = false) {
     y: 0, pitch: 0, roll: 0, yaw: 0, air: 0,
   };
   function guestPut(id, pose, name, now) {
+    if (filming) {
+      return;
+    }
     let g = guests.find((q) => q.id === id) || guests.find((q) => q.id < 0);
     if (!g) {
       if (guests.length >= GUESTS) {
@@ -403,6 +416,9 @@ export function buildRiders(look, R, low = false) {
   }
   /* Once a frame, after the puts: whoever was not put is off their bike. */
   function guestSweep(now) {
+    if (filming) {
+      return;
+    }
     for (const g of guests) {
       if (g.on && g.seen !== now) {
         g.on = false;
@@ -412,9 +428,142 @@ export function buildRiders(look, R, low = false) {
     }
   }
 
+  /*
+   * A FILM OF THEM (src/game/reel.js): every bike as it is drawn, into a row
+   * of numbers and back. FILM_STRIDE to a bike: 1 on the ground, 2 in the
+   * air or 0 for not there, where it is, two of its three axes, the body's
+   * five shapes, the bars and the wheels' roll. While one plays, the pack's
+   * own bikes are left where the film puts them, and the dust is the film's.
+   */
+  const FILM_STRIDE = 17;
+  const FILM_MOST = own + GUESTS;
+  let filming = false;
+  let dustAt = -1;
+  const near = { d: 0, v: 0, air: false };
+  function filmSave(out, at) {
+    for (let k = 0; k < FILM_MOST; k += 1) {
+      const o = at + k * FILM_STRIDE;
+      const bike = bikes[k];
+      if (!bike || !bike.on) {
+        out[o] = 0;
+        continue;
+      }
+      const m = bike.mesh.matrix.elements;
+      out[o] = bike.air > 0 ? 2 : 1;
+      out[o + 1] = m[12];
+      out[o + 2] = m[13];
+      out[o + 3] = m[14];
+      out[o + 4] = m[0];
+      out[o + 5] = m[1];
+      out[o + 6] = m[2];
+      out[o + 7] = m[4];
+      out[o + 8] = m[5];
+      out[o + 9] = m[6];
+      const f = bike.mesh.morphTargetInfluences;
+      for (let j = 0; j < 5; j += 1) {
+        out[o + 10 + j] = f[j];
+      }
+      out[o + 15] = bike.steer;
+      out[o + 16] = bike.roll;
+    }
+  }
+  const AX = new THREE.Vector3();
+  const AY = new THREE.Vector3();
+  const AZ = new THREE.Vector3();
+  function filmShow(D, a, b, u, t, eye) {
+    const puff = Math.floor(t / DUST_EVERY);
+    const puffs = puff !== dustAt && dustAt >= 0;
+    dustAt = puff;
+    near.d = 99;
+    near.v = 0;
+    near.air = false;
+    for (let k = 0; k < bikes.length; k += 1) {
+      const o = a + k * FILM_STRIDE;
+      if (k >= FILM_MOST || !D[o]) {
+        hide(k);
+        continue;
+      }
+      const e = b + k * FILM_STRIDE;
+      const dx = D[e + 1] - D[o + 1];
+      const dy = D[e + 2] - D[o + 2];
+      const dz = D[e + 3] - D[o + 3];
+      const went = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const w = D[e] && went < 2 ? u : 0;
+      const at = (j) => D[o + j] + (D[e + j] - D[o + j]) * w;
+      const bike = bikes[k];
+      AX.set(at(4), at(5), at(6)).normalize();
+      AY.set(at(7), at(8), at(9));
+      AZ.crossVectors(AX, AY).normalize();
+      AY.crossVectors(AZ, AX);
+      BODY.makeBasis(AX, AY, AZ);
+      bike.on = true;
+      bike.x = at(1);
+      bike.y = at(2);
+      bike.z = at(3);
+      BODY.setPosition(bike.x, bike.y, bike.z);
+      const hl = Math.sqrt(AX.x * AX.x + AX.z * AX.z) || 1;
+      bike.hx = AX.x / hl;
+      bike.hz = AX.z / hl;
+      bike.air = D[o] > 1 ? 0.5 : 0;
+      bike.mesh.matrix.copy(BODY);
+      bike.mesh.matrixWorldNeedsUpdate = true;
+      bike.mesh.visible = true;
+      const f = bike.mesh.morphTargetInfluences;
+      for (let j = 0; j < 5; j += 1) {
+        f[j] = at(10 + j);
+      }
+      let turn = D[e + 16] - D[o + 16];
+      turn -= Math.round(turn / TAU) * TAU;
+      wheel(k, at(15), D[o + 16] + turn * w);
+      const v = went < 2 ? went / Math.max(0.004, filmGap / 1000) : 0;
+      const ex = bike.x - eye[0];
+      const ey = bike.y - eye[1];
+      const ez = bike.z - eye[2];
+      const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      if (d < near.d) {
+        near.d = d;
+        near.v = v;
+        near.air = bike.air > 0;
+      }
+      if (puffs && v > 3 && bike.air === 0) {
+        const lean = AZ.y < 0 ? -AZ.y : AZ.y;
+        if (lean > 0.3 || puff % 3 === k % 3) {
+          dust.put(puff * DUST_EVERY, bike.x - bike.hx * 0.62, bike.y + 0.2, bike.z - bike.hz * 0.62,
+            -bike.hx * v * 0.3, -bike.hz * v * 0.3, lean > 0.3 ? 0.16 : 0.08, hash01(puff, k, 3), hash01(puff + 7, k, 11), hash01(puff + 13, k, 17));
+        }
+      }
+    }
+    dust.draw(t);
+    return near;
+  }
+  let filmGap = 16;
+
   return {
     group,
     bikes,
+    FILM_STRIDE,
+    FILM_MOST,
+    filmSave,
+    /* gap: how long between the two moments, ms */
+    filmShow(D, a, b, u, t, eye, gap = 16) {
+      filmGap = gap;
+      return filmShow(D, a, b, u, t, eye);
+    },
+    filmCut() {
+      dust.clear();
+      dustAt = -1;
+    },
+    filmOn(on) {
+      filming = on;
+      dust.clear();
+      dustAt = -1;
+      lastStep = -1;
+      if (!on) {
+        for (let k = 0; k < bikes.length; k += 1) {
+          hide(k);
+        }
+      }
+    },
     guests,
     guestPut,
     guestSweep,

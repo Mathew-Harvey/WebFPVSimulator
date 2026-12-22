@@ -57,6 +57,7 @@ const TIPS_TOUCH = [
 ];
 
 const CSS = `
+#loading.is-ride:not([hidden]) { display: block; }
 #loading.is-ride { background: #1c2f4a; display: block; overflow: hidden; }
 #loading.is-ride .loading-mark, #loading.is-ride .loading-powered { display: none; }
 .rc-pic { position: absolute; inset: -4%; background-size: cover; background-position: 50% 40%; opacity: 0; transition: opacity .35s ease; animation: rc-drift 16s ease-out both; will-change: transform; }

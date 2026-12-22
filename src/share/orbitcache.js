@@ -480,7 +480,7 @@ function writeWebmDuration(bytes, durationMs) {
   return true;
 }
 
-async function stampClipDuration(blob, durationMs) {
+export async function stampClipDuration(blob, durationMs) {
   const type = blob.type || '';
   if (!type.includes('webm') || !(durationMs > 0)) {
     return blob;

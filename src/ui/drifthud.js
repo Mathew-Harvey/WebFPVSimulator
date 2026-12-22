@@ -54,6 +54,7 @@ export class DriftHud extends DogfightHud {
     /* Nothing to fire: the touch buttons never show. The pilot's own
      * score is the viewfinder's, so the panel here says where they stand. */
     this.touch.remove();
+    this.onWatch = opts.onWatch || null;
     const gl = el('div', 'df-lbl');
     this.placeText = el('em', null, '-');
     gl.append(el('span', null, 'YOUR PLACE'), this.placeText);
@@ -66,6 +67,7 @@ export class DriftHud extends DogfightHud {
     }
     this.visible = on;
     this.root.classList.toggle('is-off', !on);
+    document.body.classList.toggle('is-reeled', on && Boolean(this.last.over));
     if (this.root.parentNode) {
       this.root.parentNode.classList.toggle('df-on', on);
     }
@@ -207,6 +209,8 @@ export class DriftHud extends DogfightHud {
     if (L.over !== showing) {
       L.over = showing;
       this.result.classList.toggle('is-off', !showing);
+      /* the viewfinder's own card for the take would stand behind the table */
+      document.body.classList.toggle('is-reeled', showing);
       if (showing) {
         this.showResult(g, extra);
       }
@@ -277,6 +281,13 @@ export class DriftHud extends DogfightHud {
     leave.addEventListener('click', () => this.onLeave && this.onLeave());
     const keys = el('span', 'df-keys', '');
     this.resultKeys = keys;
+    /* the pilot's own take, watched back, where the map keeps one */
+    if (extra.film && extra.film()) {
+      const watch = el('button', 'df-btn', 'Watch your film');
+      watch.type = 'button';
+      watch.addEventListener('click', () => this.onWatch && this.onWatch());
+      row.append(watch);
+    }
     if (g.room) {
       /* The room's next round is the host's, its rules are on the host's
        * pause menu, and leaving is leaving the room. */

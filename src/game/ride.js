@@ -50,6 +50,7 @@ import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
+import { FilmScreen } from '../ui/filmscreen.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
@@ -114,6 +115,17 @@ const FILM_NEAR = 1.2;
 const FILM_FAR = 46;
 const FILM_COS = 0.42;
 const FILMER_GONE_MS = 600;
+/* The bot quad's shots between the features, by turns: how far along the
+ * course from the rider, how high, how long a lens and where on the rider it
+ * looks. And how far down the hill the drop in is watched from. */
+const SHOTS = ['chase', 'lead', 'low', 'high'];
+const RIGS = {
+  lead: { ds: 6.2, up: 1.35, fov: 48, look: 0.95 },
+  low: { ds: -3.4, up: 0.62, fov: 62, look: 1.05 },
+  high: { ds: -9, up: 5.6, fov: 50, look: 0.6 },
+};
+const SHOT_MS = 2700;
+const OPEN_S = 9;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
 const SHOT_MAX_MS = 6500;
@@ -495,6 +507,10 @@ export class Ride {
   }
 
   restart() {
+    if (this.screen) {
+      this.screen.dispose();
+      this.screen = null;
+    }
     if (this.hud) {
       this.hud.credit.textContent = '';
       this.hud.last.credit = '';
@@ -611,13 +627,13 @@ export class Ride {
       this.hud.box.classList.toggle('is-paused', paused);
     }
     if (this.edit) {
-      if (!paused && st.pedal > 0.4 && !this.busy()) {
+      if (!paused && st.pedal > 0.4 && !this.screen && !this.busy()) {
         this.restart();
         this.held = false;
       } else {
         this.playEdit(paused ? 0 : dt);
         if (this.sound) {
-          this.sound.frame(dt, this.heard(true), paused);
+          this.sound.frame(dt, this.heard(true), paused || this.edit.rate === 0);
         }
         return;
       }
@@ -691,7 +707,7 @@ export class Ride {
     if (T.length === 0 || this.runMs - T[T.length - 1].t >= 33) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance, f: this.filmers.size ? this.shot(p) : null,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down > 0, on: m.air ? 0 : 1, f: this.filmers.size ? this.shot(p) : null,
       });
     }
   }
@@ -849,9 +865,8 @@ export class Ride {
    * with the ground and the speed, and a landing pushes it down into the
    * rider's arms and back. Steady takes most of the shake out.
    */
-  helmet(dtMs, paused) {
+  helmet(dtMs, paused, m = this.model) {
     const p = this.pose;
-    const m = this.model;
     const L = this.look;
     const dt = paused ? 0 : dtMs / 1000;
     const bike = this.bikes.bikes[this.k].mesh;
@@ -881,7 +896,7 @@ export class Ride {
     /* the shake: three slow sines a rider's neck lets through, scaled by
      * the ground's roughness and the speed */
     const leg = legAt(this.course, m.s);
-    const rough = m.air || down ? 0.04 : surfaceOf(this.course, leg, m.onRamp(m.s)).rough;
+    const rough = m.air || down ? 0.04 : surfaceOf(this.course, leg, this.model.onRamp(m.s)).rough;
     const amp = (0.12 + rough) * Math.min(1, m.v / 12) * (this.steady ? 0.22 : 1);
     const t = L.t;
     const sx = (Math.sin(t * 3.1) + 0.6 * Math.sin(t * 5.3 + 1)) * 0.0042 * amp;
@@ -1058,11 +1073,7 @@ export class Ride {
     };
     act('Ride again', () => this.restart(), true);
     act(this.mode === 'assist' ? 'Try Manual' : 'Try Assisted', () => this.toggleMode());
-    act('Watch the edit', () => {
-      P.hidden = true;
-      this.edit.t = 0;
-      this.edit.i = 0;
-    });
+    act('Watch your film', () => this.watch());
     if (this.edit && this.edit.by.size) {
       const names = [...this.edit.by];
       P.append(el('div', 'ride-p-by', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
@@ -1088,10 +1099,185 @@ export class Ride {
     if (this.take.length < 10) {
       return;
     }
-    this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1 };
+    this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1, rate: 1, view: 0 };
     this.footage();
+    this.plan();
     this.camPos = null;
     this.held = true;
+  }
+
+  /*
+   * THE FILM, on its own screen (src/ui/filmscreen.js): the same run from
+   * the top, with the strip, and two ways to see it: as it was cut, or from
+   * the helmet it was ridden in.
+   */
+  watch() {
+    if (!this.edit || this.screen || typeof document === 'undefined') {
+      return;
+    }
+    const H = this.hud;
+    const e = this.edit;
+    H.panel.hidden = true;
+    e.t = 0;
+    e.i = 0;
+    e.shot = -1;
+    e.view = 0;
+    e.rate = 1;
+    this.camPos = null;
+    this.look.ready = false;
+    const cuts = this.cutsOf();
+    const by = [...e.by];
+    this.screen = new FilmScreen(this.env.root || H.box.parentNode, {
+      kicker: 'Your run',
+      title: this.course.name,
+      line: by.length ? `Filmed by ${by.length > 1 ? `${by.slice(0, -1).join(', ')} and ${by[by.length - 1]}` : by[0]}` : `${MODE_NAMES[this.result.mode]}, ${fmt(this.result.ms)}`,
+      ms: e.end,
+      cuts,
+      views: ['The edit', 'Helmet cam'],
+      canvas: this.env.canvas,
+      audio: this.env.audio,
+      file: `webFPV ${this.course.name} ${fmt(this.result.ms).replace(':', '.')}`,
+    }, {
+      seek: (t) => {
+        e.t = t;
+        e.i = 0;
+        e.shot = -1;
+        this.camPos = null;
+        this.look.ready = false;
+      },
+      play: (on) => {
+        e.rate = on ? 1 : 0;
+      },
+      view: (i) => {
+        e.view = i;
+        e.shot = -1;
+        this.camPos = null;
+        this.look.ready = false;
+      },
+      close: () => this.unwatch(),
+    });
+  }
+
+  unwatch() {
+    if (!this.screen) {
+      return;
+    }
+    this.screen.dispose();
+    this.screen = null;
+    /* the key that closed it is not a pedal */
+    this.held = true;
+    if (this.edit) {
+      this.edit.rate = 1;
+      this.edit.view = 0;
+      this.edit.shot = -1;
+      this.camPos = null;
+      this.showPanel();
+    }
+  }
+
+  /*
+   * THE BOT QUAD'S OWN SHOTS, one to every moment no friend was filming: the
+   * drop in from in front, a hover beside each feature, and between those
+   * the angles in SHOTS by turns, none of them held long enough to be dull.
+   * q.shot is which, and q.set the number of the set up, so a change of it
+   * is a cut.
+   */
+  plan() {
+    const T = this.take;
+    let set = 0;
+    let turn = 0;
+    let from = 0;
+    let was = '';
+    let left = 0;
+    for (let i = 0; i < T.length; i += 1) {
+      const q = T[i];
+      const z = q.cut < 0 ? this.zoneAt(q.s) : null;
+      const what = q.cut >= 0 ? `f${q.cut}` : (z ? `z${z.s0}` : (q.s < OPEN_S ? 'open' : 'run'));
+      if (what !== was) {
+        set += 1;
+        was = what;
+        from = q.t;
+        if (what === 'run') {
+          /* how long this stretch is, cut into even shots near SHOT_MS */
+          let j = i;
+          while (j < T.length && T[j].cut < 0 && !this.zoneAt(T[j].s)) {
+            j += 1;
+          }
+          const ms = T[j - 1].t - q.t;
+          left = ms / Math.max(1, Math.round(ms / SHOT_MS));
+          turn += 1;
+        }
+      } else if (what === 'run' && q.t - from >= left) {
+        set += 1;
+        from = q.t;
+        turn += 1;
+      }
+      q.set = set;
+      q.shot = what === 'run' ? SHOTS[turn % SHOTS.length] : (what === 'open' ? 'open' : '');
+    }
+  }
+
+  /* The moments the film changes camera, for the strip. */
+  cutsOf() {
+    const T = this.take;
+    return T.filter((q, i) => i > 0 && q.set !== T[i - 1].set).map((q) => q.t);
+  }
+
+  /*
+   * One of the bot quad's moving shots, for this frame. LEAD flies ahead of
+   * the rider and looks back at them; LOW is a hand off the ground behind
+   * the wheel; HIGH is over the course with the hill below it. All of them
+   * are on the course's own line, where nothing stands.
+   */
+  shoot(kind, s, dtMs) {
+    if (kind === 'chase') {
+      this.chase(dtMs, false);
+      return;
+    }
+    const p = this.pose;
+    const cam = this.cam;
+    const S = kind === 'open' ? { ds: OPEN_S - s + 1.5, up: 1.15, fov: 42, look: 0.95 } : RIGS[kind];
+    const C = this.course;
+    const at = Math.max(1, Math.min(C.length - 1, s + S.ds));
+    const g = pointAt(C, at, this.rigAt || (this.rigAt = {}));
+    const half = legAt(C, at).half * 0.55;
+    const side = kind === 'open' ? half : Math.max(-half, Math.min(half, this.rigD || 0));
+    const x = g.x + g.hz * side;
+    const z = g.z - g.hx * side;
+    const y = Math.max(C.rideH(at), this.dh.ground.floor(x, z)) + S.up;
+    const near = 1 - Math.exp(-dtMs / 1000 * 7);
+    if (!this.camPos) {
+      this.camPos = [x, y, z];
+    } else {
+      this.camPos[0] += (x - this.camPos[0]) * near;
+      this.camPos[1] += (y - this.camPos[1]) * near;
+      this.camPos[2] += (z - this.camPos[2]) * near;
+    }
+    this.useQuat = false;
+    this.bars.group.visible = false;
+    this.fov = S.fov;
+    const from = [p.x, p.y + 1, p.z];
+    if (this.env.clear && !this.env.clear(this.camPos, from)) {
+      /* something came between: the chase, which looks after itself */
+      if (this.blind !== this.edit.shot) {
+        this.camPos = null;
+      }
+      this.blind = this.edit.shot;
+    }
+    if (this.blind === this.edit.shot) {
+      this.chase(dtMs, false);
+      return;
+    }
+    cam[0] = this.camPos[0];
+    cam[1] = this.camPos[1];
+    cam[2] = this.camPos[2];
+    cam[3] = p.x;
+    cam[4] = p.y + S.look;
+    cam[5] = p.z;
+  }
+
+  zoneAt(s) {
+    return this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
   }
 
   /*
@@ -1146,7 +1332,8 @@ export class Ride {
   playEdit(dtMs) {
     const e = this.edit;
     this.flashMs -= dtMs;
-    e.t += dtMs;
+    dtMs *= e.rate;
+    e.t = this.screen ? Math.min(e.end, e.t + dtMs) : e.t + dtMs;
     const T = this.take;
     while (e.i + 1 < T.length && T[e.i + 1].t <= e.t) {
       e.i += 1;
@@ -1173,14 +1360,28 @@ export class Ride {
     this.editAir = a.air > 0;
     this.place(mix('dist'));
     /* the shot: a feature's zone gets the side angle, the rest the chase */
-    const zone = this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
+    const zone = this.zoneAt(s);
     const cam = this.cam;
-    const credit = a.cut >= 0 ? `Filmed by ${a.f.name}` : '';
+    const head = e.view === 1;
+    const credit = a.cut >= 0 && !head ? `Filmed by ${a.f.name}` : '';
     if (this.hud && this.hud.last.credit !== credit) {
       this.hud.last.credit = credit;
       this.hud.credit.textContent = credit;
     }
-    if (a.cut >= 0) {
+    if (head) {
+      const G = this.ghost || (this.ghost = {});
+      G.air = !a.on;
+      G.down = a.down ? 1 : 0;
+      G.bend = mix('bend');
+      G.bar = mix('bar');
+      G.v = this.editV;
+      G.s = s;
+      G.distance = mix('dist');
+      if (jump) {
+        this.look.ready = false;
+      }
+      this.helmet(dtMs, false, G);
+    } else if (a.cut >= 0) {
       const g = a.f;
       const h = b.cut === a.cut && !jump ? b.f : g;
       e.shot = -2;
@@ -1204,10 +1405,21 @@ export class Ride {
       cam[4] = p.y + 0.9;
       cam[5] = p.z;
     } else {
-      e.shot = -1;
-      this.chase(dtMs, false);
+      if (e.shot !== `s${a.set}`) {
+        e.shot = `s${a.set}`;
+        this.camPos = null;
+        this.pull = 1;
+        this.rigD = d;
+      }
+      this.rigD += (d - this.rigD) * (1 - Math.exp(-dtMs / 1000 * 2));
+      this.shoot(a.shot || 'chase', s, dtMs);
     }
-    if (e.t >= e.end + 1400) {
+    if (this.screen) {
+      this.screen.frame(e.t, credit || (head ? 'Helmet cam' : 'Filmed by the bot quad'));
+      if (e.t >= e.end && e.rate > 0) {
+        this.screen.over();
+      }
+    } else if (e.t >= e.end + 1400) {
       e.t = 0;
       e.i = 0;
       this.camPos = null;
@@ -1302,6 +1514,10 @@ export class Ride {
   }
 
   dispose() {
+    if (this.screen) {
+      this.screen.dispose();
+      this.screen = null;
+    }
     this.dh.self.on = false;
     this.bikes.solo(-1);
     this.bikes.hide(this.k);

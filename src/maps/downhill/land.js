@@ -156,10 +156,11 @@ const VERT_BODY = `
   vDhN = mat3( modelMatrix ) * normal;
 `;
 
-const head = (low, own, cliff) => `
+const head = (low, cliff) => `
 precision highp sampler2DArray;
 uniform sampler2DArray uDhInk;
 uniform sampler2D uDhLand;
+uniform vec3 uDhSunWay;
 varying vec4 vDhAt;
 varying vec3 vDhP;
 varying vec3 vDhN;
@@ -172,19 +173,14 @@ float dhE( float v, float soft ) {
 vec3 dhTones( vec3 c, float n ) {
   return c * ( 0.86 + 0.13 * dhE( n - 0.42, 0.012 ) + 0.13 * dhE( n - 0.6, 0.012 ) );
 }
-/* Read with the GPU's own slopes wherever they are right, or wrong only on
- * a line that has an edge drawn along it: bringing your own costs a chip up
- * to four reads' time. The hill above Low is the exception, because its
- * drawing turns a corner across open rock. */
-#define dhRead( map, at, gx, gy ) ${own ? 'textureGrad( map, at, gx, gy )' : 'texture( map, at )'}
 /* the pen's marks for one kind of ground, off the shared drawing */
-vec3 dhMark( vec3 c, vec2 uv, vec2 gx, vec2 gy, float layer, float k, float ink, float far ) {
-  vec3 t = dhRead( uDhInk, vec3( uv * k, layer ), gx * k, gy * k ).rgb;
+vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
+  vec3 t = texture( uDhInk, vec3( uv * k, layer ) ).rgb;
   ${low ? '' : `if ( far > 0.0 ) {
     /* a stone's own marks are for a stone at hand: across the valley they
      * read as courses of brick, and the cliff's drawing takes over */
     t = mix( t, vec3( 0.0, 0.5, 0.0 ), smoothstep( 25.0, 90.0, distance( vDhP, cameraPosition ) ) );
-    vec3 f = dhRead( uDhInk, vec3( uv * far, ${cliff} ), gx * far, gy * far ).rgb;
+    vec3 f = texture( uDhInk, vec3( uv * far, ${cliff} ) ).rgb;
     c *= 0.44 + 1.12 * f.g;
     t.rb = max( t.rb, f.rb );
   }`}
@@ -225,7 +221,7 @@ const HILL = {
     c = mix( c, rock, scree );
     c *= 1.0 - 0.38 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
     bool up = st > 0.78;
-    c = dhMark( c, uv, gx, gy, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
+    c = dhMark( c, uv, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
   dhsteps: (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.3 + ( n2.g - 0.5 ) * 0.12;
     float bank = dhE( st - 0.42, 0.012 );
@@ -244,7 +240,7 @@ const HILL = {
       : ( st > 0.42 ? vec3( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink} )
       : ( vDhAt.y > 0.0 ? vec3( ${I.cobble.at}, ${I.cobble.k}, ${I.cobble.ink} )
       : vec3( ${I.paving.at}, ${I.paving.k}, ${I.paving.ink} ) ) );
-    c = dhMark( c, uv, gx, gy, m.x, m.y, m.z, 0.0 );`,
+    c = dhMark( c, uv, m.x, m.y, m.z, 0.0 );`,
 };
 
 /* The trail. vDhAt is how far across it, its half width, where the line
@@ -282,7 +278,7 @@ const TRAIL = {
     vec3 turf = dhTones( mix( ${col(0x7c9c48)}, ${col(0xa0a854)}, n1.g ), n2.g );
     c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
     c = mix( c, turf, grown );
-    c = dhMark( c, uv, gx, gy, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, ${I.dirt.ink}, 0.0 );`,
+    c = dhMark( c, uv, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, ${I.dirt.ink}, 0.0 );`,
   dhsteps: (I) => `
     float d = vDhAt.x;
     float x = d - vDhAt.z;
@@ -293,7 +289,7 @@ const TRAIL = {
     /* the gutter down each side, and the moss that lives in it */
     float gut = 1.0 - dhE( abs( e - 0.34 ) - 0.13, 0.008 );
     c *= 1.0 - 0.3 * gut;
-    vec3 t = dhRead( uDhInk, vec3( uv * ${I.cobble.k}, ${I.cobble.at} ), gx * ${I.cobble.k}, gy * ${I.cobble.k} ).rgb;
+    vec3 t = texture( uDhInk, vec3( uv * ${I.cobble.k}, ${I.cobble.at} ) ).rgb;
     #ifdef DH_LIT
       dhHatch = t.b;
     #endif
@@ -305,15 +301,21 @@ const TRAIL = {
     float wet = n1.r * 0.6 + n2.r * 0.4 - 0.69 - worn * 0.03;
     float pool = dhE( wet, 0.006 );
     c *= 1.0 - 0.28 * smoothstep( -0.05, 0.0, wet );
-    vec3 sky = mix( ${col(0x8fb4d6)}, ${col(0xf2e6d6)}, dhE( n2.g - 0.5, 0.02 ) );
-    c = mix( c, sky, pool * 0.66 );`,
+    /* what a puddle shows: the sky, the clouds in it, and the low sun's side
+     * of it gold; more of it the flatter it is looked at */
+    vec3 look = normalize( vDhP - cameraPosition );
+    float gold = clamp( dot( vec3( look.x, 0.0, look.z ), uDhSunWay ), 0.0, 1.0 );
+    vec3 sky = mix( ${col(0x86b2dc)}, ${col(0xf4e6d8)}, dhE( n2.g - 0.5, 0.02 ) );
+    sky = mix( sky, ${col(0xffd9a0)} * 1.7, gold * gold * 0.85 );
+    c = mix( c, sky, pool * mix( 0.88, 0.5, clamp( -look.y * 1.6, 0.0, 1.0 ) ) );`,
 };
 
 /*
  * `opts` is { id, low, anisotropy }. Returns { hill, trail } materials and
  * dispose().
  */
-export function landPaint({ id, low, anisotropy = 1 }) {
+export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
+  const way = new THREE.Vector3(sun[0], 0, sun[2]).normalize();
   shared = shared || landTexture();
   shared.anisotropy = Math.max(shared.anisotropy, anisotropy);
   users += 1;
@@ -338,18 +340,20 @@ export function landPaint({ id, low, anisotropy = 1 }) {
         user.call(this, shader, r);
       }
       shader.uniforms.uDhInk = { value: ink.texture };
+      shader.uniforms.uDhSunWay = { value: way };
       shader.uniforms.uDhLand = { value: shared };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERT_HEAD}`)
         .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>${head(low, !low && kind === 'hill', cliff)}`)
+        .replace('#include <common>', `#include <common>${head(low, cliff)}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec2 uv = dhFlat();
-    vec2 gx = dFdx( uv );
-    vec2 gy = dFdy( uv );
-    vec4 n2 = dhRead( uDhLand, uv / 6.3, gx / 6.3, gy / 6.3 );
+    /* read with the GPU's own slopes: they are wrong only on the line where
+     * the drawing turns a corner, and bringing our own cost a third of the
+     * whole frame */
+    vec4 n2 = texture( uDhLand, uv / 6.3 );
     vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};
     vec3 c;
     ${body(I, low)}

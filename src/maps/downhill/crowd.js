@@ -43,7 +43,7 @@ import { Parts, block } from './shape.js';
 
 const MAX = 320;
 const MAX_LOW = 70;
-const CLOSE = 13;
+const CLOSE = 9;
 const TICK_MS = 83;
 
 /* Colours that stand for "this person's own", read by the shader. */
@@ -67,7 +67,7 @@ function person(pose, lite) {
     P.tube = (hex, pts, rad, opts) => {
       const small = typeof rad === 'number' ? rad < 0.03 && !(opts && opts.keep) : false;
       if (!small) {
-        tube(hex, pts, rad, { ...opts, round: typeof rad !== 'number' && Math.max(...rad) > 0.09 ? 10 : 6, along: pts.length - 1, caps: 1 });
+        tube(hex, pts, rad, { ...opts, round: typeof rad !== 'number' && Math.max(...rad) > 0.09 ? 9 : 5, along: Math.min(pts.length - 1, 4), caps: 1 });
       }
     };
   }
@@ -93,7 +93,7 @@ function person(pose, lite) {
   /* a head with a jaw: narrow at the chin, wide at the cheek */
   P.tube(SKIN, [[hx + 0.018, 1.528, 0], [hx + 0.01, 1.575, 0], [hx + 0.004, 1.625, 0], [hx, 1.672, 0]], [0.058, 0.08, 0.091, 0.09], { round: 14, along: 5 });
   P.tube(SKIN, [[hx + 0.088, 1.632, 0], [hx + 0.108, 1.601, 0]], [0.01, 0.017], { round: 6, along: 1, caps: 2 });
-  for (const s of [-1, 1]) {
+  for (const s of lite ? [] : [-1, 1]) {
     P.tube(SKIN, [[hx - 0.004, 1.628, s * 0.09], [hx - 0.01, 1.598, s * 0.088]], [0.021, 0.014], { round: 6, along: 1, caps: 2 });
   }
   if (pose.cap) {
@@ -104,10 +104,11 @@ function person(pose, lite) {
     /* hair in locks, each a spike with a bend in it */
     P.tube(HAIR, [[hx - 0.034, 1.565, 0], [hx - 0.03, 1.665, 0], [hx - 0.006, 1.712, 0]], [0.08, 0.104, 0.084], { round: 14, along: 4 });
     const lock = (y, z, dx, dy, dz, r) => P.tube(HAIR, [[hx - 0.02, y, z], [hx - 0.02 + dx * 0.6, y + dy * 0.75, z + dz * 0.55], [hx - 0.02 + dx, y + dy, z + dz]], [r, r * 0.72, 0.006], { round: 6, along: 3, caps: 1, keep: true });
-    for (const [y, z, dx, dy, dz, r] of [
+    const locks = [
       [1.7, -0.055, 0.125, -0.012, -0.012, 0.042], [1.715, 0, 0.14, 0.02, 0.014, 0.046], [1.7, 0.056, 0.118, -0.03, 0.02, 0.042], [1.715, -0.03, 0.075, 0.062, -0.03, 0.046], [1.725, 0.02, 0.05, 0.075, 0.012, 0.048], [1.72, -0.02, -0.095, 0.05, -0.03, 0.055], [1.72, 0.03, -0.1, 0.045, 0.03, 0.055],
       [1.69, -0.03, -0.14, 0.05, -0.05, 0.055], [1.68, 0.035, -0.145, 0.03, 0.05, 0.055], [1.61, 0.0, -0.13, -0.045, 0.01, 0.06], [1.63, -0.075, -0.03, -0.075, -0.03, 0.036], [1.63, 0.075, -0.03, -0.08, 0.03, 0.036],
-    ]) {
+    ];
+    for (const [y, z, dx, dy, dz, r] of lite ? locks.filter((_, k) => k % 3 === 1) : locks) {
       lock(y, z, dx, dy, dz, r);
     }
   }
@@ -225,7 +226,7 @@ const LOOK = `
   }
   /* the pen's hatching on whatever of them is in shade */
   #ifdef DH_LIT
-    dhHatch = dhPen( fract( ( vDhL.y + vDhL.z * 0.8 + vDhL.x * 0.6 ) * 24.0 ) - 0.5, 0.13 ) * ( vDhWho > 1.5 && vDhWho < 2.5 ? 0.55 : 0.85 );
+    dhHatch = dhPen( fract( ( vDhL.y + vDhL.z * 0.8 + vDhL.x * 0.6 ) * 24.0 ) - 0.5, 0.11 ) * step( vDhWho, 1.5 );
   #endif
 `;
 

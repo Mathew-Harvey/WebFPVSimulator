@@ -51,6 +51,7 @@
  */
 
 import * as THREE from 'three';
+import { quad } from '../../render/glow.js';
 
 /* Half the near map's box, and how far ahead of the lens its middle is. */
 const NEAR_HALF = 24;
@@ -61,49 +62,55 @@ const FAR_ROUND = 70;
 /*
  * THE TWO SKIES. The first build borrowed the yard's golden hour, whose sky,
  * hills and air are all one pale pink, so a dark pine stood in front of
- * nothing. A comic's daylight is a strong blue over a warm ground: the ridge
- * is a clear mountain noon with some height left in it, and the town a
- * seaside afternoon, gold low down and blue on top. The sun stands behind a
- * rider's shoulder on the courses, which run east and south, so what a rider
- * and a chasing camera look at is the lit side of it, and in the town it
- * comes in over the sea, because the hill is on the other hand.
+ * nothing; the second was a clear noon, which is what makes a place look
+ * like a model of one. These are late in the day: a low gold sun across the
+ * line and never square behind it, so everything has a lit side, a side in
+ * cool blue shade and a long shadow, and a rider turning down the hill goes
+ * from light to shade and rides into the sun as well as away from it. The
+ * owner, 2026-12-22: "lighting is super important to make it look amazing".
+ * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
   dhridge: {
-    sun: { color: 0xfff0cc, intensity: 2.75, at: [-46, 60, -40], soft: 1 },
-    fill: { color: 0x86a8f0, intensity: 0.8, at: [48, 30, 40] },
-    bounce: { color: 0xe6cfa8, intensity: 0.3, at: [10, -18, 40] },
-    hemi: { sky: 0xb9d8ff, ground: 0x9a8f86, intensity: 1.25 },
-    fog: { color: 0xb4d3ec, near: 1, far: 1.1 },
+    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
+    hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
+    fog: { color: 0xa9c4e6, near: 1, far: 1.1 },
     sky: {
-      top: 0x2c78cf, mid: 0x74b9ec, haze: 0xdcebf0, bands: 26,
-      cloud: 0xffffff, cloudOpacity: 0.86, cloudShade: 0xb8cdea, cloudShadeOpacity: 0.55,
+      top: 0x2566bd, mid: 0x70aee6, haze: 0xffe0b4, bands: 26,
+      cloud: 0xfff4e0, cloudOpacity: 0.86, cloudShade: 0xa9b6dc, cloudShadeOpacity: 0.55,
     },
     hills: { far: 0x9dbede, near: 0x7a9fc6 },
-    grade: { shadowTint: 0xa3aee2, lightTint: 0xfffaf0, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.03 },
+    grade: { shadowTint: 0xaab2e4, lightTint: 0xfff6e4, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+    air: 0xffcf8e,
   },
   dhsteps: {
-    sun: { color: 0xffe6b4, intensity: 2.8, at: [-40, 78, 26], soft: 1 },
-    fill: { color: 0x8c9cf0, intensity: 0.84, at: [48, 28, -42] },
-    bounce: { color: 0xf0c8a8, intensity: 0.34, at: [10, -18, 40] },
-    hemi: { sky: 0xbcd0ff, ground: 0xb09a98, intensity: 1.2 },
-    fog: { color: 0xd3dcee, near: 1, far: 1.1 },
+    sun: { color: 0xffd08a, intensity: 3.3, at: [-50, 66, 34], soft: 1 },
+    fill: { color: 0x9fb0f4, intensity: 0.95, at: [48, 28, -42] },
+    bounce: { color: 0xf6b892, intensity: 0.4, at: [10, -18, 40] },
+    hemi: { sky: 0xc2d2fa, ground: 0xd2ac92, intensity: 1.42 },
+    fog: { color: 0xc3cfec, near: 1, far: 1.1 },
     sky: {
-      top: 0x3f86d8, mid: 0x93c8ee, haze: 0xffe2c0, bands: 26,
-      cloud: 0xfff8ea, cloudOpacity: 0.86, cloudShade: 0xd6bfd8, cloudShadeOpacity: 0.55,
+      top: 0x3a78cc, mid: 0x8fc0ea, haze: 0xffd6a4, bands: 26,
+      cloud: 0xfff0d8, cloudOpacity: 0.86, cloudShade: 0xcfb2d0, cloudShadeOpacity: 0.55,
     },
     hills: { far: 0xb4c4e4, near: 0x93a6d2 },
-    grade: { shadowTint: 0xaaa6e2, lightTint: 0xfff6e4, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+    grade: { shadowTint: 0xb8b6e2, lightTint: 0xfff2da, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+    air: 0xffc988,
   },
 };
 
+const SKY_OUT = 'gl_FragColor = vec4( col, 1.0 );';
 const TINT_KEY = /^celTint_[0-9a-f]{6}$/;
 const CEL_LINE = 'vec3 irradiance = celBand * mix( uShadowTint, vec3( 1.0 ), celBand ) * directLight.color;';
 const PLAIN_LINE = 'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;';
 
 const vertHead = (tier) => `
-varying vec3 vDhFar;
+varying vec4 vDhFar;
 uniform mat4 uDhFarM;
+uniform float uDhDrift;
+uniform vec2 uDhLean;
 ${tier === 'low' ? `varying vec2 vDhAir;
 uniform vec3 uDhSun;
 uniform vec4 uDhAir;
@@ -126,13 +133,18 @@ const vertBody = (tier) => `
     ${AIR('dhW4.xyz', '-mvPosition.z')}
     vDhAir = vec2( dhG, dhA );
     #endif` : 'vDhW = dhW4.xyz;'}
-    vDhFar = ( uDhFarM * vec4( dhW4.xyz + dhWn * 0.14, 1.0 ) ).xyz;
+    vDhFar.xyz = ( uDhFarM * vec4( dhW4.xyz + dhWn * 0.14, 1.0 ) ).xyz;
+    /* CLOUDS GO OVER: whether the sun is out here. They are a hundred
+     * metres across, so the corners know enough. */
+    vec2 dhC = dhW4.xz - dhW4.y * uDhLean;
+    vDhFar.w = sin( dhC.x * 0.026 + uDhDrift ) * sin( dhC.y * 0.021 - uDhDrift * 0.6 )
+      + 0.5 * sin( dhC.x * 0.047 - dhC.y * 0.036 + uDhDrift * 1.7 );
   }
 `;
 
 const fragHead = (tier, near, far) => `
 varying ${tier === 'low' ? 'vec2 vDhAir' : 'vec3 vDhW'};
-varying vec3 vDhFar;
+varying vec4 vDhFar;
 uniform vec3 uDhSun;
 uniform vec3 uDhSunAir;
 uniform vec4 uDhAir;
@@ -196,8 +208,8 @@ float dhShade( vec4 sc, float bias ) {
   vec2 e = abs( c.xy - 0.5 );
   float out1 = c.z > 1.0 ? 1.0 : smoothstep( 0.45, 0.49, max( e.x, e.y ) );
   ${far ? `if ( out1 < 1.0 ) s = dhNearAt( c );
-  if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar );' : '')}
-  return dhCut( s );
+  if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar.xyz ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar.xyz );' : '')}
+  return dhCut( s ) * mix( 0.3, 1.0, smoothstep( -0.95, -0.62, vDhFar.w ) );
 }
 `;
 
@@ -209,9 +221,11 @@ const LAMP = `
     float dhWd = clamp( fwidth( dhNL ) * 0.8, 0.012, 0.3 );
     /* the hatching runs a little out of the shade into the light, so a
      * round thing's shadow ends in strokes and not in a line */
-    dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL - dhHatch * 0.14 ) * dhSunlit;
+    dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL - dhHatch * 0.1 ) * dhSunlit;
     vec3 dhBand = vec3( mix( 0.36, 1.0, dhKey ) );
     vec3 irradiance = dhBand * mix( DH_TINT, vec3( 1.0 ), dhBand ) * directLight.color;
+    /* where light turns into shade it is warmer than either */
+    irradiance *= mix( vec3( 1.0 ), vec3( 1.16, 0.9, 0.7 ), 4.0 * dhKey * ( 1.0 - dhKey ) );
     /* the fills in the sun's own turn of the loop, which then goes round
      * once: they are two dot products, and a turn each was most of a lamp */
     #if NUM_DIR_LIGHTS > 1
@@ -222,25 +236,26 @@ const LAMP = `
     #endif
     dhShadeInk = dhHatch * ( 1.0 - dhKey );`;
 
-const AFTER = `
+/* What is laid over the lit colour: the hatching always, and an outline, a
+ * rim and a shine for what asked for one. Low goes without the last two. */
+const after = ({ line, rim, gloss }) => `
   {
-    vec3 dhNw = inverseTransformDirection( normal, viewMatrix );
-    vec3 dhVd = normalize( vViewPosition );
-    float dhFr = 1.0 - clamp( dot( normal, dhVd ), 0.0, 1.0 );
-    outgoingLight *= 1.0 - 0.6 * dhShadeInk;
-    /* a line inside a round thing's own edge, for whoever is drawn by hand:
+    outgoingLight *= 1.0 - 0.1 * dhShadeInk;
+    ${line || rim || gloss ? `vec3 dhVd = normalize( vViewPosition );
+    float dhEdge = clamp( dot( normal, dhVd ), 0.0, 1.0 );` : ''}
+    ${line ? `/* a line inside a round thing's own edge, for whoever is drawn by hand:
      * an arm across a body gets its outline there, where no depth jumps */
-    float dhEdge = 1.0 - dhFr;
-    outgoingLight *= 1.0 - uDhLine * ( 1.0 - smoothstep( 0.17, 0.17 + max( 0.05, fwidth( dhEdge ) ), dhEdge ) );
-    /* the rim: on what stands up, on the side the light is */
+    outgoingLight *= 1.0 - uDhLine * ( 1.0 - smoothstep( 0.17, 0.17 + max( 0.05, fwidth( dhEdge ) ), dhEdge ) );` : ''}
+    ${rim || gloss ? 'vec3 dhNw = inverseTransformDirection( normal, viewMatrix );' : ''}
+    ${rim ? `/* the rim: on what stands up, on the side the light is */
     float dhUp = 1.0 - smoothstep( 0.6, 0.9, dhNw.y );
     float dhSide = smoothstep( -0.35, 0.35, dot( dhNw, uDhSun ) );
-    float dhR = smoothstep( 0.58, 0.72, dhFr ) * dhUp * dhSide * uDhRim * ( 0.3 + 0.7 * dhSunlit );
-    outgoingLight += dhR * ( diffuseColor.rgb * 0.75 + 0.1 ) * vec3( 1.0, 0.86, 0.66 );
-    /* the shine: a hard little shape where the sun would be */
+    float dhR = ( 1.0 - smoothstep( 0.28, 0.42, dhEdge ) ) * dhUp * dhSide * uDhRim * ( 0.3 + 0.7 * dhSunlit );
+    outgoingLight += dhR * ( diffuseColor.rgb * 0.75 + 0.1 ) * vec3( 1.0, 0.86, 0.66 );` : ''}
+    ${gloss ? `/* the shine: a hard little shape where the sun would be */
     vec3 dhH = normalize( uDhSun + inverseTransformDirection( dhVd, viewMatrix ) );
     float dhS = pow( clamp( dot( dhNw, dhH ), 0.0, 1.0 ), 60.0 );
-    outgoingLight += smoothstep( 0.35, 0.5, dhS ) * uDhGloss * dhKey * vec3( 1.0, 0.95, 0.84 );
+    outgoingLight += smoothstep( 0.35, 0.5, dhS ) * uDhGloss * dhKey * vec3( 1.0, 0.95, 0.84 );` : ''}
   }
 `;
 
@@ -250,11 +265,12 @@ const AFTER = `
 const AIR = (at, depth) => `
     vec3 dhDir = normalize( ${at} - cameraPosition );
     float dhG = clamp( dot( dhDir, uDhSun ), 0.0, 1.0 );
-    dhG = dhG * dhG * dhG * 0.8;
+    dhG = dhG * dhG * ( 0.35 + 0.6 * dhG );
     float dhFar = smoothstep( fogNear, fogFar, ${depth} );
     /* the valley holds more air than the hill does */
     float dhLow = 1.0 - smoothstep( uDhAir.x, uDhAir.y, ${at}.y );
-    float dhA = clamp( dhFar * 0.92 + dhLow * uDhAir.z * smoothstep( 25.0, 190.0, ${depth} ), 0.0, uDhAir.w );`;
+    float dhA = clamp( dhFar * 0.92 + dhLow * uDhAir.z * smoothstep( 25.0, 190.0, ${depth} )
+      + 0.3 * dhG * smoothstep( 4.0, 90.0, ${depth} ), 0.0, uDhAir.w );`;
 const fog = (tier) => `
 #ifdef USE_FOG
   {
@@ -325,6 +341,131 @@ export function gradeOf(post, sky) {
 }
 
 /*
+ * THE SUN ITSELF, in the dome: a disc and the light round it, in rings as a
+ * poster paints one. Four lines on the sky's own pixels.
+ */
+function sunInSky(scene, dir, warm) {
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m || !m.isShaderMaterial || !m.uniforms.uTop || !m.fragmentShader.includes(SKY_OUT)) {
+      return;
+    }
+    m.uniforms.uDhSun = { value: dir };
+    m.uniforms.uDhWarm = { value: warm };
+    m.fragmentShader = m.fragmentShader.replace('varying vec3 vDir;', 'varying vec3 vDir;\n      uniform vec3 uDhSun, uDhWarm;')
+      .replace(SKY_OUT, `{
+          float dhS = max( dot( normalize( vDir ), uDhSun ), 0.0 );
+          float dhA = dhS * dhS;
+          dhA *= dhA;
+          float dhRing = smoothstep( 0.965, 0.968, dhS ) * 0.1 + smoothstep( 0.986, 0.9875, dhS ) * 0.16;
+          col = mix( col, uDhWarm * 1.12, clamp( dhA * dhA * 0.42 + dhRing, 0.0, 0.9 ) );
+          col = mix( col, vec3( 1.7, 1.55, 1.2 ), smoothstep( 0.9965, 0.9969, dhS ) );
+        }
+        ${SKY_OUT}`);
+    m.needsUpdate = true;
+  });
+}
+
+/*
+ * SHAFTS OF LIGHT, on High only. A pass at a quarter of the frame's width
+ * and height walks from each pixel toward the sun and counts how much of the
+ * way is open sky; the grade lays that over the frame in the haze's colour.
+ * Trees, posts and rooftops comb it into shafts by themselves. Twelve depth
+ * reads over a sixteenth of the pixels and one read in the grade, and with
+ * the sun out of the frame the pass is not drawn at all.
+ */
+const SHAFT = `
+  #include <packing>
+  uniform sampler2D tDepth;
+  uniform float uNear, uFar, uSkyDepth;
+  uniform vec2 uSunUv;
+  uniform float uWide;
+  varying vec2 vUv;
+  void main() {
+    vec2 way = uSunUv - vUv;
+    float far = length( way * vec2( uWide, 1.0 ) );
+    vec2 step1 = way * min( 1.0, 0.75 / max( far, 1e-3 ) ) / 12.0;
+    float ign = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+    vec2 at = vUv + step1 * ign;
+    float open = 0.0;
+    float w = 1.0;
+    for ( int i = 0; i < 12; i ++ ) {
+      vec2 q = clamp( at, 0.001, 0.999 );
+      open += w * step( uSkyDepth, -perspectiveDepthToViewZ( texture2D( tDepth, q ).x, uNear, uFar ) );
+      w *= 0.93;
+      at += step1;
+    }
+    float near = 1.0 - smoothstep( 0.0, 1.15, far );
+    gl_FragColor = vec4( vec3( open / 8.3 * near * near ), 1.0 );
+  }
+`;
+function shaftsOf(post, dir, warm) {
+  const g = post && post.grade && post.grade.mat;
+  const HEAD = 'varying vec2 vUv;';
+  const FETCH = /vec3 c = texture2D\( tDiffuse, ([^;]+?) \)\.rgb;/;
+  if (!g || !post.rtScene || !post.rtScene.depthTexture || !g.fragmentShader.includes(HEAD) || !FETCH.test(g.fragmentShader)) {
+    return null;
+  }
+  const rt = new THREE.WebGLRenderTarget(2, 2, {
+    type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace,
+  });
+  const ink = post.ink.mat.uniforms;
+  const pass = quad(SHAFT, {
+    tDepth: { value: post.rtScene.depthTexture }, uNear: ink.uNear, uFar: ink.uFar, uSkyDepth: ink.uSkyDepth, uSunUv: { value: new THREE.Vector2() }, uWide: { value: 1 },
+  });
+  const amount = { value: 0 };
+  g.uniforms.tDhShaft = { value: rt.texture };
+  g.uniforms.uDhShaft = amount;
+  g.uniforms.uDhShaftC = { value: warm };
+  g.fragmentShader = g.fragmentShader
+    .replace(HEAD, `${HEAD}\n    uniform sampler2D tDhShaft;\n    uniform float uDhShaft;\n    uniform vec3 uDhShaftC;`)
+    .replace(FETCH, (line, uv) => `${line}
+      if ( uDhShaft > 0.0 ) {
+        float dhF = texture2D( tDhShaft, ${uv} ).r * uDhShaft;
+        c += uDhShaftC * dhF * ( 0.42 + 0.35 * c );
+      }`);
+  g.needsUpdate = true;
+  const at = new THREE.Vector3();
+  const draw = post.grade.quad.render.bind(post.grade.quad);
+  post.grade.quad.render = (r) => {
+    const cam = post.camera;
+    at.copy(dir).transformDirection(cam.matrixWorldInverse);
+    let k = 0;
+    if (at.z < -0.15) {
+      const p = cam.projectionMatrix.elements;
+      const x = (at.x * p[0]) / -at.z;
+      const y = (at.y * p[5]) / -at.z;
+      /* gone by the time the sun is half a frame outside */
+      const off = Math.max(Math.abs(x), Math.abs(y));
+      k = off < 1 ? 1 : Math.max(0, 1 - (off - 1) * 1.6);
+      pass.mat.uniforms.uSunUv.value.set(x * 0.5 + 0.5, y * 0.5 + 0.5);
+      pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
+    }
+    amount.value = k;
+    if (k > 0) {
+      const w = Math.max(2, post.size.x >> 2);
+      const h = Math.max(2, post.size.y >> 2);
+      if (rt.width !== w || rt.height !== h) {
+        rt.setSize(w, h);
+      }
+      const target = r.getRenderTarget();
+      r.setRenderTarget(rt);
+      pass.quad.render(r);
+      r.setRenderTarget(target);
+    }
+    draw(r);
+  };
+  return {
+    amount,
+    dispose() {
+      rt.dispose();
+      pass.quad.dispose();
+      pass.mat.dispose();
+    },
+  };
+}
+
+/*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground }. Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
@@ -354,6 +495,8 @@ export function lightOf(map, renderer, opts) {
     uDhFarPx: { value: 1 / 2048 },
     uDhNear: { value: null },
     uDhNearPx: { value: 1 / 2048 },
+    uDhDrift: { value: 0 },
+    uDhLean: { value: new THREE.Vector2(toSun.x / toSun.y, toSun.z / toSun.y) },
   };
 
   if (near) {
@@ -409,7 +552,7 @@ export function lightOf(map, renderer, opts) {
     cam.right = box.max.x;
     cam.bottom = box.min.y;
     cam.top = box.max.y;
-    cam.near = -box.max.z - 260;
+    cam.near = -box.max.z - 380;
     cam.far = -box.min.z + 20;
     cam.updateProjectionMatrix();
     u.uDhFarM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1)
@@ -428,6 +571,7 @@ export function lightOf(map, renderer, opts) {
     if (TINT_KEY.test(key)) {
       key = 'celTint';
     }
+    const on = { line: line > 0, rim: rim > 0 && tier !== 'low', gloss: gloss > 0 && tier !== 'low' };
     const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
@@ -452,16 +596,23 @@ export function lightOf(map, renderer, opts) {
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
             ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias ) : 1.0;' : ''))
         .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
-        .replace('#include <opaque_fragment>', `${AFTER}\n#include <opaque_fragment>`)
+        .replace('#include <opaque_fragment>', `${after(on)}\n#include <opaque_fragment>`)
         .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}`;
+    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
     m.needsUpdate = true;
   };
+  sunInSky(map.scene, toSun, u.uDhSunAir.value);
+  const shafts = tier === 'high' ? shaftsOf(map.post, toSun, u.uDhSunAir.value) : null;
   return {
     sun,
     uniforms: u,
+    shafts,
+    /* the clouds' way across, off a clock of its own */
+    drift(now) {
+      u.uDhDrift.value = (now * 0.00006) % (Math.PI * 200);
+    },
     wear(root, rim = 0.5, gloss = 0, line = 0) {
       root.traverse((o) => {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -525,6 +676,9 @@ export function lightOf(map, renderer, opts) {
       return seen.length;
     },
     dispose() {
+      if (shafts) {
+        shafts.dispose();
+      }
       if (farRt) {
         farRt.depthTexture.dispose();
         farRt.dispose();

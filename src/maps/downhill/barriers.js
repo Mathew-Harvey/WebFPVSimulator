@@ -357,7 +357,7 @@ function drawPrints(id, K = 1) {
       g.lineTo(x + q * w, y - c * w);
       g.fill();
     };
-    for (let k = 0; k < 9; k += 1) {
+    for (let k = 0; k < 4; k += 1) {
       const x = R(10, PW - 10);
       const y = R(16, PH - 16);
       const t = R(-0.6, 0.6);
@@ -366,8 +366,8 @@ function drawPrints(id, K = 1) {
       }
     }
     for (let x = 16; x < PW; x += 96) {
-      for (const t of [R(0.5, 1), R(1.2, 1.9), R(2.1, 2.7)]) {
-        spike(x + Math.cos(t) * 7, 9 + Math.sin(t) * 7, R(14, 38), t, 1.5, 'rgba(29,26,43,.7)');
+      for (const t of [R(0.6, 1.3), R(1.8, 2.6)]) {
+        spike(x + Math.cos(t) * 7, 9 + Math.sin(t) * 7, R(10, 26), t, 1.3, 'rgba(29,26,43,.55)');
       }
     }
     /* the vinyl's own shade: a hem top and bottom and the eyelets */

@@ -413,7 +413,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2),
   }) : null;
   /* THE GROUND, painted: the hill and the trail, a mesh a square of each */
-  const land = landPaint({ id, low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2) });
+  const land = landPaint({ id, low, sun: SKIES[id].sun.at, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2) });
   const earth = new THREE.Group();
   earth.name = 'land';
   earth.add(...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false));
@@ -441,6 +441,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     low: lowest - 6,
     high: lowest + (highest - lowest) * 0.6 + 14,
     mist: !town ? 0.34 : 0.16,
+    sunAir: SKIES[id].air,
   });
   const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
   const focus = map.updateShadowFocus;
@@ -496,6 +497,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.scene.add(confetti.mesh);
   const crowdFrame = () => {
     const now = performance.now();
+    light.drift(now);
     growth.frame(shell.camera.position, now);
     if (crowd) {
       crowd.frame(shell.camera.position, riders.bikes, now);

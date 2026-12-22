@@ -108,6 +108,12 @@ export function bog(v) {
   return 0.15 + 0.85 * Math.min(1, v / 14);
 }
 
+/* The most a page's race clock may be behind its room's, seconds: more than
+ * the frame in hand, less than anybody's place. */
+const SLIP = 0.15;
+/* And how long ago a car another page drives may have crossed a line it is
+ * seen beyond, seconds. */
+const LATE = 4;
 const MARK = 50;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
@@ -425,10 +431,18 @@ export class Race {
   }
 
   /* The clock a room keeps, in seconds from its GO: a page that was slow to
-   * start has its grid catch up. */
+   * start has its grid catch up. After GO nobody's car can be caught up, but
+   * the time still went: a page that stood still for a while, or that draws
+   * slower than its steps are allowed to make up, has it put on the race
+   * clock. Without it a driver who looked at another window came home in
+   * less time than it took, on their own page and nobody else's, and the
+   * two pages had two different winners. */
   sync(clock) {
     if (this.phase === 'grid') {
       this.acc += Math.max(0, clock + this.goAt - this.t - this.acc);
+    } else if (!this.practice && clock - this.clock > SLIP) {
+      this.goAt = this.t - clock;
+      this.clock = clock;
     }
   }
 
@@ -520,7 +534,11 @@ export class Race {
     const from = ((c.s - R.startS) % L + L) % L;
     /* how far since the start, the laps in it: whichever is near to before */
     let d = Math.round((was - from) / L) * L + from;
-    if (Math.abs(d - was) > 60) {
+    /* (not for a car another page drives: that is told where it is as often
+     * as the room can, and one not heard of for a second has come further.
+     * Held to this it stayed where it was last seen till it came round
+     * again, and a lap of it was never counted) */
+    if (c.model && Math.abs(d - was) > 60) {
       d = was + wrap(c.s - s0, L);
     }
     c.dist = d;
@@ -584,7 +602,9 @@ export class Race {
     if (lapNow >= c.lap) {
       /* over the line; what is left of the step after it is taken off */
       const over = Math.max(0, into) / Math.max(5, c.speed);
-      const at = tNow - Math.min(h, over);
+      /* (a car another page drives may have been over it since before it was
+       * last heard of, and its own page has the time it was) */
+      const at = tNow - Math.min(c.model || !c.lap ? h : LATE, over);
       if (c.lap > 0) {
         c.last = at - c.lapStart;
         c.splits[2] = c.last;

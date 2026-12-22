@@ -2630,9 +2630,19 @@ async function sceneGtWheel() {
     const g0 = await ev(`${GR} return r.player.model.gear;`);
     await button(5);
     check('the paddles are the gears', await until(`${GR} return r.player.model.gear < ${g0} || r.player.model.shiftTo < ${g0};`, 5000), String(g0));
-    await ev('window.__to = 0.5; return 1;');
+    /* watched from in the page, every frame: held over at full throttle the
+     * car is off the road in seconds, and a slow machine asking from out
+     * here can miss the moment it is asking about */
+    await ev(`
+      window.__to = 0.5; window.__back = 0;
+      const look = () => {
+        const r = window.__ride(); const m = r && r.player && r.player.model;
+        if (m && r.device && r.device.live && Math.abs(m.steerAt * m.rack() - r.device.angle) < 0.12 && r.device.angle > 0.3 && r.device.sent < -0.05 && r.device.oil > 0.5) window.__back += 1;
+        if (window.__back < 3) requestAnimationFrame(look);
+      };
+      look(); return 1;`);
     const said = () => ev(`${GR} const m = r.player.model; return { front: m.steerAt * m.rack(), rim: r.device.angle, sent: r.device.sent, v: m.speed, oil: r.device.oil };`);
-    check('the front wheels are where the rim is, and it is pushed back to the middle', await until(`${GR} const m = r.player.model; return r.device.live && Math.abs(m.steerAt * m.rack() - r.device.angle) < 0.12 && r.device.angle > 0.3 && r.device.sent < -0.05 && r.device.oil > 0.5;`, 15000), JSON.stringify(await said()));
+    check('the front wheels are where the rim is, and it is pushed back to the middle', await until('return window.__back >= 3;', 15000), JSON.stringify(await said()));
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await button(6);
     check('a button of it changes the camera', await until(`${GR} return r.prefs.cam !== '${cam}';`, 4000));

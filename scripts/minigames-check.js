@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,ridetouch,film]
+ *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,ridetouch,drive,drivetouch,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -515,14 +515,14 @@ async function sceneMenu() {
     await ev("window.__ui.act('gate-games'); return 1;");
     check('Mini games turns to its page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
     const cards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
-    check('with ten games and no switch', cards === 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge,mg-surf', cards);
+    check('with twelve games and no switch', cards === 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drive,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge,mg-surf,mg-gtring', cards);
     /* The list above is the page's model, which the grid can hide a card
      * from: Quad Ball and Ridgeline MX were in it for a day with no grid
      * area, and sat in an implicit row nobody could see (2026-10-30). So
      * the cards are read where they are drawn: every one has a real size
      * and lies inside the window, at the two sizes a pilot has. */
     const drawn = `const out = []; for (const e of document.querySelectorAll('.gate-card')) { const m = [...e.classList].map((c) => /^gate-card-(mg-[a-z]+)$/.exec(c)).find(Boolean); if (!m) continue; const r = e.getBoundingClientRect(); out.push(m[1] + ':' + (r.width >= 120 && r.height >= 30 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2 ? 'ok' : 'hidden ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join('/'))); } return out.join(' ');`;
-    const wanted = 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge,mg-surf'.split(',');
+    const wanted = 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drive,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge,mg-surf,mg-gtring'.split(',');
     for (const [w, h] of [[1280, 720], [1024, 600]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', {
         width: w, height: h, deviceScaleFactor: 1, mobile: false,
@@ -927,12 +927,16 @@ async function sceneRide() {
     await sleep(500);
     const doors = await ev("return [...document.querySelectorAll('.df-door .df-doorcard')].map((e) => e.textContent).join(' / ')");
     check('the door offers the bike', /Ride it/.test(doors), doors.slice(0, 200));
+    /* the quad stood on the start with its own instruments while the ride's
+     * module came: the loading screen stays up until there is a ride */
+    await ev("window.__bare = 0; window.__bareAt = []; const L = document.getElementById('loading'); const go = () => { if (window.__ui.screen === 'flight' && !document.body.classList.contains('is-riding') && !(L && !L.hidden && Number(getComputedStyle(L).opacity) > 0.9)) { window.__bare += 1; window.__bareAt.push([Math.round(performance.now()), window.__map().id, L.hidden, getComputedStyle(L).opacity, window.__ui.rideAsk].join(' ')); } if (!document.body.classList.contains('is-riding')) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1;");
     await ev("[...document.querySelectorAll('.df-door .df-doorcard')].find((e) => /Ride it/.test(e.textContent)).click(); return 1;");
     const up = await until('return Boolean(window.__ride && window.__ride())', 180000);
     check('and Ride it is on the bike, with no quad to pick', up, up ? '' : JSON.stringify(await ev("return { screen: window.__ui.screen, ask: window.__ui.rideAsk, mode: window.__mode, map: window.__map && window.__map().id, page: Boolean(document.querySelector('.qp-page')) };")));
     if (!up) {
       return;
     }
+    check('and the quad was never seen on the way', await ev('return window.__bare;') === 0, await ev("return window.__bareAt.join(', ')"));
     await ev(`window.__rideSent = [];
       const real = window.fetch;
       const rows = [['Moss', 'GB', 36950], ['Kiri T', 'NZ', 37200], ['Cy Wren', 'AU', 39900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));
@@ -1202,6 +1206,193 @@ async function sceneRideTouch() {
 }
 
 /*
+ * THE DRIFT CARS, DRIVEN (src/game/drift/, the owner, 2026-12-22: "i want
+ * the same treatment for the drift cars"). From the card through the road
+ * page and the garage to a judged run, its verdict and its film, a tandem
+ * battle, a pad with no mouse beside it, and out again.
+ */
+async function sceneDrive() {
+  console.log('drive: from the card to the verdict');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
+  const labels = () => ev("return window.__ui.items().map((i) => i.label).join(', ')");
+  try {
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    const early = await ev("return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /game\\/drift\\/(drive|take|bot|hud)|car\\/(carmodel|carsound)|gate\\/road-/.test(n)).join(' ')");
+    check('nothing of it is fetched for a pilot on the cover', early === '', early);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 5000);
+    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
+    check('the card asks for a road', await until("return document.querySelectorAll('.dp-road').length === 3", 30000));
+    await sleep(500);
+    await page.tap('ArrowRight');
+    check('the arrows pick one', await ev("return [...document.querySelectorAll('.dp-road')].findIndex((e) => e.classList.contains('is-at'))") === 1);
+    await page.tap('ArrowLeft');
+    /* Whatever is drawn between Drive and the garage has the loading screen
+     * over it: the quad on its pad was seen for seconds first. */
+    await ev(`window.__bare = 0; window.__watch = setInterval(() => { if (window.__ride()) { clearInterval(window.__watch); return; } const L = document.querySelector('#loading') || document.querySelector('.loading'); if (window.__ui.screen === 'flight' && L && (L.hidden || L.style.opacity === '0')) window.__bare += 1; }, 30);
+      [...document.querySelectorAll('.df-page .qp-btn, .qp-btn')].find((b) => b.textContent === 'Drive').click(); return 1;`);
+    const up = await until('return Boolean(window.__ride && window.__ride())', 180000);
+    check('Drive is in the garage, with no quad to pick', up && await ev(`${R} return r.state === 'garage' && !document.querySelector('.qp-page') && window.__map().id === 'drift';`));
+    if (!up) {
+      return;
+    }
+    check('and nothing was shown of the quad on the way', await ev('return window.__bare') === 0, String(await ev('return window.__bare')));
+    /* the garage, by the keys */
+    const car = await ev(`${R} return r.prefs.car;`);
+    await page.tap('ArrowRight');
+    check('the garage changes the car', await ev(`${R} return r.prefs.car !== '${car}' && r.drawn.me.body.id === r.prefs.car;`));
+    await page.tap('ArrowLeft');
+    await page.tap('ArrowDown');
+    await page.tap('ArrowRight');
+    check('and the paint', await ev(`${R} return r.prefs.livery === 1;`));
+    await ev(`${R} r.at = 2; while (r.prefs.mode !== 'run') r.turnRow(2, 1); return 1;`);
+    const t0 = await ev(`${R} r.menuKey('Enter'); return r.state;`);
+    check('Enter is on the line', t0 === 'wait', t0);
+    await sleep(700);
+    check('where nothing runs until the gas is used', await ev(`${R} return r.state === 'wait' && r.runMs === 0;`));
+    await page.cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
+    }, page.sessionId);
+    check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
+    check('and the quad has not taken off', await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'));
+    await page.cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
+    }, page.sessionId);
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await sleep(300);
+    const at = () => ev(`${R} return [r.runMs, r.me.car.x, r.me.car.z].join(' ');`);
+    const held = await at();
+    await sleep(700);
+    check('the pause holds the car and the clock', await at() === held);
+    const rows = await labels();
+    check('and its rows are the driver\'s', /Back to the line/.test(rows) && /Change the camera/.test(rows) && /Automatic or Manual/.test(rows) && /Film the cars/.test(rows) && !/Rates|Tune/.test(rows), rows);
+    await ev("window.__ui.act('resume'); return 1;");
+    const cam = await ev(`${R} return r.prefs.cam;`);
+    await row('ride-cam');
+    check('Change the camera does', await ev(`${R} return r.prefs.cam !== '${cam}';`));
+    await row('ride-mode');
+    check('Automatic or Manual changes the box', await ev(`${R} return r.prefs.auto === false && r.me.car.auto === false;`));
+    await row('ride-mode');
+    /* A whole run, by the bot's hands on the player's car, off the clock */
+    const drive = (mode) => `${R}
+      const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
+      r.begin('${mode}'); r.held = false; r.count = 0; r.countSaid = 0; if (r.state === 'wait' && '${mode}' === 'battle') r.state = 'run';
+      const bot = new DriftBot(r.C, planOf(r.C, 1), 3); const q = r.readHands;
+      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      const wx = r.fx.frame; let n = 0; const t = performance.now();
+      while (r.state !== 'done' && n < 9000) { r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
+      delete r.readHands; r.held = true; r.fx.frame = wx;
+      return JSON.stringify({ state: r.state, n, ms: Math.round(performance.now() - t), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, best: JSON.parse(localStorage.getItem('webfpv.drive.best.v1.drift') || 'null') });`;
+    /* the board, as this page answers for it: what is asked and what is sent */
+    const run = JSON.parse(await ev(drive('run')));
+    check('a judged run reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
+    const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
+    check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
+    check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
+    await ev("[...document.querySelectorAll('.dr-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
+    check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
+    const saver = await ev("return [...document.querySelectorAll('.fs button, .fs a')].map((b) => b.textContent).join(', ')");
+    check('with nothing on the web that saves it', !/save|download|export/i.test(saver), saver);
+    await page.tap('Escape');
+    check('Escape is the verdict again', await until(`${R} return !r.take.screen && !r.hud.panel.hidden && !document.body.classList.contains('is-film');`, 5000));
+    await page.tap('KeyR');
+    check('R is the line again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));
+    check('with the best run beside it as a ghost', await ev(`${R} return Boolean(r.ghostRun && r.ghostRun.total === ${run.total});`));
+    /* tandem: both halves and the verdict on the two of them */
+    const one = JSON.parse(await ev(drive('battle')));
+    check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
+    const led = await ev(`${R} return r.leading;`);
+    await ev(`${R} r.menuKey('Enter'); return 1;`);
+    check('and the second half swaps who leads', await ev(`${R} return r.leading !== ${led} && r.round === 1 && r.state === 'wait';`));
+    /* a pad with no mouse beside it, back in the garage */
+    await ev(`${R} r.toGarage(); window.__pad = { connected: true, mapping: 'standard', id: 'pad', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [window.__pad];
+      window.__press = async (i) => { const b = window.__pad.buttons[i]; b.pressed = true; b.value = 1; await new Promise((f) => setTimeout(f, 160)); b.pressed = false; b.value = 0; await new Promise((f) => setTimeout(f, 160)); };
+      return 1;`);
+    const c0 = await ev(`${R} r.at = 0; r.garage(); return r.prefs.car;`);
+    await ev('await window.__press(15); return 1;');
+    check('a pad turns the garage\'s rows', await ev(`${R} return r.prefs.car !== '${c0}';`));
+    await ev('await window.__press(0); return 1;');
+    check('and A starts', await until(`${R} return r.state === 'wait';`, 4000), await ev(`${R} return r.state;`));
+    await ev(`${R} r.count = 0; const b = window.__pad.buttons[7]; b.pressed = true; b.value = 1; window.__pad.axes[0] = 0.9; return 1;`);
+    check('the right trigger is the gas and the stick steers', await until(`${R} return r.state === 'run' && r.me.input.throttle > 0.9 && r.me.input.steer > 0.5;`, 15000));
+    await ev("const b = window.__pad.buttons[7]; b.pressed = false; b.value = 0; window.__pad.axes[0] = 0; navigator.getGamepads = () => []; return 1;");
+    /* in and out, over and over, leaves nothing behind */
+    const scene = () => ev(`let n = 0; window.__downhill().carSet.group.traverse(() => { n += 1; }); return n + ' ' + document.querySelectorAll('.dr').length;`);
+    await row('ride-stop');
+    await until('return window.__ride() === null', 5000);
+    const s0 = await scene();
+    for (let i = 0; i < 3; i += 1) {
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 10000);
+      await sleep(150);
+      await ev("window.__ui.onRide('stop'); return 1;");
+      await until('return window.__ride() === null', 5000);
+    }
+    check('in and out three times leaves nothing behind', await scene() === s0 && !(await ev("return document.body.classList.contains('is-driving') || document.body.classList.contains('is-riding')")), `${s0} then ${await scene()}`);
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    const back = await labels();
+    check('and the pause has the way back in', /Drive a drift car/.test(back), back);
+    await ev("window.__ui.act('ride-start'); return 1;");
+    check('which is the car again', await until('return Boolean(window.__ride())', 10000));
+    await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
+    check('Quit to title is out of the car', await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* The same car on the glass: each control in reach, on top and let go of. */
+async function sceneDriveTouch() {
+  for (const [w, h] of [[844, 390], [1024, 768]]) {
+    console.log(`drivetouch: a drift car on the glass at ${w} by ${h}`);
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=drift&fly=1' });
+    const { ev, until } = asks(page);
+    const R = 'const r = window.__ride();';
+    try {
+      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'drift');", 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      await sleep(400);
+      const box = (c) => `(() => { const e = document.querySelector('${c}'); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: Math.round(b.width), h: Math.round(b.height), on: b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1, top: Boolean(t && (t === e || e.contains(t))) }; })()`;
+      const go = JSON.parse(await ev(`return JSON.stringify(${box('.dr-garage .is-go')})`));
+      check('the garage fits, with Drive in reach', go && go.on && go.top && go.h >= 36, JSON.stringify(go));
+      await ev(`${R} r.begin('run'); return 1;`);
+      await sleep(300);
+      const at = JSON.parse(await ev(`return JSON.stringify({ steer: ${box('.dr-steer')}, gas: ${box('.dr-t-gas')}, brake: ${box('.dr-t-brake')}, hand: ${box('.dr-t-hand')}, again: ${box('.dr-t-again')} });`));
+      check('steer, gas, brake, hand brake and restart are on the glass and on top', ['steer', 'gas', 'brake', 'hand', 'again'].every((k) => at[k] && at[k].on && at[k].top && at[k].w >= 44 && at[k].h >= 36), JSON.stringify(at));
+      const touch = (type, points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }, page.sessionId);
+      const gas = { x: at.gas.x, y: at.gas.y, id: 1 };
+      await touch('touchStart', [gas]);
+      check('a thumb on Gas drives it off', await until(`${R} return r.state === 'run';`, 30000));
+      await touch('touchStart', [gas, { x: at.steer.x, y: at.steer.y, id: 2 }]);
+      await touch('touchMove', [gas, { x: at.steer.x + 60, y: at.steer.y, id: 2 }]);
+      check('a drag right steers right, with Gas held', await until(`${R} return r.touch.steer > 0.5 && r.touch.gas;`, 5000));
+      await touch('touchEnd', []);
+      check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.gas;`, 5000));
+      await touch('touchStart', [{ x: at.hand.x, y: at.hand.y, id: 5 }]);
+      await until(`${R} return r.touch.hand;`, 3000);
+      await ev("document.querySelector('.dr-t-hand').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");
+      check('and a thumb taken away lets the hand brake go', await ev(`${R} return !r.touch.hand;`));
+      await touch('touchEnd', []);
+      await page.shot?.(`drivetouch-${w}`);
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
  * SURF IT (src/game/surf.js): from the Mini games card's own door to the
  * rope, a wave let go of and ridden with real keys, the pause's rows, a heat
  * to its end with its edit, the film of it, and off the board into a sea a
@@ -1326,25 +1517,68 @@ async function sceneSurfTouch() {
  * and says where it can be kept; and that the Steam edition has the button
  * and a file comes out of it.
  */
+/* An Xbox pad by the browser's standard layout, pressed one button at a time
+ * by hit(): down, long enough for a frame to see it, and up. */
+const PAD_SEED = `window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+navigator.getGamepads = () => [window.__pad, null, null, null];`;
+/* The desktop shell's side of a film being saved (desktop/videos.cjs). */
+const DESK_SEED = `window.__desk = { calls: [], bytes: 0, head: null, full: false };
+window.webfpvDesktop = { app: {
+  videoOpen: async (name) => { window.__desk.calls.push('open ' + name); window.__desk.bytes = 0; return { ok: true, id: 7 }; },
+  videoWrite: async (id, b) => { if (window.__desk.full) return { ok: false, reason: 'ENOSPC', full: true }; window.__desk.calls.push('write'); if (!window.__desk.bytes) window.__desk.first = b.slice(0, 2048); window.__desk.bytes += b.length; return { ok: id === 7 }; },
+  videoClose: async (id, head) => { window.__desk.calls.push('close'); window.__desk.head = head; return { ok: true, path: 'C:\\\\Users\\\\pilot\\\\Videos\\\\WebFPV\\\\film.mp4' }; },
+  videoDrop: async () => { window.__desk.calls.push('drop'); return { ok: true }; },
+  showFile: async (f) => { window.__desk.calls.push('show ' + f); return true; },
+} };`;
+
 async function sceneFilm() {
   const R = 'const r = window.__ride();';
-  const press = (words) => `const b = [...document.querySelectorAll('.ride-p-acts button, .df-result .df-btn, .fs button')].find((e) => e.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
+  const press = (words) => `const b = [...document.querySelectorAll('.ride-p-acts button, .df-result .df-btn, .fs button')].find((e) => e.lastChild && e.lastChild.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
   /* a whole run ridden by the ride's own frames, pedalling, off the clock */
   const RUN = `${R} const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false }); let n = 0; const seen = []; while (r.state !== 'done' && n < 9000) { r.frame(16, null, false); n += 1; if (n % 97 === 0 && r.state === 'run') { seen.push([r.runMs, r.pose.x, r.pose.y, r.pose.z]); } } r.read = real; r.held = true; window.__seen = seen; return r.state === 'done' && seen.length > 8;`;
   for (const steam of [false, true]) {
     console.log(`film: a run watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
     const page = await openPage({
-      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? ['window.webfpvDesktop = {};'] : [],
+      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
     });
     const { ev, until } = asks(page);
+    const hit = async (i) => {
+      const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
+      /* a frame first: a page that has only just come up learns what is held
+       * before anything on it is a press */
+      await set(false);
+      await set(true);
+      await set(false);
+    };
     try {
       await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight'", 20000);
       await ev("window.__ui.onRide('start'); return 1;");
       await until('return Boolean(window.__ride())', 20000);
+      const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
       check('the loading screen is gone, and not a clear sheet over the game', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 60000));
       check('a whole run is ridden', await ev(RUN));
+      /* the pad on the results: nothing held is a press, then along the row */
+      const lit = () => ev("const b = document.querySelector('.ride-panel .is-pick'); return b ? b.textContent : '';");
+      check('a pad is on Ride again first', await lit() === 'Ride again', await lit());
+      for (let i = 0; i < 6 && await lit() !== 'Watch your film'; i += 1) {
+        await hit(i < 3 ? 15 : 14);
+      }
+      check('and walks to the film', await lit() === 'Watch your film', await lit());
+      await hit(0);
+      check('A opens it', await until("return Boolean(document.querySelector('.fs'))", 5000));
+      check('with the pad\'s letters on its buttons', await until("return [...document.querySelectorAll('.fs kbd')].map((k) => k.textContent).join('') .includes('A')", 5000));
+      await hit(0);
+      check('A pauses it, and the A that opened it did not', await ev(`${R} return r.edit.rate === 0;`));
+      const was = await ev(`${R} return r.edit.t;`);
+      await hit(15);
+      check('right winds it on', await ev(`${R} return r.edit.t > ${was} + 2000;`));
+      await hit(3);
+      check('Y is the other camera', await ev(`${R} return r.edit.view === 1;`));
+      await hit(3);
+      await hit(1);
+      check('B is back to the results, with the run not restarted', await until(`${R} return !r.screen && !r.hud.panel.hidden && r.state === 'done';`, 5000));
       check('the results offer the film', await ev(press('Watch your film')));
       const over = await until("const f = document.querySelector('.fs'); if (!f) return false; const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return Boolean(t && f.contains(t));", 5000);
       check('and it is up, over everything', over, over ? '' : await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return t ? t.tagName + '.' + t.className + ' in ' + t.parentNode.className : 'nothing'"));
@@ -1352,17 +1586,31 @@ async function sceneFilm() {
       check('it is the actual run: the rider is where they were', off < 0.35, `${off.toFixed(3)} m at worst`);
       await ev(press('The edit'));
       check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bars.group.visible;`, 5000));
-      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film'), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
+      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent)), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
       check('no video and no link to one on the page, and no right click', !saves.video && !saves.link && saves.menu && !saves.rec, JSON.stringify(saves));
       check(steam ? 'Steam has Save film' : 'the web has no Save film', saves.save === steam);
       if (steam) {
-        await ev(`URL.createObjectURL = ((f) => (b) => { window.__blob = b; return f.call(URL, b); })(URL.createObjectURL); HTMLAnchorElement.prototype.click = function () { window.__file = this.download; }; ${R} const k = r.take.findIndex((q) => q.t > 2500); r.take.length = k; r.edit.end = r.take[k - 1].t; r.edit.i = 0; r.screen.film.ms = r.edit.end; return 1;`);
-        await ev(press('Save film'));
-        check('and a video comes out of it', await until('return Boolean(window.__blob && window.__file)', 90000), await ev("return window.__blob ? window.__blob.type + ' ' + window.__blob.size + ' ' + window.__file : 'nothing'"));
-        check('of a size that has a picture in it', await ev('return Boolean(window.__blob && window.__blob.size > 60000)'));
-        await until(`${R} return !r.screen.saving;`, 10000);
+        const cut = (ms) => `${R} const k = r.take.findIndex((q) => q.t > ${ms}); r.take.length = k; r.edit.end = r.take[k - 1].t; r.edit.i = 0; r.screen.film.ms = r.edit.end; return 1;`;
+        await hit(2);
+        check('X on the pad saves, and says how far it is and how to stop', await until("const e = document.querySelector('.fs-saving'); return Boolean(e && /Saving \\d+%\\. B stops/.test(e.textContent));", 20000), await text(".fs-saving"));
+        await hit(1);
+        check('B stops it and nothing is left behind', await until(`${R} return !r.screen.saving && /Not saved/.test(r.screen.end.textContent) && window.__desk.calls.includes('drop') && !window.__desk.calls.includes('close');`, 20000), await ev('return window.__desk.calls.join()'));
+        await ev(cut(2500));
+        await ev('window.__desk.full = true; return 1;');
+        await ev(press('Try again'));
+        check('a full disk is said in words', await until("return /no room left on the disk/.test(document.querySelector('.fs-end').textContent) && !document.querySelector('.fs-end').hidden;", 60000));
+        await ev('window.__desk.full = false; window.__desk.calls.length = 0; return 1;');
+        await ev(press('Try again'));
+        check('and with room a film goes to the shell', await until("return window.__desk.calls.includes('close');", 90000), await ev('return window.__desk.calls.join()'));
+        const d = await ev("const D = window.__desk; const H = D.head; let ms = -1; if (H) { const v = new DataView(H.buffer, H.byteOffset); for (let i = 0; i + 40 < H.length; i += 1) { if (v.getUint32(i) === 0x6d766864) { ms = v.getUint8(i + 4) === 1 ? 1000 * Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : 1000 * v.getUint32(i + 20) / v.getUint32(i + 16); break; } } } return { ms, bytes: D.bytes, open: D.calls[0], writes: D.calls.filter((c) => c === 'write').length };");
+        check('with a picture in it, in pieces, under the run\'s own name', d.bytes > 60000 && d.writes > 1 && /^open webFPV Raijin Ridge .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
+        check('and its length in the front', !/mp4$/.test(d.open) || (d.ms > 2000 && d.ms < 60000), String(d.ms));
+        check('the end of it says where', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !/Try again|Save film/.test(e.textContent);", 5000));
+        await ev(press('Show in folder'));
+        check('and opens the folder', await until("return window.__desk.calls.some((c) => /^show .*film\\.mp4$/.test(c))", 3000));
         check('with no word about buying what they own', await ev("return !document.querySelector('.fs-steam')"));
       } else {
+        check('the web says on the picture where films are kept', /Save your films on Steam/.test(await text('.fs-mark')));
         await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
         check('the end of it says how to keep it', await until("const e = document.querySelector('.fs-steam'); return Boolean(e && e.offsetParent && /save your films/.test(e.textContent) && /Get it on Steam/.test(e.textContent));", 20000));
         check('and it can be watched again', await ev(press('Watch it again')) && await until(`${R} return r.edit.rate === 1 && document.querySelector('.fs-end').hidden;`, 3000));
@@ -1405,6 +1653,262 @@ async function sceneFilm() {
   }
 }
 
+/*
+ * THE RACE CARS (src/game/gt/gt.js), from the card to the results: the
+ * garage, a lap of practice and the best it keeps, a race against the field,
+ * the table and the times online, and the way out. The laps are driven by
+ * one of the game's own drivers at the player's wheel and run off the clock.
+ */
+const GR = 'const r = window.__ride();';
+const DRIVE = `window.__lapAt = async (secs, pace) => { ${GR} const m = await import('/src/game/gt/driver.js'); const c = r.player; if (!c.bot) { const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, pace || 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; } let n = 0; const top = Math.round(secs * 60); while (n < top && r.state === 'race') { r.frame(1000 / 60, null, false); n += 1; if (window.__stopAt && window.__stopAt(r)) break; } return n; };`;
+const RIDES = `window.__rideSent = []; window.__rideAsked = [];
+  const real = window.fetch;
+  const rows = [['Moss', 'GB', 63950], ['Kiri T', 'NZ', 64200], ['Cy Wren', 'AU', 99900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    if (!u.includes('/api/rides')) return real(url, opts);
+    if (opts && opts.method === 'POST') { const b = JSON.parse(opts.body); window.__rideSent.push(b); rows.push({ id: 'ride-11111111', name: b.name, flag: b.flag, ms: b.ms, crashes: b.crashes }); rows.sort((x, y) => x.ms - y.ms); } else { window.__rideAsked.push(u); }
+    const name = opts && opts.body ? JSON.parse(opts.body).name : ''; const me = rows.findIndex((q) => q.name === name);
+    return Promise.resolve(new Response(JSON.stringify({ total: rows.length, world: rows, flagTotal: 0, local: [], me: me < 0 ? null : { ...rows[me], rank: me + 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  };`;
+
+/* A key pressed for real, as long as asked. */
+async function press(page, code, key, vk, ms = 60) {
+  const send = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk }, page.sessionId);
+  await send('keyDown');
+  await sleep(ms);
+  await send('keyUp');
+}
+
+/* Straight to the garage, by the map's own address. */
+async function garaged(opts) {
+  const page = await openPage({ root: ROOT, url: '/index.html?map=gtring&fly=1', ...opts });
+  const { ev, until } = asks(page);
+  await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'gtring');", 150000);
+  await answerQuadPicker(page, 60000).catch(() => {});
+  await until("return window.__ui.screen === 'flight'", 20000);
+  await ev("window.__ui.onRide('start'); return 1;");
+  await until(`${GR} return Boolean(r && r.state === 'garage');`, 60000);
+  await ev(`${DRIVE} return 1;`);
+  return { page, ev, until };
+}
+
+async function sceneGt() {
+  console.log('gt: from the card to the flag');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const { ev, until } = asks(page);
+  const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
+  try {
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 5000);
+    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-gtring')); u.select(); return 1;");
+    await until("return Boolean(document.querySelector('.df-door'))", 30000);
+    await sleep(500);
+    const doors = await ev("return [...document.querySelectorAll('.df-door .df-doorcard')].map((e) => e.textContent).join(' / ')");
+    check('the door offers the car', /Race it/.test(doors), doors.slice(0, 240));
+    await ev("[...document.querySelectorAll('.df-door .df-doorcard')].find((e) => /Race it/.test(e.textContent)).click(); return 1;");
+    const up = await until(`${GR} return Boolean(r && r.state === 'garage');`, 180000);
+    check('and Race it is the garage, with no quad to pick', up);
+    if (!up) {
+      return;
+    }
+    await ev(`${RIDES} ${DRIVE} return 1;`);
+    const said = await ev(`${GR} return r.rowsOf().map((q) => q.name || q.go).join(', ');`);
+    check('a car, its paint, the race and the help to choose', said === 'Car, Paint, Laps, Rivals, How quick, Help, Gears, Race, Practice, Film them instead', said);
+    check('with the race first under the finger', await ev("return document.querySelector('.gt-page .on').textContent === 'Race'"));
+    /* the keys */
+    const car = await ev(`${GR} return r.prefs.car;`);
+    for (let i = 0; i < 7; i += 1) {
+      await press(page, 'ArrowUp', 'ArrowUp', 38);
+    }
+    await press(page, 'ArrowRight', 'ArrowRight', 39);
+    const next = await ev(`${GR} return r.prefs.car;`);
+    check('the arrows pick another car, and it is the one stood there', next !== car && await ev(`${GR} return document.querySelector('.gt-page h2').textContent.length > 3 && r.me !== undefined;`), `${car} then ${next}`);
+    check('and it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).car") === next);
+
+    /* practice, by hand first: the key goes down for real */
+    const quadAt = () => ev('return JSON.stringify(window.__ground());');
+    const still = await quadAt();
+    await ev(`${GR} r.start(true); return 1;`);
+    const v0 = await ev(`${GR} return r.player.speed;`);
+    await press(page, 'KeyW', 'w', 87, 2500);
+    const v1 = await ev(`${GR} return r.player.speed;`);
+    check('W is the right foot', v1 > v0 + 2, `${v0.toFixed(0)} then ${v1.toFixed(0)} m/s`);
+    check('and the quad has not taken off or moved', await quadAt() === still);
+    await press(page, 'KeyR', 'r', 82);
+    check('R is the run up to the line again', await until(`${GR} const c = r.player; return c.lap === 0 && c.dist < 0 && c.dist > -200;`, 3000));
+    /* a lap, with all the help */
+    await ev("window.__stopAt = (r) => r.player.lap === 2; await window.__lapAt(120); return 1;");
+    const kept = await ev(`${GR} return { car: r.prefs.car, help: r.prefs.help, best: r.best && r.best.t, own: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car), raw: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + '.raw'), last: r.player.last };`);
+    check('a lap of practice is the best, and kept', kept.best > 55 && kept.best < 90 && JSON.parse(kept.own).t === kept.best && Math.abs(kept.best - kept.last) < 1e-6 && kept.help < 2, JSON.stringify(kept));
+    check('with its own ghost to chase', await ev(`${GR} return Boolean(r.ghost && r.ghost.length > 20 && localStorage.getItem('webfpv.gt.ghost.v1.' + r.prefs.car));`));
+    /* the help turned off is another list */
+    while (await ev(`${GR} return r.prefs.help;`) !== 2) {
+      await row('ride-mode');
+      await ev("window.__ui.act('resume'); return 1;");
+    }
+    check('with the help off it is nobody\'s best yet', await ev(`${GR} return r.best === null && !r.player.lapOk;`));
+    await ev("window.__stopAt = (r) => r.player.lap === 4; await window.__lapAt(200, 0.93); return 1;");
+    const two = await ev(`${GR} const g = (k) => JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + k)); return { helped: g('').t, raw: g('.raw') && g('.raw').t, lap3: r.player.last };`);
+    check('and a lap of it is kept apart, the helped one as it was', two.helped === kept.best && two.raw === two.lap3, JSON.stringify(two));
+
+    /* the pause */
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await sleep(250);
+    const held = await ev(`${GR} return r.race.clock;`);
+    await sleep(700);
+    check('the pause holds the clock', await ev(`${GR} return r.race.clock;`) === held);
+    const items = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
+    check('and its rows are a driver\'s', /Start again/.test(items) && /The garage/.test(items) && /Change the camera/.test(items) && /Film the cars instead/.test(items) && !/Rates/.test(items), items);
+    const cam = await ev(`${GR} return r.prefs.cam;`);
+    await ev("window.__ui.act('ride-cam'); return 1;");
+    check('Change the camera changes it', await ev(`${GR} return r.prefs.cam;`) !== cam);
+    await ev("window.__ui.act('ride-garage'); return 1;");
+    check('The garage is the garage', await until(`${GR} return r.state === 'garage' && window.__ui.screen === 'flight';`, 5000));
+
+    /* a race: three laps, against the clubmen, to the flag */
+    await ev(`${GR} r.prefs.laps = 0; r.prefs.level = 0; r.prefs.help = 0; r.page(); r.rowsOf().find((q) => q.go === 'Race').act(); return 1;`);
+    const grid = await ev(`${GR} return { phase: r.race.phase, cars: r.race.cars.length, place: r.player.place, laps: r.laps };`);
+    check('on the grid, behind the lights', grid.phase === 'grid' && grid.cars >= 6 && grid.place > 1, JSON.stringify(grid));
+    await ev("window.__stopAt = null; await window.__lapAt(30, 0.97); return 1;");
+    const mid = await ev(`${GR} return { phase: r.race.phase, tower: document.querySelectorAll('.gt-tower .gt-row').length, p: document.querySelector('.gt-pos').textContent, v: r.player.speed };`);
+    check('away, with the order down the side and the place on the page', mid.phase === 'race' && mid.tower >= 6 && /P\d/.test(mid.p) && mid.v > 5, JSON.stringify(mid));
+    await ev('await window.__lapAt(500, 0.97); return 1;');
+    check('the flag is the results', await until(`${GR} return r.state === 'done' && Boolean(document.querySelector('.gt-res'));`, 10000));
+    const res = await ev(`${GR} const c = r.player; const t = [...document.querySelectorAll('.gt-table div')].map((d) => d.textContent); return { place: r.result.place, mine: r.result.list.indexOf(c) + 1, title: document.querySelector('.gt-res h2').textContent, rows: t.length, me: [...document.querySelectorAll('.gt-table div')].findIndex((d) => d.classList.contains('is-me')) + 1, best: c.best, facts: document.querySelector('.gt-facts').textContent, sorted: r.result.list.filter((q) => q.done).every((q, i, a) => !i || q.finLap < a[i - 1].finLap || q.time + q.penalty >= a[i - 1].time + a[i - 1].penalty) };`);
+    const word = ['', '1st', '2nd', '3rd'][res.place] || `${res.place}th`;
+    check('the place on the title is the place in the table', res.place === res.mine && res.me - res.place <= 1 && res.me >= res.place && (res.place === 1 ? /You win/ : new RegExp(word)).test(res.title), JSON.stringify(res));
+    check('a slower lap than the best is not called a new one', !/New best/.test(res.title) || res.best < kept.best, res.title);
+    check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
+
+    /* the times online */
+    const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
+    await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000);
+    const asked = await ev("return window.__rideAsked.at(-1) || ''");
+    check('the world\'s laps are asked for, by the help this one had', /hill=gtring/.test(asked) && /mode=assist/.test(asked), asked);
+    const offer = await text('.ride-b-post');
+    const least = await ev("return Math.min(...['shiden', 'tengu', 'raiko', 'okami'].map((c) => JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + c) || '{\"t\":999}').t))");
+    check('and the best of the player\'s laps is offered', offer.includes((least % 60).toFixed(3)) || offer.includes(`${Math.floor(least / 60)}:${(least % 60).toFixed(3).padStart(6, '0')}`), `${offer}, ${least}`);
+    await ev("document.querySelector('.ride-b-post').click(); return 1;");
+    await until("return !document.querySelector('.name-dialog').hidden", 5000);
+    for (const k of ['r', 'g']) {
+      await press(page, `Key${k.toUpperCase()}`, k, k.toUpperCase().charCodeAt(0));
+    }
+    check('a name with an r and a g in it is only a name', await ev(`${GR} return r.state === 'done' && Boolean(document.querySelector('.gt-res'));`));
+    await ev("const i = document.querySelector('.name-dialog input'); i.value = 'Ring Girl'; i.dispatchEvent(new Event('input')); return 1;");
+    await page.tap('Enter');
+    check('then the lap goes up', await until(`const s = window.__rideSent[0]; return Boolean(s && s.hill === 'gtring' && s.mode === 'assist' && s.ms === ${Math.round(least * 1000)} && !s.crashes);`, 8000), JSON.stringify(await ev('return window.__rideSent')));
+
+    await press(page, 'KeyG', 'g', 71);
+    check('G is the garage', await until(`${GR} return r.state === 'garage';`, 5000));
+    check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gt-page').textContent.includes(b.t.toFixed(3).slice(-3));`));
+    await row('ride-stop');
+    check('Film the cars instead is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
+    check('and the page of the car has gone with it', await ev("return !document.querySelector('.gt') && window.__ui.screen === 'flight'"));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    const back = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
+    check('the pause has the way back in', /Drive a car/.test(back), back);
+    await ev("window.__ui.act('ride-start'); return 1;");
+    check('which is the garage again', await until(`${GR} return Boolean(r && r.state === 'garage');`, 10000));
+    await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
+    check('Quit to title is out of the car', await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000));
+    const words = await ev("window.__ui.act('gate-games'); await new Promise((d) => setTimeout(d, 900)); const e = document.querySelector('.gate-card-mg-gtring'); return e ? e.textContent : '';");
+    check('and the card says the best lap', /lap 1:0\d\.\d/.test(words), words.slice(0, 160));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* The film of the race: the race that was driven, from the lenses round the
+ * track, from the seat, and gone from the web when it is over. */
+async function sceneGtFilm() {
+  for (const steam of [false, true]) {
+    console.log(`gtfilm: a race watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
+    const { page, ev, until } = await garaged({ width: 960, height: 540, seed: steam ? ['window.webfpvDesktop = {};'] : [] });
+    const push = (words) => ev(`const b = [...document.querySelectorAll('.gt-res button, .fs button')].find((e) => e.textContent === ${JSON.stringify(words)} && e.offsetParent); if (b) b.click(); return Boolean(b);`);
+    try {
+      await ev(`${GR} r.prefs.laps = 0; r.prefs.rivals = 1; r.prefs.level = 0; r.prefs.help = 0; r.start(false); r.laps = 1; r.race.laps = 1; window.__seen = []; let n = 0; window.__stopAt = (q) => { n += 1; if (n % 211 === 0 && q.race.phase === 'race' && !q.player.done) { const c = q.player.model; window.__seen.push([(q.race.clock + 2.5) * 1000, c.x, c.y, c.z]); } return false; }; await window.__lapAt(200, 0.93); return 1;`);
+      check('a race is run', await until(`${GR} return r.state === 'done' && window.__seen.length > 8;`, 5000));
+      check('the results offer the film', await push('Watch the film'));
+      check('and it is up, over everything', await until("const f = document.querySelector('.fs'); if (!f) return false; const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return Boolean(t && f.contains(t));", 5000));
+      const off = await ev(`${GR} let worst = 0; const at = []; const apart = (q, ms) => { r.screen.seek(q[0] + ms); r.frame(0, null, false); const p = r.cars.bikes[r.me].pose; return Math.hypot(p[0] - q[1], p[2] - q[3]); }; for (const q of window.__seen) { let d = apart(q, 0); if (d > 1.4) { /* put back on the track in that very frame, which the film cuts at: the frame either side has it */ d = Math.min(apart(q, 34), apart(q, -34)); } at.push(d.toFixed(2)); worst = Math.max(worst, d); } return [worst, at.join(' ')];`);
+      check('it is the actual race: the car is where it was', off[0] < 1.4, `${off[0].toFixed(2)} m at worst: ${off[1]}`);
+      /* one button, which says where the lens is and moves it on */
+      for (const [name, view] of [['The broadcast', 1], ['Driver\'s seat', 2], ['Quad behind', 0]]) {
+        const had = await push(name);
+        check(`on from ${name}`, had && await until(`${GR} return r.reel.view === ${view};`, 3000));
+        await sleep(300);
+      }
+      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film'), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) };");
+      check('no video and no link to one on the page, and no right click', !saves.video && !saves.link && saves.menu, JSON.stringify(saves));
+      check(steam ? 'Steam has Save film' : 'the web has no Save film', saves.save === steam);
+      if (!steam) {
+        await ev(`${GR} r.screen.seek(r.log.ms - 200); r.screen.setPlaying(true); return 1;`);
+        check('the end of it says how to keep it', await until("const e = document.querySelector('.fs-steam'); return Boolean(e && e.offsetParent && /save your films/.test(e.textContent) && /Get it on Steam/.test(e.textContent));", 20000));
+        check('and it can be watched again', await push('Watch it again') && await until(`${GR} return r.reel.rate === 1 && document.querySelector('.fs-end').hidden;`, 3000));
+      }
+      await page.tap('Escape');
+      check('Escape is back on the results, not the pause', await until(`${GR} return !r.screen && !document.querySelector('.fs') && Boolean(document.querySelector('.gt-res')) && window.__ui.screen === 'flight' && !document.body.classList.contains('is-film');`, 5000));
+      await page.tap('Enter');
+      check('and Enter is the race again', await until(`${GR} return r.state === 'race' && r.race.phase === 'grid' && !document.querySelector('.gt-res');`, 5000));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/* On the glass: every page fits, every thumb has its pedal. */
+async function sceneGtTouch() {
+  for (const [w, h] of [[844, 390], [1024, 768]]) {
+    console.log(`gttouch: the race car on the glass at ${w} by ${h}`);
+    const { page, ev, until } = await garaged({ width: w, height: h, touch: true });
+    const q = (c) => `const e = document.querySelector('${c}'); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: b.width, h: b.height, on: b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1, top: Boolean(t && (t === e || e.contains(t))), hit: t ? t.className : '' };`;
+    const fits = () => ev("const p = document.querySelector('.gt-page'); const b = p.getBoundingClientRect(); const s = getComputedStyle(p); const all = [...p.querySelectorAll('button')].map((e) => e.getBoundingClientRect()); return { on: b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1, scroll: /auto|scroll/.test(s.overflowY) || p.scrollHeight <= p.clientHeight + 1, small: all.filter((r) => r.height && r.height < 28).length, box: [b.left, b.top, b.right, b.bottom].map(Math.round).join(' ') };");
+    try {
+      const g = await fits();
+      check('the garage is on the glass, with buttons a thumb can hit', g.on && g.scroll && !g.small, JSON.stringify(g));
+      await ev(`${GR} r.start(true); return 1;`);
+      await sleep(400);
+      const at = {};
+      for (const [k, c] of [['wheel', '.gt-wheel'], ['gas', '.gt-t-gas'], ['brake', '.gt-t-brake'], ['cam', '.gt-t-cam'], ['back', '.gt-t-back']]) {
+        at[k] = await ev(q(c));
+      }
+      check('the wheel, both pedals, the camera and the reset are there and on top', Object.values(at).every((a) => a && a.on && a.top && a.w >= 44 && a.h >= 30), JSON.stringify(at));
+      const plates = await ev("return [...document.querySelectorAll('.touch-plate')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).length");
+      check('and the quad\'s thumb plates are put away', plates === 0, String(plates));
+      const touch = (type, points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }, page.sessionId);
+      const gas = { x: at.gas.x, y: at.gas.y, id: 1 };
+      const v0 = await ev(`${GR} return r.player.speed;`);
+      await touch('touchStart', [gas]);
+      await touch('touchStart', [gas, { x: at.wheel.x, y: at.wheel.y, id: 2 }]);
+      await touch('touchMove', [gas, { x: at.wheel.x + 50, y: at.wheel.y, id: 2 }]);
+      check('a thumb on Go and one on the wheel are both felt', await until(`${GR} const t = r.hands.touch; return t.gas && t.steer > 0.4 && r.hands.input.throttle > 0.05;`, 5000));
+      check('and the car goes', await until(`${GR} return r.player.speed > ${v0} + 1;`, 20000), String(await ev(`${GR} return r.player.speed;`)));
+      await touch('touchEnd', []);
+      check('thumbs off lets go of both', await until(`${GR} const t = r.hands.touch; return !t.gas && t.steer === 0;`, 5000));
+      await touch('touchStart', [gas]);
+      await until(`${GR} return r.hands.touch.gas;`, 3000);
+      await ev("document.querySelector('.gt-t-gas').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");
+      check('and a thumb taken away lets the pedal go', await ev(`${GR} return !r.hands.touch.gas;`));
+      await touch('touchEnd', []);
+      await ev(`${GR} r.prefs.rivals = 9; r.prefs.level = 0; r.start(false); r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(200, 0.93); return 1;`);
+      await until("return Boolean(document.querySelector('.gt-res'))", 5000);
+      await sleep(300);
+      const f = await fits();
+      check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* The two questions every scene asks a page. */
 function asks(page) {
   const ev = async (body) => {
@@ -1433,7 +1937,12 @@ try {
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('ridetouch')) await sceneRideTouch();
+  if (wanted('drive')) await sceneDrive();
+  if (wanted('drivetouch')) await sceneDriveTouch();
   if (wanted('film')) await sceneFilm();
+  if (wanted('gt')) await sceneGt();
+  if (wanted('gtfilm')) await sceneGtFilm();
+  if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('menu')) await sceneMenu();
   if (wanted('afterpause')) await sceneAfterPause();
   if (wanted('quadswap')) await sceneQuadSwap();

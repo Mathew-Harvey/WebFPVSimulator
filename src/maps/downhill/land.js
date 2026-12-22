@@ -351,9 +351,14 @@ const TRAIL = {
 
 /*
  * `opts` is { id, low, anisotropy }. Returns { hill, trail } materials and
- * dispose().
+ * dispose(). A map with ground of its own hands it over as `own`: { hill,
+ * trail, and any more: { body(I, low), tint } }, with `head` for what they
+ * all read, `vert` for what its corners say beside dhAt and `uniforms` for
+ * it (../gtring/paint.js).
  */
-export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
+export function landPaint({
+  id, low, anisotropy = 1, sun = [0, 1, 0], own = null, head: ownHead = '', vert = ['', ''], uniforms = null,
+}) {
   const way = new THREE.Vector3(sun[0], 0, sun[2]).normalize();
   shared = shared || landTexture();
   shared.anisotropy = Math.max(shared.anisotropy, anisotropy);
@@ -361,7 +366,7 @@ export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
   const ink = inkOf(anisotropy);
   const I = {};
   const cliff = ink.layer('rock').farAt.toFixed(1);
-  for (const n of ['rock', 'grass', 'dirt', 'cobble', 'paving', 'rubble']) {
+  for (const n of ['rock', 'grass', 'dirt', 'cobble', 'paving', 'rubble', 'asphalt', 'water']) {
     const q = ink.layer(n);
     I[n] = {
       at: q.at.toFixed(1), k: (1 / q.m).toFixed(5), ink: q.ink.toFixed(3), far: q.far ? (1 / q.far).toFixed(5) : '0.0',
@@ -381,11 +386,14 @@ export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
       shader.uniforms.uDhInk = { value: ink.texture };
       shader.uniforms.uDhSunWay = { value: way };
       shader.uniforms.uDhLand = { value: shared };
+      if (uniforms) {
+        Object.assign(shader.uniforms, uniforms);
+      }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${VERT_HEAD}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}`);
+        .replace('#include <common>', `#include <common>${VERT_HEAD}${vert[0]}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}${vert[1]}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>${head(low, cliff)}`)
+        .replace('#include <common>', `#include <common>${head(low, cliff)}${ownHead}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec2 uv = dhFlat();
@@ -407,9 +415,14 @@ export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
     made.push(m);
     return m;
   };
+  const mats = own
+    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint)]))
+    : {
+      hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
+      trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),
+    };
   return {
-    hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
-    trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),
+    ...mats,
     dispose() {
       for (const m of made) {
         m.dispose();

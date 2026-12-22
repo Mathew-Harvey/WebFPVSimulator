@@ -5,8 +5,12 @@
  * pressed, and it has that button nowhere else.
  *
  * The film is played once from the top while the browser's own recorder
- * takes the canvas, and what the game sounds of, into a file, which the
- * desktop shell saves as it saves any download. Nothing is sent anywhere.
+ * takes the canvas, and what the game sounds of, a second at a time. Each
+ * second goes straight to the desktop shell, which writes it into the
+ * player's own Videos folder (desktop/videos.cjs in the Steam repository),
+ * so a race of ten minutes is never held in the page's memory: at this many
+ * bits it would be near two gigabytes. A shell without that door gets the
+ * whole file at the end, as a download. Nothing is sent anywhere.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -24,7 +28,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { stampClipDuration } from './orbitcache.js';
+import { whenDrawn } from '../render/drawn.js';
+import { writeWebmDuration } from './orbitcache.js';
 
 /* What this browser can write, the one the most players open first. */
 const KINDS = [
@@ -35,16 +40,118 @@ const KINDS = [
   ['video/webm', 'webm'],
 ];
 
-/* Sixty frames, and enough of the wire that flat ink does not crawl. */
-const FPS = 60;
+/* Enough of the wire that flat ink does not crawl. */
 const BITS = 24e6;
+/*
+ * The most picture a film is made of. A canvas past this is drawn down to it
+ * first: at 4K the recorder without a graphics card's help kept two frames
+ * in two seconds, and at 5120 across it refused to start.
+ */
+export const FILM_W = 1920;
+export const FILM_H = 1088;
+/* How much of the front of the file is kept back to have the length put in. */
+const HEAD = 16384;
 
-export async function saveFilm({ canvas, audio, ms, name, signal, at }) {
+/* The size a film of this canvas is, both even, which the codec asks. */
+export function filmSize(w, h) {
+  const k = Math.min(1, FILM_W / w, FILM_H / h);
+  return { w: Math.max(2, Math.round((w * k) / 2) * 2), h: Math.max(2, Math.round((h * k) / 2) * 2) };
+}
+
+/* The length, in the front of an MP4: the recorder writes none, and a player
+ * that trusts the front shows a film of no seconds. True where it went in. */
+export function writeMp4Duration(bytes, ms) {
+  for (let i = 0; i + 40 < bytes.length; i += 1) {
+    if (bytes[i] === 0x6D && bytes[i + 1] === 0x76 && bytes[i + 2] === 0x68 && bytes[i + 3] === 0x64) {
+      const v = new DataView(bytes.buffer, bytes.byteOffset + i + 4, 36);
+      if (v.getUint8(0) === 1) {
+        v.setBigUint64(24, BigInt(Math.round((ms * v.getUint32(20)) / 1000)));
+      } else {
+        v.setUint32(16, Math.round((ms * v.getUint32(12)) / 1000));
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+/* Where the seconds go: a file in the player's Videos the shell holds open,
+ * or a list to be handed over as a download. */
+async function openSink(name, ext, type) {
+  const app = typeof window !== 'undefined' && window.webfpvDesktop && window.webfpvDesktop.app;
+  if (app && app.videoOpen) {
+    const r = await app.videoOpen(`${name}.${ext}`);
+    if (!r || !r.ok) {
+      throw new Error((r && r.reason) || 'no file to write to');
+    }
+    return {
+      write: async (bytes) => {
+        const w = await app.videoWrite(r.id, bytes);
+        if (!w || !w.ok) {
+          throw Object.assign(new Error((w && w.reason) || 'the file could not be written'), { full: Boolean(w && w.full) });
+        }
+      },
+      close: async (head) => {
+        const c = await app.videoClose(r.id, head);
+        if (!c || !c.ok) {
+          throw new Error((c && c.reason) || 'the file could not be finished');
+        }
+        return { path: c.path };
+      },
+      drop: () => app.videoDrop(r.id),
+    };
+  }
+  const parts = [];
+  return {
+    write: async (bytes) => {
+      parts.push(bytes);
+    },
+    close: async (head) => {
+      if (parts.length && head) {
+        parts[0].set(head.subarray(0, parts[0].length));
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(parts, { type }));
+      a.download = `${name}.${ext}`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      return { path: '' };
+    },
+    drop: async () => {
+      parts.length = 0;
+    },
+  };
+}
+
+/*
+ * `cue()` puts the film on its first picture and `play()` starts it. `at()`
+ * is where the film is, in ms, and `tell(u)` is told how far that is, nought
+ * to one. Answers { path }, empty for a download.
+ */
+export async function saveFilm({
+  canvas, audio, ms, name, signal, at, cue, play, tell,
+}) {
   if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
     throw new Error('nothing here can record a canvas');
   }
   const [type, ext] = KINDS.find(([k]) => MediaRecorder.isTypeSupported(k)) || KINDS[KINDS.length - 1];
-  const stream = canvas.captureStream(FPS);
+  const plain = type.split(';')[0];
+  const size = filmSize(canvas.width, canvas.height);
+  /* Always by way of a canvas of its own: the game's own can change size in
+   * the middle of a film (Auto finding the machine slow, a window pulled
+   * wider), and a video file has one size from its first picture to its
+   * last. It hands over a picture when the game has drawn one and says so,
+   * because a stream left to look for itself stopped looking after a second. */
+  const from = document.createElement('canvas');
+  from.width = size.w;
+  from.height = size.h;
+  const pen = from.getContext('2d', { alpha: false });
+  pen.imageSmoothingQuality = 'high';
+  const sink = await openSink(name, ext, plain);
+  const stream = from.captureStream(0);
+  const [eye] = stream.getVideoTracks();
   let tap = null;
   if (audio && audio.ctx && audio.master) {
     tap = audio.ctx.createMediaStreamDestination();
@@ -53,32 +160,115 @@ export async function saveFilm({ canvas, audio, ms, name, signal, at }) {
       stream.addTrack(track);
     }
   }
-  const parts = [];
-  const from = performance.now();
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: BITS, audioBitsPerSecond: 192000 });
+  let head = null;
+  let went = 0;
+  let queue = Promise.resolve();
+  let bad = null;
+  /* The clock of the file: what was recorded, less what it stood paused. */
+  let ran = 0;
+  let since = performance.now();
+  const hold = () => {
+    if (document.hidden && rec.state === 'recording') {
+      rec.pause();
+      ran += performance.now() - since;
+    } else if (!document.hidden && rec.state === 'paused') {
+      rec.resume();
+      since = performance.now();
+    }
+  };
+  let rolling = false;
   try {
+    /* the film stands on its first picture until that has been drawn here:
+     * a recorder started before it began every film with black */
+    cue();
     await new Promise((done, fail) => {
-      const started = performance.now();
-      const look = setInterval(() => {
-        const stuck = performance.now() - started > ms * 6 + 20000;
-        if (signal.aborted || stuck) {
+      const late = setTimeout(() => fail(new Error('nothing was drawn')), 20000);
+      whenDrawn(() => {
+        pen.drawImage(canvas, 0, 0, size.w, size.h);
+        if (rolling) {
+          eye.requestFrame();
+        } else {
+          clearTimeout(late);
+          done();
+        }
+      });
+    });
+    await new Promise((done, fail) => {
+      let look = 0;
+      const stop = (e) => {
+        clearInterval(look);
+        fail(e);
+      };
+      let last = -1;
+      let moved = performance.now();
+      look = setInterval(() => {
+        const t = at();
+        const now = performance.now();
+        if (t !== last || document.hidden) {
+          last = t;
+          moved = now;
+        }
+        if (signal.aborted) {
+          stop(new Error('stopped'));
+        } else if (bad) {
+          stop(bad);
+        } else if (now - moved > 20000) {
+          stop(new Error('the film never ended'));
+        } else if (t >= ms - 40 && rec.state === 'recording') {
           clearInterval(look);
-          fail(new Error(stuck ? 'the film never ended' : 'stopped'));
-        } else if (at() >= ms - 40 && rec.state === 'recording') {
-          clearInterval(look);
+          ran += now - since;
           rec.stop();
+        } else if (tell) {
+          tell(Math.max(0, Math.min(1, t / ms)));
         }
       }, 40);
-      rec.ondataavailable = (e) => e.data && e.data.size && parts.push(e.data);
-      rec.onstop = done;
-      rec.onerror = (e) => {
-        clearInterval(look);
-        fail(e.error || new Error('the recorder stopped'));
+      rec.ondataavailable = (e) => {
+        if (!e.data || !e.data.size) {
+          return;
+        }
+        queue = queue.then(async () => {
+          if (bad) {
+            return;
+          }
+          const bytes = new Uint8Array(await e.data.arrayBuffer());
+          if (!head) {
+            head = bytes.slice(0, HEAD);
+          }
+          await sink.write(bytes);
+          went += bytes.length;
+        }).catch((err) => {
+          bad = err;
+        });
       };
+      rec.onstop = done;
+      rec.onerror = (e) => stop(e.error || new Error('the recorder stopped'));
+      document.addEventListener('visibilitychange', hold);
       rec.start(1000);
+      rolling = true;
+      eye.requestFrame();
+      play();
+      since = performance.now();
     });
+    await queue;
+    if (bad) {
+      throw bad;
+    }
+    if (!went) {
+      throw new Error('the recorder wrote nothing');
+    }
+    const timed = ext === 'mp4' ? writeMp4Duration(head, ran) : writeWebmDuration(head, ran);
+    return await sink.close(timed ? head : null);
+  } catch (e) {
+    bad = bad || e;
+    await queue;
+    await Promise.resolve(sink.drop()).catch(() => {});
+    throw e;
   } finally {
+    document.removeEventListener('visibilitychange', hold);
+    whenDrawn(null);
     if (rec.state !== 'inactive') {
+      rec.ondataavailable = null;
       rec.onstop = null;
       rec.stop();
     }
@@ -89,13 +279,4 @@ export async function saveFilm({ canvas, audio, ms, name, signal, at }) {
       track.stop();
     }
   }
-  const blob = await stampClipDuration(new Blob(parts, { type: type.split(';')[0] }), performance.now() - from);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${name}.${ext}`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  return 'Film saved';
 }

@@ -12,7 +12,12 @@
  * file, no address and no element to save. The screen lies over the canvas
  * and takes the right click, the web's name is on the picture, and the one
  * thing that can make a video of it, src/share/filmsave.js, is not fetched
- * unless this is the Steam edition.
+ * unless this is the Steam edition. There the film goes into the player's own
+ * Videos folder and the screen says where, with a button that opens it.
+ *
+ * A PAD WORKS IT TOO: A plays and pauses, B closes, left and right wind, X
+ * saves on Steam and Y changes the camera, each printed on its button while a
+ * pad is in hand; at the end left and right walk the page's buttons.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -32,6 +37,7 @@
 
 import { STEAM_EDITION, wishlistAllowed } from '../steam/edition.js';
 import { openWishlist, STEAM_LABEL } from '../share/patreon.js';
+import { PadPresses, padFaces, walkRow } from './padkeys.js';
 
 const CSS = `
 .fs { --i: #14121f; position: fixed; pointer-events: auto; inset: 0; z-index: 40; overflow: hidden; color: #fff6e0; font-family: var(--ui-font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
@@ -54,6 +60,13 @@ const CSS = `
 .fs-strip b { position: absolute; left: 0; top: 7px; width: 14px; height: 20px; margin-left: -7px; background: #fff6e0; border: 3px solid var(--i); }
 .fs-by { position: absolute; right: 3.4vw; bottom: calc(10.5vh + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
 .fs-mark { position: absolute; left: 3.4vw; bottom: calc(10.5vh + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
+.fs-mark span { display: block; margin-top: 7px; font-size: 13px; }
+.fs button.is-pad { background: var(--sakura); }
+.fs button kbd { display: inline-block; min-width: 1.5em; margin-right: 8px; padding: 2px 0; font: 900 12px/1.2 var(--ui-font); text-align: center; color: #fff6e0; background: var(--i); border-radius: 1em; }
+.fs-saving { position: absolute; left: 50%; bottom: calc(10.5vh + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-saving i { display: block; height: 10px; margin-top: 10px; background: #14121fcc; border: 3px solid var(--i); }
+.fs-saving i::before { content: ''; display: block; height: 100%; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(var(--u, 0)); }
+.fs-where { overflow-wrap: anywhere; font-size: 14px !important; opacity: .8; }
 .fs-title { position: absolute; left: 0; right: 0; top: 50%; text-align: center; pointer-events: none; transform: translateY(-50%) rotate(-3deg) scale(.9); opacity: 0; transition: opacity .3s, transform .3s cubic-bezier(.2,1.6,.4,1); }
 .fs-title.is-on { opacity: 1; transform: translateY(-50%) rotate(-3deg); }
 .fs-title b { display: block; font: 900 italic clamp(44px, 8vw, 124px)/.95 var(--ui-font); -webkit-text-stroke: 16px var(--i); paint-order: stroke fill; text-shadow: 8px 8px 0 var(--i); }
@@ -67,7 +80,7 @@ const CSS = `
 .fs-row .is-go { background: var(--amber); }
 .fs-steam { margin-top: 18px; padding: 14px 16px 16px; background: #fff; border: 4px solid var(--i); }
 .fs-steam b { display: block; font: 900 italic 23px/1.1 var(--ui-font); }
-.fs-rec .fs-foot { opacity: 0; pointer-events: none; }
+.fs-rec :is(.fs-foot, .fs-by, .fs-x) { opacity: 0; pointer-events: none; }
 .is-film :is(.osd, .banner, .film-hud, .touch-fly, .df-hud, .mp-chip, .mp-box, .bug-chip, .music-dock) { display: none !important; }
 @media (max-width: 760px), (max-height: 480px) { .fs-name, .fs-time { display: none; } .fs button { padding: 9px 9px; font-size: 13px; } .fs-foot { gap: 7px; } .fs-end h2 { font-size: 30px; } .fs-end { padding: 14px 18px; } }
 @media (prefers-reduced-motion: reduce) { .fs-bar, .fs-title { transition: none; } }
@@ -117,8 +130,8 @@ export class FilmScreen {
     this.box = box;
     const head = el('div', 'fs-head');
     head.append(el('span', 'fs-kick', film.kicker), el('span', 'fs-name', film.title));
-    const x = this.button('Close', () => this.close(), 'fs-x');
-    head.append(x);
+    this.x = this.button('Close', () => this.close(), 'fs-x');
+    head.append(this.x);
     const foot = el('div', 'fs-foot');
     this.play = this.button('Pause', () => this.toggle(), 'fs-play');
     this.strip = el('div', 'fs-strip');
@@ -148,8 +161,14 @@ export class FilmScreen {
     this.end.hidden = true;
     box.append(el('div', 'fs-bar is-top'), el('div', 'fs-bar is-low'), head, foot, this.by, this.name, this.end);
     if (!STEAM_EDITION) {
-      box.append(el('div', 'fs-mark', 'webfpv.org'));
+      const mark = el('div', 'fs-mark', 'webfpv.org');
+      if (wishlistAllowed()) {
+        mark.append(el('span', '', 'Save your films on Steam'));
+      }
+      box.append(mark);
     }
+    this.presses = new PadPresses();
+    this.faces = null;
     box.addEventListener('contextmenu', (e) => e.preventDefault());
     box.addEventListener('dragstart', (e) => e.preventDefault());
     for (const type of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'wheel']) {
@@ -177,6 +196,71 @@ export class FilmScreen {
       fn();
     });
     return b;
+  }
+
+  /* The pad's own letters on the buttons, while there is a pad to read. */
+  letter(pad) {
+    const f = pad ? padFaces(pad) : null;
+    if (this.faces === (f && f.a)) {
+      return;
+    }
+    this.faces = f && f.a;
+    for (const [b, k] of [[this.play, 'a'], [this.x, 'b'], [this.saveBtn, 'x'], [this.viewBtn, 'y']]) {
+      if (b) {
+        b.querySelectorAll('kbd').forEach((q) => q.remove());
+        if (f) {
+          b.prepend(el('kbd', '', f[k]));
+        }
+      }
+    }
+  }
+
+  /* New words on a button that may have a letter on it. */
+  word(b, text) {
+    const k = b.querySelector('kbd');
+    b.textContent = text;
+    if (k) {
+      b.prepend(k);
+    }
+  }
+
+  pad() {
+    const p = this.presses.poll();
+    this.letter(this.presses.was && this.presses.pad);
+    if (!p) {
+      return;
+    }
+    if (this.saving) {
+      if (p.b) {
+        this.saving.abort();
+      }
+    } else if (!this.end.hidden) {
+      if (p.left || p.up) {
+        this.at = walkRow(this.end, this.at, -1);
+      } else if (p.right || p.down) {
+        this.at = walkRow(this.end, this.at, 1);
+      } else if (p.a && this.at && this.at.isConnected) {
+        this.at.click();
+      } else if (p.a) {
+        this.at = walkRow(this.end, null, 0);
+      } else if (p.b) {
+        this.close();
+      } else if (p.x && this.saveBtn && !this.kept) {
+        this.save();
+      }
+    } else if (p.a) {
+      this.toggle();
+    } else if (p.b) {
+      this.close();
+    } else if (p.left) {
+      this.seek(this.t - 3000);
+    } else if (p.right) {
+      this.seek(this.t + 3000);
+    } else if (p.x && this.saveBtn) {
+      this.save();
+    } else if (p.y) {
+      this.nextView();
+    }
   }
 
   scrub() {
@@ -256,7 +340,7 @@ export class FilmScreen {
       return;
     }
     this.view = (this.view + 1) % this.film.views.length;
-    this.viewBtn.textContent = this.film.views[this.view];
+    this.word(this.viewBtn, this.film.views[this.view]);
     this.on.view(this.view);
   }
 
@@ -270,7 +354,7 @@ export class FilmScreen {
 
   setPlaying(on) {
     this.playing = on;
-    this.play.textContent = on ? 'Pause' : 'Play';
+    this.word(this.play, on ? 'Pause' : 'Play');
     this.on.play(on);
   }
 
@@ -290,6 +374,10 @@ export class FilmScreen {
   frame(t, by) {
     const L = this.last;
     this.t = t;
+    this.pad();
+    if (!this.box.isConnected) {
+      return;
+    }
     const u = Math.round(2000 * Math.min(1, t / this.film.ms)) / 2000;
     if (L.u !== u) {
       L.u = u;
@@ -312,22 +400,36 @@ export class FilmScreen {
     }
   }
 
-  /* The film ran out: again, or away, and on the web how it is kept. */
-  over() {
-    if (!this.end.hidden || this.saving) {
+  /*
+   * The film ran out: again, or away, and on the web how it is kept. After a
+   * save `saved` is what came of it: { head, words, path }.
+   */
+  over(saved = null) {
+    if ((!this.end.hidden && !saved) || this.saving) {
       return;
     }
     this.setPlaying(false);
+    this.kept = Boolean(saved && saved.done);
     const P = this.end;
-    P.replaceChildren(el('h2', '', 'Cut!'));
+    const offer = wishlistAllowed();
+    P.replaceChildren(el('h2', '', saved ? saved.head : 'Cut!'));
+    if (saved && saved.words) {
+      P.append(el('p', '', saved.words));
+    }
+    if (saved && saved.path) {
+      P.append(el('p', 'fs-where', saved.path));
+    }
     const row = el('div', 'fs-row');
-    const again = this.button('Watch it again', () => this.again(), wishlistAllowed() ? '' : 'is-go');
-    row.append(again);
-    if (this.saveBtn) {
-      row.append(this.button('Save film', () => this.save(), 'is-go'));
+    const app = window.webfpvDesktop && window.webfpvDesktop.app;
+    if (saved && saved.path && app && app.showFile) {
+      row.append(this.button('Show in folder', () => app.showFile(saved.path), 'is-go'));
+    }
+    row.append(this.button('Watch it again', () => this.again(), offer || this.saveBtn ? '' : 'is-go'));
+    if (this.saveBtn && !this.kept) {
+      row.append(this.button(saved ? 'Try again' : 'Save film', () => this.save(), 'is-go'));
     }
     row.append(this.button('Close', () => this.close()));
-    if (wishlistAllowed()) {
+    if (offer) {
       const s = el('div', 'fs-steam');
       s.append(el('b', '', 'Keep this film'), el('p', '', 'Get webFPV on Steam to save your films and export them as videos to share.'));
       const r = el('div', 'fs-row');
@@ -337,6 +439,7 @@ export class FilmScreen {
     }
     P.append(row);
     P.hidden = false;
+    this.at = this.presses.was ? walkRow(P, P.querySelector('.is-go'), 0) : null;
     this.box.focus({ preventScroll: true });
   }
 
@@ -349,34 +452,54 @@ export class FilmScreen {
     this.saving = stop;
     this.end.hidden = true;
     this.box.classList.add('fs-rec');
-    const tell = (text) => {
-      this.name.classList.remove('is-on');
-      this.by.textContent = text;
-      this.last.by = null;
+    const note = el('div', 'fs-saving', '');
+    const words = el('span', '', 'Saving');
+    const bar = el('i');
+    note.append(words, bar);
+    this.box.append(note);
+    let pct = -1;
+    const tell = (u) => {
+      const n = Math.floor(u * 100);
+      if (n !== pct) {
+        pct = n;
+        words.textContent = `Saving ${n}%. ${this.faces ? `${this.faces === 'A' ? 'B' : '\u25cb'} stops` : 'Escape stops'}`;
+        bar.style.setProperty('--u', String(u));
+      }
     };
-    let said = '';
+    tell(0);
+    let said = null;
     try {
       const { saveFilm } = await import('../share/filmsave.js');
-      this.seek(0);
-      this.setPlaying(true);
-      said = await saveFilm({
-        canvas: this.film.canvas, audio: this.film.audio, ms: this.film.ms, name: this.film.file, signal: stop.signal, at: () => this.t,
+      const r = await saveFilm({
+        canvas: this.film.canvas,
+        audio: this.film.audio,
+        ms: this.film.ms,
+        name: this.film.file,
+        signal: stop.signal,
+        at: () => this.t,
+        cue: () => {
+          this.seek(0);
+          this.setPlaying(false);
+        },
+        play: () => this.setPlaying(true),
+        tell,
       });
+      said = { head: 'Film saved', words: r.path ? 'It is in your Videos, ready to share.' : '', path: r.path, done: true };
     } catch (e) {
-      said = stop.signal.aborted ? 'Not saved' : 'The film could not be saved';
-      if (!stop.signal.aborted) {
+      if (stop.signal.aborted) {
+        said = { head: 'Not saved', words: '' };
+      } else {
         console.warn('film: not saved', e);
+        said = { head: 'Not saved', words: e.full ? 'There is no room left on the disk. Clear some and try again.' : 'The film could not be written. Try again.' };
       }
     }
     this.saving = null;
+    note.remove();
     if (!this.box.isConnected) {
       return;
     }
     this.box.classList.remove('fs-rec');
-    this.setPlaying(false);
-    this.over();
-    this.end.querySelector('h2').textContent = said;
-    tell('');
+    this.over(said);
   }
 
   close() {

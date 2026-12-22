@@ -191,7 +191,32 @@ for (const el of items) {
   cursor += w + 6;
 }
 const props = kit.finish();
-scene.add(props);
+/* ?drive=r32&livery=1: a car a pilot drives, in place of the row,
+ * with ?steer= and ?lean= to pose it. */
+if (params.get('drive')) {
+  const { DrawnCar } = await import('../car/drawncar.js');
+  const { bodyFor } = await import('../car/cars-drift.js');
+  const { GT3_BODIES, gt3Body } = await import('../car/cars-gt3.js');
+  const id = params.get('drive');
+  const dress = (n) => (GT3_BODIES[id] ? gt3Body(id, n) : bodyFor(id, n));
+  const many = params.get('livery') === 'all' ? dress(0).body.liveries.length : 1;
+  for (let i = 0; i < many; i += 1) {
+    const car = new DrawnCar(dress(many > 1 ? i : Number(params.get('livery') ?? 0)), 0, { size: 2048 });
+    const p = car.pose.slice();
+    const a = Number(params.get('yaw') ?? 0);
+    p[0] = placed[0].x + (i - (many - 1) / 2) * 3.4;
+    p[3] = Math.cos(a);
+    p[4] = Math.sin(a);
+    p[6] = Number(params.get('lean') ?? 0);
+    p[7] = Number(params.get('steer') ?? 0);
+    p[16] = Number(params.get('brake') ?? 0);
+    car.put(p);
+    scene.add(car.root);
+    window.__car = car;
+  }
+} else {
+  scene.add(props);
+}
 let batches = 0;
 props.traverse((o) => {
   if (o.isMesh) {
@@ -285,6 +310,7 @@ function frame() {
 }
 frame();
 window.__gallery = {
+  camera,
   items: placed.map((p) => ({ type: p.el.type, style: p.el.style, x: p.x, w: p.w, dims: p.el.dims })),
   renderer,
   props,

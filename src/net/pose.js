@@ -73,7 +73,9 @@ export const FLAG_SPIN = 0x04;
  * pilot is riding, so the place and the turn are their bike's, nose along
  * +x, and not their quad's; they are in the air; they are off it. The board
  * passes the byte on as it came, and a page from before these bits ignores
- * them and draws a quad where the bike is.
+ * them and draws a quad where the bike is. A race car (src/game/gt/) is
+ * never in the air nor off itself, so there the last two bits say which of
+ * the four cars it is.
  */
 export const FLAG_RIDE = 0x20;
 export const FLAG_RIDE_AIR = 0x40;

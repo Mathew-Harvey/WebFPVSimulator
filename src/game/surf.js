@@ -645,7 +645,7 @@ export class Surf {
      * tenth of a mark each, and more of them is better. */
     if (this.env.board && r.best > 0) {
       this.env.board({
-        host: P.lastChild, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
+        host: P.lastChild, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
       });
     }
   }

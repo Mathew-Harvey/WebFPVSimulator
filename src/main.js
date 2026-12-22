@@ -152,7 +152,9 @@ import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
+import { drawn } from './render/drawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
+import { pollPadRow, setPadSource } from './ui/padkeys.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
 /*
@@ -545,6 +547,8 @@ MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
+/* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
+MAP_MODULE_COUNT.gtring = 10;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -589,6 +593,7 @@ const MAP_MODULE_PREFIX = {
   dhsteps: '/src/maps/downhill/',
   dhridge: '/src/maps/downhill/',
   surf: '/src/maps/surf/',
+  gtring: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -635,9 +640,11 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
-/* The Downhill maps and Ryujin Point have a loading screen of their own: src/ui/ridecover.js. */
+/* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
+ * own: src/ui/ridecover.js. */
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
-  if ((id === 'dhridge' || id === 'dhsteps' || id === 'surf') && !loading.undress) {
+  if (COVERED.has(id) && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
       m.dressLoading(loading, id);
@@ -688,7 +695,7 @@ async function loadMap(shell, id, loading, options) {
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {
-    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : null);
+    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : (map.nearBands ? nearBandsSort : null));
   }
   map.graphics = normalizeGraphics(options && options.quality);
   /* The Gem look, once a world is built: colours and vertex tones only, nothing per frame (look.js). */
@@ -731,6 +738,55 @@ function nearFirstSort(a, b) {
   }
   if (a.renderOrder !== b.renderOrder) {
     return a.renderOrder - b.renderOrder;
+  }
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+  return a.id - b.id;
+}
+
+/*
+ * NEAR BANDS, between the two, for the town (the owner, 2026-12-22: "only
+ * render what the quad is looking at"). What stands within 10 m is drawn
+ * first, then 25, then 50, then the rest, and inside a band in three's own
+ * order. Counted that day over four views of the street (headless, a proxy
+ * as above): three's order shades a pixel 2.29 times on average with 260
+ * changes of material, near first 1.76 times with 400, this 1.86 times with
+ * 309. So most of the saving for a third of the switches, and in the one
+ * view looking down the long street it beats near first, which orders by an
+ * object's middle and draws the road late.
+ *
+ * `z` in three's list is the depth the projection gives, not metres, so the
+ * edges are worked out in it, once a frame, from the lens.
+ */
+const BANDS = [10, 25, 50];
+const bandZ = [0, 0, 0];
+function setNearBands(camera) {
+  const n = camera.near;
+  const f = camera.far;
+  for (let i = 0; i < BANDS.length; i += 1) {
+    bandZ[i] = (f + n - (2 * f * n) / BANDS[i]) / (f - n);
+  }
+}
+function bandOf(z) {
+  if (z <= bandZ[1]) {
+    return z <= bandZ[0] ? 0 : 1;
+  }
+  return z <= bandZ[2] ? 2 : 3;
+}
+function nearBandsSort(a, b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return a.groupOrder - b.groupOrder;
+  }
+  if (a.renderOrder !== b.renderOrder) {
+    return a.renderOrder - b.renderOrder;
+  }
+  const n = bandOf(a.z) - bandOf(b.z);
+  if (n !== 0) {
+    return n;
+  }
+  if (a.material.id !== b.material.id) {
+    return a.material.id - b.material.id;
   }
   if (a.z !== b.z) {
     return a.z - b.z;
@@ -2587,8 +2643,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* What the room pump last gave a DogfightRoom of the bot seats. */
   let fightSeats = null;
   let fightBots = null;
-  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
-    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz);
+  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz, ride) => {
+    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride);
   };
   const fightHuds = {
     dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
@@ -3363,7 +3419,11 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       if (bots.mine()) {
         fightBots = bots;
-        g.eachFlown(fightBotPose);
+        /* in a race this page runs, they are at the wheel (src/game/gt/) */
+        g.driving = Boolean(rideGame && rideGame.racers && rideGame.racers(fightBotPose));
+        if (!g.driving) {
+          g.eachFlown(fightBotPose);
+        }
       }
     }
     together.driftReady(Boolean(g.film));
@@ -5445,8 +5505,8 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying && rideGame && !rideGame.film) {
-      const w = rideGame.wire();
+    const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
+    if (w) {
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
@@ -5461,7 +5521,7 @@ export async function boot({ loading, bootStart, mapId }) {
       mpHostId = session.link.hostId;
       session.eachRemote(mpDraw);
       /* The bots this page flies are not in what it hears. */
-      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift') {
+      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift' && !fightGame.driving) {
         fightGame.eachFlown(rideFilmBot);
       }
     }
@@ -10794,9 +10854,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'gtring' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : view.id === 'gtring' ? 'Ryusei Ring' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -11951,6 +12011,8 @@ export async function boot({ loading, bootStart, mapId }) {
     };
   }
 
+  setPadSource(padNav);
+
   /* Any real key or pointer press is the user gesture browsers require
    * before audio can start. */
   /*
@@ -12023,7 +12085,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDO]|Arrow\w+|Space)$/.test(code)) {
+      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -12475,6 +12537,21 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideGame = null;
   let rideView = null;
   let rideLoading = false;
+  /* When the loading screen began to wait for a ride, or 0, and the longest
+   * it does: a module that never comes leaves the quad, not a cover. */
+  let rideCoverAt = 0;
+  const RIDE_COVER_MS = 15000;
+  /*
+   * THE LISTS ON THE RESULTS of every game on the ground: the board's times
+   * and marks (src/share/rides.js), handed over by the game's own page. Null
+   * in the Steam game, which goes to the board only where its player said
+   * so and has Steam's own lists for this.
+   */
+  const gameBoard = STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
+    ...panel,
+    auto: Boolean(ui.settings.autoPost),
+    ask: () => ui.askName({ title: 'Your name', detail: 'A place on the public board needs a name. It stays in this browser.' }),
+  })).catch((e) => console.warn('ride: the board did not load', e));
   function rideStop() {
     if (!rideGame) {
       return;
@@ -12486,6 +12563,25 @@ export async function boot({ loading, bootStart, mapId }) {
     camOverride = null;
     ui.riding = false;
     document.body.classList.remove('is-riding');
+  }
+  /* The loading screen stays up until the bike or the car somebody asked for
+   * from the menu is there to be got on: without it the map's menu and then
+   * a quad they did not ask for were on the screen first. So the fly that
+   * leads to it goes under the cover too (flyIfLinked, which without this
+   * waits for the loading screen to go). A ride that does not come lets go
+   * of the screen by itself, and the time is there for the one that never
+   * says so. */
+  let rideHeld = 0;
+  function rideHolds() {
+    if (!(ui.rideAsk || rideLoading) || !view || !view.downhill) {
+      rideHeld = 0;
+      return false;
+    }
+    if (!rideHeld) {
+      rideHeld = performance.now();
+      flyIfLinked();
+    }
+    return performance.now() - rideHeld < 15000;
   }
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
@@ -12511,15 +12607,16 @@ export async function boot({ loading, bootStart, mapId }) {
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
         room: () => Boolean(together && together.room && together.room()),
+        /* who this page is in it, which are bots, and the host's Start */
+        seat: () => {
+          const who = together && together.room && together.room() ? together.ribbonWho() : null;
+          const bots = who ? together.roomBots() : null;
+          return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+        },
+        begin: () => Boolean(together && together.driftStart()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
-        /* the board's times, on the results: not in the Steam game, which
-         * goes online only where its player said so */
-        board: STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
-          ...panel,
-          auto: Boolean(ui.settings.autoPost),
-          ask: () => ui.askName({ title: 'Your name', detail: 'A time on the public board needs a name. It stays in this browser.' }),
-        })).catch((e) => console.warn('ride: the board did not load', e)),
+        board: gameBoard,
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
@@ -12588,6 +12685,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideStop();
     } else if (rideGame && what === 'restart') {
       rideGame.restart();
+    } else if (rideGame && what === 'garage' && rideGame.garage) {
+      rideGame.garage();
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'mode') {
@@ -12640,7 +12739,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay(view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;
@@ -12649,10 +12748,11 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (st.phase === 'count' && st.n !== rideRoundN) {
       rideRoundN = st.n;
-      rideGame.gate(together.boardToLocal(st.goAt));
+      rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }
   function rideTick(dt) {
+    ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
@@ -13325,6 +13425,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.padRearm = true;
     } else if (ui.isModal()) {
       ui.pollPad(padNav());
+    } else {
+      /* the results of a game on the ground, which are over the flight */
+      pollPadRow(nowWall);
     }
 
     /*
@@ -15092,8 +15195,14 @@ export async function boot({ loading, bootStart, mapId }) {
        * its inputs moved: see src/render/fisheye.js. */
       setFisheye(view.post, fpvLens || (rideGame && rideGame.film) || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
+      if (view.nearBands) {
+        setNearBands(shell.camera);
+      }
       view.post.render();
       gpuGate.submitted(performance.now());
+      if (drawn.tell !== null) {
+        drawn.tell();
+      }
       /* The pilot's film keeps what was just drawn, after it was handed to
        * the GPU, so keeping it never holds a frame up. */
       if (view.downhill && fightGame && fightKind === 'drift') {
@@ -15884,16 +15993,31 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame) {
+    if (finishLoadingOnFrame && !rideHolds()) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end
        * before the thing it measures has happened. */
       finishLoadingOnFrame = false;
-      loading.done('frame');
-      loading.finish();
+      /* On the way to a ride the first picture a player should see is the
+       * ride's: its module comes over the wire after the world does, and the
+       * quad stood there with its own instruments until it had. */
+      const riding = Boolean(ui.rideAsk && view && view.downhill);
+      if (!riding) {
+        loading.done('frame');
+        loading.finish();
+      }
       flyIfLinked();
       ui.adoptLinkedTune();
+      rideCoverAt = riding ? performance.now() : 0;
+    } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
+      || (ui.screen !== 'flight' && !linkFlying)
+      || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
+      /* the title is passed through on the way (flyIfLinked), and a pilot who
+       * is stopped on it, or on a question, is not left behind a cover */
+      rideCoverAt = 0;
+      loading.done('frame');
+      loading.finish();
     }
   }
   /* The course a track card asked flyIfLinked for, beside the map in
@@ -15914,6 +16038,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * exactly the one a press gives. wakeAudio first: the browser may hold
    * the context until the first key or click, and start() resumes it then.
    */
+  let linkFlying = false; /* on its way off the title */
   function flyIfLinked() {
     const wanted = ui.flyOnLoad;
     const course = flyOnLoadCourse;
@@ -15927,7 +16052,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (course != null && loadedCourseKey(view) !== course) {
       return;
     }
+    linkFlying = true;
     setTimeout(() => {
+      linkFlying = false;
       if (ui.screen !== 'title' || view.id !== wanted) {
         return;
       }
@@ -18074,6 +18201,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mode: view.mode,
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
+    nearBands: Boolean(view.nearBands),
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

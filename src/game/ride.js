@@ -51,6 +51,7 @@ import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
 import { FilmScreen } from '../ui/filmscreen.js';
+import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
@@ -616,7 +617,7 @@ export class Ride {
       return;
     }
     if (this.screen) {
-      if (!this.keyHands && st.brake > 0.7 && this.brakeUp) {
+      if (!this.keyHands && st.brake > 0.7 && this.brakeUp && !this.screen.saving) {
         this.unwatch();
       }
       this.brakeUp = st.brake < 0.2;
@@ -639,7 +640,9 @@ export class Ride {
 
   picked(i) {
     this.pick = i;
-    this.picks.forEach((b, k) => b.classList.toggle('is-pick', k === i));
+    this.hud.panel.querySelectorAll('.is-pick').forEach((b) => b.classList.remove('is-pick'));
+    this.picks[i].classList.add('is-pick');
+    setPadRow(this.picks[i]);
   }
 
   /* A key the ride owns, true if it was one. */
@@ -704,6 +707,7 @@ export class Ride {
     this.held = true;
     if (this.hud) {
       this.hud.panel.hidden = true;
+      closePadRow(this.hud.panel);
       this.hud.split.textContent = '';
     }
     this.showTip();
@@ -1352,6 +1356,15 @@ export class Ride {
     this.picks = [...acts.children];
     this.steered = true;
     this.picked(0);
+    /* a pad's cross and its A go along the whole panel, the board with it */
+    openPadRow(P, {
+      cls: 'is-pick',
+      first: this.picks[0],
+      sticks: false,
+      onto: (b) => {
+        this.pick = Math.max(0, this.picks.indexOf(b));
+      },
+    });
     if (this.env.board) {
       this.env.board({
         host: P.lastChild, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
@@ -1801,6 +1814,7 @@ export class Ride {
       this.screen.dispose();
       this.screen = null;
     }
+    closePadRow();
     this.dh.self.on = false;
     this.bikes.solo(-1);
     this.bikes.ghostHide();

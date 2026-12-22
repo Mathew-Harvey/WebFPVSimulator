@@ -1,0 +1,401 @@
+/*
+ * index.js: Ryusei Ring as a map, the owner's ask of 22 December 2026:
+ * "create a gt3 race track where i can race the cars vs bots or real people
+ * or chase all the same as the bikes but make a solid car racing sim mini
+ * game".
+ *
+ * BUILT ON THE DOWNHILL MAPS' PIPELINE (../downhill/index.js): the built
+ * map does the sky, the ink, the colliders, the cull and the named gaps;
+ * the light, the drawn surfaces, the crowd, the pines and the rocks are the
+ * downhill maps' own. What is this map's is the circuit (./course.js), the
+ * ground (./ground.js), what stands on it (./layout.js), what is swept
+ * along it (./swept.js) and its paint (./paint.js), and the cars
+ * (./cars.js).
+ *
+ * TWO GAMES ON IT. A pilot films the cars that the physics module drives
+ * (./movers.js) with Drift Matsuri's judge, or gets in one and races
+ * (../../game/gt/gt.js), which is fetched only then.
+ *
+ * FOR THE LATENCY RULE: this file loads only when the map is chosen.
+ * Everything that stands is baked at load into squares of 175 m, small
+ * dressing is drawn near the camera only and not at all on Low, the ground
+ * is three materials, and a frame's work on the CPU is the built map's own
+ * cull, the crowd's and the cars' matrices. Nothing is allocated a frame.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { buildMap as buildBuilt } from '../built/index.js';
+import { uploadTraffic } from '../built/traffic.js';
+import { warmPrograms } from '../../render/warm.js';
+import { qualityFor } from '../../render/quality.js';
+import { mergeProps } from '../sunny/palette.js';
+import { FAMILY_MATERIALS } from '../../props/catalog.js';
+import { drawIsle, nearCull, houseInk } from '../sqbando/draw.js';
+import { cel } from '../city/vendored/core/toon.js';
+import { Film } from '../../game/film.js';
+import { GTRING_DOC_ID } from '../registry.js';
+import { drawBalls, drawRocks } from '../downhill/nature.js';
+import { skinOf, wornOf } from '../downhill/skin.js';
+import { drawWindows } from '../downhill/windows.js';
+import { buildCrowd } from '../downhill/crowd.js';
+import { PassingCar } from '../../car/passing.js';
+import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
+import { veilInk } from '../../car/veil.js';
+import { fansMesh } from './fans.js';
+import { sightOf } from '../downhill/sight.js';
+import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
+import { pointAt, NAME } from './course.js';
+import { circuitDocument } from './document.js';
+import { buildLayout, fileUnder } from './layout.js';
+import { circuitPaint } from './paint.js';
+import {
+  fenceLines, flagMesh, landMeshes, roadMeshes, seaMesh, startLights, tyreArch, tyreMeshes, wallMeshes,
+} from './swept.js';
+import { treeMeshes } from './trees.js';
+import { moversOf } from './movers.js';
+import { GUESTS, buildCars } from './cars.js';
+
+const ID = 'gtring';
+/* The judge's slot for this page's own car; the guests' follow it. */
+const SELF = 32;
+const NEAR_R = { medium: 90, high: 130 };
+export const CARD_LENS = { eye: [-150, 26, 292], at: [-20, 8, 232] };
+
+/* The words the film HUD uses here. */
+const WORDS = {
+  find: 'Find a car', smoke: 'Flat out!', inShot: 'Car in shot', tandem: 'Cars in frame', smokeLabel: 'At speed', lost: 'Find a car', tip: '\nYou are the camera. Chase the cars round the ring for a minute.',
+};
+
+/* The places a shot is worth more, for the judge. */
+const ZONES = [1, 5, 7, 8, 10, 12, 14];
+
+/* The lap six metres up, for the title behind the menu. */
+function lapTour(R) {
+  const out = [];
+  const p = {};
+  for (let s = 0; s < R.length; s += 9) {
+    pointAt(s, 0, p);
+    out.push({ x: p.x, y: p.y + 5, z: p.z });
+  }
+  return out;
+}
+
+/* Where the crowd is heard from: its people counted in 24 m squares. */
+function heardAt(people) {
+  const cells = new Map();
+  for (const p of people) {
+    const k = `${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`;
+    const c = cells.get(k) || { x: 0, z: 0, n: 0 };
+    c.x += p.x;
+    c.z += p.z;
+    c.n += 1;
+    cells.set(k, c);
+  }
+  return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
+}
+
+/* The lap walked before anybody drives it, so what a first frame would
+ * upload is uploaded under the loading screen: as ../downhill/index.js. */
+const WALK = [0.16, 0.6, 0.35, 0.8, 0.02, 0.48, 0.92];
+const WALK_MS = 1500;
+async function walk(map, shell, R, step) {
+  const cam = shell.camera;
+  const from = cam.position.clone();
+  const turned = cam.quaternion.clone();
+  const p = {};
+  const q = {};
+  const t0 = performance.now();
+  try {
+    for (let i = 0; i < WALK.length; i += 1) {
+      if (i > 1 && performance.now() - t0 > WALK_MS) {
+        break;
+      }
+      const s = WALK[i] * R.length;
+      pointAt(s, 1, p);
+      pointAt(s + 30, 0, q);
+      cam.position.set(p.x, p.y + 1.2, p.z);
+      cam.lookAt(q.x, q.y + 1, q.z);
+      cam.updateMatrixWorld(true);
+      map.updateShadowFocus(cam.position);
+      shell.renderer.shadowMap.needsUpdate = true;
+      map.post.render();
+      await step(0.92 + (0.08 * (i + 1)) / WALK.length, 'The warm up lap');
+    }
+  } catch (e) {
+    console.warn('gtring: the first frames will do their own warming', e);
+  }
+  cam.position.copy(from);
+  cam.quaternion.copy(turned);
+  cam.updateMatrixWorld(true);
+}
+
+export async function buildMap(shell, onProgress, options) {
+  const qid = qualityFor(options && options.quality).id;
+  const low = qid === 'low';
+  const tier = low ? 'low' : (qid === 'medium' ? 'medium' : 'high');
+  const sky = SKIES.gtring;
+  /* What is being done, in words, and a moment for it to be drawn. */
+  const step = (f, doing) => new Promise((go) => {
+    if (onProgress) {
+      onProgress(f, doing);
+    }
+    const t = setTimeout(go, 120);
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(t);
+      go();
+    }, 0)));
+  });
+  await step(0.02, 'Surveying the hillside');
+  const L = buildLayout();
+  const { B, parts, G, C } = L;
+  await step(0.08, 'Raising the grandstands');
+  const extra = {
+    el: { id: ID, type: ID },
+    parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
+    draw: (kit) => {
+      drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
+      drawBalls(kit, B.balls, low, fileUnder);
+      drawRocks(kit, B.rocks, low);
+    },
+    floor: G.floor,
+    padBase: L.spawn.y,
+    chunkOf: (x, z, p) => fileUnder(p, x, z),
+  };
+  const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.08 + f * 0.5), {
+    ...(options || {}), document: circuitDocument(GTRING_DOC_ID, NAME, L.spawn, L.gaps), extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky,
+  });
+  houseInk(map.post);
+  gradeOf(map.post, sky);
+  map.id = ID;
+  map.source = ID;
+  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
+    const m = map.scene.getObjectByName(nm);
+    if (m) {
+      m.visible = false;
+    }
+  }
+
+  await step(0.6, 'Laying the tarmac');
+  const props = map.scene.getObjectByName('props');
+  const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
+  const anisotropy = tier === 'high' ? 8 : (low ? 2 : 4);
+  const skin = props ? skinOf(props, { low, anisotropy: tier === 'high' ? 4 : (low ? 1 : 2) }) : null;
+  const paint = circuitPaint({ low, anisotropy, sun: sky.sun.at });
+  const earth = new THREE.Group();
+  earth.name = 'land';
+  const sea = seaMesh(paint.sea);
+  earth.add(...landMeshes(paint.land), ...roadMeshes(paint.road, low), sea);
+  map.scene.add(earth);
+
+  await step(0.68, 'Bolting down the barriers');
+  const coat = cel({
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x4c4868, cache: false,
+  });
+  const walls = wallMeshes(B, C, cel, wornOf, low, tier === 'high' ? 2 : 1);
+  const tyres = tyreMeshes(B, coat, low);
+  const arch = tyreArch(B.tyreArch, coat);
+  const dressed = new THREE.Group();
+  dressed.name = 'trackside';
+  dressed.add(...walls.meshes, ...tyres, arch);
+  const woods = new THREE.Group();
+  woods.name = 'woods';
+  woods.add(...treeMeshes(B.trees, cel({
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+  }), low));
+  map.scene.add(woods);
+  map.scene.add(dressed);
+  const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low);
+  const fence = fenceLines(B.fences);
+  const lamps = startLights(B.lamps);
+  map.scene.add(flags.mesh, fence.mesh, lamps.mesh);
+  const glass = drawWindows(B.panes.map((p) => ({
+    m: 'dhWindow', f: { n: p.face[0], sign: p.face[1] === '+' ? 1 : -1, at: p.face[0] === 'z' ? p.z : p.x }, d: 0, u0: (p.face[0] === 'z' ? p.x : p.z) - p.w / 2, u1: (p.face[0] === 'z' ? p.x : p.z) + p.w / 2, y0: p.y - p.h / 2, y1: p.y + p.h / 2,
+  })));
+  map.scene.add(glass.mesh);
+
+  /* THE LIGHT (../downhill/light.js), its near shadow box wide enough for a
+   * car's length of road at a car's speed. */
+  const down = [];
+  const at = {};
+  let lowest = Infinity;
+  let highest = -Infinity;
+  for (let s = 0; s < C.length; s += 14) {
+    pointAt(s, 0, at);
+    down.push({ x: at.x, y: at.y, z: at.z });
+    lowest = Math.min(lowest, at.y);
+    highest = Math.max(highest, at.y);
+  }
+  const light = lightOf(map, shell.renderer, {
+    tier,
+    shadows: qualityFor(qid).shadows,
+    points: down,
+    low: lowest - 8,
+    high: lowest + (highest - lowest) * 0.7 + 10,
+    mist: 0.14,
+    sunAir: sky.air,
+    nearHalf: 38,
+    nearAhead: 30,
+  });
+  const near = props && !low ? nearCull(props, NEAR_R[tier]) : null;
+
+  await step(0.76, 'Opening the gates');
+  const people = low ? B.people.filter((p, i) => i % 2 === 0) : B.people;
+  /* which way the crowd looks is off the nearest of these */
+  const facing = [];
+  for (let i = 0; i < C.n; i += 3) {
+    facing.push({ x: C.x[i], z: C.z[i], hx: C.hx[i], hz: C.hz[i] });
+  }
+  const crowd = buildCrowd(people, { points: facing }, low);
+  const fans = fansMesh(B.fans, cel, { low, anisotropy });
+  map.scene.add(crowd.group, fans.mesh);
+
+  await step(0.82, 'Rolling out the cars');
+  const M = moversOf();
+  const cars = buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
+  map.scene.add(cars.group);
+  map.traffic = M.traffic;
+  map.restKeepOut = null;
+  map.uploadTraffic = (sim) => uploadTraffic(sim, M.traffic);
+  map.chaseCars = () => [];
+  map.poseCars = (prev, curr, alpha, now) => cars.place(prev, curr, alpha, now);
+  map.carTick = (n, poses) => cars.emit(n, poses);
+  map.clearSmoke = () => cars.clear();
+  map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
+
+  const ahead = new THREE.Vector3();
+  const seen = new THREE.Vector3();
+  const focus = map.updateShadowFocus;
+  const frame = () => {
+    const now = performance.now();
+    light.drift(now);
+    paint.time.value = (now / 1000) % 3600;
+    flags.time.value = (now / 1000) % 3600;
+    shell.camera.getWorldDirection(ahead);
+    cars.frame(shell.camera.position);
+    fans.time.value = (now / 1000) % 3600;
+    crowd.frame(shell.camera.position, cars.bikes, now, ahead);
+  };
+  map.updateShadowFocus = (target) => {
+    focus(light.aim(target, shell.camera, seen));
+    if (near) {
+      near.to(shell.camera.position);
+    }
+    frame();
+  };
+  if (near) {
+    near.to(shell.camera.position);
+  }
+
+  const baseDispose = map.dispose;
+  map.dispose = () => {
+    cars.dispose();
+    if (skin) {
+      skin.dispose();
+    }
+    walls.dispose();
+    for (const m of [...tyres, arch, ...earth.children]) {
+      m.geometry.dispose();
+    }
+    coat.dispose();
+    flags.dispose();
+    fence.dispose();
+    lamps.dispose();
+    glass.dispose();
+    light.dispose();
+    paint.dispose();
+    crowd.dispose();
+    fans.dispose();
+    baseDispose();
+  };
+  const stats = map.stats;
+  map.stats = () => ({
+    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, cars: cars.stats(), crowd: crowd.stats(),
+  });
+
+  /* THE FILMING GAME, for the shell (filmFeed in src/main.js). */
+  const film = new Film();
+  film.setCars([...M.riders.map((r) => ({
+    slot: r.slot, group: r.group, height: 1.25, label: r.name.toUpperCase(),
+  })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
+    slot: SELF + i, group: 3 + i, height: 1.25, label: 'RACER', friend: true,
+  }))]);
+  film.setGroups([
+    { name: 'The leaders', size: 4 }, { name: 'The chasers', size: 3 }, { name: 'The back markers', size: 3 },
+    ...Array.from({ length: GUESTS + 1 }, () => ({ name: 'Racer', size: 1 })),
+  ]);
+  const zones = ZONES.map((no) => {
+    const c = C.corners.find((k) => k.no === no);
+    pointAt(c.apex, 0, at);
+    return { name: c.name.toUpperCase(), x: at.x, z: at.z, r: 34 };
+  });
+  film.setZones(zones);
+  /* `self` is the race mode's { on, x, y, z, hx, hz, vx, vy, vz }. */
+  const self = {
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0,
+  };
+  map.filmGame = {
+    film,
+    zones,
+    posed: (poses) => cars.posed(poses, self, SELF),
+    kicker: NAME,
+    words: WORDS,
+    riders: M.riders,
+    ride: cars.rideOf,
+  };
+  map.downhill = {
+    play: () => import('../../game/gt/gt.js').then((m) => m.GtGame),
+    guest(id, pose, handle, now) {
+      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
+      if (i >= 0) {
+        film.groups[3 + 1 + i].name = handle || 'Racer';
+      }
+    },
+    sweep: cars.guestSweep,
+    /* a film of them is heard as well as seen (../../game/reel.js) */
+    passing: (audio) => new PassingCar(audio, (k) => {
+      const spec = GT3_CARS[cars.entries[k].car];
+      return { voice: GT3_VOICE[spec.engine], redline: spec.redline };
+    }),
+    /* whoever else in the room is at the wheel, for the race */
+    guests: cars.guests,
+    /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
+    words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
+  };
+  map.attract = {
+    path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,
+  };
+  map.cardLens = CARD_LENS;
+  cars.wear(light);
+  light.wear(crowd.group, 0.6, 0, 0.9);
+  light.wear(fans.mesh, 0.2, 0, 0);
+  light.wear(dressed, 0.3);
+  light.wear(woods, 0.8, 0, 0.6);
+  light.wear(earth, 0);
+  light.wear(map.scene, 0.5);
+  /* what the race hangs in front of the lens */
+  map.wearLight = (root, rim, gloss) => {
+    light.wear(root, rim, gloss, 0.5);
+  };
+  await step(0.87, 'Setting the sun');
+  light.bake([props, dressed, woods, earth].filter(Boolean));
+  await step(0.9, 'Mixing the inks');
+  await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  await walk(map, shell, C, step);
+  return map;
+}

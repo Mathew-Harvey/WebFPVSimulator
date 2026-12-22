@@ -79487,6 +79487,88 @@ The owner, after round two: "go for anophter round of graphical polish and perfo
 - `check:takeoff`: all pass.
 - It found nothing in Downhill to fix. Still not ridden by a person.
 
+## 2026-12-22 | graphics | One low sun over the town and Hibari Yard, and shadows that are drawn once and kept (draft, not on main)
+
+- Ask: the owner, 2026-12-22: "webfpv was always supposed to feel and look like boarderlands but a manga fpv sim", then "i think lighting is super important to make it look amazing", then "can we pre load stuff or only render what the quad is looking at? ... better graphics at no latency cost?", and his pick of "Speed and lighting together" for the town and Hibari Yard as a draft to fly. And "we don't want to go overboard with the hatching": there is no hatching here, no line is thicker and no texture is added. This is light, shadow and savings only. Not the physics, the plant, the module ABI or the build.
+
+### What it is
+
+- `src/render/sunworld.js` (new). The key, fill and bounce lights become one low warm sun (about 26 degrees up) and a sky light, two lights fewer a pixel. Everything that never moves is drawn into depth maps of its own and kept: the yard has one map of the whole plot, drawn while it loads and never again; the town has two, one being read and the next drawn at most 8 casters a frame while the pilot flies toward its edge, then swapped. What moves (the craft, the train, the booms, the cars) still goes in three's own map each frame, on a depth texture. All of it is read with the GPU's depth comparison: 5 reads where the PCF filter made 17. A haze warm toward the sun and blue away from it, its direction worked out at the vertices. The sky dome's gradient becomes one read of a strip, which pays for the sun, its glow and the lit horizon.
+- `src/render/sunlooks.js` (new): the two maps' numbers. `src/render/glow.js`: light shafts, High only and only on these two maps; and the grade works out its fisheye coordinate once instead of twice on every High map. `src/render/shade.js`: every depth read says which texel it wants, which ends the thin level stripes High drew on flat ground (found on the downhill branch). `src/main.js`: the town draws near first in four bands (nearBandsSort).
+- Low gets its first real shadows, in Hibari Yard only: one map drawn at load, one read a pixel. The town on Low has the new light and no shadows, because its maps are a few draws a frame that Low does not make today. The pilot's Shadows row turns the kept ones off with the rest.
+- WebGL 1 has no depth comparison: it keeps three's shadows and the old dome and takes the light. Drawn in headless Chromium with webgl2 refused, no error.
+
+### What it costs, and how that was counted. Proxies, every one: there is no GPU here
+
+- A frame, High, 1600 by 900, the first view of each map: town 656 draws and 1.370 M triangles to 588 and 1.097 M, plus at most 8 draws of the next map on the frames that make one (about half of them at 0.6 to 0.8 m a frame, none hovering). Yard 268 and 295 k to 251 and 172 k, nothing extra. Low: 458 and 228 draws, unchanged.
+- The surface shader, compiled for a laptop AMD chip (RADV Renoir, inverse throughput, the median of 10 or 11 programs): yard High 849 to 541, town High 839 to 552, yard Low 506 to 470 with its shadows, town Low about 500 to 428. Texture reads 21 to 7. The sky: Low 296 to 204, High 676 to 602. The grade on High 1670 to 1640 with the shafts' read in it. The shafts are one more pass at a sixteenth of the pixels, 12 reads, not drawn with the sun behind the pilot.
+- An earlier count of "today" (490) was too low: the compile tool did not feed the shadow coordinate, an array, so the compiler threw the whole shadow filter away. The numbers above feed it.
+- Pixels shaded more than once, town High, four views: 2.29 times to 1.86, for 309 changes of material a frame where there were 260. Near first outright (the house maps' order) gave 1.76 for 400. That is the one count that goes up, and it is CPU; the draws it saves in the shadow pass are more than it adds. The yard gained too little (1.63 to 1.55) and keeps three's order.
+- Memory for targets, High at 1600 by 900: 106.6 MB to about 112 (town) and 111 (yard), against the 120 MB ceiling. `__budget` does not see the kept maps: add 32 MB and 24 MB to what it says. Low in the yard gains 6 MB.
+
+### What went wrong on the way
+
+- The first sun turned the cherry trees peach; the town's sun is now nearly white with a little rose in it and the gold is in the air.
+- The first shafts were jittered and the grain showed on every flat wall. The sky they read is already blurred, so the noise went.
+- A wall the low sun rakes along was combed with stripes: the casters now have a slope offset. One read a pixel showed each texel as a step on the ground, drawn out by the low sun: now four, drawn tight again.
+- The first dome cost 58 percent more a sky pixel on Low, which is the preset that can least pay: hence the strip.
+- Thin rods (the yard's bare reinforcing bars) are narrower than a texel and their shadows break up. Left.
+
+### Not done
+
+- Skipping what is hidden behind buildings, worked out at the map build. Counted, it is worth more than anything here in the town (190 of 479 objects drawn are seen), but a wrong skip is a building popping in, so it is a change of its own.
+- Every other map keeps its light. Compared by the text of every fragment shader the page compiles, main against this: the race field is the same, Ekimae differs only in the grade's coordinate and the stripe fix.
+- The board and the front door copy render files from here (`node scripts/vendor.js` there): after a merge they need the two new files, because comic.js imports one of them.
+
+### Checks this turn
+
+- New: `npm run check:sunworld`, 17 pass. The yard's map is drawn once and not again over 80 m of flight, on High and Low; a street of the town hands over with no frame above 16 casters and ends with the same picture as a map drawn there whole (it fails with a third of the casters left out); a lost graphics context has them drawn again; Ekimae has none of it.
+- Pass: `lint:quality` 71 of 71, `lint:boot` 10 of 10, `lint:frame` 34, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- Fail, the same on main 9be976d: `lint:nouns` (148 names on both), `lint:memory` (one line, sunny pulls in built/sea.js; the town's and the yard's rows are clean).
+- Unsteady, and not from this change: `check:glloss` passed 13 of 13 once, then 12 of 13 twice on the final tree and 12 of 13 on main 9be976d in the same container. The line that fails is "and nothing is drawn": the frame counter kept counting under an open loss, on both. The banner, the report and the return after a restore pass every time. Not looked into further here.
+- After the last small change (the rays weaker on dark things) these were run again: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `check:freeze`, `check:orbit`. `check:cat`, `check:windmill` and `check:town-patrons` were not.
+- The craft's own shadow was looked at in Hibari Yard on High, craft drawn over the slab: it is there, on main and here.
+- Not run: `npm run verify`, because nothing here is the physics, the plant, the ABI or the build. Not flown by a person. The Input to screen reading on a real machine is what decides whether this is as cheap as it counts.
+
+## 2026-12-22 | graphics | The low sun measured against main, frame for frame: Low and Medium give nothing up
+
+- Ask: the owner's pick of "Run the full checks first", then "Self verify, check performance hits and ensure we are no worse off and that low and medium graphics doesn't take any hits". This corrects the entry above where the two differ: what it says of shadows on Low, of the near first order below High, and of the sizes on Medium no longer holds.
+
+### Three hits, found and taken out
+
+- The near first bands were on at every preset. In the town that had Low change shader program 134 times a frame for 113, and Medium 166 for 143. That is the CPU's work, and a machine on Low is as likely short of it as of pixels. High only now; on Low the town makes the calls it made on main (3,181 a frame for 3,174).
+- Low's new shadows in Hibari Yard, one read a pixel of a map drawn at the load. The shader compiler had it cheaper than main (506 to 470). Timed side by side it was 10 to 12 percent slower. Off: Low has no shadows there to replace, so any are a cost that was not there. The one read variant went with it.
+- Medium's kept maps took about 6 MB more than the map they replaced in the town. Now 1216 texels over a smaller patch (34 by 27 m each way) and 768 for what moves: 8.8 MB for 8.4 in the town, 8.3 for 8.4 in the yard. High still takes about 5 MB more in the town.
+
+### How it was timed, and what it is worth
+
+- Two browsers, main 9be976d and this tree, the same scripted flight, one drawing while the other holds, in turns of 9 to 20 frames; each frame's script time, and the time until its last pixel was read back. Main against itself reads within about 5 percent, so nothing smaller than that means anything. The drawing is done by the CPU (no GPU here): it is a ratio, and it is not kind to a texture comparison, which a graphics card does in hardware.
+
+| paired, this against main | script | whole frame |
+|---|---|---|
+| Low, yard / town | 0.0% / -1.3% | +0.7% / -0.7% |
+| Medium, yard / town | -7.7% / see below | -8.1% / -6.4% and -8.6% |
+| High, yard / town | -5.6% / -5.0% | -9.0% / -20.8% |
+
+- Medium's script in the town read +9.4 percent in one run and -3.0 in the next, so it was profiled: 8.94 ms a frame for 9.18. Filling the next map costs 0.26 ms and three's own shadow pass costs 0.38 less.
+- Medium, a flight of 200 to 420 frames, average and worst: town draws 779 to 757 and 1,199 to 1,144; yard draws 264 to 258 and 312 to 296, triangles 194 k to 153 k. One frame draws more triangles than main's worst, 1.42 M for 1.36 M: the first, when the craft is put somewhere new and its map is drawn whole. A reset does the same.
+- Shader compiler, Low: surface 506 to 438 (yard) and 496 to 428 (town), sky 296 to 204. Medium: 849 to 541 and 839 to 552, sky 700 to 602.
+- Loading: the same within the noise on both presets.
+- Went wrong: the first counting harness wrapped the context's constructor, so three took it for WebGL 1 and counted a page nobody has. It showed as thirty thousand console errors, on main as well.
+
+### Checks this turn, on this tree
+
+- `npm run verify`: 17 of 18 pass, and check 1 cannot run here (no emcc, no vendored Betaflight).
+- `check:sunworld` 25 pass, with new lines that hold Low to no kept shadows and Low and Medium to three's own order. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- `node scripts/shots.js`: both maps flown from the title on Low, Medium and High, and looked at.
+- Not flown by a person, and not timed on a graphics card.
+
+## 2026-12-22 | graphics | The low sun goes to the test branch, not to main
+
+- Approval: the owner tapped "On the test branch" at 14:20:24Z on the card "Where do you want to fly the new light, now the checks are done?" ("I bring the test branch up to date with main, add this draft and tell you when it is there. Players see nothing."). It covers `test` only. Main waits on his word.
+- `test` was main of 2026-10-11 and one commit of its own, which turned Flight feel tuning on once per browser so the three sliders could be seen. Everything else on it has been on main since. It is merged and not reset, so its history stays, and its files are this branch's to the byte: that one commit's marker is left out, so that what is flown there differs from the live site by the new light and nothing else.
+- Code: none changed for this. The checks in the entry above are of this same code.
+
 ## 2026-12-22, Ryujin Point: a big wave to surf, or to chase and film with a quad
 
 The owner: "and finally make a big wave surfing mini game, where i can chase and film or surf. Research these games, they should stand alone an dbe amamzing in their own right aaa quality", with many rounds of self verification. Then, the same day: run performance tests and bug checks on all new code, write tests to cover it, review how it plays and reads, and keep going round.
@@ -79536,3 +79618,18 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - A board's wake was a taut cream line and read as a tow rope in the barrel. Its sides are torn now.
 - For the latency rule: the same place before and after, frames paired, drawn in software with no GPU: whole frame -0.1% on High and 0.0% on Low, script level. A ratio and not a time.
 - Pass, run again on the merged tree: `check:surf`, `check:ride`, `check:downhill`, `minigames-check` `surf`, `surffilm`, `ride`, `menu`, `together-shots --only=surf`, `lint:preload`, `lint:quality`, `lint:boot`. `lint:shell` was compared row by row with the branch under this and differs only by the new card in the list.
+
+## 2026-12-22 | graphics | The low sun: the last heavy frame, and tests for what had none
+
+- Ask: the owner, 14:24Z: "For all new code, run full performance tests, bug checks and write tests to cover ... Ensure new lighting and graphics does not impact latency and performance etc". Not on main.
+- The one frame heavier than main's worst. Put down far away in the town (a reset), the craft had its whole shadow map drawn in one frame: 116 to 171 casters. Now that frame draws what can reach the part shown (69 to 109) and the rest follow at 8 a frame (`here` and `near` in src/render/sunworld.js), so no shadow is late. On Medium the worst frame of a flight is 1,144 draws for main's 1,199, and 1.37 M triangles for 1.36 M, on that landing frame alone. On High no frame passes main's worst in draws, triangles or calls. Shader program changes in the town on High are the one count that is up, 163 to 180 a frame.
+- Memory and garbage, Medium: 375 KB a frame of garbage for main's 381 in the town, 87 for 94 in the yard; what is still held after 420 frames grew 0.8 MB for 0.9. This file makes about half a kilobyte a frame.
+- Medium's script time in the town read up in three timings of four, so it was run again with the builds changing places and with main against itself. Main against itself read -5 percent; the two orders put this at -7, -1 and +2 percent of main. Level.
+- `check:sunworld` has grown to what could break: the town on Medium as well as High, no program linked in flight, four landings compared at once and settled, Shadows off, and six worlds come to from one another in one session. Proved by leaving out three quarters of the landing's casters: both landings fail. The first version of that line did not catch it, because it looked at a picture 48 texels wide; it looks at 240 now.
+- What went wrong: asking the page for "this frame's draws" from outside missed frames, so the most a frame drew is counted inside (`most`), and it caught a frame the old line had not seen: the title's camera, which jumps.
+
+### Checks this turn, on this tree
+
+- `npm run verify` 17 of 18, check 1 cannot run here. `check:sunworld` all pass. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `autoscale:selftest` 52, `check:freeze`, `check:orbit`, `check:cat`, `check:windmill`, `check:town-patrons` pass.
+- `lint:memory`: the one problem main has (sunny pulls in built/sea.js); the town and the yard let go of everything.
+- Not flown by a person, and not timed on a graphics card.

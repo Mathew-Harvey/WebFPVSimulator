@@ -261,6 +261,12 @@ export class DriftRoom extends DogfightRoom {
     this.feedMe(me, teleported);
     for (let i = 1; i < ROOM_SLOTS; i += 1) {
       if (this.isBot[i] && !this.puppet[i] && this.idOf[i] >= 0) {
+        /* at the wheel of something, and not on a quad (src/game/gt/) */
+        if (this.driving) {
+          this.alive[i] = 0;
+          continue;
+        }
+        this.alive[i] = 1;
         this.driftBot(i, now);
       }
     }

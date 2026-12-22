@@ -2906,8 +2906,7 @@
       .gate-card-mp-find { grid-area: find; }
       .gate-card-mp-code { grid-area: code; }
       .gate-card-mp-pilot { grid-area: pilot; }
-      /* The mini games page: the ten games, four over three over three, the
-         big wave and the two downhill courses. Every
+      /* The mini games page: the twelve games, four a row. Every
          card needs a name here: one without lands in an implicit row, and
          Quad Ball and Ridgeline MX were there for a day, squashed to a line
          nobody could see (2026-10-30, scripts/minigames-check.js reads the
@@ -2918,25 +2917,34 @@
         grid-template-rows: repeat(3, minmax(0, 1fr));
         grid-template-areas:
           "dog dog dog rib rib rib goat goat goat inf inf inf"
-          "drift drift drift drift ball ball ball ball moto moto moto moto"
-          "surf surf surf surf steps steps steps steps ridge ridge ridge ridge";
+          "drive drive drive drift drift drift ball ball ball moto moto moto"
+          "steps steps steps ridge ridge ridge surf surf surf ring ring ring";
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
       .gate-card-mg-goats { grid-area: goat; }
+      .gate-card-mg-drive { grid-area: drive; }
       .gate-card-mg-drift { grid-area: drift; }
       .gate-card-mg-ball { grid-area: ball; }
       .gate-card-mg-moto { grid-area: moto; }
       .gate-card-mg-dhsteps { grid-area: steps; }
       .gate-card-mg-dhridge { grid-area: ridge; }
       .gate-card-mg-surf { grid-area: surf; }
+      .gate-card-mg-gtring { grid-area: ring; }
       .gate-card-mg-infected { grid-area: inf; }
       /* The downhill courses' ride mode (src/game/ride.js): the clock on a
          slip of paper, the call lettered across the middle. */
-      .is-riding .osd, .is-riding .score-hud, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
+      .is-riding .osd, .is-riding .banner, .is-riding .score-hud, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
+      /* Pause stays, over the ride's own page: on a phone it is the only way
+         to the menu and so the only way out. */
+      .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
       /* In a room the round's clock and best reel stay: the marks over the
          other quads and the pilot's own reel are the camera's. */
       .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
+      /* At the wheel of a drift car none of it is the driver's: the round is
+         the filmers', and the driver has a score of their own. */
+      .is-driving .df-hud { display: none !important; }
+      .is-film #tg .roomchip { display: none; }
       .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       /* the pause sheet has the screen to itself: on a phone the buttons were
@@ -3003,7 +3011,7 @@
       .ride-p-acts button { padding: 11px 5px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
       .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
       .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
-      .ride-p-acts button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
+      .ride-panel button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
       .ride-touch { position: absolute; inset: 0; }
       .ride-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
       .ride-steer i { position: absolute; left: 24%; bottom: 42px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--ri); }

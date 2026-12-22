@@ -26,10 +26,10 @@ import { Walls, courseOf } from './course.js';
  * lap's length goes on over the line. The first is the one to begin on. */
 export const STRETCHES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
-  gteifel: [['Karussell', 14370, 15110], ['Hatzenbach', 3780, 4560], ['Wehrseifen', 10130, 10990], ['Adenau Forest', 8010, 8330]],
-  gtparco: [['Triple Kink', 4000, 4440], ['Chestnut Bend', 2920, 3200], ['First Chicane', 960, 1250]],
-  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Fir Chicane to Quarry Bend', 4590, 5290], ['Bus Halt', 6780, 7090]],
-  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260]],
+  gteifel: [['Karussell', 14370, 15110], ['Hatzenbach', 3800, 4560], ['Wehrseifen', 10130, 10990], ['Adenau Forest', 8010, 8330]],
+  gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
+  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
+  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Ford Bend', 1960, 2240], ['Castle', 3540, 3990]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;
@@ -43,7 +43,20 @@ function piece(R, i0, m, opts) {
     wide.push(R.half[i]);
   }
   wide.sort((a, b) => a - b);
-  return courseOf(pts, { ...opts, half: wide[Math.floor(wide.length * 0.1)] });
+  const C = courseOf(pts, { ...opts, half: wide[Math.floor(wide.length * 0.1)] });
+  /* how the road climbs, a share, and how it tips, positive for its right
+   * side low: the bots drive by both */
+  C.rise = new Float32Array(C.n);
+  C.lean = new Float32Array(C.n);
+  const per = C.length / (opts.closed ? m : m - 1);
+  for (let i = 0; i < C.n; i += 1) {
+    const at = i0 + Math.round((i * C.ds) / per);
+    const a = (((at - 4) % R.n) + R.n) % R.n;
+    const b = (((at + 4) % R.n) + R.n) % R.n;
+    C.rise[i] = (R.y[b] - R.y[a]) / (8 * R.step);
+    C.lean[i] = R.bank[((at % R.n) + R.n) % R.n];
+  }
+  return C;
 }
 
 /* The course for a stretch, or for the lap when `which` is below 0. */

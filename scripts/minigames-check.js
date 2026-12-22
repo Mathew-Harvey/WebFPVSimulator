@@ -2230,7 +2230,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Drift cars, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);

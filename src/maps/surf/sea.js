@@ -363,7 +363,10 @@ void main() {
   float toSun = dot( dir, uSun );
   float through = thin * ( 0.42 + 0.58 * smoothstep( -0.35, 0.85, toSun ) );
   float lit = max( 0.0, dot( n, uSun ) );
-  float t = 0.17 + 0.2 * clamp( hi, 0.0, 1.0 ) + 0.62 * through + 0.12 * lit + chop * 0.16 - 0.3 * shade * ( 1.0 - thin );
+  /* in a barrel the wall has the light of its own roof on it, broken up as it
+   * is by moving water: the pattern counts for more there, or half the
+   * picture is one flat dark */
+  float t = 0.17 + 0.2 * clamp( hi, 0.0, 1.0 ) + 0.62 * through + 0.12 * lit + chop * ( 0.16 + 0.55 * shade ) - 0.19 * shade * ( 1.0 - thin );
   /* the steps, cut by hand: each edge is the pattern's */
   vec3 col = mix( uDeep, uNavy, cut( 0.12, t ) );
   col = mix( col, mix( uNavy, uBlue, 0.55 ), cut( 0.2, t + ( b.b - 0.5 ) * 0.03 ) );

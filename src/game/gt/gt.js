@@ -417,7 +417,8 @@ export class GtGame {
       film.unshift({ label: 'Drift cars instead', act: () => this.env.swap('drift') });
     }
     const guest = seat && !seat.host;
-    if (this.plan) {
+    /* the room picked the circuit, and its own card is where the plan goes */
+    if (this.plan && !seat) {
       this.plan.show(p.track, best ? best.t : 0);
     }
     return {

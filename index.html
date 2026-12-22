@@ -2942,6 +2942,8 @@
       .is-riding .osd, .is-riding .banner, .is-riding .score-hud, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
       /* Pause stays, over the ride's own page: on a phone it is the only way
          to the menu and so the only way out. */
+      /* a set up page may be as tall as the window: nothing shows round it */
+      .is-riding.is-setup .music-dock { visibility: hidden; }
       .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
       /* In a room the round's clock and best reel stay: the marks over the
          other quads and the pilot's own reel are the camera's. */

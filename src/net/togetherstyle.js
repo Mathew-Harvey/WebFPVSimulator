@@ -747,6 +747,10 @@ export const TOGETHER_CSS = `
 @media (min-width: 761px) and (max-width: 1279px) {
   #tg .tg-banner { left: calc((100% - min(360px, 40vw) - 12px) / 2); max-width: min(760px, calc(100% - min(360px, 40vw) - 54px)); }
 }
+/* over a game's own set up page it would lie on the rows: the foot of the
+ * page, on the side the sheet is not */
+body.is-setup #tg .tg-banner { left: auto; right: 28px; top: auto !important; bottom: 28px; transform: none; animation: none; max-width: min(560px, calc(100% - 620px)); }
+@media (max-width: 960px) { body.is-setup #tg .tg-banner { max-width: 46%; } }
 #tg .tg-banner > div { min-width: 0; }
 #tg .tg-banner.mint { background: var(--mint); }
 #tg .tg-banner b { font: 900 italic 18px var(--ui); display: block; }

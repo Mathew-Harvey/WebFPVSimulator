@@ -3125,7 +3125,7 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     }
     fightHud = fightHuds[kind];
-    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideGame.film) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
+    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
@@ -3618,7 +3618,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the table's time a solo fight starts its next round, and a
      * room's table is put away: its next round is the host's to start. */
-    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !(rideGame && rideGame.film)) {
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !rideFilm()) {
       fightNewRound();
     }
     const t = feedFraction(ahead);
@@ -5523,7 +5523,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
+    const w = flying && rideGame && !rideFilm() ? rideGame.wire() : null;
     if (w) {
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
@@ -12560,6 +12560,11 @@ export async function boot({ loading, bootStart, mapId }) {
   const RIDE_NEAR = 0.1;
   let rideGame = null;
   let rideView = null;
+  /* A film being watched stands where the ride does and is flown by the same
+   * calls (reel.js). Its mark is `film: true` and nothing looser: the race
+   * car has a film() of its own and the surfer keeps their take in one, and
+   * read as a film those two were never sent to the friends in the room. */
+  const rideFilm = () => Boolean(rideGame) && rideGame.film === true;
   let rideLoading = false;
   /* When the loading screen began to wait for a ride, or 0, and the longest
    * it does: a module that never comes leaves the quad, not a cover. */
@@ -12840,7 +12845,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (view !== rideView || mode === 'title') {
       /* the same hill built again, for a graphics setting changed on pause:
        * the rider is a rider still, back at the top of it */
-      const again = mode !== 'title' && !rideGame.film && view && view.downhill && view.id === rideView.id;
+      const again = mode !== 'title' && !rideFilm() && view && view.downhill && view.id === rideView.id;
       rideStop();
       ui.rideAsk = Boolean(again);
       rideAgain = Boolean(again);
@@ -15271,7 +15276,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * impact frame, or a replay seen through it), never the intro, the
        * finish camera or a chase camera. A uniform, set only when one of
        * its inputs moved: see src/render/fisheye.js. */
-      setFisheye(view.post, fpvLens || (rideGame && rideGame.film) || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
+      setFisheye(view.post, fpvLens || rideFilm() || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
       if (view.nearBands) {
         setNearBands(shell.camera);

@@ -79940,6 +79940,7 @@ Frames paired against the shorter tracks at the same places, drawn in software w
 The film judge pays half again for two riders in one picture, and calls a money shot when two are framed over a feature (`src/game/film.js`). On both bike tracks every rider was alone, 200 m from the next, and a group of one: neither could ever be won, by a pilot or by a bot. They now come down two, two and one (`PACKS` in `src/maps/downhill/riders.js`), 0.8 seconds apart, the same five bikes and no more drawn than before. The gap is a time and not a distance: a first try in metres came out 5.5 to 11 m for one pair and 10 to 21 m for the other, because the module keeps riders so many seconds apart and one pair had been put down in a slow corner.
 
 `check:downhill` (34) holds a pair to between 3 and 20 m for the whole way down, and flies a plain camera behind one for 45 seconds: 8,865 points and seven money shots in the town, 8,442 and six on the ridge, where one rider alone is worth 4,732 and 4,630 and none. The solo feed of the plant is five riders as it was; where they start is all that moved.
+
 ## 2026-12-22, Ryujin Point: joined with the release branch again, and what standing still films
 
 The release branch at 7925ff5 is merged in: longer downhill tracks and their
@@ -79955,6 +79956,7 @@ the same thing. A quad parked at the best of 450 places over a minute of the
 default waves makes 391 points looking one way and 864 turning to whoever is
 nearest, both a D. The bot pilots chasing them made 1124 to 1522. Following
 the surfer is what pays, and nothing was changed.
+
 ## 2026-12-22 | graphics | New art style, the next step: drawn surfaces, leaves, and only what is in view. A draft
 
 - Ask: the owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Main was given to the look as it then stood and not to this, so this is a draft, behind the same setting (Settings, Screen, New art style, off).
@@ -80015,3 +80017,6 @@ got a barrel in their first heat. The release branch at f518dbd is merged in.
 Timed after the first of these two joins, drawn in software with no GPU so
 ratios only: the surf map against 96c39b8, whole frame -0.4 percent on Low and
 -1.4 on High, script level on both.
+
+
+Checks on this tree: `npm run verify` 17 of the 17 that can run here (check 1 needs a compiler this container does not have), `check:ride` 81, `check:downhill` 34, `minigames-check` downhill 30, film 54, rideloads 12, ridetouch 54, menu 53, `together-shots --only=downhill`, `lint:i18n`. Before the pairs and not again since: `minigames-check` ride 44 and rideedges 30, `check:rides` against the release branch's board, `lint:frame`, `boot`, `preload`, `responsive`, `quality`, `presets`, `cursor`, `scale`, `reset`, `3d`, and four runs back to back with the heap level at 126 MB. `lint:devices` fails here and on main, in the track builder's and the results' fixtures. The two menu thumbnails were redrawn, looked at and put back: the old ones have riders in them and the places still stand. A partner in view is one more draw call and 14,000 triangles, counted and not timed. Nobody has ridden or flown it.

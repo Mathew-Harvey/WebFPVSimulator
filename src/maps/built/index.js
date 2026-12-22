@@ -1435,6 +1435,11 @@ export async function buildMap(shell, onProgress, options) {
   /* Its time of day and its ground (./looks.js): golden over concrete for
    * a map that never chose, which is this map as it always was. */
   const look = lookOf(doc);
+  /* A map with a sky of its own hands it in over the time it names, as the
+   * downhill pair do (src/maps/downhill/light.js, SKIES). */
+  if (options && options.sky) {
+    look.time = { ...look.time, ...options.sky };
+  }
   const T = look.time;
   progress(0.05);
 

@@ -5,9 +5,8 @@
  * THE HILL is the ground grid's own triangles, to the millimetre what the
  * physics stands on, but its normals are the ground's own slope read
  * smoothly from node to node, so the light turns over a rise in one line
- * and not a facet at a time; and where one kind of ground gives way to
- * another the triangle is CUT along the line between them, so the edge of
- * a scree is a curve across the hill and not a row of triangle corners.
+ * and not a facet at a time. What lies on it, meadow or scree, is painted a
+ * pixel at a time by ./land.js.
  *
  * A PINE is tiers of boughs with a ragged, drooping hem, each shaded as part
  * of one tall round mass, dark underneath. A ROCK is a boulder: a ball
@@ -88,37 +87,16 @@ function noise(x, z, cell, salt) {
 /* The hill                                                            */
 /* ------------------------------------------------------------------ */
 
-/* A polygon of vertices [x, y, z, nx, ny, nz, f0, f1] cut where its field
- * `k` crosses `t`: what is under it and what is over it. */
-function cut(poly, k, t) {
-  const under = [];
-  const over = [];
-  for (let i = 0; i < poly.length; i += 1) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const fa = a[k] - t;
-    const fb = b[k] - t;
-    (fa < 0 ? under : over).push(a);
-    if ((fa < 0) !== (fb < 0)) {
-      const u = fa / (fa - fb);
-      const m = a.map((v, q) => v + (b[q] - v) * u);
-      under.push(m);
-      over.push(m);
-    }
-  }
-  return [under, over];
-}
-
 /* A node and the eight round it, and how much each counts. */
 const ROUND = [[0, 0, 0.25], [-1, 0, 0.125], [1, 0, 0.125], [0, -1, 0.125], [0, 1, 0.125], [-1, -1, 0.0625], [1, -1, 0.0625], [-1, 1, 0.0625], [1, 1, 0.0625]];
 
 /*
- * `paint` is { fields(slope, h, x, z) -> [f0, f1], bands: [[limit,
- * material] ...] over f0 (the last limit Infinity; a material may be a pair
- * split by f1 at 0), trench(kind) }. `ends` are the course's two ends, each
- * { x, z, hx, hz } looking off the course.
+ * `paint` is { fields(slope, h, x, z) -> [how steep, which floor], what the
+ * hill's shader reads (./land.js), trench(kind) -> material }; `into` its
+ * LandBins. `ends` are the course's two ends, each { x, z, hx, hz } looking
+ * off the course.
  */
-export function drawHill(kit, ground, paint, ends) {
+export function drawHill(kit, ground, paint, ends, into) {
   const { x0, step, n, H } = ground.grid;
   const bins = new Bins();
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
@@ -151,55 +129,27 @@ export function drawHill(kit, ground, paint, ends) {
         slope += w * Math.sqrt(sx * sx + sz * sz);
       }
       const f = paint.fields(slope, y, x, z);
-      nodes[j * n + i] = [x, y, z, -gx / l, 1 / l, -gz / l, f[0], f[1]];
+      nodes[j * n + i] = { p: [x, y, z], n: [-gx / l, 1 / l, -gz / l], a: f };
     }
   }
-  const put = (poly, chunk, m) => {
-    if (poly.length < 3) {
-      return;
-    }
-    const b = bins.of(chunk, m);
-    const a = poly[0];
-    for (let k = 1; k + 1 < poly.length; k += 1) {
-      for (const v of [a, poly[k], poly[k + 1]]) {
-        b.pos.push(v[0], v[1], v[2]);
-        b.nor.push(v[3], v[4], v[5]);
-      }
-    }
-  };
   /* under the course's own slab, which does not run on past its ends */
-  const under = (v) => ground.near(v[0], v[2], nr) && !ends.some((e) => (v[0] - e.x) * e.hx + (v[2] - e.z) * e.hz > 0);
+  const under = ({ p }) => ground.near(p[0], p[2], nr) && !ends.some((e) => (p[0] - e.x) * e.hx + (p[2] - e.z) * e.hz > 0);
   const tri = (a, b, c) => {
     if (under(a) && under(b) && under(c)) {
       return;
     }
-    const mx = (a[0] + b[0] + c[0]) / 3;
-    const mz = (a[2] + b[2] + c[2]) / 3;
-    const chunk = chunkOf(mx, mz);
+    const mx = (a.p[0] + b.p[0] + c.p[0]) / 3;
+    const mz = (a.p[2] + b.p[2] + c.p[2]) / 3;
+    const t = trenchOf(mx, mz, (a.p[1] + b.p[1] + c.p[1]) / 3);
     /* faced up: seen from above, counter clockwise */
-    let poly = [a, c, b];
-    const t = trenchOf(mx, mz, (a[1] + b[1] + c[1]) / 3);
     if (t) {
-      put(poly, chunk, paint.trench(t));
-      return;
-    }
-    for (const [limit, m] of paint.bands) {
-      let part = poly;
-      if (limit < Infinity) {
-        const [under, over] = cut(poly, 6, limit);
-        part = under;
-        poly = over;
+      const q = bins.of(chunkOf(mx, mz), paint.trench(t));
+      for (const v of [a, c, b]) {
+        q.pos.push(...v.p);
+        q.nor.push(...v.n);
       }
-      if (Array.isArray(m)) {
-        const [lo, hi] = cut(part, 7, 0);
-        put(lo, chunk, m[0]);
-        put(hi, chunk, m[1]);
-      } else {
-        put(part, chunk, m);
-      }
-      if (poly.length < 3) {
-        break;
-      }
+    } else {
+      into.tri(a, c, b, mx, mz);
     }
   };
   for (let j = 0; j + 1 < n; j += 1) {
@@ -240,7 +190,10 @@ export function drawPines(kit, list, low) {
     const base = 1.25;
     const top = t.h;
     const seed = hash2(Math.round(t.x * 7), Math.round(t.z * 7), 19);
-    const tone = [t.light ? 'dhPineLight' : 'dhPine', t.light ? 'dhPine' : 'dhPineDeep'];
+    /* one in eight has turned: larches go gold while the pines stay green,
+     * in drifts and not one here and one there */
+    const gold = noise(t.x, t.z, 26, 41) * 0.7 + seed * 0.3 > 0.68;
+    const tone = gold ? ['dhLarch', 'dhLarchDeep'] : [t.light ? 'dhPineLight' : 'dhPine', t.light ? 'dhPine' : 'dhPineDeep'];
     /* the crown's middle, which every bough is shaded about */
     const cy = t.y + base + (top - base) * 0.34;
     const N = (b, x, y, z) => {
@@ -260,7 +213,7 @@ export function drawPines(kit, list, low) {
       const rk = t.r * (1 - 0.8 * u) * (0.93 + 0.14 * hash2(k, Math.round(seed * 999), 3));
       const spin = seed * 6.28 + k * 1.1;
       const b = bins.of(chunk, tone[k % 2]);
-      const dark = low ? null : bins.of(chunk, 'dhPineDeep');
+      const dark = low ? null : bins.of(chunk, gold ? 'dhLarchDeep' : 'dhPineDeep');
       const hem = [];
       const mid = [];
       for (let i = 0; i < sides; i += 1) {

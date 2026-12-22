@@ -669,7 +669,7 @@ const SURFACE_OF = {
   dhConcrete: 'paving', dhConcreteDark: 'paving', dhStone: 'paving', dhStoneDark: 'rubble', dhWallStone: 'rubble', dhCobble: 'cobble', dhCobbleLine: 'cobble', dhCobbleEdge: 'cobble', dhAsphalt: 'asphalt',
   dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf',
   dhRock: 'rock', dhRockDark: 'rock', dhRockGrey: 'rock', dhDirt: 'dirt', dhDirtDark: 'dirt', dhDirtLine: 'dirt', dhDirtLoose: 'dirt', dhGrass: 'grass', dhGrassDry: 'grass', dhNeedles: 'grass',
-  dhPine: 'needle', dhPineLight: 'needle', dhPineDeep: 'needle', dhBark: 'bark',
+  dhPine: 'needle', dhPineLight: 'needle', dhPineDeep: 'needle', dhLarch: 'needle', dhLarchDeep: 'needle', dhBark: 'bark',
   dhTent: 'cloth', dhTentRed: 'cloth', dhBanner: 'cloth', dhBannerYellow: 'cloth', dhLaundry: 'cloth', dhLaundryBlue: 'cloth', dhLaundryPink: 'cloth', dhAwning: 'cloth', dhAwningStripe: 'cloth',
 };
 
@@ -717,6 +717,28 @@ function drawnTexture() {
   t.unpackAlignment = 1;
   t.needsUpdate = true;
   return t;
+}
+
+/* The drawing itself, for a surface with a shader of its own (./land.js):
+ * the texture, where a surface is on it and how big, and a dispose to call
+ * once when done with it. */
+export function inkOf(anisotropy = 1) {
+  shared = shared || drawnTexture();
+  shared.anisotropy = Math.max(shared.anisotropy, anisotropy);
+  users += 1;
+  return {
+    texture: shared,
+    layer: (name) => ({ at: LAYER[name], m: SURFACES[name].m, ink: SURFACES[name].ink, far: SURFACES[name].far || 0 }),
+    dispose: drop,
+  };
+}
+function drop() {
+  users -= 1;
+  if (users <= 0 && shared) {
+    shared.dispose();
+    shared = null;
+    users = 0;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -865,12 +887,7 @@ export function skinOf(root, { low = false, anisotropy = 1 } = {}) {
       for (const m of made.values()) {
         m.dispose();
       }
-      users -= 1;
-      if (users <= 0 && shared) {
-        shared.dispose();
-        shared = null;
-        users = 0;
-      }
+      drop();
     },
   };
 }

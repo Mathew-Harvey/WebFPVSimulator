@@ -55,7 +55,7 @@ import { buildCourse } from './build.js';
 import { ridersOf } from './riders.js';
 import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
-import { skinOf } from './skin.js';
+import { skinOf, wornOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
 import { drawBalls, drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
 import { drawBarriers } from './barriers.js';
@@ -461,7 +461,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
 
   await step(0.7, town ? 'Hanging the banners' : 'Planting the hillside');
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
-  const vinyl = drawBarriers(THREE, cel, I, id, low, qid === 'medium' ? 1.5 : 2);
+  const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2);
   map.scene.add(vinyl.mesh);
   const crowd = I.people.length ? buildCrowd(I.people, course, low) : null;
   if (crowd) {
@@ -523,6 +523,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
     vinyl.dispose();
     light.dispose();
+    unworn.forEach((f) => f());
     land.dispose();
     growth.dispose();
     if (glass) {
@@ -629,21 +630,30 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), clear: sightOf(C.parts, ground),
+    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), people: crowd ? crowd.list : [], clear: sightOf(C.parts, ground),
   };
   map.attract = {
     path: courseTour(course), speed: 9, lookAhead: 20, aimDrop: 4,
   };
   map.cardLens = cardLens;
-  light.wear(riders.group, 0.9, 0.5);
+  const unworn = [];
+  light.wear(riders.group, 0.9, 0.5, 0.9);
   if (crowd) {
-    light.wear(crowd.group, 0.6);
+    light.wear(crowd.group, 0.6, 0, 0.9);
   }
   light.wear(vinyl.mesh, 0.35);
   light.wear(earth, 0);
   light.wear(growth.group, 0);
   light.wear(map.scene, 0.55);
-  map.wearLight = light.wear;
+  /* what the ride hangs in front of the lens: scratched, then lit */
+  map.wearLight = (root, rim, gloss) => {
+    const mats = new Set();
+    root.traverse((o) => o.material && mats.add(o.material));
+    for (const m of mats) {
+      unworn.push(wornOf(m, 'gear', 0.8));
+    }
+    light.wear(root, rim, gloss, 0.9);
+  };
   await step(0.84, 'Setting the sun');
   light.bake([props, vinyl.mesh, earth].filter(Boolean));
   await step(0.88, 'Mixing the inks');

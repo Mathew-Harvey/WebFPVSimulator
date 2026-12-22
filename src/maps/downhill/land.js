@@ -180,12 +180,15 @@ vec3 dhTones( vec3 c, float n ) {
 /* the pen's marks for one kind of ground, off the shared drawing */
 vec3 dhMark( vec3 c, vec2 uv, vec2 gx, vec2 gy, float layer, float k, float ink, float far ) {
   vec3 t = dhRead( uDhInk, vec3( uv * k, layer ), gx * k, gy * k ).rgb;
-  c *= 0.76 + 0.48 * t.g;
   ${low ? '' : `if ( far > 0.0 ) {
+    /* a stone's own marks are for a stone at hand: across the valley they
+     * read as courses of brick, and the cliff's drawing takes over */
+    t = mix( t, vec3( 0.0, 0.5, 0.0 ), smoothstep( 25.0, 90.0, distance( vDhP, cameraPosition ) ) );
     vec3 f = dhRead( uDhInk, vec3( uv * far, ${cliff} ), gx * far, gy * far ).rgb;
     c *= 0.44 + 1.12 * f.g;
     t.rb = max( t.rb, f.rb );
   }`}
+  c *= 0.76 + 0.48 * t.g;
   #ifdef DH_LIT
     dhHatch = t.b;
   #endif

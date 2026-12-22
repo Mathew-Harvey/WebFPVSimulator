@@ -275,12 +275,23 @@ export function groundOf(id) {
       h = style.valley + (noise(x, z, 40, 5) - 0.5) * style.rough;
     }
     if (style.rim > 0) {
+      /* THE WALL ROUND THE PLOT is broken country and not a bowl: great
+       * buttresses stand out of it with clefts between, it goes up in
+       * steps with a ledge on each, and its top is crags. */
       const r = Math.sqrt(x * x + z * z);
-      const out = r - 210;
+      const sharp = (n) => 1 - Math.abs(2 * n - 1);
+      const cleft = sharp(noise(x, z, 46, 21)) * 0.7 + sharp(noise(x, z, 19, 23)) * 0.3;
+      const out = r - 210 - 34 * (1 - cleft);
       if (out > 0) {
-        const peak = (top + style.rim) * (0.55 + 0.45 * noise(x, z, 70, 9));
-        const t = out / 80 > 1 ? 1 : out / 80;
-        h += (peak - h) * t * t * (3 - 2 * t) * (h < peak ? 1 : 0);
+        const crag = sharp(noise(x, z, 58, 9));
+        const peak = (top + style.rim) * (0.5 + 0.42 * crag * crag + 0.14 * noise(x, z, 15, 25));
+        const u = out / 44 > 1 ? 1 : out / 44;
+        const tier = u * 3;
+        const step = Math.floor(tier);
+        const f = tier - step;
+        const rise = f < 0.55 ? (f / 0.55) * 0.86 : 0.86 + ((f - 0.55) / 0.45) * 0.14;
+        const t = (step + rise) / 3;
+        h += (peak - h) * (t > 1 ? 1 : t) * (h < peak ? 1 : 0);
       }
     }
     for (let i = 0; i < trenches.length; i += 1) {

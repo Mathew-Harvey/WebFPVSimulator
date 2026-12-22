@@ -72,39 +72,58 @@ function person(pose, lite) {
     };
   }
   const o = { round: 9 };
+  /* legs with a knee and a calf in them, stood apart, the trousers gathered
+   * over a pair of boots */
   for (const s of [-1, 1]) {
-    const z = s * 0.1;
-    P.tube(SHOE, [[-0.05, 0.05, z], [0.13, 0.045, z * 1.15]], [0.055, 0.045], { ...o, along: 2, flat: 0.8 });
-    P.tube(PANTS, [[0, 0.07, z], [0.012, 0.44, z * 0.92], [0, 0.82, z * 0.66]], [0.055, 0.068, 0.07], { ...o, along: 4 });
+    const z = s * 0.105;
+    P.tube(SHOE, [[-0.07, 0.05, z], [0.03, 0.055, z * 1.08], [0.155, 0.04, z * 1.2]], [0.058, 0.06, 0.046], { ...o, along: 3, flat: 0.86 });
+    P.tube(PANTS, [[-0.012, 0.09, z * 1.03], [-0.02, 0.27, z * 1.02], [0.018, 0.47, z * 0.98], [0.012, 0.66, z * 0.86], [0, 0.84, z * 0.6]], [0.066, 0.062, 0.062, 0.078, 0.09], { ...o, along: 7 });
   }
   const lean = pose.lean || 0;
   const at = (x, y, z) => [x + lean * (y - 0.85), y, z];
-  P.tube(PANTS, [at(0, 0.8, 0), at(0, 0.92, 0)], [0.118, 0.122], { ...o, round: 12, along: 1, flat: 0.72 });
-  /* the hem stands clear of the legs all round, at six sides as at
-   * fourteen, or a leg comes through it and it reads as torn */
-  P.tube(SHIRT, [at(0, 0.78, 0), at(0.012, 1.08, 0), at(0.0, 1.32, 0), at(-0.006, 1.42, 0)], [0.182, 0.164, 0.17, 0.1], { round: 14, along: 6, flat: 0.72 });
-  P.tube(SKIN, [at(0, 1.42, 0), at(0.01, 1.5, 0)], [0.05, 0.048], { ...o, along: 1 });
+  P.tube(PANTS, [at(0, 0.8, 0), at(0, 0.9, 0)], [0.132, 0.128], { ...o, round: 12, along: 1, flat: 0.7 });
+  /* a chest over a waist: wide at the shoulder, in at the belt, the hem
+   * out over it. The hem stands clear of the legs all round, at six sides
+   * as at fourteen, or a leg comes through it and it reads as torn */
+  P.tube(SHIRT, [at(0, 0.83, 0), at(0, 0.93, 0), at(0.012, 1.13, 0), at(0.012, 1.28, 0), at(-0.004, 1.385, 0), at(-0.012, 1.45, 0)], [0.168, 0.142, 0.16, 0.19, 0.178, 0.084], { round: 14, along: 9, flat: 0.66, caps: 2 });
+  P.tube(SKIN, [at(-0.012, 1.4, 0), at(0.012, 1.51, 0)], [0.056, 0.05], { ...o, along: 1 });
+  /* the collar, turned up */
+  P.tube(SHIRT, [at(-0.014, 1.44, 0), at(-0.01, 1.486, 0)], [0.077, 0.07], { ...o, round: 12, along: 1, caps: 1, keep: true });
   const hx = 0.015 + lean * 0.75;
-  P.tube(SKIN, [[hx, 1.535, 0], [hx + 0.008, 1.66, 0]], [0.088, 0.096], { round: 14, along: 3 });
+  /* a head with a jaw: narrow at the chin, wide at the cheek */
+  P.tube(SKIN, [[hx + 0.018, 1.528, 0], [hx + 0.01, 1.575, 0], [hx + 0.004, 1.625, 0], [hx, 1.672, 0]], [0.058, 0.08, 0.091, 0.09], { round: 14, along: 5 });
+  P.tube(SKIN, [[hx + 0.088, 1.632, 0], [hx + 0.108, 1.601, 0]], [0.01, 0.017], { round: 6, along: 1, caps: 2 });
+  for (const s of [-1, 1]) {
+    P.tube(SKIN, [[hx - 0.004, 1.628, s * 0.09], [hx - 0.01, 1.598, s * 0.088]], [0.021, 0.014], { round: 6, along: 1, caps: 2 });
+  }
   if (pose.cap) {
-    P.tube(HAIR, [[hx - 0.012, 1.645, 0], [hx - 0.012, 1.715, 0]], [0.108, 0.09], { round: 14, along: 2 });
-    P.tube(HAIR, [[hx + 0.05, 1.667, 0], [hx + 0.185, 1.65, 0]], [0.07, 0.055], { ...o, along: 2, flat: 0.18 });
+    P.tube(HAIR, [[hx - 0.012, 1.65, 0], [hx - 0.014, 1.70, 0], [hx - 0.012, 1.728, 0]], [0.107, 0.103, 0.082], { round: 14, along: 3 });
+    P.tube(HAIR, [[hx + 0.05, 1.672, 0], [hx + 0.205, 1.648, 0]], [0.082, 0.062], { ...o, along: 2, flat: 0.16 });
+    P.tube(HAIR, [[hx - 0.06, 1.55, 0], [hx - 0.065, 1.65, 0]], [0.066, 0.078], { ...o, along: 1 });
   } else {
-    P.tube(HAIR, [[hx - 0.03, 1.56, 0], [hx - 0.028, 1.68, 0], [hx + 0.004, 1.735, 0]], [0.088, 0.112, 0.085], { round: 14, along: 4 });
-    P.tube(HAIR, [[hx + 0.07, 1.7, -0.05], [hx + 0.088, 1.705, 0.045]], [0.036, 0.03], { ...o, along: 2 });
+    /* hair in locks, each a spike with a bend in it */
+    P.tube(HAIR, [[hx - 0.034, 1.565, 0], [hx - 0.03, 1.665, 0], [hx - 0.006, 1.712, 0]], [0.08, 0.104, 0.084], { round: 14, along: 4 });
+    const lock = (y, z, dx, dy, dz, r) => P.tube(HAIR, [[hx - 0.02, y, z], [hx - 0.02 + dx * 0.6, y + dy * 0.75, z + dz * 0.55], [hx - 0.02 + dx, y + dy, z + dz]], [r, r * 0.72, 0.006], { round: 6, along: 3, caps: 1, keep: true });
+    for (const [y, z, dx, dy, dz, r] of [
+      [1.7, -0.055, 0.125, -0.012, -0.012, 0.042], [1.715, 0, 0.14, 0.02, 0.014, 0.046], [1.7, 0.056, 0.118, -0.03, 0.02, 0.042], [1.715, -0.03, 0.075, 0.062, -0.03, 0.046], [1.725, 0.02, 0.05, 0.075, 0.012, 0.048], [1.72, -0.02, -0.095, 0.05, -0.03, 0.055], [1.72, 0.03, -0.1, 0.045, 0.03, 0.055],
+      [1.69, -0.03, -0.14, 0.05, -0.05, 0.055], [1.68, 0.035, -0.145, 0.03, 0.05, 0.055], [1.61, 0.0, -0.13, -0.045, 0.01, 0.06], [1.63, -0.075, -0.03, -0.075, -0.03, 0.036], [1.63, 0.075, -0.03, -0.08, 0.03, 0.036],
+    ]) {
+      lock(y, z, dx, dy, dz, r);
+    }
   }
   /* the eyes, the brows and a shut mouth are the shader's (FACE, below) */
   if (pose.shout) {
-    P.tube(0x8a2c34, [[hx + 0.088, 1.572, 0], [hx + 0.096, 1.572, 0]], 0.022, { round: 8, along: 1 });
+    P.tube(0x4a1018, [[hx + 0.079, 1.556, -0.019], [hx + 0.086, 1.553, 0], [hx + 0.079, 1.556, 0.019]], [0.011, 0.018, 0.011], { round: 8, along: 4, keep: true });
+    P.tube(0xe9e4d6, [[hx + 0.087, 1.564, -0.018], [hx + 0.094, 1.563, 0], [hx + 0.087, 1.564, 0.018]], 0.0065, { round: 6, along: 4 });
   }
   pose.arms.forEach((a, i) => {
     const s = i ? 1 : -1;
-    const sh = at(0, 1.36, s * 0.175);
+    const sh = at(0, 1.368, s * 0.168);
     const el = at(a.e[0], a.e[1], s * a.e[2]);
     const ha = at(a.h[0], a.h[1], s * a.h[2]);
-    P.tube(SHIRT, [sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.062, 0.055, 0.048], { ...o, along: 4 });
-    P.tube(SKIN, [el, ha], [0.042, 0.034], { ...o, along: 2 });
-    P.tube(SKIN, [ha, [ha[0] + (ha[0] - el[0]) * 0.22, ha[1] + (ha[1] - el[1]) * 0.22, ha[2] + (ha[2] - el[2]) * 0.22]], [0.045, 0.034], { ...o, along: 2 });
+    P.tube(SHIRT, [at(0, 1.4, s * 0.09), sh, [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2, (sh[2] + el[2]) / 2 + s * 0.008], el], [0.062, 0.078, 0.063, 0.056], { ...o, along: 6 });
+    P.tube(SKIN, [el, [(el[0] + ha[0]) / 2, (el[1] + ha[1]) / 2, (el[2] + ha[2]) / 2], ha], [0.042, 0.044, 0.031], { ...o, along: 3 });
+    P.tube(SKIN, [ha, [ha[0] + (ha[0] - el[0]) * 0.22, ha[1] + (ha[1] - el[1]) * 0.22, ha[2] + (ha[2] - el[2]) * 0.22]], [0.043, 0.048], { ...o, along: 2 });
     if (a.hold === 'phone') {
       P.tube(PHONE, [[ha[0] + 0.05, ha[1] - 0.01, ha[2] - 0.05], [ha[0] + 0.05, ha[1] + 0.12, ha[2] - 0.05]], 0.05, { round: 4, along: 1, flat: 0.25 });
     } else if (a.hold === 'bell') {
@@ -160,7 +179,14 @@ const LOOK = `
     else if ( k < 0.54 ) c = mix( c, vec3( 0.86, 0.82, 0.74 ), front * dhAt( 0.05 - abs( vDhL.z ) ) * body );
     else if ( k < 0.68 ) c = mix( two, c, body );
     else if ( k < 0.82 ) c = mix( c, two, dhAt( 0.062 - length( vec2( vDhL.z, vDhL.y - 1.2 ) ) ) - dhAt( 0.034 - length( vec2( vDhL.z, vDhL.y - 1.2 ) ) ) * front );
-    c *= 1.0 - 0.28 * body * ( 1.0 - dhAt( vDhL.y - 0.815 ) ) - 0.25 * dhAt( vDhL.y - 1.39 ) * body;
+    /* a belt's shadow under the hem, and creases drawn in ink: from the
+     * armpits in, and pulled across the waist */
+    c *= 1.0 - 0.45 * body * ( 1.0 - dhAt( vDhL.y - 0.8 ) );
+    float az = abs( vDhL.z );
+    float crease = dhPen( vDhL.y - 1.3 + ( az - 0.17 ) * ( az - 0.17 ) * 9.0 + az * 0.35, 0.0055 ) * dhAt( az - 0.06 ) * body;
+    crease = max( crease, dhPen( vDhL.y - 0.935 - 0.022 * sin( vDhL.z * 34.0 + vDhOwn * 40.0 ), 0.005 ) * dhAt( sin( vDhL.z * 17.0 + vDhOwn * 25.0 ) - 0.1 ) );
+    crease = max( crease, dhPen( vDhL.y - 1.0 + vDhL.z * 0.55 * sign( vDhOwn - 0.5 ), 0.0045 ) * dhAt( 0.055 - abs( vDhL.z - 0.05 * sign( vDhOwn - 0.5 ) ) ) );
+    c = mix( c, c * vec3( 0.1, 0.08, 0.13 ), crease );
     diffuseColor.rgb = c;
   } else if ( vDhWho > 1.5 && vDhWho < 2.5 && vDhL.y > 1.5 ) {
     /* the face */
@@ -175,14 +201,32 @@ const LOOK = `
     float smile = dhAt( 0.0034 - abs( p.y - 1.568 - p.x * p.x * 14.0 ) ) * dhAt( 0.03 - p.x );
     c = mix( c, vec3( 0.03, 0.02, 0.03 ), front * max( eye, max( brow * 0.85, smile * 0.8 ) ) );
     c = mix( c, vec3( 1.0 ), front * spark );
+    /* hollows and a jaw in ink, a day's beard on some, and on others the
+     * things people bring to a race: dark glasses, or a scarf pulled up */
+    float w = fract( vDhOwn * 29.0 );
+    float rough = dhAt( fract( ( vDhL.y * 1.4 + vDhL.z ) * 62.0 ) - 0.52 );
+    c = mix( c, c * 0.42, front * dhPen( p.y - 1.6 + p.x * 0.9 - 0.045, 0.003 ) * dhAt( 0.012 - abs( p.x - 0.058 ) ) );
+    c = mix( c, c * 0.5, front * dhPen( p.y - 1.542 - p.x * p.x * 7.0, 0.0028 ) * dhAt( 0.022 - p.x ) );
+    if ( w < 0.26 ) c = mix( c, c * 0.36, rough * dhAt( 1.578 - p.y + p.x * 0.35 ) );
+    else if ( w < 0.46 ) c = mix( c, mix( vec3( 0.02, 0.02, 0.035 ), vec3( 0.75, 0.86, 0.95 ), dhAt( 0.0055 - abs( vDhL.y - 1.628 - abs( vDhL.z ) * 0.9 + 0.028 ) ) * front ), dhAt( 0.019 - abs( p.y - 1.627 ) ) * dhAt( vDhL.x - vDhHx - 0.0 ) * dhAt( 0.078 - abs( p.x - 0.0 ) + ( 1.0 - front ) * 0.02 ) );
+    else if ( w < 0.6 ) c = mix( c, mix( vec3( 0.55, 0.06, 0.06 ), vec3( 0.9, 0.86, 0.78 ), dhAt( 0.007 - length( fract( vec2( vDhL.z, vDhL.y ) * 26.0 ) / 26.0 - 0.019 ) ) ), dhAt( 1.594 - p.y - p.x * 0.12 ) );
     diffuseColor.rgb = c;
   } else if ( vDhWho > 2.5 && vDhWho < 3.5 ) {
-    /* trousers: a fold behind the knee and a turned hem */
-    diffuseColor.rgb *= 1.0 - 0.3 * dhAt( 0.006 - abs( vDhL.y - 0.45 - vDhL.x * 0.5 ) ) - 0.25 * dhAt( 0.13 - vDhL.y );
+    /* trousers: folds behind the knee and where they gather on the boot */
+    float fold = dhPen( vDhL.y - 0.46 - vDhL.x * 0.7, 0.006 );
+    fold = max( fold, dhPen( vDhL.y - 0.42 + vDhL.x * 0.5, 0.005 ) * step( vDhL.x, 0.02 ) );
+    fold = max( fold, dhPen( vDhL.y - 0.155 - 0.016 * sin( vDhL.x * 60.0 + vDhL.z * 40.0 ), 0.006 ) );
+    fold = max( fold, dhPen( vDhL.y - 0.79 + abs( vDhL.z ) * 0.8, 0.006 ) * step( 0.0, vDhL.x ) );
+    diffuseColor.rgb *= 1.0 - 0.85 * fold;
   } else if ( vDhWho > 3.5 ) {
     /* hair, or a cap: the light round the crown */
     diffuseColor.rgb += ( diffuseColor.rgb * 0.7 + 0.035 ) * dhAt( 0.008 - abs( vDhL.y - 1.692 - 0.012 * sin( vDhL.z * 60.0 ) ) );
+    diffuseColor.rgb *= 1.0 - 0.6 * dhPen( fract( vDhL.z * 21.0 + vDhL.x * 9.0 ) - 0.5, 0.07 ) * step( vDhL.y, 1.7 );
   }
+  /* the pen's hatching on whatever of them is in shade */
+  #ifdef DH_LIT
+    dhHatch = dhPen( fract( ( vDhL.y + vDhL.z * 0.8 + vDhL.x * 0.6 ) * 24.0 ) - 0.5, 0.13 ) * ( vDhWho > 1.5 && vDhWho < 2.5 ? 0.55 : 0.85 );
+  #endif
 `;
 
 /*
@@ -230,7 +274,9 @@ varying vec3 vDhL;
 flat varying float vDhWho;
 flat varying float vDhOwn;
 flat varying float vDhHx;
-float dhAt( float v ) { float w = max( fwidth( v ), 1e-4 ) * 0.7; return smoothstep( -w, w, v ); }`)
+float dhAt( float v ) { float w = max( fwidth( v ), 1e-4 ) * 0.7; return smoothstep( -w, w, v ); }
+/* a line, r either side of nought, gone where it would be under a pixel */
+float dhPen( float v, float r ) { float w = max( fwidth( v ), 1e-4 ); return ( 1.0 - smoothstep( r - w * 0.5, r + w * 0.7, abs( v ) ) ) * min( 1.0, r * 2.5 / w ); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>${LOOK}`);
   };
   mat.customProgramCacheKey = () => 'dhCrowd';

@@ -138,6 +138,7 @@ uniform vec3 uDhSunAir;
 uniform vec4 uDhAir;
 uniform float uDhRim;
 uniform float uDhGloss;
+uniform float uDhLine;
 ${near ? 'uniform highp sampler2DShadow uDhNear;\nuniform float uDhNearPx;' : ''}
 ${far ? 'uniform highp sampler2DShadow uDhFarMap;\nuniform float uDhFarPx;' : ''}
 /* the map's shadow in this pixel, and what the sun gives it */
@@ -227,6 +228,10 @@ const AFTER = `
     vec3 dhVd = normalize( vViewPosition );
     float dhFr = 1.0 - clamp( dot( normal, dhVd ), 0.0, 1.0 );
     outgoingLight *= 1.0 - 0.6 * dhShadeInk;
+    /* a line inside a round thing's own edge, for whoever is drawn by hand:
+     * an arm across a body gets its outline there, where no depth jumps */
+    float dhEdge = 1.0 - dhFr;
+    outgoingLight *= 1.0 - uDhLine * ( 1.0 - smoothstep( 0.17, 0.17 + max( 0.05, fwidth( dhEdge ) ), dhEdge ) );
     /* the rim: on what stands up, on the side the light is */
     float dhUp = 1.0 - smoothstep( 0.6, 0.9, dhNw.y );
     float dhSide = smoothstep( -0.35, 0.35, dot( dhNw, uDhSun ) );
@@ -322,7 +327,8 @@ export function gradeOf(post, sky) {
 /*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground }. Returns
- *   wear(root, rim, gloss)   light every toon material under root this way
+ *   wear(root, rim, gloss, line)   light every toon material under root this
+ *                              way, `line` how heavy its own outline is
  *   aim(position, camera)    where the near map looks this frame
  *   bake(root)               draw the far map, once, when all of root stands
  *   dispose()
@@ -413,7 +419,7 @@ export function lightOf(map, renderer, opts) {
 
   const done = new WeakSet();
   const own = [];
-  const lit = (m, rim, gloss) => {
+  const lit = (m, rim, gloss, line) => {
     const was = m.onBeforeCompile;
     const user = was && 'comicUser' in was ? was.comicUser : was;
     const wasKey = m.customProgramCacheKey;
@@ -422,7 +428,7 @@ export function lightOf(map, renderer, opts) {
     if (TINT_KEY.test(key)) {
       key = 'celTint';
     }
-    const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss } };
+    const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
         user.call(this, shader, r);
@@ -456,13 +462,13 @@ export function lightOf(map, renderer, opts) {
   return {
     sun,
     uniforms: u,
-    wear(root, rim = 0.5, gloss = 0) {
+    wear(root, rim = 0.5, gloss = 0, line = 0) {
       root.traverse((o) => {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m && m.isMeshToonMaterial && !m.transparent && !done.has(m)) {
             done.add(m);
             own.push(m);
-            lit(m, rim, gloss);
+            lit(m, rim, gloss, line);
           }
         }
       });

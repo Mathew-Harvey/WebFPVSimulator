@@ -101,6 +101,10 @@ export function drawHill(kit, ground, paint, ends, into) {
   const bins = new Bins();
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
   const trenchOf = (x, z, h) => {
+    /* a cut ends at the foot of the wall round the plot (./ground.js) */
+    if (ground.style.rim > 0 && x * x + z * z > 206 * 206) {
+      return null;
+    }
     for (const t of ground.trenches) {
       if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h < t.floor + 0.5 && h > t.floor - 0.6) {
         return t.water ? 'water' : 'road';

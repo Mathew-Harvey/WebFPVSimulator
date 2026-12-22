@@ -43,6 +43,7 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Smoke } from '../built/cars.js';
 import { hash01 } from './riders.js';
+import { wornOf } from './skin.js';
 import {
   FRONT_X, REAR_X, WHEEL_R, riderGeometry, wheelGeometry,
 } from './rider.js';
@@ -77,6 +78,7 @@ export function buildRiders(look, R, low = false) {
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
   });
   owned.materials.push(mat);
+  const unworn = wornOf(mat);
 
   /* One bike more than the movers: the pilot's own, for the ride mode
    * (src/game/ride.js), drawn only while somebody is on it. */
@@ -653,6 +655,7 @@ export function buildRiders(look, R, low = false) {
       for (const m of owned.materials) {
         m.dispose();
       }
+      unworn();
       dust.dispose();
       group.clear();
     },

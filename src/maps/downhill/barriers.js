@@ -322,6 +322,54 @@ function drawPrints(id, K = 1) {
       g.restore();
       return;
     }
+    /* a season on the hill: mud thrown up along the foot of it, scuffs
+     * through the print, creases pulled from the ties, all by the pen */
+    let seed = 131 + i * 71;
+    const R = (lo, hi) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return lo + (seed / 4294967296) * (hi - lo);
+    };
+    for (let k = 0; k < 15; k += 1) {
+      const x = R(-10, PW);
+      const w = R(18, 70);
+      const h = R(8, 40);
+      g.fillStyle = town ? `rgba(58,48,54,${R(0.2, 0.5)})` : `rgba(104,66,34,${R(0.35, 0.75)})`;
+      g.beginPath();
+      g.moveTo(x, PH);
+      for (let q = 0; q <= 8; q += 1) {
+        g.lineTo(x + (w * q) / 8, PH - h * Math.sin((Math.PI * q) / 8) * R(0.45, 1.1));
+      }
+      g.lineTo(x + w, PH);
+      g.fill();
+      for (let q = 0; q < 3; q += 1) {
+        g.beginPath();
+        g.arc(x + R(0, w), PH - h - R(2, 30), R(0.8, 3.2), 0, 7);
+        g.fill();
+      }
+    }
+    const spike = (x, y, l, t, w, fill) => {
+      const c = Math.cos(t);
+      const q = Math.sin(t);
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(x - q * w, y + c * w);
+      g.lineTo(x + c * l, y + q * l);
+      g.lineTo(x + q * w, y - c * w);
+      g.fill();
+    };
+    for (let k = 0; k < 9; k += 1) {
+      const x = R(10, PW - 10);
+      const y = R(16, PH - 16);
+      const t = R(-0.6, 0.6);
+      for (let q = 0; q < 3; q += 1) {
+        spike(x + R(-4, 4), y + q * 5, R(10, 46), t, R(0.7, 1.7), k % 3 ? 'rgba(244,236,220,.6)' : 'rgba(29,26,43,.75)');
+      }
+    }
+    for (let x = 16; x < PW; x += 96) {
+      for (const t of [R(0.5, 1), R(1.2, 1.9), R(2.1, 2.7)]) {
+        spike(x + Math.cos(t) * 7, 9 + Math.sin(t) * 7, R(14, 38), t, 1.5, 'rgba(29,26,43,.7)');
+      }
+    }
     /* the vinyl's own shade: a hem top and bottom and the eyelets */
     g.fillStyle = 'rgba(29,26,43,.16)';
     g.fillRect(0, 0, PW, 5);
@@ -343,9 +391,9 @@ function drawPrints(id, K = 1) {
 /* The vinyl                                                           */
 /* ------------------------------------------------------------------ */
 
-/* Returns { mesh, dispose() }. `cel` and `THREE` are handed in, so this
+/* Returns { mesh, dispose() }. `cel`, `worn` and `THREE` are handed in, so this
  * file still loads in Node without either. */
-export function drawBarriers(THREE, cel, I, id, low, sharp = 2) {
+export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2) {
   const runs = I.barriers;
   const pos = [];
   const nor = [];
@@ -507,6 +555,8 @@ export function drawBarriers(THREE, cel, I, id, low, sharp = 2) {
   if ( ! gl_FrontFacing ) diffuseColor.rgb = mix( vec3( 0.56, 0.54, 0.6 ), diffuseColor.rgb, 0.12 );`);
   };
   mat.customProgramCacheKey = () => 'dhVinyl';
+  /* folds down it, and the pen's hatching where it is in shade */
+  const unworn = low ? null : worn(mat, 'cloth', 0.55);
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'barriers';
   mesh.castShadow = !low;
@@ -518,6 +568,9 @@ export function drawBarriers(THREE, cel, I, id, low, sharp = 2) {
       g.dispose();
       tex.dispose();
       mat.dispose();
+      if (unworn) {
+        unworn();
+      }
       mesh.removeFromParent();
     },
   };

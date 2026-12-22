@@ -337,11 +337,12 @@ class Pen {
   /*
    * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
    * tile, each with a lit face, a face and a dark face cut by hard edges,
-   * black in the joints between them, wide in some and closed in others. The
+   * black in the joints between them, wide in some and closed in others (more
+   * of them closed as `shut` goes up). The
    * dark faces are hatched even in the sun.
    */
   blocks(cx, cy, o = {}) {
-    const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0 } = o;
+    const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
     const seed = Math.floor(this.r(1e6));
     const img = this.g.getImageData(0, 0, S, S);
     const d = img.data;
@@ -404,7 +405,7 @@ class Pen {
         const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
         const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
         d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step + (n2[q] - 0.5) * 22 - bedded * 26));
-        const w = line * Math.max(0, n1[q] * 2.6 - 0.62);
+        const w = line * Math.max(0, n1[q] * 2.6 - shut);
         let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
         if (w <= 0) {
           ink = 0;
@@ -788,7 +789,7 @@ const SURFACES = {
         p.crack(p.r(S), p.r(S), p.r(50, 130), 3, p.r(TAU));
       }
       p.ticks(30, 13, 3.4, 0.85);
-      p.hatch(20.5, 5, 1, 1, 0.25);
+      p.hatch(12.8, 2.8, 1, 1, 0.25);
     },
   },
   /* a boulder, or a cliff an arm's length off: broken blocks */
@@ -958,7 +959,41 @@ const SURFACES = {
         p.stroke([[x, y], [x + p.r(-5, 5), y + l * 0.5], [x + p.r(-9, 9), y + l]], p.r(3, 5), 0.85, 1.5);
       }
       p.ticks(10, 16, 4, 0.8);
-      p.hatch(28.4, 6.4, 1, 1, 0);
+      p.hatch(18.3, 3.8, 1, 1, 0);
+    },
+  },
+  /* what a rider wears and rides, by its own measure and not the world's:
+   * scratches, chips, creases (wornOf) */
+  gear: {
+    m: 0.62,
+    ink: 0.85,
+    draw: (p) => {
+      p.wash(24, 40, 130, 22);
+      p.brush(60, 120, 22, 24, 0.34, 0.5);
+      for (let i = 0; i < 26; i += 1) {
+        const x = p.r(S);
+        const y = p.r(S);
+        const l = p.r(30, 120);
+        const t = p.r(-0.7, 0.3);
+        /* a crease: a stroke that bends, light along the top of it */
+        const pts = [0, 0.33, 0.66, 1].map((u) => [x + Math.cos(t) * l * u, y + Math.sin(t) * l * u + Math.sin(u * 3.1) * l * 0.16]);
+        p.tone(196, 0.7);
+        const st = p.g.strokeStyle;
+        p.wrap(x - l, y - l, x + l, y + l, (g) => {
+          g.strokeStyle = st;
+          g.lineWidth = 4;
+          g.lineCap = 'round';
+          g.beginPath();
+          pts.forEach(([a, b], k) => (k ? g.lineTo(a, b - 5) : g.moveTo(a, b - 5)));
+          g.stroke();
+        });
+        p.stroke(pts, p.r(3, 6), 0.95, 0.8);
+      }
+      for (let i = 0; i < 12; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(6, 22), p.r(4, 12), p.r() < 0.6 ? 66 : 190, 0.6);
+      }
+      p.ticks(36, 20, 5, 0.95);
+      p.hatch(23.3, 6, 1, 1, 0.2);
     },
   },
   /* THE SAME ROCK SEEN FROM ACROSS THE VALLEY: this is what `far` reads.
@@ -967,7 +1002,7 @@ const SURFACES = {
     m: 58,
     ink: 0.95,
     draw: (p) => {
-      p.blocks(9, 4, { line: 0.075, amp: 28, step: 46, tilt: 0.3, warp: 0.3, lay: 9 });
+      p.blocks(8, 3, { line: 0.085, amp: 30, step: 46, tilt: 0.25, warp: 0.36, lay: 7, shut: 1.15 });
       for (let i = 0; i < 12; i += 1) {
         p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.4, 0.4));
       }
@@ -1118,6 +1153,45 @@ const fragBody = (wide) => `
     #endif
   }
 `;
+
+/*
+ * The marks for something that moves: laid out by its own shape, before it
+ * is posed, so they ride with it. `name` a surface, `amount` how much of it.
+ * One read a pixel. Returns a dispose to call once.
+ */
+export function wornOf(mat, name = 'gear', amount = 1) {
+  const ink = inkOf(2);
+  const q = ink.layer(name);
+  const was = mat.onBeforeCompile;
+  const user = was && 'comicUser' in was ? was.comicUser : was;
+  const wasKey = mat.customProgramCacheKey;
+  const key = wasKey && 'comicUserKey' in wasKey && wasKey.comicUserKey ? String(wasKey.comicUserKey.call(mat)) : '';
+  mat.onBeforeCompile = function dhWorn(shader, renderer) {
+    if (user) {
+      user.call(this, shader, renderer);
+    }
+    shader.uniforms.uDhInk = { value: ink.texture };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDhO;\nvarying vec3 vDhM;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDhO = position;\n  vDhM = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;\nuniform sampler2DArray uDhInk;\nvarying vec3 vDhO;\nvarying vec3 vDhM;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    vec3 a = abs( vDhM );
+    vec2 at = a.y > max( a.x, a.z ) ? vDhO.xz : ( a.x > a.z ? vDhO.zy : vDhO.xy );
+    vec3 k = texture( uDhInk, vec3( at * ${(1 / q.m).toFixed(4)}, ${q.at.toFixed(1)} ) ).rgb;
+    diffuseColor.rgb *= 1.0 + ${(amount * 0.62).toFixed(3)} * ( k.g - 0.5 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * ${INK} + 0.004, k.r * ${(q.ink * amount).toFixed(3)} );
+    #ifdef DH_LIT
+      dhHatch = k.b;
+    #endif
+  }`);
+  };
+  mat.customProgramCacheKey = () => `${key}|dhWorn:${name}:${amount}`;
+  mat.needsUpdate = true;
+  return ink.dispose;
+}
 
 /*
  * Give every toon batch under `root` its marks. The batches that carry

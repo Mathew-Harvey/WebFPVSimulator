@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { wornOf } from '../downhill/skin.js';
 import {
-  KITS, SHAPES, skiGeometry, surferGeometry,
+  KITS, ownEyes, SHAPES, skiGeometry, surferGeometry,
 } from './surfer.js';
 import {
   DOING, NAMES, startOf, takeAt, takeSteps,
@@ -61,6 +61,14 @@ export function buildSurfers(at, low = false) {
     const k = i % KITS.length;
     geos[k] = geos[k] || surferGeometry(KITS[k], low);
     return geos[k];
+  };
+  /* what the pilot sees of their own figure, made the first time they look
+   * out of its eyes */
+  const bare = KITS.map(() => null);
+  const bareOf = (i) => {
+    const k = i % KITS.length;
+    bare[k] = bare[k] || ownEyes(kitOf(k));
+    return bare[k];
   };
   const make = (kit, name) => {
     const mesh = new THREE.Mesh(kitOf(kit), mat);
@@ -658,6 +666,14 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
     alone(on) {
       alone = on;
     },
+    /* the lens is in the pilot's own head, or it is not */
+    inside(on) {
+      const f = all[SELF];
+      const g = on ? bareOf(f.kit) : kitOf(f.kit);
+      if (f.mesh.geometry !== g) {
+        f.mesh.geometry = g;
+      }
+    },
     /* the pilot's figure, in another of the kits */
     wear(i) {
       all[SELF].kit = i;
@@ -674,7 +690,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
       return { figures: all.length, triangles: Math.round(tris) };
     },
     dispose() {
-      for (const g of [...geos, skiGeo, rope.geometry]) {
+      for (const g of [...geos, ...bare, skiGeo, rope.geometry]) {
         if (g) {
           g.dispose();
         }

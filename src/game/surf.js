@@ -187,9 +187,11 @@ export class Surf {
     this.look = null;
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
+    this.eyes = false;
     this.fov = FOV;
     this.saidAt = new Map();
     this.give = 0;
+    this.eyes = false;
     this.filmers = new Map();
     this.friend = 0;
     this.sent = {
@@ -938,6 +940,7 @@ export class Surf {
     S.since = this.t - this.k * this.at.brk.period - D.take.go;
     S.z0 = S.z;
     this.useQuat = false;
+    this.eyes = false;
     /* out in front of them and off the wave, with the lip coming after */
     const cam = this.cam;
     if (!this.off) {
@@ -1279,6 +1282,7 @@ export class Surf {
     cam[4] = ty;
     cam[5] = tz;
     this.useQuat = true;
+    this.eyes = false;
     this.fov = FOV_FRIEND;
     this.quat.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(q);
     this.fm.lookAt(this.v3.set(x, y, z), this.fv.set(tx, ty, tz), UP);
@@ -1647,6 +1651,7 @@ export class Surf {
     const H = HANG[kind];
     const m = this.model;
     this.useQuat = false;
+    this.eyes = false;
     const big = 0.82 + B.size.h * 0.014;
     /* the nose has a little of the say in where it looks from */
     const w = kind === 'ride' ? clamp((1 - S.fz) * 0.5, 0, 0.75) : 0;
@@ -1708,7 +1713,7 @@ export class Surf {
     const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
     if (inside) {
       let out = 0;
-      while (out < 6 && B.depth(cam[0] + out - 0.6, cam[1], cam[2], this.t).wet) {
+      while (out < 6 && B.depth(cam[0] + out - 1.5, cam[1], cam[2], this.t).wet) {
         out += 0.2;
       }
       if (out < 6) {
@@ -1750,18 +1755,21 @@ export class Surf {
     L.n.lerp(this.v3, k).normalize();
     const tall = 1.8 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
-    cam[0] = S.x + S.nx * tall + S.fx * 0.3;
-    cam[1] = S.y + S.ny * tall + S.fy * 0.3;
-    cam[2] = S.z + S.nz * tall + S.fz * 0.3;
+    /* a hand's breadth behind the eyes, or the board they are on is under the
+     * bottom of the picture */
+    cam[0] = S.x + S.nx * tall + S.fx * -0.6;
+    cam[1] = S.y + S.ny * tall + S.fy * -0.6;
+    cam[2] = S.z + S.nz * tall + S.fz * -0.6;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
-    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? 0.3 : -1.9);
+    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? -2 : -2.6);
     cam[3] = this.v3.x;
     cam[4] = this.v3.y;
     cam[5] = this.v3.z;
     this.fm.lookAt(this.fv, this.v3, L.n);
     this.quat.setFromRotationMatrix(this.fm);
     this.useQuat = true;
+    this.eyes = true;
     this.fov = FOV_BOARD;
   }
 
@@ -1779,6 +1787,7 @@ export class Surf {
   }
 
   aim(camera) {
+    this.people.inside(this.eyes);
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
@@ -1914,6 +1923,7 @@ export class Surf {
     const B = this.at.brk;
     const cam = this.cam;
     this.useQuat = false;
+    this.eyes = false;
     this.fov = W.fov;
     if (e.set !== a.set) {
       e.set = a.set;

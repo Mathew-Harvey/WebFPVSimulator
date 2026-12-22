@@ -99,6 +99,7 @@
     "check:longflight": "node scripts/longflight-check.js",
     "check:audioclock": "node scripts/audio-clock-check.js",
     "check:steam": "node scripts/steam-check.js",
+    "check:steamfit": "node scripts/steamfit-check.js",
     "check:tune": "node scripts/tune-check.js",
     "check:world": "node scripts/world-check.js",
     "check:world-golden": "node scripts/world-golden.js",

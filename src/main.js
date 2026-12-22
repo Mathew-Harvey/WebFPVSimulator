@@ -135,6 +135,7 @@ import {
   writeShareImport,
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
+import { recordFlown } from './share/steamfit.js';
 import { recordMyLap, trackTimesKey } from './share/mytimes.js';
 import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
@@ -969,7 +970,19 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* Once per exit from a flight to the title, called by Ui.act after
    * onAction has run (fullscreen left, the run reset). */
-  ui.onFlightExit = () => offerSupport('exit');
+  let flownRecorded = 0;
+  ui.onFlightExit = () => {
+    /* Once, on leaving: what this visit has flown since last time and how,
+     * for the Steam line's choice of words. Nothing runs in a frame. */
+    try {
+      const flown = flightStats.flownSeconds();
+      recordFlown(flown - flownRecorded, flightStats.inputKind());
+      flownRecorded = flown;
+    } catch (e) {
+      /* The words stay generic. */
+    }
+    offerSupport('exit');
+  };
   /* Escape or pad Back on the title closes the prompt and nothing else. */
   ui.closeSupportPrompt = () => {
     if (!supportPrompt) {

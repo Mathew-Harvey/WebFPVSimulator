@@ -37,6 +37,7 @@
 import { counting, eventsUrl } from './stats.js';
 import { COFFEE_TIER_URL, PATREON_MARK, PAYPAL_BLUE, PAYPAL_MARK, PAYPAL_NOTE, markSvg, openPaypal, wishlistAnchor } from './patreon.js';
 import { batteryIcon, supportArt } from '../ui/gatepages.js';
+import { PAD_HEAD, PAD_WORDS, PHONE_HEAD, PHONE_WORDS, steamFit } from './steamfit.js';
 
 const SUPPORT_PROMPT_KEY = 'webfpv.support.prompt.v1';
 const SUPPORT_DISABLED_KEY = 'webfpv.support.disabled.v1';
@@ -196,7 +197,10 @@ export function showSupportPrompt(trigger, { onSettings = null } = {}) {
   art.append(shout);
 
   /* The sticker first: whether it exists decides which panel this is. */
-  const wishBtn = wishlistAnchor('prompt', 'support-prompt-steam');
+  /* A pad or radio pilot who has flown a while, and a pilot on a phone,
+   * get words that fit them (steamfit.js); everyone else, the generic ones. */
+  const fit = steamFit();
+  const wishBtn = wishlistAnchor('prompt', 'support-prompt-steam', null, fit || '');
 
   const message = document.createElement('p');
   message.className = 'support-prompt-message';
@@ -204,8 +208,9 @@ export function showSupportPrompt(trigger, { onSettings = null } = {}) {
   if (wishBtn) {
     const head = document.createElement('strong');
     head.className = 'support-prompt-head';
-    head.textContent = STEAM_PROMPT_HEAD;
-    message.append(head, document.createTextNode(` ${STEAM_PROMPT_WORDS}`));
+    head.textContent = fit === 'pad' ? PAD_HEAD : fit === 'phone' ? PHONE_HEAD : STEAM_PROMPT_HEAD;
+    const words = fit === 'pad' ? PAD_WORDS : fit === 'phone' ? PHONE_WORDS : STEAM_PROMPT_WORDS;
+    message.append(head, document.createTextNode(` ${words}`));
     second = document.createElement('p');
     second.className = 'support-prompt-second';
     second.textContent = SUPPORT_SECOND_WORDS;

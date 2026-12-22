@@ -79278,3 +79278,15 @@ Fix: `clubLapRefusal` in src/share/clubs.js decides from the setup (Arcade, a tu
 Check: `npm run clublap:selftest` (new), fails on the base (5) and passes. `lint:preload`, `lint:boot` 10 of 10, `check:mapboard` pass. Not flown.
 
 Latency: none in the flight loop. One setup read (four comparisons) on a lap's frame; the post was already in an idle turn.
+
+## 2026-12-22: Steam line that suits the pilot (pad after long sessions, phones)
+
+The owner's ask (via the project thread, 2026-12-22): show the Steam card to gamepad and radio pilots after long sessions, and give phones wording that makes sense there. Built, menus only:
+
+- `src/share/steamfit.js`: twenty minutes flown in all on this browser plus a last input of gamepad gives 'pad'; a last input of touch gives 'phone'; everything else, and any storage trouble, stays generic.
+- The after-flight panel's Steam head and words change for 'pad' and 'phone'. The store link carries `utm_content=pad|phone`, so Steam's own report separates them. The board's `steam_click` place stays `sim-prompt`; no board change, nothing new sent.
+- On a phone-like device (coarse pointer, no hover) the title sticker says "Steam, for your PC". A browser in one of the nine Steam languages still gets its native word.
+- Flown time is the flight stats' own counter (one extra add in a line that already ran), read once when a flight is left for the title. Nothing new in a frame.
+- Check: `npm run check:steamfit` (rule in Node, real panel per kind, tag and beacon, 400x260 fit, phone sticker, Steam edition shows nothing). Also run green: `check:steam`, `check:longflight`.
+- What went wrong: the first run of the new check failed once on a cold start, then passed on five reruns; the cause was not found. The check's own first draft also counted the prompt-shown beacon as a click, which was the check's fault, fixed.
+- Not run: `npm run verify` (no physics, plant, ABI or build change). Nobody has flown it. A pad pilot at under twenty minutes sees the old panel.

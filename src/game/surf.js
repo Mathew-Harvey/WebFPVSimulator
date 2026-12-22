@@ -78,16 +78,17 @@ const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
 const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 /* What to do about each way of falling off, said once it has happened. */
+/* {go} and {back} are said as whatever is in the pilot's hands. */
 const NEXT_TIME = {
   lip: 'Turn down before it lands, or get in deeper and let it go over you.',
   falls: 'You went up with the lip. Turn sooner under it.',
-  shut: 'Go faster inside: weight forward, and aim for the light.',
+  shut: 'Go faster inside: hold {go} and aim for the light.',
   foam: 'The white water caught you. Stay ahead of it.',
   hard: 'Too high to land. Come down on the steep part of the face.',
   side: 'Straighten the board before it touches.',
   curtain: 'Stay behind the curtain until it opens in front of you.',
   grab: 'Let go of the board before you land.',
-  over: 'Start the flip as soon as you leave the lip, and stop leaning back once you are round.',
+  over: 'Start the flip as soon as you leave the lip, and let {back} go once you are round.',
 };
 
 const PREF_KEY = 'webfpv.surf.v1';
@@ -542,7 +543,7 @@ export class Surf {
     }
     const early = !fell && m.z < 60;
     if (fell || early) {
-      this.note = fell ? NEXT_TIME[m.why] || '' : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
+      this.note = fell ? (NEXT_TIME[m.why] || '').replace(/\{(\w+)\}/g, (a, k) => this.hand(k)) : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
       this.noteMs = 3600;
     }
     this.won('on', {
@@ -894,6 +895,7 @@ export class Surf {
   demo() {
     this.state = 'page';
     this.ridden = null;
+    this.peeling = false;
     this.people.self.on = false;
     this.people.alone(false);
     this.people.filmCut();
@@ -922,11 +924,37 @@ export class Surf {
     this.off = null;
   }
 
+  /* The wave itself going over, until there is somebody to be seen on it. */
+  peel(dt) {
+    const B = this.at.brk;
+    const cam = this.cam;
+    const from = this.k * B.period;
+    let z = B.peelZ(this.k, this.t);
+    if (!this.peeling || z > 90) {
+      this.peeling = true;
+      this.t = from + B.lineAt(this.k, -90)[0];
+      z = -90;
+    }
+    this.t += dt;
+    const x = B.crestX(this.k, this.t) - B.bow(z + 20);
+    this.useQuat = false;
+    this.eyes = false;
+    cam[0] = x + 30 + B.size.h * 1.6;
+    cam[1] = 3.5 + B.size.h * 0.2;
+    cam[2] = z + 52;
+    this.give = 0;
+    this.dry(cam, this.people.self, false);
+    cam[3] = x;
+    cam[4] = B.size.h * 0.5;
+    cam[5] = z + 6;
+    this.fov = 48;
+  }
+
   playDemo(dt) {
     if (!this.ridden || this.t + dt > this.ridden.end) {
       this.nextDemo();
       if (!this.ridden) {
-        this.t += dt;
+        this.peel(dt);
         return;
       }
     }

@@ -12470,6 +12470,17 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideGame = null;
   let rideView = null;
   let rideLoading = false;
+  /*
+   * THE LISTS ON THE RESULTS of every game on the ground: the board's times
+   * and marks (src/share/rides.js), handed over by the game's own page. Null
+   * in the Steam game, which goes to the board only where its player said
+   * so and has Steam's own lists for this.
+   */
+  const gameBoard = STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
+    ...panel,
+    auto: Boolean(ui.settings.autoPost),
+    ask: () => ui.askName({ title: 'Your name', detail: 'A place on the public board needs a name. It stays in this browser.' }),
+  })).catch((e) => console.warn('ride: the board did not load', e));
   function rideStop() {
     if (!rideGame) {
       return;
@@ -12506,13 +12517,7 @@ export async function boot({ loading, bootStart, mapId }) {
         room: () => Boolean(together && together.room && together.room()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
-        /* the board's times, on the results: not in the Steam game, which
-         * goes online only where its player said so */
-        board: STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
-          ...panel,
-          auto: Boolean(ui.settings.autoPost),
-          ask: () => ui.askName({ title: 'Your name', detail: 'A time on the public board needs a name. It stays in this browser.' }),
-        })).catch((e) => console.warn('ride: the board did not load', e)),
+        board: gameBoard,
       });
       ui.riding = true;
       document.body.classList.add('is-riding');

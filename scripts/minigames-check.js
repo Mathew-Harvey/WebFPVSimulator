@@ -1617,7 +1617,9 @@ async function sceneGtSound() {
   const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
   const { ev } = asks(page);
   try {
-    const cars = JSON.parse(await ev("const m = await import('/src/car/specs-gt3.js'); const { LOUD } = await import('/src/game/gt/gt.js'); return JSON.stringify(m.GT3_ORDER.map((id) => ({ id, level: LOUD, voice: m.GT3_VOICE[m.GT3_CARS[id].engine], redline: m.GT3_CARS[id].redline, cyl: { v8: 8, v10: 10, flat6: 6, i6t: 6 }[m.GT3_CARS[id].engine] })));"));
+    /* heard at the level the voices were fitted at. How loud the game plays
+     * them beside a quad is scripts/loud-check.js's, which reads the speakers */
+    const cars = JSON.parse(await ev("const m = await import('/src/car/specs-gt3.js'); return JSON.stringify(m.GT3_ORDER.map((id) => ({ id, level: 0.6, voice: m.GT3_VOICE[m.GT3_CARS[id].engine], redline: m.GT3_CARS[id].redline, cyl: { v8: 8, v10: 10, flat6: 6, i6t: 6 }[m.GT3_CARS[id].engine] })));"));
     for (const car of cars) {
       const on = [];
       for (const at of [0.62, 0.8, 0.97]) {

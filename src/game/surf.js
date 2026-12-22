@@ -25,7 +25,8 @@
  * THE STICKS, as the quad's on any radio or pad:
  *   roll           the rail: right is up the face, left is down it
  *   pitch forward  weight on the front foot, faster     back  stall
- *   throttle       up is a crouch, let down it is a spring
+ *   throttle       up is a crouch, let down it is a spring, and in the air up
+ *                  again is a hand on the board
  * and on a keyboard A and D, W, S and Space.
  *
  * This file is part of WebFPVSimulator.
@@ -51,6 +52,7 @@ import {
 import {
   COUNT, WAVES, WaveCard, heatOf, shoutOf,
 } from './surfjudge.js';
+import { GOALS, SurfGoals } from './surfgoals.js';
 import { SurfSound } from './surfsound.js';
 import { DOING, NAMES } from '../maps/surf/takes.js';
 import { toWire } from '../maps/surf/wire.js';
@@ -69,6 +71,7 @@ const NEXT_TIME = {
   hard: 'Too high to land. Come down on the steep part of the face.',
   side: 'Straighten the board before it touches.',
   curtain: 'Stay behind the curtain until it opens in front of you.',
+  grab: 'Let go of the board before you land.',
 };
 
 const PREF_KEY = 'webfpv.surf.v1';
@@ -155,6 +158,9 @@ export class Surf {
     this.mode = this.prefs.mode === 'manual' ? 'manual' : 'assist';
     this.camMode = this.prefs.cam === 'board' ? 'board' : 'chase';
     this.bests = readJson(BEST_KEY);
+    this.goals = new SurfGoals();
+    this.still = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.shake = 0;
     /* everybody in a room is on the one sea, and it is the middle one */
     this.shared = at.clock.share || null;
     at.setSize(this.shared ? 'heavy' : this.prefs.size);
@@ -218,7 +224,12 @@ export class Surf {
     const time = el('div', 'ride-time', '0.0');
     const best = el('div', 'ride-best', '');
     const split = el('div', 'ride-split', '');
-    top.append(best, time, split);
+    /* flow: fills with each move and runs out between them */
+    const flow = el('div', 'surf-flow');
+    const fill = el('i');
+    const times = el('b', '', '');
+    flow.append(fill, el('span', '', 'Flow'), times);
+    top.append(best, time, flow, split);
     const gauge = el('div', 'ride-gauge');
     const speed = el('b', '', '0');
     const unit = el('span', '', 'km/h');
@@ -241,7 +252,7 @@ export class Surf {
     const credit = el('div', 'ride-credit', '');
     box.append(top, gauge, meter, heat, flash, note, credit, tip, wipe, panel);
     const H = {
-      box, credit, time, best, split, speed, style, dot, meter, flash, note, tip, heat, wipe, panel, last: {},
+      box, flow, fill, times, credit, time, best, split, speed, style, dot, meter, flash, note, tip, heat, wipe, panel, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -315,6 +326,10 @@ export class Surf {
       }
       return '';
     }
+    const P = this.hasTouch ? 'Pop' : (this.keyHands ? 'Space' : 'throttle up');
+    if (this.state === 'ride' && m.state === 'air' && this.prefs.heats < 5) {
+      return m.gripped ? 'Let go before you land.' : (m.airMs > 250 && m.vy > -3 ? `Hold ${P} to grab the board.` : '');
+    }
     if (this.state !== 'ride' || this.prefs.heats >= 3 || this.mode !== 'assist' || m.state !== 'ride') {
       return '';
     }
@@ -337,7 +352,7 @@ export class Surf {
       return 'Right, back up to the lip.';
     }
     if (m.high > 0.62) {
-      return 'Left, to throw it off the top.';
+      return this.wave > 0 && m.ph < -0.6 ? `Left, to throw it off the top. Or hold ${P} as you climb and let go at the lip to fly.` : 'Left, to throw it off the top.';
     }
     return '';
   }
@@ -356,6 +371,9 @@ export class Surf {
     this.wave = 0;
     this.marks = [];
     this.notes = [];
+    this.falls = 0;
+    this.got = [];
+    this.fresh = [];
     this.take = [];
     this.edit = null;
     this.result = null;
@@ -407,6 +425,8 @@ export class Surf {
     this.model.reset(this.k, this.startAt);
     this.model.mode = this.mode;
     this.card.reset();
+    this.filled = false;
+    this.shake = 0;
     this.state = this.t < this.startAt - 0.01 ? 'sit' : 'tow';
     this.acc = 0;
     this.off = null;
@@ -428,6 +448,7 @@ export class Surf {
     const m = this.model;
     const v = this.card.mark();
     this.marks.push(v);
+    this.falls = (this.falls || 0) + (m.state === 'down' ? 1 : 0);
     const best = this.card.best();
     this.notes.push(best ? best.name : 'Nothing yet');
     this.state = 'over';
@@ -445,7 +466,18 @@ export class Surf {
       this.note = fell ? NEXT_TIME[m.why] || '' : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
       this.noteMs = 3600;
     }
+    this.won('on', {
+      list: this.card.list, mark: v, tube: this.card.tube, fell, made: m.made, full: this.filled, size: this.at.brk.size.id, mode: this.mode,
+    });
     this.showHeat();
+  }
+
+  /* Goals done by that, kept for the panel and said under the marks. */
+  won(kind, what) {
+    const got = this.goals.tell(kind, what);
+    this.got.push(...got);
+    this.fresh = got;
+    return got;
   }
 
   /* The heat as it stands, after each wave. */
@@ -483,7 +515,12 @@ export class Surf {
     big.append(el('b', '', mark(v)), el('span', '', this.fell ? 'WIPEOUT' : shoutOf(v)));
     const rows = el('div', 'surf-rows');
     this.table(rows);
-    H.heat.append(big, rows);
+    const right = el('div');
+    right.append(rows);
+    for (const g of this.fresh.slice(0, 2)) {
+      right.append(el('div', 'surf-goal is-done', g.says));
+    }
+    H.heat.append(big, right);
     H.heat.hidden = false;
   }
 
@@ -502,6 +539,9 @@ export class Surf {
     this.result = {
       total: h.total, counted: h.counted, was, pb, place, mode: this.mode, best: this.bests[key] || 0, sizeId: this.at.brk.size.id, size: this.at.brk.size.name, top: this.top || 0, tube: this.tubeS || 0,
     };
+    this.won('heat', {
+      total: h.total, place, alone: !this.shared, falls: this.falls, size: this.at.brk.size.id, mode: this.mode,
+    });
     this.top = 0;
     this.tubeS = 0;
     this.state = 'done';
@@ -543,6 +583,17 @@ export class Surf {
     cell('In the barrel', `${r.tube.toFixed(1)} s`);
     cell('Best move', this.notes[r.counted[0]] || '');
     P.append(row);
+    /* what this heat did, then what there is to do next */
+    const goals = el('div', 'surf-goals');
+    goals.append(el('b', '', `Goals, ${this.goals.done.size} of ${GOALS.length}`));
+    const did = this.got.slice(-2);
+    for (const g of did) {
+      goals.append(el('div', 'surf-goal is-done', g.says));
+    }
+    for (const g of this.goals.up().slice(0, 3 - Math.min(1, did.length))) {
+      goals.append(el('div', 'surf-goal', g.says));
+    }
+    P.append(goals);
     const acts = el('div', 'ride-p-acts');
     const act = (text, fn, first) => {
       const b = el('button', first ? 'is-first' : '', text);
@@ -933,6 +984,10 @@ export class Surf {
       }
       if (this.state === 'ride') {
         this.top = Math.max(this.top || 0, m.speed);
+        const c = this.card;
+        if (m.tube > 0 || m.state === 'air') {
+          c.hold(m.ride);
+        }
         if (m.tube > 0) {
           this.tubeS = (this.tubeS || 0) + SURF_STEP;
         }
@@ -982,6 +1037,8 @@ export class Surf {
     }
     S.state = DOING[m.state];
     S.tube = m.tube > 0;
+    S.grab = m.state === 'air' && m.gripped ? 1 : 0;
+    S.claim = m.state === 'out' && this.card.score > 5.5;
     S.since = this.goAt ? this.t - this.goAt : -1;
     S.z0 = this.goZ;
     if (this.camMode === 'board' && !this.edit) {
@@ -997,7 +1054,7 @@ export class Surf {
     this.lastTake = at;
     const m = this.model;
     T.push({
-      t: at, w: this.wave, k: m.k, x: m.x - this.at.brk.crestX(m.k, at), y: m.y, z: m.z, fx: m.fx, fy: m.fy, fz: m.fz, nx: m.nx, ny: m.ny, nz: m.nz, vx: m.vx, vy: m.vy, vz: m.vz, crouch: m.crouch, lean: m.lean, yaw: m.yaw || 0, rel: m.rel, u: m.u, ph: m.ph, h: m.h, state: DOING[m.state], tube: m.tube > 0, since: this.goAt ? at - this.goAt : -1, z0: this.goZ, f: this.filmers.size ? this.shotOf(m) : null,
+      t: at, w: this.wave, k: m.k, x: m.x - this.at.brk.crestX(m.k, at), y: m.y, z: m.z, fx: m.fx, fy: m.fy, fz: m.fz, nx: m.nx, ny: m.ny, nz: m.nz, vx: m.vx, vy: m.vy, vz: m.vz, crouch: m.crouch, lean: m.lean, yaw: m.yaw || 0, rel: m.rel, u: m.u, ph: m.ph, h: m.h, state: DOING[m.state], tube: m.tube > 0, grab: m.state === 'air' && m.gripped ? 1 : 0, claim: m.state === 'out' && this.card.score > 5.5, since: this.goAt ? at - this.goAt : -1, z0: this.goZ, f: this.filmers.size ? this.shotOf(m) : null,
     });
   }
 
@@ -1018,8 +1075,10 @@ export class Surf {
     } else if (what === 'wipe') {
       this.say(`${WHY[m.why]}!`, 1900);
       this.rumble(1, 0.9, 520);
+      this.shake = 1;
     } else if (what === 'land') {
       this.rumble(clamp(m.hit / 12, 0.2, 1), 0.4, 160);
+      this.shake = Math.max(this.shake, clamp(m.hit / 16, 0, 0.8));
     } else if (what === 'carve') {
       this.rumble(0.25, 0.4, 110);
     }
@@ -1039,6 +1098,14 @@ export class Surf {
       if (!top || row.plus > top.plus) {
         top = row;
       }
+    }
+    if (!this.filled && this.card.full >= 1) {
+      this.filled = true;
+      this.say('In the flow!', 1100, 'Every move is worth more');
+      if (this.sound) {
+        this.sound.cheer(true);
+      }
+      return;
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
       this.say(top.kind === 'tube' ? `${top.name}! ${top.secs.toFixed(1)} s` : `${top.name}!`, 950, `+${plus.toFixed(1)}`);
@@ -1156,6 +1223,21 @@ export class Surf {
     const fast = clamp((m.rel - 10) / 14, 0, 1);
     const want = FOV + FOV_FAST * fast + (kind === 'tube' ? 9 : 0);
     this.fov += (want - this.fov) * (1 - Math.exp(-dt * 4));
+    this.jolt(dt, cam, S.tube ? clamp((m.ph - 1) / 1.2, 0, 1) * 0.35 : 0);
+  }
+
+  /* A landing, a wipeout and a barrel closing are felt in the lens: where it
+   * looks is knocked a hand's breadth about, and never when it is seen. */
+  jolt(dt, cam, always) {
+    this.shake *= Math.exp(-dt * 4.5);
+    const a = Math.max(this.shake, always);
+    if (this.still || a < 0.02) {
+      return;
+    }
+    const t = this.t * 31;
+    cam[3] += Math.sin(t * 1.3) * 0.16 * a;
+    cam[4] += (Math.sin(t) + Math.sin(t * 2.17)) * 0.13 * a;
+    cam[5] += Math.sin(t * 0.83 + 1) * 0.12 * a;
   }
 
   /* Never under the water, or in it: up out of the face, or in a barrel in
@@ -1338,6 +1420,8 @@ export class Surf {
     }
     S.state = a.state;
     S.tube = a.tube;
+    S.grab = a.grab;
+    S.claim = a.claim;
     S.since = a.since;
     S.z0 = a.z0;
     Object.assign(e.q, {
@@ -1504,11 +1588,18 @@ export class Surf {
       return;
     }
     put('best', H.best, `Wave ${Math.min(WAVES, this.wave + 1)} of ${WAVES}, ${SET[((m.k % SET.length) + SET.length) % SET.length].name}`);
-    put('time', H.time, mark(this.state === 'over' ? this.marks[this.marks.length - 1] : this.card.with(m.tube > 0.45 ? m.tubeWorth() : 0)));
+    put('time', H.time, mark(this.state === 'over' ? this.marks[this.marks.length - 1] : this.card.with(m.tube > 0.45 ? m.tubeWorth() : 0, m.ride)));
     const h = heatOf(this.marks);
     put('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
     put('speed', H.speed, String(Math.round(m.speed * 3.6)));
     put('style', H.style, m.tube > 0 ? `Barrel ${m.tube.toFixed(1)}` : '');
+    const fl = Math.round(this.card.flow(m.ride) * 40) / 40;
+    if (L.fl !== fl) {
+      L.fl = fl;
+      H.fill.style.transform = `scaleX(${fl})`;
+      put('times', H.times, fl > 0 ? `x${this.card.times(m.ride).toFixed(1)}` : '');
+    }
+    flag('full', H.flow, 'is-full', fl > 0.95);
     /* the meter: five phases of shoulder, then the lip is on them */
     const u = Math.round(clamp((m.ph + 4.2) / 5.6, 0, 1) * 100);
     if (L.u !== u) {

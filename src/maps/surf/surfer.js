@@ -5,7 +5,8 @@
  * THE BOARD is the figure's ground: nose +x, up +y, the right rail +z, the
  * deck at nought. The surfer stands left foot forward, so on this wave they
  * face it, and everything they do is one of six shapes over the standing one:
- * low, over onto a rail, wound round, up in the air, on the rope and gone.
+ * low, over onto a rail, wound round, up in the air, on the rope, gone, and
+ * with a hand on the board.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -107,7 +108,7 @@ function boardOf(kit, low) {
 }
 
 /*
- * The figure in one pose { low, rail, wind, up, rope, gone }, each 0 to 1
+ * The figure in one pose { low, rail, wind, up, rope, gone, grab }, each 0 to 1
  * and rail and wind either way.
  */
 function build(kit, pose, low) {
@@ -121,7 +122,7 @@ function build(kit, pose, low) {
     P.add(g, [x, -0.07 - s / 2, z], [0, 0, 0.35]);
   }
   const {
-    low: lo, rail: ra, wind: wi, up, rope, gone,
+    low: lo, rail: ra, wind: wi, up, rope, gone, grab,
   } = pose;
   /* the feet, in their straps, across the board */
   const foot = [[0.33, 0.035, 0.0], [-0.42, 0.03, 0.0]];
@@ -135,10 +136,10 @@ function build(kit, pose, low) {
   }
   /* hips over the back foot, chest over the front, everything leaning into
    * the turn, wound round it, sat back on the rope, or flung out */
-  const hipY = 0.72 - 0.3 * lo + 0.1 * up - 0.06 * rope - 0.05 * Math.abs(ra) - 0.1 * gone;
-  const hip = [-0.12 - 0.05 * lo - 0.22 * rope - 0.05 * up, hipY + lift, -0.1 + 0.24 * ra - 0.06 * lo + 0.05 * gone];
+  const hipY = 0.72 - 0.3 * lo + 0.1 * up - 0.06 * rope - 0.05 * Math.abs(ra) - 0.1 * gone - 0.28 * grab;
+  const hip = [-0.12 - 0.05 * lo - 0.22 * rope - 0.05 * up, hipY + lift, -0.1 + 0.24 * ra - 0.06 * lo + 0.05 * gone - 0.08 * grab];
   const bend = 0.32 + 0.24 * lo - 0.2 * rope + 0.1 * up;
-  const chest = [hip[0] + 0.1 + 0.1 * lo + 0.03 * wi - 0.04 * rope, hip[1] + 0.47 - 0.13 * lo - 0.07 * Math.abs(ra), hip[2] + 0.1 + bend * 0.18 + 0.3 * ra + 0.05 * gone];
+  const chest = [hip[0] + 0.1 + 0.1 * lo + 0.03 * wi - 0.04 * rope, hip[1] + 0.47 - 0.13 * lo - 0.07 * Math.abs(ra) - 0.12 * grab, hip[2] + 0.1 + bend * 0.18 + 0.3 * ra + 0.05 * gone + 0.1 * grab];
   /* the chest faces the right rail, +z, and turns to the nose as it winds */
   const turn = 0.55 + 0.75 * wi + 0.7 * rope;
   const fx = Math.sin(turn);
@@ -177,6 +178,8 @@ function build(kit, pose, low) {
     const flung = i === 0 ? [chest[0] + 0.34, chest[1] + 0.42, chest[2] - 0.12] : [chest[0] - 0.36, chest[1] + 0.44, chest[2] + 0.06];
     hand = mix(hand, flung, Math.max(up * 0.8, gone));
     hand = mix(hand, [chest[0] + 0.46, chest[1] - 0.12, chest[2] + 0.02 - s * 0.09], rope);
+    /* the back hand to the rail between the feet, the front one to the sky */
+    hand = mix(hand, i === 0 ? [chest[0] + 0.3, chest[1] + 0.5, chest[2] - 0.2] : [0.0, 0.05, 0.27], grab);
     const wrist = mix(sh, hand, 0.93);
     const el = joint(sh, wrist, UPPER, FORE, [0.05 * s, -0.75, -0.4 * free]);
     tube(kit.suit, [add(sh, across.map((v) => v * -0.07 * s)), sh, mix(sh, el, 0.55), el], [0.088, 0.084, 0.066, 0.058], { along: 9 });
@@ -217,10 +220,10 @@ function build(kit, pose, low) {
 }
 
 const STAND = {
-  low: 0, rail: 0, wind: 0, up: 0, rope: 0, gone: 0,
+  low: 0, rail: 0, wind: 0, up: 0, rope: 0, gone: 0, grab: 0,
 };
 /* The shapes, in the order morphTargetInfluences has them. */
-export const SHAPES = ['low', 'rail', 'wind', 'up', 'rope', 'gone'];
+export const SHAPES = ['low', 'rail', 'wind', 'up', 'rope', 'gone', 'grab'];
 
 export function surferGeometry(kit, low) {
   const g = build(kit, STAND, low);

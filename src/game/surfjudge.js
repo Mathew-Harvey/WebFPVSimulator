@@ -7,6 +7,11 @@
  * bent over so that a ten is a wave nobody forgets and not a long one. A
  * barrel is only scored if the surfer came out of it.
  *
+ * FLOW is one move into the next. Each fills it by what it was worth and it
+ * runs out while nothing is done, so a wave surfed is worth more than the same
+ * moves with a rest between. It keeps in a barrel and in the air, where waiting
+ * is the move.
+ *
  * A heat is three waves and the best two count, out of twenty.
  *
  * This file is part of WebFPVSimulator.
@@ -28,7 +33,13 @@
 export const WAVES = 3;
 export const COUNT = 2;
 const REPEAT = 0.74;
-const BEND = 7.6;
+/* and the same sort of thing by another name, a little */
+const SORT = 0.88;
+const BEND = 7.8;
+/* Flow: the most it adds, how long it keeps, and how long it takes to go, s. */
+const FLOW_MOST = 0.6;
+const FLOW_KEEP = 2.2;
+const FLOW_GONE = 4.5;
 
 /* What a panel shouts, by score. */
 export const SHOUTS = [
@@ -51,28 +62,54 @@ export class WaveCard {
     this.score = 0;
     this.tube = 0;
     this.top = 0;
+    this.full = 0;
+    this.fullAt = 0;
+  }
+
+  /* How much of it there is at `at`, seconds into the wave, 0 to 1. */
+  flow(at) {
+    return Math.max(0, this.full - Math.max(0, at - this.fullAt - FLOW_KEEP) / FLOW_GONE);
+  }
+
+  /* What the next move is worth for it. */
+  times(at) {
+    return 1 + FLOW_MOST * this.flow(at);
+  }
+
+  /* Kept as it is: in a barrel, or in the air. */
+  hold(at) {
+    this.full = this.flow(at);
+    this.fullAt = at;
   }
 
   /* One more thing done: what it added, in points of the ten. */
   add(t) {
     const n = this.names[t.name] || 0;
     this.names[t.name] = n + 1;
-    const fresh = this.kinds[t.kind] ? 1 : 1.12;
-    this.kinds[t.kind] = (this.kinds[t.kind] || 0) + 1;
-    this.sum += t.pts * REPEAT ** n * fresh;
+    const like = this.kinds[t.kind] || 0;
+    const fresh = like ? SORT ** Math.min(6, like) : 1.12;
+    this.kinds[t.kind] = like + 1;
+    const at = t.at || 0;
+    const times = t.at === undefined ? 1 : this.times(at);
+    this.sum += t.pts * REPEAT ** n * fresh * times;
+    if (t.at !== undefined && t.pts > 0.12) {
+      this.full = Math.min(1, this.flow(at) + (0.12 + 0.2 * Math.min(1.4, t.pts)) * (n ? 0.6 : 1));
+      this.fullAt = at;
+    }
     this.tube += t.secs || 0;
     const was = this.score;
     this.score = 10 * (1 - Math.exp(-this.sum / BEND));
     const row = {
-      name: t.name, kind: t.kind, secs: t.secs || 0, plus: this.score - was,
+      name: t.name, kind: t.kind, secs: t.secs || 0, plus: this.score - was, times, spins: t.spins || 0, held: t.held || 0, grab: t.grab || '',
     };
     this.list.push(row);
     return row;
   }
 
   /* The score with `pts` more on it, for one still being earned. */
-  with(pts) {
-    return pts > 0 ? 10 * (1 - Math.exp(-(this.sum + pts) / BEND)) : this.score;
+  with(pts, at) {
+    const times = at === undefined ? 1 : this.times(at);
+    return pts > 0 ? 10 * (1 - Math.exp(-(this.sum + pts * times) / BEND)) : this.score;
   }
 
   /* The thing that made it, for the line under the score. */

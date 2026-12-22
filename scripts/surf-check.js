@@ -37,6 +37,7 @@ import {
 } from '../src/game/surfmodel.js';
 import { SurfBot } from '../src/game/surfbot.js';
 import { WaveCard, heatOf } from '../src/game/surfjudge.js';
+import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 
 let failed = 0;
 let passed = 0;
@@ -101,19 +102,22 @@ function surf(brk, mode, k, think, trail = null) {
   let t = k * brk.period + TOW_FROM * brk.fall + brk.lineAt(k, -185)[0];
   m.reset(k, t);
   let tube = 0;
+  let flow = 0;
   let bad = 0;
   for (let i = 0; i < 240 * 70 && m.state !== 'down' && m.state !== 'out'; i += 1) {
     const s = m.state === 'tow' ? (m.ph > -1.9 ? LET_GO : ROPE) : think(m, t);
     m.step(SURF_STEP, s, t);
     t += SURF_STEP;
     if (m.tube > 0) tube += SURF_STEP;
+    if (m.tube > 0 || m.state === 'air') card.hold(m.ride);
+    flow = Math.max(flow, card.flow(m.ride));
     for (const q of m.tricks) card.add(q);
     m.tricks.length = 0;
     if (!Number.isFinite(m.x + m.y + m.z + m.speed)) bad += 1;
     if (trail && i % 24 === 0) trail.push(m.x, m.y, m.z);
   }
   return {
-    made: m.state === 'out', why: m.why, mark: card.mark(), tube, ride: m.ride, bad,
+    made: m.state === 'out', why: m.why, mark: card.mark(), tube, ride: m.ride, bad, flow,
   };
 }
 
@@ -227,8 +231,81 @@ console.log('the panel');
   check('the same trick again is worth less, and a new one more', two < one * 0.8 && other > two);
   for (let i = 0; i < 60; i += 1) c.add({ name: `T${i}`, kind: `k${i}`, pts: 3 });
   check('no wave is worth more than ten', c.mark() <= 10 && c.mark() > 9.8, String(c.mark()));
+  /* Flow: the same five moves, back to back and with a rest between. */
+  const five = (gap) => {
+    const w = new WaveCard();
+    ['a', 'b', 'c', 'd', 'e'].forEach((name, i) => w.add({ name, kind: 'turn', pts: 0.8, at: i * gap }));
+    return [w.score, w.flow(4 * gap), w.flow(4 * gap + 20)];
+  };
+  const [quick, full, gone] = five(2);
+  const [slow] = five(8);
+  check('one move straight into the next is worth more', quick > slow * 1.15 && full > 0.8 && gone === 0, `${quick.toFixed(2)} against ${slow.toFixed(2)}`);
   const h = heatOf([4.2, 9.1, 6.3]);
   check('a heat is its best two', h.total === 15.4 && h.counted.join() === '1,2', JSON.stringify(h));
+}
+
+console.log('a hand on the board');
+/* Somebody who goes up, springs off the lip and holds the board for as long
+ * as `until` says, in either mode. */
+function flyer(mode, until) {
+  const B = makeBreak('heavy');
+  const m = new SurfModel(B, mode);
+  let t = TOW_FROM * B.fall + B.lineAt(0, -185)[0];
+  m.reset(0, t);
+  let up = true;
+  let best = null;
+  for (let i = 0; i < 240 * 30 && m.state !== 'down' && m.state !== 'out' && !best; i += 1) {
+    const s = { steer: 0, drive: 0, stall: 0, pop: false };
+    if (m.state === 'tow') {
+      s.drive = m.ph > -1.9 ? 1 : 0;
+    } else if (m.state === 'air') {
+      s.pop = m.airMs > 150 && until(m);
+    } else {
+      up = m.high < 0.25 || (up && m.high < 0.9);
+      s.steer = up ? m.trim(1.6, 0.1) : m.trim(0.05, 0);
+      s.pop = up && m.high < 0.72 && m.high > 0.3;
+      s.drive = up ? 0 : 1;
+    }
+    m.step(SURF_STEP, s, t);
+    t += SURF_STEP;
+    best = m.tricks.find((q) => q.kind === 'air' && q.secs === 0 && q.pts > 1.2) || null;
+    m.tricks.length = 0;
+  }
+  return { best, why: m.why };
+}
+{
+  const none = flyer('manual', () => false);
+  const some = flyer('manual', (m) => m.vy > -4);
+  const late = flyer('manual', () => true);
+  const helped = flyer('assist', () => true);
+  check('held and let go is worth more than an air without', none.best && some.best && some.best.held > 0.4 && some.best.pts > none.best.pts + 0.4, `${none.best && none.best.pts.toFixed(1)} and ${some.best && some.best.pts.toFixed(1)}`);
+  check('held into the water it throws them, in Manual', !late.best && late.why === 'grab', late.why);
+  check('and Assisted lets go for them', Boolean(helped.best && helped.best.held > 0.4), helped.why);
+}
+
+console.log('the goals');
+{
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) || null, setItem: (k, v) => kept.set(k, v) };
+  const G = new SurfGoals(store);
+  const wave = (o) => ({ list: [], mark: 0, tube: 0, fell: false, made: false, full: false, size: 'heavy', mode: 'assist', ...o });
+  const first = G.up().map((g) => g.id).join();
+  const got = G.tell('on', wave({ made: true, mark: 6.4, list: [{ kind: 'tube', name: 'Barrel', secs: 3.2 }] })).map((g) => g.id).join();
+  const again = G.tell('on', wave({ made: true, mark: 6.4 })).length;
+  const back = new SurfGoals(store);
+  check('a wave does what it did, once, and it is kept', got === 'ride,tube,six,deep' && again === 0 && back.done.size === 4 && back.up().map((g) => g.id).join() !== first, got);
+  const all = wave({
+    list: [
+      { kind: 'turn', name: 'Off the lip' }, { kind: 'turn', name: 'Cutback' }, { kind: 'drop', name: 'Late drop' },
+      { kind: 'air', name: 'Air 360, rail grab', spins: 2, held: 1 }, { kind: 'tube', name: 'Deep barrel', secs: 6 }, { kind: 'tube', name: 'Barrel', secs: 1 },
+    ],
+    mark: 9.4, made: true, full: true, size: 'giant', mode: 'manual',
+  });
+  G.tell('on', all);
+  G.tell('heat', { total: 18, place: 1, alone: true, falls: 0, size: 'giant', mode: 'manual' });
+  check('every one of them can be done', G.done.size === GOALS.length && !G.up().length, `${G.done.size} of ${GOALS.length}`);
+  kept.set('webfpv.surf.goals.v1', '{"a":1');
+  check('and what is not a list is none done', new SurfGoals(store).done.size === 0);
 }
 
 console.log('the wire');

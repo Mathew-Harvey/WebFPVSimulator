@@ -1825,6 +1825,7 @@ async function sceneDrive() {
       for (const S of T.shots) { if (o[S.kind]) continue; E.t = T.t[Math.min(S.i1 - 1, S.i0 + 10)]; E.i = 0; E.shot = null; T.cut(); r.frame(16, null, false);
         const c = r.cams.cam; const p = T.me[S.i0 + 10] || T.me[S.i0]; o[S.kind] = [${SEE}, Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2])]; }
       E.t = was; E.i = 0; E.shot = null; T.cut(); return JSON.stringify(o);`));
+    check('never the same look from above twice running', await ev(`${R} const L = r.take.shots; return L.every((S, i) => !i || S.kind !== 'high' || L[i - 1].kind !== 'high' || S.ahead !== L[i - 1].ahead);`));
     check('and every lens of it sees the car through the smoke', Object.keys(seen).length > 2 && Object.values(seen).every(([a, b]) => a > 1 && Math.abs(a - b) < 2), JSON.stringify(seen));
     const saver = await ev("return [...document.querySelectorAll('.fs button, .fs a')].map((b) => b.textContent).join(', ')");
     check('with nothing on the web that saves it', !/save|download|export/i.test(saver), saver);

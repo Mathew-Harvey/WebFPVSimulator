@@ -217,6 +217,9 @@ export class Take {
       if (this.crowded(S)) {
         S.kind = 'high';
       }
+      /* two from above in a row are one long one: the second is from ahead */
+      const last = shots[shots.length - 1];
+      S.ahead = S.kind === 'high' && Boolean(last) && last.kind === 'high' && !last.ahead;
       shots.push(S);
       i = j;
     }
@@ -449,7 +452,7 @@ export class Take {
     } else if (S.kind === 'low' || S.kind === 'chase') {
       cams.drive(S.kind, p, dt);
     } else {
-      this.move(S.kind, p, dt);
+      this.move(S, p, dt);
     }
     this.thin(p);
     return 'Filmed by the bot quad';
@@ -469,7 +472,8 @@ export class Take {
   }
 
   /* The lenses that move with the car and are not behind it. */
-  move(kind, p, dt) {
+  move(S, p, dt) {
+    const { kind } = S;
     const { cams, dh, C } = this.D;
     const go = p[P.speed] > 3 ? Math.atan2(p[P.vz], p[P.vx]) : Math.atan2(p[P.hz], p[P.hx]);
     const out = p[P.slip] < 0 ? 1 : -1;
@@ -487,6 +491,11 @@ export class Take {
       r = 7.5;
       y = 7.8;
       fov = 50;
+      if (S.ahead) {
+        a = go + out * 0.65;
+        r = 8.6;
+        y = 5.4;
+      }
     }
     const x = p[0] + Math.cos(a) * r;
     const z = p[2] + Math.sin(a) * r;

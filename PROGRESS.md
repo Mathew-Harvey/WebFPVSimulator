@@ -80142,5 +80142,7 @@ the smoke was drawn before the lens was placed, so each cut opened on one frame 
 found that, and the smoke is drawn after the lens now. The film's check, "its smoke as thick as it was", said the
 opposite of what was wanted and is replaced by one that asks every kind of lens. New pictures, with the smoke as it is
 drawn now, for the three loading screens, the four road cards and the Mini games card, 700 KB against 729 KB before.
-Latency: none, the film is watched after the run and the flight and the drive are as they were. Checked:
-`minigames-check --only=drive`, all passed. Not run: `npm run verify`.
+The film also ran the
+same shot from above twice in a row on a straight with two cars on it; the second is from ahead now, with both cars in
+it. Latency: none, the film is watched after the run and the flight and the drive are as they were. Checked:
+`minigames-check --only=drive,drivecircuit` and `together-shots --only=drive`, all passed. Not run: `npm run verify`.

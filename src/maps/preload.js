@@ -1901,6 +1901,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/windows.js',
     'maps/downhill/crowd.js',
     'maps/downhill/shape.js',
+    'car/veil.js',
     'maps/gtring/fans.js',
     'maps/downhill/sight.js',
     'maps/downhill/light.js',

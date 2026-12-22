@@ -53,6 +53,7 @@ import { drawBalls, drawRocks } from '../downhill/nature.js';
 import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
+import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
 import { sightOf } from '../downhill/sight.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
@@ -365,7 +366,7 @@ export async function buildMap(shell, onProgress, options) {
     sweep: cars.guestSweep,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
   };
   map.attract = {
     path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,

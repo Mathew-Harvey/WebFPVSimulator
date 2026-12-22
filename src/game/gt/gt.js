@@ -160,6 +160,9 @@ export class GtGame {
     this.sounds = new Map();
     this.others = [];
     this.fx = new TrackFx(env.scene, dh.quality);
+    if (dh.veil) {
+      dh.veil(this.fx.fx);
+    }
     this.line = new DriveLine(env.scene, dh.quality);
     this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
     this.cockpit = null;

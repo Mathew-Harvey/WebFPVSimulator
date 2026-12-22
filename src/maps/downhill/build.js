@@ -365,10 +365,10 @@ function lineWatchers(B, R, course, ground, K) {
 
 const LOOK = {
   dhsteps: {
-    face: 'dhStone', tower: 'dhCedar', towerTop: 'dhCedarDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhMetal', banner: 'dhBanner', arch: 'dhRed',
+    face: 'dhStone', tower: 'dhCedar', towerTop: 'dhCedarDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhMetal', banner: 'dhBanner', arch: 'dhRed', band: 'dhWhite',
   },
   dhridge: {
-    face: 'dhTimberDark', tower: 'dhTimber', towerTop: 'dhTimberDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhTimberDark', banner: 'dhBanner', arch: 'dhNavy',
+    face: 'dhTimberDark', tower: 'dhTimber', towerTop: 'dhTimberDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhTimberDark', banner: 'dhBanner', arch: 'dhNavy', band: 'dhYellow',
   },
 };
 
@@ -403,6 +403,29 @@ export function buildCourse(id, options = {}) {
     const top = lowestSurf(course, s0 + 0.01, s1 - 0.01) - 0.03;
     const b = legBox(course, leg, s0, s1, -half, half);
     B.box(look.face, b.x0, f.bottom - 1, b.z0, b.x1, top, b.z1, { name: `${f.kind} face` });
+    if (f.kind !== 'landing' || top - f.bottom < 2.2) {
+      continue;
+    }
+    /* A LANDING'S END is the biggest flat thing a rider ever looks at, for
+     * the whole of the gap: a banner across it, and on the mountain the
+     * uprights and the beam that hold the boards. */
+    const p = pointAt(course, s0, {});
+    const wide = Math.min(half * 2 - 0.7, 4);
+    const y = top - 0.3 - wide / 8;
+    const word = B.prints.length % 2 ? 'brakes' : 'send';
+    B.prints.push({ c: [p.x, p.z], face: [-p.hx, -p.hz], print: word, y, w: wide, h: wide / 4, d: 0.09 });
+    const strip = (m, a, c, y0, y1, d) => {
+      const q = legBox(course, leg, s0 - d, s0 + 0.05, a, c);
+      B.box(m, q.x0, y0, q.z0, q.x1, y1, q.z1, { solid: false });
+    };
+    strip(look.banner, -wide / 2 - 0.05, wide / 2 + 0.05, y - wide / 8 - 0.05, y + wide / 8 + 0.05, 0.07);
+    if (id === 'dhridge') {
+      for (const u of [-half + 0.14, -half / 3, half / 3, half - 0.14]) {
+        strip('dhTimber', u - 0.13, u + 0.13, f.bottom - 0.4, top - 0.02, 0.055);
+      }
+      strip('dhTimber', -half, half, f.bottom + (y - wide / 8 - f.bottom) * 0.45, f.bottom + (y - wide / 8 - f.bottom) * 0.45 + 0.26, 0.06);
+      strip('dhTimber', -half, half, top - 0.2, top, 0.12);
+    }
   }
 
   /* THE CAMERA TOWER, where the pilot starts: a scaffold on the left of
@@ -463,6 +486,18 @@ export function buildCourse(id, options = {}) {
     B.cap(look.arch, [left[0], y - 0.5, left[1]], [left[0], y + 4.6, left[1]], 0.3);
     B.cap(look.arch, [right[0], y - 0.5, right[1]], [right[0], y + 4.6, right[1]], 0.3);
     B.cap(look.arch, [left[0], y + 4.6, left[1]], [right[0], y + 4.6, right[1]], 0.4);
+    /* its bands, as a blown up arch is sewn, and what holds its feet */
+    for (const e of [left, right]) {
+      for (const h of [0.9, 2.1, 3.3]) {
+        B.cyl(look.band, [e[0], y + h, e[1]], [e[0], y + h + 0.36, e[1]], 0.315, 14);
+      }
+      B.cyl('dhIron', [e[0], y - 0.4, e[1]], [e[0], y + 0.22, e[1]], 0.44, 14);
+    }
+    for (const u of [0.12, 0.3, 0.7, 0.88]) {
+      const px = left[0] + (right[0] - left[0]) * u;
+      const pz = left[1] + (right[1] - left[1]) * u;
+      B.cyl(look.band, [px - lxa * 0.2, y + 4.6, pz - lza * 0.2], [px + lxa * 0.2, y + 4.6, pz + lza * 0.2], 0.415, 14);
+    }
     /* the board under the beam, printed on both sides, and a clock */
     const n = Math.max(1, Math.floor((half * 2 - 1) / 4));
     for (const dir of [1, -1]) {

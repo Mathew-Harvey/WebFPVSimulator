@@ -60,7 +60,7 @@ const PREF_KEY = 'webfpv.downhill.ride';
 function readBest(id, mode) {
   try {
     const v = JSON.parse(localStorage.getItem(`${BEST_KEY}${id}.${mode}`) || 'null');
-    return v && v.ms > 0 && Array.isArray(v.splits) ? v : null;
+    return v && v.ms > 0 && Array.isArray(v.splits) && v.splits.every(Number.isFinite) ? v : null;
   } catch (e) {
     return null;
   }
@@ -164,6 +164,24 @@ const OPEN_S = 9;
 /* A shot shorter than this is a glitch and longer than that is dull. */
 const SHOT_MIN_MS = 1100;
 const SHOT_MAX_MS = 6500;
+/* How many moments of a run are kept, five minutes of them at 30 a second.
+ * A rider who wanders the hill all evening does not fill the tab's memory:
+ * past this every other one goes, and the rest are kept half as often. And
+ * the longest best worth a ghost, ms. */
+const TAKE_MAX = 9000;
+const TAKE_MS = 33;
+const GHOST_MAX_MS = 600000;
+/* What to try, said when the same place has thrown a rider twice. */
+const HINTS = {
+  'Into the wall': 'Brake sooner, then steer',
+  'Off the line': 'Brake sooner, then steer',
+  'Hit the lip': 'Pedal all the way to the lip',
+  'Cased it': 'Pedal all the way to the lip',
+  'Too deep': 'Take a little speed off first',
+  'Landed sideways': 'Straighten up before you land',
+  'Over rotated': 'Let go of the flip sooner',
+  'Under rotated': 'Hold the flip for longer',
+};
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -228,7 +246,13 @@ export class Ride {
     this.flash = '';
     this.flashMs = 0;
     this.take = [];
+    this.takeMs = TAKE_MS;
     this.edit = null;
+    /* the results' buttons, and the one the bars have picked */
+    this.picks = null;
+    this.pick = 0;
+    this.steered = false;
+    this.brakeUp = false;
     this.touch = {
       steer: 0, pedal: false, brake: false, hop: false,
     };
@@ -238,7 +262,7 @@ export class Ride {
     this.ghost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.gi = 0;
     this.gp = {};
-    this.bars = new RideBars();
+    this.bars = new RideBars(dh.low ? 0.6 : 1);
     if (env.scene) {
       env.scene.add(this.bars.group);
       if (env.wear) {
@@ -328,6 +352,10 @@ export class Ride {
       }
     };
     steer.addEventListener('pointerdown', (e) => {
+      if (id !== null) {
+        /* the other thumb, landed on the same half: the first one steers */
+        return;
+      }
       id = e.pointerId;
       x0 = e.clientX;
       steer.setPointerCapture(id);
@@ -336,6 +364,8 @@ export class Ride {
     steer.addEventListener('pointermove', move);
     steer.addEventListener('pointerup', up);
     steer.addEventListener('pointercancel', up);
+    /* a sheet that opens over a thumb takes the pointer with no word of it */
+    steer.addEventListener('lostpointercapture', up);
     const hold = (cls, text, key) => {
       const b = el('button', cls, text);
       b.type = 'button';
@@ -349,6 +379,7 @@ export class Ride {
       };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
+      b.addEventListener('lostpointercapture', off);
       return b;
     };
     const again = el('button', 'ride-t-again', 'Restart');
@@ -567,6 +598,43 @@ export class Ride {
     return Boolean((at && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) || (this.env.busy && this.env.busy()));
   }
 
+  /*
+   * THE RESULTS BY HAND: steer picks along the row, the pedal presses what
+   * is picked, and in the film the brake comes back out, so a rider on a pad
+   * or a radio never has to reach for the mouse. The keyboard's Tab and
+   * Enter work as they do anywhere.
+   */
+  choose(st, paused) {
+    if (paused || this.busy()) {
+      return;
+    }
+    if (this.screen) {
+      if (!this.keyHands && st.brake > 0.7 && this.brakeUp) {
+        this.unwatch();
+      }
+      this.brakeUp = st.brake < 0.2;
+      return;
+    }
+    this.brakeUp = false;
+    if (!this.picks || !this.hud || this.hud.panel.hidden) {
+      return;
+    }
+    const s = Math.abs(st.steer) > 0.6 ? Math.sign(st.steer) : 0;
+    if (s && !this.steered) {
+      this.picked(Math.max(0, Math.min(this.picks.length - 1, this.pick + s)));
+    }
+    this.steered = s !== 0 || Math.abs(st.steer) > 0.3;
+    if (this.pick > 0 && st.pedal > 0.4) {
+      this.held = true;
+      this.picks[this.pick].click();
+    }
+  }
+
+  picked(i) {
+    this.pick = i;
+    this.picks.forEach((b, k) => b.classList.toggle('is-pick', k === i));
+  }
+
   /* A key the ride owns, true if it was one. */
   key(code) {
     if (this.busy()) {
@@ -576,8 +644,16 @@ export class Ride {
       case 'KeyR':
       case 'Enter':
       case 'NumpadEnter':
+        if (code !== 'KeyR' && this.hud && this.hud.panel.contains(document.activeElement)) {
+          /* a button of the results has the focus: it is that one's */
+          return false;
+        }
         if (code === 'KeyR' || this.state === 'done') {
-          this.restart();
+          if (code !== 'KeyR' && this.picks && this.pick > 0 && !this.hud.panel.hidden) {
+            this.picks[this.pick].click();
+          } else {
+            this.restart();
+          }
         }
         return true;
       case 'KeyV':
@@ -603,8 +679,7 @@ export class Ride {
       this.hud.credit.textContent = '';
       this.hud.last.credit = '';
     }
-    this.model.reset(0.5);
-    this.model.style = 0;
+    this.model.fresh();
     this.state = 'wait';
     this.clockMs = 0;
     this.crashes = 0;
@@ -612,6 +687,7 @@ export class Ride {
     this.camPos = null;
     this.look.ready = false;
     this.take = [];
+    this.takeMs = TAKE_MS;
     this.edit = null;
     if (this.next) {
       this.ghost = this.next;
@@ -734,9 +810,13 @@ export class Ride {
       this.hud.box.classList.toggle('is-paused', paused);
     }
     if (this.edit) {
-      if (!paused && st.pedal > 0.4 && !this.screen && !this.busy()) {
+      this.choose(st, paused);
+      if (!paused && st.pedal > 0.4 && !this.screen && !this.busy() && !(this.picks && this.pick > 0)) {
         this.restart();
         this.held = false;
+      } else if (!this.edit) {
+        /* what was pressed was another run */
+        return;
       } else {
         this.playEdit(paused ? 0 : dt);
         if (this.sound) {
@@ -820,7 +900,17 @@ export class Ride {
   record() {
     const m = this.model;
     const T = this.take;
-    if (T.length === 0 || this.runMs - T[T.length - 1].t >= 33) {
+    const last = T.length ? T[T.length - 1] : null;
+    if (T.length >= TAKE_MAX) {
+      let n = 0;
+      for (let i = 0; i < T.length; i += 2) {
+        T[n] = T[i];
+        n += 1;
+      }
+      T.length = n;
+      this.takeMs *= 2;
+    }
+    if (!last || this.runMs - last.t >= this.takeMs) {
       const p = m.pose(this.pose);
       T.push({
         t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, flip: p.flip, tuck: p.tuck, dist: m.distance, bend: m.bend || 0, bar: m.bar, down: m.down > 0, on: m.air ? 0 : 1, f: this.filmers.size ? this.shot(p) : null,
@@ -881,6 +971,11 @@ export class Ride {
         this.sound.event('lip');
       }
     } else if (what === 'respawn') {
+      if (m.past) {
+        this.say('Past that one. Carry on', 2200);
+      } else if (m.falls > 1 && HINTS[m.why0]) {
+        this.say(HINTS[m.why0], 2200);
+      }
       this.camPos = null;
       L.ready = false;
     }
@@ -1028,13 +1123,14 @@ export class Ride {
     /* a flip the head goes round with, whole; a tumble it does not */
     const flip = down ? 0 : p.flip || 0;
     const pitch = (down ? -0.25 : p.pitch * 0.72) - HEAD_DOWN;
-    const roll = down ? p.roll * 0.75 : p.roll * 0.5;
+    const roll = down ? p.roll * 0.75 : p.roll * 0.37;
     if (!L.ready) {
       L.into = into;
       L.pitch = pitch;
       L.roll = roll;
       L.sag = 0;
       L.sagV = 0;
+      L.dive = 0;
       L.ready = true;
     }
     const near = (k) => 1 - Math.exp(-dt * k);
@@ -1044,6 +1140,9 @@ export class Ride {
     L.sagV += (-L.sag * 150 - L.sagV * 15) * dt;
     L.sag += L.sagV * dt;
     L.sag = Math.max(-0.08, Math.min(0.16, L.sag));
+    /* the weight goes forward onto the bars under the brakes, and the fork
+     * takes it */
+    L.dive += ((m.air || down ? 0 : m.braking * Math.min(1, m.v / 5)) - L.dive) * near(9);
     L.t += dt * (4 + m.v * 1.15);
     /* the shake: three slow sines a rider's neck lets through, scaled by
      * the ground's roughness and the speed */
@@ -1056,7 +1155,7 @@ export class Ride {
     const sr = Math.sin(t * 2.3 + 1.3) * 0.009 * amp;
     /* what a rider sees rattle is the bars, more than their own head */
     const jolt = Math.sin(t * 4.9) * 0.0055 * amp;
-    this.v3.set(EYE[0] + L.sag * 0.35, EYE[1] - L.sag * 0.8 + sy + (down ? -0.35 : 0), EYE[2] + sx);
+    this.v3.set(EYE[0] + L.sag * 0.35 + L.dive * 0.045, EYE[1] - L.sag * 0.8 + sy + (down ? -0.35 : 0), EYE[2] + sx);
     this.v3.applyMatrix4(bike.matrix);
     /* never into the ground, however the bike lies */
     const floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
@@ -1066,7 +1165,7 @@ export class Ride {
     this.cam[0] = this.v3.x;
     this.cam[1] = this.v3.y;
     this.cam[2] = this.v3.z;
-    this.e.set(L.pitch + flip + sy * 1.4 - L.sag * 0.35, yaw + L.into - Math.PI / 2, L.roll + sr);
+    this.e.set(L.pitch + flip + sy * 1.4 - L.sag * 0.35 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
     this.quat.setFromEuler(this.e);
     /* a look point too, for whatever in the shell reads one */
     this.cam[3] = this.cam[0] + p.hx * 8;
@@ -1079,7 +1178,7 @@ export class Ride {
     bike.visible = false;
     this.bikes.hideWheels(this.k);
     this.bars.group.visible = true;
-    const fork = Math.max(0, L.sag) * 0.7 + Math.max(0, jolt) * 1.6 + 0.012;
+    const fork = Math.max(0, L.sag) * 0.7 + Math.max(0, jolt) * 1.6 + 0.012 + L.dive * 0.035;
     this.v3.set(0, jolt - L.sag * 0.25, 0);
     this.bars.set(bike.matrix, p.steer || 0, -(m.distance % (0.38 * Math.PI * 2)) / 0.38, fork, this.v3.y);
   }
@@ -1167,8 +1266,10 @@ export class Ride {
       this.best = { ms, splits: this.splits.map(Math.round), crashes: this.crashes };
       writeBest(this.course.id, this.mode, this.best);
       /* raced from the next run: this one still has the last best beside it */
-      this.next = ghostOf(this.take);
-      writeGhost(this.course.id, this.mode, ms, this.next);
+      this.next = ms < GHOST_MAX_MS ? ghostOf(this.take) : null;
+      if (this.next) {
+        writeGhost(this.course.id, this.mode, ms, this.next);
+      }
     }
     this.result = {
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
@@ -1241,6 +1342,9 @@ export class Ride {
     }
     P.append(acts, list, el('div', 'ride-p-board', ''));
     P.hidden = false;
+    this.picks = [...acts.children];
+    this.steered = true;
+    this.picked(0);
     if (this.env.board) {
       this.env.board({
         host: P.lastChild, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,

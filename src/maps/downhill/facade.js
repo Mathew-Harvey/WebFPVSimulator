@@ -73,6 +73,75 @@ function ballOn(B, f, m, u, y, d, r, sy = 1) {
   B.ball(m, p[0], y, p[1], r, sy);
 }
 
+/*
+ * A tram or a railway carriage standing along the town's `ax`: from lo to hi
+ * on it, `c` across it, `half` wide each way, floor y0 to eave y1. One solid
+ * box, as a wall is; what makes a carriage of it is drawn on: a skirt with
+ * the wheels in it, cream over the colour with a line between, a row of
+ * windows, doors, a face at each end with its lamps, and the roof's boxes.
+ */
+export function coach(B, ax, lo, hi, c, half, y0, y1, { colour, line, roof, name }) {
+  const at = (u0, d0, u1, d1) => (ax === 'x' ? [u0, c + d0, u1, c + d1] : [c + d0, u0, c + d1, u1]);
+  const box = (m, u0, ya, d0, u1, yb, d1, o) => {
+    const q = at(u0, d0, u1, d1);
+    B.box(m, q[0], ya, q[1], q[2], yb, q[3], o);
+  };
+  box(colour, lo, y0, -half, hi, y1, half, { name });
+  /* the roof, drawn in from the eaves twice, so it is round enough */
+  box(roof, lo + 0.1, y1, -half + 0.12, hi - 0.1, y1 + 0.16, half - 0.12, { name: `${name} roof` });
+  box(roof, lo + 0.3, y1 + 0.16, -half + 0.42, hi - 0.3, y1 + 0.3, half - 0.42, { name: `${name} roof` });
+  const mid = (lo + hi) / 2;
+  box('dhMetal', mid - 2.6, y1 + 0.3, -0.55, mid - 0.9, y1 + 0.55, 0.55, DECO);
+  box('dhMetal', mid + 1.4, y1 + 0.3, -0.55, mid + 3.1, y1 + 0.55, 0.55, DECO);
+  const tall = y1 - y0;
+  const belt = y0 + tall * 0.4;
+  const across = ax === 'x' ? 'z' : 'x';
+  for (const sd of [-1, 1]) {
+    const f = { n: across, at: c + sd * half, sign: sd, a0: lo, a1: hi };
+    on(B, f, 'dhWhite', lo, belt, 0, hi, y1 - 0.12, 0.02, FLAT);
+    on(B, f, line, lo, belt - 0.16, 0, hi, belt - 0.02, 0.03, FLAT);
+    on(B, f, 'dhIron', lo + 0.1, y0 - 0.3, -0.1, hi - 0.1, y0 + 0.06, 0.03, FLAT);
+    on(B, f, roof, lo, y1 - 0.12, 0, hi, y1, 0.07, FLAT);
+    /* three doors, and windows between them */
+    const doors = [lo + 1.5, mid, hi - 1.5];
+    for (const u of doors) {
+      on(B, f, line, u - 0.62, y0 + 0.08, 0, u + 0.62, y1 - 0.2, 0.04, FLAT);
+      for (const s of [-1, 1]) {
+        B.panes.push({
+          m: 'dhWindow', f, u0: u + s * 0.3 - 0.21, y0: belt - 0.3, u1: u + s * 0.3 + 0.21, y1: y1 - 0.42, d: 0.06,
+        });
+      }
+    }
+    for (let k = 0; k + 1 < doors.length; k += 1) {
+      const a = doors[k] + 0.85;
+      const b = doors[k + 1] - 0.85;
+      const n = Math.max(1, Math.floor((b - a) / 1.25));
+      for (let i = 0; i < n; i += 1) {
+        const u = a + ((i + 0.5) * (b - a)) / n;
+        B.panes.push({
+          m: (i + k) % 3 ? 'dhWindow' : 'dhWindowLit', f, u0: u - 0.45, y0: belt + 0.12, u1: u + 0.45, y1: y1 - 0.42, d: 0.03, bare: { trim: 'dhMetal', shutter: null },
+        });
+      }
+    }
+    for (const u of [lo + 2, lo + 3.4, hi - 3.4, hi - 2]) {
+      cylOn(B, f, 'dhIron', u, y0 - 0.12, -0.32, u, y0 - 0.12, -0.02, 0.3, 10);
+    }
+  }
+  for (const sd of [-1, 1]) {
+    const f = { n: ax, at: sd < 0 ? lo : hi, sign: sd, a0: c - half, a1: c + half };
+    on(B, f, 'dhWhite', c - half, belt, 0, c + half, y1 - 0.12, 0.03, FLAT);
+    on(B, f, line, c - half, belt - 0.16, 0, c + half, belt - 0.02, 0.04, FLAT);
+    on(B, f, 'dhIron', c - half * 0.86, y0 - 0.1, 0, c + half * 0.86, y0 + 0.18, 0.16, DECO);
+    B.panes.push({
+      m: 'dhWindow', f, u0: c - half * 0.74, y0: belt + 0.1, u1: c + half * 0.74, y1: y1 - 0.62, d: 0.05, bare: { trim: 'dhIron', shutter: null },
+    });
+    on(B, f, 'dhWindowLit', c - half * 0.5, y1 - 0.44, 0, c + half * 0.5, y1 - 0.2, 0.06, FLAT);
+    for (const s of [-1, 1]) {
+      ballOn(B, f, 'dhWindowLit', c + s * half * 0.66, y0 + tall * 0.22, 0.03, 0.13, 1);
+    }
+  }
+}
+
 /* What one house is dressed as, picked once so its windows match. */
 export function styleOf(alley) {
   const kind = F.pick(alley ? ['shutter', 'shutter', 'lattice', 'sash'] : ['shutter', 'shutter', 'shutter', 'lattice', 'sash']);
@@ -93,8 +162,9 @@ function windowAt(B, f, u, y, st, o = {}) {
   const lit = F.chance(0.14);
   B.panes.push({
     m: lit ? 'dhWindowLit' : 'dhWindow', f, u0: u - w, y0: y, u1: u + w, y1: y + h, d: 0.05,
-    /* with no frame built, the pane draws its own (./windows.js) */
-    bare: o.near ? null : { trim: st.trim, shutter: st.kind === 'shutter' ? st.shutter : null },
+    /* with no frame built, the pane draws its own (./windows.js), as it does
+     * on Low, where none is built at all */
+    bare: { trim: st.trim, shutter: st.kind === 'shutter' ? st.shutter : null, built: Boolean(o.near) },
   });
   if (!o.near) {
     return;
@@ -203,11 +273,13 @@ function door(B, f, u, y, st) {
     m: 'dhWindow', f, u0: u - 0.36, y0: y + 2.12, u1: u + 0.36, y1: y + 2.42, d: 0.04,
   });
   const leaf = F.pick(['dhCedar', 'dhShutter', 'dhShutterBlue', 'dhRed', 'dhCedarDark']);
+  /* the leaf and its frame are there on Low too: without them the light
+   * over a door is a small blue window in the middle of a bare wall */
+  on(B, f, leaf, u - 0.46, y, 0, u + 0.46, y + 2.08, 0.05, DECO);
+  on(B, f, st.trim, u - 0.62, y, 0, u - 0.46, y + 2.5, 0.12, DECO);
+  on(B, f, st.trim, u + 0.46, y, 0, u + 0.62, y + 2.5, 0.12, DECO);
+  on(B, f, st.trim, u - 0.72, y + 2.5, 0, u + 0.72, y + 2.66, 0.18, DECO);
   B.dress(() => {
-    on(B, f, leaf, u - 0.46, y, 0, u + 0.46, y + 2.08, 0.05, DECO);
-    on(B, f, st.trim, u - 0.62, y, 0, u - 0.46, y + 2.5, 0.12, DECO);
-    on(B, f, st.trim, u + 0.46, y, 0, u + 0.62, y + 2.5, 0.12, DECO);
-    on(B, f, st.trim, u - 0.72, y + 2.5, 0, u + 0.72, y + 2.66, 0.18, DECO);
     for (const [a, b] of [[0.18, 0.92], [1.06, 1.9]]) {
       on(B, f, leaf, u - 0.34, y + a, 0.05, u - 0.04, y + b, 0.075, FLAT);
       on(B, f, leaf, u + 0.04, y + a, 0.05, u + 0.34, y + b, 0.075, FLAT);

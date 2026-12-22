@@ -12618,7 +12618,11 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     if (view !== rideView || mode === 'title') {
+      /* the same hill built again, for a graphics setting changed on pause:
+       * the rider is a rider still, back at the top of it */
+      const again = mode !== 'title' && !rideGame.film && view && view.downhill && view.id === rideView.id;
       rideStop();
+      ui.rideAsk = Boolean(again);
       return;
     }
     poseLock = true;

@@ -1722,6 +1722,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/growth.js',
     'maps/downhill/windows.js',
     'maps/downhill/land.js',
+    'maps/downhill/first.js',
   ],
   dhridge: [
     'maps/downhill/ridge.js',
@@ -1819,6 +1820,7 @@ export const MAP_PRELOAD = {
     'maps/downhill/growth.js',
     'maps/downhill/windows.js',
     'maps/downhill/land.js',
+    'maps/downhill/first.js',
   ],
   dunes: [
     'maps/dunes/index.js',

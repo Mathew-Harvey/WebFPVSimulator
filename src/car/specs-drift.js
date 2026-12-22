@@ -1,0 +1,66 @@
+/*
+ * specs-drift.js: the drift cars, as numbers for ./carmodel.js. Every one is
+ * SI: metres, kilograms, seconds, newtons, radians; the torque curve is
+ * [rpm, N m].
+ *
+ * A DRIFT CAR IS SET UP WRONG ON PURPOSE. The front has more tyre than the
+ * back and turns three times as far as a road car's, because it is steered
+ * with the front pointed down the road while the back goes sideways; the
+ * differential is welded or near it, so both back wheels light up as one;
+ * and there is twice the torque the back tyres hold in the gear a corner is
+ * taken in, so the right foot is a second steering wheel.
+ *
+ * The sizes are the drawn cars' (src/art/cars.js MODEL), so a wheel is
+ * where it is seen to be.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const BASE = {
+  length: 4.45, width: 1.8,
+  mass: 1240, inertia: 1900, inertiaP: 1650, inertiaR: 460,
+  wheelbase: 2.615, frontShare: 0.53, trackF: 1.56, trackR: 1.54, cg: 0.46,
+  tyreR: 0.315, wheelI: 1.15,
+  /* the tyres: what they hold of what presses on them, where along each way
+   * that is, and how gently they let go past it */
+  gripF: 1.32, gripR: 1.16, peakF: 0.13, peakR: 0.16, peakX: 0.11,
+  floor: 0.8, fade: 5, sensitivity: 0.12, rolling: 0.014,
+  springF: 62000, springR: 46000, dampF: 4700, dampR: 3900, barF: 21000, barR: 7000, travel: 0.085,
+  lock: 1.05, ackermann: 0.05, steerRate: 9, caster: 0.92, steerDamp: 0.42, steerSlow: 0.52, steerFast: 0.3, steerMost: 0.72,
+  brake: 7600, bias: 0.72, handbrake: 5200,
+  idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 60,
+  clutch: 1150, shiftTime: 0.13,
+  diff: { preload: 700, lock: 1.4 },
+  gears: [2.92, 1.98, 1.44, 1.12, 0.9], reverse: 2.9, final: 3.9,
+  cda: 0.78, downF: 0.35, downR: 0.55,
+};
+
+export const DRIFT_CARS = {
+  /* Six cylinders in line and one big turbo: nothing, then all of it. */
+  r32: {
+    ...BASE, id: 'r32', name: 'Six',
+    torque: [[900, 230], [2500, 330], [3600, 480], [4500, 575], [5800, 580], [6800, 520], [7800, 430], [8400, 250]],
+    boost: { from: 2200, full: 4300, rise: 4.2, share: 0.42 },
+  },
+  /* Shorter, lighter at the back and quicker to swap sides. */
+  e82: {
+    ...BASE, id: 'e82', name: 'Coupe',
+    mass: 1190, inertia: 1720, wheelbase: 2.66, frontShare: 0.52, trackF: 1.55, trackR: 1.55, cg: 0.45,
+    torque: [[900, 300], [2000, 460], [3000, 530], [5000, 530], [6200, 490], [7300, 410], [8000, 240]],
+    redline: 7300,
+    boost: { from: 1500, full: 3000, rise: 7, share: 0.3 },
+  },
+};

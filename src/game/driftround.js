@@ -98,6 +98,10 @@ export function filming(g, pen) {
   const n = g.cap;
   g.pen = pen;
   g.film = pen ? pen.film : null;
+  /* water that moves, on a map that has it: how low a camera may be there */
+  g.sea = pen && pen.floor ? pen.floor : null;
+  g.dSea = new Float64Array(n).fill(-1e9);
+  g.dSeaAt = new Uint8Array(n);
   g.films = [];
   for (let i = 0; i < n; i += 1) {
     g.films.push(null);
@@ -216,11 +220,13 @@ export class DriftRound extends Dogfight {
       let score = Math.sqrt(dx * dx + dz * dz) + this.rand() * 20;
       /* somebody riding (src/maps/downhill/) is who the bots came to film */
       if (cars[c].friend) {
-        score -= 90;
+        score -= this.sea ? 250 : 90;
       }
+      /* Surfers are a wave apart, so the near one is everybody's nearest by
+       * far: it takes more than a car's length of it to send a bot on. */
       for (let j = 1; j < this.cap; j += 1) {
         if (j !== i && this.dCar[j] === c) {
-          score += 40;
+          score += this.sea ? 190 : 40;
         }
       }
       if (score < bestScore) {
@@ -274,15 +280,27 @@ export class DriftRound extends Dogfight {
      * already on, so it does not swing across the car's nose. */
     const rx = -a.hz;
     const rz = a.hx;
-    const onSide = (this.x[i] - a.x) * rx + (this.z[i] - a.z) * rz >= 0 ? 1 : -1;
-    const tx = a.x - a.hx * sk.along + rx * sk.side * onSide;
-    const tz = a.z - a.hz * sk.along + rz * sk.side * onSide;
-    const ty = a.y + sk.up;
+    const onSide = a.side || ((this.x[i] - a.x) * rx + (this.z[i] - a.z) * rz >= 0 ? 1 : -1);
+    /* two on one surfer are a length apart, and not in one another */
+    const row = this.sea ? (i % 3) : 0;
+    const along = sk.along + row * 2.4;
+    const tx = a.x - a.hx * along + rx * sk.side * onSide;
+    const tz = a.z - a.hz * along + rz * sk.side * onSide;
+    const ty = a.y + sk.up + row * 0.9;
     /* Carried: the car's own speed and a pull to the spot, the change in
      * speed held to what it can pull. */
-    const wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull;
-    const wvy = (ty - this.y[i]) * sk.pull;
-    const wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull;
+    let wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull;
+    let wvy = (ty - this.y[i]) * sk.pull;
+    let wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull;
+    /* From far off it comes in no faster than it can stop from: a surfer is
+     * done at one end of the point and the next one starts at the other. */
+    const far = Math.sqrt((tx - this.x[i]) ** 2 + (ty - this.y[i]) ** 2 + (tz - this.z[i]) ** 2);
+    if (this.sea && far > 12) {
+      const slow = Math.min(1, Math.min(34, 5 + Math.sqrt(sk.most * far)) / (far * sk.pull));
+      wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull * slow;
+      wvy = (ty - this.y[i]) * sk.pull * slow;
+      wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull * slow;
+    }
     let ax = (wvx - this.vx[i]) / DT;
     let ay = (wvy - this.vy[i]) / DT;
     let az = (wvz - this.vz[i]) / DT;
@@ -298,7 +316,15 @@ export class DriftRound extends Dogfight {
     this.x[i] += this.vx[i] * DT;
     this.y[i] += this.vy[i] * DT;
     this.z[i] += this.vz[i] * DT;
-    const floor = this.world.floorAt(this.x[i], this.y[i], this.z[i]) + 0.4;
+    let floor = this.world.floorAt(this.x[i], this.y[i], this.z[i]) + 0.4;
+    if (this.sea) {
+      /* asked every eighth feed, it is a walk over the wave */
+      this.dSeaAt[i] = (this.dSeaAt[i] + 1) & 7;
+      if (this.dSeaAt[i] === (i & 7)) {
+        this.dSea[i] = this.sea(this.x[i], this.y[i], this.z[i]);
+      }
+      floor = Math.max(floor, this.dSea[i]);
+    }
     if (this.y[i] < floor) {
       this.y[i] = floor;
       this.vy[i] = 0;

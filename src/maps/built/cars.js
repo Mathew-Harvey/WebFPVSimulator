@@ -61,7 +61,10 @@
  *               pitches a drawn car from its pose, writing out.lift (m)
  *               and out.pitch (rad, nose up), render only, for a map whose
  *               ground is not flat under its cars (src/maps/rally/ride.js).
- *               Without either, every car is drawn as before.
+ *               Without either, every car is drawn as before. drawn(v),
+ *               which src/game/drift/attach.js drawnFor makes, gives a
+ *               drift car the body it is driven in (src/car/drawncar.js)
+ *               or null, and drawnFx its smoke (src/car/fx.js).
  *   returns a car set:
  *     group               a THREE.Group named 'cars': one Object3D a car
  *                         (named 'car:' and its element id) and the smoke;
@@ -558,6 +561,7 @@ export class Smoke {
 export function buildCars(THREE, look, traffic, opts = {}) {
   const colourOf = typeof opts.colour === 'function' ? opts.colour : null;
   const ride = typeof opts.ride === 'function' ? opts.ride : null;
+  const drawnOf = typeof opts.drawn === 'function' ? opts.drawn : null;
   const RIDE = { lift: 0, pitch: 0 };
   const group = new THREE.Group();
   group.name = 'cars';
@@ -603,6 +607,34 @@ export function buildCars(THREE, look, traffic, opts = {}) {
     const style = MODEL[v.style] ? v.style : 'kei';
     const colour = (colourOf && colourOf(v)) ?? CAR[carColourOf(v.seed)] ?? CAR.white;
     const livery = carLivery(style, v.variant);
+    /* THE DRIFT CARS are the ones a pilot can drive: their own shell, in a
+     * livery, leaning and spinning as the driven one does. Three draws, as
+     * this file's own are. */
+    const drawn = drawnOf ? drawnOf(v, night) : null;
+    if (drawn) {
+      drawn.root.name = `car:${v.element}`;
+      drawn.root.visible = false;
+      group.add(drawn.root);
+      if (night) {
+        const ggeo = glowGeometry(THREE, v.length, drawn.lamps);
+        owned.geometries.push(ggeo);
+        const glow = new THREE.Mesh(ggeo, glowMat);
+        glow.name = 'carGlow';
+        glow.renderOrder = 2;
+        drawn.root.add(glow);
+        countTriangles(ggeo);
+        meshes += 1;
+      }
+      triangles += drawn.shapes.triangles;
+      meshes += 3;
+      cars.push({
+        slot: v.slot, element: v.element, style: v.style, label: v.name || 'Drift car', drift: true, root: drawn.root,
+        drawn, wheels: [], tailMat: null, braking: false, R: 0.318, camber: 0, wheelbase: drawn.body.axleF - drawn.body.axleR,
+        axleRear: drawn.body.axleR, track: 1.57, length: v.length, width: v.width, height: v.height, clearance: v.clearance || 0,
+        on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0,
+      });
+      continue;
+    }
     const root = new THREE.Object3D();
     root.name = `car:${v.element}`;
     root.visible = false;
@@ -733,7 +765,17 @@ export function buildCars(THREE, look, traffic, opts = {}) {
 
   const smoke = new Smoke(THREE, look);
   group.add(smoke.mesh);
-  const drifters = cars.filter((c) => c.drift);
+  const drifters = cars.filter((c) => c.drift && !c.drawn);
+  const fx = cars.some((c) => c.drawn) && opts.drawnFx ? opts.drawnFx(look) : null;
+  if (fx) {
+    group.add(fx.group);
+    meshes += 1;
+  }
+  let fxAt = -1;
+  /* Whoever drives has the road (hide), or plays a film with these very
+   * cars in it (hold): see src/game/drift/attach.js. */
+  let hidden = false;
+  let held = false;
   const TAU = Math.PI * 2;
   /* place()'s scratch, made once so a frame allocates nothing. */
   const W_EULER = new THREE.Euler();
@@ -747,8 +789,23 @@ export function buildCars(THREE, look, traffic, opts = {}) {
   function place(prev, curr, alpha, now) {
     const a = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
     const b = 1 - a;
+    const since = now > fxAt && now - fxAt < 200 ? (now - fxAt) / 1000 : 0;
+    if (fx && !held) {
+      if (now < fxAt) {
+        fx.clear();
+      }
+      fxAt = now;
+      fx.frame(now);
+    }
     for (let k = 0; k < cars.length; k += 1) {
       const car = cars[k];
+      if (car.drawn && (hidden || held)) {
+        if (hidden && !held) {
+          car.root.visible = false;
+          car.on = false;
+        }
+        continue;
+      }
       const q = curr[car.slot];
       const p = prev[car.slot] && prev[car.slot].on ? prev[car.slot] : q;
       if (!q || !q.on) {
@@ -784,6 +841,14 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       car.hz = hz;
       const root = car.root;
       root.visible = true;
+      if (car.drawn) {
+        poseDrift(car, p, q, b, a, since);
+        car.drawn.put(car.drawn.pose, 1);
+        if (fx) {
+          fx.from(k, car.drawn.pose, car.drawn.body, since);
+        }
+        continue;
+      }
       root.position.set(x, y, z);
       /* The model's nose is +x: a turn about y by t takes it to (cos t,
        * -sin t) on the ground. Render only, so atan2 is fine. */
@@ -831,6 +896,56 @@ export function buildCars(THREE, look, traffic, opts = {}) {
     smoke.draw(now);
   }
 
+  /*
+   * A road's pose, which is a place, a heading and a slide, made into a
+   * car's: it leans out of the bend it is held in, squats while it slides,
+   * steers into the slide, its back wheels turn faster than the road goes by
+   * and smoke by how far round it is. poses of src/car/drawncar.js.
+   */
+  function poseDrift(car, p, q, b, a, dt) {
+    const o = car.drawn.pose;
+    const speed = p.speed * b + q.speed * a;
+    const slip = 2 * Math.atan((p.slip || 0) * b + (q.slip || 0) * a);
+    const bend = q.curvature || 0;
+    const pull = Math.max(-9, Math.min(9, bend * speed * speed));
+    const roll = pull * 0.0062;
+    const push = p !== q ? Math.max(-6, Math.min(4, (q.speed - p.speed) * 1000)) : 0;
+    car.pitch += (push * 0.0042 + Math.abs(slip) * 0.016 - car.pitch) * Math.min(1, dt * 6);
+    const B = car.drawn.body;
+    let steer = slip - Math.atan(car.wheelbase * bend);
+    steer = steer > 0.95 ? 0.95 : (steer < -0.95 ? -0.95 : steer);
+    o[0] = car.x;
+    o[1] = car.y;
+    o[2] = car.z;
+    o[3] = car.hx;
+    o[4] = car.hz;
+    o[5] = car.pitch;
+    o[6] = roll;
+    o[7] = steer;
+    const dist = p.distance * b + q.distance * a;
+    const amount = slip < 0 ? -slip : slip;
+    for (let i = 0; i < 4; i += 1) {
+      const front = i < 2;
+      o[8 + i] = -car.pitch * (front ? B.axleF : B.axleR) + roll * (i % 2 ? 0.78 : -0.78);
+      o[12 + i] = ((dist / B.wheel.r) * (front ? 1 : 1.6)) % 628.3185307;
+    }
+    o[16] = push < -BRAKE_DECEL ? 0.6 : 0;
+    o[17] = amount > 0.15 ? 0.8 : 0.3;
+    o[18] = 0.7;
+    o[20] = slip;
+    o[21] = speed;
+    const much = speed > SMOKE_SPEED ? Math.max(0, Math.min(1, (amount - 0.16) / 0.42)) : 0;
+    o[22] = much;
+    o[23] = much;
+    o[24] = 0;
+    o[26] = 0;
+    /* the way it goes, not the way it points: clockwise by the slip */
+    const c = Math.cos(slip);
+    const s = Math.sin(slip);
+    o[27] = (car.hx * c - car.hz * s) * speed;
+    o[28] = (car.hz * c + car.hx * s) * speed;
+  }
+
   function gapAt(px, py, pz, reach) {
     let best = reach;
     for (let k = 0; k < cars.length; k += 1) {
@@ -863,6 +978,19 @@ export function buildCars(THREE, look, traffic, opts = {}) {
     },
     clearSmoke() {
       smoke.clear();
+      if (fx) {
+        fx.clear();
+      }
+    },
+    /* The drift cars with a body of their own, and who has them. */
+    drawn: cars.filter((c) => c.drawn),
+    fx,
+    hide(on) {
+      hidden = on;
+    },
+    hold(on) {
+      held = on;
+      fxAt = -1;
     },
     chaseCars() {
       return cars.map((c) => ({
@@ -891,6 +1019,14 @@ export function buildCars(THREE, look, traffic, opts = {}) {
       }
       for (const set of wheelSets.values()) {
         set.mesh.dispose();
+      }
+      for (const c of cars) {
+        if (c.drawn) {
+          c.drawn.dispose();
+        }
+      }
+      if (fx) {
+        fx.dispose();
       }
       smoke.dispose();
       group.clear();

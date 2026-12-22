@@ -86,6 +86,7 @@
 
 import * as THREE from 'three';
 import { latticeMap, LATTICE_N } from './lattice.js';
+import { clearSunWorld, sunInject, sunKey } from './sunworld.js';
 
 /*
  * The knobs, as shared uniform objects. hatch and grit are 0 to 1 and are
@@ -238,6 +239,9 @@ export function comicChunkOn() {
 export function setComicQuality(q, { groundAuto = false, edges = false, grime = false } = {}) {
   const id = COMIC_SHADING && q && q.id ? q.id : (COMIC_SHADING ? 'high' : 'low');
   chunkOn = id !== 'low';
+  /* And the one sun light the last world may have had: a world that wants it
+   * asks after this (sunWorld in ./sunworld.js). */
+  clearSunWorld();
   /* Every map sets these when it builds, so leaving the town clears them. */
   COMIC.groundAuto.value = groundAuto ? 1 : 0;
   COMIC.edge.value = edges && id !== 'low' ? 1 : 0;
@@ -1254,6 +1258,8 @@ if (!P[INSTALLED]) {
           user.call(self, shader, renderer);
         }
         bindUniforms(shader, self);
+        /* A world lit by one low sun (./sunworld.js): nothing on any other. */
+        sunInject(shader);
         if (chunkOn && comicGL2(renderer)) {
           inject(shader, self);
         }
@@ -1288,6 +1294,7 @@ if (!P[INSTALLED]) {
          * alone. What the chunk compiles in (chunkVariant) is in its key,
          * and a baked canopy's material compiles its own program (see
          * FRAG_TAIL's note on pass 23), so its key says so. */
+        k += sunKey();
         if (!chunkOn) {
           return `${k}|comic0`;
         }

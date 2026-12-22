@@ -149,7 +149,7 @@ const CSS = `
 }
 `;
 
-function el(tag, cls, text) {
+export function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) {
     n.className = cls;
@@ -160,7 +160,7 @@ function el(tag, cls, text) {
   return n;
 }
 
-function btn(cls, text) {
+export function btn(cls, text) {
   const n = el('button', cls, text);
   n.type = 'button';
   return n;
@@ -209,7 +209,7 @@ function markArmed() {
 }
 
 /* The page's frame: a lettered head, a body, the caption's buttons. */
-function page(ui, kicker, titleWords, alt, label) {
+export function page(ui, kicker, titleWords, alt, label) {
   css();
   const box = el('div', 'name-dialog-box qp-page df-page');
   box.setAttribute('role', 'dialog');
@@ -227,7 +227,7 @@ function page(ui, kicker, titleWords, alt, label) {
 
 /* Show a page on the overlay and wire the keys, the resize lettering and
  * the quiet start. `keys(e)` returns true when it took the key. */
-function show(ui, kit, p, body, keys, resolve) {
+export function show(ui, kit, p, body, keys, resolve) {
   p.box.append(p.head, body, p.caption);
   ui.nameWait = resolve;
   ui.quadDialog = true;
@@ -512,7 +512,7 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
  * { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
  */
 export function askPlayHow(ui, kit, {
-  rooms = true, at: first = 0, quick = false, ride = false, botsName = 'Play with bots', friendsLine = 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', game = 'Mini game', label = '', bots: botsLine = '',
+  rooms = true, at: first = 0, quick = false, ride = false, game = 'Mini game', label = '', bots: botsLine = '',
 } = {}) {
   if (!rooms) {
     return Promise.resolve({ how: 'bots' });
@@ -540,22 +540,22 @@ export function askPlayHow(ui, kit, {
       return c;
     };
     const go = (how) => close({ how, code: code.value.trim() });
-    const bots = mk('Just you', 'VS BOTS!', botsName, botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
+    const bots = mk('Just you', 'VS BOTS!', 'Play with bots', botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
     const row = el('div', 'df-chips');
     const make = btn('df-chip is-on', 'Make a game');
     const join = btn('df-chip', 'Join');
     row.append(make, join);
-    const friends = mk('With friends', 'GG!', 'Play with friends', friendsLine, row, code);
-    const quickCard = ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the film.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
+    const friends = mk('With friends', 'GG!', 'Play with friends', 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
+    const quickCard = ride === 'surf' ? mk('Just you', 'SEND IT!', 'Surf it', 'Get towed into a set of three and surf them yourself while a bot quad films you. Then watch the edit.') : ride === 'car' ? mk('Just you', 'LIGHTS OUT!', 'Race it', 'Get in a race car. Pick one of four, line up on the grid and race the field to the flag. Then watch the film.') : ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
     const cards = quickCard ? [bots, friends, quickCard] : [bots, friends];
     const n = cards.length;
-    const goBtn = btn('qp-btn qp-fly', botsName);
+    const goBtn = btn('qp-btn qp-fly', 'Play with bots');
     const back = btn('qp-btn', 'Back');
     let at = Math.max(0, Math.min(n - 1, first | 0));
     /* The big button says what it will do, so Enter is never a guess. */
     const paint = () => {
       cards.forEach((c, i) => c.classList.toggle('is-at', i === at));
-      goBtn.textContent = at === 0 ? botsName : at === 2 ? (ride ? 'Ride it' : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
+      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? (ride === 'surf' ? 'Surf it' : ride === 'car' ? 'Race it' : 'Ride it') : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
     };
     const pick = (i) => {
       at = i;
@@ -688,8 +688,10 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
+  const surf = action === 'map:surf';
+  const ring = action === 'map:gtring';
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : 'Drift Matsuri'),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? 'Ryusei Ring' : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,
@@ -700,6 +702,10 @@ export function askDrift(ui, kit, mapName, action = '') {
       ? 'Chase the riders for one minute. Close, smooth, the bike in the middle of the picture, a whip or a big jump, and the clipping zones all score. The best reel wins.'
       : downhill
         ? 'Chase the riders down the hill for one minute. Close, smooth, the rider in the middle of the picture, a rider in the air over a gap, and the stairs, drops and jumps all score. The best reel wins.'
+        : surf
+        ? 'Film the surfers for one minute. Close, smooth, the surfer in the middle of the picture, an air over the lip, and the barrel, from in front of it or inside it, all score. The best reel wins.'
+        : ring
+          ? 'Chase the race cars for one minute. Close, smooth, the car in the middle of the picture, a fight for a place, and the big corners all score. The best reel wins.'
         : 'Film the drift battles for one minute. Close, smooth, the car in the middle of the picture, both cars of a battle, and the clipping zones all score. The best reel wins.',
     go: 'Roll!',
     buttons: false,

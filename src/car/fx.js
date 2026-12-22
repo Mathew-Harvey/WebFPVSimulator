@@ -1,0 +1,604 @@
+/*
+ * fx.js: what a car leaves behind it: tyre smoke, sparks off a wall, flame
+ * out of the pipe, and the black lines on the road.
+ *
+ * TWO DRAWS FOR ALL OF IT, whatever is burning. The smoke, the sparks and
+ * the flame are one batch of quads, and a quad is written once, when it is
+ * born: where it goes, how it grows, turns, thins and ends is worked out by
+ * the vertex shader from its birth and the clock. So a cloud of three
+ * hundred puffs costs the main thread the half dozen that were born this
+ * frame. The black lines are a second batch, a strip a tyre, written the
+ * same way.
+ *
+ * THE SMOKE IS DRAWN, as a comic draws it: a cauliflower of a cloud with a
+ * lit side, a shaded side and an ink edge, that opens, lifts, and is eaten
+ * from its edge inward. The light side takes the colour of the map's sun and
+ * the shaded one of its sky. A puff the lens is about to go through is gone
+ * before it gets there: driving the chase car is hard enough.
+ *
+ *   new CarFx({ light, shade, ink, most })
+ *     group               add to the scene
+ *     smoke(x, y, z, vx, vz, much, tint)      a puff off a tyre
+ *     sparks(x, y, z, vx, vz, n)              off a wall
+ *     flame(x, y, z, vx, vz, size)            out of the pipe
+ *     mark(key, x, y, z, rx, rz, wide, dark)  a tyre's line goes on to here
+ *     lift(key)                               and stops
+ *     from(slot, pose, body, dt, base)        all of the above, from a pose
+ *     frame(now)                              ms, the clock it is drawn at
+ *     clear()
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { P } from './drawncar.js';
+
+const VERT = /* glsl */ `
+  attribute vec4 aBorn;   /* where, and when, s */
+  attribute vec4 aGo;     /* its velocity, and how long it lives, s */
+  attribute vec4 aLook;   /* half size at birth, how many times it grows, turn, kind */
+  attribute vec3 aTint;
+  uniform float uNow;
+  uniform vec3 uFill;
+  uniform vec3 uShade;
+  varying vec2 vUv;
+  varying float vCut;
+  varying float vInk;
+  varying float vAlpha;
+  varying float vKind;
+  varying float vLow;
+  varying float vPen;
+  varying vec3 vFill;
+  varying vec3 vDark;
+  #include <fog_pars_vertex>
+  void main() {
+    float age = uNow - aBorn.w;
+    float u = age / aGo.w;
+    vec2 corner = position.xy;
+    vKind = aLook.w;
+    vLow = 1.0;
+    vPen = 1.0;
+    if ( u < 0.0 || u >= 1.0 ) {
+      gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
+      return;
+    }
+    float open = 1.0 - ( 1.0 - u ) * ( 1.0 - u );
+    vec3 at = aBorn.xyz;
+    vec4 mvPosition;
+    vUv = corner * 0.5 + 0.5;
+    if ( aLook.w > 0.5 && aLook.w < 1.5 ) {
+      /* a spark: a bright line along the way it flies, falling */
+      at += aGo.xyz * age + vec3( 0.0, -4.9, 0.0 ) * age * age;
+      at.y = max( at.y, 0.03 );
+      vec3 v = ( modelViewMatrix * vec4( aGo.xyz + vec3( 0.0, -9.8, 0.0 ) * age, 0.0 ) ).xyz;
+      mvPosition = modelViewMatrix * vec4( at, 1.0 );
+      vec2 d = normalize( v.xy + vec2( 1e-4 ) );
+      mvPosition.xy += d * corner.x * ( aLook.x * 6.0 ) * ( 1.0 - u ) + vec2( -d.y, d.x ) * corner.y * aLook.x;
+      vCut = 0.0;
+      vInk = 0.0;
+      vAlpha = 1.0;
+    } else {
+      /* it leaves with its share of the car's speed and slows to a stop */
+      float carried = aGo.w * ( u - 0.5 * u * u );
+      float r = aLook.x * ( 1.0 + aLook.y * open );
+      at += vec3( aGo.x, 0.0, aGo.z ) * carried;
+      at.y += aGo.y * open + r * 0.62;
+      float a = aLook.z * ( 0.6 + 0.6 * u );
+      float c = cos( a );
+      float s = sin( a );
+      mvPosition = modelViewMatrix * vec4( at, 1.0 );
+      float near = 1.0 - smoothstep( 1.2, 5.6, -mvPosition.z - r );
+      vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
+      mvPosition.xy += q;
+      /* thin where it meets the road, or the road cuts it with a ruler */
+      vLow = ( at.y + q.y ) / ( 0.15 + 0.35 * r );
+      /* it thins as one thing: eaten to pieces, a cloud is a handful of worms */
+      vCut = 0.07 + 0.16 * u;
+      vInk = 0.055 * ( 1.0 - u );
+      /* the pen goes first: a thin cloud with its lines on is soap */
+      vPen = 1.0 - smoothstep( 0.1, 0.5, u );
+      vAlpha = ( aLook.w > 1.5 ? 1.0 : 0.88 * ( 1.0 - smoothstep( 0.35, 1.0, u ) ) ) * ( 1.0 - near );
+      /* one of the four clouds, by its turn */
+      float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
+      vUv = ( vUv * 0.94 + 0.03 + vec2( mod( pick, 2.0 ), floor( pick * 0.5 ) ) ) * 0.5;
+    }
+    vFill = aLook.w > 0.5 ? aTint : uFill * aTint;
+    vDark = aLook.w > 0.5 ? aTint * vec3( 1.0, 0.45, 0.2 ) : uShade * aTint;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }
+`;
+
+const FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform vec3 uInk;
+  varying vec2 vUv;
+  varying float vCut;
+  varying float vInk;
+  varying float vAlpha;
+  varying float vKind;
+  varying float vLow;
+  varying float vPen;
+  varying vec3 vFill;
+  varying vec3 vDark;
+  #include <fog_pars_fragment>
+  void main() {
+    vec3 col = vFill;
+    float a = vAlpha;
+    if ( vKind > 0.5 && vKind < 1.5 ) {
+      vec2 q = vUv * 2.0 - 1.0;
+      if ( abs( q.y ) > 1.0 - abs( q.x ) ) discard;
+    } else {
+      /* how deep in the cloud, how lit, and the pen */
+      vec3 m = texture2D( uMap, vUv ).rgb;
+      if ( m.r < vCut || a < 0.004 ) discard;
+      col = mix( vDark, vFill, smoothstep( 0.42, 0.5, m.g ) );
+      if ( vKind < 0.5 ) {
+        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * vInk * 6.0 );
+        col = mix( col, uInk, pen * 0.7 * vPen );
+      }
+    }
+    gl_FragColor = vec4( col, a * clamp( vLow, 0.0, 1.0 ) );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`;
+
+/*
+ * Four clouds on one sheet, as a hand would draw them: round lumps, each lit
+ * from the upper left with its own crescent of shade, and a pen line where
+ * one stands in front of another. Red is how deep in the cloud a point is,
+ * which is what it is eaten away by, green how lit, blue the pen.
+ */
+function cloud() {
+  const n = 128;
+  const all = n * 2;
+  const d = new Uint8Array(all * all * 4);
+  const noise = (x, y) => 0.5 + 0.25 * Math.sin(x * 21 + 3 * Math.sin(y * 13)) + 0.25 * Math.sin(y * 24 + 3 * Math.sin(x * 11));
+  for (let q = 0; q < 4; q += 1) {
+    const L = [[0.48, 0.52, 0.3], [0.62, 0.42, 0.2]];
+    const m = 7 + (q % 3);
+    for (let i = 0; i < m; i += 1) {
+      const a = (i / m) * Math.PI * 2 + q * 1.3;
+      const r = 0.09 + 0.12 * Math.abs(Math.sin(i * 2.7 + q * 1.9));
+      const o = 0.46 - r;
+      L.push([0.5 + Math.cos(a) * o * 0.92, 0.5 + Math.sin(a) * o * 0.86, r + 0.02]);
+    }
+    const Z = L.map((l, i) => (i * 0.37 + q * 0.21) % 0.12);
+    for (let y = 0; y < n; y += 1) {
+      for (let x = 0; x < n; x += 1) {
+        const u = (x + 0.5) / n;
+        const v = (y + 0.5) / n;
+        let top = -1;
+        let next = -1;
+        let lit = 0;
+        let deep = 0;
+        for (let i = 0; i < L.length; i += 1) {
+          const [a, b, r] = L[i];
+          const dx = (u - a) / r;
+          const dy = (v - b) / r;
+          const e = 1 - dx * dx - dy * dy;
+          if (e <= 0) {
+            continue;
+          }
+          const z = Math.sqrt(e) * r + Z[i];
+          deep = Math.max(deep, Math.min(1, (1 - Math.sqrt(dx * dx + dy * dy)) * r * 5.2));
+          if (z > top) {
+            next = top;
+            top = z;
+            lit = -0.5 * dx + 0.72 * dy + 0.48 * Math.sqrt(e);
+          } else if (z > next) {
+            next = z;
+          }
+        }
+        const i = ((y + (q > 1 ? n : 0)) * all + x + (q % 2 ? n : 0)) * 4;
+        const out = Math.hypot(u - 0.5, v - 0.5) * 2;
+        /* the middle goes last, and never evenly */
+        const k = deep > 0 ? Math.min(1, deep * 1.6) * (0.62 + 0.38 * noise(u, v)) * (1 - 0.35 * out * out) + 0.06 : 0;
+        d[i] = Math.round(255 * Math.min(1, k));
+        d[i + 1] = Math.round(255 * Math.max(0, Math.min(1, lit * 0.62 + 0.36)));
+        d[i + 2] = next > 0 && top - next < 0.007 ? 255 : 0;
+        d[i + 3] = 255;
+      }
+    }
+  }
+  const t = new THREE.DataTexture(d, all, all, THREE.RGBAFormat);
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+/* The same clouds once more, for their depth alone and only where they are
+ * thick enough to hide a line: the pen reads depth (the map's ink), and
+ * without this it draws the fence behind straight over the smoke. */
+const VEIL = /* glsl */ `
+  uniform sampler2D uMap;
+  varying vec2 vUv;
+  varying float vCut;
+  varying float vAlpha;
+  varying float vKind;
+  void main() {
+    if ( vKind > 0.5 ) discard;
+    if ( texture2D( uMap, vUv ).r < vCut || vAlpha < 0.3 ) discard;
+    gl_FragColor = vec4( 1.0 );
+  }
+`;
+
+const SKID_VERT = /* glsl */ `
+  attribute float dark;
+  varying float vDark;
+  #include <fog_pars_vertex>
+  void main() {
+    vDark = dark;
+    vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }
+`;
+const SKID_FRAG = /* glsl */ `
+  uniform vec3 uInk;
+  varying float vDark;
+  #include <fog_pars_fragment>
+  void main() {
+    gl_FragColor = vec4( uInk, vDark );
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`;
+
+const RIBS = 1400;
+const rand = (() => {
+  let s = 0x2f6e2b1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+})();
+
+export class CarFx {
+  constructor({
+    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true,
+  } = {}) {
+    this.most = most;
+    this.group = new THREE.Group();
+    this.group.name = 'carFx';
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const at = (n) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n);
+      a.setUsage(THREE.DynamicDrawUsage);
+      return a;
+    };
+    this.born = at(4);
+    this.go = at(4);
+    this.look = at(4);
+    this.tint = at(3);
+    this.born.array.fill(-1e6);
+    g.setAttribute('aBorn', this.born);
+    g.setAttribute('aGo', this.go);
+    g.setAttribute('aLook', this.look);
+    g.setAttribute('aTint', this.tint);
+    g.instanceCount = most;
+    this.map = cloud();
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+        uMap: { value: this.map },
+        uNow: { value: 0 },
+        uFill: { value: new THREE.Color(light) },
+        uShade: { value: new THREE.Color(shade) },
+        uInk: { value: new THREE.Color(ink) },
+      },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.material.name = 'carFx';
+    this.mesh = new THREE.Mesh(g, this.material);
+    this.mesh.name = 'carFx';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+    /* what is new is sent until it has been drawn, not until it was asked
+     * for: two frames of the game can go by for one of the screen */
+    this.mesh.onAfterRender = () => {
+      this.n = 0;
+    };
+    this.group.add(this.mesh);
+    this.next = 0;
+    this.lo = 0;
+    this.n = 0;
+    this.now = 0;
+    this.until = -1;
+    this.puffT = new Map();
+
+    if (skids) {
+      const s = new THREE.BufferGeometry();
+      this.sPos = new THREE.BufferAttribute(new Float32Array(RIBS * 12), 3);
+      this.sDark = new THREE.BufferAttribute(new Float32Array(RIBS * 4), 1);
+      this.sPos.setUsage(THREE.DynamicDrawUsage);
+      this.sDark.setUsage(THREE.DynamicDrawUsage);
+      const ix = new Uint16Array(RIBS * 6);
+      for (let i = 0; i < RIBS; i += 1) {
+        const v = i * 4;
+        ix.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
+      }
+      s.setAttribute('position', this.sPos);
+      s.setAttribute('dark', this.sDark);
+      s.setIndex(new THREE.BufferAttribute(ix, 1));
+      this.sMat = new THREE.ShaderMaterial({
+        uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uInk: { value: new THREE.Color(0x1c1822) } },
+        vertexShader: SKID_VERT,
+        fragmentShader: SKID_FRAG,
+        fog: true,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+      });
+      this.sMesh = new THREE.Mesh(s, this.sMat);
+      this.sMesh.name = 'skids';
+      this.sMesh.frustumCulled = false;
+      this.sMesh.renderOrder = 0;
+      this.sMesh.onAfterRender = () => {
+        this.sN = 0;
+      };
+      this.group.add(this.sMesh);
+    }
+    this.sNext = 0;
+    this.sFrom = 0;
+    this.sN = 0;
+    this.sAll = 0;
+    if (this.sMesh) {
+      this.sMesh.geometry.setDrawRange(0, 0);
+    }
+    this.ends = new Map();
+  }
+
+  /* One quad into the ring. */
+  add(x, y, z, vx, vy, vz, life, size, grow, turn, kind, r, g, b) {
+    const i = this.next;
+    this.next = (i + 1) % this.most;
+    this.n += 1;
+    const t = this.now;
+    this.born.array.set([x, y, z, t], i * 4);
+    this.go.array.set([vx, vy, vz, life], i * 4);
+    this.look.array.set([size, grow, turn, kind], i * 4);
+    this.tint.array.set([r, g, b], i * 3);
+    this.until = Math.max(this.until, t + life);
+  }
+
+  smoke(x, y, z, vx, vz, much, tint = null) {
+    const h = rand();
+    const life = 1.1 + 1.5 * much * (0.7 + 0.6 * h);
+    this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, 0.35 + 0.5 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
+      0.3 + 0.26 * much, 2.6 + 2.8 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+  }
+
+  sparks(x, y, z, vx, vz, n) {
+    for (let i = 0; i < n; i += 1) {
+      this.add(x, y, z, vx * (0.3 + 0.5 * rand()) + (rand() - 0.5) * 5, 1 + 3.4 * rand(), vz * (0.3 + 0.5 * rand()) + (rand() - 0.5) * 5,
+        0.25 + 0.35 * rand(), 0.02 + 0.014 * rand(), 0, 0, 1, 1, 0.55 + 0.35 * rand(), 0.16);
+    }
+  }
+
+  flame(x, y, z, vx, vz, size) {
+    this.add(x, y - size * 0.4, z, vx, 0, vz, 0.06 + 0.04 * rand(), size * 0.8, 0.7, rand() * 6, 2, 1, 0.72, 0.2);
+    this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
+  }
+
+  mark(key, x, y, z, rx, rz, wide, dark) {
+    if (!this.sMesh) {
+      return;
+    }
+    let e = this.ends.get(key);
+    if (!e) {
+      e = {
+        on: false, x: 0, y: 0, z: 0, ax: 0, az: 0, bx: 0, bz: 0, dark: 0,
+      };
+      this.ends.set(key, e);
+    }
+    const ax = x - rx * wide * 0.5;
+    const az = z - rz * wide * 0.5;
+    const bx = x + rx * wide * 0.5;
+    const bz = z + rz * wide * 0.5;
+    if (e.on) {
+      const d = Math.hypot(x - e.x, z - e.z);
+      if (d < 0.24) {
+        return;
+      }
+      if (d < 4) {
+        const i = this.sNext;
+        this.sNext = (i + 1) % RIBS;
+        this.sN += 1;
+        this.sAll = Math.min(RIBS, this.sAll + 1);
+        this.sPos.array.set([e.ax, e.y, e.az, e.bx, e.y, e.bz, ax, y, az, bx, y, bz], i * 12);
+        this.sDark.array.set([e.dark, e.dark, dark, dark], i * 4);
+      }
+    }
+    /* a line starts at nothing */
+    e.dark = e.on ? dark : 0;
+    e.on = true;
+    e.x = x;
+    e.y = y;
+    e.z = z;
+    e.ax = ax;
+    e.az = az;
+    e.bx = bx;
+    e.bz = bz;
+  }
+
+  lift(key) {
+    const e = this.ends.get(key);
+    if (e) {
+      e.on = false;
+      e.dark = 0;
+    }
+  }
+
+  /*
+   * Everything a car leaves, from its pose `p`, once a frame of `dt`, s.
+   * `slot` keeps one car's lines from another's. `y` is the road under it.
+   */
+  from(slot, p, body, dt, tint = null) {
+    const hx = p[P.hx];
+    const hz = p[P.hz];
+    const vx = p[P.vx];
+    const vz = p[P.vz];
+    const y = p[P.y];
+    const w = (body.wheel && body.wheel.width) || 0.25;
+    /* the wheels turn over on the way out of a bend too, and a car driving
+     * straight in a cloud of its own hides both: that is a wisp, the cloud
+     * is for a slide and for a burnout on the spot */
+    const side0 = Math.min(1, Math.max(0, (Math.abs(p[P.slip]) - 0.06) / 0.28));
+    const show = Math.max(side0, Math.min(1, Math.max(0, (7 - Math.abs(p[P.speed])) / 4)));
+    for (let k = 0; k < 2; k += 1) {
+      const much = p[k ? P.smokeR : P.smokeL] * (0.06 + 0.94 * show);
+      const key = slot * 8 + k;
+      const side = (k ? 1 : -1) * 0.785;
+      const x = p[P.x] + hx * body.axleR - hz * side;
+      const z = p[P.z] + hz * body.axleR + hx * side;
+      if (much > 0.02) {
+        this.mark(key, x, y + 0.018, z, -hz, hx, w * 0.92, 0.2 + 0.42 * much);
+      } else {
+        this.lift(key);
+      }
+      let t = (this.puffT.get(key) || 0) - dt;
+      if (much > 0.07) {
+        /* as many as were due, each back where the wheel was: a slow screen
+         * has the same cloud as a fast one */
+        for (let i = 0; t <= 0 && i < 5; i += 1) {
+          const back = Math.min(dt, -t);
+          this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint);
+          t += 0.034 + 0.075 * (1 - much);
+        }
+        t = Math.max(t, 0);
+      } else {
+        t = Math.max(t, 0);
+      }
+      this.puffT.set(key, t);
+    }
+    if (p[P.smokeF] > 0.25) {
+      for (let k = 0; k < 2; k += 1) {
+        const side = (k ? 1 : -1) * 0.78;
+        this.mark(slot * 8 + 2 + k, p[P.x] + hx * body.axleF - hz * side, y + 0.016, p[P.z] + hz * body.axleF + hx * side, -hz, hx, w * 0.7, 0.2 * p[P.smokeF]);
+      }
+    } else {
+      this.lift(slot * 8 + 2);
+      this.lift(slot * 8 + 3);
+    }
+  }
+
+  frame(nowMs) {
+    const now = nowMs / 1000;
+    this.material.uniforms.uNow.value = now;
+    this.now = now;
+    this.mesh.visible = this.until > now;
+    /* nothing drawn, nothing sent: it all goes when there is */
+    this.n = Math.min(this.n, this.most);
+    if (this.n > 0 && this.mesh.visible) {
+      const all = this.n >= this.most;
+      for (const [a, w] of [[this.born, 4], [this.go, 4], [this.look, 4], [this.tint, 3]]) {
+        a.clearUpdateRanges();
+        if (!all) {
+          const from = (this.next - this.n + this.most) % this.most;
+          if (from + this.n <= this.most) {
+            a.addUpdateRange(from * w, this.n * w);
+          } else {
+            a.addUpdateRange(from * w, (this.most - from) * w);
+            a.addUpdateRange(0, (from + this.n - this.most) * w);
+          }
+        }
+        a.needsUpdate = true;
+      }
+    }
+    if (this.sN > 0) {
+      const all = this.sN >= RIBS;
+      for (const [a, w] of [[this.sPos, 12], [this.sDark, 4]]) {
+        a.clearUpdateRanges();
+        if (!all) {
+          const from = (this.sNext - this.sN + RIBS) % RIBS;
+          if (from + this.sN <= RIBS) {
+            a.addUpdateRange(from * w, this.sN * w);
+          } else {
+            a.addUpdateRange(from * w, (RIBS - from) * w);
+            a.addUpdateRange(0, (from + this.sN - RIBS) * w);
+          }
+        }
+        a.needsUpdate = true;
+      }
+      this.sMesh.geometry.setDrawRange(0, this.sAll * 6);
+    }
+  }
+
+  /* The air cleared; the road too, if asked. */
+  clear(road = false) {
+    this.born.array.fill(-1e6);
+    this.n = this.most;
+    this.until = -1;
+    this.puffT.clear();
+    for (const e of this.ends.values()) {
+      e.on = false;
+    }
+    if (road && this.sMesh) {
+      this.sDark.array.fill(0);
+      this.sN = RIBS;
+    }
+  }
+
+  /* Hide the lines behind the smoke: one more draw while there is any, so
+   * it is asked for by the drive and not by every map with a car on it. */
+  veil() {
+    if (this.vMesh) {
+      return;
+    }
+    this.vMat = new THREE.ShaderMaterial({
+      uniforms: this.material.uniforms,
+      vertexShader: VERT.replace(/#include <fog[a-z_]*>/g, ''),
+      fragmentShader: VEIL,
+      transparent: true,
+      colorWrite: false,
+    });
+    this.vMesh = new THREE.Mesh(this.mesh.geometry, this.vMat);
+    this.vMesh.name = 'carFxVeil';
+    this.vMesh.frustumCulled = false;
+    this.vMesh.renderOrder = 7;
+    this.mesh.add(this.vMesh);
+  }
+
+  dispose() {
+    if (this.vMat) {
+      this.vMat.dispose();
+    }
+    this.group.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.material.dispose();
+    this.map.dispose();
+    if (this.sMesh) {
+      this.sMesh.geometry.dispose();
+      this.sMat.dispose();
+    }
+  }
+}

@@ -36,6 +36,13 @@
 const COVERS = {
   dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
   dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+  surf: {
+    name: 'Ryujin Point', line: 'In off the rope, down the face and into the green room', tag: 'Big wave', look: 'is-surf',
+  },
+  gtring: { name: 'Ryusei Ring', line: 'Fourteen corners between the harbour and the mountain', tag: 'GT racing', car: 'gt' },
+  drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
+  dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },
+  ekimae: { name: 'Ekimae Drift', line: 'City streets, walls both sides, no room to be shy', tag: 'Sideways', car: 'drift' },
 };
 export const hasCover = (id) => Boolean(COVERS[id]);
 
@@ -58,6 +65,68 @@ const TIPS_TOUCH = [
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+];
+
+const SURF_KEYS = [
+  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
+  'Let go of the rope with W when the wave stands up. Early and you miss it, late and it takes you with it.',
+  'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
+  'The bar at the bottom is how near the curl is. The green part is where the power is.',
+  'S slows you down. Out on the shoulder with a barrel coming, that is how you get inside it.',
+  'In the barrel, W runs from the foam and S waits for it. Come out dry and the crowd goes off.',
+  'Hold Space on the way up, let go at the lip, and it throws you. A and D spin the board.',
+  'Hold Space again in the air for a hand on the board. Let go before you land.',
+  'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
+  'Three waves a heat and your best two count, so the third one is for showing off.',
+  'V changes the camera. See the barrel from your own eyes at least once.',
+  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+];
+const SURF_TOUCH = [
+  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
+  'Drag on the left to turn. Let go of the rope when the wave stands up.',
+  'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
+  'Slow down on the shoulder and the barrel comes to you.',
+  'Hold Pop on the way up and let go at the lip to fly. Hold it again up there for a hand on the board.',
+  'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
+  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+];
+const TIPS_GT = [
+  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'W to go, S to brake, A and D to steer. On a pad it is the triggers and the stick, on a radio the right stick.',
+  'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
+  'Slow in, fast out. Brake while the car is straight and be back on the power early.',
+  'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',
+  'All four wheels past the kerb is off the track. Three warnings and it costs you seconds.',
+  'Four cars, four tempers. The Shiden turns in now. The Tengu forgives. Try them all.',
+  'V changes the camera. Try the cockpit once you know the corners.',
+  'Spun it? Press R and a marshal puts you back on the road.',
+  'Practice on your own first. Your best lap drives round with you as a ghost.',
+  'When the race is done, watch the film. The circuit has a camera at every corner.',
+];
+const TIPS_GT_TOUCH = [
+  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'Drag on the left to steer. Hold Go, and with Full help it brakes for the corners.',
+  'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
+  'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',
+  'When the race is done, watch the film. The circuit has a camera at every corner.',
+];
+
+/* The roads with drift cars on them (src/game/drift/drive.js). */
+const TIPS_CAR = [
+  'Drive it or film it. Pause and pick Drive a drift car, or fly your quad after the ones already out there.',
+  'Going in: off the gas, turn, and pull the hand brake. When the tail comes round, get back on the gas.',
+  'Then steer the way you are sliding. The gas holds the slide, not the wheel.',
+  'Too far round? Ease off the gas. Straightening up? Give it more.',
+  'Nose by the posts inside the bend, tail over the pink paint outside it. That is the line the judges want.',
+  'Swing it from one bend to the next without straightening up and the multiplier climbs.',
+  'Tail close to a wall lifts the multiplier. Tail in the wall drops the lot.',
+  'Chasing in a battle? Match their angle and stay on their door.',
+  'V changes the camera. The film of your run is cut from all of them.',
+  'The dark rubber on the road is where the good line goes. Follow it.',
+];
+const TIPS_CAR_TOUCH = [
+  'Drag on the left to steer. Hold Gas on the right, and Hand to throw the tail out.',
+  ...TIPS_CAR.slice(1, 8),
 ];
 
 const CSS = `
@@ -83,9 +152,13 @@ const CSS = `
 .rc-bob { position: absolute; inset: 0; animation: rc-bob .34s ease-in-out infinite alternate; will-change: transform; }
 @keyframes rc-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px) rotate(-1.2deg); } }
 .rc-bike svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rc-bike.is-gt { left: -84px; width: 168px; height: 60px; } .is-gt .rc-w { z-index: 1; width: 31px; height: 31px; border-width: 6px; animation-duration: .24s; background: conic-gradient(#ffc83d 0 6%, #2a2733 6% 20%, #ffc83d 20% 26%, #2a2733 26% 40%, #ffc83d 40% 46%, #2a2733 46% 60%, #ffc83d 60% 66%, #2a2733 66% 80%, #ffc83d 80% 86%, #2a2733 86%); } .is-gt .rc-w.a { left: 22px; } .is-gt .rc-w.b { right: 22px; } .is-gt .rc-dust { right: 150px; } .is-gt .rc-bob { animation-duration: .13s; }
 .rc-w { position: absolute; bottom: 0; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid #15151b; border-radius: 50%; background: conic-gradient(#15151b 0 3%, #e9e2d0 3% 25%, #15151b 25% 28%, #e9e2d0 28% 50%, #15151b 50% 53%, #e9e2d0 53% 75%, #15151b 75% 78%, #e9e2d0 78%); animation: rc-roll .42s linear infinite; will-change: transform; }
 .rc-w.a { left: 6px; } .rc-w.b { right: 2px; }
 @keyframes rc-roll { to { transform: rotate(360deg); } }
+/* The car stands on its own wheels, and what comes off them is smoke. */
+.rc-bike.is-drift { left: -75px; width: 150px; height: 62px; } .is-drift .rc-w { width: 30px; height: 30px; z-index: 1; } .is-drift .rc-w.a { left: 18px; } .is-drift .rc-w.b { right: 23px; }
+.is-drift .rc-dust { right: 118px; } .is-drift .rc-dust u { width: 26px; height: 26px; background: #f3ede2; }
 .rc-dust { position: absolute; right: 96px; bottom: 2px; width: 70px; height: 26px; }
 .rc-dust u { position: absolute; bottom: 0; right: 0; width: 18px; height: 18px; border-radius: 50%; background: #ecd9b0; border: 3px solid var(--ink-line); animation: rc-puff .7s linear infinite; will-change: transform, opacity; }
 .rc-dust u:nth-child(2) { animation-delay: -.23s; } .rc-dust u:nth-child(3) { animation-delay: -.46s; }
@@ -95,6 +168,12 @@ const CSS = `
 #loading.is-ride .loading-joke { order: 2; margin: 8px 0 0; padding: 0; min-height: 2.9em; max-width: 46em; border: 0; background: none; text-align: left; font-size: clamp(14px, 1.3vw, 19px); }
 #loading.is-ride .loading-joke::before, #loading.is-ride .loading-joke::after { display: none; }
 #loading.is-ride .loading-meta { position: absolute; right: clamp(20px, 5vw, 84px); bottom: clamp(18px, 3.4vh, 38px); margin: 0; }
+#loading.is-surf { background: #14507c; }
+#loading.is-surf .rc-name i { background: #f1b53a; color: var(--ink-line); }
+#loading.is-surf .loading-fill { background: radial-gradient(circle, rgba(11,17,22,.25) 0 1px, transparent 1.6px) 0 0 / 5px 5px, linear-gradient(90deg, #1f6fb0, #2bc3a4); }
+#loading.is-surf .rc-dust u { background: #fff3dc; }
+#loading.is-surf .rc-dust { right: 84px; }
+#loading.is-surf .rc-bob { animation-duration: .8s; }
 @media (max-height: 480px) { .rc-name b { font-size: 44px; } .rc-name span { display: none; } .rc-name { top: 14px; } #loading.is-ride .loading-panel { padding-top: 46px; padding-bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .rc-pic, .rc-bob, .rc-w, .rc-dust u { animation: none; } .rc-dust { display: none; } }
 `;
@@ -112,6 +191,36 @@ const BIKE = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" strok
 <path d="M61 27 64 40 76 38" stroke="#0b1116" stroke-width="10"/><path d="M61 27 64 40 76 38" stroke="#fbf6e8" stroke-width="5.5"/>
 <path d="M63 16a12 12 0 0 1 23-4l4 1-3 5 1 8-9 3-9-2z" fill="#7fe0b8" stroke="#0b1116" stroke-width="4"/>
 <path d="M75 14h11v7H76z" fill="#20222c" stroke="#0b1116" stroke-width="2"/><path d="M80 7 95 9" stroke="#0b1116" stroke-width="5"/></svg>`;
+
+/* The surfer, side on, going right, crouched with the arms out. */
+const BOARD = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 76C30 84 74 84 101 70 78 71 30 71 4 76Z" fill="#ffc53d" stroke="#0b1116" stroke-width="4"/>
+<path d="M22 79 17 87" stroke="#0b1116" stroke-width="5"/><path d="M40 75.500 72 75" stroke="#e8432e" stroke-width="3"/>
+<g stroke="#0b1116" stroke-width="13"><path d="M34 72 31 56 46 49"/><path d="M68 71 66 55 49 48"/></g>
+<g stroke="#e04a30" stroke-width="8"><path d="M34 71 31 56 46 49"/><path d="M68 70 66 55 49 48"/></g>
+<path d="M47 48C48 39 53 33 60 29" stroke="#0b1116" stroke-width="19"/><path d="M47 48C48 39 53 33 60 29" stroke="#fff0d2" stroke-width="13"/>
+<g stroke="#0b1116" stroke-width="10"><path d="M57 32 40 30 27 36"/><path d="M60 32 76 34 88 26"/></g>
+<g stroke="#e04a30" stroke-width="5.5"><path d="M57 32 40 30 27 36"/><path d="M60 32 76 34 88 26"/></g>
+<circle cx="68" cy="17" r="8.5" fill="#f0b98c" stroke="#0b1116" stroke-width="4"/>
+<path d="M75 10C66 2 55 6 49 14 54 13 57 16 60 22 63 17 68 13 75 10Z" fill="#ffe08a" stroke="#0b1116" stroke-width="3.5"/></svg>`;
+/* A race car, side on, going right. */
+const GTCAR = `<svg viewBox="0 0 168 60" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 17H30M16 17 20 30" stroke="#0b1116" stroke-width="7"/><path d="M8 17H30" stroke="#27407c" stroke-width="3"/>
+<path d="M9 44C8 33 13 28 26 27L52 25C60 15 72 10 88 10 101 10 110 17 119 26 138 28 152 32 160 41L161 47 9 48Z" fill="#ffc83d" stroke="#0b1116" stroke-width="5"/>
+<path d="M60 25C66 18 76 15 88 15V26ZM93 15C101 16 107 20 112 27L93 26Z" fill="#26324f" stroke="#0b1116" stroke-width="3"/>
+<path d="M12 38 58 33 76 39 159 41" stroke="#27407c" stroke-width="5"/><circle cx="86" cy="35" r="8" fill="#fffaf0" stroke="#0b1116" stroke-width="2.5"/><path d="M83 32h6l-3 7" stroke="#0b1116" stroke-width="2.5"/>
+<path d="M147 34 157 39" stroke="#fffaf0" stroke-width="4"/><path d="M10 34 12 40" stroke="#e2443c" stroke-width="4"/>
+<path d="M20 48a18 18 0 0 1 36 0M112 48a18 18 0 0 1 36 0" fill="#15151b" stroke="#0b1116" stroke-width="3"/></svg>`;
+/* And a drift car, side on, nose down and on full lock. */
+const CAR = `<svg viewBox="0 0 150 62" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 40 11 26 34 22 53 9 88 9 106 23 133 28 141 34 141 46 9 47Z" fill="#fbf6e8" stroke="#0b1116" stroke-width="5"/>
+<path d="M10 36 40 33 74 36 141 37 141 46 9 47Z" fill="#ec6d97"/>
+<path d="M42 22 55 13 69 13 69 23ZM75 13 87 13 99 23 75 23Z" fill="#35405e" stroke="#0b1116" stroke-width="3"/>
+<path d="M4 17 24 17M12 17 13 25M20 17 21 24" stroke="#0b1116" stroke-width="5"/>
+<path d="M72 13 71 45" stroke="#0b1116" stroke-width="2.5"/>
+<path d="M131 31 139 33" stroke="#ffd25e" stroke-width="5"/><path d="M10 30 10 34" stroke="#ff4d3f" stroke-width="5"/>
+<path d="M17 47a17 17 0 0 1 33 0ZM96 47a17 17 0 0 1 33 0Z" fill="#0b1116"/>
+<path d="M9 47 141 47" stroke="#0b1116" stroke-width="5"/></svg>`;
 
 /*
  * Dress `loading` for map `id`, until its next run or a failure. `base` is
@@ -144,7 +253,7 @@ export function dressLoading(loading, id, base = '') {
   img.src = src;
   const name = make('div', 'rc-name');
   const tag = document.createElement('i');
-  tag.textContent = 'Downhill';
+  tag.textContent = c.tag || 'Downhill';
   const big = document.createElement('b');
   big.textContent = c.name;
   const line = document.createElement('span');
@@ -158,14 +267,19 @@ export function dressLoading(loading, id, base = '') {
   const hill = document.createElement('div');
   hill.className = 'rc-hill';
   home.insertBefore(hill, track);
-  const go = make('div', 'rc-go', `<div class="rc-bike"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${BIKE}</div></div>`);
+  const drawn = c.look ? BOARD : c.car === 'gt' ? GTCAR : (c.car ? CAR : BIKE);
+  const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ` is-car is-${c.car}` : ''}"><div class="rc-dust"><u></u><u></u><u></u></div>${c.look ? '' : '<div class="rc-w a"></div><div class="rc-w b"></div>'}<div class="rc-bob">${drawn}</div></div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  loading.lines = coarse ? TIPS_TOUCH : TIPS_KEYS;
+  const tips = c.look === 'is-surf' ? [SURF_KEYS, SURF_TOUCH] : c.car === 'gt' ? [TIPS_GT, TIPS_GT_TOUCH] : (c.car ? [TIPS_CAR, TIPS_CAR_TOUCH] : [TIPS_KEYS, TIPS_TOUCH]);
+  loading.lines = tips[coarse ? 1 : 0];
   loading.follow(go);
   root.classList.add('is-ride');
+  if (c.look) {
+    root.classList.add(c.look);
+  }
   loading.undress = () => {
-    root.classList.remove('is-ride');
+    root.classList.remove('is-ride', 'is-surf');
     home.insertBefore(track, was);
     hill.remove();
     name.remove();

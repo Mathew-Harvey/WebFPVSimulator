@@ -191,7 +191,7 @@ export function drawPines(kit, list, low) {
     /* how far up the last tier starts: high, or the top of every tree is one
      * plain cone */
     const climb = low ? (t.near ? 0.94 : 0.86) : 0.98;
-    const chunk = chunkOf(t.x, t.z);
+    const chunk = t.chunk || chunkOf(t.x, t.z);
     const base = 1.25;
     const top = t.h;
     const seed = hash2(Math.round(t.x * 7), Math.round(t.z * 7), 19);
@@ -334,7 +334,7 @@ export function drawRocks(kit, list, low) {
       const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
       nor.setXYZ(i, v[0] / l, v[1] / l, v[2] / l);
     }
-    kit.begin(0, 0, 0, 0, chunkOf(k.x, k.z));
+    kit.begin(0, 0, 0, 0, k.chunk || chunkOf(k.x, k.z));
     kit.add(k.m, g);
   }
   ball.dispose();

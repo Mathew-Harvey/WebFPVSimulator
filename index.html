@@ -2906,8 +2906,7 @@
       .gate-card-mp-find { grid-area: find; }
       .gate-card-mp-code { grid-area: code; }
       .gate-card-mp-pilot { grid-area: pilot; }
-      /* The mini games page: the nine games, four over three over the two
-         downhill courses. Every
+      /* The mini games page: the twelve games, four a row. Every
          card needs a name here: one without lands in an implicit row, and
          Quad Ball and Ridgeline MX were there for a day, squashed to a line
          nobody could see (2026-10-30, scripts/minigames-check.js reads the
@@ -2918,29 +2917,40 @@
         grid-template-rows: repeat(3, minmax(0, 1fr));
         grid-template-areas:
           "dog dog dog rib rib rib goat goat goat inf inf inf"
-          "drift drift drift drift ball ball ball ball moto moto moto moto"
-          "steps steps steps steps steps steps ridge ridge ridge ridge ridge ridge";
+          "drive drive drive drift drift drift ball ball ball moto moto moto"
+          "steps steps steps ridge ridge ridge surf surf surf ring ring ring";
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
       .gate-card-mg-goats { grid-area: goat; }
+      .gate-card-mg-drive { grid-area: drive; }
       .gate-card-mg-drift { grid-area: drift; }
       .gate-card-mg-ball { grid-area: ball; }
       .gate-card-mg-moto { grid-area: moto; }
       .gate-card-mg-dhsteps { grid-area: steps; }
       .gate-card-mg-dhridge { grid-area: ridge; }
+      .gate-card-mg-surf { grid-area: surf; }
+      .gate-card-mg-gtring { grid-area: ring; }
       .gate-card-mg-infected { grid-area: inf; }
       /* The downhill courses' ride mode (src/game/ride.js): the clock on a
          slip of paper, the call lettered across the middle. */
-      .is-riding .osd, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
+      .is-riding .osd, .is-riding .banner, .is-riding .score-hud, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
+      /* Pause stays, over the ride's own page: on a phone it is the only way
+         to the menu and so the only way out. */
+      .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
       /* In a room the round's clock and best reel stay: the marks over the
          other quads and the pilot's own reel are the camera's. */
       .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
+      /* At the wheel of a drift car none of it is the driver's: the round is
+         the filmers', and the driver has a score of their own. */
+      .is-driving .df-hud { display: none !important; }
+      .is-film #tg .roomchip { display: none; }
       .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
-      .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
+      /* the pause sheet has the screen to itself: on a phone the buttons were
+         lying on its rows */
+      .ride-hud.is-paused > * { display: none; }
       .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
-      .ride-hud.is-paused :is(.ride-top, .ride-strip, .ride-gauge, .ride-touch, .ride-rush) { display: none; }
       .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
       /* The rush: two sheets of ink strokes round the edge of the frame, cut
          clear of the middle, shown in turn. Only opacity and transform ever
@@ -3001,7 +3011,7 @@
       .ride-p-acts button { padding: 11px 5px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
       .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
       .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
-      .ride-p-acts button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
+      .ride-panel button.is-pick { box-shadow: 0 0 0 4px var(--sakura), 5px 5px 0 4px var(--ri); }
       .ride-touch { position: absolute; inset: 0; }
       .ride-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
       .ride-steer i { position: absolute; left: 24%; bottom: 42px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--ri); }
@@ -3010,6 +3020,52 @@
       .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
       .ride-t-hop { right: 150px; bottom: 124px; width: 78px; height: 78px; border-radius: 50%; }
       .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
+      /* the surf game (src/game/surf.js), in the ride's own clothes */
+      .surf-hud .ride-top { min-width: 190px; }
+      .surf-hud .ride-time { font-size: 58px; line-height: .95; }
+      .surf-flow { position: relative; height: 18px; margin: 5px 0 4px; border: 3px solid var(--ri); background: #cfe0ea; overflow: hidden; }
+      .surf-flow i { position: absolute; inset: 0; background: #2bc3a4; transform: scaleX(0); transform-origin: 0 50%; }
+      .surf-flow.is-full i { background: var(--amber); }
+      .surf-flow span, .surf-flow b { position: absolute; top: 0; font: 900 italic 12px/12px var(--ui-font); } .surf-flow span { left: 5px; } .surf-flow b { right: 5px; }
+      .surf-goals { margin: 2px 0 12px; font: 800 14px/1.3 var(--ui-font); } .surf-goals > b { display: block; margin-bottom: 3px; font: 900 italic 14px/1.3 var(--ui-font); }
+      .surf-goal { position: relative; padding: 2px 0 2px 22px; } .surf-goal::before { content: ''; position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border: 3px solid var(--ri); box-sizing: border-box; }
+      .surf-goal.is-done::before { background: #2bc3a4; } .surf-heat .surf-goal { margin: 5px 8px 0; padding-left: 20px; font: 900 italic 14px/1.3 var(--ui-font); }
+      .surf-hud .ride-tip { bottom: 92px; font-size: 16px; }
+      .surf-meter { position: absolute; left: 50%; bottom: 40px; width: min(440px, 40vw); height: 12px; transform: translateX(-50%); border: 3px solid var(--ri); background: linear-gradient(90deg, #17659a 0 52%, var(--mint) 52% 78%, #ff6f5e 78%); box-shadow: 0 0 0 2px var(--cream), 5px 6px 0 var(--ri); }
+      .surf-meter span { position: absolute; top: 20px; font: 900 italic 13px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 4px var(--ri); paint-order: stroke fill; }
+      .surf-meter span:nth-child(1) { left: 0; } .surf-meter span:nth-child(2) { left: 58%; } .surf-meter span:nth-child(3) { right: 0; }
+      .surf-meter .ride-dot { top: 50%; left: 0; transition: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 3px; }
+      .surf-meter.is-hot .ride-dot { background: var(--mint); }
+      .surf-meter.is-now .ride-dot { background: #ff6f5e; animation: surf-now .22s steps(2) infinite; }
+      @keyframes surf-now { 50% { width: 24px; height: 24px; margin: -12px 0 0 -12px; } }
+      .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note), .ride-hud.is-over :is(.surf-meter, .ride-gauge, .ride-tip) { display: none; }
+      .surf-note { position: absolute; left: 50%; top: 36%; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 82vw); padding: 9px 16px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 5px 5px 0 var(--ri); font: 800 16px/1.35 var(--ui-font); text-align: center; }
+      .surf-note:empty { display: none; }
+      .surf-heat { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%) rotate(-1deg); display: flex; align-items: center; gap: 22px; padding: 14px 20px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 9px 9px 0 var(--ri); animation: surf-in .22s cubic-bezier(.2,1.6,.4,1); }
+      @keyframes surf-in { from { transform: translateX(-50%) translateY(60px) rotate(3deg); } }
+      .surf-mark { text-align: center; min-width: 130px; }
+      .surf-mark b { display: block; font: 900 italic 84px/.9 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .surf-mark span { display: inline-block; margin-top: 6px; padding: 5px 9px; font: 900 italic 15px/1 var(--ui-font); background: var(--amber); border: 3px solid var(--ri); transform: rotate(-3deg); }
+      .surf-rows { min-width: 300px; font: 800 15px/1.75 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .surf-rows > div { display: grid; grid-template-columns: 20px 1fr repeat(3, 38px) 52px; gap: 4px; padding: 0 8px; }
+      .surf-rows i { font-style: normal; text-align: right; opacity: .55; } .surf-rows i.is-in { opacity: 1; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
+      .surf-rows em { font: 900 italic 18px/1.45 var(--ui-font); text-align: right; }
+      .surf-rows .is-me { background: var(--amber); }
+      .ride-panel .surf-rows { min-width: 0; margin: 4px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
+      .surf-hud .ride-p-acts { grid-template-columns: 1fr 1fr; }
+      /* a phone on its side: the panel is a page wide and all of it is there */
+      @media (max-height: 480px) {
+        .surf-hud .ride-panel { width: min(560px, 74vw); padding: 10px 18px 12px; left: 18px; max-height: 96vh; }
+        .surf-hud .ride-p-time { font-size: 38px; }
+        .surf-hud .ride-p-row { margin: 4px 0 6px; } .surf-hud .ride-p-row b { font-size: 17px; }
+        .ride-panel .surf-rows { font-size: 13px; line-height: 1.45; margin-bottom: 4px; }
+        .surf-hud .ride-p-acts { grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 8px; } .surf-hud .ride-p-acts button.is-first { grid-column: auto; font-size: 13px; } .surf-hud .ride-p-acts button { min-height: 44px; line-height: 1.1; }
+      }
+      .surf-wipe { position: absolute; inset: 0; --w: 0; }
+      .surf-wipe i { position: absolute; left: -10%; right: -10%; height: 130%; top: calc(108% - var(--w) * 140%); background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
+      .surf-wipe i:nth-child(1) { background: #17659a; margin-top: -9vh; } .surf-wipe i:nth-child(2) { background: #a9c4e2; margin-top: -4vh; left: -14%; }
+      @media (pointer: coarse) { .surf-meter { bottom: auto; top: 18px; } .surf-hud .ride-tip { bottom: auto; top: 112px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 46vw; font-size: 14px; } .surf-hud .ride-t-again { top: 60px; } }
+      @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
       .ride-t-pause { right: max(16px, env(safe-area-inset-right)); top: 16px; padding: 9px 14px; }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-strip span { display: none; } }
       @media (pointer: coarse) and (orientation: portrait) { .ride-top { top: 74px; } .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }

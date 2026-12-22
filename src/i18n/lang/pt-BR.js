@@ -2031,6 +2031,7 @@ export default {
 "13y12vk": "Parciais",
 "17pgvh6": "Câmera de {0}",
 "1942f8z": "Bateria",
+"12pfrmt": "Corra com um GT em cinco pistas contra bots ou amigos, ou persiga o pelotão com seu quad e filme.",
 "qj8ga3": "Desmarcar: não voei isso",
 "1upd6w1": "Eu já sei voar isso",
 "1fy57tr": "Abre quando todas as partes de {0} forem concluídas.",

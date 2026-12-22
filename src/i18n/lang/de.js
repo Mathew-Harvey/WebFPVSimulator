@@ -2031,6 +2031,7 @@ export default {
 "13y12vk": "Zwischenzeiten",
 "17pgvh6": "Kamera von {0}",
 "1942f8z": "Durchgang",
+"12pfrmt": "Fahr einen GT auf fünf Strecken gegen Bots oder Freunde, oder jag das Feld mit deinem Quad und film es.",
 "qj8ga3": "Markierung entfernen: Das bin ich nicht geflogen",
 "1upd6w1": "Das kann ich schon fliegen",
 "1fy57tr": "Öffnet sich, wenn jeder Teil von {0} abgeschlossen ist.",

@@ -2031,6 +2031,7 @@ export default {
 "13y12vk": "Parciales",
 "17pgvh6": "La cámara de {0}",
 "1942f8z": "Manga",
+"12pfrmt": "Corre con un GT en cinco circuitos contra bots o amigos, o persigue al grupo con tu quad y grábalo.",
 "qj8ga3": "Desmarcar: no he volado esto",
 "1upd6w1": "Ya sé volar esto",
 "1fy57tr": "Se abre cuando terminas todas las partes de {0}.",

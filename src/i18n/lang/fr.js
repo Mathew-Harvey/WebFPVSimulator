@@ -2031,6 +2031,7 @@ export default {
 "13y12vk": "Intermédiaires",
 "17pgvh6": "Caméra de {0}",
 "1942f8z": "Série",
+"12pfrmt": "Cours en GT sur cinq circuits contre des bots ou des amis, ou poursuis le peloton avec ton quad et filme-le.",
 "qj8ga3": "Retirer la marque : je n'ai pas volé ça",
 "1upd6w1": "Je sais déjà voler ça",
 "1fy57tr": "S'ouvre quand chaque partie de {0} est terminée.",

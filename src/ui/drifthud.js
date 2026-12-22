@@ -83,6 +83,51 @@ export class DriftHud extends DogfightHud {
     return null;
   }
 
+  /*
+   * WHERE THE SURFER IS. A car is on a road and the road says where to look;
+   * a sea is a kilometre of blue with somebody on it, so the nearest one has
+   * an arrow to them and, until the lens is close, a mark over their head.
+   */
+  findSurfer(ctx, g, camera, mx, my, mz) {
+    const poses = g.pen.poses();
+    const { cars } = g.film;
+    let near = null;
+    let best = Infinity;
+    for (let c = 0; c < cars.length; c += 1) {
+      const p = poses[cars[c].slot];
+      if (p && p.on) {
+        const d = (p.x - mx) ** 2 + (p.y - my) ** 2 + (p.z - mz) ** 2;
+        if (d < best) {
+          best = d;
+          near = p;
+        }
+      }
+    }
+    if (!near) {
+      return;
+    }
+    const d = Math.sqrt(best);
+    const p = this.project(near.x, near.y + 2.4, near.z, camera, this.onP);
+    if (p.behind || p.x < 8 || p.x > this.w - 8 || p.y < 8 || p.y > this.h - 8) {
+      this.edgeArrow(ctx, p, MINT, 'SURFER', true);
+      return;
+    }
+    if (d < 26) {
+      return;
+    }
+    this.mark(p.x, p.y - 12, 34);
+    ctx.fillStyle = MINT;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(p.x - 13, p.y - 22);
+    ctx.lineTo(p.x, p.y - 6);
+    ctx.lineTo(p.x + 13, p.y - 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
   frame(g, t, camera, nowMs, extra = {}) {
     if (!this.visible) {
       return;
@@ -147,7 +192,11 @@ export class DriftHud extends DogfightHud {
       ctx.fillStyle = MINT;
       ctx.fillText(String(g.pops[i]), p.x, top - 19);
     }
-    this.offDraw(ctx, g);
+    if (!g.sea) {
+      this.offDraw(ctx, g);
+    } else if (g.pen && g.film && !g.over) {
+      this.findSurfer(ctx, g, camera, mx, my, mz);
+    }
 
     const score = 'BEST REEL';
     if (L.meScore !== score) {

@@ -120,6 +120,9 @@ export const MAP_BUILD_MS = {
    * they are measured. */
   dhsteps: 2600,
   dhridge: 2600,
+  /* Ryujin Point (src/maps/surf/): a headland, a bay and the sea. An
+   * estimate until it is measured. */
+  surf: 2600,
   /* Ryusei Ring (src/maps/gtring/): a circuit of 2.6 km and its hill. An
    * estimate until it is measured. */
   gtring: 3200,

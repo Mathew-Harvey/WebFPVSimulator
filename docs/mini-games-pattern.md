@@ -1,0 +1,60 @@
+# One pattern for every mini game
+
+The owner, 2026-12-22: "the uiux is consistent across all mini games". What a player learns in one game works in the next, on the web and on Steam. This is the pattern for the games a player rides, drives or surfs. Shared parts live in shared files, and a game uses them rather than drawing its own.
+
+| Part | Shared file | What the game gives |
+| --- | --- | --- |
+| Card and first question | `src/ui/gatepages.js`, `src/ui/dogfightpages.js` | its words and its picture |
+| Loading screen | `src/ui/ridecover.js` | name, line, drawing, tips |
+| Set up page | `src/ui/gamesheet.js`, `SetupSheet` | the rows and what the buttons do |
+| Results | `gs` classes in `src/ui/gamesheet.js`, the list from `env.board` | the numbers and the words |
+| Film | `src/ui/filmscreen.js` | the film |
+| Pause | `rideItems` in `src/ui/ui.js` | `pauseFacts()` |
+| Pad on a page | `src/ui/padkeys.js` | nothing |
+
+## The way through
+
+Card, first question, set up page, play, results, film. Every game, in that order.
+
+1. **First question.** Three choices, always in this order: play it yourself (the one picked when the page opens), play it with friends, film it from a quad.
+2. **Set up page.** Red tag with the place, a title, rows turned with left and right, one yellow button with the verb on it, white buttons under it, the controls at the foot for the hands this player has. The cursor starts on the yellow button, so Enter, A or a tap is away at once. It is shown on the way in and when the player asks for it, never between one go and the next.
+3. **Results.** Red tag (place, and how it was set), the number that matters large with a mint slip beside it for a best or a win, up to four facts, the list with its tabs, the flag and Post, then the buttons: the yellow one, then the white ones.
+4. **Film.** The film page is the same page for every game.
+
+## Words
+
+| | Bikes | Surf | Drift | GT |
+| --- | --- | --- | --- | --- |
+| Yellow button, set up | Ride | Surf | Drive | Race |
+| Yellow button, results | Ride again | Surf again | Drive again | Race again |
+
+White buttons on the results, in this order: **Watch your film**, **Set up**, **Film from a quad**. On the set up page: any other way to play (Practice), then **Film from a quad**. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
+
+## On the screen while playing
+
+- Top left, on the cream slip under the music chip: the number that matters (time, score, place) and one line under it.
+- Bottom right: the speed, in the large cream italics with ink round it. Gear and revs sit against it.
+- Bottom left: the map, if there is one.
+- Upper middle: calls ("The drop!"), amber, with what they were worth under them in mint.
+- Bottom middle: one tip on a cream slip, gone once the player is moving.
+- Nothing over the middle of the road, the wave or the track.
+- On a phone: steer by a drag on the left with one ring drawn there. On the right three ROUND buttons: the large one goes, the small one beside it slows, the one above it is the game's own trick. Restart, Camera and Pause in the top right as cream slips. The speed is bottom middle.
+
+## Keys and pad
+
+| | Keys | Pad |
+| --- | --- | --- |
+| Go, slow, steer | W, S, A and D, or the arrows | right trigger, left trigger, left stick |
+| The game's own trick | Space | A |
+| Start again | R | Y held off a page |
+| Camera | V | right shoulder unless it is a gear |
+| Help or gears | M | |
+| Your best beside you | G | |
+| On the results: again, film, set up | Enter or R, F, G | A on the button |
+| Close a page | Escape | B |
+
+A game keeps the pad buttons it has if changing them would hurt the feel. The keys above are the same in all of them.
+
+## The look
+
+Cream paper, ink border of 5, hard ink shadow of 10, one degree of tilt. Titles in 900 italic. Amber is the thing to press, mint is a best or a post, sakura is where the cursor is, red is the tag. No hatching. No grey glass panels over a game.

@@ -97,7 +97,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Drift cars, dogfights, ribbons, goats, Quad Ball, motocross and downhill. Alone or with friends.',
+    caption: 'Race cars, drift cars, downhill, surfing, dogfights, ribbons, goats, Quad Ball and motocross. Alone or with friends.',
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -192,7 +192,7 @@ export const GATE_MINI = {
   label: 'Mini games',
   kicker: 'Play',
   art: 'assets/gate/dogfight.jpg',
-  caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross and downhill. Alone or with friends.',
+  caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross, downhill and surfing. Alone or with friends.',
   action: 'gate-games',
 };
 
@@ -305,6 +305,16 @@ export const GATE_GAMES = [
     chips: ['Bots', 'Friends', 'Downhill'],
     action: 'gate-dhridge',
     room: 'gate-dhridge-room',
+  },
+  {
+    id: 'mg-surf',
+    label: 'Ryujin Point',
+    kicker: 'New! Big wave',
+    art: 'assets/gate/surf.jpg',
+    caption: 'Get towed into a giant and surf it to the barrel, or chase the surfers through it with your quad.',
+    chips: ['Bots', 'Friends', 'Surfing'],
+    action: 'gate-surf',
+    room: 'gate-surf-room',
   },
   {
     id: 'mg-gtring',

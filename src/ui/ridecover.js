@@ -36,6 +36,9 @@
 const COVERS = {
   dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
   dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+  surf: {
+    name: 'Ryujin Point', line: 'In off the rope, down the face and into the green room', tag: 'Big wave', look: 'is-surf',
+  },
   gtring: { name: 'Ryusei Ring', line: 'Fourteen corners between the harbour and the mountain', tag: 'GT racing', car: 'gt' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },
@@ -64,6 +67,29 @@ const TIPS_TOUCH = [
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
 ];
 
+const SURF_KEYS = [
+  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
+  'Let go of the rope with W when the wave stands up. Early and you miss it, late and it takes you with it.',
+  'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
+  'The bar at the bottom is how near the curl is. The green part is where the power is.',
+  'S slows you down. Out on the shoulder with a barrel coming, that is how you get inside it.',
+  'In the barrel, W runs from the foam and S waits for it. Come out dry and the crowd goes off.',
+  'Hold Space on the way up, let go at the lip, and it throws you. A and D spin the board.',
+  'Hold Space again in the air for a hand on the board. Let go before you land.',
+  'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
+  'Three waves a heat and your best two count, so the third one is for showing off.',
+  'V changes the camera. See the barrel from your own eyes at least once.',
+  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+];
+const SURF_TOUCH = [
+  'Surf it or film it. Pick Surf and you are on the board. Pick Film and you are the camera.',
+  'Drag on the left to turn. Let go of the rope when the wave stands up.',
+  'Turn hard at the bottom and harder at the top. The closer to the lip, the more the judges give.',
+  'Slow down on the shoulder and the barrel comes to you.',
+  'Hold Pop on the way up and let go at the lip to fly. Hold it again up there for a hand on the board.',
+  'Go from one move straight into the next. While the flow bar is up, everything is worth more.',
+  'Filming? Low and in front of them is the shot. Inside the barrel is the other one.',
+];
 const TIPS_GT = [
   'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
   'W to go, S to brake, A and D to steer. On a pad it is the triggers and the stick, on a radio the right stick.',
@@ -142,6 +168,12 @@ const CSS = `
 #loading.is-ride .loading-joke { order: 2; margin: 8px 0 0; padding: 0; min-height: 2.9em; max-width: 46em; border: 0; background: none; text-align: left; font-size: clamp(14px, 1.3vw, 19px); }
 #loading.is-ride .loading-joke::before, #loading.is-ride .loading-joke::after { display: none; }
 #loading.is-ride .loading-meta { position: absolute; right: clamp(20px, 5vw, 84px); bottom: clamp(18px, 3.4vh, 38px); margin: 0; }
+#loading.is-surf { background: #14507c; }
+#loading.is-surf .rc-name i { background: #f1b53a; color: var(--ink-line); }
+#loading.is-surf .loading-fill { background: radial-gradient(circle, rgba(11,17,22,.25) 0 1px, transparent 1.6px) 0 0 / 5px 5px, linear-gradient(90deg, #1f6fb0, #2bc3a4); }
+#loading.is-surf .rc-dust u { background: #fff3dc; }
+#loading.is-surf .rc-dust { right: 84px; }
+#loading.is-surf .rc-bob { animation-duration: .8s; }
 @media (max-height: 480px) { .rc-name b { font-size: 44px; } .rc-name span { display: none; } .rc-name { top: 14px; } #loading.is-ride .loading-panel { padding-top: 46px; padding-bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .rc-pic, .rc-bob, .rc-w, .rc-dust u { animation: none; } .rc-dust { display: none; } }
 `;
@@ -160,6 +192,17 @@ const BIKE = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" strok
 <path d="M63 16a12 12 0 0 1 23-4l4 1-3 5 1 8-9 3-9-2z" fill="#7fe0b8" stroke="#0b1116" stroke-width="4"/>
 <path d="M75 14h11v7H76z" fill="#20222c" stroke="#0b1116" stroke-width="2"/><path d="M80 7 95 9" stroke="#0b1116" stroke-width="5"/></svg>`;
 
+/* The surfer, side on, going right, crouched with the arms out. */
+const BOARD = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 76C30 84 74 84 101 70 78 71 30 71 4 76Z" fill="#ffc53d" stroke="#0b1116" stroke-width="4"/>
+<path d="M22 79 17 87" stroke="#0b1116" stroke-width="5"/><path d="M40 75.500 72 75" stroke="#e8432e" stroke-width="3"/>
+<g stroke="#0b1116" stroke-width="13"><path d="M34 72 31 56 46 49"/><path d="M68 71 66 55 49 48"/></g>
+<g stroke="#e04a30" stroke-width="8"><path d="M34 71 31 56 46 49"/><path d="M68 70 66 55 49 48"/></g>
+<path d="M47 48C48 39 53 33 60 29" stroke="#0b1116" stroke-width="19"/><path d="M47 48C48 39 53 33 60 29" stroke="#fff0d2" stroke-width="13"/>
+<g stroke="#0b1116" stroke-width="10"><path d="M57 32 40 30 27 36"/><path d="M60 32 76 34 88 26"/></g>
+<g stroke="#e04a30" stroke-width="5.5"><path d="M57 32 40 30 27 36"/><path d="M60 32 76 34 88 26"/></g>
+<circle cx="68" cy="17" r="8.5" fill="#f0b98c" stroke="#0b1116" stroke-width="4"/>
+<path d="M75 10C66 2 55 6 49 14 54 13 57 16 60 22 63 17 68 13 75 10Z" fill="#ffe08a" stroke="#0b1116" stroke-width="3.5"/></svg>`;
 /* A race car, side on, going right. */
 const GTCAR = `<svg viewBox="0 0 168 60" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="M8 17H30M16 17 20 30" stroke="#0b1116" stroke-width="7"/><path d="M8 17H30" stroke="#27407c" stroke-width="3"/>
@@ -224,16 +267,19 @@ export function dressLoading(loading, id, base = '') {
   const hill = document.createElement('div');
   hill.className = 'rc-hill';
   home.insertBefore(hill, track);
-  const drawn = c.car === 'gt' ? GTCAR : (c.car ? CAR : BIKE);
-  const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ` is-car is-${c.car}` : ''}"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${drawn}</div></div>`);
+  const drawn = c.look ? BOARD : c.car === 'gt' ? GTCAR : (c.car ? CAR : BIKE);
+  const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ` is-car is-${c.car}` : ''}"><div class="rc-dust"><u></u><u></u><u></u></div>${c.look ? '' : '<div class="rc-w a"></div><div class="rc-w b"></div>'}<div class="rc-bob">${drawn}</div></div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const tips = c.car === 'gt' ? [TIPS_GT, TIPS_GT_TOUCH] : (c.car ? [TIPS_CAR, TIPS_CAR_TOUCH] : [TIPS_KEYS, TIPS_TOUCH]);
+  const tips = c.look === 'is-surf' ? [SURF_KEYS, SURF_TOUCH] : c.car === 'gt' ? [TIPS_GT, TIPS_GT_TOUCH] : (c.car ? [TIPS_CAR, TIPS_CAR_TOUCH] : [TIPS_KEYS, TIPS_TOUCH]);
   loading.lines = tips[coarse ? 1 : 0];
   loading.follow(go);
   root.classList.add('is-ride');
+  if (c.look) {
+    root.classList.add(c.look);
+  }
   loading.undress = () => {
-    root.classList.remove('is-ride');
+    root.classList.remove('is-ride', 'is-surf');
     home.insertBefore(track, was);
     hill.remove();
     name.remove();

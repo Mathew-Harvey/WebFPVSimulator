@@ -1,0 +1,272 @@
+/*
+ * gamesheet.js: the paper sheet of the games on the ground, one for all of
+ * them. The owner, 2026-12-22: "the uiux is consistent across all mini
+ * games". Two of the games had a garage each, drawn twice, and two had no
+ * page at all before the ride, so what a player learned in one game was no
+ * use in the next.
+ *
+ * It is two things.
+ *
+ * THE LOOK, as classes any page of a game can use: `gs` the sheet, `gs-tag`
+ * the red tag with the place on it, `gs-title`, `gs-line` a line of plain
+ * words, `gs-badge` the mint slip, `gs-facts` the numbers, `gs-acts` the
+ * buttons with `gs-go` the yellow one, and `gs-keys` the controls. A results
+ * page is built from them: tag, title, facts, the list, the buttons.
+ *
+ * THE PAGE BEFORE THE RIDE, SetupSheet: what is picked in rows, turned with
+ * left and right, the yellow button under the finger from the start, so
+ * Enter, A or a tap is away. A game gives it what to say and does what it
+ * asks, and never draws one.
+ *
+ * It is only loaded with a game, and nothing of it runs while one is played.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { closePadRow, openPadKeys } from './padkeys.js';
+
+const CSS = `
+.gs { --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(100vw - 36px)); max-height: 92vh; overflow: auto; scrollbar-width: none; padding: 20px 24px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
+.gs.is-wide { width: min(620px, calc(100vw - 36px)); }
+.gs::-webkit-scrollbar { display: none; }
+.gs[hidden], .gs [hidden] { display: none; }
+.gs-tag { display: inline-block; padding: 6px 11px; font: 900 italic 14px/1 var(--ui-font); letter-spacing: .03em; color: var(--cream); background: #d9302c; transform: skewX(-8deg); }
+.gs-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 4px; font: 900 italic 44px/1 var(--ui-font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.gs-title.is-big { font-size: 62px; }
+.gs-badge { padding: 7px 10px; font: 900 italic 16px/1 var(--ui-font); letter-spacing: 0; background: var(--mint); border: 3px solid var(--i); transform: rotate(2deg); }
+.gs-line { margin: 0 0 10px; font: 800 14px/1.4 var(--ui-font); }
+.gs-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 12px; font: 800 12px/1.25 var(--ui-font); }
+.gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
+.gs-bars { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: center; margin: 0 0 12px; font: 900 12px/1 var(--ui-font); }
+.gs-bars i { height: 11px; border: 3px solid var(--i); background: linear-gradient(var(--c), var(--c)) no-repeat 0 0 / var(--w) 100%, #fff; }
+.gs-row { display: grid; grid-template-columns: 82px 44px 1fr 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
+.gs-row.is-on { background: #fff; border-color: var(--i); }
+.gs-row > span { font: 900 14px/1.1 var(--ui-font); }
+.gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
+.gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
+.gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
+.gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
+.gs-paints i { width: 28px; height: 17px; border: 3px solid var(--i); transform: skewX(-14deg); }
+.gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
+.gs-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
+.gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
+.gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
+.gs-acts + .gs-acts { margin-top: 10px; }
+.gs button:hover { background: var(--sakura); }
+.gs button:focus { outline: none; }
+.gs button:is(.is-on, .is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+.gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
+@media (max-height: 760px) { .gs { padding: 14px 22px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
+@media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
+/* a phone on its side: the rows go two and two, so the button that starts it
+   is never under the fold */
+@media (max-height: 480px) {
+  .gs { left: 18px; max-height: 95vh; padding: 10px 16px 12px; }
+  .gs.is-setup { width: min(600px, calc(100vw - 130px)); }
+  .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
+  .gs-line { margin: 0 0 4px; font-size: 13px; }
+  .gs-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
+  .gs-row { grid-template-columns: 52px 44px 1fr 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
+  .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
+  .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { width: 18px; height: 12px; }
+  .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
+}
+`;
+
+/* The look, once a page. */
+export function sheetLook() {
+  if (!document.getElementById('gs-css')) {
+    const s = document.createElement('style');
+    s.id = 'gs-css';
+    s.textContent = CSS;
+    document.head.append(s);
+  }
+}
+
+export function make(tag, cls = '', text = '') {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) {
+    e.textContent = text;
+  }
+  return e;
+}
+
+export function press(text, act, cls = '') {
+  const b = make('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    b.blur();
+    act();
+  });
+  return b;
+}
+
+/*
+ * `read` answers what the page says now, and is asked again after every
+ * press, so a row that changes another row needs nothing said about it:
+ *
+ *   tag    the place: 'Raijin Ridge'
+ *   title  what is being picked: the car's name, or 'Set up'
+ *   line   one line about it, or nothing
+ *   bars   [[name, 0 to 1, colour]], or nothing
+ *   best   the player's best here, in words, or nothing
+ *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
+ *   go     { label, act }: the yellow button
+ *   more   [{ label, act }]: the white ones under it
+ *   keys   the controls, for the hands this player has
+ *
+ * `back` is what Escape and B do, or nothing. `turned` is told each time a
+ * row is turned, after it has: the click, the saving, the car changed.
+ */
+export class SetupSheet {
+  constructor(host, read, { back = null, turned = null } = {}) {
+    sheetLook();
+    this.read = read;
+    this.back = back;
+    this.turned = turned;
+    this.el = make('div', 'gs is-setup');
+    host.append(this.el);
+    this.at = null;
+    this.draw();
+    openPadKeys(this.el, (code) => this.key(code));
+  }
+
+  get open() {
+    return Boolean(this.el);
+  }
+
+  draw() {
+    if (!this.el) {
+      return;
+    }
+    const s = this.read();
+    const more = s.more || [];
+    this.s = s;
+    /* the rows, then the yellow button, then the white ones */
+    this.n = s.rows.length + 1 + more.length;
+    if (this.at === null || this.at >= this.n) {
+      this.at = s.rows.length;
+    }
+    const top = this.el.scrollTop;
+    const out = [make('span', 'gs-tag', s.tag), make('h2', 'gs-title', s.title)];
+    if (s.line) {
+      out.push(make('p', 'gs-line', s.line));
+    }
+    if (s.bars) {
+      const bars = make('div', 'gs-bars');
+      for (const [name, v, c] of s.bars) {
+        const i = make('i');
+        i.style.setProperty('--w', `${Math.round(v * 100)}%`);
+        i.style.setProperty('--c', c);
+        bars.append(make('span', '', name), i);
+      }
+      out.push(bars);
+    }
+    if (s.best) {
+      out.push(make('p', 'gs-line', s.best));
+    }
+    const rows = make('div', 'gs-rows');
+    s.rows.forEach((r, i) => {
+      const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
+      const v = make('b', '', r.value);
+      if (r.small) {
+        v.append(make('small', '', r.small));
+      }
+      if (r.paints) {
+        const p = make('div', 'gs-paints');
+        r.paints.forEach((css, k) => {
+          const c = make('i', k === r.paint ? 'is-on' : '');
+          c.style.background = css;
+          p.append(c);
+        });
+        v.append(p);
+      }
+      const l = press('\u2039', () => this.turn(i, -1));
+      const n = press('\u203a', () => this.turn(i, 1));
+      l.setAttribute('aria-label', `${r.name}, the one before`);
+      n.setAttribute('aria-label', `${r.name}, the next`);
+      row.append(make('span', '', r.name), l, v, n);
+      rows.append(row);
+    });
+    out.push(rows);
+    const g = s.rows.length;
+    const go = make('div', 'gs-acts');
+    go.append(press(s.go.label, s.go.act, `gs-go${this.at === g ? ' is-on' : ''}`));
+    out.push(go);
+    if (more.length) {
+      const m = make('div', 'gs-acts');
+      more.forEach((b, i) => m.append(press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '')));
+      out.push(m);
+    }
+    if (s.keys) {
+      out.push(make('p', 'gs-keys', s.keys));
+    }
+    this.el.replaceChildren(...out);
+    this.el.scrollTop = top;
+  }
+
+  turn(i, d) {
+    this.at = i;
+    this.s.rows[i].turn(d);
+    if (this.turned) {
+      this.turned();
+    }
+    this.draw();
+  }
+
+  /* A key, or a pad's press by the key it stands for. True if it was one of
+   * the page's. Enter on a row starts too: a row is turned, not chosen. */
+  key(code) {
+    if (!this.el) {
+      return false;
+    }
+    const g = this.s.rows.length;
+    const down = code === 'ArrowDown' || code === 'KeyS';
+    const right = code === 'ArrowRight' || code === 'KeyD';
+    if (down || code === 'ArrowUp' || code === 'KeyW') {
+      this.at = (this.at + (down ? 1 : this.n - 1)) % this.n;
+      this.draw();
+      const on = this.el.querySelector('.is-on');
+      if (on) {
+        on.scrollIntoView({ block: 'nearest' });
+      }
+    } else if (right || code === 'ArrowLeft' || code === 'KeyA') {
+      if (this.at < g) {
+        this.turn(this.at, right ? 1 : -1);
+      } else if (this.at > g) {
+        this.at = Math.max(g + 1, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+        this.draw();
+      }
+    } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
+      (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
+    } else if (code === 'Escape' && this.back) {
+      this.back();
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  close() {
+    if (this.el) {
+      closePadRow(this.el);
+      this.el.remove();
+      this.el = null;
+    }
+  }
+}

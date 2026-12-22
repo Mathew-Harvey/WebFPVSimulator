@@ -584,7 +584,7 @@ export class Drive {
       const { v, was, pb } = this.result;
       N.append(el('div', 'dr-kick', `${this.C.name}, judged run`));
       const top = el('div', 'dr-big');
-      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'Your first score here') : `Best ${was}`));
+      top.append(el('b', '', String(v.total)), el('i', `is-${v.grade[0].toLowerCase()}`, v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'Your first score here') : (was ? `Best ${was}` : 'Get it sideways to score')));
       const three = bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]);
       const list = el('div', 'dr-board');
       N.append(top, three, list);
@@ -613,7 +613,7 @@ export class Drive {
         write(BEST + this.C.id, this.best);
       }
       N.append(el('div', 'dr-kick', `${this.C.name}, against ${name}`));
-      N.append(el('h2', '', !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
+      N.append(el('h2', last && !tie ? (won ? 'is-won' : 'is-lost') : '', !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
       const D = el('div', 'dr-duel');
       const line = (x, y, z, tag = 'span') => D.append(el(tag, '', x), el('em', '', y), el(tag, '', z));
       line('You', '', name);
@@ -631,7 +631,16 @@ export class Drive {
       if (!last || tie) {
         act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
       } else {
-        act('Battle again', () => this.begin(), true);
+        /* a win is the way to the next one up */
+        const up = won && this.prefs.skill < SKILLS.length - 1;
+        if (up) {
+          act(`Take on ${SKILLS[this.prefs.skill + 1].name}`, () => {
+            this.prefs.skill += 1;
+            write(PREFS, this.prefs);
+            this.begin();
+          }, true);
+        }
+        act('Battle again', () => this.begin(), !up);
       }
       watch();
       act('Garage', () => this.toGarage());
@@ -693,6 +702,9 @@ export class Drive {
     let id = null;
     let x0 = 0;
     steer.addEventListener('pointerdown', (e) => {
+      if (id !== null) {
+        return;
+      }
       id = e.pointerId;
       x0 = e.clientX;
       steer.setPointerCapture(id);
@@ -713,6 +725,8 @@ export class Drive {
     };
     steer.addEventListener('pointerup', up);
     steer.addEventListener('pointercancel', up);
+    /* a sheet over it takes the thumb away and says only this */
+    steer.addEventListener('lostpointercapture', up);
     const hold = (cls, text, key) => {
       const b = el('button', cls, text);
       b.type = 'button';
@@ -727,6 +741,7 @@ export class Drive {
       };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
+      b.addEventListener('lostpointercapture', off);
       return b;
     };
     pad.append(steer, hold('dr-t-gas', 'Gas', 'gas'), hold('dr-t-brake', 'Brake', 'brake'), hold('dr-t-hand', 'Hand', 'hand'), this.hud.button('Restart', () => this.restart(), 'dr-t-again'));
@@ -907,6 +922,11 @@ export class Drive {
       return true;
     }
     if (this.state === 'done' && !this.take.screen) {
+      const go = this.hud && code !== 'KeyR' ? this.hud.panel.querySelector('.is-go') : null;
+      if (go && (code === 'Enter' || code === 'NumpadEnter')) {
+        go.click();
+        return true;
+      }
       if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
         if (this.mode === 'battle' && !(this.round % 2 === 1 && Math.abs(this.sum()) > AGAIN)) {
           this.nextRound();

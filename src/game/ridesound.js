@@ -38,6 +38,9 @@ const SURF = {
   rock: { hz: 340, q: 0.9, level: 0.38, knock: 0.7 },
 };
 
+/* The whole bike, beside a quad and the other games: scripts/loud-check.js. */
+const LOUD = 0.5;
+
 export class RideSound {
   constructor(audio) {
     this.audio = audio;
@@ -246,7 +249,7 @@ export class RideSound {
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
     const to = (p, v, tau = 0.05) => p.setTargetAtTime(v, t, tau);
-    to(this.out.gain, quiet ? 0 : fx, 0.04);
+    to(this.out.gain, quiet ? 0 : fx * LOUD, 0.04);
     if (quiet) {
       return;
     }

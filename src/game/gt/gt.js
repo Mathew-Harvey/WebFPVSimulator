@@ -33,6 +33,7 @@ import { GT3_BODIES } from '../../car/cars-gt3.js';
 import {
   circuit, pointAt, ring,
 } from '../../maps/gtring/course.js';
+import { HOURS } from '../../maps/gtring/hours.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
@@ -56,9 +57,9 @@ import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
-/* How loud a race car is: as loud as the drift cars, a little over a quad
- * flown hard, with room over it for the rest of the field. */
-export const LOUD = 0.6;
+/* How loud a race car is: as loud as the drift cars once the field is round
+ * it, which is what is held by scripts/loud-check.js. */
+export const LOUD = 0.24;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
@@ -134,8 +135,17 @@ function readPrefs(id) {
     line: p.line !== false,
     ghost: p.ghost !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
+    hour: HOURS.includes(p.hour) ? p.hour : 'own',
   };
 }
+/* The light a circuit is raced in (../../maps/gtring/hours.js), and what its
+ * own is called: each has the hour it is photographed at. */
+const HOUR_NAMES = {
+  midday: 'Midday', overcast: 'Overcast', dusk: 'Dusk', night: 'Night',
+};
+const OWN_HOUR = {
+  gtring: 'Golden hour', gtparco: 'Golden hour', gteifel: 'Morning', gteifelgp: 'Morning', gtardennes: 'After the rain',
+};
 /* A lap with the brakes done for you, or the car kept tidy, is not a lap in
  * the race car only: each has a best and a ghost of its own. And so has each
  * circuit; Ryusei Ring, which was the first, has the short name. */
@@ -220,6 +230,7 @@ export class GtGame {
         }
       }).catch(() => {});
     }
+    this.setLight();
     this.garage();
     const go = then;
     then = '';
@@ -355,6 +366,16 @@ export class GtGame {
         },
       });
     }
+    if (this.dh.hours) {
+      rows.push({
+        name: 'Light',
+        value: HOUR_NAMES[p.hour] || OWN_HOUR[ring().id],
+        small: p.hour === 'night' || p.hour === 'dusk' ? 'Headlights on' : '',
+        turn: (d) => {
+          p.hour = HOURS[turn(HOURS, HOURS.indexOf(p.hour), d)];
+        },
+      });
+    }
     rows.push({
       name: 'Help',
       value: HELP[p.help].name,
@@ -487,12 +508,22 @@ export class GtGame {
 
   changed() {
     this.save();
+    this.setLight();
     const k = this.entryOf(this.prefs.car, this.prefs.livery);
     if (k !== this.me) {
       this.cars.hide(this.me);
       this.me = k;
       this.cars.race(true, k);
       this.stand();
+    }
+  }
+
+  /* The hour picked: only this page's, so in a room everybody has their own. */
+  setLight() {
+    const h = this.dh.hours;
+    if (h) {
+      h.set(this.prefs.hour);
+      this.fx.lit(1 - 0.72 * h.sky.night, h.sky.fog.color);
     }
   }
 
@@ -1541,6 +1572,10 @@ export class GtGame {
     this.shift = 0.4;
     this.fov = 38;
     this.fx.frame(null, null, dt);
+    if (this.dh.hours) {
+      /* after dark, a lamp on a stand beside the lens */
+      this.dh.hours.stand(cam[0] - dz * 3.2, cam[1] + 1.3, cam[2] + dx * 3.2, cam[3], cam[4], cam[5]);
+    }
   }
 
   toggleCam() {

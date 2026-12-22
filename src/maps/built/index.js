@@ -1961,6 +1961,36 @@ export async function buildMap(shell, onProgress, options) {
     fadeBackdrop(backdrop, camera.position.y, scene.fog.color);
     cullTo(camera.position);
   }
+  /* Another hour for a map that brought a sky of its own: `S` is what it
+   * would have handed in (options.sky), null for what it was built in, as it
+   * was: the house look (src/render/look.js) has been over these colours
+   * since. Colours and where the lights stand, all of it read a frame
+   * anyway; how far one sees, the cull and what was drawn into a texture
+   * stay as they were built. */
+  let first = null;
+  function relight(S) {
+    const held = [sun.color, fill.color, bounce.color, hemi.color, hemi.groundColor, scene.fog.color];
+    const u = sky.dome.material.uniforms;
+    for (const k of ['uTop', 'uMid', 'uHaze', 'uFog']) {
+      held.push(u[k].value);
+    }
+    first = first || held.map((c) => c.clone());
+    const N = { ...T, ...S };
+    paintLights({ sun, fill, bounce, hemi }, N);
+    SUN_OFFSET.set(...N.sun.at).setLength(sunBack);
+    FILL_OFFSET.set(...N.fill.at);
+    BOUNCE_OFFSET.set(...N.bounce.at);
+    scene.fog.color.set(N.fog.color);
+    paintSky(sky, N);
+    if (!S) {
+      held.forEach((c, i) => c.copy(first[i]));
+    }
+    renderer.setClearColor(scene.fog.color, 1);
+    BACKDROP.forEach((L, i) => backdrop.children[i].userData.base.set(N.hills[L.tone]));
+    backdrop.userData.fade = -1;
+    paintPost(pipeline, N);
+    renderer.shadowMap.needsUpdate = true;
+  }
   /* Seated once now, so the first frame, and the title behind the menu,
    * are lit before anything calls in. At the seat, which is a roof when
    * the pads were raised onto one. */
@@ -2026,6 +2056,7 @@ export async function buildMap(shell, onProgress, options) {
     setRacingLine() {},
     updateRacingLine() { return null; },
     updateShadowFocus,
+    relight,
     updateWind() {},
     /* A windmill's sails, turned to where the step count puts them, the
      * same rotorAngle the shell seats their solids from (`sails` below), so

@@ -80078,6 +80078,16 @@ it) answered a posted result with "Nothing at that address.", which was printed
 to the player. A 404 is now read as a board that is not answering, in the words
 that say the best is kept here. `check:rides` failed on it first and passes.
 
+How loud they are, measured for the first time: with a new player's settings
+and the music off, what reaches the speakers (BS.1770's weighting, seven
+seconds of play) was -30.3 dB for a hovering quad and -17.5, -18.4 and -14.3
+for the bikes, the drift cars and the race cars, so 12 to 16 dB over it and as
+far over the music. Surfing was 5 over. Each had been levelled to a quad from
+before its motors were turned down. The bikes, the drift cars, the race cars
+and a car passing a quad that films it are turned down to sit where surfing
+was: 7.2, 5.5, 7.0 and 5.3 dB over the quad now. `npm run check:loud` holds all
+four between 2 and 10. No sound has been listened to by a person yet.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.

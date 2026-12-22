@@ -487,6 +487,7 @@
     'src/maps/gtring/eifelgp.js',
     'src/maps/gtring/fans.js',
     'src/maps/gtring/ground.js',
+    'src/maps/gtring/hours.js',
     'src/maps/gtring/index.js',
     'src/maps/gtring/layout.js',
     'src/maps/gtring/movers.js',

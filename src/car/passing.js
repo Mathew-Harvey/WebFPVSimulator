@@ -46,7 +46,7 @@ export class PassingCar {
         this.sound.dispose();
       }
       this.sound = new CarSound(this.audio, {
-        voice, redline, lite: true, level: 0.95,
+        voice, redline, lite: true, level: 0.5,
       });
       this.voice = voice;
       this.d = near.d;

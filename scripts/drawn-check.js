@@ -16,7 +16,8 @@
  *     and without the extension that draws many runs in one call;
  *   - something put aside at load as never drawing (setAside in the same
  *     file) that is shown later after all, or never given back and so never
- *     freed when the map goes;
+ *     freed when the map goes; or the train, which is not placed while it
+ *     cannot be seen, drawn where it last was when it can;
  *   - the sky, now drawn last, showing through or over anything;
  *   - a shader compiled while the pilot flies, or a graphics error;
  *   - a graphics context lost and given back, and the tiles gone with it;
@@ -157,6 +158,13 @@ async function world(map, graphics, multi = true) {
     if (map === 'city') {
       const aside = await ev(`return __map().aside;`);
       check('what never draws is out of every frame\'s walk, and none of it was wanted after all', aside.nodes > 1500 && aside.changed === 0, aside);
+      /* The train is not placed while it is out of sight. */
+      const train = await ev(`const t = __cityWorld().train.group; const seen = { shown: 0, hidden: 0, late: 0 };
+        for (let s = 0; s < 240 && !(seen.shown > 3 && seen.hidden > 3); s += 1) { __lapTo(20000 + s * 500); await frames(2);
+          if (!t.visible) { seen.hidden += 1; continue; } seen.shown += 1; const m = []; t.traverse((o) => { if (o.isMesh) { m.push(o); } });
+          const was = m.map((o) => o.matrixWorld.elements[12]); t.updateMatrixWorld(true); if (m.some((o, i) => Math.abs(o.matrixWorld.elements[12] - was[i]) > 2)) { seen.late += 1; } }
+        return seen;`);
+      check('the train is where it should be the moment it is seen', train.shown > 3 && train.hidden > 3 && train.late === 0, train);
     }
 
     const sky = await ev(`const poses = ${JSON.stringify(POSES[map].slice(0, 6))}; const S = __mapScene(); const late = []; S.traverse((o) => { if (o.renderOrder >= 39 && o.isMesh) { late.push(o); } });

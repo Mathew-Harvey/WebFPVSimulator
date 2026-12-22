@@ -592,6 +592,17 @@ export function buildCars({ movers, parked, low, tier }) {
     wear(L) {
       L.wear(group, 0.25, 0, 0);
     },
+    /* another hour (./hours.js): what the paint shows of the sky, and how
+     * much its lamps are by themselves */
+    relight(T) {
+      for (const b of bikes) {
+        const u = b.car.material.userData.car;
+        u.uNight.value = T.night;
+        u.uCarSky.value.set(T.night > 0.5 ? T.fog.color : T.sky.mid);
+        u.uCarLow.value.set(light.low).multiplyScalar(1 - 0.8 * T.night);
+        u.uCarSun.value.set(T.beam ? T.sun.color : light.sun);
+      }
+    },
     stats() {
       let triangles = 0;
       for (const b of bikes) {

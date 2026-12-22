@@ -36,6 +36,8 @@ export function smoking(w) {
   return Math.max(0, Math.min(1, (w.slide - 1.9) / 4)) * Math.min(1, w.load / 3000);
 }
 
+const TINT = new THREE.Color();
+
 export class TrackFx {
   constructor(scene, quality) {
     this.fx = new CarFx({
@@ -48,6 +50,13 @@ export class TrackFx {
     this.dust = new Map();
     this.eye = null;
     this.clock = 1;
+  }
+
+  /* Smoke is lit by what everything else is: `k` of a day's light, in `c`. */
+  lit(k, c) {
+    const u = this.fx.material.uniforms;
+    u.uFill.value.set(0xfff6e6).lerp(TINT.set(c), 1 - k).multiplyScalar(k);
+    u.uShade.value.set(0xa9a2c8).multiplyScalar(k);
   }
 
   /* bikes: the drawn cars; byK: the race's own cars by their number, whose

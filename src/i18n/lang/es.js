@@ -3054,6 +3054,7 @@ export default {
 "h6vc03": "V10 central. Gira al instante y pide un pie derecho fino.",
 "1v0duc": "Bóxer de seis trasero. Frena más tarde que nadie, se abre en las curvas rápidas.",
 "a2c050": "Seis turbo delantero. Rápido en las rectas, suave sobre los pianos.",
+"pm3xke": "Gira tú en las curvas para ir más rápido",
 "q9tm15": "V cámara, C mirar atrás, R volver a la pista, M ayuda, G fantasma.",
 "9wgr3k": "V cámara, R volver a la pista, M ayuda, G fantasma.",
 "1lc9zv": "Tu volante y tus pedales lo conducen, las levas cambian de marcha.",

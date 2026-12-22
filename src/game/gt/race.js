@@ -55,6 +55,14 @@ export const LEVELS = [
   { id: 'pro', name: 'Pro', best: 0.945, spread: 0.035 },
   { id: 'alien', name: 'Alien', best: 0.985, spread: 0.025 },
 ];
+/* And how much better the Club is on the circuits that are mostly straights.
+ * A pace is how much of the car is used in the bends, so where there are few
+ * of them in a lap it costs less, and the same people who are a race for
+ * somebody new on Ryusei Ring were behind them everywhere else. All of it for
+ * the Club, less for National and none from Pro on. */
+const LIFT = {
+  gteifelgp: 0.07, gtparco: 0.07, gtardennes: 0.045, gteifel: 0.025,
+};
 export const SECTORS = [0.3, 0.655];
 
 /* How far inside the wall a place is, for the contact. */
@@ -175,6 +183,7 @@ export class Race {
     }
     const level = LEVELS[o.level === undefined ? 1 : o.level] || LEVELS[1];
     this.level = level;
+    const lift = (LIFT[this.R.id] || 0) * Math.max(0, (0.945 - level.best) / 0.19);
     for (let i = 0; i < (o.bots || 0); i += 1) {
       const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
       const own = o.field && o.field[i];
@@ -184,7 +193,7 @@ export class Race {
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
-      const pace = level.best - level.spread * share + (this.rand() - 0.5) * 0.008;
+      const pace = level.best + lift - level.spread * share + (this.rand() - 0.5) * 0.008;
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,

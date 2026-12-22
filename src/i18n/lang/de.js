@@ -3054,6 +3054,7 @@ export default {
 "h6vc03": "V10 in der Mitte. Lenkt sofort ein, will einen feinen Gasfuß.",
 "1v0duc": "Sechszylinder-Boxer hinten. Bremst am spätesten, schiebt in schnellen Kurven.",
 "a2c050": "Turbo-Sechszylinder vorn. Schnell auf den Geraden, weich über die Curbs.",
+"pm3xke": "Lenk selbst in die Kurven, dann bist du schneller",
 "q9tm15": "V Kamera, C Blick zurück, R zurück auf die Strecke, M Hilfe, G Geist.",
 "9wgr3k": "V Kamera, R zurück auf die Strecke, M Hilfe, G Geist.",
 "1lc9zv": "Dein Lenkrad und deine Pedale fahren es, die Schaltwippen schalten.",

@@ -3054,6 +3054,7 @@ export default {
 "h6vc03": "V10 central. Entra na hora, pede um pé direito cuidadoso.",
 "1v0duc": "Seis boxer traseiro. Freia mais tarde, abre nas curvas rápidas.",
 "a2c050": "Seis turbo dianteiro. Rápido nas retas, macio nas zebras.",
+"pm3xke": "Vire você mesmo nas curvas para ir mais rápido",
 "q9tm15": "V câmera, C olhar para trás, R voltar à pista, M ajuda, G fantasma.",
 "9wgr3k": "V câmera, R voltar à pista, M ajuda, G fantasma.",
 "1lc9zv": "Seu volante e pedais dirigem, as borboletas trocam de marcha.",

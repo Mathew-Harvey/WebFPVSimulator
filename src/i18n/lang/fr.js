@@ -3054,6 +3054,7 @@ export default {
 "h6vc03": "V10 central. Elle plonge tout de suite, demande un pied droit précis.",
 "1v0duc": "Six à plat à l'arrière. Freine le plus tard, élargit dans les courbes rapides.",
 "a2c050": "Six turbo à l'avant. Rapide en ligne droite, souple sur les vibreurs.",
+"pm3xke": "Tourne toi-même dans les virages pour aller plus vite",
 "q9tm15": "V caméra, C regarder derrière, R retour en piste, M aide, G fantôme.",
 "9wgr3k": "V caméra, R retour en piste, M aide, G fantôme.",
 "1lc9zv": "Ton volant et tes pédales la conduisent, les palettes changent de vitesse.",

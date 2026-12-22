@@ -80146,3 +80146,20 @@ The owner went to bed with "work all night and return a master piece in the morn
 **Run on the joined code** (with gmg7wi at 32045b2): `check:gt` 124 on each of four circuits and 121 on Eifelwald, `bench:gt` 67, `check:wheel` 60, `check:drive` 394, `check:loud`, `lint:i18n`, `lint:preload`, minigames-check gt, gtfilm, gtwheel, gttrack, gtsound, gttouch, gthours, gtquad, drivecircuit and downhill, `together-shots --only=gt` against the release branch's board, `rounds-check` on Low. Not run: `npm run verify`, because nothing of the plant, the ABI or the build changed.
 
 **Not known.** Nobody has driven it. No real wheel has been on it. No graphics card has timed it, and nobody has heard it.
+
+### GT racing: somebody's first go, and somebody hitting every key
+
+The hands in `check:gt` could all drive. Three more were made that cannot: one holds the go key and nothing else, one sees a bend half a second late and one time in twelve has the wrong key, one hits everything.
+
+**Holding the go key won.** On what the garage opens on, Full help and the Club, a brick on W came first or second on Eifel GP and Parco and tenth on Ryusei Ring. Two causes. The help is never late on the brakes and never off the line, so steering was worth nothing; and a rival's pace is how much of the car they use in the bends, so on the circuits that are mostly straights the Club was slower than on Ryusei Ring, where it had been set.
+
+- All the help now goes up to nine in a hundred slower through a bend once somebody has steered nothing for about ninety degrees of road (`Wheel.alone`, counted in bends and not seconds, so a long straight is nobody's idleness), and one card a race says that steering is quicker. A touch of a key and it is all back.
+- The Club is `LIFT` better on the four long circuits, National a third of that, Pro and Alien as they were.
+
+The key held is now seventh to last, a first go is fourth to eleventh, and somebody with the hang of it is first to fourth, on each of the four circuits; on Eifelwald, one lap of twenty kilometres, fifth, fourth and in front.
+
+**Stuck on a wall with the go key held.** There is a card that says R, which the youngest cannot read. With Full help a car going nowhere for five seconds with the go key down is put back.
+
+**Hitting every key** at random through the garage, the race, the pause menu, the finish and the film: six runs of 75 to 100 s on three circuits, some 4,000 keys, no error on the page and nothing it could not get out of. That was by a harness that is not kept.
+
+`check:gt` has a part for it, `first`, six checks (five on Eifelwald). The second of them, where the key held comes in, is the one the code before could not pass: it came first and second. 130 passed on each of four circuits, 126 on Eifelwald; `bench:gt` 67; minigames-check gt all passed; `lint:i18n` ok with the one new line in nine languages. The browser scenes for wheel, film, sound and rooms were not run again: none of what they look at changed.

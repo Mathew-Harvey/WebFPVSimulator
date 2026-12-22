@@ -42,7 +42,7 @@ import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
-  AIDS, FEET, LEAD, Wheel, assist, mind,
+  AIDS, FEET, LEAD, Nowhere, Wheel, assist, mind,
 } from './help.js';
 import { Hands } from './hands.js';
 import {
@@ -178,6 +178,7 @@ export class GtGame {
     this.save();
     this.hands = new Hands();
     this.wheel = new Wheel();
+    this.nowhere = new Nowhere();
     this.hud = root ? new Hud(root) : null;
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
@@ -710,6 +711,9 @@ export class GtGame {
     }
     this.t = 0;
     this.heatSaid = 0;
+    this.steerSaid = false;
+    this.wheel = new Wheel();
+    this.nowhere = new Nowhere();
     this.off = 0;
     this.lead = 0;
     this.camPos = null;
@@ -868,7 +872,14 @@ export class GtGame {
       }
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
-        assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i]);
+        assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i], I.rim === null ? this.wheel.alone : 0);
+        if (this.nowhere.step(I, m, dt)) {
+          this.rescue();
+        }
+        if (I.rim === null && this.wheel.alone === 1 && !this.steerSaid && H) {
+          this.steerSaid = true;
+          H.tell('Steer into the bends yourself to go faster', 3200);
+        }
         mind(I, c, R.cars, R.L);
       }
       this.reverse(I, m, dt);

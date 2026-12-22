@@ -32,10 +32,36 @@ import { CarFx } from '../../car/fx.js';
 import { Drive } from './drive.js';
 import { STRETCHES, circuitCourse, circuitWalls } from './stretches.js';
 
+/* How high what stands along the road is, with a hand's width over it. */
+const BOARD = 1.45;
+
 /* A circuit's `map.downhill`, as the drift game asks for one. */
 export function driftOf(dh, map) {
   const low = dh.quality === 'low';
   const { name } = map;
+  /* The map's own sight is of its trees and stands. A lens a step behind a
+   * hoarding sees the back of the hoarding, so what stands along the road is
+   * asked for as well: a line of sight goes over it or it is not one. */
+  let walls = null;
+  const overWalls = (a, b) => {
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    const L = Math.sqrt(dx * dx + dz * dz);
+    for (let went = 0, n = 0; walls && n < 4 && went < L; n += 1) {
+      const x = a[0] + (dx * went) / L;
+      const z = a[2] + (dz * went) / L;
+      went += walls.ray(x, z, dx / L, dz / L, L - went);
+      if (went >= L) {
+        break;
+      }
+      const u = went / L;
+      if (a[1] + (b[1] - a[1]) * u < dh.ground.floor(a[0] + dx * u, a[2] + dz * u) + BOARD) {
+        return false;
+      }
+      went += 0.6;
+    }
+    return true;
+  };
   return {
     kind: 'drift',
     id: dh.id,
@@ -49,7 +75,7 @@ export function driftOf(dh, map) {
     carSet: { hide: (on) => dh.bikes.race(on, -1, []) },
     guests: { list: [], hold() {}, save: () => null },
     self: dh.self,
-    clear: dh.clear,
+    clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
     fxFor: (most) => {
       const fx = new CarFx({
         light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most, skids: true,
@@ -63,7 +89,10 @@ export function driftOf(dh, map) {
     tyres: () => ({ ground: tyreGround() }),
     parts: STRETCHES[dh.id].map((s) => s[0]),
     courseFor: (which) => circuitCourse(dh.id, name, which),
-    wallsFor: circuitWalls,
+    wallsFor: (C) => {
+      walls = circuitWalls(C);
+      return walls;
+    },
   };
 }
 

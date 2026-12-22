@@ -212,7 +212,7 @@ export const GATE_GAMES = [
     label: 'Ryusei Ring',
     kicker: 'New! GT racing',
     art: 'assets/gate/gtring.jpg',
-    caption: 'Race a GT car on five tracks, against bots or friends, or chase the pack with your quad and film it.',
+    caption: 'Race a GT car against bots or friends, or chase the pack with your quad and film it.',
     chips: ['Race cars'],
     action: 'gate-gtring',
     room: 'gate-gtring-room',

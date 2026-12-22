@@ -64,6 +64,19 @@ export const RIDERS = 5;
 export const LIVERIES = [
   ['dhOrange', 'dhNavy'], ['dhTeal', 'dhYellow'], ['dhRed', 'dhWhite'], ['dhLime', 'dhPurple'], ['dhWhite', 'dhRed'],
 ];
+/* They come down in twos, and one on their own: a pair in one picture is worth
+ * half again to a film, and over a gap or a drop it is the money shot
+ * (src/game/film.js). PACKS is who rides with whom, spread evenly round the
+ * loop. BEHIND is how long after the first the second comes by, seconds: the
+ * module starts them so many metres apart and keeps them so many seconds
+ * apart, so metres would be a different gap wherever a pair was put down. */
+export const PACKS = [[0, 1], [2, 3], [4]];
+const BEHIND = 0.8;
+/* The module's own pull and brake, m/s/s (VEHICLE_ACCEL and VEHICLE_BRAKE in
+ * src/native/world.c). */
+const PULL = 2.5;
+const STOP = 4;
+const packOf = (slot) => PACKS.findIndex((p) => p.includes(slot));
 export const RIDER_NAMES = ['Kaito', 'Rin', 'Sora', 'Haru', 'Mei'];
 
 /* How deep under the hill the way back runs, metres. */
@@ -241,6 +254,49 @@ export function ridersOf(id) {
     modulePoints: pts.length,
     line: null,
   };
+  /* About how fast the module takes the road at each point: what the bend
+   * allows, then no quicker up or down to it than it can pull or brake, twice
+   * round because the road has no start. Only a pair's gap is read off it. */
+  const N = pts.length;
+  const pace = new Float64Array(N);
+  for (let i = 0; i < N; i += 1) {
+    const a = pts[(i + N - 3) % N];
+    const b = pts[i];
+    const q = pts[(i + 3) % N];
+    const ax = b.x - a.x;
+    const az = b.z - a.z;
+    const bx = q.x - b.x;
+    const bz = q.z - b.z;
+    const la = Math.sqrt(ax * ax + az * az) || 1;
+    const lb = Math.sqrt(bx * bx + bz * bz) || 1;
+    const turn = Math.abs(ax * bz - az * bx) / (la * lb) / ((la + lb) / 2);
+    pace[i] = turn > 1e-6 ? Math.min(TOP, Math.sqrt(LATERAL / turn)) : TOP;
+  }
+  for (let n = 0; n < 2 * N; n += 1) {
+    const i = n % N;
+    const j = (i + 1) % N;
+    pace[j] = Math.min(pace[j], Math.sqrt(pace[i] * pace[i] + 2 * PULL * (D[i + 1] - D[i])));
+    const q = N - 1 - i;
+    pace[q] = Math.min(pace[q], Math.sqrt(pace[(q + 1) % N] * pace[(q + 1) % N] + 2 * STOP * (D[q + 1] - D[q])));
+  }
+  /* where a rider at `dist` is `secs` later */
+  const ahead = (dist, secs) => {
+    let i = 0;
+    while (i < N - 1 && D[i + 1] <= dist) {
+      i += 1;
+    }
+    let d = dist;
+    for (let left = secs; left > 0; i = (i + 1) % N) {
+      const step = D[i + 1] - (d % loop);
+      const took = step / pace[i];
+      if (took >= left) {
+        return d + left * pace[i];
+      }
+      left -= took;
+      d += step;
+    }
+    return d;
+  };
   const riders = [];
   const vehicles = [];
   for (let k = 0; k < RIDERS; k += 1) {
@@ -248,7 +304,8 @@ export function ridersOf(id) {
     vehicles.push({
       slot: k,
       road: 0,
-      offset: (k * loop) / RIDERS,
+      /* the first of a pair is ahead */
+      offset: ahead((packOf(k) * loop) / PACKS.length, (PACKS[packOf(k)].length - 1 - PACKS[packOf(k)].indexOf(k)) * BEHIND),
       topSpeed: TOP,
       lateral: LATERAL,
       drift: 0,
@@ -264,7 +321,7 @@ export function ridersOf(id) {
       name: RIDER_NAMES[k],
     });
     riders.push({
-      slot: k, number: k + 1, name: RIDER_NAMES[k], livery: LIVERIES[k % LIVERIES.length], element,
+      slot: k, number: k + 1, name: RIDER_NAMES[k], livery: LIVERIES[k % LIVERIES.length], element, pack: packOf(k),
     });
   }
   const traffic = {

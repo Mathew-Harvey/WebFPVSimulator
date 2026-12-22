@@ -106,7 +106,7 @@ body.is-gt .df-hud { display: none !important; }
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
 @media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 52px 44px 1fr 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { gap: 4px 14px; } .gt-res .gs-facts b { font-size: 17px; } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
   .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
-@media (max-width: 1100px) { .gt-plan { display: none; } }
+@media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;

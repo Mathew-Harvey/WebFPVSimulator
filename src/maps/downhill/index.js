@@ -52,7 +52,7 @@ import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
 import { Film } from '../../game/film.js';
 import { pointAt, legAt } from './course.js';
 import { buildCourse } from './build.js';
-import { ridersOf } from './riders.js';
+import { PACKS, ridersOf } from './riders.js';
 import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
@@ -628,11 +628,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* The room's riders, and this page's own, are riders to the judge too, in
    * slots of their own over the movers': SELF, then a guest each. */
   film.setCars([...R.riders.map((r) => ({
-    slot: r.slot, group: r.slot, height: 1.7, label: r.name.toUpperCase(),
+    slot: r.slot, group: r.pack, height: 1.7, label: r.name.toUpperCase(),
   })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
-    slot: SELF + i, group: R.riders.length + i, height: 1.7, label: 'RIDER', friend: true,
+    slot: SELF + i, group: PACKS.length + i, height: 1.7, label: 'RIDER', friend: true,
   }))]);
-  film.setGroups([...R.riders, ...Array.from({ length: GUESTS + 1 })].map(() => ({ name: 'Rider', size: 1 })));
+  film.setGroups([...PACKS, ...Array.from({ length: GUESTS + 1 }, () => [0])].map((p) => ({ name: p.length > 1 ? 'Riders' : 'Rider', size: p.length })));
   const people = Array.from({ length: GUESTS + 1 }, () => ({
     on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
   }));
@@ -705,7 +705,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       riders.guestPut(id2, pose, handle, now);
       const i = riders.guests.findIndex((g) => g.id === id2);
       if (i >= 0) {
-        film.groups[R.riders.length + 1 + i].name = handle || 'Rider';
+        film.groups[PACKS.length + 1 + i].name = handle || 'Rider';
       }
     },
     sweep: riders.guestSweep,

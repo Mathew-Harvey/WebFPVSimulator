@@ -1915,6 +1915,8 @@ export default {
 "qr8c67": "Das Board speichert keine Läufe für Sakamichi Steps, darum bleibt ein dort geflogener Lauf hier.",
 "16yrrza": "Das Board speichert keine Läufe für Raijin Ridge, darum bleibt ein dort geflogener Lauf hier.",
 "sovf5j": "Video {0}",
+"1wqmygs": "Fahrer",
+"i8kyf1": "Du filmst? Zwei Fahrer in einem Bild bringen die Hälfte mehr, und zwei über einem Gap sind der Money Shot.",
 "u2vz18": "Flügeltüren, Pavillon, Küchenfenster",
 "joggwc": "FLÜGELTÜREN",
 "dhgged": "KÜCHENFENSTER",

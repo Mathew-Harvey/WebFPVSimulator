@@ -1915,6 +1915,8 @@ export default {
 "qr8c67": "El tablero no guarda vuelos de Sakamichi Steps, así que lo que vueles allí se queda aquí.",
 "16yrrza": "El tablero no guarda vuelos de Raijin Ridge, así que lo que vueles allí se queda aquí.",
 "sovf5j": "vídeo {0}",
+"1wqmygs": "Ciclistas",
+"i8kyf1": "¿Grabas? Dos ciclistas en una misma imagen puntúan la mitad más, y dos sobre un salto son la toma estrella.",
 "u2vz18": "Puertas francesas, pabellón, ventana de la cocina",
 "joggwc": "PUERTAS FRANCESAS",
 "dhgged": "VENTANA DE LA COCINA",

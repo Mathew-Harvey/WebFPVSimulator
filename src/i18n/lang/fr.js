@@ -1915,6 +1915,8 @@ export default {
 "qr8c67": "Le tableau ne garde pas de runs pour Sakamichi Steps, donc un run volé là-bas reste ici.",
 "16yrrza": "Le tableau ne garde pas de runs pour Raijin Ridge, donc un run volé là-bas reste ici.",
 "sovf5j": "vidéo {0}",
+"1wqmygs": "Pilotes",
+"i8kyf1": "Tu filmes ? Deux pilotes dans la même image rapportent moitié plus, et deux au-dessus d'un gap, c'est le plan en or.",
 "u2vz18": "Portes-fenêtres, pavillon, fenêtre de la cuisine",
 "joggwc": "PORTES-FENÊTRES",
 "dhgged": "FENÊTRE DE LA CUISINE",

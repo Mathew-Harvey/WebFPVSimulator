@@ -79894,3 +79894,9 @@ The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morn
 ### For the latency rule
 
 Frames paired against the shorter tracks at the same places, drawn in software with no GPU, so ratios and not times. Town: High 0 to +6 percent and -2 the second time, Medium +8, Low -4. Ridge: High 0, Low -4. Draw calls +1 to 2. The words are translated when something is called and not in a frame, and the style line is now made only when it changes. Flying any other map loads none of this. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.
+
+### Later the same night: the riders come down in pairs
+
+The film judge pays half again for two riders in one picture, and calls a money shot when two are framed over a feature (`src/game/film.js`). On both bike tracks every rider was alone, 200 m from the next, and a group of one: neither could ever be won, by a pilot or by a bot. They now come down two, two and one (`PACKS` in `src/maps/downhill/riders.js`), 0.8 seconds apart, the same five bikes and no more drawn than before. The gap is a time and not a distance: a first try in metres came out 5.5 to 11 m for one pair and 10 to 21 m for the other, because the module keeps riders so many seconds apart and one pair had been put down in a slow corner.
+
+`check:downhill` (34) holds a pair to between 3 and 20 m for the whole way down, and flies a plain camera behind one for 45 seconds: 8,865 points and seven money shots in the town, 8,442 and six on the ridge, where one rider alone is worth 4,732 and 4,630 and none. The solo feed of the plant is five riders as it was; where they start is all that moved.

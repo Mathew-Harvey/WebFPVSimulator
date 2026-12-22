@@ -1,0 +1,394 @@
+/*
+ * car-check.js: the drift cars, without a screen. Is the car a car, does a
+ * held key hold a slide, is every road with drift cars on it a road that can
+ * be drifted end to end between its own walls, do the bots do that at every
+ * skill, does a wall stop a car, and does the judging tell a good run from a
+ * bad one.
+ *
+ *   npm run check:drive
+ *
+ * It drives the game's own modules (src/car/, src/game/drift/) at the game's
+ * own step over the maps' own solids. What a slide looks and sounds like is
+ * for scripts/minigames-check.js --only=drive and for a person.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { trafficOf } from '../src/maps/built/traffic.js';
+import { seatDocument } from '../src/maps/built/place.js';
+import { addSolids, placeSolids } from '../src/props/solids.js';
+import { normalize } from '../src/trackbuilder/model.js';
+import { Colliders } from '../src/game/collide.js';
+import { driftDocument } from '../src/maps/drift/yard.js';
+import { circuitLayout } from '../src/maps/drift/circuit.js';
+import { ekimaeDocument } from '../src/maps/ekimae/yard.js';
+import { dockDocument } from '../src/maps/dock/doc.js';
+import { starterMap } from '../src/maps/built/starter.js';
+import { showpieceMap } from '../src/maps/built/showpiece.js';
+import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
+import { DRIFT_CARS } from '../src/car/specs-drift.js';
+import {
+  Walls, at, driftCourse, find, room,
+} from '../src/game/drift/course.js';
+import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
+import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
+import { Judge, seatMarks } from '../src/game/drift/judge.js';
+
+let failed = 0;
+let passed = 0;
+function check(name, ok, detail = '') {
+  if (ok) {
+    passed += 1;
+  } else {
+    failed += 1;
+  }
+  console.log(`  ${ok ? 'pass' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
+}
+const deg = (r) => (r * 180) / Math.PI;
+const CARS = Object.keys(DRIFT_CARS);
+const hands = () => ({
+  throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+});
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+
+/* ---- the car, on a flat road with nothing on it ---- */
+console.log('the car');
+for (const id of CARS) {
+  const car = new CarModel(DRIFT_CARS[id]);
+  const I = hands();
+  car.auto = true;
+  car.reset({ x: 0, z: 0, hx: 1, hz: 0 });
+  for (let n = 0; n < 480; n += 1) {
+    car.step(CAR_STEP, I);
+  }
+  check(`${id} stands still when nobody touches it`, Math.hypot(car.x, car.z) < 0.02 && car.speed < 0.02, `${Math.hypot(car.x, car.z).toFixed(3)} m`);
+  let t = 0;
+  I.throttle = 1;
+  while (car.speed < 100 / 3.6 && t < 20) {
+    car.step(CAR_STEP, I);
+    t += CAR_STEP;
+  }
+  check(`${id} is at 100 km/h in a drift car's time`, t > 3 && t < 7.5, `${t.toFixed(1)} s`);
+  check(`${id} goes straight on the gas`, Math.abs(car.z) < 0.6, `${car.z.toFixed(2)} m aside`);
+  const x = car.x;
+  I.throttle = 0;
+  I.brake = 1;
+  t = 0;
+  while (car.speed > 0.3 && t < 9) {
+    car.step(CAR_STEP, I);
+    t += CAR_STEP;
+  }
+  check(`${id} stops from it on good tyres`, car.x - x > 30 && car.x - x < 52, `${(car.x - x).toFixed(0)} m`);
+}
+
+/* A key held down, as src/game/drift/drive.js eases it: the tail comes out,
+ * settles, and stays; let go and the car is straight again. */
+console.log('a slide on whole keys');
+const eased = (car, ask) => {
+  const out = ask > 0 ? -car.slip : car.slip;
+  return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
+};
+for (const id of CARS) {
+  for (const v of [13, 18, 24]) {
+    const car = new CarModel(DRIFT_CARS[id]);
+    const I = hands();
+    car.auto = true;
+    car.reset({
+      x: 0, z: 0, hx: 1, hz: 0, speed: v,
+    });
+    let st = 0;
+    let least = 9;
+    let most = 0;
+    let end = 0;
+    for (let n = 0; n < 480 * 7.5; n += 1) {
+      const t = n * CAR_STEP;
+      const to = t < 4 ? eased(car, 1) : 0;
+      st += clamp(to - st, -(to === 0 ? 9 : 4.6) * CAR_STEP, (to === 0 ? 9 : 4.6) * CAR_STEP);
+      I.steer = st;
+      I.throttle = t < 4 ? 1 : 0;
+      I.hand = t < 0.35 ? 1 : 0;
+      car.step(CAR_STEP, I);
+      const a = -car.slip;
+      if (t > 1 && t < 4) {
+        least = Math.min(least, a);
+        most = Math.max(most, a);
+      }
+      end = Math.abs(a);
+    }
+    check(`${id} at ${Math.round(v * 3.6)} km/h: thrown in and held, it holds`, least > 0.45 && most < 1.25, `${deg(least).toFixed(0)} to ${deg(most).toFixed(0)} degrees`);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: let go of all of it, it straightens`, end < 0.2, `${deg(end).toFixed(0)} degrees`);
+  }
+}
+
+/* The same hands, the same car, twice. */
+{
+  const go = () => {
+    const car = new CarModel(DRIFT_CARS.r32);
+    const I = hands();
+    car.reset({ x: 3, z: 4, hx: 0.6, hz: 0.8, speed: 15 });
+    for (let n = 0; n < 480 * 8; n += 1) {
+      I.throttle = 0.5 + 0.5 * Math.sin(n * 0.004);
+      I.steer = Math.sin(n * 0.003);
+      I.hand = n % 900 < 90 ? 1 : 0;
+      car.step(CAR_STEP, I);
+    }
+    return [car.x, car.z, car.vx, car.vz, car.yawRate, car.rpm].join();
+  };
+  check('the same hands make the same drive', go() === go());
+}
+
+/* ---- the roads ---- */
+const ROADS = {
+  drift: [driftDocument, () => circuitLayout().parts, { grip: 0.62, rough: 1.6, drag: 1.6, kind: 'grass' }],
+  ekimae: [ekimaeDocument, null, null],
+  dock: [dockDocument, null, null],
+  'the starter yard': [starterMap, null, null],
+  'the showpiece': [showpieceMap, null, null],
+};
+const PAVED = {
+  grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac',
+};
+
+function world(C, off) {
+  const probe = { i: -1, s: 0, d: 0 };
+  return {
+    ground: (x, z, out) => {
+      find(C, x, z, probe);
+      const o = Math.abs(probe.d) - C.half - 1.2;
+      out.grip = o > 0 ? off.grip : 1;
+      out.rough = o > 0 ? off.rough : 0;
+      out.drag = o > 0 ? off.drag : 0;
+      out.kind = o > 0 ? off.kind : 'tarmac';
+    },
+  };
+}
+
+/* One car and its bot round a road, or two of them, one behind the other. */
+function drive(C, W, off, cars, seconds = 130) {
+  const list = cars.map(({ id, skill }, k) => {
+    const car = new CarModel(DRIFT_CARS[id], world(C, off));
+    car.auto = true;
+    car.reset({ ...at(C, C.startS - k * 9, 0, {}) });
+    return {
+      car, bot: new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+    };
+  });
+  const sum = {
+    t: 0, gap: 0, n: 0, over: 0,
+  };
+  const L = {};
+  for (let n = 0; sum.t < seconds && list[0].went < C.runLength; n += 1) {
+    for (let k = 0; k < list.length; k += 1) {
+      const e = list[k];
+      if (n % 2 === 0) {
+        let lead = null;
+        if (k) {
+          const q = list[k - 1];
+          Object.assign(L, {
+            x: q.car.x, z: q.car.z, vx: q.car.vx, vz: q.car.vz, s: q.on.s, d: q.on.d, slip: q.car.slip,
+          });
+          lead = L;
+        }
+        e.bot.drive(CAR_STEP * 2, e.car, lead);
+      }
+      e.car.step(CAR_STEP, e.bot.input);
+      if (n % 2 === 0) {
+        e.contact.car1(e.car, e.hit);
+      }
+    }
+    if (n % 2 === 0 && list[1]) {
+      carToCar(list[0].car, list[1].car, list[0].hit, list[1].hit);
+    }
+    sum.t += CAR_STEP;
+    if (n % 8) {
+      continue;
+    }
+    for (const e of list) {
+      find(C, e.car.x, e.car.z, e.on);
+      if (e.last !== null) {
+        let d = e.on.s - e.last;
+        d -= C.closed ? Math.round(d / C.length) * C.length : 0;
+        e.went += Math.abs(d) < 5 ? d : 0;
+      }
+      e.last = e.on.s;
+      e.wide = Math.max(e.wide, Math.abs(e.on.d));
+      if (e.hit.v > 2.5) {
+        e.hard += 1;
+      }
+      e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null);
+      e.judge.events.length = 0;
+      e.hit.v = 0;
+      e.hit.n = 0;
+      e.hit.rub = 0;
+      if (e.bot.lost) {
+        e.lost += 1;
+        const s = e.on.s;
+        e.car.reset({ ...at(C, s + 2, 0, {}), speed: 6 });
+        e.bot.stuck = 0;
+        e.bot.t = 0;
+      }
+    }
+    if (list[1]) {
+      const g = Math.hypot(list[0].car.x - list[1].car.x, list[0].car.z - list[1].car.z);
+      sum.gap += g;
+      sum.n += 1;
+      sum.over += g < 1.4 ? 1 : 0;
+    }
+  }
+  for (const e of list) {
+    e.judge.bank();
+    e.v = e.judge.verdict(C.laps);
+    e.angle = deg(e.judge.angleT / Math.max(0.1, e.judge.cornerT));
+  }
+  return { ...sum, list };
+}
+
+const angles = [0, 0, 0];
+let runs = 0;
+for (const [name, [doc, parts, grass]] of Object.entries(ROADS)) {
+  console.log(name);
+  const d = doc();
+  const C = driftCourse(trafficOf(d), { id: name });
+  check('it has a course', Boolean(C) && C.closed && C.corners.length >= 2, C && `${C.length.toFixed(0)} m, ${C.corners.length} bends, ${C.marks.length} marks, ${C.laps} laps`);
+  const { placed } = seatDocument(normalize(d).doc);
+  const K = new Colliders();
+  if (parts) {
+    placeSolids(parts(), 0, 0, 0, 0, 'quarter', placed.solids, placed.stats);
+  }
+  addSolids(K, placed.solids);
+  K.build();
+  const W = Walls.of(K, C);
+  room(C, W);
+  seatMarks(C, at);
+  let tight = 99;
+  for (let i = 0; i < C.n; i += 1) {
+    tight = Math.min(tight, C.roomL[i], C.roomR[i]);
+  }
+  check('nothing solid stands in the road', tight > C.half - 1.4, `the nearest wall is ${tight.toFixed(1)} m from the middle, the road ${C.half.toFixed(1)} m wide each side`);
+  check('its marks are on the road', C.marks.length > 0 && C.marks.every((m) => Math.abs(m.d) < C.half + 0.6));
+  for (let skill = 0; skill < 3; skill += 1) {
+    for (const id of CARS) {
+      const R = drive(C, W, grass || PAVED, [{ id, skill }]);
+      const e = R.list[0];
+      runs += 1;
+      angles[skill] += e.angle;
+      check(`${SKILLS[skill].name} in ${id} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
+    }
+  }
+  const R = drive(C, W, grass || PAVED, [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
+  check('a Legend chases a Pro round it', R.list[0].went >= C.runLength && R.list[1].went > C.runLength * 0.9 && R.gap / R.n < 16 && R.over === 0, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${R.list[1].lost}`);
+}
+check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
+
+/* ---- walls and cars ---- */
+console.log('contact');
+{
+  const W = new Walls();
+  W.add(20, -30, 20, 30, 0.02);
+  for (const a of [0, 0.5, 1.1]) {
+    const car = new CarModel(DRIFT_CARS.r32);
+    const c = new Contact(W);
+    const hit = newHit();
+    car.reset({
+      x: 12, z: -6, hx: Math.cos(a), hz: Math.sin(a), speed: 24,
+    });
+    let most = -9;
+    let worst = 0;
+    const I = hands();
+    I.throttle = 1;
+    for (let n = 0; n < 480 * 3 && Math.abs(car.z) < 26; n += 1) {
+      car.step(CAR_STEP, I);
+      if (n % 2 === 0) {
+        c.car1(car, hit);
+      }
+      most = Math.max(most, car.x);
+      worst = Math.max(worst, hit.v);
+    }
+    check(`a wall met at ${Math.round(deg(a))} degrees stops the car on this side of it`, most < 19.6 && worst > 1 && Number.isFinite(car.x), `its middle reached ${most.toFixed(1)} m of 20`);
+  }
+  const A = new CarModel(DRIFT_CARS.r32);
+  const B = new CarModel(DRIFT_CARS.e82);
+  A.reset({
+    x: 0, z: 0, hx: 1, hz: 0, speed: 20,
+  });
+  B.reset({
+    x: 5.5, z: 0.4, hx: 1, hz: 0, speed: 8,
+  });
+  const ha = newHit();
+  const hb = newHit();
+  const m0 = A.spec.mass * A.vx + B.spec.mass * B.vx;
+  let touched = false;
+  for (let n = 0; n < 240 && !touched; n += 1) {
+    A.x += A.vx * CAR_STEP;
+    B.x += B.vx * CAR_STEP;
+    touched = carToCar(A, B, ha, hb) || ha.v > 0;
+  }
+  const m1 = A.spec.mass * A.vx + B.spec.mass * B.vx;
+  check('one car into the back of another shoves it on', touched && B.vx > 8 && A.vx < 20 && Math.abs(m1 - m0) < m0 * 0.02, `${A.vx.toFixed(1)} and ${B.vx.toFixed(1)} m/s after, ${(100 * (m1 / m0 - 1)).toFixed(1)}% of the push made up`);
+}
+
+/* ---- the judging ---- */
+console.log('the judging');
+{
+  const C = seatMarks(driftCourse(trafficOf(driftDocument()), { id: 'drift' }), at);
+  const car = new CarModel(DRIFT_CARS.r32);
+  const J = new Judge(C);
+  const on = { i: -1, s: 0, d: 0 };
+  const hit = newHit();
+  const put = (slip, v, s) => {
+    const p = at(C, s, 0, {});
+    const a = Math.atan2(p.hz, p.hx) + slip;
+    car.reset({ x: p.x, z: p.z, hx: Math.cos(a), hz: Math.sin(a) });
+    car.vx = p.hx * v;
+    car.vz = p.hz * v;
+    car.speed = v;
+    car.slip = -slip;
+    find(C, car.x, car.z, on);
+  };
+  const run = (slip, from = 0) => {
+    J.reset();
+    for (let s = from; s < C.length; s += 0.3) {
+      put(typeof slip === 'function' ? slip(s) : slip, 18, C.startS + s);
+      J.step(1 / 60, car, on, hit, 9, null);
+    }
+    J.bank();
+    return J.verdict(1);
+  };
+  const straight = run(0);
+  const small = run(0.35);
+  const deep = run(0.75);
+  check('straight down the middle is worth next to nothing', straight.points === 0 && straight.angle === 0 && straight.total < 20, `${straight.total}`);
+  check('more angle is worth more', deep.points > small.points * 1.4 && deep.angle > small.angle, `${small.points} and ${deep.points}`);
+  J.reset();
+  for (let s = 0; s < 60; s += 0.3) {
+    put(0.7, 18, C.startS + s);
+    J.step(1 / 60, car, on, hit, 9, null);
+  }
+  const pot = J.pot;
+  hit.v = 6;
+  J.step(1 / 60, car, on, hit, 9, null);
+  check('a wall takes what was not banked', pot > 300 && J.pot < 10 && J.points === 0 && J.hits === 1, `${pot.toFixed(0)} lost, ${J.pot} ${J.points} ${J.hits}`);
+  J.reset();
+  hit.v = 0;
+  for (let s = 0; s < 60; s += 0.3) {
+    put(s > 30 ? 2.4 : 0.7, 14, C.startS + s);
+    J.step(1 / 60, car, on, hit, 9, null);
+  }
+  check('all the way round is a spin, once', J.spins === 1);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

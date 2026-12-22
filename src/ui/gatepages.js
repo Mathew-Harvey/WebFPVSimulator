@@ -97,7 +97,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross and downhill. Alone or with friends.',
+    caption: 'Drift cars, dogfights, ribbons, goats, Quad Ball, motocross and downhill. Alone or with friends.',
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -245,6 +245,16 @@ export const GATE_GAMES = [
     chips: ['Bots', 'Friends', 'Midori Gakuen'],
     action: 'gate-infected',
     room: 'gate-infected-room',
+  },
+  {
+    id: 'mg-drive',
+    label: 'Sideways',
+    kicker: 'New! Drive it',
+    art: 'assets/gate/drive.jpg',
+    caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
+    chips: ['Bots', 'Friends', 'Three roads'],
+    action: 'gate-drive',
+    room: 'gate-drive-room',
   },
   {
     id: 'mg-drift',

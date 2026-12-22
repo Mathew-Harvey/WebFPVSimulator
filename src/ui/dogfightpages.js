@@ -149,7 +149,7 @@ const CSS = `
 }
 `;
 
-function el(tag, cls, text) {
+export function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) {
     n.className = cls;
@@ -160,7 +160,7 @@ function el(tag, cls, text) {
   return n;
 }
 
-function btn(cls, text) {
+export function btn(cls, text) {
   const n = el('button', cls, text);
   n.type = 'button';
   return n;
@@ -209,7 +209,7 @@ function markArmed() {
 }
 
 /* The page's frame: a lettered head, a body, the caption's buttons. */
-function page(ui, kicker, titleWords, alt, label) {
+export function page(ui, kicker, titleWords, alt, label) {
   css();
   const box = el('div', 'name-dialog-box qp-page df-page');
   box.setAttribute('role', 'dialog');
@@ -227,7 +227,7 @@ function page(ui, kicker, titleWords, alt, label) {
 
 /* Show a page on the overlay and wire the keys, the resize lettering and
  * the quiet start. `keys(e)` returns true when it took the key. */
-function show(ui, kit, p, body, keys, resolve) {
+export function show(ui, kit, p, body, keys, resolve) {
   p.box.append(p.head, body, p.caption);
   ui.nameWait = resolve;
   ui.quadDialog = true;

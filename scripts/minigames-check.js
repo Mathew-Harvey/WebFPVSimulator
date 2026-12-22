@@ -2878,12 +2878,14 @@ async function scenePattern() {
       check('with a camera and what it is set to for the pause list', has.setUp === 'function' && has.values.includes('ride-cam'), JSON.stringify(has));
       const go = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent);");
       check('its yellow button is the verb, and filming is the last', go[0] === first && go[go.length - 1] === 'Film from a quad', go.join());
-      for (const [width, height] of [[1920, 1080], [1280, 800], [1280, 720], [1024, 600], [844, 390]]) {
+      for (const [width, height] of [[1920, 1080], [1280, 800], [1280, 720], [1024, 600], [844, 390], [740, 360], [667, 375], [640, 320], [390, 844], [360, 640]]) {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
         await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);
         await sleep(300);
-        const out = await ev("const s = document.querySelector('.gs.is-setup'); const p = s.getBoundingClientRect(); return [...s.querySelectorAll('button')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < Math.max(0, p.top) || b.bottom > Math.min(innerHeight, p.bottom) || b.left < p.left || b.right > p.right; }).map((e) => e.getAttribute('aria-label') || e.textContent);");
-        check(`every button is on it at ${width} by ${height}`, out.length === 0, out.join());
+        /* the smallest have the rows scroll, and never the buttons under them */
+        const small = height <= 320 || width < 640;
+        const out = await ev(`const s = document.querySelector('.gs.is-setup'); const p = s.getBoundingClientRect(); return [...s.querySelectorAll('${small ? '.gs-acts button' : 'button'}')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < Math.max(0, p.top) || b.bottom > Math.min(innerHeight, p.bottom) || b.left < p.left || b.right > p.right; }).map((e) => e.getAttribute('aria-label') || e.textContent);`);
+        check(`every ${small ? 'button that starts something' : 'button'} is on it at ${width} by ${height}`, out.length === 0, out.join());
       }
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

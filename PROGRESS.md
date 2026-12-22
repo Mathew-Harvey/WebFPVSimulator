@@ -80088,6 +80088,16 @@ and a car passing a quad that films it are turned down to sit where surfing
 was: 7.2, 5.5, 7.0 and 5.3 dB over the quad now. `npm run check:loud` holds all
 four between 2 and 10. No sound has been listened to by a person yet.
 
+GT's tenth row (Light) had pushed Race off the foot of the set up page on a
+phone 360 px tall, which the check did not ask about: 390 was its smallest.
+`gamesheet.js` has one step more, for every game: the name goes beside the
+place, the rows close up, and where that is still too much the rows scroll
+under the buttons and the buttons stay. `minigames-check --only=pattern` asks
+at ten sizes now, down to 640 by 320 and 360 by 640.
+
+Flight again on this version, paired against main 42b5798c in software: the
+town whole frame +0.2% on Low and -0.8% on High, inside the noise.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.

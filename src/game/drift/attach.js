@@ -334,7 +334,7 @@ class CarFilm {
  * src/main.js asks a map with something to ride or drive for. Null on a map
  * whose drift cars have no road to be driven on.
  */
-export function attachDrive(map, { traffic, look, carSet, doc, quality }) {
+export function attachDrive(map, { traffic, look, carSet, doc, quality, low = null }) {
   const road = driftRoadOf(traffic);
   if (road < 0 || !carSet || !carSet.drawn.length) {
     return null;
@@ -358,6 +358,8 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality }) {
     quality,
     carSet,
     guests,
+    /* a camera close over the road: src/render/shade.js, null off High */
+    low,
     bikes: new CarFilm(carSet, guests),
     /* where this page's own driver is, for the judge of a film round */
     self: {

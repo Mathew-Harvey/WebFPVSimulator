@@ -370,7 +370,7 @@ export class GtGame {
     const set = Boolean(w && w.ready);
     if (!this.hasTouch || set) {
       rows.push({
-        name: 'Wheel',
+        name: 'Steering wheel',
         value: set ? (w.name || 'Set up') : 'Set up',
         small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
         turn: () => this.wheelPage(),

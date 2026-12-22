@@ -33,6 +33,8 @@
  * whether the wheel on the screen is put away.
  */
 
+import { tr } from '../i18n/i18n.js';
+
 const CSS = `
 .wh { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(22,18,36,.62); pointer-events: auto; --i: #1d1a2b; --cream: #fff6e0; --sakura: #ffb7cd; --mint: #8fe3c0; --amber: #ffc24b; color: var(--i); }
 .wh-sheet { box-sizing: border-box; width: min(640px, 100%); max-height: 100%; overflow: auto; padding: 22px 26px 24px; background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); transform: rotate(-.6deg); font: 800 15px/1.45 var(--ui-font); }
@@ -384,7 +386,7 @@ export function openWheelPage(root, wheel, { done, seat = null } = {}) {
     const next = () => {
       const r = L.range();
       if (!r || r > 2900) {
-        said.textContent = 'Nothing has turned yet. If this is the first time, press any button on the wheel, then turn it.';
+        said.textContent = tr('Nothing has turned yet. If this is the first time, press any button on the wheel, then turn it.');
         return;
       }
       const b = L.best;
@@ -410,7 +412,7 @@ export function openWheelPage(root, wheel, { done, seat = null } = {}) {
     tick = () => {
       const b = L.look(wheel.sources());
       if (b) {
-        said.textContent = `Set to ${L.range() || '?'}\u00b0 from end to end`;
+        said.textContent = tr(`Set to ${L.range() || '?'}\u00b0 from end to end`);
         rim.style.transform = `rotate(${Math.min(170, (Math.abs(b.d) * (L.range() || 900)) / 2).toFixed(0)}deg)`;
       }
     };
@@ -451,7 +453,7 @@ export function openWheelPage(root, wheel, { done, seat = null } = {}) {
       if (b) {
         tick = null;
         wheel.save({ binds: { ...cfg.binds, [q.k]: b } });
-        said.textContent = 'Got it.';
+        said.textContent = tr('Got it.');
         setTimeout(() => {
           if (!closed) {
             learn(list, i + 1, then);
@@ -480,7 +482,7 @@ export function openWheelPage(root, wheel, { done, seat = null } = {}) {
         wheel.calm();
         go.disabled = false;
         if (Math.abs(moved) * DEG < 3) {
-          said.textContent = 'It did not move. Check that it is switched on and that its emergency stop is out, then try again.';
+          said.textContent = tr('It did not move. Check that it is switched on and that its emergency stop is out, then try again.');
           return;
         }
         if (moved < 0) {
@@ -541,7 +543,7 @@ export function openWheelPage(root, wheel, { done, seat = null } = {}) {
       const n = el('em', '', show(get()));
       r.addEventListener('input', () => {
         put(Number(r.value));
-        n.textContent = show(get());
+        n.textContent = tr(show(get()));
         wheel.save();
         if (seat) {
           seat.keep();

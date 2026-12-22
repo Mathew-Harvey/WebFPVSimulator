@@ -2268,7 +2268,7 @@ export async function buildMap(shell, onProgress, options) {
     },
   };
   map.downhill = driving ? driving.attachDrive(map, {
-    traffic, look, carSet, doc, quality: q.id,
+    traffic, look, carSet, doc, quality: q.id, low: pipeline.shade ? pipeline.shade.low : null,
   }) : null;
   return map;
 }

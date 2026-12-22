@@ -47,6 +47,7 @@ import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
+import { tr } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -200,6 +201,9 @@ export class Drive {
     this.dh = dh;
     this.env = env;
     this.root = root;
+    if (dh.low) {
+      dh.low(true);
+    }
     this.prefs = prefs();
     /* a circuit is driven a stretch at a time, or all of it (./circuit.js):
      * which stretch of which is remembered */
@@ -540,7 +544,7 @@ export class Drive {
     const set = Boolean(w && w.ready);
     if (!this.hasTouch || set) {
       rows.push({
-        name: 'Wheel',
+        name: 'Steering wheel',
         value: set ? (w.name || 'Set up') : 'Set up',
         small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
         turn: () => this.wheelPage(),
@@ -674,9 +678,9 @@ export class Drive {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
     }
-    H.tip.textContent = duel
+    H.tip.textContent = tr(duel
       ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
-      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.');
+      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
     H.tip.hidden = false;
   }
 
@@ -1890,6 +1894,15 @@ export class Drive {
    * somebody sits in it. `who` is null for a car that is being watched back,
    * whose hands are told from how its wheels were turned. */
   inside(on, p = null, dt = 0, who = null) {
+    /* the car's own dials are there to be read, so the page's is put away:
+     * the gear and the speed stay */
+    if (this.hud) {
+      const own = on && who !== null;
+      if (own !== this.dialled) {
+        this.dialled = own;
+        this.hud.box.classList.toggle('is-seat', own);
+      }
+    }
     if (!on) {
       if (this.cabin) {
         this.cabin.show(false);
@@ -2099,6 +2112,9 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    if (this.dh.low) {
+      this.dh.low(false);
+    }
     if (this.sheet) {
       this.sheet.close();
     }

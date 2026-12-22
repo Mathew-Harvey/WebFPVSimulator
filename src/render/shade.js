@@ -74,7 +74,8 @@ export const SHADE_FAR = 30;
  * shows up (2026-12-22). So with `texel` the pixel's own read says which texel
  * it wants, always the same one of the four, the point is built where that
  * texel is, and the taps are measured from there. A world without it draws
- * what it always drew.
+ * what it always drew, but for somebody driving a car in it: a driver's
+ * camera is as low as that sun was, and sees the same stripes in any light.
  */
 const TEXEL = /* glsl */ `
   uniform vec2 uFull;
@@ -148,6 +149,17 @@ export function shadePipeline(pipeline, { texel = false } = {}) {
     ...(texel ? { uFull: { value: pipeline.size } } : {}),
     ...ao,
   });
+  /* The estimate that is in use, and the one that knows its texels for a view
+   * from close over the ground: made the first time somebody asks for it, so
+   * a flight compiles and draws what it always did. */
+  let using = estimate;
+  let fine = texel ? estimate : null;
+  const low = (on) => {
+    if (on && !fine) {
+      fine = quad(estimateGlsl(true), { ...estimate.mat.uniforms, uFull: { value: pipeline.size } });
+    }
+    using = on ? fine : estimate;
+  };
   const down = quad(DOWN, { tDiffuse: { value: half.texture }, uTexel: { value: new THREE.Vector2() } });
   const up = quad(UP, { tDiffuse: { value: quarter.texture }, uTexel: { value: new THREE.Vector2() } });
 
@@ -181,7 +193,7 @@ ${INK_LINE_AT}`);
     const target = r.getRenderTarget();
     updateAoCamera(estimate.mat.uniforms, pipeline.camera, hs.x, hs.y);
     r.setRenderTarget(half);
-    estimate.quad.render(r);
+    using.quad.render(r);
     r.setRenderTarget(quarter);
     down.quad.render(r);
     r.setRenderTarget(half);
@@ -194,13 +206,13 @@ ${INK_LINE_AT}`);
   pipeline.dispose = function shadeDispose(...args) {
     half.dispose();
     quarter.dispose();
-    [estimate, down, up].forEach((p) => {
+    [estimate, down, up, ...(fine && fine !== estimate ? [fine] : [])].forEach((p) => {
       p.quad.dispose();
       p.mat.dispose();
     });
     return dispose.apply(this, args);
   };
-  pipeline.shade = { targets: [half, quarter], estimate: estimate.mat.uniforms, passes: 3 };
+  pipeline.shade = { targets: [half, quarter], estimate: estimate.mat.uniforms, passes: 3, low };
   if (pipeline.size.x > 1) {
     size();
   }

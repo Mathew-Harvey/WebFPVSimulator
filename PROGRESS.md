@@ -80072,3 +80072,8 @@ frame before that (their fix is joined, a37c0bdf). Counted from the press, the
 drift cars and the GT cars also link shaders there, one to four of them, and
 that is on purpose: `warmScene` on the grid, before the clock. So those are
 counted apart and only the rest fails. All four games pass on Low and on High.
+
+And a board from before these lists were kept (the live one, until PR 99 is on
+it) answered a posted result with "Nothing at that address.", which was printed
+to the player. A 404 is now read as a board that is not answering, in the words
+that say the best is kept here. `check:rides` failed on it first and passes.

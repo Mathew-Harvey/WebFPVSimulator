@@ -375,11 +375,34 @@ async function walk(map, shell, course, step) {
  * of a house in the middle of a run, and the riders with it at the finish.
  * So one frame has every mesh there is in it, whatever hides it, one
  * triangle of each: the buffers go now, and it costs a draw apiece.
+ *
+ * `only` is a group in the scene to send by itself, for what is hung in it
+ * after the map is up. The lights stay as they are, because how many there
+ * are is part of the program.
  */
-export function sendAll(renderer, scene, camera, target) {
+export function sendAll(renderer, scene, camera, target, only = null) {
   const was = [];
   const cut = new Map();
-  scene.traverse((o) => {
+  const masks = [];
+  if (only) {
+    const mine = new Set();
+    only.traverse((o) => mine.add(o));
+    scene.traverse((o) => {
+      if (!o.isLight && !mine.has(o)) {
+        masks.push([o, o.layers.mask]);
+        o.layers.mask = 0;
+      }
+    });
+  }
+  /* the shadows are nobody's business here: a pass with the scene masked out
+   * would leave an empty map behind for the next frame */
+  const shadows = renderer.shadowMap;
+  const { autoUpdate, needsUpdate } = shadows;
+  if (only) {
+    shadows.autoUpdate = false;
+    shadows.needsUpdate = false;
+  }
+  (only || scene).traverse((o) => {
     if (o.isLight) {
       /* one more light on is another program for everything it falls on */
       return;
@@ -404,6 +427,13 @@ export function sendAll(renderer, scene, camera, target) {
     renderer.render(scene, camera);
   } finally {
     renderer.setRenderTarget(prior);
+    if (only) {
+      shadows.autoUpdate = autoUpdate;
+      shadows.needsUpdate = needsUpdate;
+    }
+    for (const [o, mask] of masks) {
+      o.layers.mask = mask;
+    }
     for (const [o, visible, culled, count] of was) {
       o.visible = visible;
       o.frustumCulled = culled;
@@ -732,6 +762,14 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       unworn.push(wornOf(m, 'gear', 0.8));
     }
     light.wear(root, rim, gloss, 0.9);
+    /* Its program and its buffers go now, behind the page before the ride.
+     * The bars are hidden until Ride is pressed, so the first frame of every
+     * first ride used to link their program: one late frame at the gate. */
+    try {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, root);
+    } catch (e) {
+      console.warn('downhill: the bars will be made on the first frame of the ride', e);
+    }
   };
   await step(0.84, 'Setting the sun');
   light.bake([props, vinyl.mesh, earth].filter(Boolean));

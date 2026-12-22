@@ -1309,9 +1309,10 @@ async function sceneRideEdges() {
 
 /*
  * NOTHING IS LOADED IN THE MIDDLE OF A RUN. Every buffer, texture and program
- * is made under the loading screen or at the gate, because one made on the
- * way into a corner is a frame that comes late. Every call that makes one is
- * counted at the GL itself, down the whole hill, over the line into the edit,
+ * is made under the loading screen or behind the page before the ride, because
+ * one made on the way into a corner is a frame that comes late. Every call that
+ * makes one is counted at the GL itself, from the press of Ride (the bars' own
+ * program was linked there once), down the whole hill, over the line into the edit,
  * and through the start of a second run, with the ghost of the first in it.
  */
 async function sceneRideLoads() {
@@ -1345,9 +1346,11 @@ async function sceneRideLoads() {
       /* the page before the ride, a kit picked on it, and the gate */
       await ev(`${R} r.sheet.turn(0, 1); return 1;`);
       await sleep(600);
-      await ev(`${R} r.setDown(); return 1;`);
-      await sleep(600);
       check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
+      await ev(`${R} window.__made.length = 0; r.setDown(); return 1;`);
+      await sleep(1500);
+      const gate = await ev('return window.__made;');
+      check('nothing is made at the press of Ride', gate.length === 0, `${gate.length} ${gate.slice(0, 6).join(', ')}`);
       /* the ride a dozen steps to a drawn frame, so the hill goes by in a
        * minute of a slow machine */
       await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 12; i += 1) f(16.67, ch, false); }; return 1;`);

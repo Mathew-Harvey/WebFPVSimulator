@@ -35,18 +35,19 @@ const CSS = `
 .dr-score span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; }
 .dr-slide { position: absolute; left: 50%; top: 9%; width: 460px; margin-left: -230px; text-align: center; opacity: 0; transition: opacity .18s; }
 .dr-slide.is-on { opacity: 1; }
-.dr-pot { font-size: 58px; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
+.dr-pot { font-size: 58px; letter-spacing: .03em; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
 .dr-x { position: absolute; left: 100%; top: -8px; margin-left: -86px; min-width: 62px; padding: 9px 11px; font: 900 italic 30px/1 var(--ui-font); color: var(--i); background: var(--amber); border: 4px solid var(--i); transform: rotate(6deg); }
 .dr-x.is-pop { animation: dr-pop .28s cubic-bezier(.2,1.9,.4,1); }
 @keyframes dr-pop { 0% { transform: rotate(6deg) scale(1.7); } 100% { transform: rotate(6deg) scale(1); } }
 .dr-arc { position: relative; width: 300px; height: 26px; margin: 10px auto 0; background: rgba(20,17,32,.72); border: 4px solid var(--i); transform: skewX(-12deg); overflow: hidden; }
 .dr-arc i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, var(--mint), var(--amber) 62%, var(--sakura)); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-arc u { position: absolute; top: 0; bottom: 0; left: 57%; width: 3px; background: var(--cream); }
-.dr-deg { font-size: 22px; margin-top: 6px; }
+.dr-deg { font-size: 24px; margin-top: 6px; letter-spacing: .09em; }
 .dr-dial { position: absolute; right: 26px; bottom: 22px; width: 208px; height: 208px; }
 .dr-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
 .dr-gear { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cream); border: 5px solid var(--i); display: grid; place-items: center; font: 900 italic 50px/1 var(--ui-font); }
+.dr.is-seat :is(.dr-dial svg, .dr-needle) { display: none; }
 .dr-dial.is-red .dr-gear { background: #ff5a4d; color: #fff; }
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }

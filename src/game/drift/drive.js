@@ -200,6 +200,9 @@ export class Drive {
     this.dh = dh;
     this.env = env;
     this.root = root;
+    if (dh.low) {
+      dh.low(true);
+    }
     this.prefs = prefs();
     /* a circuit is driven a stretch at a time, or all of it (./circuit.js):
      * which stretch of which is remembered */
@@ -1890,6 +1893,15 @@ export class Drive {
    * somebody sits in it. `who` is null for a car that is being watched back,
    * whose hands are told from how its wheels were turned. */
   inside(on, p = null, dt = 0, who = null) {
+    /* the car's own dials are there to be read, so the page's is put away:
+     * the gear and the speed stay */
+    if (this.hud) {
+      const own = on && who !== null;
+      if (own !== this.dialled) {
+        this.dialled = own;
+        this.hud.box.classList.toggle('is-seat', own);
+      }
+    }
     if (!on) {
       if (this.cabin) {
         this.cabin.show(false);
@@ -2099,6 +2111,9 @@ export class Drive {
 
   dispose() {
     this.over = true;
+    if (this.dh.low) {
+      this.dh.low(false);
+    }
     if (this.sheet) {
       this.sheet.close();
     }

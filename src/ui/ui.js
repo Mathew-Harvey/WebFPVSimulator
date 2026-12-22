@@ -3310,17 +3310,21 @@ export function readGameBests() {
   } catch (e) {
     /* No storage, or not a best: nothing to show. */
   }
-  /* The drift game's: the best judged run on any road. */
+  /* The drift game's: the best judged run on any road, a stretch of a circuit
+   * among them. */
   let run = null;
-  for (const id of ['drift', 'dock', 'ekimae']) {
-    try {
-      const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${id}`) || 'null');
-      if (v && v.total > 0 && (!run || v.total > run.total)) {
-        run = v;
+  try {
+    const st = globalThis.localStorage;
+    for (let i = 0; i < st.length; i += 1) {
+      if (st.key(i).startsWith('webfpv.drive.best.v1.')) {
+        const v = JSON.parse(st.getItem(st.key(i)) || 'null');
+        if (v && v.total > 0 && (!run || v.total > run.total)) {
+          run = v;
+        }
       }
-    } catch (e) {
-      /* No storage, or not a best: nothing to show. */
     }
+  } catch (e) {
+    /* No storage, or not a best: nothing to show. */
   }
   if (run) {
     words['mg-drive'] = `Best run ${Math.round(run.total)}`;
@@ -5418,8 +5422,8 @@ const GROUND = {
   drift: {
     start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after. B does the same.', 'Get in, and your friends film you or drive with you. B does the same.'],
     again: 'The run again from the line. R does the same.',
-    cam: 'Chase, low, bonnet or a bot quad. V does the same.',
-    camRoom: 'Chase, low, bonnet or a bot quad, or the camera of a friend who is filming you. V does the same.',
+    cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
+    camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Gears', 'Who changes them. Q and E, or the shoulder buttons, in Manual. M does the same.'],
     more: [],
     ghost: 'Your best run drives beside you.',
@@ -15752,6 +15756,8 @@ export class Ui {
       return;
     }
     this.rideAsk = to.how !== 'film';
+    /* a circuit has two kinds of car on it, and gives the race's unless told */
+    this.rideWheels = to.wheels;
     this.playMapGame(to.map, to.how === 'friends');
   }
 
@@ -25933,6 +25939,7 @@ export class Ui {
     }
     if (action.startsWith('gate-gtring')) {
       this.rideAsk = action.endsWith('-ride') || this.rideAsk;
+      this.rideWheels = '';
       this.playMapGame(lastRing(), action.endsWith('-room'));
       return;
     }

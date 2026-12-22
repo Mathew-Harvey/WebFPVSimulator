@@ -223,7 +223,7 @@ export const GATE_GAMES = [
     kicker: 'New! Drive it',
     art: 'assets/gate/drive.jpg',
     caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
-    chips: ['Three roads'],
+    chips: ['Three roads', 'Five circuits'],
     action: 'gate-drive',
     room: 'gate-drive-room',
   },

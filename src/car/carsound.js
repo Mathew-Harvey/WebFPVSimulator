@@ -40,7 +40,7 @@
  */
 
 const LAYERS = [2100, 4100, 6700];
-const REVS = 12;
+const REVS = 36;
 
 /* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
  * through [Hz, decay, level] pipes.
@@ -139,17 +139,17 @@ function engineLoop(ctx, rpm, {
 
 export const VOICES = {
   /* six in line, one big pipe: a howl */
-  six: { cyl: 6, rough: 0.7, pipes: [[118, 0.02, 1], [236, 0.012, 0.9], [505, 0.006, 0.8], [1180, 0.003, 0.5], [2350, 0.0015, 0.28]] },
+  six: { cyl: 6, rough: 0.7, uneven: 0.05, pipes: [[118, 0.02, 0.3], [236, 0.012, 0.7], [505, 0.006, 1.1], [1180, 0.003, 1.1], [2350, 0.0015, 0.8]] },
   /* four, hard and flat */
-  four: { cyl: 4, rough: 1, pipes: [[98, 0.024, 1], [205, 0.014, 1], [430, 0.007, 0.9], [980, 0.003, 0.55], [1900, 0.0016, 0.3]] },
+  four: { cyl: 4, rough: 1, uneven: 0.08, pipes: [[98, 0.024, 0.45], [205, 0.014, 0.8], [430, 0.007, 1.1], [980, 0.003, 1.1], [1900, 0.0016, 0.75]] },
   /* eight: a rumble under it */
   eight: { cyl: 8, rough: 1.2, pipes: [[74, 0.03, 1.1], [158, 0.018, 1], [390, 0.008, 0.7], [900, 0.003, 0.42]] },
   /* the race cars, through open pipes: a big eight's bark, ten that scream,
    * the flat six's hollow rasp, and the turbo six with its top let out */
-  gt8: { cyl: 8, rough: 1.05, revs: 24, edge: 0.3, rasp: 0.9, fire: [1, 0.6, 0.6, 1, 0.6, 1, 1, 0.6], pipes: [[88, 0.028, 1.1], [186, 0.017, 1.1], [440, 0.008, 0.9], [1050, 0.0034, 0.6], [2300, 0.0016, 0.3]] },
-  gt10: { cyl: 10, rough: 0.4, uneven: 0.05, revs: 24, edge: 0.3, rasp: 0.8, fire: [1, 0.8], pipes: [[165, 0.014, 0.4], [340, 0.011, 0.8], [780, 0.006, 1.2], [1650, 0.003, 1.1], [3300, 0.0014, 0.7]] },
-  gtflat: { cyl: 6, rough: 0.9, revs: 24, edge: 0.3, rasp: 0.9, fire: [1, 0.7], pipes: [[136, 0.022, 1], [290, 0.012, 0.8], [640, 0.008, 1.15], [1480, 0.003, 0.7], [2800, 0.0015, 0.35]] },
-  gt6t: { cyl: 6, rough: 0.8, revs: 24, edge: 0.4, rasp: 0.7, pipes: [[104, 0.026, 1.1], [222, 0.015, 1], [470, 0.007, 0.8], [1120, 0.003, 0.5], [2000, 0.0016, 0.3]] },
+  gt8: { cyl: 8, rough: 1.05, edge: 0.3, rasp: 0.9, fire: [1, 0.6, 0.6, 1, 0.6, 1, 1, 0.6], pipes: [[88, 0.028, 1.1], [186, 0.017, 1.1], [440, 0.008, 0.9], [1050, 0.0034, 0.6], [2300, 0.0016, 0.3]] },
+  gt10: { cyl: 10, rough: 0.4, uneven: 0.05, edge: 0.3, rasp: 0.8, fire: [1, 0.8], pipes: [[165, 0.014, 0.4], [340, 0.011, 0.8], [780, 0.006, 1.2], [1650, 0.003, 1.1], [3300, 0.0014, 0.7]] },
+  gtflat: { cyl: 6, rough: 0.9, edge: 0.3, rasp: 0.9, fire: [1, 0.7], pipes: [[136, 0.022, 1], [290, 0.012, 0.8], [640, 0.008, 1.15], [1480, 0.003, 0.7], [2800, 0.0015, 0.35]] },
+  gt6t: { cyl: 6, rough: 0.8, edge: 0.4, rasp: 0.7, pipes: [[104, 0.026, 1.1], [222, 0.015, 1], [470, 0.007, 0.8], [1120, 0.003, 0.5], [2000, 0.0016, 0.3]] },
 };
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -376,9 +376,10 @@ export class CarSound {
     }
     const r = clamp(rpm / this.redline, 0, 1);
     to(this.tone.frequency, 420 + 900 * r + h.load * (1400 + 4600 * r), 0.03);
-    /* the limiter: the spark cut, heard as holes in the note */
+    /* the limiter: the spark cut, heard as holes in the note, and the bark
+     * of it coming back on what fuel went by */
     this.stut = h.cut > 0 ? 1 : this.stut * 0.5;
-    to(this.engine.gain, (0.16 + 0.3 * h.load + 0.12 * r) * (h.cut > 0 ? 0.3 : 1), 0.008);
+    to(this.engine.gain, (0.16 + 0.3 * h.load + 0.12 * r) * (h.cut > 0 ? 0.22 : 1 + 0.35 * this.stut * h.load), 0.008);
 
     const slide = clamp((h.howl - 1.6) / 9, 0, 1);
     const wob = 1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37.7);

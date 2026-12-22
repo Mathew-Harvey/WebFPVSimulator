@@ -897,8 +897,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
     let near = await nearest();
     /* A surfer is done in half a minute and the next one starts at the far
-     * end of the point, so a bot there is on its way for some of a take. */
-    for (let t = 0; map === 'surf' && t < 200 && !near.every((d) => d >= 0 && d < 20); t += 1) {
+     * end of the point, and a rider at the foot of the hill, so a bot there
+     * is on its way for some of a take. */
+    for (let t = 0; (map === 'surf' || map.startsWith('dh')) && t < (map === 'surf' ? 200 : 20) && !near.every((d) => d >= 0 && d < 20); t += 1) {
       await sleep(400);
       const now = await nearest();
       near = near.map((d, k) => (d < 0 ? now[k] : (now[k] < 0 ? d : Math.min(d, now[k]))));
@@ -1438,6 +1439,127 @@ async function sceneRideTouch() {
 }
 
 /*
+ * WHAT THE DRIFT CARS SOUND LIKE (src/car/carsound.js), rendered without a
+ * loudspeaker: the note is the firing of the engine that is in that car, it
+ * is not all boom, the limiter is a stutter and not a silence, a slide is
+ * heard over the engine, and none of it is over full scale.
+ */
+async function sceneDriveSound() {
+  console.log('drivesound: the drift cars, rendered offline');
+  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
+  const { ev } = asks(page);
+  try {
+    const said = JSON.parse(await ev(`
+      const { CarSound } = await import('/src/car/carsound.js');
+      const { DRIFT_CARS } = await import('/src/car/specs-drift.js');
+      const { Drive } = await import('/src/game/drift/drive.js');
+      const { CarModel, CAR_STEP } = await import('/src/car/carmodel.js');
+      const RATE = 44100;
+      const play = async (spec, secs, hear) => {
+        const oc = new OfflineAudioContext(1, Math.round(secs * RATE), RATE);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0.5 } }, { voice: spec.voice, redline: spec.redline });
+        for (let i = 0; i < secs * 60 - 1; i += 1) {
+          oc.suspend(Math.max(0.001, i / 60)).then(() => { snd.frame(1000 / 60, hear(i), false); oc.resume(); });
+        }
+        return (await oc.startRendering()).getChannelData(0);
+      };
+      const at = (d, from, n, hz) => { let a = 0; let b = 0; const w = 2 * Math.PI * hz / RATE; for (let i = 0; i < n; i += 1) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); a += d[from + i] * h * Math.cos(w * i); b += d[from + i] * h * Math.sin(w * i); } return Math.sqrt(a * a + b * b) / n; };
+      const rms = (d, a, b) => { let q = 0; for (let i = a; i < b; i += 1) q += d[i] * d[i]; return Math.sqrt(q / (b - a)); };
+      const out = {};
+      for (const id of Object.keys(DRIFT_CARS)) {
+        const spec = DRIFT_CARS[id];
+        const cyl = { six: 6, four: 4 }[spec.voice];
+        const steady = { rpm: 6000, load: 1, boost: 0.6, blow: 0, cut: 0, gear: 3, v: 25, howl: 0, loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false };
+        const d = await play(spec, 1.5, () => steady);
+        const fire = 6000 / 60 * cyl / 2;
+        const N = RATE;
+        const F = at(d, 20000, N, fire);
+        let low = 0;
+        for (let hz = 30; hz < fire * 0.6; hz += 10) low = Math.max(low, at(d, 20000, N, hz));
+        let up = 0;
+        for (let k = 2; k < 9; k += 1) up += at(d, 20000, N, fire * k);
+        /* and a car held on its limiter, as the game's own page hears it */
+        const car = new CarModel(spec, { ground: (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; } });
+        const e = { car, scrape: 0 };
+        const cuts = [];
+        const I = { throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 1, shift: 0 };
+        const lim = await play(spec, 2, () => { for (let t = 0; t < 1 / 60; t += CAR_STEP) car.step(CAR_STEP, I); const h = Drive.prototype.heard.call(null, e); cuts.push(h.cut); return h; });
+        let turns = 0;
+        for (let i = 61; i < cuts.length; i += 1) turns += cuts[i] !== cuts[i - 1] ? 1 : 0;
+        const parts = []; for (let i = RATE; i < lim.length - 900; i += 882) parts.push(rms(lim, i, i + 882));
+        const slide = await play(spec, 1, () => ({ ...steady, load: 0.3, howl: 11 }));
+        const quiet = await play(spec, 1, () => ({ ...steady, load: 0.3 }));
+        let peak = 0; for (const q of [d, lim, slide]) for (const x of q) { if (!(Math.abs(x) <= peak)) peak = Math.abs(x); }
+        out[id] = { voice: spec.voice, fire, low: +(low / F).toFixed(2), up: +(up / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
+      }
+      return JSON.stringify(out);`));
+    const all = Object.values(said);
+    check('every car has an engine of its own to hear', new Set(all.map((q) => q.voice)).size === all.length, all.map((q) => q.voice).join(', '));
+    for (const [id, q] of Object.entries(said)) {
+      check(`${id}: the note is its engine firing, with no boom under it`, q.low < 0.5, JSON.stringify(q));
+      check(`${id}: and more over it than a hum`, q.up > 0.25, String(q.up));
+      check(`${id}: the limiter stutters`, q.turns > 12 && q.swing > 1.6, `${q.turns} times in a second, ${q.swing} to 1`);
+      check(`${id}: a slide is heard over the engine`, q.slide > 1.15, `${q.slide} to 1`);
+      check(`${id}: under full scale, as loud as the game plays it`, q.peak < 0.95, String(q.peak));
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * THE CIRCUITS FROM THE DRIFT CARD: its fourth road is the race cars' five
+ * circuits, with the drift car on them and not a race car first, another
+ * circuit is a row of the set up page, and a graphics setting changed from
+ * the pause leaves the driver in the car they were in.
+ */
+async function sceneDriveRing() {
+  console.log('drivering: the circuits from the drift card');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  const on = (id, state) => until(`${R} return Boolean(r && r.parts && r.dh.id === '${id}' && r.state === '${state}');`, 150000);
+  try {
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 5000);
+    await ev("window.__ui.act('gate-drive'); return 1;");
+    await until("return document.querySelectorAll('.dp-road').length === 4", 30000);
+    await sleep(500);
+    const film = "return [...document.querySelectorAll('.qp-btn')].some((b) => b.textContent === 'Film from a quad' && b.offsetWidth > 0);";
+    check('a road can be filmed from a quad', await ev(film));
+    await page.tap('ArrowLeft');
+    check('the circuits are the last of the roads, and those are not', await ev("return document.querySelector('.dp-road.is-at b').textContent;") === 'Race circuits' && !await ev(film));
+    await ev(`window.__raced = 0; setInterval(() => { ${R} if (r && !r.parts) window.__raced += 1; }, 20);
+      [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click(); return 1;`);
+    check('Drive is a drift car on one', await on('gtring', 'garage'));
+    check('and never the race car first', await ev('return window.__raced;') === 0);
+    await ev(`${R} r.prefs.mode = 'run'; r.relay(); r.sheet.draw(); return 1;`);
+    const row = (name) => ev(`${R} const q = r.rows().find((v) => v.name === '${name}'); return q ? q.value : '';`);
+    const turn = (name) => ev(`${R} r.sheet.turn(r.rows().findIndex((q) => q.name === '${name}'), 1); return 1;`);
+    const was = await row('Stretch');
+    for (let i = 0; i < 5 && await row('Track') !== 'Parco Veloce'; i += 1) {
+      await turn('Track');
+    }
+    check('the Track row turns, and its stretches are that circuit\'s', await row('Track') === 'Parco Veloce' && await row('Stretch') === 'Chestnut Bend', `${was}, then ${await row('Stretch')}`);
+    await turn('Stretch');
+    check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+    check('Drive is on the line there, on the stretch that was picked', await on('gtparco', 'wait') && await ev(`${R} return r.C.part;`) === 'Second Chicane', await ev(`${R} return r ? r.C.name : '';`));
+    check('and it is the one the card opens again', await ev("return JSON.parse(localStorage.getItem('webfpv.drive.prefs.v1')).ring") === 'gtparco');
+    await ev("window.__first = window.__ride(); window.__ui.act('pause'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;");
+    await until(`return window.__map().ready && window.__map().graphics === window.__ui.settings.graphics && !window.__ride();`, 150000);
+    await ev("window.__ui.act('resume'); return 1;");
+    check('a graphics setting leaves them in the drift car', await until(`${R} return Boolean(r && r !== window.__first && r.parts && r.dh.id === 'gtparco');`, 150000) && await ev('return window.__raced;') === 0, String(await ev('return window.__raced;')));
+    const errs = pageErrors(page);
+    check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
  * THE DRIFT CARS, DRIVEN (src/game/drift/, the owner, 2026-12-22: "i want
  * the same treatment for the drift cars"). From the card through the road
  * page and the garage to a judged run, its verdict and its film, a tandem
@@ -1457,7 +1579,7 @@ async function sceneDrive() {
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
     await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
-    check('the card asks for a road', await until("return document.querySelectorAll('.dp-road').length === 3", 30000));
+    check('the card asks for a road', await until("return document.querySelectorAll('.dp-road').length === 4", 30000));
     await sleep(500);
     await page.tap('ArrowRight');
     check('the arrows pick one', await ev("return [...document.querySelectorAll('.dp-road')].findIndex((e) => e.classList.contains('is-at'))") === 1);
@@ -1610,7 +1732,7 @@ async function sceneDriveWheel() {
     await until('return Boolean(window.__ride())', 20000);
     check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|wheelpage/.test(e.name)).length") === 0);
     await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Steering wheel'); r.sheet.turn(i, 1); return 1;`);
-    check('the garage\'s Wheel row opens its page', await at('Connect your wheel'));
+    check('the garage\'s Steering wheel row opens its page', await at('Connect your wheel'));
     await click('Connect');
     check('a press connects it', await at('Set it straight'), await head());
     await click('It is straight');
@@ -1688,7 +1810,7 @@ async function sceneDriveCircuit() {
     await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'gteifelgp');", 150000);
     await answerQuadPicker(page, 60000).catch(() => {});
     await until("return window.__ui.screen === 'flight'", 20000);
-    await ev("localStorage.removeItem('webfpv.drive.v1'); window.__ui.onRide('start'); return 1;");
+    await ev("localStorage.removeItem('webfpv.drive.prefs.v1'); window.__ui.onRide('start'); return 1;");
     check('the race car is what a circuit gives first', await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000));
     const scene = () => ev('let n = 0; window.__mapScene().traverse(() => { n += 1; }); return n;');
     await ev("window.__gap = 0; const t = setInterval(() => { window.__gap += window.__ride() ? 0 : 1; }, 5); setTimeout(() => clearInterval(t), 20000); return 1;");
@@ -2567,6 +2689,8 @@ try {
   if (wanted('drivetouch')) await sceneDriveTouch();
   if (wanted('drivewheel')) await sceneDriveWheel();
   if (wanted('drivecircuit')) await sceneDriveCircuit();
+  if (wanted('drivering')) await sceneDriveRing();
+  if (wanted('drivesound')) await sceneDriveSound();
   if (wanted('film')) await sceneFilm();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtfilm')) await sceneGtFilm();

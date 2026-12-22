@@ -53,7 +53,7 @@ import { Hands } from '../src/game/gt/hands.js';
 import { AIDS, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { fmt } from '../src/game/gt/hud.js';
-import { Log, cutsOf, Director } from '../src/game/gt/replay.js';
+import { Log, cutsOf, Director, overWalls } from '../src/game/gt/replay.js';
 
 const here = fileURLToPath(import.meta.url);
 const root = join(dirname(here), '..');
@@ -1070,6 +1070,19 @@ async function film() {
     why = e.message;
   }
   check('it is cut like a broadcast', Boolean(cuts) && cuts.length >= 6 && cuts.length < 60, cuts ? `${cuts.length} shots` : why);
+  /* a lens on a pole sees over the hoardings, from both ends of its shot */
+  const { rigs } = new Director(() => true);
+  const q = {};
+  const blind = rigs.filter((r) => {
+    let seen = 0;
+    const n = 8;
+    for (let k = 0; k <= n; k += 1) {
+      pointAt(r.from + ((r.to - r.from) * k) / n, 0, q);
+      seen += overWalls(r.eye, [q.x, q.y + 1, q.z]) ? 1 : 0;
+    }
+    return seen < 7;
+  });
+  check('and no corner is filmed from behind a hoarding', rigs.length > ring().corners.length * 0.5 && !blind.length, `${rigs.length} poles for ${ring().corners.length} corners${blind.length ? `, blind: ${blind.map((r) => r.name || r.i).join(', ')}` : ''}`);
 }
 
 /* ------------------------------------------------------------------ */

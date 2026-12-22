@@ -3,7 +3,8 @@
  * Node and in seconds. Both courses, both modes, with sticks a person would
  * hold: that a hop goes when it is let go, that a flip comes round and a
  * greedy one does not, that a brake is not a flip, that style is speed, that
- * keys steer without sliding, that the bike is drawn where it is between the
+ * keys steer without sliding, how it handles in numbers, that hands like a
+ * person's get down it, that every gap has room in it, that the bike is drawn where it is between the
  * steps, and that no way of holding the sticks breaks it.
  *
  *   node scripts/ride-check.js        npm run check:ride
@@ -195,6 +196,41 @@ for (const id of ['dhsteps', 'dhridge']) {
   }
   check('the bike is drawn where it is between the steps', worst < 0.012, `${(worst * 1000).toFixed(1)} mm at worst`);
 
+  /* THE RIDER'S EYES, a metre and a half up a bike that pitches and leans:
+   * how much their way through the air changes from one frame to the next.
+   * A step in the ground the wheels are told of, or a lean that is there at
+   * once, is a jump of the whole picture. */
+  for (const mode of ['assist', 'manual']) {
+    const q = new RideModel(c, mode);
+    const st = {};
+    const o = {};
+    let was = null;
+    let went = null;
+    let most = 0;
+    let where = 0;
+    for (let i = 0; q.s < c.finishS && i < 60 * 240; i += 1) {
+      riderSticks(q, 0.7, st);
+      q.step(st);
+      if (i % 4) {
+        continue;
+      }
+      q.pose(o);
+      const up = 1.5 * Math.cos(o.roll) * Math.cos(o.pitch);
+      const on = -1.5 * Math.sin(o.pitch);
+      const over = -1.5 * Math.sin(o.roll);
+      const eye = [o.x + o.hx * on + o.hz * over, o.y + up, o.z + o.hz * on - o.hx * over];
+      const way = was && eye.map((x, k) => x - was[k]);
+      const jump = went ? Math.hypot(...way.map((x, k) => x - went[k])) : 0;
+      if (jump > most) {
+        most = jump;
+        where = q.s;
+      }
+      was = eye;
+      went = way;
+    }
+    check(`the picture never jumps, ${mode}`, most < 0.3, `${most.toFixed(2)} m at ${where.toFixed(0)}`);
+  }
+
   /* ANY HANDS AT ALL: a repeatable mess of them, for four minutes each */
   let bad = '';
   for (const mode of ['assist', 'manual']) {
@@ -238,6 +274,178 @@ for (const id of ['dhsteps', 'dhridge']) {
     }
   }
   check('no way of holding the sticks breaks it', !bad, bad);
+}
+
+/*
+ * HOW IT HANDLES, off the hill: a flat straight as wide as is asked for,
+ * the speed held, so each of these is the bike alone. The numbers are what a
+ * rider can feel: how soon it answers, how hard it stops, how it shares its
+ * grip, how long it takes to be on the other side of the trail.
+ */
+function onFlat(mode, v, half = 60) {
+  const m = new RideModel({
+    id: 'dhridge', legs: [{ s0: 0, s1: 4000, half }], faces: [], flights: [], surf: () => 0, finishS: 3999,
+  }, mode);
+  m.reset(10);
+  m.v = v;
+  return m;
+}
+const hands = (o) => ({
+  pedal: 0, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, keys: false, ...o,
+});
+console.log('how it handles');
+{
+  /* the steering answers the hand on the next step, and is most of the way
+   * there before a rider could blink */
+  const soon = (keys) => {
+    const m = onFlat('manual', 11);
+    const tr = [];
+    for (let i = 0; i < 240; i += 1) {
+      m.v = 11;
+      m.psi = 0;
+      m.step(hands({ steer: 1, keys }));
+      tr.push([m.turnRate, m.lean]);
+    }
+    const ms = (k) => Math.round(tr.findIndex((q) => q[k] >= tr[239][k] * 0.9) * RIDE_STEP * 1000);
+    return { first: tr[0][0], turn: ms(0), lean: ms(1), g: (tr[239][0] * 11) / 9.81, deg: tr[239][1] * 57.3 };
+  };
+  const stick = soon(false);
+  const key = soon(true);
+  check('the bars answer on the very next step', stick.first > 0 && key.first > 0);
+  check('a stick is nine tenths of a turn inside a tenth of a second, a key inside a quarter', stick.turn < 100 && key.turn < 250, `${stick.turn} and ${key.turn} ms`);
+  check('and the lean comes with the turn, not after it', stick.lean < 200 && key.lean < 320, `${stick.lean} and ${key.lean} ms`);
+  check('a flat corner holds about a g, leaned over as far as that takes', stick.g > 0.85 && stick.g < 1.05 && stick.deg > 38 && stick.deg < 46, `${stick.g.toFixed(2)} g at ${stick.deg.toFixed(0)} degrees`);
+
+  /* the brakes: dirt, not a disc on a dry road */
+  const m = onFlat('manual', 12.5);
+  let far = 0;
+  let t = 0;
+  while (m.v > 0.3 && t < 5) {
+    m.step(hands({ brake: 1 }));
+    far += m.v * RIDE_STEP;
+    t += RIDE_STEP;
+  }
+  check('45 km/h stops in ten metres or so', far > 8.5 && far < 13, `${far.toFixed(1)} m, ${(12.5 / t / 9.81).toFixed(2)} g`);
+
+  /* one grip, shared */
+  const share = (o) => {
+    const q = onFlat('manual', 11);
+    let a = 0;
+    for (let i = 0; i < 120; i += 1) {
+      const v0 = q.v;
+      q.step(hands(o));
+      a = (v0 - q.v) / RIDE_STEP;
+    }
+    return { turn: (q.turnRate * q.v) / 9.81, all: Math.hypot(q.turnRate * q.v, a) / 9.81 };
+  };
+  const only = share({ steer: 0.85 });
+  const both = share({ steer: 0.85, brake: 0.9 });
+  check('the brakes take from the corner: it cannot do all of both', both.turn < only.turn && both.all < 1.2, `${only.turn.toFixed(2)} g of turn, ${both.turn.toFixed(2)} with the brakes on, ${both.all.toFixed(2)} in all`);
+
+  /* the line, on assist: across, settled, and the same at any speed */
+  const across = [6, 10, 15].map((v) => {
+    const q = onFlat('assist', v, 2);
+    const w = (2 - 0.42) * 0.92;
+    let at = -1;
+    let most = 0;
+    for (let i = 0; i < 720; i += 1) {
+      q.v = v;
+      q.step(hands({ steer: 1 }));
+      at = at < 0 && -q.d > w * 0.9 ? i * RIDE_STEP : at;
+      most = Math.max(most, -q.d);
+    }
+    return { at, past: most - w, slip: q.slip };
+  });
+  check('assisted, the other side of the trail is under a second away at any speed', across.every((q) => q.at > 0.4 && q.at < 0.95), across.map((q) => q.at.toFixed(2)).join(', '));
+  check('and it settles there, with no weave', across.every((q) => q.past < 0.06), across.map((q) => q.past.toFixed(3)).join(', '));
+}
+
+/*
+ * HANDS LIKE A PERSON'S: what the decent rider would do, a fifth of a second
+ * late, a tenth wrong, and for the keys all or nothing. If this rider cannot
+ * get down it, the fault is not the player's.
+ */
+function person(late, wrong, keys) {
+  let seed = 11;
+  let n = 0;
+  const was = [];
+  return (m, st) => {
+    if (was.length % 24 === 0) {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      n = (seed / 1073741824 - 1) * wrong;
+    }
+    was.push([st.steer, st.brake, st.pedal]);
+    const [s, b, p] = was[Math.max(0, was.length - 1 - Math.round(late / RIDE_STEP))];
+    const u = s + n;
+    st.pedal = p;
+    st.brake = keys ? Number(b > 0.3) : b;
+    st.steer = keys ? Number(Math.abs(u) > (st.on ? 0.22 : 0.42)) * Math.sign(u) : Math.max(-1, Math.min(1, u));
+    st.on = Boolean(st.steer);
+    st.keys = keys;
+  };
+}
+for (const id of ['dhsteps', 'dhridge']) {
+  console.log(`${id}, by a person`);
+  for (const keys of [false, true]) {
+    const a = run(id, 'manual', person(0.2, 0.1, keys), 0.6);
+    check(`by hand on ${keys ? 'the keyboard' : 'a stick'}, a fifth of a second late, no crash`, a.crashes.length === 0 && a.ms < 45000, `${(a.ms / 1000).toFixed(1)} s ${a.crashes.join(', ')}`);
+  }
+  const weave = run(id, 'assist', (m, st, t) => {
+    Object.assign(st, { pedal: 1, brake: 0, steer: Math.floor(t * 0.7) % 2 ? 1 : -1, keys: true, pop: false });
+  });
+  check('assisted, W held and weaving from side to side the whole way, no crash', weave.crashes.length === 0, `${(weave.ms / 1000).toFixed(1)} s ${weave.crashes.join(', ')}`);
+
+  /* NOBODY IS STUCK: a rider who never touches the bars, by hand, is thrown
+   * at every corner there is, and still sees the bottom of the hill. */
+  const lost = run(id, 'manual', (m, st) => {
+    Object.assign(st, { pedal: 1, brake: 0, steer: 0, pop: false });
+  });
+  check('by hand with only W held, thrown at every corner, the bottom is still reached', lost.ms < 200000 && lost.crashes.length > 8, `${(lost.ms / 1000).toFixed(0)} s, ${lost.crashes.length} crashes`);
+  const hands0 = new RideModel(courseOf(id), 'manual');
+  const stuck = hands0.checks.filter((q) => q.v > 0).filter((q) => {
+    /* put back there, and nothing but the pedal: over what it is for? */
+    const l = hands0.course.legs.find((x) => q.s >= x.s0 && q.s < x.s1);
+    if (!l.f || l.f.kind !== 'gap') {
+      return false;
+    }
+    hands0.fresh();
+    hands0.reset(q.s);
+    hands0.v = q.v;
+    while (!hands0.down && hands0.s < l.s1) {
+      hands0.step(hands({ pedal: 1 }));
+    }
+    return hands0.down > 0;
+  });
+  check('and whoever is put back at a gap can clear it, by hand and with no hop', stuck.length === 0, stuck.map((q) => q.s.toFixed(0)).join(', '));
+
+  /* EVERY GAP HAS ROOM IN IT: a rider an eighth slower than the assist
+   * brings to it still clears it. */
+  const c = courseOf(id);
+  const gaps = c.legs.filter((l) => l.f && l.f.kind === 'gap');
+  const came = gaps.map(() => 0);
+  run(id, 'assist', (m, st) => {
+    st.pop = false;
+    gaps.forEach((l, i) => {
+      if (!came[i] && m.s >= l.s0 + 0.2) {
+        came[i] = m.v;
+      }
+    });
+  });
+  const room = gaps.map((l, i) => {
+    for (const k of [0.7, 0.75, 0.8, 0.85, 0.875, 0.9, 0.95, 1]) {
+      const m = new RideModel(c, 'assist');
+      m.reset(l.s0 + 0.2);
+      m.v = came[i] * k;
+      while (!m.down && m.s < l.s1) {
+        m.step(hands({ pedal: 1 }));
+      }
+      if (!m.down) {
+        return k;
+      }
+    }
+    return 2;
+  });
+  check('every gap clears with an eighth of the speed gone', room.every((k) => k <= 0.875), gaps.map((l, i) => `${l.name} ${Math.round(room[i] * 100)}%`).join(', '));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -61,13 +61,14 @@ export function standardPad() {
 }
 
 /* What is down now. `pad` is the standard pad it was read from, or null for
- * a radio, which has two buttons and a stick. */
-export function readPad() {
+ * a radio, which has two buttons and a stick. `sticks` false leaves the
+ * sticks, and a radio, to a page that reads them itself. */
+export function readPad(sticks = true) {
   const g = standardPad();
   if (g) {
     const on = (i) => Boolean(g.buttons[i] && g.buttons[i].pressed);
-    const x = g.axes[0] || 0;
-    const y = g.axes[1] || 0;
+    const x = sticks ? g.axes[0] || 0 : 0;
+    const y = sticks ? g.axes[1] || 0 : 0;
     return {
       pad: g,
       a: on(STD.a),
@@ -80,7 +81,7 @@ export function readPad() {
       right: on(STD.right) || x > PUSHED,
     };
   }
-  const n = source ? source() : null;
+  const n = source && sticks ? source() : null;
   if (!n) {
     return null;
   }
@@ -95,14 +96,15 @@ const HELD = new Set(['up', 'down', 'left', 'right']);
 /* Presses out of levels. poll() answers what was pressed since the last
  * look, or null when there is nothing there to press. */
 export class PadPresses {
-  constructor() {
+  constructor(sticks = true) {
+    this.sticks = sticks;
     this.was = null;
     this.pad = null;
     this.next = {};
   }
 
   poll(now = performance.now()) {
-    const p = readPad();
+    const p = readPad(this.sticks);
     if (!p) {
       this.was = null;
       return null;
@@ -139,33 +141,43 @@ export function padFaces(pad) {
 /*
  * A ROW: the buttons of one page, walked with the pad. The one it is on
  * takes the page's own focus, with a class the page can paint, and A clicks
- * it. `back` is what B does, if anything.
+ * it. `back` is what B does, if anything; `cls` the class, where the page
+ * has its own; `onto` is told each button it comes to; `sticks` as readPad.
  */
 let row = null;
 
-export function openPadRow(panel, { back = null, first = null } = {}) {
+export function openPadRow(panel, {
+  back = null, first = null, cls = 'is-pad', onto = null, sticks = true,
+} = {}) {
   row = {
-    panel, back, at: first, presses: new PadPresses(),
+    panel, back, cls, onto, at: first, presses: new PadPresses(sticks),
   };
+}
+
+/* The page moved its own mark, by a stick or a key: the row goes with it. */
+export function setPadRow(at) {
+  if (row) {
+    row.at = at;
+  }
 }
 
 export function closePadRow(panel) {
   if (row && (!panel || row.panel === panel)) {
-    row.panel.querySelectorAll('.is-pad').forEach((b) => b.classList.remove('is-pad'));
+    row.panel.querySelectorAll(`.${row.cls}`).forEach((b) => b.classList.remove(row.cls));
     row = null;
   }
 }
 
 const usable = (b) => !b.disabled && b.offsetParent !== null;
 
-export function walkRow(panel, at, step) {
+export function walkRow(panel, at, step, cls = 'is-pad') {
   const all = [...panel.querySelectorAll('button')].filter(usable);
   if (!all.length) {
     return null;
   }
   const i = all.indexOf(at);
   const next = i < 0 ? all[0] : all[Math.max(0, Math.min(all.length - 1, i + step))];
-  all.forEach((b) => b.classList.toggle('is-pad', b === next));
+  all.forEach((b) => b.classList.toggle(cls, b === next));
   if (next.scrollIntoView) {
     next.scrollIntoView({ block: 'nearest' });
   }
@@ -190,14 +202,22 @@ export function pollPadRow(now) {
   if (!p) {
     return;
   }
+  const go = (step) => {
+    row.at = walkRow(panel, row.at, step, row.cls);
+    if (row.onto && row.at) {
+      row.onto(row.at);
+    }
+  };
   if (p.left || p.up) {
-    row.at = walkRow(panel, row.at, -1);
+    go(-1);
   } else if (p.right || p.down) {
-    row.at = walkRow(panel, row.at, 1);
+    go(1);
   } else if (p.a) {
-    const b = row.at && row.at.isConnected && usable(row.at) ? row.at : walkRow(panel, null, 0);
-    if (b) {
-      b.click();
+    if (!row.at || !row.at.isConnected || !usable(row.at)) {
+      go(0);
+    }
+    if (row.at) {
+      row.at.click();
     }
   } else if (p.b && row.back) {
     row.back();

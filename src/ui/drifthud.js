@@ -29,7 +29,7 @@
 import { DogfightHud, nameOf } from './dogfighthud.js';
 import { MAX_PILOTS, ME } from '../game/dogfight.js';
 import { gradeOf } from '../game/film.js';
-import { tr } from '../i18n/i18n.js';
+import { tr, translating, trf } from '../i18n/i18n.js';
 
 const INK = '#0b1116';
 const AMBER = '#ffd45c';
@@ -109,7 +109,7 @@ export class DriftHud extends DogfightHud {
     const d = Math.sqrt(best);
     const p = this.project(near.x, near.y + 2.4, near.z, camera, this.onP);
     if (p.behind || p.x < 8 || p.x > this.w - 8 || p.y < 8 || p.y > this.h - 8) {
-      this.edgeArrow(ctx, p, MINT, 'SURFER', true);
+      this.edgeArrow(ctx, p, MINT, tr('SURFER'), true);
       return;
     }
     if (d < 26) {
@@ -219,7 +219,7 @@ export class DriftHud extends DogfightHud {
     const best = lead >= 0 ? `TOP ${nameOf(lead, g)} ${g.pops[lead]}` : '';
     if (L.best !== best) {
       L.best = best;
-      this.scoreBest.textContent = tr(best);
+      this.scoreBest.textContent = lead >= 0 ? trf('TOP {0} {1}', tr(nameOf(lead, g)), g.pops[lead]) : '';
       this.scoreBest.classList.toggle('is-off', !best);
     }
     let place = 1;
@@ -310,11 +310,13 @@ export class DriftHud extends DogfightHud {
     if (!mine && extra.riding && extra.riding(ME)) {
       medal('You', 'On the bike, in everybody\'s reel');
     } else {
-      medal('Your reel', `${mine} points, grade ${gradeOf(mine)}`);
+      medal('Your reel', trf('{0} points, grade {1}', mine, gradeOf(mine)));
     }
     const place = rows.findIndex((r) => r.slot === ME);
     if (place >= 0) {
-      medal('Your place', `${place + 1} of ${rows.length}`);
+      /* A place in a table is not a page of a book: other languages say the
+       * two differently, so the place is looked up under its own name. */
+      medal('Your place', translating() ? trf('{0} of {1}, a place', place + 1, rows.length) : `${place + 1} of ${rows.length}`);
     }
     const cols = el('div', 'df-cols');
     cols.append(table, medals);

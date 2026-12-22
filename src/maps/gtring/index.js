@@ -477,10 +477,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     },
     /* A friend in a car. The bit that is a surfer's hand is a drift car's
      * here (src/net/pose.js), and theirs is fetched when the first one comes. */
-    guest(id, pose, handle, now) {
+    guest(id, pose, handle, now, kit) {
       if (pose.spinning) {
         if (this.drifters) {
-          this.drifters.put(id, pose, handle, now);
+          this.drifters.put(id, pose, handle, now, kit);
         } else if (!asked) {
           asked = true;
           import('../../game/drift/attach.js').then((m) => {

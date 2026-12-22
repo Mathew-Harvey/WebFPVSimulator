@@ -79709,7 +79709,7 @@ References: one browser surfing game was played (2D, all timing off the lip), on
 - FLOW: one good thing after another without a rest multiplies what is scored, and standing about loses it. Grabs in the air, tail slides, backflips, pumping for speed, a jump that is held and let go. 24 goals. Arms up after a good one.
 - A lesson a move at a time, ticked by doing it and not by reading it. A tip is up as long as it takes to read, names the key or the button in the pilot's hand, and is not said again for a while.
 - THE BARREL. The wall used to catch the lens and drag it to a metre behind the surfer for two seconds, in the best moment of the wave. It gives sideways now, never comes closer than 4.3 m and never goes under water, on all three sizes. "Keep holding" is said as the lip comes over: `check:surf` surfs with a hand that does only what the tip says, and gets into a barrel and out of it 18 times of 18.
-- Your own eyes see your own board and feet. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
+- Your own eyes see your own board and feet, and the head stays nearly upright over a board that leans. It used to lean with it and look at its feet, so in a barrel the roof and the way out were off the top of the picture. Now that is what they see. Through one ride on Heavy the lens was never in the water, 1271 frames. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
 - The set up page, results, keys and pad are the ones every mini game has (`docs/mini-games-pattern.md`).
 
 ### The bots, the film, the rooms, Steam
@@ -79832,3 +79832,288 @@ The owner, 12:58Z: "create a gt3 race track wher ei can race the cars vs bots or
 - NOT DRIVEN BY A PERSON, and not on a real Simagic: the wheel was tested against a pretend 12 Nm base.
 - Sounds were measured and not heard. New words are in English only.
 - Whether shapes this close to real circuits may ship in the paid Steam game is the owner's to say. Ryusei Ring needs no word.
+## 2026-12-22, Ryujin Point: the full verify, and its words in the nine Steam languages
+
+`npm run verify` was run on 96c39b8: 17 of 18 pass. Check 1 is skipped (no
+emcc here). The one failure is check 16, map isolation ("MAP_MODULE_COUNT
+says 70 city modules, the browser fetched 48"), which main fails the same way
+with a count that changes from run to run: the browser's resource timing list
+stops at 250 entries. Nothing of the surfing's is in it and nothing was
+changed for it. Determinism, the plant, the goldens and the crash pacing are
+all as they were.
+
+The surfing was English only. It is not now: 297 strings, eleven of them
+patterns, in the nine languages the Steam edition speaks, and among them the
+shared set up page, the film page, the Steam lines, the film round's banner
+and results and the pause rows, which every mini game shows. They are machine
+drafts, like the rest of the catalogue. English and the web edition go through
+one call that hands the string back, so nothing about them changes.
+
+How the lines are written matters as much as the words. In flight the
+watcher hears only what is added, so everything the HUD changes in place asks
+`tr()` itself. A line made of parts goes through `trf()` with its parts said
+first, because a part that nothing knows is left in English in the middle of
+a Japanese line and is not counted as missing. "One bot is", "three bots
+are": both halves had to be written.
+
+What went wrong: "Close" was the button's word and not the bar's, "Frame" was
+a quad's frame, and "3 of 4" read as a page of a book, so the three are looked
+up under names of their own. "R puts you back on the start. Escape pauses" had
+an entry that never matched on any map, because a line of two sentences is
+looked up a sentence at a time: it is three entries now. Russian's word for a
+jump stood out of its round button at a Steam Deck's size, so outside English
+those words are a little smaller. All nine languages were read in the page at
+1280 by 800 with touch, and nothing else is wider than what holds it.
+
+`check:surf` now fails when a word of the surfing has no translation (63
+checks). It was tried with a goal misspelt, and said so.
+
+## 2026-12-22, Ryujin Point: somebody who has never played, and somebody hitting every key
+
+The hands in `check:surf` were all people who can surf. Two more were made
+who cannot. One reads the lesson's card for half a second to a second and a
+half, holds the key it says and nothing else, and hits a wrong one in ten.
+The other knows nothing and hits everything. Both found something bad.
+
+**The first card threw people off.** "Drop down the face", with the key for
+left: held, Assisted took it for a cutback as soon as it was past half way
+down, turned the board round into the white water, and the first wave of
+somebody's life was over in about six seconds. A cutback now needs them to be
+at the foot of the wall, out ahead of it, for longer than the drop takes, and
+left held otherwise is a line along the foot of the wall and not out on the
+flat. Held from one second in and never let go, it was a fall in four seconds
+on nearly every wave and is a ride of about twenty now. Cutbacks asked for
+from out ahead come off more often than they did.
+
+**The last card slowed them until it shut.** The backflip's card asked for
+the lean back while they were still on the water, where that is the brake. On
+the water it asks for the jump now, and for the lean once they are up.
+
+On the default waves a first heat that does as the cards say goes from rides
+of 6, 28 and 6 seconds to 40, 29 and 29.
+
+**Hitting every key beat surfing.** Tiny hops, turned half round by whatever
+was held, were worth more than a turn off the lip. An air is worth all of it
+from about a second off the water now and a fifth of it for a hop, and one the
+help had to straighten at the water is worth less. Random hands went from 5.5
+a wave to 4.4 on the default waves, and the people who surf it are where they
+were. They still win a share of heats against the three in Assisted, so those
+three now start as easy as before and get a little better each heat for five.
+
+Tried and taken out again: making the brake in Assisted bring them down the
+wall on the giants. It saved some falls and cost most of the barrels. The
+giants stay hard, and the check says so.
+
+Six checks for all of it in `check:surf` (69 now). On the model as it was,
+four of them fail.
+
+## 2026-12-23, Downhill, round five: longer tracks, and the bikes in nine languages (draft, not on main)
+
+The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken. The weakest thing on the last list was that a run was over in 35 seconds.
+
+### What changed
+
+- BOTH TRACKS ARE HALF AS LONG AGAIN. Sakamichi Steps is 653 m (it was about 450) and Raijin Ridge 713 m. The old middles stand where they stood. New in the town: a cherry avenue and a gap over a lantern street at the top, and before the harbour stairs an ice house ridden through, a slipway gap over water, a loading dock and a net yard. New on the ridge: a log deck and the drop off it, a boulder run, twin jumps and a fern gully before the arena. A run ridden well is about 52 s in the town and 48 s on the ridge.
+- MEDALS set again for the new lengths (`src/game/ridegoals.js`), by the same rule as before: bronze is a clean first run, silver wants the corners held or the jumps worked, gold wants both. Saved bests keep their key, because no build with the short tracks ever reached a player.
+- NINE LANGUAGES. Every word of the ride is in `scripts/i18n/source.json` and the nine Steam languages, 188 lines, in one block. `ride.js` puts them through `tr()` where they are written, because the page's own translator stands down in flight. In English `tr()` hands its string back.
+- A long line called across the screen is set smaller and in two level lines. In German and Japanese three tricks at once ran off both sides.
+- The results at 1024 by 600 pushed the last buttons off the foot of the panel, in English too, now that there are ten splits. They are in two columns in a short window.
+- WALLS ARE HEARD. An alley, the arcade and the ice house throw the sound back: one short echo, one decibel up when rolling and two and a half on a hard landing, nothing in the open. Rendered and measured; not heard by a person.
+
+### Limits in the checks that moved, and why
+
+`check:ride` gave a run 45 s to finish and now gives 114 ms a metre, which is the same pace over the new length. `check:downhill` held a track to its old length and a rider's loop to its old time, and now holds 600 to 800 m and 240 s. Those numbers described the short tracks. No limit on speed, crashes, gaps, clearances or cost was touched.
+
+### What went wrong
+
+- A market tent stood on the new loading dock. The hairpin is wider and a tent now asks whether its place is clear.
+- The arena jump's old trench, 130 m wide, cut a canyon through the new twin jumps. A trench can now be told how far it reaches.
+- The longer town first drew a quarter more triangles. The near dressing of the lattice houses now stops at 11 m and the heaped plants are coarser balls: 9 percent more, where the view is longest.
+- Two things a check could not see were found by looking at the results page in German: the flash and the panel's foot, above. Both have a check or a rule now.
+
+### For the latency rule
+
+Frames paired against the shorter tracks at the same places, drawn in software with no GPU, so ratios and not times. Town: High 0 to +6 percent and -2 the second time, Medium +8, Low -4. Ridge: High 0, Low -4. Draw calls +1 to 2. The words are translated when something is called and not in a frame, and the style line is now made only when it changes. Flying any other map loads none of this. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.
+
+### Later the same night: the riders come down in pairs
+
+The film judge pays half again for two riders in one picture, and calls a money shot when two are framed over a feature (`src/game/film.js`). On both bike tracks every rider was alone, 200 m from the next, and a group of one: neither could ever be won, by a pilot or by a bot. They now come down two, two and one (`PACKS` in `src/maps/downhill/riders.js`), 0.8 seconds apart, the same five bikes and no more drawn than before. The gap is a time and not a distance: a first try in metres came out 5.5 to 11 m for one pair and 10 to 21 m for the other, because the module keeps riders so many seconds apart and one pair had been put down in a slow corner.
+
+`check:downhill` (34) holds a pair to between 3 and 20 m for the whole way down, and flies a plain camera behind one for 45 seconds: 8,865 points and seven money shots in the town, 8,442 and six on the ridge, where one rider alone is worth 4,732 and 4,630 and none. The solo feed of the plant is five riders as it was; where they start is all that moved.
+
+## 2026-12-22, Ryujin Point: joined with the release branch again, and what standing still films
+
+The release branch at 7925ff5 is merged in: longer downhill tracks and their
+words, the GT circuits and the new surfaces. Its words and these had 63
+strings in common, written twice. The later of each pair was the one in
+force, so the earlier was taken out and nothing read changes. On the joined
+tree: `check:surf` 69 of 69, `lint:i18n`, `lint:preload`, the surf, surftouch,
+surffilm and surfsave scenes, and two players in one room
+(`together-shots --only=surf`), all pass. A picture on High shows no stripes.
+
+The surfing was wrong about hands that do nothing clever, so filming was asked
+the same thing. A quad parked at the best of 450 places over a minute of the
+default waves makes 391 points looking one way and 864 turning to whoever is
+nearest, both a D. The bot pilots chasing them made 1124 to 1522. Following
+the surfer is what pays, and nothing was changed.
+
+## 2026-12-22 | graphics | New art style, the next step: drawn surfaces, leaves, and only what is in view. A draft
+
+- Ask: the owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Main was given to the look as it then stood and not to this, so this is a draft, behind the same setting (Settings, Screen, New art style, off).
+- Rules it was made to: no hatching ("we don't want to go overboard with the hatching and what not, last time it was too much"), no thicker line, and "ensure we are no worse off and tha tlow and medium graphics doesn' ttake any hits".
+
+### What a pilot sees, in the town and Hibari Yard
+
+- Surfaces that are made of something: tiled roofs, rendered walls with a crack here and there, block walls, patched tarmac, paving, boards, rusted steel, bark. Drawn at load in code (`src/render/surfaces.js`), laid on once at load (`src/render/drawn.js`). One read and one multiply a pixel, no draw call, pass or material more.
+- Trees with leaves: the shade breaks along them and the edge of a crown is ragged. No triangle more.
+- The yard's lane marks are white. On High and Medium the ink had been filling them in, live too: the paint leaned further toward the eye than the tarmac under it, enough at a grazing look for the ink to see a step. With the setting off that is still so, on purpose.
+- The names on the yard's containers are whole letters. The ink cut them up for the same kind of reason.
+
+### What paid for it
+
+- `src/render/inview.js`: the town's merged batches are as wide as the town, so 870,000 of a frame's 980,000 triangles were drawn whichever way the pilot looked. Their triangles are put in order by 24 m cells once, at load, and a frame draws the runs in view. Counted at the views the town is shot from: Medium 1.0 to 1.07 M triangles down to 0.50 to 0.78 M, for a few calls more (483 to 527 is the most).
+- The sky is drawn after what stands in front of it. Same picture.
+- The yard's ground on Low reads one texture and not two.
+- The air's exponential is a parabola within 0.02 of it. THE HAZE THAT IS LIVE COSTS THE YARD ON LOW 8 TO 10 PERCENT here: the entry that put it at level was wrong, or measured with too coarse a rig to see it. Whoever has the setting on today is paying that. This takes it away.
+
+### Measured
+
+- No graphics card here. A software renderer, whole frames read back, main with the setting off and this with it on taking turns, the best of ten passes; two or three runs of each. Main against itself comes within 1 to 3 percent. A proxy, and the ratio on a card will differ.
+
+| new against main, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The town | -4.6 to -7.9% | -11.4 to -12.6% | -8.3 to -9.3% |
+| Hibari Yard | -2.5 to -7.5% | -20 to -22% | -10.7 to -12.4% |
+
+- Script alone, the part no graphics card helps with, is level within the noise everywhere but the town on High, where it is UP 7.1 to 7.7 ms to 8.2 to 8.6, about 1 ms here. It is inside the frame times above. Around half was there with the last step: near first in bands costs changes of material (1.3 ms here, for 4 percent of the frame), and two bands in place of four gave back no script and cost 1.5 percent. Tonight's share was 0.6 ms and is 0.4: the runs in view are kept until what is in view changes. A machine with a quick card and a slow processor, on High, in the town, is where to look at Input to screen.
+- Loading: the tiles take 0.1, 0.2 and 0.4 to 0.5 s here on Low, Medium and High, and marking the town 0.3 to 0.5 s. Memory: about 1.3, 5 and 21 MB of texture on the card, and 12 MB of marks in the town.
+- LATENCY with the setting off: none added in the frame. A page fetches three more small modules, 20 KB compressed.
+
+### Off is the game as it was, shown
+
+- Every shader the two maps compile against main 42b5798c, on Low, Medium and High: the same set, letter for letter, 28 to 45 a map.
+- Twenty pictures at 1600 by 900 with the traffic hidden, five views each of the yard on all three and the town on Medium: not one pixel differs. So are the town's five on High. On Low three of its five are, and in the other two 10 and 139 pixels differ, in the same two small boxes where main differs from itself.
+
+### What went wrong
+
+- The first drawn surfaces had the vertex stage work out where on a tile a point lies, from one byte. A sixth of a frame in the town. It is done at load now.
+- After a lost graphics context two houses in three were gone, and nothing said so: the call that draws many runs belonged to the context that was lost. The new check found it.
+- A shader was built the first time a pilot on High turned toward the sun, live too with the setting on: the light shafts'. It is built under the loading screen now.
+- The yard's ground on Low came out as sand when its own texture went, and got drawn joints.
+- Shadow edges close to are still a little stepped on ground a low sun rakes. Tried: the yard's kept map with texels twice as fine up the light, where the sun stretches them, and a little coarser across. The ends got no better and the long sides, which had been straight, became the saw. Taken out again.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:drawn` (`scripts/drawn-check.js`), 60 odd lines: the tiles, nothing that moves is marked, twelve poses in the town and six in the yard with everything drawn and with what is in view, on Low, Medium and High and without the many runs extension, the sky first and last, a lost context, nothing compiled as the pilot looks about, and the setting off and on and off in one session. All pass. Made to leave out what is within 9 m of the edge of the view, it fails.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`, `check:roads`, `check:props`, `check:yard`, `check:mapgate`, `check:world`, `check:cartrap`, `check:minigames`.
+- Fail, and on main 42b5798c with the same lines, run side by side this turn: `lint:shell`, `lint:nouns`, `lint:attract` (sqtrees), `check:features` (the one that waits for "4 stars"). Fail as they were already recorded to on main, not run there again: `lint:input` (2 of 89), `check:glloss` (12 of 13), `lint:memory` (sunny pulls in built/sea.js; the town and the yard let go of everything).
+- Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-22, The new mini games as one release: joined, made the same, and played round and round (draft, not on main)
+
+The owner, 2026-12-22 14:24Z: "For all new code, run full performance tests, bug checks and write tests to cover . Understake full uiux reviewed , do the games work , capture scoring correctly on steam Vs web, host videos on steam on the users account , for all game types , advertise steam on web videos etc", and 15:31Z: "work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken.
+
+Branch `claude/project-thread-gmg7wi` holds the bikes, the surfing, the drift cars, GT and the next step of the new art style, each from its own branch, merged and never rewritten. It is the one to play.
+
+### What every game now has in common (`docs/mini-games-pattern.md`)
+
+- One set up page and one results page (`src/ui/gamesheet.js`). It measures the window: tight, then two columns, then its two buttons side by side, so nothing is off the foot of a phone, a Deck or a small laptop.
+- One question on the card (`dogfightpages.js`), one order of pause rows, one Pause on glass, one order of touch buttons, one film page (`filmscreen.js`), one ask for a name.
+- A film is the run itself, replayed. On the web it is watched, under the web's mark, and the end card offers Steam to keep it. On Steam it is saved.
+- One set of world lists (`rides.js`, the board's `/api/rides`), a flag only if the player picks one. On Steam the same results go to Steam's own leaderboards.
+
+### Found by playing them in turn, and mended
+
+- In a room, a GT driver's friends never saw the car, and the race was drawn through the quad's lens: `main.js` asked `rideGame.film`, which is a method in GT and a kept list in the surfing. It asks for `film === true`.
+- The host of a surf room sat behind a blank page: the wipe between waves showed whenever the wave's clock was young, and a room's clock holds.
+- Race on another circuit went to the garage and not to the grid.
+- Back to Mini games from the drift cars was the front cover. Its door goes past `act()`, where the others say which panel they came from.
+- A bot filming a hill came at its next rider at 45 m/s, went by, and swung across the hill for ten seconds. It comes in no faster than it can stop from, on every map.
+- GT on Low linked a shader and sent four textures in the first corner. They are made on the grid.
+- The circuits' files said "as NOTICE says" and NOTICE said nothing. It does now, and the credits page names OpenStreetMap's contributors.
+- Drift's stretches used a real circuit's corner names. They use the game's own.
+
+### New checks
+
+- `check:rounds` (`scripts/rounds-check.js`): all four games from their cards, in one page, round after round. No error, nothing of a game left on the page, the way back is the page it came from, no shader made during play, and geometries, textures and programs no higher the second time.
+- `minigames-check --only=pattern`: the four set up pages at five window sizes. `together-shots --only=cards-*`: each game with a friend, from its own card.
+
+### Latency
+
+Free flight, paired frame for frame against main at 42b5798c, drawn in software with no GPU, so ratios and not times: the town on Low +0.4 percent and on High -1.6, the yard on Low -0.3, all inside the noise of about 5. No change to the input path or to physics. The games are asked for only when one is played. The final check is the Input to screen reading on a real machine.
+
+### Limits
+
+Nobody has played these. Nothing here has a graphics card, a steering wheel or a speaker. A film is recorded as it plays, so on a slow PC it is as uneven as the game is. The nine languages are machine drafts. No browser and no Steam feature lets a game put a video on a player's Steam account; Steam's own recorder can share a clip by link.
+Tried after that and left out: asking for the barrel only once they are low on
+the wall. It lengthened the second and third rides on the giants for one pair
+of beginner's hands and not for the other, and three in ten of both no longer
+got a barrel in their first heat. The release branch at f518dbd is merged in.
+Timed after the first of these two joins, drawn in software with no GPU so
+ratios only: the surf map against 96c39b8, whole frame -0.4 percent on Low and
+-1.4 on High, script level on both.
+
+
+Checks on this tree: `npm run verify` 17 of the 17 that can run here (check 1 needs a compiler this container does not have), `check:ride` 81, `check:downhill` 34, `minigames-check` downhill 30, film 54, rideloads 12, ridetouch 54, menu 53, `together-shots --only=downhill`, `lint:i18n`. Before the pairs and not again since: `minigames-check` ride 44 and rideedges 30, `check:rides` against the release branch's board, `lint:frame`, `boot`, `preload`, `responsive`, `quality`, `presets`, `cursor`, `scale`, `reset`, `3d`, and four runs back to back with the heap level at 126 MB. `lint:devices` fails here and on main, in the track builder's and the results' fixtures. The two menu thumbnails were redrawn, looked at and put back: the old ones have riders in them and the places still stand. A partner in view is one more draw call and 14,000 triangles, counted and not timed. Nobody has ridden or flown it.
+
+### Later the same night: one late frame as Ride was pressed
+
+The release thread's `scripts/rounds-check.js`, once it looked from the first moment of a run, saw one shader linked at the start of a ride. It is the handlebars and gloves. They are hung in the scene when somebody gets on the bike and hidden until Ride is pressed, so the map's warm up under the loading screen never saw them, and the first frame of the first ride on a map linked their program and sent their twelve buffers. It is on every preset, not only Low; whether that check saw it depended on when it began to count. `map.wearLight` in `src/maps/downhill/index.js` now draws the bars once as they are hung, behind the page before the ride, with everything else masked out and the shadows left alone (`sendAll`'s new `only`).
+
+What went wrong: `minigames-check` rideloads has counted this since round three, and began counting 0.6 s AFTER Ride was pressed, with a comment that said so. It now counts from the press. Without the change it fails on both tracks (12 calls each, the town on High and the ridge on Low), and with it both are 0.
+
+For the latency rule: one hitch fewer at the start of a ride, nothing added to any frame. Counted at the GL, not timed, because there is no GPU here. Checks on this tree: rideloads 14, `minigames-check --only=ride`, `check:downhill` 34, and on the joined release branch with this change laid on it `rounds-check --gfx=low --rounds=2 --games=dhridge,dhsteps`, all passed. `verify` was not run again: no physics, ABI or build is touched.
+
+Later the same night: `check:rounds` now counts from the press of the start
+button. The bikes' thread found why it had missed a late frame: it emptied its
+list after the set up page had gone, and a bike's handlebars were made on the
+frame before that (their fix is joined, a37c0bdf). Counted from the press, the
+drift cars and the GT cars also link shaders there, one to four of them, and
+that is on purpose: `warmScene` on the grid, before the clock. So those are
+counted apart and only the rest fails. All four games pass on Low and on High.
+
+And a board from before these lists were kept (the live one, until PR 99 is on
+it) answered a posted result with "Nothing at that address.", which was printed
+to the player. A 404 is now read as a board that is not answering, in the words
+that say the best is kept here. `check:rides` failed on it first and passes.
+
+How loud they are, measured for the first time: with a new player's settings
+and the music off, what reaches the speakers (BS.1770's weighting, seven
+seconds of play) was -30.3 dB for a hovering quad and -17.5, -18.4 and -14.3
+for the bikes, the drift cars and the race cars, so 12 to 16 dB over it and as
+far over the music. Surfing was 5 over. Each had been levelled to a quad from
+before its motors were turned down. The bikes, the drift cars, the race cars
+and a car passing a quad that films it are turned down to sit where surfing
+was: 7.2, 5.5, 7.0 and 5.3 dB over the quad now. `npm run check:loud` holds all
+four between 2 and 10. No sound has been listened to by a person yet.
+
+## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
+
+The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.
+
+### What was built
+
+- HELP, a row on the set up page and in the pause, Assisted or Manual, Assisted to begin with (`src/game/drift/help.js`). The driver holds the gas and steers into each bend; the help starts the slide, holds it and catches it. A real wheel never gets it. It is not a second physics: it is a Rookie's hands from `bot.js` on the same pedals, and it lets go the harder the driver steers.
+- TWO LISTS. A run with any help in it is Assisted, everything else is Manual: own best, ghost, and the world's list ('assist' and 'manual', where it was 'run'). That is how the bikes, the surfing and the race cars do it. A best from before counts as Manual. In a room the results say who had help. The board half is the release branch's.
+- THE EIGHT, a third car: V8, long and heavy, its own body, four paints, seat, dials, sound and weight. Its numbers are in the bench beside the others'.
+- THE CIRCUITS FROM THE CARD. Mini games, Sideways, Race circuits puts a drift car on a stretch of any of the five, and a Track row changes circuit from the set up page.
+- FRIENDS. Each is drawn in the car and paint they are in. The results have everybody's best of the night. Sitting on a friend's door pays into the slide as it does behind the bot, in points and never in the hundred, so a list is still a list of what one car did.
+- SOUND, fitted to band levels read from recordings of the same kind of engine through an open pipe, with the check holding each car to its own eight bands. Nobody has listened to it.
+- THE SEAT. Light in the cabin, dials that read, round mirrors with the glass cut to them, an oil gauge where a car has no turbo.
+- NINE LANGUAGES, machine drafts like the rest of the catalogue.
+
+### Somebody who has never played
+
+`node scripts/car-check.js --novice` drives a pretend beginner on four keys over 69 pairs of road and car. Without help: a mean of 3 in a hundred, 137 spins, 432 hard knocks. With it: 42, no spin. The help is a floor and not a way to the top: perfect hands get 44 to 74 with it depending on the road and 43 to 84 without. The narrow yard still costs a beginner one knock now and then.
+
+### What went wrong
+
+- A frame came late at the first puff of smoke on High, because a shader was linked and a picture sent in the middle of a slide, and again at the first look from the seat. Both are made on the line now (`src/render/warm.js`). The check for it was seen to fail with the fix taken out.
+- Stripes stood on the tarmac on High. The shading pass that darkens corners works at half size, and from a driver's low camera it saw steps in flat ground. There is a finer estimate for a camera down there, made the first time somebody drives, so a flight draws what it always did (`src/render/shade.js`).
+- The engines boomed at six times the level of their own note, the limiter fell silent where it should stutter, and a car was twice as loud as a quad. All three were found by measuring.
+- The bots could not hold the Eight at the pace the lighter cars are driven at, so at the two quicker paces it is asked for a little less (`poise` in `specs-drift.js`).
+- The ghost stayed the car it had been when a new best was made in another.
+- The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
+- A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
+- With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.

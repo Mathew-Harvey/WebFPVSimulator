@@ -68,4 +68,17 @@ export const DRIFT_CARS = {
     redline: 7300,
     boost: { from: 1500, full: 3000, rise: 7, share: 0.3 },
   },
+  /* A big eight with nothing to wait for, and the weight of it: slow to turn
+   * in, slow to come back, and it pulls in any gear at all. */
+  v8: {
+    ...BASE, id: 'v8', name: 'Eight', voice: 'eight',
+    length: 4.55, width: 1.86,
+    mass: 1350, inertia: 2120, inertiaP: 1900, inertiaR: 530,
+    wheelbase: 2.74, frontShare: 0.54, trackF: 1.6, trackR: 1.61, cg: 0.48,
+    gripR: 1.18, springF: 66000, springR: 50000, dampF: 5100, dampR: 4300,
+    torque: [[800, 430], [1800, 560], [3200, 660], [4600, 690], [5600, 650], [6500, 540], [7000, 300]],
+    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 8200,
+    /* what a bot leaves in hand for the weight of it */
+    poise: 0.96,
+  },
 };

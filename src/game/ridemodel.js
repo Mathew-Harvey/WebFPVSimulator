@@ -195,7 +195,7 @@ export function surfaceOf(course, leg, ramp) {
   if (leg.f && leg.f.kind === 'roof') {
     return { rough: 0.08, kind: 'stone' };
   }
-  return leg.alley || leg.arcade ? { rough: 0.16, kind: 'stone' } : { rough: 0.34, kind: 'cobble' };
+  return leg.alley || leg.arcade || leg.hall ? { rough: 0.16, kind: 'stone' } : { rough: 0.34, kind: 'cobble' };
 }
 
 /*
@@ -227,6 +227,8 @@ export class RideModel {
           const g1 = l.s0 + l.f.at + l.f.ramp + l.f.gap;
           this.ramps.push([g1, g1 + l.f.land]);
         }
+      } else if (l.f && l.f.crib) {
+        this.ramps.push([l.s0, l.s1]);
       }
     }
     /*

@@ -138,12 +138,12 @@ function engineLoop(ctx, rpm, {
 }
 
 export const VOICES = {
-  /* six in line, one big pipe: a howl */
-  six: { cyl: 6, rough: 0.7, uneven: 0.05, pipes: [[118, 0.02, 0.3], [236, 0.012, 0.7], [505, 0.006, 1.1], [1180, 0.003, 1.1], [2350, 0.0015, 0.8]] },
+  /* the drift cars. Six in line and one big pipe: a howl */
+  six: { cyl: 6, rough: 1.24, uneven: 0.1, edge: 0.45, rasp: 0.92, pipes: [[134, 0.031, 0.26], [244, 0.016, 0.6], [493, 0.0094, 1.29], [1321, 0.0028, 1.37], [2544, 0.0015, 1.55]] },
   /* four, hard and flat */
-  four: { cyl: 4, rough: 1, uneven: 0.08, pipes: [[98, 0.024, 0.45], [205, 0.014, 0.8], [430, 0.007, 1.1], [980, 0.003, 1.1], [1900, 0.0016, 0.75]] },
-  /* eight: a rumble under it */
-  eight: { cyl: 8, rough: 1.2, pipes: [[74, 0.03, 1.1], [158, 0.018, 1], [390, 0.008, 0.7], [900, 0.003, 0.42]] },
+  four: { cyl: 4, rough: 1.7, uneven: 0.05, edge: 0.33, rasp: 2.2, pipes: [[105, 0.037, 0.48], [188, 0.0088, 0.47], [408, 0.017, 1.06], [1005, 0.0025, 1.32], [1967, 0.00074, 1.22]] },
+  /* eight, a pipe for each bank along the sills: a rumble under it */
+  eight: { cyl: 8, rough: 1.49, uneven: 0.12, edge: 0.22, rasp: 1, fire: [1, 0.8, 0.8, 1, 0.8, 1, 1, 0.8], pipes: [[81, 0.05, 0.62], [133, 0.012, 0.4], [356, 0.0077, 0.71], [883, 0.0021, 0.63]] },
   /* the race cars, through open pipes: a big eight's bark, ten that scream,
    * the flat six's hollow rasp, and the turbo six with its top let out */
   /* Their numbers are fitted, not guessed: the sound at three rates of revs
@@ -152,7 +152,7 @@ export const VOICES = {
    * by octave from 63 Hz to 8 kHz, and how much of it is notes and how much
    * is rush, with the firing note kept the loudest one under itself so that
    * each still sings at its own pitch. scripts/minigames-check.js holds them
-   * there (gtsound). */
+   * there (gtsound). The drift cars' above are fitted to the same (drivesound). */
   gt8: { cyl: 8, rough: 2.2, uneven: 0.13, edge: 0.29, rasp: 1.1, fire: [1, 0.67, 0.67, 1, 0.67, 1, 1, 0.67], pipes: [[129, 0.03, 0.74], [223, 0.013, 0.88], [630, 0.0037, 0.71], [611, 0.0035, 0.39], [1600, 0.0034, 1.8]] },
   gt10: { cyl: 10, rough: 1.9, uneven: 0.19, edge: 0.24, rasp: 0.74, fire: [1, 0.58], pipes: [[136, 0.02, 0.27], [448, 0.0038, 0.75], [1045, 0.0028, 0.69], [1914, 0.0034, 1.7], [3329, 0.0042, 2.7]] },
   gtflat: { cyl: 6, rough: 1.1, uneven: 0.16, edge: 0.45, rasp: 1.8, fire: [1, 0.6], pipes: [[150, 0.03, 0.95], [253, 0.0073, 0.76], [942, 0.002, 1.2], [1215, 0.0034, 1.8], [2780, 0.0047, 0.62]] },

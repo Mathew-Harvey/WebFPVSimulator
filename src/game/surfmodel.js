@@ -194,6 +194,7 @@ export class SurfModel {
     this.lost = 0;
     this.climb = 0;
     this.held = 0;
+    this.round = false;
     this.quit = 0;
     this.legs = 0;
     this.flip = 0;
@@ -740,7 +741,16 @@ export class SurfModel {
       /* set down along the way it is going, on the slope, and not dropped */
       this.neat = this.hit < 7 && Math.abs(go) > 0.93 && wrong < 0.35;
       const held = this.gripS > 0.18 ? this.gripS : 0;
-      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, 0.4 + 0.8 * Math.min(1.8, s) + 0.15 * Math.max(0, up) + 0.65 * turns + 0.95 * flips + (held ? 0.3 + 0.5 * Math.min(1.4, held) : 0) + (this.neat ? 0.35 : 0));
+      /* A hop is not an air. Hands hitting every key at once left the water
+       * for three quarters of a second two or three times a wave, were turned
+       * half round by whatever was held, and beat somebody surfing it: 6.2 to
+       * 4.1.
+       * It is worth all of it from a second and more off the water. */
+      const real = clamp((s - 0.5) / 0.6, 0.2, 1);
+      /* and one the helping hand had to turn round at the water is not one
+       * that was put down */
+      const down = clamp(0.5 + (Math.abs(go) - 0.45) * 1.25, 0.5, 1);
+      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, real * down * (0.4 + 0.8 * Math.min(1.8, s) + 0.15 * Math.max(0, up) + 0.65 * turns + 0.95 * flips + (held ? 0.3 + 0.5 * Math.min(1.4, held) : 0) + (this.neat ? 0.35 : 0)));
       Object.assign(this.tricks[this.tricks.length - 1], {
         spins: turns, held, grab: held ? this.grab : '', flips, neat: this.neat,
       });
@@ -754,22 +764,33 @@ export class SurfModel {
    * ahead of the lip. The stick is then where to point and not how hard to
    * turn: right is up the face and left is down it, so a key held down is a
    * line and not a spin. Two things are left to the rider. Held left at the
-   * bottom it goes on round, back towards the lip, which is a cutback. And at
-   * the top it is turned back down, unless it is crouched to go off it.
+   * bottom, out ahead of it, it goes on round, back towards the lip, which is
+   * a cutback. And at the top it is turned back down, unless it is crouched to
+   * go off it.
    */
   help(steer, st, dt) {
     const S = this.S;
     const a = steer < 0 ? -steer : steer;
-    this.held = steer < -0.6 && (this.held > 0 || this.high < 0.5) ? this.held + dt : 0;
+    this.held = steer < -0.6 && (this.held > 0 || this.high < 0.3) ? this.held + dt : 0;
+    /* It goes round only with the room to: a hand still on the key that let
+     * them down the first drop was turned back into the white water and was
+     * off in four seconds, doing what the card said. */
+    this.round = this.held > 0 && this.tube === 0 && (this.round ? this.ph < -1.4 : this.held > 0.6 && this.ph < -2.2);
     const late = clamp((this.ph + 0.25) * 0.5, -0.5, 0.7);
     const line = this.trim(this.tube > 0 ? 0.34 : 0.42 + 0.16 * late, 0);
     let out = line;
-    if (this.held > 0.45 && this.ph < -0.7 && this.tube === 0) {
+    if (this.round) {
       out = -1;
     } else if (a > 0.04) {
       const aim = this.nose(steer * (steer > 0 ? 1.15 : 1.25));
       const w = Math.min(1, a * 1.7);
       out = line + (aim - line) * w;
+      /* and down is the foot of the wall and along it, not off it on to the
+       * flat, where it is slow and the white water is quicker */
+      if (steer < 0) {
+        const low = clamp((0.24 - this.high - this.climb * 0.03) / 0.14, 0, 1);
+        out += (Math.max(out, this.trim(0.16, 0)) - out) * low;
+      }
     }
     /* how high it may go: less of the wall once the lip is on its way */
     const top = this.ph > -0.7 ? clamp(0.7 - (this.ph + 0.7) * 0.22, 0.5, 0.7) : 0.7;

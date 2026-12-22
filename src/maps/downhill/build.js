@@ -322,7 +322,7 @@ function lineWatchers(B, R, course, ground, K) {
   const near = (s, f) => f !== undefined && Math.abs(s - f) < 9;
   for (let s = 7; s < course.length - 2; s += 0.72) {
     const leg = legAt(course, s);
-    if (leg.alley || leg.arcade || leg.slab) {
+    if (leg.alley || leg.arcade || leg.hall || leg.slab) {
       continue;
     }
     const hole = course.flights.some((fl) => fl.kind === 'gap' && s > fl.a - 0.6 && s < fl.b + 0.6);

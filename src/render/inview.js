@@ -85,11 +85,13 @@ function along(n, x, y) {
 /*
  * Which of some boxes a camera can see: six numbers each in `boxes`, and one
  * more at the end of the answer that is always seen. Worked out once for a
- * pose. `matrix`, for boxes that move with a mesh, is the mesh's.
+ * pose, and `seen.rev` goes up only when the answer is another one: most
+ * frames of a flight it is not. `matrix`, for boxes that move with a mesh, is the mesh's.
  */
 function watcher(boxes, matrix) {
   const K = boxes.length / 6;
-  const seen = new Uint8Array(K + 1).fill(1);
+  const list = new Uint8Array(K + 1).fill(1);
+  const seen = { list, rev: 1 };
   const pose = new Float64Array(33);
   const view = new THREE.Matrix4();
   const whole = new THREE.Matrix4();
@@ -111,6 +113,7 @@ function watcher(boxes, matrix) {
     pose.set(p, 16);
     pose[32] = far;
     frustum.setFromProjectionMatrix(whole.multiplyMatrices(camera.projectionMatrix, v), camera.coordinateSystem);
+    let changed = 0;
     for (let i = 0; i < K; i += 1) {
       const j = i * 6;
       let inside = 1;
@@ -130,8 +133,10 @@ function watcher(boxes, matrix) {
           inside = 0;
         }
       }
-      seen[i] = inside;
+      changed |= list[i] ^ inside;
+      list[i] = inside;
     }
+    seen.rev += changed;
     return seen;
   };
 }
@@ -148,10 +153,6 @@ function drawer(renderer) {
   let from = renderer.extensions;
   let multi = from.get('WEBGL_multi_draw');
   const tally = { triangles: 0, runs: 0, frame: -1 };
-  /* The runs of the mesh being drawn, past its first. */
-  let offs = new Int32Array(0);
-  let lens = new Int32Array(0);
-  let more = 0;
 
   function attach(o, ids, starts, look) {
     const g = o.geometry;
@@ -159,21 +160,23 @@ function drawer(renderer) {
     const range = g.drawRange;
     const type = ix && (ix.array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT);
     const bytes = ix ? ix.array.BYTES_PER_ELEMENT : 1;
-    if (offs.length < ids.length) {
-      offs = new Int32Array(ids.length);
-      lens = new Int32Array(ids.length);
-    }
-    o.onBeforeRender = (r, scene, camera) => {
-      more = 0;
-      if (!camera.isPerspectiveCamera) {
-        return;
-      }
-      const seen = look(scene, camera);
-      let n = 0;
-      let first = 0;
-      let len = 0;
+    /* The runs in view: the first, and those past it, kept until what is in
+     * view changes. A frame walked every batch's cells for the same answer. */
+    const offs = new Int32Array(Math.max(1, ids.length - 1));
+    const lens = new Int32Array(offs.length);
+    let rev = 0;
+    let n = 0;
+    let first = 0;
+    let len = 0;
+    let past = 0;
+    let more = 0;
+    function walk(list) {
+      n = 0;
+      first = 0;
+      len = 0;
+      past = 0;
       for (let i = 0; i < ids.length; i += 1) {
-        if (seen[ids[i]] === 0) {
+        if (list[ids[i]] === 0) {
           continue;
         }
         const s = starts[i];
@@ -191,6 +194,21 @@ function drawer(renderer) {
           lens[n - 1] = e - s;
           n += 1;
         }
+      }
+      for (let i = 0; i < n - 1; i += 1) {
+        past += lens[i];
+        offs[i] *= bytes;
+      }
+    }
+    o.onBeforeRender = (r, scene, camera) => {
+      more = 0;
+      if (!camera.isPerspectiveCamera) {
+        return;
+      }
+      const seen = look(scene, camera);
+      if (seen.rev !== rev) {
+        rev = seen.rev;
+        walk(seen.list);
       }
       range.start = first;
       /* three leaves a range of less than nothing undrawn */
@@ -216,11 +234,6 @@ function drawer(renderer) {
         from = r.extensions;
         multi = from.get('WEBGL_multi_draw');
       }
-      let sum = 0;
-      for (let i = 0; i < more; i += 1) {
-        sum += lens[i];
-        offs[i] *= bytes;
-      }
       if (multi && ix) {
         multi.multiDrawElementsWEBGL(gl.TRIANGLES, lens, 0, type, offs, 0, more);
       } else if (multi) {
@@ -234,8 +247,8 @@ function drawer(renderer) {
           }
         }
       }
-      r.info.update(sum, gl.TRIANGLES, 1);
-      tally.triangles += sum / 3;
+      r.info.update(past, gl.TRIANGLES, 1);
+      tally.triangles += past / 3;
       more = 0;
     };
   }
@@ -495,5 +508,108 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
   return {
     stats: () => ({ batches: found.length, cells: K, total, always, multi: draw.multi,
       triangles: draw.tally.triangles, runs: draw.tally.runs }),
+  };
+}
+
+/*
+ * WHAT NEVER DRAWS, OUT OF THE WALK. three goes through every node of a scene
+ * some four times a frame: for its matrices, for what is in view, and for
+ * each shadow map. A town built by hand and merged after is mostly nodes with
+ * nothing left in them: of 4,514 about a thousand can draw, and the rest are
+ * the groups the merge emptied and the meshes it hid. Measured on 2026-12-22,
+ * walking past them was some 0.7 ms of a frame of 12 on High.
+ *
+ * So each is taken off its parent's list, and stands otherwise as it was: it
+ * still has its parent, and `back` puts it where it stood, for whatever has to
+ * find all of a map, which is the map's own dispose.
+ *
+ * Only what is marked `userData.still`, that holds nothing which draws or
+ * lights and is not hidden, and is not in a cell of the cull grid, `cells`:
+ * those the map shows and hides as it goes. `npm run check:drawn` looks all
+ * round the town and asks whether anything put aside has been shown, or had
+ * something added.
+ *
+ * What is left and stands still is hung on one group for each cell, and one
+ * for what is in no cell. A still thing's place in the world is worked out
+ * already and never asked for again (freezeStill in ../maps/city/bake.js), so
+ * whose child it is makes no difference to where it stands: and the walk for
+ * matrices stops at the group, and the one for what is in view stops at the
+ * group of a cell that is hidden, where they had asked every one.
+ */
+export function setAside(root, cells = []) {
+  const keep = new Set(cells.flatMap((c) => c.items));
+  const taken = [];
+  let nodes = 0;
+  const wanted = (o) => {
+    const kids = o.children;
+    let any = keep.has(o) || !o.userData.still
+      || (o.visible && Boolean(o.isMesh || o.isLine || o.isPoints || o.isSprite || o.isLight || o.isCamera || o.isLOD));
+    const left = [];
+    for (const c of kids) {
+      if (wanted(c)) {
+        left.push(c);
+        any = true;
+      }
+    }
+    if (left.length < kids.length) {
+      taken.push([o, kids.slice()]);
+      nodes += kids.length - left.length;
+      o.children = left;
+    }
+    return any;
+  };
+  wanted(root);
+  /* For the check: a count that changes if one is shown or added to. */
+  const hid = taken.flatMap(([o, kids]) => {
+    const left = new Set(o.children);
+    return kids.filter((c) => !left.has(c));
+  });
+  const state = () => hid.reduce((n, o) => n + (o.visible ? 1 : 0) + o.children.length, 0);
+  const was = state();
+
+  const loose = new Set(root.children.filter((o) => o.userData.still));
+  const hang = (list) => {
+    const g = new THREE.Group();
+    g.matrixAutoUpdate = false;
+    g.matrixWorldAutoUpdate = false;
+    g.matrixWorld.copy(root.matrixWorld);
+    g.userData.still = true;
+    for (const o of list) {
+      o.parent = g;
+      g.children.push(o);
+      loose.delete(o);
+    }
+    return g;
+  };
+  const groups = [];
+  for (const c of cells) {
+    const mine = c.items.filter((o) => loose.has(o) && o.visible === c.on);
+    if (mine.length > 1) {
+      const g = hang(mine);
+      g.visible = c.on;
+      mine.forEach((o) => {
+        o.visible = true;
+      });
+      const moved = new Set(mine);
+      c.items = [g, ...c.items.filter((o) => !moved.has(o))];
+      groups.push(g);
+    }
+  }
+  groups.push(hang([...loose]));
+  root.children = root.children.filter((o) => o.parent === root);
+  for (const g of groups) {
+    root.add(g);
+  }
+
+  return {
+    stats: () => ({ nodes, changed: state() - was }),
+    /* What has been hung on a parent since stays on it, after its own. */
+    back() {
+      for (const [o, kids] of taken) {
+        const had = new Set(kids);
+        o.children = kids.filter((c) => c.parent === o).concat(o.children.filter((c) => !had.has(c)));
+      }
+      taken.length = 0;
+    },
   };
 }

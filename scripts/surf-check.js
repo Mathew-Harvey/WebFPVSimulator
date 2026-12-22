@@ -34,13 +34,14 @@ import {
 } from '../src/maps/surf/wave.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
-  SurfModel, SURF_STEP, TOW_FROM, keyHand,
+  SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand,
 } from '../src/game/surfmodel.js';
 import { SurfBot } from '../src/game/surfbot.js';
-import { WaveCard, heatOf } from '../src/game/surfjudge.js';
+import { SHOUTS, WaveCard, heatOf } from '../src/game/surfjudge.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
 import { SHOTS, planEdit } from '../src/game/surfedit.js';
 import { MOVES, SurfLesson } from '../src/game/surflesson.js';
+import { fold, keyOf } from '../src/i18n/i18n.js';
 
 let failed = 0;
 let passed = 0;
@@ -439,6 +440,103 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
       L.look(SURF_STEP, m, B.lineAt(k, m.z + 24)[2], did);
     }
   }
+  /*
+   * SOMEBODY WHO HAS NEVER PLAYED. They read a card for half a second to a
+   * second and a half, hold the key it says and nothing else, hit another one
+   * time in ten, and let go when it is ticked. And hands that know nothing
+   * and hit everything. Neither was tried until 2026-12-22: the first card's
+   * own key, held, turned the first of them back into the white water in five
+   * seconds, and the second outscored people surfing it.
+   */
+  const dice = (n) => {
+    let a = n * 7919 + 3;
+    return () => {
+      a = (a * 1103515245 + 12345) & 0x7fffffff;
+      return a / 0x7fffffff;
+    };
+  };
+  const NONE = { steer: 0, drive: 0, stall: 0, pop: false };
+  const reader = (r) => {
+    let seen = null;
+    let from = 0;
+    let until = 0;
+    let act = NONE;
+    return (m, t, card) => {
+      const all = MOVES.find((x) => x.id === card.now);
+      const mv = all && all.first && m.state !== 'air' ? all.first : all;
+      if (mv !== seen) {
+        seen = mv;
+        from = t + 0.55 + r();
+      }
+      if (t < until) return act;
+      if (t < from || !mv || card.tick > 0) return NONE;
+      until = t + 0.3 + r() * 0.35;
+      let key = mv.then && mv.key === 'crouch' && m.high > 0.8 ? mv.then : mv.key;
+      if (r() < 0.1) key = ['left', 'right', 'crouch'][Math.floor(r() * 3)];
+      act = {
+        steer: key === 'left' ? -1 : (key === 'right' || (key === 'crouch' && mv.then && m.high > 0.3) ? 1 : 0),
+        drive: key === 'go' ? 1 : 0,
+        stall: key === 'back' ? 1 : 0,
+        pop: key === 'crouch',
+      };
+      return act;
+    };
+  };
+  const wild = (r) => {
+    let until = 0;
+    let act = NONE;
+    return (m, t) => {
+      if (m.state === 'tow') return { ...NONE, drive: 1 };
+      if (t < until) return act;
+      until = t + 0.2 + r() * 0.5;
+      const q = r();
+      act = { steer: q < 0.35 ? -1 : (q < 0.7 ? 1 : 0), drive: r() < 0.4 ? 1 : 0, stall: r() < 0.15 ? 1 : 0, pop: r() < 0.2 };
+      return act;
+    };
+  };
+  for (const size of Object.keys(SIZES)) {
+    const Z = makeBreak(size);
+    const go = (hands, k, card) => {
+      const m = new SurfModel(Z, 'assist');
+      const c = new WaveCard();
+      let t = k * Z.period + TOW_FROM * Z.fall + Z.lineAt(k, -185)[0];
+      m.reset(k, t);
+      let did = [];
+      let s = NONE;
+      for (let i = 0; i < 240 * 70 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+        if (i % 4 === 0) {
+          s = hands(m, t, card);
+          card.look(1 / 60, m, Z.lineAt(k, m.z + 24)[2], did);
+          did = [];
+        }
+        m.step(SURF_STEP, s, t);
+        t += SURF_STEP;
+        if (m.event === 'go') did.push('rope');
+        if (m.event === 'pump') did.push('pump');
+        for (const q of m.tricks) {
+          c.add(q);
+          did.push(q.kind);
+          if (q.flips) did.push('flip');
+        }
+        m.tricks.length = 0;
+      }
+      return { ride: m.ride, mark: c.mark() };
+    };
+    const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+    const heats = Array.from({ length: 18 }, (_, n) => {
+      const card = new SurfLesson();
+      const hands = reader(dice(n));
+      return [0, 1, 2].map((w) => go(hands, n + w, card));
+    });
+    const rides = [0, 1, 2].map((w) => mid(heats.map((q) => q[w].ride)));
+    const best = mid(heats.map((q) => Math.max(...q.map((x) => x.mark))));
+    const mad = Array.from({ length: 54 }, (_, n) => go(wild(dice(n)), n, new SurfLesson()).mark);
+    const mean = mad.reduce((a, b) => a + b, 0) / mad.length;
+    /* the giants are not where anybody starts, and are allowed to win */
+    const all = size === 'giant' ? 1 : 3;
+    check(`${size}: a first heat, doing what the cards say, ${all === 3 ? 'is three real rides' : 'starts with a real ride'}`, rides.slice(0, all).every((q) => q > 20), rides.map((q) => `${q.toFixed(0)} s`).join(', '));
+    check(`${size}: and is worth more than hitting every key`, best > mean + 1.5, `${best.toFixed(1)} and ${mean.toFixed(1)}`);
+  }
   check('no move is learnt by waiting', waited === 0, String(waited));
   check('and hands that do what the card says learn them all', L.done.size === MOVES.length, `${L.done.size} of ${MOVES.length}: ${MOVES.filter((m) => !L.done.has(m.id)).map((m) => m.id).join()}`);
   check('what is kept of it is only its own words', new SurfLesson(['rope', 'x', 4]).done.size === 1 && new SurfLesson('no').done.size === 0);
@@ -558,6 +656,36 @@ console.log('the picture');
   const asks = /shadePipeline\(pipeline, \{ texel: [^}]*options\.sky/.test(read('built/index.js'));
   const bring = ['surf', 'downhill', 'gtring'].filter((m) => /buildBuilt\([\s\S]{0,400}?\bsky\b/.test(read(`${m}/index.js`)));
   check('a map with a sky of its own has its shade read one texel, so no stripes', asks && bring.length === 3, bring.join(', '));
+}
+
+console.log('the words');
+{
+  /* The Steam edition speaks nine more languages, and a line with nothing
+   * written for it is English in the middle of a page of Japanese. Nothing
+   * breaks, so nobody hears of it: this is what says so. */
+  const at = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const source = JSON.parse(at('scripts/i18n/source.json'));
+  const has = (w) => [w, w.replace(/\d+(\.\d+)?/g, '{0}'), w.replace(/[.:!]$/, '')].some((x) => source[keyOf(fold(x))] !== undefined);
+  const surf = at('src/game/surf.js');
+  const strings = (code) => [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, '$1'));
+  /* What stands between a call's own brackets, however many are in it. */
+  const calls = [...surf.matchAll(/\btrf?\(/g)].flatMap((m) => {
+    let deep = 1;
+    let i = m.index + m[0].length;
+    for (const from = i; i < surf.length; i += 1) {
+      if (surf[i] === '(') deep += 1;
+      if (surf[i] === ')') deep -= 1;
+      if (!deep) return strings(surf.slice(from, i));
+    }
+    return [];
+  });
+  const tables = ['MODE_NAMES', 'CAM_NAMES', 'KIT_NAMES', 'SIZE_SAYS', 'NEXT_TIME'].map((n) => strings(new RegExp(`const ${n} = ([\\[{][\\s\\S]*?\\n?[\\]}]);`).exec(surf)[1]));
+  const words = new Set([
+    ...calls, ...tables.flat(), ...Object.values(SIZES).map((s) => s.name), ...SET.map((s) => s.name),
+    ...SHOUTS.map((s) => s[1]), ...MOVES.flatMap((m) => [m.says, m.first ? m.first.says : m.says]), ...GOALS.map((g) => g.says), ...Object.values(WHY).map((w) => `${w}!`),
+  ].filter((w) => /[A-Z][a-z]|^[A-Z]+$|\{\d\} [a-z]/.test(w)));
+  const bare = [...words].filter((w) => !has(w));
+  check('every word of the surfing is written in the Steam languages', words.size > 90 && tables.every((t) => t.length > 1) && !bare.length, bare.length ? bare.join(' | ') : `${words.size} of them`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

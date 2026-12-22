@@ -135,7 +135,7 @@ import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
 import { Race } from '../src/game/gt/race.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
-import { at as roadAt, driftCourse } from '../src/game/drift/course.js';
+import { at as roadAt, driftCourse, find as roadFind } from '../src/game/drift/course.js';
 import { circuitCourse } from '../src/game/drift/stretches.js';
 import { circuitGround } from '../src/maps/gtring/ground.js';
 import { pick } from '../src/maps/gtring/course.js';
@@ -4976,6 +4976,7 @@ async function sceneDrive() {
   let s = C.startS;
   let clock = Date.now();
   const p = {};
+  const here = { i: -1, s: 0, d: 0 };
   const drive = (dt, slip, side) => {
     s = (s + dt * 13) % C.length;
     roadAt(C, s, side, p);
@@ -4989,6 +4990,12 @@ async function sceneDrive() {
     if (!kite.s.inRoom) return;
     if (hands === 'drive') {
       drive(dt, 0.5, 0);
+    } else if (hands === 'lead' && hearing()) {
+      /* sideways, eight metres up the road from the page's car, and going as
+       * it goes */
+      roadFind(C, me.px, me.pz, here, true);
+      s = here.s + 8;
+      drive(0, 0.5, 0);
     } else if (hands === 'film' && hearing()) {
       /* six metres off its nose side, up a little, looking at it */
       const x = me.px + 5;
@@ -5004,6 +5011,11 @@ async function sceneDrive() {
     await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
     const G = `${DH}.guests.list`;
     check('the friend is drawn as a car', await page.until(`${G}.some((g) => g.on && g.car.visible && g.name === 'Kite Runner')`, 30000).then(() => true, () => false));
+    /* their own car in their own paint: the third one, the second paint */
+    const [theirs, ...wanted] = JSON.parse(await page.evaluate("import('/src/car/cars-drift.js').then((m) => JSON.stringify([m.kitOf('v8', 1), m.DRIFT_BODIES.v8.id, m.DRIFT_BODIES.v8.liveries[1].name]))"));
+    const wants = JSON.stringify(wanted);
+    kite.s.link.raceSend({ t: 'drMark', marks: [71, 64, 0], kit: theirs });
+    check('and in the car and the paint they are in', await page.until(`JSON.stringify([${G}[0].car.body.id, ${G}[0].car.livery.name]) === ${JSON.stringify(wants)} && ${G}[0].body === ${G}[0].car.body && Boolean(${G}[0].car.root.parent)`, 15000).then(() => true, () => false), wants);
     await wait(1500);
     const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
     check('sliding, smoking and with its wheels turning', Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2 && seen.dist > 2 && seen.v > 5, JSON.stringify(seen));
@@ -5016,6 +5028,7 @@ async function sceneDrive() {
     check('B puts the page in a car', await page.until(`Boolean(${R}) && ${R}.state === 'garage'`, 60000).then(() => true, () => false));
     check('and there is no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
     await shot('garage');
+    check('the friend is told which car this is', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.kit === 0 && x.data.marks.length === 0), 15000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data)));
     check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
     await page.evaluate(`(() => { ${R}.begin('free'); return 1; })()`);
     /* the page's car goes where the friend is going, a little behind */
@@ -5026,6 +5039,11 @@ async function sceneDrive() {
     const kept = JSON.parse(await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; return { n: t.n, g: t.g.filter((q) => q && q.length === 1).length }; })())`));
     check('with the friend\'s car in the film', kept.g > kept.n * 0.8, JSON.stringify(kept));
     await shot('together');
+    hands = 'lead';
+    check('close behind them is a tandem, and says so', await page.until(`${R}.mate && ${R}.mate.name === 'Kite Runner' && ${R}.hud.vs.hidden === false && ${R}.lead.gap < 9 && Math.abs(${R}.lead.slip) > 0.3`, 20000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${R}.lead, ${R}.hud.vs.innerText])`));
+    check('off the room\'s own chip', await page.evaluate("(() => { const a = document.querySelector('.dr-vs').getBoundingClientRect(); const b = document.querySelector('#tg .roomchip').getBoundingClientRect(); return a.top >= b.bottom || a.right <= b.left; })()"));
+    await shot('tandem');
+    hands = 'drive';
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.tap('KeyF');
     check('F plays it', await page.until(`${R}.state === 'film' && ${R}.take.screen`, 10000).then(() => true, () => false));
@@ -5055,6 +5073,12 @@ async function sceneDrive() {
     await page.evaluate(`(() => { const r = ${R}; r.me.went = r.C.runLength; return 1; })()`);
     check('over the line, the film is cut from it', await page.until(`${R}.state === 'done' && ${R}.take.by.has('Kite Runner')`, 60000).then(() => true, () => false));
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    const board = () => page.evaluate("[...document.querySelectorAll('.dr-room > div')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' / ')");
+    const total = await page.evaluate(`${R}.result.v.total`);
+    check('the verdict has everybody in the room, the friend on their quad too', await page.until("document.querySelectorAll('.dr-room > div').length === 2", 5000).then(() => true, () => false), await board());
+    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === [total, total, 50].join()), 9000), `${total}`);
+    kite.s.link.raceSend({ t: 'drMark', marks: [93, 93, 0], kit: theirs });
+    check('a friend\'s better run goes to the top as it comes in', await page.until("/Kite Runner/.test(document.querySelector('.dr-room > div').innerText) && /93/.test(document.querySelector('.dr-room > div').innerText)", 5000).then(() => true, () => false), await board());
     await shot('verdict');
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");

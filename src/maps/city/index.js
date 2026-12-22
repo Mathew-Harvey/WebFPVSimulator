@@ -85,7 +85,7 @@ import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_TOWN, paintSun, paintSunPost } from '../../render/sunlooks.js';
 import { coloursOf, drawWorld } from '../../render/drawn.js';
-import { drawInView, skyInView, skyLast } from '../../render/inview.js';
+import { drawInView, setAside, skyInView, skyLast } from '../../render/inview.js';
 
 /*
  * Where a run starts. On the road south of the level crossing, facing north
@@ -2868,6 +2868,17 @@ export async function buildMap(shell, onProgress, options) {
       m.visible = false;
     }
   }
+  /* The last thing done to the tree: see src/render/inview.js. */
+  const aside = sunLook ? setAside(world.root, cull.cells) : null;
+  /* And the train, near five hundred nodes that turn, is not placed while it
+   * is out of sight, which is most of the time. The frame that shows it does. */
+  const animate = sunLook
+    ? (step) => {
+      anim.update(step);
+      const { group } = world.train;
+      group.matrixWorldAutoUpdate = group.visible;
+    }
+    : anim.update;
   /* quality.js owns this number; there used to be a SHADOW_PROXY_CELL
    * constant here holding a second copy of the same 24. The `||` rather
    * than `??` is deliberate and narrow: the lowest tier sets
@@ -3082,12 +3093,12 @@ export async function buildMap(shell, onProgress, options) {
       ? (step) => {
         const dt = Math.max(0, Math.min(0.25, (step - placeStep) * 0.001));
         placeStep = step;
-        anim.update(step);
+        animate(step);
         for (const fn of places.updaters) {
           fn(dt);
         }
       }
-      : anim.update,
+      : animate,
     references,
     setCullRadius,
     world,
@@ -3132,6 +3143,7 @@ export async function buildMap(shell, onProgress, options) {
       keptShadow: sunlight ? sunlight.stats() : null,
       drawn: drawnOn ? drawnOn.stats() : null,
       inView: inView ? inView.stats() : null,
+      aside: aside ? aside.stats() : null,
       pipelineScale: pipeline.scale,
       pipelineSize: { x: pipeline.size.x, y: pipeline.size.y },
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
@@ -3139,6 +3151,9 @@ export async function buildMap(shell, onProgress, options) {
       ...anim.stats(),
     }),
     dispose() {
+      if (aside) {
+        aside.back();
+      }
       /* The works road's blossom owns three instanced meshes with dynamic
        * buffers and a geometry the three share. `disposeSceneGraph` would
        * find them anyway, since they are in this scene; this frees the shared

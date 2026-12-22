@@ -49,12 +49,15 @@ import { LANGUAGES } from '../i18n/i18n.js';
 /* The panels, in the order they are read. A heading a pilot can take in at
  * a glance, then one plain sentence. */
 export const STEAM_PANELS = [
+  /* The four games on the ground are watched here and kept there (the owner,
+   * 2026-12-22: "after watching it back, you should ge ta prompt to buy it o
+   * steam to save your films and export them"). */
+  ['Keep your films', 'Every ride, wave, drift and race is filmed. Save yours as a video, ready to share.'],
   ['Flies offline', 'No internet needed once it is installed. Fly at the field, on a plane, anywhere.'],
   ['Your career is safe', 'Your career, tunes and builds save to Steam Cloud and follow your account.'],
   ['Lower latency', 'It has the whole PC to itself: no other tabs, no extensions, and vsync off if you want it.'],
-  ['Race nights on a LAN', 'One PC hosts and the rest join by code. No internet needed at the club.'],
   ['From Ultra to Low', 'Ultra for a strong gaming PC, and Low and Medium tuned light for older ones. A music player too.'],
-  ['Same rooms', 'Steam pilots and browser pilots fly together. Nobody is left behind.'],
+  ['Fly together', 'Steam and browser pilots share the same rooms. At the club, one PC hosts a race night on a LAN with no internet.'],
 ];
 
 /* The strip under the panels (the owner, 2026-11-28: the languages are the

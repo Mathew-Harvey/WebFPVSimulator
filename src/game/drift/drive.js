@@ -33,7 +33,7 @@
 import * as THREE from 'three';
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
-import { DRIFT_BODIES } from '../../car/cars-drift.js';
+import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
   DrawnCar, POSE, P, poseOf,
 } from '../../car/drawncar.js';
@@ -43,11 +43,12 @@ import {
 } from './course.js';
 import { Contact, carToCar, newHit } from './contact.js';
 import { DriftBot, SKILLS, planOf } from './bot.js';
+import { Help } from './help.js';
 import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
-import { tr } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -66,10 +67,16 @@ const JUDGE_EVERY = 8;
  * nobody has won: they run it again. */
 const GRID_GAP = 9;
 const AGAIN = 2;
-/* How loud the cars are: as loud as a quad flown hard and a little over, with
- * the soft clip at the end of the chain left alone (src/render/audio.js). */
-const LOUD = 0.6;
+/* How loud the cars are: over a quad by enough to be the star and not by so
+ * much that a pilot reaches for the volume, with the music under it still
+ * heard. All four games on the ground are held to that beside each other by
+ * scripts/loud-check.js. */
+const LOUD = 0.33;
 const COUNT_MS = 3000;
+/* how often a room is told which car this is and what it has scored */
+const TELL_MS = 6000;
+/* what is added to the stretch a room is told of when the run had help */
+const HELPED = 50;
 const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
@@ -85,6 +92,13 @@ const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wh
  * built map is a pilot's own road, and a score on it is theirs. */
 const BOARDS = {
   drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
+};
+
+/* what each car is like, in a line */
+const SAID = {
+  r32: 'Long, square, one big turbo. It lets go slowly.',
+  e82: 'Short and light. Quick to swap sides.',
+  v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
 };
 
 const MODES = [
@@ -115,6 +129,7 @@ function prefs() {
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
+    help: p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
     part: p.part && typeof p.part === 'object' ? p.part : {},
@@ -243,6 +258,16 @@ export class Drive {
     this.keysHeld = new Set();
     this.filmers = new Map();
     this.friend = 0;
+    /* a room's scores (tellRoom) */
+    this.tonight = { best: -1, last: -1, part: 0 };
+    this.tonightAt = null;
+    this.mates = [];
+    this.tellMs = 0;
+    this.askMs = 0;
+    this.underMs = 0;
+    this.mate = null;
+    this.mateMs = 0;
+    this.toldKit = kitOf(this.prefs.car, this.prefs.livery);
     this.gateUntil = 0;
     this.gateSaid = 0;
     this.sent = {
@@ -320,6 +345,7 @@ export class Drive {
     this.walls = dh.wallsFor ? dh.wallsFor(C) : Walls.of(dh.map.colliders, C);
     room(C, this.walls);
     seatMarks(C, at);
+    this.aid = new Help(C);
     if (this.posts) {
       this.posts.dispose();
     }
@@ -337,8 +363,7 @@ export class Drive {
     if (this.env.wear) {
       this.env.wear(this.posts.group, 0.25, 0);
     }
-    this.best = read(BEST + C.id, null);
-    this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
+    this.recall();
     if (this.hud) {
       this.hud.course(C);
     }
@@ -348,6 +373,25 @@ export class Drive {
     }
     this.them = null;
     this.car(this.prefs.car, this.prefs.livery);
+  }
+
+  /*
+   * WITH THE HELP AND WITHOUT are two lists, a driver's own and the world's:
+   * the other seat has a driver in it in one of them. A run with any help in
+   * it is an Assisted one, and what was kept before there was any is Manual.
+   */
+  list(aided = this.willHelp(), id = this.C.id) {
+    return aided ? `${id}.assist` : id;
+  }
+
+  willHelp() {
+    return this.prefs.help && this.hands.src !== 'wheel';
+  }
+
+  recall(aided = this.willHelp()) {
+    this.best = read(BEST + this.list(aided), null);
+    const b = [this.best, read(BEST + this.list(!aided), null)].map((q) => (q && Number.isFinite(q.beat) ? q.beat : -1));
+    this.wins = Math.max(...b);
   }
 
   /* Onto another road, when what was turned on the set up page asks for one. */
@@ -360,6 +404,83 @@ export class Drive {
 
   friends() {
     return Boolean(this.env.room && this.env.room());
+  }
+
+  /*
+   * WHAT A ROOM IS TOLD of this driver: the car and its paint, so everybody
+   * draws the one that is driven, and the judged runs, the best since coming
+   * in and the last, with which stretch of a circuit they were on. Said on
+   * getting in, on every way onto the road and after a run, and again every
+   * few seconds for whoever comes in later. Changing paints in the garage says
+   * nothing: each one would be a car built on somebody's screen in flight.
+   */
+  tellRoom() {
+    this.tellMs = TELL_MS;
+    if (this.friends() && this.env.tellMarks) {
+      const {
+        best, last, part, aided,
+      } = this.tonight;
+      this.env.tellMarks(best >= 0 ? [best, last, part + (aided ? HELPED : 0)] : [], this.toldKit);
+    }
+  }
+
+  roomFrame(dt) {
+    if (!this.env.mates || !this.friends()) {
+      return;
+    }
+    if (this.underMs > 0) {
+      this.underMs -= dt;
+      if (this.underMs <= 0) {
+        this.hud.text('under', this.hud.under, this.underLine());
+      }
+    }
+    this.tellMs -= dt;
+    if (this.tellMs <= 0) {
+      this.tellRoom();
+    }
+    this.askMs -= dt;
+    if (this.askMs > 0) {
+      return;
+    }
+    this.askMs = 700;
+    const now = this.env.mates(true).map((m) => ({
+      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] % HELPED : -1, aided: m.marks.length === 3 && m.marks[2] >= HELPED, key: m.marks.join(),
+    }));
+    let moved = now.length !== this.mates.length;
+    for (const m of now) {
+      const was = this.mates.find((q) => q.id === m.id);
+      if (!was || was.key !== m.key) {
+        moved = true;
+        if (was && m.last >= 0 && this.hud && (this.state === 'run' || this.state === 'wait')) {
+          this.underMs = 5000;
+          /* a pilot's name is nobody's to translate */
+          this.hud.last.under = null;
+          this.hud.under.textContent = `${m.name}: ${m.last}`;
+        }
+      }
+    }
+    this.mates = now;
+    if (moved && this.tonightAt) {
+      this.roomTable(this.tonightAt);
+    }
+  }
+
+  /* Everybody driving here and what the judges gave them, best first. */
+  roomTable(host) {
+    const {
+      best, last, part, aided,
+    } = this.tonight;
+    const rows = [{
+      name: tr('You'), me: true, best, last, aided,
+    }, ...this.mates.map((m) => (m.part === part ? m : { name: m.name, best: -1, last: -1 }))];
+    rows.sort((a, b) => b.best - a.best || (a.me ? -1 : 1));
+    host.replaceChildren(el('p', 'dr-room-t', tr('In this room')));
+    rows.forEach((r, i) => {
+      const row = el('div', r.me ? 'is-me' : '');
+      row.dataset.i18n = 'off';
+      row.append(el('b', '', r.best >= 0 ? String(i + 1) : ''), el('span', '', r.name), el('i', '', [r.last >= 0 && r.last !== r.best ? trf('Last {0}', r.last) : '', r.best >= 0 && r.aided ? tr('Assisted') : ''].filter(Boolean).join(', ')), el('em', '', r.best >= 0 ? String(r.best) : tr('No run yet')));
+      host.append(row);
+    });
   }
 
   /* The car in the garage, and its paint. */
@@ -378,6 +499,9 @@ export class Drive {
     this.me.car.auto = this.prefs.auto;
     this.me.seat(this.C.startS, 0);
     this.voice('sound', id);
+    if (this.hud) {
+      this.hud.engine(DRIFT_CARS[id].redline);
+    }
   }
 
   /* The sound of the car that is being driven, or of the other one: each car
@@ -427,6 +551,7 @@ export class Drive {
   toGarage() {
     this.take.close();
     this.state = 'garage';
+    this.recall();
     this.spin = this.spin ?? 0.7;
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
@@ -480,12 +605,12 @@ export class Drive {
     const rows = this.rows();
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
-    const best = away ? read(BEST + away.best[this.part(away.id, away.parts.length)], null) : this.best;
+    const best = away ? read(BEST + this.list(undefined, away.best[this.part(away.id, away.parts.length)]), null) : this.best;
     const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${best.total}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
-      line: f.car === 'r32' ? 'Long, square, one big turbo. It lets go slowly.' : 'Short and light. Quick to swap sides.',
+      line: SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -500,7 +625,7 @@ export class Drive {
 
   /* The best on the stretch that is picked, on a circuit that is not up. */
   bestThere(q, what) {
-    const b = read(BEST + q.best[this.part(q.id, q.parts.length)], null);
+    const b = read(BEST + this.list(undefined, q.best[this.part(q.id, q.parts.length)]), null);
     return b && Number.isFinite(b[what]) ? b[what] : null;
   }
 
@@ -508,7 +633,8 @@ export class Drive {
   pauseValues() {
     return {
       'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
-      'ride-mode': this.prefs.auto ? 'Automatic' : 'Manual',
+      'ride-mode': this.prefs.help ? 'Assisted' : 'Manual',
+      'ride-steady': this.prefs.auto ? 'Automatic' : 'Manual',
       'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
     };
   }
@@ -594,6 +720,14 @@ export class Drive {
       });
     }
     rows.push({
+      name: 'Help',
+      value: f.help ? 'Assisted' : 'Manual',
+      small: f.help ? 'Hold the gas and steer into the bend. It holds the slide.' : 'The slide is yours to hold, and to lose.',
+      turn: () => {
+        f.help = !f.help;
+        this.recall();
+      },
+    }, {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
       small: f.auto ? '' : 'Q and E, or the paddles',
@@ -665,7 +799,7 @@ export class Drive {
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
-    const more = 'R restart, V camera, M gears, G ghost.';
+    const more = 'R restart, V camera, M help, L gears, G ghost.';
     if (this.pad()) {
       return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
     }
@@ -692,14 +826,33 @@ export class Drive {
     this.grid();
   }
 
+  /* Under the score: what there is to beat, or what this is. */
+  underLine() {
+    if (this.mode === 'run') {
+      return this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run';
+    }
+    if (this.mode === 'battle') {
+      return this.leading ? 'You lead' : 'You chase';
+    }
+    return this.hasTouch ? 'Free drive' : 'F: watch your film';
+  }
+
   /* Onto the line, for whichever run it is. */
   grid() {
     this.take.close();
+    const kit = kitOf(this.prefs.car, this.prefs.livery);
+    if (kit !== this.toldKit) {
+      this.toldKit = kit;
+      this.tellMs = 0;
+    }
     const { C, me } = this;
     const duel = this.mode === 'battle';
     this.leading = !duel || this.round % 2 === 0;
     me.seat(wrapS(C, C.startS - (duel && !this.leading ? GRID_GAP : 0)), 0);
     me.judge.reset();
+    this.aid.reset();
+    this.aided = false;
+    this.recall();
     if (duel) {
       const t = this.rival();
       t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
@@ -723,6 +876,7 @@ export class Drive {
     if (!this.ghostRun) {
       this.hideGhost();
     }
+    this.warm();
     const H = this.hud;
     if (!H) {
       return;
@@ -738,17 +892,20 @@ export class Drive {
     H.last.on = null;
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
+    H.box.classList.toggle('is-room', this.friends());
     H.score.hidden = false;
-    H.text('under', H.under, this.mode === 'run'
-      ? (this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run')
-      : (duel ? (this.leading ? 'You lead' : 'You chase') : (this.hasTouch ? 'Free drive' : 'F: watch your film')));
+    this.underMs = 0;
+    this.mate = null;
+    this.mateMs = 0;
+    H.text('under', H.under, this.underLine());
     if (duel) {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
     }
     H.tip.textContent = tr(duel
       ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
-      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
+      : (this.prefs.help && this.hands.src !== 'wheel' ? (this.hasTouch ? 'Hold Gas all the way round.\nSteer into each bend and the car slides through it.' : 'Hold the gas all the way round.\nSteer into each bend and the car slides through it.')
+        : this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
     H.tip.hidden = false;
   }
 
@@ -781,14 +938,19 @@ export class Drive {
     const duel = this.mode === 'battle';
     if (!duel) {
       const v = me.judge.verdict(C.laps);
+      this.recall(this.aided);
       const was = this.best && this.best.total ? this.best.total : 0;
       const pb = v.total > was;
-      this.result = { v, was, pb };
+      this.result = { v, was, pb, aided: this.aided };
       if (pb) {
         this.best = { total: v.total, grade: v.grade, points: Math.max(v.points, (this.best && this.best.points) || 0), beat: this.wins };
-        write(BEST + C.id, this.best);
-        this.take.ghost(GHOST + C.id, v.total);
+        write(BEST + this.list(this.aided), this.best);
+        this.take.ghost(GHOST + this.list(this.aided), v.total);
       }
+      const part = this.parts ? this.part() : 0;
+      const T = this.tonight;
+      this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part, aided: this.aided };
+      this.tellRoom();
       this.say(pb && was ? 'New best!' : 'Finish!', `${v.total} points`, 'good', 1600);
     } else {
       this.them.judge.bank();
@@ -839,6 +1001,7 @@ export class Drive {
     const H = this.hud;
     const N = H.panel;
     N.replaceChildren();
+    this.tonightAt = null;
     const first = make('div', 'gs-acts');
     const acts = make('div', 'gs-acts');
     const act = (text, fn, go) => (go ? first : acts).append(press(text, fn, go ? 'gs-go' : ''));
@@ -872,8 +1035,8 @@ export class Drive {
       return F;
     };
     if (this.mode !== 'battle') {
-      const { v, was, pb } = this.result;
-      tag(`${this.C.name}, judged run`);
+      const { v, was, pb, aided } = this.result;
+      tag(`${this.C.name}, ${aided ? 'Assisted' : 'Manual'}`);
       const top = make('h2', 'gs-title is-big', String(v.total));
       top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
       if (pb) {
@@ -887,10 +1050,16 @@ export class Drive {
       const list = el('div', 'dr-board');
       left.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
-        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
+        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
       ]));
       line(this.advice(v));
-      right.append(three, list);
+      right.append(three);
+      if (this.friends()) {
+        this.tonightAt = el('div', 'dr-room');
+        this.roomTable(this.tonightAt);
+        right.append(this.tonightAt);
+      }
+      right.append(list);
       act('Drive again', () => this.restart(), true);
     } else {
       const [a, b] = this.score;
@@ -901,9 +1070,10 @@ export class Drive {
       const tie = last && Math.abs(mine - theirs) <= AGAIN;
       const won = last && !tie && mine > theirs;
       if (won && this.prefs.skill > this.wins) {
+        this.recall(this.aided);
         this.wins = this.prefs.skill;
         this.best = { ...(this.best || {}), beat: this.wins };
-        write(BEST + this.C.id, this.best);
+        write(BEST + this.list(this.aided), this.best);
       }
       tag(`${this.C.name}, against ${name}`);
       left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
@@ -960,13 +1130,16 @@ export class Drive {
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
-        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
       });
     }
   }
 
   /* One thing to do next time: whatever cost the most. */
   advice(v) {
+    if (this.prefs.help && v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle') {
+      return 'That was a drift. Set Help to Manual when you want more angle, and the points that come with it.';
+    }
     const miss = [
       [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
       [(30 - v.angle) * 1.15, 'More angle: throw it in harder, and hold it with the gas and not with the wheel.'],
@@ -1334,6 +1507,9 @@ export class Drive {
       case 'KeyM':
         this.toggleMode();
         return true;
+      case 'KeyL':
+        this.toggleSteady();
+        return true;
       case 'KeyF':
         /* what a free drive has been, up to now */
         if (this.mode === 'free' && this.state === 'run' && this.take.ready) {
@@ -1357,6 +1533,22 @@ export class Drive {
   }
 
   toggleMode() {
+    this.prefs.help = !this.prefs.help;
+    this.aid.reset();
+    write(PREFS, this.prefs);
+    /* not off the line yet: the other list's best, and its ghost */
+    if (this.state === 'garage' || this.state === 'wait') {
+      this.recall();
+      if (this.ghostRun) {
+        this.hideGhost();
+      }
+      this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
+    }
+    this.say(this.prefs.help ? 'Assisted' : 'Manual', this.prefs.help ? 'It holds the slide' : 'The slide is yours', 'good', 1000);
+  }
+
+  /* The pause's second row that only changes a setting is the gearbox here. */
+  toggleSteady() {
     this.prefs.auto = !this.prefs.auto;
     this.me.car.auto = this.prefs.auto;
     write(PREFS, this.prefs);
@@ -1372,8 +1564,6 @@ export class Drive {
     }
     this.say(this.prefs.ghost ? 'Ghost on from the next run' : 'Ghost off', '', 'good', 900);
   }
-
-  toggleSteady() {}
 
   toggleCam() {
     const live = this.live();
@@ -1522,6 +1712,7 @@ export class Drive {
 
   frame(dtMs, ch, paused) {
     const dt = Math.min(100, dtMs);
+    this.roomFrame(dt);
     if (this.hud && this.hud.last.paused !== paused) {
       this.hud.last.paused = paused;
       this.hud.box.classList.toggle('is-paused', paused);
@@ -1645,9 +1836,27 @@ export class Drive {
         I.brake = Math.max(I.brake, 0.35);
       }
     }
+    /* Assisted: what the hands ask for, and what the car is given for it. A
+     * real wheel is never helped (./help.js). */
+    const helped = this.prefs.help && this.state === 'run' && I.rim === null;
+    if (helped) {
+      this.aided = true;
+      const A = this.ask || (this.ask = { throttle: 0, brake: 0, steer: 0, hand: 0 });
+      A.throttle = I.throttle;
+      A.brake = I.brake;
+      A.steer = I.steer;
+      A.hand = I.hand;
+    }
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
+      if (helped && this.n % 2 === 0) {
+        const o = this.aid.step(CAR_STEP * 2, me.car, this.ask);
+        I.throttle = o.throttle;
+        I.brake = o.brake;
+        I.steer = o.steer;
+        I.hand = o.hand;
+      }
       me.car.step(CAR_STEP, I);
       I.shift = 0;
       if (duel) {
@@ -1732,6 +1941,39 @@ export class Drive {
     return this.walls.ray(car.x - car.hx * hl * 0.92 + rx * hw, car.z - car.hz * hl * 0.92 + rz * hw, rx, rz, 3);
   }
 
+  /*
+   * IN A ROOM, a friend's car just ahead is one to be chased: sitting on
+   * their door pays into the slide the way it does behind a bot. It is never
+   * in the hundred, which is for the road and the same with nobody about.
+   */
+  mateAhead() {
+    const { car } = this.me;
+    let best = null;
+    let near = 13;
+    for (const g of this.dh.guests.list) {
+      if (!g.on) {
+        continue;
+      }
+      const dx = g.x - car.x;
+      const dz = g.z - car.z;
+      const d = Math.sqrt(dx * dx + dz * dz);
+      const v = Math.sqrt(g.vx * g.vx + g.vz * g.vz);
+      /* ahead is the way this car is going, not the way it points */
+      if (d < near && v > 4 && dx * car.vx + dz * car.vz > 0.3 * d * car.speed) {
+        near = d;
+        best = g;
+      }
+    }
+    this.mate = best;
+    if (!best) {
+      return null;
+    }
+    this.lead = this.lead || {};
+    this.lead.slip = Math.atan2(-best.vx * best.hz + best.vz * best.hx, best.vx * best.hx + best.vz * best.hz);
+    this.lead.gap = Math.max(0, near - 3.1);
+    return this.lead;
+  }
+
   look(dt, duel) {
     const { me, them } = this;
     me.place();
@@ -1748,6 +1990,8 @@ export class Drive {
         lead.slip = them.car.slip;
         lead.gap = this.apart;
       }
+    } else {
+      lead = this.mateAhead();
     }
     if (this.posts.touch(me.car) && this.sound) {
       this.sound.event('post');
@@ -1912,8 +2156,7 @@ export class Drive {
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
       e.popT = 0.06 + 0.1 * Math.random();
-      const z = body.id === 'e82' ? -0.37 : 0.5;
-      const x = body.tail - 0.14;
+      const [x, z] = body.pipe;
       this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
@@ -1980,10 +2223,7 @@ export class Drive {
       }
       return;
     }
-    if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me);
-      this.cams.cabin = this.cabin;
-    }
+    this.seated();
     this.cabin.show(true);
     this.cabin.bare(this.prefs.bare);
     this.cams.wide = this.prefs.wide;
@@ -1998,7 +2238,35 @@ export class Drive {
     this.cabin.set(p, dt, K);
   }
 
+  seated() {
+    if (!this.cabin) {
+      this.cabin = new Cabin(this.drawn.me);
+      this.cabin.show(false);
+      this.cams.cabin = this.cabin;
+    }
+  }
+
+  /*
+   * Before a run: the seat, the smoke and the cars, made and sent to the card
+   * while the car stands on the line. Left to the first slide or the first
+   * look from the seat, each is a late frame in the middle of it. Once for a
+   * car, its paint and who else is on the road.
+   */
+  warm() {
+    const key = `${this.me.id} ${this.prefs.livery} ${this.mode === 'battle'} ${this.ghostRun !== null}`;
+    if (this.warmed === key || !this.env.warm) {
+      return;
+    }
+    this.warmed = key;
+    this.seated();
+    if (this.ghostRun) {
+      this.race();
+    }
+    this.env.warm();
+  }
+
   unseat() {
+    this.warmed = null;
     if (this.cabin) {
       this.cabin.dispose();
       this.cabin = null;
@@ -2095,6 +2363,19 @@ export class Drive {
       const near = lead.judge.near || 0;
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : `${Math.round(this.apart)} m ${this.leading ? 'behind you' : 'ahead'}`);
+    } else if (this.mate && this.state === 'run') {
+      const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
+      this.mateMs = 1200;
+      H.vs.hidden = false;
+      if (H.last.vsName !== this.mate.name) {
+        H.last.vsName = this.mate.name;
+        H.vsName.textContent = this.mate.name;
+      }
+      H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
+      H.text('vsLine', H.vsLine, `${Math.round(this.lead.gap)} m ahead`);
+    } else if (this.mateMs > 0) {
+      this.mateMs -= ms;
+      H.vs.hidden = this.mateMs <= 0;
     }
     for (const g of this.dh.guests.list) {
       if (g.on) {
@@ -2102,7 +2383,7 @@ export class Drive {
       }
     }
     H.put(L);
-    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1) {
+    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
       H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${this.best.total}` : ''}`);
     }
@@ -2113,7 +2394,7 @@ export class Drive {
   /* ---------------------------------------------------------------- */
 
   readGhost() {
-    const g = read(GHOST + this.C.id, null);
+    const g = read(GHOST + this.list(), null);
     return g && Array.isArray(g.at) && g.at.length > 70 && g.at.length % 7 === 0 && g.at.every(Number.isFinite) ? g : null;
   }
 
@@ -2129,7 +2410,14 @@ export class Drive {
       this.hideGhost();
       return;
     }
+    const kind = `${g.car} ${g.livery}`;
+    if (this.drawn.ghost && this.ghostKind !== kind) {
+      /* the best run is another car's since */
+      this.drawn.ghost.dispose();
+      this.drawn.ghost = null;
+    }
     if (!this.drawn.ghost) {
+      this.ghostKind = kind;
       const c = new DrawnCar(g.car && DRIFT_BODIES[g.car] ? g.car : this.prefs.car, g.livery || 0, { size: 512, light: { ...this.dh.light, cheap: true }, shadow: false });
       c.material.transparent = true;
       c.material.opacity = 0.34;

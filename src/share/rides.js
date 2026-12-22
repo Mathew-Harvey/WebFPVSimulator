@@ -85,8 +85,9 @@ async function ask(url, init) {
   if (body && body.code === 'WORDS') {
     throw new Error('That name is not allowed. Pick another.');
   }
-  /* a refusal is written for whoever posted; anything else is not */
-  throw new Error(res && res.status >= 400 && res.status < 500 && body && body.error ? body.error : AWAY);
+  /* A refusal is written for whoever posted; anything else is not. A 404 is a
+   * board from before it kept these, which is one that is not answering. */
+  throw new Error(res && res.status >= 400 && res.status < 500 && res.status !== 404 && body && body.error ? body.error : AWAY);
 }
 
 export async function fetchRides({ course, mode, flag = '', name = '' }, origin = boardOrigin()) {

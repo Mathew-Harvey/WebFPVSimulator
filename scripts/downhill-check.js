@@ -33,7 +33,8 @@ import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt } from '../src/maps/downhill/course.js';
-import { ridersOf } from '../src/maps/downhill/riders.js';
+import { PACKS, ridersOf } from '../src/maps/downhill/riders.js';
+import { Film } from '../src/game/film.js';
 import { buildCourse } from '../src/maps/downhill/build.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,7 +82,7 @@ function inside(p, x, y, z) {
 for (const id of ['dhsteps', 'dhridge']) {
   console.log(id);
   const c = courseOf(id);
-  check('the course walks out', c.length > 380 && c.length < 600 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
+  check('the course walks out', c.length > 600 && c.length < 800 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
   check('it falls all the way', c.surf(0) - c.surf(c.length - 0.1) > 40, `${(c.surf(0) - c.surf(c.length - 0.1)).toFixed(1)} m`);
   const gaps = c.flights.filter((f) => f.kind === 'gap');
   check('it has gaps, and the riders are in the air over each', gaps.length >= 2 && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + 1), `${gaps.length}`);
@@ -104,7 +105,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   let maxOff = 0;
   let prev = -1;
   let wrapped = false;
-  for (let t = 0; t <= 150000; t += 250) {
+  for (let t = 0; t <= 240000; t += 250) {
     pw.setVehicleClock(sim, t);
     pw.readVehicles(sim, poses);
     R.rideOf(0, poses[0], ride);
@@ -122,6 +123,72 @@ for (const id of ['dhsteps', 'dhridge']) {
   }
   check('rider one gets down to the finish', finished);
   check('the rider stays on the course', maxOff < 0.5, `${maxOff.toFixed(2)} m outside at worst`);
+
+  /* THE PAIRS: near enough to film as one and never one in the other, the
+   * whole way down; and a quad that sits behind one for a minute gets both in
+   * the picture, and the money shots that need two. */
+  const near = PACKS.filter((p) => p.length > 1).map(([i, j]) => {
+    let lo = Infinity;
+    let hi = 0;
+    for (let t = 0; t <= 240000; t += 100) {
+      pw.setVehicleClock(sim, t);
+      pw.readVehicles(sim, poses);
+      const s0 = R.rideOf(i, poses[i], {}).s;
+      const s1 = R.rideOf(j, poses[j], {}).s;
+      if (s0 > 5 && s1 > 5 && s0 < c.finishS && s1 < c.finishS) {
+        const d = Math.hypot(poses[i].x - poses[j].x, poses[i].y - poses[j].y, poses[i].z - poses[j].z);
+        lo = Math.min(lo, d);
+        hi = Math.max(hi, d);
+      }
+    }
+    return [lo, hi];
+  });
+  check('two ride together all the way down', near.length === 2 && near.every(([lo, hi]) => lo > 3 && hi < 20), near.map(([lo, hi]) => `${lo.toFixed(1)} to ${hi.toFixed(1)} m`).join(', '));
+  const filmOf = (slot) => {
+    const film = new Film();
+    film.setCars(R.riders.map((r) => ({ slot: r.slot, group: r.pack, height: 1.7, label: r.name })));
+    film.setGroups(PACKS.map((p) => ({ name: 'Riders', size: p.length })));
+    film.setZones(c.zones.map((z) => {
+      const q = pointAt(c, (z.s0 + z.s1) / 2, {});
+      return { name: z.name, x: q.x, z: q.z, r: Math.max(6, (z.s1 - z.s0) / 2 + 2) };
+    }));
+    film.setLens(Math.tan(0.6), 16 / 9);
+    /* from the moment they leave the gate */
+    let t0 = 0;
+    for (let t = 100; t <= 240000 && !t0; t += 100) {
+      pw.setVehicleClock(sim, t);
+      pw.readVehicles(sim, poses);
+      const s = R.rideOf(slot, poses[slot], {}).s;
+      t0 = s > 5 && s < 12 ? t : 0;
+    }
+    const cam = { p: 0, q: 0, r: 0 };
+    let u = null;
+    for (let t = t0; t <= t0 + 45000; t += 20) {
+      pw.setVehicleClock(sim, t);
+      pw.readVehicles(sim, poses);
+      const p = poses[slot];
+      u = u ? { x: u.x + (p.hx - u.x) * 0.06, z: u.z + (p.hz - u.z) * 0.06 } : { x: p.hx, z: p.hz };
+      const m = Math.hypot(u.x, u.z);
+      cam.x = p.x - (u.x / m) * 5;
+      cam.z = p.z - (u.z / m) * 5;
+      cam.y = p.y + 2.2;
+      cam.fx = u.x / m;
+      cam.fy = 0;
+      cam.fz = u.z / m;
+      cam.rx = -cam.fz;
+      cam.ry = 0;
+      cam.rz = cam.fx;
+      cam.ux = 0;
+      cam.uy = 1;
+      cam.uz = 0;
+      film.step(t, cam, poses, false);
+    }
+    return { score: Math.round(film.score), tandemS: film.tandemMs / 1000, money: film.money };
+  };
+  const two = filmOf(PACKS[0][1]);
+  const one = filmOf(PACKS[2][0]);
+  check('and filmed from behind they are a pair in the picture', two.tandemS > 20 && one.tandemS === 0 && two.score > one.score * 1.25, `${two.tandemS} s of 45, ${two.score} to ${one.score} for one alone`);
+  check('with money shots over the features', two.money >= 3 && one.money === 0, `${two.money}`);
 
   /* the place */
   const a = buildCourse(id);

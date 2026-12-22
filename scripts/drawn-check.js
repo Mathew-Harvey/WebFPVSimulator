@@ -14,6 +14,10 @@
  *     frame, as the pilot turns. This is the one that matters most, so it is
  *     looked at from a dozen poses, on its side and straight down too, with
  *     and without the extension that draws many runs in one call;
+ *   - something put aside at load as never drawing (setAside in the same
+ *     file) that is shown later after all, or never given back and so never
+ *     freed when the map goes; or the train, which is not placed while it
+ *     cannot be seen, drawn where it last was when it can;
  *   - the sky, now drawn last, showing through or over anything;
  *   - a shader compiled while the pilot flies, or a graphics error;
  *   - a graphics context lost and given back, and the tiles gone with it;
@@ -124,24 +128,44 @@ async function world(map, graphics, multi = true) {
       let wrong = 0; for (const o of d) { const n = o.geometry.attributes.drawn; if (n.count !== o.geometry.attributes.position.count || n.itemSize !== 4 || !(n.array instanceof Int16Array)) { wrong += 1; } }
       return { drawn: d.length, wrong, keyed: d.filter((o) => key(o).includes('|drawn')).length, moving: d.filter(moves).length,
         leaves: M.filter((o) => key(o).includes('|leaves')).length, leafed: M.filter((o) => key(o).includes('|leaves') && o.geometry.attributes.drawn).length,
-        craft: d.filter((o) => { for (let p = o; p; p = p.parent) { if (/quad|craft|cars|traffic/i.test(p.name)) { return true; } } return false; }).length, stats: __map().drawn };`);
+        craft: d.filter((o) => { for (let p = o; p; p = p.parent) { if (/craft|^car/i.test(p.name)) { return true; } } return false; }).length, stats: __map().drawn };`);
     check('walls, roofs and roads are drawn on, by the program that does it', a.drawn > 10 && a.keyed === a.drawn - a.leafed && a.wrong === 0, a);
     check('nothing that moves is', a.moving === 0 && a.craft === 0, { moving: a.moving, craft: a.craft });
     /* A few share their shape with something that has the mark. */
     check('the trees have their leaves, and no mark of their own to pay for', a.leaves > 0 && a.leafed < 6, { leaves: a.leaves, shared: a.leafed });
 
+    /* The traffic is taken out of the picture: a car passing between two of
+     * them is a bigger change than the hole being looked for. */
+    await ev(`const cars = __mapScene().getObjectByName('cars'); if (cars) { Object.defineProperty(cars, 'visible', { get: () => false, set() {} }); } await frames(2); return 1;`);
     const seen = await ev(`const R = runs(); const poses = ${JSON.stringify(POSES[map])}; const out = []; const O = Object.getPrototypeOf(Object.getPrototypeOf(R[0]));
       const gl = document.getElementById('view').getContext('webgl2'); const links = window.__links; let glError = 0;
       const own = R.map((o) => [o, o.onBeforeRender, o.onAfterRender]);
       const less = (on) => own.forEach(([o, b, c]) => { o.onBeforeRender = on ? b : O.onBeforeRender; o.onAfterRender = on ? c : O.onAfterRender; o.geometry.drawRange.start = 0; o.geometry.drawRange.count = Infinity; });
-      for (const p of poses) { __setCam(...p); await frames(3); const x = await fine(); const nx = __renderStats().triangles; glError = glError || gl.getError();
-        less(false); await frames(3); const y = await fine(); const ny = __renderStats().triangles; await frames(2); const z = await fine(); less(true);
-        out.push({ off: off(x, y), still: off(y, z), of: +(nx / ny).toFixed(2) }); }
+      /* A petal falls and a cloud drifts between two pictures. A hole does
+       * not: it is there each time, so the least of a few goes is the one. */
+      for (const p of poses) { __setCam(...p); let best = null;
+        for (let k = 0; k < 4 && !(best && best.off <= best.still + 0.002); k += 1) {
+          await frames(3); const x = await fine(); const nx = __renderStats().triangles; glError = glError || gl.getError();
+          less(false); await frames(2); const y = await fine(); const ny = __renderStats().triangles; await frames(2); const z = await fine(); less(true);
+          const s = { off: off(x, y), still: off(y, z), of: +(nx / ny).toFixed(2) }; best = best && best.off <= s.off ? best : s; }
+        out.push(best); }
       return { n: R.length, out, links: window.__links - links, glError };`);
-    check('what is left out is never in the picture', seen.out.every((s) => s.off <= s.still + 0.012), seen.out.map((s) => [s.off, s.still]));
+    check('what is left out is never in the picture', seen.out.every((s) => s.off <= s.still + 0.004), seen.out.map((s) => [s.off, s.still]));
     const share = seen.out.reduce((n, s) => n + s.of, 0) / seen.out.length;
     check(map === 'city' ? 'and it is a good part of the town' : 'and it is some of it', seen.n > 0 && share < (map === 'city' ? 0.85 : 1), { meshes: seen.n, drawn: +share.toFixed(2) });
     check('nothing is compiled as the pilot looks about, and the card has no complaint', seen.links === 0 && seen.glError === 0, { links: seen.links, error: seen.glError });
+
+    if (map === 'city') {
+      const aside = await ev(`return __map().aside;`);
+      check('what never draws is out of every frame\'s walk, and none of it was wanted after all', aside.nodes > 1500 && aside.changed === 0, aside);
+      /* The train is not placed while it is out of sight. */
+      const train = await ev(`const t = __cityWorld().train.group; const seen = { shown: 0, hidden: 0, late: 0 };
+        for (let s = 0; s < 240 && !(seen.shown > 3 && seen.hidden > 3); s += 1) { __lapTo(20000 + s * 500); await frames(2);
+          if (!t.visible) { seen.hidden += 1; continue; } seen.shown += 1; const m = []; t.traverse((o) => { if (o.isMesh) { m.push(o); } });
+          const was = m.map((o) => o.matrixWorld.elements[12]); t.updateMatrixWorld(true); if (m.some((o, i) => Math.abs(o.matrixWorld.elements[12] - was[i]) > 2)) { seen.late += 1; } }
+        return seen;`);
+      check('the train is where it should be the moment it is seen', train.shown > 3 && train.hidden > 3 && train.late === 0, train);
+    }
 
     const sky = await ev(`const poses = ${JSON.stringify(POSES[map].slice(0, 6))}; const S = __mapScene(); const late = []; S.traverse((o) => { if (o.renderOrder >= 39 && o.isMesh) { late.push(o); } });
       const at = late.map((o) => o.renderOrder); const out = [];
@@ -185,6 +209,15 @@ async function paint() {
     check('and the town the town', none(city), city);
     const back = await go('city', 'medium', true);
     check('switched on again, there it is', back.drawn > 10 && back.keyed > back.drawn && back.runs > 0, back);
+    /* The town comes and goes, and leaves as much behind it as it does off:
+     * its shapes and pictures freed, those put aside with the rest. It holds
+     * some 450 and 50; what the yard holds after goes up and down by forty
+     * with what has been in view, on or off. */
+    const held = async (on) => { await go('built', 'medium', on); return ev(`await frames(3); return __gpuMemory();`); };
+    const with1 = await held(true);
+    await go('city', 'medium', true);
+    const with2 = await held(true);
+    check('and when the town goes, all of it goes', with2.geometries < with1.geometries + 100 && with2.textures < with1.textures + 25, [with1, with2]);
     const other = await go('ekimae', 'medium', true);
     check('and a map with no new look has none of it', none(other), other);
     check('no page error', errors().length === 0, errors().slice(0, 2));

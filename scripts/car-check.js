@@ -45,6 +45,7 @@ import {
 } from '../src/game/drift/course.js';
 import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
 import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
+import { Help } from '../src/game/drift/help.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
@@ -53,6 +54,8 @@ import { tyreGround } from '../src/maps/gtring/ground.js';
 
 /* `--circuits` is the classic circuits and nothing else. */
 const ALL = !process.argv.includes('--circuits');
+/* `--novice` is somebody new on every road, with the help and without it. */
+const NOVICE = process.argv.includes('--novice');
 
 let failed = 0;
 let passed = 0;
@@ -186,6 +189,58 @@ function world(C, off) {
   };
 }
 
+/*
+ * SOMEBODY NEW, on four keys. The gas is never let up. They look up the road,
+ * see where the car's nose is against where it goes, and hold a key that way
+ * until it looks right, a fifth of a second late with everything, 'slow' a
+ * third. 'gas' only holds the gas, and 'tap' holds it and presses right for
+ * 0.7 s in every three, whatever the road does. None of it knows how to catch a slide, which is the point.
+ */
+class Novice {
+  constructor(C, help, kind = 'keys') {
+    this.C = C;
+    this.kind = kind;
+    this.help = help ? new Help(C) : null;
+    this.input = hands();
+    this.on = { i: -1, s: 0, d: 0 };
+    this.p = {};
+    this.st = 0;
+    this.t = 0;
+    this.asked = [];
+    this.lost = false;
+    this.stuck = 0;
+  }
+
+  drive(dt, car) {
+    const { C, on, p, input: I } = this;
+    this.t += dt;
+    find(C, car.x, car.z, on);
+    const see = 9 + car.speed * 0.75;
+    at(C, C.closed ? on.s + see : Math.min(C.length - 1, on.s + see), 0, p);
+    const dx = p.x - car.x;
+    const dz = p.z - car.z;
+    const err = Math.atan2(-dx * car.hz + dz * car.hx, dx * car.hx + dz * car.hz);
+    let key = 0;
+    if (this.kind === 'tap') {
+      key = this.t % 3 > 2.3 ? 1 : 0;
+    } else if (this.kind !== 'gas') {
+      this.asked.push(err > 0.13 ? 1 : (err < -0.13 ? -1 : 0));
+      key = this.asked.length > (this.kind === 'slow' ? 0.34 : 0.2) / dt ? this.asked.shift() : 0;
+    }
+    const ask = {
+      throttle: 1, brake: 0, steer: 0, hand: 0,
+    };
+    const to = eased(car, key);
+    const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
+    this.st += clamp(to - this.st, -rate * dt, rate * dt);
+    ask.steer = this.st;
+    Object.assign(I, this.help ? this.help.step(dt, car, ask) : ask);
+    this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
+    this.lost = this.stuck > 1.6 || car.hx * p.hx + car.hz * p.hz < -0.2 && car.speed < 4;
+    return I;
+  }
+}
+
 function seat(car, p) {
   if (car.world.ground.forget) {
     car.world.ground.forget();
@@ -195,12 +250,12 @@ function seat(car, p) {
 
 /* One car and its bot round a road, or two of them, one behind the other. */
 function drive(C, W, off, cars, seconds = 130) {
-  const list = cars.map(({ id, skill }, k) => {
+  const list = cars.map(({ id, skill, novice }, k) => {
     const car = new CarModel(DRIFT_CARS[id], world(C, off));
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -273,6 +328,22 @@ function drive(C, W, off, cars, seconds = 130) {
   return { ...sum, list };
 }
 
+function novices(C, W, off) {
+  for (const id of CARS) {
+    const say = (R) => `${R.t.toFixed(0)} s, ${R.list[0].v.total} points (${R.list[0].v.line} ${R.list[0].v.angle} ${R.list[0].v.style}), spins ${R.list[0].judge.spins}, hard knocks ${R.list[0].hard}, put back ${R.list[0].lost}, widest ${R.list[0].wide.toFixed(1)} m`;
+    const go = (help, kind) => drive(C, W, off, [{ id, skill: 0, novice: { help, kind } }]);
+    if (NOVICE) {
+      console.log(`        ${id} on their own: ${say(go(false, 'keys'))}`);
+      for (const kind of ['gas', 'tap', 'slow']) {
+        console.log(`        ${id} ${kind}: ${say(go(true, kind))}`);
+      }
+    }
+    const R = go(true, 'keys');
+    const e = R.list[0];
+    check(`somebody new in ${id}, helped, drifts it to the line`, e.went >= C.runLength && e.judge.spins === 0 && e.hard <= 1 && e.lost <= 1 && e.v.total >= 20, say(R));
+  }
+}
+
 const angles = [0, 0, 0];
 let runs = 0;
 for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
@@ -296,6 +367,10 @@ for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
   }
   check('nothing solid stands in the road', tight > C.half - 1.4, `the nearest wall is ${tight.toFixed(1)} m from the middle, the road ${C.half.toFixed(1)} m wide each side`);
   check('its marks are on the road', C.marks.length > 0 && C.marks.every((m) => Math.abs(m.d) < C.half + 0.6));
+  novices(C, W, grass || PAVED);
+  if (NOVICE) {
+    continue;
+  }
   for (let skill = 0; skill < 3; skill += 1) {
     for (const id of CARS) {
       const R = drive(C, W, grass || PAVED, [{ id, skill }]);
@@ -328,6 +403,10 @@ for (const [id, list] of Object.entries(STRETCHES)) {
     room(C, W);
     seatMarks(C, at);
     check('it is a run', C.corners.length >= 1 && C.marks.length >= 1 && C.runLength > 200, `${C.length.toFixed(0)} m, bends ${C.corners.map((c) => `${c.apex.toFixed(0)}:${c.radius.toFixed(0)} m`).join(' ')}, ${C.marks.length} marks`);
+    novices(C, W, 'circuit');
+    if (NOVICE) {
+      continue;
+    }
     for (let skill = 0; skill < 3; skill += 1) {
       for (const car of CARS) {
         const R = drive(C, W, 'circuit', [{ id: car, skill }]);
@@ -343,7 +422,7 @@ for (const [id, list] of Object.entries(STRETCHES)) {
   check(`the whole lap of ${S.name}`, L.closed && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
 }
 
-if (ALL) {
+if (ALL && !NOVICE) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 }
 
@@ -412,11 +491,11 @@ console.log('the judging');
     car.slip = -slip;
     find(C, car.x, car.z, on);
   };
-  const run = (slip, from = 0) => {
+  const run = (slip, from = 0, lead = null) => {
     J.reset();
     for (let s = from; s < C.length; s += 0.3) {
       put(typeof slip === 'function' ? slip(s) : slip, 18, C.startS + s);
-      J.step(1 / 60, car, on, hit, 9, null);
+      J.step(1 / 60, car, on, hit, 9, lead);
     }
     J.bank();
     return J.verdict(1);
@@ -426,6 +505,12 @@ console.log('the judging');
   const deep = run(0.75);
   check('straight down the middle is worth next to nothing', straight.points === 0 && straight.angle === 0 && straight.total < 20, `${straight.total}`);
   check('more angle is worth more', deep.points > small.points * 1.4 && deep.angle > small.angle, `${small.points} and ${deep.points}`);
+  /* behind a friend's car in a room: on their door pays into the slide, and
+   * the hundred, which is the road's, is what it would be with nobody there */
+  const tandem = run(0.75, 0, { slip: -0.75, gap: 2 });
+  const apart = run(0.75, 0, { slip: -0.75, gap: 12 });
+  check('on a friend\'s door is worth more points and the same score', tandem.points > deep.points * 1.15 && tandem.total === deep.total && tandem.door > 5, `${deep.points} and ${tandem.points}, ${tandem.total}`);
+  check('and twelve metres behind them is not on it', apart.points === deep.points && apart.door === 0);
   J.reset();
   for (let s = 0; s < 60; s += 0.3) {
     put(0.7, 18, C.startS + s);

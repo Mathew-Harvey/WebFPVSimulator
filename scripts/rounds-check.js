@@ -14,7 +14,7 @@
  * played: a shader linked or a texture sent up in the middle of a run is a
  * frame that comes late, which no average shows.
  *
- *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--games=surf,gtring]
+ *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--newart=1] [--games=surf,gtring]
  *
  * Minutes on a software rasteriser.
  *
@@ -42,6 +42,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).split('=')[1];
 const gfx = arg('gfx', 'low');
 const rounds = Number(arg('rounds', '2'));
+const newArt = arg('newart', '0') === '1';
 const games = arg('games', 'dhridge,surf,drift,gtring').split(',');
 
 /* From the card, and what drives it: the game's own bot, or a held pedal. */
@@ -50,7 +51,7 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.rideAsk = true; u.playMapGame('drift', false)",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
@@ -74,12 +75,16 @@ const page = await openPage({
   width: 480,
   height: 270,
   url: '/index.html',
-  seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true }));
+  seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true, newArt: ${newArt} }));
+    /* What a game links ahead of itself, on the grid before its clock
+     * (src/render/warm.js), is asked for where nobody can feel it and is not
+     * counted. The rest is a late frame. */
     window.__made = [];
+    Error.stackTraceLimit = 80;
     for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D']) {
       const real = WebGL2RenderingContext.prototype[k];
       WebGL2RenderingContext.prototype[k] = function (...a) {
-        window.__made.push(k);
+        window.__made.push(k === 'linkProgram' && new Error().stack.includes('/render/warm.js') ? 'warmed' : k);
         return real.apply(this, a);
       };
     }`],
@@ -109,7 +114,7 @@ try {
   const held = [];
   for (let n = 1; n <= rounds; n += 1) {
     for (const game of games) {
-      console.log(`round ${n}, ${game}, on ${gfx}`);
+      console.log(`round ${n}, ${game}, on ${gfx}${newArt ? ' with the new art style' : ''}`);
       await ev("u.act('gate-games'); return 1;");
       await until("return u.gatePageNow() === 'games';", 10000);
       await ev(`${CARDS[game]}; return 1;`);
@@ -118,20 +123,24 @@ try {
       if (!up) {
         break;
       }
-      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      /* counted from the press itself: a bike's handlebars were made on the
+       * first frame it was ridden, before the page behind had even gone */
+      await ev("window.__made.length = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
       await until("return !document.querySelector('.gs.is-setup');", 20000);
+      /* from the first moment of it: the smoke and the skid marks of a drift
+       * were made in the first seconds, which this used to look away from */
       await ev(`${HANDS[game]} r.held = false; return 1;`);
       await sleep(3000);
       /* the game six steps to a drawn frame, so a good part of the run is
        * looked at before the check is old */
-      const at = await ev(`window.__made.length = 0; const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
+      const at = await ev(`const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
       await sleep(12000);
-      const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, sent: window.__made.length };');
-      check('no shader is made while it is played', seen.links === 0, `${seen.links} linked, ${seen.sent} in all, ${at} to ${seen.state}`);
+      const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, warm: window.__made.filter((k) => k === \'warmed\').length, sent: window.__made.length };');
+      check('no shader is made while it is played', seen.links === 0, `${seen.links} linked late, ${seen.warm} ahead, ${seen.sent} in all, ${at} to ${seen.state}`);
       await ev("u.act('pause'); u.show('paused'); return 1;");
       await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
       const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
-      check('and the last row on the pause is the front page again', await until("return u.onGate() && !window.__ride();", 60000));
+      check('and the last row on the pause is the page it was picked on', await until("return u.onGate() && !window.__ride() && (!u.roomsOn || u.gatePageNow() === 'games');", 60000));
       const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
       check('with nothing of the game left on it', left === '', left);
       const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));

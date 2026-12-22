@@ -81,14 +81,23 @@ const CSS = `
 }
 `;
 
-/* What has been done on a road, from the browser's own store. */
+/* What has been done on a road, from the browser's own store: with the help
+ * and without it are kept apart (src/game/drift/drive.js), and a card has room
+ * for the better of the two. */
 export function driveBest(map) {
-  try {
-    const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${map}`) || 'null');
-    return v && typeof v === 'object' ? v : null;
-  } catch (e) {
-    return null;
+  let best = null;
+  for (const list of [map, `${map}.assist`]) {
+    try {
+      const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${list}`) || 'null');
+      if (v && typeof v === 'object') {
+        const beat = Math.max(...[v.beat, best && best.beat, -1].filter(Number.isFinite));
+        best = { ...(best && !((v.total || 0) > (best.total || 0)) ? best : v), beat };
+      }
+    } catch (e) {
+      /* no storage, or not a best: nothing to show */
+    }
   }
+  return best;
 }
 
 /* The best of everything done on the circuits, a stretch at a time. */
@@ -97,7 +106,7 @@ function ringBest() {
   try {
     const st = globalThis.localStorage;
     for (let i = 0; i < st.length; i += 1) {
-      const m = /^webfpv\.drive\.best\.v1\.((\w+):\w+)/.exec(st.key(i));
+      const m = /^webfpv\.drive\.best\.v1\.((\w+):\w+)(\.assist)?$/.exec(st.key(i));
       const b = m && onRing(m[2]) ? driveBest(m[1]) : null;
       if (b) {
         all.beat = Math.max(all.beat, Number.isFinite(b.beat) ? b.beat : -1);

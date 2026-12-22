@@ -5424,8 +5424,8 @@ const GROUND = {
     again: 'The run again from the line. R does the same.',
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
-    mode: ['Gears', 'Who changes them. Q and E, or the shoulder buttons, in Manual. M does the same.'],
-    more: [],
+    mode: ['Help', 'Assisted holds the slide for you. Manual is you and the car. M does the same.'],
+    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.']],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
     stop: 'Out of the car and back on your quad. B does the same.',
@@ -15758,6 +15758,10 @@ export class Ui {
     this.rideAsk = to.how !== 'film';
     /* a circuit has two kinds of car on it, and gives the race's unless told */
     this.rideWheels = to.wheels;
+    /* the way back is this panel: the other games' doors say so by act(),
+     * and this one goes past it, so Back to Mini games was the cover */
+    this.gameReturn = true;
+    this.gameLast = 'mg-drive';
     this.playMapGame(to.map, to.how === 'friends');
   }
 

@@ -58,7 +58,7 @@ export function planBarriers(B, course) {
   const steps = course.legs.filter((l) => l.f && l.f.kind === 'step').map((l) => [l.s0 + l.f.at - 0.5, l.s0 + l.f.at + l.f.ramp + 1.5]);
   const open = (s) => ![...holes, ...drops, ...steps].some(([a, b]) => s > a && s < b);
   const wants = (leg, side) => {
-    if (leg.alley || leg.arcade || leg.slab || leg.forest || leg.rocks) {
+    if (leg.alley || leg.arcade || leg.hall || leg.slab || leg.forest || leg.rocks) {
       return false;
     }
     if (leg.f && leg.f.kind === 'start') {

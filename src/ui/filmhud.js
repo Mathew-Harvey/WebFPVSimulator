@@ -40,7 +40,7 @@ import { TAKE_MS } from '../game/film.js';
 import {
   INKS, callSize, letterCanvas, paintCall, paintTitle, sideRoom,
 } from './lettering.js';
-import { tr } from '../i18n/i18n.js';
+import { tr, translating, trf } from '../i18n/i18n.js';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -89,6 +89,12 @@ export function filmCallText(e, words = null) {
   }
 }
 
+/* Two of the bars' words are also a quad's frame and a button that shuts a
+ * page, and another language has another word for each: these are looked up
+ * under names of their own. */
+const SHOT = { Frame: 'Frame, of a shot', Close: 'Close, in a shot' };
+const shotWord = (w) => (translating() && SHOT[w] ? tr(SHOT[w]) : w);
+
 function bar(label) {
   const row = el('div', 'film-bar');
   row.append(el('span', 'film-bar-label', label));
@@ -122,7 +128,7 @@ export class FilmHud {
     /* The slate. */
     this.slate = el('div', 'film-slate score-cut');
     this.subject = el('div', 'film-subject', '');
-    this.bars = [bar('Frame'), bar('Close'), bar('Steady')];
+    this.bars = [bar(shotWord('Frame')), bar(shotWord('Close')), bar('Steady')];
     const bars = el('div', 'film-bars');
     for (const b of this.bars) {
       bars.append(b.row);
@@ -325,9 +331,9 @@ export class FilmHud {
     this.card.replaceChildren(
       head,
       el('div', 'film-card-points', `${s.score}`),
-      el('div', 'film-card-why', s.reason === 'crash' ? `Camera down at ${s.seconds} s, the footage is kept` : `${s.seconds >= 60 ? 'A full minute' : `${s.seconds} s`} of footage`),
-      line('Frame', pct(s.frame)),
-      line('Close', pct(s.close)),
+      el('div', 'film-card-why', s.reason === 'crash' ? `Camera down at ${s.seconds} s, the footage is kept` : trf('{0} of footage', s.seconds >= 60 ? tr('A full minute') : `${s.seconds} s`)),
+      line(shotWord('Frame'), pct(s.frame)),
+      line(shotWord('Close'), pct(s.close)),
       line('Steady', pct(s.smooth)),
       line(this.words && this.words.inShot ? this.words.inShot : 'Cars in shot', `${pct(s.inShot)}%`),
       line(this.words && this.words.tandem ? this.words.tandem : 'Battle in frame', `${s.tandemS} s`),

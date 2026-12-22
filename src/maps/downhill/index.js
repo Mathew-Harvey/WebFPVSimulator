@@ -52,7 +52,7 @@ import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
 import { Film } from '../../game/film.js';
 import { pointAt, legAt } from './course.js';
 import { buildCourse } from './build.js';
-import { ridersOf } from './riders.js';
+import { PACKS, ridersOf } from './riders.js';
 import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
@@ -90,7 +90,7 @@ const PAINT = {
       if (leg.f && leg.f.kind === 'roof') {
         return 'dhConcrete';
       }
-      if (leg.alley || leg.arcade) {
+      if (leg.alley || leg.arcade || leg.hall) {
         return 'dhConcreteDark';
       }
       if (leg.f && leg.f.kind === 'finish') {
@@ -104,7 +104,7 @@ const PAINT = {
     hill: {
       /* how steep, and whether it is meadow or the forest's floor: lower
        * down, and in clearings */
-      fields: (slope, h, x, z) => [slope, (h - 78) / 60 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
+      fields: (slope, h, x, z) => [slope, (h - 98) / 68 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
       trench: (t) => (t === 'water' ? 'dhWater' : 'dhDirt'),
     },
     top: (leg, kind) => {
@@ -136,6 +136,11 @@ function rampsOf(course) {
         const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
         ramps.push([g1, g1 + leg.f.land]);
       }
+    }
+  }
+  for (const leg of course.legs) {
+    if (leg.f && leg.f.crib) {
+      ramps.push([leg.s0, leg.s1]);
     }
   }
   return ramps;
@@ -176,6 +181,8 @@ function drawSlab(kit, course, ground, paint, trail) {
     return a.hx * b.hz - a.hz * b.hx;
   };
   const line = (s, half) => half * (0.5 * (paintNoise(s, 0.5, 17, 31) - 0.5) + 0.75 * Math.max(-0.6, Math.min(0.6, turn(s))));
+  const wet = course.legs.filter((l) => l.f && l.f.water).map((l) => [l.s0 + l.f.at + l.f.ramp, l.s0 + l.f.at + l.f.ramp + l.f.gap]);
+  const inWater = (s) => wet.some(([a, b]) => s > a && s < b);
   const inRamp = (s) => ramps.some(([a, b]) => s > a + 0.01 && s < b - 0.01);
   const bins = new Map();
   const bin = (chunk, m) => {
@@ -215,7 +222,7 @@ function drawSlab(kit, course, ground, paint, trail) {
     pointAt(course, mid, Q);
     const chunk = chunkOf(Q.x, Q.z);
     const kind = inRamp(mid) ? 'ramp' : 'top';
-    const m = cur.s - prev.s < 1e-6 ? paint.side : paint.top(legAt(course, mid), kind);
+    const m = cur.s - prev.s < 1e-6 ? paint.side : (inWater(mid) ? 'dhWater' : paint.top(legAt(course, mid), kind));
     const b = bin(chunk, m);
     /* A lip's, a landing's or a drop's sheer face has a box standing in it
      * (build.js, THE FACES), its own face in the same plane: the box is what
@@ -256,7 +263,8 @@ function drawSlab(kit, course, ground, paint, trail) {
       b.pos.push(...a1, ...b1, ...c1, ...a1, ...c1, ...d1);
     }
     /* the sides, down into the hill */
-    const sb = bin(chunk, paint.side);
+    const under = legAt(course, mid);
+    const sb = bin(chunk, under.f && under.f.crib ? 'dhTimberDark' : paint.side);
     for (const side of ['L', 'R']) {
       const p0 = prev[side];
       const p1 = cur[side];
@@ -367,11 +375,34 @@ async function walk(map, shell, course, step) {
  * of a house in the middle of a run, and the riders with it at the finish.
  * So one frame has every mesh there is in it, whatever hides it, one
  * triangle of each: the buffers go now, and it costs a draw apiece.
+ *
+ * `only` is a group in the scene to send by itself, for what is hung in it
+ * after the map is up. The lights stay as they are, because how many there
+ * are is part of the program.
  */
-export function sendAll(renderer, scene, camera, target) {
+export function sendAll(renderer, scene, camera, target, only = null) {
   const was = [];
   const cut = new Map();
-  scene.traverse((o) => {
+  const masks = [];
+  if (only) {
+    const mine = new Set();
+    only.traverse((o) => mine.add(o));
+    scene.traverse((o) => {
+      if (!o.isLight && !mine.has(o)) {
+        masks.push([o, o.layers.mask]);
+        o.layers.mask = 0;
+      }
+    });
+  }
+  /* the shadows are nobody's business here: a pass with the scene masked out
+   * would leave an empty map behind for the next frame */
+  const shadows = renderer.shadowMap;
+  const { autoUpdate, needsUpdate } = shadows;
+  if (only) {
+    shadows.autoUpdate = false;
+    shadows.needsUpdate = false;
+  }
+  (only || scene).traverse((o) => {
     if (o.isLight) {
       /* one more light on is another program for everything it falls on */
       return;
@@ -396,6 +427,13 @@ export function sendAll(renderer, scene, camera, target) {
     renderer.render(scene, camera);
   } finally {
     renderer.setRenderTarget(prior);
+    if (only) {
+      shadows.autoUpdate = autoUpdate;
+      shadows.needsUpdate = needsUpdate;
+    }
+    for (const [o, mask] of masks) {
+      o.layers.mask = mask;
+    }
     for (const [o, visible, culled, count] of was) {
       o.visible = visible;
       o.frustumCulled = culled;
@@ -620,11 +658,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* The room's riders, and this page's own, are riders to the judge too, in
    * slots of their own over the movers': SELF, then a guest each. */
   film.setCars([...R.riders.map((r) => ({
-    slot: r.slot, group: r.slot, height: 1.7, label: r.name.toUpperCase(),
+    slot: r.slot, group: r.pack, height: 1.7, label: r.name.toUpperCase(),
   })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
-    slot: SELF + i, group: R.riders.length + i, height: 1.7, label: 'RIDER', friend: true,
+    slot: SELF + i, group: PACKS.length + i, height: 1.7, label: 'RIDER', friend: true,
   }))]);
-  film.setGroups([...R.riders, ...Array.from({ length: GUESTS + 1 })].map(() => ({ name: 'Rider', size: 1 })));
+  film.setGroups([...PACKS, ...Array.from({ length: GUESTS + 1 }, () => [0])].map((p) => ({ name: p.length > 1 ? 'Riders' : 'Rider', size: p.length })));
   const people = Array.from({ length: GUESTS + 1 }, () => ({
     on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
   }));
@@ -697,7 +735,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       riders.guestPut(id2, pose, handle, now);
       const i = riders.guests.findIndex((g) => g.id === id2);
       if (i >= 0) {
-        film.groups[R.riders.length + 1 + i].name = handle || 'Rider';
+        film.groups[PACKS.length + 1 + i].name = handle || 'Rider';
       }
     },
     sweep: riders.guestSweep,
@@ -724,6 +762,14 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       unworn.push(wornOf(m, 'gear', 0.8));
     }
     light.wear(root, rim, gloss, 0.9);
+    /* Its program and its buffers go now, behind the page before the ride.
+     * The bars are hidden until Ride is pressed, so the first frame of every
+     * first ride used to link their program: one late frame at the gate. */
+    try {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, root);
+    } catch (e) {
+      console.warn('downhill: the bars will be made on the first frame of the ride', e);
+    }
   };
   await step(0.84, 'Setting the sun');
   light.bake([props, vinyl.mesh, earth].filter(Boolean));

@@ -53,7 +53,7 @@ const TIMES = [
   ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
 ];
 const MARKS = [
-  ['drift', 'run', 88], ['ekimae', 'run', 71], ['dock', 'run', 64], ['built', 'run', 93],
+  ...['drift', 'ekimae', 'dock', 'built'].flatMap((s) => [[s, 'assist', 62], [s, 'manual', 88]]),
   ...['clean', 'heavy', 'giant'].flatMap((s) => [[`surf-${s}`, 'assist', 143], [`surf-${s}`, 'manual', 158]]),
 ];
 
@@ -76,6 +76,8 @@ console.log('rides: a board that is not well');
       say(500, '{"error":"relation \\"rides\\" does not exist"}');
     } else if (req.url.startsWith('/page')) {
       say(200, '<html>a sign in page</html>', 'text/html');
+    } else if (req.url.startsWith('/old')) {
+      say(404, '{"error":"Nothing at that address."}');
     } else if (req.url.startsWith('/no')) {
       say(429, '{"error":"That is a lot of runs. Try again in a few minutes."}');
     } else {
@@ -87,14 +89,16 @@ console.log('rides: a board that is not well');
   const ride = { hill: 'dhridge', mode: 'assist', name: 'Rides test', flag: '', ms: 90000, crashes: 0 };
   const away = /^The board is not answering\. Your best is kept here/;
   const from = Date.now();
-  const [hang, broken, page, no, words, off] = await Promise.all([
+  const [hang, broken, page, no, words, off, old] = await Promise.all([
     said(postRide(ride, `${at}/hang`)), said(postRide(ride, `${at}/broken`)), said(postRide(ride, `${at}/page`)),
     said(postRide(ride, `${at}/no`)), said(postRide(ride, `${at}/words`)), said(postRide(ride, 'http://127.0.0.1:9')),
+    said(postRide(ride, `${at}/old`)),
   ]);
   check('one that hangs is given up on', away.test(hang) && Date.now() - from < 15000, `${Date.now() - from} ms, "${hang}"`);
   check('one that breaks is away, in our words', away.test(broken), broken);
   check('so is one that answers with a page', away.test(page), page);
   check('and one that is not there', away.test(off), off);
+  check('and one from before there were rides', away.test(old), old);
   check('a refusal is said as the board wrote it', no === 'That is a lot of runs. Try again in a few minutes.', no);
   check('a name it will not print is said shortly', words === 'That name is not allowed. Pick another.', words);
   held.forEach((r) => r.destroy());
@@ -157,7 +161,7 @@ if (!boardDir) {
       if (g === 0) {
         const third = (r) => said(postRide({ name: 'Third rider', crashes: 0, ...r }, at));
         check('a mark on a list of times is refused', /not a time/.test(await third({ hill: 'dhridge', mode: 'assist', points: 90 })));
-        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'run', ms: 90000 })));
+        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 90000 })));
         check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
       }
     } finally {

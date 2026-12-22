@@ -38,6 +38,9 @@ const SURF = {
   rock: { hz: 340, q: 0.9, level: 0.38, knock: 0.7 },
 };
 
+/* The whole bike, beside a quad and the other games: scripts/loud-check.js. */
+const LOUD = 0.5;
+
 export class RideSound {
   constructor(audio) {
     this.audio = audio;
@@ -99,6 +102,23 @@ export class RideSound {
     /* the crowd: noise through two vowels, swelling slowly */
     this.crowd = voice('bandpass', 760, 1.2, 0.6);
     this.crowd2 = voice('bandpass', 1350, 1.6, 0.7);
+    /* what comes back off the walls of an alley, an arcade or a hall: one
+     * slap and what is left of it, nothing at all in the open */
+    this.echo = keep(ctx.createGain());
+    this.echo.gain.value = 0;
+    const slap = keep(ctx.createDelay(0.2));
+    slap.delayTime.value = 0.067;
+    const wall = keep(ctx.createBiquadFilter());
+    wall.type = 'lowpass';
+    wall.frequency.value = 1700;
+    const back = keep(ctx.createGain());
+    back.gain.value = 0.44;
+    this.out.connect(this.echo);
+    this.echo.connect(slap);
+    slap.connect(wall);
+    wall.connect(back);
+    back.connect(slap);
+    wall.connect(A.preMaster);
     this.on = true;
   }
 
@@ -215,7 +235,8 @@ export class RideSound {
 
   /*
    * Once a frame. `r` is { v, air, surface, braking, pedalling, scrape,
-   * slip, down, crowd } with crowd 0..1, how much of one is near.
+   * slip, down, crowd, walls } with crowd 0..1, how much of one is near, and
+   * walls 0..1, how closed in the place is.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -228,13 +249,14 @@ export class RideSound {
     const t = this.ctx.currentTime;
     const fx = A.enabled ? A.mix.effects : 0;
     const to = (p, v, tau = 0.05) => p.setTargetAtTime(v, t, tau);
-    to(this.out.gain, quiet ? 0 : fx, 0.04);
+    to(this.out.gain, quiet ? 0 : fx * LOUD, 0.04);
     if (quiet) {
       return;
     }
     const S = SURF[r.surface] || SURF.stone;
     const u = Math.min(1, r.v / 17);
     const ground = r.air || r.down ? 0 : 1;
+    to(this.echo.gain, 0.5 * (r.walls || 0), 0.05);
     to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
     to(this.tyre.f.Q, S.q, 0.06);
     to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);

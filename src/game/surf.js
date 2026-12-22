@@ -60,6 +60,7 @@ import { KITS } from '../maps/surf/surfer.js';
 import { DOING, HZ, NAMES, takeAt } from '../maps/surf/takes.js';
 import { toWire } from '../maps/surf/wire.js';
 import { C_FACE, SET, SIZES } from '../maps/surf/wave.js';
+import { tr, translating, trf } from '../i18n/i18n.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, press, sheetLook } from '../ui/gamesheet.js';
 import {
@@ -75,6 +76,11 @@ const SIZE_SAYS = {
 const MODE_SAYS = { assist: 'Holds your line when you let go', manual: 'It is all you' };
 const CAM_NAMES = { chase: 'Bot quad', board: 'Your own eyes' };
 const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
+/* A list, and names with an and, in the pilot's language. */
+const listOf = (...all) => all.map(tr).reduce((a, b) => trf('{0}, {1}', a, b));
+/* A move's name. The catalogue's own "Air" is the flight clock's. */
+const moveOf = (name) => (translating() ? tr(name.replace(/^Air(?=,|$)/, 'An air')) : name);
+const andOf = (names) => (names.length > 1 ? trf('{0} and {1}', names.slice(0, -1).join(', '), names[names.length - 1]) : names[0] || '');
 const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 /* What to do about each way of falling off, said once it has happened. */
@@ -375,6 +381,13 @@ export class Surf {
     }[key][way];
   }
 
+  /* The same in the pilot's language. What is written on the water while
+   * somebody is surfing is translated here, where it is written: in the air
+   * the page's watcher is told of nothing but what is added (src/i18n). */
+  said(key) {
+    return tr(this.hand(key));
+  }
+
   learnt() {
     this.prefs.learnt = [...this.lesson.done];
     this.savePrefs();
@@ -390,35 +403,35 @@ export class Surf {
   coach() {
     const m = this.model;
     if (this.state === 'over') {
-      return this.overMs > 600 && this.wave + 1 < WAVES && !this.shared ? `${this.hand('go')} for the next wave` : '';
+      return this.overMs > 600 && this.wave + 1 < WAVES && !this.shared ? trf('{0} for the next wave', this.said('go')) : '';
     }
     if (this.state !== 'ride' || this.prefs.heats >= 5) {
       return '';
     }
     if (m.state === 'air') {
-      return m.gripped ? 'Let go before you land.' : (m.airMs > 250 && m.vy > -3 && this.lesson.done.has('air') && m.over === 0 ? `${this.hand('crouch')} to grab the board. ${this.hand('back')} to flip.` : '');
+      return m.gripped ? tr('Let go before you land.') : (m.airMs > 250 && m.vy > -3 && this.lesson.done.has('air') && m.over === 0 ? trf('{0} to grab the board. {1} to flip.', this.said('crouch'), this.said('back')) : '');
     }
     if (this.prefs.heats >= 3 || this.mode !== 'assist' || m.state !== 'ride') {
       return '';
     }
     if (m.tube > 0) {
-      return `You are in the barrel. ${this.hand('go')} if it closes in, ${this.hand('back')} if you are getting out in front.`;
+      return trf('You are in the barrel. {0} if it closes in, {1} if you are getting out in front.', this.said('go'), this.said('back'));
     }
     if (m.ph > 0.2) {
-      return `The lip is right behind you. ${this.hand('go')}, and keep going.`;
+      return trf('The lip is right behind you. {0}, and keep going.', this.said('go'));
     }
     if (this.lesson.now) {
       return '';
     }
     if (m.ph < -3) {
-      return `You are out ahead of it. Hold ${this.hand('left')} to turn back to the lip.`;
+      return trf('You are out ahead of it. Hold {0} to turn back to the lip.', this.said('left'));
     }
     if (this.at.brk.lineAt(m.k, m.z + 24)[2] <= 0.7) {
       return '';
     }
     /* the lip takes a few seconds to catch up, and a hand that is doing it
      * right is told so before it gives up */
-    return m.ph > -0.9 && m.quit > 0.5 ? `Keep holding ${this.hand('back')}. The lip is nearly over you.` : `A barrel is coming. Hold ${this.hand('back')} and let it cover you.`;
+    return trf(m.ph > -0.9 && m.quit > 0.5 ? 'Keep holding {0}. The lip is nearly over you.' : 'A barrel is coming. Hold {0} and let it cover you.', this.said('back'));
   }
 
   /*
@@ -462,9 +475,9 @@ export class Surf {
     this.edit = null;
     this.result = null;
     /* three riders, a wave of the set each by turns, marked as this heat is:
-     * the easier the hands, the kinder the draw */
+     * the easier the hands, the kinder the draw, and kindest the first time */
     const T = this.people.learn();
-    const kind = this.mode === 'assist' ? 0.66 : 0.95;
+    const kind = this.mode === 'assist' ? 0.66 + 0.03 * Math.min(5, this.prefs.heats) : 0.95;
     const first = Math.floor(Math.random() * NAMES.length);
     this.rivals = [0, 1, 2].map((i) => {
       const who = (first + i * 2) % NAMES.length;
@@ -524,7 +537,7 @@ export class Surf {
     if (!first && this.hud) {
       this.hud.heat.hidden = true;
     }
-    this.say(`${SET[((this.k % SET.length) + SET.length) % SET.length].name}`, 1700, `Wave ${this.wave + 1} of ${WAVES}`);
+    this.say(tr(SET[((this.k % SET.length) + SET.length) % SET.length].name), 1700, trf('Wave {0} of {1}', this.wave + 1, WAVES));
   }
 
   /* The wave is over: what the panel gave it. */
@@ -548,7 +561,7 @@ export class Surf {
     }
     const early = !fell && m.z < 60;
     if (fell || early) {
-      this.note = fell ? (NEXT_TIME[m.why] || '').replace(/\{(\w+)\}/g, (a, k) => this.hand(k)) : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
+      this.note = fell ? tr(NEXT_TIME[m.why] || '').replace(/\{(\w+)\}/g, (a, k) => this.said(k)) : tr(m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
       this.noteMs = 3600;
     }
     this.won('on', {
@@ -617,6 +630,9 @@ export class Surf {
     this.standings().forEach((r, i) => {
       const row = el('div', r.me ? 'is-me' : '');
       row.append(el('b', '', String(i + 1)), el('span', '', r.name));
+      if (!r.me) {
+        row.children[1].dataset.i18n = 'off';
+      }
       for (let k = 0; k < WAVES; k += 1) {
         row.append(el('i', r.counted.includes(k) ? 'is-in' : '', r.marks[k] === undefined ? '' : mark(r.marks[k])));
       }
@@ -707,10 +723,10 @@ export class Surf {
     };
     fact('Top speed', `${Math.round(r.top * 3.6)} km/h`);
     fact('In the barrel', `${r.tube.toFixed(1)} s`);
-    fact('Best move', this.notes[r.counted[0]]);
+    fact('Best move', moveOf(this.notes[r.counted[0]] || ''));
     if (this.edit && this.edit.by.size) {
       const names = [...this.edit.by];
-      fact('Filmed you', names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '));
+      fact('Filmed you', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).join(', '), names.length - 2) : andOf(names));
     }
     /* what this heat did, then what there is to do next */
     const goals = el('div', 'surf-goals');
@@ -734,7 +750,7 @@ export class Surf {
     }
     const foot = make('div', 'surf-res-foot');
     foot.append(go, more);
-    P.replaceChildren(make('span', 'gs-tag', `${this.course.name}, ${r.size}, ${MODE_NAMES[r.mode]}`), big, rows, board, facts, goals, foot);
+    P.replaceChildren(make('span', 'gs-tag', listOf(this.course.name, r.size, MODE_NAMES[r.mode])), big, rows, board, facts, goals, foot);
     P.hidden = false;
     P.scrollTop = 0;
     this.pick = walkRow(P, go.firstChild, 0, 'is-pick');
@@ -868,7 +884,7 @@ export class Surf {
     const g = standardPad();
     if (g && !this.keyHands) {
       const F = padFaces(g);
-      return `Left stick steers. RT lets go of the rope, then goes faster. LT slows you for a barrel. Hold ${F.a} and let go to jump. RB is the camera, ${F.y} held starts again.`;
+      return trf('Left stick steers. RT lets go of the rope, then goes faster. LT slows you for a barrel. Hold {0} and let go to jump. RB is the camera, {1} held starts again.', F.a, F.y);
     }
     if (!this.keyHands && (this.env.keyboard && !this.env.keyboard())) {
       return 'Steer with the stick. Forward lets go of the rope, then goes faster. Back slows you for a barrel. Throttle up and let go to jump.';
@@ -1033,7 +1049,7 @@ export class Surf {
     this.mode = mode === 'manual' ? 'manual' : 'assist';
     this.savePrefs();
     this.restart();
-    this.say(MODE_NAMES[this.mode], 1200);
+    this.say(tr(MODE_NAMES[this.mode]), 1200);
   }
 
   toggleMode() {
@@ -1050,7 +1066,7 @@ export class Surf {
       if (i < live.length) {
         this.camMode = 'friend';
         this.friend = live[i].id;
-        this.say(`${live[i].name}'s camera`, 900);
+        this.say(trf('{0}\'s camera', live[i].name), 900);
         return;
       }
       this.camMode = 'chase';
@@ -1058,7 +1074,7 @@ export class Surf {
     this.off = null;
     this.look = null;
     this.savePrefs();
-    this.say(this.camMode === 'chase' ? 'Bot quad cam' : 'Board cam', 800);
+    this.say(tr(this.camMode === 'chase' ? 'Bot quad cam' : 'Board cam'), 800);
   }
 
   toggleSteady() {}
@@ -1466,7 +1482,7 @@ export class Surf {
         /* the end of the line, said to anybody it could shut on */
         if (this.toldLast !== m.k && m.z > LAST_Z && m.ph > -1.2) {
           this.toldLast = m.k;
-          this.say('Shutting down!', 1200, 'Get out in front');
+          this.say(tr('Shutting down!'), 1200, tr('Get out in front'));
         }
       }
     }
@@ -1545,7 +1561,7 @@ export class Surf {
       this.did.push('rope');
       this.goAt = at;
       this.goZ = m.z;
-      this.say('Go!', 700);
+      this.say(tr('Go!'), 700);
     } else if (what === 'wipe') {
       this.say(`${WHY[m.why]}!`, 1900);
       this.rumble(1, 0.9, 520);
@@ -1587,7 +1603,7 @@ export class Surf {
       this.filled = true;
       /* on the last move of a wave there is nothing left for it to be worth */
       if (this.state === 'ride' && this.model.state !== 'out') {
-        this.say('In the flow!', 1100, 'Every move is worth more');
+        this.say(tr('In the flow!'), 1100, tr('Every move is worth more'));
         if (this.sound) {
           this.sound.cheer(true);
         }
@@ -1595,7 +1611,7 @@ export class Surf {
       }
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
-      this.say(top.kind === 'tube' ? `${top.name}! ${top.secs.toFixed(1)} s` : `${top.name}!`, 950, `+${plus.toFixed(1)}${top.neat ? ', clean landing' : ''}`);
+      this.say(top.kind === 'tube' ? trf('{0}! {1} s', moveOf(top.name), top.secs.toFixed(1)) : trf('{0}!', moveOf(top.name)), 950, top.neat ? trf('{0}, clean landing', `+${plus.toFixed(1)}`) : `+${plus.toFixed(1)}`);
       if (this.sound && plus > 1.4) {
         this.sound.cheer(plus > 2.4);
       }
@@ -1784,8 +1800,14 @@ export class Surf {
      * does: in the barrel that is the way out of it */
     this.v3.set(S.fx + (S.tube ? 0.35 : 0), S.fy * (S.tube ? 0.15 : 0.5), S.fz + (S.tube ? 1.6 : 0.55)).normalize();
     L.f.lerp(this.v3, k).normalize();
-    this.v3.set(S.nx * 0.45, S.ny * 0.45 + 0.55, S.nz * 0.45).normalize();
-    L.n.lerp(this.v3, k).normalize();
+    /* A head stays nearly upright over a board that does not, and the more so
+     * in a barrel, where the board is on a wall: leant over with it there, the
+     * roof and the way out were off the top of the picture. */
+    const lean = S.tube ? 0.16 : 0.2;
+    this.v3.set(S.nx * lean, S.ny * lean + 1 - lean, S.nz * lean).normalize();
+    L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
+    /* and in there they look out, and not at their feet */
+    L.d = L.d === undefined ? -2.6 : L.d + ((S.tube ? 0.3 : -2.6) - L.d) * k * 0.4;
     const tall = 1.8 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
     /* a hand's breadth behind the eyes, or the board they are on is under the
@@ -1795,7 +1817,7 @@ export class Surf {
     cam[2] = S.z + S.nz * tall + S.fz * -0.6;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
-    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? -2 : -2.6);
+    this.v3.add(this.fv).addScaledVector(L.n, L.d);
     cam[3] = this.v3.x;
     cam[4] = this.v3.y;
     cam[5] = this.v3.z;
@@ -1921,7 +1943,7 @@ export class Surf {
       rel: S.rel, h: a.h, ph: a.ph, lean: S.lean,
     });
     const head = e.view === 1;
-    const credit = a.cut && !head ? `Filmed by ${a.f.name}` : '';
+    const credit = a.cut && !head ? trf('Filmed by {0}', a.f.name) : '';
     if (this.hud && this.hud.last.credit !== credit) {
       this.hud.last.credit = credit;
       this.hud.credit.textContent = credit;
@@ -1940,7 +1962,7 @@ export class Surf {
       this.shoot(W, a, S, dt, e, one ? mix('cx') - mix('x') : a.cx - a.x, one ? mix('cy') : a.cy);
     }
     if (this.screen) {
-      this.screen.frame(e.t * 1000, credit || (head ? 'Board cam' : 'Filmed by the bot quad'));
+      this.screen.frame(e.t * 1000, credit || tr(head ? 'Board cam' : 'Filmed by the bot quad'));
       if (e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
@@ -2012,7 +2034,7 @@ export class Surf {
     this.screen = new FilmScreen(this.env.root || H.box.parentNode, {
       kicker: 'Your heat',
       title: this.course.name,
-      line: by.length ? `Filmed by ${by.length > 1 ? `${by.slice(0, -1).join(', ')} and ${by[by.length - 1]}` : by[0]}` : `${this.result.size}, ${mark(this.result.total)}`,
+      line: by.length ? trf('Filmed by {0}', andOf(by)) : listOf(this.result.size, mark(this.result.total)),
       ms: e.end * 1000,
       cuts: F.filter((q, i) => i > 0 && q.set !== F[i - 1].set).map((q) => q.at * 1000),
       views: ['The edit', 'Board cam'],
@@ -2068,6 +2090,12 @@ export class Surf {
         node.textContent = text;
       }
     };
+    const word = (k, node, text) => {
+      if (L[k] !== text) {
+        L[k] = text;
+        node.textContent = tr(text);
+      }
+    };
     const flag = (k, node, cls, on) => {
       if (L[k] !== on) {
         L[k] = on;
@@ -2082,12 +2110,12 @@ export class Surf {
       L.wipe = -1;
       return;
     }
-    put('best', H.best, `Wave ${Math.min(WAVES, this.wave + 1)} of ${WAVES}, ${SET[((m.k % SET.length) + SET.length) % SET.length].name}`);
+    word('best', H.best, `Wave ${Math.min(WAVES, this.wave + 1)} of ${WAVES}, ${SET[((m.k % SET.length) + SET.length) % SET.length].name}`);
     put('time', H.time, mark(this.state === 'over' ? this.marks[this.marks.length - 1] : this.card.with(m.tube > 0.45 ? m.tubeWorth() : 0, m.ride)));
     const h = heatOf(this.marks);
-    put('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
+    word('split', H.split, this.marks.length ? `Best ${COUNT} so far: ${mark(h.total)}` : `${this.at.brk.size.name}, ${MODE_NAMES[this.mode]}`);
     put('speed', H.speed, String(Math.round(m.speed * 3.6)));
-    put('style', H.style, m.tube > 0 ? `Barrel ${m.tube.toFixed(1)}` : (this.pumpMs > 0 ? 'Pump' : ''));
+    word('style', H.style, m.tube > 0 ? `Barrel ${m.tube.toFixed(1)}` : (this.pumpMs > 0 ? 'Pump' : ''));
     const fl = Math.round(this.card.flow(m.ride) * 40) / 40;
     if (L.fl !== fl) {
       L.fl = fl;
@@ -2113,7 +2141,7 @@ export class Surf {
       H.wipe.style.setProperty('--w', String(wipe));
       H.wipe.hidden = wipe <= 0;
     }
-    const sit = this.state === 'sit' ? `The next wave is coming: ${Math.max(1, Math.ceil(this.startAt - this.t))}` : this.brief(this.coach());
+    const sit = this.state === 'sit' ? trf('The next wave is coming: {0}', Math.max(1, Math.ceil(this.startAt - this.t))) : this.brief(this.coach());
     if (L.tip !== sit) {
       L.tip = sit;
       H.tip.textContent = sit;
@@ -2122,14 +2150,16 @@ export class Surf {
     const Q = this.lesson;
     const move = this.state === 'tow' || this.state === 'ride' ? Q.now : null;
     /* another pair of hands picked up mid lesson has its own key said */
-    const said = move && `${move} ${this.hand('go')}`;
+    const wet = m.state !== 'air';
+    const said = move && `${move} ${wet} ${this.hand('go')}`;
     if (L.move !== said) {
       L.move = said;
-      const w = MOVES.find((x) => x.id === move);
+      const all = MOVES.find((x) => x.id === move);
+      const w = all && wet && all.first ? all.first : all;
       H.learn.hidden = !w;
       if (w) {
-        H.cap.textContent = this.hand(w.key) + (w.then ? ` + ${this.hand(w.then)}` : '');
-        H.words.textContent = w.says;
+        H.cap.textContent = this.said(w.key) + (w.then ? ` + ${this.said(w.then)}` : '');
+        H.words.textContent = tr(w.says);
       }
     }
     if (move) {

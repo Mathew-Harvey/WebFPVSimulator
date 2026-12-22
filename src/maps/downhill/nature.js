@@ -351,7 +351,9 @@ export function drawRocks(kit, list, low) {
  * and not on each lobe. The leaves themselves are ./skin.js's.
  */
 export function drawBalls(kit, list, low, cellOf) {
-  const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10)];
+  const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10), new THREE.SphereGeometry(1, 9, 7)];
+  /* a pot's leaves and flowers are lumps in a heap: nobody sees one whole */
+  const heaped = new Set(['dhPlant', 'dhPlantDark', 'dhBougain', 'dhRed', 'dhYellow']);
   const big = new THREE.SphereGeometry(1, low ? 10 : 26, low ? 7 : 18);
   const m4 = new THREE.Matrix4();
   for (const b of list) {
@@ -361,7 +363,7 @@ export function drawBalls(kit, list, low, cellOf) {
     kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
     if (b.r < 1) {
       m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
-      kit.add(b.m, small[b.r < 0.17 || low ? 0 : 1], m4.clone());
+      kit.add(b.m, small[b.r < 0.17 || low ? 0 : (heaped.has(b.m) ? 2 : 1)], m4.clone());
       continue;
     }
     const g = big.clone();
@@ -389,5 +391,6 @@ export function drawBalls(kit, list, low, cellOf) {
   }
   small[0].dispose();
   small[1].dispose();
+  small[2].dispose();
   big.dispose();
 }

@@ -563,7 +563,6 @@ export function createFlightStats({ describe, fresh = false, url = eventsUrl() }
   const newPilot = Boolean(fresh);
   const stepsSent = new Set();
   let gates = 0;
-  let airborneMs = 0;
   let lapEver = false;
   function step(name) {
     if (stopped || stepsSent.has(name)) {
@@ -577,6 +576,7 @@ export function createFlightStats({ describe, fresh = false, url = eventsUrl() }
   let lapsSeen = null;
   let crashes = 0;
   let flightMs = 0;
+  let flownMs = 0;
   let lastTick = 0;
   let nextFlush = 0;
   let stopped = false;
@@ -666,8 +666,8 @@ export function createFlightStats({ describe, fresh = false, url = eventsUrl() }
       if (state && state.flying && was > 0 && wall > was) {
         const gap = Math.min(wall - was, 1000);
         flightMs += gap;
-        airborneMs += gap;
-        if (airborneMs >= 300_000) {
+        flownMs += gap;
+        if (flownMs >= 300_000) {
           step('min5');
         }
       }
@@ -708,6 +708,17 @@ export function createFlightStats({ describe, fresh = false, url = eventsUrl() }
       } else if (gates === 3) {
         step('gate3');
       }
+    },
+
+    /* Seconds in the air since this page loaded, for the Steam line's
+     * choice of words (steamfit.js). Read on leaving a flight only. */
+    flownSeconds() {
+      return Math.floor(flownMs / 1000);
+    },
+
+    /* How the pilot is flying right now: gamepad, touch or keyboard. */
+    inputKind() {
+      return facts().input;
     },
 
     /* A crash, from the one place the shell declares one. */

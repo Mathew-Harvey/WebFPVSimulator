@@ -79709,7 +79709,7 @@ References: one browser surfing game was played (2D, all timing off the lip), on
 - FLOW: one good thing after another without a rest multiplies what is scored, and standing about loses it. Grabs in the air, tail slides, backflips, pumping for speed, a jump that is held and let go. 24 goals. Arms up after a good one.
 - A lesson a move at a time, ticked by doing it and not by reading it. A tip is up as long as it takes to read, names the key or the button in the pilot's hand, and is not said again for a while.
 - THE BARREL. The wall used to catch the lens and drag it to a metre behind the surfer for two seconds, in the best moment of the wave. It gives sideways now, never comes closer than 4.3 m and never goes under water, on all three sizes. "Keep holding" is said as the lip comes over: `check:surf` surfs with a hand that does only what the tip says, and gets into a barrel and out of it 18 times of 18.
-- Your own eyes see your own board and feet. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
+- Your own eyes see your own board and feet, and the head stays nearly upright over a board that leans. It used to lean with it and look at its feet, so in a barrel the roof and the way out were off the top of the picture. Now that is what they see. Through one ride on Heavy the lens was never in the water, 1271 frames. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
 - The set up page, results, keys and pad are the ones every mini game has (`docs/mini-games-pattern.md`).
 
 ### The bots, the film, the rooms, Steam
@@ -79832,3 +79832,38 @@ The owner, 12:58Z: "create a gt3 race track wher ei can race the cars vs bots or
 - NOT DRIVEN BY A PERSON, and not on a real Simagic: the wheel was tested against a pretend 12 Nm base.
 - Sounds were measured and not heard. New words are in English only.
 - Whether shapes this close to real circuits may ship in the paid Steam game is the owner's to say. Ryusei Ring needs no word.
+## 2026-12-22, Ryujin Point: the full verify, and its words in the nine Steam languages
+
+`npm run verify` was run on 96c39b8: 17 of 18 pass. Check 1 is skipped (no
+emcc here). The one failure is check 16, map isolation ("MAP_MODULE_COUNT
+says 70 city modules, the browser fetched 48"), which main fails the same way
+with a count that changes from run to run: the browser's resource timing list
+stops at 250 entries. Nothing of the surfing's is in it and nothing was
+changed for it. Determinism, the plant, the goldens and the crash pacing are
+all as they were.
+
+The surfing was English only. It is not now: 297 strings, eleven of them
+patterns, in the nine languages the Steam edition speaks, and among them the
+shared set up page, the film page, the Steam lines, the film round's banner
+and results and the pause rows, which every mini game shows. They are machine
+drafts, like the rest of the catalogue. English and the web edition go through
+one call that hands the string back, so nothing about them changes.
+
+How the lines are written matters as much as the words. In flight the
+watcher hears only what is added, so everything the HUD changes in place asks
+`tr()` itself. A line made of parts goes through `trf()` with its parts said
+first, because a part that nothing knows is left in English in the middle of
+a Japanese line and is not counted as missing. "One bot is", "three bots
+are": both halves had to be written.
+
+What went wrong: "Close" was the button's word and not the bar's, "Frame" was
+a quad's frame, and "3 of 4" read as a page of a book, so the three are looked
+up under names of their own. "R puts you back on the start. Escape pauses" had
+an entry that never matched on any map, because a line of two sentences is
+looked up a sentence at a time: it is three entries now. Russian's word for a
+jump stood out of its round button at a Steam Deck's size, so outside English
+those words are a little smaller. All nine languages were read in the page at
+1280 by 800 with touch, and nothing else is wider than what holds it.
+
+`check:surf` now fails when a word of the surfing has no translation (63
+checks). It was tried with a goal misspelt, and said so.

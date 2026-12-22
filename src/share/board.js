@@ -50,7 +50,7 @@
  */
 
 import { adminAuthHeaders, writeAdminSession } from './admin.js';
-import { readShareImport, writeShareImport } from './session.js';
+import { readShareImport, shareSeatIsStandIn, writeShareImport } from './session.js';
 import { byRating, cleanRating, raterKey, rememberStars } from './rating.js';
 
 /*
@@ -242,9 +242,19 @@ async function readJson(res) {
     body = null;
   }
   if (!res.ok) {
-    const message = (body && body.error) || text || `The board answered ${res.status}.`;
+    let message = (body && body.error) || text || `The board answered ${res.status}.`;
+    /* A name, a track's or a map's words, or a tune's, refused by the
+     * board's closed list of words (code WORDS, its src/validate.js). The
+     * board's sentence names the field and never the word; this says it
+     * plainly, in the field's own words, for whoever shows err.message. */
+    const words = Boolean(body && body.code === 'WORDS');
+    if (words) {
+      const what = /^(.+?) has a word in it/.exec(String(body.error || ''));
+      message = `${what ? what[1] : 'That name'} is not allowed. Pick another.`;
+    }
     const err = new Error(message);
     err.status = res.status;
+    err.words = words;
     err.conflict = Boolean(body && body.conflict) || res.status === 409;
     /* The board's refusal for a track an admin has marked official: a 403
      * that is neither a collision (conflict) nor a wrong key, and which the
@@ -319,9 +329,23 @@ async function boardGet(url, ms = BOARD_READ_TIMEOUT_MS) {
  * CORS or simply not running must leave the rest of the screen working, so
  * every caller treats a rejection as "no community courses today".
  */
-export async function fetchTrackList(origin = boardOrigin()) {
+/* A time off the wire, or null for one that is missing: Number(null) is 0,
+ * which would read as a record of nothing at all. */
+function msOrNull(v) {
+  return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
+}
+
+/*
+ * `plans: false` asks the board for the list without each track's plan
+ * drawing (?plans=0, which the board has served since round 1: the plans
+ * are most of the answer). Only a caller that draws plans asks for them,
+ * the Race room and the Freestyle room; one that wants ids, names or
+ * documents does not. A board from before ?plans=0 ignores it and sends
+ * the plans anyway, which costs bytes and nothing else.
+ */
+export async function fetchTrackList(origin = boardOrigin(), { plans = true } = {}) {
   const board = trimOrigin(origin);
-  const res = await boardGet(`${board}/api/tracks`);
+  const res = await boardGet(`${board}/api/tracks${plans ? '' : '?plans=0'}`);
   const body = await readJson(res);
   const tracks = body && Array.isArray(body.tracks) ? body.tracks : [];
   return tracks.map((t) => ({
@@ -364,6 +388,18 @@ export async function fetchTrackList(origin = boardOrigin()) {
     /* Stars from pilots, { count, avg, score }. A board from before ratings
      * sends none and every track reads as not rated yet. */
     rating: cleanRating(t.rating),
+    /* What the shared map picker (src/picker/picker.js) reads straight off
+     * a board listing: the record as the board sent it, and whether the
+     * track has a picker thumbnail and a share card to show. */
+    best: t.best ? {
+      lapMs: msOrNull(t.best.lapMs),
+      threeMs: msOrNull(t.best.threeMs),
+      name: String(t.best.name || ''),
+    } : null,
+    hasCard: Boolean(t.hasCard),
+    cardUtc: t.cardUtc ? String(t.cardUtc) : '',
+    hasThumb: Boolean(t.hasThumb),
+    thumbUtc: t.thumbUtc ? String(t.thumbUtc) : '',
     board,
   })).filter((t) => t.id);
 }
@@ -436,7 +472,7 @@ export async function adoptMostFlownTrack(cls) {
    * is per class too.
    */
   const want = cls === 'micro' ? 'micro' : 'full';
-  if (readShareImport()) {
+  if (readShareImport() && !shareSeatIsStandIn()) {
     return null;
   }
   try {
@@ -446,7 +482,7 @@ export async function adoptMostFlownTrack(cls) {
      * particular course should not wait the full eight seconds to find out
      * the board is asleep. A Fly link, which DID name a course, gets the
      * full deadline through fetchTrackDocument. */
-    const res = await boardGet(`${trimOrigin(origin)}/api/tracks`, 4000);
+    const res = await boardGet(`${trimOrigin(origin)}/api/tracks?plans=0`, 4000);
     const body = await readJson(res);
     const tracks = body && Array.isArray(body.tracks) ? body.tracks : [];
     const list = tracks.map((t) => ({
@@ -463,7 +499,7 @@ export async function adoptMostFlownTrack(cls) {
     })).filter((t) => t.id && t.trackClass === want);
     const top = pickMostFlownTrack(list);
     if (!top) {
-      return null;
+      return seatStandIn(want);
     }
     const payload = await fetchTrackDocument(top.id, top.board);
     const document = payload.document || payload;
@@ -478,6 +514,53 @@ export async function adoptMostFlownTrack(cls) {
       return null;
     }
     return share;
+  } catch (e) {
+    return seatStandIn(want);
+  }
+}
+
+/*
+ * NO BOARD, AND STILL A TRACK (ART-20). A cold boot whose board did not
+ * answer, or had no track for this aircraft, used to build the Track map
+ * with nothing seated: an empty field, no gates, which is the first thing a
+ * visitor offline saw. So it seats a track that ships with the simulator,
+ * the first chapter's for the five inch and the first RaceGOW5 room for the
+ * whoop, as a stock seat (not published, takes no time) marked as a stand
+ * in, which the next boot that reaches the board replaces with the most
+ * flown track. A stand in already seated is kept. The presets are fetched
+ * only here, so a boot that reaches the board never asks for them.
+ */
+async function seatStandIn(want) {
+  const held = readShareImport();
+  if (held && held.standIn) {
+    return held;
+  }
+  if (held) {
+    return null;
+  }
+  try {
+    const { presetById } = await import('../trackbuilder/presets.js');
+    let document = null;
+    if (want === 'micro') {
+      document = presetById('racegow5-track1');
+    } else {
+      const { FIVE_INCH_PRESETS } = await import('../trackbuilder/presets5.js');
+      const first = FIVE_INCH_PRESETS.find((d) => d.id === 'trk-178a4de4') || FIVE_INCH_PRESETS[0];
+      document = first ? JSON.parse(JSON.stringify(first)) : null;
+    }
+    if (!document || (document.trackClass === 'micro' ? 'micro' : 'full') !== want) {
+      return null;
+    }
+    const share = {
+      id: document.id,
+      name: document.name,
+      author: '',
+      board: '',
+      document,
+      stock: true,
+      standIn: true,
+    };
+    return writeShareImport(share) ? share : null;
   } catch (e) {
     return null;
   }
@@ -564,84 +647,18 @@ export function usableTags(list) {
  * and the board's copy is the same course. So a group is counted below only for the pieces of it that
  * no pass goes through, and a wall of gates that are all flown is published.
  *
- * WHAT THE BOARD DOES NOT KNOW YET: a living room's table, chair and banner, a hoop and a hex gate, and a cube.
- *
- * The board keeps its own list of what a track is made of (WebFPVSimulator-
- * LeaderBoard/src/validate.js), for the gate count and the length that decide
- * a lap's floor and for the plan its card draws. A piece it has never heard of
- * is counted as nothing and drawn as nothing, which is the safe direction and
- * still a wrong card, so a track that holds one is not sent until the board
- * has been taught them. THIS LIST IS EMPTIED IN THE SAME CHANGE THAT TEACHES
- * THE BOARD, and the board deploys first. A letter was taught in the change that made it (2026-10-04), so it was never on
- * the list, and the board goes first for it all the same: see DEPLOY.md.
- *
- * A CUBE IS NOT A TYPE. It is five or six ordinary gates that share a `group`,
- * which is a field the board does not read: it would keep the gates, lose the
- * grouping, and its own copy of the track would fly two faces of it. So the
- * cube is counted here by its group, after the parts that have a type of
- * their own, and refused with them.
- *
- * It is the simulator that refuses, not the board, because the author is here
- * and can be told in words, and because a board that refused a document it
- * did not understand would say less. Nothing is lost by it: the track still
- * flies, and it still shares as a link.
+ * THERE IS NO LIST OF PARTS THE BOARD DOES NOT KNOW. Until 2026-10-14 a living room's table, chair and banner, a
+ * hoop, a hex gate and a cube were refused here, because the board's validator and card drawer counted them as
+ * nothing. The board (WebFPVSimulator-LeaderBoard, src/validate.js and public/plan.js) now counts a hoop and a
+ * hex gate as gates and draws all five, and a cube was never a loss: it is ordinary gates that share a `group`,
+ * and the board stores the document as it was sent. The board deploys first, as DEPLOY.md says; a simulator
+ * that sends one of these to a board that predates it gets a track with a short gate count and a plan without
+ * the piece, and the track itself still flies whole.
  */
-export const BOARD_UNKNOWN_TYPES = ['table', 'chair', 'banner', 'hoop', 'hexGate'];
-
-/* What each is called in a sentence. A hex gate is two words, and its plural is on the second. */
-const PART_WORD = {
-  table: 'table', chair: 'chair', banner: 'banner', hoop: 'hoop', hexGate: 'hex gate', cube: 'cube',
-};
-
-/* What in a track the board does not know, as [{ type, count }] in the order of
- * BOARD_UNKNOWN_TYPES and then the cube. A document that is not one holds nothing. */
-export function partsTheBoardDoesNotKnow(doc) {
-  const elements = doc && Array.isArray(doc.elements) ? doc.elements : [];
-  /* The pieces the flying order goes through. A group whose every piece is in it loses nothing when
-   * the board drops the grouping, which is what a wall of gates is; one with a piece no pass goes
-   * through is a cube, whose sides the board's copy would lose. */
-  const flown = new Set((doc && Array.isArray(doc.sequence) ? doc.sequence : []).map((s) => s && s.elementId));
-  const tally = new Map();
-  const groups = new Set();
-  for (const el of elements) {
-    if (!el || typeof el !== 'object') {
-      continue;
-    }
-    if (BOARD_UNKNOWN_TYPES.includes(el.type)) {
-      tally.set(el.type, (tally.get(el.type) ?? 0) + 1);
-    }
-    /* A name and nothing else, the way the reader keeps it. Counted only when this piece is one
-     * the order does not go through: a group in which every piece is flown is a row, and a row is
-     * the same course on the board without its grouping. */
-    if (typeof el.group === 'string' && el.group && !flown.has(el.id)) {
-      groups.add(el.group);
-    }
-  }
-  const found = BOARD_UNKNOWN_TYPES.filter((t) => tally.has(t)).map((type) => ({ type, count: tally.get(type) }));
-  if (groups.size) {
-    found.push({ type: 'cube', count: groups.size });
-  }
-  return found;
-}
-
-/* The refusal, in words: what the board does not know, what this track has, and what
- * to do about it. */
-export function unknownPartsSentence(list) {
-  const have = (list || []).map((p) => `${p.count} ${PART_WORD[p.type] ?? p.type}${p.count === 1 ? '' : 's'}`);
-  const joined = have.length > 1 ? `${have.slice(0, -1).join(', ')} and ${have[have.length - 1]}` : have.join('');
-  return `The board does not know a table, a chair, a banner, a hoop, a hex gate or a cube yet, so a track that has one cannot go on it. This one has ${joined}. Take them out to publish it. It still flies, and it still shares as a link.`;
-}
 
 export async function publishTrack({
   author, document, editKey, origin, tags,
 }) {
-  /* Before anything is sent: see BOARD_UNKNOWN_TYPES. */
-  const unknown = partsTheBoardDoesNotKnow(document);
-  if (unknown.length) {
-    const err = new Error(unknownPartsSentence(unknown));
-    err.unknownParts = unknown;
-    throw err;
-  }
   const board = trimOrigin(origin || boardOrigin());
   const res = await fetch(`${board}/api/tracks`, {
     method: 'POST',
@@ -716,11 +733,14 @@ export async function postTrackGif({ id, gif, editKey, origin }) {
  * nothing else.
  */
 export async function postShareCard({
-  kind, id, card, editKey, origin,
+  kind, id, card, editKey, origin, slot = 'card',
 }) {
   const board = trimOrigin(origin || boardOrigin());
   const route = kind === 'map' ? 'maps' : 'tracks';
-  const res = await fetch(`${board}/api/${route}/${encodeURIComponent(id)}/card`, {
+  /* slot 'thumb' is the picker's thumbnail, the card's twin at 960 by 540
+   * with no wordmark, on the same door. */
+  const tail = slot === 'thumb' ? 'thumb' : 'card';
+  const res = await fetch(`${board}/api/${route}/${encodeURIComponent(id)}/${tail}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...adminAuthHeaders(board) },
     body: JSON.stringify({ card, editKey: editKey || undefined }),
@@ -853,9 +873,9 @@ export async function fetchMapDocument(id, origin = boardOrigin()) {
  * today and never a broken room, so every caller treats a rejection that
  * way.
  */
-export async function fetchMapList(origin = boardOrigin()) {
+export async function fetchMapList(origin = boardOrigin(), { plans = true } = {}) {
   const board = trimOrigin(origin);
-  const res = await boardGet(`${board}/api/maps`);
+  const res = await boardGet(`${board}/api/maps${plans ? '' : '?plans=0'}`);
   const body = await readJson(res);
   const maps = body && Array.isArray(body.maps) ? body.maps : [];
   return maps.map((m) => ({
@@ -871,6 +891,9 @@ export async function fetchMapList(origin = boardOrigin()) {
      * the address, which the board then lets a browser keep for good. */
     hasCard: Boolean(m.hasCard),
     cardUtc: m.cardUtc ? String(m.cardUtc) : '',
+    hasThumb: Boolean(m.hasThumb),
+    thumbUtc: m.thumbUtc ? String(m.thumbUtc) : '',
+    official: Boolean(m.official),
     rating: cleanRating(m.rating),
     board,
   })).filter((m) => m.id);
@@ -1019,7 +1042,7 @@ export async function fetchFreestyleRuns(map, origin = boardOrigin()) {
 /*
  * A tune is the settings the Quad room edits to change how the quad flies,
  * sent to the board by a pilot who chose to and loaded by a short code.
- * The board's src/community.js is the copy of record for what a tune holds
+ * The board's src/tunes.js is the copy of record for what a tune holds
  * and which values it accepts; ./tunes.js builds the payload. Called a
  * "setup" on the wire because the board's "tune" already means flight feel
  * tickets, and "Tunes" to a pilot everywhere they can read it.
@@ -1087,6 +1110,66 @@ export async function publishTune({
   return { id: made.id, code: made.code, editKey: made.editKey, board };
 }
 
+/*
+ * HOW LONG PILOTS FLEW A PLACE, one post when a pilot leaves it
+ * (src/share/flown.js). The board adds the seconds to that item's total and
+ * keeps nothing else: no row per flight, no key, no name. Sent as a beacon
+ * where the browser has one, so leaving by closing the tab still counts,
+ * as text/plain so a cross origin board needs no preflight, and never
+ * awaited: a board that does not answer loses a few minutes of a count
+ * and the pilot sees nothing.
+ */
+export function postFlown(post, origin = boardOrigin()) {
+  if (!post) {
+    return false;
+  }
+  const url = `${trimOrigin(origin)}/api/flown`;
+  const body = JSON.stringify({ kind: post.kind, id: post.id, seconds: post.seconds });
+  try {
+    if (typeof navigator !== 'undefined' && navigator.sendBeacon
+      && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) {
+      return true;
+    }
+  } catch (e) {
+    /* No beacon: the fetch below. */
+  }
+  try {
+    fetch(url, {
+      method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain' },
+    }).catch(() => {});
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/*
+ * The hours and the shipped worlds' stars: GET /api/popular, one small
+ * answer for the whole board, { flown: { track, map, world }, worlds },
+ * each id to seconds and each world id to its rating. An older board
+ * answers 404, which reads as nothing flown and nothing rated.
+ */
+export async function fetchPopular(origin = boardOrigin()) {
+  try {
+    const res = await boardGet(`${trimOrigin(origin)}/api/popular`);
+    if (!res.ok) {
+      return null;
+    }
+    const body = await res.json();
+    const flown = body && body.flown && typeof body.flown === 'object' ? body.flown : {};
+    const worlds = body && body.worlds && typeof body.worlds === 'object' ? body.worlds : {};
+    const ratings = {};
+    for (const [id, r] of Object.entries(worlds)) {
+      ratings[id] = cleanRating(r);
+    }
+    return {
+      track: flown.track || {}, map: flown.map || {}, world: flown.world || {}, worlds: ratings,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 /* Give an item 1 to 5 stars, or 0 to take this browser's vote back. The
  * board answers with the new rating; the stars this browser has given are
  * remembered beside the key so a card can show them. */
@@ -1129,8 +1212,11 @@ export function tunesPageUrl(origin) {
   return `${base}/#tunes`;
 }
 
+/* Mirrors TIME_TAGS in the board's src/validate.js. */
+export const TIME_TAGS = ['arcade', 'practice', 'tuned'];
+
 export async function postTime({
-  trackId, name, lapMs, threeMs, ghost, weight, origin,
+  trackId, name, lapMs, threeMs, ghost, weight, tags, origin,
 }) {
   const board = trimOrigin(origin || boardOrigin());
   /*
@@ -1160,7 +1246,44 @@ export async function postTime({
   if (Number.isInteger(weight)) {
     body.weight = weight;
   }
+  /*
+   * WHAT KIND OF LAP IT IS: arcade, practice, tuned (TIME_TAGS in the board's
+   * src/validate.js, the copy of record). Only when there is one, so a plain
+   * lap is the body it always was. Every lap posts and the board prints the
+   * tags beside the pilot, the owner's ask of 2026-10-16. A board that has
+   * not learned the key ignores it and prints the lap plain, which is why
+   * DEPLOY.md has the board go first.
+   */
+  const kinds = Array.isArray(tags) ? tags.filter((t) => TIME_TAGS.includes(t)) : [];
+  if (kinds.length) {
+    body.tags = kinds;
+  }
   const res = await fetch(`${board}/api/tracks/${encodeURIComponent(trackId)}/times`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return readJson(res);
+}
+
+/*
+ * A LAP OF A FREESTYLE MAP'S GATE RACE, to that map's board (the board's
+ * /api/maps/:id/times, the owner's ask of 2026-12-09). The track's body
+ * without a three lap total or a ghost, which a map's board does not keep.
+ */
+export async function postMapTime({
+  mapId, name, lapMs, weight, tags, origin,
+}) {
+  const board = trimOrigin(origin || boardOrigin());
+  const body = { name, lapMs };
+  if (Number.isInteger(weight)) {
+    body.weight = weight;
+  }
+  const kinds = Array.isArray(tags) ? tags.filter((t) => TIME_TAGS.includes(t)) : [];
+  if (kinds.length) {
+    body.tags = kinds;
+  }
+  const res = await fetch(`${board}/api/maps/${encodeURIComponent(mapId)}/times`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -1190,6 +1313,28 @@ export async function fetchTrackTimes(trackId, origin = boardOrigin()) {
     weight: Number.isInteger(t.weight) ? t.weight : 100,
     hasGhost: Boolean(t.hasGhost),
   })).filter((t) => t.lapMs != null);
+}
+
+/*
+ * The track of the week (the board's src/week.js, the owner's pick of
+ * 2026-11-05): { week, startsUtc, endsUtc, track: { id, name, author, ... } or
+ * null, times: the week's best laps, one per pilot }. A few hundred bytes,
+ * asked once a session when the Fly solo page is first shown.
+ */
+export async function fetchWeek(origin = boardOrigin()) {
+  const res = await boardGet(`${trimOrigin(origin)}/api/week`);
+  const body = await readJson(res);
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+  const t = body.track;
+  return {
+    endsUtc: String(body.endsUtc || ''),
+    track: t && t.id ? { id: String(t.id), name: String(t.name || 'A track'), author: String(t.author || '') } : null,
+    times: Array.isArray(body.times) ? body.times.filter((x) => x && Number.isFinite(Number(x.lapMs))).map((x) => ({
+      id: x.id ? String(x.id) : '', name: String(x.name || ''), lapMs: Number(x.lapMs), hasGhost: Boolean(x.hasGhost),
+    })) : [],
+  };
 }
 
 /* One recorded lap off the board, as { id, name, lapMs, ghost } with ghost

@@ -41,7 +41,7 @@
 import {
   ELEMENTS, KIND, TUNING, TRACK_CLASSES, TRACK_CLASS_DEFAULT, FRAME_SIDES, apertureLevels, apertureShapeOf, openingSizesOf,
   defaultDims, defaultPitch, defaultZ, elementHeight, normalizeFlagSide, normalizeUnbuiltSides,
-  trackClassOf, tuningFor, docModeOf, POLE_SIDES, poleKey, unbuiltPolesOf, isTrafficType, clampByLimits, FLAG_SIDES, GATE_FLAG_H, GATE_STYLES,
+  trackClassOf, tuningFor, docModeOf, POLE_SIDES, PVC_TYPES, isPvcPipe, isFloating, isDecor, isJoined, canBeDecorType, poleKey, unbuiltPolesOf, isTrafficType, clampByLimits, FLAG_SIDES, GATE_FLAG_H, GATE_STYLES,
   ROAD_NODES_MAX, ROAD_NODE_REACH, SINK_MAX, LETTER_TUBE_OD, isLetterPiece, letterDimsFor, letterOfPiece,
 } from './elements.js';
 import { apertureFrame, wrapAngle } from './geometry.js';
@@ -179,6 +179,49 @@ export function logoForDecal(doc, el) {
   return logos.find((l) => l.id === id) ?? null;
 }
 
+/*
+ * A STICKER: a decal that wears one piece of its logo rather than the whole
+ * of it. `crop` is that piece, { x, y, w, h }, as shares of the logo
+ * picture's width and height with y counted down from its top edge, the way
+ * a picture is read. It exists because a map carries at most LOGO_SLOTS
+ * logos and the board holds each to a size, so a sticker bomb of a hundred
+ * stickers is one sheet in one slot and a hundred decals that each say which
+ * piece of it they are. src/maps/built/ground.js draws every sticker cut
+ * from one sheet as one mesh on one texture.
+ *
+ * Returns the piece, or null for a decal that wears its whole logo: no
+ * crop, or one that is not a rectangle inside the picture. A piece narrower
+ * than CROP_MIN of the sheet is not one, because it would be a pixel.
+ */
+export const CROP_MIN = 0.001;
+export function cropOf(el) {
+  const c = el?.crop;
+  if (!c || typeof c !== 'object') {
+    return null;
+  }
+  const x = Number(c.x);
+  const y = Number(c.y);
+  const w = Number(c.w);
+  const h = Number(c.h);
+  if (![x, y, w, h].every(Number.isFinite) || x < 0 || y < 0 || w < CROP_MIN || h < CROP_MIN
+    || x + w > 1 + 1e-9 || y + h > 1 + 1e-9) {
+    return null;
+  }
+  return { x, y, w, h };
+}
+
+/*
+ * WHAT FINDING A DECAL IS CALLED, or '' for one that is only paint. A decal
+ * with an achievement is found the way a partner's mark is (seesMark in
+ * src/game/egg.js): fly up to it and look at it, and the callout says this
+ * word. Short, because it is lettered across the screen.
+ */
+export const ACHIEVEMENT_MAX = 24;
+export function achievementOf(el) {
+  const a = typeof el?.achievement === 'string' ? el.achievement.trim() : '';
+  return a.length <= ACHIEVEMENT_MAX ? a : a.slice(0, ACHIEVEMENT_MAX);
+}
+
 /* Every number in the file is written to this many decimal places. Six is a
  * micrometre on a 60 m field, which is far past any dimension that matters
  * and short enough that a float never prints seventeen digits of noise. */
@@ -282,6 +325,11 @@ export function sceneOf(doc) {
     time: SCENE_TIMES.includes(s.time) ? s.time : SCENE_DEFAULT.time,
     ground: SCENE_GROUNDS.includes(s.ground) ? s.ground : SCENE_DEFAULT.ground,
   };
+}
+
+/* Whether a track is a night race, which only a full sized race track can be. */
+export function isNightRace(doc) {
+  return Boolean(doc && doc.night === true && docModeOf(doc) !== 'freestyle' && trackClassOf(doc) === 'full');
 }
 
 /* Whether a scene is the default one, which is the one toPlain leaves out. */
@@ -1128,6 +1176,14 @@ export function normalize(raw) {
     }
   }
 
+  /* A night race (NIGHT in src/render/scene.js), and only on a full sized
+   * race track: a room has its lights on and a map has its own time of day.
+   * Anything but true is no night race, silently, because absent is every
+   * track written before it existed. */
+  if (src.night === true && doc.mode !== 'freestyle' && doc.trackClass === 'full') {
+    doc.night = true;
+  }
+
   /*
    * The logos. A version 2 document carries `branding.logos`; a version 1
    * one carries a single `branding.logo`, and it is promoted to the first
@@ -1196,7 +1252,10 @@ export function normalize(raw) {
   let startSeen = false;
   for (const rawEl of Array.isArray(src.elements) ? src.elements : []) {
     const type = str(rawEl?.type);
-    const def = ELEMENTS[type];
+    /* Own keys only: a type of "constructor" or "__proto__" in a shared link
+     * or a published file read Object's own members as a piece, and the
+     * dims loop below threw, so the file would not open at all. */
+    const def = Object.hasOwn(ELEMENTS, type) ? ELEMENTS[type] : null;
     if (!def) {
       repairs.push(`dropped an element of unknown type "${type}".`);
       continue;
@@ -1367,6 +1426,16 @@ export function normalize(raw) {
        * so in the builder rather than silently repaint itself with the
        * first sponsor's logo. logoForDecal returns null for it. */
       el.logoId = str(rawEl.logoId, '');
+      /* A sticker's piece of its sheet and what finding it is called (see
+       * cropOf and achievementOf), kept only when they are one. */
+      const crop = cropOf(rawEl);
+      if (crop) {
+        el.crop = crop;
+      }
+      const achievement = achievementOf(rawEl);
+      if (achievement) {
+        el.achievement = achievement;
+      }
     }
     if (def.kind === KIND.ROAD) {
       /* Paint: on the ground, and turned by its nodes. Written 0. */
@@ -1420,6 +1489,22 @@ export function normalize(raw) {
      * same shape it was before this existed. */
     if (def.kind === KIND.APERTURE && rawEl.unbuilt === true) {
       el.unbuilt = true;
+    }
+    /* Hung in the air, and scenery rather than race: see isFloating and isDecor in elements.js. Apertures only, and only
+     * when true. */
+    if (def.kind === KIND.APERTURE && rawEl.floating === true && !letter) {
+      el.floating = true;
+    }
+    if (rawEl.decor === true && canBeDecorType(el.type)) {
+      el.decor = true;
+    }
+    /* Combined into another gate: see isJoined in elements.js. The target is checked once every element is read. */
+    if (def.kind === KIND.APERTURE && typeof rawEl.joinedTo === 'string' && rawEl.joinedTo !== '' && !letter) {
+      el.joinedTo = rawEl.joinedTo.slice(0, 64);
+    }
+    /* A length of frame pipe rather than a race piece: see isPvcPipe in elements.js. */
+    if (PVC_TYPES.includes(el.type) && rawEl.pvc === true) {
+      el.pvc = true;
     }
     /* The sides taken away one at a time: see FRAME_SIDES in elements.js.
      * Kept only on apertures and only when something is missing, so an
@@ -1537,6 +1622,31 @@ export function normalize(raw) {
     });
   }
 
+  /* A gate that is flown is not scenery: a pass in the order beats the decor flag, so a hand edited document that says
+   * both is flown and the flag is dropped (and said). The builder's toggle takes the passes out first. */
+  for (const el of doc.elements) {
+    if (el.decor === true && doc.sequence.some((s) => s.elementId === el.id)) {
+      delete el.decor;
+      repairs.push(`${el.id}: was marked as decor but is in the flying order, so it is flown.`);
+    }
+  }
+
+  /* A gate combined into another one needs a head that is there, is a gate of its own and is not itself combined,
+   * and has no pass of its own: the head carries the pass. Anything else is a hand edit, and the gate is let go. */
+  for (const el of doc.elements) {
+    if (el.joinedTo === undefined) {
+      continue;
+    }
+    const head = elementById(doc, el.joinedTo);
+    const why = !head || head === el ? 'there is no such gate'
+      : (head.joinedTo !== undefined ? 'that gate is itself combined into another'
+        : (kindOf(head) !== KIND.APERTURE || head.group || el.group ? 'a cube is not combined' : null));
+    if (why || doc.sequence.some((s) => s.elementId === el.id)) {
+      repairs.push(`${el.id}: was combined into ${el.joinedTo} but ${why ?? 'it is flown on its own'}, so it stands alone.`);
+      delete el.joinedTo;
+    }
+  }
+
   /*
    * A MICRO DOCUMENT FOLLOWS THE ROOM, AND KEEPS ITS LAYOUT WHILE IT DOES.
    *
@@ -1613,6 +1723,8 @@ export function toPlain(doc) {
     ...(freestyle ? { mode: 'freestyle' } : {}),
     /* A map's scene, and only once it is not the default: see SCENE_TIMES. */
     ...(freestyle && !isDefaultScene(scene) ? { scene } : {}),
+    /* Written only when it is on, so no track saved before it changes a byte. */
+    ...(isNightRace(doc) ? { night: true } : {}),
     field: {
       width: num(doc.field.width),
       depth: num(doc.field.depth),
@@ -1715,6 +1827,16 @@ export function toPlain(doc) {
       }
       if (def.kind === KIND.DECAL) {
         out.logoId = str(el.logoId, '');
+        /* Written only on a sticker, so every other decal is the JSON it
+         * was. */
+        const crop = cropOf(el);
+        if (crop) {
+          out.crop = { x: num(crop.x), y: num(crop.y), w: num(crop.w), h: num(crop.h) };
+        }
+        const achievement = achievementOf(el);
+        if (achievement) {
+          out.achievement = achievement;
+        }
       }
       if (def.flagSide) {
         out.flagSide = normalizeFlagSide(el.flagSide, def.flagSide);
@@ -1725,6 +1847,18 @@ export function toPlain(doc) {
       }
       if (el.unbuilt === true && def.kind === KIND.APERTURE) {
         out.unbuilt = true;
+      }
+      if (isPvcPipe(el)) {
+        out.pvc = true;
+      }
+      if (isFloating(el)) {
+        out.floating = true;
+      }
+      if (isDecor(el)) {
+        out.decor = true;
+      }
+      if (isJoined(el) && !letter) {
+        out.joinedTo = el.joinedTo;
       }
       if (def.kind === KIND.APERTURE) {
         const sides = normalizeUnbuiltSides(el.unbuiltSides);

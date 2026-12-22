@@ -86,6 +86,50 @@ export const INKS = {
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
+/*
+ * ANOTHER LANGUAGE (the Steam edition, src/i18n/i18n.js). This file knows
+ * nothing about which: it is handed two things by whoever does, once, before
+ * anything is lettered, and with neither it is exactly what it always was.
+ *
+ *   font   system faces for a script the stack above does not draw, tried
+ *          AFTER it, so a Latin capital keeps its skeleton and only the
+ *          script's own glyphs fall through
+ *   say    the word in the pilot's language, or the word itself
+ *
+ * A callout's word, line and tag and a title's runs go through `say` where
+ * they are painted, which is on the event that shows them and never per
+ * frame.
+ */
+let SCRIPT_FONT = '';
+let SAY = null;
+export function setLettering({ font, say } = {}) {
+  SCRIPT_FONT = font || '';
+  SAY = typeof say === 'function' ? say : null;
+  WIDTHS.clear();
+}
+function fontNow() {
+  return SCRIPT_FONT ? `${FONT}, ${SCRIPT_FONT}` : FONT;
+}
+function said(s) {
+  return SAY && s ? SAY(String(s)) : s;
+}
+
+/*
+ * What is set one at a time. A Latin, Cyrillic, Han, kana or Hangul glyph
+ * stands alone and takes its own turn and lift. Devanagari does not: its
+ * letters join along the headline and a vowel sign belongs to the consonant
+ * before it, so a glyph cut from its word is a different glyph. There the
+ * unit is the whole word, turned and lifted as one.
+ */
+const JOINED = /[\u0900-\u097f]/;
+function unitsOf(text) {
+  const t = String(text);
+  if (JOINED.test(t)) {
+    return t.match(/ |[^ ]+/g) || [];
+  }
+  return Array.from(t);
+}
+
 /* The hand. SLANT is the shear, x per unit of height (about 13 degrees);
  * INK_W the outline as a fraction of the size, thick enough to read over a
  * lit roof; DROP the hard ink shadow, down and right, as fractions. */
@@ -174,28 +218,86 @@ function shadeOf(hex, k) {
  * ------------------------------------------------------------------ */
 
 /*
- * Lay a word out: the advance of each glyph at `px`, and the whole width.
- * Sets the context's font, which the drawing below relies on. A space is
- * narrower than the font's, because lettering is set tight.
+ * Lay a word out: the advance of each glyph at `px`, where its centre sits
+ * inside that advance, and the whole width. Sets the context's font, which
+ * the drawing below relies on.
+ *
+ * THE SPACING, and why it is not one measure per glyph (ART-1, FUN-10).
+ * Every glyph is drawn on its own, so the font never kerns them; the
+ * layout has to. A glyph's advance is its own width plus the font's kern
+ * against the glyph after it, which the font tells us as the width of the
+ * pair less the widths of the two: that is what closes the holes after L,
+ * A and before an apostrophe ("MUL TIPLA YER", "BARDWELL 'S"), and costs
+ * nothing a font that has no pair for those two letters does not already
+ * cost. The whole is then set tight, 0.95 of it, as it always was.
+ *
+ * A space is the font's space plus the outline, because two outlines, one
+ * either side, eat that much of it: at 0.62 of the space and no allowance
+ * for the ink the words ran together ("THETOWN", "FIVEINCHTRACKS"). The
+ * drop's reach is added too, because the hard drop of the word before
+ * reaches into the gap and reads as ink. `ink` is the outline as a
+ * fraction of the size.
+ *
+ * Widths are measured once per glyph and per pair at one reference size
+ * and scaled, which a font's outlines do exactly, and kept: so a title
+ * fitted three times, or a callout on its fiftieth showing, asks the font
+ * nothing new. Nothing here runs per frame either way.
  */
-function layout(ctx, text, px) {
-  ctx.font = `900 ${px}px ${FONT}`;
-  const chars = Array.from(text);
+const REF = 100;
+const WIDTHS = new Map();
+function refWidth(ctx, s) {
+  let w = WIDTHS.get(s);
+  if (w === undefined) {
+    const font = ctx.font;
+    ctx.font = `900 ${REF}px ${fontNow()}`;
+    w = ctx.measureText(s).width;
+    ctx.font = font;
+    if (WIDTHS.size > 4096) {
+      WIDTHS.clear();
+    }
+    WIDTHS.set(s, w);
+  }
+  return w;
+}
+
+function layout(ctx, text, px, ink = INK_W) {
+  ctx.font = `900 ${px}px ${fontNow()}`;
+  if ('fontKerning' in ctx) {
+    ctx.fontKerning = 'normal';
+  }
+  const k = px / REF;
+  /* A string, or the units already cut (drawRuns cuts each run on its
+   * own, so a unit never straddles two colours). */
+  const chars = Array.isArray(text) ? text : unitsOf(text);
   const adv = new Array(chars.length);
+  const mid = new Array(chars.length);
   let w = 0;
   for (let i = 0; i < chars.length; i += 1) {
-    const a = ctx.measureText(chars[i]).width * (chars[i] === ' ' ? 0.62 : 0.95);
+    const c = chars[i];
+    let a;
+    if (c === ' ') {
+      a = refWidth(ctx, ' ') * k + px * (ink + DROP_X);
+      mid[i] = a * 0.5;
+    } else {
+      const g = refWidth(ctx, c) * k;
+      const n = chars[i + 1];
+      const kern = n && n !== ' ' ? (refWidth(ctx, c + n) - refWidth(ctx, c) - refWidth(ctx, n)) * k : 0;
+      a = (g + kern) * 0.95;
+      mid[i] = g * 0.475;
+    }
     adv[i] = a;
     w += a;
   }
-  return { chars, adv, w };
+  return {
+    chars, adv, mid, w,
+  };
 }
 
 /* The width a word will take at `px`, including the slant and the drop
  * that reach past its last advance. `inkW` is the outline as a fraction of
  * the size, INK_W unless a title asks for a finer one. */
 export function wordWidth(ctx, text, px, inkW = INK_W) {
-  return layout(ctx, text, px).w + px * (SLANT * ASC + DROP_X + inkW);
+  return layout(ctx, text, px, inkW).w + px * (SLANT * ASC + DROP_X + inkW);
 }
 
 /*
@@ -221,13 +323,15 @@ export function drawWord(ctx, text, x, y, px, fill, opts = {}) {
  */
 export function drawRuns(ctx, runs, x, y, px, opts = {}) {
   const text = runs.map((r) => r.text).join('');
-  const { chars, adv, w } = layout(ctx, text, px);
+  const units = [];
   const runOf = [];
   runs.forEach((r, k) => {
-    for (let n = Array.from(r.text).length; n > 0; n -= 1) {
+    for (const u of unitsOf(r.text)) {
+      units.push(u);
       runOf.push(k);
     }
   });
+  const { chars, adv, mid, w } = layout(ctx, units, px, opts.inkW > 0 ? opts.inkW : INK_W);
   const x0 = x;
   const ink = px * (opts.inkW > 0 ? opts.inkW : INK_W);
   const seed = opts.seed || text;
@@ -248,7 +352,7 @@ export function drawRuns(ctx, runs, x, y, px, opts = {}) {
         const lift = (hash(seed, i * 3 + 1) - 0.5) * 0.07 * px;
         const sc = (i === 0 ? 1.08 : 1) + (hash(seed, i * 3 + 2) - 0.5) * 0.05;
         ctx.save();
-        ctx.translate(gx + a * 0.5 + dx, y + lift + dy);
+        ctx.translate(gx + mid[i] + dx, y + lift + dy);
         ctx.rotate(rot);
         ctx.transform(1, 0, -SLANT, 1, 0, 0);
         ctx.scale(sc, sc);
@@ -564,7 +668,10 @@ export function drawBurst(ctx, cx, cy, rx, ry, seed, px, maxReach = BURST_REACH)
  */
 export function paintCall(canvas, spec) {
   const ctx = canvas.getContext('2d');
-  const word = String(spec.word || '').toUpperCase();
+  const word = String(said(spec.word) || '').toUpperCase();
+  if (SAY) {
+    spec = { ...spec, line: said(spec.line), tag: said(spec.tag) };
+  }
   const reach = spec.reach > 0 ? spec.reach : BURST_REACH;
   const measure = (px) => {
     const pp = px * 0.62;
@@ -681,9 +788,35 @@ export function paintSfx(canvas, text, px, fill) {
  * canvas's left edge the lettering's own left edge is, so the caller can
  * lay it on the heading's baseline and left edge.
  */
+/*
+ * A title's runs in the pilot's language. One run is said as it is. A
+ * title of several runs is a phrase cut into words for their colours
+ * ("THIS IS" in cream, "YOU" in mint), and a word on its own is not what
+ * the catalogue holds, so the phrase is said whole and its words take the
+ * colours in turn again. A script that sets a phrase without spaces is cut
+ * once, in the middle, so a two colour title is still two colours.
+ */
+function toldRuns(runs) {
+  if (!SAY || runs.length < 2) {
+    return runs.map((r) => ({ text: said(r.text), fill: r.fill }));
+  }
+  const whole = runs.map((r) => r.text).join('');
+  const told = String(SAY(whole));
+  if (told === whole) {
+    return runs.map((r) => ({ text: said(r.text), fill: r.fill }));
+  }
+  let words = told.trim().split(' ').filter(Boolean);
+  if (words.length < 2) {
+    const u = Array.from(told.trim());
+    words = u.length > 3 ? [u.slice(0, Math.ceil(u.length / 2)).join(''), u.slice(Math.ceil(u.length / 2)).join('')] : [told.trim()];
+    return words.map((w, i) => ({ text: w, fill: runs[Math.min(i, runs.length - 1)].fill }));
+  }
+  return words.map((w, i) => ({ text: i < words.length - 1 ? `${w} ` : w, fill: runs[i % runs.length].fill }));
+}
+
 export function paintTitle(canvas, runs, px, opts = {}) {
   const ctx = canvas.getContext('2d');
-  const up = runs.map((r) => ({ text: String(r.text).toUpperCase(), fill: hexOf(r.fill) }));
+  const up = toldRuns(runs).map((r) => ({ text: String(r.text).toUpperCase(), fill: hexOf(r.fill) }));
   const text = up.map((r) => r.text).join('');
   const inkW = opts.inkW > 0 ? opts.inkW : INK_W;
   const measure = (s) => {

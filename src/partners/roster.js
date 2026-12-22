@@ -1,7 +1,7 @@
 /*
  * roster.js: the partners, and the one list all three repositories read.
  *
- * WHO. Three businesses and a club back WebFPV, each exclusive in its kind:
+ * WHO. Three businesses and a club back WebFPV, and from 2026-10-20 a fourth business, weBLEEDfpv, the USA micro drone partner, each exclusive in its kind:
  * Global Drone Solutions as the official training partner, Mantis FPV as the
  * official retail partner, and the West Coast Multirotor Club as the official
  * club partner. The owner named them on 2026-09-27 and approved the plan that
@@ -43,6 +43,10 @@
  *           LINK_KINDS, because the board counts each link as a closed word.
  *   logo    the files under assets/partners/, as paths from the repository
  *           root (see LOGO FILES), and the artwork's width over its height.
+ *           `monoAspect`, when the one colour file is not the colour file's
+ *           shape: weBLEEDfpv's colour mark is a stacked sticker with a drone
+ *           under the name, and the one colour file is their flat wordmark,
+ *           because a row of marks at one height needs the long one.
  *   mark    how the simulator paints them into a freestyle map: `field` is
  *           the colour of the painted panel the logo sits on, dark for a logo
  *           drawn for dark grounds and cream for one drawn for light ones.
@@ -90,6 +94,7 @@ export const ROLE_TITLES = Object.freeze({
   training: 'Official training partner',
   retail: 'Official retail partner',
   club: 'Official club partner',
+  micro: 'Official USA micro drone partner',
 });
 
 /* What a link on a partner's card can be. A closed list, because the board
@@ -161,6 +166,22 @@ export const PARTNERS = Object.freeze([
     logo: { colour: 'wcmrc/colour.png', mono: 'wcmrc/mono.png', aspect: 708 / 252 },
     mark: { field: '#f3ead4' },
   }),
+  partner({
+    slug: 'webleedfpv',
+    name: 'weBLEEDfpv',
+    short: 'weBLEEDfpv',
+    role: 'micro',
+    about: 'A community driven FPV drone company based in Syracuse, New York. Whoop kits, parts, LED gates and gear, built for pilots, by pilots.',
+    /* The owner named them on 2026-10-20 as the USA micro drone partner and
+     * gave both marks. The sentence above is a DRAFT in the roster's usual
+     * sense: weBLEEDfpv sign off their own, and it is their own
+     * description from webleedfpv.com, checked 2026-10-20. */
+    links: [
+      { kind: 'site', label: 'Visit weBLEEDfpv', href: 'https://webleedfpv.com/' },
+    ],
+    logo: { colour: 'webleedfpv/colour.png', mono: 'webleedfpv/mono.png', aspect: 1200 / 506, monoAspect: 1200 / 190 },
+    mark: { field: '#f3ead4' },
+  }),
 ]);
 
 /*
@@ -195,6 +216,20 @@ export const MAP_ONLY_PARTNERS = Object.freeze([
     logo: { colour: 'yourfpv/colour.png', mono: 'yourfpv/mono.png', aspect: 869 / 570 },
     mark: { field: '#f3ead4' },
   }),
+  /* Black artwork on the cream field, which is the brand's own livery. Paid
+   * one-off supporter, agreed 2026-11-05, the YourFPV tier. The aspect is
+   * the cropped stacked mark, 428 by 242 with its padding. */
+  partner({
+    slug: '369drone',
+    name: '369DRONE',
+    short: '369DRONE',
+    about: 'Japanese FPV racing drone brand. Frames, parts and electronics for competitive FPV racing, including the MIROKU frame.',
+    links: [
+      { kind: 'site', label: 'Visit 369DRONE', href: 'https://369drone.jp/' },
+    ],
+    logo: { colour: '369drone/colour.png', mono: '369drone/mono.png', aspect: 428 / 242 },
+    mark: { field: '#f3ead4' },
+  }),
 ]);
 
 /*
@@ -215,7 +250,37 @@ export const PATRON_MAP_BRANDS = Object.freeze([
     logo: { colour: 'quadconfig/colour.png', mono: 'quadconfig/mono.png', aspect: 1882 / 400 },
     mark: { field: '#323f5d' },
   }),
+  // Konex Drone's logo, supplied by the owner on 2026-10-12. No site link on record, so it is a patron style sign.
+  partner({
+    slug: 'konexdrone',
+    name: 'Konex Drone',
+    short: 'Konex Drone',
+    logo: { colour: 'konexdrone/colour.png', mono: 'konexdrone/mono.png', aspect: 640 / 226 },
+    mark: { field: '#f3ead4' },
+  }),
+  /* Drone Factory's logo, supplied by the owner on 2026-10-26, who asked for it on a few maps and not every one,
+   * small, to go with their link https://webfpv.org/?ref=dronefactory. `maps` is the allow list (see shownOn):
+   * Heads' house, Bardwell's house and Nick's. Hibari Yard is out: its walls are all taken, and the chooser's last resort is a big ground logo. Black artwork, so it sits on the cream field. */
+  partner({
+    slug: 'dronefactory',
+    name: 'Drone Factory',
+    short: 'Drone Factory',
+    logo: { colour: 'dronefactory/colour.png', mono: 'dronefactory/mono.png', aspect: 456 / 175 },
+    mark: { field: '#f3ead4' },
+    maps: ['heads', 'bardwell', 'house'],
+  }),
 ]);
+
+/*
+ * Whether a patron is shown on a map. A patron with no `maps` list is on every
+ * map that shows patrons. One with a list is on those maps only: 'starter'
+ * (Hibari Yard, the built map the sim opens on), 'city' (the town), 'house'
+ * (Nick's), 'heads', 'bardwell', and 'built:<id>' for a board map. A brand
+ * the owner wants on a few maps and not all of them is what this is for.
+ */
+export function shownOn(p, mapId) {
+  return !p.maps || p.maps.includes(mapId);
+}
 
 export const PARTNER_SLUGS = Object.freeze(PARTNERS.map((p) => p.slug));
 export const MAP_ONLY_PARTNER_SLUGS = Object.freeze(MAP_ONLY_PARTNERS.map((p) => p.slug));

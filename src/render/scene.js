@@ -58,6 +58,7 @@ import { PIPE_OD as RACEGOW_PIPE_OD_TRUE,
   ROOM_WIDTH as ROOM_WIDTH_TRUE, ROOM_DEPTH as ROOM_DEPTH_TRUE,
   ROOM_HEIGHT as ROOM_HEIGHT_TRUE } from '../trackbuilder/racegow.js';
 import { MICRO_SCALE } from '../game/track.js';
+import { CORNER, cornerPlace } from '../game/pilotscorner.js';
 
 /*
  * A RACEGOW ROOM, IN THE SCENE'S METRES RATHER THAN RACEGOW'S OWN.
@@ -94,9 +95,10 @@ import { makeShadowRate } from './shadowrate.js';
 import { circuitPoint, CIRCUIT_POINTS, CIRCUIT_STATIONS } from '../game/circuit.js';
 import { GUIDE, guideFromPolyline } from '../game/guide.js';
 /* The gate frame belongs to the scorer, so the mesh and the test agree. */
-import { travelAxis } from '../game/race.js';
+import { alsoOpenings, travelAxis } from '../game/race.js';
 import { buildGuideMesh } from './marks.js';
 import { createRaceLine } from './raceline.js';
+import { createFlightLine } from './flightline.js';
 /* The printed vinyl a course is dressed in, shared with the track builder's
  * own preview so an author sees the gates they will fly. See src/art/. */
 import {
@@ -104,6 +106,7 @@ import {
   paintGateHeader, paintGateSleeve, paintFlagSailPair, paintGroundLogo, GROUND_TURF,
   flagMast, flagSailProfile,
 } from '../art/banners.js';
+import { paintSprayed } from '../art/sponsorpaint.js';
 import {
   assembleStartBlock, startBlockDeck, startBlockDeckHeight, START_BLOCK_WOOD, START_BLOCK_WOOD_DARK,
   START_BLOCK_FOAM, START_BLOCK_LIP,
@@ -171,11 +174,18 @@ function makeBaker() {
     const meshes = [];
     for (const b of buckets.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(b.geos, false), b.material);
-      if (!b.hull) {
+      /* A night race's LED strip: light, so it casts nothing, and on the no
+       * ink layer whatever layer the rest of the bake is on, because the
+       * depth edge pass draws a dark line inside a strip a few pixels wide
+       * and that line is all that would be left of it at 30 m. */
+      const noInk = Boolean(b.material.userData.noInk);
+      if (!b.hull && !noInk) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
       }
-      if (layer) {
+      if (noInk) {
+        mesh.layers.set(1);
+      } else if (layer) {
         mesh.layers.set(layer);
       }
       scene.add(mesh);
@@ -189,6 +199,77 @@ function makeBaker() {
 
 const SUN_DIR = new THREE.Vector3(0.60, 0.50, 0.62).normalize();
 const HORIZON = 0xf2e3cb;
+
+/*
+ * A NIGHT RACE, the owner's ask of 2026-11-03 ("do the led gates"), and the
+ * sixth item of the race study: a track whose author ticked Night race is
+ * flown under a dark sky with every gate outlined in LED strip, the way a
+ * club runs a night round. It is the track's choice and not the pilot's, so
+ * everybody in a room flies the same picture, and only a full sized race
+ * track can make it: a whoop room has its lights on and a map has its own
+ * time of day.
+ *
+ * IT COSTS LESS THAN A DAY, NOT MORE, because the latency rule says it must
+ * not cost more. There is no real light anywhere in it: the strips are
+ * unlit colour, which is what an LED reads as to a camera at night, and the
+ * moon is the sun turned down and turned blue. The shadow pass is off,
+ * because a moon behind cloud casts nothing a pilot uses, and the clouds
+ * are not built. Every strip on the course shares one material per colour,
+ * so the whole lot bakes into one or two draw calls (makeBaker's noInk).
+ *
+ * The colours are the brand's: sakura for the gates, amber for the flags,
+ * mint for the start, and the target keeps its own green, which nothing
+ * else on a night course is.
+ */
+const NIGHT = {
+  horizon: 0x26305a,
+  high: 0x060a1c,
+  fogNear: 70,
+  fogFar: 1100,
+  moonDir: new THREE.Vector3(-0.42, 0.46, -0.58).normalize(),
+  moon: 0xa8bdf0,
+  moonI: 0.42,
+  hemiSky: 0x3a4c7e,
+  hemiGround: 0x141a16,
+  hemiI: 0.36,
+  /* What an unlit colour (a far treeline, a printed board) is multiplied by,
+   * since no light reaches it to dim it the way the moon dims the rest. */
+  unlit: 0.14,
+};
+const LED_GATE = 0xff4fa8;
+const LED_START = 0x7dffb4;
+const LED_FLAG = 0xffb347;
+/* Set by buildFieldScene before any obstacle is built, read by the builders
+ * below; the same module state pattern as MICRO_SCALE's callers use. */
+let nightBuild = false;
+/*
+ * ONE material for every strip of every colour, the colour carried by the
+ * vertices, so the bake merges the whole course's LED into ONE draw call
+ * rather than one per colour. Unfogged: a strip of light at 50 m is as
+ * bright as one at 5, and fog the colour of the night sky would put it out.
+ */
+let ledMat = null;
+function ledMaterial() {
+  if (!ledMat) {
+    ledMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    ledMat.userData.noInk = true;
+    ledMat.userData.nightKeep = true;
+  }
+  return ledMat;
+}
+/* Paint a geometry one LED colour, in place, and hand it back. */
+function ledPaint(geo, hex) {
+  const c = new THREE.Color(hex);
+  const n = geo.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) {
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
 
 /*
  * THE ROOM a micro track is flown in.
@@ -317,7 +398,13 @@ const SKY_GLSL = /* glsl */ `
      * degree half angle, ramp out to 1.6.
      */
     float sd = max(dot(vd, normalize(sunDir)), 0.0);
+    #ifdef NIGHT_SKY
+    /* The moon's halo: tight and cool. The sun's warm glow on a dark sky
+     * was a street lamp a fifth of the sky across. */
+    col += vec3(0.62, 0.70, 0.95) * pow(sd, 400.0) * 0.35;
+    #else
     col += vec3(1.0, 0.80, 0.42) * pow(sd, 40.0) * 0.30;
+    #endif
     col = mix(col, vec3(0.985, 0.965, 0.905), smoothstep(0.99961, 0.99985, sd));
     return col;
   }
@@ -582,7 +669,12 @@ const FENCE = {
  *
  * The canvas is one tile 64 px square and the material repeats it, so the
  * whole kilometre of fence carries 16 kB of texture rather than a bitmap of
- * the run. RepeatWrapping in x only, because the fabric is one panel tall.
+ * the run. RepeatWrapping both ways. The boundary fence is one panel tall
+ * and reads v 0 to 1 only, so it cannot tell, but the pilots' corner's net
+ * is 2.2 m of the same fabric, v 0 to 2.1, and clamped in v everything above
+ * the first panel was the tile's top row stretched into vertical streaks.
+ * The tile joins itself on every edge (the diagonals wrap), so repeating it
+ * in v is seamless.
  */
 function chainLinkTexture() {
   const N = 64;
@@ -606,7 +698,7 @@ function chainLinkTexture() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   return tex;
 }
@@ -962,7 +1054,14 @@ function pitchSurface(pitch, course, sponsorMarks) {
       ctx.translate(toPx(dec.x), toPy(dec.z));
       ctx.rotate(-dec.yaw);
       ctx.translate(-bw * 0.5, -bd * 0.5);
-      paintGroundLogo(ctx, bw, bd, { logo: mark });
+      /* Sprayed, as a pitch sponsor is (src/art/sponsorpaint.js). Drawn
+       * into a canvas of its own and stamped here, so the blade speckle is
+       * in the mark's pixels and not the pitch's. Runs at load only. */
+      const spray = document.createElement('canvas');
+      spray.width = Math.max(2, Math.round(bw));
+      spray.height = Math.max(2, Math.round(bd));
+      paintSprayed(spray.getContext('2d', { willReadFrequently: true }), spray.width, spray.height, { logo: mark, seed: seedOfDecal(dec) });
+      ctx.drawImage(spray, 0, 0, bw, bd);
       ctx.restore();
       sponsorMarks.painted += 1;
     }
@@ -1049,6 +1148,12 @@ function pitchSurface(pitch, course, sponsorMarks) {
     img.src = logos[slot];
   }
   return mesh;
+}
+
+/* A decal's own noise seed from where it lies, so two copies of one mark on
+ * one pitch do not break up alike. Integers only. */
+function seedOfDecal(dec) {
+  return (Math.imul(Math.round(dec.x * 100), 73856093) ^ Math.imul(Math.round(dec.z * 100), 19349663)) | 0;
 }
 
 /*
@@ -1702,8 +1807,8 @@ function sharedObstacleMats() {
  * robin, so fifteen gates and five marks put each mark on three gates spread
  * down the lap rather than on three gates in a row.
  *
- * THE SAILS ALTERNATE TWO WAYS AT ONCE. A teardrop flag's sweep is navy or
- * red so a line of them down a course reads as a run rather than a repeat,
+ * THE SAILS ALTERNATE TWO WAYS AT ONCE. A teardrop flag's sweep is yellow or
+ * orange so a line of them down a course reads as a run rather than a repeat,
  * and now it also has to cycle through the sponsors. `sails` is the run a
  * line of flags wears: sail i carries mark i mod n with the accent i mod 2,
  * which needs lcm(n, 2) entries before it repeats. A gate's own header
@@ -1776,22 +1881,43 @@ function bannerKit(logoUrls, key, sponsorMarks) {
     return mat;
   };
 
+  /*
+   * THE BACK OF A GATE CARRIES NO MARK. A sponsor's logo is printed on the face a pilot sees while
+   * flying through, the approach face, and the reverse is the same racing dress without it (the
+   * chequer, the header's motif and the number zone), because a mark nobody flies toward is a mark
+   * nobody sees. One set, shared by every gate on the course, painted once and never repainted
+   * (slot -1 matches no job), so it costs three textures for the course and not three per mark. A
+   * course with no mark has nothing to leave off, so its back is its front and nothing extra is made.
+   */
+  const marked = urls.some(Boolean);
+  const back = marked ? {
+    header: printed(paint(-1, BANNER_SIZE.header, paintGateHeader, { markless: true }), 'hdrb'),
+    sleeve: printed(paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { markless: true }), 'slvb'),
+    sleeveFlipped: printed(paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true, markless: true }), 'slvfb'),
+  } : null;
+
   const dress = [];
   for (let i = 0; i < n; i += 1) {
+    const header = printed(paint(i, BANNER_SIZE.header, paintGateHeader, {}), `hdr${i}`);
+    const sleeve = printed(paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {}), `slv${i}`);
+    /* The far leg's, painted mirrored rather than scaled onto the mesh. */
+    const sleeveFlipped = printed(paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true }), `slvf${i}`);
     dress.push({
-      header: printed(paint(i, BANNER_SIZE.header, paintGateHeader, {}), `hdr${i}`),
-      sleeve: printed(paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {}), `slv${i}`),
-      /* The far leg's, painted mirrored rather than scaled onto the mesh. */
-      sleeveFlipped: printed(paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true }), `slvf${i}`),
+      header,
+      sleeve,
+      sleeveFlipped,
+      headerBack: back ? back.header : header,
+      sleeveBack: back ? back.sleeve : sleeve,
+      sleeveFlippedBack: back ? back.sleeveFlipped : sleeveFlipped,
       /* This gate's own header pennants: its mark, both accents. */
-      sails: [sailOf(i, 'navy'), sailOf(i, 'red')],
+      sails: [sailOf(i, 'yellow'), sailOf(i, 'orange')],
     });
   }
 
   const runLength = n % 2 === 0 ? n : n * 2;
   const sails = [];
   for (let i = 0; i < runLength; i += 1) {
-    sails.push(sailOf(i % n, i % 2 === 1 ? 'red' : 'navy'));
+    sails.push(sailOf(i % n, i % 2 === 1 ? 'orange' : 'yellow'));
   }
 
   const kit = {
@@ -1956,6 +2082,8 @@ function apertureMarkers(group, sills, clearWs, clearHs, stack, isStart, primary
   const haloMat = new THREE.MeshBasicMaterial({
     color: ringColor, transparent: true, opacity: 0.5, fog: true,
   });
+  ringMat.userData.nightKeep = true;
+  haloMat.userData.nightKeep = true;
   const rings = [];
   const halos = [];
   for (let k = 0; k < stack; k += 1) {
@@ -2060,6 +2188,49 @@ function apertureMarkers(group, sills, clearWs, clearHs, stack, isStart, primary
     lvlHalo.layers.set(1);
     group.add(lvlHalo);
     halos.push(lvlHalo);
+    /*
+     * A NIGHT RACE'S LED STRIP round every opening, lit whether or not the
+     * race wants this one next, because at night an unlit frame is not
+     * there at all. It runs round the very edge of the clear opening, a
+     * little deeper than the target's bar and a few millimetres outside it,
+     * so the target's green still reads inside it and the two never share a
+     * face to flicker on. Static, on a shared material: the bake merges every
+     * strip on the course into one draw call per colour.
+     */
+    if (nightBuild && !micro) {
+      const led = 0.06;
+      const out = 0.004;
+      const deep = bar * 1.35;
+      const ledGeos = [];
+      const box = (len, ang, x, y) => {
+        const geo = new THREE.BoxGeometry(len, led, deep);
+        geo.rotateZ(ang);
+        geo.translate(x, y, 0);
+        ledGeos.push(geo);
+      };
+      if (shape === 'square' && !holes) {
+        box(clearW + out * 2, 0, 0, cy + halfH - led * 0.5 + out);
+        box(clearW + out * 2, 0, 0, cy - halfH + led * 0.5 - out);
+        box(clearH + out * 2, Math.PI / 2, -halfW + led * 0.5 - out, cy);
+        box(clearH + out * 2, Math.PI / 2, halfW - led * 0.5 + out, cy);
+      } else if (holes) {
+        for (const seg of polygonBars(holes[k].poly, led)) {
+          box(seg.len, seg.angle, seg.x, seg.y);
+        }
+      } else {
+        for (const seg of outlineBars(shape, halfW + out, halfH + out, led)) {
+          box(seg.len, seg.angle, seg.x, cy + seg.y);
+        }
+      }
+      if (ledGeos.length) {
+        const strip = new THREE.Mesh(
+          ledPaint(mergeGeometries(ledGeos, false), isStart ? LED_START : LED_GATE),
+          ledMaterial(),
+        );
+        strip.layers.set(1);
+        group.add(strip);
+      }
+    }
   }
   const ring = rings[0];
   const halo = halos[0];
@@ -2614,13 +2785,15 @@ function specFor(kindName) {
  * turned so the design reads the right way round from behind, the way a
  * double sided banner is actually printed.
  */
-function printedPanel(w, h, depth, mat, substrate) {
+function printedPanel(w, h, depth, mat, substrate, backMat = mat) {
   const g = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), substrate);
   board.castShadow = true;
   g.add(board);
+  /* +z faces the pilot on approach (the mesh is built facing along its travel, which runs toward -z),
+   * so `mat` is the marked face and `backMat` the reverse. Equal when a gate is flown both ways. */
   for (const sz of [-1, 1]) {
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sz < 0 ? backMat : mat);
     face.position.z = sz * (depth * 0.5 + 0.004);
     if (sz < 0) {
       face.rotation.y = Math.PI;
@@ -2700,12 +2873,12 @@ function panelCaps(kind, cx, cy, halfLong, halfShort, axis) {
   return out;
 }
 
-function gateBanner(index, outerW, headerMat, substrate) {
+function gateBanner(index, outerW, headerMat, substrate, headerBackMat = headerMat) {
   const mats = sharedObstacleMats();
   const group = new THREE.Group();
   const boardH = GATE_BANNER_H;
   const boardW = Math.max(0.9, outerW);
-  group.add(printedPanel(boardW, boardH, 0.05, headerMat, substrate));
+  group.add(printedPanel(boardW, boardH, 0.05, headerMat, substrate, headerBackMat));
 
   /*
    * The number, as many digits as it takes. This used to be
@@ -2989,7 +3162,12 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
       const w = s.dims.width;
       const d = s.dims.depth;
       const h = s.dims.height;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.panel);
+      /* A length of frame pipe (isPvcPipe in elements.js) is a tube in the frame's
+       * material rather than a white board. Its collider below is the same either way:
+       * one capsule along it, radius half its depth, which is the pipe. */
+      const box = s.pvc
+        ? new THREE.Mesh(new THREE.CylinderGeometry(d * 0.5, d * 0.5, w, 8).rotateZ(Math.PI * 0.5), mats.frame)
+        : new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.panel);
       box.position.set(s.x, y + h * 0.5, s.z);
       box.rotation.y = s.yaw;
       box.castShadow = true;
@@ -3104,9 +3282,11 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
      */
     if (s.type === 'pole') {
       const { r, h } = markerBuild('pole', s.dims);
+      /* A length of frame pipe (isPvcPipe in elements.js) is the frame's own tube, and
+       * shares its material, so the baker folds it into the frame's draw. */
       const pipe = new THREE.Mesh(
         new THREE.CylinderGeometry(r, r, h, 10),
-        celMaterial({ color: 0xc0392b, rim: 0.22 }),
+        s.pvc ? mats.frame : celMaterial({ color: 0xc0392b, rim: 0.22 }),
       );
       pipe.position.set(s.x, y + h * 0.5, s.z);
       pipe.castShadow = true;
@@ -3117,7 +3297,7 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
        * growing out of the floor. */
       const foot = new THREE.Mesh(
         new THREE.BoxGeometry(r * 4, r * 1.6, r * 4),
-        celMaterial({ color: 0xc0392b, rim: 0.18 }),
+        s.pvc ? mats.frame : celMaterial({ color: 0xc0392b, rim: 0.18 }),
       );
       foot.position.set(s.x, y + r * 0.8, s.z);
       foot.castShadow = true;
@@ -3161,6 +3341,12 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
         kit, () => 0.5, height, s.x, s.z, markerIndex,
         built.h, built.r, s.baseY,
       );
+      /* At night the mast is the LED: a lit tube is how a club marks a flag
+       * after dark, and the sail alone would be a dark rag on a dark field. */
+      if (nightBuild) {
+        made.pole.geometry = ledPaint(made.pole.geometry.clone(), LED_FLAG);
+        made.pole.material = ledMaterial();
+      }
       markerIndex += 1;
       made.group.rotation.y = s.yaw;
       made.group.updateMatrixWorld(true);
@@ -3213,9 +3399,162 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
           deck: startBlockDeck(s.dims.padSize),
         });
       }
+      if (course.trackClass !== 'micro') {
+        pilotsCorner(course, s, height, colliders, baker);
+      }
     }
   }
   return markerHosts;
+}
+
+/*
+ * THE PILOTS' CORNER, behind a five inch track's start pads.
+ *
+ * A club race day has the same three things behind the start line every time: a pop up shade for the pilots, the
+ * timing table under it, and a run of safety net between them and the pads. The field had none of it, so the start
+ * of every track was a row of launch stands on bare grass. The owner's pick of 2026-11-03, item 4 of the 5 inch race
+ * pass.
+ *
+ * NO NEW DRAW CALL. Every part is baked in a material the field already draws: the gates' frame tube for the legs and
+ * the table's frame, their vinyl for the canopy and the table top, and the boundary fence's chain link for the net
+ * (same options, same key, so the baker folds it into the fence's bucket). About two hundred triangles.
+ *
+ * SOLID AS DRAWN, the map rule: each leg is a capsule, the canopy and the table top are capsules across their width,
+ * and the net is a fence run, the same shape the boundary fence is given.
+ *
+ * WHICH WAY IS BEHIND. Away from the first station the lap flies, which is where the pads launch to. Plan geometry at
+ * scene build, nothing per frame.
+ *
+ * NEVER IN THE LAP. Put 5.5 m behind the pads on every track for a month, it stood in the racing line on 17 of the
+ * board's 52 tracks with pads, every one published before it existed. Where it goes, and the sizes below, are
+ * src/game/pilotscorner.js, which keeps it off the line and off every other piece of the track.
+ */
+function pilotsCorner(course, s, height, colliders, baker) {
+  /*
+   * WHERE, decided in src/game/pilotscorner.js against the racing line and everything else on the track, because
+   * this file cannot be loaded by a check in plain Node. The owner's place when it is clear, the nearest clear place
+   * along the start line or further back when it is not, and nowhere when nothing in reach is clear: a corner that
+   * stands in the lap is a wall across somebody's start and finish gate (bug-10188c67).
+   */
+  const place = cornerPlace(course, s);
+  if (!place) {
+    return;
+  }
+  const mats = sharedObstacleMats();
+  const { fx, fz, ax, az } = place;
+  /* Behind the pads and across, to the pilots' right as they face the course, from the slot the corner was given. */
+  const at = (back, across) => {
+    const b = back + place.deeper;
+    const a = across + place.across;
+    return { x: s.x - fx * b + ax * a, z: s.z - fz * b + az * a };
+  };
+  const yaw = Math.atan2(fx, fz);
+  const g = new THREE.Group();
+  const tube = 0.025;
+
+  /* The shade: four legs, a flat valance and a low peak. */
+  const c = at(CORNER.back, 0);
+  const cy = height(c.x, c.z);
+  const half = CORNER.shade / 2;
+  const legGeo = new THREE.CylinderGeometry(tube, tube, CORNER.legH, 5);
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const p = at(CORNER.back + v * half, u * half);
+    const ly = height(p.x, p.z);
+    const leg = new THREE.Mesh(legGeo, mats.frame);
+    leg.position.set(p.x, ly + CORNER.legH / 2, p.z);
+    g.add(leg);
+    colliders.add('obstacle', p.x, ly, p.z, p.x, ly + CORNER.legH, p.z, 0.06);
+  }
+  const valance = new THREE.Mesh(new THREE.BoxGeometry(CORNER.shade, 0.22, CORNER.shade), mats.panel);
+  valance.position.set(c.x, cy + CORNER.legH - 0.11, c.z);
+  valance.rotation.y = yaw;
+  g.add(valance);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(half * Math.SQRT2, CORNER.peak, 4, 1), mats.panel);
+  roof.position.set(c.x, cy + CORNER.legH + CORNER.peak / 2, c.z);
+  roof.rotation.y = yaw + Math.PI / 4;
+  g.add(roof);
+  /*
+   * The canopy, solid as drawn. It was three capsules of 0.35 m at 0.6 of the half side: solid half a metre over the
+   * eaves, 0.35 m past the two sides they ran across, and not solid at all for the last 0.15 m of the other two, so a
+   * quad could clip the canopy's edge and pass through it, or be stopped in clear air beside it. Now six runs of
+   * 0.25 m at half a metre centres, each shortened by its radius, which fills the 3 m square to its edges and no
+   * further, at the valance's height; and two thin runs higher up the middle for the peak. Measured with
+   * window.__hit straight down through a 0.2 m grid over the shade.
+   */
+  const canopyR = 0.25;
+  for (let k = 0; k < 6; k += 1) {
+    const v = -half + canopyR + k * ((CORNER.shade - canopyR * 2) / 5);
+    const a = at(CORNER.back + v, -(half - canopyR));
+    const b = at(CORNER.back + v, half - canopyR);
+    const y = cy + CORNER.legH + 0.03;
+    colliders.add('obstacle', a.x, y, a.z, b.x, y, b.z, canopyR);
+  }
+  for (const v of [-0.3, 0.3]) {
+    const a = at(CORNER.back + v, -0.45);
+    const b = at(CORNER.back + v, 0.45);
+    const y = cy + CORNER.legH + CORNER.peak * 0.55;
+    colliders.add('obstacle', a.x, y, a.z, b.x, y, b.z, 0.15);
+  }
+
+  /* The timing table under it. */
+  const t = at(CORNER.back + 0.4, 0);
+  const ty = height(t.x, t.z);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(CORNER.tableW, 0.04, CORNER.tableD), mats.panel);
+  top.position.set(t.x, ty + CORNER.tableH, t.z);
+  top.rotation.y = yaw;
+  g.add(top);
+  const tableLeg = new THREE.CylinderGeometry(0.018, 0.018, CORNER.tableH, 4);
+  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const p = at(CORNER.back + 0.4 + v * (CORNER.tableD / 2 - 0.05), u * (CORNER.tableW / 2 - 0.05));
+    const leg = new THREE.Mesh(tableLeg, mats.frame);
+    leg.position.set(p.x, height(p.x, p.z) + CORNER.tableH / 2, p.z);
+    g.add(leg);
+  }
+  const ta = at(CORNER.back + 0.4, -CORNER.tableW / 2);
+  const tb = at(CORNER.back + 0.4, CORNER.tableW / 2);
+  colliders.add('obstacle', ta.x, ty + CORNER.tableH * 0.5, ta.z, tb.x, ty + CORNER.tableH * 0.5, tb.z, CORNER.tableH * 0.5);
+
+  /* The net: as wide as the pads and the shade, in front of the shade, on two posts. Its width is netWidth's, the
+   * pads' own row: a fixed 1.2 m a pad left a row of eight at 3 m spacing standing 10 m wider than its net. */
+  const width = place.width;
+  const na = at(CORNER.net, -width / 2);
+  const nb = at(CORNER.net, width / 2);
+  const ya = height(na.x, na.z);
+  const yb = height(nb.x, nb.z);
+  /* The boundary fence's own material, option for option, so it lands in the fence's bucket. Made per world, never
+   * kept across one, because a world's dispose frees what it drew with. */
+  const cornerNet = celMaterial({
+    color: 0xffffff,
+    map: chainLinkTexture(),
+    alphaTest: 0.45,
+    transparent: false,
+    side: THREE.DoubleSide,
+    rim: 0.0,
+    key: 'chainlink',
+  });
+  const reps = Math.max(1, Math.round(width / 0.30));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    na.x, ya, na.z, nb.x, yb, nb.z, nb.x, yb + CORNER.netH, nb.z,
+    na.x, ya, na.z, nb.x, yb + CORNER.netH, nb.z, na.x, ya + CORNER.netH, na.z,
+  ]), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([
+    fx, 0, fz, fx, 0, fz, fx, 0, fz, fx, 0, fz, fx, 0, fz, fx, 0, fz,
+  ]), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([
+    0, 0, reps, 0, reps, CORNER.netH / FENCE.height,
+    0, 0, reps, CORNER.netH / FENCE.height, 0, CORNER.netH / FENCE.height,
+  ]), 2));
+  g.add(new THREE.Mesh(geo, cornerNet));
+  const postGeo = new THREE.CylinderGeometry(tube * 1.4, tube * 1.4, CORNER.netH + 0.1, 5);
+  for (const [p, py] of [[na, ya], [nb, yb]]) {
+    const post = new THREE.Mesh(postGeo, mats.frame);
+    post.position.set(p.x, py + (CORNER.netH + 0.1) / 2, p.z);
+    g.add(post);
+  }
+  colliders.add('wall', na.x, (ya + yb) / 2 + CORNER.netH / 2, na.z, nb.x, (ya + yb) / 2 + CORNER.netH / 2, nb.z,
+    CORNER.netH / 2);
+  baker.bake(g);
 }
 
 /*
@@ -3253,6 +3592,9 @@ function coursePlacements(course) {
      * lights, and no pipe is built for it. See isUnbuilt in
      * src/trackbuilder/elements.js. */
     unbuilt: structure.unbuilt === true,
+    /* Hung in the air: no uprights to the floor and no feet (isFloating in src/trackbuilder/elements.js). Not there for a
+     * gate that stands, which is every gate that has ever shipped. */
+    ...(structure.floating ? { floating: true } : {}),
     /* 'circle' for a hoop and 'hex' for a hex gate; not there for a gate. */
     ...(structure.shape ? { shape: structure.shape } : {}),
     /* A letter: which one, which way round it is built, and the size of its PRIMARY hole, which is what its pipe is
@@ -3347,6 +3689,12 @@ function coursePlacements(course) {
       byElement.set(st.elementId, pl);
       out.push(pl);
     }
+    /* A structure flown in opposite directions has two approach faces, so it keeps its mark on both. The
+     * mesh's own heading is the first station's, and a station flown the other way round is more than a
+     * quarter turn from it. */
+    if (Math.cos(st.yaw - pl.yaw) < 0) {
+      pl.bothWays = true;
+    }
     pl.stations.push({
       flyOrder: i,
       apertureIndex: st.apertureIndex,
@@ -3354,6 +3702,8 @@ function coursePlacements(course) {
       pitch: st.pitch,
       cue: st.cue ?? '',
       elementId: st.elementId,
+      /* The gates combined into this one (src/game/trackdoc.js), which score as it does. Nothing for any other. */
+      ...(st.also ? { also: st.also } : {}),
       /* A letter's hole scores where it is and as it is shaped, which is not the piece's middle and not a box:
        * the station says so. Nothing here for any other piece. */
       ...(st.poly ? {
@@ -3382,6 +3732,32 @@ function coursePlacements(course) {
       primary: 0,
       elementId: l.elementId,
       dress: structure.dress,
+      /* No pass goes through it, so no face is the approach face. */
+      bothWays: true,
+      stations: [],
+    });
+  }
+  /*
+   * The gates combined into a gate that is flown (`companions` in src/game/trackdoc.js): built like any gate and given
+   * no station, so they score nothing of their own and take no number. They are lit with their head, which the build
+   * loop below arranges, so unlike a loose face their lit parts are kept.
+   */
+  for (const l of course.companions ?? []) {
+    out.push({
+      companion: true,
+      headId: l.headId,
+      spec: specFor(l.structure, l.clearW, l.clearH),
+      x: l.x,
+      z: l.z,
+      baseY: l.baseY,
+      yaw: l.yaw,
+      pitch: l.pitch,
+      isStart: false,
+      plateIndex: course.stations.length,
+      primary: 0,
+      elementId: l.elementId,
+      dress: l.structure.dress,
+      bothWays: true,
       stations: [],
     });
   }
@@ -3541,7 +3917,7 @@ function tiltedGate(spec, index, isStart, pitch, opts = {}) {
     }
     const foot = at(sx * upX, -(halfH + tubeR));
     const postH = foot.y;
-    if (postH > 0.02) {
+    if (postH > 0.02 && spec.floating !== true) {
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(mastR, mastR, postH, 8),
         mats.frame,
@@ -3613,9 +3989,14 @@ function tiltedGate(spec, index, isStart, pitch, opts = {}) {
     });
   }
 
-  /* The lit target, in the pivot so it leans with the frame. Built at a sill
-   * of zero because the pivot already sits at the opening's centre. */
-  const marks = apertureMarkers(pivot, [-clearH * 0.5], clearW, clearH, 1, isStart, 0, micro);
+  /* The lit target, leaning with the frame. Built at a sill of zero because
+   * it sits at the opening's centre. It has a pivot of its own, the frame's
+   * twin, so that it alone stays live and the frame bakes (see `animate`). */
+  const lit = new THREE.Group();
+  lit.position.copy(pivot.position);
+  lit.rotation.x = pitch;
+  g.add(lit);
+  const marks = apertureMarkers(lit, [-clearH * 0.5], clearW, clearH, 1, isStart, 0, micro);
 
   /* The header rides on the leaning frame, above the opening in the frame's
    * own plane, so a pilot approaching from above reads it square on.
@@ -3631,6 +4012,7 @@ function tiltedGate(spec, index, isStart, pitch, opts = {}) {
       clearW + 4 * tubeR,
       opts.kit.header,
       isStart ? mats.panelStart : mats.panelRace,
+      opts.bothWays ? opts.kit.header : opts.kit.headerBack,
     );
     plate.position.set(0, halfH + tubeR * 3 + GATE_BANNER_H * 0.5 + 0.03, 0);
     pivot.add(plate);
@@ -3643,12 +4025,19 @@ function tiltedGate(spec, index, isStart, pitch, opts = {}) {
      * rides on the pivot, so its height above the opening's centre is
      * foreshortened by the tilt. */
     top: centreY + (halfH + tubeR * 3 + (micro ? 0 : GATE_BANNER_H + 0.03)) * Math.cos(pitch),
-    /* The whole leaning frame stays live rather than baking, because its
-     * parts sit inside a pivot whose rotation the baker would have to flatten
-     * and the lit target has to keep its per obstacle materials anyway. A
-     * course has a handful of dive gates, not a hundred, so the draw calls
-     * are affordable and the alternative is a baked gate that cannot pulse. */
-    animate: [pivot],
+    /* Only the lit target stays live. The leaning frame, its fittings and its
+     * header bake with every other obstacle: the baker takes each mesh's
+     * world matrix, so the pivot's lean is flattened into the merged buffer
+     * and the frame is drawn as it stood. It used to stay live whole, on the
+     * reasoning that a course has a handful of dive gates and the draw calls
+     * were affordable, and measured on a five inch field each one cost about
+     * 87 draw calls on High (its tubes, fittings and outline hulls, each its
+     * own draw twice): a track with a launch gate and a dive gate drew 319
+     * where the same track with plain gates drew 145. The owner asked for
+     * dives and launches in the chapter tracks on 2026-11-03, and latency
+     * comes first, so the frame bakes now and the pulse still works, because
+     * the materials it drives are the lit target's own. */
+    animate: [lit],
     ringMat: marks.ring.material,
     haloMat: marks.halo.material,
     /* A dive gate is one opening, so the per opening lists are one long. */
@@ -3700,7 +4089,7 @@ function shapedGate(spec, index, isStart, pitch, opts = {}) {
   const halfH = clearH * 0.5;
   /* Where every tube, joint, post and solid is, from src/props/aperture.js: the same numbers a flight
    * check flies against. What is built here is a mesh for each. */
-  const parts = frameParts(shape, halfW, halfH, tubeR, spec.sillH, pitch, spec.unbuilt === true);
+  const parts = frameParts(shape, halfW, halfH, tubeR, spec.sillH, pitch, spec.unbuilt === true, spec.floating === true);
   const centreY = parts.centreY;
 
   const pivot = new THREE.Group();
@@ -3996,7 +4385,9 @@ function obstacle(spec, index, isStart, opts = {}) {
    * runs either side of the gap. A stretch spans from the member between it and the opening below to the one
    * above it, so two built stretches meet at a member and a run ends at the member that holds its last opening. */
   const sillsAt = (k) => sills[k] + heights[k] + tubeR;
-  const stretchLo = (k) => (k === 0 ? 0 : sillsAt(k - 1));
+  /* A floating gate's uprights begin at the member under the lowest opening, not at the grass, and it has no feet. */
+  const floating = spec.floating === true && spec.sillH > 0;
+  const stretchLo = (k) => (k === 0 ? (floating ? spec.sillH - tubeR : 0) : sillsAt(k - 1));
   const stretchHi = (k) => (k === stack - 1 ? upTop : sillsAt(k));
   for (const sx of (unbuilt ? [] : [-1, 1])) {
     if (!postBuilt(sx)) {
@@ -4029,8 +4420,8 @@ function obstacle(spec, index, isStart, opts = {}) {
       g.add(post);
       caps.push({ kind: 'gate', ax: runX, ay: lo, az: 0, bx: runX, by: hi, bz: 0, r: tubeR });
     }
-    /* The foot stands under the lowest opening's stretch, so it goes with it. */
-    if (!stretchBuilt(sx, 0)) {
+    /* The foot stands under the lowest opening's stretch, so it goes with it. A floating gate stands on nothing. */
+    if (!stretchBuilt(sx, 0) || floating) {
       continue;
     }
 
@@ -4143,7 +4534,8 @@ function obstacle(spec, index, isStart, opts = {}) {
      * inside of the other. Mirrored in the PAINT, so nothing about the mesh
      * or its winding changes. */
     const sleeve = printedPanel(panelW, panelH, 0.03,
-      sx < 0 ? kit.sleeveFlipped : kit.sleeve, substrate);
+      sx < 0 ? kit.sleeveFlipped : kit.sleeve, substrate,
+      opts.bothWays ? undefined : (sx < 0 ? kit.sleeveFlippedBack : kit.sleeveBack));
     sleeve.position.set(cx, panelBottom + panelH * 0.5, 0);
     g.add(sleeve);
     caps.push(...panelCaps(
@@ -4168,7 +4560,7 @@ function obstacle(spec, index, isStart, opts = {}) {
   let plateHalfW = outerW * 0.5;
   let plateR = tubeR;
   if (!micro && !unbuilt && (!sides || sides.top)) {
-    const plateGroup = gateBanner(index, outerW, kit.header, substrate);
+    const plateGroup = gateBanner(index, outerW, kit.header, substrate, opts.bothWays ? kit.header : kit.headerBack);
     plateY = upTop + GATE_BANNER_H * 0.5 + 0.03;
     plateHalfW = plateGroup.userData.halfW;
     plateR = plateGroup.userData.r;
@@ -4813,27 +5205,31 @@ function attractOrbit(course, gates, tops, heightFn) {
   };
 }
 
-function skyDome(q = null) {
+function skyDome(q = null, night = false) {
   const geo = new THREE.SphereGeometry(1500, 40, 24);
   /* The streak cloud on Medium and High, compiled in rather than switched
    * by a uniform: Low's dome is main's program. It was a uniform branch
    * until the sweep after graphics pass 25, which found Low paying, in a
    * software renderer, for comic code it never drew (src/render/comic.js,
    * chunkOn), and a preset change builds the dome again anyway. */
-  const cirrus = COMIC_SHADING && !(q && q.id === 'low');
+  /* Not at night: the streak's colours are a lit cloud's, written into the
+   * program, and a white streak on a night sky is daylight left on. */
+  const cirrus = COMIC_SHADING && !(q && q.id === 'low') && !night;
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    defines: cirrus ? { COMIC_CIRRUS: 1 } : {},
+    defines: { ...(cirrus ? { COMIC_CIRRUS: 1 } : {}), ...(night ? { NIGHT_SKY: 1 } : {}) },
     /* The streak cloud's fwidth. WebGL 2 has derivatives built in and three
      * ignores this there; on WebGL 1, which three falls back to and main
      * draws on, it is what lets the dome compile at all. */
     extensions: { derivatives: cirrus },
     uniforms: {
-      uHigh: { value: new THREE.Color(SKY_HIGH) },
-      uHorizon: { value: new THREE.Color(HORIZON) },
-      uSun: { value: SUN_DIR.clone() },
+      uHigh: { value: new THREE.Color(night ? NIGHT.high : SKY_HIGH) },
+      uHorizon: { value: new THREE.Color(night ? NIGHT.horizon : HORIZON) },
+      /* At night the disc is the moon, where the moonlight comes from. Its
+       * warm glow term is the moon's halo. */
+      uSun: { value: (night ? NIGHT.moonDir : SUN_DIR).clone() },
       ...(cirrus ? cirrusUniforms() : {}),
     },
     vertexShader: /* glsl */ `
@@ -4863,6 +5259,33 @@ function skyDome(q = null) {
     `,
   });
   return new THREE.Mesh(geo, mat);
+}
+
+/*
+ * A night race's stars: one draw call of fixed size points on the dome,
+ * from a stream of their own so the world's rng is not moved by a star.
+ * Thinner toward the horizon, where the haze would take them.
+ */
+function nightStars() {
+  const r = makeRng(0x57a25);
+  const n = 700;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) {
+    const a = r() * Math.PI * 2;
+    const h = 0.06 + Math.sqrt(r()) * 0.94;
+    const c = Math.sqrt(1 - h * h);
+    pos[i * 3] = Math.cos(a) * c * 1400;
+    pos[i * 3 + 1] = h * 1400;
+    pos[i * 3 + 2] = Math.sin(a) * c * 1400;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xdfe6ff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false,
+  }));
+  stars.layers.set(1);
+  stars.frustumCulled = false;
+  return stars;
 }
 
 /* Chunky stylised clouds: clustered flattened icospheres, unlit, so they
@@ -5071,7 +5494,11 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * map covers 144 m at 2048, so the softer filter is what keeps a tree's
    * cast edge from reading as a staircase. The city sets its own. Low
    * turns the map off: a Deck's fill rate cannot pay for a 2048 cascade. */
-  renderer.shadowMap.enabled = q.shadows;
+  /* A night race: see NIGHT. Read before anything is built, because the
+   * gate builders read nightBuild, and never in a room. */
+  const night = Boolean(course && course.night && course.trackClass !== 'micro');
+  nightBuild = night;
+  renderer.shadowMap.enabled = q.shadows && !night;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   /*
@@ -5087,6 +5514,15 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * and a room is built instead: four walls, a ceiling, and a bulb.
    */
   const indoor = Boolean(course && course.trackClass === 'micro');
+  /*
+   * THE HALL THIS COURSE IS FLOWN IN: ROOM's colours and RaceGOW's size, and
+   * a bigger floor only for a course with a piece standing outside RaceGOW's
+   * walls (roomOf in src/game/trackdoc.js, bug-dcc2264f). Every length the
+   * room is built from below is the hall's, so the walls, their colliders,
+   * the ceiling, the purlins, the light panels, the lamps and the posters
+   * all move out together. A course built without a room is RaceGOW's.
+   */
+  const hall = indoor ? { ...ROOM, ...(course.room || {}) } : ROOM;
   /*
    * The wall art's two modules, asked for now so they arrive while the room
    * is being built rather than after it. Only a room asks: the race field
@@ -5108,7 +5544,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * fog is short and dark instead: it is what makes the far wall recede and
    * it is doing the job the sky dome does outdoors.
    */
-  scene.background = new THREE.Color(indoor ? ROOM.air : HORIZON);
+  scene.background = new THREE.Color(indoor ? ROOM.air : (night ? NIGHT.horizon : HORIZON));
   /* The ink reads this: a room's course is a frame of tubes a few pixels
    * across (buildComposer in src/render/post.js). */
   scene.userData.indoor = indoor;
@@ -5129,11 +5565,16 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    */
   scene.fog = indoor
     ? new THREE.Fog(ROOM.air, 5.5 * MICRO_SCALE, 44 * MICRO_SCALE)
-    : new THREE.Fog(HORIZON, FOG_NEAR, FOG_FAR);
+    : (night ? new THREE.Fog(NIGHT.horizon, NIGHT.fogNear, NIGHT.fogFar) : new THREE.Fog(HORIZON, FOG_NEAR, FOG_FAR));
   if (!indoor) {
-    const sky = skyDome(q);
+    const sky = skyDome(q, night);
     sky.layers.set(1);
     scene.add(sky);
+    /* Not on Low, where the one draw call they cost is the one the night
+     * would otherwise have saved. */
+    if (night && !(q && q.id === 'low')) {
+      scene.add(nightStars());
+    }
   }
 
   const rng = makeRng(20260811);
@@ -5195,10 +5636,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * 45 to 75 above the band and its ink 110 or more below the plaster. At
      * 15 each the far plaster crossed the bloom threshold and glowed.
      */
-    for (const lx of [-ROOM.width * ROOM_LAMP_X, ROOM.width * ROOM_LAMP_X]) {
-      for (const lz of [-ROOM.depth * 0.25, ROOM.depth * 0.25]) {
-        const lamp = new THREE.PointLight(ROOM.light, 10 * MICRO_SCALE ** 1.7, ROOM.depth * 2.5, 1.7);
-        lamp.position.set(lx, ROOM.height - 0.9 * MICRO_SCALE, lz);
+    for (const lx of [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
+      for (const lz of [-hall.depth * 0.25, hall.depth * 0.25]) {
+        const lamp = new THREE.PointLight(ROOM.light, 10 * MICRO_SCALE ** 1.7, hall.depth * 2.5, 1.7);
+        lamp.position.set(lx, hall.height - 0.9 * MICRO_SCALE, lz);
         lamp.castShadow = false;
         scene.add(lamp);
       }
@@ -5208,8 +5649,11 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
 
   /* The key light's direction: the sun's on the field, the ceiling's in a
    * room. updateShadowFocus below re-aims it every frame along this. */
-  const keyDir = indoor ? ROOM_KEY_DIR : SUN_DIR;
-  const sun = new THREE.DirectionalLight(indoor ? ROOM.light : 0xffe9c4, indoor ? 0.45 : 1.45);
+  const keyDir = indoor ? ROOM_KEY_DIR : (night ? NIGHT.moonDir : SUN_DIR);
+  const sun = new THREE.DirectionalLight(
+    indoor ? ROOM.light : (night ? NIGHT.moon : 0xffe9c4),
+    indoor ? 0.45 : (night ? NIGHT.moonI : 1.45),
+  );
   sun.position.copy(keyDir).multiplyScalar(120);
   /*
    * NOT IN A ROOM. A key standing almost straight down runs along every
@@ -5219,7 +5663,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * old key was all but off, so its gates never cast in practice either, and
    * without it a room also saves the whole shadow pass.
    */
-  sun.castShadow = q.shadows && !indoor;
+  sun.castShadow = q.shadows && !indoor && !night;
   const shadowMap = q.field.shadowMap || 2048;
   sun.shadow.mapSize.set(shadowMap, shadowMap);
   sun.shadow.camera.near = 1;
@@ -5238,7 +5682,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
   /* Sky above, warm grass bounce below: this is what keeps shadowed faces
    * from going dead grey. Indoors the pair above does that job instead. */
   if (!indoor) {
-    scene.add(new THREE.HemisphereLight(0x8fb8e8, 0x4a6b34, 0.42));
+    scene.add(night
+      ? new THREE.HemisphereLight(NIGHT.hemiSky, NIGHT.hemiGround, NIGHT.hemiI)
+      : new THREE.HemisphereLight(0x8fb8e8, 0x4a6b34, 0.42));
   }
 
   /*
@@ -5304,7 +5750,13 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
   const grass = grassField(samples, rng, pitch);
   const noInkBaker = makeBaker();
   /* Clouds, indoors, would be through the ceiling. */
-  if (!indoor) {
+  /* No clouds at night: a lit cloud on a dark sky is the brightest thing in
+   * the frame, and two banks are draw calls a night race does not spend. The
+   * first bank still draws its numbers from the world's rng, so the scenery
+   * after it lands where it lands by day. */
+  if (!indoor && night) {
+    clouds(rng);
+  } else if (!indoor) {
     noInkBaker.bake(clouds(rng));
     /* A second, larger bank from its OWN stream, 2026-10-07, for a sky
      * that reads as weather rather than as a few stickers. Never from the
@@ -5365,9 +5817,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * picture is the shed it was.
      */
     const K = MICRO_SCALE;
-    const halfW = ROOM.width * 0.5;
-    const halfD = ROOM.depth * 0.5;
-    const H = ROOM.height;
+    const halfW = hall.width * 0.5;
+    const halfD = hall.depth * 0.5;
+    const H = hall.height;
     const T = 0.10 * K; /* wall thickness, so a corner reads as a corner */
     const y0 = height(0, 0);
 
@@ -5406,7 +5858,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * two planes cannot z fight each other or the ground.
      */
     const boards = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROOM.width + 24 * K, ROOM.depth + 24 * K), edgeMat,
+      new THREE.PlaneGeometry(hall.width + 24 * K, hall.depth + 24 * K), edgeMat,
     );
     boards.rotation.x = -Math.PI * 0.5;
     boards.position.set(0, y0 + 0.004 * K, 0);
@@ -5419,7 +5871,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * mat, and it is what makes a bare PVC gate read at all.
      */
     const mat = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROOM.width - 0.4 * K, ROOM.depth - 0.4 * K), matMat,
+      new THREE.PlaneGeometry(hall.width - 0.4 * K, hall.depth - 0.4 * K), matMat,
     );
     mat.rotation.x = -Math.PI * 0.5;
     mat.position.set(0, y0 + 0.008 * K, 0);
@@ -5442,10 +5894,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * skirting. The band is also what gives a pilot a horizon to fly
      * against. */
     const wallSpecs = [
-      { x: 0, z: -halfD - T * 0.5, w: ROOM.width + T * 2, d: T },
-      { x: 0, z: halfD + T * 0.5, w: ROOM.width + T * 2, d: T },
-      { x: -halfW - T * 0.5, z: 0, w: T, d: ROOM.depth + T * 2 },
-      { x: halfW + T * 0.5, z: 0, w: T, d: ROOM.depth + T * 2 },
+      { x: 0, z: -halfD - T * 0.5, w: hall.width + T * 2, d: T },
+      { x: 0, z: halfD + T * 0.5, w: hall.width + T * 2, d: T },
+      { x: -halfW - T * 0.5, z: 0, w: T, d: hall.depth + T * 2 },
+      { x: halfW + T * 0.5, z: 0, w: T, d: hall.depth + T * 2 },
     ];
     /* The gate band's top, the rail and the skirting, in the room's metres.
      * The band was 0.82 m under a 0.9 m panel line with a slot of dark
@@ -5495,7 +5947,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * high they are when they are near it, and they are the one part of the
      * roof that reads as structure rather than as a lid. */
     const ceil = new THREE.Mesh(
-      new THREE.BoxGeometry(ROOM.width + T * 2, T, ROOM.depth + T * 2), ceilMat,
+      new THREE.BoxGeometry(hall.width + T * 2, T, hall.depth + T * 2), ceilMat,
     );
     ceil.position.set(0, y0 + H + T * 0.5, 0);
     shellGroup.add(ceil);
@@ -5509,14 +5961,14 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * 10 m clear span is a thing that would be on the floor.
      */
     const purlinPitch = 0.9 * K;
-    const purlins = Math.max(3, Math.round(ROOM.depth / purlinPitch));
+    const purlins = Math.max(3, Math.round(hall.depth / purlinPitch));
     /* Judged on the room RaceGOW would recognise, not the built one, or every
      * room is over 7 m and the branch is dead. */
     const purlinD = (ROOM_WIDTH_TRUE > 7 ? 0.14 : 0.075) * K;
-    const bay = ROOM.depth / purlins;
+    const bay = hall.depth / purlins;
     for (let i = 0; i < purlins; i += 1) {
       const jz = -halfD + (i + 0.5) * bay;
-      const joist = new THREE.Mesh(new THREE.BoxGeometry(ROOM.width, purlinD, 0.055 * K), joistMat);
+      const joist = new THREE.Mesh(new THREE.BoxGeometry(hall.width, purlinD, 0.055 * K), joistMat);
       joist.position.set(0, y0 + H - purlinD * 0.5, jz);
       shellGroup.add(joist);
     }
@@ -5532,7 +5984,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       fixtureRows.push(-halfD + k * bay, halfD - k * bay);
     }
     for (const fz of fixtureRows) {
-      for (const fx of [-ROOM.width * ROOM_LAMP_X, ROOM.width * ROOM_LAMP_X]) {
+      for (const fx of [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
         const frame = new THREE.Mesh(
           new THREE.PlaneGeometry(1.28 * K, 0.38 * K).rotateX(Math.PI * 0.5), frameMat,
         );
@@ -5740,11 +6192,12 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
         : (st.spec.shape
           ? shapedGate(st.spec, flyOrder, st.isStart, st.pitch, { micro })
           : (Math.abs(st.pitch) > 1e-6
-            ? tiltedGate(st.spec, flyOrder, st.isStart, st.pitch, { kit: dress, micro })
+            ? tiltedGate(st.spec, flyOrder, st.isStart, st.pitch, { kit: dress, micro, bothWays: st.bothWays })
             : obstacle(st.spec, flyOrder, st.isStart, {
               micro,
               primary: st.primary,
               kit: dress,
+              bothWays: st.bothWays,
               flagSigns: st.flagSigns,
               flagLeans: st.flagLeans,
               flagH: st.flagH,
@@ -5859,6 +6312,32 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       );
     }
     /*
+     * A GATE COMBINED INTO ANOTHER (`companions` in src/game/trackdoc.js) has no station, so it has no gate of its own to
+     * be the target. Its lit parts are handed to the gate it was combined into, which lights and darkens them with its
+     * own (dressGate, setNextGate), so the pilot sees the whole of the opening that scores as the target. The head was
+     * built before it: companions come after every structure that is flown.
+     */
+    if (st.companion) {
+      const lit = {
+        ringMat: made.ringMat,
+        haloMat: made.haloMat,
+        glowMat: made.glowMat,
+        ringMeshes: made.ringMeshes,
+        haloMeshes: made.haloMeshes,
+        litApertures: [0],
+        ringColor: made.ringColor,
+        glowGain: micro ? 0.34 : 1,
+        cueGroup: made.cueGroup,
+        fillMat: made.fillMat,
+        virtual: false,
+      };
+      for (const gt of gates) {
+        if (gt.elementId === st.headId) {
+          (gt.companions ??= []).push(lit);
+        }
+      }
+    }
+    /*
      * ONE STRUCTURE, ONE GATE PER STATION.
      *
      * WHICH OPENINGS SCORE. MultiGP counts a ladder as one gate however high
@@ -5880,7 +6359,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       /* A letter's hole scores in the frame of the station that flies it: its own corners, turned for the way it is
        * flown (src/game/trackdoc.js), about its own point, with the height it is at. The mesh's hole, in the
        * mesh's frame, is only what is lit. */
-      const scoring = named == null
+      const scoringOne = named == null
         ? made.apertures
         : [station.poly
           ? {
@@ -5898,6 +6377,11 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
        * circuit offers all of a stack's openings and any of them scores, so
        * all of them light, which is still the honest picture of the rule.
        */
+      /* A gate with others combined into it also scores each of theirs: a rectangle about this opening's centre, across
+       * and up by where its own centre is, and as large as the smallest box about that centre that holds it. The race
+       * tests the opening and then each of these in turn, which is the two together as one gate. */
+      const extra = alsoOpenings(scoringOne[0].centreY, station.also, scoringOne.length);
+      const scoring = extra.length ? [...scoringOne, ...extra] : scoringOne;
       const litApertures = named == null
         ? made.apertures.map((_, k) => k)
         : [named];
@@ -6048,6 +6532,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * createRaceLine in raceline.js). Null on every other world, and null until
    * then, which setNextGate reads. */
   let raceLine = null;
+  /* The five inch race track's flight line, the ink ribbon through the next
+   * two gates (src/render/flightline.js). Null in a room and on a world with
+   * no course; built only when the setting turns it on. */
+  let flightLine = null;
   /* Where the target is, and which way round the pilot is to it. One
    * object, filled in place, read by the frame loop and by the shell's
    * screen mark, so neither of them allocates per frame. */
@@ -6106,6 +6594,12 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       gt.fillMat.uniforms.uWrong.value = 0;
       gt.fillMat.uniforms.uOpacity.value = tier === 'target' ? 0.22 : 0.10;
     }
+    /* The gates combined into this one are lit when it is, and dark when it is. */
+    if (gt.companions) {
+      for (const c of gt.companions) {
+        dressGate(c, tier);
+      }
+    }
   }
   /* The pilot's "Next gate cue" setting. Off paints no target at all: every
    * gate stays dark and the shell's arrow has nothing to point at, because
@@ -6134,6 +6628,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     if (raceLine) {
       raceLine.setTarget(i, follow);
     }
+    if (flightLine) {
+      flightLine.setTarget(i, follow);
+    }
     if (!guidanceOn) {
       i = -1;
       nextGateIdx = -1;
@@ -6155,6 +6652,13 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * box with the pennant washed out. The edge band stays legible at
      * 0.55; what goes is the interior bloom that painted over the frame. */
     target.glowMat.uniforms.uGain.value = 0.55 * (target.glowGain ?? 1);
+    for (const c of target.companions ?? []) {
+      c.ringMat.color.set(NEXT_COLOUR);
+      c.haloMat.color.set(NEXT_COLOUR);
+      c.glowMat.uniforms.uFront.value.set(NEXT_COLOUR);
+      c.glowMat.uniforms.uBack.value.set(WRONG_COLOUR);
+      c.glowMat.uniforms.uGain.value = 0.55 * (c.glowGain ?? 1);
+    }
     /* A stacked figure shares one glow across its openings. Put that
      * glow, and the pane, on the hole this station names. */
     if (target.trackGlow && target.aperture) {
@@ -6896,6 +7400,35 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
 
   baker.flush(scene, 0);
 
+  /*
+   * NIGHT, FOR WHAT NO LIGHT REACHES. A lit material is dimmed by the moon;
+   * an unlit one (the far treeline rings, a printed board, a painted line)
+   * would stay at noon. Each is swapped for a darkened copy, never darkened
+   * in place, because some of them are shared with every build after this
+   * one. Anything marked nightKeep is light of its own and is left alone.
+   * Before the craft is added, so nothing of the pilot's is touched.
+   */
+  if (night) {
+    const dimmed = new Map();
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) {
+        return;
+      }
+      const m = o.material;
+      if (!m.isMeshBasicMaterial || m.userData.nightKeep) {
+        return;
+      }
+      let d = dimmed.get(m.uuid);
+      if (!d) {
+        d = m.clone();
+        d.userData = { ...m.userData };
+        d.color.multiplyScalar(NIGHT.unlit);
+        dimmed.set(m.uuid, d);
+      }
+      o.material = d;
+    });
+  }
+
   /* The craft is the session's, built once in src/render/shell.js and
    * re-parented into whichever map is active. Read through the shell every
    * time and never captured: swapCraft replaces the group between runs, so
@@ -7044,6 +7577,11 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       scene, course, colliders, gates,
     });
   }
+  /* A race track on the field can show the flight line. Nothing is built
+   * until the setting asks for it. */
+  if (course && course.trackClass !== 'micro') {
+    flightLine = createFlightLine({ scene, course, gates });
+  }
 
   progress(1);
 
@@ -7116,6 +7654,8 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
   if (wallArt) {
     await wallArt.ready;
   }
+  /* Back to day for any gate built outside a field scene after this one. */
+  nightBuild = false;
   const microCourse = Boolean(course && course.trackClass === 'micro');
   const gateOpening = microCourse ? RACEGOW_GATE_OPENING_MAX : 1.524 * GATE_SCALE;
   const gateReal = microCourse
@@ -7138,6 +7678,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * The built in field has no document, so it is full sized.
      */
     trackClass: (course && course.trackClass) || 'full',
+    /* The hall the room was built at, in scene metres, for a room; null on
+     * the field. src/share/orbit.js takes a room's thumbnail from its corner. */
+    room: indoor ? { width: hall.width, depth: hall.depth, height: hall.height } : null,
     scene, gates, curve, colliders, spawn, attract,
     /* Anything the reader could not honour, for the shell to show once. */
     notes: course ? course.warnings : [],
@@ -7205,6 +7748,16 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     },
     get raceLine() {
       return raceLine;
+    },
+    /* The flight line: a five inch race track's ribbon through the next two
+     * gates, on or off. A no op on every world without one. */
+    setFlightLine(on) {
+      if (flightLine) {
+        flightLine.setEnabled(on);
+      }
+    },
+    get flightLine() {
+      return flightLine;
     },
     /*
      * The contact surface. The third argument is the height the query is made
@@ -7275,6 +7828,10 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
       if (raceLine) {
         raceLine.dispose();
         raceLine = null;
+      }
+      if (flightLine) {
+        flightLine.dispose();
+        flightLine = null;
       }
       /* The craft and the ghost rig are the session's, not this world's.
        * The shell keeps that register, so this does not have to name them

@@ -48,13 +48,16 @@
  * (choosePartnerSpots), painted by paintPartnerMarks and handed over as
  * `marks`.
  *
- * THE CARS MOVE, AND NOTHING ELSE DOES. A map's roads and vehicles
- * (./traffic.js) are drawn by ./roadmesh.js and ./cars.js, and the physics
- * module drives the cars: the shell uploads the traffic this file hands it,
- * reads every car's pose after it steps, and gives them back to poseCars to
- * draw. So updateAnim is still a no op, and the per frame work is that,
- * seating the lights, trailing the sky and switching chunks on and off by
- * distance.
+ * THE CARS MOVE, AND A WINDMILL'S SAILS TURN; NOTHING ELSE DOES. A map's
+ * roads and vehicles (./traffic.js) are drawn by ./roadmesh.js and
+ * ./cars.js, and the physics module drives the cars: the shell uploads the
+ * traffic this file hands it, reads every car's pose after it steps, and
+ * gives them back to poseCars to draw. A windmill's sails are a group of
+ * their own hung in its chunk (mountTurning), turned by updateAnim to the
+ * angle the step count gives, and seated in the physics by the shell from
+ * the same function (`sails`, src/props/windmill.js sailsOf). The per frame
+ * work is that, one rotation a windmill, seating the lights, trailing the
+ * sky and switching chunks on and off by distance.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -74,9 +77,13 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { separateCoplanar } from '../../props/coplanar.js';
 import { PAL } from '../city/vendored/core/palette.js';
 import { Pipeline } from '../city/vendored/core/post.js';
 import { mangaPipeline } from '../../render/manga.js';
+import { fisheyePipeline } from '../../render/fisheye.js';
+import { glowPipeline, GLOW_DAY, GLOW_DUSK } from '../../render/glow.js';
+import { shadePipeline } from '../../render/shade.js';
 import { comicPipeline, setComicQuality, markGround } from '../../render/comic.js';
 import { comicSky } from '../../render/comicsky.js';
 import { buildSky } from '../city/vendored/core/sky.js';
@@ -89,27 +96,40 @@ import { disposeSceneGraph } from '../../render/shell.js';
 import { SESSION_TEXTURES } from '../../render/session-textures.js';
 import { yieldToPaint } from '../../ui/loading.js';
 import { qualityFor } from '../../render/quality.js';
-import { makeShadowRate } from '../../render/shadowrate.js';
+import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
 import { docModeOf } from '../../trackbuilder/elements.js';
 import { PropKit, ownedPropMaterials } from '../../props/kit.js';
-import { addSolids } from '../../props/solids.js';
+import { addSolids, placeSolids } from '../../props/solids.js';
+import { rotorAngle, sailsOf } from '../../props/windmill.js';
+import { MOVER_SLOTS } from '../../game/plantworld.js';
+import { bakeSpecial, callsEverySighting, NINETY_SHARE, ninetyOf } from '../specials.js';
 import { poleWireAnchors } from '../../props/street.js';
 import { sincos } from '../../props/trig.js';
 import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
-import { PARTNERS, MAP_ONLY_PARTNERS, PATRON_MAP_BRANDS } from '../../partners/roster.js';
-import { seatDocument, groundUnder, topUnder, PLATFORM_REACH } from './place.js';
+import { PARTNERS, MAP_ONLY_PARTNERS, PATRON_MAP_BRANDS, shownOn } from '../../partners/roster.js';
+import {
+  seatDocument, groundUnder, topUnder, indexTops, PLATFORM_REACH, balloonChaseOf,
+} from './place.js';
 import { starterMap } from './starter.js';
 import { lookOf, kitLook, paintLights, paintSky, paintPost, skyLook } from './looks.js';
-import { chooseStfSpot, choosePartnerSpots, choosePatronSpots, stfKey } from './egg.js';
+import { STF_PAINTED } from '../../game/egg.js';
+import { chooseStfSpot, choosePartnerSpots, choosePatronSpots, chooseHiddenSpot, HIDDEN_PATRON, partnerKey, stfKey } from './egg.js';
 import { choosePatrons } from '../../partners/patrons.js';
+import { mapRaceOf } from './gaterace.js';
+import { makeGateLights } from './gatelights.js';
+
+/* A map with no cat: the set mapcat.js would hand back, without loading it. */
+const NO_CATS = Object.freeze({ cats: [], update() {}, stats: () => [] });
 import { trafficOf, uploadTraffic, roadKeepOut } from './traffic.js';
 import { buildRoadMesh, roadCover } from './roadmesh.js';
 import { buildCars } from './cars.js';
 import { buildGround } from './ground.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sunWorld } from '../../render/sunworld.js';
+import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -278,6 +298,70 @@ const INK_INVERSE = `      float sx = 2.0 - dc / dl - dc / dr;
       float sy = 2.0 - dc / du - dc / dd;`;
 
 /*
+ * THE INK REACHES THE HORIZON, AS A PENCIL LINE (2026-11-01, the owner's
+ * "it should feel like a manga comic, not minecraft all blocky").
+ *
+ * The town's pass fades every line to nothing between 40 and 98 m. In the
+ * town that is the far end of most streets, so nobody sees it. On the new
+ * maps a pilot looks across a valley, a circuit or a city of towers, and
+ * everything past 98 m was flat colour with no line at all: the cones, the
+ * boxes and the clumps a mangaka would have drawn read as bare polygons,
+ * which is the blocky look. A comic draws the background too, lighter.
+ *
+ * So the line no longer fades out. It is full to FAR_INK_START metres and
+ * eases to FAR_INK of its weight by FAR_INK_END, and stays there to the sky,
+ * the way the panel's background is drawn with a lighter pen. The line's
+ * colour already keeps a share of the pixel under it, and far pixels are
+ * the fog's, so a far line is a grey pencil stroke over haze and not black.
+ *
+ * Free: the pass fetched these five depths and did this arithmetic for
+ * every pixel before, it only threw the answer away past 98 m. Same taps,
+ * same targets, same draw calls, and the sky still leaves before any fetch.
+ */
+/*
+ * NO LINE ON A FACET, for the maps of 2026-10-31 (buildMap's inkFacets
+ * false). A canopy clump, a rock or a sea stack is a round thing drawn in
+ * flat faces, and the ink inked every turn between two faces, about 20
+ * degrees: close to, a tree was a cut gem with a line or a dot at every
+ * edge, which is the low polygon look the owner called blocky. The town
+ * stops that with a code per blob (src/render/comic.js), which is compiled
+ * out on every preset since the latency rule. This does it with the
+ * threshold: a convex crease is inked from FACET_SENS times the town's
+ * reading, which a facet's shallow turn does not reach and a box's right
+ * angle and every silhouette pass many times over. Picked by eye at 1.8 on
+ * Kumoi Towers' ginkgos and Momiji Pass's maples against the walls and
+ * kerbs beside them, which kept every line. A uniform: no cost.
+ *
+ * Not for the houses and the office, which set their own pen (HOUSE_PEN),
+ * and not for a pilot's own map, whose look is the builder's.
+ */
+export const FACET_SENS = 1.8;
+
+/*
+ * AND A HEAVIER PEN, on the same maps: the line DRAWN_PEN times as wide,
+ * with the crease thresholds taken up by the same factor, because the ink
+ * reads a crease across the pen's reach and a wider reach reads every
+ * crease stronger (comicPipeline's note on INK_WEIGHT). So the same lines
+ * are drawn, bolder, the way the town's near streets read. The taps move
+ * further apart and there are no more of them: no cost.
+ */
+export const DRAWN_PEN = 1;
+/*
+ * Was 1.3 from 2026-11-01. The owner, 2026-11-10: "we need to reduce the
+ * heavier outline that was introduced in a recent push for both medium and
+ * high graphics settings for both steam and web". On Medium this factor is
+ * the only thing that ever made a line heavier than the town's, so it is
+ * back to one: the town's pen on every map. FACET_SENS stays, which draws
+ * fewer lines, not heavier ones. A uniform either way: no cost.
+ */
+
+const INK_FADE = '      edge *= 1.0 - smoothstep( uFadeStart, uFadeEnd, dc );';
+export const FAR_INK = 0.55;
+export const FAR_INK_START = 60;
+export const FAR_INK_END = 220;
+const INK_FAR = `      edge *= 1.0 - ${(1 - FAR_INK).toFixed(3)} * smoothstep( uFadeStart, uFadeEnd, dc );`;
+
+/*
  * The vendored pipeline with the two things it does to a shared renderer
  * undone, the scale floor a low tier needs, and the ink above. The first
  * two are CityPipeline from src/maps/city/index.js, restated rather than
@@ -304,13 +388,31 @@ export class BuiltPipeline extends Pipeline {
       this.ink.mat.fragmentShader = frag.replace(INK_LINEAR, INK_INVERSE);
       this.ink.mat.needsUpdate = true;
     }
+    /* The far pencil line: see INK_FAR. A vendored change to the fade line
+     * leaves the town's fade, and `inkFar` in stats() says so. */
+    this.inkFar = this.ink.mat.fragmentShader.includes(INK_FADE);
+    if (this.inkFar) {
+      this.ink.mat.fragmentShader = this.ink.mat.fragmentShader.replace(INK_FADE, INK_FAR);
+      this.ink.mat.uniforms.uFadeStart.value = FAR_INK_START;
+      this.ink.mat.uniforms.uFadeEnd.value = FAR_INK_END;
+      this.ink.mat.needsUpdate = true;
+    }
     /* Stage F's manga layer, folded into the grade and the fxaa pass the
      * same way, on this pipeline's own materials: see src/render/manga.js. */
     this.manga = mangaPipeline(this);
+    /* The pilot's fisheye setting, folded into the grade's one fetch: see
+     * src/render/fisheye.js. Off, it reads the coordinate it always read. */
+    this.fisheye = fisheyePipeline(this);
     /* The comic layer's pen and grade: see src/render/comic.js. The
      * blobs option is the ink half of the codes the kit's leaf() gives
      * a tree's canopy blobs (src/props/kit.js). */
     comicPipeline(this, { blobs: true });
+    /* A map drawn as a comic asks for no facet lines: see FACET_SENS. */
+    if (opts && opts.inkFacets === false) {
+      this.ink.mat.uniforms.uSens.value *= FACET_SENS * DRAWN_PEN;
+      this.ink.mat.uniforms.uConcave.value *= DRAWN_PEN;
+      this.inkWeight *= DRAWN_PEN;
+    }
   }
 
   setSize(w, h) {
@@ -824,6 +926,11 @@ function orbitPath(placed) {
   const req = [];
   const pts = [];
   const S = { s: 0, c: 1 };
+  /* A solid is cleared if it is within reach of a point, and the reach is
+   * at least half the way to the next point: on a map as wide as the goat
+   * street the points are 42 m apart, and a 10 m reach left a wall between
+   * two of them under the camera (lint:attract, goats, 2026-10-29). */
+  const reach = Math.max(10, (Math.PI * R) / N + 2);
   for (let i = 0; i < N; i += 1) {
     sincos((i / N) * Math.PI * 2, S);
     const x = R * S.c;
@@ -831,7 +938,7 @@ function orbitPath(placed) {
     let need = EYE;
     for (const o of placed.solids) {
       const r = planReach(o, x, z);
-      if (r.d < 10) {
+      if (r.d < reach) {
         need = Math.max(need, r.top + 4);
       }
     }
@@ -880,6 +987,12 @@ function chunkKeyOf(item) {
  * shape the town hands the shell.
  */
 function paintStfMark(props, placed, spot, look) {
+  /* Unpainted (STF_PAINTED in src/game/egg.js): the descriptor stays, because
+   * the map's best and its stamp are filed under its key and the partners'
+   * marks are placed round the wall it would have been on. */
+  if (!STF_PAINTED) {
+    return { key: spot.key, p: [...spot.p], n: [...spot.n], up: [...spot.up], w: spot.w, h: spot.h };
+  }
   return paintMark(props, placed, spot, look, (opts) => makeStfMark(THREE, opts));
 }
 
@@ -948,7 +1061,8 @@ function paintMark(props, placed, spot, look, make, share = STF_PROBE_SHARE) {
   const up = new THREE.Vector3(...spot.up);
   const right = new THREE.Vector3().crossVectors(up, n);
   const item = spot.elementId ? placed.items.find((it) => it.el.id === spot.elementId) : null;
-  const name = `props:${chunkKeyOf(item || { x: spot.p[0], z: spot.p[2] })}`;
+  /* A spot by hand names the chunk its structure was drawn in. */
+  const name = `props:${spot.chunk || chunkKeyOf(item || { x: spot.p[0], z: spot.p[2] })}`;
   let chunk = props.children.find((g) => g.name === name);
   const lift = drawnRelief(chunk, spot, right, share) + STF_LIFT;
   const p = spot.p.map((v, k) => v + spot.n[k] * lift);
@@ -997,6 +1111,59 @@ function drawnRelief(chunk, spot, right, share = STF_PROBE_SHARE) {
   }
   depths.sort((a, b) => a - b);
   return depths[Math.floor((depths.length - 1) * share)];
+}
+
+/*
+ * THE PARTS THAT TURN (PropKit.turning in src/props/kit.js): a windmill's
+ * sails. Each hangs in its element's chunk from a pivot on its axis, so the
+ * chunk's cull switches it with the rest of the windmill, and updateAnim
+ * turns it about the pivot's +x, one rotation a frame. It is drawn by a kit
+ * of its own into a few batches of its own, because a mesh merged into the
+ * chunk's cannot turn; and being one level down it is not a direct child of
+ * the chunk, so proxyCasters leaves it casting its own shadow, which a
+ * proxy baked where the sails stood at load would get wrong.
+ *
+ * Returns [{ turn, tag }], and leaves on each pivot `userData.turning`, the
+ * world box of the whole disc it turns through, for the chunk's cull cell:
+ * the cell is measured from what it draws, and the sails at load are not
+ * all the room they take.
+ */
+function mountTurning(props, turners) {
+  const out = [];
+  const sphere = new THREE.Sphere();
+  for (const t of turners) {
+    const name = `props:${t.chunk}`;
+    let chunk = props.children.find((g) => g.name === name);
+    if (!chunk) {
+      chunk = new THREE.Group();
+      chunk.name = name;
+      props.add(chunk);
+    }
+    /* How far from the axis anything it draws reaches. */
+    let reach = 0;
+    t.group.traverse((o) => {
+      if (o.isMesh) {
+        o.geometry.computeBoundingSphere();
+        sphere.copy(o.geometry.boundingSphere);
+        reach = Math.max(reach, sphere.center.length() + sphere.radius);
+      }
+    });
+    const pivot = new THREE.Group();
+    pivot.name = 'turning';
+    pivot.matrixAutoUpdate = false;
+    pivot.matrix.copy(t.place);
+    const turn = new THREE.Group();
+    turn.add(t.group);
+    pivot.add(turn);
+    chunk.add(pivot);
+    const at = new THREE.Vector3().setFromMatrixPosition(t.place);
+    pivot.userData.turning = new THREE.Box3(
+      at.clone().subScalar(reach),
+      at.clone().addScalar(reach),
+    );
+    out.push({ turn, tag: t.tag });
+  }
+  return out;
 }
 
 /*
@@ -1073,6 +1240,8 @@ function proxyCasters(props, materials) {
       proxy.userData.shadowProxy = true;
       /* Never a pick target: it is not drawn, so nothing it stands for is under it. */
       proxy.raycast = () => {};
+      /* And never drawn in the colour pass either: see shadowOnly. */
+      shadowOnly(proxy);
       chunk.add(proxy);
       for (const m of b.meshes) {
         m.castShadow = false;
@@ -1100,6 +1269,59 @@ function trianglesOf(root) {
   return Math.round(n);
 }
 
+/*
+ * A STRUCTURE A MAP BRINGS OF ITS OWN, beside its document: Nick Burns'
+ * house (src/maps/house/), which is one building too particular for any
+ * asset in the builder's palette. `extra` is
+ *
+ *   { el, parts, draw(kit), floor(x, z) }
+ *
+ *   el      an element-shaped name for it, { id, type }, which no asset
+ *           answers to: the kit draws nothing for it, and ./egg.js can
+ *           still pair its walls with their solids and paint a mark on one
+ *   parts   ./../../props/parts.js parts in the WORLD frame, every box on
+ *           the axes: drawn and solid from the same six numbers, as an
+ *           asset's are
+ *   draw    optional, paint over the parts in the world frame (a roof's
+ *           slopes, which no box can be)
+ *   floor   optional, the ground at (x, z) where no top is under the
+ *           craft, world metres: the paving's 0 unless the structure digs
+ *           below it, as the house's basement does (groundUnder in
+ *           ./place.js)
+ *   chunkOf optional, (x, z) world metres to the name of the cull chunk
+ *           a thing there is filed under, for the parts and the
+ *           document's assets alike: Sunnyfield's six (src/maps/sunny/)
+ *   padBase optional, the height in world metres the start pads stand at
+ *           when they stand on the structure: Drift Matsuri's judges'
+ *           tower roof. The document's own height for them is not enough,
+ *           because seatDocument sets a raised pad down on what the
+ *           document holds under it, and the structure is not in the
+ *           document, so a pad on its roof arrives here on the paving.
+ *
+ * It goes in as the last item and its solids as the last solids, in part
+ * order, which is the pairing ./egg.js checks. The box tops are indexed
+ * again so a floor upstairs is ground to the shell as it is to the plant,
+ * and the start pads are seated again on those tops, since pads laid on the
+ * structure's floor were seated on the paving under it.
+ */
+const EXTRA_CHUNK = 'extra';
+
+function addExtra(placed, extra) {
+  placeSolids(extra.parts, 0, 0, 0, 0, 'quarter', placed.solids, placed.stats);
+  placed.items.push({
+    el: extra.el, kind: 'structure', x: 0, y: 0, z: 0, yaw: 0, turns: 'quarter', parts: extra.parts,
+  });
+  placed.tops = indexTops(placed.solids);
+  const sp = placed.spawn;
+  if (sp && sp.from === 'pads') {
+    sp.y = topUnder(placed.tops, sp.x, sp.z, extra.padBase ?? sp.base);
+    const pads = placed.items.find((it) => it.el && it.el.type === 'startPads');
+    if (pads) {
+      pads.y = sp.y;
+    }
+  }
+}
+
 export async function buildMap(shell, onProgress, options) {
   const t0 = performance.now();
   const renderer = shell.renderer;
@@ -1115,7 +1337,22 @@ export async function buildMap(shell, onProgress, options) {
    * Silent, and what is stored is not touched. */
   const chosen = chooseDocument(opts);
   const { doc, repairs } = normalize(chosen.raw);
+  /* A map with something of its own baked into the simulator (../specials.js,
+   * the Infinity Loops stickers) wears it whatever copy of it this is, so it
+   * goes in before anything is placed. A sheet that cannot be fetched leaves
+   * the map as its document has it, and the console says why. */
+  try {
+    await bakeSpecial(doc);
+  } catch (e) {
+    console.error('specials: nothing baked in on this map', e);
+  }
   const { placed } = seatDocument(doc);
+  /* A structure the map brings of its own (src/maps/house/), after the
+   * document is seated and before anything reads what was placed. */
+  const extra = opts.extra ?? null;
+  if (extra) {
+    addExtra(placed, extra);
+  }
   /* Its roads and the cars on them (./traffic.js), worked out once: the
    * same lanes, offsets and bodies go to the plant (the shell uploads them,
    * see uploadTraffic below) and to the drawing, so the car drawn is the
@@ -1134,30 +1371,68 @@ export async function buildMap(shell, onProgress, options) {
   } catch (e) {
     console.error('stf: no spot for the mark on this map', e);
   }
+  /* A map that brings a structure of its own may ask for no partner or
+   * patron marks chosen here, and may hang them itself instead (`markSpots`,
+   * below). The STF mark is the project's own and stays. */
+  const sponsorMarks = opts.sponsorMarks ?? true;
   /* And the partners', after it and never on its wall (./egg.js, rule 8),
    * for the same reason read only and for the same reason forgiving. Include
    * both PARTNERS and MAP_ONLY_PARTNERS for freestyle map placement. */
   let partnerSpots = [];
-  try {
-    const allPartners = [...PARTNERS, ...MAP_ONLY_PARTNERS];
-    partnerSpots = choosePartnerSpots(placed, doc, chosen.source, stfSpot,
-      allPartners.map((p) => ({ slug: p.slug, aspect: signAspect(p) })));
-  } catch (e) {
-    console.error('partners: no spots for the marks on this map', e);
+  if (sponsorMarks) {
+    try {
+      const allPartners = [...PARTNERS, ...MAP_ONLY_PARTNERS];
+      partnerSpots = choosePartnerSpots(placed, doc, chosen.source, stfSpot,
+        allPartners.map((p) => ({ slug: p.slug, aspect: signAspect(p) })));
+    } catch (e) {
+      console.error('partners: no spots for the marks on this map', e);
+    }
   }
   /* And the patrons', after partners and never on a partner's or STF's wall
    * (./egg.js, rule 8). At most PATRON_MAX_PER_MAP per map, chosen
    * deterministically by the map's key. */
   let patronSpots = [];
-  try {
-    const mapKey = stfKey(doc, chosen.source);
-    const chosenPatrons = choosePatrons(PATRON_MAP_BRANDS, mapKey);
-    if (chosenPatrons.length > 0) {
-      patronSpots = choosePatronSpots(placed, doc, chosen.source, stfSpot, partnerSpots,
-        chosenPatrons.map((p) => ({ slug: p.slug, aspect: signAspect(p) })));
+  if (sponsorMarks) {
+    try {
+      const mapKey = stfKey(doc, chosen.source);
+      const chosenPatrons = choosePatrons(PATRON_MAP_BRANDS.filter((p) => shownOn(p, mapKey.replace(/^built:(?=starter$)/, ''))), mapKey);
+      if (chosenPatrons.length > 0) {
+        patronSpots = choosePatronSpots(placed, doc, chosen.source, stfSpot, partnerSpots,
+          chosenPatrons.map((p) => ({ slug: p.slug, aspect: signAspect(p) })));
+      }
+      /* And the one hidden patron sign (./egg.js, HIDDEN_PATRON), on every
+       * map the chooser serves, after all the others so it takes no wall
+       * they want. */
+      const hiddenPatron = PATRON_MAP_BRANDS.find((p) => p.slug === HIDDEN_PATRON && shownOn(p, mapKey.replace(/^built:(?=starter$)/, '')));
+      if (hiddenPatron) {
+        const hidden = chooseHiddenSpot(placed, doc, chosen.source, stfSpot, [...partnerSpots, ...patronSpots],
+          { slug: hiddenPatron.slug, aspect: signAspect(hiddenPatron) });
+        if (hidden) {
+          patronSpots.push(hidden);
+        }
+      }
+    } catch (e) {
+      console.error('patrons: no spots for the marks on this map', e);
     }
-  } catch (e) {
-    console.error('patrons: no spots for the marks on this map', e);
+  }
+  /* THE MARKS BY HAND, from a map that brings a structure the chooser
+   * cannot see (src/maps/house/supporters.js): each { slug, p, n, up, w,
+   * chunk } on a face of that structure, in the world, `p` on the face. Each
+   * gets the key a chosen spot would (or its own `key`, for a second sign
+   * of a brand the map already hangs once) and the height its sign's artwork
+   * gives (signAspect), and goes to the partners' list or the patrons' by
+   * which roster names it, so it is painted, found or not, exactly as a
+   * chosen one is. A slug no roster names is left out. */
+  for (const m of opts.markSpots || []) {
+    const partner = [...PARTNERS, ...MAP_ONLY_PARTNERS].find((p) => p.slug === m.slug);
+    const brand = partner || PATRON_MAP_BRANDS.find((p) => p.slug === m.slug);
+    if (!brand) {
+      continue;
+    }
+    const spot = {
+      key: m.key ?? partnerKey(doc, chosen.source, m.slug), slug: m.slug, p: [...m.p], n: [...m.n], up: [...m.up], w: m.w, h: m.w / signAspect(brand), chunk: m.chunk,
+    };
+    (partner ? partnerSpots : patronSpots).push(spot);
   }
   /* Its time of day and its ground (./looks.js): golden over concrete for
    * a map that never chose, which is this map as it always was. */
@@ -1199,6 +1474,11 @@ export async function buildMap(shell, onProgress, options) {
    * in the colours and at the offsets the map's time of day gives them
    * (golden's are the town's). See src/maps/city/index.js for the shadow
    * box and its numbers. */
+  /* Hibari Yard is lit by one low sun instead (SUN_YARD in
+   * src/render/sunlooks.js), its two other directional lights never added.
+   * The starter alone, and only at the hour it was drawn for: every other
+   * document keeps the light its builder saw it in. */
+  const sunLook = chosen.source === 'starter' && look.timeId === 'golden' && !extra ? SUN_YARD : null;
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -1219,15 +1499,20 @@ export async function buildMap(shell, onProgress, options) {
   scene.add(sun);
   scene.add(sun.target);
   const fill = new THREE.DirectionalLight(PAL.fill, 1.08);
-  scene.add(fill);
-  scene.add(fill.target);
   const bounce = new THREE.DirectionalLight(0xd8cbe8, 0.34);
-  scene.add(bounce);
-  scene.add(bounce.target);
+  if (!sunLook) {
+    scene.add(fill);
+    scene.add(fill.target);
+    scene.add(bounce);
+    scene.add(bounce.target);
+  }
   const hemi = new THREE.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.12);
   scene.add(hemi);
   paintLights({ sun, fill, bounce, hemi }, T);
-  const SUN_OFFSET = new THREE.Vector3(...T.sun.at).setLength(sunBack);
+  if (sunLook) {
+    paintSun({ sun, hemi }, sunLook);
+  }
+  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : T.sun.at)).setLength(sunBack);
   const FILL_OFFSET = new THREE.Vector3(...T.fill.at);
   const BOUNCE_OFFSET = new THREE.Vector3(...T.bounce.at);
 
@@ -1236,13 +1521,16 @@ export async function buildMap(shell, onProgress, options) {
    * Medium and High, in the time's colours: src/render/comicsky.js. */
   comicSky(sky, skyLook(T), { streaks: q.id !== 'low' });
   paintSky(sky, T);
+  if (sunLook && sky.clouds.userData.comicPaint) {
+    sky.clouds.userData.comicPaint({ ...skyLook(T), sun: sunLook.dir });
+  }
   const backdrop = buildBackdrop(scene, hillScale, T.hills);
   progress(0.1);
   await yieldToPaint();
 
   /* The ground and its paint, then the roads over it (./roadmesh.js): flat
    * paint, three batches for every road, and nothing solid. */
-  const ground = buildGround(placed, doc, look, cover);
+  const ground = buildGround(placed, doc, look, cover, opts.inkFacets === false, opts.plotTone || null);
   scene.add(ground.group);
   const roads = buildRoadMesh(THREE, look, traffic);
   if (roads.batches) {
@@ -1264,9 +1552,64 @@ export async function buildMap(shell, onProgress, options) {
    * batches with it.
    */
   const kit = new PropKit(kitLook(look.timeId), { clumps: q.city.leafClumps !== false });
+  /* The parts that turn are collected rather than baked in: mountTurning. */
+  kit.turners = [];
+  /* A structure as big as a town may cut the map into chunks of its own
+   * (extra.chunkOf, world x and z to a chunk's name): the document's
+   * assets and the structure's parts are then filed by it, so a map
+   * hundreds of metres across is a few big cull cells and a few batches a
+   * colour, not a 48 m grid of them. Without it, as before. */
+  const cut = extra && typeof extra.chunkOf === 'function' ? extra.chunkOf : null;
   for (const it of placed.items) {
-    kit.begin(it.x, it.y, it.z, it.yaw, chunkKeyOf(it));
+    kit.begin(it.x, it.y, it.z, it.yaw, cut ? cut(it.x, it.z) : chunkKeyOf(it));
     kit.element(it.el);
+  }
+  /* The map's own structure, in a chunk of its own, so it culls as one
+   * cell and bakes to one batch per material. */
+  if (extra) {
+    kit.begin(0, 0, 0, 0, EXTRA_CHUNK);
+    /* Drawn with no two colours in one plane, so no wall shimmers between
+     * them (../../props/coplanar.js). The solids were placed from the plan's
+     * own parts in addExtra, and this moves only what is drawn. */
+    /* A box whose bottom is on or under the floor at its four corners and
+     * its middle is drawn without its bottom face (../../props/kit.js
+     * floorBox): nobody sees it from under the ground. The floor is the
+     * map's own where it has one, 0 where it does not. */
+    const floorAt = typeof extra.floor === 'function' ? extra.floor : () => 0;
+    kit.onFloor = (p) => {
+      if (p.t !== 'box') {
+        /* A round part: upright, its lower end on the floor with its whole
+         * foot (a cap of radius r round that end) on or under it. */
+        const [lo, hi] = p.a[1] <= p.b[1] ? [p.a, p.b] : [p.b, p.a];
+        const run = Math.hypot(hi[0] - lo[0], hi[2] - lo[2]);
+        if (run > 1e-3 * Math.max(1, hi[1] - lo[1])) {
+          return false;
+        }
+        const y = lo[1] - 0.02;
+        const r = p.r;
+        return y <= floorAt(lo[0], lo[2]) && y <= floorAt(lo[0] - r, lo[2] - r) && y <= floorAt(lo[0] + r, lo[2] - r)
+          && y <= floorAt(lo[0] - r, lo[2] + r) && y <= floorAt(lo[0] + r, lo[2] + r);
+      }
+      const y = p.lo[1] - 0.02;
+      const [x0, , z0] = p.lo;
+      const [x1, , z1] = p.hi;
+      return y <= floorAt(x0, z0) && y <= floorAt(x1, z0) && y <= floorAt(x0, z1) && y <= floorAt(x1, z1)
+        && y <= floorAt((x0 + x1) / 2, (z0 + z1) / 2);
+    };
+    for (const p of separateCoplanar(extra.parts).parts) {
+      /* The part rides along, so a map may file some of its parts by more
+       * than where they stand (Sunnyfield's set dressing, ../sunny/index.js). */
+      if (cut) {
+        kit.chunk = p.t === 'box'
+          ? cut((p.lo[0] + p.hi[0]) / 2, (p.lo[2] + p.hi[2]) / 2, p)
+          : cut((p.a[0] + p.b[0]) / 2, (p.a[2] + p.b[2]) / 2, p);
+      }
+      kit.part(p);
+    }
+    kit.onFloor = null;
+    if (extra.draw) {
+      extra.draw(kit);
+    }
   }
   progress(0.7);
   await yieldToPaint();
@@ -1285,6 +1628,9 @@ export async function buildMap(shell, onProgress, options) {
   const marks = paintPartnerMarks(props, placed, partnerSpots, look);
   const patronMarks = paintPatronMarks(props, placed, patronSpots, look);
   const allMarks = [...marks, ...patronMarks];
+  /* After the marks, so no mark is measured against a sail that happened
+   * to be passing the wall it was painted on. */
+  const turning = mountTurning(props, kit.turners);
   scene.add(props);
   progress(0.8);
 
@@ -1323,6 +1669,10 @@ export async function buildMap(shell, onProgress, options) {
   for (const g of props.children) {
     bb.makeEmpty();
     for (const m of g.children) {
+      if (m.userData.turning) {
+        bb.union(m.userData.turning);
+        continue;
+      }
       if (!m.geometry.boundingBox) {
         m.geometry.computeBoundingBox();
       }
@@ -1354,6 +1704,7 @@ export async function buildMap(shell, onProgress, options) {
 
   setComicQuality(q, { edges: true, grime: true });
   const pipeline = new BuiltPipeline(renderer, scene, camera, {
+    inkFacets: opts.inkFacets,
     pixelBudget: q.city.pixelBudget,
     minScale: q.city.minScale,
     preferScale: q.city.preferScale,
@@ -1365,10 +1716,89 @@ export async function buildMap(shell, onProgress, options) {
    * only narrow: see setInkLines in src/render/quality.js. */
   pipeline.inkPreset = q.city.ink;
   pipeline.enabled.fxaa = q.city.fxaa;
+  /* High's contact shade: see src/render/shade.js. The same rule. */
+  if (q.city.shade === true) {
+    shadePipeline(pipeline);
+  }
+  /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
+   * Low or Medium, whose pipeline is then exactly what it was. */
+  if (q.city.glow === true) {
+    const glow = T.glow || (T.night ? GLOW_DUSK : GLOW_DAY);
+    glowPipeline(pipeline, sunLook ? { ...glow, rays: { ...sunLook.rays, dir: sunLook.dir } } : glow);
+  }
   paintPost(pipeline, T);
+  if (sunLook) {
+    paintSunPost(pipeline, sunLook);
+  }
   const dims = shell.resize();
   pipeline.setSize(dims.w, dims.h);
 
+  /*
+   * THE MAP'S RACE, when its builder put gates in order (./gaterace.js), and
+   * the glow and flight line that show the way round it (./gatelights.js):
+   * timed by the shell as a yard track is, beside the run. Null on a map
+   * with no order, which then builds and pays for nothing of it. The start
+   * gate is lit from the first frame, so the way in is the first thing seen.
+   */
+  const gateRace = mapRaceOf(doc, placed.spawn);
+  const gateLights = gateRace ? makeGateLights(scene, gateRace) : null;
+  if (gateLights) {
+    gateLights.setTarget(0, gateRace.gates.length > 1 ? 1 : -1);
+  }
+  /* The map's cats (./mapcat.js), before the programs are warmed for the
+   * reason given there. None on a map with no cat, and then the cat's code
+   * is not fetched either: it is the yard cat's whole mind and body, about
+   * 300 KB, and every map that does not have one would download it for
+   * nothing. A static import would put it in every built map's preload. */
+  const hasCat = placed.items.some((it) => it.el && it.el.type === 'cat');
+  const catSet = hasCat ? (await import('./mapcat.js')).addMapCats({
+    scene,
+    items: placed.items,
+    race: gateRace,
+    spawn: placed.spawn,
+    colliders,
+    shell,
+    lite: q.id === 'low',
+    sun,
+  }) : NO_CATS;
+
+  /*
+   * The light, the air and the shadows of all that stands still, in one map
+   * of the whole plot drawn here and not again: src/render/sunworld.js. The
+   * parts that turn (mountTurning), the cars, the cat and the craft go on
+   * casting into three's own map every frame. Low has no shadows and gets
+   * none here (sunYard in ../../render/quality.js says what they cost it),
+   * and the pilot's Shadows row turns these off with the rest.
+   */
+  const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
+  let sunlight = null;
+  if (sunLook) {
+    const still = [];
+    if (keepShadows) {
+      props.updateMatrixWorld(true);
+      const walk = (o) => {
+        if (o.userData.turning) {
+          return;
+        }
+        if (o.isMesh && o.castShadow) {
+          still.push(o);
+        }
+        o.children.forEach(walk);
+      };
+      walk(props);
+      walk(ground.group);
+    }
+    sunlight = sunWorld(renderer, {
+      look: sunLook,
+      sun,
+      dome: sky.dome,
+      fog: scene.fog.color,
+      casters: keepShadows ? still : null,
+      shadow: keepShadows ? {
+        size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
+      } : null,
+    });
+  }
   scene.add(shell.quad);
   /* Every program the yard draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -1413,14 +1843,19 @@ export async function buildMap(shell, onProgress, options) {
       Math.round(target.z * 2) / 2,
     );
     seat(sun, SUN_OFFSET, shadowTarget);
-    seat(fill, FILL_OFFSET, shadowTarget);
-    seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    if (!sunLook) {
+      seat(fill, FILL_OFFSET, shadowTarget);
+      seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    }
     shadowRate.step(shadowTarget);
+    if (sunlight) {
+      sunlight.step(target);
+    }
     /* A proxy paints nothing, but the colour pass draws it all the same, so
      * on a frame that does not redraw the shadow map it is a draw and every
      * triangle of its chunk's casters for nothing: the proxies are shown only
      * on a frame that does. A few materials, not a walk of the chunks. */
-    const casting = renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate;
+    const casting = !(sunlight && sunlight.kept) && (renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate);
     for (let i = 0; i < proxyMaterials.length; i += 1) {
       proxyMaterials[i].visible = casting;
     }
@@ -1470,7 +1905,8 @@ export async function buildMap(shell, onProgress, options) {
     },
     references: {},
     /*
-     * The paving at zero, or a box top within a step of fromY. The plant
+     * The paving at zero (the structure's own floor where it digs below
+     * the paving), or a box top within a step of fromY. The plant
      * lands on box tops itself; this is the same ground for the shell,
      * which asks it for the plane it hands the plant every step, the spawn
      * seat, the OSD altitude, the obstacles' clearance and the set down.
@@ -1481,7 +1917,9 @@ export async function buildMap(shell, onProgress, options) {
      * thin board over the craft is never its ground. The town's height
      * takes no cgY and needs none: its decks are thick.
      */
-    height: (x, z, fromY, cgY) => groundUnder(placed.tops, x, z, fromY, cgY),
+    height: extra && extra.floor
+      ? (x, z, fromY, cgY) => groundUnder(placed.tops, x, z, fromY, cgY, extra.floor(x, z))
+      : (x, z, fromY, cgY) => groundUnder(placed.tops, x, z, fromY, cgY),
     setNextGate() {},
     targetAim: () => AIM,
     approachSide: () => null,
@@ -1490,11 +1928,64 @@ export async function buildMap(shell, onProgress, options) {
     updateRacingLine() { return null; },
     updateShadowFocus,
     updateWind() {},
-    /* Nothing on a built map is posed from the step count here. Its cars
-     * move, but the physics module drives them (src/native/world.c section
-     * 5) and the shell hands their poses to poseCars below, so render reads
-     * the pose the physics used and never works out its own. */
-    updateAnim() {},
+    /* A windmill's sails, turned to where the step count puts them, the
+     * same rotorAngle the shell seats their solids from (`sails` below), so
+     * the sail drawn is the sail hit. One rotation a windmill a frame, and
+     * nothing at all on a map with none. Its cars move too, but the physics
+     * module drives them (src/native/world.c section 5) and the shell hands
+     * their poses to poseCars below, so render reads the pose the physics
+     * used and never works out its own. */
+    updateAnim(step) {
+      for (const t of turning) {
+        t.turn.rotation.x = rotorAngle(t.tag, step);
+      }
+      if (catSet.cats.length) {
+        catSet.update(step);
+      }
+    },
+    /*
+     * THE MAP'S RACE, for the shell (./gaterace.js): the shape a yard track
+     * has, so the shell times it with the yard's YardRace and HUD, or null.
+     * setTrackGate lights the gate that race wants next and moves the flight
+     * line with it; it is the yard race's, apart from setNextGate, which is
+     * the run's own race and has no gates on a map.
+     */
+    yardTrack: gateRace,
+    setTrackGate(i, follow) {
+      if (gateLights) {
+        gateLights.setTarget(i, follow);
+      }
+    },
+    /* The flight line's setting and its state, as a race track's view has
+     * them (src/render/scene.js). A no op on a map with no race. */
+    setFlightLine(on) {
+      if (gateLights) {
+        gateLights.setFlightLine(on);
+      }
+    },
+    get flightLine() {
+      return gateLights ? gateLights.flightLine : null;
+    },
+    /* The first cat, for the harness, as a yard's is (window.__yardCat),
+     * and all of them. */
+    yardCat: catSet.cats[0] ?? null,
+    mapCats: catSet.cats,
+    /*
+     * THE SAILS, for the shell: null on a map with no windmill, and then the
+     * shell seats nothing. Otherwise src/props/windmill.js sailsOf's answer,
+     * which says which mover slots they take (the top SAIL_SLOTS, above
+     * anything ./traffic.js gives a car), the boxes round the craft at a
+     * step (seat), and the nearest sail for the near plane (gapAt).
+     */
+    sails: turning.length ? sailsOf(placed, MOVER_SLOTS) : null,
+    /*
+     * BALLOON CHASE, for the shell: null on a map without the piece, and
+     * then the shell runs nothing of the game. Otherwise the first one
+     * placed (a second is not flown, and the builder says so): the spot the
+     * plane flies round in the world frame, and the author's Radius, Height
+     * and Speed. See src/game/balloons.js.
+     */
+    balloonChase: balloonChaseOf(placed),
     /*
      * THE TRAFFIC, for the shell. Null on a map with no vehicle, and then
      * none of the calls below does anything: a map with no traffic makes no
@@ -1544,6 +2035,22 @@ export async function buildMap(shell, onProgress, options) {
      * the slug and findable flag: see paintPartnerMarks, paintPatronMarks and
      * `marks` in src/maps/README.md. */
     marks: allMarks,
+    /* The stickers that can be found, keyed as the partners' marks are,
+     * with '#sticker:' and the decal's id: see stickerSheet in ./ground.js
+     * and `stickers` in src/maps/README.md. Paint only. */
+    stickers: ground.stickers.map((s) => ({ ...s, key: `${stfKey(doc, chosen.source)}#sticker:${s.id}` })),
+    /* Whether a sticker here is called out every time it is seen again, not
+     * only on its find, and the achievement for finding nine in ten of them:
+     * one map's, see ../specials.js. `need` is how many that is, `key` its
+     * stamp, `picture` the sticker whose picture it shows. */
+    stickersEverySighting: callsEverySighting(doc.id),
+    stickersNinety: ninetyOf(doc.id) && ground.stickers.length
+      ? {
+        ...ninetyOf(doc.id),
+        need: Math.ceil(ground.stickers.length * NINETY_SHARE),
+        key: `${stfKey(doc, chosen.source)}#ninety`,
+      }
+      : null,
     /* The author's named gaps as world rectangles, for the counter
      * (src/game/gaps.js): placeDocument's zones, placed by the one
      * conversion everything on this map goes through. Nothing solid and
@@ -1555,6 +2062,8 @@ export async function buildMap(shell, onProgress, options) {
     source: chosen.source,
     stats: () => ({
       source: chosen.source,
+      /* null on every map but the starter: see src/render/sunworld.js. */
+      keptShadow: sunlight ? sunlight.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,
@@ -1577,6 +2086,8 @@ export async function buildMap(shell, onProgress, options) {
       cars: carSet ? carSet.stats() : carStats,
       trafficProblems: traffic.problems.length,
       wireRuns: wires.runs,
+      /* Windmills whose sails turn: one rotation each a frame. */
+      turning: turning.length,
       painted: ground.painted,
       kit: { ...kit.counts },
       scene: { time: look.timeId, ground: look.groundId },
@@ -1615,11 +2126,18 @@ export async function buildMap(shell, onProgress, options) {
       pipelineScale: pipeline.scale,
       pipelineSize: { x: pipeline.size.x, y: pipeline.size.y },
       inkPlanar: pipeline.inkPlanar,
+      inkFar: pipeline.inkFar,
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
       manga: { lines: pipeline.manga.ok, tone: pipeline.manga.tone },
+      /* The race through the map's gates, and its cats. */
+      race: gateRace ? { gates: gateRace.gates.length, line: gateRace.line.length, leaveR: gateRace.leaveR } : null,
+      cats: catSet.stats(),
       buildMs,
     }),
     dispose() {
+      if (gateLights) {
+        gateLights.dispose();
+      }
       ground.cancelLogos();
       shell.evictSessionRoots(scene);
       roads.dispose();
@@ -1627,6 +2145,9 @@ export async function buildMap(shell, onProgress, options) {
         carSet.dispose();
       }
       pipeline.dispose();
+      if (sunlight) {
+        sunlight.dispose();
+      }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* The kit's own textured materials (signs, graffiti, adverts) live in
        * a module cache so a second element reuses them; the scene walk has

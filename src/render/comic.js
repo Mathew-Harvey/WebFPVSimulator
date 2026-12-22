@@ -86,6 +86,7 @@
 
 import * as THREE from 'three';
 import { latticeMap, LATTICE_N } from './lattice.js';
+import { clearSunWorld, sunInject, sunKey } from './sunworld.js';
 
 /*
  * The knobs, as shared uniform objects. hatch and grit are 0 to 1 and are
@@ -238,6 +239,9 @@ export function comicChunkOn() {
 export function setComicQuality(q, { groundAuto = false, edges = false, grime = false } = {}) {
   const id = COMIC_SHADING && q && q.id ? q.id : (COMIC_SHADING ? 'high' : 'low');
   chunkOn = id !== 'low';
+  /* And the one sun light the last world may have had: a world that wants it
+   * asks after this (sunWorld in ./sunworld.js). */
+  clearSunWorld();
   /* Every map sets these when it builds, so leaving the town clears them. */
   COMIC.groundAuto.value = groundAuto ? 1 : 0;
   COMIC.edge.value = edges && id !== 'low' ? 1 : 0;
@@ -253,6 +257,12 @@ export function setComicQuality(q, { groundAuto = false, edges = false, grime = 
   }
   COMIC.detail.value = COMIC.detailMap.value ? lv.detail : 0;
   aoOn = id === 'high';
+  /* The outer line is the one piece of the layer High draws again (owner,
+   * 2026-11-10: "can increase system demand at high"): four depth fetches
+   * in the freestyle ink pass, asked for by the preset's own `outerLine`
+   * (src/render/quality.js) and by nothing else, so Low and Medium, whose
+   * presets say false, still get the ink pass main had. */
+  silOn = id === 'high' || Boolean(q && q.city && q.city.outerLine === true);
   edgesOn = id !== 'low';
 }
 
@@ -1248,6 +1258,8 @@ if (!P[INSTALLED]) {
           user.call(self, shader, renderer);
         }
         bindUniforms(shader, self);
+        /* A world lit by one low sun (./sunworld.js): nothing on any other. */
+        sunInject(shader);
         if (chunkOn && comicGL2(renderer)) {
           inject(shader, self);
         }
@@ -1282,6 +1294,7 @@ if (!P[INSTALLED]) {
          * alone. What the chunk compiles in (chunkVariant) is in its key,
          * and a baked canopy's material compiles its own program (see
          * FRAG_TAIL's note on pass 23), so its key says so. */
+        k += sunKey();
         if (!chunkOn) {
           return `${k}|comic0`;
         }
@@ -1309,13 +1322,58 @@ if (!P[INSTALLED]) {
  * manga.js edits them. Nothing under vendored/ changes. The pipelines'
  * setSize multiplies its own line width by pipeline.inkWeight.
  */
+/*
+ * THE PEN TAPERS WITH DISTANCE (owner, 2026-11-10: "the outline is still
+ * terrible and too thick when further way from sonething then when i get
+ * closer it sharpens up fix it").
+ *
+ * The ink is drawn in screen space, so its line was the same number of
+ * pixels wide on a tree at five metres and on a tree at eighty. On the near
+ * one that is a pen line. On the far one, a few dozen pixels tall, it was a
+ * third of the tree: a thick dark rim that thinned as the pilot flew up to
+ * it. A mangaka draws the background with a finer pen. So the reach of the
+ * four depth fetches now shrinks from the full pen at PEN_NEAR metres to
+ * PEN_FAR_WIDTH of it by PEN_FAR, never under one texel, where the depth
+ * texture has nothing finer to give. A narrower reach also reads every
+ * crease weaker (the note on the thresholds below), so the far field loses
+ * its small inner lines first and keeps its silhouettes, which is the
+ * order a hand would drop them in.
+ *
+ * Cost: the same five fetches. One smoothstep, a multiply and a max more
+ * arithmetic a pixel in the ink pass, on the presets that have one (Medium
+ * and High). If a vendored update changes the two lines, nothing is
+ * replaced and the pen is the constant one, and `penTaper` says which.
+ *
+ * The taper ran from 6 m to 40 m at first. It now starts at 2 m and ends
+ * at 25 m: the house maps are flown by a whoop an arm's length from the
+ * furniture, and a chair four metres off still had the full pen.
+ */
+export const PEN_NEAR = 2;
+export const PEN_FAR = 25;
+export const PEN_FAR_WIDTH = 0.45;
+const INK_PEN_AT = `      vec2 t = uTexel * uThickness;
+      float dc = linearDepth( vUv );`;
+const INK_PEN_TAPER = `      float dc = linearDepth( vUv );
+      vec2 t = uTexel * max( 1.0, uThickness * ( 1.0 - ${(1 - PEN_FAR_WIDTH).toFixed(2)} * smoothstep( ${PEN_NEAR.toFixed(1)}, ${PEN_FAR.toFixed(1)}, dc ) ) );`;
+
+function taperPen(pipeline) {
+  const mat = pipeline.ink && pipeline.ink.mat;
+  if (!mat || !mat.fragmentShader.includes(INK_PEN_AT)) {
+    return false;
+  }
+  mat.fragmentShader = mat.fragmentShader.replace(INK_PEN_AT, INK_PEN_TAPER);
+  mat.needsUpdate = true;
+  return true;
+}
+
 export function comicPipeline(pipeline, { blobs = false } = {}) {
+  pipeline.penTaper = taperPen(pipeline);
   /* The pen and the grade below are uniforms and draw on WebGL 1 as they
    * do on 2. The three shader edits are WebGL 2 GLSL, so see comicGL2. */
   const gl2 = comicGL2(pipeline.renderer);
   pipeline.inkWeight = INK_WEIGHT;
   pipeline.comicAo = gl2 && comicAoOn() && addPipelineAo(pipeline);
-  pipeline.comicSil = gl2 && comicAoOn() && addPipelineSil(pipeline);
+  pipeline.comicSil = gl2 && comicSilOn() && addPipelineSil(pipeline);
   /* Not on Low, where the chunk that writes the codes is not compiled in
    * (chunkOn), so the ink would fetch them for nothing. */
   pipeline.comicBlobs = gl2 && blobs && chunkOn && addPipelineBlobs(pipeline);
@@ -1466,6 +1524,10 @@ export function updateAoCamera(u, camera, w, h) {
 let aoOn = true;
 export function comicAoOn() {
   return aoOn;
+}
+let silOn = true;
+export function comicSilOn() {
+  return silOn;
 }
 
 /* The vendored ink pass's lines the occlusion is inserted at, exactly as

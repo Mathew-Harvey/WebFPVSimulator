@@ -68,9 +68,11 @@ import {
 } from './elements.js';
 import { PIPE_OD as RACEGOW_PIPE_OD } from './racegow.js';
 import * as modelLib from './model.js';
-import { aperturesOf, elementById, apertureCenter, logoForDecal, dressOrder } from './model.js';
+import { aperturesOf, elementById, apertureCenter, logoForDecal, dressOrder, startPadsOf } from './model.js';
 import { apertureFrame, apertureCorners, clamp } from './geometry.js';
 import { isRoomType, roomWorldBoxes } from '../props/room.js';
+/* The whoop room the animation is shot in, in place of the black stage. */
+import { roomGroup, ROOM_SURROUND } from './stageroom.js';
 /* The game's own turf and the game's own way of painting a sponsor on it, for the race field. */
 import {
   GROUND_TURF, paintGroundLogo, paintGateHeader, paintGateSleeve, paintFlagSailPair, flagMast, flagSailProfile,
@@ -140,6 +142,26 @@ function poleBuilt(el, side, index) {
  */
 const AZIMUTH_OFF_AXIS = -55 * (Math.PI / 180);
 const ELEVATION = 40 * (Math.PI / 180);
+/*
+ * IN A ROOM the camera is lower and takes the far wall into the frame when it is near enough to be worth it, so
+ * the picture says where it is: the posters and the gate band behind the track. 30 degrees still reads the gates
+ * apart and leaves the wall a band of the frame; the wall's point is two metres up (the posters are at 2.3), and it
+ * is only asked for when holding it costs the track no more than ROOM_WALL_SHRINK of its size in the picture, because
+ * a wall that is far behind a small track would give the frame to the wall and shrink the track to a toy. Then the
+ * picture is the track on the mat, which is still the room.
+ */
+const ROOM_ELEVATION = 28 * (Math.PI / 180);
+/* The plan's view is higher than the three quarter one, because it is a plan seen in perspective and the gates
+ * have to stand apart on it as they do on the page; behind the start is lower, a pilot's eye up a step. */
+const PLAN_ELEVATION = 55 * (Math.PI / 180);
+const START_ELEVATION = 30 * (Math.PI / 180);
+/* The isometric view: the plan's way round turned an eighth, and the classic isometric drop, atan(1/sqrt 2). The lens
+ * is still the one perspective lens every view uses, narrow enough that parallel lines stay near parallel. */
+const ISO_AZIMUTH = -Math.PI / 4;
+const ISO_ELEVATION = Math.atan(1 / Math.SQRT2);
+const ROOM_WALL_SHRINK = 1.2;
+const ROOM_FIT_MARGIN = 1.1;
+const ROOM_WALL_SHOWN = 2.7;
 const FOV_DEG = 30;
 const FIT_MARGIN = 1.06;
 const AIM_HEIGHT = 0.35;
@@ -249,6 +271,7 @@ const COL_RIBBON_CORE = 0xff6b5b;
 const COL_RIBBON_SHELL = 0xff3b2a;
 const COL_TEXT = 0xf2e3cb;
 const COL_START_PAD = 0x2a2a2e;
+const COL_SAIL = 0xe0a63a;
 /* What lies past the mown grass of the race field: dark, and green enough to be bush and not a void. */
 const COL_SURROUND = 0x0e1a10;
 const COL_FIELD_LINE = '#e6efe2';
@@ -795,6 +818,54 @@ function shapeOfEl(el) {
 }
 
 /*
+ * THE DOCUMENT'S GROUND LOGOS, one plane each, at height z above the floor
+ * they lie on. Shared by the race field's grass and the whoop room's mat,
+ * because paint is the same paint on either: see fieldGroup for why a plane
+ * to a decal and not one canvas for the floor.
+ */
+function decalGroup(THREE, doc, logos, sizes, keep, z) {
+  const group = new THREE.Group();
+  const decalPx = Math.min(2048, 512 * (sizes.nameWidth / NAME_TEXTURE_W));
+  for (const el of doc.elements) {
+    if (ELEMENTS[el.type]?.kind !== KIND.DECAL) {
+      continue;
+    }
+    const mark = logoForDecal(doc, el);
+    const image = mark && logos ? logos.get(mark.id) : null;
+    if (!image) {
+      continue;
+    }
+    const w = Math.max(0.1, el.dims.width);
+    const d = Math.max(0.1, el.dims.depth);
+    const long = Math.max(w, d);
+    const dw = Math.max(8, Math.round((w / long) * decalPx));
+    const dh = Math.max(8, Math.round((d / long) * decalPx));
+    const dc = document.createElement('canvas');
+    dc.width = dw;
+    dc.height = dh;
+    paintGroundLogo(dc.getContext('2d'), dw, dh, { logo: image });
+    const tex = keep(new THREE.CanvasTexture(dc));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 16;
+    const geo = keep(new THREE.PlaneGeometry(w, d));
+    /* Paint is over the grass and never fights it for depth: a field a
+     * hundred metres away is shot from far enough that a couple of
+     * centimetres is under the depth buffer's resolution. */
+    const mat = keep(new THREE.MeshStandardMaterial({
+      map: tex, roughness: 1, metalness: 0, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(el.position.x, el.position.y, z);
+    mesh.rotation.z = el.yaw || 0;
+    mesh.renderOrder = 1;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+/*
  * THE RACE FIELD, for an export that is asked to be set on one: the ground a
  * five inch track is flown on, seen the way the game paints it, in place of
  * the black stage and its pool of light.
@@ -866,43 +937,7 @@ function fieldGroup(THREE, doc, logos, sizes, keep) {
   group.add(floor);
 
   /* The sponsors. */
-  const decalPx = Math.min(2048, 512 * (sizes.nameWidth / NAME_TEXTURE_W));
-  for (const el of doc.elements) {
-    if (ELEMENTS[el.type]?.kind !== KIND.DECAL) {
-      continue;
-    }
-    const mark = logoForDecal(doc, el);
-    const image = mark && logos ? logos.get(mark.id) : null;
-    if (!image) {
-      continue;
-    }
-    const w = Math.max(0.1, el.dims.width);
-    const d = Math.max(0.1, el.dims.depth);
-    const long = Math.max(w, d);
-    const dw = Math.max(8, Math.round((w / long) * decalPx));
-    const dh = Math.max(8, Math.round((d / long) * decalPx));
-    const dc = document.createElement('canvas');
-    dc.width = dw;
-    dc.height = dh;
-    paintGroundLogo(dc.getContext('2d'), dw, dh, { logo: image });
-    const tex = keep(new THREE.CanvasTexture(dc));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 16;
-    const geo = keep(new THREE.PlaneGeometry(w, d));
-    /* Paint is over the grass and never fights it for depth: a field a
-     * hundred metres away is shot from far enough that a couple of
-     * centimetres is under the depth buffer's resolution. */
-    const mat = keep(new THREE.MeshStandardMaterial({
-      map: tex, roughness: 1, metalness: 0, transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    }));
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(el.position.x, el.position.y, 0.03);
-    mesh.rotation.z = el.yaw || 0;
-    mesh.renderOrder = 1;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
+  group.add(decalGroup(THREE, doc, logos, sizes, keep, 0.03));
   return group;
 }
 
@@ -1034,20 +1069,33 @@ function dressKit(THREE, doc, logos, keep) {
     }
     return sails.get(key);
   };
+  /* The reverse of a gate carries no mark, only the racing dress, one set for every gate. Nothing extra is
+   * made for a course with no logo: its back is its front. */
+  const back = list.length ? {
+    header: paint(-1, BANNER_SIZE.header, paintGateHeader, { markless: true }),
+    sleeve: paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { markless: true }),
+    sleeveFlipped: paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true, markless: true }),
+  } : null;
   const dress = [];
   for (let i = 0; i < n; i += 1) {
+    const header = paint(i, BANNER_SIZE.header, paintGateHeader, {});
+    const sleeve = paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {});
+    const sleeveFlipped = paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true });
     dress.push({
-      header: paint(i, BANNER_SIZE.header, paintGateHeader, {}),
-      sleeve: paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {}),
-      sleeveFlipped: paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true }),
-      sails: [sailOf(i, 'navy'), sailOf(i, 'red')],
+      header,
+      sleeve,
+      sleeveFlipped,
+      headerBack: back ? back.header : header,
+      sleeveBack: back ? back.sleeve : sleeve,
+      sleeveFlippedBack: back ? back.sleeveFlipped : sleeveFlipped,
+      sails: [sailOf(i, 'yellow'), sailOf(i, 'orange')],
     });
   }
   /* The run of turn flags alternates navy and red down the lap, round the logos. */
   const runLength = n % 2 === 0 ? n : n * 2;
   const run = [];
   for (let i = 0; i < runLength; i += 1) {
-    run.push(sailOf(i % n, i % 2 === 1 ? 'red' : 'navy'));
+    run.push(sailOf(i % n, i % 2 === 1 ? 'orange' : 'yellow'));
   }
   return {
     forGate: (slot) => dress[((Math.round(slot) % n) + n) % n],
@@ -1086,6 +1134,24 @@ export function buildStage(THREE, doc, path, {
    */
   field = false,
   logos = null,
+  /*
+   * SET ON A WHOOP TRACK, to draw it in its room: the walls with the sim's posters on them, the mat and the
+   * boards, and the course's ground logos painted on the mat. `roomArt` is { table, image, geometry }, the wall art
+   * as animate.js loads it, and a room without it is drawn bare, as the sim draws one whose art did not arrive.
+   * Ignored on a five inch track, whose setting is the field.
+   */
+  room = false,
+  roomArt = null,
+  /*
+   * WHERE THE CAMERA STANDS. 'auto' is the viewpoint the animation always had: a three quarter view 55 degrees off
+   * the track's longest direction, which frames the most track but stands wherever that sum puts it, and a club
+   * pilot's export of their own course came out "on a strange angle" (2026-11-09), because nothing about it is
+   * where they drew the course from. 'plan' stands at the bottom edge of the builder's plan looking up it, higher,
+   * so the GIF has the track the way round the author built it: what is on the left of the plan is on the left of
+   * the picture. 'start' stands behind the start, looking down the first leg, the way the pilots on the line see
+   * it. 'iso' is the isometric view: the plan's way round seen from one corner at the classic isometric angle. The board's cards and the bundle ask for nothing and get 'auto', so no picture already made changes.
+   */
+  view = 'auto',
 } = {}) {
   const sizes = detail || detailOf(width, height);
   const trash = [];
@@ -1095,6 +1161,7 @@ export function buildStage(THREE, doc, path, {
   };
 
   const micro = trackClassOf(doc) === 'micro';
+  const inRoom = room && micro && !field;
   const tubeOD = micro ? RACEGOW_PIPE_OD : FRAME_TUBE_OD;
 
   /*
@@ -1129,7 +1196,7 @@ export function buildStage(THREE, doc, path, {
   const jointR = tubeR * JOINT_SCALE;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(field ? COL_SURROUND : COL_FLOOR);
+  scene.background = new THREE.Color(field ? COL_SURROUND : inRoom ? ROOM_SURROUND : COL_FLOOR);
 
   /* The one conversion. Document is Z up, Three is Y up. */
   const root = new THREE.Group();
@@ -1177,6 +1244,11 @@ export function buildStage(THREE, doc, path, {
       }
     }
   }
+  /* The sail of a flag on the black stage: one flat colour, the amber the palette keeps for an instrument, which is
+   * neither the pipe's grey nor the line's red, so a flag is not mistaken for either. */
+  const plainSail = keep(new THREE.MeshStandardMaterial({
+    color: COL_SAIL, roughness: 0.8, metalness: 0,
+  }));
   /* A mast and its sail, stood up at a point and turned to a heading: the mast joins the pipe, the sail is its own mesh. */
   const flagAt = (x, y, z, turn, radius, h, sailMat) => {
     const place = (mesh) => {
@@ -1276,6 +1348,10 @@ export function buildStage(THREE, doc, path, {
         if (Math.abs(p.z - lowest) > 1e-6) {
           continue;
         }
+        /* A floating gate hangs: no post and no foot (isFloating in elements.js). */
+        if (el.floating === true) {
+          continue;
+        }
         if (p.z - base > GROUND_EPS) {
           pipes.push(pipeGeometry(THREE, { x: p.x, y: p.y, z: base }, p, tubeR));
         }
@@ -1349,7 +1425,7 @@ export function buildStage(THREE, doc, path, {
           minZ = Math.min(minZ, p.z);
         }
         for (const [i, p] of c.entries()) {
-          if (p.z > minZ + tubeOD || !cornerSide(i)) {
+          if (p.z > minZ + tubeOD || !cornerSide(i) || el.floating === true) {
             continue;
           }
           if (p.z - base > GROUND_EPS) {
@@ -1375,7 +1451,11 @@ export function buildStage(THREE, doc, path, {
    * real pipe would sit inside the drawn one.
    */
   const dressGate = (el, sides) => {
-    if (!dress || isLetter(el) || Math.abs(el.pitch) >= Math.PI / 6) {
+    if (isLetter(el) || Math.abs(el.pitch) >= Math.PI / 6) {
+      return;
+    }
+    if (!dress) {
+      plainPennants(el);
       return;
     }
     const levels = aperturesOf(el);
@@ -1397,9 +1477,14 @@ export function buildStage(THREE, doc, path, {
     const across = v3(THREE, f.widthAxis);
     const facing = v3(THREE, f.normal);
     const base = el.position;
-    const board = (w, h, mat, off, z) => {
+    /* The mark is on the face a pilot sees while flying through, the one on the entry side: -entry along
+     * the normal. A gate flown both ways, or not flown, keeps it on both. */
+    const entries = new Set((doc.sequence || []).filter((q) => q.elementId === el.id)
+      .map((q) => q.entry).filter((e) => e === 1 || e === -1));
+    const approach = entries.size === 1 ? -[...entries][0] : 0;
+    const board = (w, h, mat, off, z, backMat = mat) => {
       for (const sn of [-1, 1]) {
-        const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), mat);
+        const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), approach !== 0 && sn !== approach ? backMat : mat);
         face.quaternion.copy(quat);
         if (sn < 0) {
           face.rotateY(Math.PI);
@@ -1417,13 +1502,14 @@ export function buildStage(THREE, doc, path, {
     if (sleeveW > 0 && levels.every((ap) => Math.abs(ap.clearW - top.clearW) < 1e-9)) {
       for (const sx of [-1, 1]) {
         if (uprightIntact(el, sx < 0 ? 'left' : 'right') && sides[sx < 0 ? 'left' : 'right']) {
-          board(sleeveW, sleeveH, sx < 0 ? kit.sleeveFlipped : kit.sleeve, sx * (edge + sleeveW / 2), sleeveBottom + sleeveH / 2);
+          board(sleeveW, sleeveH, sx < 0 ? kit.sleeveFlipped : kit.sleeve, sx * (edge + sleeveW / 2), sleeveBottom + sleeveH / 2,
+            sx < 0 ? kit.sleeveFlippedBack : kit.sleeveBack);
         }
       }
     }
     const headerW = 2 * (edge + sleeveW);
     if (sides.top) {
-      board(headerW, GATE_BANNER_H, kit.header, 0, top.sillH + top.clearH + lift + GATE_BANNER_H / 2 + 0.03);
+      board(headerW, GATE_BANNER_H, kit.header, 0, top.sillH + top.clearH + lift + GATE_BANNER_H / 2 + 0.03, kit.headerBack);
     }
     /* The pennants on a flagged gate's header, standing on the board's top edge and leaning outboard. */
     const signs = flagSideSigns(flagSideOf(el));
@@ -1442,13 +1528,48 @@ export function buildStage(THREE, doc, path, {
     }
   };
 
+  /*
+   * THE PENNANTS ON A FLAGGED GATE ON THE BLACK STAGE. They were drawn only in the race field's dress, so the stage,
+   * which is what the export has always defaulted to, showed a flagged gate as a bare frame: a club pilot's export of
+   * a course built round its gate flags "positions the camera on a strange angle, and the flags on the gates aren't
+   * shown" (2026-11-09). The same bent mast and sail the field uses, stood on the top rail at the uprights (or over
+   * the middle for one on top), the mast in the pipe's grey and the sail in plainSail, so a gate flag on the stage
+   * reads as the same flag a turn flag is.
+   */
+  const plainPennants = (el) => {
+    const signs = flagSideSigns(flagSideOf(el));
+    if (!signs.length) {
+      return;
+    }
+    const levels = aperturesOf(el);
+    if (!levels.length) {
+      return;
+    }
+    const top = levels[levels.length - 1];
+    const f = apertureFrame(el.yaw, el.pitch);
+    const half = top.clearW / 2 + tubeOD / 2;
+    const railTop = top.sillH + top.clearH + tubeOD / 2 + tubeR;
+    const h = gateFlagHeight(el.dims);
+    const radius = Math.max(GATE_FLAG_POLE_R, tubeR * 0.75);
+    const base = el.position;
+    for (const sx of signs) {
+      const lean = flagLeanSign(sx);
+      const turn = -Math.atan2(f.widthAxis.y * lean, f.widthAxis.x * lean);
+      flagAt(
+        base.x + f.widthAxis.x * sx * half, base.y + f.widthAxis.y * sx * half,
+        base.z + railTop, turn, radius, h, plainSail,
+      );
+    }
+  };
+
   const buildMarker = (el) => {
     const h = el.dims.height ?? 1.5;
     const r = Math.max(el.dims.poleRadius ?? el.dims.baseRadius ?? tubeR, minDrawR);
     const p = el.position;
-    /* A turn flag on a race field is the bent mast and its printed sail, in place of the plain post. */
-    if (dress && el.type === 'flag') {
-      flagAt(p.x, p.y, p.z, -el.yaw, r, h, dress.forFlag(flagNumber.get(el.id) ?? 0));
+    /* A turn flag is the bent mast and its sail, in place of the plain post: printed on a race field, plain on the
+     * stage, so it reads as the same thing as a pennant on a gate. */
+    if (el.type === 'flag' && !micro) {
+      flagAt(p.x, p.y, p.z, -el.yaw, r, h, dress ? dress.forFlag(flagNumber.get(el.id) ?? 0) : plainSail);
       addFoot({ x: p.x, y: p.y, z: p.z });
       return;
     }
@@ -1614,14 +1735,50 @@ export function buildStage(THREE, doc, path, {
     }
     theta = 0.5 * Math.atan2(2 * vxy, vxx - vyy);
   }
-  const azimuth = theta + AZIMUTH_OFF_AXIS;
+  let azimuth = theta + AZIMUTH_OFF_AXIS;
+  let elevation = inRoom ? ROOM_ELEVATION : ELEVATION;
+  if (view === 'plan') {
+    /* The plan has the document's y up the screen, so its bottom edge is towards minus y: azimuth minus a quarter. */
+    azimuth = -Math.PI / 2;
+    elevation = PLAN_ELEVATION;
+  } else if (view === 'iso') {
+    /* From a corner of the plan, down at the classic isometric angle, so the track is the way round it was built. */
+    azimuth = ISO_AZIMUTH;
+    elevation = ISO_ELEVATION;
+  } else if (view === 'start' && path.knots.length) {
+    /* Facing down the first leg: from the start pads to the first pass, or along the first pass when there are none. */
+    const first = path.knots[0];
+    const pads = startPadsOf(doc);
+    let dx = first.tangent?.x ?? 1;
+    let dy = first.tangent?.y ?? 0;
+    if (pads && Math.hypot(first.pos.x - pads.position.x, first.pos.y - pads.position.y) > 1e-3) {
+      dx = first.pos.x - pads.position.x;
+      dy = first.pos.y - pads.position.y;
+    }
+    if (Math.hypot(dx, dy) > 1e-6) {
+      azimuth = Math.atan2(-dy, -dx);
+      elevation = START_ELEVATION;
+    }
+  }
 
   const floorZ = box.min.y - 0.001;
+  let roomCeiling = null;
+  let roomHeight = 0;
   if (field) {
     /* The race field, in document coordinates, under the track. */
     const turf = fieldGroup(THREE, doc, logos, sizes, keep);
     turf.position.z = floorZ;
     root.add(turf);
+  } else if (inRoom) {
+    /* The room: its floor, walls and posters, with the course's ground logos painted on the mat. */
+    const shell = roomGroup(THREE, doc, keep, roomArt);
+    shell.group.position.z = floorZ;
+    root.add(shell.group);
+    const paint = decalGroup(THREE, doc, logos, sizes, keep, 0.004);
+    paint.position.z = floorZ;
+    root.add(paint);
+    roomCeiling = shell.ceiling;
+    roomHeight = shell.height;
   } else {
     /* The floor. Large enough that its edge is never in shot, and black past
      * the pool so the track stands on nothing. The pool is sized against the
@@ -1653,7 +1810,7 @@ export function buildStage(THREE, doc, path, {
    */
   const nameCorners = [];
   if (nameplate) {
-    const nameTex = keep(nameTexture(THREE, doc.name, sizes.nameWidth, field));
+    const nameTex = keep(nameTexture(THREE, doc.name, sizes.nameWidth, field || inRoom));
     const nameW = radius * 1.1;
     const nameH = nameW * 0.25;
     const nameGeo = keep(new THREE.PlaneGeometry(nameW, nameH));
@@ -1716,6 +1873,59 @@ export function buildStage(THREE, doc, path, {
   for (const [dx, dz, dy] of nameCorners) {
     fitPts.push(new THREE.Vector3(dx, dz, -dy));
   }
+  if (inRoom && logos) {
+    /* The ground logos are part of the picture, so a mark at the edge of the track is not cropped away. */
+    for (const el of doc.elements) {
+      const mark = ELEMENTS[el.type]?.kind === KIND.DECAL ? logoForDecal(doc, el) : null;
+      if (!mark || !logos.get(mark.id)) {
+        continue;
+      }
+      /* A mark well out from the track is left to the edge of the picture, or the track would shrink to hold it. */
+      if (Math.hypot(el.position.x - centre.x, -el.position.y - centre.z) > 1.3 * radius) {
+        continue;
+      }
+      const hw = Math.max(0.1, el.dims.width) / 2;
+      const hd = Math.max(0.1, el.dims.depth) / 2;
+      const c = Math.cos(el.yaw || 0);
+      const sn = Math.sin(el.yaw || 0);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const lx = sx * hw;
+        const ly = sy * hd;
+        fitPts.push(new THREE.Vector3(
+          el.position.x + lx * c - ly * sn, floorZ, -(el.position.y + lx * sn + ly * c),
+        ));
+      }
+    }
+  }
+  if (inRoom) {
+    /* Where the line from the track's middle straight away from the lens meets the room's wall, in Three's frame
+     * (x as the document's, z minus its y, the room being 0 to width by minus depth to 0). */
+    const awayX = -Math.cos(azimuth);
+    const awayZ = Math.sin(azimuth);
+    let reach = Infinity;
+    if (awayX > 1e-6) { reach = Math.min(reach, (doc.field.width - centre.x) / awayX); }
+    if (awayX < -1e-6) { reach = Math.min(reach, (0 - centre.x) / awayX); }
+    if (awayZ > 1e-6) { reach = Math.min(reach, (0 - centre.z) / awayZ); }
+    if (awayZ < -1e-6) { reach = Math.min(reach, (-doc.field.depth - centre.z) / awayZ); }
+    if (reach > 0 && Number.isFinite(reach)) {
+      const wallPt = new THREE.Vector3(
+        centre.x + awayX * reach, floorZ + ROOM_WALL_SHOWN, centre.z + awayZ * reach,
+      );
+      const eye = new THREE.Vector3(
+        Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.sin(azimuth) * Math.cos(elevation),
+      );
+      /* The distance a set of points needs, aimed the way the animation aims. */
+      const needed = (pts) => {
+        const bx = new THREE.Box3().setFromPoints(pts);
+        const c = bx.getCenter(new THREE.Vector3());
+        const at = new THREE.Vector3(c.x, bx.min.y + AIM_HEIGHT * (bx.max.y - bx.min.y), c.z);
+        return fitDistance(THREE, pts, at, eye, FOV_DEG, width / height);
+      };
+      if (needed([...fitPts, wallPt]) <= ROOM_WALL_SHRINK * needed(fitPts)) {
+        fitPts.push(wallPt);
+      }
+    }
+  }
 
   const framedBox = new THREE.Box3().setFromPoints(fitPts);
   const fitR = Math.max(0.6, framedBox.getBoundingSphere(new THREE.Sphere()).radius);
@@ -1745,13 +1955,17 @@ export function buildStage(THREE, doc, path, {
       Math.sin(elev),
       -Math.sin(az) * Math.cos(elev),
     );
-    const dist = Math.max(fitR * 0.5, FIT_MARGIN * fitDistance(
+    const dist = Math.max(fitR * 0.5, (inRoom ? ROOM_FIT_MARGIN : FIT_MARGIN) * fitDistance(
       THREE, fitPts, aim, eye, FOV_DEG, aspect,
     ));
     camera.position.copy(aim).addScaledVector(eye, dist);
     camera.lookAt(aim);
+    /* The ceiling is a lid from above, so it is drawn only for a lens that is under it. */
+    if (roomCeiling) {
+      roomCeiling.visible = camera.position.y - floorZ < roomHeight;
+    }
   };
-  placeCamera(azimuth, ELEVATION);
+  placeCamera(azimuth, elevation);
   /*
    * A CAMERA THE CALLER SUPPLIES, in document coordinates, overrides the
    * framing above. It exists so an export can be shot from exactly the
@@ -1776,7 +1990,7 @@ export function buildStage(THREE, doc, path, {
    * face is grey rather than black.
    */
   const keyEl = (60 * Math.PI) / 180;
-  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  const key = new THREE.DirectionalLight(0xffffff, inRoom ? 1.5 : 2.1);
   const keyDist = Math.max(6, fitR * 3);
   const throwKey = (az) => {
     const keyAz = az + (40 * Math.PI) / 180;
@@ -1806,7 +2020,10 @@ export function buildStage(THREE, doc, path, {
    * a ground to bounce off, which is what the game's hemisphere is. */
   scene.add(field
     ? new THREE.HemisphereLight(0xdfeadf, 0x2c4a2a, 0.85)
-    : new THREE.HemisphereLight(0xaeb6c0, 0x08080c, 0.24));
+    : inRoom
+      /* A room with its lights on: pale plaster does not want a key as hard as the stage's, and wants a warm bounce. */
+      ? new THREE.HemisphereLight(0xfff4ea, 0x9a8088, 1.15)
+      : new THREE.HemisphereLight(0xaeb6c0, 0x08080c, 0.24));
 
   /*
    * THE PANE. One quad, moved, rather than one per gate lit in turn. Its

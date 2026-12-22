@@ -47,6 +47,9 @@ import * as THREE from 'three';
 import { PAL } from './vendored/core/palette.js';
 import { Pipeline } from './vendored/core/post.js';
 import { mangaPipeline } from '../../render/manga.js';
+import { fisheyePipeline } from '../../render/fisheye.js';
+import { glowPipeline, GLOW_DAY } from '../../render/glow.js';
+import { shadePipeline } from '../../render/shade.js';
 import { comicPipeline, setComicQuality } from '../../render/comic.js';
 import { comicSky } from '../../render/comicsky.js';
 import { clumpBlob } from '../../render/clump.js';
@@ -70,7 +73,7 @@ import { disposeSceneGraph } from '../../render/shell.js';
 import { SESSION_TEXTURES } from '../../render/session-textures.js';
 import { cityAnimation, findBoomBlocks } from './animation.js';
 import {
-  bakeCity, buildCullGrid, chunkInstanced, thinFoliage,
+  bakeCity, loadSimplifier, buildCullGrid, chunkInstanced, fogFloor, thinFoliage, freezeStill,
 } from './bake.js';
 import { cityReferences, boomColliderExtent } from './references.js';
 import { buildPlaces } from './places/index.js';
@@ -79,6 +82,8 @@ import { yieldToPaint } from '../../ui/loading.js';
 import { qualityFor } from '../../render/quality.js';
 import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sunWorld } from '../../render/sunworld.js';
+import { SUN_TOWN, paintSun, paintSunPost } from '../../render/sunlooks.js';
 
 /*
  * Where a run starts. On the road south of the level crossing, facing north
@@ -480,6 +485,9 @@ class CityPipeline extends Pipeline {
     /* Stage F's manga layer, folded into the grade and the fxaa pass on
      * this pipeline's own materials: see src/render/manga.js. */
     this.manga = mangaPipeline(this);
+    /* The pilot's fisheye setting, folded into the grade's one fetch: see
+     * src/render/fisheye.js. Off, it reads the coordinate it always read. */
+    this.fisheye = fisheyePipeline(this);
     /* The comic layer's pen and grade: see src/render/comic.js. The
      * blobs option is the ink half of markCanopies' comicBlob. */
     comicPipeline(this, { blobs: true });
@@ -765,6 +773,56 @@ function coveredAlready(list, x, z, y) {
     const top = c.top === undefined ? BOX_CEIL : c.top;
     const bottom = c.bottom === undefined ? BOX_FLOOR : c.bottom;
     if (y >= bottom && y <= top) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/*
+ * HAS THE AUTHOR ALREADY COLLIDED THIS OBJECT, SOMEWHERE OTHER THAN ITS MIDDLE?
+ *
+ * coveredAlready asks about the centre of the object's box, which is the
+ * right question for a thing that is solid where it is drawn and the wrong
+ * one for a thing whose box is mostly arm. A utility pole is a 0.4 m post
+ * with crossarms 2.1 m long and, on the lamp poles, a 1.3 m arm and shade out
+ * over the road, and the town collides the post and nothing else, by hand,
+ * beside every makePole (`ctx.collide`, 0.44 m square, to the pole's top).
+ * The centre of the box is out under the lamp arm, so it read as uncovered.
+ *
+ * Then COVER_MIN_FILL could not see the air either, because the pole is
+ * baked into one mesh per material: the crossarms and the cable bundle that
+ * runs down the pole are one 'dark' mesh whose own box is the crossarm's
+ * width by the pole's height, and the sum of mesh boxes it measures came out
+ * as full. So the pass stood a solid block over the whole thing, 1.9 by 2.1 m
+ * from the footway to 9.85 m, built by the slab cut out of the arms at the
+ * top and filled to the ground under them.
+ *
+ *   bug-32feeb4a  "Bumped into this invisible wall next to the power pole
+ *                 near the gum vending machines on the corner": the lamp
+ *                 pole at (-2.6, -60.5) in approach.js, read off the page
+ *                 with __colliderBoxes.
+ *
+ * So a TALL object with an authored rectangle standing wholly inside its own
+ * footprint, as high as its middle, is a post the author has already decided
+ * the collision of, and it is left to that. Wholly inside, so a wall or a
+ * kerb running past a bench is not mistaken for the bench's own. Tall,
+ * because measured on the town it is the nine poles whose box centre is
+ * out under an arm and nothing else, where the rule alone also took four
+ * tunnel walkways (0.5 m slabs with a kerb collider along one edge) and a
+ * low cart, all of which are solid where they are drawn and keep their box.
+ */
+const AUTHORED_POST_MIN_HEIGHT = 3;
+function authoredInside(list, b) {
+  const midY = (b.y0 + b.y1) * 0.5;
+  for (let i = 0; i < list.length; i += 1) {
+    const c = list[i];
+    if (c.x0 < b.x0 || c.x1 > b.x1 || c.z0 < b.z0 || c.z1 > b.z1) {
+      continue;
+    }
+    const top = c.top === undefined ? BOX_CEIL : c.top;
+    const bottom = c.bottom === undefined ? BOX_FLOOR : c.bottom;
+    if (bottom <= midY && top >= midY) {
       return true;
     }
   }
@@ -2041,7 +2099,7 @@ function buildColliders(world) {
     return v;
   };
   const fitStats = {
-    fitted: 0, unmatched: 0, split: 0, extraBoxes: 0, coverSplit: 0, lifted: 0, topTrims: 0, sideTrims: 0, maxTopTrim: 0, maxSideTrim: 0, totalTopTrim: 0, covered: 0, seeThrough: 0, roofLifts: 0, droppedEmpty: 0, tight: 0, worst: [],
+    fitted: 0, unmatched: 0, split: 0, extraBoxes: 0, coverSplit: 0, lifted: 0, topTrims: 0, sideTrims: 0, maxTopTrim: 0, maxSideTrim: 0, totalTopTrim: 0, covered: 0, authoredInside: 0, seeThrough: 0, roofLifts: 0, droppedEmpty: 0, tight: 0, worst: [],
   };
   /*
    * The boxes a split rectangle produced beyond its first.
@@ -2232,6 +2290,10 @@ function buildColliders(world) {
     if (coveredAlready(world.colliders, cx, cz, b.y0 + sy * 0.5)) {
       continue;
     }
+    if (sy >= AUTHORED_POST_MIN_HEIGHT && authoredInside(world.colliders, b)) {
+      fitStats.authoredInside += 1;
+      continue;
+    }
     /*
      * And through the same cut as everything else, rather than straight in as
      * a bounding box.
@@ -2319,11 +2381,11 @@ export async function buildMap(shell, onProgress, options) {
   camera.far = CAMERA_FAR;
   camera.updateProjectionMatrix();
 
-  /* The two light anime setup the town is authored for: one warm quantised
-   * key, one strong cool bounce carrying the shadow side, a weak underside
-   * bounce, and a hemisphere so nothing in shadow goes black. Directions are
-   * the town's own. Without the planet there is no local surface frame to
-   * seat them in, so they are plain offsets from the shadow target. */
+  /* One low warm sun and the sky, and nothing else: see SUN_TOWN in
+   * src/render/sunlooks.js. The town was authored under a key, a strong cool
+   * fill, a bounce from below and a hemisphere, which is the light it had
+   * here until 2026-12-22. Without the planet there is no local surface frame
+   * to seat the sun in, so it is a plain offset from the shadow target. */
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -2338,6 +2400,10 @@ export async function buildMap(shell, onProgress, options) {
    * texel, so contact shadows under the craft get CRISPER as well as cheaper.
    * What it costs is a cast shadow from a building the pilot is about to
    * reach, which at 25 m/s is under a second of warning.
+   *
+   * Since 2026-12-22 the buildings are in a map of their own that is kept
+   * (src/render/sunworld.js) and this one holds only what moves. The numbers
+   * above are what WebGL 1 still draws with.
    */
   sun.shadow.camera.left = -half;
   sun.shadow.camera.right = half;
@@ -2350,17 +2416,11 @@ export async function buildMap(shell, onProgress, options) {
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new THREE.DirectionalLight(PAL.fill, 1.08);
-  scene.add(fill);
-  scene.add(fill.target);
-  const bounce = new THREE.DirectionalLight(0xd8cbe8, 0.34);
-  scene.add(bounce);
-  scene.add(bounce.target);
-  scene.add(new THREE.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.12));
+  const hemi = new THREE.HemisphereLight();
+  scene.add(hemi);
+  paintSun({ sun, hemi }, SUN_TOWN);
 
-  const SUN_OFFSET = new THREE.Vector3(-52, 62, 56);
-  const FILL_OFFSET = new THREE.Vector3(48, 26, -44);
-  const BOUNCE_OFFSET = new THREE.Vector3(10, -18, 40);
+  const SUN_OFFSET = new THREE.Vector3(...SUN_TOWN.dir).setLength(98);
 
   progress(0.04);
   const sky = buildSky(scene, 500);
@@ -2591,6 +2651,12 @@ export async function buildMap(shell, onProgress, options) {
    * Merge, then group for culling, in that order: the cull grid has to see
    * the merged meshes, not the twenty thousand it replaced.
    */
+  /* Low only, with the fog bands: the same buckets, simplified a hair
+   * before they are banded. The simplifier is a 67 KB WASM module, so it
+   * is fetched here and nowhere else. See loadSimplifier in ./bake.js. */
+  const simplify = q.city.fogBands === true
+    ? await loadSimplifier()
+    : null;
   const baked = bakeCity(world, {
     cell: MERGE_CELL,
     shadowCell: q.shadows ? MERGE_SHADOW_CELL : MERGE_CELL,
@@ -2601,11 +2667,18 @@ export async function buildMap(shell, onProgress, options) {
      * shell can press one of the town's buttons. */
     releaseStillRigs: true,
     shadowProxyCell: q.shadows ? q.city.shadowProxyCell : 0,
+    fogBanding: q.city.fogBands === true,
+    simplify,
   });
   const thinned = thinFoliage(world.root, { keep: foliageKeep });
   const chunked = chunkInstanced(world.root, { cell: CULL_CELL });
   progress(0.92);
   const cull = buildCullGrid(world.root, { cell: CULL_CELL });
+  /* After the cull grid, which must not take it: see fogFloor in ./bake.js. */
+  const floor = fogFloor(baked.merged, PAL.fog);
+  if (floor) {
+    world.root.add(floor);
+  }
   const leafRound = q.city.leafRound ?? 0;
   /* Every blob and twin the near canopies swap between, for dispose(). */
   const leafSwapped = new Set();
@@ -2613,6 +2686,15 @@ export async function buildMap(shell, onProgress, options) {
     ? roundCanopiesNear(cull.cells, q.city.leafClumps === true, leafSwapped)
     : { meshes: 0, sets: 0, clumps: false };
   const leafR2 = leafRound * leafRound;
+  /*
+   * Last of the passes that add to the tree, so the chunks, the proxies and
+   * the fog floor are frozen with the rest: see freezeStill in ./bake.js.
+   * The near canopies swap geometry, never matrices, so they freeze too.
+   * The scene's own flag goes with it, because a scene that recomposes
+   * forces every child (the note there says why).
+   */
+  const frozen = freezeStill(world.root, baked.moving);
+  scene.matrixAutoUpdate = false;
   const anim = cityAnimation(world, colliders, boomIndices, trainCars);
   let placeStep = 0;
   /* Measured AFTER cityAnimation has seated the booms at step zero, so it is
@@ -2654,9 +2736,56 @@ export async function buildMap(shell, onProgress, options) {
    * only narrow: see setInkLines in src/render/quality.js. */
   pipeline.inkPreset = q.city.ink;
   pipeline.enabled.fxaa = q.city.fxaa;
+  /* High's contact shade: see src/render/shade.js. The same rule. */
+  if (q.city.shade === true) {
+    shadePipeline(pipeline);
+  }
+  /* High's light wrap: see src/render/glow.js. Never built on Low or
+   * Medium, whose pipeline is then exactly what it was. */
+  if (q.city.glow === true) {
+    glowPipeline(pipeline, { ...GLOW_DAY, rays: { ...SUN_TOWN.rays, dir: SUN_TOWN.dir } });
+  }
+  paintSunPost(pipeline, SUN_TOWN);
   const d = shell.resize();
   pipeline.setSize(d.w, d.h);
 
+  /*
+   * The light, the air and the kept shadows: see src/render/sunworld.js.
+   * Everything the bake froze that casts goes into the kept maps, the shadow
+   * proxies first of all, and the scene's own copies of those are then never
+   * wanted. `still` is freezeStill's mark, so what counts as moving is the
+   * bake's measurement and not a second list: the train, the crossing's
+   * booms and the shop's door go on casting into the moving map.
+   */
+  const still = [];
+  if (q.shadows) {
+    world.root.traverse((o) => {
+      if (o.isMesh && o.castShadow && o.userData.still) {
+        still.push(o);
+      }
+    });
+  }
+  if (q.shadows && renderer.capabilities.isWebGL2) {
+    /* The box stays as wide as it was, so a passing train's shadow is not cut
+     * off short, on a map that holds a few hundred triangles of it. */
+    const size = q.id === 'high' ? 1536 : 768;
+    sun.shadow.mapSize.set(size, size);
+  }
+  const sunlight = sunWorld(renderer, {
+    look: SUN_TOWN,
+    sun,
+    dome: sky.dome,
+    fog: scene.fog.color,
+    casters: q.shadows ? still : null,
+    shadow: q.shadows ? {
+      size: q.city.sunTown,
+      span: q.id === 'high'
+        ? { half: [42, 34], reach: [30, 22], top: 12 }
+        : { half: [34, 27], reach: [24, 17], top: 12 },
+      bias: 0.05,
+      normalBias: 0.035,
+    } : null,
+  });
   scene.add(shell.quad);
   /* Every program the street draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -2688,6 +2817,11 @@ export async function buildMap(shell, onProgress, options) {
    * every frame and P8 forbids allocating in that path.
    */
   const proxyMeshes = baked.proxies ? baked.proxies.meshes : [];
+  if (sunlight.kept) {
+    for (const m of proxyMeshes) {
+      m.visible = false;
+    }
+  }
   /* quality.js owns this number; there used to be a SHADOW_PROXY_CELL
    * constant here holding a second copy of the same 24. The `||` rather
    * than `??` is deliberate and narrow: the lowest tier sets
@@ -2700,7 +2834,7 @@ export async function buildMap(shell, onProgress, options) {
   const proxyUp = new THREE.Vector3(0, 1, 0);
   const proxyAt = new THREE.Vector3();
   function gateProxies(target) {
-    if (!proxyMeshes.length) {
+    if (!proxyMeshes.length || sunlight.kept) {
       return;
     }
     /* A proxy paints nothing, but the colour pass draws it all the same, so
@@ -2740,9 +2874,8 @@ export async function buildMap(shell, onProgress, options) {
       Math.round(target.z * 2) / 2,
     );
     seat(sun, SUN_OFFSET, shadowTarget);
-    seat(fill, FILL_OFFSET, shadowTarget);
-    seat(bounce, BOUNCE_OFFSET, shadowTarget);
     shadowRate.step(shadowTarget);
+    sunlight.step(target);
     /* The dome is centred on the flat origin, so it has to trail the camera
      * or a quad flying 200 m out flies out of its own sky. */
     sky.dome.position.copy(camera.position);
@@ -2824,6 +2957,11 @@ export async function buildMap(shell, onProgress, options) {
     mode: 'freestyle',
     graphics: q.id,
     scene,
+    /* Drawn near first in bands: see nearBandsSort in src/main.js. High only.
+     * It trades material switches, which are the CPU's, for pixels not shaded
+     * twice, and a machine on Low or Medium is as likely short of the one as
+     * the other: there three's own order stays, so they take no hit. */
+    nearBands: q.id === 'high',
     post: pipeline,
     colliders,
     /* No gates, no racing line, no lap. */
@@ -2931,7 +3069,12 @@ export async function buildMap(shell, onProgress, options) {
       ...thinned,
       ...baked.stats,
       ...chunked,
+      /* Nodes whose matrices the frame no longer recomputes, and the ones
+       * it still does: see freezeStill in ./bake.js. */
+      frozen,
       shadowExtent: half,
+      /* null on Low and on WebGL 1: see src/render/sunworld.js. */
+      keptShadow: sunlight.stats(),
       pipelineScale: pipeline.scale,
       pipelineSize: { x: pipeline.size.x, y: pipeline.size.y },
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
@@ -2953,6 +3096,7 @@ export async function buildMap(shell, onProgress, options) {
        * scene whenever one is on screen. The shell keeps the register. */
       shell.evictSessionRoots(scene);
       pipeline.dispose();
+      sunlight.dispose();
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* A near canopy set shows its blob or its twin (passes 15 and 24),
        * and the walk above freed only the one each set showed last, so a

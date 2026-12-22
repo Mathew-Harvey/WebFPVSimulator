@@ -45,6 +45,16 @@
 
 import { readAutosave } from '../trackbuilder/storage.js';
 import { docModeOf } from '../trackbuilder/elements.js';
+import { HOUSE_DOC_ID, HEADS_DOC_ID, BARDWELL_DOC_ID, WAREHOUSE_DOC_ID, GOATS_DOC_ID, SUNNY_DOC_ID, FACTORY_DOC_ID, DRIFT_DOC_ID, BALL_DOC_ID, MOTO_DOC_ID, DOME_DOC_ID, CEDAR_DOC_ID, TOWERS_DOC_ID, ALPS_DOC_ID, OFFICE_DOC_ID, KAZA_DOC_ID, SANA_DOC_ID, SHIOKAZE_DOC_ID, RALLY_DOC_ID, FMX_DOC_ID, AIRFIELD_DOC_ID, HOTARU_DOC_ID, FEST_DOC_ID, HAIKYO_DOC_ID } from '../maps/registry.js';
+import { DOCK_DOC_ID, EKIMAE_DOC_ID } from '../maps/registry.js';
+import { DUNES_DOC_ID } from '../maps/registry.js';
+import { TOUGE_DOC_ID } from '../maps/registry.js';
+import { ARCTIC_DOC_ID } from '../maps/registry.js';
+import { NORTHPOLE_DOC_ID } from '../maps/registry.js';
+import { HAYATE_DOC_ID } from '../maps/registry.js';
+import { PARK_DOC_ID, YUME_DOC_ID } from '../maps/registry.js';
+import { CONCERT_DOC_ID } from '../maps/registry.js';
+import { SCHOOL_DOC_ID } from '../maps/registry.js';
 
 export const STAMPS_KEY = 'webfpv.stf.stamps.v1';
 
@@ -90,6 +100,21 @@ export function stampFor(key) {
   return unstored.get(key) ?? null;
 }
 
+/* Which of these keys this browser has stamped, from one read of the
+ * record: a map with a hundred stickers asks about every one of them when
+ * it is first flown, and stampFor would read and parse it a hundred
+ * times. */
+export function stampedAmong(keys) {
+  const record = readRecord();
+  const out = new Set();
+  for (const key of keys) {
+    if (isKey(key) && (record[key] || unstored.has(key))) {
+      out.add(key);
+    }
+  }
+  return out;
+}
+
 /*
  * Stamp a map as found. Returns true when the stamp is in storage, false
  * when storage refused it and it is only held for this page. A map already
@@ -119,8 +144,12 @@ export function writeStamp(key, atUtc = new Date().toISOString()) {
 
 /*
  * The egg key of the world a card would fly, without building it, for the
- * stamp on the Freestyle screen: 'city' for the town, and for Your map the
- * key its map would give it, or null for anything that carries no mark.
+ * stamp on the Freestyle screen: 'city' for the town, Nick Burns' house by
+ * its fixed document's id (the registry's HOUSE_DOC_ID, which is the id
+ * src/maps/house/yard.js gives it), Heads' house by its own (HEADS_DOC_ID,
+ * src/maps/heads/yard.js), Joshua Bardwell's by its (BARDWELL_DOC_ID,
+ * src/maps/bardwell/yard.js), and for Your map the key its map would
+ * give it, or null for anything that carries no mark.
  *
  * Your map flies what chooseDocument in src/maps/built/index.js picks: the
  * freestyle seat when it holds a freestyle map with something on it, the
@@ -134,6 +163,111 @@ export function writeStamp(key, atUtc = new Date().toISOString()) {
 export function stampKeyForMap(mapId) {
   if (mapId === 'city') {
     return 'city';
+  }
+  if (mapId === 'house') {
+    return `built:${HOUSE_DOC_ID}`;
+  }
+  if (mapId === 'heads') {
+    return `built:${HEADS_DOC_ID}`;
+  }
+  if (mapId === 'bardwell') {
+    return `built:${BARDWELL_DOC_ID}`;
+  }
+  if (mapId === 'warehouse') {
+    return `built:${WAREHOUSE_DOC_ID}`;
+  }
+  if (mapId === 'goats') {
+    return `built:${GOATS_DOC_ID}`;
+  }
+  if (mapId === 'sunny') {
+    return `built:${SUNNY_DOC_ID}`;
+  }
+  if (mapId === 'park') {
+    return `built:${PARK_DOC_ID}`;
+  }
+  if (mapId === 'yume') {
+    return `built:${YUME_DOC_ID}`;
+  }
+  if (mapId === 'factory') {
+    return `built:${FACTORY_DOC_ID}`;
+  }
+  if (mapId === 'drift') {
+    return `built:${DRIFT_DOC_ID}`;
+  }
+  if (mapId === 'ball') {
+    return `built:${BALL_DOC_ID}`;
+  }
+  if (mapId === 'moto') {
+    return `built:${MOTO_DOC_ID}`;
+  }
+  if (mapId === 'ekimae') {
+    return `built:${EKIMAE_DOC_ID}`;
+  }
+  if (mapId === 'dunes') {
+    return `built:${DUNES_DOC_ID}`;
+  }
+  if (mapId === 'dock') {
+    return `built:${DOCK_DOC_ID}`;
+  }
+  if (mapId === 'alps') {
+    return `built:${ALPS_DOC_ID}`;
+  }
+  if (mapId === 'towers') {
+    return `built:${TOWERS_DOC_ID}`;
+  }
+  if (mapId === 'dome') {
+    return `built:${DOME_DOC_ID}`;
+  }
+  if (mapId === 'shiokaze') {
+    return `built:${SHIOKAZE_DOC_ID}`;
+  }
+  if (mapId === 'touge') {
+    return `built:${TOUGE_DOC_ID}`;
+  }
+  if (mapId === 'cedar') {
+    return `built:${CEDAR_DOC_ID}`;
+  }
+  if (mapId === 'office') {
+    return `built:${OFFICE_DOC_ID}`;
+  }
+  if (mapId === 'kaza') {
+    return `built:${KAZA_DOC_ID}`;
+  }
+  if (mapId === 'sana') {
+    return `built:${SANA_DOC_ID}`;
+  }
+  if (mapId === 'rally') {
+    return `built:${RALLY_DOC_ID}`;
+  }
+  if (mapId === 'fmx') {
+    return `built:${FMX_DOC_ID}`;
+  }
+  if (mapId === 'airfield') {
+    return `built:${AIRFIELD_DOC_ID}`;
+  }
+  if (mapId === 'hotaru') {
+    return `built:${HOTARU_DOC_ID}`;
+  }
+  if (mapId === 'fest') {
+    return `built:${FEST_DOC_ID}`;
+  }
+  if (mapId === 'northpole') {
+    return `built:${NORTHPOLE_DOC_ID}`;
+  }
+  if (mapId === 'arctic') {
+    return `built:${ARCTIC_DOC_ID}`;
+  }
+  if (mapId === 'haikyo') {
+    return `built:${HAIKYO_DOC_ID}`;
+  }
+  if (mapId === 'hayate') {
+    return `built:${HAYATE_DOC_ID}`;
+  }
+  if (mapId === 'concert') {
+    return `built:${CONCERT_DOC_ID}`;
+  }
+  if (mapId === 'school') {
+    return `built:${SCHOOL_DOC_ID}`;
   }
   if (mapId !== 'built') {
     return null;

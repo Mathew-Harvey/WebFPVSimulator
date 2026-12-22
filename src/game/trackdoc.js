@@ -56,7 +56,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ELEMENTS, KIND, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, gateFlagHeight, hasMissingSides, isLetterPiece, openingSizesOf, isPlain, isUnbuilt, letterOfPiece, trackClassOf, virtualApertureDims } from '../trackbuilder/elements.js';
+import { ELEMENTS, KIND, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, gateFlagHeight, hasMissingSides, isLetterPiece, isPvcPipe, isFloating, isDecor, isJoined, openingSizesOf, isPlain, isUnbuilt, letterOfPiece, trackClassOf, virtualApertureDims, MARKER_SCORE_REACH } from '../trackbuilder/elements.js';
 import {
   normalize, elementById, aperturesOf, startPadsOf, logosOf, logoForDecal, dressOrder,
 } from '../trackbuilder/model.js';
@@ -66,6 +66,8 @@ import { buildPath } from '../trackbuilder/path.js';
 import { apertureFrame } from '../trackbuilder/geometry.js';
 import { wrapBetween, figureCueOf, upgradeStackedFigures } from '../trackbuilder/figures.js';
 import { gateScaleFor, MICRO_SCALE } from './track.js';
+import { gateAcross, gateUp } from './race.js';
+import { ROOM_WIDTH, ROOM_DEPTH, ROOM_HEIGHT } from '../trackbuilder/racegow.js';
 import { startBlockLaneOffset, startBlockDims } from '../art/startblock.js';
 import { guideFromKnots } from './guide.js';
 
@@ -324,7 +326,7 @@ const FLOATING_DIVE_Z = 0.3;
 const EMPTY_SILL = 0.05;
 
 /*
- * Imported JSON that still carries a Velocidrone mesh origin: a dive hoop
+ * Imported JSON that still carries a .trk mesh origin: a dive hoop
  * whose elevation is on position.z with an empty sill, or a flag whose
  * origin is halfway up the pole. Convert writes these planted; this is the
  * same fold so an old published course still flies. A dive with no
@@ -348,6 +350,22 @@ function plantImportedHeights(doc) {
       el.position.z = 0;
     }
   }
+}
+
+/*
+ * IS THIS A RACEGOW TRACK? One copy of the rule, read by Dan's corner
+ * (src/maps/custom.js) and by the run's default lap count (racegowLaps in
+ * src/ui/ui.js). A track is one when RaceGOW is anywhere in its credited
+ * series or its name (the owner, 2026-11-06: "any track with racegow in the
+ * name"), because the board's RaceGOW6 Track 1 and 2 were published with no
+ * series and a pilot's own copy can carry the word anywhere in its name.
+ * Takes the course this file builds, or anything with a series and a name.
+ */
+export function isRaceGowCourse(course) {
+  if (!course) {
+    return false;
+  }
+  return /racegow/i.test(course.series || '') || /racegow/i.test(course.name || '');
 }
 
 /*
@@ -385,7 +403,7 @@ function buildCourse(raw) {
   /*
    * NOTHING BUILT STANDS IN THE AIR (src/trackbuilder/seat.js). Four flags
    * 20 m up and a gate 15 m up on FAI Turkiye 2024 hung in the sky with
-   * nothing under them, because the Velocidrone map they came from has a
+   * nothing under them, because the source map they came from has a
    * rooftop and the field has not, and a pilot could clear them neither where
    * they hung nor where they should have stood. AFTER the dive hoops above,
    * which read a height off position.z that this would otherwise take away.
@@ -411,6 +429,11 @@ function buildCourse(raw) {
   /* How much larger than the author's figures this track is built. One on a
    * RaceGOW room, 15 percent on the field. See gateScaleFor. */
   const gateScale = gateScaleFor(cls);
+  /* A MAP'S RACE (src/maps/built/gaterace.js) is scored through the gates the map stands up, and those are the
+   * document's own size (src/props/course.js), not the field's 15 percent larger build, so the hole that scores
+   * and the glow round it are the hole the pilot sees. Only the stations read this on a map; nothing builds a
+   * race field from one. */
+  const stationScale = docModeOf(doc) === 'freestyle' ? 1 : gateScale;
   const warnings = [...repairs];
 
   /* One structure per element. Markers stand on the field; flags and cones
@@ -465,6 +488,14 @@ function buildCourse(raw) {
      * is built for them anywhere. See isUnbuilt in elements.js. */
     if (kind === KIND.APERTURE && isUnbuilt(el)) {
       s.unbuilt = true;
+    }
+    /* A length of frame pipe: white, and a bar with no legs. See isPvcPipe in elements.js. */
+    if (isPvcPipe(el)) {
+      s.pvc = true;
+    }
+    /* Hung in the air with no legs to the floor: see isFloating in elements.js. Nothing is written for any other gate. */
+    if (kind === KIND.APERTURE && isFloating(el)) {
+      s.floating = true;
     }
     /* Sides taken away one at a time, in the element's own frame. They are
      * turned into the mesh's frame below, once the first pass through the
@@ -568,6 +599,19 @@ function buildCourse(raw) {
        * the clearance it is measured against are in the same units.
        */
       const dims = scaledDims(virtualApertureDims(el, knot.seq, cls), SCALE);
+      /*
+       * WIDER THAN IT IS DRAWN ON THE FIVE INCH FIELD, so a flag rounded wide
+       * on its pass side still counts. See MARKER_SCORE_REACH. The inner edge
+       * stays on the pole: only the far edge and the top move, and `outward`
+       * is worked out again from the new width so the centre is where that
+       * edge needs it.
+       */
+      if (cls !== 'micro' && dims.clearW < MARKER_SCORE_REACH) {
+        dims.clearW = MARKER_SCORE_REACH;
+        dims.clearH = Math.max(dims.clearH, MARKER_SCORE_REACH);
+        dims.centerH = dims.clearH * 0.5;
+        dims.outward = dims.clearW * 0.5 - clearance * SCALE;
+      }
       const t = knot.tangent;
       const travel = { x: t.x, y: t.z, z: -t.y };
       const heading = headingForTravel(travel.x, travel.z);
@@ -693,11 +737,41 @@ function buildCourse(raw) {
     /* The hole's own across offset is part of the letter and so goes through the obstacle scale with it, as the pipe
      * does. (Positions are never scaled: the piece stands where the author put it.) */
     const f = apertureFrame(el.yaw, el.pitch);
-    const across = letter ? (ap.centerX ?? 0) * gateScale : 0;
+    const across = letter ? (ap.centerX ?? 0) * stationScale : 0;
     const pos = toScene(field, {
       x: el.position.x + f.widthAxis.x * across,
       y: el.position.y + f.widthAxis.y * across,
     });
+    /*
+     * THE GATES COMBINED INTO THIS ONE (isJoined in elements.js), as rectangles in this station's own frame: how far
+     * across and up from this opening's centre each one's centre is, and its size. They are worked out in the frame
+     * the pass is scored in (race.js's own axes, for the heading this pass is flown at), so a gate flown from the
+     * other side has its members on the other hand without anything here knowing which way is which. The race tests a
+     * crossing against this opening and then each of these, and any one of them is the gate. Nothing for a gate with
+     * none, so every course that has never combined two is the object it was.
+     */
+    const also = [];
+    if (!letter) {
+      const ax = gateAcross(yaw);
+      const ay = gateUp(yaw, tilt);
+      const centreHere = elev(el.position.z) + ap.centerH * stationScale;
+      for (const m of doc.elements) {
+        if (m.joinedTo !== el.id || !isJoined(m)) {
+          continue;
+        }
+        const apM = aperturesOf(m)[0];
+        const at = toScene(field, m.position);
+        const dx = at.x - pos.x;
+        const dy = elev(m.position.z) + apM.centerH * stationScale - centreHere;
+        const dz = at.z - pos.z;
+        also.push({
+          across: dx * ax.x + dy * ax.y + dz * ax.z,
+          up: dx * ay.x + dy * ay.y + dz * ay.z,
+          clearW: apM.clearW * stationScale,
+          clearH: apM.clearH * stationScale,
+        });
+      }
+    }
     knotStation.set(knot, stations.length);
     stations.push({
       elementId: el.id,
@@ -708,13 +782,14 @@ function buildCourse(raw) {
       z: pos.z,
       baseY: elev(el.position.z),
       /* Height of THIS opening's centre above the structure's base, built. */
-      centreY: ap.centerH * gateScale,
-      clearW: ap.clearW * gateScale,
-      clearH: ap.clearH * gateScale,
+      centreY: ap.centerH * stationScale,
+      clearW: ap.clearW * stationScale,
+      clearH: ap.clearH * stationScale,
+      ...(also.length ? { also } : {}),
       ...(ap.shape ? { shape: ap.shape } : {}),
       /* The hole as this pass scores it: its corners about its own point, in the frame the pass test works in, which
        * is the document's across axis when the pass is along the normal and the other way round when it is not. */
-      ...(ap.shape === 'poly' ? { poly: stationPolygon(ap.poly, gateScale, along) } : {}),
+      ...(ap.shape === 'poly' ? { poly: stationPolygon(ap.poly, stationScale, along) } : {}),
       yaw,
       pitch: tilt,
       name: structure.name,
@@ -723,6 +798,32 @@ function buildCourse(raw) {
       cue: '',
       virtual: false,
     });
+  }
+
+  /*
+   * WHERE ON THE RACING LINE EACH STATION IS, as arc length in metres from
+   * the line's start: the first sample of the segment that leaves the
+   * station's knot. The flight line (src/render/flightline.js) draws the
+   * stretch between two stations by these, so a gate the lap flies twice is
+   * found at each of its two passes rather than at whichever sample happens
+   * to be nearest its frame.
+   */
+  if (path.samples.length) {
+    const firstOf = new Map();
+    for (const sm of path.samples) {
+      if (!firstOf.has(sm.segment)) {
+        firstOf.set(sm.segment, sm.s);
+      }
+    }
+    const lastS = path.samples[path.samples.length - 1].s;
+    for (const [knot, idx] of knotStation) {
+      const k = path.knots.indexOf(knot);
+      let at = null;
+      for (let seg = k; seg < path.knots.length - 1 && at == null; seg += 1) {
+        at = firstOf.has(seg) ? firstOf.get(seg) : null;
+      }
+      stations[idx].lineS = at == null ? lastS : at;
+    }
   }
 
   /*
@@ -748,7 +849,7 @@ function buildCourse(raw) {
   const loose = [];
   for (const el of doc.elements) {
     const structure = byElement.get(el.id);
-    if (!el.group || flown.has(el.id) || !structure || structure.kind !== KIND.APERTURE || structure.unbuilt) {
+    if (!(el.group || isDecor(el)) || flown.has(el.id) || !structure || structure.kind !== KIND.APERTURE || structure.unbuilt) {
       continue;
     }
     const normal = apertureFrame(el.yaw, el.pitch).normal;
@@ -760,6 +861,42 @@ function buildCourse(raw) {
     const pos = toScene(field, { x: el.position.x, y: el.position.y });
     loose.push({
       elementId: el.id,
+      structure,
+      x: pos.x,
+      z: pos.z,
+      baseY: elev(el.position.z),
+      centreY: ap.centerH * gateScale,
+      clearW: ap.clearW * gateScale,
+      clearH: ap.clearH * gateScale,
+      ...(ap.shape ? { shape: ap.shape } : {}),
+      yaw,
+      pitch: tilt,
+      name: structure.name,
+      type: el.type,
+    });
+  }
+
+  /*
+   * THE GATES COMBINED INTO A GATE THAT IS FLOWN. They have no pass of their own, and are built and lit with their head
+   * (the scene hangs them on it), so they are listed here the way a face of a group is, with the same fields. A member
+   * whose head is not flown is not built, as a gate the order leaves out is not.
+   */
+  const companions = [];
+  for (const el of doc.elements) {
+    const structure = byElement.get(el.id);
+    if (!isJoined(el) || flown.has(el.id) || !flown.has(el.joinedTo) || !structure || structure.kind !== KIND.APERTURE) {
+      continue;
+    }
+    const normal = apertureFrame(el.yaw, el.pitch).normal;
+    const { yaw, tilt } = meshFrameFor(normal, structure);
+    if (structure.frameSides && !structure.meshSides) {
+      structure.meshSides = meshSidesFor(el, normal, structure.frameSides, structure.framePoles);
+    }
+    const ap = aperturesOf(el)[0];
+    const pos = toScene(field, { x: el.position.x, y: el.position.y });
+    companions.push({
+      elementId: el.id,
+      headId: el.joinedTo,
       structure,
       x: pos.x,
       z: pos.z,
@@ -869,9 +1006,16 @@ function buildCourse(raw) {
      * and the guide paint do with a length has to read this.
      */
     trackClass: cls,
+    /* The series the track is credited to, when it has one: the RaceGOW5
+     * set's is what puts Dan in the room (src/maps/dan/). */
+    series: doc.credit && doc.credit.series ? doc.credit.series : '',
+    /* A night race, under a dark sky with LED strip on every gate (NIGHT in
+     * src/render/scene.js). Only a full sized race track carries one. */
+    ...(doc.night === true ? { night: true } : {}),
     structures,
     stations,
     ...(loose.length ? { loose } : {}),
+    ...(companions.length ? { companions } : {}),
     spawn,
     line,
     guide,
@@ -884,8 +1028,84 @@ function buildCourse(raw) {
      * the object it always was. */
     ...(cls === 'micro' ? { knots: raceKnots(path.knots, field, knotStation) } : {}),
   };
+  /* The room a RaceGOW course is flown in, which holds every piece of it.
+   * See roomOf. A field course has no room and gets no key. */
+  if (cls === 'micro') {
+    out.room = roomOf(out);
+  }
   out.samples = corridorSamples(out);
   return out;
+}
+
+/*
+ * THE ROOM A MICRO COURSE IS FLOWN IN, in scene metres, and it holds the
+ * whole course.
+ *
+ * The room is RaceGOW's 10 by 12 by 4 m hall (src/trackbuilder/racegow.js)
+ * built MICRO_SCALE times life size, centred on the field's middle, which is
+ * the origin trackdoc.js maps every position about. That was a constant in
+ * every reader, and a constant room has no answer for a piece that stands
+ * outside it. The builder lets a piece stand there: its warnings are
+ * advisory by decision (src/trackbuilder/warnings.js, element-out-of-field),
+ * and an author can resize a room's field in the inspector, which the
+ * builder honours. So a published course could put a gate on the far side
+ * of a wall the game builds solid, and it did: bug-dcc2264f, "The 8th door
+ * is outside the room, the map is wrong", is "weaving practice"
+ * (trk-65d4bdcc), whose second double stack stands 2.3 m past the 10 m
+ * wall and a hex gate 0.8 m past it. Nobody could finish a lap of it.
+ *
+ * So the room is RaceGOW's, unchanged, for every course whose pieces all
+ * stand inside it, and that is every course on the board but that one. A
+ * piece whose CENTRE stands outside (the builder's own test, so a banner
+ * hung flush on the wall does not count) grows the room, both walls of that
+ * axis alike, because the room stays centred on the origin and every reader
+ * draws it that way: far enough to take the outermost piece, its own half
+ * width, and ROOM_RUNOFF of floor past it to turn in, rounded up to half a
+ * metre. The height is RaceGOW's: nothing the builder places reaches it.
+ *
+ * Every reader of the room takes it from here: src/render/scene.js builds
+ * the walls, ceiling, colliders, lamps and posters from it, src/game/
+ * raceline.js solves the line inside it and src/share/orbit.js takes the
+ * board's thumbnail from its corner. A course built before this had no
+ * `room`, and each of those readers falls back to RaceGOW's for it.
+ */
+export const ROOM_RUNOFF = 2.0;
+
+export function roomOf(course) {
+  const K = MICRO_SCALE;
+  const base = { width: ROOM_WIDTH * K, depth: ROOM_DEPTH * K, height: ROOM_HEIGHT * K };
+  let halfW = base.width / 2;
+  let halfD = base.depth / 2;
+  const pieces = [...(course.structures ?? []), ...(course.loose ?? []), ...(course.companions ?? [])];
+  let growW = 0;
+  let growD = 0;
+  for (const p of pieces) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) {
+      continue;
+    }
+    const d = p.dims || (p.structure && p.structure.dims) || {};
+    /* The piece's own reach from its centre, the larger of what it is
+     * across: a gate's opening, a box's width or depth. A stack's levels
+     * are upwards and do not count. */
+    const across = Math.max(d.width || 0, d.depth || 0, d.clearW || 0, p.clearW || 0, (d.radius || 0) * 2, (d.baseRadius || 0) * 2);
+    const reach = across / 2 + ROOM_RUNOFF * K;
+    if (Math.abs(p.x) > halfW) {
+      growW = Math.max(growW, Math.abs(p.x) + reach);
+    }
+    if (Math.abs(p.z) > halfD) {
+      growD = Math.max(growD, Math.abs(p.z) + reach);
+    }
+  }
+  /* Rounded up to half a true metre, so the hall is a size somebody could
+   * have measured, and never smaller than RaceGOW's. */
+  const tidy = (h) => Math.ceil((h / K) * 2 - 1e-9) / 2 * K;
+  if (growW > 0) {
+    halfW = Math.max(halfW, tidy(growW));
+  }
+  if (growD > 0) {
+    halfD = Math.max(halfD, tidy(growD));
+  }
+  return { width: halfW * 2, depth: halfD * 2, height: base.height };
 }
 
 /*

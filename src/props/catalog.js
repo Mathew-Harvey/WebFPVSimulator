@@ -38,6 +38,31 @@ import * as INDUSTRIAL from './industrial.js';
 import * as STREET from './street.js';
 import * as SKATE from './skate.js';
 import * as COURSE from './course.js';
+import * as WINDMILL from './windmill.js';
+import * as HOMES from './homes.js';
+import * as SUNNY from './sunny.js';
+import * as PARK from './park.js';
+import * as ARCTIC from './arctic.js';
+import * as NORTHPOLE from './northpole.js';
+import * as SQUAD from './squad.js';
+import * as DOCK from './dock.js';
+import * as FACTORY from './factory.js';
+import * as ALPINE from './alpine.js';
+import * as TOWERS from './towers.js';
+import * as SHIOKAZE from './shiokaze.js';
+import * as CEDAR from './cedar.js';
+import * as TOUGE from './touge.js';
+import * as OFFICE from './office.js';
+import * as KAZA from './kaza.js';
+import * as SANATORIUM from './sanatorium.js';
+import * as RALLY from './rally.js';
+import * as AIRFIELD from './airfield.js';
+import * as HOTARU from './hotaru.js';
+import * as FEST from './fest.js';
+import * as CONCERT from './concert.js';
+import * as SCHOOL from './school.js';
+import * as HAIKYO from './haikyo.js';
+import * as YUME from './yume.js';
 import { buildingLayout, buildingDraw, bandoLayout, bandoDraw } from './buildings.js';
 import {
   craneLayout, craneDraw, waterLayout, waterDraw, mastLayout, mastDraw, chimneyLayout, chimneyDraw,
@@ -48,12 +73,14 @@ import {
   bridgeLayout, bridgeDraw, billboardLayout, billboardDraw, poleLayout, poleDraw, lampLayout, lampDraw,
   vendingLayout, vendingDraw, carLayout, carDraw, treeLayout, treeDraw,
 } from './street.js';
+import { windmillLayout, windmillDraw } from './windmill.js';
 import {
   railLayout, railDraw, ledgeLayout, ledgeDraw, stairsLayout, stairsDraw, pipeLayout, pipeDraw,
 } from './skate.js';
 import {
   gateLayout, gateDraw, flagLayout, flagDraw, coneLayout, coneDraw, poleMarkerLayout,
   barrierLayout, barrierDraw, hpoleLayout, padsLayout, padsDraw, gapLayout, decalLayout,
+  balloonChaseLayout, catLayout,
 } from './course.js';
 
 const CODE = {
@@ -79,7 +106,10 @@ const CODE = {
   stairs: [stairsLayout, stairsDraw],
   quarterPipe: [pipeLayout, pipeDraw],
   tree: [treeLayout, treeDraw],
+  windmill: [windmillLayout, windmillDraw],
   gap: [gapLayout, null],
+  balloonChase: [balloonChaseLayout, null],
+  cat: [catLayout, null],
 };
 
 /* Every prop, its data and its code, keyed by type. */
@@ -133,7 +163,22 @@ export const FURNITURE = {
  * at once without touching the same line. A name two families both claim is
  * a mistake, and it throws here rather than one silently winning.
  */
-const FAMILIES = { buildings: BUILDINGS, industrial: INDUSTRIAL, street: STREET, skate: SKATE, course: COURSE };
+const FAMILIES = {
+  buildings: BUILDINGS, industrial: INDUSTRIAL, street: STREET, skate: SKATE, course: COURSE, windmill: WINDMILL, homes: HOMES, sunny: SUNNY, factory: FACTORY, cedar: CEDAR, dock: DOCK, towers: TOWERS, alpine: ALPINE, office: OFFICE, kaza: KAZA,
+  sanatorium: SANATORIUM,
+  shiokaze: SHIOKAZE, rally: RALLY,
+  airfield: AIRFIELD, hotaru: HOTARU,
+  fest: FEST, touge: TOUGE,
+  arctic: ARCTIC,
+  northpole: NORTHPOLE,
+  squad: SQUAD,
+  fest: FEST,
+  haikyo: HAIKYO,
+  yume: YUME,
+  park: PARK,
+  concert: CONCERT,
+  school: SCHOOL,
+};
 export const FAMILY_MATERIALS = {};
 export const FAMILY_PAINTERS = {};
 for (const [fname, mod] of Object.entries(FAMILIES)) {

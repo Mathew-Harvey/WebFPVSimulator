@@ -198,6 +198,9 @@ const DEFAULT_KEY = 'webfpv.bestLapMs';
  * src/main.js will not send a lap flown in practice.
  */
 export const PRACTICE_LAPS = 0;
+/* How far outside a hole, in its half sizes, a crossing of the gate's plane
+ * is still a miss of it and not a flight past it: see missedGate. */
+const MISS_REACH = 2.2;
 
 /*
  * Is a run of `runLaps` over once `lapsDone` clean laps are in?
@@ -231,19 +234,46 @@ export function travelAxis(heading, pitch) {
   return { x: -cp * Math.sin(heading), y: Math.sin(pitch), z: -cp * Math.cos(heading) };
 }
 
+/*
+ * THE OPENINGS OF THE GATES COMBINED INTO A STATION, as the race scores them: one rectangle for each, as a polygon
+ * about the head's own centre (centreY is the height of that centre in the frame the race works in) and the smallest
+ * box about the same centre that holds it, which is what the race clips a crossing to before it tests the corners.
+ * `first` is the index the first one takes, after the head's own opening. The same function builds them for the
+ * game and for the checks, so a check that passes is a check of the openings a pilot flies.
+ */
+export function alsoOpenings(centreY, also, first = 1) {
+  return (also ?? []).map((m, k) => {
+    const hw = m.clearW * 0.5;
+    const hh = m.clearH * 0.5;
+    return {
+      shape: 'poly',
+      index: first + k,
+      sillH: centreY + m.up - hh,
+      centreY,
+      clearW: (Math.abs(m.across) + hw) * 2,
+      clearH: (Math.abs(m.up) + hh) * 2,
+      poly: [
+        [m.across - hw, m.up - hh], [m.across + hw, m.up - hh], [m.across + hw, m.up + hh], [m.across - hw, m.up + hh],
+      ],
+    };
+  });
+}
+
 /* The same shape ui.js formatTime writes: no leading "0:" under a minute.
  * The flash and the results table used to spell one lap two ways. */
-function fmt(ms) {
+export function fmt(ms) {
   if (ms == null || !Number.isFinite(ms)) {
     return '--:--.--';
   }
-  const total = ms / 1000;
-  const m = Math.floor(total / 60);
-  const s = total - m * 60;
+  /* Hundredths first, then the minute carried, as formatTime: 59.996 s is
+   * 1:00.00, never 60.00. */
+  const cs = Math.round(ms / 10);
+  const m = Math.floor(cs / 6000);
+  const s = ((cs - m * 6000) / 100).toFixed(2);
   if (m > 0) {
-    return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+    return `${m}:${s.padStart(5, '0')}`;
   }
-  return s.toFixed(2);
+  return s;
 }
 
 export class Race {
@@ -265,13 +295,14 @@ export class Race {
      * gates.
      */
     this.micro = trackClass === 'micro';
+    /* Set by the shell on a RaceGOW track of any size: see lastThreeBest. */
+    this.callThree = false;
     /*
      * THE WEIGHT THE LAPS ARE FLOWN AT, the shell's Weight slider, stamped on
      * every clean lap in the log so the board is told the weight of the lap
      * it is sent (boardRow below). The shell keeps it equal to the weight
      * the module is flying (setWeight, from applySettings in main.js, which
-     * also voids a lap the change lands in), so a lap in the log was flown
-     * at its stamp from its first gate to its last. Null until the shell
+     * a lap the change lands in carries on and is filed Tuned, see this.mixed). Null until the shell
      * says, and the shell says before anything can be flown.
      */
     this.weight = null;
@@ -281,11 +312,19 @@ export class Race {
      * and for the same reason as the weight. Unlike the weight it is not
      * printed on the board: a lap flown on a quad that grips the air or pulls
      * differently is a lap on another aircraft, and the board has nowhere to
-     * say which, so such a lap is left out of boardRow altogether. The shell
+     * say which, so such a lap was left out of boardRow altogether; it now goes up tagged. The shell
      * keeps it equal to what the module is flying (setTuned, from
      * applySettings in main.js, which voids a lap the change lands in).
      */
     this.tuned = false;
+    /*
+     * A SETTING CHANGED INSIDE THE RUNNING LAP. It used to void the lap; the
+     * owner overruled that on 2026-10-24 ("they will never go fast cause they
+     * had to stop to change the setting"). The lap carries on and counts, but
+     * it was flown on two machines, so it is filed as Tuned and goes up the
+     * way a tuned lap does. Cleared when the next lap starts.
+     */
+    this.mixed = false;
     /*
      * THROUGH THE ROOM'S FACTOR, BECAUSE BOTH MICRO FIGURES ARE DERIVED FROM
      * RACEGOW'S REAL PIPE AND THE PIPE IS NOT BUILT AT THAT SIZE.
@@ -435,6 +474,13 @@ export class Race {
     this.weight = weight;
   }
 
+  /* A setting moved while a lap was running: see this.mixed. */
+  noteChange() {
+    if (this.lapStartMs != null) {
+      this.mixed = true;
+    }
+  }
+
   /* Whether the next lap is flown off the stock air or motors. See this.tuned. */
   setTuned(tuned) {
     this.tuned = Boolean(tuned);
@@ -449,7 +495,17 @@ export class Race {
   /* Best laps are only comparable on the same config and pack voltage;
    * the shell keys the record accordingly and swaps it here. */
   setRecordKey(key) {
-    if (this.freestyle) {
+    /*
+     * THE SAME KEY AGAIN IS NOTHING TO DO. A new record is written to
+     * storage off the flight frame (the requestIdleCallback in tryPass),
+     * up to two seconds after the lap, so reading the key back inside that
+     * window got the OLD best: a settings nudge or a reset straight after a
+     * record lap put the slower time back on the HUD, and the next lap
+     * between the two was called New track record and written over the
+     * real one. The best in memory is already this key's, so a key that
+     * has not moved keeps it.
+     */
+    if (this.freestyle || key === this.key) {
       return;
     }
     this.key = key;
@@ -458,6 +514,9 @@ export class Race {
 
   reset() {
     this.next = 0;
+    /* The station last credited in this run, for a retry from it: see
+     * retryFrom. -1 with none. */
+    this.lastPassed = -1;
     /* Metres flown since the last credited pass: infinite with none, so
      * the first station of a run is never kept waiting. See LEG_MIN_DEPTHS. */
     this.flownM = Infinity;
@@ -466,8 +525,24 @@ export class Race {
     this.held = [];
     this.lap = 0;
     this.lapStartMs = null; /* sim clock */
+    this.mixed = false;
     this.lastLapMs = null;
     this.lastLapRecord = false; /* whether lastLapMs set the record */
+    /*
+     * THE RUN'S BEST THREE IN A ROW, as it is flown (the owner, 2026-11-06:
+     * "best three laps called as you get a new 3 lap record and have it
+     * just keep picking your best 3 laps"). A room is scored on three
+     * consecutive clean laps, so on a micro track every lap that closes a
+     * faster window of three than any before it in this run sets
+     * lastThreeBest to that total, and the flash and the spoken call say
+     * so. Null on every other lap, and always on the field, which is scored
+     * on one lap, unless the shell sets callThree for a RaceGOW track
+     * (lapsForRun's rule in src/main.js). Kept as a running total rather than read with
+     * fastestThreeConsecutive on each lap, because a lap only ever closes
+     * one new window: the last three entries of the log.
+     */
+    this.runThreeMs = null;
+    this.lastThreeBest = null;
     this.prevSimMs = null;
     this.flash = null; /* { text, untilMs } on the wall clock */
     /*
@@ -532,10 +607,55 @@ export class Race {
       this.log.push({ n: this.lapNumber(), ms: null, reason });
     }
     this.lapStartMs = null;
+    this.mixed = false;
     this.splits = [];
     this.next = 0;
     this.flownM = Infinity;
     this.flash = { text: reason, untilMs: wallMs + 1800 };
+  }
+
+  /*
+   * RETRY FROM THE LAST GATE (the owner's pick of 2026-11-05, idea 4 of the
+   * sweep): practice a section without flying the whole lap to get back to
+   * it. The shell puts the craft down just past the station this run last
+   * credited, and this throws the running lap away, as voidLap does, and
+   * keeps the order where it was: the next station to fly is the one after
+   * that gate. A thrown away lap is logged, so the results say so, and the
+   * clock starts again only at the next timing gate crossing, which is how
+   * a retried section can never post a lap it did not fly.
+   *
+   * Returns the station retried from, or null when there is none to retry
+   * from (nothing credited yet this run, or freestyle).
+   *
+   * EXCEPT AT THE TIMING GATE. When the station last credited is the one
+   * that starts and ends the lap, which it is from the first crossing of
+   * every lap to the second gate, a seat past it would leave the clock
+   * stopped for a whole untimed lap before the next timing crossing. So the
+   * shell seats the craft just BEFORE it instead (retrySeatsBefore), and the
+   * next station to fly is that gate itself: the next crossing starts the
+   * clock, as a run's first does.
+   */
+  retrySeatsBefore() {
+    return this.lastPassed === this.timingIdx;
+  }
+
+  retryFrom(reason, wallMs) {
+    if (this.freestyle || this.lastPassed < 0 || this.lastPassed >= this.gates.length) {
+      return null;
+    }
+    const g = this.gates[this.lastPassed];
+    if (this.lapStartMs != null) {
+      this.log.push({ n: this.lapNumber(), ms: null, reason });
+    }
+    this.lapStartMs = null;
+    this.mixed = false;
+    this.splits = [];
+    this.next = this.retrySeatsBefore() ? this.timingIdx : (this.lastPassed + 1) % this.gates.length;
+    this.flownM = Infinity;
+    this.held = [];
+    this.prevSimMs = null;
+    this.flash = { text: reason, untilMs: wallMs + 1800 };
+    return g;
   }
 
   /*
@@ -558,6 +678,43 @@ export class Race {
       y: dx * g.ay.x + dy * g.ay.y + dz * g.ay.z,
       z: dx * g.az.x + dy * g.az.y + dz * g.az.z,
     };
+  }
+
+  /*
+   * Did the travel from `prev` to `curr` go through the plane of gate `idx`,
+   * the way it is flown, outside every one of its holes but within
+   * MISS_REACH times a hole's half size of one? That is a missed gate as a
+   * pilot means it, and Dan says so (src/maps/dan/). Read BEFORE update()
+   * scores the travel, with the target as it stood then, so a pass that
+   * counts is never one: a travel through a hole is not a miss whatever the
+   * race made of it (flown on the ground, or through a hole still held).
+   * Reads nothing and changes nothing.
+   */
+  missedGate(idx, prev, curr) {
+    const g = this.gates[idx];
+    if (!g) {
+      return false;
+    }
+    let crossed = false;
+    for (const ap of g.apertures) {
+      const a = this.local(g, ap.centreY, prev.x, prev.y, prev.z);
+      const b = this.local(g, ap.centreY, curr.x, curr.y, curr.z);
+      if (!(a.z < 0 && b.z >= 0)) {
+        continue;
+      }
+      const t = a.z / (a.z - b.z);
+      const x = Math.abs(a.x + (b.x - a.x) * t);
+      const y = Math.abs(a.y + (b.y - a.y) * t);
+      const halfW = ap.clearW * 0.5;
+      const halfH = ap.clearH * 0.5;
+      if (x <= halfW && y <= halfH) {
+        return false;
+      }
+      if (x <= halfW * MISS_REACH && y <= halfH * MISS_REACH) {
+        crossed = true;
+      }
+    }
+    return crossed;
   }
 
   /*
@@ -761,6 +918,7 @@ export class Race {
     const crossMs = prevSimMs + (simMs - prevSimMs) * t;
     const passed = this.next;
     this.next = (this.next + 1) % this.gates.length;
+    this.lastPassed = passed;
     /* A crossing inside a running lap is a split, timed the same way the
      * lap is: interpolated on the sim clock. The finish is the last one. */
     if (this.lapStartMs != null) {
@@ -774,9 +932,13 @@ export class Race {
         this.laps.push(this.lastLapMs);
         /* `tuned` only when it is, so a stock lap's entry is the shape it
          * always was. */
-        this.log.push(this.tuned
-          ? { n: this.lapNumber(), ms: this.lastLapMs, weight: this.weight, tuned: true }
-          : { n: this.lapNumber(), ms: this.lastLapMs, weight: this.weight });
+        /* `splits` is the lap's own gate times, the array this lap just
+         * finished filling and that is never written again (a new one is
+         * made for the next lap below), so keeping it costs a reference.
+         * The results screen reads it for the gate by gate breakdown. */
+        this.log.push(this.tuned || this.mixed
+          ? { n: this.lapNumber(), ms: this.lastLapMs, weight: this.weight, tuned: true, splits: this.lastSplits }
+          : { n: this.lapNumber(), ms: this.lastLapMs, weight: this.weight, splits: this.lastSplits });
         let msgText = `Lap ${this.log.length}   ${fmt(this.lastLapMs)}`;
         /* Kept for the shell's spoken call (src/render/voice.js), so the
          * voice reads the flash's decision rather than making its own. */
@@ -801,9 +963,26 @@ export class Race {
             setTimeout(store, 0);
           }
         }
+        this.lastThreeBest = null;
+        if ((this.micro || this.callThree) && this.log.length >= 3) {
+          const w = this.log.slice(-3);
+          /* Three clean laps at ONE weight, the rule boardRow keeps, so the
+           * total called is one the board would take: a Weight moved
+           * between laps makes three laps that are not one run of three. */
+          if (w[0].ms != null && w[1].ms != null && w[2].ms != null
+            && w[0].weight === w[2].weight && w[1].weight === w[2].weight) {
+            const total = w[0].ms + w[1].ms + w[2].ms;
+            if (this.runThreeMs == null || total < this.runThreeMs) {
+              this.runThreeMs = total;
+              this.lastThreeBest = total;
+              msgText += `\nBest three   ${fmt(total)}`;
+            }
+          }
+        }
         this.flash = { text: msgText, untilMs: wallMs + 2600 };
       }
       this.lapStartMs = crossMs;
+      this.mixed = false;
       this.splits = [];
     }
     return passed;
@@ -844,7 +1023,7 @@ export class Race {
      * correct gate."
      *
      * It is the right call for this simulator even though it departs from the
-     * rulebook. These courses are imported from Velocidrone and several of
+     * rulebook. These courses are imported from a .trk file and several of
      * them are dense: 2025 WA States has a five gate tunnel the lap crosses
      * on the way to somewhere else, and WCMRC Round 5 flies one gate five
      * times in a lap. On a course like that an incidental crossing is a
@@ -871,8 +1050,30 @@ export class Race {
     return fastestLap(this.laps);
   }
 
+  /* At ONE weight as well, the rule the running call and boardRow keep:
+   * three clean laps with the Weight slider moved between them are not one
+   * run of three, so the results screen used to show a best three the call
+   * had not made and the board would not take. fastestThreeConsecutive in
+   * track.js stays the MultiGP rule it cites, and is used when the log
+   * names no weight, which is a log from before weights were kept. */
   bestThreeMs() {
-    return fastestThreeConsecutive(this.log);
+    if (!this.log.some((e) => e.weight != null)) {
+      return fastestThreeConsecutive(this.log);
+    }
+    let best = null;
+    for (let i = 2; i < this.log.length; i += 1) {
+      const a = this.log[i - 2];
+      const b = this.log[i - 1];
+      const c = this.log[i];
+      if (a.ms == null || b.ms == null || c.ms == null || a.weight !== c.weight || b.weight !== c.weight) {
+        continue;
+      }
+      const total = a.ms + b.ms + c.ms;
+      if (best == null || total < best) {
+        best = total;
+      }
+    }
+    return best;
   }
 
   /*
@@ -895,11 +1096,11 @@ export class Race {
    * wrongly.
    */
   boardRow() {
-    /* A lap flown off the stock air or motors is not on the board's menu:
-     * it is left out here, so it can never be picked, never be one of the
-     * three in a row and never be the lap a weight is read off. A run of
-     * nothing but such laps has no row, and the results screen says why. */
-    const clean = this.log.filter((e) => e.ms != null && e.tuned !== true);
+    /* A lap flown off the stock air or motors is on the menu too, since the
+     * owner's ask of 2026-10-16 ("open up all laps, but give them tags"),
+     * and the row says so: `tuned` is true when the lap, or any of the three
+     * in a row, was flown off stock, and the shell sends it as a tag. */
+    const clean = this.log.filter((e) => e.ms != null);
     if (!clean.length) {
       return null;
     }
@@ -907,7 +1108,7 @@ export class Race {
       let best = null;
       let run = [];
       for (const e of this.log) {
-        if (e.ms == null || e.tuned === true) {
+        if (e.ms == null) {
           run = [];
           continue;
         }
@@ -918,13 +1119,16 @@ export class Race {
         if (run.length === 3 && run[0].weight === run[2].weight && run[1].weight === run[2].weight) {
           const total = run[0].ms + run[1].ms + run[2].ms;
           if (best == null || total < best.threeMs) {
-            best = { threeMs: total, weight: run[2].weight };
+            best = { threeMs: total, weight: run[2].weight, tuned: run.some((r) => r.tuned === true) };
           }
         }
       }
       if (best) {
         const lapMs = fastestLap(clean.filter((e) => e.weight === best.weight).map((e) => e.ms));
-        return { lapMs, threeMs: best.threeMs, weight: best.weight };
+        return {
+          lapMs, threeMs: best.threeMs, weight: best.weight,
+          tuned: best.tuned || clean.some((e) => e.ms === lapMs && e.weight === best.weight && e.tuned === true),
+        };
       }
     }
     let pick = clean[0];
@@ -933,7 +1137,7 @@ export class Race {
         pick = e;
       }
     }
-    return { lapMs: pick.ms, threeMs: null, weight: pick.weight };
+    return { lapMs: pick.ms, threeMs: null, weight: pick.weight, tuned: pick.tuned === true };
   }
 
   /* Scene index of the gate the race wants next, for highlighting. */

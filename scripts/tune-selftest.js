@@ -63,6 +63,9 @@ import {
   ratesForTune,
   tuneAskReason,
   tuneIsStock,
+  tuneDefaultsFor,
+  TUNE_DEFAULTS,
+  SUPERSEDED_TUNE,
   tuneKey,
   tuneTitle,
   tuneValuesLine,
@@ -70,6 +73,7 @@ import {
 import { airframeById } from '../configs/airframes.js';
 import { RATE_DEFAULTS } from '../configs/rates.js';
 import { Race } from '../src/game/race.js';
+import { racegowNonStopNote } from '../src/ui/ui.js';
 
 /* configs/airframes.js gravityBase times the weight, to three places: what
  * gravityScaleFor in src/ui/ui.js says, without importing a page. */
@@ -97,13 +101,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* The bands                                                           */
 /* ------------------------------------------------------------------ */
 
-check('air grip band is 50 to 150 in fives, stock 100',
-  AIR_GRIP_MIN === 50 && AIR_GRIP_MAX === 150 && AIR_GRIP_STEP === 5 && AIR_GRIP_STOCK === 100);
+check('air grip band is 50 to 175 in fives, stock 100',
+  AIR_GRIP_MIN === 50 && AIR_GRIP_MAX === 175 && AIR_GRIP_STEP === 5 && AIR_GRIP_STOCK === 100);
 check('motor power band is 80 to 120 in fives, stock 100',
   MOTOR_KV_MIN === 80 && MOTOR_KV_MAX === 120 && MOTOR_KV_STEP === 5 && MOTOR_KV_STOCK === 100);
 
 check('clamp snaps to the step and holds the ends',
-  clampAirGrip(47) === 50 && clampAirGrip(52) === 50 && clampAirGrip(53) === 55 && clampAirGrip(999) === 150
+  clampAirGrip(47) === 50 && clampAirGrip(52) === 50 && clampAirGrip(53) === 55 && clampAirGrip(999) === 175
   && clampMotorKv(79) === 80 && clampMotorKv(103) === 105 && clampMotorKv(-5) === 80,
   'air 47,52,53,999 and kv 79,103,-5');
 check('clamp turns anything that is not a number into stock, a null included',
@@ -175,6 +179,33 @@ check('tuneIsStock reads all three',
   && !tuneIsStock({ weight: 100, airGrip: 100, motorKv: 95 }));
 
 /* ------------------------------------------------------------------ */
+/* The defaults pilots set (2026-10-21)                                */
+/* ------------------------------------------------------------------ */
+
+check('the defaults are on the sliders\' own steps and inside their bands',
+  Object.values(TUNE_DEFAULTS).every((d) => clampAirGrip(d.airGrip) === d.airGrip && clampMotorKv(d.motorKv) === d.motorKv),
+  JSON.stringify(TUNE_DEFAULTS));
+check('the five inch ships on Air grip 110, and the whoop on the same since it flies the five inch\'s plant',
+  same(tuneDefaultsFor('5inch'), { airGrip: 110, motorKv: 100 }) && same(tuneDefaultsFor('whoop65'), { airGrip: 110, motorKv: 100 }));
+check('an aircraft nobody listed, or none, is 100 and 100',
+  same(tuneDefaultsFor('nope'), { airGrip: 100, motorKv: 100 }) && same(tuneDefaultsFor(undefined), { airGrip: 100, motorKv: 100 })
+  && same(tuneDefaultsFor('__proto__'), { airGrip: 100, motorKv: 100 }));
+check('mode off flies the aircraft\'s default, whatever the sliders say',
+  same(effectiveTune({ airframe: '5inch', feelTuning: false, airGrip: 70, motorKv: 115 }), { airGrip: 110, motorKv: 100 })
+  && same(effectiveTune({ airframe: 'whoop65', feelTuning: false, airGrip: 70, motorKv: 115 }), { airGrip: 110, motorKv: 100 }));
+check('mode on still flies the sliders as set, 100 included',
+  same(effectiveTune({ airframe: '5inch', feelTuning: true, airGrip: 100, motorKv: 100 }), { airGrip: 100, motorKv: 100 }));
+check('the Tuned tag is measured from the aircraft\'s default',
+  !offBoardTune(110, 100, '5inch') && offBoardTune(100, 100, '5inch')
+  && !offBoardTune(110, 100, 'whoop65') && offBoardTune(100, 90, 'whoop65'));
+check('and so is the question',
+  tuneIsStock({ airframe: '5inch', weight: 100, airGrip: 110, motorKv: 100 })
+  && !tuneIsStock({ airframe: '5inch', weight: 100, airGrip: 100, motorKv: 100 })
+  && tuneIsStock({ airframe: 'whoop65', weight: 100, airGrip: 110, motorKv: 100 }));
+check('the old stock is what moves once',
+  SUPERSEDED_TUNE.GENERATION >= 1 && SUPERSEDED_TUNE.airGrip === 100 && SUPERSEDED_TUNE.motorKv === 100);
+
+/* ------------------------------------------------------------------ */
 /* The log the end of flight question reads                            */
 /* ------------------------------------------------------------------ */
 
@@ -192,6 +223,28 @@ check('tuneIsStock reads all three',
   check('the combination flown longest is the one asked about', top && top.key === ka && top.ms === 11000 && top.weight === 120,
     top ? `${top.key} ${top.ms} ms` : 'null');
   check('a dominant entry carries its meta', top && top.airGrip === 85 && top.gravityScale === 1.944);
+  /* What it was flown with, bug-1870aa84: a tune flown on the touch sticks
+   * went to the board as "keyboard", because the ticket read the source
+   * holding the sticks on Results. The log keeps the source per frame. */
+  check('a log fed with no source says it does not know what flew it', top && top.input === 'unknown', top ? top.input : 'null');
+  {
+    const t = new TuneLog();
+    t.add(ka, a, 1000, 'the keyboard');
+    t.add(ka, a, 30000, 'the touch sticks');
+    t.add(kb, b, 2000, 'the keyboard');
+    const d = t.dominant();
+    check('a combination flown on the touch sticks is filed as touch, not as what holds the sticks later',
+      d && d.key === ka && d.input === 'touch', d ? `${d.key} ${d.input}` : 'null');
+    t.add(ka, a, 20000, 'a radio whose stick order is a guess');
+    t.add(ka, a, 20000, 'a radio');
+    const p = t.dominant();
+    check('the input is the kind flown longest, a radio\'s two words counted as one pad', p && p.input === 'pad' && p.ms === 71000, p ? `${p.input} ${p.ms}` : 'null');
+    const s = t.dominant();
+    check('dominant hands back a fresh entry each time', s !== p && s.input === p.input);
+    t.clear();
+    t.add(kb, b, 5000, 'the keyboard');
+    check('clear forgets the sources too', t.dominant().input === 'keyboard');
+  }
   log.clear();
   check('clear empties it', log.dominant() === null);
   check('keys name the airframe, so a whoop tune is never a five inch one',
@@ -233,7 +286,7 @@ check('airtime in words', airtimeWords(1) === '1 second' && airtimeWords(45) ===
   `${airtimeWords(1)}, ${airtimeWords(45)}, ${airtimeWords(300)}`);
 
 /* ------------------------------------------------------------------ */
-/* Laps flown off stock stay off the board                             */
+/* Laps flown off stock go to the board, tagged                         */
 /* ------------------------------------------------------------------ */
 
 {
@@ -244,17 +297,96 @@ check('airtime in words', airtimeWords(1) === '1 second' && airtimeWords(45) ===
   race.log.push({ n: 2, ms: 19500, weight: 100, tuned: true });
   race.log.push({ n: 3, ms: 20500, weight: 100 });
   const row = race.boardRow();
-  check('a tuned lap is never the lap the board is sent', Boolean(row) && row.lapMs === 20500, JSON.stringify(row));
+  check('a tuned lap is the lap the board is sent when it is the fastest, and says so',
+    Boolean(row) && row.lapMs === 19500 && row.tuned === true, JSON.stringify(row));
   check('and the race says it had one, for the results row', race.hasTunedLaps() === true);
   const only = new Race([], 'full');
   only.log.push({ n: 1, ms: 19500, weight: 100, tuned: true });
-  check('a run of nothing but tuned laps has no board row', only.boardRow() === null);
+  check('a run of nothing but tuned laps has a board row, tagged tuned',
+    Boolean(only.boardRow()) && only.boardRow().tuned === true);
   check('the race starts stock and follows what the shell says', new Race([], 'full').tuned === false
     && (() => { const r = new Race([], 'full'); r.setTuned(true); return r.tuned === true; })());
   const stock = new Race([], 'full');
   stock.log.push({ n: 1, ms: 21000, weight: 100 });
-  check('a stock run is what it always was', stock.boardRow().lapMs === 21000 && stock.hasTunedLaps() === false
+  check('a stock run is what it always was', stock.boardRow().lapMs === 21000 && stock.boardRow().tuned === false && stock.hasTunedLaps() === false
     && Object.keys(stock.log[0]).join(',') === 'n,ms,weight');
+}
+
+/* ------------------------------------------------------------------ */
+/* What the race calls, and where a retry seats the craft              */
+/* ------------------------------------------------------------------ */
+
+{
+  /* Gates as the shell hands them over (gatesOf in src/game/track.js): a
+   * square opening 2 m on a side, centred 1.5 m up. */
+  const gateAt = (x, z) => ({
+    position: { x, y: 0, z }, heading: 0, pitch: 0, kindName: 'gate', apertureIndex: 0,
+    apertures: [{ shape: 'square', index: 0, sillH: 0, centreY: 1.5, clearW: 2, clearH: 2 }],
+  });
+  /* Through gate i the way it is flown, at simMs. */
+  const through = (race, i, simMs) => {
+    const g = race.gates[i];
+    const a = { x: g.x - g.az.x * 5, y: 1.5, z: g.z - g.az.z * 5 };
+    const b = { x: g.x + g.az.x * 5, y: 1.5, z: g.z + g.az.z * 5 };
+    race.prevSimMs = simMs - 1;
+    return race.update(a, b, simMs, simMs).passed;
+  };
+
+  /*
+   * bugs.md BUG-7: the running "Best three" was called from the last three
+   * laps whatever weight they were flown at, and the board takes three only
+   * at one weight (boardRow), so a Weight moved mid session called a total
+   * the board would never post.
+   */
+  for (const cls of ['micro', 'full']) {
+    const race = new Race([gateAt(0, 0)], cls);
+    race.callThree = true;
+    race.reset();
+    let ms = 1000;
+    race.setWeight(100);
+    through(race, 0, ms);
+    const calls = [];
+    for (const w of [100, 100, 110, 110, 110]) {
+      race.setWeight(w);
+      ms += 20000;
+      through(race, 0, ms);
+      calls.push(race.lastThreeBest);
+    }
+    check(`${cls}: best three is called only for three laps in a row at one weight, the board's rule`,
+      calls[2] == null && calls[3] == null && calls[4] != null && race.runThreeMs === calls[4], JSON.stringify(calls));
+  }
+
+  /* And the Laps note promises the three to the board only where the
+   * shell sends it: a room's, never a full size track's (main.js sends
+   * threeMs for a micro track alone). */
+  const roomNote = racegowNonStopNote(true);
+  const fieldNote = racegowNonStopNote(false);
+  check('the Non stop note says the best three posts to the board in a room, and only there',
+    /best three posts to the public board/.test(roomNote) && !/three posts to the public board/.test(fieldNote) && /fastest lap/.test(fieldNote), fieldNote);
+
+  /*
+   * bugs.md BUG-10: retry from the last gate when that gate is the timing
+   * gate, which it is from every lap's first crossing to its second gate,
+   * seated the craft past it with the next station the second gate, so the
+   * clock stayed stopped for a whole untimed lap. Now the craft goes down
+   * before the timing gate and its next crossing starts the clock.
+   */
+  {
+    const race = new Race([gateAt(0, 0), gateAt(30, 0)], 'full');
+    race.reset();
+    through(race, 0, 1000);
+    const started = race.lapStartMs != null;
+    race.retryFrom('Retry from the last gate', 0);
+    const before = typeof race.retrySeatsBefore === 'function' && race.retrySeatsBefore();
+    through(race, race.timingIdx, 5000);
+    check('a retry from the timing gate seats before it, and the next crossing starts the clock',
+      started && before && race.lapStartMs != null && Math.abs(race.lapStartMs - 5000) <= 1 && race.next === 1, `seats before ${before}, clock ${race.lapStartMs}, next ${race.next}`);
+    /* And from any other gate it is as it was: past it, the next one after. */
+    through(race, 1, 9000);
+    race.retryFrom('Retry from the last gate', 0);
+    check('a retry from any other gate seats past it, the next station the one after',
+      typeof race.retrySeatsBefore === 'function' && !race.retrySeatsBefore() && race.next === 0 && race.lapStartMs == null, `next ${race.next}`);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -408,7 +540,7 @@ if (!board) {
     check('the board refuses a tune that does not name its aircraft', Boolean(none.error), none.error || 'accepted');
     const noSim = board.inspect({ ...wire(ticket()), sim: undefined });
     check('the board refuses a tune that does not name its physics', Boolean(noSim.error), noSim.error || 'accepted');
-    const outside = board.inspect(wire(ticket({ airGrip: 155 })));
+    const outside = board.inspect(wire(ticket({ airGrip: AIR_GRIP_MAX + AIR_GRIP_STEP })));
     check('the board refuses a slider outside its band, so the clamp here and there agree', Boolean(outside.error), outside.error || 'accepted');
   }
 }

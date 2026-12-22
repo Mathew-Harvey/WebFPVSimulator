@@ -78,7 +78,7 @@ import { scaleOf } from './scale.js';
 import { ELEMENTS, KIND, FRAME_TUBE_OD, LETTER_TUBE_OD, GATE_FLAG_POLE_R, apertureShapeOf, docModeOf, flagLeanSign, flagSideOf, flagSideSigns, frameSidesOf, unbuiltPolesOf, poleBuilt, uprightIntact, gateFlagHeight, isLetterPiece, isPlain, isUnbuilt, trackClassOf, virtualApertureDims } from './elements.js';
 import { PIPE_OD as RACEGOW_PIPE_OD, GATE_OPENING_DEFAULT, envelopeFor } from './racegow.js';
 import {
-  aperturesOf, createElement, elementById, kindOf, apertureCenter, letterLayoutOf, logosOf, logoForDecal, dressOrder, topOf,
+  aperturesOf, createElement, elementById, kindOf, apertureCenter, letterLayoutOf, logosOf, logoForDecal, cropOf, dressOrder, topOf,
 } from './model.js';
 import { sequenceNumbers } from './sequence.js';
 import { aroundPass, arrowLanes, spreadTags, stretchOf, tagsOf } from './passes.js';
@@ -147,6 +147,9 @@ const COL = {
   /* A named gap's window: a deeper amber than the selection's, so a
    * selected gap still reads as selected. */
   gap: 0xffa726,
+  /* A balloon chase's marker: the plane's balloons' pink, which is in no
+   * other piece the builder draws. */
+  balloon: 0xff7aa8,
   /* The whoop room: the hall dimmed, the RaceGOW envelope lit inside it, the
    * arrow through an opening, and the ring at a selected gate's foot. */
   groundDim: 0x0f1a24,
@@ -416,7 +419,7 @@ function gridStep(field) {
 function assetKey(el) {
   return [
     el.id, el.type, el.style ?? '', JSON.stringify(el.dims), el.pitch ?? 0, el.flagSide ?? '',
-    el.unbuilt ? 'unbuilt' : '', el.type === 'horizontalPole' ? el.position.z : '', el.letter ?? '',
+    el.unbuilt ? 'unbuilt' : '', el.type === 'horizontalPole' ? el.position.z : '', el.letter ?? '', el.pvc ? 'pvc' : '',
   ].join('|');
 }
 
@@ -813,23 +816,36 @@ export class View3D {
       return mat;
     };
     const n = Math.max(1, logos.length);
+    /* The reverse of a gate carries no mark, only the racing dress. One set for every gate, painted once
+     * (slot -1 matches no job); a course with no logo has nothing to leave off, so its back is its front. */
+    const back = logos.length ? {
+      header: paint(-1, BANNER_SIZE.header, paintGateHeader, { markless: true }),
+      sleeve: paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { markless: true }),
+      sleeveFlipped: paint(-1, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true, markless: true }),
+    } : null;
     const dress = [];
     for (let i = 0; i < n; i += 1) {
+      const header = paint(i, BANNER_SIZE.header, paintGateHeader, {});
+      const sleeve = paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {});
+      /* The far leg's sleeve, painted mirrored. A second canvas rather
+       * than a negative scale on the mesh, because a negative scale
+       * inverts the winding and a single sided plane turned inside out
+       * disappears. */
+      const sleeveFlipped = paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true });
       dress.push({
-        header: paint(i, BANNER_SIZE.header, paintGateHeader, {}),
-        sleeve: paint(i, BANNER_SIZE.sleeve, paintGateSleeve, {}),
-        /* The far leg's sleeve, painted mirrored. A second canvas rather
-         * than a negative scale on the mesh, because a negative scale
-         * inverts the winding and a single sided plane turned inside out
-         * disappears. */
-        sleeveFlipped: paint(i, BANNER_SIZE.sleeve, paintGateSleeve, { flip: true }),
-        sails: [sailOf(i, 'navy'), sailOf(i, 'red')],
+        header,
+        sleeve,
+        headerBack: back ? back.header : header,
+        sleeveBack: back ? back.sleeve : sleeve,
+        sleeveFlipped,
+        sleeveFlippedBack: back ? back.sleeveFlipped : sleeveFlipped,
+        sails: [sailOf(i, 'yellow'), sailOf(i, 'orange')],
       });
     }
     const runLength = n % 2 === 0 ? n : n * 2;
     const sails = [];
     for (let i = 0; i < runLength; i += 1) {
-      sails.push(sailOf(i % n, i % 2 === 1 ? 'red' : 'navy'));
+      sails.push(sailOf(i % n, i % 2 === 1 ? 'orange' : 'yellow'));
     }
     /*
      * The ground paint's material, one per mark, made only once its image
@@ -1508,8 +1524,9 @@ export class View3D {
       const id = h.object.userData.elementId;
       const el = id && !h.object.userData.ring && !(ignore && ignore.has(id)) ? elementById(doc, id) : null;
       const k = el ? ELEMENTS[el.type]?.kind : null;
-      /* A window, a car, a label and a ring are not things to stand on. */
-      if (el && ![KIND.ZONE, KIND.VEHICLE, KIND.ANNOTATION, KIND.DECAL, KIND.ROAD].includes(k)) {
+      /* A window, a car, a label, a ring and a balloon chase's mast are not
+       * things to stand on. */
+      if (el && el.type !== 'balloonChase' && el.type !== 'cat' && ![KIND.ZONE, KIND.VEHICLE, KIND.ANNOTATION, KIND.DECAL, KIND.ROAD].includes(k)) {
         t = h.distance;
         break;
       }
@@ -1994,11 +2011,20 @@ export class View3D {
     if (!mat || !img) {
       return;
     }
-    const k = Math.min(w / img.naturalWidth, d / img.naturalHeight);
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(img.naturalWidth * k, img.naturalHeight * k),
-      mat,
-    );
+    /* A sticker wears its piece of the sheet (cropOf), not the sheet. */
+    const crop = cropOf(el);
+    const iw = img.naturalWidth * (crop ? crop.w : 1);
+    const ih = img.naturalHeight * (crop ? crop.h : 1);
+    const k = Math.min(w / iw, d / ih);
+    const geo = new THREE.PlaneGeometry(iw * k, ih * k);
+    if (crop) {
+      const u0 = crop.x;
+      const u1 = crop.x + crop.w;
+      const v1 = 1 - crop.y;
+      const v0 = 1 - crop.y - crop.h;
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u1, v1, u0, v0, u1, v0], 2));
+    }
+    const face = new THREE.Mesh(geo, mat);
     face.rotation.z = el.yaw;
     face.position.z = 0.008;
     group.add(face);
@@ -2326,9 +2352,14 @@ export class View3D {
        * the right way round, and two planes back to back is that.
        */
       const facing = new THREE.Vector3(f.normal.x, f.normal.y, f.normal.z);
-      const bannerFace = (w, h, mat, at) => {
+      /* The mark is printed on the face a pilot sees while flying through: the side the entry pane
+       * (green) is on, which is -entry along the normal. A gate flown both ways, or not flown yet, keeps
+       * its mark on both. The other face is the same dress without it. */
+      const entries = new Set(numbers.map((x) => x.seq?.entry).filter((e) => e === 1 || e === -1));
+      const approach = entries.size === 1 ? -[...entries][0] : 0;
+      const bannerFace = (w, h, mat, at, backMat = mat) => {
         for (const sn of [-1, 1]) {
-          const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), approach !== 0 && sn !== approach ? backMat : mat);
           face.quaternion.copy(quat);
           if (sn < 0) {
             face.rotateY(Math.PI);
@@ -2351,13 +2382,13 @@ export class View3D {
          * and on the PRINT rather than on the mesh. */
         const mat = sx < 0 ? kit.sleeveFlipped : kit.sleeve;
         at.set(across.x * off, across.y * off, sleeveBottom + sleeveH / 2);
-        bannerFace(sleeveW, sleeveH, mat, at);
+        bannerFace(sleeveW, sleeveH, mat, at, sx < 0 ? kit.sleeveFlippedBack : kit.sleeveBack);
       }
       const headerW = 2 * (top.clearW / 2 + tube + sleeveW);
       at.set(0, 0, top.sillH + top.clearH + tube * 2 + BANNER_H / 2 + 0.03);
       /* The header hangs on the top rail, and goes with it. */
       if (sides.top) {
-        bannerFace(headerW, BANNER_H, kit.header, at);
+        bannerFace(headerW, BANNER_H, kit.header, at, kit.headerBack);
       }
     }
 
@@ -2400,7 +2431,7 @@ export class View3D {
       /* gateSupportFeet gives the -widthAxis leg first. A leg is the foot of
        * its upright, so it goes when the upright does, as it does in the
        * world. */
-      if (h < 0.02 || unbuilt || (!shaped && !poleBuilt(el, i === 0 ? 'left' : 'right', 0))) {
+      if (h < 0.02 || unbuilt || el.floating === true || (!shaped && !poleBuilt(el, i === 0 ? 'left' : 'right', 0))) {
         continue;
       }
       const leg = new THREE.Mesh(new THREE.BoxGeometry(tube * 1.4, tube * 1.4, h), legMat);
@@ -2770,7 +2801,8 @@ export class View3D {
     if (el.type === 'pole') {
       const r = Math.max(0.004, el.dims.poleRadius ?? 0.02);
       const h = Math.max(0.1, el.dims.height ?? 1.5);
-      const poleMat = new THREE.MeshLambertMaterial({ color: selected ? COL.frameSel : COL.pole });
+      /* A length of frame pipe (isPvcPipe in elements.js) is the frame's colour, not a pole's. */
+      const poleMat = new THREE.MeshLambertMaterial({ color: selected ? COL.frameSel : (el.pvc === true ? COL.frame : COL.pole) });
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), poleMat);
       pipe.rotation.x = Math.PI / 2;
       pipe.position.z = h / 2;
@@ -3224,7 +3256,8 @@ export class View3D {
       this.pathLine = null;
     }
     const path = this.host.path;
-    if (this.content && this.host.pathVisible && path && path.samples.length > 1) {
+    const shown = this.host.pathVisible || (this.builtFreestyle && this.host.doc.sequence.length > 0);
+    if (this.content && shown && path && path.samples.length > 1) {
       this.pathLine = this.buildPath(path);
       this.content.add(this.pathLine);
     }
@@ -3420,6 +3453,12 @@ export class View3D {
     el.id = '__ghost';
     if (def.kind === KIND.ZONE) {
       return this.buildGap(el, false, true);
+    }
+    if (el.type === 'balloonChase') {
+      return this.buildBalloonChase(el, false, true);
+    }
+    if (el.type === 'cat') {
+      return this.buildCatMarker(el, false, true);
     }
     const asset = FS && def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION ? FS.assetOf(el) : null;
     if (!asset) {
@@ -4255,13 +4294,21 @@ export class View3D {
     } else if (roadKind === KIND.VEHICLE) {
       g.add(this.buildCarOutline(ringFor));
     }
+    /* A MAP'S RACE (src/maps/built/gaterace.js): the line round it and a number over each gate in it, the way a
+     * track shows its order, so the way round is seen while it is built. Nothing on a map with no order. */
+    this.pathLine = null;
+    if (doc.sequence.length && this.host.path && this.host.path.samples.length > 1) {
+      this.pathLine = this.buildPath(this.host.path);
+      g.add(this.pathLine);
+      this.buildTagSpecs(doc);
+    }
     this.sweepAssets(used);
     this.content = g;
     (fs ? fs.root : this.root).add(g);
     this.buildTraffic(doc);
     this.faceSig = this.signature();
     this.applyHover();
-    /* A track's numbers are HTML over the canvas and a map has none, so any a track left are taken away. */
+    /* A track's numbers are HTML over the canvas; a map has them only for its race, so any others are taken away. */
     this.syncBubbles();
   }
 
@@ -4553,6 +4600,12 @@ export class View3D {
     if (def.kind === KIND.ZONE) {
       return this.buildGap(el, selected);
     }
+    if (el.type === 'balloonChase') {
+      return this.buildBalloonChase(el, selected);
+    }
+    if (el.type === 'cat') {
+      return this.buildCatMarker(el, selected);
+    }
     if (def.kind === KIND.ROAD || def.kind === KIND.VEHICLE) {
       /* Drawn all together by buildTraffic, the way the simulator draws
        * them, not one element at a time. */
@@ -4827,6 +4880,116 @@ export class View3D {
     if (this.gapLabels) {
       this.gapLabels.push(label);
     }
+    return holder;
+  }
+
+  /*
+   * A balloon chase. Nothing of it stands in the world: the simulator flies
+   * a plane round it (src/game/balloons.js), so this, like a named gap's
+   * window, is the author's view and is never drawn in the sim. A pad on the
+   * ground and a mast to its Height with a balloon on top, which are what a
+   * click picks, and a dashed ring at its Radius, the sky the plane flies
+   * round. In the document's Z up frame, as the holder is.
+   */
+  buildBalloonChase(el, selected, ghost = false) {
+    const radius = Math.max(1, el.dims.radius || 80);
+    const height = Math.max(1, el.dims.height || 14);
+    const holder = new THREE.Group();
+    holder.position.set(el.position.x, el.position.y, el.position.z);
+    const tone = selected ? COL.frameSel : COL.balloon;
+    const mat = new THREE.MeshBasicMaterial({
+      color: tone, transparent: ghost, opacity: ghost ? 0.55 : 1, depthWrite: !ghost,
+    });
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({
+      color: tone, transparent: true, opacity: selected ? 0.4 : 0.22, depthWrite: false,
+    }));
+    pad.position.z = 0.06;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, height, 6).rotateX(Math.PI / 2), mat);
+    mast.position.z = height / 2;
+    const balloon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10), mat);
+    balloon.position.z = height + 1.1;
+    for (const m of [pad, mast, balloon]) {
+      if (!ghost) {
+        this.register(m, el);
+      }
+      holder.add(m);
+    }
+    const N = 120;
+    const ring = [];
+    for (let i = 0; i <= N; i += 1) {
+      const a = (i / N) * Math.PI * 2;
+      ring.push(Math.cos(a) * radius, Math.sin(a) * radius, 0.1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(ring, 3));
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+      color: tone, dashSize: 4, gapSize: 3, transparent: true, opacity: selected ? 0.95 : 0.6, depthWrite: false,
+    }));
+    line.computeLineDistances();
+    holder.add(line);
+    return holder;
+  }
+
+  /*
+   * THE BLACK CAT (src/maps/built/mapcat.js), as the builder shows it: the
+   * simulator's cat is a mesh the game poses, so the room has a little one of
+   * its own sitting where it lives, at its Size, ink black with gold eyes, and
+   * the ground it may wander drawn as a dashed square Roam each way, which is
+   * the only place the game will let it go.
+   */
+  buildCatMarker(el, selected, ghost = false) {
+    const k = Math.max(1, el.dims.size || 2);
+    const roam = Math.max(1, el.dims.roam || 15);
+    const holder = new THREE.Group();
+    holder.position.set(el.position.x, el.position.y, 0);
+    holder.rotation.z = el.yaw || 0;
+    const fur = new THREE.MeshBasicMaterial({
+      color: selected ? COL.frameSel : 0x24242e, transparent: ghost, opacity: ghost ? 0.55 : 1, depthWrite: !ghost,
+    });
+    const eye = new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: ghost, opacity: ghost ? 0.55 : 1 });
+    const parts = [];
+    /* Sitting up, facing +x: a body, a head, two ears, two eyes and a tail curled round. Metres of a real cat,
+     * times its Size. */
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), fur);
+    body.scale.set(1.15, 0.95, 1.35);
+    body.position.set(0, 0, 0.2);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), fur);
+    head.position.set(0.06, 0, 0.47);
+    parts.push(body, head);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4).rotateX(Math.PI / 2), fur);
+      ear.position.set(0.05, side * 0.065, 0.58);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), eye);
+      ball.position.set(0.155, side * 0.042, 0.48);
+      parts.push(ear, ball);
+    }
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 16, Math.PI * 1.2), fur);
+    tail.position.set(-0.05, 0, 0.04);
+    tail.rotation.z = Math.PI * 0.4;
+    parts.push(tail);
+    const cat = new THREE.Group();
+    cat.scale.setScalar(k);
+    for (const m of parts) {
+      if (!ghost) {
+        this.register(m, el);
+      }
+      cat.add(m);
+    }
+    holder.add(cat);
+    const tone = selected ? COL.frameSel : 0x24242e;
+    const square = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
+      square.push(x * roam, y * roam, 0.1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(square, 3));
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+      color: tone, dashSize: 1.5, gapSize: 1, transparent: true, opacity: selected ? 0.95 : 0.5, depthWrite: false,
+    }));
+    line.computeLineDistances();
+    /* The square is the world's, not turned with the cat. */
+    line.rotation.z = -(el.yaw || 0);
+    holder.add(line);
     return holder;
   }
 
@@ -5133,7 +5296,7 @@ export class View3D {
     const label = p ? (p.loading ? 'Loading the physics' : 'Stop') : 'Play';
     const secs = p && p.running ? p.clock / 1000 : 0;
     const clock = p && p.running
-      ? `${Math.floor(secs / 60)}:${(secs % 60).toFixed(1).padStart(4, '0')}`
+      ? `${Math.floor(Math.round(secs * 10) / 600)}:${((Math.round(secs * 10) % 600) / 10).toFixed(1).padStart(4, '0')}`
       : `${cars} car${cars === 1 ? '' : 's'}, where they start`;
     const text = `${label}|${clock}`;
     if (text !== ui.text) {

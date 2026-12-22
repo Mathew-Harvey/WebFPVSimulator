@@ -42,8 +42,15 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { MAPS } from '../maps/registry.js';
-import { CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle } from '../input/input.js';
+import { MAPS, WORLD_ADDED, inSeason, seasonFirst } from '../maps/registry.js';
+import {
+  createFlightClock, flownPost, noteAsked as noteRateAsked, shouldAsk, subjectOf,
+} from '../share/flown.js';
+import { tr, LANGUAGES, SHIPPED, currentLanguage, setLanguage, flightText, scriptFont, translating } from '../i18n/i18n.js';
+import {
+  CAL_STEPS, KEY_THROTTLE_MODES, normaliseKeyThrottle,
+  PAD_DEADZONES, normalisePadDeadzone, PAD_THROTTLES, normalisePadThrottle,
+} from '../input/input.js';
 import {
   STICK_MODES, DEFAULT_STICK_MODE, normaliseStickMode, stickChannels, stickCaption,
 } from '../input/stickmode.js';
@@ -118,10 +125,52 @@ import {
   setPidsExpert,
 } from '../../configs/pids.js';
 import {
-  boardPageUrl, fetchMapList, fetchTrackList, fetchTrackTimes, mapCardUrl, partnersPageUrl, pickFeaturedTracks,
+  boardOrigin, boardPageUrl, fetchMapList, fetchTrackList, fetchTrackTimes, fetchWeek, landingOrigin, mapCardUrl, partnersPageUrl,
+  pickFeaturedTracks,
   pickMaps, pickNewestMaps, tuneCodeFrom, wikiPageUrl,
+  fetchPopular, postFlown,
 } from '../share/board.js';
 import { byRating, myStars, ratingShort, ratingWords } from '../share/rating.js';
+/* Career: the gate's first card counts the lessons and opens on the career
+ * for a pilot who has not started it. Only the storage key and the count are
+ * needed here, so the lessons themselves (src/career/curriculum.js, 1.5k lines
+ * and the maps they build) stay unfetched until the career is opened. */
+const CAREER_PROGRESS_KEY = 'webfpv.career.v2';
+/* The save before the skill tree, which the career converts when it opens. */
+const CAREER_PROGRESS_KEY_V1 = 'webfpv.career.v1';
+/* tests/career-words.test.js holds this to the curriculum's own count. */
+const CAREER_LESSONS = 73;
+/*
+ * THE OSD'S WORDS IN THE PILOT'S LANGUAGE, or null in English.
+ *
+ * setOsd runs on every flight frame and writes a number into a text node
+ * that is already there, which the page's watcher is not told about in the
+ * air (flightText in src/i18n/i18n.js). So the OSD's own few words are
+ * translated once, here, as this file is read (the language is set before
+ * it is: src/boot.js), and the frame loop puts its number into the
+ * translated template. In English this is null and every writer below
+ * takes the branch it always took, with the string it always built.
+ */
+const OSD_WORDS = translating() ? {
+  air: tr('Air'),
+  run: tr('Run'),
+  lap: tr('Lap'),
+  free: tr('Free'),
+  gate: tr('Gate {0} of {1}'),
+  volts: tr('{0} volts'),
+  lastLap: tr('Last lap {0}'),
+  ghost: tr('Ghost'),
+  ghostLap: tr('Ghost lap'),
+  kph: tr('{0} km/h'),
+  metres: tr('{0} m'),
+  go: tr('GO'),
+  launch: tr('LAUNCH'),
+  bounce: tr('{0} bounce'),
+  bounces: tr('{0} bounces'),
+  modes: {
+    Turtle: tr('Turtle'), Launch: tr('Launch'), Angle: tr('Angle'), Acro: tr('Acro'),
+  },
+} : null;
 /* The three tune and rating dialogs are fetched when a pilot opens one, not at
  * boot: they are menu only, and a page that never shares a tune should not
  * pay for the code that does. */
@@ -142,6 +191,9 @@ import {
   MOTOR_KV_MIN,
   MOTOR_KV_STEP,
   MOTOR_KV_STOCK,
+  SUPERSEDED_TUNE,
+  SUPERSEDED_WHOOP_TUNE,
+  TUNE_INPUTS,
   TUNE_MIN_AIR_MS,
   TUNE_VERDICTS,
   airtimeWords,
@@ -150,8 +202,10 @@ import {
   clampMotorKv,
   effectiveTune,
   inputKindFromSource,
+  offBoardTune,
   tuneAskReason,
   tuneCardText,
+  tuneDefaultsFor,
   tuneSliderBlurbs,
   tuneSliderWords,
   tuneValuesLine,
@@ -174,6 +228,8 @@ import {
    * the pilot's own track. See seatLocal. A board track's seat is written
    * by main.js, which owns the fetch. */
   clearShareImport,
+  keepStandIn,
+  readEditKey as heldEditKey, readMapListing as heldMapListing,
 } from '../share/session.js';
 import {
   clipKeyForMap,
@@ -202,33 +258,54 @@ import {
   CAMERA_ANGLE_DEFAULT,
   cameraTiltRad,
   clampCameraAngle,
+  FISHEYE_LEVELS,
+  FISHEYE_DEFAULT,
+  FISHEYE_NAMES,
 } from '../render/lens.js';
 import { ScoreHud } from './scorehud.js';
 import {
   GUIDE_KEY, GUIDE_KINDS, guideKind, guidesGiven, lapKindOfKey,
 } from './firstflight.js';
+import {
+  INVITE_MAX_ASKS, INVITE_SEEN_MS, dueReason, inviteWords, noteAir, noteAnswer, noteAsked, readInvite, writeInvite,
+} from './tuneinvite.js';
 import { ChaseHud, chaseCallText } from './chasehud.js';
+import { BalloonHud } from './balloonhud.js';
+import { GoatHud } from './goathud.js';
+import { FilmHud } from './filmhud.js';
+import { YardHud } from './yardhud.js';
 import {
   closeCallCount, drawMangaPage, drawRunCard, mangaPanels, pageSentence,
 } from './mangapage.js';
-import { paintTitle } from './lettering.js';
+import { paintTitle, setLettering } from './lettering.js';
+import { dartSvg } from './dart.js';
+import {
+  GATE_GAMES, GATE_HEADS, GATE_MINI, GATE_MP_PILOTS, GATE_MP_WAYS, GATE_PILOTS, GATE_ROOMS, GATE_TIMES, GATE_CLUBS, GATE_SIDES, SOLO_PANELS, paintGatePilot,
+  quadBadgeSvg, sceneFor,
+} from './gatepages.js';
 import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
-import { INSTAGRAM_NOTE, PATREON_NOTE, TIP_NOTE, openInstagram, openSupport, openTip, patreonAnchor } from '../share/patreon.js';
+import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
-import { touchWanted } from '../input/touchsticks.js';
+import { touchWanted, TOUCH_SIZES, normaliseTouchSize } from '../input/touchsticks.js';
 import {
   closePadGate, newPadGate, openPadGate, padDtMs, stepPadGate,
 } from '../input/padgate.js';
 import {
-  capital, channelList, platformHelp, radioBlind, stickBrowser, stickPlatform, stickSay,
+  capital, channelList, platformHelp, radioBlind, stickBrowser, stickPlatform, stickSay, unflyableNote,
 } from './stickhelp.js';
 import {
   downloadCli, drawAttitude, FcSession, paintPageStrip, paintTabStrip,
 } from './fc.js';
+import { STEAM_EDITION, steamLine, wishlistAllowed } from '../steam/edition.js';
+import { listMyTimes, myTagsText, myTimesReader, trackTimesKey } from '../share/mytimes.js';
+import {
+  clubPageUrl, createClub, forgetClub, joinClub, manageClub, myClubs, randomPick, readClub, readClubCode,
+  rememberClub, showCode,
+} from '../share/clubs.js';
 import { fcDumpKeyFor, readFcDump, writeFcDump } from '../fc/dump.js';
 /*
  * The pilot's own tracks live in this browser, and the Track room lists
@@ -261,7 +338,7 @@ const SCREEN_ACTIONS = new Set([
   'courses', 'race', 'freestyle', 'pilot', 'quad', 'launch', 'standings', 'rates', 'pids', 'fc',
   'howto', 'tricks', 'credits', 'trackbuilder', 'trackbuilder-new', 'mapbuilder', 'builder', 'remix', 'editown',
   'choosepad', 'calibrate', 'calibrate-check', 'stickhelp', 'stickhelp-calibrate', 'stickhelp-check',
-  'advanced', 'card-launch',
+  'advanced', 'card-launch', 'mytimes', 'clubs',
 ]);
 
 /*
@@ -355,11 +432,39 @@ const FILM_START_MS = 10000;
  */
 const COURSE_PLAN_MS = 50;
 
-const ROOM_PARENTS = new Set(['courses', 'freestyle', 'launch', 'quad', 'pilot']);
+const ROOM_PARENTS = new Set(['courses', 'freestyle', 'launch', 'quad', 'pilot', 'results', 'mytimes']);
+
+/* The standings' two halves, as the Showing row names them. */
+const STANDINGS_SCOPE_LABEL = { board: 'Everyone', me: 'Just me' };
+
+/*
+ * A day as a pilot says it: Today, Yesterday, or the date. `utc` is an ISO
+ * string; the words are the pilot's own calendar.
+ */
+function dayWords(utc) {
+  const t = Date.parse(utc);
+  if (!Number.isFinite(t)) {
+    return 'a while ago';
+  }
+  const d = new Date(t);
+  const now = new Date();
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  if (days <= 0) {
+    return 'today';
+  }
+  if (days === 1) {
+    return 'yesterday';
+  }
+  if (days < 7) {
+    return `${days} days ago`;
+  }
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
 
 /* The rooms whose list is their content, sized to the window by
  * fitMenuHeight. */
-const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused']);
+const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'launch', 'stickhelp', 'standings', 'paused', 'mytimes', 'clubs', 'club']);
 
 /*
  * ONE NAME PER ROOM, and it is the name of what the room holds
@@ -369,6 +474,19 @@ const FIT_SCREENS = new Set(['pilot', 'advanced', 'quad', 'rates', 'pids', 'laun
  * out to the people behind this is About. The ids stay as they were, because
  * checks, CSS and saved cursors name rooms by id and a pilot never sees one.
  */
+/* The lettering is told the pilot's language once, here, because this
+ * module is read after boot.js has loaded it and before anything is
+ * lettered. In English and in the browser edition it is told nothing and
+ * letters as it always has (src/ui/lettering.js). */
+if (translating()) {
+  setLettering({ font: scriptFont(), say: tr });
+  /* The one caption the page prints from its stylesheet (the results
+   * plan's "The track", index.html): a watcher reads nodes, not CSS. */
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.setProperty('--say-the-track', JSON.stringify(tr('The track')));
+  }
+}
+
 const SCREEN_TITLES = {
   title: 'WebFPV',
   courses: 'Tracks',
@@ -428,6 +546,194 @@ const CRUMBS = {
 function seatedFreestyleMap(s) {
   const m = MAPS.find((x) => x.id === (s && s.map));
   return m && m.mode === 'freestyle' ? m : null;
+}
+
+/*
+ * The aircraft a map RECOMMENDS, or null when it is the five inch's (`craft`
+ * in src/maps/registry.js: the whoop's houses and the shop). It was the one
+ * aircraft the map could be flown on, and keepOffForcedMaps put a five inch
+ * that arrived in a house back in the town (bug-3261ce67), because the house
+ * was a whoop's room built 3.5 times life size and a five inch in it was a
+ * five inch shrunk to a whoop's size with a five inch's hands. The quad
+ * picker (the owner, 2026-10-28) seats either aircraft anywhere at its own
+ * size: the world scale is set per flight from the map's built scale
+ * (`mapScale`), so a five inch in a house is a real five inch in a real
+ * house, which is tight, and a whoop in the town is a real whoop in a town.
+ */
+function craftForMap(id) {
+  const m = MAPS.find((x) => x.id === id);
+  return (m && m.craft) || null;
+}
+
+/*
+ * THE QUAD PICKER'S REMEMBERED ANSWERS, one per map, as "map:craft" pairs in
+ * one string, because loadSettings keeps a stored key only when its typeof
+ * matches the default's. Read through quadPicks, which drops anything that
+ * is not a known map and a known aircraft, so a hand edited blob cannot seat
+ * a machine nobody ships.
+ */
+function quadPicks(s) {
+  const out = {};
+  for (const pair of String((s && s.quadPicks) || '').split(',')) {
+    const [map, craft] = pair.split(':');
+    if (map && AIRFRAME_IDS.includes(craft)) {
+      out[map] = craft;
+    }
+  }
+  return out;
+}
+
+function rememberQuadPick(s, map, craft) {
+  const picks = quadPicks(s);
+  picks[map] = craft;
+  s.quadPicks = Object.entries(picks).map(([m, c]) => `${m}:${c}`).join(',');
+}
+
+/*
+ * "ALWAYS FLY THE WHOOP HERE": the maps the pilot ticked that box on, the
+ * same "map:craft" pairs as quadPicks and read through it, so the same
+ * hand edited blob is refused the same way. A map in here is never asked
+ * about again; its quad is seated and the pilot flies. The Quad screen's
+ * Quad picker row (quadAskRow) is the way back.
+ */
+function quadAlways(s) {
+  return quadPicks({ quadPicks: s && s.quadAlways });
+}
+
+function rememberQuadAlways(s, map, craft) {
+  const always = quadAlways(s);
+  if (craft) {
+    always[map] = craft;
+  } else {
+    delete always[map];
+  }
+  s.quadAlways = Object.entries(always).map(([m, c]) => `${m}:${c}`).join(',');
+}
+
+/*
+ * THE PICKER'S KEY FOR A MAP: the registry's id for a world, and the
+ * board's id for a published map, which all fly in the one built world and
+ * are not one map. A board id is letters, digits, _ and -, so it cannot
+ * break the pairs' : and , apart; anything else is the built world's.
+ */
+function quadKeyFor(mapId, boardId) {
+  if (mapId === 'built' && boardId && /^[A-Za-z0-9_-]{1,64}$/.test(boardId)) {
+    return `board.${boardId}`;
+  }
+  return mapId || 'built';
+}
+
+/*
+ * WHAT THE PICKER SAYS ABOUT EACH QUAD ON A MAP: the stamp, the speech
+ * balloon, the Will it fit? drawing and the two chips under the picture,
+ * from the owner's mockup of 2026-10-28. The recommended one is what the
+ * map was built for. The other is honest about what it is: a five inch in
+ * a house built for a whoop is a real five inch in a real house, tight, and
+ * a whoop in a town built for a five inch is a real whoop in a real town,
+ * tiny. Never "a giant house": the owner objected to it, because at its
+ * own scale the five inch sees the house life size. No sizes and no
+ * numbers: a pilot needs to know what it will feel like, not how it is
+ * done. The fit drawings are true proportions, which says the same thing
+ * without a number in it.
+ */
+const QUAD_PICK_CRAFT = [
+  { id: 'whoop65', name: ['Whoop'], art: 'assets/quads/whoop.webp', word: 'whoop' },
+  { id: '5inch', name: ['Five', 'inch'], art: 'assets/quads/5inch.webp', word: 'five inch' },
+];
+
+/* A craft's name in two inks, "Five" and "inch". Another language (the
+ * Steam edition) has the name as one phrase and not as those two words, so
+ * there it is said whole and takes the first ink. */
+function craftWords(c) {
+  return translating() ? [tr(c.name.join(' '))] : c.name;
+}
+
+function quadPickCopy(craftId, rec, mapScale, mapId) {
+  const town = mapId === 'city';
+  const fit = mapScale > 1 ? 'door' : (town ? 'car' : null);
+  const fitLabel = fit === 'car' ? 'Your size' : 'Will it fit?';
+  if (craftId === rec) {
+    if (craftId === 'whoop65') {
+      return {
+        stamp: 'Recommended', rec: true, fit, fitLabel,
+        says: 'Built for this map. Every gap is yours.',
+        chips: [['calm', 'Floaty and forgiving'], ['room', 'Bumps off walls']],
+      };
+    }
+    return {
+      stamp: 'Recommended', rec: true, fit, fitLabel,
+      says: town ? 'Rooftops, alleys and the old factory. Open it up.' : 'Built for this map. Open it up.',
+      chips: [['outdoor', 'Room to open up'], ['fast', 'Fast']],
+    };
+  }
+  if (craftId === '5inch') {
+    const place = { house: 'house', heads: 'house', warehouse: 'shop', office: 'office' }[mapId];
+    return {
+      stamp: 'Tight!', rec: false, fit, fitLabel,
+      says: place ? `A real five inch in a real ${place}. Loud, fast and tight.` : 'A real five inch in here. Loud, fast and tight.',
+      chips: [['fast', 'Fast'], ['tight', 'Some gaps too small']],
+    };
+  }
+  return {
+    stamp: 'Tiny!', rec: false, fit, fitLabel,
+    says: town ? 'A real whoop in a real town. Fly under the cars.' : 'A real whoop out here. Everything is big.',
+    chips: [['huge', 'Everything is big'], ['calm', 'Floaty']],
+  };
+}
+
+/*
+ * WILL IT FIT, drawn to true proportions: a doorway 0.82 by 2.04 m, a
+ * hatchback 1.8 long and 1.5 tall, the five inch 0.35 across its props and
+ * the whoop 0.083. The mockup's drawing, as an SVG string, because it is
+ * static ink and a string is the least code that draws it.
+ */
+function quadFitSvg(kind, craftId) {
+  const span = craftId === 'whoop65' ? 0.083 : 0.35;
+  const o = kind === 'car' ? { w: 1.8, h: 1.5 } : { w: 0.82, h: 2.04 };
+  const k = 90 / Math.max(o.w, o.h);
+  const W = 140;
+  const H = 100;
+  const ox = (W - o.w * k) / 2;
+  const oy = H - 6 - o.h * k;
+  const f = (v) => Math.round(v * 10) / 10;
+  let ref;
+  if (kind === 'car') {
+    ref = `<path d="M${f(ox)} ${H - 18} h${f(o.w * k)} v-${f(o.h * k * 0.45)} l-${f(o.w * k * 0.22)} -${f(o.h * k * 0.4)} h-${f(o.w * k * 0.5)} l-${f(o.w * k * 0.18)} ${f(o.h * k * 0.4)} z" fill="#fff" stroke="#0b1116" stroke-width="3"/>`
+      + `<circle cx="${f(ox + o.w * k * 0.22)}" cy="${H - 14}" r="9" fill="#0b1116"/><circle cx="${f(ox + o.w * k * 0.78)}" cy="${H - 14}" r="9" fill="#0b1116"/>`;
+  } else {
+    ref = `<rect x="${f(ox)}" y="${f(oy)}" width="${f(o.w * k)}" height="${f(o.h * k)}" fill="#fff" stroke="#0b1116" stroke-width="3"/>`;
+  }
+  const sp = span * k;
+  const cx = W / 2;
+  const cy = kind === 'car' ? 22 : oy + o.h * k * 0.42;
+  const quad = craftId === 'whoop65'
+    ? `<circle cx="${cx}" cy="${f(cy)}" r="${f(Math.max(sp / 2, 2.2))}" fill="#e8a8b8" stroke="#0b1116" stroke-width="1.5"/>`
+    : `<g stroke="#0b1116" stroke-width="2"><line x1="${f(cx - sp / 2.6)}" y1="${f(cy)}" x2="${f(cx + sp / 2.6)}" y2="${f(cy)}" stroke-width="3"/>`
+      + `<ellipse cx="${f(cx - sp / 2.6)}" cy="${f(cy)}" rx="${f(sp / 4.2)}" ry="${f(sp / 14)}" fill="#e8a8b8"/>`
+      + `<ellipse cx="${f(cx + sp / 2.6)}" cy="${f(cy)}" rx="${f(sp / 4.2)}" ry="${f(sp / 14)}" fill="#e8a8b8"/></g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${ref}${quad}<line x1="4" y1="${H - 5}" x2="${W - 4}" y2="${H - 5}" stroke="#0b1116" stroke-width="2"/></svg>`;
+}
+
+/* The chips' little drawings, the mockup's, in the page's own ink. */
+const QUAD_CHIP_ICON = {
+  fast: '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 18 L13 4 L11 12 L23 8 L12 22 L14 14 Z" fill="#ffd45c" stroke="#0b1116" stroke-width="2" stroke-linejoin="round"/></svg>',
+  calm: '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 15 q5 -7 10 0 t10 0" fill="none" stroke="#0b1116" stroke-width="3" stroke-linecap="round"/></svg>',
+  tight: '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 3 v20 M23 3 v20" stroke="#0b1116" stroke-width="3"/><path d="M8 13 h10 M8 13 l3 -3 M8 13 l3 3 M18 13 l-3 -3 M18 13 l-3 3" stroke="#c8423a" stroke-width="2.4" fill="none"/></svg>',
+  room: '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 23 V10 L13 3 L23 10 V23 Z" fill="#fff" stroke="#0b1116" stroke-width="2.5" stroke-linejoin="round"/><rect x="10" y="14" width="6" height="9" fill="#e8a8b8" stroke="#0b1116" stroke-width="2"/></svg>',
+  huge: '<svg viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="6" width="7" height="17" fill="#fff" stroke="#0b1116" stroke-width="2"/><rect x="11" y="2" width="8" height="21" fill="#fff" stroke="#0b1116" stroke-width="2"/><circle cx="22" cy="20" r="2" fill="#e8a8b8" stroke="#0b1116" stroke-width="1.5"/></svg>',
+  outdoor: '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="18" cy="8" r="4.5" fill="#ffd45c" stroke="#0b1116" stroke-width="2"/><path d="M2 22 l7 -9 l5 6 l4 -4 l6 7 Z" fill="#fff" stroke="#0b1116" stroke-width="2" stroke-linejoin="round"/></svg>',
+};
+
+/* The quad's tune and camera as the pilot left them, for the panel's
+ * corner: the seated aircraft's from the settings, the other's from the
+ * hangar seatAirframe keeps it in, or its stock ones if it has never been
+ * flown. */
+function quadTuneLine(s, craftId, word) {
+  const af = airframeById(craftId);
+  const kept = craftId === s.airframe ? s : (hangarOf(s)[craftId] || {});
+  const tune = tuneChoices(craftId).includes(kept.tune) ? kept.tune : af.defaultTune;
+  const angle = clampCameraAngle(typeof kept.cameraAngle === 'number' ? kept.cameraAngle : af.cameraAngle);
+  return { tune: tuneById(tune).name, text: `Your ${word} tune`, camera: `Camera ${angle}\u00b0` };
 }
 
 /*
@@ -550,8 +856,14 @@ export const PACK_VOLTAGES = [4.2, 3.8, 3.5];
 export const LAP_COUNTS = [1, 3, 5, PRACTICE_LAPS];
 
 /* A lap count as the launch card writes it. */
-function lapsLabel(n) {
-  return n === PRACTICE_LAPS ? 'Practice' : `${n}`;
+function lapsLabel(n, racegow = false) {
+  return n === PRACTICE_LAPS ? (racegow ? 'Non stop' : 'Practice') : `${n}`;
+}
+
+/* Which setting the launch card's Laps row is: a RaceGOW room keeps its own,
+ * non stop by default. See lapsForRun in src/main.js. */
+function lapsKey(racegow) {
+  return racegow ? 'racegowLaps' : 'laps';
 }
 
 /* Render scale, percent of the preset's resolution, and the frame cap in
@@ -574,6 +886,17 @@ export const FLIGHT_STYLES = ['expert', 'arcade'];
  */
 export const PACING_MODES = ['auto', 'timer', 'display'];
 
+/*
+ * THE RECOMMENDED ARENAS (R2M-8, the owner's call of 2026-11-06). The arena
+ * picker used to open on whatever was flown last, which for a first time
+ * pilot is whatever boot seated, often a race field. Two maps wear a
+ * Recommended stamp on it, and each game opens on its own until the pilot
+ * has fought somewhere (settings.fightArena). The reasons, and the frame
+ * cost each was picked on, are in PROGRESS.md for 2026-11-07.
+ */
+export const ARENA_PICKS = { dogfight: 'dome', ribbon: 'airfield' };
+const ARENA_IDS = [...new Set(Object.values(ARENA_PICKS))];
+
 export function pacingTimerOn(s) {
   if (s.pacing === 'timer') {
     return true;
@@ -591,6 +914,8 @@ export function pacingTimerOn(s) {
  * Each is one class on .osd-cross in index.html; see syncCrosshair.
  */
 export const CROSSHAIRS = ['off', 'wings', 'cross', 'dot'];
+/* What the FPV lens shows of the quad itself: see inView in DEFAULTS. */
+export const IN_VIEW = ['both', 'props', 'shadow', 'off'];
 const CROSSHAIR_LABEL = { off: 'Off', wings: 'Wings', cross: 'Cross', dot: 'Dot' };
 
 /*
@@ -629,13 +954,13 @@ const CROSSHAIR_LABEL = { off: 'Off', wings: 'Wings', cross: 'Cross', dot: 'Dot'
  * The pilot flew that and called it right; if a later report says it turns
  * too hard, the answer is mass, not this band.
  *
- * THE WHOOP HAS ITS OWN BASE NOW, 2.025, which is the five inch's 125. A
- * pilot flying the same track back to back in Vdrone and here had to take
- * the whoop to 120 to 130, and the owner made 125 its normal. So "Weight
- * 100" is still the machine we ship, it is just a heavier machine on the
- * whoop, and the slider's top is per airframe: the module refuses a gravity
- * above 2.5, so the whoop stops at 120, 2.43. WEIGHT_MAX is the widest any
- * airframe offers and configs/airframes.js weightMax is each one's own.
+ * THE WHOOP HAD ITS OWN BASE FOR A WHILE, 2.025, the five inch's 125, and
+ * its slider stopped at 120 because the module refuses a gravity above 2.5.
+ * Since 2026-10-23 it flies the five inch's plant at the five inch's 1.62,
+ * and its slider goes to 140 (configs/airframes.js), so a whoop and a five inch
+ * report at one weight quote the same multiple of g. The slider's
+ * top is still per airframe: WEIGHT_MAX is the widest any airframe offers
+ * and configs/airframes.js weightMax is each one's own.
  *
  * THE BOARD HOLDS THIS BAND TOO. A time and a freestyle run carry the weight
  * they were flown at, and the board refuses one off 60 to 140 in steps of 5
@@ -672,10 +997,18 @@ export function clampWeight(v, airframeId) {
  * 4.2 V: ten metres of fall with the throttle cut, the balloon after a
  * 400 ms punch at 60 percent stick, and hover off the same bisection as
  * configs/rates.js. The five inch row is the sentence as it always read.
+ * Since 2026-11-06 the hint says the fall and the balloon in words, because
+ * metres and seconds are not player text (round 1 FUN-13); their figures
+ * stay here as the measurement the words were written from, and only the
+ * hover percentages are quoted.
  */
 const WEIGHT_FEEL = {
   '5inch': { fall: ['1.20', '1.01'], balloon: ['1.6', '0.7'], hover: ['35.0', '42.7'] },
-  whoop65: { fall: ['1.07', '0.98'], balloon: ['0.9', '0.5'], hover: ['39.9', '44.6'] },
+  /* The five inch's row since 2026-10-23, because the whoop flies its plant
+   * and weight (configs/airframes.js), in the whoop's own metres: a room is
+   * built MICRO_SCALE, 3.43, times life size, so the five inch's ten metres
+   * of fall is 2.9 of the room's and its balloons are a 3.43rd. */
+  whoop65: { drop: '2.9', fall: ['1.20', '1.01'], balloon: ['0.5', '0.2'], hover: ['35.0', '42.7'] },
 };
 
 /*
@@ -685,8 +1018,75 @@ const WEIGHT_FEEL = {
  * Clamped to the airframe's own top, so a weight stored on a five inch at
  * 140 can never ask the module for a whoop gravity it refuses.
  */
-export function gravityScaleFor(weight, airframeId) {
-  const base = airframeById(airframeId).gravityBase;
+/*
+ * REALISTIC PHYSICS, PER QUAD (the owner, 2026-11-14, after flying it: "for
+ * 5 inch, default the realistic phyiscs to on, leave it defualted to off for
+ * whoop"). Two stored answers, one per quad, so the five inch's default can
+ * be On while the whoop's stays Off, and a pilot's choice on one never
+ * moves the other. The five inch is read as `!== false` and the whoop as
+ * `=== true`, so a blob from before either existed lands on the defaults.
+ *
+ * THE FORCE. `?physics=classic` or `?physics=real` in the address flies
+ * that model whatever the rows say, for the session, on ?loop's rule: an A
+ * against B stays one address away. The headless checks use the same force
+ * through window.__physicsForce (tests/lib/page.js), because every one of
+ * them that flies was written against the classic model's numbers, and the
+ * settings blob is not a door they can share: an empty blob is how the
+ * shell knows a first visit. A forced session is never shown the explainer.
+ */
+function readPhysicsForce() {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  let v = null;
+  try {
+    v = new URLSearchParams(window.location.search).get('physics');
+  } catch (e) {
+    v = null;
+  }
+  v = v || window.__physicsForce || null;
+  return v === 'classic' ? false : (v === 'real' ? true : null);
+}
+const PHYSICS_FORCE = readPhysicsForce();
+export function physicsForced() {
+  return PHYSICS_FORCE !== null;
+}
+/* What a quad flies when its pilot has said nothing. */
+export function realPhysicsDefault(airframeId) {
+  return airframeById(airframeId).trackClass !== 'micro';
+}
+function realPhysicsKey(airframeId) {
+  return airframeById(airframeId).trackClass === 'micro' ? 'realPhysicsWhoop' : 'realPhysicsFive';
+}
+/* What these settings ask this quad to fly. */
+export function realPhysicsFor(s, airframeId) {
+  if (PHYSICS_FORCE !== null) {
+    return PHYSICS_FORCE;
+  }
+  return realPhysicsDefault(airframeId) ? s[realPhysicsKey(airframeId)] !== false : s[realPhysicsKey(airframeId)] === true;
+}
+export function setRealPhysics(s, airframeId, on) {
+  s[realPhysicsKey(airframeId)] = Boolean(on);
+}
+/*
+ * The feel note's sentence on where the Weight slider was, from a report's
+ * context (bugSnapshot): the slider, the multiple of g it became, and which
+ * model was flown. The model is named because the multiple alone says it
+ * only to a reader who knows each airframe's base, and until the context
+ * learned the switch it was the classic one on every report: bug-01f0ca83
+ * said 1.46 for a five inch flown at 0.90.
+ */
+export function feelWeightLine(context = {}) {
+  const g = Number(context.gravityScale);
+  const model = context.physics === 'realistic' ? ', with Realistic physics on'
+    : (context.physics === 'classic' ? ', with Realistic physics off' : '');
+  return `Weight slider at ${context.weight} percent, which is ${g.toFixed(2)} times g on this airframe${model}.`;
+}
+export function gravityScaleFor(weight, airframeId, real = false) {
+  /* REALISTIC PHYSICS flies the true weight: the base is 1, one real g, and
+   * the airframe's heavier world is left to the switch being off. The
+   * slider still scales it, from the same stops. See realPhysicsFor. */
+  const base = real ? 1 : airframeById(airframeId).gravityBase;
   return Math.round(base * (clampWeight(weight, airframeId) / 100) * 1000) / 1000;
 }
 /*
@@ -702,11 +1102,12 @@ export function gravityScaleFor(weight, airframeId) {
  * still being built, and the clock.
  *
  *   'off'     Lines only: the geometry, and no trick names, no run clock
- *             and no board; the clock slot carries the airtime. THE
- *             DEFAULT. The value is still called 'off', because it is
- *             stored in every returning pilot's settings.
+ *             and no board; the clock slot carries the airtime. The
+ *             default until 2026-12-06. The value is still called 'off',
+ *             because it is stored in returning pilots' settings.
  *   'free'    Tricks too, named and scored as they land, in the same
  *             combos, with no clock and no board. The run never ends.
+ *             THE DEFAULT since 2026-12-06.
  *   'scored'  Tricks too, two minutes from the first thing scored, the
  *             tricks' own total to the board and the whole count kept as
  *             this browser's best on the map (src/game/counterbest.js).
@@ -717,7 +1118,7 @@ export function gravityScaleFor(weight, airframeId) {
  * removes is a trick name on the screen that the pilot has not asked to be
  * judged by.
  *
- * See DEFAULTS.freestyleScoring for why off is the default.
+ * See DEFAULTS.freestyleScoring for why Free flight is the default.
  */
 export const FREESTYLE_SCORING = ['off', 'free', 'scored'];
 const FREESTYLE_SCORING_LABEL = { off: 'Lines only', free: 'Free flight', scored: 'Scored run' };
@@ -728,11 +1129,16 @@ const FREESTYLE_SCORING_LABEL = { off: 'Lines only', free: 'Free flight', scored
  * anything. It is about the tricks and only the tricks: the lines are
  * geometry and are counted in every position. The argument for it is at
  * DEFAULTS.freestyleScoring.
+ *
+ * Since trick names are on by default (2026-12-06) it no longer tells a
+ * pilot to distrust them, which would be a strange thing for the default
+ * to say about itself. It says they are still being tuned, which is true,
+ * and where a miss goes, because a reported miss is a flight the recogniser
+ * can be checked against and a quiet one is not. "Report bug" is the chip's
+ * own first words, on the flight, pause and results screens, and F8.
  */
-const SCORING_WARNING = 'Trick names are an unfinished feature and still being built.'
-  + ' The recogniser misses tricks it should name and puts the wrong name on some of'
-  + ' the ones it catches, so read them as a work in progress rather than as a verdict'
-  + ' on your flying.';
+const SCORING_WARNING = 'Trick names are still being tuned. If one you flew is missed or gets the'
+  + ' wrong name, Report bug tells us which.';
 
 /* `where` is the world seated: the town, Your map, or this map when it came
  * from the board. */
@@ -785,8 +1191,32 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
  * under the bar, where it is the longest.
  */
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
-  const built = mapId === 'built';
-  const where = built ? (fromBoard ? 'this map' : 'Your map') : 'the town';
+  const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
+    || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
+    || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
+    || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
+    || mapId === 'airfield' || mapId === 'touge'
+    || mapId === 'dock'
+    || mapId === 'hotaru' || mapId === 'dunes' || mapId === 'fest' || mapId === 'arctic'
+    || mapId === 'haikyo'
+    || mapId === 'ekimae'
+    || mapId === 'hayate' || mapId === 'park' || mapId === 'concert' || mapId === 'yume' || mapId === 'school'
+    || mapId === 'northpole';
+  const where = mapId === 'house' ? "Nick's house"
+    : mapId === 'heads' ? "Heads' house"
+      : mapId === 'bardwell' ? "Joshua's house"
+        : mapId === 'warehouse' ? "Thomas's shop"
+          : mapId === 'office' ? 'Hoshino Shoji'
+          : mapId === 'goats' ? "Heads' street"
+          : mapId === 'sunny' ? 'Sunnyfield'
+          : mapId === 'park' ? 'Hinode Park'
+          : mapId === 'yume' ? 'Yumeboshi Land'
+          : mapId === 'arctic' ? 'Hyoura Island'
+          : mapId === 'northpole' ? 'the North Pole Workshop'
+          : mapId === 'dock' ? 'Kamome Wharf'
+          : mapId === 'factory' ? 'Hamakaze Works'
+          : mapId === 'shiokaze' ? 'Shiokaze Point'
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -808,6 +1238,121 @@ const BUILT_OFF_BOARD = 'A map you built is a different place for every pilot wh
  * a published map yet, and main.js refuses the post for every built world. */
 const BOARD_MAP_OFF_BOARD = 'The board keeps no runs for a published map yet, so a run flown on one'
   + ' stays here. Fly the town for a run that can go up.';
+
+/*
+ * A run flown on the other quad from the one the map was built for, which
+ * the quad picker allows (the owner, 2026-10-28). The board prints no
+ * aircraft beside a run, so it would sit among the others looking like one
+ * of them: the tuned row's reason. main.js refuses the post as well.
+ */
+function otherQuadOffBoard(flownOn) {
+  const flown = flownOn === 'whoop65' ? 'whoop' : 'five inch';
+  const home = flownOn === 'whoop65' ? 'five inch' : 'whoop';
+  return `Flown on the ${flown}, and this board is for the ${home} the map was built for, so the run stays here.`
+    + ` Fly the ${home} for a run that can go up.`;
+}
+
+/* Nick Burns' house is the same place for everybody, like the town, but the
+ * board keeps no table for it, and main.js refuses the post the same way. */
+const HOUSE_OFF_BOARD = "The board keeps no runs for Nick Burns' house, so a run flown there stays here."
+  + ' Fly the town for a run that can go up.';
+
+/* Heads' house, the same way. */
+const HEADS_OFF_BOARD = "The board keeps no runs for Heads' house, so a run flown there stays here."
+  + ' Fly the town for a run that can go up.';
+
+/* Joshua Bardwell's house, the same way. */
+const BARDWELL_OFF_BOARD = "The board keeps no runs for Joshua Bardwell's house, so a run flown there stays here."
+  + ' Fly the town for a run that can go up.';
+
+/* Thomas More's Shop, the same way. */
+const WAREHOUSE_OFF_BOARD = "The board keeps no runs for Thomas More's Shop, so a run flown there stays here."
+  + ' Fly the town for a run that can go up.';
+
+/* Hoshino Shoji, the same way. */
+const OFFICE_OFF_BOARD = 'The board keeps no runs for Hoshino Shoji, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* The goat map, the same way. */
+const GOATS_OFF_BOARD = 'The board keeps no runs for 90%er goat herding, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* Kazesuna Dunes, the same way. */
+const DUNES_OFF_BOARD = 'The board keeps no runs for Kazesuna Dunes, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* Sunnyfield, the same way. */
+const SUNNY_OFF_BOARD = 'The board keeps no runs for Sunnyfield, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* Hinode Park, the same way. */
+const PARK_OFF_BOARD = 'The board keeps no runs for Hinode Park, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Yumeboshi Land, the same way. */
+const YUME_OFF_BOARD = 'The board keeps no runs for Yumeboshi Land, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Hamakaze Works, the same way. */
+const FACTORY_OFF_BOARD = 'The board keeps no runs for Hamakaze Works, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Shiokaze Point, the same way. */
+const SHIOKAZE_OFF_BOARD = 'The board keeps no runs for Shiokaze Point, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* Hyoura Island, the same way. */
+const ARCTIC_OFF_BOARD = 'The board keeps no runs for Hyoura Island, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+/* Drift Matsuri, the same way. */
+/* Quad Ball, the same way. */
+const BALL_OFF_BOARD = 'The board keeps no runs for Quad Ball, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+const SCHOOL_OFF_BOARD = 'The board keeps no runs for Midori Gakuen, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+
+const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown there stays here.';
+
+/* Kamome Wharf, the same way. */
+const DOCK_OFF_BOARD = 'The board keeps no runs for Kamome Wharf, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Raicho Ridge, the same way. */
+const ALPS_OFF_BOARD = 'The board keeps no runs for Raicho Ridge, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const TOWERS_OFF_BOARD = 'The board keeps no runs for Kumoi Towers, so a run flown there stays here.';
+/* Bakuon Dome, the same way. */
+const DOME_OFF_BOARD = 'The board keeps no runs for Bakuon Dome, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const CEDAR_OFF_BOARD = 'The board keeps no runs for Kodama Onsen, so a run flown there stays here.';
+/* Momiji Pass, the same way. */
+const TOUGE_OFF_BOARD = 'The board keeps no runs for Momiji Pass, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const KAZA_OFF_BOARD = 'The board keeps no runs for Kazahana Plain, so a run flown there stays here.';
+/* Kirigaoka Sanatorium, the same way. */
+const SANA_OFF_BOARD = 'The board keeps no runs for Kirigaoka Sanatorium, so a run flown there stays here.'
+/* Hotaru Valley, the same way. */
+const HOTARU_OFF_BOARD = 'The board keeps no runs for Hotaru Valley, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const RALLY_OFF_BOARD = 'The board keeps no runs for Tanada RX, so a run flown there stays here.';
+const FMX_OFF_BOARD = 'The board keeps no runs for Shiroyama FMX, so a run flown there stays here.';
+const AIRFIELD_OFF_BOARD = 'The board keeps no runs for Kazami Airfield, so a run flown there stays here.';
+/* Hayate Circuit, the same way. */
+const HAYATE_OFF_BOARD = 'The board keeps no runs for Hayate Circuit, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const FEST_OFF_BOARD = 'The board keeps no runs for Tonbo Fest, so a run flown there stays here.'
+/* Hanabi Sound, the same way. */
+const CONCERT_OFF_BOARD = 'The board keeps no runs for Hanabi Sound, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* The North Pole Workshop, the same way. */
+const NORTHPOLE_OFF_BOARD = 'The board keeps no runs for the North Pole Workshop, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Tsukimi Danchi, the same way. */
+const HAIKYO_OFF_BOARD = 'The board keeps no runs for Tsukimi Danchi, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+const DRIFT_OFF_BOARD = 'The board keeps no runs for Drift Matsuri, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
+/* Ekimae Drift, the same way. */
+const EKIMAE_OFF_BOARD = 'The board keeps no runs for Ekimae Drift, so a run flown there stays here.'
+  + ' Fly the town for a run that can go up.';
 
 /*
  * What the results say about this browser's best counter on the map. The
@@ -839,7 +1384,25 @@ const MAP_ORDERS = [['newest', 'Newest'], ['rated', 'Top rated']];
 const MAP_ORDER_IDS = MAP_ORDERS.map(([id]) => id);
 const COURSE_ORDER_IDS = COURSE_ORDERS.map(([id]) => id);
 
-const KEEP_NOTE = 'Tracks you build stay in this browser. Clearing it, or another device, starts you from nothing. Publish a track to put it on the public board.';
+const KEEP_NOTE = `Tracks you build stay in this browser. Clearing it, or another device, starts you from nothing. Publish a track to put it on the public board.${steamLine('On Steam, your builds save to Steam Cloud.')}`;
+
+/* Build a track, as a row under the map picker, where it was a card at the
+ * end of the pilot's own half of the strip the picker replaced. */
+const PICKER_BUILD_ROW = {
+  label: 'Build a track',
+  action: 'trackbuilder-new',
+  note: `Opens the builder on an empty field. Whatever was on its canvas is kept in its Load list. ${KEEP_NOTE}`,
+};
+
+/* The keys the map picker's zones answer, as picker.js names them. */
+const PICKER_KEYS = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  Enter: 'enter', Space: 'enter',
+};
+
+/* The picker's shelf for each of the three ways in, and back. */
+const SHELF_WAYS = { five: 'race-5inch', whoop: 'race-whoop65', maps: 'freestyle-5inch' };
 
 /* How many kinds of trick a freestyle result lists before "N more". */
 const RESULT_TRICK_ROWS = 3;
@@ -917,11 +1480,12 @@ function byLine(t) {
   return t && t.author ? `by ${t.author}` : '';
 }
 
-/* What a board map's card says about it, as the board's own card does: its
- * size in pieces, and its named gaps when it has any, which are the lines
- * its builder wants flown. */
+/* What a board map's card says about it: its named gaps when it has any,
+ * which are the lines its builder wants flown. Not its size in pieces any
+ * more (round 1 FUN-13): a count of building blocks is the builder's
+ * bookkeeping, and says nothing a pilot choosing a map can use. */
 function mapFacts(m) {
-  const facts = [`${m.pieces} piece${m.pieces === 1 ? '' : 's'}`];
+  const facts = [];
   if (m.gaps > 0) {
     facts.push(`${m.gaps} named gap${m.gaps === 1 ? '' : 's'}`);
   }
@@ -950,6 +1514,10 @@ const DEFAULTS = {
    * of seating one on their behalf.
    */
   freestyleMap: '',
+  /* The quad picker's answer per map, "map:craft" pairs: see quadPicks. */
+  quadPicks: '',
+  /* The maps it is never asked on again, the same pairs: see quadAlways. */
+  quadAlways: '',
   /* Which Betaflight diff the module is initialised from. A string for the
    * same reason map is: loadSettings only accepts a stored key whose typeof
    * matches the default, and an unknown id falls back to the first tune in
@@ -1060,6 +1628,14 @@ const DEFAULTS = {
    */
   stockRates: 0,
   /*
+   * Which generation of the shipped Air grip and Motor power defaults this
+   * profile has been moved to, the same one shot as stockRates. See
+   * SUPERSEDED_TUNE and TUNE_DEFAULTS in src/share/tune.js: a profile still
+   * on the old 100 and 100 is moved to its aircraft's default once, and a
+   * pilot who sets 100 back keeps it.
+   */
+  stockTune: 0,
+  /*
    * Whether the flight feel question has been offered. It offers itself
    * exactly once, after the first finished race, and never again: the
    * moment the dialog opens this flips and is saved, whatever the pilot
@@ -1076,6 +1652,23 @@ const DEFAULTS = {
    * this key existed has no key at all and still counts as returning.
    */
   hasFlown: false,
+  /*
+   * WHAT WAS FLOWN LAST, 'race' or 'freestyle', or '' (round 1 CORE-10).
+   * The seat itself, the map, the track and the aircraft, is already
+   * kept; the mode was not, because the gate asks it again on every
+   * visit. With it the cover can offer Fly again: the last thing flown,
+   * one press, straight to the starting blocks. Written by flown(), and
+   * only for a race or a freestyle flight: a mini game, a room or a lesson
+   * is not a seat this can put the pilot back in.
+   */
+  lastFlyMode: '',
+  /*
+   * THE LAST ARENA A DOGFIGHT OR RIBBON CUTTING WAS SET ON, a freestyle map
+   * id, or '' when this browser has not fought (R2M-8). The arena picker
+   * opens on it; until there is one it opens on the game's recommended
+   * arena (ARENA_PICKS). Written by armFightPages.
+   */
+  fightArena: '',
   /*
    * WHETHER EACH KIND OF PLACE HAS HAD ITS FIRST FLIGHT GUIDE: a five inch
    * race track, a whoop room, a freestyle world. See src/ui/firstflight.js.
@@ -1122,7 +1715,7 @@ const DEFAULTS = {
    * Keyboard flight does not read this value ON A RACE TRACK, where holding
    * a line matters more than inverting and a key is a bang bang input: it
    * reads keyRaceMode below instead. It does read it in freestyle, where
-   * angle holds the craft to about thirty degrees of bank and puts the whole
+   * angle holds the craft inside a 60 degree limit and puts the whole
    * trick catalogue out of reach: see flightModeSetting in src/main.js. This
    * comment used to say "always", which stopped being true when the town
    * arrived.
@@ -1147,6 +1740,14 @@ const DEFAULTS = {
    */
   stickMode: DEFAULT_STICK_MODE,
   /*
+   * HOW BIG THE THUMB STICKS ARE on a phone or tablet. A key of
+   * TOUCH_SIZES; 'normal' is the size they have always been. Only the drawn
+   * plate changes: the shell writes one CSS variable when this moves, and
+   * the deflection travel, measured off the drawn plate at touchdown,
+   * follows it. See applySettings in main.js.
+   */
+  touchSize: 'normal',
+  /*
    * WHAT THE THROTTLE KEYS DO WHEN THEY ARE LET GO. 'hover' springs back to
    * hover in the air and to idle on the pad, which is what they have always
    * done. 'hold' leaves the throttle where it was put, like a radio's.
@@ -1155,6 +1756,14 @@ const DEFAULTS = {
    * already keep their throttle where it is left.
    */
   keyThrottle: 'hover',
+  /*
+   * A GAMEPAD'S STICK DEADZONE AND WHAT ITS THROTTLE IS. Keys of
+   * PAD_DEADZONES and PAD_THROTTLES in src/input/input.js. 'auto' gives a
+   * thumb stick pad a deadzone wide enough not to drift and a radio the
+   * floor it always had; 'upper' is the throttle a gamepad always flew.
+   */
+  padDeadzone: 'auto',
+  padThrottle: 'upper',
   /*
    * FREESTYLE IS THREE DIFFERENT ACTIVITIES AND THEY WANT DIFFERENT RULES.
    * See FREESTYLE_SCORING above for what each value does.
@@ -1166,7 +1775,9 @@ const DEFAULTS = {
    * board away and leaves the scoring on, so a pilot can still see whether
    * the thing they just flew counted.
    *
-   * AND 'off' IS THE DEFAULT, WHICH IS THE POINT OF THIS FIELD. The trick
+   * 'off' WAS THE DEFAULT UNTIL 2026-12-06, and the paragraph below is why,
+   * kept because the reason it gave is the bar the recogniser had to clear
+   * before it could change. The trick
    * recogniser is not finished, and the whole of what this field does is
    * decide whether a pilot is shown its answers. It still misses shapes it should name and
    * still names some of them wrong, and a wrong name is worse than no name:
@@ -1186,14 +1797,70 @@ const DEFAULTS = {
    * no stored value for anyone, so the default applies once and the pilot's
    * own choice persists after that. It also ends a real ambiguity: Ui's own
    * `this.freestyleRun` is the last run's SUMMARY, not a mode.
+   *
+   * 'free' IS THE DEFAULT SINCE 2026-12-06, the owner's pick of "On for
+   * everyone, once" (12:13Z) on "Turn trick names and scoring on by default
+   * on every freestyle map?", after the work on trick detection that day
+   * (PROGRESS.md 2026-12-06): a beginner's Powerloop and Split-S named, the
+   * tricks that end in a lap no longer cut short, and the shown trick list
+   * held to a sweep that fails when it goes stale. Free flight rather than a
+   * scored run, because the argument above about a clock ending practice is
+   * unchanged. "Once" is the tricksOn block in loadSettings: a pilot sitting
+   * on Lines only is moved to Free flight one time, and a pilot who puts it
+   * back keeps it.
    */
-  freestyleScoring: 'off',
+  freestyleScoring: 'free',
   /*
    * WHETHER THE ONE TIME SCORING RESET HAS RUN. See the block in
    * loadSettings that reads it, which is the whole of what it is for.
    */
   scoringReset: false,
+  /*
+   * WHETHER THE ONE TIME MOVE TO TRICK NAMES HAS RUN (2026-12-06). See the
+   * block in loadSettings after the scoring reset, which reads it.
+   */
+  tricksOn: false,
+  /*
+   * POST MY NEW BESTS ON THEIR OWN (2026-12-09, the leaderboards redesign).
+   * Off by default: a time on the public board carries the pilot's name,
+   * and that is the pilot's choice to make once, on the results screen,
+   * after a lap they chose to post by hand. On, a new best on a board track
+   * goes up from the results screen in an idle turn, never during a lap.
+   */
+  autoPost: false,
   flightStyle: 'expert',
+  /* PROP WASH, the owner's ask of 2026-10-16: "turn off prop wash toggle in
+   * menu". On is the full model and the default, so nobody's flight changes
+   * until they flip it. Off is sim_set_propwash(0): the shake a quad feels
+   * in its own wash goes, and nothing else does. Read as `!== false`, so a
+   * blob from before it existed is On. See runWash in src/main.js. */
+  propwash: true,
+  /* 3D MODE, the owner's ask of 2026-10-21: reversible motors, Betaflight's
+   * FEATURE_3D. Off is the quad everybody has always flown, and the default,
+   * so nobody's flight changes until they flip it. Read as `=== true`, so a
+   * blob from before it existed is Off. See run3d in src/main.js. */
+  mode3d: false,
+  /* Whether 3D being on is known to be the pilot's own choice: set when
+   * they turn it on through its question or answer Keep 3D on at Fly. A
+   * profile that has 3D on without it got there before 2026-11-25, when two
+   * quick presses turned it on, and is asked once. See mode3dRow, tell3d. */
+  mode3dSure: false,
+  /* REALISTIC PHYSICS, the owner's ask of 2026-11-14: "Let's build it all
+   * but put all changes behind a realistic physics switch in settings, so
+   * nothing changes untill the switch is toggled to on". Off is the quad
+   * everybody has always flown, bit for bit, and the default. On is the
+   * module's sim_set_realism and one real g instead of the airframe's
+   * heavier world. See runReal in src/main.js.
+   *
+   * PER QUAD since the same evening, once he had flown it: On is the five
+   * inch's default and Off the whoop's. See realPhysicsFor. The first key,
+   * `realPhysics`, lived for half an hour with Off as its default and is not
+   * read: a stored false there was the default, not a pilot's choice.
+   * `realPhysicsTold` is whether the explainer has been shown; see
+   * tellRealPhysics. */
+  realPhysicsFive: true,
+  realPhysicsWhoop: false,
+  realPhysicsTold: false,
   /* Betaflight launch control. Off: ordinary takeoff. On: L on the start
    * line holds attitude at idle until you punch throttle. */
   launchControl: false,
@@ -1209,6 +1876,13 @@ const DEFAULTS = {
   autoReset: false,
   autoResetS: 1,
   /*
+   * RESET TO, the owner's pick of 2026-11-05 (idea 4 of the sweep): 'start'
+   * is the start line, as R always was; 'gate' puts a solo race back just
+   * past the last gate it flew through and throws the running lap away
+   * (retryFromGate in src/main.js). Restart run still goes to the line.
+   */
+  resetTo: 'start',
+  /*
    * Who the ghost drone chases: 'off', 'best' (your best lap this session)
    * or 'previous' (the lap before this one). Best is the default because a
    * pacer you have to discover in a menu is a pacer nobody meets: the first
@@ -1221,6 +1895,23 @@ const DEFAULTS = {
   ghost: 'best',
   cameraAngle: CAMERA_ANGLE_DEFAULT,
   cameraFov: CAMERA_FOV_DEFAULT,
+  /*
+   * THE FISHEYE, strength in percent (src/render/fisheye.js). The pilot's,
+   * not the machine's: it is how they like the picture drawn, like the
+   * crosshair, so it is not in MACHINE_KEYS and a shared tune does not
+   * carry it. Off by default, so nobody's picture changes until they ask.
+   */
+  fisheye: FISHEYE_DEFAULT,
+  /*
+   * PROPS IN VIEW and THE CRAFT'S SHADOW (the owner, 2026-10-27: "props in
+   * view of the camera, just a little bit ... casting a shadow as physics
+   * permits, there should also be an option to turn off props in view").
+   * Both are drawn only on the FPV lens, one small mesh each. One row for
+   * the two, not two rows, because scripts/shell-check.js holds the Quad
+   * screen to its height and a row is what it has room to give: 'both',
+   * 'props', 'shadow' or 'off'. See src/render/propview.js.
+   */
+  inView: 'both',
   renderScale: 100,
   fpsCap: 0,
   /*
@@ -1260,8 +1951,9 @@ const DEFAULTS = {
    */
   impactFrame: true,
   /*
-   * CROSSHAIRS: a fixed mark at the centre of the picture, which is where
-   * the camera points, the way a Betaflight OSD can draw one. Off by
+   * CROSSHAIRS: a fixed mark at the centre of the picture whatever the
+   * camera angle, lens angle, window shape or pixel ratio, the way a
+   * Betaflight OSD crosshair is always the middle of the screen. Off by
    * default, because a mark nobody asked for is a mark in the way of the
    * gate. Only the picture: the flight never sees it. A string so the
    * typeof gate accepts it, and loadSettings holds it to CROSSHAIRS.
@@ -1304,6 +1996,15 @@ const DEFAULTS = {
    */
   raceLine: false,
   /*
+   * FLIGHT LINE: on a five inch race track, an ink ribbon with amber arrows
+   * from the gate just flown, through the next, to the one after it, so a new
+   * pilot can read which way round a tricky set of gates goes. The owner's
+   * pick of 2026-12-06 (option 3 of the mock ups), ON by default, with a card
+   * the first time it is seen saying it was added and where it is turned off.
+   * One draw call, built once, nothing per frame (src/render/flightline.js).
+   */
+  flightLine: true,
+  /*
    * Shadows off: the picture without the sun's shadow map, on any preset.
    * The map is a second draw of the scene and a lookup in every lit pixel,
    * which is most of what Medium and High cost over Low on an integrated
@@ -1313,6 +2014,14 @@ const DEFAULTS = {
    * the world, as a preset does; Low has no map and ignores it.
    */
   shadowsOff: false,
+  /*
+   * Race time: 'track' flies a five inch race at the time its author chose,
+   * 'day' and 'night' override it on every track (the owner's ask of
+   * 2026-11-03). A string so loadSettings' typeof gate accepts it; anything
+   * else reads as 'track' (raceTimeOf in src/main.js). Changing it rebuilds
+   * a race track's world, as Shadows does.
+   */
+  raceTime: 'track',
   packVoltage: 4.2,
   /*
    * How heavy the quad is, as a percentage of the weight the airframe is
@@ -1332,32 +2041,20 @@ const DEFAULTS = {
    * FLIGHT FEEL TUNING (src/share/tune.js). A mode, off by default, that puts
    * two more sliders beside Weight while the quad is on the ground: Air grip,
    * how far the quad carries, and Motor power, the motors' KV. Both are
-   * percentages of the machine as it ships, 100 is stock, and they are only
+   * percentages of the module's own scale, 100 is its 1.0, and they are only
    * ever APPLIED while the mode is on (effectiveTune), so a pilot who turns
-   * it off flies stock whatever is stored here and finds their tune again
-   * when they turn it back on. Per airframe, like weight: see MACHINE_KEYS.
+   * it off flies the aircraft's default whatever is stored here and finds
+   * their tune again when they turn it back on. Per airframe, like weight:
+   * see MACHINE_KEYS. The 100 and 100 below are only where a blank profile
+   * starts: the stockTune move in loadSettings puts it on its aircraft's
+   * default (TUNE_DEFAULTS in src/share/tune.js), which is not 100 since
+   * 2026-10-21.
    *
    * A flight off stock goes off the public board, because a lap on a quad
    * that grips the air differently is a lap on a different aircraft and the
    * board has nowhere to say which. Weight keeps its own rule.
    */
   feelTuning: false,
-  /*
-   * TEST BRANCH ONLY. Do not merge this to main.
-   *
-   * The owner, 2026-10-09 13:04Z: "Push all the 3 sliders to test for
-   * testing". They were on this branch already, behind the mode above, which
-   * is off by default, so the test build showed Weight alone and looked as if
-   * the other two had not been pushed. This marker is the scoringReset
-   * pattern, read in loadSettings: the key is new, so no stored profile has
-   * it, the first load turns feelTuning on and sets this together with it,
-   * and the first save keeps both. After that the pilot's own choice stands,
-   * so a tester who switches the mode off in the Quad room keeps it off.
-   * DEFAULTS.feelTuning stays false because a changed default would reach
-   * nobody who has already stored false. Undo it by reverting the one commit
-   * that added this key and the block that reads it.
-   */
-  feelTuningTest: false,
   airGrip: AIR_GRIP_STOCK,
   motorKv: MOTOR_KV_STOCK,
   /* Whether the end of a flight flown off stock asks if it felt better than
@@ -1365,6 +2062,9 @@ const DEFAULTS = {
    * back on. Nothing is ever sent without a yes either way. */
   feelTuneAsk: true,
   laps: 3,
+  /* The same, on a RaceGOW room, and non stop until the pilot picks a
+   * count there (the owner, 2026-11-06). See lapsForRun in src/main.js. */
+  racegowLaps: PRACTICE_LAPS,
   sound: true,
   volume: 6,
   /* Per stem, zero to ten, each dividing by 10 to reach the audio API. The
@@ -1376,6 +2076,13 @@ const DEFAULTS = {
   motorLevel: 5,
   windLevel: 5,
   musicLevel: 5,
+  /* Ten, which is the level the cues and the voices have always played at,
+   * so nobody's mix moves until they move these. Effects are the crash, the
+   * gate click, the graze, the landing and takeoff blips and the menu taps;
+   * callouts are every voice: the lap time said aloud and the recorded
+   * clips (the sticker finds and the characters on the house maps). */
+  effectsLevel: 10,
+  calloutLevel: 10,
   /* Which record: 'rotation' starts on a random track each visit then
    * walks the crate, a track id pins one. A string so the typeof gate
    * accepts it, and an unknown id (including the old generated-bed ids)
@@ -1428,13 +2135,23 @@ const DEFAULTS = {
   /*
    * LOW LATENCY VIEW: ask the browser to present the flight canvas without
    * the compositor's frame queue (the canvas's desynchronized attribute, see
-   * buildShell in src/render/shell.js). On by default because that queue is
-   * one or two frames the pilot feels in the sticks and never sees in the
-   * frame rate. It can tear, and it is a request that some platforms do not
+   * buildShell in src/render/shell.js). That queue is one or two frames the
+   * pilot feels in the sticks and never sees in the frame rate. It can tear, and it is a request that some platforms do not
    * grant, so it is a row: a context's attributes are fixed when it is made,
    * so a change here takes effect on the next load, and the note says so.
+   *
+   * OFF BY DEFAULT since 2026-11-15, the owner's pick ("Off everywhere") on
+   * a pilot's report of a tear halfway down the screen and a jittery
+   * picture, even on Low. Where a browser really presents this canvas off
+   * vsync (Android's single buffer, some Windows) every frame tears, and
+   * Android's frozen picture tickets all had it granted. A new key, not
+   * the old `lowLatency`, because a settings blob stores every field and
+   * every pilot who ever saved one has `lowLatency: true` in it: renaming
+   * is what turns it off for them too. The old key is no longer read, so
+   * the next save drops it. A pilot who wants the short path switches the
+   * row on again.
    */
-  lowLatency: true,
+  lowLatencyView: false,
   /*
    * PREDICTED VIEW: draw the FPV view where the quad will be when the frame
    * reaches the screen, one frame ahead, from its speed and rotation (see
@@ -1496,10 +2213,6 @@ const DEFAULTS = {
  * the version in the key is for, and it is cheaper than being wrong quietly.
  */
 const AIR_HINT_KEY = 'webfpv.airhint.v2';
-/* How long the card stays up in the air, on the run's airtime. Long enough
- * to read two sentences in a hover, short enough that it is gone before the
- * pilot is looking at the ground it covers. */
-const AIR_HINT_AIR_MS = 8000;
 /* How long the flight chips stay up once the quad is in the air, or after
  * the last pointer movement: see syncChipFade. Wall clock, because it is
  * chrome, not flight. */
@@ -1520,6 +2233,36 @@ function markAirHintSeen() {
     localStorage.setItem(AIR_HINT_KEY, '1');
   } catch (e) {
     /* Private mode: dismissed for this session, which is all it can be. */
+  }
+}
+
+/*
+ * THE FLIGHT LINE'S CARD, once per browser, the Weight card's way: its own
+ * key and never a field in the settings blob. The owner asked on
+ * 2026-12-06 for the line to be on for everybody and for a card to say it
+ * has been added and how to turn it off, so a returning pilot who finds a
+ * ribbon on the track knows it is new and that it is theirs to switch off.
+ */
+const FLIGHT_LINE_HINT_KEY = 'webfpv.flightlinehint.v1';
+/* How long the card must have been on screen before a takeoff counts as
+ * having read it. A pilot who throttles straight up off the start block
+ * has not, so the card is put away and comes back on the next set down. */
+const FLIGHT_LINE_HINT_READ_MS = 4000;
+
+function flightLineHintSeen() {
+  try {
+    return localStorage.getItem(FLIGHT_LINE_HINT_KEY) === '1';
+  } catch (e) {
+    /* Private mode: once per session, as the Weight card. */
+    return false;
+  }
+}
+
+function markFlightLineHintSeen() {
+  try {
+    localStorage.setItem(FLIGHT_LINE_HINT_KEY, '1');
+  } catch (e) {
+    /* Private mode: dismissed for this session. */
   }
 }
 
@@ -1707,7 +2450,10 @@ export function loadSettings() {
     s.mapOrder = DEFAULTS.mapOrder;
   }
   s.stickMode = normaliseStickMode(s.stickMode);
+  s.touchSize = normaliseTouchSize(s.touchSize);
   s.keyThrottle = normaliseKeyThrottle(s.keyThrottle);
+  s.padDeadzone = normalisePadDeadzone(s.padDeadzone);
+  s.padThrottle = normalisePadThrottle(s.padThrottle);
   /*
    * A setting the pilot picks off a LIST has to still be on that list.
    *
@@ -1748,16 +2494,20 @@ export function loadSettings() {
     ['link', Object.keys(LINK_PRESETS)],
     ['pacing', PACING_MODES],
     ['cameraFov', CAMERA_FOVS],
+    ['fisheye', FISHEYE_LEVELS],
     ['autoResetS', AUTO_RESET_DELAYS],
+    ['resetTo', ['start', 'gate']],
     ['renderScale', RENDER_SCALES],
     ['fpsCap', FPS_CAPS],
     ['flightStyle', FLIGHT_STYLES],
     ['laps', LAP_COUNTS],
+    ['racegowLaps', LAP_COUNTS],
     ['packVoltage', PACK_VOLTAGES],
     ['musicTrack', musicIds()],
-    ['ghost', ['off', 'best', 'previous']],
+    ['ghost', ['off', 'best', 'previous', 'top3']],
     ['freestyleScoring', FREESTYLE_SCORING],
     ['crosshair', CROSSHAIRS],
+    ['inView', IN_VIEW],
     ['graphicsAutoRaised', ['', ...GRAPHICS_IDS]],
     ['graphicsAutoCeiling', ['', ...GRAPHICS_IDS]],
   ]) {
@@ -1828,6 +2578,43 @@ export function loadSettings() {
     }
     s.stockRates = SUPERSEDED_RATES.GENERATION;
   }
+  /* The shipped Air grip and Motor power moved (2026-10-21, from the tunes
+   * pilots sent). A machine still on the old 100 and 100 never chose them,
+   * so it moves once to its aircraft's default: the seated one, and the one
+   * put away in the hangar. */
+  if (!(s.stockTune >= SUPERSEDED_TUNE.GENERATION)) {
+    const onOld = (m) => m.airGrip === SUPERSEDED_TUNE.airGrip && m.motorKv === SUPERSEDED_TUNE.motorKv;
+    if (onOld(s)) {
+      ({ airGrip: s.airGrip, motorKv: s.motorKv } = tuneDefaultsFor(s.airframe));
+    }
+    const h = s.hangar;
+    if (h && typeof h === 'object' && !Array.isArray(h)) {
+      for (const id of Object.keys(h)) {
+        const m = h[id];
+        if (m && typeof m === 'object' && !Array.isArray(m) && onOld(m)) {
+          h[id] = { ...m, ...tuneDefaultsFor(id) };
+        }
+      }
+    }
+    s.stockTune = SUPERSEDED_TUNE.GENERATION;
+  }
+  /* And the whoop's moved again on 2026-10-23, when it went back onto the
+   * five inch's plant: a whoop still on the 1S plant's 100 and 90 moves once. */
+  if (!(s.stockTune >= SUPERSEDED_WHOOP_TUNE.GENERATION)) {
+    const W = SUPERSEDED_WHOOP_TUNE;
+    const onOld = (m) => m.airGrip === W.airGrip && m.motorKv === W.motorKv;
+    if (s.airframe === WHOOP_ID && onOld(s)) {
+      ({ airGrip: s.airGrip, motorKv: s.motorKv } = tuneDefaultsFor(WHOOP_ID));
+    }
+    const h = s.hangar;
+    if (h && typeof h === 'object' && !Array.isArray(h)) {
+      const m = h[WHOOP_ID];
+      if (m && typeof m === 'object' && !Array.isArray(m) && onOld(m)) {
+        h[WHOOP_ID] = { ...m, ...tuneDefaultsFor(WHOOP_ID) };
+      }
+    }
+    s.stockTune = W.GENERATION;
+  }
   /*
    * THE WHOOP'S SHIPPED DEFAULTS MOVED, and a stored copy of the old ones
    * has to move with them. See SUPERSEDED_WHOOP for what and why, and the
@@ -1887,6 +2674,9 @@ export function loadSettings() {
   if (!MAPS.some((m) => m.id === s.freestyleMap && m.mode === 'freestyle')) {
     s.freestyleMap = '';
   }
+  if (!MAPS.some((m) => m.id === s.fightArena && m.mode === 'freestyle')) {
+    s.fightArena = '';
+  }
   /*
    * ANYTHING STILL BELONGING TO THE OTHER AIRCRAFT.
    *
@@ -1942,11 +2732,23 @@ export function loadSettings() {
     s.freestyleScoring = DEFAULTS.freestyleScoring;
     s.scoringReset = true;
   }
-  /* TEST BRANCH ONLY: the three tuning sliders on for every tester, once.
-   * See DEFAULTS.feelTuningTest for the argument and for how to undo it. */
-  if (!s.feelTuningTest) {
-    s.feelTuning = true;
-    s.feelTuningTest = true;
+  /*
+   * THE ONE TIME MOVE TO TRICK NAMES, the owner's pick of 2026-12-06: "On
+   * for everyone, once". The default became Free flight that day, but a
+   * returning pilot's blob holds 'off' whether or not they ever chose it,
+   * because 'off' was the default it was saved under, so a new default
+   * alone would reach only pilots who had never opened the page. So 'off'
+   * moves to 'free' here, ONCE: the flag rides in the same blob, the first
+   * save records it, and a pilot who sets Lines only again keeps it for
+   * good. 'scored' is left alone, because a pilot on it has already got
+   * trick names and asked for more. It comes after the scoring reset so a
+   * blob old enough to run both lands on the new default and stays there.
+   */
+  if (!s.tricksOn) {
+    if (s.freestyleScoring === 'off') {
+      s.freestyleScoring = 'free';
+    }
+    s.tricksOn = true;
   }
   /*
    * THE FIRST FLIGHT GUIDES A SAVED PROFILE HAS ALREADY HAD.
@@ -2159,12 +2961,11 @@ export function seatAirframe(s, id) {
   } else if (moving) {
     s.cameraFov = to.cameraFov;
     s.cameraAngle = clampCameraAngle(to.cameraAngle);
-    /* A first visit starts both tuning sliders at stock. A tune is a set of
-     * numbers for one machine, and carrying a five inch's Motor power onto a
-     * whoop that has never been flown would be handing it a tune nobody made
-     * for it. */
-    s.airGrip = AIR_GRIP_STOCK;
-    s.motorKv = MOTOR_KV_STOCK;
+    /* A first visit starts both tuning sliders on the aircraft's default. A
+     * tune is a set of numbers for one machine, and carrying a five inch's
+     * Motor power onto a whoop that has never been flown would be handing it
+     * a tune nobody made for it. */
+    ({ airGrip: s.airGrip, motorKv: s.motorKv } = tuneDefaultsFor(to.id));
   }
   if (!tuneChoices(to.id).includes(s.tune)) {
     s.tune = to.defaultTune;
@@ -2289,17 +3090,34 @@ export function formatRunClock(ms) {
   return `${m}:${sec < 10 ? '0' : ''}${sec}`;
 }
 
+/*
+ * The Laps row's note on a RaceGOW track at Non stop. The board takes a
+ * room's best three in a row at one weight, and a full size track's
+ * fastest lap only (submitBoardTime in src/main.js sends the three for a
+ * room alone, and posting it for a full size track is the board's call),
+ * so the note promises the three to the board only where it goes there
+ * (bugs.md BUG-7).
+ */
+export function racegowNonStopNote(room) {
+  return `Non stop is how a RaceGOW track is flown: as many laps as you like, each one called out with its time as you cross the line, and every time you set a faster three laps in a row at one weight the new best three is called too. Stop from the pause menu. ${room
+    ? 'Your best three posts to the public board like any other run.'
+    : 'On this track the public board takes your fastest lap, and the best three is called for you.'} RaceGOW tracks keep their own pick, so a field track keeps its lap count. Latched when you launch.`;
+}
+
 export function formatTime(ms) {
   if (ms == null || !Number.isFinite(ms)) {
     return '--.--';
   }
-  const total = ms / 1000;
-  const m = Math.floor(total / 60);
-  const s = total - m * 60;
+  /* Rounded to the hundredth first and the minute carried from that, so
+   * 59.996 s reads 1:00.00 and not 60.00, and 1:59.996 reads 2:00.00 and
+   * not 1:60.00. The board's formatLap has always done it this way. */
+  const cs = Math.round(ms / 10);
+  const m = Math.floor(cs / 6000);
+  const s = ((cs - m * 6000) / 100).toFixed(2);
   if (m > 0) {
-    return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+    return `${m}:${s.padStart(5, '0')}`;
   }
-  return s.toFixed(2);
+  return s;
 }
 
 function formatDelta(ms) {
@@ -2314,6 +3132,125 @@ function formatDelta(ms) {
     return `+${core}`;
   }
   return core;
+}
+
+/*
+ * THE BEST LAP, GATE BY GATE (round 1 FUN-4: "no breakdown of time by
+ * gate"). Every clean entry of the race's log carries the lap's own gate
+ * times, `splits`, ms from the lap's start, one per crossing in flying
+ * order and ending with the finish (src/game/race.js, the array the gate
+ * gap readout reads). So a lap is a row of segments, gate to gate, and the
+ * run's fastest of each segment is the yardstick: the best lap's segments
+ * against it say where that lap lost time, and the fastest segments added
+ * up are the lap the run had in it.
+ *
+ * Only laps with as many gates as the best lap are compared, which every
+ * lap of one track has; null when no clean lap kept its splits (a log from
+ * before they were kept, or a harness's) or the track is one gate.
+ */
+export function gateBreakdown(log) {
+  const laps = (log || []).filter((e) => e && Number.isFinite(e.ms) && Array.isArray(e.splits) && e.splits.length > 1);
+  if (!laps.length) {
+    return null;
+  }
+  const best = laps.reduce((a, b) => (b.ms < a.ms ? b : a));
+  const n = best.splits.length;
+  const seg = (e) => e.splits.map((t, k) => t - (k ? e.splits[k - 1] : 0));
+  const segs = laps.filter((e) => e.splits.length === n).map(seg);
+  const mine = seg(best);
+  const quickest = mine.map((_, k) => Math.min(...segs.map((x) => x[k])));
+  const gates = mine.map((ms, k) => ({
+    label: k === n - 1 ? 'the finish' : `gate ${k + 1}`,
+    short: k === n - 1 ? 'Fin' : String(k + 1),
+    ms,
+    lostMs: ms - quickest[k],
+  }));
+  let worst = null;
+  for (const g of gates) {
+    if (g.lostMs >= 10 && (!worst || g.lostMs > worst.lostMs)) {
+      worst = g;
+    }
+  }
+  return {
+    gates,
+    laps: segs.length,
+    bestMs: best.ms,
+    idealMs: quickest.reduce((a, b) => a + b, 0),
+    worst,
+  };
+}
+
+/* The lens row's words for its five fields of view (round 1 FUN-13): the
+ * degrees are the camera's business, the pilot picks a look. */
+const FOV_WORDS = { 75: 'Narrow', 85: 'Standard', 95: 'Wide', 105: 'Wider', 115: 'Widest' };
+function fovWord(n) {
+  return FOV_WORDS[n] || `${n} degrees`;
+}
+
+/*
+ * THE MINI GAMES' BESTS, for their panels on the Mini games page (round 1
+ * FUN-18: "the bests are kept, but the door never shows it"). Each game
+ * keeps its best in this browser under a key of its own per place and
+ * quad (src/main.js, fightBestKey, filmBestKey), so a panel's best is the
+ * highest of its keys. Read once when the page is shown, never per frame.
+ * There is no stored target to show beside it: targets are FUN-2, the
+ * owner's progression design, and not built.
+ */
+const GAME_BEST_WORDS = {
+  'mg-dogfight': (n) => `${n} ${n === 1 ? 'pop' : 'pops'}`,
+  'mg-ribbon': (n) => `${n} ${n === 1 ? 'ribbon' : 'ribbons'}`,
+  'mg-goats': (n) => `${n} ${n === 1 ? 'goat' : 'goats'}`,
+  'mg-infected': (n) => `${formatScore(n)} points`,
+  'mg-ball': (n) => `${n} ${n === 1 ? 'goal' : 'goals'}`,
+  'mg-drift': (n) => `reel ${formatScore(n)}`,
+  'mg-moto': (n) => `reel ${formatScore(n)}`,
+};
+
+function gameBestOf(key) {
+  if (key.startsWith('webfpv.dogfight.best.')) {
+    return 'mg-dogfight';
+  }
+  if (key.startsWith('webfpv.ribbons.best.')) {
+    return 'mg-ribbon';
+  }
+  if (key.startsWith('webfpv.goats.best.')) {
+    return 'mg-goats';
+  }
+  if (key.startsWith('webfpv.ball.best.')) {
+    return 'mg-ball';
+  }
+  if (key.startsWith('webfpv.infected.best.')) {
+    return 'mg-infected';
+  }
+  if (key === 'webfpv.drift.best.v1' || key.startsWith('webfpv.drift.best.drift:')) {
+    return 'mg-drift';
+  }
+  if (key === 'webfpv.moto.best.v1' || key.startsWith('webfpv.drift.best.moto:')) {
+    return 'mg-moto';
+  }
+  return '';
+}
+
+export function readGameBests() {
+  const out = {};
+  try {
+    const store = globalThis.localStorage;
+    for (let i = 0; store && i < store.length; i += 1) {
+      const key = store.key(i) || '';
+      const id = key.startsWith('webfpv.') ? gameBestOf(key) : '';
+      const v = id ? Math.floor(Number(store.getItem(key))) : 0;
+      if (id && Number.isFinite(v) && v > 0 && !(out[id] >= v)) {
+        out[id] = v;
+      }
+    }
+  } catch (e) {
+    /* No storage: no bests to show. */
+  }
+  const words = {};
+  for (const [id, n] of Object.entries(out)) {
+    words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
+  }
+  return words;
 }
 
 function makeGimbal(caption) {
@@ -2391,10 +3328,61 @@ function makeWeightSlider({ min, max, step, value, label }) {
 
   const cap = el('div', 'osd-air-cap', '');
   box.append(hint, row, cap);
+  /* The camera angle, under Weight and not behind the tuning mode: it is a
+   * view setting a pilot reaches for on the ground, so it is always here.
+   * Built from the tune rows' parts, so it takes their whole life (the fade
+   * in the air, the dim under the pause) and adds no class. */
+  const camera = makeTuneRow({
+    min: CAMERA_ANGLE_MIN,
+    max: CAMERA_ANGLE_MAX,
+    step: 1,
+    left: 'Flat',
+    right: 'Steep',
+    label: 'Camera angle, how far the camera tilts up',
+  });
   const tune = makeTuneGroup();
-  box.append(tune.hint, tune.box);
+  const invite = makeInviteCard();
+  box.append(camera.box, tune.hint, tune.box, invite.card);
   return {
-    box, range, cap, hint, dismiss, tune,
+    box, range, cap, hint, dismiss, tune, invite, camera,
+  };
+}
+
+/* The page's storage, or null where even asking for it throws (a browser
+ * with site data blocked). tuneinvite.js reads and writes through it and
+ * treats null as an empty store. */
+function inviteStorage() {
+  try {
+    return window.localStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+/*
+ * THE INVITATION TO HELP TUNE FLIGHT FEEL, a card in the Weight card's
+ * place and of its make: see src/ui/tuneinvite.js for who is asked, when and
+ * why. It asks a question, so unlike the two hint cards it has two buttons,
+ * and unlike them it is not remembered as seen when it goes away: the page
+ * counts how often it has been asked and answered (tickInvite and
+ * answerInvite).
+ *
+ * Built once, hidden, with no words. The words are written when it goes up,
+ * because they name how many tracks the pilot has flown and which sliders
+ * this module has. New classes only, on the rule above makeWeightSlider.
+ */
+function makeInviteCard() {
+  const card = el('div', 'osd-air-hint osd-invite-hint');
+  card.hidden = true;
+  const title = el('p', 'osd-air-hint-title', '');
+  const body = el('p', 'osd-air-hint-body', '');
+  const actions = el('div', 'osd-invite-actions');
+  const yes = btn('osd-air-hint-btn osd-invite-yes', '');
+  const no = btn('osd-air-hint-btn osd-invite-no', '');
+  actions.append(yes, no);
+  card.append(title, body, actions);
+  return {
+    card, title, body, yes, no,
   };
 }
 
@@ -2583,6 +3571,17 @@ function thrNote(mode, side) {
 }
 
 /*
+ * WHAT THE THROTTLE KEYS DO IN 3D, on the Keyboard throttle row and the How
+ * to fly screen. bug-4643c5dd: in 3D the keys stay where they are left, from
+ * the middle, whichever way that row is set, so both say so and say where 3D
+ * is turned off. The row's note is 219 characters against Springs back's 220;
+ * at 1280 by 720 it wraps to one line more (172 px against 150) in the same
+ * right hand column, and at 844 by 390 the box is the 73 px Springs back's is.
+ */
+const KEY_THROTTLE_3D_NOTE = '3D mode is on, so this changes nothing: in 3D the throttle keys stay where you leave them, the middle is no thrust and the bottom is full reverse. To spring back to hover, turn 3D mode off, the first row of this screen.';
+const KEY_HOWTO_3D_THROTTLE = 'Throttle, in 3D mode: it stays where you leave it, the middle is no thrust and the bottom is full reverse. To hold height when you let go, turn it off in Settings, Pilot, 3D mode.';
+
+/*
  * What each key pair does, named for the channel this mode put on it. The
  * four rows used to be constants, which is what a Mode 1 pilot on a keyboard
  * was reading when the arrows turned out to be throttle.
@@ -2590,13 +3589,17 @@ function thrNote(mode, side) {
  * The throttle row also follows what the keys do when let go, which is the
  * pilot's choice since bug-3a7be142. "Let go and it holds height" was the
  * promise that ticket caught the keys breaking, and it is true again now.
+ * In 3D it is not, whatever the choice: the keys stay put from the middle
+ * (applyKeyboardCollective), so the row says that instead (bug-4643c5dd).
  */
-function keyHowtoRows(mode, keyThrottle = 'hover') {
+function keyHowtoRows(mode, keyThrottle = 'hover', threeD = false) {
   const c = stickChannels(mode);
   const say = {
-    throttle: normaliseKeyThrottle(keyThrottle) === 'hold'
-      ? 'Throttle. It stays where you leave it, like a radio. A tap moves it about a percent, a longer hold moves it faster.'
-      : 'Throttle. Tap for a nudge, hold to climb, long hold to punch. Let go and it holds height.',
+    throttle: threeD === true
+      ? KEY_HOWTO_3D_THROTTLE
+      : normaliseKeyThrottle(keyThrottle) === 'hold'
+        ? 'Throttle. It stays where you leave it, like a radio. A tap moves it about a percent, a longer hold moves it faster.'
+        : 'Throttle. Tap for a nudge, hold to climb, long hold to punch. Let go and it holds height.',
     pitch: 'Pitch. Forward is stick forward, nose down, fly forward.',
     yaw: 'Yaw, left and right on the spot.',
     roll: 'Roll.',
@@ -2626,7 +3629,7 @@ function el(tag, cls, text) {
     n.className = cls;
   }
   if (text != null) {
-    n.textContent = text;
+    n.textContent = tr(text);
   }
   return n;
 }
@@ -3017,7 +4020,8 @@ function seatIsRace(s) {
  * help column under the Fly button, which is the last thing read before a
  * run and the only place it can still change anything.
  */
-function recordSentence(s, trackName) {
+function recordSentence(s, trackName, racegow = false) {
+  const laps = s[lapsKey(racegow)];
   const style = s.flightStyle === 'arcade' ? 'Arcade' : 'Expert';
   const link = s.link === 'perfect' ? 'a perfect link' : LINK_PRESETS[s.link].label;
   /* Practice is not in the list, because it is not a different best: a
@@ -3026,7 +4030,7 @@ function recordSentence(s, trackName) {
   const bits = [
     `${style} physics`,
     `${s.packVoltage.toFixed(2)} V per cell`,
-    ...(s.laps === PRACTICE_LAPS ? [] : [`${s.laps} lap${s.laps === 1 ? '' : 's'}`]),
+    ...(laps === PRACTICE_LAPS ? [] : [`${laps} lap${laps === 1 ? '' : 's'}`]),
     `the ${tuneById(s.tune).name} tune`,
   ];
   /* clampWeight rather than s.weight raw, the same guard bugSnapshot uses:
@@ -3043,10 +4047,10 @@ function recordSentence(s, trackName) {
   }
   return `Your best on ${trackName} is filed under exactly this: ${bits.join(', ')}.`
     + ' Change any part of it and you are on a different board.'
-    + (s.laps === PRACTICE_LAPS
-      ? ' Practice laps stay off the public board, so this run will not count there.'
+    + (laps === PRACTICE_LAPS && !racegow
+      ? ' Practice laps post to the public board tagged Practice.'
       : s.flightStyle === 'arcade'
-        ? ' Arcade times stay off the public board, so this run will not count there.'
+        ? ' Arcade times post to the public board tagged Arcade.'
         : weight !== WEIGHT_STOCK
           /* It used to say a time off 100 stays off the public board. The
            * board takes it now and prints the weight beside the name, the
@@ -3191,20 +4195,26 @@ function padTroubleItem(info, platform = 'other') {
    * on the yaw axes and the throttle movement is not detected". Both rows
    * above stayed quiet for it: the guessed throttle axis had been off
    * centre once, and the guessed yaw moves plenty, because it IS the
-   * throttle. How it rests is what gives it away: off centre and still for
-   * seconds, which a throttle does and a sprung yaw stick never does. See
+   * throttle. The spring is what gives it away, read on both axes: see
    * noteYawParked in src/input/input.js.
+   *
+   * It says only what was SEEN, because both halves are seen before it is
+   * shown: the axis read as the throttle sprang back to the middle when it
+   * was let go, and the axis read as yaw stayed off centre while the throttle
+   * axis sat at the middle, with nobody flying. The first version was shown
+   * on the yaw half alone, which a thumb holding yaw against its stop gives
+   * too, and said "probably" to two pilots of two whose radios were right
+   * (the 2026-11-23 bug board run).
    */
   if (!info.calibrated && info.guessYawParked) {
     return {
       label: 'This browser has your throttle as yaw',
       action: 'calibrate',
       rowClass: 'row-warn',
-      note: 'The axis it guessed was yaw sits off centre and stays there, which a yaw stick'
-        + ' on its spring never does and a throttle always does. So this radio reports its'
-        + ' channels in another order, and your throttle is probably turning the quad'
-        + ' instead of lifting it. Calibrating takes about a minute and tells this page'
-        + ' which axis is which.',
+      note: 'The axis it reads as your throttle springs back to the middle when let go, which a'
+        + ' throttle never does, and the axis it reads as yaw stays where it is left, which only'
+        + ' a throttle does. So your throttle is turning the quad, not lifting it. Calibrating'
+        + ' takes about a minute and tells this page which axis is which.',
     };
   }
   /*
@@ -3391,8 +4401,15 @@ function choice(label, note, choices, current, format, set) {
  * battery, and Auto graphics holding still while it runs. Worded per state
  * so the row always says what THIS machine is doing.
  */
-function pacingNote(s) {
+function pacingNote(s, handedBack = null) {
   const on = pacingTimerOn(s);
+  /* The timer judged itself in flight and gave the frames to the display:
+   * this screen refreshes about as fast as the timer can draw, or faster,
+   * so it was showing frames twice (src/render/timeryield.js). Only under
+   * Auto, which is the one mode it hands back under. */
+  if (handedBack && s.pacing !== 'timer' && s.pacing !== 'display' && on) {
+    return 'On Low the timer would draw the frames while you fly, but this screen refreshes as fast as the timer can draw or faster, so it was showing frames twice: the display is pacing them instead until the page is reloaded. Timer, always keeps the timer anyway.';
+  }
   if (s.pacing === 'timer') {
     return 'The timer draws the frames on every preset while you fly: the picture answers the sticks sooner, for more GPU work, heat and battery, and Auto graphics holds still while it runs. Replays and films keep the display\'s beat.';
   }
@@ -3460,6 +4477,19 @@ function number(label, note, spec, cli, set) {
   };
 }
 
+/* A sound level as a drag track with its number beside it, the Camera angle
+ * row's make: drag, arrow keys or type, one clamp, zero to ten. */
+function soundRow(label, note, s, key) {
+  const spec = {
+    cliMin: 0, cliMax: 10, scale: 1, decimals: 0, unit: '',
+  };
+  const it = number(label, note, spec, s[key], (v) => {
+    s[key] = Math.max(0, Math.min(10, Math.round(v)));
+  });
+  it.range = { min: 0, max: 10, step: 1 };
+  return it;
+}
+
 function stepper(label, note, value, adjust) {
   return { label, note, value, adjust, step: true };
 }
@@ -3478,6 +4508,23 @@ function hasLoadedTrack() {
 function isCardScreen(screen) {
   /* Both pickers lay their choices out in a row. */
   return screen === 'courses' || screen === 'freestyle';
+}
+
+/* The plan behind a picker entry, for its card when it has no picture:
+ * the board's listing carries one, the pilot's own tracks were read with
+ * one, the seated track is derived, and a board map's listing has one. */
+function pickerPlan(entry) {
+  const it = entry && entry.item;
+  if (!it) {
+    return null;
+  }
+  if (it.course) {
+    if (it.course.kind === 'current') {
+      return currentPlan();
+    }
+    return (it.course.track && it.course.track.plan) || null;
+  }
+  return (it.boardMap && it.boardMap.plan) || null;
 }
 
 /* The plan of whatever is on the working canvas, or null. Derived rather
@@ -3586,6 +4633,32 @@ function uploadAction(listing, {
       note: `That lap is on the public board.${rank}`,
     };
   }
+  /*
+   * A TRACK THAT IS NOT ON THE BOARD YET, OR WHOSE LAYOUT HAS MOVED ON FROM
+   * THE BOARD'S COPY, STILL TAKES A TIME. This row used to be dead for both
+   * and told the pilot to go and publish first, which is two screens and a
+   * dialog between a lap and its time, and pilots read it as "this track
+   * cannot save times". With a lap in hand the row now names the one-step
+   * path: submitBoardTime asks the publish questions, publishes or updates,
+   * then sends the lap. A run with no lap falls through to the plain
+   * explanations below, because there is nothing to send yet.
+   */
+  const publishFirst = Boolean(listing && !shareId && listing.canPublishNew);
+  const updateFirst = Boolean(listing && shareId && !listing.canPostTime
+    && listing.canUpdateListing && listing.layoutDrift);
+  if ((publishFirst || updateFirst) && ms != null) {
+    return publishFirst
+      ? {
+        label: `Publish and post ${formatTime(ms)}`,
+        action: 'posttime',
+        note: 'This track is not on the public board yet. Publishes it, then sends this lap under your name.',
+      }
+      : {
+        label: `Update the track and post ${formatTime(ms)}`,
+        action: 'posttime',
+        note: 'The layout changed since it was published. Updates the board, which clears the times posted on the old layout, then sends this lap.',
+      };
+  }
   if (!listing || !shareId) {
     return {
       label: 'Post a time',
@@ -3612,20 +4685,19 @@ function uploadAction(listing, {
        * the lap they already flew. The same for laps flown on the tuned air
        * or motors: they are on the results screen, and the board will not
        * take them. */
-      note: practice
-        ? 'Practice laps stay off the public board. A run of 1, 3 or 5 laps puts its best lap here when it finishes.'
-        : (tuned
-          ? 'Tuned flight, not posted to the board. Laps flown on Air grip or Motor power off 100 are a different quad from the one everybody else flew. Set both back to 100 and fly it again.'
-          : 'Fly a clean lap on this track and the lap appears here.'),
+      note: 'Fly a clean lap on this track and the lap appears here.',
     };
   }
   const best = readPostedBest(shareId);
   const isNew = best != null && ms < best;
   /* A lap off 100 goes up like any other, and the board prints its weight
    * beside the name, so the row says so before it is pressed. */
-  const marked = weight !== WEIGHT_STOCK
+  const marked = (weight !== WEIGHT_STOCK
     ? ` It goes up marked Weight ${weight}%, the weight it was flown at.`
-    : '';
+    : '')
+    + (held && Array.isArray(held.tags) && held.tags.length
+      ? ` It goes up tagged ${held.tags.map((t) => t[0].toUpperCase() + t.slice(1)).join(', ')}.`
+      : '');
   return {
     label: isNew ? `Post new best, ${formatTime(ms)}` : `Post ${formatTime(ms)}`,
     action: 'posttime',
@@ -3774,6 +4846,8 @@ function stfLettering(cls) {
 /* How long the found moment is up, callout and panel together, in ms. The
  * stf- keyframes in index.html run this long: change both. */
 const STF_FOUND_MS = 3000;
+/* The goal splash is up this long: the goal- keyframes in index.html run the same, change both. */
+const GOAL_SPLASH_MS = 4600;
 
 /*
  * A course card's identity, stable across the rebuilds items() does on every
@@ -3867,7 +4941,7 @@ function courseCardRows(subject, seatRows = []) {
       note: `One to five stars for ${name}, one rating each, which you can change or take back. ${ratingWords(subject.course.track.rating)}.`,
     });
     rows.push({
-      label: 'This track on Tracks and times',
+      label: 'This track on Maps and Tracks',
       action: 'card-board',
       note: `${name} on the public board: every time posted on it, who flew them and their ghosts. A link to send somebody. Opens in a new tab.`,
     });
@@ -4039,14 +5113,377 @@ function tunePickItem(s, midRun) {
 function craftItem(s, midRun) {
   const af = airframeById(s.airframe);
   const other = AIRFRAMES.find((a) => a.id !== s.airframe) || af;
-  return choice(
+  /* Drawn as the quad picker's two picture panels (round 2 R2M-6), not as
+   * a pill: makeCraftCards. The choice is the same item underneath. */
+  return { cards: true, ...choice(
     'Aircraft',
-    `${af.blurb} Each aircraft keeps its own tune, PIDs, pack, weight and camera: changing it brings back that machine's as you left them, or its stock ones the first time, and switches the builder between a ${other.trackClass === 'micro' ? 'sixty metre field and a living room' : 'living room and a sixty metre field'}. Your own rates go with you unless they are still the stock ones.${midRun ? MID_RUN_WARNING : ''}`,
+    `${af.blurb} Each aircraft keeps its own tune, PIDs, pack, weight and camera: changing it brings back that machine's as you left them, or its stock ones the first time, and switches the builder between ${other.trackClass === 'micro' ? 'an outdoor field and a living room' : 'a living room and an outdoor field'}. Your own rates go with you unless they are still the stock ones.${midRun ? MID_RUN_WARNING : ''}`,
     AIRFRAME_IDS,
     s.airframe,
     (id) => airframeById(id).name,
     (id) => { seatAirframe(s, id); },
-  );
+  ) };
+}
+
+/*
+ * THE AIRCRAFT ROW ON A MAP FLOWN ON ONE QUAD ONLY, a readout: Midori
+ * Gakuen is whoops only (the owner's word of 2026-11-08), so the seated
+ * quad is not swapped from here while it is the map. Null anywhere else.
+ */
+function onlyCraftItem(s) {
+  const world = MAPS.find((x) => x.id === s.map);
+  if (!world || !world.craftOnly || s.airframe !== world.craft) {
+    return null;
+  }
+  const af = airframeById(s.airframe);
+  return {
+    label: 'Aircraft',
+    value: af.name,
+    note: `${world.name} is flown on the ${af.name.toLowerCase()} only. Pick another map to fly the other quad.`,
+    action: 'noop',
+  };
+}
+
+/*
+ * THE AIRCRAFT ROW IN A ROOM, a readout and not a choice. A room is one
+ * aircraft for everybody in it, the host's (craftForRoom in
+ * src/net/roomlinks.js), and joining one swaps a pilot onto it. Swapping
+ * back from here used to take a pilot out of the room's world as well,
+ * because the whoop had no freestyle and the houses had no five inch; since
+ * the quad picker (2026-10-28) either flies anywhere, so the swap would
+ * leave a whoop among five inches drawn as one of them. Leaving the room
+ * gives the row back.
+ *
+ * The host of a free flight room swaps everybody instead: the row opens the
+ * room's own card for it (swapQuad in src/net/together.js), and the quad
+ * changes here when the room has heard it.
+ */
+/*
+ * A ribbon cutting room's pause rows: the host starts a round and sets the
+ * ribbons' length between rounds; everybody else is told who starts one.
+ */
+/*
+ * THE PAUSE MENU'S ROOM ROW, which is also where a pilot answers the host's
+ * move to another map. The question across the middle tells a pad "Pause,
+ * then Room, to follow", and it steps aside while this menu is up
+ * (menuUp in src/net/together.js, bug-0bead284), so the row says a vote
+ * is on, and what this pilot has said, and the room's page it opens has
+ * Go and Stay. Exported for the check.
+ */
+export function roomRow(info) {
+  const v = info.vote;
+  const usual = info.race ? 'The race, the pilots, talking, inviting and the room\'s settings.' : 'The pilots, talking, inviting and the room\'s settings.';
+  if (!v) {
+    return { label: 'Room', value: `${info.code} · ${info.n} ${info.n === 1 ? 'pilot' : 'pilots'}`, action: 'room-sheet', note: usual };
+  }
+  let note = `${v.by} is moving the room to ${v.mapName}. Open the room to follow or stay. Say nothing and you stay.`;
+  if (v.host) note = `You are moving the room to ${v.mapName}. Open the room to see who is coming, or call it off.`;
+  else if (v.answer === true) note = `You are going to ${v.mapName} when the vote ends. Open the room to change your mind.`;
+  else if (v.answer === false) note = `You are staying here. Open the room to change your mind.`;
+  return { label: 'Room', value: `Vote: ${v.mapName}`, action: 'room-sheet', note };
+}
+
+const RIBBON_LENGTH_NAMES = { short: 'Short', normal: 'Normal', long: 'Long' };
+function ribbonRoomItems(info) {
+  const rb = info.ribbon;
+  if (!rb) {
+    return [];
+  }
+  const between = rb.phase === 'pit' || rb.phase === 'results';
+  if (!info.host) {
+    return [{
+      label: 'Ribbon cutting',
+      value: between ? 'Waiting' : 'Round on',
+      action: 'noop',
+      note: 'The host starts each round. Everybody here when it starts gets a ribbon.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a ribbon round' : 'Round on',
+      action: between ? 'room-ribbon-start' : 'noop',
+      note: between ? 'Everybody in the room gets a ribbon. Or press G while flying.' : 'The next one can start when this one ends.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${rb.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+    {
+      label: 'Ribbon length',
+      value: RIBBON_LENGTH_NAMES[rb.length] || 'Normal',
+      action: between ? 'room-ribbon-length' : 'noop',
+      note: 'Long ribbons are easier to cut. Changes between rounds.',
+    },
+  ];
+}
+
+/*
+ * A dogfight room's pause rows, as ribbon cutting's: the host starts a
+ * round, seats bots and sets the hits and the round between rounds.
+ */
+const DF_HITS_NAMES = { arcade: 'Arcade', hard: 'Hard' };
+const DF_ROUND_NAMES = {
+  '3m': '3 minutes', '5m': '5 minutes', first10: 'First to 10', none: 'No clock',
+};
+function dogfightRoomItems(info) {
+  const df = info.dogfight;
+  if (!df) {
+    return [];
+  }
+  const between = df.phase === 'pit' || df.phase === 'results';
+  if (!info.host) {
+    return [{
+      label: 'Dogfight',
+      value: between ? 'Waiting' : 'Round on',
+      action: 'noop',
+      note: 'The host starts each round. Everybody here when it starts is in it, and the bots too.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a dogfight round' : 'Round on',
+      action: between ? 'room-df-start' : 'noop',
+      note: between ? 'Everybody in the room and every bot. Or press G while flying.' : 'The next one can start when this one ends.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${df.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+    {
+      label: 'Hits',
+      value: DF_HITS_NAMES[df.hits] || 'Arcade',
+      action: between ? 'room-df-hits' : 'noop',
+      note: 'Arcade: 100 health, back in 3 s. Hard: 60, back in 5 s. Changes between rounds.',
+    },
+    {
+      label: 'Round',
+      value: DF_ROUND_NAMES[df.round] || '3 minutes',
+      action: between ? 'room-df-round' : 'noop',
+      note: 'How a round ends. Changes between rounds.',
+    },
+  ];
+}
+
+/*
+ * A Drift Matsuri room's pause rows: the host starts a round and seats
+ * bots. Every take is one minute, so there is no length to set.
+ */
+function driftRoomItems(info) {
+  const dr = info.drift;
+  if (!dr) {
+    return [];
+  }
+  const between = dr.phase === 'pit' || dr.phase === 'results';
+  if (!info.host) {
+    return [{
+      label: 'Drift Matsuri',
+      value: between ? 'Waiting' : 'Take on',
+      action: 'noop',
+      note: 'The host starts each round. Everybody films one minute of the battles, and the best reel wins.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a drift round' : 'Take on',
+      action: between ? 'room-dr-start' : 'noop',
+      note: between ? 'Everybody films one minute of the battles, the bots too. Or press G while flying.' : 'The next one can start when every take is cut.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${dr.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+  ];
+}
+
+/*
+ * A goat herding room's pause rows, as the dogfight's: the host starts a
+ * round, seats bots and sets how long a round runs between rounds.
+ */
+const GOAT_ROUND_NAMES = { '3m': '3 minutes', '5m': '5 minutes', all: 'All home' };
+function goatsRoomItems(info) {
+  const gt = info.goats;
+  if (!gt) {
+    return [];
+  }
+  const between = gt.phase === 'pit' || gt.phase === 'results';
+  if (!info.host) {
+    return [{
+      label: 'Goat herding',
+      value: between ? 'Waiting' : 'Round on',
+      action: 'noop',
+      note: 'The host starts each round. Every goat is whoever pushed it into the garage last.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a goat round' : 'Round on',
+      action: between ? 'room-gt-start' : 'noop',
+      note: between ? 'The goats go back out and everybody herds, the bots too. Or press G while flying.' : 'The next one can start when this one ends.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${gt.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+    {
+      label: 'Round',
+      value: GOAT_ROUND_NAMES[gt.round] || '3 minutes',
+      action: between ? 'room-gt-round' : 'noop',
+      note: 'How long a round runs, or until every goat is home. Changes between rounds.',
+    },
+  ];
+}
+
+/*
+ * An Infected room's pause rows: the host starts a match, seats bots in any
+ * seat at easy, medium or hard, and sets the hunt, the head start and who
+ * starts infected between matches. The rounds of a match follow each other
+ * by themselves.
+ */
+const IF_ROUND_NAMES = { '2m': '2 minutes', '3m': '3 minutes', '5m': '5 minutes' };
+const IF_FIRST_NAMES = { random: 'Anybody', me: 'You', bot: 'A bot' };
+function infectedRoomItems(info) {
+  const f = info.infected;
+  if (!f) {
+    return [];
+  }
+  const between = f.phase === 'pit' || (f.phase === 'results' && !f.next);
+  if (!info.host) {
+    return [{
+      label: 'Infected',
+      value: between ? 'Waiting' : 'Match on',
+      action: 'noop',
+      note: 'The host starts each match. Stay white and hide, or catch the white ones once you are green.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a match' : 'Match on',
+      action: between ? 'room-if-start' : 'noop',
+      note: between ? 'Three rounds. Everybody to a pad, the bots too. Or press G while flying.' : 'The rounds follow each other by themselves.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${f.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them, easy, medium or hard. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+    {
+      label: 'Round',
+      value: IF_ROUND_NAMES[f.round] || '3 minutes',
+      action: between ? 'room-if-round' : 'noop',
+      note: 'How long the hunt runs. Changes between matches.',
+    },
+    {
+      label: 'Head start',
+      value: `${f.head || 10} s`,
+      action: between ? 'room-if-head' : 'noop',
+      note: 'How long the first infected waits in the tank.',
+    },
+    {
+      label: 'First infected',
+      value: IF_FIRST_NAMES[f.first] || 'Anybody',
+      action: between ? 'room-if-first' : 'noop',
+      note: 'Who starts the match in the glass tank. After that, the first pilot caught starts the next round.',
+    },
+  ];
+}
+
+/*
+ * A Quad Ball room's pause rows: the host starts a match, seats bots and
+ * sets how long a match runs between matches.
+ */
+const BALL_ROUND_NAMES = { '3m': '3 minutes', '5m': '5 minutes', first5: 'First to 5' };
+function ballRoomItems(info) {
+  const bl = info.ball;
+  if (!bl) {
+    return [];
+  }
+  const between = bl.phase === 'pit' || bl.phase === 'results';
+  if (!info.host) {
+    return [{
+      label: 'Quad Ball',
+      value: between ? 'Waiting' : 'Match on',
+      action: 'noop',
+      note: 'The host starts each match. Pink against mint: push the ball into their goal.',
+    }];
+  }
+  return [
+    {
+      label: between ? 'Start a match' : 'Match on',
+      action: between ? 'room-bl-start' : 'noop',
+      note: between ? 'Everybody here and every bot is dealt into pink and mint. Or press G while flying.' : 'The next one can start when this one ends.',
+    },
+    {
+      label: 'Fill the roster',
+      value: `${bl.bots || 0} bots`,
+      action: 'room-roster',
+      note: 'Your friends and the empty seats, and bots to fill them. Bots fly from your computer and give a seat to a friend who joins.',
+    },
+    {
+      label: 'Match',
+      value: BALL_ROUND_NAMES[bl.round] || '3 minutes',
+      action: between ? 'room-bl-round' : 'noop',
+      note: 'How long a match runs, or first to five goals. Changes between matches.',
+    },
+  ];
+}
+
+function roomCraftItem(s, info) {
+  const af = airframeById(s.airframe);
+  if (info.infected) {
+    return {
+      label: 'Aircraft',
+      value: af.name,
+      note: 'Infected is flown on whoops only, so everybody in this room is on one.',
+      action: 'noop',
+    };
+  }
+  if (info.host && info.freestyle) {
+    return {
+      label: 'Aircraft',
+      value: af.name,
+      note: `Everybody in a room flies the same quad, and this room flies the ${af.name.toLowerCase()}. You are the host, so a swap here swaps everybody in the room with you.`,
+      action: 'room-quad',
+    };
+  }
+  return {
+    label: 'Aircraft',
+    value: af.name,
+    note: `Everybody in a room flies the same quad, and this room flies the ${af.name.toLowerCase()}. ${info.freestyle ? 'The host can swap it for everybody.' : 'Leave the room to change it.'}`,
+    action: 'noop',
+  };
+}
+
+/*
+ * THE WAY BACK FROM "ALWAYS FLY THE WHOOP HERE", which only exists once
+ * the box has been ticked somewhere: a row that names the maps that skip
+ * the picker and, pressed, has it ask at every map again. Not in a room,
+ * where the quad is the room's.
+ */
+function quadAskRow(s, room) {
+  const always = Object.entries(quadAlways(s));
+  if (room || !always.length) {
+    return [];
+  }
+  const named = always.map(([key, craft]) => {
+    const m = MAPS.find((x) => x.id === key);
+    const where = m ? m.name : (key.startsWith('board.') ? 'a board map' : 'your map');
+    return `${where} on the ${craft === 'whoop65' ? 'whoop' : 'five inch'}`;
+  });
+  return [{
+    label: 'Quad picker',
+    value: always.length === 1 ? 'Skips one map' : `Skips ${always.length} maps`,
+    note: `You ticked Always fly here for ${named.join(', ')}. Press to have the picker ask at every map again.`,
+    action: 'quad-ask-again',
+  }];
 }
 
 /*
@@ -4068,6 +5505,11 @@ function yawTipFixable(rates) {
 
 /* How long a yes or no refuses to be answered after it opens. See askConfirm. */
 const CONFIRM_DEAF_MS = 300;
+/* The same for a guarded question, one whose risky answer must never come
+ * from a burst (askConfirm's `guard`). Longer than a double click on any
+ * desktop's default (Windows' is 500 ms), and still well inside the second
+ * or more a person takes to read the question before answering it. */
+const CONFIRM_GUARD_DEAF_MS = 700;
 
 function ratesChanged(s) {
   return !ratesAreDefault(s.rates);
@@ -4092,6 +5534,149 @@ function ratesItem(s, midRun) {
      */
     note: `How far the sticks go, and how sharply. Yours, not the tune's. A radio in Acro flies this curve; key races start in Angle. Changing them mid run leaves the quad where it is and the clock running.`,
   };
+}
+
+/*
+ * ANGLE OR ACRO, AS ONE ROW, for the two rooms a pilot looks in for it.
+ *
+ * The owner, 2026-10-16: "in the menus the option to change between acro
+ * and angle mode has vanished? please put it back". It had not gone from
+ * the code: it was the Flight mode row in Quad. What went, on 2026-10-01
+ * (353c68a, MENUS-PLAN.md 2.2), was the pause menu's Quad door, so mid run
+ * there was no way to it at all, and Settings never had it. A row in Quad
+ * only is a row nobody finds, so this one sits in the pause menu and in
+ * Settings too. It is the same stored choice, not a copy of it.
+ *
+ * `key` is whichever choice is flying right now, from flightModeSetting in
+ * src/main.js: flightMode everywhere but a race on the keyboard, which
+ * keeps its own (keyRaceMode). So this row, like M in flight, changes the
+ * mode the pilot is actually in, and never one that is not flying. The
+ * Quad room keeps both rows, because it is where both can be set at once.
+ *
+ * It is a Betaflight flag, ANGLE_MODE, not a plant change: switching it
+ * neither re-inits the module nor moves the craft or the clock.
+ */
+function flightModeItem(s, key) {
+  const keys = key === 'keyRaceMode';
+  return choice(
+    'Flight mode',
+    keys
+      ? 'Acro: sticks are rates, hands off holds attitude. Angle: sticks are tilt up to Betaflight\'s 60 degree limit, hands off levels. This race is flown on the keyboard, which keeps a choice of its own (Keyboard races, in Quad); this row changes that one. M in flight switches it too.'
+      : 'Acro: sticks are rates, hands off holds attitude. Angle: sticks are tilt up to Betaflight\'s 60 degree limit, hands off levels, yaw stays a rate. Flips and rolls need Acro. M in flight switches it too, and keeps it.',
+    FLIGHT_MODES,
+    /* Each falls back to its own default: Acro for flightMode, Angle for
+     * keyRaceMode, as normaliseSettings does. */
+    keys ? (s[key] === 'acro' ? 'acro' : 'angle') : (s[key] === 'angle' ? 'angle' : 'acro'),
+    (id) => (id === 'angle' ? 'Angle' : 'Acro'),
+    (id) => { s[key] = id; },
+  );
+}
+
+/*
+ * EVERY MINI GAME'S PAUSE, ONE SHAPE. The owner, 2026-11-08: "Yes make
+ * standard menu systems". The six were written one at a time, each a copy
+ * of the last with its words changed, and they had drifted: a dogfight
+ * restarted "the round" but changed and left "the fight", Infected
+ * restarted "the match" and left "the round", ribbon cutting changed "the
+ * ribbons" and left "ribbon cutting", and five of the six said Quit to
+ * title over a press that lands on the Mini games page (fromGame in act).
+ * Now one table holds what differs, the one word for what the game plays
+ * (a match, a round, a fight) and the two notes, and this builds the same
+ * rows in the same order for every game:
+ *
+ *   Resume / Restart the X / Change the X / the game's own extras
+ *   Does it feel wrong?  tune, flight mode, rates
+ *   Elsewhere            Settings / Leave the X / Back to Mini games
+ *
+ * so Escape, down, down is Change on every game, and the way out reads the
+ * same wherever the pilot paused. The results table's Change button uses
+ * the same word, in each game's own HUD file. Back to Mini games says where
+ * the press lands, which is the Mini games page only when there is one:
+ * with rooms off (the Steam build's offline single player) it is Quit to
+ * title, because that is where it goes.
+ */
+const MINI_GAME_PAUSE = {
+  ball: {
+    noun: 'match',
+    change: 'How many a side, how well the bots play, and when it ends.',
+    leave: 'Fly on here alone, with no bots and no clock.',
+  },
+  drift: {
+    noun: 'round',
+    change: 'Bots, and how well they film.',
+    leave: 'Film on here alone, with no bots.',
+  },
+  infected: {
+    noun: 'match',
+    change: 'The waiting room: the bots, how good each one is, the round and the head start.',
+    leave: 'Fly the school on your own, with no bots.',
+  },
+  goats: {
+    noun: 'round',
+    change: 'Bots, how well they herd, and when the round ends.',
+    leave: 'Herd on here alone, with no bots and no clock.',
+  },
+  ribbon: {
+    noun: 'round',
+    change: 'Bots, how good they are, how long the ribbons are and the round.',
+    leave: 'Fly on here with no ribbons and no bots.',
+  },
+  dogfight: {
+    noun: 'fight',
+    change: 'Bots, how good they are, the round and how hard hits land.',
+    leave: 'Fly on here with no guns and no bots.',
+    extra: [{ label: 'Gun and missile buttons', action: 'fight-buttons', note: 'Pick a button or switch for each, and test them.' }],
+  },
+};
+
+/* The way out of a mini game, for its pause and for a game room's. */
+function miniGameExitLabel(roomsOn) {
+  return roomsOn ? 'Back to Mini games' : 'Quit to title';
+}
+
+/*
+ * THE WAYS OUT OF A ROOM, for its pause menu and for a results page in it.
+ * Each row says where the press lands. Leave room is the step before the
+ * room, the Multiplayer page (Ui.roomLeft); Quit to title is the cover and
+ * leaves the room too. A game's room has one way out, because both rows
+ * would land on the Mini games page: Back to Mini games, as the game's
+ * solo pause says it. Leave room used to keep the pilot on the pause menu
+ * over the map, flying solo, which the owner read as a menu that led
+ * nowhere (2026-11-28).
+ */
+function roomExitRows(r) {
+  const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
+  if (game) {
+    return [{ label: miniGameExitLabel(true), action: 'room-title', note: 'Leaves the room too.' }];
+  }
+  return [
+    { label: 'Leave room', action: 'room-leave', note: 'Back to Multiplayer.' },
+    { label: 'Quit to title', action: 'room-title', note: 'Leaves the room too.' },
+  ];
+}
+
+function miniGamePauseItems(s, game, flightKey, roomsOn, quadRow = null) {
+  const g = MINI_GAME_PAUSE[game] || MINI_GAME_PAUSE.dogfight;
+  return [
+    { label: 'Resume', action: 'resume', primary: true },
+    { label: `Restart the ${g.noun}`, action: 'restart' },
+    { label: `Change the ${g.noun}`, action: 'fight-change', note: g.change },
+    ...(g.extra || []),
+    { label: 'Does it feel wrong?', section: true },
+    ...(quadRow ? [quadRow] : []),
+    tuneItem(s, true),
+    flightModeItem(s, flightKey),
+    {
+      label: 'Rates',
+      value: ratesShort(s.rates),
+      action: 'rates',
+      note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+    },
+    { label: 'Elsewhere', section: true },
+    { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+    { label: `Leave the ${g.noun}`, action: 'fight-leave', note: g.leave },
+    { label: miniGameExitLabel(roomsOn), action: 'title', note: `Ends the ${g.noun}.` },
+  ];
 }
 
 /* The way back into the flight feel question, after its one automatic
@@ -4154,7 +5739,7 @@ function tuneSliderItem(label, note, spec, cur, set, step) {
 function airGripItem(s) {
   return tuneSliderItem(
     'Air grip',
-    `How much the air holds the quad back, so how far it carries with the sticks centred. Left and it coasts on and runs faster; right and the air grips it, it stops sooner and tops out slower. ${AIR_GRIP_STOCK} is the quad as it ships. Changing it mid lap voids the lap, and a flight off ${AIR_GRIP_STOCK} stays off the public board.`,
+    `How much the air holds the quad back, so how far it carries with the sticks centred. Left and it coasts on and runs faster; right and the air grips it, it stops sooner and tops out slower. ${tuneDefaultsFor(s.airframe).airGrip} is the quad as it ships, set from the tunes pilots sent. Changing it mid lap voids the lap, and a lap flown off ${tuneDefaultsFor(s.airframe).airGrip} posts to the public board tagged Tuned.`,
     {
       cliMin: AIR_GRIP_MIN, cliMax: AIR_GRIP_MAX, scale: 1, decimals: 0, unit: '%',
     },
@@ -4167,7 +5752,7 @@ function airGripItem(s) {
 function motorKvItem(s) {
   return tuneSliderItem(
     'Motor power',
-    `How much speed the motors make for a volt, their KV. Left is softer: a gentler punch and a lower top speed. Right is punchier, and the pack sags more for it, and the quad hovers lower on the stick. ${MOTOR_KV_STOCK} is the quad as it ships. Changing it mid lap voids the lap, and a flight off ${MOTOR_KV_STOCK} stays off the public board.`,
+    `How much speed the motors make for a volt, their KV. Left is softer: a gentler punch and a lower top speed. Right is punchier, and the pack sags more for it, and the quad hovers lower on the stick. ${tuneDefaultsFor(s.airframe).motorKv} is the quad as it ships, set from the tunes pilots sent. Changing it mid lap voids the lap, and a lap flown off ${tuneDefaultsFor(s.airframe).motorKv} posts to the public board tagged Tuned.`,
     {
       cliMin: MOTOR_KV_MIN, cliMax: MOTOR_KV_MAX, scale: 1, decimals: 0, unit: '%',
     },
@@ -4177,9 +5762,9 @@ function motorKvItem(s) {
   );
 }
 
-function tuningItem(s, caps) {
+function tuningItem(s, caps, label = 'Flight feel tuning') {
   return toggle(
-    'Flight feel tuning',
+    label,
     `Off by default. On, ${tuneSliderWords(caps) || 'the tuning sliders'} join Weight between the sticks while the quad is on the ground, and a flight flown on your own sliders ends with a question: did that feel better than the stock quad? Nothing is sent unless you say yes. Off, the quad flies as it ships whatever the sliders say. Switching it mid lap voids the lap if it changes the quad you are flying.`,
     Boolean(s.feelTuning),
     (v) => { s.feelTuning = Boolean(v); },
@@ -4212,6 +5797,31 @@ function feelItem() {
  * `scaleNow` is Auto's resolution factor, from main.js, so the note can say
  * what it is doing rather than what it might do.
  */
+/* The Steam edition's language row. The names are in their own scripts so a
+ * pilot who cannot read the current language can find theirs. Picking one
+ * saves it and reloads the page, which is the one place the text is rebuilt
+ * from scratch, so no screen has to be repainted in place. */
+function languageItem() {
+  const shipped = LANGUAGES.filter((l) => SHIPPED.includes(l.code));
+  const nameOf = (c) => (shipped.find((l) => l.code === c) || shipped[0]).name;
+  const cur = currentLanguage();
+  const set = (c) => {
+    if (c === cur) {
+      return;
+    }
+    setLanguage(c).then(() => window.location.reload());
+  };
+  return {
+    label: 'Language',
+    note: 'The language of the menus. The game restarts to apply it.',
+    value: nameOf(cur),
+    current: cur,
+    options: shipped.map((l) => ({ value: l.code, label: l.name })),
+    pick: (v) => set(v),
+    adjust: (d) => set(cycle(shipped.map((l) => l.code), cur, d)),
+  };
+}
+
 function graphicsItem(s, scaleNow) {
   const id = normalizeGraphics(s.graphics);
   const pct = Math.round((Number(scaleNow) || 1) * 100);
@@ -4267,7 +5877,7 @@ function lowLatencyNote(on, info) {
   }
   return granted
     ? `On, and this browser is using it. ${what}`
-    : `On, but this browser did not grant it, so frames still queue behind the page. ${what} Not every browser can; if you just switched it on, reload.`;
+    : `On, but this browser did not grant it, so frames still queue behind the page. ${what} Not every browser can; if you just switched it on, reload.${steamLine('The Steam edition can run with vsync off.')}`;
 }
 
 /*
@@ -4390,8 +6000,12 @@ function locationHashScreen() {
  * straight back to the aircraft. When there is an indoor freestyle space to
  * fly, this is the one function that has to change.
  */
-function freestyleOffered(airframeId) {
-  return airframeById(airframeId).trackClass !== 'micro';
+function freestyleOffered(airframeId, mapId) {
+  /* Since the quad picker (2026-10-28) a whoop flies any freestyle world it
+   * was picked for, so a whoop seated in one keeps freestyle; a whoop with
+   * a track seated is still a racer, as before. */
+  return airframeById(airframeId).trackClass !== 'micro'
+    || MAPS.some((m) => m.id === mapId && m.mode === 'freestyle');
 }
 
 /*
@@ -4632,8 +6246,7 @@ const WAYS = [
     mode: 'race',
     label: 'Five inch racing',
     art: 'assets/gate/race.jpg',
-    blurb: 'A gated track on a sixty metre field, against the clock. A 710 gram 6S quad at forty metres a second, and every lap you finish can go on the public board.',
-    facts: ['6S', '220 mm', 'The board'],
+    blurb: 'A gated track on an outdoor field, against the clock. A big, fast racing quad, and every lap you finish can go on the public board.',
   },
   {
     id: 'race-whoop65',
@@ -4646,8 +6259,9 @@ const WAYS = [
      * picture is a whoop's and the hands get the five inch. The old line
      * promised three times the angular acceleration, which was true of a
      * plant nothing selects now. */
-    blurb: 'The same clock, indoors. A 65 mm ducted whoop through a track that fits in a living room, on 28 inch gates.',
-    facts: ['1S', '65 mm', 'Indoors'],
+    /* 1S, as the five inch's says 6S: bug-eb0552d6, and the cards' fact
+     * pills that said it went with the pills on 2026-10-20. */
+    blurb: 'The same clock, indoors. A tiny ducted whoop through a track that fits in a living room.',
   },
   {
     id: 'freestyle-5inch',
@@ -4655,16 +6269,18 @@ const WAYS = [
     mode: 'freestyle',
     label: 'Freestyle',
     art: 'assets/gate/freestyle.jpg',
-    /* No clock and no score in the line, because neither is on until a
-     * pilot asks for them. See DEFAULTS.freestyleScoring. The aircraft is
-     * named because this card seats one: the town is five hundred metres
-     * across and it is the five inch's. */
-    blurb: 'The whole town on the five inch, or a map you build yourself. Roofs, alleys and a level crossing, or cranes and bandos wherever you put them. No clock, no gates, and trick names are a switch inside.',
-    /* The mode's three, not the machine's, and the machine is on the card
-     * anyway: the plan mark over the picture is the five inch's. Three
-     * words that fit one line on a landscape phone, where the blurb is
-     * hidden and these are the whole of the card. */
-    facts: ['No gates', 'No clock', 'Build a map'],
+    /* More than one place, so more than one picture (the owner, 2026-10-20:
+     * "reflect all the available maps, not just the town"): the town large,
+     * Nick Burns' house and Hibari Yard beside it, panels of one page with
+     * ink between them. The two small ones are the map picker's own
+     * thumbnails, so the browser has them when the picker opens. */
+    arts: ['assets/gate/freestyle.jpg', 'assets/thumbs/house.jpg', 'assets/thumbs/yard.jpg'],
+    /* No clock in the line, because a clock is on only when a pilot asks
+     * for a scored run. Trick names are the switch the line names, on by
+     * default since 2026-12-06. See DEFAULTS.freestyleScoring. The maps are
+     * named so the card says there is more than the town, and the board's
+     * are counted in so a pilot knows the shelf keeps growing. */
+    blurb: "Every freestyle map: the town, the houses of Nick Burns, Heads and Joshua Bardwell, Thomas More's Shop, Sunnyfield, Shiokaze Point, Hibari Yard, and every map pilots have built and published to the board. No clock, no gates, and trick names are a switch inside.",
   },
 ].map((w) => ({ ...w, action: `way-${w.id}` }));
 
@@ -4682,16 +6298,43 @@ const WAYS = [
  * The picture is a frame of the builder's own 3D preview on the starter
  * map, written by scripts/gatecards.js like the other three. There is no
  * plan drawing over it, because the drawing is the aircraft to scale and
- * this card seats no aircraft. Its facts are amber, the builder's colour.
+ * this card seats no aircraft.
  */
 const BUILDER_CARD = {
   id: 'builder',
   label: 'Builder',
   art: 'assets/gate/builder.jpg',
   blurb: 'Make your own. A race track for the five inch, a room for the whoop, or a freestyle map of bandos, cranes and named gaps, drawn from above and flown from the same page.',
-  facts: ['Tracks', 'Rooms', 'Maps'],
   action: 'builder',
 };
+
+/*
+ * Career. THE FIRST CARD ON THE GATE, because it is where
+ * somebody who has never held a radio should start, and the gate is the
+ * first thing they see. It seats nothing: the career seats its own aircraft
+ * and world for each lesson and gives the pilot's own back when they leave
+ * (src/career/controller.js). The picture is a frame of a lesson, written
+ * by the Steam repack's scripts/career-card.js.
+ */
+const CAREER_CARD = {
+  id: 'career',
+  label: 'Career',
+  art: 'assets/gate/career.jpg',
+  blurb: 'From your first hover to a pro licence. Learn to fly, earn your Rookie Licence, then race or freestyle up a skill tree. Start here if you have never flown.',
+  facts: [`${CAREER_LESSONS} lessons`, 'Skill tree', 'Race or freestyle'],
+  action: 'career',
+};
+
+/* Whether this browser has flown a lesson. A pilot who has not is shown the
+ * career first on the gate. */
+function careerStarted() {
+  try {
+    const store = globalThis.localStorage;
+    return Boolean(store && (store.getItem(CAREER_PROGRESS_KEY) || store.getItem(CAREER_PROGRESS_KEY_V1)));
+  } catch (e) {
+    return true;
+  }
+}
 
 /* The way that is seated right now, which is what the gate's cursor opens
  * on and what a menu that has been backed out of returns to. The mode is
@@ -4750,11 +6393,82 @@ function clearLocationHash() {
  */
 const OSD_NUMBERS_MS = 62;
 const OSD_CLOCK_MS = 31;
+/*
+ * THE PERFORMANCE READOUT (the Show FPS row), what each number is and is
+ * not, because the owner's ask of 2026-11-06 was "ensure the frame count is
+ * accurate" after a pilot read 58 fps on a flight that looked choppy.
+ *
+ * The old readout counted the frame callbacks. A callback is not a frame: a
+ * frame the GPU guard held back, a frame the cap skipped and a frame the
+ * timer loop ran between two refreshes were all counted, so a saturated GPU
+ * that was really showing thirty frames a second read as sixty. FPS here
+ * is the frames this page DREW, counted at the draw, over the last
+ * PERF_TEXT_MS. The frame time is the interval between drawn frames, and
+ * the one in a hundred slowest of the last PERF_RING of them is the "1%
+ * low" the hardware videos show. CPU is the share of wall time the frame
+ * callback took on this page's main thread, this page's and not the
+ * machine's: a browser's page cannot read the machine's load, and saying
+ * "CPU 31%" of a machine that is at 90% from a stream encoder would be a
+ * lie. GPU is likewise an estimate and labelled as one in the row's note:
+ * the guard's fence time is how long the GPU took to finish each frame
+ * after it was sent, everything else on the GPU included, so drawn frames
+ * a second times that time is the share of the second the GPU was on this
+ * page's frames, clamped at 100. A GPU shared with a stream encoder reads
+ * high here while the fps reads fine, which is the shape of the report
+ * that asked for this.
+ *
+ * Cost: nothing when the row is off (one boolean test a frame in main.js).
+ * On, one canvas copy and one rectangle a drawn frame for the graph, four
+ * text writes twice a second, no allocation per frame.
+ */
+const PERF_TEXT_MS = 500;
+/* Drawn frames kept for the 1% low and the worst frame: three seconds at
+ * sixty. */
+const PERF_RING = 180;
+/* The frame time line, in backing pixels before the device ratio: one
+ * column a drawn frame, about four seconds at sixty, the height three
+ * times the frame the guard measures against. CSS scales it to the box. */
+const PERF_GRAPH_W = 260;
+const PERF_GRAPH_H = 64;
+const PERF_GRAPH_FRAMES = 3;
+/* The MEM row walks the whole scene (vram.js), so it is read this often
+ * and never per frame. */
+const PERF_MEM_MS = 5000;
+/* How soon the track of the week is asked for again after a failed ask,
+ * or once the week it named has ended. See weekCard. */
+const WEEK_RETRY_MS = 30000;
 
 export class Ui {
+  /*
+   * PLAYING A MINI GAME THROUGH THE MAP CARDS (playMapGame): the cards are
+   * only how a one map game is flown, never a place the pilot chose, so
+   * while its pages are up (how to play, Set the match, the quad, the
+   * room's sheet) the cards are not drawn behind them. They were, and a
+   * pilot who chose Mini games saw Freestyle maps and thought the menu had
+   * sent them to the wrong place (the owner, 2026-10-31). index.html hides
+   * them only while one of those pages is open, so a page that failed to
+   * load can never leave an empty screen.
+   */
+  get mapGamePick() {
+    return Boolean(this.mapGamePickOn);
+  }
+
+  set mapGamePick(on) {
+    this.mapGamePickOn = Boolean(on);
+    const screens = this.screens || {};
+    for (const sc of [screens.freestyle, screens.courses]) {
+      if (sc) {
+        sc.classList.toggle('is-gamepick', this.mapGamePickOn);
+      }
+    }
+  }
+
   constructor(root) {
     this.root = root;
     this.settings = loadSettings();
+    /* Whether the seated world is a RaceGOW room, set by src/main.js when
+     * it adopts one: the launch card's Laps row is then racegowLaps. */
+    this.racegowSeat = false;
     this.firstRun = detectFirstRun();
     /*
      * WHAT THIS SESSION IS FOR, which is half of the one question the front
@@ -4797,7 +6511,51 @@ export class Ui {
      * remembered is that the question was asked: the gate is the root of the
      * menu and it opens every visit. See craftGate below.
      */
-    const linkedAf = linkedCraft();
+    /* A map's link seats the map, and the aircraft the link names, or the
+     * one the map recommends when it names none. Until the quad picker a
+     * house named the whoop whatever ?craft= said. */
+    let linkedMapId = null;
+    let linkedBoardMap = null;
+    let roomLink = false;
+    try {
+      const q = new URLSearchParams(window.location.search);
+      linkedMapId = q.get('map');
+      linkedBoardMap = q.get('mapshare');
+      roomLink = Boolean(q.get('room'));
+    } catch (e) {
+      /* No URL to read. */
+    }
+    let linkedAf = linkedCraft() || craftForMap(linkedMapId);
+    /*
+     * A FREESTYLE MAP BY LINK IS ASKED ABOUT, whatever ?craft= says. The
+     * board's map links and the builder's Fly this map all said
+     * craft=5inch, so a pilot sent to Nick's house from the board got the
+     * five inch and no picker (the owner's report of 2026-10-28, "I was
+     * just given a 5 inch"). With ?fly=1 the picker opens before the
+     * flight (askQuadOnFly), and the quad seated under it is the one it
+     * opens on: the one this pilot ticked Always for here, else the one
+     * they last picked here, else the map's own, never the link's. A link
+     * that only lands on the title still seats what it names, as before,
+     * when the pilot has no answer of their own for the map. A room's link
+     * is the room's quad and is not asked. Race tracks never are: a track
+     * is its class's.
+     */
+    let quadAskKey = null;
+    if (!roomLink && MAPS.some((x) => x.id === linkedMapId && x.mode === 'freestyle')) {
+      const key = quadKeyFor(linkedMapId, linkedBoardMap);
+      const always = quadAlways(this.settings)[key];
+      const own = always || quadPicks(this.settings)[key];
+      const rec = craftForMap(linkedMapId) || '5inch';
+      /* A link to the title that names no quad leaves the seat as it is,
+       * as before the picker: `|| rec` here seated the map's own quad over
+       * a pilot's whoop on any ?map= address (check:seat, from 2026-10-28). */
+      linkedAf = own || (linkedFly() ? rec : linkedAf);
+      quadAskKey = always ? null : key;
+    }
+    if (craftForMap(linkedMapId)) {
+      this.settings.map = linkedMapId;
+      this.settings.freestyleMap = linkedMapId;
+    }
     if (linkedAf) {
       /*
        * seatAirframe alone, and NOT an assignment to settings.airframe first.
@@ -4838,6 +6596,9 @@ export class Ui {
     if (this.flyOnLoad) {
       dropLinkParam('fly');
     }
+    /* The map a ?fly=1 link's flight asks the quad picker about first, or
+     * null. See askQuadOnFly. */
+    this.quadAskOnFly = this.flyOnLoad ? quadAskKey : null;
     /* ?guide=1: the first flight guides, once more. See linkedGuide. */
     if (linkedGuide()) {
       for (const kind of GUIDE_KINDS) {
@@ -4859,6 +6620,15 @@ export class Ui {
      * back to false when the guide has said what it has to. See armGuide. */
     this.guided = false;
     this.boardCourses = [];
+    /* The track of the week, asked for once a session when Fly solo is first
+     * shown (weekCard), and null until the board answers. */
+    this.week = null;
+    this.weekAsked = false;
+    /* When the board was last asked, and whether that ask failed: a failed
+     * ask, or a week that has ended, is asked again (weekCard). */
+    this.weekAskedAt = -Infinity;
+    this.weekFailed = false;
+    this.weekBusy = false;
     /* The pilot's own tracks, read off this browser's library on entry to
      * the Track room. The board's half above it and this one are the two
      * things that room lists. See loadLocalCourses. */
@@ -4873,6 +6643,8 @@ export class Ui {
      * because the shell is the side that knows what can be chased. Null
      * hides the row, which is every freestyle map. */
     this.ghostRow = null;
+    /* The goat map is up: its row on the pause menu (goatItems). */
+    this.goatsOn = false;
     this.boardLoading = false;
     this.openingBoardCourse = false;
     this.onBoardCourse = null; /* (track) => Promise<boolean> */
@@ -4904,7 +6676,10 @@ export class Ui {
      */
     if (this.craftGate || !this.mode) {
       const at = WAYS.findIndex((w) => w.id === seatedWay(this.settings, this.mode).id);
-      this.cursor = at >= 0 ? at : 0;
+      /* Career. The career card is first, so the ways are
+       * one further along, and a pilot who has not started the career opens
+       * on it. */
+      this.cursor = !careerStarted() ? 0 : (at >= 0 ? at + 1 : 0);
     }
     /* Which course card the player has chosen, by courseCardKey, and the
      * last one they were on. The first says whose list is showing; the
@@ -4922,11 +6697,91 @@ export class Ui {
     this.reopenCard = null;
     this.sheetAfterKey = null;
     this.onAction = null;    /* (action, settings) => void */
+    /* (text) => void: a line for the pilot, shown by main.js as its notice
+     * (over a menu, above the command bar). */
+    this.onNotice = null;
     this.onSettings = null;  /* (settings) => void */
     /* () => void. Fly what was just seated from the starting blocks, now if
      * its world is on screen and after the load if one is building. main.js
      * owns the world, so only it can tell which. See flyCard. */
     this.onFlySeated = null;
+    /*
+     * FLYING TOGETHER (src/net/together.js), set by main.js only while rooms
+     * are on (?mp=1 until stage 8). roomsOn shows Fly together on a map and
+     * the Rooms tab; onFlyTogether(world) hosts a room on a picked map,
+     * onRooms(way) opens the Rooms shelf, onRoom(action) takes the room's
+     * pause rows, and roomInfo is the room the pilot is in, or null, which
+     * main.js keeps with setRoomInfo.
+     */
+    this.roomsOn = false;
+    this.onFlyTogether = null;
+    this.onRooms = null;
+    /* The multiplayer page's four doors (gatepages.js GATE_ROOMS), which
+     * main.js hands to together.js: 'host', 'find', 'code' or 'pilot'. */
+    this.onRoomsGate = null;
+    /*
+     * THE GATE'S PAGES. null is the gate's first page: the cover, which
+     * asks solo or multiplayer, while rooms are on, and the solo page
+     * while they are not. 'solo' and 'together' are the pages each answer
+     * turns to. Kept only for this visit, like the mode.
+     */
+    this.gatePage = null;
+    this.gateTurn = '';
+    this.gateSide = '';
+    /* Which door opened the Mini games page, 'cover', 'solo' or
+     * 'together': Back goes there. */
+    this.gamesFrom = '';
+    /* What multiplayer was asked for on its first page (GATE_MP_WAYS):
+     * '5inch', 'whoop', 'freestyle' or 'games', '' before it is asked. */
+    this.roomWay = '';
+    /* The mini games page: the panel last played, and whether the picker
+     * open now was opened from it, so Back from the picker turns to it
+     * rather than to the cover. ballHow: Quad Ball's door, answered on the
+     * page (gameDoor), for the room's way to carry on from. */
+    this.gameLast = '';
+    this.ballHow = '';
+    this.gameDooring = false;
+    this.gameReturn = false;
+    this.mapGamePick = false;
+    /*
+     * HOSTING, BETWEEN "HOST A ROOM" AND THE ROOM. A room is hosted on a
+     * map, so Host a room opens the map picker, and while it does the
+     * picker's one button is Host a room here: Enter and a double click
+     * host the map rather than flying it solo, which is what they did
+     * before (the owner, 2026-10-26: "if i double click on a map at this
+     * point currently it is not multi player, even though i've clicked
+     * host a room"). { way } while it lasts, null otherwise.
+     */
+    this.hostPick = null;
+    /* The picker opened on the pilots' half of its shelves (Made by
+     * pilots), by the front screen's Maps and Tracks panels. */
+    this.pilotsView = false;
+    /* What a double click on the hosting map page opens, in a few words
+     * ("link only"), from src/net/together.js; empty before a pilot has
+     * opened a first room, when the page of options is asked instead. */
+    this.hostKind = '';
+    /* Whether a flight is under the page on screen: true from the moment
+     * one starts, through its pause, its results and their pages, and
+     * false again on the title (show). See roomDoorUp. */
+    this.runUnder = false;
+    /*
+     * DOGFIGHT (src/game/dogfight.js), the owner's ask of 2026-10-29: guns,
+     * missiles and bots on any map. fightPick is the picker opened from the
+     * gate's Dogfight panel, { from }, and while it lasts the picker's one
+     * button is Fight here. fightArmed says Set the fight and Arm up were
+     * answered for it. dogfight is the rules the seated world is fought
+     * under, or null when it is flown as ever; main.js reads it each frame.
+     * input is main.js's InputManager, for Arm up.
+     */
+    this.fightPick = null;
+    this.fightArmed = false;
+    this.dogfight = null;
+    this.input = null;
+    this.onFight = null;
+    this.onRoom = null;
+    this.roomInfo = null;
+    this.roomCounts = null;
+    this.roomCountsAt = 0;
     this.onMusicSkip = null; /* (dir) => void, -1 previous, +1 next */
     /* (screen) => void, fired by show(). The shell hangs the music
      * context off this: the flight crate plays on a flight, the menu bed
@@ -4995,6 +6850,10 @@ export class Ui {
     this.onFcOpen = null;    /* (page) => void */
     this.onFcSave = null;    /* (draft, { restart, exit, presetId }) => void */
     this.onFcAngle = null;   /* (on) => void, same sim_set_angle_mode as Settings */
+    /* Which stored choice is flying right now, 'flightMode' or
+     * 'keyRaceMode'. The shell replaces it with flightModeSetting in
+     * src/main.js; see flightModeItem. */
+    this.flightModeKey = () => 'flightMode';
     this.onFcMotor = null;   /* (motor, duty) => void, sim_motor_override */
     this.fc = new FcSession();
     this.fc.getFlightMode = () => (this.settings.flightMode === 'angle' ? 'angle' : 'acro');
@@ -5033,6 +6892,8 @@ export class Ui {
     this.freestyleRun = null;
     this.runPosted = null;
     this.resultsFastest = null;
+    /* The seated course's board laps with a ghost, from main.js (rivalRow). */
+    this.boardGhostTimes = null;
     /* What the results screen offers the board: { lapMs, threeMs, weight }
      * from the race's boardRow, the lap it would post and the weight it was
      * flown at, or null. resultsFastest stays the run's fastest lap, which
@@ -5058,6 +6919,10 @@ export class Ui {
     this.tuneProbe = null;
     this.tuneCaps = { air: true, kv: true };
     this.tuneBackup = null;
+    /* Set when a loaded tune (or Put mine back) rewrites the stored dump
+     * under the one 'custom' id, which the id alone cannot show: the shell
+     * reads it in applySettings, clears it, and loads the dump again. */
+    this.tuneDumpChanged = false;
     this.resultsTune = null;
     this.tuneAsked = new Set();
     /* The combinations already sent this session, so the Share row can say
@@ -5093,6 +6958,8 @@ export class Ui {
     this.stickProbe = null;
     /* Set by main.js; see setCraftProbe. */
     this.craftProbe = null;
+    /* Set by main.js; see setCareerProbe. */
+    this.careerProbe = null;
     /* The machine and the browser, as far as Stick help's advice and the
      * stick rows care. Read once: neither changes under a running page.
      * See src/ui/stickhelp.js. */
@@ -5119,6 +6986,17 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
+    /*
+     * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js). What
+     * the page has stored is read here, once, and kept: the frame loop never
+     * asks storage. `airMs` is the run airtime already counted, so a landing
+     * adds only what was flown since the last one; `armed` is a landing that
+     * made the pilot due and has not yet found room to put the card up, and
+     * `up` is the card on the glass.
+     */
+    this.invite = {
+      state: readInvite(inviteStorage()), airMs: 0, armed: false, up: false, reason: '', counted: false, shownAt: 0,
+    };
     /* The airtime at which the card first went up, for its eight seconds. */
     this.airHintAtMs = null;
     this.ptrX = null;
@@ -5206,7 +7084,7 @@ export class Ui {
     /* The height as a number and two tails: the desk's "above the ground"
      * and the phone's "up", which fits beside the speed on a small phone
      * held sideways. The sheet shows one; only the number is written. */
-    this.osdAlt = el('div', 'osd-sub', '');
+    this.osdAlt = el('div', 'osd-sub osd-alt', '');
     this.osdAltNum = el('span', '', '');
     this.osdAlt.append(this.osdAltNum, el('span', 'osd-alt-long', ' above the ground'), el('span', 'osd-alt-short', ' up'));
     this.osdThrBar = el('div', 'bar-fill warm');
@@ -5235,19 +7113,77 @@ export class Ui {
     sticks.append(this.osdStickLeft.box, this.osdAir.box, this.osdStickRight.box);
     this.osdSticks = sticks;
     this.bindAirSlider();
-    /* The crosshairs, at the centre of the canvas, which is the camera's
-     * axis. Four arms and a dot, and the shape class says which of them
-     * draw: see syncCrosshair and .osd-cross in index.html. */
+    /* The crosshairs, pinned at the centre of the OSD by .osd-cross in
+     * index.html and never moved from there. Four arms and a dot, and the
+     * shape class says which of them draw: see syncCrosshair. */
     this.osdCross = el('div', 'osd-cross is-off');
     this.osdCross.append(el('i', 'xh-l'), el('i', 'xh-r'), el('i', 'xh-t'), el('i', 'xh-b'), el('i', 'xh-dot'));
     this.osdCrossShape = 'off';
-    /* The FPS readout, counted in setOsd and shown by syncFps. */
-    this.osdFps = el('div', 'osd-fps');
-    this.osdFps.hidden = true;
-    this.osdFpsFrames = 0;
-    this.osdFpsAt = 0;
-    this.osd.append(this.osdFps, this.osdCross, top, packBlock, flightBlock, sticks, this.osdLaunch, this.buildTargetLock());
+    /* The performance readout, top left: fed by notePerf, shown and reset
+     * by syncPerf. Built once; the numbers are rewritten twice a second and
+     * the graph shifts one column a drawn frame, and only while the Show
+     * FPS row is on. */
+    /* Laid out like a hardware monitor's overlay, the owner's ask of
+     * 2026-11-06 with a picture of one: a coloured label column, the
+     * numbers in amber with their units small beside them, the API row
+     * carrying the frame rate in cream, and the frame time as a line under
+     * them with its latest number at the right. The rows a browser cannot
+     * fill (MEM, RAM) are hidden by syncPerf rather than shown empty. */
+    this.osdPerf = el('div', 'osd-perf');
+    this.osdPerf.hidden = true;
+    const perfRow = (label, kind, cells) => {
+      const row = el('div', `perf-row is-${kind}`);
+      const k = el('span', 'perf-k', label);
+      row.append(k);
+      const out = { row, label: k };
+      for (const [name, unit, cls] of cells) {
+        const v = el('b', cls ? `perf-v ${cls}` : 'perf-v', '');
+        row.append(v, el('i', 'perf-u', unit));
+        out[name] = v;
+      }
+      this.osdPerf.append(row);
+      return out;
+    };
+    this.perfGpu = perfRow('GPU', 'gpu', [['share', '%'], ['ms', 'ms']]);
+    this.perfMem = perfRow('MEM', 'gpu', [['mb', 'MB']]);
+    this.perfCpu = perfRow('CPU', 'cpu', [['share', '%'], ['ms', 'ms']]);
+    this.perfRam = perfRow('RAM', 'cpu', [['mb', 'MB']]);
+    this.perfFps = perfRow('WebGL', 'api', [['fps', 'FPS', 'is-fps'], ['low', '1% low'], ['hz', 'Hz']]);
+    this.perfFt = perfRow('Frametime', 'ft', [['ms', 'ms', 'is-ft']]);
+    this.perfGraph = el('canvas', 'perf-graph');
+    this.osdPerf.append(this.perfGraph);
+    /* What main.js can say that this file cannot: the API's name and the
+     * scene's uploads. See setPerfSource. */
+    this.perfSource = null;
+    this.perfMemAt = 0;
+    this.perfPrevY = -1;
+    this.perfCtx = null;
+    this.perfDpr = 0;
+    this.perfInk = null;
+    this.perfAt = 0;
+    this.perfCalls = 0;
+    this.perfDrawn = 0;
+    this.perfBusyMs = 0;
+    this.perfLastDraw = 0;
+    this.perfRing = new Float32Array(PERF_RING);
+    this.perfSort = new Float32Array(PERF_RING);
+    this.perfRingN = 0;
+    this.perfRingI = 0;
+    this.osd.append(this.osdPerf, this.osdCross, top, packBlock, flightBlock, sticks, this.osdLaunch, this.buildTargetLock(), this.buildFlightLineCard());
     r.append(this.osd);
+    /*
+     * THE BANNER IS NEVER PRINTED ON THE CLOCK (core.md CORE-4). The
+     * banner is centred at 22 percent of the height and grows both ways,
+     * so three lines at 720p were printed over the gate count and the
+     * record line, and at 540 over the AIR digits. It still centres there,
+     * and its top now stops below the clock block's foot (index.html
+     * .banner), which needs the foot and its own height as lengths: a
+     * ResizeObserver writes them when either box changes size, so a record
+     * line arriving or new words move it, and a ticking clock, which never
+     * changes a box's size, costs nothing. The banner is built below, so
+     * the observer is started there (watchBannerFit).
+     */
+    this.osdTopBlock = top;
 
     /*
      * The freestyle score, in its own overlay beside the OSD rather than
@@ -5268,6 +7204,15 @@ export class Ui {
      */
     this.chaseHud = new ChaseHud(r);
     this.chaseCarsOn = false;
+    /* Balloon chase (src/ui/balloonhud.js). main.js says when it is up. */
+    this.balloonHud = new BalloonHud(r);
+    /* 90%er goat herding (src/ui/goathud.js). main.js says when it is up. */
+    this.goatHud = new GoatHud(r);
+    /* Drift Matsuri's camera (src/ui/filmhud.js). main.js says when it is up. */
+    this.filmHud = new FilmHud(r);
+    /* The yard track on a house map (src/ui/yardhud.js). main.js says when
+     * it is up. */
+    this.yardHud = new YardHud(r);
 
     /*
      * THE STF MARK, FOUND: a layer of its own beside the score, for the
@@ -5290,6 +7235,7 @@ export class Ui {
      * stick calibration prompts, which have to read over a screen, so the
      * banner is appended after the screens rather than before. */
     this.banner = el('div', 'banner', '');
+    this.watchBannerFit();
     /* And a notice on a menu screen, which is not the banner: see
      * setMenuNotice. */
     this.menuNotice = el('div', 'menu-notice', '');
@@ -5349,13 +7295,31 @@ export class Ui {
         this.act(it.action);
       }
     });
-    this.frameBot.append(this.frameLegend, el('div', 'frame-gap'), this.framePrimary);
+    /* The way back to the room, on every menu page while the pilot is in
+     * one: see roomDoorUp. */
+    this.frameRoom = document.createElement('button');
+    this.frameRoom.type = 'button';
+    this.frameRoom.className = 'frame-room';
+    this.frameRoom.hidden = true;
+    this.frameRoomName = el('span', 'frame-room-name', '');
+    this.frameRoom.append(el('span', 'frame-room-go', 'Back to your room'), this.frameRoomName);
+    this.frameRoom.addEventListener('click', () => {
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      this.act('room-back');
+    });
+    this.frameBot.append(this.frameLegend, el('div', 'frame-gap'), this.frameRoom, this.framePrimary);
     r.append(this.frameTop, this.frameBot);
     /* A scroll anywhere in the shell can bring the primary row into sight or
      * take it out of it: see syncPrimaryButton. Captured, because a scroll
      * event does not bubble. One look per frame. */
     this.primaryFrame = 0;
-    r.addEventListener('scroll', () => {
+    r.addEventListener('scroll', (e) => {
+      /* A list that scrolled may have reached its foot, or left it. */
+      if (e.target && e.target.classList && e.target.classList.contains('menu-scroll')) {
+        this.markMenuMore(e.target);
+      }
       if (!this.primaryFrame) {
         this.primaryFrame = requestAnimationFrame(() => {
           this.primaryFrame = 0;
@@ -5404,6 +7368,50 @@ export class Ui {
     this.patreonLink = patreonAnchor();
     this.patreonSlot.append(this.patreonLink);
     chips.append(this.patreonSlot);
+    /* Get it on Steam, beside it. Null in the Steam edition. A press opens
+     * the Browser or Steam page, which says why before it says where. */
+    const wishlist = wishlistAnchor('title', '', () => this.openSteamPage('title'));
+    if (wishlist) {
+      chips.append(wishlist);
+    }
+    /*
+     * THE GATE'S OWN TOOLS, on every page of it (round 1 FUN-15 and
+     * CORE-10). The gate's pages are cards, and Settings, How to fly and
+     * Calibrate sticks were rows of the old title list that the gate
+     * replaced, so a pilot with a radio could not calibrate before a first
+     * flight and a parent could not turn the sound down from the front.
+     * Settings and Controls are stamps in the masthead now, beside Beta,
+     * Patreon and Steam, and a returning pilot gets one more, Fly again,
+     * which flies the last thing they flew (flyAgain).
+     *
+     * Real buttons, so Tab reaches them; Enter and Space on one are its
+     * own and never also the card under the cursor (the window's key
+     * handler would choose that card on the same press). F is Fly again's
+     * key on the gate. Shown only on the gate (syncGateTools): behind it
+     * the title's list has rows for all three.
+     */
+    const tool = (cls, label, run) => {
+      const b = btn(`gate-tool ${cls}`, '');
+      b.append(el('span', 'gate-tool-word', label));
+      b.addEventListener('click', run);
+      b.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.stopPropagation();
+        }
+      });
+      return b;
+    };
+    this.gateTools = el('div', 'gate-tools');
+    this.flyAgainBtn = tool('is-again', 'Fly again', () => this.flyAgain());
+    this.flyAgainWhat = el('span', 'gate-tool-what', '');
+    this.flyAgainBtn.append(this.flyAgainWhat, el('kbd', 'gate-tool-key', 'F'));
+    this.gateTools.append(
+      this.flyAgainBtn,
+      tool('is-settings', 'Settings', () => this.act('pilot')),
+      tool('is-controls', 'Controls', () => this.act('stickhelp')),
+    );
+    this.gateTools.hidden = true;
+    chips.append(this.gateTools);
     this.titleBest = el('div', 'brand-best', '');
     brand.append(this.titleBest);
     /*
@@ -5744,6 +7752,16 @@ export class Ui {
     this.freestyleHelp = freestyleBlock.help;
     freestyle.append(this.freestyleCards, this.boardMapStrip, freestyleBlock.stage);
     this.screens.freestyle = freestyle;
+    /*
+     * THE MAP PICKER, one for both rooms (src/picker/picker.js), the same
+     * file the board's Tracks and Maps tabs draw. Built on the first visit
+     * to either room and carried between them, because its shelves ARE the
+     * three ways in: Maps is this room, 5 inch and Whoop are the Tracks
+     * room with that aircraft seated. The strips above stay built, hidden,
+     * because the rows and the cursor still read the cards they list.
+     */
+    this.pickerHost = el('div', 'room-picker');
+    this.picker = null;
 
     /*
      * QUAD, and PILOT, which were one screen called Settings.
@@ -5838,6 +7856,60 @@ export class Ui {
     standingsBlock.stage.prepend(this.standingsTable);
     standings.append(standingsBlock.stage);
     this.screens.standings = standings;
+
+    /*
+     * MY TIMES: every track this pilot has flown, and their best on each
+     * (src/share/mytimes.js). The leaderboards redesign of 2026-12-09, from a
+     * Steam pilot who raced every course and found no time on any card. A
+     * list of rows rather than a drawn table, because here each row IS a
+     * thing to press: it opens that track's standings.
+     */
+    const mytimes = el('div', 'screen screen-page screen-mytimes');
+    mytimes.append(el('h2', null, 'My times'));
+    this.myTimesLede = el('p', 'rates-lede', '');
+    mytimes.append(this.myTimesLede);
+    const myTimesBlock = wrapMenu();
+    this.myTimesMenu = myTimesBlock.menu;
+    this.myTimesMenu.classList.add('menu-scroll');
+    this.myTimesHelp = myTimesBlock.help;
+    mytimes.append(myTimesBlock.stage);
+    this.screens.mytimes = mytimes;
+
+    /*
+     * CLUBS: a group board by code (src/share/clubs.js, the board's
+     * src/clubs.js). The same Steam pilot asked for a board their club could
+     * race on without everybody being Steam friends. Clubs lists the ones
+     * this computer joined and the way in; Club is one of them. Rows, so a
+     * pad and a radio reach every part of it.
+     */
+    const clubsPage = el('div', 'screen screen-page screen-clubs');
+    clubsPage.append(el('h2', null, 'Clubs'));
+    this.clubsLede = el('p', 'rates-lede', 'Race your club on one board. Join by the code your organiser gives you, or start one.');
+    clubsPage.append(this.clubsLede);
+    const clubsBlock = wrapMenu();
+    this.clubsMenu = clubsBlock.menu;
+    this.clubsMenu.classList.add('menu-scroll');
+    this.clubsHelp = clubsBlock.help;
+    clubsPage.append(clubsBlock.stage);
+    this.screens.clubs = clubsPage;
+
+    const clubPage = el('div', 'screen screen-page screen-club');
+    this.clubTitle = el('h2', null, 'Club');
+    clubPage.append(this.clubTitle);
+    this.clubLede = el('p', 'rates-lede', '');
+    clubPage.append(this.clubLede);
+    const clubBlock = wrapMenu();
+    this.clubMenu = clubBlock.menu;
+    this.clubMenu.classList.add('menu-scroll');
+    this.clubHelp = clubBlock.help;
+    clubPage.append(clubBlock.stage);
+    this.screens.club = clubPage;
+    /* A ?club= link from a club's page: offered first on Clubs. */
+    try {
+      this.clubPending = readClubCode(new URLSearchParams(window.location.search).get('club'));
+    } catch (e) {
+      this.clubPending = null;
+    }
 
     /*
      * THE LAUNCH CARD: the room the first design of this was missing.
@@ -6057,10 +8129,15 @@ export class Ui {
      */
     this.calRevBtn = btn('name-dialog-btn', 'Reverse');
     this.calRevBtn.hidden = true;
-    /* Only on the check step, where the two drawn gimbals are captioned
-     * and a pilot can see that they are on the wrong hands. */
+    /* On every step since 2026-12-12 (the owner: "Ensure stick calibration
+     * wizard is idiot proof"): the steps name a stick by its side, and a
+     * pilot whose throttle is on the other hand has to be able to say so
+     * where the words are wrong, not only on the last step. */
     this.calModeBtn = btn('name-dialog-btn', 'Swap stick mode');
     this.calModeBtn.hidden = true;
+    /* From the top, for a pilot who knows a step went wrong. */
+    this.calRestartBtn = btn('name-dialog-btn', 'Start again');
+    this.calRestartBtn.hidden = true;
     this.calSaveBtn = btn('name-dialog-btn on', 'Save mapping');
     this.calSaveBtn.disabled = true;
     this.calCancelBtn.addEventListener('click', () => this.act('calibrate-cancel'));
@@ -6068,11 +8145,27 @@ export class Ui {
     this.calZeroBtn.addEventListener('click', () => this.act('calibrate-zero-throttle'));
     this.calRevBtn.addEventListener('click', () => this.act('calibrate-reverse'));
     this.calModeBtn.addEventListener('click', () => this.act('calibrate-stick-mode'));
+    this.calRestartBtn.addEventListener('click', () => this.act('calibrate-restart'));
     this.calSaveBtn.addEventListener('click', () => this.act('calibrate-save'));
     calBtns.append(
-      this.calCancelBtn, this.calSkipBtn, this.calZeroBtn,
+      this.calCancelBtn, this.calRestartBtn, this.calSkipBtn, this.calZeroBtn,
       this.calRevBtn, this.calModeBtn, this.calSaveBtn,
     );
+    /*
+     * PICK WHICH STICK IS WHICH, by hand, on the check step only. One
+     * button per channel, naming the axis it reads; press it, push the
+     * stick you want for it, and that axis is the channel. See
+     * listenForChannel in input.js.
+     */
+    this.calAssign = el('div', 'cal-actions cal-assign');
+    this.calAssign.hidden = true;
+    this.calAssignBtns = {};
+    for (const ch of ['throttle', 'yaw', 'pitch', 'roll']) {
+      const b = btn('name-dialog-btn', ch);
+      b.addEventListener('click', () => this.act(`calibrate-assign-${ch}`));
+      this.calAssignBtns[ch] = b;
+      this.calAssign.append(b);
+    }
     calibrate.append(
       this.calKicker,
       this.calPrompt,
@@ -6080,6 +8173,7 @@ export class Ui {
       calSticks,
       this.calAxes,
       this.calList,
+      this.calAssign,
       calBtns,
     );
     this.screens.calibrate = calibrate;
@@ -6168,6 +8262,7 @@ export class Ui {
     const results = el('div', 'screen screen-results');
     const resultsCopy = el('div', 'results-copy');
     const resultsTop = el('div', 'results-top');
+    this.resultsTop = resultsTop;
     this.resultsKicker = el('div', 'results-kicker', '');
     this.resultsHead = el('h2', 'results-head', 'Run complete');
     this.resultsHero = el('div', 'results-hero');
@@ -6177,11 +8272,26 @@ export class Ui {
     this.resultsHero.append(this.resultsHeroCap, this.resultsHeroTime, this.resultsHeroMeta);
     this.resultsBody = el('div', 'results');
     this.resultsNote = el('p', 'results-note', '');
+    /*
+     * THE MAGAZINE'S RESULTS PAGE (round 1 FUN-4, ART-10). The copy is a
+     * sheet of paper with ink on it, as the career's results are, rather
+     * than thin type straight over a lit world: the stamps in its corner
+     * are the medal and the board's rank when either is known, and the
+     * gate strip under the laps is where the best lap won and lost its
+     * time. All of it is built once, when the screen opens, from what the
+     * run already kept (showResults, paintResultStamps); nothing on this
+     * page is touched per frame and nothing on it is fetched.
+     */
+    this.resultsStamps = el('div', 'results-stamps');
+    this.resultsGates = el('div', 'results-gates');
+    this.resultsGates.hidden = true;
     resultsTop.append(
+      this.resultsStamps,
       this.resultsKicker,
       this.resultsHead,
       this.resultsHero,
       this.resultsBody,
+      this.resultsGates,
       this.resultsNote,
     );
     /* The course that lap was flown on, drawn the way the board and the
@@ -6190,14 +8300,16 @@ export class Ui {
     this.resultsPlanWrap = el('div', 'results-plan');
     this.resultsPlan = planCanvas(null, 'Track plan');
     this.resultsPlanWrap.append(this.resultsPlan);
-    resultsTop.append(this.resultsPlanWrap);
+    /* Beside the page now, not in it: the course is the page's picture,
+     * framed in the open side where the world was (index.html). */
+    const resultsPlanHost = this.resultsPlanWrap;
     const resultsBlock = wrapMenu();
     this.resultsMenu = resultsBlock.menu;
     this.resultsHelp = resultsBlock.help;
     const resultsFoot = el('div', 'results-foot');
     resultsFoot.append(resultsBlock.stage);
     resultsCopy.append(resultsTop, resultsFoot);
-    results.append(resultsCopy);
+    results.append(resultsCopy, resultsPlanHost);
     /*
      * THE MANGA PAGE (FREESTYLE-MAPS-PLAN.md section 3.2 item 6): a freestyle
      * run's results as three to five panels, down the open side of the
@@ -6354,6 +8466,28 @@ export class Ui {
     if (this.screen === 'title' || this.screen === 'paused') {
       this.renderMenu();
     }
+  }
+
+  /*
+   * THE GOAT MAP'S ROW on the pause menu, as an array to spread in place,
+   * when the map is the goat map (`goatsOn`, which goatFrame in main.js
+   * keeps). A goat in Heads' garage stays there through every crash and
+   * restart, which is the game, so this is how a pilot plays it again
+   * without leaving the map. Under the rows that keep the pilot flying, so
+   * no muscle memory lands on it.
+   */
+  goatItems() {
+    /* A goat herding room's herd is the host's and its rounds let the
+     * goats out: one page letting its own out would leave it herding goats
+     * nobody else has. */
+    if (!this.goatsOn || (this.roomInfo && this.roomInfo.goats)) {
+      return [];
+    }
+    return [{
+      label: 'Let the goats out',
+      action: 'goats-out',
+      note: 'Every goat back out on the street and the clock reset, to herd them all again. A goat you have seen stays seen.',
+    }];
   }
 
   /* The Ghost row where the shell has provided one, as an array so the two
@@ -6592,9 +8726,31 @@ export class Ui {
    * the confirming button takes focus instead. Resolves true or false, and
    * a backdrop click or Escape is false.
    */
-  askConfirm({ title, detail, yes, no }) {
+  /*
+   * A GUARDED QUESTION, `guard: true`: one whose `yes` changes something a
+   * pilot must never get by accident, and the 3D mode row is why it exists
+   * (see mode3dRow). Three things differ from a plain one, and each closes a
+   * way an accident got through:
+   *
+   *   - `no`, the safe answer, is where the cursor starts, and Enter, Space
+   *     and a pad's select answer the button the cursor is ON, not always
+   *     yes. A second press of whatever opened the question lands on `no`.
+   *   - nothing is accepted for CONFIRM_GUARD_DEAF_MS, so a double click or
+   *     a double press is swallowed whole, wherever the box lies under it.
+   *   - a pad steps between the two with left and right and answers with
+   *     select, as on the quad picker, once its sticks have been seen at
+   *     rest; back is Escape. A plain question takes back and left as
+   *     Escape and never takes select, so a pad could not answer yes at all.
+   *
+   * `escape` may be null here, for a question that walking away leaves
+   * unanswered: the promise resolves null and the caller does nothing.
+   */
+  askConfirm({
+    title, detail, yes, no, escape = false, guard = false,
+  }) {
     return new Promise((resolve) => {
       this.nameWait = resolve;
+      this.guardDialog = Boolean(guard);
       const box = el('div', 'name-dialog-box');
       box.append(el('h2', null, title));
       if (detail) {
@@ -6631,18 +8787,55 @@ export class Ui {
        * swallow input that was already queued when the dialog opened.
        */
       const openedAt = performance.now();
+      const deafMs = guard ? CONFIRM_GUARD_DEAF_MS : CONFIRM_DEAF_MS;
       const finish = (v) => {
-        if (performance.now() - openedAt < CONFIRM_DEAF_MS) {
+        if (performance.now() - openedAt < deafMs) {
           return;
         }
         this.closeNameDialog(v);
       };
+      /* A guarded question's cursor: 0 is `no`, 1 is `yes`. The lit button
+       * is the one Enter answers, so what is drawn is what a press does. */
+      let at = 0;
+      const paint = () => {
+        noBtn.classList.toggle('on', at === 0);
+        yesBtn.classList.toggle('on', at === 1);
+        (at === 1 ? yesBtn : noBtn).focus();
+      };
+      const guardKey = (e) => {
+        const step = { ArrowLeft: 0, ArrowUp: 0, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          finish(at === 1);
+        } else if (e.key === 'Escape') {
+          finish(escape === null ? null : Boolean(escape));
+        } else if (e.key === 'n' || e.key === 'N') {
+          finish(false);
+        } else if (step !== undefined || e.key === 'Tab') {
+          at = step !== undefined ? step : 1 - at;
+          paint();
+        } else {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+      };
       const onKey = (e) => {
+        if (guard) {
+          guardKey(e);
+          return;
+        }
         if (e.key === 'Enter' || e.key === 'y' || e.key === 'Y') {
           e.preventDefault();
           e.stopPropagation();
           finish(true);
-        } else if (e.key === 'Escape' || e.key === 'n' || e.key === 'N') {
+        } else if (e.key === 'Escape') {
+          /* `escape` is what walking away answers. False for a question;
+           * true for a notice whose other button changes something, so
+           * Escape can never be the press that changes it. */
+          e.preventDefault();
+          e.stopPropagation();
+          finish(Boolean(escape));
+        } else if (e.key === 'n' || e.key === 'N') {
           e.preventDefault();
           e.stopPropagation();
           finish(false);
@@ -6652,41 +8845,267 @@ export class Ui {
       this.nameDialog.addEventListener('keydown', onKey, true);
       yesBtn.addEventListener('click', () => finish(true));
       noBtn.addEventListener('click', () => finish(false));
-      yesBtn.focus();
+      if (guard) {
+        paint();
+        /* A click beside the buttons (the second half of the double click
+         * that opened this, say) takes the focus off them, and the keys
+         * would then reach nobody. It answers nothing: it puts the focus
+         * back on the lit button. closeNameDialog removes it. */
+        this.nameClickHandler = (e) => {
+          if (!(e.target && e.target.closest && e.target.closest('button'))) {
+            paint();
+          }
+        };
+        this.nameDialog.addEventListener('click', this.nameClickHandler);
+      } else {
+        yesBtn.focus();
+      }
     });
+  }
+
+  /*
+   * THE QUAD PICKER, a manga page (the owner's mockup of 2026-10-28, and
+   * his report that the plain box shipped first was not it): the map's name
+   * lettered across the top, the two quads as panels with the recommended
+   * one first, FLY, Tune this quad, "Always fly the whoop here", and Back.
+   * On the overlay askConfirm uses, for the same reasons, and with the same
+   * deaf period, because it opens under the click or the link that chose
+   * the map. The cursor starts on the quad this pilot last picked here,
+   * else the one the map recommends, so Enter flies what they flew last
+   * time. Arrows or a click choose a panel, Enter, FLY or a double click
+   * flies it, Escape is Back. A radio pilot gets the same through the pad
+   * (see pollPad): left and right, the menu switch, back.
+   *
+   * Resolves { craft, always, tune } or null for Back. `always` is the box,
+   * `tune` says Tune this quad was pressed rather than FLY.
+   */
+  askQuad(world, mapName, key) {
+    const rec = (world && world.craft) || '5inch';
+    const scale = (world && world.mapScale) || 1;
+    const start = quadPicks(this.settings)[key] || rec;
+    return new Promise((resolve) => {
+      this.nameWait = resolve;
+      this.quadDialog = true;
+      const box = el('div', 'name-dialog-box qp-page');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-label', `Pick your quad for ${mapName}`);
+      const head = el('div', 'qp-head');
+      const title = el('h2', 'qp-title');
+      const words = String(mapName || 'This map').trim().split(/\s+/);
+      const last = words.length > 1 ? words.pop() : null;
+      title.append(document.createTextNode(words.join(' ')));
+      if (last) {
+        title.append(document.createTextNode(' '), el('span', 'qp-alt', last));
+      }
+      head.append(el('div', 'qp-kicker', 'Pick your quad'), title);
+      const panels = el('div', 'qp-panels');
+      panels.setAttribute('role', 'radiogroup');
+      panels.setAttribute('aria-label', 'Quad');
+      const order = QUAD_PICK_CRAFT.slice().sort((x, y) => (y.id === rec) - (x.id === rec));
+      const names = [title];
+      const cards = order.map((c) => {
+        const copy = quadPickCopy(c.id, rec, scale, world && world.id);
+        const card = el('div', 'qp-panel');
+        card.tabIndex = -1;
+        card.setAttribute('role', 'radio');
+        card.dataset.craft = c.id;
+        card.setAttribute('aria-label', `${c.name.join(' ')}, ${copy.stamp}. ${copy.says}`);
+        const name = el('h3', `qp-name${c.id === '5inch' ? ' is-five' : ''}`);
+        const said = craftWords(c);
+        name.append(document.createTextNode(said[0]));
+        if (said[1]) {
+          name.append(document.createTextNode(' '), el('span', 'qp-alt', said[1]));
+        }
+        names.push(name);
+        const pic = el('div', 'qp-pic');
+        const img = el('img', 'qp-art');
+        img.src = c.art;
+        img.alt = '';
+        img.decoding = 'async';
+        pic.append(el('span', 'qp-speed'), img, el('span', 'qp-balloon', copy.says));
+        if (copy.fit) {
+          const fit = el('span', 'qp-fit');
+          fit.append(el('b', null, copy.fitLabel));
+          fit.insertAdjacentHTML('beforeend', quadFitSvg(copy.fit, c.id));
+          pic.append(fit);
+        }
+        const foot = el('div', 'qp-foot');
+        for (const [icon, words2] of copy.chips) {
+          const chip = el('span', 'qp-chip');
+          chip.insertAdjacentHTML('beforeend', QUAD_CHIP_ICON[icon]);
+          chip.append(document.createTextNode(words2));
+          foot.append(chip);
+        }
+        const tl = quadTuneLine(this.settings, c.id, c.word);
+        const tune = el('span', 'qp-tune');
+        tune.append(document.createTextNode(`${tl.text}: `), el('u', null, tl.tune), el('br'), document.createTextNode(tl.camera));
+        foot.append(tune);
+        card.append(el('span', `qp-stamp${copy.rec ? '' : ' is-other'}`, copy.stamp), name, pic, foot);
+        panels.append(card);
+        return card;
+      });
+      const caption = el('div', 'qp-caption');
+      const fly = btn('qp-btn qp-fly', 'Fly');
+      const tuneBtn = btn('qp-btn', 'Tune this quad');
+      const check = el('label', 'qp-check');
+      const tick = el('input');
+      tick.type = 'checkbox';
+      const checkWords = el('span');
+      check.append(tick, checkWords);
+      const back = btn('qp-btn', 'Back');
+      const keys = el('span', 'qp-keys');
+      keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> to choose \u00b7 <kbd>Enter</kbd> to fly \u00b7 <kbd>Esc</kbd> back';
+      caption.append(fly, tuneBtn, check, back, keys);
+      box.append(head, panels, caption);
+      this.nameDialog.textContent = '';
+      this.nameDialog.append(box);
+      this.nameDialog.hidden = false;
+      let chosen = cards.find((c) => c.dataset.craft === start) || cards[0];
+      const choose = (card) => {
+        chosen = card;
+        for (const c of cards) {
+          const on = c === card;
+          c.classList.toggle('is-chosen', on);
+          c.setAttribute('aria-checked', on ? 'true' : 'false');
+          c.tabIndex = on ? 0 : -1;
+        }
+        const q = QUAD_PICK_CRAFT.find((c) => c.id === card.dataset.craft);
+        checkWords.textContent = `Always fly the ${q.word} here`;
+      };
+      choose(chosen);
+      /* Lettered now and again on a resize, a phone turned while it is up,
+       * which repaints only a title whose size or room changed. */
+      const letter = () => {
+        if (!box.isConnected) {
+          window.removeEventListener('resize', letter);
+          return;
+        }
+        for (const h of names) {
+          letterHeading(h);
+        }
+      };
+      letter();
+      window.addEventListener('resize', letter);
+      const openedAt = performance.now();
+      const finish = (v) => {
+        if (performance.now() - openedAt < CONFIRM_DEAF_MS) {
+          return;
+        }
+        this.quadDialog = false;
+        document.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('resize', letter);
+        this.closeNameDialog(v);
+      };
+      const answer = (tune) => finish({ craft: chosen.dataset.craft, always: tick.checked, tune });
+      /* On the document, not the dialog, so a key still answers when focus
+       * has fallen to the page behind (a click on the dimmed backdrop puts
+       * it on the body, and the menus ignore keys while a dialog is up, so
+       * the page would go deaf). Off again when the page leaves the
+       * document, by any route: a dialog opened over it closes it. */
+      const onKey = (e) => {
+        if (!box.isConnected) {
+          document.removeEventListener('keydown', onKey, true);
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          e.stopPropagation();
+          const at = cards.indexOf(chosen);
+          const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : cards.length - 1;
+          choose(cards[(at + step) % cards.length]);
+          chosen.focus();
+        } else if (e.key === 'Enter') {
+          /* Enter on a focused button or the box is that control's own
+           * press; everywhere else it is FLY. */
+          if (e.target === tuneBtn || e.target === back || e.target === tick) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          answer(false);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(null);
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
+      for (const card of cards) {
+        card.addEventListener('click', () => choose(card));
+        card.addEventListener('dblclick', () => {
+          choose(card);
+          answer(false);
+        });
+      }
+      fly.addEventListener('click', () => answer(false));
+      tuneBtn.addEventListener('click', () => answer(true));
+      back.addEventListener('click', () => finish(null));
+      chosen.focus();
+    });
+  }
+
+  /* The lens row, shared by the Quad room, Settings and the Rates screen so
+   * the three cannot drift: the same setting, the same note, one definition.
+   * The camera applies it at once (applySettings in src/main.js). */
+  cameraFovRow(s) {
+    return choice(
+      'Field of view',
+      'Wider sees more, narrower magnifies. Narrow matches what an FPV lens does to the middle of the frame; Standard gives some of that back for width; Widest is as wide as this picture can honestly go, and the gates will look smaller for it.',
+      CAMERA_FOVS,
+      s.cameraFov,
+      fovWord,
+      (n) => { s.cameraFov = n; },
+    );
+  }
+
+  /* The fisheye row, beside the lens row wherever that is, one definition.
+   * The grade applies it at once (setFisheye in src/main.js). */
+  cameraFisheyeRow(s) {
+    return choice(
+      'Fisheye',
+      'Bends the picture the way a real FPV lens does: the corners stay where the field of view puts them, the edges squeeze in and the middle gets bigger. Off is a straight, rectilinear picture. If wide views make you motion sick, try Slight or Medium, and take a wider field of view to get the width back.',
+      FISHEYE_LEVELS,
+      s.fisheye,
+      (n) => FISHEYE_NAMES[n] || `${n}`,
+      (n) => { s.fisheye = n; },
+    );
   }
 
   /* The camera tilt stepper, shared by the Quad room (where it is the
    * machine's setting) and the Rates screen (where the yaw it rolls into the
    * picture is tuned). One definition, so the two cannot drift. */
   cameraAngleRow(s) {
-    return stepper(
+    /* A drag track with the number beside it, the Weight row's make: drag,
+     * arrow keys or type, all landing on one setter and one clamp. */
+    const spec = {
+      cliMin: CAMERA_ANGLE_MIN, cliMax: CAMERA_ANGLE_MAX, scale: 1, decimals: 0, unit: '°',
+    };
+    const set = (v) => {
+      const before = s.cameraAngle;
+      s.cameraAngle = clampCameraAngle(v);
+      /* On the way UP across the threshold only, and only if the yaw
+       * rate is above what would be offered. Stepping back down and up
+       * again inside one session does not ask twice. */
+      if (before < YAW_TIP_TILT
+        && s.cameraAngle >= YAW_TIP_TILT
+        && fullStickDeg(s.rates, 'yaw') > YAW_TIP_RATE
+        && yawTipFixable(s.rates)
+        && !this.yawTipAsked) {
+        this.offerYawTip();
+      }
+    };
+    const it = number(
       'Camera angle',
-      /*
-       * The yaw sentence is not a caveat, it is the main thing a pilot
-       * needs to know before they crank this up, and the menu never said
-       * it. A camera tilted up by t sees a pure yaw as sin(t) of image
-       * roll and cos(t) of image yaw, which is geometry and is exactly
-       * what a real tilted camera does. At 30 that is half. At 40 it is
-       * nearly two thirds, which is the tilt a pilot wrote in about.
-       */
+      /* The yaw sentence is the main thing a pilot needs to know before
+       * they crank this up: a camera tilted up by t sees a pure yaw as
+       * sin(t) of image roll and cos(t) of image yaw. */
       `How far the camera tilts up from the airframe. ${CAMERA_ANGLE_MIN} is flat, looking along the nose. ${CAMERA_ANGLE_DEFAULT} is a typical cruise. 45 to ${CAMERA_ANGLE_MAX} is race. Above about 30, yaw starts to roll the horizon: at ${s.cameraAngle} degrees, ${Math.round(Math.sin(cameraTiltRad(s.cameraAngle)) * 100)} percent of a yaw shows up as roll in the picture. That is what a real tilted camera does. Lower Yaw max rate on the Rates screen to tame it.`,
-      `${s.cameraAngle}°`,
-      (d) => {
-        const before = s.cameraAngle;
-        s.cameraAngle = clampCameraAngle(before + d);
-        /* On the way UP across the threshold only, and only if the yaw
-         * rate is above what would be offered. Stepping back down and up
-         * again inside one session does not ask twice. */
-        if (before < YAW_TIP_TILT
-          && s.cameraAngle >= YAW_TIP_TILT
-          && fullStickDeg(s.rates, 'yaw') > YAW_TIP_RATE
-          && yawTipFixable(s.rates)
-          && !this.yawTipAsked) {
-          this.offerYawTip();
-        }
-      },
+      spec,
+      clampCameraAngle(s.cameraAngle),
+      set,
     );
+    it.range = { min: CAMERA_ANGLE_MIN, max: CAMERA_ANGLE_MAX, step: 1 };
+    return it;
   }
 
   /*
@@ -6828,7 +9247,7 @@ export class Ui {
    * A tune is the settings that change how THIS quad flies, nothing about
    * the pilot: the tune it starts from (or the pilot's own Betaflight dump),
    * the PID adjustment on that tune, the rates, weight, Air grip, Motor
-   * power, pack charge, lens and tilt. The board's src/community.js is the
+   * power, pack charge, lens and tilt. The board's src/tunes.js is the
    * copy of record for what it will accept. Graphics, sticks, radio,
    * flight mode, lap times and names are not in it, and loading one never
    * touches them. The dialogs are in ./tunesdialog.js; this is the part
@@ -6894,8 +9313,8 @@ export class Ui {
     if (t.airframe && t.airframe !== this.settings.airframe) {
       out.push(`It is for the ${this.airframeName(t.airframe)}, so you are moved to that aircraft and its own track class.`);
     }
-    if (x.airGrip !== AIR_GRIP_STOCK || x.motorKv !== MOTOR_KV_STOCK) {
-      out.push('It moves Air grip or Motor power, so Flight feel tuning is switched on, and a lap flown on it stays off the public board.');
+    if (offBoardTune(x.airGrip, x.motorKv, t.airframe || this.settings.airframe)) {
+      out.push('It moves Air grip or Motor power, so Flight feel tuning is switched on, and a lap flown on it posts to the public board tagged Tuned.');
     }
     if (x.base === CUSTOM_TUNE.id) {
       out.push('Its Betaflight settings take the place of Your edits on that aircraft until you put yours back.');
@@ -6934,6 +9353,7 @@ export class Ui {
         this.tuneBackup = null;
         return { error: 'This browser would not keep the tune. Storage may be full or blocked.' };
       }
+      this.tuneDumpChanged = true;
     }
     s.tune = x.base;
     const pids = normalisePids(x.pids ? { [x.base]: x.pids } : {});
@@ -6944,7 +9364,7 @@ export class Ui {
     s.weight = clampWeight(x.weight, s.airframe);
     s.airGrip = clampAirGrip(x.airGrip);
     s.motorKv = clampMotorKv(x.motorKv);
-    if (s.airGrip !== AIR_GRIP_STOCK || s.motorKv !== MOTOR_KV_STOCK) {
+    if (offBoardTune(s.airGrip, s.motorKv, s.airframe)) {
       s.feelTuning = true;
     }
     const af = airframeById(s.airframe);
@@ -6977,6 +9397,7 @@ export class Ui {
       } else {
         writeFcDump(back.airframe, back.dump);
       }
+      this.tuneDumpChanged = true;
     }
     for (const k of Object.keys(this.settings)) {
       delete this.settings[k];
@@ -7009,12 +9430,30 @@ export class Ui {
       return;
     }
     dropLinkParam('tune');
-    tunesDialog().then((m) => m.openTuneLoad(this, { code }));
+    this.withTunes((m) => m.openTuneLoad(this, { code }));
   }
 
   /* The Tracks and Maps rooms' Rate action: one rating dialog for either. */
   rateItem(kind, item, after) {
-    tunesDialog().then((m) => m.openRate(this, { kind, item, onRated: after }));
+    this.withTunes((m) => m.openRate(this, { kind, item, onRated: after }));
+  }
+
+  /*
+   * The tune and rating dialogs, fetched on the press. A chunk that will
+   * not fetch (a flaky link, a deploy mid session) used to leave an
+   * unhandled rejection and a button that did nothing; now the pilot is
+   * told, through main.js's notice, as the rooms are when they will not
+   * load.
+   */
+  withTunes(open) {
+    /* The fetch's failure only: an error in the dialog itself is a bug
+     * and stays loud. */
+    tunesDialog().then(open, (e) => {
+      console.warn('tunes dialog did not load', e);
+      if (this.onNotice) {
+        this.onNotice('That did not open. Check the connection, then reload the page.');
+      }
+    });
   }
 
   closeNameDialog(value) {
@@ -7028,6 +9467,11 @@ export class Ui {
     }
     this.nameDialog.hidden = true;
     this.nameDialog.textContent = '';
+    /* And the quad picker's pad routing, which a dialog opened over the
+     * picker would otherwise leave pointed at a page that is gone. */
+    this.quadDialog = false;
+    this.guardDialog = false;
+    this.padListening = false;
     /* Any route out of the dialog retires the unsaved guard with it, or a
      * stale restore would hide the next form behind a panel that is no
      * longer in the document. */
@@ -7073,7 +9517,10 @@ export class Ui {
      * rather than as a top in pixels here, so the status bar's own offset
      * stays in the stylesheet with the rest of the stacking. */
     if (this.musicDock) {
-      this.musicDock.classList.toggle('under-chip', Boolean(bug));
+      /* Not while it is in the flight corner, top left, which Paused keeps:
+       * the chip it would be under is on the right, and the second slot
+       * put the dock over the score's SCORE label (round 2 batch S6). */
+      this.musicDock.classList.toggle('under-chip', Boolean(bug) && !this.flying());
     }
     this.syncMusicDock();
     if (this.screen !== 'flight') {
@@ -7230,6 +9677,9 @@ export class Ui {
     const s = this.settings || {};
     const seat = s.map === 'custom' ? activeCourseSummary() : null;
     const gpu = this.gpuInfo || {};
+    /* Which of the two models these settings fly, read as main.js reads it
+     * to fly them (realMaskWanted). See `physics` and `gravityScale` below. */
+    const real = realPhysicsFor(s, s.airframe);
     let href = '';
     try {
       href = String(window.location.href || '').slice(0, 300);
@@ -7308,7 +9758,19 @@ export class Ui {
        * arrived with a rates line that says nothing about the throttle
        * unless a cap is already on, so the one setting that answers the
        * complaint was the one thing the report could not carry. Its hover
-       * is at the weight, pack and Motor power below, so they agree.
+       * is at the weight, pack and Motor power below, so they agree. And it
+       * says 3D mode when 3D mode is on, inside this line rather than as a
+       * key of its own, because the board caps a context at 32 keys and the
+       * feel report spends up to 30 (see throttleSummary, and check:realrow,
+       * which counts them).
+       *
+       * The hover is read off the model flown, Realistic physics' own
+       * tables when it is on (hoverStickPercent's `real`), as the keys' own
+       * hover is in src/main.js. It was read off the classic table at the
+       * slider, so from the evening Realistic became the five inch's
+       * default, every five inch report flown on it put hover eight or nine
+       * points further up the stick than the keys' own hover, in `stick`
+       * beside it: bug-b5f43230 said 33.9 percent with keyHover 26.
        */
       throttle: throttleSummary(
         s.rates || {},
@@ -7316,6 +9778,8 @@ export class Ui {
         clampWeight(s.weight, s.airframe),
         s.packVoltage,
         this.tuneCaps.kv ? effectiveTune(s).motorKv : MOTOR_KV_STOCK,
+        s.mode3d === true,
+        real,
       ),
       /*
        * THE SLIDER'S POSITION, and it belongs in the report for the same
@@ -7328,8 +9792,20 @@ export class Ui {
       /* And the absolute multiple of 9.80665 that weight became on this
        * airframe, because the base has moved once already and "weight 100"
        * in a ticket from before the move and one from after it are
-       * different machines. Both numbers, always. */
-      gravityScale: gravityScaleFor(s.weight, s.airframe),
+       * different machines. Both numbers, always.
+       *
+       * At the model flown. Realistic physics flies one real g where the
+       * classic model flies the airframe's heavier world (gravityScaleFor),
+       * and this was always the classic figure: bug-b5f43230's own tune
+       * block, read off the module, said 0.95 and its context said 1.539.
+       * Every five inch report flown on the new default told the people
+       * tuning the sim it was flown 1.62 times heavier than it was. */
+      gravityScale: gravityScaleFor(s.weight, s.airframe, real),
+      /* And which model, by name, because a weight and a gravity identify
+       * it only to somebody who knows the base, and the two models are two
+       * machines in the sense prop wash off is. One short key: the board's
+       * cap of 32 is counted at throttle above. */
+      physics: real ? 'realistic' : 'classic',
       /*
        * HOW THE STICKS GOT HERE, which is the field five feel reports were
        * missing and the reason they read as five opinions about one quad.
@@ -7367,6 +9843,21 @@ export class Ui {
        * bug-ad038907 each said "stuck" and nothing else, and neither could be made to happen from the words. One key.
        */
       craft: this.craftProbe ? this.craftProbe() : null,
+      /*
+       * THE LESSON, only while the career is up: which one, which objective
+       * of how many, and what its judge says (bug-ab2ede66, "the mission is
+       * not completing", arrived with none of it). Absent otherwise, like
+       * fault, so an ordinary report does not grow a key.
+       */
+      ...(() => {
+        let lesson = null;
+        try {
+          lesson = this.careerProbe ? this.careerProbe() : null;
+        } catch (e) {
+          lesson = null;
+        }
+        return lesson ? { career: lesson } : {};
+      })(),
       graphics: s.graphics || '',
       cameraAngle: s.cameraAngle,
       cameraFov: s.cameraFov,
@@ -7564,6 +10055,8 @@ export class Ui {
         what.focus();
         return;
       }
+      /* A feel ticket carries its tune whichever door it leaves by. The
+       * rest of the context is the one snapshotted as the form opened. */
       const payload = {
         kind: kind.value,
         title: title.value,
@@ -7571,7 +10064,7 @@ export class Ui {
         expected: expected.value,
         steps: steps.value,
         reporter: reporter.value,
-        context,
+        context: kind.value === 'feel' ? { ...context, ...this.feelTuneContext() } : context,
       };
       sending = true;
       send.disabled = true;
@@ -7614,9 +10107,23 @@ export class Ui {
    * a data point.
    */
   feelSnapshot() {
+    return { ...this.bugSnapshot(), ...this.feelTuneContext() };
+  }
+
+  /*
+   * The tune half of a feel report on its own, so that every door a feel
+   * ticket leaves by carries it. The bug form offers "Flight feel" as a
+   * kind beside its door to the feel form, and until 2026-11-29 a ticket of
+   * that kind went with the bug context alone: bug-05bb711f asked for more
+   * physics to tweak and arrived without the custom tune that two tune
+   * reports from the same radio and course had carried that morning, and
+   * bug-bc2f82fb and bug-57f79cfb arrived the same way. Five keys, so a
+   * feel ticket from the form spends what one from the feel dialog does
+   * and nothing more.
+   */
+  feelTuneContext() {
     const s = this.settings || {};
     return {
-      ...this.bugSnapshot(),
       tune: s.tune || '',
       tuneName: tuneById(s.tune).name,
       pids: pidsSummary(s.pids, s.tune),
@@ -7772,7 +10279,7 @@ export class Ui {
       airHint.hidden = !show;
       if (show) {
         const f = WEIGHT_FEEL[af] ?? WEIGHT_FEEL['5inch'];
-        airHint.textContent = `The Weight slider between the sticks on the flight screen is this exact complaint: it scales the weight the quad carries, so it drops when you chop the throttle instead of hanging. Yours is at ${weight} percent. From a hover with the throttle cut, the stock quad falls 10 metres in ${f.fall[0]} s and balloons ${f.balloon[0]} m after a short punch; at ${top} percent that is ${f.fall[1]} s and ${f.balloon[1]} m. Hover moves up the stick with it, ${f.hover[0]} percent at stock to ${f.hover[1]} at ${top}. Worth dragging before you wait on us, and a lap flown on it goes on the public board with its weight beside your name.`;
+        airHint.textContent = `The Weight slider between the sticks on the flight screen is this exact complaint: it scales the weight the quad carries, so it drops when you chop the throttle instead of hanging. Yours is at ${weight} percent. Further right it falls quicker when you cut the throttle and floats up less after a short punch. Hover moves up the stick with it, ${f.hover[0]} percent at stock to ${f.hover[1]} at ${top}. Worth dragging before you wait on us, and a lap flown on it goes on the public board with its weight beside your name.`;
       }
     };
     const refreshCapHint = () => {
@@ -7781,8 +10288,11 @@ export class Ui {
       const show = issues.has('throttle') && cap >= 100;
       capHint.hidden = !show;
       if (show) {
-        const eased = hoverStickPercent(75, this.settings.airframe);
-        const now = hoverStickPercent(100, this.settings.airframe);
+        /* At the Motor power flown, which is not 100 on a stock whoop. */
+        const kv = effectiveTune(this.settings).motorKv;
+        const real = realPhysicsFor(this.settings, this.settings.airframe);
+        const eased = hoverStickPercent(75, this.settings.airframe, 100, 4.2, kv, real);
+        const now = hoverStickPercent(100, this.settings.airframe, 100, 4.2, kv, real);
         capHint.textContent = `This quad hovers at ${now.toFixed(1)} percent of stick with no throttle limit, so nearly all the travel is above hover. Rates, Throttle limit, 75 percent moves hover to ${eased.toFixed(1)} percent and gives the fine control back without losing any climb you can use indoors. Worth trying before you wait on us.`;
       }
     };
@@ -7938,7 +10448,7 @@ export class Ui {
        * on the whole band. The absolute multiple rides along so a ticket
        * from before the base moved reads correctly beside one from after.
        */
-      lines.push(`Weight slider at ${context.weight} percent, which is ${context.gravityScale.toFixed(2)} times g on this airframe.`);
+      lines.push(feelWeightLine(context));
       if (picked.length) {
         lines.push(`Noticed: ${picked.join('; ')}.`);
       }
@@ -8354,7 +10864,12 @@ export class Ui {
         airtimeS: flight.airtimeS,
         flightMode: st && st.flying,
         tuneId: this.settings.tune,
-        input: inputKindFromSource(st && st.source),
+        /* What the flight was flown with, from the tune log (TuneLog in
+         * src/share/tune.js), never the source holding the sticks now: on
+         * this screen a touch pilot's plates are put away and the source is
+         * the keyboard (bug-1870aa84). The source now only for a flight
+         * that does not say, which the log always does. */
+        input: TUNE_INPUTS.includes(flight.input) ? flight.input : inputKindFromSource(st && st.source),
         rates: this.settings.rates,
         context: this.feelSnapshot(),
       });
@@ -8480,14 +10995,127 @@ export class Ui {
        * says which of the three it belongs to.
        */
       if (this.onGate()) {
+        const page = this.gatePageNow();
+        const tail = trouble ? [trouble] : [];
+        /* Multiplayer's first page, what to fly together. */
+        if (page === 'mpway') {
+          /* Maps and Tracks made by pilots before Mini games: a room on a
+           * pilot's build (gatepages.js GATE_MP_PILOTS). */
+          const ways = [...GATE_MP_WAYS];
+          ways.splice(ways.findIndex((c) => c.way === 'games'), 0, GATE_MP_PILOTS);
+          return [
+            ...ways.map((c) => ({
+              label: c.label,
+              card: c.id,
+              art: c.art,
+              arts: c.arts,
+              kicker: c.kicker,
+              caption: c.caption,
+              action: c.action,
+            })),
+            ...tail,
+          ];
+        }
+        /* The cover and the multiplayer page: see gatepages.js. */
+        if (page === 'cover' || page === 'together') {
+          /* The rooms page says what it hosts and finds, the way picked on
+           * the page before it. */
+          const way = page === 'together' ? (this.roomWay || 'freestyle') : '';
+          const hostLine = {
+            '5inch': 'Pick a five inch track, open a room, send your friends the code.',
+            whoop: 'Pick a whoop track, open a room, send your friends the code.',
+            games: 'Pick a mini game, open a room, send your friends the code.',
+          }[way];
+          const findLine = {
+            '5inch': 'Five inch race rooms other pilots have opened to anyone.',
+            whoop: 'Whoop race rooms other pilots have opened to anyone.',
+            freestyle: 'Freestyle rooms other pilots have opened to anyone.',
+            games: 'Freestyle and mini game rooms other pilots have opened to anyone.',
+          }[way];
+          /* In a room, Multiplayer on the cover and Host a room on its
+           * page are the room's own panel, the way back into it: see
+           * roomDoorUp. Hosting another room is out of this one first. */
+          const door = this.roomDoorUp() ? this.roomInfo : null;
+          const doorCard = page === 'cover' ? 'together' : 'mp-host';
+          return [
+            ...(page === 'cover' ? GATE_SIDES : GATE_ROOMS).map((c) => (door && c.id === doorCard ? {
+              label: 'Back to your room',
+              card: c.id,
+              art: c.art,
+              burst: c.burst,
+              kicker: 'You are in a room',
+              caption: `${door.name}${door.map ? ` on ${door.map}` : ''} is still open. Code ${door.code}.`,
+              action: 'room-back',
+            } : {
+              label: c.label,
+              card: c.id,
+              art: c.art,
+              burst: c.burst,
+              /* A browser that has never flown is told which door is its
+               * first (the owner's pick of 2026-12-22, item 4 of the
+               * whole-game review): the Fly solo panel's kicker reads
+               * "New? Start here" until the flight screen has come up
+               * once, which is when firstRun goes false. The Career
+               * panel behind it says "Start here" too, so the label
+               * leads somewhere that agrees with it. */
+              kicker: c.id === 'solo' && this.firstRun ? 'New? Start here' : c.kicker,
+              caption: (c.id === 'mp-host' && hostLine) || (c.id === 'mp-find' && findLine) || c.caption,
+              sticker: c.sticker,
+              action: c.action,
+            })),
+            ...tail,
+          ];
+        }
+        /* The mini games: a panel a game (gatepages.js GATE_GAMES). Each
+         * asks how to play first, with bots or with friends, on a page of
+         * its own (gameDoor). There used to be a small switch across the
+         * top for that, and a pilot who missed it landed on a map picker
+         * not knowing which way a double click would go (the owner,
+         * 2026-10-31). */
+        if (page === 'games') {
+          /* Read when the page is first drawn after a flight or the title
+           * came up (show resets it), not on every call. */
+          if (!this.gameBests) {
+            this.gameBests = readGameBests();
+          }
+          const bests = this.gameBests;
+          return [
+            ...GATE_GAMES.map((c) => ({
+              label: c.label,
+              card: c.id,
+              art: c.art,
+              kicker: c.kicker,
+              caption: c.caption,
+              chips: c.chips,
+              best: bests[c.id] || '',
+              action: `mg-play:${c.id}`,
+            })),
+            ...tail,
+          ];
+        }
+        const panel = (id) => SOLO_PANELS[id] || {};
+        const week = this.weekCard();
         return [
+          /* Career. First, see CAREER_CARD. */
+          {
+            label: CAREER_CARD.label,
+            card: CAREER_CARD.id,
+            art: CAREER_CARD.art,
+            blurb: CAREER_CARD.blurb,
+            kicker: panel(CAREER_CARD.id).kicker,
+            caption: panel(CAREER_CARD.id).caption,
+            facts: CAREER_CARD.facts,
+            action: CAREER_CARD.action,
+          },
           ...WAYS.map((w) => ({
             label: w.label,
             card: w.id,
             art: w.art,
+            arts: w.arts,
             svg: craftSvg(airframeById(w.airframe)),
             blurb: w.blurb,
-            facts: w.facts,
+            kicker: panel(w.id).kicker,
+            caption: panel(w.id).caption,
             action: w.action,
           })),
           /* Last of the cards and before the trouble row, which has to
@@ -8497,10 +11125,43 @@ export class Ui {
             card: BUILDER_CARD.id,
             art: BUILDER_CARD.art,
             blurb: BUILDER_CARD.blurb,
-            facts: BUILDER_CARD.facts,
+            kicker: panel(BUILDER_CARD.id).kicker,
+            caption: panel(BUILDER_CARD.id).caption,
             action: BUILDER_CARD.action,
           },
-          ...(trouble ? [trouble] : []),
+          /* Maps and Tracks made by pilots: the picker with the official
+           * tier set aside (gatepages.js GATE_PILOTS). */
+          {
+            label: GATE_PILOTS.label,
+            card: GATE_PILOTS.id,
+            arts: GATE_PILOTS.arts,
+            kicker: GATE_PILOTS.kicker,
+            caption: GATE_PILOTS.caption,
+            action: GATE_PILOTS.action,
+          },
+          /* My times and Clubs (gatepages.js GATE_TIMES, GATE_CLUBS). */
+          ...[GATE_TIMES, GATE_CLUBS].map((g) => ({
+            label: g.label,
+            card: g.id,
+            art: g.art,
+            kicker: g.kicker,
+            caption: g.caption,
+            action: g.action,
+          })),
+          /* The track of the week, once the board has said which. */
+          ...(week ? [week] : []),
+          /* The mini games' one door, under Fly solo (gatepages.js
+           * GATE_MINI). Only while rooms are on: the page it opens is
+           * reached through the cover, which is not there without them. */
+          ...(this.roomsOn ? [{
+            label: GATE_MINI.label,
+            card: GATE_MINI.id,
+            art: GATE_MINI.art,
+            kicker: GATE_MINI.kicker,
+            caption: GATE_MINI.caption,
+            action: GATE_MINI.action,
+          }] : []),
+          ...tail,
         ];
       }
       const m = MAPS.find((x) => x.id === s.map) ?? MAPS[0];
@@ -8625,9 +11286,26 @@ export class Ui {
               : 'Before you fly first: the laps, the pack and what this run counts as, then the grid. Once per track each visit.')
             : undefined,
         };
+      /*
+       * FLYING TOGETHER HAS A ROW OF ITS OWN, under Fly, while rooms are on.
+       * Its only ways in were the Rooms tab at the end of the Map picker and
+       * Fly together on a picked map's card, so a pilot told "it has
+       * multiplayer now" read this column and found no word for it. The
+       * row opens the Rooms shelf on the shelf this pilot is already
+       * flying: a whoop pilot sees whoop rooms first. It is text until
+       * pressed, and src/net/ is still fetched only on the press.
+       */
+      const roomsRow = this.roomsOn && this.onRooms
+        ? [{
+          label: 'Fly together',
+          action: 'rooms',
+          note: 'Fly with friends. Join a room on the Rooms shelf, type a code, or pick a map and send the link.',
+        }]
+        : [];
       return [
         ...(trouble ? [trouble] : []),
         flyRow,
+        ...roomsRow,
         modeRow,
         /*
          * THE TRICK LIST IS WITHDRAWN UNTIL THE SCORING IS SETTLED.
@@ -8694,7 +11372,7 @@ export class Ui {
         },
         { label: 'How to fly', action: 'howto', note: 'The sticks, live, and what the keys do.' },
         {
-          label: 'Tracks and times',
+          label: 'Maps and Tracks',
           action: 'leaderboard',
           note: 'Every published track and map, the times flown on them and who flew them. Opens in a new tab.',
         },
@@ -8794,6 +11472,8 @@ export class Ui {
         },
         { label: 'Support', action: 'support', note: PATREON_NOTE },
         { label: 'Buy Mat a battery ($5)', action: 'tip', note: TIP_NOTE },
+        { label: 'Donate with PayPal', action: 'paypal', note: PAYPAL_NOTE },
+        ...(wishlistAllowed() ? [{ label: STEAM_LABEL, action: 'steampage', note: STEAM_PAGE_NOTE, rowClass: 'row-steam' }] : []),
         { label: 'Instagram', action: 'instagram', note: INSTAGRAM_NOTE },
         {
           label: 'FPV wiki',
@@ -8946,8 +11626,9 @@ export class Ui {
             },
             ...applicableRows([
               uploadAction(listing, {
+                row: this.liveBoardRow ? this.liveBoardRow() : null,
                 timePosted: this.timePosted,
-                practice: s.laps === PRACTICE_LAPS,
+                practice: !this.racegowSeat && s.laps === PRACTICE_LAPS,
               }),
               publishAction(listing, this.coursePublished),
             ]),
@@ -8959,14 +11640,25 @@ export class Ui {
                 note: `Every time posted on ${seat ? seat.name : 'this track'}, fastest first. Opens here.`,
               },
               {
-                label: 'This track on Tracks and times',
+                label: 'This track on Maps and Tracks',
                 action: 'seat-board',
                 note: 'Its page on the public board, opened on this track. A link to send somebody. Opens in a new tab.',
               },
             ] : []),
           ]
           : [];
-        return [...cards, ...courseCardRows(chosen, seatRows)];
+        const rows = courseCardRows(chosen, seatRows);
+        if (this.picker) {
+          /* With the picker up a card is always chosen, so the sheet is the
+           * room's own list: its Back leaves the room, and Build a track,
+           * which is a door and not a track, is a row of it. */
+          return [...cards, ...rows.filter((r) => r.action !== 'card-back'),
+            PICKER_BUILD_ROW, { label: 'Back', action: 'back' }];
+        }
+        return [...cards, ...rows];
+      }
+      if (this.picker) {
+        return [...cards, PICKER_BUILD_ROW, { label: 'Back', action: 'back' }];
       }
       return [...cards, { label: 'Back', action: 'back' }];
     }
@@ -9006,7 +11698,15 @@ export class Ui {
        * seat back (bug-850375dc), and without the card this room is the
        * one place in the menu that says "The town" and cannot load it.
        */
-      const worlds = MAPS.filter((x) => x.mode === 'freestyle');
+      /* Goat herding and Quad Ball are mini games and nothing else, so
+       * Freestyle does not list them (the owner, 2026-11-01). Their panels
+       * on the Mini games page set mapGamePick before the shelf is read, and
+       * a room or a fight's arena pick still lists every map. Drift Matsuri
+       * and Ridgeline MX stay: flown here they are only maps, with no
+       * filming score (main.js filmFrame). */
+      const miniOnly = !this.mapGamePick && !this.fightPick && !this.hostPick;
+      /* A map in its season, the North Pole Workshop over Christmas, leads. */
+      const worlds = seasonFirst(MAPS.filter((x) => x.mode === 'freestyle' && !(miniOnly && (x.id === 'goats' || x.id === 'ball' || x.id === 'school'))));
       const cards = worlds.length > 1 || !seatedFreestyleMap(s) ? worlds.map((x) => ({
         label: x.name,
         note: x.note,
@@ -9015,7 +11715,9 @@ export class Ui {
       })) : [];
       /* The board's maps, after the worlds and before the rows, because the
        * rows are whatever follows the last card. See loadBoardMaps. */
-      const boardCards = (this.boardMaps || []).map((m) => ({
+      /* Every map with the picker up, which sorts and searches its own
+       * shelf; the strip it replaced showed the top ten. */
+      const boardCards = ((this.picker ? this.boardMapsAll : this.boardMaps) || []).map((m) => ({
         label: m.name,
         note: `${[m.author ? `Built by ${m.author}` : 'A published map', ...mapFacts(m)].join(', ')}.${ratingShort(m.rating) ? ` Rated ${ratingShort(m.rating)}.` : ''} Choosing it loads the map from the board and flies it here.`,
         boardMap: m,
@@ -9025,7 +11727,7 @@ export class Ui {
       return [
         ...cards,
         ...boardCards,
-        ...(this.boardMapsAll && this.boardMapsAll.length > 1 ? [choice(
+        ...(!this.picker && this.boardMapsAll && this.boardMapsAll.length > 1 ? [choice(
           'Maps from the board',
           'Newest puts what was published last first. Top rated puts the best loved first, by the stars pilots gave; maps nobody has rated come last.',
           MAP_ORDER_IDS,
@@ -9177,7 +11879,8 @@ export class Ui {
          * decoration, and decoration is what gives way.
          */
         { label: 'The machine', section: true },
-        craftItem(s, midRun),
+        this.roomInfo ? roomCraftItem(s, this.roomInfo) : (onlyCraftItem(s) || craftItem(s, midRun)),
+        ...quadAskRow(s, this.roomInfo),
         tuneItem(s, midRun),
         {
           label: 'Share this tune',
@@ -9196,18 +11899,20 @@ export class Ui {
         },
         { label: 'Camera', section: true },
         this.cameraAngleRow(s),
+        this.cameraFovRow(s),
+        this.cameraFisheyeRow(s),
         choice(
-          'Field of view',
-          'Wider sees more, narrower magnifies. 75 matches what an FPV lens does to the middle of the frame; 85 gives some of that back for width; 115 is the widest this projection can honestly offer, about 145 degrees corner to corner, and the gates will look smaller for it.',
-          CAMERA_FOVS,
-          s.cameraFov,
-          (n) => `${n} degrees vertical`,
-          (n) => { s.cameraFov = n; },
+          'Props and shadow',
+          'Props: the front prop tips at the sides of the picture, as a real camera catches them. Shadow: your quad\'s shadow on the ground, cast by the sun, so you can read how low you are. It fades as you climb, and with the sun ahead it falls behind you, as a real one does.',
+          IN_VIEW,
+          s.inView,
+          (id) => ({ both: 'Both', props: 'Props only', shadow: 'Shadow only', off: 'Neither' }[id]),
+          (id) => { s.inView = id; },
         ),
         { label: 'Flight', section: true },
         choice(
           'Flight mode',
-          'Acro: sticks are rates, hands off holds attitude. Angle: sticks are tilt, hands off levels. A radio, a gamepad, thumb sticks and every freestyle flight fly this one, because Angle holds the craft to about thirty degrees of bank and no trick in the book can be flown in it. M in flight switches whichever one you are flying, and keeps it.',
+          'Acro: sticks are rates, hands off holds attitude. Angle: sticks are tilt, hands off levels. A radio, a gamepad, thumb sticks and every freestyle flight fly this one, because Angle holds the craft inside Betaflight\'s 60 degree limit (angle_limit, on the Firmware bench) and no flip or roll can be flown in it. M in flight switches whichever one you are flying, and keeps it.',
           FLIGHT_MODES,
           s.flightMode === 'angle' ? 'angle' : 'acro',
           (id) => (id === 'angle' ? 'Angle' : 'Acro'),
@@ -9249,6 +11954,16 @@ export class Ui {
           (n) => `${n} second${n === 1 ? '' : 's'}`,
           (n) => { s.autoResetS = n; },
         )] : []),
+        choice(
+          'Reset to',
+          s.resetTo === 'gate'
+            ? 'Last gate: R and Auto reset put you down just past the last gate you flew through, facing the next one, so you can practise a section again. The lap you were on is thrown away and the clock starts at the next pass of the start gate. Restart run on the pause menu still goes to the start line. Solo races only.'
+            : 'Start line: R and Auto reset start the race again from the line. Pick Last gate to practise a section from the last gate you flew through.',
+          ['start', 'gate'],
+          s.resetTo === 'gate' ? 'gate' : 'start',
+          (v) => (v === 'gate' ? 'Last gate' : 'Start line'),
+          (v) => { s.resetTo = v; },
+        ),
         /*
          * FLIGHT FEEL TUNING, the mode's switch. On, it adds Air grip and
          * Motor power to the room as rows and to the flight screen as
@@ -9295,6 +12010,22 @@ export class Ui {
       /* Same contract as Quad above. */
       const midRun = this.returnTo === 'paused';
       return [
+        /*
+         * 3D MODE AT THE TOP, where the owner asked for it on 2026-10-21 ("put
+         * it on a toggle on the root level of the settings"). It is not a
+         * stick setting or a screen one, it changes what the quad IS, so it
+         * stands above all of them under a heading of its own. The flight
+         * controller takes it when it arms, so switching it during a run
+         * puts the quad back on the start line at once, as a tune does, and
+         * the note says so then. See run3d in src/main.js.
+         */
+        { label: 'Flying', section: true },
+        this.mode3dRow(s, midRun),
+        this.realPhysicsRow(s),
+        { label: 'Camera', section: true },
+        this.cameraAngleRow(s),
+        this.cameraFovRow(s),
+        this.cameraFisheyeRow(s),
         { label: 'You', section: true },
         {
           label: 'Your name',
@@ -9411,6 +12142,19 @@ export class Ui {
           (n) => `Mode ${n}`,
           (n) => { s.stickMode = normaliseStickMode(n); },
         ),
+        /* Only on a device with a touchscreen: a desktop has no thumb sticks
+         * to resize. The words say what the size does for the thumbs. */
+        ...(touchWanted() ? [choice(
+          'Thumb stick size',
+          'How big the two sticks on the glass are. Bigger sticks are easier to hit and'
+          + ' give your thumb more room for each bit of stick, so the quad feels calmer.'
+          + ' Smaller sticks leave more of the picture clear. Normal is the size they have'
+          + ' always been. Only shown on a touchscreen.',
+          TOUCH_SIZES.map((t) => t.id),
+          s.touchSize,
+          (id) => TOUCH_SIZES.find((t) => t.id === id).label,
+          (id) => { s.touchSize = normaliseTouchSize(id); },
+        )] : []),
         /*
          * WHAT THE THROTTLE KEYS DO WHEN LET GO, beside the row that decides
          * which keys they are. bug-3a7be142: "it snaps strangely, and doesn't
@@ -9418,18 +12162,100 @@ export class Ui {
          * snapping, or for the throttle to hold position". The note says it
          * is the keyboard only, for the same reason the Stick mode note says
          * what a radio ignores.
+         *
+         * IN 3D THIS ROW CHANGES NOTHING EITHER, the Gamepad throttle row's
+         * lesson again. bug-4643c5dd, the keyboard with 3D on: "i try to make
+         * the throttel stick bunce back and it's just say's put", asking "to
+         * fix the but or tell me how to fix it". applyKeyboardCollective in
+         * src/input/input.js holds the collective in 3D whatever this is set
+         * to, because 3D has no idle at the bottom to spring back to, and the
+         * row went on promising Springs back. So while 3D is on, both
+         * choices' note says so and names the row that does what the pilot
+         * wanted. scripts/threedrow-check.js reads it against the keys in
+         * flight, and scripts/input-selftest.js holds the keys to "changes
+         * nothing".
          */
         choice(
           'Keyboard throttle',
-          s.keyThrottle === 'hold'
-            ? 'Stays put: the throttle keys move the throttle and it stays wherever you leave it, the way a radio\'s does. A tap moves it about a percent, a longer hold moves it faster. The keyboard only.'
-            : 'Springs back: a tap nudges, a hold climbs, and letting go settles the throttle at hover for this quad, its weight, its throttle cap and its pack, so it holds height. Back on the ground it goes to idle. The keyboard only.',
+          s.mode3d === true
+            ? KEY_THROTTLE_3D_NOTE
+            : s.keyThrottle === 'hold'
+              ? 'Stays put: the throttle keys move the throttle and it stays wherever you leave it, the way a radio\'s does. A tap moves it about a percent, a longer hold moves it faster. The keyboard only.'
+              : 'Springs back: a tap nudges, a hold climbs, and letting go settles the throttle at hover for this quad, its weight, its throttle cap and its pack, so it holds height. Back on the ground it goes to idle. The keyboard only.',
           KEY_THROTTLE_MODES,
           s.keyThrottle,
           (id) => (id === 'hold' ? 'Stays put' : 'Springs back'),
           (id) => { s.keyThrottle = normaliseKeyThrottle(id); },
         ),
+        /*
+         * A GAMEPAD'S DEADZONE AND ITS THROTTLE, after the keyboard's, for
+         * the same reason: the other things a pilot sets about their hands.
+         * Review CORE-1 and CORE-9, round 1. The notes say what each does
+         * to the sticks and what a radio does with it, which is nothing on
+         * Auto and on Upper half.
+         */
+        choice(
+          'Stick deadzone',
+          {
+            auto: 'Auto: a gamepad gets enough of a dead centre that a stick resting slightly off does not drift the quad, and a radio keeps the tiny one it has always had. Full stick is still full stick.',
+            small: 'Small: the tiniest dead centre, for a radio or a pad whose sticks rest dead still. Full stick is still full stick.',
+            medium: 'Medium: enough dead centre that a gamepad resting slightly off does not drift the quad. Full stick is still full stick.',
+            large: 'Large: a wide dead centre, for a worn pad that still drifts on Medium. Full stick is still full stick, and small moves need a little more thumb.',
+          }[normalisePadDeadzone(s.padDeadzone)],
+          PAD_DEADZONES,
+          normalisePadDeadzone(s.padDeadzone),
+          (id) => ({ auto: 'Auto', small: 'Small', medium: 'Medium', large: 'Large' })[id],
+          (id) => { s.padDeadzone = normalisePadDeadzone(id); },
+        ),
+        /*
+         * IN 3D THIS ROW CHANGES NOTHING, AND IT HAS TO SAY SO.
+         *
+         * bug-ccc6de42, a Radiomaster Pocket with 3D on: "when i went to
+         * change it to give no throttle when my stick is all the way down
+         * nothing happened". The pilot came here for exactly what Whole
+         * stick's note promised, "the bottom of the stick is no throttle",
+         * and in 3D that is false on every device: readGamepad in
+         * src/input/input.js flies the whole stick with no thrust in the
+         * middle whatever this is set to, and the bottom is full reverse.
+         * What the pilot wanted was 3D off, the first row of the same
+         * screen and named nowhere here. So while 3D is on, every choice's
+         * note says that instead. scripts/threedrow-check.js reads the note
+         * against what the input flies, and scripts/input-selftest.js holds
+         * the input to "changes nothing".
+         */
+        choice(
+          'Gamepad throttle',
+          s.mode3d === true
+            ? '3D mode is on, so this changes nothing: in 3D the middle of the stick is no thrust and the bottom is full reverse, on any gamepad or radio. For no throttle at the bottom, turn 3D mode off, the first row of this screen.'
+            : {
+              upper: 'Upper half: the left stick at rest is no throttle and pushed to the top is full, the way a gamepad has always flown here. A radio is not changed by this.',
+              full: 'Whole stick: the bottom of the stick is no throttle and the top is full, so the stick at rest is half throttle. Hold it down to stay on the ground. More travel for the same throttle, like a radio. A radio is not changed by this.',
+              trigger: 'Right trigger: squeeze for throttle, let go for none. In a dogfight the gun moves to the left bumper. In 3D the stick is the throttle, because a trigger cannot reverse. A gamepad only.',
+            }[normalisePadThrottle(s.padThrottle)],
+          PAD_THROTTLES,
+          normalisePadThrottle(s.padThrottle),
+          (id) => ({ upper: 'Upper half', full: 'Whole stick', trigger: 'Right trigger' })[id],
+          (id) => { s.padThrottle = normalisePadThrottle(id); },
+        ),
         ratesItem(s, midRun),
+        /* Beside the rates, which are what Acro flies. See flightModeItem. */
+        flightModeItem(s, this.flightModeKey()),
+        /*
+         * PROP WASH, beside the other two things that decide how the quad
+         * answers the sticks. Settings and not the pause menu, because the
+         * pause menu has no row to spare at 1280 by 720 (see How to fly
+         * there), and Settings is one press from the pause. It lands at once,
+         * mid run too; the lap it lands in is voided. See runWash in
+         * src/main.js.
+         */
+        toggle(
+          'Prop wash',
+          s.propwash !== false
+            ? 'On: the full physics. Drop into your own wash or chop the throttle through a turn and the quad shakes, as a real one does. Turn it off for a smoother ride. Laps flown with it off post to the public board tagged Tuned.'
+            : 'Off: no shake in your own wash, everything else as before. Laps flown with it off post to the public board tagged Tuned, and keep a best lap of their own. Changing it mid lap voids that lap.',
+          s.propwash !== false,
+          (v) => { s.propwash = Boolean(v); },
+        ),
         choice(
           'Radio link',
           s.link === 'perfect'
@@ -9440,6 +12266,24 @@ export class Ui {
           (id) => LINK_PRESETS[id].label,
           (id) => { s.link = id; },
         ),
+        /*
+         * FLIGHT FEEL TUNING'S SWITCH, where a pilot looks for a switch. The
+         * owner asked for it here on 2026-10-11 ("in the setting menu put a
+         * item to turn on advanced flight feel tuning"). Until then the mode
+         * could be turned on only from the Quad room's row and from the door
+         * on the Flight feel form, and a pilot who never opened either had
+         * no way to know it was there. It is the same flag as the Quad
+         * room's row, so flipping it here is flipping it there, and
+         * applySettings repaints the sliders for either. A module with
+         * neither slider has nothing to switch on, so no row, as in the Quad
+         * room. The label is the owner's wording; the Quad room's row keeps
+         * its older one.
+         */
+        ...(this.tuneCaps.air || this.tuneCaps.kv ? [
+          { label: 'Flight feel', section: true },
+          tuningItem(s, this.tuneCaps, 'Advanced flight feel tuning'),
+        ] : []),
+        ...(STEAM_EDITION ? [languageItem()] : []),
         { label: 'Screen', section: true },
         graphicsItem(s, this.autoScaleNow),
         toggle(
@@ -9451,6 +12295,18 @@ export class Ui {
               : 'On: the sun casts shadows, at this preset\'s detail. Turn it off if the picture is slow or the shadow edges bother you. Changing this rebuilds the world.',
           normalizeGraphics(s.graphics) !== 'low' && !s.shadowsOff,
           (v) => { if (normalizeGraphics(s.graphics) !== 'low') { s.shadowsOff = !v; } },
+        ),
+        choice(
+          'Race time',
+          s.raceTime === 'night'
+            ? 'Night: every five inch race track is flown under a dark sky, with LED strip round every gate and up every flag. It draws less than day. Changing this rebuilds the track.'
+            : s.raceTime === 'day'
+              ? 'Day: every five inch race track is flown in daylight, even one built as a night race. Changing this rebuilds the track.'
+              : 'Track: each five inch race track is flown at the time its builder chose, day unless it was built as a night race. Pick Day or Night to fly every track that way.',
+          ['track', 'day', 'night'],
+          s.raceTime === 'day' || s.raceTime === 'night' ? s.raceTime : 'track',
+          (v) => ({ track: 'Track', day: 'Day', night: 'Night' }[v]),
+          (v) => { s.raceTime = v; },
         ),
         /*
          * THE DOOR TO THE KNOBS. Render scale, the frame cap, low latency,
@@ -9464,9 +12320,14 @@ export class Ui {
         },
         toggle(
           'Fullscreen in flight',
-          s.fullscreenFly
-            ? 'On: Fly, Restart and Resume go fullscreen, and back to the title gives the window back. Many desktops hand a fullscreen window straight to the display, which can take a frame off the time between your sticks and the picture. Escape leaves fullscreen and pauses, and Resume goes back to it.'
-            : 'Off: the page stays in its window. Fullscreen can take a frame off the time between your sticks and the picture on many desktops.',
+          /* Never on an iPhone or iPad, whatever this says: Safari there
+           * reads thumbs on the sticks as typing and stops the page. See
+           * fullscreenReadsThumbsAsTyping in main.js. */
+          this.stickPlatform === 'ios'
+            ? 'Not on an iPhone or iPad: Safari there reads thumbs on the sticks as typing in fullscreen and stops the game to warn you, so the page stays in its window whatever this row says.'
+            : (s.fullscreenFly
+              ? 'On: Fly, Restart and Resume go fullscreen, and back to the title gives the window back. Many desktops hand a fullscreen window straight to the display, which can take a frame off the time between your sticks and the picture. Escape leaves fullscreen and pauses, and Resume goes back to it.'
+              : 'Off: the page stays in its window. Fullscreen can take a frame off the time between your sticks and the picture on many desktops.'),
           s.fullscreenFly,
           (v) => { s.fullscreenFly = v; },
         ),
@@ -9482,7 +12343,7 @@ export class Ui {
         toggle(
           'Manga and scoring',
           s.mangaAndScoring
-            ? 'On: the game\'s manga look and its score. The menus\' titles are lettered in the manga hand, Medium and High draw black outlines round the world, and on a freestyle map the score, its combos and the chase are drawn as you fly them. Clean FPV and the Impact frame below trim parts of it.'
+            ? 'On: the game\'s manga look and its score. The menus\' titles are lettered in the manga hand, Medium and High draw black outlines round the world, and on a freestyle map the score, its combos and the chase are drawn as you fly them. Clean FPV below trims parts of it.'
             : 'Off: no manga look anywhere, and no score while you fly. No black outlines round the world on Medium and High, as on Low, no speed lines, impact frame or lettering, menus in plain type, and no score, combo or chase meter over the picture. The counting goes on underneath, so a scored run still runs its two minutes and ends on its results.',
           s.mangaAndScoring,
           (v) => { s.mangaAndScoring = v; },
@@ -9498,27 +12359,17 @@ export class Ui {
           !s.mangaAndScoring
             ? 'Nothing to do while Manga and scoring is off: every map is already clean. Turn that on and this keeps the score and the chase as plain words and numbers, with no manga look in flight.'
             : (s.cleanFpv
-              ? 'On: freestyle maps look and read the way a race track does. No speed lines and no impact frame; callouts are words and numbers, and the results are a list.'
-              : 'Off: on a freestyle map, ink speed lines gather at the edges of the picture above about 20 m/s, a crash lands as an impact frame, tricks, gaps and combos are hand lettered like a manga with a small katakana sound effect beside the big ones, and the results come back as a page of panels. Race tracks are always clean.'),
+              ? 'On: freestyle maps look and read the way a race track does. No speed lines; callouts are words and numbers, and the results are a list.'
+              : 'Off: on a freestyle map, ink speed lines gather at the edges of the picture above about 20 m/s, tricks, gaps and combos are hand lettered like a manga with a small katakana sound effect beside the big ones, and the results come back as a page of panels. Race tracks are always clean.'),
           s.cleanFpv,
           (v) => { s.cleanFpv = v; },
         ),
         /*
-         * THE IMPACT FRAME'S OWN ROW, beside the switch that also turns it
-         * off: a flash is a photosensitivity question, so it can go without
-         * the rest of the look going with it. The note says what it does,
-         * that it is never a white flash, and what else stops it.
+         * THE IMPACT FRAME'S ROW IS GONE (2026-10-16): a crash is a dull
+         * bounce the pilot flies out of, and a held frame would blind them
+         * for the beat they need to do it. The stored setting is left
+         * alone, read by nothing in flight.
          */
-        toggle(
-          'Impact frame',
-          !s.mangaAndScoring
-            ? 'Nothing to do while Manga and scoring is off: a crash cuts straight to where you are set down. Turn that on and this decides whether a crash holds the moment as an ink panel.'
-            : (s.impactFrame
-              ? 'On: a crash on a freestyle map holds the moment for a beat as a high contrast ink panel with impact lines, then lets go. Never a white flash, at most one every two seconds. Off under Clean FPV, and whenever your system asks for reduced motion.'
-              : 'Off: a crash cuts straight to where you are set down, with no held frame. The rest of the manga look stays.'),
-          s.impactFrame,
-          (v) => { s.impactFrame = v; },
-        ),
         /*
          * THE HUD: what is drawn over the picture in flight. One row for
          * now, the crosshairs, a fixed mark at the centre of the frame.
@@ -9527,10 +12378,10 @@ export class Ui {
         choice(
           'Crosshairs',
           {
-            off: 'A mark at the centre of the picture, which is where the camera points. Off: nothing is drawn there.',
-            wings: 'Wings: a short line either side of a centre dot, the flat mark a Betaflight OSD draws, fixed at the centre of the picture where the camera points.',
-            cross: 'Cross: four short arms round an open centre, fixed at the centre of the picture where the camera points, so what you aim at stays in view.',
-            dot: 'Dot: one small dot at the centre of the picture, where the camera points. The least in the way.',
+            off: 'A fixed mark at the exact centre of the picture, whatever the camera angle. Off: nothing is drawn there.',
+            wings: 'Wings: a short line either side of a centre dot, the flat mark a Betaflight OSD draws, at the centre of the picture.',
+            cross: 'Cross: four short arms round an open centre, at the centre of the picture.',
+            dot: 'Dot: one small dot at the centre of the picture. The least in the way.',
           }[s.crosshair] || '',
           CROSSHAIRS,
           s.crosshair,
@@ -9540,8 +12391,8 @@ export class Ui {
         toggle(
           'Show FPS',
           s.showFps
-            ? 'On: the frame rate is drawn in the top corner while you fly, updated twice a second. It is the rate the browser is drawing at, so it reads the display, not the physics.'
-            : 'Off: no frame rate on screen. Turn it on to see how smoothly this machine is drawing the flight.',
+            ? 'On: a readout in the top left while you fly, under the music dock, updated twice a second. GPU is an estimate from how long the graphics card takes to finish each frame, everything else it is doing included, so a stream encoder on the same card shows here; MEM is what this page has uploaded to it, geometry and textures, not the card\'s total. CPU is the share of time this page\'s frame work takes on its own thread, not the whole machine\'s, and RAM is this page\'s own memory where the browser reports it. FPS is the frames this page drew in the last half second, with the slowest one in a hundred and the display\'s refresh rate beside it. Frametime is the time between drawn frames, as a line over the last few seconds with a faint rule at the display\'s own frame. None of it reads the physics, which runs at its own fixed rate.'
+            : 'Off: no frame rate on screen. Turn it on to see how smoothly this machine is drawing the flight, and whether the graphics card or this page is the busy one.',
           s.showFps,
           (v) => { s.showFps = v; },
         ),
@@ -9562,6 +12413,14 @@ export class Ui {
           (v) => { s.nextGateCue = v; },
         ),
         toggle(
+          'Flight line',
+          s.flightLine
+            ? 'On: on a race track, a ribbon with arrows from the gate you have just flown, through the next one, to the one after it, showing which way to go. It moves on each time a gate counts. Whoop rooms have the Race line instead.'
+            : 'Off: no ribbon on race tracks. Turn it on to see which way to go through the next two gates.',
+          s.flightLine,
+          (v) => { s.flightLine = v; },
+        ),
+        toggle(
           'Race line',
           s.raceLine
             ? 'On: in a whoop room, a trail of dots through the next gates shows a good line to fly, from the gate you have just flown to the one after the next. Dots close together mean slow down, amber ones mean slowest. Rooms only, and a few tracks have no line yet.'
@@ -9571,21 +12430,12 @@ export class Ui {
         ),
         { label: 'Sound', section: true },
         toggle('Sound', 'All sound: motors, wind, music, cues and every lap time called out loud.', s.sound, (v) => { s.sound = v; }),
-        stepper('Volume', 'Overall level, the lap call included. Zero to ten.', `${s.volume}`, (d) => {
-          s.volume = Math.max(0, Math.min(10, s.volume + d));
-        }),
-        stepper('Motors', 'The blade pass tone. You fly on its pitch, so keep some of it.', `${s.motorLevel}`, (d) => {
-          s.motorLevel = Math.max(0, Math.min(10, s.motorLevel + d));
-        }),
-        stepper('Wind', 'Air over the airframe. Rises with speed.', `${s.windLevel}`, (d) => {
-          s.windLevel = Math.max(0, Math.min(10, s.windLevel + d));
-        }),
-        stepper(
-          'Music',
-          'Recorded tracks in flight, and a quieter bed in the menus. One level for both. The skip buttons on screen jump a track.',
-          s.musicLevel > 0 ? `${s.musicLevel}` : 'Off',
-          (d) => { s.musicLevel = Math.max(0, Math.min(10, s.musicLevel + d)); },
-        ),
+        soundRow('Volume', 'Overall level, the lap call included. Zero to ten.', s, 'volume'),
+        soundRow('Motors', 'The blade pass tone. You fly on its pitch, so keep some of it.', s, 'motorLevel'),
+        soundRow('Wind', 'Air over the airframe. Rises with speed.', s, 'windLevel'),
+        soundRow('Music', 'Recorded tracks in flight, and a quieter bed in the menus. One level for both. The skip buttons on screen jump a track.', s, 'musicLevel'),
+        soundRow('Effects', 'Crashes, gate clicks, grazes, landings and the menu taps. Zero silences them.', s, 'effectsLevel'),
+        soundRow('Callouts', 'Every voice: the lap time said aloud, and the recorded lines on the maps. Zero silences them.', s, 'calloutLevel'),
         choice(
           'Music track',
           s.musicTrack === 'rotation'
@@ -9631,14 +12481,14 @@ export class Ui {
          * THE SHORT PATH TO THE GLASS, as a row because it can tear and
          * because it is a request a platform may refuse. The note says which
          * happened on this machine, from what the browser actually granted,
-         * and that a change waits for the next load: see lowLatency in
+         * and that a change waits for the next load: see lowLatencyView in
          * DEFAULTS and buildShell in src/render/shell.js.
          */
         toggle(
           'Low latency view',
-          lowLatencyNote(s.lowLatency, this.gpuInfo),
-          s.lowLatency,
-          (v) => { s.lowLatency = v; },
+          lowLatencyNote(s.lowLatencyView, this.gpuInfo),
+          s.lowLatencyView,
+          (v) => { s.lowLatencyView = v; },
         ),
         toggle(
           'Predicted view',
@@ -9650,7 +12500,7 @@ export class Ui {
         ),
         choice(
           'Frame pacing',
-          pacingNote(s),
+          pacingNote(s, this.timerYield),
           PACING_MODES,
           s.pacing,
           (id) => ({ auto: 'Timer with Low', timer: 'Timer, always', display: 'Display, always' }[id]),
@@ -9669,7 +12519,7 @@ export class Ui {
         toggle(
           'Support prompts',
           s.supportPrompts !== false
-            ? 'On: show a small support prompt at good moments (new personal best, after about 20 minutes of flying, or after publishing a map). At most once a week.'
+            ? 'On: show a small support prompt each time you leave a flight.'
             : 'Off: never show support prompts.',
           s.supportPrompts !== false,
           (v) => { s.supportPrompts = v; },
@@ -9691,6 +12541,40 @@ export class Ui {
      * times are forty menu rows would make the cursor walk them one press at
      * a time to reach Back.
      */
+    if (this.screen === 'clubs') {
+      return this.clubsItems();
+    }
+    if (this.screen === 'club') {
+      return this.clubItems();
+    }
+    if (this.screen === 'mytimes') {
+      const cls = airframeById(this.settings.airframe).trackClass;
+      const rows = listMyTimes(cls);
+      this.myTimesRows = rows;
+      const out = rows.map((r, i) => ({
+        label: r.name || 'A track',
+        value: formatTime(r.best),
+        action: `mytimes:${i}`,
+        note: [
+          `Your best ${formatTime(r.best)}${myTagsText(r) ? `, flown on ${myTagsText(r)}` : ''}.`,
+          cls === 'micro' && Number.isFinite(r.three) ? `Best three in a row ${formatTime(r.three)}.` : '',
+          `${r.laps} lap${r.laps === 1 ? '' : 's'}, last flown ${dayWords(r.lastUtc)}.`,
+          'Press for its standings.',
+        ].filter(Boolean).join(' '),
+      }));
+      if (!out.length) {
+        out.push({
+          label: 'No laps yet',
+          info: true,
+          disabled: true,
+          note: cls === 'micro'
+            ? 'Fly any whoop track and every clean lap is kept here, with your best on each.'
+            : 'Fly any five inch track and every clean lap is kept here, with your best on each.',
+        });
+      }
+      out.push({ label: 'Back', action: 'back' });
+      return out;
+    }
     if (this.screen === 'standings') {
       const t = this.standingsFor;
       if (!t) {
@@ -9709,6 +12593,21 @@ export class Ui {
       const best = times.length ? times[0] : null;
       const room = t.trackClass === 'micro';
       const bestMs = best ? (room ? best.threeMs : best.lapMs) : null;
+      /* Whose times: the board's, or this pilot's own (src/share/mytimes.js).
+       * A track the board has never seen has only the second. */
+      const scopes = this.standingsScopes();
+      if (scopes.length > 1) {
+        rows.push({
+          label: 'Showing',
+          value: STANDINGS_SCOPE_LABEL[this.standingsScope] || 'Everyone',
+          action: 'standings-scope',
+          note: 'Everyone on the public board, or just your own laps on this track, day by day. Press to switch.',
+        });
+      }
+      if (!t.id) {
+        rows.push({ label: 'Back', action: 'back' });
+        return rows;
+      }
       rows.push({
         label: 'Fly this track',
         action: 'standings-fly',
@@ -9732,9 +12631,16 @@ export class Ui {
         });
       }
       rows.push({
-        label: 'This track on Tracks and times',
+        label: 'This track on Maps and Tracks',
         action: 'card-board',
         note: `${t.name} on the public board, opened on its own page. A link to send somebody. Opens in a new tab.`,
+      });
+      /* Every place a track is picked offers its link to copy (Mat,
+       * 2026-12-16), and the link's preview carries the track's picture. */
+      rows.push({
+        label: this.linkCopiedAt && Date.now() - this.linkCopiedAt < 2200 ? 'Link copied' : 'Copy link',
+        action: 'standings-copy',
+        note: `A link to ${t.name} for a message or a post. It opens the track's page, with its picture.`,
       });
       rows.push({ label: 'Back', action: 'back' });
       return rows;
@@ -9758,7 +12664,7 @@ export class Ui {
           value: trackName,
           info: true,
           note: seat && seat.gates
-            ? `${seat.gates} gates. This is what your time will be measured on.`
+            ? `${seat.gates} gate${seat.gates === 1 ? '' : 's'}. This is what your time will be measured on.`
             : 'This is what your time will be measured on.',
         },
         /*
@@ -9771,10 +12677,19 @@ export class Ui {
          */
         tuneItem(s, false),
         { label: 'What this run counts as', section: true },
-        choice(
+        this.racegowSeat ? choice(
+          'Laps',
+          s.racegowLaps === PRACTICE_LAPS
+            ? racegowNonStopNote(airframeById(s.airframe).trackClass === 'micro')
+            : 'How many laps a run lasts before the result screen. Non stop has no end and keeps calling your best three in a row. RaceGOW tracks keep their own pick, so a field track keeps its lap count. Latched when you launch.',
+          LAP_COUNTS,
+          s.racegowLaps,
+          (n) => lapsLabel(n, true),
+          (n) => { s.racegowLaps = n; },
+        ) : choice(
           'Laps',
           s.laps === PRACTICE_LAPS
-            ? 'Practice has no end: fly as many laps as you like, each one called out with its time as you cross the line, and stop from the pause menu. Nothing flown in practice goes to the public board. Latched when you launch, so changing it mid-run does nothing until the next one.'
+            ? 'Practice has no end: fly as many laps as you like, each one called out with its time as you cross the line, and stop from the pause menu. A practice lap posts to the public board tagged Practice. Latched when you launch, so changing it mid-run does nothing until the next one.'
             : 'How many laps a run lasts before the result screen. Practice has no end and keeps nothing for the board. Latched when you launch, so changing it mid-run does nothing until the next one.',
           LAP_COUNTS,
           s.laps,
@@ -9792,7 +12707,7 @@ export class Ui {
         choice(
           'Flight model',
           s.flightStyle === 'arcade'
-            ? 'Arcade: the ideal quad. No propwash shake, no gyro noise, no build asymmetry, so any tune flies glass smooth. Times flown here stay off the public board.'
+            ? 'Arcade: the ideal quad. No propwash shake, no gyro noise, no build asymmetry, so any tune flies glass smooth. Times flown here post to the public board tagged Arcade.'
             : 'Expert: the full physics, propwash, gyro noise and build tolerance included, which is what every board time is flown on. Arcade turns the imperfections off for a friendlier machine.',
           FLIGHT_STYLES,
           s.flightStyle === 'arcade' ? 'arcade' : 'expert',
@@ -9817,12 +12732,91 @@ export class Ui {
           label: 'Fly',
           action: 'launch-go',
           primary: true,
-          note: recordSentence(s, trackName),
+          note: recordSentence(s, trackName, this.racegowSeat),
         },
         { label: 'Back', action: 'back' },
       ];
     }
 
+    if (this.screen === 'paused' && this.careerLesson) {
+      /*
+       * Career. A lesson's pause is the lesson's: restart it,
+       * read its briefing again, or go back to the career. Rates stay one
+       * row away for the same reason they are on the pilot's own pause, and
+       * Quit to title leaves the career on the way out. main.js sets
+       * careerLesson while a lesson flies (setCareerLesson).
+       */
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        { label: 'Restart lesson', action: 'restart', note: 'From the pad, with a fresh clock.' },
+        { label: 'Briefing', action: 'career-briefing', note: `What ${this.careerLesson.title} asks for, and the sticks it uses.` },
+        /* A lesson that races the pilot's ghost (Beat Your Ghost) carries
+         * the Ghost row, so the ghost its briefing names can be found. */
+        ...((this.careerLesson.objectives || []).some((o) => o.beat != null) ? this.ghostItems() : []),
+        { label: 'Back to the career', action: 'career-hub', note: 'The skill tree and your stars.' },
+        { label: 'Does it feel wrong?', section: true },
+        {
+          label: 'Rates',
+          /* Steam edition: a lesson's pilot reads Stock or Your own, not
+           * "Actual 600/600/600"; the numbers are one press away. */
+          value: ratesMatch(s.rates, airframeById(s.airframe).rates) ? 'Stock' : 'Your own',
+          action: 'rates',
+          note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+        },
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        { label: 'How to fly', action: 'howto' },
+        { label: 'Quit to title', action: 'career-title' },
+      ];
+    }
+    if (this.screen === 'paused' && this.roomInfo) {
+      /*
+       * IN A ROOM, the pause is the pilot's own and never anybody else's:
+       * the others keep flying, and this pilot's tag dims for them. Resume
+       * and Restart run stay where muscle memory has them; the room's own
+       * page (its pilots, talking, inviting, settings, the race) is one
+       * row; and the way out of the room is said apart from the way out to
+       * the title, which leaves the room too. The tuning rows a pilot
+       * pauses for stay, and the builder and ghost rows go: neither is a
+       * thing to do with others waiting. Inviting is the room page's
+       * second button rather than a row here, because with it Quit to
+       * title fell below the fold at 1280 by 720.
+       */
+      const r = this.roomInfo;
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        /* A Quad Ball match has no run to restart: the row puts the quad
+         * back on the ground at its own end, and the match goes on. */
+        r.ball
+          ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
+          : { label: 'Restart run', action: 'restart' },
+        ...this.goatItems(),
+        ...ribbonRoomItems(r),
+        ...dogfightRoomItems(r),
+        ...goatsRoomItems(r),
+        ...infectedRoomItems(r),
+        ...driftRoomItems(r),
+        ...ballRoomItems(r),
+        roomRow(r),
+        { label: 'Does it feel wrong?', section: true },
+        /* The room's quad, as pictures. See quadSwapItem. */
+        ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
+        tuneItem(s, true),
+        flightModeItem(s, this.flightModeKey()),
+        {
+          label: 'Rates',
+          value: ratesShort(s.rates),
+          action: 'rates',
+          note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+        },
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        ...roomExitRows(r),
+      ];
+    }
+    if (this.screen === 'paused' && this.dogfight) {
+      return miniGamePauseItems(s, this.dogfight.game, this.flightModeKey(), this.roomsOn, this.quadSwapItem());
+    }
     if (this.screen === 'paused') {
       /* Resume is the button. The conditional Edit a copy that used to
        * appear here belongs on the Courses screen. Report a bug is the
@@ -9866,11 +12860,17 @@ export class Ui {
       return [
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
+        ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
         ...(trouble ? [trouble] : []),
+        ...this.goatItems(),
         { label: 'Does it feel wrong?', section: true },
+        /* Whoop or 5 inch, on a freestyle map flown alone. See quadSwapItem. */
+        ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
         tuneItem(s, true),
+        /* Angle or Acro, one press from the pause. See flightModeItem. */
+        flightModeItem(s, this.flightModeKey()),
         /*
          * RATES, ONE PRESS FROM THE PAUSE MENU, because that is when a pilot
          * knows they want them.
@@ -9907,7 +12907,7 @@ export class Ui {
         ...this.tuneRows(s),
         feelItem(),
         /*
-         * ELSEWHERE IS TWO DOORS AND THE WAY OUT (MENUS-PLAN.md 2.2).
+         * ELSEWHERE IS A DOOR AND THE WAY OUT (MENUS-PLAN.md 2.2).
          *
          * A pause is for the run: resume it, restart it, fix how it feels,
          * or leave. Quad went because the two of its doors a pilot pauses
@@ -9917,6 +12917,14 @@ export class Ui {
          * because a new tab opened mid run is a way to lose the run, and
          * they are one row from the title in About. At 1600x900 the last
          * row, the way out, was cut off by the legend; now it is not.
+         *
+         * HOW TO FLY WENT ON 2026-10-16 to make room for Flight mode above,
+         * and the trade is arithmetic: one row more hung Quit to title 47 px
+         * under the command bar at 1280 by 720, which shell-check's fold
+         * budget refuses. Of the two doors, How to fly is the one a pilot
+         * mid run needs least: it is a page about the keys, one row from the
+         * title, and the thing paused for most often in it, Angle or Acro,
+         * is now a row of its own here.
          */
         { label: 'Elsewhere', section: true },
         {
@@ -9927,7 +12935,6 @@ export class Ui {
            * right. The rows that still restart a run carry it themselves. */
           note: 'Your name, your radio, graphics and sound.',
         },
-        { label: 'How to fly', action: 'howto' },
         { label: 'Quit to title', action: 'title' },
       ];
     }
@@ -9959,9 +12966,25 @@ export class Ui {
          * be posted, so telling a pilot to fly a trick first, or to switch
          * to Scored, would send them to fix something that is not the
          * reason. */
-        const built = this.settings.map === 'built';
+        const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
+          || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
+          || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
+          || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
+          || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
+          || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
+          || this.settings.map === 'rally'
+          || this.settings.map === 'fmx' || this.settings.map === 'airfield'
+          || this.settings.map === 'dock'
+          || this.settings.map === 'hotaru' || this.settings.map === 'dunes' || this.settings.map === 'fest'
+          || this.settings.map === 'arctic'
+          || this.settings.map === 'haikyo'
+          || this.settings.map === 'ekimae'
+          || this.settings.map === 'hayate' || this.settings.map === 'park' || this.settings.map === 'concert' || this.settings.map === 'yume'
+          || this.settings.map === 'school'
+          || this.settings.map === 'northpole';
         return [
           { label: 'Fly again', action: 'restart', primary: true },
+          ...(this.changeMapItem() ? [this.changeMapItem()] : []),
           this.runPosted
             ? {
               label: this.runPosted.improved === false ? 'Your best still stands' : 'Run posted',
@@ -9983,8 +13006,43 @@ export class Ui {
                */
               disabled: built || nothing || Boolean(run && run.assisted)
                 || (run && run.timed === false) || Boolean(run && run.weightMixed)
-                || Boolean(run && run.tuned),
-              note: built ? (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD) : (nothing
+                || Boolean(run && run.tuned) || Boolean(run && run.otherQuad),
+              note: built ? (this.settings.map === 'house' ? HOUSE_OFF_BOARD
+                : this.settings.map === 'heads' ? HEADS_OFF_BOARD
+                  : this.settings.map === 'bardwell' ? BARDWELL_OFF_BOARD
+                    : this.settings.map === 'warehouse' ? WAREHOUSE_OFF_BOARD
+                    : this.settings.map === 'office' ? OFFICE_OFF_BOARD
+                      : this.settings.map === 'goats' ? GOATS_OFF_BOARD
+                        : this.settings.map === 'sunny' ? SUNNY_OFF_BOARD
+                        : this.settings.map === 'park' ? PARK_OFF_BOARD
+                        : this.settings.map === 'yume' ? YUME_OFF_BOARD
+                        : this.settings.map === 'dock' ? DOCK_OFF_BOARD
+                        : this.settings.map === 'factory' ? FACTORY_OFF_BOARD
+                        : this.settings.map === 'shiokaze' ? SHIOKAZE_OFF_BOARD
+                        : this.settings.map === 'arctic' ? ARCTIC_OFF_BOARD
+                          : this.settings.map === 'drift' ? DRIFT_OFF_BOARD
+                            : this.settings.map === 'ball' ? BALL_OFF_BOARD
+                            : this.settings.map === 'school' ? SCHOOL_OFF_BOARD
+                          : this.settings.map === 'moto' ? MOTO_OFF_BOARD
+                          : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
+                          : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
+                          : this.settings.map === 'alps' ? ALPS_OFF_BOARD
+                          : this.settings.map === 'towers' ? TOWERS_OFF_BOARD
+                          : this.settings.map === 'dome' ? DOME_OFF_BOARD
+                          : this.settings.map === 'cedar' ? CEDAR_OFF_BOARD
+                          : this.settings.map === 'touge' ? TOUGE_OFF_BOARD
+                          : this.settings.map === 'kaza' ? KAZA_OFF_BOARD
+                          : this.settings.map === 'sana' ? SANA_OFF_BOARD
+                          : this.settings.map === 'rally' ? RALLY_OFF_BOARD
+                          : this.settings.map === 'fmx' ? FMX_OFF_BOARD
+                          : this.settings.map === 'airfield' ? AIRFIELD_OFF_BOARD
+                          : this.settings.map === 'hotaru' ? HOTARU_OFF_BOARD
+                          : this.settings.map === 'fest' ? FEST_OFF_BOARD
+                          : this.settings.map === 'haikyo' ? HAIKYO_OFF_BOARD
+                          : this.settings.map === 'hayate' ? HAYATE_OFF_BOARD
+                          : this.settings.map === 'concert' ? CONCERT_OFF_BOARD
+                          : this.settings.map === 'northpole' ? NORTHPOLE_OFF_BOARD
+                      : (this.sharedMap ? BOARD_MAP_OFF_BOARD : BUILT_OFF_BOARD)) : (nothing
                 ? 'A run with no tricks in it is not a score. Fly one and it appears here.'
                 : (run && run.timed === false
                   ? 'Free flight has no clock, so there is nothing for a board to compare it against. Set Scoring to Scored run in the Maps room and fly it again.'
@@ -10001,7 +13059,8 @@ export class Ui {
                        * another quad and stays off. */
                       : (run.tuned
                         ? 'Tuned flight, not posted to the board. Tricks landed on Air grip or Motor power off 100 are a different quad from the one everybody else flew. Set both back to 100 and fly it again.'
-                        : `${formatScore(run.total)} from ${run.tricks} tricks${Number.isInteger(run.weight) && run.weight !== WEIGHT_STOCK ? `, marked Weight ${run.weight}%` : ''}. One entry per pilot on the board, and only your best.`))))),
+                        : run.otherQuad ? otherQuadOffBoard(run.flownOn)
+                        : `${formatScore(run.total)} from ${run.tricks} trick${run.tricks === 1 ? '' : 's'}${Number.isInteger(run.weight) && run.weight !== WEIGHT_STOCK ? `, marked Weight ${run.weight}%` : ''}. One entry per pilot on the board, and only your best.`))))),
             },
           /*
            * THE SHARE CARD, the run's manga page beside its score. A row of
@@ -10026,21 +13085,22 @@ export class Ui {
             };
           })(),
           {
-            label: 'Tracks and times',
+            label: 'Maps and Tracks',
             action: 'leaderboard',
             note: 'Every published track and map, and the times flown on them. Opens in a new tab.',
           },
           ...this.tuneShareRows(),
           feelItem(),
-          { label: 'Back to title', action: 'title' },
+          ...this.resultsExitRows(),
         ];
       }
       if (!listing) {
         return [
           { label: 'Fly again', action: 'restart', primary: true },
+          ...(this.changeMapItem() ? [this.changeMapItem()] : []),
           ...this.tuneShareRows(),
           feelItem(),
-          { label: 'Back to title', action: 'title' },
+          ...this.resultsExitRows(),
         ];
       }
       /*
@@ -10052,8 +13112,22 @@ export class Ui {
        * greyed, because it is news. One Edit row, the right one of three.
        */
       const onBoard = Boolean(listing.shareId || listing.published || this.coursePublished);
+      /* Next track, second, when the track came from the Tracks room's
+       * board list and there is another of its kind after it (round 1
+       * FUN-4). Fetched when it is pressed, as its card would be. */
+      const next = this.nextBoardTrack();
+      const rival = this.rivalRow();
       return [
         { label: 'Fly again', action: 'restart', primary: true },
+        ...(this.changeMapItem() ? [this.changeMapItem()] : []),
+        ...(next ? [{
+          label: 'Next track',
+          value: next.name,
+          action: 'next-track',
+          note: `${next.name}${byLine(next) ? `, ${byLine(next)}` : ''}, the next track in the Tracks room. Straight to the starting blocks.`,
+        }] : []),
+        /* The board lap to chase next, third (round 2 R2M-9). */
+        ...(rival ? [rival] : []),
         ...applicableRows([
           uploadAction(listing, {
             row: this.resultsBoard,
@@ -10062,15 +13136,26 @@ export class Ui {
           }),
           publishAction(listing, this.coursePublished),
         ]),
+        /* Offered once the pilot has a name and the track is on the board:
+         * from then on a new best posts itself. Never in the Steam game,
+         * which sends nothing to the public board. */
+        ...(!STEAM_EDITION && listing.shareId && readPilotName() ? [{
+          label: 'Post my new bests on their own',
+          value: this.settings.autoPost ? 'On' : 'Off',
+          action: 'autopost',
+          note: this.settings.autoPost
+            ? `On. A new best on a board track goes up under ${readPilotName()} when the run ends. Press to stop.`
+            : `Off. Press to have a new best on a board track go up under ${readPilotName()} when the run ends.`,
+        }] : []),
         editAction(listing, activeCourseSummary()),
         ...(onBoard ? [{
-          label: 'This track on Tracks and times',
+          label: 'This track on Maps and Tracks',
           action: 'seat-board',
           note: `${listing.name || 'This track'} on the public board, opened on its own page: every time posted on it and who flew them. Opens in a new tab.`,
         }] : []),
         ...this.tuneShareRows(),
         feelItem(),
-        { label: 'Back to title', action: 'title' },
+        ...this.resultsExitRows(),
       ];
     }
     if (this.screen === 'rates') {
@@ -10093,7 +13178,7 @@ export class Ui {
        */
       const r = s.rates;
       const split = Boolean(s.ratesSplitPitch);
-      const hover = hoverStickPercent(r.throttleCap, this.settings.airframe);
+      const hover = hoverStickPercent(r.throttleCap, this.settings.airframe, 100, 4.2, effectiveTune(this.settings).motorKv, realPhysicsFor(this.settings, this.settings.airframe));
       const tilt = Math.sin(cameraTiltRad(s.cameraAngle));
       const noteFor = (axis, key) => {
         const spec = rateField(r.type, key);
@@ -10198,6 +13283,7 @@ export class Ui {
         { label: 'Yaw', section: true },
         ...axisRows('yaw'),
         this.cameraAngleRow(s),
+        this.cameraFovRow(s),
         { label: 'Throttle', section: true },
         choice(
           'Throttle limit',
@@ -10432,16 +13518,20 @@ export class Ui {
       const seat = activeCourseSummary();
       const m = MAPS.find((x) => x.id === this.settings.map) ?? MAPS[0];
       const name = seat && seat.name ? seat.name : m.name;
-      const gates = seat && seat.gates ? `${seat.gates} gates` : '';
+      const gates = seat && seat.gates ? `${seat.gates} gate${seat.gates === 1 ? '' : 's'}` : '';
       const by = byLine(seat);
       this.launchLede.textContent = [name, gates, by].filter(Boolean).join(' \u00b7 ');
     }
     this.closeDrop();
-    if (this.screen === 'courses') {
+    if (this.picker && isCardScreen(this.screen)) {
+      /* The picker draws the choices, so the strips are not built at all:
+       * no plan canvases and no world reels recording behind a hidden
+       * strip. */
+      this.feedPicker();
+    } else if (this.screen === 'courses') {
       this.renderMapCards();
       this.renderCourseCards();
-    }
-    if (this.screen === 'freestyle') {
+    } else if (this.screen === 'freestyle') {
       this.renderMapCards();
       this.renderBoardMapCards();
     }
@@ -10484,6 +13574,7 @@ export class Ui {
       /* The gate is one question, so the lines that describe a seat the
        * pilot has not chosen to fly yet come off the screen behind it. */
       this.screens.title.classList.toggle('is-gate', gate);
+      this.syncGateTools(gate);
     }
     const host = {
       title: this.titleMenu,
@@ -10498,6 +13589,9 @@ export class Ui {
       quad: this.quadMenu,
       launch: this.launchMenu,
       standings: this.standingsMenu,
+      mytimes: this.myTimesMenu,
+      clubs: this.clubsMenu,
+      club: this.clubMenu,
       rates: this.ratesMenu,
       pids: this.pidsMenu,
       fc: this.fcMenu,
@@ -10607,6 +13701,9 @@ export class Ui {
         row.append(this.makeSearch(it, i));
       } else if (it.sw) {
         row.append(this.makeSwitch(it, i));
+      } else if (it.cards && it.options && it.options.every((o) => QUAD_PICK_CRAFT.some((c) => c.id === o.value))) {
+        row.classList.add('row-cards');
+        row.append(this.makeCraftCards(it, i));
       } else if (fitsAsSegments(it)) {
         row.append(this.makeSegments(it, i));
       } else if (it.options) {
@@ -10673,6 +13770,7 @@ export class Ui {
     this.restoreFocusRow();
     this.syncFrame();
     this.syncCursor(false);
+    this.markMenuMore(host);
     this.syncRates();
     this.syncPids();
     this.syncFcChrome();
@@ -10762,7 +13860,7 @@ export class Ui {
     if (this.screen !== 'rates') {
       return;
     }
-    this.ratesPanel.paint(this.settings.rates, this.ratesStick, this.settings.airframe);
+    this.ratesPanel.paint(this.settings.rates, this.ratesStick, this.settings.airframe, effectiveTune(this.settings).motorKv, realPhysicsFor(this.settings, this.settings.airframe));
   }
 
   /* The live sticks, from the frame loop. Only while the screen is up: the
@@ -10914,6 +14012,9 @@ export class Ui {
       quad: this.quadHelp,
       launch: this.launchHelp,
       standings: this.standingsHelp,
+      mytimes: this.myTimesHelp,
+      clubs: this.clubsHelp,
+      club: this.clubHelp,
       rates: this.ratesHelp,
       pids: this.pidsHelp,
       fc: this.fcHelp,
@@ -11286,6 +14387,56 @@ export class Ui {
   }
 
   /*
+   * THE AIRCRAFT AS PICTURES (round 2 R2M-6). The quad room's Aircraft row
+   * was a FIVE INCH | WHOOP pill on a dark panel while the quad picker beside
+   * it already drew the two machines as illustrated paper panels. These are
+   * those panels, small: the same two pictures (assets/quads, 42 KB, already
+   * fetched by the picker and cached), the same white panel, ink border,
+   * amber ring on the chosen one and grey on the other (.qp-panel in
+   * index.html), and the name in the picker's heavy capitals. A click picks,
+   * as a segment does; Left, Right and Enter still go through the row's own
+   * adjust and pick, so a radio and a keyboard are unchanged.
+   */
+  makeCraftCards(it, i) {
+    const wrap = el('div', `row-control qp-mini-row${it.hover ? ' qp-mini-hover' : ''}`);
+    wrap.setAttribute('role', 'radiogroup');
+    wrap.setAttribute('aria-label', it.label);
+    for (const opt of it.options) {
+      const c = QUAD_PICK_CRAFT.find((x) => x.id === opt.value);
+      const live = String(opt.value) === String(it.current);
+      const card = el('button', `qp-panel qp-mini${live ? ' is-chosen' : ''}`);
+      card.type = 'button';
+      card.tabIndex = -1;
+      card.dataset.craft = c.id;
+      card.setAttribute('role', 'radio');
+      card.setAttribute('aria-checked', String(live));
+      card.setAttribute('aria-label', opt.label);
+      const img = el('img', 'qp-art');
+      img.src = c.art;
+      img.alt = '';
+      img.decoding = 'async';
+      const name = el('span', 'qp-mini-name');
+      const said = craftWords(c);
+      name.append(document.createTextNode(said[0]));
+      if (said[1]) {
+        name.append(document.createTextNode(' '), el('span', 'qp-alt', said[1]));
+      }
+      card.append(img, name);
+      card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.cursor = i;
+        this.syncCursor(false);
+        if (live || it.disabled || it.info) {
+          return;
+        }
+        this.pick(opt.value);
+      });
+      wrap.append(card);
+    }
+    return wrap;
+  }
+
+  /*
    * The same strip, for a row with a handful of NAMED choices rather than
    * two states. Flight mode is Acro or Angle, Flight model is Arcade or
    * Expert, Graphics is Low, High or Ultra. None of those is an on and an
@@ -11317,6 +14468,204 @@ export class Ui {
     return wrap;
   }
 
+  /*
+   * 3D MODE IS THE FIRST ROW OF THE PILOT SCREEN, SO IT WAS THE EASIEST
+   * ROW IN THE GAME TO CHANGE BY ACCIDENT, AND THE ONE THAT COSTS MOST.
+   *
+   * The cursor opens on it, a radio's roll is Right in the menus and a
+   * switch row takes Right as On, and a radio's switches on buttons 0, 2
+   * and 3 are Select. So a pilot who came to this screen to calibrate,
+   * and moved a stick or flicked the arm switch on the way, came back to a
+   * quad that hovers at 70 percent of stick and drives itself into the
+   * ground at the bottom of it. Four reports in three days read exactly
+   * that way (bug-6f04ebea, bug-e4571129, bug-9c9d953e and a pilot on
+   * Discord, 2026-11-06: "the sim is completely unplayable for me now"),
+   * and none of them knew 3D was on.
+   *
+   * The row stays where the owner put it (2026-10-21). Turning it OFF is
+   * one press of anything, as before. Right, the roll a radio sends, does
+   * nothing on it.
+   *
+   * TWO PRESSES WERE NOT ENOUGH, the owner, 2026-11-25: "We need to fix the
+   * 3d mode accidently turn on". From 2026-11-06 the first press asked and a
+   * second inside four seconds turned it on, which is exactly what a double
+   * click on the switch is, and what Enter or A pressed twice on arriving
+   * at a screen whose cursor opens on this row is. The board kept showing
+   * it: 16 of the 231 reports read on 2026-11-25 were flown in 3D, most on
+   * an Xbox pad or the keyboard, one of them "like a plane and inverted
+   * controls", another a pilot who went to Gamepad throttle for a bottom
+   * with no thrust (bug-ccc6de42).
+   *
+   * So a press on it while it is off asks a guarded question (askConfirm's
+   * `guard`), and only that question's own Turn 3D on button turns it on.
+   * The cursor starts on Keep it off, a second press of anything answers
+   * Keep it off, nothing is heard for CONFIRM_GUARD_DEAF_MS, and reaching
+   * Turn 3D on takes a move across to it and then a press: a step no burst
+   * of one key or one button makes. Turning it on through the question is
+   * the pilot's own choice, so it marks the profile sure (tell3d).
+   */
+  mode3dRow(s, midRun) {
+    const on = s.mode3d === true;
+    const tail = midRun ? MID_RUN_WARNING : '';
+    const row = toggle(
+      '3D mode',
+      on
+        ? `On: the motors spin both ways. Throttle in the middle is no thrust, below the middle pushes the other way, so you can hang upside down and fly inverted. No turtle, just reverse off the ground. Fitted with 3D props, a little less punch than race props. Laps post to the public board tagged Tuned and keep a best lap of their own.${tail}`
+        : `Off: normal flying, the motors spin one way and the bottom of the throttle is idle. For reversible motors, the way 3D pilots fly: throttle in the middle is no thrust and below it flies you upside down. Turning it on asks first.${tail}`,
+      on,
+      (v) => { s.mode3d = Boolean(v); },
+    );
+    const press = () => {
+      if (s.mode3d === true) {
+        s.mode3d = false;
+        return;
+      }
+      this.ask3d();
+    };
+    /* Left still turns it off. Right, the roll a radio sends, does nothing. */
+    row.adjust = (d) => {
+      if (d < 0) {
+        s.mode3d = false;
+      }
+    };
+    row.flip = press;
+    row.confirmOn = press;
+    return row;
+  }
+
+  /* The question a press on 3D mode asks while it is off. See mode3dRow. */
+  ask3d() {
+    if (this.nameDialog && !this.nameDialog.hidden) {
+      return;
+    }
+    this.askConfirm({
+      title: 'Turn on 3D mode?',
+      detail: 'For 3D flying only. The motors spin both ways: the middle of the throttle is no thrust and the bottom flies you backwards, so normal flying will feel broken until you turn it off again, here in Settings, Pilot, 3D mode.',
+      no: 'Keep it off',
+      yes: 'Turn 3D on',
+      escape: false,
+      guard: true,
+    }).then((yes) => {
+      if (yes !== true) {
+        return;
+      }
+      this.settings.mode3d = true;
+      this.settings.mode3dSure = true;
+      this.writeSettings();
+    });
+  }
+
+  /*
+   * 3D ALREADY ON, FROM BEFORE IT ASKED. A profile that has 3D on and was
+   * never marked sure got there while two quick presses turned it on (see
+   * mode3dRow), and the reports say most such pilots do not know. So the
+   * first Fly asks, once, with the same guard: the cursor starts on Turn
+   * 3D off, and Keep 3D on takes a move and a press. Either answer is the
+   * pilot's own and is never asked again. Escape answers nothing and does
+   * not fly: walking away from the question changes no setting, and the
+   * question is back at the next Fly.
+   *
+   * Returns true when it has taken the Fly, which it gives back by acting
+   * `fly` again once answered, tellRealPhysics' pattern.
+   */
+  tell3d() {
+    const s = this.settings;
+    if (s.mode3d !== true || s.mode3dSure === true) {
+      return false;
+    }
+    this.askConfirm({
+      title: '3D mode is on',
+      detail: 'In 3D the middle of the throttle is no thrust and the bottom flies you backwards, so normal flying feels broken. It was easy to turn on by accident. Keep it on only if you fly 3D.',
+      no: 'Turn 3D off',
+      yes: 'Keep 3D on',
+      escape: null,
+      guard: true,
+    }).then((keep) => {
+      if (keep === null) {
+        return;
+      }
+      if (keep === false) {
+        this.settings.mode3d = false;
+      }
+      this.settings.mode3dSure = true;
+      this.writeSettings();
+      this.act('fly');
+    });
+    return true;
+  }
+
+  /*
+   * REALISTIC PHYSICS, under 3D mode and for 3D mode's reason: it is not a
+   * stick setting, it changes what the quad IS. One switch for the whole
+   * model, the owner's ask of 2026-11-14, and Off is the flight as it has
+   * always been. It lands at once, mid run too, on prop wash's rule: the
+   * lap it lands in is voided. The words say what a pilot will feel and
+   * nothing about how it is built. See runReal in src/main.js.
+   */
+  realPhysicsRow(s) {
+    const on = realPhysicsFor(s, s.airframe);
+    const whoop = airframeById(s.airframe).trackClass === 'micro';
+    const quad = whoop ? 'whoop' : 'five inch';
+    const stock = realPhysicsDefault(s.airframe);
+    const tag = 'Laps flown this way post to the public board tagged Tuned.';
+    return toggle(
+      'Realistic physics',
+      on
+        ? `On for the ${quad}, experimental: it flies at its true weight in real gravity. It turns more freely, the air pushes back on the props the way it does outdoors, wash hangs where you left it, the ground cushions a low hover, the pack sags on a punch, and in freestyle it runs down until you reset. Its turning, motors and pack are matched to flight logs from two real quads; the rest is worked out, not measured. Realistic laps keep a best lap of their own.${stock ? '' : ` ${tag}`} Turn it off to fly the ${quad} the way it always flew here. Changing it mid lap voids that lap.`
+        : `Off for the ${quad}: the flight it always had here. Turn it on for the experimental real world model: true weight and gravity, freer rotation, truer air on the props, wash that hangs where you left it, a ground cushion, and a pack that sags and runs down in freestyle.${stock ? ` ${tag}` : ''} Each quad keeps its own answer.`,
+      on,
+      (v) => { setRealPhysics(s, s.airframe, v); s.realPhysicsTold = true; },
+    );
+  }
+
+  /*
+   * THE EXPLAINER, the owner's ask of 2026-11-14 with the default: "In 5
+   * inch show the user a modal to explain the experiemental flight feel
+   * realistic physics, and tell them how to turn it back to how it was if
+   * they like". Once, in front of the first Fly on a five inch with the
+   * model on, and never in flight. It says what changed in the pilot's
+   * hands, that it is experimental, where the switch is, and it carries the
+   * way back as its own button so nobody has to go and find a row to undo
+   * something they did not ask for.
+   *
+   * Not for a pilot who has never flown: there is no "how it was" to tell
+   * them about, and First flight has enough to say; they meet it on a later
+   * visit. Not in a room, where the flight is other people's too. Not when
+   * the address or a check forces a model. A pilot who has already worked
+   * the row has been told (realPhysicsRow sets the flag). Escape is "Got
+   * it", never the button that changes the flight: see askConfirm's escape.
+   *
+   * Returns true when it has taken the Fly, which it gives back by acting
+   * `fly` again once answered, the quad picker's own pattern.
+   */
+  tellRealPhysics() {
+    const s = this.settings;
+    if (s.realPhysicsTold || physicsForced() || this.roomInfo || !s.hasFlown || this.firstRun
+      || airframeById(s.airframe).trackClass === 'micro' || !realPhysicsFor(s, s.airframe)) {
+      return false;
+    }
+    s.realPhysicsTold = true;
+    saveSettings(s);
+    this.askConfirm({
+      title: 'Realistic physics is on',
+      detail: 'The five inch now flies on an experimental real world model, matched to flight logs from real quads. It weighs what a real quad weighs, so hover sits lower on the throttle and it carries its speed. It turns more freely, the motors take a moment to answer, and the pack sags when you punch. In freestyle the pack also runs down, and a reset gives you a fresh one. Your old best laps are kept and come back with the old feel. To change it any time: Settings, Pilot, Realistic physics.',
+      yes: 'Got it, fly',
+      no: 'Use the old feel',
+      escape: true,
+    }).then((keep) => {
+      if (!keep) {
+        setRealPhysics(this.settings, this.settings.airframe, false);
+        saveSettings(this.settings);
+        this.renderMenu();
+        if (this.onSettings) {
+          this.onSettings(this.settings);
+        }
+      }
+      this.act('fly');
+    });
+    return true;
+  }
+
   /* One place that writes a switch, so the sound, the repaint and the
    * disabled guard cannot drift between the mouse and the keys. */
   setSwitch(it, on) {
@@ -11324,6 +14673,12 @@ export class Ui {
       return;
     }
     if (it.on === Boolean(on)) {
+      return;
+    }
+    /* A row that asks before it turns on: see mode3dRow. */
+    if (on && it.confirmOn) {
+      it.confirmOn();
+      this.writeSettings();
       return;
     }
     it.adjust(on ? 1 : -1);
@@ -11605,7 +14960,7 @@ export class Ui {
     const before = it.num.cli;
     it.set(next);
     try {
-      this.ratesPanel.paint(this.settings.rates, this.ratesStick, this.settings.airframe);
+      this.ratesPanel.paint(this.settings.rates, this.ratesStick, this.settings.airframe, effectiveTune(this.settings).motorKv, realPhysicsFor(this.settings, this.settings.airframe));
     } finally {
       it.set(before);
     }
@@ -11874,16 +15229,42 @@ export class Ui {
       return;
     }
     const items = this.items().filter((it) => it.card);
-    const key = items.map((it) => it.card).join('|');
+    const page = this.onGate() ? this.gatePageNow() : 'solo';
+    /* Rebuilt when anything a card draws changes, and only then: the key
+     * is every card's action, words and pictures. It held only the week
+     * card's words once (the week is asked again after a failure and once
+     * it ends, weekCard), so any other card whose label, caption or picture
+     * changed kept its old face until the set of cards changed. A probe of
+     * the solo, games and together pages showed no rebuild on five renders
+     * in a row before and after this (round 2 batch S6). Built on a menu
+     * render, never per frame. */
+    const key = `${page}:${items.map((it) => `${it.card}=${it.action}=${it.label}=${it.caption || ''}=${it.best || ''}=${it.art || ''}=${it.arts ? it.arts.join(',') : ''}=${it.burst || ''}`).join('|')}`;
     if (!this.titleCards || this.titleCardKey !== key) {
       this.titleCardKey = key;
       host.textContent = '';
+      host.className = `gate-cards gate-page-${page}`;
+      host.append(this.gateHead(page));
+      /* The track of the week takes a strip of its own under the solo
+       * page's two rows (index.html, .gate-grid.has-week). */
+      const grid = el('div', `gate-grid${items.some((it) => it.card === 'week') ? ' has-week' : ''}`);
       this.titleCards = items.map((it, i) => {
         const card = el('div', `gate-card gate-card-${it.card}`);
         card.setAttribute('role', 'button');
-        card.setAttribute('aria-label', it.label);
-        const art = el('div', 'gate-card-art');
-        if (it.art) {
+        card.setAttribute('aria-label', `${it.caption ? `${it.label}. ${it.caption}` : it.label}${it.best ? ` ${it.best}.` : ''}`);
+        const art = el('div', `gate-card-art${it.burst ? ` is-burst burst-${it.burst}` : ''}`);
+        if (it.arts) {
+          /* A page of panels: the first picture large, the rest stacked
+           * beside it. Decoration, like the single picture. */
+          const collage = el('div', 'gate-card-collage');
+          for (const src of it.arts) {
+            const img = el('img', 'gate-card-shot');
+            img.src = src;
+            img.alt = '';
+            img.decoding = 'async';
+            collage.append(img);
+          }
+          art.append(collage);
+        } else if (it.art) {
           const img = el('img', 'gate-card-shot');
           img.src = it.art;
           /* The name is right underneath it, so the picture is decoration to
@@ -11892,6 +15273,16 @@ export class Ui {
           img.decoding = 'async';
           art.append(img);
         }
+        /* The panel's own drawings (gatepages.js), over the picture and
+         * under the words. The pilot's panel is their portrait instead. */
+        const scene = el('div', 'gate-card-scene');
+        if (it.card === 'mp-pilot') {
+          this.gatePilot = scene;
+          paintGatePilot(scene, readPilotName());
+        } else {
+          scene.append(...sceneFor(it.card));
+        }
+        art.append(scene);
         if (it.svg) {
           /*
            * A DRAWING OVER THE PHOTOGRAPH, and the two say different things.
@@ -11913,15 +15304,33 @@ export class Ui {
           mark.innerHTML = it.svg;
           art.append(mark);
         }
-        const body = el('div', 'gate-card-body');
-        const name = el('div', 'gate-card-name', it.label);
-        const blurb = el('p', 'gate-card-blurb', it.blurb);
-        const facts = el('div', 'gate-card-facts');
-        for (const f of it.facts || []) {
-          facts.append(el('span', 'gate-card-fact', f));
+        if (it.kicker) {
+          art.append(el('span', 'gate-card-kicker', it.kicker));
         }
-        body.append(name, blurb, facts);
-        card.append(art, body);
+        /* The name is lettered over the foot of the picture, in the hand of
+         * the wordmark (letterGateNames), with the caption's narration box
+         * under it, as a manga panel sets them. Its words stay in the DOM. */
+        const nm = el('div', 'gate-card-nm');
+        nm.append(el('div', 'gate-card-name', it.label));
+        if (it.caption) {
+          nm.append(el('p', 'gate-card-blurb', it.caption));
+        }
+        if (it.chips) {
+          const chips = el('div', 'gate-card-chips');
+          for (const c of it.chips) {
+            chips.append(el('span', `gate-chip${c === 'Bots' ? ' is-bots' : c === 'Friends' ? ' is-friends' : ''}`, c));
+          }
+          /* The pilot's own best at this game, kept in this browser: a
+           * stamp in the gold a record is printed in (readGameBests). */
+          if (it.best) {
+            chips.append(el('span', 'gate-chip is-best', it.best));
+          }
+          nm.append(chips);
+        }
+        art.append(nm);
+        const inner = el('div', 'gate-card-in');
+        inner.append(art);
+        card.append(inner);
         card.addEventListener('mousemove', (e) => this.hoverCursor(e, i));
         card.addEventListener('focus', () => {
           if (this.cursor !== i) {
@@ -11932,11 +15341,445 @@ export class Ui {
           this.cursor = i;
           this.select();
         });
-        host.append(card);
+        grid.append(card);
         return { card };
       });
+      host.append(grid);
+      /*
+       * THE PAGE TURN. The new page swings in from the side the reader is
+       * going, about its spine, as a magazine page does, and the old one is
+       * already gone under it. Transform and opacity only, a third of a
+       * second, and only on a turn: nothing on this screen moves otherwise.
+       * Reduced motion keeps the page still (index.html).
+       */
+      if (this.gateTurn) {
+        const cls = `turn-${this.gateTurn}`;
+        this.gateTurn = '';
+        grid.classList.add(cls);
+        /* The names are measured on screen, and mid turn the page is
+         * swung about its spine: a name lettered then is fitted to where
+         * the swing had it, which on a phone held sideways clipped one
+         * name and shrank another to a speck. So they are lettered again
+         * once the page is flat. */
+        grid.addEventListener('animationend', () => {
+          grid.classList.remove(cls);
+          this.letterGateNames();
+        }, { once: true });
+      }
     }
     this.markCards();
+    this.letterGateNames();
+  }
+
+  /* 'games' when the picker being left was opened from the mini games
+   * page, once: the next picker opened from anywhere else forgets it. */
+  backToGames() {
+    const back = this.gameReturn && this.roomsOn ? 'games' : '';
+    this.gameReturn = false;
+    return back;
+  }
+
+  /*
+   * Back out of a game a Mini games panel opened (playMapGame): to the
+   * page, on that panel. The map cards under the game's own pages are only
+   * how it is flown, never a place the pilot chose, so Back from the door,
+   * Set the match, Set the herd or the quad page lands on the page too,
+   * not on the cards (the owner, 2026-10-30: "i'm dumped in to the maps
+   * menu, which is confusing"). True when it went.
+   */
+  leaveMapGamePick() {
+    if (!this.mapGamePick || !isCardScreen(this.screen)) {
+      return false;
+    }
+    this.mapGamePick = false;
+    this.endFightPick();
+    if (this.onUiSound) {
+      this.onUiSound('back');
+    }
+    if (!this.roomsOn) {
+      return false;
+    }
+    this.mode = null;
+    this.craftGate = true;
+    this.gatePage = 'games';
+    this.gameReturn = false;
+    this.gateTurn = 'back';
+    this.show('title');
+    this.setCursor(this.titleStop());
+    this.renderMenu();
+    return true;
+  }
+
+  /*
+   * A MINI GAMES PANEL, CHOSEN: how to play it, asked over the Mini games
+   * page itself (dogfightpages.js askPlayHow), so nothing behind the
+   * question changes until it is answered and Back leaves the pilot where
+   * they were. With bots is the panel's way alone, as before; with friends
+   * is its way with friends (a room, set up as the solo game is); a code
+   * joins that friend's room; Quad Ball's quick match is its own. Without
+   * rooms there is no question to ask.
+   */
+  async gameDoor(id) {
+    const c = GATE_GAMES.find((g) => g.id === id);
+    if (!c || this.gameDooring) {
+      return;
+    }
+    if (!this.roomsOn || !this.onFlyTogether) {
+      this.act(c.action);
+      return;
+    }
+    this.gameDooring = true;
+    let how = null;
+    try {
+      const pages = await this.fightPages();
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      how = await pages.askPlayHow(this, { letterHeading }, {
+        game: c.label,
+        quick: id === 'mg-ball',
+        label: `${c.label}: how do you want to play?`,
+        bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
+      });
+    } catch (e) {
+      console.warn('mini games: the pages did not load', e);
+    } finally {
+      this.gameDooring = false;
+    }
+    if (!how || !this.onGate()) {
+      return;
+    }
+    if (how.how === 'join') {
+      if (this.onJoinCode) {
+        this.onJoinCode(how.code);
+      }
+      return;
+    }
+    if (id === 'mg-ball' && how.how !== 'bots') {
+      /* Quad Ball's room way is its door's: the door has been answered. */
+      this.ballHow = how.how;
+    }
+    this.act(how.how === 'bots' ? c.action : c.room);
+  }
+
+  /*
+   * GOAT HERDING AND DRIFT MATSURI from the mini games page: each is one
+   * map, so the panel flies it, or hosts a room on it, as its card in the
+   * map picker would. The picker is opened on the Maps shelf first because
+   * that card is where the map's quad picker and its room are asked from,
+   * and Back from there is the world cards with the map under the cursor.
+   */
+  playMapGame(id, room) {
+    this.endFightPick();
+    this.endHostPick();
+    if (this.onGate()) {
+      this.craftGate = false;
+      this.settings.airframeAsked = true;
+    }
+    /* Before the shelf is built: Freestyle does not list the mini game
+     * maps, and this is how the shelf knows the pilot came for one. */
+    this.mapGamePick = true;
+    this.pickerShelfChosen('maps');
+    /* The picker is fetched on its first visit (mountPicker), so the very
+     * first game played from the page waits for it, on the map cards. */
+    if (!this.pickerLib) {
+      if (this.pickerLoading) {
+        this.pickerLoading.then(() => {
+          if (this.pickerLib && isCardScreen(this.screen)) {
+            this.playMapGameOn(id, room);
+          }
+        });
+      }
+      return;
+    }
+    this.playMapGameOn(id, room);
+  }
+
+  playMapGameOn(id, room) {
+    /* Ridgeline MX is Drift Matsuri's game on another map: the same round,
+     * the same room, the board's 'drift'. Midori Gakuen is Infected's. */
+    const game = id === 'moto' ? 'drift' : (id === 'school' ? 'infected' : id);
+    const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
+    if (!entry) {
+      return;
+    }
+    const at = this.items().indexOf(entry.item);
+    if (at >= 0) {
+      this.setCursor(at);
+    }
+    if (room && this.roomsOn && this.onFlyTogether) {
+      const world = this.roomWorldOf(entry);
+      if (world) {
+        if (this.onUiSound) {
+          this.onUiSound('select');
+        }
+        /* A goat room is goat herding from the moment it opens: rounds,
+         * bots and most goats wins (src/game/goatroom.js). A drift room
+         * is Drift Matsuri's, best reel wins (src/game/driftroom.js).
+         * Each asks its solo page first, Set the herd or Set the shoot,
+         * and the room opens with those bots and starts the first round,
+         * as a dogfight room does (armRoomGame). */
+        if (game === 'ball') {
+          /* With friends on the Mini games page: the door was answered
+           * there (gameDoor), so straight on to Set the match. Called any
+           * other way, the door opens on its middle card. */
+          const how = this.ballHow || '';
+          this.ballHow = '';
+          this.ballDoor('fly', entry, null, false, 1, how);
+        } else if (game === 'goats' || game === 'drift' || game === 'infected') {
+          this.armRoomGame(world, entry, game, false);
+        } else {
+          this.onFlyTogether(world);
+        }
+        return;
+      }
+    }
+    /* Goat herding alone is a round with bots (src/game/goatround.js):
+     * Set the herd first, as a dogfight's arena has Set the fight. */
+    if (game === 'goats' || game === 'drift' || game === 'ball' || game === 'infected') {
+      this.fightPick = { from: 'gate', game, map: id };
+      this.fightArmed = false;
+    }
+    this.pickerAction('fly', entry);
+  }
+
+  /*
+   * A page's head: the way back to the cover on the two inside pages, the
+   * page's title lettered in the wordmark's hand, and the folio a magazine
+   * prints in its corner. The cover's head asks its one question.
+   */
+  gateHead(page) {
+    const info = GATE_HEADS[page] || GATE_HEADS.solo;
+    const head = el('div', 'gate-head');
+    if (page !== this.gateRoot()) {
+      const back = btn('gate-back', 'Back');
+      const to = page === 'games' ? (this.gamesFrom || 'solo') : page === 'together' ? 'mpway' : 'cover';
+      back.setAttribute('aria-label', to === 'solo' ? 'Back to Fly solo' : to === 'together' || to === 'mpway' ? 'Back to Multiplayer' : 'Back to the cover');
+      back.addEventListener('click', () => this.back());
+      head.append(back);
+    }
+    const ttl = el('div', 'gate-head-ttl');
+    const wayName = page === 'together' ? (GATE_MP_WAYS.find((w) => w.way === this.roomWay) || {}).label : '';
+    ttl.append(el('span', 'gate-head-kick', wayName || info.kicker));
+    const title = el('div', 'gate-head-title', info.title);
+    title.setAttribute('role', 'heading');
+    title.setAttribute('aria-level', '2');
+    ttl.append(title);
+    head.append(ttl, el('span', 'gate-folio', `P. ${info.folio}`));
+    return head;
+  }
+
+  /*
+   * FLY AGAIN (round 1 CORE-10): what the cover would fly, or null. The
+   * last mode flown, and the seat that is still in this browser for it: a
+   * race needs a gated track seated, a freestyle flight a world. Named the
+   * way the title's Track and Map rows name them.
+   */
+  lastFlight() {
+    const s = this.settings;
+    if (!s.hasFlown || this.firstRun || this.roomInfo) {
+      return null;
+    }
+    if (s.lastFlyMode === 'race' && seatIsRace(s)) {
+      const seat = s.map === 'custom' ? activeCourseSummary() : null;
+      const m = MAPS.find((x) => x.id === s.map);
+      const name = seat ? seat.name : (m && m.id !== 'custom' ? m.name : '');
+      return name ? { mode: 'race', name } : null;
+    }
+    if (s.lastFlyMode === 'freestyle') {
+      const world = seatedFreestyleMap(s);
+      const shared = world && world.id === 'built' ? this.sharedMap : null;
+      return world ? { mode: 'freestyle', name: shared ? shared.name : world.name } : null;
+    }
+    return null;
+  }
+
+  /* One press into the air: the gate answered with what was flown last,
+   * then Fly, with the launch card counted as seen because a returning
+   * pilot has read it. Everything else keeps its full path. */
+  flyAgain() {
+    const last = this.lastFlight();
+    if (!last || !this.onGate()) {
+      return;
+    }
+    if (this.onUiSound) {
+      this.onUiSound('select');
+    }
+    this.craftGate = false;
+    this.settings.airframeAsked = true;
+    this.mode = last.mode;
+    if (last.mode === 'race') {
+      markLaunchCardSeen(this.settings);
+    }
+    this.renderMenu();
+    this.act('fly');
+  }
+
+  /* The gate's stamps the pad can stand on, in the order drawn. */
+  gateToolList() {
+    if (!this.gateTools || this.gateTools.hidden) {
+      return [];
+    }
+    return Array.from(this.gateTools.querySelectorAll('.gate-tool')).filter((b) => !b.hidden);
+  }
+
+  /* Which stamp the pad stands on, or none (-1). */
+  markGateTool(at) {
+    const list = this.gateToolList();
+    this.gateToolAt = at >= 0 && at < list.length ? at : -1;
+    for (const [i, b] of list.entries()) {
+      b.classList.toggle('is-pad', i === this.gateToolAt);
+    }
+    if (this.gateTools) {
+      for (const b of this.gateTools.querySelectorAll('.gate-tool.is-pad')) {
+        if (!list.includes(b)) {
+          b.classList.remove('is-pad');
+        }
+      }
+    }
+  }
+
+  /* The pad on the masthead's stamps: see pollPad. True when it took the
+   * poll. Edges only, so a held stick steps once. */
+  gatePadTools(now) {
+    const edge = (k) => now[k] && !this.padPrev[k];
+    const list = this.onGate() ? this.gateToolList() : [];
+    const at = Number.isInteger(this.gateToolAt) ? this.gateToolAt : -1;
+    if (at >= 0 && (!list.length || at >= list.length)) {
+      this.markGateTool(-1);
+      return false;
+    }
+    if (at < 0) {
+      if (!list.length || !edge('up')) {
+        return false;
+      }
+      const stops = this.arrowStops(this.items());
+      if (!stops.length || this.cursor !== stops[0]) {
+        return false;
+      }
+      this.markGateTool(0);
+      if (this.onUiSound) {
+        this.onUiSound('move');
+      }
+      return true;
+    }
+    /* The stamps stand in a ROW, so roll walks them and select presses
+     * one (round 3 R3-6: roll right used to press, so a pilot pushing
+     * right from Settings to reach Controls opened Settings). Pitch down
+     * or back returns to the cards; pitch up has nowhere further to go. */
+    if (edge('select')) {
+      const b = list[at];
+      this.markGateTool(-1);
+      b.click();
+      return true;
+    }
+    if (edge('back') || edge('down')) {
+      this.markGateTool(-1);
+      if (this.onUiSound) {
+        this.onUiSound('move');
+      }
+      return true;
+    }
+    if (edge('left') || edge('right')) {
+      const next = at + (edge('right') ? 1 : -1);
+      if (next >= 0 && next < list.length) {
+        this.markGateTool(next);
+        if (this.onUiSound) {
+          this.onUiSound('move');
+        }
+      }
+    }
+    return true;
+  }
+
+  /* The masthead's tools: only on the gate, and Fly again only when there
+   * is a last flight to fly. */
+  syncGateTools(gate) {
+    if (!this.gateTools) {
+      return;
+    }
+    this.gateTools.hidden = !gate;
+    if (!gate && this.gateToolAt >= 0) {
+      this.markGateTool(-1);
+    }
+    const last = gate ? this.lastFlight() : null;
+    this.flyAgainBtn.hidden = !last;
+    if (last) {
+      this.flyAgainWhat.textContent = last.name;
+      this.flyAgainBtn.setAttribute('aria-label', `Fly again: ${last.name}. Key F.`);
+    }
+  }
+
+  /* The gate's first page: the cover while rooms are on, the solo page
+   * while they are not. */
+  gateRoot() {
+    return this.roomsOn ? 'cover' : 'solo';
+  }
+
+  gatePageNow() {
+    return this.roomsOn ? (this.gatePage || 'cover') : 'solo';
+  }
+
+  /*
+   * Rooms are switched on by main.js after the gate's first paint, and that
+   * turns the gate's first page from the solo page into the two card cover.
+   * The constructor's first cursor is an index into the solo page's cards
+   * (Career first, then WAYS), so left as it was, a returning pilot whose
+   * seat is the first way opened on card 1 of the cover, Multiplayer, and
+   * Enter took them to the rooms. So the first page is picked again here,
+   * by titleStop, which knows the cover lands on Fly solo.
+   */
+  turnRoomsOn() {
+    this.roomsOn = true;
+    if (this.onGate() && !this.gatePage) {
+      this.cursor = this.titleStop();
+      this.renderMenu();
+    }
+  }
+
+  /* Turn to a page of the gate: the cursor lands where that page starts,
+   * and the page swings in from the side it is on. */
+  turnGate(page) {
+    const order = { cover: 0, solo: 1, mpway: 2, together: 3, games: 4 };
+    const was = this.gatePageNow();
+    if (page === was) {
+      return;
+    }
+    if (page === 'solo' || page === 'together' || page === 'mpway') {
+      this.gateSide = page === 'solo' ? 'solo' : 'together';
+    }
+    this.gateTurn = order[page] > order[was] ? 'fwd' : 'back';
+    this.gatePage = page;
+    if (this.onUiSound) {
+      this.onUiSound(this.gateTurn === 'fwd' ? 'select' : 'back');
+    }
+    this.cursor = 0;
+    this.renderMenu();
+    this.setCursor(this.titleStop());
+  }
+
+  /* The pilot's portrait on the multiplayer page, painted again when the
+   * look editor closes (main.js, togetherShell.pilotChanged). */
+  paintGatePilot() {
+    if (this.gatePilot && this.gatePilot.isConnected) {
+      paintGatePilot(this.gatePilot, readPilotName());
+    }
+  }
+
+  /*
+   * The gate cards' names, lettered. Painted when the cards are built and
+   * when the screen is lettered again after a resize, and a name that has
+   * not changed paints nothing (letterHeading's key). Never on a cursor
+   * move: the lettering is one colour on all four, the chosen card is
+   * shown by its ring.
+   */
+  letterGateNames() {
+    if (!this.titleCards || !this.gateCards || !this.gateCards.isConnected) {
+      return;
+    }
+    for (const n of this.gateCards.querySelectorAll('.gate-card-name, .gate-head-title')) {
+      letterHeading(n);
+    }
   }
 
 
@@ -11988,7 +15831,7 @@ export class Ui {
     /* Whichever picker is up. Race holds no world cards any more, so on that
      * screen this paints an empty strip and costs nothing. */
     const host = this.screen === 'freestyle' ? this.freestyleCards : this.mapCardHost;
-    if (!host) {
+    if (!host || this.picker) {
       return;
     }
     const items = this.items().filter((it) => it.map);
@@ -12067,7 +15910,7 @@ export class Ui {
    */
   renderBoardMapCards() {
     const host = this.boardMapHost;
-    if (!host) {
+    if (!host || this.picker) {
       return;
     }
     const items = this.items();
@@ -12152,6 +15995,10 @@ export class Ui {
    */
   renderCourseCards() {
     const host = this.courseCardHost;
+    if (this.picker) {
+      this.feedPicker();
+      return;
+    }
     if (!host) {
       return;
     }
@@ -12757,6 +16604,1429 @@ export class Ui {
   }
 
   /*
+   * THE MAP PICKER IN THE TWO ROOMS. See where pickerHost is built.
+   *
+   * Mounted on entry to either room, into whichever is showing, and fed
+   * from the room's own card items, so what it lists is exactly what the
+   * strips listed and every choice still goes through the rows and act()
+   * the strips used: Fly this is card-fly in the Tracks room and the
+   * card's own action in the Maps room. Nothing new is fetched for it, and
+   * nothing here runs in flight.
+   */
+  mountPicker() {
+    const room = this.screens[this.screen];
+    if (!room || !isCardScreen(this.screen)) {
+      return;
+    }
+    /* Fetched on the first visit to either room, not at boot: check 16
+     * keeps boot to what the title needs, and a pilot who only ever flies
+     * from a link never opens a picker. The rooms' old strips draw until
+     * it arrives, which on a warm cache is the same frame. */
+    if (!this.pickerLib) {
+      if (!this.pickerLoading) {
+        this.pickerLoading = import('../picker/picker.js').then((lib) => {
+          this.pickerLib = lib;
+          if (isCardScreen(this.screen)) {
+            this.mountPicker();
+            this.setPickerZone(this.pickerKeepZone || 'strip');
+            this.pickerKeepZone = '';
+            this.renderMenu();
+          }
+        }).catch(() => {
+          /* No picker: the strips it stands in for are still there. */
+        });
+      }
+      return;
+    }
+    if (!this.picker) {
+      this.picker = this.pickerLib.createPicker(this.pickerHost, {
+        entries: [],
+        shelf: this.pickerShelf(),
+        order: this.screen === 'courses' && ['rated', 'newest', 'flown'].includes(this.settings.courseOrder)
+          ? this.settings.courseOrder
+          : 'rated',
+        loading: 'Reading the board',
+        /* Each shelf's chapter panel wears its way's art from the gate. */
+        shelfPictures: { maps: 'assets/gate/freestyle.jpg', five: 'assets/gate/race.jpg', whoop: 'assets/gate/whoop.jpg' },
+        actions: (entry) => this.pickerActions(entry),
+        quadOf: (entry) => this.pickerQuadOf(entry),
+        onAction: (id, entry, ev) => this.pickerAction(id, entry, ev),
+        onShelf: (shelf) => this.pickerShelfChosen(shelf),
+        onOrder: (order) => {
+          if (this.screen === 'courses' && order !== this.settings.courseOrder) {
+            this.settings.courseOrder = order;
+            saveSettings(this.settings);
+          }
+        },
+        onSelect: (entry) => this.pickerChosen(entry),
+        /* A card with no picture shows its plan (FUN-17), drawn by the
+         * same src/share/plan.js the board map cards fall back to. */
+        drawPlan: (canvas, entry) => {
+          const plan = pickerPlan(entry);
+          return plan ? drawPlan(canvas, plan) : false;
+        },
+        /* Flying together's Rooms tab, after the three shelves, only
+         * while rooms are on. Its count comes from the board after. */
+        onRooms: this.roomsOn ? () => {
+          if (this.onRooms) {
+            this.onRooms({ maps: 'freestyle', five: '5inch', whoop: 'whoop' }[this.pickerShelf()] || 'freestyle');
+          }
+        } : null,
+        rooms: '',
+        roomsPicture: this.roomsOn ? 'assets/gate/freestyle.jpg' : '',
+        /* Made by pilots, the official tier set aside: on from the front
+         * screen's Maps and Tracks panels, and a chip on every shelf. */
+        pilots: Boolean(this.pilotsView),
+        pilotsChip: true,
+        onPilots: (on) => {
+          this.pilotsView = on;
+        },
+      });
+      this.pickerFed = '';
+      /* A pointer on the rows takes the keys there, and a pointer on the
+       * picker takes them back (picker.js says which zone). */
+      for (const menu of [this.coursesMenu, this.freestyleMenu]) {
+        menu.addEventListener('pointerdown', () => {
+          if (this.pickerZone) {
+            this.setPickerZone('');
+          }
+        });
+      }
+      this.pickerHost.addEventListener('pointerdown', () => {
+        if (!this.pickerZone) {
+          this.setPickerZone('strip');
+        }
+        this.markPickerKeys();
+      });
+    }
+    /* After the heading and its one line, ahead of the strips it stands in
+     * for. The notes that say the board is reading or not answering come
+     * with it, because their strips are hidden. */
+    const lede = room.querySelector('.screen-lede, .rates-lede');
+    (lede || room.firstElementChild).after(this.pickerHost);
+    const note = this.screen === 'courses' ? this.boardNote : this.boardMapNote;
+    this.pickerHost.after(note);
+    if (this.courseStrip) {
+      this.courseStrip.hidden = true;
+    }
+    this.freestyleCards.hidden = true;
+    this.boardMapStrip.hidden = true;
+    this.picker.setShelf(this.pickerShelf());
+    this.picker.setPilots(Boolean(this.pilotsView));
+    this.pickerFed = '';
+    this.pickerOpened = false;
+    this.feedPicker();
+    this.loadPopular();
+    this.loadRoomCounts();
+    if (this.hostPick || this.fightPick) {
+      this.paintHostPick();
+    }
+  }
+
+  /*
+   * THE HOURS AND THE WORLDS' STARS, from the board's one small answer
+   * (GET /api/popular, src/share/board.js fetchPopular), asked at most once
+   * a minute and only while a picker is showing, never at boot or in the
+   * air. The picker draws without it and is fed again when it lands.
+   */
+  loadPopular() {
+    if (STEAM_EDITION || !this.picker || typeof fetch !== 'function') {
+      return;
+    }
+    const now = Date.now();
+    if (this.popularAsked && now - this.popularAsked < 60000) {
+      return;
+    }
+    this.popularAsked = now;
+    fetchPopular().then((pop) => {
+      if (pop) {
+        this.popular = pop;
+        this.pickerFed = '';
+        this.feedPicker();
+      }
+    });
+  }
+
+  /*
+   * THE FLIGHT CLOCK AND THE ASK ON LEAVING, src/share/flown.js. Called by
+   * show() with the screen being entered while this.screen is still the
+   * one being left. In the air starts the clock on what is being flown;
+   * any other screen stops it; the title or a picker room is leaving the
+   * place, which sends its seconds to the board and, once in a while,
+   * asks for its stars. Web only: the Steam edition sends nothing it was
+   * not asked to.
+   */
+  flightClockStep(screen) {
+    if (STEAM_EDITION) {
+      return;
+    }
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (!this.flightClock) {
+      this.flightClock = createFlightClock();
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        /* Closing the tab is leaving too. A beacon survives it. */
+        window.addEventListener('pagehide', () => {
+          const t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          postFlown(flownPost(this.flightClock.leave(t)));
+        });
+      }
+    }
+    if (screen === 'flight') {
+      const world = MAPS.find((m) => m.id === this.settings.map);
+      const subject = subjectOf({
+        map: this.settings.map, share: this.share, sharedMap: this.sharedMap, worldName: world && world.name,
+      });
+      /* A different place than the one before is the one before left,
+       * from wherever the pilot chose the next: counted, never asked
+       * about, because the pilot is about to be in the air. */
+      postFlown(flownPost(this.flightClock.fly(subject, now)));
+      return;
+    }
+    this.flightClock.land(now);
+    if (screen !== 'title' && screen !== 'courses' && screen !== 'freestyle') {
+      return;
+    }
+    const left = this.flightClock.leave(now);
+    postFlown(flownPost(left));
+    this.maybeAskRating(left, screen);
+  }
+
+  maybeAskRating(left, screen) {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch (e) {
+      storage = null;
+    }
+    if (!left || !shouldAsk(left, {
+      rated: myStars(left.subject.kind, left.subject.id), asked: this.rateAsked, storage,
+    })) {
+      return;
+    }
+    /* Never the pilot's own: a builder flying the track or map they
+     * published from this browser (it holds the edit key) is testing it,
+     * and asking them to rate it would only ask them to vote for
+     * themselves. Its seconds still count: they flew it. */
+    if ((left.subject.kind === 'track' && heldEditKey(left.subject.id))
+      || (left.subject.kind === 'map' && heldMapListing(left.subject.id))) {
+      return;
+    }
+    this.rateAsked = true;
+    const { subject } = left;
+    /* After the room has drawn and the hands that left the flight are
+     * off the keys, and only if the pilot is still where they landed with
+     * nothing else open. */
+    setTimeout(() => {
+      if (this.screen !== screen || !this.nameDialog.hidden || this.flying()) {
+        this.rateAsked = false;
+        return;
+      }
+      const known = subject.kind === 'world'
+        ? this.popular && this.popular.worlds[subject.id]
+        : subject.kind === 'map'
+          ? ((this.boardMapsAll || []).find((m) => m.id === subject.id) || {}).rating
+          : this.share && this.share.rating;
+      const item = {
+        id: subject.id,
+        name: subject.name,
+        board: (subject.kind === 'track' && this.share && this.share.board)
+          || (subject.kind === 'map' && this.sharedMap && this.sharedMap.board) || '',
+        rating: known || null,
+      };
+      this.withTunes((m) => m.openRateAsk(this, {
+        kind: subject.kind,
+        item,
+        onRated: (rating) => {
+          if (subject.kind === 'world' && this.popular) {
+            this.popular.worlds[subject.id] = rating;
+          }
+          const map = subject.kind === 'map' && (this.boardMapsAll || []).find((x) => x.id === subject.id);
+          if (map) {
+            map.rating = rating;
+          }
+          this.pickerFed = '';
+          this.feedPicker();
+        },
+        onDone: (said) => noteRateAsked(subject, { said, storage }),
+      }));
+    }, 700);
+  }
+
+  /*
+   * The Rooms tab's count: how many listed rooms are open on the shelf's
+   * way and how many pilots are in them, from the board's one small count
+   * (GET /api/rooms/counts), asked at most once every thirty seconds and
+   * only while a picker is showing. Nothing when rooms are off.
+   */
+  loadRoomCounts() {
+    if (!this.roomsOn || !this.picker || typeof fetch !== 'function') {
+      return;
+    }
+    const paint = () => {
+      const way = { maps: 'freestyle', five: '5inch', whoop: 'whoop' }[this.pickerShelf()] || 'freestyle';
+      const c = this.roomCounts && this.roomCounts[way];
+      let text = '';
+      if (c) {
+        text = c.rooms ? `${c.rooms} open · ${c.pilots} flying` : 'Host one';
+      }
+      if (this.picker && this.picker.setRooms) {
+        this.picker.setRooms(text);
+      }
+    };
+    paint();
+    const now = Date.now();
+    if (now - this.roomCountsAt < 30000) {
+      return;
+    }
+    this.roomCountsAt = now;
+    fetch(`${boardOrigin()}/api/rooms/counts`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (body && body.counts) {
+          this.roomCounts = body.counts;
+          paint();
+        }
+      })
+      .catch(() => {
+        /* No board: the tab says nothing, and a press still opens it. */
+      });
+  }
+
+  pickerShelf() {
+    if (this.screen === 'freestyle') {
+      return 'maps';
+    }
+    return airframeById(this.settings.airframe).trackClass === 'micro' ? 'whoop' : 'five';
+  }
+
+  /*
+   * The room's cards as picker entries. A board listing goes through the
+   * picker's own entriesFrom, so it reads the same here as on the board;
+   * the pilot's own tracks, which the board has never seen, are made in
+   * the same shape and pinned at the head of the pilots' half.
+   */
+  pickerEntries() {
+    const board = boardOrigin();
+    const shelf = this.pickerShelf();
+    const out = [];
+    const cls = airframeById(this.settings.airframe).trackClass;
+    for (const it of this.items()) {
+      if (it.course && it.course.kind !== 'new') {
+        const key = courseCardKey(it);
+        const mine = this.myTimeOfCard(it, cls);
+        if (it.course.kind === 'board') {
+          const t = it.course.track;
+          const flown = this.popular && this.popular.track[t.id];
+          const [e] = this.pickerLib.entriesFrom({ tracks: [flown ? { ...t, flownSeconds: flown } : t], board });
+          out.push({ ...e, key, shelf, item: it, mine });
+          continue;
+        }
+        const local = it.course.kind === 'local';
+        const t = local ? it.course.track : null;
+        const gates = local ? t.gates : (it.course.seat ? it.course.seat.gates : 0);
+        const [e] = this.pickerLib.entriesFrom({
+          tracks: [{
+            id: key, name: it.label, gates, designer: t ? t.designer : '', series: t ? t.series : '',
+          }],
+        });
+        /* The seated track, when it came from the board, is that track's
+         * picture: its listing is left out of the board half so it is not
+         * listed twice. */
+        const listing = local ? null : liveListing('custom');
+        const share = listing && listing.shareId ? encodeURIComponent(listing.shareId) : '';
+        out.push({
+          ...e,
+          key,
+          shelf,
+          note: local ? 'Yours, saved in this browser.' : 'On the builder\'s canvas now.',
+          stamp: local ? 'Yours' : 'Seated',
+          pin: true,
+          mine,
+          thumb: share ? `${board}/api/tracks/${share}/thumb` : '',
+          fallback: share ? `${board}/api/tracks/${share}/card` : '',
+          item: it,
+        });
+      } else if (it.map) {
+        const id = it.map.id;
+        /* Your map is the starter yard until the pilot builds one, and only
+         * the yard has a picture made for it. */
+        const own = id === 'built' && Boolean(ownMapId());
+        const pop = this.popular;
+        const [e] = this.pickerLib.entriesFrom({
+          worlds: [{
+            id,
+            name: it.label,
+            note: it.note,
+            thumb: own ? '' : `assets/thumbs/${id === 'built' ? 'yard' : id}.jpg`,
+            /* Its stars, its hours and the day it shipped, so the
+             * picker's three orders place it (fetchPopular), and a map in
+             * its season first whatever the order, as seasonFirst puts
+             * it first in the list. */
+            rating: pop && pop.worlds[id],
+            flownSeconds: pop && pop.world[id],
+            added: WORLD_ADDED[id] || '',
+            lead: inSeason(it.map),
+          }],
+        });
+        /* A dogfight's or a ribbon cutting's arena picker stamps the two
+         * recommended arenas (ARENA_PICKS). */
+        const rec = this.arenaPicking() && ARENA_IDS.includes(id);
+        out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
+      } else if (it.boardMap) {
+        const m = it.boardMap;
+        const flown = this.popular && this.popular.map[m.id];
+        const [e] = this.pickerLib.entriesFrom({ maps: [flown ? { ...m, flownSeconds: flown } : m], board });
+        out.push({ ...e, key: it.action, item: it });
+      }
+    }
+    return out;
+  }
+
+  /*
+   * The pilot's own best on one course card (src/share/mytimes.js), as the
+   * picker draws it: { ms, three, tags, laps } or null. The store is read
+   * once and kept until a lap changes it or the room is entered again, so
+   * a render of fifty cards is one parse and not fifty.
+   */
+  myTimeOfCard(it, cls) {
+    if (!it || !it.course) {
+      return null;
+    }
+    if (!this.myTimesRead || this.myTimesChanged) {
+      this.myTimesRead = myTimesReader();
+      this.myTimesChanged = false;
+    }
+    let key = null;
+    let docId = null;
+    const c = it.course;
+    if (c.kind === 'board' || c.kind === 'official') {
+      key = trackTimesKey({ shareId: c.track && c.track.id });
+      docId = c.track ? c.track.id : null;
+    } else if (c.kind === 'local') {
+      docId = c.track ? c.track.id : null;
+      key = trackTimesKey({ docId });
+    } else if (c.kind === 'current') {
+      const listing = liveListing('custom');
+      docId = listing && listing.doc ? listing.doc.id : null;
+      key = trackTimesKey({ shareId: listing && listing.shareId, docId });
+    }
+    const row = this.myTimesRead(key, cls, docId);
+    return row ? {
+      ms: row.best, three: row.three, tags: myTagsText(row), laps: row.laps,
+    } : null;
+  }
+
+  /* Hand the picker the room's entries, when they changed. Runs on every
+   * render of the room, so the test is a string and the repaint is not. */
+  feedPicker() {
+    if (!this.picker) {
+      return;
+    }
+    const entries = this.pickerEntries();
+    const fed = `${this.screen}|${entries.map((e) => `${e.key}:${e.rating.count}:${e.rating.avg}:${e.hours}:${e.times}:${e.thumb}:${e.stamp || ''}:${e.mine ? e.mine.ms : ''}`).join('|')}`;
+    const loading = this.screen === 'courses' ? this.boardLoading : this.boardMapsLoading;
+    if (fed !== this.pickerFed) {
+      this.pickerFed = fed;
+      if (!entries.length && loading) {
+        this.picker.setLoading('Reading the board');
+      } else {
+        this.picker.setEntries(entries);
+      }
+    }
+    if (!this.pickerOpened && entries.length) {
+      /* Open on what is seated, or on the sheet that is coming back. */
+      this.pickerOpened = true;
+      const seated = this.screen === 'courses'
+        ? (this.cardSubject || (entries.find((e) => e.item.course.kind === 'current') || {}).key)
+        : this.arenaPicking() ? `map:${this.arenaFor(this.fightPick.game)}`
+        : (this.settings.map === 'built' && this.sharedMap ? `boardmap:${this.sharedMap.id}` : `map:${this.settings.map}`);
+      if (seated) {
+        this.picker.select(seated);
+      }
+      /* The rows are the chosen entry's now, so the cursor starts at their
+       * head rather than at whatever index the last room left it on. */
+      this.cursor = this.firstStop(this.items());
+    }
+    const cur = this.picker.current();
+    if (this.screen === 'courses' && cur && cur.key !== this.cardSubject) {
+      this.pickerChosen(cur);
+    }
+  }
+
+  /* The chosen entry is the Tracks room's chosen card, whose sheet is the
+   * list under the picker. */
+  pickerChosen(entry) {
+    if (this.screen !== 'courses' || !entry) {
+      return;
+    }
+    this.cardSubject = entry.key;
+    this.lastCardKey = entry.key;
+    this.loadPodium();
+    this.renderMenu();
+  }
+
+  /*
+   * THE LINK A PILOT PASTES INTO A POST, for the chosen entry, or '' when
+   * there is nothing to share. A track or a map on the board is the board's
+   * own ?track= and ?map= address, because that is the one the edge writes
+   * a name and a share card into for the preview bots (edge/preview.js).
+   * A world the simulator ships is the simulator's own address with the
+   * map named, the same one the board's Fly this opens. A pilot's own track
+   * and their own unpublished map live in one browser and have no address.
+   */
+  pickerShareLink(entry) {
+    const item = entry.item;
+    if (item.boardMap) {
+      return boardPageUrl(boardOrigin(), null, { map: item.boardMap.id });
+    }
+    if (item.course) {
+      const t = item.course.kind === 'board' ? item.course.track : null;
+      return t && t.id ? boardPageUrl(boardOrigin(), null, { track: t.id }) : '';
+    }
+    if (item.map) {
+      if (item.map.id === 'built' && ownMapId()) {
+        return '';
+      }
+      const here = new URL(window.location.href);
+      return `${here.origin}${here.pathname}?map=${encodeURIComponent(item.map.id)}&craft=${craftForMap(item.map.id) || '5inch'}&fly=1`;
+    }
+    return '';
+  }
+
+  /*
+   * The world a room on this entry would fly, as src/net/together.js hosts
+   * it, or null when it cannot have one: a room needs a world every pilot
+   * can open, so a pilot's own track and their own unpublished map, which
+   * live in one browser, cannot. Same rule as the share link above.
+   */
+  roomWorldOf(entry) {
+    if (!entry || !this.pickerShareLink(entry)) {
+      return null;
+    }
+    const item = entry.item;
+    const way = { maps: 'freestyle', five: '5inch', whoop: 'whoop' }[this.pickerShelf()] || 'freestyle';
+    const flyIt = () => this.pickerAction(this.screen === 'courses' ? 'card-fly' : 'fly', entry);
+    const base = { thumb: entry.thumb || '', fly: flyIt };
+    if (item.boardMap) {
+      return {
+        ...base, map: item.boardMap.id, name: item.boardMap.name || entry.name, way: 'freestyle', whoop: this.settings.airframe === 'whoop65',
+      };
+    }
+    if (item.course) {
+      const t = item.course.kind === 'board' ? item.course.track : null;
+      return t && t.id ? {
+        ...base, map: t.id, name: t.name || entry.name, way, whoop: way === 'whoop',
+      } : null;
+    }
+    if (item.map && item.map.id !== 'built' && item.map.id !== 'custom') {
+      /* The host's own aircraft: the quad picker lets either fly any world.
+       * A map flown on one quad only opens its room on that quad, whatever
+       * the host flew last: Midori Gakuen is whoops only (2026-11-08), and
+       * the welcome swaps a host on the other one (quadHeard in together). */
+      const craft = item.map.craftOnly ? item.map.craft : this.settings.airframe;
+      return {
+        ...base, map: item.map.id, name: item.label || entry.name, way: 'freestyle', whoop: craft === 'whoop65',
+      };
+    }
+    return null;
+  }
+
+  pickerActions(entry) {
+    /* Picking a dogfight's arena: the one button fights there. */
+    if (this.fightPick) {
+      return [
+        { id: this.screen === 'courses' ? 'card-fly' : 'fly', label: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here', primary: true },
+        ...(this.pickerShareLink(entry) ? [{ id: 'copy-link', label: 'Copy link' }] : []),
+      ];
+    }
+    /* Hosting: the one button is the room, so Enter and a double click
+     * host this map. A map that lives only in this browser cannot be a
+     * room's, and says so rather than flying solo instead. */
+    if (this.hostPick) {
+      return this.roomWorldOf(entry)
+        ? [
+            { id: 'fly-together', label: this.hostPick.move ? 'Move the room here' : 'Host a room here', primary: true },
+            /* Every place a map or track is picked offers its link (Mat,
+             * 2026-12-16): the link opens it to fly, never the room. */
+            ...(this.pickerShareLink(entry) ? [{ id: 'copy-link', label: 'Copy link' }] : []),
+          ]
+        : [{ id: 'host-cant', label: 'Only on this computer', primary: true, disabled: true }];
+    }
+    const fly = { id: 'fly', label: 'Fly this', primary: true };
+    const copy = this.pickerShareLink(entry) ? [{ id: 'copy-link', label: 'Copy link' }] : [];
+    if (this.roomsOn && this.roomWorldOf(entry)) {
+      copy.unshift({ id: 'fly-together', label: 'Fly together' });
+    }
+    if (this.screen !== 'courses' || !entry.item.course) {
+      return [fly, ...copy];
+    }
+    const kind = entry.item.course.kind;
+    return [
+      { ...fly, id: 'card-fly' },
+      ...(kind === 'current' ? [{ id: 'card-launch', label: 'Before you fly' }] : []),
+      ...(kind === 'board' ? [{ id: 'card-standings', label: 'Standings' }] : []),
+      /* The pilot's own laps on it, once there are any (src/share/mytimes.js). */
+      ...(entry.mine ? [{ id: 'my-times', label: 'My times' }] : []),
+      ...(kind !== 'current' ? [{ id: 'card-builder', label: 'Open in builder' }] : []),
+      ...copy,
+    ];
+  }
+
+  /* A menu row's Copy link: the row reads Link copied for 2.2 s, drawn
+   * again by renderMenu rather than poked, because rows are rebuilt. */
+  async copyMenuLink(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (e) {
+      window.prompt('Copy this link', url);
+      return;
+    }
+    const screen = this.screen;
+    this.linkCopiedAt = Date.now();
+    this.renderMenu();
+    setTimeout(() => {
+      this.linkCopiedAt = 0;
+      /* Only the page that said Link copied is drawn again: by now the
+       * pilot may be flying. */
+      if (this.screen === screen) {
+        this.renderMenu();
+      }
+    }, 2200);
+  }
+
+  async copyPickerLink(entry, btn) {
+    const url = this.pickerShareLink(entry);
+    if (!url) {
+      return;
+    }
+    /* The button's own word, kept on it the first time: a second press
+     * inside the 2.2 s read "Link copied" here and put that back for good. */
+    if (btn && !btn.dataset.label) {
+      btn.dataset.label = btn.textContent;
+    }
+    const label = btn ? btn.dataset.label : '';
+    try {
+      await navigator.clipboard.writeText(url);
+      if (btn) {
+        btn.textContent = 'Link copied';
+      }
+    } catch (e) {
+      /* No clipboard permission, or an insecure origin: the link is shown
+       * to be copied by hand rather than lost. */
+      window.prompt('Copy this link', url);
+    }
+    if (btn) {
+      setTimeout(() => {
+        btn.textContent = label;
+      }, 2200);
+    }
+  }
+
+  pickerAction(id, entry, ev) {
+    if (this.onUiSound) {
+      this.onUiSound('select');
+    }
+    if (id === 'quad-change') {
+      this.pickerQuadChange(entry);
+      return;
+    }
+    if (id === 'copy-link') {
+      this.copyPickerLink(entry, ev && ev.currentTarget);
+      return;
+    }
+    if (id === 'my-times') {
+      const c = entry.item && entry.item.course;
+      const cls = airframeById(this.settings.airframe).trackClass;
+      if (!c) {
+        return;
+      }
+      const t = c.track || {};
+      const listing = c.kind === 'current' ? liveListing('custom') : null;
+      const shareId = c.kind === 'board' || c.kind === 'official' ? t.id : (listing && listing.shareId) || null;
+      const docId = c.kind === 'local' ? t.id : (listing && listing.doc ? listing.doc.id : null);
+      this.showStandings({
+        id: c.kind === 'board' ? t.id : (listing && listing.shareId) || null,
+        timesKey: trackTimesKey({ shareId, docId }),
+        docId,
+        name: entry.name,
+        gates: t.gates || 0,
+        author: t.author || '',
+        board: t.board || '',
+        trackClass: cls,
+      });
+      this.standingsScope = 'me';
+      this.paintStandings();
+      this.renderMenu();
+      return;
+    }
+    if (id === 'fly-together') {
+      const world = this.roomWorldOf(entry);
+      if (world && this.onFlyTogether) {
+        const hp = this.hostPick;
+        /* A mini game's room is set up as the solo game is, whatever
+         * pressed it (a double click, Enter, the pad's A, the button):
+         * Set the fight or Set the ribbons, and Arm up, then the room,
+         * which seats the bots and starts the first round with them. The
+         * owner, 2026-10-29: "entering a mini game should be fool proof in
+         * solo or multi player modes". */
+        if (hp && !hp.move && (hp.game === 'dogfight' || hp.game === 'ribbon')) {
+          this.armRoomGame(world, entry, hp.game);
+          return;
+        }
+        /* The Quad Ball arena hosted from its map card, with no game asked
+         * for, is still Quad Ball: a room on it with no ball is an empty
+         * stadium. Same pages as the mini games page (owner, 2026-10-30). */
+        if (!(hp && hp.move) && !(hp && hp.game) && entry.item && entry.item.action === 'map:ball') {
+          /* Hosting a room (Multiplayer, Host a room) has already said
+           * how: with friends. The door used to open on Play with bots
+           * here, and its Kick off flew a solo match from the host's
+           * picker. The card's own Fly together opens it on with friends. */
+          this.ballDoor(id, entry, ev, Boolean(hp), 1, hp ? 'make' : '');
+          return;
+        }
+        /* `direct`: this page is hosting, so the pilot has already asked
+         * for a room and the map is the last press (together.js openHost).
+         * A card's own Fly together, on a page that is not hosting, still
+         * shows the room's options first. */
+        this.onFlyTogether(hp && hp.move ? { ...world, move: true } : hp && hp.game ? { ...world, game: hp.game, direct: true } : { ...world, direct: Boolean(hp) });
+      }
+      return;
+    }
+    /* Quad Ball, picked on the solo or the multiplayer map selector, opens
+     * its own door first: bots, friends or quick match (ballDoor). Not in
+     * a room: there the room says what is played, and the room's own fly
+     * into the stadium (a share sheet's Start flying, a quick match) comes
+     * through here and opened the door a second time. */
+    if ((id === 'fly' || id === 'card-fly') && !this.fightPick && !this.ballDooring && !this.roomInfo
+      && entry && entry.item && entry.item.action === 'map:ball') {
+      this.ballDoor(id, entry, ev);
+      return;
+    }
+    /* A dogfight's arena: Set the fight and Arm up first, then on as any
+     * map is flown, the quad picker included. Any other map flown from
+     * the picker is flown without one. */
+    if (this.fightPick && !this.fightArmed) {
+      this.armFight(id, entry, ev);
+      return;
+    }
+    if (!this.fightPick && !this.quadPicking) {
+      this.dogfight = null;
+    }
+    if (this.screen === 'courses') {
+      this.cardSubject = entry.key;
+      this.act(id);
+      return;
+    }
+    const action = entry.item.action;
+    /* Tune this quad, on the picker: the map is seated and loading, and
+     * the pilot goes to the Quad screen for the machine they picked rather
+     * than into the air. Back from there is the title. Read once, here,
+     * while the picker's answer is being acted on, so a board map that
+     * fails to load cannot leave it set for the next card. */
+    const tuneAfter = Boolean(this.quadPicking && this.quadTuneNext);
+    const fly = () => {
+      if (tuneAfter) {
+        this.act('quad');
+        return;
+      }
+      if (this.onFlySeated) {
+        this.onFlySeated();
+      }
+    };
+    /*
+     * THE QUAD PICKER, between choosing a world and flying it (the owner,
+     * 2026-10-28: "a quad selector at the start of each map, whoop or 5
+     * inch, with a recommended quad for the map"). A world from the
+     * registry or the board, and never while hosting, where the room flies
+     * the host's aircraft as it stands. Back on the picker leaves the pilot
+     * on the world cards with nothing changed.
+     */
+    /* In a room the quad is the room's (roomCraftItem), so a world picked
+     * from inside one is flown on it, and there is nothing to ask. */
+    if (!this.quadPicking && !this.roomInfo && (action.startsWith('map:') || action.startsWith('boardmap:'))) {
+      const world = entry.item.map || null;
+      if (!world || world.mode === 'freestyle') {
+        const key = action.startsWith('boardmap:')
+          ? quadKeyFor('built', action.slice('boardmap:'.length))
+          : (world ? world.id : 'built');
+        const always = quadAlways(this.settings)[key];
+        /* A map flown on one quad only is not asked about: Midori Gakuen
+         * is whoops only, by the owner's word (2026-11-08). */
+        const only = world && world.craftOnly ? world.craft : '';
+        const asked = only
+          ? Promise.resolve({ craft: only, always: false, tune: false })
+          : always
+          ? Promise.resolve({ craft: always, always: true, tune: false })
+          : this.askQuad(world, entry.name || entry.label || (world && world.name) || 'This map', key);
+        asked.then((got) => {
+          if (!got) {
+            /* Back from the quad after Quad Ball's door: the door's answer
+             * goes with it, so the next Fly on the card asks again rather
+             * than flying the match the pilot backed out of. */
+            if (this.fightPick && this.fightPick.door) {
+              this.endFightPick();
+              this.dogfight = null;
+            }
+            /* A mini game's quad page: Back is the Mini games page. */
+            this.leaveMapGamePick();
+            return;
+          }
+          this.seatPickedQuad(key, got);
+          this.quadPicking = true;
+          this.quadTuneNext = got.tune;
+          try {
+            this.pickerAction(id, entry, ev);
+          } finally {
+            this.quadPicking = false;
+            this.quadTuneNext = false;
+          }
+        });
+        return;
+      }
+    }
+    if (action.startsWith('boardmap:')) {
+      this.openBoardMap(action.slice('boardmap:'.length), fly);
+      return;
+    }
+    /* A map flown on one quad only is flown on it from a room as well. The
+     * quad question above is skipped in a room, so a host who had flown a
+     * five inch last opened Infected's room on a whoop and then flew
+     * Midori Gakuen on the five inch (the owner, 2026-11-11). */
+    const only = action.startsWith('map:') && entry.item.map && entry.item.map.craftOnly ? entry.item.map.craft : '';
+    if (only && only !== this.settings.airframe) {
+      seatAirframe(this.settings, only);
+      saveSettings(this.settings);
+    }
+    this.act(action);
+    fly();
+  }
+
+  /*
+   * A SHELF IS ONE OF THE THREE WAYS IN, so choosing one is answering the
+   * gate that way (WAYS) and landing in that way's room, as the board's
+   * shelves switch its tabs. The aircraft moves only if it has to, for
+   * the reason the gate gives: seatAirframe takes the camera with it.
+   */
+  /*
+   * Flying together's Host a room, from the Rooms shelf: a room is hosted
+   * on a map, so the picker, on the shelf of the kind of room the pilot was
+   * looking at. From the title as well as from the picker's own Rooms tab.
+   */
+  /*
+   * THE DOGFIGHT'S ARENA: the map picker on its Maps shelf, opened from the
+   * gate's Dogfight panel, as Host a room opens it (pickRoomWorld). Any map
+   * works, and the other shelves stay one tab away.
+   */
+  pickDogfight(game = 'dogfight') {
+    this.endHostPick();
+    this.mapGamePick = false;
+    this.fightPick = { from: this.onGate() ? 'gate' : this.screen, game };
+    this.fightArmed = false;
+    if (this.onUiSound) {
+      this.onUiSound('select');
+    }
+    if (isCardScreen(this.screen) && this.pickerShelf() === 'maps') {
+      this.paintHostPick();
+      this.selectArena();
+      return;
+    }
+    if (this.onGate()) {
+      this.craftGate = false;
+      this.settings.airframeAsked = true;
+    }
+    this.pickerShelfChosen('maps');
+    this.paintHostPick();
+    this.selectArena();
+  }
+
+  /* The recommended arena's name, as the maps list names it. */
+  arenaName(game) {
+    const m = MAPS.find((x) => x.id === (ARENA_PICKS[game] || ARENA_PICKS.dogfight));
+    return m ? m.name : 'Any map';
+  }
+
+  /* Whether the picker is up for a dogfight's or a ribbon cutting's arena,
+   * the two games ARENA_PICKS recommends for. */
+  arenaPicking() {
+    return Boolean(this.fightPick && !this.fightPick.door && ARENA_PICKS[this.fightPick.game]);
+  }
+
+  /* The arena the picker opens on: the last one fought on, or the game's
+   * recommendation for a pilot who has not fought yet. */
+  arenaFor(game) {
+    const last = this.settings.fightArena;
+    return last && MAPS.some((m) => m.id === last && m.mode === 'freestyle') ? last : ARENA_PICKS[game] || ARENA_PICKS.dogfight;
+  }
+
+  /* Put the picker's choice on that arena, when the picker is already up
+   * (feedPicker does it on a picker that opens after this). */
+  selectArena() {
+    if (!this.arenaPicking()) {
+      return;
+    }
+    this.feedPicker();
+    if (this.picker && this.pickerOpened) {
+      this.picker.select(`map:${this.arenaFor(this.fightPick.game)}`);
+    }
+  }
+
+  /*
+   * RIBBON CUTTING (src/game/ribbons.js), the owner's ask of 2026-10-29:
+   * every quad trails a ribbon, cut the others', keep yours, the last with
+   * a ribbon wins. The entry point the Mini games menu calls: the
+   * dogfight's arena picker titled for ribbons, then Set the ribbons, then
+   * the map. `room` asks for the room version: the room picker titled
+   * for ribbons, then the host's room page, and a room that plays ribbon
+   * cutting from the moment it opens. Where rooms are off it is solo.
+   */
+  /* The dogfight with friends, for the Mini games menu: the room picker
+   * titled for a dogfight, then the host's room page, and a room that is a
+   * dogfight from the moment it opens. Where rooms are off it is solo. */
+  pickDogfightRoom() {
+    if (this.roomsOn && this.onFlyTogether) {
+      this.endFightPick();
+      this.pickRoomWorld('freestyle', { game: 'dogfight' });
+      return;
+    }
+    this.pickDogfight();
+  }
+
+  pickRibbons({ room = false } = {}) {
+    if (room && this.roomsOn && this.onFlyTogether) {
+      this.endFightPick();
+      this.pickRoomWorld('freestyle', { game: 'ribbon' });
+      return;
+    }
+    this.pickDogfight('ribbon');
+  }
+
+  endFightPick() {
+    if (!this.fightPick) {
+      return;
+    }
+    this.fightPick = null;
+    this.fightArmed = false;
+    this.paintHostPick();
+    /* The Recommended stamps are the arena picker's: the Maps room is fed
+     * again without them (a string compare when nothing changed). */
+    if (this.picker && isCardScreen(this.screen)) {
+      this.feedPicker();
+    }
+  }
+
+  /* The dogfight's two pages, fetched the first time they are wanted. */
+  fightPages() {
+    if (!this.fightPagesP) {
+      this.fightPagesP = import('./dogfightpages.js').catch((e) => {
+        this.fightPagesP = null;
+        throw e;
+      });
+    }
+    return this.fightPagesP;
+  }
+
+  /* Set the fight, Arm up the first time or when asked, then the map is
+   * flown as the picker flies it. Back on either page leaves the pilot on
+   * the arena picker with nothing changed. */
+  async armFight(id, entry, ev) {
+    /* One page at a time: a second press while it is up (a double click
+     * then Enter, a pad's A pressed twice) is the same press. */
+    if (this.fightArming) {
+      return;
+    }
+    this.fightArming = true;
+    try {
+      await this.armFightPages(id, entry, ev);
+    } finally {
+      this.fightArming = false;
+    }
+  }
+
+  async armFightPages(id, entry, ev) {
+    let pages;
+    try {
+      pages = await this.fightPages();
+    } catch (e) {
+      console.warn('dogfight: the pages did not load', e);
+      return;
+    }
+    const kit = { letterHeading };
+    const name = entry.name || entry.label || (entry.item && entry.item.map && entry.item.map.name) || 'This map';
+    const game = this.fightPick.game;
+    const quiet = game === 'ribbon' || game === 'goats' || game === 'drift' || game === 'ball' || game === 'infected';
+    const ask = {
+      ribbon: pages.askRibbon, goats: pages.askGoats, drift: pages.askDrift, ball: pages.askBall, infected: pages.askInfected,
+    }[game] || pages.askFight;
+    const got = await ask(this, kit, name, entry && entry.item ? entry.item.action : '');
+    if (!got) {
+      this.leaveMapGamePick();
+      return;
+    }
+    if (!this.fightPick) {
+      return;
+    }
+    if (!quiet && this.input && (got.buttons || !pages.armed())) {
+      const ok = await pages.askArm(this, kit, this.input);
+      if (!ok || !this.fightPick) {
+        return;
+      }
+    }
+    this.dogfight = got.rules;
+    this.fightArenaName = name;
+    this.fightArmed = true;
+    /* Where this pilot fights now: the picker opens here next time. */
+    const arena = entry && entry.item && entry.item.map ? entry.item.map.id : '';
+    if (ARENA_PICKS[game] && arena && MAPS.some((m) => m.id === arena && m.mode === 'freestyle') && this.settings.fightArena !== arena) {
+      this.settings.fightArena = arena;
+      saveSettings(this.settings);
+    }
+    this.pickerAction(id, entry, ev);
+  }
+
+  /*
+   * QUAD BALL'S DOOR (src/ui/dogfightpages.js askBallHow), the owner's ask
+   * of 2026-10-30 ("if on the solo or multiplayer map selector I select
+   * quad ball, this menu system should apply"). Bots flies the solo match;
+   * making a game opens a room with its rules; a code joins a friend's;
+   * quick match opens or joins a listed room (together.js quickBall).
+   * Back on any page leaves the pilot on the map cards.
+   */
+  async ballDoor(id, entry, ev, picker = false, at = 0, preset = '') {
+    if (this.ballDooring) {
+      return;
+    }
+    this.ballDooring = true;
+    try {
+      const pages = await this.fightPages();
+      const kit = { letterHeading };
+      const world = this.roomsOn && this.onFlyTogether ? this.roomWorldOf(entry) : null;
+      const name = (world && world.name) || entry.name || 'Quad Ball';
+      /* `preset`: the door already answered (the Mini games page's, or
+       * hosting a room), so it is not asked twice. */
+      const how = preset && world ? { how: preset } : await pages.askBallHow(this, kit, name, { rooms: Boolean(world), at });
+      if (!how) {
+        this.leaveMapGamePick();
+        return;
+      }
+      if (picker && !this.hostPick) {
+        return;
+      }
+      if (how.how === 'join') {
+        if (this.onJoinCode) {
+          this.onJoinCode(how.code);
+        }
+        return;
+      }
+      const got = await pages.askBall(this, kit, name, '', how.how);
+      if (!got) {
+        this.leaveMapGamePick();
+        return;
+      }
+      if (picker && !this.hostPick) {
+        return;
+      }
+      if (how.how === 'make') {
+        this.onFlyTogether({
+          ...world, game: 'ball', rules: got.rules, fromGames: this.mapGamePick, direct: true,
+        });
+      } else if (how.how === 'quick') {
+        this.onQuickBall({ ...world, game: 'ball', rules: got.rules });
+      } else {
+        this.fightPick = {
+          from: this.onGate() ? 'gate' : this.screen, game: 'ball', map: 'ball', door: true,
+        };
+        this.dogfight = got.rules;
+        this.fightArenaName = name;
+        this.fightArmed = true;
+        this.pickerAction(id === 'fly-together' ? 'fly' : id, entry, ev);
+      }
+    } catch (e) {
+      console.warn('quad ball: the pages did not load', e);
+    } finally {
+      this.ballDooring = false;
+    }
+  }
+
+  /* A mini game's room, set up before it opens: the solo pages, then the
+   * room with the rules (src/net/together.js host, which seats the bots,
+   * sets the board's rules and starts the first round). Back on a page
+   * leaves the pilot on the room picker. One at a time: a second press
+   * while a page is up is the same press. */
+  async armRoomGame(world, entry, game, picker = true) {
+    if (this.roomArming) {
+      return;
+    }
+    this.roomArming = true;
+    try {
+      const pages = await this.fightPages();
+      const kit = { letterHeading };
+      const name = world.name || entry.name || 'This map';
+      const ask = {
+        ribbon: pages.askRibbon, goats: pages.askGoats, drift: pages.askDrift, ball: pages.askBall, infected: pages.askInfected,
+      }[game] || pages.askFight;
+      const got = await ask(this, kit, name, entry && entry.item ? entry.item.action : '');
+      if (!got) {
+        this.leaveMapGamePick();
+        return;
+      }
+      if (picker && !this.hostPick) {
+        return;
+      }
+      if (game === 'dogfight' && this.input && (got.buttons || !pages.armed())) {
+        const ok = await pages.askArm(this, kit, this.input);
+        if (!ok || !this.hostPick) {
+          return;
+        }
+      }
+      this.onFlyTogether({
+        ...world, game, rules: got.rules, fromGames: this.mapGamePick, direct: true,
+      });
+    } catch (e) {
+      console.warn('dogfight: the pages did not load', e);
+    } finally {
+      this.roomArming = false;
+    }
+  }
+
+  /* The pause rows of a dogfight, and the results' Change the fight. */
+  async fightAction(action) {
+    if (action === 'fight-leave') {
+      this.dogfight = null;
+      if (this.onFight) {
+        this.onFight('leave');
+      }
+      this.act('resume');
+      return;
+    }
+    let pages;
+    try {
+      pages = await this.fightPages();
+    } catch (e) {
+      return;
+    }
+    const kit = { letterHeading };
+    if (action === 'fight-change') {
+      const game = this.dogfight ? this.dogfight.game : '';
+      const ask = {
+        ribbon: pages.askRibbon, goats: pages.askGoats, drift: pages.askDrift, ball: pages.askBall, infected: pages.askInfected,
+      }[game] || pages.askFight;
+      const got = await ask(this, kit, this.fightArenaName || 'This map');
+      if (got && this.dogfight) {
+        this.dogfight = got.rules;
+        if (this.onFight) {
+          this.onFight('rules');
+        }
+      }
+      if (got && got.buttons && this.input) {
+        await pages.askArm(this, kit, this.input);
+      }
+      return;
+    }
+    if (action === 'fight-buttons' && this.input) {
+      await pages.askArm(this, kit, this.input);
+    }
+  }
+
+  pickRoomWorld(way, { move = false, game = '', page = '' } = {}) {
+    const shelf = { freestyle: 'maps', '5inch': 'five', whoop: 'whoop' }[way] || 'maps';
+    this.mapGamePick = false;
+    /* move: the host of a room taking it to another map, from the pause
+     * menu, which is where the pilot goes back to. page: the gate page
+     * Back returns to, when it is not the rooms page (Maps and Tracks is
+     * pressed on Multiplayer's first page). */
+    const pick = {
+      way, move, game: move ? '' : game, from: this.onGate() ? 'gate' : this.screen, page,
+    };
+    if (isCardScreen(this.screen) && this.pickerShelf() === shelf) {
+      this.hostPick = pick;
+      this.paintHostPick();
+      if (this.onHostPick) {
+        this.onHostPick();
+      }
+      return;
+    }
+    /* From the gate this answers it as the shelf's own way does, so what
+     * is behind the picker is that way's room. */
+    if (this.onGate()) {
+      this.craftGate = false;
+      this.settings.airframeAsked = true;
+    }
+    /*
+     * HOSTING STARTS ONCE THE PICKER IS UP. A pilot whose last aircraft was
+     * the whoop is seated on the five inch by pickerShelfChosen, and that
+     * swap shows the title for a moment (main.js syncWorld) because no
+     * picker is open yet; show() ends hosting on any screen that is not a
+     * card screen, so hosting set before it was gone by the time the maps
+     * appeared. The owner, 2026-11-10: "i clicked host a room and nothing
+     * happened": he got the maps with Fly this on them, and flew solo.
+     * Set after, and the picker drawn again so its one button is Host a
+     * room here.
+     */
+    this.pickerShelfChosen(shelf);
+    this.hostPick = pick;
+    if (this.picker) {
+      this.picker.refresh();
+    }
+    this.paintHostPick();
+    if (this.onHostPick) {
+      this.onHostPick();
+    }
+  }
+
+  /* What a double click on the hosting page opens, from the rooms
+   * (src/net/together.js tellHostKind): the band says so. */
+  setHostKind(kind) {
+    this.hostKind = kind || '';
+    if (this.hostPick) {
+      this.paintHostPick();
+    }
+  }
+
+  /*
+   * The band over the picker while a room is being hosted: what this page
+   * is for now, and the way out of it. Built once, shown and hidden.
+   */
+  paintHostPick() {
+    const on = Boolean(this.hostPick || this.fightPick) && isCardScreen(this.screen) && Boolean(this.pickerHost && this.pickerHost.isConnected);
+    if (!this.hostBand) {
+      this.hostBand = el('div', 'host-band');
+      this.hostBand.setAttribute('role', 'status');
+      const words = el('div', 'host-band-words');
+      words.append(el('span', 'host-band-kick', ''), el('div', 'host-band-title', ''), el('span', 'host-band-line', ''));
+      const cancel = btn('host-band-cancel', 'Cancel');
+      cancel.addEventListener('click', () => this.back());
+      /* What a double click opens, changed: who can find the room, school
+       * safe, how many pilots. Shown once there is a kind to change
+       * (hostKind), which is after a pilot's first room. */
+      this.hostOptions = btn('host-band-cancel host-band-options', 'Room options');
+      this.hostOptions.addEventListener('click', () => {
+        if (this.onUiSound) {
+          this.onUiSound('select');
+        }
+        if (this.onRoomOptions && this.hostPick) {
+          this.onRoomOptions({ way: this.hostPick.way, game: this.hostPick.game });
+        }
+      });
+      this.hostBand.append(words, this.hostOptions, cancel);
+      /* The band scrolls away with the page once a map low down is
+       * chosen, so the chosen map's own panel, which never does, wears a
+       * tab saying the same thing beside its one button. */
+      this.hostTab = el('div', 'host-tab', 'Hosting a room');
+      this.hostTab.setAttribute('aria-hidden', 'true');
+    }
+    const head = this.pickerHost ? this.pickerHost.querySelector('.wp-head') : null;
+    const hero = this.pickerHost ? this.pickerHost.querySelector('.wp-hero') : null;
+    if (on) {
+      const move = Boolean(this.hostPick && this.hostPick.move);
+      const ribbon = Boolean(this.fightPick && this.fightPick.game === 'ribbon');
+      const goats = Boolean(this.fightPick && this.fightPick.game === 'goats');
+      const drift = Boolean(this.fightPick && this.fightPick.game === 'drift');
+      const ball = Boolean(this.fightPick && this.fightPick.game === 'ball');
+      const infected = Boolean(this.fightPick && this.fightPick.game === 'infected');
+      const [kick, title, line, tab] = !this.hostPick
+        ? (infected
+          ? ['Infected', 'After school', 'Seat the bots, then fly.', 'Infected']
+          : ball
+          ? ['Quad Ball', 'The ball is out', 'Set the match, then fly.', 'Quad Ball']
+          : goats
+          ? ['Goat herding', 'The goats are out', 'Set the herd, then fly.', 'Goat herding']
+          : drift
+          ? (this.fightPick.map === 'moto'
+            ? ['Ridgeline MX', 'The riders are out', 'Set the chase, then fly.', 'Ridgeline MX']
+            : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
+          : ribbon
+          ? ['Ribbon cutting', 'Pick a map', `${this.arenaName('ribbon')} is a good first map. Any map works. Double click a map, or choose it and press Fly here.`, 'Ribbon cutting']
+          : ['Dogfight', 'Pick an arena', `${this.arenaName('dogfight')} is a good first arena. Any map works. Double click a map, or choose it and press Fight here.`, 'Dogfight arena'])
+        : move ? ['Change map', 'Pick the room\'s next map', 'Everybody votes to come with you or stay. Double click a map, or choose it and press Move the room here.', 'Moving the room']
+        : this.hostPick.game === 'ribbon' ? ['Ribbon cutting room', 'Pick the map for your room', 'Any map works. Double click a map, or choose it and press Host a room here.', 'Hosting ribbon cutting']
+        : this.hostPick.game === 'dogfight' ? ['Dogfight room', 'Pick the arena for your room', 'Any map works. Double click a map, or choose it and press Host a room here.', 'Hosting a dogfight']
+        : ['Host a room', 'Pick the map for your room', 'Double click a map, or choose it and press Host a room here.', 'Hosting a room'];
+      /* A pilot who has opened a room before is flying from this page: the
+       * map is the last press, and the band says what kind of room it
+       * opens (together.js openHost). Not a move, which is a vote. */
+      const kind = this.hostPick && !move ? this.hostKind : '';
+      this.hostOptions.hidden = !kind;
+      const titleEl = this.hostBand.querySelector('.host-band-title');
+      if (titleEl.dataset.words !== title) {
+        titleEl.dataset.words = title;
+        setHeadingText(titleEl, title);
+      }
+      this.hostBand.querySelector('.host-band-kick').textContent = kick;
+      /* A phone has no double click (the bar's touch voice, hints(), says
+       * the same): tap the map, then the band's button. */
+      const touch = this.lastInput === 'none'
+        && typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
+      const lineEl = this.hostBand.querySelector('.host-band-line');
+      lineEl.textContent = touch
+        ? line.replace('Double click a map, or choose it and press', 'Tap a map, then press')
+        : line;
+      if (kind) {
+        /* In full where there is room for it, and in a few words on a
+         * phone on its side, where the band is half the width (index.html,
+         * .host-band-opens). */
+        lineEl.append(
+          el('span', 'host-band-opens', ` Your room opens ${kind}, as last time, and you are flying.`),
+          el('span', 'host-band-opens-short', ` Opens ${kind}.`),
+        );
+      }
+      this.hostTab.textContent = tab;
+    }
+    if (on && head) {
+      const fresh = this.hostBand.hidden || !this.hostBand.isConnected;
+      head.prepend(this.hostBand);
+      if (hero) {
+        hero.append(this.hostTab);
+      }
+      this.pickerHost.classList.add('is-hosting');
+      this.hostBand.hidden = false;
+      this.hostTab.hidden = false;
+      letterHeading(this.hostBand.querySelector('.host-band-title'));
+      /* The first sight of the page is what it is for: the picker has
+       * scrolled to the last map flown, so the band comes back into view
+       * once that has settled. */
+      if (fresh) {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!this.hostBand.hidden && this.hostBand.isConnected) {
+            this.hostBand.scrollIntoView({ block: 'nearest' });
+          }
+        }));
+      }
+    } else {
+      this.hostBand.hidden = true;
+      this.hostTab.hidden = true;
+      if (this.pickerHost) {
+        this.pickerHost.classList.remove('is-hosting');
+      }
+    }
+    if (this.picker) {
+      this.picker.refresh();
+    }
+  }
+
+  /* A room's move picked, or backed out of: the picker goes and the pause
+   * menu the host came from is back. */
+  endMovePick() {
+    if (!this.hostPick || !this.hostPick.move) {
+      return;
+    }
+    this.endHostPick();
+    if (isCardScreen(this.screen)) {
+      this.act('paused');
+    }
+  }
+
+  /* Hosting is over: the room opened, or the pilot went elsewhere. */
+  endHostPick() {
+    if (!this.hostPick) {
+      return;
+    }
+    this.hostPick = null;
+    if (this.hostBand) {
+      this.hostBand.hidden = true;
+      this.hostTab.hidden = true;
+    }
+    if (this.pickerHost) {
+      this.pickerHost.classList.remove('is-hosting');
+    }
+    if (this.picker) {
+      this.picker.refresh();
+    }
+  }
+
+  pickerShelfChosen(shelf) {
+    const way = WAYS.find((w) => w.id === SHELF_WAYS[shelf]);
+    if (!way) {
+      return;
+    }
+    /* Not in the middle of a run: a different aircraft is a different
+     * plant, and the pause menu's rooms change nothing that big. */
+    if (this.returnTo === 'paused' && way.airframe !== this.settings.airframe) {
+      this.picker.setShelf(this.pickerShelf());
+      const note = this.screen === 'courses' ? this.boardNote : this.boardMapNote;
+      note.textContent = `This run is on the ${airframeById(this.settings.airframe).name.toLowerCase()}. Leave it to change aircraft.`;
+      return;
+    }
+    if (way.airframe !== this.settings.airframe || way.mode !== this.mode) {
+      /* The other class's tracks are not this shelf's, even for the moment
+       * before the board answers. */
+      this.boardCourses = [];
+      this.cardSubject = null;
+    }
+    if (way.airframe !== this.settings.airframe) {
+      seatAirframe(this.settings, way.airframe);
+      this.settings.airframeAsked = true;
+      /* Saves, re-legalises the mode for the new aircraft, and tells the
+       * shell, which swaps the plant and the world behind this page. */
+      this.writeSettings();
+    }
+    this.mode = way.mode;
+    const room = way.mode === 'freestyle' ? 'freestyle' : 'courses';
+    const returnTo = this.returnTo;
+    const roomFrom = this.roomFrom;
+    this.pickerKeepZone = this.pickerZone;
+    this.show(room);
+    this.returnTo = returnTo;
+    this.roomFrom = roomFrom === room ? null : roomFrom;
+  }
+
+  /*
+   * The keys and the sticks, in the picker's zones (nav in picker.js): Up
+   * from the first row goes into the picker's buttons, Down off them comes
+   * back to the rows. True when the picker took it.
+   */
+  pickerNav(dir) {
+    if (!this.picker || !isCardScreen(this.screen)) {
+      return false;
+    }
+    if (!this.pickerZone) {
+      const items = this.items();
+      if (dir === 'up' && this.cursor <= this.firstStop(items)) {
+        this.setPickerZone('acts');
+        return true;
+      }
+      return false;
+    }
+    const focused = typeof document !== 'undefined' ? document.activeElement : null;
+    if (dir === 'enter' && focused && focused !== document.body && this.pickerHost.contains(focused)) {
+      /* A button the pilot tabbed to presses itself on Enter; answering it
+       * here as well would be two flights for one key. */
+      return true;
+    }
+    const used = this.picker.nav(dir);
+    if (used === 'down') {
+      this.setPickerZone('');
+      this.setCursor(this.firstStop(this.items()));
+    }
+    this.markPickerKeys();
+    if (this.onUiSound && dir !== 'enter') {
+      this.onUiSound('move');
+    }
+    return true;
+  }
+
+  /* Which of the picker's rows holds the keys, '' when the room's own rows
+   * do. The picker keeps it, because a pointer changes it there too. */
+  get pickerZone() {
+    const z = this.picker ? this.picker.zone() : '';
+    return z === 'away' ? '' : z;
+  }
+
+  setPickerZone(zone) {
+    if (this.picker) {
+      this.picker.setZone(zone || 'away');
+    }
+    this.markPickerKeys();
+  }
+
+  markPickerKeys() {
+    for (const menu of [this.coursesMenu, this.freestyleMenu]) {
+      if (menu) {
+        menu.classList.toggle('picker-has-keys', Boolean(this.pickerZone));
+      }
+    }
+  }
+
+  /*
    * The board's freestyle maps, fetched once per visit to the Freestyle
    * room: the ten newest or best loved (pickMaps in src/share/board.js), less the
    * one Your map already flies, which would otherwise be two cards for one
@@ -12820,14 +18090,18 @@ export class Ui {
    * backed out while the board woke up has changed their mind, and seating
    * the map anyway would swap the world under whatever they went to do.
    */
-  openBoardMap(id) {
-    const m = (this.boardMaps || []).find((x) => x.id === id);
+  openBoardMap(id, then = null) {
+    const m = (this.boardMaps || []).find((x) => x.id === id)
+      || (this.boardMapsAll || []).find((x) => x.id === id);
     if (!m || this.openingBoardMap) {
       return;
     }
     /* Already the map in the built world: there is nothing to fetch. */
     if (this.settings.map === 'built' && this.sharedMap && this.sharedMap.id === m.id) {
       this.seatMap('built');
+      if (then) {
+        then();
+      }
       return;
     }
     if (!this.onBoardMap) {
@@ -12844,6 +18118,9 @@ export class Ui {
       }
       this.useSharedMap(shared);
       this.seatMap('built');
+      if (then) {
+        then();
+      }
     }).catch((err) => {
       this.openingBoardMap = false;
       this.boardMapNote.textContent = `${m.name} could not be loaded. ${err.message ?? err}`;
@@ -12877,12 +18154,15 @@ export class Ui {
    * fetching, from the endpoint the ghost picker already calls.
    */
   showStandings(track) {
-    if (!track || !track.id) {
+    if (!track || (!track.id && !track.timesKey)) {
       return;
     }
     this.standingsFor = track;
     this.standingsTimes = null;
     this.standingsError = '';
+    /* The Steam game's copy of the board holds no times, so it opens on the
+     * pilot's own, as does a track the board has never seen. */
+    this.standingsScope = !track.id || STEAM_EDITION ? 'me' : 'board';
     /*
      * The navigation is done HERE rather than through act('standings').
      *
@@ -12896,6 +18176,12 @@ export class Ui {
     this.roomFrom = ROOM_PARENTS.has(this.screen) ? this.screen : null;
     this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
     this.show('standings');
+    if (!track.id || STEAM_EDITION) {
+      this.standingsTimes = [];
+      this.paintStandings();
+      this.renderMenu();
+      return;
+    }
     const key = track.id;
     this.standingsLoading = key;
     fetchTrackTimes(track.id, track.board || undefined)
@@ -12948,11 +18234,15 @@ export class Ui {
     table.textContent = '';
     if (this.standingsLede) {
       this.standingsLede.textContent = t
-        ? [t.name, t.gates ? `${t.gates} gates` : '', byLine(t)]
+        ? [t.name, t.gates ? `${t.gates} gate${t.gates === 1 ? '' : 's'}` : '', byLine(t)]
           .filter(Boolean).join(' \u00b7 ')
         : '';
     }
     if (!t) {
+      return;
+    }
+    if (this.standingsScope === 'me') {
+      this.paintMyStandings(t, table);
       return;
     }
     if (this.standingsTimes == null) {
@@ -13001,6 +18291,451 @@ export class Ui {
       line.append(el('span', 'standings-lap', formatTime(room ? row.threeMs : row.lapMs)));
       table.append(line);
     });
+  }
+
+  /* Which scopes the standings can show for the track on screen. */
+  standingsScopes() {
+    const t = this.standingsFor;
+    if (!t) {
+      return [];
+    }
+    const out = [];
+    /* The Steam game's copy of the board holds no times: its own only. */
+    if (t.id && !STEAM_EDITION) {
+      out.push('board');
+    }
+    out.push('me');
+    return out;
+  }
+
+  /* The pilot's own row for the track on the standings, or null. */
+  standingsMine(t) {
+    const cls = t.trackClass === 'micro' ? 'micro' : 'full';
+    const read = myTimesReader();
+    const key = t.timesKey || trackTimesKey({ shareId: t.id });
+    return read(key, cls, t.docId || t.id || null);
+  }
+
+  /*
+   * JUST ME: the pilot's own laps on one track, kept in this browser. The
+   * best, the best three, how many laps, and the best of each day newest
+   * first, with what it gained on the day before: the line a pilot reads to
+   * see they are getting faster.
+   */
+  paintMyStandings(t, table) {
+    const row = this.standingsMine(t);
+    if (!row) {
+      table.append(el('div', 'standings-note', 'No laps of yours on this track yet. Every clean lap you fly here is kept, and your best shows on its card.'));
+      return;
+    }
+    const room = t.trackClass === 'micro';
+    const sum = el('div', 'standings-note');
+    sum.textContent = [
+      `Your best ${formatTime(row.best)}${myTagsText(row) ? `, flown on ${myTagsText(row)}` : ''}.`,
+      room && Number.isFinite(row.three) ? `Best three in a row ${formatTime(row.three)}.` : '',
+      `${row.laps} lap${row.laps === 1 ? '' : 's'} since ${dayWords(row.firstUtc)}.`,
+    ].filter(Boolean).join(' ');
+    table.append(sum);
+    const head = el('div', 'standings-row standings-head');
+    head.append(el('span', 'standings-rank', ''), el('span', 'standings-pilot', 'Day'), el('span', 'standings-lap', 'Best lap'));
+    table.append(head);
+    const days = (row.days || []).slice().reverse();
+    days.forEach((d, i) => {
+      const line = el('div', 'standings-row');
+      if (d.ms === row.best) {
+        line.classList.add('is-me');
+      }
+      const older = days[i + 1];
+      const who = el('span', 'standings-pilot', dayWords(`${d.d}T12:00:00Z`));
+      if (older && d.ms < older.ms) {
+        who.append(' ', el('span', 'standings-weight', `${((older.ms - d.ms) / 1000).toFixed(2)} faster`));
+      }
+      line.append(el('span', 'standings-rank', String(i + 1)), who, el('span', 'standings-lap', formatTime(d.ms)));
+      table.append(line);
+    });
+  }
+
+  /* The board track seated now, as a club wants it, or null. */
+  seatedBoardTrack() {
+    const listing = liveListing('custom');
+    if (!listing || !listing.shareId) {
+      return null;
+    }
+    const seat = activeCourseSummary();
+    return { id: listing.shareId, name: (seat && seat.name) || listing.name || 'This track' };
+  }
+
+  showClubs() {
+    if (this.screen !== 'club') {
+      this.clubsFrom = ROOM_PARENTS.has(this.screen) || this.screen === 'title' ? this.screen : null;
+      this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
+    }
+    this.show('clubs');
+    if (this.clubsLede) {
+      /* The Steam game says what going online means here, once, on the
+       * page where the pilot decides to (its PLAN.md B7). */
+      this.clubsLede.textContent = STEAM_EDITION
+        ? 'Race your club on one board, with pilots on Steam and in the browser. A club goes online: its code, your name in it and your laps on its tracks.'
+        : 'Race your club on one board. Join by the code your organiser gives you, or start one.';
+    }
+    this.renderMenu();
+  }
+
+  clubsItems() {
+    const held = myClubs();
+    const out = [];
+    if (this.clubPending && !held.some((c) => c.code === this.clubPending)) {
+      out.push({
+        label: `Join ${showCode(this.clubPending)}`,
+        action: `club-open:${this.clubPending}`,
+        note: 'The club in the link you opened.',
+      });
+    }
+    for (const c of held) {
+      out.push({
+        label: c.name,
+        value: showCode(c.code),
+        action: `club-open:${c.code}`,
+        note: [
+          c.tracks.length ? `Races ${c.tracks.map((t) => t.name).join(', ')}.` : '',
+          c.you ? `You show as ${c.you}.` : '',
+          c.organiserKey ? 'You run this club.' : '',
+        ].filter(Boolean).join(' '),
+      });
+    }
+    out.push({
+      label: 'Join a club',
+      action: 'club-enter',
+      note: 'Type the code your organiser gave you: eight letters and numbers.',
+    });
+    const seat = this.seatedBoardTrack();
+    out.push({
+      label: 'Start a club',
+      action: 'club-start',
+      disabled: !seat,
+      note: seat
+        ? `On ${seat.name}. You can add two more tracks after, and share the code.`
+        : 'Seat a track from Maps and Tracks first, then start the club on it.',
+    });
+    out.push({
+      label: 'Names in a new club',
+      value: this.clubNewSafe ? 'Picked only' : 'Typed or picked',
+      action: 'club-newsafe',
+      note: 'Picked only is for schools and young pilots: everybody gets a name made from two words and a number.',
+    });
+    out.push({ label: 'Back', action: 'back' });
+    return out;
+  }
+
+  /* Open one club and read it from the board. */
+  openClub(code) {
+    this.clubCode = code;
+    this.clubData = null;
+    this.clubErr = '';
+    this.clubBusy = true;
+    if (this.clubTitle) {
+      this.clubTitle.textContent = 'Club';
+      letterHeading(this.clubTitle);
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = showCode(code);
+    }
+    this.show('club');
+    this.renderMenu();
+    readClub(code).then((club) => {
+      if (this.clubCode !== code) {
+        return;
+      }
+      this.clubData = club;
+      if (club.you) {
+        rememberClub(club);
+      }
+      this.paintClubHead();
+    }).catch((e) => {
+      if (this.clubCode === code) {
+        this.clubErr = e.status === 404 ? 'No club has that code. Check it with your organiser.' : 'The board did not answer. Try again in a moment.';
+      }
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' && this.clubCode === code) {
+        this.renderMenu();
+      }
+    });
+  }
+
+  paintClubHead() {
+    const c = this.clubData;
+    if (!c) {
+      return;
+    }
+    if (this.clubTitle) {
+      /* Text set on a lettered title drops its canvas: letter it again. */
+      this.clubTitle.textContent = c.name;
+      letterHeading(this.clubTitle);
+    }
+    if (this.clubLede) {
+      this.clubLede.textContent = [
+        showCode(c.code),
+        `Night ${c.night}`,
+        `${c.members} member${c.members === 1 ? '' : 's'}`,
+        c.scoring === 'three' ? 'Best three in a row' : 'Best lap',
+        c.closed ? 'Closed for the night' : '',
+      ].filter(Boolean).join(' · ');
+    }
+  }
+
+  clubItems() {
+    const c = this.clubData;
+    const back = { label: 'Back', action: 'back' };
+    if (this.clubErr) {
+      return [{ label: this.clubErr, info: true, disabled: true }, back];
+    }
+    if (!c) {
+      return [{ label: this.clubBusy ? 'Reading the club' : 'No club open', info: true, disabled: true }, back];
+    }
+    const held = myClubs().find((x) => x.code === c.code) || null;
+    const three = c.scoring === 'three';
+    const timeOf = (r) => formatTime(three ? r.three : r.ms);
+    const out = [];
+    if (this.clubNote) {
+      out.push({ label: this.clubNote, info: true, disabled: true });
+    }
+    /* Why the last lap was not posted to a club, kept until one is
+     * (main.js noteMyLap). */
+    if (this.clubLapNote) {
+      out.push({ label: this.clubLapNote, info: true, disabled: true });
+    }
+    if (!c.you) {
+      const name = readPilotName();
+      out.push({
+        label: 'Join this club',
+        action: 'club-join',
+        disabled: c.closed,
+        note: c.closed ? 'This club is closed for the night.'
+          : c.safe ? 'You get a picked name, made from two words and a number.'
+            : `You show as ${name || 'the name you type'}. Your clean laps on its tracks go to its board.`,
+      });
+    }
+    c.tracks.forEach((t, i) => {
+      const lead = t.standings[0] || null;
+      const mine = c.you ? t.standings.find((r) => r.name === c.you.name) : null;
+      const at = mine ? t.standings.indexOf(mine) + 1 : 0;
+      out.push({
+        label: t.name,
+        value: lead ? timeOf(lead) : 'No times',
+        action: `club-fly:${i}`,
+        note: [
+          lead ? `Leader ${lead.name}, ${timeOf(lead)}.` : 'Nobody has a time on it tonight.',
+          c.you ? (mine ? `You are ${at} of ${t.standings.length}, ${timeOf(mine)}.` : 'You have no time on it yet.') : '',
+          'Press to fly it.',
+        ].filter(Boolean).join(' '),
+      });
+    });
+    if (c.tracks.length > 1) {
+      out.push({
+        label: 'Tonight, all tracks',
+        value: c.overall[0] ? c.overall[0].name : 'Nobody yet',
+        info: true,
+        disabled: true,
+        note: c.overall.length
+          ? c.overall.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} ${formatTime(r.ms)}`).join('   ')
+          : 'A pilot is on this table once they have a time on every track.',
+      });
+    }
+    out.push({
+      label: 'Open the club board',
+      action: 'club-page',
+      note: 'Its page on Maps and Tracks, made for a screen at the field. It keeps itself up to date.',
+    });
+    if (c.you) {
+      out.push({
+        label: 'Your name here',
+        value: c.you.name,
+        action: 'club-name',
+        note: c.safe ? 'Press for another picked name.' : 'Press to change the name this club shows.',
+      });
+    }
+    if (held && held.organiserKey) {
+      const seat = this.seatedBoardTrack();
+      if (seat && c.tracks.length < 3 && !c.tracks.some((t) => t.id === seat.id)) {
+        out.push({ label: `Add ${seat.name}`, action: 'club-addtrack', note: 'Adds the track you have seated to this club.' });
+      }
+      out.push({ label: 'Start a new night', action: 'club-newnight', note: 'Keeps tonight\'s podium and clears the times. Members stay.' });
+      out.push({ label: c.closed ? 'Open again' : 'Close for the night', action: 'club-close', note: c.closed ? 'Times and new members are taken again.' : 'No more times or new members until you open it again.' });
+    }
+    if (held) {
+      out.push({ label: 'Leave this club', action: 'club-leave', note: 'Forgets it on this computer. Your times stay on its board.' });
+    }
+    out.push(back);
+    return out;
+  }
+
+  /* One call to the board from a club row, then the club drawn again. */
+  clubDo(work, done = null) {
+    this.clubNote = '';
+    this.clubBusy = true;
+    Promise.resolve().then(work).then((club) => {
+      if (club && club.code) {
+        this.clubData = club;
+        this.paintClubHead();
+      }
+      if (done) {
+        done(club);
+      }
+    }).catch((e) => {
+      this.clubNote = e && e.message ? e.message : 'The board did not answer.';
+    }).finally(() => {
+      this.clubBusy = false;
+      if (this.screen === 'club' || this.screen === 'clubs') {
+        this.renderMenu();
+      }
+    });
+  }
+
+  async clubAskName(title) {
+    const got = await this.askForm({
+      title,
+      confirmLabel: 'Join',
+      fields: [{
+        key: 'name', label: '', value: readPilotName() || '', maxLength: 24, placeholder: 'Name', rules: nameRules(),
+      }],
+    });
+    return got ? got.name : null;
+  }
+
+  clubAct(action) {
+    if (action === 'clubs') {
+      this.showClubs();
+      return true;
+    }
+    if (action.startsWith('club-open:')) {
+      this.openClub(action.slice('club-open:'.length));
+      return true;
+    }
+    if (action === 'club-newsafe') {
+      this.clubNewSafe = !this.clubNewSafe;
+      this.renderMenu();
+      return true;
+    }
+    if (action === 'club-enter') {
+      this.askForm({
+        title: 'Join a club',
+        confirmLabel: 'Find it',
+        fields: [{
+          key: 'code', label: '', value: '', maxLength: 9, placeholder: 'Club code',
+          rules: 'Eight letters and numbers, from your organiser.', save: (v) => readClubCode(v) || '',
+        }],
+      }).then((got) => {
+        if (got && got.code) {
+          this.openClub(got.code);
+        }
+      });
+      return true;
+    }
+    if (action === 'club-start') {
+      const seat = this.seatedBoardTrack();
+      if (!seat) {
+        return true;
+      }
+      this.askForm({
+        title: 'Start a club',
+        confirmLabel: 'Start it',
+        fields: [{ key: 'name', label: '', value: '', maxLength: 32, placeholder: 'Club name', rules: 'A club name is 2 to 32 letters, numbers and spaces.' }],
+      }).then((got) => {
+        if (!got || !got.name) {
+          return;
+        }
+        const cls = airframeById(this.settings.airframe).trackClass;
+        createClub({ name: got.name, safe: Boolean(this.clubNewSafe), scoring: cls === 'micro' ? 'three' : 'lap', tracks: [seat.id] })
+          .then((made) => this.openClub(made.code))
+          .catch((e) => {
+            this.clubsLede.textContent = e.message || 'The board did not answer.';
+          });
+      });
+      return true;
+    }
+    const c = this.clubData;
+    if (!c) {
+      return action.startsWith('club-');
+    }
+    if (action === 'club-join' || action === 'club-name') {
+      if (c.safe) {
+        this.clubDo(() => joinClub(c.code, { pick: randomPick() }));
+        return true;
+      }
+      this.clubAskName(action === 'club-join' ? 'Your name in this club' : 'Change your name here').then((name) => {
+        if (name) {
+          this.clubDo(() => joinClub(c.code, { name }));
+        }
+      });
+      return true;
+    }
+    if (action.startsWith('club-fly:')) {
+      const t = c.tracks[Number(action.slice('club-fly:'.length))];
+      if (t) {
+        this.clubNote = `Loading ${t.name}`;
+        this.renderMenu();
+        this.openBoardCourse(t.id, () => {
+          this.clubNote = '';
+          if (seatIsRace(this.settings) && this.onFlySeated) {
+            this.onFlySeated();
+          }
+        }, (why) => {
+          this.clubNote = why === 'dropped' ? '' : `${t.name} could not be loaded. It may not be in this game yet.`;
+          if (this.screen === 'club') {
+            this.renderMenu();
+          }
+        }, { id: t.id, name: t.name, author: '', board: boardOrigin() });
+      }
+      return true;
+    }
+    if (action === 'club-page') {
+      openNamedWindow(clubPageUrl(c.code), BOARD_WINDOW);
+      return true;
+    }
+    if (action === 'club-addtrack') {
+      const seat = this.seatedBoardTrack();
+      if (seat) {
+        this.clubDo(() => manageClub(c.code, { op: 'tracks', tracks: [...c.tracks.map((t) => t.id), seat.id] }));
+      }
+      return true;
+    }
+    if (action === 'club-newnight') {
+      this.clubDo(() => manageClub(c.code, { op: 'newnight' }));
+      return true;
+    }
+    if (action === 'club-close') {
+      this.clubDo(() => manageClub(c.code, { op: c.closed ? 'open' : 'close' }));
+      return true;
+    }
+    if (action === 'club-leave') {
+      forgetClub(c.code);
+      this.clubData = null;
+      this.showClubs();
+      return true;
+    }
+    return false;
+  }
+
+  /*
+   * Open My times. Back returns to wherever it was opened from, and a
+   * track's standings opened from it come back to it.
+   */
+  showMyTimes() {
+    this.myTimesFrom = ROOM_PARENTS.has(this.screen) || this.screen === 'title' ? this.screen : null;
+    this.returnTo = this.screen === 'paused' ? 'paused' : 'title';
+    this.show('mytimes');
+    if (this.myTimesLede) {
+      const cls = airframeById(this.settings.airframe).trackClass;
+      const rows = listMyTimes(cls);
+      const laps = rows.reduce((a, r) => a + (Number(r.laps) || 0), 0);
+      const week = Date.now() - 7 * 86400000;
+      const fresh = rows.filter((r) => Date.parse(r.bestUtc) >= week).length;
+      this.myTimesLede.textContent = rows.length
+        ? `${cls === 'micro' ? 'Whoop' : 'Five inch'} · ${rows.length} track${rows.length === 1 ? '' : 's'} · ${laps} lap${laps === 1 ? '' : 's'} · ${fresh} new best${fresh === 1 ? '' : 's'} this week`
+        : (cls === 'micro' ? 'Whoop' : 'Five inch');
+    }
+    this.renderMenu();
   }
 
   /*
@@ -13540,7 +19275,48 @@ export class Ui {
   }
 
   show(screen) {
+    /* Counts the screens the pilot has been on, for a board load that
+     * lands after they left the one that asked (boardStillWanted). */
+    if (screen !== this.screen) {
+      this.screenSeq = (this.screenSeq || 0) + 1;
+    }
     this.closeDrop();
+    /* A flight is the only thing that moves a mini game's best, and the
+     * title is where the panels show them: read again on the next draw. */
+    if (screen === 'flight' || screen === 'title') {
+      this.gameBests = null;
+      /* A flight is under every page from here until the title is. */
+      this.runUnder = screen === 'flight';
+    }
+    /*
+     * THE PAUSE CHAIN ENDS WITH THE RUN. returnTo is 'paused' while a room
+     * is one Back from a paused run, and the only thing that ever wrote it
+     * again was the next room opened through act(). Quitting to the title,
+     * a results page and the air itself all left it standing, so the doors
+     * that open the map cards without act (a mini game's panel, Host a
+     * room) read a run that had been over for minutes. The owner,
+     * 2026-11-28: "picked mini games, play with bots and that took me back
+     * to the mini games menu". The map cards refuse another aircraft
+     * inside a paused run (pickerShelfChosen), so with the whoop seated a
+     * five inch game's door shut on the page behind it with nothing said,
+     * for the rest of the visit. And a room opened from a results page
+     * after such a run went Back to a pause menu with no run under it.
+     * None of these three screens is ever a room of a paused run.
+     */
+    if (screen === 'title' || screen === 'flight' || screen === 'results') {
+      this.returnTo = 'title';
+    }
+    if (this.hostPick && !isCardScreen(screen)) {
+      this.endHostPick();
+    }
+    /* Maps and Tracks' pilots' half is for the visit to the picker it
+     * opened; the next door in sees the whole shelf. */
+    if (!isCardScreen(screen)) {
+      this.pilotsView = false;
+    }
+    if (this.fightPick && !isCardScreen(screen)) {
+      this.endFightPick();
+    }
     /* In the air by any path, a card's double click and a ?fly=1 link
      * included, is having flown: see hasFlown. */
     if (screen === 'flight') {
@@ -13735,7 +19511,11 @@ export class Ui {
     /* Arriving somewhere is interaction: it stops a preview recorder from
      * starting into the same frame that is still painting the room. */
     this.noteInteraction();
+    this.flightClockStep(screen);
     this.screen = screen;
+    /* The page's translator is off in the air (src/i18n/i18n.js). A no-op in
+     * English and in the browser edition. */
+    flightText(screen === 'flight');
     if (screen === 'courses' && this.reopenCard) {
       this.cardSubject = this.reopenCard;
       this.lastCardKey = this.reopenCard;
@@ -13749,11 +19529,19 @@ export class Ui {
       /* Both halves on every entry. The library is read here rather than
        * cached for the session because the builder is another page: a
        * pilot who saves a track and comes back should see it. */
+      this.myTimesRead = null;
       this.loadLocalCourses();
       this.loadBoardCourses();
     }
     if (screen === 'freestyle') {
       this.loadBoardMaps();
+    }
+    if (isCardScreen(screen)) {
+      this.mountPicker();
+      if (this.picker) {
+        this.setPickerZone(this.pickerKeepZone || 'strip');
+        this.pickerKeepZone = '';
+      }
     }
     if (screen === 'howto') {
       this.renderHowto();
@@ -13787,7 +19575,7 @@ export class Ui {
     /* A toggle, not a className: setOsd keeps is-free on the same node. */
     this.osd.classList.toggle('dim', screen === 'paused');
     this.syncCrosshair();
-    this.syncFps();
+    this.syncPerf();
     this.pauseAirSlider(screen);
     /* The score follows the OSD onto and off the screen, but only in
      * freestyle: a race has no score and an empty Score 0 over a lap timer
@@ -14011,8 +19799,15 @@ export class Ui {
       this.boardNote.textContent = `${track.name} could not be loaded from the board.`;
       return;
     }
-    this.onBoardCourse(track).then((ok) => {
+    /* The same token as openBoardCourse: a pilot who left before the track
+     * landed is not sent to the builder with it. */
+    const wanted = this.boardAsker();
+    this.onBoardCourse(track, wanted).then((ok) => {
       this.openingBoardCourse = false;
+      if (!wanted()) {
+        this.boardNote.textContent = '';
+        return;
+      }
       if (!ok) {
         this.boardNote.textContent = `${track.name} could not be loaded from the board.`;
         return;
@@ -14020,7 +19815,7 @@ export class Ui {
       go();
     }).catch((err) => {
       this.openingBoardCourse = false;
-      this.boardNote.textContent = `${track.name} could not be loaded. ${err.message ?? err}`;
+      this.boardNote.textContent = wanted() ? `${track.name} could not be loaded. ${err.message ?? err}` : '';
     });
   }
 
@@ -14037,11 +19832,145 @@ export class Ui {
    * that is the builder's Load dialog, which never stopped offering them.
    */
 
+  /*
+   * THE TRACK OF THE WEEK on the Fly solo page (the board's src/week.js, the
+   * owner's pick of 2026-11-05, idea 1 of the sweep). Asked once a
+   * session, the first time the Fly solo panels are built, which the title
+   * can do as it boots: one small JSON answer (a few hundred bytes, no
+   * picture; the card wears the five inch card's art, already shipped). No
+   * board, no card.
+   */
+  weekCard() {
+    /* Asked again, at most every WEEK_RETRY_MS, when the first ask failed
+     * (a board that was down at boot) or the week it named has ended (a
+     * tab left open across Monday 00:00 UTC), so the card never offers
+     * last week's track or stays missing for the whole session (bugs.md
+     * BUG-12). An ask in flight is never doubled. */
+    const now = Date.now();
+    const ended = this.week && Number.isFinite(Date.parse(this.week.endsUtc)) && now >= Date.parse(this.week.endsUtc);
+    const again = !this.weekBusy && (this.weekFailed || ended) && now - this.weekAskedAt >= WEEK_RETRY_MS;
+    if (!this.weekAsked || again) {
+      this.weekAsked = true;
+      this.weekBusy = true;
+      this.weekAskedAt = now;
+      fetchWeek().then((w) => {
+        this.weekBusy = false;
+        this.weekFailed = false;
+        const had = this.week;
+        this.week = w && w.track ? w : null;
+        if ((this.week || had) && this.onGate() && this.gatePageNow() === 'solo') {
+          this.renderMenu();
+        }
+      }).catch(() => {
+        /* No board today: no card, until the next ask. */
+        this.weekBusy = false;
+        this.weekFailed = true;
+      });
+    }
+    const w = this.week;
+    if (!w || !w.track) {
+      return null;
+    }
+    const lead = w.times[0];
+    const way = WAYS.find((x) => x.id === 'race-5inch');
+    return {
+      label: 'Track of the week',
+      card: 'week',
+      art: way ? way.art : 'assets/gate/race.jpg',
+      kicker: 'This week',
+      caption: lead
+        ? `${w.track.name}. ${lead.name} leads at ${formatTime(lead.lapMs)}. The best lap by Monday wins the week.`
+        : `${w.track.name}. Nobody has a lap on it yet this week, so the first one leads.`,
+      action: 'week-fly',
+    };
+  }
+
+  /* Fly it: the five inch seated as its card on this page seats it, the
+   * track fetched and seated as a board card's is, the week's leader armed
+   * as the ghost when their lap carries one, then the starting blocks. */
+  flyWeek() {
+    const w = this.week;
+    if (!w || !w.track || this.openingBoardCourse || !this.onBoardCourse) {
+      return;
+    }
+    const track = { ...w.track, board: boardOrigin() };
+    const wanted = this.boardAsker();
+    this.openingBoardCourse = true;
+    /* Nothing of the pilot's changes until the track is here and they are
+     * still on the page that asked: the five inch, the race mode and the
+     * ghost used to be seated at the press, so a load that failed or that
+     * the pilot walked away from had already changed their seat. */
+    this.onBoardCourse(track, wanted).then((ok) => {
+      this.openingBoardCourse = false;
+      if (!wanted()) {
+        return;
+      }
+      if (!ok) {
+        if (this.onNotice) {
+          this.onNotice(`${track.name} could not be loaded from the board.`);
+        }
+        return;
+      }
+      if (this.settings.airframe !== '5inch') {
+        seatAirframe(this.settings, '5inch');
+      }
+      this.settings.airframeAsked = true;
+      this.craftGate = false;
+      this.mode = 'race';
+      saveSettings(this.settings);
+      if (this.onSettings) {
+        this.onSettings(this.settings);
+      }
+      /* The leader's lap, and only the leader's: when theirs carries no
+       * recording nobody is armed, rather than the next pilot down being
+       * chased under the leader's name (bugs.md BUG-12). */
+      const top = w.times[0];
+      const lead = top && top.hasGhost && top.id ? top : null;
+      if (lead && this.onStandingsGhost) {
+        this.onStandingsGhost(track, lead);
+      }
+      this.returnTo = 'title';
+      this.act('map:custom');
+      if (seatIsRace(this.settings) && this.onFlySeated) {
+        this.onFlySeated();
+      }
+    }).catch(() => {
+      this.openingBoardCourse = false;
+      if (wanted() && this.onNotice) {
+        this.onNotice(`${track.name} could not be loaded from the board.`);
+      }
+    });
+  }
+
+  /*
+   * A board track is fetched over the network, and the pilot can leave
+   * while it is in the air: Escape, the title, another card, Fly. A load
+   * that landed after that used to seat the track anyway, which sent the
+   * pilot to the title and swapped the world under them, even out of a
+   * flight they had started since (bugs.md BUG-4). So each press takes a
+   * token, and what lands is acted on only while it is still the latest
+   * press and the pilot is on the screen (and gate page) that made it.
+   * main.js's onBoardCourse asks the same before it writes the share seat.
+   */
+  boardAsker() {
+    const at = (this.boardSeq = (this.boardSeq || 0) + 1);
+    const screens = this.screenSeq || 0;
+    const page = this.onGate() ? this.gatePageNow() : '';
+    return () => at === this.boardSeq && screens === (this.screenSeq || 0)
+      && page === (this.onGate() ? this.gatePageNow() : '');
+  }
+
   /* `failed` hears about a load that did not happen, once the note says why:
-   * a card that was showing Loading has to stop. */
-  openBoardCourse(id, then = null, failed = null) {
+   * a card that was showing Loading has to stop. It is told 'dropped' when
+   * the pilot walked away from the load rather than the load failing, so a
+   * caller with a note of its own does not write "could not be loaded"
+   * about a load nobody is waiting for (round 2 review R2D-10). */
+  openBoardCourse(id, then = null, failed = null, known = null) {
+    /* `known` is a club's track (src/share/clubs.js): the Clubs page can be
+     * reached before the board's list was ever read. */
     const track = (this.boardCourses || []).find((t) => t.id === id)
-      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null);
+      || (this.standingsFor && this.standingsFor.id === id ? this.standingsFor : null)
+      || (known && known.id === id ? known : null);
     if (!track || this.openingBoardCourse) {
       return;
     }
@@ -14055,8 +19984,22 @@ export class Ui {
       }
       return;
     }
-    this.onBoardCourse(track).then((ok) => {
+    const wanted = this.boardAsker();
+    /* A load the pilot walked away from says nothing and seats nothing:
+     * the note is cleared and the card's Loading stopped, so coming back
+     * finds the room as it was. */
+    const dropped = () => {
+      this.boardNote.textContent = '';
+      if (failed) {
+        failed('dropped');
+      }
+    };
+    this.onBoardCourse(track, wanted).then((ok) => {
       this.openingBoardCourse = false;
+      if (!wanted()) {
+        dropped();
+        return;
+      }
       if (!ok) {
         this.boardNote.textContent = `${track.name} could not be loaded from the board.`;
         if (failed) {
@@ -14071,6 +20014,10 @@ export class Ui {
       }
     }).catch((err) => {
       this.openingBoardCourse = false;
+      if (!wanted()) {
+        dropped();
+        return;
+      }
       this.boardNote.textContent = `${track.name} could not be loaded. ${err.message ?? err}`;
       if (failed) {
         failed();
@@ -14133,7 +20080,7 @@ export class Ui {
           ['Turtle', 'If you tip over on the blocks, TURTLE MODE takes over. Pitch or roll to flip. You do not have to time it. Centre the stick, then press L and launch again.'],
         ]
       : [
-        ...keyHowtoRows(this.settings.stickMode, this.settings.keyThrottle),
+        ...keyHowtoRows(this.settings.stickMode, this.settings.keyThrottle, this.settings.mode3d === true),
         ['L', 'Launch control, if you turned it on in Quad. Pitch, centre, punch.'],
         ['M', 'Switches Angle and Acro in flight, and keeps the choice.'],
         ['R, then Escape', 'Back to the start line, and pause.'],
@@ -14280,7 +20227,17 @@ export class Ui {
    * store the settings themselves and one of them stores them once.
    */
   syncMode() {
-    if (this.craftGate || freestyleOffered(this.settings.airframe)) {
+    if (this.craftGate || freestyleOffered(this.settings.airframe, this.settings.map)) {
+      return false;
+    }
+    /* A whoop swapped in on Bardwell's yard track stays there: see
+     * `whoopYard` in src/maps/registry.js and seatWhoopForYard below. */
+    const here = MAPS.find((x) => x.id === this.settings.map);
+    if (here && here.whoopYard) {
+      if (this.mode !== 'freestyle') {
+        this.mode = 'freestyle';
+        return true;
+      }
       return false;
     }
     let moved = false;
@@ -14331,6 +20288,25 @@ export class Ui {
    */
   titleStop() {
     const items = this.items();
+    /* The cover lands on the side this visit last took, solo the first
+     * time; the multiplayer page on Host a room, its first door. */
+    if (this.onGate() && this.gatePageNow() !== 'solo') {
+      const page = this.gatePageNow();
+      /* In a room the cover lands on the room's own panel, so Enter from
+       * the front page is back in it (roomDoorUp). */
+      const coverWant = this.roomDoorUp() ? 'together' : (this.gateSide || 'solo');
+      const want = page === 'cover' ? coverWant : page === 'games' ? (this.gameLast || 'mg-dogfight')
+        : page === 'mpway' ? (this.mpWayCard || `mw-${this.roomWay || '5inch'}`) : 'mp-host';
+      const at = items.findIndex((it) => it.card === want);
+      return at >= 0 ? at : this.firstStop(items);
+    }
+    /* Career. See CAREER_CARD. */
+    if (this.onGate() && !careerStarted()) {
+      const career = items.findIndex((it) => it.action === CAREER_CARD.action);
+      if (career >= 0) {
+        return career;
+      }
+    }
     if (this.onGate()) {
       const at = items.findIndex(
         (it) => it.action === seatedWay(this.settings, this.mode).action,
@@ -14467,6 +20443,145 @@ export class Ui {
    * `trackClass`, because which of the two metrics is the headline is a
    * property of the track, not of the run.
    */
+  /*
+   * The stamps in the results page's corner, each a word and a line under
+   * it, in an ink ring and a tone: gold for a new best, silver for a match,
+   * mint for a clean run, ink for a rank. Built once per results screen.
+   */
+  paintResultStamps(stamps) {
+    const host = this.resultsStamps;
+    host.textContent = '';
+    for (const st of stamps.slice(0, 2)) {
+      const stamp = el('div', `results-stamp is-${st.tone}`);
+      stamp.append(el('b', null, st.big), el('span', null, st.small));
+      host.append(stamp);
+    }
+    host.hidden = !host.childElementCount;
+  }
+
+  /* The gate strip under the laps: see gateBreakdown. */
+  paintGateStrip(b) {
+    const host = this.resultsGates;
+    host.textContent = '';
+    host.hidden = !b || b.gates.length < 2;
+    this.screens.results.classList.toggle('has-gates', !host.hidden);
+    if (host.hidden) {
+      return;
+    }
+    host.append(el('div', 'results-gates-head', b.laps > 1 ? 'Best lap, gate by gate' : 'Your lap, gate by gate'));
+    const strip = el('div', 'results-gates-strip');
+    for (const g of b.gates) {
+      const lost = b.laps > 1 && g.lostMs >= 10;
+      const cell = el('div', `gate-cell${lost ? ' is-lost' : ' is-best'}${g === b.worst ? ' is-worst' : ''}`);
+      cell.title = `${g.label}: ${(g.ms / 1000).toFixed(2)}${lost ? `, ${formatDelta(g.lostMs)} on your fastest there` : ''}`;
+      cell.append(el('b', null, g.short), el('span', null, (g.ms / 1000).toFixed(2)));
+      if (lost) {
+        cell.append(el('i', null, formatDelta(g.lostMs)));
+      }
+      strip.append(cell);
+    }
+    host.append(strip);
+    let line = '';
+    if (b.laps < 2) {
+      line = 'One clean lap, so this is what it was made of. Fly another and the strip shows where it lost time.';
+    } else if (b.worst) {
+      line = `Most time lost at ${b.worst.label}, ${formatDelta(b.worst.lostMs)} on your fastest there.`;
+      if (b.idealMs < b.bestMs - 10) {
+        line += ` Your fastest of every gate adds up to ${formatTime(b.idealMs)}.`;
+      }
+    } else {
+      line = 'Your best lap was your fastest through every gate.';
+    }
+    host.append(el('p', 'results-gates-line', line));
+  }
+
+  /*
+   * WHERE THIS TIME WOULD STAND, from times the shell already holds for the
+   * track flown: the standings, when they were opened for it, or the track
+   * of the week's, when it is the week's. Never a fetch: the results path
+   * makes no round trip it did not already make. Null when neither is in
+   * hand, or the board's list is empty.
+   */
+  boardRankFor(lapMs, threeMs, micro) {
+    const id = this.share && this.share.id;
+    if (!id) {
+      return null;
+    }
+    let times = null;
+    let where = 'On the board';
+    if (this.standingsFor && this.standingsFor.id === id && Array.isArray(this.standingsTimes)) {
+      times = this.standingsTimes;
+    } else if (this.week && this.week.track && this.week.track.id === id && Array.isArray(this.week.times)) {
+      times = this.week.times;
+      where = 'This week';
+    }
+    const mine = micro ? threeMs : lapMs;
+    if (!times || !times.length || !Number.isFinite(mine)) {
+      return null;
+    }
+    const key = micro ? 'threeMs' : 'lapMs';
+    const ahead = times.filter((t) => Number.isFinite(t[key]) && t[key] < mine).length;
+    return { rank: ahead + 1, where };
+  }
+
+  /*
+   * A RIVAL TO CHASE (round 2 R2M-9): the nearest board lap faster than this
+   * run's fastest that carries a recording, from the times main.js already
+   * fetched for the seated course (boardGhostTimes, the five fastest with a
+   * ghost). The pilot who is ahead of all of them is offered the record. Never
+   * a fetch here: the lap is fetched when the row is pressed, as a pick on
+   * the ghost row would fetch it. Null when there is nothing to chase.
+   */
+  rivalRow() {
+    const times = Array.isArray(this.boardGhostTimes) ? this.boardGhostTimes : [];
+    const mine = this.resultsFastest;
+    const rec = times.filter((t) => t && t.id && t.hasGhost && Number.isFinite(t.lapMs));
+    if (!rec.length || !Number.isFinite(mine)) {
+      return null;
+    }
+    const who = (t) => t.name || 'an unnamed pilot';
+    const ahead = rec.filter((t) => t.lapMs < mine).sort((a, b) => b.lapMs - a.lapMs);
+    if (ahead.length) {
+      const t = ahead[0];
+      const gap = mine - t.lapMs;
+      const gapText = (gap / 1000).toFixed(gap < 100 ? 2 : 1);
+      return {
+        /* With its unit, or the label reads as cut off (round 3 R3-11). */
+        label: `Chase ${who(t)}, ${gapText} s faster`,
+        action: `standings-ghost:${t.id}`,
+        note: `${who(t)}'s ${formatTime(t.lapMs)} on the board, the nearest lap faster than your ${formatTime(mine)}, flown as a ghost beside you. Straight to the starting blocks.`,
+      };
+    }
+    const top = [...rec].sort((a, b) => a.lapMs - b.lapMs)[0];
+    return {
+      label: 'Chase the record',
+      action: `standings-ghost:${top.id}`,
+      note: `Faster than every recorded lap on the board. ${who(top)}'s ${formatTime(top.lapMs)} is the record's ghost, flown beside you to stay ahead of.`,
+    };
+  }
+
+  /*
+   * NEXT TRACK: the board track after the one just flown, in the order the
+   * Tracks room listed them, of the same kind (a room after a room, a
+   * field after a field). Null when the track did not come from that list.
+   */
+  nextBoardTrack() {
+    const id = this.share && this.share.id;
+    const list = this.boardCourses || [];
+    const at = id ? list.findIndex((t) => t && t.id === id) : -1;
+    if (at < 0) {
+      return null;
+    }
+    const kind = list[at].trackClass || 'full';
+    for (let i = 1; i < list.length; i += 1) {
+      const t = list[(at + i) % list.length];
+      if (t && t.id !== id && (t.trackClass || 'full') === kind) {
+        return t;
+      }
+    }
+    return null;
+  }
+
   showResults(log, best, recordAtStart, ghostNote = null, opts = {}) {
     this.resultsBody.textContent = '';
     this.resultsNote.textContent = '';
@@ -14482,7 +20597,12 @@ export class Ui {
     const matched = fastest != null && hadRecord && fastest === recordAtStart;
     const screen = this.screens.results;
     screen.classList.toggle('is-record', Boolean(isRecord));
+    screen.classList.toggle('is-matched', Boolean(matched));
+    screen.classList.toggle('is-clean', clean.length > 0 && clean.length === log.length);
     screen.classList.toggle('is-empty', !clean.length);
+    this.resultsStamps.textContent = '';
+    this.resultsGates.textContent = '';
+    this.resultsGates.hidden = true;
     /* A race's results have a course to draw, not a manga page: a page
      * left from a freestyle run would sit over the course plate. */
     screen.classList.remove('has-manga');
@@ -14619,6 +20739,23 @@ export class Ui {
     if (ghostNote) {
       this.resultsBody.append(el('p', 'results-ghost', ghostNote));
     }
+    this.paintGateStrip(gateBreakdown(log));
+    /* The stamps in the page's corner: the medal this run earned against
+     * this browser's record, and where its time would stand among times
+     * the shell already holds for this track. Never a fetch of its own. */
+    const stamps = [];
+    if (isRecord) {
+      stamps.push({ tone: 'gold', big: 'PB!', small: hadRecord ? 'New best' : 'First record' });
+    } else if (matched) {
+      stamps.push({ tone: 'silver', big: '= PB', small: 'Matched' });
+    } else if (clean.length && clean.length === log.length) {
+      stamps.push({ tone: 'mint', big: 'Clean', small: clean.length === 1 ? 'No void' : 'No voids' });
+    }
+    const rank = fastest != null ? this.boardRankFor(fastest, Number.isFinite(opts.threeMs) ? opts.threeMs : null, opts.trackClass === 'micro') : null;
+    if (rank) {
+      stamps.push({ tone: 'ink', big: `#${rank.rank}`, small: rank.where });
+    }
+    this.paintResultStamps(stamps);
     /* The note is about the course that was FLOWN. It used to read
      * inspectCourse unconditionally, so a lap on the race field came back
      * with a line about whatever course happened to be on the builder's
@@ -14675,6 +20812,7 @@ export class Ui {
             /* And the weight it was flown at, for the same reason: the
              * slider may be somewhere else by the time it goes up. */
             weight: this.resultsBoard.weight,
+            tags: this.resultsBoard.tags,
           });
         }
       } catch (e) {
@@ -14687,6 +20825,7 @@ export class Ui {
     this.resultsPlan.planData = plan;
     this.resultsPlanWrap.hidden = !plan;
     this.show('results');
+    this.resultsTop.scrollTop = 0;
     if (plan) {
       requestAnimationFrame(() => drawPlan(this.resultsPlan, plan, { scaleBar: true }));
     }
@@ -14725,7 +20864,20 @@ export class Ui {
     /* Called from the frame loop as well as from events, so it is guarded
      * like the OSD. */
     const want = text || '';
-    Ui.text(this.banner, want);
+    /* In another language the banner is translated HERE, when its words
+     * change, and not by the page's watcher: in the air the watcher is not
+     * told about text rewritten in place (flightText in src/i18n/i18n.js),
+     * which is what one banner giving way to the next is. One comparison a
+     * frame, and in English not that. */
+    let shown = want;
+    if (OSD_WORDS) {
+      if (this.bannerSrc !== want) {
+        this.bannerSrc = want;
+        this.bannerSaid = tr(want);
+      }
+      shown = this.bannerSaid;
+    }
+    Ui.text(this.banner, shown);
     const opacity = want ? '1' : '0';
     if (this.banner.__wfOpacity !== opacity) {
       this.banner.__wfOpacity = opacity;
@@ -14764,7 +20916,12 @@ export class Ui {
     this.lock = el('div', 'lock is-off');
     this.lockBox = el('div', 'lock-box');
     this.lockBox.append(el('i', 'lc tl'), el('i', 'lc tr'), el('i', 'lc bl'), el('i', 'lc br'));
+    /* The chevron is the game's dart (src/ui/dart.js), radius 17, in
+     * currentColor. It was a border triangle 30 by 27, within two degrees
+     * of equilateral, which turned to a gate points at three places
+     * (bug-b2b4f75e). */
     this.lockArrow = el('div', 'lock-arrow');
+    this.lockArrow.innerHTML = dartSvg(17);
     this.lockDist = el('div', 'lock-dist', '');
     this.lock.append(this.lockBox, this.lockArrow, this.lockDist);
     /* Last written values. Every one of these is a style write per frame if
@@ -14829,9 +20986,9 @@ export class Ui {
     }
     /* Whole metres. A tenth of a metre at 30 m/s is three hundredths of a
      * second and reads as a smear of digits. */
-    const text = `${Math.round(distance)} m`;
+    const text = OSD_WORDS ? OSD_WORDS.metres.replace('{0}', Math.round(distance)) : `${Math.round(distance)} m`;
     if (text !== last.text) {
-      this.lockDist.textContent = text;
+      Ui.text(this.lockDist, text);
       last.text = text;
     }
   }
@@ -14885,7 +21042,8 @@ export class Ui {
       return;
     }
     this.announcer.__wfSaid = want;
-    this.announcer.textContent = want;
+    /* Past the guard, so this is once per change of words. */
+    this.announcer.textContent = tr(want);
   }
 
   /*
@@ -14911,7 +21069,19 @@ export class Ui {
     const v = value == null ? '' : String(value);
     if (el.__wfText !== v) {
       el.__wfText = v;
-      el.textContent = v;
+      /* Another language (the Steam edition): the one text node is
+       * rewritten where it is. textContent replaces the node, and a node
+       * that arrives is what the page watcher of src/i18n/i18n.js is woken
+       * by in the air, so a readout that changes every frame woke it every
+       * frame to be told the string was already said. Every caller here
+       * hands over words already in the pilot's language. In English the
+       * write is the one it always was. */
+      const c = OSD_WORDS ? el.firstChild : null;
+      if (c && c.nodeType === 3 && c === el.lastChild) {
+        c.data = v;
+      } else {
+        el.textContent = v;
+      }
     }
   }
 
@@ -14959,7 +21129,7 @@ export class Ui {
 
   setOsd({ mode, lapMs, lastLapMs, gate, gateCount, gateCue, volts, packFrac, altitude, speedKph, throttle, flightMode, bounces, launchState, launchPitch, ghostGapMs, ghostFinal, runState, runRemainMs, runTimed, runScored }) {
     const freestyle = mode === 'freestyle';
-    this.countFps();
+    const W = OSD_WORDS;
     /* Whether the continuous readouts are due this frame: see
      * OSD_NUMBERS_MS. A running clock waits for its tick; a clock that has
      * just stopped, started or changed what it counts is written at once,
@@ -14981,6 +21151,14 @@ export class Ui {
       this.osdFree = freestyle;
       this.osd.classList.toggle('is-free', freestyle);
     }
+    /* Infected's clock is its own strip's, right under this one, and the
+     * airtime here meant nothing in a game of tag but two clocks one over
+     * the other (the review of 8 November 2026). Written on a change only. */
+    const tag = Boolean((this.dogfight && this.dogfight.game === 'infected') || (this.roomInfo && this.roomInfo.infected));
+    if (this.osdTag !== tag) {
+      this.osdTag = tag;
+      this.osd.classList.toggle('is-tag', tag);
+    }
     /* Before the first gate there is no lap to time, so the clock reads
      * zero and dims rather than showing a row of dashes. */
     const running = lapMs != null && Number.isFinite(lapMs);
@@ -15000,7 +21178,7 @@ export class Ui {
          * the quad sits landed, so the pads read a dimmed 0.00 and not the
          * seconds spent reading the banner. See airtimeMs there.
          */
-        Ui.text(this.osdClockLabel, 'Air');
+        Ui.text(this.osdClockLabel, W ? W.air : 'Air');
         this.osdClock(running ? formatTime(lapMs) : '0.00', running);
         Ui.klass(this.osdTimer, running ? 'osd-timer' : 'osd-timer waiting');
       } else if (runTimed === false) {
@@ -15008,35 +21186,59 @@ export class Ui {
          * FREE FLIGHT HAS NO CLOCK, and the slot is not left empty: a blank
          * where a number belongs reads as a fault. It says what it is.
          */
-        Ui.text(this.osdClockLabel, 'Run');
-        this.osdClock('Free', false);
+        Ui.text(this.osdClockLabel, W ? W.run : 'Run');
+        this.osdClock(W ? W.free : 'Free', false);
         Ui.klass(this.osdTimer, 'osd-timer waiting');
       } else {
         const ready = runState !== 'flying' && runState !== 'over';
         const left = Number.isFinite(runRemainMs) ? runRemainMs : 0;
-        Ui.text(this.osdClockLabel, 'Run');
+        Ui.text(this.osdClockLabel, W ? W.run : 'Run');
         this.osdClock(ready ? '2:00' : formatRunClock(left), !ready);
         Ui.klass(this.osdTimer, ready
           ? 'osd-timer waiting'
           : (left <= 10_000 ? 'osd-timer is-late' : 'osd-timer'));
       }
     } else {
-      Ui.text(this.osdClockLabel, 'Lap');
+      Ui.text(this.osdClockLabel, W ? W.lap : 'Lap');
       this.osdClock(running ? formatTime(lapMs) : '0.00', running);
       Ui.klass(this.osdTimer, running ? 'osd-timer' : 'osd-timer waiting');
     }
     if (freestyle) {
       Ui.text(this.osdGate, '');
+    } else if (W) {
+      /* Only when the gate or its cue moved: a gate is an event. */
+      if (this.osdGateN !== gate || this.osdGateOf !== gateCount || this.osdGateCue !== gateCue) {
+        this.osdGateN = gate;
+        this.osdGateOf = gateCount;
+        this.osdGateCue = gateCue;
+        const said = W.gate.replace('{0}', gate).replace('{1}', gateCount);
+        this.osdGateSaid = gateCue ? `${said}, ${tr(gateCue)}` : said;
+      }
+      Ui.text(this.osdGate, this.osdGateSaid);
     } else if (gateCue) {
       Ui.text(this.osdGate, `Gate ${gate} of ${gateCount}, ${gateCue}`);
     } else {
       Ui.text(this.osdGate, `Gate ${gate} of ${gateCount}`);
     }
     if (numbersDue) {
-      Ui.text(this.osdPack, `${volts.toFixed(1)} volts`);
+      /* A single cell reads to the hundredth, as a whoop's OSD does: a
+       * tenth of a volt is a quarter of a 1S pack's whole range. */
+      const v = volts.toFixed(volts < 10 ? 2 : 1);
+      Ui.text(this.osdPack, W ? W.volts.replace('{0}', v) : `${v} volts`);
       Ui.bar(this.osdPackBar, packFrac);
     }
-    Ui.text(this.osdLast, !freestyle && lastLapMs != null ? `Last lap ${formatTime(lastLapMs)}` : '');
+    if (freestyle || lastLapMs == null) {
+      Ui.text(this.osdLast, '');
+    } else if (W) {
+      /* A lap ends on an event, so the line is made when the time moves. */
+      if (this.osdLastMs !== lastLapMs) {
+        this.osdLastMs = lastLapMs;
+        this.osdLastSaid = W.lastLap.replace('{0}', formatTime(lastLapMs));
+      }
+      Ui.text(this.osdLast, this.osdLastSaid);
+    } else {
+      Ui.text(this.osdLast, `Last lap ${formatTime(lastLapMs)}`);
+    }
     if (this.osdGhost) {
       if (ghostGapMs == null || freestyle) {
         Ui.klass(this.osdGhost, 'osd-ghost is-off');
@@ -15046,7 +21248,9 @@ export class Ui {
          * the readout cannot be mistaken for a lap time. */
         const ahead = ghostGapMs <= 0;
         const gap = `${ahead ? '-' : '+'}${(Math.abs(ghostGapMs) / 1000).toFixed(2)}`;
-        Ui.text(this.osdGhost, `${ghostFinal ? 'Ghost lap' : 'Ghost'} ${gap}`);
+        Ui.text(this.osdGhost, W
+          ? `${ghostFinal ? W.ghostLap : W.ghost} ${gap}`
+          : `${ghostFinal ? 'Ghost lap' : 'Ghost'} ${gap}`);
         Ui.klass(this.osdGhost, `osd-ghost ${ahead ? 'ahead' : 'behind'}`);
       }
     }
@@ -15057,7 +21261,7 @@ export class Ui {
     if (speedKph == null) {
       Ui.text(this.osdSpeed, '');
     } else if (numbersDue || this.osdSpeed.__wfText === '') {
-      Ui.text(this.osdSpeed, `${speedKph.toFixed(0)} km/h`);
+      Ui.text(this.osdSpeed, W ? W.kph.replace('{0}', speedKph.toFixed(0)) : `${speedKph.toFixed(0)} km/h`);
     }
     if (this.osdFlight) {
       const modeText = flightMode === 'turtle'
@@ -15065,8 +21269,9 @@ export class Ui {
         : (launchState === 1 || launchState === 2
           ? 'Launch'
           : (flightMode === 'angle' ? 'Angle' : 'Acro'));
-      Ui.text(this.osdFlight, modeText);
-      Ui.text(this.osdFlightTouch, modeText);
+      const modeSaid = W ? W.modes[modeText] : modeText;
+      Ui.text(this.osdFlight, modeSaid);
+      Ui.text(this.osdFlightTouch, modeSaid);
     }
     if (this.osdLaunch) {
       const on = launchState > 0;
@@ -15077,14 +21282,15 @@ export class Ui {
       if (!on) {
         Ui.text(this.osdLaunch, '');
       } else if (launchState === 3) {
-        Ui.text(this.osdLaunch, 'GO');
+        Ui.text(this.osdLaunch, W ? W.go : 'GO');
       } else {
         const deg = Math.round(launchPitch || 0);
-        Ui.text(this.osdLaunch, deg > 2 ? `LAUNCH ${deg}` : 'LAUNCH');
+        const word = W ? W.launch : 'LAUNCH';
+        Ui.text(this.osdLaunch, deg > 2 ? `${word} ${deg}` : word);
       }
     }
     if (numbersDue) {
-      Ui.text(this.osdAltNum, `${altitude.toFixed(1)} m`);
+      Ui.text(this.osdAltNum, W ? W.metres.replace('{0}', altitude.toFixed(1)) : `${altitude.toFixed(1)} m`);
     }
     /* The throttle bar every frame: it is an instrument the thumb is reading,
      * and since it moves by transform it costs no layout. See Ui.bar. */
@@ -15104,7 +21310,10 @@ export class Ui {
       /* Through the guards like every other readout. It wrote textContent
        * and className raw, every frame, which replaced the text node and
        * dirtied the layout even when the count had not moved. */
-      const hits = !bounces ? '' : (bounces === 1 ? '1 bounce' : `${bounces} bounces`);
+      let hits = !bounces ? '' : (bounces === 1 ? '1 bounce' : `${bounces} bounces`);
+      if (W && bounces) {
+        hits = (bounces === 1 ? W.bounce : W.bounces).replace('{0}', bounces);
+      }
       Ui.text(this.osdHits, hits);
       if (bounces) {
         Ui.klass(this.osdHits, 'osd-sub osd-hits');
@@ -15141,6 +21350,15 @@ export class Ui {
     this.scoreHud.setVisible(
       this.settings.mangaAndScoring
       && this.osdMode === 'freestyle'
+      /* Drift Matsuri's score is the take's, on the camera's own slate
+       * (src/ui/filmhud.js): two scores on one screen is one too many. */
+      && this.settings.map !== 'drift'
+      && this.settings.map !== 'ball'
+      /* Infected's points are its own strip's (src/ui/infectedhud.js). */
+      && this.settings.map !== 'school'
+      && this.settings.map !== 'moto'
+      && this.settings.map !== 'ekimae'
+      && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),
     );
   }
@@ -15208,36 +21426,198 @@ export class Ui {
   }
 
   /*
-   * The FPS readout follows the Show FPS row. Called from show() for the
-   * same reason syncCrosshair is. The count restarts on every show so a
-   * pause does not read as one very slow frame.
+   * The performance readout follows the Show FPS row. Called from show()
+   * for the same reason syncCrosshair is. The counts restart on every show
+   * so a pause does not read as one very slow frame, and the graph's
+   * backing store is sized to the device pixel ratio here, once, because
+   * sizing a canvas clears it. The rows a browser cannot fill are hidden
+   * here, before the box is measured for the score plate under it.
    */
-  syncFps() {
-    if (!this.osdFps) {
+  syncPerf() {
+    if (!this.osdPerf) {
       return;
     }
     const on = this.settings.showFps === true;
-    this.osdFps.hidden = !on;
-    this.osdFpsFrames = 0;
-    this.osdFpsAt = 0;
+    this.osdPerf.hidden = !on;
+    /* The freestyle score stands in the same corner: perf-on on the root
+     * moves it down under the readout by --perf-h (index.html,
+     * .score-total). */
+    this.root.classList.toggle('perf-on', on);
+    this.perfAt = 0;
+    this.perfCalls = 0;
+    this.perfDrawn = 0;
+    this.perfBusyMs = 0;
+    this.perfLastDraw = 0;
+    this.perfRingN = 0;
+    this.perfRingI = 0;
+    this.perfMemAt = 0;
+    this.perfPrevY = -1;
+    if (!on) {
+      return;
+    }
+    const dpr = Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+    if (!this.perfCtx || dpr !== this.perfDpr) {
+      this.perfDpr = dpr;
+      this.perfGraph.width = PERF_GRAPH_W * dpr;
+      this.perfGraph.height = PERF_GRAPH_H * dpr;
+      this.perfCtx = this.perfGraph.getContext('2d');
+      /* The OSD's own inks, read once: the line is sakura, as the monitor
+       * overlays draw theirs, and the rule at the display's frame is the
+       * cream at a third. */
+      const cs = getComputedStyle(this.osdPerf);
+      const ink = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
+      this.perfInk = {
+        sakura: ink('--sakura', '#e8a8b8'),
+        line: 'rgba(243, 234, 212, 0.35)',
+      };
+    } else if (this.perfCtx) {
+      this.perfCtx.clearRect(0, 0, this.perfGraph.width, this.perfGraph.height);
+    }
+    for (const n of this.osdPerf.querySelectorAll('.perf-v')) {
+      Ui.text(n, '');
+    }
+    const src = this.perfSource;
+    Ui.text(this.perfFps.label, src && src.api ? src.api : 'WebGL');
+    this.perfMem.row.hidden = !(src && typeof src.memoryMB === 'function');
+    this.perfRam.row.hidden = !(typeof performance !== 'undefined' && performance.memory
+      && Number.isFinite(performance.memory.usedJSHeapSize));
+    /* Zero when the OSD is not on screen, and the next show() that puts
+     * it there measures again. One layout, once per show. */
+    const h = this.osdPerf.offsetHeight;
+    if (h > 0) {
+      this.root.style.setProperty('--perf-h', `${h}px`);
+    }
   }
 
-  /* One frame drawn: counts, and rewrites the number twice a second. */
-  countFps() {
-    if (this.settings.showFps !== true || !this.osdFps) {
+  /* main.js gives the readout the two things it cannot know: the API's
+   * name for the frame rate row, and a function that estimates what the
+   * live scene has uploaded to the card, in megabytes (vram.js). */
+  setPerfSource(source) {
+    this.perfSource = source || null;
+    if (this.settings.showFps === true) {
+      this.syncPerf();
+    }
+  }
+
+  /*
+   * One frame callback, from the frame loop, after the draw: `drew` is
+   * whether this frame was drawn, `blockMs` the callback's own length,
+   * `gate` the GPU guard's state (gpugate.js) and `meter` the latency
+   * meter (latency.js), for the display's period and refresh. See the note
+   * above PERF_TEXT_MS for what each number means. Allocation free per
+   * frame; the sort for the 1% low runs twice a second on PERF_RING floats
+   * and the scene walk for MEM every PERF_MEM_MS.
+   */
+  notePerf(drew, blockMs, gate, meter) {
+    if (this.settings.showFps !== true || !this.osdPerf || this.osdPerf.hidden) {
       return;
     }
     const now = performance.now();
-    if (this.osdFpsAt === 0) {
-      this.osdFpsAt = now;
+    if (this.perfAt === 0) {
+      this.perfAt = now;
+      this.perfLastDraw = drew ? now : 0;
       return;
     }
-    this.osdFpsFrames += 1;
-    if (now - this.osdFpsAt >= 500) {
-      Ui.text(this.osdFps, `${Math.round((this.osdFpsFrames * 1000) / (now - this.osdFpsAt))} FPS`);
-      this.osdFpsFrames = 0;
-      this.osdFpsAt = now;
+    this.perfCalls += 1;
+    this.perfBusyMs += blockMs;
+    const target = meter.targetMs();
+    if (drew) {
+      this.perfDrawn += 1;
+      if (this.perfLastDraw > 0) {
+        const ms = now - this.perfLastDraw;
+        /* A second or more between draws was a stall or a tab away, not
+         * a frame: the window's count already says what the second cost. */
+        if (ms < 1000) {
+          this.perfRing[this.perfRingI] = ms;
+          this.perfRingI = (this.perfRingI + 1) % PERF_RING;
+          if (this.perfRingN < PERF_RING) {
+            this.perfRingN += 1;
+          }
+          this.perfGraphLine(ms, target, meter.displayPeriodMs());
+        }
+      }
+      this.perfLastDraw = now;
     }
+    const span = now - this.perfAt;
+    if (span < PERF_TEXT_MS) {
+      return;
+    }
+    const fps = (this.perfDrawn * 1000) / span;
+    Ui.text(this.perfFps.fps, Math.round(fps));
+    const hz = meter.refreshHz();
+    Ui.text(this.perfFps.hz, hz > 0 ? Math.round(hz) : '');
+    const n = this.perfRingN;
+    if (n >= 10) {
+      this.perfSort.set(this.perfRing.subarray(0, n));
+      const s = this.perfSort.subarray(0, n);
+      s.sort();
+      const p99 = s[Math.min(n - 1, Math.floor(n * 0.99))];
+      Ui.text(this.perfFps.low, Math.round(1000 / p99));
+      Ui.text(this.perfFt.ms, s[n >> 1].toFixed(1));
+    }
+    if (gate && gate.on && gate.samples > 0) {
+      Ui.text(this.perfGpu.share, Math.min(100, Math.round((fps * gate.gpuMs) / 10)));
+      Ui.text(this.perfGpu.ms, gate.gpuMs.toFixed(1));
+    } else {
+      Ui.text(this.perfGpu.share, 'n/a');
+      Ui.text(this.perfGpu.ms, '');
+    }
+    Ui.text(this.perfCpu.share, Math.min(100, Math.round((100 * this.perfBusyMs) / span)));
+    Ui.text(this.perfCpu.ms, this.perfCalls > 0 ? (this.perfBusyMs / this.perfCalls).toFixed(1) : '');
+    if (!this.perfRam.row.hidden) {
+      Ui.text(this.perfRam.mb, Math.round(performance.memory.usedJSHeapSize / 1048576));
+    }
+    if (!this.perfMem.row.hidden && now - this.perfMemAt >= PERF_MEM_MS) {
+      this.perfMemAt = now;
+      let mb = 0;
+      try {
+        mb = this.perfSource.memoryMB();
+      } catch (e) {
+        /* A scene mid swap: the row keeps its last number. */
+        mb = NaN;
+      }
+      if (Number.isFinite(mb)) {
+        Ui.text(this.perfMem.mb, Math.round(mb));
+      }
+    }
+    this.perfAt = now;
+    this.perfCalls = 0;
+    this.perfDrawn = 0;
+    this.perfBusyMs = 0;
+  }
+
+  /*
+   * One column of the frame time line for one drawn frame: the strip
+   * shifts left by a column and a segment from the last frame's point to
+   * this one's goes in at the right, over a rule at the display's period
+   * so the line is read against the frame it had to fit. A canvas drawn
+   * onto itself is copied first by the browser, so the shift is one copy,
+   * not a read back.
+   */
+  perfGraphLine(ms, target, period) {
+    const ctx = this.perfCtx;
+    if (!ctx) {
+      return;
+    }
+    const c = this.perfGraph;
+    const d = this.perfDpr;
+    const w = c.width;
+    const h = c.height;
+    ctx.drawImage(c, -d, 0);
+    ctx.clearRect(w - d, 0, d, h);
+    const full = PERF_GRAPH_FRAMES * target;
+    const span = h - 2 * d;
+    const y = h - d - Math.round((Math.min(ms, full) / full) * span);
+    const ty = h - d - Math.round((Math.min(period, full) / full) * span);
+    ctx.fillStyle = this.perfInk.line;
+    ctx.fillRect(w - d, ty, d, 1);
+    ctx.strokeStyle = this.perfInk.sakura;
+    ctx.lineWidth = d;
+    ctx.beginPath();
+    ctx.moveTo(w - 2 * d + d / 2, this.perfPrevY < 0 ? y : this.perfPrevY);
+    ctx.lineTo(w - d + d / 2, y);
+    ctx.stroke();
+    this.perfPrevY = y;
   }
 
   /*
@@ -15289,6 +21669,9 @@ export class Ui {
     }
     for (const h of node.querySelectorAll(':scope > h2, h1.wordmark, h2.results-head')) {
       letterHeading(h);
+    }
+    if (screen === 'title') {
+      this.letterGateNames();
     }
     /* A lettered heading can be a different height from its text, so the
      * list under it is measured again. */
@@ -15474,10 +21857,109 @@ export class Ui {
     }, STF_FOUND_MS + 200);
   }
 
+  /*
+   * A STICKER, FOUND (`stickers` in src/maps/README.md): the partner's
+   * moment again, in the same place and clothes. The word is the
+   * achievement the map's author gave the sticker, the line under it whose
+   * sticker it is and how many of the map's this browser has found, and the
+   * panel is the sticker as cut from its sheet (`picture`, a canvas the
+   * shell drew it into, or null). `said` replaces what a screen reader is
+   * told, for a callout that is not one sticker (the 90% achievement).
+   */
+  stickerFound({ word, name, got, total, picture, said = '', of = '' }) {
+    const layer = this.stfLayer;
+    if (!layer || !word) {
+      return;
+    }
+    layer.textContent = '';
+    const call = el('div', 'stf-call');
+    const count = got >= total ? `all ${total} ${of || 'found'}` : `${got} of ${total}${of ? ` ${of}` : ''}`;
+    call.append(
+      el('div', 'stf-call-burst'),
+      el('span', 'stf-call-word', word),
+      el('div', 'stf-call-line', name ? `${name} · ${count}` : `Sticker · ${count}`),
+    );
+    layer.append(call);
+    if (picture) {
+      const panel = el('div', 'stf-panel');
+      picture.classList.add('stf-panel-mark');
+      picture.setAttribute('role', 'img');
+      picture.setAttribute('aria-label', name ? `${name} sticker` : 'A sticker');
+      panel.append(el('div', 'stf-panel-burst'), picture);
+      layer.append(panel);
+    }
+    this.announce(said || `${word}. ${name ? `${name} sticker` : 'Sticker'} found, ${count}.`);
+    clearTimeout(this.stfTimer);
+    this.stfTimer = setTimeout(() => {
+      layer.textContent = '';
+    }, STF_FOUND_MS + 200);
+  }
+
+  /*
+   * A GOAL, COMPLETE: the last sticker of a map's set found. The owner's
+   * pick (option A of the 2026-10-21 mockups): the found callout's own
+   * clothes made big. A heavy lettered word and a sound effect on the right,
+   * the sticker's panel under it with two more of the finds tipped beside
+   * it, a black strip along the foot, speed lines down both edges, 4.6
+   * seconds, gone. Everything stays out of the middle third.
+   *
+   * THE COST, for the latency rule: nothing until it is called, and then
+   * about nine HTML nodes for 4.6 s, moved by transforms and fades alone, on
+   * the layer the found callout already uses. No canvas of its own: the
+   * pictures are the ones the shell cut for the callout. Nothing is fetched.
+   * A second call replaces a splash that is up, as a found callout does.
+   */
+  goalComplete({ word, sub, band, picture, tiles = [] }) {
+    const layer = this.stfLayer;
+    if (!layer || !word) {
+      return;
+    }
+    layer.textContent = '';
+    const root = el('div', 'goal');
+    const framed = (node, cls) => {
+      const panel = el('div', cls);
+      if (node) {
+        node.classList.add('goal-pic');
+        node.setAttribute('role', 'presentation');
+        panel.append(el('div', 'goal-ray'), node);
+      }
+      return panel;
+    };
+    root.append(
+      el('div', 'goal-edge goal-edge-l'),
+      el('div', 'goal-edge goal-edge-r'),
+      el('div', 'goal-burst'),
+      el('div', 'goal-sfx', '\u30c9\u30f3!'),
+    );
+    const group = el('div', 'goal-group');
+    group.append(el('span', 'goal-word', word), el('span', 'goal-sub', sub));
+    root.append(group, framed(picture, 'goal-panel'));
+    tiles.slice(0, 2).forEach((t, i) => {
+      root.append(framed(t, `goal-tile goal-tile-${i}`));
+    });
+    root.append(el('div', 'goal-band', band));
+    layer.append(root);
+    this.announce(`${word} ${band}.`);
+    clearTimeout(this.stfTimer);
+    this.stfTimer = setTimeout(() => {
+      layer.textContent = '';
+    }, GOAL_SPLASH_MS + 200);
+  }
+
   /* The freestyle board's answer, so the results row can say what happened
    * rather than staying on the verb. */
   markRunPosted(posted) {
     this.runPosted = posted || { ok: true };
+    /* The board's answer carries the run's rank, which is a stamp on the
+     * page: the post was the pilot's press, so this is not a fetch the
+     * results screen made. */
+    if (this.screen === 'results' && this.runPosted.rank != null && this.resultsStamps
+      && !this.resultsStamps.querySelector('.is-ink')) {
+      const stamp = el('div', 'results-stamp is-ink');
+      stamp.append(el('b', null, `#${this.runPosted.rank}`), el('span', null, 'On the board'));
+      this.resultsStamps.append(stamp);
+      this.resultsStamps.hidden = false;
+    }
     if (this.screen === 'results') {
       this.renderMenu();
     }
@@ -15521,8 +22003,22 @@ export class Ui {
     const counter = summary.counter != null ? summary.counter : summary.total;
     const scored = summary.tricks > 0 || counter > 0;
     const clean = summary.crashes === 0 && scored;
-    screen.classList.toggle('is-record', clean);
+    /* The medal, from what the run already says: a new best for the map
+     * (the counter's own, kept in this browser) or a run with no crash.
+     * is-record is the gold page now, so it is the new best's; it was the
+     * clean run's when the page only had a green head to give. */
+    const pb = scored && summary.counter != null && summary.counterImproved && localBestOf(summary) > 0;
+    screen.classList.toggle('is-record', pb);
+    screen.classList.toggle('is-matched', false);
+    screen.classList.toggle('is-clean', clean);
     screen.classList.toggle('is-empty', !scored);
+    this.resultsGates.textContent = '';
+    this.resultsGates.hidden = true;
+    screen.classList.remove('has-gates');
+    this.paintResultStamps(!scored ? [] : [
+      pb ? { tone: 'gold', big: 'PB!', small: 'Best on this map' }
+        : (clean ? { tone: 'mint', big: 'Clean', small: 'No crashes' } : null),
+    ].filter(Boolean));
     screen.classList.remove('is-in');
     void screen.offsetWidth;
     screen.classList.add('is-in');
@@ -15562,7 +22058,7 @@ export class Ui {
         counted && !summary.counterImproved && localBestOf(summary) > 0
           ? `best ${formatScore(localBestOf(summary))}` : '',
         counted ? `trick score ${formatScore(summary.total || 0)}${this.settings.map === 'built' ? '' : ', the board\'s'}` : '',
-        summary.tricks > 0 ? `${summary.tricks} tricks, ${summary.unique} of them different` : '',
+        summary.tricks > 0 ? (summary.tricks === 1 ? '1 trick' : `${summary.tricks} tricks, ${summary.unique} of them different`) : '',
         summary.gaps > 0 ? `${summary.gaps} gap${summary.gaps === 1 ? '' : 's'}` : '',
         calls > 0 ? `${calls} close call${calls === 1 ? '' : 's'}` : '',
         summary.bestCombo > 0 ? `best chain ${formatScore(summary.bestCombo)}` : '',
@@ -15637,6 +22133,7 @@ export class Ui {
     this.mangaPanels = this.manga ? mangaPanels(summary) : [];
     screen.classList.toggle('has-manga', this.mangaPanels.length > 0);
     this.show('results');
+    this.resultsTop.scrollTop = 0;
     this.showMangaPage();
     this.maybeAskTune(this.resultsTune);
   }
@@ -16010,8 +22507,47 @@ export class Ui {
       e.stopPropagation();
       this.dismissAirHint();
     });
+    this.bindCameraSlider();
     this.bindTuneSliders();
+    this.bindInvite();
     this.paintAir();
+  }
+
+  /* The camera angle slider, bound the way the Weight slider is and for the
+   * same reasons (see bindAirSlider: it never keeps focus). A drag is live,
+   * applySettings turns the camera at once, and the menu's Camera angle row
+   * reads the same setting. The yaw tip is the menu's to offer, not the
+   * flight overlay's. */
+  bindCameraSlider() {
+    const cam = this.osdAir && this.osdAir.camera;
+    if (!cam) {
+      return;
+    }
+    const range = cam.range;
+    range.addEventListener('input', () => {
+      const v = clampCameraAngle(Number(range.value));
+      if (v === this.settings.cameraAngle) {
+        this.paintAir();
+        return;
+      }
+      this.settings.cameraAngle = v;
+      this.paintAir();
+      saveSettings(this.settings);
+      if (this.onSettings) {
+        this.onSettings(this.settings);
+      }
+    });
+    range.addEventListener('pointerdown', (e) => e.stopPropagation());
+    range.addEventListener('click', (e) => e.stopPropagation());
+    range.tabIndex = -1;
+    const release = () => {
+      if (document.activeElement === range) {
+        range.blur();
+      }
+    };
+    range.addEventListener('pointerup', release);
+    range.addEventListener('pointercancel', release);
+    range.addEventListener('change', release);
   }
 
   /*
@@ -16075,12 +22611,13 @@ export class Ui {
    * so a lap is voided once and not three times. */
   resetTune() {
     const s = this.settings;
-    if (s.weight === WEIGHT_STOCK && s.airGrip === AIR_GRIP_STOCK && s.motorKv === MOTOR_KV_STOCK) {
+    const d = tuneDefaultsFor(s.airframe);
+    if (s.weight === WEIGHT_STOCK && s.airGrip === d.airGrip && s.motorKv === d.motorKv) {
       return;
     }
     s.weight = WEIGHT_STOCK;
-    s.airGrip = AIR_GRIP_STOCK;
-    s.motorKv = MOTOR_KV_STOCK;
+    s.airGrip = d.airGrip;
+    s.motorKv = d.motorKv;
     this.paintAir();
     saveSettings(s);
     if (this.onSettings) {
@@ -16099,18 +22636,164 @@ export class Ui {
   }
 
   /*
+   * A CLEAN LANDING, the one moment the invitation to help tune flight feel
+   * is weighed. main.js calls this from the perch and nowhere else, so a
+   * crash is never a landing here. `course` is the key the ghosts are filed
+   * under, `freestyle` a world with no gates and `airMs` the run's airtime so
+   * far; what is added is what was flown since the last landing, and a run
+   * that began again since (the airtime went back down) counts from its
+   * start. Storage is written here, once, and only when the table changed.
+   * The card goes up in setAirSlider on the frames after, when the quad is
+   * down and nothing else is on the glass.
+   */
+  noteLanding({ course, freestyle, airMs }) {
+    const inv = this.invite;
+    const state = inv.state;
+    if (state.answer !== '' || state.asked >= INVITE_MAX_ASKS) {
+      /* Finished with: an answered or thrice asked pilot is never counted
+       * again, so a landing costs them nothing, storage included. */
+      return;
+    }
+    const flown = airMs >= inv.airMs ? airMs - inv.airMs : airMs;
+    inv.airMs = airMs;
+    let changed = noteAir(state, { freestyle, course, airMs: flown });
+    if (this.settings.feelTuning && state.answer === '') {
+      /* On already, by the Quad room or the door on the verdict form: not a
+       * pilot to ask, and not one to ask later if they switch it off. */
+      noteAnswer(state, 'self');
+      changed = true;
+    }
+    if (changed) {
+      writeInvite(inviteStorage(), state);
+    }
+    if (this.settings.feelTuning || this.guided || inv.up) {
+      return;
+    }
+    const reason = dueReason(state, freestyle);
+    if (reason && inviteWords(reason, state, this.tuneCaps)) {
+      inv.armed = true;
+      inv.counted = false;
+      inv.reason = reason;
+    }
+  }
+
+  /* The card on the glass. It is counted as asked by tickInvite once it has
+   * been seen (INVITE_SEEN_MS), or by the answer if that comes first, so a
+   * card that is ignored three times stops coming and one that blinked between
+   * a bounce and the landing after it is not held against anyone. */
+  raiseInvite() {
+    const inv = this.invite;
+    const card = this.osdAir && this.osdAir.invite;
+    const words = inviteWords(inv.reason, inv.state, this.tuneCaps);
+    inv.armed = false;
+    if (!card || !words) {
+      return;
+    }
+    card.title.textContent = words.title;
+    card.body.textContent = words.body;
+    card.yes.textContent = words.yes;
+    card.no.textContent = words.no;
+    card.card.hidden = false;
+    inv.up = true;
+    inv.shownAt = performance.now();
+  }
+
+  /*
+   * THE INVITATION'S SHARE OF THE FRAME, from setAirSlider. It goes up on the
+   * ground when no other card is up and nothing is over the glass; it is
+   * counted as asked once it has been seen; it is put away when the quad
+   * leaves the ground, a dialog opens, or the mode came on some other way (the
+   * Settings switch, the Quad room); and a quad that takes off before the card
+   * found room has not been asked. Three booleans a frame, and the clock only
+   * while a card that has not counted is on the glass. The one storage read
+   * was at construction and the writes are at the landing, the count and the
+   * answer. `now` is a parameter so the selftest can give it a clock.
+   */
+  tickInvite(ready, dialog, air, now = performance.now()) {
+    const inv = this.invite;
+    if (inv.up) {
+      if (ready || dialog || this.settings.feelTuning) {
+        this.retireInvite();
+      } else if (!inv.counted && now - inv.shownAt >= INVITE_SEEN_MS) {
+        inv.counted = true;
+        noteAsked(inv.state);
+        writeInvite(inviteStorage(), inv.state);
+      }
+    } else if (inv.armed) {
+      if (ready || this.settings.feelTuning) {
+        inv.armed = false;
+      } else if (!dialog && air.hint.hidden && !(air.tune && !air.tune.hint.hidden)) {
+        this.raiseInvite();
+      }
+    }
+  }
+
+  /* Put away without an answer: the quad left the ground, a dialog opened or
+   * the mode came on some other way. It was asked if it had been seen long
+   * enough to count, and not if it only blinked. */
+  retireInvite() {
+    const card = this.osdAir && this.osdAir.invite;
+    if (card) {
+      card.card.hidden = true;
+    }
+    this.invite.up = false;
+  }
+
+  /* Yes turns Flight feel tuning on, which is all it does: the sliders are
+   * drawn by paintAir, main.js hears the settings, and the card that
+   * explains them goes up by itself on the next frame the quad is down. */
+  answerInvite(yes) {
+    const inv = this.invite;
+    if (!inv.up) {
+      return;
+    }
+    if (!inv.counted) {
+      inv.counted = true;
+      noteAsked(inv.state);
+    }
+    noteAnswer(inv.state, yes ? 'yes' : 'no');
+    writeInvite(inviteStorage(), inv.state);
+    this.retireInvite();
+    if (yes && !this.settings.feelTuning) {
+      this.settings.feelTuning = true;
+      this.paintAir();
+      saveSettings(this.settings);
+      if (this.onSettings) {
+        this.onSettings(this.settings);
+      }
+    }
+  }
+
+  bindInvite() {
+    const card = this.osdAir && this.osdAir.invite;
+    if (!card) {
+      return;
+    }
+    card.yes.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.answerInvite(true);
+    });
+    card.no.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.answerInvite(false);
+    });
+  }
+
+  /*
    * Whether the block is up, and whether the hint is with it. Driven from
    * the frame loop beside setStickOverlay, so the two cannot disagree about
    * what flying means.
    *
-   * The hint is shown on the FIRST FLIGHT this browser has ever seen and
-   * never again. Not on the title, not in a menu: a tooltip on a control the
-   * reader cannot see is a riddle, and the sentence it carries only means
-   * anything while there is a quad in the air to try it on.
+   * The hint is shown after the FIRST FLIGHT this browser has ever seen
+   * and never again. Not on the title, not in a menu: a tooltip on a
+   * control the reader cannot see is a riddle, and the sentence it carries
+   * only means anything to a pilot who has felt the air it describes.
    *
    * `ready` is the quad in the air: off the pads, not perched, not set down
-   * and not on its back. `airMs` is the run's airtime on the sim clock and
-   * `padFlying` is a radio or gamepad's sticks moving the quad in the air.
+   * and not on its back. `airMs` is the run's airtime on the sim clock.
+   * main.js also passes `padFlying` and `touch`, which decided this card
+   * while it was raised in the air on keys and a radio; it waits for the
+   * ground on every device now (CORE-5 below), so they are not read.
    *
    * THE SLIDER FADES IN THE AIR. The owner's decision of 2026-09-26: "once
    * in flight fade it out, show it when landed or pause screen". The block
@@ -16127,12 +22810,12 @@ export class Ui {
    * after some air, sitting still with the slider under it and a thumb
    * free, and it retires, remembered, on the next takeoff.
    */
-  setAirSlider(show, ready = true, { airMs = 0, padFlying = false, touch = false } = {}) {
+  setAirSlider(show, ready = true, { airMs = 0, padWait = false, quiet = false } = {}) {
     const air = this.osdAir;
     if (!air) {
       return;
     }
-    Ui.klass(this.osdSticks, show ? 'osd-sticks' : 'osd-sticks is-off');
+    Ui.klass(this.osdSticks, show ? (padWait ? 'osd-sticks is-pad' : 'osd-sticks') : 'osd-sticks is-off');
     if (!show) {
       Ui.klass(air.box, 'osd-air is-off');
       return;
@@ -16141,15 +22824,14 @@ export class Ui {
      * THE CARD RETIRES WITHOUT A POINTER. It used to wait for Got it or a
      * touch on the track, which a pilot holding a radio never gives, so it
      * sat over the ground ahead for the whole first session and came back
-     * the next one. It now goes, and is remembered as dismissed, on the
-     * first landing or crash (ready drops), after about eight seconds of
-     * airtime, or on the first stick a radio or gamepad flies the quad with.
+     * the next one. It now goes, and is remembered as dismissed, when the
+     * quad leaves the ground again, on every device.
      */
-    const dialog = Boolean(this.nameDialog && !this.nameDialog.hidden);
+    /* `quiet` (a game round on, src/main.js) is a modal for the cards:
+     * each is put away, not retired, and none is raised under it. */
+    const dialog = Boolean(this.nameDialog && !this.nameDialog.hidden) || quiet;
     if (!air.hint.hidden) {
-      const done = touch
-        ? ready
-        : (!ready || padFlying || airMs - this.airHintAtMs >= AIR_HINT_AIR_MS);
+      const done = ready;
       if (done) {
         this.dismissAirHint();
       } else if (dialog) {
@@ -16175,8 +22857,30 @@ export class Ui {
      * collision is a layout problem and it is solved in the sheet, where the
      * card flips below the slider on a short screen.
      */
-    const raise = touch ? (!ready && airMs > 0) : (ready && !padFlying);
-    if (!this.airHintDone && air.hint.hidden && raise && !dialog && !airHintSeen()) {
+    /* The invitation to help tune flight feel, which noteLanding arms at a
+     * clean set down once a pilot has flown enough: see tickInvite. */
+    const inv = this.invite;
+    this.tickInvite(ready, dialog, air);
+    /*
+     * AFTER THE FIRST LANDING, ON EVERY DEVICE (core.md CORE-5). On keys and
+     * a radio it was raised in the air, for the first eight seconds of
+     * airtime, and it sat at the bottom middle over the next gate's chevron
+     * and its distance: the eight seconds a new pilot most needs the cue
+     * and a clear middle of the picture. Thumb sticks already waited for
+     * the first set down, because the card would sit under a thumb. So now
+     * every pilot gets it on the ground after their first flight, which is
+     * when they have felt the air it describes and are not chasing a gate,
+     * and it goes when they lift off again.
+     */
+    const raise = !ready && airMs > 0;
+    /* A card seen in an earlier session is remembered here as done, so the
+     * local storage read happens once and not on every frame after it. Not
+     * while the invitation to tune flight feel is up: one card at a time, and
+     * no read for a card that cannot be raised yet. */
+    if (!this.airHintDone && air.hint.hidden && raise && !dialog && !inv.up && airHintSeen()) {
+      this.airHintDone = true;
+    }
+    if (!this.airHintDone && air.hint.hidden && raise && !dialog && !inv.up) {
       air.hint.hidden = false;
       /* The first raise starts its eight seconds. A raise after a pause
        * keeps the stamp, so the pause does not buy the card more air. */
@@ -16201,8 +22905,13 @@ export class Ui {
           tuneHint.hidden = true;
         }
       } else if (tuneHint.hidden && !ready && !dialog && room && air.hint.hidden && this.settings.feelTuning
-        && !this.tuneHintDone && !tuneHintSeen()) {
-        tuneHint.hidden = false;
+        && !this.tuneHintDone && !inv.up) {
+        /* The same once only read as the Weight card's above. */
+        if (tuneHintSeen()) {
+          this.tuneHintDone = true;
+        } else {
+          tuneHint.hidden = false;
+        }
       }
     }
     Ui.klass(air.box, ready && air.hint.hidden ? 'osd-air is-aloft' : 'osd-air');
@@ -16246,9 +22955,108 @@ export class Ui {
     if (air.tune) {
       air.tune.hint.hidden = true;
     }
+    if (this.flCard) {
+      this.flCard.card.hidden = true;
+    }
+    /* The invitation is put away like the cards. A pause brings it back with
+     * the flight, and one that had already counted as asked is not counted
+     * again; leaving for any other screen ends the landing it belonged to. */
+    const inv = this.invite;
+    if (air.invite && inv.up) {
+      air.invite.card.hidden = true;
+      inv.up = false;
+      inv.armed = screen === 'paused';
+    } else if (screen !== 'paused') {
+      inv.armed = false;
+    }
     if (air.box.__wfClass === 'osd-air is-aloft') {
       Ui.klass(air.box, 'osd-air');
     }
+  }
+
+  /*
+   * THE FLIGHT LINE'S CARD: "New: Flight line", what it is and where it is
+   * switched off, with Got it and Turn it off. It sits at the left of the
+   * picture, middle height, so it covers neither the next gate ahead nor
+   * the launch banner and the clock above, and only its buttons take a
+   * pointer, so it can never swallow a touch stick aimed past it.
+   */
+  buildFlightLineCard() {
+    const card = el('div', 'osd-air-hint osd-fl-hint');
+    card.hidden = true;
+    card.setAttribute('role', 'status');
+    card.append(el('p', 'osd-air-hint-title', 'New: Flight line'));
+    card.append(el(
+      'p',
+      'osd-air-hint-body',
+      'A ribbon on the track now shows which way to go through the next two'
+      + ' gates. Turn it off any time in Settings, Screen, Flight line.',
+    ));
+    const actions = el('div', 'osd-invite-actions');
+    const ok = btn('osd-air-hint-btn', 'Got it');
+    const off = btn('osd-air-hint-btn osd-invite-no', 'Turn it off');
+    actions.append(ok, off);
+    card.append(actions);
+    ok.addEventListener('click', () => this.dismissFlightLineCard());
+    off.addEventListener('click', () => {
+      this.dismissFlightLineCard();
+      this.settings.flightLine = false;
+      this.writeSettings();
+    });
+    this.flCard = { card, upAt: 0, done: false };
+    return card;
+  }
+
+  /*
+   * Raised and retired from the flight frame, beside setAirSlider. `show` is
+   * the line being on screen on a race track; `aloft` the quad off the pads.
+   * It goes up on the ground, never under a dialog or the Weight card or the
+   * invitation (one card at a time), and on a takeoff it is remembered as
+   * read only if it had been up long enough to read. One storage read, ever.
+   */
+  setFlightLineCard(show, aloft = false, quiet = false) {
+    const fl = this.flCard;
+    if (!fl || fl.done) {
+      return;
+    }
+    const card = fl.card;
+    const air = this.osdAir;
+    const busy = quiet
+      || Boolean(this.nameDialog && !this.nameDialog.hidden)
+      || Boolean(air && !air.hint.hidden)
+      || Boolean(air && air.tune && !air.tune.hint.hidden)
+      || Boolean(this.invite && this.invite.up);
+    if (!card.hidden) {
+      if (!show || busy) {
+        card.hidden = true;
+      } else if (aloft) {
+        if (performance.now() - fl.upAt >= FLIGHT_LINE_HINT_READ_MS) {
+          this.dismissFlightLineCard();
+        } else {
+          card.hidden = true;
+        }
+      }
+      return;
+    }
+    if (!show || aloft || busy) {
+      return;
+    }
+    if (flightLineHintSeen()) {
+      fl.done = true;
+      return;
+    }
+    card.hidden = false;
+    fl.upAt = performance.now();
+  }
+
+  dismissFlightLineCard() {
+    const fl = this.flCard;
+    if (!fl || fl.done) {
+      return;
+    }
+    fl.done = true;
+    fl.card.hidden = true;
+    markFlightLineHintSeen();
   }
 
   dismissAirHint() {
@@ -16298,6 +23106,15 @@ export class Ui {
     const stock = v === WEIGHT_STOCK;
     air.cap.textContent = `Weight ${v}%`;
     Ui.klass(air.cap, stock ? 'osd-air-cap is-stock' : 'osd-air-cap');
+    const cam = air.camera;
+    if (cam) {
+      const a = clampCameraAngle(this.settings.cameraAngle);
+      if (Number(cam.range.value) !== a) {
+        cam.range.value = String(a);
+      }
+      cam.cap.textContent = `Camera angle ${a}°`;
+      Ui.klass(cam.cap, a === CAMERA_ANGLE_DEFAULT ? 'osd-air-cap is-stock' : 'osd-air-cap');
+    }
     /*
      * And the two tuning sliders, when the mode is on. Hidden is the whole
      * of "off": the group takes no space and no pointer, and nothing below
@@ -16310,9 +23127,10 @@ export class Ui {
         tune.box.hidden = !on;
       }
       if (on) {
+        const d = tuneDefaultsFor(this.settings.airframe);
         const rows = [
-          [tune.grip, clampAirGrip(this.settings.airGrip), AIR_GRIP_STOCK, 'Air grip', this.tuneCaps.air],
-          [tune.power, clampMotorKv(this.settings.motorKv), MOTOR_KV_STOCK, 'Motor power', this.tuneCaps.kv],
+          [tune.grip, clampAirGrip(this.settings.airGrip), d.airGrip, 'Air grip', this.tuneCaps.air],
+          [tune.power, clampMotorKv(this.settings.motorKv), d.motorKv, 'Motor power', this.tuneCaps.kv],
         ];
         for (const [row, value, base, name, able] of rows) {
           /* A slider the module cannot answer is not drawn: see setTuneCaps. */
@@ -16328,8 +23146,8 @@ export class Ui {
         /* The way home is offered only when there is somewhere to go back
          * from: at stock the button is a line of height spent on nothing. */
         const stockAll = v === WEIGHT_STOCK
-          && clampAirGrip(this.settings.airGrip) === AIR_GRIP_STOCK
-          && clampMotorKv(this.settings.motorKv) === MOTOR_KV_STOCK;
+          && clampAirGrip(this.settings.airGrip) === d.airGrip
+          && clampMotorKv(this.settings.motorKv) === d.motorKv;
         if (tune.reset.hidden !== stockAll) {
           tune.reset.hidden = stockAll;
         }
@@ -16362,12 +23180,14 @@ export class Ui {
     const how = {
       calibrated: 'read through your calibration',
       standard: 'read as a standard gamepad',
-    }[view.map] || (view.guess === 'firefox'
-      ? 'read the way Firefox lays out a radio'
-      : 'read by the built in guess of a radio\'s channel order');
+    }[view.map] || ({
+      firefox: 'read the way Firefox lays out a radio',
+      android: 'read the way Chrome on Android lays out a radio',
+    }[view.guess] || 'read by the built in guess of a radio\'s channel order');
+    const odd = !view.pad && view.unflyable && view.unflyable[0];
     Ui.text(this.stickPad, view.pad
       ? `${view.pad}: ${view.axisCount} ${view.axisCount === 1 ? 'axis' : 'axes'}, ${how}.`
-      : 'No radio or gamepad.');
+      : (odd ? `${odd.name}: ${odd.axes} ${odd.axes === 1 ? 'axis' : 'axes'}, too few to fly.` : 'No radio or gamepad.'));
     this.stickAxisCells = paintAxisStrip(this.stickAxes, this.stickAxisCells, view.axes || [], true);
     Ui.text(this.stickSay, stickSay(view, this.stickPlatform, this.stickBrowser));
     const key = `${this.stickPlatform}|${this.stickBrowser}|${view.fourAxes ? view.axisCount : ''}`;
@@ -16411,10 +23231,19 @@ export class Ui {
       if (this.calModeBtn) {
         this.calModeBtn.hidden = true;
       }
+      if (this.calRestartBtn) {
+        this.calRestartBtn.hidden = true;
+      }
+      if (this.calAssign) {
+        this.calAssign.hidden = true;
+      }
       return;
     }
     const n = view.stepIndex + 1;
-    this.calKicker.textContent = `Step ${n} of ${view.stepCount}, ${view.title}`;
+    /* The guided check's count, while it is under way (calVerify). */
+    const vf = view.verify;
+    const checked = vf && !vf.allDone ? `, ${vf.order.filter((c) => vf.done[c]).length} of ${vf.order.length} checked` : '';
+    this.calKicker.textContent = `Step ${n} of ${view.stepCount}, ${view.title}${checked}`;
     this.calPrompt.textContent = view.prompt;
     this.calHint.textContent = view.hint;
     this.calCanSave = Boolean(view.canSave);
@@ -16441,9 +23270,28 @@ export class Ui {
         Ui.text(this.calRevBtn, `${on ? 'Un-reverse' : 'Reverse'} ${view.moving}`);
       }
     }
+    if (this.calAssign) {
+      this.calAssign.hidden = !this.calOnConfirm;
+      if (this.calOnConfirm) {
+        const ax = view.assigned || {};
+        for (const [ch, b] of Object.entries(this.calAssignBtns)) {
+          const name = ch[0].toUpperCase() + ch.slice(1);
+          const label = view.listening === ch
+            ? `${name}: move it`
+            : (Number.isInteger(ax[ch]) ? `${name}: axis ${ax[ch]}` : `${name}: none`);
+          Ui.text(b, label);
+          b.classList.toggle('on', view.listening === ch);
+          b.title = `Pick the stick for ${ch}: press, then push the stick you want.`;
+        }
+      }
+    }
     if (this.calModeBtn) {
-      this.calModeBtn.hidden = !this.calOnConfirm;
+      this.calModeBtn.hidden = false;
       Ui.text(this.calModeBtn, `Stick mode ${normaliseStickMode(this.settings.stickMode)}`);
+    }
+    this.calCanRestart = Boolean(view.canRestart);
+    if (this.calRestartBtn) {
+      this.calRestartBtn.hidden = !view.canRestart;
     }
     const ch = view.channels || { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
     placeSticks(this.calStickLeft, this.calStickRight, ch, this.settings.stickMode);
@@ -16492,10 +23340,10 @@ export class Ui {
     ];
     for (const [l, r] of caps) {
       if (l && l.cap) {
-        Ui.text(l.cap, stickCaption(m, 'left'));
+        Ui.text(l.cap, tr(stickCaption(m, 'left')));
       }
       if (r && r.cap) {
-        Ui.text(r.cap, stickCaption(m, 'right'));
+        Ui.text(r.cap, tr(stickCaption(m, 'right')));
       }
     }
     /* The how-to screen's prose names the sticks too, and it is built from
@@ -16578,7 +23426,13 @@ export class Ui {
     this.padKicker.textContent = view.pads.length > 1
       ? `${view.pads.length} joysticks plugged in`
       : (view.pads.length === 1 ? 'One joystick plugged in' : 'No joystick');
-    this.padPrompt.textContent = view.prompt;
+    /* A device the browser listed and this page cannot fly has no card, so
+     * it is named here instead, and with nothing else plugged in "No
+     * joystick found, plug one in" would be untrue: bug-ca2e5b4b. */
+    const unflyable = unflyableNote(view.unflyable);
+    this.padPrompt.textContent = unflyable && !view.pads.length
+      ? 'No joystick this page can fly.'
+      : view.prompt;
     /*
      * WHAT THE DRAWN STICKS ARE, said beside them. They are the page's
      * reading of the device, through the pilot's calibration or through
@@ -16592,7 +23446,9 @@ export class Ui {
       : (view.mapKnown
         ? ' The sticks drawn follow your saved calibration.'
         : ` The sticks drawn are how this page reads it now, which is a guess until you calibrate. If they do not follow your hands, choose it anyway and run Calibrate sticks in ${SCREEN_TITLES.pilot}.`);
-    this.padHint.textContent = `${view.hint}${read}`;
+    this.padHint.textContent = unflyable && !view.pads.length
+      ? unflyable
+      : `${view.hint}${read}${unflyable ? ` ${unflyable}` : ''}`;
     if (this.padYesBtn) {
       this.padYesBtn.disabled = !view.canAccept;
     }
@@ -16632,8 +23488,8 @@ export class Ui {
        * the calibrate screen, so a stick reads the same everywhere it is
        * drawn. See the sticks field in padPickView. */
       const mode = this.settings.stickMode;
-      Ui.text(node.left.cap, stickCaption(mode, 'left'));
-      Ui.text(node.right.cap, stickCaption(mode, 'right'));
+      Ui.text(node.left.cap, tr(stickCaption(mode, 'left')));
+      Ui.text(node.right.cap, tr(stickCaption(mode, 'right')));
       placeSticks(node.left, node.right, pad.sticks || {
         roll: 0, pitch: 0, yaw: 0, throttle: 0,
       }, mode);
@@ -16686,9 +23542,20 @@ export class Ui {
     this.perfProbe = typeof fn === 'function' ? fn : null;
   }
 
+  /* Why the timer handed the frames to the display this page, or null: the
+   * Frame pacing row's note says so. See src/render/timeryield.js. */
+  setTimerYield(info) {
+    this.timerYield = info || null;
+  }
+
   /* The craft's state for a report: see bugSnapshot, and main.js where it is read. */
   setCraftProbe(fn) {
     this.craftProbe = typeof fn === 'function' ? fn : null;
+  }
+
+  /* The lesson flying, for a report: see bugSnapshot, and main.js where it is read. */
+  setCareerProbe(fn) {
+    this.careerProbe = typeof fn === 'function' ? fn : null;
   }
 
   /* The flight the end of flight question is about, as a function, because it
@@ -16804,7 +23671,10 @@ export class Ui {
   /* A group heading is in the list so it renders in the right place, but it
    * is not somewhere the cursor can land. */
   isStop(it) {
-    return Boolean(it) && !it.section;
+    /* With the map picker up, a card is chosen in the picker, so the rows'
+     * cursor never lands on one. */
+    return Boolean(it) && !it.section
+      && !(this.picker && isCardScreen(this.screen) && (it.course || it.map || it.boardMap));
   }
 
   /*
@@ -16970,6 +23840,8 @@ export class Ui {
      * condition. The condition is whether the bar is there.
      */
     this.root.classList.toggle('bar-shown', !this.frameTop.hidden);
+    /* The library rooms, whose paper the command bar sits over (ART-16). */
+    this.root.classList.toggle('on-cards', isCardScreen(this.screen));
     this.placePatreon();
     if (onFlight) {
       this.root.style.setProperty('--bar-top', '0px');
@@ -17012,6 +23884,15 @@ export class Ui {
       this.frameLegend.append(i);
     }
 
+    /* The way back to the room: see roomDoorUp. */
+    const door = this.roomDoorUp();
+    if (this.frameRoom.hidden === door) {
+      this.frameRoom.hidden = !door;
+    }
+    if (door && this.frameRoomName.textContent !== this.roomInfo.name) {
+      this.frameRoomName.textContent = this.roomInfo.name;
+    }
+
     this.syncPrimaryButton();
     /* Rows are drawn after the bars on a change of screen, so look again
      * once they are. */
@@ -17031,12 +23912,82 @@ export class Ui {
    * track's Fly it under thirty cards), and gone while the row is on screen,
    * where it was the same word twice, one of them in the corner.
    */
+  /* See THE BANNER IS NEVER PRINTED ON THE CLOCK, where the OSD is built. */
+  watchBannerFit() {
+    const top = this.osdTopBlock;
+    const banner = this.banner;
+    if (!top || !banner || typeof ResizeObserver !== 'function') {
+      return;
+    }
+    let foot = '';
+    let tall = '';
+    /* One observer for both boxes. */
+    const watch = new ResizeObserver(() => {
+      const f = top.offsetHeight ? `${Math.round(top.offsetTop + top.offsetHeight)}px` : '0px';
+      const t = `${Math.round(banner.offsetHeight)}px`;
+      if (f !== foot) {
+        foot = f;
+        banner.style.setProperty('--osd-top-foot', f);
+      }
+      if (t !== tall) {
+        tall = t;
+        banner.style.setProperty('--banner-h', t);
+      }
+    });
+    watch.observe(top);
+    watch.observe(banner);
+  }
+
+  /*
+   * A LIST CUT BY ITS BOX SAYS SO. A menu that scrolls was cut through a
+   * row at its foot with nothing to say there was more ("Launch control"
+   * sliced through its letters in the Quad room, art.md ART-14). While
+   * there is more below, .has-more fades the last 28 px out (index.html),
+   * and at the foot the fade goes. Called when the list is drawn and when
+   * it scrolls, never from the frame loop, and it touches the class only
+   * when the answer changes.
+   */
+  markMenuMore(node) {
+    if (!node || !node.classList || !node.classList.contains('menu-scroll')) {
+      return;
+    }
+    /* And when its box changes size, which a window that grew or shrank,
+     * or a layout that went to one column, does without a scroll or a new
+     * list. Observed once per list. */
+    if (typeof ResizeObserver === 'function') {
+      if (!this.menuMoreWatch) {
+        this.menuMoreSeen = new WeakSet();
+        this.menuMoreWatch = new ResizeObserver((entries) => {
+          for (const e of entries) {
+            this.markMenuMore(e.target);
+          }
+        });
+      }
+      if (!this.menuMoreSeen.has(node)) {
+        this.menuMoreSeen.add(node);
+        this.menuMoreWatch.observe(node);
+      }
+    }
+    const more = node.scrollHeight - node.scrollTop - node.clientHeight > 2;
+    if (node.classList.contains('has-more') !== more) {
+      node.classList.toggle('has-more', more);
+    }
+  }
+
   syncPrimaryButton() {
     if (!this.framePrimary) {
       return;
     }
     const primary = this.screen === 'flight' ? null : this.primaryItem();
     let show = Boolean(primary);
+    /* The library's caption carries its own FLY THIS: while it is in sight
+     * the bar's Fly it was the same press twice (ART-16), on touch too. */
+    if (show && isCardScreen(this.screen) && this.pickerHost) {
+      const own = this.pickerHost.querySelector('.wp-hero:not([hidden]) .wp-act.is-primary');
+      if (own && this.rowInSight(own)) {
+        show = false;
+      }
+    }
     if (show && !touchWanted()) {
       const node = this.screens && this.screens[this.screen]
         ? this.screens[this.screen].querySelector('.row-primary')
@@ -17090,9 +24041,9 @@ export class Ui {
       from = this.roomFrom;
     }
     if (from && SCREEN_TITLES[from] && from !== 'title') {
-      return [SCREEN_TITLES[from], here];
+      return [tr(SCREEN_TITLES[from]), tr(here)];
     }
-    return CRUMBS[this.screen] || [here];
+    return (CRUMBS[this.screen] || [here]).map(tr);
   }
 
   /* What is loaded, in the top right, so no screen has to be left to find out
@@ -17178,7 +24129,11 @@ export class Ui {
      * rather than a key: a double click on a track flies it (flyCard). Not
      * in the radio's voice, which has no pointer to double click with, nor
      * the phone's, where a double tap is the browser's to interpret. */
-    if (this.screen === 'courses' && !pad) {
+    if (this.fightPick && isCardScreen(this.screen) && !pad) {
+      out.push({ keys: ['Double click'], text: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here' });
+    } else if (this.hostPick && isCardScreen(this.screen) && !pad) {
+      out.push({ keys: ['Double click'], text: this.hostPick.move ? 'Move here' : 'Host here' });
+    } else if (this.screen === 'courses' && !pad) {
       out.push({ keys: ['Double click'], text: 'Fly' });
     }
     /*
@@ -17190,9 +24145,14 @@ export class Ui {
      */
     if (this.screen !== 'title') {
       out.push({ keys: [pad ? 'B' : 'Esc'], text: 'Back', action: 'back' });
-    } else if (!this.onGate()) {
-      /* NOT ON THE GATE. The gate is the root and Escape does nothing
-       * there, so offering the key is a joke. onGate() is the one
+    } else if (this.onGate()) {
+      if (this.gatePageNow() !== this.gateRoot()) {
+        out.push({ keys: [pad ? 'B' : 'Esc'], text: 'Back', action: 'back' });
+      } else {
+        out.push({ keys: [pad ? 'B' : 'Esc'], text: 'Leave' });
+      }
+    } else {
+      /* NOT ON THE GATE. The gate has its own line above (Leave). onGate() is the one
        * definition of "is the gate up", and this asks it rather than
        * reading the two flags itself: `this.mode` alone was the proxy once
        * and it stopped being one the moment a link could answer the mode
@@ -17486,7 +24446,9 @@ export class Ui {
      * press in the room, Enter on a keyboard or roll right on a radio, was
      * stepping it from off to Free flight. A pilot who has not asked for the
      * scorer should not get it from the press they used to walk into a room.
-     * See DEFAULTS.freestyleScoring.
+     * See DEFAULTS.freestyleScoring. With Free flight the default since
+     * 2026-12-06 the same press would step it on to a scored run, a clock
+     * and a public board, which is the same mistake one position further.
      *
      * The list still opens, so the row stays reachable from a radio: roll
      * right opens it, pitch walks it, roll right again confirms. What is
@@ -17613,6 +24575,369 @@ export class Ui {
   }
 
   /*
+   * THE PICKER'S ANSWER, kept and seated: this map's last pick, the box if
+   * it was ticked, and the aircraft, through seatAirframe as every change
+   * of aircraft is. Saved, not applied: the caller seats the map next, or
+   * hands the settings to the shell itself (askQuadOnFly). The map is
+   * this flight's whatever was picked, so it is asked about once a visit.
+   */
+  seatPickedQuad(key, got) {
+    /* Answered, by whichever door: a link's armed question is settled too,
+     * or a card for the same map would be followed by the picker again at
+     * its Fly. */
+    this.quadAskOnFly = null;
+    rememberQuadPick(this.settings, key, got.craft);
+    if (got.always) {
+      rememberQuadAlways(this.settings, key, got.craft);
+    }
+    if (got.craft !== this.settings.airframe) {
+      seatAirframe(this.settings, got.craft);
+    }
+    this.settings.airframeAsked = true;
+    saveSettings(this.settings);
+  }
+
+  /*
+   * THE PICKER BEFORE A LINKED FLIGHT. A ?fly=1 link to a freestyle map
+   * flies the moment the map is on screen (flyIfLinked in main.js), and
+   * this puts the picker in front of that one Fly, over the map it has
+   * just loaded. Only for the map the link named, still seated, from the
+   * title, out of a room: anything else and the flight goes as it was.
+   * Back leaves the pilot on the title with the question still armed, so
+   * their own Fly asks it. A different quad is handed to the shell before
+   * the flight, the Quad screen's own swap at the title, and Tune this
+   * quad goes to that screen instead of the air.
+   */
+  askQuadOnFly(key) {
+    const here = quadKeyFor(this.settings.map, this.sharedMap && this.sharedMap.id);
+    if (this.screen !== 'title' || this.roomInfo || this.mode !== 'freestyle' || here !== key) {
+      return false;
+    }
+    const world = MAPS.find((x) => x.id === this.settings.map) || null;
+    const name = this.settings.map === 'built' && this.sharedMap
+      ? this.sharedMap.name
+      : (world && world.name) || 'This map';
+    /* A map flown on one quad only is not asked about, here as from its
+     * card (pickerAction): Midori Gakuen is whoops only (2026-11-08). */
+    const asked = world && world.craftOnly
+      ? Promise.resolve({ craft: world.craft, always: false, tune: false })
+      : this.askQuad(world, name, key);
+    asked.then((got) => {
+      if (!got) {
+        this.quadAskOnFly = key;
+        return;
+      }
+      const moved = got.craft !== this.settings.airframe;
+      this.seatPickedQuad(key, got);
+      this.renderMenu();
+      if (moved && this.onSettings) {
+        this.onSettings(this.settings);
+      }
+      this.act(got.tune ? 'quad' : 'fly');
+    });
+    return true;
+  }
+
+  /*
+   * THE ROOM'S DOOR ON THE MENUS. The owner, 2026-11-28, with a recording:
+   * "I hosted a room but unsure how to fly. If I try to back out to fly it
+   * asks if I want to leave the room. If I select a map it asks if I want
+   * to leave the current room". He was on the menus with his room still
+   * open, which Esc on the results page does, and nothing on any menu said
+   * so or led back: the room card is drawn over the flight only, and Host
+   * a room, where he looked, asks a pilot to leave the room they are in.
+   *
+   * So while a pilot is in a room and on the title's side of the shell,
+   * every page has the way back: a button on the bar that never scrolls
+   * (syncFrame), and the room's own panel in place of Multiplayer on the
+   * cover and of Host a room on its page, under the cursor (items,
+   * titleStop). All three are room-back, which src/net/together.js flies
+   * (backToRoom).
+   *
+   * Not on a page of a paused flight (Settings, Rates, the host's Change
+   * map): those are one Back from the pause menu, which is the room's own.
+   * runUnder says which side this is (show): returnTo is the pause chain's
+   * pointer and is not cleared by every way onto the title.
+   */
+  roomDoorUp() {
+    if (!this.roomInfo || this.runUnder || this.screen === 'flight' || this.screen === 'paused' || this.screen === 'results') {
+      return false;
+    }
+    return !(this.hostPick && this.hostPick.move);
+  }
+
+  /*
+   * THE WAY OUT OF A RESULTS PAGE. Alone it is Back to title. In a room
+   * that row was the trap the door above is for: it went to the title and
+   * kept the room, where the pause menu's own Quit to title leaves it. So
+   * in a room the results page has the pause menu's two rows, which say
+   * what each does to the room. Esc still goes to the menus with the room
+   * kept, because leaving a room is never one stray press, and the menus
+   * have the door now.
+   */
+  resultsExitRows() {
+    const r = this.roomInfo;
+    if (!r) {
+      return [{ label: 'Back to title', action: 'title' }];
+    }
+    return roomExitRows(r);
+  }
+
+  /*
+   * LEAVE ROOM HAS BEEN PRESSED AND THE ROOM IS GONE (together.js leave):
+   * the pilot lands on the step before the room, not on a pause menu over
+   * its map. The owner, 2026-11-28: "i left the room but i didn't get
+   * taken back to the step before... just a menu". Out of a game's room
+   * that is the Mini games page, on the game's panel, as its Back to Mini
+   * games is. Out of any other it is the Multiplayer page for the room's
+   * way, on Host a room: one press from another room, and Back is the
+   * page that asks what to fly. The run ends as Quit to title ends it, by
+   * the same act, so the shell hears it once and nothing of the room's
+   * flight is left under the menus. False when no run is up (the room left
+   * from a menu page), and the pilot stays where they are.
+   */
+  roomLeft(was) {
+    if (!this.roomsOn || !(this.screen === 'paused' || this.screen === 'results' || this.screen === 'flight')) {
+      return false;
+    }
+    const game = was && was.game ? String(was.game) : '';
+    if (game) {
+      this.gameLast = game === 'drift' ? (this.settings.map === 'moto' ? 'mg-moto' : 'mg-drift') : `mg-${game}`;
+      this.quitToGames = true;
+      this.act('title');
+      this.quitToGames = false;
+      return true;
+    }
+    this.act('title');
+    if (this.screen !== 'title' || !this.onGate()) {
+      return true;
+    }
+    const way = was && GATE_MP_WAYS.some((w) => w.way === was.way) ? was.way : 'freestyle';
+    this.roomWay = way;
+    this.gateSide = 'together';
+    this.gatePage = 'together';
+    this.gateTurn = 'back';
+    this.titleCardKey = '';
+    this.cursor = 0;
+    this.renderMenu();
+    this.setCursor(this.titleStop());
+    return true;
+  }
+
+  /*
+   * CHANGE MAP, FROM THE PAUSE AND FROM RESULTS. A pilot on the Discord
+   * (2026-11-13) paused and found no way to fly somewhere else without
+   * quitting to the title and answering everything again. The row opens the
+   * picker the seated way came from (the Maps shelf for freestyle, the
+   * Tracks shelf for a race), the same doors Fly solo opens, and every
+   * answer the pilot has given stays: quad, tune, rates, mode. Nothing here
+   * is loaded until the row is pressed. Escape and Back from the picker
+   * land on the screen it was opened from (returnTo).
+   *
+   * Not in a room (the host's map, and the room's own page changes it), not
+   * in a career lesson (a lesson is its own track), and not in a mini game
+   * played through its own pause (miniGamePauseItems), whose map is part of
+   * the game.
+   */
+  changeMapItem() {
+    if ((this.screen !== 'paused' && this.screen !== 'results') || this.careerLesson || this.roomInfo || this.dogfight) {
+      return null;
+    }
+    const race = this.mode === 'race' || (this.mode !== 'freestyle' && seatIsRace(this.settings));
+    return race
+      ? { label: 'Change track', action: 'courses', note: 'Pick another track. Your quad, tune and rates stay as they are.' }
+      : { label: 'Change map', action: 'freestyle', note: 'Pick another map. Your quad, tune and rates stay as they are.' };
+  }
+
+  /*
+   * WHOOP OR 5 INCH, FROM THE PAUSE. The owner, 2026-11-11: "all freestyle
+   * tracks and mini games should show the selector both on joining and as
+   * a option setting when i hit esc while flying". Joining is the quad
+   * picker (askQuad); this is the other half, a row on the pause of a
+   * freestyle map or a mini game flown alone. Pressing it swaps to the
+   * other quad the way a room's host swap does (swapQuad in main.js): the
+   * plant changes, and the run starts again from the map's spawn, because
+   * where the old quad was is not a state the new one can carry on from.
+   * The map remembers the pick, so its picker opens on it next time. Not
+   * in a race (a track is its class's), in a room (the host's card), in a
+   * career lesson, or on a map flown on one quad only (Midori Gakuen).
+   */
+  quadSwapItem() {
+    if (this.screen !== 'paused' || this.careerLesson) {
+      return null;
+    }
+    const room = this.roomInfo;
+    const world = MAPS.find((x) => x.id === this.settings.map) || null;
+    const freeMap = Boolean(world && world.mode === 'freestyle');
+    if (room ? !room.freestyle : (!freeMap || !this.onSwapQuad)) {
+      return null;
+    }
+    /* THE TWO QUADS AS PICTURES, the owner, 2026-11-11, on the row that
+     * said only Whoop: "the quad picker is still just text". The Quad
+     * screen's picture cards (makeCraftCards), the one being flown
+     * hovering. A press on the other one swaps to it. In a room the host's
+     * press is the room's swap, with its confirm (together.js
+     * sheetSwapQuad), and anybody else's is a readout; Midori Gakuen is
+     * whoops only, alone or in a room (the owner's pick of 2026-11-11). */
+    const air = this.settings.airframe;
+    const whoop = air === 'whoop65';
+    const only = (world && world.craftOnly) || (room && room.infected);
+    const swap = only ? '' : (room ? (room.host ? 'room-quad' : '') : 'quad-swap');
+    const other = whoop ? '5 inch' : 'whoop';
+    const note = only
+      ? `${room && room.infected ? 'Infected' : world.name} is flown on whoops only.`
+      : room
+        ? (room.host ? `Everybody in the room flies the same quad. Pick the ${other} to swap everybody with you.` : 'Everybody in the room flies the same quad, and the host picks it.')
+        : `Pick the ${other} to swap to it. You start again from the spawn.`;
+    const go = () => {
+      if (swap) {
+        this.act(swap);
+      }
+    };
+    return {
+      label: 'Quad',
+      value: whoop ? 'Whoop' : '5 inch',
+      cards: true,
+      hover: true,
+      info: !swap,
+      current: air,
+      options: [{ value: 'whoop65', label: 'Whoop' }, { value: '5inch', label: '5 inch' }],
+      pick: (v) => {
+        if (v !== air) {
+          go();
+        }
+      },
+      adjust: () => go(),
+      action: swap || 'noop',
+      note,
+    };
+  }
+
+  /*
+   * THE QUAD A MAP'S CARD FLIES, for the picker's caption (picker.js
+   * opts.quadOf): a freestyle map or a mini game's map, from the registry
+   * or the board. The one the quad picker would open on (askQuad): the
+   * pilot's Always for this map, else their last pick here, else the map's
+   * own. Hosting flies the quad seated as it stands, and a map flown on one
+   * quad only (Midori Gakuen) shows it with no Change. Not a track (a
+   * track is its class's), and not inside a room, where the host's card
+   * swaps the room's quad.
+   */
+  pickerQuadKey(entry) {
+    const action = (entry && entry.item && entry.item.action) || '';
+    if (action.startsWith('boardmap:')) {
+      return quadKeyFor('built', action.slice('boardmap:'.length));
+    }
+    if (action.startsWith('map:')) {
+      const world = entry.item.map || null;
+      return world && world.mode === 'freestyle' ? world.id : '';
+    }
+    return '';
+  }
+
+  pickerQuadOf(entry) {
+    const key = this.pickerQuadKey(entry);
+    if (!key || this.roomInfo) {
+      return null;
+    }
+    const world = (entry.item && entry.item.map) || null;
+    const only = world && world.craftOnly ? world.craft : '';
+    const craft = only
+      || (this.hostPick ? this.settings.airframe : '')
+      || quadAlways(this.settings)[key]
+      || quadPicks(this.settings)[key]
+      || (world && world.craft)
+      || '5inch';
+    const whoop = craft === 'whoop65';
+    return {
+      svg: quadBadgeSvg(whoop),
+      kicker: only ? 'Whoops only' : 'Your quad',
+      label: whoop ? 'Whoop' : '5 inch',
+      change: only ? '' : (whoop ? 'Change to 5 inch' : 'Change to whoop'),
+    };
+  }
+
+  /* Change on the caption's quad: the other quad for this map, kept as
+   * the quad picker keeps an answer, and as the Always when there is one,
+   * so the next Fly here flies it. Hosting seats it, since a room flies
+   * the host's quad as it stands. */
+  pickerQuadChange(entry) {
+    const key = this.pickerQuadKey(entry);
+    const q = this.pickerQuadOf(entry);
+    if (!key || !q || !q.change) {
+      return;
+    }
+    const next = q.label === 'Whoop' ? '5inch' : 'whoop65';
+    if (this.hostPick) {
+      if (next !== this.settings.airframe) {
+        seatAirframe(this.settings, next);
+        this.settings.airframeAsked = true;
+        this.writeSettings();
+      }
+    } else {
+      rememberQuadPick(this.settings, key, next);
+      if (quadAlways(this.settings)[key]) {
+        rememberQuadAlways(this.settings, key, next);
+      }
+      saveSettings(this.settings);
+    }
+    if (this.onUiSound) {
+      this.onUiSound('select');
+    }
+    if (this.picker && this.picker.refreshHero) {
+      this.picker.refreshHero();
+      if (this.picker.setZone && this.picker.zone() === 'acts') {
+        this.picker.setZone('acts');
+      }
+    }
+  }
+
+  /* The room's quad, when the host swaps quads (swapQuad in main.js). */
+  seatRoomQuad(id) {
+    if (this.settings.airframe === id) {
+      return;
+    }
+    seatAirframe(this.settings, id);
+    this.settings.airframeAsked = true;
+    saveSettings(this.settings);
+  }
+
+  /*
+   * THE ROOM'S OWN WORLD, SEATED AND FLOWN FROM WHEREVER THE MENUS ARE: the
+   * door back into a room (roomDoorUp) for a pilot who flew somewhere else
+   * with the room held, so another world is the one loaded. It is what a
+   * double click on that world's card does in a room (pickerAction): seat
+   * it on the room's quad, then fly it once it is built (onFlySeated), in
+   * this page, so the room is never left.
+   *
+   * Only a world the sim ships. A map or a track from the board is opened
+   * by its own page's list, which may not be up, and a world that has
+   * already failed to load here needs a reload (seatWorld): both go by the
+   * room's link instead (together.js backToRoom). False when it did not.
+   */
+  flyRoomWorld(id, craft) {
+    const world = id !== 'built' && id !== 'custom' ? MAPS.find((x) => x.id === id && x.mode === 'freestyle') : null;
+    if (!world || !this.onFlySeated || (this.loadFailure && this.loadFailure.map === id)) {
+      return false;
+    }
+    /* A solo game's pick or fight is not the room's. */
+    this.endFightPick();
+    this.dogfight = null;
+    if (craft && craft !== this.settings.airframe && freestyleOffered(craft, id)) {
+      seatAirframe(this.settings, craft);
+      this.settings.airframeAsked = true;
+    }
+    /* The gate is answered: flyIfLinked (main.js) flies off the title and
+     * never off the gate. */
+    this.mode = 'freestyle';
+    this.craftGate = false;
+    this.useSharedMap(null);
+    this.seatMap(id);
+    this.onFlySeated();
+    return true;
+  }
+
+  /*
    * Seat a map: the one place a chosen world or track becomes the thing the
    * next flight is in.
    *
@@ -17621,6 +24946,22 @@ export class Ui {
    * from. The gate and both pickers go through here so none of them can
    * leave the seat and the row that names it disagreeing.
    */
+  /*
+   * THE WHOOP, SEATED WHERE THE PILOT IS: the yes on Bardwell's swap card
+   * (src/ui/yardhud.js), the owner's ask of 2026-10-24. The aircraft is
+   * seated as every other change of aircraft seats it (seatAirframe), the
+   * map is left alone, and the shell, which asked, swaps the plant and puts
+   * the craft on the track's start.
+   */
+  seatWhoopForYard() {
+    if (this.settings.airframe === 'whoop65') {
+      return;
+    }
+    seatAirframe(this.settings, 'whoop65');
+    this.settings.airframeAsked = true;
+    saveSettings(this.settings);
+  }
+
   seatMap(id) {
     const m = MAPS.find((x) => x.id === id);
     if (m && m.mode === 'freestyle') {
@@ -17628,6 +24969,15 @@ export class Ui {
        * first in the registry, and so the gate can tell a pilot who has
        * chosen a world from one who never has. */
       this.settings.freestyleMap = id;
+      /* The aircraft is the pilot's, picked on the quad picker before this
+       * (askQuad) or already seated. It used to be the world's: the whoop's
+       * houses seated the whoop, and a whoop leaving one was a five inch. */
+      const want = freestyleOffered(this.settings.airframe, id) ? null : '5inch';
+      if (want && want !== this.settings.airframe) {
+        seatAirframe(this.settings, want);
+        this.settings.airframeAsked = true;
+        this.settings.freestyleMap = id;
+      }
     }
     this.settings.map = id;
     saveSettings(this.settings);
@@ -17646,7 +24996,57 @@ export class Ui {
    * its first signal, so without the write the guided flight would be
    * offered again on the next load to somebody who has already taken it.
    */
+  /* Career. The lesson under way, or null, for the pause
+   * menu's rows. */
+  setCareerLesson(lesson) {
+    this.careerLesson = lesson || null;
+    if (this.screen === 'paused') {
+      this.renderMenu();
+    }
+  }
+
+  /* The room the pilot is in, for the pause menu's rows: { code, name, n,
+   * host, race }, or null out of one. */
+  setRoomInfo(info) {
+    /* A room that has just opened ends picking a map for one. */
+    if (info && (!this.roomInfo || this.roomInfo.code !== info.code)) {
+      this.endHostPick();
+    }
+    const was = this.roomInfo;
+    this.roomInfo = info || null;
+    /* The results page's way out is the room's while there is one
+     * (resultsExitRows). */
+    if (this.screen === 'paused' || this.screen === 'results') {
+      this.renderMenu();
+      return;
+    }
+    /* The menus' door comes and goes with the room, and says its name
+     * (roomDoorUp). Drawn again only when one of those changed: a pilot
+     * arriving in the room is not a reason to rebuild a menu. */
+    const now = this.roomInfo;
+    const same = Boolean(was) === Boolean(now) && (!now || (was.code === now.code && was.name === now.name && was.map === now.map));
+    if (!same && this.screen !== 'flight') {
+      this.renderMenu();
+    }
+  }
+
   flown() {
+    /* What the cover's Fly again flies: see lastFlyMode. Read before the
+     * flags below are cleared, because a mini game is one of them. */
+    const game = Boolean(this.mapGamePick || this.dogfight || this.fightPick || this.roomInfo || this.quitToGames);
+    const lastMode = !game && (this.mode === 'race' || this.mode === 'freestyle') ? this.mode : '';
+    if (lastMode && this.settings.lastFlyMode !== lastMode) {
+      this.settings.lastFlyMode = lastMode;
+      saveSettings(this.settings);
+    }
+    /* A race launched on the offline stand in makes it the pilot's seat
+     * (R2D-6): see keepStandIn. Only on the seated track itself, so a lesson
+     * or a mini game does not claim it on the pilot's behalf. */
+    if (lastMode === 'race' && this.settings.map === 'custom') {
+      keepStandIn();
+    }
+    /* In the air, so Back from a later picker is the picker's own again. */
+    this.mapGamePick = false;
     /* Before the early return: this is the one place every door to the air
      * passes through once per launch, and a pilot who has flown before is
      * exactly who meets a kind of place for the first time here. */
@@ -17706,10 +25106,70 @@ export class Ui {
   }
 
   back() {
+    /* A support prompt on the title is closed by Back before the title's own
+     * Back (the gate) is taken, so one press does one thing. */
+    if (this.screen === 'title' && this.closeSupportPrompt && this.closeSupportPrompt()) {
+      return;
+    }
+    /* And so is the Browser or Steam page, on whichever screen opened it. */
+    if (this.steamPage && this.steamPage.closeSteamPage()) {
+      return;
+    }
     if (this.dropEl) {
       this.closeDrop();
       if (this.onUiSound) {
         this.onUiSound('back');
+      }
+      return;
+    }
+    /* Back out of picking a map for a room: to the multiplayer page when
+     * that is where Host a room was pressed, otherwise to the picker as it
+     * is for flying, which is where the pilot was. */
+    if (this.fightPick && isCardScreen(this.screen)) {
+      const fromGate = this.fightPick.from === 'gate';
+      this.endFightPick();
+      if (this.onUiSound) {
+        this.onUiSound('back');
+      }
+      if (fromGate) {
+        this.mode = null;
+        this.craftGate = true;
+        this.gatePage = this.backToGames() || (this.roomsOn ? 'cover' : 'solo');
+        this.gateTurn = 'back';
+        this.show('title');
+        this.setCursor(this.titleStop());
+        this.renderMenu();
+      }
+      return;
+    }
+    /* Goat herding or Drift Matsuri, opened from the Mini games page: the
+     * map cards they were played from are the picker's, so Back from there
+     * is the page, as it is from a dogfight's arena. */
+    if (this.leaveMapGamePick()) {
+      return;
+    }
+    if (this.hostPick && this.hostPick.move && isCardScreen(this.screen)) {
+      this.endMovePick();
+      if (this.onUiSound) {
+        this.onUiSound('back');
+      }
+      return;
+    }
+    if (this.hostPick && isCardScreen(this.screen)) {
+      const fromGate = this.hostPick.from === 'gate';
+      const page = this.hostPick.page || 'together';
+      this.endHostPick();
+      if (this.onUiSound) {
+        this.onUiSound('back');
+      }
+      if (fromGate && this.roomsOn) {
+        this.mode = null;
+        this.craftGate = true;
+        this.gatePage = this.backToGames() || page;
+        this.gateTurn = 'back';
+        this.show('title');
+        this.setCursor(this.titleStop());
+        this.renderMenu();
       }
       return;
     }
@@ -17727,6 +25187,16 @@ export class Ui {
        * gate is open: see the comment there.
        */
       if (this.onGate()) {
+        /* An inside page of the gate turns back to the cover first. */
+        if (this.gatePageNow() !== this.gateRoot()) {
+          /* Mini games goes back to the door it was opened from (the
+           * cover, Fly solo or a multiplayer game's Host a room), and the
+           * rooms page to the question before it, what to fly together. */
+          const now = this.gatePageNow();
+          this.turnGate(now === 'games' ? (this.gamesFrom || 'solo') : now === 'together' ? 'mpway' : this.gateRoot());
+          return;
+        }
+        this.confirmLeave();
         return;
       }
       this.craftGate = true;
@@ -17756,7 +25226,7 @@ export class Ui {
       }
       return;
     }
-    if (this.screen === 'courses' && this.cardSubject) {
+    if (this.screen === 'courses' && this.cardSubject && !this.picker) {
       /* Escape backs out of the chosen course first, not off the screen. */
       this.act('card-back');
       return;
@@ -17823,6 +25293,24 @@ export class Ui {
       this.show(from);
       return;
     }
+    if (this.screen === 'club') {
+      this.clubCode = null;
+      this.clubNote = '';
+      this.showClubs();
+      return;
+    }
+    if (this.screen === 'clubs' && this.clubsFrom) {
+      const from = this.clubsFrom;
+      this.clubsFrom = null;
+      this.show(from);
+      return;
+    }
+    if (this.screen === 'mytimes' && this.myTimesFrom) {
+      const from = this.myTimesFrom;
+      this.myTimesFrom = null;
+      this.show(from);
+      return;
+    }
     if (this.screen === 'pids' && this.pidsFrom) {
       /* Same contract as Rates above. */
       const from = this.pidsFrom;
@@ -17836,13 +25324,21 @@ export class Ui {
       clearLocationHash();
     }
     /*
-     * The room this one was opened from, if it was opened from one. A
-     * paused run still wins: returnTo is the pause chain and losing it
-     * strands a flight. Cleared as it is used, so a second Back from the
+     * The room this one was opened from, if it was opened from one. In a
+     * paused run only Settings and Quad, the rooms the pause opens, count:
+     * a room left over from before the flight (Maps, say) is not on the
+     * way back to the run. The pause chain itself is kept by returnTo,
+     * which showing the room does not touch. Cleared as it is used, so a
+     * second Back from the
      * room we just returned to goes on to the title rather than bouncing
      * between the two.
      */
-    if (this.returnTo !== 'paused' && this.roomFrom) {
+    /* Inside a paused run as well: Settings opened from the pause, then
+     * Advanced or Stick help, is Settings again on Back, as it is from the
+     * title and as Rates already was (ratesFrom). Showing Settings keeps
+     * returnTo, so the run is still one more Back away. The menu sweep of
+     * 2026-11-11 found these two skipping Settings back to the pause. */
+    if (this.roomFrom && (this.returnTo !== 'paused' || this.roomFrom === 'pilot' || this.roomFrom === 'quad')) {
       const from = this.roomFrom;
       this.roomFrom = null;
       this.show(from);
@@ -17851,7 +25347,122 @@ export class Ui {
     this.act(this.returnTo === 'paused' ? 'paused' : 'title');
   }
 
+  /*
+   * THE GATE IS THE ROOT, AND ONE MORE ESCAPE LEAVES THE SIM.
+   *
+   * Every other screen goes up one layer, so the last layer is the front
+   * page. It asks first: Escape is a key a pilot taps without looking, and
+   * the page they would lose is the one with their seat on it. No is the
+   * default answer (Escape, N, the button), Enter and Y leave.
+   */
+  confirmLeave() {
+    if (this.leaving || (this.nameDialog && !this.nameDialog.hidden)) {
+      return;
+    }
+    this.leaving = true;
+    this.askConfirm({
+      title: 'Leave the simulator?',
+      detail: 'This takes you back to the WebFPV front page.',
+      yes: 'Leave',
+      no: 'Stay',
+    }).then((yes) => {
+      this.leaving = false;
+      if (yes) {
+        window.location.href = `${landingOrigin()}/`;
+      }
+    });
+  }
+
+  /*
+   * BROWSER OR STEAM?, the page every Steam button in the menus opens
+   * (src/share/steampage.js). Asked for on the press and not before, so it
+   * costs a pilot who never presses it nothing. `from` is the button, which
+   * the store's button on the page carries to the board's count. If the
+   * module cannot be had (a deploy mid visit), the press goes to the store
+   * as it always did.
+   */
+  openSteamPage(from) {
+    if (!wishlistAllowed()) {
+      return;
+    }
+    import('../share/steampage.js').then((m) => {
+      this.steamPage = m;
+      m.openSteamPage(from);
+    }).catch(() => {
+      openWishlist(from);
+    });
+  }
+
   act(action) {
+    /* While the Browser or Steam page is up, a pad's press belongs to it
+     * and not to the row behind it. */
+    if (this.steamPage && this.steamPage.steamPageOpen()) {
+      return;
+    }
+    /* A dogfight's pause rows. */
+    if (typeof action === 'string' && action.startsWith('fight-')) {
+      this.fightAction(action);
+      return;
+    }
+    /* The goat map's own row on the pause menu (goatItems): the herd back
+     * out, then straight back to flying. */
+    if (action === 'goats-out') {
+      if (this.onGoatsOut) {
+        this.onGoatsOut();
+      }
+      this.act('resume');
+      return;
+    }
+    /* Career. Its card on the gate and its rows in a lesson's
+     * pause belong to the career, which main.js routes (onCareer). */
+    if (typeof action === 'string' && action.startsWith('career') && this.onCareer) {
+      this.onCareer(action);
+      return;
+    }
+    /* A room's pause rows belong to the room (src/net/together.js). Quit to
+     * title from a room leaves the room and then quits as Quit does. */
+    if (typeof action === 'string' && action.startsWith('room-')) {
+      if (action === 'room-back') {
+        /* The menus' door back into the room (roomDoorUp). Picking a map
+         * to host another room ends, and Fly's own check of the seat
+         * against the mode asked on the title is answered for it: the room
+         * says what is flown, and a mode that no longer matches the seat
+         * (the Maps room opened and nothing picked, in a race room) would
+         * send Fly to seat another world. */
+        if (this.hostPick && !this.hostPick.move) {
+          this.endHostPick();
+        }
+        if (!this.seatMatchesMode()) {
+          this.mode = seatIsRace(this.settings) ? 'race' : 'freestyle';
+        }
+        if (this.onRoom) {
+          this.onRoom(action);
+        }
+        return;
+      }
+      if (action === 'room-title') {
+        /* A game room's Quit to title is back on the Mini games page, as
+         * the game's solo Quit is: read before the room is left. */
+        const r = this.roomInfo;
+        const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
+        if (game) {
+          /* On the panel of the game just left. */
+          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? (this.settings.map === 'moto' ? 'mg-moto' : 'mg-drift')
+            : r.ribbon ? 'mg-ribbon' : 'mg-dogfight';
+        }
+        if (this.onRoom) {
+          this.onRoom('room-quit');
+        }
+        this.quitToGames = game;
+        this.act('title');
+        this.quitToGames = false;
+        return;
+      }
+      if (this.onRoom) {
+        this.onRoom(action);
+      }
+      return;
+    }
     /* The track builder is a separate page, so this is a navigation rather
      * than a screen. It has to be here and not in main.js's action handler
      * because leaving the page tears the simulator down, which is the whole
@@ -17902,6 +25513,152 @@ export class Ui {
      * goes back to that same tab rather than collecting a row of them.
      * share.board is the board origin when a published course is loaded,
      * otherwise the default board. */
+    /* The gate's cover, and the multiplayer page's four doors, which are
+     * together.js's (main.js routes them). */
+    /* The mini games page (gatepages.js GATE_GAMES): the switch, and the
+     * way back to it from a game's picker is remembered here. */
+    if (action === 'quad-swap') {
+      if ((this.quadSwapItem() || {}).action === 'quad-swap') {
+        const want = this.settings.airframe === 'whoop65' ? '5inch' : 'whoop65';
+        if (this.onSwapQuad(want)) {
+          rememberQuadPick(this.settings, quadKeyFor(this.settings.map, this.sharedMap && this.sharedMap.id), want);
+          saveSettings(this.settings);
+        }
+        this.renderMenu();
+      }
+      return;
+    }
+    /*
+     * MAPS AND TRACKS MADE BY PILOTS (gatepages.js GATE_PILOTS). Alone it
+     * is the Freestyle panel's own way in, with the picker set to the
+     * pilots' half; Back is the solo page, as it is from Freestyle. With
+     * friends it is hosting a room on the maps shelf the same way, and
+     * Back is Multiplayer's first page, where it was pressed. The other
+     * shelves are one tab away in both.
+     */
+    if (action === 'gate-pilots') {
+      this.pilotsView = true;
+      this.act('way-freestyle-5inch');
+      return;
+    }
+    if (action === 'gate-pilots-room') {
+      /* Back lands on this panel again (titleStop). */
+      this.mpWayCard = GATE_MP_PILOTS.id;
+      /* In a room already: hosting another is out of this one first, so
+       * this is the rooms page, whose Host a room is the way back into
+       * the room held (roomDoorUp), as every other way on this page is. */
+      if (this.roomDoorUp()) {
+        this.roomWay = 'freestyle';
+        this.titleCardKey = '';
+        this.turnGate('together');
+        return;
+      }
+      if (this.roomsOn && this.onFlyTogether) {
+        this.pilotsView = true;
+        this.roomWay = 'freestyle';
+        this.pickRoomWorld('freestyle', { page: 'mpway' });
+        if (this.picker) {
+          this.picker.setPilots(true);
+        }
+      }
+      return;
+    }
+    if (action === 'gate-games') {
+      /* The door is on the cover and on Fly solo, and Back goes to the
+       * one it was opened from. */
+      this.gamesFrom = this.gatePageNow() === 'cover' ? 'cover' : 'solo';
+      if (this.gamesFrom === 'cover') {
+        this.gateSide = 'games';
+      }
+      this.turnGate('games');
+      return;
+    }
+    if (action.startsWith('mg-play:')) {
+      this.gameDoor(action.slice('mg-play:'.length));
+      return;
+    }
+    if (this.onGate()) {
+      this.gameReturn = this.gatePageNow() === 'games';
+      if (this.gameReturn) {
+        const at = this.items()[this.cursor];
+        this.gameLast = at && at.card ? at.card : '';
+      }
+    }
+    if (action === 'gate-dogfight-room') {
+      this.pickDogfightRoom();
+      return;
+    }
+    if (action === 'gate-goats' || action === 'gate-goats-room' || action === 'gate-drift' || action === 'gate-drift-room'
+      || action === 'gate-ball' || action === 'gate-ball-room') {
+      this.playMapGame(action.includes('goats') ? 'goats' : (action.includes('ball') ? 'ball' : 'drift'), action.endsWith('-room'));
+      return;
+    }
+    if (action === 'gate-moto' || action === 'gate-moto-room') {
+      this.playMapGame('moto', action.endsWith('-room'));
+      return;
+    }
+    if (action === 'gate-infected' || action === 'gate-infected-room') {
+      this.playMapGame('school', action.endsWith('-room'));
+      return;
+    }
+    if (action === 'gate-dogfight') {
+      this.pickDogfight();
+      return;
+    }
+    if (action === 'gate-ribbon') {
+      this.pickRibbons();
+      return;
+    }
+    if (action === 'gate-ribbon-room') {
+      this.pickRibbons({ room: true });
+      return;
+    }
+    if (action === 'gate-solo' || action === 'gate-together') {
+      /* Multiplayer asks what to fly together first (GATE_MP_WAYS). */
+      this.turnGate(action === 'gate-solo' ? 'solo' : 'mpway');
+      return;
+    }
+    if (action.startsWith('mpway:')) {
+      const way = action.slice('mpway:'.length);
+      if (GATE_MP_WAYS.some((w) => w.way === way)) {
+        this.roomWay = way;
+        this.mpWayCard = '';
+        this.titleCardKey = '';
+        this.turnGate('together');
+      }
+      return;
+    }
+    if (action.startsWith('mp-')) {
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      const kind = action.slice(3);
+      /* Hosting a mini game is the Mini games page, each game's door then
+       * asking bots or friends; Back from it is this page. */
+      if (kind === 'host' && this.roomWay === 'games') {
+        this.gamesFrom = 'together';
+        this.turnGate('games');
+        return;
+      }
+      if (this.onRoomsGate) {
+        /* Mini game rooms are freestyle rooms on the board. */
+        const way = this.roomWay === 'games' ? 'freestyle' : (this.roomWay || 'freestyle');
+        this.onRoomsGate(kind, way);
+      }
+      return;
+    }
+    if (action === 'rooms') {
+      if (this.onRooms) {
+        this.onRooms(this.mode === 'freestyle' ? 'freestyle' : (this.settings.airframe === WHOOP_ID ? 'whoop' : '5inch'));
+      }
+      return;
+    }
+    if (action === 'autopost') {
+      this.settings.autoPost = !this.settings.autoPost;
+      saveSettings(this.settings);
+      this.renderMenu();
+      return;
+    }
     if (action === 'leaderboard') {
       openNamedWindow(boardPageUrl(this.share && this.share.board, this.settings.airframe), BOARD_WINDOW);
       return;
@@ -17964,6 +25721,10 @@ export class Ui {
      * The rows a chosen course card offers. `cardSubject` says which course
      * they belong to, so none of them has to guess at the seat.
      */
+    if (action === 'card-back' && this.picker) {
+      this.back();
+      return;
+    }
     if (action === 'card-back') {
       const key = this.cardSubject;
       const before = this.courseCardTop(key);
@@ -18049,6 +25810,38 @@ export class Ui {
       });
       return;
     }
+    if (action === 'mytimes') {
+      this.showMyTimes();
+      return;
+    }
+    if (typeof action === 'string' && (action === 'clubs' || action.startsWith('club-')) && this.clubAct(action)) {
+      return;
+    }
+    if (typeof action === 'string' && action.startsWith('mytimes:')) {
+      const r = (this.myTimesRows || [])[Number(action.slice(8))];
+      if (!r) {
+        return;
+      }
+      const shareId = r.key.startsWith('share:') ? r.key.slice(6) : null;
+      this.showStandings({
+        id: shareId,
+        timesKey: r.key,
+        docId: r.docId || null,
+        name: r.name || 'A track',
+        gates: 0,
+        trackClass: r.cls === 'micro' ? 'micro' : 'full',
+      });
+      this.roomFrom = 'mytimes';
+      return;
+    }
+    if (action === 'standings-scope') {
+      const scopes = this.standingsScopes();
+      const at = scopes.indexOf(this.standingsScope);
+      this.standingsScope = scopes[(at + 1) % scopes.length] || 'board';
+      this.paintStandings();
+      this.renderMenu();
+      return;
+    }
     if (action === 'standings-fly') {
       /* Seat it, then the starting blocks: a press that names a track flies
        * it, the way its card's Fly it does (MENUS-PLAN.md 2.7). The grid
@@ -18071,9 +25864,21 @@ export class Ui {
      * track's times are read at seat time, so there is one code path for a
      * ghost picked here and a ghost picked from a shared link.
      */
-    if (action === 'standings-ghost') {
+    if (action === 'standings-ghost' || (typeof action === 'string' && action.startsWith('standings-ghost:'))) {
+      /* An id names the lap to chase (the results' rival row, R2M-9); none
+       * is the standings' Chase the record, the first with a ghost. */
+      const id = action.length > 'standings-ghost:'.length ? action.slice('standings-ghost:'.length) : '';
+      if (id && this.screen === 'results') {
+        /* The course flown is still seated: arm that lap and fly again. */
+        const rival = (this.boardGhostTimes || []).find((x) => x && x.id === id && x.hasGhost);
+        if (rival && this.onChaseRival) {
+          this.onChaseRival(rival);
+          this.act('restart');
+        }
+        return;
+      }
       const times = this.standingsTimes || [];
-      const top = times.find((x) => x.hasGhost && x.id);
+      const top = times.find((x) => x.hasGhost && x.id && (!id || x.id === id));
       const t = this.standingsFor;
       if (!top || !t || !t.id) {
         return;
@@ -18090,6 +25895,13 @@ export class Ui {
     }
     /* The standings screen offers the same row and has no card behind it:
      * the track it is showing is the subject. */
+    if (action === 'standings-copy') {
+      const f = this.standingsFor;
+      if (f && f.id) {
+        this.copyMenuLink(boardPageUrl(f.board || boardOrigin(), null, { track: f.id }));
+      }
+      return;
+    }
     if (action === 'card-board' && this.screen === 'standings') {
       if (this.standingsFor) {
         openNamedWindow(
@@ -18156,6 +25968,15 @@ export class Ui {
       openTip();
       return;
     }
+    /* PayPal donation, any amount. Nothing of PayPal's loads before this. */
+    if (action === 'paypal') {
+      openPaypal('menu');
+      return;
+    }
+    if (action === 'steampage') {
+      this.openSteamPage('about');
+      return;
+    }
     if (action === 'instagram') {
       openInstagram();
       return;
@@ -18193,6 +26014,10 @@ export class Ui {
      * one per class, so asking them first would ask about the machine the
      * pilot has just stopped flying.
      */
+    if (action === 'week-fly') {
+      this.flyWeek();
+      return;
+    }
     const way = WAYS.find((w) => w.action === action);
     if (way) {
       /*
@@ -18228,52 +26053,15 @@ export class Ui {
       }
       this.returnTo = 'title';
       this.roomFrom = null;
-      if (way.mode === 'race') {
-        if (!hasLoadedTrack()) {
-          this.show('courses');
-          return;
-        }
-        if (this.settings.map !== 'custom') {
-          this.seatMap('custom');
-          return;
-        }
-      } else if (!seatedFreestyleMap(this.settings)) {
-        /*
-         * NO PICKER WHEN THERE IS NOTHING TO PICK.
-         *
-         * This used to open the Freestyle room so a first visit could choose
-         * among four worlds with the cards in front of it. Three of those
-         * worlds were removed on 2026-08-30 and the picker stayed, so
-         * answering "Freestyle" put a screen in front of a pilot whose only
-         * content was one card saying the name of the only place they could
-         * possibly be going. That is a question with one answer, and a
-         * question with one answer is a keypress somebody has to make.
-         *
-         * The remembered world is still consulted FIRST, and the picker
-         * still comes back the moment there is a real choice, which is why
-         * this is written as "what is remembered, or the only one" rather
-         * than as the id of the town. A second freestyle world costs the
-         * registry entry and this branch and nothing else.
-         */
-        const want = freestyleWorldToSeat(this.settings);
-        if (!want) {
-          this.show('freestyle');
-          return;
-        }
-        this.seatWorld(want);
-        return;
-      }
       /*
-       * The seat already agrees with the answer, so the gate was one
-       * keypress and the menu is behind it. The cursor lands on the first
-       * row of what the answer opened rather than staying on the index of
-       * the card that was pressed: the third card is the third row, so
-       * choosing Freestyle would otherwise put the cursor on the menu's
-       * third row and the Fly button under it would read as something
-       * else's. Same call back() makes for the same reason.
+       * THE PICKER, ALWAYS (the owner, 2026-11-01, over the Fly solo page:
+       * "if click on free style i should see freestyle maps ... whoop
+       * racing, whoop tracks"). A seated track or world used to skip it and
+       * land on the menu behind the gate, so the card named one place and
+       * opened another. Now the card opens the shelf it names, with the
+       * seated entry already chosen in it.
        */
-      this.setCursor(this.titleStop());
-      this.renderMenu();
+      this.show(way.mode === 'race' ? 'courses' : 'freestyle');
       return;
     }
     /*
@@ -18347,8 +26135,21 @@ export class Ui {
      * is one click from it, and the card's own note says which machine the
      * run will be filed under.
      */
+    if (action === 'fly' && this.quadAskOnFly) {
+      const key = this.quadAskOnFly;
+      this.quadAskOnFly = null;
+      if (this.askQuadOnFly(key)) {
+        return;
+      }
+    }
     if (action === 'fly') {
       this.seatCraftForCourse();
+    }
+    if (action === 'fly' && this.tell3d()) {
+      return;
+    }
+    if (action === 'fly' && this.tellRealPhysics()) {
+      return;
     }
     if (action === 'fly' && !this.seatMatchesMode()) {
       /*
@@ -18430,11 +26231,18 @@ export class Ui {
       return;
     }
     if (action === 'tune-share') {
-      tunesDialog().then((m) => m.openTuneShare(this));
+      this.withTunes((m) => m.openTuneShare(this));
+      return;
+    }
+    if (action === 'quad-ask-again') {
+      this.settings.quadAlways = '';
+      saveSettings(this.settings);
+      this.announce('The quad picker asks at every map again.');
+      this.renderMenu();
       return;
     }
     if (action === 'tune-load') {
-      tunesDialog().then((m) => m.openTuneLoad(this));
+      this.withTunes((m) => m.openTuneLoad(this));
       return;
     }
     if (action === 'fc') {
@@ -18640,6 +26448,23 @@ export class Ui {
      * Custom map with nothing loaded is not a map yet: Current map stays
      * on the submenu instead of building an empty field.
      */
+    /* Results' Next track: the board track after this one, opened as its
+     * card in the Tracks room opens it, and flown once its world is up. */
+    if (action === 'next-track') {
+      const t = this.nextBoardTrack();
+      if (!t || this.openingBoardCourse) {
+        return;
+      }
+      this.resultsNote.textContent = `Loading ${t.name}`;
+      this.openBoardCourse(t.id, () => {
+        if (this.onFlySeated) {
+          this.onFlySeated();
+        }
+      }, (why) => {
+        this.resultsNote.textContent = why === 'dropped' ? '' : `${t.name} could not be loaded from the board.`;
+      });
+      return;
+    }
     if (action.startsWith('map:')) {
       const id = action.slice(4);
       if (id === 'custom' && !hasLoadedTrack()) {
@@ -18686,11 +26511,68 @@ export class Ui {
      * was flown on the tuned sliders before main.js clears it with the run
      * (onAction 'title' resets), and ask once the title is up. From Results
      * the question was asked on arrival and is not asked again. */
-    const leaving = action === 'title' && (this.screen === 'paused' || this.screen === 'flight')
+    const from = this.screen;
+    const leaving = action === 'title' && (from === 'paused' || from === 'flight')
       ? this.takeTuneFlight()
       : null;
+    /* Quit to title ends a dogfight or ribbon cutting as Leave the fight
+     * does. It used to fight on behind the title, the bots shooting each
+     * other over the menus, and a Fly from there was back in it, score
+     * and all, where the pilot had chosen to stop. */
+    /* Any mini game, whichever door it was reached by (the Mini games
+     * page, Host a room, a map card, a friend's code): Quit to title used
+     * to land on the menu of the way the game seated, a list with a Fly on
+     * it that flew the empty stadium, unless the game had happened to
+     * start from the Mini games page. */
+    const fromGame = action === 'title' && (from === 'paused' || from === 'flight' || from === 'results')
+      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames)
+        || (this.gatePage === 'games' && Boolean(this.gameLast)));
+    if (action === 'title' && this.dogfight && (from === 'paused' || from === 'flight' || from === 'results')) {
+      this.dogfight = null;
+      this.fightArmed = false;
+    }
     if (action === 'title' || action === 'paused') {
       this.show(action);
+    }
+    /* Quit to title from a mini game played from the Mini games page is
+     * back on that page, on its panel, rather than on the menu of the way
+     * the game happened to seat. */
+    if (fromGame) {
+      this.mode = null;
+      this.craftGate = true;
+      this.gatePage = 'games';
+      this.gateTurn = 'back';
+      this.setCursor(this.titleStop());
+      this.renderMenu();
+    } else if (action === 'title' && (from === 'paused' || from === 'flight' || from === 'results') && !this.careerLesson) {
+      /* Quit to title from any other flight is the front screen's root,
+       * the picture pages (the owner, 2026-11-11: "when i quit to title i
+       * get back to this screen, this is the legacy screen, i should get to
+       * the images and root menu"). It landed on the list behind the gate,
+       * the menu of the way the flight was seated, because the gate's two
+       * halves were both answered by flying. */
+      this.mode = null;
+      this.craftGate = true;
+      this.gatePage = null;
+      this.gateTurn = 'back';
+      this.setCursor(this.titleStop());
+      this.renderMenu();
+    } else if (action === 'title' && from !== 'title' && this.mode && !this.careerLesson) {
+      /* BACK FROM A WAY'S ROOMS IS THE PAGE THE WAY WAS PICKED ON, Fly solo,
+       * with the cursor on that way, and never the list behind the gate.
+       * The menu sweep of 2026-11-11 found Escape from the Tracks or Maps
+       * picker (and Before you fly, and every room under them) landing on
+       * that list, the "legacy screen" the owner had already asked to be
+       * rid of on the way out of a flight. Its rows (Track, Quad, Settings,
+       * How to fly, About) are all on the gate's own pages and corner. */
+      const way = seatedWay(this.settings, this.mode).action;
+      this.mode = null;
+      this.craftGate = true;
+      this.gatePage = 'solo';
+      this.gateTurn = 'back';
+      const at = this.items().findIndex((it) => it.action === way);
+      this.setCursor(at >= 0 ? at : this.titleStop());
+      this.renderMenu();
     }
     /* Freestyle reaches the air through here rather than through the launch
      * card, so this is the other end of the same event. See flown(). */
@@ -18704,6 +26586,34 @@ export class Ui {
       this.resultsTune = null;
       this.maybeAskTune(leaving);
     }
+    /* The support prompt, last: after the exit has happened, and after the
+     * tune question is pending so supportPromptBlocked can see it. One call
+     * per exit, from the one place a flight is left for the title. */
+    if (action === 'title' && (from === 'flight' || from === 'paused' || from === 'results')
+        && this.onFlightExit) {
+      this.onFlightExit(from);
+    }
+  }
+
+  /*
+   * WHAT THE SUPPORT PROMPT YIELDS TO. It is the lowest thing on the title:
+   * the tune question (pending, or up), the feel report and the bug and name
+   * dialogs all win, and the invitation card is a flight card. If one is up
+   * or pending when a pilot leaves a flight, this exit simply gets no prompt
+   * (it is not held for later), and one that opens while the prompt is up
+   * takes the prompt away (`up`, polled by the frame loop), so the two are
+   * never on screen together whichever came first.
+   */
+  supportPromptBlocked(up = false) {
+    return Boolean(
+      (!up && this.tuneAskTimer)
+      /* In a room and on the menus, the page's job is the way back to
+       * the room (roomDoorUp), and the prompt sat on that panel. */
+      || this.roomInfo
+      || this.bugFiling
+      || (this.nameDialog && !this.nameDialog.hidden)
+      || (this.invite && this.invite.up),
+    );
   }
 
   /* Returns true when the key was a menu key and the shell should not
@@ -18766,8 +26676,9 @@ export class Ui {
       }
       /*
        * R REVERSES WHAT THEY ARE MOVING, and M puts the drawn sticks on the
-       * other hands. Both are only live on the check step, both are named
-       * in the hint under the prompt as it changes, and neither is bound to
+       * other hands. R is live on the check step and M on every step (the
+       * steps name sticks by side), both are named in the hint under the
+       * prompt as it changes, and neither is bound to
        * the pad: the pilot is holding a stick to aim these, so a stick
        * gesture would fight the aiming. See bug-b0d085f0 and bug-873a84ec.
        */
@@ -18778,7 +26689,7 @@ export class Ui {
         this.act('calibrate-reverse');
         return true;
       }
-      if (code === 'KeyM' && this.calOnConfirm) {
+      if (code === 'KeyM') {
         if (this.onUiSound) {
           this.onUiSound('adjust');
         }
@@ -18827,6 +26738,14 @@ export class Ui {
       }
     }
     this.lastInput = 'key';
+    /* Fly again's key, on the gate only (syncGateTools). */
+    if (code === 'KeyF' && this.onGate() && this.flyAgainBtn && !this.flyAgainBtn.hidden) {
+      this.flyAgain();
+      return true;
+    }
+    if (PICKER_KEYS[code] && this.pickerNav(PICKER_KEYS[code])) {
+      return true;
+    }
     if (code === 'ArrowUp' || code === 'KeyW') {
       this.move(-1);
       return true;
@@ -18981,6 +26900,20 @@ export class Ui {
      * still tracked, so releasing a switch while a dialog closes cannot
      * fire on the screen that comes back.
      */
+    /*
+     * A PAD LISTENING FOR A BINDING TAKES NOTHING FROM THE MENU. The Arm up
+     * page asks for the next button or switch on the radio (Input
+     * beginWeaponCapture), and the radio's own answer is also a menu press:
+     * buttons 0 to 3 are menu keys and button 1 is Back, a roll to the left
+     * is Back, so the flick that was meant to be the gun closed the
+     * listening before the capture saw it. QA, 2026-11-12, a Pocket that
+     * bound keys and nothing else. Edges are still tracked, so the page does
+     * not see the held switch as a press when it stops listening.
+     */
+    if (this.padListening) {
+      this.padPrev = now;
+      return;
+    }
     if (this.nameDialog && !this.nameDialog.hidden) {
       /*
        * BACK CLOSES A DIALOG, once the sticks have been seen at rest since
@@ -18992,6 +26925,33 @@ export class Ui {
        * could send a form or confirm a question with a flick.
        */
       const rest = !now.up && !now.down && !now.left && !now.right && !now.select && !now.back;
+      /* The quad picker is the one dialog a radio pilot has to answer, or
+       * no map could be flown from the pad: left and right move between
+       * the two quads, select picks, back is Back. A guarded question
+       * (askConfirm's `guard`) is answered the same way, because its select
+       * presses the button the cursor is on, which starts on the safe one. */
+      const key = (k) => this.nameDialog.dispatchEvent(new KeyboardEvent('keydown', {
+        key: k, code: k, bubbles: true, cancelable: true,
+      }));
+      if ((this.quadDialog || this.guardDialog) && this.dialogPadArmed) {
+        if (now.back && !this.padPrev.back) {
+          this.dialogPadArmed = false;
+          key('Escape');
+        } else if (now.left && !this.padPrev.left) {
+          key('ArrowLeft');
+        } else if (now.right && !this.padPrev.right) {
+          key('ArrowRight');
+        } else if (now.up && !this.padPrev.up) {
+          key('ArrowUp');
+        } else if (now.down && !this.padPrev.down) {
+          key('ArrowDown');
+        } else if (now.select && !this.padPrev.select) {
+          this.dialogPadArmed = false;
+          key('Enter');
+        }
+        this.padPrev = now;
+        return;
+      }
       if (!this.dialogPadArmed) {
         this.dialogPadArmed = rest;
       } else if ((now.back && !this.padPrev.back) || (now.left && !this.padPrev.left)) {
@@ -19150,14 +27110,48 @@ export class Ui {
      * public board, for a pilot who thought they had pressed Escape and
      * has no memory of asking for any of it. Roll right was the same bug
      * one position milder, and the hint under the screen tells a radio
-     * pilot to roll. See DEFAULTS.freestyleScoring for why off is what a
-     * pilot gets without asking.
+     * pilot to roll. See DEFAULTS.freestyleScoring for what a pilot gets
+     * without asking, which since 2026-12-06 is Free flight, so the same
+     * nudge would take it to Lines only.
      *
      * So the sticks get the keyboard's rule. On a card screen roll right
      * chooses and roll left goes back, which is what the hint promises,
      * and a segmented row is still reachable from a radio because select
      * cycles it: see the segmented branch in select().
      */
+    /*
+     * THE MAP PICKER'S ZONES TAKE THE STICKS AS THE KEYS DO: pitch moves
+     * between the shelves, the strip and the buttons, roll moves within
+     * one, and select presses. Back stays back. Pitch up off the first row
+     * comes into the picker, through pickerNav, and pitch down off its
+     * buttons goes back to the rows, where the rule below is unchanged.
+     */
+    if (this.picker && isCardScreen(this.screen)) {
+      const edge = (k) => now[k] && !this.padPrev[k];
+      const dir = (edge('up') && 'up') || (edge('down') && 'down')
+        || (this.pickerZone && edge('left') && 'left') || (this.pickerZone && edge('right') && 'right')
+        || (this.pickerZone && edge('select') && 'enter') || '';
+      if (dir && this.pickerNav(dir)) {
+        if (edge('back')) {
+          this.back();
+        }
+        this.padPrev = now;
+        return;
+      }
+    }
+    /*
+     * THE MASTHEAD'S STAMPS FROM THE STICKS (round 2 batch S6). Fly again,
+     * Settings and Controls are buttons, which Tab and a pointer reach, and
+     * the pad's cursor walks the cards only, so a radio or pad pilot could
+     * not reach them on the gate (round 2 review R2D-12). Pitch up off the
+     * first card goes up into them, roll steps along the row, select
+     * presses one, and back or pitch down goes back to the cards where
+     * the cursor was.
+     */
+    if (this.gatePadTools(now)) {
+      this.padPrev = now;
+      return;
+    }
     const rollAdjusts = Boolean(it && it.adjust) && !this.cardScreen();
     if (now.up && !this.padPrev.up) {
       this.move(-1);

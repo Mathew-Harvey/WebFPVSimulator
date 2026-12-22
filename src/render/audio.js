@@ -94,6 +94,8 @@ import { Music } from './music.js';
  * N revolutions per minute radiates at 3N/60 Hz.
  */
 const BLADES = 3;
+/* The kinds the menus click with (Audio.ui). Audio.event hands them on. */
+const UI_KINDS = new Set(['select', 'back', 'move', 'adjust']);
 
 /*
  * The motor lowpass tracks the fundamental so the timbre holds across the
@@ -104,9 +106,25 @@ const BLADES = 3;
  * still, and dropping the cap is the honest way to do it because it takes
  * edge off the timbre without touching the pitch the pilot flies on.
  */
-const MOTOR_LP_TRACK = 3.4;
-const MOTOR_LP_CAP = 1000;
-const MOTOR_LP_FLOOR = 220;
+const MOTOR_LP_TRACK = 1.5;
+const MOTOR_LP_CAP = 430;
+const MOTOR_LP_FLOOR = 150;
+/*
+ * THE ACTION CAMERA REGISTER. The owner (2026-10-17) found the motors a
+ * little too high pitched and asked for the sound of old GoPro Session 5
+ * footage with its wind filter on: bassy, muffled, the highs gone. That is
+ * a body shelf and a steep roll off, not a different pitch, so the blade
+ * pass frequency is untouched and still what the pilot flies on. The cap
+ * above drops the per motor corner to 430 Hz, and these two shared nodes
+ * on the motor bus add a low shelf for the thump of the wind screen and a
+ * second pole at 800 Hz so the upper harmonics are muffled rather than
+ * merely quieter. Two nodes on the bus, none per motor, nothing per frame.
+ */
+const CAM_SHELF_HZ = 200;
+const CAM_SHELF_DB = 5;
+const CAM_LP_HZ = 800;
+const MOTOR_COMP_THRESHOLD = -30;
+const MOTOR_COMP_TRIM = 0.5;
 /*
  * Below this the motor stem is silent. A stationary quad was not quiet: with
  * the oscillator floored at 20 Hz and a 0.119 idle gain, the title screen
@@ -213,7 +231,7 @@ export class MotorAudio {
     /* Per stem, each 0 to 1, driven by their own settings rows. These
      * mirror the DEFAULTS in src/ui/ui.js divided by ten, and the probe
      * measures at exactly these values when no mix argument is given. */
-    this.mix = { motors: 0.5, wind: 0.5, music: 0.5, focus: 1, ambience: 0 };
+    this.mix = { motors: 0.5, wind: 0.5, music: 0.5, focus: 1, ambience: 0, effects: 1 };
     this.focusOn = false;
     this.music = new Music();
     /* Every AudioNode this instance owns, for P12. A node created and
@@ -224,6 +242,8 @@ export class MotorAudio {
     /* How many times the context has been asked back without a gesture since
      * it last ran: see stateChanged. */
     this.selfWakes = 0;
+    /* The context time the live update last scheduled at: see update. */
+    this.liveT = -1;
   }
 
   /* P12: steady state AudioNode count. */
@@ -266,6 +286,11 @@ export class MotorAudio {
     }
     if (typeof m.focus === 'number') {
       this.mix.focus = Math.max(0, Math.min(1, m.focus));
+    }
+    if (typeof m.effects === 'number') {
+      /* The cues (crash, gate, graze, landing, takeoff, menu taps). Read when
+       * a cue fires and by nothing else: no node, no per frame work. */
+      this.mix.effects = Math.max(0, Math.min(1, m.effects));
     }
     if (typeof m.ambience === 'number') {
       /* Kept so the probe can still name the stem. Always silent. */
@@ -409,6 +434,8 @@ export class MotorAudio {
 
   attach(ctx, destination) {
     this.ctx = ctx;
+    /* A new context's clock starts again from zero: see update. */
+    this.liveT = -1;
     this.watchState(ctx);
     const out = destination || ctx.destination;
     /* One place where nodes come into existence, so the P12 count cannot
@@ -470,8 +497,40 @@ export class MotorAudio {
     motorHp.type = 'highpass';
     motorHp.frequency.value = 60;
     motorHp.Q.value = 0.7;
+    const camShelf = keep(ctx.createBiquadFilter());
+    camShelf.type = 'lowshelf';
+    camShelf.frequency.value = CAM_SHELF_HZ;
+    camShelf.gain.value = CAM_SHELF_DB;
+    const camLp = keep(ctx.createBiquadFilter());
+    camLp.type = 'lowpass';
+    camLp.frequency.value = CAM_LP_HZ;
+    camLp.Q.value = 0.5;
     motorBus.connect(motorHp);
-    motorHp.connect(flightDuck);
+    motorHp.connect(camShelf);
+    /*
+     * A LIGHT COMPRESSOR on the motor bus (the owner, 2026-11-02: "a touch more
+     * bass in the motor sounds with a little compression"). One shared node,
+     * none per motor, run by the browser's audio thread, so nothing on the
+     * main thread and nothing per frame. Low ratio, soft knee and a slow
+     * release: it settles the beating between the four motors and the
+     * throttle swell into one fatter body instead of squashing anything.
+     */
+    const camComp = keep(ctx.createDynamicsCompressor());
+    camComp.threshold.value = MOTOR_COMP_THRESHOLD;
+    camComp.knee.value = 12;
+    camComp.ratio.value = 3;
+    camComp.attack.value = 0.02;
+    camComp.release.value = 0.25;
+    camShelf.connect(camLp);
+    camLp.connect(camComp);
+    /* The compressor's automatic make up gain is about 6 dB at these settings,
+     * which would have been a loud motor and not "a touch more bass", so it is
+     * trimmed back here, after the compressor, where it cannot change what the
+     * compressor does. Measured on the flight trace, see PROGRESS.md. */
+    const camTrim = keep(ctx.createGain());
+    camTrim.gain.value = MOTOR_COMP_TRIM;
+    camComp.connect(camTrim);
+    camTrim.connect(flightDuck);
     this.motorBus = motorBus;
     const windBus = keep(ctx.createGain());
     windBus.gain.value = this.mix.wind * FLIGHT_STEM;
@@ -557,13 +616,39 @@ export class MotorAudio {
       s = (s * 1103515245 + 12345) & 0x7fffffff;
       ch[i] = (s / 0x3fffffff) - 1.0;
     }
+    /*
+     * THE WIND HAS ITS OWN BUFFER, SOFTER AND LONGER. The cues share the white
+     * buffer above, but the wind is the one sound that runs for minutes, so it
+     * is where a loop seam or a hiss gets heard. Four seconds instead of one
+     * so the repeat is not a rhythm, and a one pole smoothing on the way in so
+     * the spectrum leans toward the low end like air round a canopy instead of
+     * a flat shh. The smoothing costs a power factor of a/(2-a), so the 1.8
+     * puts the level back where it was. Built once at attach, nothing per frame.
+     */
+    const wLen = Math.floor(ctx.sampleRate * 4);
+    const wBuf = ctx.createBuffer(1, wLen, ctx.sampleRate);
+    const wCh = wBuf.getChannelData(0);
+    let ws = 97531;
+    let wy = 0;
+    for (let i = 0; i < wLen; i += 1) {
+      ws = (ws * 1103515245 + 12345) & 0x7fffffff;
+      wy += 0.25 * (((ws / 0x3fffffff) - 1.0) - wy);
+      wCh[i] = wy * 1.8;
+    }
+    /* Seam: crossfade the last 20 ms into the first so the loop point has no
+     * step in it, whatever the two ends happened to be. */
+    const seam = Math.floor(ctx.sampleRate * 0.02);
+    for (let i = 0; i < seam; i += 1) {
+      const k = i / seam;
+      wCh[i] = wCh[i] * k + wCh[wLen - seam + i] * (1 - k);
+    }
     const noise = keep(ctx.createBufferSource());
-    noise.buffer = buf;
+    noise.buffer = wBuf;
     noise.loop = true;
     const nf = keep(ctx.createBiquadFilter());
     nf.type = 'lowpass';
-    nf.frequency.value = 900;
-    nf.Q.value = 0.6;
+    nf.frequency.value = 560;
+    nf.Q.value = 0.5;
     const ng = keep(ctx.createGain());
     ng.gain.value = 0.0;
     noise.connect(nf);
@@ -611,7 +696,7 @@ export class MotorAudio {
      * a cue the player has turned down is a cue that costs them a race.
      */
     const cueOsc = keep(ctx.createOscillator());
-    cueOsc.type = 'triangle';
+    cueOsc.type = 'sine';
     cueOsc.frequency.value = 880;
     const cueGain = keep(ctx.createGain());
     cueGain.gain.value = 0;
@@ -660,9 +745,22 @@ export class MotorAudio {
    *
    * A cue also ducks the bed, which is what keeps it audible with everything
    * else at maximum.
+   *
+   * A menu kind ('select', 'back', 'move', 'adjust') is the UI's click, not
+   * a cue: the game HUDs send 'select' for a kick off, overtime, a reset or
+   * a goal against (ballhud, dogfighthud, ribbonhud), and it used to fall
+   * through to the landing thump below (fun.md FUN-5).
    */
   event(kind, atTime, level) {
+    if (UI_KINDS.has(kind)) {
+      this.ui(kind);
+      return;
+    }
     if (!this.ctx || !this.cueGain) {
+      return;
+    }
+    const fx = this.mix.effects;
+    if (!(fx > 0)) {
       return;
     }
     const t = atTime == null ? this.ctx.currentTime : atTime;
@@ -696,18 +794,29 @@ export class MotorAudio {
        * level itself. The soft clip and MASTER_CEILING bound what this can do
        * to the true peak.
        */
-      g.exponentialRampToValueAtTime(2.6 * lv, t + 0.006);
-      g.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      g.exponentialRampToValueAtTime(2.3 * lv * fx, t + 0.03);
+      g.exponentialRampToValueAtTime(0.0001, t + 0.8);
       const f = this.crashLp.frequency;
       f.cancelScheduledValues(t);
-      /* A harder hit is brighter as well as louder, and it rings longer.
-       * Level alone reads as a volume knob rather than as a bigger event. */
-      f.setValueAtTime(900 + 900 * lv, t);
-      f.exponentialRampToValueAtTime(220, t + 0.4);
+      /* A thud, not a smack: the noise starts under 600 Hz and falls to 70, so
+       * nothing above the motors' own band reaches the ear, and a harder hit
+       * still opens the filter further and rings longer. The body is the
+       * pooled cue oscillator dropped from 110 to 45 Hz, which is the weight. */
+      f.setValueAtTime(240 + 200 * lv, t);
+      f.exponentialRampToValueAtTime(65, t + 0.65);
+      const bf = this.cueOsc.frequency;
+      bf.cancelScheduledValues(t);
+      bf.setValueAtTime(110, t);
+      bf.exponentialRampToValueAtTime(45, t + 0.22);
+      const bg = this.cueGain.gain;
+      bg.cancelScheduledValues(t);
+      bg.setValueAtTime(0.0001, t);
+      bg.exponentialRampToValueAtTime(0.9 * lv * fx, t + 0.02);
+      bg.exponentialRampToValueAtTime(0.0001, t + 0.55);
       /* The click cues lean on this filter's Q, so a crash states its own
        * rather than inheriting whatever the last click left. */
       this.crashLp.Q.cancelScheduledValues(t);
-      this.crashLp.Q.setValueAtTime(1.1, t);
+      this.crashLp.Q.setValueAtTime(0.7, t);
       /* Duck the MOTORS and the WIND, which are what mask a crash, and duck
        * them hard: a crash is the one moment the player must not miss. */
       this.duckFlight(t, 0.28, 0.5);
@@ -724,53 +833,79 @@ export class MotorAudio {
        * a half down with a duller filter: unmistakably the same family,
        * unmistakably not the reward.
        *
-       * The click's energy sits between 2 and 5 kHz where the motors (capped
-       * at 1 kHz) and the wind (lowpassed at 900 Hz) have nothing, which is
+       * The click energy sits between 1 and 3 kHz, softened from 2 to 5 kHz, where the motors (capped
+       * at 1 kHz) and the wind (lowpassed at 560 Hz) have nothing, which is
        * why it reads through a full throttle mix with a LIGHTER duck than
        * the old blip needed.
        */
       const gate = kind === 'gate';
       const nf = this.crashLp.frequency;
       nf.cancelScheduledValues(t);
-      nf.setValueAtTime(gate ? 4200 : 900, t);
+      nf.setValueAtTime(gate ? 1800 : 600, t);
       this.crashLp.Q.cancelScheduledValues(t);
-      this.crashLp.Q.setValueAtTime(gate ? 1.6 : 0.8, t);
+      this.crashLp.Q.setValueAtTime(gate ? 0.9 : 0.7, t);
       const ng = this.crashGain.gain;
       ng.cancelScheduledValues(t);
       ng.setValueAtTime(0.0001, t);
-      ng.exponentialRampToValueAtTime((gate ? 1.35 : 1.1) * (gate ? 1 : lv), t + 0.002);
-      ng.exponentialRampToValueAtTime(0.0001, t + (gate ? 0.045 : 0.11));
+      ng.exponentialRampToValueAtTime((gate ? 0.9 : 0.8) * (gate ? 1 : lv) * fx, t + 0.009);
+      ng.exponentialRampToValueAtTime(0.0001, t + (gate ? 0.12 : 0.2));
       const f = this.cueOsc.frequency;
       f.cancelScheduledValues(t);
-      f.setValueAtTime(gate ? 1500 : 300, t);
-      f.exponentialRampToValueAtTime(gate ? 720 : 170, t + (gate ? 0.03 : 0.06));
+      f.setValueAtTime(gate ? 900 : 240, t);
+      f.exponentialRampToValueAtTime(gate ? 520 : 150, t + (gate ? 0.06 : 0.09));
       const g = this.cueGain.gain;
       g.cancelScheduledValues(t);
       g.setValueAtTime(0.0001, t);
-      g.exponentialRampToValueAtTime((gate ? 0.75 : 0.6) * (gate ? 1 : lv), t + 0.003);
-      g.exponentialRampToValueAtTime(0.0001, t + (gate ? 0.075 : 0.12));
+      g.exponentialRampToValueAtTime((gate ? 0.55 : 0.5) * (gate ? 1 : lv) * fx, t + 0.01);
+      g.exponentialRampToValueAtTime(0.0001, t + (gate ? 0.22 : 0.24));
       this.duckFlight(t, gate ? 0.55 : 0.5, gate ? 0.22 : 0.3);
       this.music.duckNow(t, gate ? 0.5 : 0.45, gate ? 0.25 : 0.3);
       return;
     }
-    /* The blips. A landing is a low settle, a takeoff is a rising pair. */
-    let hz = 620;
-    let dur = 0.14;
-    if (kind === 'land') {
-      hz = 400;
-      dur = 0.16;
+    /*
+     * THE THOCK. A landing and a take off used to be a pair of pitched blips,
+     * which the owner heard as "boop bop" (2026-11-02) and asked to have a deep
+     * thock. A thock is a knock on something heavy and hollow: a sine that
+     * falls fast through a low octave, with a short dull knuckle of noise on
+     * the front of it and no pitch to hum along to. The landing is the deepest,
+     * the take off a size lighter and quicker, and 'select' (the career pick)
+     * a small one. Same two pooled voices as every other cue, nothing created.
+     * The noise is the crash chain's, opened to a few hundred Hz only.
+     */
+    let hz = 190;
+    let hzEnd = 60;
+    let dur = 0.3;
+    let peak = 0.85;
+    if (kind === 'takeoff') {
+      hz = 230;
+      hzEnd = 85;
+      dur = 0.22;
+      peak = 0.7;
+    } else if (kind !== 'land') {
+      hz = 300;
+      hzEnd = 130;
+      dur = 0.14;
+      peak = 0.5;
     }
     const f = this.cueOsc.frequency;
     f.cancelScheduledValues(t);
     f.setValueAtTime(hz, t);
-    if (kind === 'takeoff') {
-      f.exponentialRampToValueAtTime(hz * 1.6, t + dur);
-    }
+    f.exponentialRampToValueAtTime(hzEnd, t + dur * 0.55);
     const g = this.cueGain.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(0.0001, t);
-    g.exponentialRampToValueAtTime(0.62, t + 0.004);
+    g.exponentialRampToValueAtTime(peak * fx, t + 0.007);
     g.exponentialRampToValueAtTime(0.0001, t + dur);
+    const nf = this.crashLp.frequency;
+    nf.cancelScheduledValues(t);
+    nf.setValueAtTime(420, t);
+    this.crashLp.Q.cancelScheduledValues(t);
+    this.crashLp.Q.setValueAtTime(0.7, t);
+    const ng = this.crashGain.gain;
+    ng.cancelScheduledValues(t);
+    ng.setValueAtTime(0.0001, t);
+    ng.exponentialRampToValueAtTime(0.5 * peak * fx, t + 0.006);
+    ng.exponentialRampToValueAtTime(0.0001, t + 0.05);
     this.duckFlight(t, 0.66, 0.26);
     this.music.duckNow(t, 0.6, 0.3);
   }
@@ -783,48 +918,49 @@ export class MotorAudio {
    * under the pointer is the loudest thing a menu should ever say.
    */
   ui(kind) {
-    if (!this.ctx || !this.cueGain || !this.enabled) {
+    const fx = this.mix.effects;
+    if (!this.ctx || !this.cueGain || !this.enabled || !(fx > 0)) {
       return;
     }
     const t = this.ctx.currentTime;
-    let oscHz = 1900;
+    let oscHz = 1500;
     let oscTo = 0;
-    let oscPeak = 0.085;
-    let oscDur = 0.030;
-    let nHz = 5200;
-    let nPeak = 0.10;
-    let nDur = 0.016;
+    let oscPeak = 0.075;
+    let oscDur = 0.040;
+    let nHz = 3000;
+    let nPeak = 0.07;
+    let nDur = 0.022;
     if (kind === 'select') {
-      oscHz = 1350;
-      oscTo = 850;
-      oscPeak = 0.16;
-      oscDur = 0.055;
-      nHz = 4400;
-      nPeak = 0.18;
-      nDur = 0.028;
-    } else if (kind === 'adjust') {
-      oscHz = 2100;
-      oscPeak = 0.10;
-      oscDur = 0.035;
-      nPeak = 0.12;
-      nDur = 0.018;
-    } else if (kind === 'back') {
-      oscHz = 950;
+      oscHz = 1100;
       oscTo = 700;
-      oscPeak = 0.12;
-      oscDur = 0.05;
-      nHz = 3400;
-      nDur = 0.022;
+      oscPeak = 0.14;
+      oscDur = 0.07;
+      nHz = 2600;
+      nPeak = 0.11;
+      nDur = 0.034;
+    } else if (kind === 'adjust') {
+      oscHz = 1650;
+      oscPeak = 0.09;
+      oscDur = 0.045;
+      nPeak = 0.08;
+      nDur = 0.024;
+    } else if (kind === 'back') {
+      oscHz = 800;
+      oscTo = 600;
+      oscPeak = 0.10;
+      oscDur = 0.06;
+      nHz = 2200;
+      nDur = 0.028;
     }
     const nf = this.crashLp.frequency;
     nf.cancelScheduledValues(t);
     nf.setValueAtTime(nHz, t);
     this.crashLp.Q.cancelScheduledValues(t);
-    this.crashLp.Q.setValueAtTime(1.3, t);
+    this.crashLp.Q.setValueAtTime(0.8, t);
     const ng = this.crashGain.gain;
     ng.cancelScheduledValues(t);
     ng.setValueAtTime(0.0001, t);
-    ng.exponentialRampToValueAtTime(nPeak, t + 0.0015);
+    ng.exponentialRampToValueAtTime(nPeak * fx, t + 0.006);
     ng.exponentialRampToValueAtTime(0.0001, t + nDur);
     const f = this.cueOsc.frequency;
     f.cancelScheduledValues(t);
@@ -835,7 +971,7 @@ export class MotorAudio {
     const g = this.cueGain.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(0.0001, t);
-    g.exponentialRampToValueAtTime(oscPeak, t + 0.002);
+    g.exponentialRampToValueAtTime(oscPeak * fx, t + 0.008);
     g.exponentialRampToValueAtTime(0.0001, t + oscDur);
   }
 
@@ -859,6 +995,46 @@ export class MotorAudio {
       return;
     }
     const t = atTime == null ? this.ctx.currentTime : atTime;
+    /*
+     * NOTHING IS SCHEDULED ON A CLOCK THAT HAS STOPPED.
+     *
+     * A Steam review of 2026-12-03: after nearly an hour in one session the
+     * frame rate fell and kept falling until the sticks lagged, and leaving
+     * to the title and coming back cured it. This was it. The browser
+     * suspends a context for its own reasons (an output device changing or
+     * sleeping, which a monitor's HDMI audio does, a sleep, a tab put away;
+     * see wake), and a radio pilot makes no gesture to ask it back. Its
+     * currentTime stops. Chromium drops an automation event from a param's
+     * timeline only once the clock has run past it, so with the clock
+     * stopped every setTargetAtTime below, thirteen a frame, stayed on its
+     * timeline at the same instant, and each new one is inserted by a walk
+     * along the ones already there. Measured headless in the real shell:
+     * script time per frame 1.1 ms rising to 4.4 ms in eight minutes, with
+     * setTargetAtTime alone 1.8 s of a 15 s profile, and none of it with the
+     * clock running. A stopped context makes no sound, so there is nothing
+     * to schedule; the first frame after it runs again sets every target
+     * from where the flight is then. The same holds for a context that says
+     * 'running' while its clock does not move, which is what a lost output
+     * device can leave behind: a frame whose time is not past the last one
+     * scheduled adds nothing the last one did not. That also skips the
+     * frames an uncapped frame rate draws inside one 128 sample render
+     * quantum, which all scheduled at the same instant anyway, so the most a
+     * target waits is that quantum, under 3 ms. Only the live path: an
+     * offline render passes atTime and its context reads 'suspended' until
+     * it renders. scripts/audio-clock-check.js holds this.
+     */
+    const live = atTime == null;
+    if (live && (this.ctx.state !== 'running' || !(t > this.liveT))) {
+      if (!this.enabled) {
+        this.music.pause();
+      } else {
+        this.music.tick(t);
+      }
+      return;
+    }
+    if (live) {
+      this.liveT = t;
+    }
     /*
      * MASTER_CEILING is headroom, and it is the number that makes A3's true
      * peak bar hold at every volume setting rather than only at the default.

@@ -239,6 +239,45 @@ export function setCraftAirframe(dims) {
   CRAFT_WORLD_HULL = simLenToWorld(CRAFT_HULL_R);
   CRAFT_WORLD_V_HALF = simLenToWorld(CRAFT_V_HALF);
   CRAFT_WORLD_V_OFF = simLenToWorld(CRAFT_V_OFF);
+  seatWorldLengths();
+}
+
+/*
+ * THE CONTACT LENGTHS FOLLOW THE WORLD SCALE. Every length below that is a
+ * fixed number (a clip depth, a travel gate, a set down ring) was tuned with
+ * the world at the aircraft's own scale, which until the quad picker
+ * (2026-10-28) was true of every pairing: a five inch on a life size map and
+ * a whoop on a map built 3.5 times life size both fly at a world scale of 1.
+ * The picker adds pairings where it is not, a five inch in a house and a
+ * whoop in the town, and there each of these has to mean the same thing
+ * about the AIRCRAFT that it meant before, so each is written in sim metres
+ * and taken through the seam here. At a world scale of 1 simLenToWorld is
+ * the identity, so every pairing that flew before reads the same numbers.
+ * Called from setCraftAirframe, which the shell calls after every change of
+ * world scale, between runs only.
+ */
+const SIM_BOUNCE_SEPARATION = 0.008;
+const SIM_BURIED_MARGIN = 0.10;
+const SIM_CLIP_CENTER_EPS = 0.010;
+const SIM_CLIP_DEEP = 0.08;
+const SIM_STUCK_TRAVEL_MAX = 0.40;
+const SIM_BURIED_DEPTH = 0.22;
+const SIM_THRASH_TRAVEL = 0.60;
+const SIM_RECOVER_OUT = [0, 0.25, 0.5, 1.0, 1.5, 2.0, 2.75, 3.5];
+const SIM_REST_MARGIN_DRAG = 1.0;
+function seatWorldLengths() {
+  BOUNCE_SEPARATION = simLenToWorld(SIM_BOUNCE_SEPARATION);
+  BURIED_MARGIN = simLenToWorld(SIM_BURIED_MARGIN);
+  CLIP_CENTER_EPS = simLenToWorld(SIM_CLIP_CENTER_EPS);
+  CLIP_DEEP = simLenToWorld(SIM_CLIP_DEEP);
+  STUCK_TRAVEL_MAX = simLenToWorld(SIM_STUCK_TRAVEL_MAX);
+  BURIED_DEPTH = simLenToWorld(SIM_BURIED_DEPTH);
+  THRASH_TRAVEL = simLenToWorld(SIM_THRASH_TRAVEL);
+  for (let i = 0; i < SIM_RECOVER_OUT.length; i += 1) {
+    RECOVER_OUT[i] = simLenToWorld(SIM_RECOVER_OUT[i]);
+  }
+  REST_MARGIN = simLenToWorld(SIM_REST_MARGIN);
+  REST_MARGIN_DRAG = simLenToWorld(SIM_REST_MARGIN_DRAG);
 }
 
 /* The vertical semi-axis at a given tilt of the prop plane from level, in
@@ -2233,6 +2272,87 @@ export class Colliders {
     return false;
   }
 
+  /*
+   * THE EYE'S SWEEP: the earliest t in [0, 1] at which a ball of radius r,
+   * moved from a to b, first touches any solid, static or moving, or -1 if
+   * it touches none. 0 when it already touches at a.
+   *
+   * It exists for the predicted view (src/main.js, predictView): the FPV
+   * camera is moved on by up to PREDICT_MAX_MS of travel, which at 20 m/s
+   * is 0.33 m, more than the craft's own radius, so the eye could be drawn
+   * past a wall face on the frame before the craft reaches it. hit() is the
+   * craft's four prop discs and too fat for one eye; segmentCrossesAny
+   * counts a solid only when the line goes out the far side, and an eye
+   * that stops inside a wall never does. This is the plain question, a
+   * point with the near plane's radius, answered by the same two closed
+   * forms hit() uses (boxSlabWalk with an equal radius on every axis, and
+   * capsuleEarliestT with the reach grown by r). It writes no hit state,
+   * so it cannot disturb a caller of hit(), and nothing in the step loop
+   * calls it: it is render only, once per drawn frame.
+   */
+  sweepPoint(ax, ay, az, bx, by, bz, r) {
+    if (!this.built) {
+      return -1;
+    }
+    if (
+      !Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(az)
+      || !Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bz)
+    ) {
+      return -1;
+    }
+    this.queryId += 1;
+    const id = this.queryId;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    const a = dx * dx + dy * dy + dz * dz;
+    const pad = r + this.maxR;
+    const cx0 = clampCell(Math.floor((Math.min(ax, bx) - pad) / CELL));
+    const cx1 = clampCell(Math.floor((Math.max(ax, bx) + pad) / CELL));
+    const cz0 = clampCell(Math.floor((Math.min(az, bz) - pad) / CELL));
+    const cz1 = clampCell(Math.floor((Math.max(az, bz) + pad) / CELL));
+    let best = -1;
+    for (let cx = cx0; cx <= cx1; cx += 1) {
+      for (let cz = cz0; cz <= cz1; cz += 1) {
+        const bucket = this.grid.get((cx + GRID_HALF) * GRID_SPAN + (cz + GRID_HALF));
+        if (bucket === undefined) {
+          continue;
+        }
+        for (let bi = 0; bi < bucket.length; bi += 1) {
+          const i = bucket[bi];
+          if (this.stamp[i] === id) {
+            continue;
+          }
+          this.stamp[i] = id;
+          let t;
+          if (this.fbox[i]) {
+            t = this.boxEarliestT(i, ax, ay, az, dx, dy, dz, r, r, r);
+          } else {
+            const reach = this.fr[i] + r;
+            t = this.capsuleEarliestT(i, ax, ay, az, dx, dy, dz, a, reach * reach);
+          }
+          if (t >= 0 && (best < 0 || t < best)) {
+            best = t;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < this.movingCount; i += 1) {
+      const hx = this.movingHx[i];
+      const hy = this.movingHy[i];
+      const hz = this.movingHz[i];
+      const t = this.boxSlabWalk(
+        -hx, -hy, -hz, hx, hy, hz,
+        ax - this.movingCx[i], ay - this.movingCy[i], az - this.movingCz[i],
+        dx, dy, dz, r, r, r,
+      );
+      if (t >= 0 && (best < 0 || t < best)) {
+        best = t;
+      }
+    }
+    return best;
+  }
+
   kindName(k) {
     return KINDS[k] ?? 'none';
   }
@@ -2310,7 +2430,7 @@ export const PROP_PLANE_MAX_UP_DOT = 0.5;
  * now tumble, and the number is only an OSD / audio threshold. */
 export const BOUNCE_SPEED_MAX = 18.0;
 export const BOUNCE_COOLDOWN_MS = 180;
-export const BOUNCE_SEPARATION = 0.008;
+export let BOUNCE_SEPARATION = 0.008;
 
 /*
  * A CRASH IS A RESET, and the two lines it draws beside GRAZE_SPEED_MAX.
@@ -2326,6 +2446,21 @@ export const BOUNCE_SEPARATION = 0.008;
  */
 export const CRASH_BELLY_UP = 0.7;
 export const CRASH_UNDERSIDE_NZ = -0.5;
+
+/*
+ * IN 3D MODE BOTH SIDES ARE THE BASE. The owner, 2026-10-26: "In 3d mode
+ * we should not differentiate between a quad base strike and a prop strike,
+ * both sides of the quad around behave like a base strike". A 3D pilot
+ * flies on its back as much as the right way up, so a touch on the top
+ * plate within the same cone is a landing, a slide or a wall tap exactly as
+ * a belly touch is, and not a crash. up is how far the contact normal (or
+ * the ground's, for upZ) lies along the craft's own up, and both is whether
+ * the run is in 3D. With both false this is the belly test it always was,
+ * so normal mode reads the same number it did, bit for bit.
+ */
+export function onBase(up, both) {
+  return up >= CRASH_BELLY_UP || (both === true && up <= -CRASH_BELLY_UP);
+}
 
 /*
  * How far a solid's contact normal lies along the craft's own up: 1 for the
@@ -2361,11 +2496,12 @@ export function bodyUpDotWorld(qw, qx, qy, qz, nx, ny, nz, c, s) {
  * GRAZE_SPEED_MAX or more; and the normal the report carries (its strongest
  * contact, in the step that changed the craft's velocity most) is neither an
  * underside nor on the belly. rep is the report's eleven doubles, and the
- * attitude and (c, s) are bodyUpDotWorld's.
+ * attitude and (c, s) are bodyUpDotWorld's. both is onBase's: in 3D the top
+ * plate is the belly too.
  */
-export function solidContactCrash(rep, qw, qx, qy, qz, c, s) {
+export function solidContactCrash(rep, qw, qx, qy, qz, c, s, both) {
   return rep[8] > 0 && rep[1] >= GRAZE_SPEED_MAX && rep[6] > CRASH_UNDERSIDE_NZ
-    && bodyUpDotWorld(qw, qx, qy, qz, rep[4], rep[5], rep[6], c, s) < CRASH_BELLY_UP;
+    && !onBase(bodyUpDotWorld(qw, qx, qy, qz, rep[4], rep[5], rep[6], c, s), both);
 }
 
 /*
@@ -2450,6 +2586,9 @@ export function stateUpZ(st) {
  *
  *   hit        the ground judged a smack this frame: hitClosing, hitSpeed,
  *              hitHard, hitCrash and hitAtMs, the step it was judged at
+ *   solidHit   a solid judged a smack this frame, for the OSD's bounce
+ *              count: solidHitClosing and solidHitAtMs, its step (see A
+ *              SOLID'S BOUNCE in step())
  *   crash      '' or the rule that called the frame's crash, 'ground',
  *              'solid' or 'stop' (named in that order when a step meets
  *              more than one), and crashAtMs, its step
@@ -2457,7 +2596,9 @@ export function stateUpZ(st) {
  *              hit for the site's count that the ground did not count
  *
  * seat(c, s) is the plant frame's turn (see bodyUpDotWorld), from
- * seatWorldFrame; forget() is a set down or a restart.
+ * seatWorldFrame; threeD(on) is whether the run is in 3D, where the top
+ * plate counts as the belly in every rule (onBase); forget() is a set down
+ * or a restart.
  *
  * EVERY STEP, ON THE SIM CLOCK. Until 2026-09-26 the rules were read once a
  * frame: the ground on the frame's peaks behind a cooldown on the WALL
@@ -2489,8 +2630,11 @@ export class CrashJudge {
   constructor() {
     this.c = 1;
     this.s = 0;
+    this.both = false;
     this.groundAtMs = -Infinity;
     this.hardAtMs = -Infinity;
+    this.groundLastMs = -Infinity;
+    this.solidAtMs = -Infinity;
     this.beginFrame();
   }
 
@@ -2499,9 +2643,22 @@ export class CrashJudge {
     this.s = s;
   }
 
+  /* 3D mode, on or off: whether the top plate counts as the belly (onBase). */
+  threeD(on) {
+    this.both = on === true;
+  }
+
   forget() {
     this.groundAtMs = -Infinity;
     this.hardAtMs = -Infinity;
+    this.groundLastMs = -Infinity;
+    this.solidAtMs = -Infinity;
+  }
+
+  /* A knock (solidContactKnock) in the step's report rep, with the state
+   * after the step, in the frame seat() was given. */
+  knock(rep, after) {
+    return rep[0] > 0 && solidContactKnock(rep, after[7], after[8], after[9], after[10], this.c, this.s, this.both);
   }
 
   beginFrame() {
@@ -2511,9 +2668,13 @@ export class CrashJudge {
     this.hitHard = false;
     this.hitCrash = false;
     this.hitAtMs = 0;
+    this.solidHit = false;
+    this.solidHitClosing = 0;
+    this.solidHitAtMs = 0;
     this.crash = '';
     this.crashAtMs = 0;
     this.stopHard = false;
+    this.stepKind = '';
   }
 
   step(before, after, ground, rep, atMs, mayPerch) {
@@ -2527,17 +2688,37 @@ export class CrashJudge {
       Math.sqrt(after[4] * after[4] + after[5] * after[5] + after[6] * after[6]),
       Math.sqrt(after[11] * after[11] + after[12] * after[12] + after[13] * after[13]),
     );
+    /* A SLIDE IS NOT A SMACK, since 2026-10-18 (PERCH_SPEED has the owner's
+     * words). A step whose step before, one millisecond of sim clock back,
+     * was on the ground too is the same contact going on, and while it is on
+     * the belly its speed going in is a slide's and not an arrival's: only a
+     * fresh closing speed can make it a hit. Judged on either, a belly slide
+     * at 12 m/s was a hit every BOUNCE_COOLDOWN_MS until it slowed under
+     * GRAZE_SPEED_MAX: a thump and a combo bump five times along one slide,
+     * and from BOUNCE_SPEED_MAX a crash for the site's count each time. An
+     * arrival, the first step of a contact, is judged as it always was, and
+     * so is a slide that has gone over off the belly, which is a crash and
+     * gets the dull bounce. A slide's steps are not judged at all, so they
+     * neither start nor use up the cooldown: the step it goes over off the
+     * belly is judged on the step it happens, BOUNCE_COOLDOWN_MS after the
+     * arrival, and not on whichever step a cooldown happened to end at. */
+    const closing = -before[6];
+    const base = onBase(upZ, this.both);
+    const sliding = ground > 0 && this.groundLastMs === atMs - 1 && base
+      && closing < GRAZE_SPEED_MAX;
+    if (ground > 0) {
+      this.groundLastMs = atMs;
+    }
     /* The ground. A clock that went backwards (a restart the shell did not
      * tell forget() about) ends the cooldown rather than stretching it. */
-    if (ground > 0 && !lands && (atMs - this.groundAtMs > BOUNCE_COOLDOWN_MS || atMs < this.groundAtMs)) {
+    if (ground > 0 && !lands && !sliding && (atMs - this.groundAtMs > BOUNCE_COOLDOWN_MS || atMs < this.groundAtMs)) {
       this.groundAtMs = atMs;
-      const closing = -before[6];
       if (closing >= GRAZE_SPEED_MAX || spdBefore >= GRAZE_SPEED_MAX) {
         const hard = closing >= BOUNCE_SPEED_MAX || spdBefore >= BOUNCE_SPEED_MAX;
         if (hard) {
           this.hardAtMs = atMs;
         }
-        if (upZ < CRASH_BELLY_UP) {
+        if (!base) {
           kind = 'ground';
         }
         /* The cooldown outlasts the longest frame (dt is capped at 100 ms),
@@ -2553,10 +2734,45 @@ export class CrashJudge {
       }
     }
     const solidTouched = rep[0] > 0;
-    if (!kind && solidTouched && solidContactCrash(rep, after[7], after[8], after[9], after[10], this.c, this.s)) {
+    /*
+     * A SOLID'S BOUNCE, for the OSD's count, on the ground's line and the
+     * ground's clock. bug-3c840d7f: "when i crashed in the wall my bounces
+     * went higher if i stayed on the surface", expected "the bounces should
+     * go up by 1". The shell counted a wall's bounce on any frame whose
+     * contact pass had applied an impulse, behind a cooldown of
+     * BOUNCE_COOLDOWN_MS on the WALL clock, and a craft held against a face
+     * takes an impulse every few milliseconds for as long as it stays there
+     * (the knock buzz, solidContactKnock's KNOCK_CLOSING_MIN), so the count
+     * climbed about five times a second until the pilot flew off or was set
+     * down: 24 for one slow arrival held three seconds on the shopfront,
+     * 14 to 17 for a smack held two, at a rate set by the frame rate.
+     *
+     * So it is judged here, each step, as the ground's smack is: a step
+     * whose report closes on a face at GRAZE_SPEED_MAX or more, which is
+     * the line under which a touch is not announced on the OSD and the one
+     * solidContactCrash draws for a wall, and BOUNCE_COOLDOWN_MS of sim
+     * clock after the last one counted. A craft buzzing on a face comes back
+     * to it at the knock's walking pace, DULL_OUT_MIN to DULL_OUT_MAX and
+     * whatever its thrust adds in a few milliseconds, never at a smack's, so
+     * a crash held there is one bounce however long it is held, and a
+     * deliberate Wall Tap, which the recogniser separates from a smack on
+     * the same line, is none. A clock that went backwards ends the cooldown
+     * as the ground's does. The impact cue, the sound and the shake, is the
+     * shell's and is not judged here.
+     */
+    if (solidTouched && rep[1] >= GRAZE_SPEED_MAX
+      && (atMs - this.solidAtMs > BOUNCE_COOLDOWN_MS || atMs < this.solidAtMs)) {
+      this.solidAtMs = atMs;
+      if (!this.solidHit) {
+        this.solidHit = true;
+        this.solidHitClosing = rep[1];
+        this.solidHitAtMs = atMs;
+      }
+    }
+    if (!kind && solidTouched && solidContactCrash(rep, after[7], after[8], after[9], after[10], this.c, this.s, this.both)) {
       kind = 'solid';
     }
-    if (!kind && !solidTouched && upZ < CRASH_BELLY_UP) {
+    if (!kind && !solidTouched && !base) {
       const dvx = after[4] - before[4];
       const dvy = after[5] - before[5];
       const dvz = after[6] - before[6];
@@ -2568,6 +2784,7 @@ export class CrashJudge {
         }
       }
     }
+    this.stepKind = kind;
     if (!kind) {
       return false;
     }
@@ -2577,6 +2794,218 @@ export class CrashJudge {
     }
     return true;
   }
+}
+
+/*
+ * A CRASH IS A DULL BOUNCE. The owner, 2026-10-16: "fix crashing to not be
+ * annoying no reset, just dull bounce always". src/main.js, under the same
+ * heading, has where it is applied; this is what it is, pure, so a check in
+ * Node asks the same question with the same numbers.
+ *
+ * On a step the judge calls a crash, the contact solver has already done
+ * its rigid body hit, and for a nose or a top plate first arrival that hit
+ * is a corner strike: up to 46 rad/s of tumble off a 20 m/s wall, nearly
+ * 5 m/s thrown upward, and a craft that slides down the face onto its nose
+ * and waits there for stuckTick. That tumble is the annoying part. So the
+ * step's outcome is replaced by a dead one: the spin goes, the speed along
+ * the face is kept in part, and the craft leaves the face at a walking pace
+ * whatever it arrived at. Its attitude is left exactly where it was, so the
+ * picture never jumps and Betaflight holds it from there.
+ *
+ *   DULL_E           of the speed INTO the face, how much comes back out
+ *   DULL_OUT_MIN     but never less than this, so a craft always leaves the
+ *                    face and is never left resting on it to be crashed again
+ *   DULL_OUT_MAX     and never more: a 20 m/s hit comes back at 1.2 m/s, a
+ *                    thud and not a pinball
+ *   DULL_TANGENT_KEEP of the speed ALONG the face: a glancing hit carries on
+ *                    the way it was going, slower, which is the owner's
+ *                    "keeps 60 to 80 percent" target in crash-check.js
+ *
+ * before is the state block going into the step (the arrival, before the
+ * solver touched it), n the contact's outward normal in the PLANT frame,
+ * unit. out gets the velocity to leave the step with, plant frame, and is
+ * returned. Allocation free: it is called from the step loop.
+ *
+ * A FACE THAT MOVES is met at its own speed: surf, when given, is the
+ * face's velocity in the plant frame, and the bounce is worked out on the
+ * craft's velocity relative to it and handed back with the face's added.
+ * Read against still air instead, a windmill's sail coming round at
+ * 7.6 m/s into a craft hovering still sent it off at 0.3 m/s, and the sail
+ * caught it again the next step, and the next: 96 bounces in 100 ms
+ * (scripts/windmill-check.js fails on it), the craft shoved round in front
+ * of the sail with a velocity of 0.3 m/s, and at 30 rpm carried 48 degrees
+ * round and then thrown off at 34 m/s. Against the sail it is a craft hit
+ * at 7.6 m/s, which leaves at the sail's speed and a thud more, once. No
+ * surf (every fixed solid and the ground) is the arithmetic above
+ * unchanged.
+ */
+export const DULL_E = 0.15;
+export const DULL_OUT_MIN = 0.3;
+export const DULL_OUT_MAX = 1.2;
+export const DULL_TANGENT_KEEP = 0.75;
+
+export function dullBounce(before, nx, ny, nz, out, surf = null) {
+  let vx = before[4];
+  let vy = before[5];
+  let vz = before[6];
+  if (surf) {
+    vx -= surf[0];
+    vy -= surf[1];
+    vz -= surf[2];
+  }
+  const vn = vx * nx + vy * ny + vz * nz;
+  let back = vn < 0 ? -vn * DULL_E : 0;
+  if (back < DULL_OUT_MIN) {
+    back = DULL_OUT_MIN;
+  } else if (back > DULL_OUT_MAX) {
+    back = DULL_OUT_MAX;
+  }
+  out[0] = (vx - vn * nx) * DULL_TANGENT_KEEP + back * nx;
+  out[1] = (vy - vn * ny) * DULL_TANGENT_KEEP + back * ny;
+  out[2] = (vz - vn * nz) * DULL_TANGENT_KEEP + back * nz;
+  if (surf) {
+    out[0] += surf[0];
+    out[1] += surf[1];
+    out[2] += surf[2];
+  }
+  return out;
+}
+
+/*
+ * The bounce put on the module, for the shell's step loop and for
+ * scripts/bounce-check.js alike, so the two cannot drift. kind is the
+ * judge's rule ('solid' for a knock), before and after the state blocks
+ * either side of the step, rep the step's world report, (gx, gy, gz) the
+ * ground plane's normal the plant was handed for the step, plant frame,
+ * and (c, s) the plant frame's turn (see bodyUpDotWorld). out is scratch
+ * for three doubles.
+ *
+ * The solid's normal is the world's and is turned into the plant's by the
+ * yaw, as bodyUpDotWorld does; the ground's, a roof's included, is the
+ * plane's. The spin goes with sim_rest, and the velocity is written with
+ * sim_contact_at: no arm, no restitution and no friction, against a
+ * surface moving at the wanted velocity, which is a pure linear impulse
+ * that leaves the craft moving at that velocity and turns nothing. The
+ * position handed back is the one the step left. Returns false and touches
+ * nothing for a report with no normal in it.
+ *
+ * surf is dullBounce's: a moving solid's velocity in the plant frame, or
+ * null for one that stands still. Only a 'solid' bounce reads it.
+ *
+ * A KNOCK KEEPS A SPIN THAT TURNS THE CRAFT OFF THE FACE. A craft held
+ * against a face buzzes on it every few milliseconds, and taking the spin
+ * off at every buzz takes off the pilot's own pull away with it, a few
+ * milliseconds of it at a time, while the craft is still touching the face
+ * it is being pulled off. So for a knock (knock true) the spin is kept
+ * when it is turning the thrust axis away from the face (turnsOffFace), and
+ * only the velocity is written: the same impulse from the velocity the step
+ * left, with no sim_rest before it. A spin winding the thrust axis INTO the
+ * face is the solver's ratchet, and goes. A crash always loses its spin.
+ */
+export function putDullBounce(sim, kind, before, after, rep, gx, gy, gz, c, s, out, knock = false, surf = null) {
+  let nx = gx;
+  let ny = gy;
+  let nz = gz;
+  if (kind === 'solid') {
+    nx = c * rep[4] + s * rep[5];
+    ny = c * rep[5] - s * rep[4];
+    nz = rep[6];
+    const n2 = nx * nx + ny * ny + nz * nz;
+    if (!(n2 > 1e-12)) {
+      return false;
+    }
+    const inv = 1 / Math.sqrt(n2);
+    nx *= inv;
+    ny *= inv;
+    nz *= inv;
+  }
+  dullBounce(before, nx, ny, nz, out, kind === 'solid' ? surf : null);
+  /* From rest, or from the velocity the step left with its spin kept. */
+  let vx = 0;
+  let vy = 0;
+  let vz = 0;
+  if (knock && turnsOffFace(after, nx, ny, nz)) {
+    vx = after[4];
+    vy = after[5];
+    vz = after[6];
+  } else {
+    sim.e.sim_rest();
+  }
+  const dx = out[0] - vx;
+  const dy = out[1] - vy;
+  const dz = out[2] - vz;
+  const u = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (u > 1e-9) {
+    const k = 1 / u;
+    sim.e.sim_contact_at(
+      dx * k, dy * k, dz * k, 0, 0,
+      after[1], after[2], after[3],
+      vx + dx, vy + dy, vz + dz,
+      0, 0, 0,
+    );
+  }
+  return true;
+}
+
+/*
+ * Whether the state's spin is turning its thrust axis away from a face with
+ * outward normal n (plant frame, unit): the rate of change of up . n, with
+ * up the body z axis in the world and the body rates turned into the world
+ * by the attitude.
+ */
+export function turnsOffFace(st, nx, ny, nz) {
+  const w = st[7];
+  const x = st[8];
+  const y = st[9];
+  const z = st[10];
+  const p = st[11];
+  const q = st[12];
+  const r = st[13];
+  /* Body to world, the attitude's rotation matrix. */
+  const r00 = 1 - 2 * (y * y + z * z);
+  const r01 = 2 * (x * y - w * z);
+  const r02 = 2 * (x * z + w * y);
+  const r10 = 2 * (x * y + w * z);
+  const r11 = 1 - 2 * (x * x + z * z);
+  const r12 = 2 * (y * z - w * x);
+  const r20 = 2 * (x * z - w * y);
+  const r21 = 2 * (y * z + w * x);
+  const r22 = 1 - 2 * (x * x + y * y);
+  const ox = r00 * p + r01 * q + r02 * r;
+  const oy = r10 * p + r11 * q + r12 * r;
+  const oz = r20 * p + r21 * q + r22 * r;
+  /* up is the third column; d(up)/dt = omega x up. */
+  const dux = oy * r22 - oz * r12;
+  const duy = oz * r02 - ox * r22;
+  const duz = ox * r12 - oy * r02;
+  return dux * nx + duy * ny + duz * nz > 0;
+}
+
+/*
+ * AND A SLOW KNOCK IS ONE TOO, on a solid. Under GRAZE_SPEED_MAX the judge
+ * calls nothing, and a craft that comes back to the face after the bounce
+ * (a pilot still pitched at it) touches at a walking pace, which the solver
+ * answers as a corner strike again: the ratchet PRESS_UP_DOT's note below
+ * measures, winding the nose onto the face until the craft stands on it and
+ * stuckTick has to set it down. So the frame or the lens on a solid, off the
+ * belly and not on an underside, is the same dull bounce at any speed. The
+ * belly is left alone, so a wall ride, a wall tap and a landing on a roof
+ * stay physics, and so is a prop alone under a smack's speed, so a clipped
+ * gate still only costs rotor speed. A prop alone at GRAZE_SPEED_MAX or more
+ * is a head on hit that met the front discs first, which the judge does not
+ * call a crash (it wants the frame) and the solver winds onto the nose all
+ * the same: measured at 12 m/s, 5.4 rad/s of pitch in 12 ms, so it bounces.
+ * The ground is not in this: a craft at rest on its side would hop on the
+ * spot for ever, where today it lies still and turtles.
+ *
+ * KNOCK_CLOSING_MIN is the closing speed it takes: a step that still
+ * reports the face the bounce has just left closes at nothing, and a hull
+ * resting against a face by a millimetre is the solver's to hold.
+ */
+export const KNOCK_CLOSING_MIN = 0.05;
+export function solidContactKnock(rep, qw, qx, qy, qz, c, s, both) {
+  return (rep[8] > 0 ? rep[1] >= KNOCK_CLOSING_MIN : rep[1] >= GRAZE_SPEED_MAX) && rep[6] > CRASH_UNDERSIDE_NZ
+    && !onBase(bodyUpDotWorld(qw, qx, qy, qz, rep[4], rep[5], rep[6], c, s), both);
 }
 
 /*
@@ -2706,16 +3135,37 @@ export function thrustIntoFace(nx, ny, nz, ux, uy, uz) {
 export const SURFACE_SPEED_MAX = 60.0;
 
 /* Perch: freeze only when the hull is settled enough that a takeoff from
- * leftover bounce would be a lie. */
-export const PERCH_SPEED = 2.0;   /* m/s, linear */
+ * leftover bounce would be a lie.
+ *
+ * A SLIDE RUNS TO ITS OWN STOP, since 2026-10-18. The owner: "i want to be
+ * able to slide the quad along the ground a bit, like a trick when you hit
+ * the ground, there is some friction, but i can slide to a stop...at the
+ * moment i grab the ground with a smack and stop jaringly". At 2 m/s the
+ * perch was the jar: a belly slide on the grass was frozen dead from a
+ * running pace the frame it dropped under it. At 0.5 the grass has already
+ * done nearly all of the stopping (GROUND_MU below takes 0.5 m/s off in
+ * about 85 ms), so what the perch freezes is a craft that has all but
+ * stopped. A landing straight down still perches within a frame or two,
+ * because the grass has no bounce and takes the descent out on the touch. */
+export const PERCH_SPEED = 0.5;   /* m/s, linear */
 export const PERCH_RATE = 2.5;    /* rad/s */
 
 /* Grass / dirt. Restitution is zero: a real 5 inch on turf is a dead
- * thump, not a bounce. Mu is high enough that a belly landing dumps
- * the slide in a few tens of centimetres; the plant also damps leftover
- * tangent speed once the hull is seated. A props-down arrival is a
- * full stop, not a slide. */
-export const GROUND_MU = 1.40;
+ * thump, not a bounce. A props-down arrival is a full stop, not a slide.
+ *
+ * Mu was 1.40 until 2026-10-18, rubber on a dry road, and the owner's report
+ * (PERCH_SPEED above has his words) was that touching down grabbed the
+ * ground. It did twice over: the touch itself, where the friction cone is
+ * mu times the normal impulse, took 1.4 m/s of run off for every 1 m/s of
+ * descent in a millisecond, and the seated slide behind it stopped at 13.7
+ * m/s^2, so a 12 m/s belly arrival was down to a walk in a fifth of a
+ * second. 0.6 is a plastic and carbon belly on short turf: the touch keeps
+ * most of its run, and the slide stops at 5.9 m/s^2, so 10 m/s runs about
+ * 8.5 m over 1.7 s. It is the one number to move if the slide reads as ice
+ * (higher) or still as glue (lower). The plant reads it for the touch, the
+ * seated slide and the spin on the belly alike (src/native/sim.c), and it
+ * still holds a parked craft on a 30 degree slope. */
+export const GROUND_MU = 0.6;
 export const GROUND_E = 0.0;
 
 /*
@@ -2833,7 +3283,7 @@ export const DIRT_UPZ = 0.50;
  * attitude. 91 percent of a RaceGOW opening now scores where 69 did.
  */
 const DIRT_SPAN = 0.22 / FIVE_INCH_WORLD_R;
-export const BURIED_MARGIN = 0.10;
+export let BURIED_MARGIN = 0.10;
 
 /* The band for the airframe currently seated, in WORLD metres, because the
  * clearance every caller measures is a world height above a world surface. */
@@ -2841,12 +3291,65 @@ export function dirtClearance() {
   return CRAFT_WORLD_R * DIRT_SPAN;
 }
 
-export function upsetOnDirt(upz, clearance, inContact) {
-  /* The plant hit flag is still not read: a bounce can drop it for a
-   * frame, so a craft that is plainly on the floor reads as airborne on
-   * exactly the frame it touches. Clearance is the honest contact test
-   * and it is all this uses. */
-  void inContact;
+/*
+ * HOW LONG THE PLANT MUST HAVE BEEN OFF THE GROUND before a hard tilted craft
+ * low in a gate is a craft flying low and not a craft lying on the deck, ms.
+ *
+ * A pilot, 2026-11-28, on WA State Champs 2026 (the owner's recording): "i
+ * can fly under these gates". The gates stand on the grass. What the clip
+ * shows is a dive at gate 8 from 4 m, nose down about 70 degrees (a 45
+ * degree camera looking some 25 degrees below the horizon), through the
+ * bottom of the opening at 0.2 to 0.3 m and 65 km/h, and the gate not
+ * counted. 0.2 m is inside the five inch's 0.22 m band and 70 degrees is past
+ * DIRT_UPZ, so the band called a clean low dive a craft on its side on the
+ * dirt and threw the pass away, silently, and from the seat a gate that does
+ * not count when the green is above you reads as a gate you went under. At
+ * that attitude the hull's lowest point is 3.5 cm off the grass, the OSD had
+ * the craft at 4.0 m a second before the gate, and the bounce counter did not
+ * move until the craft touched the grass some 0.2 s after it.
+ *
+ * The band could not tell the two apart because it was a height and nothing
+ * else, and the comment it replaced said why the plant's hit flag was not
+ * read: a bounce can drop it for a frame. So the evidence is taken over time
+ * rather than off one frame. The shell counts the milliseconds since any step
+ * of the plant last reported a ground contact (every step of a frame, not the
+ * last one), and a craft that has been off the ground this long, whose tilt
+ * aware hull (craftVerticalHalf) is clear of the surface, and whose props are
+ * on the upper side, is in the air, which is the rule this file already had
+ * above the band.
+ *
+ * WHY THE PROPS MUST BE ON THE UPPER SIDE. Measured on the plant, 2026-11-28:
+ * a five inch that settles on its back on the grass comes to rest about 14
+ * degrees off flat, body up -0.97, with its centre 0.058 m up, and from then
+ * on the plant reports NO ground contact at all, for as long as it lies
+ * there. So for a craft upside down the count says nothing, and the hull test
+ * alone keeps it out by 1.1 cm. Upside down in the bottom of a gate stays
+ * refused whatever the count says, which is the old answer, and the pass a
+ * pilot actually flies there, a dive or a hard banked turn, is props up.
+ * Nothing settles on its side: the same rest test, from 60 to 180 degrees,
+ * rolls every one either upright or onto its back.
+ *
+ * WHY THREE QUARTERS OF A SECOND. Measured on the plant the same day, one
+ * step a frame (the most a frame can count, see src/main.js msSinceGround),
+ * judged and dull bounced as the shell does: the eight crash-pacing
+ * scenarios and 300 crashes into the grass (runs at 5 to 20 m/s from 0.5 to
+ * 3 m, an acro stick of roll and pitch held into the ground at throttle 0, 0.3
+ * and 0.7). At every step after the first contact where this would decide
+ * (in the band, past DIRT_UPZ, props up, hull clear), the longest the craft
+ * had been off the grass was 0.40 s at throttle 0 and 0.56 s at 0.3. At 0.7
+ * it was 1.9 s, which is a pilot holding a flip at seven tenths throttle, and
+ * that is flying: the same flip a metre higher scores already. The reported
+ * dive had been off the ground for more than a second. scripts/dirt-air-check.js
+ * holds the crashes under this and the dive over it.
+ */
+export const DIRT_AIR_MS = 750;
+
+/*
+ * `airMs` is how long the plant has been off the ground, in ms of sim time,
+ * or 0 when that is unknown, which is the old rule exactly: a caller that does
+ * not know is judged on the band and the tilt alone, the conservative answer.
+ */
+export function upsetOnDirt(upz, clearance, airMs = 0) {
   if (clearance >= dirtClearance()) {
     /* Off the deck. Whatever the attitude, this is flight, which is why
      * an inverted punch through a gate still scores. */
@@ -2854,9 +3357,25 @@ export function upsetOnDirt(upz, clearance, inContact) {
   }
   /* On the deck. Props up is a bounce and it flies; on its side or
    * upside down is the accident this whole predicate exists for. */
-  return upz < DIRT_UPZ;
+  if (!(upz < DIRT_UPZ)) {
+    return false;
+  }
+  /* Unless it is not on the deck at all: props up, off the ground long
+   * enough, its hull clear of it at the attitude it is flying. See
+   * DIRT_AIR_MS. */
+  if (upz >= 0 && airMs >= DIRT_AIR_MS) {
+    if (clearance > craftVerticalHalf(Math.sqrt(1 - upz * upz))) {
+      return false;
+    }
+  }
+  return true;
 }
 
+/*
+ * `opts.airMs` is the plant's time off the ground (see DIRT_AIR_MS). A hit on
+ * this frame, `opts.hits`, says the craft is on the ground now whatever the
+ * count says, so it wins.
+ */
 export function shouldScorePass(prev, curr, opts) {
   const heightAt = opts.heightAt;
   let minClear = opts.clearance;
@@ -2877,7 +3396,7 @@ export function shouldScorePass(prev, curr, opts) {
       }
     }
   }
-  if (upsetOnDirt(opts.upz, minClear, opts.hits > 0)) {
+  if (upsetOnDirt(opts.upz, minClear, opts.hits > 0 ? 0 : (opts.airMs ?? 0))) {
     return false;
   }
   return true;
@@ -2924,6 +3443,132 @@ export const TURTLE_INVERT_UPZ = -0.95;
 export const TURTLE_STICK_MIN = 0.08;
 export const TURTLE_WAIT_RATE = 1.0;
 export const TURTLE_FLIP_MS = 380;
+
+/*
+ * HELD STILL BY SOMETHING, the pose half of stuckTick in src/main.js, which
+ * sets a craft down nearby once this has been true for STUCK_MS of sim time.
+ * Still is under STUCK_SPEED and STUCK_RATE, as it always was there.
+ *
+ * Past 60 degrees from level (TURTLE_EXIT_UPZ) still is the whole test,
+ * because a craft that far over cannot hold still in the air: if it is
+ * still, something is holding it. In 3D, within 60 degrees of flat on its
+ * back is its other base and is left alone, as one on its belly is.
+ *
+ * LEANING ON A SOLID, since 2026-10-29, bug-6c405527: "Whenever I hit a wall,
+ * i sometimes glitch in and get stuck, forcing me to start over". Its report
+ * had the craft 0.1 m up at the foot of a wall, 52 degrees over (upZ 0.62),
+ * at 0 m/s, not landed, the sticks centred and the keyboard holding hover.
+ * The 60 degree test never saw it, so nothing set it down, and nothing the
+ * pilot could do got it out: flown through the real plant into a wall from
+ * a low hover, the craft wedges in the corner of the wall and the ground,
+ * where pitching either way drives a blade into one of the two faces and the
+ * thrust presses it into the wall. Full pitch back with full throttle for a
+ * second moves it under 5 mm (scripts/wallpin-check.js). Past the perch's own
+ * tilt a craft cannot hold still in the air either, so the same argument
+ * holds from LAND_TILT_MAX_DEG, but only beside a solid: that is what is
+ * holding it. It keeps an upright craft pressed to a ceiling or a wall out of
+ * this, which a pilot flies away from, and a craft resting on a steep
+ * hillside, which the ground plane tilts under and which takes off again.
+ *
+ * BESIDE, NOT TOUCHING. onSolid is a solid within the craft's own swept
+ * radius of its centre, the same reach the shell's set down spot has to be
+ * clear by, and not the plant's contact report. A wedged craft rests on the
+ * ground's two contacts and meets the wall only now and then: measured on
+ * that crash, 336 of 2000 steps, and once nothing for 544 ms while it sat
+ * still against it. Asked by contact, the clock broke on every gap.
+ *
+ * STUCK_LEAN_UPZ is cos(LAND_TILT_MAX_DEG) written as a number, so the test
+ * is the same comparison on every engine; wallpin-check holds the two
+ * together.
+ */
+export const STUCK_SPEED = 0.3;   /* m/s */
+export const STUCK_RATE = 1.5;    /* rad/s */
+export const STUCK_LEAN_UPZ = 0.9063;
+
+/*
+ * A KNOCK IS NOT A MOVE: stuckTick's clock, one frame at a time.
+ *
+ * Found on the bug board run of 2026-11-07, chasing bug-20d37c64 ("the screen
+ * is stopped, I only hear it moving"): crash-check's own head on hit at 10 m/s
+ * with the throttle cut, in the town, about one run in two. The craft drops
+ * off the shopfront into the 10 cm slot between it and the wooden fence in
+ * front of it, and lies there on its side (up 0.13 past vertical, 0.13 m up)
+ * for good. Its position did not change by a millimetre in seven seconds, and
+ * it was never set down, while the bounce counter ran on at about fifteen a
+ * second, which is what the pilot hears.
+ *
+ * The reason is in two numbers. A knock (CrashJudge.knock) puts the craft off
+ * the face at DULL_OUT_MIN, 0.3 m/s, and a craft is still only under
+ * STUCK_SPEED, also 0.3 m/s. So every knock is a frame that is not still, the
+ * frame trace shows them every few hundred milliseconds at exactly 0.300 m/s
+ * and no spin, and the contact jitter between them reaches 1.75 rad/s against
+ * STUCK_RATE's 1.5. Each one restarted the 1.5 s clock, and the craft that
+ * the clock exists for, held where no stick does anything, could buzz in
+ * place for ever.
+ *
+ * So the clock asks whether the craft MOVED, not whether this frame was
+ * quiet. A quiet frame (under both limits) runs it as before and marks where
+ * the craft lies. A frame that is not quiet runs it on only while the craft
+ * is still within STUCK_DRIFT_M of that mark and its upZ within
+ * STUCK_DRIFT_UPZ of it: a knock or a buzz where it lies. A tumble, a slide,
+ * a flip or a pilot flying out moves it past either and stops the clock,
+ * which is the rule's own sentence in src/main.js. The pose half is
+ * heldStill's, asked with the motion taken out.
+ *
+ * Any frame in that pose starts the clock and marks the place, quiet or not,
+ * because the same craft stood on edge across the slot is knocked on EVERY
+ * frame (0.300 m/s and no spin, frame after frame) and never has a quiet one.
+ * That is safe for the reason the rule was safe: a craft past the perch's
+ * tilt beside a solid, or past 60 degrees anywhere, cannot stay within 5 cm
+ * of one place for a second and a half in the air. Falling covers 5 cm in a
+ * tenth of a second, and a craft in flight in any pose leaves the mark in a
+ * frame or two.
+ *
+ * `c` is the clock: { since, x, y, z, upz }, since -1 when stopped, on the
+ * caller's own time base. Returns whether the craft counts as held this
+ * frame; the caller compares now with c.since. Allocation free.
+ */
+export const STUCK_DRIFT_M = 0.05;
+export const STUCK_DRIFT_UPZ = 0.1;
+
+export function stuckClockStep(c, nowMs, x, y, z, upz, posed, quiet) {
+  if (!posed) {
+    c.since = -1;
+    return false;
+  }
+  if (c.since >= 0 && !quiet) {
+    const dx = x - c.x;
+    const dy = y - c.y;
+    const dz = z - c.z;
+    const du = upz - c.upz;
+    if (dx * dx + dy * dy + dz * dz > STUCK_DRIFT_M * STUCK_DRIFT_M
+      || du > STUCK_DRIFT_UPZ || du < -STUCK_DRIFT_UPZ) {
+      c.since = -1;
+      return false;
+    }
+    return true;
+  }
+  if (c.since < 0) {
+    c.since = nowMs;
+  }
+  c.x = x;
+  c.y = y;
+  c.z = z;
+  c.upz = upz;
+  return true;
+}
+
+export function heldStill(upz, speed, rateMag, onSolid, threeD) {
+  if (!(speed < STUCK_SPEED) || !(rateMag < STUCK_RATE)) {
+    return false;
+  }
+  /* How upright it is on a base it can fly from: in 3D either face is one. */
+  const base = threeD ? Math.abs(upz) : upz;
+  if (base < TURTLE_EXIT_UPZ) {
+    return true;
+  }
+  return Boolean(onSolid) && base < STUCK_LEAN_UPZ;
+}
 
 /*
  * THE HALO AND THE HOP ARE LENGTHS ABOUT THE AIRCRAFT, the same argument
@@ -3245,12 +3890,12 @@ export function groundOutcome(descentRate, horizontal, tiltDeg) {
  * nudges that far, so a centre more than that inside is not leftover
  * slop, it is through the face.
  */
-export const CLIP_CENTER_EPS = 0.010;
-export const CLIP_DEEP = 0.08;
+export let CLIP_CENTER_EPS = 0.010;
+export let CLIP_DEEP = 0.08;
 export const CLIP_CONFIRM_MS = 180;
 export const STUCK_UNRESOLVED_MS = 350;
-export const STUCK_TRAVEL_MAX = 0.40;
-export const BURIED_DEPTH = 0.22;
+export let STUCK_TRAVEL_MAX = 0.40;
+export let BURIED_DEPTH = 0.22;
 export const BURIED_CONFIRM_MS = 180;
 export const CLIP_CRASH_HOLD_MS = 800;
 export const CLIP_SPAWN_GRACE_MS = 500;
@@ -3293,7 +3938,7 @@ export const THRASH_RATE = 12.0;      /* rad/s, about 690 deg/s */
  */
 export const THRASH_THROTTLE = 0.55;
 export const THRASH_MS = 700;
-export const THRASH_TRAVEL = 0.60;
+export let THRASH_TRAVEL = 0.60;
 
 /*
  * WHERE A CRASHED CRAFT IS PUT BACK: SET DOWN ON A FLAT SURFACE, the ground
@@ -3361,14 +4006,19 @@ export const THRASH_TRAVEL = 0.60;
  * and went back to the start line; the plain answer, the same pavement a
  * quarter metre out from the wall, was never asked. Measured 2026-09-24.
  */
-const RECOVER_OUT = [0, 0.25, 0.5, 1.0, 1.5, 2.0, 2.75, 3.5];
+const RECOVER_OUT = SIM_RECOVER_OUT.slice();
 const RECOVER_DIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const FOOTPRINT = [[1, 0], [-1, 0], [0, 1], [0, -1],
   [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2]];
 const FLAT_TOL = 0.5;
 /* A millimetre over a seated box top. Not behaviour, a margin: the boxes
- * are float32 and the hull is float64, and exactly touching reads as clear
- * today, measured, but a rounding the other way would refuse a whole roof. */
+ * are float32 and the hull is float64, and exactly touching read as clear
+ * where this was measured, but a rounding the other way would refuse a
+ * whole roof. It did, on 2026-12-09: the Quad Ball arena's pitch is a box
+ * 0.06 m high, its top 0.0599999986 in float32, and a hull seated on it
+ * touched it with no overlap at all, which the seat rule in restSpotAt did
+ * not take, so X found no spot anywhere on the pitch and fell back to the
+ * full reset. A touch (an overlap of nothing) is seated too now. */
 const SEAT_CLEAR = 0.001;
 /* How far the parked hull must be able to rise before it meets anything, in
  * swept radii: a whole swept diameter, which is room to lift off the surface
@@ -3416,8 +4066,13 @@ const TAKEOFF_ROOM_SPAN = 2;
  * still left under 5 cm. One metre leaves the rings' widest step of 0.75 m
  * room to be crossed.
  */
-const REST_MARGIN = CRAFT_WORLD_R * TAKEOFF_ROOM_SPAN;
-const REST_MARGIN_DRAG = 1.0;
+/* REST_MARGIN was CRAFT_WORLD_R times the span, read once at module load,
+ * when the five inch is seated: 0.347 m, and both airframes are that size
+ * at a world scale of 1. It stays that number, in sim metres, and follows
+ * the world scale through seatWorldLengths like the lengths above. */
+const SIM_REST_MARGIN = CRAFT_WORLD_R * TAKEOFF_ROOM_SPAN;
+let REST_MARGIN = SIM_REST_MARGIN;
+let REST_MARGIN_DRAG = SIM_REST_MARGIN_DRAG;
 
 /* Can a craft be set down on the surface under (px, pz), seen from fromY?
  * Writes the parked centre and the surface to `out` when it can. */
@@ -3440,7 +4095,7 @@ export function restSpotAt(colliders, surfaceAt, restHeight, px, pz, fromY, out)
     const hull = (y, rise = 0) => colliders.hit(px, y, pz, px, y + rise, pz, craftVerticalHalf(0), 0, 0, 0, 1, craftVerticalOffset());
     let kind = hull(seat + restHeight);
     if (kind >= 0 && colliders.hitMoving < 0 && colliders.hitIndex >= 0 && colliders.fbox[colliders.hitIndex] === 1
-      && colliders.hitNy > 0.5 && colliders.hitPen === 0 && colliders.hitOverlap > 0
+      && colliders.hitNy > 0.5 && colliders.hitPen === 0 && colliders.hitOverlap >= 0
       && colliders.hitOverlap <= restHeight) {
       seat += colliders.hitOverlap + SEAT_CLEAR;
       kind = hull(seat + restHeight);

@@ -5,7 +5,7 @@
  * WHAT IT IS. One 1200 by 630 frame of the thing, in the real renderer,
  * built by src/share/orbit.html from the board's own copy and seen from
  * above and to one side of its middle, with the WebFPV wordmark over the
- * top left exactly as og.png has it over the race field. So a pasted link
+ * top left the way the default card (og.jpg) lays it out. So a pasted link
  * to somebody's track shows their whole track, and says whose product it
  * is in the same letters the title screen says it in. A RaceGOW room is
  * seen from inside, the way the board's sheet sees it.
@@ -62,6 +62,13 @@ import { postShareCard } from './board.js';
 export const CARD_W = 1200;
 export const CARD_H = 630;
 
+/* The picker's thumbnail: the board's THUMB_WIDTH and THUMB_HEIGHT in its
+ * src/validate.js, which refuses any other size. */
+export const THUMB_W = 960;
+export const THUMB_H = 540;
+const THUMB_BYTES_AIM = 160_000;
+const THUMB_QUALITIES = [0.88, 0.82, 0.76, 0.7];
+
 /*
  * UNDER 300 kB, because WhatsApp is reported to drop a preview picture
  * over about that, and it is the one platform where a big card fails
@@ -87,7 +94,7 @@ const UI_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
  * weight, 0.08em of letter spacing, WEB in cream and FPV in sakura, a hard
  * dark shadow three pixels down and right and a soft one ten pixels under.
  * 96 px is what the title's clamp comes to at 1200 wide, which is what it
- * was when scripts/og.js took og.png, so the two cards carry one mark at
+ * was when scripts/og.js took the old og.png, so the two cards carry one mark at
  * one size in one place.
  *
  * One glyph at a time rather than with ctx.letterSpacing, which Safari only
@@ -175,6 +182,26 @@ export function composeCard(frame) {
   return card;
 }
 
+/*
+ * The thumbnail out of a frame drawn at twice its size: brought down in two
+ * halving steps would be finer still, but one step with the browser's high
+ * quality filter is already past what a 960 wide JPEG keeps. No wordmark
+ * and no shading, because the picker's own type sits beside the picture,
+ * never on it.
+ */
+export function composeThumb(frame) {
+  const thumb = document.createElement('canvas');
+  thumb.width = THUMB_W;
+  thumb.height = THUMB_H;
+  const ctx = thumb.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = DEEP;
+  ctx.fillRect(0, 0, THUMB_W, THUMB_H);
+  ctx.drawImage(frame, 0, 0, THUMB_W, THUMB_H);
+  return thumb;
+}
+
 function jpegOf(canvas, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -201,6 +228,21 @@ export async function encodeCard(canvas) {
       throw new Error('This browser does not write JPEG, so it cannot make a share card.');
     }
     if (bytes.length <= CARD_BYTES_AIM) {
+      break;
+    }
+  }
+  return bytes;
+}
+
+/* The thumbnail's encode, on encodeCard's terms with its own aim. */
+export async function encodeThumb(canvas) {
+  let bytes = null;
+  for (const quality of THUMB_QUALITIES) {
+    bytes = await jpegOf(canvas, quality);
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+      throw new Error('This browser does not write JPEG, so it cannot make a thumbnail.');
+    }
+    if (bytes.length <= THUMB_BYTES_AIM) {
       break;
     }
   }
@@ -249,8 +291,12 @@ export function cardPageUrl({ kind, id, board }) {
  * browsers stop running timers in. It is removed however this ends, which
  * takes its WebGL context and its copy of the world with it.
  */
-export function renderShareCard({ kind, id, board }) {
+export function renderShareCard({ kind, id, board, signal = null }) {
   return new Promise((resolve, reject) => {
+    if (signal && signal.aborted) {
+      reject(new Error('The share card was put off.'));
+      return;
+    }
     const frame = document.createElement('iframe');
     frame.title = 'Drawing the share card';
     frame.setAttribute('aria-hidden', 'true');
@@ -262,19 +308,31 @@ export function renderShareCard({ kind, id, board }) {
     ].join('; ');
 
     let timer = 0;
+    /* `signal` stops the drawing and takes the frame away, for a caller that draws only
+     * while nobody is flying (src/share/tinylaps.js). */
+    const onAbort = () => finish(reject, new Error('The share card was put off.'));
     const finish = (fn, value) => {
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
       frame.remove();
       fn(value);
     };
+    if (signal) {
+      signal.addEventListener('abort', onAbort);
+    }
     function onMessage(event) {
       if (event.source !== frame.contentWindow) {
         return;
       }
       const data = event.data || {};
       if (data.type === 'webfpv-card' && data.buffer) {
-        finish(resolve, new Uint8Array(data.buffer));
+        finish(resolve, {
+          card: new Uint8Array(data.buffer),
+          thumb: data.thumb ? new Uint8Array(data.thumb) : null,
+        });
       } else if (data.type === 'webfpv-card-error') {
         finish(reject, new Error(data.error || 'The share card could not be drawn.'));
       }
@@ -295,16 +353,33 @@ export function renderShareCard({ kind, id, board }) {
  * Returns { ok, bytes } when the board took it, and { error } with a
  * sentence when anything on the way did not. Never throws.
  */
-export async function sendShareCard({ kind, id, board, editKey }) {
+export async function sendShareCard({
+  kind, id, board, editKey, signal = null,
+}) {
   if (!id || !board) {
     return { error: 'There is no published copy to draw.' };
   }
   try {
-    const bytes = await renderShareCard({ kind, id, board });
-    await postShareCard({
-      kind, id, card: base64Of(bytes), editKey, origin: board,
+    const drawn = await renderShareCard({
+      kind, id, board, signal,
     });
-    return { ok: true, bytes: bytes.length };
+    await postShareCard({
+      kind, id, card: base64Of(drawn.card), editKey, origin: board,
+    });
+    /* The picker's thumbnail rides along. A board older than thumbnails
+     * answers 404 and the card still counts as sent. */
+    let thumb = false;
+    if (drawn.thumb) {
+      try {
+        await postShareCard({
+          kind, id, card: base64Of(drawn.thumb), editKey, origin: board, slot: 'thumb',
+        });
+        thumb = true;
+      } catch (e) {
+        console.warn('The thumbnail was not taken by the board.', e);
+      }
+    }
+    return { ok: true, bytes: drawn.card.length, thumb };
   } catch (e) {
     return { error: e && e.message ? e.message : String(e) };
   }

@@ -133,6 +133,10 @@ async function main() {
     check('a Save on the five inch flies its edits', s.loaded === 'custom' && s.pRoll === 55, say(s));
 
     await seat(page, 'whoop65');
+    /* The whoop's stock is the five inch's tune again since 2026-10-23
+     * (configs/airframes.js, defaultTune), p_roll 45, because it flies the
+     * five inch's plant. What this asserts is unchanged: with no edits of its
+     * own the whoop flies its stock, not the five inch's saved 55. */
     s = await settled(page, 'whoop65', 'betaflight-default', 45);
     check('the whoop has no edits of its own yet, so it flies the stock tune',
       s.tune === 'betaflight-default' && s.loaded === 'betaflight-default' && s.pRoll === 45, say(s));

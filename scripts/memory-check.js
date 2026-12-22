@@ -67,8 +67,14 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
  * page has already imported is not fetched again, so visited after the town
  * its borrowing is invisible and the BORROWS check below passes by seeing
  * nothing. The town learns nothing from the order: it imports nothing of
- * Your map's. */
-const HEAVY = ['built', 'city'];
+ * Your map's.
+ *
+ * Nick Burns' house goes LAST, and Heads' house after it. Each is Your
+ * map's pipeline with a document and a structure of its own, so after Your
+ * map the only thing either can fetch is its own three files, and what the
+ * default run asks of it is the release. Their borrowing is proved on its
+ * own, first in a page of its own: --map=house, --map=heads. */
+const HEAVY = ['built', 'city', 'house', 'heads', 'bardwell', 'warehouse', 'goats', 'sunny', 'towers', 'kaza', 'shiokaze', 'factory', 'airfield', 'hotaru', 'dunes', 'arctic', 'haikyo'];
 
 /*
  * WHAT BOOT MAY TAKE FROM THE PROPS LIBRARY, AND WHY IT IS NOT NOTHING.
@@ -176,6 +182,66 @@ const BORROWS = {
     ],
   },
 };
+/* Since 2026-11-01 (bc017782) Your map's parked cars take their decal
+ * colours from Sunnyfield's palette merge, src/maps/built/cars.js. One
+ * module, which imports only three. */
+BORROWS.built.sunny = ['palette.js'];
+/* Nick Burns' house is built by Your map's pipeline (src/maps/house/index.js
+ * calls src/maps/built/index.js), so it takes all of Your map and what Your
+ * map takes from the town, and nothing else. */
+BORROWS.house = {
+  built: [
+    'index.js', 'place.js', 'road.js', 'starter.js', 'looks.js', 'egg.js',
+    'traffic.js', 'roadmesh.js', 'cars.js', 'ground.js', 'logosurface.js',
+  ],
+  city: BORROWS.built.city,
+};
+/* Heads' house the same way (src/maps/heads/index.js). */
+BORROWS.heads = BORROWS.house;
+/* And Joshua Bardwell's house (src/maps/bardwell/index.js). */
+BORROWS.bardwell = BORROWS.house;
+/* And Thomas More's Shop (src/maps/warehouse/index.js). */
+BORROWS.warehouse = BORROWS.house;
+/* And the goat map (src/maps/goats/index.js), which is built by Heads'
+ * house's own builder. */
+BORROWS.goats = {
+  ...BORROWS.house,
+  heads: ['index.js', 'heads.js', 'logos.js', 'man.js', 'mandraw.js', 'yard.js'],
+};
+/* And Sunnyfield (src/maps/sunny/index.js). */
+BORROWS.sunny = BORROWS.house;
+/* And Kazesuna Dunes (src/maps/dunes/index.js). */
+BORROWS.dunes = BORROWS.house;
+/* And Kamome Wharf (src/maps/dock/index.js), which folds its batches with
+ * Sunnyfield's palette merge. */
+BORROWS.dock = { ...BORROWS.house, sunny: ['palette.js'] };
+/* And Hamakaze Works (src/maps/factory/index.js), which also merges its
+ * batches with Sunnyfield's palette. */
+BORROWS.factory = { ...BORROWS.house, sunny: ['palette.js'] };
+/* And Kumoi Towers (src/maps/towers/index.js), which folds its batches
+ * with Sunnyfield's palette merge. */
+BORROWS.towers = { ...BORROWS.house, sunny: ['palette.js'] };
+/* And Kazahana Plain (src/maps/kaza/index.js), which takes Sunnyfield's
+ * palette merge and nothing else of it. */
+BORROWS.kaza = { ...BORROWS.house, sunny: ['palette.js'] };
+/* And Shiokaze Point (src/maps/shiokaze/index.js), which merges its colours
+ * with Sunnyfield's palette merge. */
+BORROWS.shiokaze = { ...BORROWS.house, sunny: ['palette.js'] };
+/* Since 2026-11-01 (3bf61089) Shiokaze and Hyoura Island draw one inked sea,
+ * Your map's src/maps/built/sea.js, which takes only the town's toon.js. */
+BORROWS.shiokaze.built = [...BORROWS.house.built, 'sea.js'];
+/* And Kazami Airfield (src/maps/airfield/index.js), which borrows the same. */
+BORROWS.airfield = BORROWS.house;
+/* And Hotaru Valley (src/maps/hotaru/index.js), which merges its batches
+ * with Sunnyfield's palette. */
+BORROWS.hotaru = { ...BORROWS.house, sunny: ['palette.js'] };
+/* And Hyoura Island (src/maps/arctic/index.js), which folds its batches
+ * with Sunnyfield's palette merge. */
+BORROWS.arctic = { ...BORROWS.house, sunny: ['palette.js'] };
+BORROWS.arctic.built = [...BORROWS.house.built, 'sea.js'];
+/* And Tsukimi Danchi (src/maps/haikyo/index.js), which folds its batches
+ * with Sunnyfield's palette. */
+BORROWS.haikyo = { ...BORROWS.house, sunny: ['palette.js'] };
 
 /* The URLs under another world that this one is not allowed to have. */
 function bleedOf(urls, id, other) {
@@ -211,7 +277,11 @@ async function main() {
       s.graphics = 'low';
       s.graphicsAuto = false;
       localStorage.setItem(k, JSON.stringify(s));
-    } catch (e) { /* Storage refused. The run still boots. */ }`],
+    } catch (e) { /* Storage refused. The run still boots. */ }`,
+    /* Resource timing keeps 250 entries unless told otherwise and drops
+     * the rest without a word, so a third world visited after a boot, Your
+     * map and the town read as having fetched nothing. */
+    'performance.setResourceTimingBufferSize(100000);'],
   });
 
   const failures = [];

@@ -11,13 +11,16 @@
  * shell, on the field, in headless Chromium, and asks the page and the
  * module rather than the source.
  *
- * Five pages, because the situations must not share a profile:
+ * Six pages, because the situations must not share a profile:
  *
- *   STOCK       default settings. The module must never be called, the
- *               record key must carry no suffix, the group must not be
- *               drawn, and the page must be what it was.
- *   ON, UNTOUCHED  the mode on and every slider at 100. Still stock, to the
- *               call: the group is drawn and the exports are not invoked.
+ *   STOCK       default settings. The module is called once, to seat the
+ *               five inch's default Air grip of 110 (TUNE_DEFAULTS in
+ *               src/share/tune.js, since 2026-10-21) and never again, the
+ *               record key carries no suffix, the group is not drawn, and
+ *               the page is what it was.
+ *   ON, UNTOUCHED  the mode on and every slider on its default. Still
+ *               stock, to the call: the group is drawn and the exports are
+ *               not invoked beyond that one seating call.
  *               On a screen with room its card is raised once and retired
  *               at takeoff, and never beside the Weight card.
  *   TUNED       the mode on, Air grip 85. The module reads back 0.85, the
@@ -37,6 +40,10 @@
  *               the board's own validator. The page the numbers come from.
  *               Whether that spring number holds altitude is not asked here:
  *               scripts/motor-kv-check.js flies it against the module.
+ *   TOUCH       the mode on, Air grip 85, thirty seconds flown on the thumb
+ *               plates of a tablet. The ticket says touch, what flew it,
+ *               though on Results the plates are away and the keyboard holds
+ *               the sticks (bug-1870aa84).
  *
  * Overlap is judged against the Weight slider alone, never against nothing:
  * a 390 px wide desktop window already has the Weight block on the pack bar
@@ -49,6 +56,7 @@
  * and are never committed.
  *
  * Usage: node scripts/tune-check.js [--no-flight]
+ *        [--only=stock|untouched|phone|motor|tuned|touch]
  *   --no-flight  skip the thirty second flight and feed the end of flight
  *                question an injected flight instead. Seconds, not minutes.
  * Exit code is the number of failures.
@@ -166,6 +174,18 @@ async function openFlight({
     height,
     touch,
     url: '/index.html',
+    /*
+     * THE MODEL A PILOT GETS, not the classic hold the other flying checks
+     * are on (tests/lib/page.js). This check is about what counts as stock:
+     * the Tuned stamp, the record key and the keyboard's hover. Since
+     * 2026-11-14 the five inch ships on Realistic physics, so on the hold
+     * its "stock" five inch is the old model, which is Tuned by the owner's
+     * design, and six lines here failed on main for that reason alone. Flown
+     * as shipped, stock is stock again, the keys name the model with their
+     * own `.real` on the end, and the hover the spring is held to is the
+     * realistic model's.
+     */
+    physics: 'pilot',
     seed: [
       seedSettings({
         ...seated, graphics: 'low', graphicsAuto: false, airframeAsked: true, ...patch,
@@ -269,6 +289,9 @@ const hold = (until, capS, target = 3) => `
   return out;`;
 
 /* The slider rows and the card, as a pilot would find them. */
+/* The tuning group's own rows. The Camera angle row is built from the same
+ * parts and carries .osd-tune-item too, but it sits beside the group, not in
+ * it, and is drawn whether the mode is on or not, so it is not counted here. */
 const GROUP = `
   const box = document.querySelector('.osd-tune');
   const vis = (n) => {
@@ -277,7 +300,7 @@ const GROUP = `
     const cs = getComputedStyle(n);
     return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
   };
-  const items = [...document.querySelectorAll('.osd-tune-item')];
+  const items = [...document.querySelectorAll('.osd-tune .osd-tune-item')];
   const caps = items.filter(vis).map((n) => n.querySelector('.osd-air-cap').textContent);
   const hint = document.querySelector('.osd-tune-hint');
   const reset = document.querySelector('.osd-tune-reset');
@@ -328,9 +351,10 @@ const LAYOUT = `
     view: { w: innerWidth, h: innerHeight },
   };`;
 
-/* Stock, to the call. */
-const isStock = (a) => a.airScale === 1 && a.kvScale === 1 && a.calls === 0 && a.tuned === false
-  && a.flown === null && !/\.[ak]\d+$/.test(a.key);
+/* Stock, to the call: the five inch's defaults, Air grip 110 and Motor power
+ * 100, seated with the one call that takes the module off its own 1.0. */
+const isStock = (a) => a.airScale === 1.1 && a.kvScale === 1 && a.calls === 1 && a.tuned === false
+  && a.flown === null && !/\.[ak]\d+(?:\.real)?$/.test(a.key);
 
 /* ------------------------------------------------------------------ */
 /* 1. A page that never turned the mode on                             */
@@ -342,17 +366,17 @@ async function stockPage() {
   try {
     const a = await ev(AIR);
     check(a.tuning === false, 'tuning is off by default', String(a.tuning));
-    check(isStock(a), 'on the ground the page holds stock and has not called the module', JSON.stringify({
+    check(isStock(a), 'on the ground the page holds stock and called the module once, to seat Air grip 110', JSON.stringify({
       airScale: a.airScale, kvScale: a.kvScale, calls: a.calls, key: a.key.slice(-14),
     }));
-    check(a.moduleAir === null || a.moduleAir === 1, 'the module holds air 1.0', String(a.moduleAir));
+    check(a.moduleAir === 1.1, 'the module holds air 1.1', String(a.moduleAir));
     const g = await ev(GROUP);
     check(g.drawn === false && g.hintUp === false, 'the tuning group is not drawn and its card is not up', JSON.stringify({ drawn: g.drawn, hint: g.hintUp }));
     const up = await ev(hold('t > 3', 30));
     check(!up.faulted && up.maxAbove > 1, 'took off and flew three seconds', `${up.maxAbove.toFixed(1)} m up`);
     const b = await ev(AIR);
-    check(isStock(b), 'in the air it is still stock and the module was never called', JSON.stringify({ calls: b.calls, flown: b.flown }));
-    check(b.moduleAir === null || b.moduleAir === 1, 'the module still holds air 1.0', String(b.moduleAir));
+    check(isStock(b), 'in the air it is still stock and the module was not called again', JSON.stringify({ calls: b.calls, flown: b.flown }));
+    check(b.moduleAir === 1.1, 'the module still holds air 1.1', String(b.moduleAir));
     await shot('stock-flight');
     const late = await ev('return window.__frameFault ? window.__frameFault.message : null');
     const uncaught = page.errors.filter((e) => e.startsWith('uncaught:'));
@@ -368,18 +392,18 @@ async function stockPage() {
 /* ------------------------------------------------------------------ */
 
 async function untouchedPage() {
-  note('ON, UNTOUCHED: the mode on, every slider at 100, on a screen with room');
+  note('ON, UNTOUCHED: the mode on, every slider on its default, on a screen with room');
   const {
     page, ev, resize, shot,
   } = await openFlight({ patch: { feelTuning: true }, width: 1280, height: 720, seenAirHint: false });
   try {
     const a = await ev(AIR);
-    check(a.tuning === true && isStock(a), 'the mode on and nothing moved is stock and has not called the module', JSON.stringify({
+    check(a.tuning === true && isStock(a), 'the mode on and nothing moved is stock, one seating call and no more', JSON.stringify({
       calls: a.calls, airScale: a.airScale, key: a.key.slice(-14),
     }));
     const g = await ev(GROUP);
     const asked = g.caps.join(' | ');
-    check(g.drawn && g.caps.length >= 1 && g.caps.every((c) => /100%$/.test(c)), 'on the ground the group is drawn, every slider at 100', asked);
+    check(g.drawn && g.caps.length >= 1 && g.caps.every((c) => /^(Air grip 110|Motor power 100)%$/.test(c)), 'on the ground the group is drawn, Air grip at 110 and Motor power at 100', asked);
     check(g.hintUp, 'and its card is up, once, on this first flight', String(g.hintUp));
     check(g.resetUp === false, 'Reset to stock is not offered at stock', String(g.resetUp));
     for (const [w, h, label] of [[1600, 900, 'desktop'], [1280, 720, 'laptop'], [960, 540, 'short desktop window']]) {
@@ -400,7 +424,7 @@ async function untouchedPage() {
     check(!up.faulted && up.maxAbove > 1, 'took off', `${up.maxAbove.toFixed(1)} m up`);
     check(up.bothCards === false, 'the two cards are never up together', String(up.bothCards));
     const b = await ev(AIR);
-    check(b.tuning === true && isStock(b), 'in the air with the mode on and nothing moved it is still stock, no export called', JSON.stringify({ calls: b.calls, flown: b.flown }));
+    check(b.tuning === true && isStock(b), 'in the air with the mode on and nothing moved it is still stock, no export called again', JSON.stringify({ calls: b.calls, flown: b.flown }));
     const seen = await ev('return localStorage.getItem("webfpv.tunehint.v1")');
     check(seen === '1', 'the card was retired and remembered at takeoff', String(seen));
     const late = await ev('return window.__frameFault ? window.__frameFault.message : null');
@@ -426,7 +450,7 @@ async function phonePage() {
     const t = await ev('return window.__touch ? window.__touch() : null');
     check(t !== null, 'the page mounted the thumb sticks', t === null ? 'no window.__touch' : '');
     const a = await ev(AIR);
-    check(a.moduleAir === 0.85 && /\.a85$/.test(a.key), 'the module and the key hold Air grip 85 on glass as well', JSON.stringify({ moduleAir: a.moduleAir, key: a.key.slice(-8) }));
+    check(a.moduleAir === 0.85 && /\.a85(?:\.real)?$/.test(a.key), 'the module and the key hold Air grip 85 on glass as well', JSON.stringify({ moduleAir: a.moduleAir, key: a.key.slice(-8) }));
     await sleep(600);
     const g = await ev(GROUP);
     check(g.drawn && g.caps.some((c) => /^Air grip 85%$/.test(c)), 'landed, the group is on the glass', g.caps.join(' | '));
@@ -497,7 +521,7 @@ async function tunedPage(inspect) {
     check(a.tuning && a.airGrip === 85 && a.airScale === 0.85, 'the page holds Air grip 85 as a scale of 0.85', JSON.stringify({ airGrip: a.airGrip, airScale: a.airScale }));
     check(a.moduleAir === 0.85, 'and the module says it has 0.85', String(a.moduleAir));
     check(a.calls === 1, 'with exactly one call to the module, for the one slider that moved', String(a.calls));
-    check(/\.a85$/.test(a.key), 'the record key names it', a.key.slice(-12));
+    check(/\.a85(?:\.real)?$/.test(a.key), 'the record key names it', a.key.slice(-12));
     check(a.tuned === true, 'the race knows laps are off the public board', String(a.tuned));
     const g = await ev(GROUP);
     check(g.drawn && g.caps.some((c) => /^Air grip 85%$/.test(c)), 'the Air grip row reads 85%', g.caps.join(' | '));
@@ -505,7 +529,7 @@ async function tunedPage(inspect) {
 
     /* A slider moved on the ground, the way the pointer moves it. */
     const move = `
-      const r = document.querySelector('.osd-tune-item .osd-air-range');
+      const r = document.querySelector('.osd-tune .osd-tune-item .osd-air-range');
       r.value = ${JSON.stringify('__V__')};
       r.dispatchEvent(new Event('input', { bubbles: true }));
       await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
@@ -513,14 +537,14 @@ async function tunedPage(inspect) {
     await ev(move.replace('"__V__"', '120'));
     const b = await ev(AIR);
     check(b.airGrip === 120 && b.airScale === 1.2 && b.moduleAir === 1.2, 'a slider moved to 120 reaches the module as 1.2', JSON.stringify({ airScale: b.airScale, moduleAir: b.moduleAir }));
-    check(/\.a120$/.test(b.key), 'and the key follows', b.key.slice(-12));
+    check(/\.a120(?:\.real)?$/.test(b.key), 'and the key follows', b.key.slice(-12));
     const stored = await ev(`return JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})).airGrip`);
     check(stored === 120, 'and it was stored', String(stored));
     await ev(clickText('Reset to stock', 'document.querySelector(".osd-tune")'));
     await sleep(300);
     const c = await ev(AIR);
-    check(c.airGrip === 100 && c.airScale === 1 && c.moduleAir === 1, 'Reset to stock sends the module back to 1.0', JSON.stringify({ airScale: c.airScale, moduleAir: c.moduleAir }));
-    check(!/\.[ak]\d+$/.test(c.key) && c.tuned === false, 'and the key and the race are stock again', c.key.slice(-12));
+    check(c.airGrip === 110 && c.airScale === 1.1 && c.moduleAir === 1.1, 'Reset to stock sends the module back to the default, 1.1', JSON.stringify({ airScale: c.airScale, moduleAir: c.moduleAir }));
+    check(!/\.[ak]\d+(?:\.real)?$/.test(c.key) && c.tuned === false, 'and the key and the race are stock again', c.key.slice(-12));
     const gg = await ev(GROUP);
     check(gg.resetUp === false, 'Reset to stock puts itself away', String(gg.resetUp));
     await ev(move.replace('"__V__"', '85'));
@@ -647,7 +671,7 @@ async function tunedPage(inspect) {
       ui.tuneAsked.clear();
       ui.resultsTune = null;
       ui.show('title');
-      ui.setTuneProbe(() => ({ key: '5inch:100:110:100', airframe: '5inch', weight: 100, airGrip: 110, motorKv: 100, gravityScale: 1, airtimeS: 41 }));
+      ui.setTuneProbe(() => ({ key: '5inch:100:115:100', airframe: '5inch', weight: 100, airGrip: 115, motorKv: 100, gravityScale: 1, airtimeS: 41 }));
       ui.maybeAskTune(ui.takeTuneFlight());
       return 1;`);
     const again = await dialogUp(ev, 6000);
@@ -689,7 +713,7 @@ async function tunedPage(inspect) {
 
 /* A slider moved on the ground by its label, the way the pointer moves it. */
 const moveSlider = (label, value) => `
-  const item = [...document.querySelectorAll('.osd-tune-item')]
+  const item = [...document.querySelectorAll('.osd-tune .osd-tune-item')]
     .find((n) => n.querySelector('.osd-air-cap').textContent.startsWith(${JSON.stringify(label)}));
   const r = item.querySelector('.osd-air-range');
   r.value = ${JSON.stringify(String(value))};
@@ -700,49 +724,50 @@ const moveSlider = (label, value) => `
 /* What the page's keyboard spring and the table it reads say, side by side. */
 const SPRING = `
   const s = window.__ui.settings;
-  return { cap: s.rates.throttleCap, af: s.airframe, w: s.weight, v: s.packVoltage, at: window.__input.kbHover };`;
+  return { cap: s.rates.throttleCap, af: s.airframe, w: s.weight, v: s.packVoltage, at: window.__input.kbHover,
+    real: window.__realism().shell !== 0 };`;
 
 async function motorPage(inspect) {
-  note('MOTOR POWER: the mode on, Motor power 110');
-  const { page, ev, shot } = await openFlight({ patch: { feelTuning: true, motorKv: 110 } });
+  note('MOTOR POWER: the mode on, Motor power 110, Air grip on its default');
+  const { page, ev, shot } = await openFlight({ patch: { feelTuning: true, motorKv: 110, airGrip: 110 } });
   try {
     const caps = await ev('return window.__ui.tuneCaps');
     check(caps.kv === true && caps.air === true, 'this build has both exports, so both rows are drawn', JSON.stringify(caps));
     const a = await ev(AIR);
     check(a.motorKv === 110 && a.kvScale === 1.1 && a.moduleKv === 1.1, 'the page holds Motor power 110 as a scale of 1.1 and the module says it has 1.1',
       JSON.stringify({ motorKv: a.motorKv, kvScale: a.kvScale, moduleKv: a.moduleKv }));
-    check(a.calls === 1 && a.airScale === 1 && a.moduleAir === 1, 'with exactly one call, for the one slider that moved, and Air grip never reached the module',
+    check(a.calls === 2 && a.airScale === 1.1 && a.moduleAir === 1.1, 'with two calls, one for Motor power and one seating the default Air grip of 1.1',
       JSON.stringify({ calls: a.calls, airScale: a.airScale, moduleAir: a.moduleAir }));
-    check(/\.k110$/.test(a.key) && !/\.a\d+/.test(a.key) && a.tuned === true, 'the record key names it and the race knows laps are off the public board', a.key.slice(-12));
+    check(/\.k110(?:\.real)?$/.test(a.key) && !/\.a\d+/.test(a.key) && a.tuned === true, 'the record key names it and the race knows laps are off the public board', a.key.slice(-12));
     const g = await ev(GROUP);
-    check(g.drawn && g.caps.includes('Motor power 110%') && g.caps.includes('Air grip 100%'), 'both rows are drawn, Motor power at 110% and Air grip at 100%', g.caps.join(' | '));
+    check(g.drawn && g.caps.includes('Motor power 110%') && g.caps.includes('Air grip 110%'), 'both rows are drawn, Motor power at 110% and Air grip at 110%', g.caps.join(' | '));
     check(g.resetUp, 'Reset to stock is offered', String(g.resetUp));
     await shot('landed-motor-power');
 
     /* The keyboard's throttle springs to hover, and hover moved. */
     const sp = await ev(SPRING);
-    const want = hoverStickPercent(sp.cap, sp.af, sp.w, sp.v, 110) / 100;
-    const stock = hoverStickPercent(sp.cap, sp.af, sp.w, sp.v, 100) / 100;
+    const want = hoverStickPercent(sp.cap, sp.af, sp.w, sp.v, 110, sp.real) / 100;
+    const stock = hoverStickPercent(sp.cap, sp.af, sp.w, sp.v, 100, sp.real) / 100;
     check(Math.abs(sp.at - want) < 1e-12 && sp.at < stock, 'the keyboard spring rests at the hover for Motor power 110, lower on the stick than stock',
       `${sp.at.toFixed(4)} against ${stock.toFixed(4)} stock`);
 
     /* A slider moved on the ground arrives, and the spring follows it. */
     await ev(moveSlider('Motor power', 90));
     const b = await ev(AIR);
-    check(b.motorKv === 90 && b.kvScale === 0.9 && b.moduleKv === 0.9 && b.calls === 2, 'Motor power moved to 90 reaches the module as 0.9, one more call',
+    check(b.motorKv === 90 && b.kvScale === 0.9 && b.moduleKv === 0.9 && b.calls === 3, 'Motor power moved to 90 reaches the module as 0.9, one more call',
       JSON.stringify({ kvScale: b.kvScale, moduleKv: b.moduleKv, calls: b.calls }));
-    check(/\.k90$/.test(b.key), 'and the key follows', b.key.slice(-12));
+    check(/\.k90(?:\.real)?$/.test(b.key), 'and the key follows', b.key.slice(-12));
     const sp90 = await ev(SPRING);
-    check(Math.abs(sp90.at - hoverStickPercent(sp90.cap, sp90.af, sp90.w, sp90.v, 90) / 100) < 1e-12 && sp90.at > stock,
+    check(Math.abs(sp90.at - hoverStickPercent(sp90.cap, sp90.af, sp90.w, sp90.v, 90, sp90.real) / 100) < 1e-12 && sp90.at > stock,
       'the spring moved with it: hover sits higher on the stick at 90 than at stock', `${sp90.at.toFixed(4)}`);
     await ev(moveSlider('Air grip', 120));
     const c = await ev(AIR);
-    check(c.moduleAir === 1.2 && c.moduleKv === 0.9 && /\.a120\.k90$/.test(c.key), 'both sliders at once reach the module and the key names both',
+    check(c.moduleAir === 1.2 && c.moduleKv === 0.9 && /\.a120\.k90(?:\.real)?$/.test(c.key), 'both sliders at once reach the module and the key names both',
       JSON.stringify({ moduleAir: c.moduleAir, moduleKv: c.moduleKv, key: c.key.slice(-12) }));
     await ev(clickText('Reset to stock', 'document.querySelector(".osd-tune")'));
     await sleep(300);
     const d = await ev(AIR);
-    check(d.moduleKv === 1 && d.moduleAir === 1 && !/\.[ak]\d+$/.test(d.key) && d.tuned === false, 'Reset to stock sends both back to 1.0 and the key and the race are stock again',
+    check(d.moduleKv === 1 && d.moduleAir === 1.1 && !/\.[ak]\d+(?:\.real)?$/.test(d.key) && d.tuned === false, 'Reset to stock sends both back to the defaults, 1.0 and 1.1, and the key and the race are stock again',
       JSON.stringify({ moduleKv: d.moduleKv, moduleAir: d.moduleAir, key: d.key.slice(-12) }));
     const sp100 = await ev(SPRING);
     check(Math.abs(sp100.at - stock) < 1e-12, 'and the keyboard spring is back at the stock hover, to the last bit', `${sp100.at}`);
@@ -799,14 +824,126 @@ async function motorPage(inspect) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 6. A tune flown on the touch sticks                                 */
+/* ------------------------------------------------------------------ */
+
+/*
+ * bug-1870aa84, 2026-12-10: 337 s on the touch sticks, Air grip 175, and the
+ * tune reached the board as input "keyboard". The ticket read the stick path's
+ * source at Send, and off flight the plates are put away, so on Results and
+ * the title the source is the keyboard for every touch pilot: of the 592
+ * tunes on the board that day, none said touch. Measured on main 59647ee with
+ * this page: every frame of the flight on the touch sticks, the ticket
+ * "keyboard". Real airtime, on the plates' own throttle (setThrottle, the
+ * sticky throttle the hand over sets), so the frame loop files it.
+ */
+async function touchPage(inspect) {
+  note('TOUCH: the mode on, Air grip 85, thirty seconds on the thumb plates of a tablet');
+  const { page, ev } = await openFlight({ patch: { feelTuning: true, airGrip: 85 }, width: 1024, height: 600, touch: true });
+  try {
+    const a = await ev(`const i = window.__input; return { source: i.source, hand: i.hand,
+      plates: document.getElementById('ui').classList.contains('touch-fly-on'), tuned: window.__air().tuned };`);
+    check(a.source === 'the touch sticks' && a.hand === 'thumbs' && a.plates, 'in flight the thumb plates are up and fly the quad', JSON.stringify(a));
+    check(a.tuned === true, 'Air grip 85 is off stock', String(a.tuned));
+    const t0 = Date.now();
+    const up = await ev(`
+      const ts = window.__input.touchSource;
+      let hover = 0.3;
+      let prev = null;
+      const out = { maxAbove: 0, frames: 0, onPlates: 0, faulted: false, capped: false };
+      await new Promise((done) => {
+        const s0 = performance.now();
+        function f(now) {
+          const t = (now - s0) / 1000;
+          const g = window.__ground();
+          out.maxAbove = Math.max(out.maxAbove, g.above);
+          let thr = 0.6;
+          if (t >= 0.9) {
+            const dt = prev ? Math.max(0.001, (now - prev.t) / 1000) : 0.016;
+            const vz = prev ? (g.above - prev.above) / dt : 0;
+            const err = 3 - g.above;
+            hover = Math.min(0.7, Math.max(0.15, hover + 0.03 * err * dt));
+            thr = Math.min(0.85, Math.max(0.1, hover + 0.08 * err - 0.05 * vz));
+          }
+          prev = { t: now, above: g.above };
+          ts.setThrottle(thr);
+          out.frames += 1;
+          out.onPlates += window.__input.source === 'the touch sticks' ? 1 : 0;
+          const a = window.__air();
+          if (window.__frameFault) { out.faulted = true; }
+          if ((a.flown ? a.flown.ms : 0) >= 30500 || out.faulted) {
+            done();
+          } else if (t > 240) {
+            out.capped = true;
+            done();
+          } else {
+            requestAnimationFrame(f);
+          }
+        }
+        requestAnimationFrame(f);
+      });
+      ts.setThrottle(0);
+      return out;`);
+    const secs = ((Date.now() - t0) / 1000).toFixed(0);
+    check(!up.faulted && !up.capped && up.maxAbove > 1, 'flew until the log held thirty seconds of airtime', `${secs} s of wall clock, ${up.maxAbove.toFixed(1)} m up`);
+    check(up.frames > 0 && up.onPlates === up.frames, 'on the touch sticks for every frame of it', `${up.onPlates} of ${up.frames}`);
+    const flown = await ev('return window.__air().flown');
+    check(flown && flown.key === '5inch:100:85:100' && flown.input === 'touch', 'the flight log files the airtime as flown on touch', flown ? `${flown.key} ${flown.input}` : 'null');
+
+    await ev('window.__scoreFinish(); return 1;');
+    await page.until("window.__ui.screen === 'results'", 8000).catch(() => {});
+    const now = await ev('const st = window.__ui.stickProbe(); return { screen: window.__ui.screen, source: st.source };');
+    note(`     on ${now.screen} the stick path's source is ${now.source}: the plates are put away off flight`);
+    const dlg = await dialogUp(ev, 9000);
+    check(dlg.up && /Did that feel better than stock\?/.test(dlg.title), 'a touch pilot is asked about the tune', dlg.title);
+    await sleep(400);
+    await ev(clickText('Better than stock'));
+    await sleep(500);
+    await ev(clickText('Send'));
+    for (let i = 0; i < 20 && (await ev('return window.__posted.length')) < 1; i += 1) {
+      await sleep(150);
+    }
+    const posted = await ev('return window.__posted');
+    const body = posted[posted.length - 1];
+    check(posted.length === 1 && body && body.kind === 'tune', 'Send posts one ticket of kind tune', `${posted.length} posts`);
+    if (body) {
+      check(body.tune.input === 'touch', 'and it says the tune was flown on touch, what flew it, not what holds the sticks on Results', String(body.tune.input));
+      check(body.tune.airGrip === 85 && body.tune.airtimeS >= 30, 'with the numbers and the airtime that were flown', JSON.stringify({ g: body.tune.airGrip, s: body.tune.airtimeS }));
+      if (inspect) {
+        const got = inspect(body);
+        check(!got.error && got.tune && got.tune.input === 'touch', 'the board\'s own validator takes it and keeps touch', got.error || (got.tune && got.tune.input));
+      } else {
+        note('     skip  the board\'s own validator: no checkout of the board beside this one');
+      }
+    }
+    const late = await ev('return window.__frameFault ? window.__frameFault.message : null');
+    const uncaught = page.errors.filter((x) => x.startsWith('uncaught:'));
+    check(late === null && uncaught.length === 0, 'no frame faulted and nothing threw', [late, ...uncaught.slice(0, 2)].filter(Boolean).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* `--only=touch` (or stock, untouched, phone, motor, tuned) runs one page. */
+const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice('--only='.length);
+
 async function main() {
   const inspect = await boardValidator();
+  const pages = [
+    ['stock', () => stockPage()],
+    ['untouched', () => untouchedPage()],
+    ['phone', () => phonePage()],
+    ['motor', () => motorPage(inspect)],
+    ['tuned', () => tunedPage(inspect)],
+    ['touch', () => touchPage(inspect)],
+  ];
   try {
-    await stockPage();
-    await untouchedPage();
-    await phonePage();
-    await motorPage(inspect);
-    await tunedPage(inspect);
+    for (const [name, run] of pages) {
+      if (!ONLY || ONLY === name) {
+        await run();
+      }
+    }
   } catch (e) {
     fails += 1;
     console.log(`  FAIL  the run did not complete: ${e.stack || e.message}`);

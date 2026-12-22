@@ -40,7 +40,7 @@ import {
 import { PIPE_OD as RACEGOW_PIPE_OD } from './racegow.js';
 import { knotForSeq, markerSquare } from './path.js';
 import {
-  aperturesOf, gateWidthOf, elementById, kindOf, apertureCenter, letterLayoutOf, logoForDecal,
+  aperturesOf, gateWidthOf, elementById, kindOf, apertureCenter, letterLayoutOf, logoForDecal, cropOf,
 } from './model.js';
 import { sequenceNumbers } from './sequence.js';
 import { arrowLanes, stretchOf } from './passes.js';
@@ -1136,11 +1136,14 @@ export class View2D {
     if (!freestyle && this.host.path && this.host.path.samples.length > 1) {
       this.drawGuidePaint(ctx, this.host.path);
     }
-    if (!freestyle && this.host.pathVisible && this.host.path) {
+    /* A map's race (src/maps/built/gaterace.js): its line and its numbers, always, because it has no other
+     * drawing of the way round. A map with no order has neither. */
+    const mapRace = freestyle && doc.sequence.length > 0;
+    if ((!freestyle && this.host.pathVisible && this.host.path) || (mapRace && this.host.path)) {
       this.drawPath(ctx, this.host.path);
     }
 
-    const numbers = freestyle ? new Map() : sequenceNumbers(doc);
+    const numbers = freestyle && !mapRace ? new Map() : sequenceNumbers(doc);
     /* Roads first, because they are paint on the ground and everything
      * stands on them; vehicles last, over a bridge they pass under, because
      * a car an author cannot see is a car they cannot drag. */
@@ -1400,7 +1403,10 @@ export class View2D {
       return b;
     };
     for (const p of placedPartsOf(el)) {
-      if (!p.solid && !p.draw) {
+      /* A sweep is the room something turning takes, a windmill's sails:
+       * neither solid nor drawn as it stands, but it is where the sails
+       * will be, so the plan shows it as the thin slab it is. */
+      if (!p.solid && !p.draw && !p.sweep) {
         continue;
       }
       /* Local (x, z) to the canvas frame this is drawn in, which is the
@@ -1493,6 +1499,36 @@ export class View2D {
     ctx.setLineDash(selected || hovered ? [] : [4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    /* A balloon chase is a 6 m square on the plan, and the plane flies far
+     * past it: the ring is its Radius, so a builder sees the sky it takes. */
+    if (el.type === 'balloonChase' && el.dims && el.dims.radius > 0) {
+      const c = this.toScreen(el.position);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, el.dims.radius * k, 0, Math.PI * 2);
+      ctx.strokeStyle = selected ? C.selected : (hovered ? '#ffffff' : C.structEdge);
+      ctx.globalAlpha = selected || hovered ? 0.9 : 0.45;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    /* A cat lives on a square Roam each way of where it is put: the plan shows the ground it has. */
+    if (el.type === 'cat' && el.dims && el.dims.roam > 0) {
+      const r = el.dims.roam;
+      const a = this.toScreen({ x: el.position.x - r, y: el.position.y + r });
+      const b = this.toScreen({ x: el.position.x + r, y: el.position.y - r });
+      ctx.beginPath();
+      ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      ctx.strokeStyle = selected ? C.selected : (hovered ? '#ffffff' : C.structEdge);
+      ctx.globalAlpha = selected || hovered ? 0.9 : 0.45;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
 
     if (el.name) {
       this.drawTag(ctx, el.name, poly, selected ? C.selected : C.structName);
@@ -2017,11 +2053,15 @@ export class View2D {
        * reason. Get it wrong and every ground logo is mirrored, which
        * nothing else on the plan would show. */
       ctx.rotate(-el.yaw);
-      const k = Math.min(wpx / img.naturalWidth, dpx / img.naturalHeight);
-      const iw = img.naturalWidth * k;
-      const ih = img.naturalHeight * k;
+      /* A sticker wears its piece of the sheet (cropOf), not the sheet. */
+      const crop = cropOf(el) ?? { x: 0, y: 0, w: 1, h: 1 };
+      const sw = img.naturalWidth * crop.w;
+      const sh = img.naturalHeight * crop.h;
+      const k = Math.min(wpx / sw, dpx / sh);
+      const iw = sw * k;
+      const ih = sh * k;
       ctx.globalAlpha = 0.9;
-      ctx.drawImage(img, -iw * 0.5, -ih * 0.5, iw, ih);
+      ctx.drawImage(img, img.naturalWidth * crop.x, img.naturalHeight * crop.y, sw, sh, -iw * 0.5, -ih * 0.5, iw, ih);
       ctx.restore();
       return;
     }

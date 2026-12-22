@@ -141,6 +141,12 @@ const PRESETS = {
       shadowMap: 0,
       shadowHalf: 22,
       shadowProxyCell: 0,
+      /* See High's. None: Low has no shadows to replace, so any are a cost
+       * that was not there. Tried in Hibari Yard, drawn once at the load with
+       * one read a pixel, and timed about a tenth slower a frame than Low
+       * without (PROGRESS.md, 2026-12-22). The owner: Low takes no hit. */
+      sunTown: 0,
+      sunYard: 0,
       foliageKeep: 0.22,
       /* The town's canopy blobs near the eye drawn at eighty faces, or as
        * clumps with leafClumps, rather than twenty, within this many metres
@@ -155,6 +161,11 @@ const PRESETS = {
       cullRadius: 50,
       fogNear: 22,
       fogFar: 46,
+      /* Draw only the part of the town wide merge the fog leaves visible:
+       * fogBanded in src/maps/city/bake.js. Low only: Medium and High ink
+       * the town from depth, and the ink is not fogged, so it draws the
+       * outlines of buildings well past the fog, and those would go too. */
+      fogBands: true,
       pixelBudget: 0.9e6,
       /* Allow the city pipeline to render below CSS resolution. The vendored
        * walker pipeline floors scale at 1.0; a Deck cannot afford that. */
@@ -162,6 +173,10 @@ const PRESETS = {
       preferScale: 0.85,
       ink: false,
       fxaa: false,
+      /* No light wrap and no lamp glow: High alone. See src/render/glow.js. */
+      glow: false,
+      shade: false,
+      outerLine: false,
       /* No live blossom on a handheld. The field is 980 instanced cards
        * whose matrices are rewritten and re-uploaded every frame, and
        * memory bandwidth is what a 4 to 15 W APU is short of. The fallen
@@ -194,6 +209,10 @@ const PRESETS = {
       shadowHalf: 18,
       shadowEvery: 3,
       shadowProxyCell: 24,
+      /* See High's. Sized so that these maps and the small one for what moves
+       * take what the one 1024 colour and depth map took: about 8 MB. */
+      sunTown: 1216,
+      sunYard: 1920,
       foliageKeep: 0.30,
       leafRound: 25,
       leafClumps: true,
@@ -205,6 +224,10 @@ const PRESETS = {
       preferScale: null,
       ink: true,
       fxaa: false,
+      /* High alone: five passes Medium's integrated GPU is not asked for. */
+      glow: false,
+      shade: false,
+      outerLine: false,
       petals: true,
     },
   },
@@ -253,6 +276,13 @@ const PRESETS = {
       shadowMap: 2048,
       shadowHalf: 22,
       shadowProxyCell: 24,
+      /* The shadows that are drawn once and kept, on the maps lit by the one
+       * low sun (src/render/sunworld.js), in texels across: the town keeps
+       * two maps this wide and a yard one of its whole plot. On High the
+       * two or three depth maps come to a few megabytes more than the one
+       * colour and depth map they replace. */
+      sunTown: 2560,
+      sunYard: 4096,
       foliageKeep: 0.48,
       leafRound: 25,
       leafClumps: true,
@@ -266,6 +296,21 @@ const PRESETS = {
       preferScale: null,
       ink: true,
       fxaa: true,
+      /* The sky's light over the edge of whatever stands against it, and
+       * the glow of lamps and lit windows at dusk: five small passes and
+       * one fetch in the grade, here and on no other preset (the owner,
+       * 2026-11-10: "can increase system demand at high"). See
+       * src/render/glow.js for what it draws and what it costs. */
+      glow: true,
+      /* A soft tone where two things meet, three small passes and one fetch
+       * in the ink pass: src/render/shade.js. */
+      shade: true,
+      /* The bolder line round a silhouette (addPipelineSil in
+       * src/render/comic.js) was on here for one afternoon, 2026-11-10, and
+       * the owner asked for it back off the same day: "we need to reduce
+       * the heavier outline". Off, the ink pass makes the six fetches it
+       * made before. */
+      outerLine: false,
       /* The authored look. Falling blossom down the street corridor, three
        * instanced draws, driven from the fixed step count. */
       petals: true,

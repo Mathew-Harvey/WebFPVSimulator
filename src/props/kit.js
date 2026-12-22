@@ -292,7 +292,7 @@ export function propMaterial(name, look = null) {
   if (!s) {
     throw new Error(`props: no material named ${name}`);
   }
-  const dim = Boolean(look && look.flats && (s.f !== undefined || s.net) && !LIGHTS.has(name));
+  const dim = Boolean(look && look.flats && (s.f !== undefined || s.net) && !LIGHTS.has(name) && !s.light);
   const key = dim ? `${look.key}:${name}` : name;
   let m = MATS.get(key);
   if (m) {
@@ -497,6 +497,45 @@ export function lookedTownMaterial(m, look) {
   return d;
 }
 
+/*
+ * A unit box with no bottom face, for a box that stands on the floor
+ * (pass 4 of 2026-11-01): its bottom is pressed to the ground, which no
+ * camera goes under, so its two triangles were drawn every frame into a
+ * depth that was already the ground's. A sixth fewer triangles a box.
+ * BoxGeometry writes its faces +x, -x, +y, -y, +z, -z, six indices each,
+ * and the bottom is -y. Its shadow is the same where it shows: the shadow
+ * pass draws back faces, and with the bottom gone a ray from the sun that
+ * would have left through it falls on the ground under the box, which the
+ * box itself covers.
+ */
+function floorBox() {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const idx = Array.from(g.index.array);
+  const keep = [...idx.slice(0, 18), ...idx.slice(24)];
+  g.setIndex(keep);
+  g.clearGroups();
+  return g;
+}
+
+/*
+ * A unit box with only its two faces across `axis` (0 x, 1 y, 2 z), for
+ * paint (pass 4 of 2026-11-01): a layer of colour a centimetre or two
+ * thick on a wall or a floor, a window, a line, a stain. Its four edges
+ * are slivers no wider than the layer is thick, seen only edge on, and
+ * were eight of its twelve triangles. BoxGeometry's faces are +x, -x, +y,
+ * -y, +z, -z, six indices each.
+ */
+function sheetBox(axis) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const idx = Array.from(g.index.array);
+  g.setIndex(idx.slice(axis * 12, axis * 12 + 12));
+  g.clearGroups();
+  return g;
+}
+
+/* How thin paint is, at most, to be drawn as a sheet. */
+const SHEET = 0.03;
+
 /* ------------------------------------------------------------------ *
  * Shared geometry: unit shapes scaled by a matrix, so the batches clone
  * one small buffer each time rather than building a new one.
@@ -504,7 +543,9 @@ export function lookedTownMaterial(m, look) {
 
 const UNIT = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.IcosahedronGeometry(1, 1),
+  floorBox: floorBox(),
+  sheet: [sheetBox(0), sheetBox(1), sheetBox(2)],
+  ball: roundSphere(new THREE.IcosahedronGeometry(1, 1)),
   blob: new THREE.IcosahedronGeometry(1, 0),
   leaf: roundBlob(),
 };
@@ -535,7 +576,18 @@ const UNIT = {
  * thousand more triangles a tree: 5,670 to 22,680 in the default yard.
  */
 function roundBlob() {
-  const g = new THREE.IcosahedronGeometry(0.92, 1);
+  return roundSphere(new THREE.IcosahedronGeometry(0.92, 1));
+}
+
+/*
+ * A ball's normals taken from the sphere, the canopy blob's fix above put
+ * on kit.ball too (the manga pass of 2026-11-01). Three.js gives the
+ * eighty faced icosahedron every vertex its face's normal, so a ginkgo's
+ * crown, a lantern, a buoy or a pear was a cut gem in eighty flat tones
+ * close up, which is the blocky look the owner asked to lose. The same
+ * triangles and the same vertices, so the frame costs what it did.
+ */
+function roundSphere(g) {
   const p = g.attributes.position;
   const n = g.attributes.normal;
   const v = new THREE.Vector3();
@@ -643,12 +695,187 @@ function turnedInside(g) {
   return g;
 }
 
+/*
+ * A CONIFER'S WHORL AS A MANGAKA DRAWS IT (2026-11-01, the owner's "it
+ * should feel like a manga comic, not minecraft all blocky").
+ *
+ * The maps stacked plain cones for their cedars and pines: a smooth sided
+ * six or seven faced cone, and the ink pass drew its facet edges, so a
+ * forest was a field of cut gems. A comic draws a cedar's tier as a skirt of
+ * points, each point a line from the top, with the notches between them
+ * tucked up and in. This is that shape: `points` tips at radius 1 on the
+ * base, a notch between each pair at NOTCH_R, lifted NOTCH_Y, every side
+ * vertex given the round cone's normal for its angle so the cel ramp shades
+ * the tier round and not in facets, and an underside, which a pilot flying
+ * under a crown sees, faced down and no higher than the base the tier's
+ * solid stands on (UNDER_Y, below).
+ *
+ * Unit size, standing on the origin: radius 1, height 1. Indexed, with uv,
+ * so it bakes beside three's own shapes without un-indexing a batch.
+ *
+ * TRIANGLES: 4 x points, 2 x points open, against a cone's 2 x segments
+ * (one x segments open). coniferPoints picks the points so no tier gains
+ * one: a seven segment cone's 14 becomes three points' 12.
+ */
+/* The notch's radius as a share of the tip's, and its lift, of the
+ * tier's height. */
+const NOTCH_K = 0.78;
+const NOTCH_Y = 0.17;
+/*
+ * THE UNDERSIDE'S CENTRE, of the tier's height, and it is UNDER the rim, not
+ * lifted inside it (bug-813cc0f4, 2026-12-07: "these trees are broken",
+ * "ended up bailing on the leaves", on Kodama Onsen).
+ *
+ * It was 0.24, a centre tucked up into the tier. Every tier solid on every
+ * map was sized inside the flat bottomed cone it replaced, so the town's
+ * cone rule (coneSolid in ./street.js, and Kodama Onsen's crownSolid) puts
+ * the foot of its capsule ON the base at the axis, and the other maps' balls
+ * on the base sit within a tenth of their radius of it. So the solid hung
+ * up to 0.24 of the tier's height below the needles drawn over it: on
+ * Kodama Onsen 0.9 to 2.3 m under every one of its 2190 crowns, a ceiling
+ * of air a craft met beside a trunk a body length under the branches it
+ * could see. The plan view below held; the underside never did.
+ *
+ * At the base itself, 0, the fan still rises from the centre to the
+ * notches, which stand NOTCH_Y up, and a capsule's round foot rises slower
+ * than that beside the axis, so a little of it is still uncovered. Four
+ * per cent under the rim covers the cone rule's capsule in a tier up to
+ * four times as tall as it is wide, and the cedars' lowest tiers by 4.7
+ * cm at the least (scripts/cedar-check.js, block 6, holds them). Drawn, it
+ * is a point a twenty fifth of the tier's height below the rim, under the
+ * middle of the tier, lit as every underside face is, straight down.
+ * Nothing solid moved: the whorl came down to the solids, as the tips went
+ * out to them.
+ */
+const UNDER_Y = -0.04;
+/*
+ * WHAT IS SOLID DOES NOT MOVE. Every map's tier solid was sized inside the
+ * cone it drew (the town's coneSolid and its copies), which is inside the
+ * cone's inscribed circle. A star's inscribed circle is its edges' nearest
+ * approach, between a tip and a notch, so the tips are pushed out until that
+ * is HOLD of the old radius: the solid stays inside what is drawn, and the
+ * points stand past it, as a cedar's branch tips do, brushed and not hit.
+ * 0.92 is over the 0.9 of a cone's inscribed sphere that the widest of
+ * them (Kazahana's fir, kaza/market.js) stands in a tier, and over
+ * cos(pi / 7), the seven sided cone's own inscribed share. The tips come
+ * out at about 1.2 of the old radius.
+ */
+const HOLD = 0.92;
+function tipRadius(points) {
+  const a = Math.PI / points;
+  const k = NOTCH_K;
+  const f = (k * Math.sin(a)) / Math.hypot(1 - k * Math.cos(a), k * Math.sin(a));
+  return HOLD / f;
+}
+const WHORLS = new Map();
+export function whorlGeometry(points, open = false) {
+  const key = open ? `${points}o` : `${points}`;
+  let g = WHORLS.get(key);
+  if (g) {
+    return g;
+  }
+  const n = points * 2;
+  const tip = tipRadius(points);
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const idx = [];
+  const rimR = (i) => (i % 2 ? tip * NOTCH_K : tip);
+  const rimY = (i) => (i % 2 ? NOTCH_Y : 0);
+  /* The round cone's normal at angle a: out, and up by the slope. */
+  const coneN = (a) => {
+    const l = Math.SQRT2;
+    return [Math.cos(a) / l, 1 / l, Math.sin(a) / l];
+  };
+  /* Side: a rim ring, then an apex per face carrying the normal of the
+   * face's middle angle, as three's cone does, so the top is not a seam. */
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * Math.PI * 2;
+    pos.push(Math.cos(a) * rimR(i), rimY(i), Math.sin(a) * rimR(i));
+    nor.push(...coneN(a));
+    uv.push(i / n, 0);
+  }
+  for (let i = 0; i < n; i += 1) {
+    const a = ((i + 0.5) / n) * Math.PI * 2;
+    pos.push(0, 1, 0);
+    nor.push(...coneN(a));
+    uv.push((i + 0.5) / n, 1);
+    /* Wound so the face looks out: three's front faces are counter
+     * clockwise seen from outside. */
+    idx.push(n + i, (i + 1) % n, i);
+  }
+  /* Underside: the same rim faced down, to a centre just under it. An open
+   * whorl has none, for a map that drew an open cone where a tier is only
+   * ever seen from above (Hotaru Valley's Low). */
+  const base = n * 2;
+  for (let i = 0; i < (open ? 0 : n); i += 1) {
+    const a = (i / n) * Math.PI * 2;
+    pos.push(Math.cos(a) * rimR(i), rimY(i), Math.sin(a) * rimR(i));
+    nor.push(0, -1, 0);
+    uv.push(i / n, 0);
+  }
+  if (!open) {
+    pos.push(0, UNDER_Y, 0);
+    nor.push(0, -1, 0);
+    uv.push(0.5, 0.5);
+    const c = base + n;
+    for (let i = 0; i < n; i += 1) {
+      idx.push(c, base + i, base + ((i + 1) % n));
+    }
+  }
+  g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  WHORLS.set(key, g);
+  return g;
+}
+
+/* The points a whorl gets for a tier a map drew as a `seg` sided cone, so
+ * the tier's triangles do not rise: 4 x points is at most 2 x seg, and
+ * never fewer than three points. */
+export function coniferPoints(seg) {
+  return Math.max(3, Math.floor(seg / 2));
+}
+
+/* The tones that are a conifer's needles, on the maps of 2026-10-31: a
+ * map draws its tiers through crownCone, which draws these as whorls and
+ * anything else as the cone it was. The town and the builder's own pine
+ * (stCedar through ./street.js treeDraw) keep their cones: only a map that
+ * calls crownCone opts in. */
+export const CONIFER_TONES = new Set([
+  'stCedar0', 'stCedar1', 'stCedar2', 'tgCedar0', 'tgCedar1', 'tgCedar2',
+  'afCedar', 'afCedarDeep', 'kiCedar', 'kiCedarDeep', 'kzFir',
+  'alPine0', 'alPine1', 'alPine2', 'rxCedar', 'arFir', 'arFirDark',
+  'npFir', 'npFirDark', 'npTreeIn', 'npTreeInDark', 'npSnowTip',
+]);
+
 const CYL = new Map();
 function unitCyl(seg) {
   let g = CYL.get(seg);
   if (!g) {
     g = new THREE.CylinderGeometry(1, 1, 1, seg, 1);
     CYL.set(seg, g);
+  }
+  return g;
+}
+
+/* A unit cylinder without its cap at the a end (its -y end, which
+ * alongMatrix puts at a), for a post standing on the floor: the floorBox
+ * argument, for a round part. CylinderGeometry's groups are the side, the
+ * +y cap and the -y cap, in that order. */
+const CYL_FOOT = new Map();
+function footCyl(seg) {
+  let g = CYL_FOOT.get(seg);
+  if (!g) {
+    const full = new THREE.CylinderGeometry(1, 1, 1, seg, 1);
+    const foot = full.groups[2];
+    const idx = Array.from(full.index.array);
+    g = full;
+    g.setIndex([...idx.slice(0, foot.start), ...idx.slice(foot.start + foot.count)]);
+    g.clearGroups();
+    CYL_FOOT.set(seg, g);
   }
   return g;
 }
@@ -711,6 +938,8 @@ export class PropKit {
     /* Canopy blobs drawn so far, which hands out their codes: codedLeaf. */
     this.leaves = 0;
     this.clumps = clumps !== false;
+    /* The parts that turn, when the caller turns them: see turning(). */
+    this.turners = null;
   }
 
   /* Where the next element goes: world position and heading. */
@@ -802,7 +1031,7 @@ export class PropKit {
 
   /* ---- the vocabulary a draw() speaks ---- */
 
-  box(mat, x0, y0, z0, x1, y1, z1) {
+  box(mat, x0, y0, z0, x1, y1, z1, unit = UNIT.box) {
     const w = Math.abs(x1 - x0);
     const h = Math.abs(y1 - y0);
     const d = Math.abs(z1 - z0);
@@ -812,7 +1041,7 @@ export class PropKit {
     _v.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     _s.set(w, h, d);
     _q.identity();
-    this.add(mat, UNIT.box, new THREE.Matrix4().compose(_v, _q, _s));
+    this.add(mat, unit, new THREE.Matrix4().compose(_v, _q, _s));
   }
 
   cyl(mat, a, b, r, seg = 8, rTop = null) {
@@ -886,6 +1115,35 @@ export class PropKit {
     const g = new THREE.ConeGeometry(r, h, seg, 1);
     g.translate(base[0], base[1] + h / 2, base[2]);
     this.add(mat, g);
+  }
+
+  /* A conifer's tier where a map drew `cone(mat, base, r, h, seg)`: the
+   * same footprint and height, drawn as a whorl of points (whorlGeometry),
+   * turned by `spin` about its axis so stacked tiers do not line up. */
+  whorl(mat, base, r, h, seg = 7, spin = 0) {
+    _v.set(base[0], base[1], base[2]);
+    _s.set(r, h, r);
+    _q.setFromAxisAngle(_up, spin);
+    this.add(mat, whorlGeometry(coniferPoints(seg)), new THREE.Matrix4().compose(_v, _q, _s));
+  }
+
+  /* The whorl shape for a tier a map drew as a `seg` sided cone, for a
+   * family's draw() that bakes its own matrices (Hotaru Valley's cedars)
+   * and must not import this file, being loaded in Node. */
+  whorlOf(seg, open = false) {
+    return whorlGeometry(coniferPoints(seg), open);
+  }
+
+  /* A cone, or a conifer's tier where `mat` is one of CONIFER_TONES: the
+   * whorl, turned by a hash of where it stands so a stack does not line
+   * its points up. Same footprint, same height, no more triangles. */
+  crownCone(mat, base, r, h, seg = 10) {
+    if (typeof mat === 'string' && CONIFER_TONES.has(mat) && r > 0 && h > 0) {
+      const k = mix32(Math.round(base[0] * 16), Math.round(base[1] * 16), Math.round(base[2] * 16));
+      this.whorl(mat, base, r, h, seg, (k / 4294967296) * Math.PI * 2);
+      return;
+    }
+    this.cone(mat, base, r, h, seg);
   }
 
   torus(mat, c, R, t) {
@@ -1180,6 +1438,40 @@ export class PropKit {
 
   /* ---- drawing an element ---- */
 
+  /*
+   * A PART THAT TURNS about an axis along the element's +x through `at` (in
+   * the element's frame), drawn by `draw(K)` in a frame of its own: `at` its
+   * origin, +x its axis, and `angle` where it stands now, radians, turned
+   * the way Object3D.rotation.x turns. A windmill's sails (./windmill.js).
+   *
+   * With nobody collecting (`turners` null: the builder's preview, the
+   * gallery) it is drawn where it stands into the element's own batches,
+   * like any paint. A map that turns it sets `turners` to a list first, and
+   * the part is then drawn about its axis by a kit of its own, into a group
+   * of its own, and listed as { group, place, chunk, tag }: `place` the
+   * element's frame moved to `at`, which the map hangs the group from, and
+   * `tag` whatever the asset handed over, so the map can ask the asset how
+   * far it has turned (mountTurning in src/maps/built/index.js).
+   */
+  turning(at, angle, draw, tag = null) {
+    const local = new THREE.Matrix4().makeTranslation(at[0], at[1], at[2]);
+    if (!this.turners) {
+      const saved = this.place.clone();
+      this.place.multiply(local).multiply(new THREE.Matrix4().makeRotationX(angle));
+      try {
+        draw(this);
+      } finally {
+        this.place.copy(saved);
+      }
+      return;
+    }
+    const sub = new PropKit(this.look, { clumps: this.clumps });
+    sub.begin(0, 0, 0, 0);
+    draw(sub);
+    this.counts.decor += sub.counts.decor;
+    this.turners.push({ group: sub.finish(), place: this.place.clone().multiply(local), chunk: this.chunk, tag });
+  }
+
   /* Draw one part the layout marked as drawn. */
   part(p) {
     if (!p.draw) {
@@ -1187,9 +1479,28 @@ export class PropKit {
     }
     this.counts.parts += 1;
     if (p.t === 'box') {
+      if (p.cast === false) {
+        const d = [p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]].map(Math.abs);
+        const axis = d.indexOf(Math.min(...d));
+        if (d[axis] < SHEET && d[(axis + 1) % 3] > SHEET * 4 && d[(axis + 2) % 3] > SHEET * 4) {
+          this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.sheet[axis]);
+          return;
+        }
+      }
+      if (this.onFloor && this.onFloor(p)) {
+        this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2], UNIT.floorBox);
+        return;
+      }
       this.box(p.m, p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2]);
     } else if (p.look === 'capsule') {
       this.capsule(p.m, p.a, p.b, p.r, p.seg);
+    } else if (this.onFloor && (p.rTop == null || Math.abs(p.rTop - p.r) < 1e-6) && this.onFloor(p)) {
+      /* Drawn from its foot up, so the cap left off is the one on the floor. */
+      const foot = p.a[1] <= p.b[1] ? [p.a, p.b] : [p.b, p.a];
+      const m = alongMatrix(foot[0], foot[1], p.r, p.r, new THREE.Matrix4());
+      if (m) {
+        this.add(p.m, footCyl(p.seg ?? 8), m);
+      }
     } else {
       this.cyl(p.m, p.a, p.b, p.r, p.seg, p.rTop);
     }

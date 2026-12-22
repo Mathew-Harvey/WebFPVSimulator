@@ -47,23 +47,28 @@
 import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
-import { applyPixelRatio, autoMinPixels, bootGuessGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
+import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
 import { measureBudget } from './render/budget.js';
 import { createFlightPerf } from './render/flightperf.js';
+import { estimateSceneBytes } from './render/vram.js';
 import { createGpuGate } from './render/gpugate.js';
-import { AUTO_FLOOR, autoPresetMove, createAutoScale } from './render/autoscale.js';
+import { AUTO_FLOOR, autoPresetMove, autoWatch, createAutoScale } from './render/autoscale.js';
 import { createLatencyMeter } from './render/latency.js';
+import { createTimerYield } from './render/timeryield.js';
+import { paceDelay, drawsPerRefresh, createRafPeriod } from './render/timerpace.js';
 import { moveRigid, predictDelta, PREDICT_MAX_MS } from './render/predict.js';
-import { simPosToThree, simQuatToThree, simLenToWorld, threePosToSim, threeDirToSim, WORLD_SCALE } from './render/frame.js';
-import { CAMERA_MOUNT_FORWARD, CAMERA_MOUNT_UP, cameraTiltRad, clampCameraAngle, makeLensShake, fpvLensClear } from './render/lens.js';
+import { simPosToThree, simQuatToThree, simLenToWorld, threePosToSim, threeDirToSim, WORLD_SCALE, setWorldScale } from './render/frame.js';
+import { setFisheye, fisheyeNdc } from './render/fisheye.js';
+import { CAMERA_LENS_FORWARD, CAMERA_LENS_UP, CAMERA_MOUNT_FORWARD, CAMERA_MOUNT_UP, cameraTiltRad, clampCameraAngle, makeLensShake, fpvLensClear, fpvFov, FPV_NEAR_CLEAR } from './render/lens.js';
 import { MotorAudio } from './render/audio.js';
 import { LapVoice, lapCall } from './render/voice.js';
+import { ClipVoice } from './render/clips.js';
 import { InputManager, NAV_DEFLECT } from './input/input.js';
 import { PAD_CALM } from './input/padgate.js';
-import { mountTouchSticks, touchWanted } from './input/touchsticks.js';
+import { mountTouchSticks, touchWanted, TOUCH_SIZES, normaliseTouchSize } from './input/touchsticks.js';
 import { RcLink, LINK_DEFAULT, LINK_PRESETS } from './input/link.js';
 import { setTicketMeta, wasmFingerprint } from './share/bugs.js';
 import { FlightRecorder, downloadText, flightLogName } from './share/flightlog.js';
@@ -80,12 +85,14 @@ import { CloseCalls, CC_EVERY, CC_HARD_DV } from './game/closecall.js';
 import { readCounterBest, writeCounterBest } from './game/counterbest.js';
 import { GhostBook, GhostLap, GhostRecorder } from './game/ghost.js';
 import { buildGhostCraft } from './render/ghostcraft.js';
+import { buildPropView } from './render/propview.js';
+import { warmPrograms } from './render/warm.js';
 import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './share/ghostdata.js';
-import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses } from './game/plantworld.js';
+import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
-import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, emptyWorldReport, foldWorldReport } from './game/collide.js';
-import { Ui, formatTime, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn } from './ui/ui.js';
+import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
+import { Ui, formatTime, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
 import { TAKEOFF, guideKind, stepOf, textOf } from './ui/firstflight.js';
 import {
   AIR_GRIP_STOCK,
@@ -95,12 +102,19 @@ import {
   effectiveTune,
   kvScaleFor,
   offBoardTune,
+  tuneDefaultsFor,
   tuneKey,
 } from './share/tune.js';
 import { lostStickNotice, noRadioNotice } from './ui/stickhelp.js';
+/* Career: the lessons run through src/career/controller.js, which this file
+ * hands a small object of its own (careerShell, near the end of boot) and
+ * calls from a handful of one line hooks, each marked "Steam edition:
+ * career" (the Steam edition's copy of this file carries the same hooks).
+ * The career reads state; it never writes to the physics. It is fetched
+ * when a pilot opens it, not at boot (loadCareer). */
 import {
   adoptMapFromLocation, adoptMostFlownTrack, adoptShareFromLocation, boardPageUrl, fetchGhost,
-  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postTime,
+  fetchMapDocument, fetchTrackDocument, fetchTrackTimes, postFreestyleRun, postMapTime, postTime,
 } from './share/board.js';
 import { findBoardTwin, hasFlyableTrack, inspectCourse, publishCurrentCourse, pushOwnedListing, seatedCourseKey, suggestRemixName, syncOwnedIdentity } from './share/listing.js';
 import {
@@ -108,29 +122,36 @@ import {
 } from './share/stats.js';
 import { sendCardAnimation } from './share/cardgif.js';
 import { nameRules, readPilotName, writePilotName } from './share/pilot.js';
-import { stampFor, writeStamp } from './share/stamps.js';
+import { stampFor, stampedAmong, writeStamp } from './share/stamps.js';
 import { CLIP_FPS, CLIP_H, CLIP_W, clipKeyForMap } from './share/orbitcache.js';
 import {
   clearPendingTime,
   readEditKey,
   readPendingTime,
   readPostedBest,
+  shareSeatIsStandIn,
   writePendingTime,
   writePostedBest,
   writeShareImport,
 } from './share/session.js';
 import { showSupportPrompt } from './share/supportprompt.js';
+import { recordFlown } from './share/steamfit.js';
+import { recordMyLap, trackTimesKey } from './share/mytimes.js';
+import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
+import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById } from './maps/registry.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
-import { airframeById, simIdFor } from '../configs/airframes.js';
+import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
 import { buildWhoopCraft } from './render/whoopcraft.js';
-import { hoverStickPercent, normaliseRates, ratesAreDefault, ratesDiff, ratesSummary, TOUCH_RATE_DEFAULTS } from '../configs/rates.js';
+import { hoverStickPercent, packRestVolts, normaliseRates, ratesAreDefault, ratesDiff, ratesSummary, TOUCH_RATE_DEFAULTS } from '../configs/rates.js';
 import { clearPidsFor, PID_AXES, pidCliKey, pidsDiffFor, SLIDER_KEYS, SLIDERS } from '../configs/pids.js';
 import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump, readFcDump, tuneBody, writeFcDump } from './fc/dump.js';
-import { GATE_SCALE } from './game/track.js';
+import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
+import { YardRace, inAskZone } from './game/yardrace.js';
+import { setLifeScale } from './ui/scorehud.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
@@ -194,6 +215,18 @@ function seatRestHeight(dims) {
   SPAWN_ALT = h;
   REST_HEIGHT = h;
 }
+/*
+ * REST_HEIGHT IN WORLD METRES. Both numbers above are the aircraft's own,
+ * sim metres, and SPAWN_ALT only ever meets the plant. REST_HEIGHT also sits
+ * on a world surface: a parked centre is a world height over a world floor.
+ * While the world scale was 1 the two were the same number and the shell
+ * added it to world heights as it stood; since the quad picker (2026-10-28)
+ * seats a five inch in a house built 3.5 times life size, every world sum
+ * takes it through the seam here. The identity at a world scale of 1.
+ */
+function restW() {
+  return simLenToWorld(REST_HEIGHT);
+}
 /* Raising the throttle this far off the ground is a deliberate takeoff. The
  * launch latch uses 0.05, which is right for arming a run from rest but
  * would lift the craft off the instant it landed with any throttle held. */
@@ -226,6 +259,11 @@ const GROUND_CUE_GAP_MS = 220;
  * only; nothing in the flight reads it.
  */
 const PAD_FLYING_STICK = 0.12;
+/* The throttle still down on the pad, for the stick cluster's ink plate
+ * (R2M-11): the gimbals are dead until it moves, and while they wait they
+ * sit small, on ink, rather than over the strip of world a 30 degree
+ * camera leaves a pilot on the ground. */
+const PAD_WAIT_THROTTLE = 0.02;
 /*
  * How long after a takeoff the contact cues stay muted, on the WALL clock.
  *
@@ -281,6 +319,10 @@ const SURFACE_BIAS = 0.40;
  * because a landing that teleported the view up 30 cm would read as a bounce
  * the pilot did not fly.
  */
+/* Sim metres, a height about the aircraft on its pad, so it goes through
+ * the seam where it meets the world (the quad picker, 2026-10-28): a five
+ * inch in a house built 3.5 times life size is lifted 1.05 world metres,
+ * which is the same 30 cm it is lifted on the town. */
 const PARKED_LIFT = 0.30;
 /*
  * How fast the parked lift goes once the craft is moving across the ground
@@ -434,6 +476,13 @@ async function fetchBytes(url, onProgress) {
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 
+/* The Quad room's flight mode caption (syncAngleMode), one of four fixed
+ * strings, so choosing it on a frame builds nothing. */
+const CAPTION_ANGLE = 'Angle. Sticks are tilt. Hands off levels.';
+const CAPTION_ACRO = 'Acro. Sticks are rates. Hands off holds.';
+const CAPTION_KEYS_ANGLE = `Keyboard races fly ${CAPTION_ANGLE}`;
+const CAPTION_KEYS_ACRO = `Keyboard races fly ${CAPTION_ACRO}`;
+
 /*
  * Bring one map in and make it the world.
  *
@@ -451,7 +500,8 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
  * index.js, animation.js, bake.js, drawn.js and references.js, plus the
  * eight under places/ that build the works road, the disused works, the
  * municipal pool, the training field and the blossom that falls over the
- * first three: 72 in all. It was 63 while vendored/world/petals.js sat
+ * first three: 72 in all, and 70 since the perf pass of 2026-11-06 (sim
+ * PR 239), measured by check 16 on a cold load. It was 63 while vendored/world/petals.js sat
  * in the tree unimported, and 64 once the falling blossom was built again.
  * scan.js is ours and harness only, so it never arrives on a player's
  * load. Check 16 asserts the city count against what the browser actually
@@ -470,7 +520,25 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
  * alone. The entry is written out because it has moved with the directory:
  * it was three before looks.js came and four before egg.js, and with no
  * entry then the bar sat at 75 percent until the import resolved. */
-const MAP_MODULE_COUNT = { field: 1, city: 72, custom: 1, built: 5 };
+const MAP_MODULE_COUNT = { field: 1, city: 70, custom: 1, built: 5, house: 3, heads: 4, bardwell: 4, warehouse: 5, goats: 9, sunny: 12, factory: 9, drift: 3, towers: 11, alps: 6, office: 4, kaza: 10, sana: 6, shiokaze: 10, fmx: 8, airfield: 9, dunes: 5, arctic: 9, haikyo: 11 };
+/* Kamome Wharf (src/maps/dock/): its ten. */
+MAP_MODULE_COUNT.dock = 10;
+/* Thomas More's Shop was three until 2026-11-17, when Thomas walking it
+ * brought thomas.js and thomasdraw.js. */
+/* Hayate Circuit (src/maps/hayate/): its ten. */
+MAP_MODULE_COUNT.hayate = 10;
+/* Hanabi Sound (src/maps/concert/): its five. */
+MAP_MODULE_COUNT.concert = 5;
+/* Midori Gakuen (src/maps/school/): its four. */
+MAP_MODULE_COUNT.school = 4;
+/* The North Pole Workshop (src/maps/northpole/): its four and Hyoura
+ * Island's frame.js, whose builder it shares. */
+MAP_MODULE_COUNT.northpole = 5;
+/* Squadding Quads' Bando (src/maps/sqbando/): its four, draw.js among
+ * them. The Field (src/maps/sqtrees/) has three of its own and draws with
+ * the Bando's draw.js, which its prefix does not match. */
+MAP_MODULE_COUNT.sqbando = 4;
+MAP_MODULE_COUNT.sqtrees = 3;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -484,6 +552,35 @@ const MAP_MODULE_PREFIX = {
   city: '/src/maps/city/',
   custom: '/src/maps/custom',
   built: '/src/maps/built/',
+  house: '/src/maps/house/',
+  heads: '/src/maps/heads/',
+  bardwell: '/src/maps/bardwell/',
+  warehouse: '/src/maps/warehouse/',
+  goats: '/src/maps/goats/',
+  sunny: '/src/maps/sunny/',
+  park: '/src/maps/park/',
+  yume: '/src/maps/yume/',
+  factory: '/src/maps/factory/',
+  drift: '/src/maps/drift/',
+  dunes: '/src/maps/dunes/',
+  dock: '/src/maps/dock/',
+  alps: '/src/maps/alps/',
+  shiokaze: '/src/maps/shiokaze/',
+  cedar: '/src/maps/cedar/',
+  ekimae: '/src/maps/ekimae/',
+  touge: '/src/maps/touge/',
+  office: '/src/maps/office/',
+  kaza: '/src/maps/kaza/',
+  sana: '/src/maps/sana/',
+  airfield: '/src/maps/airfield/',
+  hotaru: '/src/maps/hotaru/',
+  arctic: '/src/maps/arctic/',
+  haikyo: '/src/maps/haikyo/',
+  concert: '/src/maps/concert/',
+  northpole: '/src/maps/northpole/',
+  sqbando: '/src/maps/sqbando/',
+  sqtrees: '/src/maps/sqtrees/',
+  school: '/src/maps/school/',
 };
 
 /*
@@ -523,6 +620,12 @@ function preloadMapModules(id) {
   }
 }
 
+/* The pilot's Race time pick: 'track' (the author's own), 'day' or 'night'. */
+function raceTimeOf(settings) {
+  const v = settings && settings.raceTime;
+  return v === 'day' || v === 'night' ? v : 'track';
+}
+
 async function loadMap(shell, id, loading, options) {
   const entry = mapById(id);
   loading.start('module');
@@ -542,11 +645,35 @@ async function loadMap(shell, id, loading, options) {
   loading.detail = '';
   loading.start('world');
   await yieldToPaint();
+  /* The model this world draws the craft as, before the world is built so
+   * its warmPrograms links it. Since the quad picker (2026-10-28) that is
+   * the seated airframe's own on every map: no map draws one aircraft over
+   * another's plant any more, so `craftModel` is null everywhere and this
+   * puts back the airframe's model after a profile from before. */
+  if (typeof shell.setCraftModel === 'function') {
+    shell.setCraftModel(entry.craftModel || null);
+  }
+  /* A whoop's model is a small file fetched on demand; have it on the craft
+   * before the world's programs are linked, so they are not built later. */
+  const modelIn = typeof shell.craftReady === 'function' ? shell.craftReady() : null;
+  if (modelIn) {
+    await modelIn;
+  }
   const map = await mod.buildMap(shell, (f) => loading.progress('world', f), options);
+  /* Near first on a world that asks for it (`nearFirst`, the house maps),
+   * three's own order everywhere else: see nearFirstSort. */
+  if (typeof shell.renderer.setOpaqueSort === 'function') {
+    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : (map.nearBands ? nearBandsSort : null));
+  }
   map.graphics = normalizeGraphics(options && options.quality);
   /* The Gem look, once a world is built: colours and vertex tones only, nothing per frame (look.js). */
   applyLook(map.scene, shell.quad);
   map.shadowsOff = Boolean(options && options.quality && options.quality.shadowsOff);
+  /* The Race time pick this world was built with: see raceTimeOf. 'n/a'
+   * on a world the pick cannot change (a whoop room, a freestyle map, any
+   * world but a five inch race track: src/maps/custom.js), so changing it
+   * never rebuilds one to draw the same picture (bugs.md BUG-11). */
+  map.raceTime = map.raceTimeApplies ? raceTimeOf(options) : 'n/a';
   /* The published map a built world was made from, or null for the
    * pilot's own. The world does not say, because to it a document is a
    * document, and the shell has to tell two of them apart: see
@@ -554,6 +681,85 @@ async function loadMap(shell, id, loading, options) {
   map.shared = (options && options.shared) || null;
   loading.done('world');
   return map;
+}
+
+/*
+ * NEAR FIRST, NOT COLOUR FIRST, in the house maps.
+ *
+ * three draws the opaque list grouped by material and only then near to
+ * far, which keeps program switches down and is right for the town, where
+ * most of the picture is sky and street and little hides anything else.
+ * Indoors it is the wrong way round: every pixel is covered by a wall, a
+ * floor or a ceiling several times over, and a far room drawn first is
+ * shaded in full before the near wall hides it. Counted on 2026-10-21 in
+ * Nick Burns' house at the start and round it (headless, a proxy: the
+ * fragments that pass the depth test, a pixel's average), three's order
+ * shaded 2.1 to 5.5 times a pixel and this one 1.5 to 4.3, the town 2.2 to
+ * 3.0 in its own order. The draws are the same draws: only the order moves.
+ * The cost is more program switches, which is CPU, and PROGRESS.md has
+ * what that measured. groupOrder and renderOrder still come first, so
+ * anything that asked for its place keeps it.
+ */
+function nearFirstSort(a, b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return a.groupOrder - b.groupOrder;
+  }
+  if (a.renderOrder !== b.renderOrder) {
+    return a.renderOrder - b.renderOrder;
+  }
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+  return a.id - b.id;
+}
+
+/*
+ * NEAR BANDS, between the two, for the town (the owner, 2026-12-22: "only
+ * render what the quad is looking at"). What stands within 10 m is drawn
+ * first, then 25, then 50, then the rest, and inside a band in three's own
+ * order. Counted that day over four views of the street (headless, a proxy
+ * as above): three's order shades a pixel 2.29 times on average with 260
+ * changes of material, near first 1.76 times with 400, this 1.86 times with
+ * 309. So most of the saving for a third of the switches, and in the one
+ * view looking down the long street it beats near first, which orders by an
+ * object's middle and draws the road late.
+ *
+ * `z` in three's list is the depth the projection gives, not metres, so the
+ * edges are worked out in it, once a frame, from the lens.
+ */
+const BANDS = [10, 25, 50];
+const bandZ = [0, 0, 0];
+function setNearBands(camera) {
+  const n = camera.near;
+  const f = camera.far;
+  for (let i = 0; i < BANDS.length; i += 1) {
+    bandZ[i] = (f + n - (2 * f * n) / BANDS[i]) / (f - n);
+  }
+}
+function bandOf(z) {
+  if (z <= bandZ[1]) {
+    return z <= bandZ[0] ? 0 : 1;
+  }
+  return z <= bandZ[2] ? 2 : 3;
+}
+function nearBandsSort(a, b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return a.groupOrder - b.groupOrder;
+  }
+  if (a.renderOrder !== b.renderOrder) {
+    return a.renderOrder - b.renderOrder;
+  }
+  const n = bandOf(a.z) - bandOf(b.z);
+  if (n !== 0) {
+    return n;
+  }
+  if (a.material.id !== b.material.id) {
+    return a.material.id - b.material.id;
+  }
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+  return a.id - b.id;
 }
 
 export async function boot({ loading, bootStart, mapId }) {
@@ -618,9 +824,11 @@ export async function boot({ loading, bootStart, mapId }) {
     pingVisit('sim');
   }
   const canvas = document.getElementById('view');
-  /* The flying view wants the shortest path to the glass it can get, and
-   * has nothing to read its own frames back for. See shell.js for what the
-   * compositor queue costs a pilot.
+  /* The flying view has nothing to read its own frames back for, so it may
+   * take the shortest path to the glass when the pilot asks for it (Low
+   * latency view, off by default since 2026-11-15 because it tears: see
+   * lowLatencyView in ui.js). See shell.js for what the compositor queue
+   * costs a pilot.
    *
    * ?gpu=low is a measurement hook: WebGL powerPreference low-power, so a
    * dual-GPU box can bind the iGPU. The flight default stays
@@ -635,7 +843,7 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   const bootSettings = loadSettings();
   const shell = buildShell(canvas, {
-    desynchronized: bootSettings.lowLatency !== false,
+    desynchronized: bootSettings.lowLatencyView === true,
     opaque: true,
     powerPreference: gpuQuery === 'low' ? 'low-power' : 'high-performance',
   });
@@ -647,12 +855,38 @@ export async function boot({ loading, bootStart, mapId }) {
    * null checks when idle.
    */
   const gpuGate = createGpuGate(shell.renderer.getContext());
+  /* Context losses and restores this session, and when the one now open
+   * began (null while the context is there). See the listeners below. */
+  const glLoss = { lost: 0, restored: 0, lostAtMs: null };
+  const GL_LOSS_SAY_MS = 3000;
   /* A lost context takes its fences with it and a restored one has none, so
    * both drop the ring untimed rather than leave a fence the guard would
    * wait on for ever. three.js handles the loss itself (it prevents the
    * default, so the browser restores); these only keep the gate honest. */
-  shell.canvas.addEventListener('webglcontextlost', () => gpuGate.reset());
-  shell.canvas.addEventListener('webglcontextrestored', () => gpuGate.reset());
+  /*
+   * AND A LOSS THAT IS NEVER RESTORED IS SAID, to the pilot and in a report.
+   * Three tickets in two days (bug-44d3b178, bug-dda2725a, bug-97c1f894, all
+   * an Intel HD Graphics 620 on Bardwell's yard at Low) said the world went
+   * black while the HUD, the sticks and the music carried on. A context lost
+   * and never given back does exactly that: forced in headless Chromium with
+   * WEBGL_lose_context, the frames stop drawing, the plant and the OSD run
+   * on, and nothing said so, on screen or in the report. Chrome refuses the
+   * restore for a page it blames for a GPU reset, so a reload is the only
+   * way back, and the pilot has to be told. `glLoss` counts both events
+   * for the report's perf block; the banner is set in the frame loop once a
+   * loss has gone GL_LOSS_SAY_MS without a restore, so a loss the browser
+   * restores at once (a driver update, a tab woken) says nothing.
+   */
+  shell.canvas.addEventListener('webglcontextlost', () => {
+    gpuGate.reset();
+    glLoss.lost += 1;
+    glLoss.lostAtMs = performance.now();
+  });
+  shell.canvas.addEventListener('webglcontextrestored', () => {
+    gpuGate.reset();
+    glLoss.restored += 1;
+    glLoss.lostAtMs = null;
+  });
   /*
    * Auto graphics' resolution factor and the controller that moves it: see
    * autoscale.js and renderScaleOf. Declared here, before the first thing
@@ -683,6 +917,8 @@ export async function boot({ loading, bootStart, mapId }) {
     canvas.style.cursor = 'none';
   }
   const ui = new Ui(uiRoot);
+  /* For the dogfight's Arm up page, which listens for a button or switch. */
+  ui.input = input;
   /*
    * The thumb sticks, on a device that has thumbs to offer. Mounted after
    * the Ui so the overlay sits ABOVE every screen in the stacking order,
@@ -691,6 +927,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * through the same two calls the Escape key makes from flight.
    */
   let touch = null;
+  let appliedTouchSize = '';
   if (touchWanted()) {
     touch = mountTouchSticks({
       onPause: () => {
@@ -735,6 +972,9 @@ export async function boot({ loading, bootStart, mapId }) {
    * sticks", and the board has no business knowing which radio.
    */
   const flightStats = createFlightStats({
+    /* Whether this browser had never flown before this page load, read
+     * now because ui.firstRun goes false when the flight screen opens. */
+    fresh: ui.firstRun,
     describe: () => ({
       craft: ui.settings.airframe === 'whoop65' ? 'whoop65' : '5inch',
       map: ui.settings.map,
@@ -750,14 +990,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }),
   });
   
-  /* Track total session flight time for the support prompt trigger at 20 minutes */
-  let sessionFlightTimeMs = 0;
-  let lastFlightTick = 0;
-  let sessionTimePromptShown = false;
-  /* Set in the air when the clock passes the line, and spent on the next
-   * pause or results screen, which is where the prompt is shown. */
-  let sessionTimePromptDue = false;
-  const SESSION_TIME_PROMPT_MS = 20 * 60 * 1000; /* 20 minutes */
+  if (!replayMode) {
+    flightStats.step('open');
+  }
   /*
    * THE PROMPT ON SCREEN, and the screen it was shown on. It goes the
    * moment that screen is left: "never during a run", and a pilot on a
@@ -770,8 +1005,9 @@ export async function boot({ loading, bootStart, mapId }) {
   let supportPrompt = null;
   let supportPromptScreen = null;
   const offerSupport = (trigger) => {
-    /* A lap posts while the pilot may already be flying again. */
-    if (ui.settings.supportPrompts === false || ui.screen === 'flight') {
+    /* Never in the air, and never over anything else the pilot is being
+     * asked: see Ui.supportPromptBlocked. */
+    if (ui.settings.supportPrompts === false || ui.screen === 'flight' || ui.supportPromptBlocked()) {
       return;
     }
     try {
@@ -786,6 +1022,31 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (promptError) {
       console.warn('support prompt', promptError);
     }
+  };
+  /* Once per exit from a flight to the title, called by Ui.act after
+   * onAction has run (fullscreen left, the run reset). */
+  let flownRecorded = 0;
+  ui.onFlightExit = () => {
+    /* Once, on leaving: what this visit has flown since last time and how,
+     * for the Steam line's choice of words. Nothing runs in a frame. */
+    try {
+      const flown = flightStats.flownSeconds();
+      recordFlown(flown - flownRecorded, flightStats.inputKind());
+      flownRecorded = flown;
+    } catch (e) {
+      /* The words stay generic. */
+    }
+    offerSupport('exit');
+  };
+  /* Escape or pad Back on the title closes the prompt and nothing else. */
+  ui.closeSupportPrompt = () => {
+    if (!supportPrompt) {
+      return false;
+    }
+    supportPrompt.remove();
+    supportPrompt = null;
+    supportPromptScreen = null;
+    return true;
   };
   /*
    * The last flush, sent when the page goes away. pagehide rather than
@@ -806,6 +1067,11 @@ export async function boot({ loading, bootStart, mapId }) {
   });
 
   const gpuInfo = readGpuInfo(shell.renderer);
+  /* Whether this device starts on Low by detection, a Steam Deck, a phone or
+   * an iPad, read once from the user agent: Auto's headroom watch under the
+   * timer leaves that Low alone (autoWatch in autoscale.js). */
+  const deviceLowByDefault = detectDefaultGraphics() === 'low';
+  const autoWatchArg = { timer: false, forced: false, pacing: 'auto', graphics: 'low', deviceLow: false };
   /* Whether the browser granted the short path to the glass, for the Low
    * latency view row's note: it is a request, and not every platform can
    * honour it. See buildShell. */
@@ -938,8 +1204,44 @@ export async function boot({ loading, bootStart, mapId }) {
    * will go looking for the wrong problem.
    */
   loading.start('board');
+  /* The pictures a TinyLaps track this tab just published still has to draw. */
+  let tinyLapsPictures = null;
+  /*
+   * A TRACK FROM TINYLAPS arrives in the fragment, from the Open in WebFPV button on their
+   * editor (src/share/tinylaps.js). The whole track is in the address; it is published to
+   * the board (or found there, when the same file was sent before) and seated as that board
+   * track, so the ?share= fetch below is skipped. A board that does not answer leaves it
+   * seated here only, and the banner says so.
+   */
+  let fromTinyLaps = null;
   try {
-    const fromUrl = await adoptShareFromLocation();
+    /* Fetched only by a link that carries one, so no other load downloads the reader. */
+    if (/(^|[#&])tinylaps=/.test(window.location.hash)) {
+      const { adoptTinyLapsFromLocation } = await import('./share/tinylaps.js');
+      const got = await adoptTinyLapsFromLocation();
+      fromTinyLaps = got ? got.share : null;
+      tinyLapsPictures = got ? got.pictures : null;
+      if (got && got.offline) {
+        ui.setBanner(`Flying the TinyLaps track here only: it could not be saved to the board.\n${got.offline}`, true);
+      }
+    }
+  } catch (e) {
+    ui.setBanner(`Could not open that TinyLaps track.\n${e.message ?? e}`, true);
+  }
+  /*
+   * THE MOST FLOWN TRACK IS ASKED FOR, NOT WAITED FOR, HERE (core.md CORE-3).
+   * A first visit has nothing seated, which is exactly when the board is
+   * asked for its most flown track: up to 4 s for the list and 8 s for the
+   * document. That used to be awaited here, in line, before the flight
+   * controller was instantiated, its tune fetched and the map's modules
+   * asked for, so a cold board added all of it to the loading screen of
+   * the visit that matters most. The ask now runs beside all of that and is
+   * awaited only where its answer is needed: just before the world is
+   * built, which has to know which track it is building (featuredSettled).
+   */
+  let featuredWait = null;
+  try {
+    const fromUrl = fromTinyLaps || await adoptShareFromLocation();
     if (fromUrl) {
       /*
        * THE AIRCRAFT THE LINKED TRACK IS FOR, before anything reads a seat.
@@ -956,15 +1258,42 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.seatCraftForDoc(fromUrl.document);
       ui.settings.map = 'custom';
       ui.renderMenu();
-    } else if (mapById(ui.settings.map).mode !== 'freestyle' && !hasFlyableTrack()) {
-      const featured = await adoptMostFlownTrack(airframeById(ui.settings.airframe).trackClass);
-      if (featured) {
-        ui.settings.map = 'custom';
-        ui.renderMenu();
-      }
+    } else if (mapById(ui.settings.map).mode !== 'freestyle' && (!hasFlyableTrack() || shareSeatIsStandIn())) {
+      featuredWait = adoptMostFlownTrack(airframeById(ui.settings.airframe).trackClass).then(
+        (featured) => ({ featured, error: null }),
+        (error) => ({ featured: null, error }),
+      );
+      /* The world it seats is a race track, so its modules are asked for
+       * now, beside the board, rather than after it. */
+      preloadMapModules('custom');
     }
   } catch (e) {
     ui.setBanner(`Could not open that published track.\n${e.message ?? e}`, true);
+  }
+  /* Where the world needs the answer: seat what came back. If it is still
+   * on its way the board stage is named again, so the screen says what is
+   * being waited for (the bar never runs backwards: see aim in loading.js). */
+  async function featuredSettled() {
+    if (!featuredWait) {
+      return;
+    }
+    let pending = true;
+    featuredWait.then(() => { pending = false; });
+    await Promise.resolve();
+    if (pending) {
+      loading.start('board');
+    }
+    const { featured, error } = await featuredWait;
+    featuredWait = null;
+    if (pending) {
+      loading.done('board');
+    }
+    if (error) {
+      ui.setBanner(`Could not open that published track.\n${error.message ?? error}`, true);
+    } else if (featured) {
+      ui.settings.map = 'custom';
+      ui.renderMenu();
+    }
   }
   /*
    * A PUBLISHED FREESTYLE MAP arrives as ?mapshare=id, from the board's Fly
@@ -1026,6 +1355,8 @@ export async function boot({ loading, bootStart, mapId }) {
   })();
 
   let view = null;
+  /* The harness's world scale, when it forces one: see seatWorldScale. */
+  let forcedWorldScale = null;
   /*
    * RESIZE IS APPLIED ONCE A FRAME, NOT ONCE AN EVENT.
    *
@@ -1086,6 +1417,22 @@ export async function boot({ loading, bootStart, mapId }) {
   /* The lap time said out loud. Beside the audio because it answers to the
    * same Sound switch and Volume, but not in its graph: see voice.js. */
   const lapVoice = new LapVoice();
+  /*
+   * Recorded voice clips on a map's cues (src/render/clips.js): the sticker
+   * finds of every map, and Nick Burns' house's crash, hit and landing.
+   * Plain audio elements, off the main thread and out of the motor graph,
+   * on the same Sound switch and Volume; a clip is fetched only when it is
+   * the next to play. `view.clips` names the voice a map speaks in ('jb' on
+   * Bardwell's house, 'nb' on Nick's; a map that names none is silent) and a map's own code
+   * reaches playCue through view.onCue.
+   */
+  const clipVoice = new ClipVoice();
+  function playCue(cue) {
+    if (!ui.settings.sound || ui.screen !== 'flight' || !view) {
+      return null;
+    }
+    return view.clips ? clipVoice.play(view.clips, cue, (ui.settings.volume / 10) * (ui.settings.calloutLevel / 10)) : null;
+  }
   audio.music.onChange = (st) => {
     ui.setMusicNow(st);
   };
@@ -1152,6 +1499,9 @@ export async function boot({ loading, bootStart, mapId }) {
   }
   if (typeof sim.e.sim_contact !== 'function') {
     throw new Error('sim.wasm does not export sim_contact');
+  }
+  if (typeof sim.e.sim_contact_at !== 'function') {
+    throw new Error('sim.wasm does not export sim_contact_at');
   }
   if (typeof sim.e.sim_set_ground !== 'function') {
     throw new Error('sim.wasm does not export sim_set_ground');
@@ -1319,12 +1669,27 @@ export async function boot({ loading, bootStart, mapId }) {
    * the Freestyle room, for the built world and nothing else. See sharedMap
    * above, and ui.onBoardMap. `shared` rides along so the world remembers
    * which map it is (loadMap). */
-  const worldDocument = (id) => (id === 'built' && sharedMap
-    ? { document: sharedMap.document, shared: sharedMap }
-    : {});
+  /* Steam edition: career. While a lesson's world is wanted, its document
+   * is what that world is built from, ahead of a map from the board or the
+   * seated track. careerWorld is { map, doc, key } or null. */
+  let careerWorld = null;
+  /* The key of the last lesson world that would not build, for the career
+   * to tell its pilot rather than wait for ever. */
+  let careerFailed = '';
+  const worldDocument = (id) => {
+    if (careerWorld && careerWorld.map === id) {
+      return { document: careerWorld.doc };
+    }
+    return id === 'built' && sharedMap
+      ? { document: sharedMap.document, shared: sharedMap }
+      : {};
+  };
+  /* The most flown track, asked for in the board stage: see featuredWait. */
+  await featuredSettled();
   try {
     view = await loadMap(shell, ui.settings.map, loading, {
       quality: qualityOf(ui.settings),
+      raceTime: raceTimeOf(ui.settings),
       renderScale: renderScaleOf(ui.settings),
       hideSponsors: replayClean,
       ...worldDocument(ui.settings.map),
@@ -1345,6 +1710,7 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.renderMenu();
     view = await loadMap(shell, 'custom', loading, {
       quality: qualityOf(ui.settings),
+      raceTime: raceTimeOf(ui.settings),
       renderScale: renderScaleOf(ui.settings),
       hideSponsors: replayClean,
     });
@@ -1369,6 +1735,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Auto's floor for this world and window: see autoFloorFor. */
   autoScale.setFloor(autoFloorFor(ui.settings));
   ui.setShare(view.share || null);
+  ui.racegowSeat = Boolean(view.racegow);
   /*
    * THE CLIP KEY OF THE WORLD AS IT WAS BUILT, taken now rather than when a
    * card asks, because a card's key is read off the seat when the card is
@@ -1399,6 +1766,36 @@ export async function boot({ loading, bootStart, mapId }) {
   let startY = 0;
   let startYaw = 0;
   let startPitch = 0;
+  /*
+   * WHETHER THE PARKED CRAFT IS STILL ON THE STAND IT WAS PUT ON, which is
+   * the only place startPitch is true.
+   *
+   * startPitch is the launch stand's ramp under the start, 28 degrees on a
+   * designed course's pads, and the parked pose is drawn pitched by it so
+   * the arms rest on the foam (see the seating in frameBody). It is a fact
+   * about the START, and it was read as a fact about every landing: the
+   * landing judgement parks the craft wherever it comes down, on grass, on
+   * a deck, on a roof, and the seating drew each of those 28 degrees nose
+   * down, its front sunk in the ground, while the plant had it level, and
+   * launch control staged there seeded the plant at the ramp's pitch on
+   * flat ground. Only a turtle flip and a set down elsewhere zeroed it, by
+   * zeroing the start's own pitch. bug-98fb5e79, "Starting Block Glitch":
+   * every hop off the block in a race lesson landed the pilot on grass
+   * drawn into it, and the next throttle snapped the picture level.
+   *
+   * So resetCraft, which puts the craft at the start, sets this, and the
+   * landing judgement, which parks it wherever it landed, clears it. A
+   * craft that hops and comes back down on the block is parked by the
+   * landing judgement too, so it is drawn as the plant has it, level, as
+   * it is drawn on the frame it leaves the block.
+   */
+  let parkedOnStand = true;
+  /* The pitch the parked craft rests at: the stand's, only on the stand. */
+  function parkedPitch() {
+    return parkedOnStand ? startPitch : 0;
+  }
+  /* The Quad Ball team whose end the craft is seated at (ballSeat). */
+  let ballSeatTeam = 0;
   /* The cosine and sine of the yaw the plant's frame was last seated at,
    * which seatWorldFrame writes: see bodyUpDotWorld in src/game/collide.js. */
   const frameTurn = { s: 0, c: 1 };
@@ -1440,15 +1837,24 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function adoptSpawn() {
-    startX = view.spawn.x;
-    startZ = view.spawn.z;
-    startYaw = view.spawn.yaw;
-    startPitch = view.spawn.pitch || 0;
+    ballSeatTeam = 0;
+    /* A WHOOP STARTS IN ITS ROOM on a map that builds one at the whoop's
+     * scale inside a life size world (`whoopYard`), when the map names the
+     * spot: the North Pole Workshop's toy hall (src/maps/northpole/). Any
+     * other craft, and any map that names none, starts where it always did.
+     * Read at every run's start, so a craft changed between runs starts in
+     * its own place. */
+    const micro = view.whoopSpawn && airframeById(runAirframe).trackClass === 'micro';
+    const sp = micro ? view.whoopSpawn : view.spawn;
+    startX = sp.x;
+    startZ = sp.z;
+    startYaw = sp.yaw;
+    startPitch = sp.pitch || 0;
     /* Terrain here is not at y = 0. Spawning without its height puts the
      * craft underground, looking up at the lit underside of the terrain.
      * spawn.y is a fromY hint so a deck spawn is not the grass under it. */
-    startY = view.spawn.y != null
-      ? view.height(startX, startZ, view.spawn.y)
+    startY = sp.y != null
+      ? view.height(startX, startZ, sp.y)
       : groundAt(startX, startZ);
     qSpawn.setFromAxisAngle(AXIS_Y, startYaw);
     qSpawnInv.copy(qSpawn).invert();
@@ -1471,6 +1877,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Hand the current map's solids to the plant. Called whenever a map is
    * adopted, before the reset that seats the craft in it. */
   function uploadPlantWorld() {
+    /* The world scale first: every solid below is converted through it. */
+    seatWorldScale();
     passStats.shapes = uploadWorld(sim, view.colliders);
     worldSolids = view.solids || null;
     worldSolidDown = null;
@@ -1478,6 +1886,12 @@ export async function boot({ loading, bootStart, mapId }) {
       for (let m = 0; m < worldSolids.cars.length; m += 1) {
         setMover(sim, m, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'train', false);
       }
+    }
+    /* uploadWorld's clear parked every mover slot, the sails' with them. */
+    sails = view.sails || null;
+    sailsUsed = 0;
+    if (sails && (!sailBoxes || sailBoxes.length < sails.slots * sails.doubles)) {
+      sailBoxes = new Float64Array(sails.slots * sails.doubles);
     }
     adoptTraffic();
   }
@@ -1547,7 +1961,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     chase.setCars(cars);
     chasePaidUpTo = 0;
-    ui.setChaseCars(cars.length);
+    /* On Drift Matsuri the camera is the game (filmFeed below), and the
+     * Tail meter would be a second meter for the same cars. */
+    ui.setChaseCars(view.filmGame ? 0 : cars.length);
     carTouched = false;
     chaseCrashed = false;
     carClockRead = -1;
@@ -1563,6 +1979,9 @@ export async function boot({ loading, bootStart, mapId }) {
   /* What a mover contact was: a road car on a map with traffic, else the
    * train. The world report numbers mover m as -2 - m. */
   function moverKind(m) {
+    if (sails && m >= sails.base) {
+      return 'boom';
+    }
     return trafficOn && carCurr[m] && carCurr[m].on ? 'car' : 'train';
   }
 
@@ -1609,9 +2028,178 @@ export async function boot({ loading, bootStart, mapId }) {
     chaseCraft.vy = chaseVel.y;
     chaseCraft.vz = chaseVel.z;
     chase.step(clock, chaseCraft, carFeed, carTouched, chaseCrashed);
+    if (view.filmGame) {
+      filmFeed(clock, st);
+    }
     carTouched = false;
     chaseCrashed = false;
     chaseToCounter(clock);
+  }
+
+  /*
+   * DRIFT MATSURI'S CAMERA (src/game/film.js, src/maps/drift/), fed at the
+   * chase's stride from the same poses, in the air only: the craft's camera
+   * as the pilot flies it, the craft's turn with the spawn's and the
+   * camera's tilt on it, its forward, up and right in the world, and the
+   * body rates. A touch of a car is a crash to the camera, as a crash the
+   * shell called is. Scratch objects only: nothing is allocated.
+   */
+  const filmCam = {
+    x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, ux: 0, uy: 1, uz: 0, rx: 1, ry: 0, rz: 0, p: 0, q: 0, r: 0,
+  };
+  const filmQuat = new THREE.Quaternion();
+  const filmAxis = new THREE.Vector3();
+  function filmFeed(clock, st) {
+    const film = view.filmGame.film;
+    simQuatToThree(st[7], st[8], st[9], st[10], filmQuat);
+    filmQuat.premultiply(qSpawn).multiply(qTilt);
+    filmAxis.set(0, 0, -1).applyQuaternion(filmQuat);
+    filmCam.fx = filmAxis.x;
+    filmCam.fy = filmAxis.y;
+    filmCam.fz = filmAxis.z;
+    filmAxis.set(0, 1, 0).applyQuaternion(filmQuat);
+    filmCam.ux = filmAxis.x;
+    filmCam.uy = filmAxis.y;
+    filmCam.uz = filmAxis.z;
+    filmAxis.set(1, 0, 0).applyQuaternion(filmQuat);
+    filmCam.rx = filmAxis.x;
+    filmCam.ry = filmAxis.y;
+    filmCam.rz = filmAxis.z;
+    filmCam.x = chaseCraft.x;
+    filmCam.y = chaseCraft.y;
+    filmCam.z = chaseCraft.z;
+    filmCam.p = st[11];
+    filmCam.q = st[12];
+    filmCam.r = st[13];
+    film.step(clock, filmCam, view.filmGame.posed ? view.filmGame.posed(carFeed) : carFeed, carTouched || chaseCrashed);
+  }
+
+  /*
+   * Once a frame on Drift Matsuri: the lens the judge measures through, the
+   * viewfinder in flight and paused, and the frame's callouts. A take that
+   * is cut is kept as this browser's best on the map if it is.
+   */
+  /*
+   * HARNESS ONLY: a camera rig for Drift Matsuri's mockups
+   * (window.__filmRig). The headless container cannot fly a five inch
+   * after a drift car, so the rig puts the camera where a pilot would be,
+   * off one car's pose, every frame, after the cars are posed, and feeds the
+   * real judge what that camera sees, on the lap clock, with the craft
+   * sitting on the tower. A rig's camera does not turn on its own, so its
+   * rates are zero. Nothing calls it in play.
+   */
+  let filmRig = null;
+  const filmRigLook = new THREE.Vector3();
+  function filmRigFrame() {
+    const r = filmRig;
+    const game = view && view.filmGame;
+    const a = carCurr[r.slot];
+    if (!game || !a || !a.on || mode !== 'flight') {
+      return;
+    }
+    const b = carCurr[r.with ?? r.slot] && carCurr[r.with ?? r.slot].on ? carCurr[r.with ?? r.slot] : a;
+    const rx = -a.hz;
+    const rz = a.hx;
+    const px = a.x + a.hx * r.along + rx * r.side;
+    const pz = a.z + a.hz * r.along + rz * r.side;
+    filmRigLook.set((a.x + b.x) / 2 + a.hx * (r.lead || 0), (a.y + b.y) / 2 + 0.7, (a.z + b.z) / 2 + a.hz * (r.lead || 0));
+    camOverride = [px, a.y + r.up, pz, filmRigLook.x, filmRigLook.y, filmRigLook.z];
+    shell.camera.position.set(camOverride[0], camOverride[1], camOverride[2]);
+    shell.camera.up.set(0, 1, 0);
+    shell.camera.lookAt(filmRigLook);
+    shell.camera.updateMatrixWorld();
+    const q = shell.camera.quaternion;
+    filmAxis.set(0, 0, -1).applyQuaternion(q);
+    filmCam.fx = filmAxis.x;
+    filmCam.fy = filmAxis.y;
+    filmCam.fz = filmAxis.z;
+    filmAxis.set(0, 1, 0).applyQuaternion(q);
+    filmCam.ux = filmAxis.x;
+    filmCam.uy = filmAxis.y;
+    filmCam.uz = filmAxis.z;
+    filmAxis.set(1, 0, 0).applyQuaternion(q);
+    filmCam.rx = filmAxis.x;
+    filmCam.ry = filmAxis.y;
+    filmCam.rz = filmAxis.z;
+    filmCam.x = camOverride[0];
+    filmCam.y = camOverride[1];
+    filmCam.z = camOverride[2];
+    filmCam.p = 0;
+    filmCam.q = 0;
+    filmCam.r = 0;
+    game.film.step(simTimeMs, filmCam, game.posed ? game.posed(carCurr) : carCurr, false);
+  }
+  window.__filmRig = (r) => {
+    filmRig = r ? { along: -5, side: 0, up: 1.6, lead: 0, ...r } : null;
+    if (!r) {
+      camOverride = null;
+    }
+    return view && view.filmGame ? view.filmGame.film.view() : null;
+  };
+  /* The take's card is a button for a pilot with no R key. */
+  ui.filmHud.onReset = () => reset();
+  window.__filmCut = () => {
+    if (view && view.filmGame && view.filmGame.film.running) {
+      view.filmGame.film.finish(simTimeMs, 'cut');
+    }
+  };
+  window.__film = () => (view && view.filmGame ? { view: { ...view.filmGame.film.view() }, summary: view.filmGame.film.summary } : null);
+
+  const FILM_BEST_KEY = 'webfpv.drift.best.v1';
+  let filmBest = -1;
+  /* Which map's best is in filmBest: Drift Matsuri keeps the key it always
+   * had, Ridgeline MX its own. */
+  let filmBestFor = '';
+  const filmBestKey = () => (view.id === 'drift' ? FILM_BEST_KEY : `webfpv.${view.id}.best.v1`);
+  function filmFrame() {
+    const game = view && view.filmGame;
+    /* A dogfight or ribbon cutting on the map is the game being played:
+     * the take's HUD sat over the fight's, two games on one screen. */
+    /* A Drift Matsuri round is this game with bots: its viewfinder stays. */
+    /* Filming and its score belong to the mini game (the owner,
+     * 2026-11-01): plain Freestyle on the drift and motocross maps is just
+     * flying them. */
+    const filming = Boolean(fightGame) && fightKind === 'drift';
+    ui.filmHud.setVisible(Boolean(game) && filming && !replayMode && (ui.screen === 'flight' || ui.screen === 'paused'));
+    if (!game) {
+      return;
+    }
+    if (!filming) {
+      game.film.drainEvents();
+      return;
+    }
+    if (filmBest < 0 || filmBestFor !== view.id) {
+      filmBest = 0;
+      filmBestFor = view.id;
+      try {
+        filmBest = Number(localStorage.getItem(filmBestKey())) || 0;
+      } catch {
+        filmBest = 0;
+      }
+      ui.filmHud.setBest(filmBest);
+      ui.filmHud.setWords(game.words || null);
+    }
+    const film = game.film;
+    film.setLens(Math.tan((shell.camera.fov * Math.PI) / 360), shell.camera.aspect);
+    const evs = film.drainEvents();
+    if (evs) {
+      for (const e of evs) {
+        if ((e.type === 'cut' || e.type === 'crash') && e.summary && e.summary.score > filmBest) {
+          e.newBest = true;
+          filmBest = e.summary.score;
+          try {
+            localStorage.setItem(filmBestKey(), String(filmBest));
+          } catch {
+            /* A private window keeps it for the session only. */
+          }
+        }
+      }
+      ui.filmHud.events(evs);
+      if (evs.some((e) => e.newBest)) {
+        ui.filmHud.setBest(filmBest);
+      }
+    }
+    ui.filmHud.update(film.view());
   }
 
   /*
@@ -1686,6 +2274,1308 @@ export async function boot({ loading, bootStart, mapId }) {
     view.poseCars(carPrev, carCurr, alpha, clock - 1 + alpha);
   }
 
+  /*
+   * BALLOON CHASE (src/game/balloons.js, src/render/balloons.js), Mat's ask
+   * of 2026-10-16: a plane flying clean legs over a freestyle map,
+   * streaming balloons to pop. Since his ask of 2026-10-17 it is a piece the
+   * author places in the map builder (`balloonChase`, src/props/types.js),
+   * not a menu choice: a map without one (view.balloonChase null, which is
+   * every race track, the town and every map made before it) runs nothing
+   * below past one comparison a frame and has nothing in the scene.
+   *
+   * NOTHING IT DRAWS IS SOLID and nothing reaches the plant: the plane is
+   * flown through and a balloon pops when the craft's centre, swept between
+   * feeds, passes within reach of it. In flight the game is fed from the
+   * step loop every BALLOON_EVERY steps of the lap clock, so a dropped frame
+   * changes nothing it does. While the plant does not step (the title, sat
+   * on the ground, a turtle wait) the frame feeds it instead, so the plane
+   * never stops in the sky; those feeds never pop. Pause freezes it.
+   *
+   * A round starts at the first feed with the craft flying and runs
+   * ROUND_MS of the game's clock. The result stands RESULT_MS, the best on
+   * the map is kept in this browser, and the next round starts. Restart run
+   * starts a new one.
+   */
+  /* The two modules, fetched the first time the game is switched on, so a
+   * pilot who never picks it fetches and parses nothing more at boot. */
+  let balloonMods = null;
+  let balloonLoading = false;
+  let balloonGame = null;
+  let balloonView = null;
+  let balloonFor = null;
+  let balloonKey = '';
+  let balloonRound = 0;
+  let balloonBest = 0;
+  let balloonSaved = false;
+  let balloonNewBest = false;
+  /* The lap clock at the last step loop feed, and the frame's own carry
+   * for the feeds it makes while the plant is not stepping. */
+  let balloonFeedAt = 0;
+  let balloonHavePrev = false;
+  let balloonIdleAcc = 0;
+  /* This frame the plant was not stepped in flight: landed, a turtle wait
+   * or a pose lock. Set by the frame, before the step loop. */
+  let balloonIdle = false;
+  const balloonCraft = { x: 0, y: 0, z: 0 };
+  const balloonPrev = { x: 0, y: 0, z: 0 };
+  const balloonPos = new THREE.Vector3();
+  const balloonStats = {
+    points: 0, leftMs: 0, best: 0, streak: 0, over: false, popped: 0, gold: 0,
+    bestStreak: 0, newBest: false, nextMs: 0,
+  };
+
+  function balloonBestKey() {
+    return `webfpv.balloons.best.${balloonKey}`;
+  }
+
+  function readBalloonBest() {
+    try {
+      const v = Number(localStorage.getItem(balloonBestKey()));
+      return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function writeBalloonBest(v) {
+    try {
+      localStorage.setItem(balloonBestKey(), String(v));
+    } catch (e) {
+      /* Private window or blocked storage: the best lasts the session. */
+    }
+  }
+
+  /* Where the plane may fly: round the map's Balloon chase piece, out to
+   * its Radius, never under its Height. */
+  function balloonWorld(bc) {
+    const c = view.colliders;
+    const cx = bc.x;
+    const cz = bc.z;
+    const radius = bc.radius;
+    /* What stands where, read once into a grid here, when the game is
+     * switched on, so the plane's look ahead in flight is an array read and
+     * never a walk of the colliders. A cell holds the highest top under it
+     * or its eight neighbours, so nothing between samples is missed. */
+    const half = radius + 70;
+    const CELL = Math.max(3, (half * 2) / 160);
+    const n = Math.ceil((half * 2) / CELL);
+    const raw = new Float32Array(n * n);
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < n; j += 1) {
+        const x = cx - half + (i + 0.5) * CELL;
+        const z = cz - half + (j + 0.5) * CELL;
+        const g = view.height(x, z, 0);
+        const top = c && c.built ? c.topAt(x, z, 1e4, 0) : -Infinity;
+        raw[i * n + j] = Math.max(Number.isFinite(g) ? g : 0, top);
+      }
+    }
+    const grid = new Float32Array(n * n);
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < n; j += 1) {
+        let m = -Infinity;
+        for (let di = -1; di <= 1; di += 1) {
+          for (let dj = -1; dj <= 1; dj += 1) {
+            const ii = i + di;
+            const jj = j + dj;
+            if (ii >= 0 && ii < n && jj >= 0 && jj < n && raw[ii * n + jj] > m) {
+              m = raw[ii * n + jj];
+            }
+          }
+        }
+        grid[i * n + j] = m;
+      }
+    }
+    const x0g = cx - half;
+    const z0g = cz - half;
+    return {
+      cx,
+      cz,
+      radius,
+      altMin: bc.height,
+      speedScale: bc.speed,
+      /* A map whose presents fall rather than rise (the North Pole
+       * Workshop's, src/maps/northpole/index.js). */
+      rise: Number.isFinite(view.chaseRise) ? view.chaseRise : undefined,
+      ceilingAt(x, z) {
+        const i = Math.floor((x - x0g) / CELL);
+        const j = Math.floor((z - z0g) / CELL);
+        if (i < 0 || j < 0 || i >= n || j >= n) {
+          return 0;
+        }
+        return grid[i * n + j];
+      },
+    };
+  }
+
+  function balloonOff() {
+    if (balloonView) {
+      balloonView.dispose();
+    }
+    balloonView = null;
+    balloonGame = null;
+    balloonFor = null;
+    ui.balloonHud.setVisible(false);
+  }
+
+  function balloonNewRound() {
+    balloonRound += 1;
+    balloonGame.reset(balloonRound);
+    balloonSaved = false;
+    balloonNewBest = false;
+    balloonHavePrev = false;
+  }
+
+  /* Once a frame, before anything reads the game: on, off, or a new map. */
+  function syncBalloons() {
+    const want = Boolean(view) && view.mode === 'freestyle' && Boolean(view.balloonChase)
+      && mapReady && !replayMode && !ui.dogfight;
+    if (!want) {
+      if (balloonGame) {
+        balloonOff();
+      }
+      return;
+    }
+    if (balloonFor === view) {
+      return;
+    }
+    if (!balloonMods) {
+      if (!balloonLoading) {
+        balloonLoading = true;
+        Promise.all([import('./game/balloons.js'), import('./render/balloons.js')])
+          .then(([game, render]) => {
+            balloonMods = { ...game, BalloonView: render.BalloonView };
+          })
+          .catch((e) => {
+            console.warn('balloons: the game did not load', e);
+          })
+          .finally(() => {
+            balloonLoading = false;
+          });
+      }
+      return;
+    }
+    const { BalloonChase, hashKey } = balloonMods;
+    const bc = view.balloonChase;
+    balloonKey = `${view.id}:${(view.egg && view.egg.key) || view.name || ''}`;
+    balloonGame = new BalloonChase(balloonWorld(bc), hashKey(balloonKey) ^ (capturing ? window.__capture.seed : Date.now() >>> 0));
+    if (!balloonView) {
+      balloonView = new balloonMods.BalloonView();
+    }
+    balloonView.setSkin(view.chaseSkin);
+    ui.balloonHud.setHead(view.chaseSkin === 'sleigh' ? 'Presents' : 'Balloons');
+    balloonView.attach(view.scene, shell.renderer, shell.camera, view.post && view.post.rtScene);
+    balloonFor = view;
+    balloonBest = readBalloonBest();
+    balloonRound = 0;
+    balloonNewRound();
+  }
+
+  /* One step loop feed at lap clock `clock`, with the craft at state `st`. */
+  function balloonStep(clock, st, flying) {
+    poseFromState(st, balloonPos);
+    balloonCraft.x = balloonPos.x;
+    balloonCraft.y = balloonPos.y;
+    balloonCraft.z = balloonPos.z;
+    /* A set down or a reset moves the craft further than it can fly in a
+     * feed: no sweep across the jump. */
+    let prev = null;
+    if (balloonHavePrev) {
+      const dx = balloonCraft.x - balloonPrev.x;
+      const dy = balloonCraft.y - balloonPrev.y;
+      const dz = balloonCraft.z - balloonPrev.z;
+      if (dx * dx + dy * dy + dz * dz < 4) {
+        prev = balloonPrev;
+      }
+    }
+    balloonGame.step(flying, balloonCraft, prev);
+    balloonPrev.x = balloonCraft.x;
+    balloonPrev.y = balloonCraft.y;
+    balloonPrev.z = balloonCraft.z;
+    balloonHavePrev = true;
+    balloonFeedAt = clock;
+  }
+
+  /* Once a drawn frame: pops out to the screen and the speaker, the round's
+   * end, and the plane and balloons drawn. `ahead` is how far past the last
+   * feed this frame is drawn, in ms of the game's clock. */
+  function balloonFrame(ahead, dtMs, nowMs) {
+    if (!balloonGame) {
+      return;
+    }
+    const { BALLOON_EVERY, RESULT_MS, GOLD_VALUE } = balloonMods;
+    const g = balloonGame;
+    for (let k = 0; k < g.popCount; k += 1) {
+      const p = g.pops[k];
+      balloonView.pop(p, nowMs);
+      ui.balloonHud.flash(p.gold, p.gold ? GOLD_VALUE : 1);
+      if (mode === 'flight' && typeof audio.event === 'function') {
+        audio.event('gate');
+      }
+    }
+    g.popCount = 0;
+    if (g.over && !balloonSaved) {
+      balloonSaved = true;
+      if (g.score > balloonBest) {
+        balloonNewBest = balloonBest > 0 || g.score > 0;
+        balloonBest = g.score;
+        writeBalloonBest(g.score);
+      }
+    }
+    if (g.over && g.sinceOverMs() >= RESULT_MS) {
+      balloonNewRound();
+    }
+    balloonView.frame(g, 1 + ahead / BALLOON_EVERY, dtMs, nowMs);
+    ui.balloonHud.setVisible(ui.screen === 'flight' || ui.screen === 'paused');
+    const st = balloonStats;
+    st.points = g.score;
+    st.leftMs = g.leftMs();
+    st.best = balloonBest;
+    st.streak = g.streak;
+    st.over = g.over;
+    st.popped = g.popped;
+    st.gold = g.goldPopped;
+    st.bestStreak = g.bestStreak;
+    st.newBest = balloonNewBest;
+    st.cleared = g.cleared;
+    st.timeMs = g.endMs;
+    st.nextMs = g.over ? Math.max(0, RESULT_MS - g.sinceOverMs()) : 0;
+    ui.balloonHud.update(st);
+  }
+
+  /* While the plant does not step: feeds from the frame's own time, which
+   * never pop. Returns how far past the last feed the frame is. */
+  function balloonIdleTick(dtMs) {
+    const { BALLOON_EVERY } = balloonMods;
+    balloonIdleAcc += dtMs;
+    let n = 0;
+    while (balloonIdleAcc >= BALLOON_EVERY && n < 40) {
+      balloonIdleAcc -= BALLOON_EVERY;
+      balloonGame.step(false, balloonCraft, null);
+      n += 1;
+    }
+    if (n === 40) {
+      balloonIdleAcc = 0;
+    }
+    /* The craft did not fly through these: no sweep across them. */
+    balloonHavePrev = false;
+    return balloonIdleAcc;
+  }
+
+
+  /*
+   * DOGFIGHT (src/game/dogfight.js, src/render/dogfight.js,
+   * src/ui/dogfighthud.js), the owner's ask of 2026-10-29: guns, missiles
+   * and bots on any map, picked from the gate's Dogfight panel. ui.dogfight
+   * is the rules while one is on and null otherwise, so every map flown
+   * any other way runs nothing below past one comparison a frame.
+   *
+   * NOTHING HERE REACHES THE PLANT. The bots, pellets and missiles are drawn
+   * and never uploaded, and a hit takes health and nothing else. In flight
+   * the game is fed from the step loop every DOGFIGHT_EVERY steps of the
+   * lap clock, as the balloons are, so a dropped frame changes nothing it
+   * does; while the plant is not stepping (sat on the ground, a turtle
+   * wait) the frame feeds it so the bots fly on. Pause freezes it.
+   *
+   * A pop of the pilot is the shell's own put back at the spawn, the same
+   * resetCraft a restart uses, with the lap clock left alone. The bots and
+   * the walls they see are read from the map's colliders once, when the
+   * fight starts, into what the game calls its world (fightWorld).
+   */
+  /* The modules of the game being flown, and every game's once fetched:
+   * the dogfight's, and ribbon cutting's (src/game/ribbons.js), which is the
+   * dogfight with ribbons for guns and runs through everything below. */
+  let fightMods = null;
+  const fightLib = {
+    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
+  };
+  let fightKind = 'dogfight';
+  /* The room game being played, 'ribbon' (RibbonRoom) or 'dogfight'
+   * (DogfightRoom), which the room plays rather than the pilot's own
+   * rules, or '' for the pilot's own. */
+  let fightInRoom = '';
+  const ROOM_RIBBON_RULES = Object.freeze({ game: 'ribbon', room: true });
+  const ROOM_DOGFIGHT_RULES = Object.freeze({ game: 'dogfight', room: true });
+  const ROOM_GOATS_RULES = Object.freeze({ game: 'goats', room: true });
+  const ROOM_DRIFT_RULES = Object.freeze({ game: 'drift', room: true });
+  const ROOM_BALL_RULES = Object.freeze({ game: 'ball', room: true });
+  const ROOM_INFECTED_RULES = Object.freeze({ game: 'infected', room: true });
+  /* The arena flown from the map picker with no match asked for: the ball,
+   * kicked off, and nobody else (src/game/quadball.js, practice). Owner,
+   * 2026-10-30: "when i choose freestyle and chose the quad ball map as a
+   * place to fly there is no ball to punt around". */
+  const FREE_BALL_RULES = Object.freeze({ game: 'ball', practice: true });
+  /* What the room pump last gave a DogfightRoom of the bot seats. */
+  let fightSeats = null;
+  let fightBots = null;
+  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
+    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz);
+  };
+  const fightHuds = {
+    dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
+  };
+  let fightLoading = false;
+  let fightGame = null;
+  let fightView = null;
+  let fightHud = null;
+  let fightFor = null;
+  let fightRulesKey = '';
+  let fightScaleK = 0;
+  let fightRulesRef = null;
+  let fightRulesText = '';
+  let fightScaleCraft = '';
+  let fightKey = '';
+  let fightRound = 0;
+  let fightBest = 0;
+  let fightSaved = false;
+  let fightNewBest = false;
+  let fightFeedAt = 0;
+  let fightIdleAcc = 0;
+  let fightTeleported = true;
+  let fightWhoop = false;
+  const fightMe = {
+    x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, ux: 0, uy: 1, uz: 0, gun: false, missile: false, flying: false,
+  };
+  const fightPos = new THREE.Vector3();
+  const fightQuat = new THREE.Quaternion();
+  const fightAim = new THREE.Vector3();
+  const fightExtra = {
+    best: 0, newBest: false, nextMs: 0, kicker: 'Dogfight', start: '',
+  };
+
+  function fightBestKey() {
+    if (fightKind === 'goats' || fightKind === 'drift' || fightKind === 'ball' || fightKind === 'infected') {
+      return `webfpv.${fightKind}.best.${fightKey}`;
+    }
+    return fightKind === 'ribbon' ? `webfpv.ribbons.best.${fightKey}` : `webfpv.dogfight.best.${fightKey}`;
+  }
+
+  function readFightBest() {
+    try {
+      const v = Number(localStorage.getItem(fightBestKey()));
+      return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function writeFightBest(v) {
+    try {
+      localStorage.setItem(fightBestKey(), String(v));
+    } catch (e) {
+      /* Private window: the best lasts the session. */
+    }
+  }
+
+  /*
+   * THE FIGHT'S WORLD, read once when it starts. Where the bots roam: round
+   * the spawn, out to the map's colliders, never further than a fight can
+   * see across. The ground as a grid, so the game's floor is an array read.
+   *
+   * AND THE SOLIDS AS A GRID OF CELLS, filled once from the colliders, so
+   * `blocked`, the one question the game asks of them, is a walk of array
+   * reads along the line. The first build asked the colliders' own through
+   * test instead and cost 0.3 to 0.4 ms a feed in the town, forty times
+   * the game's whole budget: each query walks every bucket within the
+   * largest solid's reach. A cell is marked when a solid touches any of
+   * it, so a wall thinner than a cell still stops a pellet; the price is a
+   * wall half a cell thicker than it is, which nobody aiming a gun sees.
+   * The cars and the train are not in it: they move, and a pellet through
+   * a train is the train's business.
+   */
+  function fightWorld() {
+    const c = view.colliders;
+    const k = simLenToWorld(1);
+    /* Quad Ball is read from the middle of its arena, whoever starts where. */
+    const arena = view.ballGame ? view.ballGame.arena : null;
+    const cx = arena ? 0 : startX;
+    const cz = arena ? 0 : startZ;
+    const cy = arena ? (arena.floor || 0) + 2 : startY;
+    const solid = Boolean(c && c.built && c.fax);
+    /* How far the map's solids go from the spawn, and how high. */
+    let far = 0;
+    let topY = cy;
+    if (solid) {
+      for (let i = 0; i < c.count; i += 1) {
+        const x0 = Math.min(c.fax[i], c.fbx[i]);
+        const x1 = Math.max(c.fax[i], c.fbx[i]);
+        const z0 = Math.min(c.faz[i], c.fbz[i]);
+        const z1 = Math.max(c.faz[i], c.fbz[i]);
+        const dx = Math.max(Math.abs(x0 - cx), Math.abs(x1 - cx));
+        const dz = Math.max(Math.abs(z0 - cz), Math.abs(z1 - cz));
+        const d = Math.sqrt(dx * dx + dz * dz);
+        /* A ground slab the size of the map says nothing about where the
+         * fight is. */
+        if (d < 400 * k) {
+          far = Math.max(far, d);
+          topY = Math.max(topY, c.fay[i], c.fby[i]);
+        }
+      }
+    }
+    const radius = arena ? Math.hypot(arena.hx + arena.gd, arena.hz) + 4 : Math.max(40 * k, Math.min(150 * k, far * 0.85));
+    const top = arena ? arena.ceil : Math.max(12 * k, Math.min(60 * k, topY - cy + 4 * k));
+    /* The ground, sampled from just above the spawn's height so a deck or
+     * a floor indoors is the floor and not the street under it. */
+    const half = radius + 30 * k;
+    const n = 160;
+    const cell = (half * 2) / n;
+    const ground = new Float32Array(n * n);
+    const fromY = cy + 1 * k;
+    let lowY = cy;
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < n; j += 1) {
+        const g = view.height(cx - half + (i + 0.5) * cell, cz - half + (j + 0.5) * cell, fromY);
+        ground[i * n + j] = Number.isFinite(g) ? g : cy;
+        lowY = Math.min(lowY, ground[i * n + j]);
+      }
+    }
+    const x0g = cx - half;
+    const z0g = cz - half;
+    /* The cells: as fine as three million of them allow, and never finer
+     * than a third of a metre of the aircraft's. */
+    const yLo = lowY - 2 * k;
+    const yHi = cy + top + 12 * k;
+    let v = Math.max(0.35 * k, (half * 2) / 256);
+    while (Math.ceil((half * 2) / v) ** 2 * Math.ceil((yHi - yLo) / v) > 3e6) {
+      v *= 1.15;
+    }
+    const nx = Math.ceil((half * 2) / v);
+    const ny = Math.ceil((yHi - yLo) / v);
+    const occ = new Uint8Array(nx * nx * ny);
+    const at = (i, j, l) => (l * nx + j) * nx + i;
+    if (solid) {
+      const lo = (q, o, nmax) => Math.max(0, Math.min(nmax - 1, Math.floor((q - o) / v)));
+      for (let s = 0; s < c.count; s += 1) {
+        const box = c.fbox[s] === 1;
+        const r = box ? 0 : c.fr[s];
+        const ax = c.fax[s];
+        const ay = c.fay[s];
+        const az = c.faz[s];
+        const bx = c.fbx[s];
+        const by = c.fby[s];
+        const bz = c.fbz[s];
+        const minX = Math.min(ax, bx) - r;
+        const maxX = Math.max(ax, bx) + r;
+        const minY = Math.min(ay, by) - r;
+        const maxY = Math.max(ay, by) + r;
+        const minZ = Math.min(az, bz) - r;
+        const maxZ = Math.max(az, bz) + r;
+        if (maxX < x0g || minX > x0g + nx * v || maxZ < z0g || minZ > z0g + nx * v || maxY < yLo || minY > yLo + ny * v) {
+          continue;
+        }
+        const i0 = lo(minX, x0g, nx);
+        const i1 = lo(maxX, x0g, nx);
+        const j0 = lo(minZ, z0g, nx);
+        const j1 = lo(maxZ, z0g, nx);
+        const l0 = lo(minY, yLo, ny);
+        const l1 = lo(maxY, yLo, ny);
+        /* A capsule marks the cells whose middle is within its radius and
+         * half a cell's diagonal of its axis. */
+        const ex = bx - ax;
+        const ey = by - ay;
+        const ez = bz - az;
+        const ee = ex * ex + ey * ey + ez * ez;
+        const reach = r + v * 0.87;
+        for (let l = l0; l <= l1; l += 1) {
+          for (let j = j0; j <= j1; j += 1) {
+            for (let i = i0; i <= i1; i += 1) {
+              if (!box) {
+                const px = x0g + (i + 0.5) * v - ax;
+                const py = yLo + (l + 0.5) * v - ay;
+                const pz = z0g + (j + 0.5) * v - az;
+                let u = ee > 0 ? (px * ex + py * ey + pz * ez) / ee : 0;
+                u = u < 0 ? 0 : (u > 1 ? 1 : u);
+                const qx = px - ex * u;
+                const qy = py - ey * u;
+                const qz = pz - ez * u;
+                if (qx * qx + qy * qy + qz * qz > reach * reach) {
+                  continue;
+                }
+              }
+              occ[at(i, j, l)] = 1;
+            }
+          }
+        }
+      }
+    }
+    /* The questions the game asks of the two grids live beside the game, so
+     * the bots' arena in Node asks them of a dumped map exactly as here. */
+    const grid = fightMods.gridWorld({
+      ground, gn: n, gcell: cell, gx0: x0g, gz0: z0g, gout: cy, occ, nx, ny, v, yLo,
+    });
+    const { inside, floorAt: floorOf, blocked } = grid;
+    /* Where a bot comes back: open air round the spawn that can be seen
+     * from it, in eight directions at three distances, nearest first. */
+    const DIRS = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
+    const spawns = [];
+    const eyeY = cy + 2 * k;
+    for (const share of [0.3, 0.5, 0.7, 0.15]) {
+      for (let d = 0; d < DIRS.length && spawns.length < 14; d += 1) {
+        const [ux, uz] = DIRS[d];
+        const x = cx + ux * radius * share;
+        const z = cz + uz * radius * share;
+        const y = Math.min(cy + top - 2 * k, Math.max(floorOf(x, cy, z) + 4 * k, eyeY + 2 * k));
+        if (inside(x, y, z) || blocked(cx, eyeY, cz, x, y, z) >= 0) {
+          continue;
+        }
+        spawns.push({ x, y, z });
+      }
+    }
+    if (spawns.length < 3) {
+      spawns.push({ x: cx, y: eyeY + 3 * k, z: cz });
+    }
+    return {
+      k,
+      cruise: fightWhoop ? 9 : 24,
+      cx,
+      cy,
+      cz,
+      radius,
+      top,
+      spawns,
+      floorAt: floorOf,
+      blocked,
+      inside,
+      arena,
+      grid: grid.data,
+    };
+  }
+
+  function fightOff() {
+    if (fightGame && fightGame.detach) {
+      fightGame.detach();
+    }
+    if (together) {
+      together.goatsHerdSize(0);
+      together.driftReady(false);
+    }
+    if (fightView) {
+      fightView.dispose();
+    }
+    fightView = null;
+    fightGame = null;
+    fightFor = null;
+    input.weaponsLive = false;
+    input.touchGun = false;
+    if (fightHud) {
+      fightHud.setVisible(false);
+    }
+  }
+
+  /* Whether a mini game's round is being played, so a reset that only
+   * puts the pilot back leaves it alone: running, waiting to start, or on
+   * its table. */
+  function fightRoundOn() {
+    return Boolean(fightGame) && !fightGame.dismissed;
+  }
+
+  function fightNewRound() {
+    fightRound += 1;
+    fightGame.reset(fightRound);
+    fightSaved = false;
+    fightNewBest = false;
+    fightTeleported = true;
+  }
+
+  /* Once a frame, before anything reads the game: on, off, a new map or
+   * new rules. */
+  function syncDogfight() {
+    /* A ribbon cutting or dogfight room on this world plays its game
+     * whatever the pilot was doing; any other room plays no game of this
+     * kind. */
+    const inGame = together && ui.roomInfo ? together.gameRoom() : '';
+    const roomGame = inGame === 'ribbon' || inGame === 'dogfight' || inGame === 'goats' || inGame === 'drift' || inGame === 'ball' || inGame === 'infected' ? inGame : '';
+    const roomRibbon = roomGame === 'ribbon';
+    const rules = roomGame
+      ? ({
+        ribbon: ROOM_RIBBON_RULES, dogfight: ROOM_DOGFIGHT_RULES, goats: ROOM_GOATS_RULES, drift: ROOM_DRIFT_RULES, ball: ROOM_BALL_RULES, infected: ROOM_INFECTED_RULES,
+      })[roomGame]
+      : (ui.dogfight || (view && view.ballGame && !ui.roomInfo ? FREE_BALL_RULES : null));
+    /* Goat herding's round is the goat map's, and nowhere else. */
+    const herdable = !rules || rules.game !== 'goats' || Boolean(view && view.goatGame);
+    /* Drift Matsuri's is the drift map's, its judge and its cars. */
+    const filmable = !rules || rules.game !== 'drift' || Boolean(view && view.filmGame);
+    /* Quad Ball's match is the arena map's, and nowhere else. */
+    const playable = !rules || rules.game !== 'ball' || Boolean(view && view.ballGame);
+    /* Infected's round is the school's (src/maps/school/), and nowhere else. */
+    const infectable = !rules || rules.game !== 'infected' || Boolean(view && view.infectedGame);
+    const want = Boolean(view) && Boolean(rules) && herdable && filmable && playable && infectable && mapReady && !replayMode && (Boolean(roomGame) || !ui.roomInfo);
+    if (!want) {
+      if (fightGame) {
+        fightOff();
+      }
+      return;
+    }
+    const kind = rules.game === 'ribbon' || rules.game === 'goats' || rules.game === 'drift' || rules.game === 'ball' || rules.game === 'infected' ? rules.game : 'dogfight';
+    /* The rules as text only when the object is a new one: a string a
+     * frame for as long as a fight lasts is garbage, and a collection is a
+     * hitch. */
+    if (rules !== fightRulesRef) {
+      fightRulesRef = rules;
+      fightRulesText = JSON.stringify(rules);
+    }
+    const rulesKey = fightRulesText;
+    /* The fight is read in the aircraft's own metres, through the world
+     * scale it was built at (fightWorld's k). A quad of another size on the
+     * same map moves that scale without a new view: the host of a room
+     * swapping everybody's quad, or the quad picker on a map already
+     * loaded. The fight was left at the old size, bots, pellets and hit
+     * reach three and a half times off, until it is built again here. */
+    const scaleK = simLenToWorld(1);
+    if (fightFor === view && fightGame && fightKind === kind && fightInRoom === roomGame
+      && fightScaleK === scaleK && fightScaleCraft === runAirframe) {
+      if (roomGame) {
+        return;
+      }
+      if (rulesKey !== fightRulesKey) {
+        fightRulesKey = rulesKey;
+        fightGame.setRules(rules);
+        fightSaved = false;
+        fightNewBest = false;
+        fightTeleported = true;
+      }
+      return;
+    }
+    if (!fightLib[kind]) {
+      if (!fightLoading) {
+        fightLoading = true;
+        const want = kind === 'drift'
+          ? Promise.all([import('./game/driftround.js'), import('./ui/drifthud.js'), import('./game/dogfight.js'), import('./render/dogfight.js'), import('./game/driftroom.js')])
+            .then(([game, hud, base, render, room]) => ({
+              ...base, ...game, Game: game.DriftRound, View: render.DogfightView, feedFraction: render.feedFraction, Hud: hud.DriftHud, kicker: 'Drift Matsuri', DriftRoom: room.DriftRoom,
+            }))
+          : kind === 'ball'
+          ? Promise.all([import('./game/quadball.js'), import('./ui/ballhud.js'), import('./game/dogfight.js'), import('./render/quadball.js'), import('./render/dogfight.js'), import('./game/ballroom.js')])
+            .then(([game, hud, base, render, baseRender, room]) => ({
+              ...base, ...game, Game: game.BallRound, View: render.BallView, feedFraction: baseRender.feedFraction, Hud: hud.BallHud, kicker: 'Quad Ball', BallRoom: room.BallRoom,
+            }))
+          : kind === 'infected'
+          ? Promise.all([import('./game/infected.js'), import('./ui/infectedhud.js'), import('./game/dogfight.js'), import('./render/infected.js'), import('./render/dogfight.js'), import('./game/infectedroom.js')])
+            .then(([game, hud, base, render, baseRender, room]) => ({
+              ...base, ...game, Game: game.InfectedRound, View: render.InfectedView, feedFraction: baseRender.feedFraction, Hud: hud.InfectedHud, kicker: 'Infected', InfectedRoom: room.InfectedRoom,
+            }))
+          : kind === 'goats'
+          ? Promise.all([import('./game/goatround.js'), import('./ui/herdhud.js'), import('./game/dogfight.js'), import('./render/dogfight.js'), import('./game/goatroom.js')])
+            .then(([game, hud, base, render, room]) => ({
+              ...base, ...game, Game: game.GoatRound, View: render.DogfightView, feedFraction: render.feedFraction, Hud: hud.HerdHud, kicker: 'Goat herding', GoatRoom: room.GoatRoom,
+            }))
+          : kind === 'ribbon'
+          ? Promise.all([import('./game/ribbons.js'), import('./render/ribbons.js'), import('./ui/ribbonhud.js'), import('./game/dogfight.js'), import('./render/dogfight.js')])
+            .then(([game, render, hud, base, baseRender]) => ({
+              ...base, ...game, Game: game.RibbonCut, View: render.RibbonView, feedFraction: baseRender.feedFraction, Hud: hud.RibbonHud, kicker: 'Ribbon cutting',
+            }))
+          : Promise.all([import('./game/dogfight.js'), import('./render/dogfight.js'), import('./ui/dogfighthud.js'), import('./game/dogroom.js')])
+            .then(([game, render, hud, room]) => ({
+              ...game, Game: game.Dogfight, View: render.DogfightView, feedFraction: render.feedFraction, Hud: hud.DogfightHud, kicker: 'Dogfight', DogfightRoom: room.DogfightRoom,
+            }));
+        want
+          .then((mods) => {
+            fightLib[kind] = mods;
+          })
+          .catch((e) => {
+            console.warn('dogfight: the game did not load', e);
+          })
+          .finally(() => {
+            fightLoading = false;
+          });
+      }
+      return;
+    }
+    if (fightGame) {
+      fightOff();
+    }
+    fightKind = kind;
+    fightMods = fightLib[kind];
+    const {
+      Game, hashKey, View, Hud,
+    } = fightMods;
+    fightWhoop = runAirframe === 'whoop65';
+    fightScaleK = scaleK;
+    fightScaleCraft = runAirframe;
+    fightKey = `${view.id}:${(view.egg && view.egg.key) || view.name || ''}:${fightWhoop ? 'whoop' : 'five'}`;
+    fightRulesKey = rulesKey;
+    fightInRoom = roomGame;
+    fightSeats = null;
+    const builtAt = performance.now();
+    /* Infected reads the school's own fine grid, which its bots fly by
+     * (src/game/infectbots.js schoolWorld), and not the coarse one. */
+    const world = kind === 'infected' ? fightMods.schoolWorld(view.colliders, view.infectedGame.plan, scaleK) : fightWorld();
+    const seed = hashKey(fightKey) ^ (capturing ? window.__capture.seed : Date.now() >>> 0);
+    if (roomRibbon) {
+      fightGame = new fightMods.RibbonRoom(world);
+    } else if (roomGame === 'dogfight') {
+      fightGame = new fightMods.DogfightRoom(world, { seed });
+    } else if (roomGame === 'goats') {
+      fightGame = new fightMods.GoatRoom(world, { seed, pen: view.goatGame });
+    } else if (roomGame === 'drift') {
+      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
+    } else if (roomGame === 'ball') {
+      fightGame = new fightMods.BallRoom(world, { seed, pen: view.ballGame });
+    } else if (roomGame === 'infected') {
+      fightGame = new fightMods.InfectedRoom(world, { seed, pen: view.infectedGame });
+      infectedSerial = -1;
+    } else if (kind === 'goats') {
+      fightGame = new Game(world, rules, seed, view.goatGame);
+    } else if (kind === 'infected') {
+      fightGame = new Game(world, rules, seed, view.infectedGame);
+      infectedSerial = -1;
+    } else if (kind === 'drift') {
+      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
+    } else if (kind === 'ball') {
+      fightGame = new Game(world, rules, seed, view.ballGame);
+    } else {
+      fightGame = new Game(world, rules, seed);
+    }
+    /* For the checks: what reading the map cost, once. */
+    fightGame.buildMs = performance.now() - builtAt;
+    if (roomGame) {
+      fightGame.who = (id) => together.pilotOf(id);
+    }
+    fightView = new View({ whoop: fightWhoop, slots: roomRibbon ? fightMods.ROOM_SLOTS : 0 });
+    fightView.attach(view.scene, shell.renderer, shell.camera, view.post && view.post.rtScene);
+    for (const other of Object.keys(fightHuds)) {
+      if (other !== kind && fightHuds[other]) {
+        fightHuds[other].setVisible(false);
+      }
+    }
+    if (!fightHuds[kind]) {
+      fightHuds[kind] = new Hud(ui.root, {
+        input,
+        onAgain: () => {
+          if (fightGame && fightGame.room) {
+            if (fightKind === 'ribbon') {
+              together.ribbonStart();
+            } else if (fightKind === 'goats') {
+              together.goatsStart();
+            } else if (fightKind === 'drift') {
+              together.driftStart();
+            } else if (fightKind === 'ball') {
+              together.ballAgain();
+            } else if (fightKind === 'infected') {
+              together.infectedStart();
+            } else {
+              together.dogfightStart();
+            }
+          } else if (fightGame) {
+            fightNewRound();
+          }
+        },
+        onFlyOn: () => {
+          if (fightGame && fightGame.room) {
+            fightGame.reset();
+          }
+        },
+        onChange: () => ui.act('fight-change'),
+        /* A room's Leave leaves the room, back on the Mini games page, as
+         * its pause's Quit to title does. */
+        onLeave: () => ui.act(fightGame && fightGame.room ? 'room-title' : 'fight-leave'),
+      });
+    }
+    fightHud = fightHuds[kind];
+    fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
+    fightFor = view;
+    fightBest = readFightBest();
+    fightRound = 0;
+    if (roomRibbon) {
+      const last = together.ribbonLast();
+      fightRoomSync();
+      if (last) {
+        fightGame.heard(last.state, last.goLocal, last.endLocal);
+      }
+    } else if (roomGame === 'dogfight') {
+      fightRoomSync();
+      const last = together.dogfightLast();
+      if (last) {
+        fightGame.heard(last, together.boardToLocal);
+      }
+    } else if (roomGame === 'goats') {
+      fightRoomSync();
+      const last = together.goatsLast();
+      if (last) {
+        fightGame.heard(last, together.boardToLocal);
+      }
+    } else if (roomGame === 'drift') {
+      fightRoomSync();
+      const last = together.driftLast();
+      if (last) {
+        fightGame.heard(last, together.boardToLocal);
+      }
+    } else if (roomGame === 'ball') {
+      fightRoomSync();
+      const last = together.ballLast();
+      if (last) {
+        fightGame.heard(last, together.boardToLocal);
+      }
+    } else if (roomGame === 'infected') {
+      fightRoomSync();
+      const last = together.infectedLast();
+      if (last) {
+        fightGame.heard(last, together.boardToLocal);
+      }
+    }
+    fightNewRound();
+    /* Ribbons and goats fire nothing: the gun and missile buttons stay
+     * what they were. */
+    input.weaponsLive = kind === 'dogfight';
+  }
+
+  /* Once a frame in a ribbon cutting room: who this page is, the board's
+   * round and the cuts it believed in, and this page's cuts out to it. */
+  function fightRoomSync() {
+    if (!fightGame || !fightGame.room || !together) {
+      return;
+    }
+    if (fightKind === 'dogfight') {
+      dogfightRoomSync();
+      return;
+    }
+    if (fightKind === 'goats') {
+      goatsRoomSync();
+      return;
+    }
+    if (fightKind === 'drift') {
+      driftRoomSync();
+      return;
+    }
+    if (fightKind === 'ball') {
+      ballRoomSync();
+      return;
+    }
+    if (fightKind === 'infected') {
+      infectedRoomSync();
+      return;
+    }
+    const who = together.ribbonWho();
+    if (who) {
+      fightGame.setYou(who.you, who.host, who.avatar);
+    }
+    /* The host's bots: the seats, and their places out to the room when
+     * this page is the one flying them (src/net/roombots.js). */
+    const bots = together.roomBots();
+    if (bots) {
+      const g = fightGame;
+      const mine = bots.mine();
+      g.setBots(bots.seats(), mine);
+      if (mine) {
+        for (let s = 1; s < fightMods.MAX_PILOTS; s += 1) {
+          if (g.botFlies(s)) {
+            bots.pose(g.idOf[s], g.x[s], g.y[s], g.z[s], g.fx[s], g.fy[s], g.fz[s], g.ux[s], g.uy[s], g.uz[s]);
+          }
+        }
+      }
+    }
+    const rb = together.takeRibbon();
+    if (rb) {
+      fightGame.heard(rb.state, rb.goLocal, rb.endLocal);
+    }
+    const cuts = together.takeRibbonCuts();
+    if (cuts) {
+      for (const c of cuts) {
+        fightGame.applyCut(c);
+      }
+    }
+    const out = fightGame.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendRibbon(m);
+      }
+    }
+  }
+
+  /* The same, in a dogfight room (src/game/dogroom.js): who this page is,
+   * the bot seats and, on the host's page, their places out to the room;
+   * the board's round, the hits it believed and the guns and missiles it
+   * passed on; and this page's own hits, guns and launches out to it. */
+  function dogfightRoomSync() {
+    const g = fightGame;
+    const who = together.ribbonWho();
+    if (who) {
+      g.setYou(who.you, who.host);
+    }
+    const bots = together.roomBots();
+    if (bots) {
+      const seats = bots.seats();
+      if (seats !== fightSeats) {
+        fightSeats = seats;
+        g.setBots(seats);
+      }
+      if (bots.mine()) {
+        fightBots = bots;
+        g.eachFlown(fightBotPose);
+      }
+    }
+    const toLocal = together.boardToLocal;
+    const st = together.takeDogfight();
+    if (st) {
+      g.heard(st, toLocal);
+    }
+    const ins = together.takeDogfightIn();
+    if (ins) {
+      for (const m of ins) {
+        if (m.t === 'dfHit') {
+          g.heardHit(m, toLocal);
+        } else if (m.t === 'dfGun') {
+          g.heardGun(m);
+        } else if (m.t === 'dfLaunch') {
+          g.heardLaunch(m);
+        }
+      }
+    }
+    const out = g.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendDogfight(m);
+      }
+    }
+  }
+
+  /* The same, in a goat herding room (src/game/goatroom.js): who this
+   * page is, the bot seats and their places, the board's round and the
+   * goats it counted, the host's herd on everybody else's page, and on the
+   * host's page its herd and its goats home out to the room. */
+  function goatsRoomSync() {
+    const g = fightGame;
+    const who = together.ribbonWho();
+    if (who) {
+      g.setYou(who.you, who.host);
+    }
+    const bots = together.roomBots();
+    if (bots) {
+      const seats = bots.seats();
+      if (seats !== fightSeats) {
+        fightSeats = seats;
+        g.setBots(seats);
+      }
+      if (bots.mine()) {
+        fightBots = bots;
+        g.eachFlown(fightBotPose);
+      }
+    }
+    together.goatsHerdSize(g.herd ? g.herd.count : 0);
+    const st = together.takeGoats();
+    if (st) {
+      g.heard(st, together.boardToLocal);
+    }
+    const ins = together.takeGoatsIn();
+    if (ins) {
+      for (const m of ins) {
+        if (m.t === 'gtHome') {
+          g.heardHome(m);
+        } else if (m.t === 'gtHerd') {
+          g.heardHerd(m);
+        }
+      }
+    }
+    const out = g.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendGoats(m);
+      }
+    }
+  }
+
+  /* The same, in an Infected room (src/game/infectedroom.js): who this
+   * page is, the bot seats and, on the host's page, their places out to
+   * the room; the board's match, the tags and close shaves it believed;
+   * and this page's own touches out to it. */
+  function infectedRoomSync() {
+    const g = fightGame;
+    const who = together.ribbonWho();
+    if (who) {
+      g.setYou(who.you, who.host);
+    }
+    const bots = together.roomBots();
+    if (bots) {
+      const seats = bots.seats();
+      if (seats !== fightSeats) {
+        fightSeats = seats;
+        g.setBots(seats);
+      }
+      if (bots.mine()) {
+        fightBots = bots;
+        g.eachFlown(fightBotPose);
+      }
+    }
+    const toLocal = together.boardToLocal;
+    const st = together.takeInfected();
+    if (st) {
+      g.heard(st, toLocal);
+    }
+    const ins = together.takeInfectedIn();
+    if (ins) {
+      for (const m of ins) {
+        if (m.t === 'ifTag') {
+          g.heardTag(m);
+        } else if (m.t === 'ifShave') {
+          g.heardShave(m);
+        }
+      }
+    }
+    const out = g.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendInfected(m);
+      }
+    }
+  }
+
+  /* The same, in a Quad Ball room (src/game/ballroom.js): who this page
+   * is, the bot seats and their places, the board's round with its teams
+   * and score, the goals it counted and the host's ball on everybody
+   * else's page, and on the host's page its ball and its goals out. */
+  function ballRoomSync() {
+    const g = fightGame;
+    const who = together.ribbonWho();
+    if (who) {
+      g.setYou(who.you, who.host);
+    }
+    const bots = together.roomBots();
+    if (bots) {
+      const seats = bots.seats();
+      if (seats !== fightSeats) {
+        fightSeats = seats;
+        g.setBots(seats);
+      }
+      if (bots.mine()) {
+        fightBots = bots;
+        g.eachFlown(fightBotPose);
+      }
+    }
+    const st = together.takeBall();
+    if (st) {
+      g.heard(st, together.boardToLocal);
+    }
+    const ins = together.takeBallIn();
+    if (ins) {
+      for (const m of ins) {
+        if (m.t === 'blGoal') {
+          g.heardGoal(m, together.boardToLocal);
+        } else if (m.t === 'blBall') {
+          g.heardBall(m);
+        }
+      }
+    }
+    const out = g.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendBall(m);
+      }
+    }
+  }
+
+  /* The same, in a Drift Matsuri room (src/game/driftroom.js): who this
+   * page is, the bot seats and their places, the board's round and the
+   * takes' scores it passed on, and the takes this page judged out. */
+  function driftRoomSync() {
+    const g = fightGame;
+    const who = together.ribbonWho();
+    if (who) {
+      g.setYou(who.you, who.host);
+    }
+    const bots = together.roomBots();
+    if (bots) {
+      const seats = bots.seats();
+      if (seats !== fightSeats) {
+        fightSeats = seats;
+        g.setBots(seats);
+      }
+      if (bots.mine()) {
+        fightBots = bots;
+        g.eachFlown(fightBotPose);
+      }
+    }
+    together.driftReady(Boolean(g.film));
+    const st = together.takeDrift();
+    if (st) {
+      g.heard(st, together.boardToLocal);
+    }
+    const ins = together.takeDriftIn();
+    if (ins) {
+      for (const m of ins) {
+        g.heardReel(m);
+      }
+    }
+    const out = g.takeOutbox();
+    if (out) {
+      for (const m of out) {
+        together.sendDrift(m);
+      }
+    }
+  }
+
+  /*
+   * A QUAD BALL ROOM SEATS EACH PILOT AT THEIR OWN END. The arena's one
+   * pad is pink's, in front of the west goal, so every pilot used to start
+   * there: a friend dealt mint began on top of the host, at the wrong end,
+   * facing the wrong goal. Mint's place is the pad's mirror across the
+   * halfway line, facing the other way. Only a craft on the ground is moved,
+   * at the moment the board deals it a side (or deals it the other one):
+   * one already in the air flies back for the kickoff as everybody does
+   * after a goal, and is seated the next time it lands.
+   */
+  function ballSeat(g, ME) {
+    const t = g.inFight[ME] && g.team[ME] === 1 ? 1 : 0;
+    if (t === ballSeatTeam || !landed || !view || !view.ballGame) {
+      return;
+    }
+    adoptSpawn();
+    if (t === 1) {
+      const x = -view.spawn.x;
+      const z = view.spawn.z;
+      resetCraft({ x, z, yaw: view.spawn.yaw + Math.PI, surface: groundAt(x, z) });
+    } else {
+      resetCraft();
+    }
+    ballSeatTeam = t;
+    fightTeleported = true;
+  }
+
+  /*
+   * INFECTED SEATS EVERY PILOT ON A PAD, the first infected in the glass
+   * tank (src/game/infected.js seatAll), each round. The pilot's craft goes
+   * to theirs when the game seats it again, facing the way the pad does:
+   * the plan's yaw is counter-clockwise from east, and the craft's from
+   * north, so a quarter turn less.
+   */
+  let infectedSerial = -1;
+  function infectedSeat(g, ME) {
+    if (g.seatSerial === infectedSerial || !view || !view.infectedGame || !g.inFight[ME]) {
+      return;
+    }
+    infectedSerial = g.seatSerial;
+    const k = simLenToWorld(1);
+    const x = g.seatX[ME];
+    const z = g.seatZ[ME];
+    const surface = view.height(x, z, g.seatY[ME] + 0.3 * k);
+    resetCraft({ x, z, yaw: g.seatYaw[ME] - Math.PI / 2, surface });
+    fightTeleported = true;
+    /* Where the next feed will find the craft, so the check above does not
+     * see the old place again before it. */
+    fightMe.x = x;
+    fightMe.z = z;
+  }
+
+  /* Whether Infected holds the pilot on the tank's pad: the first infected
+   * through the head start, disarmed. Their throttle starts the round and
+   * flies nothing. */
+  function infectedHeld() {
+    return Boolean(fightGame) && fightKind === 'infected' && fightGame.holdsMe();
+  }
+
+  /* One step loop feed with the craft at state `st`. */
+  function fightStep(clock, st, flying) {
+    poseFromState(st, fightPos);
+    simQuatToThree(st[7], st[8], st[9], st[10], fightQuat);
+    fightQuat.premultiply(qSpawn);
+    const m = fightMe;
+    m.x = fightPos.x;
+    m.y = fightPos.y;
+    m.z = fightPos.z;
+    fightAim.set(0, 1, 0).applyQuaternion(fightQuat);
+    m.ux = fightAim.x;
+    m.uy = fightAim.y;
+    m.uz = fightAim.z;
+    /* The gun points where the camera looks, its tilt included, which is
+     * where the reticle is. */
+    fightQuat.multiply(qTilt);
+    fightAim.set(0, 0, -1).applyQuaternion(fightQuat);
+    m.fx = fightAim.x;
+    m.fy = fightAim.y;
+    m.fz = fightAim.z;
+    m.flying = flying;
+    m.gun = flying && mode === 'flight' && input.gunHeld();
+    /* Taken whatever: a press on the ground is not a missile on takeoff. */
+    m.missile = input.takeMissile() && flying && mode === 'flight';
+    fightGame.step(m, fightTeleported);
+    fightTeleported = false;
+    fightFeedAt = clock;
+  }
+
+  /* While the plant does not step: feeds from the frame's own time, with
+   * the craft where it sits. Returns how far past the last feed the frame
+   * is. */
+  function fightIdleTick(dtMs) {
+    const { DOGFIGHT_EVERY } = fightMods;
+    fightIdleAcc += dtMs;
+    let n = 0;
+    while (fightIdleAcc >= DOGFIGHT_EVERY && n < 40) {
+      fightIdleAcc -= DOGFIGHT_EVERY;
+      fightStep(fightFeedAt, stateCurr, false);
+      n += 1;
+    }
+    if (n === 40) {
+      fightIdleAcc = 0;
+    }
+    return fightIdleAcc;
+  }
+
+  /* Once a drawn frame: the game's events out to the world, the HUD and
+   * the speaker, a pop of the pilot put back at the spawn, and the round's
+   * end. `ahead` is how far past the last feed this frame is drawn. */
+  function fightFrame(ahead, dtMs, nowMs) {
+    if (!fightGame) {
+      return;
+    }
+    const { RESULT_MS, ME, feedFraction } = fightMods;
+    const g = fightGame;
+    let popMe = false;
+    for (let n = 0; n < g.eventCount; n += 1) {
+      const e = g.events[n];
+      fightView.event(e, g, nowMs);
+      const sound = fightHud.event(e, g, nowMs);
+      if (sound && mode === 'flight' && typeof audio.event === 'function') {
+        audio.event(sound);
+      }
+      if (e.type === 'pop' && e.to === ME) {
+        popMe = true;
+      }
+    }
+    g.eventCount = 0;
+    if (popMe && mode === 'flight') {
+      adoptSpawn();
+      resetCraft();
+      fightTeleported = true;
+    }
+    if (fightKind === 'ball' && g.room && mode === 'flight') {
+      ballSeat(g, ME);
+    }
+    if (fightKind === 'infected' && mode === 'flight') {
+      /* Held on the pad and somewhere else (a restart while waiting puts
+       * the craft at the map's spawn): back to the pad. */
+      if (landed && g.holdsMe() && Math.hypot(fightMe.x - g.seatX[ME], fightMe.z - g.seatZ[ME]) > 1.5 * simLenToWorld(1)) {
+        infectedSerial = -1;
+      }
+      infectedSeat(g, ME);
+    }
+    if (g.over && !fightSaved && !g.room) {
+      fightSaved = true;
+      /* Infected's best is points; every other game's is its count. */
+      const mine = fightKind === 'infected' ? g.pts[ME] : g.pops[ME];
+      if (mine > fightBest) {
+        fightNewBest = fightBest > 0 || mine > 0;
+        fightBest = mine;
+        writeFightBest(mine);
+      }
+    }
+    /* After the table's time a solo fight starts its next round, and a
+     * room's table is put away: its next round is the host's to start. */
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS) {
+      fightNewRound();
+    }
+    const t = feedFraction(ahead);
+    fightView.frame(g, t, shell.camera.position, dtMs, nowMs);
+    /* Not over a menu: the pause and its dialogs are read, not flown. */
+    const on = ui.screen === 'flight';
+    const touch = coarsePointerNow;
+    /* The fire buttons only while the plant flies, which is the only time
+     * fightStep lets them fire (dogfighthud.js .is-grounded). */
+    fightHud.setVisible(on, { touch: touch && ui.screen === 'flight', aloft: Boolean(fightMe.flying) });
+    fightExtra.best = fightBest;
+    fightExtra.newBest = fightNewBest;
+    fightExtra.nextMs = g.over ? Math.max(0, RESULT_MS - g.sinceOverMs()) : 0;
+    fightExtra.again = g.room && g.over && fightKind === 'ball' && together ? together.ballAgainInfo() : null;
+    fightHud.frame(g, t, shell.camera, nowMs, fightExtra);
+  }
+
   /* A crash the shell called, told to the chase as it is told to the score:
    * the tail and everything waiting to pay are lost. */
   function chaseBail() {
@@ -1754,6 +3644,10 @@ export async function boot({ loading, bootStart, mapId }) {
     for (let k = 0; k < evs.length; k += 1) {
       const e = evs[k];
       score.gap(e.name, e.tier, e.paidStep, e.index);
+    }
+    /* Steam edition: career. The gaps that paid, as the counter took them. */
+    if (career) {
+      career.gaps(evs);
     }
     evs.length = 0;
   }
@@ -1833,8 +3727,28 @@ export async function boot({ loading, bootStart, mapId }) {
   const reduceMotionQuery = typeof window !== 'undefined' && window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
+  /* Read when it changes, not when it is asked: four callers ask every
+   * frame, and each read of `matches` went to the browser's media engine
+   * (matchMedia stood in a flying frame's profile, review of 2026-11-09).
+   * The query's own change event keeps the answer as live as it was. */
+  let reduceMotionNow = Boolean(reduceMotionQuery && reduceMotionQuery.matches);
+  if (reduceMotionQuery && reduceMotionQuery.addEventListener) {
+    reduceMotionQuery.addEventListener('change', (e) => { reduceMotionNow = Boolean(e.matches); });
+  }
   function reducedMotion() {
-    return Boolean(reduceMotionQuery && reduceMotionQuery.matches);
+    return reduceMotionNow;
+  }
+  /* A finger for a pointer, for the fight HUD's fire buttons, read the same
+   * way and for the same reason: fightFrame asked matchMedia for it on every
+   * frame of every mini game, a new MediaQueryList each time, the one
+   * per frame call the review of 2026-11-09 did not catch (the deep bug
+   * sweep of 2026-12-09). */
+  const coarsePointerQuery = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(pointer: coarse)')
+    : null;
+  let coarsePointerNow = Boolean(coarsePointerQuery && coarsePointerQuery.matches);
+  if (coarsePointerQuery && coarsePointerQuery.addEventListener) {
+    coarsePointerQuery.addEventListener('change', (e) => { coarsePointerNow = Boolean(e.matches); });
   }
   /* The impact frame answers to three switches: the manga layer (a
    * freestyle map without Clean FPV), its own row in Settings, and the
@@ -1854,7 +3768,7 @@ export async function boot({ loading, bootStart, mapId }) {
   } catch (e) {
     /* No location: the default. */
   }
-  /* A crash, from crashResetTick: start an impact frame holding the pose
+  /* A crash, from the harness: start an impact frame holding the pose
    * the pilot last saw, if the switches allow and none began under two
    * seconds ago. */
   function mangaCrash() {
@@ -1940,6 +3854,47 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   /*
+   * THE WINDMILLS' SAILS (src/props/windmill.js sailsOf), seated for one
+   * step of the lap clock as the train is, in the top SAIL_SLOTS mover
+   * slots, where a built map's traffic never reaches (traffic.js caps its
+   * cars below them). Only the strips of sail in a small window round the
+   * craft are seated, so where the craft is goes in too: `st`, the state
+   * the step starts from, taken to the world through the plant's own frame
+   * (setWorldFrame) with the frame's turn as frameTurn has it, so no engine's
+   * cosine reaches the physics. A map with no windmill has `sails` null and
+   * none of this runs. Allocates nothing: the boxes' scratch is made when a
+   * map with a windmill is adopted, so this file does not import the
+   * windmill and a pilot who never meets one never loads it.
+   */
+  let sails = null;
+  let sailsUsed = 0;
+  let sailBoxes = null;
+  const sailCraft = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } };
+  function pushSails(step, st) {
+    if (!sails) {
+      return;
+    }
+    const px = st[1];
+    const py = st[2];
+    simPosToThree(frameTurn.c * px - frameTurn.s * py, frameTurn.s * px + frameTurn.c * py, st[3] + SPAWN_ALT, sailCraft);
+    const n = sails.seat(step, sailCraft.x + startX, sailCraft.y + startY, sailCraft.z + startZ, sailBoxes);
+    for (let k = 0; k < n; k += 1) {
+      const o = k * sails.doubles;
+      setMover(
+        sim, sails.base + k,
+        sailBoxes[o], sailBoxes[o + 1], sailBoxes[o + 2],
+        sailBoxes[o + 3], sailBoxes[o + 4], sailBoxes[o + 5],
+        sailBoxes[o + 6], sailBoxes[o + 7], sailBoxes[o + 8],
+        'boom', true,
+      );
+    }
+    for (let k = n; k < sailsUsed; k += 1) {
+      setMover(sim, sails.base + k, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'boom', false);
+    }
+    sailsUsed = n;
+  }
+
+  /*
    * THE LENS'S NEAR PLANE FOLLOWS THE LENS.
    *
    * It was a fixed 0.2 m (src/render/shell.js), and the lens sits 8 cm ahead
@@ -1957,22 +3912,73 @@ export async function boot({ loading, bootStart, mapId }) {
   const CAMERA_NEAR_OPEN = 0.2;
   const CAMERA_NEAR_MIN = 0.01;
   const CAMERA_NEAR_FRACTION = 0.45;
+  /*
+   * A SMALLER AIRCRAFT, A NEARER PLANE. The numbers above were set for a
+   * craft drawn at its own size, which every pairing was until the quad
+   * picker (the owner, 2026-10-28). A whoop in the town is drawn 3.43 times
+   * smaller and its lens bumper is 5.5 mm off a wall rather than 19, so a
+   * centimetre's near plane put the glass through the wall at every touch,
+   * and the props in view, forty times out, sat inside the open 0.2 m. So
+   * both come down with the aircraft, through src/render/frame.js's scale.
+   * Never up: a five inch in a house drawn 3.5 times bigger loses nothing
+   * at the boot's numbers, and a plane pushed further out has only depth
+   * precision to gain, which the town already does without at a
+   * centimetre. At 1 this is 1 and the numbers are the same to the bit.
+   */
+  function nearScale() {
+    const k = simLenToWorld(1);
+    return k < 1 ? k : 1;
+  }
+  /*
+   * THE EYE SWEEP'S BALL. The near plane is CAMERA_NEAR_FRACTION of the
+   * clearance and never under CAMERA_NEAR_MIN, so a ball of the least
+   * plane's own size (what the sweep used to be given) stops the eye where
+   * that plane's CENTRE is on the face and its corners, about twice as far
+   * out, are through it: round 3's R3-2. A ball of least / fraction stops
+   * it where the clamped plane is still the fraction of the clearance, so
+   * the corners stay in front of the face. 2.2 cm on a five inch, 0.65 cm
+   * on a whoop in the town. Used by the frame and by __eyeSweep alike.
+   */
+  function eyeSweepRadius() {
+    return CAMERA_NEAR_MIN * nearScale() / CAMERA_NEAR_FRACTION;
+  }
+  /* What the last fpvNear found that a collider sweep cannot see: the
+   * nearest car or sail, and the floor under the point asked (negative
+   * when the point is below it). The predicted eye reads them: R3-7. */
+  let fpvMoverGap = Infinity;
+  let fpvFloorGap = Infinity;
   function fpvNear(p) {
-    const reach = CAMERA_NEAR_OPEN / CAMERA_NEAR_FRACTION;
+    const k = nearScale();
+    const open = CAMERA_NEAR_OPEN * k;
+    const least = CAMERA_NEAR_MIN * k;
+    const reach = open / CAMERA_NEAR_FRACTION;
     let gap = view.colliders ? view.colliders.gapAt(p.x, p.y, p.z, reach) : Infinity;
+    let mover = Infinity;
     /* A car is solid too, and not a collider: its drawn box, as last drawn. */
     if (trafficOn) {
       const car = view.carGap(p.x, p.y, p.z, reach);
-      if (car < gap) {
-        gap = car;
+      if (car < mover) {
+        mover = car;
       }
+    }
+    /* And a windmill's sails, where they are drawn at the lap clock. */
+    if (sails) {
+      const sail = sails.gapAt(p.x, p.y, p.z, reach, simTimeMs);
+      if (sail < mover) {
+        mover = sail;
+      }
+    }
+    if (mover < gap) {
+      gap = mover;
     }
     const floor = p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y);
     if (floor < gap) {
       gap = floor;
     }
+    fpvMoverGap = mover;
+    fpvFloorGap = floor;
     const near = gap * CAMERA_NEAR_FRACTION;
-    return near < CAMERA_NEAR_MIN ? CAMERA_NEAR_MIN : (near > CAMERA_NEAR_OPEN ? CAMERA_NEAR_OPEN : near);
+    return near < least ? least : (near > open ? open : near);
   }
 
   function setCameraNear(near) {
@@ -2019,6 +4025,17 @@ export async function boot({ loading, bootStart, mapId }) {
   /* The race: gate order, lap clock, best lap. On a freestyle map it is a
    * real object with no gates in it and it scores nothing. */
   let race = new Race(view.gates, view.trackClass ?? 'full');
+  race.callThree = Boolean(view.racegow);
+  /*
+   * THE YARD TRACK, a RaceGOW track standing in a house map's yard
+   * (src/maps/yardtrack/, src/game/yardrace.js), timed beside the run and
+   * never instead of it: the map stays a freestyle map, the run's clock and
+   * score go on, and this race only scores while the craft is near its
+   * track. Null on a map without one. `yardAsked` is whether Bardwell's
+   * swap card has had its answer for this landing.
+   */
+  let yard = view.yardTrack ? new YardRace(view.yardTrack) : null;
+  let yardAsked = false;
   /*
    * THE FREESTYLE SCORE, and it only ever runs on a freestyle map.
    *
@@ -2049,7 +4066,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * The run's shape is the pilot's choice, made on the Freestyle screen and
    * re-read every time a run starts: 'scored' is two minutes and a board,
    * 'free' is neither, and 'off' names no tricks. See
-   * DEFAULTS.freestyleScoring in src/ui/ui.js for why off is the default.
+   * DEFAULTS.freestyleScoring in src/ui/ui.js for why Free flight is the
+   * default since 2026-12-06.
    *
    * THE COUNTER (FREESTYLE-MAPS-PLAN.md section 7, Stage C) is what the
    * switch now decides a part of. Decision 2 (2026-09-24): the geometry,
@@ -2069,8 +4087,23 @@ export async function boot({ loading, bootStart, mapId }) {
    * Only 'scored' puts a clock on the run, so 'off' and 'free' alike leave
    * score.timed false and the run never ends.
    */
-  const scoredRun = () => ui.settings.freestyleScoring === 'scored';
-  const scoringWanted = () => ui.settings.freestyleScoring !== 'off';
+  /* Steam edition: career. The career, once boot has made it (careerShell
+   * near the end). Declared here so the hooks above it can ask it. A
+   * lesson's run is never a timed freestyle run, because the clock ending a
+   * lesson would be the game deciding for the lesson, and tricks always
+   * count in it, because the freestyle chapter scores them. */
+  let career = null;
+  /* What a lesson holds while it flies: 'angle' or 'acro' (wantAngleMode),
+   * and 'chase' or 'fpv' for the camera (the frame loop). Null is the
+   * pilot's own. */
+  let careerFlightMode = null;
+  let careerCamera = null;
+  /* The gate this frame passed and the lap it finished, read off the race
+   * by the frame loop for careerFrame. */
+  let careerGateNow = null;
+  let careerLapNow = null;
+  const scoredRun = () => ui.settings.freestyleScoring === 'scored' && !(career && career.owns());
+  const scoringWanted = () => ui.settings.freestyleScoring !== 'off' || Boolean(career && career.owns());
   const score = new Counter({ timed: scoredRun(), tricks: scoringWanted() });
   /*
    * THE COUNTER'S GEOMETRY. The named gaps (src/game/gaps.js) are fed every
@@ -2096,6 +4129,11 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   let obstacles = null;
   const trickDetector = new TrickDetector((trick) => {
+    /* Steam edition: career. Every trick the recogniser names, kept by the
+     * score or not: the lesson judges it on its own terms. */
+    if (career) {
+      career.trick(trick);
+    }
     /* Only a trick the run kept, so one landing after the clock stopped
      * does not mark a run mixed that was flown at one weight. */
     if (score.land(trick)) {
@@ -2111,7 +4149,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* One trick landed on a quad that grips the air or pulls differently and
      * the run is not the machine the board compares, whatever the rest of it
      * was flown on. */
-    if (offBoardTune(runAirGrip, runMotorKv)) {
+    if (offStock()) {
       trickTuned = true;
     }
   }
@@ -2198,8 +4236,110 @@ export async function boot({ loading, bootStart, mapId }) {
    * back without having to know it exists.
    */
   shell.keepAcrossMaps(ghostRig.group);
+  /*
+   * THE BOARD'S TOP THREE AT ONCE (Ghost, Board top 3; the owner's pick of
+   * 2026-11-05, idea 5 of the sweep). The fastest of them is ghostLap, on
+   * ghostRig, the one the gate gaps are read against; the second and third
+   * fly beside it on two more rigs, built the first time they are wanted, so
+   * a pilot who never picks this pays nothing, not even their geometry. A
+   * parked rig is invisible and draws nothing (setPresence). Picked, each
+   * extra ghost is that rig's draw calls (body panels, discs and its tag),
+   * while it is in the air.
+   */
+  let ghostTop = []; /* the course's top laps with a ghost, fastest first, decoded */
+  let ghostTopBusy = false;
+  /* Board top 3 fetched and decoded while a lap was running, held for the
+   * next lap start so a lap is never chased against two different laps
+   * (see takeGhostTop). */
+  let ghostTopPending = null;
+  const ghostExtraRigs = [];
+  const ghostExtraSample = { px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1, cut: false };
+  function ghostExtraRig(i) {
+    while (ghostExtraRigs.length <= i) {
+      const rig = buildGhostCraft();
+      shell.keepAcrossMaps(rig.group);
+      ghostExtraRigs.push(rig);
+    }
+    return ghostExtraRigs[i];
+  }
+  function parkGhostExtras() {
+    for (const rig of ghostExtraRigs) {
+      rig.setPresence(0);
+    }
+  }
+  /*
+   * The front props at the edge of the FPV picture and the craft's shadow
+   * on the ground, each behind its own row in Settings. Session lived like
+   * the ghost rig, parented into whichever scene holds the craft. Placed
+   * after the predicted view has moved the camera, immediately before the
+   * draw, so the props stay bolted to the picture the pilot is shown.
+   */
+  const propView = buildPropView();
+  shell.keepAcrossMaps(propView.group);
+  const propViewOpts = {
+    camera: shell.camera,
+    craft: null,
+    discs: null,
+    props: false,
+    shadow: false,
+    tilt: 0,
+    /* The glass, not the mount's pivot: the props are centimetres away,
+     * so the 24 mm between the two decides how much of them shows. World
+     * metres, so set at each placing (placePropView): a number taken here
+     * at boot kept the boot's world scale after the quad picker moved it. */
+    fwd: 0,
+    up: 0,
+    height: (x, z, fromY) => view.height(x, z, fromY),
+  };
+  /*
+   * Into the world's scene as soon as the world is built, with its two
+   * programs linked then, under the loading screen, and not on the first
+   * FPV frame. They are the craft's own blur disc program, which a five
+   * inch's world has linked already; a whoop's disc has no vertex alpha,
+   * so on a whoop map nothing else would have. The two meshes are shown
+   * for the synchronous part of the warm only. See src/render/warm.js for
+   * why the target is the pipeline's.
+   */
+  function attachPropView() {
+    if (!view || !view.scene) {
+      return;
+    }
+    view.scene.add(propView.group);
+    const p = view.post;
+    const target = p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null;
+    propView.props.visible = true;
+    propView.shadow.visible = true;
+    warmPrograms(shell.renderer, view.scene, shell.camera, target);
+    propView.props.visible = false;
+    propView.shadow.visible = false;
+  }
+  attachPropView();
+  function placePropView() {
+    const s = ui.settings;
+    const o = propViewOpts;
+    o.props = fpvLens && (s.inView === 'both' || s.inView === 'props');
+    o.shadow = fpvLens && (s.inView === 'both' || s.inView === 'shadow');
+    if (!o.props && !o.shadow) {
+      propView.props.visible = false;
+      propView.shadow.visible = false;
+      return;
+    }
+    if (shell.quad.parent && propView.group.parent !== shell.quad.parent) {
+      shell.quad.parent.add(propView.group);
+    }
+    o.craft = shell.quad;
+    o.discs = shell.discs;
+    o.tilt = cameraTiltRad(camTilt);
+    o.fwd = simLenToWorld(CAMERA_LENS_FORWARD);
+    o.up = simLenToWorld(CAMERA_LENS_UP);
+    propView.update(o);
+  }
   const ghostSample = { px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1, cut: false };
   let ghostLap = null; /* the lap being chased, armed at each lap start */
+  /* The lap the gate gaps are read against: the chased lap, or with Ghost
+   * off your best lap, unseen (the owner's pick of 2026-11-05, idea 2 of the
+   * sweep: a split at every gate whether or not a pacer is flying). */
+  let gapLap = null;
   let ghostChased = null; /* the lap the last FINISHED lap was chased against */
   let ghostChoice = 'best'; /* off, best, previous, or board:tm-xxxxxxxx */
   let ghostBoardTimes = null; /* this course's posted times, for the picker */
@@ -2215,7 +4355,7 @@ export async function boot({ loading, bootStart, mapId }) {
   const ghostPrev = { valid: false, simMs: 0, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
 
   function normalizeGhostChoice(raw) {
-    return raw === 'off' || raw === 'previous' ? raw : 'best';
+    return raw === 'off' || raw === 'previous' || raw === 'top3' ? raw : 'best';
   }
   ghostChoice = normalizeGhostChoice(ui.settings.ghost);
 
@@ -2243,15 +4383,31 @@ export async function boot({ loading, bootStart, mapId }) {
       return ghostBoardLap && `board:${ghostBoardLap.timeId}` === ghostChoice ? ghostBoardLap : null;
     }
     const key = ghostCourseKey();
+    /* Board top 3 on a track the board has no ghosts for (the field, the
+     * stock tracks, the career, any track not on the board), or before
+     * they arrive: the pilot's own best flies, rather than nothing, and it
+     * is the lap the gap is read against anyway (bugs.md BUG-8). */
+    if (ghostChoice === 'top3') {
+      return ghostTop[0] || ghostBook.best(key);
+    }
     return ghostChoice === 'previous' ? ghostBook.previous(key) : ghostBook.best(key);
   }
 
   function armGhost() {
     ghostLap = resolveGhost();
+    gapLap = ghostLap || (race.freestyle ? null : ghostBook.best(ghostCourseKey()));
     if (ghostLap) {
       /* Hide label in replay clean mode */
       const label = (replayClean && replayMode) ? '' : ghostLabelFor(ghostLap);
       ghostRig.setLabel(label);
+    }
+    /* The second and third of Board top 3, labelled as the first is. */
+    const extras = ghostChoice === 'top3' && !replayMode ? ghostTop.length - 1 : 0;
+    for (let i = 0; i < extras; i += 1) {
+      ghostExtraRig(i).setLabel(ghostLabelFor(ghostTop[i + 1]));
+    }
+    if (extras <= 0) {
+      parkGhostExtras();
     }
   }
 
@@ -2267,6 +4423,7 @@ export async function boot({ loading, bootStart, mapId }) {
       { id: 'off', label: 'Off' },
       { id: 'best', label: 'Your best lap' },
       { id: 'previous', label: 'Your previous lap' },
+      { id: 'top3', label: 'Board top 3' },
     ];
     for (const t of ghostBoardTimes || []) {
       list.push({ id: `board:${t.id}`, label: `${t.name}  ${formatTime(t.lapMs)}` });
@@ -2276,7 +4433,19 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function ghostRowNote() {
     if (ghostChoice === 'off') {
-      return 'Nobody to chase. Laps still record, so switching this on later has your session to race.';
+      return 'Nobody to chase. Laps still record, so switching this on later has your session to race, and the OSD still reads your gap to your best lap at every gate.';
+    }
+    if (ghostChoice === 'top3') {
+      if (ghostTopBusy) {
+        return 'Fetching the three fastest laps from the board.';
+      }
+      if (ghostTopPending) {
+        return 'The three fastest laps on the board are here and join you from the next lap.';
+      }
+      if (!ghostTop.length) {
+        return 'The three fastest laps on the board fly beside you, on any track the board has laps with ghosts for. This one has none yet, or the board could not be reached, so your best lap flies instead.';
+      }
+      return `The ${ghostTop.length === 1 ? 'fastest lap' : `${ghostTop.length} fastest laps`} on the board fly beside you as translucent pacers. The OSD reads your gap to the fastest at every gate.`;
     }
     if (ghostChoice.startsWith('board:')) {
       if (ghostBoardBusy) {
@@ -2324,6 +4493,22 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function pickGhost(id) {
     ghostChoice = id;
+    if (id === 'top3') {
+      ui.settings.ghost = id;
+      ui.persistSettings();
+      /* Armed now: the board's laps if they are here, the pilot's best
+       * until they are (resolveGhost). Laps held for the next lap start
+       * are taken now only when no lap is running. */
+      if (race.lapStartMs == null) {
+        takeGhostTop();
+      }
+      armGhost();
+      syncGhostRow();
+      if (!ghostTop.length && !ghostTopPending) {
+        loadGhostTop();
+      }
+      return;
+    }
     if (id === 'off' || id === 'best' || id === 'previous') {
       ui.settings.ghost = id;
       ui.persistSettings();
@@ -2413,6 +4598,85 @@ export async function boot({ loading, bootStart, mapId }) {
     })();
   }
 
+  /* Board top 3: the course's three fastest laps that carry a recording,
+   * fetched once a course and decoded once. Needs the times first, which
+   * ghostCourseChanged asks for; this is called again when they arrive. */
+  function loadGhostTop() {
+    const listing = ghostListing();
+    if (!listing || !ghostBoardTimes || ghostTopBusy || ghostTopPending) {
+      syncGhostRow();
+      return;
+    }
+    const picks = [...ghostBoardTimes].sort((a, b) => a.lapMs - b.lapMs).slice(0, 3);
+    if (!picks.length) {
+      syncGhostRow();
+      return;
+    }
+    const key = ghostCourseKey();
+    ghostTopBusy = true;
+    syncGhostRow();
+    (async () => {
+      const laps = [];
+      for (const t of picks) {
+        try {
+          const payload = await fetchGhost(listing.shareId, t.id, listing.board);
+          if (ghostCourseKey() !== key) {
+            return;
+          }
+          /* Decoded in idle time, not on whichever flight frame the answer
+           * lands on (bugs.md BUG-9). */
+          await idleTurn();
+          if (ghostCourseKey() !== key) {
+            return;
+          }
+          const lap = new GhostLap(decodeGhost(ghostFromBase64(payload.ghost)), {
+            label: 'Board lap',
+            name: payload.name || t.name || '',
+            source: 'board',
+          });
+          lap.timeId = t.id;
+          laps.push(lap);
+        } catch (e) {
+          /* One lap the board would not give is one pacer fewer. */
+        }
+      }
+      if (ghostCourseKey() !== key) {
+        return;
+      }
+      ghostTopBusy = false;
+      ghostTopPending = laps.sort((a, b) => a.durationMs - b.durationMs);
+      /* Armed now only when no lap is running; otherwise at the next lap
+       * start, where ghostOnRaceStep arms (bugs.md BUG-9). */
+      if (race.lapStartMs == null && takeGhostTop() && ghostChoice === 'top3') {
+        armGhost();
+      }
+      syncGhostRow();
+    })();
+  }
+
+  /* Board top 3's laps become the ones flown, if a fetch left any. True
+   * when they did. */
+  function takeGhostTop() {
+    if (!ghostTopPending) {
+      return false;
+    }
+    ghostTop = ghostTopPending;
+    ghostTopPending = null;
+    return true;
+  }
+
+  /* One turn of the event loop in idle time, so work that can wait does
+   * not land inside a flight frame. */
+  function idleTurn() {
+    return new Promise((resolve) => {
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => resolve(), { timeout: 1000 });
+      } else {
+        setTimeout(resolve, 0);
+      }
+    });
+  }
+
   function ghostListing() {
     try {
       const listing = inspectCourse();
@@ -2432,11 +4696,17 @@ export async function boot({ loading, bootStart, mapId }) {
   function ghostCourseChanged() {
     ghostRecorder.abort();
     ghostLap = null;
+    gapLap = null;
     ghostChased = null;
     ghostGap = null;
     ghostBoardTimes = null;
+    ui.boardGhostTimes = null;
     ghostBoardLap = null;
     ghostBoardBusy = false;
+    ghostTop = [];
+    ghostTopBusy = false;
+    ghostTopPending = null;
+    parkGhostExtras();
     ghostPrev.valid = false;
     ghostRig.setPresence(0);
     ghostChoice = normalizeGhostChoice(ui.settings.ghost);
@@ -2462,7 +4732,12 @@ export async function boot({ loading, bootStart, mapId }) {
         /* The five fastest recorded laps are plenty of rivals for one
          * menu row; the full table lives on the board page. */
         ghostBoardTimes = times.filter((t) => t.hasGhost && t.id).slice(0, 5);
+        /* The results' rival row reads the same five (R2M-9). */
+        ui.boardGhostTimes = ghostBoardTimes;
         syncGhostRow();
+        if (ghostChoice === 'top3') {
+          loadGhostTop();
+        }
         if (ghostQueryId) {
           const wanted = ghostQueryId;
           ghostQueryId = '';
@@ -2495,16 +4770,16 @@ export async function boot({ loading, bootStart, mapId }) {
      * this lap. Reading it after the re-arm compared a finishing lap with
      * itself, which is a proud zero every time it sets a best.
      */
-    if (passedAny && ghostLap && lapStartBefore != null) {
+    if (passedAny && gapLap && lapStartBefore != null) {
       let mine = null;
       let theirs = null;
       if (lapDone) {
         mine = race.lastLapMs;
-        theirs = ghostLap.durationMs;
+        theirs = gapLap.durationMs;
       } else if (race.splits.length) {
         const k = race.splits.length - 1;
         mine = race.splits[k];
-        theirs = ghostLap.splitMs(k);
+        theirs = gapLap.splitMs(k);
       }
       if (mine != null && theirs != null) {
         ghostGap = { deltaMs: mine - theirs, final: lapDone, untilWall: nowWall + 2800 };
@@ -2539,6 +4814,7 @@ export async function boot({ loading, bootStart, mapId }) {
         pCurr.x, pCurr.y, pCurr.z,
         qPrev.x, qPrev.y, qPrev.z, qPrev.w,
       );
+      takeGhostTop();
       armGhost();
     } else if (race.lapStartMs != null) {
       ghostRecorder.push(
@@ -2555,6 +4831,7 @@ export async function boot({ loading, bootStart, mapId }) {
   function ghostFrame(simNow) {
     /* Replay mode: driven by replay clock, not race */
     if (replayMode && ghostLap && replayClock) {
+      parkGhostExtras();
       let t;
       if (replayStepMode) {
         /* Step mode: use virtual time */
@@ -2592,6 +4869,7 @@ export async function boot({ loading, bootStart, mapId }) {
       && (mode === 'flight' || mode === 'paused');
     if (!running) {
       ghostRig.setPresence(0);
+      parkGhostExtras();
       return;
     }
     const t = simNow - race.lapStartMs;
@@ -2615,11 +4893,552 @@ export async function boot({ loading, bootStart, mapId }) {
     if (presence > 0 && shell.quad.parent && ghostRig.group.parent !== shell.quad.parent) {
       shell.quad.parent.add(ghostRig.group);
     }
+    /* Board top 3's second and third, on the same lap clock, each fading
+     * in, out past its own finish and across its own recorded recovery. */
+    const extras = ghostChoice === 'top3' && ghostLap === ghostTop[0] ? ghostTop.length - 1 : 0;
+    for (let i = 0; i < ghostExtraRigs.length; i += 1) {
+      const rig = ghostExtraRigs[i];
+      if (i >= extras) {
+        rig.setPresence(0);
+        continue;
+      }
+      const lap = ghostTop[i + 1];
+      let p = t < 400 ? t / 400 : 1;
+      const left = lap.durationMs - t;
+      if (left < 0) {
+        p = Math.max(0, 1 + left / 400);
+      }
+      lap.sample(t, ghostExtraSample);
+      if (ghostExtraSample.cut) {
+        p = Math.min(p, 0.15);
+      }
+      rig.group.position.set(ghostExtraSample.px, ghostExtraSample.py, ghostExtraSample.pz);
+      rig.group.quaternion.set(ghostExtraSample.qx, ghostExtraSample.qy, ghostExtraSample.qz, ghostExtraSample.qw);
+      rig.setPresence(p);
+      if (p > 0 && shell.quad.parent && rig.group.parent !== shell.quad.parent) {
+        shell.quad.parent.add(rig.group);
+      }
+    }
   }
 
   function ghostSampleInto(t) {
     ghostLap.sample(t, ghostSample);
     return ghostSample.cut;
+  }
+
+  /*
+   * FLYING TOGETHER, the multiplayer plan the owner approved on 25 October
+   * 2026, on for everybody since the owner's word of 27 October ("ok lets make
+   * it live for everyone now", "swithc it on"). ROOMS_LAUNCHED
+   * is the one switch; on, the links a room writes stop carrying ?mp=1, which
+   * `node scripts/together-shots.js --launched=1` checks.
+   *
+   * NOTHING HAPPENS UNTIL THE PILOT ASKS: Fly together on a map in the
+   * picker, the Rooms tab beside the shelves, or a room's link, which only
+   * ever shows "Join this room?" first (src/net/together.js). Until then
+   * none of src/net/ or src/render/roomcraft.js is even fetched, so a solo
+   * flight costs nothing at all: no bytes, no draw calls, no frame time.
+   *
+   * Everything here is downstream of the render: it reads the same
+   * interpolated pose the hero craft is drawn at, never the plant, and
+   * nothing it hears is ever written back to the physics. What a room may
+   * ask of the flight is what a menu press may: pause, resume, fly, and in
+   * a room's race the start line, through reset(), the R key's own path.
+   */
+  const ROOMS_LAUNCHED = true;
+  const mpOn = ROOMS_LAUNCHED || (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('mp') === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+  let together = null;
+  let togetherLoading = null;
+  let mpCraft = null;
+  let mpCraftWhoop = null;
+  let mpCraftSize = 0;
+  let mpCraftLoading = false;
+  let mpResets = 0;
+  let mpAway = null;
+  let mpWorldWarned = '';
+  /* The world, worked out once per loaded world rather than once a frame:
+   * the frame loop does not allocate (budget P8). */
+  let mpWorldOf = null;
+  let mpWorldIs = null;
+  /* This pilot's position for the frame, for the proximity hello. */
+  let mpHx = 0;
+  let mpHy = 0;
+  let mpHz = 0;
+  let mpHostId = 0;
+  /*
+   * WATCHING ANOTHER PILOT (src/render/watchcam.js, src/net/together.js).
+   * This pilot's own flight is paused as the pause menu pauses it, with the
+   * menu hidden, and the camera rides behind the pilot watchId. Their pose
+   * is caught here as they are drawn, so the camera follows the same
+   * interpolated pose their craft is drawn at, in the same frame.
+   */
+  let watchCam = null;
+  let watchCamLoading = null;
+  let watchId = 0;
+  let watchSeen = false;
+  const watchPose = {
+    px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1, cut: false,
+  };
+  /*
+   * THE OVERVIEW (src/render/overviewcam.js, src/net/fieldwatch.js,
+   * src/render/trails.js; the owner's ask of 28 October 2026). The flight
+   * is paused under it as it is under the follow camera, and the camera is
+   * carried out to a free rig the pilot flies round the field. ovField
+   * keeps every other pilot's trail from the moment this page is in a
+   * room, the owner's pick, so the trails are there when the overview
+   * opens; it is fed the pose each quad is drawn at, one distance check a
+   * pilot a frame. The camera, the trails' mesh and their files are not
+   * fetched until the overview first opens.
+   */
+  let ovOn = false;
+  let ovCam = null;
+  let ovTrails = null;
+  let ovLoading = null;
+  let ovField = null;
+  let ovFieldKey = '';
+  let ovFieldGates = null;
+  let ovPick = 0;
+  let ovKeep = false;
+  let ovTrail = 2;
+  let ovLastMs = 0;
+  let ovThrottle0 = null;
+  let ovPlaces = null;
+  let mpLivery = null;
+  let ovNow = 0;
+  const ovRig = { pos: null, quat: null, fov: 55 };
+  const ovCtl = { x: 0, z: 0, y: 0, turn: 0, tilt: 0, fast: false };
+  const ovKeepAt = { x: 0, y: 0, z: 0 };
+  let ovKeepSeen = false;
+  const mpDraw = (id, pose, pilot) => {
+    /* A ribbon cutting room's game draws every pilot's ribbon from here. */
+    if (fightGame && fightGame.room) {
+      fightGame.remote(id, pose, pilot);
+    }
+    /* An Infected room draws everybody in the round white, green or gold,
+     * with their name only in sight (src/render/infected.js roomPilot). */
+    const drawnAs = fightKind === 'infected' && fightGame && fightGame.room && fightView && fightView.roomPilot
+      ? fightView.roomPilot(fightGame, id, pilot) : pilot;
+    const dx = pose.px - mpHx;
+    const dy = pose.py - mpHy;
+    const dz = pose.pz - mpHz;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    /* The host's tag stays up however far: in a streamer room, the one the
+     * viewers came to find. So does the tag of the pilot being watched. */
+    mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
+      ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    if (ovField) {
+      ovField.note(id, pose.px, pose.py, pose.pz, pose.cut, ovNow);
+    }
+    if (id === ovPick && !pose.cut) {
+      ovKeepAt.x = pose.px;
+      ovKeepAt.y = pose.py;
+      ovKeepAt.z = pose.pz;
+      ovKeepSeen = true;
+    }
+    if (id === watchId) {
+      watchSeen = true;
+      watchPose.px = pose.px;
+      watchPose.py = pose.py;
+      watchPose.pz = pose.pz;
+      watchPose.qx = pose.qx;
+      watchPose.qy = pose.qy;
+      watchPose.qz = pose.qz;
+      watchPose.qw = pose.qw;
+      watchPose.cut = Boolean(pose.cut);
+    }
+    /* No hello while watching: the pilot's own quad is parked, and the
+     * camera passing a pilot is not meeting them. */
+    if (d2 < 9 && !watchId && !ovOn) {
+      together.near(id, d2);
+    }
+  };
+
+  /* The world being flown, as the room names it and as a link opens it. */
+  function mpWorld() {
+    if (!view) {
+      return null;
+    }
+    if (view.id === 'custom') {
+      const listing = ghostListing();
+      return listing
+        ? { map: listing.shareId, name: listing.name || 'A track', link: { map: 'custom', share: listing.shareId } }
+        : { map: 'custom', name: 'A track of your own', link: { map: 'custom' } };
+    }
+    if (view.id === 'built') {
+      return view.shared
+        ? { map: view.shared.id, name: view.shared.name || 'A map', link: { map: 'built', mapshare: view.shared.id } }
+        : { map: 'built', name: 'Your map', link: { map: 'built' } };
+    }
+    return { map: view.id, name: mapById(view.id).name, link: { map: view.id } };
+  }
+
+  function mpWorldNow() {
+    if (mpWorldOf !== view) {
+      mpWorldOf = view;
+      mpWorldIs = mpWorld();
+    }
+    return mpWorldIs;
+  }
+
+  function mpSay(text, ms = 3600) {
+    notice = { text, untilMs: performance.now() + ms };
+  }
+
+  /* What together.js may ask of the game, and nothing else. */
+  const togetherShell = {
+    mp: !ROOMS_LAUNCHED,
+    world: () => mpWorldNow(),
+    ready: () => mapReady && !swapInFlight && Boolean(view),
+    flying: () => mode === 'flight' && ui.screen === 'flight',
+    paused: () => ui.screen === 'paused',
+    results: () => ui.screen === 'results',
+    /* The flight's own line across the heading while it shows words, so a
+     * room banner can sit under it rather than on it. */
+    line: () => (ui.banner && ui.banner.__wfOpacity === '1' ? ui.banner : null),
+    pause: () => {
+      if (mode === 'flight' && ui.screen === 'flight') {
+        ui.act('pause');
+        ui.show('paused');
+      }
+    },
+    resume: () => {
+      if (ui.screen === 'paused') {
+        ui.act('resume');
+      }
+    },
+    /* Into the air from wherever the pilot is: the title and the picker
+     * take Fly's own path, the pause menu resumes. */
+    fly: () => {
+      if (ui.screen === 'paused') {
+        ui.act('resume');
+      } else if (!(mode === 'flight' && ui.screen === 'flight')) {
+        wakeAudio();
+        flyToGrid();
+      }
+    },
+    /* The start line for a room's race, with a fresh run: R's own reset,
+     * in the air if the pilot was not. */
+    grid: () => {
+      if (mode === 'flight' && ui.screen === 'flight') {
+        reset();
+      } else if (ui.screen === 'paused') {
+        ui.act('restart');
+      } else {
+        wakeAudio();
+        flyToGrid();
+      }
+    },
+    airborne: () => mode === 'flight' && !landed && !launchStaging,
+    whoop: () => ui.settings.airframe === 'whoop65',
+    /*
+     * The room's quad changed under the pilot: the host swapped quads, and
+     * a room is one aircraft for everybody in it (swapQuad in
+     * src/net/together.js, the owner's ask of 2026-10-28). It is the swap
+     * the Quad screen makes between runs, under the title's mode for the
+     * one call as Bardwell's yard does above, and then a fresh run from the
+     * map's spawn: the plant is another aircraft, at another world scale in
+     * a house, so where the old one was is not a state the new one can
+     * carry on from. A pilot in flight stays in flight, and one on a menu
+     * stays on it. False when there was nothing to swap.
+     */
+    swapQuad: (id) => {
+      if (replayMode || airframeById(id).id !== id || ui.settings.airframe === id) {
+        return false;
+      }
+      ui.seatRoomQuad(id);
+      const was = mode;
+      mode = 'title';
+      applySettings(ui.settings);
+      mode = was;
+      if (was === 'flight' || was === 'paused') {
+        /*
+         * AT ONCE AS WELL AS WHEN THE TUNE HAS LANDED. The world scale and
+         * the solids moved in applySettings, and the craft is still where
+         * the old aircraft was, in the old aircraft's metres: until the
+         * reset below, every frame drew it at a point the new scale puts
+         * somewhere else and stepped it against solids that had grown or
+         * shrunk round it, which is a jump and can be a crash. When the
+         * aircraft's tune has to be fetched, that is as long as the fetch
+         * takes. So the run starts over here, at the spawn, and again when
+         * the tune is in, which is the reset that counts; swapTune resets
+         * after its own sim.init, so the first one is never flown on.
+         */
+        reset();
+        introMs = -1;
+        whenConfigReady(() => {
+          reset();
+          introMs = -1;
+          if (ui.screen !== 'flight') {
+            ui.renderMenu();
+          }
+        });
+      } else if (ui.screen !== 'flight') {
+        ui.renderMenu();
+      }
+      return true;
+    },
+    /* What the pilot flies with, so a room's lines name a control they
+     * have: G means nothing on a radio or a phone. */
+    hands: () => {
+      if (input.source.startsWith('a radio')) return 'pad';
+      return input.source === 'the touch sticks' ? 'touch' : 'keys';
+    },
+    roomInfo: (info) => ui.setRoomInfo(info),
+    /* Leave room: the menu page the room was reached from (ui.roomLeft). */
+    leftRoom: (was) => ui.roomLeft(was),
+    /* What a double click on the hosting map page opens ("link only"),
+     * for the page's band. */
+    hostKind: (kind) => ui.setHostKind(kind),
+    /* The room's own world, seated and flown in this page when another
+     * is loaded: true when the shell could (ui.flyRoomWorld). */
+    flyWorld: (map, craft) => ui.flyRoomWorld(map, craft),
+    pickWorld: (way, opts) => ui.pickRoomWorld(way, opts),
+    pickDone: () => ui.endMovePick(),
+    gameBack: () => ui.leaveMapGamePick(),
+    /* The look editor closed: the front screen's pilot panel shows it. */
+    pilotChanged: () => ui.paintGatePilot(),
+    forget: (id) => {
+      if (mpCraft) {
+        mpCraft.forget(id);
+      }
+      if (ovField) {
+        ovField.forget(id);
+      }
+    },
+    sound: (kind) => ui.onUiSound(kind),
+    /* Watching another pilot: the flight paused with its menu hidden and
+     * the camera flown over to ride behind them. Asked again with another
+     * pilot, it flies across to them. False when there is no flight to
+     * pause. `same` is the same quad under another number, as a room
+     * rebuilt after a deploy gives out: the camera stays where it is and
+     * follows the new number, -1 for a pilot not back yet. */
+    watch: (id, same = false) => watchStart(id, same),
+    /* Back to the goggles: the camera flies home and the flight resumes
+     * when it lands. `now` puts it back at once and leaves the flight
+     * paused, for something that takes over, such as the room's grid. */
+    unwatch: (now = false) => watchStop(now),
+    /* Who is being watched, 0 for nobody, which it is again from the
+     * moment the camera starts home. */
+    watching: () => watchId,
+    /* Whether the camera is still away from the goggles: watching, or on
+     * its way home, when the hidden pause menu must not get a key. */
+    watchBusy: () => Boolean(watchCam && watchCam.on),
+    /* The overview: the flight paused as for watching, the camera flown
+     * out to a free rig over the whole field. From watching, it flies
+     * across from behind the quad. watch(id) from the overview flies down
+     * behind that pilot, and unwatch() brings either home. */
+    overview: () => overviewStart(),
+    overviewing: () => ovOn,
+    /* The field's record of every pilot, for the race board. */
+    field: () => ovField,
+    /* What the overview's panels ask of it. */
+    overviewDo: (what, arg) => overviewDo(what, arg),
+    overviewState: () => ({
+      pick: ovPick, keep: ovKeep, trail: ovTrail, flying: Boolean(watchCam && watchCam.on && ovOn),
+    }),
+    /* The pilot's height over whatever is under them, for the pilot card,
+     * in real metres as the OSD prints its own (hudLifeScale). */
+    heightAt: (x, y, z) => (view ? (y - view.height(x, z, y, y)) / hudLifeScale() : 0),
+    /* Places on the course, by id, for the name tags while watching. */
+    overviewPlaces: (places) => {
+      ovPlaces = places;
+    },
+  };
+  /* The pause row Quad (ui.js quadSwapItem): the same swap as a room host's,
+   * for a pilot flying a freestyle map or a mini game alone. */
+  ui.onSwapQuad = (id) => togetherShell.swapQuad(id);
+
+  /* together.js, fetched the first time it is wanted and never before. */
+  function loadTogether() {
+    if (together) {
+      return Promise.resolve(together);
+    }
+    if (!togetherLoading) {
+      togetherLoading = import('./net/together.js').then(({ createTogether }) => {
+        together = createTogether(togetherShell);
+        return together;
+      }).catch((e) => {
+        togetherLoading = null;
+        mpSay(`Could not open rooms.\n${e.message ?? e}`, 6000);
+        return null;
+      });
+    }
+    return togetherLoading;
+  }
+
+  if (mpOn) {
+    ui.turnRoomsOn();
+    ui.onFlyTogether = (entry) => {
+      loadTogether().then((t) => t && t.openHost(entry));
+    };
+    ui.onQuickBall = (entry) => {
+      loadTogether().then((t) => t && t.quickBall(entry));
+    };
+    ui.onJoinCode = (code) => {
+      loadTogether().then((t) => t && t.joinCode(code));
+    };
+    ui.onRooms = (way) => {
+      loadTogether().then((t) => t && t.openLobby(way));
+    };
+    /* The front screen's multiplayer page: host, find, code, pilot. */
+    ui.onRoomsGate = (kind, way) => {
+      loadTogether().then((t) => t && t.fromGate(kind, way));
+    };
+    ui.onRoom = (action) => {
+      if (together) {
+        together.act(action);
+      }
+    };
+    /* A map page that is hosting: the rooms are loaded, and say what a
+     * double click on it opens (togetherShell.hostKind). */
+    ui.onHostPick = () => {
+      loadTogether();
+    };
+    /* That page's Room options button, { way, game }. */
+    ui.onRoomOptions = (pick) => {
+      loadTogether().then((t) => t && t.hostOptions(pick));
+    };
+    /* A room's address: the room is asked about once the world is up. */
+    if (new URLSearchParams(window.location.search).get('room')) {
+      loadTogether().then((t) => t && t.startFromAddress());
+    }
+    /* The gate opens on its cover now rooms are on: draw it again if it
+     * was drawn before this line ran. */
+    if (ui.screen === 'title') {
+      ui.renderMenu();
+    }
+  }
+
+  /* The craft the others are drawn as, sized for the room's aircraft and
+   * for as many pilots as it holds. */
+  async function mpEnsureCraft(whoop, size) {
+    if ((mpCraft && mpCraftWhoop === whoop && mpCraftSize === size) || mpCraftLoading) {
+      return;
+    }
+    mpCraftLoading = true;
+    try {
+      const [{ buildRoomCraft, liveryColour }, { FieldWatch }] = await Promise.all([
+        import('./render/roomcraft.js'), import('./net/fieldwatch.js'),
+      ]);
+      mpLivery = liveryColour;
+      if (!ovField) {
+        ovField = new FieldWatch();
+      }
+      if (mpCraft) {
+        mpCraft.group.removeFromParent();
+        mpCraft.dispose();
+      }
+      mpCraft = buildRoomCraft({ whoop, capacity: size });
+      mpCraftWhoop = whoop;
+      mpCraftSize = size;
+      shell.keepAcrossMaps(mpCraft.group);
+    } finally {
+      mpCraftLoading = false;
+    }
+  }
+
+  /*
+   * Once a frame, after the hero craft is posed: send this pilot's pose and
+   * draw everyone else's. Away is anything but flight in the room's world,
+   * which dims this pilot's tag for the others and sends no poses.
+   */
+  function mpFrame(nowWall) {
+    if (!together) {
+      return;
+    }
+    together.frame(nowWall);
+    const session = together.session;
+    if (!session) {
+      mpAway = null;
+      if (mpCraft && mpCraft.group.visible) {
+        mpCraft.begin();
+        mpCraft.end();
+      }
+      return;
+    }
+    const room = session.room;
+    const whoop = room.scale >= 100;
+    /* Built for 30 pilots, or for a streamer room's 64 (ROOM_MAX and
+     * STREAM_MAX in src/net/link.js, which is not loaded until a room is
+     * wanted), so a host changing the size never rebuilds it. Which room
+     * it is, not its size: a streamer room set to 20 and raised to 40
+     * rebuilt every craft in it when this read the size. */
+    const size = room.streamer ? 64 : 30;
+    if (!mpCraft || mpCraftWhoop !== whoop || mpCraftSize !== size) {
+      mpEnsureCraft(whoop, size);
+      return;
+    }
+    const world = mpWorldNow();
+    const same = Boolean(world && world.map === room.map);
+    const inAir = mode === 'flight' && ui.screen === 'flight';
+    /* Said in the air on another world, where it is true. A room opened
+     * from a map page (together.js flyHosted) holds this pilot's old
+     * world for the moment its own loads, and said then the line was
+     * still up on takeoff, over the room's own map. */
+    if (world && !same && inAir && mpWorldWarned !== world.map) {
+      mpWorldWarned = world.map;
+      mpSay(`Your room flies ${room.mapName}.\nThe others show only there.`, 6000);
+    }
+    const flying = same && inAir;
+    if (session.inRoom && !flying !== mpAway) {
+      /* Said once a change, and not said at all for a pilot who arrives
+       * flying, which is what the board assumes. */
+      if (mpAway !== null || !flying) {
+        session.away(!flying);
+      }
+      mpAway = !flying;
+    }
+    if (ovField) {
+      /* Its speeds in real metres, as the OSD's (FieldWatch.life). */
+      ovField.setLife(hudLifeScale());
+      /* The trails are this room's on this world: another of either
+       * starts them again. */
+      const fieldKey = `${room.code}|${room.map}|${same ? 1 : 0}`;
+      if (fieldKey !== ovFieldKey) {
+        ovFieldKey = fieldKey;
+        ovField.clear();
+      }
+      const courseGates = same && race && !race.freestyle && race.gates.length ? race.gates : null;
+      if (courseGates !== ovFieldGates) {
+        ovFieldGates = courseGates;
+        ovField.setCourse(courseGates);
+      }
+      const roomRace = together.raceNow ? together.raceNow() : null;
+      if (roomRace) {
+        ovField.race(roomRace.n, roomRace.go);
+      }
+    }
+    ovNow = nowWall;
+    const p = shell.quad.position;
+    /* Nearness for the name tags is from the eye, which is the camera
+     * while watching and the quad otherwise. */
+    const eye = watchId || ovOn ? shell.camera.position : p;
+    mpHx = eye.x;
+    mpHy = eye.y;
+    mpHz = eye.z;
+    if (flying) {
+      const q = shell.quad.quaternion;
+      /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
+      const spinning = Boolean(stateCurr) && Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
+        + Math.abs(stateCurr[16]) + Math.abs(stateCurr[17]) > 400;
+      session.uplink(p.x, p.y, p.z, q.x, q.y, q.z, q.w, spinning, mpResets);
+    }
+    mpCraft.begin();
+    watchSeen = false;
+    if (same) {
+      mpHostId = session.link.hostId;
+      session.eachRemote(mpDraw);
+    }
+    mpCraft.end();
+    if (mpCraft.group.visible && shell.quad.parent && mpCraft.group.parent !== shell.quad.parent) {
+      shell.quad.parent.add(mpCraft.group);
+    }
   }
 
   /* One sentence for the results screen when a ghost was being chased:
@@ -2706,10 +5525,208 @@ export async function boot({ loading, bootStart, mapId }) {
      * written stays exactly where it is: `.a85` is Air grip 85, `.k110` is
      * Motor power 110. Keyed on the multiple the module holds, like the
      * weight, so the key names the machine and not the menu.
+     *
+     * EXCEPT THAT THE BARE KEY FOLLOWS THE AIRCRAFT'S DEFAULT. On 2026-10-21
+     * the defaults moved off 100 (TUNE_DEFAULTS in src/share/tune.js: the
+     * five inch's Air grip to 110, the whoop's Motor power to 90). Keyed on
+     * the multiple, every pilot's best would have moved to `.a110` overnight
+     * and looked lost. The default is the quad as it ships, the public board
+     * files its laps untagged beside the old ones, and a pilot's own best does
+     * the same: the suffix is for a machine the PILOT moved off the default.
      */
-    const airPart = runAirScale === 1 ? '' : `.a${Math.round(runAirScale * 100)}`;
-    const kvPart = runKvScale === 1 ? '' : `.k${Math.round(runKvScale * 100)}`;
-    return `webfpv.best.${h.toString(16)}.${runVoltage.toFixed(2)}${style}${craft}${gravPart}${airPart}${kvPart}`;
+    const dflt = tuneDefaultsFor(runAirframe);
+    const airPart = runAirGrip === dflt.airGrip ? '' : `.a${Math.round(runAirScale * 100)}`;
+    const kvPart = runMotorKv === dflt.motorKv ? '' : `.k${Math.round(runKvScale * 100)}`;
+    /* And prop wash, on the same rule: only when off, so every key that was
+     * ever written stays where it is. */
+    const washPart = runWash ? '' : '.nowash';
+    /* And 3D, on the same rule: only when on. */
+    const part3d = run3d ? '.3d' : '';
+    /* And Realistic physics, on the same rule: only when on. Its gravity is
+     * exactly 1.0 at the stock weight, the bare `gravPart`, and this suffix
+     * is what keeps it off the old 1.0 records the note above protects. */
+    const realPart = runReal ? '.real' : '';
+    /*
+     * AND THE TRACK, LAST, BECAUSE IT WAS NEVER THERE. Every suffix above
+     * names the machine, and none named the course, so a pilot's "best" was
+     * one number across every track they had flown on that setup: the
+     * results said "New track record" on a short track after a long one and
+     * never again on the long one. A Steam pilot reported the other face of
+     * it on 2026-12-09 ("shows no times saved on all the courses"). The
+     * suffix is a hash of the track's times key (myTimesKey below), so every
+     * record now belongs to one track. The old keys stay where they are,
+     * untouched and unread, on the append-only rule above: they were never a
+     * record of any one track to carry forward.
+     */
+    const course = myTimesKey();
+    let ch = 5381;
+    for (let i = 0; course && i < course.length; i += 1) {
+      ch = ((ch * 33) ^ course.charCodeAt(i)) >>> 0;
+    }
+    const coursePart = course ? `.t${ch.toString(16)}` : '';
+    return `webfpv.best.${h.toString(16)}.${runVoltage.toFixed(2)}${style}${craft}${gravPart}${airPart}${kvPart}${washPart}${part3d}${realPart}${coursePart}`;
+  }
+
+  /*
+   * Which track this is for the pilot's own times (src/share/mytimes.js):
+   * the board's id when the seat came from the board, the document's when it
+   * is the pilot's own, the world's when the world has gates of its own. A
+   * menu-time read (the seat is in storage), never a flight frame's.
+   */
+  function myTimesKey() {
+    try {
+      if (careerWorld && careerWorld.doc && careerWorld.doc.id) {
+        return trackTimesKey({ docId: careerWorld.doc.id });
+      }
+      if (!view) {
+        return null;
+      }
+      if (view.id === 'custom') {
+        const listing = inspectCourse();
+        return trackTimesKey({ shareId: listing && listing.shareId, docId: listing && listing.doc ? listing.doc.id : null });
+      }
+      const k = loadedCourseKey(view);
+      return trackTimesKey({ worldId: k ? `${view.id}:${k}` : view.id });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* The flown document's own id, or null. */
+  function myTimesDocId() {
+    try {
+      if (careerWorld && careerWorld.doc) {
+        return careerWorld.doc.id || null;
+      }
+      if (view && view.id === 'custom') {
+        const listing = inspectCourse();
+        return listing && listing.doc ? listing.doc.id || null : null;
+      }
+    } catch (e) {
+      /* No document is no id. */
+    }
+    return null;
+  }
+
+  /* The name the times page shows for the track being flown. */
+  function myTimesName() {
+    try {
+      if (careerWorld && careerWorld.doc) {
+        return careerWorld.doc.name || '';
+      }
+      if (view && view.id === 'custom') {
+        const listing = inspectCourse();
+        return (listing && listing.name) || '';
+      }
+      return (view && view.name) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /* Why a lap stays off a club's board (src/share/clubs.js), read from the
+   * setup flying. Realistic physics is left out on purpose: offStock counts
+   * it as Tuned whenever it differs from the quad's default, so a whoop
+   * flown with it on was tagged Tuned and every lap was kept off the club
+   * (Mat, 2026-12-19). */
+  function clubLapWhy() {
+    return clubLapRefusal({
+      arcade: runStyle === 'arcade',
+      tune: offBoardTune(runAirGrip, runMotorKv, runAirframe) || !runWash,
+      weight: runWeight !== WEIGHT_STOCK,
+      is3d: run3d,
+    });
+  }
+
+  /*
+   * A lap was counted on this frame: file it in the pilot's own times, in
+   * an idle turn after the frame, never inside it. The setup words go with
+   * the lap, so a best on Arcade or at Weight 120 says so on its card
+   * rather than vanishing into a list the pilot cannot see.
+   */
+  function noteMyLap(ms, entry) {
+    if (!Number.isFinite(ms) || replayMode) {
+      return;
+    }
+    const tags = [
+      ...(runStyle === 'arcade' ? ['Arcade'] : []),
+      ...(entry && entry.tuned ? ['Tuned'] : []),
+      ...(runWeight !== WEIGHT_STOCK ? [`Weight ${runWeight}%`] : []),
+      ...(run3d ? ['3D'] : []),
+      ...(runReal ? ['Realistic physics'] : []),
+    ];
+    const cls = view ? (view.trackClass ?? 'full') : 'full';
+    const raced = race;
+    const clubWhy = clubLapWhy();
+    idleTurn().then(() => {
+      /* The three in a row, read here rather than on the lap's frame. */
+      const threeMs = raced && raced.bestThreeMs ? raced.bestThreeMs() : null;
+      const key = myTimesKey();
+      if (!key) {
+        return;
+      }
+      const did = recordMyLap({ key, cls, name: myTimesName(), docId: myTimesDocId(), ms, threeMs, tags });
+      if (did) {
+        ui.myTimesChanged = true;
+      }
+      /* A club the pilot joined races this board track: the lap goes to it
+       * too, from this idle turn. A lap flown on Arcade, a tune, a changed
+       * weight or in 3D stays off a club's board, so a club compares like
+       * with like; Realistic physics is the club's own call and goes
+       * (clubLapWhy, read from the setup and not the Tuned tag). A lap kept
+       * off, or one a club refused, is said on the club's page. */
+      const shareId = key.startsWith('share:') ? key.slice('share:'.length) : '';
+      if (shareId && clubsRacing(shareId).length) {
+        if (clubWhy) {
+          ui.clubLapNote = `Not posted to your club: ${clubWhy}.`;
+          return;
+        }
+        postClubLap({ trackId: shareId, lapMs: ms, threeMs, edition: STEAM_EDITION ? 'steam' : 'web' })
+          .then((bests) => {
+            const miss = (bests.failed || [])[0];
+            ui.clubLapNote = miss ? `Not posted to ${miss.name}: ${miss.why}` : '';
+            if (bests.length) {
+              ui.clubBests = bests;
+              ui.myTimesChanged = true;
+            }
+          })
+          .catch((e) => {
+            ui.clubLapNote = `Not posted to your club: ${(e && e.message) || 'the board did not answer'}.`;
+          });
+      }
+    });
+  }
+
+  /*
+   * THE RACE'S RECORD IS FILED PER TRACK AS WELL AS PER MACHINE.
+   *
+   * recordKey above names the machine and nothing else, and every race
+   * track is the one map id 'custom', so until 2026-12-09 every track a
+   * pilot flew shared ONE personal best: a 9 second lap on a short track
+   * stood as the Best on the HUD of a 40 second one, the long track could
+   * never say New track record again, and the first lap on a short track
+   * after a long one always did. The goats, the balloons, the dogfight and
+   * the yard races were each keyed per map already; the race track was the
+   * one that was not.
+   *
+   * The track is named by the key the ghosts already file their laps under
+   * (ghostCourseKey: the board's id for a seated track, the draft's id and
+   * save time for the pilot's own, the lesson's for the career), hashed so
+   * the key stays short and cannot carry an airframe's id into
+   * lapKindOfKey. Appended last, so a key still starts with the machine's
+   * and every reader of `webfpv.best` keeps working. The bests filed under
+   * the old shared key cannot be given back to the track they were set on,
+   * because the key never said which, and they are left where they are,
+   * as the record key's other changes have left theirs.
+   */
+  function raceRecordKey() {
+    /*
+     * The leaderboards redesign (2026-12-09) put the course inside recordKey
+     * itself (coursePart, from myTimesKey), so the key already names the
+     * track and appending a second hash here would orphan every best a
+     * second time. One key, one reset.
+     */
+    return recordKey();
   }
 
   let mode = 'title'; /* title, flight, paused, results */
@@ -2758,6 +5775,36 @@ export async function boot({ loading, bootStart, mapId }) {
   const rcPending = [];
   let rcHeld = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
   /*
+   * THE STICK THROUGH A STALL, the owner's report of 2026-10-21: "random
+   * occasional knocking or jumpy movements when under throttle", on Heads'
+   * house and other maps, with prop wash off.
+   *
+   * The sticks are polled on a 2 ms timer, but the timer runs on the main
+   * thread, and nothing polls while a frame is being built, a garbage
+   * collection runs or a shader compiles. A stick that moved smoothly
+   * through such a stretch was found by the next poll all at once, and the
+   * resampler below held the old value up to that sample and then stepped,
+   * so Betaflight was handed one RC frame carrying the whole stretch's
+   * movement. Feedforward is the stick's rate of change and throttle boost
+   * is the throttle's, so that one frame was a kick a real radio never
+   * sends. Measured in the page on the field, a 60 ms stall in the middle
+   * of a smooth 300 ms roll and throttle move: a single frame step of 0.25
+   * roll and 0.12 throttle where the move's own steepest frame is 0.03 and
+   * 0.016, and the roll acceleration's peak doubled. The houses cost more
+   * to draw than the field, so their frames hold the timer longer and more
+   * often, which is why they were where it was felt.
+   *
+   * So every sample says when the poll before it ran (`prevWall`, see
+   * poll() in src/input/input.js), and a slot that falls in a stretch
+   * longer than STALL_GAP_MS gets the straight line across it instead of
+   * the held value. It adds no latency: the sample a slot is drawn from has
+   * always already arrived, the value the stretch ends on lands on the same
+   * slot as before, and the slots before it carry part of the move sooner.
+   * A gap at the timer's own cadence (4 ms is what a browser clamps a 2 ms
+   * interval to) is not a stall and is held exactly as before.
+   */
+  const STALL_GAP_MS = 6;
+  /*
    * Re-seat the RC grid on the sim clock and throw away stick samples that
    * belong to a stretch of time the integrator never ran. Called wherever the
    * grid is pinned: reset, and the moment a parked craft takes off again.
@@ -2777,6 +5824,17 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   /*
+   * HOW LONG THE PLANT HAS BEEN OFF THE GROUND, ms of sim time, for the
+   * dirt rule's evidence (see DIRT_AIR_MS in src/game/collide.js). Zeroed by
+   * any ground contact the frame's steps saw, while the craft is on the
+   * launch stand, and whenever the stream restarts (adoptSimClock), which is
+   * every reset and teleport, so a craft that has just been put somewhere is
+   * never believed to have been flying. Declared before adoptSimClock, which
+   * writes it, and before anything in boot runs that.
+   */
+  let msSinceGround = 0;
+
+  /*
    * JS RC time follows the module, never the other way around. sim_init and
    * sim_reset restart the input stream at t = 0. Stamping sim.input from a
    * leftover lastTs puts every sample in the queue's future: sim_step only
@@ -2788,6 +5846,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const st = readState();
     simStepIdx = Math.round(st[0] * SIM_HZ);
     pinRcGrid();
+    msSinceGround = 0;
   }
 
   /*
@@ -2971,6 +6030,10 @@ export async function boot({ loading, bootStart, mapId }) {
   let lastTiltDeg = 0;
   let lastHitKind = 'none';
   let lastGroundHits = 0;
+  /* The frame's solid contact steps, rep[0] of frameReport: kept past the
+   * frame's obs* reset for autoResetTick, which asks whether a bounced craft
+   * is touching anything. */
+  let lastSolidHits = 0;
   let lastClearance = 1;
   let lastUpz = 1;
   let lastFpvY = 0;
@@ -2980,11 +6043,21 @@ export async function boot({ loading, bootStart, mapId }) {
    * Allocated once, because the frame loop allocates nothing (P8). */
   let predictCam = false;
   let predictApplied = false;
+  /* Whether this frame's camera is the pilot's own lens, live or held on
+   * the impact frame: the props in view and the craft's shadow are drawn
+   * only then (src/render/propview.js). */
+  let fpvLens = false;
   let predictLastMs = 0;
   const predDp = new THREE.Vector3();
   const predDq = new THREE.Quaternion();
   const predR = new THREE.Quaternion();
   const predV = new THREE.Vector3();
+  /* The mount before the lead, and the last sweep's answer (-1 for open air), for the check. */
+  const predMount = new THREE.Vector3();
+  let predictClippedT = -1;
+  /* The point the FPV branch wants its near plane sized at, when the
+   * predicted view does not size it: null on every other camera. */
+  let fpvNearAt = null;
   let lastCamClear = 0;
   let lastCamFwdY = 0;
   let lastCamUpY = 0;
@@ -2996,7 +6069,10 @@ export async function boot({ loading, bootStart, mapId }) {
   let speedNow = 0;
   /* How many contacts this run has bounced off, for the readback and for
    * nothing else. It used to be a count DOWN from three lives; there is no
-   * damage model any more, so it counts up and costs nothing. */
+   * damage model any more, so it counts up and costs nothing. A bounce is a
+   * smack judged by crashJudge, the ground's (hit) or a solid's (solidHit),
+   * so a craft held against a face is one bounce and not one every few
+   * hundred milliseconds (bug-3c840d7f, scripts/wallbounce-check.js). */
   let bounceCount = 0;
   let bounceAtWall = 0;
   /* Real Betaflight crashflip, held by the pilot. Distinct from
@@ -3119,8 +6195,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * runGravityScale is the multiple of 9.80665 the module is actually
    * holding, which starts at 1.0 because that is the module's own default
    * and the machine every harness replay flies; the shell's normal is
-   * configs/airframes.js gravityBase, 1.62 on the five inch and 2.025 on
-   * the whoop. So at boot the two disagree by
+   * configs/airframes.js gravityBase, 1.62 on both airframes since the whoop
+   * took the five inch's plant on 2026-10-23. So at boot the two disagree by
    * construction, applySettings sees it and pushes the base through the ONE
    * path that talks to sim_set_gravity, and the record key is built from the
    * scale the plant is holding rather than from the slider, so it survives
@@ -3144,14 +6220,173 @@ export async function boot({ loading, bootStart, mapId }) {
    * arrive, so they apply at once (see the block after the Weight in
    * applySettings) and the cost is paid on the lap. Each is the slider value
    * the module is flying and the multiple it was handed, and both start at
-   * the module's own defaults, 100 and 1.0, which is what a pilot who never
-   * turns the mode on flies forever. Nothing is ever pushed to the module
-   * while they equal what is wanted, so a stock flight makes no call at all.
+   * the module's own defaults, 100 and 1.0, which is what the module holds
+   * before the first applySettings. That pushes the aircraft's default
+   * (TUNE_DEFAULTS), and nothing is pushed again while they equal what is
+   * wanted.
    */
   let runAirGrip = AIR_GRIP_STOCK;
   let runAirScale = 1;
   let runMotorKv = MOTOR_KV_STOCK;
   let runKvScale = 1;
+  /*
+   * PROP WASH, as the module is flying it: true is the full model, which is
+   * what the module starts with and what every record was set on. The owner,
+   * 2026-10-16: "turn off prop wash toggle in menu". Off is a quad that no
+   * longer shakes in its own wash, which is another machine in the same
+   * sense a tuned Air grip is, so a lap flown with it off posts tagged
+   * Tuned and is filed under a record of its own. See offStock.
+   */
+  let runWash = true;
+  /*
+   * 3D MODE, as the module is flying it. The owner, 2026-10-21: "we need 3d
+   * mode built ... that should not impact normal mode ... put it on a toggle
+   * on the root level of the settings". Betaflight's own FEATURE_3D, a
+   * bidirectional ESC and 3D props: throttle centre is no thrust and the
+   * bottom half of the stick drives the motors backwards. The controller
+   * latches it at a reset, so it is applied by reset(), which every new run
+   * and every Restart goes through. A change made mid run is that reset at
+   * once, on the tune's rule: see 3D MODE, MID RUN in applySettings.
+   * Another machine in the same sense
+   * prop wash off is, so its laps post tagged Tuned and keep a best of
+   * their own. false is what the module starts with.
+   */
+  let run3d = false;
+  /* Whether this session has said 3D is on yet. See reset(). */
+  let told3d = false;
+  /* Whether the machine being flown is off stock in any way the board tags
+   * as Tuned: the two flight feel scales, prop wash switched off, or 3D. */
+  function offStock() {
+    return offBoardTune(runAirGrip, runMotorKv, runAirframe) || !runWash || run3d
+      || (runReal !== 0) !== realPhysicsDefault(runAirframe);
+  }
+  /*
+   * REALISTIC PHYSICS, as the module is flying it: the mask last given to
+   * sim_set_realism, 0 for the flight everybody has always flown. The owner,
+   * 2026-11-14: "Let's build it all but put all changes behind a realistic
+   * physics switch in settings, so nothing changes untill the switch is
+   * toggled to on". On is every part of the model the module has (see THE
+   * REALISTIC MODEL in src/native/plant.c) and one real g in place of the
+   * airframe's heavier world, which gravityScaleFor answers. Another machine
+   * in the sense prop wash off is: a best of its own (`.real` on the key).
+   *
+   * WHICH OF THE TWO IS "TUNED" FOLLOWS THE QUAD'S DEFAULT, since the owner
+   * made On the five inch's default the same evening (realPhysicsFor in
+   * src/ui/ui.js): the board's tag means "not the quad as it ships", so on
+   * the five inch it is the old model that posts Tuned and on the whoop it
+   * is this one. The record key does not follow the default the way the
+   * flight feel scales' does: a lap at one g and a lap at 1.62 are not the
+   * same lap, so each model keeps its own best on every quad, and a five
+   * inch pilot's old bests are where they left them, one switch away.
+   *
+   * THE PACK IS THE ONE PART THAT IS NOT ALWAYS ON. A pack that runs down
+   * makes a lap depend on how long the pilot has been flying, so it drains
+   * only where nothing is timed or scored: solo freestyle with no clock and
+   * no game. Everywhere else the pack is the fresh one a run always had.
+   */
+  const REAL_ALL = 255;
+  const REAL_PACK = 16;
+  /* Charge used, in amp hours, at which the low pack is called: about
+   * three quarters of the module's pack (pack_ah in src/native/plant.c). */
+  const REAL_PACK_LOW_AH = 1.0;
+  let runReal = 0;
+  /* Whether the low pack has been called on this pack yet. */
+  let toldPackLow = false;
+  /*
+   * THE PACK AS THE KEYBOARD'S HOVER LAST SAW IT, and when it is next looked
+   * at. Where the pack runs down, hover climbs the stick with it, three or
+   * four points over a pack, and the keyboard's throttle springs to hover
+   * (syncKeyHover): left at the fresh pack's figure, the spring let a half
+   * used pack sink at two metres a second every time a key came up. So the
+   * charge used is read twice a second, where it was read every frame for
+   * the low pack call alone, and the spring is moved when it has changed by
+   * a hundredth of an amp hour, which is a tenth of a point of stick.
+   */
+  const PACK_POLL_MS = 500;
+  const PACK_HOVER_STEP_AH = 0.01;
+  let packUsedAh = 0;
+  let packPollAtMs = 0;
+  /*
+   * WHETHER THE MODULE HAS STEPPED ON THIS PACK YET. The charge used is read
+   * through a diagnostic tap (sim_bf_debug 74), which the plant writes as
+   * it steps and which neither sim_reset nor a change of mask clears: both
+   * give the module a fresh pack, and the tap goes on saying what the last
+   * one had used until the plant steps again. The read below comes before
+   * the frame's steps, so the first frame in the air on a new pack read the
+   * old one's figure. A pack flown flat, then the title and another map,
+   * met the new run with "Pack is getting low" on a full pack (the owner,
+   * 2026-11-24: "the first thing it said is reset my battery is low, but it
+   * wasn't low"), and the keyboard's hover sat on the flat pack's stick for
+   * half a second. So a fresh pack is not read until the module has stepped
+   * on it.
+   */
+  let packUnstepped = true;
+  function realMaskWanted() {
+    if (!realPhysicsFor(ui.settings, runAirframe)) {
+      return 0;
+    }
+    const drains = Boolean(view) && view.mode === 'freestyle'
+      && ui.settings.freestyleScoring !== 'scored'
+      && !view.filmGame && !view.goatGame && !view.ballGame && !view.infectedGame
+      && !view.balloonChase && !view.yardTrack
+      && !(together && together.session && together.session.inRoom);
+    return drains ? REAL_ALL : REAL_ALL & ~REAL_PACK;
+  }
+  /* Give the module the mask the settings and the run ask for. True when
+   * the switch itself moved, which is a different machine; the pack bit
+   * alone moving is not. Guarded because an older dist/sim.wasm predates
+   * the export; on such a build the row goes back to Off, which is what
+   * that module flies. */
+  function applyRealism() {
+    const want = realMaskWanted();
+    if (want === runReal) {
+      return false;
+    }
+    if (typeof sim.e.sim_set_realism !== 'function') {
+      setRealPhysics(ui.settings, runAirframe, false);
+      return false;
+    }
+    const moved = (want !== 0) !== (runReal !== 0);
+    sim.e.sim_set_realism(want);
+    runReal = want;
+    toldPackLow = false;
+    /* The module forgets the pack on any change of mask, so the keys do. */
+    packUsedAh = 0;
+    packPollAtMs = 0;
+    packUnstepped = true;
+    return moved;
+  }
+  /* The charge per cell the keyboard's hover is read at: the run's own,
+   * and where the realistic pack runs down, what is left of it at rest. */
+  function hoverVolts() {
+    return (runReal & REAL_PACK) !== 0 ? packRestVolts(runVoltage, packUsedAh) : runVoltage;
+  }
+  /*
+   * How far the stick is asking the craft to climb, for the shell's own
+   * takeoff gates. In normal mode that is the throttle. In 3D the middle is
+   * nothing and the top half is the climb, so the same gates read the top
+   * half's travel and a stick at the bottom, full reverse, is never a
+   * takeoff for a craft sitting on its belly.
+   */
+  function liftThrottle(thr) {
+    return run3d ? (thr - 0.5) * 2 : thr;
+  }
+  /* Set 3D as the settings ask, before the reset that latches it. Guarded
+   * because an older dist/sim.wasm predates the export; on such a build the
+   * row goes back to Off, which is what that module flies. */
+  function apply3d() {
+    const want = ui.settings.mode3d === true;
+    if (want !== run3d) {
+      if (typeof sim.e.sim_set_3d === 'function') {
+        sim.e.sim_set_3d(want ? 1 : 0);
+        run3d = want;
+      } else {
+        ui.settings.mode3d = false;
+      }
+    }
+    input.set3d(run3d);
+    crashJudge.threeD(run3d);
+  }
   /* How many times either export has been called, for the harness: a stock
    * flight must make none (window.__air). */
   let tuneCalls = 0;
@@ -3210,8 +6445,8 @@ export async function boot({ loading, bootStart, mapId }) {
    * setting to 1. PRACTICE_LAPS is a run with no end, and it is latched
    * here for the same reason: whether a lap may go to the board is decided
    * by the run it was flown in, not by what the menu says afterwards. */
-  let runLaps = ui.settings.laps;
-  race.setRecordKey(recordKey());
+  let runLaps = lapsForRun();
+  race.setRecordKey(raceRecordKey());
   ui.setBest(race.bestMs, view.mode);
 
   /*
@@ -3289,7 +6524,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (lastGroundHits > 0 || (!turtleOnSupport && wy - hy < turtleClearance())) {
       return hy;
     }
-    return wy - REST_HEIGHT;
+    return wy - restW();
   }
 
   function setCrashflip(on) {
@@ -3516,6 +6751,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (u > 1) {
       u = 1;
     }
+    if (u > 0.45) {
+      playCue('crash');
+    }
     if (typeof audio.event === 'function') {
       /* Still two cues, because there are two samples, but the level and
        * the choice now come off the impulse rather than off a speed the
@@ -3536,7 +6774,12 @@ export async function boot({ loading, bootStart, mapId }) {
      * belly landing does not spin the props down. */
     if (kind !== 'ground' && typeof sim.e.sim_prop_strike === 'function') {
       sim.e.sim_prop_strike(IMPACT_PROP_MAX * u);
-      stateCurr = readState();
+      /* Into the step loop's own buffers (CORE-13), not a fresh copy: a
+       * whoop held against a ceiling strikes a prop every few frames, and
+       * each copy was a new array for the collector in a flying frame. Its
+       * only caller runs after the step loop, where the arrays alive are
+       * statePrev and stateCurr, which readStateStep never hands out. */
+      stateCurr = readStateStep(null);
     }
     if (u > 0.25) {
       padRumble(u);
@@ -3668,7 +6911,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const lift = turtleFlipLift(u);
     worldPosToSim(
       turtleFlip.wx,
-      turtleFlip.surfaceY + REST_HEIGHT + lift,
+      turtleFlip.surfaceY + restW() + lift,
       turtleFlip.wz,
       pSim,
     );
@@ -3731,7 +6974,7 @@ export async function boot({ loading, bootStart, mapId }) {
     takingOff = false;
     startPitch = 0;
     groundY = turtleFlip.surfaceY;
-    lastClearance = REST_HEIGHT;
+    lastClearance = restW();
     setTurtleParkMotors(true);
     adoptSimClock();
     acc = 0;
@@ -3742,7 +6985,9 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function beginTurtleWait(hold) {
-    if (!stateCurr || poseLock || turtleWait || turtleFlip.active) {
+    /* No turtle in 3D mode: a craft on its back flies off on reverse thrust,
+     * which is the whole point of the mode, and the plant carries it. */
+    if (!stateCurr || poseLock || turtleWait || turtleFlip.active || run3d) {
       return;
     }
     if (launchStaging) {
@@ -3758,13 +7003,13 @@ export async function boot({ loading, bootStart, mapId }) {
     landed = false;
     flownThisRun = true;
     introMs = -1;
-    parkedLift = PARKED_LIFT;
+    parkedLift = simLenToWorld(PARKED_LIFT);
     turtleResumeGate = false;
     dumpTurtleIterm();
     rcPending.length = 0;
     poseFromState(stateCurr, pProbe);
     const hy = turtleSupportY(pProbe.x, pProbe.y, pProbe.z);
-    worldPosToSim(pProbe.x, hy + REST_HEIGHT, pProbe.z, pSim);
+    worldPosToSim(pProbe.x, hy + restW(), pProbe.z, pSim);
     {
       const st = stateCurr;
       const code = sim.e.sim_set_pose(
@@ -3787,7 +7032,7 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function tryEnterTurtle(st, inContact) {
-    if (!st || turtleWait || turtleFlip.active || poseLock) {
+    if (!st || turtleWait || turtleFlip.active || poseLock || run3d) {
       return;
     }
     if (launchStaging) {
@@ -3854,12 +7099,61 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
 
+  /* How many whole state copies the shell has asked for, for the harness
+   * (window.__readStateCalls): a flying frame should make none. */
+  let readStateCalls = 0;
   function readState() {
+    readStateCalls += 1;
     const { code, state } = sim.readState();
     if (code !== SIM_OK) {
       throw new Error(`sim_state: ${simErrorName(code)}`);
     }
     return state;
+  }
+
+  /* The sim clock in seconds, the state's first double, with nothing
+   * allocated: see readClock in tests/lib/simmod.js. A failed read goes
+   * through readState, which throws with the module's code. */
+  function readClock() {
+    const t = sim.readClock();
+    return Number.isFinite(t) ? t : readState()[0];
+  }
+
+  /*
+   * THE STEP LOOP'S STATE, READ INTO BUFFERS IT OWNS (core.md CORE-13).
+   * readState above copies the block into a new array, which the loop did
+   * once a step: a thousand arrays and a thousand wrappers a simulated
+   * second for the collector to sweep, in the frames a pilot is flying. In
+   * the loop the only arrays alive across a read are the step before
+   * (stBefore), and the frame's statePrev and stateCurr, which the render
+   * interpolates between and the next frame starts from; nothing the loop
+   * hands a step to keeps one (the crash judge, the counter, the traffic
+   * chase, the film and the trick detector read numbers out and let go).
+   * So four buffers always leave one that none of the three is holding, and
+   * the step reads into it. The values are the same bytes readState copies,
+   * so nothing about the trajectory changes, only who owns the memory.
+   * Everywhere else still calls readState and gets an array of its own.
+   */
+  const stepPool = [];
+  function readStateStep(before) {
+    if (!stepPool.length) {
+      const n = sim.stateLength();
+      for (let k = 0; k < 4; k += 1) {
+        stepPool.push(new Float64Array(Math.max(0, n)));
+      }
+    }
+    let out = stepPool[0];
+    for (let k = 0; k < stepPool.length; k += 1) {
+      out = stepPool[k];
+      if (out !== before && out !== statePrev && out !== stateCurr) {
+        break;
+      }
+    }
+    const code = sim.readStateInto(out);
+    if (code !== SIM_OK) {
+      throw new Error(`sim_state: ${simErrorName(code)}`);
+    }
+    return out;
   }
 
   /*
@@ -3869,6 +7163,15 @@ export async function boot({ loading, bootStart, mapId }) {
    * parks the craft on the surface it found, at.surface, facing at.yaw.
    */
   function resetCraft(at) {
+    /* A room's other pilots are told the craft was put somewhere it did not
+     * fly to, so they cut to it rather than sweep it through the scenery. */
+    mpResets += 1;
+    /* And a mini game is told the same, on its next feed: every move of the
+     * craft comes through here, so none is read as flight. The set down
+     * and Reset to Last gate did not say, so the next feed took the jump
+     * for a velocity and, in a dogfight, a missile on the pilot for a
+     * dodge (bug-946e931d, see caughtOnReset in src/game/dogfight.js). */
+    fightTeleported = true;
     /* Wherever it lands, the open air it last flew through is somewhere
      * else now. The next frame in the open records it again. */
     haveRecoverFrom = false;
@@ -3905,7 +7208,8 @@ export async function boot({ loading, bootStart, mapId }) {
      * reset, and the first frame after it flies on that until a new sample
      * lands at the frame's end: a whoop held against a ceiling at full
      * throttle came out of its crash recovery at 3 m/s upward. */
-    rcHeld = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+    /* Centred in 3D mode, where the bottom of the stick is full reverse. */
+    rcHeld = { roll: 0, pitch: 0, yaw: 0, throttle: run3d ? 0.5 : 0 };
     adoptSimClock();
     /* The plant's own idea of where it is in the world, which this reset may
      * just have moved. */
@@ -3918,6 +7222,7 @@ export async function boot({ loading, bootStart, mapId }) {
     turtleOnSupport = false;
     setTurtleParkMotors(false);
     poseLock = false;
+    lastSolidHits = 0;
     obsContact = false;
     obsTouched = false;
     obsClosing = 0;
@@ -3931,6 +7236,8 @@ export async function boot({ loading, bootStart, mapId }) {
     impactKick.z = 0;
     /* Back on the ground, landed, exactly as at boot. */
     landed = true;
+    /* At the start, so on its stand if it has one (parkedPitch). */
+    parkedOnStand = true;
     takingOff = false;
     launchStaging = false;
     input.forcePadRest = false;
@@ -4059,11 +7366,19 @@ export async function boot({ loading, bootStart, mapId }) {
    * dropped frame or a paused game moves nothing, and -1 is not armed.
    * autoResetKind says what to watch for the pilot saving it: 'set' is
    * cancelled by the craft leaving the ground again, 'turtle' by the craft
-   * no longer being on its back or the flip starting. The frame's cost is
+   * no longer being on its back or the flip starting, and 'bounce', a crash
+   * that set nothing down, by the craft being in the air and upright when
+   * the deadline comes, and taken once it is down: landed, on its back, or
+   * touching the ground or a solid, a wall it is sliding down included. The
+   * frame's cost is
    * one compare, and only while armed.
    */
   let autoResetAtMs = -1;
+  /* m/s up, the plant's Z: above it an upright craft is climbing out. */
+  const AUTO_RESET_CLIMB = 0.3;
   let autoResetKind = '';
+  /* The deadline has passed and the reset is taken at the next frame's top. */
+  let autoResetDue = false;
   function armAutoReset(kind) {
     if (!ui.settings.autoReset) {
       return;
@@ -4120,9 +7435,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * something, around the last open air, which by construction is on the
      * near side of it. */
     const found = findRestSpot(
-      view.colliders, recoverGroundAt, REST_HEIGHT, pCurr.x, pCurr.y, pCurr.z, from, restSpot, keepOut,
+      view.colliders, recoverGroundAt, restW(), pCurr.x, pCurr.y, pCurr.z, from, restSpot, keepOut,
     ) || Boolean(from && findRestSpot(
-      view.colliders, recoverGroundAt, REST_HEIGHT, from.x, from.y, from.z, from, restSpot, keepOut,
+      view.colliders, recoverGroundAt, restW(), from.x, from.y, from.z, from, restSpot, keepOut,
     ));
     if (!found) {
       /* No flat surface within three and a half metres is clear and
@@ -4130,7 +7445,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * it cannot be put back, so fall through to the old behaviour and
        * give them the line. */
       noted.line = true;
-      reset();
+      reset({ keepRound: true });
       holdUntilCentred(why);
       return;
     }
@@ -4159,6 +7474,72 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   /*
+   * RETRY FROM THE LAST GATE (Settings, Reset to; the owner's pick of
+   * 2026-11-05, idea 4 of the sweep). With it on, R and Auto reset put the
+   * craft on the ground just past the gate this run last credited, facing
+   * the way through it, instead of on the start line, and the running lap
+   * is thrown away (race.retryFrom): the clock starts at the next timing
+   * gate, so a retry never posts a lap it did not fly. Restart run on the
+   * pause menu still goes to the line. Solo races only: never freestyle, a
+   * room (the others race the real lap), the career, a mini game or a
+   * replay. Nothing per frame: it runs only when a reset is taken.
+   */
+  const RETRY_PAST_M = 2.5;
+  function retryWanted() {
+    return ui.settings.resetTo === 'gate'
+      && mode === 'flight'
+      && ui.screen === 'flight'
+      && !race.freestyle
+      && !replayMode
+      && !career
+      && !balloonGame
+      && !fightGame
+      && !(together && together.session && together.session.inRoom);
+  }
+  function retryFromGate() {
+    if (!retryWanted() || !view.colliders || race.lastPassed < 0) {
+      return false;
+    }
+    const g = race.gates[race.lastPassed];
+    if (!g) {
+      return false;
+    }
+    /* Down past the gate along its travel, at the ground there, or before
+     * it when it is the timing gate, so the next crossing starts the clock
+     * rather than leaving a whole lap untimed (race.retrySeatsBefore). */
+    const fx = g.az.x;
+    const fz = g.az.z;
+    const flat = Math.hypot(fx, fz) || 1;
+    const along = race.retrySeatsBefore() ? -RETRY_PAST_M : RETRY_PAST_M;
+    const px = g.x + (fx / flat) * along;
+    const pz = g.z + (fz / flat) * along;
+    const py = recoverGroundAt(px, pz, g.y + 2) + 0.6;
+    const keepOut = trafficOn ? (view.restKeepOut ?? null) : null;
+    if (!findRestSpot(view.colliders, recoverGroundAt, restW(), px, py, pz, null, restSpot, keepOut)) {
+      return false;
+    }
+    const passed = race.retryFrom('Retry from the last gate', performance.now());
+    if (!passed) {
+      return false;
+    }
+    autoResetAtMs = -1;
+    autoResetDue = false;
+    counterCrash(false);
+    resetCraft({ x: restSpot.x, z: restSpot.z, surface: restSpot.surface, yaw: Math.atan2(-fx, -fz) });
+    stateCurr = readState();
+    statePrev = stateCurr;
+    poseFromState(stateCurr, pCurr);
+    flownThisRun = true;
+    raceHasPrev = false;
+    recoverGraceUntil = performance.now() + CLIP_SPAWN_GRACE_MS;
+    /* The lap being recorded and the gap read against it are gone with the
+     * lap: the next one records from its own first crossing. */
+    ghostRecorder.abort();
+    ghostGap = null;
+    return true;
+  }
+
+  /*
    * STUCK IS A RESET. The owner, flying the solid world for the first time
    * on 2026-09-24: "crashing head first into a building i get stuck on the
    * wall, it should reset on this or fall to the ground", and "crashing back
@@ -4181,38 +7562,64 @@ export async function boot({ loading, bootStart, mapId }) {
    * A turtle the pilot may want to fly out of gets STUCK_TURTLE_MS instead.
    * This is the shell's recovery, not physics: the plant is never touched
    * until the moment X would touch it.
+   *
+   * In 3D a craft flat on its back is not stuck, it is sitting on its other
+   * base and flies off it on reverse thrust (onBase in src/game/collide.js
+   * has the owner's words), so within 60 degrees of flat on its back it is
+   * left where it is, as one on its belly is.
+   *
+   * A craft LEANING ON A SOLID past the perch's tilt and still is stuck too,
+   * since bug-6c405527: wedged at the foot of a wall at 52 degrees, which the
+   * 60 degree test never saw. heldStill in src/game/collide.js is the pose
+   * test, and besideSolid is the solid: within the craft's own swept radius,
+   * the reach recoverFrom has to be clear by to be a spot to set it down on.
+   * Asked only of a craft that has stopped, so a flight pays nothing for it.
    */
   const STUCK_MS = 1500;
   const STUCK_TURTLE_MS = 5000;
-  const STUCK_SPEED = 0.3;
-  const STUCK_RATE = 1.5;
-  let stuckSinceMs = -1;
+  /* The clock, on the sim clock: since is -1 while stopped, and the rest is
+   * the place and attitude it last marked. See stuckClockStep in collide.js:
+   * a knock or a buzz where the craft lies no longer restarts it, a move does. */
+  const stuckClock = { since: -1, x: 0, y: 0, z: 0, upz: 1 };
+  /* Asked only of a craft no faster than a knock leaves a face
+   * (DULL_OUT_MAX), or whose clock is running, so a flight pays nothing for
+   * it. It was asked under STUCK_SPEED only, and a knock on a wedged craft
+   * writes exactly that, so the frame it most needed asking on never was. */
+  function besideSolid() {
+    return Boolean(view.colliders)
+      && view.colliders.gapAt(pCurr.x, pCurr.y, pCurr.z, CRAFT_WORLD_R) < CRAFT_WORLD_R;
+  }
   function stuckTick() {
     const st = stateCurr;
-    const still = mode === 'flight'
+    const can = mode === 'flight'
       && ui.screen === 'flight'
       && !poseLock
       && !launchStaging
       && !landed
       && !turtleFlip.active
       && !turtleRecover
-      && st
-      && plantUpZ(st) < TURTLE_EXIT_UPZ
-      && plantSpeed(st) < STUCK_SPEED
-      && plantRateMag(st) < STUCK_RATE;
-    if (!still) {
-      stuckSinceMs = -1;
+      && st;
+    if (!can) {
+      stuckClock.since = -1;
       return;
     }
-    if (stuckSinceMs < 0) {
-      stuckSinceMs = simTimeMs;
+    const upz = plantUpZ(st);
+    const quiet = plantSpeed(st) < STUCK_SPEED && plantRateMag(st) < STUCK_RATE;
+    /* heldStill reads the solid only in the lean band, so it is asked only
+     * there: an upright hover and a tumble never pay for the query. */
+    const base = run3d ? Math.abs(upz) : upz;
+    const leaning = base >= TURTLE_EXIT_UPZ && base < STUCK_LEAN_UPZ;
+    const posed = heldStill(upz, 0, 0,
+      leaning && (plantSpeed(st) <= DULL_OUT_MAX || stuckClock.since >= 0) && besideSolid(), run3d);
+    const wasRunning = stuckClock.since >= 0;
+    if (!stuckClockStep(stuckClock, simTimeMs, pCurr.x, pCurr.y, pCurr.z, upz, posed, quiet) || !wasRunning) {
       return;
     }
     const turtling = turtleWait || manualFlip || crashflipOn;
-    if (simTimeMs - stuckSinceMs < (turtling ? STUCK_TURTLE_MS : STUCK_MS)) {
+    if (simTimeMs - stuckClock.since < (turtling ? STUCK_TURTLE_MS : STUCK_MS)) {
       return;
     }
-    stuckSinceMs = -1;
+    stuckClock.since = -1;
     setManualFlip(false);
     setCrashflip(false);
     turtleRecover = false;
@@ -4220,11 +7627,18 @@ export async function boot({ loading, bootStart, mapId }) {
     notice = { text: 'Stuck, so you were set down nearby.\nX does this any time.', untilMs: performance.now() + 2800 };
   }
 
-  /* See autoResetAtMs. Called once a frame, after crashResetTick has had its
-   * chance to arm it and before turtle can take the craft. */
+  /* See autoResetAtMs. Called once a frame, after stuckTick or X may have
+   * armed it and before turtle can take the craft. */
   function autoResetTick() {
-    if (!ui.settings.autoReset || mode !== 'flight' || ui.screen !== 'flight' || poseLock || launchStaging) {
+    if (!ui.settings.autoReset || poseLock || launchStaging) {
       autoResetAtMs = -1;
+      autoResetDue = false;
+      return;
+    }
+    /* A pause (Esc, a menu, a radio unplugged) holds the deadline rather
+     * than dropping it: the sim clock it is on does not move while paused,
+     * and a dropped deadline never came back for a craft set down. */
+    if (mode !== 'flight' || ui.screen !== 'flight') {
       return;
     }
     if (autoResetAtMs < 0) {
@@ -4235,13 +7649,39 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       return;
     }
-    if (autoResetKind === 'set' ? !landed : (!turtleWait || turtleFlip.active)) {
+    if (autoResetKind === 'set' ? !landed
+      : (autoResetKind === 'turtle' && (!turtleWait || turtleFlip.active))) {
       autoResetAtMs = -1;
       return;
     }
     if (simTimeMs >= autoResetAtMs) {
-      reset();
-      notice = { text: 'Auto reset.', untilMs: performance.now() + 1600 };
+      /* Upright and climbing is a pilot flying out, even with a prop still
+       * scraping the wall it is climbing away from: a wall it is SLIDING
+       * DOWN is down, one it is climbing up is not. Before the prop
+       * faceplant armed this (propSmackSeen) the frame's crash met the same
+       * case less often, and reset a pilot already on the way out. */
+      if (autoResetKind === 'bounce' && !landed && !turtleWait && stateCurr
+        && plantUpZ(stateCurr) >= TURTLE_EXIT_UPZ && stateCurr[6] > AUTO_RESET_CLIMB) {
+        autoResetAtMs = -1;
+        return;
+      }
+      if (autoResetKind === 'bounce' && !landed && !turtleWait && !(lastGroundHits > 0)
+        && !(lastSolidHits > 0)) {
+        /* In the air, touching nothing. Upright is flown out of it, and left
+         * alone; falling or tumbling is waited out a frame at a time until
+         * it is down, where this resets it, or upright. */
+        if (stateCurr && plantUpZ(stateCurr) >= TURTLE_EXIT_UPZ) {
+          autoResetAtMs = -1;
+        }
+        return;
+      }
+      /* Taken at the top of the next frame, where R and the restart switch
+       * are, not here: this runs after the frame has already placed the
+       * craft and seeded the race and the ghost from it, so a reset here
+       * left one frame drawn at the crash and the race sweeping from the
+       * crash to the start line. */
+      autoResetAtMs = -1;
+      autoResetDue = true;
     }
   }
 
@@ -4310,34 +7750,124 @@ export async function boot({ loading, bootStart, mapId }) {
    * that scripts/crash-pacing.js can fly one input stream through them at
    * several frame rates and hold them to one verdict and one reset step.
    */
-  let crashReset = false;
-  /* Whether a crash read now would be taken: the step loop asks it before
-   * it steps, so a crash step ends the loop only when the reset follows. */
-  function crashCanReset() {
+  /*
+   * A CRASH IS A DULL BOUNCE, and no longer a reset. The owner, 2026-10-16:
+   * "fix crashing to not be annoying no reset, just dull bounce always".
+   * Everything above is kept as the record of why a crash used to set the
+   * craft down; what changed is that it does not any more. The judge still
+   * reads every step and a crash still ends the open combo, the chase and
+   * the trick counter exactly as before, because a crash is still a crash
+   * for scoring. What it no longer does is end the step loop, freeze an
+   * impact frame or put the craft anywhere.
+   *
+   * WHAT THE CRAFT DOES INSTEAD is dullBounce in src/game/collide.js, put
+   * on the plant by putDullBounce at the crash step itself, inside the step
+   * loop, so it is on the sim clock and every frame rate flies the same
+   * bounce (scripts/bounce-check.js holds it to that): the spin the corner
+   * strike gave it is taken off, and it leaves the face at a walking pace
+   * with part of its speed along it. The attitude is not touched, so the
+   * picture never jumps. A slow knock on a solid with the frame, off the
+   * belly, gets the same bounce without being a crash (solidContactKnock,
+   * asked through crashJudge.knock), so a craft that comes back to the face
+   * is pushed off it again instead of winding onto its nose; a knock keeps a
+   * spin that is turning the craft off the face, which is the pilot pulling
+   * away.
+   *
+   * Two recoveries stay, because neither is a crash reset. stuckTick still
+   * sets down a craft left still and not upright for STUCK_MS, which is a
+   * craft wedged nose first on a wall or lying on its side, where no stick
+   * does anything. And Auto reset, off by default (bug-918a8c99), still
+   * puts a craft set down or turtled back on the line for a pilot who
+   * turned it on.
+   */
+  let crashSeen = false;
+  /*
+   * A FACEPLANT ON THE PROPS, FOR AUTO RESET (the owner's pick of 2026-11-05,
+   * idea 3 of the sweep). A knock where only a prop met a solid, at
+   * GRAZE_SPEED_MAX or more (solidContactKnock's prop half), is not a crash
+   * and nothing else about it changes: no crash count, no chase bail, no
+   * career crash. It only arms Auto reset's 'bounce' kind, exactly as a
+   * crash does, so a pilot who flies out upright keeps flying (autoResetTick
+   * disarms it in the air and upright) and one left on the wall's foot is
+   * put back after their own delay, not after stuckTick's 1.5 s and then
+   * the delay. Measured on scripts/autoreset-check.js's shopfront, where
+   * about half the head on runs met the wall props first.
+   */
+  let propSmackSeen = false;
+  const dullOut = new Float64Array(3);
+  /* Whether a crash read now gets the bounce: the step loop asks it once
+   * before it steps. */
+  function crashCanBounce() {
     return mode === 'flight' && ui.screen === 'flight' && !poseLock && !launchStaging && !landed
       && !turtleFlip.active;
   }
-  function crashResetTick() {
-    if (!crashReset) {
+  /* The crash step's bounce, or a knock's: see above and putDullBounce.
+   * Returns the state the step now leaves. */
+  function applyDullBounce(kind, before, after, rep, knock) {
+    putDullBounce(sim, kind, before, after, rep, nSim.x, nSim.y, nSim.z, frameTurn.c, frameTurn.s, dullOut, knock, moverSurface(rep[3]));
+    return readState();
+  }
+  /*
+   * A FACE THAT MOVES IS MET AT ITS OWN SPEED (dullBounce's surf), for the
+   * mover the report names, -2 - m, in the plant frame, turned by frameTurn
+   * as the normal is. Null for a solid that stands still.
+   *
+   * A windmill's sail: the velocity pushSails seated on it this step.
+   *
+   * A road car, since bug-3e12c7a9 ("got hit by cars, and dragged along the
+   * road with no escape"): the module's own surface velocity where the craft
+   * touched it in the step just taken (vehicleSurfaceInPlant in
+   * src/game/plantworld.js). Without it a car was a still wall to the
+   * bounce, so the craft left its bonnet at a walking pace, the car drove
+   * into it again on the next step, and the next, each one a crash that took
+   * the spin off: the craft rode the car's front at the car's speed and could
+   * not be flown off it. scripts/cartrap-check.js flies it on Hibari Yard.
+   */
+  const sailSurf = new Float64Array(3);
+  const carSurf = new Float64Array(3);
+  function moverSurface(idx) {
+    if (!(idx <= -2)) {
+      return null;
+    }
+    const m = -2 - idx;
+    if (sails) {
+      const k = m - sails.base;
+      if (k >= 0 && k < sailsUsed) {
+        const o = k * sails.doubles;
+        return moverVelocityInPlant(sailBoxes[o + 6], sailBoxes[o + 7], sailBoxes[o + 8], frameTurn.c, frameTurn.s, sailSurf);
+      }
+    }
+    return trafficOn ? vehicleSurfaceInPlant(sim, m, frameTurn.c, frameTurn.s, carSurf) : null;
+  }
+  function crashBounceTick() {
+    if (!crashSeen) {
+      if (propSmackSeen) {
+        propSmackSeen = false;
+        if (mode === 'flight' && ui.screen === 'flight' && !poseLock && !launchStaging && !landed
+          && autoResetAtMs < 0) {
+          armAutoReset('bounce');
+        }
+      }
       return;
     }
-    crashReset = false;
-    if (!crashCanReset()) {
+    propSmackSeen = false;
+    crashSeen = false;
+    if (mode !== 'flight' || ui.screen !== 'flight' || poseLock || launchStaging || landed) {
       return;
     }
-    stuckSinceMs = -1;
-    setManualFlip(false);
-    setCrashflip(false);
-    turtleRecover = false;
-    turtleWait = false;
     /* A crash the shell called, a car's included: the chase loses what it
-     * held, as the score would. */
+     * held and the counter its open combo, as setDownNearby used to do for
+     * them. Nothing about the craft is touched. */
     chaseBail();
-    /* The impact frame holds the last picture before the hit, which is the
-     * camera's pose now, before the craft is set down. */
-    mangaCrash();
-    setDownNearby('crash');
-    notice = { text: 'Crashed, set down nearby.\nR restarts the run.', untilMs: performance.now() + 2400 };
+    counterCrash(false);
+    /* Auto reset, for a pilot who turned it on, hears a crash as it always
+     * did; without a set down the craft may still be in the air, so this
+     * kind is judged at the deadline: see autoResetTick. */
+    armAutoReset('bounce');
+    /* Steam edition: career. */
+    if (career) {
+      career.crash();
+    }
   }
 
   /* The craft's heading, flattened onto the ground plane, as a spawn yaw.
@@ -4452,8 +7982,21 @@ export async function boot({ loading, bootStart, mapId }) {
   /* chooseDocument's sources in src/maps/built/index.js, as the board's
    * MARK_MAPS words: the starter is Hibari Yard, an injected document is a
    * map from the board, and the builder's seat is the pilot's own. The town
-   * keys its marks 'city#'. */
-  const MARK_MAP_WORDS = { starter: 'yard', injected: 'board', canvas: 'own' };
+   * keys its marks 'city#'. The three house maps set a source of their own,
+   * which is their own word on the board since 2026-10-21; before that the
+   * board had none, and the signs on them were never counted for anybody.
+   * Thomas More's Shop has its own since 2026-10-27, and the board's
+   * word went out before this one. So has the goat map since 2026-10-28,
+   * the same way. */
+  const MARK_MAP_WORDS = {
+    starter: 'yard', injected: 'board', canvas: 'own', house: 'house', heads: 'heads', bardwell: 'bardwell', warehouse: 'warehouse', goats: 'goats', sunny: 'sunny', factory: 'factory', office: 'office', kaza: 'kaza', sana: 'sana', shiokaze: 'shiokaze',
+    airfield: 'airfield',
+    dunes: 'dunes',
+    airfield: 'airfield', hotaru: 'hotaru',
+    arctic: 'arctic',
+    haikyo: 'haikyo',
+    northpole: 'northpole',
+  };
   function markMapWord(mark) {
     return String(mark.key).startsWith('city#') ? 'city' : (MARK_MAP_WORDS[view.source] || null);
   }
@@ -4502,6 +8045,282 @@ export async function boot({ loading, bootStart, mapId }) {
     import('./art/partnermark.js')
       .then((m) => ui.partnerFound(partner, m.partnerDataUrl(partner)))
       .catch(() => ui.partnerFound(partner, null));
+  }
+
+  /*
+   * THE STICKERS (`stickers` in src/maps/README.md): decals a map's author
+   * cut from a sticker sheet and gave an achievement, found by the same
+   * seesMark as a partner's mark with the same camera. A sticker is found
+   * once in a browser, not once a run, because finding it is the
+   * achievement: the stamp under its own key (src/share/stamps.js) is the
+   * record, and a sticker this browser has stamped is not asked about
+   * again, except on a map that calls them out every time (below). Nothing
+   * goes to the board: the board's mark words are the
+   * partners', and a sticker is nobody's numbers.
+   *
+   * THE COST, for the latency rule: a map's stickers are asked every third
+   * frame, a frame after the partners' marks, and almost every one stops
+   * at seesMark's range test, three subtractions and a compare. A hundred
+   * of them is a few hundred multiplications a check; the sight line is
+   * walked only for a sticker the pilot is close to and looking at. The
+   * found set is read from storage once per map, and a find writes one
+   * stamp and draws one sticker into a small canvas for the panel.
+   */
+  let stickersView = null;
+  let stickersFound = new Set();
+  /*
+   * EVERY TIME IT IS SEEN, on a map that asks for it (view.stickersEverySighting,
+   * the Infinity Loops map: src/maps/specials.js). The owner, 2026-10-17: "each
+   * sticker should always show the achievment in this map every time you see
+   * it". There a found sticker is still asked about, and called out again when
+   * it comes back into sight after STICKER_GONE_MS out of it. The find is still
+   * stamped once, so the count is still how many this browser has found.
+   *
+   * A callout stays up STICKER_HOLD_MS before another replaces it, so a lawn
+   * of stickers passing under the camera reads one at a time instead of as a
+   * flicker; one that left sight while it waited is called out the next time
+   * it is seen. `stickersSeen` is when each one was last called out or seen
+   * since. The cost is the not yet found cost above, kept for the whole
+   * flight on that map, and its pictures are drawn once and kept.
+   */
+  const STICKER_GONE_MS = 1500;
+  const STICKER_HOLD_MS = 1200;
+  const stickersSeen = new Map();
+  const stickerPictures = new Map();
+  let stickerCalledAt = -Infinity;
+  /* How many callouts have gone up, for the harness (window.__stickers). */
+  let stickerCallouts = 0;
+  /*
+   * NINE IN TEN, on a map that has the achievement (view.stickersNinety, the
+   * Infinity Loops map again). The owner, 2026-10-17: "we want a 90%
+   * acheivement, when you find 90% of the stickers". Once in a browser, under
+   * its own stamp, the first check that the stickers found here reach
+   * `need`, which also catches a browser that had found that many before the
+   * achievement existed. It waits out a sticker's callout like another
+   * sticker would, and goes before the next one.
+   */
+  let ninetyDone = true;
+  /*
+   * THE LAST ONE, on any map with stickers: the whole set found, once in a
+   * browser, under its own stamp. The owner's ask of 2026-10-21 ("a brand and
+   * style correct celebration"), his pick A of the mockups: ui.goalComplete,
+   * in place of that last sticker's own callout. Nothing is asked of the
+   * frame beyond the count the check already keeps.
+   */
+  let completeDone = true;
+  let completeKey = '';
+  function findStickers() {
+    if (stickersView !== view) {
+      stickersView = view;
+      clipVoice.reset();
+      if (ui.settings.sound && view.clips) {
+        clipVoice.warm(view.clips);
+      }
+      stickersFound = stampedAmong(view.stickers.map((s) => s.key));
+      stickersSeen.clear();
+      stickerPictures.clear();
+      ninetyDone = !view.stickersNinety || stampedAmong([view.stickersNinety.key]).size > 0;
+      completeKey = view.stickers.length ? `${view.stickers[0].key.split('#sticker:')[0]}#complete` : '';
+      completeDone = !completeKey || stampedAmong([completeKey]).size > 0;
+    }
+    const again = view.stickersEverySighting === true;
+    const now = performance.now();
+    if (!ninetyDone && stickersFound.size >= view.stickersNinety.need) {
+      if (now - stickerCalledAt >= STICKER_HOLD_MS) {
+        callNinety(now);
+      }
+      return;
+    }
+    if (!again && stickersFound.size >= view.stickers.length) {
+      return;
+    }
+    eggFwd.set(0, 0, -1).applyQuaternion(fpvQuat);
+    let pick = null;
+    for (const s of view.stickers) {
+      if ((!again && stickersFound.has(s.key)) || !seesMark(fpvPos, eggFwd, s, view.colliders)) {
+        continue;
+      }
+      if (again) {
+        const last = stickersSeen.get(s.key);
+        if (last !== undefined && now - last < STICKER_GONE_MS) {
+          stickersSeen.set(s.key, now);
+          continue;
+        }
+      }
+      /* One a check: a second find in the same frame would replace this
+       * one's callout before anybody read it. Every sticker is still looked
+       * at when they come back, so the ones in sight stay seen. */
+      if (!pick) {
+        pick = s;
+        if (!again) {
+          break;
+        }
+      }
+    }
+    if (!pick || (again && now - stickerCalledAt < STICKER_HOLD_MS)) {
+      return;
+    }
+    if (!stickersFound.has(pick.key)) {
+      stickersFound.add(pick.key);
+      writeStamp(pick.key);
+      /* A new find is celebrated aloud; a sighting again is not. */
+      playCue('sticker');
+    }
+    if (again) {
+      stickersSeen.set(pick.key, now);
+    }
+    stickerCalledAt = now;
+    stickerCallouts += 1;
+    if (!completeDone && stickersFound.size >= view.stickers.length) {
+      callComplete(pick);
+      return;
+    }
+    ui.stickerFound({
+      word: pick.achievement, name: pick.name, got: stickersFound.size, total: view.stickers.length,
+      picture: keptPicture(pick, again), of: view.stickersWord || '',
+    });
+  }
+  function callComplete(last) {
+    completeDone = true;
+    writeStamp(completeKey);
+    const total = view.stickers.length;
+    const hero = (view.stickersNinety && view.stickers.find((s) => s.id === view.stickersNinety.picture)) || last;
+    const tiles = [];
+    for (const s of view.stickers) {
+      if (tiles.length < 2 && s !== hero && s.key !== last.key && s.name !== hero.name) {
+        const t = stickerPicture(s);
+        if (t) {
+          tiles.push(t);
+        }
+      }
+    }
+    /* A map may name its own set: the goat map's are goats seen. */
+    const own = view.stickersComplete || {};
+    ui.goalComplete({
+      word: `ALL ${total}!`,
+      sub: own.sub || 'Every sticker found',
+      band: own.band || 'Every sticker on the map',
+      picture: keptPicture(hero, false),
+      tiles,
+    });
+  }
+  /*
+   * 90%ER GOAT HERDING (src/maps/goats/), once a frame: the box at the
+   * side in flight and paused, and every goat that came home called out
+   * like a sticker find, with its owner's logo, holding the sightings back
+   * while it is up. All of them home is the map's own finish, once a
+   * build: the goats stay home through a crash and a reset, and only
+   * choosing the map again lets them out, so there is one finish to each.
+   */
+  let goatsDoneFor = null;
+  /* The pause menu's Let the goats out (src/ui/ui.js): the herd back on the
+   * street, and the finish free to be called again. */
+  ui.onGoatsOut = () => {
+    if (view && view.goatGame) {
+      view.goatGame.restart();
+      goatsDoneFor = null;
+    }
+  };
+  function goatFrame() {
+    const game = view && view.goatGame;
+    ui.goatsOn = Boolean(game);
+    /* As the take's, above: the herd still runs, its HUD and its HOME!
+     * callouts wait for the fight to end. */
+    ui.goatHud.setVisible(Boolean(game) && !fightGame && !replayMode && (ui.screen === 'flight' || ui.screen === 'paused'));
+    /* The arrow at the garage is up whenever the map is being flown,
+     * round or no round, but not over a replay. */
+    ui.goatHud.setAim(Boolean(game) && !replayMode && (ui.screen === 'flight' || ui.screen === 'paused'));
+    if (!game) {
+      return;
+    }
+    if (ui.goatHud.aimOn) {
+      ui.goatHud.aim(game.aim(), game.herd.homeCount() >= game.herd.count);
+    }
+    const home = game.drain();
+    if (fightGame) {
+      return;
+    }
+    const hud = game.hud();
+    if (home.length) {
+      const last = home[home.length - 1];
+      stickerCalledAt = performance.now();
+      stickerCallouts += 1;
+      if (hud.home >= hud.total && goatsDoneFor !== view) {
+        goatsDoneFor = view;
+        const tiles = home.slice(0, -1).map((g) => stickerPicture(g.sticker)).filter(Boolean);
+        ui.goalComplete({
+          word: `ALL ${hud.total}!`,
+          sub: `Every goat home in ${goatClock(last.atS)}`,
+          band: "Every goat in Heads' garage",
+          picture: keptPicture(last.sticker, false),
+          tiles,
+        });
+      } else {
+        ui.stickerFound({
+          word: 'HOME!',
+          name: `${last.name}'s goat`,
+          got: last.count,
+          total: last.total,
+          picture: keptPicture(last.sticker, true),
+          of: 'home',
+          said: `Home. ${last.name}'s goat is in the garage, ${last.count} of ${last.total} home.`,
+        });
+      }
+    }
+    ui.goatHud.update(hud);
+  }
+  function goatClock(sec) {
+    const t = Math.floor(sec);
+    const m = Math.floor(t / 60);
+    const r = t - m * 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+  function callNinety(now) {
+    const n = view.stickersNinety;
+    ninetyDone = true;
+    writeStamp(n.key);
+    stickerCalledAt = now;
+    stickerCallouts += 1;
+    const patch = view.stickers.find((s) => s.id === n.picture);
+    playCue('sticker');
+    ui.stickerFound({
+      word: n.word, name: 'You found 90% of the stickers', got: stickersFound.size, total: view.stickers.length,
+      picture: patch ? keptPicture(patch, true) : null,
+      said: `${n.word}. You found ${stickersFound.size} of the ${view.stickers.length} stickers.`,
+    });
+  }
+  /* A sticker's picture for its callout, drawn once and kept when it will be
+   * called out again. */
+  function keptPicture(s, keep) {
+    let picture = stickerPictures.get(s.key) || null;
+    if (!picture) {
+      picture = stickerPicture(s);
+      if (picture && keep) {
+        stickerPictures.set(s.key, picture);
+      }
+    }
+    return picture;
+  }
+  /* The sticker as cut from its sheet, fitted in a square canvas for the
+   * found panel, or null while the sheet has not decoded. */
+  const STICKER_PANEL_PX = 256;
+  function stickerPicture(s) {
+    const img = s.sheet && s.sheet.image;
+    if (!img || !img.naturalWidth) {
+      return null;
+    }
+    const sx = s.crop.x * img.naturalWidth;
+    const sy = s.crop.y * img.naturalHeight;
+    const sw = Math.max(1, s.crop.w * img.naturalWidth);
+    const sh = Math.max(1, s.crop.h * img.naturalHeight);
+    const k = Math.min(STICKER_PANEL_PX / sw, STICKER_PANEL_PX / sh);
+    const cv = document.createElement('canvas');
+    cv.width = STICKER_PANEL_PX;
+    cv.height = STICKER_PANEL_PX;
+    const g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, sx, sy, sw, sh, (STICKER_PANEL_PX - sw * k) / 2, (STICKER_PANEL_PX - sh * k) / 2, sw * k, sh * k);
+    return cv;
   }
 
   /*
@@ -4554,12 +8373,224 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
 
-  function reset() {
+  /*
+   * THE YARD TRACK'S RUN (see `yard` above). A fresh run starts it at the
+   * start gate again, filed under the run's own record key, and armed
+   * unless the map times the whoop only and a five inch is flying it.
+   */
+  function yardReset() {
+    yardAsked = false;
+    ui.yardHud.setAsking(false);
+    if (!yard) {
+      return;
+    }
+    yard.reset();
+    yard.armed = !view.yardWhoopOnly || runAirframe === 'whoop65';
+    yard.setRecordKey(recordKey());
+    yard.setWeight(runWeight);
+    yard.setTuned(offStock());
+    yardLight();
+  }
+
+  /*
+   * A MACHINE CHANGE MID RUN REACHES THE YARD'S RACE TOO. A Weight, Air
+   * grip, Motor power, prop wash or Realistic physics change from the pause
+   * lands at once, and applySettings tells the main race: the lap it lands
+   * in is filed Tuned, the next laps carry the new weight, and the record
+   * key follows the machine. Until 2026-12-09 it told only the main race,
+   * and on a freestyle map the main race is a freestyle one that has no
+   * lap, so the yard's race and a map's own race kept the machine they
+   * started on: a lap flown heavy was filed as the best of the stock
+   * weight, and the HUD went on showing the old machine's best. The yard's
+   * own `currentLapMs` decides, not the main race's, which is never timed
+   * on a map. Nothing per frame: it runs from applySettings only.
+   */
+  function yardMachineMoved() {
+    if (yard) {
+      yard.race.noteChange();
+    }
+  }
+
+  /* The gate the yard race wants next, lit, and the flight line with it, on
+   * a world that draws them: a freestyle map's own race (src/maps/built/
+   * gatelights.js). A no op on a house map's yard, which lights nothing. */
+  function yardLight() {
+    if (yard && view.setTrackGate) {
+      view.setTrackGate(yard.race.nextSceneIndex(), yard.race.followSceneIndex());
+    }
+  }
+
+  /* One frame's travel, scored as the race above scores its own: a beep
+   * at a gate and the lap called out loud. */
+  function yardStep(prev, curr, simNow, nowWall, allow) {
+    if (!yard) {
+      return;
+    }
+    /*
+     * NOT UNDER A MINI GAME. yardFrame has always taken the HUD down while
+     * a fight, a herd or a round is on (fightGame), and the race went on
+     * scoring behind it: a dogfight across Heads' yard beeped at its gates,
+     * ran its clock, called its laps out loud over the fight and filed them
+     * as the yard's best (the deep bug sweep of 2026-12-09). The game is
+     * what is being played, so the race waits at its start gate until the
+     * game is over. One branch a frame; the reset runs once, on the frame
+     * the game finds a race under way.
+     */
+    if (fightGame) {
+      if (yard.started || yard.race.next !== 0) {
+        yard.reset();
+        yardLight();
+      }
+      return;
+    }
+    const r = yard.step(prev, curr, simNow, nowWall, allow);
+    if (r.passed != null || r.left) {
+      yardLight();
+    }
+    if (r.passed != null && typeof audio.event === 'function') {
+      audio.event('gate');
+    }
+    if (r.lap && ui.settings.sound) {
+      const yr = yard.race;
+      lapVoice.say(
+        lapCall(yr.log.length, yr.lastLapMs, yr.lastLapRecord),
+        (ui.settings.volume / 10) * (ui.settings.calloutLevel / 10),
+      );
+    }
+    if (r.lap) {
+      maybePostMapLap(yard.race.lastLapMs, yard.race.log[yard.race.log.length - 1]);
+    }
+  }
+
+  /*
+   * A NEW BEST ON A PUBLISHED MAP'S GATE RACE goes to that map's board,
+   * under the same rule as a track's new best (maybeAutoPost): only with
+   * Post my new bests on and a pilot name, only faster than the last lap
+   * this browser posted there, and from an idle turn, never inside the
+   * frame. The owner's ask of 2026-12-09, an all time board on maps that
+   * carry a race. Never from the Steam game, which reaches the board only
+   * on a community feature the pilot opened. A board that refuses or is
+   * down changes nothing: the lap is still on the HUD and in the record.
+   */
+  function maybePostMapLap(ms, entry) {
+    /* The map being flown, from the view and not the page's sharedMap: the
+     * yard's own race and a career lesson are yard races too, and neither
+     * is a published map's. */
+    const shared = view && view.id === 'built' && !view.careerKey ? view.shared : null;
+    if (STEAM_EDITION || replayMode || !shared || !shared.id || !ui.settings.autoPost || !Number.isFinite(ms)) {
+      return;
+    }
+    const mapId = shared.id;
+    const postedKey = `map:${mapId}`;
+    const weight = entry && Number.isInteger(entry.weight) ? entry.weight : runWeight;
+    const tags = [
+      ...(runStyle === 'arcade' ? ['arcade'] : []),
+      ...(entry && entry.tuned ? ['tuned'] : []),
+    ];
+    idleTurn().then(() => {
+      const name = readPilotName();
+      const lapMs = Math.round(ms);
+      const posted = readPostedBest(postedKey);
+      if (!name || (posted != null && lapMs >= posted)) {
+        return;
+      }
+      postMapTime({ mapId, name, lapMs, weight, tags })
+        .then(() => writePostedBest(postedKey, lapMs))
+        .catch(() => {});
+    });
+  }
+
+  /* A clean set down: on a whoop only track with a five inch, inside the
+   * painted zone, the swap is offered, once a landing. */
+  function yardLanded() {
+    if (!yard || !view.yardWhoopOnly || runAirframe === 'whoop65' || yardAsked || replayMode || fightGame) {
+      return;
+    }
+    const p = shell.quad.position;
+    if (inAskZone(yard.track, p.x, p.z)) {
+      yardAsked = true;
+      ui.yardHud.setAsking(true);
+    }
+  }
+
+  /*
+   * The answer. No leaves the five inch where it is, and the track does not
+   * time it. Yes seats the whoop, swaps the plant as a change of aircraft
+   * between runs does (applySettings, under the title's mode for the one
+   * call), and puts the whoop on the track's start, nose to the start gate.
+   */
+  ui.yardHud.onAnswer = (yes) => {
+    ui.yardHud.setAsking(false);
+    if (!yes || !yard) {
+      return;
+    }
+    const t = yard.track;
+    ui.seatWhoopForYard();
+    const was = mode;
+    mode = 'title';
+    applySettings(ui.settings);
+    mode = was;
+    whenConfigReady(() => {
+      reset();
+      resetCraft({ x: t.start.x, z: t.start.z, yaw: t.start.yaw });
+      mode = 'flight';
+      ui.show('flight');
+      introMs = -1;
+    });
+  };
+
+  /* Once a frame: the HUD up near the track in flight, off everywhere
+   * else, and the swap card down the moment the quad is in the air. Not
+   * before the run's first takeoff, where the launch banner is in its
+   * place. */
+  function yardFrame(nowWall) {
+    const hud = ui.yardHud;
+    /* Not under a mini game (fightGame), as the goat and film HUDs. */
+    const on = Boolean(yard) && yard.near && !replayMode && !fightGame && airtimeMs > 0
+      && (mode === 'flight' || mode === 'paused') && (ui.screen === 'flight' || ui.screen === 'paused');
+    if (hud.asking && (!landed || mode !== 'flight' || ui.screen !== 'flight')) {
+      hud.setAsking(false);
+    }
+    hud.setVisible(on || hud.asking);
+    if (!yard || !(on || hud.asking)) {
+      return;
+    }
+    const yr = yard.race;
+    hud.update({
+      name: yard.track.name,
+      near: yard.near,
+      armed: yard.armed,
+      started: yard.started,
+      lapMs: yr.currentLapMs(simTimeMs),
+      next: yr.next,
+      gates: yr.gates.length,
+      lastMs: yr.lastLapMs,
+      bestMs: yr.bestMs,
+      record: yr.lastLapRecord,
+      flash: yr.flashText(nowWall),
+    });
+  }
+
+  /*
+   * keepRound: the pilot put back, not a new game. The owner, 2026-11-09:
+   * "when i get stuck and reset in a all bot match the game restarts and
+   * the infected bot is changed / reset , this should not happen if i
+   * reset cause i'm stuck". R, the radio's restart switch, Auto reset
+   * and an X or a stuck craft with nowhere near to set down are how a
+   * stuck pilot gets out, and in a mini game they started the round again,
+   * its first infected picked afresh and its points gone. They keep the
+   * round now and put the pilot back where the game seats them (Infected:
+   * their own pad; the rest: the map's spawn, as a pop does). The pause's
+   * Restart the round is the way to a new one, and stays it, as Fly and
+   * the title do.
+   */
+  function reset({ keepRound = false } = {}) {
     /* A reset is the pilot taking the offer the fault banner made, so the
      * next fault is a new one and deserves to be reported in its turn. See
      * the frame boundary. */
     frameFault = null;
     autoResetAtMs = -1;
+    autoResetDue = false;
     /* A new run, so the mark is there to be found again, and the partners'. */
     eggFound = false;
     marksFound.clear();
@@ -4568,7 +8599,39 @@ export async function boot({ loading, bootStart, mapId }) {
      * without this a player could change packs mid run and have the lap
      * compared against another pack's record. */
     runVoltage = ui.settings.packVoltage;
+    /* 3D mode on the same rule, and it has to come before resetCraft: the
+     * sim_reset in there is what the controller latches it at. The record
+     * key and the Tuned stamp follow it below, after race.reset. */
+    const was3d = run3d;
+    apply3d();
+    /* Realistic physics' pack on the same rule: whether it drains follows
+     * the run that is starting (see realMaskWanted), and the sim_reset in
+     * resetCraft is a fresh pack either way. */
+    applyRealism();
+    toldPackLow = false;
+    /* The sim_reset in resetCraft is a fresh pack, and the keyboard's hover
+     * is read on it and on the model the run flies, so after the line
+     * above. It was read before it, which is the same number only while
+     * the model cannot move between runs. */
+    packUsedAh = 0;
+    packPollAtMs = 0;
+    packUnstepped = true;
     syncKeyHover();
+    /*
+     * AND SAY SO, because nothing in flight did. Four pilots in three days
+     * flew 3D without knowing it was on and called the sim broken: hover at
+     * 70 percent, the bottom of the stick driving them into the ground
+     * (see mode3dRow in src/ui/ui.js). Once a session, and again whenever
+     * it has just been turned on. A banner, not a HUD element: no draw and
+     * no work in the flight frame.
+     */
+    if (run3d && (!was3d || !told3d)) {
+      told3d = true;
+      notice = {
+        text: '3D mode is on: mid throttle is no thrust.\nTurn it off in Settings, Pilot, 3D mode.',
+        untilMs: performance.now() + 6000,
+      };
+    }
     /* Back to the MAP's own spawn. A crash recovery moves the spawn offset
      * to a point on the course, and a new run must not begin from wherever
      * the last one happened to end. */
@@ -4582,6 +8645,18 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     simTimeMs = 0;
     airtimeMs = 0;
+    /* A fresh run is a fresh balloon round, and a fresh fight, unless the
+     * pilot is only being put back (keepRound above). */
+    if (balloonGame) {
+      balloonNewRound();
+    }
+    if (fightGame && !(keepRound && fightRoundOn())) {
+      fightNewRound();
+    } else if (fightGame) {
+      fightTeleported = true;
+      /* Infected seats them on their own pad again (infectedSeat). */
+      infectedSerial = -1;
+    }
     /* Anything that holds a stamp ON that clock has to go back with it, or a
      * fresh run compares a zeroed clock against last run's stamp and stays
      * inside a cooldown that has already expired. */
@@ -4609,7 +8684,26 @@ export async function boot({ loading, bootStart, mapId }) {
      * spawn adoptSpawn just set.
      */
     resetCraft(null);
+    /*
+     * The run's machine is settled by here (the pack, 3D), so the race
+     * files under it from this run on. The pack used to be missed: a Pack
+     * charge chosen from the pause waits for the next run, which this is,
+     * and the laps of it were filed under the old charge's key until some
+     * other setting moved. A key that did not move is left alone, and the
+     * HUD's best with it.
+     */
+    {
+      const key = raceRecordKey();
+      if (!race.freestyle && key !== race.key) {
+        race.setRecordKey(key);
+        ui.setBest(race.bestMs, view.mode);
+      }
+    }
     race.reset();
+    yardReset();
+    if (run3d !== was3d) {
+      race.setTuned(offStock());
+    }
     /* A new run starts quiet: last run's final lap is not called over it. */
     lapVoice.stop();
     /* A new run scores from nothing, and the detector's clock goes back to
@@ -4642,6 +8736,11 @@ export async function boot({ loading, bootStart, mapId }) {
     counterBailAt = -1;
     /* The chase too, and the smoke of the last run's drift car. */
     chase.reset();
+    /* And Drift Matsuri's take, which rolls again from the next take off. */
+    if (view.filmGame) {
+      view.filmGame.film.reset();
+      ui.filmHud.reset();
+    }
     chasePaidUpTo = 0;
     ui.resetChase();
     carTouched = false;
@@ -4655,8 +8754,12 @@ export async function boot({ loading, bootStart, mapId }) {
     ghostGap = null;
     ghostChased = null;
     ghostRig.setPresence(0);
-    runLaps = ui.settings.laps;
+    runLaps = lapsForRun();
     view.setNextGate(race.nextSceneIndex(), race.followSceneIndex());
+    /* Steam edition: career. A new run of the lesson under way, if any. */
+    if (career) {
+      career.reset();
+    }
   }
 
   /*
@@ -4697,6 +8800,15 @@ export async function boot({ loading, bootStart, mapId }) {
       notice = { text: st.reason, untilMs: performance.now() + 4800 };
     }
   }
+  /* Next gate cue, set on the view when the setting or the world changes,
+   * so a world built with the cue on does not light its gate on the title,
+   * the launch card and the results when the pilot has it off. The flight
+   * frame still sets it too (updateTargetLock), and both are one compare. */
+  function applyGuidance(s) {
+    if (view && view.setGuidance) {
+      view.setGuidance(s.nextGateCue !== false);
+    }
+  }
   function applyRaceLine(s) {
     const trail = view && view.raceLine;
     if (!trail) {
@@ -4711,11 +8823,53 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     view.setRaceLine(Boolean(s.raceLine));
   }
+  /* The flight line: a five inch race track's ribbon through the next two
+   * gates (src/render/flightline.js). On by default, the owner's ask of
+   * 2026-12-06; a no op on a world without one. */
+  function applyFlightLine(s) {
+    if (view && view.setFlightLine) {
+      view.setFlightLine(s.flightLine !== false);
+    }
+  }
+
+  /*
+   * A SHELF OF THE MAP PICKER SWAPS THE WORLD AND THE PILOT STAYS PUT.
+   * Choosing Whoop tracks in the Tracks room seats the whoop and its room,
+   * which is a new world, and a new world used to mean the title. The
+   * picker's rooms are pages drawn over the world, so the swap carries on
+   * behind them and the pilot keeps choosing. Choosing what to fly from
+   * one still lands on the title, because seatMap goes there first.
+   */
+  function pickerRoomOpen() {
+    return ui.screen === 'courses' || ui.screen === 'freestyle';
+  }
+
+  /*
+   * How many laps a run launched now lasts. A dogfight on a race track is
+   * practice: no end to the run, so the fight is never cut off by a results
+   * screen. A RaceGOW room reads its own setting, racegowLaps, which is non
+   * stop unless the pilot picked a count for the rooms (the owner,
+   * 2026-11-06: "When i run a RaceGOW track the default should be a non
+   * stop session"). Every other track reads laps, so picking 3 on a room
+   * does not change what a field run lasts, and the other way round.
+   */
+  function lapsForRun() {
+    if (ui.dogfight) {
+      return PRACTICE_LAPS;
+    }
+    return view && view.racegow ? ui.settings.racegowLaps : ui.settings.laps;
+  }
 
   function adoptLoadedView(keepPlace, stayMode, stayScreen) {
+    /* Which lap setting the launch card shows: see lapsForRun. */
+    ui.racegowSeat = Boolean(view.racegow);
     /* A new view is a new set of solids, whether or not the place is kept. */
     uploadPlantWorld();
     applyRaceLine(ui.settings);
+    applyFlightLine(ui.settings);
+    applyGuidance(ui.settings);
+    /* A world rebuilt round the pilot lights the gate its race was on. */
+    yardLight();
     /* And a new GPU cost: the old world's average says nothing about this
      * one's. See reset in gpugate.js. */
     gpuGate.reset(true);
@@ -4729,16 +8883,20 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!keepPlace) {
       race = new Race(view.gates, view.trackClass ?? 'full');
+      race.callThree = Boolean(view.racegow);
+      yard = view.yardTrack ? new YardRace(view.yardTrack) : null;
       race.setWeight(runWeight);
-      race.setTuned(offBoardTune(runAirGrip, runMotorKv));
-      race.setRecordKey(recordKey());
+      race.setTuned(offStock());
+      race.setRecordKey(raceRecordKey());
       ui.setBest(race.bestMs, view.mode);
       adoptSpawn();
       ui.setShare(view.share || null);
       reset();
       ghostCourseChanged();
       mode = 'title';
-      ui.show('title');
+      if (!pickerRoomOpen()) {
+        ui.show('title');
+      }
       ui.applyLocationHash();
       showCourseNotes();
     } else {
@@ -4756,6 +8914,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The world just changed, so what is worth flying around changed with
      * it. Once per map, never per run: it scans every collider. */
     rebuildObstacles();
+    attachPropView();
     mapReady = true;
     /* The swap set the canvas ratio before it knew whether the new world's
      * pipeline scales its own targets: settled now. See canvasScaleOf. */
@@ -4772,6 +8931,11 @@ export async function boot({ loading, bootStart, mapId }) {
    * matched and did nothing, and so was choosing Your map after either.
    */
   function wantedCourseKey(mapId) {
+    /* Steam edition: career. A lesson's world is keyed by its own document,
+     * stamped on the view by syncWorld when it loads (careerKey). */
+    if (careerWorld && careerWorld.map === mapId) {
+      return careerWorld.key;
+    }
     if (mapId === 'built') {
       return sharedMap ? `mapshare:${sharedMap.id}` : '';
     }
@@ -4779,6 +8943,10 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function loadedCourseKey(map) {
+    /* Steam edition: career. */
+    if (map && map.careerKey) {
+      return map.careerKey;
+    }
     if (map && map.id === 'built') {
       return map.shared ? `mapshare:${map.shared.id}` : '';
     }
@@ -4795,6 +8963,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && wantId === view.id
       && wantQ === view.graphics
       && Boolean(ui.settings.shadowsOff) === Boolean(view.shadowsOff)
+      /* Only a race track reads Race time, so only one is rebuilt for it. */
+      && (wantId !== 'custom' || view.raceTime === 'n/a' || raceTimeOf(ui.settings) === view.raceTime)
       && wantedCourseKey(wantId) === loadedCourseKey(view);
   }
 
@@ -4836,7 +9006,9 @@ export async function boot({ loading, bootStart, mapId }) {
     autoForget();
     if (!keepPlace) {
       mode = 'title';
-      ui.show('title');
+      if (!pickerRoomOpen()) {
+        ui.show('title');
+      }
     }
     const entry = mapById(wantId);
     loading.run(planStages(['module', 'world', 'frame'], entry.buildMs));
@@ -4866,10 +9038,16 @@ export async function boot({ loading, bootStart, mapId }) {
     try {
       view = await loadMap(shell, wantId, loading, {
         quality: qualityOf(ui.settings),
+        raceTime: raceTimeOf(ui.settings),
         renderScale: renderScaleOf(ui.settings),
         hideSponsors: replayClean,
+        /* The same map rebuilt (a change of graphics): a map with a game
+         * of its own keeps it (the goat map's herd, src/maps/goats/). */
+        keepGame: keepPlace,
         ...worldDocument(wantId),
       });
+      /* Steam edition: career. Which lesson world this is, if one. */
+      view.careerKey = careerWorld && careerWorld.map === wantId ? careerWorld.key : '';
       loading.start('frame');
       adoptLoadedView(keepPlace, stayMode, stayScreen);
     } catch (e) {
@@ -4894,12 +9072,22 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.setSharedMap(sharedMap);
       try {
         applyPixelRatio(shell, previousGraphics, renderScaleOf(ui.settings));
+        /* Steam edition: career. A lesson world that would not build gives
+         * the career its answer through careerKey, and the world being left
+         * is rebuilt from its own document, never from the lesson's. */
+        const failedCareer = careerWorld;
+        careerWorld = null;
         view = await loadMap(shell, previous, loading, {
           quality: qualityOf(ui.settings),
+          raceTime: raceTimeOf(ui.settings),
           renderScale: renderScaleOf(ui.settings),
           hideSponsors: replayClean,
           ...worldDocument(previous),
         });
+        view.careerKey = '';
+        if (failedCareer) {
+          careerFailed = failedCareer.key;
+        }
         loading.start('frame');
         adoptLoadedView(keepPlace, stayMode, stayScreen);
         /* A freestyle world failed under a pilot still in freestyle, and
@@ -4969,10 +9157,12 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The thumb sticks are a proportional stick, so they are a RADIO here,
      * not a keyboard: they fly whichever mode the setting says. Keys keep
      * forcing angle because a key is a bang-bang input and acro on one is
-     * a crash generator. */
-    if (input.isTouchPrimary()) {
-      return 'flightMode';
-    }
+     * a crash generator. That test is made last, below, because it is the
+     * only one that lists the pads (navigator.getGamepads, and a copy of a
+     * Firefox pad's axes), and this runs every frame through
+     * wantAngleMode: the harness and freestyle tests above it answer
+     * flightMode whatever the pads say, so asking them first costs nothing
+     * and skips the list (round 2 review R2D-5). */
     /*
      * THE HARNESS OVERRIDE IS A GIMBAL, NOT A KEY.
      *
@@ -4980,7 +9170,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * ladder, so it can hold a rate the way a radio does and the reason
      * keys force angle does not apply to it. It was landing on the
      * keyboard branch anyway, and ANGLE MODE CANNOT LOOP: the craft is
-     * held to about thirty degrees of bank, so every probe that tried to
+     * held inside a 60 degree limit, so every probe that tried to
      * fly a Powerloop swept eighty three degrees of pitch in three seconds
      * of full back stick and flew away in a climb. That is why no check in
      * this repository had ever flown one of these tricks: every "verified"
@@ -4994,7 +9184,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /*
      * FREESTYLE IS THE TRICK MODE, AND NO TRICK IS POSSIBLE IN ANGLE.
      *
-     * Angle holds the craft to about thirty degrees of bank, so a pilot in
+     * Angle holds the craft inside a 60 degree limit, so a pilot in
      * it cannot fly a Powerloop, a Split-S, a Matty Flip, an Orbit, a roll
      * or a flip: the entire catalogue is out of reach. Forcing it on the
      * keyboard therefore does not make freestyle safer for a key pilot, it
@@ -5019,17 +9209,27 @@ export async function boot({ loading, bootStart, mapId }) {
     if (view && view.mode === 'freestyle') {
       return 'flightMode';
     }
-    return input.isKeyboardPrimary() ? 'keyRaceMode' : 'flightMode';
+    /* One list of the pads for both questions: no pad and the thumbs
+     * active is the touch case, no pad otherwise is the keyboard. */
+    return input.primaryKind() === 'keys' ? 'keyRaceMode' : 'flightMode';
   }
 
-  function wantAngleMode() {
+  /* key: flightModeSetting(), when the caller already has it. */
+  function wantAngleMode(key = null) {
     if (crashflipOn || turtleRecover) {
       return false;
     }
     if (lcAcroUntil === Infinity || (lcAcroUntil > 0 && performance.now() < lcAcroUntil)) {
       return false;
     }
-    return ui.settings[flightModeSetting()] === 'angle';
+    /* Steam edition: career. A lesson holds its own mode, Angle for the
+     * first chapters and Acro after, whatever the pilot's setting says.
+     * Turtle, crash flip and a launch above still win, as they do over the
+     * setting. */
+    if (careerFlightMode) {
+      return careerFlightMode === 'angle';
+    }
+    return ui.settings[key || flightModeSetting()] === 'angle';
   }
 
   /*
@@ -5048,6 +9248,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * always the live one, is what says so.
    */
   function flipFlightMode() {
+    /* Steam edition: career. M does not undo what a lesson is teaching. */
+    if (careerFlightMode) {
+      notice = {
+        text: careerFlightMode === 'angle'
+          ? 'This lesson is flown in Angle.\nAcro comes in chapter three.'
+          : 'This lesson is flown in Acro.',
+        untilMs: performance.now() + 2400,
+      };
+      return;
+    }
     const key = flightModeSetting();
     const next = ui.settings[key] === 'angle' ? 'acro' : 'angle';
     ui.settings[key] = next;
@@ -5096,7 +9306,9 @@ export async function boot({ loading, bootStart, mapId }) {
    * level physics pose and walking the stick walked it off the rails. */
   function enableLaunchStand() {
     const st = readState();
-    const h = startPitch * 0.5;
+    /* The pitch the parked pose was drawn at: the ramp's on the stand, 0 on
+     * the grass a craft has landed on (parkedPitch, bug-98fb5e79). */
+    const h = parkedPitch() * 0.5;
     const code = sim.e.sim_set_launch_stand(
       1, st[1], st[2], st[3],
       Math.cos(h), 0, Math.sin(h), 0,
@@ -5109,7 +9321,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function beginLaunchStaging() {
     /* A replay's craft stays parked: see the takeoff in frameBody. */
-    if (!(mode === 'flight' && landed) || replayMode) {
+    if (!(mode === 'flight' && landed) || replayMode || infectedHeld()) {
       return;
     }
     if (stateCurr && plantUpZ(stateCurr) < 0) {
@@ -5183,15 +9395,30 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function syncAngleMode() {
-    const want = wantAngleMode();
+    const key = careerFlightMode ? null : flightModeSetting();
+    const want = wantAngleMode(key);
     if (want !== angleModeOn) {
       angleModeOn = want;
       sim.setAngleMode(want);
     }
-    if (ui.setCraftCaption && !(showcase && showcase.failed)) {
-      ui.setCraftCaption(want
-        ? 'Angle. Sticks are tilt. Hands off levels.'
-        : 'Acro. Sticks are rates. Hands off holds.');
+    /*
+     * Which of the Quad room's two mode rows decides, said in the caption:
+     * on the keyboard a race flies Keyboard races, not Flight mode, so the
+     * room showed Acro lit over a quad captioned Angle and a beginner could
+     * not tell which one they would fly (fun.md FUN-21). The words are
+     * compared before they are written (Ui.text).
+     *
+     * NOT IN FLIGHT. The caption is only seen in the Quad room, and this
+     * runs every frame: round 1 had it list the pads again and build a
+     * string on every flight frame (round 2 review R2D-5). In flight it is
+     * skipped; the first menu frame after it writes the right words, and
+     * the key it reads is the one already worked out above.
+     */
+    if (ui.screen !== 'flight' && ui.setCraftCaption && !(showcase && showcase.failed)) {
+      const keys = key === 'keyRaceMode';
+      ui.setCraftCaption(keys
+        ? (want ? CAPTION_KEYS_ANGLE : CAPTION_KEYS_ACRO)
+        : (want ? CAPTION_ANGLE : CAPTION_ACRO));
     }
   }
 
@@ -5363,7 +9590,74 @@ export async function boot({ loading, bootStart, mapId }) {
    * and swapping them mid lap would move the hull under a craft that is
    * already resolving a contact.
    */
+  /*
+   * HOW BIG THIS MAP IS TO THIS AIRCRAFT, the quad picker's (the owner,
+   * 2026-10-28). The map's own multiple of life size is `mapScale` in
+   * src/maps/registry.js, or a track's class for a track; worldScaleFor in
+   * configs/airframes.js turns it and the aircraft into the number
+   * src/render/frame.js converts with, and every pairing that flew before
+   * the picker comes out at exactly 1. Bardwell's yard track is a whoop room
+   * inside a life size map (`whoopYard`), and a whoop there flies the room,
+   * so it keeps 1 as it always has.
+   *
+   * forcedWorldScale is the harness's (window.__forceWorldScale), for
+   * scripts/feel-measure.js to fly one aircraft on one map at two scales and
+   * show the flight is the same in the aircraft's own metres.
+   */
+  function mapScaleOf(v) {
+    const entry = v ? mapById(v.id) : null;
+    if (entry && Number.isFinite(entry.mapScale)) {
+      return entry.mapScale;
+    }
+    return v && v.trackClass === 'micro' ? MICRO_SCALE : 1;
+  }
+  function wantWorldScale() {
+    if (forcedWorldScale !== null) {
+      return forcedWorldScale;
+    }
+    const entry = view ? mapById(view.id) : null;
+    if (entry && entry.whoopYard && airframeById(runAirframe).trackClass === 'micro') {
+      return 1;
+    }
+    return worldScaleFor(runAirframe, mapScaleOf(view));
+  }
+  /* Seat the scale; true when it moved. Everything the shell derived from
+   * the old one follows: the hull, the rest height and the drawn craft. The
+   * caller owns the world's solids, which have to be uploaded again. */
+  function seatWorldScale() {
+    const want = wantWorldScale();
+    if (want === WORLD_SCALE) {
+      return false;
+    }
+    setWorldScale(want);
+    setCraftAirframe(airframeById(runAirframe).dims);
+    seatRestHeight(airframeById(runAirframe).dims);
+    if (typeof shell.swapCraft === 'function') {
+      shell.swapCraft(runAirframe);
+    }
+    /* The ghost is built once, at boot, at the boot's scale (worldScale in
+     * src/render/herocraft.js); the craft swapped above is built again. */
+    ghostRig.group.scale.setScalar(1 / WORLD_SCALE);
+    return true;
+  }
+
+  /* How many world metres are a real metre where the craft is, for what the
+   * HUD prints: the map's own multiple, and Bardwell's yard track, a whoop
+   * room inside a life size map, when the whoop flies it. */
+  function hudLifeScale() {
+    if (view.yardWhoopOnly && runAirframe === 'whoop65') {
+      return MICRO_SCALE;
+    }
+    return mapScaleOf(view);
+  }
+
   function syncCraftScale() {
+    /* A new aircraft may want a new world scale, and the solids the plant
+     * holds were converted through the old one. */
+    if (seatWorldScale() && view) {
+      uploadPlantWorld();
+      seatWorldFrame();
+    }
     setCraftAirframe(airframeById(runAirframe).dims);
     /* Where this aircraft's centre sits when it is parked, which is where
      * the shell puts the ground plane, the spawn and the landed test. See
@@ -5402,7 +9696,7 @@ export async function boot({ loading, bootStart, mapId }) {
    */
   function syncKeyHover() {
     input.setKeyHover(hoverStickPercent(
-      normaliseRates(ui.settings.rates).throttleCap, runAirframe, runWeight, runVoltage, runMotorKv,
+      normaliseRates(ui.settings.rates).throttleCap, runAirframe, runWeight, hoverVolts(), runMotorKv, runReal !== 0,
     ) / 100);
   }
 
@@ -5414,9 +9708,30 @@ export async function boot({ loading, bootStart, mapId }) {
    * once: a session opened as ?loop=timer or ?loop=display flies that loop
    * whatever the row says, so an A against B stays one address away.
    */
+  /* Capture mode (src/capture.js): set only by ?capture=1, which boot.js
+   * answers by installing the virtual clock and window.__capture before this
+   * file runs. Every guarded line below tests this and nothing else. */
+  const capturing = Boolean(window.__capture);
   const loopParam = new URLSearchParams(window.location.search).get('loop');
   const loopForce = loopParam === 'timer' ? true : (loopParam === 'display' || loopParam === 'raf' ? false : null);
   let timerLoop = false;
+  /*
+   * WHETHER THE TIMER HAS HANDED THE FRAMES BACK (src/render/timeryield.js,
+   * bug-5dfce5a7): it judges itself while it paces live flight, and on a
+   * display it cannot outdraw it gives the frames to the display loop for
+   * the page's life. `timerJudging` is whether the last frame was one it
+   * judges (the timer pacing, flying, the world drawn, no replay or film),
+   * read by the kept rAF and the next tick, which run between frames.
+   * `timerFellBack` is whether the last timerDelay took its fallback, and
+   * `timerDraws` counts the world's draws for window.__timerYield.
+   */
+  const timerYield = createTimerYield();
+  /* The display's refreshes as the kept rAF sees them, which the timer's
+   * draws are counted from (src/render/timerpace.js). */
+  const rafPeriod = createRafPeriod();
+  let timerJudging = false;
+  let timerFellBack = false;
+  let timerDraws = 0;
   /* The pending timeout, 0 when none, and whether boot started the loop at
    * all, so a visibility flicker before boot cannot start it early. */
   let timerId = 0;
@@ -5428,7 +9743,11 @@ export async function boot({ loading, bootStart, mapId }) {
   let filmNow = false;
 
   function applyLoopMode() {
-    timerLoop = loopForce !== null ? loopForce : pacingTimerOn(ui.settings);
+    /* Capture steps the display loop, one rAF callback a step: never the timer. */
+    /* The hand back applies to Auto only: Timer, always and ?loop=timer
+     * are a pilot's explicit choice and keep the timer. */
+    const handedBack = Boolean(timerYield.yielded()) && ui.settings.pacing !== 'timer';
+    timerLoop = capturing ? false : (loopForce !== null ? loopForce : pacingTimerOn(ui.settings) && !handedBack);
   }
 
   /* Whether the timer paces THIS tick: only live flying. The timer exists
@@ -5469,14 +9788,30 @@ export async function boot({ loading, bootStart, mapId }) {
     /* What the throttle keys do when let go. The collective stays where it
      * is across a change, so this is safe mid flight. */
     input.setKeyThrottle(s.keyThrottle);
+    /* A gamepad's stick deadzone and what its throttle is: read on the
+     * next poll, so safe mid flight too. See PAD_DEADZONES in input.js. */
+    input.setPadDeadzone(s.padDeadzone);
+    input.setPadThrottle(s.padThrottle);
+    /* The thumb stick size: one CSS variable, written only when it moves,
+     * so nothing here runs per frame. The plates' travel is measured off
+     * the drawn plate at touchdown and follows on its own. */
+    if (touch) {
+      const size = TOUCH_SIZES.find((t) => t.id === normaliseTouchSize(s.touchSize));
+      if (size.id !== appliedTouchSize) {
+        appliedTouchSize = size.id;
+        uiRoot.style.setProperty('--touch-scale', String(size.scale));
+      }
+    }
     camTilt = clampCameraAngle(s.cameraAngle);
     s.cameraAngle = camTilt;
     qTilt.setFromAxisAngle(AXIS_X, cameraTiltRad(camTilt));
     /* Vertical field of view. The default 100 keeps every measured budget
      * comparable; the setting exists because how roomy a course feels is a
      * pilot preference on real quads too, set by lens choice. */
-    if (shell.camera.fov !== s.cameraFov) {
-      shell.camera.fov = s.cameraFov;
+    /* Held to the 16:9 width on a wider screen: fpvFov in src/render/lens.js. */
+    const lensFov = fpvFov(s.cameraFov, shell.camera.aspect);
+    if (shell.camera.fov !== lensFov) {
+      shell.camera.fov = lensFov;
       shell.camera.updateProjectionMatrix();
     }
     /* Render scale changes are free, no world rebuild. See
@@ -5550,7 +9885,7 @@ export async function boot({ loading, bootStart, mapId }) {
         /* Any freestyle world, not only the town: a pilot seated on Your
          * map has no race track to be missing, and adopting one here would
          * move them off the map they chose. */
-        if (mapById(s.map).mode !== 'freestyle' && !hasFlyableTrack()) {
+        if (mapById(s.map).mode !== 'freestyle' && (!hasFlyableTrack() || shareSeatIsStandIn())) {
           adoptMostFlownTrack(wantCls).then((got) => {
             if (!got) {
               return;
@@ -5592,6 +9927,20 @@ export async function boot({ loading, bootStart, mapId }) {
        * take: the whoop's is 120, because 125 of its base is over 2.5. */
       const wantWeight = clampWeight(s.weight, runAirframe);
       /*
+       * REALISTIC PHYSICS FIRST, because the gravity below reads it: one
+       * real g with the switch on. It lands at once, on prop wash's rule,
+       * and a lap it lands in is voided; the Tuned stamp and the record key
+       * follow at the end of this block and below it like every other
+       * machine change.
+       */
+      const realMoved = applyRealism();
+      if (realMoved && race.currentLapMs(simTimeMs) != null) {
+        race.noteChange();
+      }
+      if (realMoved) {
+        yardMachineMoved();
+      }
+      /*
        * The scale follows the airframe as well as the slider, because the
        * base lives on the airframe entry; and the test is on the SCALE, not
        * the weight, so the boot time disagreement between the module's 1.0
@@ -5599,7 +9948,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * the base would be too. The airframe itself only changes between
        * runs, above, so this cannot swap the plant under a lap.
        */
-      const wantScale = gravityScaleFor(wantWeight, runAirframe);
+      const wantScale = gravityScaleFor(wantWeight, runAirframe, runReal !== 0);
       if (wantScale !== runGravityScale) {
         if (typeof sim.e.sim_set_gravity === 'function'
           && sim.e.sim_set_gravity(wantScale) === SIM_OK) {
@@ -5617,8 +9966,9 @@ export async function boot({ loading, bootStart, mapId }) {
           runWeight = wantWeight;
           runGravityScale = wantScale;
           if (midLap) {
-            race.voidLap('Weight changed\nLap voided', performance.now());
+            race.noteChange();
           }
+          yardMachineMoved();
         } else {
           ui.settings.weight = runWeight;
           ui.paintAir();
@@ -5634,6 +9984,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * the next one is counted under the new. At boot this is the first
        * time the race hears it, before anything can be flown. */
       race.setWeight(runWeight);
+      if (yard) {
+        yard.setWeight(runWeight);
+      }
     }
     /*
      * FLIGHT FEEL TUNING: AIR GRIP AND MOTOR POWER, on the Weight's rule and
@@ -5644,11 +9997,13 @@ export async function boot({ loading, bootStart, mapId }) {
      * interrupted.
      *
      * THE STOCK RULE, which is the whole safety of the feature: what is wanted
-     * is effectiveTune(s), and with the mode off that is 100 and 100 whatever
-     * is stored, so a pilot who never turns it on, or turns it on and touches
-     * nothing, asks for exactly the 1.0 and 1.0 the module already holds. The
-     * test is on the SCALE, so equal means no call at all: stock flight does
-     * not so much as invoke the exports.
+     * is effectiveTune(s), and with the mode off that is the aircraft's
+     * default whatever is stored, so a pilot who never turns it on, or turns
+     * it on and touches nothing, flies the quad that ships. Since 2026-10-21
+     * that default is not 1.0 on every scale (TUNE_DEFAULTS in
+     * src/share/tune.js: the five inch's Air grip is 110, the whoop's Motor
+     * power 90), so it is one call when the aircraft is seated and none after.
+     * The test is on the SCALE, so equal means no call at all.
      *
      * Guarded because an older dist/sim.wasm predates the export. On such a
      * build the slider moves and the plant does not, so the guard also puts
@@ -5678,10 +10033,30 @@ export async function boot({ loading, bootStart, mapId }) {
           s.motorKv = runMotorKv;
         }
       }
+      /*
+       * PROP WASH, on the sliders' rule rather than the flight style's: it
+       * lands at once, mid run included, because a pilot who has just felt
+       * the shake and switched it off wants to feel the difference now. The
+       * lap it landed in is voided below like a slider's, so no lap is
+       * counted half on one machine. Guarded because an older dist/sim.wasm
+       * predates the export; on such a build the row goes back to On, which
+       * is what that module flies.
+       */
+      const wantWash = s.propwash !== false;
+      if (wantWash !== runWash) {
+        if (typeof sim.e.sim_set_propwash === 'function') {
+          sim.e.sim_set_propwash(wantWash ? 1 : 0);
+          runWash = wantWash;
+          moved = true;
+        } else {
+          s.propwash = runWash;
+        }
+      }
       if (moved) {
         if (race.currentLapMs(simTimeMs) != null) {
-          race.voidLap('Feel changed\nLap voided', performance.now());
+          race.noteChange();
         }
+        yardMachineMoved();
         /* Motor power moves where hover sits on the stick, and the keyboard's
          * throttle springs back to it: see syncKeyHover. */
         syncKeyHover();
@@ -5689,13 +10064,16 @@ export async function boot({ loading, bootStart, mapId }) {
       /* Stamped on every lap counted from here on, after the void above, so
        * the lap the change landed in is thrown away and the next is counted
        * under the new machine. */
-      race.setTuned(offBoardTune(runAirGrip, runMotorKv));
+      race.setTuned(offStock());
+      if (yard) {
+        yard.setTuned(offStock());
+      }
       /* What the airtime is filed under from here on: the combination the
        * module is flying, and only while the mode is on and something is off
        * stock. Weight counts, because it is one of the three the question is
        * about, but only inside the mode: a pilot who never turned tuning on
        * is never asked. */
-      if (s.feelTuning && !(runWeight === WEIGHT_STOCK && runAirGrip === AIR_GRIP_STOCK && runMotorKv === MOTOR_KV_STOCK)) {
+      if (s.feelTuning && (runWeight !== WEIGHT_STOCK || offBoardTune(runAirGrip, runMotorKv, runAirframe))) {
         tuneLogKey = tuneKey(runAirframe, runWeight, runAirGrip, runMotorKv);
         tuneLogMeta = {
           airframe: runAirframe,
@@ -5710,7 +10088,30 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       ui.paintAir();
     }
-    race.setRecordKey(recordKey());
+    /*
+     * 3D MODE, MID RUN, on the tune's rule rather than the flight style's.
+     * The owner, 2026-10-21: "turning 3d mode off while in a session does not
+     * turn 3d mode off". It waited for the next run or a Restart, so a pilot
+     * who paused, switched it and resumed was still flying the machine they
+     * had switched away from. The controller takes 3D at a reset and only
+     * there, so a change during a run IS that reset: the quad goes back on
+     * the start line, as a tune or a PID change puts it, and the row says
+     * so. On the title nothing is flying and fly's own reset applies it.
+     * Through whenConfigReady for the reason fly and restart are: a tune
+     * swap in flight would sim_init under it.
+     */
+    if ((mode === 'flight' || mode === 'paused') && (s.mode3d === true) !== run3d) {
+      whenConfigReady(() => {
+        if ((mode === 'flight' || mode === 'paused') && (ui.settings.mode3d === true) !== run3d) {
+          reset();
+        }
+      });
+    }
+    race.setRecordKey(raceRecordKey());
+    /* And the yard's, on the same machine: see yardMachineMoved. */
+    if (yard) {
+      yard.setRecordKey(recordKey());
+    }
     ui.setBest(race.bestMs, view.mode);
     if (!worldMatchesSettings()) {
       syncWorld();
@@ -5724,6 +10125,14 @@ export async function boot({ loading, bootStart, mapId }) {
      * dump under the one id, so the id stays 'custom' while the dump that
      * should fly changes. See dumpFor.
      */
+    /* Or a tune from the board rewriting Your edits' dump under the same id
+     * and aircraft: forget whose dump is loaded, so it is loaded again. */
+    if (ui.tuneDumpChanged) {
+      ui.tuneDumpChanged = false;
+      if (s.tune === 'custom') {
+        dumpFor = null;
+      }
+    }
     if (s.tune !== menuTune || (s.tune === 'custom' && dumpFor !== s.airframe)) {
       menuTune = s.tune;
       configLoadWait = swapTune(s.tune).catch((e) => {
@@ -5771,7 +10180,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (sim.init(nextText) === SIM_OK) {
         ratesText = nextRates;
         configText = nextText;
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reseatAfterConfigSwap(before);
       } else if (sim.init(configText) === SIM_OK) {
@@ -5804,7 +10213,7 @@ export async function boot({ loading, bootStart, mapId }) {
         configText = nextText;
         adoptSimClock();
         sim.setCellVoltage(runVoltage);
-        race.setRecordKey(recordKey());
+        race.setRecordKey(raceRecordKey());
         ui.setBest(race.bestMs, view.mode);
         reset();
       } else if (sim.init(configText) === SIM_OK) {
@@ -5829,6 +10238,8 @@ export async function boot({ loading, bootStart, mapId }) {
     audio.setEnabled(s.sound);
     applyMix(s);
     applyRaceLine(s);
+    applyFlightLine(s);
+    applyGuidance(s);
     /* Last, after the weight, the aircraft, the pack and the rates above
      * have all settled on what the run is flying. */
     syncKeyHover();
@@ -5918,25 +10329,70 @@ export async function boot({ loading, bootStart, mapId }) {
     configName = entry.id === 'custom' ? 'your edits' : `${entry.id}.diff`;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     publishPids();
     notice = { text: `Flying ${entry.name}`, untilMs: performance.now() + 2400 };
     reset();
   }
 
-  async function submitBoardTime() {
-    if (replayMode) return;
-    /* The board is flown on the full model only. An arcade lap is real
-     * practice but a different aircraft, and a leaderboard where the two
-     * mix is not a leaderboard. */
-    if (runStyle === 'arcade') {
-      notice = {
-        text: 'Arcade laps stay off the public board.\nSwitch Flight model to Expert and fly it again.',
-        untilMs: performance.now() + 3600,
-      };
+  /* The run's board row with the kinds of lap it was, for the Upload row and
+   * the pending record. Practice never reaches the results screen. */
+  function boardRowTagged(withPractice = false) {
+    const row = race.boardRow();
+    if (!row) {
+      return null;
+    }
+    return {
+      ...row,
+      tags: [
+        ...(runStyle === 'arcade' ? ['arcade'] : []),
+        /* Not on a RaceGOW room: non stop is how RaceGOW is flown, best
+         * three in a row from a session, so it is the race and not practice. */
+        ...(withPractice && runLaps === PRACTICE_LAPS && !view.racegow ? ['practice'] : []),
+        ...(row.tuned ? ['tuned'] : []),
+      ],
+    };
+  }
+
+  /*
+   * POST MY NEW BESTS ON THEIR OWN (Settings autoPost, off by default and
+   * only offered on the results screen once the pilot has a name). After
+   * the results are up, in an idle turn: a lap faster than the last one
+   * this browser posted to this track goes up exactly as the Post row would
+   * send it. Never a publish, never a name dialog: a track that is not on
+   * the board, or a pilot with no name, is left to the rows on the screen.
+   * The Steam game has no such row (src/ui/ui.js), so it never gets here.
+   */
+  function maybeAutoPost() {
+    if (replayMode || !ui.settings.autoPost || !readPilotName()) {
       return;
     }
+    idleTurn().then(() => {
+      if (mode !== 'results') {
+        return;
+      }
+      const listing = inspectCourse();
+      const row = race.boardRow();
+      if (!listing || !listing.shareId || !listing.canPostTime || !row || !Number.isFinite(row.lapMs)) {
+        return;
+      }
+      const posted = readPostedBest(listing.shareId);
+      if (posted != null && row.lapMs >= posted) {
+        return;
+      }
+      submitBoardTime();
+    });
+  }
+
+  async function submitBoardTime() {
+    if (replayMode) return;
+    /* EVERY LAP POSTS, TAGGED. An arcade lap, a practice lap and a lap on
+     * tuned Air grip or Motor power used to be refused here, because a
+     * leaderboard where they mix with plain laps is not a leaderboard. The
+     * owner's ask of 2026-10-16 was "open up all laps, but give them tags":
+     * the board keeps them all, ranks on the clock as ever, and prints the
+     * kind beside the pilot (TIME_TAGS in the board's src/validate.js). */
     /*
      * THE WEIGHT IS NOT REFUSED, IT IS SENT. A lap flown off 100 is a lap on
      * a quad that hovers, climbs and drops differently, and it used to be
@@ -5947,7 +10403,23 @@ export async function boot({ loading, bootStart, mapId }) {
      * pilot. The weight is the LAP's, stamped when it was counted, not the
      * slider's as it stands now: see boardRow in src/game/race.js.
      */
-    const listing = inspectCourse();
+    let listing = inspectCourse();
+    /*
+     * A TRACK NOT ON THE BOARD YET (A BUILDER TRACK, A COPY) OR ONE WHOSE
+     * LAYOUT HAS MOVED ON FROM THE BOARD'S COPY IS PUBLISHED OR UPDATED HERE,
+     * with the same dialog the Publish row opens, and the lap goes up right
+     * after. Only with a lap in hand: a practice run or a run of tuned laps
+     * has nothing to send, and publishing a track for nothing is not what
+     * the pilot pressed. A pilot who dismisses the dialog changes nothing.
+     */
+    const lapInHand = race.boardRow() != null;
+    if (listing && !listing.canPostTime && lapInHand
+      && (listing.canPublishNew || (listing.canUpdateListing && listing.layoutDrift))) {
+      if (!(await submitCoursePublish())) {
+        return;
+      }
+      listing = inspectCourse();
+    }
     const trackId = listing && listing.shareId;
     if (!trackId || !listing.canPostTime) {
       notice = { text: listing && listing.layoutDrift
@@ -5959,13 +10431,11 @@ export async function boot({ loading, bootStart, mapId }) {
      * the log beside it, which is the same answer until one of them
      * changes its mind about a voided lap.
      *
-     * NOTHING FROM A PRACTICE RUN. Practice is laps for the pilot and none
-     * for the board, so a practice run offers no lap here, whatever it
-     * flew. A lap still pending from an earlier counted run on this track
-     * can still go up: it was not flown in practice, and it is the lap the
-     * Upload row names. */
+     * A practice run offers its best lap like any other, tagged practice
+     * below. A lap still pending from an earlier run on this track can go
+     * up too, with the tags it was flown under. */
     const practice = runLaps === PRACTICE_LAPS;
-    const fromRun = practice ? null : race.boardRow();
+    const fromRun = race.boardRow();
     const pending = readPendingTime();
     const held = pending && pending.trackId === trackId ? pending : null;
     const fastest = fromRun != null ? fromRun.lapMs : (held ? held.lapMs : null);
@@ -5989,20 +10459,17 @@ export async function boot({ loading, bootStart, mapId }) {
     const weight = fromRun != null
       ? clampWeight(fromRun.weight ?? runWeight, null)
       : clampWeight(held && held.weight != null ? held.weight : WEIGHT_STOCK, null);
+    /* What kind of lap it is: from this run when it has one, else what the
+     * pending lap was flown under. */
+    const tags = fromRun != null
+      ? [
+        ...(runStyle === 'arcade' ? ['arcade'] : []),
+        ...(practice ? ['practice'] : []),
+        ...(fromRun.tuned ? ['tuned'] : []),
+      ]
+      : (held && Array.isArray(held.tags) ? held.tags : []);
     if (fastest == null) {
-      notice = practice
-        ? {
-          text: 'Practice laps stay off the public board.\nSet Laps to 1, 3 or 5 and fly it again.',
-          untilMs: performance.now() + 3600,
-        }
-        : (race.hasTunedLaps()
-          /* The laps are there and were left out on purpose: say so rather
-           * than telling a pilot who flew them that there is no clean lap. */
-          ? {
-            text: 'Laps flown on Air grip or Motor power off 100 stay off the public board.\nSet both back to 100 and fly it again.',
-            untilMs: performance.now() + 3800,
-          }
-          : { text: 'No clean lap to post.', untilMs: performance.now() + 2800 });
+      notice = { text: 'No clean lap to post.', untilMs: performance.now() + 2800 };
       return;
     }
     let name = readPilotName();
@@ -6055,6 +10522,7 @@ export async function boot({ loading, bootStart, mapId }) {
       threeMs: threeFrom,
       ghost,
       weight,
+      tags,
       origin: boardNow,
     });
     try {
@@ -6092,15 +10560,7 @@ export async function boot({ loading, bootStart, mapId }) {
           throw e;
         }
       }
-      /* Read before the write replaces it. writePostedBest answers true for
-       * a lap stored AND for one the stored best already beats, so whether
-       * this lap beat the pilot's own posted best is worked out here. Until
-       * 2026-10-05 readPostedBest was not imported, so this line threw with
-       * the lap already on the board and the pilot was told it had not
-       * posted (bug-7f783182). */
-      const prevBest = readPostedBest(trackIdNow);
       writePostedBest(trackIdNow, fastest);
-      const newBest = prevBest != null && Math.round(fastest) < prevBest;
       /* Under the id it was stored against, which is the one the pilot flew
        * it on, and under the live one too when the seat moved: a pending lap
        * left behind a heal would be offered for upload again forever. */
@@ -6122,12 +10582,6 @@ export async function boot({ loading, bootStart, mapId }) {
         untilMs: performance.now() + 3600,
       };
       ui.markTimePosted(posted);
-      /* Show support prompt on new personal best, if enabled. The lap is on
-       * the board by here, so a prompt that fails says nothing (offerSupport):
-       * the catch below would tell the pilot the time had not posted. */
-      if (newBest) {
-        offerSupport('pb');
-      }
     } catch (e) {
       notice = { text: `Could not post that time.\n${e.message ?? e}`, untilMs: performance.now() + 3600 };
     }
@@ -6196,6 +10650,11 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A trick landed off the stock air or motors keeps the whole run off the
      * public board, and the results row says so. See noteTrickWeight. */
     summary.tuned = trickTuned;
+    /* Flown on the other quad from the one the map was built for (the quad
+     * picker, the owner, 2026-10-28): practice, as it is on a race track,
+     * and kept off the board, which shows no aircraft beside a run. */
+    summary.otherQuad = WORLD_SCALE !== 1;
+    summary.flownOn = runAirframe;
     ui.showFreestyleResults(summary);
   }
 
@@ -6217,6 +10676,231 @@ export async function boot({ loading, bootStart, mapId }) {
     if (view.id === 'built') {
       notice = {
         text: 'A map you built is different for every pilot, so its runs stay off the public board.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Nick Burns' house, which the board keeps no table for:
+     * HOUSE_OFF_BOARD in src/ui/ui.js says so on the row. */
+    if (view.id === 'house') {
+      notice = {
+        text: "The board keeps no runs for Nick Burns' house, so its runs stay here.",
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Heads' house, the same way: HEADS_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'heads') {
+      notice = {
+        text: "The board keeps no runs for Heads' house, so its runs stay here.",
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Joshua Bardwell's house: BARDWELL_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'bardwell') {
+      notice = {
+        text: "The board keeps no runs for Joshua Bardwell's house, so its runs stay here.",
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hamakaze Works: FACTORY_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'factory') {
+      notice = {
+        text: 'The board keeps no runs for Hamakaze Works, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+      notice = {
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Ekimae Drift: EKIMAE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'ekimae') {
+      notice = {
+        text: 'The board keeps no runs for Ekimae Drift, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Midori Gakuen: SCHOOL_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'school') {
+      notice = {
+        text: 'The board keeps no runs for Midori Gakuen, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for the North Pole Workshop: NORTHPOLE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'northpole') {
+      notice = {
+        text: 'The board keeps no runs for the North Pole Workshop, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hanabi Sound: CONCERT_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'concert') {
+      notice = {
+        text: 'The board keeps no runs for Hanabi Sound, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Tonbo Fest: FEST_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'fest') {
+      notice = {
+        text: 'The board keeps no runs for Tonbo Fest, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Thomas More's Shop: WAREHOUSE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'warehouse') {
+      notice = {
+        text: "The board keeps no runs for Thomas More's Shop, so its runs stay here.",
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for the goat map: GOATS_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'goats') {
+      notice = {
+        text: 'The board keeps no runs for 90%er goat herding, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kazesuna Dunes: DUNES_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'dunes') {
+      notice = {
+        text: 'The board keeps no runs for Kazesuna Dunes, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kamome Wharf: DOCK_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'dock') {
+      notice = {
+        text: 'The board keeps no runs for Kamome Wharf, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Raicho Ridge: ALPS_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'alps') {
+      notice = {
+        text: 'The board keeps no runs for Raicho Ridge, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hoshino Shoji: OFFICE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'office') {
+      notice = {
+        text: 'The board keeps no runs for Hoshino Shoji, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kazahana Plain: KAZA_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'kaza') {
+      notice = {
+        text: 'The board keeps no runs for Kazahana Plain, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kirigaoka Sanatorium: SANA_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'sana') {
+      notice = {
+        text: 'The board keeps no runs for Kirigaoka Sanatorium, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hotaru Valley: HOTARU_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'hotaru') {
+      notice = {
+        text: 'The board keeps no runs for Hotaru Valley, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Tsukimi Danchi: HAIKYO_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'haikyo') {
+      notice = {
+        text: 'The board keeps no runs for Tsukimi Danchi, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Sunnyfield: SUNNY_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'sunny') {
+      notice = {
+        text: 'The board keeps no runs for Sunnyfield, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hinode Park: PARK_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'park') {
+      notice = {
+        text: 'The board keeps no runs for Hinode Park, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Yumeboshi Land: YUME_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'yume') {
+      notice = {
+        text: 'The board keeps no runs for Yumeboshi Land, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Shiokaze Point: SHIOKAZE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'shiokaze') {
+      notice = {
+        text: 'The board keeps no runs for Shiokaze Point, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kodama Onsen: CEDAR_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'cedar') {
+      notice = {
+        text: 'The board keeps no runs for Kodama Onsen, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Momiji Pass: TOUGE_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'touge') {
+      notice = {
+        text: 'The board keeps no runs for Momiji Pass, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Kazami Airfield: AIRFIELD_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'airfield') {
+      notice = {
+        text: 'The board keeps no runs for Kazami Airfield, so its runs stay here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
+    /* Nor for Hyoura Island: ARCTIC_OFF_BOARD in src/ui/ui.js. */
+    if (view.id === 'arctic') {
+      notice = {
+        text: 'The board keeps no runs for Hyoura Island, so its runs stay here.',
         untilMs: performance.now() + 4200,
       };
       return;
@@ -6282,6 +10966,20 @@ export async function boot({ loading, bootStart, mapId }) {
       };
       return;
     }
+    /*
+     * AND A RUN ON THE OTHER QUAD. The board prints no aircraft beside a
+     * run, so a whoop's run in the town would sit among the five inches'
+     * looking like one of them, which is the tuned rule's reason again. The
+     * results row greys itself for it (otherQuad, endFreestyleRun); this is
+     * the backstop.
+     */
+    if (WORLD_SCALE !== 1) {
+      notice = {
+        text: 'This board is for the quad this map was built for.\nA run on the other one stays here.',
+        untilMs: performance.now() + 4200,
+      };
+      return;
+    }
     let name = readPilotName();
     if (!name) {
       name = await ui.askName({
@@ -6323,11 +11021,11 @@ export async function boot({ loading, bootStart, mapId }) {
     const listing = inspectCourse();
     if (!listing || !listing.doc) {
       notice = { text: 'Nothing to publish.', untilMs: performance.now() + 2800 };
-      return;
+      return false;
     }
     if (!listing.canPublishNew && !listing.canUpdateListing) {
       notice = { text: 'This track is already on the public board.', untilMs: performance.now() + 2800 };
-      return;
+      return false;
     }
     const remix = listing.kind === 'remix';
     const updating = listing.canUpdateListing && listing.layoutDrift;
@@ -6363,7 +11061,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ],
     });
     if (!values) {
-      return;
+      return false;
     }
     try {
       const result = await publishCurrentCourse({
@@ -6415,6 +11113,7 @@ export async function boot({ loading, bootStart, mapId }) {
           lapMs: ui.resultsBoard.lapMs,
           threeMs: view.trackClass === 'micro' ? ui.resultsBoard.threeMs : null,
           weight: ui.resultsBoard.weight,
+          tags: ui.resultsBoard.tags,
         });
       }
       /*
@@ -6444,7 +11143,9 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     } catch (e) {
       notice = { text: `Could not publish that track.\n${e.message ?? e}`, untilMs: performance.now() + 3600 };
+      return false;
     }
+    return true;
   }
 
   function isRunActive() {
@@ -6501,7 +11202,7 @@ export async function boot({ loading, bootStart, mapId }) {
     configText = nextText;
     adoptSimClock();
     sim.setCellVoltage(runVoltage);
-    race.setRecordKey(recordKey());
+    race.setRecordKey(raceRecordKey());
     ui.setBest(race.bestMs, view.mode);
     reset();
     publishPids();
@@ -6521,6 +11222,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     ui.renderMenu();
   };
+  ui.flightModeKey = flightModeSetting;
   ui.onFcAngle = (on) => {
     ui.settings.flightMode = on ? 'angle' : 'acro';
     syncAngleMode();
@@ -6571,7 +11273,9 @@ export async function boot({ loading, bootStart, mapId }) {
     kind: '', step: null, device: '', stickMode: 0, angle: false, text: '',
   };
   const guideLine = (kind, step) => {
-    const device = input.isTouchPrimary() ? 'touch' : (input.firstGamepad() ? 'pad' : 'keys');
+    /* One list of the pads, not two (round 2 review R2D-5's reasoning,
+     * applied to the guided frames). */
+    const device = input.primaryKind();
     const stickMode = ui.settings.stickMode;
     const m = guideMemo;
     if (m.kind !== kind || m.step !== step || m.device !== device
@@ -6605,6 +11309,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const step = stepOf(kind, {
       next: race.next,
+      lapRunning: race.lapStartMs != null,
       lapDone: race.lastLapMs != null,
       airMs: airtimeMs,
     });
@@ -6626,8 +11331,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * write the share seat, tell the shell which course it is now holding. The
    * screen then acts map:custom and the world builds around it.
    */
-  ui.onBoardCourse = async (track) => {
+  /* `wanted` is the press's own question, still asked when the track
+   * lands: a pilot who has left the screen that asked gets nothing seated
+   * (ui.boardAsker), and their share seat is not overwritten. */
+  ui.onBoardCourse = async (track, wanted = null) => {
     const payload = await fetchTrackDocument(track.id, track.board);
+    if (wanted && !wanted()) {
+      return false;
+    }
     const doc = payload.document || payload;
     const share = {
       id: payload.id || track.id,
@@ -6668,6 +11379,9 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* Menu clicks. The key handler has already woken the audio context by
    * the time the menu moves, so the first keypress is audible too. */
+  /* A line the menus want the pilot to read (a dialog that would not
+   * fetch). mpSay is the notice every screen shows. */
+  ui.onNotice = (text) => mpSay(text, 6000);
   ui.onUiSound = (kind) => {
     if (typeof audio.ui === 'function') {
       audio.ui(kind);
@@ -6736,9 +11450,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * on it, which the ordinary advice never needed.
    */
   function noRadioBanner(then) {
+    /* A device the browser lists without enough axes is named, and given
+     * the reading time a setting on the radio needs (bug-ca2e5b4b). */
+    const unflyable = input.unflyablePads();
     return {
-      text: noRadioNotice(ui.stickPlatform, ui.stickBrowser, then),
-      untilMs: performance.now() + (ui.radioBlind ? 6000 : 3200),
+      text: noRadioNotice(ui.stickPlatform, ui.stickBrowser, then, unflyable),
+      untilMs: performance.now() + (ui.radioBlind || unflyable.length ? 6000 : 3200),
     };
   }
 
@@ -6783,6 +11500,13 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     ghostQueryId = time.id;
   };
+  /* The results' rival row (R2M-9): the course flown is seated, so its lap
+   * is picked as the ghost row would pick it, fetched once and armed. */
+  ui.onChaseRival = (time) => {
+    if (time && time.id) {
+      pickGhost(`board:${time.id}`);
+    }
+  };
 
   /*
    * FULLSCREEN IN FLIGHT. See fullscreenFly in ui.js for why: a desktop
@@ -6807,9 +11531,32 @@ export async function boot({ loading, bootStart, mapId }) {
    * cannot be flown on the keyboard. A convenience is not worth a platform
    * where that happens for real.
    */
+  /*
+   * NOT ON AN IPHONE OR IPAD, where WebKit reads thumbs on the glass as
+   * typing. Element fullscreen on iOS scores every touch that ends
+   * (FullscreenTouchSecheuristic, ramp up 0.25 s, in WebKit's
+   * WKFullScreenViewController.mm) and past its threshold freezes the page
+   * under an alert, "It looks like you are typing while in full screen ...
+   * Typing is not allowed in full screen websites", Exit or Stay. Two thumbs
+   * on the sticks are touches ending a few times a second, which is what it
+   * scores, and there is no way for a page to opt out. Exit leaves
+   * fullscreen, which pauses below, and every Resume asked for it again.
+   *   bug-6912271c: "Each time I try to touch the controller it goes
+   *   offscreen Because it thought I was typing" (an iPad, the thumb sticks)
+   *   bug-df539511: "it keeps pausing game" (an iPad, the thumb sticks)
+   * Every browser there is WebKit, so it is the platform and not the
+   * browser that decides, and a pad pilot there still taps the menus.
+   * Fullscreen is in flight for a desktop's compositor (fullscreenFly in
+   * ui.js); on an iPad what going without it costs is Safari's bars staying
+   * on screen. The Pilot screen's row says so there.
+   */
+  function fullscreenReadsThumbsAsTyping() {
+    return ui.stickPlatform === 'ios';
+  }
   let fullscreenOurs = false;
   function enterFlightFullscreen() {
-    if (ui.settings.fullscreenFly === false || replayMode || document.fullscreenElement) {
+    if (ui.settings.fullscreenFly === false || replayMode || document.fullscreenElement
+      || fullscreenReadsThumbsAsTyping()) {
       return;
     }
     const root = document.documentElement;
@@ -6855,6 +11602,18 @@ export async function boot({ loading, bootStart, mapId }) {
   });
 
   ui.onAction = (action, s) => {
+    /*
+     * A FLIGHT THAT IS NOT THE LESSON'S (round 3 R3-13). A lesson flies
+     * through careerFly, never through this action, so a Fly arriving here
+     * while the career is up is some other door: a map from the picker, a
+     * board track, a room. The lesson's checklist, gauge, clock, coach and
+     * objective must not ride along onto it and go on judging, so the
+     * career lets go first, keeping the world just picked. Its synchronous
+     * part runs before the settings below are applied.
+     */
+    if (action === 'fly' && career && career.active()) {
+      career.leave({ keepWorld: true });
+    }
     if (s) {
       applySettings(s);
     }
@@ -6901,6 +11660,10 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (action === 'pause') {
       mode = 'paused';
+    } else if (action === 'title' && career && career.active()) {
+      /* Steam edition: career. Out of a lesson to the title is out of the
+       * career, with the pilot's own world back. */
+      career.leave();
     } else if (action === 'title') {
       mode = 'title';
       reset();
@@ -6927,12 +11690,20 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (action === 'calibrate-cancel') {
       input.cancelCalibration();
       ui.show(calReturn);
+    } else if (action === 'calibrate-restart') {
+      /* Start again: the whole wizard from Centre, from the check opened on
+       * its own too, because a pilot who wants to start again wants the
+       * steps that make a mapping. The saved map keeps flying until Save. */
+      input.startCalibration();
     } else if (action === 'calibrate-reverse') {
       /* No notice, for the reason on calibrate-zero-throttle below: the
        * calibrate branch of the frame loop blanks the banner every frame.
        * The feedback is the gimbal they are watching turning round under
        * the stick they are holding, which is the point of doing it here. */
       input.reverseMovingChannel();
+    } else if (typeof action === 'string' && action.startsWith('calibrate-assign-')) {
+      /* Feedback is the button's own label and the gimbal, as above. */
+      input.listenForChannel(action.slice('calibrate-assign-'.length));
     } else if (action === 'calibrate-stick-mode') {
       /* Settings owns the mode and writeSettings pushes it through
        * applySettings, so the keyboard, the thumb sticks and every drawn
@@ -7069,11 +11840,24 @@ export async function boot({ loading, bootStart, mapId }) {
      * bug-2d93629e, a pause menu that resumed itself off a radio being
      * handled.
      */
+    /*
+     * THE STICK PUSHED UP IS UP. The pitch channel is the aircraft's, where
+     * forward is nose down and so negative (the wizard's "Pull the stick
+     * fully back, toward you" is its positive end), and this read it as a
+     * menu's: up for pulled back. So on every radio and pad the stick pushed
+     * up moved the cursor down, the other way from the arrow keys and from
+     * Betaflight's own stick menus, and inside the guarded "Turn on 3D
+     * mode?" a pad pilot's push up lit Turn 3D on, which A then took. Of the
+     * reports flown in 3D since the guard of 2026-11-25 most were on game
+     * pads (the 2026-11-30 bug board run's count); with a fake Xbox pad on
+     * main c714b14 the cursor went down from 3D mode on a push up, and in
+     * the question a push up and A turned 3D on.
+     */
     if (input.mapUsable()) {
       const c = input.channels;
       return {
-        up: c.pitch > NAV_DEFLECT,
-        down: c.pitch < -NAV_DEFLECT,
+        up: c.pitch < -NAV_DEFLECT,
+        down: c.pitch > NAV_DEFLECT,
         right: c.roll > NAV_DEFLECT,
         left: c.roll < -NAV_DEFLECT,
         select: btn.select,
@@ -7100,6 +11884,7 @@ export async function boot({ loading, bootStart, mapId }) {
       mixArg.wind = s.windLevel / 10;
       mixArg.music = s.musicLevel / 10;
       mixArg.focus = 1;
+      mixArg.effects = s.effectsLevel / 10;
       mixArg.ambience = 0;
       audio.setMix(mixArg);
     }
@@ -7145,6 +11930,33 @@ export async function boot({ loading, bootStart, mapId }) {
     /* Here and on pointerdown, never inside wakeAudio, which a link's
      * timer also calls: the voice is opened by a gesture or not at all. */
     lapVoice.prime();
+    /* A room's sheets, while one is up, and its few keys in flight
+     * (src/net/together.js): 1 to 7, Q, Tab, Enter and G. */
+    if (together && together.handleKey(code, repeat)) {
+      return;
+    }
+    /* Steam edition: career. Its screens take the keys while they are up.
+     * True back to input.js, which then keeps Enter from also clicking a
+     * career button the mouse left focused: one press, one choice. */
+    if (career && career.handleKey(code, repeat)) {
+      return true;
+    }
+    /*
+     * NOT WHILE A WORLD BUILDS. The loading screen covers the menu that was
+     * up when the load began, usually the title, and that menu still has a
+     * cursor. A key pressed while the bar fills (Enter on the quad picker
+     * pressed twice, a pad's A) used to choose the hidden row, which on a
+     * phone sized window is Fly together, and a solo round opened under the
+     * room's pages (2026-10-29, scripts/minigames-check.js --only=load).
+     * And the loading screen's own state as well as swapInFlight: the swap
+     * ends when the world is adopted, but the screen stays up through the
+     * world's first frame, which is shader compiles, seconds on a slow
+     * machine (7 s here) with the title under it and its keys live. A
+     * failed load keeps its keys: its help is the page then.
+     */
+    if (swapInFlight || (loading.visible && !loading.failed)) {
+      return;
+    }
     if (ui.handleKey(code, repeat)) {
       return;
     }
@@ -7153,7 +11965,11 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* Flight only keys. */
     if (code === 'KeyR') {
-      reset();
+      /* Reset to Last gate, when the pilot picked it: see retryFromGate.
+       * A mini game's round goes on (keepRound, at reset). */
+      if (!retryFromGate()) {
+        reset({ keepRound: true });
+      }
       return;
     }
     /*
@@ -7288,7 +12104,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Eased toward PARKED_LIFT while the craft is down, so the view rises off
    * the grass rather than jumping. Once the craft is up it is let go by the
    * climb and the travel, never by the clock: see liftFloorY. */
-  let parkedLift = PARKED_LIFT;
+  let parkedLift = simLenToWorld(PARKED_LIFT);
   /*
    * THE VIEW DOES NOT SINK BEFORE THE CRAFT LIFTS (bug-2d0907fa, "the quad
    * starts sinking into the ground first before it gets lift"; bug-eaae5428,
@@ -7314,6 +12130,12 @@ export async function boot({ loading, bootStart, mapId }) {
   let liftFloorY = null;
   let liftAnchorX = 0;
   let liftAnchorZ = 0;
+  /* How far the lens floor lifted the mount this frame, the same on the last
+   * parked frame, and that frame's view height: carried into the release so
+   * the pad's hold does not let go before the craft lifts. Camera only. */
+  let floorRaise = 0;
+  let parkedFloorRaise = 0;
+  let parkedViewY = null;
 
   /*
    * World contact, already spawn-offset, back into plant metres. Inverse of
@@ -7500,6 +12322,10 @@ export async function boot({ loading, bootStart, mapId }) {
    * know which frame to ask for. Rebuilt on every swap, below.
    */
   let attractCam = makeAttractCamera(view);
+  /* The lap the board would be sent from the run in progress, for the pause
+   * menu's Post row: practice has no results screen, so its best lap is read
+   * from the race. */
+  ui.liveBoardRow = () => boardRowTagged(true);
   /*
    * The world the Freestyle room can film where it stands: which map, the
    * clip key it was built under (noteWorldClip) and how long its title
@@ -7640,6 +12466,8 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     aimNdc.copy(aim.centre).project(shell.camera);
+    /* Where the fisheye put it, if it is on: see src/render/fisheye.js. */
+    fisheyeNdc(aimNdc);
     /*
      * BEHIND THE CAMERA THE PROJECTION LIES, and it lies plausibly: the
      * divide is by a negative w, so the point reflects through the centre
@@ -7701,7 +12529,9 @@ export async function boot({ loading, bootStart, mapId }) {
     lockArg.show = true;
     lockArg.edge = edge;
     lockArg.wrong = !aim.correct;
-    lockArg.distance = aim.distance;
+    /* In the whoop's metres in a room built MICRO_SCALE times life size,
+     * like the OSD's speed and altitude (see hudLifeScale). */
+    lockArg.distance = aim.distance / hudLifeScale();
     lockArg.size = Math.max(34, Math.min(vh * 0.62, raw));
     lockArg.x = Math.min(maxX, Math.max(minX, sx));
     lockArg.y = Math.min(maxY, Math.max(minY, sy));
@@ -7758,6 +12588,28 @@ export async function boot({ loading, bootStart, mapId }) {
    * `let` here would be in its temporal dead zone for every line of boot
    * above this one and reset() is reachable from several of them.
    */
+  /* A cursor sitting over the FPV view for a whole run is in the way, on the
+   * web and on Steam alike. It goes while the pilot is flying and comes back
+   * on any menu or pause, and for 1.5 s after the mouse moves so a pilot
+   * reaching for it can find it. Sticks never read the mouse, so this adds
+   * nothing to the input path; the class is written only when it changes. */
+  const CURSOR_IDLE_MS = 1500;
+  let lastMouseMoveMs = -Infinity;
+  let cursorHidden = false;
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') {
+      lastMouseMoveMs = performance.now();
+    }
+  }, { passive: true });
+  function syncFlightCursor(now) {
+    const t = typeof now === 'number' ? now : performance.now();
+    const want = mode === 'flight' && ui.screen === 'flight' && !ovOn && t - lastMouseMoveMs > CURSOR_IDLE_MS;
+    if (want !== cursorHidden) {
+      cursorHidden = want;
+      document.documentElement.classList.toggle('fpv-nocursor', want);
+    }
+  }
+
   function frame(nowWall) {
     /* The timer takes over here the moment the mode says so: see THE LOOP
      * SWAPS LIVE below. */
@@ -7796,9 +12648,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * does not exist) and Auto graphics (its evidence is dt against the
    * display's period). Both are gated at their call sites below on the
    * live flag, so they resume the moment the display paces again. On Low
-   * that parks Auto's levers while the timer runs, which is accepted:
-   * there is no preset below Low for it to move to, and the Render scale
-   * slider stays the pilot's. The predicted view keeps the learner's held
+   * that parks Auto's levers while the timer runs, which was accepted on
+   * the reasoning that there is no preset below Low for it to move to, and
+   * the Render scale slider stays the pilot's. There is a preset above it,
+   * though, and a promotion is the only way up: bug-3402c0cd, a machine with
+   * a new GPU left on Auto's Low for good. So one watch stays on under the
+   * timer, for headroom only, where the timer paces because the preset is
+   * Low (autoWatch and observeHeadroom in autoscale.js); it moves no scale
+   * and asks for nothing lower. The predicted view keeps the learner's held
    * period as its horizon, a small over lead under the timer, accepted.
    * And the physics contract holds as it does under rAF: the accumulator
    * takes this loop's capped dt, and no delta reaches the integrator.
@@ -7820,19 +12677,23 @@ export async function boot({ loading, bootStart, mapId }) {
    * events.
    */
   function timerDelay() {
-    const period = latency.displayPeriodMs();
+    /*
+     * LOCKED TO THE DISPLAY, since 2026-11-15 (src/render/timerpace.js,
+     * where the whole story is). The delay used to be the period less the
+     * GPU's frame, taken as a period: a rate a little above the display's
+     * that drifted across it and juddered, six to eight times a second on
+     * Low on an ordinary card, and walked the tear line where the canvas
+     * really presents off vsync. Now the timer draws exactly twice per
+     * refresh, counted from the last refresh the kept rAF saw, or says it
+     * cannot (a fallback tick) so the judge hands the frames to the display.
+     * The period is the kept rAF's own reading once it has one, because
+     * the refresh learner stands down under the timer and a page that
+     * booted on Low never learned it.
+     */
+    const period = rafPeriod.ready() ? rafPeriod.periodMs() : latency.displayPeriodMs();
     const gpu = gpuGate.state.samples >= 10 ? gpuGate.state.gpuMs : 0;
-    const d = period - gpu;
-    if (d >= 4) {
-      return d;
-    }
-    /* The formula assumes the GPU beats the display's period. A GPU that
-     * takes the whole period or more cannot be raced: the guard is holding
-     * the draws anyway (its queue rule), and a 4 ms tick would only spin
-     * the physics and the OSD flat out for frames that cannot exist, which
-     * on a software rasteriser starved the whole page. Tick at the period
-     * instead, exactly the cadence a display loop would have had. */
-    return gpu >= period ? period : 4;
+    timerFellBack = drawsPerRefresh(period, gpu) === 1;
+    return paceDelay(performance.now(), rafPeriod.lastMs(), period, gpu);
   }
 
   /*
@@ -7849,8 +12710,14 @@ export async function boot({ loading, bootStart, mapId }) {
    * so the display loop never inherits a stray one. Hoisted, P8.
    */
   let rafKeep = false;
-  const rafKeepAlive = () => {
+  const rafKeepAlive = (ts) => {
     rafKeep = false;
+    rafPeriod.note(ts);
+    /* The display's own beat, for the timer's verdict on itself: see
+     * src/render/timeryield.js. */
+    if (timerJudging) {
+      timerYield.noteRaf(ts);
+    }
   };
 
   function frameTimer() {
@@ -7859,6 +12726,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * mode says so. */
     if (timerPacesNow()) {
       timerId = setTimeout(frameTimer, timerDelay());
+      if (timerJudging) {
+        timerYield.noteTick(timerFellBack);
+      }
       if (!rafKeep) {
         rafKeep = true;
         requestAnimationFrame(rafKeepAlive);
@@ -7868,6 +12738,51 @@ export async function boot({ loading, bootStart, mapId }) {
       requestAnimationFrame(frame);
     }
     runFrame(performance.now());
+  }
+
+  /* Capture mode: where a named subject is, in the Three.js frame, for the
+   * follow camera (src/capture.js). `out` is filled; false when the subject
+   * is not there. Reads only; nothing here changes the game. */
+  function captureSubject(name, out) {
+    const [kind, idx] = name.split(':');
+    const n = idx === undefined ? NaN : Number(idx);
+    let p = null;
+    if (kind === 'player') {
+      p = shell.quad.position;
+    } else if (kind === 'ball') {
+      p = fightView && fightView.ball ? fightView.ball.position : null;
+    } else if (kind === 'bot') {
+      const g = fightGame;
+      const i = Number.isFinite(n) ? n : 1;
+      if (g && i >= 0 && i < g.cap && g.alive[i]) {
+        out.x = g.x[i];
+        out.y = g.y[i];
+        out.z = g.z[i];
+        return true;
+      }
+    } else if (kind === 'goal') {
+      const arena = view && view.ballGame ? view.ballGame.arena : null;
+      if (arena) {
+        out.x = (n === 1 ? 1 : -1) * arena.hx;
+        out.y = arena.gh / 2;
+        out.z = 0;
+        return true;
+      }
+    } else if (kind === 'car' || kind === 'rider') {
+      const film = view && view.filmGame ? view.filmGame.film : null;
+      const i = Number.isFinite(n) ? n : 0;
+      const list = film && film.cars && film.cars.length
+        ? film.cars.map((c) => carCurr[c.slot]).filter((c) => c && c.on)
+        : carCurr.filter((c) => c.on);
+      p = list[i] || null;
+    }
+    if (!p) {
+      return false;
+    }
+    out.x = p.x;
+    out.y = p.y;
+    out.z = p.z;
+    return true;
   }
 
   function runFrame(nowWall) {
@@ -7899,6 +12814,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * move: set by that branch below, and only by it. And whether it did. */
     predictCam = false;
     predictApplied = false;
+    predictClippedT = -1;
+    fpvLens = false;
+    fpvNearAt = null;
     /* Once a frame, whatever the window did since the last one. */
     applyResizeIfDirty();
     if (!mapReady) {
@@ -7931,8 +12849,17 @@ export async function boot({ loading, bootStart, mapId }) {
      * A replay is a capture, not a flight, and counts nothing, as it sends
      * no visit.
      */
+    /* A TinyLaps track this tab just published draws its pictures while the craft is
+     * parked, and never in flight: see picturesFor in src/share/tinylaps.js. */
+    if (tinyLapsPictures) {
+      tinyLapsPictures.tick(landed || mode !== 'flight', nowWall);
+      if (tinyLapsPictures.done) {
+        tinyLapsPictures = null;
+      }
+    }
     if (!replayMode) {
       flightStats.tick(nowWall, {
+        onFlight: ui.screen === 'flight',
         started: flownThisRun,
         /* Airborne, and not on the grass upside down: a minute spent in
          * crashflip waiting to be righted is not a minute of flying, and the
@@ -7940,37 +12867,9 @@ export async function boot({ loading, bootStart, mapId }) {
         flying: flownThisRun && !landed && !turtleWait && !turtleRecover,
         laps: race.laps.length,
       });
-      
-      /* Track session flight time for support prompt at 20 minutes. In
-       * flight: a pause holds the craft in the air, and was counted. */
-      if (flownThisRun && !landed && !turtleWait && !turtleRecover && ui.screen === 'flight') {
-        const was = lastFlightTick;
-        lastFlightTick = nowWall;
-        if (was > 0 && nowWall > was) {
-          sessionFlightTimeMs += Math.min(nowWall - was, 1000);
-          /* Show support prompt after 20 minutes of flying if not already
-           * shown. This read was a bare `settings` until 2026-10-05, which
-           * is not a name in this scope: every frame in the air after twenty
-           * minutes threw, and the fault came back the moment the craft was
-           * flying again after R (bug-7f783182, bug-551a5c32, bug-03ae2f2a).
-           * scripts/longflight-check.js flies past the line. */
-          if (!sessionTimePromptShown
-              && sessionFlightTimeMs >= SESSION_TIME_PROMPT_MS
-              && ui.settings.supportPrompts !== false
-              && ui.screen === 'flight') {
-            sessionTimePromptShown = true;
-            sessionTimePromptDue = true;
-          }
-        }
-      }
-      /* Shown when the pilot next stops. It used to look once, 100 ms
-       * after the line, when the pilot was still flying, so it never showed. */
-      if (sessionTimePromptDue && (ui.screen === 'paused' || ui.screen === 'results')) {
-        sessionTimePromptDue = false;
-        offerSupport('time');
-      }
     }
-    if (supportPrompt && (ui.screen !== supportPromptScreen || !supportPrompt.isConnected)) {
+    if (supportPrompt && (ui.screen !== supportPromptScreen || !supportPrompt.isConnected
+        || ui.supportPromptBlocked(true))) {
       supportPrompt.remove();
       supportPrompt = null;
       supportPromptScreen = null;
@@ -7987,7 +12886,10 @@ export async function boot({ loading, bootStart, mapId }) {
      * measured rather than what the pause screen does: see flightRec in
      * input.js. The 2 ms timer's polls between frames read the same flag. */
     input.flying = ui.screen === 'flight' && mode === 'flight';
-    input.poll(nowWall);
+    /* On the timer's clock, read now, and not nowWall: under the display's
+     * loop nowWall is when the frame began, and a timer poll since then
+     * made it the past (bug-e464f141, see the head of poll() in input.js). */
+    input.poll(performance.now());
     /*
      * The radio's restart switch, bug-a25bc2dd: see noteRestartSwitch in
      * input.js. Taken on every frame, so a flip made in a menu is spent
@@ -7998,7 +12900,16 @@ export async function boot({ loading, bootStart, mapId }) {
      * they pressed in flight would become the switch.
      */
     if (input.takeRestart() && ui.screen === 'flight' && mode === 'flight') {
-      reset();
+      if (!retryFromGate()) {
+        reset({ keepRound: true });
+      }
+    }
+    if (autoResetDue && ui.screen === 'flight' && mode === 'flight') {
+      const retried = retryFromGate();
+      if (!retried) {
+        reset({ keepRound: true });
+      }
+      notice = { text: retried ? 'Auto reset to the last gate.' : 'Auto reset.', untilMs: performance.now() + 1600 };
     }
     if (input.restartCapture && ui.screen !== 'pilot') {
       input.cancelRestartCapture();
@@ -8017,6 +12928,7 @@ export async function boot({ loading, bootStart, mapId }) {
         if (ui.settings.autoReset !== was) {
           ui.writeSettings();
           autoResetAtMs = -1;
+          autoResetDue = false;
           notice = {
             text: ui.settings.autoReset ? 'Auto reset on.' : 'Auto reset off.',
             untilMs: performance.now() + 1800,
@@ -8083,7 +12995,21 @@ export async function boot({ loading, bootStart, mapId }) {
     if (rcPending.length > 1024) {
       rcPending.splice(0, rcPending.length - 256);
     }
-    if (ui.isModal()) {
+    /* Steam edition: career. Its display follows the screen it is over, and
+     * its screens own the pad while they are up. */
+    if (career) {
+      career.tick(nowWall);
+    }
+    if (together && together.wantsPad()) {
+      together.pollPad(padNav(), nowWall);
+    } else if (career && career.wantsPad()) {
+      career.pollPad(padNav(), nowWall);
+    } else if (swapInFlight || (loading.visible && !loading.failed)) {
+      /* Nothing under a loading screen, as for keys (input.onKey), and
+       * the first poll after it learns where the pad is, acting on nothing,
+       * so a button held through the load is not a press when it ends. */
+      ui.padRearm = true;
+    } else if (ui.isModal()) {
       ui.pollPad(padNav());
     }
 
@@ -8098,10 +13024,15 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     if (mode === 'flight' && landed && !replayMode) {
       const thr = samples.length ? samples[samples.length - 1].throttle : input.channels.throttle;
-      if (landed && thr > TAKEOFF_THROTTLE) {
+      if (landed && liftThrottle(thr) > TAKEOFF_THROTTLE) {
         if (turtleRecover) {
           /* Recover owns the stick. Throttle is not takeoff until they
            * centre, or the leftover punch flies them out of turtle. */
+        } else if (infectedHeld()) {
+          /* Infected's first pilot waits on the tank's pad: the throttle
+           * starts the round, and the motors wake when the head start is
+           * over. */
+          fightGame.wantGo = fightGame.startedMs < 0;
         } else if (stateCurr && plantUpZ(stateCurr) < 0) {
           /* Props down: throttle is not takeoff. Unfreeze into turtle
            * if they are seated, otherwise let them fall. */
@@ -8133,6 +13064,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
       }
     }
+    balloonIdle = mode === 'flight' && ui.screen === 'flight' && (turtleParkedNow || landed || poseLock);
     if (mode === 'flight' && ui.screen === 'flight' && turtleParkedNow && !poseLock) {
       /* Inverted wait or the scripted flip: do not step the plant.
        * The lap clock still runs. Pause freezes the flip where it is. */
@@ -8141,7 +13073,9 @@ export async function boot({ loading, bootStart, mapId }) {
       /* The module is the source of truth. If sim_init ran and JS time was
        * left behind, raising ts to lastTs would stamp every sample seconds
        * into the future. Snap the shell to step_index instead. */
-      const moduleIdx = Math.round(readState()[0] * SIM_HZ);
+      /* The clock alone, read with no copy (sim.readClock): this runs every
+       * flying frame, and readState()[0] made a whole array for one number. */
+      const moduleIdx = Math.round(readClock() * SIM_HZ);
       if (simStepIdx !== moduleIdx) {
         acc = 0;
         simStepIdx = moduleIdx;
@@ -8161,12 +13095,29 @@ export async function boot({ loading, bootStart, mapId }) {
       } else {
       scoring = view.mode === 'freestyle';
       let sawGroundHit = false;
-      /* The step the loop ended on for a crash, or -1: see CRASH IS A
-       * RESET. */
-      let crashStep = -1;
+      /* Realistic physics' pack, read twice a second where it runs down:
+       * called once when most of it is used, and the keyboard's hover kept
+       * on it (see packUsedAh). One integer test a frame anywhere else. */
+      if ((runReal & REAL_PACK) !== 0 && !packUnstepped && nowWall >= packPollAtMs) {
+        packPollAtMs = nowWall + PACK_POLL_MS;
+        const used = sim.e.sim_bf_debug(74);
+        if (!toldPackLow && used > REAL_PACK_LOW_AH) {
+          toldPackLow = true;
+          notice = { text: 'Pack is getting low.\nReset for a fresh one.', untilMs: performance.now() + 5000 };
+        }
+        if (Math.abs(used - packUsedAh) >= PACK_HOVER_STEP_AH) {
+          packUsedAh = used;
+          syncKeyHover();
+        }
+      }
       acc += dt;
       let steps = Math.floor(acc / MS_PER_STEP);
       acc -= steps * MS_PER_STEP;
+      /* The steps below run on this pack, so the next frame's read of it is
+       * the module's own (packUnstepped). */
+      if (steps > 0) {
+        packUnstepped = false;
+      }
       /* No clamp on steps: dt is already capped at 100 ms where it is
        * read, and acc carries less than 1 ms forward, so this cannot ask
        * for more than 100 steps. The cap belongs on the wall clock, in one
@@ -8190,6 +13141,25 @@ export async function boot({ loading, bootStart, mapId }) {
       const pickAt = (atMs) => {
         while (rcPending.length > 0 && rcPending[0].wallT + wallToSim <= atMs) {
           rcHeld = rcPending.shift();
+        }
+        /* THE STICK THROUGH A STALL: see STALL_GAP_MS. A slot inside a
+         * stretch the poller could not see gets the straight line from the
+         * held sample to the one found after it. Only then is anything
+         * allocated, and the value the stretch ends on lands on the same
+         * slot it always did. */
+        const after = rcPending.length > 0 ? rcPending[0] : null;
+        if (after !== null && after.prevWall !== undefined) {
+          const span = after.wallT - after.prevWall;
+          const from = after.prevWall + wallToSim;
+          if (span > STALL_GAP_MS && atMs > from) {
+            const u = (atMs - from) / span;
+            return {
+              roll: rcHeld.roll + (after.roll - rcHeld.roll) * u,
+              pitch: rcHeld.pitch + (after.pitch - rcHeld.pitch) * u,
+              yaw: rcHeld.yaw + (after.yaw - rcHeld.yaw) * u,
+              throttle: rcHeld.throttle + (after.throttle - rcHeld.throttle) * u,
+            };
+          }
         }
         return rcHeld;
       };
@@ -8258,6 +13228,7 @@ export async function boot({ loading, bootStart, mapId }) {
            * The cars' clock is set all the same: the module advances it
            * on the stand too, and the cars go on driving past it. */
           pushWorldSolids(simTimeMs + steps - 1);
+          pushSails(simTimeMs + steps - 1, stateCurr);
           if (trafficOn) {
             trafficBeforeSteps();
           }
@@ -8272,6 +13243,21 @@ export async function boot({ loading, bootStart, mapId }) {
           }
           sim.step(1);
           stateCurr = readState();
+          /* On the stand the plane flies on and the round has not begun. */
+          if (balloonGame) {
+            for (let t = simTimeMs + 1; t <= simTimeMs + steps; t += 1) {
+              if (t % balloonMods.BALLOON_EVERY === 0) {
+                balloonStep(t, stateCurr, false);
+              }
+            }
+          }
+          if (fightGame) {
+            for (let t = simTimeMs + 1; t <= simTimeMs + steps; t += 1) {
+              if (t % fightMods.DOGFIGHT_EVERY === 0) {
+                fightStep(t, stateCurr, false);
+              }
+            }
+          }
           if (plantUpZ(stateCurr) < 0) {
             endLaunchStaging(false);
             takingOff = false;
@@ -8287,12 +13273,12 @@ export async function boot({ loading, bootStart, mapId }) {
            * announced: the bounce finished inside the same batch.
            */
           sawGroundHit = false;
-          /* Taken once, before the steps: a crash ends the loop only when
-           * crashResetTick will set the craft down from it this frame; and
-           * whether the perch below may take a craft at rest, which makes
-           * a ground contact a landing and not a hit (see CrashJudge). */
-          const crashTakes = crashCanReset();
+          /* Taken once, before the steps: whether the perch below may take
+           * a craft at rest, which makes a ground contact a landing and not
+           * a hit (see CrashJudge); and whether a crash step gets the dull
+           * bounce. */
           const mayPerch = !takingOff && !turtleWait;
+          const bounces = crashCanBounce();
           if (trafficOn) {
             trafficBeforeSteps();
           }
@@ -8305,8 +13291,10 @@ export async function boot({ loading, bootStart, mapId }) {
             /* The train and the crossing's booms, where they are at this
              * step of the lap clock. */
             pushWorldSolids(simTimeMs + i);
+            /* And the windmills' sails, round where the craft starts it. */
+            pushSails(simTimeMs + i, stNow);
             sim.step(1);
-            stNow = readState();
+            stNow = readStateStep(stBefore);
             /* This step's world report and nothing else, for the crash
              * judge; folded into the frame's for everything that reads it
              * once a frame. See readStepReport. */
@@ -8315,6 +13303,13 @@ export async function boot({ loading, bootStart, mapId }) {
              * smoke, and the pose statePrev is drawn with. */
             if (trafficOn) {
               trafficStep(simTimeMs + i + 1, stNow, i, steps, true);
+            }
+            if (balloonGame && (simTimeMs + i + 1) % balloonMods.BALLOON_EVERY === 0) {
+              balloonStep(simTimeMs + i + 1, stNow, true);
+            }
+            /* The dogfight, on the same lap clock. */
+            if (fightGame && (simTimeMs + i + 1) % fightMods.DOGFIGHT_EVERY === 0) {
+              fightStep(simTimeMs + i + 1, stNow, true);
             }
             if (scoring) {
               /* Body rates, the two quaternion components the attitude test
@@ -8363,36 +13358,38 @@ export async function boot({ loading, bootStart, mapId }) {
               sawGroundHit = true;
             }
             /*
-             * THE STEP, JUDGED AT ITS OWN ATTITUDE: see CRASH IS A RESET and
-             * CrashJudge. A crash ends the loop on this step, so the craft is
-             * set down from the state this step left, at every frame rate;
-             * the frame's remaining steps are never flown, as the reset
-             * that follows would throw them away. The lap clock still takes
-             * the whole frame below: the craft sits set down for the rest
-             * of it, as it would after the reset.
+             * THE STEP, JUDGED AT ITS OWN ATTITUDE: see CrashJudge. A crash
+             * no longer ends the loop: see A CRASH IS A DULL BOUNCE. The
+             * crash step's outcome is replaced by the dull bounce here, on
+             * the step it happened, and the frame flies on from it.
              */
-            if (crashJudge.step(stBefore, stNow, groundHits, stepRep, simTimeMs + i + 1, mayPerch) && crashTakes) {
-              crashStep = i;
-              break;
+            const crashed = crashJudge.step(stBefore, stNow, groundHits, stepRep, simTimeMs + i + 1, mayPerch);
+            if (crashed && view.judge && mode === 'flight') {
+              view.judge.hear('crash', simTimeMs + i + 1);
+            }
+            const knocked = !crashed && bounces && crashJudge.knock(stepRep, stNow);
+            /* A prop alone into a solid at a smack's closing speed is a knock
+             * and not a crash (solidContactCrash), and it stays one. But a
+             * pilot who turned Auto reset on asked to be put back after a
+             * faceplant, and a head on hit where only the props met the wall
+             * otherwise waited out stuckTick first: see propSmackSeen. */
+            if (knocked && !(stepRep[8] > 0)) {
+              propSmackSeen = true;
+            }
+            if (bounces && (crashed || knocked)) {
+              stNow = applyDullBounce(crashed ? crashJudge.stepKind : 'solid', stBefore, stNow, stepRep, !crashed);
+              if (i === steps - 2) {
+                statePrev = stNow;
+              }
             }
           }
-          if (crashStep >= 0) {
-            /* Drawn at the crash step itself, whatever the accumulator's
-             * fraction, so the set down and the impact frame read the
-             * state the verdict was taken on; the cars with it, which the
-             * loop would have read at its last but one step. */
-            statePrev = stNow;
-            if (trafficOn) {
-              readVehicles(sim, carPrev);
-            }
-          } else if (steps === 1) {
+          if (steps === 1) {
             statePrev = stateCurr;
           }
           stateCurr = stNow;
         }
-        /* The steps the module actually took: all of them, or up to the
-         * crash step. */
-        const flown = crashStep >= 0 ? crashStep + 1 : steps;
+        /* The steps the module actually took: all of them. */
+        const flown = steps;
         simTimeMs += steps * MS_PER_STEP;
         /* Airtime: only steps flown off the stand. See airtimeMs. */
         if (!stood && !replayMode) {
@@ -8400,9 +13397,11 @@ export async function boot({ loading, bootStart, mapId }) {
           /* And, with flight feel tuning on and a slider off stock, the same
            * sim time filed under the combination it was flown on: what the
            * end of the flight is asked about. An empty key is stock, so the
-           * common frame pays for one comparison. */
+           * common frame pays for one comparison. With the stick source the
+           * frame was flown on, because the ticket must name what flew it
+           * and not what holds the sticks on Results (TuneLog). */
           if (tuneLogKey !== '') {
-            tuneLog.add(tuneLogKey, tuneLogMeta, flown * MS_PER_STEP);
+            tuneLog.add(tuneLogKey, tuneLogMeta, flown * MS_PER_STEP, input.source);
           }
         }
         simStepIdx += flown;
@@ -8449,6 +13448,8 @@ export async function boot({ loading, bootStart, mapId }) {
       lastDescent = -stateCurr[6];
       lastTiltDeg = tiltDeg;
       lastGroundHits = hits;
+      /* One add or one store a frame: see msSinceGround. */
+      msSinceGround = (hits > 0 || sawGroundHit || launchStaging) ? 0 : msSinceGround + steps * MS_PER_STEP;
       lastClearance = clearance;
       lastUpz = upz;
       speedNow = speed;
@@ -8465,7 +13466,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * this frame's own tilt aware extent, and hits and sawGroundHit
          * are what the plant actually saw across the frame's steps.
          */
-        if (hits === 0 && !sawGroundHit && clearance > vHalfFrame + 0.05) {
+        if (hits === 0 && !sawGroundHit && clearance > vHalfFrame + simLenToWorld(0.05)) {
           takingOff = false;
           lcBoost = false;
         } else if (!lcBoost) {
@@ -8473,16 +13474,13 @@ export async function boot({ loading, bootStart, mapId }) {
           /* TAKEOFF_RELEASE, not TAKEOFF_THROTTLE. Coming back down to the
            * same number that sent the craft up is what let one thumb
            * position sit on both sides of the latch. */
-          if (thrNow <= TAKEOFF_RELEASE && hits > 0 && canPerch(tiltDeg, speed, rate)) {
+          if (liftThrottle(thrNow) <= TAKEOFF_RELEASE && hits > 0 && canPerch(tiltDeg, speed, rate)) {
             takingOff = false;
           }
         }
       }
-      /* Not on a crash step: the crash is set down below, and a perch
-       * would land it where it hit. */
       if (
-        crashStep < 0
-        && !launchStaging
+        !launchStaging
         && !takingOff
         && hits > 0
         && canPerch(tiltDeg, speed, rate)
@@ -8491,6 +13489,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ) {
         sim.rest();
         landed = true;
+        /* Parked where it came down, at the plant's own pose: never the
+         * start's stand pitch (parkedPitch, bug-98fb5e79). */
+        parkedOnStand = false;
         takingOff = false;
         adoptSimClock();
         /* Seated on whatever the plant is resting it on: the street, or the
@@ -8505,6 +13506,25 @@ export async function boot({ loading, bootStart, mapId }) {
           && nowWall - groundCueAtWall >= GROUND_CUE_GAP_MS) {
           groundCueAtWall = nowWall;
           audio.event('land');
+        }
+        /*
+         * A CLEAN SET DOWN is the one moment the invitation to help tune
+         * flight feel is weighed (Ui.noteLanding, src/ui/tuneinvite.js). It
+         * is called here and nowhere else, so a crash is never a landing, and
+         * it reads only what the Ui kept: no storage is read, one write is
+         * made. Guarded because it is optional and this is the frame: on
+         * 2026-10-05 a prompt read a name that was not declared, and every
+         * frame after it faulted.
+         */
+        yardLanded();
+        try {
+          ui.noteLanding({
+            course: ghostCourseKey(),
+            freestyle: race.freestyle,
+            airMs: airtimeMs,
+          });
+        } catch (err) {
+          console.error('tune invitation', err);
         }
       }
       if (crashJudge.hit) {
@@ -8549,6 +13569,13 @@ export async function boot({ loading, bootStart, mapId }) {
          */
         if (hard) {
           flightStats.noteCrash();
+          /* Steam edition: career and achievements. */
+          if (career) {
+            career.crash();
+          }
+          if (view.judge && mode === 'flight') {
+            view.judge.hear('crash', simTimeMs);
+          }
         }
         if (view.mode === 'freestyle') {
           if (hard) {
@@ -8629,11 +13656,13 @@ export async function boot({ loading, bootStart, mapId }) {
        * On a launch stand the rails are pitched, so the parked pose is too:
        * REST_HEIGHT is along the ramp normal, which is why it is scaled by
        * cos(pitch), and a local nose-down rotation puts the arms on the
-       * foam. Crash recovery on grass keeps startPitch at 0 and this
-       * reduces to the old seating. */
-      pCurr.y = groundY + simLenToWorld(REST_HEIGHT) * Math.cos(startPitch);
-      if (startPitch) {
-        qPad.setFromAxisAngle(AXIS_X, -startPitch);
+       * foam. Anywhere else, crash recovery on grass included, the parked
+       * pitch is 0 (parkedPitch, bug-98fb5e79) and this reduces to the old
+       * seating. */
+      const padPitch = parkedPitch();
+      pCurr.y = groundY + restW() * Math.cos(padPitch);
+      if (padPitch) {
+        qPad.setFromAxisAngle(AXIS_X, -padPitch);
         qPrev.multiply(qPad);
       }
     }
@@ -8654,6 +13683,7 @@ export async function boot({ loading, bootStart, mapId }) {
       stateCurr[4] * stateCurr[4] + stateCurr[5] * stateCurr[5] + stateCurr[6] * stateCurr[6],
     );
     const rep = foldWorldReport(frameReport, readWorldReport());
+    lastSolidHits = rep[0];
     if (rep[0] > 0) {
       obsContact = true;
       obsTouched = true;
@@ -8665,6 +13695,11 @@ export async function boot({ loading, bootStart, mapId }) {
       const kind = idx >= 0 ? kindOf(view.colliders, idx) : (idx <= -2 ? moverKind(-2 - idx) : 'none');
       obsImpulseKind = kind;
       lastHitKind = kind;
+      /* A map's own moving solid that wants to hear when it is hit: Thomas
+       * in his shop says sorry (src/maps/warehouse/thomas.js thomasSolid). */
+      if (idx <= -2 && sails && sails.hit && -2 - idx >= sails.base) {
+        sails.hit(-2 - idx - sails.base);
+      }
       lastClosing = rep[1];
       /* The report's normal is the physics frame's, Z up, so [6] is how much
        * of it points up: a craft resting on the top of something. */
@@ -8686,7 +13721,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * ground's. The step loop ended on that step.
      */
     if (crashJudge.crash) {
-      crashReset = true;
+      crashSeen = true;
     }
     /*
      * And a stop from BOUNCE_SPEED_MAX or more is the ground's hard hit,
@@ -8698,6 +13733,13 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     if (crashJudge.stopHard) {
       flightStats.noteCrash();
+      /* Steam edition: career and achievements. */
+      if (career) {
+        career.crash();
+      }
+      if (view.judge && mode === 'flight') {
+        view.judge.hear('crash', simTimeMs);
+      }
       if (view.mode === 'freestyle') {
         trickDetector.reset();
         counterCrash(true);
@@ -8730,14 +13772,24 @@ export async function boot({ loading, bootStart, mapId }) {
       trickTouchAtSimMs = simTimeMs;
       trickDetector.bump(frameClosing);
     }
+    /*
+     * THE COUNT IS THE JUDGE'S, NOT THE CUE'S. A solid's bounce is a step
+     * crashJudge judged a smack (A SOLID'S BOUNCE in src/game/collide.js),
+     * on the sim clock, the way the ground's is above. It was the cue's
+     * gate below until bug-3c840d7f: any impulse, every BOUNCE_COOLDOWN_MS
+     * of wall clock, so a craft held on a face counted five a second.
+     */
+    if (crashJudge.solidHit) {
+      bounceCount += 1;
+    }
     if (obsImpulse > 0) {
       /* One cue per frame at the hardest impulse the pass applied, not one
        * per contact: a corner is two faces in the same millisecond and
        * firing twice reads as a stutter rather than as a harder hit. The
        * cooldown that used to gate this is gone with the banner it was
-       * really protecting. */
+       * really protecting. The sound and the shake only: the OSD's count is
+       * the judge's, above. */
       if (nowWall - bounceAtWall >= BOUNCE_COOLDOWN_MS || obsImpulse > lastImpulse * 1.6) {
-        bounceCount += 1;
         feelImpact(obsImpulse, obsImpulseKind);
         /* The workbook's BUMP: "complete trick, but tapped a gate, wall or
          * the ground without disarming". Half the trick's points and half
@@ -8777,8 +13829,8 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
 
-    /* Before turtle can take it: see CRASH IS A RESET. */
-    crashResetTick();
+    /* Before turtle can take it: see A CRASH IS A DULL BOUNCE. */
+    crashBounceTick();
     autoResetTick();
 
     if (
@@ -8802,6 +13854,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * travel, so speed cannot tunnel a gate. */
     const simNow = simTimeMs > 0 ? simTimeMs - 1 + a : 0;
     if (mode === 'flight' && !launchStaging) {
+      /* Steam edition: career. What this frame's travel scored, if anything. */
+      careerGateNow = null;
+      careerLapNow = null;
       if (raceHasPrev) {
         /* The race's state from before this frame's travel is scored, so
          * the ghost bookkeeping can see a lap boundary without the race
@@ -8812,29 +13867,65 @@ export async function boot({ loading, bootStart, mapId }) {
           upz: lastUpz,
           clearance: lastClearance,
           hits: lastGroundHits,
+          airMs: msSinceGround,
           heightAt: (x, z, y) => view.height(x, z, y - SURFACE_BIAS, y),
         });
         if (!replayMode) {
+          /* Dan's (src/maps/dan/), read before the race scores the travel. */
+          const danMissed = view.judge && !race.freestyle && race.missedGate(race.next, racePrev, pCurr);
           const res = race.update(racePrev, pCurr, simNow, nowWall, allowPass);
+          /* Steam edition: career. */
+          careerGateNow = res.passed;
+          careerLapNow = race.laps.length > lapsBefore ? race.lastLapMs : null;
+          if (view.judge && !race.freestyle) {
+            if (danMissed && res.passed == null) {
+              view.judge.hear('miss', simNow);
+            }
+            /* The lap before the gate. The crossing that ends a lap is the
+             * timing gate, and Dan hears the timing gate as the start of a
+             * fresh lap, which forgets its hits: heard gate first, every lap
+             * was clean and every lap was "Right into the pipe.". */
+            if (race.laps.length > lapsBefore) {
+              view.judge.hear('lap', simNow, { record: race.lastLapRecord, first: race.laps.length === 1 });
+            }
+            if (res.passed != null) {
+              view.judge.hear('gate', simNow, { index: res.passed });
+            }
+          }
           if (res.passed != null) {
+            flightStats.noteGate();
             view.setNextGate(race.nextSceneIndex(), race.followSceneIndex());
             if (typeof audio.event === 'function') {
               audio.event('gate');
             }
           }
           ghostOnRaceStep(simNow, nowWall, lapStartBefore, lapsBefore, res.passed != null);
+          yardStep(racePrev, pCurr, simNow, nowWall, allowPass);
           /* A lap counted this frame is called out loud, in every run and
            * on the last lap of one too, which the results screen covers but
            * the ear still hears. Read off the entry the flash was written
            * from, so the voice and the screen say the same lap. */
+          if (race.laps.length > lapsBefore) {
+            noteMyLap(race.lastLapMs, race.log[race.log.length - 1]);
+          }
           if (race.laps.length > lapsBefore && ui.settings.sound) {
             lapVoice.say(
-              lapCall(race.log.length, race.lastLapMs, race.lastLapRecord),
-              ui.settings.volume / 10,
+              lapCall(race.log.length, race.lastLapMs, race.lastLapRecord, race.lastThreeBest),
+              (ui.settings.volume / 10) * (ui.settings.calloutLevel / 10),
             );
           }
+          /* A room's race reads the same lap, at the moment of its finish
+           * crossing on the frame clock, and times it from GO
+           * (src/net/roomrace.js). It never writes the sim's own clock. */
+          if (together && race.laps.length > lapsBefore && race.lapStartMs != null) {
+            together.lap(nowWall - (simNow - race.lapStartMs));
+          }
         }
-        if (!race.freestyle && runComplete(race.lap, runLaps)) {
+        /* Steam edition: career. A lesson judges its own laps. */
+        /* And a room's race in progress keeps the run open until the room's
+         * race is over, so the sim's results come up at its end. */
+        if (!race.freestyle && !(career && career.owns()) && !(together && together.ownsRun())
+          && runComplete(race.lap, runLaps)) {
           mode = 'results';
           if (turtleWait || turtleFlip.active) {
             if (turtleWait && !turtleFlip.active) {
@@ -8857,12 +13948,18 @@ export async function boot({ loading, bootStart, mapId }) {
             /* What the Upload row offers and what is kept for a later
              * visit: the lap, the three and the weight they were flown at,
              * all from one weight. See boardRow. */
-            board: race.boardRow(),
+            board: boardRowTagged(),
             /* Whether a lap of this run was left off it for being flown on
              * the tuned air or motors, so the Upload row can say why. */
             offBoard: race.hasTunedLaps(),
           });
+          maybeAutoPost();
         }
+      }
+      /* Steam edition: career. The lesson's frame, on the same rendered
+       * position and sim clock the race scores on. */
+      if (career && career.owns()) {
+        careerFrame(simNow, raceHasPrev ? racePrev : pCurr);
       }
       racePrev.copy(pCurr);
       raceHasPrev = true;
@@ -8878,6 +13975,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ghostPrev.qw = qPrev.w;
     }
     ghostFrame(simNow);
+    mpFrame(nowWall);
 
     /*
      * The world is the title picture, the flight picture, the pause
@@ -8996,7 +14094,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * picture looks into the dirt; a high inverted pass stays put. */
       const camFloor = view.height(fpvPos.x, fpvPos.z, fpvPos.y - SURFACE_BIAS, fpvPos.y)
         + fpvLensClear(camFwd.y, camUp.y);
+      floorRaise = 0;
       if (fpvPos.y < camFloor) {
+        floorRaise = camFloor - fpvPos.y;
         fpvPos.y = camFloor;
       }
       lastCamFloor = camFloor;
@@ -9007,13 +14107,35 @@ export async function boot({ loading, bootStart, mapId }) {
     const parked = (landed || launchStaging || turtleWait || turtleFlip.active) && !poseLock;
     if (parked) {
       liftFloorY = null;
-      parkedLift += (PARKED_LIFT - parkedLift) * Math.min(1, dt * 0.006);
+      parkedLift += (simLenToWorld(PARKED_LIFT) - parkedLift) * Math.min(1, dt * 0.006);
+      parkedFloorRaise = floorRaise;
     } else if (poseLock) {
       liftFloorY = null;
+      parkedViewY = null;
+      parkedFloorRaise = 0;
       parkedLift += (0 - parkedLift) * Math.min(1, dt * 0.006);
     } else {
       if (liftFloorY === null) {
+        /*
+         * THE PAD'S HOLD IS CARRIED TOO (check:takeoff, the owner's word of
+         * 2026-11-06). Parked on a start pad the lens floor's near clearance
+         * (FPV_NEAR_CLEAR in src/render/lens.js) held the mount above where
+         * it sits, and it let go the frame the craft was released, so the
+         * view sank 13 cm before the craft lifted. The floor is the higher of
+         * this frame's view and the last parked frame's, and the lift may
+         * carry what the lens floor was holding as well as its own 30 cm,
+         * so the view stays put until the craft's own lens climbs past it.
+         * Camera only: the plant and its pose never see either number.
+         */
         liftFloorY = fpvPos.y + parkedLift;
+        /* Bounded by what the floor and the lift could have held, so a
+         * parked frame somewhere else (a reset) is never carried. */
+        if (parkedViewY !== null && parkedViewY > liftFloorY
+          && parkedViewY - liftFloorY <= FPV_NEAR_CLEAR + simLenToWorld(PARKED_LIFT)) {
+          liftFloorY = parkedViewY;
+        }
+        parkedLift += parkedFloorRaise;
+        parkedFloorRaise = 0;
         liftAnchorX = pCurr.x;
         liftAnchorZ = pCurr.z;
       }
@@ -9024,6 +14146,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (parkedLift > 0.001) {
       fpvPos.y += parkedLift;
     }
+    parkedViewY = parked ? fpvPos.y : null;
     lastFpvY = fpvPos.y;
     fpvQuat.copy(qPrev).multiply(qTilt);
     /*
@@ -9033,7 +14156,10 @@ export async function boot({ loading, bootStart, mapId }) {
      * moves the view, never the craft, so no trajectory depends on it.
      */
     {
-      const rpmMean = (stateCurr[14] + stateCurr[15] + stateCurr[16] + stateCurr[17]) * 0.25;
+      /* Magnitudes: in 3D mode a rotor turning backwards reports a negative
+       * speed, and it shakes the frame all the same. */
+      const rpmMean = (Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
+        + Math.abs(stateCurr[16]) + Math.abs(stateCurr[17])) * 0.25;
       const shake = lensShake.update(dt, rpmMean / plantFacts(runAirframe).fullRpm);
       /* Plus whatever the last contact threw the airframe by. The camera
        * is bolted to the frame, so a hit moves the picture; with the hit
@@ -9079,6 +14205,12 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     if (introMs >= 0 && mode === 'flight' && !landed) {
       introMs = -1;
+    }
+
+    /* Watching ends with the pause it rides on: anything that takes the
+     * screen (the room's grid, a menu, the title) puts the camera back. */
+    if (((watchCam && watchCam.on) || ovOn) && (mode !== 'paused' || ui.screen !== 'paused')) {
+      watchStop(true);
     }
 
     /* Every camera but the lens keeps the boot near plane; the lens's own
@@ -9135,17 +14267,20 @@ export async function boot({ loading, bootStart, mapId }) {
       const narrow = shell.camera.aspect < 0.95;
       shell.camera.translateX((narrow ? 0 : -0.20) * dist * pull);
       shell.camera.translateY((narrow ? -0.14 : -0.04) * dist * pull);
-      const fov = ui.settings.cameraFov + (FINISH_FOV - ui.settings.cameraFov) * pull;
+      const lensFov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+      const fov = lensFov + (FINISH_FOV - lensFov) * pull;
       if (Math.abs(shell.camera.fov - fov) > 0.05) {
         shell.camera.fov = fov;
         shell.camera.updateProjectionMatrix();
       }
+    } else if (watchCam && watchCam.on && !camOverride) {
+      watchFrame(nowWall);
     } else if (introMs >= 0 && (mode === 'flight' || mode === 'paused') && !camOverride) {
       if (mode === 'flight') {
         /* Punch-out skips the orbit and the approach. TAKEOFF_THROTTLE,
          * not a hair trigger: a resting gamepad axis at 0.08 used to skip
          * the shot entirely. */
-        if (input.channels.throttle > TAKEOFF_THROTTLE && introMs < INTRO_FLY) {
+        if (liftThrottle(input.channels.throttle) > TAKEOFF_THROTTLE && introMs < INTRO_FLY) {
           introMs = INTRO_FLY;
         }
         introMs += dt > INTRO_STEP_MAX ? INTRO_STEP_MAX : dt;
@@ -9154,10 +14289,22 @@ export async function boot({ loading, bootStart, mapId }) {
       const approachU = introEase((introMs - INTRO_ORBIT) / INTRO_APPROACH);
       const zoomU = introEase((introMs - INTRO_FLY) / INTRO_ZOOM);
       const theta = INTRO_THETA0 - INTRO_ORBIT_SPAN * orbitU;
-      const radius = INTRO_ORBIT_RADIUS
-        + (INTRO_APPROACH_RADIUS - INTRO_ORBIT_RADIUS) * approachU;
-      const height = INTRO_ORBIT_HEIGHT
-        + (INTRO_APPROACH_HEIGHT - INTRO_ORBIT_HEIGHT) * approachU;
+      /*
+       * THE SHOT IS THE AIRCRAFT'S SIZE. Its metres were set round a craft
+       * drawn at its own size, which every pairing was until the quad
+       * picker (the owner, 2026-10-28): a five inch in a house is drawn
+       * three and a half times bigger, and the approach at 0.40 m came in
+       * through its own props; a whoop in the town is 3.43 times smaller,
+       * and the shot orbited a speck. So every length of it goes through
+       * src/render/frame.js's scale, and its near plane comes down with a
+       * smaller one (nearScale). At 1 it is the shot it was, to the bit.
+       */
+      const shotK = simLenToWorld(1);
+      setCameraNear(CAMERA_NEAR_OPEN * nearScale());
+      const radius = (INTRO_ORBIT_RADIUS
+        + (INTRO_APPROACH_RADIUS - INTRO_ORBIT_RADIUS) * approachU) * shotK;
+      const height = (INTRO_ORBIT_HEIGHT
+        + (INTRO_APPROACH_HEIGHT - INTRO_ORBIT_HEIGHT) * approachU) * shotK;
 
       /*
        * THE ORBIT PLANE HAS TO BE LEVEL, AND IT USED TO INHERIT THE RAMP.
@@ -9202,7 +14349,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * camera and the contact test cannot disagree about where the
        * surface is. */
       const introFloor = view.height(introFrom.x, introFrom.z, introFrom.y)
-        + INTRO_FLOOR_CLEAR;
+        + INTRO_FLOOR_CLEAR * shotK;
       if (introFrom.y < introFloor) {
         introFrom.y = introFloor;
       }
@@ -9211,8 +14358,8 @@ export async function boot({ loading, bootStart, mapId }) {
        * Level forward here too: aimed along the ramp it pointed at the sky
        * instead of at the course. */
       introLook.copy(pCurr)
-        .addScaledVector(introUp, 0.04 + 0.04 * approachU)
-        .addScaledVector(introFwd, 0.08 + 1.4 * approachU);
+        .addScaledVector(introUp, (0.04 + 0.04 * approachU) * shotK)
+        .addScaledVector(introFwd, (0.08 + 1.4 * approachU) * shotK);
       shell.camera.up.set(0, 1, 0);
       shell.camera.position.copy(introFrom);
       shell.camera.lookAt(introLook);
@@ -9224,7 +14371,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
       const fovMid = 46;
       const fov = zoomU > 0
-        ? fovMid + (ui.settings.cameraFov - fovMid) * zoomU
+        ? fovMid + (fpvFov(ui.settings.cameraFov, shell.camera.aspect) - fovMid) * zoomU
         : INTRO_FOV + (fovMid - INTRO_FOV) * approachU;
       if (Math.abs(shell.camera.fov - fov) > 0.05) {
         shell.camera.fov = fov;
@@ -9237,7 +14384,7 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = false;
         shell.camera.position.copy(fpvPos);
         shell.camera.quaternion.copy(fpvQuat);
-        shell.camera.fov = ui.settings.cameraFov;
+        shell.camera.fov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
         shell.camera.updateProjectionMatrix();
       }
     } else {
@@ -9251,15 +14398,16 @@ export async function boot({ loading, bootStart, mapId }) {
           replayScratchTilt.setFromAxisAngle(AXIS_X, cameraTiltRad(camTilt));
           shell.camera.position.copy(replayScratchPos);
           shell.camera.quaternion.copy(replayScratchQuat).multiply(replayScratchTilt);
-          if (shell.camera.fov !== ui.settings.cameraFov) {
-            shell.camera.fov = ui.settings.cameraFov;
+          const lensFov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+          if (shell.camera.fov !== lensFov) {
+            shell.camera.fov = lensFov;
             shell.camera.updateProjectionMatrix();
           }
         } else {
           /* Chase camera: smoothed spring arm behind the ghost */
           replayScratchDir.set(0, 0, -1).applyQuaternion(replayScratchQuat);
           const micro = CRAFT_R < 0.15;
-          const BACK = micro ? 0.55 : 1.6;
+          const BACK = simLenToWorld(micro ? 0.55 : 1.6);
           const UP = BACK * 0.35;
           const AHEAD = BACK * 1.1;
           /*
@@ -9301,6 +14449,9 @@ export async function boot({ loading, bootStart, mapId }) {
           }
         }
         setCameraNear(CAMERA_NEAR_OPEN);
+      } else if (careerCamera === 'chase' && (mode === 'flight' || mode === 'paused')) {
+        /* Steam edition: career. See careerChase. */
+        careerChase(nowWall);
       } else {
         /* The camera sits inside the airframe, so the quad must be hidden or
          * you fly looking at the inside of its own outline hull. For one
@@ -9313,9 +14464,14 @@ export async function boot({ loading, bootStart, mapId }) {
         /* The mount, not the held impact frame, is what the predicted view
          * moves: see predictView before the draw. */
         predictCam = !held;
-        setCameraNear(fpvNear(held ? manga.holdPos : fpvPos));
-        if (shell.camera.fov !== ui.settings.cameraFov) {
-          shell.camera.fov = ui.settings.cameraFov;
+        fpvLens = true;
+        /* Sized once, after the predicted view has had its say: where it
+         * moves the eye it sizes the plane there, and the mount's answer
+         * would be thrown away (R3-9). See the foot of predictView. */
+        fpvNearAt = held ? manga.holdPos : fpvPos;
+        const lensFov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+        if (shell.camera.fov !== lensFov) {
+          shell.camera.fov = lensFov;
           shell.camera.updateProjectionMatrix();
         }
       }
@@ -9342,6 +14498,14 @@ export async function boot({ loading, bootStart, mapId }) {
      * there at this container's frame rate is not a capture. Nothing in
      * the shell writes camOverride, and the check is a property read on a
      * scalar, so it allocates nothing. */
+    if (capturing) {
+      /* The capture camera and stick script, then the player's own craft
+       * drawn when the camera is not its eye. */
+      window.__capture.tick();
+      if (camOverride && mode === 'flight') {
+        shell.quad.visible = true;
+      }
+    }
     if (camOverride) {
       shell.camera.position.set(camOverride[0], camOverride[1], camOverride[2]);
       shell.camera.up.set(0, 1, 0);
@@ -9361,7 +14525,11 @@ export async function boot({ loading, bootStart, mapId }) {
       titleAcc -= ts;
       titleStepMs += ts > 100 ? 100 : ts;
     }
+    yardFrame(nowWall);
     if (worldLive) {
+      if (view.onCue !== playCue) {
+        view.onCue = playCue;
+      }
       view.updateAnim(
         mode === 'title'
           ? titleStepMs
@@ -9370,6 +14538,35 @@ export async function boot({ loading, bootStart, mapId }) {
       /* The cars, at the same clock, drawn at the craft's alpha in flight;
        * the title's and the finish's own clocks are whole steps, and the
        * title carries its fraction in titleAcc. */
+      goatFrame();
+      filmFrame();
+      syncBalloons();
+      if (balloonGame) {
+        if (mode === 'title' || (mode === 'flight' && balloonIdle)) {
+          balloonFrame(balloonIdleTick(dt), dt, nowWall);
+        } else if (mode === 'flight') {
+          balloonFrame(simTimeMs - 1 + a - balloonFeedAt, dt, nowWall);
+        } else {
+          /* Paused, results: frozen where it is. */
+          balloonFrame(0, 0, nowWall);
+        }
+      }
+      syncDogfight();
+      fightRoomSync();
+      if (fightGame) {
+        /* A room's bots flown by this page fly on while its pilot is in
+         * the pause menu: the room does not stop for one pilot, and frozen
+         * they hung in the air for everybody else to shoot or cut, as
+         * often as not while the host was in that menu adding them. */
+        const roomBotsHere = fightGame.room && fightGame.host && mode === 'paused';
+        if (mode === 'title' || (mode === 'flight' && balloonIdle) || roomBotsHere) {
+          fightFrame(fightIdleTick(dt), dt, nowWall);
+        } else if (mode === 'flight') {
+          fightFrame(simTimeMs - 1 + a - fightFeedAt, dt, nowWall);
+        } else {
+          fightFrame(0, 0, nowWall);
+        }
+      }
       if (trafficOn) {
         if (mode === 'title') {
           trafficFrame(titleStepMs, titleAcc);
@@ -9378,15 +14575,22 @@ export async function boot({ loading, bootStart, mapId }) {
         } else {
           trafficFrame(simTimeMs, a);
         }
+        if (filmRig) {
+          filmRigFrame();
+        }
       }
 
-      const focus = camOverride
+      /* Watching another pilot, the shadows and the grass's wind go with
+       * the camera riding behind them: at the parked quad they would end
+       * in a hard edge a field away from the quad on screen. */
+      const focus = camOverride || (watchCam && watchCam.on)
         ? shell.camera.position
         : (mode === 'title' ? shell.quad.position : pCurr);
       view.updateShadowFocus(focus);
       /* Wash used to drive grass propwash. Blades are not drawn. The
        * argument stays on the call so every map has one updateWind shape. */
-      const meanRpm = (stateCurr[14] + stateCurr[15] + stateCurr[16] + stateCurr[17]) * 0.25;
+      const meanRpm = (Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
+        + Math.abs(stateCurr[16]) + Math.abs(stateCurr[17])) * 0.25;
       const wash = (mode === 'title' || mode === 'results')
         ? 0.85
         : Math.min(1.3, meanRpm / 9000);
@@ -9417,7 +14621,7 @@ export async function boot({ loading, bootStart, mapId }) {
       } else {
         filmLastDraw = nowWall;
       }
-    } else if (capHz > 0 && worldLive) {
+    } else if (capHz > 0 && worldLive && !capturing) {
       if (nowWall - capLastDraw < 1000 / capHz - 1.0) {
         drawThis = false;
       } else {
@@ -9429,8 +14633,13 @@ export async function boot({ loading, bootStart, mapId }) {
      * this draw waits a frame rather than queue behind it, so what the
      * pilot sees is never two frames older than the sticks. Same contract as
      * the cap above: input and physics have already run. Never for the film
-     * or a replay step capture, whose frames must all be drawn, and only
-     * while Low latency view is on. See gpugate.js for why it waits for the
+     * or a replay step capture, whose frames must all be drawn. It used to
+     * run only while Low latency view was on; since that row went off by
+     * default (2026-11-15) the guard runs whatever the row says, because
+     * with it off the timer loop on Low fed a software rasteriser an
+     * unbounded queue (check:timeryield caught it: 2209 draws, no hand
+     * back) and a saturated GPU queued frames the pilot feels. The guard
+     * never tears; only the canvas's attribute does. See gpugate.js for why it waits for the
      * GPU to be saturated on average before it believes one late fence, and
      * for the timer loop's own stricter rule, passed as the last argument:
      * a timer has no compositor pacing it, so without a bound on the
@@ -9438,8 +14647,8 @@ export async function boot({ loading, bootStart, mapId }) {
      * that grows without limit (the day Frame pacing shipped, that hung a
      * whole browser on the battery's software rasteriser).
      */
-    if (worldLive && drawThis && !film && !replayStepMode
-      && gpuGate.shouldSkip(renderStart, ui.settings.lowLatency !== false, latency.targetMs(), timerLoop)) {
+    if (worldLive && drawThis && !film && !replayStepMode && !capturing
+      && gpuGate.shouldSkip(renderStart, true, latency.targetMs(), timerLoop)) {
       drawThis = false;
     }
     if (worldLive) {
@@ -9467,7 +14676,7 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     if (worldLive && drawThis && predictCam && ui.settings.predictView !== false
       && mode === 'flight' && ui.screen === 'flight' && !replayMode && !film && !camOverride
-      && !landed && !launchStaging && !turtleWait && !turtleFlip.active && !poseLock && !crashReset) {
+      && !landed && !launchStaging && !turtleWait && !turtleFlip.active && !poseLock) {
       const period = latency.displayPeriodMs();
       const late = renderStart - nowWall;
       let horizon = period * (1 + (late > 0 ? Math.floor(late / period) : 0));
@@ -9475,18 +14684,105 @@ export async function boot({ loading, bootStart, mapId }) {
         horizon = PREDICT_MAX_MS;
       }
       predictDelta(stateCurr, horizon, qSpawn, predDp, predDq);
+      predMount.copy(shell.camera.position);
       moveRigid(shell.camera.position, shell.camera.quaternion, shell.quad.position, shell.quad.quaternion,
         predDp, predDq, predR, predV);
       if (shell.camera.position.y < lastCamFloor) {
         shell.camera.position.y = lastCamFloor;
       }
+      /*
+       * NEVER PAST A WALL. A 25 ms lead at 20 m/s is 0.33 m, nearly twice
+       * the craft's radius, so on the frame before a strike the predicted
+       * eye could stand inside the face with a near plane sized for the
+       * mount. One sweep of a ball the size of the least near plane from
+       * the mount to the predicted eye (Colliders.sweepPoint): on a touch
+       * the eye stops where the ball first touches, so the POSITION lead
+       * is cut for that frame and the ROTATION lead, the part of the
+       * prediction the sticks feel most, is kept. In open air nothing
+       * changes. Then the near plane is sized again where the eye now is.
+       */
+      const eyeR = eyeSweepRadius();
+      if (view.colliders) {
+        const t = view.colliders.sweepPoint(
+          predMount.x, predMount.y, predMount.z,
+          shell.camera.position.x, shell.camera.position.y, shell.camera.position.z,
+          eyeR,
+        );
+        predictClippedT = t;
+        if (t >= 0) {
+          shell.camera.position.lerpVectors(predMount, shell.camera.position, t);
+        }
+      }
+      /*
+       * WHAT THE SWEEP CANNOT SEE (R3-7). The sweep knows colliders only,
+       * and the floor clamp above is the MOUNT's floor, so a lead over a
+       * rising slope or a kerb, or into a car or a windmill's sail, can
+       * still put the eye inside one. fpvNear at the eye already asks all
+       * three to size the plane, so the open air frame pays nothing more
+       * for reading its answer: a car or sail nearer than the ball keeps
+       * the mount (the lead is dropped, as a touch at the start of the
+       * sweep would), and a floor nearer than the ball lifts the eye onto
+       * it. Either is a second query on that rare frame only.
+       */
+      let near = fpvNear(shell.camera.position);
+      if (fpvMoverGap < eyeR) {
+        shell.camera.position.copy(predMount);
+        predictClippedT = 0;
+        near = fpvNear(shell.camera.position);
+      } else if (fpvFloorGap < eyeR) {
+        shell.camera.position.y += eyeR - fpvFloorGap;
+        near = fpvNear(shell.camera.position);
+      }
+      setCameraNear(near);
       shell.camera.updateMatrixWorld();
       predictLastMs = horizon;
       predictApplied = true;
     }
+    /* The FPV mount's near plane, where no prediction sized it (R3-9). A
+     * harness camera has sized its own. */
+    if (fpvNearAt && !predictApplied && !camOverride) {
+      setCameraNear(fpvNear(fpvNearAt));
+    }
+    /* Whether the timer judges this frame (src/render/timeryield.js): live
+     * flight only, which is what the timer is for, and only under Auto,
+     * the one pacing it may hand back under, so Timer, always and
+     * ?loop=timer never carry a verdict nothing acted on. Any other frame
+     * ends the stretch it measures, so a gap across a menu or a replay is
+     * not read as a cadence. */
+    const judging = timerPacesNow() && loopForce === null && ui.settings.pacing !== 'timer'
+      && worldLive && mode === 'flight' && ui.screen === 'flight' && !replayMode && !film && !capturing;
+    if (timerJudging && !judging) {
+      timerYield.pause();
+    }
+    timerJudging = judging;
     if (worldLive && drawThis) {
+      placePropView();
+      /* The pilot's fisheye, on their own lens only (live, held on the
+       * impact frame, or a replay seen through it), never the intro, the
+       * finish camera or a chase camera. A uniform, set only when one of
+       * its inputs moved: see src/render/fisheye.js. */
+      setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
+        shell.camera.fov, shell.camera.aspect);
+      if (view.nearBands) {
+        setNearBands(shell.camera);
+      }
       view.post.render();
       gpuGate.submitted(performance.now());
+      timerDraws += 1;
+      if (timerJudging) {
+        timerYield.noteDraw(renderStart);
+      }
+    }
+    /* The verdict, once a frame while judging. A hand back takes effect at
+     * the timer's next tick, which finds timerPacesNow false and passes the
+     * loop to requestAnimationFrame (THE LOOP SWAPS LIVE). */
+    if (timerJudging && timerYield.check()) {
+      timerJudging = false;
+      timerYield.pause();
+      applyLoopMode();
+      if (ui.setTimerYield) {
+        ui.setTimerYield(timerYield.yielded());
+      }
     }
     /* In the same task as the draw: the canvas keeps no drawing buffer, so
      * this is the one moment it still holds the frame. */
@@ -9584,10 +14880,12 @@ export async function boot({ loading, bootStart, mapId }) {
      * the wreck lay still on the ground.
      */
     const motorsTurning = mode === 'flight' && !landed && !isTurtleParked();
-    audioRpm[0] = motorsTurning ? st[14] : 0;
-    audioRpm[1] = motorsTurning ? st[15] : 0;
-    audioRpm[2] = motorsTurning ? st[16] : 0;
-    audioRpm[3] = motorsTurning ? st[17] : 0;
+    /* Magnitudes, for 3D mode's rotors turning backwards: a motor sings at
+     * its speed whichever way round it goes. */
+    audioRpm[0] = motorsTurning ? Math.abs(st[14]) : 0;
+    audioRpm[1] = motorsTurning ? Math.abs(st[15]) : 0;
+    audioRpm[2] = motorsTurning ? Math.abs(st[16]) : 0;
+    audioRpm[3] = motorsTurning ? Math.abs(st[17]) : 0;
     audio.update(audioRpm, motorsTurning ? speed : 0);
     const audioMs = performance.now() - audioStart;
     if (frames > 2 && audioMs > worstAudioMs) {
@@ -9631,7 +14929,12 @@ export async function boot({ loading, bootStart, mapId }) {
        */
       if (view.mode === 'freestyle' && view.colliders) {
         const q = shell.quad.position;
-        trickDetector.near(view.colliders.gapAt(q.x, q.y, q.z, WALL_NEAR_M));
+        /* In the aircraft's metres where that is the smaller query (a whoop
+         * in the town), and never wider than it was: two aircraft metres for
+         * the five inch in a house is a query three and a half times as wide,
+         * measured at 2 to 4 us a frame more in Nick's house, and that is
+         * held for the owner's word with the close calls' probes. */
+        trickDetector.near(view.colliders.gapAt(q.x, q.y, q.z, Math.min(WALL_NEAR_M, simLenToWorld(WALL_NEAR_M))));
       }
       /* The STF mark, on a map that carries one, until this run finds it:
        * see findEgg. Not asked at all while finds are off (MARK_FINDS in
@@ -9644,6 +14947,11 @@ export async function boot({ loading, bootStart, mapId }) {
       if (PARTNER_FINDS && view.marks && view.marks.length && ui.screen === 'flight'
         && frames % EGG_EVERY === 1) {
         findMarks(frames % MARKS_SEEN_EVERY === 1);
+      }
+      /* The map's stickers, a frame after the partners' marks: see
+       * findStickers. */
+      if (view.stickers && view.stickers.length && ui.screen === 'flight' && frames % EGG_EVERY === 2) {
+        findStickers();
       }
       if (view.mode === 'freestyle') {
         const wasOver = score.over();
@@ -9658,6 +14966,11 @@ export async function boot({ loading, bootStart, mapId }) {
         const counterEvents = score.drainEvents();
         noteCounterEvents(counterEvents);
         ui.scoreEvents(counterEvents);
+        /* Steam edition: career. What the counter paid, for a lesson that
+         * judges close calls or a banked combo. */
+        if (career) {
+          career.counter(counterEvents);
+        }
         /*
          * THE HORN.
          *
@@ -9693,6 +15006,34 @@ export async function boot({ loading, bootStart, mapId }) {
         ui.chaseMeter(chase.view());
         ui.chaseEvents(chaseEvents);
       }
+      /* THE HOUSE MAPS READ AS A 1S WHOOP. Nick's and Heads' house are drawn
+       * as the whoop and built at S times life size (`hudScale` in
+       * ./maps/registry.js), flown on whichever plant is chosen, so the OSD
+       * prints what a 1S whoop in a real house would: one cell's volts
+       * (the pack over the plant's cells, not the airframe's 6S) and the
+       * speed divided by S. Display only, like cells and osdSpeed: nothing
+       * that flies or scores reads either. Since 2026-10-23 the houses seat
+       * the whoop and the whoop flies the five inch's plant, so this is read
+       * whatever is seated: it is the HUD the houses had when the owner
+       * said their feel was good.
+       *
+       * AND A WHOOP ROOM THE SAME WAY, on the owner's word of 2026-10-23,
+       * "ensure all ui's are accurate to the craft displayed at the starting
+       * intro scene": a micro track is built MICRO_SCALE times life size
+       * for the same reason the houses are, so its speed, altitude, gate
+       * distance and the freestyle HUD's metres are divided by that. The
+       * whoop's speed comes back on the OSD with it, as a whoop's speed. */
+      /* And the whoop on Bardwell's yard track, which is built at a whoop
+       * room's size for the whoop drawn there. */
+      /* Since the quad picker (2026-10-28) this is the MAP'S multiple of
+       * life size, whichever aircraft flies it, because a world metre over
+       * it is a real metre in the house or the room whatever is in it: a
+       * five inch in Nick's house reads its own speed, and a whoop in the
+       * town reads a whoop's. The speed is the plant's, in sim metres, so it
+       * goes to world metres through the seam first. At every pairing that
+       * flew before the picker these are the numbers they were. */
+      const life = hudLifeScale();
+      setLifeScale(life);
       const p = shell.quad.position;
       const nextGt = view.gates && view.gates[race.nextSceneIndex()];
       ui.setOsd({
@@ -9715,7 +15056,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * airframe's cells. Both whoop and five inch now say what their plant
          * is, so the ratio is 1; it stays because `cells` and the plant are
          * two facts that could part again. Display only. */
-        volts: st[18] * (airframeById(runAirframe).cells / plantFacts(runAirframe).cells),
+        volts: st[18] * airframeById(runAirframe).cells / plantFacts(runAirframe).cells,
         lastLapMs: race.lastLapMs,
         packFrac: (st[18] - plantFacts(runAirframe).cells * 3.3) / (plantFacts(runAirframe).cells * (4.2 - 3.3)),
         /* The same biased fromY every contact query in this file uses, and
@@ -9724,10 +15065,15 @@ export async function boot({ loading, bootStart, mapId }) {
          * craft's own height finds the deck the quad is UNDER rather than
          * the road it is over, and the readout prints a negative altitude
          * under the overbridge. See SURFACE_BIAS. */
-        altitude: p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y),
+        altitude: (p.y - view.height(p.x, p.z, p.y - SURFACE_BIAS, p.y)) / life,
         /* Null on an airframe whose OSD has no speed, and the readout goes.
-         * See osdSpeed in configs/airframes.js. */
-        speedKph: airframeById(runAirframe).osdSpeed ? speed * 3.6 : null,
+         * See osdSpeed in configs/airframes.js: it went because the whoop's
+         * plant is the five inch's and the number was the plant's. Flown
+         * away from its own map (WORLD_SCALE not 1, the quad picker) the
+         * number is the world's, through the scale, so it is the real one
+         * and it shows, as it does in the houses. */
+        speedKph: life !== 1 || WORLD_SCALE !== 1 || airframeById(runAirframe).osdSpeed
+          ? simLenToWorld(speed) * 3.6 / life : null,
         throttle: input.channels.throttle,
         flightMode: (turtleWait || turtleFlip.active) ? 'turtle' : (angleModeOn ? 'angle' : 'acro'),
         /* No damage model, so nothing to count down. How much this run has
@@ -9769,13 +15115,25 @@ export async function boot({ loading, bootStart, mapId }) {
             || Math.abs(ch.pitch) > PAD_FLYING_STICK
             || Math.abs(ch.yaw) > PAD_FLYING_STICK),
         touch: touchFlying,
+        /* On the pad, before this run's first takeoff and with the throttle
+         * still down: the cluster sits on a small ink plate (R2M-11). */
+        padWait: !aloft && !flownThisRun && ch.throttle <= PAD_WAIT_THROTTLE,
+        /* No first-flight card over an Infected round: a pilot landing to
+         * hide had the Weight card over the middle of the picture. Put
+         * away, not retired, so it comes back in a free flight. */
+        quiet: Boolean(fightGame && fightGame.infRules),
       });
+      /* The flight line's one time card (src/ui/ui.js setFlightLineCard):
+       * up on the ground while the line is on screen, the same quiet. */
+      ui.setFlightLineCard(Boolean(view && view.flightLine && view.flightLine.state.shown), aloft,
+        Boolean(fightGame && fightGame.infRules));
       /* The chips fade on the same test: see syncChipFade. */
       ui.syncChipFade(aloft, nowWall);
       updateTargetLock();
     } else if (mode !== 'paused') {
       ui.setStickOverlay({ show: false, roll: 0, pitch: 0, yaw: 0, throttle: 0 });
       ui.setAirSlider(false);
+      ui.setFlightLineCard(false);
       ui.syncChipFade(false, nowWall);
       ui.setTargetLock(LOCK_OFF);
     }
@@ -9797,6 +15155,7 @@ export async function boot({ loading, bootStart, mapId }) {
       };
       ui.paintFcAttitude();
     }
+    syncFlightCursor(nowWall);
     if (touch) {
       /* Nor while a stick key has taken the sticks from the thumbs: the
        * plates go away and the ghost gimbals come, exactly as on a desktop,
@@ -9837,6 +15196,15 @@ export async function boot({ loading, bootStart, mapId }) {
      * so calling it in a condition and again in the body would consume it. */
     const guidedText = (
       ui.guided
+      /* Steam edition: career. A lesson has its own coach. */
+      && !(career && career.owns())
+      /* Quad Ball has its own words (the banner and the count) and the
+       * first flight's lines sat on top of them and the score. The guide
+       * stays armed for the next free flight. Only the ball: other worlds
+       * keep a game object up (the town's), and the guide is theirs. */
+      && !(fightGame && fightGame.ballRules)
+      /* Infected too: RUN! and HOLD are where the guide's lines were. */
+      && !(fightGame && fightGame.infRules)
       && !crashflipOn
       && !turtleRecover
       && lastUpz >= 0
@@ -9855,6 +15223,33 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (input.stickCheck) {
       input.stopStickCheck();
     }
+    /*
+     * THE JOYSTICK PICKER AND THE CALIBRATION WIZARD HOLD THE STICKS ONLY
+     * WHILE THEIR SCREENS ARE UP, by the same rule as Stick help's watch
+     * above. Each one zeroes every channel in poll() for as long as it runs,
+     * which is right while the pilot is answering it, and each was ended only
+     * by its own screen's buttons (leavePadPick, calibrate-cancel, the loop's
+     * calibrate branch). A door that put another screen up over one left it
+     * running behind the flight: bug-97aa6ae3, two pads at boot queue the
+     * picker, a room's link asks "Join this room?" over it, and Join flies
+     * through the room shell's fly, which takes Fly's own path from any
+     * screen but the pause menu. The pilot flew 155 s on "the joystick
+     * picker", every stick at zero: "inside room I am dead". A room race's
+     * grid() does the same from Settings with the wizard up. So whatever
+     * took the screen, the picker or the wizard behind it is over: the
+     * picker keeps the joystick already chosen, as its Cancel does, and says
+     * which one is flying, and the wizard keeps the mapping already saved,
+     * as its Cancel does. check:roompick flies both doors.
+     */
+    if (input.padPick && ui.screen !== 'padpick') {
+      input.cancelPadPick();
+      input.padPickResult = null;
+      notice = { text: `Flying with ${padSum.using}.\nChoose joystick in Settings to pick another.`, untilMs: nowWall + 3600 };
+    }
+    if (input.calibration && ui.screen !== 'calibrate') {
+      input.cancelCalibration();
+      input.calResult = null;
+    }
     const restartSet = input.takeRestartResult();
     if (restartSet && padSum.restart) {
       notice = restartSet === 'saved'
@@ -9870,6 +15265,12 @@ export async function boot({ loading, bootStart, mapId }) {
     const queuedPick = input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
+    }
+    /* The picture has gone and the browser has not given it back: see glLoss.
+     * Renewed every frame while it lasts, so no other notice can hide it, and
+     * it lapses a second after a restore. */
+    if (glLoss.lostAtMs !== null && nowWall - glLoss.lostAtMs >= GL_LOSS_SAY_MS) {
+      notice = { text: 'The graphics card stopped drawing.\nReload the page to get the picture back.', untilMs: nowWall + 1000 };
     }
     /* A notice while a menu is up is the menu's, not the banner's: see
      * setMenuNotice. The banner below only ever says it in flight. */
@@ -9919,6 +15320,11 @@ export async function boot({ loading, bootStart, mapId }) {
           ? `LAUNCH ${deg}\nPunch throttle`
           : `LAUNCH ${deg}\nCentre the stick, then punch`)
         : 'LAUNCH CONTROL\nPitch forward, then centre the stick');
+    } else if (career && career.owns() && !flownThisRun) {
+      /* Steam edition: career. Before the first takeoff the lesson's coach
+       * says what to do; the game's own promise about clocks and gates is
+       * about a different kind of run. */
+      ui.setBanner('');
     } else if (!flownThisRun) {
       /*
        * THE SECOND LINE IS A PROMISE ABOUT WHAT STARTS, and in freestyle it
@@ -9931,7 +15337,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * never ended. It is the one sentence a freestyle pilot reads before
        * they fly, so as far as the seat was concerned the scorer was on and
        * the Scoring row was a lie. See DEFAULTS.freestyleScoring in
-       * src/ui/ui.js for why off is what a pilot gets without asking.
+       * src/ui/ui.js for what a pilot gets without asking.
        *
        * OFF PROMISED NOTHING, because nothing started: the line was dropped
        * and the banner was the takeoff prompt on its own. Since the counter
@@ -9942,15 +15348,32 @@ export async function boot({ loading, bootStart, mapId }) {
        */
       /* A first flight names the control: see src/ui/firstflight.js. */
       const guidedStart = guidedTakeoff(race);
-      const start = guidedStart || (ui.settings.launchControl
+      /* A room's race holds its grid until GO, and a throttle before it is
+       * a false start, so the line says wait rather than throttle up. */
+      const onGrid = Boolean(together && together.onGrid());
+      const start = onGrid ? 'Wait for GO' : (guidedStart || (ui.settings.launchControl
         ? 'L for launch control, or throttle up'
-        : 'Throttle up to take off');
+        : 'Throttle up to take off'));
       /* Practice is the one race that does not end, so it says so on the
        * line that promises what starts. See PRACTICE_LAPS. */
       let second = runLaps === PRACTICE_LAPS
-        ? '\nPractice: no lap limit. The green gate starts your lap'
+        ? (view.racegow
+          ? '\nNon stop: best three in a row kept. The green gate starts your lap'
+          : '\nPractice: no lap limit. The green gate starts your lap')
         : '\nThe green gate starts your lap';
-      if (race.freestyle) {
+      if (race.freestyle && view.filmGame && fightGame) {
+        /* Drift Matsuri: the take is the game, and it starts in the air. */
+        second = view.filmGame.words ? view.filmGame.words.tip : '\nYou are the camera. Film the drift battles for a minute.';
+      } else if (race.freestyle && view.goatGame) {
+        /* The goat map: the herd is the game and it has a clock, so the
+         * freestyle promise of none is not true of it (goathud.js). */
+        second = "\nFly low to herd the goats into Heads' garage. The clock starts at the first goat you move.";
+      } else if (race.freestyle && view.infectedGame) {
+        /* The school flown alone, out of a round: its overlay is down
+         * (syncScoreVisible in src/ui/ui.js, Infected's points are the
+         * game's strip), so it promises no count it will not show. */
+        second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle) {
         /* The counter counts the lines in every position (decision 2), so
          * even Lines only has something to promise now. With Manga and
          * scoring off none of that count is drawn, so the line promises
@@ -9966,8 +15389,20 @@ export async function boot({ loading, bootStart, mapId }) {
             : '\nNo clock and no gates. Gaps and close calls count as you fly them.';
         }
       }
-      ui.setBanner(`${start}${second}`);
-      if (guidedStart) {
+      /* A room's race says what starts in its own panel and countdown, and
+       * the map's promise of no clock is not true of it. */
+      if (together && together.raceRoom()) {
+        second = '';
+      }
+      if (fightGame) {
+        /* A dogfight says it on its own HUD's line, which names the bots
+         * waiting; the banner would sit under its score. */
+        fightExtra.start = start;
+        ui.setBanner('');
+      } else {
+        ui.setBanner(`${start}${second}`);
+      }
+      if (guidedStart && !onGrid) {
         ui.noteGuideShown();
       }
     } else if (guidedText) {
@@ -10031,12 +15466,18 @@ export async function boot({ loading, bootStart, mapId }) {
     if (mode === 'flight' && ui.screen === 'flight' && !replayMode) {
       flightPerf.note(dt, blockMs);
     }
+    /* The Show FPS readout counts the frames that were DRAWN, here, where
+     * the draw's condition is known, and not the callbacks: see notePerf
+     * and the note above PERF_TEXT_MS in ui.js. Off is this one test. */
+    if (ui.settings.showFps === true && (ui.screen === 'flight' || ui.screen === 'paused')) {
+      ui.notePerf(worldLive && drawThis, blockMs, gpuGate.state, latency);
+    }
     /* Every frame, for the display's period, which Auto and the guard
      * measure against: see latency.js. A live world says the GPU could have
      * been pacing this frame whether or not it drew: a draw the guard or the
      * cap held back still waits on a busy GPU's compositing. The Settings
      * studio's craft counts too, and the guard does not time it. */
-    if (!timerLoop) {
+    if (!timerLoop && !capturing) {
       /* Never under the experimental timer loop: these intervals are the
        * timer's own cadence, and the learner would report a refresh rate
        * the display does not have. It holds what it had instead. */
@@ -10051,14 +15492,35 @@ export async function boot({ loading, bootStart, mapId }) {
      * here, at once and through the Render scale path; the preset moves
      * only between runs, below. See autoscale.js.
      */
-    if (ui.settings.graphicsAuto && !timerLoop && mapReady && !swapInFlight && !replayMode && !film && worldLive
+    /* Capture mode measures nothing real: Auto graphics and the latency
+     * learner read the GPU's own fence times, which differ from run to run. */
+    /*
+     * Under the timer, the one watch Auto keeps is for headroom, and only
+     * where the timer is pacing because the preset is Low: see autoWatch and
+     * observeHeadroom in autoscale.js (bug-3402c0cd). Until then Auto stood
+     * down for every frame the timer paced, so a machine on Auto's Low was
+     * never measured again and stayed on Low whatever its GPU.
+     */
+    if (ui.settings.graphicsAuto && !capturing && mapReady && !swapInFlight && !replayMode && !film && worldLive
       && ((mode === 'flight' && ui.screen === 'flight') || (mode === 'title' && ui.screen === 'title'))) {
-      autoScale.observe(dt, renderMs, blockMs, gpuGate.state, drawThis, latency.targetMs());
-      if (autoScale.state.dirty) {
-        autoFactor = autoScale.state.want;
-        applyRenderScale(ui.settings);
-        autoScale.applied(autoFactor);
-        ui.setAutoScale(autoFactor);
+      /* One object, written not allocated: the frame loop allocates
+       * nothing (P8). */
+      autoWatchArg.timer = timerLoop;
+      autoWatchArg.forced = loopForce !== null;
+      autoWatchArg.pacing = ui.settings.pacing;
+      autoWatchArg.graphics = normalizeGraphics(ui.settings.graphics);
+      autoWatchArg.deviceLow = deviceLowByDefault;
+      const watch = autoWatch(autoWatchArg);
+      if (watch === 'all') {
+        autoScale.observe(dt, renderMs, blockMs, gpuGate.state, drawThis, latency.targetMs());
+        if (autoScale.state.dirty) {
+          autoFactor = autoScale.state.want;
+          applyRenderScale(ui.settings);
+          autoScale.applied(autoFactor);
+          ui.setAutoScale(autoFactor);
+        }
+      } else if (watch === 'headroom') {
+        autoScale.observeHeadroom(dt, gpuGate.state, latency.targetMs());
       }
     }
     /*
@@ -10197,8 +15659,44 @@ export async function boot({ loading, bootStart, mapId }) {
    * a parked craft gets takes it down. Coming back, the next frame feeds
    * the live state again and the mix ramps up on the same 30 ms tau.
    */
+  /*
+   * THE SCREEN STAYS AWAKE WHILE THE PAGE IS UP (bug-011db6b9, "the screen
+   * saver kicks in after some time while playing").
+   *
+   * A browser counts a key, a mouse move or a touch as someone being there,
+   * and a radio or a gamepad is none of those: the Gamepad API does not reset
+   * the idle timer. A pilot flying on sticks therefore watched the display
+   * dim or blank mid lap. The Screen Wake Lock API is the browser's own way to
+   * say the page is in use. It is a request, not a promise: a browser without
+   * it, a refusal (battery saver, an insecure page) and a page that is not
+   * visible are all quietly ignored, and the lock is dropped by the browser
+   * whenever the page hides, so it is asked for again each time it comes back.
+   *
+   * Latency: none. Two calls when the page loads or returns to the screen,
+   * nothing in the frame, the input path or the physics.
+   */
+  let wakeLock = null;
+  const keepAwake = () => {
+    if (wakeLock || document.hidden || !navigator.wakeLock) {
+      return;
+    }
+    navigator.wakeLock.request('screen').then((lock) => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) {
+          wakeLock = null;
+        }
+      });
+    }).catch(() => {});
+  };
+  keepAwake();
+  /* A pilot's first tap or key is a gesture some browsers want before they
+   * grant it, so ask again on that, once. */
+  window.addEventListener('pointerdown', keepAwake, { once: true });
+  window.addEventListener('keydown', keepAwake, { once: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
+      keepAwake();
       /* A browser may have suspended the sound while the tab was away. See
        * MotorAudio.wake: a no-op when it is running or was never made. */
       if (ui.settings.sound) {
@@ -10219,6 +15717,7 @@ export async function boot({ loading, bootStart, mapId }) {
       clearTimeout(timerId);
       timerId = 0;
     }
+    rafPeriod.reset();
     /* The sticks' timer that polls the GPU's fences stops with the page,
      * so a fence pending now would come back timed as the whole absence.
      * Dropped untimed: see GATE_FREEZE_MS in gpugate.js. */
@@ -10317,6 +15816,43 @@ export async function boot({ loading, bootStart, mapId }) {
     textures: shell.renderer.info.memory.textures,
     programs: shell.renderer.info.programs ? shell.renderer.info.programs.length : 0,
   });
+  /*
+   * The Show FPS readout's API label and its MEM row: see setPerfSource in
+   * ui.js and vram.js. The row asks every few seconds from inside the frame,
+   * and the walk it answers with visits every node of the scene and every
+   * key of every material, several hundred thousand visits on the town, so
+   * the readout pilots use to report a hitch would make one. So the walk
+   * runs once per world, on the first ask after it is adopted, and again
+   * only when the renderer's own counts of geometries and textures have
+   * moved (a lazy load, a swap) and the pilot is not flying: in flight the
+   * row keeps the world's figure, which is all it is for. window.__memWalks
+   * counts the walks, for scripts/features-check.js.
+   */
+  let memKeyView = null;
+  let memKeyScene = null;
+  let memKeyGeo = -1;
+  let memKeyTex = -1;
+  let memMB = 0;
+  window.__memWalks = 0;
+  ui.setPerfSource({
+    api: shell.renderer.capabilities && shell.renderer.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL',
+    memoryMB: () => {
+      if (!view || !view.scene) {
+        return 0;
+      }
+      const mem = shell.renderer.info.memory;
+      const fresh = view !== memKeyView || view.scene !== memKeyScene;
+      if (fresh || (mode !== 'flight' && (mem.geometries !== memKeyGeo || mem.textures !== memKeyTex))) {
+        memMB = estimateSceneBytes(view.scene).bytes / 1048576;
+        memKeyView = view;
+        memKeyScene = view.scene;
+        memKeyGeo = mem.geometries;
+        memKeyTex = mem.textures;
+        window.__memWalks += 1;
+      }
+      return memMB;
+    },
+  });
   /* Handles the screenshot harness uses to reach a screen that would
    * otherwise need a flown lap. Nothing in the shell reads them. */
   window.__ui = ui;
@@ -10329,22 +15865,90 @@ export async function boot({ loading, bootStart, mapId }) {
    * `race` at call time; this one captured the object identity at boot, so
    * after a map swap it answered with the previous map's race. */
   window.__race = () => race;
+  /* The flight line's state, for scripts/flightline-check.js: harness only. */
+  window.__flightLine = () => (view && view.flightLine ? view.flightLine.state : null);
+  /* Flying together, for scripts/together-shots.js: what is on screen and
+   * the room it is in, or null before anything asked for a room. */
+  window.__together = () => (together ? together.debugState() : null);
+  /* For scripts/together-shots.js: the room's bot seats (src/net/roombots.js). */
+  window.__roomBots = () => (together && together.roomBots ? together.roomBots() : null);
+  /* For scripts/together-shots.js: a Quad Ball room's word to the board, as
+   * the host's ball says it, so a check can end a match without flying one. */
+  window.__ballSend = (msg) => (together ? together.sendBall(msg) : null);
+  /* For scripts/together-shots.js: the watching camera as it is now, and
+   * what one of its frames costs, timed riding behind the pilot watched on
+   * the real map's colliders with a camera of its own. Harness only. */
+  window.__watch = () => ({
+    id: watchId,
+    phase: watchCam ? watchCam.phase : '',
+    cam: shell.camera.position.toArray(),
+    look: new THREE.Vector3(0, 0, -1).applyQuaternion(shell.camera.quaternion).toArray(),
+    fov: shell.camera.fov,
+    quadVisible: shell.quad.visible,
+    craft: pCurr.toArray(),
+    target: watchSeen ? [watchPose.px, watchPose.py, watchPose.pz] : null,
+    /* Where on screen the quad watched is, in CSS pixels. */
+    onScreen: watchSeen ? (() => {
+      const v = new THREE.Vector3(watchPose.px, watchPose.py, watchPose.pz).project(shell.camera);
+      return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+    })() : null,
+    classOn: document.documentElement.classList.contains('tg-watching'),
+    /* The overview: open, the camera's pose, the pilot picked, the trail
+     * length, the steps drawn and the pilots the field has kept. */
+    overview: {
+      on: ovOn,
+      cam: ovCam ? ovCam.pos.toArray() : null,
+      keep: ovKeep,
+      pick: ovPick,
+      trail: ovTrail,
+      steps: ovTrails && ovTrails.mesh.visible ? ovTrails.mesh.geometry.instanceCount : 0,
+      kept: ovField ? [...ovField.pilots.values()].map((p) => p.n) : [],
+    },
+  });
+  window.__watchBench = async (n = 2000) => {
+    const { WatchCam } = await import('./render/watchcam.js');
+    const cam = new WatchCam();
+    const eye = new THREE.PerspectiveCamera(85, 16 / 9, 0.2, 1000);
+    const pose = { ...watchPose, cut: false };
+    cam.go(eye, 0);
+    cam.phase = 'riding';
+    const t0 = performance.now();
+    for (let i = 0; i < n; i += 1) {
+      pose.px += 0.13;
+      cam.frame(eye, pose, i * 16.7, watchWorld, watchHome);
+    }
+    return (performance.now() - t0) / n;
+  };
+  /* The other pilots' craft: how many it is built for and drew last frame. */
+  window.__roomCraft = () => (mpCraft ? { size: mpCraftSize, drawn: mpCraft.group.getObjectByName('room-craft-bodies').count, tagged: mpCraft.tagged(), most: mpCraft.tagMost } : null);
+  /* The yard track's race and where it stands, for the harness. */
+  window.__yard = () => (yard ? {
+    id: yard.track.id,
+    near: yard.near,
+    armed: yard.armed,
+    started: yard.started,
+    next: yard.race.next,
+    laps: yard.race.laps.slice(),
+    /* The key its best is filed under, the best it holds, the weight its
+     * laps are stamped with and whether the running lap was flown on two
+     * machines: scripts/yardmachine-check.js, harness only. */
+    key: yard.race.key,
+    bestMs: yard.race.bestMs,
+    weight: yard.race.weight,
+    mixed: yard.race.mixed,
+    tuned: yard.race.tuned,
+    asking: ui.yardHud.asking,
+    start: { ...yard.track.start },
+    centre: { ...yard.track.centre },
+    y: yard.track.y,
+    scale: yard.track.scale,
+    gates: yard.track.gates.map((g) => ({ ...g.position, heading: g.heading, virtual: g.virtual, centreY: g.aperture.centreY })),
+  } : null);
   /* The whoop room's race line, for the harness: its state, or null on a
    * world that has none. */
   window.__raceLine = () => (view && view.raceLine ? view.raceLine : null);
-  /* The support prompt's session clock, read and set. A check cannot fly
-   * for twenty minutes to reach the line that faulted every frame on
-   * 2026-10-05, so scripts/longflight-check.js sets the clock just short of
-   * it and flies across. Nothing in the shell calls it. */
-  window.__sessionFlight = (ms) => {
-    if (Number.isFinite(ms)) {
-      sessionFlightTimeMs = ms;
-    }
-    return {
-      ms: sessionFlightTimeMs, shown: sessionTimePromptShown, due: sessionTimePromptDue,
-      thresholdMs: SESSION_TIME_PROMPT_MS, prompt: supportPrompt ? supportPromptScreen : null,
-    };
-  };
+  /* Whether the support prompt is up, and on which screen, for the checks. */
+  window.__supportPrompt = () => ({ shown: Boolean(supportPrompt), screen: supportPrompt ? supportPromptScreen : null });
   /* P12 and P13 are audio budgets, and neither can be read while the audio
    * context is null: update() returns immediately and reports a cost of
    * nothing. A capture run has to click the page to satisfy the browser's
@@ -10436,6 +16040,13 @@ export async function boot({ loading, bootStart, mapId }) {
    * scoring path and not a mock of it.
    */
   window.__score = () => score.summary();
+  /* Balloon chase, for its checks: the game, or null while it is off. */
+  window.__balloons = () => balloonGame;
+  /* Dogfight, for its checks: the game, or null while there is none. */
+  window.__dogfight = () => fightGame;
+  window.__dogfightView = () => fightView;
+  window.__dogfightHud = () => fightHud;
+  window.__balloonCraft = () => ({ ...balloonCraft });
   /*
    * THE COUNTER, for the checks and the flown rigs: the live view (the
    * HUD's, skim meter included), the summary, the newest events the HUD was
@@ -10526,6 +16137,16 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return view.colliders.gapAt(x, y, z, r);
   };
+  /* The predicted view's eye sweep, as the frame asks it (radius
+   * eyeSweepRadius). Harness only: check:features eye times it in the town. */
+  window.__eyeSweep = (ax, ay, az, bx, by, bz) => (view.colliders
+    ? view.colliders.sweepPoint(ax, ay, az, bx, by, bz, eyeSweepRadius()) : -1);
+  window.__eyeSweepRadius = () => eyeSweepRadius();
+  /* The near plane as the frame sizes it at a point, colliders, cars,
+   * sails and floor: the one fpvNear a predicted frame now pays (R3-9).
+   * Harness only. */
+  const fpvNearProbe = new THREE.Vector3();
+  window.__fpvNear = (x, y, z) => fpvNear(fpvNearProbe.set(x, y, z));
   window.__segmentCrossesAny = (ax, ay, az, bx, by, bz) => {
     if (!view.colliders) {
       return false;
@@ -10765,6 +16386,25 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Which control mode the plant is actually in. A rig that thinks it is
    * flying acro and is not measures nothing: angle cannot loop. */
   window.__flightMode = () => (angleModeOn ? 'angle' : 'acro');
+  /* Whether the module is flying prop wash, as the shell last told it. */
+  window.__propwash = () => runWash;
+  /* Realistic physics: the mask the shell gave, what the module says it is
+   * flying, and the gravity the module was last given. */
+  window.__realism = () => ({
+    /* The charge used as the keyboard's hover last saw it, amp hours. */
+    used: packUsedAh,
+    shell: runReal,
+    module: typeof sim.e.sim_realism === 'function' ? sim.e.sim_realism() : null,
+    gravity: runGravityScale,
+    key: recordKey(),
+    tuned: offStock(),
+    forced: physicsForced(),
+  });
+  /* What 3D mode the module is flying, and what the module says it is. */
+  window.__mode3d = () => ({
+    shell: run3d,
+    module: typeof sim.e.sim_3d === 'function' ? sim.e.sim_3d() === 1 : null,
+  });
   /*
    * The air, READ BACK OUT OF THE MODULE rather than out of the menu, which
    * is the same discipline the PIDs panel keeps: a slider that stopped
@@ -10851,7 +16491,7 @@ export async function boot({ loading, bootStart, mapId }) {
   window.__colliderShapes = (opts = {}) => {
     const c = view.colliders;
     const out = {
-      total: 0, boxes: 0, capsules: 0, byKind: {}, poles: 0, bars: 0, near: [], barList: [],
+      total: 0, boxes: 0, capsules: 0, byKind: {}, poles: 0, bars: 0, decks: 0, near: [], barList: [],
     };
     if (!c || !c.fbox) {
       return out;
@@ -10870,6 +16510,7 @@ export async function boot({ loading, bootStart, mapId }) {
       let thick;
       let upright;
       let lowY;
+      let deckShaped = false;
       if (box) {
         /*
          * MIRRORS deriveObstacles' box branch exactly, and the first draft
@@ -10895,6 +16536,24 @@ export async function boot({ loading, bootStart, mapId }) {
           /* Both cross sections, not the smaller of them. */
           thick = thin > h ? thin : h;
           upright = 0;
+        }
+        /*
+         * A DECK, deriveObstacles' third shape (bug-99b6fad9, 2026-11-02): a
+         * slab up to 20 m across, as shallow as a bar, with 1.5 m of air
+         * under it at any of nine points over its plan, asked from a step
+         * under its base so a slab thinner than a step is not its own
+         * ground. Restated, as the two tests below are.
+         */
+        if (foot >= 2 && thin > 0.8 && thin <= 20 && h <= 0.8) {
+          for (const fx of [0.25, 0.5, 0.75]) {
+            for (const fz of [0.25, 0.5, 0.75]) {
+              const x = c.fax[i] + (c.fbx[i] - c.fax[i]) * fx;
+              const z = c.faz[i] + (c.fbz[i] - c.faz[i]) * fz;
+              if (lowY - view.height(x, z, lowY - 0.55 + 0.001) >= 1.5) {
+                deckShaped = true;
+              }
+            }
+          }
         }
       } else {
         const ex = c.fbx[i] - c.fax[i];
@@ -10932,6 +16591,8 @@ export async function boot({ loading, bootStart, mapId }) {
             r: +c.fr[i].toFixed(2),
           });
         }
+      } else if (deckShaped) {
+        out.decks += 1;
       } else if (out.near.length < limit && upright <= 0.3 && len >= 2) {
         /* Horizontal and long, so it wanted to be a bar. Say why it is not. */
         out.near.push({
@@ -10995,8 +16656,20 @@ export async function boot({ loading, bootStart, mapId }) {
       previousMs: previous ? previous.durationMs : null,
       visible: ghostRig.group.visible,
       position: ghostRig.group.position.toArray(),
+      scale: ghostRig.group.scale.x,
       gapMs: ghostGap ? ghostGap.deltaMs : null,
       boardTimes: (ghostBoardTimes || []).length,
+      /* Board top 3: the laps fetched and which extra rigs are in the air. */
+      top: ghostTop.map((l) => l.durationMs),
+      /* Fetched while a lap ran, held for the next lap start. */
+      pendingTop: ghostTopPending ? ghostTopPending.length : 0,
+      extrasVisible: ghostExtraRigs.map((r) => r.group.visible),
+      /* What one rig asks of a frame: its meshes and its tag, each a draw. */
+      rigDraws: (() => {
+        let n = 0;
+        ghostRig.group.traverse((o) => { if ((o.isMesh || o.isSprite) && o.visible) n += 1; });
+        return n;
+      })(),
     };
   };
   /* Arm a ghost from wire base64 directly, the way a board fetch would,
@@ -11084,10 +16757,47 @@ export async function boot({ loading, bootStart, mapId }) {
   });
   window.__race = () => ({
     laps: race ? race.laps : [],
+    /* Where the order stands and where each station is, for the checks that
+     * fly the course (scripts/gate-settings-check.js): harness only. */
+    next: race && !race.freestyle ? race.next : -1,
+    lapStartMs: race ? race.lapStartMs : null,
+    mixed: race ? race.mixed : false,
+    /* The key the race files its best under and the best it holds, for
+     * scripts/bestkey-check.js: harness only. */
+    key: race ? race.key : null,
+    bestMs: race ? race.bestMs : null,
+    gates: race && !race.freestyle
+      ? race.gates.map((g) => ({ x: g.x, y: g.y, z: g.z, az: g.az })) : [],
   });
+  /* The module itself, for scripts/feel-measure.js: a probe wraps its step
+   * to read the state after every 1 ms step, which is the only clock the
+   * flight feel can be measured on without a frame's jitter in it. Read
+   * only by the harness; nothing here calls it. */
+  window.__simModule = () => sim;
+  /* Fly the seated aircraft at another world scale, or null for the one the
+   * map and the aircraft ask for: scripts/feel-measure.js, which flies one
+   * aircraft at two scales on one map to show the seam converts everything.
+   * Between runs, as every scale change is: the craft is set down at the
+   * spawn after it. Harness only. */
+  window.__forceWorldScale = (ws) => {
+    forcedWorldScale = ws == null ? null : Number(ws);
+    if (seatWorldScale()) {
+      uploadPlantWorld();
+      seatWorldFrame();
+    }
+    reset();
+    return WORLD_SCALE;
+  };
+  /* The frame's state array itself, not a copy, so a check can see whether
+   * the step loop made a new one (readStateStep): harness only. */
+  window.__stateRef = () => stateCurr;
+  window.__readStateCalls = () => readStateCalls;
   window.__craftState = () => ({
     mode,
     flownThisRun,
+    /* The run's airtime in sim milliseconds, which the tune invitation counts
+     * (check:tuneinvite): harness only. */
+    airMs: airtimeMs,
     /* The plant's own pack volts, which the OSD scales to the airframe's
      * cells: a check can see the display change and the physics not. */
     packVolts: stateCurr ? stateCurr[18] : null,
@@ -11213,7 +16923,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     poseFromState(stateCurr, pProbe);
     const hy = view.height(pProbe.x, pProbe.z, pProbe.y - SURFACE_BIAS, pProbe.y);
-    const seatY = kind === 'invertedAir' ? hy + 4 : hy + REST_HEIGHT;
+    const seatY = kind === 'invertedAir' ? hy + 4 : hy + restW();
     worldPosToSim(pProbe.x, seatY, pProbe.z, pSim);
     let qw = 1;
     let qx = 0;
@@ -11244,6 +16954,8 @@ export async function boot({ loading, bootStart, mapId }) {
     haveRecoverFrom = false;
     parkedLift = 0;
     liftFloorY = null;
+    parkedViewY = null;
+    parkedFloorRaise = 0;
     adoptSimClock();
     acc = 0;
     groundY = hy;
@@ -11251,7 +16963,7 @@ export async function boot({ loading, bootStart, mapId }) {
     statePrev = stateCurr;
     raiseGroundFromState(stateCurr);
     lastGroundHits = sim.e.sim_ground_contacts();
-    lastClearance = kind === 'invertedAir' ? 4 : REST_HEIGHT;
+    lastClearance = kind === 'invertedAir' ? 4 : restW();
     turtleOnSupport = lastGroundHits > 0 && kind !== 'invertedAir';
     if (kind === 'inverted') {
       turtleOnSupport = true;
@@ -11287,7 +16999,7 @@ export async function boot({ loading, bootStart, mapId }) {
     fpvQuat.copy(qPrev).multiply(qTilt);
     shell.camera.position.copy(fpvPos);
     shell.camera.quaternion.copy(fpvQuat);
-    shell.camera.fov = ui.settings.cameraFov;
+    shell.camera.fov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
     shell.camera.updateProjectionMatrix();
     return window.__craftState();
   };
@@ -11341,6 +17053,26 @@ export async function boot({ loading, bootStart, mapId }) {
     raceHasPrev = true;
     groundHasPrev = true;
     groundPrev.copy(racePrev);
+    return window.__craftState();
+  };
+  /* Harness: __placeCraft, then hold the craft there nose down by
+   * `pitchDeg` with the integrator frozen (poseLock, as __seatCraft's
+   * cameraDown), so a capture of the FPV view at a height and an attitude
+   * is the same picture however slow the rasteriser is. */
+  window.__holdCraft = (x, y, z, pitchDeg = 0) => {
+    if (!window.__placeCraft(x, y, z)) {
+      return null;
+    }
+    const h = (pitchDeg * Math.PI) / 360;
+    worldPosToSim(x, y, z, pSim);
+    const code = sim.e.sim_set_pose(pSim.x, pSim.y, pSim.z, Math.cos(h), 0, Math.sin(h), 0);
+    if (code !== SIM_OK) {
+      return { ok: false, code };
+    }
+    sim.rest();
+    poseLock = true;
+    stateCurr = readState();
+    statePrev = stateCurr;
     return window.__craftState();
   };
   window.__releasePose = () => {
@@ -11464,6 +17196,8 @@ export async function boot({ loading, bootStart, mapId }) {
     flying: angleModeOn ? 'angle' : 'acro',
     keyRaceMode: ui.settings.keyRaceMode,
     keyThrottle: input.keyThrottle,
+    padDeadzone: input.padDeadzone,
+    padThrottle: input.padThrottle,
     keyHover: Math.round(input.kbHover * 1000) / 10,
     /* Which axes are being flown and what they read: see mapReport.
      * bug-c9423f3e could not be checked without it. */
@@ -11508,6 +17242,15 @@ export async function boot({ loading, bootStart, mapId }) {
      * back for it: see gpugate.js. */
     gpuMs: gpuGate.state.samples ? Math.round(gpuGate.state.gpuMs * 10) / 10 : null,
     held: gpuGate.state.skipped,
+    /* Graphics context losses and restores this session, whether one is
+     * open now and for how long: a "black screen, HUD still there" ticket
+     * could not say until bug-97c1f894. */
+    gl: {
+      lost: glLoss.lost,
+      restored: glLoss.restored,
+      lostNow: glLoss.lostAtMs !== null,
+      lostForS: glLoss.lostAtMs !== null ? Math.round((performance.now() - glLoss.lostAtMs) / 1000) : null,
+    },
     /* Key to screen as this browser reports it, and the refresh rate: see
      * latency.js. And whether the flight was fullscreen. */
     keyToScreen: latency.report(),
@@ -11517,6 +17260,9 @@ export async function boot({ loading, bootStart, mapId }) {
      * because the loop changes the meaning of fps, hz and keyToScreen. */
     loop: timerLoop ? 'timer' : 'raf',
     pacing: ui.settings.pacing,
+    /* Null, or why the timer handed the frames to the display this page
+     * and what it measured: see src/render/timeryield.js. */
+    timerYield: timerYield.yielded(),
     /* The predicted view's setting and the horizon it last looked ahead in
      * flight: see predictView before the draw. */
     predict: ui.settings.predictView !== false ? Math.round(predictLastMs * 10) / 10 : 0,
@@ -11547,7 +17293,7 @@ export async function boot({ loading, bootStart, mapId }) {
       upZ: st ? r2(plantUpZ(st)) : null,
       speed: st ? r1(plantSpeed(st)) : null,
       at: [r1(shell.quad.position.x), r1(shell.quad.position.y), r1(shell.quad.position.z)],
-      stillS: stuckSinceMs >= 0 ? r1((simTimeMs - stuckSinceMs) / 1000) : 0,
+      stillS: stuckClock.since >= 0 ? r1((simTimeMs - stuckClock.since) / 1000) : 0,
       setDowns: {
         n: recent.length,
         lastAgoS: last ? Math.round((now - last.atMs) / 1000) : null,
@@ -11557,12 +17303,41 @@ export async function boot({ loading, bootStart, mapId }) {
       sticks: [r2(ch.roll || 0), r2(ch.pitch || 0), r2(ch.yaw || 0), r2(ch.throttle || 0)],
     };
   });
+  /*
+   * THE LESSON AT THE MOMENT OF A REPORT, when one is up. bug-ab2ede66 said
+   * "the mission is not completing after i do the objective" and the report
+   * could not say which lesson, which objective, or what its judge was
+   * waiting for, so the lesson had to be guessed from the flight mode and
+   * where the craft sat. Null outside the career, so an ordinary report does
+   * not grow a key; one short key inside it (the board caps a context at 32
+   * keys and 8000 characters, and a feel report spends 26 and about 2800).
+   */
+  ui.setCareerProbe(() => {
+    if (!(career && career.active())) {
+      return null;
+    }
+    const lesson = career && career.lesson();
+    const st = career && career.status();
+    const cur = st && st.current;
+    const r2 = (v) => Math.round(v * 100) / 100;
+    return {
+      lesson: lesson ? lesson.id : '',
+      state: (career && career.state()) || '',
+      phase: st ? st.phase : '',
+      objective: st ? `${Math.min(st.index + 1, st.count)} of ${st.count}` : '',
+      kind: cur ? cur.kind : '',
+      detail: cur ? cur.detail : '',
+      progress: cur ? r2(cur.progress) : (st && st.phase === 'complete' ? 1 : 0),
+      failed: st && st.failReason ? st.failReason : '',
+      grounded: careerRec.grounded,
+    };
+  });
   ui.setLatencyProbe(() => ({
     supported: latency.supported,
     key: latency.report(),
     hz: latency.refreshHz(),
     gpuMs: gpuGate.state.samples ? gpuGate.state.gpuMs : null,
-    lowLatency: shell.granted.desynchronized && ui.settings.lowLatency !== false,
+    lowLatency: shell.granted.desynchronized && ui.settings.lowLatencyView === true,
   }));
   /*
    * FLIGHT FEEL TUNING'S TWO HANDLES ON THE MODULE, given to the Ui rather
@@ -11588,12 +17363,39 @@ export async function boot({ loading, bootStart, mapId }) {
   /* The predicted view on the last frame: whether it moved the camera, how
    * far ahead it looked and how far it turned and moved the view. Harness
    * only. */
+  /* The props in view and the craft's shadow, as the last frame left them:
+   * src/render/propview.js. `ndc` is where each prop vertex landed on the
+   * picture, as a box, so a check can say how much of the frame they take. */
+  window.__propView = () => {
+    const st = propView.state();
+    const g = propView.props.geometry.getAttribute('position');
+    let box = null;
+    if (g && propView.props.visible) {
+      const v = new THREE.Vector3();
+      box = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
+      for (let i = 0; i < g.count; i += 1) {
+        v.fromBufferAttribute(g, i).applyMatrix4(propView.props.matrix).project(shell.camera);
+        if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1) {
+          box.x0 = Math.min(box.x0, v.x);
+          box.x1 = Math.max(box.x1, v.x);
+          box.y0 = Math.min(box.y0, v.y);
+          box.y1 = Math.max(box.y1, v.y);
+        }
+      }
+    }
+    return { ...st, fpvLens, ndc: box, shadowAt: propView.shadow.visible
+      ? [propView.shadow.matrix.elements[12], propView.shadow.matrix.elements[13], propView.shadow.matrix.elements[14]] : null };
+  };
   window.__predict = () => ({
     on: ui.settings.predictView !== false,
     applied: predictApplied,
     horizonMs: predictLastMs,
     turnDeg: 2 * Math.acos(Math.min(1, Math.abs(predDq.w))) * 180 / Math.PI,
     moveM: predDp.length(),
+    /* The last eye sweep: -1 in open air, else the fraction of the lead kept,
+     * and the near plane the drawn eye was given. */
+    clippedT: predictClippedT,
+    near: shell.camera.near,
     /* The body rate and speed it predicted from, so a probe can check the
      * turn is the rate times the horizon. */
     rateDegS: stateCurr ? Math.hypot(stateCurr[11], stateCurr[12], stateCurr[13]) * 180 / Math.PI : 0,
@@ -11894,6 +17696,24 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* Harness: the STF mark on this map (null where it carries none),
    * whether this run has found it, and this browser's stamp for it. */
+  /* The map's stickers: where each is, and which this browser has found.
+   * Harness only. */
+  window.__clips = () => ({
+    played: clipVoice.played,
+    playing: clipVoice.playing ? clipVoice.playing.name : null,
+    fetched: [...clipVoice.els.keys()],
+    voice: (view && view.clips) || null,
+  });
+  window.__stickers = () => ({
+    stickers: (view.stickers ?? []).map((s) => ({
+      id: s.id, name: s.name, achievement: s.achievement, key: s.key, p: s.p, n: s.n, w: s.w, h: s.h,
+    })),
+    found: [...stickersFound],
+    sheetDecoded: (view.stickers ?? []).every((s) => Boolean(s.sheet && s.sheet.image)),
+    everySighting: view.stickersEverySighting === true,
+    callouts: stickerCallouts,
+    ninety: view.stickersNinety ? { need: view.stickersNinety.need, done: ninetyDone } : null,
+  });
   /* The partners' marks, the same way. Harness only. */
   window.__marks = () => ({
     marks: view.marks ?? [],
@@ -11910,10 +17730,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * only; nothing in the shell reads these. */
   window.__map = () => ({
     id: view.id,
+    /* The Race time pick the world was built with, 'n/a' where it cannot
+     * change the picture: see loadMap. */
+    raceTime: view.raceTime,
+    /* The key the tune invitation counts this course under: harness only. */
+    course: ghostCourseKey(),
     name: view.name,
     mode: view.mode,
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
+    nearBands: Boolean(view.nearBands),
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },
@@ -11926,6 +17752,15 @@ export async function boot({ loading, bootStart, mapId }) {
     ...(view.stats ? view.stats() : {}),
   });
   window.__maps = () => MAPS.map((m) => ({ id: m.id, name: m.name, mode: m.mode }));
+  /* The goat map's herd (src/maps/goats/index.js), for scripts/shots.js
+   * and its own check: every goat's plan point and mode, and the herd
+   * itself, so a capture can put a goat where it needs one. Harness only. */
+  window.__goats = () => (view && view.goatGame ? { goats: view.goatGame.goats(), herd: view.goatGame.herd } : null);
+  /* The yard's cat (src/maps/yardtrack/catdraw.js) on the three maps that
+   * have one, for scripts/shots.js and its own check: the mind, the body
+   * and the mesh, so a capture can put the cat where it needs it and ask
+   * what it is doing. Harness only. */
+  window.__yardCat = () => (view && view.yardCat ? view.yardCat : null);
   /* The declared departure from MultiGP's published obstacle dimensions, so
    * check 15 can assert the threshold file and the course agree about how big
    * a gate is rather than each believing its own copy. Harness only. */
@@ -11945,11 +17780,24 @@ export async function boot({ loading, bootStart, mapId }) {
     view.updateAnim(step);
     return view.stats ? (view.stats().trainOffset ?? null) : null;
   };
+  /*
+   * Put the lap clock at `ms`, so a capture can have the bikes of Ridgeline
+   * MX or the cars of Drift Matsuri where it needs them instead of waiting
+   * a lap at two frames a second. The next frame draws the traffic there.
+   * Harness only; nothing in the shell reads it.
+   */
+  window.__lapTo = (ms) => {
+    simTimeMs = Math.max(0, Math.round(ms));
+    carClockRead = -1;
+    return simTimeMs;
+  };
   /* The active map's scene graph, for measurement. tests/lib/checks.js walks
    * it to assert that reference objects measure what this project claims they
    * measure, which is the only way a scale error gets caught by a check
    * rather than by a reviewer's eye. Harness only. */
   window.__mapScene = () => view.scene;
+  /* Dan's ear, on a RaceGOW room (src/maps/dan/), or null. Harness only. */
+  window.__judge = () => view.judge ?? null;
   /* The three.js namespace, so a measurement in the page can build a Box3
    * without importing a second copy of the library. Harness only. */
   window.__three = THREE;
@@ -12096,10 +17944,1006 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return { map: view.id, kind: probe.kind, periodMs: period, samples: out };
   };
+  /*
+   * Steam edition: career. THE CAREER'S HANDLE ON THE GAME: everything
+   * src/career/controller.js may ask of this file, and nothing else. It
+   * seats a lesson's world and aircraft, starts and stops a run, holds the
+   * lesson's flight mode and camera, and gives the pilot's own world back
+   * when they leave. The controller never touches `mode`, the plant or the
+   * settings itself, so the rules this file keeps about them stay kept here.
+   *
+   * THE PILOT'S OWN, KEPT. A lesson seats the five inch and the lesson's
+   * world through the same settings every other door uses, so the swap and
+   * the airframe change take the same paths and the same guards. What was
+   * seated before is kept in careerSaved and put back by careerLeaveWorld,
+   * the first time a lesson is entered and not again, so a run of lessons
+   * still returns the pilot to the world they came from.
+   */
+  let careerSaved = null;
+
+  /* A lesson's world is keyed by what is in it, its id and name aside, so
+   * two lessons on the same field share one build. */
+  function careerKeyOf(doc) {
+    const text = JSON.stringify({ ...doc, id: '', name: '' });
+    let h = 5381;
+    for (let i = 0; i < text.length; i += 1) {
+      h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    }
+    return `career:${h.toString(36)}.${text.length.toString(36)}`;
+  }
+
+  /* Wait for the world a lesson asked for, or say it will not come. The
+   * swap is started by applySettings and may queue behind one in flight, so
+   * this nudges syncWorld once the way is clear, as the swap's own tail
+   * does. */
+  /* Waits still polling, for career-ui-check.js (window.__career.waits). */
+  let careerWaits = 0;
+  function careerWaitWorld(key, timeoutMs = 90000) {
+    const t0 = performance.now();
+    careerWaits += 1;
+    return new Promise((resolve, reject) => {
+      const tick = () => {
+        if (careerFailed === key) {
+          reject(new Error('This lesson\'s world could not be built.'));
+          return;
+        }
+        /* A later lesson asked for another world: this one will never be
+         * the one built, so the wait ends now rather than polling on to its
+         * timeout, which used to land in the career as an error 90 s after
+         * the pilot had moved on. The career drops it (its load token). */
+        if (careerWorld && careerWorld.key !== key) {
+          reject(new Error('This lesson\'s world was replaced by another.'));
+          return;
+        }
+        if (mapReady && !swapInFlight) {
+          if (loadedCourseKey(view) === key) {
+            resolve(view);
+            return;
+          }
+          if (!worldMatchesSettings()) {
+            syncWorld();
+          }
+        }
+        if (performance.now() - t0 > timeoutMs) {
+          reject(new Error('This lesson\'s world took too long to build.'));
+          return;
+        }
+        setTimeout(tick, 40);
+      };
+      tick();
+    }).finally(() => {
+      careerWaits -= 1;
+    });
+  }
+
+  /* To the title, quietly: the career's screens are over it. */
+  function careerToTitle() {
+    ui.setCareerLesson(null);
+    if (ui.osd) {
+      ui.osd.classList.remove('osd-simple');
+    }
+    if (mode !== 'title') {
+      mode = 'title';
+      reset();
+    }
+    if (ui.screen !== 'title') {
+      ui.show('title');
+    }
+  }
+
+  async function careerEnterWorld(w) {
+    if (!careerSaved) {
+      careerSaved = { map: ui.settings.map, airframe: ui.settings.airframe };
+    }
+    /* A fixed map (the houses, the shop, the town) brings its own
+     * document, so its lessons hand none and are keyed by the map. */
+    const key = careerKeyOf(w.doc || { map: w.map });
+    careerFailed = '';
+    careerWorld = { map: w.map, doc: w.doc, key };
+    careerToTitle();
+    ui.settings.map = w.map;
+    ui.settings.airframe = airframeById(w.airframe || '5inch').id;
+    /* The airframe and the world, on the between runs rules every other
+     * door takes. See applySettings. */
+    applySettings(ui.settings);
+    await careerWaitWorld(key);
+    return view;
+  }
+
+  /* Out of the career with the world as it now stands: the lesson's hold
+   * on the mode, the camera, the simple OSD and the pause menu is let go,
+   * and the pilot's own world is not put back, because they have just
+   * chosen another one (R3-13). careerSaved goes with it: the pick made
+   * since is the pilot's own now. */
+  function careerDropWorld() {
+    careerWorld = null;
+    careerFlightMode = null;
+    careerCamera = null;
+    careerSaved = null;
+    ui.setCareerLesson(null);
+    if (ui.osd) {
+      ui.osd.classList.remove('osd-simple');
+    }
+    syncAngleMode();
+  }
+
+  async function careerLeaveWorld() {
+    careerWorld = null;
+    careerFlightMode = null;
+    careerCamera = null;
+    careerToTitle();
+    const saved = careerSaved;
+    careerSaved = null;
+    if (saved) {
+      ui.settings.map = saved.map;
+      ui.settings.airframe = saved.airframe;
+    }
+    applySettings(ui.settings);
+    ui.renderMenu();
+  }
+
+  /* A fresh run of the lesson, straight in: no pad shot, because the
+   * briefing was the introduction. `then` runs once the run is live. */
+  function careerFly(then) {
+    whenConfigReady(() => {
+      reset();
+      mode = 'flight';
+      ui.show('flight');
+      introMs = -1;
+      careerChaseCam.atMs = -1;
+      if (career) {
+        ui.setCareerLesson(career.lesson());
+      }
+      if (then) {
+        then();
+      }
+    });
+  }
+
+  /* Hold the world still under a career screen: the results, or a briefing
+   * opened from the pause menu. The pause screen is underneath and hidden.
+   * A lesson's results take the race's finish camera, which pulls off the
+   * lens onto the quad where it finished. */
+  function careerFreeze(kind) {
+    if (mode === 'flight') {
+      mode = kind === 'results' ? 'results' : 'paused';
+    }
+    if (ui.screen !== 'paused') {
+      ui.show('paused');
+    }
+  }
+
+  /*
+   * THE CHASE CAMERA the first lessons fly with: behind and above the quad,
+   * turning with its heading and never with its bank, so a first hover is
+   * watched the way a model is flown from the field. Smoothed on the wall
+   * clock, which is the render's own business: nothing here reaches the
+   * physics, and the FPV mount is where every other lesson flies from.
+   */
+  const careerChaseCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), atMs: -1 };
+  const careerChaseFwd = new THREE.Vector3();
+  const careerChaseWant = new THREE.Vector3();
+  const careerChaseLook = new THREE.Vector3();
+  const CAREER_CHASE_BACK = 2.5;
+  const CAREER_CHASE_UP = 1.05;
+  const CAREER_CHASE_AHEAD = 3.5;
+  const CAREER_CHASE_TAU_MS = 220;
+  function careerChase(nowWall) {
+    shell.quad.visible = true;
+    predictCam = false;
+    careerChaseFwd.set(0, 0, -1).applyQuaternion(qPrev);
+    careerChaseFwd.y = 0;
+    if (careerChaseFwd.lengthSq() < 1e-6) {
+      careerChaseFwd.set(0, 0, -1);
+    }
+    careerChaseFwd.normalize();
+    careerChaseWant.copy(pCurr).addScaledVector(careerChaseFwd, -CAREER_CHASE_BACK);
+    careerChaseWant.y += CAREER_CHASE_UP;
+    const floor = view.height(careerChaseWant.x, careerChaseWant.z, careerChaseWant.y, careerChaseWant.y) + 0.35;
+    if (careerChaseWant.y < floor) {
+      careerChaseWant.y = floor;
+    }
+    careerChaseLook.copy(pCurr).addScaledVector(careerChaseFwd, CAREER_CHASE_AHEAD);
+    careerChaseLook.y = pCurr.y + 0.2;
+    const dt = careerChaseCam.atMs < 0 ? Infinity : Math.max(0, nowWall - careerChaseCam.atMs);
+    careerChaseCam.atMs = nowWall;
+    if (!Number.isFinite(dt) || dt > 400 || careerChaseCam.pos.distanceToSquared(careerChaseWant) > 400) {
+      careerChaseCam.pos.copy(careerChaseWant);
+      careerChaseCam.look.copy(careerChaseLook);
+    } else {
+      const k = 1 - Math.exp(-dt / CAREER_CHASE_TAU_MS);
+      careerChaseCam.pos.lerp(careerChaseWant, k);
+      careerChaseCam.look.lerp(careerChaseLook, k);
+    }
+    shell.camera.up.set(0, 1, 0);
+    shell.camera.position.copy(careerChaseCam.pos);
+    shell.camera.lookAt(careerChaseCam.look);
+    if (shell.camera.fov !== 70) {
+      shell.camera.fov = 70;
+      shell.camera.updateProjectionMatrix();
+    }
+    setCameraNear(CAMERA_NEAR_OPEN);
+  }
+
+  /* What the watching camera asks of the map: the ground under a point,
+   * and how far a point is from the nearest solid. Made once, not once a
+   * frame; `view` is read when they are called, so a new map needs none. */
+  const watchWorld = {
+    floor: (x, z, y) => view.height(x, z, y, y),
+    gap: (x, y, z) => (view.colliders ? view.colliders.gapAt(x, y, z, 0.4) : Infinity),
+  };
+  /* Where the camera lands on the way back: the goggles, as this frame
+   * worked them out, and the pilot's own lens. */
+  const watchHome = { pos: fpvPos, quat: fpvQuat, fov: 85 };
+
+  function watchCamReady() {
+    if (watchCam) {
+      return Promise.resolve(watchCam);
+    }
+    if (!watchCamLoading) {
+      watchCamLoading = import('./render/watchcam.js').then(({ WatchCam }) => {
+        watchCam = new WatchCam();
+        return watchCam;
+      }).catch((e) => {
+        watchCamLoading = null;
+        throw e;
+      });
+    }
+    return watchCamLoading;
+  }
+
+  function watchStart(id, same = false) {
+    if (same) {
+      if (!watchId) {
+        return false;
+      }
+      watchId = id;
+      watchSeen = false;
+      return true;
+    }
+    if (!id || camOverride) {
+      return false;
+    }
+    if (mode === 'flight' && ui.screen === 'flight') {
+      ui.act('pause');
+      ui.show('paused');
+    }
+    if (mode !== 'paused' || ui.screen !== 'paused') {
+      return false;
+    }
+    /* From the overview down behind a pilot: the overview is put away and
+     * the camera flies from where it is. */
+    if (ovOn) {
+      ovOn = false;
+      ovPick = id;
+      document.documentElement.classList.remove('tg-overview');
+      if (ovTrails) {
+        ovTrails.hide();
+      }
+    }
+    /* The pad shot is over: the pilot has already seen their quad, and
+     * coming home into the middle of it would cut the camera away again. */
+    introMs = -1;
+    watchId = id;
+    watchSeen = false;
+    document.documentElement.classList.add('tg-watching');
+    /* The pause menu is hidden, not gone: nothing on it keeps the focus,
+     * or Enter would press a row the pilot cannot see. */
+    if (document.activeElement && document.activeElement !== document.body
+        && !document.activeElement.closest('#tg')) {
+      document.activeElement.blur();
+    }
+    watchCamReady().then((cam) => {
+      if (watchId === id) {
+        cam.free(null);
+        cam.go(shell.camera, performance.now());
+      }
+    }).catch((e) => {
+      watchStop(true);
+      mpSay(`Could not watch.\n${e.message ?? e}`, 5000);
+    });
+    return true;
+  }
+
+  function watchStop(now) {
+    const flying = Boolean(watchCam && watchCam.on);
+    if (!watchId && !flying && !ovOn) {
+      return;
+    }
+    watchId = 0;
+    watchSeen = false;
+    ovOn = false;
+    ovKeep = false;
+    document.documentElement.classList.remove('tg-overview');
+    if (ovTrails) {
+      ovTrails.hide();
+    }
+    if (now || !flying || mode !== 'paused') {
+      if (watchCam) {
+        watchCam.stop();
+      }
+      document.documentElement.classList.remove('tg-watching');
+      /* Asked home before the camera had left the goggles (its file still
+       * on its way): it is home already, so the flight carries on. */
+      if (!now && !flying && mode === 'paused' && ui.screen === 'paused') {
+        ui.act('resume');
+      }
+      return;
+    }
+    watchCam.leave(shell.camera, performance.now());
+  }
+
+  /* The overview's camera and trails, fetched the first time it opens. */
+  function overviewReady() {
+    if (ovCam) {
+      return Promise.resolve(ovCam);
+    }
+    if (!ovLoading) {
+      ovLoading = Promise.all([import('./render/overviewcam.js'), import('./render/trails.js')]).then(([oc, tr]) => {
+        ovCam = new oc.OverviewCam();
+        ovRig.pos = ovCam.pos;
+        ovRig.quat = ovCam.quat;
+        ovRig.fov = ovCam.fov;
+        ovTrails = tr.buildTrails();
+        ovTrails.lengths = tr.TRAIL_LENGTHS;
+        shell.keepAcrossMaps(ovTrails.mesh);
+        return ovCam;
+      }).catch((e) => {
+        ovLoading = null;
+        throw e;
+      });
+    }
+    return ovLoading;
+  }
+
+  /* What the overview frames: the course's gates, or else every pilot in
+   * the room and this one's own quad, with room round them. */
+  function overviewBounds() {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let y = Infinity;
+    const take = (x, py, z) => {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+      if (py < y) y = py;
+    };
+    if (race && !race.freestyle && race.gates.length) {
+      for (const g of race.gates) take(g.x, g.y, g.z);
+    } else {
+      take(pCurr.x, view ? view.height(pCurr.x, pCurr.z, pCurr.y, pCurr.y) : pCurr.y, pCurr.z);
+      if (ovField) {
+        for (const p of ovField.pilots.values()) take(p.lx, Math.min(p.ly, y), p.lz);
+      }
+      const pad = 15;
+      minX -= pad;
+      maxX += pad;
+      minZ -= pad;
+      maxZ += pad;
+    }
+    return { minX, maxX, minZ, maxZ, y: Number.isFinite(y) ? y : 0 };
+  }
+
+  function overviewAspect() {
+    return shell.camera.aspect || 16 / 9;
+  }
+
+  /*
+   * Into the overview: from flight, the flight pauses with its menu hidden
+   * as it does to watch a pilot; from watching, the camera flies up off the
+   * quad it was behind, and that pilot stays picked.
+   */
+  function overviewStart() {
+    if (ovOn) {
+      return true;
+    }
+    if (camOverride) {
+      return false;
+    }
+    if (watchId) {
+      ovPick = watchId > 0 ? watchId : ovPick;
+      watchId = 0;
+      watchSeen = false;
+    } else {
+      if (mode === 'flight' && ui.screen === 'flight') {
+        ui.act('pause');
+        ui.show('paused');
+      }
+      if (mode !== 'paused' || ui.screen !== 'paused') {
+        return false;
+      }
+      introMs = -1;
+      document.documentElement.classList.add('tg-watching');
+      if (document.activeElement && document.activeElement !== document.body
+          && !document.activeElement.closest('#tg')) {
+        document.activeElement.blur();
+      }
+    }
+    ovOn = true;
+    ovKeep = false;
+    ovThrottle0 = null;
+    document.documentElement.classList.add('tg-overview');
+    Promise.all([watchCamReady(), overviewReady()]).then(([cam, oc]) => {
+      if (!ovOn) {
+        return;
+      }
+      oc.setBounds(overviewBounds());
+      oc.whole(overviewAspect());
+      ovLastMs = performance.now();
+      cam.free(ovRig);
+      cam.go(shell.camera, ovLastMs);
+      if (shell.quad.parent && ovTrails.mesh.parent !== shell.quad.parent) {
+        shell.quad.parent.add(ovTrails.mesh);
+      }
+    }).catch((e) => {
+      watchStop(true);
+      mpSay(`Could not open the overview.\n${e.message ?? e}`, 5000);
+    });
+    return true;
+  }
+
+  /* The overview's buttons and keys, from src/net/together.js. */
+  function overviewDo(what, arg) {
+    if (!ovOn || !ovCam) {
+      return false;
+    }
+    if (what === 'whole' || what === 'map') {
+      ovCam.setBounds(overviewBounds());
+      ovKeep = false;
+      if (what === 'whole') ovCam.whole(overviewAspect());
+      else ovCam.map(overviewAspect());
+    } else if (what === 'pick') {
+      ovPick = arg || 0;
+      if (ovKeep) {
+        ovKeepSeen = false;
+        if (!ovPick) ovKeep = false;
+      }
+    } else if (what === 'keep') {
+      ovKeep = Boolean(arg) && Boolean(ovPick);
+      ovKeepSeen = false;
+      if (!ovKeep) {
+        ovCam.release();
+      }
+    } else if (what === 'trails') {
+      ovTrail = (arg ?? ovTrail + 1) % ovTrails.lengths.length;
+    } else if (what === 'zoom') {
+      ovCam.zoom(arg.steps, arg.ray || null, watchWorld);
+    } else if (what === 'grab') {
+      if (ovKeep && !arg.look) {
+        ovKeep = false;
+        ovCam.release();
+      }
+      if (arg.look) ovCam.look(arg.dx, arg.dy);
+      else ovCam.grab(arg.dx, arg.dy, arg.h, watchWorld);
+    } else if (what === 'turn') {
+      ovCam.look(arg.dx, arg.dy);
+    }
+    return true;
+  }
+
+  /* The pointer's ray from the camera, for a zoom toward it. */
+  const ovRay = new THREE.Vector3();
+  function overviewRay(ndcX, ndcY) {
+    ovRay.set(ndcX, ndcY, 0.5).unproject(shell.camera).sub(shell.camera.position).normalize();
+    return ovRay;
+  }
+
+  /*
+   * The overview's mouse and fingers, on the whole window while it is open
+   * and on nothing otherwise. A mouse: right drag looks round, left drag
+   * grabs the ground, the wheel zooms toward the pointer, and a click
+   * picks the pilot whose tag is nearest it (a second click on the one
+   * picked rides behind them, which together.js decides). Fingers: one
+   * drags the ground, two pinch to zoom, twist to turn, and slide up or
+   * down together to tilt. Anything a press lands on that is the room's
+   * own (a button, the board, the keys sheet, the chip) is left to it.
+   */
+  const ovPointers = new Map();
+  let ovPinch = null;
+  let ovDrag = null;
+  const ovTap = new THREE.Vector3();
+  function ovOwnTarget(e) {
+    const t = e.target;
+    return Boolean(t && t.closest && t.closest('button, a, input, select, textarea, [role="button"], #tg .ovboard, #tg .ovkeys, #tg .roomchip, #tg .modal, #tg .tg-banner.offers'));
+  }
+  function ovPickAt(cx, cy) {
+    const session = together && together.session;
+    if (!ovField || !session) {
+      return 0;
+    }
+    let best = 0;
+    let bestD2 = 60 * 60;
+    for (const [id, p] of ovField.pilots) {
+      if (id === session.you || !session.link.pilots.has(id)) {
+        continue;
+      }
+      ovTap.set(p.lx, p.ly, p.lz).project(shell.camera);
+      if (ovTap.z > 1) {
+        continue;
+      }
+      /* The tag stands over the quad: the gap between the two counts. */
+      const sx = ((ovTap.x + 1) / 2) * innerWidth;
+      const sy = ((1 - ovTap.y) / 2) * innerHeight;
+      const dx = cx - sx;
+      const dy = cy - sy < -30 ? cy - sy + 30 : (cy - sy < 0 ? 0 : cy - sy);
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = id;
+      }
+    }
+    return best;
+  }
+  function ovPinchOf() {
+    const [a, b] = [...ovPointers.values()];
+    return {
+      d: Math.hypot(b.x - a.x, b.y - a.y) || 1,
+      ang: Math.atan2(b.y - a.y, b.x - a.x),
+      my: (a.y + b.y) / 2,
+    };
+  }
+  window.addEventListener('pointerdown', (e) => {
+    if (!ovOn || !ovCam || ovOwnTarget(e)) {
+      return;
+    }
+    ovPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ovPointers.size === 2) {
+      ovPinch = ovPinchOf();
+      ovDrag = null;
+    } else if (ovPointers.size === 1) {
+      ovDrag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, look: e.button === 2, at: performance.now(), moved: false };
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    const pt = ovPointers.get(e.pointerId);
+    if (!ovOn || !ovCam || !pt) {
+      return;
+    }
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    if (ovPointers.size >= 2 && ovPinch) {
+      const now = ovPinchOf();
+      /* One wheel step is 16 percent of the way: a pinch to twice the
+       * spread is the same as about four of them. */
+      overviewDo('zoom', { steps: Math.log(now.d / ovPinch.d) / -Math.log(0.84), ray: null });
+      let dAng = now.ang - ovPinch.ang;
+      if (dAng > Math.PI) dAng -= 2 * Math.PI;
+      if (dAng < -Math.PI) dAng += 2 * Math.PI;
+      overviewDo('turn', { dx: -dAng / 0.0042, dy: (now.my - ovPinch.my) });
+      ovPinch = now;
+      return;
+    }
+    if (!ovDrag) {
+      return;
+    }
+    const dx = e.clientX - ovDrag.x;
+    const dy = e.clientY - ovDrag.y;
+    ovDrag.x = e.clientX;
+    ovDrag.y = e.clientY;
+    if (!ovDrag.moved && Math.hypot(e.clientX - ovDrag.x0, e.clientY - ovDrag.y0) < 6) {
+      return;
+    }
+    if (!ovDrag.moved) {
+      ovDrag.moved = true;
+      overviewDo('grab', { dx: e.clientX - ovDrag.x0 - dx, dy: e.clientY - ovDrag.y0 - dy, h: innerHeight, look: ovDrag.look });
+    }
+    overviewDo('grab', { dx, dy, h: innerHeight, look: ovDrag.look });
+  });
+  const ovPointerEnd = (e) => {
+    if (!ovPointers.has(e.pointerId)) {
+      return;
+    }
+    ovPointers.delete(e.pointerId);
+    const drag = ovDrag;
+    if (ovPointers.size < 2) {
+      ovPinch = null;
+    }
+    if (ovPointers.size === 0) {
+      ovDrag = null;
+    }
+    if (e.type === 'pointerup' && ovOn && drag && !drag.moved && !drag.look && performance.now() - drag.at < 600) {
+      const id = ovPickAt(e.clientX, e.clientY);
+      if (id && together) {
+        together.overviewTap(id);
+      }
+    }
+  };
+  window.addEventListener('pointerup', ovPointerEnd);
+  window.addEventListener('pointercancel', ovPointerEnd);
+  window.addEventListener('wheel', (e) => {
+    if (!ovOn || !ovCam || ovOwnTarget(e)) {
+      return;
+    }
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? innerHeight : 1);
+    const steps = Math.max(-3, Math.min(3, -(e.deltaY * lines) / 100));
+    overviewDo('zoom', { steps, ray: overviewRay((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) });
+  }, { passive: false });
+  window.addEventListener('contextmenu', (e) => {
+    if (ovOn) {
+      e.preventDefault();
+    }
+  });
+
+  /* A stick near its middle is no move at all. */
+  function ovDead(v) {
+    return Math.abs(v) < 0.08 ? 0 : v;
+  }
+
+  /* Once a frame in the overview, before the camera follows it: the keys
+   * held, a radio or a pad's sticks, and the pilot kept in view. */
+  function overviewFrame(nowWall) {
+    const dt = ovLastMs ? nowWall - ovLastMs : 16;
+    ovLastMs = nowWall;
+    const k = input.keys;
+    ovCtl.x = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    ovCtl.z = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
+    ovCtl.y = (k.has('Space') || k.has('KeyE') ? 1 : 0) - (k.has('KeyC') || k.has('ControlLeft') ? 1 : 0);
+    ovCtl.fast = k.has('ShiftLeft') || k.has('ShiftRight');
+    ovCtl.turn = 0;
+    ovCtl.tilt = 0;
+    /* A radio, or a pad, which the game reads as one: the right stick
+     * slides, the left climbs and turns, as on a quad. The throttle is
+     * read from where it was when the overview opened, so a radio's
+     * throttle parked at the bottom does not sink the camera. */
+    if (input.source.startsWith('a radio') && input.mapUsable()) {
+      const c = input.channels;
+      if (ovThrottle0 === null) {
+        ovThrottle0 = c.throttle;
+      }
+      ovCtl.x += ovDead(c.roll);
+      ovCtl.z += ovDead(c.pitch);
+      ovCtl.turn += ovDead(c.yaw);
+      ovCtl.y += ovDead((c.throttle - ovThrottle0) * 2);
+    }
+    if (ovKeep && (ovCtl.x || ovCtl.z)) {
+      ovKeep = false;
+      ovCam.release();
+    }
+    if (ovKeep && ovKeepSeen && !ovCam.keep) {
+      ovCam.keepOn(ovKeepAt.x, ovKeepAt.y, ovKeepAt.z);
+    }
+    ovCam.frame(dt, ovCtl, ovKeep && ovKeepSeen ? ovKeepAt : null, watchWorld);
+  }
+
+  /* The trails, drawn after the camera has its pose for the frame. */
+  function overviewTrails(nowWall) {
+    const session = together && together.session;
+    const len = ovTrails.lengths[ovTrail].ms;
+    if (!session || !ovField || !mpLivery) {
+      ovTrails.hide();
+      return;
+    }
+    const pilots = session.link.pilots;
+    ovTrails.update(ovField, nowWall, len,
+      (id) => {
+        const p = pilots.get(id);
+        return p && id !== session.you ? mpLivery(p.avatar, id) : -1;
+      },
+      (id) => {
+        if (!ovPick) return 1;
+        if (id === ovPick) return 1.6;
+        return ovKeep ? 0.3 : 1;
+      },
+      (id) => ovField.lapStart(id));
+    if (shell.quad.parent && ovTrails.mesh.parent !== shell.quad.parent) {
+      shell.quad.parent.add(ovTrails.mesh);
+    }
+  }
+
+  function watchFrame(nowWall) {
+    watchHome.fov = fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+    if (ovOn && ovCam) {
+      overviewFrame(nowWall);
+    }
+    /* The chase rig stands as far back as the quad is drawn big: see size
+     * in src/render/watchcam.js. */
+    watchCam.size = simLenToWorld(1);
+    const phase = watchCam.frame(shell.camera, watchId && watchSeen ? watchPose : null, nowWall, watchWorld, watchHome);
+    if (ovOn && ovTrails) {
+      overviewTrails(nowWall);
+    }
+    shell.camera.up.set(0, 1, 0);
+    /* The pilot's own quad waits where it was left, and is in the picture
+     * whenever the camera is not inside it. */
+    const inside = simLenToWorld(0.3);
+    shell.quad.visible = shell.camera.position.distanceToSquared(pCurr) > inside * inside;
+    setCameraNear(fpvNear(shell.camera.position));
+    if (phase === 'home') {
+      document.documentElement.classList.remove('tg-watching');
+      shell.quad.visible = false;
+      if (ui.screen === 'paused') {
+        ui.act('resume');
+      }
+    }
+  }
+
+  /*
+   * THE FRAME RECORD a lesson is judged on (src/career/objectives.js), in
+   * the world frame, filled in place: the frame loop allocates nothing for
+   * it. Read on the rendered position and the sim clock the race uses.
+   */
+  const careerRec = {
+    simMs: 0,
+    prev: { x: 0, y: 0, z: 0 },
+    pos: { x: 0, y: 0, z: 0 },
+    vel: { x: 0, y: 0, z: 0 },
+    fwd: { x: 0, y: 0, z: -1 },
+    up: { x: 0, y: 1, z: 0 },
+    speed: 0,
+    height: 0,
+    landed: true,
+    grounded: false,
+    gate: null,
+    lap: null,
+    score: 0,
+    dtMs: 16,
+  };
+  const careerLap = { ms: 0 };
+  const careerVec = new THREE.Vector3();
+  let careerLastSim = -1;
+  function careerFrame(simNow, prev) {
+    const r = careerRec;
+    r.dtMs = careerLastSim < 0 ? 16 : Math.max(0, simNow - careerLastSim);
+    careerLastSim = simNow;
+    r.simMs = simNow;
+    r.prev.x = prev.x;
+    r.prev.y = prev.y;
+    r.prev.z = prev.z;
+    r.pos.x = pCurr.x;
+    r.pos.y = pCurr.y;
+    r.pos.z = pCurr.z;
+    simPosToThree(stateCurr[4], stateCurr[5], stateCurr[6], careerVec);
+    careerVec.applyQuaternion(qSpawn);
+    r.vel.x = landed ? 0 : careerVec.x;
+    r.vel.y = landed ? 0 : careerVec.y;
+    r.vel.z = landed ? 0 : careerVec.z;
+    careerVec.set(0, 0, -1).applyQuaternion(qPrev);
+    r.fwd.x = careerVec.x;
+    r.fwd.y = careerVec.y;
+    r.fwd.z = careerVec.z;
+    careerVec.set(0, 1, 0).applyQuaternion(qPrev);
+    r.up.x = careerVec.x;
+    r.up.y = careerVec.y;
+    r.up.z = careerVec.z;
+    r.landed = landed;
+    /*
+     * ON THE GROUND WITH THE MOTORS TURNING, which `landed` is not: the perch
+     * parks a craft only once the throttle is back under the takeoff latch,
+     * so a pilot who touches down a little under hover and leaves the stick
+     * there sits on the pad unparked for as long as they hold it.
+     * bug-ab2ede66 was a lesson's Land waiting for ever on exactly that
+     * (src/career/objectives.js, the land judge, is the only reader). The
+     * perch's own test, on this frame's plant contacts and pose, minus the
+     * throttle; a turtle, a pose lock or the launch stand is never it.
+     */
+    r.grounded = !landed && lastGroundHits > 0 && !launchStaging && !poseLock
+      && !turtleWait && !turtleFlip.active && stateCurr != null
+      && canPerch(
+        (Math.acos(Math.max(-1, Math.min(1, plantUpZ(stateCurr)))) * 180) / Math.PI,
+        plantSpeed(stateCurr),
+        plantRateMag(stateCurr),
+      );
+    r.speed = landed ? 0 : speedNow;
+    r.height = landed ? 0 : Math.max(0, pCurr.y - view.height(pCurr.x, pCurr.z, pCurr.y - SURFACE_BIAS, pCurr.y));
+    r.gate = careerGateNow;
+    if (careerLapNow != null) {
+      careerLap.ms = careerLapNow;
+      r.lap = careerLap;
+    } else {
+      r.lap = null;
+    }
+    r.score = score.total();
+    career.frame(r);
+  }
+
+  /* The named gaps of the world flying, as the career draws and points at
+   * them: the sill's middle, the width and height, and the turn about +Y
+   * that lays a frame's width along the gap. Once a world. */
+  let careerGapsOf = null;
+  let careerGapList = [];
+  function careerGapZones() {
+    if (careerGapsOf !== view) {
+      careerGapsOf = view;
+      careerGapList = (view && Array.isArray(view.gaps) ? view.gaps : []).map((g) => ({
+        name: g.name,
+        x: g.x,
+        y: g.y,
+        z: g.z,
+        w: g.hw * 2,
+        h: g.h,
+        yaw: Math.atan2(-g.az, g.ax),
+      }));
+    }
+    return careerGapList;
+  }
+
+  function careerSound(name) {
+    if (!ui.settings.sound || !audio.ctx || typeof audio.event !== 'function') {
+      return;
+    }
+    if (name === 'record') {
+      audio.event('gate');
+      audio.event('gate', audio.ctx.currentTime + 0.14);
+      return;
+    }
+    audio.event(name === 'select' ? 'select' : 'gate');
+  }
+
+  const careerShell = {
+    enterWorld: careerEnterWorld,
+    leaveWorld: careerLeaveWorld,
+    dropWorld: careerDropWorld,
+    fly: careerFly,
+    freeze: careerFreeze,
+    idle: careerToTitle,
+    setFlightMode(m) {
+      careerFlightMode = m === 'angle' || m === 'acro' ? m : null;
+      syncAngleMode();
+    },
+    setCamera(c) {
+      careerCamera = c === 'chase' ? 'chase' : null;
+      careerChaseCam.atMs = -1;
+    },
+    /* The lesson's own restart, as R is in flight: the soft ceiling's way
+     * back (R3-10, src/career/controller.js). After the frame that asked,
+     * never inside it, so the step loop and the career finish the frame on
+     * the state they started it with. */
+    restart() {
+      queueMicrotask(() => {
+        if (career && mode === 'flight' && ui.screen === 'flight') {
+          reset();
+        }
+      });
+    },
+    /* The first lessons' simple OSD (R2M-10): one class, CSS does the rest. */
+    simpleOsd(on) {
+      if (ui.osd) {
+        ui.osd.classList.toggle('osd-simple', Boolean(on));
+      }
+    },
+    get camera() {
+      return shell.camera;
+    },
+    get canvas() {
+      return shell.canvas;
+    },
+    scene: () => shell.quad.parent || null,
+    gatesPerLap: () => (race && race.gates ? race.gates.length : 0),
+    gapZones: careerGapZones,
+    groundAt: (x, z) => (view && view.height ? view.height(x, z, 1, 1) : 0),
+    /* The world's solids, which the career reads its trees from
+     * (src/career/trees.js): Tree Line's between two trees. */
+    colliders: () => (view && view.colliders) || null,
+    stickMode: () => ui.settings.stickMode,
+    /* No radio or pad chosen: the briefing names the keys. */
+    flyingOnKeys: () => !input.firstGamepad(),
+    uiScreen: () => ui.screen,
+    /* The Steam edition reports presence and results to Steam; here there
+     * is no platform to tell, and the controller is the same file, so these
+     * are the two calls it makes that this edition answers with nothing.
+     * `achievements` is left out on purpose: the hub shows no button for it. */
+    presence: () => {},
+    onResult: () => {},
+    /* The career is kept in this browser alone (src/career/progress.js);
+     * the Steam edition's is kept with the account, and says so. */
+    cloudSave: false,
+    sound: careerSound,
+    /* Steam edition: career. The lessons flown in the real maps: is a map
+     * in this build, and a map or track from the board by its id (the
+     * Steam edition answers the board's reads from its shelf, see
+     * src/share/board.js), each with a fallback lesson when the answer is
+     * no. */
+    hasMap: (id) => MAPS.some((m) => m.id === id),
+    boardDocument: (kind, id) => (kind === 'track' ? fetchTrackDocument(id) : fetchMapDocument(id))
+      .then((payload) => (payload && payload.document ? payload.document : payload)),
+    /* Steam edition: career. The Paint Shop's pick, on the quad at once;
+     * the renderer reads the same key at boot (src/render/livery.js). */
+    setLivery: (l) => shell.setLivery(l),
+  };
+  /*
+   * The career is fetched when a pilot first opens it, not at boot: it is
+   * menu and lesson code, about 250 kB, and a page that never starts a
+   * lesson should not pay for it. Every hook above asks `career` and finds
+   * null until then, which is the same as not being in the career.
+   */
+  let careerLoading = null;
+  function loadCareer() {
+    if (!careerLoading) {
+      careerLoading = import('./career/controller.js').then((m) => {
+        career = m.createCareer(careerShell);
+        return career;
+      }).catch((e) => {
+        careerLoading = null;
+        throw e;
+      });
+    }
+    return careerLoading;
+  }
+  ui.onCareer = (action) => {
+    if (action === 'career') {
+      /* The pilot's press. A chunk that will not fetch (a flaky link, a
+       * deploy mid session) says so, as loadTogether does, rather than
+       * leaving an unhandled rejection and a card that does nothing. The
+       * harness hooks below keep the rejection, which is their answer. */
+      loadCareer().then((c) => c.openHub(), (e) => {
+        console.warn('career did not load', e);
+        mpSay('Could not open the career. Check the connection, then reload the page.', 6000);
+      });
+    } else if (career && action === 'career-briefing') {
+      career.briefing();
+    } else if (career && action === 'career-hub') {
+      career.backToHub();
+    } else if (career && action === 'career-title') {
+      career.leave();
+    }
+  };
+  /* For the shots and smoke tests: open the career, a lesson's briefing, or
+   * fly it, without a hand on the keys. Harness only. */
+  window.__career = {
+    hub: () => loadCareer().then((c) => c.openHub()),
+    open: (id) => loadCareer().then((c) => c.openLessonById(id)),
+    /* The skill tree (on a part, by id), the fork and Set my level. */
+    tree: (part) => loadCareer().then((c) => c.openTree(part)),
+    fork: () => loadCareer().then((c) => c.openFork()),
+    level: () => loadCareer().then((c) => c.openLevel()),
+    paint: () => loadCareer().then((c) => c.openPaint()),
+    fly: () => career.fly(),
+    state: () => (career ? career.state() : null),
+    status: () => (career ? career.status() : null),
+    /* Lesson world waits still polling: none once every load the pilot
+     * walked away from has let go. */
+    waits: () => careerWaits,
+    leave: () => career.leave(),
+    /* The keycaps in a pad player's hands or a keyboard player's. */
+    hands: (h) => loadCareer().then((c) => c.hands(h)),
+    /* The chase branch draws the airframe, which a parked harness camera
+     * (__setCam) otherwise hides with the lens's own rule. The career card
+     * (scripts/career-card.js) needs the quad in the picture. */
+    chase: (on) => {
+      careerCamera = on ? 'chase' : null;
+      return careerCamera;
+    },
+    /* Stops the plant where it is, as the pause menu does, so a capture's
+     * camera can be set from where the quad will still be when it draws. */
+    pause: () => {
+      careerFreeze('pause');
+      return mode;
+    },
+    camera: () => ({
+      cam: shell.camera.position.toArray().map((v) => +v.toFixed(2)),
+      quad: shell.quad.position.toArray().map((v) => +v.toFixed(2)),
+      visible: shell.quad.visible,
+      parent: shell.quad.parent ? shell.quad.parent.type : null,
+      chase: careerCamera,
+      mode,
+      fov: shell.camera.fov,
+    }),
+  };
+
   window.__budget = (name) => measureBudget(shell, view, { view: name });
   /* Which loop paces the frames now, for the probes that check the Frame
    * pacing setting and the URL force against the loop actually running. */
   window.__loopNow = () => (timerLoop ? 'timer' : 'raf');
+  /* The timer's verdict on itself and the world's draws so far, for
+   * scripts/timeryield-check.js. Reads only. */
+  window.__timerYield = () => ({ loop: timerLoop ? 'timer' : 'raf', yielded: timerYield.yielded(), draws: timerDraws });
+  if (capturing) {
+    window.__capture.attach({
+      subject: captureSubject,
+      /* 0 gives the lens back to the shell. */
+      fov: (v) => {
+        const want = v > 0 ? v : fpvFov(ui.settings.cameraFov, shell.camera.aspect);
+        if (shell.camera.fov !== want) {
+          shell.camera.fov = want;
+          shell.camera.updateProjectionMatrix();
+        }
+      },
+    });
+  }
   applyLoopMode();
   timerOn = true;
   if (timerPacesNow()) {

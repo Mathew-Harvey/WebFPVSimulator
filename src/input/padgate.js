@@ -33,9 +33,11 @@
  * to the menus (until the pilot is in the air again or on the title):
  *
  *   1. SETTLE. The radio is not listened to until the sticks have been at
- *      rest, roll and pitch inside PAD_CALM, for PAD_SETTLE_MS in a row. Any
- *      movement starts the count again. This swallows the release, the
- *      overshoot and the readjusting of a grip.
+ *      rest, roll and pitch inside PAD_CALM, and the menu buttons have not
+ *      changed, for PAD_SETTLE_MS in a row. Any movement or change starts
+ *      the count again. This swallows the release, the overshoot and the
+ *      readjusting of a grip, and a button that never rests (bug-62ec6a8f,
+ *      see stepPadGate).
  *   2. DWELL. After that, roll has to be held PAD_DWELL_MS to count as right
  *      or left, which is select, back or an adjustment. A bump is over in far
  *      less; a person pushing on purpose holds it until the menu answers. The
@@ -98,9 +100,13 @@ export function padDtMs(lastAt, nowMs) {
   return lastAt ? Math.min(PAD_DT_MAX_MS, Math.max(0, nowMs - lastAt)) : 0;
 }
 
+/*
+ * `select` and `back` are the menu buttons as the settle last saw them, or
+ * null before its first poll: see stepPadGate.
+ */
 export function newPadGate() {
   return {
-    hot: false, settling: false, quietMs: 0, rightMs: 0, leftMs: 0,
+    hot: false, settling: false, quietMs: 0, rightMs: 0, leftMs: 0, select: null, back: null,
   };
 }
 
@@ -111,6 +117,8 @@ export function openPadGate(g) {
   g.quietMs = 0;
   g.rightMs = 0;
   g.leftMs = 0;
+  g.select = null;
+  g.back = null;
 }
 
 /* The exposed stretch is over: the pilot is in the air, or on the title. */
@@ -120,6 +128,8 @@ export function closePadGate(g) {
   g.quietMs = 0;
   g.rightMs = 0;
   g.leftMs = 0;
+  g.select = null;
+  g.back = null;
 }
 
 /*
@@ -132,13 +142,43 @@ export function closePadGate(g) {
  * the caller may act, having rewritten `now.right` and `now.left` to the
  * ones that have been held long enough. A gate that is not open is a
  * pass through.
+ *
+ * THE BUTTONS ARE PART OF THE RADIO BEING AT REST. bug-62ec6a8f, a TX16S
+ * MK3 on a Mac: "I press the pause, and it pauses for a second, then starts
+ * playing immediately". Its report's own record (stick.menu) said what did
+ * it, five times running: "select 478ms on paused", 422, 444, 444 and 429,
+ * every one of them in the first 62 ms the settle allowed, which at its 120
+ * frames a second ends about 410 ms after the menu opens. Its button 2, a
+ * menu key, had read both up and down. A press made on purpose does not
+ * land in the same 62 ms window five times; a button line that keeps
+ * changing does, because the settle above was asked only about the sticks,
+ * so a radio whose button never rested was declared settled and its next
+ * change, a frame or few later, was a fresh select of Resume. Why that
+ * radio's channel changes (a pot parked on the threshold, a pulsed or
+ * flashing output) the report cannot say; the shell reproduces the ticket
+ * with any button 0 to 3 that changes faster than the settle.
+ *
+ * So a change of select or back during the settle starts the count again,
+ * as a moving stick does. Changed, not pressed: a switch latched on through
+ * the whole visit is at rest, and a radio whose arming switch is on button
+ * 0 still drives the menu once it is quiet. A radio whose menu button
+ * chatters is never listened to in a visit that began in flight; the
+ * keyboard, the mouse and the touch screen still are. After the settle the
+ * buttons stay instant, as before, so a switch flipped on purpose still
+ * selects. The first poll of a visit has nothing to compare with and is
+ * taken as it is, the way the sticks are.
  */
 export function stepPadGate(g, now, calm, dtMs) {
   if (!g.hot) {
     return true;
   }
   if (g.settling) {
-    g.quietMs = calm ? g.quietMs + dtMs : 0;
+    const select = Boolean(now.select);
+    const back = Boolean(now.back);
+    const still = g.select === null || (select === g.select && back === g.back);
+    g.select = select;
+    g.back = back;
+    g.quietMs = calm && still ? g.quietMs + dtMs : 0;
     if (g.quietMs < PAD_SETTLE_MS) {
       return false;
     }

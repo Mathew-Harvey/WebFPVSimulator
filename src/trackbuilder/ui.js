@@ -35,18 +35,18 @@ import {
   GATE_PRESETS, MICRO_GATE_PRESETS, gatePresetsFor,
   applyGatePreset, matchingGatePreset, presetHeight, levelPitchFor, apertureLevels, apertureShapeOf, openingSizesOf,
   elementHeight, TRACK_CLASS_DEFAULT, trackClassOf, docModeOf, paletteGroupOf, clampByLimits, lowestBase,
-  isLetterPiece, isUnbuilt, letterExtent, pieceLabel,
+  isLetterPiece, isUnbuilt, isJoined, letterExtent, pieceLabel, gateFlagHeight,
 } from './elements.js';
 import { LETTERS, openingCount, openingName } from '../props/letters.js';
 import {
-  aperturesOf, elementById, kindOf, isSequenceable, logosOf, logoForDecal, setOpeningSize,
-  SCENE_TIMES, SCENE_GROUNDS, sceneOf,
+  aperturesOf, elementById, entryAnchor, kindOf, isSequenceable, logosOf, logoForDecal, setOpeningSize,
+  SCENE_TIMES, SCENE_GROUNDS, sceneOf, isNightRace,
 } from './model.js';
 import { gateNumbers, gateNumberOf, sequenceLabel, faceLabel, unsequencedElements } from './sequence.js';
 import { labelOf, MAP_TOOLS, WHOOP_TOOLS, FIVE_INCH_TOOLS, partPiecesFor } from './elements.js';
 import { replacementsFor } from './snap.js';
 import {
-  canBecomeLetter, canBeInvisible, canFlag, flagsAsFlown, flagsOf, roundFlagOf, wallOf, wallFlagsOf, wallIsWoven, wallSizeOf, HURDLE,
+  canBecomeLetter, canBeInvisible, canBeFloating, canBeDecor, canFlag, joinedMembers, flagsAsFlown, flagsOf, roundFlagOf, wallOf, wallFlagsOf, wallIsWoven, wallSizeOf, HURDLE,
   HURDLE_LINES, HURDLE_SIZES, HURDLE_TYPES, canFlyOver, hurdleAngleOf, hurdleLineOf, hurdleSizeOf,
 } from './parts.js';
 import { scaleOf, say as sayLength } from './scale.js';
@@ -70,6 +70,7 @@ import {
 } from '../props/types.js';
 /* What a room's furniture may be sized to, so the fields hold to it. */
 import { isRoomType, clampRoomSize, ROOM_SIZE_MIN, ROOM_SIZE_MAX } from '../props/room.js';
+import { windmillShape } from '../props/windmill.js';
 /* A road's eased line and the drift car's numbers, for the road and vehicle
  * inspectors: the same answers the plan draws and the physics is handed. */
 import { roadOf } from '../maps/built/road.js';
@@ -77,7 +78,6 @@ import { DRIFT } from '../maps/built/traffic.js';
 /* What each canvas calls its ground and its documents. */
 import { wordsFor, CANVAS_WORDS } from './words.js';
 /* The parts a track cannot be published with yet, marked on the palette. */
-import { BOARD_UNKNOWN_TYPES } from '../share/board.js';
 
 /* The small mark a chip on the lap strip wears for the piece it is a pass of. */
 const CHIP_KINDS = {
@@ -163,6 +163,19 @@ function show(x, places = 2) {
    * the string and the old expression chewed the trailing zeros off the
    * number itself: a levels count of 40 displayed as 4, and 100 as 1. */
   return s.includes('.') ? (s.replace(/\.?0+$/, '') || '0') : s;
+}
+
+/* A windmill's sails, in the terms a pilot times a line by: how often one
+ * comes past any point of the disc, and how fast the tips go. */
+function millLine(element) {
+  if (element.type !== 'windmill') {
+    return '';
+  }
+  const s = windmillShape(element);
+  if (!(s.rpm > 0)) {
+    return ` Its sails stand still, ${show(s.R, 1)} m long, the lowest corner ${show(s.H - s.reach, 1)} m up.`;
+  }
+  return ` A sail comes past every ${show(15 / s.rpm, 2)} s, the tips at ${show((s.R * 2 * Math.PI * s.rpm) / 60, 0)} m/s, the lowest corner ${show(s.H - s.reach, 1)} m up.`;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -289,6 +302,11 @@ function figureIcon(figId, levels) {
   }
   return svg;
 }
+
+/* The tallest a flag or a pennant's mast is offered on the card, in metres: a 6 m telescopic pole is the tallest
+ * thing a club carries to a field, and twice that is room to spare without a slip of the keyboard planting a mast
+ * a hundred metres tall. */
+const FLAG_TALLEST = 12;
 
 const FLAG_SIDE_LABEL = {
   left: 'Left', right: 'Right', both: 'Both', top: 'On top',
@@ -518,12 +536,8 @@ export class Panels {
   }
 
   /*
-   * ONE TOOL ON THE PALETTE: its key, its name, and on a whoop canvas, for the
-   * parts the board does not know yet, a line saying so (MENUS-PLAN.md 4.3a).
-   * The author learned that a table, a hoop or a cube could not be published
-   * only by pressing Publish with one placed; said here, it is learned before
-   * it is placed. BOARD_UNKNOWN_TYPES in src/share/board.js is the list, and
-   * the line goes when the board learns them and that list is emptied.
+   * ONE TOOL ON THE PALETTE: its key and its name. It used to carry a line for the parts
+   * the board did not know yet (MENUS-PLAN.md 4.3a); the board knows them all now.
    */
   toolButton(id, key, label, note) {
     const b = el('button', 'tb-tool');
@@ -536,14 +550,7 @@ export class Panels {
      * by its name reads; the note stands under it, beside it in the markup. */
     const words = el('span', 'tb-tool-words');
     words.append(el('span', 'tb-tool-label', label));
-    const notOnBoard = BOARD_UNKNOWN_TYPES.includes(id) || id === 'cube';
-    if (notOnBoard) {
-      b.classList.add('tb-tool-local');
-      words.append(el('span', 'tb-tool-note', 'Not on the board yet'));
-      b.title = `${note} Not on the board yet: a track with one flies and shares as a link, and cannot be published until the board learns it.`;
-    } else {
-      b.title = note;
-    }
+    b.title = note;
     b.append(words);
     b.addEventListener('click', () => this.host.pickTool(id));
     this.paletteButtons.set(id, b);
@@ -1138,7 +1145,7 @@ export class Panels {
 
     if (freestyle) {
       if (isSequenceable(element)) {
-        host.append(el('p', 'tb-help', 'On a map this is furniture: nothing is timed through it and there is no order to fly it in. It is solid, and it is there to thread.'));
+        this.renderMapRaceRow(host, doc, element);
       }
       return;
     }
@@ -1156,7 +1163,9 @@ export class Panels {
         ? `Passes, ${entries.length}`
         : (entries.length > 1 ? 'In the track, twice or more' : 'In the track')));
       if (!entries.length) {
-        host.append(el('p', 'tb-help', 'Not in the flying order.'));
+        host.append(el('p', 'tb-help', element.decor === true
+          ? 'Decor: built and solid, and not part of the race.'
+          : 'Not in the flying order.'));
         host.append(button('Add to the track', 'tb-btn', () => this.host.addToSequence(element.id)));
       }
       for (const { s, i } of entries) {
@@ -1356,7 +1365,7 @@ export class Panels {
     const doorway = element.type === 'hollowChimney'
       ? ` Its doorway is ${show(element.dims.door, 1)} m wide and ${show(hollowDoorHeight(element.dims.door, element.dims.height), 1)} m high.`
       : '';
-    host.append(el('p', 'tb-fig-blurb', `About ${show(tall, 1)} m tall, taking ${show(b.x1 - b.x0, 1)} by ${show(b.z1 - b.z0, 1)} m of ground${sunk}.${doorway}`));
+    host.append(el('p', 'tb-fig-blurb', `About ${show(tall, 1)} m tall, taking ${show(b.x1 - b.x0, 1)} by ${show(b.z1 - b.z0, 1)} m of ground${sunk}.${doorway}${millLine(element)}`));
   }
 
   /* A heading and a row of segment buttons, one of them on: the inspector's
@@ -1913,7 +1922,7 @@ export class Panels {
   }
 
   /*
-   * THE CARD'S WAY IN: what is after the piece, into it and, for a flag, round it, in a word each, and a press opens
+   * THE CARD'S WAY IN: what is after the piece and into it (round a flag has its own rows, cardAround), in a word each, and a press opens
    * the details at the flight path, where the choices are. The card is the room's and this is a row of it; the
    * figures themselves are a screen of pictures, which a floating card is not the place for.
    */
@@ -1939,13 +1948,52 @@ export class Panels {
     });
     const thenFound = around ? null : thenOf(doc, at.id);
     const intoFound = around ? null : intoOf(doc, at.id);
-    if (kind === KIND.MARKER) {
-      card.append(this.cardChoice('Round it', [button1('around', '', around, 'A turn round the flag, flown round and never over.')], 'A turn round the flag'));
-    }
+
     card.append(this.cardChoice('Flight path', [
       button1('then', 'Then', thenFound, 'What the line does after this pass: a turn, a loop, a hop and the rest.'),
       button1('into', 'Into', intoFound, 'What the line does before this pass.'),
     ], 'What the line does after this pass and before it'));
+  }
+
+  /*
+   * ROUND A FLAG, A CONE OR A POLE, ON ITS CARD: the same words a gate's flag is gone round with, so a pilot learns
+   * them once. Which way (the way the pilot turns, so Left keeps the flag on their left), how far (a quarter, a half
+   * or a whole turn) and how (Spiral down, Spiral up, Flat). It was one button that opened the details, which is
+   * where a club pilot did not look; the owner asked for every way round a flag or gate to be there "in a intuitive
+   * and not annoying manner" (2026-11-09). A press lays the figure (flightpaths.js applyAround) as one undo step. With
+   * a figure there, How far and How make it again that way; with none, they say what Left or Right will make, and
+   * stay for the next flag, as a gate's How does. Every figure applyAround makes is on these three rows.
+   */
+  cardAround(card, at, around) {
+    const host = this.host;
+    const spec = around?.spec ?? null;
+    const pick = host.aroundPick;
+    const deg = spec ? spec.deg : pick.deg;
+    const id = spec ? spec.id : pick.id;
+    const lay = (patch) => {
+      Object.assign(host.aroundPick, patch);
+      if (spec || patch.hand) {
+        host.setFlightPath(at.id, 'around', {
+          id: patch.id ?? id, deg: patch.deg ?? deg, hand: patch.hand ?? spec.hand,
+        });
+      } else {
+        this.renderCard();
+      }
+    };
+    card.append(this.cardChoice('Round it', [
+      { label: 'None', on: !spec, run: () => host.clearFlightPath(at.id, 'around'), title: 'Past it on its pass side, no turn round it' },
+      { label: 'Left', on: spec?.hand === 'left', run: () => lay({ hand: 'left' }), title: 'Turn left round it, anticlockwise: it stays on your left' },
+      { label: 'Right', on: spec?.hand === 'right', run: () => lay({ hand: 'right' }), title: 'Turn right round it, clockwise: it stays on your right' },
+    ]));
+    card.append(this.cardChoice('How far', [90, 180, 360].map((d) => ({
+      label: `${d}\u00b0`, on: deg === d, run: () => lay({ deg: d }),
+      title: { 90: 'A quarter turn round it', 180: 'Half way round it and back the way you came', 360: 'All the way round it' }[d],
+    })), 'How far round it the line goes'));
+    card.append(this.cardChoice('How', [
+      ['descend', 'Spiral down', 'Coming down as it goes round'],
+      ['climb', 'Spiral up', 'Climbing as it goes round'],
+      ['turn', 'Flat', 'At one height all the way round'],
+    ].map(([key, word, title]) => ({ label: word, on: id === key, run: () => lay({ id: key }), title })), 'How the line goes round it'));
   }
 
   /*
@@ -2346,6 +2394,48 @@ export class Panels {
     return card;
   }
 
+  /*
+   * A MAP'S RACE, on the inspector of a piece that can be in it: whether it is, which gate it is, and the two things
+   * an author does with it here, turn round the way it is flown and take it out. A piece not in it is furniture, to
+   * thread, and one press puts it on the end of the race. src/maps/built/gaterace.js is what flies it.
+   */
+  renderMapRaceRow(host, doc, element) {
+    const entries = doc.sequence.filter((s) => s.elementId === element.id);
+    const marker = kindOf(element) === KIND.MARKER;
+    if (!entries.length) {
+      host.append(el('h3', null, 'Race'));
+      host.append(el('p', 'tb-help', doc.sequence.length
+        ? `Not in this map\u2019s race, so it is there to thread. Add it and it becomes gate ${doc.sequence.length + 1}.`
+        : 'Not in a race: on a map a gate is there to thread. Put gates in order and the map has a race of its own, timed from the first gate, with the next gate lit and the flight line showing the way.'));
+      const row = el('div', 'tb-row-btns');
+      row.append(button(doc.sequence.length ? 'Add to the race' : 'Start a race here', 'tb-btn', () => this.host.addToSequence(element.id),
+        'Put it on the end of the map\u2019s race'));
+      if (!doc.sequence.length) {
+        row.append(button('How races work', 'tb-btn', () => this.host.openRaceIntro(), 'A page on racing your map'));
+      }
+      host.append(row);
+      return;
+    }
+    host.append(el('h3', null, 'In the race'));
+    for (const seq of entries) {
+      const card = el('div', 'tb-card');
+      const head = el('div', 'tb-card-head');
+      const number = gateNumberOf(doc, seq.id);
+      head.append(
+        el('span', number == null ? 'tb-num tb-num-bend' : 'tb-num', number == null ? '\u00b7' : String(number)),
+        el('span', 'tb-card-title', number == null ? 'A bend in the line' : `Gate ${number} of ${doc.sequence.length}`),
+      );
+      card.append(head);
+      card.append(el('p', 'tb-face', faceLabel(doc, seq)));
+      const row = el('div', 'tb-row-btns');
+      row.append(button(marker ? 'Other side' : 'Reverse', 'tb-btn', () => this.host.flipFace(seq.id),
+        marker ? 'Go round it the other way. X' : 'Fly through it the other way. X'));
+      row.append(button('Take out', 'tb-btn tb-danger', () => this.host.removeSequenceEntry(seq.id), 'Take it out of the race. It stays on the map'));
+      card.append(row);
+      host.append(card);
+    }
+  }
+
   renderFieldSettings(host, doc) {
     host.append(el('p', 'tb-help', 'Nothing selected. Click an element to edit it, or drag a box on empty ground to select several.'));
     if (docModeOf(doc) === 'freestyle') {
@@ -2404,6 +2494,40 @@ export class Panels {
         }, { suffix: 'm', step: 0.5 }),
     );
     host.append(grid);
+
+    /*
+     * DAY OR NIGHT, a five inch track only (isNightRace in model.js). The
+     * track's choice and not the pilot's, so a room flies one picture. The
+     * same segmented control a map's time of day uses, and an edit like any
+     * other, so Undo takes it back.
+     */
+    if (!micro) {
+      host.append(el('h3', null, 'Race time'));
+      const seg = el('div', 'tb-seg');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Race time');
+      const nightNow = isNightRace(doc);
+      for (const [label, want] of [['Day', false], ['Night', true]]) {
+        const on = nightNow === want;
+        const b = button(label, on ? 'tb-seg-btn on' : 'tb-seg-btn', () => {
+          if (isNightRace(this.host.doc) !== want) {
+            this.host.edit('race time', (d) => {
+              if (want) {
+                d.night = true;
+              } else {
+                delete d.night;
+              }
+            });
+          }
+        });
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        seg.append(b);
+      }
+      host.append(seg);
+      host.append(el('p', 'tb-help', nightNow
+        ? 'A night race: a dark sky, a moon, and LED strip round every gate and up every flag. Everybody who flies this track flies it at night.'
+        : 'Flown in daylight. Pick Night for a dark sky with LED strip round every gate.'));
+    }
 
     host.append(el('h3', null, 'Racing line'));
     host.append(this.field('set-tangent', 'Tangent scale', doc.settings.tangentScale, (val) => {
@@ -2768,6 +2892,13 @@ export class Panels {
       if (swap) {
         card.append(swap);
       }
+      /* Two gates, made one: an L or a T, or one wide opening, that counts once in the lap. */
+      const pair = ids.length === 2 ? ids.map((id) => elementById(doc, id)) : [];
+      if (pair.length === 2 && pair.every((e2) => e2 && kindOf(e2) === KIND.APERTURE && !e2.group && !isLetterPiece(e2))) {
+        card.append(el('p', 'tb-help', 'Combine them into one gate: a crossing of either opening counts, in the place of the first one flown. Make both invisible first for an L or T shaped target with nothing built.'));
+        card.append(button('Combine into one gate', 'tb-btn', () => this.host.combineSelected(),
+          'One gate that scores the area of both. Split apart undoes it.'));
+      }
       /* A whole course made one size: Select all, and one press. A cube's faces and a wall's bays are sized as the
        * pieces they are. */
       const loose = ids.map((id) => elementById(doc, id)).filter((e2) => e2 && kindOf(e2) === KIND.APERTURE && !e2.group && !isLetterPiece(e2));
@@ -2842,10 +2973,16 @@ export class Panels {
     this.cardFacing(card, element);
     this.cardLetter(card, element, at);
     this.cardFrame(card, element);
+    this.cardAir(card, element);
+    this.cardJoin(card, element);
     this.cardPassOn(card, element, at);
     this.cardFlags(card, element);
     this.cardHurdle(card, element, touched);
     this.cardRound(card, element, at);
+    /* A flag, a cone or a pole: round it, on a touched screen as well, because it is the one choice a flag has. */
+    if (at && kindOf(element) === KIND.MARKER && element.type !== 'waypoint') {
+      this.cardAround(card, at, aroundOf(doc, at.id));
+    }
     this.cardFlight(card, element, at, touched);
 
     if (touched) {
@@ -2889,6 +3026,10 @@ export class Panels {
       grid.append(fig);
     }
     card.append(grid);
+    const spacing = at ? this.cardSpacing(doc, at, numbers, metric) : null;
+    if (spacing) {
+      card.append(spacing);
+    }
     const swap = this.replaceField(ids);
     if (swap) {
       card.append(swap);
@@ -3018,9 +3159,75 @@ export class Panels {
         }
       }
     }
+    /* A map's race (renderMapRaceRow, said shortly): which gate this is, or one press to put it in. And the cat's
+     * page, for the piece that has one. */
+    if (isSequenceable(element)) {
+      const seq = doc.sequence.find((q) => q.elementId === id);
+      const row = el('div', 'tb-row-btns tb-card-race');
+      if (seq) {
+        const number = gateNumberOf(doc, seq.id);
+        row.append(el('span', 'tb-num', number == null ? '\u00b7' : String(number)),
+          el('span', 'tb-help', number == null ? 'A bend in the race' : `Gate ${number} of the race`));
+        row.append(button(kindOf(element) === KIND.MARKER ? 'Other side' : 'Reverse', 'tb-btn', () => this.host.flipFace(seq.id),
+          'Fly it the other way. X'));
+      } else {
+        row.append(button(doc.sequence.length ? `Make it gate ${doc.sequence.length + 1}` : 'Start a race here', 'tb-btn',
+          () => this.host.addToSequence(id), 'Put it on the end of the map\u2019s race'));
+      }
+      card.append(row);
+    }
+    if (element.type === 'cat') {
+      const row = el('div', 'tb-row-btns');
+      row.append(button('What does the cat do?', 'tb-btn', () => this.host.openCatIntro(), 'A page on the black cat'));
+      card.append(row);
+    }
     card.append(actions);
     /* After the buttons, so a sentence appearing or going after a press moves nothing that is under the finger. */
     this.cardWarnings(card, element, []);
+  }
+
+  /*
+   * HOW FAR TO THE PASSES EITHER SIDE OF THIS ONE, as a line under the card's fields: straight across the ground,
+   * middle to middle, to the gate or flag flown before and the one flown after, skipping the waypoints between (the
+   * pilot sees gates, not waypoints). A club pilot's note on building a real course in the builder: "Getting
+   * scale/distance between gates is always hard in a sim" (2026-11-09). The ruler measures any two points, but it is
+   * a tool to go and fetch; this is the two numbers that matter, already there when a gate is picked up and dragged,
+   * so the spacing can be set against the tape measure on the club's own field. Arithmetic on the document only,
+   * when the card is drawn: nothing per frame.
+   */
+  cardSpacing(doc, at, numbers, metric) {
+    const seq = doc.sequence;
+    const i = seq.indexOf(at);
+    if (i < 0 || seq.length < 2) {
+      return null;
+    }
+    /* Another opening of the same stack is not the next gate: it is this one again, a level up. */
+    const isPass = (q) => q.elementId !== at.elementId && elementById(doc, q.elementId)?.type !== 'waypoint';
+    const find = (dir) => {
+      for (let k = 1; k < seq.length; k += 1) {
+        const q = seq[(i + dir * k + seq.length * k) % seq.length];
+        if (q !== at && isPass(q)) {
+          return q;
+        }
+      }
+      return null;
+    };
+    const here = entryAnchor(doc, at);
+    const say = (q, word) => {
+      const p = q ? entryAnchor(doc, q) : null;
+      if (!p || !here) {
+        return null;
+      }
+      const d = Math.hypot(p.x - here.x, p.y - here.y);
+      const n = numbers.get(q.id);
+      const far = metric ? `${d < 10 ? d.toFixed(1) : Math.round(d)} m` : `${Math.round(d / IN)} in`;
+      return `${far} ${word} ${n != null ? `number ${n}` : (word === 'from' ? 'the one before' : 'the next')}`;
+    };
+    const parts = [say(find(-1), 'from'), say(find(1), 'to')].filter(Boolean);
+    if (!parts.length) {
+      return null;
+    }
+    return el('p', 'tb-help tb-card-spacing', `Straight across the ground: ${parts.join(', ')}.`);
   }
 
   /*
@@ -3073,6 +3280,22 @@ export class Panels {
           this.host.edit('height', (d) => { elementById(d, id).position.z = round6(Math.max(0, val)); });
         }, { step: 0.25, places: 2, min: 0 }));
       }
+      /*
+       * HOW TALL A FLAG STANDS, ON THE CARD. It was a field in the details only, and a club pilot looked for it on
+       * the card and decided it could not be done: "I can't seem to make a flag taller (as in put it higher off the
+       * ground on an extension)" (2026-11-09). A turn flag's pole and a pennant's mast over a gate's header are the
+       * two places a flag is made taller, so each piece offers the one it has. The scoring square beside a turn flag
+       * is at least as tall as the flag (virtualApertureDims), so a taller flag is a taller window as well.
+       */
+      if (element.type === 'flag') {
+        grid.append(this.field(`card-fh-${id}`, 'Flag height (m)', element.dims.height, (val) => {
+          this.host.edit('flag height', (d) => { elementById(d, id).dims.height = round6(Math.min(FLAG_TALLEST, Math.max(0.5, val))); });
+        }, { step: 0.25, places: 2, min: 0.5, max: FLAG_TALLEST }));
+      } else if (flagSideOf(element) && !isUnbuilt(element)) {
+        grid.append(this.field(`card-mast-${id}`, 'Flag mast (m)', gateFlagHeight(element.dims), (val) => {
+          this.host.edit('flag height', (d) => { elementById(d, id).dims.flagH = round6(Math.min(FLAG_TALLEST, Math.max(0.2, val))); });
+        }, { step: 0.25, places: 2, min: 0.2, max: FLAG_TALLEST }));
+      }
     } else {
       const mid = { x: doc.field.width / 2, y: doc.field.depth / 2 };
       const mm = (m) => `${Math.round(m * 1000)} mm`;
@@ -3097,6 +3320,11 @@ export class Panels {
         grid.append(this.field(`card-h-${id}`, 'Height off floor (in)', element.position.z / IN, (val) => {
           this.host.edit('height', (d) => { elementById(d, id).position.z = round6(Math.max(0, val * IN)); });
         }, { step: 1, places: 1, min: 0, suffix: mm(element.position.z) }));
+      }
+      if (element.type === 'flag') {
+        grid.append(this.field(`card-fh-${id}`, 'Flag height (in)', element.dims.height / IN, (val) => {
+          this.host.edit('flag height', (d) => { elementById(d, id).dims.height = round6(Math.min(FLAG_TALLEST, Math.max(4 * IN, val * IN))); });
+        }, { step: 1, places: 1, min: 4, suffix: mm(element.dims.height) }));
       }
     }
     if (def.kind === KIND.APERTURE || def.kind === KIND.START || def.kind === KIND.OBSTACLE) {
@@ -3285,6 +3513,60 @@ export class Panels {
   }
 
   /*
+   * LEGS, AND RACE OR SCENERY, for a gate on a track (not a map, which has no order). A raised gate stands on legs
+   * or hangs in the air; any gate flies in the race or is only there, solid and never asked for. Plain choices, off
+   * by default, so a gate that has neither set reads as it always did.
+   */
+  /* A gate combined into another, or one that has others combined into it: what it is, and the way back to two. */
+  cardJoin(card, element) {
+    const doc = this.host.doc;
+    if (isJoined(element)) {
+      const head = elementById(doc, element.joinedTo);
+      const number = head ? gateNumberOf(doc, doc.sequence.find((q) => q.elementId === head.id)?.id) : null;
+      card.append(el('p', 'tb-help', `Combined into ${number != null ? `gate ${number}` : 'another gate'}: it counts as part of that one, which is lit with it.`));
+      card.append(button('Split apart', 'tb-btn', () => this.host.splitPiece(element.id), 'Make it a gate of its own again, flown right after the first'));
+      return;
+    }
+    const members = joinedMembers(doc, element.id);
+    if (members.length) {
+      card.append(el('p', 'tb-help', `${members.length + 1} gates made one: a crossing of any of them counts as this gate.`));
+      card.append(button('Split apart', 'tb-btn', () => this.host.splitPiece(element.id), 'Make them gates of their own again, flown one after the other'));
+    }
+  }
+
+  cardAir(card, element) {
+    if (docModeOf(this.host.doc) === 'freestyle') {
+      return;
+    }
+    if (canBeFloating(element)) {
+      const floating = element.floating === true;
+      card.append(this.cardChoice('Legs', [
+        {
+          label: 'On legs', on: !floating, run: () => this.host.setPieceFloating(element.id, false),
+          title: 'Uprights run down to the floor, as a raised gate is built',
+        },
+        {
+          label: 'Floating', on: floating, run: () => this.host.setPieceFloating(element.id, true),
+          title: 'Hangs where it is with nothing under it: no legs, no feet. Still solid.',
+        },
+      ], 'Whether a raised gate has legs to the floor'));
+    }
+    if (canBeDecor(element)) {
+      const decor = element.decor === true;
+      card.append(this.cardChoice('In the race', [
+        {
+          label: 'Flown', on: !decor, run: () => this.host.setPieceDecor(element.id, false),
+          title: 'Part of the lap: lit when it is next, counted, and numbered',
+        },
+        {
+          label: 'Decor', on: decor, run: () => this.host.setPieceDecor(element.id, true),
+          title: 'Stays built and solid, and is not part of the race: no prompt, no count, no number. It leaves the flying order.',
+        },
+      ], 'Whether the lap goes through this gate'));
+    }
+  }
+
+  /*
    * WHICH SIDE OF A FLAG THE LINE GOES ROUND, as the compass: the line passes on the north side of it, or the south,
    * or either of the others, and the pass is turned to face that way and kept there. That is what a turn flag at
    * the end of a long oval is, a pass on its far side, and it was a round handle on the plan that had to be dragged
@@ -3323,46 +3605,65 @@ export class Panels {
   }
 
   /*
-   * ROUND THE FLAG, BEFORE THE PASS THE CARD IS ABOUT: the line goes round the pennant on one of the gate's uprights
-   * and through the gate once, spiralling down a whole turn from over the header when Spiral down is on, and round
-   * and straight in when it is off (parts.js addSpiral). Waypoints, one undo step each way. The row shows the figure
-   * that is in front of this pass, as Flags shows the flags: None, or the side it goes round, and Spiral down lit when
-   * it spirals; with none there, Spiral down is what the next press makes. Left and right are as flown, so the side
-   * is the way the pilot turns: clockwise round a flag on the right. A side with no flag on it is offered and
-   * refused, with the reason, because Flags is the row above. `label` lets a wall's card say which bay it is about.
+   * ROUND THE FLAG, AT THE PASS THE CARD IS ABOUT: the line goes round the pennant on one of the gate's uprights, a
+   * whole turn down from over the header and then through (Spiral down), through and then a whole turn up and over
+   * the gate (Spiral up), or round and straight in (Flat) (parts.js addSpiral). Waypoints, one undo step each way. The
+   * first row says which flag, as Flags shows the flags: None, or the side it goes round. The second says how, lit
+   * for the figure that is there, or for what the next press makes when there is none. Left and right are as flown,
+   * so the side is the way the pilot turns: clockwise round a flag on the right. A side with no flag on it is offered
+   * and refused, with the reason, because Flags is the row above. `label` lets a wall's card say which bay it is
+   * about, and `into` keeps it to the figures flown into the pass, because a wall's next bay is the line out of it.
+   *
+   * Spiral up was missing until a club pilot asked for it (2026-11-09): "when a flag is put on a gate the only option
+   * is spiral down, no option for spiral up". The plan they drew uses both.
    */
-  cardRound(card, element, at, label = 'Round the flag') {
+  cardRound(card, element, at, label = 'Round the flag', into = false) {
     /* A letter has no pennant to go round, and nor has a gate with no frame. */
     if (this.host.isWhoopRace() || !at || kindOf(element) !== KIND.APERTURE || isLetterPiece(element) || isUnbuilt(element)) {
       return;
     }
     const has = flagsAsFlown(this.host.doc, at.id);
     const now = roundFlagOf(this.host.doc, at.id);
-    const spiral = now ? now.spiral : this.host.spiralDown;
-    const how = spiral ? 'spiral down a whole turn round' : 'go round';
+    /* A side with no flag on it is still pressed, and puts one there (app.js roundFlag), on any gate that can carry
+     * one standing up. A gate that cannot (tilted past thirty degrees, part of a wall) and has none is not offered a
+     * row it could only refuse. */
+    const canAdd = canFlag(element) && Math.abs(element.pitch ?? 0) < Math.PI / 6 && !wallOf(this.host.doc, element.id);
+    if (!has.left && !has.right && !now && !canAdd) {
+      return;
+    }
+    const nowMode = now ? (now.up ? 'up' : (now.spiral ? 'down' : 'flat')) : null;
+    let mode = nowMode ?? this.host.spiralMode;
+    if (into && mode === 'up') {
+      mode = 'down';
+    }
+    const how = { down: 'spiral down a whole turn round', up: 'go through, then spiral up a whole turn round', flat: 'go round' }[mode];
     const side = (key, word, way) => ({
       label: word,
       on: now?.side === key,
-      disabled: !has[key] && now?.side !== key,
-      run: () => this.host.roundFlag(at.id, key),
-      title: has[key]
-        ? `Before this pass: ${how} the flag on the ${key} hand upright, ${way}, and through the gate`
+      disabled: !has[key] && !canAdd && now?.side !== key,
+      run: () => this.host.roundFlag(at.id, key, mode),
+      title: has[key] || canAdd
+        ? `${how} the flag on the ${key} hand upright, ${way}${mode === 'up' ? ', and over the top of the gate' : ', and through the gate'}${has[key] ? '' : '. A flag goes on that upright'}`
         : `There is no flag on the ${key} hand upright as this pass flies it. Flags puts one there.`,
     });
     card.append(this.cardChoice(label, [
-      { label: 'None', on: !now, run: () => this.host.clearRoundFlag(at.id), title: 'Straight into the gate: no figure in front of this pass' },
+      { label: 'None', on: !now, run: () => this.host.clearRoundFlag(at.id), title: 'Straight through the gate: no figure round its flag' },
       side('left', 'Left', 'anticlockwise'),
       side('right', 'Right', 'clockwise'),
-      {
-        label: 'Spiral down',
-        toggle: true,
-        on: spiral,
-        /* On a pass with the figure in front of it, this makes it again the other way round the same flag. Without
-         * one it is a way of working that stays for the next press, as the Square on the bar does. */
-        run: () => this.host.setSpiralDown(!spiral, now ? at.id : null),
-        title: 'On: a whole turn round the flag, coming down from over the header, then the pass. Off: round the flag and straight in.',
-      },
     ]));
+    const modes = [
+      ['down', 'Spiral down', 'A whole turn round the flag, coming down from over the header, then the pass'],
+      ['up', 'Spiral up', 'The pass, then a whole turn round the flag climbing, and out over the top of the gate'],
+      ['flat', 'Flat', 'Round the flag at the height of the opening and straight in'],
+    ].filter(([key]) => !into || key !== 'up');
+    card.append(this.cardChoice('How', modes.map(([key, word, title]) => ({
+      label: word,
+      on: mode === key,
+      /* On a pass with a figure there, this makes it again the new way round the same flag. Without one it is a way
+       * of working that stays for the next press, as the Square on the bar does. */
+      run: () => this.host.setSpiralMode(key, now ? at.id : null),
+      title,
+    })), 'How the line goes round the flag'));
   }
 
   /* A wall's card: one piece of N bays, how it is flown, how wide a bay is, and which ends carry a pennant. */
@@ -3393,7 +3694,7 @@ export class Panels {
     /* Into the first bay round the flag on its end, which is how a wall with a flag on it is often entered. */
     const into = doc.sequence.find((q) => wall.ids.includes(q.elementId));
     if (into) {
-      this.cardRound(card, elementById(doc, into.elementId), into, 'Into it round the flag');
+      this.cardRound(card, elementById(doc, into.elementId), into, 'Into it round the flag', true);
     }
     actions.insertBefore(button('Reverse', 'tb-btn', () => this.host.reverseWallOf(id), 'Fly the wall the other way. Every pass turns round'), copyBtn);
     card.append(actions);
@@ -3788,10 +4089,23 @@ export class Panels {
      * and no length, because a map has no lap; the drawer is the inspector and the report, so it says Details.
      */
     if (docModeOf(doc) === 'freestyle') {
-      this.stripNode = null;
-      this.stripSig = '';
       const report = this.host.report ?? null;
+      /* A MAP'S RACE: the gates in order as a strip, as a track's lap is, and the button that picks them. Only
+       * once there is a gate on the map to race through. */
+      const racing = doc.sequence.length > 0;
+      const canRace = racing || doc.elements.some((e) => isSequenceable(e));
+      if (!racing) {
+        this.stripNode = null;
+        this.stripSig = '';
+      }
+      const raceOn = this.host.armed === 'route';
       bar.append(
+        ...(racing ? [this.lapStrip()] : []),
+        ...(canRace ? [button(racing ? 'Race' : 'Make a race', raceOn ? 'tb-btn on' : 'tb-btn', () => this.host.raceTool(),
+          racing ? 'Pick the gates in the order they are flown. Backspace takes the last one off' : 'Turn the gates on this map into a race of your own')] : []),
+        ...(raceOn && racing
+          ? [button('Start over', 'tb-btn', () => this.host.startOrderOver(), 'Empty the race and pick it again. One undo brings it back')]
+          : []),
         fig('Things', String(doc.elements.length)),
         fig('Solids', report ? String(report.solids) : '0'),
         fig('Warnings', String(bad), bad ? 'bad' : 'good'),
@@ -3971,6 +4285,12 @@ export class Panels {
         ? `${n} node${n === 1 ? '' : 's'} laid. Tap the next, tap the first to close a loop, tap the last again to finish. Backspace takes one back.${esc}`
         : `${n} node${n === 1 ? '' : 's'} laid. Click the next, click the first to close a loop, double click or Enter to finish. Backspace takes one back. Esc cancels.`;
     }
+    if (armed === 'route') {
+      const put = touched ? ' Tap Race again to put the tool away.' : ' Backspace takes the last gate off. Esc puts the tool away.';
+      return doc.sequence.length
+        ? `Race: ${tap.toLowerCase()} the gate that comes next. ${doc.sequence.length} in so far, and the line shows the way round.${put}`
+        : `Race: ${tap.toLowerCase()} the gate the race starts at, then the next, in the order they are flown. Flags and cones count too, flown round.${put}`;
+    }
     if (armed === 'vehicle') {
       return doc.elements.some((e) => kindOf(e) === KIND.ROAD)
         ? `${tap} a road to put a car on it. On a two lane loop the side you ${tap.toLowerCase()} is the lane it drives.${esc}`
@@ -4038,7 +4358,7 @@ export class Panels {
     box.append(
       el('p', null, first('field')),
       el('p', 'tb-help', 'Or start from a track on the board, and make it yours. Square on the bar keeps new gates on the compass, as a plan is drawn.'),
-      button('Start from a track on the board', 'tb-btn tb-primary', () => this.host.openBoardStarters(), 'The five inch tracks on Tracks and times, each opened as your own copy'),
+      button('Start from a track on the board', 'tb-btn tb-primary', () => this.host.openBoardStarters(), 'The five inch tracks on Maps and Tracks, each opened as your own copy'),
     );
   }
 

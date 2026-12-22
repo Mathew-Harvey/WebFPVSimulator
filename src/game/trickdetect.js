@@ -87,6 +87,11 @@ import { GRAZE_SPEED_MAX } from './collide.js';
  * describes, this file names a trick and tricks.js prices it, is intact.
  */
 import { trickPoints } from './tricks.js';
+/*
+ * The world's metres per metre of the aircraft, for the path side's lengths
+ * and speeds. See THE PATH SIDE IS IN THE AIRCRAFT'S METRES at pathScale.
+ */
+import { simLenToWorld } from '../render/frame.js';
 
 /* One turn, in radians. Written out rather than 2 * Math.PI so that the
  * constant in the file is the constant in the arithmetic. */
@@ -291,6 +296,14 @@ const PATH_MIN_RADIUS = 0.45;
 const PATH_REVERSE_TURNS = 0.08;
 /* A lap cannot run forever: past this it is drift, not a trick. */
 const PATH_MAX_MS = 20000;
+
+/*
+ * The slowest the path may move across a lap's axis and still have a
+ * direction worth turning, in metres per second. A stalled float at the top
+ * of a loop drifts a few centimetres a second, which is noise and not a
+ * heading. See THE PATH'S OWN TURN in stepOneLap.
+ */
+const TURN_SPEED_MIN = 0.5;
 /*
  * Whether the lap's axis lies clearly enough along ONE body axis for the
  * loop's own turn to be attributed to it.
@@ -647,6 +660,34 @@ const SLOPPY_GAP_MS = 600;
  * scoring pattern wins, which is decided by the catalogue at match time.
  */
 export const PATTERNS = [
+  /*
+   * JSL: a Juicy Flick, a Slingshot, then a Laser Flip, flown back to back.
+   * The Juicy is pitch forward to inverted and roll out. The Slingshot is
+   * the whip back: a half flip the other way, nose pulled up. The Laser
+   * Flip is the fast yaw spin that follows, inverted, flown as a whole turn.
+   * Longest match wins, so a pilot who stops after the Slingshot is still
+   * paid for what they flew. The loop ending is the next pattern down.
+   */
+  {
+    name: 'JSL',
+    steps: [
+      { axis: 'pitch', turns: 0.5, dir: 1 },
+      { axis: 'roll', turns: 0.5 },
+      { axis: 'pitch', turns: 0.5, dir: -1 },
+      { axis: 'yaw', turns: 1, inverted: true },
+    ],
+  },
+  {
+    /* The same, ending in the Powerloop round a rail instead of the spin. */
+    name: 'JSL',
+    steps: [
+      { axis: 'pitch', turns: 0.5, dir: 1 },
+      { axis: 'roll', turns: 0.5 },
+      { axis: 'pitch', turns: 0.5, dir: -1 },
+      { path: 'bar', turns: 1, from: 'under', rot: { pitch: 1 } },
+    ],
+  },
+
   /* Three step patterns. These have to be tried before their own prefixes,
    * and the matcher does that by length, not by position in this list. */
   {
@@ -1761,6 +1802,14 @@ class PathRun {
      */
     this.windProj = [0, 0, 0];
     /*
+     * The flight path's direction across the axis on the last step, and
+     * whether there is one. See THE PATH'S OWN TURN in stepOneLap.
+     */
+    this.tvx = 0;
+    this.tvy = 0;
+    this.tvz = 0;
+    this.haveTv = false;
+    /*
      * The same alignments as MAGNITUDES, which is what decides ownership.
      * Averaging the signed components cannot tell a craft rolling about its
      * nose from one yawing through the lap: both average towards nothing.
@@ -1770,6 +1819,10 @@ class PathRun {
      */
     this.magRoll = 0;
     this.magPerp = 0;
+    /* The same per sample, for the wing and the up axis apart. See PITCH
+     * OR YAW in debankLap. */
+    this.magPitch = 0;
+    this.magYaw = 0;
     this.alignN = 0;
     /*
      * The last millisecond this run was winding at all, as against lastMs
@@ -1809,6 +1862,10 @@ class PathRun {
     /* Rate of winding, turns per second, low pass filtered so a single
      * noisy millisecond cannot open or close a run on its own. */
     this.rate = 0;
+    /* How fast the PATH is turning about the axis, turns per second, on the
+     * same filter, signed as the winding is. See HALF WAY ROUND A BAR IS NOT
+     * STOPPED in stepOneLap. */
+    this.turnRate = 0;
     /*
      * Winding accumulated since this obstacle was engaged, whether or not a
      * run is open, plus the rolling snapshots a run backdates itself from.
@@ -1868,7 +1925,9 @@ class PathRun {
     this.obstacle = null;
     this.offMs = 0;
     this.have = false;
+    this.haveTv = false;
     this.rate = 0;
+    this.turnRate = 0;
     this.dirSign = 0;
     this.clearHistory();
   }
@@ -2058,6 +2117,31 @@ const OBJECT_INSIDE = 0.6;
  * turning about the object's own axis do it.
  */
 const OBJECT_NEAR = 3.0;
+/*
+ * THE PATH SIDE IS IN THE AIRCRAFT'S METRES, and the positions it is fed are
+ * the world's.
+ *
+ * Every length and speed above (PATH_TANGENT_ON, PATH_MIN_RADIUS,
+ * PATH_MIN_SPEED, PATH_MAX_RADIUS, OBJECT_NEAR, and the nearMax of the wall
+ * patterns through near()) was measured on a craft for which a world metre
+ * was its own metre. Since the quad picker (the owner, 2026-10-28) that is
+ * true only of the aircraft a map was built for: a five inch in Nick Burns'
+ * house flies 3.5 world metres to its own one, and a whoop in the town
+ * 1 / 3.43. Read in world metres the whoop's orbit of a lamp post had to be
+ * flown three and a half times faster than the same orbit in the house to
+ * count. So each is multiplied by this at the comparison, which is
+ * src/render/frame.js's own conversion and exactly 1 at a world scale of 1,
+ * where every pairing that flew before the picker still flies: x * 1 is x,
+ * to the bit.
+ *
+ * Not the reach of a distance query. gapAt's cost goes as the square of its
+ * reach, and a five inch in a house would ask 56 m where everything else
+ * asks 16; 16 world metres is four and a half of a five inch's in a house,
+ * wider than any figure a room has space for.
+ */
+function pathScale() {
+  return simLenToWorld(1);
+}
 /* How long an approach's closest pass stays relevant to the figure that
  * follows it. A second is about the time between flying over a rail and
  * having committed to the dive around it. */
@@ -2448,8 +2532,9 @@ export class TrickDetector {
    * answer it saw during a run.
    */
   near(metres) {
-    if (metres < this.nearest) {
-      this.nearest = metres;
+    const own = metres / pathScale();
+    if (own < this.nearest) {
+      this.nearest = own;
     }
   }
 
@@ -2704,7 +2789,8 @@ export class TrickDetector {
     /* Too slow for a direction of travel to mean anything. Hold the turn
      * open but stop counting, the same way a lap holds through the top of a
      * loop where the craft is barely moving. */
-    if (sp < PATH_MIN_SPEED) {
+    const m = pathScale();
+    if (sp < PATH_MIN_SPEED * m) {
       tr.haveT = false;
       if (!tr.open) {
         tr.snapshot(wx, wy, wz, this.nowMs);
@@ -2758,9 +2844,9 @@ export class TrickDetector {
      * gate and the turn came apart. Measured before this, a flown Matty Flip
      * split into a 0.32 and a 0.58 where one half turn had been flown.
      */
-    const opening = tr.rate >= PATH_TURN_ON && radius <= PATH_MAX_RADIUS;
+    const opening = tr.rate >= PATH_TURN_ON && radius <= PATH_MAX_RADIUS * m;
     const circling = tr.open
-      ? tr.rate >= PATH_TURN_OFF && radius <= PATH_MAX_RADIUS
+      ? tr.rate >= PATH_TURN_OFF && radius <= PATH_MAX_RADIUS * m
       : opening;
 
     if (!tr.open) {
@@ -2997,7 +3083,7 @@ export class TrickDetector {
       }
     }
     const enclosed = !nearestUsed && solidGap < meanR * OBJECT_INSIDE;
-    const engaged = enclosed || solidGap <= OBJECT_NEAR;
+    const engaged = enclosed || solidGap <= OBJECT_NEAR * pathScale();
     const solidInside = engaged;
 
     /*
@@ -3219,11 +3305,13 @@ export class TrickDetector {
     const cy = ry - ob.dy * along;
     const cz = rz - ob.dz * along;
     const len2 = cx * cx + cy * cy + cz * cz;
-    if (len2 < PATH_MIN_RADIUS * PATH_MIN_RADIUS) {
+    const m = pathScale();
+    if (len2 < PATH_MIN_RADIUS * PATH_MIN_RADIUS * m * m) {
       /* Too close to the axis for the angle to mean anything. Hold the run
        * open but stop counting, so a loop that clips the rail is still one
        * loop rather than two halves. */
       run.have = false;
+      run.haveTv = false;
       return;
     }
     if (!run.have) {
@@ -3231,6 +3319,7 @@ export class TrickDetector {
       run.py = cy;
       run.pz = cz;
       run.have = true;
+      run.haveTv = false;
       return;
     }
 
@@ -3244,10 +3333,64 @@ export class TrickDetector {
     const signed = crx * ob.dx + cry * ob.dy + crz * ob.dz;
     const prevLen = Math.sqrt(run.px * run.px + run.py * run.py + run.pz * run.pz);
     const nowLen = Math.sqrt(len2);
+    run.px0 = run.px;
+    run.py0 = run.py;
+    run.pz0 = run.pz;
     run.px = cx;
     run.py = cy;
     run.pz = cz;
     const dTurns = signed / (prevLen * nowLen * TURN);
+    /*
+     * THE PATH'S OWN TURN, which is not the same number as the winding.
+     *
+     * The winding is how far the craft's POSITION went round the axis. A
+     * straight line past a bar winds too: flown under the footbridge from
+     * six metres out to six metres past, the craft sweeps most of half a
+     * turn about the deck while flying dead level, and the lap's gate opens
+     * early enough on the run in (PATH_RATE_ON) to count that. A craft does
+     * not rotate to fly a straight line, so the body never turned through
+     * it, but the residual below took it off the body's pitch as if it had.
+     * A clean Powerloop flown big and slow, the way a beginner flies one,
+     * wound 1.32 turns, had 1.32 taken off a body pitch of 1.0, and came out
+     * at 0.66: a 1/2 Flip. Measured in Hibari Yard round the footbridge,
+     * PROGRESS.md 2026-12-06.
+     *
+     * What the craft's attitude follows is the direction of the PATH: a
+     * craft holding a loop points its thrust at the middle, so it turns as
+     * far as its velocity turns, and a straight line turns it by nothing.
+     * This is the change of direction of the velocity across the axis, the
+     * difference of the radius vectors already measured, so it costs a
+     * cross product and two square roots a step and asks nothing new of the
+     * caller. Below TURN_SPEED_MIN the direction means nothing (the top of a
+     * stalled float) and the step is skipped, keeping the last direction.
+     * The small angle form is the winding's own: a step is a millisecond.
+     */
+    let dHead = 0;
+    {
+      const vx = (cx - run.px0) / dt;
+      const vy = (cy - run.py0) / dt;
+      const vz = (cz - run.pz0) / dt;
+      const v2 = vx * vx + vy * vy + vz * vz;
+      if (v2 >= TURN_SPEED_MIN * TURN_SPEED_MIN * m * m) {
+        if (run.haveTv) {
+          const tx = run.tvy * vz - run.tvz * vy;
+          const ty = run.tvz * vx - run.tvx * vz;
+          const tz = run.tvx * vy - run.tvy * vx;
+          const s2 = tx * ob.dx + ty * ob.dy + tz * ob.dz;
+          const tl = Math.sqrt(run.tvx * run.tvx + run.tvy * run.tvy + run.tvz * run.tvz);
+          dHead = s2 / (tl * Math.sqrt(v2) * TURN);
+          /* Small angle or nothing: a step that turned the path by more than
+           * a fifth of a turn is a reset or a teleport, not flight. */
+          if (dHead > 0.2 || dHead < -0.2) {
+            dHead = 0;
+          }
+        }
+        run.tvx = vx;
+        run.tvy = vy;
+        run.tvz = vz;
+        run.haveTv = true;
+      }
+    }
     /*
      * A first order low pass on the winding rate. The raw per millisecond
      * angle is tiny and noisy; what decides whether a run opens is the
@@ -3256,11 +3399,14 @@ export class TrickDetector {
     const inst = dTurns / dt;
     run.rate += (inst - run.rate) * 0.02;
     const mag = run.rate < 0 ? -run.rate : run.rate;
+    /* The path's own turn as a rate, on the same filter. Read only by the
+     * off gate below: see HALF WAY ROUND A BAR IS NOT STOPPED. */
+    run.turnRate += (dHead / dt - run.turnRate) * 0.02;
     /* Metres per second around the axis, against metres per second towards
      * or away from it. See PATH_TANGENT_RATIO. */
     const tangent = mag * TURN * nowLen;
     const radial = (nowLen - prevLen) / dt;
-    const circling = tangent >= PATH_TANGENT_ON
+    const circling = tangent >= PATH_TANGENT_ON * m
       && tangent >= (radial < 0 ? -radial : radial) * PATH_TANGENT_RATIO;
     const side = this.sideOf(ob, cx, cy, cz);
     run.windTotal += dTurns;
@@ -3302,9 +3448,9 @@ export class TrickDetector {
          * the sweep builds its attitudes out of the same position maths the
          * winding uses, so both were wrong the same way and cancelled.
          */
-        run.windProj[AXIS_ROLL] += dTurns * ar;
-        run.windProj[AXIS_PITCH] += dTurns * ap;
-        run.windProj[AXIS_YAW] += dTurns * ay;
+        run.windProj[AXIS_ROLL] += dHead * ar;
+        run.windProj[AXIS_PITCH] += dHead * ap;
+        run.windProj[AXIS_YAW] += dHead * ay;
       }
       if (run.open && circling) {
         run.alignSum[AXIS_ROLL] += ar;
@@ -3312,6 +3458,8 @@ export class TrickDetector {
         run.alignSum[AXIS_YAW] += ay;
         run.magRoll += ar < 0 ? -ar : ar;
         run.magPerp += Math.sqrt(ap * ap + ay * ay);
+        run.magPitch += ap < 0 ? -ap : ap;
+        run.magYaw += ay < 0 ? -ay : ay;
         run.alignN += 1;
       }
     }
@@ -3384,6 +3532,8 @@ export class TrickDetector {
         run.alignSum[2] = 0;
         run.magRoll = 0;
         run.magPerp = 0;
+        run.magPitch = 0;
+        run.magYaw = 0;
         run.alignN = 0;
         run.invSamples = 0;
         run.trackSamples = 0;
@@ -3506,7 +3656,64 @@ export class TrickDetector {
       this.closePath(run, upZ);
       return;
     }
-    if (mag < PATH_RATE_OFF) {
+    /*
+     * HALF WAY ROUND A BAR IS NOT STOPPED.
+     *
+     * The off gate is for a lap the craft has simply stopped flying, and it
+     * reads that off the WINDING rate alone, which is the speed round the
+     * axis over the distance from it. That is slow wherever the craft is far
+     * from the bar, and the far half of a Powerloop flown the way a pilot
+     * flies one is all far: a punch up behind the bar, a float over the top
+     * ten or twenty metres above it, and a dive back down at the gap. At the
+     * top the winding fell under the gate for longer than the hold while the
+     * path was still turning from up, through backwards, to down; in the
+     * dive it fell under it while the craft flew straight at the bar. Either
+     * way the lap closed over the bar, under to over, which is a half; the
+     * rest came back as a second half, over to under; and the loop was named
+     * a Flip, a 1/2 Flip, or a Flip and a Matty Flip, and the lesson said
+     * "That was a Flip" (bug-44bae16e). Measured round the footbridge in
+     * Hibari Yard on the real plant, stick flown loops that went under the
+     * deck, over the top and back under it with no contact: 8 of 85 named
+     * Powerloop before this, 67 after, and none lost (PROGRESS.md
+     * 2026-12-15).
+     *
+     * So while a bar lap is open, the craft has not stopped while its path
+     * is still turning the lap's way about the bar, held to the path side's
+     * own off gate (PATH_TURN_OFF, on the path's own turn measured above and
+     * signed as the winding is), or while it is closing on the bar at least
+     * as fast as a lap has to go round one to open (PATH_TANGENT_ON). A
+     * departure is neither: it flies away and straight, and closes on the
+     * same hold as before. A pole is untouched. Nothing is loosened: the
+     * high water mark still advances only while the winding is on and
+     * circling, so a stretch held open adds no turns of its own, a reversal
+     * still ends the lap, and a lap that never comes back under is still a
+     * half.
+     *
+     * ON EITHER SIDE OF THE BAR, not only the far one. This first held on
+     * the far side alone, "the only place the second half of a figure can
+     * be", which is true of a lap begun under the bar and false of one begun
+     * over it. A Split-S is all on the near side until its last metres: in
+     * over the bar with height, a half roll and a pull through half a loop
+     * up there, then a dive back at the gap. At the top the winding fell
+     * under the gate during the roll and the pull, and in the dive while the
+     * craft flew at the bar, so the lap closed over the bar as nothing; the
+     * dive opened a second one that wound under half a turn or carried none
+     * of the pull; and the trick came out a 1/2 Roll and a 1/2 Flip, or a
+     * Juicy Flick and a Matty Flip, while lesson 9-3 asked for exactly this
+     * flight ("Fly over the billboard or the footbridge, with height") and
+     * said "That was a ..." (bug-67e3433d). Measured over the footbridge in
+     * Hibari Yard on the real plant, stick flown Split-S entered 8 to 28 m
+     * up (the deck's rail stands to 6.35 m) that crossed over the deck and
+     * back under it with no contact: 210 of 732 named Split-S before this,
+     * 303 after, and none lost (PROGRESS.md 2026-12-20). From 21 m up none
+     * is named either way: there the winding never reaches PATH_RATE_ON on
+     * the way in, so no lap is open to hold, which is the opening gate and
+     * not this one. The Matty family begins over the bar too and is held
+     * open the same way.
+     */
+    const stillRound = ob.kind === OB_BAR && run.startSide !== 0
+      && (run.turnRate * run.dirSign >= PATH_TURN_OFF || radial <= -PATH_TANGENT_ON * m);
+    if (mag < PATH_RATE_OFF && !stillRound) {
       run.offMs += dtMs;
       if (run.offMs >= PATH_OFF_HOLD_MS) {
         this.closePath(run, upZ);
@@ -3817,7 +4024,19 @@ export class TrickDetector {
        * on pitch at 0.64 against a yaw of 0, and the comparison picks pitch
        * for it just as the old shortcut did.
        */
-      best = Math.abs(align[AXIS_PITCH]) >= Math.abs(align[AXIS_YAW])
+      /*
+       * By MAGNITUDE, sample by sample, as the roll question above is, and
+       * not by the signed mean. A half roll inside the lap turns the wing
+       * over, so the rail lies along +wing before it and -wing after it and
+       * the signed mean of the pitch alignment cancels to nothing while the
+       * rail never left the wing. A Split-S flown slowly, the roll taking
+       * most of the lap, read pitch 0.08 against a yaw of 0.19, had its
+       * half loop put on yaw, and was named a Split Yaw: a 300 point trick
+       * for a 100 point one (PROGRESS.md 2026-12-06). A yaw that really
+       * sweeps the rail onto the up axis, a Cinnamon Roll, keeps that axis
+       * on the up axis in magnitude too, so it still lands on yaw.
+       */
+      best = run.magPitch >= run.magYaw
         ? AXIS_PITCH
         : AXIS_YAW;
       owned = perp;
@@ -3867,7 +4086,14 @@ export class TrickDetector {
     /* The winning axis carries the turn, so its own sign carries it too:
      * the bar special case that used to reach across to yaw here is gone,
      * because best already IS yaw whenever yaw is the larger half. */
-    const signOf = align[best];
+    /*
+     * The turn goes back the way it was taken off: the sign of what the
+     * per sample subtraction removed from this axis, which follows the wing
+     * through a roll where the mean alignment cannot. The mean is the
+     * fallback for a lap that removed nothing from it.
+     */
+    const took = conv * run.windProj[best];
+    const signOf = took !== 0 ? took * (measured < 0 ? -1 : 1) : align[best];
     out[best] += spin * (signOf < 0 ? -1 : 1);
     return out;
   }
@@ -4481,6 +4707,21 @@ export class TrickDetector {
       execution,
       primitives: used.length,
       /*
+       * Steam edition: each rotation's axis, direction and turns, which the
+       * career's trick lessons read (src/career/objectives.js matchesNeed)
+       * to tell a back flip from a front flip and a left roll from a right
+       * one. Read off the primitives already in hand; nothing upstream of
+       * this line changes, so every name and grade is the same as before.
+       */
+      parts: used.map((u) => ({
+        kind: u.kind,
+        axis: u.kind === 'path' ? u.obstacle : AXIS_NAME[u.axis],
+        dir: u.dir ?? 0,
+        turns: u.turns,
+        startMs: u.startMs,
+        endMs: u.endMs,
+      })),
+      /*
        * WHICH THING IT WAS FLOWN AROUND, or null for open air, which is
        * what the workbook's two obstacle tables have been waiting for. It
        * was computed in closePath and thrown away here, one function short
@@ -4612,6 +4853,7 @@ export class TrickDetector {
       return true;
     }
     let wait = -1;
+    let lapNext = false;
     for (const pat of PATTERNS) {
       if (pat.steps.length <= this.pending.length) {
         continue;
@@ -4620,6 +4862,9 @@ export class TrickDetector {
         continue;
       }
       const next = pat.steps[this.pending.length];
+      if (next.path !== undefined) {
+        lapNext = true;
+      }
       /*
        * `gapMs` is a pause the trick is FLOWN with, as opposed to `stallMs`
        * which is a pause the craft is nearly stationary for. A Wall Ride
@@ -4632,7 +4877,45 @@ export class TrickDetector {
         wait = w;
       }
     }
+    /*
+     * A LAP ALREADY UNDER WAY CAN BE THE NEXT STEP, and the settle window
+     * cannot see it coming. A Matty Twister is a roll and then a half lap
+     * over the rail; the roll closed, the lap's gate opened 110 ms later,
+     * and the lap then took a second and a half to wind and close. The
+     * settle timer ran out first, the roll was named a bare Roll, and when
+     * the lap closed it stood alone and was named a Matty Flip: 50 and 200
+     * for a 350 point trick. A half yaw before a Blindflip has no single of
+     * its own, so it was simply dropped and the lap came out a Powerloop.
+     * Every [rotation, lap] pattern in the catalogue went this way in the
+     * sweep (PROGRESS.md 2026-12-06).
+     *
+     * So the buffer also waits while a lap is open that began after the
+     * last thing buffered and within the gap a pattern allows between its
+     * steps, when the buffer is the front of a pattern whose next step is a
+     * lap. It is bounded: the lap closes, or runs out at PATH_MAX_MS, and a
+     * lap that opened later than STEP_GAP_MAX could not join the pattern
+     * anyway, so a street of posts flown past one after another holds
+     * nothing (see pathCouldClaim for why that matters).
+     */
+    if (lapNext && this.lapFollows(this.pending[this.pending.length - 1])) {
+      return true;
+    }
     return wait >= 0 && this.nowMs - this.lastCloseMs < wait;
+  }
+
+  /* Is a lap open whose gate opened after this primitive began and close
+   * enough after it ended to be the next step of one trick? See hold. */
+  lapFollows(prim) {
+    for (const run of this.paths) {
+      if (!run.open) {
+        continue;
+      }
+      const gate = run.openMs || run.startMs;
+      if (gate >= prim.startMs && gate - prim.endMs <= STEP_GAP_MAX) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

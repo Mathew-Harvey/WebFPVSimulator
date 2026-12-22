@@ -31,14 +31,14 @@
 
 import {
   ELEMENTS, KIND, FLAG_SIDES, FRAME_TUBE_OD, GATE_FLAG_H, GATE_PRESETS, applyGatePreset, apertureShapeOf, defaultDims,
-  docModeOf, elementHeight, flagSideOf, flagSideSigns, isLetterPiece, isPlain, isUnbuilt, letterDimsFor,
+  docModeOf, elementHeight, flagSideOf, flagSideSigns, isLetterPiece, isJoined, canBeDecorType, isPlain, isUnbuilt, letterDimsFor,
   levelPitchFor, trackClassOf, wallPitchFor,
 } from './elements.js';
 import {
   apertureCenter, aperturesOf, createElement, elementById, elementNormal, entryAnchor, initLetter, kindOf, newGroupId,
   setSideBuilt,
 } from './model.js';
-import { addToSequence, removeFromSequence } from './sequence.js';
+import { addToSequence, pinFacesAt, removeFromSequence } from './sequence.js';
 import { applyAutoFaces, defaultYawFor, lastAnchorOf } from './faces.js';
 import { apertureFrame, wrapAngle } from './geometry.js';
 import { runGhosts } from './runs.js';
@@ -937,6 +937,198 @@ export function setInvisible(doc, id, on) {
   return true;
 }
 
+/* ------------------------------------------------------------------ */
+/* Two gates made one                                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * TWO GATES MADE ONE GATE, whose opening is both of theirs together. The owner's words: "combine two gates into one,
+ * to enable me to create invisible gates that are L or T shaped, so create gate 1 and gate 2, combine them together
+ * to make gate 1 that captures the combined area of 1 and 2".
+ *
+ * The head keeps its pass, its number and its place in the lap. The other gate gets `joinedTo: head.id` and loses its
+ * passes, so the lap counts one gate; the game scores a crossing of EITHER opening as that gate (the station carries
+ * the extra rectangles, src/game/trackdoc.js) and lights both when it is the next one. Nothing is merged into one
+ * polygon: a crossing is tested against each rectangle in turn, which is the union without any geometry to get wrong,
+ * and costs one more box test per member on the one gate that is the target.
+ *
+ * Both are gates with one opening each, and the rectangles are scored in the head's own frame, one flat opening. A gate
+ * that faces the way the line has turned it, a little differently from its neighbour's, or stands a little in front of
+ * or behind the plane, is put into the head's plane when they are combined (it is turned to the head's heading and
+ * tilt, and slid along the way through): that is what two pieces of one L or T are. One turned a long way round, or
+ * standing a metre off the plane, is refused, because that is not one opening. They may overlap, touch or stand
+ * apart. The first one that is in the flying order is the head.
+ */
+export const JOIN_PLANE_TOL = 1;
+const JOIN_TURN_TOL = Math.cos(Math.PI / 4);
+
+/* The gates combined into this one, in the order they were made. */
+export function joinedMembers(doc, headId) {
+  return doc.elements.filter((e) => e.joinedTo === headId);
+}
+
+function joinable(el) {
+  return Boolean(el) && kindOf(el) === KIND.APERTURE && !el.group && !isLetterPiece(el) && aperturesOf(el).length === 1;
+}
+
+/* Why two gates cannot be made one, in words for the pilot, or null when they can. */
+export function joinProblem(doc, aId, bId) {
+  const a = elementById(doc, aId);
+  const b = elementById(doc, bId);
+  if (!a || !b || a === b) {
+    return 'Pick two different gates.';
+  }
+  if (!joinable(a) || !joinable(b)) {
+    return 'Only gates with one opening each can be combined: not a letter, a cube, a wall or a stack.';
+  }
+  const na = elementNormal(a);
+  const nb = elementNormal(b);
+  if (Math.abs(na.x * nb.x + na.y * nb.y + na.z * nb.z) < JOIN_TURN_TOL) {
+    return 'The two gates face different ways. Turn one to face as the other does first: one flat opening is what they are scored as.';
+  }
+  const d = {
+    x: b.position.x - a.position.x,
+    y: b.position.y - a.position.y,
+    z: b.position.z - a.position.z + (aperturesOf(b)[0].centerH - aperturesOf(a)[0].centerH),
+  };
+  if (Math.abs(d.x * na.x + d.y * na.y + d.z * na.z) > JOIN_PLANE_TOL) {
+    return 'The two gates are not in the same plane: one is well in front of the other. Line them up first.';
+  }
+  const flown = (el) => (el.joinedTo ? elementById(doc, el.joinedTo) : el);
+  if (!doc.sequence.some((q) => q.elementId === flown(a)?.id || q.elementId === flown(b)?.id)) {
+    return 'Neither gate is in the flying order. Add one to the track first: the combined gate takes its place.';
+  }
+  return null;
+}
+
+/* The head of a pair: the one that is flown, else the first of the two given. Null when neither is flown. */
+function headOf(doc, a, b) {
+  const first = (el) => doc.sequence.findIndex((s) => s.elementId === el.id);
+  const ia = first(a);
+  const ib = first(b);
+  if (ia < 0 && ib < 0) {
+    return null;
+  }
+  return ib < 0 || (ia >= 0 && ia <= ib) ? a : b;
+}
+
+/*
+ * Combine gate b into gate a (or the other way round, when only b is flown). Returns the head's id, or null when
+ * the document did not change. What was combined into the gate that goes under the head comes with it.
+ */
+export function joinGates(doc, aId, bId) {
+  if (joinProblem(doc, aId, bId)) {
+    return null;
+  }
+  const a = elementById(doc, aId);
+  const b = elementById(doc, bId);
+  /* A gate that is already part of another one is combined by its head: the pair is the head's. */
+  const rootA = a.joinedTo ? elementById(doc, a.joinedTo) : a;
+  const rootB = b.joinedTo ? elementById(doc, b.joinedTo) : b;
+  if (!rootA || !rootB || rootA === rootB) {
+    return null;
+  }
+  const head = headOf(doc, rootA, rootB);
+  if (!head) {
+    return null;
+  }
+  const under = head === rootA ? rootB : rootA;
+  const taken = [under, ...joinedMembers(doc, under.id)];
+  const nh = elementNormal(head);
+  const centreOf = (el) => el.position.z + aperturesOf(el)[0].centerH;
+  for (const el of taken) {
+    /* Into the head's plane: its heading and tilt, kept (the face rule does not turn it back), and slid along the way
+     * through until its centre is in the plane. A gate that was in it already does not move. */
+    el.yaw = head.yaw;
+    el.pitch = head.pitch;
+    el.yawOverridden = true;
+    const off = (el.position.x - head.position.x) * nh.x + (el.position.y - head.position.y) * nh.y
+      + (centreOf(el) - centreOf(head)) * nh.z;
+    el.position.x = Math.round((el.position.x - nh.x * off) * 1e6) / 1e6;
+    el.position.y = Math.round((el.position.y - nh.y * off) * 1e6) / 1e6;
+    el.position.z = Math.round((el.position.z - nh.z * off) * 1e6) / 1e6;
+    for (const seq of doc.sequence.filter((q) => q.elementId === el.id)) {
+      removeFromSequence(doc, seq.id);
+    }
+    el.joinedTo = head.id;
+    delete el.decor;
+  }
+  applyAutoFaces(doc);
+  return head.id;
+}
+
+/*
+ * Let a combined gate go. A member comes out on its own and is flown right after its head; a head lets all of its
+ * members go the same way, one after the other. Returns true when the document changed.
+ */
+export function splitJoined(doc, id) {
+  const el = elementById(doc, id);
+  if (!el) {
+    return false;
+  }
+  const head = isJoined(el) ? elementById(doc, el.joinedTo) : el;
+  const going = isJoined(el) ? [el] : joinedMembers(doc, el.id);
+  if (!going.length) {
+    return false;
+  }
+  let at = head ? doc.sequence.findIndex((q) => q.elementId === head.id) : -1;
+  for (const m of going) {
+    delete m.joinedTo;
+    addToSequence(doc, m.id, 0, at >= 0 ? (at += 1) : null);
+  }
+  return true;
+}
+
+/*
+ * A GATE HUNG IN THE AIR, AND A GATE THAT IS ONLY THERE (isFloating and isDecor in elements.js).
+ *
+ * Floating takes the legs off a raised gate: it needs a height to hang at, so it is offered on a gate that is off
+ * the floor, and kept if it is already set. Decor takes the gate out of the race and leaves it standing: its passes
+ * are removed from the flying order (the lap and every number after it close up) and the flag is set, and turning
+ * it off puts one pass back at the end of the order, where "Add to the track" would. Both return true when the
+ * document changed. A cube's faces and a letter are not offered either: they are not a gate on its own.
+ */
+export function canBeFloating(el) {
+  return Boolean(el) && kindOf(el) === KIND.APERTURE && !el.group && !isLetterPiece(el)
+    && ((el.dims?.sillH ?? 0) > 0 || el.floating === true);
+}
+
+export function setFloating(doc, id, on) {
+  const el = elementById(doc, id);
+  if (!canBeFloating(el) || (el.floating === true) === Boolean(on)) {
+    return false;
+  }
+  if (on) {
+    el.floating = true;
+  } else {
+    delete el.floating;
+  }
+  return true;
+}
+
+export function canBeDecor(el) {
+  return Boolean(el) && canBeDecorType(el.type) && !el.group && !isLetterPiece(el) && !isJoined(el);
+}
+
+export function setDecor(doc, id, on) {
+  const el = elementById(doc, id);
+  if (!canBeDecor(el) || (el.decor === true) === Boolean(on)) {
+    return false;
+  }
+  if (on) {
+    /* The gates combined into this one go back to flying on their own: the head is leaving the race. */
+    splitJoined(doc, id);
+    for (const seq of doc.sequence.filter((q) => q.elementId === id)) {
+      removeFromSequence(doc, seq.id);
+    }
+    el.decor = true;
+  } else {
+    delete el.decor;
+    addToSequence(doc, id, 0);
+  }
+  return true;
+}
+
 /*
  * PUT AN INVISIBLE GATE DOWN, in the flying order, where a gate would go and facing the way a gate would face:
  * it is placed by the rule every gate is (placeOnTrack in snap.js), and then its frame is taken away. Returns the
@@ -1088,8 +1280,15 @@ const SLEEVE_W = 0.42;
 
 /* What the figure names its waypoints, which is how it finds them again and how warnings.js knows a tight circle
  * was asked for. */
-export const ROUND_NAMES = { left: 'Spiral left', right: 'Spiral right', round: 'Round the flag' };
-export const ROUND_NAME = /^(Spiral (left|right)|Round the flag)$/;
+export const ROUND_NAMES = {
+  left: 'Spiral left', right: 'Spiral right', round: 'Round the flag', upLeft: 'Spiral up left', upRight: 'Spiral up right',
+};
+export const ROUND_NAME = /^(Spiral (up )?(left|right)|Round the flag)$/;
+/* The two halves of that: a figure flown into a pass (spiral down, round the flag) and one flown out of it (spiral
+ * up). Kept apart because the waypoints a spiral up leaves after one gate can be the very run in front of the next
+ * gate's pass, and that run is not the next gate's figure. */
+const ROUND_BEFORE = /^(Spiral (left|right)|Round the flag)$/;
+const ROUND_AFTER = /^Spiral up (left|right)$/;
 
 /* An arc this short is the line already coming in past the flag: a point a few degrees round is not a figure. */
 const MIN_ARC = Math.PI / 12;
@@ -1118,10 +1317,23 @@ function figureBefore(doc, seq) {
   const out = [];
   for (let k = doc.sequence.indexOf(seq) - 1; k >= 0; k -= 1) {
     const w = elementById(doc, doc.sequence[k].elementId);
-    if (!w || w.type !== 'waypoint' || !ROUND_NAME.test(w.name ?? '')) {
+    if (!w || w.type !== 'waypoint' || !ROUND_BEFORE.test(w.name ?? '')) {
       break;
     }
     out.unshift(doc.sequence[k]);
+  }
+  return out;
+}
+
+/* The waypoints of a spiral up out of a pass, nearest the pass first: the run of them straight after it. */
+function figureAfter(doc, seq) {
+  const out = [];
+  for (let k = doc.sequence.indexOf(seq) + 1; k < doc.sequence.length; k += 1) {
+    const w = elementById(doc, doc.sequence[k].elementId);
+    if (!w || w.type !== 'waypoint' || !ROUND_AFTER.test(w.name ?? '')) {
+      break;
+    }
+    out.push(doc.sequence[k]);
   }
   return out;
 }
@@ -1146,7 +1358,9 @@ export function roundFlagOf(doc, seqId) {
   if (!el || kindOf(el) !== KIND.APERTURE) {
     return null;
   }
-  const run = figureBefore(doc, seq);
+  const before = figureBefore(doc, seq);
+  const after = before.length ? [] : figureAfter(doc, seq);
+  const run = before.length ? before : after;
   if (!run.length) {
     return null;
   }
@@ -1154,7 +1368,9 @@ export function roundFlagOf(doc, seqId) {
   const { right } = travelOf(el, seq);
   const ws = run.map((q) => elementById(doc, q.elementId));
   const across = ws.reduce((t, w) => t + (w.position.x - centre.x) * right.x + (w.position.y - centre.y) * right.y, 0);
-  return { side: across >= 0 ? 'right' : 'left', spiral: ws.some((w) => w.name !== ROUND_NAMES.round) };
+  const side = across >= 0 ? 'right' : 'left';
+  /* `up` only when it is one, so a figure into the pass reads back exactly as it always has. */
+  return after.length ? { side, spiral: true, up: true } : { side, spiral: ws.some((w) => w.name !== ROUND_NAMES.round) };
 }
 
 /* Take the figure in front of a pass out: its waypoints leave the flying order, and the document when nothing else
@@ -1164,7 +1380,46 @@ export function removeSpiral(doc, seqId) {
   if (!seq) {
     return false;
   }
-  const run = figureBefore(doc, seq);
+  const run = [...figureBefore(doc, seq), ...figureAfter(doc, seq)];
+  for (const q of run) {
+    doc.sequence.splice(doc.sequence.indexOf(q), 1);
+    if (!doc.sequence.some((s) => s.elementId === q.elementId)) {
+      doc.elements.splice(doc.elements.findIndex((e) => e.id === q.elementId), 1);
+    }
+  }
+  if (run.length) {
+    applyAutoFaces(doc);
+  }
+  return run.length > 0;
+}
+
+/*
+ * A FLAG ON THE UPRIGHT A FIGURE GOES ROUND, put there when it is not, so pressing Left or Right on a plain gate's
+ * card is one press and not two (the owner, 2026-11-09: every way round a flag or gate "catered for in a intuitive
+ * and not annoying manner"). `side` is as flown, so it is turned into the side seen facing the gate the way
+ * flagsAsFlown turns it back; a flag already on the other upright stays, and makes both; one on top moves down to
+ * the upright. A gate that is part of a wall, tilted, a letter or has no frame is left alone. Returns true when the
+ * document changed.
+ */
+export function flagForRound(doc, seqId, side) {
+  const seq = doc.sequence.find((s) => s.id === seqId);
+  const el = seq ? elementById(doc, seq.elementId) : null;
+  if (!el || (side !== 'left' && side !== 'right') || kindOf(el) !== KIND.APERTURE || !canFlag(el) || isUnbuilt(el)
+    || Math.abs(el.pitch ?? 0) >= Math.PI / 6 || wallOf(doc, el.id) || flagsAsFlown(doc, seqId)[side]) {
+    return false;
+  }
+  const e = seq.entry === -1 ? -1 : 1;
+  const sign = side === 'left' ? e : -e;
+  const want = sign > 0 ? 'right' : 'left';
+  const now = flagsOf(el);
+  const choice = (now === 'left' || now === 'right') && now !== want ? 'both' : want;
+  return setFlags(doc, el.id, choice);
+}
+
+/* Take only a spiral up out of a pass, for a "Then" flight path laid in its place. Returns true when there was one. */
+export function removeSpiralUp(doc, seqId) {
+  const seq = doc.sequence.find((s) => s.id === seqId);
+  const run = seq ? figureAfter(doc, seq) : [];
   for (const q of run) {
     doc.sequence.splice(doc.sequence.indexOf(q), 1);
     if (!doc.sequence.some((s) => s.elementId === q.elementId)) {
@@ -1218,6 +1473,13 @@ export function addSpiral(doc, seqId, side, opts = {}) {
   const leg = legOf(doc, seqId, side);
   if (!leg) {
     return null;
+  }
+  /* The gate keeps the way it faces now: the circle is laid round the flag where it stands, and a gate left to face
+   * the line on its own would turn to the figure's own waypoints afterwards and take its flag off the circle. As a
+   * turn round a flag pins the faces beside it (flightpaths.js applyAround). */
+  pinFacesAt(doc, [doc.sequence.indexOf(leg.seq)]);
+  if (opts.up) {
+    return addSpiralUp(doc, leg, side, opts);
   }
   const { seq, el, top, centre, travel, scale, mast } = leg;
   const r = leg.radius;
@@ -1282,6 +1544,84 @@ export function addSpiral(doc, seqId, side, opts = {}) {
       addToSequence(doc, wp.id, 0, at + k);
       ids.push(wp.id);
     }
+  }
+  applyAutoFaces(doc);
+  return { waypoints: ids, mast, radius: r, sweep };
+}
+
+/*
+ * SPIRAL UP: THROUGH THE GATE FIRST, THEN A WHOLE TURN ROUND THE FLAG, CLIMBING, and over the top of the gate it
+ * has just come through. The pilot's report was that a flag on a gate offered spiral down and no spiral up, and a
+ * club plan draws both. It is spiral down flown backwards in time: the same circle round the same pennant, turning
+ * the same way (so the line leaves the opening on the tangent it came through on), rising from the middle of the
+ * opening to SPIRAL.over clear of the header by the time it is back over the gate, and then round on to the tangent
+ * that leaves for the next knot. Its waypoints go straight AFTER the pass, which is the one difference in kind, so
+ * they are named for it (ROUND_NAMES.upLeft and upRight) and found by figureAfter. The caller takes away whatever
+ * "Then" flight path the pass had (app.js roundFlag), because the two are both the line out of that gate.
+ */
+function addSpiralUp(doc, leg, side, opts) {
+  const { seq, el, top, centre, travel, scale, mast } = leg;
+  const r = leg.radius;
+  removeSpiral(doc, seq.id);
+  const at = doc.sequence.indexOf(seq);
+  const turn = side === 'right' ? -1 : 1;
+  const start = Math.atan2(centre.y - mast.y, centre.x - mast.x);
+  /* Where the line goes next: the knot after, round the end of the lap for the last pass, or straight on. */
+  const n0 = doc.sequence.length;
+  const after = n0 > 1 ? entryAnchor(doc, doc.sequence[(at + 1) % n0]) : null;
+  const to = after ?? { x: centre.x + travel.x * 6, y: centre.y + travel.y * 6 };
+  let leave = start;
+  const d = Math.hypot(to.x - mast.x, to.y - mast.y);
+  if (d > r * 1.05) {
+    const a = Math.atan2(to.y - mast.y, to.x - mast.x);
+    const b = Math.acos(r / d);
+    for (const th of [a + b, a - b]) {
+      const v = { x: -Math.sin(th) * turn, y: Math.cos(th) * turn };
+      const tx = to.x - (mast.x + Math.cos(th) * r);
+      const ty = to.y - (mast.y + Math.sin(th) * r);
+      if (tx * v.x + ty * v.y > 0) {
+        leave = th;
+        break;
+      }
+    }
+  }
+  const TAU = 2 * Math.PI;
+  let arc = (((leave - start) * turn) % TAU + TAU) % TAU;
+  if (arc < MIN_ARC || arc > TAU - MIN_ARC) {
+    arc = 0;
+  }
+  const turns = Math.max(1, Math.round(opts.turns ?? SPIRAL.turns));
+  const sweep = turns * TAU + arc;
+  const low = centre.z;
+  const header = scale * (top.sillH + top.clearH + 2 * FRAME_TUBE_OD) + GATE_BANNER_H + 0.03;
+  const high = el.position.z + header + SPIRAL.over;
+  /* The height `gone` round from the pass: up to over the header in the last whole turn, a climb before it. */
+  const height = (gone) => {
+    const lift = turns * TAU;
+    if (gone >= lift) {
+      return high;
+    }
+    const firstTurns = (turns - 1) * TAU;
+    if (gone <= firstTurns) {
+      return low + (gone / TAU) * SPIRAL.climb;
+    }
+    const from = low + (turns - 1) * SPIRAL.climb;
+    return from + (high - from) * ((gone - firstTurns) / TAU);
+  };
+  const n = Math.max(1, Math.ceil(sweep / (Math.PI / 2) - 1e-9));
+  const step = sweep / n;
+  const ids = [];
+  for (let k = 1; k <= n; k += 1) {
+    const th = start + turn * step * k;
+    const wp = createElement(doc, 'waypoint', {
+      x: mm(mast.x + Math.cos(th) * r),
+      y: mm(mast.y + Math.sin(th) * r),
+      z: mm(height(step * k)),
+    }, 0);
+    wp.name = side === 'right' ? ROUND_NAMES.upRight : ROUND_NAMES.upLeft;
+    doc.elements.push(wp);
+    addToSequence(doc, wp.id, 0, at + k);
+    ids.push(wp.id);
   }
   applyAutoFaces(doc);
   return { waypoints: ids, mast, radius: r, sweep };

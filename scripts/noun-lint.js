@@ -87,13 +87,15 @@ const WORD = /(?<![A-Za-z0-9_])[Cc]ourses?(?![A-Za-z0-9_])/;
  * row used an old word. Each of these was a live label or a sentence on
  * 2026-10-01. Same rules as the noun above: player visible text only.
  *
- * And ONE DOOR, ONE NAME, BOTH SIDES (5.4): the board calls itself Tracks
- * and times, so any "Tracks and" that goes on to say something else is a
- * door labelled differently from the room it opens.
+ * And ONE DOOR, ONE NAME, BOTH SIDES (5.4): the board calls itself Maps and
+ * Tracks (the owner renamed it from Tracks and times on 2026-10-19), so any
+ * "Tracks and" or "Maps and" that goes on to say something else is a door
+ * labelled differently from the room it opens.
  */
 const RETIRED = [
-  { re: /Tracks and (?!times\b)[A-Za-z]/, use: 'Tracks and times, the board\'s own name for itself' },
-  { re: /\bOpen on the web\b/, use: 'This track on Tracks and times' },
+  { re: /Tracks and [A-Za-z]/, use: 'Maps and Tracks, the board\'s own name for itself' },
+  { re: /Maps and (?!Tracks\b)[A-Za-z]/, use: 'Maps and Tracks, the board\'s own name for itself' },
+  { re: /\bOpen on the web\b/, use: 'This track on Maps and Tracks' },
   { re: /\bUpload (a time|new best)\b/, use: 'Post a time' },
   { re: /\bRace the record\b/, use: 'Chase the record' },
   { re: /\b(Map|Track) builder\b/, use: 'Builder' },
@@ -104,7 +106,32 @@ const RETIRED = [
   { re: /\bEvery setting\b/, use: 'Firmware bench' },
   { re: /\bFlight controller screen\b/, use: 'Firmware bench' },
   { re: /\b[Tt]he three cards\b/, use: 'What to fly' },
-  { re: /\b[Ll]eaderboard\b/, use: 'Tracks and times, or the board' },
+  { re: /\b[Ll]eaderboard\b/, use: 'Maps and Tracks, or the board' },
+];
+
+/*
+ * UNITS, COUNTS AND FIRMWARE NAMES THAT LEFT THE PLAYER'S TEXT (round 1
+ * FUN-13, 2026-11-06). The rule is the owner's: player facing text has no
+ * dev details, no metres, no millimetres, no piece counts, no firmware
+ * version. Numbers stay in the OSD, the firmware bench and the tune pages,
+ * and the builder keeps the gate standards an author builds to (5 ft, 28
+ * inch, RaceGOW). These are the phrases that were taken out, pinned to the
+ * file each was in, matched in string literals only (never comments), so
+ * the next edit cannot put one back unseen. The career's lessons still
+ * say metres and are another batch's file (src/career/curriculum.js), so
+ * they are not pinned here.
+ */
+const PINNED = [
+  { file: 'src/ui/ui.js', re: /\bdegrees vertical\b/, use: 'the lens row\'s words, Narrow to Widest' },
+  { file: 'src/ui/ui.js', re: /piece\$\{/, use: 'no piece count on a map card' },
+  { file: 'src/ui/ui.js', re: /sixty metre field|65 mm 1S|710 gram 6S|forty metres a second/, use: 'an outdoor field, a tiny whoop, a big fast quad' },
+  { file: 'configs/airframes.js', re: /\b\d+ mm\b|710 gram|forty metres a second/, use: 'Whoop, and words for size and speed' },
+  { file: 'configs/registry.js', re: /Factory \d|feedforward/, use: 'what the tune does, not its version and its keys' },
+  /* The plot sizes came back to the builder on the owner's call of
+   * 2026-11-06 (R2D-11): the builder is an author's tool, and its chooser
+   * now says them from the figures a new document is made with
+   * (groundOf in that file). The aircraft's size stays out. */
+  { file: 'src/trackbuilder/app.js', re: /65 mm whoop/, use: 'the whoop' },
 ];
 
 /* Every problem with one piece of visible text, the noun and the retired
@@ -288,6 +315,14 @@ async function main() {
     }
 
     for (const lit of literals(raw)) {
+      for (const pin of PINNED) {
+        const m = pin.file === rel ? lit.text.match(pin.re) : null;
+        if (m) {
+          findings.push({
+            rel, line: lineOf(raw, lit.at), text: lit.text.trim().replace(/\s+/g, ' ').slice(0, 90), bad: [`${m[0]}: use ${pin.use}`],
+          });
+        }
+      }
       const visible = stripInterpolations(lit.text);
       if (isMachineText(visible)) {
         continue;
@@ -305,7 +340,7 @@ async function main() {
     }
   }
 
-  console.log(`noun lint: ${scanned} file(s) scanned for a player-visible "course" and ${RETIRED.length} retired names`);
+  console.log(`noun lint: ${scanned} file(s) scanned for a player-visible "course", ${RETIRED.length} retired names and ${PINNED.length} retired units`);
   if (!findings.length) {
     console.log(`  allowed, with reasons in this file: ${ALLOWED.length}`);
     console.log('\nPASS, the player only ever sees a track, and every thing has one name');

@@ -84,8 +84,9 @@
     <meta name="description" content="Fly a five inch quad in a browser, on a real Betaflight control loop compiled to WebAssembly. Build a track, set a lap, put it on the public board." />
     <!--
       A link to this page posted anywhere renders a 1200 by 630 card, and
-      og.png is a frame of the real shell rather than a drawing of one, so it
-      cannot disagree with the thing it advertises. scripts/og.js in the
+      og.jpg is drawn in the simulator's own manga lettering, from the same
+      code the shell letters its titles with, so it cannot drift from the
+      product's look. scripts/og.js in the
       simulator's repository regenerates it, and the URL is absolute because a
       crawler does not resolve a relative one.
 
@@ -99,16 +100,16 @@
     <meta property="og:url" content="https://webfpv.org/sim/" />
     <meta property="og:title" content="WebFPV, fly a quad in your browser" />
     <meta property="og:description" content="A real Betaflight control loop compiled to WebAssembly, a race track, and a lap timer. Plug in a gamepad and go." />
-    <meta property="og:image" content="https://webfpv.org/sim/og.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image" content="https://webfpv.org/sim/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The WebFPV simulator: a lit start gate on mown grass, a five inch quad parked beside it, flags and track markers running away under a low sun." />
+    <meta property="og:image:alt" content="WebFPV in the simulator's manga lettering over three panels: the race track, the town map and the whoop room." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="WebFPV, fly a quad in your browser" />
     <meta name="twitter:description" content="A real Betaflight control loop compiled to WebAssembly, a race track, and a lap timer. Plug in a gamepad and go." />
-    <meta name="twitter:image" content="https://webfpv.org/sim/og.png" />
-    <meta name="twitter:image:alt" content="The WebFPV simulator: a lit start gate on mown grass, a five inch quad parked beside it, flags and track markers running away under a low sun." />
+    <meta name="twitter:image" content="https://webfpv.org/sim/og.jpg" />
+    <meta name="twitter:image:alt" content="WebFPV in the simulator's manga lettering over three panels: the race track, the town map and the whoop room." />
 
     <!--
       The mark is four propellers, an X frame and the stack in the middle, one
@@ -122,6 +123,8 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="theme-color" content="#141c16" />
     <style>
+      /* Flying: main.js puts this class on while a flight is live and the mouse is still. */
+      html.fpv-nocursor, html.fpv-nocursor * { cursor: none !important; }
       :root {
         --cream: #f3ead4;
         --sakura: #e8a8b8;
@@ -199,12 +202,39 @@
          reads over any background. */
       .osd { position: absolute; inset: 0; }
       .osd.dim { opacity: 0.4; }
+      /* Watching another pilot in a room (src/render/watchcam.js): the
+         flight is paused under a camera riding behind somebody else's
+         quad, so the pause menu, its crumb and its legend, and this
+         pilot's own instruments are put away while the room's panels say
+         who is being watched. Hidden, not taken out, so nothing moves when
+         the camera comes home and the menu is back. */
+      .tg-watching .screen-paused, .tg-watching .osd, .tg-watching .score-hud,
+      .tg-watching .crumb, .tg-watching .frame-bot { visibility: hidden !important; }
+      /* The overview's camera is dragged, pinched and twisted on the whole
+         page, so the browser's own gestures and the flight's thumb zones
+         are put away while it is open. */
+      html.tg-overview, html.tg-overview body { touch-action: none; overscroll-behavior: none; }
+      .tg-overview .touch-fly { display: none !important; }
+      /* The music dock sat under the overview's title, and the clean feed
+         is for a stream, so it shows the field and its one strip only. */
+      .tg-overview .music-dock, .tg-ovclean .bug-chip { visibility: hidden !important; }
       /* Paused on a short window, the PAUSED lettering and the lap clock want
          the same pixels, and the clock was printed through the heading
          (MENUS-PLAN.md 1.9). The corners stay: the pack is what a pilot
          pauses to read. */
       @media (max-height: 760px) {
         .osd.dim .osd-top { display: none; }
+      }
+      /* Round 1 gave the pause menu a Ghost row, and on a 1280 by 720
+         window that pushed Quit to title 47 px under the command bar
+         (lint:shell's fold pass). A short window that is not a phone's
+         sideways one (those have their own rules under 560 px) spends less
+         on the heading's gap and on each row's padding, and the whole list
+         is in sight again. The rows stay over 40 px tall. */
+      @media (max-height: 760px) and (min-height: 561px) {
+        .screen-paused h2 { margin-bottom: 6px; }
+        .screen-paused .menu-stage { margin-top: 10px; }
+        .screen-paused .row { padding-top: 7px; padding-bottom: 7px; }
       }
       /* contain: layout style on the two blocks whose numbers change in
          flight, so a new number lays out its own block and nothing around
@@ -274,12 +304,75 @@
          draw: Wings the two long arms and the dot, Cross the four short
          arms round an open centre, Dot the dot. See syncCrosshair in
          src/ui/ui.js. */
-      /* The FPS readout, top left, in the OSD's cream with its ink edge. */
-      .osd-fps {
-        position: absolute; left: 12px; top: 8px; pointer-events: none;
-        color: var(--cream); font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace;
-        text-shadow: 0 0 2px var(--osd-ink), 0 1px 3px rgba(0, 0, 0, 0.6);
+      /* The performance readout, top left under the music dock (which is
+         at 16 px and 30 px tall in flight, .music-dock.on-flight), laid out
+         like a hardware monitor's overlay: see notePerf in src/ui/ui.js.
+         --pu is the unit everything here is sized in, so one number makes
+         it bigger or smaller. contain, like the corners, so the numbers
+         lay out this box and nothing else. A faint paper behind it because
+         the line is unreadable over a bright sky. */
+      .osd-perf {
+        --pu: 22px;
+        contain: layout style;
+        position: absolute; left: 16px; top: 54px; pointer-events: none;
+        width: calc(var(--pu) * 13.5);
+        padding: 0.3em 0.5em 0.45em; border-radius: 4px;
+        background: rgba(11, 17, 22, 0.42);
+        color: var(--cream);
+        font: 700 var(--pu)/1.15 ui-monospace, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 0 2px var(--osd-ink), 0 1px 3px rgba(0, 0, 0, 0.7);
       }
+      .osd-perf .perf-row {
+        display: flex; align-items: baseline; white-space: nowrap;
+      }
+      .osd-perf .perf-row[hidden] { display: none; }
+      /* The label column: GPU rows in mint, CPU rows in slate, the API row
+         in sakura, as the monitors colour theirs by what they read. */
+      .osd-perf .perf-k {
+        flex: none; width: 4.6em; font-size: 0.86em;
+        letter-spacing: 0.06em; text-transform: uppercase;
+      }
+      .osd-perf .is-gpu .perf-k { color: var(--mint); }
+      .osd-perf .is-cpu .perf-k { color: var(--slate); }
+      .osd-perf .is-api .perf-k { color: var(--sakura); }
+      .osd-perf .is-ft .perf-k { color: var(--sakura); font-size: 0.68em; text-transform: none; letter-spacing: 0.04em; }
+      /* A number, amber, right aligned in its column; its unit small and
+         raised beside it. The frame rate is cream, like theirs. */
+      .osd-perf .perf-v {
+        flex: none; min-width: 2.6em; text-align: right;
+        color: var(--amber); font-size: 1.12em; font-weight: 800;
+      }
+      /* An empty number still holds its line, so the box measures the same
+         before the first numbers arrive as after (syncPerf measures it). */
+      .osd-perf .perf-v:empty::before { content: "\00a0"; }
+      /* And a unit with no number yet (Hz before the refresh is learned)
+         keeps its place but does not dangle. */
+      .osd-perf .perf-v:empty + .perf-u { visibility: hidden; }
+      .osd-perf .perf-v.is-fps { color: var(--cream); }
+      .osd-perf .perf-u {
+        flex: none; align-self: flex-start; margin: 0.28em 0.6em 0 0.22em;
+        font-size: 0.5em; font-style: normal; font-weight: 700;
+        color: var(--amber); letter-spacing: 0.04em;
+      }
+      .osd-perf .is-api .perf-u { color: var(--cream); }
+      .osd-perf .is-api .perf-v:not(.is-fps) { min-width: 2em; font-size: 0.9em; color: var(--osd-slate); }
+      .osd-perf .is-api .perf-v:not(.is-fps) + .perf-u { color: var(--osd-slate); }
+      /* The frame time's number at the far right, over the line's end. */
+      .osd-perf .is-ft .perf-v { margin-left: auto; font-size: 0.86em; color: var(--cream); }
+      .osd-perf .is-ft .perf-u { color: var(--cream); margin-right: 0; }
+      .osd-perf .perf-graph {
+        display: block; width: 100%; height: auto; aspect-ratio: 260 / 64;
+        margin-top: 0.15em; background: rgba(0, 0, 0, 0.28); border-radius: 2px;
+      }
+      /* Smaller where the window is: a phone, or a laptop with the browser
+         half size. And on a phone with the thumb sticks the music dock is
+         away and the pack line is at the top instead (.touch-fly-on
+         .osd-corner), so the box sits under that. */
+      @media (max-width: 900px), (max-height: 560px) {
+        .osd-perf { --pu: 14px; }
+      }
+      .touch-fly-on .osd-perf { top: 46px; }
       .osd-cross {
         position: absolute; left: 50%; top: 50%; width: 0; height: 0;
         pointer-events: none;
@@ -320,6 +413,11 @@
         position: absolute; left: 22px; top: calc(var(--bar-top) + 58px);
         text-shadow: var(--osd-edge);
       }
+      /* Under the Show FPS readout when that is up: syncPerf in
+         src/ui/ui.js sets perf-on on the root and --perf-h to the box's
+         measured height, because the two are siblings and the score cannot
+         see the readout from CSS. 54 px is the box's top. */
+      .perf-on .score-total { top: calc(var(--bar-top) + 64px + var(--perf-h, 200px)); }
       .score-label {
         font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
         color: var(--osd-slate); margin-bottom: 1px;
@@ -896,6 +994,148 @@
         .stf-call-burst { display: none; }
       }
 
+
+      /* ------------------------------------------------------------------
+         A GOAL, COMPLETE. See goalComplete in src/ui/ui.js: the found
+         callout's clothes, big. Right side and both edges only, never the
+         middle third. Every keyframe runs 4.6 s, GOAL_SPLASH_MS in ui.js:
+         change both. Sizes are container units of .goal, so it scales with
+         the window like the picture does.
+         ------------------------------------------------------------------ */
+      .goal { position: absolute; inset: 0; container-type: inline-size; overflow: hidden; }
+      .goal-group {
+        position: absolute; right: 3%; top: 8%; width: 46%;
+        display: flex; flex-direction: column; align-items: flex-end; gap: 1.2cqw;
+        opacity: 0; animation: goal-in 4.6s cubic-bezier(0.14, 1, 0.3, 1) forwards;
+      }
+      .goal-word {
+        display: block; font-size: 7.4cqw; font-weight: 900; font-style: italic;
+        letter-spacing: 0.06em; line-height: 1; color: #f3f0e8; white-space: nowrap;
+        transform: skewX(-14deg);
+        text-shadow:
+          -3px 0 0 #0b1116, 3px 0 0 #0b1116, 0 -3px 0 #0b1116, 0 3px 0 #0b1116,
+          -2px -2px 0 #0b1116, 2px -2px 0 #0b1116, -2px 2px 0 #0b1116, 2px 2px 0 #0b1116,
+          5px 6px 0 #0b1116;
+      }
+      .goal-sub {
+        font-size: 2cqw; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+        text-align: right; color: var(--cream);
+        text-shadow:
+          -1px -1px 0 rgba(8, 12, 9, 0.92),  1px -1px 0 rgba(8, 12, 9, 0.92),
+          -1px  1px 0 rgba(8, 12, 9, 0.92),  1px  1px 0 rgba(8, 12, 9, 0.92),
+          0 2px 10px rgba(0, 0, 0, 0.9);
+      }
+      .goal-burst {
+        position: absolute; width: 46cqw; aspect-ratio: 1; right: -6cqw; top: -6cqw; opacity: 0;
+        background: repeating-conic-gradient(#0b1116 0deg 6deg, transparent 6deg 15deg);
+        -webkit-mask-image: radial-gradient(closest-side, transparent 0 28%, #000 31% 76%, transparent 80%);
+        mask-image: radial-gradient(closest-side, transparent 0 28%, #000 31% 76%, transparent 80%);
+        animation: goal-burst 900ms cubic-bezier(0.16, 0.9, 0.3, 1) forwards;
+      }
+      .goal-sfx {
+        position: absolute; right: 34%; top: 6%; font-size: 5.4cqw; font-weight: 900; font-style: italic;
+        font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+        color: var(--amber); opacity: 0;
+        text-shadow: -2px 0 0 #0b1116, 2px 0 0 #0b1116, 0 -2px 0 #0b1116, 0 2px 0 #0b1116, 3px 4px 0 #0b1116;
+        animation: goal-sfx 4.6s ease-out forwards;
+      }
+      .goal-panel, .goal-tile {
+        position: absolute; box-sizing: border-box; overflow: hidden; opacity: 0;
+        display: flex; align-items: center; justify-content: center;
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.3) 1px, transparent 1.5px) 0 0 / 7px 7px,
+          radial-gradient(circle, rgba(11, 17, 22, 0.3) 1px, transparent 1.5px) 3.5px 3.5px / 7px 7px,
+          #f3ead4;
+        border: max(3px, 0.6cqw) solid #0b1116;
+        box-shadow: 0 0 0 3px #f3ead4, 0 0 0 5px #0b1116, 7px 8px 0 5px rgba(11, 17, 22, 0.75);
+      }
+      .goal-panel {
+        right: 4%; top: 44%; width: 25cqw; height: 25cqw; padding: 2.4cqw;
+        transform: rotate(-3deg);
+        animation: goal-panel 4.6s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s forwards;
+      }
+      .goal-tile { width: 10cqw; height: 10cqw; padding: 1cqw; right: 35%; animation: goal-tile 4.6s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+      .goal-tile-0 { --r: -7deg; top: 49%; }
+      .goal-tile-1 { --r: 6deg; top: 68%; }
+      .goal-ray {
+        position: absolute; left: 50%; top: 50%; width: 170%; aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        background: repeating-conic-gradient(rgba(11, 17, 22, 0.78) 0deg 2.2deg, transparent 2.2deg 9deg);
+        -webkit-mask-image: radial-gradient(closest-side, transparent 0 22%, #000 32%);
+        mask-image: radial-gradient(closest-side, transparent 0 22%, #000 32%);
+      }
+      .goal-pic { position: relative; display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+      .goal-band {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 11%; background: #0b1116; opacity: 0;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--mint); font-size: 2.2cqw; font-weight: 900; font-style: italic;
+        letter-spacing: 0.2em; text-transform: uppercase;
+        animation: goal-band 4.6s ease-out forwards;
+      }
+      .goal-edge {
+        position: absolute; top: 0; bottom: 0; width: 15%; opacity: 0;
+        animation: goal-edge 4.6s ease-out forwards;
+      }
+      .goal-edge-l {
+        left: 0; background: repeating-linear-gradient(90deg, rgba(11, 17, 22, 0.85) 0 3px, transparent 3px 14px);
+        -webkit-mask-image: linear-gradient(90deg, #000, transparent); mask-image: linear-gradient(90deg, #000, transparent);
+      }
+      .goal-edge-r {
+        right: 0; background: repeating-linear-gradient(90deg, rgba(11, 17, 22, 0.85) 0 3px, transparent 3px 14px);
+        -webkit-mask-image: linear-gradient(270deg, #000, transparent); mask-image: linear-gradient(270deg, #000, transparent);
+      }
+      @keyframes goal-in {
+        0% { opacity: 0; transform: translateX(60px) scale(1.5); }
+        5% { opacity: 1; transform: translateX(-5px) scale(0.96); }
+        9% { transform: none; }
+        86% { opacity: 1; }
+        100% { opacity: 0; transform: translateY(-14px); }
+      }
+      @keyframes goal-burst {
+        0% { opacity: 0.95; transform: scale(0.3) rotate(-10deg); }
+        60% { opacity: 0.4; }
+        100% { opacity: 0; transform: scale(1.3) rotate(6deg); }
+      }
+      @keyframes goal-sfx {
+        0%, 3% { opacity: 0; transform: scale(2) rotate(-12deg); }
+        8% { opacity: 1; transform: scale(0.9) rotate(-8deg); }
+        12% { transform: scale(1) rotate(-8deg); }
+        80% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @keyframes goal-panel {
+        0% { opacity: 0; transform: translateX(130%) rotate(-3deg); }
+        10% { opacity: 1; transform: translateX(-4%) rotate(-4deg); }
+        14% { transform: rotate(-3deg); }
+        86% { opacity: 1; }
+        100% { opacity: 0; transform: translateX(120%) rotate(-3deg); }
+      }
+      @keyframes goal-tile {
+        0%, 12% { opacity: 0; transform: translateY(40px); }
+        22% { opacity: 1; transform: translateY(-4px) rotate(var(--r)); }
+        27% { transform: rotate(var(--r)); }
+        84% { opacity: 1; transform: rotate(var(--r)); }
+        100% { opacity: 0; }
+      }
+      @keyframes goal-band {
+        0%, 4% { opacity: 0; transform: translateY(100%); }
+        12% { opacity: 1; transform: none; }
+        84% { opacity: 1; }
+        100% { opacity: 0; transform: translateY(100%); }
+      }
+      @keyframes goal-edge { 0% { opacity: 0; } 6% { opacity: 0.8; } 30% { opacity: 0.35; } 80% { opacity: 0.35; } 100% { opacity: 0; } }
+      @keyframes goal-still { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+      /* Reduced motion, and the clean (no manga) look: the words and panels
+         come, stand still and fade; the bursts and speed lines go. */
+      @media (prefers-reduced-motion: reduce) {
+        .goal-group, .goal-panel, .goal-tile, .goal-band, .goal-sfx { animation: goal-still 4.6s linear forwards; }
+        .goal-burst, .goal-edge, .goal-ray { display: none; }
+      }
+      .stf-found.is-clean .goal-burst,
+      .stf-found.is-clean .goal-edge,
+      .stf-found.is-clean .goal-ray,
+      .stf-found.is-clean .goal-sfx { display: none; }
+
       /* ------------------------------------------------------------------
          THE CHASE. See src/ui/chasehud.js: the Tail meter while a tail
          builds and a callout for each thing the chase scores or loses.
@@ -912,6 +1152,194 @@
          centre third at any width and above the speed corner; the callouts
          stack upward from just over it.
          ------------------------------------------------------------------ */
+      /* BALLOON CHASE (src/ui/balloonhud.js): points, clock, best and
+         streak down the right above the chase meter; a +1 flash under them
+         at each pop; the round's result in the middle. The flash keyframes
+         run 700 ms, FLASH_MS in balloonhud.js: change both. */
+      .balloon-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+      .balloon-hud.is-off, .balloon-result.is-off { display: none; }
+      .balloon-box {
+        position: absolute; right: clamp(18px, 3vw, 40px); top: 26%;
+        display: flex; flex-direction: column; align-items: flex-end; line-height: 1;
+      }
+      .balloon-head { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
+      .balloon-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; }
+      .balloon-clock { font-size: clamp(16px, 1.8vw, 22px); font-weight: 800; color: var(--amber); margin-top: 4px; }
+      .balloon-clock.is-low { color: #ff6f7e; }
+      .balloon-best, .balloon-streak { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); margin-top: 4px; }
+      .balloon-streak { color: var(--amber); font-weight: 700; }
+      .balloon-flashes {
+        position: absolute; right: clamp(18px, 3vw, 40px); top: calc(26% + 120px);
+        display: flex; flex-direction: column; align-items: flex-end;
+      }
+      .balloon-flash {
+        font-size: clamp(18px, 2vw, 26px); font-weight: 800; font-style: italic; color: var(--mint);
+        animation: balloon-flash 700ms ease-out forwards;
+      }
+      .balloon-flash.is-gold { color: #ffd23a; }
+      @keyframes balloon-flash {
+        0% { opacity: 0; transform: translateY(8px) scale(0.8); }
+        15% { opacity: 1; transform: translateY(0) scale(1.15); }
+        30% { transform: scale(1); }
+        100% { opacity: 0; transform: translateY(-14px); }
+      }
+      .balloon-result {
+        position: absolute; left: 50%; top: 30%; transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+        padding: 16px 28px; border-radius: 10px; background: rgba(12, 22, 34, 0.55);
+      }
+      .balloon-result-head { font-size: clamp(28px, 4vw, 48px); font-weight: 800; font-style: italic; color: var(--amber); }
+      .balloon-result-points { font-size: clamp(22px, 3vw, 34px); font-weight: 800; color: var(--mint); }
+      .balloon-result-line { font-size: 14px; color: var(--cream); }
+      .balloon-result-next { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); opacity: 0.8; }
+      @media (prefers-reduced-motion: reduce) { .balloon-flash { animation: none; } }
+      /* 90%ER GOAT HERDING (src/ui/goathud.js): the goats home, of how
+         many, the clock since the first ran and whose goat is on the run,
+         down the left under the score, because the right is where a goat
+         seen and a goat home are called out. */
+      .goat-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+      .goat-hud.is-off { display: none; }
+      .goat-box.is-off, .goat-aim.is-off { display: none; }
+      .goat-aim {
+        position: absolute; left: clamp(18px, 3vw, 40px); top: 47%;
+        display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 10px;
+        background: rgba(11, 17, 22, 0.55); border: 1px solid rgba(255, 244, 224, 0.35); border-radius: 999px;
+        max-width: 46vw; line-height: 1.15;
+      }
+      .goat-arrow { font-size: 22px; color: var(--amber); width: 26px; text-align: center; will-change: transform; }
+      .goat-aim-title { font-size: 12px; letter-spacing: 0.08em; font-weight: 700; color: var(--cream); }
+      .goat-aim-dist { font-size: 11px; letter-spacing: 0.08em; color: var(--mint); margin-top: 3px; }
+      .goat-box {
+        position: absolute; left: clamp(18px, 3vw, 40px); top: 24%;
+        display: flex; flex-direction: column; align-items: flex-start; line-height: 1; max-width: 40vw;
+      }
+      .goat-head { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
+      .goat-count { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; }
+      .goat-box.is-all .goat-count { color: #ffd23a; }
+      .goat-of { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); margin-top: 2px; }
+      .goat-clock { font-size: clamp(16px, 1.8vw, 22px); font-weight: 800; color: var(--amber); margin-top: 6px; }
+      .goat-run { font-size: 12px; letter-spacing: 0.06em; color: var(--cream); margin-top: 6px; }
+      /* DRIFT MATSURI'S CAMERA (src/ui/filmhud.js): a viewfinder over the
+         picture, because the pilot is the camera. Brackets in the corners,
+         a focus box on the car being scored, REC and the timecode top left,
+         the slate down the left under it, the callouts down the right in
+         the chase's place and hand, and the take's card in the middle at
+         the cut. The palette's: cream for type, amber for the clock, mint
+         for points, sakura red for REC. */
+      .film-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+      /* Infected's strip is its clock: the airtime over it goes (ui.js osdTag). */
+      .osd.is-tag .osd-clock { visibility: hidden; }
+      .film-hud.is-off, .film-card.is-off, .film-focus.is-off { display: none; }
+      .film-finder { position: absolute; inset: clamp(10px, 2.2vw, 28px); }
+      .film-corner { position: absolute; width: clamp(22px, 3vw, 40px); height: clamp(22px, 3vw, 40px); border: 0 solid rgba(243, 234, 212, 0.85); filter: drop-shadow(0 0 1px rgba(8, 12, 9, 0.9)); }
+      .film-corner.is-tl { left: 0; top: 0; border-left-width: 3px; border-top-width: 3px; }
+      .film-corner.is-tr { right: 0; top: 0; border-right-width: 3px; border-top-width: 3px; }
+      .film-corner.is-bl { left: 0; bottom: 0; border-left-width: 3px; border-bottom-width: 3px; }
+      .film-corner.is-br { right: 0; bottom: 0; border-right-width: 3px; border-bottom-width: 3px; }
+      .film-focus {
+        position: fixed; left: 50%; top: 50%; width: clamp(54px, 7vw, 96px); height: clamp(40px, 5vw, 68px);
+        margin: calc(clamp(40px, 5vw, 68px) / -2) 0 0 calc(clamp(54px, 7vw, 96px) / -2);
+        border: 2px solid rgba(243, 234, 212, 0.7); border-radius: 3px;
+        box-shadow: 0 0 0 1px rgba(8, 12, 9, 0.6);
+      }
+      .film-focus.is-good { border-color: var(--mint); }
+      .film-rec {
+        position: absolute; left: clamp(26px, 4vw, 54px); top: clamp(22px, 3.4vw, 44px);
+        display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.12em; color: var(--cream);
+        font-size: clamp(13px, 1.5vw, 17px);
+      }
+      .film-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--slate); box-shadow: 0 0 0 2px rgba(8, 12, 9, 0.8); }
+      .film-rec.is-rec .film-rec-dot { background: #ff4a5c; animation: film-blink 1s steps(2, jump-none) infinite; }
+      .film-tc { font-variant-numeric: tabular-nums; color: var(--amber); margin-left: 4px; }
+      .film-tc.is-late { color: #ff7d96; }
+      @keyframes film-blink { from { opacity: 1; } to { opacity: 0.25; } }
+      .film-slate {
+        position: absolute; left: clamp(26px, 4vw, 54px); top: calc(clamp(22px, 3.4vw, 44px) + 34px);
+        display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.05;
+        max-width: 30vw;
+      }
+      .film-take { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sakura); font-weight: 800; }
+      .film-subject { font-size: clamp(15px, 1.7vw, 20px); font-weight: 800; font-style: italic; color: var(--cream); margin-bottom: 3px; }
+      .film-subject.is-none { color: var(--slate); }
+      .film-bars { display: flex; flex-direction: column; gap: 3px; }
+      .film-bar { display: flex; align-items: center; gap: 8px; }
+      .film-bar-label { width: 48px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
+      .film-bar-track { position: relative; width: clamp(80px, 9vw, 120px); height: 7px; background: rgba(8, 12, 9, 0.55); border: 1px solid rgba(243, 234, 212, 0.55); border-radius: 2px; overflow: hidden; }
+      .film-bar-fill { position: absolute; inset: 0; background: var(--mint); transform-origin: left center; transform: scaleX(0); }
+      .film-bar-fill.is-low { background: var(--amber); }
+      .film-chips { display: flex; gap: 6px; margin-top: 4px; min-height: 18px; }
+      .film-chip { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; color: #0b1116; }
+      .film-chip.is-tandem { background: var(--amber); }
+      .film-chip.is-zone { background: var(--sakura); }
+      .film-points { font-size: clamp(30px, 3.6vw, 44px); font-weight: 800; font-style: italic; color: var(--mint); margin-top: 2px; font-variant-numeric: tabular-nums; }
+      .film-best { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); }
+      .film-card {
+        position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-1.5deg);
+        pointer-events: auto; cursor: pointer;
+        min-width: 260px; padding: 14px 22px 16px; display: flex; flex-direction: column; gap: 3px;
+        background: #f6efdc; color: #0b1116; border: 3px solid #0b1116; box-shadow: 7px 8px 0 #0b1116;
+        background-image: repeating-linear-gradient(-45deg, #0b1116 0 14px, #f6efdc 14px 28px);
+        background-size: 100% 16px; background-repeat: no-repeat; padding-top: 26px;
+      }
+      .film-card-head { display: flex; align-items: center; padding-right: 64px; }
+      .film-card-grade {
+        position: absolute; right: -18px; top: 6px;
+        width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        font-size: 40px; font-weight: 900; font-style: italic; color: #f6efdc; background: #d8333d;
+        border: 3px solid #0b1116; transform: rotate(-12deg);
+      }
+      .film-card-grade.is-s { background: #e0a21c; }
+      .film-card-grade.is-a { background: #d8333d; }
+      .film-card-grade.is-b { background: #2e4382; }
+      .film-card-grade.is-c, .film-card-grade.is-d { background: #6b6f7a; }
+      .film-card-points { font-size: 38px; font-weight: 900; font-style: italic; line-height: 1; }
+      .film-card-why { font-size: 12px; color: #4a4560; margin-bottom: 6px; }
+      .film-card-line { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; border-bottom: 1px dashed rgba(11, 17, 22, 0.25); padding: 1px 0; }
+      .film-card-label { letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-weight: 700; }
+      .film-card-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+      .film-card-best { margin-top: 6px; font-weight: 800; color: #d8333d; }
+      .film-card-next { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; text-align: center; margin-top: 6px; padding: 6px 10px; border: 2px solid #0b1116; background: #0b1116; color: #f6efdc; }
+      @media (max-height: 560px) {
+        .film-slate { top: calc(clamp(22px, 3.4vw, 44px) + 26px); }
+        .film-bars { display: none; }
+        .film-card { top: 8%; transform: translateX(-50%) scale(0.85); }
+      }
+      @media (prefers-reduced-motion: reduce) { .film-rec.is-rec .film-rec-dot { animation: none; } }
+      /* THE YARD TRACK (src/ui/yardhud.js): near a house map's track, its
+         name, the lap clock in amber, the gate wanted next and the last and
+         best laps, top middle under the launch banner's line; nothing away
+         from it. Bardwell's swap card in the middle, on the Weight card's
+         dark board, the only part that takes a click. */
+      .yard-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+      .yard-hud.is-off, .yard-box.is-off, .yard-ask.is-off { display: none; }
+      .yard-box {
+        position: absolute; left: 50%; top: 17%; transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.05;
+        text-align: center; white-space: nowrap;
+      }
+      .yard-name { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream); font-weight: 700; }
+      .yard-clock { font-size: clamp(14px, 1.6vw, 18px); font-weight: 700; color: var(--cream); }
+      .yard-clock.is-timing { font-size: clamp(26px, 3.2vw, 40px); font-weight: 800; font-style: italic; color: var(--amber); font-variant-numeric: tabular-nums; }
+      .yard-gate, .yard-laps { font-size: 12px; letter-spacing: 0.08em; color: var(--cream); white-space: pre; }
+      .yard-flash { font-size: clamp(16px, 1.8vw, 22px); font-weight: 800; color: var(--cream); min-height: 1px; }
+      .yard-flash.is-record { color: var(--mint); }
+      .yard-ask {
+        position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+        width: max-content; max-width: min(84vw, 340px);
+        padding: 12px 16px; border-radius: 6px;
+        background: rgba(16, 22, 17, 0.94);
+        box-shadow: inset 0 0 0 1px rgba(255, 212, 92, 0.42), 0 6px 20px rgba(0, 0, 0, 0.5);
+        color: var(--cream); font-size: 13px; line-height: 1.35; pointer-events: auto;
+      }
+      .yard-ask-title { margin: 0 0 4px; font-weight: 700; color: var(--amber); font-size: 15px; }
+      .yard-ask-body { margin: 0; }
+      .yard-ask-actions { display: flex; gap: 8px; margin-top: 10px; }
+      .yard-ask-btn {
+        appearance: none; border: 0; background: rgba(243, 234, 212, 0.14); color: var(--cream);
+        font: inherit; font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+      }
+      .yard-ask-btn.is-yes { background: var(--amber); color: var(--deep); }
+      .yard-ask-btn:focus-visible { outline: 1px solid var(--cream); outline-offset: 2px; }
       .chase-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
       .chase-hud.is-off { display: none; }
       .chase-meter {
@@ -1251,6 +1679,59 @@
       }
       .osd-air-cap.is-stock { color: var(--osd-slate); }
       /*
+       * THE SMALL CAPTIONS SIT ON INK (art.md ART-6). The gimbals' names,
+       * the slider's ends and its reading were 10 px slate, letter spaced
+       * wide, with a 1 px eight way edge: over the garage's white checks,
+       * a pale yard or snow they vanished, and over dark ground the edge
+       * read as a ragged double stroke. Each now sits on a small ink plate
+       * at 55 percent, which reads over any ground, at 11 px and a tighter
+       * spacing, with no edge to go ragged. Static text on the DOM layer
+       * that already composites the OSD: no draw call, no pass.
+       */
+      .osd .osd-gimbal-cap, .osd .osd-air-end, .osd .osd-air-cap {
+        font-size: 11px; letter-spacing: 0.08em; line-height: 1.35;
+        text-shadow: none;
+        background: rgba(11, 17, 22, 0.55);
+        padding: 1px 6px;
+        border-radius: 2px;
+      }
+      .osd .osd-gimbal-cap { width: fit-content; margin-inline: auto; }
+      /*
+       * ON THE PAD, ON A PLATE (R2M-11). With the 30 degree camera on the
+       * ground the world is the bottom fifth of the frame, and the stick
+       * cluster sat in the middle of it, which is where the course leads
+       * off. Until the throttle first moves the gimbals have nothing to
+       * show, so the cluster sits smaller and lower on one ink plate
+       * (main.js PAD_WAIT_THROTTLE puts is-pad on it), and the first
+       * throttle takes it back to its flying size. A class and a
+       * transform: no draw call, no pass, nothing per frame.
+       */
+      .osd-sticks.is-pad {
+        bottom: 6px;
+        transform: translateX(-50%) scale(0.72);
+        transform-origin: 50% 100%;
+        padding: 6px 10px 4px;
+        border-radius: 4px;
+        background: rgba(11, 17, 22, 0.55);
+      }
+      /*
+       * THE FIRST LESSONS FLY A SIMPLE OSD (R2M-10). While a trunk lesson
+       * before the Rookie Licence runs, src/career/controller.js puts
+       * osd-simple on the OSD: the pack's volts (its bar stays), the height
+       * in words, the mode word and the Weight and Camera sliders step
+       * aside, because the lesson's own coach and altitude say what a first
+       * hover needs. The checkride and everything after it fly the full OSD.
+       */
+      .osd.osd-simple .osd-left .osd-value,
+      .osd.osd-simple .osd-alt,
+      .osd.osd-simple .osd-mode,
+      .osd.osd-simple .osd-air { display: none; }
+      .osd .osd-air-cap:empty { background: none; }
+      /* The corners' small lines (Pack, the height, Throttle) keep their
+         place and take the 2 px edge, which holds over light ground where
+         the 1 px one broke up. */
+      .osd-corner .osd-label, .osd-corner .osd-sub { text-shadow: var(--osd-edge-2); letter-spacing: 0.08em; }
+      /*
        * THE ONE TIME IT EXPLAINS ITSELF.
        *
        * A slider with no label is furniture, and a label long enough to say
@@ -1300,6 +1781,69 @@
         cursor: pointer; pointer-events: auto;
       }
       .osd-air-hint-btn:focus-visible { outline: 1px solid var(--cream); outline-offset: 2px; }
+      /*
+       * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js) is the
+       * Weight card's make in the Weight card's place, so everything above
+       * and the short screen rule below apply to it. It has two buttons: the
+       * Yes is the filled pill and the No is outlined, the way the tuning
+       * group's Reset to stock is, so the eye goes to the one that does
+       * something. New classes only.
+       */
+      .osd-invite-actions { display: flex; flex-wrap: wrap; gap: 0 8px; }
+      .osd-air-hint-btn.osd-invite-no {
+        background: transparent; color: var(--amber);
+        box-shadow: inset 0 0 0 1px rgba(255, 212, 92, 0.42);
+      }
+      /*
+       * TWO THINGS THE WEIGHT CARD GETS AWAY WITH AND THIS ONE CANNOT, found by
+       * resizing a window under a card that was up (scripts/tuneinvite-check.js,
+       * scenarios H and I).
+       *
+       * NARROWER. The Weight card's 320 is as wide as the gap between the two
+       * plates on a laptop, and the block is not centred in that gap (the left
+       * plate's caption is the wider), so a card of that width put its edge
+       * over a plate at 1280 wide, and over both at 1024 and 800, where the
+       * slider shrinks and the gap with it. The card is held to the width of
+       * the block it hangs on, which is the gap less the two margins the row
+       * keeps, and never past 300. The 28 is the card's own side padding,
+       * which max-width does not count. The touch rule below is later in the
+       * sheet and equal in weight, so on glass the card is still the wide,
+       * short one.
+       *
+       * ALWAYS ABOVE. The short screen rule below hangs the Weight card under
+       * its slider, which is right for a phone and off the bottom of the
+       * screen on a desktop window under 560 px tall: the card was never seen
+       * and was still counted as asked, three times. Above, the card clears
+       * the clock and the banner on every window measured down to 400 px.
+       */
+      /*
+       * THE FLIGHT LINE'S ONE TIME CARD (src/ui/ui.js buildFlightLineCard) is
+       * the Weight card's make, but it hangs on nothing: it sits at the left
+       * of the picture, middle height, clear of the next gate ahead, the
+       * banner and the clock, with no pointer, because there is nothing to
+       * point at but the ribbon itself.
+       */
+      .osd-air-hint.osd-fl-hint {
+        position: absolute; top: 50%; bottom: auto; left: 16px;
+        transform: translateY(-50%);
+        max-width: min(62vw, 280px);
+      }
+      .osd-air-hint.osd-fl-hint::after { display: none; }
+      /* A short screen (the sheet's 560 px line): the launch banner is
+         centred and wide there, measured at 844 by 390 reaching 215 px from
+         the left, so the card is held narrower than that. */
+      @media (max-height: 560px) {
+        .osd-air-hint.osd-fl-hint { max-width: 170px; padding: 8px 10px; }
+        .osd-air-hint.osd-fl-hint .osd-air-hint-body { font-size: 12px; line-height: 1.35; }
+      }
+      .osd-air-hint.osd-invite-hint {
+        max-width: min(calc(100% - 28px), 300px);
+        top: auto; bottom: calc(100% + 10px);
+      }
+      .osd-air-hint.osd-invite-hint::after {
+        top: auto; bottom: -5px;
+        box-shadow: inset -1px -1px 0 0 rgba(255, 212, 92, 0.42);
+      }
       /*
        * FLIGHT FEEL TUNING'S GROUP, under the Weight slider in the same
        * block, and only while the mode is on (paintAir sets hidden). The two
@@ -1400,9 +1944,22 @@
          touchsticks.js scales off the drawn plate's width. Landscape only;
          the portrait block below keeps the smaller plates, because two
          doubled plates are wider than a portrait phone. */
+      /* THUMB STICK SIZE. --touch-scale is the pilot's Thumb stick size
+         * setting (1 is the size it has always been), written once on #ui
+         * when the setting changes and never per frame. A bigger plate is
+         * more glass per degree, because the deflection travel scales off
+         * the drawn plate, and a bigger box is a bigger target. The cap
+         * keeps two scaled plates on the screen: it can only ever shrink
+         * the scaled size, and never below the plain one, so at scale 1
+         * nothing changes. */
+      #ui {
+        --touch-base: clamp(200px, 60vmin, 300px);
+        --touch-fit: min(42vw, 76vh);
+        --touch-size: min(calc(var(--touch-base) * var(--touch-scale, 1)), max(var(--touch-base), var(--touch-fit)));
+      }
       .touch-plate {
-        width: clamp(200px, 60vmin, 300px);
-        height: clamp(200px, 60vmin, 300px);
+        width: var(--touch-size);
+        height: var(--touch-size);
         background: rgba(12, 18, 14, 0.30);
         transition: background 0.15s ease, box-shadow 0.15s ease;
       }
@@ -1573,6 +2130,14 @@
        * device, and the row is the one control on that screen.
        */
       .osd.dim .osd-air-row, .osd.dim .osd-air-cap, .osd.dim .osd-tune-reset { visibility: hidden; }
+      /* And the live readings, which say nothing while the quad is held:
+         the speed, the mode, the height and the throttle in the right hand
+         corner, the gimbals and the crosshair. Dimmed, they ghosted behind
+         the pause menu and beside it on a phone (art.md ART-24). What a
+         pilot pauses to read stays: the clock and the records at the top,
+         the pack at the bottom left. Visibility, so nothing moves on the
+         way back into flight. */
+      .osd.dim .osd-right, .osd.dim .osd-sticks, .osd.dim .osd-cross { visibility: hidden; }
       /* Portrait is the hinted-away state, but it still has to be tidy:
          the plates go back to the single size, because two doubled plates
          are wider than the screen. The two lines ride just above the
@@ -1582,13 +2147,10 @@
          The slider stays off in flight, as it always was upright, and the
          turn-sideways hint goes up out of the middle to the top third. */
       @media (orientation: portrait) {
-        .touch-plate {
-          width: clamp(112px, 30vmin, 168px);
-          height: clamp(112px, 30vmin, 168px);
-        }
+        #ui { --touch-base: clamp(112px, 30vmin, 168px); --touch-fit: min(46vw, 40vh); }
         .touch-fly-on .osd-sticks { display: none; }
         .touch-fly-on .osd-corner {
-          top: auto; bottom: calc(clamp(112px, 30vmin, 168px) + 44px);
+          top: auto; bottom: calc(var(--touch-size) + 44px);
         }
         .touch-fly-on .osd-right { right: max(14px, env(safe-area-inset-right)); }
         .touch-rotate { top: 24%; }
@@ -1628,11 +2190,20 @@
            0.762 m and the FPV camera is tilted up, so the target lands low in
            the frame, and a pilot found the launch banner drawn directly over
            the one thing they need to find. */
-        position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%);
+        position: absolute; left: 50%; transform: translateX(-50%);
+        /* Centred at 22 percent as before, but its top never above the foot
+           of the clock block, so it is never printed over the gate count or
+           the record (core.md CORE-4). Both lengths are written by ui.js
+           (watchBannerFit) when either box changes size; until they are,
+           its top is at 22 percent. */
+        top: max(calc(22% - var(--banner-h, 0px) / 2), calc(var(--osd-top-foot, 0px) + 10px));
+        text-wrap: balance;
         text-align: center; white-space: pre-wrap; font-size: var(--banner-size); font-weight: 600;
         letter-spacing: 0.04em; color: var(--amber); opacity: 0;
         transition: opacity 0.18s ease; text-shadow: 0 3px 10px rgba(0,0,0,0.9);
-        max-width: min(92vw, 22em);
+        /* Wide enough that a guide line is one line at 720p and the banner
+           two, not three with a one word widow. */
+        max-width: min(84vw, 30em);
       }
 
       /* A notice that arrives while a menu is up (setMenuNotice in
@@ -2052,6 +2623,51 @@
         margin-top: 14px;
       }
       .brand-chips .beta-note, .brand-chips .brand-patreon { margin: 0; }
+      /*
+       * THE GATE'S TOOLS (round 1 FUN-15, CORE-10): Fly again, Settings and
+       * Controls, stamps cut like Steam's sticker in the shell's own ink,
+       * in the masthead row on every page of the gate. Fly again is mint,
+       * the colour the bar's primary is, and names what it flies.
+       */
+      .gate-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+      .gate-tools[hidden], .gate-tool[hidden] { display: none; }
+      .gate-tool {
+        appearance: none; display: inline-flex; align-items: center; gap: 7px;
+        height: 28px; padding: 0 11px; box-sizing: border-box;
+        background: #f7f0dc; color: var(--ink-line);
+        border: 2.5px solid var(--ink-line); border-radius: 0;
+        box-shadow: 3px 3px 0 var(--ink-line);
+        font: italic 900 11.5px/1 var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase;
+        transform: skewX(-8deg); cursor: pointer; pointer-events: auto; white-space: nowrap;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      .gate-tool:hover, .gate-tool:focus-visible, .gate-tool.is-pad {
+        transform: skewX(-8deg) translate(-2px, -2px);
+        box-shadow: 0 0 0 2px var(--sakura), 5px 5px 0 2px var(--ink-line);
+        outline: none;
+      }
+      .gate-tool.is-again { background: var(--mint); }
+      .gate-tool-what {
+        max-width: 16em; overflow: hidden; text-overflow: ellipsis;
+        font-style: normal; font-weight: 800; text-transform: none; letter-spacing: 0.01em;
+      }
+      .gate-tool-key {
+        padding: 1px 5px; background: var(--ink-line); color: var(--cream);
+        font: 800 10px/1.3 var(--ui-font); font-style: normal;
+      }
+      @media (pointer: coarse) { .gate-tool-key { display: none; } }
+      /* One row with Beta, Patreon and Steam, so the cards below keep their
+         height: the brand's measure is the copy's, and the gate has none. */
+      .screen-title.is-gate .brand { max-width: none; }
+      .screen-title.is-gate .brand-chips { flex-wrap: nowrap; }
+      @media (max-width: 1100px) {
+        .gate-tool-what { display: none; }
+      }
+      @media (max-width: 900px) {
+        .gate-tools { gap: 6px; }
+        .gate-tool { padding: 0 8px; font-size: 10.5px; }
+        .screen-title.is-gate .brand-chips { gap: 6px 8px; }
+      }
       .beta-tag { cursor: help; }
       .beta-tag {
         flex: 0 0 auto;
@@ -2115,15 +2731,17 @@
       }
       .screen-title.is-gate .gate-cards {
         display: flex;
-        align-items: stretch;
-        gap: clamp(12px, 1.6vw, 24px);
+        flex-direction: column;
+        gap: clamp(6px, 1.2vh, 12px);
         width: 100%;
-        /* Pushed to the bottom of the column, which is where the menu is
-           on every other state of this screen: answering the gate then
-           swaps one block for another in the same place instead of moving
-           the page. Auto only ever takes free space, so on a short window
-           the gap closes to nothing rather than pushing the cards off. */
-        margin: auto 0 0;
+        /* The pages take the height under the masthead: a magazine page is
+           the size of the magazine, not the size of its pictures. */
+        flex: 1 1 auto;
+        min-height: 0;
+        margin: clamp(6px, 1.6vh, 16px) 0 0;
+        /* Room for the panels' hard shadow, which falls right of the last one. */
+        padding-right: 10px;
+        box-sizing: border-box;
         pointer-events: auto;
       }
       /* An empty menu still paints its plate and its sakura top line, so
@@ -2140,80 +2758,406 @@
          is what pins the menu to the bottom. Here the cards are that block,
          so the foot gives the space up rather than splitting it. */
       .screen-title.is-gate .title-foot { margin-top: 0; }
-      .gate-card {
-        flex: 1 1 0;
-        min-width: 0;
+      /*
+       * THE GATE IS A MANGA MAGAZINE (2026-10-26, the owner: "design it like
+       * a manga magazine ... a series of comic book scenes to select ...
+       * like turning the pages of a magazine"). Each page is a grid of
+       * panels of different sizes, as a manga page is drawn: a thick ink
+       * frame with a hard offset shadow and no blur, leaning a few degrees,
+       * the picture upright inside it and the panel's own drawings over it
+       * (src/ui/gatepages.js), the name lettered in the hand of the wordmark
+       * at its foot with a narration box under it, and a kicker in its top
+       * corner. The chosen panel gets the sakura ring and the still focus
+       * lines the picker's chosen panel gets.
+       *
+       * Three pages: the cover (solo or multiplayer, while rooms are on),
+       * the solo page and the multiplayer page, each with a head that names
+       * it and prints its folio. A page turns in about its spine when it is
+       * opened, a third of a second, and only then.
+       *
+       * Nothing here moves on its own and nothing blurs: a hard shadow is
+       * the cheapest one there is, the drawings are static SVG, and the live
+       * world behind is the only thing drawing per frame. The lettering is
+       * painted once, by letterGateNames.
+       */
+      .gate-cards {
+        --gc-ink: #0b1116;
+        --gc-paper: #f7f0dc;
+        --gc-quiet: #5d6b78;
+        --gc-bleed: 16px;
+      }
+      .gate-head {
         display: flex;
-        flex-direction: column;
+        align-items: center;
+        gap: clamp(10px, 1.4vw, 18px);
+        flex: none;
+        min-width: 0;
+      }
+      .gate-back {
+        flex: none;
+        display: inline-flex; align-items: center; gap: 9px;
+        padding: 7px 16px 7px 12px;
+        border: 3px solid var(--gc-ink);
+        background: var(--sakura);
+        color: var(--gc-ink);
+        font: inherit; font-size: 14px; font-weight: 900; font-style: italic;
+        letter-spacing: 0.05em; text-transform: uppercase;
+        box-shadow: 4px 4px 0 var(--gc-ink);
+        transform: skewX(-8deg);
         cursor: pointer;
-        border-radius: 4px;
+        pointer-events: auto;
+      }
+      .gate-back::before {
+        content: "";
+        border-style: solid;
+        border-width: 6px 9px 6px 0;
+        border-color: transparent var(--gc-ink) transparent transparent;
+      }
+      .gate-back:hover, .gate-back:focus-visible { transform: skewX(-8deg) translate(-2px, -2px); box-shadow: 6px 6px 0 var(--gc-ink); }
+      .gate-back:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+      .gate-head-ttl {
+        display: flex; align-items: center; gap: 12px;
+        flex: 1 1 auto; min-width: 0;
+      }
+      .gate-head-kick {
+        flex: none;
+        padding: 3px 9px;
+        background: var(--gc-ink); color: var(--cream);
+        font-size: 11px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase;
+      }
+      .gate-head-title {
+        margin: 0; min-width: 0;
+        color: var(--cream);
+        font-size: clamp(20px, 2.3vw, 30px);
+        font-weight: 900; font-style: italic; text-transform: uppercase;
+        letter-spacing: 0.02em; line-height: 1.05;
+        text-shadow: 2px 2px 0 var(--gc-ink);
+      }
+      /* The page number a magazine prints, set like one. */
+      .gate-folio {
+        flex: none; margin-left: auto;
+        padding: 4px 10px;
+        border: 2px solid rgba(243, 234, 212, 0.7);
+        color: var(--cream);
+        font-size: 12px; font-weight: 900; font-style: italic; letter-spacing: 0.14em;
+        text-shadow: 1px 1px 0 var(--gc-ink);
+      }
+      .gate-grid {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        gap: clamp(10px, 1.4vw, 18px);
+      }
+      .gate-page-cover .gate-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      /* Mini games and the Builder on the cover are plain third and fourth
+         columns: the solo page's named areas mean nothing on this grid, and
+         a name the grid does not have puts the card in an implicit track
+         nobody can see. */
+      .gate-page-cover .gate-card-games,
+      .gate-page-cover .gate-card-builder { grid-area: auto; }
+      /* Multiplayer's first page: what to fly together, five panels in a
+         row (src/ui/gatepages.js GATE_MP_WAYS and GATE_MP_PILOTS). */
+      .gate-page-mpway .gate-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1fr);
+      }
+      /* My times and Clubs (the leaderboards redesign of 2026-12-09) are a
+         strip across the foot, as the track of the week is: two short
+         panels beside each other, under the four. */
+      .gate-page-solo .gate-grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.62fr);
+        grid-template-areas:
+          "career career career career five five five five whoop whoop whoop whoop"
+          "career career career career free free pilots pilots build build games games"
+          "career career career career times times times times clubs clubs clubs clubs";
+      }
+      .gate-page-together .gate-grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+          "host host host host host host find find find find find find"
+          "host host host host host host code code code pilot pilot pilot";
+      }
+      .gate-card-career { grid-area: career; }
+      .gate-card-race-5inch { grid-area: five; }
+      .gate-card-race-whoop65 { grid-area: whoop; }
+      .gate-card-freestyle-5inch { grid-area: free; }
+      .gate-card-builder { grid-area: build; }
+      .gate-card-games { grid-area: games; }
+      /* The track of the week (src/ui/ui.js weekCard): a strip across the
+         foot of the solo page, under the five cards, the career beside it,
+         and only while the board has named one. */
+      .gate-page-solo .gate-grid.has-week {
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.62fr);
+        grid-template-areas:
+          "career career career career five five five five whoop whoop whoop whoop"
+          "career career career career free free pilots pilots build build games games"
+          "career career career career times times clubs clubs week week week week";
+      }
+      .gate-card-week { grid-area: week; }
+      .gate-card-mytimes { grid-area: times; }
+      .gate-card-clubs { grid-area: clubs; }
+      .gate-card-pilots { grid-area: pilots; }
+      .gate-card-mp-host { grid-area: host; }
+      .gate-card-mp-find { grid-area: find; }
+      .gate-card-mp-code { grid-area: code; }
+      .gate-card-mp-pilot { grid-area: pilot; }
+      /* The mini games page: the seven games, four over three. Every
+         card needs a name here: one without lands in an implicit row, and
+         Quad Ball and Ridgeline MX were there for a day, squashed to a line
+         nobody could see (2026-10-30, scripts/minigames-check.js reads the
+         boxes, not the list). How to play, alone or with friends, is asked
+         when a panel is chosen (src/ui/ui.js gameDoor), not by a switch. */
+      .gate-page-games .gate-grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+          "dog dog dog rib rib rib goat goat goat inf inf inf"
+          "drift drift drift drift ball ball ball ball moto moto moto moto";
+      }
+      .gate-card-mg-dogfight { grid-area: dog; }
+      .gate-card-mg-ribbon { grid-area: rib; }
+      .gate-card-mg-goats { grid-area: goat; }
+      .gate-card-mg-drift { grid-area: drift; }
+      .gate-card-mg-ball { grid-area: ball; }
+      .gate-card-mg-moto { grid-area: moto; }
+      .gate-card-mg-infected { grid-area: inf; }
+      .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+      .gate-chip {
+        padding: 3px 6px;
+        border: 2px solid var(--gc-ink);
+        background: var(--slate); color: var(--gc-ink);
+        font-size: 10px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
+      }
+      .gate-chip.is-bots { background: var(--mint); }
+      .gate-chip.is-friends { background: var(--gc-ink); color: var(--cream); border-color: var(--cream); }
+      /* A mini game's best, the pilot's own: a gold stamp, cocked. */
+      .gate-chip.is-best { background: var(--amber); transform: rotate(-3deg); box-shadow: 2px 2px 0 var(--gc-ink); text-transform: none; letter-spacing: 0.04em; font-size: 11px; }
+      .gp-ribbon { right: 3%; top: 4%; width: 46%; max-width: 300px; }
+      /* In a card a third of the page wide, the quad rides the right half,
+         clear of the title and caption on the left. */
+      .gate-card-mg-dogfight .gp-dog { left: auto; right: 4%; top: 6%; width: 46%; }
+      .gate-card-mg-dogfight .gp-dog-sfx { top: 12%; left: 52%; }
+      /* The Mini games panel wears the NEW! sticker in its top right
+         corner, so its POW! sits on the left, under the kicker, and the
+         two never overprint (fun.md FUN-22). */
+      .gate-card-games .gp-dog-sfx, .gate-card-mw-games .gp-dog-sfx { top: 15%; left: 4%; }
+      .gate-card {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        cursor: pointer;
         overflow: hidden;
-        background: rgba(16, 22, 17, 0.78);
-        border-top: 2px solid rgba(232, 168, 184, 0.28);
-        box-shadow: inset 0 0 0 1px rgba(244, 236, 214, 0.10);
-        transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+        background: var(--gc-ink);
+        border: 4px solid var(--gc-ink);
+        box-shadow: 7px 7px 0 var(--gc-ink);
+        transform: skewX(-2.5deg);
+        transition: transform 0.12s ease;
       }
-      /* Same lift and the same sakura ring the picker cards use, so a card
-         that is chosen looks chosen in the same way everywhere. */
+      /* The frame is skewed and this skews back, so the gutters lean and
+         the world in the picture stays level. It reaches past the frame by
+         --gc-bleed each side, enough to fill the corners of a panel 700 px
+         tall at this lean, so everything placed in it sits that far in. */
+      .gate-card-in {
+        display: flex; flex: 1 1 auto; min-height: 0;
+        margin: 0 calc(-1 * var(--gc-bleed));
+        transform: skewX(2.5deg);
+      }
+      .gate-card:hover { transform: skewX(-2.5deg) translate(-2px, -2px); }
+      /* The sakura ring and the lift the picker's chosen panel has, so a
+         card that is chosen looks chosen in the same way everywhere. */
       .gate-card.on {
-        transform: translateY(-4px);
-        border-top-color: var(--sakura);
-        box-shadow: inset 0 0 0 2px var(--sakura), 0 14px 32px rgba(0, 0, 0, 0.5);
+        z-index: 2;
+        transform: skewX(-2.5deg) translate(-4px, -4px);
+        box-shadow: 0 0 0 4px var(--sakura), 9px 9px 0 4px var(--gc-ink);
       }
-      .gate-card:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+      .gate-card:focus-visible { outline: 3px solid var(--mint); outline-offset: 5px; }
       .gate-card-art {
         position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
         width: 100%;
-        height: clamp(120px, 24vh, 260px);
         background: #1a241c;
         overflow: hidden;
       }
+      /* A panel with no photograph is a burst of its colour, as a manga
+         page shouts a moment: the multiplayer page's code, list and pilot. */
+      .gate-card-art.is-burst {
+        background:
+          repeating-conic-gradient(from 0deg at 50% 44%, rgba(255, 250, 240, 0.5) 0 5deg, transparent 5deg 12deg),
+          var(--burst, var(--sakura));
+      }
+      .burst-sakura { --burst: var(--sakura); }
+      .burst-amber { --burst: var(--amber); }
+      .burst-mint { --burst: var(--mint); }
       .gate-card-shot {
+        position: absolute; inset: 0;
         width: 100%; height: 100%;
         display: block; object-fit: cover;
-        /* The type sits under the picture, not on it, but the join is
-           softened so the card reads as one object. */
-        filter: saturate(1.02);
       }
+      /* Freestyle's page of panels: the town large on the left, two maps
+         stacked on the right, the frame's ink in the gutters. */
+      .gate-card-collage {
+        position: absolute; inset: 0;
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 4px;
+        background: var(--gc-ink);
+      }
+      .gate-card-collage .gate-card-shot { position: static; min-height: 0; }
+      .gate-card-collage .gate-card-shot:first-child { grid-row: 1 / 3; }
+      /* The small panels crop to the top of their frames, where the house
+         and the yard's buildings are, not the street in front. */
+      .gate-card-collage .gate-card-shot:not(:first-child) { object-position: 50% 15%; }
+      /* The plan mark goes over the town, the big panel, so it is not
+         laid across a gutter and a second map. */
+      .gate-card-collage ~ .gate-card-mark { right: auto; left: calc(var(--gc-bleed) + 10px); top: 40px; }
+      /* A shade under the name and the dot tone the page's pictures wear. */
       .gate-card-art::after {
         content: "";
         position: absolute; inset: 0;
-        background: linear-gradient(180deg, rgba(12, 18, 14, 0) 52%, rgba(16, 22, 17, 0.85) 100%);
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.28) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          linear-gradient(to top, rgba(11, 17, 22, 0.8), rgba(11, 17, 22, 0) 48%);
+        pointer-events: none;
       }
-      /* Above the gradient the rule before this one lays over the picture,
-         which is the only reason this needs a stacking order at all. */
-      .gate-card-mark { z-index: 1; }
-      .gate-card-body {
-        display: flex; flex-direction: column; gap: 7px;
-        padding: 12px 16px 15px;
+      .gate-card-art.is-burst::after {
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.2) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          linear-gradient(to top, rgba(11, 17, 22, 0.72), rgba(11, 17, 22, 0) 40%);
       }
+      /* The focus lines of the picker, still: two conic fans masked to the
+         edge, shown on the chosen card only. */
+      .gate-card-art::before {
+        content: "";
+        position: absolute; inset: 0; z-index: 3;
+        opacity: 0;
+        pointer-events: none;
+        background:
+          repeating-conic-gradient(from 3deg at 50% 52%, rgba(247, 240, 220, 0.95) 0 0.45deg, transparent 0.45deg 3.3deg),
+          repeating-conic-gradient(from 0deg at 50% 52%, rgba(247, 240, 220, 0.8) 0 0.25deg, transparent 0.25deg 5.1deg);
+        -webkit-mask: radial-gradient(ellipse 72% 70% at 50% 52%, transparent 66%, #000 98%);
+        mask: radial-gradient(ellipse 72% 70% at 50% 52%, transparent 66%, #000 98%);
+      }
+      .gate-card.on .gate-card-art::before { opacity: 1; }
+      /* The panel's drawings, over the shade and under the words. Each
+         piece keeps to its own corner of the panel (gatepages.js). */
+      .gate-card-scene { position: absolute; inset: 0 var(--gc-bleed); z-index: 2; pointer-events: none; }
+      .gp-piece { position: absolute; }
+      .gp-piece .gp-svg { display: block; width: 100%; height: auto; overflow: visible; }
+      .gp-solo-quad { left: 34%; top: 10%; width: 56%; }
+      .gp-solo-sfx { left: 5%; top: 18%; width: 34%; }
+      .gp-team { left: 18%; top: 14%; width: 66%; }
+      .gp-bub-a { left: 4%; top: 6%; width: 25%; max-width: 210px; }
+      .gp-bub-b { right: 5%; top: 44%; width: 15%; max-width: 130px; }
+      .gp-sticker { right: 3%; top: 3%; width: 16%; max-width: 140px; }
+      .gp-dog { left: 10%; top: 16%; width: 80%; max-width: 380px; }
+      .gp-dog-sfx { left: 6%; top: 4%; width: 36%; max-width: 190px; }
+      .gp-dog-sticker { right: 4%; top: 3%; width: 22%; max-width: 120px; }
+      .gp-career-bub { right: 5%; top: 9%; width: 44%; max-width: 200px; }
+      .gp-medal { left: 6%; top: 32%; width: 18%; max-width: 84px; }
+      .gp-watch { left: 5%; top: 21%; width: 12%; max-width: 64px; }
+      .gp-whoop { left: 8%; top: 18%; width: 44%; max-width: 230px; }
+      .gp-free-sfx { left: 30%; top: 14%; width: 30%; max-width: 210px; }
+      .gp-pencil { right: 7%; top: 12%; width: 32%; max-width: 130px; }
+      .gp-build-bub { left: 6%; top: 28%; width: 52%; max-width: 190px; }
+      /* Maps and Tracks (gatepages.js GATE_PILOTS): the pilot's bubble on
+         the big picture, the quad crossing the two small ones. */
+      .gp-pilots-bub { left: 5%; top: 16%; width: 40%; max-width: 170px; }
+      .gp-pilots-quad { right: 4%; top: 40%; width: 34%; max-width: 170px; }
+      .gp-sign { left: 50%; top: 0; width: 44%; max-width: 300px; transform: translateX(-50%); }
+      .gp-arrivals { left: 50%; top: 34%; width: 76%; max-width: 480px; transform: translateX(-50%); }
+      /* Sized by height, because the panel is a wide strip. */
+      .gp-rooms { left: 60%; top: 4%; height: 76%; transform: translateX(-50%); }
+      .gp-ticket { left: 50%; top: 14%; height: 40%; transform: translateX(-50%); }
+      .gp-rooms .gp-svg, .gp-ticket .gp-svg { width: auto; height: 100%; }
+      .gp-code-quad { right: 2%; top: 2%; width: 38%; max-width: 150px; }
+      /* The pilot's own portrait, standing in the panel like a cover star,
+         or a stranger's shape with a question for one who has not made a
+         face yet. */
+      .gate-card-mp-pilot .gate-card-scene { --gp-livery: var(--mint); }
+      .gp-portrait {
+        position: absolute; left: 50%; bottom: 0;
+        height: 100%; aspect-ratio: 1;
+        transform: translateX(-50%);
+      }
+      .gp-portrait canvas { display: block; width: 100% !important; height: 100% !important; }
+      /* A pilot's own face stands right of centre and high, so the caption
+         along the foot covers their shoulders and never their mouth; their
+         name hangs on the left like a tag. */
+      .gp-portrait:not(.is-new) { left: 64%; top: 2%; bottom: auto; height: 88%; }
+      .gp-portrait.is-new { height: 78%; bottom: 12%; }
+      .gp-portrait .gp-svg { width: 100%; height: 100%; }
+      .gp-pilot-bub { right: 4%; top: 6%; width: 48%; max-width: 180px; }
+      .gp-plate {
+        position: absolute; left: 12px; top: 38%;
+        padding: 3px 12px;
+        background: var(--gp-livery, var(--mint));
+        border: 3px solid var(--gc-ink);
+        box-shadow: 3px 3px 0 var(--gc-ink);
+        color: var(--gp-livery-ink, var(--gc-ink));
+        font-size: 14px; font-weight: 900; font-style: italic;
+        transform: skewX(-8deg);
+        max-width: 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      /* A kicker in the panel's top corner, the way a magazine flags a
+         story. The chosen panel's turns sakura. */
+      .gate-card-kicker {
+        position: absolute; left: calc(var(--gc-bleed) + 12px); top: 12px; z-index: 4;
+        padding: 3px 9px;
+        background: var(--gc-ink); color: var(--cream);
+        font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+        box-shadow: 3px 3px 0 rgba(11, 17, 22, 0.5);
+        pointer-events: none;
+      }
+      .gate-card.on .gate-card-kicker { background: var(--sakura); color: var(--gc-ink); box-shadow: 3px 3px 0 var(--gc-ink); }
+      .gate-card-mark, .gate-card-nm { z-index: 4; }
+      .gate-card-nm {
+        position: absolute;
+        left: calc(var(--gc-bleed) + 14px); right: calc(var(--gc-bleed) + 14px); bottom: 10px;
+        display: grid; justify-items: start; gap: 6px;
+        pointer-events: none;
+      }
+      /* The name keeps its words in the DOM, in cream, and letterHeading
+         paints the hand over them (see letterGateNames). Cream is the fill
+         the lettering takes and the ink outline is its own. */
       .gate-card-name {
-        color: var(--cream);
-        font-size: clamp(19px, 1.9vw, 26px);
-        font-weight: 650;
-        letter-spacing: 0.02em;
-        line-height: 1.1;
-      }
-      .gate-card.on .gate-card-name { color: var(--sakura); }
-      .gate-card-blurb {
         margin: 0;
-        color: rgba(235, 230, 215, 0.74);
-        font-size: 13.5px; line-height: 1.55; letter-spacing: 0.01em;
+        color: var(--cream);
+        font-size: clamp(20px, 2.1vw, 30px);
+        font-weight: 900; font-style: italic; text-transform: uppercase;
+        letter-spacing: 0.02em;
+        line-height: 1.05;
+        text-shadow: 2px 2px 0 var(--gc-ink);
       }
-      /* What each mode actually gives you, in three words each. Mint is the
-         colour this product paints a record in, so it is Race's; Freestyle's
-         are the cool mist that recedes, which is the point of them. */
-      .gate-card-facts {
-        display: flex; flex-wrap: wrap; gap: 4px 14px;
-        margin-top: 2px;
-        font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+      /* The narration box: paper, an ink rule round it, a hard shadow. */
+      .gate-card-blurb {
+        text-wrap: pretty;
+        margin: 0;
+        max-width: 30em;
+        padding: 5px 10px;
+        background: var(--gc-paper);
+        border: 2.5px solid var(--gc-ink);
+        box-shadow: 3px 3px 0 var(--gc-ink);
+        color: var(--gc-ink);
+        font-size: 12.5px; line-height: 1.35; font-weight: 700;
       }
-      .gate-card-race-5inch .gate-card-fact,
-      .gate-card-race-whoop65 .gate-card-fact { color: var(--mint); }
-      .gate-card-freestyle-5inch .gate-card-fact { color: var(--slate); }
-      /* The builder's card is in the builder's colour: amber is what that
-         page paints everything armed or chosen in, and its tab icon. */
-      .gate-card-builder .gate-card-fact { color: var(--amber); }
+      .gate-page-cover .gate-card-name { font-size: clamp(30px, 4.2vw, 60px); }
+      .gate-page-cover .gate-card-blurb { font-size: clamp(13px, 1.2vw, 16px); padding: 7px 12px; }
+      /* Four panels to the cover since the Builder joined it (2026-12-05):
+         the name's lettering can be wider than a narrower panel's box, and
+         the box's one column grew to it and took the narration with it, past
+         the panel's edge, which cut the end off Multiplayer's line. The
+         column is the box's width now, whatever the name measures. */
+      .gate-page-cover .gate-card-nm { grid-template-columns: minmax(0, 1fr); }
+      .gate-page-cover .gate-card-kicker { font-size: 12.5px; padding: 4px 11px; }
+      .gate-card-mp-host .gate-card-name, .gate-card-career .gate-card-name { font-size: clamp(26px, 3vw, 42px); }
       /*
        * The plan drawing over the corner of each photograph.
        *
@@ -2222,13 +3166,14 @@
        * the width of it on a bench. The BOX is the same size on all three
        * cards for exactly that reason: scale it to the drawing and the one
        * fact it is here to carry is the fact it throws away. See craftSvg in
-       * src/ui/ui.js.
+       * src/ui/ui.js. It is at the top right now, because the name is
+       * lettered along the foot.
        */
       .gate-card-mark {
         position: absolute;
-        left: 10px; bottom: 8px;
-        width: clamp(52px, 5.2vw, 76px);
-        height: clamp(52px, 5.2vw, 76px);
+        right: calc(var(--gc-bleed) + 10px); top: 8px;
+        width: clamp(46px, 4.4vw, 68px);
+        height: clamp(46px, 4.4vw, 68px);
         display: grid; place-items: center;
         pointer-events: none;
         /* Over a lit field and over a dark room, so it carries its own
@@ -2238,6 +3183,118 @@
       }
       .craft-plan { width: 100%; height: 100%; color: var(--cream); }
       .gate-card-race-whoop65 .craft-plan { color: var(--mint); }
+      /* THE PAGE TURN: the new page swings in about its spine from the side
+         the reader is going, and settles. */
+      @keyframes gate-turn-fwd {
+        from { transform: perspective(1600px) rotateY(-26deg) translateX(7%); opacity: 0; }
+        60% { opacity: 1; }
+        to { transform: none; opacity: 1; }
+      }
+      @keyframes gate-turn-back {
+        from { transform: perspective(1600px) rotateY(26deg) translateX(-7%); opacity: 0; }
+        60% { opacity: 1; }
+        to { transform: none; opacity: 1; }
+      }
+      .gate-grid.turn-fwd { transform-origin: 0 50%; animation: gate-turn-fwd 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+      .gate-grid.turn-back { transform-origin: 100% 50%; animation: gate-turn-back 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+      @media (prefers-reduced-motion: reduce) {
+        .gate-grid.turn-fwd, .gate-grid.turn-back { animation: none; }
+        .gate-card, .gate-back { transition: none; }
+      }
+      /*
+       * THE BAND OVER THE PICKER WHILE A ROOM IS BEING HOSTED (ui.js
+       * paintHostPick): what the page is for now, in the amber a manga
+       * page shouts in, and the way out of it.
+       */
+      /* It takes the place of the picker's own title, a row of the
+         picker's head, so the shelves stay under it to choose from. */
+      .room-picker.is-hosting .wp-ttl { display: none; }
+      .host-band {
+        flex: 1 1 100%;
+        box-sizing: border-box;
+        display: flex; align-items: center; gap: 16px;
+        margin: 0 8px 0 2px;
+        padding: 8px 14px 8px 16px;
+        background: var(--amber);
+        border: 4px solid #0b1116;
+        box-shadow: 6px 6px 0 #0b1116;
+        color: #0b1116;
+        transform: skewX(-4deg);
+        pointer-events: auto;
+      }
+      .host-band[hidden] { display: none; }
+      /* A one map mini game played through the cards (src/ui/ui.js
+         mapGamePick): the cards are not drawn behind its pages, only while
+         one is open, so nothing can leave the screen empty. */
+      html:has(.name-dialog:not([hidden])) .screen-courses.is-gamepick > *,
+      html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
+      html:has(.name-dialog:not([hidden])):has(.screen-courses.is-gamepick) .frame-top,
+      html:has(#tg.has-modal):has(.screen-courses.is-gamepick) .frame-top { visibility: hidden; }
+      .host-band > * { transform: skewX(4deg); }
+      .host-band-words {
+        flex: 1 1 auto; min-width: 0;
+        display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 2px;
+      }
+      .host-band-line { grid-column: 1 / -1; }
+      .host-band-kick {
+        justify-self: start;
+        padding: 2px 8px;
+        background: #0b1116; color: var(--cream);
+        font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+      }
+      .host-band-title {
+        color: var(--cream);
+        font-size: clamp(19px, 2vw, 26px);
+        font-weight: 900; font-style: italic; text-transform: uppercase;
+        line-height: 1.1;
+        text-shadow: 2px 2px 0 #0b1116;
+      }
+      .host-band-line { font-size: 13.5px; font-weight: 800; }
+      .host-band-cancel {
+        flex: none;
+        padding: 8px 16px;
+        border: 3px solid #0b1116;
+        background: var(--gc-paper, #f7f0dc);
+        color: #0b1116;
+        font: inherit; font-size: 13px; font-weight: 900; font-style: italic; text-transform: uppercase;
+        box-shadow: 3px 3px 0 #0b1116;
+        cursor: pointer;
+      }
+      .host-band-cancel:hover, .host-band-cancel:focus-visible { transform: skewX(4deg) translate(-2px, -2px); }
+      /* Room options, beside Cancel: what a double click opens (ui.js
+         paintHostPick). */
+      .host-band-options[hidden] { display: none; }
+      .host-band-options { white-space: nowrap; }
+      /* What it opens, said in full, and in a few words on a phone on its
+         side: there the band shares its row with the shelves (the rule
+         for the library under 480 px of height, further down), so its two
+         buttons stack beside the words and the long sentence is the short
+         one. */
+      .host-band-opens-short { display: none; }
+      @media (max-height: 480px) {
+        .host-band:has(.host-band-options:not([hidden])) {
+          display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 6px;
+        }
+        .host-band:has(.host-band-options:not([hidden])) .host-band-words { grid-row: 1 / span 2; }
+        .host-band:has(.host-band-options:not([hidden])) .host-band-cancel { padding: 5px 12px; text-align: center; }
+        .host-band-opens { display: none; }
+        .host-band-opens-short { display: inline; }
+      }
+      /* The same words as a tab on the chosen map's panel, which is
+         pinned to the bottom of the page and holds Host a room here. */
+      .host-tab {
+        position: absolute; left: 26px; top: -15px; z-index: 1;
+        padding: 3px 12px 4px;
+        background: var(--amber);
+        border: 3px solid #0b1116;
+        box-shadow: 3px 3px 0 #0b1116;
+        color: #0b1116;
+        font-size: 12px; font-weight: 900; font-style: italic; letter-spacing: 0.12em; text-transform: uppercase;
+        line-height: 1;
+        pointer-events: none;
+      }
+      .host-tab[hidden] { display: none; }
+      .room-picker.is-hosting .wp-hero { margin-top: 20px; }
 
       .wiki-teaser {
         display: inline-flex; align-items: center; gap: 10px;
@@ -2462,11 +3519,20 @@
        * still win in their own media.
        */
       .screen-title .menu-scroll { max-height: none; }
+      /* More below: the foot of the list fades out rather than cutting a
+         row through its letters (art.md ART-14, ui.js markMenuMore). A mask
+         on a menu, which is never up in flight. */
+      .menu-scroll.has-more {
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+      }
       .menu-stage .menu { grid-column: 2; margin-top: 0; }
       .menu-scroll {
         max-height: min(calc(58vh - var(--bars)), 34em);
         overflow-y: auto;
         overscroll-behavior: contain;
+        /* A row the cursor scrolls to stops clear of the fade below. */
+        scroll-padding-bottom: 28px;
         scrollbar-width: thin;
         scrollbar-color: rgba(232, 168, 184, 0.45) rgba(16, 22, 17, 0.55);
       }
@@ -2758,84 +3824,350 @@
       a.patreon svg { width: 14px; height: 14px; display: block; }
       a.patreon:hover { box-shadow: inset 0 0 0 1px #FF424D; color: var(--cream); }
       a.patreon[hidden] { display: none; }
+      /*
+       * WISHLIST ON STEAM. One sticker wherever it goes (wishlistAnchor in
+       * src/share/patreon.js): Steam's navy in two hard cel tones, their
+       * mark in white and never leaned (it is counter skewed, because a
+       * logo is shown unaltered), the words in the shell's heavy italic
+       * capitals, an ink rule and a hard ink shadow, cut like the gate's
+       * Back button. So it is this page's furniture in Steam's colours.
+       * Steam's light blue is the edge a pointer or focus gives it.
+       */
+      a.steam-wishlist {
+        display: inline-flex; align-items: center; gap: 7px;
+        height: 28px; padding: 0 12px 0 9px; box-sizing: border-box;
+        background: linear-gradient(180deg, #2a475e 0 48%, #1b2838 48% 100%);
+        border: 2.5px solid var(--ink-line);
+        box-shadow: 3px 3px 0 var(--ink-line);
+        color: #fff;
+        font: italic 900 11.5px/1 var(--ui-font); letter-spacing: 0.06em;
+        text-transform: uppercase; text-decoration: none;
+        text-shadow: 1px 1px 0 var(--ink-line);
+        transform: skewX(-8deg);
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+        pointer-events: auto; flex: 0 0 auto; white-space: nowrap;
+      }
+      a.steam-wishlist svg { width: 16px; height: 16px; display: block; flex: none; transform: skewX(8deg); }
+      a.steam-wishlist:hover, a.steam-wishlist:focus-visible {
+        transform: skewX(-8deg) translate(-2px, -2px);
+        box-shadow: 0 0 0 2px #66c0f4, 5px 5px 0 2px var(--ink-line);
+      }
+      a.steam-wishlist:focus-visible { outline: none; }
+      /* The title's sticker in the pilot's own language (STEAM_SPEAKS in
+         src/share/patreon.js): upright, because a synthesised italic breaks
+         a CJK or Devanagari glyph, and the plate's lean already says it. */
+      a.steam-wishlist .steam-wishlist-word.is-native { font-style: normal; letter-spacing: 0.03em; }
+      a.steam-wishlist .steam-wishlist-word.is-native:is(:lang(zh), :lang(ja), :lang(ko), :lang(hi)) { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; }
+      /*
+       * BROWSER OR STEAM?, the page a Steam button in the menus opens
+       * (src/share/steampage.js). One magazine page laid over the menu: a
+       * paper sheet with an ink rule and a hard shadow, the title in the
+       * shell's heavy italic capitals, two pictures cut as panels, six ink
+       * panels numbered like a contents page, and Steam's sticker at the
+       * foot. Nothing here is loaded or laid out until the page is opened.
+       */
+      .steam-page {
+        position: fixed; inset: 0; z-index: 1100; pointer-events: auto;
+        display: flex; align-items: flex-start; justify-content: center;
+        padding: 24px 16px; box-sizing: border-box; overflow-y: auto;
+        background: rgba(11, 17, 22, 0.78);
+      }
+      .steam-page-sheet {
+        position: relative; box-sizing: border-box;
+        width: 100%; max-width: 860px; margin: auto 0;
+        padding: 22px 26px 22px;
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.07) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          #f7f0dc;
+        border: 4px solid var(--ink-line);
+        box-shadow: 10px 10px 0 var(--ink-line);
+        color: var(--ink-line);
+        animation: steam-page-in 0.18s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+      }
+      @keyframes steam-page-in { from { opacity: 0; transform: scale(0.96) rotate(-0.6deg); } }
+      @media (prefers-reduced-motion: reduce) { .steam-page-sheet { animation: none; } }
+      .steam-page-close {
+        position: absolute; top: 10px; right: 10px;
+        width: 34px; height: 34px; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--ink-line); color: #f7f0dc;
+        border: 0; border-radius: 50%;
+        font: 900 20px/1 var(--ui-font); cursor: pointer;
+      }
+      .steam-page-close:hover { background: #2a475e; }
+      .steam-page-close:focus-visible, .steam-page-stay:focus-visible { outline: 3px solid #66c0f4; outline-offset: 3px; }
+      .steam-page-kicker {
+        display: inline-block; padding: 4px 9px;
+        background: #1b2838; color: #fff;
+        font: 800 10.5px/1 var(--ui-font); letter-spacing: 0.16em; text-transform: uppercase;
+      }
+      .steam-page-title {
+        margin: 10px 40px 0 0;
+        font: italic 900 clamp(28px, 5.4vw, 46px)/0.98 var(--ui-font);
+        letter-spacing: 0.01em; text-transform: uppercase;
+      }
+      .steam-page-deck { margin: 10px 0 0; max-width: 56ch; font: 600 14.5px/1.45 var(--ui-font); text-wrap: pretty; }
+      .steam-page-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+      .steam-page-shot {
+        display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+        background: #1b2838;
+        border: 3px solid var(--ink-line); box-shadow: 4px 4px 0 var(--ink-line); box-sizing: border-box;
+      }
+      .steam-page-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 14px; margin-top: 18px; }
+      .steam-page-panel {
+        position: relative; padding: 10px 12px 11px;
+        background: #fffaf0;
+        border: 2.5px solid var(--ink-line); box-shadow: 3px 3px 0 var(--ink-line);
+      }
+      .steam-page-no { font: 800 10px/1 var(--mono-font, monospace); letter-spacing: 0.12em; color: rgba(11, 17, 22, 0.5); }
+      .steam-page-name { margin: 5px 0 0; font: italic 900 15px/1.1 var(--ui-font); letter-spacing: 0.02em; text-transform: uppercase; }
+      .steam-page-words { margin: 5px 0 0; font: 600 12.5px/1.4 var(--ui-font); text-wrap: pretty; }
+      /* The languages strip: one ruled band under the panels, the names in
+         their own scripts as plain ink, the visitor's own one on an ink chip.
+         Not a seventh panel, so the grid keeps its three by two. */
+      .steam-page-langs {
+        margin-top: 14px; padding: 9px 0 0;
+        border-top: 2.5px solid var(--ink-line);
+      }
+      .steam-page-langs .steam-page-name { margin: 0; }
+      .steam-page-langs-list {
+        display: flex; flex-wrap: wrap; gap: 4px 6px;
+        margin: 7px 0 0; padding: 0; list-style: none;
+      }
+      .steam-page-langs-list li {
+        padding: 2px 7px 3px;
+        font: 700 14px/1.25 var(--ui-font);
+        border: 1.5px solid rgba(11, 17, 22, 0.28);
+      }
+      .steam-page-langs-list li.is-yours { background: var(--ink-line); color: #fffaf0; border-color: var(--ink-line); }
+      .steam-page-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 20px; }
+      .steam-page-note { flex: 1 1 240px; margin: 0; font: 700 13px/1.4 var(--ui-font); }
+      a.steam-wishlist.steam-page-buy {
+        height: 46px; padding: 0 18px 0 13px; gap: 10px;
+        border-width: 3px; box-shadow: 5px 5px 0 var(--ink-line);
+        font-size: 15px;
+      }
+      a.steam-wishlist.steam-page-buy svg { width: 24px; height: 24px; }
+      a.steam-wishlist.steam-page-buy:hover, a.steam-wishlist.steam-page-buy:focus-visible {
+        box-shadow: 0 0 0 2px #66c0f4, 7px 7px 0 2px var(--ink-line);
+      }
+      .steam-page-stay {
+        height: 34px; padding: 0 2px; background: none; border: 0;
+        font: 800 11.5px/1 var(--ui-font); letter-spacing: 0.1em; text-transform: uppercase;
+        color: rgba(11, 17, 22, 0.62);
+        text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px;
+        cursor: pointer; white-space: nowrap;
+      }
+      .steam-page-stay:hover { color: var(--ink-line); }
+      @media (max-width: 720px) {
+        .steam-page { padding: 10px 8px; }
+        .steam-page-sheet { padding: 16px 14px 16px; box-shadow: 6px 6px 0 var(--ink-line); }
+        .steam-page-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+        .steam-page-shots { gap: 10px; }
+      }
+      @media (max-width: 420px) {
+        .steam-page-grid { grid-template-columns: 1fr; }
+      }
+      /* A short window: the pictures come out so the panels and the button
+         stay on screen, the rule the support prompt follows. */
+      @media (max-height: 560px) {
+        .steam-page-shots { display: none; }
+      }
+      /* The About room's row: Steam's mark before the words, white, and the
+         cursor's bar in Steam's light blue when it is on this row. */
+      .row-steam .row-label { display: inline-flex; align-items: center; gap: 0.5em; }
+      .row-steam .row-label::before {
+        content: ""; flex: none; width: 0.95em; height: 0.95em;
+        background: #fff;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+      .row.row-steam.on {
+        border-left-color: #66c0f4;
+        background: linear-gradient(90deg, rgba(102, 192, 244, 0.16), rgba(102, 192, 244, 0) 48%);
+      }
       .screen-title a.patreon { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65); }
 
       /* ---- SUPPORT PROMPT ----------------------------------------------
-         Soft support prompt shown at good moments (new PB, 20 min session,
-         map publish). Dismissible, at most once a week. ------------------- */
+         Shown on every exit from a flight to the title. Dismissible.
+         A MANGA PANEL, the owner's ask of 2026-10-30: it lands on the gate,
+         so it is one more panel of that page. The frame leans like the
+         gate's cards with the ink rule and the hard ink shadow they wear;
+         a burst in sakura with the dot tone holds the drawing
+         (supportArt in src/ui/gatepages.js); the message is a narration
+         box hung over the panel's edge; the buttons are cut like the
+         gate's Back button, each in its own brand's colour. Everything
+         but the burst is counter skewed so the words stand up straight.
+         ------------------------------------------------------------------ */
       /* On the body, never in a screen: a screen is pointer-events none and
          its children inherit it, which made every button on the prompt a
          hole to the page behind (src/share/supportprompt.js). The builder's
-         page carries a copy of these rules for its own prompt. */
+         page carries a copy of the old rules for its own prompt. */
       .support-prompt {
+        --sp-x: translateX(-50%);
         position: fixed; z-index: 1000; pointer-events: auto;
-        top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        max-width: 420px; width: calc(100% - 40px);
-        padding: 24px 48px 24px 24px;
-        border-radius: 6px;
-        background: rgba(16, 22, 17, 0.95);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(244, 236, 214, 0.2);
-        backdrop-filter: blur(8px);
+        /* Up in the band between the wordmark and the title's cards, not
+           centred: centred it sat over the cards at 390 px and at 1280x720,
+           and it is now shown on the title (every exit), where the menu is. */
+        top: 108px; left: 50%;
+        transform: var(--sp-x) skewX(-2.5deg);
+        box-sizing: border-box;
+        width: calc(100% - 40px); max-width: 420px;
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.07) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          #f7f0dc;
+        border: 4px solid var(--ink-line);
+        box-shadow: 8px 8px 0 var(--ink-line);
+        color: var(--ink-line);
+        animation: sp-slam 0.2s cubic-bezier(0.2, 1.5, 0.4, 1) both;
       }
+      @keyframes sp-slam {
+        from { opacity: 0; transform: var(--sp-x) skewX(-2.5deg) scale(0.9) rotate(-1.5deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .support-prompt { animation: none; }
+      }
+      @media (min-width: 900px) {
+        .support-prompt { --sp-x: translateX(0); top: 64px; left: auto; right: 28px; max-width: 452px; }
+      }
+      /* A short window (a phone on its side, a small laptop window): the
+         panel goes to the top, the drawing comes out and the burst is a
+         band with the kicker in it, so the buttons stay on screen. Measured
+         at 400x260, where the full panel put the coffee button below the
+         window's edge. The scroll is the last resort, never the plan. */
+      @media (max-height: 600px) {
+        .support-prompt { top: 8px; max-width: 480px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: thin; }
+        .support-prompt-art { aspect-ratio: auto; height: 46px; }
+        .support-prompt-art .gp-svg { display: none; }
+        .support-prompt-message { margin-top: -8px; }
+        .support-prompt-lead { padding-top: 12px; }
+        .support-prompt-second { margin-top: 10px; }
+        .support-prompt-actions { padding-top: 12px; }
+        .support-prompt-foot { padding-top: 12px; padding-bottom: 12px; }
+      }
+      .support-prompt-art {
+        position: relative; overflow: hidden;
+        aspect-ratio: 32 / 11;
+        border-bottom: 4px solid var(--ink-line);
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.2) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          repeating-conic-gradient(from 0deg at 76% 34%, rgba(255, 250, 240, 0.55) 0 5deg, transparent 5deg 12deg),
+          var(--sakura);
+      }
+      .support-prompt-art .gp-svg {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        overflow: visible; transform: skewX(2.5deg);
+      }
+      .support-prompt-kicker {
+        position: absolute; left: 12px; top: 10px; z-index: 2;
+        padding: 3px 9px;
+        background: var(--ink-line); color: var(--cream);
+        font: 900 11px/1.2 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase;
+        transform: skewX(2.5deg);
+      }
+      .support-prompt-in > :not(.support-prompt-art) { transform: skewX(2.5deg); }
+      /* The narration box: paper, an ink rule, a hard shadow, hung over
+         the burst's lower edge the way a caption breaks a panel border. */
       .support-prompt-message {
-        margin: 0 0 20px 0;
-        font: 400 14px/1.5 var(--ui-font);
-        color: var(--cream);
+        position: relative; z-index: 2;
+        margin: -20px 18px 0 14px;
+        padding: 8px 12px;
+        background: #fffaf0;
+        border: 2.5px solid var(--ink-line);
+        box-shadow: 3px 3px 0 var(--ink-line);
+        font: 700 13.5px/1.42 var(--ui-font);
+        color: var(--ink-line);
+        text-wrap: pretty;
       }
       .support-prompt-actions {
-        display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+        display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center;
+        padding: 16px 18px 0 16px;
       }
       .support-prompt-btn {
-        display: inline-flex; align-items: center; justify-content: center;
-        height: 36px; padding: 0 16px;
-        border: 0; border-radius: 3px;
-        font: 600 13px/1 var(--ui-font); letter-spacing: 0.02em;
-        text-decoration: none; white-space: nowrap;
-        cursor: pointer; transition: all 0.15s ease;
-        background: rgba(244, 236, 214, 0.1);
-        box-shadow: inset 0 0 0 1px rgba(244, 236, 214, 0.2);
-        color: var(--cream);
+        display: inline-flex; align-items: center; gap: 8px;
+        height: 38px; padding: 0 14px 0 10px; box-sizing: border-box;
+        border: 3px solid var(--ink-line);
+        box-shadow: 4px 4px 0 var(--ink-line);
+        background: #f7f0dc;
+        color: var(--ink-line);
+        font: italic 900 12.5px/1 var(--ui-font); letter-spacing: 0.04em;
+        text-transform: uppercase; text-decoration: none; white-space: nowrap;
+        cursor: pointer;
+        transform: skewX(-8deg);
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
       }
-      .support-prompt-btn:hover {
-        background: rgba(244, 236, 214, 0.15);
-        box-shadow: inset 0 0 0 1px rgba(244, 236, 214, 0.3);
+      .support-prompt-btn svg { width: 18px; height: 18px; display: block; flex: none; transform: skewX(8deg); }
+      .support-prompt-btn:hover, .support-prompt-btn:focus-visible {
+        transform: skewX(-8deg) translate(-2px, -2px);
+        box-shadow: 6px 6px 0 var(--ink-line);
       }
-      .support-prompt-btn-primary {
-        background: #FF424D;
-        box-shadow: none;
-        color: var(--deep);
+      .support-prompt-btn:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+      /* Patreon's coral with their mark in ink, which their notes allow. */
+      .support-prompt-btn-primary { background: #FF424D; }
+      .support-prompt-btn-tip { background: var(--amber); }
+      /* PayPal's own button gold, their monogram in blue. */
+      .support-prompt-btn-paypal { background: #FFC439; cursor: pointer; }
+      /* STEAM LEADS (2026-11-28, src/share/supportprompt.js): the heading in
+         the narration box, Steam's sticker on a line of its own under it,
+         then a small line and the three that pay for the free game, cut
+         smaller so the eye lands on the one above. */
+      .support-prompt-head { display: block; font: italic 900 16px/1.2 var(--ui-font); letter-spacing: 0.02em; text-transform: uppercase; margin-bottom: 3px; }
+      .support-prompt-lead { padding: 16px 18px 0 16px; }
+      .support-prompt-second {
+        margin: 14px 18px 0 16px;
+        font: 800 11.5px/1.3 var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase;
+        color: rgba(11, 17, 22, 0.62);
       }
-      .support-prompt-btn-primary:hover {
-        background: #ff5a63;
-        box-shadow: 0 2px 8px rgba(255, 66, 77, 0.3);
+      .support-prompt-actions.is-second { padding-top: 9px; gap: 10px 11px; }
+      .support-prompt-actions.is-second .support-prompt-btn {
+        height: 30px; padding: 0 10px 0 8px; gap: 6px;
+        border-width: 2.5px; box-shadow: 3px 3px 0 var(--ink-line);
+        font-size: 10.5px;
+      }
+      .support-prompt-actions.is-second .support-prompt-btn svg { width: 14px; height: 14px; }
+      /* The way to Settings, small at the far end of the last line. */
+      .support-prompt-foot {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 10px 14px;
+        padding: 14px 18px 16px 16px;
+      }
+      a.steam-wishlist.support-prompt-steam {
+        height: 38px; padding: 0 14px 0 10px; gap: 9px;
+        border-width: 3px; box-shadow: 4px 4px 0 var(--ink-line);
+        font-size: 12.5px;
+      }
+      a.steam-wishlist.support-prompt-steam svg { width: 20px; height: 20px; }
+      a.steam-wishlist.support-prompt-steam:hover, a.steam-wishlist.support-prompt-steam:focus-visible {
+        box-shadow: 0 0 0 2px #66c0f4, 6px 6px 0 2px var(--ink-line);
       }
       .support-prompt-btn-text {
         display: inline-flex; align-items: center;
-        height: 36px; padding: 0 12px;
+        height: 30px; padding: 0 2px; margin-left: auto;
         background: none; border: 0;
-        font: 600 13px/1 var(--ui-font); letter-spacing: 0.02em;
-        color: var(--slate);
+        font: 800 11.5px/1 var(--ui-font); letter-spacing: 0.1em; text-transform: uppercase;
+        color: rgba(11, 17, 22, 0.62);
+        text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px;
         cursor: pointer; white-space: nowrap;
       }
-      .support-prompt-btn-text:hover {
-        color: var(--cream);
-      }
+      .support-prompt-btn-text:hover { color: var(--ink-line); }
+      .support-prompt-btn-text:focus-visible { outline: 2px solid var(--ink-line); outline-offset: 3px; }
+      /* The close button: an ink disc with a paper cross, pinned to the
+         burst's corner, upright. */
       .support-prompt-close {
-        position: absolute; top: 12px; right: 12px;
+        position: absolute; top: 9px; right: 9px; z-index: 3;
         width: 32px; height: 32px;
         display: flex; align-items: center; justify-content: center;
-        background: none; border: 0;
-        font: 600 24px/1 var(--ui-font);
-        color: var(--slate);
-        cursor: pointer; border-radius: 3px;
+        padding: 0 0 2px;
+        background: #f7f0dc; border: 3px solid var(--ink-line); border-radius: 50%;
+        box-shadow: 2px 2px 0 var(--ink-line);
+        font: 900 20px/1 var(--ui-font);
+        color: var(--ink-line);
+        cursor: pointer;
+        transform: skewX(2.5deg);
       }
-      .support-prompt-close:hover {
-        background: rgba(244, 236, 214, 0.1);
-        color: var(--cream);
-      }
+      .support-prompt-close:hover { background: var(--amber); }
       .support-prompt-close:focus-visible {
-        outline: 2px solid var(--cream); outline-offset: 2px;
+        outline: 3px solid var(--mint); outline-offset: 2px;
       }
 
       .frame-legend { display: flex; align-items: center; gap: 16px; flex-wrap: nowrap; overflow: hidden; }
@@ -2863,6 +4195,35 @@
       }
       .frame-primary[hidden] { display: none; }
       .frame-primary:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+      /*
+       * THE WAY BACK TO THE ROOM, on the bar of every menu page while the
+       * pilot is in one (src/ui/ui.js roomDoorUp). Amber, the colour a
+       * room is hosted in, and a button rather than a legend entry: it is
+       * the one thing on the bar that is not about this page.
+       */
+      .frame-room {
+        pointer-events: auto; flex: none; max-width: min(46vw, 420px);
+        display: flex; align-items: baseline; gap: 10px;
+        height: 36px; padding: 0 14px;
+        border: 3px solid #0b1116; border-radius: 0;
+        background: var(--amber); color: #0b1116;
+        box-shadow: 3px 3px 0 #0b1116;
+        font: inherit; font-size: 13px; font-weight: 900; font-style: italic; text-transform: uppercase;
+        line-height: 30px; white-space: nowrap; cursor: pointer;
+      }
+      .frame-room[hidden] { display: none; }
+      .frame-room:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #0b1116; }
+      .frame-room:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+      .frame-room-name {
+        min-width: 0; overflow: hidden; text-overflow: ellipsis;
+        font-size: 11.5px; font-weight: 800; font-style: normal; text-transform: none; opacity: 0.78;
+      }
+      /* With the room's button on it the legend gives way first. */
+      .frame-bot:has(.frame-room:not([hidden])) .frame-legend { min-width: 0; }
+      @media (max-width: 620px) {
+        .frame-room-name { display: none; }
+        .frame-room { padding: 0 10px; font-size: 12px; }
+      }
 
       /* ---- ROW GRAMMAR --------------------------------------------------
          The kind of a row is visible before Enter is pressed. A value row
@@ -2885,6 +4246,7 @@
         .row, .drop-opt, .fc-tab { min-height: 44px; }
         .step, .row-num, .sw-seg { min-height: 44px; }
         .frame-primary { height: 44px; }
+        .frame-room { height: 44px; line-height: 38px; }
         /* Side by side, decrease on the left: stacked, two 44 px arrows made
            one row as tall as two, and the pause menu showed Ghost and little
            else on a phone on its side. */
@@ -3348,6 +4710,10 @@
        */
       .row-switch {
         gap: 0; border-radius: 4px; overflow: hidden;
+        /* A four way choice (Render scale: Native 85 70 55) was squeezed
+           by its own label on a phone and clipped its last segment. The
+           label wraps instead; the control keeps its width. */
+        flex-shrink: 0;
         box-shadow: inset 0 0 0 1px rgba(232, 168, 184, 0.3);
       }
       .sw-seg {
@@ -4019,20 +5385,46 @@
            bottom of the column: the last 52 px would be under the bar. */
         .screen-title.is-gate { padding-bottom: calc(2vh + var(--bar-bot)); }
         .screen-title.is-gate .title-copy { width: 100%; }
-        .screen-title.is-gate .gate-cards {
-          display: grid;
+        /* A phone's pages are two columns of panels, the first panel of the
+           solo page across both, and the narration boxes go: the name and
+           the picture are the part that has to survive. The speech bubbles
+           and sound effects go with them, because at half a phone's width
+           their words would be too small to read; the quads, the stickers
+           and the props stay. */
+        .gate-grid,
+        .gate-page-solo .gate-grid,
+        .gate-page-solo .gate-grid.has-week,
+        .gate-page-together .gate-grid,
+        .gate-page-games .gate-grid,
+        .gate-page-mpway .gate-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-rows: none;
+          grid-auto-rows: minmax(0, 1fr);
+          grid-template-areas: none;
           gap: 10px;
         }
-        .gate-card { flex-direction: column; }
-        .gate-card-art { height: clamp(84px, 14vh, 190px); }
-        .gate-card-body { gap: 4px; padding: 9px 12px 11px; }
-        .gate-card-name { font-size: clamp(16px, 4.4vw, 24px); }
-        .gate-card-blurb { display: none; font-size: 12.5px; line-height: 1.5; }
-        .gate-card-facts { gap: 2px 10px; font-size: 10.5px; letter-spacing: 0.1em; }
+        .gate-page-cover .gate-grid { grid-template-columns: minmax(0, 1fr); }
+        /* Five panels on Multiplayer's first page since Maps and Tracks
+           joined it: five strips a phone wide cut their kickers off, so they
+           take the two column grid like every other page, and the odd one
+           out, Mini games, takes the whole last row. */
+        .gate-page-mpway .gate-card:last-child { grid-column: 1 / -1; }
+        .gate-card { grid-area: auto; box-shadow: 5px 5px 0 var(--gc-ink); }
+        .gate-card-career { grid-column: 1 / -1; }
+        .gate-card-chips { display: none; }
+        .gate-card.on { box-shadow: 0 0 0 3px var(--sakura), 7px 7px 0 3px var(--gc-ink); }
+        .gate-cards { --gc-bleed: 12px; }
+        .gate-card-nm { left: calc(var(--gc-bleed) + 8px); right: calc(var(--gc-bleed) + 8px); bottom: 6px; }
+        .gate-card-name, .gate-card-mp-host .gate-card-name { font-size: clamp(16px, 4.4vw, 24px); }
+        .gate-page-cover .gate-card-name { font-size: clamp(26px, 8vw, 40px); }
+        .gate-card-blurb { display: none; }
+        .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
+        .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
+        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx, .gp-pilots-bub { display: none; }
+        .gate-folio { display: none; }
         /* The art is half a phone's width here, so the mark comes down with
            it. Same box on every card that has one, as ever. */
-        .gate-card-mark { width: 42px; height: 42px; left: 7px; bottom: 6px; }
+        .gate-card-mark { width: 42px; height: 42px; right: calc(var(--gc-bleed) + 6px); top: 6px; }
         .screen-maps .menu-stage {
           display: block;
           position: relative;
@@ -4103,24 +5495,31 @@
            is later in the sheet than that one, which is what makes it win,
            and `display: flex` is the half of it that matters, because
            flex-direction says nothing to a grid. */
-        .screen-title.is-gate .gate-cards {
-          display: flex;
-          flex-direction: row;
+        /* One row of panels, the only way a page fits that height, names
+           only. This block is later in the sheet than the narrow one, which
+           is what makes it win on a landscape phone that matches both. */
+        .gate-grid,
+        .gate-page-cover .gate-grid,
+        .gate-page-solo .gate-grid,
+        .gate-page-solo .gate-grid.has-week,
+        .gate-page-together .gate-grid,
+        .gate-page-games .gate-grid {
+          grid-template-columns: none;
+          grid-template-rows: minmax(0, 1fr);
+          grid-template-areas: none;
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(0, 1fr);
           gap: 10px;
         }
-        /* Back to a row, so back to sharing the width evenly. */
-        .gate-card { flex: 1 1 0; flex-direction: column; }
-        .gate-card-art {
-          flex: 0 0 auto; width: 100%;
-          height: clamp(70px, 24vh, 120px); min-height: 0;
-        }
-        .gate-card-art::after {
-          background: linear-gradient(180deg, rgba(12, 18, 14, 0) 52%, rgba(16, 22, 17, 0.85) 100%);
-        }
-        .gate-card-body { padding: 8px 12px 10px; gap: 4px; }
-        .gate-card-blurb { display: none; }
-        .gate-card-name { font-size: clamp(17px, 4.4vh, 22px); }
-        .gate-card-mark { width: 38px; height: 38px; left: 6px; bottom: 5px; }
+        .gate-card, .gate-card-career { grid-area: auto; grid-column: auto; }
+        .gate-head-title { font-size: 18px; }
+        .gate-card-nm { left: calc(var(--gc-bleed) + 6px); right: calc(var(--gc-bleed) + 6px); bottom: 5px; }
+        .gate-card-blurb, .gate-page-cover .gate-card-blurb { display: none; }
+        .gate-card-name, .gate-card-mp-host .gate-card-name { font-size: clamp(15px, 4.4vh, 20px); }
+        .gate-page-cover .gate-card-name { font-size: clamp(22px, 7vh, 32px); }
+        .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-medal, .gp-watch, .gp-pencil, .gp-dog-sfx, .gp-pilots-bub, .gp-pilots-quad { display: none; }
+        .gate-card-mark { width: 38px; height: 38px; right: calc(var(--gc-bleed) + 6px); top: 5px; }
+        .gate-card-chips { display: none; }
       }
 
       /* The map screen. One card per world, each playing a short flight
@@ -4146,6 +5545,12 @@
         margin: 18px 0 10px; pointer-events: auto;
         width: 100%;
       }
+      /* Hidden means hidden. The old world cards are drawn before the map
+         picker arrives and hidden when it mounts (ui.js mountPicker), and
+         display: flex above beat the hidden attribute, so the dark tiles of
+         the town and the houses sat under the cream picker (the owner's
+         screenshot of 2026-11-11). */
+      .map-cards[hidden], .card-strip[hidden] { display: none; }
       .map-card {
         width: min(340px, 82vw); cursor: pointer; border-radius: 4px;
         overflow: hidden; position: relative;
@@ -4323,6 +5728,81 @@
       }
       .screen-courses > * { flex: 0 0 auto; }
       .card-strip { width: 100%; margin-bottom: 6px; }
+      /* The map picker (src/picker/picker.js) brings its own look; this
+         only places it. While its zones hold the keys the rows' cursor is
+         not drawn, so one thing on the screen reads as chosen. */
+      .room-picker { width: min(100%, 1280px); align-self: center; margin: 6px 0 12px; pointer-events: auto; --wp-cap-bottom: 0px; }
+      /* 0: the room's own bottom padding already clears the command bar, and
+         the picker's caption sticks inside that padding. */
+      /* The picker letters the shelf's own title, so the room's heading and
+         its one line step aside while it is mounted, rather than say Tracks
+         over a page that says Five inch tracks. */
+      .screen-courses:has(> .room-picker) > h2,
+      .screen-courses:has(> .room-picker) > .screen-lede,
+      .screen-courses:has(> .room-picker) > .rates-lede { display: none; }
+      /*
+       * THE LIBRARY ON A PHONE ON ITS SIDE (ART-8). At 844 by 390 the
+       * chapter label, the title, the four shelves and the find row took the
+       * whole height, and the chosen card's caption, sticky at the foot,
+       * covered what was left: no card was in sight. So under 480 px of
+       * height the head is one row (the title beside smaller shelves, the
+       * chapter label gone), find and order are one row, the panels are
+       * shorter, and the caption is one line: the name and its buttons, its
+       * picture and its sentence left to the panel. Here and not in
+       * src/picker/picker.js, because these are the simulator's windows; a
+       * board on a phone keeps the picker's own layout.
+       */
+      @media (max-height: 480px) {
+        .screen-courses { padding-top: calc(var(--bar-top) + 2px); }
+        .room-picker { margin: 2px 0 8px; }
+        .room-picker .wp { gap: 8px; padding-top: 8px; }
+        .room-picker .wp-head { flex-wrap: nowrap; align-items: center; gap: 12px; }
+        .room-picker .wp-ttl { flex: 0 1 auto; }
+        .room-picker .wp-ttl > .wp-kick { display: none; }
+        .room-picker .wp-title .wp-lt canvas { height: 28px !important; width: auto !important; }
+        .room-picker .wp-rail { flex: 1 1 auto; justify-content: flex-end; gap: 8px; padding: 4px 6px 4px 2px; }
+        .room-picker .wp-shelf { width: 92px; height: 40px; border-width: 3px; }
+        .room-picker .wp-shelf i { display: none; }
+        .room-picker .wp-bar { flex-wrap: nowrap; gap: 8px; }
+        .room-picker .wp-find { flex: 1 1 140px; height: 34px; font-size: 14px; }
+        .room-picker .wp-chips { flex-wrap: nowrap; gap: 6px; }
+        .room-picker .wp-chip { height: 34px; padding: 0 10px; font-size: 12px; }
+        .room-picker .wp-strip { gap: 8px; padding-bottom: 6px; }
+        .room-picker .wp-offs { grid-template-columns: 1.55fr 1fr 1fr; grid-auto-rows: 128px; gap: 14px; }
+        .room-picker .wp-offs .wp-card { aspect-ratio: auto; }
+        .room-picker .wp-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+        .room-picker .wp-grid .wp-card { aspect-ratio: 2 / 1; }
+        .room-picker .wp-hero { margin: 2px 0 6px; min-height: 0; transform: none; }
+        .room-picker .wp-cap { flex-wrap: nowrap; gap: 10px; min-height: 0; padding: 6px 10px; transform: none; }
+        .room-picker .wp-cap .wp-pic, .room-picker .wp-line { display: none; }
+        .room-picker .wp-who { flex: 1 1 auto; }
+        .room-picker .wp-name .wp-lt canvas { max-height: 26px; width: auto !important; }
+        .room-picker .wp-acts { width: auto; flex: none; flex-wrap: nowrap; gap: 8px; }
+        .room-picker .wp-act { height: 34px; padding: 0 10px; font-size: 11px; box-shadow: 3px 3px 0 var(--wp-ink); }
+        .room-picker .wp-act.is-primary { flex: none; height: 38px; padding: 0 16px; font-size: 16px; }
+      }
+      /*
+       * THE COMMAND BAR OVER THE LIBRARY'S PAPER (ART-16). Its scrim fades
+       * to nothing at its top, which over the dark world is a soft foot and
+       * over the cream paper left the slate legend cream on cream, over the
+       * cards' stars. On the two library rooms it is an ink strip, opaque
+       * where the words are, like the patch the page scrollers get.
+       */
+      #ui.on-cards .frame-bot {
+        background: linear-gradient(0deg, rgba(11, 17, 22, 0.97) 0%, rgba(11, 17, 22, 0.95) 72%, rgba(11, 17, 22, 0) 100%);
+      }
+      .picker-has-keys .row.on { color: inherit; border-left-color: transparent; background: none; }
+      .picker-has-keys .row.on .row-label { text-shadow: none; }
+      /* The primary row, Fly it on the Tracks room, keeps its unselected
+         look while the picker holds the keys. The rule above took away the
+         selected mint fill and left the selected deep ink label, so the
+         label was ink on the dark row and read as an empty box. */
+      .picker-has-keys .row-primary.on {
+        background: rgba(125, 255, 180, 0.10);
+        box-shadow: inset 0 0 0 1px rgba(125, 255, 180, 0.42);
+        color: var(--mint);
+      }
+      .picker-has-keys .row-primary.on .row-label { color: var(--mint); }
       .strip-label {
         margin: 10px 0 2px;
         font-size: 11px; font-weight: 700;
@@ -4497,7 +5977,10 @@
         color: rgba(235, 230, 215, 0.78);
         font-size: 15px; line-height: 1.6; text-align: center;
       }
-      .howto-tabs { display: flex; gap: 8px; pointer-events: auto; }
+      .howto-tabs {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+        pointer-events: auto;
+      }
       .howto-tab {
         appearance: none; border: 0; border-radius: 3px;
         background: rgba(16, 22, 17, 0.72);
@@ -5336,69 +6819,376 @@
         .results-manga { display: none; }
       }
 
+      /*
+       * THE RESULTS PAGE IS A PAGE OF THE MAGAZINE (round 1, FUN-4, ART-10
+       * and ART-9). The copy used to be thin cream type straight over the
+       * world, a dark settings list beside a lit building; the career's
+       * results were a manga page and the two finishes in the game looked
+       * like two products. So the copy is a sheet of paper now, the
+       * career's paper with its dot screen, in an ink frame with a hard
+       * shadow: the kicker an ink band, the title lettered, the laps ink
+       * ruled panels, the medal and the rank stamps in its corner, and the
+       * gate strip under the laps. The course is the page's picture, framed
+       * in the open side. The menu stays the ink panel every menu is.
+       *
+       * Static paint: a background, borders and offset shadows, built when
+       * the screen opens. No backdrop-filter, no animation but the one the
+       * copy already had on arrival, nothing redrawn per frame, no file.
+       */
+      .screen-results .results-top {
+        position: relative;
+        box-sizing: border-box;
+        /* The ink frame is a ring of shadow, not a border: the lettering
+           measures the page's padding box to place the title, and a border
+           there read as a page wider than its text and centred it. */
+        margin: 4px 12px 4px 4px;
+        padding: 14px 18px 14px;
+        background-color: #f7f0dc;
+        background-image: radial-gradient(rgba(11, 17, 22, 0.09) 1px, transparent 1.3px);
+        background-size: 6px 6px;
+        box-shadow: 0 0 0 4px var(--ink-line), 8px 8px 0 4px var(--ink-line);
+        color: var(--ink-line);
+        scrollbar-color: rgba(11, 17, 22, 0.45) transparent;
+      }
+      .screen-results .results-top * { text-shadow: none; }
+      .screen-results .results-kicker {
+        display: inline-flex; max-width: 100%;
+        padding: 4px 10px; gap: 0;
+        background: var(--ink-line); color: var(--cream);
+        font-size: 12px; font-weight: 800; letter-spacing: 0.16em;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .screen-results .results-kicker::before { display: none; }
+      /* The head is lettered in its colour (letterHeading): sakura for a
+         run, gold for a record, silver for a match, mint for a clean one,
+         slate for a run that ended with nothing. */
+      .screen-results .results-head { color: var(--sakura); }
+      .screen-results.is-clean .results-head { color: var(--mint); }
+      .screen-results.is-matched .results-head { color: #c9d3dc; }
+      .screen-results.is-record .results-head { color: var(--amber); }
+      .screen-results.is-empty .results-head { color: var(--slate); }
+      .screen-results .results-hero-cap { color: #4a5560; font-weight: 700; }
+      .screen-results .results-hero-time,
+      .screen-results.is-record .results-hero-time {
+        color: var(--ink-line);
+        text-shadow: 4px 4px 0 rgba(232, 168, 184, 0.75);
+      }
+      .screen-results.is-record .results-hero-time { text-shadow: 4px 4px 0 rgba(255, 212, 92, 0.95); }
+      .screen-results .results-hero-meta { color: #3d4852; font-weight: 600; }
+      .screen-results .results-hero-meta.gain { color: #0c7040; }
+      .screen-results .results-hero-meta.off { color: #a8324f; }
+      /* The laps, ink ruled panels sharing their rules, the fastest in mint. */
+      .screen-results .result-row {
+        padding: 5px 10px 6px;
+        border: 2.5px solid var(--ink-line);
+        background: #fffaf0;
+      }
+      .screen-results .result-row + .result-row { margin-top: -2.5px; }
+      .screen-results .result-row.fastest { background: var(--mint); }
+      .screen-results .result-row.total { margin-top: 6px; background: var(--ink-line); }
+      .screen-results .result-row.total .result-label { color: var(--cream); }
+      .screen-results .result-row.total .result-time { color: var(--sakura); }
+      .screen-results .result-label { color: #3d4852; font-weight: 600; }
+      .screen-results .result-time { color: var(--ink-line); font-weight: 800; }
+      .screen-results .result-tag { color: var(--ink-line); font-weight: 800; }
+      .screen-results .result-row.void .result-time { color: #6b7682; }
+      .screen-results .result-why { color: #5b6570; }
+      .screen-results .result-row.result-more .result-label,
+      .screen-results .result-row.result-more .result-time { color: #5b6570; }
+      .screen-results .result-bar { background: rgba(11, 17, 22, 0.12); box-shadow: none; height: 4px; margin-top: 5px; }
+      .screen-results .result-bar-fill { background: var(--ink-line); }
+      .screen-results .result-row.fastest .result-bar-fill { background: var(--ink-line); }
+      .screen-results .results-empty { color: #2b333b; font-size: 15px; }
+      .screen-results .results-ghost { color: #0c7040; font-weight: 600; }
+      .screen-results .results-note { color: #2b333b; }
+      /* The stamps: a word in an ink ring, cocked as a hand stamp is. */
+      .results-stamps {
+        float: right; display: flex; gap: 8px;
+        margin: 2px -4px 6px 12px;
+      }
+      .results-stamps[hidden] { display: none; }
+      .results-stamp {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        width: 78px; height: 78px; box-sizing: border-box; border-radius: 50%;
+        border: 3px solid var(--ink-line); box-shadow: 3px 3px 0 var(--ink-line);
+        background: #fffaf0; color: var(--ink-line);
+        transform: rotate(-9deg); text-align: center;
+      }
+      .results-stamp + .results-stamp { transform: rotate(7deg); }
+      .results-stamp b { font: italic 900 22px/1 var(--ui-font); letter-spacing: 0.01em; }
+      .results-stamp span { margin-top: 3px; font: 800 9px/1.1 var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; max-width: 64px; }
+      .results-stamp.is-gold { background: var(--amber); }
+      .results-stamp.is-silver { background: #dfe5ea; }
+      .results-stamp.is-mint { background: var(--mint); }
+      .results-stamp.is-ink { background: var(--ink-line); color: var(--cream); border-color: var(--ink-line); box-shadow: 3px 3px 0 var(--sakura); }
+      /* The gate strip: the best lap gate by gate, mint where it was the
+         run's fastest through that gate, sakura where it lost time. */
+      .results-gates { margin-top: 10px; }
+      .results-gates[hidden] { display: none; }
+      .results-gates-head {
+        display: inline-block; padding: 3px 8px;
+        background: var(--ink-line); color: var(--cream);
+        font: 800 11px/1.2 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase;
+      }
+      .results-gates-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+      .gate-cell {
+        display: flex; flex-direction: column; align-items: center;
+        min-width: 3.4em; padding: 3px 4px 4px; box-sizing: border-box;
+        border: 2px solid var(--ink-line); background: #fffaf0;
+        font-variant-numeric: tabular-nums;
+      }
+      .gate-cell b { font: 900 10px/1 var(--ui-font); letter-spacing: 0.06em; color: #4a5560; }
+      .gate-cell span { margin-top: 2px; font: 800 13px/1.1 var(--ui-font); color: var(--ink-line); }
+      .gate-cell i { font: italic 800 10px/1 var(--ui-font); color: #a8324f; }
+      .gate-cell.is-best { background: #d8fbe7; }
+      .gate-cell.is-lost { background: #fbe3ea; }
+      .gate-cell.is-worst { background: var(--sakura); box-shadow: 2px 2px 0 var(--ink-line); }
+      .results-gates-line { margin: 6px 0 0; color: #2b333b; font-size: 13.5px; line-height: 1.45; }
+      /*
+       * WITH A GATE STRIP, THE PAGE IS TWO COLUMNS on a window wide and tall
+       * enough for it: the time and the laps on the left, the stamps and
+       * the strip on the right, the note across the foot. One column, the
+       * strip under the laps sat below the fold of the copy at 1600 by 900.
+       */
+      @media (min-width: 1100px) and (min-height: 600px) {
+        .screen-results.has-gates .results-copy { width: min(60em, 62vw); }
+        .screen-results.has-gates .results-foot { width: min(100%, 38em); }
+        .screen-results.has-gates .results-top {
+          display: grid; column-gap: 22px; align-content: start;
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+          grid-template-areas:
+            "kick stamps"
+            "head stamps"
+            "hero gates"
+            "laps gates"
+            "note note";
+        }
+        .screen-results.has-gates .results-kicker { grid-area: kick; justify-self: start; }
+        .screen-results.has-gates .results-head { grid-area: head; }
+        .screen-results.has-gates .results-stamps { grid-area: stamps; float: none; justify-self: end; align-self: start; margin: -8px -6px 0 0; }
+        .screen-results.has-gates .results-hero { grid-area: hero; }
+        .screen-results.has-gates .results-hero-time { font-size: clamp(56px, min(6vw, 10vh), 96px); }
+        .screen-results.has-gates .results { grid-area: laps; }
+        .screen-results.has-gates .results-gates { grid-area: gates; align-self: start; margin-top: 8px; }
+        .screen-results.has-gates .results-note { grid-area: note; }
+        .screen-results.has-gates .results-plan { left: calc(4vw + min(60em, 62vw) + 4vw); }
+      }
+      /* On a short laptop window the page gives back what its frame and
+         panels took, so the rows and the best line stay above its fold
+         (lint:devices, the freestyle results page at 1280 by 720). */
+      @media (max-height: 800px) and (min-width: 861px) {
+        .screen-results .results-top { padding-top: 10px; padding-bottom: 10px; }
+        .screen-results .results-hero-time { font-size: clamp(40px, min(9vw, 8.4vh), 112px); }
+        .screen-results .result-row { padding-top: 3px; padding-bottom: 4px; }
+        .screen-results .result-bar { margin-top: 3px; }
+        .screen-results .results-head { margin-top: 4px; }
+      }
+      @media (min-height: 801px) and (min-width: 861px) {
+        .screen-results .result-row { padding-top: 4px; padding-bottom: 5px; }
+      }
+      /* The help line over the menu sits on the world, not on the paper. */
+      .screen-results .menu-help { color: var(--cream); }
+      /*
+       * THE COURSE, THE PAGE'S PICTURE. A panel in the open side, in the
+       * same ink frame, under the chips and clear of the copy column, with
+       * the course's name band over it. Only where there is room for it.
+       */
+      .screen-results .results-plan {
+        position: absolute; z-index: 1;
+        top: calc(var(--bar-top) + 92px);
+        left: calc(4vw + min(38em, 46vw) + 4vw); right: 4vw;
+        max-width: 760px; margin: 0 0 0 auto; width: auto;
+        border-radius: 0; overflow: visible;
+        border: 4px solid var(--ink-line);
+        box-shadow: 8px 8px 0 var(--ink-line);
+        background: #f7f0dc;
+      }
+      .screen-results .results-plan::before {
+        /* The words come from a property in another language: src/ui/ui.js
+         * sets --say-the-track, because a page watcher cannot read CSS. */
+        content: var(--say-the-track, "The track"); position: absolute; left: -4px; top: -26px;
+        padding: 4px 10px; background: var(--ink-line); color: var(--cream);
+        font: 800 11px/1.2 var(--ui-font); letter-spacing: 0.16em; text-transform: uppercase;
+      }
+      @media (max-height: 560px), (max-width: 860px) {
+        .screen-results .results-plan { display: none; }
+      }
+      /*
+       * ON A PHONE ON ITS SIDE (ART-9): the page and the menu side by side.
+       * Stacked, the bar's crumb overprinted the title, the bug chip sat on
+       * the copy, the copy ran under the menu and Back to title went under
+       * the hint bar. So the page takes the left and scrolls in itself, the
+       * menu takes the right from under the bug chip and scrolls in itself,
+       * and both stop above the command bar. No manga page here: its
+       * counter's bests go in the list, as on a narrow phone (showMangaPage).
+       */
+      /* Upright, too: 2.6vh of padding put the title under the bar's crumb
+         and the last row under the command bar. */
+      @media (max-width: 860px) {
+        .screen-results {
+          padding-top: calc(var(--bar-top) + 8px);
+          padding-bottom: calc(var(--bar-bot) + 6px);
+        }
+      }
+      @media (max-height: 520px) {
+        .screen-results {
+          padding: calc(var(--bar-top) + 4px) max(12px, 3vw) calc(var(--bar-bot) + 6px);
+        }
+        .screen-results .results-copy {
+          flex-direction: row; align-items: stretch; gap: 14px;
+          width: 100%; height: 100%;
+        }
+        .screen-results .results-top {
+          flex: 1 1 0; min-width: 0; max-height: calc(100% - 10px);
+          margin: 3px 8px 6px 3px;
+          padding: 8px 12px 10px; box-shadow: 0 0 0 3px var(--ink-line), 5px 5px 0 3px var(--ink-line);
+        }
+        .screen-results .results-kicker { display: inline-flex; font-size: 10.5px; padding: 3px 8px; }
+        .screen-results .results-head { margin-top: 4px; font-size: 20px; }
+        .screen-results .results-stamps { margin-bottom: 2px; }
+        .screen-results .results-stamp { width: 58px; height: 58px; border-width: 2.5px; }
+        .screen-results .results-stamp b { font-size: 16px; }
+        .screen-results .results-stamp span { font-size: 7.5px; max-width: 48px; }
+        .screen-results .results-note { display: block; font-size: 12.5px; }
+        .screen-results .results { max-height: none; }
+        .screen-results .results-foot {
+          flex: 0 0 min(44%, 380px); width: auto; min-height: 0;
+          margin-top: 0; padding-top: 42px; justify-content: flex-start;
+        }
+        .screen-results .menu-stage { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+        .screen-results .menu {
+          flex: 0 1 auto; min-height: 0; box-sizing: border-box;
+          min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+          scrollbar-width: thin;
+        }
+        .screen-results .menu-help { display: none; }
+        .screen-results .results-manga { display: none; }
+        .screen-results.has-manga .results-top { width: auto; }
+      }
+
       /* Loading. This markup is STATIC, and that is the point: it paints on
          the first layout, before the import map has resolved a single module,
          so the three.js fetch is a stage the player can see rather than a
          blank page. src/ui/loading.js only ever writes into it. */
+      /*
+       * THE COVER'S FURNITURE, BEFORE THE COVER EXISTS (ART-11). The menus
+       * are paper and ink, and this was the one screen that was not: every
+       * visitor's first look at the game was a green gradient and light
+       * sans. So the words sit on a paper panel framed in the ink line,
+       * the joke in a speech balloon, and the bar is an ink strip with a
+       * halftone fill. CSS and the markup only, on purpose: no font, no
+       * image, nothing fetched, so it paints on the first layout exactly as
+       * it did, and nothing here waits on lettering.js or anything else.
+       * The panel's frame is skewed by a pseudo element so the words stay
+       * upright and the transform under the bar stays the bar's own, and
+       * the screen itself scrolls when a failure is taller than a phone on
+       * its side, so the paper always reaches the last line.
+       */
       #loading {
         position: fixed; inset: 0; z-index: 10;
         display: flex; flex-direction: column;
-        align-items: center; justify-content: center;
-        background: radial-gradient(120% 90% at 50% 42%, #1e2a20, #101610);
-        font-family: var(--ui-font); color: var(--cream);
+        align-items: center; justify-content: safe center;
+        overflow-y: auto; scrollbar-width: thin;
+        background:
+          radial-gradient(circle, rgba(243, 234, 212, 0.05) 0 1.2px, transparent 1.7px) 0 0 / 8px 8px,
+          radial-gradient(120% 90% at 50% 42%, #1d2730, #0b1116);
+        font-family: var(--ui-font); color: var(--ink-line);
         font-variant-numeric: tabular-nums;
         transition: opacity 0.3s ease;
       }
       #loading[hidden] { display: none; }
+      .loading-panel {
+        position: relative; isolation: isolate;
+        box-sizing: border-box;
+        flex: none;
+        width: min(560px, calc(100vw - 32px));
+        margin: 16px 0;
+        padding: 26px 30px 22px;
+        display: flex; flex-direction: column; align-items: center;
+      }
+      .loading-panel::before {
+        content: ""; position: absolute; inset: 0; z-index: -1;
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.07) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          #f7f0dc;
+        border: 4px solid var(--ink-line);
+        box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
+        transform: skewX(-2.5deg);
+      }
+      .loading-mark {
+        font: italic 900 clamp(30px, 4.4vw, 44px)/1 var(--ui-font);
+        letter-spacing: -0.01em; color: var(--cream);
+        text-shadow:
+          -2px -2px 0 var(--ink-line), 0 -2px 0 var(--ink-line), 2px -2px 0 var(--ink-line),
+          -2px 0 0 var(--ink-line), 2px 0 0 var(--ink-line),
+          -2px 2px 0 var(--ink-line), 0 2px 0 var(--ink-line), 2px 2px 0 var(--ink-line),
+          3px 4px 0 var(--ink-line);
+      }
+      .loading-mark b { font-weight: 900; color: var(--sakura); }
       .loading-stage {
-        font-size: clamp(18px, 2.4vw, 22px); letter-spacing: 0.06em;
-        color: var(--cream);
+        margin-top: 14px;
+        font: italic 900 clamp(18px, 2.4vw, 24px)/1.15 var(--ui-font);
+        letter-spacing: 0.02em; text-transform: uppercase;
+        color: var(--ink-line); text-align: center;
       }
+      /* The joke in a balloon: paper, the ink line, and a tail of two
+         triangles, ink under paper, pointing up at the words it answers. */
       .loading-joke {
-        margin-top: 12px; font-size: 15px; line-height: 1.45;
-        font-style: italic; color: var(--slate);
+        position: relative;
+        margin-top: 18px; padding: 10px 18px;
+        font-size: 15px; line-height: 1.45; font-weight: 600;
+        color: var(--ink-line);
+        background: #fffaf0;
+        border: 3px solid var(--ink-line); border-radius: 22px;
         max-width: 28em; min-height: 2.2em; text-align: center;
+        overflow-wrap: anywhere;
       }
+      .loading-joke::before, .loading-joke::after {
+        content: ""; position: absolute; left: 30%;
+        border: solid transparent; pointer-events: none;
+      }
+      .loading-joke::before { bottom: 100%; border-width: 0 9px 14px 9px; border-bottom-color: var(--ink-line); margin-left: -9px; }
+      .loading-joke::after { bottom: calc(100% - 4px); border-width: 0 6px 10px 6px; border-bottom-color: #fffaf0; margin-left: -6px; }
       /* The failure panel. Only ever painted by fail(), which is why it
          carries its own type sizes rather than inheriting the calm ones
          above: this is the one moment the screen has to be read rather
          than glanced at. */
       .loading-help {
         margin-top: 22px; max-width: 34em; text-align: left;
-        color: var(--cream); font-size: 14.5px; line-height: 1.55;
+        color: var(--ink-line); font-size: 14.5px; line-height: 1.55;
       }
       .loading-help h3 {
         margin: 0 0 10px; font-size: 13px; font-weight: 700;
-        letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber);
+        letter-spacing: 0.14em; text-transform: uppercase; color: #a3322a;
       }
       .loading-help ol { margin: 0; padding-left: 1.3em; }
       .loading-help li { margin-bottom: 9px; }
       .loading-help li:last-child { margin-bottom: 0; }
-      .loading-help b { color: var(--cream); font-weight: 700; }
+      .loading-help b { color: var(--ink-line); font-weight: 800; }
       .loading-help .loading-why {
-        margin: 0 0 14px; color: var(--slate);
+        margin: 0 0 14px; color: #3f4d57;
       }
       .loading-help .loading-detail {
         margin-top: 16px; padding-top: 12px;
-        border-top: 1px solid rgba(244, 236, 214, 0.16);
+        border-top: 2px solid rgba(11, 17, 22, 0.18);
         font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-        font-size: 11.5px; color: #7f9188; word-break: break-word;
+        font-size: 11.5px; color: #4d5a54; word-break: break-word;
       }
       .loading-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
       .loading-actions button {
         font: inherit; font-size: 14.5px; font-weight: 700;
-        padding: 10px 20px; border: 0; border-radius: 3px; cursor: pointer;
-        background: var(--mint); color: var(--deep);
+        padding: 9px 19px; border: 3px solid var(--ink-line); border-radius: 0; cursor: pointer;
+        background: var(--mint); color: var(--ink-line);
+        box-shadow: 3px 3px 0 var(--ink-line);
       }
       .loading-actions button.quiet {
-        background: transparent; color: var(--cream); font-weight: 600;
-        box-shadow: inset 0 0 0 1px rgba(244, 236, 214, 0.3);
+        background: #fffaf0; color: var(--ink-line); font-weight: 600;
       }
       .loading-actions button:focus-visible {
-        outline: 2px solid var(--cream); outline-offset: 2px;
+        outline: 3px solid var(--sakura); outline-offset: 3px;
       }
       .loading-joke.is-error {
-        font-style: normal; color: #ff8f8f;
+        font-style: normal; color: #a3322a;
       }
       /* POWERED BY BETAFLIGHT, at the foot of the loading screen, where a
          game names what it runs on. Betaflight gave the owner permission on
@@ -5425,13 +7215,22 @@
       }
       .loading-powered img { display: block; width: auto; height: 26px; opacity: 0.72; }
       #loading:has(.loading-help:not([hidden])) .loading-powered { display: none; }
-      @media (max-height: 480px) { .loading-powered { display: none; } }
+      @media (max-height: 480px) {
+        .loading-powered { display: none; }
+        .loading-panel { padding: 16px 24px 14px; }
+        .loading-mark { font-size: 28px; }
+        .loading-stage { margin-top: 8px; }
+        .loading-joke { margin-top: 14px; padding: 7px 14px; font-size: 14px; }
+        .loading-track { margin-top: 14px; }
+      }
       .loading-track {
         position: relative;
-        width: min(420px, 68vw); height: 6px; border-radius: 3px;
-        margin-top: 26px;
-        background: rgba(16, 22, 17, 0.8);
-        box-shadow: inset 0 0 0 1px rgba(232, 168, 184, 0.28);
+        box-sizing: border-box;
+        width: min(420px, 100%); height: 16px;
+        margin-top: 22px;
+        background: #fffaf0;
+        border: 3px solid var(--ink-line);
+        box-shadow: 3px 3px 0 var(--ink-line);
         overflow: hidden;
       }
       /*
@@ -5456,7 +7255,9 @@
         position: absolute; inset: 0;
         transform: scaleX(0);
         transform-origin: left center;
-        background: var(--sakura);
+        background:
+          radial-gradient(circle, rgba(11, 17, 22, 0.28) 0 1px, transparent 1.5px) 0 0 / 4px 4px,
+          var(--sakura);
         transition: transform 0.18s linear;
         will-change: transform;
       }
@@ -5469,7 +7270,7 @@
       .loading-sweep {
         position: absolute; inset: 0;
         background: linear-gradient(90deg,
-          transparent, rgba(243, 234, 212, 0.55), transparent);
+          transparent, rgba(255, 250, 240, 0.6), transparent);
         transform: translateX(-100%);
         animation: loading-sweep 1.35s linear infinite;
         will-change: transform;
@@ -5486,10 +7287,10 @@
       .loading-meta {
         margin-top: 12px;
         display: flex; gap: 10px; align-items: baseline;
-        font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
-        color: rgba(157, 179, 200, 0.75);
+        font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+        color: rgba(11, 17, 22, 0.72);
       }
-      .loading-meta .loading-elapsed { color: rgba(157, 179, 200, 0.5); }
+      .loading-meta .loading-elapsed { color: rgba(11, 17, 22, 0.5); }
       @media (prefers-reduced-motion: reduce) {
         /* The sweep is decoration and goes. The fill is not: it is the one
            thing on this screen carrying how far through the load we are, so
@@ -5570,6 +7371,213 @@
         color: var(--deep); font-weight: 600;
       }
       .name-dialog-btn:disabled { opacity: 0.45; cursor: default; }
+      /*
+       * THE QUAD PICKER (askQuad in src/ui/ui.js), a manga page: paper in an
+       * ink frame with a hard drop, the map's name lettered on an ink band,
+       * and the two quads as panels side by side, each with a stamp, a
+       * lettered name, the real model in speed lines, a speech balloon, a
+       * Will it fit? drawing and what it flies like. The owner's mockup of
+       * 2026-10-28 (/mnt/project-files/quad-picker/mockup), and his report
+       * that the plain box shipped first was not it. The chosen panel is
+       * ringed in amber; the stamp says which one the map recommends, so
+       * "chosen" and "suggested" never look like the same thing. Nothing
+       * here downloads but the two pictures, 42 KB together, and only when
+       * the page opens; the balloon is the system's own comic hand.
+       */
+      .name-dialog-box.qp-page {
+        --qp-paper: #f7f0dc; --qp-paper-2: #efe5c9; --qp-quiet: #5d6b78; --qp-red: #c8423a;
+        position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+        width: min(1180px, calc(100vw - 32px)); height: min(680px, calc(100vh - 32px));
+        padding: 0; overflow: hidden; color: var(--ink-line);
+        background: var(--qp-paper); border: 4px solid var(--ink-line); border-radius: 0;
+        box-shadow: 10px 10px 0 var(--ink-line);
+      }
+      .qp-page::before {
+        content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.09;
+        background-image: radial-gradient(var(--ink-line) 1px, transparent 1.2px); background-size: 6px 6px;
+      }
+      .qp-head {
+        position: relative; padding: 10px 22px 8px; background: var(--ink-line); color: var(--cream);
+        border-bottom: 4px solid var(--ink-line);
+      }
+      .qp-kicker {
+        font: 800 12px/1 var(--ui-font); letter-spacing: 0.16em; text-transform: uppercase;
+        color: var(--sakura); margin-bottom: 6px;
+      }
+      .qp-page .qp-title {
+        margin: 0; font-size: clamp(24px, 3.6vw, 36px); font-weight: 800; line-height: 1.1;
+        letter-spacing: 0.04em; text-transform: uppercase; color: var(--cream);
+      }
+      .qp-title .qp-alt { color: var(--sakura); }
+      .qp-panels {
+        position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 22px;
+        padding: 14px 18px 12px; min-height: 0;
+      }
+      .qp-panel {
+        position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+        min-height: 0; overflow: hidden; cursor: pointer; text-align: left;
+        background: #fff; border: 4px solid var(--ink-line);
+        transition: transform 0.08s ease-out;
+      }
+      .qp-panel:hover { transform: translate(-1px, -1px); }
+      .qp-panel:focus { outline: none; }
+      .qp-panel.is-chosen { box-shadow: 0 0 0 5px var(--amber), 8px 8px 0 5px var(--ink-line); }
+      .qp-panel:not(.is-chosen) .qp-art { filter: grayscale(0.6) opacity(0.75); }
+      .qp-panel:focus-visible { box-shadow: 0 0 0 5px var(--amber), 0 0 0 9px var(--ink-line); }
+      .qp-page .qp-name {
+        justify-self: start; margin: 0; padding: 10px 14px 2px; text-align: left;
+        font-size: clamp(22px, 2.8vw, 34px); font-weight: 800;
+        line-height: 1.1; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sakura);
+      }
+      .qp-name .qp-alt { color: var(--qp-red); }
+      .qp-page .qp-name.is-five { color: var(--amber); }
+      /*
+       * THE SAME PANELS, SMALL, as the quad room's Aircraft row (round 2
+       * R2M-6, makeCraftCards in src/ui/ui.js): the picker's two pictures on
+       * white in an ink frame, the chosen one ringed in amber and the other
+       * greyed by the rules above, the name in the picker's capitals on the
+       * paper under it. Static DOM and CSS in a menu: nothing in flight.
+       */
+      .qp-mini-row { display: flex; gap: 12px; flex-shrink: 0; }
+      .qp-panel.qp-mini {
+        display: flex; flex-direction: column; align-items: stretch;
+        width: 138px; height: 78px; padding: 0; font: inherit; color: var(--ink-line);
+        border-width: 3px; border-radius: 0;
+      }
+      .qp-panel.qp-mini.is-chosen { box-shadow: 0 0 0 3px var(--amber), 4px 4px 0 3px var(--ink-line); }
+      .qp-panel.qp-mini:focus-visible { box-shadow: 0 0 0 3px var(--amber), 0 0 0 6px var(--ink-line); }
+      .qp-mini .qp-art { width: 100%; height: auto; flex: 1 1 0; min-height: 0; filter: none; }
+      .qp-panel.qp-mini:not(.is-chosen) .qp-art { filter: grayscale(0.6) opacity(0.75); }
+      .qp-mini-name {
+        padding: 2px 6px 3px; background: #f7f0dc; border-top: 3px solid var(--ink-line);
+        font: italic 900 13px/1 var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--ink-line); text-align: left;
+      }
+      .qp-mini-name .qp-alt { color: #c8423a; }
+      .qp-panel.qp-mini.is-chosen .qp-mini-name { background: var(--amber); }
+      .row.row-cards { padding-top: 8px; padding-bottom: 8px; }
+      /* The pause's Quad row (quadSwapItem): the quad being flown hovers,
+       * as the picker's caption quad does. CSS only, on a menu, never in
+       * flight; still for a pilot who asks for less motion. */
+      .qp-mini-hover .qp-mini.is-chosen .qp-art { animation: qp-mini-hover 2.6s ease-in-out infinite; }
+      @keyframes qp-mini-hover {
+        0%, 100% { transform: translateY(1px) rotate(-1.5deg); }
+        50% { transform: translateY(-4px) rotate(1.5deg); }
+      }
+      @media (prefers-reduced-motion: reduce) { .qp-mini-hover .qp-mini.is-chosen .qp-art { animation: none; } }
+      .qp-pic {
+        position: relative; display: flex; align-items: center; justify-content: center;
+        min-height: 0; overflow: hidden;
+        background: radial-gradient(ellipse at 50% 62%, #fff 0 40%, var(--qp-paper-2) 75%);
+      }
+      .qp-speed {
+        position: absolute; inset: 0; opacity: 0; transition: opacity 0.12s;
+        background: repeating-conic-gradient(from 0deg at 50% 55%, var(--ink-line) 0 1.2deg, transparent 1.2deg 9deg);
+        -webkit-mask: radial-gradient(circle at 50% 55%, transparent 34%, #000 70%);
+        mask: radial-gradient(circle at 50% 55%, transparent 34%, #000 70%);
+      }
+      .qp-panel.is-chosen .qp-speed { opacity: 0.14; }
+      .qp-art {
+        position: relative; width: 70%; height: 100%; object-fit: contain;
+        filter: drop-shadow(6px 8px 0 rgba(11, 17, 22, 0.18));
+      }
+      .qp-balloon {
+        position: absolute; left: 14px; bottom: 12px; max-width: 56%; padding: 8px 14px;
+        background: #fff; border: 3px solid var(--ink-line); border-radius: 22px;
+        font: 700 16px/1.2 "Comic Sans MS", "Chalkboard SE", "Comic Neue", var(--ui-font);
+      }
+      .qp-balloon::after {
+        content: ""; position: absolute; right: 28px; top: -14px;
+        border: 9px solid transparent; border-bottom: 14px solid var(--ink-line); border-top: 0;
+      }
+      .qp-fit {
+        position: absolute; right: 12px; bottom: 10px; width: 150px; padding: 6px 6px 4px;
+        background: var(--qp-paper); border: 3px solid var(--ink-line);
+      }
+      .qp-fit b {
+        display: block; margin-bottom: 4px; font: 900 11px/1 var(--ui-font);
+        letter-spacing: 0.12em; text-transform: uppercase;
+      }
+      .qp-fit svg { display: block; width: 100%; height: auto; }
+      .qp-foot {
+        display: flex; align-items: center; gap: 14px; padding: 10px 14px 12px;
+        background: var(--qp-paper); border-top: 3px solid var(--ink-line);
+      }
+      .qp-chip { display: flex; align-items: center; gap: 6px; font: 800 13px/1 var(--ui-font); }
+      .qp-chip svg { width: 26px; height: 26px; flex: none; }
+      .qp-tune { margin-left: auto; font: 700 12px/1.25 var(--ui-font); color: var(--qp-quiet); text-align: right; }
+      .qp-tune u { color: var(--ink-line); text-decoration-thickness: 2px; }
+      .qp-stamp {
+        position: absolute; top: 12px; right: 12px; z-index: 2; transform: rotate(8deg);
+        padding: 6px 12px 5px; font: 900 15px/1 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase;
+        color: var(--qp-paper); background: var(--qp-red); border: 3px solid var(--ink-line);
+        box-shadow: 4px 4px 0 var(--ink-line);
+      }
+      .qp-stamp.is-other { color: var(--ink-line); background: var(--amber); }
+      .qp-caption {
+        position: relative; display: flex; align-items: center; gap: 16px; padding: 12px 20px;
+        background: var(--qp-paper-2); border-top: 4px solid var(--ink-line);
+      }
+      .qp-btn {
+        appearance: none; cursor: pointer; padding: 12px 22px; font: 900 16px/1 var(--ui-font);
+        letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--ink-line);
+        background: var(--qp-paper); border: 3px solid var(--ink-line); border-radius: 0;
+        box-shadow: 4px 4px 0 var(--ink-line);
+      }
+      .qp-btn:focus-visible { outline: 3px solid var(--sakura); outline-offset: 2px; }
+      .qp-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink-line); }
+      .qp-btn.qp-fly { padding: 13px 40px; font-size: 22px; background: var(--amber); }
+      .qp-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 13px/1.2 var(--ui-font); }
+      .qp-check input {
+        appearance: none; flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer;
+        background: #fff; border: 3px solid var(--ink-line);
+      }
+      .qp-check input:checked { background: var(--mint) linear-gradient(var(--ink-line), var(--ink-line)) center / 8px 8px no-repeat; }
+      .qp-check input:focus-visible { outline: 3px solid var(--sakura); outline-offset: 2px; }
+      .qp-keys { margin-left: auto; font: 700 12px/1.4 var(--ui-font); color: var(--qp-quiet); text-align: right; }
+      .qp-keys kbd {
+        padding: 0 5px; font: 800 11px var(--ui-font); color: var(--ink-line); background: #fff;
+        border: 2px solid var(--ink-line); border-bottom-width: 4px;
+      }
+      /* The page's lettered titles, as the rooms' are (.screen .is-lettered):
+         the dialog is not inside a .screen. */
+      .qp-page .is-lettered { position: relative; -webkit-text-fill-color: transparent; text-shadow: none; }
+      @media (forced-colors: active) {
+        .qp-page .is-lettered { -webkit-text-fill-color: currentColor; }
+        .qp-panel.is-chosen, .qp-panel:focus-visible { outline: 4px solid Highlight; }
+      }
+      @media (max-width: 1100px) {
+        .qp-keys { display: none; }
+        .qp-btn { padding: 10px 16px; }
+        .qp-btn.qp-fly { padding: 12px 30px; }
+      }
+      @media (max-width: 1100px), (max-height: 640px) {
+        .qp-balloon { font-size: 14px; max-width: 60%; padding: 6px 12px; }
+        .qp-fit { width: 112px; }
+      }
+      @media (max-width: 860px) {
+        .qp-tune { display: none; }
+      }
+      @media (max-width: 640px) {
+        .name-dialog-box.qp-page {
+          width: calc(100vw - 24px); height: min(820px, calc(100vh - 24px));
+          box-shadow: 6px 6px 0 var(--ink-line);
+        }
+        .qp-panels { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 14px; padding: 12px; }
+        .qp-caption { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+        .qp-btn.qp-fly { flex: 1; text-align: center; }
+        .qp-btn { padding: 10px 12px; font-size: 14px; }
+        .qp-check { order: 5; flex: 1 1 100%; }
+        .qp-stamp { font-size: 12px; padding: 4px 8px; }
+        .qp-fit { display: none; }
+        .qp-balloon { font-size: 13px; max-width: 72%; left: 10px; bottom: 8px; }
+        .qp-chip:nth-child(n+2) { display: none; }
+      }
+      @media (max-height: 520px) {
+        .qp-fit, .qp-foot { display: none; }
+        .qp-kicker { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .qp-panel, .qp-speed { transition: none; } }
       /* Discard, on the unsaved guard. The only button in this product
          that throws work away, so it is the only one wearing a warning
          colour: quiet until the pointer is on it, and never the default. */
@@ -5593,6 +7601,13 @@
         cursor: pointer;
       }
       .feel-chip:hover { border-color: var(--sakura); }
+      /* The rating dialogs' five stars (src/ui/tunesdialog.js starRow). */
+      .rate-stars { gap: 8px; }
+      .rate-stars .feel-chip {
+        min-width: 48px; min-height: 48px; padding: 4px 10px;
+        font-size: 26px; line-height: 1; border-radius: 12px;
+      }
+      .rate-stars .feel-chip.on { color: var(--deep); }
       .feel-chip.on {
         background: var(--mint); border-color: var(--mint);
         color: var(--deep); font-weight: 600;
@@ -5629,22 +7644,32 @@
          not rename a class the shell writes from script unless the browser
          cache TTL on that host has been fixed first.
       */
+      /*
+         PAPER AND INK, LIKE THE MENUS (the review of 2026-11-09). These three
+         were the last grey rounded web buttons on a screen whose every other
+         panel is a magazine's: a paper stamp with an inked edge and the hard
+         offset shadow the cards and the masthead stamps carry. The box is
+         the box it was, to the pixel: a 2 px edge and 7 by 11 of padding
+         where there was 1 px and 8 by 12, so Pause still stands at 52 px
+         and nothing that measures a chip moves. The shadow is one flat
+         offset in place of an 18 px blur, which is less for the compositor
+         to paint, not more.
+      */
       .bug-chip {
         position: absolute; top: 16px; right: 16px; z-index: 7;
         pointer-events: auto;
-        appearance: none; border: 1px solid rgba(232, 168, 184, 0.45);
-        background: rgba(16, 22, 17, 0.82); color: var(--cream);
-        font: 600 12px/1 var(--ui-font); letter-spacing: 0.06em;
-        padding: 8px 12px; border-radius: 4px; cursor: pointer;
-        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+        appearance: none; border: 2px solid var(--ink-line);
+        background: #f7f0dc; color: var(--ink-line);
+        font: 700 12px/1 var(--ui-font); letter-spacing: 0.06em;
+        padding: 7px 11px; border-radius: 0; cursor: pointer;
+        box-shadow: 3px 3px 0 var(--ink-line);
       }
       /* Live flight: same corner, a shade quieter so the FPV frame still
          reads, still a real button. */
       .bug-chip.on-flight {
-        background: rgba(16, 22, 17, 0.55);
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+        background: rgba(247, 240, 220, 0.86);
       }
-      .bug-chip:hover { border-color: var(--sakura); color: var(--sakura); }
+      .bug-chip:hover { background: var(--sakura); }
       .bug-chip[hidden] { display: none; }
 
       /* Music skip. Tiny, out of the FPV instruments. Menus park it at the
@@ -5660,10 +7685,11 @@
         position: absolute; right: 16px; top: 16px; z-index: 6;
         display: flex; align-items: center; gap: 4px;
         pointer-events: auto;
-        padding: 3px 6px 3px 3px; border-radius: 4px;
-        background: rgba(16, 22, 17, 0.50);
-        box-shadow: inset 0 0 0 1px rgba(244, 236, 214, 0.16);
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+        /* The same paper stamp as the chips beside it. The edge is drawn
+           inside the box, so the dock is the size it was. */
+        padding: 3px 6px 3px 3px; border-radius: 0;
+        background: #f7f0dc;
+        box-shadow: inset 0 0 0 2px var(--ink-line), 3px 3px 0 var(--ink-line);
       }
 
       /*
@@ -5712,8 +7738,12 @@
 
       .music-dock.on-flight {
         right: auto; left: 16px; top: 16px;
-        background: rgba(16, 22, 17, 0.38);
+        background: rgba(247, 240, 220, 0.86);
       }
+      /* Paused keeps the flight corner, with the status bar shown: the
+         dock sits under the bar, as every chip does, and above the score,
+         whose top is --bar-top plus 58 px. */
+      .bar-shown .music-dock.on-flight { top: calc(var(--bar-top) + 8px); }
       .music-dock.is-muted { opacity: 0.5; }
       /*
        * THE CHIPS FADE IN FLIGHT (POLISH-PLAN.md item 12; the owner,
@@ -5739,25 +7769,25 @@
       }
       .music-dock[hidden] { display: none; }
       .music-skip {
-        appearance: none; border: 0; border-radius: 3px;
+        appearance: none; border: 0; border-radius: 0;
         width: 26px; height: 24px; padding: 0;
-        background: rgba(232, 168, 184, 0.14); color: var(--cream);
+        background: var(--ink-line); color: #f7f0dc;
         font: 700 16px/1 var(--ui-font); cursor: pointer;
       }
-      .music-skip:hover { background: rgba(232, 168, 184, 0.32); color: var(--sakura); }
+      .music-skip:hover { background: var(--sakura); color: var(--ink-line); }
       /* The name is the mute, so it is a button and has to stop looking
          like one: no border, no fill, the dock's own ground. The padding
          is what makes it a hit box rather than a line of text, and it is
          the only thing here that is not what a div would have given. */
       .music-title {
-        appearance: none; border: 0; background: none; border-radius: 3px;
+        appearance: none; border: 0; background: none; border-radius: 0;
         /* 14em: the longest track name, "Hypnotic Acid Loop", is 18
            characters and was cut at 11. */
         max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         padding: 4px 6px; cursor: pointer;
-        font: 11px/1.2 var(--ui-font); letter-spacing: 0.04em; color: var(--cream);
+        font: 600 11px/1.2 var(--ui-font); letter-spacing: 0.04em; color: var(--ink-line);
       }
-      .music-title:hover { background: rgba(232, 168, 184, 0.14); color: var(--sakura); }
+      .music-title:hover { background: var(--sakura); }
       /* Muted. The dock is already at half opacity, so the line through the
          name is what says this is a state and not a dim screen: a reader
          who cannot see the difference between 0.5 and 1.0 can see a rule
@@ -5810,16 +7840,18 @@
       .lock-box .lc.br { right: 0; bottom: 0; border-left: 0; border-top: 0; }
       /* The chevron is the state where the pilot cannot see the target at
          all, so it is the loudest thing this mark ever draws: bigger than
-         the bracket's ticks, and breathing, because a still triangle on the
-         edge of a moving frame is a thing the eye stops reporting. */
+         the bracket's ticks, and breathing, because a still arrow on the
+         edge of a moving frame is a thing the eye stops reporting. It is
+         the game's dart, an SVG of radius 17 that ui.js puts in it
+         (src/ui/dart.js), on a 34 px square centred on the anchor. It was
+         a border triangle 30 by 27, within two degrees of equilateral,
+         which turned to a gate points at three places (bug-b2b4f75e). */
       .lock-arrow {
         position: absolute; left: 0; top: 0; display: none;
-        width: 0; height: 0;
-        border-left: 15px solid transparent;
-        border-right: 15px solid transparent;
-        border-bottom: 27px solid currentColor;
+        width: 34px; height: 34px;
         transform-origin: 50% 50%;
       }
+      .lock-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
       .lock.is-edge .lock-arrow { display: block; }
       /* Shallow on purpose. Deep enough to catch the eye at the edge of the
          frame, never so deep that the chevron is missing from a frame: a
@@ -5841,15 +7873,18 @@
     <canvas id="view"></canvas>
     <div id="ui"></div>
     <div id="loading">
-      <div class="loading-stage">loading</div>
-      <div class="loading-joke">"I complimented my quad on its propellers. It said thanks for the props."</div>
-      <div class="loading-track"><div class="loading-fill"></div><div class="loading-sweep"></div></div>
-      <div class="loading-meta"><span class="loading-step"></span><span class="loading-elapsed"></span></div>
-      <!-- Empty until something fails. See fail() in src/ui/loading.js: a
-           boot that dies used to leave a red bar, a sentence and no way
-           out, which is a dead end on the one screen a stranded visitor is
-           looking at. aria-live so a screen reader hears the failure. -->
-      <div class="loading-help" hidden role="alert" aria-live="assertive"></div>
+      <div class="loading-panel">
+        <div class="loading-mark" aria-hidden="true">WEB<b>FPV</b></div>
+        <div class="loading-stage">loading</div>
+        <div class="loading-joke">"I complimented my quad on its propellers. It said thanks for the props."</div>
+        <div class="loading-track"><div class="loading-fill"></div><div class="loading-sweep"></div></div>
+        <div class="loading-meta"><span class="loading-step"></span><span class="loading-elapsed"></span></div>
+        <!-- Empty until something fails. See fail() in src/ui/loading.js: a
+             boot that dies used to leave a red bar, a sentence and no way
+             out, which is a dead end on the one screen a stranded visitor is
+             looking at. aria-live so a screen reader hears the failure. -->
+        <div class="loading-help" hidden role="alert" aria-live="assertive"></div>
+      </div>
       <!-- Powered by Betaflight: see .loading-powered for why here and
            only here and the credits. Low priority, so it never queues
            ahead of the renderer the stage above is waiting on. -->

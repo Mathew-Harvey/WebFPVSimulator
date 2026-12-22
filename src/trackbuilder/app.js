@@ -32,7 +32,7 @@
 
 import {
   ELEMENTS, GATE_PRESETS, KIND, apertureShapeOf, applyGatePreset, elementByKey, elementHeight, isFiveInchPiece, isLetterPiece, labelOf, letterDimsForSize,
-  letterExtent, levelPitchFor, toolByKey, trackClassOf, docModeOf, lowestBase,
+  letterExtent, levelPitchFor, toolByKey, trackClassOf, docModeOf, lowestBase, TUNING,
 } from './elements.js';
 import { LETTER_DEFAULT, letterOf } from '../props/letters.js';
 import { styleOf as propStyleOf, tiltOf } from '../props/types.js';
@@ -42,7 +42,6 @@ import {
   aperturesOf, toPlain, logosOf, brandingBytes, newLogoId, dressOrder, setSideBuilt, setPoleBuilt,
   LOGO_SLOTS, BRANDING_MAX_CHARS, expandGroups, letterLayoutOf, setLetter,
 } from './model.js';
-import { showSupportPrompt } from '../share/supportprompt.js';
 import { applyAutoFaces, clearOverride, flipFace, setYaw } from './faces.js';
 import {
   addToSequence, addNextLevel, bendLineAt, clampSequenceToApertures, moveInSequence,
@@ -56,8 +55,8 @@ import {
   replaceWith, rowPlan, snapTurn, turnGroups, turnStepFor,
 } from './snap.js';
 import {
-  addSpiral, canBecomeLetter, canBeInvisible, flyOver, placeBarHurdle, placeHurdle, placeInvisibleGate, placeUpGate, placeWall,
-  removeSpiral, reverseWall, roundFlagOf, setFlags, setInvisible, setWallFlags, setHurdleAngle, setHurdleLine, setHurdleSize,
+  addSpiral, canBecomeLetter, canBeInvisible, canBeFloating, canBeDecor, setFloating, setDecor, flyOver, placeBarHurdle, placeHurdle, placeInvisibleGate, placeUpGate, placeWall,
+  flagForRound, joinGates, joinProblem, legOf as legOfSide, splitJoined, removeSpiral, removeSpiralUp, reverseWall, roundFlagOf, setFlags, setInvisible, setWallFlags, setHurdleAngle, setHurdleLine, setHurdleSize,
   setWallSize, setWallWeave, turnIntoGate, turnIntoLetter, wallOf,
 } from './parts.js';
 import { cloneElements, anyCloneable } from './clone.js';
@@ -80,6 +79,7 @@ import { docFromQuery, trackLink } from './sharelink.js';
 import { buildSheet, sheetHtml, CORNERS } from './buildsheet.js';
 import { bundleFilename } from './bundle.js';
 import { importFpvEvents, looksLikeFpvEvents, reportLines } from './importfpv.js';
+import { importTinyLaps, looksLikeTinyLaps } from './importtinylaps.js';
 /* The road tool: every rule about nodes and where a car goes is in here,
  * pure, and this file only applies them as edits. */
 import {
@@ -117,7 +117,6 @@ import { RAD, wrapAngle } from './geometry.js';
 import { isRoomType } from '../props/room.js';
 import {
   boardOrigin, boardPageUrl, fetchMapDocument, publishMap, publishTrack,
-  partsTheBoardDoesNotKnow, unknownPartsSentence,
   adoptShareFromLocation, TRACK_TAGS, TRACK_TAGS_MAX, tagLabel, usableTags, tagsForClass,
   fetchTrackList, fetchTrackDocument,
   adminSignIn, adminVerify, fetchTrackOfficial, setTrackOfficial,
@@ -135,6 +134,7 @@ import {
 import {
   bindOwnedCanvas,
   boardHolding,
+  contentFingerprint,
   courseChip,
   flyCanvasWithoutListing,
   forkDocument,
@@ -142,6 +142,7 @@ import {
   isEmptyCanvas,
   layoutFingerprint,
   officialBlocksOpen,
+  piecesOnlyOnBoard,
   publishedTags,
   rememberPublish,
   suggestRemixName,
@@ -314,6 +315,8 @@ const CANVAS_NAMES = { full: 'five inch', micro: 'whoop', freestyle: 'freestyle'
  * (MENUS-PLAN.md 1.25). A browser that already has a saved document has read
  * it, whoever saved it.
  */
+/* Which of the map pages (introPage) this visitor has seen, a comma list: race, cat. */
+export const INTRO_KEY = 'webfpv.trackbuilder.intros.v1';
 const SAVED_ONCE_KEY = 'webfpv.trackbuilder.savedonce.v1';
 
 function savedOnce() {
@@ -358,27 +361,46 @@ function keepSentence(noun) {
  * The pictures are the only thing taken from the simulator's side, and they
  * are files, not modules: the builder still imports none of the shell.
  */
+/*
+ * THE GROUND EACH CANVAS STARTS ON, in the figures a new document is made
+ * with (TUNING in ./elements.js), so the words cannot drift from the canvas.
+ * Round 1 took the sizes out with the player text's units; the owner put
+ * them back here on 2026-11-06 (R2D-11), because the builder is an author's
+ * tool and how much room there is to build in is what an author needs to
+ * know. A square plot is said once: "160 metre plot", not "160 by 160".
+ */
+function groundOf(canvas) {
+  const t = canvas === 'micro' ? TUNING.micro : canvas === 'freestyle' ? TUNING.freestyle : TUNING;
+  const noun = canvas === 'micro' ? 'hall' : canvas === 'freestyle' ? 'plot' : 'field';
+  const n = (x) => String(Math.round(x * 10) / 10);
+  const span = t.fieldWidth === t.fieldDepth ? n(t.fieldWidth) : `${n(t.fieldWidth)} by ${n(t.fieldDepth)}`;
+  return { words: `${span} metre ${noun}`, fact: `${span} m ${noun}` };
+}
+
 const CHOICES = [
   {
     canvas: 'full',
     label: 'Five inch racing',
     art: '../../assets/gate/race.jpg',
-    blurb: 'A race track on a sixty metre field. MultiGP gates, flags and dive gates on a grid in metres, flown on the five inch and published to the board.',
-    facts: ['5 ft gates', '60 m field', 'The board'],
+    quad: '../../assets/quads/5inch.webp',
+    blurb: `A race track on a ${groundOf('full').words}. MultiGP gates, flags and dive gates on a grid in metres, flown on the five inch and published to the board.`,
+    facts: ['5 ft gates', groundOf('full').fact, 'The board'],
   },
   {
     canvas: 'micro',
     label: 'Whoop racing',
     art: '../../assets/gate/whoop.jpg',
-    blurb: 'A room for the 65 mm whoop. RaceGOW’s 28 inch gates in a ten by twelve metre hall, a grid in inches, and RaceGOW’s own rules checking the layout.',
-    facts: ['28 in gates', 'Indoors', 'RaceGOW'],
+    quad: '../../assets/quads/whoop.webp',
+    blurb: `A room for the whoop. RaceGOW’s 28 inch gates in a ${groundOf('micro').words}, a grid in inches, and RaceGOW’s own rules checking the layout.`,
+    facts: ['28 in gates', groundOf('micro').fact, 'RaceGOW'],
   },
   {
     canvas: 'freestyle',
     label: 'Freestyle',
     art: '../../assets/gate/freestyle.jpg',
-    blurb: 'A map of your own on a 160 metre plot. Buildings, cranes, a skate set and named gaps wherever you put them, flown on the five inch with no gates and no clock.',
-    facts: ['No gates', '160 m plot', 'Five inch'],
+    quad: '../../assets/quads/5inch.webp',
+    blurb: `A map of your own on a ${groundOf('freestyle').words}. Buildings, cranes, a skate set, named gaps and a black cat wherever you put them, flown on the five inch, with a race through your own gates if you want one.`,
+    facts: ['Your own race', groundOf('freestyle').fact, 'Five inch'],
   },
 ];
 
@@ -644,6 +666,18 @@ const ANIMATION_SETTINGS = [
   },
 ];
 
+/*
+ * WHERE THE ANIMATION'S CAMERA STANDS (stage.js buildStage `view`). The plan's way round is first and the default
+ * because it is the one an author can predict: a club pilot's export came out "on a strange angle" (2026-11-09),
+ * and the strange angle was the three quarter view, which is still here for the picture it has always made.
+ */
+const ANIMATION_VIEWS = [
+  { id: 'plan', label: 'Like the plan', note: 'From the bottom edge of the plan, looking up it, so the track is the way round you built it.' },
+  { id: 'start', label: 'Behind the start', note: 'From behind the start, looking down the first leg, the way the pilots on the line see it.' },
+  { id: 'iso', label: 'Isometric', note: 'From one corner of the plan at the classic isometric angle, so the whole track lies open and the way round is the one you built.' },
+  { id: 'auto', label: 'Three quarter', note: 'From the side of the track\'s longest direction, which fits the most track in the picture.' },
+];
+
 export class App {
   constructor(nodes) {
     /* The builder is the simulator's tab, not a tab of its own: the shell
@@ -676,8 +710,11 @@ export class App {
     this.pathVisible = false;
     /* FIVE INCH TRACK ONLY. New gates square to the field: see SQUARE_KEY. */
     this.square = readSquare();
-    /* FIVE INCH TRACK ONLY. Whether the card's Round the flag spirals down a whole turn first or just goes round. */
-    this.spiralDown = true;
+    /* FIVE INCH TRACK ONLY. How the card's Round the flag goes round: 'down', a whole turn down from over the header
+     * and then the pass; 'up', the pass and then a whole turn up and over the gate; 'flat', round and straight in. */
+    this.spiralMode = 'down';
+    /* What a turn round a flag, a cone or a pole on its card makes next: how far and how (ui.js cardAround). */
+    this.aroundPick = { id: 'turn', deg: 180 };
     /* FIVE INCH TRACK ONLY. Which letter the Letter tool lays: see LETTER_KEY. */
     this.letterTool = readLetter();
     /* WHOOP CANVAS ONLY. Whether a drag that starts on the racing line bends
@@ -1079,7 +1116,7 @@ export class App {
     }
     const still = document.createElement('p');
     still.className = 'tb-help';
-    still.textContent = 'Everybody can still fly it and post a time on Tracks and times. To make a track of your own, start a new one.';
+    still.textContent = 'Everybody can still fly it and post a time on Maps and Tracks. To make a track of your own, start a new one.';
     body.append(still);
     const admin = document.createElement('button');
     admin.type = 'button';
@@ -1185,12 +1222,11 @@ export class App {
       return;
     }
     const name = payload.name || incoming.name;
-    const owned = Boolean(readMapListing(incoming.id));
+    const listing = readMapListing(incoming.id);
+    const owned = Boolean(listing);
     const seated = this.seatedFor(incoming);
     if (owned && seated && seated.id === incoming.id) {
-      /* Already on the canvas, perhaps with edits the board has not had.
-       * Replacing it with the board's copy would throw those away. */
-      this.toast(`"${seated.name}" is already on your canvas.`);
+      this.adoptOwnMap(seated, incoming, payload.document || payload, listing, name);
       return;
     }
     const doc = owned ? incoming : duplicateTrack(incoming, suggestRemixName(name));
@@ -1208,6 +1244,77 @@ export class App {
       );
     } else {
       load();
+    }
+  }
+
+  /*
+   * THE AUTHOR'S OWN MAP, OPENED FROM THE BOARD WHILE THEIR CANVAS HOLDS IT.
+   *
+   * This used to keep the canvas, always, because it might hold edits the
+   * board had not had. It might as well be the older of the two, and on
+   * 2026-10-17 it was: an admin had put 106 stickers on the board's copy of
+   * the Infinity Loops map, the author's canvas was from before them, the
+   * board link left it there with a toast, and the next Publish took the
+   * stickers off the board. So the two are compared, and boardHash in the
+   * map's listing (readMapListing) says which of them moved since this
+   * browser and the board last agreed:
+   *
+   *   the same: nothing to do;
+   *   the board has not moved: the canvas holds the author's newer edits,
+   *     and stays, as it always did;
+   *   the board moved and the canvas did not: the board's copy opens;
+   *   both moved, or nobody knows (a map published before boardHash was
+   *     kept, which is every map published until now): the author is asked,
+   *     and told how many pieces the board has that the canvas has not.
+   *
+   * Opening the board's copy goes through openIncoming, which keeps a canvas
+   * with changes the board lacks in Load beside it, so neither copy is lost.
+   */
+  adoptOwnMap(seated, incoming, boardPlain, listing, name) {
+    /* The board's copy as the builder writes it, read before it is opened,
+     * because opening it applies the builder's own rules to it (faces, angles
+     * to six places). A map that was not made in the builder, as the stickers
+     * were not, would otherwise never compare equal to itself on a canvas. */
+    const onBoard = contentFingerprint(toPlain(incoming));
+    const plain = toPlain(seated);
+    const onCanvas = contentFingerprint(plain);
+    if (onBoard === onCanvas) {
+      this.agreeWithBoard(incoming.id, onBoard);
+      this.toast(`"${seated.name}" is already on your canvas.`);
+      return;
+    }
+    if (listing.boardHash === onBoard) {
+      this.toast(`"${seated.name}" is already on your canvas, with changes the board has not had yet. Publish updates it.`);
+      return;
+    }
+    if (listing.boardHash && listing.boardHash === onCanvas) {
+      this.openBoardMap(incoming, onBoard, `The board's copy of "${name}" had changed since you last published it, so that is the one on your canvas now. Publish updates it.`);
+      return;
+    }
+    const only = piecesOnlyOnBoard(boardPlain, plain);
+    const body = document.createElement('p');
+    body.className = 'tb-help';
+    body.textContent = `${only
+      ? `The board's copy has ${only} ${only === 1 ? 'piece' : 'pieces'} your canvas does not.`
+      : 'The board\'s copy is not the same as the one on your canvas.'} It may have been changed on the board since this browser published it, by an admin or from another browser. Opening it puts your canvas's copy in Load first, so nothing is lost. Cancel keeps your canvas, and publishing that would put it over the board's copy.`;
+    this.modal(`Open the board's copy of "${name}"?`, body, [{
+      label: 'Open the board\'s copy',
+      run: () => this.openBoardMap(incoming, onBoard, `Opened the board's copy of "${name}". Publish updates it.`),
+    }]);
+  }
+
+  /* The board's copy of an owned map onto its canvas, and the listing told
+   * that this is what the board holds now. */
+  openBoardMap(incoming, onBoard, message) {
+    if (this.openIncoming(incoming, message)) {
+      this.agreeWithBoard(incoming.id, onBoard);
+    }
+  }
+
+  agreeWithBoard(mapId, onBoard) {
+    const held = readMapListing(mapId);
+    if (held && onBoard) {
+      writeMapListing(mapId, { ...held, boardHash: onBoard });
     }
   }
 
@@ -1393,7 +1500,10 @@ export class App {
     /* A map has no flying order, so no line to derive. What it has instead
      * is the world it builds, and the report checks that. */
     if (docModeOf(this.doc) === 'freestyle') {
-      this.path = null;
+      /* Unless its builder has put gates in order: a map's race (src/maps/built/gaterace.js) has the line a
+       * track's has, drawn on the plan and in the room so the way round is seen while it is built. Its warnings
+       * are still the map's. */
+      this.path = this.doc.sequence.length ? buildPath(this.doc) : null;
       this.report = freestyleReport(this.doc);
       this.warnings = sortWarnings(this.report.warnings);
       return;
@@ -1913,6 +2023,9 @@ export class App {
     if (this.armed === 'letter') {
       this.sayOnce('arm letter', `Pick the letter under the tool, then click the ${wordsFor(this.doc).place}. Each gap in it is a gate to fly through: a W has the one between its two Vs, a B has two.`);
     }
+    if (this.armed === 'cat' && !this.introSeen('cat')) {
+      this.openCatIntro();
+    }
     if (this.armed === 'road') {
       this.sayOnce('arm road', 'Click to lay the road’s nodes: it bends through them the way a car can drive. Click the first node to close a loop, press Enter or double click to finish it open, Escape to stop.');
     } else if (this.armed === 'vehicle') {
@@ -2323,7 +2436,7 @@ export class App {
         const yaw = def.kind === KIND.ANNOTATION ? 0 : this.newYawFor(type);
         /* It stands at the height the room found under the pointer (`world.z`): a roof, a container, the
          * paving. Paint has no height to take and the plan gives none, and a bar on legs starts at its own. */
-        const high = def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION && !def.standsFree && Number.isFinite(world.z) && world.z > 0;
+        const high = def.kind !== KIND.DECAL && def.kind !== KIND.ANNOTATION && !def.standsFree && type !== 'cat' && Number.isFinite(world.z) && world.z > 0;
         const element = createElement(d, type, high ? world : { x: world.x, y: world.y }, yaw);
         if (def.kind === KIND.DECAL && this.armedLogoId
           && logosOf(d).some((l) => l.id === this.armedLogoId)) {
@@ -2443,6 +2556,9 @@ export class App {
   rebuildPathForDrag() {
     if (this.pathVisible || docModeOf(this.doc) !== 'freestyle') {
       this.rebuildPath();
+    } else if (this.doc.sequence.length) {
+      /* A map's race: the line follows the gate being dragged, and the map's report waits for the drop. */
+      this.path = buildPath(this.doc);
     }
   }
 
@@ -2733,6 +2849,22 @@ export class App {
     });
   }
 
+  /* A raised gate with no legs to the floor, or its legs put back. One undo step. */
+  setPieceFloating(id, on) {
+    if (!canBeFloating(elementById(this.doc, id))) {
+      return;
+    }
+    this.edit(on ? 'take the legs off' : 'put the legs back', (d) => { setFloating(d, id, on); });
+  }
+
+  /* A gate that stays where it is, solid, and is not part of the race: no prompt, no count. One undo step. */
+  setPieceDecor(id, on) {
+    if (!canBeDecor(elementById(this.doc, id))) {
+      return;
+    }
+    this.edit(on ? 'take it out of the race' : 'put it back in the race', (d) => { setDecor(d, id, on); });
+  }
+
   /*
    * A GATE, OR A LETTER, WITH NO FRAME: an invisible gate, or the frame put back. One undo step, and what is
    * selected stays so. See setInvisible in parts.js for what goes with the frame.
@@ -2750,38 +2882,87 @@ export class App {
   }
 
   /*
-   * Whether Round the flag spirals down a whole turn before the pass or just goes round. A way of working that stays
-   * for the next press, and, on a pass that already has the figure in front of it, that figure made again the other
-   * way round the same flag, because the chip on the card shows what is there.
+   * TWO GATES MADE ONE (see joinGates in parts.js): the two selected, as one undo step, with the head selected after.
+   * The reason it cannot be done is said, because the card offers the button whenever two gates are selected.
    */
-  setSpiralDown(on, seqId = null) {
-    this.spiralDown = Boolean(on);
+  combineSelected() {
+    const ids = [...this.selection];
+    if (ids.length !== 2) {
+      return;
+    }
+    const why = joinProblem(this.doc, ids[0], ids[1]);
+    if (why) {
+      this.toast(why);
+      return;
+    }
+    let head = null;
+    this.edit('combine two gates', (d) => { head = joinGates(d, ids[0], ids[1]); });
+    if (head) {
+      this.setSelection([head]);
+      this.sayOnce('joined gate', 'One gate now: a crossing of either opening counts, and both light when it is next. Split it apart on its card to undo, or press Undo.');
+    }
+  }
+
+  /* A combined gate let go: a member alone, or every member of a head. One undo step. */
+  splitPiece(id) {
+    let changed = false;
+    this.edit('split a combined gate', (d) => { changed = splitJoined(d, id); });
+    if (changed) {
+      this.toast('The gates are separate again, flown one after the other.');
+    }
+  }
+
+  /*
+   * How Round the flag goes round: 'down', 'up' or 'flat' (see spiralMode). A way of working that stays for the next
+   * press, and, on a pass that already has a figure round its flag, that figure made again the new way round the same
+   * flag, because the chip on the card shows what is there.
+   */
+  setSpiralMode(mode, seqId = null) {
+    this.spiralMode = mode === 'up' || mode === 'flat' ? mode : 'down';
     const now = seqId ? roundFlagOf(this.doc, seqId) : null;
     if (now) {
-      this.edit(on ? 'spiral down' : 'round the flag', (d) => { addSpiral(d, seqId, now.side, { turns: on ? 1 : 0 }); });
+      this.edit(`spiral ${this.spiralMode}`, (d) => { this.layRound(d, seqId, now.side, this.spiralMode); });
     }
     this.panels.renderCard();
   }
 
-  /* No figure in front of the pass: its waypoints go, in one undo step. */
+  /* The figure `mode` makes, laid into `d`. A spiral up is the line out of the gate, so the
+   * "Then" flight path it replaces goes with it. */
+  layRound(d, seqId, side, mode) {
+    const up = mode === 'up';
+    if (up && legOfSide(d, seqId, side)) {
+      clearThen(d, seqId);
+    }
+    return addSpiral(d, seqId, side, { turns: mode === 'flat' ? 0 : 1, up });
+  }
+
+  /* No figure round the flag: its waypoints go, in one undo step. */
   clearRoundFlag(seqId) {
     this.edit('no flag figure', (d) => { removeSpiral(d, seqId); });
   }
 
   /*
-   * ROUND THE FLAG ON ONE SIDE OF A GATE, AND THROUGH IT, before the pass the card is about: waypoints round the
-   * pennant, spiralling down a whole turn first when Spiral down is on (parts.js addSpiral). One undo step. The gate
+   * ROUND THE FLAG ON ONE SIDE OF A GATE: waypoints round the pennant, spiralling down a whole turn into the pass,
+   * up a whole turn out of it, or just round and in, as spiralMode says (parts.js addSpiral). One undo step. The gate
    * stays selected, so the other side, or the other way of working, is one more press, and makes it again.
    */
-  roundFlag(seqId, side) {
+  roundFlag(seqId, side, mode = this.spiralMode) {
     let made = null;
-    this.edit(`round the flag ${side}`, (d) => { made = addSpiral(d, seqId, side, { turns: this.spiralDown ? 1 : 0 }); });
+    let flagged = false;
+    /* A gate with no flag on that upright gets one, in the same undo step: going round a flag is one press. */
+    this.edit(`round the flag ${side}`, (d) => {
+      flagged = flagForRound(d, seqId, side);
+      made = this.layRound(d, seqId, side, mode);
+    });
     if (!made) {
-      this.toast('Round the flag needs a pennant on that upright, as flown. Flags puts one there.');
+      this.toast('That gate cannot carry a flag to go round. Fly round a Flag beside it instead.');
       return null;
     }
+    if (flagged) {
+      this.sayOnce('flag for round', 'A flag went on that upright, so there is something to go round. Flags moves or removes it.');
+    }
     if (!made.waypoints.length) {
-      this.toast('The line already comes into the gate past that flag, so there is nothing to go round. Spiral down goes round it once.');
+      this.toast('The line already comes into the gate past that flag, so there is nothing to go round. Spiral down or Spiral up goes round it once.');
     }
     return made;
   }
@@ -2799,6 +2980,8 @@ export class App {
       } else if (slot === 'around') {
         made = applyAround(d, seqId, spec);
       } else {
+        /* A "Then" is the line out of the gate, and so is a spiral up round its flag: one or the other. */
+        removeSpiralUp(d, seqId);
         made = applyThen(d, seqId, spec);
       }
     });
@@ -2825,6 +3008,7 @@ export class App {
   setPieceFlight(seqId, kind, a, b) {
     let made = null;
     this.edit('flight path', (d) => {
+      removeSpiralUp(d, seqId);
       if (kind === 'leg') {
         made = applyLeg(d, seqId, a, b);
       } else if (kind === 'turnaround') {
@@ -3708,7 +3892,7 @@ export class App {
      */
     setActiveTrackClass(trackClassOf(this.doc));
     upgradeStackedFigures(this.doc);
-    /* A course that arrives with something hanging in the air (a Velocidrone
+    /* A course that arrives with something hanging in the air (a .trk
      * rooftop the field has not got, a map made before this rule) is put
      * right here and told so, before faces are derived off its heights. */
     const seated = this.seat();
@@ -3767,13 +3951,13 @@ export class App {
         : `"${seated.name}" is in Load.`;
     }
     /* Kept already, so loadDocument is told so rather than keeping it twice. */
-    return this.loadDocument(fresh, [map ? 'New map, on a 160 metre plot.' : 'New track.', said].filter(Boolean).join(' '), { ok: true, said: '' });
+    return this.loadDocument(fresh, [map ? `New map, on a ${groundOf('freestyle').words}.` : 'New track.', said].filter(Boolean).join(' '), { ok: true, said: '' });
   }
 
   newTrack() {
     if (docModeOf(this.doc) === 'freestyle') {
       this.confirm('Start a new map?', 'Anything unsaved in the current one is gone.', () => {
-        this.loadDocument(newMap(), 'New map, on a 160 metre plot.');
+        this.loadDocument(newMap(), `New map, on a ${groundOf('freestyle').words}.`);
       });
       return;
     }
@@ -4026,7 +4210,7 @@ export class App {
     const body = document.createElement('div');
     const lede = document.createElement('p');
     lede.className = 'tb-help';
-    lede.textContent = 'Five inch tracks other pilots have put on Tracks and times. Open one and it is your copy: change anything, and publish it under a name of your own. The original stays theirs.';
+    lede.textContent = 'Five inch tracks other pilots have put on Maps and Tracks. Open one and it is your copy: change anything, and publish it under a name of your own. The original stays theirs.';
     const status = document.createElement('p');
     status.className = 'tb-help';
     status.setAttribute('role', 'status');
@@ -4043,7 +4227,7 @@ export class App {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new Error('This device is offline.');
       }
-      tracks = (await fetchTrackList(origin)).filter((t) => t.trackClass === 'full');
+      tracks = (await fetchTrackList(origin, { plans: false })).filter((t) => t.trackClass === 'full');
     } catch (e) {
       if (!shown.box.isConnected) {
         return;
@@ -4267,7 +4451,7 @@ export class App {
      * THE SETTING: the black stage the animation has always been shot on, or
      * the track on a race field, striped grass with the course's sponsors
      * painted on it as they are in the game. For a five inch track only: a
-     * whoop track is flown in a room, which this does not draw, so there is
+     * whoop track is drawn in its room whatever is chosen here, so there is
      * nothing to choose and the control is not there.
      *
      * The field is what the bigger sizes are for, so choosing High or Very high
@@ -4315,6 +4499,33 @@ export class App {
       body.append(settingField, settingNote);
     }
 
+    /* THE VIEW: where the camera stands. See ANIMATION_VIEWS. */
+    const viewField = document.createElement('div');
+    viewField.className = 'tb-field';
+    const viewLabel = document.createElement('label');
+    viewLabel.className = 'tb-field-label';
+    viewLabel.textContent = 'View';
+    const viewPick = document.createElement('select');
+    viewPick.id = 'tb-animation-view';
+    viewLabel.htmlFor = viewPick.id;
+    for (const v of ANIMATION_VIEWS) {
+      const o = document.createElement('option');
+      o.value = v.id;
+      o.textContent = v.label;
+      viewPick.append(o);
+    }
+    const viewNote = document.createElement('p');
+    viewNote.className = 'tb-help';
+    viewNote.id = 'tb-animation-view-note';
+    viewPick.setAttribute('aria-describedby', viewNote.id);
+    const sayView = () => {
+      viewNote.textContent = (ANIMATION_VIEWS.find((v) => v.id === viewPick.value) || ANIMATION_VIEWS[0]).note;
+    };
+    viewPick.addEventListener('change', sayView);
+    sayView();
+    viewField.append(viewLabel, viewPick);
+    body.append(viewField, viewNote);
+
     /* No live region on this one, as before: it changes on every frame, and a
      * screen reader reading out each of six hundred is not help. */
     const status = document.createElement('p');
@@ -4335,12 +4546,14 @@ export class App {
       /* Not changeable mid render: the file is the size it was asked for. */
       sizePick.disabled = true;
       settingPick.disabled = true;
+      viewPick.disabled = true;
       status.textContent = 'Loading the renderer.';
       try {
         const { exportTrackGif } = await import('./animate.js');
         const bytes = await exportTrackGif(this.doc, {
           size: edge,
           field,
+          view: viewPick.value,
           signal: stop.signal,
           onProgress: (done, total) => {
             status.textContent = `Frame ${done} of ${total}.`;
@@ -4362,6 +4575,7 @@ export class App {
         go.disabled = false;
         sizePick.disabled = false;
         settingPick.disabled = false;
+        viewPick.disabled = false;
       }
     });
     body.append(go);
@@ -4686,9 +4900,17 @@ export class App {
           onStatus: (t) => { status.textContent = t; },
         });
         status.textContent = `Sending ${Math.round(made.bytes.length / 1024)} KB to ${name}.`;
-        const sent = await sendRound(c, { bytes: made.bytes, title: title.value.trim(), signal: stop.signal });
+        /* No signal on the send: closing the box cannot take back a round
+         * the board has already added (the rule src/share/board.js keeps for
+         * every write), so the send finishes and the strip learns the next
+         * round's number either way, and a second Send is a new round on
+         * purpose rather than a duplicate by accident. */
+        const sent = await sendRound(c, { bytes: made.bytes, title: title.value.trim() });
         this.community = { ...c, name: sent.name, next: sent.n + 1, problem: '' };
         this.drawCommunity();
+        if (stop.signal.aborted) {
+          return;
+        }
         status.textContent = sent.track
           ? `Round ${sent.n} is live on ${sent.name}, and in the simulator.`
           : `Round ${sent.n} is live on ${sent.name}. The board could not put its track in the simulator, so the page has no Fly button for it.`;
@@ -4807,17 +5029,6 @@ export class App {
     }
     if (!this.doc.sequence.length) {
       this.toast('A published track needs at least one gate in the flying order.');
-      return;
-    }
-    /* A table, a chair or a banner is not something the board knows yet. Said here,
-     * in a dialog that stays until it is read, because the sentence is longer than a
-     * toast is up for, and before the author has typed a name for nothing. */
-    const unknown = partsTheBoardDoesNotKnow(this.doc);
-    if (unknown.length) {
-      const say = document.createElement('p');
-      say.className = 'tb-help';
-      say.textContent = unknownPartsSentence(unknown);
-      this.modal('Not on the board yet', say);
       return;
     }
     this.autosaver.flush();
@@ -5067,7 +5278,7 @@ export class App {
         /* The board's own tab, reused if it is already open. No rel here:
          * noopener would send this to a fresh tab every time. */
         open.target = BOARD_WINDOW;
-        open.textContent = 'This track on Tracks and times';
+        open.textContent = 'This track on Maps and Tracks';
         send.replaceWith(open);
         shown.close.textContent = 'Close';
         open.focus({ preventScroll: true });
@@ -5281,7 +5492,7 @@ export class App {
     input.setAttribute('aria-describedby', line.id);
     const ask = () => {
       line.hidden = false;
-      line.textContent = `Give it a name first. Tracks and times lists every ${noun} by its name, and "Untitled ${noun}" does not say which one this is.`;
+      line.textContent = `Give it a name first. Maps and Tracks lists every ${noun} by its name, and "Untitled ${noun}" does not say which one this is.`;
       input.setAttribute('aria-invalid', 'true');
       input.focus();
       input.select();
@@ -5388,6 +5599,9 @@ export class App {
     send.type = 'button';
     send.className = 'tb-btn tb-primary';
     send.textContent = owned ? 'Update the board' : 'Publish this map';
+    /* Set once the author has been told the board's copy moved and pressed
+     * again: see boardMovedOn. */
+    let overBoard = false;
     send.addEventListener('click', async () => {
       if (!nameAsk.ok()) {
         return;
@@ -5405,23 +5619,46 @@ export class App {
       }
       const origin = boardOrigin();
       send.disabled = true;
+      if (owned && !overBoard) {
+        status.textContent = 'Checking the board\'s copy first.';
+        const moved = await this.boardMovedOn(this.doc, origin);
+        if (moved) {
+          overBoard = true;
+          status.textContent = moved.said;
+          send.textContent = 'Update anyway';
+          send.disabled = false;
+          const take = document.createElement('button');
+          take.type = 'button';
+          take.className = 'tb-btn';
+          take.textContent = 'Open the board\'s copy';
+          take.addEventListener('click', () => {
+            this.closeModal();
+            this.openBoardMap(moved.incoming, moved.onBoard, `Opened the board's copy of "${moved.incoming.name}". Make your changes on it and Publish again.`);
+          });
+          send.after(take);
+          return;
+        }
+      }
       status.textContent = 'Sending the map, sponsor prints included.';
       const sendDoc = async (doc) => {
         const held = readMapListing(doc.id);
+        const plain = toPlain(doc);
         const posted = await publishMap({
           author,
-          document: toPlain(doc),
+          document: plain,
           plan: boardPlanOf(doc),
           editKey: held ? held.editKey : '',
           origin,
         });
         /* The key comes back on the first publish only, so an update keeps
-         * the one already held. */
+         * the one already held. What was sent is what the board holds now,
+         * which is what boardHash remembers. */
         writeMapListing(doc.id, {
           editKey: posted.editKey || (held && held.editKey) || '',
           board: origin,
           author,
           nameOnBoard: posted.name || doc.name,
+          boardHash: contentFingerprint(plain),
         });
         writeAutosave(doc);
         return posted;
@@ -5449,20 +5686,6 @@ export class App {
           ? `This id was already on the board, so it went up as a new map, "${posted.name}".`
           : `${verb} as "${posted.name}".`;
         this.toast(`${verb} "${posted.name}" on the board.`);
-        /* Show support prompt after publishing a map (not updating). The
-         * shell's Support prompts switch is read by supportprompt.js itself:
-         * this read this.readSettings and this.openSettings, which the
-         * builder never had, so it ignored the switch. There is no Settings
-         * button here, because there is no settings room to open. */
-        if (!posted.updated) {
-          setTimeout(() => {
-            try {
-              showSupportPrompt('publish');
-            } catch (promptError) {
-              console.warn('support prompt', promptError);
-            }
-          }, 1500); /* Delay to let the toast show first */
-        }
         /* The board drops a map's share card on every republish, because
          * this is the only thing that republishes one, and it draws the
          * new card here. See publishMapUnlocked in the board's store.js. */
@@ -5479,7 +5702,7 @@ export class App {
         /* The board's own tab, reused if it is already open. No rel here:
          * noopener would send this to a fresh tab every time. */
         open.target = BOARD_WINDOW;
-        open.textContent = 'This map on Tracks and times';
+        open.textContent = 'This map on Maps and Tracks';
         send.replaceWith(open);
         shown.close.textContent = 'Close';
         open.focus({ preventScroll: true });
@@ -5491,6 +5714,58 @@ export class App {
     });
     const shown = this.modal(owned ? 'Update this map' : 'Publish this map', body, [], { primary: send });
     nameAsk.start();
+  }
+
+  /*
+   * WHETHER AN UPDATE OF `doc` WOULD PUT IT OVER A BOARD COPY THAT MOVED ON
+   * WITHOUT THIS BROWSER: null when it would not, or when the board cannot
+   * be asked (the update then goes as it always did, and the board answers
+   * it), otherwise what to tell the author and the board's copy to open.
+   *
+   * The second half of what adoptOwnMap does on opening, for the author who
+   * never opened the board link: the builder reopens on its own canvas, and
+   * on 2026-10-17 that canvas was a copy of the Infinity Loops map from
+   * before its stickers. With boardHash kept, a board copy that is not what
+   * this browser last published or opened has moved. Without it, which is
+   * every map published before it was kept, a board copy with pieces the
+   * canvas has not got is the one sign there is, and the only loss that
+   * matters; a canvas that is ahead of the board in every other way is the
+   * author's own work and goes up without a word.
+   */
+  async boardMovedOn(doc, origin) {
+    const held = readMapListing(doc.id);
+    if (!held) {
+      return null;
+    }
+    let payload;
+    try {
+      payload = await fetchMapDocument(doc.id, origin);
+    } catch (e) {
+      return null;
+    }
+    const boardPlain = payload && (payload.document || payload);
+    if (!boardPlain || typeof boardPlain !== 'object' || boardPlain.id !== doc.id) {
+      return null;
+    }
+    const plain = toPlain(doc);
+    /* As the builder would write it, the same as adoptOwnMap. */
+    const incoming = normalize(boardPlain).doc;
+    const onBoard = contentFingerprint(toPlain(incoming));
+    if (onBoard === contentFingerprint(plain) || held.boardHash === onBoard) {
+      return null;
+    }
+    const only = piecesOnlyOnBoard(boardPlain, plain);
+    if (!held.boardHash && !only) {
+      return null;
+    }
+    const pieces = `${only} ${only === 1 ? 'piece' : 'pieces'}`;
+    return {
+      onBoard,
+      incoming,
+      said: `${held.boardHash
+        ? `The board's copy of this map has changed since this browser last published it${only ? `, and has ${pieces} your canvas does not` : ''}. Updating puts your canvas in its place.`
+        : `The board's copy of this map has ${pieces} your canvas does not, so it may be newer. Updating takes ${only === 1 ? 'it' : 'them'} off the board.`} Open the board's copy to work on that instead.`,
+    };
   }
 
   /* ---------------- the sponsors' logos ---------------- */
@@ -5785,7 +6060,8 @@ export class App {
 
   /*
    * IMPORT, from a file or from text pasted in. A track from this builder is
-   * read by the reader every file is; one saved by the FPV Events designer is
+   * read by the reader every file is; one exported by TinyLaps names its format
+   * and is mapped by importtinylaps.js; one saved by the FPV Events designer is
    * recognised by its shape (an arena and a list of gates) and mapped by
    * importfpv.js, and what came across, what was changed and what was left out is
    * said in a dialog after it opens, because a converted track that silently lost
@@ -5794,6 +6070,19 @@ export class App {
   async importText(text) {
     if (!text || !String(text).trim()) {
       this.toast('There is nothing there to import.');
+      return;
+    }
+    /* A TinyLaps file names its own format, so it is asked first. Its id is new every
+     * time, as an FPV Events import's is: nothing about it is on the board yet. */
+    if (looksLikeTinyLaps(text)) {
+      const got = importTinyLaps(text);
+      if (got.error) {
+        this.toast(got.error);
+        return;
+      }
+      if (this.openIncoming(got.doc, `Imported "${got.doc.name}".`)) {
+        this.showImportReport(got.report);
+      }
       return;
     }
     if (looksLikeFpvEvents(text)) {
@@ -5829,7 +6118,7 @@ export class App {
     const body = document.createElement('div');
     const help = document.createElement('p');
     help.className = 'tb-help';
-    help.textContent = 'A .json track from this builder, or one from the FPV Events designer. Choose a file, or paste the text of one below.';
+    help.textContent = 'A .json track from this builder, from TinyLaps or from the FPV Events designer. Choose a file, or paste the text of one below.';
     const choose = document.createElement('button');
     choose.type = 'button';
     choose.className = 'tb-btn';
@@ -6070,9 +6359,9 @@ export class App {
     const held = readAutosave(cls, mode);
     const doc = (held && held.doc) || (mode === 'freestyle' ? newMap() : createTrack(undefined, cls));
     const fresh = {
-      full: 'A new five inch track, on a sixty metre field.',
-      micro: 'A new whoop track, in a ten by twelve metre hall.',
-      freestyle: 'A new freestyle map, on a 160 metre plot.',
+      full: `A new five inch track, on a ${groundOf('full').words}.`,
+      micro: `A new whoop track, in a ${groundOf('micro').words}.`,
+      freestyle: `A new freestyle map, on a ${groundOf('freestyle').words}.`,
     }[want];
     /*
      * WHAT THE SWITCH DID, said (MENUS-PLAN.md 4.2c). It has two effects an
@@ -6139,6 +6428,16 @@ export class App {
       img.alt = '';
       img.decoding = 'async';
       art.append(img);
+      /* The quad it is flown on, the quad picker's own drawing, stuck on
+       * the corner of the picture (round 2 R2M-7). */
+      if (c.quad) {
+        const quad = document.createElement('img');
+        quad.className = 'tb-choose-quad';
+        quad.src = c.quad;
+        quad.alt = '';
+        quad.decoding = 'async';
+        art.append(quad);
+      }
       const text = document.createElement('span');
       text.className = 'tb-choose-body';
       const name = document.createElement('span');
@@ -6190,6 +6489,115 @@ export class App {
     this.modal('What are you building?', body, [], { cls: 'tb-chooser' });
     this.afterModal = () => this.pointAtSwitch();
     (current || grid.querySelector('.tb-choose-card')).focus();
+  }
+
+  /*
+   * TWO PAGES THAT INTRODUCE WHAT A MAP CAN HOLD, the owner's ask of 2026-12-07: "The map builder should introduce
+   * this concept to people nicely" of a map's race, and "a way to introduce the cat and what is does". Each is a page
+   * of the quad picker's magazine, as the chooser is (tb-chooser in index.html): a picture from the game in an ink
+   * frame and three panels that say what it is, how to make it and what the pilot sees. Shown by itself the first
+   * time an author reaches for either (raceTool, and arming or placing a cat), kept in INTRO_KEY so it is not shown
+   * again, and always there behind a button: How races work on a gate's card, What does the cat do? on a cat's.
+   * Words a pilot reads, so no lengths and no counts of anything.
+   */
+  introPage(title, art, lede, steps, actions) {
+    const body = document.createElement('div');
+    body.className = 'tb-intro-page';
+    const frame = document.createElement('div');
+    frame.className = 'tb-intro-art';
+    const img = document.createElement('img');
+    img.src = art.src;
+    img.alt = art.alt;
+    img.decoding = 'async';
+    frame.append(img);
+    if (art.sfx) {
+      const sfx = document.createElement('span');
+      sfx.className = 'tb-intro-sfx';
+      sfx.textContent = art.sfx;
+      sfx.setAttribute('aria-hidden', 'true');
+      frame.append(sfx);
+    }
+    const text = document.createElement('div');
+    text.className = 'tb-intro-text';
+    const p = document.createElement('p');
+    p.className = 'tb-intro-lede';
+    p.textContent = lede;
+    const list = document.createElement('ol');
+    list.className = 'tb-intro-steps';
+    for (const [head, line] of steps) {
+      const li = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = head;
+      const span = document.createElement('span');
+      span.textContent = line;
+      li.append(strong, span);
+      list.append(li);
+    }
+    text.append(p, list);
+    body.append(frame, text);
+    this.modal(title, body, actions, { cls: 'tb-chooser tb-intro', noClose: true });
+    this.nodes.modal.querySelector('.tb-row-btns .tb-btn')?.focus({ preventScroll: true });
+  }
+
+  /* Whether this visitor has seen one of the pages, and that they now have. */
+  introSeen(which) {
+    try {
+      return (localStorage.getItem(INTRO_KEY) || '').split(',').includes(which);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  markIntroSeen(which) {
+    try {
+      const had = (localStorage.getItem(INTRO_KEY) || '').split(',').filter(Boolean);
+      if (!had.includes(which)) {
+        localStorage.setItem(INTRO_KEY, [...had, which].join(','));
+      }
+    } catch (e) {
+      /* Storage refused: the page shows again next time, which is no harm. */
+    }
+  }
+
+  /* The race button on a map's bar: the page the first time, the Race tool after. */
+  raceTool() {
+    if (!this.introSeen('race')) {
+      this.openRaceIntro();
+      return;
+    }
+    this.arm('route');
+  }
+
+  openRaceIntro() {
+    this.markIntroSeen('race');
+    const racing = this.doc.sequence.length > 0;
+    this.introPage('Race your map', {
+      src: '../../assets/gate/maprace.jpg',
+      alt: 'A gate on a freestyle map glowing green, with the flight line ribbon running through it to the next gate',
+      sfx: 'GO!',
+    }, 'Your gates can be more than something to thread. Put them in order and the map has a race of its own, flown on the five inch, right in the middle of everything you built.', [
+      ['Pick the order', 'Press Race, then click the gates one after another in the order they are flown. Flags and cones count too, flown round. A number appears over each, and a line shows the way round.'],
+      ['Turn it round', 'Every gate keeps the way you turned it. If the race goes through one backwards, pick it and press Reverse.'],
+      ['Fly it', 'The next gate glows green and the flight line ribbon shows the way through the next two. Fly through the first gate and the clock starts; fly off to play the rest of the map and the race waits for you at the start.'],
+    ], [
+      { label: racing ? 'Carry on picking' : 'Pick the gates', run: () => { if (this.armed !== 'route') { this.arm('route'); } } },
+      { label: 'Not now', run: () => {} },
+    ]);
+  }
+
+  openCatIntro() {
+    this.markIntroSeen('cat');
+    this.introPage('The black cat', {
+      src: '../../assets/gate/cat.jpg',
+      alt: 'The black cat crouched on a lawn, looking up with big gold eyes',
+      sfx: 'NYA',
+    }, 'A cat that lives on your map. It is not scenery: it hunts your quad. It is never solid and it never touches you, so it is something to play with, never something to crash into.', [
+      ['Put it down', 'Place it on the ground where it should live. The dashed square is its patch: Roam makes it bigger or smaller, and it keeps to it.'],
+      ['Watch it hunt', 'Fly near and it notices you, stares, creeps up low, wiggles and pounces. Hover over it and it leaps and bats at the quad.'],
+      ['Make it yours', 'Size 1 is a real cat; bigger reads better from up high. Up to three cats on one map, and if the map has a race, they lie in wait beside the line.'],
+    ], [
+      { label: 'Got it', run: () => {} },
+    ]);
   }
 
   /* Whether the chooser is the dialog that is up. */
@@ -6969,7 +7377,12 @@ export class App {
     close.className = 'tb-btn';
     close.textContent = actions.length || opts.primary ? 'Cancel' : 'Close';
     close.addEventListener('click', () => this.closeModal());
-    row.append(close);
+    /* An intro page carries its own way out (Not now, Got it), and a Cancel
+     * beside it would be a second word for the same press. Escape and the
+     * backdrop still close it. */
+    if (!opts.noClose) {
+      row.append(close);
+    }
     box.append(row);
     back.append(box);
     /* The keyboard goes into the dialog, onto the box itself, so Tab reaches

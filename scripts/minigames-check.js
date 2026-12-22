@@ -1,0 +1,920 @@
+/*
+ * minigames-check.js: the mini games flown solo in the real page, in
+ * headless Chromium. The game modules have their own Node checks
+ * (scripts/dogfight-selftest.js, scripts/ribbons-selftest.js) and the room
+ * versions are in scripts/together-shots.js; this one is the seams between
+ * a game and the shell that neither can see: a pop putting the pilot back,
+ * a round ending and the next one starting, leaving, a restart, a quad of
+ * another size, and the results table's buttons.
+ *
+ *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,goats,drift,dogfight,ribbon,scale]
+ *
+ * Minutes of wall clock on a software rasteriser. Written for the bug hunt
+ * of 2026-10-29 ("Across all games before we push to main, please do a bug
+ * hunt and polish run").
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { answerQuadPicker, openPage } from '../tests/lib/page.js';
+import { SETTINGS_KEY } from '../src/ui/ui.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const only = new Set((process.argv.find((a) => a.startsWith('--only=')) || '--only=').slice(7).split(',').filter(Boolean));
+const wanted = (name) => !only.size || only.has(name);
+
+const sleep = (ms) => new Promise((r) => {
+  setTimeout(r, ms);
+});
+
+let failures = 0;
+function check(name, cond, detail = '') {
+  if (cond) {
+    console.log(`  PASS  ${name}${detail ? `: ${detail}` : ''}`);
+  } else {
+    failures += 1;
+    console.log(`  FAIL  ${name}${detail ? `: ${detail}` : ''}`);
+  }
+}
+
+/* A page on `map`, flying, past the quad picker. */
+async function flying(map, craft = '5inch') {
+  const page = await openPage({ root: ROOT, width: 800, height: 450, url: `/index.html?map=${map}&craft=${craft}&fly=1` });
+  const ev = async (body) => {
+    const r = await page.cdp.send('Runtime.evaluate', {
+      expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
+    }, page.sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+    }
+    return r.result.value;
+  };
+  const until = async (body, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await ev(body)) {
+        return true;
+      }
+      await sleep(200);
+    }
+    return false;
+  };
+  if (!(await until('return !!window.__shellReady', 120000))) {
+    throw new Error('the shell never came up');
+  }
+  if (!(await until(`const m = window.__map ? window.__map() : null; return Boolean(m && m.ready && m.id === '${map}');`, 150000))) {
+    throw new Error(`${map} never became ready`);
+  }
+  await answerQuadPicker(page, 60000).catch(() => {});
+  await until("return window.__ui.screen === 'flight'", 20000);
+  return { page, ev, until };
+}
+
+/* Errors the page logged that are not the board being away. */
+function pageErrors(page) {
+  return page.errors.filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));
+}
+
+const G = 'const g = window.__dogfight();';
+
+async function sceneDogfight() {
+  console.log('dogfight: solo on the town');
+  const { page, ev, until } = await flying('city');
+  try {
+    await ev("window.__ui.dogfight = { bots: 2, skill: 'rookie', round: '3m', hits: 'arcade' }; return 1;");
+    check('the fight is built once its modules land', await until('return Boolean(window.__dogfight())', 20000));
+    check('the gun is live while it flies', await ev('return window.__input.weaponsLive === true'));
+    await ev('window.__stick(0, 0, 0, 0.7); return 1;');
+    check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
+    const finite = await ev(`${G} for (let i = 0; i < g.cap; i += 1) { if (!Number.isFinite(g.x[i] + g.y[i] + g.z[i])) return false; } return true;`);
+    check('every slot is somewhere real', finite);
+
+    /* A pop of the pilot: back at the spawn, out for the wait, then whole. */
+    await ev(`${G} g.shieldUntil[0] = 0; g.damage(0, 1, 500, 'gun', g.x[0], g.y[0], g.z[0]); return 1;`);
+    check('a pop takes the pilot out', await until(`${G} return g.alive[0] === 0;`, 3000));
+    check('and the HUD says so', await until("return !document.querySelector('.df-pop').classList.contains('is-off')", 3000));
+    check('and back in once the wait is over', await until(`${G} return g.alive[0] === 1 && g.hp[0] === g.hpMax;`, 30000));
+
+    /* The round ends: the table, then a new round on its own. */
+    const round = await ev(`${G} return g.round;`);
+    await ev(`${G} g.roundMs = g.clockMs - g.startedMs + 30; return 1;`);
+    check('the clock running out ends the round', await until(`${G} return g.over;`, 10000));
+    check('and the table is up', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    const buttons = await ev("return [...document.querySelectorAll('.df-result .df-btn')].map((b) => b.textContent)");
+    check('a solo table has Again, Change the fight and Leave', ['Again', 'Change the fight', 'Leave'].every((b) => buttons.includes(b)), buttons.join(', '));
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
+    check('Again starts the next round', await until(`${G} return !g.over && g.round === ${round + 1};`, 5000));
+    check('and puts the table away', await until("return document.querySelector('.df-result').classList.contains('is-off')", 3000));
+
+    /* A restart is a fresh round. */
+    const r2 = await ev(`${G} return g.round;`);
+    await ev("window.__ui.act('restart'); return 1;");
+    check('a restart starts a fresh round', await until(`${G} return g.round === ${r2 + 1};`, 10000));
+
+    /* Quit to title is the end of the fight too, not a fight behind the
+     * menus waiting for the next Fly. */
+    await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");
+    check('quit to title ends the fight', await until('return window.__dogfight() === null && window.__ui.dogfight === null', 5000));
+    await ev("window.__ui.dogfight = { bots: 1, skill: 'rookie', round: '3m', hits: 'arcade' }; window.__ui.act('fly'); return 1;");
+    await until("return Boolean(window.__dogfight()) && window.__ui.screen === 'flight'", 20000);
+
+    /* Leaving: nothing of the fight is left behind. */
+    await ev("window.__ui.act('pause'); window.__ui.act('fight-leave'); return 1;");
+    check('leaving ends the fight', await until('return window.__dogfight() === null', 5000));
+    check('the gun is not live once it has gone', await ev('return window.__input.weaponsLive === false'));
+    check('and its HUD is hidden', await ev("return document.querySelector('.df-hud').classList.contains('is-off')"));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+async function sceneRibbon() {
+  console.log('ribbon: solo on the town');
+  const { page, ev, until } = await flying('city');
+  try {
+    await ev("window.__ui.dogfight = { game: 'ribbon', bots: 2, skill: 'rookie', length: 'normal', round: '2m' }; return 1;");
+    check('ribbon cutting is built', await until(`${G} return Boolean(g && g.rCount);`, 20000));
+    check('nothing is fired in ribbon cutting', await ev('return window.__input.weaponsLive === false'));
+    await ev('window.__stick(0, 0, 0, 0.7); return 1;');
+    check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
+    await ev("window.__ui.act('pause'); window.__ui.act('fight-leave'); return 1;");
+    check('leaving ends it', await until('return window.__dogfight() === null', 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * GOAT HERDING WITH BOTS (src/game/goatround.js): a round on the goat map,
+ * the bots herding for real, a goat home counted to whoever pushed it, the
+ * table at the end, and nothing left on the herd once it is left.
+ */
+async function sceneHerd() {
+  console.log('herd: goat herding with bots');
+  const { page, ev, until } = await flying('goats');
+  try {
+    await ev("window.__ui.dogfight = { game: 'goats', bots: 3, skill: 'ace', round: '3m' }; return 1;");
+    check('the round is built on the map\'s herd', await until(`${G} return Boolean(g && g.herd && g.total === g.herd.count);`, 30000));
+    check('nothing is fired in goat herding', await ev('return window.__input.weaponsLive === false'));
+    /* The map's own score box steps aside; its arrow at the garage stays,
+     * the owner's word of 2026-11-11 ("show the herding target always"),
+     * so the box is what is asked about and not the whole .goat-hud. */
+    check('the round\'s HUD is up and the map\'s own steps aside', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && document.querySelector('.goat-box').classList.contains('is-off')", 5000));
+    check('and the arrow at the garage stays up in the round', await ev("return !document.querySelector('.goat-aim').classList.contains('is-off')"));
+    check('the herd is handed the bots', await ev(`${G} return g.pen.nOthers === 3 && g.pen.others[2] < 1e8 && g.pen.others[8] < 1e8;`));
+    await ev('window.__stick(0, 0, 0, 0.7); return 1;');
+    check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
+    const finite = await ev(`${G} for (let i = 0; i < g.cap; i += 1) { if (!Number.isFinite(g.x[i] + g.y[i] + g.z[i])) return false; } return true;`);
+    check('every slot is somewhere real', finite);
+    /* One of the pilot's: a goat put in the garage as the pilot's. */
+    await ev(`${G} const h = g.herd; let n = 0; while (h.MODE[n] === 2) n += 1; h.BY[n] = 0; h.place(n, 15.9, 4); return 1;`);
+    check('a goat home that the pilot moved is the pilot\'s', await until(`${G} return g.pops[0] === 1;`, 5000));
+    check('and the HUD counts it', await until("return document.querySelector('.df-me-panel em').textContent === '1'", 3000));
+    /* A headless page flies slower than the wall clock, a fifth as fast
+     * here, so this waits on the round's own clock: a minute and a half of
+     * it, which is a dozen goats' worth in scripts/goats-check.js. */
+    const bots = await until(`${G} return g.pops[1] + g.pops[2] + g.pops[3] > 0 || g.clockMs - g.startedMs > 90000;`, 600000);
+    const botGoats = await ev(`${G} return g.pops[1] + g.pops[2] + g.pops[3];`);
+    const roundS = await ev(`${G} return ((g.clockMs - g.startedMs) / 1000).toFixed(0);`);
+    check('the bots herd goats home on their own', bots && botGoats > 0, `${botGoats} home by ${roundS} s of the round`);
+    const low = await ev(`${G} let n = 0; for (let s = 1; s <= 3; s += 1) { if (g.y[s] / g.plan.S < 3.2) n += 1; } return n;`);
+    check('and none of them is lost in a solid', await ev(`${G} for (let s = 1; s <= 3; s += 1) { if (g.world.inside(g.x[s], g.y[s], g.z[s])) return false; } return true;`), `${low} of 3 down low herding`);
+    await ev(`${G} g.roundMs = g.clockMs - g.startedMs + 30; return 1;`);
+    check('the clock running out ends the round', await until(`${G} return g.over;`, 10000));
+    check('and the table is up', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    const buttons = await ev("return [...document.querySelectorAll('.df-result .df-btn')].map((b) => b.textContent)");
+    check('with Again, Change the round and Leave', ['Again', 'Change the round', 'Leave'].every((b) => buttons.includes(b)), buttons.join(', '));
+    const top = await ev(`${G} const r = g.standings(); return r[0].goats >= r[1].goats && (g.winner < 0 || g.winner === r[0].slot);`);
+    check('the most goats is first, and the winner', top);
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
+    check('Again starts the next round with a fresh herd', await until(`${G} return !g.over && g.pops[0] === 0 && g.herd.homeCount() === 0;`, 5000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    const rows = await ev("return window.__ui.items().map((i) => i.label).join(',')");
+    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Leave the round'), rows);
+    /* Whoop or 5 inch from the pause (2026-11-11): the swap puts the
+     * pilot back on the spawn and the round goes on. */
+    check('and a Quad row', rows.includes('Quad'), rows);
+    const quadWas = await ev('return window.__ui.settings.airframe;');
+    await ev("window.__ui.act('quad-swap'); return 1;");
+    check('which swaps the quad mid round', await until(`return window.__ui.settings.airframe !== '${quadWas}' && window.__craft().run === window.__ui.settings.airframe;`, 20000), JSON.stringify(await ev('return window.__craft();')));
+    check('and the round is still on', await ev(`${G} return !g.over;`));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await ev(`${G} window.__pen = g.pen; window.__ui.act('fight-leave'); return 1;`);
+    check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
+    check('and the herd has no bots left in it', await ev('return window.__pen.nOthers === 0'));
+    check('and the map\'s own HUD is back', await until("return !document.querySelector('.goat-hud').classList.contains('is-off')", 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* The fight is read in the aircraft's own metres through the world scale.
+ * A quad of another size on the same map (the room host's swap, the quad
+ * picker on a map already loaded) moves the scale under it. */
+async function sceneScale() {
+  console.log('scale: the fight follows the world scale');
+  const { page, ev, until } = await flying('house');
+  try {
+    await ev("window.__ui.dogfight = { bots: 2, skill: 'pilot', round: '3m', hits: 'arcade' }; return 1;");
+    await until('return Boolean(window.__dogfight())', 20000);
+    const before = await ev(`${G} return g.world.k;`);
+    await ev('window.__forceWorldScale(1 / 3.5); return 1;');
+    const after = await until(`${G} return Boolean(g) && Math.abs(g.world.k - 3.5 * ${before}) < 1e-6;`, 8000);
+    check('a new scale builds the fight again at it', after, `k ${await ev(`${G} return g ? g.world.k : null;`)}, want ${3.5 * before}`);
+    await ev('window.__forceWorldScale(null); return 1;');
+    check('and back', await until(`${G} return Boolean(g) && Math.abs(g.world.k - ${before}) < 1e-6;`, 8000));
+  } finally {
+    await page.close();
+  }
+}
+
+/* A fight on a map that has its own game: the goat map's herd, and Drift
+ * Matsuri's take. The fight is the game being played, so the map's HUD
+ * steps aside while it lasts and comes back when it ends. */
+/* Drift Matsuri's take is the mini game's alone since 2026-11-01 (the
+ * owner: plain Freestyle on the drift map is just flying it, main.js
+ * filmFrame), so flown here its HUD is off before, during and after a
+ * fight, and `own` is false for it. */
+async function sceneMapGame(map, hud, own = true) {
+  console.log(`${map}: a fight on a map with its own game`);
+  const { page, ev, until } = await flying(map);
+  const off = `return document.querySelector('.${hud}').classList.contains('is-off')`;
+  try {
+    if (own) {
+      check(`the map's own HUD is up before the fight (${hud})`, await until(`return !document.querySelector('.${hud}').classList.contains('is-off')`, 10000));
+    } else {
+      await sleep(1500);
+      check(`plain Freestyle shows no ${hud}`, await ev(off));
+    }
+    await ev("window.__ui.dogfight = { bots: 1, skill: 'rookie', round: '3m', hits: 'arcade' }; return 1;");
+    await until('return Boolean(window.__dogfight())', 20000);
+    check('and steps aside while the fight is on', await until(`return document.querySelector('.${hud}').classList.contains('is-off')`, 5000));
+    check('the fight marks the layer, so the first flights\' tips sit under its score', await ev("return document.querySelector('.df-hud').parentNode.classList.contains('df-on')"));
+    await ev("window.__ui.act('pause'); window.__ui.act('fight-leave'); return 1;");
+    await until('return window.__dogfight() === null', 5000);
+    if (own) {
+      check('and comes back when the fight ends', await until(`return !document.querySelector('.${hud}').classList.contains('is-off')`, 5000));
+    } else {
+      await sleep(1500);
+      check(`and still none when the fight ends (${hud})`, await ev(off));
+    }
+    check('the layer is unmarked', await ev("return !document.querySelector('.df-hud').parentNode.classList.contains('df-on')"));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * THE MINI GAMES PAGE's ways in and back (the owner, 2026-10-29: "Make
+ * sure all the menu systems are complete"). Every panel, alone and with
+ * friends where a page can host without a board, opens its game's way in,
+ * and Escape from there walks back to the page on that panel, never to the
+ * plain title menu. Goat herding's flight, quit to title, is back on the
+ * page too.
+ */
+/*
+ * WHOOP OR 5 INCH FROM THE PAUSE (the owner, 2026-11-11): a freestyle map
+ * flown alone has a Quad row on its pause that swaps to the other quad and
+ * starts again from the spawn, flying; a race does not.
+ */
+async function sceneQuadSwap() {
+  console.log('quadswap: the pause swaps whoop and 5 inch');
+  const { page, ev, until } = await flying('city');
+  try {
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await until("return window.__ui.screen === 'paused'", 5000);
+    const row = await ev("const it = window.__ui.items().find((i) => i.action === 'quad-swap'); return it ? it.label + '=' + it.value : '';");
+    const was = await ev('return window.__ui.settings.airframe;');
+    check('the town\'s pause has a Quad row naming the quad flown', row === `Quad=${was === 'whoop65' ? 'Whoop' : '5 inch'}`, `${row}, ${was}`);
+    /* Pictures, not text (the owner, 2026-11-11: "the quad picker is still
+     * just text"): the two quads as the Quad screen draws them, the one
+     * flown hovering. */
+    check('the row is the two quads as pictures, the one flown chosen and hovering', await ev(`
+      const pics = [...document.querySelectorAll('.qp-mini-hover .qp-mini')];
+      const lit = document.querySelector('.qp-mini-hover .qp-mini.is-chosen');
+      return pics.length === 2 && Boolean(lit) && lit.dataset.craft === '${was}' && pics.every((p) => p.querySelector('img.qp-art'))
+        && getComputedStyle(lit.querySelector('.qp-art')).animationName === 'qp-mini-hover';`),
+    await ev("return document.querySelectorAll('.qp-mini').length;"));
+    const want = was === 'whoop65' ? '5inch' : 'whoop65';
+    /* A click on the other picture swaps, as a pilot would. */
+    await ev(`document.querySelector('.qp-mini-hover .qp-mini[data-craft="${want}"]').click(); return 1;`);
+    check('pressing it seats the other quad', await until(`return window.__ui.settings.airframe === '${want}';`, 5000), await ev('return window.__ui.settings.airframe;'));
+    check('the row now names it', await until(`const it = window.__ui.items().find((i) => i.action === 'quad-swap'); return Boolean(it) && it.value === '${want === 'whoop65' ? 'Whoop' : '5 inch'}';`, 5000));
+    check('the town remembers the pick for its picker', await ev(`return (window.__ui.settings.quadPicks || '').includes('city:${want}');`), await ev('return window.__ui.settings.quadPicks;'));
+    await ev("window.__ui.act('resume'); return 1;");
+    check('resume flies the new quad', await until("return window.__ui.screen === 'flight'", 10000));
+    check('and the plant flying is the new quad', await until(`const c = window.__craft(); return c.run === '${want}' && window.__ui.screen === 'flight';`, 20000), JSON.stringify(await ev('return window.__craft();')));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await until("return window.__ui.screen === 'paused'", 5000);
+    await ev(`window.__ui.act('quad-swap'); return 1;`);
+    check('Enter on the row swaps back', await until(`return window.__ui.settings.airframe === '${was}';`, 5000), await ev('return window.__ui.settings.airframe;'));
+    await ev("window.__ui.act('resume'); return 1;");
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+  /* Joining a mini game asks Whoop or 5 inch first: goat herding from
+   * the Mini games page opens the quad picker. */
+  const join = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const jev = async (body) => {
+    const r = await join.cdp.send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true }, join.sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+    }
+    return r.result.value;
+  };
+  try {
+    const end = Date.now() + 120000;
+    while (Date.now() < end && !(await jev("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate());"))) {
+      await sleep(300);
+    }
+    await jev("window.__ui.act('gate-solo'); window.__ui.act('gate-games'); window.__ui.playMapGame('goats', false); return 1;");
+    let asked = false;
+    for (let t = 0; t < 150 && !asked; t += 1) {
+      asked = await jev("return Boolean(document.querySelector('.qp-page'));");
+      if (!asked) {
+        await sleep(200);
+      }
+    }
+    check('joining goat herding asks Whoop or 5 inch', asked);
+  } finally {
+    await join.close();
+  }
+  /* Midori Gakuen is whoops only, the owner's pick of 2026-11-11: its
+   * pause shows the whoop and nothing swaps it. */
+  const school = await flying('school');
+  try {
+    check('Midori Gakuen flies the whoop', await school.until("return window.__craft().run === 'whoop65';", 20000), JSON.stringify(await school.ev('return window.__craft();')));
+    await school.ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await school.until("return window.__ui.screen === 'paused'", 5000);
+    check('its pause shows the whoop, a readout that says whoops only', await school.ev(`
+      const it = window.__ui.items().find((i) => i.label === 'Quad');
+      return Boolean(it) && it.info === true && it.action === 'noop' && /whoops only/.test(it.note)
+        && (document.querySelector('.qp-mini-hover .qp-mini.is-chosen') || {}).dataset.craft === 'whoop65';`));
+    await school.ev(`document.querySelector('.qp-mini-hover .qp-mini[data-craft="5inch"]').click(); window.__ui.act('quad-swap'); return 1;`);
+    await sleep(800);
+    check('and neither a click on the five inch nor a swap moves it', await school.ev("return window.__ui.settings.airframe === 'whoop65';"));
+  } finally {
+    await school.page.close();
+  }
+  const race = await flying('custom');
+  try {
+    await race.ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await race.until("return window.__ui.screen === 'paused'", 5000);
+    check('a race\'s pause has no Quad row', await race.ev("return !window.__ui.items().some((i) => i.action === 'quad-swap');"));
+  } finally {
+    await race.page.close();
+  }
+}
+
+/*
+ * THE OWNER'S MENU NOTES OF 2026-11-11, each read where a pilot meets it:
+ * Quit to title from a flight is the picture pages, not the list behind
+ * them; the old world tiles stay hidden under the map picker; Multiplayer
+ * asks what to fly together before Host and Find, and they follow it; and
+ * a freestyle map's caption shows its quad, hovering, with Change.
+ */
+async function sceneFrontDoor() {
+  console.log('frontdoor: quit to title, the picker, multiplayer first');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const ev = async (body) => {
+    const r = await page.cdp.send('Runtime.evaluate', {
+      expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
+    }, page.sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+    }
+    return r.result.value;
+  };
+  const until = async (body, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await ev(body)) {
+        return true;
+      }
+      await sleep(200);
+    }
+    return false;
+  };
+  const cards = "return window.__ui.items().filter((i) => i.card).map((i) => i.card).join(',')";
+  try {
+    check('the title is up', await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000));
+    /* Multiplayer first. */
+    await ev("document.querySelector('.gate-card-together').click(); return 1;");
+    await until("return window.__ui.gatePageNow() === 'mpway'", 5000);
+    /* And Maps and Tracks made by pilots, before Mini games (the owner,
+     * 2026-12-05: "add tracks / maps to the single player and multi player
+     * menues"); scripts/rooms-check.js --only=pilots presses it. */
+    check('Multiplayer asks five inch racing, whoop racing, freestyle, pilots\' maps and tracks or mini games', (await ev(cards)) === 'mw-5inch,mw-whoop,mw-freestyle,mw-pilots,mw-games', await ev(cards));
+    await ev("document.querySelector('.gate-card-mw-whoop').click(); return 1;");
+    check('whoop racing turns to host, find, a code and your pilot', await until("return window.__ui.gatePageNow() === 'together'", 5000));
+    check('which say whoop', await ev("return document.querySelector('.gate-head-kick').textContent === 'Whoop racing' && /whoop track/i.test(window.__ui.items().find((i) => i.card === 'mp-host').caption);"));
+    await ev('window.__ui.back(); return 1;');
+    check('Back is the question again, on whoop racing', await until("const u = window.__ui; return u.gatePageNow() === 'mpway' && (u.items()[u.cursor] || {}).card === 'mw-whoop';", 5000));
+    await ev("window.__ui.act('mpway:games'); window.__ui.act('mp-host'); return 1;");
+    check('hosting mini games is the Mini games page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
+    await ev('window.__ui.back(); return 1;');
+    check('and Back from it is the rooms page', await until("return window.__ui.gatePageNow() === 'together'", 5000));
+    await ev('window.__ui.back(); window.__ui.back(); return 1;');
+    await until("return window.__ui.gatePageNow() === 'cover'", 5000);
+    /* Freestyle's picker: no old tiles, and the quad on the caption. */
+    await ev("window.__ui.act('gate-solo'); window.__ui.act('way-freestyle-5inch'); return 1;");
+    check('Freestyle opens the map picker', await until("return window.__ui.screen === 'freestyle' && Boolean(document.querySelector('.wp-hero .wp-cap'))", 30000));
+    await until("return Boolean(document.querySelector('.wp-quad'))", 10000);
+    const tiles = await ev("return [...document.querySelectorAll('.map-card')].filter((c) => c.getClientRects().length).length;");
+    check('no old world tile is drawn under it', tiles === 0, `${tiles} drawn`);
+    const was = await ev("return document.querySelector('.wp-quad-name').textContent;");
+    check('the chosen map\'s caption shows its quad, hovering', Boolean(was) && await ev("const s = document.querySelector('.wp-quad-pic svg'); return Boolean(s) && getComputedStyle(s).animationName === 'wp-hover';"), was);
+    await ev("document.querySelector('.wp-quad-change').click(); return 1;");
+    const now = await ev("return document.querySelector('.wp-quad-name').textContent;");
+    check('Change shows the other quad', now && now !== was, `${was} to ${now}`);
+    check('and the map keeps it for its Fly', await ev(`const u = window.__ui; return (u.settings.quadPicks || '').includes('${was === 'Whoop' ? '5inch' : 'whoop65'}');`), await ev('return window.__ui.settings.quadPicks;'));
+    /* Quit to title from a race is the picture pages. */
+    await ev("window.__ui.back(); return 1;");
+    await until("return window.__ui.screen === 'title'", 5000);
+    await ev("const u = window.__ui; u.act('gate-solo'); u.act('way-race-5inch'); return 1;");
+    await until("const u = window.__ui; return u.screen === 'courses' && Boolean(u.pickerLib) && u.pickerEntries().some((e) => e.item && e.item.action === 'map:custom');", 30000);
+    await ev("const u = window.__ui; u.pickerAction('fly', u.pickerEntries().find((e) => e.item && e.item.action === 'map:custom')); return 1;");
+    await until("return window.__ui.screen === 'flight' || window.__ui.screen === 'title'", 30000);
+    await sleep(1500);
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('title'); return 1;");
+    check('Quit to title from a race is the picture pages', await until("const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'cover';", 5000),
+      await ev("const u = window.__ui; return u.screen + ' gate ' + u.onGate() + ' ' + u.items().slice(0, 3).map((i) => i.label).join(',');"));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+async function sceneMenu() {
+  console.log('menu: the Mini games page');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  const ev = async (body) => {
+    const r = await page.cdp.send('Runtime.evaluate', {
+      expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
+    }, page.sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+    }
+    return r.result.value;
+  };
+  const until = async (body, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await ev(body)) {
+        return true;
+      }
+      await sleep(200);
+    }
+    return false;
+  };
+  const onPage = (card) => `const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'games' && (u.items()[u.cursor] || {}).card === '${card}';`;
+  try {
+    check('the title is up', await until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000));
+    /* Mini games is on the cover as well as under Fly solo (the owner's
+     * pick of 2026-11-11, after the front door's Fly now landed on a cover
+     * with no way to them that a pilot could see). Read where it is drawn,
+     * and Back from its page goes to the cover, on that panel. */
+    const coverCards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
+    /* The Builder joined it on 2026-12-05 ("add track/ map builder a the
+     * front page"). */
+    check('the cover is Fly solo, Multiplayer, Mini games and the Builder', coverCards === 'solo,together,games,builder', coverCards);
+    const coverDrawn = await until("const e = document.querySelector('.gate-page-cover .gate-card-games'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width >= 120 && r.height >= 120 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2;", 5000);
+    check('and the Mini games panel is drawn inside the window', coverDrawn);
+    await ev("document.querySelector('.gate-page-cover .gate-card-games').click(); return 1;");
+    check('a click on it turns to the Mini games page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
+    await ev("window.__ui.back(); return 1;");
+    check('and Back is the cover, on Mini games', await until("const u = window.__ui; return u.gatePageNow() === 'cover' && (u.items()[u.cursor] || {}).card === 'games';", 5000));
+    await ev("window.__ui.act('gate-solo'); return 1;");
+    check('Fly solo has the Mini games door', await until("return window.__ui.gatePageNow() === 'solo' && window.__ui.items().some((i) => i.card === 'games')", 5000));
+    await ev("window.__ui.act('gate-games'); return 1;");
+    check('Mini games turns to its page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
+    const cards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
+    check('with seven games and no switch', cards === 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto', cards);
+    /* The list above is the page's model, which the grid can hide a card
+     * from: Quad Ball and Ridgeline MX were in it for a day with no grid
+     * area, and sat in an implicit row nobody could see (2026-10-30). So
+     * the cards are read where they are drawn: every one has a real size
+     * and lies inside the window, at the two sizes a pilot has. */
+    const drawn = `const out = []; for (const e of document.querySelectorAll('.gate-card')) { const m = [...e.classList].map((c) => /^gate-card-(mg-[a-z]+)$/.exec(c)).find(Boolean); if (!m) continue; const r = e.getBoundingClientRect(); out.push(m[1] + ':' + (r.width >= 120 && r.height >= 30 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2 ? 'ok' : 'hidden ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join('/'))); } return out.join(' ');`;
+    const wanted = 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto'.split(',');
+    for (const [w, h] of [[1280, 720], [1024, 600]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: w, height: h, deviceScaleFactor: 1, mobile: false,
+      }, page.sessionId);
+      /* The page turn has to be over: mid turn the cards are tilted and
+       * their boxes are wider than the window. */
+      await sleep(800);
+      let got = await ev(drawn);
+      for (let t = 0; t < 16 && !wanted.every((id) => got.includes(`${id}:ok`)); t += 1) {
+        await sleep(500);
+        got = await ev(drawn);
+      }
+      check(`all seven cards are drawn inside the window at ${w}x${h}`, wanted.every((id) => got.includes(`${id}:ok`)), got);
+    }
+    await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
+    await sleep(300);
+    /* A panel asks how to play first (ui.js gameDoor, the owner,
+     * 2026-10-31): bots is its first card, Make a game its friends' card. */
+    const door = async (card) => {
+      await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+      return until("return Boolean(document.querySelector('.df-door'))", 30000);
+    };
+    const play = async (card, friends) => {
+      await door(card);
+      await sleep(500);
+      await ev(friends
+        ? "[...document.querySelectorAll('.df-door .df-chip')].find((b) => b.textContent === 'Make a game').click(); return 1;"
+        : "document.querySelector('.df-door .df-doorcard').click(); return 1;");
+    };
+    /* The door is asked over the page: nothing behind it changes, and its
+     * Back leaves the pilot where they were. */
+    check('a panel asks how to play, over the page', await door('mg-drift') && await ev("return window.__ui.screen === 'title' && window.__ui.gatePageNow() === 'games';"));
+    await sleep(500);
+    await ev("[...document.querySelectorAll('.df-page .qp-btn')].find((b) => b.textContent === 'Back').click(); return 1;");
+    check('and its Back is the page, on that panel', await until(onPage('mg-drift'), 5000));
+    for (const [card, friends, open, escs] of [
+      ['mg-dogfight', false, "Boolean(window.__ui.fightPick && window.__ui.fightPick.game === 'dogfight')", 1],
+      ['mg-ribbon', false, "Boolean(window.__ui.fightPick && window.__ui.fightPick.game === 'ribbon')", 1],
+      /* One Escape from a map game's own page: the map cards under it
+       * were never the pilot's choice, so Back is the page itself (the
+       * owner, 2026-10-30: "i'm dumped in to the maps menu, which is
+       * confusing"). It was two, through the cards. */
+      ['mg-goats', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      /* Infected is whoops only, so no quad is asked: its waiting room. */
+      ['mg-infected', false, "Boolean(document.querySelector('.if-wait'))", 1],
+      ['mg-drift', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-ball', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-moto', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-dogfight', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'dogfight')", 1],
+      ['mg-ribbon', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'ribbon')", 1],
+      /* Quad Ball with friends: the door was answered on the page, so
+       * Make a game is Set the match at once, not the door again. */
+      ['mg-ball', true, "Boolean(document.querySelector('.df-page') && !document.querySelector('.df-door'))", 1],
+      ['mg-goats', true, "Boolean(document.querySelector('.df-page') && !document.querySelector('.df-door'))", 1],
+    ]) {
+      const name = `${card.slice(3)}${friends ? ' with friends' : ''}`;
+      await play(card, friends);
+      check(`${name} opens its way in`, await until(`return ${open}`, 30000));
+      for (let i = 0; i < escs; i += 1) {
+        await sleep(500);
+        await page.tap('Escape');
+      }
+      if (!escs) {
+        await sleep(500);
+        await ev("[...document.querySelectorAll('.df-page .qp-btn')].find((b) => b.textContent === 'Back').click(); return 1;");
+      }
+      check(`and ${escs ? 'Escape' : 'its Back button'} is back on the page, on ${name}`, await until(onPage(card), 5000));
+    }
+    await play('mg-goats', false);
+    check('goat herding alone opens Set the herd', await until("return Boolean(document.querySelector('.df-page'))", 30000));
+    /* The map cards the game is flown through are not drawn behind its
+     * pages: a pilot who chose Mini games saw Freestyle maps (2026-10-31). */
+    check('with the map cards hidden behind it', await ev("const pk = document.querySelector('.screen-courses.is-gamepick .room-picker'); return Boolean(pk) && getComputedStyle(pk).visibility === 'hidden';"));
+    await sleep(450);
+    await page.tap('Enter');
+    await until("return Boolean(document.querySelector('.qp-page:not(.df-page)'))", 30000);
+    await sleep(450);
+    await page.tap('Enter');
+    check('goat herding flies from the page', await until("return window.__ui.screen === 'flight'", 150000));
+    check('as a round with bots', await until("const g = window.__dogfight(); return Boolean(g && g.herd && window.__ui.dogfight.game === 'goats');", 30000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('title'); return 1;");
+    check('and quit to title is back on the page, on goat herding', await until(onPage('mg-goats'), 5000));
+    /* The owner's own path, 2026-10-30: a mini game, quit to title, Quad
+     * Ball, and the door's Back. */
+    check('after a flight, Quad Ball opens its door', await door('mg-ball'));
+    check('with its quick match', await ev("return document.querySelectorAll('.df-door .df-doorcard').length === 3;"));
+    await sleep(500);
+    await ev("[...document.querySelectorAll('.df-page .qp-btn')].find((b) => b.textContent === 'Back').click(); return 1;");
+    check('and its Back button is back on the page, not the map cards', await until(onPage('mg-ball'), 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * A MINI GAME FROM THE MENUS, AFTER A RUN WHOSE PAUSE OPENED A PAGE. The
+ * owner, 2026-11-28: "picked mini games, play with bots and that took me
+ * back to the mini games menu". A page opened from the pause menu
+ * (Settings, Rates, Tune, Change map) marks the menus as inside a paused
+ * run, and nothing took the mark off when the run was quit. The map cards
+ * refuse another aircraft inside a paused run, so with the whoop seated a
+ * five inch game's door closed on the Mini games page with nothing said.
+ * The same mark sent Back from a room opened on a results page to a pause
+ * menu with no run under it.
+ */
+async function sceneAfterPause() {
+  console.log('afterpause: a mini game from the menus, after a run whose pause opened a page');
+  const { page, ev, until } = await flying('city');
+  const onGames = "const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'games';";
+  try {
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    await until("return window.__ui.screen === 'paused'", 5000);
+    /* The whoop, by its picture on the pause's Quad row. */
+    await ev("document.querySelector('.qp-mini-hover .qp-mini[data-craft=\"whoop65\"]').click(); return 1;");
+    check('the pause seats the whoop', await until("return window.__ui.settings.airframe === 'whoop65';", 8000), await ev('return window.__ui.settings.airframe;'));
+    await ev("window.__ui.act('pilot'); return 1;");
+    check('Settings opens from the pause', await until("return window.__ui.screen === 'pilot'", 5000));
+    await sleep(300);
+    await page.tap('Escape');
+    check('and Escape is the pause again', await until("return window.__ui.screen === 'paused'", 5000), await ev('return window.__ui.screen;'));
+    /* The run goes on and ends on a results page: a room opened from
+     * there is one Back from the results, not from a pause menu with no
+     * run under it. */
+    await ev("window.__ui.settings.freestyleScoring = 'scored'; window.__ui.writeSettings(); window.__ui.act('resume'); return 1;");
+    check('resume flies on', await until("return window.__ui.screen === 'flight'", 10000));
+    await ev('window.__scoreFinish(); return 1;');
+    check('the run ends on its results page', await until("return window.__ui.screen === 'results'", 10000));
+    await ev("const it = window.__ui.items().find((i) => i.action === 'freestyle'); window.__ui.act(it.action); return 1;");
+    check('Change map opens the map cards from it', await until("return window.__ui.screen === 'freestyle'", 8000));
+    await sleep(600);
+    await page.tap('Escape');
+    await sleep(600);
+    check('and Escape is the results page again, not a pause menu', await until("return window.__ui.screen === 'results'", 5000), await ev('return window.__ui.screen;'));
+    await ev("const it = window.__ui.items().find((i) => i.action === 'title'); window.__ui.act(it.action); return 1;");
+    check('Back to title is the cover', await until("const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'cover';", 8000));
+    await ev("window.__ui.act('gate-games'); return 1;");
+    check('Mini games turns to its page', await until(onGames, 5000));
+    /* Each game flown on a map of its own, with bots: its page comes up.
+     * On the fault the door shut and the page behind it was all there was. */
+    for (const [card, name] of [['mg-ball', 'Quad Ball'], ['mg-goats', 'goat herding'], ['mg-drift', 'Drift Matsuri']]) {
+      await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+      check(`${name} asks how to play`, await until("return Boolean(document.querySelector('.df-door'))", 30000));
+      await sleep(500);
+      await ev("document.querySelector('.df-door .df-doorcard').click(); return 1;");
+      const up = await until("return Boolean(document.querySelector('.df-page') && !document.querySelector('.df-door'))", 30000);
+      check(`and with bots opens its own page, not the Mini games page again`, up,
+        await ev("const u = window.__ui; return JSON.stringify({ screen: u.screen, page: u.onGate() ? u.gatePageNow() : '', air: u.settings.airframe });"));
+      await sleep(500);
+      await page.tap('Escape');
+      check(`Escape from it is the Mini games page`, await until(onGames, 8000));
+    }
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * The yard track's HUD (src/ui/yardhud.js), on the maps that have one, up
+ * by the spawn once the quad is in the air: "Whoop only: land in the white
+ * box" sat over a ribbon round's results on Bardwell's house in the room
+ * check's pictures of 2026-10-29, the way the goat and film HUDs did
+ * before the bug hunt put them aside. A fight is the game being played.
+ */
+async function sceneYard() {
+  console.log('yard: the yard track\'s HUD steps aside for a fight');
+  const { page, ev, until } = await flying('bardwell');
+  try {
+    await ev('window.__stick(0, 0, 0, 0.62); return 1;');
+    check('the yard HUD is up once the quad is in the air', await until("return !document.querySelector('.yard-hud').classList.contains('is-off')", 15000));
+    await ev("window.__ui.dogfight = { game: 'ribbon', bots: 1, skill: 'rookie', length: 'normal', round: '2m' }; return 1;");
+    await until('return Boolean(window.__dogfight())', 20000);
+    check('and steps aside while the fight is on', await until("return document.querySelector('.yard-hud').classList.contains('is-off')", 5000));
+    await ev("window.__ui.act('pause'); window.__ui.act('fight-leave'); return 1;");
+    await until('return window.__dogfight() === null', 5000);
+    await ev("window.__ui.act('resume'); window.__stick(0, 0, 0, 0.62); return 1;");
+    check('and comes back when the fight ends', await until("return !document.querySelector('.yard-hud').classList.contains('is-off')", 15000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * On the glass, in a dogfight: the GUN and MISSILE buttons sit beside the
+ * right thumb plate, as the mockup drew them (/mnt/project-files/dogfight/
+ * shots/phone.png), not on it. They were placed in fixed pixels and sat on
+ * the plate, so a thumb landing on its left half fired instead of steering
+ * (2026-10-29). The health panel draws over the left plate's corner and
+ * takes no touches (pointer-events none), so only the buttons are held to
+ * this.
+ */
+/*
+ * At Normal and at Large Thumb stick size (2026-11-01): the setting grew the
+ * plate and the buttons were still placed off the Normal plate's width, so
+ * a Large plate ran under GUN and MISSILE. Small only shrinks the plate, so
+ * it cannot cross anything Normal clears.
+ */
+async function sceneTouch() {
+  for (const [w, h, size] of [[844, 390, 'normal'], [390, 844, 'normal'], [1024, 768, 'normal'], [844, 390, 'large'], [390, 844, 'large'], [1024, 768, 'large']]) {
+    console.log(`touch: a dogfight on the glass at ${w} by ${h}, ${size} thumb sticks`);
+    const seed = [`try { const k = ${JSON.stringify(SETTINGS_KEY)}; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.touchSize = ${JSON.stringify(size)}; localStorage.setItem(k, JSON.stringify(s)); } catch (e) { /* refused */ }`];
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=city&fly=1', seed });
+    const ev = async (body) => {
+      const r = await page.cdp.send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true }, page.sessionId);
+      if (r.exceptionDetails) {
+        throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+      }
+      return r.result.value;
+    };
+    const until = async (body, ms = 20000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (await ev(body)) {
+          return true;
+        }
+        await sleep(200);
+      }
+      return false;
+    };
+    try {
+      if (!(await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'city');", 150000))) {
+        throw new Error('the town never became ready');
+      }
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.dogfight = { bots: 1, skill: 'rookie', round: '3m', hits: 'arcade' }; return 1;");
+      await until('return Boolean(window.__dogfight())', 20000);
+      await until("const g = document.querySelector('.df-fire.is-gun'); return Boolean(g && g.getBoundingClientRect().width > 0);", 5000);
+      const crossing = await ev(`const R = (e) => e.getBoundingClientRect();
+        const plates = [...document.querySelectorAll('.touch-plate')].filter((e) => R(e).width > 0).map(R);
+        const mine = ['.df-fire.is-gun', '.df-fire.is-missile'].map((q) => [q, document.querySelector(q)]).filter(([, e]) => e && R(e).width > 0);
+        const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const off = mine.filter(([, e]) => R(e).left < 0 || R(e).right > innerWidth || R(e).top < 0 || R(e).bottom > innerHeight).map(([q]) => q);
+        return JSON.stringify({ plates: plates.length, mine: mine.length, over: mine.filter(([, e]) => plates.some((p) => hit(R(e), p))).map(([q]) => q), off });`);
+      const cr = JSON.parse(crossing);
+      check(`the fire buttons are clear of both thumb plates, and on the glass`, cr.plates === 2 && cr.mine === 2 && cr.over.length === 0 && cr.off.length === 0, crossing);
+      /* On the stand they fire nothing, and they covered the take off words
+       * and the Weight slider, so there they are faded and take no thumb. */
+      const ground = await ev(`const s = window.__craftState(); const g = document.querySelector('.df-fire.is-gun');
+        return JSON.stringify({ landed: Boolean(s.landed), vis: getComputedStyle(g).visibility });`);
+      const gr = JSON.parse(ground);
+      check('on the ground the fire buttons are put away', !gr.landed || gr.vis === 'hidden', ground);
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
+ * A key pressed while the world is building. The quad picker's Fly starts
+ * the map's load, and the loading screen covers the title, but the title
+ * was still taking keys behind it: a second Enter (a pad's A pressed twice,
+ * a key held) chose whatever row the hidden menu had under its cursor, and
+ * on a phone sized window that row is Fly together, so a solo ribbon round
+ * opened under "This is you" and the room's pages. Found 2026-10-29 walking
+ * the Mini games page; the fix is in main.js, input.onKey and the pad poll.
+ */
+async function sceneLoadKeys() {
+  console.log('load: keys while the world builds act on nothing');
+  const page = await openPage({ root: ROOT, width: 844, height: 390, touch: true, url: '/index.html' });
+  const ev = async (body) => {
+    const r = await page.cdp.send('Runtime.evaluate', { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true }, page.sessionId);
+    if (r.exceptionDetails) {
+      throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 900));
+    }
+    return r.result.value;
+  };
+  const until = async (body, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await ev(body)) {
+        return true;
+      }
+      await sleep(100);
+    }
+    return false;
+  };
+  try {
+    if (!(await until('return !!window.__shellReady', 120000)) || !(await until("return window.__ui.screen === 'title'", 60000))) {
+      throw new Error('the shell never came up');
+    }
+    await sleep(1000);
+    await ev("window.__ui.act('gate-games'); window.__ui.act('gate-ribbon'); return 1;");
+    await until("return window.__ui.screen === 'freestyle'", 10000);
+    await sleep(800);
+    /* A phone has no double click, so the band over the picker says tap. */
+    const band = await ev("const b = document.querySelector('.host-band-line'); return b ? b.textContent : '';");
+    check('on a phone the picker\'s band says tap, not double click', band.includes('Tap a map') && !/double click/i.test(band), band);
+    let loading = false;
+    for (let i = 0; i < 8 && !loading; i += 1) {
+      await page.tap('Enter');
+      loading = await until('return Boolean(window.__loading && window.__loading.visible)', 1200);
+    }
+    check('Enter through the arena, Set the ribbons and the quad picker builds the town', loading);
+    await page.tap('Enter');
+    await sleep(300);
+    await page.tap('Enter');
+    /* And once the town is built but the screen is still up for its first
+     * frame, which is shader compiles: seconds here, and the swap is over
+     * by then, so a guard on the swap alone let this one through. */
+    const lateWindow = await until("const m = window.__map(); return Boolean(m && m.ready && m.id === 'city' && window.__loading.visible);", 150000);
+    if (lateWindow) {
+      await page.tap('Enter');
+    }
+    check('the round starts once the town is built', await until("return window.__ui.screen === 'flight' && Boolean(window.__dogfight())", 150000),
+      await ev('return window.__ui.screen'));
+    await sleep(1500);
+    const sheet = await ev("return [...document.querySelectorAll('#tg .sheet')].filter((e) => e.getBoundingClientRect().width > 0).length");
+    check('and the keys pressed while it built opened nothing', sheet === 0 && await ev("return window.__ui.screen === 'flight'"),
+      `${sheet} sheets, screen ${await ev('return window.__ui.screen')}`);
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/*
+ * Drift Matsuri with bots (src/game/driftround.js): the owner's ask of
+ * 2026-10-29, bots in every mini game, and best reel wins. The round is
+ * built on the map's judge, the viewfinder stays up under the round's
+ * HUD, the bots go to the cars and score their own takes on the map's
+ * judge, and the end of the take ends the round with a table.
+ */
+async function sceneDriftBots() {
+  console.log('driftbots: Drift Matsuri with bots');
+  const { page, ev, until } = await flying('drift');
+  try {
+    await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
+    check('the round is built on the map\'s judge', await until(`${G} return Boolean(g && g.film && g.driftRules && g.driftRules.bots === 3);`, 30000));
+    check('nothing is fired in Drift Matsuri', await ev('return window.__input.weaponsLive === false'));
+    await ev('window.__stick(0, 0, 0, 0.62); return 1;');
+    check('taking off starts the round', await until(`${G} return g.startedMs >= 0;`, 20000));
+    check('the viewfinder stays up under the round\'s HUD', await until("return !document.querySelector('.df-hud').classList.contains('is-off') && !document.querySelector('.film-hud').classList.contains('is-off')", 5000));
+    /* Twenty seconds of the round's own clock: the bots on their cars. */
+    await until(`${G} return g.clockMs - g.startedMs > 20000;`, 400000);
+    const near = await ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
+    check('every bot is on a car', near.every((d) => d >= 0 && d < 20), near.map((d) => d.toFixed(1)).join(' '));
+    const scores = await ev(`${G} return [1, 2, 3].map((i) => g.pops[i]);`);
+    check('and films it: each bot\'s take scores on the map\'s judge', scores.every((x) => x > 0), scores.join(' '));
+    const finite = await ev(`${G} for (let i = 0; i < g.cap; i += 1) { if (!Number.isFinite(g.x[i] + g.y[i] + g.z[i])) return false; } return true;`);
+    check('every slot is somewhere real', finite);
+    /* The end of the take, without waiting the rest of the minute. */
+    await ev(`${G} g.takeFrom -= 61000; window.__filmCut(); return 1;`);
+    const ended = await until(`${G} return g.over;`, 10000);
+    check('the end of every take ends the round', ended, ended ? '' : JSON.stringify(await ev(`${G} return { screen: window.__ui.screen, mode: window.__mode, now: g.clockMs, over: g.over, started: g.startedMs, from: g.takeFrom, clock: g.clockMs, film: g.film.done, films: g.films.map((f) => (f ? f.done : null)), fight: [...g.inFight], bots: [...g.isBot] };`)));
+    check('and the table is up', await until("return !document.querySelector('.df-result').classList.contains('is-off')", 3000));
+    const table = await ev("return document.querySelector('.df-result').textContent");
+    check('with every take\'s reel and grade', /REEL/.test(table) && /GRADE/.test(table), table.slice(0, 160));
+    const top = await ev(`${G} const r = g.standings(); return r.length === 4 && r[0].reel >= r[1].reel && (g.winner < 0 || g.winner === r[0].slot);`);
+    check('the best reel is first, and the winner', top);
+    await ev("[...document.querySelectorAll('.df-result .df-btn')].find((b) => b.textContent === 'Again').click(); return 1;");
+    check('Again starts a fresh take', await until(`${G} return !g.over && g.pops[1] === 0 && !g.film.done;`, 5000));
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    const rows = await ev("return window.__ui.items().map((i) => i.label).join(',')");
+    check('the pause has the round\'s rows', rows.includes('Change the round') && rows.includes('Leave the round'), rows);
+    await ev("window.__ui.act('fight-leave'); return 1;");
+    check('leaving ends the round', await until('return window.__dogfight() === null', 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  if (wanted('menu')) await sceneMenu();
+  if (wanted('afterpause')) await sceneAfterPause();
+  if (wanted('quadswap')) await sceneQuadSwap();
+  if (wanted('frontdoor')) await sceneFrontDoor();
+  if (wanted('load')) await sceneLoadKeys();
+  if (wanted('yard')) await sceneYard();
+  if (wanted('touch')) await sceneTouch();
+  if (wanted('herd')) await sceneHerd();
+  if (wanted('driftbots')) await sceneDriftBots();
+  /* The goat map's score box: its arrow at the garage is up in a fight
+   * too, by the owner's word of 2026-11-11 (sceneHerd). */
+  if (wanted('goats')) await sceneMapGame('goats', 'goat-box');
+  if (wanted('drift')) await sceneMapGame('drift', 'film-hud', false);
+  if (wanted('dogfight')) await sceneDogfight();
+  if (wanted('ribbon')) await sceneRibbon();
+  if (wanted('scale')) await sceneScale();
+} catch (e) {
+  failures += 1;
+  console.log(`  FAIL  ${e.message}`);
+}
+console.log(failures ? `\n${failures} failed` : '\nall passed');
+process.exit(failures ? 1 : 0);

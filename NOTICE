@@ -93,6 +93,19 @@ font file is copied into this repository: the generator uses the pack's own
 font block to lay the art out and keeps only the rendered pixels, and the OFL
 governs the font software, not images made with it.
 
+## The yard track's floor marks
+
+    Files       assets/yardtrack/webleedfpv.webp, assets/yardtrack/ayekay.webp,
+                assets/yardtrack/racegow6.webp
+    Licence     NOT GPLv3. weBLEEDfpv's logo, the AyyyKayyy mark and the RaceGOW6 logo are their
+                owners' marks.
+
+The pictures painted on the floor of RaceGOW6 Track 7 where it stands in
+the house maps' yards (src/maps/yardtrack/). They are the ground logos the
+track's author published with it on the board (trk-6f6fbfdb), decoded from
+that document and saved as WebP, unchanged but for the format, and are here to
+paint that track as published and for nothing else.
+
 ## The partners' marks
 
     Files       assets/partners/, two per partner, named in
@@ -100,8 +113,9 @@ governs the font software, not images made with it.
     Licence     NOT GPLv3. Each mark is its owner's trade mark, used with
                 their permission to show them as a WebFPV partner.
 
-Three partners back WebFPV, agreed with the owner in September 2026: Global
-Drone Solutions, Mantis FPV and the West Coast Multirotor Club. Their marks
+Four partners back WebFPV: Global Drone Solutions, Mantis FPV and the West
+Coast Multirotor Club, agreed with the owner in September 2026, and
+weBLEEDfpv, the USA micro drone partner, added on 2026-10-20. Their marks
 are in the repository so that the simulator can paint them into its maps and
 the front door and the board can show them, and for nothing else. The
 project's GPLv3 grant does not extend to them: nobody may take a partner's
@@ -117,6 +131,16 @@ partnership to show.
   * `wcmrc/colour.png` is the club's logo as supplied, a 708 by 252 PNG.
     `wcmrc/mono.png` is made from it by scripts/partners.js, every pixel
     cream and its transparency kept.
+  * `webleedfpv/colour.png` is the weBLEEDfpv sticker logo (the name over a
+    drone, with "United we Fly, Together"), supplied by the owner on
+    2026-10-20 as an 8000 by 3373 PNG with transparency and scaled to 1200
+    by 506. `webleedfpv/mono.png` is their other mark, the plain black
+    "weBLEEDfpv" wordmark with the drop and ".com", also supplied by the
+    owner, scaled to 1200 wide and turned into cream by its darkness (black
+    is solid, white is clear) once, with a script written for the purpose,
+    not by scripts/partners.js. It is a different shape from the colour mark
+    (roster `monoAspect`) because a row of marks at one height needs the
+    long one.
   * `mattsflooring/colour.png` is the Matt's Flooring logo as supplied, a
     499 by 111 PNG. `mattsflooring/mono.png` is made from it by
     scripts/partners.js, every pixel cream and its transparency kept.
@@ -125,12 +149,170 @@ partnership to show.
     April 2027) shown on freestyle maps and the landing page, but not
     counted in the partners list. `yourfpv/mono.png` is made from it by
     scripts/partners.js, every pixel cream and its transparency kept.
+  * `369drone/colour.png` is the stacked 369DRONE logo, supplied by 369DRONE
+    (369DRONE Inc., Japan) by email on 2026-11-05 for use in WebFPV, cropped
+    from a 2133 by 2133 sheet to the artwork (428 by 242 with its padding),
+    black ink on transparency, so it sits on the cream field. 369DRONE is a
+    paid one-off supporter shown on freestyle maps and the landing page, not
+    counted in the partners list. `369drone/mono.png` is made from it by
+    scripts/partners.js, every pixel cream and its transparency kept.
+  * `konexdrone/colour.png` is the Konex Drone logo as supplied by the
+    owner on 2026-10-12, a 788 by 316 PNG with transparency, cropped to the
+    artwork and scaled to 640 by 226 with its colours reduced to 32, to keep
+    the load small. Konex Drone is shown on freestyle maps as a sign, not
+    counted in the partners list. `konexdrone/mono.png` is made from it by
+    scripts/partners.js, every pixel cream and its transparency kept.
+  * `dronefactory/colour.png` is the Drone Factory logo as supplied by the
+    owner on 2026-10-26, a 484 by 211 image on white, cropped to the
+    artwork (456 by 175) and turned into black ink on transparency, so it
+    sits on the cream field. Drone Factory is shown on three freestyle
+    maps as a sign, not counted in the partners list.
+    `dronefactory/mono.png` is made from it by scripts/partners.js, every
+    pixel cream and its transparency kept.
   * `quadconfig/colour.png` is the Quad Configurator logo as supplied by
     patron Magnus Arge, a 1882 by 400 PNG. `quadconfig/mono.png` is made
     from it by scripts/partners.js.
 
 The copies in the front door's and the board's repositories are these files,
 copied byte for byte, and this entry covers them there too.
+
+## The 90%er sticker sheets
+
+    Files       assets/stickers/infinityloops/sheet-1.webp and sheet-2.webp
+    Licence     NOT GPLv3. Each sticker is its maker's mark, shown as a
+                tribute on two maps at the owner's request.
+
+The owner's own 90%ers sticker bomb sheet, photographed and given on
+2026-10-15 for a tribute map to the 90%ers on the board's Infinity Loops map
+(trk-e6d139f6), with the 90% patch and the Infinity Loops logos. The stickers
+were cut out of the photograph and packed onto these two sheets, 2048 px
+wide, as webp. They are the two sticker logos the board's copy of that map
+carries, byte for byte, and are in this repository only so that
+src/maps/specials.js can paint them on that map whatever copy of it is flown,
+and so that src/maps/heads/ can paint them on Heads' house, the second map,
+at the owner's ask of 2026-10-20: "make it an official map, ensure the
+sponsors logos are all over it, and also infinity loops and 90%er logos".
+There the Infinity Loops logos and the 90% patch are painted round the house
+and the street, and the 90%ers' own stickers cover the sticker wall in the
+garage. The project's GPLv3 grant does not extend to them.
+
+## Nick Burns' house: his manga render, his logo and the hall's picture
+
+    Files       assets/house/nick-manga.webp and assets/house/nb-sheet.webp
+    Licence     NOT GPLv3. Nick Burns' likeness and his mark, shown on his
+                house's map with his permission, as the owner states it,
+                and a picture the owner supplied for that map.
+
+`nick-manga.webp` is cut from a manga render of Nick Burns that the owner
+made with Grok and gave on 2026-10-19, the second of two (the first, given
+on 2026-10-18, was used until then): seven side views of him walking and
+six of his face, which came cut from the grey they were drawn on. One side
+view is cut at the hips, knees and ankles into a body and the pieces of two
+legs (the far leg's shaded darker), and packed with the six faces into one
+2048 by 1024 atlas, the generator's mark left off. Since the owner asked
+for him in 3D on 2026-10-19, the map builds his model from its own
+geometry and paints the model's texture from this sheet when the map is
+built: the six faces on the front of his head and a face in his speech
+balloon. The leg pieces are no longer drawn. Since the owner asked on
+2026-10-19 for a better likeness, the faces' hair is recoloured toward his
+own salt and pepper, silver at the temples, and their brows lightened; and
+three more pictures are painted onto the sheet beside them, the side, the
+back and the top of his head, shaded from the faces' own colours, with the
+ear of that side view, so the model wears them where it wore that side
+view's head. The top 512 px of `nb-sheet.webp` is Nick Burns' NB logo as
+the owner supplied it on 2026-10-18, a 2048 px JPEG on white, cut from the
+white and set on a die cut white border, 512 px (it was `nb-sticker.webp`
+until 2026-10-23). Under it is the picture the owner gave on 2026-10-23 to
+hang framed in the house's upstairs hall, "put a picture frame on this and
+hang it in the upstairs hall way": a strip of seven copies of one
+photograph of a face, 447 by 65 px, as given, its edge pixels carried out
+round it. Both files are in this repository only so that src/maps/house/
+can draw them on that one map. The project's GPLv3 grant does not extend
+to them.
+
+## Voice clips: Joshua Bardwell and Nick Burns
+
+    Files       assets/voices/jb/*.mp3 and assets/voices/nb/*.mp3
+    Licence     NOT GPLv3. Recordings of Joshua Bardwell and of Nick Burns,
+                supplied by the owner on 2026-10-22, who states that both
+                are happy for them to be used here (2026-10-22).
+
+Eleven short clips of Joshua Bardwell and nine of Nick Burns, given by the
+owner as WAV files and re-encoded here as mono mp3 (the silence trimmed from
+each end, the level evened out). They play on a sticker found on Bardwell's house
+and on Nick Burns' house, and, on Nick's, on a crash, a hit on him, a landing on his table and his own
+lines (src/render/clips.js). The project's GPLv3 grant does not extend to
+them.
+
+## Heads' house: his manga sheet
+
+    File        assets/heads/heads-manga.webp
+    Licence     NOT GPLv3. Heads' likeness, shown on his house's map with
+                his permission, as the owner states it (2026-10-20).
+
+`heads-manga.webp` is packed from a manga sheet of Heads (Infinity Loops)
+that the owner made with Grok and gave on 2026-10-21, cut into pieces: six
+of his faces, his left side, the back of his head, him standing in the
+Infinity Loops tee and one of his tattooed arms, with a white block, in one
+2048 by 768 atlas, each piece's background filled from its edge. The
+packing script is the thread's, not this repository's. It is in this
+repository only so that src/maps/heads/ can draw him on that one map. The
+project's GPLv3 grant does not extend to it.
+
+## Dan: his manga sheet
+
+    File        assets/dan/dan-manga.webp
+    Licence     NOT GPLv3. Dan's likeness, shown in the RaceGOW rooms at the
+                owner's ask (2026-10-21).
+
+`dan-manga.webp` is packed from a manga sheet of Dan that the owner made with
+Grok and gave on 2026-10-21, cut into pieces: six of his faces, his left side,
+the back of his head, and his grey tee and shorts from the front, in one 1536
+by 512 atlas, each piece's background filled from its edge, and a seventh
+face, his stare, painted over a copy of the frown (2026-10-21). The packing script
+is the thread's, not this repository's. It is in this repository only so that
+src/maps/dan/ can draw him in a RaceGOW room. The project's GPLv3 grant does
+not extend to it.
+
+## Thomas More's Shop: his manga sheet
+
+    File        assets/warehouse/thomas-manga.webp
+    Licence     NOT GPLv3. Thomas More's likeness, shown in his shop's map
+                at the owner's ask relaying Thomas's own (2026-11-16).
+
+`thomas-manga.webp` is packed from a manga sheet of Thomas More that the
+owner made with Grok and gave on 2026-11-17, one picture on a grey ground,
+cut into pieces by colour: six of his faces, his left side, the back of his
+head, in one 1536 by 768 atlas, each piece's background filled from its
+edge, the hair and beard turned toward the ginger of his photo. Since
+2026-11-17 ("Let's dress Thomas in a red flanno") the atlas also holds a
+red and black check the packing script paints for his flannel shirt, and
+no longer holds the sheet's picture of him standing in a black hoodie. The packing script is the thread's, not this
+repository's. It is in this repository only so that src/maps/warehouse/ can
+draw him in his shop. The project's GPLv3 grant does not extend to it.
+
+## Pilot avatars
+
+    File        assets/avatar/parts.png
+    Placed by   src/net/avatarparts.js (generated with the atlas)
+    Licence     the owner's own supply, like the owner's other Grok art: to
+                be confirmed by the owner before it is treated as GPLv3
+                grant material.
+
+`parts.png` is packed from six part sheets the owner made with Grok and gave on
+2026-10-25 for flying together: heads, hair, eyes, two of mouths, and clothes
+and extras, drawn as made up people and no real person's likeness. Each part
+was cut from its sheet, scaled to one head width of 300 pixels, its flat fills
+snapped to one colour each so a recoloured part has no grain, and packed into a
+single 2048 by 3913 palette image. The cutting and packing scripts (pack.py,
+and pack2x.py for this scale) are the thread's, kept with the sheets in the
+project's files (multiplayer/avatar-sheets/tools), not in this repository.
+src/net/avatar.js builds a pilot's portrait from these parts and the numbers a
+pilot picks, which are all the board ever stores of it. The shading over them
+(the hair's shine, the fringe's shadow, the flush, the face marks) and the
+wear after the scarf (cat ears, bow, sakura, star clips, the prop beanie's
+propeller, shades and halo) are drawn in code in src/net/avatar.js, and are
+this repository's own, under its licence.
 
 ## three.js
 
@@ -193,3 +375,15 @@ from. Whichever it is, the answer belongs here:
 
 Recorded rather than quietly left, because a silent gap in a licence file is
 the kind of thing that is discovered by somebody else.
+
+## Fractal65 whoop model
+
+    File        assets/whoop/fractal65.bin
+    Source      Fractal65.glb, a 3D model of a 65 mm whoop supplied by the project owner
+    Made by     scripts/bake-fractal65.py (the source file is not in this repository)
+    Licence     the model's author and licence are not recorded yet: to be confirmed by the owner
+
+`fractal65.bin` is a reduction of that model to about 3,000 flat coloured
+triangles, 15 kB. Its shapes follow the source's measurements and nothing of
+its textures is kept. Until the source's licence is known it should be treated
+as the owner's own supply and not as GPLv3 grant material.

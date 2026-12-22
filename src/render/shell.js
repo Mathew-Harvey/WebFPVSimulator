@@ -39,6 +39,7 @@
 import * as THREE from 'three';
 import { buildCraft } from './craft.js';
 import { CAMERA_FOV_DEFAULT } from './lens.js';
+import { savedLivery } from './livery.js';
 
 /*
  * Free every GPU resource a map's scene graph owns.
@@ -272,6 +273,14 @@ export function buildShell(canvas, opts) {
   camera.layers.enable(2);
 
   let craft = buildCraft(opts.airframe);
+  /* The pilot's livery (src/render/livery.js), painted on every craft this
+   * shell builds, the first and every swap. */
+  let craftLivery = savedLivery();
+  craft.paint(craftLivery);
+  /* The airframe the craft flies and, when a map draws another over it,
+   * the model it is drawn as (setCraftModel below). */
+  let craftAirframe = opts.airframe;
+  let craftModel = null;
 
   /*
    * THE CANVAS'S CSS SIZE, AS OF THE LAST RESIZE, so nothing in a frame has
@@ -415,6 +424,15 @@ export function buildShell(canvas, opts) {
     propSpin: craft.propSpin,
     resize,
     swapCraft,
+    setCraftModel,
+    /* Resolves once the aircraft on screen has its model in: the whoop's is
+     * a file fetched on demand (src/render/whoopcraft.js). */
+    craftReady: () => craft.ready || null,
+    /* Paint the quad in a livery, now and on every craft built after. */
+    setLivery(livery) {
+      craftLivery = livery;
+      craft.paint(livery);
+    },
     keepAcrossMaps,
     evictSessionRoots,
   };
@@ -434,10 +452,13 @@ export function buildShell(canvas, opts) {
    * rule it applies pack charge and flight style: mid lap it would be
    * changing the aircraft under the pilot.
    */
-  function swapCraft(airframeId) {
+  function swapCraft(airframeId, modelId = craftModel) {
     const old = craft;
     const parent = old.group.parent;
-    const next = buildCraft(airframeId);
+    craftAirframe = airframeId;
+    craftModel = modelId || null;
+    const next = buildCraft(airframeId, craftModel);
+    next.paint(craftLivery);
     next.group.position.copy(old.group.position);
     next.group.quaternion.copy(old.group.quaternion);
     next.group.visible = old.group.visible;
@@ -453,6 +474,20 @@ export function buildShell(canvas, opts) {
     api.cameraMount = next.cameraMount;
     api.propSpin = next.propSpin;
     return next;
+  }
+
+  /*
+   * Draw the craft as `modelId` over the same airframe, or as the airframe
+   * itself for null: a map's `craftModel` (src/maps/registry.js), set by
+   * loadMap in src/main.js before the map is built, so the map's own
+   * warmPrograms links the model it will draw. Nothing when it is already
+   * drawn that way, which is every map change but onto or off the house.
+   */
+  function setCraftModel(modelId) {
+    if ((modelId || null) === craftModel) {
+      return null;
+    }
+    return swapCraft(craftAirframe, modelId || null);
   }
 
   return api;
@@ -477,6 +512,8 @@ function recompileTree(root) {
  * build. A boot that never swaps aircraft never calls this.
  */
 function disposeTree(root) {
+  /* Read by a whoop's model fill that lands after this (whoopcraft.js). */
+  root.userData.disposed = true;
   root.traverse((o) => {
     if (o.geometry) {
       o.geometry.dispose();

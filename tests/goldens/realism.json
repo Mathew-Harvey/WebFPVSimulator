@@ -1,0 +1,8 @@
+{
+ "note": "Written by scripts/realism-check.js --write. The Realistic physics switch's own traces. Rewrite when a realism constant is retuned on the owner's word, and say which in PROGRESS.md.",
+ "scenarios": {
+  "all on, acro freestyle at one g": "1f8938f5d687eba8af32fd95df6515e836197ca4fca820254a5f327c85f47c68",
+  "race mask, acro freestyle at one g": "205dc6db66f6ee422b171d941e05b8c36a74d758f057c2781cb0097a2266a7d6",
+  "all on, grass, hover low and fly off": "bbf30eb5993b03fd48e58dabb66b68005167bcdac08b5363c0b3e130b530428d"
+ }
+}

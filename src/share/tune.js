@@ -27,10 +27,10 @@
  * is written out in full in the board's README, under Tunes.
  *
  * THE STOCK RULE, which is the whole safety of this feature. Tuning off is
- * stock, whatever the stored sliders say (effectiveTune), and a slider at 100
- * is exactly the double the module already holds, so a pilot who never turns
- * the mode on, or turns it on and touches nothing, flies the quad that
- * shipped, bit for bit.
+ * the aircraft's default, whatever the stored sliders say (effectiveTune),
+ * so a pilot who never turns the mode on, or turns it on and touches
+ * nothing, flies the quad that ships. Since 2026-10-21 that default is not
+ * 100 on every slider: it is what pilots sent (TUNE_DEFAULTS below).
  *
  * This file is part of WebFPVSimulator.
  *
@@ -55,9 +55,11 @@ import { fullStickDeg, normaliseRates, ratesSummary } from '../../configs/rates.
  * the board holds the same four numbers for each (the Tunes section of its
  * src/validate.js). Widen one here and it widens there first.
  *
- * Air grip is 50 to 150 because sim_set_air accepts 0.5 to 2.0 and refuses
- * anything outside it, and a symmetric band round 100 is the one a pilot
- * reads without a manual. Motor power is 80 to 120 because the winding scale
+ * Air grip is 50 to 175. sim_set_air accepts 0.5 to 2.0 and refuses
+ * anything outside it. It was a symmetric 50 to 150 until 2026-10-22, when
+ * the owner asked for "more grippyness ... at the far end": 8 of the 37 five
+ * inch pilots who sent a better tune had it pinned at 150 (see TUNE_DEFAULTS
+ * below), so the top end moved out by 25, still inside the module's 2.0. Motor power is 80 to 120 because the winding scale
  * is a power law: at 120 the motors make 44 percent more power from the same
  * pack, which is already a different quad, and the module refuses anything
  * outside 0.8 to 1.2 (sim_set_motor_kv).
@@ -69,9 +71,9 @@ import { fullStickDeg, normaliseRates, ratesSummary } from '../../configs/rates.
  * level speed. Hover does not move at all, which is why the slider is safe to
  * leave on a pilot's memorised throttle.
  *
- *                        50       100      150
- *   five inch carry      54.8 m   26.9 m   18.0 m   (20 m/s to 10 m/s)
- *   five inch flat out   221      152      113 km/h
+ *                        50       100      150      175
+ *   five inch carry      54.8 m   26.9 m   18.0 m   15.5 m   (20 m/s to 10 m/s)
+ *   five inch flat out   221      152      113      99 km/h
  *   whoop carry          18.8 m   9.4 m    6.4 m    (12 m/s to 6 m/s)
  *   whoop flat out       115      81       61 km/h
  *
@@ -81,7 +83,7 @@ import { fullStickDeg, normaliseRates, ratesSummary } from '../../configs/rates.
  * vertically, and the vertical axis is gravity's, not the air's.
  */
 export const AIR_GRIP_MIN = 50;
-export const AIR_GRIP_MAX = 150;
+export const AIR_GRIP_MAX = 175;
 export const AIR_GRIP_STEP = 5;
 export const AIR_GRIP_STOCK = 100;
 export const MOTOR_KV_MIN = 80;
@@ -136,28 +138,85 @@ export function kvScaleFor(pct) {
 }
 
 /*
- * What the module is flown at, from the stored settings. Tuning off is stock
- * whatever is stored, so a pilot's tune is kept for the next time they turn
- * the mode on and never flies by accident.
+ * THE DEFAULTS, PER AIRCRAFT, FROM WHAT PILOTS SENT. The owner, 2026-10-21:
+ * "review all the tunes and adjust the preset in game to the average or
+ * better tune for each type of quad feel ... make the default match what
+ * people are saying". Read off every tune ticket on the board that morning,
+ * one ticket per pilot, the longest flown of the ones they called better
+ * than stock. PROGRESS.md has the tables; the short of it:
+ *
+ *   five inch, 37 pilots   Air grip: 25 went up, 8 stayed, 4 went down.
+ *                          Median 105, mean 114, so 110. Motor power and
+ *                          Weight split evenly round 100 and stay.
+ *   whoop, 11 pilots       Motor power: 7 went down, 3 stayed, 1 went up,
+ *                          median 85, mean 92, so 90, and the whoop's feel
+ *                          reports agree (twitchy and "throttle is touchy"
+ *                          lead them). Air grip and Weight split and stay.
+ *
+ * These are slider values, on the same scale as the sliders and the tickets,
+ * so 100 still means the module's own 1.0 and every ticket ever sent reads
+ * the same way. What moved is which value a pilot flies when they have not
+ * chosen one: tuning off flies these, the sliders start on them, the stock
+ * notch and the Tuned tag are measured from them, and the "better than
+ * stock?" question compares against them. An aircraft not listed, or no
+ * aircraft at all, gets 100 and 100.
+ */
+export const TUNE_DEFAULTS = Object.freeze({
+  '5inch': Object.freeze({ airGrip: 110, motorKv: 100 }),
+  /* The five inch's since 2026-10-23, because the whoop flies the five
+   * inch's plant again (simId in configs/airframes.js) and the houses it is
+   * now matched to were flown on these. The 11 pilot reading above was of
+   * the whoop's own 1S plant and does not carry over. */
+  whoop65: Object.freeze({ airGrip: 110, motorKv: 100 }),
+});
+
+const NEUTRAL = Object.freeze({ airGrip: AIR_GRIP_STOCK, motorKv: MOTOR_KV_STOCK });
+
+export function tuneDefaultsFor(airframe) {
+  return Object.hasOwn(TUNE_DEFAULTS, airframe) ? TUNE_DEFAULTS[airframe] : NEUTRAL;
+}
+
+/*
+ * The defaults before 2026-10-21, which every profile held: 100 and 100 on
+ * both aircraft. A profile still on them exactly never chose them, so it
+ * moves once to the new defaults (src/ui/ui.js, stockTune), the way the
+ * rates moved in SUPERSEDED_RATES. A pilot who sets 100 back keeps it.
+ */
+export const SUPERSEDED_TUNE = Object.freeze({ GENERATION: 1, airGrip: 100, motorKv: 100 });
+
+/*
+ * The whoop's defaults from 2026-10-21 to 2026-10-23, the 1S plant's. A whoop
+ * profile still on them exactly moves once to the whoop's new defaults, the
+ * five inch's, the same way as above.
+ */
+export const SUPERSEDED_WHOOP_TUNE = Object.freeze({ GENERATION: 2, airGrip: 100, motorKv: 90 });
+
+/*
+ * What the module is flown at, from the stored settings. Tuning off is the
+ * aircraft's default whatever is stored, so a pilot's tune is kept for the
+ * next time they turn the mode on and never flies by accident.
  */
 export function effectiveTune(s) {
   const on = Boolean(s && s.feelTuning);
+  const d = tuneDefaultsFor(s && s.airframe);
   return {
-    airGrip: on ? clampAirGrip(s.airGrip) : AIR_GRIP_STOCK,
-    motorKv: on ? clampMotorKv(s.motorKv) : MOTOR_KV_STOCK,
+    airGrip: on ? clampAirGrip(s.airGrip) : d.airGrip,
+    motorKv: on ? clampMotorKv(s.motorKv) : d.motorKv,
   };
 }
 
-/* The two new sliders are off 100: the flight stays off the public board
- * (Weight keeps the rule it has always had, a lap goes up with its weight
- * beside the name). */
-export function offBoardTune(airGrip, motorKv) {
-  return airGrip !== AIR_GRIP_STOCK || motorKv !== MOTOR_KV_STOCK;
+/* The two new sliders are off the aircraft's default: the lap is tagged
+ * Tuned (Weight keeps the rule it has always had, a lap goes up with its
+ * weight beside the name). */
+export function offBoardTune(airGrip, motorKv, airframe) {
+  const d = tuneDefaultsFor(airframe);
+  return airGrip !== d.airGrip || motorKv !== d.motorKv;
 }
 
-/* Any of the three off stock, which is when a pilot is worth asking. */
+/* All three on the default, which is when a pilot is not worth asking. */
 export function tuneIsStock(t) {
-  return t.weight === WEIGHT_STOCK_PCT && t.airGrip === AIR_GRIP_STOCK && t.motorKv === MOTOR_KV_STOCK;
+  const d = tuneDefaultsFor(t.airframe);
+  return t.weight === WEIGHT_STOCK_PCT && t.airGrip === d.airGrip && t.motorKv === d.motorKv;
 }
 
 /* One flight's combination, as a key. */
@@ -170,28 +229,67 @@ export function tuneKey(airframe, weight, airGrip, motorKv) {
  * slider mid flight, and a question about "the tune" has to name one, so the
  * log keeps every combination with its airtime and the question is asked about
  * the one that was flown longest. Fed once a frame from the physics branch
- * with the steps that frame took; a Map lookup and an add, no allocation once
- * the combination is known.
+ * with the steps that frame took; Map lookups and adds, no allocation once
+ * the combination and its stick source are known.
+ *
+ * WHAT IT WAS FLOWN WITH, kept here with the airtime, because nothing read at
+ * the moment of sending can say. bug-1870aa84 (2026-12-10) was 337 s on the
+ * touch sticks and its tune went to the board as "keyboard": the ticket took
+ * its input from the stick path's source at Send, and on Results and the
+ * title the plates are put away, so the source a touch pilot sends from is
+ * always the keyboard. Every tune on the board until then (592) said keyboard
+ * or pad and none said touch. So `source` is the stick path's own word on the
+ * frame the airtime was flown (src/input/input.js writes it), kept per
+ * combination as it arrives and turned into a kind only when asked, and the
+ * dominant entry carries `input`: the kind with the most airtime on it.
  */
 export class TuneLog {
   constructor() {
     this.ms = new Map();
     this.meta = new Map();
+    /* key -> (stick source -> ms flown with it). */
+    this.by = new Map();
   }
 
   clear() {
     this.ms.clear();
     this.meta.clear();
+    this.by.clear();
   }
 
-  add(key, meta, ms) {
+  add(key, meta, ms, source = '') {
     const had = this.ms.get(key);
+    let by = this.by.get(key);
     if (had === undefined) {
       this.meta.set(key, meta);
       this.ms.set(key, ms);
+      by = new Map();
+      this.by.set(key, by);
     } else {
       this.ms.set(key, had + ms);
     }
+    const was = by.get(source);
+    by.set(source, was === undefined ? ms : was + ms);
+  }
+
+  /* The kind of input a combination was flown with longest, by
+   * inputKindFromSource's closed list, or 'unknown' if nothing said. */
+  inputOf(key) {
+    const by = this.by.get(key);
+    const kinds = new Map();
+    for (const [source, ms] of by || []) {
+      const kind = inputKindFromSource(source);
+      kinds.set(kind, (kinds.get(kind) || 0) + ms);
+    }
+    let best = 'unknown';
+    let bestMs = -1;
+    for (const [kind, ms] of kinds) {
+      if (ms > bestMs) {
+        best = kind;
+        bestMs = ms;
+      }
+    }
+    return best;
   }
 
   /* The combination with the most airtime, or null if nothing was logged. */
@@ -201,6 +299,9 @@ export class TuneLog {
       if (best === null || ms > best.ms) {
         best = { key, ms, ...this.meta.get(key) };
       }
+    }
+    if (best) {
+      best.input = this.inputOf(best.key);
     }
     return best;
   }
@@ -339,7 +440,7 @@ export function tuneCardText(caps) {
   if (c.kv) {
     parts.push('Motor power: left is softer, right is punchier.');
   }
-  parts.push('100 is the quad as it ships. After a flight that felt better than stock you can send your numbers. Nothing is sent unless you say so.');
+  parts.push('Each starts where the quad ships. After a flight that felt better than stock you can send your numbers. Nothing is sent unless you say so.');
   return parts.join(' ');
 }
 
@@ -416,6 +517,9 @@ export function buildTunePayload({
   const lines = [
     `A flight feel tune, ${VERDICT_SENTENCE[verdict] || VERDICT_SENTENCE.better}.`,
     `${tuneValuesLine(t)}, flown for ${t.airtimeS} seconds in the air on the ${airframeShort}, ${t.flightMode === 'angle' ? 'Angle' : 'Acro'}.`,
+    /* Which stock it was compared with, because stock moved on 2026-10-21
+     * (TUNE_DEFAULTS) and a verdict means nothing without its baseline. */
+    `Compared with the default of ${tuneValuesLine({ weight: WEIGHT_STOCK_PCT, ...tuneDefaultsFor(airframe) })}.`,
   ];
   if (t.feel) {
     const word = (FEEL_WORDS.find((f) => f.id === t.feel) || { label: t.feel }).label.toLowerCase();

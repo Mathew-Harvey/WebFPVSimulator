@@ -43,7 +43,7 @@ import { yieldToPaint } from '../ui/loading.js';
 /* The composer wrap and its dispose live with the field map, which is the
  * same world this one dresses with a designed course. */
 import { attachComposer } from './field.js';
-import { courseFromDocument } from '../game/trackdoc.js';
+import { courseFromDocument, isRaceGowCourse } from '../game/trackdoc.js';
 import { readAutosave } from '../trackbuilder/storage.js';
 import { activeTrackClass, courseSeatKey, readShareImport } from '../share/session.js';
 import { tuningFor } from '../trackbuilder/elements.js';
@@ -99,7 +99,42 @@ export async function buildMap(shell, onProgress, options) {
   if (opts.hideSponsors) {
     course.hideSponsors = true;
   }
+  /*
+   * DAY OR NIGHT, THE PILOT'S PICK (Settings, Race time; the owner's ask of
+   * 2026-11-03, "make it so I can race night or day on any 5 inch track").
+   * 'track' flies what the author chose, 'day' and 'night' override it. A
+   * five inch race track only: a whoop room has its lights on, and the
+   * renderer refuses a room anyway. Only the picture changes, never a gate,
+   * a collider or the clock, so a lap at night is the same lap.
+   */
+  const raceTimeApplies = course.trackClass === 'full' && !(doc && doc.mode === 'freestyle');
+  if (raceTimeApplies) {
+    if (opts.raceTime === 'night') {
+      course.night = true;
+    } else if (opts.raceTime === 'day') {
+      delete course.night;
+    }
+  }
   const map = await buildFieldScene(shell, reporter(progress), course, q);
+  /* So the shell rebuilds this world for a Race time change only when the
+   * pick can change its picture (loadMap and worldMatchesSettings in
+   * src/main.js; bugs.md BUG-11). */
+  map.raceTimeApplies = raceTimeApplies;
+  /* Dan, in the corner of a RaceGOW room, judging the pilot. Loaded only for
+   * a RaceGOW track, his picture included: see src/maps/dan/index.js. A track
+   * is one by its credited series or by its name, because the board's
+   * RaceGOW6 tracks were published with no series. */
+  if (isRaceGowCourse(course)) {
+    /* Dan stands in a room, two metres in from its walls, so a full size
+     * track with RaceGOW in its name gets the laps and not him. */
+    if (course.trackClass === 'micro') {
+      const { attachDan } = await import('./dan/index.js');
+      await attachDan(shell, map);
+    }
+    /* And the run's default: a RaceGOW track flies non stop unless the
+     * pilot picked a lap count for them (racegowLaps in src/ui/ui.js). */
+    map.racegow = true;
+  }
   map.share = share
     ? { id: share.id, name: share.name || doc.name, author: share.author, board: share.board }
     : null;

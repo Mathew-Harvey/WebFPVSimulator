@@ -2718,7 +2718,7 @@ kase('furniture', async () => {
     })()`);
     check('the plan draws the top of it in the obstacle colour: red in it well above blue', px[0] > px[2] + 40, px.join());
 
-    /* The board does not know them yet, so Publish says so and opens no form. */
+    /* The board knows them, so Publish opens the form and does not turn the author away. */
     await page.evaluate(`(() => {
       const app = window.trackBuilder;
       app.arm('gate');
@@ -2730,12 +2730,11 @@ kase('furniture', async () => {
     await page.sleep(250);
     const said = await json(page, `(() => {
       const m = document.getElementById('tb-modal');
-      return { open: !m.hidden, title: m.querySelector('h2')?.textContent ?? '', text: m.textContent, inputs: m.querySelectorAll('input').length };
+      return { open: !m.hidden, title: m.querySelector('h2')?.textContent ?? '', inputs: m.querySelectorAll('input').length };
     })()`);
-    check('Publish on a track with a table in it says the board does not know them yet, in a dialog, and asks for nothing',
-      said.open && said.title === 'Not on the board yet' && /does not know a table, a chair, a banner, a hoop, a hex gate or a cube/.test(said.text) && /This one has 1 table, 1 chair and 1 banner/.test(said.text) && said.inputs === 0,
-      JSON.stringify(said));
-    await page.evaluate("document.querySelector('#tb-modal .tb-btn').click(), 1");
+    check('Publish on a track with a table in it opens the publish form, and does not say the board does not know it',
+      said.open && said.title !== 'Not on the board yet' && said.inputs > 0, JSON.stringify(said));
+    await page.evaluate("[...document.querySelectorAll('#tb-modal .tb-row-btns .tb-btn')].pop().click(), 1");
     await page.sleep(150);
     check('and closes', await page.evaluate("document.getElementById('tb-modal').hidden"));
 
@@ -2902,16 +2901,17 @@ kase('a hoop and a hex gate', async () => {
     await page.evaluate("window.trackBuilder.setMode('3d'), 1");
     await page.sleep(300);
 
-    /* The board does not know them yet, so Publish says so and opens no form. */
+    /* The board has known them since 2026-10-14 (PLAN_APERTURE in the board's
+     * src/validate.js), so Publish opens its form as it does for any track. */
     await page.evaluate('window.trackBuilder.publishBtn.click(), 1');
     await page.sleep(250);
     const said = await json(page, `(() => {
       const m = document.getElementById('tb-modal');
       return { open: !m.hidden, text: m.textContent, inputs: m.querySelectorAll('input').length };
     })()`);
-    check('Publish on a track with a hoop and a hex gate says the board does not know them yet, and asks for nothing',
-      said.open && /This one has 1 hoop and 1 hex gate/.test(said.text) && said.inputs === 0, JSON.stringify(said));
-    await page.evaluate("document.querySelector('#tb-modal .tb-btn').click(), 1");
+    check('Publish on a track with a hoop and a hex gate opens the publish form, as the board takes them',
+      said.open && /Publish this track/.test(said.text) && !/Not on the board yet/.test(said.text) && said.inputs > 0, JSON.stringify(said));
+    await page.evaluate("[...document.querySelectorAll('#tb-modal .tb-row-btns .tb-btn')].pop().click(), 1");
     await page.sleep(150);
 
     /* The build sheet counts the six pipes of the hex gate and lists the hoop as a thing to bring. */
@@ -3101,16 +3101,17 @@ kase('a cube', async () => {
     await page.evaluate("window.trackBuilder.setMode('3d'), 1");
     await page.sleep(300);
 
-    /* THE BOARD DOES NOT KNOW IT */
+    /* THE BOARD TAKES IT: a cube is gates that share a group, stored as sent (the
+     * board's src/validate.js, since 2026-10-14). */
     await page.evaluate('window.trackBuilder.publishBtn.click(), 1');
     await page.sleep(250);
     const said = await json(page, `(() => {
       const m = document.getElementById('tb-modal');
       return { open: !m.hidden, text: m.textContent, inputs: m.querySelectorAll('input').length };
     })()`);
-    check('Publish says the board does not know a cube yet, that this track has 1, and asks for nothing',
-      said.open && /a hex gate or a cube/.test(said.text) && /This one has 1 cube\./.test(said.text) && said.inputs === 0, JSON.stringify(said));
-    await page.evaluate("document.querySelector('#tb-modal .tb-btn').click(), 1");
+    check('Publish on a track with a cube opens the publish form, as the board takes it',
+      said.open && /Publish this track/.test(said.text) && !/Not on the board yet/.test(said.text) && said.inputs > 0, JSON.stringify(said));
+    await page.evaluate("[...document.querySelectorAll('#tb-modal .tb-row-btns .tb-btn')].pop().click(), 1");
     await page.sleep(150);
 
     /* THE SHEET: twelve pipes, eight corners */
@@ -3546,7 +3547,8 @@ const BOARD_STUB = (board = {}) => `(() => {
       const id = decodeURIComponent(one[1]);
       return answer(200, { id, official: Boolean(board.official[id]), times: [] });
     }
-    if (method === 'GET' && /\\/api\\/tracks$/.test(url)) return answer(200, { tracks: board.tracks || [] });
+    /* With or without ?plans=0: the board's starters ask for the list without its plans (fetchTrackList). */
+    if (method === 'GET' && /\\/api\\/tracks(\\?|$)/.test(url)) return answer(200, { tracks: board.tracks || [] });
     const doc = url.match(/\\/api\\/tracks\\/([^/]+)\\/document$/);
     if (method === 'GET' && doc && board.documents && board.documents[decodeURIComponent(doc[1])]) {
       return answer(200, board.documents[decodeURIComponent(doc[1])]);
@@ -3983,8 +3985,8 @@ kase('canvas words', async () => {
     const said = (await toasts(page)).slice(-1)[0] || '';
     check('switching canvas says undo starts again, and which aircraft the simulator will fly', /Undo starts again here, and the simulator will fly the whoop/.test(said), said);
     check('a whoop canvas calls its ground the Room, and its way back is the whoop', f.heading === 'Room' && f.back === '../../index.html?map=custom&craft=whoop65', `${f.heading} ${f.back}`);
-    check('the six parts the board refuses are marked on the palette, and nothing else is',
-      JSON.stringify([...f.notes].sort()) === JSON.stringify(['Banner', 'Chair', 'Cube', 'Hex gate', 'Hoop', 'Table']), f.notes.join(', '));
+    check('no part is marked on the palette as missing from the board, because the board knows them all',
+      f.notes.length === 0, f.notes.join(', '));
 
     at = await centreOf(page, '#tb-topbar .tb-class-btn', 'Freestyle');
     await click(page, at.x, at.y);
@@ -3994,6 +3996,46 @@ kase('canvas words', async () => {
     check('a map calls its ground the Plot, has no Flying order panel, and its way back is the built map',
       f.heading === 'Plot' && !f.sequence && f.back === '../../index.html?map=built&craft=5inch', `${f.heading} ${f.sequence} ${f.back}`);
     check('and the folded notice there talks about maps', /Maps you build stay here/.test(f.keptTitle), f.keptTitle);
+    check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
+  } finally {
+    await page.close();
+  }
+});
+
+/*
+ * THE CHOOSER'S SIZES (R2D-11, the owner's call of 2026-11-06): the builder is an author's tool, so its chooser and the
+ * line a new canvas says name the ground each canvas starts on, and in the figures a new document is made with, not in
+ * words typed beside them. Read off the page against the field of the document each card actually opens.
+ */
+kase('chooser sizes', async () => {
+  const page = await openBuilder('', 1600, 900, { room: false });
+  try {
+    await trapToasts(page);
+    await page.until("!!window.trackBuilder.choosing && window.trackBuilder.choosing()", 20000).catch(() => {});
+    const cards = await json(page, `[...document.querySelectorAll('.tb-choose-card')].map((c) => ({
+      canvas: c.dataset.canvas,
+      blurb: c.querySelector('.tb-choose-blurb').textContent,
+      facts: [...c.querySelectorAll('.tb-choose-fact')].map((f) => f.textContent),
+    }))`);
+    check('the chooser shows its three cards', cards.length === 3, JSON.stringify(cards.map((c) => c.canvas)));
+    const said = (w, d) => (w === d ? `${w}` : `${w} by ${d}`);
+    const nouns = { full: 'field', micro: 'hall', freestyle: 'plot' };
+    for (const canvas of ['full', 'micro', 'freestyle']) {
+      const card = cards.find((c) => c.canvas === canvas) || { blurb: '', facts: [] };
+      await page.evaluate(`(window.trackBuilder.chooseCanvas(${JSON.stringify(canvas)}), 1)`);
+      await page.sleep(300);
+      const f = await json(page, '({ w: window.trackBuilder.doc.field.width, d: window.trackBuilder.doc.field.depth })');
+      const span = said(f.w, f.d);
+      const toast = (await toasts(page)).slice(-1)[0] || '';
+      check(`the ${canvas} card names the ground its canvas opens on, ${span} m`,
+        card.blurb.includes(`${span} metre ${nouns[canvas]}`) && card.facts.includes(`${span} m ${nouns[canvas]}`), `${card.blurb} / ${card.facts.join(', ')}`);
+      if (canvas !== 'full') {
+        check(`and switching to it says the same ground`, toast.includes(`${span} metre ${nouns[canvas]}`), toast);
+      }
+      if (canvas === 'full') {
+        check('the five inch card still names its gates as MultiGP gates', card.blurb.includes('MultiGP gates'), card.blurb);
+      }
+    }
     check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
   } finally {
     await page.close();
@@ -4808,12 +4850,22 @@ kase('map: every tool', async () => {
   const page = await openMap();
   try {
     const app = (expr) => page.evaluate(`(() => { const a = window.trackBuilder; return ${expr}; })()`);
-    const ids = await json(page, "[...document.querySelectorAll('#tb-palette .tb-tool')].map((b) => b.dataset.tool).filter((id) => id !== 'road' && id !== 'vehicle' && id !== 'ruler')");
-    check('the palette has the whole map vocabulary to walk: the assets, the gap, the pads, the paint, the label and the furniture', ids.length >= 30, `${ids.length} tools`);
+    const every = await json(page, "[...document.querySelectorAll('#tb-palette .tb-tool')].map((b) => b.dataset.tool).filter((id) => id !== 'road' && id !== 'vehicle' && id !== 'ruler')");
+    check('the palette has the whole map vocabulary to walk: the assets, the gap, the pads, the paint, the label and the furniture', every.length >= 30, `${every.length} tools`);
+    /* The paint is a board admin's since 2026-10-11 (250b1ef), and this page
+     * is signed in as nobody, so it is asked to refuse rather than to place. */
+    const ids = every.filter((id) => id !== 'groundLogo');
+    if (every.includes('groundLogo')) {
+      await page.evaluate("window.trackBuilder.pickTool('groundLogo'), 1");
+      check('the paint stays out of a hand that is not a board admin\'s', (await app('a.armed')) !== 'groundLogo');
+    }
     const spot = await screenOf(page, 'view3d', 80, 80, 0);
     const bad = [];
     for (const id of ids) {
       await page.evaluate(`window.trackBuilder.pickTool(${JSON.stringify(id)}), 1`);
+      /* A piece with an introduction (the cat) shows it the first time it is
+       * armed; Got it keeps the tool in hand, as a person would press it. */
+      await page.evaluate("(() => { const b = document.querySelector('#tb-modal.tb-intro button, #tb-modal .tb-intro button, .tb-modal.tb-intro button'); if (b) { b.click(); } return 1; })()");
       await mouse(page, 'mouseMoved', spot.x - 3, spot.y - 3, 0);
       await mouse(page, 'mouseMoved', spot.x, spot.y, 0);
       await page.sleep(120);
@@ -4827,6 +4879,12 @@ kase('map: every tool', async () => {
         bad.push(`${id}: ${ghost ? '' : 'no ghost '}${placedOne ? '' : 'not placed'}`);
       }
       await page.evaluate('window.trackBuilder.disarm(), window.trackBuilder.setSelection([]), 1');
+      /* A tool that put nothing down is already in the list, and has no card
+       * to look at: selecting the last element of an empty plot threw, and
+       * the throw ended the walk before it said which tool it was. */
+      if (!made[0]) {
+        continue;
+      }
       /* The card of what was just put down, by selecting it. */
       await page.evaluate(`(() => { const a = window.trackBuilder; const e = a.doc.elements[a.doc.elements.length - 1]; a.setSelection([e.id]); return 1; })()`);
       const card = await page.evaluate("(() => { const c = document.getElementById('tb-card'); return !c.hidden && c.querySelector('strong') && [...c.querySelectorAll('button')].some((b) => b.textContent === 'Remove') && [...c.querySelectorAll('button')].some((b) => b.textContent === 'More'); })()");
@@ -5055,7 +5113,7 @@ kase('load', async () => {
  * Untitled track. Publish keeps its dialog and asks there, with the caret in
  * the name and a line that says why, and sends nothing. The board address is
  * not in front of every author any more. Once it is up, the link is to this
- * track on Tracks and times, not the board's front page. Every request to a
+ * track on Maps and Tracks, not the board's front page. Every request to a
  * board is answered by BOARD_STUB: nothing leaves the machine.
  */
 kase('publish', async () => {
@@ -5104,7 +5162,7 @@ kase('publish', async () => {
         want: new URL(b.boardPageUrl(b.boardOrigin(), '5inch', { track: window.trackBuilder.doc.id }), location.href).href,
         calls: window.__api, close: [...document.querySelectorAll('#tb-modal button')].map((x) => x.textContent),
       };`);
-    check('with a name it goes, and the dialog links this track on Tracks and times', done.text === 'This track on Tracks and times' && done.href === done.want, JSON.stringify({ text: done.text, href: done.href, want: done.want }));
+    check('with a name it goes, and the dialog links this track on Maps and Tracks', done.text === 'This track on Maps and Tracks' && done.href === done.want, JSON.stringify({ text: done.text, href: done.href, want: done.want }));
     check('and its other button says Close', done.close.includes('Close'), done.close.join(', '));
     check('every request went to the board this page points at, answered here', done.calls.length > 0 && done.calls.every((c) => !/webfpv\.org/.test(c)), done.calls.join(' | '));
     await page.evaluate('window.trackBuilder.closeModal(), 1');
@@ -5150,7 +5208,7 @@ kase('publish', async () => {
       const a = document.querySelector('#tb-modal a.tb-btn');
       const b = await import('/src/share/board.js');
       return { text: a.textContent, href: a.href, want: new URL(b.boardPageUrl(b.boardOrigin(), null, { map: window.trackBuilder.doc.id }), location.href).href };`);
-    check('with a name it goes, and links this map on Tracks and times', done.text === 'This map on Tracks and times' && done.href === done.want, JSON.stringify(done));
+    check('with a name it goes, and links this map on Maps and Tracks', done.text === 'This map on Maps and Tracks' && done.href === done.want, JSON.stringify(done));
     check('the page reported no error of its own', ownErrors(map).length === 0, ownErrors(map).join(' | '));
   } finally {
     await map.close();
@@ -5487,6 +5545,138 @@ kase('official tracks', async () => {
     await page.until(`window.trackBuilder.doc.id === ${JSON.stringify(ordinary.id)}`, 10000);
     check('and a file that is not official imports as it always did', (await modal(page)) === '');
     check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
+  } finally {
+    await page.close();
+  }
+});
+
+/*
+ * A MAP'S BOARD COPY THAT MOVED ON WITHOUT THIS BROWSER IS NOT PUBLISHED OVER
+ * (2026-10-17). An admin put 106 stickers on the board's copy of the Infinity
+ * Loops map; its author's builder still held the copy from before them, under
+ * the same id, so the board link left that copy on the canvas ("already on your
+ * canvas") and Update the board put it back over the stickers. Now the board
+ * link opens the board's copy, or asks when it cannot tell which is newer, and
+ * Update asks before taking pieces off the board that the canvas has not got.
+ * `--root=` on a checkout from before the fix fails the first check.
+ */
+kase('map board copy', async () => {
+  const BOARD = 'https://board.test';
+  const { createTrack, createElement, toPlain } = await import(pathToFileURL(resolve(root, 'src/trackbuilder/model.js')).href);
+  const listing = await import(pathToFileURL(resolve(root, 'src/share/listing.js')).href);
+  const fingerprint = listing.contentFingerprint || (() => '');
+  const base = createTrack('Sticker plot', 'full', 'freestyle');
+  /* One at a time: an element's id is the next one free in the document, so two made before either is pushed share one. */
+  base.elements.push(createElement(base, 'tree', { x: 20, y: 20, z: 0 }));
+  base.elements.push(createElement(base, 'tree', { x: 40, y: 24, z: 0 }));
+  const A = toPlain(base);
+  const stickered = createTrack('Sticker plot', 'full', 'freestyle');
+  stickered.id = base.id;
+  stickered.elements = A.elements.map((e) => ({ ...e }));
+  for (let i = 0; i < 3; i += 1) {
+    const el = createElement(stickered, 'groundLogo', { x: 10 + i * 6, y: 30, z: 0 });
+    stickered.elements.push(el);
+  }
+  const B = toPlain(stickered);
+  B.elements.filter((e) => e.type === 'groundLogo').forEach((e, i) => { e.crop = { x: i * 0.25, y: 0, w: 0.25, h: 0.5 }; e.achievement = '90%er'; });
+  const edited = JSON.parse(JSON.stringify(A));
+  edited.elements[1].position.x += 6;
+  const at = (query = '') => `/src/trackbuilder/index.html?mode=freestyle&board=${BOARD}${query}`;
+  const modal = (page) => page.evaluate("(() => { const m = document.getElementById('tb-modal'); return m.hidden ? '' : m.textContent; })()");
+  const press = (page, label) => page.evaluate(`(() => { const b = [...document.querySelectorAll('#tb-modal button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (b) b.click(); return Boolean(b); })()`);
+  const toast = (page) => page.evaluate("document.getElementById('tb-toast').textContent");
+  const canvas = (page) => json(page, "(() => { const d = window.trackBuilder.doc; return { id: d.id, pieces: d.elements.length, crops: d.elements.filter((e) => e.crop).length, x: (d.elements[1] || {}).position?.x }; })()");
+  const posts = (page) => page.evaluate("window.__api.filter((c) => c.startsWith('POST') && /\\/api\\/maps$/.test(c)).length");
+  const library = (page) => json(page, "Object.values(JSON.parse(localStorage.getItem('webfpv.trackbuilder.library.v1') || '{}')).map((d) => d.name + '/' + d.elements.length)");
+  const boardHash = (page) => page.evaluate(`(JSON.parse(localStorage.getItem('webfpv.share.maps.v1') || '{}')[${JSON.stringify(A.id)}] || {}).boardHash || ''`);
+  /* What the author's browser held, and what the board holds, before the page's first line. */
+  const held = ({ seat, onBoard, hash = '' }) => `(() => {
+    try {
+      if (sessionStorage.getItem('flow-seeded')) return;
+      sessionStorage.setItem('flow-seeded', '1');
+      localStorage.setItem('webfpv.trackbuilder.autosave.freestyle.v1', ${JSON.stringify(JSON.stringify(seat))});
+      localStorage.setItem('webfpv.share.maps.v1', ${JSON.stringify(JSON.stringify({ [A.id]: { editKey: 'flow-key', board: BOARD, author: 'Mat', nameOnBoard: 'Sticker plot', ...(hash ? { boardHash: hash } : {}) } }))});
+      localStorage.setItem('flow-board:maps:' + ${JSON.stringify(A.id)}, ${JSON.stringify(JSON.stringify({ id: A.id, name: 'Sticker plot', author: 'Mat', document: onBoard }))});
+    } catch (e) {}
+  })()`;
+  const open = async (query, seeds) => {
+    const page = await openPage({ root, width: 1600, height: 900, url: at(query), seed: [BOARD_STUB(), ...seeds] });
+    await page.until('!!(window.trackBuilder && window.trackBuilder.doc)', 60000);
+    return page;
+  };
+  /* Update the board from the publish dialog, with the author's name filled in. */
+  const update = async (page) => {
+    await page.evaluate('window.trackBuilder.openPublish(), 1');
+    await page.until("!!document.querySelector('#tb-modal input[type=\"text\"]')", 10000);
+    await page.evaluate("(() => { const i = [...document.querySelectorAll('#tb-modal input[type=\"text\"]')]; i[1].value = 'Mat'; return 1; })()");
+    await press(page, 'Update the board');
+  };
+
+  /* THE CASE THAT HAPPENED: an old copy on the canvas, a map published before boardHash was kept, the board link. */
+  let page = await open(`&mapshare=${A.id}`, [held({ seat: A, onBoard: B })]);
+  try {
+    await page.until("!document.getElementById('tb-modal').hidden || /canvas/.test(document.getElementById('tb-toast').textContent)", 20000);
+    const said = await modal(page);
+    check('the board link to your own map asks before keeping an older canvas, and says how many pieces the board has that it has not',
+      /Open the board's copy of "Sticker plot"\?/.test(said) && /3 pieces your canvas does not/.test(said), said || await toast(page));
+    await press(page, 'Open the board\'s copy');
+    await page.until(`window.trackBuilder.doc.elements.length === ${B.elements.length}`, 10000);
+    const c = await canvas(page);
+    check('opening it puts the board\'s copy on the canvas, stickers and all', c.id === A.id && c.crops === 3, JSON.stringify(c));
+    check('and the older canvas is kept in Load', (await library(page)).includes(`Sticker plot/${A.elements.length}`), (await library(page)).join(', '));
+    check('and the listing remembers what the board holds', (await boardHash(page)) === fingerprint(B) && fingerprint(B) !== '');
+    await update(page);
+    await page.until("!!document.querySelector('#tb-modal a.tb-btn')", 20000);
+    const sent = await json(page, `JSON.parse(localStorage.getItem('flow-board:maps:${A.id}')).document.elements.filter((e) => e.crop).length`);
+    check('then Update goes straight up, with no question, and the stickers go with it', (await posts(page)) === 1 && sent === 3, `${await posts(page)} posts, ${sent} crops`);
+    check('the page reported no error of its own', ownErrors(page).length === 0, ownErrors(page).join(' | '));
+  } finally {
+    await page.close();
+  }
+
+  /* NO LINK: the builder reopens on the old copy, and Update is pressed. */
+  page = await open('', [held({ seat: A, onBoard: B })]);
+  try {
+    await update(page);
+    await page.until("document.getElementById('tb-modal').textContent.includes('Update anyway')", 20000);
+    const said = await modal(page);
+    check('Update over a board copy with pieces the canvas has not got says so, and sends nothing',
+      /has 3 pieces your canvas does not/.test(said) && (await posts(page)) === 0, said);
+    await press(page, 'Open the board\'s copy');
+    await page.until(`window.trackBuilder.doc.elements.length === ${B.elements.length}`, 10000);
+    check('and it offers the board\'s copy instead', (await canvas(page)).crops === 3);
+  } finally {
+    await page.close();
+  }
+  page = await open('', [held({ seat: A, onBoard: B })]);
+  try {
+    await update(page);
+    await page.until("document.getElementById('tb-modal').textContent.includes('Update anyway')", 20000);
+    await press(page, 'Update anyway');
+    await page.until("!!document.querySelector('#tb-modal a.tb-btn')", 20000);
+    check('a second press, Update anyway, still sends it', (await posts(page)) === 1);
+  } finally {
+    await page.close();
+  }
+
+  /* KNOWN: the board moved and the canvas did not. The board's copy opens with no question. */
+  page = await open(`&mapshare=${A.id}`, [held({ seat: A, onBoard: B, hash: fingerprint(A) })]);
+  try {
+    await page.until(`window.trackBuilder.doc.elements.length === ${B.elements.length} || !document.getElementById('tb-modal').hidden`, 20000);
+    check('a board copy that moved on while the canvas did not opens by itself', (await canvas(page)).crops === 3 && (await modal(page)) === '', await modal(page));
+  } finally {
+    await page.close();
+  }
+
+  /* KNOWN: the canvas moved and the board did not. The canvas stays, and Update asks nothing. */
+  page = await open(`&mapshare=${A.id}`, [held({ seat: edited, onBoard: A, hash: fingerprint(A) })]);
+  try {
+    await page.until("/canvas/.test(document.getElementById('tb-toast').textContent)", 20000);
+    const c = await canvas(page);
+    check('your own newer edits stay on the canvas when the board has not moved', c.x === edited.elements[1].position.x && (await modal(page)) === '', JSON.stringify(c));
+    await update(page);
+    await page.until("!!document.querySelector('#tb-modal a.tb-btn')", 20000);
+    check('and Update sends them with no question', (await posts(page)) === 1);
   } finally {
     await page.close();
   }

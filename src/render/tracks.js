@@ -86,6 +86,12 @@ export const TRACKS = [
   rec('hypnotic-acid-loop', 'Hypnotic Acid Loop'),
   rec('prop-wash', 'Prop Wash'),
   rec('ground-effect', 'Ground Effect'),
+  rec('hypnotic-arpeggio', 'Hypnotic Arpeggio'),
+  rec('gritty-breaks', 'Gritty Breaks'),
+  rec('polyrhythmic-build', 'Polyrhythmic Build'),
+  rec('piano-hook', 'Piano Hook'),
+  rec('piano-hook-in-the-rain', 'Piano Hook in the Rain'),
+  rec('shave-and-a-haircut-hoedown', 'Shave and a Haircut Hoedown'),
 ];
 
 /*

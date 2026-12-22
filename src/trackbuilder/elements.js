@@ -349,6 +349,49 @@ export function isPlain(el) {
 }
 
 /*
+ * A GATE HUNG IN THE AIR, AND A GATE THAT IS ONLY THERE.
+ *
+ * Two optional flags on an aperture, each written only when true, so every gate that exists serialises to the
+ * bytes it did and a track published before them reads back unchanged.
+ *
+ * `floating`: an elevated gate (sillH above the floor) with no uprights to the ground and no feet. The frame
+ * is the same pipe as ever and hangs where the document puts it, as a hoop on a wire or a frame slung from
+ * the ceiling would. It is still solid, all four sides. On a gate at sill zero there is no gap under it
+ * for legs to have crossed, so it does nothing there and the builder does not offer it.
+ *
+ * `decor`: the gate is built and solid and is NOT part of the race. It has no place in the flying order, so the
+ * line ignores it, no prompt is lit for it, nothing counts it and it takes no number. It is how a gate
+ * becomes scenery: a frame to fly around or to hit, that a lap never asks for. Taking a gate out of the
+ * order WITHOUT this flag still means it is not built at all (the rule since the order began), so the two
+ * are different on purpose: decor is "stays", unsequenced is "gone".
+ */
+export function isFloating(el) {
+  return Boolean(el) && el.floating === true && ELEMENTS[el.type]?.kind === KIND.APERTURE && !isLetterPiece(el);
+}
+
+export function isDecor(el) {
+  return Boolean(el) && el.decor === true && canBeDecorType(el.type);
+}
+
+/*
+ * `joinedTo`: this gate has been COMBINED into another, whose id it names. The pair is one gate in the lap: the
+ * head is flown, numbered and lit, and what scores is the head's opening together with this one's, so two
+ * gates side by side make an L or a T, or one wide opening, that counts once. The member has no pass of its own
+ * (the head carries the pass) and stays built and lit with its head, which is why the line ignores it like
+ * decor and the field still builds it. See joinGates in parts.js.
+ */
+export function isJoined(el) {
+  return Boolean(el) && typeof el.joinedTo === 'string' && el.joinedTo !== '' && ELEMENTS[el.type]?.kind === KIND.APERTURE;
+}
+
+/* A gate, a pole, a flag or a cone can be scenery. A waypoint is not a thing that stands on the field, and the rest
+ * (barriers, furniture) are never in the order, so they already are. */
+export function canBeDecorType(type) {
+  const kind = ELEMENTS[type]?.kind;
+  return kind === KIND.APERTURE || (kind === KIND.MARKER && type !== 'waypoint');
+}
+
+/*
  * WHERE A ROW OF GATES HAS TO STAND FOR ITS UPRIGHTS TO MEET IN THE WORLD.
  *
  * The document holds the published sizes and the field builds every gate GATE_SCALE
@@ -462,6 +505,24 @@ export function frameSidesOf(el) {
   };
 }
 
+/*
+ * A LENGTH OF FRAME PIPE, NOT A RACE PIECE.
+ *
+ * A pole is red because it is flown round, and a horizontal pole stands on two legs of its
+ * own because it is a hurdle. A track drawn in TinyLaps (src/trackbuilder/importtinylaps.js)
+ * is a frame of PVC whose uprights and bars hold the openings up, so its pipe is neither: an
+ * upright there is white and is not passed on a side, and a bar there rests on the uprights
+ * already under it, where legs of its own would stand in the middle of the arches. So a pole
+ * or a horizontal pole can say `pvc: true`, and is then drawn in the frame's white and built
+ * with no legs, by every renderer through this one function. Written only when true, so
+ * every pole and hurdle that exists is the JSON it was.
+ */
+export const PVC_TYPES = ['pole', 'horizontalPole'];
+
+export function isPvcPipe(el) {
+  return Boolean(el) && el.pvc === true && PVC_TYPES.includes(el.type);
+}
+
 /* True when some side has been taken away one at a time, or one opening's stretch of an upright
  * has. A gap in the lattice answers false: it has its own flag and its own code path. */
 export function hasMissingSides(el) {
@@ -564,6 +625,34 @@ export const MARKER_GATE_MIN_W = 3.0;
  */
 export const MICRO_MARKER_GATE_PAD = POLE_FROM_GATE_MIN;
 export const MICRO_MARKER_GATE_MIN_W = POLE_FROM_GATE_MIN * 2;
+
+/*
+ * HOW FAR FROM THE POLE A FLAG OR A CONE IS SCORED, on the five inch field,
+ * metres: the width of the square the RACE tests, which is wider than the
+ * square the builder draws.
+ *
+ * The drawn square is the clearance corridor plus MARKER_GATE_PAD, 4.5 m from
+ * the pole for a 1.5 m clearance, and the race used to score exactly that. The
+ * game draws no square beside a flag (the owner asked for the light on the
+ * flag and no gate box), so a pilot has nothing to tell them where it ends,
+ * and a new pilot rounding a flag at speed goes wide. Rounded on the right
+ * side at 5 m or more it never counted, however many times round: measured on
+ * the board's WCMRC Summer Round 2 2026, every one of its eight flags scored a
+ * circle at 4 m and none at 5 m (a new pilot's report, 2026-12-05: "i'll fly
+ * around and around trying to get them to trigger but no dice").
+ *
+ * A turn marker's rule is which SIDE it is passed on, not how close, so the
+ * scored square reaches out from the pole on the pass side far enough to take
+ * any line a pilot would call rounding the flag. Its inner edge is still on
+ * the pole, so the wrong side still scores nothing. It is a bound rather than
+ * the whole half plane because the square is tested whenever the flag is the
+ * target, and a ray across the whole field could be crossed by the leg that
+ * leads to it. Tall as it is wide, so a pilot holding height over a 2.5 m flag
+ * is scored too. The micro class keeps the drawn square: a RaceGOW pole stands
+ * 14 inches from a gate in a five metre room, and a wider square there would
+ * reach into the lattice.
+ */
+export const MARKER_SCORE_REACH = 10;
 
 /*
  * The scoring square a flag or a cone assigns on its pass side.
@@ -994,7 +1083,7 @@ export const ELEMENTS = {
      * NOT AN OBSTACLE, AND THAT IS THE WHOLE POINT.
      *
      * A waypoint says "the lap goes through here" and nothing else. It exists
-     * because imported courses need it: Velocidrone lets an author drop an
+     * because imported courses need it: the .trk format lets an author drop an
      * invisible trigger box in open air to pin the racing line where there is
      * no gate to fly through, and 55 of the stops across the tracks under
      * tracks/ are exactly that. Before this existed the import had to call

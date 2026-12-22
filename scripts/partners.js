@@ -431,8 +431,9 @@ function checkFiles(made) {
         check(`${p.slug}: ${rel} is there`, false, e.code || e.message);
         continue;
       }
-      check(`${p.slug}: ${rel} is ${aspect.toFixed(3)} wide to 1 tall, the roster says ${p.logo.aspect.toFixed(3)}`,
-        Math.abs(aspect / p.logo.aspect - 1) <= ASPECT_SLACK);
+      const want = which === 'mono' && p.logo.monoAspect ? p.logo.monoAspect : p.logo.aspect;
+      check(`${p.slug}: ${rel} is ${aspect.toFixed(3)} wide to 1 tall, the roster says ${want.toFixed(3)}`,
+        Math.abs(aspect / want - 1) <= ASPECT_SLACK);
     }
     const mono = p.logo.mono;
     if (mono.endsWith('.svg')) {
@@ -468,8 +469,9 @@ function checkFiles(made) {
         check(`${p.slug}: ${rel} is there`, false, e.code || e.message);
         continue;
       }
-      check(`${p.slug}: ${rel} is ${aspect.toFixed(3)} wide to 1 tall, the roster says ${p.logo.aspect.toFixed(3)}`,
-        Math.abs(aspect / p.logo.aspect - 1) <= ASPECT_SLACK);
+      const want = which === 'mono' && p.logo.monoAspect ? p.logo.monoAspect : p.logo.aspect;
+      check(`${p.slug}: ${rel} is ${aspect.toFixed(3)} wide to 1 tall, the roster says ${want.toFixed(3)}`,
+        Math.abs(aspect / want - 1) <= ASPECT_SLACK);
     }
     const mono = p.logo.mono;
     if (mono.endsWith('.svg')) {
@@ -519,6 +521,9 @@ const made = [
   { kind: 'png', rel: 'wcmrc/mono.png', img: creamPng(readPng(readFileSync(at('wcmrc/colour.png')), 'wcmrc/colour.png')) },
   { kind: 'png', rel: 'mattsflooring/mono.png', img: creamPng(readPng(readFileSync(at('mattsflooring/colour.png')), 'mattsflooring/colour.png')) },
   { kind: 'png', rel: 'yourfpv/mono.png', img: creamPng(readPng(readFileSync(at('yourfpv/colour.png')), 'yourfpv/colour.png')) },
+  { kind: 'png', rel: '369drone/mono.png', img: creamPng(readPng(readFileSync(at('369drone/colour.png')), '369drone/colour.png')) },
+  { kind: 'png', rel: 'konexdrone/mono.png', img: creamPng(readPng(readFileSync(at('konexdrone/colour.png')), 'konexdrone/colour.png')) },
+  { kind: 'png', rel: 'dronefactory/mono.png', img: creamPng(readPng(readFileSync(at('dronefactory/colour.png')), 'dronefactory/colour.png')) },
   { kind: 'png', rel: 'quadconfig/mono.png', img: quadconfigMono(readPng(readFileSync(at('quadconfig/colour.png')), 'quadconfig/colour.png')) },
   {
     kind: 'svg',

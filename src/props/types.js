@@ -25,6 +25,9 @@
  *   styles    optional list of looks; the first is the default
  *   note      one line for the palette's tooltip and the inspector
  *   zone      true for a scoring zone: never solid, never drawn in the air
+ *   ghost     true for a piece the shell plays and the physics never meets:
+ *             nothing of it is solid and nothing is drawn where it stands
+ *             (a balloon chase, whose plane src/main.js flies)
  *   tilt      'quarter' for an asset that may stand on its end: the element's
  *             `pitch` is then 0 (upright) or +-90 degrees (on end), and
  *             tiltOf below says which. A box turned a quarter about a
@@ -354,6 +357,20 @@ export const PROP_TYPES = {
     limits: { size: [0.5, 3, X], variant: [1, 99, INT] },
     labels: { size: 'Size', variant: 'Variant' },
   },
+  /* Last of the props, after everything already on a map: the map of one of
+   * everything (scripts/props-check.js, scripts/lib/worldruns.js) lays them
+   * out in this order, and a new asset in the middle moved every one after it
+   * and the world golden's flights with them. */
+  windmill: {
+    label: 'Windmill',
+    key: '',
+    group: 'industrial',
+    turns: 'quarter',
+    note: 'A tower mill whose four sails turn, anticlockwise as you face them. The sails are solid and so is the tower: time a line between two sails, or fly between the sails and the tower. Speed is turns a minute, and 0 holds them still where Rotor puts them. It keeps to the four compass headings, because the sails turn in a plane the physics can follow.',
+    dims: { height: 14, sail: 10, speed: 12, spin: 0 },
+    limits: { height: [8, 30, M], sail: [4, 16, M], speed: [0, 30, INT], spin: [0, 1, FRAC] },
+    labels: { height: 'Hub height', sail: 'Sail length', speed: 'Speed (rpm)', spin: 'Rotor' },
+  },
   gap: {
     label: 'Named gap',
     key: 'J',
@@ -364,6 +381,44 @@ export const PROP_TYPES = {
     dims: { width: 4, height: 3 },
     limits: { width: [1, 40, M], height: [1, 40, M] },
     labels: { width: 'Width', height: 'Height' },
+  },
+  /*
+   * BALLOON CHASE, the owner's ask of 2026-10-17: the game is a piece placed
+   * on the map rather than a menu choice. A light plane flies clean legs
+   * round this spot streaming balloons, and a round is ninety seconds of
+   * popping them (src/game/balloons.js). Nothing of it is solid and nothing
+   * stands here: the parts are one sweep, so the plan shows the spot and a
+   * pointer can pick it. After the gap, last, for the reason at windmill.
+   */
+  balloonChase: {
+    label: 'Balloon chase',
+    key: '',
+    group: 'scoring',
+    turns: 'any',
+    ghost: true,
+    note: 'A light plane that flies clean lines over the map streaming balloons to pop: ninety second rounds, gold is worth three, best kept on the map. It flies round this spot out to Radius, never lower than Height and higher where something stands in its way. Speed scales how fast it flies. Nothing of it is solid. One a map; a second one is not flown.',
+    dims: { radius: 80, height: 14, speed: 1 },
+    limits: { radius: [30, 200, M], height: [8, 40, M], speed: [0.5, 1.5, X] },
+    labels: { radius: 'Radius', height: 'Height', speed: 'Speed' },
+  },
+  /*
+   * THE BLACK CAT, the owner's ask of 2026-12-07 ("in the map builder a the
+   * cat, again with a way to introduce the cat and what is does"): the yard
+   * cat (src/maps/yardtrack/) on any map, living on the patch of ground Roam
+   * each way of where it is put (src/maps/built/mapcat.js). A picture and a
+   * mind: nothing of it is solid, and it never touches the quad. Last, for the
+   * reason at windmill.
+   */
+  cat: {
+    label: 'Black cat',
+    key: '',
+    group: 'nature',
+    turns: 'any',
+    ghost: true,
+    note: 'A black cat that lives here. It watches your quad, stalks it, crouches and pounces, and bats at it as it goes by, but it never touches you, so it is never something to crash into. Roam is how far it wanders each way. Size 1 is a real cat; bigger reads better from the air.',
+    dims: { size: 2, roam: 15 },
+    limits: { size: [1, 4, X], roam: [8, 30, M] },
+    labels: { size: 'Size', roam: 'Roam' },
   },
 };
 
@@ -578,6 +633,18 @@ export function approxHeight(type, dims, style, tilt = 0) {
     /* The peak's capsule, 0.25 over the lattice. */
     case 'pylon': return (d.height ?? 28) + 0.3;
     case 'turbine': return turbineTop(d);
+    /*
+     * The sails at their highest, whichever sail is up: the hub's height and
+     * a sail's reach to its trailing tip, which ./windmill.js holds to what
+     * the height leaves it (its far corner never under 2 m), so this counts
+     * the length asked for and its widest canvas, 3 m, and can only be
+     * generous.
+     */
+    case 'windmill': {
+      const H = Math.min(30, Math.max(8, d.height ?? 14));
+      const L = Math.min(16, Math.max(4, d.sail ?? 10), H - 2);
+      return H + Math.sqrt(L * L + 3.15 * 3.15) + 0.05;
+    }
     /* Drawn 5 cm over the pole's height. */
     case 'utilityPole': return (d.height ?? 10) + 0.1;
     /* Drawn 2 cm over the top box. */
@@ -599,6 +666,10 @@ export function approxHeight(type, dims, style, tilt = 0) {
      * 3.5 cm over the height. */
     case 'rail': case 'ledge': case 'quarterPipe': return (d.height ?? 1) + 0.05;
     case 'gap': return d.height ?? 1;
+    /* The spot on the ground the plane flies round: nothing stands on it. */
+    case 'balloonChase': return 0.05;
+    /* A cat sitting up, at its Size. */
+    case 'cat': return 0.6 * (d.size ?? 2);
     /* The hand rail, 0.88 over the top step. */
     case 'stairs': return (d.steps ?? 7) * 0.17 + 0.95;
     case 'tree': return (TREE_H[style] ?? TREE_H.sakura) * (d.size ?? 1);

@@ -48,8 +48,8 @@
  *      direction to shorten your line. For example if you have to go past a
  *      gate and then back through it, you cannot just fly through it backward
  *      and then spin 180 back through the gate like a "cheese" move that many
- *      angle pilots use in place of a split-S or corkscrew type maneuver on
- *      Velocidrone."
+ *      angle pilots use in place of a split-S or corkscrew type maneuver in
+ *      other simulators."
  *
  * There is no penalty and no gate miss rule, and no word about an opening
  * with no pipe round it (Gate Rule 2 says a gate is "fully enclosed"), so the
@@ -286,7 +286,7 @@ function frameCaps(structure, yaw, pitch, out) {
   for (let k = 0; k < stack; k += 1) {
     const sill = d.sillH + k * d.levelPitch;
     const parts = frameParts(
-      structure.shape ?? 'square', d.clearW / 2, d.clearH / 2, TUBE_R, sill, pitch, false,
+      structure.shape ?? 'square', d.clearW / 2, d.clearH / 2, TUBE_R, sill, pitch, false, structure.floating === true,
     );
     for (const c of parts.caps) {
       out.push({
@@ -296,6 +296,21 @@ function frameCaps(structure, yaw, pitch, out) {
       });
     }
   }
+}
+
+/*
+ * The room the course is flown in, in scene metres: the course's own when it
+ * carries one (roomOf in src/game/trackdoc.js, which grows RaceGOW's hall for
+ * a course with a piece outside it), RaceGOW's when it does not. The walls the
+ * line is kept off are the walls src/render/scene.js builds, from the same
+ * object, so a gate past RaceGOW's wall is not one the solver walls off.
+ */
+function roomSize(course) {
+  const r = course && course.room;
+  if (r && Number.isFinite(r.width) && Number.isFinite(r.depth) && Number.isFinite(r.height)) {
+    return r;
+  }
+  return { width: ROOM_WIDTH * MICRO_SCALE, depth: ROOM_DEPTH * MICRO_SCALE, height: ROOM_HEIGHT * MICRO_SCALE };
 }
 
 /*
@@ -361,7 +376,8 @@ export function solidsOf(course) {
         b: [s.x + cx * half, s.baseY, s.z + cz * half],
         r: rb,
       });
-      if (s.baseY > rb + 0.05) {
+      /* A length of frame pipe stands on the frame's uprights and has no legs (isPvcPipe). */
+      if (s.baseY > rb + 0.05 && !s.pvc) {
         const legR = Math.max(0.012, Math.min(0.02, rb * 0.5));
         const lx = Math.max(0, w / 2 - Math.min(0.14, w * 0.1));
         for (const sg of [-1, 1]) {
@@ -376,16 +392,14 @@ export function solidsOf(course) {
     }
     unmodelled.push(type);
   }
-  for (const l of course.loose ?? []) {
+  for (const l of [...(course.loose ?? []), ...(course.companions ?? [])]) {
     if (!l.structure.unbuilt) {
       frameCaps({ ...l.structure, x: l.x, z: l.z, baseY: l.baseY, shape: l.shape }, l.yaw, l.pitch ?? 0, caps);
     }
   }
   /* The walls and the ceiling: the inner faces are the room, the boxes are
    * 0.1 of a true metre thick as scene.js builds them. */
-  const W = ROOM_WIDTH * MICRO_SCALE;
-  const D = ROOM_DEPTH * MICRO_SCALE;
-  const H = ROOM_HEIGHT * MICRO_SCALE;
+  const { width: W, depth: D, height: H } = roomSize(course);
   const T = 0.10 * MICRO_SCALE;
   boxes.push({ lo: [-W / 2 - T, -1, -D / 2 - T], hi: [-W / 2, H, D / 2 + T] });
   boxes.push({ lo: [W / 2, -1, -D / 2 - T], hi: [W / 2 + T, H, D / 2 + T] });
@@ -598,7 +612,7 @@ function knotsOf(course, tuning) {
   }
   const need = CRAFT_SWEEP + tuning.margin;
   const ymin = need;
-  const ymax = ROOM_HEIGHT * MICRO_SCALE - need - 0.15;
+  const ymax = roomSize(course).height - need - 0.15;
   for (const raw of course.knots) {
     /* The builder's own steering knots are left out. A wrap round a stack or
      * a gate the lap comes back through was put where the builder's fixed
@@ -1091,8 +1105,8 @@ function prepare(course, options) {
     loops,
     ymin,
     ymax,
-    halfX: (ROOM_WIDTH * MICRO_SCALE) / 2 - need,
-    halfZ: (ROOM_DEPTH * MICRO_SCALE) / 2 - need,
+    halfX: roomSize(course).width / 2 - need,
+    halfZ: roomSize(course).depth / 2 - need,
   };
 }
 

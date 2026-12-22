@@ -52,9 +52,13 @@
  *
  * MODULES is every .js file git tracks under src/ and configs/, not a walk,
  * because it has to cover what a boot imports dynamically as well, which a
- * walk does not follow. A module left out of it loads at its bare address,
- * the old behaviour for that one file; one that is never imported is an
- * entry in an import map and nothing else.
+ * walk does not follow; and then every tracked module those import from
+ * outside the two folders, which is tests/lib/simmod.js today (see
+ * servedModules). A module left out of it loads at its bare address, the
+ * old behaviour for that one file, and a browser keeps that address four
+ * hours: a page whose other modules are a deploy newer than it calls what
+ * is not there (bug-bc53a912). One that is never imported is an entry in an
+ * import map and nothing else.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -85,7 +89,47 @@ const MAP_LIST = join(ROOT, 'src/maps/preload.js');
  * three, then main.js, and main.js loads the boot map, the Track. */
 const BOOT_ROOTS = ['src/boot.js', 'three', 'src/main.js', 'src/maps/custom.js'];
 /* Each lazily loaded map, by the id registry.js gives it. */
-const MAP_ROOTS = { city: 'src/maps/city/index.js', built: 'src/maps/built/index.js' };
+const MAP_ROOTS = {
+  city: 'src/maps/city/index.js',
+  built: 'src/maps/built/index.js',
+  house: 'src/maps/house/index.js',
+  heads: 'src/maps/heads/index.js',
+  bardwell: 'src/maps/bardwell/index.js',
+  warehouse: 'src/maps/warehouse/index.js',
+  goats: 'src/maps/goats/index.js',
+  sunny: 'src/maps/sunny/index.js',
+  factory: 'src/maps/factory/index.js',
+  airfield: 'src/maps/airfield/index.js',
+  drift: 'src/maps/drift/index.js',
+  ball: 'src/maps/ball/index.js',
+  moto: 'src/maps/moto/index.js',
+  park: 'src/maps/park/index.js',
+  yume: 'src/maps/yume/index.js',
+  ekimae: 'src/maps/ekimae/index.js',
+  arctic: 'src/maps/arctic/index.js',
+  northpole: 'src/maps/northpole/index.js',
+  sqbando: 'src/maps/sqbando/index.js',
+  sqtrees: 'src/maps/sqtrees/index.js',
+  dunes: 'src/maps/dunes/index.js',
+  alps: 'src/maps/alps/index.js',
+  towers: 'src/maps/towers/index.js',
+  dock: 'src/maps/dock/index.js',
+  dome: 'src/maps/dome/index.js',
+  shiokaze: 'src/maps/shiokaze/index.js',
+  cedar: 'src/maps/cedar/index.js',
+  touge: 'src/maps/touge/index.js',
+  office: 'src/maps/office/index.js',
+  kaza: 'src/maps/kaza/index.js',
+  sana: 'src/maps/sana/index.js',
+  rally: 'src/maps/rally/index.js',
+  fmx: 'src/maps/fmx/index.js',
+  hotaru: 'src/maps/hotaru/index.js',
+  fest: 'src/maps/fest/index.js',
+  haikyo: 'src/maps/haikyo/index.js',
+  hayate: 'src/maps/hayate/index.js',
+  concert: 'src/maps/concert/index.js',
+  school: 'src/maps/school/index.js',
+};
 
 /* three@0.160.0's add-ons, and what each imports besides 'three'. Read off
  * the CDN files for exactly this version. */
@@ -115,13 +159,51 @@ function importMap(fresh) {
   return JSON.parse(m[1]);
 }
 
-/* Every module this site serves: what git tracks under src/ and configs/,
- * less fresh.js itself, which is a classic script the pages load by hand. */
+/* The relative specifiers a module imports with a literal import(), which
+ * staticImports does not read. Only for MODULES: the preload lists follow
+ * static imports alone, as the comment at the top says. */
+function dynamicImports(src) {
+  return [...src.matchAll(/\bimport\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/g)].map((m) => m[1]);
+}
+
+/*
+ * Every module this site serves: what git tracks under src/ and configs/,
+ * less fresh.js itself, which is a classic script the pages load by hand,
+ * AND every tracked module one of those imports from anywhere else.
+ *
+ * The second half is bug-bc53a912. The shell's whole plant wrapper is
+ * tests/lib/simmod.js, imported by src/main.js and the builder's view3d.js,
+ * and it was outside the two folders, so the import map never gave it the
+ * deploy's address. On 2026-11-07 e6f9541 added Sim.readClock there and the
+ * call to it in main.js in one commit. A pilot who had flown before that
+ * reached main came back inside the four hours the domain lets a browser
+ * keep a script: main.js came at the new deploy's address, simmod.js at its
+ * bare one, out of the cache, without readClock, and the first flying frame
+ * threw "sim.readClock is not a function". Following the imports out of the
+ * two folders covers that file and any like it later. A file git does not
+ * track is not served, so it is not listed.
+ */
 function servedModules() {
-  const out = execFileSync('git', ['ls-files', '-z', '--', 'src', 'configs'], { cwd: ROOT, encoding: 'utf8' });
-  return out.split('\0')
-    .filter((f) => f.endsWith('.js') && f !== 'src/fresh.js')
-    .sort();
+  const git = (...paths) => execFileSync('git', ['ls-files', '-z', '--', ...paths], { cwd: ROOT, encoding: 'utf8' })
+    .split('\0').filter((f) => f.endsWith('.js'));
+  const tracked = new Set(git());
+  const out = new Set(git('src', 'configs').filter((f) => f !== 'src/fresh.js'));
+  const queue = [...out];
+  while (queue.length > 0) {
+    const from = queue.pop();
+    const src = readFileSync(join(ROOT, from), 'utf8');
+    for (const spec of [...staticImports(src), ...dynamicImports(src)]) {
+      if (!spec.startsWith('./') && !spec.startsWith('../')) {
+        continue;
+      }
+      const id = posix.normalize(posix.join(posix.dirname(from), spec));
+      if (!out.has(id) && tracked.has(id) && id !== 'src/fresh.js') {
+        out.add(id);
+        queue.push(id);
+      }
+    }
+  }
+  return [...out].sort();
 }
 
 /* The specifiers a module imports statically. */

@@ -8,7 +8,7 @@
  * the far end that describes one browser, and this file is the reason there
  * cannot be, because it is the only thing that sends anything.
  *
- * THREE EVENTS AND NOTHING ELSE.
+ * THREE EVENTS, AND THE FUNNEL STEPS BELOW THEM.
  *
  *   visit    once per browser per UTC day, across the simulator, the
  *            builder and the board. Carries which page, and a BOOLEAN
@@ -18,6 +18,12 @@
  *   flush    once a minute while a session is open, and again the moment
  *            the page goes away. Carries laps, flight seconds and crashes
  *            since the last one, and a random per tab handle.
+ *
+ * A FOURTH KIND, `funnel`, is one word per step of a first flight (open,
+ * flight, takeoff, gate1, gate3, lap1, min5), sent once per page load, with a
+ * boolean for whether this browser had never flown before the load. It is a
+ * counter on the board like the rest, and it carries no order, no time and
+ * no identifier.
  *
  * WHAT IS NOT IN ANY OF THEM, and has nowhere to go if somebody adds it
  * later: an address, a user agent, a screen size, a pilot name, a track id,
@@ -546,13 +552,31 @@ function bounded(value, max) {
  * a tab that lives for an hour sends sixty small numbers rather than one
  * growing one.
  */
-export function createFlightStats({ describe, url = eventsUrl() } = {}) {
+export function createFlightStats({ describe, fresh = false, url = eventsUrl() } = {}) {
   const tab = newTab();
+  /* THE FIRST MINUTES (the owner's ask of 2026-12-22, and FUNNEL_STEPS in
+   * the board's src/validate.js, which is the list that decides). Each step
+   * is sent once per page load, with whether this browser had never flown
+   * before the load: `fresh` is read ONCE, here, because it turns false the
+   * moment the flight screen comes up. A step is a beacon like every other
+   * event and costs the frame nothing. */
+  const newPilot = Boolean(fresh);
+  const stepsSent = new Set();
+  let gates = 0;
+  let lapEver = false;
+  function step(name) {
+    if (stopped || stepsSent.has(name)) {
+      return false;
+    }
+    stepsSent.add(name);
+    return sendEvent({ kind: 'funnel', step: name, fresh: newPilot }, url);
+  }
   let started = false;
   let laps = 0;
   let lapsSeen = null;
   let crashes = 0;
   let flightMs = 0;
+  let flownMs = 0;
   let lastTick = 0;
   let nextFlush = 0;
   let stopped = false;
@@ -618,8 +642,12 @@ export function createFlightStats({ describe, url = eventsUrl() } = {}) {
       const was = lastTick;
       lastTick = wall;
 
+      if (state && state.onFlight) {
+        step('flight');
+      }
       if (state && state.started && !started) {
         started = true;
+        step('takeoff');
         nextFlush = wall + FLUSH_MS;
         const f = facts();
         sendEvent({
@@ -636,7 +664,12 @@ export function createFlightStats({ describe, url = eventsUrl() } = {}) {
        * the pilot was not flying for any of it.
        */
       if (state && state.flying && was > 0 && wall > was) {
-        flightMs += Math.min(wall - was, 1000);
+        const gap = Math.min(wall - was, 1000);
+        flightMs += gap;
+        flownMs += gap;
+        if (flownMs >= 300_000) {
+          step('min5');
+        }
       }
       if (state && Number.isFinite(state.laps)) {
         if (lapsSeen == null) {
@@ -644,6 +677,10 @@ export function createFlightStats({ describe, url = eventsUrl() } = {}) {
         } else if (state.laps > lapsSeen) {
           laps += state.laps - lapsSeen;
           lapsSeen = state.laps;
+          if (!lapEver) {
+            lapEver = true;
+            step('lap1');
+          }
         } else if (state.laps < lapsSeen) {
           /* A reset, a new course or a map swap. The count starts again
            * rather than going negative. */
@@ -654,6 +691,34 @@ export function createFlightStats({ describe, url = eventsUrl() } = {}) {
         nextFlush = wall + FLUSH_MS;
         flush();
       }
+    },
+
+    /* One step by name, for the shell: `open` when the page boots. Only the
+     * names on the board's list are accepted there. */
+    step,
+
+    /* A gate counted, from the one place the race says so. */
+    noteGate() {
+      if (!started || stopped) {
+        return;
+      }
+      gates += 1;
+      if (gates === 1) {
+        step('gate1');
+      } else if (gates === 3) {
+        step('gate3');
+      }
+    },
+
+    /* Seconds in the air since this page loaded, for the Steam line's
+     * choice of words (steamfit.js). Read on leaving a flight only. */
+    flownSeconds() {
+      return Math.floor(flownMs / 1000);
+    },
+
+    /* How the pilot is flying right now: gamepad, touch or keyboard. */
+    inputKind() {
+      return facts().input;
     },
 
     /* A crash, from the one place the shell declares one. */

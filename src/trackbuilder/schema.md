@@ -92,6 +92,7 @@ the file.
   "trackClass": "full",
   // "mode": "freestyle",       written only on a freestyle map
   // "scene": { ... },          a map's time of day and ground, when not the default
+  // "night": true,             a five inch race flown at night, when it is one
   "field":    { ... },
   "settings": { ... },
   "branding": { ... },
@@ -111,6 +112,7 @@ the file.
 | `trackClass` | `"full"` or `"micro"` | Which kind of track. `full` is the sixty metre field flown on a 5 inch through MultiGP sized gates; `micro` is a RaceGOW room flown on a 65 mm whoop. It decides the palette, the sizes a new element gets, the grid, the warnings and which autosave seat and board the track belongs to. Always written; read as `full` when absent, which is what every version 2 document is. A freestyle map is always `full`. |
 | `mode` | `"freestyle"`, or absent | **Written only on a freestyle map.** Absent means a race track, which is every document written before maps existed, so no race track's bytes changed when maps arrived. Anything other than `"freestyle"` reads as a race track. See **Freestyle maps**. |
 | `scene` | object, or absent | **A map's only, and written only when it is not the default.** Its time of day and its ground; see **The scene** under **Freestyle maps**. Absent reads as golden hour over concrete, which is what every map looked like before the block existed. Never read or written on a race track. |
+| `night` | `true`, or absent | **A five inch race track's only, and written only when it is on.** The track is flown under a dark sky with a moon, and LED strip round every gate and up every flag (`NIGHT` in `src/render/scene.js`). The track's choice, so everybody who flies it flies the same picture. Anything but `true` reads as a day race, silently; never read or written on a whoop room or a map. |
 | `field` | object | The ground the course stands on. |
 | `settings` | object | Per track tuning for the derived racing line. |
 | `branding` | object | The sponsors' logos the course is dressed in. Optional; see below. |
@@ -241,9 +243,12 @@ course; that is what `sequence` is for.
 | `style` | `"plain"`, or absent | **Apertures only.** The dress a gate wears besides the MultiGP one. A MultiGP gate in the world has a printed sleeve round each upright and a header board wider than the frame; `plain` has no sleeves and a header board exactly as wide as the frame, so a pennant on the header stands on the upright and the bays of a wall sit end to end. Written only when set, so every gate that exists serialises as it did. Only a vertical, square gate has a dress. A value this build does not know is dropped on read with a repair note. See `isPlain` in `elements.js`. |
 | `letter` | `"A"` to `"Z"` | **Letters only.** Which capital the element is: one character, in capitals. A word that is not one of the twenty six reads as `"A"` and says so in the repairs; one in lower case is read as the capital without a word. Not a dimension. The shape of the pipe and of each gap is the capital's, kept in `src/props/letters.js` and not in the document, so there is no polygon in a track to get wrong. Written on every letter and on nothing else. See **A letter** below. |
 | `logoId` | string | **Ground logos only.** The `id` of the entry in `branding.logos` this footprint is painted with. Empty means the course's first logo. Not a dimension. |
+| `crop` | object, or absent | **Ground logos only.** A STICKER: the piece of the logo picture this decal wears, `{ x, y, w, h }`, as shares of the picture's width and height, `y` counted down from its top edge. The piece is fitted in the footprint as a whole logo is. A map carries at most five logos and the board holds each to 256 kB, so a sticker bomb is one sheet in one slot and each sticker names its piece of it; every sticker cut from one sheet is drawn as one mesh on one texture. Anything that is not a rectangle inside the picture is dropped on read and the decal wears the whole logo. Written only on a sticker. See `cropOf` in `model.js`. |
+| `achievement` | string, or absent | **Ground logos only.** What finding this decal is called, at most 24 characters. A decal with one is found in flight the way a partner's mark is (fly up to it and look at it) and the callout letters this word; the finding is kept in this browser. Written only when not empty. See `achievementOf` in `model.js` and `stickers` in `src/maps/README.md`. |
 | `unbuilt` | `true`, or absent | **Apertures only.** The opening is a GAP IN THE LATTICE rather than a gate with a frame of its own: it scores, it lights, it carries its number and it pins the racing line, and no pipe is built for it in the world, the export, the preview or the card. The pipe that bounds it belongs to the structures around it. Written only when true, so an ordinary gate's JSON is unchanged. RaceGOW builds this way wherever a leg is carried up past a bar: the opening over the bar has the bar below and a pole beside and nothing else, and drawing a square there puts PVC in mid air. A `gate` with it set and nothing else different is the builder's **invisible gate**, and a `letter` with it set is a letter that is its gaps alone: see **An invisible gate** below. See `isUnbuilt` in `elements.js` and `TRACK-FROM-GIF.md`. |
 | `unbuiltSides` | array of strings, or absent | **Apertures only.** The sides of the frame that have no pipe, taken away one at a time: any of `"top"`, `"bottom"`, `"left"`, `"right"`, each once, written in that order. The opening still scores, lights, carries its number and pins the racing line; only the pipe is gone, along with what belongs to it (an upright's foot, fittings and printed sleeve, the top bar's header board). Four sides per STRUCTURE: `left` and `right` are the two uprights, the whole height of a stack, `top` is the bar over the top opening and `bottom` the bar under the lowest. A bar between two openings of a stack holds both up and is not one of the four. Left and right are as seen facing the gate, the same reading `flagSide` has: `left` is the `-widthAxis` upright and `top` the `+heightAxis` bar. Written only when at least one side is missing, so a gate with all four is the same JSON it was before this existed; a name that is not a side is dropped on read with a repair note. `unbuilt: true` means all four and more (no pipe at all), and wins when both are present. See `FRAME_SIDES` in `elements.js`, and `meshSidesFor` in `src/game/trackdoc.js` for how the race field, which builds each gate facing its first pass, turns these into its own frame. |
 | `unbuiltPoles` | array of strings, or absent | **Stacks of square openings only** (`levels` 2 or more). One opening's stretch of an upright taken away on its own, as `"left:0"` or `"right:2"`: the side as in `unbuiltSides`, the opening counted from the bottom. It is the finer spelling of `unbuiltSides`, whose `left` and `right` still take the whole upright, and a stretch of an upright already gone that way is not written. When every stretch of one upright has gone it is written as that side in `unbuiltSides` instead, so a document says one thing one way. Added 2026-10-04 at the owner's request: deleting one gate's side of a double or triple stack took the pole of all of them. The printed sleeve is one board the height of the stack, so an upright missing a stretch has none. The 2D plan draws no mark for a stretch. Written only when not empty, so every gate that exists is the JSON it was; a stretch this piece does not have is dropped on read with a repair note. See `unbuiltPolesOf` in `elements.js` and `framePoles` in `src/game/trackdoc.js`. |
+| `pvc` | `true`, or absent | **Poles and horizontal poles only.** A length of frame pipe rather than a race piece: drawn in the frame's white rather than a pole's red or a hurdle's bands, and a horizontal pole with it has no legs of its own, because it rests on the uprights of the frame it belongs to. Written by the TinyLaps import (`importtinylaps.js`), whose tracks are frames of PVC that hold invisible gates up. Written only when true, so every pole and hurdle that exists is the JSON it was; anything but `true`, or on any other type, is dropped on read. The collider is the same either way. See `isPvcPipe` in `elements.js`. |
 | `group` | string, or absent | **Apertures only.** A name shared by the gates that are one object: today, the faces of a cube. A name and nothing else, at most 40 characters, made by the builder (`grp-1`, `grp-2`) and meaningful only to be the same on every member; anything that is not a non-empty string is dropped on read with a repair note, so the gate is on its own. The builder selects, moves, turns, copies and removes a group as one piece, and a group is not replaced with another part. Written only when there is one, so a gate on its own is the same JSON it was before this existed. A gate in a group is BUILT in the world whether or not the flying order goes through it, as solid pipe with nothing to score, which a gate on its own is not: see `loose` in `src/game/trackdoc.js` and **A cube** below. |
 
 ### Nothing floats
@@ -285,7 +290,7 @@ Four kinds of thing are left alone, because nothing built is held up:
 
 The rule is `needsSeat` and `seatFloating` in `src/trackbuilder/seat.js`, and a
 map's half, which needs the solids, is `seatDocument` in
-`src/maps/built/place.js`. FAI Turkiye 2024, imported from Velocidrone, was
+`src/maps/built/place.js`. FAI Turkiye 2024, imported from a .trk file, was
 stored with four flags 20 m up and a gate 15 m up over a rooftop that the field
 does not have, and a pilot could clear them neither where they hung nor where
 they should have stood (29 September 2026).
@@ -513,7 +518,7 @@ a marker so that the rule above gives it what it needs: the knot lands at
 `position + clearance * side`, and its clearance is zero, so the knot is the
 point itself and the tangent comes from the run of the course. It is drawn in
 the builder so an author can grab it, and nothing is built for it on the race
-field. It exists because imported courses need it: Velocidrone lets an author
+field. It exists because imported courses need it: the .trk format lets an author
 drop an invisible trigger volume in open air to pin the racing line where there
 is no gate, and a course that reads one of those as a gate puts obstacles on
 the field that are not on the real track.
@@ -611,10 +616,37 @@ simulator flies it as a freestyle map in the town's art style
   the race canvas, and the builder takes `?mode=` out of the address once it
   has read it, so a reload opens whatever the author switched to since.
 * It has **a scene**, a time of day and a ground, below.
-* **Nothing on a map is in `sequence`.** The builder never adds to it, and a
-  gate placed on a map is furniture: solid, drawn in the town's palette, and
-  flown through for style. `settings` is written and means nothing on a map.
+* **A map may have a race.** A gate placed on a map is furniture: solid,
+  drawn in the town's palette, and flown through for style. Its author can
+  also put gates in order, and then `sequence` is the map's race, read the
+  way a track's is. See **A race on a map** below. A map with an empty
+  `sequence`, which is every map written before 2026-12-07, has no race.
+  `settings` is written and means nothing on a map.
 * The race warnings do not apply to a map. It has its own, below.
+
+### A race on a map
+
+The owner's ask of 2026-12-07: a map's builder can order the gates they
+placed into a track, and the map flies it as one. Nothing new is written:
+it is `sequence`, exactly as a race track's, entries pointing at a gate, a
+flag, a cone or a pole on the map.
+
+* **Adding a piece to a map's race pins its heading** (`yawOverridden`
+  written `true`), because a gate on a map stands where its author threaded
+  it between buildings and turning it to face along the line would put it
+  in a wall. Only the entry sign is chosen for it, and Reverse flips it.
+* **The simulator reads it with `courseFromDocument`**, as it reads a race
+  track, with one difference: a map's gates are scored at the document's
+  own size, because a map stands them up at that size
+  (`src/props/course.js`), where a race field builds its gates 15 percent
+  larger.
+* **It is timed beside the run, the way a yard track is**
+  (`src/maps/built/gaterace.js`, `src/game/yardrace.js`): the map stays a
+  freestyle map, the clock starts on the first gate, the next gate is lit
+  and the flight line shows the way, and flying well away from the race
+  puts it back to its first gate. A race of flags alone has nothing to
+  start a clock on and is not timed.
+* The race warnings do not apply to a map; its own do.
 
 ### The scene
 
@@ -692,6 +724,7 @@ different wreck, advert or colour.
 | `hollowChimney` | none | Industrial | any |  | `height` 30 m [8, 80], `radius` 3 m [2.4, 7], `door` 2.8 m [1.6, 8] |
 | `pylon` | Y | Industrial | any |  | `height` 28 m [12, 60] |
 | `turbine` | none | Industrial | any |  | `height` 48 m [15, 100], `blade` 28 m [6, 60], `spin` 0 [0, 1] fraction |
+| `windmill` | none | Industrial | quarter |  | `height` 14 m [8, 30], `sail` 10 m [4, 16], `speed` 12 [0, 30] count, `spin` 0 [0, 1] fraction |
 | `containers` | 8 | Industrial | quarter | `40ft` `20ft` `40ft open` | `stack` 2 [1, 5] count, `variant` 1 [1, 99] count |
 | `scaffold` | K | Industrial | quarter | `open` `netted` | `width` 10 m [2.5, 40], `height` 10 m [2, 40], `depth` 1.55 m [1.55, 2.5] |
 | `bridge` | 9 | Street | quarter | `road` `footbridge` | `span` 24 m [6, 80], `width` 8 m [2, 20], `height` 6 m [3, 20], `piers` 1 [0, 6] count |
@@ -706,6 +739,8 @@ different wreck, advert or colour.
 | `quarterPipe` | I | Skate | quarter |  | `height` 2.4 m [0.8, 5], `width` 6 m [2, 20], `deck` 1.4 m [0.6, 6] |
 | `tree` | T | Nature | any | `sakura` `street` `pine` | `size` 1x [0.5, 3] scale, `variant` 1 [1, 99] count |
 | `gap` | J | Scoring | any |  | `width` 4 m [1, 40], `height` 3 m [1, 40] |
+| `balloonChase` | none | Scoring | any |  | `radius` 80 m [30, 200], `height` 14 m [8, 40], `speed` 1x [0.5, 1.5] scale |
+| `cat` | none | Nature | any |  | `size` 2x [1, 4] scale, `roam` 15 m [8, 30] |
 
 The furniture a map may also hold is the builder's own: `gate`,
 `flaggedGate`, `doubleStack`, `ladder`, `diveGate`, `barrier`,
@@ -789,6 +824,52 @@ has one straight down, 1 is 0 again). `height` is the hub's, and `blade` is
 held to what that leaves it: the lowest blade tip hangs at least 2.5 m over the
 ground. The rotor stands ahead of the tower far enough that a blade hanging
 straight down clears the tower by the gap rule's 1.4 m.
+
+### A windmill whose sails turn
+
+The owner's ask of 16 October 2026, "windmill with rotating blades".
+**`windmill`** is a white tower mill with a dark cap and four sails on two
+stocks, a canvas sail on a red lattice behind each stock and a narrow board
+ahead of it, turning anticlockwise as you face them. The sails face the
+heading. `height` is the hub's; `sail` is a sail's length from the hub, held
+to what the height leaves it so the lowest sail tip hangs at least 2 m over
+the windmill's foot; `speed` is turns a minute, 0 for sails that stand still;
+`spin` is where they stand at the start of the lap clock, as a fraction of
+the quarter turn four sails have. The sails stand off the tower so the lowest
+clears it by more than the gap rule's 1.4 m.
+
+The tower, cap, windshaft and hub are solids like any asset's. The sails are
+NOT parts, because a part does not move: they are drawn as a group the map
+turns (`PropKit.turning` in `src/props/kit.js`, `mountTurning` in
+`src/maps/built/index.js`), and made solid by the shell every step of the
+physics, as the town's train is, from the same angle the drawing reads, a
+pure function of the step count (`src/props/windmill.js`). Clipping a sail is
+a hit like clipping a wall. The layout lists the disc they turn through as a
+part that is neither solid nor drawn (`sweep`), so the plan shows it and the
+`fs-sails` warning sees anything standing in it. A windmill takes the top 32
+of the physics' 64 moving box slots for its sails, so a map with one drives at
+most 32 cars. Its heading is a quarter turn, because the sails' boxes keep to
+the compass.
+
+### A balloon chase
+
+The owner's ask of 17 October 2026, "the balloon chase should be an element i
+can add into a map that i'm building rather than a menu option".
+**`balloonChase`** puts a light plane over the map that flies clean lines and
+streams balloons behind it to pop: ninety second rounds that start at the
+first moment flown, every ninth balloon gold and worth three, and the best
+score kept in the browser per map. The plane flies round the piece's
+`position` out to `radius`, never lower than `height` over the ground and
+higher wherever something stands in its way: it reads the map's solids once
+when the map is flown and keeps 7 m over them. `speed` scales its 11 to 25 m/s.
+
+Nothing of it is solid and nothing of it reaches the physics: the plane, the
+balloons and their pops are drawn and judged by the shell
+(`src/game/balloons.js`, `src/render/balloons.js`). The layout is one part
+that is neither solid nor drawn (`sweep`), a 6 m square, so the plan shows
+where it stands and the pick box holds it. A map flies the first
+`balloonChase` it holds; a second one is not flown and `fs-balloons` says so.
+A map without one loads no part of the game.
 
 ### An asset's own frame
 
@@ -942,6 +1023,9 @@ through is a trap, not a line.
 | `fs-pads-seat` | warn | the pads' Base is more than 5 cm from what the craft's mat stands on, or the row stands across two heights |
 | `fs-overlap` | warn | two elements' solids run into each other by more than a centimetre |
 | `fs-slot` | warn | a space between two elements' solids wider than 5 cm and narrower than 1.4 m |
+| `fs-sails` | warn | an element's solids stand in the disc a windmill's sails turn through, which `fs-overlap` cannot see because the sails are not solids |
+| `fs-balloons` | warn | a second `balloonChase` on the map, which is not flown: a map flies the first one it holds |
+| `fs-cats` | warn | a fourth `cat` on the map, which is not in it: a map has room for three |
 | `fs-gap-blocked` | warn | a named gap has a solid across its window |
 | `fs-outside` | warn | an element stands outside the plot, or its solids reach more than half a metre past its edge |
 | `fs-buried` | warn | an asset is sunk wholly under the ground (its highest solid top is within 2 cm of the paving or under it), so nothing of it is drawn or solid |

@@ -622,7 +622,10 @@ const BEHAVIOUR = `(() => {
          * actually drawn. A two option row that fits on the row is a
          * segment strip and is the fix; a two option row that does not is
          * still a menu opened to answer yes or no. */
-        if (it && it.options && it.options.length === 2 && !ui.fitsAsSegments(it)) {
+        /* A pickOnly row opens its list on purpose and never steps (the
+         * Tune row, tunePickItem in src/ui/ui.js: a tune swap costs the
+         * lap), so two tunes on it are a choice of machine, not a yes or no. */
+        if (it && it.options && it.options.length === 2 && !it.pickOnly && !ui.fitsAsSegments(it)) {
           offenders.push(name + ':' + it.label);
         }
       }
@@ -962,6 +965,67 @@ const BEHAVIOUR = `(() => {
     ui.show('quad');
     ui.back();
     trips.paused = ui.screen;
+
+    /* Settings from the pause, then a room of its own (Advanced, Stick
+     * help): Back is Settings, and Back again the pause. The menu sweep of
+     * 2026-11-11 found both skipping Settings straight to the pause. */
+    for (const door of ['advanced', 'stickhelp']) {
+      ui.show('title');
+      ui.roomFrom = null;
+      ui.returnTo = 'paused';
+      ui.show('paused');
+      ui.act('pilot');
+      ui.act(door);
+      const hops = [ui.screen];
+      ui.back(); hops.push(ui.screen);
+      ui.back(); hops.push(ui.screen);
+      trips['pause-' + door] = hops;
+    }
+
+    /* Change map, from the pause and from Results (the Discord ask of
+     * 2026-11-13). The row is the way's own picker, opened with the run
+     * kept: Back is the screen it was opened from, and the row is named for
+     * what the seat is, a map or a track. Not in a room, not in a lesson. */
+    const changeRows = {};
+    for (const [mode, label, door] of [['freestyle', 'Change map', 'freestyle'], ['race', 'Change track', 'courses']]) {
+      for (const from of ['paused', 'results']) {
+        ui.show('title');
+        ui.roomFrom = null;
+        ui.returnTo = from === 'paused' ? 'paused' : null;
+        ui.mode = mode;
+        ui.show(from);
+        const row = ui.items().find((it) => it.action === door && it.label === label);
+        const key = mode + '-' + from;
+        changeRows[key] = { row: Boolean(row) };
+        if (row) {
+          ui.act(door);
+          changeRows[key].opened = ui.screen;
+          ui.back();
+          changeRows[key].back = ui.screen;
+        }
+      }
+    }
+    ui.show('title');
+    ui.roomFrom = null;
+    ui.returnTo = 'paused';
+    ui.mode = 'freestyle';
+    ui.roomInfo = { code: 'TEST', n: 2, host: true };
+    ui.show('paused');
+    changeRows.room = ui.items().some((it) => /^Change (map|track)$/.test(it.label));
+    ui.roomInfo = null;
+    trips.changeMap = changeRows;
+
+    /* Back from a way's rooms (the Tracks or Maps picker) is the gate's Fly
+     * solo page, never the list behind the gate (the owner, 2026-11-11, on
+     * that list: "this is the legacy screen"). */
+    ui.returnTo = null;
+    ui.roomFrom = null;
+    ui.show('title');
+    ui.mode = 'race';
+    ui.craftGate = false;
+    ui.act('courses');
+    ui.back();
+    trips.wayBack = [ui.screen, ui.onGate(), ui.gatePageNow()].join(' ');
 
     ui.returnTo = null;
     ui.roomFrom = null;
@@ -1351,6 +1415,10 @@ const BEHAVIOUR = `(() => {
     ui.craftGate = true;
     ui.mode = null;
     ui.show('title');
+    /* The cover has been Fly solo and Multiplayer since the front screen
+     * became a magazine (2026-10-26); the cards below are the Fly solo
+     * page's, so the page is turned first. */
+    ui.turnGate('solo');
     const gateItems = ui.items().filter((it) => ui.isStop(it));
     const gate = gateItems.map((it) => it.label);
     const cards = cardsOf();
@@ -1369,6 +1437,7 @@ const BEHAVIOUR = `(() => {
      */
     ui.mode = 'race';
     ui.show('title');
+    ui.turnGate('solo');
     ui.renderMenu();
     const modeSetGate = {
       isGate: ui.root.querySelector('.screen-title').classList.contains('is-gate'),
@@ -1501,19 +1570,21 @@ const BEHAVIOUR = `(() => {
        * drawing, then the builder's card with a photograph and no drawing,
        * and not a row among them: the whole point of the screen is that it
        * is not a menu. */
-      asksFour: gate.length === 4
-        /* The fourth card is the builder, under its one name since
-         * MENUS-PLAN.md 4.1: it was Map builder on this card and Track
-         * builder in the builder's own title. */
-        && gate.join() === 'Five inch racing,Whoop racing,Freestyle,Builder'
+      asksFour: gate.length === 5
+        /* The Career card leads (src/ui/ui.js CAREER_CARD, since the career
+         * came over from the Steam edition). The last card is the builder,
+         * under its one name since MENUS-PLAN.md 4.1: it was Map builder on
+         * this card and Track builder in the builder's own title. */
+        && gate.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder'
         && gateItems.filter((it) => !it.card).length === 0,
-      asCards: cards.length === 4 && cards.slice(0, 3).every((c) => c.shot && c.drawn)
-        && Boolean(cards[3].shot) && !cards[3].drawn,
+      asCards: cards.length === 5 && cards.slice(1, 4).every((c) => c.shot && c.drawn)
+        && Boolean(cards[0].shot) && !cards[0].drawn
+        && Boolean(cards[4].shot) && !cards[4].drawn,
       builderAction,
       modeSetGate,
       /* Four cards, laid out and visible, and the menu's own copy off the
        * screen, when the mode is answered and the aircraft is not. */
-      gateWithMode: modeSetGate.isGate && modeSetGate.cards.length === 4
+      gateWithMode: modeSetGate.isGate && modeSetGate.cards.length === 5
         && modeSetGate.cards.every((c) => c.wide) && modeSetGate.keepNote === 0,
       /* One press: the whoop is seated, the mode is race, the seat is a
        * track rather than a world, the gate is gone and no Freestyle row
@@ -1580,7 +1651,7 @@ const ESCAPE = `(() => {
  *
  * The rows that open the board were called Tracks and Statistics, Tracks
  * and Statistics on the web, Open Tracks and Statistics and Open on the
- * web, for one page that calls itself Tracks and times. Every row whose
+ * web, for one page that calls itself Maps and Tracks. Every row whose
  * action opens it says the board's own name now, or is the Published state
  * of the track's own row. The Tracks room's sheets are read too, by
  * choosing the seated card and the first board card, because that is where
@@ -1895,11 +1966,11 @@ async function main() {
       failures.push('board doors: no row that opens the board was found, so the name was not checked');
     }
     for (const d of boardDoors) {
-      if (!/Tracks and times/.test(d.label) && d.label !== 'Published') {
-        failures.push(`board doors: "${d.label}" on ${d.screen} opens the board under another name than Tracks and times`);
+      if (!/Maps and Tracks/.test(d.label) && d.label !== 'Published') {
+        failures.push(`board doors: "${d.label}" on ${d.screen} opens the board under another name than Maps and Tracks`);
       }
     }
-    notes.push(`board doors: ${boardDoors.length} rows open the board, every one as Tracks and times`);
+    notes.push(`board doors: ${boardDoors.length} rows open the board, every one as Maps and Tracks`);
 
     /* The fold pass's three assertions, per window. */
     const foldRows = [];
@@ -2114,7 +2185,7 @@ async function main() {
     } else {
       const g = b.modeGate;
       if (!g.asksFour) {
-        failures.push(`the gate opens on ${g.gate.join(', ') || 'nothing'}, not on the three ways in and the builder`);
+        failures.push(`the gate opens on ${g.gate.join(', ') || 'nothing'}, not on the career, the three ways in and the builder`);
       }
       if (!g.asCards) {
         failures.push(
@@ -2274,6 +2345,34 @@ async function main() {
       const d = rr.deep || [];
       if (d.join(' -> ') !== 'rates -> quad -> freestyle') {
         failures.push(`room return: freestyle to quad to rates and back twice went "${d.join(' -> ')}"`);
+      }
+      for (const door of ['advanced', 'stickhelp']) {
+        const hops = (rr['pause-' + door] || []).join(' -> ');
+        if (hops !== `${door} -> pilot -> paused`) {
+          failures.push(`room return: Settings from the pause, then ${door}, then Back twice went "${hops}"`);
+        }
+      }
+      const cm = rr.changeMap || {};
+      for (const key of ['freestyle-paused', 'race-paused', 'freestyle-results', 'race-results']) {
+        const c = cm[key];
+        if (!c || !c.row) {
+          failures.push(`change map: no Change map or Change track row on ${key}`);
+          continue;
+        }
+        const want = key.startsWith('race') ? 'courses' : 'freestyle';
+        if (c.opened !== want) {
+          failures.push(`change map: ${key} opened "${c.opened}", not "${want}"`);
+        }
+        const home = key.endsWith('paused') ? 'paused' : 'results';
+        if (c.back !== home) {
+          failures.push(`change map: Back from the picker opened from ${key} landed on "${c.back}", not "${home}"`);
+        }
+      }
+      if (cm.room) {
+        failures.push('change map: a room\'s pause offers Change map, and the host owns the map there');
+      }
+      if (rr.wayBack !== 'title true solo') {
+        failures.push(`room return: Back from Tracks landed on "${rr.wayBack}", not the gate's Fly solo page`);
       }
       if (rr.paused !== 'paused') {
         failures.push(`room return: a paused run lost its pause chain, Back landed on "${rr.paused}"`);

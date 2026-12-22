@@ -64,12 +64,30 @@
  * came that way; only their GPUs, Adreno and Mali, gave them away. A coarse
  * primary pointer is the tell available here: a Linux laptop with a touch
  * screen still points with its touchpad, a phone points with a finger.
+ *
+ * THE HEADSET THAT SAYS IT IS A LINUX DESKTOP, AND POINTS LIKE ONE. A Meta
+ * Quest runs Android, and its browser is Chrome for Android under Meta's
+ * name, so a radio meets Chrome's four axis fallback there exactly as on a
+ * phone: bug-31e24347 (an ExpressLRS radio, throttle lost) and bug-aceaa2c9
+ * (a HelloRadioSky V12, "El yaw no lo detecta") both arrived as four axes and
+ * seventeen buttons with no mapping, the phone tickets' shape. But it sends
+ * "X11; Linux x86_64; Quest 3" always, its Client Hints platform follows the
+ * string (Chromium keeps the two agreeing), and nothing makes its controllers
+ * a coarse pointer. So it read as Linux, and both pilots were sent to jstest-gtk and a
+ * wizard that cannot finish with a stick missing, never to the recipe that
+ * can bring the stick back. The browser names itself OculusBrowser in every
+ * version, and that is the tell. input.js asks the same question of the
+ * same string (androidChromeHost) for its guess of a radio's layout, with a
+ * copy of this pattern rather than an import, so that file keeps its two
+ * imports; scripts/input-selftest.js holds the two to the same answers.
  */
+export const ANDROID_BROWSER = /Android|OculusBrowser\//;
+
 export function stickPlatform(env = {}) {
   const ua = String(env.userAgent || '');
   const p = String(env.uaPlatform || '');
   const touch = Number(env.maxTouchPoints) || 0;
-  if (/android/i.test(p) || /Android/.test(ua)) {
+  if (/android/i.test(p) || ANDROID_BROWSER.test(ua)) {
     return 'android';
   }
   /* iPadOS asks for the desktop site by default and says Macintosh, with
@@ -87,14 +105,22 @@ export function stickPlatform(env = {}) {
     return 'mac';
   }
   if (/linux/i.test(p) || /Linux/.test(ua)) {
-    return env.coarse ? 'android' : 'linux';
+    /* The Steam game's shell is Electron, on a Linux PC or a Steam Deck,
+     * and never a phone whatever its pointer: androidChromeUa in
+     * src/input/input.js says the same. */
+    return env.coarse && !/Electron\//.test(ua) ? 'android' : 'linux';
   }
   return 'other';
 }
 
-/* Which browser, for the two whose own behaviour the advice names. */
+/* Which browser, for the ones whose own behaviour the advice names. 'quest'
+ * is Meta's browser on the headset: Chrome for Android underneath, with no
+ * Play Store to update it from, so the Android advice is worded for it. */
 export function stickBrowser(userAgent = '') {
   const ua = String(userAgent);
+  if (/OculusBrowser\//.test(ua)) {
+    return 'quest';
+  }
   if (/Firefox\//.test(ua)) {
     return 'firefox';
   }
@@ -202,7 +228,16 @@ export function radioBlind(platform, browser) {
  * on: move the stick so the browser shows the pad, or reload after plugging
  * it in.
  */
-export function noRadioNotice(platform, browser, then = 'move') {
+export function noRadioNotice(platform, browser, then = 'move', unflyable = null) {
+  /* Something IS plugged in, and the browser shows it without sticks: name
+   * it, and the setting, rather than send the pilot to plug in what they
+   * already have (bug-ca2e5b4b, unflyableNote above). */
+  if (unflyable && unflyable.length) {
+    const p = unflyable[0];
+    const n = Number(p.axes) || 0;
+    return `${p.name || 'Your joystick'} has ${n} ${n === 1 ? 'axis' : 'axes'} here, too few to fly.`
+      + '\nOn EdgeTX, set USB joystick mode to Classic, then replug it.';
+  }
   const blind = radioBlind(platform, browser);
   if (blind) {
     return `No radio or gamepad found.\n${blind.banner}`;
@@ -210,6 +245,31 @@ export function noRadioNotice(platform, browser, then = 'move') {
   return then === 'reload'
     ? 'No radio or gamepad found.\nPlug one in, set it to joystick mode, and reload.'
     : 'No radio or gamepad found.\nPlug one in, set it to joystick mode, then move it.';
+}
+
+/*
+ * A DEVICE THAT IS PLUGGED IN AND CANNOT FLY, said where its card would be.
+ * `list` is input.js's unflyableGamepads: a name and an axis count each.
+ *
+ * bug-ca2e5b4b: a RadioMaster Boxer the browser listed with 0 axes and 2
+ * buttons, which this page dropped without a word, so the pilot read it as
+ * the sim not detecting the radio. A browser shows an EdgeTX radio's sticks
+ * when the model's USB joystick is in Classic mode, eight axes; Advanced mode
+ * shows only what the pilot set up there, and a model with no channel set to
+ * an axis shows none. That is the one setting named, and it is named for
+ * EdgeTX only, because that is where it is known to live. Empty string for an
+ * empty list, so a caller can append it unconditionally.
+ */
+export function unflyableNote(list) {
+  if (!list || !list.length) {
+    return '';
+  }
+  const p = list[0];
+  const n = Number(p.axes) || 0;
+  const more = list.length > 1 ? `, and ${list.length - 1} more device${list.length > 2 ? 's' : ''},` : '';
+  return `${p.name || 'A joystick'}${more} is plugged in, but this browser shows it with ${n}`
+    + ` ${n === 1 ? 'axis' : 'axes'}, and flying needs four. On an EdgeTX radio, set the model's USB`
+    + ' joystick mode to Classic, then unplug the radio and plug it in again.';
 }
 
 export function capital(word) {
@@ -247,6 +307,11 @@ export function lostStickNotice(channel) {
 export function stickSay(view, platform = 'other', browser = '') {
   const v = view || {};
   if (!v.pad) {
+    /* The browser listed a device and this page could not fly it: say which
+     * and why, before any advice about plugging one in (bug-ca2e5b4b). */
+    if (v.unflyable && v.unflyable.length) {
+      return unflyableNote(v.unflyable);
+    }
     /* Where nothing a pilot does with a stick or a cable can matter, saying
      * "move a stick" is the wrong answer: see radioBlind. */
     const blind = radioBlind(platform, browser);
@@ -283,7 +348,8 @@ export function stickSay(view, platform = 'other', browser = '') {
   const dead = v.dead || [];
   if (dead.length) {
     const where = platform === 'android' && v.fourAxes
-      ? ' This phone is passing on four of your radio\'s axes, so if no bar moves, Chrome is dropping it.'
+      ? ` This ${browser === 'quest' ? 'headset' : 'phone'} is passing on four of your radio's axes,`
+        + ' so if no bar moves, Chrome is dropping it.'
       : '';
     return `${capital(channelList(dead))} did not move once in flight. Move ${dead.length > 1 ? 'those sticks' : 'that stick'}`
       + ` now and watch the bars.${where}`;
@@ -334,26 +400,40 @@ const RADIO_LINE = 'On the radio: choose USB joystick mode as you plug it in, be
  * line sums with it by default, and the stick would arrive offset by the
  * switch and clipped at one end.
  *
- * Chrome has a newer mapping behind a flag (ANDROID_UNKNOWN_GAMEPAD_EXTRA_
- * AXES) that keeps the rest as extra axes. Under it a radio arrives with
- * more than four axes, fourAxisPad is false, and none of this is shown.
+ * Chrome has a newer mapping behind a feature (ANDROID_UNKNOWN_GAMEPAD_EXTRA_
+ * AXES, enabled by default in Chromium's main branch by November 2026) that
+ * keeps the rest as extra axes. Under it a radio arrives with more than four
+ * axes, fourAxisPad is false, none of this is shown, and input.js flies the
+ * radio on the layout that mapping gives (androidExtraAxesPad). So updating
+ * Chrome is the first thing to try, and the copy says so before the recipe.
+ * Which stable release first carries it on by default was not found, so it
+ * names Chrome Beta too rather than a version.
  */
 export function platformHelp(platform, browser = 'chromium', facts = {}) {
   const four = facts.fourAxes ? ` Your radio is arriving as ${facts.axisCount || 4} axes.` : '';
   if (platform === 'android') {
+    /* A Quest's browser is Chrome for Android under another name, with the
+     * same four axis fallback and no Play Store: see ANDROID_BROWSER. */
+    const quest = browser === 'quest';
     return {
-      title: 'If no bar moves: Android',
+      title: quest ? 'If no bar moves: Meta Quest' : 'If no bar moves: Android',
       lines: [
-        'Chrome on Android passes on only four of a radio\'s channels and drops the rest: channels'
+        (quest ? 'The Quest\'s browser is Chrome for Android underneath, and it' : 'Chrome on Android')
+          + ' passes on only four of a radio\'s channels and drops the rest: channels'
           + ' 1 and 2, one of channels 3 and 4, and one of channels 5 and 6. Most radios send throttle'
           + ' on 3 and yaw on 4, so one of those two never arrives, most often yaw. Nothing in this'
           + ` page or any other can bring a dropped channel back, calibrating included.${four}`,
+        quest
+          ? 'Try this first: update the headset. Newer Chrome passes on every channel, and this page'
+            + ' reads a radio laid out that way without any setup, once the Quest\'s browser has caught up.'
+          : 'Try this first: update Chrome from the Play Store, or install Chrome Beta. Newer Chrome passes'
+            + ' on every channel, and this page reads a radio laid out that way without any setup.',
         'The fix is on the radio. Make a copy of the model you fly the sim with, because the copy'
           + ' gives up its channels 5 and 6, which often carry the arm switch. In the copy, on the'
           + ' Mixes page, clear channels 5 and 6 and give each of them one line whose source is the'
           + ' stick that does not arrive: Rud for yaw, Thr for throttle. Chrome keeps one of those two'
           + ' channels, so the stick comes through on it. Then run Calibrate sticks.',
-        'That should work on any EdgeTX or OpenTX radio, and nobody has confirmed it on a phone yet,'
+        `That should work on any EdgeTX or OpenTX radio, and nobody has confirmed it on a ${quest ? 'headset' : 'phone'} yet,`
           + ' so say whether it did with Report a bug from this screen. A radio whose channels cannot'
           + ' be changed, a DJI controller among them, needs a computer for now, which sees every axis.',
         RADIO_LINE,

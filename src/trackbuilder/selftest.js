@@ -33,14 +33,14 @@
 import {
   createTrack, createElement, createSequenceEntry, deserialize, elementById, normalize, isSequenceable, kindOf,
   roundTripsCleanly, serialize, aperturesOf, toPlain, startPadsOf, newElementId,
-  logoForDecal, dressOrder, LOGO_SLOTS, SCHEMA_VERSION,
-  SCENE_TIMES, SCENE_GROUNDS, SCENE_DEFAULT, sceneOf, deepClone, setSideBuilt, setPoleBuilt, setOpeningSize, gateWidthOf,
+  logoForDecal, cropOf, achievementOf, ACHIEVEMENT_MAX, dressOrder, LOGO_SLOTS, SCHEMA_VERSION,
+  SCENE_TIMES, SCENE_GROUNDS, SCENE_DEFAULT, sceneOf, isNightRace, deepClone, setSideBuilt, setPoleBuilt, setOpeningSize, gateWidthOf,
   groupMembers, expandGroups, elementNormal, apertureCenter, letterLayoutOf, openingNearest, setLetter, topOf,
 } from './model.js';
 import { applyAutoFaces, flipFace, setYaw, clearOverride, travelDirection, defaultYawFor } from './faces.js';
 import {
   addToSequence, addNextLevel, sequenceLabel, faceLabel, bendIndexFor, bendLineAt, gateNumbers,
-  neighboursOf, pinFacesAt, sequenceNumbers, removeElement, removeFromSequence,
+  neighboursOf, pinFacesAt, sequenceNumbers, removeElement, removeFromSequence, unsequencedElements,
 } from './sequence.js';
 import {
   applyFigure, matchingFigure, defaultFigure, upgradeStackedFigures, figuresFor, figureHandOf, wrapBetween, levelName,
@@ -51,7 +51,7 @@ import {
 import { collectWarnings, freestyleReport, labeller, FREESTYLE_SOLIDS_MAX } from './warnings.js';
 import { History } from './history.js';
 import { presetById } from './presets.js';
-import { docFromQuery, docFromHash, decodeTrack, encodeTrack, trackLink, canCompress } from './sharelink.js';
+import { docFromQuery, docFromHash, decodeTrack, decodeText, encodeTrack, trackLink, canCompress } from './sharelink.js';
 import { buildSheet, sheetHtml, sheetSvg, membersOf, mergeMembers, nodesOf, fittingKind, CORNERS, SECTION, FITTING_ALLOWANCE, compass } from './buildsheet.js';
 import {
   BUNDLE_FORMAT, BUNDLE_VERSION, bundleData, bundleEntries, evenRoute, mapSvg, trackSlug, dataText,
@@ -62,6 +62,8 @@ import {
   readCommunityLink, sendRound,
 } from './community.js';
 import { importFpvEvents, looksLikeFpvEvents, reportLines } from './importfpv.js';
+import { importTinyLaps, looksLikeTinyLaps, EXPORT_FLAG } from './importtinylaps.js';
+import { tinyLapsFromHash, shareFromTinyLapsText, publishTinyLaps } from '../share/tinylaps.js';
 import {
   passList, tagsOf, reuseOf, lanesOf, focusFor, aroundPass, stretchOf, flyAgain, apertureAt,
   removeLastPass, MAX_PASSES, spreadTags, arrowLanes,
@@ -78,10 +80,12 @@ import {
   wallOf, wallFlagsOf, setWallFlags, wallIsWoven, setWallWeave, reverseWall, flyOver,
   partGhosts, setWallSize, wallSizeOf,
   canBecomeLetter, canBeInvisible, placeInvisibleGate, setInvisible, turnIntoGate, turnIntoLetter,
-  WALL_MIN, WALL_DEFAULT, WALL_MAX, HURDLE, SPIRAL, ROUND_NAME, roundFlagOf, removeSpiral,
+  WALL_MIN, WALL_DEFAULT, WALL_MAX, HURDLE, SPIRAL, ROUND_NAME, roundFlagOf, removeSpiral, removeSpiralUp, flagForRound,
   BAR_HURDLE, HURDLE_LINES, HURDLE_SIZES, hurdleAngleOf, hurdleLineOf, hurdleSizeOf, hurdleTop, placeBarHurdle, setHurdleAngle,
-  setHurdleLine, setHurdleSize,
+  setHurdleLine, setHurdleSize, canBeFloating, canBeDecor, setFloating, setDecor,
+  joinGates, joinProblem, joinedMembers, splitJoined,
 } from './parts.js';
+import { frameParts as sharedFrameParts } from '../props/aperture.js';
 import {
   MANOEUVRES, SIZE_IDS, SIZE_FACTOR, FIGURE_BASE, baseFor, curveOf, figureName, isFigureName, netOf,
   parseFigureName, placeCurve, specOf,
@@ -96,18 +100,18 @@ import {
   runSpecOf,
 } from './runs.js';
 import { scaleOf, say } from './scale.js';
-import { envelopeFor, GATE_OPENING_DEFAULT, PIPE_OD as CUBE_PIPE_OD, inches } from './racegow.js';
+import { envelopeFor, GATE_OPENING_DEFAULT, PIPE_OD as CUBE_PIPE_OD, PIPE_OD, inches } from './racegow.js';
 import {
   RAD, DEG, wrapAngle, gateSupportFeet, apertureFrame, GATE_POST_R_SCALE, leftOf,
 } from './geometry.js';
 import {
   FRAME_SIDES, frameSidesOf, hasMissingSides, unbuiltSidesOf, unbuiltPolesOf, poleBuilt, uprightIntact, isPlain, wallPitchFor, WHOOP_TOOLS, labelOf, trackClassOf,
-  FIVE_INCH_PIECES, FIVE_INCH_TOOLS, WHOOP_PIECES, MAP_TOOLS, toolByKey, isFiveInchPiece, isLetterPiece, isUnbuilt, letterExtent, pieceLabel,
+  FIVE_INCH_PIECES, FIVE_INCH_TOOLS, WHOOP_PIECES, MAP_TOOLS, toolByKey, isFiveInchPiece, isLetterPiece, isUnbuilt, isFloating, isDecor, letterExtent, pieceLabel,
   LETTER_TUBE_OD,
 } from './elements.js';
 import { PRESETS } from './presets.js';
 import { ELEMENTS, PALETTE_ORDER, GATE_FLAG_H, flagSideOf, flagSideSigns, elementByKey, elementHeight,
-  virtualApertureDims, countElementsByType, formatElementCounts,
+  virtualApertureDims, MARKER_SCORE_REACH, countElementsByType, formatElementCounts,
   GATE_PRESETS, MICRO_GATE_PRESETS, applyGatePreset, matchingGatePreset, presetHeight, levelPitchFor, FRAME_TUBE_OD,
   KIND, FREESTYLE_PALETTE_ORDER, MICRO_PALETTE_ORDER, PALETTE_EXTRA, paletteItems, docModeOf, isTrafficType, apertureShapeOf,
   TUNING, tuningFor, ROAD_NODES_MAX, defaultDims, defaultPitch, SINK_MAX, lowestBase,
@@ -140,14 +144,14 @@ import {
 import { CLASH_HORIZON } from './warnings.js';
 import { clubhouseSolids } from '../art/clubhouse.js';
 import { BANNER_SIZE, GATE_BANNER_H, flagMast, flagSailProfile } from '../art/banners.js';
-import { courseFromDocument } from '../game/trackdoc.js';
+import { courseFromDocument, isRaceGowCourse } from '../game/trackdoc.js';
 import { GUIDE, guideFromKnots, knotsFromPath, tessellateGuide } from '../game/guide.js';
-import { GATE_SCALE, MICRO_SCALE } from '../game/track.js';
-import { PRACTICE_LAPS, Race, gateAcross, gateUp, runComplete, stationLegMin } from '../game/race.js';
+import { GATE_SCALE, MICRO_SCALE, fastestThreeConsecutive } from '../game/track.js';
+import { PRACTICE_LAPS, Race, alsoOpenings, fmt, gateAcross, gateUp, runComplete, stationLegMin } from '../game/race.js';
 import { LapVoice, lapCall, pickVoice } from '../render/voice.js';
 import {
   Colliders, hitOutcome, groundOutcome, GROUND_LAND, GROUND_BOUNCE, GROUND_CRASH,
-  GROUND_TUMBLE, GROUND_SLIDE, canPerch, shouldScorePass, shouldEnterTurtle,
+  GROUND_TUMBLE, GROUND_SLIDE, canPerch, shouldScorePass, DIRT_AIR_MS, shouldEnterTurtle,
   shouldExitTurtle, shouldParkTurtle, uprightPlantQuat, contactMaterial,
   PROP_PLANE_MAX_UP_DOT, BOUNCE_SPEED_MAX, GRAZE_SPEED_MAX,
   LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG,
@@ -173,14 +177,14 @@ import {
 } from '../props/letters.js';
 import { AIRFRAMES, airframeById } from '../../configs/airframes.js';
 import {
-  adminEditFor, boardHolding, inspectCourse, layoutFingerprint, officialBlocksOpen, publishCurrentCourse,
-  publishedTags, rememberPublish, suggestRemixName, tagsToSend,
+  adminEditFor, boardHolding, contentFingerprint, inspectCourse, layoutFingerprint, officialBlocksOpen, piecesOnlyOnBoard,
+  publishCurrentCourse, publishedTags, rememberPublish, suggestRemixName, tagsToSend,
 } from '../share/listing.js';
 import {
   readBind, readEditKey, writeBind, writeBuilderIntent, writeEditKey, takeBuilderIntent,
 } from '../share/session.js';
 import {
-  publishTrack, partsTheBoardDoesNotKnow, unknownPartsSentence, BOARD_UNKNOWN_TYPES, TRACK_TAGS, tagsForClass,
+  publishTrack, TRACK_TAGS, tagsForClass,
   adminSignIn, adminVerify, fetchTrackOfficial, setTrackOfficial, postTrackGif, postShareCard,
 } from '../share/board.js';
 import { clearAdminSession, readAdminSession, writeAdminSession } from '../share/admin.js';
@@ -196,6 +200,7 @@ import {
 import { FPV_FLOOR_CLEAR, FPV_NEAR_CLEAR, fpvLensClear } from '../render/lens.js';
 
 import { readFileSync, readdirSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1063,6 +1068,79 @@ function suiteGuide() {
     course.guide ? course.guide.arrows.map((a) => `${a.kind}:${a.lanes}`).join(',') : 'missing');
 }
 
+/* A gate hung in the air, and a gate that is only there: floating and decor (elements.js). */
+function suiteFloatingDecor() {
+  console.log('\nfloating and decor gates');
+  const doc = createTrack(undefined, 'micro');
+  const raised = place(doc, 'gate', 10, 10, { dims: { sillH: 0.9 } });
+  const low = place(doc, 'gate', 20, 10);
+  check('a raised gate can hang and a gate on the floor cannot be offered it',
+    canBeFloating(raised) && !canBeFloating(low));
+  check('a gate on legs writes neither flag, so its JSON is what it was',
+    !('floating' in raised) && !('decor' in raised) && !serialize(doc).includes('floating') && !serialize(doc).includes('decor'));
+  setFloating(doc, raised.id, true);
+  check('floating survives a round trip and is on the loaded gate',
+    isFloating(elementById(deserialize(serialize(doc)).doc ?? deserialize(serialize(doc)), raised.id)));
+  check('floating is dropped from a gate on the floor, which has no gap to hang in',
+    !setFloating(doc, low.id, true) && !('floating' in low));
+  setFloating(doc, raised.id, false);
+  check('putting the legs back deletes the key', !('floating' in raised));
+
+  const hung = sharedFrameParts('hex', 0.35, 0.3, 0.01, 0.9, 0, false, true);
+  const stood = sharedFrameParts('hex', 0.35, 0.3, 0.01, 0.9, 0, false, false);
+  check('a frame on legs has posts and a floating one has none, and keeps every tube',
+    stood.posts.length > 0 && hung.posts.length === 0 && hung.tubes.length === stood.tubes.length
+    && hung.caps.length < stood.caps.length);
+
+  const lap = createTrack(undefined, 'micro');
+  const a = place(lap, 'gate', 10, 10);
+  const b = place(lap, 'gate', 20, 10);
+  const c = place(lap, 'gate', 30, 10);
+  for (const g of [a, b, c]) {
+    addToSequence(lap, g.id);
+  }
+  const before = lap.sequence.length;
+  check('a gate can be taken out of the race', canBeDecor(b) && setDecor(lap, b.id, true) && isDecor(b));
+  check('its passes leave the flying order and the others close up',
+    lap.sequence.length === before - 1 && !lap.sequence.some((q) => q.elementId === b.id));
+  const course = courseFromDocument(lap);
+  check('it is built and solid with nothing to score: loose, and not a station',
+    (course.loose ?? []).some((l) => l.elementId === b.id) && !course.stations.some((st) => st.elementId === b.id)
+    && course.stations.length === 2);
+  check('and the warning for a forgotten gate does not fire for it',
+    !collectWarnings(lap, buildPath(lap)).some((w) => w.code === 'unsequenced' && w.elementId === b.id));
+  const ordinary = createTrack(undefined, 'micro');
+  const x = place(ordinary, 'gate', 10, 10);
+  const x2 = place(ordinary, 'gate', 20, 10);
+  addToSequence(ordinary, x.id);
+  addToSequence(ordinary, x2.id);
+  removeFromSequence(ordinary, ordinary.sequence.find((q) => q.elementId === x.id).id);
+  check('a gate merely left out of the order is still not built, as it always was',
+    !(courseFromDocument(ordinary).loose ?? []).some((l) => l.elementId === x.id));
+  const reloaded = deserialize(serialize(lap));
+  const back = reloaded.doc ?? reloaded;
+  check('decor survives a round trip', isDecor(elementById(back, b.id)));
+  const both = deserialize(serialize(lap));
+  const bothDoc = both.doc ?? both;
+  bothDoc.sequence.push(createSequenceEntry(bothDoc, b.id, 0));
+  const fixed = normalize(toPlain(bothDoc));
+  check('a flown gate is not decor, and the flag is dropped and said',
+    !isDecor(elementById(fixed.doc ?? fixed, b.id)) && (fixed.repairs ?? []).some((r) => /decor/.test(r)));
+  setDecor(lap, b.id, false);
+  check('putting it back adds one pass and clears the flag',
+    !('decor' in b) && lap.sequence.filter((q) => q.elementId === b.id).length === 1 && lap.sequence.length === before);
+  const pole = place(lap, 'pole', 15, 20);
+  addToSequence(lap, pole.id);
+  const wp = place(lap, 'waypoint', 25, 20);
+  check('a pole can be decor and a waypoint cannot', canBeDecor(pole) && !canBeDecor(wp));
+  setDecor(lap, pole.id, true);
+  const poleCourse = courseFromDocument(lap);
+  check('a decor pole is out of the order, still built, and survives a round trip',
+    !lap.sequence.some((q) => q.elementId === pole.id) && poleCourse.structures.some((st) => st.id === pole.id)
+    && isDecor(elementById((() => { const r = deserialize(serialize(lap)); return r.doc ?? r; })(), pole.id)));
+  void a; void c;
+}
+
 function suiteWarnings() {
   console.log('\nwarnings');
 
@@ -1898,8 +1976,13 @@ function suiteCrashRule() {
   check('fifty firm contacts, fifty bounces', bounced === 50, `${bounced}`);
 
   /* The ground. Perch, skip, tumble. None of them is a lockout. */
+  /* 0.3 and 0.3, not 1.0 and 1.0, since 2026-10-18: a craft still moving at
+   * 1.4 m/s across the grass is a slide that runs to its own stop now, not a
+   * perch (PERCH_SPEED in src/game/collide.js has the owner's words). */
   check('a gentle arrival perches',
-    groundOutcome(1.0, 1.0, 0) === GROUND_LAND);
+    groundOutcome(0.3, 0.3, 0) === GROUND_LAND);
+  check('and one still crossing the grass at a walk slides first',
+    groundOutcome(1.0, 1.0, 0) === GROUND_SLIDE);
   check('the perch envelope is the slow, upright one',
     groundOutcome(PERCH_SPEED - 0.01, 0, 0) === GROUND_LAND
     && groundOutcome(PERCH_SPEED + 0.01, 0, 0) === GROUND_SLIDE);
@@ -2108,6 +2191,36 @@ function suiteCrashRule() {
     }) === true);
 
   /*
+   * A STEEP LOW DIVE THROUGH A GROUND GATE, the report of 2026-11-28 on WA
+   * State Champs 2026: "i can fly under these gates". From 4 m, nose down
+   * about 70 degrees (body up 0.34), through the bottom of the opening at
+   * 0.2 m. The band and the tilt alone called it a craft on its side on the
+   * dirt. The plant had not touched the ground for over a second, and that is
+   * what the counter (DIRT_AIR_MS, src/main.js msSinceGround) now says. The
+   * crashes on the other side of the number are scripts/dirt-air-check.js.
+   */
+  const dive = { prev: { x: 0, y: 0.26, z: 0.6 }, curr: { x: 0, y: 0.20, z: -0.6 } };
+  const diveAt = (o) => shouldScorePass(dive.prev, dive.curr, {
+    upz: 0.34, clearance: 0.2, hits: 0, heightAt: flat, ...o,
+  });
+  check('a steep low dive through a ground gate, two seconds off the grass, scores', diveAt({ airMs: 2000 }) === true);
+  check('the same dive with no count of the air is judged as it always was, and refused', diveAt({}) === false);
+  check('the same dive a tenth of a second after a touch of the grass is refused', diveAt({ airMs: 100 }) === false);
+  check('the same dive on a frame that touched the grass is refused, whatever the count', diveAt({ airMs: 2000, hits: 1 }) === false);
+  check('the count is pinned: one ms short of DIRT_AIR_MS is refused and DIRT_AIR_MS scores',
+    diveAt({ airMs: DIRT_AIR_MS - 1 }) === false && diveAt({ airMs: DIRT_AIR_MS }) === true);
+  check('on its side with the hull in the grass is refused however long the count',
+    shouldScorePass({ x: 0, y: 0.15, z: 0.6 }, { x: 0, y: 0.15, z: -0.6 }, {
+      upz: 0.2, clearance: 0.15, hits: 0, airMs: 5000, heightAt: flat,
+    }) === false);
+  /* On its back on the grass the plant reports no contact at all, so the
+   * count runs while it lies there: see DIRT_AIR_MS. */
+  check('upside down in the band is refused however long the count',
+    shouldScorePass(dive.prev, dive.curr, {
+      upz: -0.3, clearance: 0.2, hits: 0, airMs: 5000, heightAt: flat,
+    }) === false);
+
+  /*
    * THE DIRT BAND ON A WHOOP, which is the aircraft the band was never
    * measured for.
    *
@@ -2294,6 +2407,96 @@ function suiteCrashRule() {
     !runComplete(0, PRACTICE_LAPS) && !runComplete(1, PRACTICE_LAPS) && !runComplete(500, PRACTICE_LAPS));
 
   /*
+   * NON STOP ON A RACEGOW ROOM (the owner, 2026-11-06): every lap called,
+   * and a new best three in a row called on the lap that sets it, and only
+   * then. Laps of 1.00, 0.90, 1.10 (first three, 3.00), 0.80 (2.80, new),
+   * 1.20 (2.90, not), void, 0.50, 0.50 (a void breaks the run, so no three
+   * yet), 0.50 (1.50, new). The field is scored on one lap and never calls one.
+   */
+  const roomGate = [{
+    position: { x: 0, y: 0, z: 0 },
+    heading: 0,
+    pitch: 0,
+    flyOrder: 0,
+    apertures: [{ centreY: 2.5, clearW: 3.5, clearH: 5.0 }],
+    aperture: { centreY: 2.5, clearW: 3.5, clearH: 5.0 },
+  }];
+  const room = new Race(roomGate, 'micro');
+  const threeSeen = [];
+  let tRoom = 0;
+  room.update(airSeg.prev, airSeg.curr, tRoom, tRoom);
+  for (const step of [1000, 900, 1100, 800, 1200, 'void', 500, 500, 500]) {
+    if (step === 'void') {
+      room.voidLap('Crashed', tRoom);
+      room.update(airSeg.prev, airSeg.curr, tRoom + 10, tRoom + 10);
+      tRoom += 10;
+      continue;
+    }
+    tRoom += step;
+    const bestBefore = fastestThreeConsecutive(room.log);
+    room.update(airSeg.prev, airSeg.curr, tRoom, tRoom);
+    const bestAfter = fastestThreeConsecutive(room.log);
+    /* What the results screen's reading of the log says was a new best. */
+    const want = bestAfter != null && (bestBefore == null || bestAfter < bestBefore) ? bestAfter : null;
+    threeSeen.push(`${room.lastThreeBest == null ? '-' : 'B'}${want == null ? '-' : 'B'}`);
+  }
+  /* The crossing is interpolated inside the frame, so the laps are not the
+   * steps above, which is why the pattern is read against the log. A void
+   * leaves laps 7 and 8 with no three: the eighth entry is the first after. */
+  check('a room calls a new best three on exactly the laps that set one',
+    threeSeen.every((f) => f[0] === f[1]) && threeSeen.filter((f) => f === 'BB').length >= 2
+    && threeSeen[0] === '--' && threeSeen[1] === '--' && threeSeen[2] === 'BB'
+    && threeSeen[threeSeen.length - 1] === 'BB', threeSeen.join(' '));
+  check('and the flash says it under the lap',
+    new RegExp(`^Lap \\d+   [0-9.]+(\\nNew track record)?\\nBest three   ${fmt(room.bestThreeMs()).replace('.', '\\.')}$`).test(room.flashText(tRoom) || ''),
+    JSON.stringify(room.flashText(tRoom)));
+  check('the run best three matches the results screen figure',
+    room.runThreeMs === room.bestThreeMs(), `${room.runThreeMs} ${room.bestThreeMs()}`);
+  check('the call says the best three after the lap, in one breath',
+    lapCall(9, 500, true, 1500) === 'Lap 9, 0.50. New track record. Best three, 1.50'
+    && lapCall(4, 800, false, 62800) === 'Lap 4, 0.80. Best three, 1 minute 2.80',
+    `${lapCall(9, 500, true, 1500)} | ${lapCall(4, 800, false, 62800)}`);
+  const field3 = new Race(roomGate, 'full');
+  field3.update(airSeg.prev, airSeg.curr, 0, 0);
+  let fieldCalled = false;
+  for (let k = 1; k <= 5; k += 1) {
+    field3.update(airSeg.prev, airSeg.curr, k * 1000, k * 1000);
+    fieldCalled = fieldCalled || field3.lastThreeBest != null;
+  }
+  check('a field track never calls a best three', !fieldCalled);
+  const field3g = new Race(roomGate, 'full');
+  field3g.callThree = true;
+  field3g.update(airSeg.prev, airSeg.curr, 0, 0);
+  for (let k = 1; k <= 3; k += 1) {
+    field3g.update(airSeg.prev, airSeg.curr, k * 1000, k * 1000);
+  }
+  check('but a full size RaceGOW track does, from its third lap',
+    field3g.lastThreeBest != null && field3g.lastThreeBest === field3g.bestThreeMs(), String(field3g.lastThreeBest));
+  /* The results screen's best three keeps the call's one weight rule: a
+   * Weight moved after the first lap leaves laps two to four as the only
+   * run of three (round 1 leftover, round 2 batch S6). */
+  const field3w = new Race(roomGate, 'full');
+  field3w.callThree = true;
+  field3w.setWeight(100);
+  field3w.update(airSeg.prev, airSeg.curr, 0, 0);
+  field3w.update(airSeg.prev, airSeg.curr, 500, 500);
+  field3w.setWeight(120);
+  for (let k = 1; k <= 3; k += 1) {
+    field3w.update(airSeg.prev, airSeg.curr, 500 + k * 1000, 500 + k * 1000);
+  }
+  const w3 = field3w.log.map((e) => `${e.ms}@${e.weight}`).join(' ');
+  check('the results best three is three laps at one weight, as the call is',
+    field3w.log.length === 4 && field3w.bestThreeMs() === field3w.runThreeMs
+    && field3w.bestThreeMs() === field3w.log[1].ms + field3w.log[2].ms + field3w.log[3].ms,
+    `${field3w.bestThreeMs()} ${field3w.runThreeMs} [${w3}]`);
+  check('a RaceGOW track is one by its series or, with none, by its name',
+    isRaceGowCourse({ series: 'RaceGOW5', name: 'Track 1' })
+    && isRaceGowCourse({ series: '', name: 'RaceGOW6 Track 2' })
+    && isRaceGowCourse({ series: '', name: 'My RaceGOW copy' })
+    && !isRaceGowCourse({ series: '', name: 'WCMRC Round 5' })
+    && !isRaceGowCourse(null));
+
+  /*
    * THE LAP CALLED OUT LOUD (src/render/voice.js). What is said, whether it
    * says record when the flash does, and what reaches the speech engine,
    * against a stand-in engine because node has no voice.
@@ -2304,6 +2507,13 @@ function suiteCrashRule() {
     lapCall(3, 63200, true) === 'Lap 3, 1 minute 3.20. New track record'
     && lapCall(2, 125000) === 'Lap 2, 2 minutes 5.00',
     `${lapCall(3, 63200, true)} | ${lapCall(2, 125000)}`);
+
+  /* A lap a whisker under a minute is called as one minute, never as
+   * 60.00 seconds: the flash and every other lap clock are asked the same
+   * in scripts/lapclock-selftest.js. */
+  check('the lap called out loud carries the minute: 59.996 s is 1 minute 0.00',
+    lapCall(1, 59996) === 'Lap 1, 1 minute 0.00' && lapCall(2, 119996) === 'Lap 2, 2 minutes 0.00',
+    `${lapCall(1, 59996)} | ${lapCall(2, 119996)}`);
   const rec = new Race([{
     position: { x: 0, y: 0, z: 0 },
     heading: 0,
@@ -4254,6 +4464,30 @@ function suiteFreestyle() {
     check('and redo puts both back', d.scene.time === 'dusk' && d.scene.ground === 'tarmac');
   }
 
+  /* -------- a night race -------- */
+
+  {
+    const day = createTrack('Day race');
+    check('a new race track is a day race and writes no night key',
+      !isNightRace(day) && !serialize(day).includes('"night"'));
+    const nightPlain = { ...toPlain(day), night: true };
+    const nightRead = normalize(nightPlain);
+    check('a night race reads back as one', isNightRace(nightRead.doc) && nightRead.repairs.length === 0);
+    check('and round trips byte for byte', serialize(deserialize(serialize(nightRead.doc)).doc) === serialize(nightRead.doc)
+      && JSON.parse(serialize(nightRead.doc)).night === true);
+    check('anything but true is a day race, silently',
+      [1, 'yes', 'true', {}, false].every((v) => {
+        const r = normalize({ ...toPlain(day), night: v });
+        return !isNightRace(r.doc) && r.repairs.length === 0 && !serialize(r.doc).includes('"night"');
+      }));
+    const roomPlain = { ...toPlain(createTrack('Room race', 'micro')), night: true };
+    check('a whoop room is never a night race', !isNightRace(normalize(roomPlain).doc)
+      && !serialize(normalize(roomPlain).doc).includes('"night"'));
+    const mapNight = normalize({ ...JSON.parse(text), night: true });
+    check('nor is a map, which has its own time of day', !isNightRace(mapNight.doc)
+      && !serialize(mapNight.doc).includes('"night"'));
+  }
+
   /* -------- hotkeys -------- */
 
   const fsItems = paletteItems('full', 'freestyle');
@@ -4924,6 +5158,23 @@ function suiteRoadsAndVehicles() {
     threw = e;
   }
   check('hostile roads and vehicles never throw', threw === null, threw && threw.message);
+
+  /* A piece typed with one of Object's own member names, from a shared link
+   * or a published file: the table lookup read Object.prototype as a piece,
+   * and normalize threw, so the track would not open at all. It is an
+   * unknown type like any other now, dropped with a note. */
+  for (const type of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    let read = null;
+    let err = null;
+    try {
+      read = normalize({ ...toPlain(createTrack('proto')), elements: [{ id: 'el-1', type, position: { x: 1, y: 1, z: 0 } }] });
+    } catch (e) {
+      err = e;
+    }
+    check(`a piece typed "${type}" is dropped as an unknown type, and the track still opens`,
+      err === null && read.doc.elements.length === 0 && read.repairs.some((r) => r.includes(`unknown type "${type}"`)),
+      err ? err.message : read.repairs.join('; '));
+  }
   if (hostile) {
     const [h1, h2, h3, h4, h5] = hostile.doc.elements;
     check('bad nodes are dropped, with a note', h1.nodes.length === 2 && h1.nodes[1].x === 5
@@ -5309,6 +5560,38 @@ async function suiteListing() {
   doc.sequence.push({ id: 'sq-1', elementId: gate.id, apertureIndex: 0, entry: 1 });
   const renamed = { ...doc, name: 'Renamed Loop' };
   check('layout fingerprint ignores the title', layoutFingerprint(doc) === layoutFingerprint(renamed));
+
+  /*
+   * A MAP'S WHOLE CONTENT, which is what tells a board copy that moved on from
+   * the one this browser last published (2026-10-17, the Infinity Loops map's
+   * stickers). It has to agree across the board's round trip, which reorders
+   * keys, and across a save that changed nothing but the clock, and it has to
+   * see a sticker, which the layout fingerprint leaves out on purpose.
+   */
+  const map = createTrack('Sticker plot', 'full', 'freestyle');
+  const tree = createElement(map, 'tree', { x: 20, y: 20, z: 0 });
+  map.elements.push(tree);
+  const plain = toPlain(map);
+  const shuffled = (v) => (Array.isArray(v) ? v.map(shuffled)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map((k) => [k, shuffled(v[k])])) : v);
+  const fp = contentFingerprint(plain);
+  check('a map\u2019s content fingerprint survives the board handing its keys back in another order',
+    fp !== '' && contentFingerprint(shuffled(JSON.parse(JSON.stringify(plain)))) === fp);
+  check('and a save that moved only the clock', contentFingerprint({ ...plain, modifiedUtc: '2031-01-01T00:00:00Z' }) === fp);
+  check('and a load from the board and back', contentFingerprint(toPlain(normalize(JSON.parse(JSON.stringify(plain))).doc)) === fp);
+  const stuck = toPlain(map);
+  const sticker = createElement(map, 'groundLogo', { x: 30, y: 30, z: 0 });
+  stuck.elements.push({ ...toPlain({ ...map, elements: [sticker] }).elements[0], crop: { x: 0, y: 0, w: 0.5, h: 0.5 }, achievement: '90%er' });
+  check('a sticker changes it, though it does not change the layout',
+    contentFingerprint(stuck) !== fp && layoutFingerprint(stuck) === layoutFingerprint(plain));
+  const recut = JSON.parse(JSON.stringify(stuck));
+  recut.elements[recut.elements.length - 1].crop.x = 0.25;
+  check('and so does a sticker cut from another piece of the sheet', contentFingerprint(recut) !== contentFingerprint(stuck));
+  const moved = JSON.parse(JSON.stringify(plain));
+  moved.elements[0].position.x += 1;
+  check('and a piece moved a metre', contentFingerprint(moved) !== fp);
+  check('the pieces a board copy has that a canvas has not are counted by id',
+    piecesOnlyOnBoard(stuck, plain) === 1 && piecesOnlyOnBoard(plain, stuck) === 0 && piecesOnlyOnBoard(moved, plain) === 0);
   check('remix name tags a course', suggestRemixName('Ladder Loop') === 'Ladder Loop remix');
   check('remix name does not double tag', suggestRemixName('Ladder Loop remix') === 'Ladder Loop remix');
   const community = inspectCourse({
@@ -5714,6 +5997,32 @@ function suiteBranding() {
   check('a decal naming a mark that is gone wears nothing, rather than somebody else\u2019s',
     logoForDecal(painted, orphan) === null);
 
+  /*
+   * A STICKER is a ground logo that wears one piece of a sheet (`crop`, a
+   * rectangle in the image's own 0 to 1 units) and may name the word its
+   * find calls out (`achievement`). Both round trip; a crop that is not a
+   * rectangle inside the image is dropped rather than drawn wrong, so the
+   * decal wears its whole mark as it always did.
+   */
+  const sticker = place(painted, 'groundLogo', 20, 30, { dims: { width: 2, depth: 2 } });
+  sticker.logoId = 'logo-2';
+  sticker.crop = { x: 0.25, y: 0.5, w: 0.125, h: 0.25 };
+  sticker.achievement = '90%er';
+  const back = deserialize(serialize(painted)).doc.elements.find((e) => e.id === sticker.id);
+  check('a sticker keeps its piece of the sheet through a round trip',
+    back && cropOf(back) && cropOf(back).x === 0.25 && cropOf(back).y === 0.5 && cropOf(back).w === 0.125
+      && cropOf(back).h === 0.25, JSON.stringify(back && back.crop));
+  check('and the word its find calls out', back && achievementOf(back) === '90%er');
+  check('a decal with no crop wears its whole mark', cropOf(decal) === null && achievementOf(decal) === '');
+  check('a crop that runs off the image is no crop',
+    cropOf({ crop: { x: 0.9, y: 0, w: 0.2, h: 0.5 } }) === null);
+  check('and neither is one with no size', cropOf({ crop: { x: 0.1, y: 0.1, w: 0, h: 0.5 } }) === null);
+  check('an achievement longer than its limit is cut to it',
+    achievementOf({ achievement: 'x'.repeat(ACHIEVEMENT_MAX + 9) }).length === ACHIEVEMENT_MAX);
+  const plainBack = deserialize(serialize(painted)).doc.elements.find((e) => e.id === decal.id);
+  check('and a plain decal writes neither field', plainBack && !('crop' in plainBack) && !('achievement' in plainBack));
+  painted.elements.splice(painted.elements.indexOf(sticker), 1);
+
   const course = courseFromDocument(painted);
   check('the course carries the marks in order',
     course.logos.length === 2 && course.logos[0] === painted.branding.logos[0].image);
@@ -5918,7 +6227,12 @@ function suiteScoring() {
   const flagSt = flagCourse.stations.find((s) => s.type === 'flag');
   check('a flag in the order is a virtual gate', Boolean(flagSt && flagSt.virtual));
   const dims = virtualApertureDims(fl, turn.sequence[1]);
-  check('the square is the clearance corridor plus the pad', flagSt && Math.abs(flagSt.clearW - dims.clearW) < 1e-9,
+  /* The square the builder draws is the corridor plus the pad. The one the
+   * race scores on the five inch field reaches MARKER_SCORE_REACH from the
+   * pole, so a flag rounded wide on its pass side still counts (a new
+   * pilot's report of 2026-12-05; scripts/flag-round-check.js). */
+  check('the scored square reaches MARKER_SCORE_REACH, never less than the drawn one',
+    flagSt && Math.abs(flagSt.clearW - Math.max(dims.clearW, MARKER_SCORE_REACH)) < 1e-9,
     flagSt ? `${flagSt.clearW}` : 'missing');
   check('the pad is real, so the square is wider than the corridor',
     dims.clearW > (turn.sequence[1].clearance ?? 0) * 2 + 1e-9,
@@ -5929,8 +6243,8 @@ function suiteScoring() {
   const flagPole = flagCourse.structures.find((s) => s.type === 'flag');
   const acrossPole = Math.hypot(flagSt.x - flagPole.x, flagSt.z - flagPole.z);
   check('and its inner edge is still on the pole',
-    Math.abs(acrossPole - dims.clearW / 2) < 1e-6,
-    `${acrossPole.toFixed(4)} vs ${(dims.clearW / 2).toFixed(4)}`);
+    Math.abs(acrossPole - flagSt.clearW / 2) < 1e-6,
+    `${acrossPole.toFixed(4)} vs ${(flagSt.clearW / 2).toFixed(4)}`);
   const flagRace = raceFromCourse(flagCourse);
   const flagG = flagRace.gates.find((g) => g.virtual);
   check('the race scores the flag square', Boolean(flagG && flagG.virtual));
@@ -6005,7 +6319,7 @@ function suiteScoring() {
   const roofSt = roofCourse.structures.find((s) => s.type === 'flag');
   /*
    * THE ASSERTION THAT WAS HERE WAS THE DEFECT. It said a flag 20 m up keeps
-   * its elevation, on the reading that the Velocidrone map it came from has a
+   * its elevation, on the reading that the source map it came from has a
    * rooftop under it. This is a TRACK, which is a field: there is no roof, so
    * the flag hung in the sky with a pole and nothing under it. FAI Turkiye
    * 2024 shipped four of them and a gate 15 m up, and a pilot reported that
@@ -6332,7 +6646,7 @@ function suiteSeat() {
   check(`no course that ships flies with anything in the air (${shipped.length} read)`,
     hanging.length === 0, hanging.join('; '));
   /* Here so the loop above cannot pass by there being nothing to set down.
-   * The stored course is faithful to the Velocidrone file, rooftop and all,
+   * The stored course is faithful to the .trk file, rooftop and all,
    * and it is what the sim folds on read. If the stored data is ever planted
    * at rest, this line is the one to drop. */
   const fai = JSON.parse(readFileSync(join(jsonDir, 'trk-c149e98e.json'), 'utf8'));
@@ -6630,6 +6944,18 @@ function suiteRecoverSpot() {
   check('a box ten centimetres up is something in the way, not a floor: set down off it',
     findRestSpot(tallBox, cityRoof, rest, 0, 7.5, 0, null, out) && Math.max(Math.abs(out.x), Math.abs(out.z)) > 2
     && out.surface === 6.2, spot());
+  /* The Quad Ball arena's pitch, as it is built: a box 0.06 m high under
+   * the whole floor, whose top is 0.0599999986 in float32, and the ground
+   * a millimetre under it. A hull seated on it touches it with no overlap,
+   * which the seat rule did not take, so X over the pitch found nothing
+   * and fell back to the full reset (2026-12-09). */
+  const pitch = new Colliders();
+  pitch.addBox('wall', -74, 0, -49, 74, 0.06, 49);
+  pitch.build();
+  const pitchAt = (x, z, y) => Math.max(0.059, pitch.topAt(x, z, y, 0.5));
+  check('over a box floor whose top rounds down in float32, set down straight below on it, a millimetre clear',
+    findRestSpot(pitch, pitchAt, rest, -6, 1.6, -8, null, out) && out.x === -6 && out.z === -8
+    && Math.abs(out.surface - 0.06) < 0.002 && out.y === out.surface + rest && clearAt(pitch, out.x, out.y, out.z), spot());
   check('in the open over flat ground, straight down',
     findRestSpot(null, flat, rest, 3, 5, 4, null, out) && out.x === 3 && out.z === 4 && out.y === rest, spot());
   check('and a single spot can be asked about on its own',
@@ -8679,6 +9005,137 @@ function suiteBuildSheet() {
  * is not in the repository. What is asserted is the mapping the plan worked out, above
  * all which way round the floor goes, and that everything that did not map is said.
  */
+async function suiteImportTinyLaps() {
+  console.log('\nthe whoop builder: import from TinyLaps, and the Open in WebFPV link');
+  const near = (a, b, tol = 1e-6) => Math.abs(a - b) < tol;
+  const FT = 0.3048;
+  const pipe = (a, b) => ({ start: a.map((v) => v * FT), end: b.map((v) => v * FT) });
+  const point = (pos, rotation, size, extra = {}) => ({ position: pos.map((v) => v * FT), rotation, size: size.map((v) => v * FT), ...extra });
+  const TURN = [0, 1, 0, 0];
+  const SAME = [0, 0, 0, 1];
+  /* A synthetic arch, two feet wide and two high, with a bar along their z off its top
+   * corner, flown through one way and back the other, a nav point, and a pipe no grid
+   * makes. The real tracks this was worked out on belong to whoever drew them. */
+  const fixture = () => ({
+    format: 'whoop-gate-editor',
+    version: 1,
+    units: 'metres',
+    ruleset: 'racegow',
+    name: 'Synthetic',
+    connections: [
+      pipe([-1, 0, 0], [-1, 1, 0]),
+      pipe([-1, 1, 0], [-1, 2, 0]),
+      pipe([1, 0, 0], [1, 2, 0]),
+      pipe([-1, 2, 0], [1, 2, 0]),
+      pipe([1, 2, 0], [1, 2, -2]),
+      pipe([3, 0, 0], [4, 1, 1]),
+    ],
+    racePoints: [
+      point([0, 3, 2], SAME, [1, 1], { [EXPORT_FLAG]: false }),
+      point([0, 1, 0], SAME, [2, 2]),
+      point([0, 1, 0], TURN, [2, 2], { [EXPORT_FLAG]: true }),
+    ],
+    gridGuidesHidden: true,
+  });
+  check('a TinyLaps file is recognised by its format, and an FPV Events one is not taken for it',
+    looksLikeTinyLaps(JSON.stringify(fixture())) && !looksLikeTinyLaps({ arena: { w: 6, d: 6 }, gates: [] }) && !looksLikeTinyLaps('not json'));
+  const r = importTinyLaps(JSON.stringify(fixture()), { author: 'kwayzu' });
+  check('their track reads, without an error', !r.error && r.doc && r.report, r.error);
+  const doc = r.doc;
+  check('it is a whoop track, named and credited for where it came from', doc.trackClass === 'micro' && doc.name === 'Synthetic (TinyLaps)'
+    && doc.credit && doc.credit.designer === 'kwayzu' && /TinyLaps/.test(doc.credit.source), doc.name);
+
+  const poles = doc.elements.filter((e) => e.type === 'pole');
+  const bars = doc.elements.filter((e) => e.type === 'horizontalPole');
+  check('two uprights, the two pipes of the left one joined into one run to the top', poles.length === 2
+    && poles.every((e) => near(e.dims.height, 2 * FT) && e.pvc === true), poles.map((e) => e.dims.height).join());
+  check('the build is centred in the hall: their x of 0 is the hall\'s middle, and x is kept', near((poles[0].position.x + poles[1].position.x) / 2, doc.field.width / 2 + FT * 0.0, 1e-6)
+    || near(Math.min(...poles.map((e) => e.position.x)), doc.field.width / 2 - 1.5 * FT, 1e-6), poles.map((e) => e.position.x).join());
+  const across = bars.find((e) => near(e.yaw, 0));
+  const along = bars.find((e) => near(Math.abs(e.yaw), Math.PI / 2));
+  check('a bar along their x runs along our x, one pipe longer than the run so the corners close, its base half a pipe under it',
+    across && near(across.dims.width, 2 * FT + PIPE_OD) && near(across.position.z, 2 * FT - PIPE_OD / 2) && across.pvc === true);
+  check('a bar along their z runs along our y, and their -z is our +y', along && along.position.y > across.position.y
+    && near(along.position.y - across.position.y, 1 * FT, 1e-6), along && `${along.position.y} against ${across.position.y}`);
+  check('the pipe no grid makes is left out, and said', r.report.dropped.some((l) => /not one straight length/.test(l)));
+
+  const gates = doc.elements.filter((e) => e.type === 'gate');
+  check('the arch is one invisible gate, flown twice: theirs is flown along +z, which is our -y, so it faces south', gates.length === 1
+    && gates[0].unbuilt === true && near(gates[0].yaw, -Math.PI / 2, 1e-5) && near(gates[0].dims.clearW, 2 * FT) && near(gates[0].dims.sillH, 0), gates.map((g) => g.yaw).join());
+  const passes = doc.sequence.map((q) => `${elementById(doc, q.elementId).type}${q.entry ?? ''}`);
+  check('the order starts at their first checkpoint, the nav point before it goes last, and the second pass is the other way through',
+    passes.join() === 'gate1,gate-1,waypoint', passes.join());
+  const way = doc.elements.find((e) => e.type === 'waypoint');
+  check('a nav only point is a waypoint at its own height', way && near(way.position.z, 3 * FT));
+  const pads = doc.elements.find((e) => e.type === 'startPads');
+  check('a start pad stands behind the start and finish, facing through it, so the lap closes', pads
+    && pads.position.y > gates[0].position.y && near(pads.yaw, -Math.PI / 2, 1e-5) && buildPath(doc).closed === true);
+
+  const plain = toPlain(doc);
+  check('pvc is written on the frame pipe and survives a save and a read', plain.elements.filter((e) => e.pvc === true).length === 4
+    && normalize(JSON.parse(JSON.stringify(plain))).doc.elements.filter((e) => e.pvc === true).length === 4);
+  const raw = createTrack('x', 'micro');
+  raw.elements.push({ ...createElement(raw, 'pole', { x: 1, y: 1 }), pvc: 'yes' }, { ...createElement(raw, 'gate', { x: 2, y: 2 }), pvc: true });
+  const back = toPlain(normalize(JSON.parse(JSON.stringify(raw))).doc);
+  check('and nowhere else: not a truthy string, and not on a gate', back.elements.every((e) => !('pvc' in e)));
+
+  check('a file that is not one, or has nothing to fly, is a sentence and not a throw',
+    Boolean(importTinyLaps('{}').error) && Boolean(importTinyLaps({ ...fixture(), racePoints: [] }).error)
+    && Boolean(importTinyLaps({ ...fixture(), units: 'feet' }).error));
+
+  /* The link: the button's own script, run here, writes it; the simulator's reader reads it. */
+  const src = readFileSync(new URL('../../integrations/tinylaps/webfpv-button.js', import.meta.url), 'utf8');
+  const win = {};
+  runInNewContext(src, { window: win, TextEncoder, Blob, Response, CompressionStream, btoa, JSON, String, Math, Uint8Array, Promise, encodeURIComponent });
+  const url = await win.WebFPV.link(fixture(), { author: 'kwayzu' });
+  check('the button links to the simulator on the custom map, the whoop and straight into the air', url.startsWith('https://webfpv.org/sim/?map=custom&craft=whoop65&fly=1#tinylaps=z.'), url.slice(0, 80));
+  const found = tinyLapsFromHash(new URL(url).hash);
+  const text = found && await decodeText(found.payload);
+  const seat = text && shareFromTinyLapsText(text, found.by);
+  check('and the simulator reads it back to the same track, credited, seated as a track that is not on the board', seat && seat.share && seat.share.stock === true
+    && seat.share.author === 'kwayzu' && seat.share.document.sequence.length === 3 && /^tinylaps-[0-9a-f]{8}$/.test(seat.share.id));
+  const again = shareFromTinyLapsText(text, '');
+  check('the same file is the same seat, so its local best carries over', again.share.id === seat.share.id);
+  check('a fragment with no track is nothing, and a damaged payload is nothing', tinyLapsFromHash('#track=z.abc') === null
+    && (await decodeText('z.!!!')) === null);
+
+  /* Straight to the board (the owner's rule of 2026-10-24), against a board made here. */
+  const fakeBoard = (heldDoc) => {
+    const calls = [];
+    return {
+      calls,
+      fetchTrackDocument: async (id) => {
+        calls.push(['get', id]);
+        if (!heldDoc) {
+          const err = new Error('That track is not on the board.');
+          err.status = 404;
+          throw err;
+        }
+        return { id, name: heldDoc.name, author: 'kwayzu', document: heldDoc };
+      },
+      publishTrack: async ({ author, document, tags }) => {
+        calls.push(['post', document.id, author, tags.join()]);
+        return { id: document.id, name: document.name, author, editKey: 'not kept' };
+      },
+    };
+  };
+  const fresh = fakeBoard(null);
+  const put = await publishTinyLaps(seat, { origin: 'https://board.test', board: fresh });
+  check('a track the board has not seen is published under its own id, the designer as author, tagged race, and seated as a board track',
+    fresh.calls.length === 2 && fresh.calls[1][1] === seat.share.document.id && fresh.calls[1][2] === 'kwayzu' && fresh.calls[1][3] === 'race'
+    && put.id === seat.share.document.id && put.board === 'https://board.test' && !put.stock && !('editKey' in put), JSON.stringify(fresh.calls));
+  const known = fakeBoard(seat.share.document);
+  const met = await publishTinyLaps(seat, { origin: 'https://board.test', board: known });
+  check('the same file sent again is found at its id and not published twice', known.calls.length === 1 && met.id === seat.share.document.id);
+  const other = fakeBoard({ ...seat.share.document, sequence: seat.share.document.sequence.slice(0, 1) });
+  const moved = await publishTinyLaps(seat, { origin: 'https://board.test', board: other });
+  check('a different track that happens to hold that id is left alone, and this one gets an id of its own', other.calls.length === 2
+    && /^trk-[0-9a-f]{8}$/.test(moved.id) && moved.id !== seat.share.document.id);
+  const nameless = fakeBoard(null);
+  await publishTinyLaps(shareFromTinyLapsText(text, 'k'), { board: nameless, origin: 'https://board.test' });
+  check('a designer name the board would refuse is published as TinyLaps', nameless.calls[1][2] === 'TinyLaps');
+}
+
 function suiteImportFpv() {
   console.log('\nthe whoop builder: import from the FPV Events designer');
   const near = (a, b, tol = 1e-6) => Math.abs(a - b) < tol;
@@ -9518,118 +9975,35 @@ function suiteRoomParts() {
 }
 
 /*
- * THE BOARD DOES NOT KNOW A TABLE, A CHAIR OR A BANNER, and until it does no track that holds one goes to
- * it. Its validator and its card drawer keep their own list of what a track is made of, so a track with an
- * unknown piece would be counted short and drawn without it, which is the safe direction and still wrong.
- * The refusal is where every publish passes, publishTrack, so the builder's dialog and the game's own
- * menu are both stopped by it, and it costs the author nothing they had: the track still flies.
+ * THE BOARD KNOWS A TABLE, A CHAIR, A BANNER, A HOOP, A HEX GATE AND A CUBE (2026-10-14). Until then publishTrack
+ * refused a track that held one, because the board counted them as nothing. Nothing refuses now: a track that
+ * holds all six reaches the board whole, with the cube's group on its gates.
  */
 async function suiteBoardParts() {
   console.log('\nthe board and the furniture');
-  const doc = createTrack('with furniture', 'micro');
+  const doc = createTrack('with everything', 'micro');
   placeOnTrack(doc, 'gate', { x: 4, y: 5 });
-  placeOnTrack(doc, 'gate', { x: 4, y: 8 });
-  placeOnTrack(doc, 'table', { x: 6, y: 5 });
+  placeOnTrack(doc, 'hoop', { x: 5.5, y: 5 });
+  placeOnTrack(doc, 'hexGate', { x: 7, y: 5 });
   placeOnTrack(doc, 'table', { x: 6, y: 7 });
   placeOnTrack(doc, 'chair', { x: 7, y: 6 });
+  placeOnTrack(doc, 'banner', { x: 8, y: 6 });
+  placeCube(doc, { x: 5.5, y: 8 });
   const plain = toPlain(doc);
-  const list = partsTheBoardDoesNotKnow(plain);
-  check('a track that holds furniture names it, counted, in the palette\'s order',
-    JSON.stringify(list) === '[{"type":"table","count":2},{"type":"chair","count":1}]', JSON.stringify(list));
-  check('the list is the five, and the working document is read as well as the plain one',
-    BOARD_UNKNOWN_TYPES.join() === 'table,chair,banner,hoop,hexGate' && partsTheBoardDoesNotKnow(doc).length === 2);
-  const none = toPlain(createTrack('plain', 'micro'));
-  placeOnTrack(none, 'gate', { x: 4, y: 5 });
-  check('a track without any names nothing, and a document that is not one names nothing and does not throw',
-    partsTheBoardDoesNotKnow(none).length === 0 && partsTheBoardDoesNotKnow(null).length === 0
-    && partsTheBoardDoesNotKnow({}).length === 0 && partsTheBoardDoesNotKnow({ elements: 'x' }).length === 0
-    && partsTheBoardDoesNotKnow({ elements: [null, 5, { type: 'table' }, { type: 'gate' }] }).length === 1);
-  const say = unknownPartsSentence(list);
-  check('the sentence says what the board does not know, what this track has, and what to do',
-    /does not know a table, a chair, a banner, a hoop, a hex gate or a cube/.test(say) && /2 tables and 1 chair/.test(say) && /Take them out/.test(say) && /still flies/.test(say), say);
-  check('and reads for one kind, and for all five, a hex gate in two words and its own plural',
-    /This one has 1 banner\./.test(unknownPartsSentence([{ type: 'banner', count: 1 }]))
-    && /1 table, 2 chairs and 3 banners/.test(unknownPartsSentence([{ type: 'table', count: 1 }, { type: 'chair', count: 2 }, { type: 'banner', count: 3 }]))
-    && /This one has 1 hoop and 2 hex gates\./.test(unknownPartsSentence([{ type: 'hoop', count: 1 }, { type: 'hexGate', count: 2 }]))
-    && /This one has 1 hex gate\./.test(unknownPartsSentence([{ type: 'hexGate', count: 1 }]))
-    && /This one has 1 cube\./.test(unknownPartsSentence([{ type: 'cube', count: 1 }]))
-    && /This one has 1 table and 2 cubes\./.test(unknownPartsSentence([{ type: 'table', count: 1 }, { type: 'cube', count: 2 }])));
-
-  /* A cube is five gates and a group, so it is the group that the board would lose, and it is counted by group. */
-  {
-    const cubes = createTrack('with cubes', 'micro');
-    placeOnTrack(cubes, 'gate', { x: 4, y: 5 });
-    placeCube(cubes, { x: 5.5, y: 5 });
-    placeCube(cubes, { x: 7, y: 5 });
-    placeOnTrack(cubes, 'table', { x: 6, y: 8 });
-    const found = partsTheBoardDoesNotKnow(toPlain(cubes));
-    check('a track with two cubes names them once each, after the parts that have a type of their own, counted by group and not by gate',
-      JSON.stringify(found) === '[{"type":"table","count":1},{"type":"cube","count":2}]', JSON.stringify(found));
-    check('the working document is read as well as the plain one', JSON.stringify(partsTheBoardDoesNotKnow(cubes)) === JSON.stringify(found));
-    check('a gate that is in no group is not a cube, and neither is one whose group is not a name',
-      partsTheBoardDoesNotKnow({ elements: [{ type: 'gate' }, { type: 'gate', group: '' }, { type: 'gate', group: 7 }, { type: 'gate', group: null }] }).length === 0);
-    check('two gates in one group are one cube', JSON.stringify(partsTheBoardDoesNotKnow({ elements: [{ type: 'gate', group: 'a' }, { type: 'gate', group: 'a' }] })) === '[{"type":"cube","count":1}]');
-    const hadFetch2 = globalThis.fetch;
-    let sent = 0;
-    globalThis.fetch = async () => {
-      sent += 1;
-      return { ok: true, status: 200, text: async () => '{}' };
-    };
-    try {
-      let refusedCube = null;
-      try {
-        await publishTrack({ author: 'Ada Rook', document: toPlain(cubes), origin: 'http://board.test' });
-      } catch (e) {
-        refusedCube = e;
-      }
-      check('publishing a track with a cube is refused, with the sentence, and nothing is sent',
-        Boolean(refusedCube) && /1 table and 2 cubes\./.test(refusedCube.message) && sent === 0, String(refusedCube && refusedCube.message));
-    } finally {
-      globalThis.fetch = hadFetch2;
-    }
-  }
-
   const hadFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push(JSON.parse(init.body));
     return { ok: true, status: 200, text: async () => '{}' };
   };
   try {
-    let refused = null;
-    try {
-      await publishTrack({ author: 'Ada Rook', document: plain, origin: 'http://board.test' });
-    } catch (e) {
-      refused = e;
-    }
-    check('publishing a track that holds furniture is refused, with the sentence, and nothing is sent',
-      Boolean(refused) && refused.message === say && calls === 0, `${refused && refused.message}, ${calls} sent`);
-    check('and the refusal carries the list, for a dialog that wants to say more',
-      Boolean(refused) && JSON.stringify(refused.unknownParts) === JSON.stringify(list));
-    await publishTrack({ author: 'Ada Rook', document: none, origin: 'http://board.test' });
-    check('a track without furniture goes as it always did', calls === 1);
-    const shaped = createTrack('shaped', 'micro');
-    placeOnTrack(shaped, 'gate', { x: 4, y: 5 });
-    placeOnTrack(shaped, 'hoop', { x: 5.5, y: 5 });
-    placeOnTrack(shaped, 'hexGate', { x: 7, y: 5 });
-    let refusedShaped = null;
-    try {
-      await publishTrack({ author: 'Ada Rook', document: toPlain(shaped), origin: 'http://board.test' });
-    } catch (e) {
-      refusedShaped = e;
-    }
-    check('a track with a hoop or a hex gate is refused the same way, with the sentence, and nothing is sent',
-      Boolean(refusedShaped) && /1 hoop and 1 hex gate\./.test(refusedShaped.message) && calls === 1
-      && JSON.stringify(refusedShaped.unknownParts) === '[{"type":"hoop","count":1},{"type":"hexGate","count":1}]', String(refusedShaped && refusedShaped.message));
-    const planTable = { ...none, elements: [...none.elements, { ...plain.elements.find((e) => e.type === 'table') }] };
-    let again = null;
-    try {
-      await publishTrack({ author: 'Ada Rook', document: planTable, origin: 'http://board.test', editKey: 'k' });
-    } catch (e) {
-      again = e;
-    }
-    check('an update of a track already on the board is refused the same way, so a board copy is never given a table',
-      Boolean(again) && calls === 1, String(again && again.message));
+    await publishTrack({ author: 'Ada Rook', document: plain, origin: 'http://board.test' });
+    check('a track with a table, chair, banner, hoop, hex gate and cube is sent to the board', sent.length === 1);
+    const types = new Set(sent[0].document.elements.map((e) => e.type));
+    check('and it goes whole: every kind is in the document',
+      ['table', 'chair', 'banner', 'hoop', 'hexGate'].every((t) => types.has(t)), [...types].join());
+    check('with the cube\'s group on its gates, which the board stores as it was sent',
+      sent[0].document.elements.filter((e) => typeof e.group === 'string' && e.group).length >= 5);
   } finally {
     globalThis.fetch = hadFetch;
   }
@@ -11083,6 +11457,144 @@ function suiteLetterCourse() {
  * new: an aperture can already say that nothing is built for it (isUnbuilt), and the new things are the piece that lays one in a
  * click, the one press that takes the frame from any gate or letter, and the words for it.
  */
+/*
+ * TWO GATES MADE ONE (joinGates in parts.js): an L or a T of invisible gates that counts once in the lap. What is held:
+ * the document says so and survives a save, the lap counts one gate, the station carries the other's rectangle in its
+ * own frame, and the race scores a crossing of either opening and of nothing between them.
+ */
+function suiteJoinedGates() {
+  console.log('\ntwo gates made one: an L or a T that counts once');
+  const near = (a, b, tol = 1e-6) => Math.abs(a - b) < tol;
+  /* An invisible gate laid on the plane of `a`, `across` along its width and `up` above it (document metres). */
+  const beside = (doc, a, across, up) => {
+    const el = placeInvisibleGate(doc, { x: a.position.x, y: a.position.y }, {});
+    const f = apertureFrame(a.yaw, a.pitch);
+    el.yaw = a.yaw;
+    el.pitch = a.pitch;
+    el.yawOverridden = true;
+    a.yawOverridden = true;
+    el.position.x = a.position.x + f.widthAxis.x * across;
+    el.position.y = a.position.y + f.widthAxis.y * across;
+    el.position.z = a.position.z + up;
+    return el;
+  };
+  const pair = () => {
+    const doc = createTrack('join', 'micro');
+    const a = placeInvisibleGate(doc, { x: 4, y: 3 }, {});
+    const w = aperturesOf(a)[0].clearW;
+    const b = beside(doc, a, w * 1.2, 0);
+    return { doc, a, b, w };
+  };
+
+  /* THE DOCUMENT */
+  {
+    const { doc, a, b } = pair();
+    check('two gates in the flying order are two passes', doc.sequence.length === 2 && joinProblem(doc, a.id, b.id) === null);
+    const head = joinGates(doc, b.id, a.id);
+    check('combined, the one flown first is the head, whichever was named first, and the other is flown no more',
+      head === a.id && b.joinedTo === a.id && doc.sequence.length === 1 && doc.sequence[0].elementId === a.id
+      && joinedMembers(doc, a.id).length === 1 && unsequencedElements(doc).length === 0);
+    const back = deserialize(serialize(doc)).doc;
+    check('it is written and read back, and the member still names its head', elementById(back, b.id).joinedTo === a.id && roundTripsCleanly(doc));
+    const wild = toPlain(doc);
+    wild.elements.find((e) => e.id === b.id).joinedTo = 'nothing-here';
+    const fixed = normalize(wild).doc;
+    check('a head that is not there lets the member go, and says so', elementById(fixed, b.id).joinedTo === undefined);
+    check('a combined gate cannot be made decor and a head that is makes its members fly on their own',
+      !canBeDecor(b) && (() => { setDecor(doc, a.id, true); return b.joinedTo === undefined && doc.sequence.some((q) => q.elementId === b.id) && a.decor === true; })());
+  }
+  {
+    const { doc, a, b } = pair();
+    joinGates(doc, a.id, b.id);
+    check('splitting a member puts it back right after its head, as a gate of its own',
+      splitJoined(doc, b.id) && b.joinedTo === undefined && doc.sequence.length === 2 && doc.sequence[1].elementId === b.id);
+    joinGates(doc, a.id, b.id);
+    removeElement(doc, a.id);
+    check('deleting the head sets its members free to be flown', b.joinedTo === undefined && doc.sequence.length === 1 && doc.sequence[0].elementId === b.id);
+  }
+  {
+    const { doc, a, b } = pair();
+    const turned = beside(doc, a, 1, 0);
+    turned.yaw += Math.PI / 2;
+    const stood = beside(doc, a, 1, 0);
+    stood.position.x += 2 * Math.cos(a.yaw);
+    stood.position.y += 2 * Math.sin(a.yaw);
+    check('a gate turned right round, or standing well in front of the plane, is refused with a reason, and nothing changes',
+      typeof joinProblem(doc, a.id, turned.id) === 'string' && typeof joinProblem(doc, a.id, stood.id) === 'string'
+      && joinGates(doc, a.id, turned.id) === null && turned.joinedTo === undefined && doc.sequence.length === 4);
+    const nudged = beside(doc, a, 1, 0);
+    nudged.yaw += 0.2;
+    nudged.position.x += 0.3 * Math.cos(a.yaw);
+    nudged.position.y += 0.3 * Math.sin(a.yaw);
+    check('one turned a little, or a little off the plane, is put in the plane of the first when they are combined',
+      joinGates(doc, a.id, nudged.id) === a.id && near(nudged.yaw, a.yaw) && near(nudged.position.x * Math.cos(a.yaw) + nudged.position.y * Math.sin(a.yaw),
+        a.position.x * Math.cos(a.yaw) + a.position.y * Math.sin(a.yaw)) && nudged.yawOverridden === true);
+    const wide = createTrack('letter', 'micro');
+    const g = placeInvisibleGate(wide, { x: 4, y: 3 }, {});
+    check('and it takes two different gates', joinProblem(wide, g.id, g.id) !== null && joinProblem(doc, a.id, b.id) === null);
+  }
+
+  /* THE COURSE: the other rectangle, in the station's own frame, and the member built with its head */
+  {
+    const { doc, a, b } = pair();
+    const c = beside(doc, a, 0, aperturesOf(a)[0].clearH);
+    joinGates(doc, a.id, b.id);
+    joinGates(doc, a.id, c.id);
+    const course = courseFromDocument(doc);
+    const st = course.stations[0];
+    check('the lap is one station with the other two as rectangles about its centre, and nothing for an ordinary gate',
+      course.stations.length === 1 && st.also?.length === 2
+      && st.also.some((m) => Math.abs(m.across) > 0 && near(m.up, 0, 1e-6))
+      && st.also.every((m) => m.clearW > 0 && m.clearH > 0) && course.companions?.length === 2
+      && courseFromDocument(createTrack('plain', 'micro')).stations.every((q) => q.also === undefined));
+    check('a member whose head is not flown is not built', (() => {
+      const lone = pair();
+      joinGates(lone.doc, lone.a.id, lone.b.id);
+      lone.doc.sequence.length = 0;
+      return (courseFromDocument(lone.doc).companions ?? []).length === 0;
+    })());
+  }
+
+  /* THE RACE: an L of three invisible gates is one gate, scored by either arm and by nothing between them */
+  {
+    const { doc, a, b } = pair();
+    const c = beside(doc, a, 0, aperturesOf(a)[0].clearH);
+    joinGates(doc, a.id, b.id);
+    joinGates(doc, a.id, c.id);
+    const st = courseFromDocument(doc).stations[0];
+    const gate = {
+      position: { x: st.x, y: st.baseY, z: st.z },
+      heading: st.yaw,
+      pitch: st.pitch ?? 0,
+      flyOrder: 0,
+      apertures: [
+        { shape: 'square', index: 0, centreY: st.centreY, clearW: st.clearW, clearH: st.clearH },
+        ...alsoOpenings(st.centreY, st.also, 1),
+      ],
+    };
+    const fly = (across, up) => {
+      const race = new Race([gate]);
+      const g = race.gates[0];
+      const at = (s) => ({
+        x: g.x + g.ax.x * across + g.ay.x * up + g.az.x * s,
+        y: g.y + st.centreY + g.ax.y * across + g.ay.y * up + g.az.y * s,
+        z: g.z + g.ax.z * across + g.ay.z * up + g.az.z * s,
+      });
+      race.update(at(-0.4), at(0.4), 16, 16);
+      return race.lapStartMs != null;
+    };
+    const arm = st.also.find((m) => Math.abs(m.across) > Math.abs(m.up));
+    const top = st.also.find((m) => Math.abs(m.up) > Math.abs(m.across));
+    check('through the gate itself counts', fly(0, 0));
+    check('through the gate beside it counts as the same gate', fly(arm.across, arm.up));
+    check('through the gate above it counts as the same gate', fly(top.across, top.up));
+    check('through the empty corner of the L, where neither stands, does not count', !fly(arm.across, top.up));
+    check('and far outside all of it does not', !fly(arm.across * 3, 0));
+    check('a plain gate scores what it always did: one opening, its own box',
+      (() => { const one = new Race([{ ...gate, apertures: [gate.apertures[0]] }]); return one.gates[0].apertures.length === 1; })());
+  }
+}
+
 function suiteInvisibleGate() {
   console.log('\nan invisible gate: an opening with nothing built round it');
   const near = (a, b, tol = 1e-9) => Math.abs(a - b) < tol;
@@ -11337,12 +11849,6 @@ function suiteLetterPlan() {
       })());
     check('a letter\'s lit pane is one box, the primary gap\'s, however many gaps it has, where a stack has one for each',
       isoApertures(marks[1], false).length === 1 && isoApertures({ type: 'doubleStack', levels: 2, clearW: 1.5, clearH: 1.5, x: 0, y: 0 }, false).length === 2);
-  }
-  {
-    check('the board is taught a letter, so a track with one is not one the simulator holds back: the list of what it does not know has no letter in it',
-      !BOARD_UNKNOWN_TYPES.includes('letter') && partsTheBoardDoesNotKnow({ elements: [{ type: 'letter', id: 'a' }, { type: 'gate', id: 'b' }], sequence: [] }).length === 0);
-    check('and a track with a letter in it is not refused by the words about a hoop or a hex gate',
-      partsTheBoardDoesNotKnow({ elements: [{ type: 'letter', id: 'a' }, { type: 'hoop', id: 'b' }], sequence: [] }).map((p) => p.type).join() === 'hoop');
   }
 }
 
@@ -11911,13 +12417,6 @@ function suiteFiveInchParts() {
     check('the wall round trips, and a group is selected, moved and removed as one piece',
       roundTripsCleanly(heading) && groupMembers(heading, ids[1]).length === 3
       && expandGroups(heading, [ids[0]]).size === 3 && wallBays(heading, ids[2]).map((b) => b.id).join() === ids.slice().reverse().join());
-    check('and a wall whose every gate is flown is not a cube to the board, but one with a bay left out of the order is',
-      partsTheBoardDoesNotKnow(toPlain(heading)).length === 0
-      && (() => {
-        const loose = deserialize(serialize(heading)).doc;
-        loose.sequence = loose.sequence.filter((s) => s.elementId !== ids[1]);
-        return JSON.stringify(partsTheBoardDoesNotKnow(toPlain(loose))) === '[{"type":"cube","count":1}]';
-      })());
 
     /* Built in the world: every bay is a station, plain, and the uprights meet. */
     const course = courseFromDocument(heading);
@@ -12166,6 +12665,106 @@ function suiteFiveInchParts() {
     check('a side with no flag, a pass that is not there and a waypoint\'s pass are not gone round',
       addSpiral(north.doc, north.pass.id, 'right') === null && addSpiral(doc, 'sq-nope', 'right') === null
       && addSpiral(doc, doc.sequence[0].id, 'right') === null);
+  }
+
+  /* ---- spiral up round a gate's flag: through, then a whole turn up and over (a club pilot, 2026-11-09) ---- */
+  {
+    const make = () => {
+      const doc = createTrack('spiral up');
+      place(doc, 'waypoint', 22, 23, { z: 2 });
+      const g = place(doc, 'flaggedGate', 25, 30, { yaw: 0 });
+      g.yawOverridden = true;
+      setFlags(doc, g.id, 'both');
+      const next = place(doc, 'gate', 28, 38, { yaw: Math.PI / 2 });
+      next.yawOverridden = true;
+      for (const e of doc.elements) {
+        addToSequence(doc, e.id, 0);
+      }
+      doc.sequence[1].entry = 1;
+      doc.sequence[1].overridden = true;
+      return { doc, g, pass: doc.sequence[1] };
+    };
+    const { doc, g, pass } = make();
+    const made = addSpiral(doc, pass.id, 'right', { up: true });
+    const at = doc.sequence.indexOf(pass);
+    const ws = made.waypoints.map((id) => elementById(doc, id));
+    check('a spiral up is waypoints straight AFTER the pass, and the gate is still flown once',
+      made.waypoints.length >= 4 && doc.sequence.slice(at + 1, at + 1 + made.waypoints.length).map((q) => q.elementId).join() === made.waypoints.join()
+      && doc.sequence.filter((q) => q.elementId === g.id).length === 1 && at === 1,
+      doc.sequence.map((q) => elementById(doc, q.elementId).name || elementById(doc, q.elementId).type).join());
+    const header = GATE_SCALE * (g.dims.sillH + g.dims.clearH + 2 * FRAME_TUBE_OD) + GATE_BANNER_H + 0.03;
+    check('it climbs all the way, never back down, and ends over the header',
+      ws.every((w, i) => i === 0 || w.position.z >= ws[i - 1].position.z - 1e-9)
+      && ws[0].position.z > apertureCenter(g, 0).z && ws[ws.length - 1].position.z > header + SPIRAL.over - 1e-3,
+      ws.map((w) => w.position.z).join());
+    check('round the flag the same way a spiral down on that side goes, so the line leaves the opening the way it came through',
+      ws.every((w) => Math.abs(Math.hypot(w.position.x - made.mast.x, w.position.y - made.mast.y) - made.radius) < 2e-3)
+      && made.sweep >= 2 * Math.PI - 1e-9 && made.sweep < 4 * Math.PI);
+    const line = buildPath(doc);
+    const f = apertureFrame(g.yaw, 0);
+    const centre = apertureCenter(g, 0);
+    const crossings = [];
+    let prevD = null;
+    for (const smp of line.samples) {
+      const d = (smp.pos.x - centre.x) * f.normal.x + (smp.pos.y - centre.y) * f.normal.y;
+      const u = (smp.pos.x - centre.x) * f.widthAxis.x + (smp.pos.y - centre.y) * f.widthAxis.y;
+      if (prevD != null && (prevD > 0) !== (d > 0) && Math.abs(u) < 1.6) {
+        crossings.push({ z: smp.pos.z, forward: d > 0 });
+      }
+      prevD = d;
+    }
+    check('the line goes through the opening once and then over the top of the gate, both the way it is flown',
+      crossings.length === 2 && crossings[0].z < g.dims.clearH && crossings[1].z > header + 0.3 && crossings.every((c) => c.forward),
+      JSON.stringify(crossings));
+    const warn = collectWarnings(doc, line);
+    check('it raises no reversal and no two knots in one place', !warn.some((w) => w.code === 'coincident' || w.code === 'reversal'), warn.map((w) => w.code).join());
+    check('it reads back as a spiral up on the right, so the card lights Spiral up',
+      JSON.stringify(roundFlagOf(doc, pass.id)) === JSON.stringify({ side: 'right', spiral: true, up: true }));
+    check('and the next gate does not take it for a figure flown into it',
+      roundFlagOf(doc, doc.sequence[at + 1 + made.waypoints.length].id) === null);
+    const down = addSpiral(doc, pass.id, 'left');
+    check('a spiral down in its place takes the spiral up out: one figure round a pass\'s flag, nothing left over',
+      !ws.some((w) => doc.elements.includes(w)) && doc.elements.filter((e) => e.type === 'waypoint').length === 1 + down.waypoints.length
+      && JSON.stringify(roundFlagOf(doc, pass.id)) === JSON.stringify({ side: 'left', spiral: true }));
+    addSpiral(doc, pass.id, 'left', { up: true });
+    check('removeSpiralUp takes only a spiral up, and None takes either',
+      removeSpiralUp(doc, pass.id) && roundFlagOf(doc, pass.id) === null && !removeSpiralUp(doc, pass.id)
+      && (addSpiral(doc, pass.id, 'right', { up: true }) && removeSpiral(doc, pass.id) && roundFlagOf(doc, pass.id) === null)
+      && doc.elements.filter((e) => e.type === 'waypoint').length === 1);
+    const last = make();
+    const tail = addSpiral(last.doc, last.doc.sequence[2].id, 'right', { up: true });
+    /* Left or Right pressed on a gate with no flag there puts one on that upright, as flown. */
+    const bare = createTrack('bare');
+    const bg = place(bare, 'gate', 10, 10, { yaw: 0 });
+    bg.yawOverridden = true;
+    addToSequence(bare, bg.id, 0);
+    bare.sequence[0].entry = 1;
+    bare.sequence[0].overridden = true;
+    const q0 = bare.sequence[0].id;
+    check('a plain gate gets a flag on the upright a figure goes round, on the pilot\'s hand, and then the figure can be laid',
+      flagForRound(bare, q0, 'right') && flagsAsFlown(bare, q0).right && !flagsAsFlown(bare, q0).left
+      && elementById(bare, bg.id).type === 'flaggedGate' && addSpiral(bare, q0, 'right', { up: true }) !== null);
+    check('the other hand then makes both, and a hand that already has one changes nothing',
+      flagForRound(bare, q0, 'left') && flagsOf(elementById(bare, bg.id)) === 'both' && !flagForRound(bare, q0, 'left'));
+    const loose = createTrack('loose');
+    place(loose, 'waypoint', 4, 12, { z: 2 });
+    const lg = place(loose, 'flaggedGate', 10, 10, { yaw: 0 });
+    place(loose, 'gate', 18, 16, { yaw: Math.PI / 2 });
+    for (const e of loose.elements) {
+      addToSequence(loose, e.id, 0);
+    }
+    applyAutoFaces(loose);
+    const yaw0 = lg.yaw;
+    const lm = addSpiral(loose, loose.sequence[1].id, flagsAsFlown(loose, loose.sequence[1].id).left ? 'left' : 'right', { up: true });
+    check('a gate left to face the line keeps the way it faced when a spiral is laid round its flag, so the flag stays on the circle',
+      lm !== null && near(lg.yaw, yaw0) && lg.yawOverridden === true, `${yaw0} ${lg.yaw}`);
+    const tilted = createTrack('tilt');
+    const tg = place(tilted, 'gate', 10, 10, { yaw: 0 });
+    tg.pitch = Math.PI / 3;
+    addToSequence(tilted, tg.id, 0);
+    check('a gate tilted past thirty degrees gets no flag', !flagForRound(tilted, tilted.sequence[0].id, 'left'));
+    check('a gate with no flag is not spiralled up round, and nor is a pass that is not there',
+      tail === null && addSpiral(doc, 'sq-nope', 'right', { up: true }) === null);
   }
 
   /* ---- editing a wall once it is laid ---- */
@@ -14172,6 +14771,74 @@ async function suiteOfficial() {
  * target and every tag's anchor, and NaN there draws nothing and says nothing.
  * The two board tracks that carry sponsor logos on the grass came up as an
  * empty sky for exactly that reason. */
+/*
+ * THE STICKERS BAKED INTO THE INFINITY LOOPS MAP (src/maps/specials.js): the
+ * owner's "make it so they are part of that map as a special one off", on
+ * 2026-10-17, after a Publish from an older copy took all of them off the
+ * board. The sheets are read off the disk here, as the page fetches them.
+ */
+async function suiteBakedStickers() {
+  console.log('\nbaked stickers: the Infinity Loops map wears its stickers whatever copy is flown');
+  const { bakeSpecial, isSpecialMap } = await import('../maps/specials.js');
+  const { SHEETS, STICKERS } = await import('../maps/specials/infinityloops.js');
+  const loadSheet = async (url) => `data:image/webp;base64,${readFileSync(fileURLToPath(url)).toString('base64')}`;
+  const map = (id) => {
+    const d = createTrack('Sticker hunt', 'full', 'freestyle');
+    d.id = id;
+    d.field = { width: 240, depth: 160, gridSize: 1 };
+    d.elements.push(createElement(d, 'tree', { x: 120, y: 80, z: 0 }));
+    return d;
+  };
+  const bare = map('trk-e6d139f6');
+  const added = await bakeSpecial(bare, { loadSheet });
+  const stickers = bare.elements.filter((e) => e.type === 'groundLogo' && cropOf(e));
+  check('a copy of the map with none of its stickers gets all 106 back', isSpecialMap(bare.id) && added === 106 && stickers.length === 106, `${added} added`);
+  check('100 of them are finds for the 90%er', stickers.filter((e) => achievementOf(e) === '90%er').length === 100);
+  check('each wears its piece of a sheet the document now carries',
+    stickers.every((e) => { const l = logoForDecal(bare, e); return l && l.image.startsWith('data:image/webp;base64,'); })
+      && new Set(stickers.map((e) => logoForDecal(bare, e).id)).size === SHEETS.length);
+  const at = stickers.find((e) => e.id === STICKERS[10][0]);
+  check('and lies where it was baked', at && at.position.x === STICKERS[10][2] && at.position.y === STICKERS[10][3], JSON.stringify(at && at.position));
+
+  /* The board's own copy, stickers and all: nothing is added, nothing is fetched. */
+  const whole = map('trk-e6d139f6');
+  whole.elements.push(...stickers.map((e) => ({ ...e, position: { ...e.position } })));
+  whole.branding.logos = bare.branding.logos.map((l) => ({ ...l }));
+  const moved = whole.elements.find((e) => e.id === STICKERS[0][0]);
+  moved.position.x += 5;
+  let fetched = 0;
+  const counted = async (url) => { fetched += 1; return loadSheet(url); };
+  check('a copy that wears every sticker is left as it is, and nothing is fetched',
+    (await bakeSpecial(whole, { loadSheet: counted })) === 0 && fetched === 0 && whole.elements.length === 1 + 106);
+  check('so a sticker its author moved flies where they moved it', moved.position.x === STICKERS[0][2] + 5);
+
+  /* Half of them, as an edit that deleted some would leave it. */
+  const half = map('trk-e6d139f6');
+  half.elements.push(...stickers.slice(0, 50).map((e) => ({ ...e })));
+  half.branding.logos = bare.branding.logos.map((l) => ({ ...l }));
+  check('a copy with half of them gets the other half, and no sticker twice',
+    (await bakeSpecial(half, { loadSheet })) === 56 && new Set(half.elements.map((e) => e.id)).size === half.elements.length);
+
+  /* Every slot spent on the author's own logos: the sheets still go on. */
+  const full = map('trk-e6d139f6');
+  full.branding.logos = Array.from({ length: LOGO_SLOTS }, (_, i) => ({ id: `logo-${i + 1}`, image: 'data:image/png;base64,iVBORw0KGgo=', name: '' }));
+  check('a copy whose five logo slots are all the author\u2019s still wears every sticker',
+    (await bakeSpecial(full, { loadSheet })) === 106 && full.branding.logos.length === LOGO_SLOTS + SHEETS.length);
+
+  /* An id the document gave to something else keeps it. */
+  const clash = map('trk-e6d139f6');
+  const tree = createElement(clash, 'tree', { x: 30, y: 30, z: 0 });
+  tree.id = STICKERS[20][0];
+  clash.elements.push(tree);
+  await bakeSpecial(clash, { loadSheet });
+  check('a piece that holds a sticker\u2019s id keeps it, and the sticker takes another',
+    clash.elements.find((e) => e.id === STICKERS[20][0]).type === 'tree'
+      && clash.elements.filter((e) => e.type === 'groundLogo').length === 106 && new Set(clash.elements.map((e) => e.id)).size === clash.elements.length);
+
+  const other = map('trk-other');
+  check('any other map is left alone', !isSpecialMap(other.id) && (await bakeSpecial(other, { loadSheet })) === 0 && other.elements.length === 1);
+}
+
 function suiteEveryTopIsFinite() {
   console.log('\nheights: every kind of piece stands some finite height');
   for (const cls of ['full', 'micro']) {
@@ -14206,6 +14873,7 @@ async function main() {
   suiteWrongWay();
   suiteGuide();
   suiteWarnings();
+  suiteFloatingDecor();
   suiteHistory();
   suiteSequenceNaming();
   suiteFigures();
@@ -14251,6 +14919,7 @@ async function main() {
   suiteLetterPiece();
   suiteLetterCourse();
   suiteInvisibleGate();
+  suiteJoinedGates();
   suiteLetterPlan();
   await suiteCube();
   await suiteShareLink();
@@ -14258,6 +14927,7 @@ async function main() {
   suiteBundle();
   await suiteCommunity();
   suiteImportFpv();
+  await suiteImportTinyLaps();
   suiteFiveInchParts();
   suiteManoeuvres();
   suiteFlightPaths();
@@ -14269,6 +14939,7 @@ async function main() {
   suiteFiveInchRoom();
   await suiteMenus();
   await suiteOfficial();
+  await suiteBakedStickers();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exitCode = failed ? 1 : 0;
 }

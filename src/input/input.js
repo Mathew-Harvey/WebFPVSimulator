@@ -62,8 +62,8 @@ const STORE_KEY = 'webfpv_stick_map_v1';
 const PAD_STORE_KEY = 'webfpv.pad.v1';
 /*
  * THE RADIO'S RESTART SWITCH, bug-a25bc2dd: "As people start to grind
- * tracks they will need ready access to a restart race hot key. The default
- * in VDrone is A but can be assigned to an AUX on the radio too." R is the
+ * tracks they will need ready access to a restart race hot key ... [it]
+ * can be assigned to an AUX on the radio too." R is the
  * key and has been; a pilot with both hands on a radio had no way to it but
  * the pause menu. This is any button, or a switch that arrives as an axis,
  * picked by flipping it from the Restart switch row in Settings.
@@ -85,7 +85,35 @@ const AUTORESET_STORE_KEY = 'webfpv.autoreset.v1';
 /* An axis counts as the switch being flipped when it moves this far from
  * where it was when the row was chosen: half its travel, so a three
  * position switch moved one notch counts and a jittering gimbal does not. */
-const RESTART_FLIP = 1.0;
+/*
+ * THE DOGFIGHT'S GUN AND MISSILE (the owner's ask of 2026-10-29: "prompted
+ * to bind a gun and missile to a button or switch"). A pad's are picked
+ * the way the restart switch is, by flipping or pressing the thing wanted,
+ * and kept the same way, each under its own key. The gun fires while its
+ * button is held or its switch is on; the missile fires once each time its
+ * button goes down or its switch goes on. A standard gamepad that has
+ * picked nothing fires on its right trigger and right bumper. The keys are
+ * Space and Left Shift unless the pilot picked others, and the touch
+ * screen gets two buttons of its own (src/ui/dogfighthud.js), so nothing
+ * there needs picking. None of it is read outside a dogfight, except while
+ * a pick is being made.
+ */
+const GUN_STORE_KEY = 'webfpv.dogfight.gun.v1';
+const MISSILE_STORE_KEY = 'webfpv.dogfight.missile.v1';
+const WEAPON_KEYS_STORE_KEY = 'webfpv.dogfight.keys.v1';
+export const WEAPON_KEYS_DEFAULT = Object.freeze({ gun: 'Space', missile: 'ShiftLeft' });
+/* The standard gamepad's right trigger and right bumper. */
+const PAD_GUN_DEFAULT = 7;
+const PAD_MISSILE_DEFAULT = 5;
+/* Keys a weapon may not take: the sticks, and the menu's own. */
+const WEAPON_KEYS_REFUSED = new Set(['Escape', 'Enter', 'Tab', 'KeyR']);
+
+/* Nine tenths, not the whole span of a two position switch: a three position
+ * switch at its middle is a hair off zero (a USB joystick's 0..2047 puts
+ * the middle at 0.0005), so a flick from the middle to either end moves
+ * 0.9995, and 1.0 refused it. A two position switch moves 2.0 and a button
+ * is not an axis, so nothing that was a flip stops being one. */
+const RESTART_FLIP = 0.9;
 /* And the switch is ON while the axis is this far towards the side it was
  * flipped to. */
 const RESTART_ON = 0.5;
@@ -297,6 +325,33 @@ const CAL = {
   IDENT_DELTA: 0.45,
   IDENT_GAP: 0.18,
   IDENT_HOLD_MS: 400,
+  /*
+   * A RADIO WITH SHORT THROWS NEVER REACHED IDENT_DELTA, AND THE WIZARD
+   * WAITED FOR IT FOR EVER.
+   *
+   * IDENT_DELTA is raw axis units from rest, which a radio sending the full
+   * -1 to 1 passes at under half stick. The sweep step only asks for
+   * SWEEP_TRAVEL, 0.55 of travel END TO END, so a radio whose sticks span
+   * 0.55 to 0.9 finishes the sweep and then has under 0.45 on each side of
+   * centre to give: a stick held hard against its stop, the axis strip
+   * showing it at the end of its range, and nothing happening.
+   *
+   *   bug-feffc32f, bug-03300b11  a Reely HT-4 through a PPM cable (0401:0401),
+   *                 both stuck at "hold the right stick fully to the right",
+   *                 one saying "ch 0 was indeed at the max of the previously
+   *                 measured range"
+   *   bug-faac0b57  a SIMtransmitter 6 (06f7:0003): "range too short for
+   *                 log as full axis move"
+   *
+   * So the bar is IDENT_SPAN of the travel the sweep measured on that side
+   * of that axis, never more than IDENT_DELTA and never less than
+   * IDENT_FLOOR, which is well clear of REST_NOISE. Any radio with 0.57 or
+   * more on the side being asked for, which is every radio that sends the
+   * whole range, gets exactly the old bar. The gap shrinks with it, in the
+   * same proportion it has to IDENT_DELTA.
+   */
+  IDENT_SPAN: 0.8,
+  IDENT_FLOOR: 0.2,
   RELEASE_MS: 280,
   /*
    * HOW FAR THE THROTTLE'S REST HAS TO BE FROM THE BOTTOM OF ITS TRAVEL
@@ -332,7 +387,67 @@ const CAL = {
    */
   REV_DELTA: 0.45,
   REV_GAP: 0.18,
+  /*
+   * A HAND PICK RECORDED THE END OF A PUSH AT HALF STICK.
+   *
+   * The pick on the check step chose its axis at the first poll past
+   * IDENT_DELTA and took the end of travel from that same poll, which on a
+   * real hand is about halfway: a push takes a tenth of a second or more,
+   * six polls or more, and the first one past 0.45 is nowhere near the
+   * stop. Roll came out full at half stick and a parked throttle full at a
+   * quarter, and Save kept it (bug hunt BUG-1, round 1). So the axis is
+   * still chosen at the bar, and the pick then keeps watching that axis
+   * alone until the stick comes back inside the bar or has stopped moving
+   * for PICK_DWELL_MS, the throttle on a radio that stays where it is put.
+   * PICK_SETTLE is how little the far end may creep and still count as
+   * stopped, well clear of a gimbal's noise and well under a hand.
+   */
+  PICK_DWELL_MS: 400,
+  PICK_SETTLE: 0.02,
+  /*
+   * THE CHECK STEP CHECKS (the owner, 2026-12-12: "Ensure stick calibration
+   * wizard is idiot proof", after bug-9e603d1c, "the sticks move on the
+   * wrong side"). Save used to be live from the check step's first frame,
+   * and the check was the pilot's eyes alone: a stick moved on the wrong
+   * named step was saved as it was mapped. Now the step asks for the four
+   * moves again, one at a time (VERIFY_ORDER), and Save waits for all four.
+   * A move counts when one channel is at VERIFY_DELTA with a VERIFY_GAP
+   * lead over every other, held VERIFY_HOLD_MS, and the next is asked once
+   * every channel is back under VERIFY_REST: the same clear lead discipline
+   * the identify steps and movingChannel use, a little firmer, because a
+   * second look is meant to be the sure one.
+   */
+  VERIFY_DELTA: 0.6,
+  VERIFY_GAP: 0.25,
+  VERIFY_HOLD_MS: 250,
+  VERIFY_REST: 0.25,
+  VERIFY_REST_MS: 150,
+  /*
+   * A THROTTLE PUSHED THE WRONG WAY used to hold the wizard for ever. On a
+   * throttle that rests mid travel (a gamepad's stick, a sprung radio), a
+   * push down is a big enough move to be taken, and it was taken with the
+   * bottom as full; then "put the throttle all the way back down" can only
+   * be answered at the end the wizard thinks is full, and the release never
+   * comes. Held there this long, on an axis whose rest is no further than
+   * THROTTLE_MID_SPAN from that end, it is a push the wrong way, and the
+   * step is asked again with a line saying which way is up.
+   */
+  THROTTLE_WRONG_MS: 2500,
+  THROTTLE_MID_SPAN: 1.2,
+  /* The centre step names the axis that will not hold still once it has
+   * failed to settle for this long: a switch or a dial nudged, or a thumb
+   * still on a stick. It used to say only "waiting". */
+  UNSTEADY_MS: 3000,
+  /* A stick already claimed by an earlier step, moved this far on a later
+   * one, is named: "that stick is already throttle". */
+  CLAIMED_DELTA: 0.45,
 };
+
+/* The check step's four moves, in the order the identify steps asked
+ * them, and the sign each reads when made as asked: throttle up, roll
+ * right, pitch back, yaw right are all positive through readGamepad, as
+ * the identify steps' preview draws them. */
+export const VERIFY_ORDER = ['throttle', 'roll', 'pitch', 'yaw'];
 
 const PAD_PICK = {
   WIGGLE: 0.34,
@@ -362,11 +477,33 @@ const GUESS = {
   PARK_OFF: 0.35,
   /* ...and stays within this of where it settled... */
   PARK_STILL: 0.01,
-  /* ...for this long, on the wall clock (see noteYawParked). A thumb
-   * holding yaw at the stop for four seconds is seven turns of a spin; a
-   * throttle waiting at the bottom on the title screen is there for
-   * minutes. */
+  /* ...for this long, on the wall clock (see noteYawParked). A throttle
+   * waiting at the bottom on the title screen is there for minutes. */
   PARK_MS: 4000,
+  /* A sprung stick nobody is touching reads inside this of zero. A radio in
+   * joystick mode reports its own calibrated centre, a few thousandths out
+   * at most; the margin is for a gimbal that has drifted. See noteYawParked. */
+  CENTRE: 0.1,
+  /* A SPRING is a stick let go from off centre (past PARK_OFF) and back
+   * inside CENTRE within SNAP_FAST_MS of the last reading off centre,
+   * through however many readings a fast display takes on the way: a
+   * gimbal's spring covers that last stretch in a few hundredths of a
+   * second, and a hand moving a throttle there at a hand's speed is seen
+   * passing through. A page polling slower than that cannot see between two
+   * readings, so there the very next reading home counts, if it came within
+   * SNAP_MS: long enough for a page drawing five frames a second, short
+   * enough that a stall is not a spring. */
+  SNAP_FAST_MS: 80,
+  SNAP_MS: 300,
+  /* ...and it then stays inside CENTRE for this long, the last SNAP_STILL_MS
+   * of it still to PARK_STILL, which is a spring at rest: a released gimbal
+   * rings for a few readings and then reads one number. */
+  SNAP_SETTLE_MS: 400,
+  SNAP_STILL_MS: 200,
+  /* A rest in the MIDDLE of the travel, still to PARK_STILL for PARK_MS at
+   * more than PARK_OFF and less than this, is a stick with no spring. A
+   * thumb holds a sprung stick that still only against its end stop. */
+  MID_MAX: 0.9,
 };
 
 /*
@@ -415,6 +552,56 @@ const DEAD = {
  * screen's, which ask the same question. */
 function sweptLikeStick(span, far) {
   return span.hi - span.lo >= far && span.levels.size >= GUESS.STRAY_LEVELS;
+}
+
+/*
+ * A SPRING, read off one axis: let go from off centre, home by the next
+ * reading, and at rest there. See GUESS.SNAP_* and noteYawParked.
+ *
+ *   offAt     the wall stamp of the last reading at PARK_OFF or further out
+ *   home      the stretch inside CENTRE that began within SNAP_MS of offAt:
+ *             since, and the reading it has been still at since stillSince
+ */
+function springWatch() {
+  return { offAt: null, lastOff: false, home: null };
+}
+
+/* One reading. True on the reading that completes a spring. */
+function watchSpring(a, v, now) {
+  const av = Math.abs(v);
+  const lastOff = a.lastOff;
+  a.lastOff = av >= GUESS.PARK_OFF;
+  if (a.lastOff) {
+    a.offAt = now;
+    a.home = null;
+    return false;
+  }
+  if (av > GUESS.CENTRE) {
+    /* On the way, or a hand holding it near the middle: not home. */
+    a.home = null;
+    return false;
+  }
+  if (!a.home) {
+    /* Home fast through any readings on the way, or home on the very next
+     * reading of a page that polls slowly. See GUESS.SNAP_FAST_MS. */
+    const since = a.offAt === null ? Infinity : now - a.offAt;
+    if (!(since <= GUESS.SNAP_FAST_MS || (lastOff && since <= GUESS.SNAP_MS))) {
+      return false;
+    }
+    a.home = { since: now, at: v, stillSince: now };
+    return false;
+  }
+  if (Math.abs(v - a.home.at) > GUESS.PARK_STILL) {
+    a.home.at = v;
+    a.home.stillSince = now;
+    return false;
+  }
+  if (now - a.home.since >= GUESS.SNAP_SETTLE_MS && now - a.home.stillSince >= GUESS.SNAP_STILL_MS) {
+    a.home = null;
+    a.offAt = null;
+    return true;
+  }
+  return false;
 }
 
 /* One range, grown by one reading. The level set stops growing at the
@@ -497,11 +684,137 @@ function firefoxRadio(gp) {
   return Boolean(m && RADIO_NAME.test(m[1]));
 }
 
+/*
+ * A RADIO SAYS SO IN ITS NAME, IN EVERY BROWSER'S ID, and the layout does
+ * not. bug-436697d9 and bug-3f82b5fd: Auto's deadzone promises a radio "the
+ * tiny one it has always had", and gamepadLike gave the thumb stick's
+ * rescaled 0.05 band to every radio that arrived in a layout a gamepad also
+ * arrives in. Chrome on Android hands a radio over in its unknown pad layout
+ * (androidExtraAxesPad, "OpenTX TX16SMK3 Joystick (Vendor: 1209 Product:
+ * 4f54)", eight axes, no mapping), Safari on an iPhone as an Extended
+ * Gamepad ("ExpressLRS Joystick Extended Gamepad", standard, four axes), and
+ * Firefox on Android as a standard pad with no vendor prefix ("OpenTX
+ * RadioMaster TX15 Joystick"), and only Firefox's desktop format was read
+ * for the name. On the board 29 tickets were radios flown on Auto in one of
+ * those shapes, and pilots on Android had moved to Small by hand.
+ *
+ * The name is the radio's own USB product string (EdgeTX and OpenTX say
+ * "Joystick", as do ExpressLRS, BETAFPV, TBS and DJI's virtual one), which
+ * every browser keeps inside its id whatever it puts around it, and it is
+ * RADIO_NAME, the same test firefoxRadio reads. Only the deadzone and the
+ * trigger throttle ask it, through gamepadLike; the axis guesses are
+ * unchanged. A thumb stick pad whose name says Joystick gets the radio's
+ * floor here, as it already does wherever its browser leaves it unmapped.
+ */
+function namedRadio(gp) {
+  return Boolean(gp && RADIO_NAME.test(String(gp.id || '')));
+}
+
 function firefoxRadioGuessMap() {
   const map = cloneMap({ ...DEFAULT_MAP, stored: false });
   map.yaw = { ...DEFAULT_MAP.yaw, axis: 2 };
   map.throttle = { ...DEFAULT_MAP.throttle, axis: 4 };
   map.guess = 'firefox';
+  return map;
+}
+
+/*
+ * CHROME ON ANDROID, ONCE IT STOPS DROPPING AXES, MOVES THEM INSTEAD.
+ *
+ * fourAxisPad is Chrome's old fallback for a pad it does not know: four
+ * axes, the rest dropped, and on an AETR radio throttle or yaw gone. Chromium
+ * has replaced it (GamepadMappings.java, UnknownGamepadMappings, behind
+ * kAndroidUnknownGamepadExtraAxes, which is enabled by default in Chromium's
+ * main branch as of November 2026 and so reaches phones as their Chrome
+ * updates). The new mapping keeps every axis, and lays them out by rule:
+ *
+ *   0  X                                    channel 1, aileron
+ *   1  Y                                    channel 2, elevator
+ *   2  Rx, preferred over Z                 channel 4, rudder
+ *   3  Ry, preferred over Rz                channel 5
+ *   4  the first left over: Z               channel 3, throttle
+ *   5  the next: Rz                         channel 6
+ *   6+ the trigger axes and the rest
+ *
+ * for a radio that sends channels 1 to 8 on X, Y, Z, Rx, Ry, Rz, Slider and
+ * Dial, which EdgeTX and OpenTX do (usb_driver.cpp), and which Android's
+ * Generic.kl names Z, RX, RY, RZ, THROTTLE and RUDDER in that order. The
+ * preference is by name, not by the order the phone lists its axes, so this
+ * table does not depend on the phone. It is the Firefox table above to the
+ * slot: roll 0, pitch 1, yaw 2, throttle 4. The AETR guess read through it
+ * puts the throttle on the yaw stick and yaw on channel 5, which is the arm
+ * switch on most models: a quad that will not climb and will not turn, which
+ * is the ticket "Android does not pass yaw through", arriving now with the
+ * yaw right there on axis 2.
+ *
+ * So a phone's Chrome handing over a pad with no mapping and five or more
+ * axes flies that table as its guess. A pad with four is the old fallback
+ * and keeps the AETR guess and the Stick help recipe. Only uncalibrated
+ * pilots meet it: the wizard's map is the pilot's and wins, and the guess
+ * gets every check the AETR guess gets, so a radio wired some other way is
+ * still told to calibrate. Worked out from both ends' source, not flown on a
+ * phone yet. Firefox on Android is left out: its gamepad code is its own.
+ *
+ * A Meta Quest's browser is this Chrome under another name, and says "X11;
+ * Linux" with a Client Hints platform to match, so it is known by its own
+ * token, OculusBrowser: bug-31e24347 and bug-aceaa2c9 brought radios from a
+ * Quest 3 in the four axis shape above. The same test as stickPlatform's
+ * ANDROID_BROWSER in src/ui/stickhelp.js, copied rather than imported.
+ *
+ * A PHONE ASKING FOR THE DESKTOP SITE says "X11; Linux x86_64" with a Client
+ * Hints platform of Linux, and Chrome on an Android tablet asks for it by
+ * default. Its radio still arrives in Android's layout, because the browser
+ * underneath is still Chrome on Android, but the two strings above no longer
+ * say so. bug-f61dccac, an OpenTX TX15 on an Adreno 640 phone, "I can't
+ * control my throttle": eight axes, flown on the AETR guess, so the throttle
+ * was read from axis 2, the rudder stick, and the throttle stick on axis 4
+ * moved nothing. Stick help has known that phone since September by its
+ * coarse primary pointer (stickPlatform in src/ui/stickhelp.js: a Linux
+ * laptop with a touch screen still points with its touchpad, a phone points
+ * with a finger), and this test now asks the same question, so the guess
+ * and the advice agree on what is Android again. `coarse` is that pointer.
+ * The Steam game's own shell is Electron and is never a phone, a Steam Deck
+ * included, so a string naming Electron keeps the AETR guess whatever the
+ * pointer, and Stick help says Linux there for the same reason.
+ */
+export function androidChromeUa(ua, platform = '', coarse = false) {
+  const s = String(ua || '');
+  const p = String(platform || '');
+  if (/Firefox\//.test(s)) {
+    return false;
+  }
+  if (/Android|OculusBrowser\//.test(s) || /android/i.test(p)) {
+    return true;
+  }
+  /* stickPlatform's order: anything that names another system is that
+   * system, and only a Linux left over is a phone by its pointer. */
+  if (/windows|chrome ?os|mac/i.test(p) || /iPhone|iPad|iPod|Macintosh|Mac OS X|Windows|CrOS/.test(s)) {
+    return false;
+  }
+  return Boolean(coarse) && (/linux/i.test(p) || /Linux/.test(s)) && !/Electron\//.test(s);
+}
+
+function androidChromeHost() {
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  if (!nav) {
+    return false;
+  }
+  let coarse = false;
+  try {
+    coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  } catch (e) {
+    coarse = false;
+  }
+  return androidChromeUa(nav.userAgent, nav.userAgentData && nav.userAgentData.platform, coarse);
+}
+
+function androidExtraAxesPad(gp) {
+  return Boolean(gp && gp.mapping !== 'standard' && gp.axes && gp.axes.length >= 5);
+}
+
+function androidGuessMap() {
+  const map = firefoxRadioGuessMap();
+  map.guess = 'android';
   return map;
 }
 
@@ -579,10 +892,123 @@ function listGamepads() {
   for (let i = 0; i < list.length; i += 1) {
     const gp = list[i];
     if (gp && gp.connected && gp.axes && gp.axes.length >= 4) {
-      out.push(gp);
+      out.push(firefoxTriggerView(gp));
     }
   }
   return out;
+}
+
+/*
+ * THE PADS listGamepads LEAVES OUT, by name and axis count, so a screen can
+ * say why a device the pilot plugged in has no card.
+ *
+ * bug-ca2e5b4b, 2026-11-06: "I have a gamepad, a joystick, and a RadioMaster
+ * Boxer connected to my computer, but only the gamepad and joystick are
+ * detected in the game." The report's own pad list said why: "Radiomaster
+ * Boxer Joystick ..., no mapping, 0 axes, 2 buttons, connected". The browser
+ * showed the page the radio with no sticks on it at all, listGamepads dropped
+ * it for having fewer than four axes, which is right, and nothing on any
+ * screen said so: the picker counted two devices and drew two cards, and a
+ * pilot with only that radio was told "No joystick found. Plug one in". The
+ * radio was plugged in. What it needed was a setting on the radio.
+ *
+ * Connected pads only: a disconnected slot is the browser's bookkeeping, not
+ * a device in the pilot's hand. Read when a screen that lists pads is up,
+ * never by flight.
+ */
+function unflyableGamepads() {
+  const out = [];
+  let list = [];
+  try {
+    list = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() || [] : [];
+  } catch (e) {
+    return out;
+  }
+  for (let i = 0; i < list.length; i += 1) {
+    const gp = list[i];
+    if (gp && gp.connected && !(gp.axes && gp.axes.length >= 4)) {
+      out.push({ name: shortPadName(gp.id), axes: gp.axes ? gp.axes.length : 0 });
+    }
+  }
+  return out;
+}
+
+/*
+ * FIREFOX ON LINUX DOES NOT PUT THE THROTTLE ON AXIS 4 EITHER. IT PUTS IT IN
+ * A BUTTON.
+ *
+ * The table above firefoxRadio was right about where Firefox makes ROOM for
+ * Z and Rz, slots 4 and 5, and wrong about where it sends them. Its evdev
+ * backend, for any pad it calls standard, turns every ABS_Z event into the
+ * analog value of button 6 (the left trigger) and every ABS_RZ event into
+ * button 7, as (v + 1) / 2, and never moves slots 4 and 5 at all
+ * (LinuxGamepad.cpp, the `case ABS_Z` and `case ABS_RZ` of its event loop).
+ * A radio in AETR order sends its throttle on Z. So on Firefox on Linux the
+ * throttle was in a button the whole time, and the Firefox guess read a
+ * slot that sits at the 0 Firefox starts it at, for ever.
+ *
+ * Every Firefox radio ticket since says so in numbers, once the report
+ * learned to carry button travel:
+ *
+ *   bug-c9b9b4b4  Pocket, EdgeTX 2.11.7, Firefox 155: "doesnt see throttle,
+ *                 thinks yaw is throttle". Button 6 read 0 to 0.44, every
+ *                 axis still.
+ *   bug-75b812f5  Pocket, Firefox 156: "no throttle". Button 6, 0 to 1.
+ *   bug-264724a7  Pocket, Zen (Firefox 157): "moving the throttle axis does
+ *                 nothing... works correctly in evtest". Button 6, 0 to 1.
+ *   bug-ad12371a  Boxer, Firefox 152: "throttle stick not recognized at all".
+ *   bug-77a63e1e  DJI FPV Controller 3, Firefox 157: "the throttle just
+ *                 doesnt move". Button 6, 0 to 1.
+ *
+ * So the two slots are given back their channels here, once, where the pads
+ * are listed, and everything downstream (the guess, the wizard, the checks,
+ * the report) sees the radio's channels where the table says they are. The
+ * transform is exact: Firefox's own (v + 1) / 2, undone. A slot is only ever
+ * filled while it has never read anything but 0, so a Firefox that one day
+ * sends Z to the axis again, or a pad whose slot 4 is a real slider, keeps
+ * its own axis from its first movement on. Only Firefox builds an id as
+ * vendor, product and name joined by hyphens, so no other browser comes
+ * near this. It allocates one small array per Firefox radio per listing,
+ * nothing at all for any other pad.
+ */
+const firefoxLiveSlots = new Map();
+
+function firefoxTriggerView(gp) {
+  const b = gp.buttons;
+  if (gp.mapping !== 'standard' || gp.axes.length < 5 || !b || b.length < 8
+    || !FIREFOX_PAD_ID.test(String(gp.id || ''))) {
+    return gp;
+  }
+  const key = padKey(gp);
+  let live = firefoxLiveSlots.get(key) || 0;
+  if (gp.axes[4] !== 0) {
+    live |= 1;
+  }
+  if (gp.axes.length > 5 && gp.axes[5] !== 0) {
+    live |= 2;
+  }
+  firefoxLiveSlots.set(key, live);
+  const fill5 = gp.axes.length > 5 && !(live & 2);
+  if ((live & 1) && !fill5) {
+    return gp;
+  }
+  const axes = Array.from(gp.axes);
+  const asAxis = (btn) => Math.max(-1, Math.min(1, (btn ? btn.value : 0) * 2 - 1));
+  if (!(live & 1)) {
+    axes[4] = asAxis(b[6]);
+  }
+  if (fill5) {
+    axes[5] = asAxis(b[7]);
+  }
+  return {
+    id: gp.id,
+    index: gp.index,
+    mapping: gp.mapping,
+    connected: gp.connected,
+    timestamp: gp.timestamp,
+    buttons: b,
+    axes,
+  };
 }
 
 function padKey(gp) {
@@ -677,6 +1103,46 @@ export function describeRestart(spec) {
     return null;
   }
   return spec.kind === 'button' ? `Button ${spec.index}` : `Switch on axis ${spec.index}`;
+}
+
+/* A key code as the pilot reads it on the key: "Space", "Left Shift", "F". */
+export function describeKey(code) {
+  if (!code) {
+    return null;
+  }
+  if (/^Key[A-Z]$/.test(code)) {
+    return code.slice(3);
+  }
+  if (/^Digit[0-9]$/.test(code)) {
+    return code.slice(5);
+  }
+  const side = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code);
+  if (side) {
+    const name = { Control: 'Ctrl', Meta: 'Cmd' }[side[1]] || side[1];
+    return `${side[2]} ${name}`;
+  }
+  return code.replace(/^Numpad/, 'Pad ');
+}
+
+function loadWeaponKeys() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WEAPON_KEYS_STORE_KEY) || 'null');
+    if (raw && typeof raw.gun === 'string' && typeof raw.missile === 'string' && raw.gun !== raw.missile) {
+      return { gun: raw.gun, missile: raw.missile };
+    }
+  } catch (e) {
+    /* Private mode or a corrupt blob: the defaults. */
+  }
+  return { ...WEAPON_KEYS_DEFAULT };
+}
+
+function saveWeaponKeys(keys) {
+  try {
+    localStorage.setItem(WEAPON_KEYS_STORE_KEY, JSON.stringify(keys));
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function maxAbsDelta(axes, rest) {
@@ -783,6 +1249,33 @@ function releaseWaitsOn(c, axes) {
   return back ? -1 : own;
 }
 
+/* The check step's guided check, fresh: nothing checked yet, and waiting
+ * for the sticks to be at rest before the first ask. See CAL.VERIFY_DELTA. */
+function newVerify() {
+  return {
+    at: VERIFY_ORDER[0],
+    phase: 'back',
+    holdMs: 0,
+    cand: null,
+    done: { throttle: false, roll: false, pitch: false, yaw: false },
+    allDone: false,
+    note: '',
+    unmapped: -1,
+    miss: null,
+  };
+}
+
+/* A channel to be checked again: after a reverse by hand, a pick by hand,
+ * or a swap that gave it a different stick. */
+function unverify(v, ch) {
+  if (!v || !VERIFY_ORDER.includes(ch)) {
+    return;
+  }
+  v.done[ch] = false;
+  v.allDone = false;
+  v.at = VERIFY_ORDER.find((o) => !v.done[o]);
+}
+
 function expandRange(min, max, axes) {
   const n = Math.min(axes.length, min.length);
   for (let i = 0; i < n; i += 1) {
@@ -840,6 +1333,33 @@ function pickUnusedAxis(axes, rest, used) {
 }
 
 /*
+ * A channel's spec moved onto another axis, for the hand pick's swap (see
+ * listenForChannel). A spec keeps its measurements when its shape fits the
+ * channel; between the throttle and a centred channel its ends are read in
+ * the other shape. Reverse still applies on top for the sign.
+ */
+function reshapeSpec(ch, spec, axis) {
+  if (!spec) {
+    return ch === 'throttle' ? { axis, low: -1, high: 1 } : { axis, center: 0, pos: 1, neg: -1 };
+  }
+  if (ch === 'throttle') {
+    if (spec.low != null) {
+      return { ...spec, axis };
+    }
+    const centre = spec.center;
+    const pos = spec.pos != null ? spec.pos : centre + (spec.full || 1);
+    const neg = spec.neg != null ? spec.neg : centre - (pos - centre);
+    return { axis, low: neg, high: pos };
+  }
+  if (spec.center != null) {
+    return { ...spec, axis };
+  }
+  const centre = spec.sprung ? spec.low : (spec.low + spec.high) / 2;
+  const neg = spec.sprung ? spec.low - (spec.high - spec.low) : spec.low;
+  return { axis, center: centre, pos: spec.high, neg };
+}
+
+/*
  * WHICH CHANNEL IS THE PILOT MOVING RIGHT NOW?
  *
  * The check step has no cursor. It is driven by sticks, by design, because
@@ -876,6 +1396,16 @@ function movingChannel(channels) {
     return null;
   }
   return best;
+}
+
+/* How far from rest axis i has to be held, on the side it is being held,
+ * to count as the stick the wizard asked for. See IDENT_SPAN. */
+function identBar(c, i, v) {
+  if (!c.sweepMin || !c.sweepMax || i >= c.sweepMin.length || i >= c.rest.length) {
+    return CAL.IDENT_DELTA;
+  }
+  const side = v >= c.rest[i] ? c.sweepMax[i] - c.rest[i] : c.rest[i] - c.sweepMin[i];
+  return Math.max(CAL.IDENT_FLOOR, Math.min(CAL.IDENT_DELTA, CAL.IDENT_SPAN * side));
 }
 
 function channelSpec(axis, rest, sample, min, max) {
@@ -1039,11 +1569,32 @@ function calPrompt(c, mode) {
   if (c.step === 'sweep') {
     return 'Move both sticks through every corner, and the throttle up and down, then put them back.';
   }
+  if (c.step === 'confirm' && c.listen) {
+    return {
+      throttle: 'Push the stick you want for throttle all the way up.',
+      roll: 'Push the stick you want for roll fully to the right.',
+      pitch: 'Pull the stick you want for pitch fully back, toward you.',
+      yaw: 'Push the stick you want for yaw fully to the right.',
+    }[c.listen.channel];
+  }
+  const side = (ch) => stickSideOf(mode, ch);
+  if (c.step === 'confirm' && c.verify && !c.verify.allDone) {
+    const v = c.verify;
+    if (v.phase === 'back' || !v.at) {
+      return 'Sticks to the centre, and the throttle all the way down.';
+    }
+    const n = VERIFY_ORDER.indexOf(v.at) + 1;
+    return `Check ${n} of ${VERIFY_ORDER.length}: ` + {
+      throttle: `push the throttle (your ${side('throttle')} stick) all the way up and hold it.`,
+      roll: `hold the ${side('roll')} stick fully to the right.`,
+      pitch: `pull the ${side('pitch')} stick fully back, toward you.`,
+      yaw: `hold the ${side('yaw')} stick fully to the right.`,
+    }[v.at];
+  }
   if (c.step === 'confirm') {
     return `Move the sticks. Left is ${stickCaption(mode, 'left').toLowerCase()},`
       + ` right is ${stickCaption(mode, 'right').toLowerCase()}.`;
   }
-  const side = (ch) => stickSideOf(mode, ch);
   if (c.phase === 'release') {
     /* The stick that carries the throttle as well says to leave the throttle
      * down, because "come back to the centre" is an instruction to let go,
@@ -1062,7 +1613,7 @@ function calPrompt(c, mode) {
     }[c.step] || 'Return to rest.';
   }
   return {
-    throttle: 'Push the throttle all the way up and hold it.',
+    throttle: `Push the throttle (your ${side('throttle')} stick) all the way up and hold it.`,
     roll: `Hold the ${side('roll')} stick fully to the right.`,
     pitch: `Pull the ${side('pitch')} stick fully back, toward you.`,
     yaw: `Hold the ${side('yaw')} stick fully to the right.`,
@@ -1073,11 +1624,16 @@ function calPrompt(c, mode) {
   }[c.step] || '';
 }
 
-function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocked = null) {
+function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocked = null, mode = DEFAULT_STICK_MODE, claimed = null) {
   if (!gp) {
     return 'Radio disconnected. Plug it back in, joystick mode.';
   }
+  const side = (ch) => stickSideOf(mode, ch);
   if (c.step === 'center') {
+    if (c.unsteadyMs >= CAL.UNSTEADY_MS && c.noisy >= 0) {
+      return `Waiting until the reading is steady. Axis ${c.noisy} keeps moving: if it is a switch or`
+        + ' a dial, leave it where it is; if it is a stick, let go of it.';
+    }
     return 'Waiting until the reading is steady.';
   }
   if (c.step === 'sweep') {
@@ -1110,15 +1666,52 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
         }
       }
     }
-    return travelled < need
-      ? `Keep going. Full travel on ${travelled} of ${need} axes so far.`
-      : 'Back to rest to continue.';
+    if (travelled < need) {
+      return `Keep going. Full travel on ${travelled} of ${need} axes so far.`;
+    }
+    /*
+     * AND "BACK TO REST" DID NOT SAY WHICH REST.
+     *
+     * The step waits until EVERY axis is back within NEAR_REST of where the
+     * centre step read it, and rest there is throttle all the way down and
+     * every switch where it was. bug-6afb51eb, a Radiomaster Pocket: "Stuck
+     * on step2. Centered the sticks, does not help". The report has the
+     * throttle at the middle, which is centring the sticks, and not rest.
+     * So name the axis that is holding the step up, and what rest is for it.
+     */
+    const live = gp.axes || [];
+    let worst = -1;
+    let worstD = CAL.NEAR_REST;
+    for (let i = 0; i < Math.min(live.length, c.rest ? c.rest.length : 0); i += 1) {
+      const d = Math.abs(live[i] - c.rest[i]);
+      if (d >= worstD) {
+        worst = i;
+        worstD = d;
+      }
+    }
+    if (worst < 0) {
+      return 'Back to rest to continue.';
+    }
+    if (Math.abs(c.rest[worst]) > 0.8 && c.max[worst] - c.min[worst] >= CAL.SWEEP_TRAVEL) {
+      return `Back to rest to continue: axis ${worst} has not come back to where it started.`
+        + ' If that is the throttle, put it all the way down, as it was at the start.';
+    }
+    if (c.max[worst] - c.min[worst] < CAL.SWEEP_TRAVEL) {
+      return `Back to rest to continue: axis ${worst} is not where it was at the start.`
+        + ' If you flipped a switch, flip it back.';
+    }
+    return `Back to rest to continue: let the sticks come back to the centre (axis ${worst} is still off it).`;
   }
   if (c.step === 'confirm') {
+    const v = c.verify;
+    const note = v && v.note ? `${v.note} ` : '';
     /* A throttle reading this high with the sticks sitting where the pilot
      * left them is a quad that will fly itself. Say the number, because the
      * gimbal alone does not make it obvious, and name the way out. */
-    if (idleThrottle > CAL.THROTTLE_IDLE) {
+    /* Not while the guided check has the throttle pushed up on purpose:
+     * "reading 100 percent" is then the answer it asked for. */
+    const pushing = Boolean(v && !v.allDone) && idleThrottle >= CAL.VERIFY_DELTA;
+    if (idleThrottle > CAL.THROTTLE_IDLE && !pushing) {
       return `Throttle is reading ${Math.round(idleThrottle * 100)} percent right now.`
         + ' If that is where your throttle sits when you let go, press T or'
         + ' Throttle zero is here.';
@@ -1130,6 +1723,15 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
      * screen that shows them the problem, at the moment they are looking
      * at it. See movingChannel and reverseChannel.
      */
+    /* The guided check under way (calVerify): what it is doing, and a
+     * stick no channel reads, named. */
+    if (v && !v.allDone && !c.listen) {
+      if (v.unmapped >= 0) {
+        return `${note}That stick is axis ${v.unmapped}, which no channel reads. To give it one, press`
+          + ' that channel\'s button below and push the stick, or Start again.';
+      }
+      return `${note}Save mapping unlocks once all four are checked. A wrong stick or a wrong way is put right as you go.`;
+    }
     if (moving) {
       const rev = c.draft && c.draft.reverse && c.draft.reverse[moving];
       return `Moving ${moving}${rev ? ', reversed' : ''}.`
@@ -1141,7 +1743,7 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
       : (c.draft && c.draft.select
         ? 'Enter, Save mapping, or the switch you just assigned. Escape cancels.'
         : 'Enter or Save mapping keeps it. Escape cancels.');
-    return `Move one stick at a time and watch it. ${keep}`;
+    return `${note}${v && v.allDone ? 'All four check out. ' : ''}Move one stick at a time and watch it. ${keep}`;
   }
   if (c.step === 'select') {
     return 'This radio reports no buttons, so one channel can be the button.'
@@ -1167,6 +1769,28 @@ function calHint(c, travelled, need, gp, idleThrottle = 0, moving = null, blocke
         + ' If that is a switch or a dial, put it back.';
     }
     return 'One direction at a time. Diagonals are ignored.';
+  }
+  /* A stick an earlier step took, moved on this one. The throttle's is
+   * nearly always a pilot whose throttle is on the other hand from the
+   * stick mode this screen draws, so that is the way out it names. */
+  if (claimed) {
+    const want = {
+      roll: `the ${side('roll')} stick, to the right`,
+      pitch: `the ${side('pitch')} stick, pulled back`,
+      yaw: `the ${side('yaw')} stick, to the right`,
+    }[c.step] || 'another stick';
+    const name = c.step[0].toUpperCase() + c.step.slice(1);
+    return `That stick is already ${claimed}. ${name} is ${want}.`
+      + (claimed === 'throttle'
+        ? ` If your throttle is on your ${side('throttle') === 'left' ? 'right' : 'left'} stick, press M to change the stick mode.`
+        : ' If an earlier step took the wrong stick, Start again.');
+  }
+  if (c.step === 'throttle' && c.wrongThrottle) {
+    return 'Asked again: push the throttle all the way UP, away from you, and hold it. Then all the way down.';
+  }
+  if (c.step === 'throttle') {
+    return `Stick mode ${mode} puts the throttle on the ${side('throttle')} stick.`
+      + ' If yours is on the other side, press M to change the stick mode.';
   }
   return 'Hold it there. Diagonals are ignored.';
 }
@@ -1226,8 +1850,8 @@ function throttleKeys(mode) {
  *
  * analogMag(heldMs) is the stick travel while the key is down:
  *   tap     ~90 ms  -> 0.16  a nudge, then spring back on release
- *   hold    240 ms  -> 0.34  a flyable cruise, and it STAYS there
- *   stretch 750 ms  still cruise, so a gate does not become a punch
+ *   hold    240 ms  -> 0.34  a flyable cruise on the way up
+ *   after   240 ms  keeps rising, no flat part (a plateau felt like a pause)
  *   full   1250 ms  -> 1.00  committed, only a long hold
  *
  * Release springs to rest. Throttle rest is hover once airborne, else 0.
@@ -1240,7 +1864,6 @@ function analogMag(heldMs) {
   const TAP = 0.16;
   const CRUISE_MS = 240;
   const CRUISE = 0.34;
-  const STRETCH_MS = 750;
   const FULL_MS = 1250;
   if (heldMs <= 0) {
     return 0;
@@ -1252,13 +1875,12 @@ function analogMag(heldMs) {
     const u = (heldMs - TAP_MS) / (CRUISE_MS - TAP_MS);
     return TAP + (CRUISE - TAP) * u;
   }
-  if (heldMs <= STRETCH_MS) {
-    return CRUISE;
-  }
   if (heldMs >= FULL_MS) {
     return 1;
   }
-  const u = (heldMs - STRETCH_MS) / (FULL_MS - STRETCH_MS);
+  /* No flat part: a plateau here read as the key sticking, a pause in the
+   * middle of a hold. The stick keeps rising from the cruise value. */
+  const u = (heldMs - CRUISE_MS) / (FULL_MS - CRUISE_MS);
   return CRUISE + (1 - CRUISE) * u;
 }
 
@@ -1277,6 +1899,70 @@ export const KEY_THROTTLE_MODES = ['hover', 'hold'];
 
 export function normaliseKeyThrottle(mode) {
   return mode === 'hold' ? 'hold' : 'hover';
+}
+
+/*
+ * A GAMEPAD AT REST DRIFTS, AND THE ONLY DEADBAND WAS A RADIO'S.
+ *
+ * readGamepad zeroed anything under 1.2 percent of stick and passed the
+ * rest through untouched. That is right for a radio, whose gimbals rest
+ * within a count or two of centre, and wrong for a thumb stick: a worn or
+ * cheap pad rests a few percent off, and at the default rates five percent
+ * of stick is a steady roll the pilot never asked for (review CORE-1,
+ * round 1). Betaflight's own deadband keys are refused in src/fc/catalog.js,
+ * so the pad gets one here, at the input, on the sample already being read.
+ *
+ *   'auto'    a gamepad gets PAD_DEADZONE.medium, anything else the radio's
+ *             floor, exactly as before: a radio flies the same numbers.
+ *   'small'   the radio's floor on every pad.
+ *   'medium'  and 'large' wider, for a pad that still drifts.
+ *
+ * A width above the radio's floor is RESCALED, so the band is dead and
+ * full stick is still exactly full: sign(v) * (|v| - d) / (1 - d). The
+ * floor itself keeps its old hard step, so 'auto' on a radio and 'small'
+ * everywhere are bit for bit the old reading. Roll, pitch and yaw only: the
+ * throttle has its own rest.
+ */
+export const PAD_DEADZONES = ['auto', 'small', 'medium', 'large'];
+const PAD_DEADZONE = { small: 0.012, medium: 0.05, large: 0.1 };
+
+export function normalisePadDeadzone(id) {
+  return PAD_DEADZONES.includes(id) ? id : 'auto';
+}
+
+function deadband(v, d) {
+  if (d <= PAD_DEADZONE.small) {
+    return Math.abs(v) < PAD_DEADZONE.small ? 0 : v;
+  }
+  const a = Math.abs(v);
+  if (a <= d) {
+    return 0;
+  }
+  const out = (a - d) / (1 - d);
+  return v < 0 ? -out : out;
+}
+
+/*
+ * WHAT A GAMEPAD'S THROTTLE IS, the pilot's choice (review CORE-9, round 1).
+ *
+ *   'upper'    the stick's upper half: zero at rest, full at the top, idle
+ *              below centre. What a gamepad has always flown, the default.
+ *   'full'     the stick's whole travel: bottom is idle, rest is half, top
+ *              is full, the way a radio's throttle covers its range. Only a
+ *              throttle that springs back changes; a radio's already does.
+ *   'trigger'  the right trigger, which a standard gamepad reports as
+ *              buttons[7].value, nought to one. The dogfight's gun leaves it
+ *              for the left bumper (see weaponSpecFor). Not in 3D, where a
+ *              trigger cannot reverse, and not on a pad that is not a
+ *              standard gamepad, which has no trigger at that index: both
+ *              fly the stick.
+ */
+export const PAD_THROTTLES = ['upper', 'full', 'trigger'];
+const PAD_TRIGGER = 7;
+const PAD_GUN_ON_TRIGGER = 4;
+
+export function normalisePadThrottle(id) {
+  return PAD_THROTTLES.includes(id) ? id : 'upper';
 }
 
 /*
@@ -1374,6 +2060,12 @@ export class InputManager {
      * KEY_THROTTLE_MODES. main.js sets it from Settings.
      */
     this.keyThrottle = 'hover';
+    /* The pad's stick deadzone and what its throttle is. See PAD_DEADZONES
+     * and PAD_THROTTLES. main.js sets both from Settings. */
+    this.padDeadzone = 'auto';
+    this.padThrottle = 'upper';
+    this.padKindId = null;
+    this.padKindPad = false;
     /*
      * WHERE 'hover' SPRINGS TO, as stick travel. It was a constant, 0.22, and
      * it was wrong by thirteen points at the shipped weight: bug-3a7be142.
@@ -1407,6 +2099,9 @@ export class InputManager {
     this.ownMap = this.loadMap();
     this.map = this.ownMap;
     this.mapKey = 'own';
+    /* Whether this page runs in Chrome on an Android phone, read once: see
+     * androidExtraAxesPad. Assignable, so a self test can be a phone. */
+    this.androidChrome = androidChromeHost();
     this.padChoice = loadPadChoice();
     this.padPick = null;
     this.padPickQueued = null;
@@ -1431,11 +2126,10 @@ export class InputManager {
     this.guessSpan = null;
     this.guessYawAlive = false;
     this.guessWrongOrder = false;
-    /* And whether the guess's yaw axis rests like a throttle. See
-     * noteYawParked. */
+    /* And whether the guess's yaw axis rests like a throttle, with what the
+     * two axes it involves have been seen doing. See noteYawParked. */
     this.guessYawParked = false;
-    this.yawParkAt = null;
-    this.yawParkSince = 0;
+    this.yawPark = null;
     /* The stick the pilot is flying without, on any map: the flight's
      * watch, the channels judged dead (a new array on every change, so the
      * shell can compare it by reference), and the ones that have proved
@@ -1469,6 +2163,20 @@ export class InputManager {
     this.autoCapture = null;
     this.autoEdge = null;
     this.autoResult = null;
+    /* The dogfight's gun and missile. See GUN_STORE_KEY. weaponsLive is set
+     * by main.js while a dogfight is flying; nothing is read while it is
+     * not, except a pick in progress. */
+    this.weaponSpec = { gun: loadRestartSpec(GUN_STORE_KEY), missile: loadRestartSpec(MISSILE_STORE_KEY) };
+    this.weaponKeys = loadWeaponKeys();
+    this.weaponsLive = false;
+    this.weaponCapture = null;
+    this.weaponResult = null;
+    this.padGun = false;
+    this.padMissilePrev = null;
+    this.missileFired = false;
+    this.touchGun = false;
+    /* The last pad seen, standard or not, for the arm up page's words. */
+    this.weaponPadKind = null;
     /* The hold-to-select bootstrap for a radio reporting zero buttons.
      * See SELECT_STEP. */
     this.holdMs = 0;
@@ -1597,6 +2305,16 @@ export class InputManager {
         }
         return;
       }
+      if (!e.repeat && this.weaponCapture && this.weaponCapture.keys) {
+        if (this.takeWeaponKey(e.code)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      if (!e.repeat && this.weaponsLive && e.code === this.weaponKeys.missile) {
+        this.missileFired = true;
+      }
       if (!e.repeat) {
         this.keys.add(e.code);
         /* A stick key is the keyboard asking for the sticks. Edge triggered
@@ -1606,8 +2324,15 @@ export class InputManager {
           this.takeKeys();
         }
       }
-      if (this.onKey) {
-        this.onKey(e.code, e.repeat);
+      /* onKey answers true when a screen that draws its own cursor took
+       * the key (the career's). Enter is then that screen's alone: left to
+       * the browser as well, it also clicked whatever button the mouse had
+       * last focused, so one press chose two things (2026-11-06,
+       * scripts/career-ui-check.js). Only then, because a dialog's own
+       * focused button still wants Enter natively. */
+      const used = this.onKey ? this.onKey(e.code, e.repeat) === true : false;
+      if (used && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+        e.preventDefault();
       }
       /* Repeats must preventDefault too. Skipping them used to let ArrowDown
        * scroll the menu while the cursor stayed put, then a synthetic
@@ -1846,18 +2571,80 @@ export class InputManager {
    * throttle axis off centre once, and noteGuessOrder saw the guessed yaw
    * move plenty, because what is on it is the throttle.
    *
-   * What gives a throttle away is how it RESTS. It has no spring, so it
-   * stays where it was left, most often at the bottom, and it stays there
-   * still for as long as nobody touches it. A yaw stick is on a spring and
-   * comes back to the middle the moment the thumb lets go. So if the axis
-   * the guess calls yaw sits off centre and still for PARK_MS, the guess has
-   * a throttle where it expects yaw, and the pilot's throttle is turning the
-   * quad instead of lifting it.
+   * THE FIRST VERSION OF THIS ASKED ONE AXIS ONE QUESTION, and it was wrong
+   * for every pilot it ever spoke to on the board. It called the guessed
+   * yaw axis a throttle when it sat off centre and still for PARK_MS, and a
+   * thumb holding yaw against its end stop does exactly that: the stop is a
+   * hard limit, so the reading does not move. Its comment called that the
+   * one false positive and its cost an offer to calibrate. The row it earned
+   * says "your throttle is probably turning the quad instead of lifting it".
+   * The 2026-11-23 bug board run read every report that carried the
+   * verdict, in that day's 22 and the 200 closed before them: two, a
+   * Radiomaster Pocket each (bug-7cc49b3d, flying the yaw lesson, and
+   * bug-2ea950fa), both on a correct guess, both with the throttle they had
+   * just flown on parked at the bottom of the axis the guess calls the
+   * throttle. Two of two wrong.
    *
-   * Sticky, for the reason on noteThrottleParked: a warning that blinks is
-   * worse than either answer. The one false positive is a thumb holding
-   * full yaw against the stop for four seconds, and what it earns is an
-   * offer to calibrate, which is not a wrong thing to offer.
+   * WHAT DECIDES IT NOW is the thing that actually differs between a stick
+   * and a throttle, the SPRING, read on both axes the swap would involve,
+   * the guessed yaw Y and the guessed throttle T. If the throttle is on Y,
+   * then T is a sprung stick. So the verdict needs both halves of that:
+   *
+   *   T SPRANG        T was let go from off centre and was back inside
+   *                   CENTRE within a few hundredths of a second, and
+   *                   settled there (GUESS.SNAP_*). A spring does this every
+   *                   time a thumb lets go. A throttle would need a hand
+   *                   that moves it to the exact middle in a few hundredths
+   *                   of a second and leaves it there.
+   *   Y RESTED        out of flight and out of 3D mode, Y sat off centre and
+   *                   T sat inside CENTRE, both still to PARK_STILL, at the
+   *                   same time for PARK_MS. The swapped radio on the title
+   *                   screen, with nobody touching it, is exactly this. The
+   *                   right radio would need its throttle parked at the
+   *                   middle while a thumb holds yaw against the stop, in a
+   *                   menu, for four seconds.
+   *
+   * And either of two observations rules the swap out for the life of the
+   * pad, because each one shows which axis has the spring:
+   *
+   *   Y SPRANG        Y was let go and came home the way T has to. A
+   *                   throttle has no spring to do that with, so Y is a
+   *                   stick. Every pilot whose guess is right does this the
+   *                   first time they let go of yaw, which is how both
+   *                   tickets above would have been answered.
+   *   T RESTED MID    T sat still in the middle of its travel, past PARK_OFF
+   *                   and short of MID_MAX, for PARK_MS. A thumb holds a
+   *                   sprung stick that still only against a stop, so T has
+   *                   no spring, so T is the throttle.
+   *
+   * Nothing here waits on a stick at its end stop on its own any more,
+   * because that reading means a throttle at its end or a thumb at its stop
+   * and cannot say which.
+   *
+   * WHAT IT DOES NOT CATCH, and why that is the safe side: a swapped radio
+   * whose pilot never lets go of the stick on T, never leaves the radio
+   * alone for four seconds out of flight, or snaps their throttle to the
+   * exact middle once, gets no row from here. Until T has left centre at all
+   * the map is not usable (noteThrottleParked) and the title already asks
+   * that pilot to calibrate, with words that are true of a swapped radio;
+   * letting go of T after that is the spring this waits for.
+   *
+   * WHAT IT CAN STILL GET WRONG, written down because the owner asked for a
+   * row that is right every time (2026-11-23) and readings off two axes can
+   * only make a mistake take a deliberate coincidence. On a radio whose map
+   * is right, the row needs its throttle parked at the exact middle outside
+   * 3D mode, snapped there from an end in under a tenth of a second, while a
+   * thumb holds yaw against its stop in a menu for four seconds, all before
+   * that pilot has once let go of yaw. On a gamepad the browser gives no
+   * standard layout, so it is read on this guess too and every axis is
+   * sprung, the first touch of the stick on Y would have to be that four
+   * second hold in a menu, with the stick on T already let go once. Any
+   * release of Y before either rules it out for good.
+   *
+   * Sticky once decided, for the reason on noteThrottleParked: a warning
+   * that blinks is worse than either answer. Facts about the pad, so they
+   * reset with the pad and with the map (forgetYawPark), and the axes they
+   * were read on are kept, so a guess that moves its axes starts them over.
    *
    * ON THE WALL CLOCK. How long a stick has rested is the pilot's time, so
    * the rest is timed from the wall stamp of the first poll that saw it
@@ -1870,30 +2657,100 @@ export class InputManager {
    * arrived at 9.4 s of wall with 4.1 s credited; runs recorded in PROGRESS
    * waited past the check's 20 s. A pilot with a radio in the wrong mode on a slow machine
    * waited the same way. A stick read at the same place either side of a
-   * stall rested through it as far as anything can tell.
+   * stall rested through it as far as anything can tell. The one thing a
+   * stall must not do is pass for a spring, so a snap counts only between
+   * two readings SNAP_MS apart or less, and on a page polling faster than
+   * that, only inside SNAP_FAST_MS.
    */
   noteYawParked(gp, nowWall) {
     if (this.map.stored || this.map.guess === 'standard' || this.guessYawParked) {
       return;
     }
-    const spec = this.map.yaw;
-    if (!gp || !spec || !Number.isInteger(spec.axis) || spec.axis >= gp.axes.length) {
+    const ys = this.map.yaw;
+    const ts = this.map.throttle;
+    if (!gp || !ys || !ts || !Number.isInteger(ys.axis) || !Number.isInteger(ts.axis)
+      || ys.axis >= gp.axes.length || ts.axis >= gp.axes.length || ys.axis === ts.axis) {
       return;
     }
-    const v = gp.axes[spec.axis];
-    if (!(Math.abs(v) >= GUESS.PARK_OFF)) {
-      this.yawParkAt = null;
-      this.yawParkSince = 0;
+    let w = this.yawPark;
+    if (!w || w.yAxis !== ys.axis || w.tAxis !== ts.axis) {
+      w = {
+        yAxis: ys.axis,
+        tAxis: ts.axis,
+        yaw: springWatch(),
+        thr: springWatch(),
+        thrMid: { at: null, since: 0 },
+        joint: { y: null, t: null, since: 0 },
+        yawSprang: false,
+        thrSprang: false,
+        yawRested: false,
+        thrRestedMid: false,
+      };
+      this.yawPark = w;
+    }
+    const yv = gp.axes[ys.axis];
+    const tv = gp.axes[ts.axis];
+    if (!Number.isFinite(yv) || !Number.isFinite(tv)) {
       return;
     }
-    if (this.yawParkAt === null || Math.abs(v - this.yawParkAt) > GUESS.PARK_STILL) {
-      this.yawParkAt = v;
-      this.yawParkSince = nowWall;
-      return;
+    if (watchSpring(w.yaw, yv, nowWall)) {
+      w.yawSprang = true;
     }
-    if (nowWall - this.yawParkSince >= GUESS.PARK_MS) {
+    if (watchSpring(w.thr, tv, nowWall)) {
+      w.thrSprang = true;
+    }
+    /* T still in the middle of its travel: no spring there. */
+    const ta = Math.abs(tv);
+    const m = w.thrMid;
+    if (ta >= GUESS.PARK_OFF && ta < GUESS.MID_MAX) {
+      if (m.at === null || Math.abs(tv - m.at) > GUESS.PARK_STILL) {
+        m.at = tv;
+        m.since = nowWall;
+      } else if (nowWall - m.since >= GUESS.PARK_MS) {
+        w.thrRestedMid = true;
+      }
+    } else {
+      m.at = null;
+    }
+    /* Y off centre and T at centre, both still, nobody flying. */
+    const j = w.joint;
+    if (!this.flying && !this.mode3d && Math.abs(yv) >= GUESS.PARK_OFF && ta <= GUESS.CENTRE) {
+      if (j.y === null || Math.abs(yv - j.y) > GUESS.PARK_STILL || Math.abs(tv - j.t) > GUESS.PARK_STILL) {
+        j.y = yv;
+        j.t = tv;
+        j.since = nowWall;
+      } else if (nowWall - j.since >= GUESS.PARK_MS) {
+        w.yawRested = true;
+      }
+    } else {
+      j.y = null;
+      j.t = null;
+    }
+    if (!w.yawSprang && !w.thrRestedMid && w.thrSprang && w.yawRested) {
       this.guessYawParked = true;
     }
+  }
+
+  /* What noteYawParked has seen, and the verdict with it, forgotten together:
+   * a different pad, a different map, or a calibration that answers it. */
+  forgetYawPark() {
+    this.guessYawParked = false;
+    this.yawPark = null;
+  }
+
+  /* The evidence behind the verdict, for a report: which axis has shown a
+   * spring and which has rested like a throttle. See noteYawParked. */
+  yawParkEvidence() {
+    const w = this.yawPark;
+    if (!w) {
+      return null;
+    }
+    return {
+      yawSprang: w.yawSprang,
+      thrSprang: w.thrSprang,
+      yawRested: w.yawRested,
+      thrRestedMid: w.thrRestedMid,
+    };
   }
 
   /*
@@ -2320,6 +3177,142 @@ export class InputManager {
     return r;
   }
 
+  /*
+   * THE DOGFIGHT'S GUN AND MISSILE on a pad, watched on every poll that
+   * reads one, beside the restart switch. A pick in progress listens for
+   * the next button or switch, as the restart switch's does; otherwise,
+   * only while a dogfight flies, the gun is whether its button or switch
+   * is on and the missile is the moment its own goes on.
+   */
+  noteWeapons(gp) {
+    this.weaponPadKind = gp.mapping === 'standard' ? 'gamepad' : 'radio';
+    const cap = this.weaponCapture;
+    if (cap && cap.pad) {
+      const spec = this.captureSwitch(cap.pad, gp);
+      if (spec) {
+        const other = cap.which === 'gun' ? 'missile' : 'gun';
+        const o = this.weaponSpec[other];
+        /* One switch cannot be both: the other one gives it up. */
+        if (o && o.id === spec.id && o.kind === spec.kind && o.index === spec.index) {
+          this.weaponSpec[other] = null;
+          saveRestartSpec(null, other === 'gun' ? GUN_STORE_KEY : MISSILE_STORE_KEY);
+        }
+        this.weaponSpec[cap.which] = spec;
+        this.weaponCapture = null;
+        this.padMissilePrev = null;
+        this.weaponResult = {
+          which: cap.which,
+          saved: saveRestartSpec(spec, cap.which === 'gun' ? GUN_STORE_KEY : MISSILE_STORE_KEY),
+          label: describeRestart(spec),
+        };
+      }
+      return;
+    }
+    if (!this.weaponsLive) {
+      this.padGun = false;
+      this.padMissilePrev = null;
+      return;
+    }
+    const gun = this.weaponSpecFor('gun', gp);
+    this.padGun = gun ? restartOn(gp, gun) : false;
+    const missile = this.weaponSpecFor('missile', gp);
+    if (!missile) {
+      this.padMissilePrev = null;
+      return;
+    }
+    const on = restartOn(gp, missile);
+    if (this.padMissilePrev === false && on) {
+      this.missileFired = true;
+    }
+    this.padMissilePrev = on;
+  }
+
+  /* The spec in use on this pad: the one picked for it, or a standard
+   * gamepad's trigger and bumper when nothing was. */
+  weaponSpecFor(which, gp) {
+    const spec = this.weaponSpec[which];
+    if (spec && spec.id === gp.id) {
+      return spec;
+    }
+    if (!spec && gp.mapping === 'standard') {
+      /* The trigger is the throttle when the pilot says so: the gun moves
+       * to the other bumper. See PAD_THROTTLES. */
+      const gun = this.padThrottle === 'trigger' && !this.mode3d && this.gamepadLike(gp) ? PAD_GUN_ON_TRIGGER : PAD_GUN_DEFAULT;
+      return { id: gp.id, kind: 'button', index: which === 'gun' ? gun : PAD_MISSILE_DEFAULT, dir: 1 };
+    }
+    return null;
+  }
+
+  /* Pick the gun or the missile: the next button, switch or key. */
+  beginWeaponCapture(which) {
+    this.cancelRestartCapture();
+    this.cancelAutoResetCapture();
+    this.weaponCapture = { which, pad: { id: null, buttons: null, axes: null }, keys: true };
+    this.weaponResult = null;
+  }
+
+  cancelWeaponCapture() {
+    this.weaponCapture = null;
+  }
+
+  /* A key pressed while a pick is listening. False when the key is not one
+   * a weapon may take, so it does what it always does. */
+  takeWeaponKey(code) {
+    const cap = this.weaponCapture;
+    if (!cap || WEAPON_KEYS_REFUSED.has(code) || this.isStickKey(code)) {
+      return false;
+    }
+    const other = cap.which === 'gun' ? 'missile' : 'gun';
+    const keys = { ...this.weaponKeys, [cap.which]: code };
+    if (keys[other] === code) {
+      keys[other] = this.weaponKeys[cap.which];
+    }
+    this.weaponKeys = keys;
+    this.weaponCapture = null;
+    this.weaponResult = { which: cap.which, saved: saveWeaponKeys(keys), label: describeKey(code), key: true };
+    return true;
+  }
+
+  takeWeaponResult() {
+    const r = this.weaponResult;
+    this.weaponResult = null;
+    return r;
+  }
+
+  clearWeaponSwitch(which) {
+    this.weaponSpec[which] = null;
+    saveRestartSpec(null, which === 'gun' ? GUN_STORE_KEY : MISSILE_STORE_KEY);
+  }
+
+  /* Held this poll: the key, the pad's button or switch, or the screen's
+   * button. */
+  gunHeld() {
+    return this.keys.has(this.weaponKeys.gun) || this.padGun || this.touchGun;
+  }
+
+  /* Pressed since it was last asked: once a press. */
+  takeMissile() {
+    const f = this.missileFired;
+    this.missileFired = false;
+    return f;
+  }
+
+  /* What the arm up page and Settings say the weapons are on, for the pad
+   * in use, or the keys when there is none. */
+  weaponLabels(gp = null) {
+    const out = {};
+    for (const which of ['gun', 'missile']) {
+      const spec = gp ? this.weaponSpecFor(which, gp) : this.weaponSpec[which];
+      let pad = null;
+      if (spec) {
+        pad = this.weaponSpec[which] ? describeRestart(spec)
+          : (which === 'gun' ? (spec.index === PAD_GUN_ON_TRIGGER ? 'Left bumper' : 'Right trigger') : 'Right bumper');
+      }
+      out[which] = { pad, picked: Boolean(this.weaponSpec[which]), key: describeKey(this.weaponKeys[which]) };
+    }
+    return out;
+  }
+
   /* Can the mapping be trusted for more than flying: a pilot's own map
    * always, and the AETR guess once it has behaved like a radio. This is
    * what decides whether the menus let the sticks move left and right, and
@@ -2344,6 +3337,11 @@ export class InputManager {
      * isAetrGuess and isStandardGuess. */
     const mine = own.stored && !(standard && isAetrGuess(own))
       && !(radio && isStandardGuess(own));
+    if (!standard && !own.stored && this.androidChrome && androidExtraAxesPad(gp)) {
+      /* Chrome on Android's newer layout for a pad it does not know. Only
+       * on the guess: a pilot's own map is theirs. See androidExtraAxesPad. */
+      return 'android';
+    }
     if (mine || !standard) {
       return 'own';
     }
@@ -2361,6 +3359,9 @@ export class InputManager {
     }
     if (key === 'own') {
       return this.ownMap;
+    }
+    if (key === 'android') {
+      return androidGuessMap();
     }
     return key === 'firefox' ? firefoxRadioGuessMap() : standardGuessMap(this.stickMode);
   }
@@ -2413,6 +3414,11 @@ export class InputManager {
       usable: this.mapUsable(),
       noYaw: this.guessWrongOrder,
       yawParked: this.guessYawParked,
+      /* And what that verdict was decided on, both ways: whether each of the
+       * two axes has shown a spring, whether yaw rested like a throttle with
+       * the throttle at centre, and whether the throttle rested mid travel.
+       * See noteYawParked. Null until the guess has been read. */
+      yawWhy: this.yawParkEvidence(),
       /*
        * WHICH GUESS, AND WHAT THE STICK CHECK HAS SEEN. `map` says guess for
        * the AETR guess and for the Firefox radio guess alike, and they read
@@ -2541,9 +3547,7 @@ export class InputManager {
     this.guessSpan = null;
     this.guessYawAlive = false;
     this.guessWrongOrder = false;
-    this.guessYawParked = false;
-    this.yawParkAt = null;
-    this.yawParkSince = 0;
+    this.forgetYawPark();
     /* And so is the stick resolution. Same line, same reason. */
     this.forgetAxisResolution();
     this.forgetFlightRecord();
@@ -2618,6 +3622,12 @@ export class InputManager {
       return;
     }
     this.padPickQueued = reason || 'menu';
+  }
+
+  /* Connected pads too short of axes to fly, for the no radio banner: see
+   * unflyableGamepads. */
+  unflyablePads() {
+    return unflyableGamepads();
   }
 
   startPadPick(reason) {
@@ -2781,6 +3791,9 @@ export class InputManager {
        * calibration or through the built in AETR guess. */
       mapKnown: Boolean(this.map.stored),
       pads: cards,
+      /* Plugged in and listed by the browser, but with too few axes to fly,
+       * so no card: see unflyableGamepads. The words are the Ui's. */
+      unflyable: unflyableGamepads(),
     };
   }
 
@@ -3192,7 +4205,280 @@ export class InputManager {
       c.draft.reverse = cloneReverse(null);
     }
     c.draft.reverse[channel] = !c.draft.reverse[channel];
+    /* Turned round by hand, so it is checked again before Save. */
+    unverify(c.verify, channel);
     return true;
+  }
+
+  /*
+   * PICK WHICH STICK IS WHICH, by hand, on the check step.
+   *
+   * The wizard maps whatever moved, and that is right for nearly every
+   * radio, but a pilot whose radio sends something odd had no way to say
+   * "roll is that one" except to calibrate again and hope. A pilot on
+   * Discord, 2026-11-06: "Or just let us please pick which stick does
+   * what." So each channel on the check step has a button: press it, then
+   * push the stick you want for that channel the way the prompt says, and
+   * that axis is the channel. The channel that had the axis takes this
+   * one's old axis, so no two channels ever read the same axis, and the
+   * live gimbals show the result before anything is saved.
+   *
+   * The push says the direction, as the wizard's own steps do, so the sign
+   * comes out right with no Reverse. A centred channel keeps the rest it
+   * was pushed from as its centre. The throttle keeps where the stick
+   * started as zero, and a push that did not travel most of the way across
+   * the axis is a stick that springs back to the middle, so it is marked
+   * sprung, as noteThrottleSpring marks one.
+   */
+  listenForChannel(channel) {
+    const c = this.calibration;
+    if (!c || c.step !== 'confirm' || !IDENT_CHANNELS.includes(channel)) {
+      return false;
+    }
+    const gp = this.firstGamepad();
+    if (!gp) {
+      return false;
+    }
+    /* Pressing the same button again stops listening. */
+    if (c.listen && c.listen.channel === channel) {
+      c.listen = null;
+      return false;
+    }
+    const live = snapshotAxes(gp);
+    c.listen = { channel, rest: live.slice(), min: live.slice(), max: live.slice() };
+    return true;
+  }
+
+  /* One poll of the listener above: see listenForChannel and
+   * CAL.PICK_DWELL_MS. */
+  calListen(c, axes, dtMs = 0) {
+    const l = c.listen;
+    expandRange(l.min, l.max, axes);
+    if (l.axis == null) {
+      let best = -1;
+      let bestAbs = 0;
+      for (let i = 0; i < Math.min(axes.length, l.rest.length); i += 1) {
+        const a = Math.abs(axes[i] - l.rest[i]);
+        if (a > bestAbs) {
+          bestAbs = a;
+          best = i;
+        }
+      }
+      if (best < 0 || bestAbs < CAL.IDENT_DELTA) {
+        return;
+      }
+      /* The axis is chosen here; where its travel ends is not, yet. */
+      l.axis = best;
+      l.towardHigh = axes[best] >= l.rest[best];
+      l.far = axes[best];
+      l.still = 0;
+      return;
+    }
+    const best = l.axis;
+    const rest = l.rest[best];
+    const far = l.towardHigh ? l.max[best] : l.min[best];
+    if (Math.abs(far - l.far) > CAL.PICK_SETTLE) {
+      l.far = far;
+      l.still = 0;
+    } else {
+      l.still += dtMs;
+    }
+    if (Math.abs(axes[best] - rest) >= CAL.IDENT_DELTA && l.still < CAL.PICK_DWELL_MS) {
+      return;
+    }
+    const ch = l.channel;
+    /* The far end is the furthest this axis has been seen on the pushed
+     * side, by this push or by anything since the step opened, which on the
+     * wizard's own check step includes its full range sweep. */
+    const end = l.towardHigh
+      ? (c.max && best < c.max.length ? Math.max(c.max[best], l.max[best]) : l.max[best])
+      : (c.min && best < c.min.length ? Math.min(c.min[best], l.min[best]) : l.min[best]);
+    let spec;
+    if (ch === 'throttle') {
+      spec = { axis: best, low: rest, high: end };
+      if (Math.abs(end - rest) < 1.5) {
+        spec.sprung = true;
+      }
+    } else {
+      spec = { axis: best, center: rest, pos: end, neg: rest - (end - rest) };
+    }
+    const mine = c.draft[ch];
+    const cur = mine && Number.isInteger(mine.axis) ? mine.axis : -1;
+    const other = IDENT_CHANNELS.find((o) => o !== ch && c.draft[o] && c.draft[o].axis === best);
+    if (other && cur >= 0 && cur !== best) {
+      c.draft[other] = reshapeSpec(other, mine, cur);
+    }
+    c.draft[ch] = spec;
+    /* The pushed direction is the right one, so any reversal set against
+     * the old axis is gone. */
+    if (c.draft.reverse) {
+      c.draft.reverse[ch] = false;
+    }
+    if (c.draft.select && c.draft.select.axis === best) {
+      c.draft.select = null;
+    }
+    /* Hand made, so a stick mode change must not lay the standard layout
+     * back over it. See setStickMode. */
+    c.fromGuess = false;
+    c.listen = null;
+    c.picked = { channel: ch, axis: best };
+    /* Both channels this pick touched are checked again before Save. */
+    unverify(c.verify, ch);
+    if (other) {
+      unverify(c.verify, other);
+    }
+  }
+
+  /*
+   * ONE POLL OF THE GUIDED CHECK, the check step's four moves asked again
+   * (CAL.VERIFY_DELTA has the why).
+   *
+   * Each ask is answered by whichever channel the draft says moved:
+   *   - the channel asked for, the way asked: checked.
+   *   - the channel asked for, the other way: it is reversed, and checked.
+   *     The pilot was asked for right and pushed what they call right.
+   *   - another channel: the stick under the pilot's thumb is the one they
+   *     call this channel, so it becomes this channel, measured from this
+   *     push, and the channel that had it takes this one's old stick and is
+   *     asked for again. That is the wrong stick on a named step, the one
+   *     mistake the identify steps could not see (bug-9e603d1c's roll and
+   *     pitch on each other's axes), put right by the pilot's second answer.
+   * A stick the draft does not read at all is named in the hint, with the
+   * way to give it a channel.
+   */
+  calVerify(c, gp, axes, dtMs) {
+    if (!c.verify) {
+      c.verify = newVerify();
+    }
+    const v = c.verify;
+    if (v.allDone) {
+      return;
+    }
+    const ch = this.readGamepad(gp, c.draft);
+    let best = null;
+    let bestMag = 0;
+    let secondMag = 0;
+    for (const name of VERIFY_ORDER) {
+      const mag = Math.abs(ch[name] || 0);
+      if (mag > bestMag) {
+        secondMag = bestMag;
+        bestMag = mag;
+        best = name;
+      } else if (mag > secondMag) {
+        secondMag = mag;
+      }
+    }
+    if (v.phase === 'back') {
+      v.holdMs = bestMag < CAL.VERIFY_REST ? v.holdMs + dtMs : 0;
+      if (v.holdMs >= CAL.VERIFY_REST_MS) {
+        v.phase = 'ask';
+        v.holdMs = 0;
+        v.cand = null;
+      }
+      return;
+    }
+    if (bestMag < CAL.VERIFY_DELTA || bestMag - secondMag < CAL.VERIFY_GAP) {
+      v.holdMs = 0;
+      v.cand = null;
+      /* Nothing the draft reads is moving: is a stick it does not read? */
+      v.unmapped = -1;
+      if (c.rest) {
+        const pick = pickUnusedAxis(axes, c.rest, usedAxes(c.draft));
+        if (pick.best >= 0 && pick.bestAbs >= CAL.IDENT_DELTA && bestMag < CAL.VERIFY_REST) {
+          v.unmapped = pick.best;
+        }
+      }
+      return;
+    }
+    v.unmapped = -1;
+    if (v.cand !== best) {
+      v.cand = best;
+      v.holdMs = 0;
+    }
+    v.holdMs += dtMs;
+    if (v.holdMs < CAL.VERIFY_HOLD_MS) {
+      return;
+    }
+    const asked = v.at;
+    const name = (n) => n[0].toUpperCase() + n.slice(1);
+    if (best === asked) {
+      v.miss = null;
+      if (asked !== 'throttle' && ch[asked] < 0) {
+        if (!c.draft.reverse) {
+          c.draft.reverse = cloneReverse(null);
+        }
+        c.draft.reverse[asked] = !c.draft.reverse[asked];
+        v.note = `${name(asked)} moved the wrong way, so it is reversed now.`;
+      } else {
+        v.note = '';
+      }
+      v.done[asked] = true;
+    } else if (v.miss && v.miss.asked === asked && v.miss.got === best) {
+      /* The same stick, twice, for the same ask: that stick is this
+       * channel to this pilot. Once could be a stray thumb. */
+      this.verifyTake(c, asked, best, axes);
+      v.note = `That stick was set as ${best}. It is ${asked} now, and ${best} is asked for again.`;
+      v.done[asked] = true;
+      v.done[best] = false;
+      v.miss = null;
+    } else {
+      v.miss = { asked, got: best };
+      v.note = `That moved ${best}. If that stick is your ${asked}, do it once more and it will be.`;
+      v.phase = 'back';
+      v.holdMs = 0;
+      v.cand = null;
+      return;
+    }
+    v.phase = 'back';
+    v.holdMs = 0;
+    v.cand = null;
+    v.at = VERIFY_ORDER.find((o) => !v.done[o]) || null;
+    v.allDone = !v.at;
+  }
+
+  /*
+   * The stick that `other` reads becomes `asked`, measured from the push the
+   * pilot is holding now, which was made as `asked` is asked for, so its
+   * direction is right with no reverse. `other` takes `asked`'s old stick,
+   * as the hand pick swaps (calListen, reshapeSpec), so no two channels
+   * ever read one axis. Rest is the wizard's own centre step's, or on the
+   * check opened alone, the axes when it opened.
+   */
+  verifyTake(c, asked, other, axes) {
+    const moved = c.draft[other];
+    const axis = moved.axis;
+    const old = c.draft[asked];
+    const oldAxis = old && Number.isInteger(old.axis) ? old.axis : -1;
+    const rest = c.rest && axis < c.rest.length ? c.rest[axis] : 0;
+    const live = axes[axis];
+    const hi = Math.max(c.max && axis < c.max.length ? c.max[axis] : live, live);
+    const lo = Math.min(c.min && axis < c.min.length ? c.min[axis] : live, live);
+    let spec;
+    if (asked === 'throttle') {
+      const end = live >= rest ? hi : lo;
+      spec = { axis, low: rest, high: end };
+      if (Math.abs(end - rest) < 1.5) {
+        spec.sprung = true;
+      }
+    } else {
+      const toward = live >= rest;
+      const pos = toward ? hi : lo;
+      const far = toward ? lo : hi;
+      /* The other side's reach as seen, or the mirror of this side's when
+       * this check has not seen that side yet. */
+      const neg = Math.abs(far - rest) >= 0.5 ? far : rest - (pos - rest);
+      spec = { axis, center: rest, pos, neg };
+    }
+    c.draft[other] = oldAxis >= 0 ? reshapeSpec(other, old, oldAxis) : null;
+    c.draft[asked] = spec;
+    if (!c.draft.reverse) {
+      c.draft.reverse = cloneReverse(null);
+    }
+    c.draft.reverse[asked] = false;
+    if (c.draft.select && c.draft.select.axis === axis) {
+      c.draft.select = null;
+    }
+    c.fromGuess = false;
   }
 
   /* Reverse whichever channel the pilot is moving, and say which it was so
@@ -3282,6 +4568,13 @@ export class InputManager {
     if (!c.draft.roll || !c.draft.pitch || !c.draft.yaw || !c.draft.throttle) {
       return false;
     }
+    /* Not until the guided check has seen all four (calVerify). Enter, the
+     * button, a pad's A and the no-button radio's hold gesture all come
+     * here, and the hold gesture could fire on the check step's first
+     * frame while the pilot was only holding a stick to look at it. */
+    if (!c.verify || !c.verify.allDone) {
+      return false;
+    }
     /* select rides along in the draft and cloneMap keeps it. A radio with
      * buttons never assigned one and carries null, which is the same as
      * before this existed. */
@@ -3297,9 +4590,7 @@ export class InputManager {
     this.guessSpan = null;
     this.guessYawAlive = false;
     this.guessWrongOrder = false;
-    this.guessYawParked = false;
-    this.yawParkAt = null;
-    this.yawParkSince = 0;
+    this.forgetYawPark();
     /* The same goes for a dead channel, which was judged on the old axes,
      * and for a radio dressed as a gamepad, which the wizard has just read
      * for what it is. */
@@ -3387,8 +4678,13 @@ export class InputManager {
       missing: [],
       fourAxes: false,
       asGamepad: this.radioAsGamepad,
+      /* A device the browser lists with too few axes to fly: see
+       * unflyableGamepads. Only asked for when no pad is flying, because
+       * that is the screen with nothing else to say about it. */
+      unflyable: [],
     };
     if (!gp) {
+      view.unflyable = unflyableGamepads();
       return view;
     }
     this.syncGuess(gp);
@@ -3568,7 +4864,26 @@ export class InputManager {
     /* Only ever asked on the check step: everywhere else the gimbals are
      * showing the wizard's own preview and "which one is moving" is a
      * question the step itself is already answering. */
+    const verify = c.step === 'confirm' && !c.listen ? (c.verify || newVerify()) : null;
     const moving = c.step === 'confirm' ? movingChannel(channels) : null;
+    /* On an identify step, a stick an earlier step claimed, moved further
+     * than anything unclaimed: named, because "hold it there" said nothing
+     * to the pilot moving the wrong stick. */
+    let claimed = null;
+    if (gp && c.rest && c.phase === 'hold' && IDENT_CHANNELS.includes(c.step)) {
+      const live = snapshotAxes(gp);
+      const free = pickUnusedAxis(live, c.rest, usedAxes(c.draft));
+      for (const owner of IDENT_CHANNELS) {
+        const spec = c.draft[owner];
+        if (owner === c.step || !spec || !Number.isInteger(spec.axis) || spec.axis >= live.length) {
+          continue;
+        }
+        const d = Math.abs(live[spec.axis] - c.rest[spec.axis]);
+        if (d >= CAL.CLAIMED_DELTA && d > free.bestAbs + CAL.IDENT_GAP && (!claimed || d > claimed.d)) {
+          claimed = { channel: owner, d };
+        }
+      }
+    }
     return {
       step: c.step,
       phase: c.phase,
@@ -3580,7 +4895,20 @@ export class InputManager {
       waiting: Boolean(c.waiting) || !gp,
       travelled,
       need,
-      canSave: c.step === 'confirm',
+      /* Only once the guided check has seen all four. See calVerify. */
+      canSave: c.step === 'confirm' && Boolean(verify && verify.allDone) && !c.listen,
+      /* The guided check, for the screen's list of four. */
+      verify: verify ? {
+        order: VERIFY_ORDER.slice(),
+        done: { ...verify.done },
+        at: verify.at,
+        phase: verify.phase,
+        allDone: verify.allDone,
+      } : null,
+      /* A stick an earlier step claimed, being moved on this one. */
+      claimed: claimed ? claimed.channel : null,
+      /* Start again is offered once there is something to start again. */
+      canRestart: c.step !== 'center' || Boolean(c.checkOnly),
       /* Only the menu switch is ever skippable, and only because the hold
        * gesture covers the radio that is asked for one. See
        * skipCalibrationSelect. */
@@ -3595,6 +4923,12 @@ export class InputManager {
        * offer that goes with it. See movingChannel. */
       moving,
       canReverse: Boolean(moving),
+      /* Which axis each channel reads, for the check step's pick buttons.
+       * See listenForChannel. */
+      assigned: c.step === 'confirm' ? Object.fromEntries(IDENT_CHANNELS.map((ch) => [ch,
+        c.draft[ch] && Number.isInteger(c.draft[ch].axis) ? c.draft[ch].axis : null])) : null,
+      /* The channel waiting for its stick, if any. */
+      listening: c.step === 'confirm' && c.listen ? c.listen.channel : null,
       /* Which channels this draft has turned round, so the screen can
        * show the state rather than only the control. */
       reverse: cloneReverse(c.draft && c.draft.reverse),
@@ -3604,7 +4938,7 @@ export class InputManager {
       checkOnly: Boolean(c.checkOnly),
       title: calTitle(c),
       prompt: calPrompt(c, this.stickMode),
-      hint: calHint(c, travelled, need, gp, c.step === 'confirm' ? channels.throttle : 0, moving, blocked),
+      hint: calHint(c, travelled, need, gp, c.step === 'confirm' ? channels.throttle : 0, moving, blocked, this.stickMode, claimed ? claimed.channel : null),
     };
   }
 
@@ -3618,6 +4952,14 @@ export class InputManager {
     const axes = snapshotAxes(gp);
     if (c.rest) {
       expandRange(c.min, c.max, axes);
+    }
+    if (c.step === 'confirm' && c.listen) {
+      this.calListen(c, axes, dtMs);
+      return;
+    }
+    if (c.step === 'confirm') {
+      this.calVerify(c, gp, axes, dtMs);
+      return;
     }
     if (c.step === 'center') {
       this.calCenter(c, axes, dtMs);
@@ -3637,12 +4979,26 @@ export class InputManager {
   }
 
   calCenter(c, axes, dtMs) {
+    /* How long this step has gone without settling, and the axis that last
+     * broke the hold, for the hint (CAL.UNSTEADY_MS). */
+    c.unsteadyMs = (c.unsteadyMs || 0) + dtMs;
     if (!c.restGuess || c.restGuess.length !== axes.length) {
       c.restGuess = axes.slice();
       c.holdMs = 0;
+      c.noisy = -1;
       return;
     }
     if (maxAbsDelta(axes, c.restGuess) > CAL.REST_NOISE) {
+      let worst = -1;
+      let worstD = 0;
+      for (let i = 0; i < axes.length; i += 1) {
+        const d = Math.abs(axes[i] - c.restGuess[i]);
+        if (d > worstD) {
+          worstD = d;
+          worst = i;
+        }
+      }
+      c.noisy = worst;
       c.restGuess = axes.slice();
       c.holdMs = 0;
       return;
@@ -3670,6 +5026,12 @@ export class InputManager {
     if (c.holdMs < CAL.SWEEP_REST_MS) {
       return;
     }
+    /* What each axis could give on each side of rest, as the sweep found
+     * it, for identBar. Kept apart from min and max, which go on widening
+     * with every sample and so would always contain the very deflection
+     * they are asked to judge. */
+    c.sweepMin = c.min.slice();
+    c.sweepMax = c.max.slice();
     c.step = 'throttle';
     c.phase = 'hold';
     c.holdMs = 0;
@@ -3679,8 +5041,11 @@ export class InputManager {
     const channel = c.step;
     if (c.phase === 'hold') {
       const pick = pickUnusedAxis(axes, c.rest, usedAxes(c.draft));
-      const unique = pick.bestAbs - pick.secondAbs >= CAL.IDENT_GAP;
-      if (pick.best < 0 || pick.bestAbs < CAL.IDENT_DELTA || !unique) {
+      const bar = pick.best < 0 ? CAL.IDENT_DELTA : identBar(c, pick.best, axes[pick.best]);
+      const unique = pick.bestAbs - pick.secondAbs >= CAL.IDENT_GAP * (bar / CAL.IDENT_DELTA);
+      const refused = channel === 'throttle' && c.wrongPush && pick.best === c.wrongPush.axis
+        && Math.sign(axes[pick.best] - c.rest[pick.best]) === c.wrongPush.side;
+      if (pick.best < 0 || pick.bestAbs < bar || !unique || refused) {
         c.holdMs = 0;
         return;
       }
@@ -3692,6 +5057,9 @@ export class InputManager {
       const rest = c.rest[pick.best];
       if (channel === 'throttle') {
         c.draft.throttle = throttleSpec(pick.best, rest, sample, c.min, c.max);
+        c.wrongThrottle = false;
+        c.wrongPush = null;
+        c.wrongMs = 0;
       } else {
         c.draft[channel] = channelSpec(pick.best, rest, sample, c.min, c.max);
       }
@@ -3700,6 +5068,27 @@ export class InputManager {
       return;
     }
     const spec = c.draft[channel];
+    /* A throttle held at the end the wizard took for full, on an axis that
+     * rests mid travel, for CAL.THROTTLE_WRONG_MS: pushed the wrong way,
+     * and "all the way back down" can never be answered. Asked again. */
+    if (channel === 'throttle' && spec && c.rest && spec.axis < axes.length
+      && Math.abs(spec.high - c.rest[spec.axis]) <= CAL.THROTTLE_MID_SPAN
+      && Math.abs(axes[spec.axis] - spec.high) <= CAL.NEAR_REST) {
+      c.wrongMs = (c.wrongMs || 0) + dtMs;
+      if (c.wrongMs >= CAL.THROTTLE_WRONG_MS) {
+        /* That push, which way it went, is refused from now on: the
+         * pilot holding it there is the pilot for whom it is down. */
+        c.wrongPush = { axis: spec.axis, side: Math.sign(spec.high - c.rest[spec.axis]) };
+        c.draft.throttle = null;
+        c.phase = 'hold';
+        c.holdMs = 0;
+        c.wrongMs = 0;
+        c.wrongThrottle = true;
+        return;
+      }
+    } else {
+      c.wrongMs = 0;
+    }
     if (releaseWaitsOn(c, axes) >= 0) {
       c.holdMs = 0;
       return;
@@ -3720,21 +5109,43 @@ export class InputManager {
     c.holdMs = 0;
   }
 
-  readGamepad(gp, map = this.map) {
+  /*
+   * `live` is the flight poll's own read, the only one the pilot's throttle
+   * choice applies to: the wizard, the check step and the pad picker show
+   * the sticks themselves. The deadzone applies to all of them, as the old
+   * fixed one did.
+   */
+  readGamepad(gp, map = this.map, fly3d = false, live = false) {
     const ax = (i) => (i < gp.axes.length ? gp.axes[i] : 0);
-    const dead = (v) => (Math.abs(v) < 0.012 ? 0 : v);
+    const dz = this.deadzoneFor(gp);
     const clamp = (v) => Math.max(-1, Math.min(1, v));
     const m = map;
     const norm = (spec) => {
       if (!spec || !Number.isInteger(spec.axis)) {
         return 0;
       }
-      return dead(clamp(mapCentered(ax(spec.axis), spec)));
+      return deadband(clamp(mapCentered(ax(spec.axis), spec)), dz);
     };
     let throttle = 0;
-    if (m.throttle && Number.isInteger(m.throttle.axis)) {
+    /* A gamepad's trigger only, as the setting promises: on Firefox a
+     * radio's Rz is put into button 7 (firefoxTriggerView), and a radio in
+     * HID mode can come up standard, so the mapping alone let a switch or
+     * an axis there become the throttle (round 2 review R2D-7). */
+    const trig = live && !fly3d && this.padThrottle === 'trigger' && gp.mapping === 'standard'
+      && this.gamepadLike(gp) && gp.buttons && gp.buttons.length > PAD_TRIGGER && gp.buttons[PAD_TRIGGER];
+    if (trig) {
+      const v = Number(trig.value);
+      throttle = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : (trig.pressed ? 1 : 0);
+    } else if (m.throttle && Number.isInteger(m.throttle.axis)) {
       const t = (ax(m.throttle.axis) - m.throttle.low) / ((m.throttle.high - m.throttle.low) || 1);
-      throttle = Math.max(0, Math.min(1, t));
+      /* A sprung throttle at rest is zero thrust in 3D mode too, but the
+       * centre of the CHANNEL, so its whole travel is used: up is forward,
+       * down past rest is reverse. Off, below rest is idle as it was,
+       * unless the pilot asked for the whole travel (PAD_THROTTLES), which
+       * is the same arithmetic with rest as half throttle. */
+      throttle = (fly3d || (live && this.padThrottle === 'full')) && m.throttle.sprung
+        ? Math.max(0, Math.min(1, 0.5 + 0.5 * t))
+        : Math.max(0, Math.min(1, t));
     }
     /*
      * The pilot's own reversals, applied last, over whatever the wizard
@@ -3844,7 +5255,10 @@ export class InputManager {
    * 'hold' does none of this: see holdKeyboardCollective.
    */
   applyKeyboardCollective(dtHold, w, s, springStep) {
-    if (this.keyThrottle === 'hold') {
+    /* 3D mode has no idle at the bottom to spring back to: the bottom is full
+     * reverse. So the keys move a collective that stays put, from the middle,
+     * where 3D's no thrust is, whichever mode the row is on. See set3d. */
+    if (this.keyThrottle === 'hold' || this.mode3d) {
       this.holdKeyboardCollective(dtHold, w, s);
       return;
     }
@@ -3941,6 +5355,66 @@ export class InputManager {
    * settings write, so the weight slider in flight moves it too. Anything
    * that is not a number is ignored rather than trusted.
    */
+  /*
+   * 3D MODE, from main.js's reset(). Three things read it, and only these:
+   * the keyboard's collective, which stays put and starts from the middle
+   * (applyKeyboardCollective, resetKeyboardSticks), the thumb sticks, whose
+   * sticky throttle starts from the middle too, and a gamepad whose throttle
+   * springs back, which flies its whole travel with no thrust at rest instead
+   * of only the top half (readGamepad). A radio's throttle needs nothing: it
+   * already covers the whole range, and Betaflight's 3D mode reads it there.
+   * Off, every one of them is what it was.
+   */
+  set3d(on) {
+    const next = Boolean(on);
+    if (next === Boolean(this.mode3d)) {
+      return next;
+    }
+    this.mode3d = next;
+    this.kb.throttle = next ? 0.5 : 0;
+    if (this.touchSource && typeof this.touchSource.setRestThrottle === 'function') {
+      this.touchSource.setRestThrottle(next ? 0.5 : 0);
+    }
+    return next;
+  }
+
+  /* The pad's deadzone and throttle, from Settings. See PAD_DEADZONES and
+   * PAD_THROTTLES. Read on the next poll, so safe mid flight. */
+  setPadDeadzone(id) {
+    this.padDeadzone = normalisePadDeadzone(id);
+    return this.padDeadzone;
+  }
+
+  setPadThrottle(id) {
+    this.padThrottle = normalisePadThrottle(id);
+    return this.padThrottle;
+  }
+
+  /*
+   * Whether this pad is a thumb stick gamepad rather than a radio, for the
+   * 'auto' deadzone. A standard gamepad, or the Android layout for an
+   * unknown pad, that is not a radio by name (namedRadio, in any browser's
+   * id) or by behaviour (radioAsGamepad). The name test is a regex, so it is
+   * kept per id rather than run on every 2 ms poll.
+   */
+  gamepadLike(gp) {
+    if (gp.id !== this.padKindId) {
+      this.padKindId = gp.id;
+      const standard = gp.mapping === 'standard';
+      this.padKindPad = !namedRadio(gp)
+        && (standard || Boolean(this.androidChrome && androidExtraAxesPad(gp)));
+    }
+    return this.padKindPad && !(gp.mapping === 'standard' && this.radioAsGamepad);
+  }
+
+  deadzoneFor(gp) {
+    const id = this.padDeadzone;
+    if (id === 'auto') {
+      return this.gamepadLike(gp) ? PAD_DEADZONE.medium : PAD_DEADZONE.small;
+    }
+    return PAD_DEADZONE[id];
+  }
+
   setKeyHover(frac) {
     const v = Number(frac);
     if (Number.isFinite(v)) {
@@ -3985,7 +5459,7 @@ export class InputManager {
     this.kb.roll = 0;
     this.kb.pitch = 0;
     this.kb.yaw = 0;
-    this.kb.throttle = 0;
+    this.kb.throttle = this.mode3d ? 0.5 : 0;
     this.kbAir = false;
     this.kbThrFromKeys = false;
     this.forcePadRest = false;
@@ -4001,6 +5475,9 @@ export class InputManager {
     this.touchSource = source;
     if (source && typeof source.setStickMode === 'function') {
       source.setStickMode(this.stickMode);
+    }
+    if (this.mode3d && source && typeof source.setRestThrottle === 'function') {
+      source.setRestThrottle(0.5);
     }
   }
 
@@ -4099,6 +5576,8 @@ export class InputManager {
       const draft = cloneMap(standardGuessMap(m));
       draft.reverse = cloneReverse(c.draft.reverse);
       c.draft = draft;
+      /* Every channel is on another stick now: checked again from the top. */
+      c.verify = newVerify();
     }
     return m;
   }
@@ -4118,7 +5597,29 @@ export class InputManager {
 
   /* Called once per animation frame. Emits one timestamped sample when
    * anything changed, plus a heartbeat sample every 100 ms. */
-  poll(nowWall) {
+  poll(wallIn) {
+    /*
+     * THIS CLOCK ONLY RUNS FORWARD, bug-e464f141: a keyboard pilot's report
+     * whose pitch travel read -1.14, past the end of a stick a key cannot
+     * pass. Two callers poll here, the 2 ms timer with performance.now()
+     * and the frame, and the frame used to hand in the display loop's
+     * timestamp, which is when the frame began, not when it ran. A timer
+     * poll in between is later than that, so in the real shell a third of
+     * the frame's polls arrived up to 17 ms before the last one, and every
+     * rate below ran backwards for one poll: a released key's spring
+     * pushed the stick outward (full stick and a 15 ms step back is
+     * -1.117), a held key's ramp stepped back, the keyboard throttle
+     * sprang away from hover, the thumb sticks' springs did the same, and
+     * the sample went into the queue stamped before the one ahead of it.
+     * The frame now polls with performance.now() (src/main.js), and a
+     * stamp before the last poll is read as no time at all, so the next
+     * poll counts the whole stretch and nothing is counted twice or lost.
+     */
+    const nowWall = wallIn < this.lastWall ? this.lastWall : wallIn;
+    /* When the poll before this one ran: the start of the stretch in which
+     * whatever this poll finds new actually happened. See prevWall on the
+     * sample below. */
+    const prevWall = this.lastWall;
     const dtMs = Math.min(nowWall - this.lastWall, 100);
     this.lastWall = nowWall;
     /* One poll off the flight spoils its rate window. See flightRec. */
@@ -4186,7 +5687,7 @@ export class InputManager {
       next = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
       this.source = 'the calibration wizard';
     } else if (gp) {
-      next = this.readGamepad(gp);
+      next = this.readGamepad(gp, this.map, Boolean(this.mode3d), true);
       /* The pad's own reading, before the keys below are laid over it: a
        * yaw flown on A and D is not the radio's yaw arriving. */
       if (this.flying) {
@@ -4199,6 +5700,7 @@ export class InputManager {
       this.noteStandardParked(gp, nowWall);
       this.noteRestartSwitch(gp);
       this.noteAutoResetSwitch(gp);
+      this.noteWeapons(gp);
       if (this.stickCheck) {
         this.noteStickCheck(gp);
       }
@@ -4240,7 +5742,16 @@ export class InputManager {
     if (changed || this.heartbeatMs >= 100) {
       this.heartbeatMs = 0;
       this.channels = next;
-      this.queue.push({ wallT: nowWall, ...next });
+      /*
+       * `prevWall` is when the poll before this one ran, which is not
+       * always 2 ms ago. The timer that polls runs on the main thread, so a
+       * long frame, a garbage collection or a shader compile holds it, and
+       * a stick that moved smoothly through the hold is found here in one
+       * piece. main.js spreads that piece back across the hold (see
+       * THE STICK THROUGH A STALL there) rather than handing the controller
+       * one step.
+       */
+      this.queue.push({ wallT: nowWall, prevWall, ...next });
       this.samplesTaken += 1;
       /* The integrator is frozen while the craft sits landed, so nothing
        * drains then. Bound it: the newest samples are the ones worth keeping. */
@@ -4255,7 +5766,8 @@ export class InputManager {
    * setInterval and a busy frame delays it, which is exactly why every sample
    * is timestamped rather than assumed to be on a grid. Calling poll() from
    * the frame as well is harmless: dtMs is measured off lastWall, so the
-   * keyboard integration cannot be double counted.
+   * keyboard integration cannot be double counted, and poll() never lets
+   * that clock run backwards (see the head of poll(), bug-e464f141).
    *
    * `alsoEach` rides the same tick, after the sticks: main.js hangs the GPU
    * guard's fence poll here (see src/render/gpugate.js) rather than start a
@@ -4290,6 +5802,20 @@ export class InputManager {
    */
   isKeyboardPrimary() {
     return this.firstGamepad() === null;
+  }
+
+  /*
+   * isTouchPrimary and isKeyboardPrimary in one list of the pads: 'pad',
+   * 'touch' or 'keys'. The flight mode choice asks both on every frame,
+   * and each lists the pads (navigator.getGamepads and, on Firefox, a copy
+   * of a standard pad's axes), so asking twice listed them twice (round 2
+   * review R2D-5).
+   */
+  primaryKind() {
+    if (this.firstGamepad() !== null) {
+      return 'pad';
+    }
+    return this.hand !== 'keys' && this.touchSource && this.touchSource.active() ? 'touch' : 'keys';
   }
 
   /*

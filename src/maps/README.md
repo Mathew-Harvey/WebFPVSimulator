@@ -74,6 +74,8 @@ A MapInstance is:
     marks         optional: where each partner's mark is painted, see below
     gaps          optional: the author's named gaps, src/game/gaps.js
                   namedGaps(placeDocument(doc).zones); the counter flies them
+    sails         optional: a built map's windmill sails, src/props/windmill.js
+                  sailsOf; the shell seats them every step, see below
 
 ### `height(x, z, fromY)` is three arguments, and the third one is the point
 
@@ -94,6 +96,13 @@ dropped frame changes the trajectory from the scenery side. During a run the
 step count is the physics clock, so a collision is reproducible from a
 recorded input stream. See `city/animation.js` for the worked example: a level
 crossing whose booms were an integrator over raw frame time.
+
+A built map's windmills are the other example. `updateAnim` turns each one's
+sails to `rotorAngle(shape, step)` (`src/props/windmill.js`), and the shell
+seats the sails' solids from the same function before every physics step
+(`pushSails` in `src/main.js`, `sails.seat`), so the sail drawn is the sail
+hit. They take the top `sails.slots` mover slots from `sails.base` up, and a
+contact in one of those is named `boom`, a wall's material.
 
 ### `egg` is where the STF mark is painted, and a map without one has none
 
@@ -153,10 +162,11 @@ partner's or patron's slug:
 They are paint like the STF mark, found by the same `seesMark`, and
 finding one is an achievement: a callout with the partner's name, a stamp,
 the combo's bonus once a run, a row on the results and a count on the
-partner's own dashboard on the board. The town's are three constants,
+partner's own dashboard on the board. The town's are four constants,
 `PARTNER_SPOTS` in `city/places/index.js`, measured by hand: Mantis FPV
 over the street the pilot starts in, Global Drone Solutions and the club
-on the practice field's tap wall, front and back. A built map's are chosen
+on the practice field's tap wall, front and back, and weBLEEDfpv beside the
+club's banner on the back. A built map's are chosen
 by `built/egg.js` after the STF mark's, one wall each and never the STF
 mark's, by the same rules with three more (rules 8 to 10 there). A map
 that paints none leaves `marks` out or empty.
@@ -168,6 +178,30 @@ read off the live town and not off the buildings' constants (the walls they
 were first written for are thinner than the paint needs behind it), and
 `npm run check:town-patrons` asks the live town about every one of them,
 point by point, on every run.
+
+### `stickers` is where a built map's findable stickers are stuck
+
+A ground logo can be a sticker: a `crop` that names its piece of the logo
+picture, and an `achievement` that names what finding it is called
+(`cropOf` and `achievementOf` in `src/trackbuilder/model.js`, and the
+document schema in `src/trackbuilder/schema.md`). Every sticker cut from
+one sheet is drawn as one mesh on the sheet itself (`stickerSheet` in
+`built/ground.js`), so a map of a hundred stickers costs two draw calls
+and one texture rather than a hundred of each. Those with an achievement
+are listed:
+
+    stickers = [{ id, name, achievement, key, p, n, up, w, h, sheet, crop }, ...]
+
+    id, name     the decal's own, the name being whose sticker it is
+    achievement  the callout's word
+    key          the found stamp's key: the map's `egg` key, '#sticker:' and the id
+    p, n, up     the `egg` shape, world metres
+    sheet        { image }: the decoded sheet, null until it decodes
+    crop         the piece of the sheet, for the found panel's picture
+
+Found by the same `seesMark` as a partner's mark, once in a browser rather
+than once a run, and nothing goes to the board (`findStickers` in
+`src/main.js`). The town has none and leaves it out.
 
 ### Renderer state belongs to the map
 

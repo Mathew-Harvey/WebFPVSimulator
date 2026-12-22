@@ -53,6 +53,19 @@ const VK = {
   F1: 112, F2: 113, F3: 114, F8: 119,
 };
 
+/*
+ * THE QUAD PICKER, answered as a pilot answers it. Since 2026-10-28 it is in
+ * front of every freestyle map a ?fly=1 link names (askQuadOnFly in
+ * src/ui/ui.js), so a check that flies one by link waits for the page, lets
+ * its deaf period pass, and presses Enter, which flies the quad it opened
+ * on: the one the map recommends, on a fresh profile.
+ */
+export async function answerQuadPicker(page, timeoutMs = 120000) {
+  await page.until("(() => { const d = document.querySelector('.name-dialog'); return Boolean(d && !d.hidden && document.querySelector('.qp-page')); })()", timeoutMs);
+  await page.sleep(450);
+  await page.tap('Enter');
+}
+
 export function keyInfo(code) {
   if (/^Key[A-Z]$/.test(code)) {
     const ch = code.slice(3);
@@ -168,9 +181,29 @@ export async function openPage({
   url = '/index.html',
   touch = false,
   seed = [],
+  /*
+   * WHICH PHYSICS THE PAGE FLIES. 'classic' holds the shell to the model
+   * every check here was written against, through the same force the
+   * address offers a pilot (?physics=classic, readPhysicsForce in
+   * src/ui/ui.js). The owner made Realistic the five inch's default on
+   * 2026-11-14, and a check that measures a hover, a lap or a crash on the
+   * old model's numbers is still a check of that model, which is one switch
+   * away for every pilot and the whoop's default. Not through the settings
+   * blob, because an empty blob is how the shell knows a first visit. A
+   * check of the default itself asks for 'pilot' and gets no force.
+   *
+   * WEBFPV_PHYSICS=pilot (or real) in the environment moves that default
+   * for one run, so any check here can be pointed at the model the pilots
+   * now fly to see what it makes of it: an instrument, and its failures
+   * are findings about the default, not about the check.
+   */
+  physics = process.env.WEBFPV_PHYSICS || 'classic',
   /* Make every request for the CDN fail, as a network that cannot reach it
    * does, so a page that has to work without Three.js can be shown to. */
   block = false,
+  /* Extra Chromium switches, for a check that needs one: the direct links
+   * of scripts/together-shots.js need the local addresses mDNS hides. */
+  args = [],
 } = {}) {
   const chrome = findChrome();
   if (!chrome) {
@@ -191,6 +224,7 @@ export async function openPage({
     `--window-size=${width},${height}`,
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
+    ...args,
     'about:blank',
   ]);
 
@@ -239,7 +273,9 @@ export async function openPage({
     } else if (msg.method === 'Log.entryAdded') {
       const e = msg.params.entry;
       if (e.level === 'error') {
-        errors.push(`${e.source}: ${e.text}`);
+        /* A failed load names what failed, so a check can tell the 404 it
+         * asked for from one it did not. */
+        errors.push(`${e.source}: ${e.text}${e.source === 'network' && e.url ? ` (${e.url})` : ''}`);
       } else if (e.level === 'warning') {
         warnings.push(`${e.source}: ${e.text}`);
       }
@@ -281,8 +317,38 @@ export async function openPage({
       enabled: true, maxTouchPoints: 5,
     }, sessionId);
   }
+  if (physics === 'classic' || physics === 'real') {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument',
+      { source: `window.__physicsForce = ${JSON.stringify(physics)};` }, sessionId);
+  }
   for (const source of seed) {
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source }, sessionId);
+  }
+  /* Coverage, only when asked for: WEBFPV_COVERAGE names a folder and
+   * scripts/coverage.js reads what lands in it. Precise coverage starts
+   * before the first script loads, and each take is a delta written to its
+   * own file, so a page that dies early still leaves what it ran. It is a
+   * test switch and changes nothing a check measures when it is unset. */
+  let coverTimer = null;
+  let takeCoverage = async () => {};
+  if (process.env.WEBFPV_COVERAGE) {
+    const dir = process.env.WEBFPV_COVERAGE;
+    await mkdir(dir, { recursive: true });
+    await cdp.send('Profiler.enable', {}, sessionId);
+    await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: true }, sessionId);
+    let n = 0;
+    const tag = `${process.pid}-${Date.now().toString(36)}`;
+    takeCoverage = async () => {
+      const r = await cdp.send('Profiler.takePreciseCoverage', {}, sessionId).catch(() => null);
+      if (!r) {
+        return;
+      }
+      const result = r.result.filter((s) => s.url.startsWith(server.origin));
+      if (result.length) {
+        await writeFile(join(dir, `page-${tag}-${n++}.json`), JSON.stringify({ result }));
+      }
+    };
+    coverTimer = setInterval(() => { takeCoverage(); }, 3000);
   }
   await cdp.send('Page.navigate', { url: `${server.origin}${url}` }, sessionId);
 
@@ -328,6 +394,10 @@ export async function openPage({
   }
 
   async function close() {
+    if (coverTimer) {
+      clearInterval(coverTimer);
+      await takeCoverage();
+    }
     try {
       ws.close();
     } catch (e) { /* The socket is already gone. Nothing to close. */ }

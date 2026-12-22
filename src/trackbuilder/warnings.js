@@ -35,12 +35,13 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ELEMENTS, KIND, TUNING, trackClassOf, tuningFor, docModeOf, apertureShapeOf, isLetterPiece } from './elements.js';
+import { ELEMENTS, KIND, TUNING, trackClassOf, tuningFor, docModeOf, apertureShapeOf, isLetterPiece, isDecor } from './elements.js';
 /* A map is checked against the world it builds, not against a racing line:
  * the same placed solids the simulator hands the physics. All pure, no
  * Three.js, so the checks run in Node too. */
 import { placeDocument, topUnder, OPEN_CLEAR, OPEN_POINT_IN } from '../maps/built/place.js';
 import { placeSolids } from '../props/solids.js';
+import { sailsOf, sweepTouches } from '../props/windmill.js';
 import { isRoomType, roomHitTest } from '../props/room.js';
 import { sincos, turnY } from '../props/trig.js';
 import { GAP_MIN } from '../props/parts.js';
@@ -70,6 +71,7 @@ import { stationLegMin } from '../game/race.js';
  * the road tool's own tests. */
 import { trafficOf } from '../maps/built/traffic.js';
 import { roadOf } from '../maps/built/road.js';
+import { MAX_CATS } from '../maps/built/mapcattrack.js';
 import {
   footprint, laneClashes, lineShapeDist, roadReach, startOverlaps,
 } from './roadtool.js';
@@ -152,7 +154,8 @@ export function collectWarnings(doc, path) {
   /* A cube is one piece however many gates it is made of, so it is said once, by its first face. */
   const groupsSaid = new Set();
   for (const el of unsequencedElements(doc)) {
-    if (legs.has(el.id)) {
+    /* Decor is on the field on purpose: built, solid, and never asked for by the lap (isDecor in elements.js). */
+    if (legs.has(el.id) || isDecor(el)) {
       continue;
     }
     if (el.group) {
@@ -977,6 +980,14 @@ function label(el) {
  *                          the row stands across two heights, so the mats
  *                          beside the craft's float or are buried
  *   fs-overlap       warn  two elements' solids run into each other
+ *   fs-sails         warn  an element's solids stand where a windmill's
+ *                          sails turn, which fs-overlap cannot see because
+ *                          the sails are not solids (src/props/windmill.js)
+ *   fs-balloons      warn  a second balloon chase on the map, which is not
+ *                          flown: the map flies the first one it holds
+ *                          (balloonChaseOf in src/maps/built/index.js)
+ *   fs-cats          warn  a fourth cat on the map, which is not in it: a
+ *                          map has room for three (src/maps/built/mapcat.js)
  *   fs-slot          warn  a space between two elements narrower than the
  *                          gap rule's 1.4 m but more than a few centimetres:
  *                          a slot a five inch aims at and cannot fit through
@@ -1208,6 +1219,56 @@ export function freestyleReport(doc) {
         }));
       }
     }
+  }
+
+  /* -------- a windmill's sails -------- */
+
+  /*
+   * The sails turn through a disc in front of the cap, and they are seated
+   * in the physics round the craft as it flies rather than kept as solids,
+   * so the overlap test above never meets them. Anything else standing in
+   * that disc would have the sails drawn turning through it, and a pilot
+   * chasing a gap there would find the gap closing on a building.
+   */
+  const sails = sailsOf(placed, 0);
+  for (const m of sails ? sails.mills : []) {
+    for (const b of bodies) {
+      if (b.el === m.el || !b.boxes.some((bx) => sweepTouches(m, bx))) {
+        continue;
+      }
+      const [first, later] = docIndex.get(m.el.id) < docIndex.get(b.el.id) ? [m.el, b.el] : [b.el, m.el];
+      out.push(warn('fs-sails', `${cap(names(m.el))}\u2019s sails would turn through ${names(b.el)}. Move one of them, or turn the windmill.`, {
+        elementId: later.id,
+        otherId: first.id,
+      }));
+    }
+  }
+
+  /* -------- balloon chases -------- */
+
+  /*
+   * One plane a map. The map flies the first balloon chase in the document
+   * and nothing of any other, so a second one would sit on the plan doing
+   * nothing while its builder waits for a second plane.
+   */
+  const chases = placed.items.filter((it) => it.el.type === 'balloonChase');
+  for (const it of chases.slice(1)) {
+    out.push(warn('fs-balloons', `${cap(names(it.el))} is not flown: a map flies one balloon chase, ${names(chases[0].el)}. Remove one of them.`, {
+      elementId: it.el.id,
+      otherId: chases[0].el.id,
+    }));
+  }
+
+  /*
+   * Three cats a map. Each is a drawing and a mind the map pays for every
+   * frame it is in view (src/maps/built/mapcat.js MAX_CATS), so one past the
+   * third sits on the plan and is never in the map.
+   */
+  const cats = placed.items.filter((it) => it.el.type === 'cat');
+  for (const it of cats.slice(MAX_CATS)) {
+    out.push(warn('fs-cats', `${cap(names(it.el))} is not in the map: a map has room for ${MAX_CATS} cats, and this is one more. Remove one of them.`, {
+      elementId: it.el.id,
+    }));
   }
 
   /* -------- named gaps -------- */

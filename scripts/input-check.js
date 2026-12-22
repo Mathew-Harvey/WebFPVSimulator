@@ -59,9 +59,10 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { keyInfo, openPage } from '../tests/lib/page.js';
+import { answerQuadPicker, keyInfo, openPage } from '../tests/lib/page.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 import { hoverStickPercent } from '../configs/rates.js';
+import { effectiveTune } from '../src/share/tune.js';
 import { presetsForClass } from '../src/trackbuilder/presets.js';
 import { ROOM_HEIGHT } from '../src/trackbuilder/racegow.js';
 import { MICRO_SCALE } from '../src/game/track.js';
@@ -135,6 +136,14 @@ navigator.getGamepads = () => [null, null, null, null];`;
  * the default AETR one, marked stored, which is what the ticket's "map:
  * calibrated" is), and fullscreen off because a page with no gesture is
  * refused it anyway.
+ *
+ * `window.__chatter`, when set to { button, everyMs }, is a menu button that
+ * never rests, which is bug-62ec6a8f's TX16S: the button flips on the first
+ * read of the pads once `everyMs` has passed since its last flip. Tied to
+ * the reads rather than to a timer so the page sees a change on every frame
+ * it polls, however slowly this machine draws: the frame loop reads the pads
+ * several times a frame, all inside a millisecond or two, and frames here
+ * are 8 ms apart at the very fastest.
  */
 const TX15_SEED = `window.__pad = {
   index: 0,
@@ -145,7 +154,21 @@ const TX15_SEED = `window.__pad = {
   axes: [0, 0, -0.3, 0, -1, 0, -1, -1],
   buttons: Array.from({ length: 24 }, () => ({ pressed: false, touched: false, value: 0 })),
 };
-navigator.getGamepads = () => [window.__pad];
+window.__chatter = null;
+navigator.getGamepads = () => {
+  const c = window.__chatter;
+  if (c) {
+    const t = performance.now();
+    if (!(t < c.next)) {
+      const v = !window.__pad.buttons[c.button].pressed;
+      window.__pad.buttons[c.button] = { pressed: v, touched: v, value: v ? 1 : 0 };
+      window.__pad.timestamp += 1;
+      c.next = t + c.everyMs;
+      c.flips = (c.flips || 0) + 1;
+    }
+  }
+  return [window.__pad];
+};
 try {
   localStorage.setItem('webfpv_stick_map_v1', '{}');
   const k = ${JSON.stringify(SETTINGS_KEY)};
@@ -346,6 +369,46 @@ const DRIVE = (lay) => `(async () => {
   }
   log.push('done');
   return log;
+})()`;
+
+/*
+ * The check step's guided check (calVerify in input.js), done from inside
+ * the page as a pilot does it on the radio `lay` describes: each move as it
+ * is asked, on the stick that is that channel on this radio (throttle up
+ * and roll and yaw right at +1, pitch back at -1, as DRIVE makes them),
+ * then hands off with the throttle at `thrDown`. `flip` names channels whose
+ * stick runs the other way on this radio. Returns 'done' once Save unlocks.
+ */
+const VERIFY = (lay, flip = []) => `(async () => {
+  const lay = ${JSON.stringify(lay)};
+  const flip = ${JSON.stringify(flip)};
+  const pad = window.__pad;
+  const im = window.__input;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const set = (i, v) => { pad.axes[i] = v; pad.timestamp += 1; };
+  const sign = (ch) => (flip.includes(ch) ? -1 : 1);
+  const push = { throttle: [lay.thr, 1], roll: [lay.roll, sign('roll')], pitch: [lay.pitch, -sign('pitch')], yaw: [lay.yaw, sign('yaw')] };
+  const down = lay.thrDown == null ? -1 : lay.thrDown;
+  const hands = () => { set(lay.roll, 0); set(lay.pitch, 0); set(lay.yaw, 0); set(lay.thr, down); };
+  const until = async (fn, limit = 6000) => {
+    const t0 = performance.now();
+    while (performance.now() - t0 < limit) {
+      if (fn()) { return true; }
+      await sleep(20);
+    }
+    return false;
+  };
+  for (let k = 0; k < 16; k += 1) {
+    const v = im.calibrationView();
+    if (!v || v.step !== 'confirm' || !v.verify) { return 'not on the check step: ' + (v && v.step); }
+    hands();
+    if (v.verify.allDone) { return 'done'; }
+    if (!await until(() => im.calibrationView().verify.phase === 'ask')) { return 'never asked after ' + v.verify.at; }
+    const at = im.calibrationView().verify.at;
+    set(push[at][0], push[at][1]);
+    if (!await until(() => im.calibrationView().verify.phase === 'back')) { return at + ' never checked: ' + im.calibrationView().hint; }
+  }
+  return 'asked too many times';
 })()`;
 
 async function bootPage(extra = {}) {
@@ -564,27 +627,60 @@ async function mousePage(page) {
   /* --------------------------------------------------------------------
    * 3b. The throttle where the guess expects yaw. bug-c9423f3e, a
    *     Radiomaster Pocket in Firefox: "the throttle is mapped on the yaw
-   *     axes and the throttle movement is not detected". Axis 3, which the
-   *     guess calls yaw, is given what a throttle does: parked at the
-   *     bottom and left there. The title says so by itself, after four
-   *     seconds and not before, because before that it could be a thumb.
+   *     axes and the throttle movement is not detected". On that radio the
+   *     throttle is on axis 3, where the guess reads yaw, and a sprung
+   *     stick is on axis 2, where it reads the throttle.
+   *
+   *     Until 2026-11-23 this section gave axis 3 a throttle's rest and
+   *     nothing else, on this radio whose axis 2 is parked at the bottom:
+   *     which is a correct AETR radio with a thumb holding yaw against its
+   *     stop, and the row came up for it. The board's two reports of the
+   *     verdict were exactly that, and both were wrong. So both halves are
+   *     here now, each on a fresh pad: the right radio held that way gets
+   *     no row, and the swapped radio, its stick on axis 2 let go and the
+   *     radio left alone, gets the row by itself after four seconds.
    * ------------------------------------------------------------------ */
-  section('title: a throttle resting on the guessed yaw axis earns its own row');
+  section('title: a thumb holding yaw is not a throttle, and a throttle on the yaw axis earns its own row');
   const AS_YAW = 'This browser has your throttle as yaw';
   const asYawShown = `Array.from(window.__ui.screens.title.querySelectorAll('.row-warn .row-label')).some((n) => n.textContent === ${JSON.stringify(AS_YAW)})`;
+  const freshPad = "input.setPadChoice({ kind: 'pad', id: window.__pad.id, index: 0 }); return 0;";
+  await ev(freshPad);
   await page.evaluate('window.__pad.axes[3] = -1; window.__pad.timestamp += 1; 0');
-  const parkedAt = Date.now();
+  await page.sleep(6500);
+  const heldYaw = await ev(`const r = input.mapReport(); const s = input.padSummary();
+    return JSON.stringify({ parked: s.guessYawParked, why: r && r.yawWhy, usable: s.mapUsable,
+      row: ${asYawShown} });`).then(JSON.parse);
+  check('the right radio, yaw held at its stop on the title for six and a half seconds: no row, and input.js agrees',
+    heldYaw.row === false && heldYaw.parked === false && heldYaw.usable === true, JSON.stringify(heldYaw));
+  check('and the report says why: the axis read as the throttle sits at its end and has not sprung back',
+    Boolean(heldYaw.why) && heldYaw.why.thrSprang === false && heldYaw.why.yawRested === false, JSON.stringify(heldYaw.why));
+  /* The swapped radio: the sprung stick on axis 2, the throttle on 3. */
+  await page.evaluate('window.__pad.axes[2] = 0; window.__pad.axes[3] = -1; window.__pad.timestamp += 1; 0');
+  await ev(freshPad);
+  await page.sleep(300);
+  await page.evaluate(`(async () => {
+    const pad = window.__pad;
+    pad.axes[2] = 0.8; pad.timestamp += 1;
+    await new Promise((r) => setTimeout(r, 120));
+    pad.axes[2] = 0; pad.timestamp += 1;
+  })()`);
+  const letGoAt = Date.now();
   let asYaw = true;
   await page.until(asYawShown, 20000).catch(() => { asYaw = false; });
-  const tookMs = Date.now() - parkedAt;
-  check('parked and left, the row arrives by itself, and not before four seconds', asYaw && tookMs >= 4000, `${tookMs} ms`);
+  const tookMs = Date.now() - letGoAt;
+  check('the swapped radio, its stick let go and the radio left alone: the row arrives by itself, and not before four seconds',
+    asYaw && tookMs >= 4000, `${tookMs} ms`);
   const asYawReport = await ev(`const r = input.mapReport(); const s = input.padSummary();
-    return JSON.stringify({ parked: s.guessYawParked, noYaw: s.guessNoYaw, map: r && r.map, yawAxis: r && r.axes.yaw, live3: r && r.live[3] });`)
+    return JSON.stringify({ parked: s.guessYawParked, noYaw: s.guessNoYaw, map: r && r.map, yawAxis: r && r.axes.yaw, live3: r && r.live[3], why: r && r.yawWhy });`)
     .then(JSON.parse);
-  check('and input.js agrees, and a report would show the axis and what it reads',
+  check('and input.js agrees, and a report would show the axis, what it reads, and the spring and the rest it was decided on',
     asYawReport.parked === true && asYawReport.noYaw === false && asYawReport.map === 'guess'
-    && asYawReport.yawAxis === 3 && asYawReport.live3 === -1, JSON.stringify(asYawReport));
-  await page.evaluate('window.__pad.axes[3] = 0; window.__pad.timestamp += 1; 0');
+    && asYawReport.yawAxis === 3 && asYawReport.live3 === -1
+    && Boolean(asYawReport.why) && asYawReport.why.thrSprang && asYawReport.why.yawRested
+    && !asYawReport.why.yawSprang && !asYawReport.why.thrRestedMid, JSON.stringify(asYawReport));
+  /* Back to the radio the rest of this run expects. */
+  await page.evaluate('window.__pad.axes[2] = -1; window.__pad.axes[3] = 0; window.__pad.timestamp += 1; 0');
+  await ev(freshPad);
 
   /* --------------------------------------------------------------------
    * 4. The wizard, end to end, on the radio with no way to answer step
@@ -630,6 +726,16 @@ async function mousePage(page) {
   let onConfirm = true;
   await page.until("(() => { const v = window.__input.calibrationView(); return v && v.step === 'confirm'; })()", 3000).catch(() => { onConfirm = false; });
   check('Enter on that step skips it', onConfirm);
+  /* Save waits for the guided check (the owner, 2026-12-12: "Ensure stick
+   * calibration wizard is idiot proof"), which is then done as asked. */
+  await page.until("/Check 1 of 4/.test(window.__ui.calPrompt.textContent)", 3000).catch(() => {});
+  const locked = await ev('return JSON.stringify({ saveDisabled: ui.calSaveBtn.disabled, kicker: ui.calKicker.textContent, prompt: ui.calPrompt.textContent });').then(JSON.parse);
+  check('the check step locks Save and asks for the four moves again', locked.saveDisabled === true
+    && /Check 1 of 4/.test(locked.prompt) && /0 of 4 checked/.test(locked.kicker), JSON.stringify(locked));
+  const verified = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }));
+  check('the guided check passes on the sticks as calibrated', verified === 'done', verified);
   await page.until('!window.__ui.calSaveBtn.disabled', 3000).catch(() => {});
   const atConfirm = await ev(`
     return JSON.stringify({ saveDisabled: ui.calSaveBtn.disabled, skipHidden: ui.calSkipBtn.hidden, zeroHidden: ui.calZeroBtn.hidden, kicker: ui.calKicker.textContent });
@@ -741,8 +847,12 @@ async function mousePage(page) {
     JSON.stringify(head));
   check('named as the check rather than as the wizard', /Check sticks/.test(head.kicker), head.kicker);
   check('carrying the saved mapping, yaw still on axis 4', head.yaw === 4 && head.axes === 6, JSON.stringify(head));
-  check('Save is offered and the stick mode button is up; Reverse waits for a stick',
-    head.canSave === true && head.modeHidden === false && head.revHidden === true, JSON.stringify(head));
+  check('Save waits for the guided check, the stick mode button is up; Reverse waits for a stick',
+    head.canSave === false && head.modeHidden === false && head.revHidden === true, JSON.stringify(head));
+  const checkedHere = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }));
+  check('the guided check passes on the saved mapping', checkedHere === 'done', checkedHere);
 
   /* Move roll, which this radio has on axis 0. */
   await page.evaluate("window.__pad.axes[0] = 1; window.__pad.timestamp += 1;");
@@ -778,6 +888,14 @@ async function mousePage(page) {
   check('the draft records it', after.rev.roll === true && after.rev.pitch === false, JSON.stringify(after.rev));
   check('the button becomes the way back', after.label === 'Un-reverse roll', after.label);
   check('and the SAVED map is untouched until Save', after.savedRev === false);
+  await page.until('window.__ui.calCanSave === false', 3000).catch(() => {});
+  check('a channel reversed by hand is checked again before Save', await ev('return ui.calCanSave === false && input.calibrationView().verify.done.roll === false;'));
+  /* This radio's roll is taken to run the other way, which is why the
+   * pilot reversed it: pushed right, the stick reads where it read left. */
+  const rechecked = await page.evaluate(VERIFY({
+    roll: 0, pitch: 1, yaw: 4, thr: 2, thrDown: -1,
+  }, ['roll']));
+  check('which it is, and Save comes back', rechecked === 'done', rechecked);
 
   /* And the other ticket: the drawn sticks on the wrong hands. */
   const modeBefore = await ev('return JSON.stringify({ mode: ui.settings.stickMode, left: ui.calStickLeft.cap.textContent });').then(JSON.parse);
@@ -860,6 +978,38 @@ async function mousePage(page) {
     JSON.stringify(edges));
 
   /* --------------------------------------------------------------------
+   * 5c2. The dogfight's Arm up page listens for the next button or switch,
+   *      and the radio's answer is also a menu press: button 1 is Back and
+   *      a roll left is Back. QA, 2026-11-12, a Pocket that bound keys and
+   *      nothing else: the flick closed the listening before the capture
+   *      saw it. The pad must take nothing from the menu while it listens.
+   * ------------------------------------------------------------------ */
+  section('the Arm up page keeps listening through a radio flick that is also a menu press');
+  const arm = await page.evaluate(`(async () => { const ui = window.__ui; const input = window.__input;
+    ${PAST_GATE}
+    const out = {};
+    const pages = await ui.fightPages();
+    const done = pages.askArm(ui, { letterHeading() {} }, input);
+    ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', bubbles: true }));
+    out.listening = Boolean(input.weaponCapture);
+    ui.pollPad({});
+    ui.pollPad({});
+    ui.pollPad({ back: true });
+    ui.pollPad({});
+    ui.pollPad({ left: true });
+    out.stillListening = Boolean(input.weaponCapture);
+    out.padListening = ui.padListening === true;
+    ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    out.afterEsc = Boolean(input.weaponCapture);
+    out.padFreed = ui.padListening === false;
+    ui.nameDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    out.closed = await Promise.race([done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
+    return JSON.stringify(out); })()`).then(JSON.parse);
+  check('P starts the listening', arm.listening === true, JSON.stringify(arm));
+  check('a Back and a roll left from the radio do not stop it', arm.stillListening === true && arm.padListening === true, JSON.stringify(arm));
+  check('Escape on the keyboard still does, and gives the pad back', arm.afterEsc === false && arm.padFreed === true, JSON.stringify(arm));
+
+  /* --------------------------------------------------------------------
    * 5d. A frozen picture has to be able to say why. bug-579a663f, "when I
    *     really hardly crash the drone the game just freezes". main.js
    *     catches the first thrown frame fault, records it on
@@ -934,6 +1084,8 @@ async function mousePage(page) {
    *    custom track, because syncMode ran on every settings write and
    *    forces race and custom on an aircraft that is not offered
    *    freestyle. It is gated on the aircraft moving now. Both halves:
+   *    (since the quad picker of 2026-10-28 a whoop keeps the town, so
+   *    the second half seats it off a freestyle world)
    *    the camera leaves the seat alone, and swapping to the whoop still
    *    moves it, which is the case the sync was written for.
    * ------------------------------------------------------------------ */
@@ -957,6 +1109,17 @@ async function mousePage(page) {
     ui.settings.airframe = 'whoop65';
     ui.writeSettings();
     out.afterSwap = { mode: ui.mode, map: ui.settings.map };
+    /* Since the quad picker (2026-10-28) a whoop flies the town, so the
+     * swap above keeps it; the sync still moves a whoop whose seat is not
+     * a freestyle world. */
+    ui.settings.airframe = '5inch';
+    ui.modeSyncedFor = '5inch';
+    ui.mode = 'freestyle';
+    ui.settings.map = 'custom';
+    ui.settings.airframe = 'whoop65';
+    ui.writeSettings();
+    out.afterSwapOffWorld = { mode: ui.mode, map: ui.settings.map };
+    ui.settings.map = 'city';
     ui.settings.airframe = '5inch';
     ui.settings.cameraAngle = angle;
     ui.writeSettings();
@@ -965,8 +1128,10 @@ async function mousePage(page) {
   `).then(JSON.parse);
   check('camera angle on a seated whoop leaves freestyle and the town alone',
     sync.afterCamera.mode === 'freestyle' && sync.afterCamera.map === 'city', JSON.stringify(sync.afterCamera));
-  check('swapping to the whoop still seats race on the custom track',
-    sync.afterSwap.mode === 'race' && sync.afterSwap.map === 'custom', JSON.stringify(sync.afterSwap));
+  check('swapping to the whoop in the town keeps freestyle and the town (the quad picker)',
+    sync.afterSwap.mode === 'freestyle' && sync.afterSwap.map === 'city', JSON.stringify(sync.afterSwap));
+  check('swapping to the whoop off a freestyle world still seats race on the custom track',
+    sync.afterSwapOffWorld.mode === 'race' && sync.afterSwapOffWorld.map === 'custom', JSON.stringify(sync.afterSwapOffWorld));
 
   /* --------------------------------------------------------------------
    * 6b. The joystick picker's picture. bug-9983ae9a, a Flysky SM001: "On
@@ -1348,6 +1513,7 @@ async function pausePage(page) {
   const fly = async () => {
     await ev(`${PAST_GATE}
       const pad = window.__pad;
+      window.__chatter = null;
       pad.axes = [0, 0, -0.3, 0, -1, 0, -1, -1];
       for (let i = 0; i < 24; i += 1) { pad.buttons[i] = { pressed: false, touched: false, value: 0 }; }
       pad.timestamp += 1;
@@ -1359,14 +1525,17 @@ async function pausePage(page) {
   /*
    * Press Escape with the radio doing `init`, then run `steps`, a list of
    * [ms after the press, change], and watch the screen for `ms`. Axes are the
-   * device's: 0 roll, 1 pitch, 2 throttle, 3 yaw. Returns when it resumed, if
-   * it did.
+   * device's: 0 roll, 1 pitch, 2 throttle, 3 yaw. A change may set `chatter`,
+   * { button, everyMs } or null, which is window.__chatter in TX15_SEED.
+   * Returns when it resumed, if it did, and how often a chattering button
+   * changed.
    */
   const replay = (init, steps, ms) => page.evaluate(`(async () => {
     const pad = window.__pad; const ui = window.__ui;
     const apply = (c) => {
       if (c.axes) for (const [i, v] of Object.entries(c.axes)) pad.axes[i] = v;
       if (c.buttons) for (const [i, v] of Object.entries(c.buttons)) pad.buttons[i] = { pressed: Boolean(v), touched: Boolean(v), value: v ? 1 : 0 };
+      if ('chatter' in c) window.__chatter = c.chatter ? { ...c.chatter, next: 0, flips: 0 } : null;
       pad.timestamp += 1;
     };
     const todo = ${JSON.stringify(steps)}.slice();
@@ -1382,8 +1551,9 @@ async function pausePage(page) {
       if (pausedAt !== null && ui.screen === 'flight' && resumedAt === null) resumedAt = Math.round(t);
       await new Promise((r) => setTimeout(r, 8));
     }
-    apply({ axes: { 0: 0, 1: 0 }, buttons: { 0: 0, 1: 0, 2: 0, 3: 0 } });
-    return { pausedAt, resumedAt, hot, screen: ui.screen };
+    const flips = window.__chatter ? window.__chatter.flips : null;
+    apply({ axes: { 0: 0, 1: 0 }, buttons: { 0: 0, 1: 0, 2: 0, 3: 0 }, chatter: null });
+    return { pausedAt, resumedAt, hot, screen: ui.screen, flips };
   })()`);
   /* Resume with the keyboard, the way the pilot who paused with it would. */
   const back = async () => {
@@ -1452,6 +1622,45 @@ async function pausePage(page) {
   check('a switch on button 0 thrown while the hand is still on the radio, inside the settle: swallowed',
     r.resumedAt === null && r.screen === 'paused', JSON.stringify(r));
   await back();
+
+  /*
+   * bug-62ec6a8f, a TX16S MK3: "I press the pause, and it pauses for a
+   * second, then starts playing immediately". Its report's record said
+   * "select 478ms on paused" five times running, each in the first 62 ms the
+   * settle allowed, and its button 2, a menu key, had read both up and down:
+   * a menu button that never rests. The settle asked only about the sticks,
+   * so on main 5d43593 every replay of this resumed the pause menu on the
+   * button's first change after the settle, the record reading "select" on
+   * "paused" as the ticket's did. Changing on every frame is the worst case
+   * of it; scripts/input-selftest.js steps slower ones.
+   */
+  await fly();
+  r = await replay({ chatter: { button: 2, everyMs: 6 } }, [], WINDOW);
+  const busy = await ev('return JSON.stringify(ui.padLogReport());').then(JSON.parse);
+  check('a menu button that never rests, button 2 changing on every frame, does not resume the pause menu: bug-62ec6a8f',
+    r.resumedAt === null && r.screen === 'paused' && r.flips > 20, JSON.stringify(r));
+  check('and it never reached the menu: the radio is still settling and nothing is on the record',
+    busy.gate === 'settling' && busy.last.length === 0, JSON.stringify(busy));
+  await back();
+
+  await fly();
+  r = await replay({ chatter: { button: 1, everyMs: 6 } }, [], WINDOW);
+  check('nor does button 1 doing the same, which is Back, which is Resume there',
+    r.resumedAt === null && r.screen === 'paused' && r.flips > 20, JSON.stringify(r));
+  await back();
+
+  /* Changed, not pressed: a switch latched on is at rest. */
+  await fly();
+  r = await replay({ buttons: { 2: 1 } }, [[1200, { axes: { 0: 0.8 } }], [1700, { axes: { 0: 0 } }]], 3200);
+  check('a switch latched on button 2 through the pause is a radio at rest: a roll right held after the settle resumes it',
+    r.resumedAt !== null && r.resumedAt >= 1300 && r.resumedAt <= 1900 && r.screen === 'flight', JSON.stringify(r));
+
+  /* And a button that stops chattering gives the radio back. */
+  await fly();
+  r = await replay({ chatter: { button: 2, everyMs: 6 } },
+    [[400, { chatter: null, buttons: { 2: 0 } }], [2000, { axes: { 0: 0.8 } }], [2500, { axes: { 0: 0 } }]], 3400);
+  check('and once a chattering button rests, the radio drives the menu again: roll right held after the settle resumes it',
+    r.resumedAt !== null && r.resumedAt >= 2100 && r.resumedAt <= 2700 && r.screen === 'flight', JSON.stringify(r));
 
   /* And the radio still works when it is meant. */
   await fly();
@@ -1763,9 +1972,14 @@ async function touchLaptopPage(page) {
   await finger('touchMove', zone.x + 90, zone.y);
   await page.sleep(250);
   const drag = JSON.parse(await ev(snap));
+  const moved = await ev("const t = window.__touch(); return JSON.stringify({ raw: t.rawMoves, moves: t.moves, offered: 'onpointerrawupdate' in window });").then(JSON.parse);
   await finger('touchEnd');
   check('and a thumb on the plate flies it: roll follows the drag',
     drag.ch.roll > 0.2 && drag.source === 'the touch sticks', JSON.stringify(drag));
+  /* CORE-16, round 1: where the browser offers the raw move, the plate is
+   * flown by it and not by the frame aligned pointermove. */
+  check('the drag reached the plate as a raw move, not one held to the frame',
+    moved.offered && moved.raw && moved.moves.raw > 0 && moved.moves.frame === 0, JSON.stringify(moved));
 
   const again = await hold('KeyD', 'input.channels.yaw > 0.2');
   check('and a stick key takes the sticks again, the other way',
@@ -1809,15 +2023,17 @@ async function keyboardPage(page) {
    *    pilot can choose a throttle that does not spring at all.
    * ------------------------------------------------------------------ */
   /* The front page's whoop card says its pack the way the five inch's
-   * says 6S. See 8b below for the OSD. */
-  const whoopCard = await ev(`ui.firstRun = false; ui.craftGate = true; ui.show('title');
+   * says 6S. See 8b below for the OSD. The cards' fact pills went on
+   * 2026-10-20 (no pills, the picture takes the room), so it is the blurb
+   * that says it now. */
+  const whoopCard = await ev(`ui.firstRun = false; ui.craftGate = true; ui.show('title'); ui.turnGate('solo');
     const it = ui.items().find((x) => x && x.card === 'race-whoop65');
     const five = ui.items().find((x) => x && x.card === 'race-5inch');
-    const out = JSON.stringify({ whoop: it && it.facts, five: five && five.facts });
+    const out = JSON.stringify({ whoop: it && it.blurb, five: five && five.blurb });
     ui.craftGate = false;
     return out;`).then(JSON.parse);
-  check('the front page whoop card leads with 1S, as the five inch card leads with 6S',
-    Array.isArray(whoopCard.whoop) && whoopCard.whoop[0] === '1S' && Array.isArray(whoopCard.five) && whoopCard.five[0] === '6S',
+  check('the front page whoop card says 1S, as the five inch card says 6S',
+    /\b1S\b/.test(whoopCard.whoop || '') && !/\b6S\b/.test(whoopCard.whoop || '') && /\b6S\b/.test(whoopCard.five || ''),
     JSON.stringify(whoopCard));
 
   /* A browser that CAN show a radio, with none plugged in, is told what it
@@ -1842,10 +2058,13 @@ async function keyboardPage(page) {
     ${PAST_GATE}
     const s = ui.settings;
     return JSON.stringify({ kb: input.isKeyboardPrimary(), cap: s.rates.throttleCap, af: s.airframe, w: s.weight, v: s.packVoltage,
-      hover: input.kbHover });
+      feelTuning: s.feelTuning, motorKv: s.motorKv, hover: input.kbHover });
   `).then(JSON.parse);
   check('no radio: the keyboard is the stick', hand.kb === true);
-  const want = hoverStickPercent(hand.cap, hand.af, hand.w, hand.v) / 100;
+  /* At the Motor power the run flies, which is the aircraft's default with
+   * the tuning mode off, and since 2026-10-21 the whoop's default is 90. */
+  hand.kv = effectiveTune({ airframe: hand.af, feelTuning: hand.feelTuning, motorKv: hand.motorKv }).motorKv;
+  const want = hoverStickPercent(hand.cap, hand.af, hand.w, hand.v, hand.kv) / 100;
   check(`the keys rest at the measured hover for this cap, aircraft, weight and pack, ${want}`,
     Math.abs(hand.hover - want) < 1e-12, JSON.stringify(hand));
   const heavy = await ev(`
@@ -1857,7 +2076,7 @@ async function keyboardPage(page) {
     return JSON.stringify({ at, back: input.kbHover });
   `).then(JSON.parse);
   check('and the weight slider moves it: heavier hovers higher up the stick',
-    Math.abs(heavy.at - hoverStickPercent(hand.cap, hand.af, 140, hand.v) / 100) < 1e-12 && heavy.at > hand.hover
+    Math.abs(heavy.at - hoverStickPercent(hand.cap, hand.af, 140, hand.v, hand.kv) / 100) < 1e-12 && heavy.at > hand.hover
     && Math.abs(heavy.back - hand.hover) < 1e-12, JSON.stringify(heavy));
 
   const row = await ev(`
@@ -1889,6 +2108,35 @@ async function keyboardPage(page) {
   await page.until("window.__input.keyThrottle === 'hover'", 3000).catch(() => {});
   check('one arrow left is the spring again', await ev("return input.keyThrottle === 'hover' && ui.settings.keyThrottle === 'hover';"));
 
+  /* CORE-1 and CORE-9, round 1: a gamepad's deadzone and throttle, on the
+   * rows after the keyboard's, written to storage and to the input. */
+  const pad = await ev(`
+    ui.show('pilot');
+    const items = ui.items();
+    const k = items.findIndex((it) => it && it.label === 'Keyboard throttle');
+    const dz = items.findIndex((it) => it && it.label === 'Stick deadzone');
+    const th = items.findIndex((it) => it && it.label === 'Gamepad throttle');
+    const before = { dz: items[dz] && items[dz].value, th: items[th] && items[th].value, idz: input.padDeadzone, ith: input.padThrottle };
+    ui.setCursor(th);
+    return JSON.stringify({ k, dz, th, before });
+  `).then(JSON.parse);
+  check('Settings has Stick deadzone and Gamepad throttle rows, after Keyboard throttle',
+    pad.k >= 0 && pad.dz === pad.k + 1 && pad.th === pad.k + 2, JSON.stringify(pad));
+  check('they start on Auto and Upper half, in the rows and in the input',
+    pad.before.dz === 'Auto' && pad.before.th === 'Upper half' && pad.before.idz === 'auto' && pad.before.ith === 'upper',
+    JSON.stringify(pad));
+  await page.tap('ArrowRight');
+  await page.until("window.__input.padThrottle === 'full'", 3000).catch(() => {});
+  const padFull = await ev(`
+    const stored = JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)}) || '{}').padThrottle;
+    return JSON.stringify({ value: ui.items()[ui.cursor].value, mode: input.padThrottle, stored });
+  `).then(JSON.parse);
+  check('one arrow right is Whole stick, in the input and in storage',
+    padFull.value === 'Whole stick' && padFull.mode === 'full' && padFull.stored === 'full', JSON.stringify(padFull));
+  await page.tap('ArrowLeft');
+  await page.until("window.__input.padThrottle === 'upper'", 3000).catch(() => {});
+  check('one arrow left is the upper half again', await ev("return input.padThrottle === 'upper' && ui.settings.padThrottle === 'upper';"));
+
   /* Into a real race, on the start line, through the Race room and the
    * launch card, which is how a pilot gets there. */
   const seat = await ev(`
@@ -1917,14 +2165,17 @@ async function keyboardPage(page) {
    *     say 1S and 4.2 V, and do not change the physics at all. Read on the
    *     start line, charged and at rest, beside the plant's own number.
    * ------------------------------------------------------------------ */
-  section('keyboard: the whoop says a 1S pack, 4.2 volts charged, over the same 6S plant');
+  section('keyboard: the whoop says a 1S pack, 4.2 volts charged, and flies one');
   const pack = await ev(`const c = window.__craftState();
     return JSON.stringify({ osd: ui.osdPack.textContent, plant: c.packVolts, landed: c.landed, perCell: ui.settings.packVoltage });`)
     .then(JSON.parse);
-  check('charged, on the start line, the OSD reads 4.2 volts', pack.osd === '4.2 volts' && pack.perCell === 4.2 && pack.landed,
+  check('charged, on the start line, the OSD reads 4.20 volts', pack.osd === '4.20 volts' && pack.perCell === 4.2 && pack.landed,
     JSON.stringify(pack));
-  check('and the plant under it still holds its 6S pack, about 25.2 volts: only the display changed',
-    Math.abs(pack.plant - 25.2) < 0.1, JSON.stringify(pack));
+  /* The whoop flies the five inch's 6S plant again since 2026-10-23 (simId
+   * in configs/airframes.js), and the OSD prints one cell of it: the plant's
+   * pack over its six cells is the 4.20 the OSD says. */
+  check('and the plant under it is charged, six cells of the 4.20 the OSD says',
+    Math.abs(pack.plant - 6 * 4.2) < 0.3, JSON.stringify(pack));
 
   /* --------------------------------------------------------------------
    * 9. Angle or Acro from the keyboard. bug-92007f3e, "Using m+k
@@ -2201,9 +2452,19 @@ async function freestylePage(page) {
    *     row is labelled Map since the second world arrived.
    * ------------------------------------------------------------------ */
   section('freestyle: a town that failed to load leaves a way in, not a room with nothing to press');
+  /*
+   * Only the page's own frame is counted and failed. Since the owner's
+   * "if click on free style i should see freestyle maps" (2026-11-01) the
+   * Freestyle card opens the room's picker, whose cards preview their worlds
+   * in orbit.html iframes, and a preview that took the dropped request
+   * failed where the page never saw it: the town then loaded fine, nothing
+   * failed, and this section went red as if for fonts (bugs.md BUG-15).
+   */
+  const mainFrame = (await page.cdp.send('Page.getFrameTree', {}, page.sessionId)).frameTree.frame.id;
   let townRequests = 0;
   page.cdp.onEvent((msg) => {
     if (msg.sessionId === page.sessionId && msg.method === 'Fetch.requestPaused'
+      && msg.params.frameId === mainFrame
       && /\/src\/maps\/city\/index\.js/.test(msg.params.request.url)) {
       townRequests += 1;
       if (townRequests === 1) {
@@ -2215,12 +2476,20 @@ async function freestylePage(page) {
   await page.cdp.send('Fetch.enable', {
     patterns: [{ urlPattern: 'https://cdn.jsdelivr.net/*' }, { urlPattern: '*/src/maps/city/index.js*' }],
   }, page.sessionId);
-  const cards = await ev('return JSON.stringify(ui.items().map((it) => it && it.action));').then(JSON.parse);
+  /* The Fly solo page's cards, since the gate's cover became Fly solo and
+   * Multiplayer (2026-10-26). */
+  const cards = await ev("if (ui.onGate()) { ui.turnGate('solo'); } return JSON.stringify(ui.items().map((it) => it && it.action));").then(JSON.parse);
   await ev(`ui.setCursor(${cards.indexOf('way-freestyle-5inch')}); return 1;`);
   await page.tap('Enter');
+  /* The card opens the Freestyle room's picker, and the town is pressed in
+   * it, which is the load that fails. */
+  await page.until("window.__ui.screen === 'freestyle'", 30000).catch(() => {});
+  await ev("ui.act('map:city'); return 1;");
   /* Settled: the fallback has built the track and adopted it. */
   await page.until(`(() => { const m = window.__map(); const ui = window.__ui;
     return m.ready && m.id === 'custom' && ui.settings.map === 'custom' && !!ui.loadFailure; })()`, 60000).catch(() => {});
+  /* The row is the title's. */
+  await ev("ui.show('title'); return 1;");
   const left = await ev(`const town = ui.items().find((x) => x && x.label === 'Map');
     return JSON.stringify({ mode: ui.mode, map: ui.settings.map, screen: ui.screen,
       value: town && town.value, note: town && town.note, failure: ui.bugSnapshot().loadFailure || null });`).then(JSON.parse);
@@ -2307,7 +2576,7 @@ async function flyMapPages() {
   /* ----------------------------------------------------------------------
    * 13. Fly this map, from the builder to the air in the one press.
    * -------------------------------------------------------------------- */
-  section('fly this map: the builder\'s button puts the pilot in the air on that map, with no menu between');
+  section('fly this map: the builder\'s button puts the pilot in the air on that map, with only the quad picker between');
   let page = await openPage({ root, width: 1280, height: 720, url: '/src/trackbuilder/index.html?mode=freestyle', seed: [SETTINGS_SEED, FLY_MAP_SEED] });
   try {
     await page.until('!!window.trackBuilder', 60000).catch(() => {});
@@ -2316,11 +2585,15 @@ async function flyMapPages() {
     check('the builder opens the seeded map, and its button says Fly this map',
       builder.mode === 'freestyle' && builder.name === FLY_MAP.name && builder.fly === 'Fly this map', JSON.stringify(builder));
     await page.evaluate('(() => { window.trackBuilder.flyBtn.click(); return 1; })()');
+    /* Every map asks which quad since 2026-10-28, the builder's own too, so
+     * the one press between is Enter on the picker, on the five inch the
+     * map recommends. */
+    await answerQuadPicker(page, 120000).catch(() => {});
     await page.until("window.__shellReady === true && window.__mode === 'flight'", 120000).catch(() => {});
     const air = await page.evaluate(`(() => { const ui = window.__ui; const m = window.__map ? window.__map() : null;
       return JSON.stringify({ shell: window.__mode || null, screen: ui && ui.screen, world: m && m.id, source: m && m.source,
         name: m && m.name, airframe: ui && ui.settings.airframe, search: location.search }); })()`).then(JSON.parse);
-    check('it lands in the air on the map it was pressed on, with no press between, on the five inch',
+    check('it lands in the air on the map it was pressed on, with only Enter on the picker between, on the five inch',
       air.shell === 'flight' && air.screen === 'flight' && air.world === 'built' && air.source === 'canvas'
         && air.name === FLY_MAP.name && air.airframe === '5inch', JSON.stringify(air));
     check('the one time fly=1 is gone from the address, and the map and the aircraft stay',
@@ -2433,13 +2706,19 @@ async function builderChooserPages() {
   let page = await openPage({ root, width: 1280, height: 720, seed: [SETTINGS_SEED] });
   try {
     await page.until('window.__shellReady === true && !!window.__ui && window.__ui.onGate()', 120000).catch(() => {});
-    const gate = await page.evaluate(`(() => { const items = window.__ui.items();
+    /* The gate's cover has been Fly solo and Multiplayer since the front
+     * screen became a magazine (2026-10-26), and these cards are the Fly
+     * solo page's, so the page is turned first. */
+    const gate = await page.evaluate(`(() => { window.__ui.turnGate('solo'); const items = window.__ui.items();
       return JSON.stringify({ cards: items.filter((it) => it.card).map((it) => it.label),
         at: items.findIndex((it) => it.action === 'builder') }); })()`).then(JSON.parse);
     /* Builder, its one name since MENUS-PLAN.md 4.1: this card said Map
      * builder and the builder's own bar said Track builder. */
-    check('the gate carries a fourth card, Builder, after the three ways in',
-      gate.cards.join() === 'Five inch racing,Whoop racing,Freestyle,Builder' && gate.at === 3, JSON.stringify(gate));
+    /* And Mini games after it, since the owner's "i should see single player
+     * or multiplayer, no mini games" moved that door off the cover to the
+     * end of this page (2026-11-01, GATE_MINI in src/ui/gatepages.js). */
+    check('the gate\'s Fly solo page carries Builder after the career and the three ways in, then Mini games',
+      gate.cards.join() === 'Career,Five inch racing,Whoop racing,Freestyle,Builder,Mini games' && gate.at === 4, JSON.stringify(gate));
     await page.evaluate(`(() => { window.__ui.setCursor(${gate.at}); return 1; })()`);
     await page.tap('Enter');
     await page.until("location.pathname.endsWith('/src/trackbuilder/index.html') && !!window.trackBuilder", 60000).catch(() => {});
@@ -2453,11 +2732,17 @@ async function builderChooserPages() {
         && asked.imgs.every((w) => w > 0), JSON.stringify(asked));
     check('the cursor opens on the canvas behind it, the five inch field for a five inch pilot',
       asked.canvas === 'full' && asked.focus === 'full', JSON.stringify(asked));
+    /* The canvas behind opens in the room once three.js is in (syncViewToCanvas
+     * in src/trackbuilder/app.js, since 2026-10-02), so the view is read once
+     * that has arrived (or failed to), and V is a leak if it flips it either way. */
+    await page.until("!!window.trackBuilder && window.trackBuilder.mode === '3d'", 20000).catch(() => {});
+    await page.until('!window.trackBuilder.roomPending', 5000).catch(() => {});
+    const before = await page.evaluate(CHOOSER_STATE).then(JSON.parse);
     await page.tap('KeyG');
     await page.tap('KeyV');
     const held = await page.evaluate(CHOOSER_STATE).then(JSON.parse);
-    check('a key pressed at the question does nothing behind it: no tool armed, no 3D view',
-      held.choosing && held.armed === null && held.view === '2d', JSON.stringify(held));
+    check('a key pressed at the question does nothing behind it: no tool armed, the view not flipped',
+      held.choosing && held.armed === null && held.view === before.view, JSON.stringify({ before: before.view, held }));
     await page.tap('ArrowRight');
     await page.tap('ArrowRight');
     await page.tap('ArrowRight');

@@ -1106,6 +1106,11 @@ export function hpoleLayout(el) {
    * and the legs reach DOWN to the ground. The map passes the lift. */
   const lift = el.position?.z ?? 1.6;
   const half = Math.max(0, w / 2 - rb);
+  /* A length of frame pipe is the frame's own tube: no paint, and no legs (below). */
+  if (el.pvc === true) {
+    P.cap('courseTube', [-half, 0, 0], [half, 0, 0], rb, { name: 'bar', kind: 'gate', seg: 8 });
+    return P.list;
+  }
   P.cap('coursePoleWhite', [-half, 0, 0], [half, 0, 0], rb, { name: 'bar', kind: 'pole', seg: 12 });
   /* The rounded ends, red, drawn as the capsule's own caps. */
   for (const x of [-half, half]) {
@@ -1225,6 +1230,29 @@ export function padsDraw(el, parts, K) {
 /* A named gap is a scoring zone and nothing in the air: no parts. */
 export function gapLayout() {
   return [];
+}
+
+/*
+ * Balloon chase: nothing drawn and nothing solid, the plane is the shell's
+ * (src/render/balloons.js). One sweep the size of a landing pad, so the plan
+ * marks the spot the plane flies round and a pointer can pick it.
+ */
+export function balloonChaseLayout() {
+  const P = new Parts();
+  P.box('coursePaint', -3, 0, -3, 3, 0.05, 3, { solid: false, draw: false, sweep: true, name: 'balloon chase' });
+  return P.list;
+}
+
+/*
+ * The black cat (src/maps/built/mapcat.js): nothing drawn here and nothing
+ * solid, the cat is its own mesh. One sweep the size of a crouching cat at
+ * its Size, so the plan marks where it lives and a pointer can pick it.
+ */
+export function catLayout(el) {
+  const k = Math.max(1, (el && el.dims && el.dims.size) || 2);
+  const P = new Parts();
+  P.box('coursePaint', -0.35 * k, 0, -0.2 * k, 0.35 * k, 0.05, 0.2 * k, { solid: false, draw: false, sweep: true, name: 'cat' });
+  return P.list;
 }
 
 /* Ground paint: nothing solid, drawn by the map from the course's logos. */

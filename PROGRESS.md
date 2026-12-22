@@ -80245,3 +80245,8 @@ results scroll on a phone, as they did.
 The first run of the new question failed on three sizes, and it was the
 question: the marks spring up from under the edge and were measured on their
 way. It waits half a second now, and all four sizes pass.
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.

@@ -1,0 +1,161 @@
+/*
+ * rounds-check.js: an evening of the games on the ground, in one page.
+ *
+ * Each game has its own checks, and each of those opens a page of its own. A
+ * player does not: they ride, go back to the Mini games page, surf, drift,
+ * race, and go round again. What only shows then is one game's light written
+ * into another's paint, a listener or a sound left running, a class left on
+ * the page, and memory that is never given back. So this goes from card to
+ * set up page to playing to Back to Mini games for all four, --rounds times,
+ * and asks at each stop that nothing went wrong and that the second round
+ * holds no more than the first.
+ *
+ * It also counts what is made for the graphics card while a game is being
+ * played: a shader linked or a texture sent up in the middle of a run is a
+ * frame that comes late, which no average shows.
+ *
+ *   node scripts/rounds-check.js [--gfx=low] [--rounds=2] [--games=surf,gtring]
+ *
+ * Minutes on a software rasteriser.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openPage } from '../tests/lib/page.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).split('=')[1];
+const gfx = arg('gfx', 'low');
+const rounds = Number(arg('rounds', '2'));
+const games = arg('games', 'dhridge,surf,drift,gtring').split(',');
+
+/* From the card, and what drives it: the game's own bot, or a held pedal. */
+const CARDS = {
+  dhridge: "u.act('gate-dhridge-ride')",
+  dhsteps: "u.act('gate-dhsteps-ride')",
+  surf: "u.act('gate-surf-ride')",
+  gtring: "u.act('gate-gtring-ride')",
+  drift: "u.rideAsk = true; u.playMapGame('drift', false)",
+};
+const HANDS = {
+  dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
+  surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
+  gtring: "const m = await import('/src/game/gt/driver.js'); const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
+  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
+};
+HANDS.dhsteps = HANDS.dhridge;
+
+const sleep = (ms) => new Promise((r) => {
+  setTimeout(r, ms);
+});
+let failures = 0;
+function check(name, cond, detail = '') {
+  failures += cond ? 0 : 1;
+  console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
+}
+
+const page = await openPage({
+  root: ROOT,
+  width: 480,
+  height: 270,
+  url: '/index.html',
+  seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true }));
+    window.__made = [];
+    for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D']) {
+      const real = WebGL2RenderingContext.prototype[k];
+      WebGL2RenderingContext.prototype[k] = function (...a) {
+        window.__made.push(k);
+        return real.apply(this, a);
+      };
+    }`],
+});
+const ev = async (body) => {
+  const r = await page.cdp.send('Runtime.evaluate', {
+    expression: `(async()=>{const u = window.__ui; const r = window.__ride && window.__ride(); ${body}})()`, awaitPromise: true, returnByValue: true,
+  }, page.sessionId);
+  if (r.exceptionDetails) {
+    throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 700));
+  }
+  return r.result.value;
+};
+const until = async (body, ms) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await ev(body)) {
+      return true;
+    }
+    await sleep(200);
+  }
+  return false;
+};
+
+try {
+  await until('return Boolean(window.__shellReady && u && u.onGate && u.onGate());', 150000);
+  const held = [];
+  for (let n = 1; n <= rounds; n += 1) {
+    for (const game of games) {
+      console.log(`round ${n}, ${game}, on ${gfx}`);
+      await ev("u.act('gate-games'); return 1;");
+      await until("return u.gatePageNow() === 'games';", 10000);
+      await ev(`${CARDS[game]}; return 1;`);
+      const up = await until("return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');", 170000);
+      check('its card is its set up page', up, up ? '' : await ev('return JSON.stringify({ screen: u.screen, map: window.__map && window.__map().id });'));
+      if (!up) {
+        break;
+      }
+      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      await until("return !document.querySelector('.gs.is-setup');", 20000);
+      await ev(`${HANDS[game]} r.held = false; return 1;`);
+      await sleep(3000);
+      /* the game six steps to a drawn frame, so a good part of the run is
+       * looked at before the check is old */
+      const at = await ev(`window.__made.length = 0; const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
+      await sleep(12000);
+      const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, sent: window.__made.length };');
+      check('no shader is made while it is played', seen.links === 0, `${seen.links} linked, ${seen.sent} in all, ${at} to ${seen.state}`);
+      await ev("u.act('pause'); return 1;");
+      await until("return u.screen === 'paused';", 5000);
+      await ev("const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); u.act(i.action); return 1;");
+      check('and the last row on the pause is the front page again', await until("return u.onGate() && !window.__ride();", 60000));
+      const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
+      check('with nothing of the game left on it', left === '', left);
+      const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));
+      check('and no errors', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
+      const m = await ev("if (window.gc) window.gc(); return { ...window.__gpuMemory(), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 };");
+      held.push({ n, game, ...m });
+      console.log(`        ${m.geometries} geometries, ${m.textures} textures, ${m.programs} programs, ${m.heap} MB of script`);
+    }
+  }
+  console.log('what is kept');
+  for (const game of games) {
+    const a = held.find((h) => h.game === game && h.n === 1);
+    const b = held.find((h) => h.game === game && h.n === rounds);
+    if (a && b && rounds > 1) {
+      /* the first round is still filling what every game shares */
+      const last = held.filter((h) => h.n === 1).pop();
+      check(`${game} again leaves no more behind than a whole round did`, b.geometries <= last.geometries + 40 && b.textures <= last.textures + 12, `${a.geometries}, ${a.textures} then ${b.geometries}, ${b.textures}; the round ended at ${last.geometries}, ${last.textures}`);
+    }
+  }
+} catch (e) {
+  failures += 1;
+  console.log(`  FAIL  ${e.message}`);
+} finally {
+  await page.close();
+}
+console.log(failures ? `\n${failures} failed` : '\nall passed');
+process.exit(failures ? 1 : 0);

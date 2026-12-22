@@ -401,7 +401,7 @@ export class GtGame {
     const w = this.device;
     const set = Boolean(w && w.ready);
     /* only where it is looked through, or where somebody is likely to */
-    if (set || p.cam === 'cockpit' || p.cam === 'bonnet') {
+    if (set || (!this.hasTouch && (p.cam === 'cockpit' || p.cam === 'bonnet'))) {
       const near = FOVS.reduce((a, v) => (v && Math.abs(v - p.fov) < Math.abs(a - p.fov) ? v : a), 65);
       rows.push({
         name: 'View from the seat',

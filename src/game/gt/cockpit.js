@@ -38,7 +38,7 @@ const SCREEN = {
 };
 const SEAT = -0.33;
 /* The wheel turns this much more than the road wheels do. */
-const RATIO = 7.5;
+const RATIO = 11.2;
 
 export class Cockpit {
   constructor(car, light) {
@@ -204,7 +204,7 @@ export class Cockpit {
 
   /* steer is the road wheels', radians, right positive. */
   set(steer, D, now) {
-    this.wheel.rotation.x = Math.max(-2.4, Math.min(2.4, steer * RATIO));
+    this.wheel.rotation.x = Math.max(-4.7, Math.min(4.7, steer * RATIO));
     if (now - this.drawn < 80) {
       return;
     }

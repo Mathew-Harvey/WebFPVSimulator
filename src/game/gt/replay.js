@@ -26,7 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { pointAt, ring } from '../../maps/gtring/course.js';
+import { perRing, pointAt, ring } from '../../maps/gtring/course.js';
 
 const EVERY = 50;
 const HEAD = 2;
@@ -75,10 +75,11 @@ export class Log {
 
 /* The lap cut into who is watching it: at each corner a camera stood on the
  * outside, and what is left between them. */
-let RIGS = null;
+const RIGS = perRing(() => ({ all: null }));
 function rigs(clear) {
-  if (RIGS) {
-    return RIGS;
+  const kept = RIGS();
+  if (kept.all) {
+    return kept.all;
   }
   const R = ring();
   const L = R.length;
@@ -124,7 +125,7 @@ function rigs(clear) {
       out[k + 1].from = m;
     }
   }
-  RIGS = out;
+  kept.all = out;
   return out;
 }
 

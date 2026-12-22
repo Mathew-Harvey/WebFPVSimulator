@@ -12608,6 +12608,15 @@ export async function boot({ loading, bootStart, mapId }) {
     return performance.now() - rideHeld < 15000;
   }
   let rideAgain = false;
+  /* Another circuit, picked in the race cars' own garage: its map is built
+   * as a card's would be, and the driver is in the car again when it is up. */
+  function toTrack(id) {
+    rideStop();
+    ui.mode = 'freestyle';
+    ui.seatMap(id);
+    ui.rideAsk = true;
+    ui.onFlySeated();
+  }
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
       return;
@@ -12631,6 +12640,7 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        toTrack,
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */
         seat: () => {

@@ -525,7 +525,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   m.fresh();
   check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
   const r = (o) => coach('dhsteps', { ms: 34650, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
-  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 32000 })), r({}));
+  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 32000 })), r({}));
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 

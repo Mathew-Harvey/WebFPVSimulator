@@ -79656,3 +79656,43 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - Fail, line for line as on main: `lint:nouns`, `lint:shell`, `lint:input` (2 of 89), `check:glloss` (12 of 13).
 - `lint:memory` was stopped by its time limit this turn, so it says nothing here.
 - Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.
+
+## 2026-12-22, Downhill, round four: handling, the shared menus, medals and somebody to race
+
+- Ask: the owner, 14:24Z "For all new code, run full performance tests, bug checks and write tests to cover", 14:25Z "For this game the bike should handle spot on", 14:26Z "Complete all previous work, make a to-do list", 15:31Z "you are on your own till morning now ... work all night". Still drafts: his pick of 06:44Z, and none of these is a go ahead for test, main or Steam.
+- One pattern for every mini game (docs/mini-games-pattern.md, the release thread's). The bikes have the shared set up page before the first ride (Kit, Help, Camera, Beside you) with the rider standing at the gate beside it, results in the shared layout, F for the film, G for Set up on the results, and Camera on the glass. The release branch is merged in, so this branch and PR 319 hold the surf, drift and GT games and the wheel reader as well.
+- Seven kits, on the bike, the rider, the sleeves and bars in the helmet, and the film. It is the vertex colours written once when one is picked: no new material, program or texture.
+- A game pad's own triggers pedal and brake, the left stick steers, the right shoulder is the camera, Y held is the top of the hill. Read in the frame it is used in and not through the quad's channels, so nothing is added between the hand and the bike.
+- FOUND BY MEASURING: holding the pedal and nothing else on Assisted was 34.65 s at Sakamichi Steps, and a decent rider by hand 35.6. There was nothing to get better at. Now a corner held on the inside is paid (`cornered` in ridemodel.js: points and a small push), and tricks, drifts and tight lines within five seconds of each other build flow, up to five times the points and never more speed. The same track is 34.65 with the pedal alone, 33.08 with the corners, 34.33 with the jumps, 32.71 with both.
+- Medals on those numbers (src/game/ridegoals.js): the pedal alone is bronze, the corners or the jumps are silver, both are gold. After a run, how far off the next one is and the one thing most worth trying, read off that run.
+- Somebody beside you from the first run (src/game/riderival.js): a rider on the next medal's time, ridden down the hill by the ride's own model and stretched by a few parts in a hundred to finish on it. About 60 ms to make, under the loading screen or at the gate, and kept. G goes round the next medal, your best, nobody.
+
+### What was wrong, and is fixed with a check for each
+
+- A pilot who had flown before was stopped by the quad's physics question on the way to the bike and never reached it.
+- No Pause on a phone, and the riding pads lay over the pause menu.
+- Graphics changed in the middle of a ride made shaders that did not compile, and the hill's low sun stayed on the paint of the next map. Both were one cause: the light was put on materials every map shares and never taken off.
+- Buffers and textures were sent to the card on the way into the first corners. All of it goes up before the gate now.
+- The start hut's back sign read backwards, hung in the air behind it.
+- At 844 by 390 the results' buttons were below the fold, and seven paints pushed the arrow off the set up page.
+
+### What went wrong on the way
+
+- The first version of the kit row's swatches could not shrink, in a file every game shares. Fixed there (`minmax(0, 1fr)`) and said to the thread that owns it.
+- The first gold time could be had with the corners alone. The check for it failed, and the medal's time moved, which is the game's number and not the check's.
+- A test edit was written and not saved, and had to be written twice.
+
+### Latency
+
+- Flying: nothing of this is in the flight loop or the input path. The ride's code is fetched when somebody rides.
+- Riding: the rider beside you is two more draw calls. Timed in software with it in the picture and without: 95.5 and 102.1 ms a frame on Low, 528.8 and 538.2 on High, which is level. Against round three the scene costs the same on Low (133 and 131 ms, the same calls) and no more on High. Loading is 0.2 to 0.7 s longer in software, because everything is uploaded before the gate.
+- Three runs in a row with their films: heap 102.6 to 103.1 MB, and not one more geometry, texture or program.
+- No GPU here: these are ratios. Input to screen on a real machine is still to be read.
+
+### Checks this turn, on this tree
+
+- `check:ride` 80 of 80 (26 of them new), `check:downhill` 28, `minigames-check` ride 43, ridetouch 54, rideedges 30, rideloads 12, film 54, menu 53, downhill 30, `together-shots --only=downhill` 20, `check:rides` against the board's branch.
+- `lint:frame`, `lint:boot`, `lint:preload`, `lint:i18n`, `lint:responsive`, `lint:quality` pass.
+- About 2,000 random keys, taps, crashes, pauses and changes of window over six sessions: no error, and never two pages up at once.
+- `npm run verify` was NOT run in this round: no plant, module or build was changed by the bikes.
+- NOT RIDDEN BY A PERSON. The sounds were measured and not heard. New words are in English only.

@@ -1915,6 +1915,8 @@ export default {
 "qr8c67": "O quadro não guarda voos de Sakamichi Steps, então um voo feito lá fica aqui.",
 "16yrrza": "O quadro não guarda voos de Raijin Ridge, então um voo feito lá fica aqui.",
 "sovf5j": "vídeo {0}",
+"1wqmygs": "Ciclistas",
+"i8kyf1": "Filmando? Dois ciclistas na mesma imagem valem metade a mais, e dois sobre um gap são a tomada de ouro.",
 "u2vz18": "Portas francesas, pavilhão, janela da cozinha",
 "joggwc": "PORTAS FRANCESAS",
 "dhgged": "JANELA DA COZINHA",

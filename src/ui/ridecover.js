@@ -64,6 +64,7 @@ const TIPS_KEYS = [
   'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
   'V changes the camera. Try the bot quad behind you, then race your own best.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
 ];
 const TIPS_TOUCH = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
@@ -73,6 +74,7 @@ const TIPS_TOUCH = [
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
 ];
 
 const SURF_KEYS = [

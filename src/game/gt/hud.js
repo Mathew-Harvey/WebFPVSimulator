@@ -27,6 +27,7 @@
 
 import { ring } from '../../maps/gtring/course.js';
 import { PLANS } from './plans.js';
+import { tr } from '../../i18n/i18n.js';
 
 const CSS = `
 .gt { --k: #17131f; --p: #fbf3e2; --ri: var(--k); position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; font-family: var(--ui-font); color: var(--p); user-select: none; -webkit-user-select: none; }
@@ -119,6 +120,22 @@ export const el = (tag, cls, text) => {
     e.textContent = text;
   }
   return e;
+};
+
+/* What is said while driving, in the driver's own language. The page's own
+ * watcher (src/i18n/i18n.js) rests in flight, so every word here goes through
+ * this one, a line at a time because the breaks are kept. */
+export const says = (text) => (text.includes('\n') ? text.split('\n').map(tr).join('\n') : tr(text));
+
+/* Rewritten where it stands: a number that changes many times a second makes
+ * no new node. */
+const write = (node, text) => {
+  const t = node.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) {
+    t.data = says(text);
+  } else {
+    node.textContent = says(text);
+  }
 };
 
 export function fmt(t, places = 3) {
@@ -216,7 +233,7 @@ export class Hud {
   put(key, node, text) {
     if (this.last[key] !== text) {
       this.last[key] = text;
-      node.textContent = text;
+      write(node, text);
     }
   }
 
@@ -322,20 +339,20 @@ export class Hud {
   }
 
   say(text, ms = 1300, tone = '') {
-    this.call.textContent = text;
+    write(this.call, text);
     this.call.className = `gt-call on${tone ? ` is-${tone}` : ''}`;
     this.callMs = ms;
   }
 
   tell(text, ms = 2200, bad = false) {
-    this.note.textContent = text;
+    write(this.note, text);
     this.note.classList.toggle('is-bad', bad);
     this.note.hidden = false;
     this.noteMs = ms;
   }
 
   gapTo(v, ms = 3000) {
-    this.delta.textContent = signed(v);
+    write(this.delta, signed(v));
     this.delta.classList.toggle('is-slow', v >= 0);
     this.delta.hidden = false;
     this.deltaMs = ms;
@@ -402,7 +419,7 @@ export class Hud {
 
   /* The corner that is coming, by its name, over the map of the lap. */
   where(name) {
-    this.corner.textContent = name;
+    write(this.corner, name);
     this.corner.classList.add('on');
     this.cornerMs = 2600;
   }

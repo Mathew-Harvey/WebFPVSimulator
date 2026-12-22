@@ -79290,3 +79290,23 @@ Check: `npm run check:hatsuhi` (new, Node only): season order on 3 January and 2
 What went wrong: cedar canopy solids first poked out of the drawn tiers (now two caps sized to the tier waists); the sacred tree's cap was too tall; a pine cap was flagged as a crown; lint:preload failed until the new files were tracked, because gen-preload reads git; the first thumbnail hid the pagoda behind the sacred tree, moved.
 
 Latency: none in the flight loop; the map loads only when picked. Headless proxies, 18 views: Low 14 to 49 draw calls, 114k to 222k triangles; Medium 17 to 58, 160k to 335k; High 37 to 67, 215k to 341k. The town, the ceiling: High 421 to 666, 1.0M to 1.37M; Low 214 to 440, 0.30M to 0.38M. Per frame one walk of the near cells, nothing allocated. Not flown.
+
+## 2026-12-22: Hatsuhi Shrine, less poly world
+
+The owner, 2026-12-22 01:19Z, on the build above: "maps should be comic cell shaded and less poly world styling".
+
+Read side by side with The town and Squadding Quads Bando: the pen and the two bands were already on, so what read as poly world was the shapes. The cedars were stacks of straight cones, the roofs low flat hips with a sheet of white on top, the hill's west face one flat 34 m wall with a few boxes on it, and the houses blank plaster boxes.
+
+Changed, all in the map's own files:
+- Cedars (forest and the sacred tree), Medium and High: each tier is a scalloped skirt whose tips sag below its notches, under a lumpier skirt of snow that stops short of the point, every normal out from the middle of the tree (the Bando's crown trick), so the ramp draws one terminator and the pen the outline. Six shapes, turned per tree from its position, no rng drawn. Same extents as the plan's tiers, so the solids stay inside. Low keeps the whorls.
+- Roofs: half again as steep (ROOF_STEEP 1.45) on a concave sweep (roofLift, f times its square root, no Math.pow), four rings, snow lying from the second ring up a hand thick with a lip the pen draws. The stepped solids follow the same curve, and the drawn roof, straight between rings, lies above every step.
+- Cliffs: the west face and the slope's foot either side of the precinct are runs of chamfered rock columns, two levels with snow on top, in three stone tones, solid as a box inside the chamfers; shallow behind the stage's posts, none at the frozen fall.
+- Houses: corner posts, an eave beam and lattice bars over the windows (paints, dropped on Low).
+
+Checks: `check:hatsuhi` all pass (gaps, tunnel, lattice, roofs, crowns, marks), `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `check:northpole`, `check:squad` pass. Not flown.
+
+What went wrong: the first cliff pass drew nothing where it meant to, because the column helper took one argument more than its calls gave (a 68 m sliver); found in the shots and fixed.
+
+Found, not changed: the layout places some solids with Math.sin and Math.cos (the dondo's rope, the sacred tree's fence), as the North Pole's and the Bando's plans do. CLAUDE.md keeps those out of the physics path; whether a collider's layout counts is the owner's call.
+
+Latency: none in the flight loop; the map loads only when picked. Headless proxies over 18 views: High 36 to 67 calls, 0.50M to 0.82M triangles (was 0.22M to 0.34M); Medium 14 to 58, 0.24M to 0.79M (was 0.16M to 0.34M); Low unchanged, 14 to 49, 0.12M to 0.23M. The town measured the same way: High 421 to 666 calls, 1.0M to 1.37M; Medium about 600 to 640 calls, 1.03M to 1.16M. Draw calls flat; triangles rise but stay under the town on every preset.

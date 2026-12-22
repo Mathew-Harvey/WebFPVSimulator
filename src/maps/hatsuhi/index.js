@@ -57,8 +57,9 @@ import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
 import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { partnerAllowed } from '../../steam/edition.js';
-import { shrineLayout, tourPoints, shrineMarkSpots } from './plan.js';
+import { shrineLayout, tourPoints, shrineMarkSpots, roofLift, ROOF_RINGS } from './plan.js';
 import { hatsuhiDocument } from './yard.js';
 
 const NEAR_R = { medium: 50, high: 70 };
@@ -79,13 +80,21 @@ function drawSnow(kit) {
  * roof's middle, so the winding never has to be thought about.
  */
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const BAND = 0.32;
+/* Snow lies on the roof from the second ring up, a hand's depth thick, so
+ * its edge is a lip the pen draws across the sweep. */
+const SNOW_FROM = 1;
 function roofGeometries(o) {
-  const ring = (hx, hz, y, lift) => CORNERS.map(([sx, sz]) => [o.x + sx * hx, y + lift, o.z + sz * hz]);
-  const outer = ring(o.ax, o.az, o.y, o.up || 0);
-  const inner = ring(o.bx, o.bz, o.y + o.rise, 0);
-  const under = ring(o.ax, o.az, o.y - o.t, 0);
-  const band = outer.map((p, i) => p.map((v, k) => v + (inner[i][k] - v) * BAND));
+  const ring = (f, lift, dy = 0) => CORNERS.map(([sx, sz]) => [
+    o.x + sx * (o.ax + (o.bx - o.ax) * f),
+    o.y + roofLift(f) * o.rise + lift + dy,
+    o.z + sz * (o.az + (o.bz - o.az) * f),
+  ]);
+  /* the eave's corners turn up, and the lift dies away up the roof */
+  const rings = ROOF_RINGS.map((f, k) => ring(f, k === 0 ? (o.up || 0) : (k === 1 ? (o.up || 0) * 0.3 : 0)));
+  const st = Math.min(0.32, Math.max(0.12, o.rise * 0.1));
+  const snowRings = ROOF_RINGS.map((f, k) => ring(f, k === 1 ? (o.up || 0) * 0.3 : 0, st));
+  const outer = rings[0];
+  const under = CORNERS.map(([sx, sz]) => [o.x + sx * o.ax, o.y - o.t, o.z + sz * o.az]);
   const centre = [o.x, o.y - o.t / 2, o.z];
   const tris = { eave: [], snow: [], under: [] };
   const tri = (list, a, b, c) => {
@@ -113,11 +122,18 @@ function roofGeometries(o) {
   };
   for (let i = 0; i < 4; i += 1) {
     const j = (i + 1) % 4;
-    quad(tris.eave, outer[i], outer[j], band[j], band[i]);
-    quad(tris.snow, band[i], band[j], inner[j], inner[i]);
+    for (let k = 0; k < SNOW_FROM; k += 1) {
+      quad(tris.eave, rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]);
+    }
+    /* the lip: from the bare roof up to the snow's edge */
+    quad(tris.snow, rings[SNOW_FROM][i], rings[SNOW_FROM][j], snowRings[SNOW_FROM][j], snowRings[SNOW_FROM][i]);
+    for (let k = SNOW_FROM; k + 1 < ROOF_RINGS.length; k += 1) {
+      quad(tris.snow, snowRings[k][i], snowRings[k][j], snowRings[k + 1][j], snowRings[k + 1][i]);
+    }
     quad(tris.eave, under[i], under[j], outer[j], outer[i]);
   }
-  quad(tris.snow, inner[0], inner[1], inner[2], inner[3]);
+  const top = snowRings[ROOF_RINGS.length - 1];
+  quad(tris.snow, top[0], top[1], top[2], top[3]);
   quad(tris.under, under[0], under[1], under[2], under[3]);
   const make = (arr) => {
     const g = new THREE.BufferGeometry();
@@ -138,6 +154,116 @@ function drawRoofs(kit, I) {
   }
 }
 
+/*
+ * THE CEDARS AS A MANGAKA DRAWS THEM. The owner, 2026-12-22, on the first
+ * build: "maps should be comic cell shaded and less poly world styling".
+ * A stack of straight cones is the poly world tree. A cedar under snow in a
+ * comic is a column of boughs that sag at the tips, each a scalloped skirt
+ * with a softer, lumpier skirt of snow lying on it. So on Medium and High
+ * each tier is that: an apex, a ring bowed in a little, and a rim of
+ * alternate tips and notches, the tips dropped below the notches; the snow
+ * the same with a wavy rim lying on the bough's upper half. Every vertex's
+ * normal points out from the middle of the whole tree (the Bando's crown
+ * trick), so the two band ramp draws one terminator down the tree and the
+ * pen inks its outline and leaves its inside clean. Same extents as the
+ * plan's tiers, so its solids stay inside. Low keeps the whorls.
+ */
+const TIER_N = 14;
+const TIER_VARIANTS = 6;
+function tierUnit(k, snow) {
+  const pos = [];
+  const idx = [];
+  const jit = (i) => {
+    const h = Math.abs(Math.sin((i + 1) * 91.7 + k * 37.3 + (snow ? 11 : 0)) * 4375.85);
+    return h - Math.floor(h);
+  };
+  /* the snow stops short of the bough's point, so each tier's tip shows dark */
+  const apexY = snow ? 0.9 : 1;
+  pos.push(0, apexY, 0);
+  const midY = snow ? 0.62 : 0.5;
+  const midR = snow ? 0.4 : 0.47;
+  for (let i = 0; i < TIER_N; i += 1) {
+    const a = (i / TIER_N) * Math.PI * 2;
+    pos.push(Math.cos(a) * midR, midY, Math.sin(a) * midR);
+  }
+  for (let i = 0; i < TIER_N; i += 1) {
+    const a = ((i + (snow ? 0.5 * jit(i) : 0)) / TIER_N) * Math.PI * 2;
+    const tip = i % 2 === 0;
+    let r;
+    let y;
+    if (snow) {
+      r = 0.7 + 0.14 * jit(i + 20);
+      y = 0.16 + 0.12 * jit(i + 40);
+    } else {
+      r = tip ? 0.94 + 0.06 * jit(i) : 0.74 + 0.06 * jit(i);
+      y = tip ? -0.1 - 0.05 * jit(i + 7) : 0.04;
+    }
+    pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+  }
+  for (let i = 0; i < TIER_N; i += 1) {
+    const j = (i + 1) % TIER_N;
+    const m0 = 1 + i;
+    const m1 = 1 + j;
+    const r0 = 1 + TIER_N + i;
+    const r1 = 1 + TIER_N + j;
+    idx.push(0, m1, m0);
+    idx.push(m0, m1, r1, m0, r1, r0);
+  }
+  if (!snow) {
+    const c = pos.length / 3;
+    pos.push(0, 0.12, 0);
+    for (let i = 0; i < TIER_N; i += 1) {
+      idx.push(c, 1 + TIER_N + i, 1 + TIER_N + ((i + 1) % TIER_N));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+const TIERS = {
+  fir: Array.from({ length: TIER_VARIANTS }, (_, k) => tierUnit(k, false)),
+  snow: Array.from({ length: TIER_VARIANTS }, (_, k) => tierUnit(k, true)),
+};
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _t = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+function cedarGeometry(tree, snow) {
+  const parts = [];
+  const cy = tree.base + tree.h * 0.42;
+  const halfH = tree.h * 0.55;
+  tree.tiers.forEach((t, k) => {
+    const v = Math.floor(((tree.spin / (Math.PI * 2)) * 977 + k * 3) % TIER_VARIANTS);
+    const g = (snow ? TIERS.snow : TIERS.fir)[v].clone();
+    _q.setFromAxisAngle(UP, tree.spin + k * 1.3);
+    _s.set(t.rk, t.th, t.rk);
+    _m.compose(_t.set(tree.x, t.b, tree.z), _q, _s);
+    g.applyMatrix4(_m);
+    parts.push(g);
+  });
+  const g = mergeGeometries(parts, false);
+  const pos = g.attributes.position;
+  const nor = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    _n.set((pos.getX(i) - tree.x) / tree.R, ((pos.getY(i) - cy) / halfH) * 0.7 + (snow ? 0.55 : 0.1), (pos.getZ(i) - tree.z) / tree.R).normalize();
+    nor[i * 3] = _n.x;
+    nor[i * 3 + 1] = _n.y;
+    nor[i * 3 + 2] = _n.z;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return g;
+}
+function drawCedars(kit, I) {
+  for (const tree of I.cedars || []) {
+    kit.begin(0, 0, 0, 0, cellOf(tree.cell, tree.x, tree.z));
+    kit.add(tree.m, cedarGeometry(tree, false));
+    kit.add('npSnowTip', cedarGeometry(tree, true));
+  }
+}
+
 /* The board's picture and share card (CARD_LENS, src/share/orbit.js
  * placeCardCamera): from over the approach's west side, the drum bridge
  * and the stair in front, the pagoda and the hall over the wall, the
@@ -153,7 +279,10 @@ export async function buildMap(shell, onProgress, options) {
     parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
     draw: (kit) => {
       drawSnow(kit);
-      drawIsle(kit, I, low);
+      drawIsle(kit, low ? I : { ...I, cones: I.cones.filter((c) => !c.cedar) }, low);
+      if (!low) {
+        drawCedars(kit, I);
+      }
       drawRoofs(kit, I);
     },
     floor: () => 0,

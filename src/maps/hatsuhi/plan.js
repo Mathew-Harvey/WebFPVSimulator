@@ -120,9 +120,22 @@ class Shrine extends Pole {
   }
 
   roof(o) {
+    /* A temple roof is steep and sweeps: half again the plan's rise, and
+     * a concave curve (roofLift) the drawing and the solids share. */
+    o = { ...o, rise: o.rise * ROOF_STEEP };
     this.roofs.push({ ...o, ...this.flags(o.fine) });
     roofSolids(this, o);
   }
+}
+
+/* The sweep of a roof: the height, as a share of its rise, at a share f of
+ * the way from the eave to the ridge. Convex in f, so the drawn roof, which
+ * runs straight between rings on this curve, lies above every step of the
+ * solid below it. */
+export const ROOF_STEEP = 1.45;
+export const ROOF_RINGS = [0, 0.3, 0.62, 1];
+export function roofLift(f) {
+  return f * Math.sqrt(f);
 }
 
 function roofSolids(I, o) {
@@ -132,7 +145,7 @@ function roofSolids(I, o) {
   for (let j = 0; j < n; j += 1) {
     const wx = o.ax - ((j + 1) * (o.ax - o.bx)) / n;
     const wz = o.az - ((j + 1) * (o.az - o.bz)) / n;
-    I.box(o.m, o.x - wx, o.y + (j * o.rise) / n, o.z - wz, o.x + wx, o.y + ((j + 1) * o.rise) / n, o.z + wz, { draw: false, kind: 'wall', name });
+    I.box(o.m, o.x - wx, o.y + roofLift(j / n) * o.rise, o.z - wz, o.x + wx, o.y + roofLift((j + 1) / n) * o.rise, o.z + wz, { draw: false, kind: 'wall', name });
   }
 }
 
@@ -289,13 +302,22 @@ function sugi(I, x, z, h, r) {
   I.cap('npFir', [x, base + h * 0.4 + R * 0.15, z], [x, base + h * 0.79 - R * 0.15, z], R * 0.15, { kind: 'canopy', name: 'cedar', draw: false });
   const mat = r.chance(0.5) ? 'npFir' : 'npFirDark';
   const tiers = 4;
+  /* Low draws these cones as whorls; Medium and High draw the same tiers as
+   * drooping, scalloped boughs under lumps of snow (drawCedars in
+   * ./index.js), the same extents, so the solids above stay inside both. */
+  const tree = { x, z, base, h, R, m: mat, spin: Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 * Math.PI * 2, tiers: [] };
   for (let k = 0; k < tiers; k += 1) {
     const rk = R * (1 - 0.2 * k);
     const b = base + k * h * 0.2;
     const th = h * (k === tiers - 1 ? 0.36 : 0.3);
     I.cone(mat, x, b, z, rk, th, 7);
+    I.cones[I.cones.length - 1].cedar = true;
     I.cone('npSnowTip', x, b + th * 0.45, z, rk * 0.62, th * 0.55, 7);
+    I.cones[I.cones.length - 1].cedar = true;
+    tree.tiers.push({ b, th, rk });
   }
+  tree.cell = I.cones[I.cones.length - 1];
+  (I.cedars || (I.cedars = [])).push(tree);
 }
 
 /* ------------------------------------------------------------------ */
@@ -969,12 +991,19 @@ function shinboku(I) {
   I.cap('npBark', [x, y, z], [x, y + 13.5, z], 0.8, { kind: 'tree', name: 'sacred tree', draw: false });
   I.cap('npBark', [x, y + 0.9, z], [x, y + 1.8, z], 1.2, { kind: 'tree', name: 'sacred tree', draw: false });
   const tiers = 6;
+  /* drawn as the forest's cedars are on Medium and High (./index.js) */
+  const sacred = { x, z, base: y + 6, h: 6 * 4.2 + 6.2, R: 7.5, m: 'npFirDark', spin: 0.7, tiers: [] };
   for (let k = 0; k < tiers; k += 1) {
     const rk = 7.5 * (1 - 0.14 * k);
     const b = y + 6 + k * 4.2;
     I.cone('npFirDark', x, b, z, rk, 6.2, 9);
+    I.cones[I.cones.length - 1].cedar = true;
     I.cone('npSnowTip', x, b + 2.8, z, rk * 0.62, 3.4, 9);
+    I.cones[I.cones.length - 1].cedar = true;
+    sacred.tiers.push({ b, th: 6.2, rk });
   }
+  sacred.cell = I.cones[I.cones.length - 1];
+  (I.cedars || (I.cedars = [])).push(sacred);
   I.cap('npFir', [x, y + 9, z], [x, y + 20, z], 2.4, { kind: 'canopy', name: 'sacred tree crown', draw: false });
   /* the rope round the trunk and its shide */
   const n = 14;
@@ -1072,25 +1101,57 @@ function hill(I) {
     I.hidden(h.x0 - 0.5, -1, za - dz, h.x1, slopeY(za), za, 'wall', 'hillside');
   }
   I.hidden(h.x0 - 0.5, -1, h.back, h.x1, T2, h.z1, 'wall', 'summit');
-  /* buttresses of rock down the west face, each capped with snow, so the
-   * face is a cliff and not one flat wall: solid as drawn, kept clear of
-   * the stage's posts and the frozen fall */
+  /* THE CLIFFS AS A MANGAKA DRAWS THEM. The owner, 2026-12-22: "less poly
+   * world". A flat wall of rock with a few boxes on it is the poly world
+   * cliff. A drawn one is a run of rock columns shouldered against each
+   * other, each a chamfered block with a ledge of snow on top and a
+   * narrower block above it, so the pen finds an edge every few metres and
+   * the ramp a lit and a shaded side on each. Down the whole west face and
+   * along the 7 m foot of the slope either side of the precinct. Each
+   * level is solid as a box inside its chamfers; kept clear of the stage's
+   * posts and the frozen fall. */
   const br = rng(91);
-  for (let z = h.z0 - 4; z > h.back + 10; z -= br.range(7, 13)) {
-    const w = br.range(3, 9);
+  const column = (face, a0, a1, base, top, out, snowTop) => {
+    /* face 'w': the west face at x = h.x0 - 0.5, out toward -x, along z;
+     * face 's': the slope's foot at z = h.z0, out toward +z, along x */
+    const c = Math.min(out, a1 - a0) * br.range(0.25, 0.45);
+    const P = (o, t) => (face === 'w' ? [h.x0 - 0.5 - o, t] : [t, h.z0 + o]);
+    const pts = [P(0, a0), P(out - c, a0), P(out, a0 + c), P(out, a1 - c), P(out - c, a1), P(0, a1)];
+    I.poly(snowTop ? 'npSnow' : 'hsRock', ['hsStone', 'hsWall', 'hsStoneDark'][Math.floor(br.range(0, 2.999))], pts, base, top);
+    const o0 = 0;
+    const o1 = out - c * 0.5;
+    const [x0, z0] = P(o0, a0 + c * 0.5);
+    const [x1, z1] = P(o1, a1 - c * 0.5);
+    I.hidden(Math.min(x0, x1), base, Math.min(z0, z1), Math.max(x0, x1), top, Math.max(z0, z1), 'wall', 'cliff');
+  };
+  for (let z = h.z0 - 0.5; z > h.back + 3;) {
+    const w = br.range(2.2, 4.6);
     const z0 = z - w;
-    if (z > STAGE.z0 - 4 && z0 < STAGE.z1 + 4) continue;
-    if (z > FALL.z0 - 3 && z0 < FALL.z1 + 3) continue;
-    const face = Math.min(slopeY(z), slopeY(z0));
-    const top = face * br.range(0.35, 0.92);
-    const out = br.range(1.2, 3.2);
-    I.box(br.chance(0.5) ? 'hsRock' : 'hsStoneDark', h.x0 - 0.5 - out, 0, z0, h.x0 - 0.4, top, z, { name: 'cliff buttress' });
-    I.paint('npSnow', h.x0 - 0.5 - out - 0.05, top, z0 - 0.05, h.x0 - 0.4, top + 0.25, z + 0.05);
-    if (br.chance(0.6)) {
-      const t2 = top + (face - top) * br.range(0.3, 0.7);
-      const o2 = out * br.range(0.3, 0.6);
-      I.box('hsRock', h.x0 - 0.5 - o2, top, z0 + w * 0.2, h.x0 - 0.4, t2, z - w * 0.2, { name: 'cliff buttress' });
-      I.paint('npSnow', h.x0 - 0.5 - o2 - 0.05, t2, z0 + w * 0.2 - 0.05, h.x0 - 0.4, t2 + 0.2, z - w * 0.2 + 0.05);
+    const skip = z > FALL.z0 - 3 && z0 < FALL.z1 + 3;
+    /* behind the stage's posts, shallow, a clear metre and more from them */
+    const behind = z > STAGE.z0 - 4 && z0 < STAGE.z1 + 4;
+    if (!skip) {
+      const face = Math.min(slopeY(z), slopeY(z0));
+      const out = behind ? br.range(0.6, 1.6) : br.range(1.4, 4.2);
+      const t1 = face * br.range(0.3, 0.85);
+      column('w', z0, z, 0, t1, out, true);
+      if (br.chance(0.75)) {
+        column('w', z0 + w * 0.1, z - w * 0.1, t1, face * br.range(0.82, 0.98), out * br.range(0.35, 0.65), true);
+      }
+    }
+    z = z0 - br.range(0, 0.3);
+  }
+  for (const [xa, xb] of [[h.x0 - 0.5, PREC.x0 - 2], [PREC.x1 + 2, h.x1]]) {
+    for (let x = xa; x < xb;) {
+      const w = br.range(2.4, 4.8);
+      const x1 = Math.min(xb, x + w);
+      const out = br.range(0.7, 1.8);
+      const t1 = T1 * br.range(0.5, 0.85);
+      column('s', x, x1, 0, t1, out, true);
+      if (br.chance(0.7)) {
+        column('s', x + w * 0.1, x1 - w * 0.1, t1, T1 * br.range(0.88, 1.0), out * br.range(0.35, 0.6), true);
+      }
+      x = x1 + br.range(0, 0.3);
     }
   }
   /* rock outcrops on the west face, so it is not one flat wall */
@@ -1209,14 +1270,33 @@ function house(I, x0, z0, x1, z1, h, r) {
       const n = Math.max(1, Math.floor((a1 - a0) / 3.2));
       for (let k = 0; k < n; k += 1) {
         const c = a0 + ((k + 0.5) * (a1 - a0)) / n;
+        /* the window, and the lattice's plaster bars across it, a line
+         * for the pen every hand's width */
+        const f0 = fixed + (out < 0 ? -0.06 : 0);
+        const f1 = fixed + (out < 0 ? 0 : 0.06);
+        const g0 = fixed + (out < 0 ? -0.1 : 0);
+        const g1 = fixed + (out < 0 ? 0 : 0.1);
         if (alongX) {
-          I.paint('hsHouseWood', c - 0.8, wy0, fixed + (out < 0 ? -0.06 : 0), c + 0.8, wy1, fixed + (out < 0 ? 0 : 0.06));
+          I.paint('hsHouseWood', c - 0.8, wy0, f0, c + 0.8, wy1, f1);
         } else {
-          I.paint('hsHouseWood', fixed + (out < 0 ? -0.06 : 0), wy0, c - 0.8, fixed + (out < 0 ? 0 : 0.06), wy1, c + 0.8);
+          I.paint('hsHouseWood', f0, wy0, c - 0.8, f1, wy1, c + 0.8);
+        }
+        for (let b = -0.6; b <= 0.61; b += 0.3) {
+          if (alongX) {
+            I.paint('hsHouse', c + b - 0.04, wy0, g0, c + b + 0.04, wy1, g1, true);
+          } else {
+            I.paint('hsHouse', g0, wy0, c + b - 0.04, g1, wy1, c + b + 0.04, true);
+          }
         }
       }
     }
   }
+  /* the frame the plaster is laid in: a post at each corner and a beam
+   * under the eave, a hand proud of the wall */
+  for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    I.paint('hsHouseWood', px - 0.14, 0, pz - 0.14, px + 0.14, h, pz + 0.14, true);
+  }
+  I.paint('hsHouseWood', x0 - 0.08, h - 0.35, z0 - 0.08, x1 + 0.08, h, z1 + 0.08, true);
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const ax = (x1 - x0) / 2 + 0.7;

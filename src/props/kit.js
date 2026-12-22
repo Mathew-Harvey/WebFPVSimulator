@@ -134,6 +134,10 @@ for (const [name, spec] of Object.entries(FAMILY_MATERIALS)) {
   SPEC[name] = spec;
 }
 
+/* Every lit material's name and colour, for what draws on it by what it is
+ * made of (coloursOf in src/render/drawn.js). */
+export const kitColours = () => Object.entries(SPEC).filter(([, s]) => s.c !== undefined).map(([name, s]) => [name, s.c]);
+
 const MATS = new Map();
 const OWNED = new Set();
 

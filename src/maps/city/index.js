@@ -84,6 +84,8 @@ import { makeShadowRate } from '../../render/shadowrate.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_TOWN, paintSun, paintSunPost } from '../../render/sunlooks.js';
+import { coloursOf, drawWorld } from '../../render/drawn.js';
+import { drawInView, skyInView } from '../../render/inview.js';
 
 /*
  * Where a run starts. On the road south of the level crossing, facing north
@@ -2775,6 +2777,11 @@ export async function buildMap(shell, onProgress, options) {
    * bake's measurement and not a second list: the train, the crossing's
    * booms and the shop's door go on casting into the moving map.
    */
+  /* Before anything below reads a geometry: this puts its triangles in
+   * another order. See src/render/inview.js. */
+  const inView = sunLook
+    ? drawInView(renderer, world.root, { fogCut: q.city.fogBands === true })
+    : null;
   let sunlight = null;
   if (sunLook) {
     const still = [];
@@ -2808,6 +2815,22 @@ export async function buildMap(shell, onProgress, options) {
     });
   }
   const keptShadows = Boolean(sunlight && sunlight.kept);
+  /* And what everything that stands still is made of: src/render/drawn.js. */
+  let drawnOn = null;
+  if (sunLook) {
+    const still = [];
+    world.root.traverse((o) => {
+      if (o.userData.still) {
+        still.push(o);
+      }
+    });
+    skyInView(renderer, sky.clouds);
+    drawnOn = drawWorld(renderer, still, {
+      size: q.city.drawn,
+      sharp: q.id === 'high' ? 4 : 1,
+      surfaceOf: coloursOf(Object.entries(PAL)),
+    });
+  }
   scene.add(shell.quad);
   /* Every program the street draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -3106,6 +3129,8 @@ export async function buildMap(shell, onProgress, options) {
       /* null but in the new art style, on Medium and High: see
        * src/render/sunworld.js. */
       keptShadow: sunlight ? sunlight.stats() : null,
+      drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
       pipelineScale: pipeline.scale,
       pipelineSize: { x: pipeline.size.x, y: pipeline.size.y },
       /* Whether Stage F's edit found its lines: see src/render/manga.js. */
@@ -3129,6 +3154,9 @@ export async function buildMap(shell, onProgress, options) {
       pipeline.dispose();
       if (sunlight) {
         sunlight.dispose();
+      }
+      if (drawnOn) {
+        drawnOn.dispose();
       }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* A near canopy set shows its blob or its twin (passes 15 and 24),

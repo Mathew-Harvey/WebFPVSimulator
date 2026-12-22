@@ -391,6 +391,12 @@ function cumulus(group) {
   }
   parts.sort((a, b) => b.d - a.d);
   const geo = mergeGeometries(parts.map((p) => p.geo));
+  /* Where each puff begins, for a map that draws only those in view: see
+   * skyInView in ./inview.js. */
+  const starts = [0];
+  for (const p of parts) {
+    starts.push(starts[starts.length - 1] + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count));
+  }
   if (geo) {
     /* Normals taken again from the merged heap's faces (the Gem look). The
      * puffs are indexed (mergeVertices, in sphere above), so this averages
@@ -423,6 +429,7 @@ function cumulus(group) {
   mesh.name = 'comicCumulus';
   mesh.renderOrder = -9;
   mesh.frustumCulled = false;
+  mesh.userData.puffs = starts;
   group.add(mesh);
   for (const card of cards) {
     card.visible = false;

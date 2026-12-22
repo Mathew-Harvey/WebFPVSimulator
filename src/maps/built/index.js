@@ -100,7 +100,7 @@ import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
 import { docModeOf } from '../../trackbuilder/elements.js';
-import { PropKit, ownedPropMaterials } from '../../props/kit.js';
+import { PropKit, kitColours, ownedPropMaterials } from '../../props/kit.js';
 import { addSolids, placeSolids } from '../../props/solids.js';
 import { rotorAngle, sailsOf } from '../../props/windmill.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -130,6 +130,8 @@ import { buildGround } from './ground.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
+import { coloursOf, drawWorld } from '../../render/drawn.js';
+import { skyInView } from '../../render/inview.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -1774,6 +1776,7 @@ export async function buildMap(shell, onProgress, options) {
    */
   const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
   let sunlight = null;
+  let drawnOn = null;
   if (sunLook) {
     const still = [];
     if (keepShadows) {
@@ -1799,6 +1802,29 @@ export async function buildMap(shell, onProgress, options) {
       shadow: keepShadows ? {
         size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
       } : null,
+    });
+    const marked = [];
+    const every = (o) => {
+      if (!o.userData.turning) {
+        marked.push(o);
+        o.children.forEach(every);
+      }
+    };
+    every(props);
+    every(ground.group);
+    every(roads.group);
+    const colours = coloursOf(kitColours());
+    const laid = { plot: 'slab' };
+    for (const o of marked) {
+      if (laid[o.name]) {
+        o.material.userData.drawnOver = true;
+      }
+    }
+    skyInView(renderer, sky.clouds);
+    drawnOn = drawWorld(renderer, marked, {
+      size: q.city.drawn,
+      sharp: q.id === 'high' ? 4 : 1,
+      surfaceOf: (hex, ny, name) => laid[name] ?? colours(hex),
     });
   }
   scene.add(shell.quad);
@@ -2068,6 +2094,7 @@ export async function buildMap(shell, onProgress, options) {
       source: chosen.source,
       /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
       keptShadow: sunlight ? sunlight.stats() : null,
+      drawn: drawnOn ? drawnOn.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,
@@ -2151,6 +2178,9 @@ export async function buildMap(shell, onProgress, options) {
       pipeline.dispose();
       if (sunlight) {
         sunlight.dispose();
+      }
+      if (drawnOn) {
+        drawnOn.dispose();
       }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* The kit's own textured materials (signs, graffiti, adverts) live in

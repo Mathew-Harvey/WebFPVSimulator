@@ -163,14 +163,16 @@ function injectShadow(shader, w) {
   vSunAt = ( uSunMatrix * sunAt ).xyz;`);
   /* Four reads, each already the average of four texels, on a turned square:
    * a low sun draws a texel out to three times its width along the ground,
-   * and one read showed every one of them as a step. Drawn tight again after,
-   * so the edge stays a cel's and not a blur. */
+   * and one read showed every one of them as a step. The square is as wide as
+   * it can be with no gap between its reads: narrower, and a shadow's edge
+   * that lay nearly along the texels was still a saw. Drawn tight again
+   * after, so the edge stays a cel's and not a blur. */
   const read = `
-    vec3 a = vec3( ${f(0.85 * w.texel[0])}, ${f(0.35 * w.texel[1])}, 0.0 );
-    vec3 b = vec3( ${f(-0.35 * w.texel[0])}, ${f(0.85 * w.texel[1])}, 0.0 );
+    vec3 a = vec3( ${f(1.28 * w.texel[0])}, ${f(0.52 * w.texel[1])}, 0.0 );
+    vec3 b = vec3( ${f(-0.52 * w.texel[0])}, ${f(1.28 * w.texel[1])}, 0.0 );
     float lit = 0.25 * ( texture( uSunMap, vSunAt + a ) + texture( uSunMap, vSunAt - a )
       + texture( uSunMap, vSunAt + b ) + texture( uSunMap, vSunAt - b ) );
-    lit = smoothstep( 0.2, 0.8, lit );`;
+    lit = smoothstep( 0.18, 0.82, lit );`;
   const reach = w.rolling ? `
     vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
     lit = max( lit, smoothstep( 0.7, 1.0, dot( r, r ) ) );` : '';

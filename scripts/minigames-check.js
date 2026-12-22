@@ -1053,6 +1053,8 @@ async function sceneRide() {
     check('then the results are up, over the edit', await until(`${R} return r.state === 'done' && Boolean(r.edit) && !r.hud.panel.hidden;`, 30000));
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the time on them', /1:3\d\.\d\d/.test(panel), panel.slice(0, 160));
+    const medals = await ev("return [document.querySelectorAll('.ride-done .ride-medals span').length, document.querySelectorAll('.ride-done .ride-medals .is-won').length, document.querySelector('.ride-done .ride-medals + .gs-line').textContent];");
+    check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Watch your film, Set up, Film from a quad', ways);
     /* The board's times (src/share/rides.js), off a board that is here in
@@ -1163,6 +1165,7 @@ async function sceneRideEdges() {
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
+    await hold({ steer: 1 });
     await hold({ steer: 1 });
     await hold({ pedal: 1 });
     check('and the next one along is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
@@ -1406,6 +1409,13 @@ async function sceneRideTouch() {
         }
         return Boolean(p && p.top);
       };
+      /* the results, all of them on the screen and none of it to scroll for */
+      await ev(`${R} window.__real = r.read; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); r.restart(); r.held = false; let n = 0; while (r.state !== 'done' && n < 9000) { r.frame(16.67, null, false); n += 1; } r.read = window.__real; r.held = true; return 1;`);
+      await sleep(900);
+      const res = await ev("const p = document.querySelector('.ride-done'); const q = p.getBoundingClientRect(); const bad = [...p.querySelectorAll('button, select, .ride-medals span, .gs-line')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.top < 0 || b.bottom > innerHeight || b.left < q.left || b.right > q.right); }).map((e) => e.textContent.slice(0, 20)); return [p.hidden, bad, p.scrollHeight - p.clientHeight, p.querySelectorAll('.ride-medals .is-won').length];");
+      check('the results fit the glass whole, with the bronze a held pedal is worth', !res[0] && res[1].length === 0 && res[2] <= 1 && res[3] === 1, JSON.stringify(res));
+      await ev(`${R} r.restart(); return 1;`);
+      await sleep(300);
       check('Pause is on the glass', await tap('.touch-pause'));
       check('and pauses', await until("return window.__ui.screen === 'paused'", 5000), String(await ev('return window.__ui.screen;')));
       await sleep(600);

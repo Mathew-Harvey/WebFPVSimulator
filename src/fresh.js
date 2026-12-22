@@ -208,6 +208,7 @@
     'src/game/ribbons.js',
     'src/game/ride.js',
     'src/game/ridebars.js',
+    'src/game/ridegoals.js',
     'src/game/ridemodel.js',
     'src/game/ridesound.js',
     'src/game/score.js',

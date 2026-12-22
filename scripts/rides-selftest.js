@@ -53,7 +53,7 @@ const TIMES = [
   ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
 ];
 const MARKS = [
-  ['drift', 'run', 88], ['ekimae', 'run', 71], ['dock', 'run', 64], ['built', 'run', 93],
+  ...['drift', 'ekimae', 'dock', 'built'].flatMap((s) => [[s, 'assist', 62], [s, 'manual', 88]]),
   ...['clean', 'heavy', 'giant'].flatMap((s) => [[`surf-${s}`, 'assist', 143], [`surf-${s}`, 'manual', 158]]),
 ];
 
@@ -161,7 +161,7 @@ if (!boardDir) {
       if (g === 0) {
         const third = (r) => said(postRide({ name: 'Third rider', crashes: 0, ...r }, at));
         check('a mark on a list of times is refused', /not a time/.test(await third({ hill: 'dhridge', mode: 'assist', points: 90 })));
-        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'run', ms: 90000 })));
+        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 90000 })));
         check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
       }
     } finally {

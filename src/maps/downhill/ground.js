@@ -223,7 +223,7 @@ export function groundOf(id) {
   const samples = [];
   for (let s = 0; s <= course.length; s += 2) {
     const k = Math.min(P.length - 1, Math.round(s));
-    samples.push({ x: P[k].x, z: P[k].z, h: hillLine(P[k].s), half: legHalf[legOf[k]] });
+    samples.push({ x: P[k].x, z: P[k].z, s: P[k].s, h: hillLine(P[k].s), half: legHalf[legOf[k]] });
   }
   const top = course.start.h;
   const lowest = Math.min(...samples.map((q) => q.h));
@@ -285,7 +285,8 @@ export function groundOf(id) {
     }
     for (let i = 0; i < trenches.length; i += 1) {
       const t = trenches[i];
-      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h > t.floor) {
+      /* the cut stops at the foot of the peaks round the plot */
+      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h > t.floor && (style.rim === 0 || x * x + z * z < 210 * 210)) {
         h = t.floor + (noise(x, z, 9, 11 + i) - 0.5) * 0.3;
       }
     }
@@ -293,7 +294,13 @@ export function groundOf(id) {
     return h;
   }
 
-  /* THE GRID. Nodes under the course sit just under its surface. */
+  /*
+   * THE GRID. Nodes under the course sit just under its surface, and so do
+   * the nodes of every cell the course touches, or the triangle between a
+   * node beside the line and one under it comes up through the slab in a
+   * saw's edge.
+   */
+  const SHY = STEP * 1.25;
   const H = new Float64Array(N * N);
   const x0 = -EXTENT;
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
@@ -311,6 +318,19 @@ export function groundOf(id) {
           }
         }
         h = Math.min(h, m - 0.3);
+      } else {
+        for (let q = 0; q < samples.length; q += 1) {
+          const p = samples[q];
+          const dx = x - p.x;
+          const dz = z - p.z;
+          const w = p.half + SHY;
+          if (dx * dx + dz * dz < w * w) {
+            const v = course.surf(p.s) - 0.12;
+            if (v < h) {
+              h = v;
+            }
+          }
+        }
       }
       H[j * N + i] = h;
     }

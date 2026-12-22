@@ -101,7 +101,7 @@ function bannerArch(B, course, s, leg, m) {
     for (let k = 0; k < n; k += 1) {
       const u = (k - (n - 1) / 2) * each;
       B.prints.push({
-        c: [p.x + p.hz * u, p.z - p.hx * u], face: [p.hx * dir, p.hz * dir], print: (k + (dir > 0 ? 1 : 0)) % 2 ? 'word' : 'word2', y: y + 4.5, w: each, h: Math.min(0.96, each / 4), d: 0.07,
+        c: [p.x + p.hz * u, p.z - p.hx * u], face: [p.hx * dir, p.hz * dir], print: (k + (dir > 0 ? 1 : 0)) % 2 ? 'word' : 'word2', y: y + 4.5, w: each, h: Math.min(0.96, each / 4), d: 0.1,
       });
     }
   }

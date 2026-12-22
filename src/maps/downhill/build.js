@@ -531,6 +531,11 @@ export function buildCourse(id, options = {}) {
         if (!rectClear(clear, box.x0, box.z0, box.x1, box.z1, 0.25)) {
           continue;
         }
+        /* where the peaks round the plot climb (ground.js, rim) a wall of
+         * boxes is a stair of blocks up a mountain: the slope is the wall */
+        if (box.x0 * box.x0 + box.z0 * box.z0 > 200 * 200 || box.x1 * box.x1 + box.z1 * box.z1 > 200 * 200) {
+          continue;
+        }
         let top = -Infinity;
         for (const w of [u, (u + v) / 2, v]) {
           const o = edge + sd * 5;

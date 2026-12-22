@@ -55,6 +55,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-dash.is-red .gt-revs i.on { background: #7fd0ff; }
 .gt-pedals { position: absolute; left: 110px; bottom: 6px; width: 74px; display: grid; gap: 4px; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
+.gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
+.gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
@@ -187,7 +189,10 @@ export class Hud {
     const ped = el('div', 'gt-pedals');
     this.gas = ped.appendChild(el('i'));
     this.stop = ped.appendChild(el('i'));
-    this.dash.append(this.gear, sp, revs, ped);
+    /* the four tyres from above, by how warm they are */
+    this.tyres = el('div', 'gt-tyres');
+    this.tyreAt = Array.from({ length: 4 }, () => this.tyres.appendChild(el('i')));
+    this.dash.append(this.gear, sp, revs, ped, this.tyres);
     this.sideL = el('div', 'gt-side is-l');
     this.sideR = el('div', 'gt-side is-r');
     this.note = el('div', 'gt-note');
@@ -377,6 +382,21 @@ export class Hud {
     if (this.last.stop !== b) {
       this.last.stop = b;
       this.stop.style.setProperty('--v', b);
+    }
+  }
+
+  /* `heat` is ./tyres.js's, or null for nobody to be bothered with it. */
+  warmth(heat) {
+    if (this.last.heat !== Boolean(heat)) {
+      this.last.heat = Boolean(heat);
+      this.tyres.hidden = !heat;
+    }
+    for (let i = 0; heat && i < 4; i += 1) {
+      const n = heat.state(i);
+      if (this.last[`h${i}`] !== n) {
+        this.last[`h${i}`] = n;
+        this.tyreAt[i].className = n < 0 ? 'is-cold' : (n === 0 ? '' : (n === 1 ? 'is-warm' : 'is-hot'));
+      }
     }
   }
 

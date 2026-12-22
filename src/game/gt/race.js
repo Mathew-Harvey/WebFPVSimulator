@@ -42,6 +42,7 @@ import { ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { Driver, DRIVERS, mulberry } from './driver.js';
 import { speedsFor } from './line.js';
+import { Tyres } from './tyres.js';
 
 /* A GT3 car from above, metres. */
 export const SIZE = { long: 4.62, wide: 1.98 };
@@ -180,6 +181,8 @@ export class Race {
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
         c.model = new CarModel(c.spec, { ground: (c.ground = tyreGround()) });
+        c.tyres = new Tyres(c.model);
+        c.heatT = 0;
       }
       this.toGrid(c);
     }
@@ -326,6 +329,13 @@ export class Race {
         } else {
           c.model.step(h * 0.5, input);
           c.model.step(h * 0.5, input);
+          /* a driver's own tyres have a temperature. The rivals drive to
+           * what theirs hold and never leave the window */
+          c.heatT -= h;
+          if (c.heatT <= 0) {
+            c.heatT += 1 / 60;
+            c.tyres.step(1 / 60);
+          }
         }
       }
       if (c.model) {

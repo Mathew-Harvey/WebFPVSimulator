@@ -126,6 +126,9 @@ export class CarModel {
         ax: 0, ay: 0, front: i < 2, right: i % 2 === 1,
         /* on the ground, the world's */
         x: 0, y: 0, z: 0, kind: 'tarmac', grip: 1, rough: 0,
+        /* what its own heat leaves of its grip, whose game has tyres that
+         * have any (../game/gt/tyres.js) */
+        warm: 1,
         steer: 0, omega: 0, spin: 0, load: 0, comp: 0,
         /* the slip, along and across, in shares of the road speed; how many
          * peaks of it; and the speed the rubber slides over the road, m/s */
@@ -504,7 +507,7 @@ export class CarModel {
       w.z = this.z + hz * w.ax + rz * w.ay;
       const o = this.ask(w.x, w.z);
       w.kind = o.kind;
-      w.grip = o.grip;
+      w.grip = o.grip * w.warm;
       w.rough = o.rough;
       const chat = o.rough > 0 ? o.rough * 0.01 * Math.sin((w.x * 7.3 + w.z * 5.1)) : 0;
       const gy = o.y + chat;

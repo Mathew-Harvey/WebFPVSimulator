@@ -404,6 +404,7 @@ export class RoomLink {
         break;
       case 'drift':
       case 'drReel':
+      case 'drMark':
         /* A Drift Matsuri room's round, and a take's score passed on. */
         this.onEvent(m.t, m);
         break;

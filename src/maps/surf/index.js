@@ -564,8 +564,8 @@ export async function buildMap(shell, onProgress, options) {
     flyTip: (touch) => (touch ? 'Chase the surfers, or pause and pick Surf it.' : 'Chase the surfers, or press B to surf.'),
     /* what the wire says of a surfer is a place on a wave */
     unwire: (pose) => unwire(pose, brk, clock.t),
-    guest(id, pose, handle, now) {
-      surfers.guestPut(id, pose, handle, now);
+    guest(id, pose, handle, now, kit) {
+      surfers.guestPut(id, pose, handle, now, kit);
       const i = surfers.guests.findIndex((g) => g.id === id);
       if (i >= 0) {
         film.groups[RIDERS + 1 + i].name = handle || 'Surfer';

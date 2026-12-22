@@ -5082,7 +5082,8 @@ export async function boot({ loading, bootStart, mapId }) {
         if (view.downhill.unwire) {
           view.downhill.unwire(pose);
         }
-        view.downhill.guest(id, pose, pilot.handle, ovNow);
+        const mate = together.surfMark(id);
+        view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1);
       }
       mpRiders.add(id);
     } else {
@@ -5507,7 +5508,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHz = eye.z;
     const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
     if (w) {
-      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
@@ -12614,6 +12615,19 @@ export async function boot({ loading, bootStart, mapId }) {
           return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
         begin: () => Boolean(together && together.driftStart()),
+        /* the friends surfing with this page, and what each has been given */
+        mates: () => {
+          const out = [];
+          for (const id of mpRiders) {
+            const m = together && together.surfMark(id);
+            const p = m && together.pilotOf(id);
+            if (p) {
+              out.push({ id, name: p.handle, marks: m.marks });
+            }
+          }
+          return out;
+        },
+        tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         board: gameBoard,

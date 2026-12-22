@@ -392,7 +392,7 @@ export function buildSurfers(at, low = false) {
   const guests = [];
   const GQ = new THREE.Quaternion();
   const gp = {};
-  function guestPut(id, p, name, when) {
+  function guestPut(id, p, name, when, kit = -1) {
     if (filming) {
       return;
     }
@@ -414,6 +414,12 @@ export function buildSurfers(at, low = false) {
     g.id = id;
     g.name = name;
     f.name = name;
+    /* the suit they picked, once they have said */
+    if (kit >= 0 && kit < KITS.length && f.kit !== kit) {
+      f.kit = kit;
+      f.mesh.geometry = kitOf(kit);
+      f.mesh.updateMorphTargets();
+    }
     g.seen = when;
     g.on = true;
     GQ.set(p.qx, p.qy, p.qz, p.qw);
@@ -438,7 +444,7 @@ export function buildSurfers(at, low = false) {
     g.air = Boolean(p.ride & 0x40);
     g.down = Boolean(p.ride & 0x80);
     Object.assign(gp, {
-      x: g.x, y: g.y, z: g.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: g.vx, vy: g.vy, vz: g.vz, crouch: 0.3, lean: clamp(-g.turn / 2.2, -1, 1), yaw: -g.turn, state: g.down ? DOING.down : (g.air ? DOING.air : DOING.ride), tube: false, rel: 12, k: p.wave === undefined ? 0 : p.wave, u: undefined,
+      x: g.x, y: g.y, z: g.z, fx: X.x, fy: X.y, fz: X.z, nx: Y.x, ny: Y.y, nz: Y.z, vx: g.vx, vy: g.vy, vz: g.vz, crouch: 0.3, lean: clamp(-g.turn / 2.2, -1, 1), yaw: -g.turn, state: g.down ? DOING.down : (g.air ? DOING.air : DOING.ride), tube: false, grab: g.air && p.spinning ? 1 : 0, rel: 12, k: p.wave === undefined ? 0 : p.wave, u: undefined,
     });
     pose(g.i, gp, t);
     if (p.wave !== undefined) {

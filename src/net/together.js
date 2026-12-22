@@ -2046,6 +2046,9 @@ export function createTogether(shell) {
           ballIn.shift();
         }
         break;
+      case 'drMark':
+        surfMarks.set(data.by, { marks: data.marks, kit: data.kit });
+        break;
       case 'drReel':
         driftIn.push(data);
         if (driftIn.length > 256) {
@@ -2319,6 +2322,9 @@ export function createTogether(shell) {
    */
   let driftNow = null;
   let driftIn = [];
+  /* The marks and the suits of friends on the big wave (src/game/surf.js),
+   * by who they are, as last said. */
+  const surfMarks = new Map();
   let driftCan = false;
   function driftHeard(dr) {
     if (!dr || !race) {
@@ -2638,6 +2644,7 @@ export function createTogether(shell) {
     infectedIn = [];
     infectedHeard(data.infected);
     driftIn = [];
+    surfMarks.clear();
     driftHeard(data.drift);
     ballIn = [];
     ballHeard(data.ball);
@@ -7340,6 +7347,10 @@ export function createTogether(shell) {
       const out = driftIn;
       driftIn = [];
       return out;
+    },
+    /* a friend's heat, { marks in tenths, kit }, or null; and this page's */
+    surfMark(id) {
+      return surfMarks.get(id) || null;
     },
     sendDrift(msg) {
       if (session && session.inRoom && driftRoom()) {

@@ -47,7 +47,7 @@ export class SurfBot {
     this.for = 0;
     this.goAt = -2.4 + 0.7 * this.rnd() * this.skill;
     this.flair = this.rnd();
-    this.airs = 0;
+    this.sent = false;
   }
 
   to(what) {
@@ -104,7 +104,7 @@ export class SurfBot {
     if (this.what === 'tube' && (far < 0.6 || end)) {
       this.to('out');
     }
-    if (this.what === 'out' && ph < -0.5) {
+    if (this.what === 'out' && ph < 0.05) {
       this.to('down');
     }
     if ((this.what === 'up' || this.what === 'down') && ph < -2.2 && m.fz > 0) {
@@ -138,7 +138,11 @@ export class SurfBot {
         /* down in a crouch, and out of it along the wave at the bottom */
         st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52;
         if (m.high < 0.3 || (this.for > 1.6 && m.high < 0.45)) {
-          this.to(ph < -0.7 && pit < 0.5 && skill > 0.4 && this.rnd() < 0.34 ? 'air' : 'up');
+          /* the last of the wave is there to be hit */
+          const last = m.z > 128 && !this.sent && skill > 0.5;
+          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < 0.34);
+          this.sent = this.sent || (jump && last);
+          this.to(jump ? 'air' : 'up');
         }
         break;
       case 'cut':

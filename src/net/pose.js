@@ -75,7 +75,8 @@ export const FLAG_SPIN = 0x04;
  * passes the byte on as it came, and a page from before these bits ignores
  * them and draws a quad where the bike is. A race car (src/game/gt/) is
  * never in the air nor off itself, so there the last two bits say which of
- * the four cars it is.
+ * the four cars it is. A bike has no motors, so FLAG_SPIN is a surfer's hand
+ * on the board.
  */
 export const FLAG_RIDE = 0x20;
 export const FLAG_RIDE_AIR = 0x40;

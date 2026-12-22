@@ -29,6 +29,7 @@
 
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { CarFx } from '../../car/fx.js';
+import { driftersOf } from './attach.js';
 import { Drive } from './drive.js';
 import { STRETCHES, circuitCourse, circuitWalls } from './stretches.js';
 
@@ -73,7 +74,7 @@ export function driftOf(dh, map) {
     },
     /* the race's own cars are out of the way while this one is out */
     carSet: { hide: (on) => dh.bikes.race(on, -1, []) },
-    guests: { list: [], hold() {}, save: () => null },
+    guests: driftersOf(dh, map).guests,
     self: dh.self,
     clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
     fxFor: (most) => {

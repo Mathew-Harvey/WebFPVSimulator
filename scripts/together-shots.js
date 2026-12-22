@@ -76,6 +76,8 @@
  *           swapping everybody back from the room's page
  *   drive     a room on Drift Matsuri: a friend in a car, driven with, then
  *             filming the page's car, and the film of both
+ *   drivecircuit  a friend on a circuit in a drift car, then in a race car,
+ *             and the page in each
  *   downhill  a room on a downhill course: the page films a friend who is
  *           riding, then gets on a bike itself with B, the friend's quad
  *           follows it, V looks through the friend's camera, a round puts
@@ -134,6 +136,9 @@ import { courseOf, pointAt } from '../src/maps/downhill/course.js';
 import { Race } from '../src/game/gt/race.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
 import { at as roadAt, driftCourse } from '../src/game/drift/course.js';
+import { circuitCourse } from '../src/game/drift/stretches.js';
+import { circuitGround } from '../src/maps/gtring/ground.js';
+import { pick } from '../src/maps/gtring/course.js';
 import { trafficOf } from '../src/maps/built/traffic.js';
 import { driftDocument } from '../src/maps/drift/yard.js';
 import { makeBreak } from '../src/maps/surf/wave.js';
@@ -4872,7 +4877,7 @@ async function sceneGt() {
     check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
     const page1 = "(() => { const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Wheel, Get on the road, Film from a quad', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Wheel, Get on the road, Drift cars, Film from a quad', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
@@ -5058,6 +5063,94 @@ async function sceneDrive() {
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('out of the car, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
     endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    clearInterval(timer);
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
+ * DRIFT CARS AND RACE CARS IN ONE ROOM ON A CIRCUIT: which of the two a
+ * friend is in is a bit of the pose they send, and either is drawn as what it
+ * is by a page in either. One friend in Node, who changes cars.
+ */
+async function sceneDriveCircuit() {
+  console.log('\ndrivecircuit: a friend in a drift car on a circuit, and then in a race car');
+  const map = 'gtring';
+  const kite = bot('Kite Runner', 379);
+  const room = await hostRoom(kite, {
+    name: 'Both', way: 'freestyle', map, mapName: 'Ryusei Ring', scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Side Pilot', map }));
+  const shot = shooter(page, 'drivecircuit');
+  const R = '(window.__ride && window.__ride())';
+  const DH = 'window.__downhill()';
+  const yes = (p) => p.then(() => true, () => false);
+  pick('gtring');
+  const C = circuitCourse('gtring', 'Ryusei Ring', 0);
+  const ground = circuitGround();
+  let me = null;
+  let sideways = true;
+  let s = 20;
+  let speed = 11;
+  let clock = Date.now();
+  const p = {};
+  const timer = setInterval(() => {
+    const now = Date.now();
+    const dt = (now - clock) / 1000;
+    clock = now;
+    if (!kite.s.inRoom) return;
+    kite.s.eachRemote((id, pose) => {
+      me = { ...pose, id };
+    });
+    s += dt * speed;
+    s = s > C.length - 20 ? 20 : s;
+    roadAt(C, s, 0, p);
+    const yaw = Math.atan2(-p.hz, p.hx) + (sideways ? 0.5 : 0);
+    kite.s.uplink(p.x, ground.floor(p.x, p.z), p.z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), sideways, 0, 0x20 | (sideways ? 0x40 : 0x80));
+  }, 33);
+  try {
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    const G = `(${DH}.drifters ? ${DH}.drifters.guests.list : [])`;
+    const raced = `${DH}.guests.some((g) => g.on && g.name === 'Kite Runner')`;
+    check('the friend is drawn as a drift car', await yes(page.until(`${G}.some((g) => g.on && g.car.visible && g.name === 'Kite Runner')`, 30000)));
+    check('and not as a race car too', !(await page.evaluate(raced)));
+    await wait(1200);
+    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { off: +(g.y - ${DH}.ground.floor(g.x, g.z)).toFixed(2), slip: +q[20].toFixed(2), smoke: q[22] }; })())`));
+    check('on the road, sliding and smoking', Math.abs(seen.off) < 0.4 && Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2, JSON.stringify(seen));
+    await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, g.y + 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, g.y + 0.7, g.z); }, 16); return 1; })()`);
+    await wait(1200);
+    await shot('friend-drifts');
+    await page.evaluate('(() => { clearInterval(window.__rideShot); window.__setCam(null); return 1; })()');
+    sideways = false;
+    check('in the other car they are a race car', await yes(page.until(raced, 15000)));
+    check('and the drift car is gone', await yes(page.until(`!${G}.some((g) => g.on)`, 5000)));
+    sideways = true;
+    await page.tap('KeyB');
+    check('B is the race cars\' garage', await yes(page.until(`Boolean(${R}) && ${R}.state === 'garage' && !${R}.parts`, 60000)));
+    await page.evaluate("(() => { [...document.querySelectorAll('.gs button')].find((b) => b.textContent === 'Drift cars').click(); return 1; })()");
+    check('and Drift cars is theirs, with a friend about', await yes(page.until(`Boolean(${R}) && ${R}.parts && ${R}.state === 'garage'`, 40000)));
+    check('with no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
+    await page.evaluate(`(() => { const r = ${R}; r.begin('run'); return 1; })()`);
+    check('the friend hears a drift car', await until(() => me && (me.ride & 0x20) === 0x20 && me.spinning === true, 15000), JSON.stringify(me && { ride: me.ride, spinning: me.spinning }));
+    speed = 0;
+    s = C.startS + 9;
+    check('and is a car on the road with the page\'s own', await yes(page.until(`${G}.some((g) => g.on && g.car.visible && Math.hypot(g.x - ${R}.me.car.x, g.z - ${R}.me.car.z) < 16)`, 15000)), await page.evaluate(`JSON.stringify(${G}.map((g) => [g.on, Math.round(Math.hypot(g.x - ${R}.me.car.x, g.z - ${R}.me.car.z))]))`));
+    await wait(600);
+    await shot('together');
+    await page.evaluate(`(() => { ${R}.toGarage(); return 1; })()`);
+    await page.evaluate("(() => { [...document.querySelectorAll('.gs button')].find((b) => b.textContent === 'Race cars').click(); return 1; })()");
+    check('Race cars is the race car again, and the friend still drawn', await yes(page.until(`Boolean(${R}) && !${R}.parts && ${R}.state === 'garage' && ${G}.some((g) => g.on && g.car.visible)`, 40000)));
+    await page.evaluate("(() => { document.querySelector('.gs.is-setup .gs-go').click(); return 1; })()");
+    check('and that is what the friend hears', await until(() => me && (me.ride & 0x20) === 0x20 && !me.spinning, 15000));
+    endChecks(page, /thumbs\/drift\.jpg|assets\/cover/);
   } catch (e) {
     failures += 1;
     console.log(`  FAIL  ${e.message}`);
@@ -5411,6 +5504,7 @@ try {
   if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
   if (wanted('gt')) { await freshBoard(); await sceneGt(); }
   if (wanted('drive')) { await freshBoard(); await sceneDrive(); }
+  if (wanted('drivecircuit')) { await freshBoard(); await sceneDriveCircuit(); }
   for (const [id, map] of [['mg-dhridge', 'dhridge'], ['mg-surf', 'surf'], ['mg-drive', 'drift'], ['mg-gtring', 'gtring']]) {
     if (wanted('cards') || only.has(`cards-${map}`)) { await freshBoard(); await sceneCards(id, map); }
   }

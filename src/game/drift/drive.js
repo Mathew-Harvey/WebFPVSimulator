@@ -235,7 +235,7 @@ export class Drive {
     this.gateUntil = 0;
     this.gateSaid = 0;
     this.sent = {
-      x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false,
+      x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false, grab: false,
     };
     this.fq = new THREE.Quaternion();
     this.fm = new THREE.Matrix4();
@@ -453,7 +453,7 @@ export class Drive {
       rows,
       go: { label: 'Drive', act: () => this.begin() },
       more: [
-        ...(this.parts && this.env.swap ? [{ label: 'Race cars instead', act: () => this.env.swap('') }] : []),
+        ...(this.parts && this.env.swap ? [{ label: 'Race cars', act: () => this.env.swap('') }] : []),
         ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
       keys: this.help(),
@@ -1423,6 +1423,8 @@ export class Drive {
     w.qw = this.fq.w;
     w.air = Math.max(p[P.smokeL], p[P.smokeR]) > 0.12;
     w.down = p[P.brake] > 0.2;
+    /* on a circuit, where a race car is the other thing it could be */
+    w.grab = Boolean(this.parts);
     const q = this.dh.self;
     q.on = true;
     q.x = p[0];

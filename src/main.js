@@ -12624,8 +12624,10 @@ export async function boot({ loading, bootStart, mapId }) {
     rideAgain = true;
     ui.onFlySeated();
   }
-  function rideStart() {
-    if (rideGame || rideLoading || !view || !view.downhill) {
+  /* `from` is the ride this one takes the place of: it stays where it is until
+   * the other has come, so what is between two cars is never a quad. */
+  function rideStart(from = null) {
+    if (rideGame !== from || rideLoading || !view || !view.downhill) {
       return;
     }
     rideLoading = true;
@@ -12633,8 +12635,11 @@ export async function boot({ loading, bootStart, mapId }) {
     /* What there is to get on is the map's to say: `play` gives the game's
      * class (the cars of src/game/gt/), and without one it is the bike. */
     (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
-      if (view !== at || mode === 'title' || rideGame) {
+      if (view !== at || mode === 'title' || rideGame !== from) {
         return;
+      }
+      if (from) {
+        rideStop();
       }
       reset();
       rideView = at;
@@ -12651,8 +12656,7 @@ export async function boot({ loading, bootStart, mapId }) {
          * the other is there to be set up */
         swap: (wheels) => {
           at.downhill.wheels = wheels;
-          rideStop();
-          ui.rideAsk = true;
+          rideStart(rideGame);
         },
         toTrack,
         room: () => Boolean(together && together.room && together.room()),

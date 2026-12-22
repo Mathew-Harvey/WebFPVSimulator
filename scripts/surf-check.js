@@ -38,6 +38,7 @@ import {
 import { SurfBot } from '../src/game/surfbot.js';
 import { WaveCard, heatOf } from '../src/game/surfjudge.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
+import { SHOTS, planEdit } from '../src/game/surfedit.js';
 import { MOVES, SurfLesson } from '../src/game/surflesson.js';
 
 let failed = 0;
@@ -407,6 +408,67 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   check('no move is learnt by waiting', waited === 0, String(waited));
   check('and hands that do what the card says learn them all', L.done.size === MOVES.length, `${L.done.size} of ${MOVES.length}: ${MOVES.filter((m) => !L.done.has(m.id)).map((m) => m.id).join()}`);
   check('what is kept of it is only its own words', new SurfLesson(['rope', 'x', 4]).done.size === 1 && new SurfLesson('no').done.size === 0);
+}
+
+console.log('the film');
+{
+  /* A heat of three as the page records it, by a bot that jumps. */
+  const B = makeBreak('heavy');
+  const film = (filmed) => {
+    const F = [];
+    let clock = 0;
+    for (let k = 0; k < 3; k += 1) {
+      const m = new SurfModel(B, 'assist');
+      const bot = new SurfBot(0.95, 40 + k);
+      const from = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      let t = from;
+      m.reset(k, t);
+      for (let i = 0; i < 240 * 45 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+        m.step(SURF_STEP, bot.think(m, SURF_STEP, t), t);
+        t += SURF_STEP;
+        if (i % 8 === 0) {
+          F.push({
+            t, w: k, at: clock + t - from, x: m.x - B.crestX(k, t), y: m.y, z: m.z, fy: m.fy, lean: m.lean, rel: m.rel, u: m.u, state: { tow: 0, ride: 1, air: 2, down: 3, out: 4 }[m.state], tube: m.tube > 0, f: filmed && filmed(t - from) ? { id: 7, name: 'Kaia' } : null,
+          });
+        }
+      }
+      clock += t - from;
+    }
+    return { F, long: clock };
+  };
+  const { F, long } = film();
+  const end = planEdit(F);
+  const cuts = [];
+  F.forEach((q, i) => {
+    if (!i || q.set !== F[i - 1].set) cuts.push(i);
+  });
+  let split = 0;
+  let jumps = 0;
+  F.forEach((q, i) => {
+    if (q.state === 2 && F[i - 1].state !== 2) {
+      let j = i;
+      while (F[j + 1] && F[j + 1].state === 2 && F[j + 1].w === q.w) j += 1;
+      if (F[j].at - q.at > 0.9) {
+        jumps += 1;
+        split += F[i - 5].set === F[j].set ? 0 : 1;
+      }
+    }
+  });
+  check('a jump is all in the one shot, leaving and landing', jumps > 0 && split === 0, `${split} cut of ${jumps}`);
+  const lens = cuts.map((c, n) => F[(cuts[n + 1] || F.length) - 1].at - F[c].at);
+  check('no shot is a flash and none is a wait', Math.min(...lens) > 0.75 && Math.max(...lens) < 14, `${Math.min(...lens).toFixed(1)} to ${Math.max(...lens).toFixed(1)} s, ${cuts.length} shots`);
+  check('the same shot is not used twice running', cuts.every((c, n) => !n || F[c].shot !== F[cuts[n - 1]].shot || F[c].state !== 1 || F[c - 1].w !== F[c].w));
+  check('every moment has a shot there is', F.every((q) => SHOTS[q.shot] && Number.isFinite(q.cx + q.cy)));
+  check('the film clock only goes forward, and is longer for the slow parts', F.every((q, i) => !i || q.at >= F[i - 1].at) && end > long + 1 && end < long * 1.6, `${long.toFixed(0)} s ridden, ${end.toFixed(0)} s of film`);
+  const inside = F.filter((q, i) => q.tube && F[i - 20] && F[i - 20].tube && F[i + 20] && F[i + 20].tube);
+  check('a barrel is seen from the barrel or its mouth', inside.every((q) => q.shot === 'tube' || q.shot === 'mouth'), String(inside.length));
+
+  const by = new Set();
+  const G = film((s) => (s > 6 && s < 12) || (s > 12.3 && s < 14) || (s > 20 && s < 20.4)).F;
+  planEdit(G, by);
+  const mine = G.filter((q) => q.cut);
+  check('a friend who had them in shot is used, through a blink, and named', by.has('Kaia') && mine.length > 3 * 7 * 30 * 0.9 && mine.every((q) => q.f), String(mine.length));
+  check('and not for a glance', !G.some((q) => q.cut && q.t - G.find((g) => g.w === q.w).t > 19 && q.t - G.find((g) => g.w === q.w).t < 21));
 }
 
 console.log('the goals');

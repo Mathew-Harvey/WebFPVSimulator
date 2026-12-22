@@ -178,6 +178,7 @@
     'src/game/score.js',
     'src/game/surf.js',
     'src/game/surfbot.js',
+    'src/game/surfedit.js',
     'src/game/surfgoals.js',
     'src/game/surfjudge.js',
     'src/game/surflesson.js',

@@ -53,6 +53,7 @@ import {
   COUNT, WAVES, WaveCard, heatOf, shoutOf,
 } from './surfjudge.js';
 import { GOALS, SurfGoals } from './surfgoals.js';
+import { SHOTS, planEdit } from './surfedit.js';
 import { MOVES, SurfLesson } from './surflesson.js';
 import { SurfSound } from './surfsound.js';
 import { DOING, NAMES } from '../maps/surf/takes.js';
@@ -121,22 +122,6 @@ const FILMER_GONE_MS = 600;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
-/*
- * THE BOT QUAD'S SHOTS, by turns: metres off the surfer, how long a lens,
- * and how far ahead of them it looks. `ahead` flies backwards in front with
- * the lip coming down behind them; `boat` sits in the channel.
- */
-const SHOTS = {
-  chase: { at: [5.6, 2.3, -7.6], fov: 62, look: [0, 0.9, 2.5] },
-  ahead: { at: [6.4, 1.7, 10.5], fov: 46, look: [0, 1.4, -2] },
-  side: { at: [19, 4.2, 5], fov: 40, look: [-1, 1.4, 0] },
-  high: { at: [9, 12, 7], fov: 50, look: [-1, 0, -2] },
-  boat: { at: null, fov: 17, look: [0, 2.6, -3] },
-  tube: { at: [1.2, 0.5, -4.6], fov: 84, look: [-0.4, 0.9, 5] },
-  mouth: { at: [6.4, 0.2, 11], fov: 50, look: [1.2, 1.2, -1] },
-};
-const TURNS = ['chase', 'ahead', 'side', 'chase', 'high', 'boat', 'ahead'];
-const SHOT_S = 2.9;
 const TAKE_EVERY = 1 / 30;
 
 const el = (tag, cls, text) => {
@@ -1406,48 +1391,11 @@ export class Surf {
     }
     this.film = keep;
     this.edit = {
-      t: 0, end: clock, i: 0, rate: 1, view: 0, set: -1, by: new Set(), q: {},
+      t: 0, end: 0, i: 0, rate: 1, view: 0, set: -1, by: new Set(), q: {},
     };
-    this.plan();
+    this.edit.end = planEdit(keep, this.edit.by);
     this.held = true;
     this.off = null;
-  }
-
-  plan() {
-    const F = this.film;
-    let set = 0;
-    let turn = 0;
-    let from = 0;
-    let was = '';
-    for (let i = 0; i < F.length; i += 1) {
-      const q = F[i];
-      const friend = q.f ? `f${q.f.id}` : '';
-      const what = friend || (q.tube ? 'tube' : 'run');
-      if (q.cutIn || what !== was || q.at - from > (friend ? 6.5 : SHOT_S)) {
-        /* a change too soon to be a shot is not one */
-        if (!q.cutIn && q.at - from < 0.9 && what !== was && !friend) {
-          q.set = set;
-          q.shot = F[i - 1].shot;
-          q.cut = F[i - 1].cut;
-          continue;
-        }
-        set += 1;
-        turn += 1;
-        from = q.at;
-        was = what;
-      }
-      q.set = set;
-      q.cut = Boolean(friend);
-      q.shot = friend ? '' : (was === 'tube' ? (turn % 2 ? 'tube' : 'mouth') : TURNS[turn % TURNS.length]);
-      if (q.shot === 'boat' && F.slice(i, i + Math.ceil(SHOT_S * 30)).some((f) => f.u > 73)) {
-        /* over the back or off the lip, and the ski in front would see only
-         * the wall */
-        q.shot = 'high';
-      }
-      if (friend) {
-        this.edit.by.add(q.f.name);
-      }
-    }
   }
 
   playEdit(dt) {
@@ -1501,7 +1449,9 @@ export class Surf {
       this.fq.fromArray(g.q).slerp(this.fl.fromArray(h.q), v);
       this.through(g.x + (h.x - g.x) * v, g.y + (h.y - g.y) * v, g.z + (h.z - g.z) * v, this.fq, g.bot, S.x, S.y + 1, S.z);
     } else {
-      this.shoot(SHOTS[head ? 'chase' : a.shot] || SHOTS.chase, a, S, dt, e);
+      const W = SHOTS[head ? 'chase' : a.shot] || SHOTS.chase;
+      const one = b.set === a.set;
+      this.shoot(W, a, S, dt, e, one ? mix('cx') - mix('x') : a.cx - a.x, one ? mix('cy') : a.cy);
     }
     if (this.screen) {
       this.screen.frame(e.t * 1000, credit || (head ? 'Board cam' : 'Filmed by the bot quad'));
@@ -1514,17 +1464,16 @@ export class Surf {
     }
   }
 
-  /* One of the bot quad's: hung off the surfer, drifting in a little. */
-  shoot(W, a, S, dt, e) {
+  /* One of the bot quad's: hung off the middle of the surfer's line, `mx`
+   * across from them and at height `my`, drifting in a little. */
+  shoot(W, a, S, dt, e, mx, my) {
     const B = this.at.brk;
     const cam = this.cam;
     this.useQuat = false;
     this.fov = W.fov;
-    const fresh = e.set !== a.set;
-    if (fresh) {
+    if (e.set !== a.set) {
       e.set = a.set;
       e.from = a.at;
-      this.off = null;
     }
     if (!W.at) {
       /* a ski out on the shoulder with a long lens, on the swell: it keeps
@@ -1536,19 +1485,17 @@ export class Surf {
       const far = Math.hypot(cam[0] - S.x, cam[2] - S.z);
       this.fov = (360 / Math.PI) * Math.atan((B.size.h * 0.62) / far);
     } else {
-      const drift = 1 - 0.05 * clamp((e.t - e.from) / SHOT_S, 0, 1.4);
+      const drift = 1 - 0.05 * clamp((e.t - e.from) / 2.9, 0, 1.6);
       const big = 0.82 + B.size.h * 0.014;
-      const o = W.at.map((v) => v * drift * big);
-      if (!this.off) {
-        this.off = o;
-      }
-      cam[0] = S.x + o[0];
-      cam[1] = S.y + o[1];
-      cam[2] = S.z + o[2];
+      const o = drift * big;
+      cam[0] = S.x + mx + W.at[0] * o;
+      cam[1] = my + W.at[1] * o;
+      cam[2] = S.z + W.at[2] * o;
     }
     this.dry(cam, S, W === SHOTS.tube);
-    cam[3] = S.x + W.look[0];
-    cam[4] = S.y + W.look[1];
+    /* the lens is most of the way with them, and never quite */
+    cam[3] = S.x + mx * 0.35 + W.look[0];
+    cam[4] = S.y + (my - S.y) * 0.35 + W.look[1];
     cam[5] = S.z + W.look[2];
   }
 

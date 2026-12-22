@@ -431,6 +431,10 @@ const WORLDS = [
   /* Ryujin Point, the same day: CARD_LENS in src/maps/surf/index.js. */
   { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point' },
   { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring' },
+  { id: 'gteifel', file: 'gteifel.jpg', name: 'Eifelwald' },
+  { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
+  { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
+  { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

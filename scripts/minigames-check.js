@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
+ *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -2277,6 +2277,39 @@ async function sceneGtTouch() {
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
 const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves), )?(Your best beside you, )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
+/* What every game on the ground has the same (docs/mini-games-pattern.md):
+ * its set up page with every button inside the window, whatever its height,
+ * and what the pause list says beside each row. */
+async function scenePattern() {
+  for (const [id, first] of [['dhridge', 'Ride'], ['surf', 'Surf'], ['drift', 'Drive'], ['gtring', 'Race']]) {
+    console.log(`pattern: the set up page on ${id}`);
+    const page = await openPage({ root: ROOT, width: 1280, height: 800, url: `/index.html?map=${id}&craft=5inch&fly=1` });
+    const { ev, until } = asks(page);
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${id}');`, 150000);
+      await answerQuadPicker(page);
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev("window.__ui.onRide('start'); return 1;");
+      check('it starts on its set up page', await until("return Boolean(window.__ride && window.__ride() && document.querySelector('.gs.is-setup .gs-go'));", 60000));
+      const has = await ev("const r = window.__ride(); return { setUp: typeof r.setUp, values: r.pauseValues ? Object.keys(r.pauseValues()) : [] };");
+      check('with a camera and what it is set to for the pause list', has.setUp === 'function' && has.values.includes('ride-cam'), JSON.stringify(has));
+      const go = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent);");
+      check('its yellow button is the verb, and filming is the last', go[0] === first && go[go.length - 1] === 'Film from a quad', go.join());
+      for (const [width, height] of [[1920, 1080], [1280, 800], [1280, 720], [1024, 600], [844, 390]]) {
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+        await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);
+        await sleep(300);
+        const out = await ev("const s = document.querySelector('.gs.is-setup'); const p = s.getBoundingClientRect(); return [...s.querySelectorAll('button')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < Math.max(0, p.top) || b.bottom > Math.min(innerHeight, p.bottom) || b.left < p.left || b.right > p.right; }).map((e) => e.getAttribute('aria-label') || e.textContent);");
+        check(`every button is on it at ${width} by ${height}`, out.length === 0, out.join());
+      }
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 function asks(page) {
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
@@ -2301,6 +2334,7 @@ function asks(page) {
 }
 
 try {
+  if (wanted('pattern')) await scenePattern();
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('rideloads')) await sceneRideLoads();

@@ -97,7 +97,7 @@ export const CIRCUITS = {
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifel: {
-    id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.1, laps: 1, seat: 'forest',
+    id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.1, laps: 1, seat: 'forest', stand: 1520,
     run: { base: 2.7, from: 0.004, gain: 420, most: 4.6 },
     land: {
       x0: -3688, z0: -4208, nx: 901, nz: 657, step: 8, block: 4,
@@ -129,7 +129,7 @@ export const CIRCUITS = {
     ],
   },
   gtparco: {
-    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park',
+    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park', stand: 4460,
     run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
     land: {
       x0: -2076, z0: -1296, nx: 517, nz: 337, step: 6, block: 4,
@@ -153,7 +153,7 @@ export const CIRCUITS = {
     ],
   },
   gtardennes: {
-    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest',
+    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750,
     run: { base: 5.0, from: 0.003, gain: 1400, most: 16 },
     land: {
       x0: -768, z0: -456, nx: 497, nz: 369, step: 6, block: 4,
@@ -177,7 +177,7 @@ export const CIRCUITS = {
     ],
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest',
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest', stand: 1025,
     run: { base: 5.4, from: 0.003, gain: 1500, most: 17 },
     land: {
       x0: -1896, z0: -576, nx: 449, nz: 249, step: 6, block: 4,

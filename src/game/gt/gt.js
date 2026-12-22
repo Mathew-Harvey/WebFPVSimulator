@@ -260,7 +260,7 @@ export class GtGame {
   stand() {
     const b = this.cars.bikes[this.me];
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
-    const s = STAND.s;
+    const s = this.dh.stand || STAND.s;
     pointAt(s, STAND.d, this.v1);
     const p = b.pose;
     p.fill(0);
@@ -268,8 +268,14 @@ export class GtGame {
     p[P.y] = this.v1.y;
     p[P.z] = this.v1.z;
     const i = Math.round(s / this.R.step);
-    const c = Math.cos(STAND.turn);
-    const n = Math.sin(STAND.turn);
+    /* on the circuits of the world it is turned so the lens has the sun over
+     * one shoulder, wherever the road happens to be going */
+    const { sun } = this.dh;
+    const turn = this.dh.stand
+      ? Math.atan2(sun[2], sun[0]) + 0.5 + STAND.look - Math.atan2(this.R.hz[i], this.R.hx[i])
+      : STAND.turn;
+    const c = Math.cos(turn);
+    const n = Math.sin(turn);
     p[P.hx] = this.R.hx[i] * c - this.R.hz[i] * n;
     p[P.hz] = this.R.hz[i] * c + this.R.hx[i] * n;
     /* on its four wheels, whichever way the road leans there */
@@ -1492,7 +1498,7 @@ export class GtGame {
     const dx = fx * c - fz * s;
     const dz = fz * c + fx * s;
     const cam = this.cam;
-    const r = 6.7;
+    const r = 7.3;
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;

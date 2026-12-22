@@ -12685,8 +12685,12 @@ export async function boot({ loading, bootStart, mapId }) {
       rideStop();
     } else if (rideGame && what === 'restart') {
       rideGame.restart();
-    } else if (rideGame && what === 'garage' && rideGame.garage) {
-      rideGame.garage();
+    } else if (rideGame && what === 'garage') {
+      if (rideGame.setUp) {
+        rideGame.setUp();
+      } else if (rideGame.garage) {
+        rideGame.garage();
+      }
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'mode') {
@@ -12698,6 +12702,12 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (rideGame && what === 'size' && rideGame.nextSize) {
       rideGame.nextSize();
     }
+  };
+  /* What each of those is set to now, for the pause to say. A film played
+   * back is a ride too, with nothing to set. */
+  ui.onRideNow = () => rideGame && {
+    ...(rideGame.pauseValues ? rideGame.pauseValues() : null),
+    'ride-garage': rideGame.setUp || rideGame.garage ? '' : false,
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
    * is its nose, so a turn from its forward and up is all there is. */

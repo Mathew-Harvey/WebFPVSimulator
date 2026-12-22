@@ -81,7 +81,7 @@ function inside(p, x, y, z) {
 for (const id of ['dhsteps', 'dhridge']) {
   console.log(id);
   const c = courseOf(id);
-  check('the course walks out', c.length > 380 && c.length < 600 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
+  check('the course walks out', c.length > 600 && c.length < 800 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
   check('it falls all the way', c.surf(0) - c.surf(c.length - 0.1) > 40, `${(c.surf(0) - c.surf(c.length - 0.1)).toFixed(1)} m`);
   const gaps = c.flights.filter((f) => f.kind === 'gap');
   check('it has gaps, and the riders are in the air over each', gaps.length >= 2 && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + 1), `${gaps.length}`);
@@ -104,7 +104,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   let maxOff = 0;
   let prev = -1;
   let wrapped = false;
-  for (let t = 0; t <= 150000; t += 250) {
+  for (let t = 0; t <= 240000; t += 250) {
     pw.setVehicleClock(sim, t);
     pw.readVehicles(sim, poses);
     R.rideOf(0, poses[0], ride);

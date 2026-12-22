@@ -180,6 +180,48 @@ function fireRoad(B, R, K, ground, course, t) {
   K.tent(B, ...(alongX ? [at - 20, mid] : [mid, at - 20]), y, 4, 4, 'dhTentRed', { table: true });
 }
 
+/*
+ * THE LOG DECK, the line carried out over the slope on a crib: whole logs
+ * laid along it one on another down to the hill, the ends of the ones laid
+ * across showing between them, a post down over each joint and a rail along
+ * its edge. The deck and the fill under it are the course's own slab, so it
+ * is solid from the boards to the ground, and it looks it.
+ */
+function logDeck(B, R, K, ground, course, leg) {
+  const bay = 4;
+  for (const sd of [-1, 1]) {
+    for (let s = leg.s0 + leg.f.ramp * 0.5; s < leg.s1 - 0.5; s += bay) {
+      const e = Math.min(s + bay, leg.s1 - 0.1);
+      const a = beside(course, s, sd * (leg.half + 0.1));
+      const b = beside(course, e, sd * (leg.half + 0.1));
+      const ya = course.surf(s) - 0.24;
+      const yb = course.surf(e) - 0.24;
+      const low = Math.min(ground.hill(a.x, a.z) - ya, ground.hill(b.x, b.z) - yb);
+      const n = Math.min(16, Math.ceil(-low / 0.42) + 1);
+      B.dress(() => {
+        for (let k = 0; k < n; k += 1) {
+          const y = -k * 0.42;
+          const r = 0.215 + 0.03 * hash2(k, Math.round(s), 5);
+          B.cyl(k % 2 ? 'dhTimberDark' : 'dhTimber', [a.x, ya + y, a.z], [b.x, yb + y, b.z], r, 8);
+          if (k % 2 === 1) {
+            /* the end of one laid across, a hand proud of the pile */
+            const q = beside(course, s + 0.35, sd * (leg.half - 0.2));
+            const o = beside(course, s + 0.35, sd * (leg.half + 0.42));
+            B.cyl('dhTimber', [q.x, ya + y + 0.2, q.z], [o.x, ya + y + 0.2, o.z], 0.17, 8);
+          }
+        }
+        const f = beside(course, s, sd * (leg.half + 0.34));
+        B.cyl('dhTimberDark', [f.x, ya + Math.max(low, -6) - 0.3, f.z], [f.x, ya + 0.3, f.z], 0.12, 8);
+      });
+    }
+  }
+  /* the way on and the way off, painted, so its edge is seen in time */
+  for (const s of [leg.s1 - 0.22]) {
+    const q = K.legBox(course, leg, s - 0.16, s + 0.16, -leg.half + 0.1, leg.half - 0.1);
+    B.paint('dhBannerYellow', q.x0, course.surf(s) + 0.005, q.z0, q.x1, course.surf(s) + 0.02, q.z1);
+  }
+}
+
 /* The finish arena: stands of timber on both sides of the last leg, the
  * crowd on them, team tents behind, banners. */
 function arena(B, R, K, ground, course, leg) {
@@ -226,6 +268,7 @@ export function buildMountain(B, course, ground, R, K) {
 
   summit(B, R, K, ground, course);
   arena(B, R, K, ground, course, legNamed('Finish arena'));
+  logDeck(B, R, K, ground, course, legNamed('Log deck'));
   for (const t of ground.trenches) {
     if (t.water) {
       const leg = legNamed('Canyon gap');
@@ -253,6 +296,7 @@ export function buildMountain(B, course, ground, R, K) {
   /* banners over the line at the features */
   bannerArch(B, course, legNamed('Timber step down').s0 + 2, legNamed('Timber step down'), 'dhBanner');
   bannerArch(B, course, legNamed('Rock garden').s0 + 2, legNamed('Rock garden'), 'dhBannerYellow');
+  bannerArch(B, course, legNamed('First twin').s0 + 1.5, legNamed('First twin'), 'dhBanner');
 
   /* the people out on the hill, at the features */
   const step = legNamed('Timber step down');
@@ -266,6 +310,13 @@ export function buildMountain(B, course, ground, R, K) {
   const arenaJump = legNamed('Arena jump');
   watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), arenaJump.half + 1.6, 3);
   watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), -(arenaJump.half + 1.6), 3);
+  const deckDrop = legNamed('Deck drop');
+  watchers(B, R, K, ground, course, sOf(deckDrop, 0.3), sOf(deckDrop, 0.75), deckDrop.half + 1.6);
+  watchers(B, R, K, ground, course, sOf(deckDrop, 0.35), sOf(deckDrop, 0.8), -(deckDrop.half + 1.6));
+  for (const twin of [legNamed('First twin'), legNamed('Second twin')]) {
+    watchers(B, R, K, ground, course, sOf(twin, 0.7), sOf(twin, 0.97), twin.half + 1.5, 2);
+    watchers(B, R, K, ground, course, sOf(twin, 0.7), sOf(twin, 0.97), -(twin.half + 1.5), 2);
+  }
   const slab = legNamed('Red slab');
   watchers(B, R, K, ground, course, sOf(slab, 0.1), sOf(slab, 0.35), slab.half + 2, 1);
 
@@ -280,11 +331,13 @@ export function buildMountain(B, course, ground, R, K) {
     K.claimed.take(x - r, z - r, x + r, z + r);
     rocksN += 1;
   };
-  for (let s = rocks.s0; s < rocks.s1; s += 1.8) {
-    for (const sd of [-1, 1]) {
-      const r = R.range(0.5, 1.4);
-      const q = beside(course, s, sd * (rocks.half + r + R.range(0.4, 2.5)));
-      boulder(q.x, q.z, r, r * R.range(0.8, 1.4), R.chance(0.3) ? 'dhRockDark' : 'dhRock');
+  for (const garden of [rocks, legNamed('Boulder run')]) {
+    for (let s = garden.s0; s < garden.s1; s += 1.8) {
+      for (const sd of [-1, 1]) {
+        const r = garden === rocks ? R.range(0.5, 1.4) : R.range(0.7, 2.3);
+        const q = beside(course, s, sd * (garden.half + r + R.range(0.4, 2.5)));
+        boulder(q.x, q.z, r, r * R.range(0.8, 1.4), R.chance(0.3) ? 'dhRockDark' : 'dhRock');
+      }
     }
   }
   for (const leg of [drop, legNamed('Red slab'), legNamed('Ridge chute')]) {
@@ -302,12 +355,12 @@ export function buildMountain(B, course, ground, R, K) {
   /* THE FOREST: a jittered lattice over the whole hill, thick in clumps
    * and in the pine chute, thin on the bare summit, none in the trenches
    * or on the line. */
-  const chute = legNamed('Pine chute');
-  const inChute = (x, z) => {
-    const a = pointAt(course, chute.s0 - 10, {});
-    const b = pointAt(course, chute.s1 + 4, {});
-    return x > Math.min(a.x, b.x) - 30 && x < Math.max(a.x, b.x) + 30 && z > Math.min(a.z, b.z) && z < Math.max(a.z, b.z);
-  };
+  const chutes = [legNamed('Pine chute'), legNamed('Fern gully')].map((leg) => {
+    const a = pointAt(course, leg.s0 - 10, {});
+    const b = pointAt(course, leg.s1 + 4, {});
+    return [Math.min(a.x, b.x) - 30, Math.max(a.x, b.x) + 30, Math.min(a.z, b.z), Math.max(a.z, b.z)];
+  });
+  const inChute = (x, z) => chutes.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   const top = course.start.h;
   let trees = 0;
   const lattice = 6.5;

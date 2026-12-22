@@ -80007,3 +80007,40 @@ the surfer is what pays, and nothing was changed.
 - Pass: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`, `check:roads`, `check:props`, `check:yard`, `check:mapgate`, `check:world`, `check:cartrap`, `check:minigames`.
 - Fail, and on main 42b5798c with the same lines, run side by side this turn: `lint:shell`, `lint:nouns`, `lint:attract` (sqtrees), `check:features` (the one that waits for "4 stars"). Fail as they were already recorded to on main, not run there again: `lint:input` (2 of 89), `check:glloss` (12 of 13), `lint:memory` (sunny pulls in built/sea.js; the town and the yard let go of everything).
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-22, The new mini games as one release: joined, made the same, and played round and round (draft, not on main)
+
+The owner, 2026-12-22 14:24Z: "For all new code, run full performance tests, bug checks and write tests to cover . Understake full uiux reviewed , do the games work , capture scoring correctly on steam Vs web, host videos on steam on the users account , for all game types , advertise steam on web videos etc", and 15:31Z: "work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken.
+
+Branch `claude/project-thread-gmg7wi` holds the bikes, the surfing, the drift cars, GT and the next step of the new art style, each from its own branch, merged and never rewritten. It is the one to play.
+
+### What every game now has in common (`docs/mini-games-pattern.md`)
+
+- One set up page and one results page (`src/ui/gamesheet.js`). It measures the window: tight, then two columns, then its two buttons side by side, so nothing is off the foot of a phone, a Deck or a small laptop.
+- One question on the card (`dogfightpages.js`), one order of pause rows, one Pause on glass, one order of touch buttons, one film page (`filmscreen.js`), one ask for a name.
+- A film is the run itself, replayed. On the web it is watched, under the web's mark, and the end card offers Steam to keep it. On Steam it is saved.
+- One set of world lists (`rides.js`, the board's `/api/rides`), a flag only if the player picks one. On Steam the same results go to Steam's own leaderboards.
+
+### Found by playing them in turn, and mended
+
+- In a room, a GT driver's friends never saw the car, and the race was drawn through the quad's lens: `main.js` asked `rideGame.film`, which is a method in GT and a kept list in the surfing. It asks for `film === true`.
+- The host of a surf room sat behind a blank page: the wipe between waves showed whenever the wave's clock was young, and a room's clock holds.
+- Race on another circuit went to the garage and not to the grid.
+- Back to Mini games from the drift cars was the front cover. Its door goes past `act()`, where the others say which panel they came from.
+- A bot filming a hill came at its next rider at 45 m/s, went by, and swung across the hill for ten seconds. It comes in no faster than it can stop from, on every map.
+- GT on Low linked a shader and sent four textures in the first corner. They are made on the grid.
+- The circuits' files said "as NOTICE says" and NOTICE said nothing. It does now, and the credits page names OpenStreetMap's contributors.
+- Drift's stretches used a real circuit's corner names. They use the game's own.
+
+### New checks
+
+- `check:rounds` (`scripts/rounds-check.js`): all four games from their cards, in one page, round after round. No error, nothing of a game left on the page, the way back is the page it came from, no shader made during play, and geometries, textures and programs no higher the second time.
+- `minigames-check --only=pattern`: the four set up pages at five window sizes. `together-shots --only=cards-*`: each game with a friend, from its own card.
+
+### Latency
+
+Free flight, paired frame for frame against main at 42b5798c, drawn in software with no GPU, so ratios and not times: the town on Low +0.4 percent and on High -1.6, the yard on Low -0.3, all inside the noise of about 5. No change to the input path or to physics. The games are asked for only when one is played. The final check is the Input to screen reading on a real machine.
+
+### Limits
+
+Nobody has played these. Nothing here has a graphics card, a steering wheel or a speaker. A film is recorded as it plays, so on a slow PC it is as uneven as the game is. The nine languages are machine drafts. No browser and no Steam feature lets a game put a video on a player's Steam account; Steam's own recorder can share a clip by link.

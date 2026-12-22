@@ -79468,7 +79468,7 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Every shader the two maps compile, against main 9be976d on Low, Medium and High: the same set of sources, letter for letter, 28 to 45 of them a map.
 - Twelve pictures at 1600 by 900, two views of each: eight the same to the last pixel. Three of the yard's differ in one box under 250 pixels wide, on 0.2 percent of the picture or less, taken to be a car or the cat going by and not looked into further. One of the town on Medium has two states, one for each frame of the shadow map's beat, and main lands in the same two over repeated runs.
 - Draw calls and triangles in those views: the same.
-- LATENCY with it off: none added in the frame. A page fetches two small modules it did not (`sunworld.js`, `sunlooks.js`) and the lit materials' key is asked one more question when it is built, not while flying. With it on: the entry above this week's stands, because the frame's work is the same as was timed there (same shaders but for the define, same calls a frame).
+- LATENCY with it off: none added in the frame. A page fetches two small modules it did not (`sunworld.js`, `sunlooks.js`) and the lit materials' key is asked one more question when it is built, not while flying. With it on: what was timed in "measured against main" above stands, because the frame's work is the same as was timed there (same shaders but for the define, same calls a frame).
 
 ### Checks this turn, on this tree
 

@@ -1675,8 +1675,17 @@ async function sceneDriveCircuit() {
     await ev("localStorage.removeItem('webfpv.drive.v1'); window.__ui.onRide('start'); return 1;");
     check('the race car is what a circuit gives first', await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000));
     const scene = () => ev('let n = 0; window.__mapScene().traverse(() => { n += 1; }); return n;');
-    check('its set up page has the drift cars', await press('Drift cars instead'));
+    await ev("window.__gap = 0; const t = setInterval(() => { window.__gap += window.__ride() ? 0 : 1; }, 5); setTimeout(() => clearInterval(t), 20000); return 1;");
+    check('its set up page has the drift cars', await press('Drift cars'));
     check('and that is the drift car, on a stretch of the road', await until(`${R} return Boolean(r && r.parts && r.parts.length > 1 && r.C.runLength > 200);`, 40000), await ev(`${R} return r && r.C ? r.C.name : 'nothing';`));
+    check('with no quad between the two', await ev('return window.__gap;') === 0);
+    for (const [width, height] of [[844, 390], [1280, 720]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);
+      await sleep(300);
+      const out = await ev("return [...document.querySelectorAll('.gs.is-setup button')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < 0 || b.bottom > innerHeight; }).map((e) => e.textContent).join();");
+      check(`every button is on it at ${width} by ${height}`, out === '', out);
+    }
     const first = await ev(`${R} return r.C.part;`);
     await turn('Stretch');
     check('the Stretch row is another one', await ev(`${R} return r.C.part !== '${first}' && Math.hypot(r.me.car.x - r.C.x[0], r.me.car.z - r.C.z[0]) < 12;`), await ev(`${R} return r.C.part;`));
@@ -1704,14 +1713,14 @@ async function sceneDriveCircuit() {
     await ev(`${R} r.prefs.mode = 'run'; r.relay(); return 1;`);
     /* there and back again leaves the scene as it was */
     const there = async () => {
-      await press('Race cars instead');
+      await press('Race cars');
       await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000);
       await sleep(300);
       return scene();
     };
     const s0 = await there();
-    check('Race cars instead is the race car again', await ev(`${R} return Boolean(r && !r.parts);`));
-    await press('Drift cars instead');
+    check('Race cars is the race car again', await ev(`${R} return Boolean(r && !r.parts);`));
+    await press('Drift cars');
     await until(`${R} return Boolean(r && r.parts);`, 40000);
     await sleep(300);
     const s1 = await there();
@@ -2147,7 +2156,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);

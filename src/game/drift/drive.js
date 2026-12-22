@@ -453,7 +453,7 @@ export class Drive {
       rows,
       go: { label: 'Drive', act: () => this.begin() },
       more: [
-        ...(this.parts && this.env.swap ? [{ label: 'Race cars instead', act: () => this.env.swap('') }] : []),
+        ...(this.parts && this.env.swap ? [{ label: 'Race cars', act: () => this.env.swap('') }] : []),
         ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
       keys: this.help(),

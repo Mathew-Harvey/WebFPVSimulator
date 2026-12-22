@@ -1,0 +1,245 @@
+/*
+ * drawncar.js: one car on the screen: its shell (./body.js) in its livery
+ * (./paint.js), leaning on its springs, and its four wheels, standing where
+ * the tyres are, turned as far as they are steered and rolled as far as they
+ * have spun.
+ *
+ * It is drawn from a POSE, a short row of numbers, never from the physics
+ * itself: the car being driven, a bot, a friend across the room and last
+ * night's film are one thing to this file. poseOf writes a car's; lerpPose
+ * is what lies between two.
+ *
+ * THREE DRAWS A CAR: the shell, the wheels (four of one mesh), and the soft
+ * shade it stands in.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { buildShell, buildWheel } from './body.js';
+import { bodyFor } from './cars-drift.js';
+import { carMaterial, paintCar } from './paint.js';
+
+/* A pose, by place. Angles are radians, lengths metres, the rest shares. */
+export const P = {
+  x: 0, y: 1, z: 2, hx: 3, hz: 4, pitch: 5, roll: 6, steer: 7,
+  comp: 8, spin: 12, brake: 16, throttle: 17, revs: 18, gear: 19,
+  slip: 20, speed: 21, smokeL: 22, smokeR: 23, flame: 24, hot: 25, smokeF: 26, vx: 27, vz: 28,
+};
+export const POSE = 29;
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+/* How much a tyre is making, 0 to 1: rubber slid over the road, under load. */
+export function smokeOf(w, wet = 0) {
+  if (w.load < 300 || w.kind === 'gravel' || w.kind === 'grass') {
+    return 0;
+  }
+  return clamp((w.speed - 3.2) / 11, 0, 1) * clamp(w.load / 2600, 0.3, 1) * (1 - wet);
+}
+
+export function poseOf(car, input, out, at = 0) {
+  const W = car.wheels;
+  out[at] = car.x;
+  out[at + 1] = car.y;
+  out[at + 2] = car.z;
+  out[at + 3] = car.hx;
+  out[at + 4] = car.hz;
+  out[at + 5] = car.pitch;
+  out[at + 6] = car.roll;
+  out[at + 7] = (W[0].steer + W[1].steer) * 0.5;
+  for (let i = 0; i < 4; i += 1) {
+    out[at + 8 + i] = W[i].comp;
+    out[at + 12 + i] = W[i].spin % 628.3185307;
+  }
+  out[at + 16] = Math.max(input?.brake || 0, (input?.hand || 0) * 0.4);
+  out[at + 17] = car.throttleAt;
+  out[at + 18] = clamp(car.rpm / car.spec.redline, 0, 1.1);
+  out[at + 19] = car.gear;
+  out[at + 20] = car.slip;
+  out[at + 21] = car.speed;
+  out[at + 22] = smokeOf(W[2]);
+  out[at + 23] = smokeOf(W[3]);
+  out[at + 24] = car.blow > 0.2 ? car.blow : 0;
+  out[at + 25] = 0;
+  out[at + 26] = Math.max(smokeOf(W[0]), smokeOf(W[1]));
+  out[at + 27] = car.vx;
+  out[at + 28] = car.vz;
+  return out;
+}
+
+export function lerpPose(a, b, t, out) {
+  for (let i = 0; i < POSE; i += 1) {
+    out[i] = a[i] + (b[i] - a[i]) * t;
+  }
+  for (let i = 12; i < 16; i += 1) {
+    /* a wheel's turn was wrapped between the two */
+    if (Math.abs(b[i] - a[i]) > 300) {
+      out[i] = b[i];
+    }
+  }
+  const l = Math.hypot(out[3], out[4]) || 1;
+  out[3] /= l;
+  out[4] /= l;
+  return out;
+}
+
+let blobTex = null;
+let blobUse = 0;
+function blob() {
+  if (!blobTex) {
+    const n = 64;
+    const d = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y += 1) {
+      for (let x = 0; x < n; x += 1) {
+        const u = Math.max(0, Math.abs((x + 0.5) / n * 2 - 1) - 0.62) / 0.38;
+        const v = Math.max(0, Math.abs((y + 0.5) / n * 2 - 1) - 0.5) / 0.5;
+        const k = Math.max(0, 1 - Math.sqrt(u * u + v * v));
+        const i = (y * n + x) * 4;
+        d[i] = 22;
+        d[i + 1] = 16;
+        d[i + 2] = 40;
+        d[i + 3] = Math.round(178 * k * k * (3 - 2 * k));
+      }
+    }
+    blobTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    blobTex.colorSpace = THREE.SRGBColorSpace;
+    blobTex.minFilter = THREE.LinearFilter;
+    blobTex.magFilter = THREE.LinearFilter;
+    blobTex.needsUpdate = true;
+  }
+  blobUse += 1;
+  return blobTex;
+}
+
+/* One shell and one wheel a body, shared by every car that wears it. */
+const SHAPES = new Map();
+function shapesOf(B, cabin) {
+  const key = `${B.id}${cabin ? '' : '-open'}`;
+  let s = SHAPES.get(key);
+  if (!s) {
+    const a = buildShell(B, { cabin });
+    const w = buildWheel(B.wheel);
+    s = { shell: a.shell, wheel: w.wheel, triangles: a.triangles + w.triangles * 4, use: 0 };
+    SHAPES.set(key, s);
+  }
+  s.use += 1;
+  return { s, key };
+}
+
+const M = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const E = new THREE.Euler(0, 0, 0, 'YXZ');
+const M2 = new THREE.Matrix4();
+
+export class DrawnCar {
+  /* `id` a car of ./cars-drift.js, or { body, livery } of your own. `size`
+   * is the picture's width: 2048 for the one that is driven. `light` is
+   * carMaterial's. */
+  constructor(id, livery = 0, { size = 1024, light = {}, shadow = true, cabin = true } = {}) {
+    const own = typeof id === 'object' ? id : bodyFor(id, livery);
+    this.body = own.body;
+    this.livery = own.livery;
+    const { s, key } = shapesOf(this.body, cabin);
+    this.shapes = s;
+    this.key = key;
+    this.map = paintCar(this.body, this.livery, size);
+    this.material = carMaterial(this.map, light);
+    this.root = new THREE.Group();
+    this.root.name = `drift:${this.body.id}`;
+    this.lean = new THREE.Group();
+    this.shell = new THREE.Mesh(s.shell, this.material);
+    this.shell.castShadow = shadow;
+    this.shell.receiveShadow = true;
+    this.lean.add(this.shell);
+    this.wheels = new THREE.InstancedMesh(s.wheel, this.material, 4);
+    this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.wheels.castShadow = false;
+    this.wheels.receiveShadow = true;
+    this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
+      map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    this.shade.rotation.x = -Math.PI / 2;
+    this.shade.position.y = 0.025;
+    this.shade.renderOrder = 1;
+    this.root.add(this.lean, this.wheels, this.shade);
+    this.track = this.body.track ?? [0.78, 0.785];
+    this.pose = new Float32Array(POSE);
+    this.pose[3] = 1;
+    this.heat = 0;
+    this.put(this.pose);
+  }
+
+  /* `lean` is how much more the body is shown to move than it does: at
+   * eighty metres a car's true lean is not seen, and it is half the show. */
+  put(p, more = 1.3) {
+    this.pose.set(p.length === POSE ? p : p.subarray(0, POSE));
+    const r = this.root;
+    r.position.set(p[0], p[1], p[2]);
+    r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
+    this.lean.rotation.set(p[6] * more, 0, p[5] * more);
+    const B = this.body;
+    const R = B.wheel.r;
+    for (let i = 0; i < 4; i += 1) {
+      const front = i < 2;
+      const side = i % 2 ? 1 : -1;
+      const x = front ? B.axleF : B.axleR;
+      const z = side * (this.track[front ? 0 : 1]);
+      const y = p[5] * x - p[6] * z + p[8 + i] + R;
+      const camber = front ? 0.075 : 0.03;
+      /* a wheel is one shape, its face out: the left one stands turned */
+      E.set(side * -camber, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
+      Q.setFromEuler(E);
+      M.makeRotationZ(-side * p[12 + i]);
+      M.premultiply(M2.makeRotationFromQuaternion(Q));
+      M.setPosition(x, y, z);
+      this.wheels.setMatrixAt(i, M);
+    }
+    this.wheels.instanceMatrix.needsUpdate = true;
+    const u = this.material.userData.car;
+    u.uBrake.value = clamp(p[16] * 3, 0, 1);
+    u.uHot.value = p[25];
+  }
+
+  set visible(on) {
+    this.root.visible = on;
+  }
+
+  get visible() {
+    return this.root.visible;
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.map.dispose();
+    this.material.dispose();
+    this.wheels.dispose();
+    this.shade.geometry.dispose();
+    this.shade.material.dispose();
+    blobUse -= 1;
+    if (blobUse <= 0 && blobTex) {
+      blobTex.dispose();
+      blobTex = null;
+    }
+    this.shapes.use -= 1;
+    if (this.shapes.use <= 0) {
+      this.shapes.shell.dispose();
+      this.shapes.wheel.dispose();
+      SHAPES.delete(this.key);
+    }
+  }
+}

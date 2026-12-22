@@ -292,7 +292,7 @@ export class CarModel {
    * let go and the wheels run round to it, as they do in a real car, and the
    * slide is damped as a driver's hands damp it.
    */
-  hands(dt, steer, u, v, r) {
+  hands(dt, steer, u, v, r, hand = 0) {
     const s = this.spec;
     const k = this.aids.steer;
     const lock = s.lock;
@@ -308,7 +308,10 @@ export class CarModel {
       const path = speed > 3 ? this.held / speed : r;
       const on = clamp((speed - 2) / 5, 0, 1);
       const reach = s.steerSlow + (s.steerFast - s.steerSlow) * clamp((speed - 5) / 25, 0, 1);
-      const free = steer * reach + go * s.caster + (path - r) * s.steerDamp;
+      /* a driver throwing a car in, on the lever or on the wheel, does not
+       * fight the turn they asked for: that is for the catch */
+      const more = steer * r > 0 ? 1 - 0.45 * Math.abs(steer) : 1;
+      const free = steer * reach + go * s.caster + (path - r) * s.steerDamp * more * (1 - 0.8 * hand);
       /* past the angle a slide can be held at, the help stops asking for
        * more of it and winds the wheels on against it */
       const past = this.slip > s.steerMost ? this.slip - s.steerMost : (this.slip < -s.steerMost ? this.slip + s.steerMost : 0);
@@ -387,7 +390,7 @@ export class CarModel {
     this.slip = speed > 1 ? Math.atan2(v, Math.abs(u) > 0.01 || v !== 0 ? u : 1) : 0;
 
     this.box(dt, input);
-    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r);
+    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r, clamp(input.hand || 0, 0, 1));
 
     /* ---------------- the body on its springs, and the loads ---------- */
     const q = 0.5 * RHO * speed * speed;

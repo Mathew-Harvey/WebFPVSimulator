@@ -1,0 +1,417 @@
+/*
+ * carsound.js: what a car on ./carmodel.js sounds like, made here and not
+ * played from a recording: no file to fetch, none to license.
+ *
+ * THE ENGINE is its firings. A buffer holds a few whole turns of it, one
+ * pulse a firing, no two cylinders quite alike, rung through the pipes'
+ * own notes; three of those, made at low, middle and high revs, are played at
+ * the rate the crank turns and faded one into the next, so the pitch climbs
+ * and the pipe stays the size it is. Under load it is opened up and driven
+ * into a soft clip; off it, shut down and left to burble. On that: the
+ * turbo's whistle, its flutter when the throttle shuts, the limiter's
+ * stutter, the pops of a lift, the whine of straight cut gears.
+ *
+ * THE TYRES are how fast the rubber slides over the road (each wheel's own
+ * `slide` from the model): a howl whose note falls as the slide gets faster,
+ * over the wash of the road. So a drift is heard before it is seen, and a car
+ * that has let go sounds like it.
+ *
+ * `lite` is another car: its engine and its tyres, at a distance, on one
+ * side, with the pitch its coming and going gives it.
+ *
+ * Every value is set with setTargetAtTime at the clock's own now and only
+ * while it runs, never scheduled ahead: a stopped clock keeps what is
+ * scheduled on it, and hours of that was a stall once.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const LAYERS = [2100, 4100, 6700];
+const REVS = 12;
+
+/* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
+ * through [Hz, decay, level] pipes. */
+function engineLoop(ctx, rpm, cyl, pipes, rough) {
+  const rate = ctx.sampleRate;
+  const n = Math.round((REVS * 60 * rate) / rpm);
+  const buf = ctx.createBuffer(1, n, rate);
+  const out = buf.getChannelData(0);
+  const kick = new Float32Array(n);
+  const fires = (REVS * cyl) / 2;
+  let seed = 7919 + cyl * 31;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return seed / 0x3fffffff - 1;
+  };
+  const bank = Array.from({ length: cyl }, () => 1 + 0.16 * rnd());
+  for (let i = 0; i < fires; i += 1) {
+    const at = ((i + 0.05 * rnd() * rough) * n) / fires;
+    const amp = bank[i % cyl] * (1 + 0.12 * rough * rnd());
+    const w = Math.max(3, rate * 0.0011);
+    for (let k = 0; k < w * 3; k += 1) {
+      const u = k / w;
+      kick[(Math.floor(at) + k + n) % n] += amp * (u < 1 ? u : Math.exp(-(u - 1) * 2.2)) * (1 + 0.25 * rough * rnd());
+    }
+  }
+  /* the mean off, or every pipe is pumped with the wind */
+  let mean = 0;
+  for (let i = 0; i < n; i += 1) {
+    mean += kick[i] / n;
+  }
+  for (const [hz, decay, level] of pipes) {
+    const w = (2 * Math.PI * hz) / rate;
+    const r = Math.exp(-1 / (decay * rate));
+    const c1 = 2 * r * Math.cos(w);
+    const c2 = -r * r;
+    let y1 = 0;
+    let y2 = 0;
+    const g = level * (1 - r) * 2;
+    /* once round to settle it, once to keep, so the loop has no seam */
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let i = 0; i < n; i += 1) {
+        const y = g * (kick[i] - mean) + c1 * y1 + c2 * y2;
+        y2 = y1;
+        y1 = y;
+        if (pass) {
+          out[i] += y;
+        }
+      }
+    }
+  }
+  let top = 0;
+  for (let i = 0; i < n; i += 1) {
+    out[i] += (kick[i] - mean) * 0.12;
+    top = Math.max(top, Math.abs(out[i]));
+  }
+  for (let i = 0; i < n; i += 1) {
+    out[i] /= top || 1;
+  }
+  return buf;
+}
+
+export const VOICES = {
+  /* six in line, one big pipe: a howl */
+  six: { cyl: 6, rough: 0.7, pipes: [[118, 0.02, 1], [236, 0.012, 0.9], [505, 0.006, 0.8], [1180, 0.003, 0.5], [2350, 0.0015, 0.28]] },
+  /* four, hard and flat */
+  four: { cyl: 4, rough: 1, pipes: [[98, 0.024, 1], [205, 0.014, 1], [430, 0.007, 0.9], [980, 0.003, 0.55], [1900, 0.0016, 0.3]] },
+  /* eight: a rumble under it */
+  eight: { cyl: 8, rough: 1.2, pipes: [[74, 0.03, 1.1], [158, 0.018, 1], [390, 0.008, 0.7], [900, 0.003, 0.42]] },
+};
+
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+export class CarSound {
+  constructor(audio, { voice = 'six', lite = false, redline = 7800, level = 1 } = {}) {
+    this.audio = audio;
+    this.voiceName = voice;
+    this.lite = lite;
+    this.redline = redline;
+    this.level = level;
+    this.nodes = [];
+    this.on = false;
+    this.wasBlow = 0;
+    this.wasGear = 1;
+    this.popAt = 0;
+    this.swell = 0;
+    this.stut = 0;
+    this.build();
+  }
+
+  build() {
+    const A = this.audio;
+    const ctx = A && A.ctx;
+    if (!ctx || !A.preMaster) {
+      return;
+    }
+    this.ctx = ctx;
+    const keep = (n) => {
+      this.nodes.push(n);
+      return n;
+    };
+    this.out = keep(ctx.createGain());
+    this.out.gain.value = 0;
+    this.pan = null;
+    if (this.lite && ctx.createStereoPanner) {
+      this.pan = keep(ctx.createStereoPanner());
+      this.out.connect(this.pan);
+      this.pan.connect(A.preMaster);
+    } else {
+      this.out.connect(A.preMaster);
+    }
+    const V = VOICES[this.voiceName] || VOICES.six;
+    /* the engine: three loops into one filter and one soft clip */
+    this.tone = keep(ctx.createBiquadFilter());
+    this.tone.type = 'lowpass';
+    this.tone.frequency.value = 900;
+    this.tone.Q.value = 0.8;
+    const clip = keep(ctx.createWaveShaper());
+    const curve = new Float32Array(257);
+    for (let i = 0; i < 257; i += 1) {
+      const x = (i - 128) / 128;
+      curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2);
+    }
+    clip.curve = curve;
+    this.engine = keep(ctx.createGain());
+    this.engine.gain.value = 0;
+    this.tone.connect(clip);
+    clip.connect(this.engine);
+    this.engine.connect(this.out);
+    this.loops = (this.lite ? LAYERS.slice(1) : LAYERS).map((rpm) => {
+      const src = keep(ctx.createBufferSource());
+      src.buffer = engineLoop(ctx, rpm, V.cyl, V.pipes, V.rough);
+      src.loop = true;
+      const g = keep(ctx.createGain());
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(this.tone);
+      src.start();
+      return { src, g, rpm };
+    });
+    /* noise for the rest, from a fixed seed */
+    const N = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, N, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let s = 24631;
+    for (let i = 0; i < N; i += 1) {
+      s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+      d[i] = (s / 0x3fffffff) - 1;
+    }
+    this.noise = buf;
+    const voice = (type, hz, q, rate) => {
+      const f = keep(ctx.createBiquadFilter());
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = q;
+      const g = keep(ctx.createGain());
+      g.gain.value = 0;
+      const n = keep(ctx.createBufferSource());
+      n.buffer = buf;
+      n.loop = true;
+      n.playbackRate.value = rate;
+      n.start();
+      n.connect(f);
+      f.connect(g);
+      g.connect(this.out);
+      return { f, g };
+    };
+    /* the tyres: two howls a third apart, and the wash */
+    this.howl = voice('bandpass', 950, 16, 1);
+    this.howl2 = this.lite ? null : voice('bandpass', 1190, 20, 0.83);
+    this.wash = voice('bandpass', 520, 0.6, 0.9);
+    if (!this.lite) {
+      this.wind = voice('lowpass', 500, 0.4, 0.7);
+      this.whistle = voice('bandpass', 5200, 24, 1.2);
+      this.gravel = voice('lowpass', 700, 0.7, 0.45);
+      this.scrape = voice('highpass', 1500, 0.8, 1.3);
+      this.crowd = voice('bandpass', 760, 1.2, 0.6);
+      this.whine = keep(ctx.createOscillator());
+      this.whine.type = 'triangle';
+      this.whineG = keep(ctx.createGain());
+      this.whineG.gain.value = 0;
+      this.whine.connect(this.whineG);
+      this.whineG.connect(this.out);
+      this.whine.start();
+    }
+    this.on = true;
+  }
+
+  /* One short shot of filtered noise. */
+  shot(hz, q, level, ms, type = 'bandpass', after = 0) {
+    if (!this.on || this.ctx.state !== 'running') {
+      return;
+    }
+    const c = this.ctx;
+    const t = c.currentTime + after;
+    const n = c.createBufferSource();
+    n.buffer = this.noise;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hz;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    n.connect(f);
+    f.connect(g);
+    g.connect(this.out);
+    this.seedAt = ((this.seedAt || 0) + 0.137) % 1.7;
+    n.start(t, this.seedAt, ms / 1000 + 0.02);
+    n.onended = () => {
+      n.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
+  }
+
+  tone1(type, a, b, level, ms) {
+    if (!this.on || this.ctx.state !== 'running') {
+      return;
+    }
+    const c = this.ctx;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(a, t);
+    o.frequency.exponentialRampToValueAtTime(b, t + ms / 1000);
+    g.gain.setValueAtTime(level, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g);
+    g.connect(this.out);
+    o.start(t);
+    o.stop(t + ms / 1000 + 0.02);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+  }
+
+  /*
+   * Once a frame. `h`, what is heard: { rpm, load 0 to 1, boost, blow, cut,
+   * gear, v m/s, howl m/s of rubber over road, loose 0 to 1, scrape 0 to 1,
+   * crowd 0 to 1 }, and for a lite one { near 0 to 1, side -1 to 1, closing
+   * m/s }.
+   */
+  frame(dtMs, h, quiet) {
+    if (!this.on) {
+      this.build();
+      if (!this.on) {
+        return;
+      }
+    }
+    const A = this.audio;
+    if (this.ctx.state !== 'running') {
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const fx = A.enabled ? A.mix.effects : 0;
+    const to = (p, v, tau = 0.03) => p.setTargetAtTime(v, t, tau);
+    const near = this.lite ? h.near : 1;
+    to(this.out.gain, quiet ? 0 : fx * this.level * near, 0.04);
+    if (quiet) {
+      return;
+    }
+    const bend = this.lite ? clamp(1 + (h.closing || 0) / 340, 0.85, 1.18) : 1;
+    const rpm = Math.max(600, h.rpm);
+    let sum = 0;
+    const L = this.loops;
+    const w = [];
+    for (let i = 0; i < L.length; i += 1) {
+      const lo = i ? L[i - 1].rpm : 0;
+      const hi = i < L.length - 1 ? L[i + 1].rpm : 1e9;
+      const u = rpm < L[i].rpm ? (i ? clamp((rpm - lo) / (L[i].rpm - lo), 0, 1) : 1) : (hi > 1e8 ? 1 : clamp((hi - rpm) / (hi - L[i].rpm), 0, 1));
+      w.push(u);
+      sum += u * u;
+    }
+    const norm = 1 / Math.sqrt(sum || 1);
+    for (let i = 0; i < L.length; i += 1) {
+      to(L[i].src.playbackRate, (rpm / L[i].rpm) * bend, 0.018);
+      to(L[i].g.gain, w[i] * norm * (0.5 + 0.8 * h.load), 0.025);
+    }
+    const r = clamp(rpm / this.redline, 0, 1);
+    to(this.tone.frequency, 420 + 900 * r + h.load * (1400 + 4600 * r), 0.03);
+    /* the limiter: the spark cut, heard as holes in the note */
+    this.stut = h.cut > 0 ? 1 : this.stut * 0.5;
+    to(this.engine.gain, (0.16 + 0.3 * h.load + 0.12 * r) * (h.cut > 0 ? 0.3 : 1), 0.008);
+
+    const slide = clamp((h.howl - 1.6) / 9, 0, 1);
+    const wob = 1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37.7);
+    to(this.howl.f.frequency, (1130 - 330 * slide) * wob * bend, 0.03);
+    to(this.howl.g.gain, 1.55 * slide * (1 - 0.8 * (h.loose || 0)) * (0.75 + 0.25 * wob), 0.05);
+    to(this.wash.f.frequency, 380 + 30 * h.v + 260 * slide, 0.06);
+    to(this.wash.g.gain, 0.05 + 0.012 * h.v + 0.34 * slide, 0.06);
+    if (this.lite) {
+      if (this.pan) {
+        to(this.pan.pan, clamp(h.side || 0, -0.9, 0.9), 0.05);
+      }
+      return;
+    }
+    to(this.howl2.f.frequency, (1420 - 390 * slide) * (2 - wob), 0.03);
+    to(this.howl2.g.gain, 0.85 * slide * slide * (1 - (h.loose || 0)), 0.06);
+    const u = clamp(h.v / 45, 0, 1);
+    to(this.wind.f.frequency, 260 + 1500 * u, 0.1);
+    to(this.wind.g.gain, 0.42 * u * u * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
+    to(this.whistle.f.frequency, 3600 + 5200 * (h.boost || 0) * r, 0.05);
+    to(this.whistle.g.gain, 0.5 * (h.boost || 0) * (h.boost || 0) * h.load, 0.06);
+    to(this.gravel.g.gain, 1.1 * (h.loose || 0) * clamp(h.v / 14, 0, 1), 0.05);
+    to(this.scrape.g.gain, 0.55 * (h.scrape || 0), 0.02);
+    to(this.whine.frequency, 40 + h.v * 46, 0.03);
+    to(this.whineG.gain, 0.012 * clamp(h.v / 12, 0, 1) * (0.4 + 0.6 * h.load), 0.05);
+    this.swell = Math.max(0, this.swell - dtMs / 2600);
+    to(this.crowd.g.gain, 0.5 * clamp((h.crowd || 0) * 0.5 + this.swell * 0.8, 0, 1) * (1 + 0.2 * Math.sin(t * 5.3)), 0.15);
+
+    /* the throttle shut on a full turbo: a flutter that dies away */
+    if (h.blow > 0.4 && this.wasBlow <= 0.4) {
+      for (let i = 0; i < 6; i += 1) {
+        this.shot(2100 - i * 160, 1.6, 0.42 * h.blow * (1 - i / 7), 62, 'bandpass', i * 0.052);
+      }
+    }
+    this.wasBlow = h.blow || 0;
+    /* and what fuel is left goes bang in the pipe */
+    this.popAt -= dtMs;
+    if (h.pop && this.popAt <= 0) {
+      this.popAt = 70 + 90 * Math.abs(Math.sin(t * 71));
+      this.shot(260, 0.8, 0.85, 70, 'lowpass');
+      this.shot(1500, 0.8, 0.28, 34);
+    }
+    if (h.gear !== this.wasGear) {
+      this.wasGear = h.gear;
+      this.shot(420, 1.2, 0.5, 46);
+      this.shot(2600, 2, 0.16, 24);
+    }
+  }
+
+  cheer(big) {
+    this.swell = Math.max(this.swell, big ? 1.7 : 0.8);
+  }
+
+  event(kind, hard = 0.5) {
+    if (kind === 'hit') {
+      this.tone1('sine', 95, 40, 0.5 + 0.5 * hard, 240);
+      this.shot(700, 0.5, 0.5 + 0.5 * hard, 220, 'lowpass');
+      this.shot(2700, 2.4, 0.4 * hard, 200);
+    } else if (kind === 'post') {
+      this.shot(480, 2, 0.5, 90);
+    } else if (kind === 'go') {
+      this.tone1('square', 1180, 1180, 0.1, 340);
+    } else if (kind === 'count') {
+      this.tone1('square', 590, 590, 0.09, 150);
+    } else if (kind === 'good') {
+      this.tone1('triangle', 880, 1320, 0.16, 160);
+    } else if (kind === 'link') {
+      this.tone1('triangle', 660, 990, 0.12, 110);
+    } else if (kind === 'bank') {
+      this.tone1('triangle', 1320, 1760, 0.16, 220);
+    } else if (kind === 'lose') {
+      this.tone1('sawtooth', 220, 90, 0.12, 320);
+    }
+  }
+
+  dispose() {
+    for (const n of this.nodes) {
+      try {
+        if (n.stop) {
+          n.stop();
+        }
+        n.disconnect();
+      } catch (e) {
+        /* already stopped */
+      }
+    }
+    this.nodes.length = 0;
+    this.on = false;
+  }
+}

@@ -191,7 +191,29 @@ for (const el of items) {
   cursor += w + 6;
 }
 const props = kit.finish();
-scene.add(props);
+/* ?drive=r32&livery=1: the drift car a pilot drives, in place of the row,
+ * with ?steer= and ?lean= to pose it. */
+if (params.get('drive')) {
+  const { DrawnCar } = await import('../car/drawncar.js');
+  const { bodyFor } = await import('../car/cars-drift.js');
+  const many = params.get('livery') === 'all' ? bodyFor(params.get('drive')).body.liveries.length : 1;
+  for (let i = 0; i < many; i += 1) {
+    const car = new DrawnCar(params.get('drive'), many > 1 ? i : Number(params.get('livery') ?? 0), { size: 2048 });
+    const p = car.pose.slice();
+    const a = Number(params.get('yaw') ?? 0);
+    p[0] = placed[0].x + (i - (many - 1) / 2) * 3.4;
+    p[3] = Math.cos(a);
+    p[4] = Math.sin(a);
+    p[6] = Number(params.get('lean') ?? 0);
+    p[7] = Number(params.get('steer') ?? 0);
+    p[16] = Number(params.get('brake') ?? 0);
+    car.put(p);
+    scene.add(car.root);
+    window.__car = car;
+  }
+} else {
+  scene.add(props);
+}
 let batches = 0;
 props.traverse((o) => {
   if (o.isMesh) {

@@ -256,7 +256,7 @@ export class Drive {
     if (this.drawn.me) {
       this.drawn.me.dispose();
     }
-    this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light });
+    this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
     this.group.add(this.drawn.me.root);
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
@@ -273,7 +273,7 @@ export class Drive {
       }
       /* the other car, in a paint of its own for each of the three */
       const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
-      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light });
+      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light, beam: true });
       this.group.add(this.drawn.them.root);
       this.them = new Entry(id, this);
       this.them.skill = this.prefs.skill;
@@ -1453,7 +1453,8 @@ export class Drive {
           S && S.event('lose');
           break;
         case 'hit':
-          this.say('Wall!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
+        case 'bang':
+          this.say(e.kind === 'bang' ? 'Contact!' : 'Wall!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
           break;
         default:
       }
@@ -1515,7 +1516,8 @@ export class Drive {
     const p = me.draw(ahead);
     this.drawn.me.put(p);
     if (duel) {
-      this.drawn.them.put(them.draw(ahead));
+      this.rivalPose = them.draw(ahead);
+      this.drawn.them.put(this.rivalPose);
     }
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);
@@ -1544,7 +1546,8 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    this.cams.drive(this.prefs.cam, p, dt);
+    const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
   }
 
   noise(ms, quiet) {

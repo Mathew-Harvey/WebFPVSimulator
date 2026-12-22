@@ -233,10 +233,9 @@ const VEIL = /* glsl */ `
   varying float vCut;
   varying float vAlpha;
   varying float vKind;
-  varying float vLow;
   void main() {
-    if ( vKind > 0.5 && vKind < 1.5 ) discard;
-    if ( texture2D( uMap, vUv ).r < vCut || vAlpha * clamp( vLow, 0.0, 1.0 ) < 0.3 ) discard;
+    if ( vKind > 0.5 ) discard;
+    if ( texture2D( uMap, vUv ).r < vCut || vAlpha < 0.3 ) discard;
     gl_FragColor = vec4( 1.0 );
   }
 `;
@@ -406,7 +405,7 @@ export class CarFx {
   }
 
   flame(x, y, z, vx, vz, size) {
-    this.add(x, y - size * 0.4, z, vx, 0, vz, 0.075 + 0.05 * rand(), size, 0.9, rand() * 6, 2, 1, 0.72, 0.2);
+    this.add(x, y - size * 0.4, z, vx, 0, vz, 0.06 + 0.04 * rand(), size * 0.8, 0.7, rand() * 6, 2, 1, 0.72, 0.2);
     this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
   }
 

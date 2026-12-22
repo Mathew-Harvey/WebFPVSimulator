@@ -134,14 +134,16 @@ export class Judge {
     }
     if (hit && hit.v > HARD) {
       this.hits += 1;
-      this.lose('hit');
+      this.lose(hit.car ? 'bang' : 'hit');
       hit.v = 0;
+      hit.car = false;
     } else if (hit && hit.v > 0.5 && this.sliding && this.x > 1) {
       /* a tap: the slide goes on for less */
       this.x = Math.max(1, this.x - 1);
       this.hits += 0.25;
       this.say('tap');
       hit.v = 0;
+      hit.car = false;
     }
 
     const good = a > SLIDE && a < SPUN && v > SLIDE_V && !off;

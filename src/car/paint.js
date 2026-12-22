@@ -356,6 +356,9 @@ export function carMaterial(map, {
             outgoingLight = max( outgoingLight, base * ( 0.86 + 0.3 * uNight ) );
           }
         } else {
+          /* at dusk the shade is nearly black, and a car in it is a hole:
+           * it is given back a little of the sky */
+          outgoingLight += base * mix( uCarSky, vec3( 1.0 ), 0.45 ) * uNight * 0.36 * ( 0.7 + 0.3 * normal.y );
           float shine = smoothstep( 0.66, 0.8, kind );
           float glass = smoothstep( 0.86, 0.98, kind );
           vec3 V = normalize( vViewPosition );

@@ -140,6 +140,64 @@ function shapesOf(B, cabin) {
   return { s, key };
 }
 
+/*
+ * What its lamps throw on the road once the light has gone: two pools ahead
+ * and a red one behind, on one flat sheet that goes about with the car. Flat
+ * tones with a drawn edge, like the rest of it.
+ */
+const BEAM_BACK = -7;
+const BEAM_FRONT = 25;
+function beams(B, night, brake) {
+  const g = new THREE.PlaneGeometry(BEAM_FRONT - BEAM_BACK, 9);
+  g.rotateX(-Math.PI / 2);
+  g.translate((BEAM_FRONT + BEAM_BACK) / 2, 0.034, 0);
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uNose: { value: B.nose }, uTail: { value: B.tail }, uNight: { value: night }, uBrake: brake,
+    },
+    vertexShader: `
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+      }`,
+    fragmentShader: `
+      uniform float uNose;
+      uniform float uTail;
+      uniform float uNight;
+      uniform float uBrake;
+      varying vec2 vAt;
+      void main() {
+        float d = vAt.x - uNose + 0.5;
+        float lit = 0.0;
+        if ( d > 0.0 ) {
+          float w = 0.55 + 0.2 * d;
+          float e = min( abs( vAt.y - 0.56 - 0.045 * d ), abs( vAt.y + 0.56 + 0.045 * d ) ) / w;
+          float far = d / 22.0;
+          float r = e * e + far * far;
+          lit = 0.55 * ( 1.0 - smoothstep( 0.86, 0.96, r ) ) + 0.45 * ( 1.0 - smoothstep( 0.3, 0.38, r ) );
+          lit *= smoothstep( 0.0, 0.9, d ) * ( 1.0 - 0.55 * far );
+        }
+        float b = uTail - vAt.x + 0.4;
+        float q = length( vec2( b / ( 2.4 + 2.2 * uBrake ), vAt.y / 2.1 ) );
+        float red = b > 0.0 ? ( 1.0 - smoothstep( 0.35, 1.0, q ) ) * smoothstep( 0.0, 0.7, b ) : 0.0;
+        gl_FragColor = vec4( ( vec3( 1.0, 0.83, 0.5 ) * lit * 0.42 + vec3( 1.0, 0.12, 0.08 ) * red * ( 0.16 + 0.5 * uBrake ) ) * uNight, 1.0 );
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  m.name = 'carBeams';
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'carBeams';
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -149,7 +207,7 @@ export class DrawnCar {
   /* `id` a car of ./cars-drift.js, or { body, livery } of your own. `size`
    * is the picture's width: 2048 for the one that is driven. `light` is
    * carMaterial's. */
-  constructor(id, livery = 0, { size = 1024, light = {}, shadow = true, cabin = true } = {}) {
+  constructor(id, livery = 0, { size = 1024, light = {}, shadow = true, cabin = true, beam = false } = {}) {
     const own = typeof id === 'object' ? id : bodyFor(id, livery);
     this.body = own.body;
     this.livery = own.livery;
@@ -177,6 +235,11 @@ export class DrawnCar {
     this.shade.position.y = 0.025;
     this.shade.renderOrder = 1;
     this.root.add(this.lean, this.wheels, this.shade);
+    this.beam = null;
+    if (beam && light.night > 0.2) {
+      this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
+      this.root.add(this.beam);
+    }
     this.track = this.body.track ?? [0.78, 0.785];
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
@@ -235,6 +298,10 @@ export class DrawnCar {
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();
+    if (this.beam) {
+      this.beam.geometry.dispose();
+      this.beam.material.dispose();
+    }
     blobUse -= 1;
     if (blobUse <= 0 && blobTex) {
       blobTex.dispose();

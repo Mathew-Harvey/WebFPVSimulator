@@ -201,6 +201,7 @@ export function carToCar(a, b, hit, hitB = null) {
         continue;
       }
       any = true;
+      const h0 = hit.v;
       let nx;
       let nz;
       const deep = Math.min(df, ds);
@@ -231,6 +232,9 @@ export function carToCar(a, b, hit, hitB = null) {
       }
       if (Q.push) {
         touch(Q, px, pz, -nx, -nz, deep, ix, iz, share, Q === a ? hit : (hitB || hit), both ? sA : 0);
+      }
+      if (hit.v > h0) {
+        hit.car = true;
       }
     }
   }

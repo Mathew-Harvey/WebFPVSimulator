@@ -138,6 +138,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TAKE_EVERY = 1 / 30;
 /* How often a page in a room says its marks again, with nothing new. */
 const TELL_MS = 6000;
+/* What a frame behind the set up page gives to working out who is out there. */
+const DEMO_MS = 5;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -864,28 +866,48 @@ export class Surf {
    * waves, by a figure in the pilot's colours, from the bot quad.
    */
   demo() {
-    const T = this.people.learn();
     this.state = 'page';
-    this.k += SET.length - (((this.k % SET.length) + SET.length) % SET.length) + 1;
-    const take = T[((this.k % T.length) + T.length) % T.length];
-    const from = this.k * this.at.brk.period;
-    this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3), i: 0 };
-    this.t = from + take.go + 1.2;
-    this.people.keep(this.k);
+    this.ridden = null;
+    this.people.self.on = false;
     this.people.alone(false);
     this.people.filmCut();
     this.off = null;
     this.goAt = 0;
   }
 
-  playDemo(dt) {
-    const D = this.ridden;
-    const S = this.people.self;
-    this.t += dt;
-    if (this.t > D.end) {
-      this.demo();
+  /* The next of them there is, and none until one is known. */
+  nextDemo() {
+    const n = SET.length;
+    const T = this.people.learnSome(DEMO_MS);
+    let k = this.k + 1;
+    while (k < this.k + 1 + n && !T[((k % n) + n) % n]) {
+      k += 1;
+    }
+    const take = T[((k % n) + n) % n];
+    if (!take) {
       return;
     }
+    this.k = k;
+    const from = k * this.at.brk.period;
+    this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3) };
+    this.t = from + take.go + 1.2;
+    this.people.keep(k);
+    this.people.filmCut();
+    this.off = null;
+  }
+
+  playDemo(dt) {
+    if (!this.ridden || this.t + dt > this.ridden.end) {
+      this.nextDemo();
+      if (!this.ridden) {
+        this.t += dt;
+        return;
+      }
+    }
+    const D = this.ridden;
+    const S = this.people.self;
+    this.people.learnSome(DEMO_MS);
+    this.t += dt;
     takeAt(D.take, this.at.brk, this.k, this.t, S);
     S.k = this.k;
     S.claim = false;

@@ -30,7 +30,9 @@ import { wornOf } from '../downhill/skin.js';
 import {
   KITS, SHAPES, skiGeometry, surferGeometry,
 } from './surfer.js';
-import { DOING, NAMES, takeAt, takesOf } from './takes.js';
+import {
+  DOING, NAMES, startOf, takeAt, takeSteps,
+} from './takes.js';
 import { C_CREST, C_TIP, SET } from './wave.js';
 
 /* The riders out there at once, and how many of a room's. */
@@ -290,20 +292,37 @@ export function buildSurfers(at, low = false) {
   }
 
   /* THE ONES OUT THERE */
-  let takes = [];
-  let takesFor = null;
+  /* The rides of each size of wave, kept: the same swell makes the same ones. */
+  const known = new Map();
   const now = Array.from({ length: RIDERS }, () => ({ on: false }));
-  function learn() {
-    if (takesFor !== at.brk) {
-      takesFor = at.brk;
-      takes = takesOf(at.brk);
+  function book() {
+    const { id } = at.brk.size;
+    let b = known.get(id);
+    if (!b) {
+      b = { takes: [], done: false };
+      /* the best to look at first, for whoever is waiting to look at one */
+      b.work = takeSteps(at.brk, b.takes, [2, 1, 3, 5, 0, 4]);
+      known.set(id, b);
     }
-    return takes;
+    return b;
+  }
+  /* All of them, now. */
+  function learn() {
+    return learnSome(Infinity);
+  }
+  /* A few milliseconds more of them, and those there are so far. */
+  function learnSome(ms) {
+    const b = book();
+    const until = ms === Infinity || b.done ? Infinity : performance.now() + ms;
+    while (!b.done && (until === Infinity || performance.now() < until)) {
+      b.done = b.work.next().done;
+    }
+    return b.takes;
   }
   /* Which wave rider slot i is on at t: each wave of the set has one, and a
    * ride is under three waves long, so three of them never meet. */
   function waveOf(i, t) {
-    const k = Math.floor((t - learn()[0].from) / at.brk.period);
+    const k = Math.floor((t - startOf(at.brk, 0)) / at.brk.period);
     return k - ((((k - i) % RIDERS) + RIDERS) % RIDERS);
   }
   /* The rider in slot i at t, into its own pose; `mine` is a wave nobody
@@ -313,11 +332,12 @@ export function buildSurfers(at, low = false) {
     const q = now[i];
     const k = waveOf(i, t);
     const n = SET.length;
-    if (k === mine || alone) {
+    const T = book().takes[((k % n) + n) % n];
+    if (k === mine || alone || !T) {
       q.on = false;
       return q;
     }
-    takeAt(learn()[((k % n) + n) % n], at.brk, k, t, q);
+    takeAt(T, at.brk, k, t, q);
     q.who = ((k % n) + n) % n;
     q.name = NAMES[q.who];
     return q;
@@ -621,6 +641,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
     frame,
     hide,
     learn,
+    learnSome,
     rider,
     waveOf,
     /* the wave the pilot has to themselves, or null; and nobody else at all */

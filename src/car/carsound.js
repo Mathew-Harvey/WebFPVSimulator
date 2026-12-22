@@ -43,27 +43,62 @@ const LAYERS = [2100, 4100, 6700];
 const REVS = 12;
 
 /* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
- * through [Hz, decay, level] pipes. */
-function engineLoop(ctx, rpm, cyl, pipes, rough, uneven = 0.16) {
+ * through [Hz, decay, level] pipes.
+ *
+ * An open pipe is not only its notes. Each time a valve cracks there is a
+ * front, over in a fraction of a millisecond (`edge`, of the 1.1 ms of a
+ * silenced one), and gas tearing past the lip behind it (`rasp`, how much of
+ * that rush there is). It is most of what is heard over 1 kHz, and without it
+ * a race car is an organ. `fire` is how loud each cylinder is from where it
+ * is heard, round the firing order: a vee's two banks have a pipe each. */
+function engineLoop(ctx, rpm, {
+  cyl, pipes, rough, uneven = 0.16, edge = 1, rasp = 0, fire = null, revs = REVS,
+}) {
   const rate = ctx.sampleRate;
-  const n = Math.round((REVS * 60 * rate) / rpm);
+  const n = Math.round((revs * 60 * rate) / rpm);
   const buf = ctx.createBuffer(1, n, rate);
   const out = buf.getChannelData(0);
   const kick = new Float32Array(n);
-  const fires = (REVS * cyl) / 2;
+  const fires = (revs * cyl) / 2;
   let seed = 7919 + cyl * 31;
   const rnd = () => {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return seed / 0x3fffffff - 1;
   };
-  const bank = Array.from({ length: cyl }, () => 1 + uneven * rnd());
+  const bank = Array.from({ length: cyl }, (_, i) => (1 + uneven * rnd()) * (fire ? fire[i % fire.length] : 1));
+  const rush = rasp ? new Float32Array(n) : null;
   for (let i = 0; i < fires; i += 1) {
     const at = ((i + 0.05 * rnd() * rough) * n) / fires;
     const amp = bank[i % cyl] * (1 + 0.12 * rough * rnd());
-    const w = Math.max(3, rate * 0.0011);
+    const w = Math.max(edge < 1 ? 1.5 : 3, rate * 0.0011 * edge);
     for (let k = 0; k < w * 3; k += 1) {
       const u = k / w;
       kick[(Math.floor(at) + k + n) % n] += amp * (u < 1 ? u : Math.exp(-(u - 1) * 2.2)) * (1 + 0.25 * rough * rnd());
+    }
+  }
+  if (rush) {
+    /* the gas: noise that starts with the front and is spent in two
+     * milliseconds, with the low end left to the pipes */
+    const fade = Math.exp(-1 / (rate * 0.0019));
+    const step = n / fires;
+    let puff = 0;
+    let was = 0;
+    let low = 0;
+    let next = 0;
+    let i0 = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (i >= next) {
+        puff += bank[i0 % cyl] * (1 + 0.3 * rnd());
+        i0 += 1;
+        next = i0 * step;
+      }
+      puff *= fade;
+      const x = rnd() * puff;
+      /* a rise of 6 dB an octave to 1.4 kHz, and a fall over 5 */
+      low += (x - low) * 0.18;
+      const y = x - low;
+      was += (y - was) * 0.62;
+      rush[i] = was;
     }
   }
   /* the mean off, or every pipe is pumped with the wind */
@@ -93,7 +128,7 @@ function engineLoop(ctx, rpm, cyl, pipes, rough, uneven = 0.16) {
   }
   let top = 0;
   for (let i = 0; i < n; i += 1) {
-    out[i] += (kick[i] - mean) * 0.12;
+    out[i] += (kick[i] - mean) * 0.12 + (rush ? rush[i] * rasp : 0);
     top = Math.max(top, Math.abs(out[i]));
   }
   for (let i = 0; i < n; i += 1) {
@@ -111,10 +146,10 @@ export const VOICES = {
   eight: { cyl: 8, rough: 1.2, pipes: [[74, 0.03, 1.1], [158, 0.018, 1], [390, 0.008, 0.7], [900, 0.003, 0.42]] },
   /* the race cars, through open pipes: a big eight's bark, ten that scream,
    * the flat six's hollow rasp, and the turbo six with its top let out */
-  gt8: { cyl: 8, rough: 1.05, pipes: [[88, 0.028, 1.1], [186, 0.017, 1.1], [440, 0.008, 0.9], [1050, 0.0034, 0.6], [2300, 0.0016, 0.3]] },
-  gt10: { cyl: 10, rough: 0.4, uneven: 0.05, pipes: [[165, 0.014, 0.4], [340, 0.011, 0.8], [780, 0.006, 1.2], [1650, 0.003, 1.1], [3300, 0.0014, 0.7]] },
-  gtflat: { cyl: 6, rough: 0.9, pipes: [[136, 0.022, 1], [290, 0.012, 0.8], [640, 0.008, 1.15], [1480, 0.003, 0.7], [2800, 0.0015, 0.35]] },
-  gt6t: { cyl: 6, rough: 0.8, pipes: [[104, 0.026, 1.1], [222, 0.015, 1], [470, 0.007, 0.8], [1120, 0.003, 0.5], [2000, 0.0016, 0.3]] },
+  gt8: { cyl: 8, rough: 1.05, revs: 24, edge: 0.3, rasp: 0.9, fire: [1, 0.6, 0.6, 1, 0.6, 1, 1, 0.6], pipes: [[88, 0.028, 1.1], [186, 0.017, 1.1], [440, 0.008, 0.9], [1050, 0.0034, 0.6], [2300, 0.0016, 0.3]] },
+  gt10: { cyl: 10, rough: 0.4, uneven: 0.05, revs: 24, edge: 0.3, rasp: 0.8, fire: [1, 0.8], pipes: [[165, 0.014, 0.4], [340, 0.011, 0.8], [780, 0.006, 1.2], [1650, 0.003, 1.1], [3300, 0.0014, 0.7]] },
+  gtflat: { cyl: 6, rough: 0.9, revs: 24, edge: 0.3, rasp: 0.9, fire: [1, 0.7], pipes: [[136, 0.022, 1], [290, 0.012, 0.8], [640, 0.008, 1.15], [1480, 0.003, 0.7], [2800, 0.0015, 0.35]] },
+  gt6t: { cyl: 6, rough: 0.8, revs: 24, edge: 0.4, rasp: 0.7, pipes: [[104, 0.026, 1.1], [222, 0.015, 1], [470, 0.007, 0.8], [1120, 0.003, 0.5], [2000, 0.0016, 0.3]] },
 };
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -177,7 +212,7 @@ export class CarSound {
     this.engine.connect(this.out);
     this.loops = (this.lite ? LAYERS.slice(1) : LAYERS).map((rpm) => {
       const src = keep(ctx.createBufferSource());
-      src.buffer = engineLoop(ctx, rpm, V.cyl, V.pipes, V.rough, V.uneven);
+      src.buffer = engineLoop(ctx, rpm, V);
       src.loop = true;
       const g = keep(ctx.createGain());
       g.gain.value = 0;

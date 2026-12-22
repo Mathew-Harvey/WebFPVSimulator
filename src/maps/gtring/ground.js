@@ -1,5 +1,5 @@
 /*
- * ground.js: the ground of Ryusei Ring, which is the ground the quad's
+ * ground.js: the ground of the circuit, which is the ground the quad's
  * plant is given and the ground the cars drive on. Pure and arithmetic
  * only, as ./course.js is and for its reason.
  *
@@ -35,15 +35,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  ring, nearest, roadHeight, HALF, NAME,
+  circuit, nearest, perRing, ring, roadHeight, unpack,
 } from './course.js';
 
-export const STEP = 5;
-export const X0 = -640;
-export const Z0 = -460;
-export const NX = 257;
-export const NZ = 181;
-export const BLOCK = 4;
 export const SEA = 0;
 /* The circuit's own ground reaches this far past its walls. */
 export const PAST = 1.6;
@@ -75,25 +69,58 @@ export function noise(x, z, cell, salt) {
   return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
 
-/*
- * PADS: ground laid level for what stands on it, a rectangle at one height
- * with `soft` metres round it to the land's own.
- */
-export const PADS = [
-  { name: 'paddock', x0: -270, x1: 330, z0: 128, z1: 226, h: 6.0, soft: 26 },
-  { name: 'stands', x0: -290, x1: 350, z0: 246, z1: 312, h: 6.0, soft: 6 },
-];
 /* The harbour wall: south of this line the land is the sea's bed. */
 export const quayZ = (x) => (x < -300 ? 312 - (-300 - x) * 0.25 : (x > 350 ? 312 - (x - 350) * 0.5 : 312));
 
 const smooth = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
 
-let GROUND = null;
-export function circuitGround() {
-  if (GROUND) {
-    return GROUND;
+/*
+ * WOOD, on a real circuit. A wood a kilometre deep is not drawn a tree at a
+ * time: past its first rows its ground IS its crown, lifted as high as the
+ * trees at its edge stand (./woods.js), and painted as leaves from above. So
+ * what a pilot sees from over it is what they land on, and what is under it
+ * is nobody's business. How much of a wood stands at x, z, 0 to 1: none on
+ * the pads, none by the road, and clearings where the noise says.
+ */
+const EDGE = 27;
+export function woodAt(C, x, z, past) {
+  if (!C.woods || past < EDGE) {
+    return 0;
   }
-  const R = ring();
+  let pad = 0;
+  for (const p of C.pads) {
+    const d = Math.max(p.x0 - x, x - p.x1, p.z0 - z, z - p.z1, 0);
+    pad = Math.max(pad, 1 - (d - p.soft * 0.4) / 30);
+  }
+  if (pad >= 1) {
+    return 0;
+  }
+  const v = noise(x, z, 340, 41) * 0.62 + noise(x, z, 120, 43) * 0.38;
+  const open = smooth((v - (0.76 - 0.56 * C.woods.share)) / 0.05 + 0.5);
+  return open * smooth((past - EDGE - 9 * noise(x, z, 23, 45)) / 7) * (1 - Math.max(0, pad));
+}
+
+/* A real circuit's land: its heights off a grid of the world's own, DEM
+ * metres apart, with a curve through each four, and a little of our own
+ * unevenness in it. */
+function surveyed(dem) {
+  const h = unpack(dem.h, 2);
+  const at = (i, j) => h[Math.max(0, Math.min(dem.nz - 1, j)) * dem.nx + Math.max(0, Math.min(dem.nx - 1, i))];
+  const four = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  return (x, z) => {
+    const u = (x - dem.x0) / dem.step;
+    const v = (z - dem.z0) / dem.step;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const row = (q) => four(at(i - 1, q), at(i, q), at(i + 1, q), at(i + 2, q), u - i);
+    return four(row(j - 1), row(j), row(j + 1), row(j + 2), v - j) + (noise(x, z, 41, 3) - 0.5) * 2.4 + (noise(x, z, 17, 5) - 0.5) * 1.1;
+  };
+}
+
+export const circuitGround = perRing((R) => {
+  const C = circuit();
+  const PADS = C.pads;
+  const { x0: X0, z0: Z0, nx: NX, nz: NZ, step: STEP, block: BLOCK } = C.land;
   const rim = [0, 1].map((side) => R.edge[side].map((e) => e + PAST));
 
   const samples = [];
@@ -101,8 +128,26 @@ export function circuitGround() {
     samples.push([R.x[i], R.z[i], R.y[i], Math.max(rim[0][i], rim[1][i])]);
   }
 
+  function padded(x, z, was) {
+    let h = was;
+    for (let i = 0; i < PADS.length; i += 1) {
+      const p = PADS[i];
+      const dx = Math.max(p.x0 - x, x - p.x1, 0);
+      const dz = Math.max(p.z0 - z, z - p.z1, 0);
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d < p.soft) {
+        h += (p.h - h) * smooth(1 - d / p.soft);
+      }
+    }
+    return h;
+  }
+
   /* 1: the land with nothing pressed into it */
+  const hills = C.data ? surveyed(C.data.dem) : null;
   function natural(x, z) {
+    if (hills) {
+      return padded(x, z, hills(x, z));
+    }
     let ws = 0;
     let hs = 0;
     let d2min = Infinity;
@@ -135,15 +180,7 @@ export function circuitGround() {
         h += free * most * u * (0.55 + 0.5 * cleft) + free * (noise(x, z, 17, 23) - 0.5) * 7 * Math.min(1, u * 4);
       }
     }
-    for (let i = 0; i < PADS.length; i += 1) {
-      const p = PADS[i];
-      const dx = Math.max(p.x0 - x, x - p.x1, 0);
-      const dz = Math.max(p.z0 - z, z - p.z1, 0);
-      const d = Math.sqrt(dx * dx + dz * dz);
-      if (d < p.soft) {
-        h += (p.h - h) * smooth(1 - d / p.soft);
-      }
-    }
+    h = padded(x, z, h);
     /* the sea: the land comes to the quay at its own height and stops */
     const q = z - quayZ(x);
     if (q > -24) {
@@ -162,6 +199,9 @@ export function circuitGround() {
   const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
   /* how far past the wall each node is, metres; negative inside */
   const past = new Float64Array(NX * NZ).fill(99);
+  /* how high the wood's crown is over the ground there */
+  const crown = new Float64Array(NX * NZ);
+  const reach = C.data ? 24 : 16;
   for (let j = 0; j < NZ; j += 1) {
     for (let i = 0; i < NX; i += 1) {
       const x = X0 + i * STEP;
@@ -174,9 +214,14 @@ export function circuitGround() {
         past[j * NX + i] = a - e;
         const road = roadHeight(R, near.i, near.j, near.t, near.d);
         /* under it, a step down, and then up or down to the land's own */
-        h = road - 0.4 + (h - road + 0.4) * smooth((a - e - STEP * 1.5) / 16);
+        h = road - 0.4 + (h - road + 0.4) * smooth((a - e - STEP * (C.data ? 1 : 1.5)) / reach);
       }
-      H[j * NX + i] = h;
+      const wood = woodAt(C, x, z, past[j * NX + i]);
+      if (wood > 0) {
+        const tall = C.woods.tall[0] + (C.woods.tall[1] - C.woods.tall[0]) * noise(x, z, 90, 47);
+        crown[j * NX + i] = wood * tall * (0.6 + 0.24 * noise(x, z, 14, 49));
+      }
+      H[j * NX + i] = h + crown[j * NX + i];
     }
   }
 
@@ -184,6 +229,7 @@ export function circuitGround() {
   const bx = (NX - 1) / BLOCK;
   const bz = (NZ - 1) / BLOCK;
   const coarse = new Uint8Array(bx * bz);
+  const fine = C.data ? 96 : 78;
   for (let b = 0; b < bz; b += 1) {
     for (let a = 0; a < bx; a += 1) {
       const cx = X0 + (a + 0.5) * BLOCK * STEP;
@@ -194,12 +240,12 @@ export function circuitGround() {
         const dz = cz - samples[q][1];
         d2 = Math.min(d2, dx * dx + dz * dz);
       }
-      const quay = Math.abs(cz - quayZ(cx)) < BLOCK * STEP;
+      const quay = C.sea && Math.abs(cz - quayZ(cx)) < BLOCK * STEP;
       let pad = false;
       for (const p of PADS) {
         pad = pad || (cx > p.x0 - 40 && cx < p.x1 + 40 && cz > p.z0 - 40 && cz < p.z1 + 40);
       }
-      coarse[b * bx + a] = d2 > 78 * 78 && !quay && !pad ? 1 : 0;
+      coarse[b * bx + a] = d2 > fine * fine && !quay && !pad ? 1 : 0;
     }
   }
   const at = (i, j) => H[j * NX + i];
@@ -257,14 +303,13 @@ export function circuitGround() {
       return roadHeight(R, scratch.i, scratch.j, scratch.t, scratch.d);
     }
     const h = land(x, z);
-    return h < SEA ? SEA : h;
+    return C.sea && h < SEA ? SEA : h;
   }
 
-  GROUND = {
-    R, rim, land, inside, floor, past, coarse, bx, bz, grid: { x0: X0, z0: Z0, step: STEP, nx: NX, nz: NZ, H }, name: NAME,
+  return {
+    R, rim, land, inside, floor, past, coarse, crown, bx, bz, grid: { x0: X0, z0: Z0, step: STEP, nx: NX, nz: NZ, H }, name: R.name,
   };
-  return GROUND;
-}
+});
 
 /*
  * WHAT A TYRE STANDS ON, for one car: a function (x, z, out) the car model
@@ -310,20 +355,21 @@ export function tyreGround() {
     o.nx = nx;
     o.nz = nz;
     o.ny = l;
-    if (a <= HALF) {
+    const half = R.half[i];
+    if (a <= half) {
       const off = d - R.lineD[i];
       const o1 = (off < 0 ? -off : off) - 2;
       o.grip = o1 > 0 ? 1.01 - 0.035 * (o1 > 3 ? 1 : o1 / 3) : 1.01;
       return;
     }
     const kerb = R.kerb[side][i];
-    if (kerb > 0.3 && a < HALF + kerb) {
+    if (kerb > 0.3 && a < half + kerb) {
       o.grip = 0.96;
       o.rough = 0.34;
       o.kind = 'kerb';
       return;
     }
-    if (a < HALF + kerb + 0.9 && kerb > 0.3) {
+    if (a < half + kerb + 0.9 && kerb > 0.3) {
       /* the strip of green carpet behind a kerb */
       o.grip = 0.82;
       o.rough = 0.2;
@@ -331,7 +377,7 @@ export function tyreGround() {
       return;
     }
     const trap = R.trap[side][i];
-    if (trap > 0 && a > HALF + trap) {
+    if (trap > 0 && a > half + trap) {
       o.grip = 0.62;
       o.rough = 0.7;
       o.drag = 5.2;

@@ -1,5 +1,5 @@
 /*
- * layout.js: everything that stands at Ryusei Ring: the walls round the
+ * layout.js: everything that stands at a circuit, and at Ryusei Ring: the walls round the
  * lap, the pits, the stands, the bridges, the gallery through the ridge, the
  * shrine at Torii, the gate in the sea, the lighthouse, the trees and the
  * people. Pure data on the North Pole's builder (../northpole/frame.js), so
@@ -33,26 +33,27 @@
  */
 import { Pole, rng } from '../northpole/frame.js';
 import {
-  ring, nearest, pointAt, HALF, RAIL,
+  circuit, nearest, perRing, pointAt, RAIL,
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
+import { plant } from './plant.js';
+import { dressReal } from './trackside.js';
 
 /* The squares things are filed under: big for what is seen from afar, small
  * for dressing drawn only near the camera. */
 export function chunkAt(x, z) {
-  return `gt${Math.floor((x + 700) / 175)}${Math.floor((z + 525) / 175)}`;
+  return `gt${Math.floor((x + 700) / 175)}_${Math.floor((z + 525) / 175)}`;
 }
 const nearAt = (x, z) => `nn${Math.floor((x + 700) / 60)}_${Math.floor((z + 525) / 60)}`;
 export function fileUnder(p, x, z) {
   return (p && p.chunk) || (p && p.near ? nearAt(x, z) : chunkAt(x, z));
 }
 
+/* The garages and the stands' own measures; how far along they run is the
+ * circuit's (./circuits.js). */
 export const PIT = {
-  x0: -196, x1: 204, wall: 224.6, z0: 190, z1: 207, bay: 16.6,
+  wall: 224.6, z0: 190, z1: 207, bay: 16.6,
 };
-export const STANDS = [
-  { x0: -204, x1: -84 }, { x0: -66, x1: 66 }, { x0: 84, x1: 204 },
-];
 export const STAND = { z0: 251, rows: 11, deep: 0.95, rise: 0.52, roof: 14.6 };
 /* The gallery along the ridge, by the lap. */
 export const GALLERY = { a: 1308, b: 1392 };
@@ -71,15 +72,11 @@ export function beyond(x, z) {
   return Math.abs(at.d) - G.rim[at.d < 0 ? 0 : 1][at.i];
 }
 
-let BUILT = null;
-export function buildLayout() {
-  if (BUILT) {
-    return BUILT;
-  }
+export const buildLayout = perRing((C) => {
   const B = new Pole();
   const R = rng(3107);
   const G = circuitGround();
-  const C = ring();
+  const set = circuit();
   B.people = [];
   B.fans = [];
   B.trees = [];
@@ -93,7 +90,6 @@ export function buildLayout() {
   B.lamps = [];
   B.parked = [];
   const gaps = [];
-  const P = {};
   const taken = [];
   const take = (x0, z0, x1, z1) => taken.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
   const free = (x, z, r) => {
@@ -106,15 +102,23 @@ export function buildLayout() {
   };
   const person = (x, y, z, cheer) => B.people.push({ x, y, z, cheer: Boolean(cheer) });
 
-  walls(B, C, R);
-  pits(B, C, R, gaps, person, take);
-  stands(B, C, R, gaps, person, take);
-  bridges(B, C, R, gaps, take);
-  gallery(B, C, R, gaps, take);
-  shrine(B, C, R, G, gaps, person, take);
-  harbour(B, C, R, G, gaps, take);
-  banks(B, C, R, G, person, take, free);
-  forest(B, C, R, G, free);
+  walls(B, C, set);
+  pits(B, C, set, R, gaps, person, take);
+  stands(B, set, R, gaps, person, take);
+  gantry(B, C, gaps, take);
+  if (set.real) {
+    dressReal(B, C, set, R, G, {
+      gaps, person, take, free, flag: (x, y, z, h, m) => flag(B, x, y, z, h, m), teams: TEAMS,
+    });
+    plant(B, C, set, R, G, { free, beyond });
+  } else {
+    bridges(B, C, R, gaps, take);
+    gallery(B, C, R, gaps, take);
+    shrine(B, C, R, G, gaps, person, take);
+    harbour(B, C, R, G, gaps, take);
+    banks(B, C, R, G, person, take, free);
+    forest(B, C, R, G, free);
+  }
 
   /* filed by where they are */
   const file = (p, x, z) => {
@@ -149,12 +153,10 @@ export function buildLayout() {
     w.chunk = fileUnder(w, (w.a[0] + w.b[0]) / 2, (w.a[2] + w.b[2]) / 2);
   }
 
-  BUILT = {
+  return {
     B, parts: B.P.list, gaps, spawn: spawnOf(C), G, C,
   };
-  void P;
-  return BUILT;
-}
+});
 
 /* The pads: in the pit lane, a little short of the line, looking down the
  * straight the way the cars go. */
@@ -174,7 +176,7 @@ function spawnOf(C) {
  * is a run of capsules along its foot and its rail, sunk so their faces
  * stand where the wall's does.
  */
-function walls(B, C) {
+function walls(B, C, set) {
   const n = C.n;
   const { every, back } = RAIL;
   for (let side = 0; side < 2; side += 1) {
@@ -186,7 +188,7 @@ function walls(B, C) {
       const z = C.z[i] + C.hx[i] * d;
       const p = pointAt(i * C.step, sg * C.edge[side][i], {});
       pts.push({
-        x, y: p.y, z, i, s: i * C.step, tyre: C.trap[side][i] > 0 && C.edge[side][i] > HALF + 13, city: z > 205,
+        x, y: p.y, z, i, s: i * C.step, tyre: C.trap[side][i] > 0 && C.edge[side][i] > C.half[i] + 13, city: z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
     for (let k = 0; k < pts.length; k += 1) {
@@ -205,9 +207,10 @@ function walls(B, C) {
 
 const TEAMS = ['dhRed', 'dhNavy', 'dhTeal', 'dhYellow', 'dhOrange', 'dhPurple', 'dhLime', 'dhWhite'];
 
-function pits(B, C, R, gaps, person, take) {
+function pits(B, C, set, R, gaps, person, take) {
   const y = 6;
-  const { x0, x1, z0, z1, bay } = PIT;
+  const { z0, z1, bay } = PIT;
+  const { x0, x1 } = set.pit;
   take(x0 - 30, z0 - 8, x1 + 30, 226);
   const n = Math.floor((x1 - x0) / bay);
   /* the garages: a floor, piers between the doors, a back wall, and the
@@ -292,8 +295,8 @@ function pits(B, C, R, gaps, person, take) {
   }
 
   /* the paddock behind: transporters in rows, awnings, tents */
-  for (let k = 0; k < 10; k += 1) {
-    const x = x0 + 22 + k * 38;
+  for (let k = 0; k < set.trucks.n; k += 1) {
+    const x = set.trucks.x + k * 38;
     const team = TEAMS[(k * 5 + 2) % TEAMS.length];
     for (const z of [150, 168]) {
       const q = x + (z > 160 ? 6 : 0) + R.range(-1.5, 1.5);
@@ -319,12 +322,15 @@ function truck(B, x, y, z, m, box) {
 /* The stands                                                          */
 /* ------------------------------------------------------------------ */
 
-function stands(B, C, R, gaps, person, take) {
+function stands(B, set, R, gaps, person, take) {
   const y = 6;
   const { z0, rows, deep, rise, roof } = STAND;
   const z1 = z0 + rows * deep;
-  take(-215, 244, 215, 284);
-  STANDS.forEach((s, si) => {
+  const from = set.stands[0][0] - 2;
+  const to = set.stands[set.stands.length - 1][1] + 2;
+  take(from - 9, 244, to + 9, 284);
+  set.stands.forEach(([left, right, words], si) => {
+    const s = { x0: left, x1: right };
     const cols = [];
     /* the seats: a step a row, each its own solid, in blocks with a stair
      * between them */
@@ -375,25 +381,27 @@ function stands(B, C, R, gaps, person, take) {
       B.hidden(s.x0 - 1, ha, a, s.x1 + 1, ha + 0.45, b, 'wall', 'stand roof');
     }
     B.box('dhWhite', s.x0 - 1.02, y + roof - 0.72, z0 - 3.06, s.x1 + 1.02, y + roof - 0.2, z0 - 2.9, { name: 'stand fascia' });
-    const words = ['ring', 'webfpv', 'grid'][si];
     B.prints.push({ x: (s.x0 + s.x1) / 2, y: y + roof + 0.9, z: z0 - 2.98, w: 34, h: 2.5, face: 'z-', print: words, board: true });
     B.box('dhNavy', (s.x0 + s.x1) / 2 - 17.2, y + roof - 0.4, z0 - 2.94, (s.x0 + s.x1) / 2 + 17.2, y + roof + 2.25, z0 - 2.7, { name: 'stand board' });
     gaps.push({
-      x: (s.x0 + s.x1) / 2, z: z0 - 1, w: 40, h0: y + 4, h1: y + roof - 1, along: 'x', name: ['West stand', 'Main stand', 'East stand'][si],
+      x: (s.x0 + s.x1) / 2, z: z0 - 1, w: 40, h0: y + 4, h1: y + roof - 1, along: 'x', name: set.stands.length === 3 ? ['West stand', 'Main stand', 'East stand'][si] : (si ? 'East stand' : 'Main stand'),
     });
     for (let k = 0; k < 9; k += 1) {
       flag(B, s.x0 + 4 + (k * (s.x1 - s.x0 - 8)) / 8, y + roof + 1.3, z1 + 1.6, 4.4, TEAMS[(k + si * 3) % TEAMS.length]);
     }
   });
   /* the two ways up between them, open from the harbour to the road */
-  for (const [a, b, nm] of [[-84, -66, 'West steps'], [66, 84, 'East steps']]) {
+  for (let k = 0; k + 1 < set.stands.length; k += 1) {
+    const a = set.stands[k][1];
+    const b = set.stands[k + 1][0];
+    const nm = k ? 'East steps' : 'West steps';
     gaps.push({ x: (a + b) / 2, z: 262, w: 16, h0: 6.2, h1: 17, along: 'x', name: nm });
   }
   /* the catch fence before the stands and along the pit wall: posts and
    * wire you can see through and a quad cannot fly through */
-  B.fences.push({ x0: -206, x1: 206, z: 247.6, y, h: 4.2 });
-  for (let x = -206; x < 206; x += 20.6) {
-    B.hidden(x, y, 247.52, Math.min(206, x + 20.6), y + 4.2, 247.68, 'wall', 'catch fence');
+  B.fences.push({ x0: from, x1: to, z: 247.6, y, h: 4.2 });
+  for (let x = from; x < to; x += 20.6) {
+    B.hidden(x, y, 247.52, Math.min(to, x + 20.6), y + 4.2, 247.68, 'wall', 'catch fence');
   }
 }
 
@@ -407,8 +415,8 @@ function flag(B, x, y, z, h, m) {
 /* Over the road                                                       */
 /* ------------------------------------------------------------------ */
 
-function bridges(B, C, R, gaps, take) {
-  /* THE GANTRY: the lights, square over the line */
+/* THE GANTRY: the lights, square over the line */
+function gantry(B, C, gaps, take) {
   {
     const p = pointAt(C.startS - 1.5, 0, {});
     const y = p.y;
@@ -432,6 +440,9 @@ function bridges(B, C, R, gaps, take) {
     take(p.x - 2, a - 1, p.x + 2, b + 1);
     gaps.push({ x: p.x, z: p.z, w: 18, h0: y + 0.4, h1: y + 5.4, along: 'z', name: 'Start lights' });
   }
+}
+
+function bridges(B, C, R, gaps, take) {
   /* THE FOOTBRIDGE, before Tobari, with the harbour behind it */
   {
     const p = pointAt(FOOT, 0, {});
@@ -455,7 +466,7 @@ function bridges(B, C, R, gaps, take) {
       B.box('dhRed', p.x - 2.02, y + 7.2, z - 0.05, p.x - 1.93, y + 8.2, z + 0.05, { solid: false, fine: true });
       B.box('dhRed', p.x + 1.93, y + 7.2, z - 0.05, p.x + 2.02, y + 8.2, z + 0.05, { solid: false, fine: true });
     }
-    B.prints.push({ x: p.x + 2.08, y: y + 6.86, z: p.z, w: 20, h: 1.1, face: 'x+', print: 'tobari' });
+    B.prints.push({ x: p.x + 2.08, y: y + 6.86, z: p.z, w: 20, h: 1.1, face: 'x+', print: 'one' });
     take(p.x - 4, a - 3, p.x + 4, b + 3);
     gaps.push({ x: p.x, z: p.z, w: 18, h0: y + 0.4, h1: y + 6.3, along: 'z', name: 'Red bridge' });
   }
@@ -524,7 +535,7 @@ function gallery(B, C, R, gaps, take) {
     }
   }
   take(Math.min(a.x, b.x) - 4, a.z - 18, Math.max(a.x, b.x) + 4, a.z + 17);
-  B.prints.push({ x: a.x - 0.4, y: a.y + 7.15, z: a.z, w: 12, h: 0.9, face: 'x-', print: 'mine' });
+  B.prints.push({ x: a.x - 0.4, y: a.y + 7.15, z: a.z, w: 12, h: 0.9, face: 'x-', print: 'two' });
   gaps.push({ x: a.x - 0.5, z: a.z, w: 22, h0: a.y + 0.4, h1: a.y + 5.9, along: 'z', name: 'Ridge gallery' });
   const m = pointAt(GALLERY.a + (L * 5.5) / n, 0, {});
   gaps.push({ x: m.x, z: m.z + 13, w: 4.4, h0: m.y + 1.2, h1: m.y + 6, along: 'x', name: 'Between the columns' });

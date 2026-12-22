@@ -141,7 +141,7 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById } from './maps/registry.js';
+import { MAPS, mapById, onRing } from './maps/registry.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -548,7 +548,10 @@ MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 10;
+MAP_MODULE_COUNT.gtring = 16;
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel']) {
+  MAP_MODULE_COUNT[id] = 18;
+}
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -594,6 +597,10 @@ const MAP_MODULE_PREFIX = {
   dhridge: '/src/maps/downhill/',
   surf: '/src/maps/surf/',
   gtring: '/src/maps/gtring/',
+  gteifel: '/src/maps/gtring/',
+  gtparco: '/src/maps/gtring/',
+  gtardennes: '/src/maps/gtring/',
+  gteifelgp: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -642,7 +649,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {
@@ -1963,6 +1970,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * here allocates on a frame.
    */
   let trafficOn = false;
+  /* A map may drive its cars itself, where the module's roads are too short
+   * for it (view.driven, src/maps/gtring/driven.js): a pose is still a pure
+   * function of the clock, and the craft meets them as pushSails' boxes. */
+  function readCars(clock, out) {
+    if (view.driven) {
+      view.driven.poses(clock, out);
+    } else {
+      readVehicles(sim, out);
+    }
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -2003,8 +2020,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (trafficOn) {
       /* Both drawn poses from the new map's cars, so no frame draws a car
        * between this map and the last. */
-      readVehicles(sim, carPrev);
-      readVehicles(sim, carCurr);
+      readCars(0, carPrev);
+      readCars(0, carCurr);
     }
   }
 
@@ -2012,7 +2029,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * train. The world report numbers mover m as -2 - m. */
   function moverKind(m) {
     if (sails && m >= sails.base) {
-      return 'boom';
+      return view.driven ? 'car' : 'boom';
     }
     return trafficOn && carCurr[m] && carCurr[m].on ? 'car' : 'train';
   }
@@ -2032,16 +2049,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * the smoke's feed. `feed` is false on the launch stand, where the craft
    * is held and chases nothing. */
   function trafficStep(clock, st, i, steps, feed) {
-    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0) {
+    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0 || (view.driven && worldReport[0] > 0 && worldReport[3] <= -2)) {
       carTouched = true;
     }
     if (i === steps - 2) {
-      readVehicles(sim, carPrev);
+      readCars(clock, carPrev);
     }
     if (clock % CHASE_EVERY !== 0) {
       return;
     }
-    readVehicles(sim, carFeed);
+    readCars(clock, carFeed);
     view.carTick(clock, carFeed);
     carTickLast = clock;
     if (!feed) {
@@ -2261,7 +2278,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* After a stretch of stepping: the pose the craft's stateCurr is at. */
   function trafficAfterSteps() {
-    readVehicles(sim, carCurr);
+    readCars(simTimeMs, carCurr);
     carStepped = true;
     carClockRead = simTimeMs;
   }
@@ -2281,7 +2298,7 @@ export async function boot({ loading, bootStart, mapId }) {
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
       setVehicleClock(sim, t);
-      readVehicles(sim, carFeed);
+      readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
@@ -2301,9 +2318,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
       setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
-      readVehicles(sim, carPrev);
+      readCars(clock > 0 ? clock - 1 : 0, carPrev);
       setVehicleClock(sim, clock);
-      readVehicles(sim, carCurr);
+      readCars(clock, carCurr);
       carClockRead = clock;
     }
     carStepped = false;
@@ -10854,9 +10871,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'gtring' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || onRing(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : view.id === 'gtring' ? 'Ryusei Ring' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -13655,7 +13672,7 @@ export async function boot({ loading, bootStart, mapId }) {
             sim.step(steps - 1);
             statePrev = readState();
             if (trafficOn) {
-              readVehicles(sim, carPrev);
+              readCars(simTimeMs + steps - 1, carPrev);
             }
           } else {
             statePrev = stateCurr;

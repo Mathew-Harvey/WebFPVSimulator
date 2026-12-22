@@ -573,6 +573,7 @@ async function sceneMenu() {
       ['mg-moto', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dhsteps', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dhridge', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-gtring', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-surf', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dogfight', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'dogfight')", 1],
       ['mg-ribbon', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'ribbon')", 1],
@@ -858,7 +859,7 @@ async function sceneLoadKeys() {
  * judge, and the end of the take ends the round with a table.
  */
 async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
-  console.log(`${map === 'drift' ? 'driftbots' : 'downhill'}: ${label} with bots`);
+  console.log(`${{ drift: 'driftbots', gtring: 'gtquad' }[map] || 'downhill'}: ${label} with bots`);
   const { page, ev, until } = await flying(map);
   try {
     await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
@@ -2049,6 +2050,8 @@ try {
     await sceneDriftBots('dhsteps', 'Sakamichi Steps');
     await sceneDriftBots('dhridge', 'Raijin Ridge');
   }
+  /* Filming the race cars is that round too. */
+  if (wanted('gtquad')) await sceneDriftBots('gtring', 'Ryusei Ring');
   if (wanted('surffilm')) await sceneDriftBots('surf', 'Ryujin Point');
   if (wanted('surf')) await sceneSurf();
   if (wanted('surftouch')) await sceneSurfTouch();

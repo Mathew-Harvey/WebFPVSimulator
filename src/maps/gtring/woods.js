@@ -1,0 +1,197 @@
+/*
+ * woods.js: the trees of a real circuit, drawn. ./plant.js says where.
+ *
+ * TWO OF EACH TREE. Near the lens a tree is one of ./trees.js's, two shapes
+ * of each kind, turned and sized and drawn many at a time; past NEAR it is
+ * two dozen flat colours in the same outline, all of a square's in one mesh.
+ * A square is one or the other, so nothing is worked out a tree at a time
+ * and what a frame does is look at how far off some hundreds of squares are.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { treeMeshes } from './trees.js';
+
+const SQUARE = 96;
+const NEAR = { low: 84, medium: 128, high: 190 };
+const FAR = { low: 620, medium: 900, high: 1300 };
+/* The height the near ones are modelled at. */
+const TALL = 16;
+
+const hue = (hex) => {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+};
+/* The far ones: rings of [height, reach] from the hem up, with a colour. */
+const PLAIN = {
+  sugi: { n: 5, rings: [[0.1, 0.17, 0x1d4440], [0.42, 0.115, 0x38704a], [0.44, 0.145, 0x29594a], [0.98, 0.004, 0x7ea652]] },
+  round: { n: 6, rings: [[0.26, 0.12, 0x2a5545], [0.46, 0.35, 0x4a8547], [0.72, 0.31, 0x82b24c], [0.98, 0.08, 0xc0d45c]] },
+  matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
+};
+
+function plainInto(q, t) {
+  const P = PLAIN[t.kind];
+  const { n } = P;
+  const base = q.n;
+  P.rings.forEach(([u, r, c], k) => {
+    const [cr, cg, cb] = hue(c);
+    for (let i = 0; i < n; i += 1) {
+      const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
+      const x = Math.cos(a);
+      const z = Math.sin(a);
+      q.pos.push(t.x + x * r * t.h, t.y + u * t.h, t.z + z * r * t.h);
+      const up = -0.5 + k * 0.55;
+      const l = 1 / Math.sqrt(1 + up * up);
+      q.nor.push(x * l, up * l, z * l);
+      const s = 0.9 + 0.2 * (((t.x * 7.3 + t.z * 3.1) % 1 + 1) % 1);
+      q.col.push(cr * s, cg * s, cb * s);
+    }
+  });
+  for (let k = 0; k + 1 < P.rings.length; k += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const j = (i + 1) % n;
+      const a = base + k * n + i;
+      const b = base + k * n + j;
+      q.idx.push(a, a + n, b, b, a + n, b + n);
+    }
+  }
+  q.n += P.rings.length * n;
+}
+
+/*
+ * `list` is ./plant.js's. Returns { group, frame(camera position), dispose }.
+ * `material` paints both.
+ */
+export function woodMeshes(list, material, { low, tier }) {
+  const group = new THREE.Group();
+  group.name = 'woods';
+  const shapes = {};
+  for (const kind of Object.keys(PLAIN)) {
+    if (list.some((t) => t.kind === kind)) {
+      shapes[kind] = [101, 733].map((seed) => treeMeshes([{
+        kind, x: 0, y: 0, z: 0, h: TALL, near: true, seed,
+      }], material, low)[0].geometry);
+    }
+  }
+  const squares = new Map();
+  for (const t of list) {
+    const key = Math.floor(t.x / SQUARE) * 65536 + Math.floor(t.z / SQUARE);
+    let q = squares.get(key);
+    if (!q) {
+      q = { trees: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+      squares.set(key, q);
+    }
+    q.trees.push(t);
+    q.x0 = Math.min(q.x0, t.x);
+    q.x1 = Math.max(q.x1, t.x);
+    q.z0 = Math.min(q.z0, t.z);
+    q.z1 = Math.max(q.z1, t.z);
+  }
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const P = new THREE.Vector3();
+  const S = new THREE.Vector3();
+  const out = [];
+  let turn = 0;
+  for (const q of squares.values()) {
+    turn += 1;
+    const far = { pos: [], nor: [], col: [], idx: [], n: 0 };
+    const kinds = {};
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const t of q.trees) {
+      plainInto(far, t);
+      (kinds[t.kind] = kinds[t.kind] || []).push(t);
+      lo = Math.min(lo, t.y);
+      hi = Math.max(hi, t.y + t.h);
+    }
+    const ball = new THREE.Sphere(new THREE.Vector3((q.x0 + q.x1) / 2, (lo + hi) / 2, (q.z0 + q.z1) / 2), Math.hypot(q.x1 - q.x0 + 12, hi - lo, q.z1 - q.z0 + 12) / 2);
+    const near = [];
+    for (const [kind, trees] of Object.entries(kinds)) {
+      const m = new THREE.InstancedMesh(shapes[kind][turn % 2], material, trees.length);
+      trees.forEach((t, i) => {
+        const k = t.h / TALL;
+        m.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.spin), S.set(k, k, k)));
+      });
+      m.boundingSphere = ball;
+      m.name = 'trees';
+      m.castShadow = true;
+      m.receiveShadow = !low;
+      m.matrixAutoUpdate = false;
+      m.visible = false;
+      near.push(m);
+      group.add(m);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(far.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(far.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(far.col, 3));
+    g.setIndex(far.idx);
+    g.boundingSphere = ball;
+    const m = new THREE.Mesh(g, material);
+    m.name = 'trees far';
+    m.receiveShadow = !low;
+    m.matrixAutoUpdate = false;
+    m.visible = false;
+    group.add(m);
+    out.push({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: m, is: -1 });
+  }
+  const n2 = NEAR[tier] * NEAR[tier];
+  const f2 = FAR[tier] * FAR[tier];
+  let lx = Infinity;
+  let lz = Infinity;
+  return {
+    group,
+    squares: out,
+    /* which of the two each square is: asked again every few metres */
+    frame(at) {
+      if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
+        return;
+      }
+      lx = at.x;
+      lz = at.z;
+      for (let i = 0; i < out.length; i += 1) {
+        const q = out[i];
+        const dx = Math.max(q.x0 - lx, lx - q.x1, 0);
+        const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
+        const d = dx * dx + dz * dz;
+        const is = d < n2 ? 1 : (d < f2 ? 2 : 0);
+        if (is !== q.is) {
+          q.is = is;
+          q.far.visible = is === 2;
+          for (const m of q.near) {
+            m.visible = is === 1;
+          }
+        }
+      }
+    },
+    dispose() {
+      for (const l of Object.values(shapes)) {
+        for (const g of l) {
+          g.dispose();
+        }
+      }
+      for (const q of out) {
+        q.far.geometry.dispose();
+        for (const m of q.near) {
+          m.dispose();
+        }
+      }
+    },
+  };
+}

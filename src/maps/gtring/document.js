@@ -19,6 +19,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+/* The plan's measure is the sky's: how far off the hills and the dome stand
+ * is worked out from it, and on the big ones they go with the eye (./index.js),
+ * so it is not the ground's. */
 export const W = 1240;
 export const D = 900;
 

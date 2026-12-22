@@ -80214,3 +80214,9 @@ For somebody in front of a wheel. A real screen on a desk covers so many degrees
 - Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.

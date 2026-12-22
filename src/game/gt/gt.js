@@ -400,8 +400,16 @@ export class GtGame {
     });
     const w = this.device;
     const set = Boolean(w && w.ready);
+    if (!this.hasTouch || set) {
+      rows.push({
+        name: 'Steering wheel',
+        value: set ? (w.name || 'Set up') : 'Set up',
+        small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
+        turn: () => this.wheelPage(),
+      });
+    }
     /* only where it is looked through, or where somebody is likely to */
-    if (set || p.cam === 'cockpit' || p.cam === 'bonnet') {
+    if (set || (!this.hasTouch && (p.cam === 'cockpit' || p.cam === 'bonnet'))) {
       const near = FOVS.reduce((a, v) => (v && Math.abs(v - p.fov) < Math.abs(a - p.fov) ? v : a), 65);
       rows.push({
         name: 'View from the seat',
@@ -410,14 +418,6 @@ export class GtGame {
         turn: (d) => {
           p.fov = FOVS[turn(FOVS, p.fov ? FOVS.indexOf(near) : 0, d)];
         },
-      });
-    }
-    if (!this.hasTouch || set) {
-      rows.push({
-        name: 'Steering wheel',
-        value: set ? (w.name || 'Set up') : 'Set up',
-        small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
-        turn: () => this.wheelPage(),
       });
     }
     return rows;

@@ -1784,8 +1784,14 @@ export class Surf {
      * does: in the barrel that is the way out of it */
     this.v3.set(S.fx + (S.tube ? 0.35 : 0), S.fy * (S.tube ? 0.15 : 0.5), S.fz + (S.tube ? 1.6 : 0.55)).normalize();
     L.f.lerp(this.v3, k).normalize();
-    this.v3.set(S.nx * 0.45, S.ny * 0.45 + 0.55, S.nz * 0.45).normalize();
-    L.n.lerp(this.v3, k).normalize();
+    /* A head stays nearly upright over a board that does not, and the more so
+     * in a barrel, where the board is on a wall: leant over with it there, the
+     * roof and the way out were off the top of the picture. */
+    const lean = S.tube ? 0.16 : 0.2;
+    this.v3.set(S.nx * lean, S.ny * lean + 1 - lean, S.nz * lean).normalize();
+    L.n.lerp(this.v3, S.tube ? k * 0.4 : k).normalize();
+    /* and in there they look out, and not at their feet */
+    L.d = L.d === undefined ? -2.6 : L.d + ((S.tube ? 0.3 : -2.6) - L.d) * k * 0.4;
     const tall = 1.8 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
     /* a hand's breadth behind the eyes, or the board they are on is under the
@@ -1795,7 +1801,7 @@ export class Surf {
     cam[2] = S.z + S.nz * tall + S.fz * -0.6;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
-    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? -2 : -2.6);
+    this.v3.add(this.fv).addScaledVector(L.n, L.d);
     cam[3] = this.v3.x;
     cam[4] = this.v3.y;
     cam[5] = this.v3.z;

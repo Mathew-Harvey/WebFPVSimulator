@@ -79709,7 +79709,7 @@ References: one browser surfing game was played (2D, all timing off the lip), on
 - FLOW: one good thing after another without a rest multiplies what is scored, and standing about loses it. Grabs in the air, tail slides, backflips, pumping for speed, a jump that is held and let go. 24 goals. Arms up after a good one.
 - A lesson a move at a time, ticked by doing it and not by reading it. A tip is up as long as it takes to read, names the key or the button in the pilot's hand, and is not said again for a while.
 - THE BARREL. The wall used to catch the lens and drag it to a metre behind the surfer for two seconds, in the best moment of the wave. It gives sideways now, never comes closer than 4.3 m and never goes under water, on all three sizes. "Keep holding" is said as the lip comes over: `check:surf` surfs with a hand that does only what the tip says, and gets into a barrel and out of it 18 times of 18.
-- Your own eyes see your own board and feet. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
+- Your own eyes see your own board and feet, and the head stays nearly upright over a board that leans. It used to lean with it and look at its feet, so in a barrel the roof and the way out were off the top of the picture. Now that is what they see. Through one ride on Heavy the lens was never in the water, 1271 frames. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
 - The set up page, results, keys and pad are the ones every mini game has (`docs/mini-games-pattern.md`).
 
 ### The bots, the film, the rooms, Steam

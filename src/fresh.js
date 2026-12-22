@@ -872,6 +872,7 @@
     'src/ui/filmhud.js',
     'src/ui/filmscreen.js',
     'src/ui/firstflight.js',
+    'src/ui/gamesheet.js',
     'src/ui/gatepages.js',
     'src/ui/goathud.js',
     'src/ui/herdhud.js',

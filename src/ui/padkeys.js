@@ -154,6 +154,17 @@ export function openPadRow(panel, {
   };
 }
 
+/* A page that knows its own keys, as the set up sheet does: a press is told
+ * to it as the key it stands for, B as Escape. */
+const KEYS = {
+  up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'Enter', b: 'Escape',
+};
+export function openPadKeys(panel, keys) {
+  row = {
+    panel, keys, cls: 'is-pad', presses: new PadPresses(true),
+  };
+}
+
 /* The page moved its own mark, by a stick or a key: the row goes with it. */
 export function setPadRow(at) {
   if (row) {
@@ -200,6 +211,16 @@ export function pollPadRow(now) {
   }
   const p = row.presses.poll(now);
   if (!p) {
+    return;
+  }
+  if (row.keys) {
+    const { keys } = row;
+    for (const k of Object.keys(KEYS)) {
+      if (p[k]) {
+        keys(KEYS[k]);
+        break;
+      }
+    }
     return;
   }
   const go = (step) => {

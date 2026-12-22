@@ -1372,7 +1372,7 @@ async function sceneRideLoads() {
 
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
-  for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
+  for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
     console.log(`ridetouch: the bike on the glass at ${w} by ${h}`);
     const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhridge&fly=1' });
     const { ev, until } = asks(page);

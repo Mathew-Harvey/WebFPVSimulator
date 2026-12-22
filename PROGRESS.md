@@ -80222,3 +80222,15 @@ Ten races in a row on two circuits, through every light and car, with the film w
 `together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.
 
 **The full verify, on the joined release branch** (gmg7wi at 119f149, in a clean worktree), asked for by the coordinator on the owner's "run full performance tests, bug checks": 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 46"). Run again on main 42b5798 the same way: the same check fails on the same line, with 50. It is the open question of 2026-11-20 (the harness's resource timing buffer is full before the town has come, and the count is typed), the owner's call, and not changed here. The isolation itself holds: no city module is asked for with the field up. Every flight number, the determinism hash (cbcf8c24bde7, Node and Chrome), `world-golden` 36 of 36, `crash-pacing` 48 and `crash-bounce` 20 are main's, and so is `dist/sim.wasm`, byte for byte.
+
+## 2026-12-23, Downhill on the smallest phones
+
+The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
+
+- On its side, 800 px wide or less, the tip lies between the clock and the strip, over the pads, in two lines.
+- Upright, 385 px wide or less, the tip keeps clear of the strip, the results are a size smaller, and the last row of buttons sticks to the foot of the panel, so a longer tip or a smaller window cannot push it off.
+- On any phone on its side the Splits tab was open over nothing, because the splits were hidden under 560 px of height. They have the empty half of the panel now, in one column. No check saw this; the picture did. This is the one thing that also changes at 844 by 390.
+
+Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
+
+For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.

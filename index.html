@@ -2906,8 +2906,8 @@
       .gate-card-mp-find { grid-area: find; }
       .gate-card-mp-code { grid-area: code; }
       .gate-card-mp-pilot { grid-area: pilot; }
-      /* The mini games page: the nine games, four over three over the two
-         downhill courses. Every
+      /* The mini games page: the ten games, four over three over the two
+         downhill courses and the race circuit. Every
          card needs a name here: one without lands in an implicit row, and
          Quad Ball and Ridgeline MX were there for a day, squashed to a line
          nobody could see (2026-10-30, scripts/minigames-check.js reads the
@@ -2919,7 +2919,7 @@
         grid-template-areas:
           "dog dog dog rib rib rib goat goat goat inf inf inf"
           "drift drift drift drift ball ball ball ball moto moto moto moto"
-          "steps steps steps steps steps steps ridge ridge ridge ridge ridge ridge";
+          "steps steps steps steps ridge ridge ridge ridge ring ring ring ring";
       }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
@@ -2929,6 +2929,7 @@
       .gate-card-mg-moto { grid-area: moto; }
       .gate-card-mg-dhsteps { grid-area: steps; }
       .gate-card-mg-dhridge { grid-area: ridge; }
+      .gate-card-mg-gtring { grid-area: ring; }
       .gate-card-mg-infected { grid-area: inf; }
       /* The downhill courses' ride mode (src/game/ride.js): the clock on a
          slip of paper, the call lettered across the middle. */

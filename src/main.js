@@ -635,9 +635,9 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
-/* The Downhill maps have a loading screen of their own: src/ui/ridecover.js. */
+/* The Downhill maps and Ryusei Ring have a loading screen of their own: src/ui/ridecover.js. */
 async function coverFor(loading, id) {
-  if ((id === 'dhridge' || id === 'dhsteps') && !loading.undress) {
+  if ((id === 'dhridge' || id === 'dhsteps' || id === 'gtring') && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
       m.dressLoading(loading, id);
@@ -10740,9 +10740,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'gtring' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'gtring' ? 'Ryusei Ring' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12534,6 +12534,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideStop();
     } else if (rideGame && what === 'restart') {
       rideGame.restart();
+    } else if (rideGame && what === 'garage' && rideGame.garage) {
+      rideGame.garage();
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'mode') {

@@ -296,6 +296,16 @@ export const GATE_GAMES = [
     action: 'gate-dhridge',
     room: 'gate-dhridge-room',
   },
+  {
+    id: 'mg-gtring',
+    label: 'Ryusei Ring',
+    kicker: 'New! GT racing',
+    art: 'assets/gate/gtring.jpg',
+    caption: 'Race a GT car round a circuit by the sea, or chase the pack with your quad and film it.',
+    chips: ['Bots', 'Friends', 'Race cars'],
+    action: 'gate-gtring',
+    room: 'gate-gtring-room',
+  },
 ];
 
 /*

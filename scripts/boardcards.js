@@ -428,6 +428,7 @@ const WORLDS = [
    * (CARD_LENS in src/maps/downhill/steps.js and ridge.js). */
   { id: 'dhsteps', file: 'dhsteps.jpg', name: 'Sakamichi Steps' },
   { id: 'dhridge', file: 'dhridge.jpg', name: 'Raijin Ridge' },
+  { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

@@ -353,6 +353,8 @@ export async function buildMap(shell, onProgress, options) {
       }
     },
     sweep: cars.guestSweep,
+    /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
+    words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
     id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt(people), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
   };
   map.attract = {

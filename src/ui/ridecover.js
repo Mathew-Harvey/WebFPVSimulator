@@ -36,6 +36,7 @@
 const COVERS = {
   dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
   dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+  gtring: { name: 'Ryusei Ring', line: 'Fourteen corners between the harbour and the mountain', tag: 'GT racing', car: true },
 };
 export const hasCover = (id) => Boolean(COVERS[id]);
 
@@ -58,6 +59,27 @@ const TIPS_TOUCH = [
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+];
+
+const CAR_KEYS = [
+  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'W to go, S to brake, A and D to steer. On a pad it is the triggers and the stick, on a radio the right stick.',
+  'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
+  'Slow in, fast out. Brake while the car is straight and be back on the power early.',
+  'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',
+  'All four wheels past the kerb is off the track. Three warnings and it costs you seconds.',
+  'Four cars, four tempers. The Shiden turns in now. The Tengu forgives. Try them all.',
+  'V changes the camera. Try the cockpit once you know the corners.',
+  'Spun it? Press R and a marshal puts you back on the road.',
+  'Practice on your own first. Your best lap drives round with you as a ghost.',
+  'When the race is done, watch the film. The circuit has a camera at every corner.',
+];
+const CAR_TOUCH = [
+  'Race it or film it. Pick Race it and you are in the car. Pick Play with bots and you are the camera.',
+  'Drag on the left to steer. Hold Go, and with Full help it brakes for the corners.',
+  'The arrows on the road are the racing line. Green is go, amber is get ready, red is brake.',
+  'Tuck in behind the car in front on a straight. The air is thinner there and you will catch it.',
+  'When the race is done, watch the film. The circuit has a camera at every corner.',
 ];
 
 const CSS = `
@@ -83,6 +105,7 @@ const CSS = `
 .rc-bob { position: absolute; inset: 0; animation: rc-bob .34s ease-in-out infinite alternate; will-change: transform; }
 @keyframes rc-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px) rotate(-1.2deg); } }
 .rc-bike svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rc-bike.is-car { left: -84px; width: 168px; height: 60px; } .is-car .rc-w { width: 31px; height: 31px; border-width: 6px; animation-duration: .24s; background: conic-gradient(#ffc83d 0 6%, #2a2733 6% 20%, #ffc83d 20% 26%, #2a2733 26% 40%, #ffc83d 40% 46%, #2a2733 46% 60%, #ffc83d 60% 66%, #2a2733 66% 80%, #ffc83d 80% 86%, #2a2733 86%); } .is-car .rc-w.a { left: 22px; } .is-car .rc-w.b { right: 22px; } .is-car .rc-dust { right: 150px; } .is-car .rc-bob { animation-duration: .13s; }
 .rc-w { position: absolute; bottom: 0; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid #15151b; border-radius: 50%; background: conic-gradient(#15151b 0 3%, #e9e2d0 3% 25%, #15151b 25% 28%, #e9e2d0 28% 50%, #15151b 50% 53%, #e9e2d0 53% 75%, #15151b 75% 78%, #e9e2d0 78%); animation: rc-roll .42s linear infinite; will-change: transform; }
 .rc-w.a { left: 6px; } .rc-w.b { right: 2px; }
 @keyframes rc-roll { to { transform: rotate(360deg); } }
@@ -112,6 +135,15 @@ const BIKE = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" strok
 <path d="M61 27 64 40 76 38" stroke="#0b1116" stroke-width="10"/><path d="M61 27 64 40 76 38" stroke="#fbf6e8" stroke-width="5.5"/>
 <path d="M63 16a12 12 0 0 1 23-4l4 1-3 5 1 8-9 3-9-2z" fill="#7fe0b8" stroke="#0b1116" stroke-width="4"/>
 <path d="M75 14h11v7H76z" fill="#20222c" stroke="#0b1116" stroke-width="2"/><path d="M80 7 95 9" stroke="#0b1116" stroke-width="5"/></svg>`;
+
+/* A race car, side on, going right. */
+const CAR = `<svg viewBox="0 0 168 60" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 17H30M16 17 20 30" stroke="#0b1116" stroke-width="7"/><path d="M8 17H30" stroke="#27407c" stroke-width="3"/>
+<path d="M9 44C8 33 13 28 26 27L52 25C60 15 72 10 88 10 101 10 110 17 119 26 138 28 152 32 160 41L161 47 9 48Z" fill="#ffc83d" stroke="#0b1116" stroke-width="5"/>
+<path d="M60 25C66 18 76 15 88 15V26ZM93 15C101 16 107 20 112 27L93 26Z" fill="#26324f" stroke="#0b1116" stroke-width="3"/>
+<path d="M12 38 58 33 76 39 159 41" stroke="#27407c" stroke-width="5"/><circle cx="86" cy="35" r="8" fill="#fffaf0" stroke="#0b1116" stroke-width="2.5"/><path d="M83 32h6l-3 7" stroke="#0b1116" stroke-width="2.5"/>
+<path d="M147 34 157 39" stroke="#fffaf0" stroke-width="4"/><path d="M10 34 12 40" stroke="#e2443c" stroke-width="4"/>
+<path d="M20 48a18 18 0 0 1 36 0M112 48a18 18 0 0 1 36 0" fill="#15151b" stroke="#0b1116" stroke-width="3"/></svg>`;
 
 /*
  * Dress `loading` for map `id`, until its next run or a failure. `base` is
@@ -144,7 +176,7 @@ export function dressLoading(loading, id, base = '') {
   img.src = src;
   const name = make('div', 'rc-name');
   const tag = document.createElement('i');
-  tag.textContent = 'Downhill';
+  tag.textContent = c.tag || 'Downhill';
   const big = document.createElement('b');
   big.textContent = c.name;
   const line = document.createElement('span');
@@ -158,10 +190,10 @@ export function dressLoading(loading, id, base = '') {
   const hill = document.createElement('div');
   hill.className = 'rc-hill';
   home.insertBefore(hill, track);
-  const go = make('div', 'rc-go', `<div class="rc-bike"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${BIKE}</div></div>`);
+  const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ' is-car' : ''}"><div class="rc-dust"><u></u><u></u><u></u></div>${c.car ? `<div class="rc-bob">${CAR}</div>` : ''}<div class="rc-w a"></div><div class="rc-w b"></div>${c.car ? '' : `<div class="rc-bob">${BIKE}</div>`}</div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  loading.lines = coarse ? TIPS_TOUCH : TIPS_KEYS;
+  loading.lines = c.car ? (coarse ? CAR_TOUCH : CAR_KEYS) : (coarse ? TIPS_TOUCH : TIPS_KEYS);
   loading.follow(go);
   root.classList.add('is-ride');
   loading.undress = () => {

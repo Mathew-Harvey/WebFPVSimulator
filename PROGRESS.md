@@ -80064,3 +80064,11 @@ The release thread's `scripts/rounds-check.js`, once it looked from the first mo
 What went wrong: `minigames-check` rideloads has counted this since round three, and began counting 0.6 s AFTER Ride was pressed, with a comment that said so. It now counts from the press. Without the change it fails on both tracks (12 calls each, the town on High and the ridge on Low), and with it both are 0.
 
 For the latency rule: one hitch fewer at the start of a ride, nothing added to any frame. Counted at the GL, not timed, because there is no GPU here. Checks on this tree: rideloads 14, `minigames-check --only=ride`, `check:downhill` 34, and on the joined release branch with this change laid on it `rounds-check --gfx=low --rounds=2 --games=dhridge,dhsteps`, all passed. `verify` was not run again: no physics, ABI or build is touched.
+
+Later the same night: `check:rounds` now counts from the press of the start
+button. The bikes' thread found why it had missed a late frame: it emptied its
+list after the set up page had gone, and a bike's handlebars were made on the
+frame before that (their fix is joined, a37c0bdf). Counted from the press, the
+drift cars and the GT cars also link shaders there, one to four of them, and
+that is on purpose: `warmScene` on the grid, before the clock. So those are
+counted apart and only the rest fails. All four games pass on Low and on High.

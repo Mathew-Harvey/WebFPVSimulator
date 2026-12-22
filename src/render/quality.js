@@ -286,7 +286,7 @@ const PRESETS = {
       sunTown: 2560,
       sunYard: 4096,
       /* The drawn surfaces of the new art style (src/render/drawn.js): how
-       * many texels a tile is across. One byte each, thirteen tiles. */
+       * many texels a tile is across. One byte each, fifteen tiles. */
       drawn: 1024,
       foliageKeep: 0.48,
       leafRound: 25,

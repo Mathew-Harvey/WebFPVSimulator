@@ -372,9 +372,13 @@ function painted(key, variant) {
 function signMat(key, variant, look = null) {
   const p = painted(key, variant);
   const dim = Boolean(look && look.flats) && !p.lit && !SIGN_LIGHTS.has(key);
-  return texMat(`sign:${key}:${p.v}${dim ? `:${look.key}` : ''}`, () => (p.lit
+  const mat = texMat(`sign:${key}:${p.v}${dim ? `:${look.key}` : ''}`, () => (p.lit
     ? cel({ color: 0xffffff, map: texture(p.paint()), bands: 3, tint: T, alphaTest: 0.4, cache: false })
     : flat({ color: dim ? dimmed(0xffffff, look.flats) : 0xffffff, map: texture(p.paint()), alphaTest: 0.4, cache: false })));
+  /* A stencil is paint on a wall and not a plate hung in front of it, for
+   * the drawer who has a use for knowing (../maps/built/index.js). */
+  mat.userData.stencil = key === 'containerLogo';
+  return mat;
 }
 
 function townMat(fn, arg) {

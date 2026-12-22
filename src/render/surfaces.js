@@ -515,6 +515,21 @@ export const SURFACES = [
       p.pen(pts, p.r(5, 9), 0.46);
     }
   } },
+
+  /* The slab poured in bays of six metres, for a ground that has nothing
+   * but this on it: Hibari Yard's on Low (src/maps/built/index.js). Four
+   * bays, each a shade off the next, and a sawn joint between. */
+  { name: 'bays', m: 12, draw: (p) => {
+    [1.035, 0.975, 0.985, 1.02].forEach((v, i) => {
+      p.set(v);
+      p.g.fillRect((i % 2) * (S / 2), (i >> 1) * (S / 2), S / 2, S / 2);
+    });
+    SURFACES[LAYER.slab].draw(p);
+    for (const at of [0, S / 2]) {
+      p.joint(at, 0, at, S, 1.8, 0.62);
+      p.joint(0, at, S, at, 1.8, 0.62);
+    }
+  } },
 ];
 
 /* Its place in the texture, by name. */

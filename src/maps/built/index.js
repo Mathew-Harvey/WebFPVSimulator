@@ -1829,7 +1829,7 @@ export async function buildMap(shell, onProgress, options) {
     every(ground.group);
     every(roads.group);
     const colours = coloursOf(kitColours());
-    const laid = { plot: 'slab' };
+    const laid = { plot: q.id === 'low' ? 'bays' : 'slab' };
     for (const o of marked) {
       if (laid[o.name]) {
         o.material.userData.drawnOver = true;
@@ -1846,9 +1846,36 @@ export async function buildMap(shell, onProgress, options) {
           own.dispose();
         }
       }
+      /* The lane paint leans toward the eye as steeply as the tarmac under
+       * it and no more, and clears it by whole steps of depth instead. Its
+       * own steeper lean stood it off the road at a grazing look, by
+       * enough for the ink to draw round a centre dash and fill it in. */
+      if (o.name === 'roadPaint') {
+        const under = roads.group.getObjectByName('roadAsphalt').material;
+        o.material.polygonOffsetFactor = under.polygonOffsetFactor;
+        o.material.polygonOffsetUnits = under.polygonOffsetUnits - 8;
+      }
       if (o.name === 'terrain' && q.id === 'low') {
         o.material.map.anisotropy = 1;
         o.material.map.needsUpdate = true;
+      }
+    }
+    /* A name stencilled on a container hangs clear of the ribs it is
+     * painted over, and the ink, which goes by depth, cut every letter out
+     * of the wall and filled in the narrow ones. Painted without leaving
+     * its depth, after the wall it is on, it takes the ribs' own lines. A
+     * copy, because the kit keeps its materials from one map to the next. */
+    const stencils = new Map();
+    for (const o of marked) {
+      const m = o.isMesh && o.material;
+      if (m && m.userData && m.userData.stencil) {
+        if (!stencils.has(m)) {
+          const own = m.clone();
+          own.depthWrite = false;
+          stencils.set(m, own);
+        }
+        o.material = stencils.get(m);
+        o.renderOrder += 1;
       }
     }
     skyInView(renderer, sky.clouds);

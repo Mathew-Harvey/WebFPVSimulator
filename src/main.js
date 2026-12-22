@@ -12640,7 +12640,6 @@ export async function boot({ loading, bootStart, mapId }) {
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         board: gameBoard,
-        pause: () => ui.pauseChip.click(),
       });
       ui.riding = true;
       document.body.classList.add('is-riding');

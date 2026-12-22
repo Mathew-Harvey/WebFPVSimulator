@@ -388,14 +388,7 @@ export class Ride {
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
     pad.append(steer, hold('ride-t-pedal', 'Pedal', 'pedal'), hold('ride-t-brake', 'Brake', 'brake'), hold('ride-t-hop', 'Hop', 'hop'), again);
-    if (this.env.pause) {
-      /* the shell's own Pause goes away with the quad's thumb sticks, and
-       * the menu behind it is the only way off the bike on glass */
-      const pause = el('button', 'ride-t-pause', 'Pause');
-      pause.type = 'button';
-      pause.addEventListener('click', () => this.env.pause());
-      pad.append(pause);
-    }
+    /* the way off is the shell's own Pause chip, kept over every ride */
     box.append(pad);
     this.hasTouch = true;
   }

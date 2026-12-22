@@ -43,6 +43,7 @@ import {
 } from './course.js';
 import { Contact, carToCar, newHit } from './contact.js';
 import { DriftBot, SKILLS, planOf } from './bot.js';
+import { Help } from './help.js';
 import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
@@ -124,6 +125,7 @@ function prefs() {
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
     skill: clamp(Math.round(p.skill) || 0, 0, SKILLS.length - 1),
     auto: p.auto !== false,
+    help: p.help !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
     part: p.part && typeof p.part === 'object' ? p.part : {},
@@ -339,6 +341,7 @@ export class Drive {
     this.walls = dh.wallsFor ? dh.wallsFor(C) : Walls.of(dh.map.colliders, C);
     room(C, this.walls);
     seatMarks(C, at);
+    this.aid = new Help(C);
     if (this.posts) {
       this.posts.dispose();
     }
@@ -601,7 +604,8 @@ export class Drive {
   pauseValues() {
     return {
       'ride-cam': this.camFriend ? 'A friend' : CAM_NAMES[this.prefs.cam],
-      'ride-mode': this.prefs.auto ? 'Automatic' : 'Manual',
+      'ride-mode': this.prefs.help ? 'Assisted' : 'Manual',
+      'ride-steady': this.prefs.auto ? 'Automatic' : 'Manual',
       'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
     };
   }
@@ -687,6 +691,13 @@ export class Drive {
       });
     }
     rows.push({
+      name: 'Help',
+      value: f.help ? 'Assisted' : 'Manual',
+      small: f.help ? 'Hold the gas and steer into the bend. It holds the slide.' : 'The slide is yours to hold, and to lose.',
+      turn: () => {
+        f.help = !f.help;
+      },
+    }, {
       name: 'Gears',
       value: f.auto ? 'Automatic' : 'Manual',
       small: f.auto ? '' : 'Q and E, or the paddles',
@@ -758,7 +769,7 @@ export class Drive {
     if (this.hasTouch) {
       return 'Drag on the left to steer. Hold Gas on the right.\nHold Hand to throw the tail out, then steer the way you slide.';
     }
-    const more = 'R restart, V camera, M gears, G ghost.';
+    const more = 'R restart, V camera, M help, L gears, G ghost.';
     if (this.pad()) {
       return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
     }
@@ -809,6 +820,7 @@ export class Drive {
     this.leading = !duel || this.round % 2 === 0;
     me.seat(wrapS(C, C.startS - (duel && !this.leading ? GRID_GAP : 0)), 0);
     me.judge.reset();
+    this.aid.reset();
     if (duel) {
       const t = this.rival();
       t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
@@ -860,7 +872,8 @@ export class Drive {
     }
     H.tip.textContent = tr(duel
       ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
-      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
+      : (this.prefs.help && this.hands.src !== 'wheel' ? (this.hasTouch ? 'Hold Gas all the way round.\nSteer into each bend and the car slides through it.' : 'Hold the gas all the way round.\nSteer into each bend and the car slides through it.')
+        : this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
     H.tip.hidden = false;
   }
 
@@ -1090,6 +1103,9 @@ export class Drive {
 
   /* One thing to do next time: whatever cost the most. */
   advice(v) {
+    if (this.prefs.help && v.total >= 40 && !v.spins && v.hits < 2 && this.mode !== 'battle') {
+      return 'That was a drift. Set Help to Manual when you want more angle, and the points that come with it.';
+    }
     const miss = [
       [40 - v.line, 'More line: the nose by the posts inside each bend, the tail over the pink paint outside it.'],
       [(30 - v.angle) * 1.15, 'More angle: throw it in harder, and hold it with the gas and not with the wheel.'],
@@ -1457,6 +1473,9 @@ export class Drive {
       case 'KeyM':
         this.toggleMode();
         return true;
+      case 'KeyL':
+        this.toggleSteady();
+        return true;
       case 'KeyF':
         /* what a free drive has been, up to now */
         if (this.mode === 'free' && this.state === 'run' && this.take.ready) {
@@ -1480,6 +1499,14 @@ export class Drive {
   }
 
   toggleMode() {
+    this.prefs.help = !this.prefs.help;
+    this.aid.reset();
+    write(PREFS, this.prefs);
+    this.say(this.prefs.help ? 'Assisted' : 'Manual', this.prefs.help ? 'It holds the slide' : 'The slide is yours', 'good', 1000);
+  }
+
+  /* The pause's second row that only changes a setting is the gearbox here. */
+  toggleSteady() {
     this.prefs.auto = !this.prefs.auto;
     this.me.car.auto = this.prefs.auto;
     write(PREFS, this.prefs);
@@ -1495,8 +1522,6 @@ export class Drive {
     }
     this.say(this.prefs.ghost ? 'Ghost on from the next run' : 'Ghost off', '', 'good', 900);
   }
-
-  toggleSteady() {}
 
   toggleCam() {
     const live = this.live();
@@ -1769,9 +1794,26 @@ export class Drive {
         I.brake = Math.max(I.brake, 0.35);
       }
     }
+    /* Assisted: what the hands ask for, and what the car is given for it. A
+     * real wheel is never helped (./help.js). */
+    const helped = this.prefs.help && this.state === 'run' && I.rim === null;
+    if (helped) {
+      const A = this.ask || (this.ask = { throttle: 0, brake: 0, steer: 0, hand: 0 });
+      A.throttle = I.throttle;
+      A.brake = I.brake;
+      A.steer = I.steer;
+      A.hand = I.hand;
+    }
     while (this.acc >= CAR_STEP) {
       this.acc -= CAR_STEP;
       this.n += 1;
+      if (helped && this.n % 2 === 0) {
+        const o = this.aid.step(CAR_STEP * 2, me.car, this.ask);
+        I.throttle = o.throttle;
+        I.brake = o.brake;
+        I.steer = o.steer;
+        I.hand = o.hand;
+      }
       me.car.step(CAR_STEP, I);
       I.shift = 0;
       if (duel) {

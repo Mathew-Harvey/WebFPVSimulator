@@ -197,6 +197,23 @@ export class DriftBot {
     this.back = 0;
     this.chase = null;
     this.hold = false;
+    /* all grip and no slide: for the help (./help.js) */
+    this.grip = false;
+  }
+
+  /* Which way the bend that is here, or about to be, goes: 0 on a straight. */
+  bendAt(car) {
+    const { C, plan, on } = this;
+    find(C, car.x, car.z, on);
+    const i = C.wrap(Math.round(on.s / C.ds));
+    const far = Math.round((this.hands.see + car.speed * 0.45) / C.ds);
+    for (let k = 0; k <= far; k += 1) {
+      const w = plan.want[C.wrap(i + k)];
+      if (w > 0.1 || w < -0.1) {
+        return Math.sign(w);
+      }
+    }
+    return 0;
   }
 
   /*
@@ -212,7 +229,7 @@ export class DriftBot {
     const v = car.speed;
     const i0 = C.wrap(Math.round(on.s / C.ds));
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
-    let want = plan.want[iA];
+    let want = this.grip ? 0 : plan.want[iA];
     const calm = Math.abs(want) < 0.05;
     const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look)) / C.ds);
     const ahead = on.s + iL * C.ds;

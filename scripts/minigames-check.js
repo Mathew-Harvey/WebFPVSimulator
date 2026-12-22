@@ -2742,6 +2742,52 @@ async function sceneGtTrack() {
   }
 }
 
+/* The light a circuit is raced in, off the garage's row: every hour of it, the
+ * lamps after dark, and the day put back as it was to the letter. */
+async function sceneGtHours() {
+  console.log('gthours: midday, overcast, dusk and night');
+  const { page, ev, until } = await garaged({ width: 960, height: 540 });
+  /* the picture's middle, where the road ahead is, and the whole of it */
+  const look = `const look = () => { const m = window.__downhill().hours.map; const r = m.post.renderer; const gl = r.getContext(); m.updateShadowFocus(m.post.camera.position); r.shadowMap.needsUpdate = true; m.post.render();
+    const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    const mean = (x0, x1, y0, y1) => { let t = 0; let n = 0; for (let y = Math.floor(y0 * h); y < y1 * h; y += 3) for (let x = Math.floor(x0 * w); x < x1 * w; x += 3) { const i = (y * w + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n += 1; } return t / n; };
+    return { all: mean(0, 1, 0, 1), sky: mean(0.3, 0.7, 0.85, 1), road: mean(0.43, 0.57, 0.46, 0.52) }; };`;
+  const state = "const m = window.__downhill().hours.map; const L = []; m.scene.traverse((o) => { if (o.isLight) L.push(o.color.getHexString(), o.intensity.toFixed(3)); }); return JSON.stringify([m.post.ink.mat.fragmentShader.length, m.post.grade.mat.fragmentShader.length, L, m.scene.fog.color.getHexString(), m.scene.children.filter((o) => o.material && o.material.uniforms && o.material.uniforms.uTop).map((o) => ['uTop', 'uMid', 'uHaze', 'uFog'].map((k) => o.material.uniforms[k].value.getHexString())), m.post.grade.mat.uniforms.uSaturation.value, window.__downhill().hours.sky.sun.at]);";
+  try {
+    const day = await ev(state);
+    const names = [];
+    const turn = `${GR} const i = r.rowsOf().findIndex((q) => q.name === 'Light'); r.sheet.turn(i, 1); return r.rowsOf()[i].value;`;
+    const seen = {};
+    await ev(`${GR} r.prefs.help = 0; r.prefs.rivals = 0; return 1;`);
+    for (let i = 0; i < 5; i += 1) {
+      const hour = await ev(`${GR} return r.prefs.hour;`);
+      names.push(await ev(`${GR} return r.rowsOf().find((q) => q.name === 'Light').value;`));
+      /* on the straight, the lens behind the car */
+      await ev(`${GR} r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);
+      seen[hour] = await ev(`${look} return look();`);
+      if (hour === 'night') {
+        const lit = seen.night.road;
+        const dark = await ev(`${look} const u = window.__downhill().hours.map.post.ink.mat.uniforms.uGtBeam || window.__downhill().hours.map.post.grade.mat.uniforms.uGtBeam; const was = u.value.clone(); u.value.set(0, 0, 0); const a = look(); u.value.copy(was); return a;`);
+        check('the lamps light the road ahead, and nothing of the sky', lit > dark.road * 1.6 && Math.abs(seen.night.sky - dark.sky) < 0.6, `road ${dark.road.toFixed(0)} to ${lit.toFixed(0)}, sky ${dark.sky.toFixed(0)} to ${seen.night.sky.toFixed(0)}`);
+        check('and there is a light on in the pit building', await ev("const a = window.__downhill().hours.map.scene.getObjectByName('windows').geometry.attributes.dhSz.array; for (let q = 2; q < a.length; q += 4) if (a[q] % 8 < 4) return false; return a.length > 0;"));
+      }
+      await ev(`${GR} r.garage(); return 1;`);
+      await ev(turn);
+    }
+    check('the Light row goes round the five of them', names.join(', ') === 'Golden hour, Midday, Overcast, Dusk, Night', names.join(', '));
+    check('and each is as bright as it says', seen.night.all < seen.dusk.all * 0.8 && seen.dusk.all < seen.own.all * 0.8 && seen.midday.sky > seen.dusk.sky, Object.entries(seen).map(([k, v]) => `${k} ${v.all.toFixed(0)}`).join(', '));
+    check('back round to the first, the day is what it was', await ev(state) === day);
+    await ev(`${GR} r.prefs.hour = 'night'; r.changed(); return 1;`);
+    check('it is kept', await ev("return JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).hour") === 'night');
+    await ev(`${GR} [...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => b.textContent === 'Drift cars').click(); return 1;`);
+    check('the drift cars, who have no lamps out here, get the day', await until("return window.__downhill().wheels === 'drift' && window.__downhill().hours.hour === 'own';", 60000));
+    const errs = pageErrors(page);
+    check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
 async function sceneGtTouch() {
   for (const [w, h] of [[844, 390], [1024, 768]]) {
     console.log(`gttouch: the race car on the glass at ${w} by ${h}`);
@@ -2869,6 +2915,7 @@ try {
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
+  if (wanted('gthours')) await sceneGtHours();
   if (wanted('menu')) await sceneMenu();
   if (wanted('afterpause')) await sceneAfterPause();
   if (wanted('quadswap')) await sceneQuadSwap();

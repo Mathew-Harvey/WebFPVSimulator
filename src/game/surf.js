@@ -46,7 +46,7 @@
 
 import * as THREE from 'three';
 import {
-  SurfModel, SURF_STEP, TOW_FROM, TOW_Z, WHY,
+  SurfModel, SURF_STEP, TOW_FROM, TOW_Z, WHY, LAST_Z, keyHand,
 } from './surfmodel.js';
 import {
   COUNT, WAVES, WaveCard, heatOf, shoutOf,
@@ -192,6 +192,9 @@ export class Surf {
     this.edit = null;
     this.take = [];
     this.gateUntil = 0;
+    this.keyWay = 0;
+    this.toldLast = -1;
+    this.keyFrom = 0;
     this.gateSaid = 0;
     this.k = this.shared ? 0 : Math.floor(this.t / at.brk.period) + 1;
     this.k -= ((this.k % SET.length) + SET.length) % SET.length;
@@ -691,7 +694,12 @@ export class Surf {
       /* the keyboard's hands until a stick is moved: the quad's channels
        * follow the same keys and would answer twice */
       this.keyHands = true;
-      st.steer = (rt ? 1 : 0) - (lf ? 1 : 0);
+      const way = (rt ? 1 : 0) - (lf ? 1 : 0);
+      if (way !== this.keyWay) {
+        this.keyWay = way;
+        this.keyFrom = this.t;
+      }
+      st.steer = this.mode === 'manual' ? keyHand(way, this.t - this.keyFrom) : way;
       st.drive = up ? 1 : 0;
       st.stall = dn ? 1 : 0;
       st.pop = sp;
@@ -920,6 +928,11 @@ export class Surf {
         this.top = Math.max(this.top || 0, m.speed);
         if (m.tube > 0) {
           this.tubeS = (this.tubeS || 0) + SURF_STEP;
+        }
+        /* the end of the line, said to anybody it could shut on */
+        if (this.toldLast !== m.k && m.z > LAST_Z && m.ph > -1.2) {
+          this.toldLast = m.k;
+          this.say('Shutting down!', 1200, 'Get out in front');
         }
       }
     }

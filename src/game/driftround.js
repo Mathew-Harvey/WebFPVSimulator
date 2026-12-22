@@ -220,11 +220,13 @@ export class DriftRound extends Dogfight {
       let score = Math.sqrt(dx * dx + dz * dz) + this.rand() * 20;
       /* somebody riding (src/maps/downhill/) is who the bots came to film */
       if (cars[c].friend) {
-        score -= 90;
+        score -= this.sea ? 250 : 90;
       }
+      /* Surfers are a wave apart, so the near one is everybody's nearest by
+       * far: it takes more than a car's length of it to send a bot on. */
       for (let j = 1; j < this.cap; j += 1) {
         if (j !== i && this.dCar[j] === c) {
-          score += 40;
+          score += this.sea ? 190 : 40;
         }
       }
       if (score < bestScore) {
@@ -279,9 +281,12 @@ export class DriftRound extends Dogfight {
     const rx = -a.hz;
     const rz = a.hx;
     const onSide = a.side || ((this.x[i] - a.x) * rx + (this.z[i] - a.z) * rz >= 0 ? 1 : -1);
-    const tx = a.x - a.hx * sk.along + rx * sk.side * onSide;
-    const tz = a.z - a.hz * sk.along + rz * sk.side * onSide;
-    const ty = a.y + sk.up;
+    /* two on one surfer are a length apart, and not in one another */
+    const row = this.sea ? (i % 3) : 0;
+    const along = sk.along + row * 2.4;
+    const tx = a.x - a.hx * along + rx * sk.side * onSide;
+    const tz = a.z - a.hz * along + rz * sk.side * onSide;
+    const ty = a.y + sk.up + row * 0.9;
     /* Carried: the car's own speed and a pull to the spot, the change in
      * speed held to what it can pull. */
     let wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull;

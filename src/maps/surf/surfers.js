@@ -131,6 +131,9 @@ export function buildSurfers(at, low = false) {
     f.vx = q.vx;
     f.vy = q.vy;
     f.vz = q.vz;
+    f.nx = q.nx;
+    f.ny = q.ny;
+    f.nz = q.nz;
     f.k = q.k;
     const air = q.state === DOING.air;
     const down = q.state === DOING.down;

@@ -68,6 +68,8 @@ const RAIL_K = 9;
 const TURN = 2.9;
 const TURN_G = 27;
 const LEAN_RATE = 9;
+/* Where a wave has shown all it has: its last section is dying from here. */
+export const LAST_Z = 112;
 /* How far off the water still counts as on it, and how hard a landing a pair
  * of legs takes, m/s. */
 const TOUCH = 0.22;
@@ -110,6 +112,16 @@ export const WHY = {
  *   event                what happened in the last step, or ''
  *   tricks               what was scored since it was last emptied
  */
+/*
+ * A KEY AS A HAND. On a stick the rail goes over as far as it is pushed; a
+ * key is all or nothing, and in Manual, where nobody trims for you, all is
+ * a throw. So there a key is half a hand at a tap and the whole of it once
+ * it is held. `held` is how long it has been, in seconds.
+ */
+export function keyHand(way, held) {
+  return way * (0.5 + 0.5 * clamp((held - 0.3) / 0.3, 0, 1));
+}
+
 export class SurfModel {
   constructor(brk, mode = 'assist') {
     this.brk = brk;
@@ -311,6 +323,11 @@ export class SurfModel {
        * wall, and the front one leans in when the barrel is shutting */
       this.brake *= clamp((this.ride - 1.2) * 2, 0, 1) * clamp((this.rel - 9) / 2.5, 0, 1) * clamp((0.9 - this.high) / 0.2, 0, 1);
       this.gas = Math.max(this.gas, 0.8 * clamp((this.ph - 1.05) / 0.7, 0, 1));
+      /* and the last of the wave is left in front of it: past there it shuts
+       * all at once, on whoever is still waiting for one more barrel */
+      const last = clamp((this.z - LAST_Z) / 20, 0, 1) * clamp((this.ph + 0.9) / 0.6, 0, 1);
+      this.gas = Math.max(this.gas, last);
+      this.brake *= 1 - last;
     }
     let spring = 0;
     if (st.pop) {

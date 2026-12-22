@@ -1062,6 +1062,16 @@ async function sceneRide() {
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Watch your film, Set up, Film from a quad', ways);
+    /* Ten splits down a short window pushed the last buttons off the panel's
+     * foot (2026-12-23, the longer tracks). */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1024, height: 600, deviceScaleFactor: 1, mobile: false,
+    }, page.sessionId);
+    await sleep(500);
+    const over = await ev("const e = document.querySelector('.ride-done'); return [e.scrollHeight - e.clientHeight, Math.round(e.getBoundingClientRect().bottom), innerHeight];");
+    check('all of it in a window of 1024 by 600, nothing to scroll for', over[0] <= 6 && over[1] <= over[2], over.join());
+    await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
+    await sleep(300);
     /* The board's times (src/share/rides.js), off a board that is here in
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);

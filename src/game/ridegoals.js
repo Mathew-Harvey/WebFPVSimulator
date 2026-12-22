@@ -25,6 +25,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { tr, trf } from '../i18n/i18n.js';
+
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
   dhsteps: { assist: [58500, 55700, 52600], manual: [61500, 56500, 53000] },
@@ -68,5 +70,5 @@ export function coach(id, r) {
   if (!next) {
     return 'Gold. Only your own time left to beat.';
   }
-  return `${((r.ms - next.ms) / 1000).toFixed(2)} to ${next.name}. ${tip}`;
+  return `${trf('{0} to {1}.', ((r.ms - next.ms) / 1000).toFixed(2), tr(next.name))} ${tr(tip)}`;
 }

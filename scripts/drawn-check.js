@@ -158,17 +158,6 @@ async function world(map, graphics, multi = true) {
     if (map === 'city') {
       const aside = await ev(`return __map().aside;`);
       check('what never draws is out of every frame\'s walk, and none of it was wanted after all', aside.nodes > 1500 && aside.changed === 0, aside);
-      /* The train is not placed while it is out of sight. Asked inside each
-       * draw, once three has placed everything for it: between two, a frame
-       * may have moved the clock on and been let go undrawn, on a machine
-       * whose card is behind (gpugate.js), and nobody saw that one. */
-      const train = await ev(`const t = __cityWorld().train.group; const S = __mapScene(); const seen = { shown: 0, hidden: 0, late: 0 };
-        const m = []; t.traverse((o) => { if (o.isMesh) { m.push(o); } }); const before = S.onBeforeRender; let drawn = 0;
-        S.onBeforeRender = function onBeforeRender(...a) { before.apply(this, a); drawn += 1; if (!t.visible) { seen.hidden += 1; return; } seen.shown += 1;
-          const was = m.map((o) => o.matrixWorld.elements[12]); t.updateMatrixWorld(true); if (m.some((o, i) => Math.abs(o.matrixWorld.elements[12] - was[i]) > 0.001)) { seen.late += 1; } };
-        for (let s = 0; s < 240 && !(seen.shown > 6 && seen.hidden > 3); s += 1) { __lapTo(20000 + s * 500); const d = drawn; for (let k = 0; k < 400 && drawn < d + 1; k += 1) { await new Promise((r) => setTimeout(r, 5)); } }
-        S.onBeforeRender = before; return seen;`);
-      check('the train is where it should be the moment it is seen', train.shown > 6 && train.hidden > 3 && train.late === 0, train);
     }
 
     const sky = await ev(`const poses = ${JSON.stringify(POSES[map].slice(0, 6))}; const S = __mapScene(); const late = []; S.traverse((o) => { if (o.renderOrder >= 39 && o.isMesh) { late.push(o); } });
@@ -183,6 +172,20 @@ async function world(map, graphics, multi = true) {
         const c = document.getElementById('view'); const e = c.getContext('webgl2').getExtension('WEBGL_lose_context');
         e.loseContext(); await new Promise((r) => setTimeout(r, 300)); e.restoreContext(); await new Promise((r) => setTimeout(r, 1500)); await frames(4); const y = await fine(); await frames(3); return [off(x, y), off(y, await fine())];`);
       check('a graphics context lost and given back brings all of it back', lost[0] <= lost[1] + 0.02, lost);
+    }
+    if (map === 'city') {
+      /* The train is not placed while it is out of sight. Asked inside each
+       * draw, once three has placed everything for it: between two, a frame
+       * may have moved the clock on and been let go undrawn, on a machine
+       * whose card is behind (gpugate.js), and nobody saw that one. Last, because it
+       * leaves a train going through the picture. */
+      const train = await ev(`const t = __cityWorld().train.group; const S = __mapScene(); const seen = { shown: 0, hidden: 0, late: 0 };
+        const m = []; t.traverse((o) => { if (o.isMesh) { m.push(o); } }); const before = S.onBeforeRender; let drawn = 0;
+        S.onBeforeRender = function onBeforeRender(...a) { before.apply(this, a); drawn += 1; if (!t.visible) { seen.hidden += 1; return; } seen.shown += 1;
+          const was = m.map((o) => o.matrixWorld.elements[12]); t.updateMatrixWorld(true); if (m.some((o, i) => Math.abs(o.matrixWorld.elements[12] - was[i]) > 0.001)) { seen.late += 1; } };
+        for (let s = 0; s < 240 && !(seen.shown > 6 && seen.hidden > 3); s += 1) { __lapTo(20000 + s * 500); const d = drawn; for (let k = 0; k < 400 && drawn < d + 1; k += 1) { await new Promise((r) => setTimeout(r, 5)); } }
+        S.onBeforeRender = before; return seen;`);
+      check('the train is where it should be the moment it is seen', train.shown > 6 && train.hidden > 3 && train.late === 0, train);
     }
     check('no page error', errors().length === 0, errors().slice(0, 2));
   } finally {

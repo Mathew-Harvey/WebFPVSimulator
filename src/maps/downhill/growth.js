@@ -408,8 +408,8 @@ varying vec3 vDhC;`)
           }
         }
         k.g.instanceCount = at / 8;
-        k.buf.updateRange.offset = 0;
-        k.buf.updateRange.count = at;
+        k.buf.clearUpdateRanges();
+        k.buf.addUpdateRange(0, at);
         k.buf.needsUpdate = at > 0;
         shown += (at / 8) * k.tris;
       }

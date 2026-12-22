@@ -1,0 +1,173 @@
+/*
+ * ridecover.js: the Downhill maps' own loading screen. The owner, 2026-12-22:
+ * "introduce a loading screen".
+ *
+ * It is the page's loading screen (./loading.js) in other clothes, not a
+ * second one: the stages, the bar that only ever tells the truth and the way
+ * out of a failure are all still that file's. What this adds is a full page
+ * picture of the hill being built, what is being done to it in words, how to
+ * ride it while there is time to read, and the bar as a slope with a rider
+ * going down it.
+ *
+ * EVERYTHING THAT MOVES IS A TRANSFORM. Building a course is seconds of
+ * solid work on the main thread, and only the compositor draws through that,
+ * so the rider goes by the bar's own transition (Loading.follow), and the
+ * wheels, the picture's drift and the speed lines are transform animations.
+ *
+ * Fetched only when one of the two maps is, with one picture each, so nobody
+ * else pays for it.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const COVERS = {
+  dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
+  dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+};
+export const hasCover = (id) => Boolean(COVERS[id]);
+
+const TIPS_KEYS = [
+  'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
+  'W pedals, S brakes, A and D steer. On a pad or a radio it is all on the right stick.',
+  'Press S just before a lip to pop off it. A good pop clears the gap with room to spare.',
+  'Q and E whip the bike in the air. Bring it back straight before you land.',
+  'Brake before the corner and not in it. Look where you want to go and let it run.',
+  'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
+  'V changes the camera. Try the bot quad behind you, then race your own best.',
+  'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+];
+const TIPS_TOUCH = [
+  'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
+  'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
+  'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
+  'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+];
+
+const CSS = `
+#loading.is-ride { background: #1c2f4a; display: block; overflow: hidden; }
+#loading.is-ride .loading-mark, #loading.is-ride .loading-powered { display: none; }
+.rc-pic { position: absolute; inset: -4%; background-size: cover; background-position: 50% 40%; opacity: 0; transition: opacity .35s ease; animation: rc-drift 16s ease-out both; will-change: transform; }
+.rc-pic.is-in { opacity: 1; }
+@keyframes rc-drift { from { transform: scale(1.09) translate(1.4%, 1%); } to { transform: scale(1) translate(-.6%, -.8%); } }
+.rc-dots { position: absolute; inset: 0; background: radial-gradient(circle, rgba(11,17,22,.55) 0 1.3px, transparent 1.9px) 0 0 / 7px 7px; -webkit-mask-image: linear-gradient(115deg, #000 0, transparent 46%); mask-image: linear-gradient(115deg, #000 0, transparent 46%); }
+.rc-name { position: absolute; left: clamp(20px, 5vw, 84px); top: clamp(22px, 8vh, 92px); right: 20px; color: var(--cream); font-family: var(--ui-font); }
+.rc-name i { display: inline-block; padding: 5px 14px 6px; background: #e2443c; border: 3px solid var(--ink-line); color: #fffaf0; font: italic 900 clamp(13px, 1.5vw, 20px)/1 var(--ui-font); letter-spacing: .16em; text-transform: uppercase; transform: skewX(-9deg); box-shadow: 4px 4px 0 var(--ink-line); }
+.rc-name b { display: block; margin-top: 12px; font: italic 900 clamp(38px, 8.2vw, 124px)/.92 var(--ui-font); letter-spacing: -.02em; text-transform: uppercase; -webkit-text-stroke: clamp(6px, .9vw, 14px) var(--ink-line); paint-order: stroke fill; text-shadow: 7px 8px 0 rgba(11,17,22,.85); max-width: 9.5em; }
+.rc-name span { display: inline-block; margin-top: 14px; padding: 4px 12px; background: var(--ink-line); font: italic 800 clamp(13px, 1.35vw, 19px)/1.3 var(--ui-font); transform: skewX(-6deg); }
+#loading.is-ride .loading-panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: clamp(52px, 9vh, 92px) clamp(20px, 5vw, 84px) clamp(18px, 3.4vh, 38px); align-items: stretch; }
+#loading.is-ride .loading-panel::before { transform: none; border: 0; box-shadow: none; clip-path: polygon(0 0, 100% clamp(24px, 5.4vh, 58px), 100% 100%, 0 100%); }
+#loading.is-ride .loading-panel::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: clamp(24px, 5.4vh, 58px); background: var(--ink-line); clip-path: polygon(0 0, 100% calc(100% - 1px), 100% 100%, 0 7px); }
+.rc-hill { position: relative; transform: rotate(1.5deg); transform-origin: 0 0; margin: 0 0 clamp(22px, 4.6vh, 46px); }
+#loading.is-ride .loading-track { width: 100%; height: 16px; margin: 0; background: #d9c7a0; }
+#loading.is-ride .loading-fill { background: radial-gradient(circle, rgba(11,17,22,.3) 0 1px, transparent 1.6px) 0 0 / 5px 5px, #ef7d3c; }
+.rc-go { position: absolute; left: 0; right: 0; bottom: 13px; height: 0; will-change: transform; }
+.rc-bike { position: absolute; left: -52px; bottom: 0; width: 104px; height: 88px; }
+.rc-bob { position: absolute; inset: 0; animation: rc-bob .34s ease-in-out infinite alternate; will-change: transform; }
+@keyframes rc-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px) rotate(-1.2deg); } }
+.rc-bike svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rc-w { position: absolute; bottom: 0; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid #15151b; border-radius: 50%; background: conic-gradient(#15151b 0 3%, #e9e2d0 3% 25%, #15151b 25% 28%, #e9e2d0 28% 50%, #15151b 50% 53%, #e9e2d0 53% 75%, #15151b 75% 78%, #e9e2d0 78%); animation: rc-roll .42s linear infinite; will-change: transform; }
+.rc-w.a { left: 6px; } .rc-w.b { right: 2px; }
+@keyframes rc-roll { to { transform: rotate(360deg); } }
+.rc-dust { position: absolute; right: 96px; bottom: 2px; width: 70px; height: 26px; }
+.rc-dust u { position: absolute; bottom: 0; right: 0; width: 18px; height: 18px; border-radius: 50%; background: #ecd9b0; border: 3px solid var(--ink-line); animation: rc-puff .7s linear infinite; will-change: transform, opacity; }
+.rc-dust u:nth-child(2) { animation-delay: -.23s; } .rc-dust u:nth-child(3) { animation-delay: -.46s; }
+@keyframes rc-puff { from { transform: translate(0, 2px) scale(.35); opacity: 1; } to { transform: translate(-58px, -9px) scale(1.1); opacity: 0; } }
+#loading.is-ride .loading-stage { margin: 0; text-align: left; font-size: clamp(19px, 2.3vw, 32px); order: 1; }
+#loading.is-ride .rc-hill { order: 0; }
+#loading.is-ride .loading-joke { order: 2; margin: 8px 0 0; padding: 0; min-height: 2.9em; max-width: 46em; border: 0; background: none; text-align: left; font-size: clamp(14px, 1.3vw, 19px); }
+#loading.is-ride .loading-joke::before, #loading.is-ride .loading-joke::after { display: none; }
+#loading.is-ride .loading-meta { position: absolute; right: clamp(20px, 5vw, 84px); bottom: clamp(18px, 3.4vh, 38px); margin: 0; }
+@media (max-height: 480px) { .rc-name b { font-size: 44px; } .rc-name span { display: none; } .rc-name { top: 14px; } #loading.is-ride .loading-panel { padding-top: 46px; padding-bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .rc-pic, .rc-bob, .rc-w, .rc-dust u { animation: none; } .rc-dust { display: none; } }
+`;
+
+/* The rider, side on, going right: a bike of a few strokes under somebody
+ * low over the bars. */
+const BIKE = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#0b1116" stroke-width="9"><path d="M23 71 44 52 78 48 52 70 23 71M44 52 52 70M78 48 85 71M74 38 80 51"/><path d="M40 47 52 66 M40 47 60 27 M60 27 77 39"/></g>
+<path d="M23 71 44 52 78 48 52 70 23 71M44 52 52 70" stroke="#f0b62c" stroke-width="4.5"/>
+<path d="M79 47 85 71" stroke="#c9ccd6" stroke-width="4.5"/>
+<path d="M74 38 79 48" stroke="#2a2a34" stroke-width="4"/>
+<path d="M40 46 57 55 53 69" stroke="#0b1116" stroke-width="12"/><path d="M40 46 57 55 53 69" stroke="#27407c" stroke-width="7"/>
+<path d="M49 71h12" stroke="#0b1116" stroke-width="6"/>
+<path d="M39 46C40 33 50 24 63 25" stroke="#0b1116" stroke-width="18"/><path d="M39 46C40 33 50 24 63 25" stroke="#f29db4" stroke-width="12.5"/>
+<path d="M61 27 64 40 76 38" stroke="#0b1116" stroke-width="10"/><path d="M61 27 64 40 76 38" stroke="#fbf6e8" stroke-width="5.5"/>
+<path d="M63 16a12 12 0 0 1 23-4l4 1-3 5 1 8-9 3-9-2z" fill="#7fe0b8" stroke="#0b1116" stroke-width="4"/>
+<path d="M75 14h11v7H76z" fill="#20222c" stroke="#0b1116" stroke-width="2"/><path d="M80 7 95 9" stroke="#0b1116" stroke-width="5"/></svg>`;
+
+/*
+ * Dress `loading` for map `id`, until its next run or a failure. `base` is
+ * where assets/ is.
+ */
+export function dressLoading(loading, id, base = '') {
+  const c = COVERS[id];
+  const { root } = loading;
+  if (!c || !root || root.classList.contains('is-ride')) {
+    return;
+  }
+  const make = (tag, cls, html) => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.setAttribute('aria-hidden', 'true');
+    if (html) {
+      e.innerHTML = html;
+    }
+    return e;
+  };
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  const pic = make('div', 'rc-pic');
+  const src = `${base}assets/cover/${id}.jpg`;
+  const img = new Image();
+  img.onload = () => {
+    pic.style.backgroundImage = `url("${src}")`;
+    pic.classList.add('is-in');
+  };
+  img.src = src;
+  const name = make('div', 'rc-name');
+  const tag = document.createElement('i');
+  tag.textContent = 'Downhill';
+  const big = document.createElement('b');
+  big.textContent = c.name;
+  const line = document.createElement('span');
+  line.textContent = c.line;
+  name.append(tag, big, line);
+  root.prepend(style, pic, make('div', 'rc-dots'), name);
+
+  const track = root.querySelector('.loading-track');
+  const was = track.nextSibling;
+  const home = track.parentNode;
+  const hill = document.createElement('div');
+  hill.className = 'rc-hill';
+  home.insertBefore(hill, track);
+  const go = make('div', 'rc-go', `<div class="rc-bike"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${BIKE}</div></div>`);
+  hill.append(track, go);
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  loading.lines = coarse ? TIPS_TOUCH : TIPS_KEYS;
+  loading.follow(go);
+  root.classList.add('is-ride');
+  loading.undress = () => {
+    root.classList.remove('is-ride');
+    home.insertBefore(track, was);
+    hill.remove();
+    name.remove();
+    pic.remove();
+    root.querySelector('.rc-dots').remove();
+    style.remove();
+    loading.lines = null;
+    loading.follow(null);
+  };
+}

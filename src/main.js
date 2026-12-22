@@ -541,8 +541,8 @@ MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
 /* The downhill courses (src/maps/downhill/): every file under it but the
  * other course's entry. */
-MAP_MODULE_COUNT.dhsteps = 11;
-MAP_MODULE_COUNT.dhridge = 11;
+MAP_MODULE_COUNT.dhsteps = 23;
+MAP_MODULE_COUNT.dhridge = 23;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -632,8 +632,21 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
+/* The Downhill maps have a loading screen of their own: src/ui/ridecover.js. */
+async function coverFor(loading, id) {
+  if ((id === 'dhridge' || id === 'dhsteps') && !loading.undress) {
+    try {
+      const m = await import('./ui/ridecover.js');
+      m.dressLoading(loading, id);
+    } catch (e) {
+      console.warn('ridecover: the plain loading screen will do', e);
+    }
+  }
+}
+
 async function loadMap(shell, id, loading, options) {
   const entry = mapById(id);
+  await coverFor(loading, id);
   loading.start('module');
   preloadMapModules(entry.id);
   const counter = moduleCounter(
@@ -665,7 +678,10 @@ async function loadMap(shell, id, loading, options) {
   if (modelIn) {
     await modelIn;
   }
-  const map = await mod.buildMap(shell, (f) => loading.progress('world', f), options);
+  const map = await mod.buildMap(shell, (f, doing) => {
+    loading.doing = doing || loading.doing;
+    loading.progress('world', f);
+  }, options);
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {
@@ -4275,8 +4291,10 @@ export async function boot({ loading, bootStart, mapId }) {
   function placePropView() {
     const s = ui.settings;
     const o = propViewOpts;
-    o.props = fpvLens && (s.inView === 'both' || s.inView === 'props');
-    o.shadow = fpvLens && (s.inView === 'both' || s.inView === 'shadow');
+    /* a rider's eyes are not between a quad's propellers */
+    const lens = fpvLens && !ui.riding;
+    o.props = lens && (s.inView === 'both' || s.inView === 'props');
+    o.shadow = lens && (s.inView === 'both' || s.inView === 'shadow');
     if (!o.props && !o.shadow) {
       propView.props.visible = false;
       propView.shadow.visible = false;
@@ -9014,6 +9032,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const entry = mapById(wantId);
     loading.run(planStages(['module', 'world', 'frame'], entry.buildMs));
+    await coverFor(loading, wantId);
     /* Paint the loading screen BEFORE disposing a world and building another,
      * because both of those block the main thread and a screen nobody
      * composited is not a screen. */

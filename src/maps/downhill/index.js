@@ -309,6 +309,48 @@ function heardAt(people) {
   return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
 }
 
+/*
+ * THE COURSE WALKED BEFORE ANYBODY RIDES IT. A program that is linked still
+ * has its textures, its buffers and its shadow pass to be sent to the GPU the
+ * first time a frame draws them, and that is a hitch on the way into every
+ * new corner. So the frames that would have paid are drawn here, under the
+ * loading screen, from a rider's own eyes at places down the hill: two at
+ * least, and then as many of the rest as fit in WALK_MS, because on a slow
+ * machine a long wait is worse than a late texture.
+ */
+const WALK = [0.02, 0.5, 0.25, 0.75, 0.93, 0.12, 0.38, 0.62, 0.85];
+const WALK_MS = 1500;
+async function walk(map, shell, course, step) {
+  const cam = shell.camera;
+  const from = cam.position.clone();
+  const turned = cam.quaternion.clone();
+  const p = {};
+  const q = {};
+  const t0 = performance.now();
+  try {
+    for (let i = 0; i < WALK.length; i += 1) {
+      if (i > 1 && performance.now() - t0 > WALK_MS) {
+        break;
+      }
+      const s = WALK[i] * course.finishS;
+      pointAt(course, s, p);
+      pointAt(course, Math.min(course.length, s + 12), q);
+      cam.position.set(p.x, course.rideH(s) + 1.5, p.z);
+      cam.lookAt(q.x, course.rideH(Math.min(course.length, s + 12)) + 0.8, q.z);
+      cam.updateMatrixWorld(true);
+      map.updateShadowFocus(cam.position);
+      shell.renderer.shadowMap.needsUpdate = true;
+      map.post.render();
+      await step(0.9 + (0.1 * (i + 1)) / WALK.length, 'Walking the course');
+    }
+  } catch (e) {
+    console.warn('downhill: the first frames will do their own warming', e);
+  }
+  cam.position.copy(from);
+  cam.quaternion.copy(turned);
+  cam.updateMatrixWorld(true);
+}
+
 export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
@@ -335,7 +377,22 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     chunkOf: (x, z, p) => cellOf(p, x, z),
   };
   const doc = downhillDocument(docId, name, C.spawn, C.gaps);
-  const map = await buildBuilt(shell, onProgress, {
+  /* What is being done, in words, for the loading screen, with a moment for
+   * it to be drawn before the thread is busy again. A hidden tab draws
+   * nothing and is not waited for. */
+  const step = (f, doing) => new Promise((go) => {
+    if (onProgress) {
+      onProgress(f, doing);
+    }
+    const t = setTimeout(go, 120);
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(t);
+      go();
+    }, 0)));
+  });
+  const town = id === 'dhsteps';
+  await step(0.02, town ? 'Building the houses' : 'Raising the mountain');
+  const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.02 + f * 0.55), {
     ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky: SKIES[id],
   });
   houseInk(map.post);
@@ -348,6 +405,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       m.visible = false;
     }
   }
+  await step(0.6, town ? 'Laying the cobbles' : 'Digging the trail');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   /* the marks on every surface, before the programs are built */
@@ -382,7 +440,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     points: down,
     low: lowest - 6,
     high: lowest + (highest - lowest) * 0.6 + 14,
-    mist: id === 'dhridge' ? 0.34 : 0.16,
+    mist: !town ? 0.34 : 0.16,
   });
   const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
   const focus = map.updateShadowFocus;
@@ -401,6 +459,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     map.scene.add(wireLines(I));
   }
 
+  await step(0.7, town ? 'Hanging the banners' : 'Planting the hillside');
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
   const vinyl = drawBarriers(THREE, cel, I, id, low, qid === 'medium' ? 1.5 : 2);
   map.scene.add(vinyl.mesh);
@@ -418,6 +477,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   });
   map.scene.add(growth.group);
 
+  await step(0.78, 'Letting the crowd in');
   /* THE RIDERS, in the place of the built map's cars. */
   const R = ridersOf(id);
   const riders = buildRiders(map.look || null, R, low);
@@ -584,7 +644,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   light.wear(growth.group, 0);
   light.wear(map.scene, 0.55);
   map.wearLight = light.wear;
+  await step(0.84, 'Setting the sun');
   light.bake([props, vinyl.mesh, earth].filter(Boolean));
+  await step(0.88, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+  await walk(map, shell, course, step);
   return map;
 }

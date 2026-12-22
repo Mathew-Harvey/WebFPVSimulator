@@ -67,7 +67,7 @@ const CSS = `
 .gs-acts + .gs-acts { margin-top: 10px; }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
-.gs button:is(.is-on, .is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+.gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
 @media (max-height: 760px) { .gs { padding: 14px 22px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
 @media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }

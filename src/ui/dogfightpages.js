@@ -584,7 +584,7 @@ export function askPlayHow(ui, kit, {
     ];
     const cards = ways.map((w) => w.card);
     const n = cards.length;
-    const goBtn = btn('qp-btn qp-fly', 'Play with bots');
+    const goBtn = btn('qp-btn qp-fly', botsName);
     const back = btn('qp-btn', 'Back');
     let at = Math.max(0, Math.min(n - 1, first | 0));
     /* The big button says what it will do, so Enter is never a guess. */

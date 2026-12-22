@@ -235,11 +235,12 @@ export function buildRiders(look, R, low = false) {
   /*
    * THE GHOST OF A BEST RUN (src/game/ride.js): the pilot's own bike again,
    * in one flat mint cut full of holes, so it is seen through without
-   * anything being blended, and never inked. Made the first time there is a
-   * best to race, and two draw calls while it is raced.
+   * anything being blended, and never inked. Made under the
+   * loading screen, because a program linked in the first second of a run is
+   * a hitch in it, and two draw calls while it is raced.
    */
   let ghost = null;
-  function ghostPut(x, z, hx, hz, rd, distance, steer) {
+  function ghostReady() {
     if (!ghost) {
       const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
       flat.onBeforeCompile = (sh) => {
@@ -262,7 +263,12 @@ export function buildRiders(look, R, low = false) {
       rims.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(mesh, rims);
       ghost = { mesh, rims, bike: { ...bikes[own - 1], mesh } };
+      mesh.visible = false;
+      rims.visible = false;
     }
+  }
+  function ghostPut(x, z, hx, hz, rd, distance, steer) {
+    ghostReady();
     poseOn(ghost.bike, ghost.rims, 0, x, z, hx, hz, rd, distance, steer);
     ghost.rims.visible = true;
   }
@@ -623,6 +629,7 @@ export function buildRiders(look, R, low = false) {
     place,
     emit,
     poseBike,
+    ghostReady,
     ghostPut,
     ghostHide,
     hide,

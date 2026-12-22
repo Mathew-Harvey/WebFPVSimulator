@@ -26477,10 +26477,12 @@ export class Ui {
     if (action === 'fly') {
       this.seatCraftForCourse();
     }
-    if (action === 'fly' && this.tell3d()) {
+    /* Both are about the quad, and a rider on their way to a bike
+     * (src/game/ride.js) is not flying one: they are asked at the next Fly. */
+    if (action === 'fly' && !this.rideAsk && this.tell3d()) {
       return;
     }
-    if (action === 'fly' && this.tellRealPhysics()) {
+    if (action === 'fly' && !this.rideAsk && this.tellRealPhysics()) {
       return;
     }
     if (action === 'fly' && !this.seatMatchesMode()) {

@@ -12634,6 +12634,7 @@ export async function boot({ loading, bootStart, mapId }) {
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         board: gameBoard,
+        pause: () => ui.pauseChip.click(),
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
@@ -12783,6 +12784,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
+    } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
+      /* backed out of on the way, and flying somewhere else: forgotten */
+      ui.rideAsk = false;
     }
     if (!rideGame) {
       return;

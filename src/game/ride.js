@@ -388,6 +388,14 @@ export class Ride {
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
     pad.append(steer, hold('ride-t-pedal', 'Pedal', 'pedal'), hold('ride-t-brake', 'Brake', 'brake'), hold('ride-t-hop', 'Hop', 'hop'), again);
+    if (this.env.pause) {
+      /* the shell's own Pause goes away with the quad's thumb sticks, and
+       * the menu behind it is the only way off the bike on glass */
+      const pause = el('button', 'ride-t-pause', 'Pause');
+      pause.type = 'button';
+      pause.addEventListener('click', () => this.env.pause());
+      pad.append(pause);
+    }
     box.append(pad);
     this.hasTouch = true;
   }
@@ -1519,7 +1527,7 @@ export class Ride {
     }
     const p = this.pose;
     const cam = this.cam;
-    const S = kind === 'open' ? { ds: OPEN_S - s + 1.5, up: 1.15, fov: 42, look: 0.95 } : RIGS[kind];
+    const S = kind === 'open' ? { ds: OPEN_S - s + 3.4, up: 1.15, fov: 42, look: 1 } : RIGS[kind];
     const C = this.course;
     const at = Math.max(1, Math.min(C.length - 1, s + S.ds));
     const g = pointAt(C, at, this.rigAt || (this.rigAt = {}));

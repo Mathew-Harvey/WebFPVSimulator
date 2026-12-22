@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
+ *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -937,7 +937,15 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
  */
 async function sceneRide() {
   console.log('ride: from the card to the finish');
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html' });
+  /* a pilot who has been here before, with every question about a quad still
+   * to be asked: none of them stands between a rider and the bike */
+  const page = await openPage({
+    root: ROOT,
+    width: 1280,
+    height: 720,
+    url: '/index.html',
+    seed: ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, mode3d: true }));"],
+  });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   const row = (action) => ev(`window.__ui.act('pause'); window.__ui.act('${action}'); return 1;`);
@@ -953,6 +961,7 @@ async function sceneRide() {
     /* the quad stood on the start with its own instruments while the ride's
      * module came: the loading screen stays up until there is a ride */
     await ev("window.__bare = 0; window.__bareAt = []; const L = document.getElementById('loading'); const go = () => { if (window.__ui.screen === 'flight' && !document.body.classList.contains('is-riding') && !(L && !L.hidden && Number(getComputedStyle(L).opacity) > 0.9)) { window.__bare += 1; window.__bareAt.push([Math.round(performance.now()), window.__map().id, L.hidden, getComputedStyle(L).opacity, window.__ui.rideAsk].join(' ')); } if (!document.body.classList.contains('is-riding')) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1;");
+    check('and says what the other two are here', /Film it/.test(doors) && /Ride together, or film each other/.test(doors) && !/Play with bots/.test(doors), doors.slice(0, 200));
     await ev("[...document.querySelectorAll('.df-door .df-doorcard')].find((e) => /Ride it/.test(e.textContent)).click(); return 1;");
     const up = await until('return Boolean(window.__ride && window.__ride())', 180000);
     check('and Ride it is on the bike, with no quad to pick', up, up ? '' : JSON.stringify(await ev("return { screen: window.__ui.screen, ask: window.__ui.rideAsk, mode: window.__mode, map: window.__map && window.__map().id, page: Boolean(document.querySelector('.qp-page')) };")));
@@ -973,6 +982,7 @@ async function sceneRide() {
         return Promise.resolve(new Response(JSON.stringify({ total: rows.length, world: rows, flagTotal: local.length, local, me: me < 0 ? null : { ...rows[me], rank: me + 1, flagRank: local.indexOf(rows[me]) + 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
       };
       return 1;`);
+    check('no question about a quad on the way', await ev("return !document.querySelector('.name-dialog-box') && !window.__ui.settings.realPhysicsTold && !window.__ui.settings.mode3dSure;"));
     const gate = await ev(`${R} return r.state + ' ' + r.clockMs + ' ' + r.model.s.toFixed(2) + ' ' + r.model.v.toFixed(2);`);
     check('waiting at the gate, clock stopped', gate.startsWith('wait 0 '), gate);
     /* the key goes down for real: the ride reads the shell's own keys */
@@ -1173,6 +1183,12 @@ async function sceneRideEdges() {
     const a = await onOff(2);
     const b = await onOff(6);
     check('on and off the bike leaves nothing behind', a.geometries === b.geometries && a.textures === b.textures && a.programs === b.programs && b.dom === 1 && b.nodes <= a.nodes + 2, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
+    /* OFF TO ANOTHER MAP: the hill's low sun stays on the hill. The paints
+     * are shared by every map in the page, and it was left on them once. */
+    await ev("window.__ui.onRide('stop'); window.__ui.act('pause'); window.__ui.show('paused'); const s = window.__ui.settings; s.map = 'drift'; window.__ui.onSettings(s); return 1;");
+    check('another map is up after it', await until("const m = window.__map(); return m && m.ready && m.id === 'drift';", 150000));
+    const left = await ev("const bad = new Set(); let n = 0; window.__mapScene().traverse((o) => { for (const m of [].concat(o.material || [])) { n += 1; if (/dhLight|dhSkin/.test(String(m.customProgramCacheKey()))) bad.add(m.name || m.type); } }); return [n, [...bad]];");
+    check('with none of the hill\'s light on its paint', left[0] > 5 && left[1].length === 0, `${left[1].length} of ${left[0]} ${left[1].slice(0, 5)}`);
     const errs = pageErrors(page);
     check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
@@ -1180,9 +1196,64 @@ async function sceneRideEdges() {
   }
 }
 
+/*
+ * NOTHING IS LOADED IN THE MIDDLE OF A RUN. Every buffer, texture and program
+ * is made under the loading screen or at the gate, because one made on the
+ * way into a corner is a frame that comes late. Every call that makes one is
+ * counted at the GL itself, down the whole hill, over the line into the edit,
+ * and through the start of a second run, with the ghost of the first in it.
+ */
+async function sceneRideLoads() {
+  for (const [map, gfx] of [['dhsteps', 'high'], ['dhridge', 'low']]) {
+    console.log(`rideloads: ${map} on ${gfx}`);
+    const page = await openPage({
+      root: ROOT,
+      width: 320,
+      height: 180,
+      url: `/index.html?map=${map}&fly=1`,
+      seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
+        window.__made = [];
+        for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
+          const real = WebGL2RenderingContext.prototype[k];
+          WebGL2RenderingContext.prototype[k] = function (...a) {
+            window.__made.push(k + ' ' + (window.__ride && window.__ride() ? window.__ride().state + ' ' + window.__ride().model.s.toFixed(0) : ''));
+            return real.apply(this, a);
+          };
+        }`],
+    });
+    const { ev, until } = asks(page);
+    const R = 'const r = window.__ride();';
+    try {
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${map}');`, 150000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight' && getComputedStyle(document.getElementById('loading')).display === 'none'", 60000);
+      check('it is drawn at the graphics asked for', await ev(`return window.__map().graphics === '${gfx}' || window.__ui.settings.graphics === '${gfx}';`));
+      await ev("window.__ui.onRide('start'); return 1;");
+      await until('return Boolean(window.__ride())', 20000);
+      await sleep(2500);
+      check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
+      /* the ride a dozen steps to a drawn frame, so the hill goes by in a
+       * minute of a slow machine */
+      await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 12; i += 1) f(16.67, ch, false); }; return 1;`);
+      check('down the whole hill', await until(`${R} return r.state === 'done';`, 240000));
+      await sleep(2500);
+      const one = await ev('return window.__made;');
+      check('nothing is made on the way, or for the edit', one.length === 0, `${one.length} ${one.slice(0, 6).join(', ')}`);
+      await ev(`${R} r.restart(); r.held = false; return 1;`);
+      await until(`${R} return r.state === 'run' && r.model.s > 60;`, 60000);
+      const two = await ev('return window.__made;');
+      check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 /* The ride on the glass: the drag that steers and the two pads. */
 async function sceneRideTouch() {
-  for (const [w, h] of [[844, 390], [1024, 768]]) {
+  for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
     console.log(`ridetouch: the bike on the glass at ${w} by ${h}`);
     const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhridge&fly=1' });
     const { ev, until } = asks(page);
@@ -1196,6 +1267,8 @@ async function sceneRideTouch() {
       await sleep(400);
       const at = JSON.parse(await ev(`const q = (c) => { const e = document.querySelector(c); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: b.width, h: b.height, on: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, top: Boolean(t && (t === e || e.contains(t))), hit: t ? t.className : '' }; }; return JSON.stringify({ steer: q('.ride-steer'), pedal: q('.ride-t-pedal'), brake: q('.ride-t-brake'), again: q('.ride-t-again'), plates: [...document.querySelectorAll('.touch-plate')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).length });`));
       check('steer, pedal, brake and restart are on the glass and on top', ['steer', 'pedal', 'brake', 'again'].every((k) => at[k] && at[k].on && at[k].top && at[k].w >= 44 && at[k].h >= 36), JSON.stringify(at));
+      const over = await ev(`const q = ['.ride-top', '.ride-tip', '.ride-t-again', '.ride-t-pause', '.ride-t-pedal', '.ride-t-brake', '.ride-t-hop', '.ride-gauge'].map((c) => { const e = document.querySelector(c); const was = e.hidden; e.hidden = false; const wait = document.querySelector('.ride-hud').classList.contains('is-wait'); document.querySelector('.ride-hud').classList.remove('is-wait'); const b = e.getBoundingClientRect(); e.hidden = was; document.querySelector('.ride-hud').classList.toggle('is-wait', wait); return [c, b]; }); const bad = []; q.forEach(([a, x], i) => q.slice(i + 1).forEach(([b, y]) => { { const w1 = Math.min(x.right, y.right) - Math.max(x.left, y.left); const h1 = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w1 > 1 && h1 > 1) bad.push(a + ' ' + b); } })); return bad.join(', ');`);
+      check('nothing on the glass lies over anything else', over === '', over);
       check('and the quad\'s thumb plates are put away', at.plates === 0, String(at.plates));
       const touch = (type, points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }, page.sessionId);
       const pedal = { x: at.pedal.x, y: at.pedal.y, id: 1 };
@@ -1220,6 +1293,21 @@ async function sceneRideTouch() {
       await ev("document.querySelector('.ride-t-pedal').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 5 })); return 1;");
       check('and a thumb taken away lets the pedal go', await ev(`${R} return !r.touch.pedal;`));
       await touch('touchEnd', []);
+      /* the way off the bike: a tap on Pause, then one on Resume, which the
+       * pads lay over once */
+      const tap = async (sel) => {
+        const p = await ev(`const e = document.querySelector('${sel}'); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, top: Boolean(t && (t === e || e.contains(t))) };`);
+        if (p) {
+          await touch('touchStart', [{ x: p.x, y: p.y, id: 6 }]);
+          await touch('touchEnd', []);
+        }
+        return Boolean(p && p.top);
+      };
+      check('Pause is on the glass', await tap('.ride-t-pause'));
+      check('and pauses', await until("return window.__ui.screen === 'paused'", 5000), String(await ev('return window.__ui.screen;')));
+      await sleep(600);
+      check('with none of the ride left over the menu', await ev("return [...document.querySelectorAll('.ride-touch, .ride-top, .ride-gauge, .ride-strip, .ride-tip, .ride-flash')].every((e) => getComputedStyle(e).display === 'none');"));
+      check('so Resume can be tapped', await until("const e = [...document.querySelectorAll('button, [role=menuitem], li, .row')].filter((x) => x.offsetParent && x.textContent.trim() === 'Resume'); return e.length > 0 && e.every((x) => { const b = x.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return t && (t === x || x.contains(t) || t.contains(x)); });", 3000));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -2109,6 +2197,7 @@ function asks(page) {
 try {
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
+  if (wanted('rideloads')) await sceneRideLoads();
   if (wanted('ridetouch')) await sceneRideTouch();
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();

@@ -336,6 +336,8 @@ async function walk(map, shell, course, step) {
   const q = {};
   const t0 = performance.now();
   try {
+    map.downhill.bikes.ghostReady();
+    sendAll(shell.renderer, map.scene, cam, map.post.rtScene);
     for (let i = 0; i < WALK.length; i += 1) {
       if (i > 1 && performance.now() - t0 > WALK_MS) {
         break;
@@ -357,6 +359,55 @@ async function walk(map, shell, course, step) {
   cam.position.copy(from);
   cam.quaternion.copy(turned);
   cam.updateMatrixWorld(true);
+}
+
+/*
+ * AND EVERYTHING SENT AT ONCE. What the walk's nine places did not see was
+ * still sent to the GPU by the first frame that did, up to most of a megabyte
+ * of a house in the middle of a run, and the riders with it at the finish.
+ * So one frame has every mesh there is in it, whatever hides it, one
+ * triangle of each: the buffers go now, and it costs a draw apiece.
+ */
+export function sendAll(renderer, scene, camera, target) {
+  const was = [];
+  const cut = new Map();
+  scene.traverse((o) => {
+    if (o.isLight) {
+      /* one more light on is another program for everything it falls on */
+      return;
+    }
+    was.push([o, o.visible, o.frustumCulled, o.count]);
+    o.visible = true;
+    o.frustumCulled = false;
+    const g = o.geometry;
+    if (g && g.isBufferGeometry) {
+      if (!cut.has(g)) {
+        cut.set(g, [g.drawRange.start, g.drawRange.count]);
+        g.setDrawRange(0, 3);
+      }
+      if (o.isInstancedMesh) {
+        o.count = Math.min(1, o.instanceMatrix.count);
+      }
+    }
+  });
+  const prior = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+  } finally {
+    renderer.setRenderTarget(prior);
+    for (const [o, visible, culled, count] of was) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+      if (o.isInstancedMesh) {
+        o.count = count;
+      }
+    }
+    for (const [g, [start, count]] of cut) {
+      g.setDrawRange(start, count);
+    }
+  }
+  return cut.size;
 }
 
 export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {

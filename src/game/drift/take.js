@@ -390,10 +390,11 @@ export class Take {
     }
     this.friends(i, k, u, s);
     D.clock += dt;
-    D.fx.frame(D.clock);
     D.posts.frame(s);
     D.tell(p);
     const by = this.shoot(p, i, k, u, s);
+    /* after the lens: at a cut it is this lens's smoke and not the last's */
+    D.fx.frame(D.clock);
     this.hear(dtMs, p);
     if (this.screen) {
       this.screen.frame(e.t, by);
@@ -421,6 +422,7 @@ export class Take {
     D.inside(e.view === 2, p, dt);
     if (e.view === 1) {
       cams.drive('chase', p, dt);
+      this.thin(p);
       return VIEWS[1];
     }
     if (e.view === 2) {
@@ -438,6 +440,7 @@ export class Take {
       if (a) {
         const q = D.fq.copy(a.q).slerp(b.q, u);
         D.through(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u, q, a.bot, p);
+        this.thin(p);
       }
       return `Filmed by ${S.name}`;
     }
@@ -448,7 +451,21 @@ export class Take {
     } else {
       this.move(S.kind, p, dt);
     }
+    this.thin(p);
     return 'Filmed by the bot quad';
+  }
+
+  /* A lens behind the car looks at it through its smoke, and one beside the
+   * road through the other car's: what is between them is thinned, as it is
+   * for the driver, or half a corner is a picture of a cloud and no car. What
+   * is past the car is as thick as it was. */
+  thin(p) {
+    const { fx, dh, cams } = this.D;
+    const c = cams.cam;
+    fx.see = Math.hypot(c[0] - p[P.x], c[1] - p[P.y] - 0.6, c[2] - p[P.z]);
+    if (dh.guests && dh.guests.fx) {
+      dh.guests.fx.see = fx.see;
+    }
   }
 
   /* The lenses that move with the car and are not behind it. */

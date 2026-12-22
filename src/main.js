@@ -545,6 +545,8 @@ MAP_MODULE_COUNT.sqtrees = 3;
  * other course's entry. */
 MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
+/* Ryujin Point (src/maps/surf/): every file under it. */
+MAP_MODULE_COUNT.surf = 10;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -588,6 +590,7 @@ const MAP_MODULE_PREFIX = {
   sqtrees: '/src/maps/sqtrees/',
   dhsteps: '/src/maps/downhill/',
   dhridge: '/src/maps/downhill/',
+  surf: '/src/maps/surf/',
   school: '/src/maps/school/',
 };
 
@@ -634,9 +637,9 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
-/* The Downhill maps have a loading screen of their own: src/ui/ridecover.js. */
+/* The Downhill maps and Ryujin Point have a loading screen of their own: src/ui/ridecover.js. */
 async function coverFor(loading, id) {
-  if ((id === 'dhridge' || id === 'dhsteps') && !loading.undress) {
+  if ((id === 'dhridge' || id === 'dhsteps' || id === 'surf') && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
       m.dressLoading(loading, id);
@@ -2117,11 +2120,15 @@ export async function boot({ loading, bootStart, mapId }) {
   function filmRigFrame() {
     const r = filmRig;
     const game = view && view.filmGame;
-    const a = carCurr[r.slot];
-    if (!game || !a || !a.on || mode !== 'flight') {
+    if (!game || mode !== 'flight') {
       return;
     }
-    const b = carCurr[r.with ?? r.slot] && carCurr[r.with ?? r.slot].on ? carCurr[r.with ?? r.slot] : a;
+    const cars = game.posed ? game.posed(carCurr) : carCurr;
+    const a = cars[r.slot];
+    if (!a || !a.on) {
+      return;
+    }
+    const b = cars[r.with ?? r.slot] && cars[r.with ?? r.slot].on ? cars[r.with ?? r.slot] : a;
     const rx = -a.hz;
     const rz = a.hx;
     const px = a.x + a.hx * r.along + rx * r.side;
@@ -2824,7 +2831,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The questions the game asks of the two grids live beside the game, so
      * the bots' arena in Node asks them of a dumped map exactly as here. */
     const grid = fightMods.gridWorld({
-      ground, gn: n, gcell: cell, gx0: x0g, gz0: z0g, gout: cy, occ, nx, ny, v, yLo,
+      ground, gn: n, gcell: cell, gx0: x0g, gz0: z0g, gout: view.filmGame && view.filmGame.floor ? lowY : cy, occ, nx, ny, v, yLo,
     });
     const { inside, floorAt: floorOf, blocked } = grid;
     /* Where a bot comes back: open air round the spawn that can be seen
@@ -3031,7 +3038,7 @@ export async function boot({ loading, bootStart, mapId }) {
     } else if (roomGame === 'goats') {
       fightGame = new fightMods.GoatRoom(world, { seed, pen: view.goatGame });
     } else if (roomGame === 'drift') {
-      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
+      fightGame = new fightMods.DriftRoom(world, { seed, pen: { film: view.filmGame.film, floor: view.filmGame.floor, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) } });
     } else if (roomGame === 'ball') {
       fightGame = new fightMods.BallRoom(world, { seed, pen: view.ballGame });
     } else if (roomGame === 'infected') {
@@ -3043,7 +3050,7 @@ export async function boot({ loading, bootStart, mapId }) {
       fightGame = new Game(world, rules, seed, view.infectedGame);
       infectedSerial = -1;
     } else if (kind === 'drift') {
-      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
+      fightGame = new Game(world, rules, seed, { film: view.filmGame.film, floor: view.filmGame.floor, poses: () => (view.filmGame.posed ? view.filmGame.posed(carCurr) : carCurr) });
     } else if (kind === 'ball') {
       fightGame = new Game(world, rules, seed, view.ballGame);
     } else {
@@ -5062,6 +5069,10 @@ export async function boot({ loading, bootStart, mapId }) {
      * map's to draw. Off one, and this page riding: another lens on it. */
     if (pose.ride) {
       if (view && view.downhill) {
+        /* A surfer is sent as a place on a wave: back in the sea first. */
+        if (view.downhill.unwire) {
+          view.downhill.unwire(pose);
+        }
         view.downhill.guest(id, pose, pilot.handle, ovNow);
       }
       mpRiders.add(id);
@@ -7698,6 +7709,52 @@ export async function boot({ loading, bootStart, mapId }) {
     turtleRecover = false;
     setDownNearby('stuck');
     notice = { text: 'Stuck, so you were set down nearby.\nX does this any time.', untilMs: performance.now() + 2800 };
+  }
+
+  /*
+   * IN THE WATER, on a map whose water moves (Ryujin Point: view.downhill.wet,
+   * src/maps/surf/index.js). A wave is no solid: it is a sum of the clock, and
+   * the plant never hears of it, so what a quad flies into there is asked of
+   * the map, once a frame, by the shell. A quad that goes in is done: the
+   * take is cut with what it filmed, the sea throws up a splash, and the
+   * craft is back on its pad. Flown with no round on, the next take is made
+   * ready by itself once the card has been read. A map with no such water
+   * pays one test of a field for it.
+   */
+  let wetCardAt = 0;
+  function wetTick() {
+    const sea = view && view.downhill;
+    if (!sea || !sea.wet) {
+      return;
+    }
+    if (poseLock || launchStaging || mode !== 'flight' || ui.screen !== 'flight') {
+      return;
+    }
+    if (wetCardAt && performance.now() > wetCardAt) {
+      wetCardAt = 0;
+      if (!fightRoundOn()) {
+        view.filmGame.film.reset();
+        ui.filmHud.reset();
+      }
+    }
+    if (landed) {
+      return;
+    }
+    const hit = sea.hit ? sea.hit(pCurr.x, pCurr.y, pCurr.z) : null;
+    if (!hit && !sea.wet(pCurr.x, pCurr.y, pCurr.z)) {
+      return;
+    }
+    feelImpact(6, 'ground');
+    flightStats.noteCrash();
+    counterCrash(true);
+    sea.splash(pCurr.x, pCurr.y, pCurr.z);
+    if (view.filmGame.film.running) {
+      view.filmGame.film.finish(simTimeMs, 'crash');
+    }
+    wetCardAt = performance.now() + 2600;
+    adoptSpawn();
+    resetCraft();
+    notice = { text: hit ? 'You clipped a surfer! Back to the point.\nClose is good. That was closer.' : 'In the drink! Back to the point.\nThe lip comes down faster than it looks.', untilMs: performance.now() + 2800 };
   }
 
   /* See autoResetAtMs. Called once a frame, after stuckTick or X may have
@@ -10788,9 +10845,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12500,7 +12557,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     rideLoading = true;
     const at = view;
-    import('./game/ride.js').then(({ Ride }) => {
+    /* What there is to get on is the map's to say: `play` gives the game's
+     * class (the cars of src/game/gt/), and without one it is the bike. */
+    (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
       if (view !== at || mode === 'title' || rideGame) {
         return;
       }
@@ -12595,6 +12654,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     } else if (rideGame && what === 'ghost') {
       rideGame.toggleGhost();
+    } else if (rideGame && what === 'size' && rideGame.nextSize) {
+      rideGame.nextSize();
     }
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
@@ -12614,11 +12675,17 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* A room's rounds, for a rider: back to the top when one is counted in,
    * and the gate drops at GO. And, once a room, how to get on a bike. */
+  const roomSea = () => ((performance.now() - together.boardToLocal(0)) / 1000) % 5400;
   let rideRoundN = -1;
   let rideToldRoom = '';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
+    /* A sea is the same sea for everybody in the room: seconds on the board's
+     * clock, going round every hour and a half, a whole number of sets. */
+    if (view && view.downhill && view.downhill.clock) {
+      view.downhill.clock.share = room ? roomSea : null;
+    }
     if (!room || !view || !view.downhill) {
       return;
     }
@@ -12631,7 +12698,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay('Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;
@@ -14158,6 +14225,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the turtle has had its look: see STUCK IS A RESET. */
     stuckTick();
+    wetTick();
 
     /* Race logic runs on the rendered world position, timed on the sim
      * clock at that state: gate crossings are swept over the frame's
@@ -15703,6 +15771,8 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle && view.downhill && view.downhill.flyTip) {
+        second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
       } else if (race.freestyle) {
         /* The counter counts the lines in every position (decision 2), so
          * even Lines only has something to promise now. With Manga and

@@ -225,6 +225,26 @@ const HILL = {
     c *= 1.0 - 0.38 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
     bool up = st > 0.78;
     c = dhMark( c, uv, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
+  /* Ryujin Point (../surf/): turf on top, dark rock where it is steep, wet
+   * at the sea's edge, and sand. vDhAt is how steep, and how high. */
+  surf: (I) => `
+    float st = vDhAt.x + ( n1.r - 0.5 ) * 0.4 + ( n2.g - 0.5 ) * 0.2;
+    float up1 = vDhAt.y + ( n1.g - 0.5 ) * 3.0 + ( n2.r - 0.5 ) * 0.8;
+    float turf = dhE( up1 - 4.4, 0.06 );
+    vec3 sand = dhTones( mix( ${col(0xf0d9a6)}, ${col(0xe2c48c)}, dhE( n1.r - 0.5, 0.03 ) ), n2.g * 0.7 + n1.g * 0.3 );
+    sand *= mix( vec3( 0.62, 0.66, 0.72 ), vec3( 1.0 ), dhE( vDhAt.y - 0.55 - n1.g * 0.5, 0.03 ) );
+    vec3 green = dhTones( mix( ${col(0x5f9a48)}, ${col(0x9cb554)}, dhE( n1.g - 0.5, 0.03 ) ), n2.g * 0.6 + n1.r * 0.4 );
+    c = mix( sand, green, turf );
+    float scree = dhE( st - 0.7, 0.015 );
+    float wall = dhE( st - 1.05, 0.02 );
+    vec3 rock = mix( dhTones( ${col(0x8d8478)}, n2.g ), dhTones( ${col(0x776f72)}, n1.g * 0.5 + n2.r * 0.5 ), wall );
+    /* wet and weedy where the sea gets to it */
+    float wet = 1.0 - dhE( vDhAt.y - 2.6 - n1.r * 2.4, 0.05 );
+    rock *= mix( vec3( 1.0 ), vec3( 0.44, 0.5, 0.56 ), wet );
+    c = mix( c, rock, scree );
+    c *= 1.0 - 0.36 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.7 ) );
+    bool up = st > 0.7;
+    c = dhMark( c, uv, up ? ${I.rock.at} : ( up1 > 4.4 ? ${I.grass.at} : ${I.dirt.at} ), up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ( up1 > 4.4 ? ${I.grass.ink} : 0.12 ), up ? ${I.rock.far} : 0.0 );`,
   dhsteps: (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.3 + ( n2.g - 0.5 ) * 0.12;
     float bank = dhE( st - 0.42, 0.012 );
@@ -368,7 +388,7 @@ export function landPaint({ id, low, anisotropy = 1, sun = [0, 1, 0] }) {
   };
   return {
     hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
-    trail: paint('trail', TRAIL[id], id === 'dhridge' ? 0x5c4458 : 0x565270),
+    trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),
     dispose() {
       for (const m of made) {
         m.dispose();

@@ -1,0 +1,48 @@
+/*
+ * wire.js: a surfer, as a room is told of them. A pose on the wire is a place
+ * in the world (src/net/pose.js), and it is drawn a tenth of a second or more
+ * after it was sent. A wave has gone a metre and a half by then, so a place in
+ * the world would put every friend behind the face they are on. So what is
+ * sent is a place ON A WAVE: x is how far off its crest, with which of the set
+ * it is in the hundreds, and the page that hears it puts it back on that wave
+ * wherever the wave has got to.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { SET } from './wave.js';
+
+const LANE = 180;
+const N = SET.length;
+
+/* `w` { px } from x in the world, on wave k at sea time t. */
+export function toWire(brk, k, x, t) {
+  const j = ((k % N) + N) % N;
+  const off = Math.max(-85, Math.min(85, x - brk.crestX(k, t)));
+  return off + (j - (N - 1) / 2) * LANE;
+}
+
+/* A pose heard, put back in the sea in place: px, and `wave`, which one. */
+export function unwire(pose, brk, t) {
+  const j = Math.max(0, Math.min(N - 1, Math.round(pose.px / LANE + (N - 1) / 2)));
+  const off = pose.px - (j - (N - 1) / 2) * LANE;
+  /* the one of its kind that is in the bay now */
+  const mid = (t - 24) / brk.period;
+  const k = j + Math.round((mid - j) / N) * N;
+  pose.px = brk.crestX(k, t) + off;
+  pose.wave = k;
+  return pose;
+}

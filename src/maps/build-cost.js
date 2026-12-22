@@ -120,6 +120,9 @@ export const MAP_BUILD_MS = {
    * they are measured. */
   dhsteps: 2600,
   dhridge: 2600,
+  /* Ryujin Point (src/maps/surf/): a headland, a bay and the sea. An
+   * estimate until it is measured. */
+  surf: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

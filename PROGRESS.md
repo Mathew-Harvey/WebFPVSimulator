@@ -79568,3 +79568,53 @@ The owner, after round two: "go for anophter round of graphical polish and perfo
 - Approval: the owner tapped "On the test branch" at 14:20:24Z on the card "Where do you want to fly the new light, now the checks are done?" ("I bring the test branch up to date with main, add this draft and tell you when it is there. Players see nothing."). It covers `test` only. Main waits on his word.
 - `test` was main of 2026-10-11 and one commit of its own, which turned Flight feel tuning on once per browser so the three sliders could be seen. Everything else on it has been on main since. It is merged and not reset, so its history stays, and its files are this branch's to the byte: that one commit's marker is left out, so that what is flown there differs from the live site by the new light and nothing else.
 - Code: none changed for this. The checks in the entry above are of this same code.
+
+## 2026-12-22, Ryujin Point: a big wave to surf, or to chase and film with a quad
+
+The owner: "and finally make a big wave surfing mini game, where i can chase and film or surf. Research these games, they should stand alone an dbe amamzing in their own right aaa quality", with many rounds of self verification. Then, the same day: run performance tests and bug checks on all new code, write tests to cover it, review how it plays and reads, and keep going round.
+
+It stands on the downhill branch and takes its loading sheet, its films, its judge and its rooms from there.
+
+### What was built
+
+- THE WAVE (`src/maps/surf/wave.js`). A slice of water that rises, throws, barrels and shuts, tabled once by phase and column, and read by the surfer's model and by the vertex shader from the same numbers. It runs to the shore and peels down the point. Six different waves to a set, three sizes. It is a pure sum of the sea's clock, so a room's sea is everybody's.
+- THE SEA AND THE POINT (`sea.js`, `spray.js`, `place.js`, `yard.js`). Flat steps of colour with the sun coming through the wave, white water as a lit heap, spray, wakes, a headland with a crowd, a lighthouse, sea stacks and a mountain. No hatching, and the pen draws no line on water.
+- SURFING IT (`src/game/surf.js`, `surfmodel.js`, `surfjudge.js`, `surfsound.js`). Towed in, three waves a heat, the best two count. Carves, snaps, airs, floaters and the barrel, marked out of ten against three rivals. Assisted holds a line when the stick is let go; Manual does not. The quad's flight physics is untouched: the plant is held while anybody surfs, as it is on the bikes.
+- FILMING IT. Drift Matsuri's round and judge with surfers for cars. The bots each go to a surfer of their own. A quad that touches the water or a surfer is put back on the point. An arrow shows where the nearest surfer is.
+- ROOMS. A surfer is sent as a place on a wave and not a place in the world (`wire.js`), so a late packet slides along the wave and not through it.
+- The loading sheet, the Mini games card, the pictures, the pause's rows, the film with its Steam line.
+
+### For the latency rule
+
+- A flight on any other map: nothing in sampling, polling, the step or the hand off changed. `main.js` gains one call a frame that returns at once where the map has no sea. The town on Low, this branch against the branch under it, frames paired, drawn in software with no GPU: whole frame +0.4%, script 4.5% down, which is level inside the spread.
+- On the surf map, the same way, whole frames in ms against the town: Low 37 to 57, Medium 192 to 193, High 248 to 281. Draw calls 15 on Low and 33 on High, against the town's 696 and 918. Surfing itself is 0.1 ms of script a frame.
+- These are ratios from a machine with no GPU and not times. Input to screen on a real machine has not been read.
+
+### What went wrong
+
+- In a room nobody could see a surfer: the pose was written with a call the matrix does not have, which threw every frame. Only the check with two players in it found that.
+- Nobody could hit a surfer with a quad: the figure never kept which way was up, so the distance was not a number.
+- The pilot's own take never ran, because the shell only feeds the judge where the plant has a vehicle. One is kept under the sea.
+- From a friend's camera the picture had their own quad's frame in it. The lens now sits in front of the quad, on the bikes too.
+- Three bots filmed one surfer from one spot and scored the same.
+- On a phone the pause's rows lay under the riding buttons, on the bikes too.
+- Manual on a keyboard threw a person with ordinary reactions in nine seconds, because a key is all or nothing. A tap is now half a hand. The same person now rides the wave in.
+- Anybody still in the barrel at the end of the wave was shut in, every time. Assisted now drives out of the last section and the game says it is shutting down.
+- The first white water was flat shards with a black line round each, and the first wake was a plank.
+
+### Checks this turn
+
+- New: `check:surf` (36: the wave, a barrel's room at every size, people with a quarter of a second's lag on keys and a stick, the bots, the marks, the wire). `minigames-check` scenes `surf`, `surftouch` and `surffilm`. `together-shots --only=surf`, two players in one sea.
+- Pass: all of those; `minigames-check` `menu`, `ride`, `ridetouch`; `check:ride`, `check:downhill`, `check:driftroom`; `lint:preload`, `lint:boot`, `lint:fc`, `lint:presets`, `lint:quality`, `lint:cursor`, `lint:i18n`, `lint:frame`, `lint:responsive`.
+- `together-shots --only=surf` failed two lines when it shared this machine with three other browsers, and passed alone.
+- Fail, the same as on the branch under this: `lint:nouns`, none of them this branch's, and `lint:memory` (sunny pulls in sea.js).
+- Not run: `lint:catalog`, `npm run verify`, for the reasons above.
+- Not surfed or flown by a person, and the sounds were not heard. New words are in English only. There is no public list of heats in this branch: the panel calls the hook the release thread is building.
+
+### Then, from the air
+
+- The downhill branch's third round was merged in. Its light and its drawn textures are what this place is made of, so the pictures were taken again on High and Low.
+- Seen from a quad overhead, the white water stopped behind each wave along a ruled line, the small pattern showed as a grid of dots in the middle distance, and the strokes up the face came round every few metres like fence posts. The foam now goes out in ragged patches before the cloth ends, the small patterns give way to the great slow one with distance, and the strokes are bent by it.
+- A board's wake was a taut cream line and read as a tow rope in the barrel. Its sides are torn now.
+- For the latency rule: the same place before and after, frames paired, drawn in software with no GPU: whole frame -0.1% on High and 0.0% on Low, script level. A ratio and not a time.
+- Pass, run again on the merged tree: `check:surf`, `check:ride`, `check:downhill`, `minigames-check` `surf`, `surffilm`, `ride`, `menu`, `together-shots --only=surf`, `lint:preload`, `lint:quality`, `lint:boot`. `lint:shell` was compared row by row with the branch under this and differs only by the new card in the list.

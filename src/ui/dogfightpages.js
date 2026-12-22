@@ -546,7 +546,7 @@ export function askPlayHow(ui, kit, {
     const join = btn('df-chip', 'Join');
     row.append(make, join);
     const friends = mk('With friends', 'GG!', 'Play with friends', 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
-    const quickCard = ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
+    const quickCard = ride === 'surf' ? mk('Just you', 'SEND IT!', 'Surf it', 'Get towed into a set of three and surf them yourself while a bot quad films you. Then watch the edit.') : ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
     const cards = quickCard ? [bots, friends, quickCard] : [bots, friends];
     const n = cards.length;
     const goBtn = btn('qp-btn qp-fly', 'Play with bots');
@@ -555,7 +555,7 @@ export function askPlayHow(ui, kit, {
     /* The big button says what it will do, so Enter is never a guess. */
     const paint = () => {
       cards.forEach((c, i) => c.classList.toggle('is-at', i === at));
-      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? 'Ride it' : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
+      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? (ride === 'surf' ? 'Surf it' : 'Ride it') : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
     };
     const pick = (i) => {
       at = i;
@@ -688,8 +688,9 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
+  const surf = action === 'map:surf';
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : 'Drift Matsuri'),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,
@@ -700,6 +701,8 @@ export function askDrift(ui, kit, mapName, action = '') {
       ? 'Chase the riders for one minute. Close, smooth, the bike in the middle of the picture, a whip or a big jump, and the clipping zones all score. The best reel wins.'
       : downhill
         ? 'Chase the riders down the hill for one minute. Close, smooth, the rider in the middle of the picture, a rider in the air over a gap, and the stairs, drops and jumps all score. The best reel wins.'
+        : surf
+        ? 'Film the surfers for one minute. Close, smooth, the surfer in the middle of the picture, an air over the lip, and the barrel, from in front of it or inside it, all score. The best reel wins.'
         : 'Film the drift battles for one minute. Close, smooth, the car in the middle of the picture, both cars of a battle, and the clipping zones all score. The best reel wins.',
     go: 'Roll!',
     buttons: false,

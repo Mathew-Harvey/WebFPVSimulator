@@ -80117,3 +80117,32 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
 - A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
 - With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.
+
+## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
+
+The owner went to bed with "work all night and return a master piece in the morning". Not a word for test, main or Steam. What changed after the first entry:
+
+- **Tyres have a temperature** (`src/game/gt/tyres.js`), and only the driver's own car: cold on the first lap, hot when slid. `bench:gt` still holds 67 of 67.
+- **Gravel.** A stopped car could not drive out of it, on full throttle, for good: a real fault `check:gt` found as "a radio with none". Its drag now falls with speed (`bog` in `race.js`), and traction control shuts a wheel that has let go. Four new checks in a part of their own.
+- **Sound** fitted to recordings of real GT3 cars: the eight octaves of it, the firing note, and the share of notes to rush, held by `minigames-check --only=gtsound`. The recordings were measured, and nothing of them is in the game. The release thread then set how loud each game is played (`check:loud`), so gtsound hears the voices at the level they were fitted at and says nothing about the mix.
+- **Nine languages**, 181 lines, the words that change while driving translated by the HUD itself.
+- **THE LIGHT** (`src/maps/gtring/hours.js`): the garage has a Light row: the circuit's own hour, midday, overcast, dusk and night. Nothing is built again for it: colours, where the sun stands, and the still shadow map drawn once more behind the garage. After dark the cars' lamps are laid over the picture in the pen's pass from its depth, so they light trees, boards and other cars and no lamp is a light in the scene. The windows over the pits are lit. By day neither pass has a word of it: the shader text is put in when the dark is picked and taken out after, and `gthours` checks the day comes back to the letter.
+
+**Two faults in rooms**, both found because `together-shots` was run beside another browser and the page fell behind:
+
+- A friend not heard of for about a second had moved more than sixty metres, which `lapOf` took for a mistake and did not believe. The guard compared with a place `guest()` had already written over, so the car stood where it was last seen, for the race, until it came round again: a lap late. It is for a car driven here only now. On the base the new check gives 78 s for a lap of 42.
+- A page that stood still (another window) or could not keep up had a race clock that stood still with it, so its driver came home in less time than it took, on their own page only. After GO the clock now follows the room's when it is 0.15 s behind. Two browsers now agree on everybody to under a second with one of them at a few frames a second, where they were 40 to 100 s apart.
+
+**Went wrong on the way.**
+
+- The lamps were first in the grade, after the pen, and multiplied the ink lines into pink ones; and a car close behind lit the one in front past white, where the grade's curve turns over and the colours invert. They are laid on before the pen now, and never past white.
+- The first `back to the day` did not come back: the house look (`src/render/look.js`) goes over a map's sun, sky and fog after it is built. What it left is kept and put back.
+- Three browsers of a check that had been cut off were still running two and a half hours later and took most of the machine. Checks that had been flaky passed first time once they were stopped.
+- `W is the right foot` and the wheel's push were timed from outside the page and failed on a busy machine. The key is held till the car has answered, and the wheel is watched frame by frame inside. No threshold changed.
+- On a machine drawing under about five frames a second a wheel's force never fades in: that is the wheel reader's own safety (`QUIET_MS`), left as it is.
+
+**Latency.** Nothing in the flight loop, the input path, the plant or the module. By day the picture costs what it did: same passes, same shader text, same draw calls. Dusk and night, which are picked, add one depth read and two to four short cones to a full screen pass: on software drawing at 960 by 540, own against night, 444 to 493 ms on Medium, and no difference that could be told from noise on Low and High. A ratio on a CPU, not a time on a graphics card.
+
+**Run on the joined code** (with gmg7wi at 32045b2): `check:gt` 124 on each of four circuits and 121 on Eifelwald, `bench:gt` 67, `check:wheel` 60, `check:drive` 394, `check:loud`, `lint:i18n`, `lint:preload`, minigames-check gt, gtfilm, gtwheel, gttrack, gtsound, gttouch, gthours, gtquad, drivecircuit and downhill, `together-shots --only=gt` against the release branch's board, `rounds-check` on Low. Not run: `npm run verify`, because nothing of the plant, the ABI or the build changed.
+
+**Not known.** Nobody has driven it. No real wheel has been on it. No graphics card has timed it, and nobody has heard it.

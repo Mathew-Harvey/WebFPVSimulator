@@ -1779,11 +1779,16 @@ async function sceneDrive() {
       const say = r.say; r.say = function (t, ...a) { saw.push(t); return say.call(this, t, ...a); };
       while (r.state !== 'done' && n < 7000) { K.add('KeyW'); const b = r.aid.bot.bendAt(r.me.car); for (const [k, w] of [['KeyA', -1], ['KeyD', 1]]) { if (b === w) K.add(k); else K.delete(k); } r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
       for (const k of ['KeyW', 'KeyA', 'KeyD']) K.delete(k); delete r.say; r.held = true;
-      return JSON.stringify({ help: r.prefs.help, state: r.state, v: r.result && r.result.v, saw: [...new Set(saw)].join(' ') });`));
+      return JSON.stringify({ help: r.prefs.help, state: r.state, tag: (r.hud.panel.querySelector('.gs-tag') || {}).textContent, v: r.result && r.result.v, saw: [...new Set(saw)].join(' ') });`));
     check('Help is on for somebody new, and four keys are a drift and a grade', first.help && first.state === 'done' && first.v.spins === 0 && first.v.total >= 40 && !/Spun|Wall!/.test(first.saw), JSON.stringify(first));
     await row('ride-mode');
     check('and Manual is the car on its own', await ev(`${R} return r.prefs.help === false && r.pauseValues()['ride-mode'] === 'Manual';`));
-    await ev(`${R} localStorage.removeItem('webfpv.drive.best.v1.drift'); r.best = null; r.toGarage(); return 1;`);
+    /* a run with help and a run without are two lists, here and on the board */
+    const lists = () => ev(`${R} const at = (k) => { const b = JSON.parse(localStorage.getItem(k) || 'null'); return b && b.total; }; return JSON.stringify([at('webfpv.drive.best.v1.drift.assist'), at('webfpv.drive.ghost.v1.drift.assist'), at('webfpv.drive.best.v1.drift')]);`);
+    check('a run with help is kept on a list of its own', await lists() === JSON.stringify([first.v.total, first.v.total, null]), await lists());
+    check('which the verdict names', /Assisted/.test(first.tag), first.tag);
+    await ev(`${R} r.toGarage(); return 1;`);
+    check('and Manual starts with no best to beat', await ev(`${R} return r.best === null && !r.setting().best && r.list() === 'drift';`));
     /* A whole run, by the bot's hands on the player's car, off the clock */
     const drive = (mode) => `${R}
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
@@ -1799,6 +1804,7 @@ async function sceneDrive() {
     check('a judged run reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
+    check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
     check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");

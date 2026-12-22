@@ -227,10 +227,13 @@ class Novice {
       this.asked.push(err > 0.13 ? 1 : (err < -0.13 ? -1 : 0));
       key = this.asked.length > (this.kind === 'slow' ? 0.34 : 0.2) / dt ? this.asked.shift() : 0;
     }
+    const ask = {
+      throttle: 1, brake: 0, steer: 0, hand: 0,
+    };
     const to = eased(car, key);
     const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
     this.st += clamp(to - this.st, -rate * dt, rate * dt);
-    const ask = { throttle: 1, brake: 0, steer: this.st, hand: 0 };
+    ask.steer = this.st;
     Object.assign(I, this.help ? this.help.step(dt, car, ask) : ask);
     this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
     this.lost = this.stuck > 1.6 || car.hx * p.hx + car.hz * p.hz < -0.2 && car.speed < 4;

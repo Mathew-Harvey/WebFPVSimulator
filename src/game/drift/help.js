@@ -29,8 +29,8 @@
  *   steering against the road is the driver's own, more of it the longer it
  *   is held: a doughnut on the straight is a thing to want.
  *
- * It asks for a Rookie's angle, so the most it can score is below what the
- * same driver can with the help off. It never touches a real wheel.
+ * It asks for a Rookie's angle, about half of what the judges want, so the
+ * Angle marks are for whoever turns it off. It never touches a real wheel.
  */
 
 import { DriftBot, planOf } from './bot.js';

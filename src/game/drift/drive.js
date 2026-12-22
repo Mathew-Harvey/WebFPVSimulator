@@ -73,6 +73,8 @@ const LOUD = 0.6;
 const COUNT_MS = 3000;
 /* how often a room is told which car this is and what it has scored */
 const TELL_MS = 6000;
+/* what is added to the stretch a room is told of when the run had help */
+const HELPED = 50;
 const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
@@ -359,8 +361,7 @@ export class Drive {
     if (this.env.wear) {
       this.env.wear(this.posts.group, 0.25, 0);
     }
-    this.best = read(BEST + C.id, null);
-    this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
+    this.recall();
     if (this.hud) {
       this.hud.course(C);
     }
@@ -370,6 +371,25 @@ export class Drive {
     }
     this.them = null;
     this.car(this.prefs.car, this.prefs.livery);
+  }
+
+  /*
+   * WITH THE HELP AND WITHOUT are two lists, a driver's own and the world's:
+   * the other seat has a driver in it in one of them. A run with any help in
+   * it is an Assisted one, and what was kept before there was any is Manual.
+   */
+  list(aided = this.willHelp(), id = this.C.id) {
+    return aided ? `${id}.assist` : id;
+  }
+
+  willHelp() {
+    return this.prefs.help && this.hands.src !== 'wheel';
+  }
+
+  recall(aided = this.willHelp()) {
+    this.best = read(BEST + this.list(aided), null);
+    const b = [this.best, read(BEST + this.list(!aided), null)].map((q) => (q && Number.isFinite(q.beat) ? q.beat : -1));
+    this.wins = Math.max(...b);
   }
 
   /* Onto another road, when what was turned on the set up page asks for one. */
@@ -395,8 +415,10 @@ export class Drive {
   tellRoom() {
     this.tellMs = TELL_MS;
     if (this.friends() && this.env.tellMarks) {
-      const { best, last, part } = this.tonight;
-      this.env.tellMarks(best >= 0 ? [best, last, part] : [], this.toldKit);
+      const {
+        best, last, part, aided,
+      } = this.tonight;
+      this.env.tellMarks(best >= 0 ? [best, last, part + (aided ? HELPED : 0)] : [], this.toldKit);
     }
   }
 
@@ -420,7 +442,7 @@ export class Drive {
     }
     this.askMs = 700;
     const now = this.env.mates(true).map((m) => ({
-      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] : -1, key: m.marks.join(),
+      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] % HELPED : -1, aided: m.marks.length === 3 && m.marks[2] >= HELPED, key: m.marks.join(),
     }));
     let moved = now.length !== this.mates.length;
     for (const m of now) {
@@ -443,14 +465,18 @@ export class Drive {
 
   /* Everybody driving here and what the judges gave them, best first. */
   roomTable(host) {
-    const { best, last, part } = this.tonight;
-    const rows = [{ name: tr('You'), me: true, best, last }, ...this.mates.map((m) => (m.part === part ? m : { name: m.name, best: -1, last: -1 }))];
+    const {
+      best, last, part, aided,
+    } = this.tonight;
+    const rows = [{
+      name: tr('You'), me: true, best, last, aided,
+    }, ...this.mates.map((m) => (m.part === part ? m : { name: m.name, best: -1, last: -1 }))];
     rows.sort((a, b) => b.best - a.best || (a.me ? -1 : 1));
     host.replaceChildren(el('p', 'dr-room-t', tr('In this room')));
     rows.forEach((r, i) => {
       const row = el('div', r.me ? 'is-me' : '');
       row.dataset.i18n = 'off';
-      row.append(el('b', '', r.best >= 0 ? String(i + 1) : ''), el('span', '', r.name), el('i', '', r.last >= 0 && r.last !== r.best ? trf('Last {0}', r.last) : ''), el('em', '', r.best >= 0 ? String(r.best) : tr('No run yet')));
+      row.append(el('b', '', r.best >= 0 ? String(i + 1) : ''), el('span', '', r.name), el('i', '', [r.last >= 0 && r.last !== r.best ? trf('Last {0}', r.last) : '', r.best >= 0 && r.aided ? tr('Assisted') : ''].filter(Boolean).join(', ')), el('em', '', r.best >= 0 ? String(r.best) : tr('No run yet')));
       host.append(row);
     });
   }
@@ -523,6 +549,7 @@ export class Drive {
   toGarage() {
     this.take.close();
     this.state = 'garage';
+    this.recall();
     this.spin = this.spin ?? 0.7;
     this.fx.clear();
     this.me.seat(this.C.startS, 0);
@@ -576,7 +603,7 @@ export class Drive {
     const rows = this.rows();
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
-    const best = away ? read(BEST + away.best[this.part(away.id, away.parts.length)], null) : this.best;
+    const best = away ? read(BEST + this.list(undefined, away.best[this.part(away.id, away.parts.length)]), null) : this.best;
     const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${best.total}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
@@ -596,7 +623,7 @@ export class Drive {
 
   /* The best on the stretch that is picked, on a circuit that is not up. */
   bestThere(q, what) {
-    const b = read(BEST + q.best[this.part(q.id, q.parts.length)], null);
+    const b = read(BEST + this.list(undefined, q.best[this.part(q.id, q.parts.length)]), null);
     return b && Number.isFinite(b[what]) ? b[what] : null;
   }
 
@@ -696,6 +723,7 @@ export class Drive {
       small: f.help ? 'Hold the gas and steer into the bend. It holds the slide.' : 'The slide is yours to hold, and to lose.',
       turn: () => {
         f.help = !f.help;
+        this.recall();
       },
     }, {
       name: 'Gears',
@@ -821,6 +849,8 @@ export class Drive {
     me.seat(wrapS(C, C.startS - (duel && !this.leading ? GRID_GAP : 0)), 0);
     me.judge.reset();
     this.aid.reset();
+    this.aided = false;
+    this.recall();
     if (duel) {
       const t = this.rival();
       t.seat(wrapS(C, C.startS - (this.leading ? GRID_GAP : 0)), 0);
@@ -906,17 +936,18 @@ export class Drive {
     const duel = this.mode === 'battle';
     if (!duel) {
       const v = me.judge.verdict(C.laps);
+      this.recall(this.aided);
       const was = this.best && this.best.total ? this.best.total : 0;
       const pb = v.total > was;
-      this.result = { v, was, pb };
+      this.result = { v, was, pb, aided: this.aided };
       if (pb) {
         this.best = { total: v.total, grade: v.grade, points: Math.max(v.points, (this.best && this.best.points) || 0), beat: this.wins };
-        write(BEST + C.id, this.best);
-        this.take.ghost(GHOST + C.id, v.total);
+        write(BEST + this.list(this.aided), this.best);
+        this.take.ghost(GHOST + this.list(this.aided), v.total);
       }
       const part = this.parts ? this.part() : 0;
       const T = this.tonight;
-      this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part };
+      this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part, aided: this.aided };
       this.tellRoom();
       this.say(pb && was ? 'New best!' : 'Finish!', `${v.total} points`, 'good', 1600);
     } else {
@@ -1002,8 +1033,8 @@ export class Drive {
       return F;
     };
     if (this.mode !== 'battle') {
-      const { v, was, pb } = this.result;
-      tag(`${this.C.name}, judged run`);
+      const { v, was, pb, aided } = this.result;
+      tag(`${this.C.name}, ${aided ? 'Assisted' : 'Manual'}`);
       const top = make('h2', 'gs-title is-big', String(v.total));
       top.append(el('i', `dr-grade is-${v.grade[0].toLowerCase()}`, v.grade));
       if (pb) {
@@ -1037,9 +1068,10 @@ export class Drive {
       const tie = last && Math.abs(mine - theirs) <= AGAIN;
       const won = last && !tie && mine > theirs;
       if (won && this.prefs.skill > this.wins) {
+        this.recall(this.aided);
         this.wins = this.prefs.skill;
         this.best = { ...(this.best || {}), beat: this.wins };
-        write(BEST + this.C.id, this.best);
+        write(BEST + this.list(this.aided), this.best);
       }
       tag(`${this.C.name}, against ${name}`);
       left.append(make('h2', `gs-title${last && !tie ? (won ? ' is-won' : ' is-lost') : ''}`, !last ? 'First run' : (tie ? 'One more time' : (won ? 'You win' : `${name} wins`))));
@@ -1096,7 +1128,7 @@ export class Drive {
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
-        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
       });
     }
   }
@@ -1502,6 +1534,14 @@ export class Drive {
     this.prefs.help = !this.prefs.help;
     this.aid.reset();
     write(PREFS, this.prefs);
+    /* not off the line yet: the other list's best, and its ghost */
+    if (this.state === 'garage' || this.state === 'wait') {
+      this.recall();
+      if (this.ghostRun) {
+        this.hideGhost();
+      }
+      this.ghostRun = this.state === 'wait' && this.mode === 'run' && this.prefs.ghost && !this.friends() ? this.readGhost() : null;
+    }
     this.say(this.prefs.help ? 'Assisted' : 'Manual', this.prefs.help ? 'It holds the slide' : 'The slide is yours', 'good', 1000);
   }
 
@@ -1798,6 +1838,7 @@ export class Drive {
      * real wheel is never helped (./help.js). */
     const helped = this.prefs.help && this.state === 'run' && I.rim === null;
     if (helped) {
+      this.aided = true;
       const A = this.ask || (this.ask = { throttle: 0, brake: 0, steer: 0, hand: 0 });
       A.throttle = I.throttle;
       A.brake = I.brake;
@@ -2351,7 +2392,7 @@ export class Drive {
   /* ---------------------------------------------------------------- */
 
   readGhost() {
-    const g = read(GHOST + this.C.id, null);
+    const g = read(GHOST + this.list(), null);
     return g && Array.isArray(g.at) && g.at.length > 70 && g.at.length % 7 === 0 && g.at.every(Number.isFinite) ? g : null;
   }
 

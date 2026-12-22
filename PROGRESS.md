@@ -80056,3 +80056,33 @@ ratios only: the surf map against 96c39b8, whole frame -0.4 percent on Low and
 
 
 Checks on this tree: `npm run verify` 17 of the 17 that can run here (check 1 needs a compiler this container does not have), `check:ride` 81, `check:downhill` 34, `minigames-check` downhill 30, film 54, rideloads 12, ridetouch 54, menu 53, `together-shots --only=downhill`, `lint:i18n`. Before the pairs and not again since: `minigames-check` ride 44 and rideedges 30, `check:rides` against the release branch's board, `lint:frame`, `boot`, `preload`, `responsive`, `quality`, `presets`, `cursor`, `scale`, `reset`, `3d`, and four runs back to back with the heap level at 126 MB. `lint:devices` fails here and on main, in the track builder's and the results' fixtures. The two menu thumbnails were redrawn, looked at and put back: the old ones have riders in them and the places still stand. A partner in view is one more draw call and 14,000 triangles, counted and not timed. Nobody has ridden or flown it.
+
+## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
+
+The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.
+
+### What was built
+
+- HELP, a row on the set up page and in the pause, Assisted or Manual, Assisted to begin with (`src/game/drift/help.js`). The driver holds the gas and steers into each bend; the help starts the slide, holds it and catches it. A real wheel never gets it. It is not a second physics: it is a Rookie's hands from `bot.js` on the same pedals, and it lets go the harder the driver steers.
+- TWO LISTS. A run with any help in it is Assisted, everything else is Manual: own best, ghost, and the world's list ('assist' and 'manual', where it was 'run'). That is how the bikes, the surfing and the race cars do it. A best from before counts as Manual. In a room the results say who had help. The board half is the release branch's.
+- THE EIGHT, a third car: V8, long and heavy, its own body, four paints, seat, dials, sound and weight. Its numbers are in the bench beside the others'.
+- THE CIRCUITS FROM THE CARD. Mini games, Sideways, Race circuits puts a drift car on a stretch of any of the five, and a Track row changes circuit from the set up page.
+- FRIENDS. Each is drawn in the car and paint they are in. The results have everybody's best of the night. Sitting on a friend's door pays into the slide as it does behind the bot, in points and never in the hundred, so a list is still a list of what one car did.
+- SOUND, fitted to band levels read from recordings of the same kind of engine through an open pipe, with the check holding each car to its own eight bands. Nobody has listened to it.
+- THE SEAT. Light in the cabin, dials that read, round mirrors with the glass cut to them, an oil gauge where a car has no turbo.
+- NINE LANGUAGES, machine drafts like the rest of the catalogue.
+
+### Somebody who has never played
+
+`node scripts/car-check.js --novice` drives a pretend beginner on four keys over 69 pairs of road and car. Without help: a mean of 3 in a hundred, 137 spins, 432 hard knocks. With it: 42, no spin. The help is a floor and not a way to the top: perfect hands get 44 to 74 with it depending on the road and 43 to 84 without. The narrow yard still costs a beginner one knock now and then.
+
+### What went wrong
+
+- A frame came late at the first puff of smoke on High, because a shader was linked and a picture sent in the middle of a slide, and again at the first look from the seat. Both are made on the line now (`src/render/warm.js`). The check for it was seen to fail with the fix taken out.
+- Stripes stood on the tarmac on High. The shading pass that darkens corners works at half size, and from a driver's low camera it saw steps in flat ground. There is a finer estimate for a camera down there, made the first time somebody drives, so a flight draws what it always did (`src/render/shade.js`).
+- The engines boomed at six times the level of their own note, the limiter fell silent where it should stutter, and a car was twice as loud as a quad. All three were found by measuring.
+- The bots could not hold the Eight at the pace the lighter cars are driven at, so at the two quicker paces it is asked for a little less (`poise` in `specs-drift.js`).
+- The ghost stayed the car it had been when a new best was made in another.
+- The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
+- A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
+- With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.

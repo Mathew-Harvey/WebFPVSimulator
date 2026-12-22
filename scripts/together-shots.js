@@ -5076,7 +5076,7 @@ async function sceneDrive() {
     const board = () => page.evaluate("[...document.querySelectorAll('.dr-room > div')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' / ')");
     const total = await page.evaluate(`${R}.result.v.total`);
     check('the verdict has everybody in the room, the friend on their quad too', await page.until("document.querySelectorAll('.dr-room > div').length === 2", 5000).then(() => true, () => false), await board());
-    check('and the friend is told what this run came to', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === [total, total, 0].join()), 9000), `${total}`);
+    check('and the friend is told what this run came to, and that it had help', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.marks.join() === [total, total, 50].join()), 9000), `${total}`);
     kite.s.link.raceSend({ t: 'drMark', marks: [93, 93, 0], kit: theirs });
     check('a friend\'s better run goes to the top as it comes in', await page.until("/Kite Runner/.test(document.querySelector('.dr-room > div').innerText) && /93/.test(document.querySelector('.dr-room > div').innerText)", 5000).then(() => true, () => false), await board());
     await shot('verdict');

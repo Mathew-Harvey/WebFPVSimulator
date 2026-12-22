@@ -80214,3 +80214,15 @@ For somebody in front of a wheel. A real screen on a desk covers so many degrees
 - Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-23, Downhill on the smallest phones
+
+The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
+
+- On its side, 800 px wide or less, the tip lies between the clock and the strip, over the pads, in two lines.
+- Upright, 385 px wide or less, the tip keeps clear of the strip, the results are a size smaller, and the last row of buttons sticks to the foot of the panel, so a longer tip or a smaller window cannot push it off.
+- On any phone on its side the Splits tab was open over nothing, because the splits were hidden under 560 px of height. They have the empty half of the panel now, in one column. No check saw this; the picture did. This is the one thing that also changes at 844 by 390.
+
+Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
+
+For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.

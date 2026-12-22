@@ -3125,6 +3125,18 @@
       /* ten splits down a short window push the buttons off it: two columns */
       @media (max-height: 760px) { .ride-done .ride-p-splits { columns: 2; column-gap: 24px; font-size: 12px; } .ride-p-splits div { break-inside: avoid; } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
+      /* the smallest phones. On its side the tip lies between the clock and
+         the strip, over the pads; the splits have the empty half of the results.
+         Upright, everything on the results is a size smaller and the buttons
+         stay at the foot of it whatever is above them. */
+      @media (max-height: 480px) { .ride-done .ride-p-splits:not([hidden]) { display: block; columns: 1; margin-top: 5px; font-size: 11px; line-height: 14px; } }
+      @media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) { .is-bike .ride-tip { left: 224px; right: 52px; top: 62px; width: auto; max-width: none; padding: 7px 12px; transform: none; text-wrap: balance; } }
+      @media (pointer: coarse) and (orientation: portrait) and (max-width: 385px) {
+        .is-bike .ride-tip { left: 14px; right: 52px; width: auto; max-width: none; padding: 9px 12px; transform: none; text-wrap: balance; }
+        .ride-hud .ride-done .gs-title.is-big { font-size: 40px; } .ride-done .ride-p-splits { column-gap: 14px; font-size: 11px; line-height: 14px; }
+        .ride-hud .ride-done .gs-acts { position: sticky; bottom: 0; z-index: 2; background: var(--cream); } .ride-hud .ride-done .gs-acts:has(+ .gs-acts) { position: static; }
+        .ride-hud .ride-done .gs-acts button:not(.gs-go) { padding: 4px; font-size: 13px; line-height: 1.15; }
+      }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {
         padding: 3px 6px;

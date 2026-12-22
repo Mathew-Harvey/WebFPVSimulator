@@ -1,0 +1,776 @@
+/*
+ * carmodel.js: a car, as a driver feels one. Pure: no Three.js, no DOM, no
+ * clock of its own and nothing allocated on a step, so a check drives it in
+ * Node (scripts/car-check.js) and a page drives a dozen of them at once.
+ *
+ * THIS IS NOT THE PLANT. The quad's plant is held where it stands while a
+ * pilot drives, and nothing here reaches it, so nothing here touches the
+ * flight's determinism.
+ *
+ * WHAT IS MODELLED, and why each part is here: a drift is what is left when
+ * all of them are, and none of it is an animation.
+ *
+ *   FOUR TYRES, each with its own spin. What a tyre gives is one force, set
+ *   against the way its contact patch slips over the road, along and across
+ *   together. So a rear tyre lit up by the engine has little left to hold the
+ *   tail with, which is the throttle steering a slide, and a front one turned
+ *   down the road the car is going pulls it there. More load gives more grip,
+ *   but not in proportion, so weight moved off an axle is grip lost overall.
+ *   THE BODY on four springs, pitching, rolling and rising on them: lift off
+ *   and the nose goes down and the front bites, flick the car and it rolls
+ *   back over the other way with everything it was thrown with.
+ *   THE DRIVE LINE: an engine with a torque curve and inertia of its own, a
+ *   clutch that slips when it is asked for more than it holds, a gearbox, and
+ *   a differential, open, limited or welded. A clutch kick is the engine's
+ *   spin let into the back wheels at once, because that is what it is.
+ *   THE STEERING, with a front axle that turns itself toward where it is
+ *   going (caster), as fast as a driver letting the wheel run through their
+ *   hands lets it. That is how a real slide is caught, and `aids.steer` is
+ *   how much of it a pad or a keyboard is given.
+ *
+ * THE FRAME is the maps': metres, x and z the ground, y up. A heading is
+ * (hx, hz) and the right of it is (-hz, hx), as src/maps/built/cars.js draws
+ * a car. RIGHT IS POSITIVE for everything with a side: steer, yaw rate, side
+ * force, the slip of the body, roll (leaning out of a left hander). In the
+ * body: u is forward, v to the right.
+ *
+ *   new CarModel(spec, { ground(x, z, out) })
+ *     ground answers per wheel: out.y, the normal nx ny nz, grip (1 is dry
+ *     tarmac), rough (0 to 1, m of chatter in hundredths), drag (m/s2 a
+ *     loose surface takes), kind (a word, for the caller). `out` comes with
+ *     those of flat tarmac at 0, so a flat map writes nothing.
+ *   reset({ x, z, hx, hz, speed, gear })
+ *   step(dt, input)  a fixed step, CAR_STEP; good to twice that
+ *     input: throttle, brake, hand, clutch 0 to 1; steer -1 to 1; shift -1,
+ *     0 or 1, acted on once each time it leaves 0
+ *   push(jx, jz, px, pz)  an impulse, N s, at a point of the world: a wall
+ *     or another car
+ *
+ * SETTABLE at any time: aids { abs, tc, esc, steer } each 0 to 1, `auto`
+ * (the gearbox changes for itself), `tow` (what is left of the air ahead,
+ * 1 in the clear).
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+export const CAR_STEP = 1 / 480;
+const G = 9.81;
+const RHO = 1.22;
+const RAD_RPM = 60 / (2 * Math.PI);
+
+/* Under this speed, m/s, a slip is measured against it and not the car's
+ * own, so a car at rest is held by its tyres and does not ring. */
+const V_SLIP = 2.2;
+/* Under this, rad/s, a brake holds a wheel as treacle would. */
+const W_HOLD = 1.2;
+
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+/*
+ * What a tyre gives of its best at a slip of `q` peaks: up to its best at
+ * one along a curve that leaves at half as steep again as a straight line to
+ * it, then down to `floor`, half of the way in `fade` peaks more.
+ */
+export function gripOf(q, floor, fade) {
+  if (q <= 1) {
+    return q * (1.5 - 0.5 * q * q);
+  }
+  const e = (q - 1) / fade;
+  return 1 - (1 - floor) * (e * e) / (1 + e * e);
+}
+
+/* The torque curve, straight between its points: [rpm, N m]. */
+function curveAt(C, rpm) {
+  const n = C.length;
+  if (rpm <= C[0][0]) {
+    return C[0][1];
+  }
+  for (let i = 1; i < n; i += 1) {
+    if (rpm < C[i][0]) {
+      const a = C[i - 1];
+      const b = C[i];
+      return a[1] + ((b[1] - a[1]) * (rpm - a[0])) / (b[0] - a[0]);
+    }
+  }
+  return C[n - 1][1];
+}
+
+export class CarModel {
+  constructor(spec, world = {}) {
+    this.world = world;
+    this.wheels = [];
+    for (let i = 0; i < 4; i += 1) {
+      this.wheels.push({
+        /* where it is on the car, forward and right */
+        ax: 0, ay: 0, front: i < 2, right: i % 2 === 1,
+        /* on the ground, the world's */
+        x: 0, y: 0, z: 0, kind: 'tarmac', grip: 1, rough: 0,
+        steer: 0, omega: 0, spin: 0, load: 0, comp: 0,
+        /* the slip, along and across, in shares of the road speed; how many
+         * peaks of it; and the speed the rubber slides over the road, m/s */
+        slipR: 0, slipA: 0, slide: 0, speed: 0,
+        fx: 0, fy: 0,
+      });
+    }
+    this.out = {
+      y: 0, nx: 0, ny: 1, nz: 0, grip: 1, rough: 0, drag: 0, kind: 'tarmac',
+    };
+    this.aids = {
+      abs: 0, tc: 0, esc: 0, steer: 1,
+    };
+    this.auto = true;
+    this.tow = 1;
+    this.setSpec(spec);
+    this.reset({});
+  }
+
+  setSpec(spec) {
+    this.spec = spec;
+    const s = spec;
+    const a = s.wheelbase * (1 - s.frontShare);
+    const b = s.wheelbase * s.frontShare;
+    this.a = a;
+    this.b = b;
+    for (let i = 0; i < 4; i += 1) {
+      const w = this.wheels[i];
+      w.ax = w.front ? a : -b;
+      w.ay = (w.right ? 0.5 : -0.5) * (w.front ? s.trackF : s.trackR);
+    }
+    /* what each corner carries at rest, and how far its spring is pressed */
+    this.restF = (s.mass * G * s.frontShare) / 2;
+    this.restR = (s.mass * G * (1 - s.frontShare)) / 2;
+    if (s.aids) {
+      Object.assign(this.aids, s.aids);
+    }
+  }
+
+  reset({
+    x = 0, z = 0, hx = 1, hz = 0, speed = 0, gear = 0,
+  } = {}) {
+    const s = this.spec;
+    const h = Math.sqrt(hx * hx + hz * hz) || 1;
+    this.x = x;
+    this.z = z;
+    this.hx = hx / h;
+    this.hz = hz / h;
+    this.vx = this.hx * speed;
+    this.vz = this.hz * speed;
+    this.yawRate = 0;
+    /* the body: how far over the ground under it than at rest, nose up,
+     * right side down, and their rates */
+    this.heave = 0;
+    this.pitch = 0;
+    this.roll = 0;
+    this.vHeave = 0;
+    this.vPitch = 0;
+    this.vRoll = 0;
+    const o = this.ask(x, z);
+    this.y = o.y;
+    /* on the slope it stands on */
+    this.pitch = -(o.nx * this.hx + o.nz * this.hz) / o.ny;
+    this.roll = (-o.nx * this.hz + o.nz * this.hx) / o.ny;
+    this.steerAt = 0;
+    this.gear = gear || (speed > 1 ? this.gearFor(speed) : 1);
+    this.shiftT = 0;
+    this.shiftTo = 0;
+    this.wasShift = 0;
+    this.cut = 0;
+    this.boost = 0;
+    this.blow = 0;
+    this.limitT = 0;
+    this.clutchAt = 1;
+    this.throttleAt = 0;
+    this.holdT = 0;
+    this.u = speed;
+    this.v = 0;
+    this.slip = 0;
+    this.speed = speed;
+    this.accX = 0;
+    this.accY = 0;
+    /* the side force a balance on the back tyres means, over the mass */
+    this.held = 0;
+    this.air = false;
+    for (const w of this.wheels) {
+      w.omega = speed / s.tyreR;
+      w.spin = 0;
+      w.load = w.front ? this.restF : this.restR;
+      w.comp = 0;
+      w.gy = null;
+      w.fx = 0;
+      w.fy = 0;
+      w.slipR = 0;
+      w.slipA = 0;
+      w.slide = 0;
+      w.speed = 0;
+      w.steer = 0;
+    }
+    this.wEngine = Math.max(s.idle / RAD_RPM, (speed / s.tyreR) * this.ratio());
+    this.rpm = this.wEngine * RAD_RPM;
+  }
+
+  ask(x, z) {
+    const o = this.out;
+    o.y = 0;
+    o.nx = 0;
+    o.ny = 1;
+    o.nz = 0;
+    o.grip = 1;
+    o.rough = 0;
+    o.drag = 0;
+    o.kind = 'tarmac';
+    if (this.world.ground) {
+      this.world.ground(x, z, o);
+    }
+    return o;
+  }
+
+  /* Engine turns to a wheel's one, in this gear: reverse is -1, 0 neutral. */
+  ratio(gear = this.gear) {
+    const s = this.spec;
+    if (gear === 0) {
+      return 0;
+    }
+    return (gear < 0 ? -s.reverse : s.gears[gear - 1]) * s.final;
+  }
+
+  /* The gear that has the engine in the middle of its work at `v`. */
+  gearFor(v) {
+    const s = this.spec;
+    for (let g = 1; g <= s.gears.length; g += 1) {
+      if ((v / s.tyreR) * this.ratio(g) * RAD_RPM < s.redline * 0.8) {
+        return g;
+      }
+    }
+    return s.gears.length;
+  }
+
+  shift(to) {
+    const top = this.spec.gears.length;
+    const g = to < -1 ? -1 : (to > top ? top : to);
+    if (g === this.gear || this.shiftT > 0) {
+      return false;
+    }
+    this.shiftTo = g;
+    this.shiftT = this.spec.shiftTime;
+    this.shifts = (this.shifts || 0) + 1;
+    return true;
+  }
+
+  /* An impulse at a point of the world. */
+  push(jx, jz, px, pz) {
+    const m = this.spec.mass;
+    this.vx += jx / m;
+    this.vz += jz / m;
+    const rx = px - this.x;
+    const rz = pz - this.z;
+    /* about the middle, right positive: the arm forward times the push to
+     * the right less the arm to the right times the push forward */
+    const ax = rx * this.hx + rz * this.hz;
+    const ay = -rx * this.hz + rz * this.hx;
+    const fx = jx * this.hx + jz * this.hz;
+    const fy = -jx * this.hz + jz * this.hx;
+    this.yawRate += (ax * fy - ay * fx) / this.spec.inertia;
+  }
+
+  /*
+   * THE HANDS. What is asked for is an angle of the front wheels, and what
+   * limits it is how fast hands and rack move. With help, the ask is made
+   * off the way the front axle is really going and not off straight ahead:
+   * let go and the wheels run round to it, as they do in a real car, and the
+   * slide is damped as a driver's hands damp it.
+   */
+  hands(dt, steer, u, v, r) {
+    const s = this.spec;
+    const k = this.aids.steer;
+    const lock = s.lock;
+    const vf = v + r * this.a;
+    let want = steer * lock;
+    const speed = Math.sqrt(u * u + v * v);
+    if (k > 0 && u > 0.5) {
+      const go = Math.atan2(vf, Math.max(u, 1.5));
+      /* how much more than the path's own the body is turning: the rate the
+       * slide's angle grows at. The path's from what the back tyres hold
+       * and where they are on the car, because the front's answer to these
+       * very hands and would chase its own tail */
+      const path = speed > 3 ? this.held / speed : r;
+      const on = clamp((speed - 2) / 5, 0, 1);
+      const reach = s.steerSlow + (s.steerFast - s.steerSlow) * clamp((speed - 5) / 25, 0, 1);
+      const free = steer * reach + go * s.caster + (path - r) * s.steerDamp;
+      /* past the angle a slide can be held at, the help stops asking for
+       * more of it and winds the wheels on against it */
+      const past = this.slip > s.steerMost ? this.slip - s.steerMost : (this.slip < -s.steerMost ? this.slip + s.steerMost : 0);
+      const helped = steer * reach * (1 - on) + (free + past * 2.5) * on;
+      want += (helped - want) * k;
+    }
+    want = clamp(want, -lock, lock);
+    const rate = s.steerRate * dt;
+    this.steerAt += clamp(want - this.steerAt, -rate, rate);
+    /* Ackermann, a little of it: the inside wheel turns further */
+    const t = this.steerAt * s.ackermann * Math.abs(this.steerAt);
+    this.wheels[0].steer = this.steerAt - t;
+    this.wheels[1].steer = this.steerAt + t;
+  }
+
+  /* THE GEARBOX: a change takes shiftTime with the drive cut, and on its own
+   * it changes by the road's speed and not by the wheels', so a slide is held
+   * in the gear it was thrown in with. */
+  box(dt, input) {
+    const s = this.spec;
+    const ask = input.shift || 0;
+    if (ask !== 0 && this.wasShift === 0) {
+      this.holdT = 1.6;
+      this.shift(this.gear + (ask > 0 ? 1 : -1));
+    }
+    this.wasShift = ask;
+    if (this.holdT > 0) {
+      this.holdT -= dt;
+    }
+    if (this.shiftT > 0) {
+      this.shiftT -= dt;
+      if (this.shiftT <= 0) {
+        this.gear = this.shiftTo;
+        this.shiftT = 0;
+      }
+      return;
+    }
+    if (!this.auto || this.gear < 1 || this.holdT > 0) {
+      return;
+    }
+    const top = s.gears.length;
+    const wheel = Math.abs(this.u) / s.tyreR;
+    const road = Math.sqrt(this.u * this.u + this.v * this.v) / s.tyreR;
+    const here = road * this.ratio() * RAD_RPM;
+    if (this.gear < top) {
+      const next = road * this.ratio(this.gear + 1) * RAD_RPM;
+      const spun = this.limitT > 0.22 && next > s.redline * 0.46;
+      if (here > s.redline * 0.93 || (spun && this.throttleAt > 0.6)) {
+        this.limitT = 0;
+        this.shift(this.gear + 1);
+        return;
+      }
+    }
+    if (this.gear > 1) {
+      const down = road * this.ratio(this.gear - 1) * RAD_RPM;
+      const low = Math.abs(this.slip) > 0.25 ? s.redline * 0.56 : s.redline * 0.68;
+      if (down < low && wheel >= 0) {
+        this.shift(this.gear - 1);
+      }
+    }
+  }
+
+  step(dt, input) {
+    const s = this.spec;
+    const W = this.wheels;
+    const { hx, hz } = this;
+    const rx = -hz;
+    const rz = hx;
+    const u = this.vx * hx + this.vz * hz;
+    const v = this.vx * rx + this.vz * rz;
+    const r = this.yawRate;
+    this.u = u;
+    this.v = v;
+    const speed = Math.sqrt(u * u + v * v);
+    this.speed = speed;
+    this.slip = speed > 1 ? Math.atan2(v, Math.abs(u) > 0.01 || v !== 0 ? u : 1) : 0;
+
+    this.box(dt, input);
+    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r);
+
+    /* ---------------- the body on its springs, and the loads ---------- */
+    const q = 0.5 * RHO * speed * speed;
+    const face = speed > 0.1 ? (u * u) / (speed * speed) : 1;
+    /* sideways a wing is a board: it drags more and holds down less */
+    const cosA = Math.max(0, u) / Math.max(speed, 0.1);
+    const downF = q * s.downF * this.tow * cosA * cosA;
+    const downR = q * s.downR * cosA * cosA;
+    const drag = q * s.cda * this.tow * (1 + 0.9 * (1 - face));
+    let sumN = 0;
+    let mPitch = 0;
+    let mRoll = 0;
+    let fX = 0;
+    let fZ = 0;
+    let under = 0;
+    let loose = 0;
+    let onGround = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      w.x = this.x + hx * w.ax + rx * w.ay;
+      w.z = this.z + hz * w.ax + rz * w.ay;
+      const o = this.ask(w.x, w.z);
+      w.kind = o.kind;
+      w.grip = o.grip;
+      w.rough = o.rough;
+      const chat = o.rough > 0 ? o.rough * 0.01 * Math.sin((w.x * 7.3 + w.z * 5.1)) : 0;
+      const gy = o.y + chat;
+      under += gy * 0.25;
+      const corner = this.y + this.pitch * w.ax - this.roll * w.ay;
+      const comp = gy - corner;
+      let rise = w.gy === null ? 0 : (gy - w.gy) / dt;
+      w.gy = gy;
+      rise = clamp(rise, -3, 3);
+      const vc = rise - (this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay);
+      const k = w.front ? s.springF : s.springR;
+      const c = w.front ? s.dampF : s.dampR;
+      const rest = w.front ? this.restF : this.restR;
+      let load = rest + k * comp + c * vc;
+      /* the bump stop, and the wheel hanging */
+      if (comp > s.travel) {
+        load += k * 6 * (comp - s.travel);
+      }
+      w.comp = comp;
+      if (load < 0) {
+        load = 0;
+      }
+      w.load = load;
+      w.nx = o.nx;
+      w.nz = o.nz;
+      loose += o.drag * load;
+      if (load > 0) {
+        onGround += 1;
+      }
+    }
+    /* the bars across each axle: load moved from the wheel that hangs to the
+     * one that is pressed */
+    for (let i = 0; i < 4; i += 2) {
+      const L = W[i];
+      const R = W[i + 1];
+      const f = clamp((i === 0 ? s.barF : s.barR) * (R.comp - L.comp), -R.load, L.load);
+      R.load += f;
+      L.load -= f;
+      if (R.load < 0) {
+        R.load = 0;
+      }
+      if (L.load < 0) {
+        L.load = 0;
+      }
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      sumN += w.load;
+      mPitch += w.load * w.ax;
+      mRoll -= w.load * w.ay;
+      fX += w.load * w.nx;
+      fZ += w.load * w.nz;
+    }
+    this.air = onGround === 0;
+
+    /* ---------------- the pedals and the engine ----------------------- */
+    let throttle = clamp(input.throttle || 0, 0, 1);
+    let brake = clamp(input.brake || 0, 0, 1);
+    const hand = clamp(input.hand || 0, 0, 1);
+    if (this.aids.tc > 0 && throttle > 0 && u > 1) {
+      const over = Math.max(W[2].slipR, W[3].slipR) - 0.09;
+      if (over > 0) {
+        throttle *= 1 - this.aids.tc * clamp(over / 0.12, 0, 1);
+      }
+    }
+    let yawBrake = 0;
+    if (this.aids.esc > 0 && speed > 6) {
+      const over = Math.abs(this.slip) - 0.12;
+      if (over > 0) {
+        const e = this.aids.esc * clamp(over / 0.2, 0, 1);
+        throttle *= 1 - e;
+        yawBrake = e * 0.5 * Math.sign(this.slip);
+      }
+    }
+    this.throttleAt = throttle;
+    const top = s.redline / RAD_RPM;
+    const G0 = this.shiftT > 0 ? 0 : this.ratio();
+    /* the clutch: the driver's foot, the hand brake's switch, and at a crawl
+     * whatever keeps the engine turning */
+    let hold = 1 - clamp(input.clutch || 0, 0, 1);
+    if (hand > 0.1 || G0 === 0) {
+      hold = 0;
+    }
+    const idleW = s.idle / RAD_RPM;
+    /* from rest it is slipped: enough of it that the engine is held at the
+     * revs the right foot asks for until the wheels have caught it up */
+    const axleW = Math.abs(((W[2].omega + W[3].omega) / 2) * G0);
+    const away = idleW * 1.15 + (s.launch / RAD_RPM - idleW * 1.15) * Math.sqrt(throttle);
+    if (axleW < away) {
+      hold *= throttle < 0.02 || brake > 0.5 ? clamp((axleW - idleW * 1.05) / (idleW * 0.4), 0, 1) : clamp((this.wEngine - away * 0.92) / (away * 0.16), 0, 1);
+    }
+    this.clutchAt = hold;
+
+    const rpm = this.wEngine * RAD_RPM;
+    if (this.cut > 0) {
+      this.cut -= dt;
+    }
+    if (rpm > s.redline) {
+      this.cut = 0.035;
+      this.limitT += 0.035;
+    } else if (rpm < s.redline * 0.9) {
+      this.limitT = 0;
+    }
+    if (s.boost) {
+      const feed = throttle * clamp((rpm - s.boost.from) / (s.boost.full - s.boost.from), 0, 1);
+      const was = this.boost;
+      this.boost += (feed - this.boost) * Math.min(1, dt * (feed > this.boost ? s.boost.rise : 9));
+      this.blow = was > 0.45 && throttle < 0.2 ? was : this.blow * (1 - 4 * dt);
+    }
+    let feed = this.cut > 0 || (this.shiftT > 0 && this.shiftTo > this.gear) ? 0 : throttle;
+    if (this.shiftT > 0 && this.shiftTo < this.gear && this.shiftTo > 0) {
+      /* the blip of a change down, up to what the next gear turns at */
+      const next = (Math.abs(u) / s.tyreR) * Math.abs(this.ratio(this.shiftTo));
+      feed = this.wEngine < Math.min(next, top * 0.95) ? 1 : 0;
+    }
+    const full = curveAt(s.torque, rpm) * (s.boost ? 1 - s.boost.share * (1 - this.boost) : 1);
+    const rub = s.friction + s.pumping * (rpm / s.redline) * (1 - feed);
+    let tE = full * feed - rub;
+    if (this.wEngine < idleW) {
+      tE += (idleW - this.wEngine) * 4 + rub;
+    }
+
+    /* ---------------- each tyre's slip, and how it holds -------------- */
+    const Rw = s.tyreR;
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      const ux = u - r * w.ay;
+      const uy = v + r * w.ax;
+      const c = Math.cos(w.steer);
+      const n = Math.sin(w.steer);
+      const along = ux * c + uy * n;
+      const across = -ux * n + uy * c;
+      const roll = w.omega * Rw;
+      const ref = Math.max(Math.abs(along), Math.abs(roll), V_SLIP);
+      const sx = (roll - along) / ref;
+      const sy = -across / ref;
+      const peakA = w.front ? s.peakF : s.peakR;
+      const qx = sx / s.peakX;
+      const qy = sy / peakA;
+      const m = Math.sqrt(qx * qx + qy * qy);
+      const slide = Math.sqrt((roll - along) * (roll - along) + across * across);
+      const base = (w.front ? s.gripF : s.gripR) * w.grip;
+      const load0 = s.mass * G * 0.25;
+      /* the share lost to being pressed hard */
+      const mu = base * (1 - s.sensitivity * (w.load / load0 - 1));
+      const most = Math.max(0.2 * base, mu) * w.load;
+      const f = most * gripOf(m, s.floor, s.fade);
+      /* which way: by the shares of each peak while it holds, straight
+       * against the slide once it is only sliding */
+      let dx;
+      let dy;
+      if (m > 1e-6) {
+        const kx = qx / m;
+        const ky = qy / m;
+        const sm = Math.sqrt(sx * sx + sy * sy);
+        const t = clamp((m - 1) / 3, 0, 1);
+        dx = kx + (sx / sm - kx) * t;
+        dy = ky + (sy / sm - ky) * t;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        dx /= l;
+        dy /= l;
+      } else {
+        dx = 0;
+        dy = 0;
+      }
+      w.cos = c;
+      w.sin = n;
+      w.along = along;
+      w.fy = f * dy;
+      w.fxNow = f * dx;
+      /* how stiffly it answers its own spin: the force for each m/s of the
+       * roll over the road, which the wheels' own sum below needs to be
+       * solved with and not after, or a wheel this light would ring */
+      const dv = roll - along;
+      w.stiff = Math.abs(dv) > 0.02 ? (f * dx) / dv : (most * 1.5) / (s.peakX * ref);
+      if (!(w.stiff >= 0)) {
+        w.stiff = 0;
+      }
+      w.slipR = sx;
+      w.slipA = sy;
+      w.slide = slide;
+      w.push = m;
+      w.speed = Math.sqrt(ux * ux + uy * uy);
+      /* the brakes: the pedal's by its balance, the lever on the back pair,
+       * eased off a wheel that is about to lock where the car has the aid */
+      let bt = brake * s.brake * (w.front ? s.bias : 1 - s.bias) * 0.5;
+      if (this.aids.abs > 0 && sx < -0.09 && speed > 3) {
+        bt *= 1 - this.aids.abs * clamp((-sx - 0.09) / 0.07, 0, 1);
+      }
+      if (yawBrake !== 0 && w.front && (w.right ? yawBrake > 0 : yawBrake < 0)) {
+        bt += Math.abs(yawBrake) * s.brake * 0.2;
+      }
+      if (!w.front) {
+        bt += hand * s.handbrake * 0.5;
+      }
+      w.brake = bt / Math.max(Math.abs(w.omega), W_HOLD);
+      w.hot = (w.hot || 0) + (bt * Math.abs(w.omega) * 2.4e-6 - (w.hot || 0) * 0.28) * dt;
+    }
+
+    /* ---------------- the front pair, free ---------------------------- */
+    for (let i = 0; i < 2; i += 1) {
+      const w = W[i];
+      const k = w.stiff * Rw;
+      w.omega = (s.wheelI * w.omega + dt * k * w.along) / (s.wheelI + dt * (k * Rw + w.brake));
+    }
+
+    /*
+     * THE DRIVEN PAIR, the engine and the clutch between them, solved at
+     * once for where they all are at the end of the step: the clutch and the
+     * differential hold what they can hold and slip at that when asked for
+     * more, found by trying them held first.
+     */
+    const A = W[2];
+    const B = W[3];
+    const kA = A.stiff * Rw;
+    const kB = B.stiff * Rw;
+    const Iw = s.wheelI;
+    const Je = s.engineI;
+    const aA = Iw + dt * (kA * Rw + A.brake);
+    const aB = Iw + dt * (kB * Rw + B.brake);
+    const bA = Iw * A.omega + dt * kA * A.along;
+    const bB = Iw * B.omega + dt * kB * B.along;
+    const most = s.clutch * hold;
+    let tc = 0;
+    let wE = this.wEngine;
+    let clutchHeld = most > 0;
+    let diffT = 0;
+    let diffHeld = true;
+    let oA = A.omega;
+    let oB = B.omega;
+    const gg = G0;
+    for (let pass = 0; pass < 3; pass += 1) {
+      /* the clutch locked: the engine's spin is the axle's */
+      const j = clutchHeld ? Je * gg * gg : 0;
+      const drive = clutchHeld ? gg * (Je * this.wEngine + dt * tE) : dt * tc * gg;
+      if (diffHeld) {
+        /* both wheels one: w = sum of everything on both */
+        const o = (bA + bB + drive) / (aA + aB + j);
+        oA = o;
+        oB = o;
+      } else {
+        /* half the drive each, and the differential's own rub between them:
+         * two equations in the two wheels */
+        const m11 = aA + j / 4;
+        const m22 = aB + j / 4;
+        const m12 = j / 4;
+        const y1 = bA + drive / 2 - dt * diffT;
+        const y2 = bB + drive / 2 + dt * diffT;
+        const det = m11 * m22 - m12 * m12;
+        oA = (y1 * m22 - m12 * y2) / det;
+        oB = (m11 * y2 - m12 * y1) / det;
+      }
+      const axle = (oA + oB) / 2;
+      let ok = true;
+      if (clutchHeld) {
+        wE = axle * gg;
+        tc = tE - (Je * (wE - this.wEngine)) / dt;
+        if (Math.abs(tc) > most) {
+          tc = Math.sign(tc) * most;
+          clutchHeld = false;
+          ok = false;
+        }
+      } else {
+        wE = this.wEngine + (dt * (tE - tc)) / Je;
+      }
+      if (diffHeld) {
+        /* what holding them together took, over an even split */
+        const t = (bA + (clutchHeld ? dt * tc * gg : drive) / 2 - aA * oA) / dt;
+        const can = s.diff.preload + s.diff.lock * Math.abs(tc * gg);
+        if (Math.abs(t) > can) {
+          diffT = Math.sign(t) * can;
+          diffHeld = false;
+          ok = false;
+        }
+      }
+      if (ok) {
+        break;
+      }
+    }
+    if (!clutchHeld && most > 0) {
+      /* slipping: it drags the engine toward the axle and never past it */
+      const axle = ((oA + oB) / 2) * gg;
+      const was = this.wEngine - ((A.omega + B.omega) / 2) * gg;
+      const now = wE - axle;
+      if (was * now < 0) {
+        wE = axle;
+      } else if (Math.sign(tc) !== Math.sign(now) && Math.abs(now) > 1) {
+        tc = Math.sign(now) * most;
+        wE = this.wEngine + (dt * (tE - tc)) / Je;
+      }
+    }
+    A.omega = oA;
+    B.omega = oB;
+    this.wEngine = Math.max(wE, idleW * 0.5);
+    this.rpm = this.wEngine * RAD_RPM;
+    this.driveT = tc * gg;
+
+    /* ---------------- what the tyres push the car with ---------------- */
+    let bx = 0;
+    let by = 0;
+    let mz = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const w = W[i];
+      /* the force along at the spin the step ended with */
+      let fx = w.stiff * (w.omega * Rw - w.along);
+      const cap = (w.front ? s.gripF : s.gripR) * w.grip * w.load * 1.15;
+      fx = clamp(fx, -cap, cap);
+      w.fx = fx;
+      const px = fx * w.cos - w.fy * w.sin;
+      const py = fx * w.sin + w.fy * w.cos;
+      bx += px;
+      by += py;
+      mz += w.ax * py - w.ay * px;
+      w.spin += w.omega * dt;
+    }
+    /* the air, rolling, and loose ground */
+    if (speed > 0.01) {
+      const slow = drag + (s.rolling * sumN) + (loose / G) * Math.min(1, speed);
+      const k = Math.min(slow / speed, (s.mass / dt) * 0.5);
+      bx -= u * k;
+      by -= v * k;
+    }
+    this.held = ((W[2].fy + W[3].fy) * s.wheelbase) / this.a / s.mass;
+    this.accX = bx / s.mass;
+    this.accY = by / s.mass;
+    const wx = bx * hx + by * rx + fX;
+    const wz = bx * hz + by * rz + fZ;
+    this.vx += (wx / s.mass) * dt;
+    this.vz += (wz / s.mass) * dt;
+    this.yawRate += (mz / s.inertia) * dt;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    const da = this.yawRate * dt;
+    const nx = hx - hz * da;
+    const nz = hz + hx * da;
+    const l = Math.sqrt(nx * nx + nz * nz);
+    this.hx = nx / l;
+    this.hz = nz / l;
+
+    /* ---------------- the body: rise, pitch and roll ------------------ */
+    const lift = sumN - s.mass * G - downF - downR;
+    this.vHeave += (lift / s.mass) * dt;
+    /* the tyres push at the road and the car is over it: nose up under
+     * power, over to the outside in a corner */
+    const P = mPitch + bx * s.cg - downF * this.a + downR * this.b;
+    const Q = mRoll - by * s.cg;
+    this.vPitch += (P / s.inertiaP) * dt;
+    this.vRoll += (Q / s.inertiaR) * dt;
+    this.y += this.vHeave * dt;
+    this.heave = this.y - under;
+    this.pitch += this.vPitch * dt;
+    this.roll += this.vRoll * dt;
+    if (this.roll > 0.5 || this.roll < -0.5) {
+      this.roll = clamp(this.roll, -0.5, 0.5);
+      this.vRoll *= -0.2;
+    }
+    if (this.pitch > 0.6 || this.pitch < -0.6) {
+      this.pitch = clamp(this.pitch, -0.6, 0.6);
+      this.vPitch *= -0.2;
+    }
+  }
+}

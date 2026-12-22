@@ -45,7 +45,7 @@ import {
 } from './help.js';
 import { Hands } from './hands.js';
 import {
-  Hud, Plan, colourOf, el, fmt, signed,
+  Hud, Plan, colourOf, el, fmt, signed, says,
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
@@ -57,8 +57,8 @@ import { PLANS } from './plans.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
 export const HELP = [
-  { id: 'full', name: 'Full', about: 'Brakes for the corners. You steer and go.' },
-  { id: 'some', name: 'Some', about: 'You brake. The car keeps itself tidy.' },
+  { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
+  { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
   { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
 ];
 /* Where the picked car stands to be looked at: on the road, in the sun, with
@@ -361,7 +361,7 @@ export class GtGame {
       },
     }, {
       name: 'Gears',
-      value: p.manual ? 'Yours' : 'Automatic',
+      value: p.manual ? 'By hand' : 'Automatic',
       turn: () => {
         p.manual = !p.manual;
       },
@@ -441,7 +441,7 @@ export class GtGame {
       rows: this.rowsOf(),
       go: guest ? alone : race,
       more: guest ? film : [alone, ...film],
-      keys: this.keysText(),
+      keys: says(this.keysText()),
     };
   }
 
@@ -704,7 +704,7 @@ export class GtGame {
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
       H.tip.hidden = false;
-      H.tip.textContent = this.tips();
+      H.tip.textContent = says(this.tips());
       this.tipMs = practice ? 7000 : 9000;
     }
     this.mountSound();
@@ -829,7 +829,7 @@ export class GtGame {
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
         if (this.tipMs > 0 && H) {
-          H.tip.textContent = this.tips();
+          H.tip.textContent = says(this.tips());
         }
       }
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
@@ -2345,7 +2345,7 @@ export class GtGame {
       this.lapGhost = [];
       this.recall();
     }
-    this.say(`Help: ${HELP[this.prefs.help].name}`);
+    this.say(HELP[this.prefs.help].name);
   }
 
   toggleSteady() {

@@ -228,14 +228,21 @@ export function buildSurfers(at, low = false) {
     };
     if (hard > 0.04) {
       /* the fan is thrown off the outside of the turn, from the buried rail
-       * and the tail round behind it */
+       * and the tail round behind it: a sheet of drops, and heavier water
+       * heaped along the foot of it */
       const side = lean > 0 ? -1 : 1;
-      const n = low ? 1 : (hard > 0.5 ? 3 : 2);
+      const n = low ? 1 : (hard > 0.6 ? 5 : (hard > 0.3 ? 4 : 2));
       for (let k = 0; k < n; k += 1) {
-        throwOne(side, 0.45, 3 + 8 * hard * (0.5 + 0.7 * r()), 2 + 5.5 * hard * r(), 0.12 + 0.42 * hard * r(), 0.45 + 0.65 * hard, r() < 0.6);
+        const heap = r() < 0.4;
+        throwOne(side, 0.35 + 0.5 * r(), 3 + 9 * hard * (0.45 + 0.75 * r()), 2 + (heap ? 3.4 : 7.5) * hard * r(), (heap ? 0.2 : 0.12) + (heap ? 0.62 : 0.4) * hard * r(), 0.45 + 0.6 * hard, !heap);
       }
-    } else if (riding && (q.rel || 0) > 7 && r() < 0.5) {
-      throwOne(r() < 0.5 ? 1 : -1, 0.2, 1.6 + r() * 1.6, 0.8 + r(), 0.07 + 0.09 * r(), 0.32, r() < 0.7);
+    } else if (riding && (q.rel || 0) > 7) {
+      /* running straight it peels off both rails and stands up off the tail,
+       * the more the faster */
+      const run = clamp((q.rel - 7) / 15, 0, 1);
+      if (r() < 0.4 + 0.6 * run) {
+        throwOne(r() < 0.5 ? 1 : -1, 0.25 + 0.5 * r() * run, 1.6 + r() * (1.6 + 1.8 * run), 0.8 + r() * (1 + 2.4 * run), 0.07 + 0.11 * r() * (1 + run), 0.3 + 0.2 * run, r() < 0.75);
+      }
     }
     if (q.state === DOING.down && f.last !== DOING.down) {
       for (let k = 0; k < (low ? 8 : 22); k += 1) {

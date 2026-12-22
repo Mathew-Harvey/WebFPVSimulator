@@ -110,6 +110,9 @@ function writeJson(key, v) {
 
 /* The lenses, vertical degrees, and where the bot quad hangs, metres off the
  * surfer: out from the face, up, and back down the line. */
+/* How long a tip is up, and how long before the same one is said again, s. */
+const TIP_READ = 3.2;
+const TIP_REST = 14;
 const FOV = 70;
 const FOV_FAST = 9;
 const FOV_BOARD = 86;
@@ -185,6 +188,8 @@ export class Surf {
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
     this.fov = FOV;
+    this.saidAt = new Map();
+    this.give = 0;
     this.filmers = new Map();
     this.friend = 0;
     this.sent = {
@@ -406,6 +411,25 @@ export class Surf {
       return `You are out ahead of it. Hold ${this.hand('left')} to turn back to the lip.`;
     }
     return this.at.brk.lineAt(m.k, m.z + 24)[2] > 0.7 ? `A barrel is coming. Hold ${this.hand('back')} and let it cover you.` : '';
+  }
+
+  /*
+   * A line is read once and then it is in the way: it is up for as long as it
+   * takes to read, and the same one is not said again for a while. What to
+   * press for the next wave stays, because nothing else is going on.
+   */
+  brief(text) {
+    const R = this.saidAt;
+    if (!text || this.state !== 'ride') {
+      return text;
+    }
+    const was = R.get(text);
+    const now = this.t;
+    if (was === undefined || now < was || now - was > TIP_REST) {
+      R.set(text, now);
+      return text;
+    }
+    return now - was < TIP_READ ? text : '';
   }
 
   say(text, ms = 1300, gain = '') {
@@ -926,6 +950,7 @@ export class Surf {
     cam[0] = this.off[0] + 11;
     cam[1] = this.off[1] + 2.6;
     cam[2] = S.z + 13;
+    this.give = 0;
     this.dry(cam, S, false);
     cam[3] = S.x;
     cam[4] = S.y * 0.7 + this.off[1] * 0.3 + 1.4;
@@ -1523,11 +1548,14 @@ export class Surf {
     }
     if (!this.filled && this.card.full >= 1) {
       this.filled = true;
-      this.say('In the flow!', 1100, 'Every move is worth more');
-      if (this.sound) {
-        this.sound.cheer(true);
+      /* on the last move of a wave there is nothing left for it to be worth */
+      if (this.state === 'ride' && this.model.state !== 'out') {
+        this.say('In the flow!', 1100, 'Every move is worth more');
+        if (this.sound) {
+          this.sound.cheer(true);
+        }
+        return;
       }
-      return;
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
       this.say(top.kind === 'tube' ? `${top.name}! ${top.secs.toFixed(1)} s` : `${top.name}!`, 950, `+${plus.toFixed(1)}${top.neat ? ', clean landing' : ''}`);
@@ -1637,7 +1665,7 @@ export class Surf {
     cam[0] = S.x + this.off[0];
     cam[1] = S.y + this.off[1];
     cam[2] = S.z + this.off[2];
-    this.dry(cam, S, kind === 'tube');
+    this.dry(cam, S, kind === 'tube', dt);
     /* looking past them down the line: at the shoulder in the open, at the
      * way out in a barrel */
     const lx = kind === 'tube' ? -0.2 : -0.5 - 0.6 * w;
@@ -1670,20 +1698,36 @@ export class Surf {
     cam[5] += Math.sin(t * 0.83 + 1) * 0.12 * a;
   }
 
-  /* Never under the water, or in it: up out of the face, or in a barrel in
-   * toward the surfer until there is room. */
-  dry(cam, S, inside) {
+  /* Never under the water, or in it: up out of the face, or in a barrel out
+   * from the wall of it, where there is room, and only with none there in
+   * toward the surfer. The wall comes at a lens hung behind somebody going in
+   * faster than the lens would ease away from it, so it gives at once and
+   * takes its time coming back. */
+  dry(cam, S, inside, dt = 0) {
     const B = this.at.brk;
-    const D = B.depth(cam[0], cam[1], cam[2], this.t);
+    const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
     if (inside) {
+      let out = 0;
+      while (out < 6 && B.depth(cam[0] + out - 0.6, cam[1], cam[2], this.t).wet) {
+        out += 0.2;
+      }
+      if (out < 6) {
+        this.give = Math.max(out, this.give + (out - this.give) * back);
+        cam[0] += this.give;
+        return;
+      }
+      let D = B.depth(cam[0], cam[1], cam[2], this.t);
       for (let u = 0.86; D.wet && u > 0.3; u -= 0.14) {
         cam[0] = S.x + (cam[0] - S.x) * u;
         cam[1] = S.y + 0.9 + (cam[1] - S.y - 0.9) * u;
         cam[2] = S.z + (cam[2] - S.z) * u;
-        B.depth(cam[0], cam[1], cam[2], this.t);
+        D = B.depth(cam[0], cam[1], cam[2], this.t);
       }
       return;
     }
+    this.give -= this.give * back;
+    cam[0] += this.give;
+    const D = B.depth(cam[0], cam[1], cam[2], this.t);
     const under = D.wet ? D.top : D.under;
     if (cam[1] < under + 0.9) {
       cam[1] = under + 0.9;
@@ -1874,6 +1918,7 @@ export class Surf {
     if (e.set !== a.set) {
       e.set = a.set;
       e.from = a.at;
+      this.give = 0;
     }
     if (!W.at) {
       /* a ski out on the shoulder with a long lens, on the swell: it keeps
@@ -1892,7 +1937,7 @@ export class Surf {
       cam[1] = my + W.at[1] * o;
       cam[2] = S.z + W.at[2] * o;
     }
-    this.dry(cam, S, W === SHOTS.tube);
+    this.dry(cam, S, W === SHOTS.tube, dt);
     /* the lens is most of the way with them, and never quite */
     cam[3] = S.x + mx * 0.35 + W.look[0];
     cam[4] = S.y + (my - S.y) * 0.35 + W.look[1];
@@ -2023,7 +2068,7 @@ export class Surf {
       H.wipe.style.setProperty('--w', String(wipe));
       H.wipe.hidden = wipe <= 0;
     }
-    const sit = this.state === 'sit' ? `The next wave is coming: ${Math.max(1, Math.ceil(this.startAt - this.t))}` : this.coach();
+    const sit = this.state === 'sit' ? `The next wave is coming: ${Math.max(1, Math.ceil(this.startAt - this.t))}` : this.brief(this.coach());
     if (L.tip !== sit) {
       L.tip = sit;
       H.tip.textContent = sit;

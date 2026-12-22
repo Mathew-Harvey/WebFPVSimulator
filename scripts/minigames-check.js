@@ -2215,7 +2215,7 @@ async function sceneSurf() {
 
 /* Surfing on the glass: the drag that steers and the three pads. */
 async function sceneSurfTouch() {
-  for (const [w, h] of [[844, 390], [1024, 768]]) {
+  for (const [w, h] of [[844, 390], [1024, 768], [740, 360], [360, 640]]) {
     console.log(`surftouch: surfing on the glass at ${w} by ${h}`);
     const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=surf&fly=1' });
     const { ev, until } = asks(page);
@@ -2248,7 +2248,9 @@ async function sceneSurfTouch() {
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
       /* fallen off, with the marks up, what to do next time and the way on */
       await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75; i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
-      const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent) return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
+      /* the marks come up from under the edge, and are measured once there */
+      await sleep(500);
+      const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent || getComputedStyle(e).opacity === '0') return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (const [c, b] of all) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) out.push(c + ' off the glass'); for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
       check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));

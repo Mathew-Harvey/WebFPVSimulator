@@ -80226,3 +80226,22 @@ The release thread asked the ride's touch check at 740 by 360 and 360 by 640, an
 Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
 
 For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
+## 2026-12-22, Ryujin Point: small phones
+
+The surfing's touch page was asked about at 844 by 390 and up, and nowhere
+smaller. The release thread asked at 740 by 360 and 360 by 640 and things lay
+on each other: the lesson on the wave's card and the buttons, the speed on
+Stall, and the heat's marks under the pads between waves. Two sets of rules
+in `index.html`, for a phone on its side up to 800 wide and one stood up to
+520, put one thing under another. Between waves on those the pads that do
+nothing are clear, and still there: a thumb is often on Stall at the fall and
+its letting go has to be heard. Bigger screens match neither rule.
+
+Both sizes are in `surftouch` for good, which now also asks that nothing
+between waves is off the glass. Looked at too at 700 by 320 and 360 by 560,
+for a browser with its bars up. There the barrel's tip touches Pop at 700 by
+320 and the wave's name crosses the meter for its second and a half. The
+results scroll on a phone, as they did.
+The first run of the new question failed on three sizes, and it was the
+question: the marks spring up from under the edge and were measured on their
+way. It waits half a second now, and all four sizes pass.

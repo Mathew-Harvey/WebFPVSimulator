@@ -663,7 +663,7 @@ async function loadMap(shell, id, loading, options) {
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {
-    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : null);
+    shell.renderer.setOpaqueSort(map.nearFirst ? nearFirstSort : (map.nearBands ? nearBandsSort : null));
   }
   map.graphics = normalizeGraphics(options && options.quality);
   /* The Gem look, once a world is built: colours and vertex tones only, nothing per frame (look.js). */
@@ -706,6 +706,55 @@ function nearFirstSort(a, b) {
   }
   if (a.renderOrder !== b.renderOrder) {
     return a.renderOrder - b.renderOrder;
+  }
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+  return a.id - b.id;
+}
+
+/*
+ * NEAR BANDS, between the two, for the town (the owner, 2026-12-22: "only
+ * render what the quad is looking at"). What stands within 10 m is drawn
+ * first, then 25, then 50, then the rest, and inside a band in three's own
+ * order. Counted that day over four views of the street (headless, a proxy
+ * as above): three's order shades a pixel 2.29 times on average with 260
+ * changes of material, near first 1.76 times with 400, this 1.86 times with
+ * 309. So most of the saving for a third of the switches, and in the one
+ * view looking down the long street it beats near first, which orders by an
+ * object's middle and draws the road late.
+ *
+ * `z` in three's list is the depth the projection gives, not metres, so the
+ * edges are worked out in it, once a frame, from the lens.
+ */
+const BANDS = [10, 25, 50];
+const bandZ = [0, 0, 0];
+function setNearBands(camera) {
+  const n = camera.near;
+  const f = camera.far;
+  for (let i = 0; i < BANDS.length; i += 1) {
+    bandZ[i] = (f + n - (2 * f * n) / BANDS[i]) / (f - n);
+  }
+}
+function bandOf(z) {
+  if (z <= bandZ[1]) {
+    return z <= bandZ[0] ? 0 : 1;
+  }
+  return z <= bandZ[2] ? 2 : 3;
+}
+function nearBandsSort(a, b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return a.groupOrder - b.groupOrder;
+  }
+  if (a.renderOrder !== b.renderOrder) {
+    return a.renderOrder - b.renderOrder;
+  }
+  const n = bandOf(a.z) - bandOf(b.z);
+  if (n !== 0) {
+    return n;
+  }
+  if (a.material.id !== b.material.id) {
+    return a.material.id - b.material.id;
   }
   if (a.z !== b.z) {
     return a.z - b.z;
@@ -14714,6 +14763,9 @@ export async function boot({ loading, bootStart, mapId }) {
        * its inputs moved: see src/render/fisheye.js. */
       setFisheye(view.post, fpvLens || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
+      if (view.nearBands) {
+        setNearBands(shell.camera);
+      }
       view.post.render();
       gpuGate.submitted(performance.now());
       timerDraws += 1;

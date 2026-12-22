@@ -73,15 +73,31 @@ const ESTIMATE = /* glsl */ `
     return -perspectiveDepthToViewZ( texture2D( tDepth, uv ).x, uNear, uFar );
   }
   #define COMIC_AO_DEPTH(uv) linearDepth(uv)
+  /*
+   * THE TEXEL A READ IS FROM. This pass is half the depth's size, so every
+   * one of its pixels sits on the corner where four depth texels meet, and
+   * which one a nearest read takes there is down to rounding: it changed
+   * from row to row. The point was then built from one place and the depth
+   * of another, half a texel off, and flat ground leaning away from a low
+   * camera shaded itself in thin level stripes (seen on the downhill's
+   * dirt, 2026-12-22). So every read says which texel it wants, always the
+   * same one of the four, and the point is built where that texel is.
+   */
+  uniform vec2 uFull;
+  vec2 texelAt( vec2 uv ) {
+    return ( floor( uv * uFull - 0.25 ) + 0.5 ) / uFull;
+  }
+  #define COMIC_AO_AT(uv) texelAt( uv )
   ${AO_GLSL}
   void main() {
-    float dc = linearDepth( vUv );
+    vec2 at = texelAt( vUv );
+    float dc = linearDepth( at );
     float open = 1.0;
     if ( dc < uSkyDepth ) {
-      vec3 P = comicAoPos( vUv, dc );
+      vec3 P = comicAoPos( at, dc );
       vec3 N = normalize( cross( dFdx( P ), dFdy( P ) ) );
       N *= sign( dot( N, -P ) + 1e-6 );
-      open = comicAo( vUv, P, N );
+      open = comicAo( at, P, N );
     }
     gl_FragColor = vec4( open, open, open, 1.0 );
   }
@@ -126,6 +142,7 @@ export function shadePipeline(pipeline) {
     uNear: ink.uNear,
     uFar: ink.uFar,
     uSkyDepth: ink.uSkyDepth,
+    uFull: { value: pipeline.size },
     ...ao,
   });
   const down = quad(DOWN, { tDiffuse: { value: half.texture }, uTexel: { value: new THREE.Vector2() } });

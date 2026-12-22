@@ -191,10 +191,16 @@ function drawSlab(kit, course, ground, paint) {
     const kind = inRamp(mid) ? 'ramp' : 'top';
     const m = cur.s - prev.s < 1e-6 ? paint.side : paint.top(legAt(course, mid), kind);
     const b = bin(chunk, m);
-    const a1 = [prev.L[0], prev.h, prev.L[1]];
-    const b1 = [prev.R[0], prev.h, prev.R[1]];
-    const c1 = [cur.R[0], cur.h, cur.R[1]];
-    const d1 = [cur.L[0], cur.h, cur.L[1]];
+    /* A lip's, a landing's or a drop's sheer face has a box standing in it
+     * (build.js, THE FACES), its own face in the same plane: the box is what
+     * is seen, and the slab draws only the hand's breadth over its top. */
+    const sheer = cur.s - prev.s < 1e-6 && Math.abs(cur.h - prev.h) > 0.6;
+    const ph = sheer ? Math.max(prev.h, cur.h - 0.05) : prev.h;
+    const qh = sheer ? Math.max(cur.h, prev.h - 0.05) : cur.h;
+    const a1 = [prev.L[0], ph, prev.L[1]];
+    const b1 = [prev.R[0], ph, prev.R[1]];
+    const c1 = [cur.R[0], qh, cur.R[1]];
+    const d1 = [cur.L[0], qh, cur.L[1]];
     /* a riser faces back up the course, a tread up */
     if (cur.s - prev.s < 1e-6 && cur.h > prev.h) {
       b.pos.push(...a1, ...c1, ...b1, ...a1, ...d1, ...c1);

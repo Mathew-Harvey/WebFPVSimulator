@@ -5397,7 +5397,8 @@ const GROUND = {
     camRoom: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.'],
     more: [['Steady cam', 'ride-steady', 'Takes the shake out of the helmet view, or puts it back. C does the same.']],
-    ghost: 'Your best run down this hill rides beside you.',
+    ghost: 'Who rides beside you: your best run, or a rider on a medal\'s time.',
+    ghostWord: 'Beside you',
     setUp: 'Your bike, the help and the camera.',
     stop: 'Off the bike and back on your quad. B does the same.',
     ends: 'Ends the ride.',
@@ -5468,7 +5469,7 @@ function groundItems(kind, room = false, now = null) {
     row('Camera', 'ride-cam', room ? G.camRoom : G.cam),
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
-    ...(G.ghost && !room ? [row('Your best beside you', 'ride-ghost', `${G.ghost} Turn it on or off.`)] : []),
+    ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
     row('Film from a quad', 'ride-stop', G.stop),
   ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
 }

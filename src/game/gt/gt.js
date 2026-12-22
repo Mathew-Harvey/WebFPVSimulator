@@ -36,7 +36,7 @@ import {
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
-import { GT_RINGS } from '../../maps/registry.js';
+import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
@@ -72,7 +72,7 @@ const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
 /* The circuits, as the garage turns through them: the longest name first in
  * nobody's list but the players'. */
-const TRACKS = ['gtring', 'gteifel', 'gtardennes', 'gtparco', 'gteifelgp'].filter((id) => GT_RINGS[id]);
+const TRACKS = ['gtring', 'gteifel', 'gtardennes', 'gtparco', 'gteifelgp'].filter((id) => GT_RINGS[id] && mapById(id).id === id);
 /* What was asked for on a circuit that was not up yet: 'race' or 'practice',
  * kept here while its map is built (toTrack in src/main.js). */
 let then = '';

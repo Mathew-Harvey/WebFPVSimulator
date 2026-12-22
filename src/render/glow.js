@@ -284,8 +284,9 @@ export function glowPipeline(pipeline, want = GLOW_DAY) {
        * is a pen stroke and stays one. */
       float drawn = smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );
       c += ( glow.rgb - c * glow.a ) * uGlowSky * drawn;
-      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : `${line}
-      vec4 glow = texture2D( tGlow, ${uv} );
+      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : `vec2 gradeUv = ${uv};
+      vec3 c = texture2D( tDiffuse, gradeUv ).rgb;
+      vec4 glow = texture2D( tGlow, gradeUv );
       /* Less on what is drawn dark: a wire or an ink line against the sky
        * is a pen stroke and stays one. */
       c += ( glow.rgb - c * glow.a ) * uGlowSky * smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );`));

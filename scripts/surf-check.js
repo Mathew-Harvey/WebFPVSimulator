@@ -28,6 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
@@ -365,6 +366,39 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   check('weight back in a turn off the top is a tail slide', slid.seen.some((q) => q.name === 'Tail slide'));
 }
 {
+  /* What the page says of a barrel is true: in Assisted, somebody who holds
+   * the key when it says one is coming, and does no more, is in one. */
+  let had = 0;
+  let of = 0;
+  for (const size of ['clean', 'heavy', 'giant']) {
+    const B = makeBreak(size);
+    for (let k = 0; k < SET.length; k += 1) {
+      const m = new SurfModel(B, 'assist');
+      let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      m.reset(k, t);
+      let tube = 0;
+      while (m.state !== 'down' && m.state !== 'out' && m.z < 200) {
+        const s = { steer: 0, drive: 0, stall: 0, pop: false };
+        const said = m.state === 'ride' && m.ph >= -3 && m.ph <= 0.2 && m.tube === 0 && B.lineAt(k, m.z + 24)[2] > 0.7;
+        if (m.state === 'tow') s.drive = m.ph > -1.9 ? 1 : 0;
+        else if (m.tube > 0) {
+          s.drive = m.ph > 1 ? 1 : 0;
+          s.stall = m.ph < 0.2 ? 1 : 0;
+        } else if (said) s.stall = 1;
+        else if (m.ph > 0.2) s.drive = 1;
+        else if (m.ph < -3) s.steer = -1;
+        m.step(SURF_STEP, s, t);
+        t += SURF_STEP;
+        tube = Math.max(tube, m.tube);
+        m.tricks.length = 0;
+      }
+      of += 1;
+      had += tube > 0.6 && m.state !== 'down' ? 1 : 0;
+    }
+  }
+  check('a hand that only does what the tip says gets a barrel on every wave, and out of it', had === of, `${had} of ${of}`);
+}
+{
   /* The lesson: nothing in it is passed by waiting, and hands that make the
    * moves are through it. */
   const L = new SurfLesson();
@@ -513,6 +547,17 @@ console.log('the wire');
   check('a surfer comes out of it where they were, on their own wave', worst < 0.011 && !wrong, `${(worst * 1000).toFixed(0)} mm at worst, ${wrong} on another`);
   /* 5400 s is where a room's sea goes round: a whole number of sets. */
   check('and the sea goes round on a whole set', (5400 / PERIOD) % SET.length === 0 && X_IN < 0);
+}
+
+console.log('the picture');
+{
+  /* High's contact shade drew faint level stripes on the water until it said
+   * which texel it was reading. A join with another branch took that away
+   * from every map but two on 2026-12-22, and no check could see it. */
+  const read = (f) => readFileSync(new URL(`../src/maps/${f}`, import.meta.url), 'utf8');
+  const asks = /shadePipeline\(pipeline, \{ texel: [^}]*options\.sky/.test(read('built/index.js'));
+  const bring = ['surf', 'downhill', 'gtring'].filter((m) => /buildBuilt\([\s\S]{0,400}?\bsky\b/.test(read(`${m}/index.js`)));
+  check('a map with a sky of its own has its shade read one texel, so no stripes', asks && bring.length === 3, bring.join(', '));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

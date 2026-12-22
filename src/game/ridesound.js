@@ -176,6 +176,31 @@ export class RideSound {
     };
   }
 
+  /* A struck note that rings, `at` s from now: for what was won. */
+  bell(hz, level, ms, at = 0) {
+    if (!this.on) {
+      return;
+    }
+    const c = this.ctx;
+    const t = c.currentTime + at;
+    for (const [k, l] of [[1, 1], [2.76, 0.28]]) {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.frequency.value = hz * k;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level * l, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000 / k);
+      o.connect(g);
+      g.connect(this.out);
+      o.start(t);
+      o.stop(t + ms / 1000 / k + 0.02);
+      o.onended = () => {
+        o.disconnect();
+        g.disconnect();
+      };
+    }
+  }
+
   /* Cowbells and a cheer, for a jump cleared and for the finish. */
   cheer(big) {
     this.swell = Math.max(this.swell || 0, big ? 1.6 : 0.8);
@@ -254,6 +279,14 @@ export class RideSound {
       this.beep(1180, 320, 0.26);
     } else if (kind === 'split') {
       this.beep(hard > 0.5 ? 1320 : 780, 90, 0.16);
+    } else if (kind === 'flow') {
+      /* a step up a scale for each one linked */
+      this.bell(784 * 2 ** ([0, 2, 4, 7, 9][Math.min(4, hard - 1)] / 12), 0.16, 420);
+    } else if (kind === 'medal') {
+      /* three notes for bronze, four for silver, five for gold */
+      [0, 4, 7, 12, 16].slice(0, 2 + hard).forEach((n, i) => {
+        this.bell(523 * 2 ** (n / 12), 0.2, 900, i * 0.11);
+      });
     } else if (kind === 'tick') {
       this.beep(660, 35, 0.07);
     }

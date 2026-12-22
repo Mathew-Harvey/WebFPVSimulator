@@ -28,9 +28,11 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { wornOf } from '../downhill/skin.js';
 import {
-  KITS, SHAPES, skiGeometry, surferGeometry,
+  KITS, ownEyes, SHAPES, skiGeometry, surferGeometry,
 } from './surfer.js';
-import { DOING, NAMES, takeAt, takesOf } from './takes.js';
+import {
+  DOING, NAMES, startOf, takeAt, takeSteps,
+} from './takes.js';
 import { C_CREST, C_TIP, SET } from './wave.js';
 
 /* The riders out there at once, and how many of a room's. */
@@ -59,6 +61,14 @@ export function buildSurfers(at, low = false) {
     const k = i % KITS.length;
     geos[k] = geos[k] || surferGeometry(KITS[k], low);
     return geos[k];
+  };
+  /* what the pilot sees of their own figure, made the first time they look
+   * out of its eyes */
+  const bare = KITS.map(() => null);
+  const bareOf = (i) => {
+    const k = i % KITS.length;
+    bare[k] = bare[k] || ownEyes(kitOf(k));
+    return bare[k];
   };
   const make = (kit, name) => {
     const mesh = new THREE.Mesh(kitOf(kit), mat);
@@ -226,14 +236,21 @@ export function buildSurfers(at, low = false) {
     };
     if (hard > 0.04) {
       /* the fan is thrown off the outside of the turn, from the buried rail
-       * and the tail round behind it */
+       * and the tail round behind it: a sheet of drops, and heavier water
+       * heaped along the foot of it */
       const side = lean > 0 ? -1 : 1;
-      const n = low ? 1 : (hard > 0.5 ? 3 : 2);
+      const n = low ? 1 : (hard > 0.6 ? 5 : (hard > 0.3 ? 4 : 2));
       for (let k = 0; k < n; k += 1) {
-        throwOne(side, 0.45, 3 + 8 * hard * (0.5 + 0.7 * r()), 2 + 5.5 * hard * r(), 0.12 + 0.42 * hard * r(), 0.45 + 0.65 * hard, r() < 0.6);
+        const heap = r() < 0.4;
+        throwOne(side, 0.35 + 0.5 * r(), 3 + 9 * hard * (0.45 + 0.75 * r()), 2 + (heap ? 3.4 : 7.5) * hard * r(), (heap ? 0.2 : 0.12) + (heap ? 0.62 : 0.4) * hard * r(), 0.45 + 0.6 * hard, !heap);
       }
-    } else if (riding && (q.rel || 0) > 7 && r() < 0.5) {
-      throwOne(r() < 0.5 ? 1 : -1, 0.2, 1.6 + r() * 1.6, 0.8 + r(), 0.07 + 0.09 * r(), 0.32, r() < 0.7);
+    } else if (riding && (q.rel || 0) > 7) {
+      /* running straight it peels off both rails and stands up off the tail,
+       * the more the faster */
+      const run = clamp((q.rel - 7) / 15, 0, 1);
+      if (r() < 0.4 + 0.6 * run) {
+        throwOne(r() < 0.5 ? 1 : -1, 0.25 + 0.5 * r() * run, 1.6 + r() * (1.6 + 1.8 * run), 0.8 + r() * (1 + 2.4 * run), 0.07 + 0.11 * r() * (1 + run), 0.3 + 0.2 * run, r() < 0.75);
+      }
     }
     if (q.state === DOING.down && f.last !== DOING.down) {
       for (let k = 0; k < (low ? 8 : 22); k += 1) {
@@ -290,20 +307,37 @@ export function buildSurfers(at, low = false) {
   }
 
   /* THE ONES OUT THERE */
-  let takes = [];
-  let takesFor = null;
+  /* The rides of each size of wave, kept: the same swell makes the same ones. */
+  const known = new Map();
   const now = Array.from({ length: RIDERS }, () => ({ on: false }));
-  function learn() {
-    if (takesFor !== at.brk) {
-      takesFor = at.brk;
-      takes = takesOf(at.brk);
+  function book() {
+    const { id } = at.brk.size;
+    let b = known.get(id);
+    if (!b) {
+      b = { takes: [], done: false };
+      /* the best to look at first, for whoever is waiting to look at one */
+      b.work = takeSteps(at.brk, b.takes, [2, 1, 3, 5, 0, 4]);
+      known.set(id, b);
     }
-    return takes;
+    return b;
+  }
+  /* All of them, now. */
+  function learn() {
+    return learnSome(Infinity);
+  }
+  /* A few milliseconds more of them, and those there are so far. */
+  function learnSome(ms) {
+    const b = book();
+    const until = ms === Infinity || b.done ? Infinity : performance.now() + ms;
+    while (!b.done && (until === Infinity || performance.now() < until)) {
+      b.done = b.work.next().done;
+    }
+    return b.takes;
   }
   /* Which wave rider slot i is on at t: each wave of the set has one, and a
    * ride is under three waves long, so three of them never meet. */
   function waveOf(i, t) {
-    const k = Math.floor((t - learn()[0].from) / at.brk.period);
+    const k = Math.floor((t - startOf(at.brk, 0)) / at.brk.period);
     return k - ((((k - i) % RIDERS) + RIDERS) % RIDERS);
   }
   /* The rider in slot i at t, into its own pose; `mine` is a wave nobody
@@ -313,11 +347,12 @@ export function buildSurfers(at, low = false) {
     const q = now[i];
     const k = waveOf(i, t);
     const n = SET.length;
-    if (k === mine || alone) {
+    const T = book().takes[((k % n) + n) % n];
+    if (k === mine || alone || !T) {
       q.on = false;
       return q;
     }
-    takeAt(learn()[((k % n) + n) % n], at.brk, k, t, q);
+    takeAt(T, at.brk, k, t, q);
     q.who = ((k % n) + n) % n;
     q.name = NAMES[q.who];
     return q;
@@ -621,6 +656,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
     frame,
     hide,
     learn,
+    learnSome,
     rider,
     waveOf,
     /* the wave the pilot has to themselves, or null; and nobody else at all */
@@ -629,6 +665,14 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
     },
     alone(on) {
       alone = on;
+    },
+    /* the lens is in the pilot's own head, or it is not */
+    inside(on) {
+      const f = all[SELF];
+      const g = on ? bareOf(f.kit) : kitOf(f.kit);
+      if (f.mesh.geometry !== g) {
+        f.mesh.geometry = g;
+      }
     },
     /* the pilot's figure, in another of the kits */
     wear(i) {
@@ -646,7 +690,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) +
       return { figures: all.length, triangles: Math.round(tris) };
     },
     dispose() {
-      for (const g of [...geos, skiGeo, rope.geometry]) {
+      for (const g of [...geos, ...bare, skiGeo, rope.geometry]) {
         if (g) {
           g.dispose();
         }

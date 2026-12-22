@@ -121,11 +121,13 @@ try {
       }
       await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
       await until("return !document.querySelector('.gs.is-setup');", 20000);
-      await ev(`${HANDS[game]} r.held = false; return 1;`);
+      /* from the first moment of it: the smoke and the skid marks of a drift
+       * were made in the first seconds, which this used to look away from */
+      await ev(`window.__made.length = 0; ${HANDS[game]} r.held = false; return 1;`);
       await sleep(3000);
       /* the game six steps to a drawn frame, so a good part of the run is
        * looked at before the check is old */
-      const at = await ev(`window.__made.length = 0; const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
+      const at = await ev(`const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
       await sleep(12000);
       const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, sent: window.__made.length };');
       check('no shader is made while it is played', seen.links === 0, `${seen.links} linked, ${seen.sent} in all, ${at} to ${seen.state}`);

@@ -80116,6 +80116,7 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - The ghost stayed the car it had been when a new best was made in another.
 - The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
 - A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
+- The smoke close up was the scales of a fish: every puff had a pen line right round it. A third of them have one now, and they come in different sizes. It also hid the driver's own car and the bend in a tandem, which no check had an eye for and large pictures showed at once. What stands between the lens behind a car and that car is seen through now (`uSee` in `src/car/fx.js`), another car's smoke more than one's own; in a film it is as thick as ever. The two things together are a few more sums at each corner of a puff and about 7% less area drawn.
 - With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.
 
 ## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)

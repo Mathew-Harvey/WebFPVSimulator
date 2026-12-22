@@ -29,7 +29,8 @@
  *
  * THE STICKS: steer -1 to 1 (left to right as the surfer sees it), drive
  * (weight forward: quicker), stall (weight back: slower), and pop, held to
- * crouch and let go to spring.
+ * crouch and let go to spring. In the air pop is a hand on the board: hold it
+ * for as long as you dare and let go before the water.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -74,6 +75,7 @@ export const LAST_Z = 112;
  * of legs takes, m/s. */
 const TOUCH = 0.22;
 const LAND_HARD = 15;
+const LAND_HELPED = 18.5;
 /* Letting go of a crouch: the spring, m/s, and how long one takes to load. */
 const POP = 3.4;
 const LOAD_S = 0.28;
@@ -102,6 +104,7 @@ export const WHY = {
   hard: 'Landed too hard',
   side: 'Landed sideways',
   curtain: 'Through the curtain',
+  grab: 'Still holding the board',
 };
 
 /*
@@ -174,6 +177,10 @@ export class SurfModel {
     this.quit = 0;
     this.legs = 0;
     this.flip = 0;
+    this.grab = '';
+    this.gripS = 0;
+    this.gripped = false;
+    this.ready = false;
     this.yaw = 0;
     this.pit = 0;
     this.foam = 0;
@@ -330,7 +337,12 @@ export class SurfModel {
       this.brake *= 1 - last;
     }
     let spring = 0;
-    if (st.pop) {
+    if (!riding) {
+      this.reach(st, dt);
+    } else if (this.gripped) {
+      /* the hand that held it is not a crouch until it has been let go */
+      this.gripped = Boolean(st.pop);
+    } else if (st.pop) {
       this.load = Math.min(1, this.load + dt / LOAD_S);
       this.loaded = true;
     } else if (this.loaded) {
@@ -338,7 +350,7 @@ export class SurfModel {
       this.loaded = false;
       this.load = 0;
     }
-    const low = Math.max(this.load, this.tube > 0 ? 0.85 : 0, st.drive * 0.35);
+    const low = Math.max(this.load, this.tube > 0 ? 0.85 : 0, st.drive * 0.35, this.grab && !riding ? 0.95 : 0);
     this.crouch += (low - this.crouch) * (1 - Math.exp(-8 * dt));
 
     if (riding) {
@@ -354,6 +366,34 @@ export class SurfModel {
     if (this.state === 'ride') {
       this.judge(dt, t);
     }
+  }
+
+  /*
+   * A GRAB: the hand goes down to the rail, and which rail by the feet:
+   * weight forward the nose, back the tail, neither the middle. It is worth
+   * the time it is held. Assisted lets go for them as the water comes up.
+   */
+  reach(st, dt) {
+    if (!st.pop) {
+      this.ready = true;
+      this.gripped = false;
+      return;
+    }
+    if (!this.ready && this.airMs > 90 && !this.loaded) {
+      this.ready = true;
+    }
+    if (!this.ready || this.airMs < 90) {
+      return;
+    }
+    if (this.mode === 'assist' && this.vy < -2 && this.y - this.S.y < 1.6 + 0.1 * -this.vy) {
+      this.gripped = false;
+      return;
+    }
+    if (!this.grab) {
+      this.grab = st.drive > 0.4 ? 'Nose grab' : (st.stall > 0.4 ? 'Tail grab' : 'Rail grab');
+    }
+    this.gripped = true;
+    this.gripS += dt;
   }
 
   onWater(dt, st, t, spring) {
@@ -453,6 +493,12 @@ export class SurfModel {
     this.state = 'air';
     this.airMs = 0;
     this.spun = 0;
+    this.grab = '';
+    this.gripS = 0;
+    this.gripped = false;
+    this.ready = false;
+    this.loaded = false;
+    this.load = 0;
     this.airFrom = { y: this.y, ph: S.ph, high: this.high };
     this.airTop = this.y;
     /* a lip only throws so far, and a board leaving it is pushed out as well
@@ -548,11 +594,15 @@ export class SurfModel {
       this.finish(t, true);
       return;
     }
-    if (this.airMs > 220 && this.hit > LAND_HARD) {
+    if (this.airMs > 220 && this.hit > (this.mode === 'assist' ? LAND_HELPED : LAND_HARD)) {
       this.wipe('hard');
       return;
     }
     const easy = this.mode === 'assist';
+    if (this.gripped && this.airMs > 260 && !easy) {
+      this.wipe('grab');
+      return;
+    }
     const back = go < (easy ? -0.2 : -0.6);
     if (this.airMs > 260 && r > 5 && !back && go < (easy ? 0.1 : 0.3)) {
       this.wipe('side');
@@ -579,7 +629,9 @@ export class SurfModel {
       const turns = Math.round(Math.abs(this.spun) / Math.PI);
       const s = this.airMs / 1000;
       const name = turns >= 2 ? `Air ${turns * 180}` : (turns === 1 ? 'Air reverse' : 'Air');
-      this.score('air', name, 0.55 + 1.1 * s + 0.22 * Math.max(0, up) + 0.75 * turns);
+      const held = this.gripS > 0.18 ? this.gripS : 0;
+      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, 0.4 + 0.8 * Math.min(1.8, s) + 0.15 * Math.max(0, up) + 0.65 * turns + (held ? 0.3 + 0.5 * Math.min(1.4, held) : 0));
+      Object.assign(this.tricks[this.tricks.length - 1], { spins: turns, held, grab: held ? this.grab : '' });
     }
     this.turn.yaw = 0;
     this.turn.peak = 0;
@@ -769,7 +821,7 @@ export class SurfModel {
 
   score(kind, name, pts, secs = 0) {
     this.tricks.push({
-      kind, name, pts, secs, ph: this.ph, h: this.h, v: this.speed,
+      kind, name, pts, secs, at: this.ride, ph: this.ph, h: this.h, v: this.speed,
     });
   }
 

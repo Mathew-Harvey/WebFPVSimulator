@@ -172,14 +172,16 @@ export function buildSurfers(at, low = false) {
     }
     f.was = f.air;
     f.dig = ease(f.dig, 0, 3.4, dt);
-    const lowTo = clamp(Math.max(q.crouch || 0, q.tube ? 1 : 0, f.dig * 1.1, 0.12 + 0.3 * Math.abs(lean) * fast, down ? 0.7 : 0), 0, 1.15);
+    const lowTo = clamp(q.grab ? 0.1 : Math.max(q.crouch || 0, q.tube ? 1 : 0, f.dig * 1.1, 0.12 + 0.3 * Math.abs(lean) * fast, down ? 0.7 : 0), 0, 1.15);
     w[0] = ease(w[0], lowTo, 11, dt);
-    w[1] = ease(w[1], q.tube ? 0.45 : clamp(lean * 1.15, -1.1, 1.1) * fast, 9, dt);
+    w[1] = ease(w[1], q.tube ? 0.45 : clamp((q.grab ? 0.3 : 1) * lean * 1.15, -1.1, 1.1) * fast, 9, dt);
     /* the shoulders go first, then the board */
     w[2] = ease(w[2], clamp(lean * 0.9 - (q.yaw || 0) * 0.12, -1, 1), 7, dt);
-    w[3] = ease(w[3], air ? 1 : 0, air ? 7 : 13, dt);
+    /* up in the air, or both arms to the crowd after a good one */
+    w[3] = ease(w[3], air ? (q.grab ? 0 : 1) : (q.claim ? 1.1 : 0), air ? (q.grab ? 14 : 7) : (q.claim ? 5 : 13), dt);
     w[4] = ease(w[4], tow ? 1 : 0, 6, dt);
     w[5] = ease(w[5], down ? 1 : 0, 9, dt);
+    w[6] = ease(w[6], air && q.grab ? 1 : 0, 13, dt);
     const m = f.mesh.morphTargetInfluences;
     for (let j = 0; j < w.length; j += 1) {
       m[j] = w[j];
@@ -378,7 +380,7 @@ export function buildSurfers(at, low = false) {
 
   /* The pilot's own, filled by src/game/surf.js; `on` says it is drawn. */
   const self = {
-    on: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0, crouch: 0, lean: 0, yaw: 0, state: DOING.tow, tube: false, rel: 0, k: 0, since: -1, z0: undefined, u: 45,
+    on: false, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0, crouch: 0, lean: 0, yaw: 0, state: DOING.tow, tube: false, grab: 0, claim: false, rel: 0, k: 0, since: -1, z0: undefined, u: 45,
   };
 
   /*
@@ -460,7 +462,7 @@ export function buildSurfers(at, low = false) {
    * A FILM OF THEM (src/game/reel.js), a row of numbers a moment: the sea's
    * clock first, then everybody as they are drawn.
    */
-  const FILM_STRIDE = 19;
+  const FILM_STRIDE = 20;
   const FILM_MOST = 1 + RIDERS + 1 + GUESTS;
   function filmSave(out, o0) {
     out.fill(0, o0, o0 + FILM_STRIDE);
@@ -487,6 +489,7 @@ export function buildSurfers(at, low = false) {
       for (let j = 0; j < 6; j += 1) {
         out[o + 10 + j] = f.s[j];
       }
+      out[o + 19] = f.s[6];
       out[o + 16] = f.k - Math.floor(t / at.brk.period);
       out[o + 17] = f.kit;
       out[o + 18] = f.vs;
@@ -533,6 +536,7 @@ export function buildSurfers(at, low = false) {
       for (let j = 0; j < 6; j += 1) {
         f.mesh.morphTargetInfluences[j] = at2(10 + j);
       }
+      f.mesh.morphTargetInfluences[6] = at2(19);
       const gap = tb - ta;
       const vz = same && gap > 0.002 ? (D[e + 3] - D[o + 3]) / gap : 8;
       const vr = same && gap > 0.002 ? (D[e + 1] - D[o + 1]) / gap : 0;

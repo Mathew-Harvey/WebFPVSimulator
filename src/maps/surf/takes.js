@@ -33,8 +33,8 @@ export const HZ = 30;
 const STEPS = Math.round(1 / (HZ * SURF_STEP));
 /* A moment: x off the crest, y, z, the nose, the way up, how low, over on
  * the rail, how fast it comes round, what it is doing, in a barrel or not,
- * how fast over the water. */
-export const WIDE = 16;
+ * how fast over the water, sprung or not, and a hand on the board. */
+export const WIDE = 17;
 export const DOING = { tow: 0, ride: 1, air: 2, down: 3, out: 4 };
 /* How long a surfer is seen after it is over, seconds. */
 const AFTER = 5;
@@ -59,7 +59,7 @@ export function rideWave(brk, k, skill, seed) {
     if (n % STEPS === 0) {
       rows.push(
         m.x - brk.crestX(k, t), m.y, m.z, m.fx, m.fy, m.fz, m.nx, m.ny, m.nz,
-        m.crouch, m.lean, m.yaw || 0, DOING[m.state], m.tube > 0 ? 1 : 0, m.rel, sprung,
+        m.crouch, m.lean, m.yaw || 0, DOING[m.state], m.tube > 0 ? 1 : 0, m.rel, sprung, m.state === 'air' && m.gripped ? 1 : 0,
       );
       sprung = 0;
     }
@@ -69,6 +69,9 @@ export function rideWave(brk, k, skill, seed) {
     }
     if (m.event === 'land' || m.event === 'carve') {
       sprung = 1;
+    }
+    if (m.tube > 0 || m.state === 'air') {
+      card.hold(m.ride);
     }
     for (const q of m.tricks) {
       card.add(q);
@@ -135,6 +138,8 @@ export function takeAt(T, brk, k, t, out) {
   out.state = D[a + 12];
   out.tube = D[a + 13] > 0;
   out.rel = at(14);
+  out.grab = D[a + 16];
+  out.claim = D[a + 12] === DOING.out && T.mark > 5.5;
   out.vx = brk.speed + (D[b] - D[a]) * HZ;
   out.vy = (D[b + 1] - D[a + 1]) * HZ;
   out.vz = (D[b + 2] - D[a + 2]) * HZ;

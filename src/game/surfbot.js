@@ -72,6 +72,8 @@ export class SurfBot {
       return st;
     }
     if (m.state === 'air') {
+      /* a hand on the board while there is air under it */
+      st.pop = this.flair > 0.35 && this.flair < 0.85 && m.airMs > 160 && m.vy > -3.5;
       st.steer = this.spinTo && Math.abs(m.spun) < this.spinTo - 0.5 ? -1 : 0;
       return st;
     }

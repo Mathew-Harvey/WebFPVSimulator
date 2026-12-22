@@ -224,6 +224,22 @@ function cloud() {
   return t;
 }
 
+/* The same clouds once more, for their depth alone and only where they are
+ * thick enough to hide a line: the pen reads depth (the map's ink), and
+ * without this it draws the fence behind straight over the smoke. */
+const VEIL = /* glsl */ `
+  uniform sampler2D uMap;
+  varying vec2 vUv;
+  varying float vCut;
+  varying float vAlpha;
+  varying float vKind;
+  void main() {
+    if ( vKind > 0.5 ) discard;
+    if ( texture2D( uMap, vUv ).r < vCut || vAlpha < 0.3 ) discard;
+    gl_FragColor = vec4( 1.0 );
+  }
+`;
+
 const SKID_VERT = /* glsl */ `
   attribute float dark;
   varying float vDark;
@@ -389,7 +405,7 @@ export class CarFx {
   }
 
   flame(x, y, z, vx, vz, size) {
-    this.add(x, y - size * 0.4, z, vx, 0, vz, 0.075 + 0.05 * rand(), size, 0.9, rand() * 6, 2, 1, 0.72, 0.2);
+    this.add(x, y - size * 0.4, z, vx, 0, vz, 0.06 + 0.04 * rand(), size * 0.8, 0.7, rand() * 6, 2, 1, 0.72, 0.2);
     this.add(x, y - size * 0.3, z, vx, 0, vz, 0.05, size * 0.55, 0.6, rand() * 6, 2, 1, 0.97, 0.8);
   }
 
@@ -453,8 +469,13 @@ export class CarFx {
     const vz = p[P.vz];
     const y = p[P.y];
     const w = (body.wheel && body.wheel.width) || 0.25;
+    /* the wheels turn over on the way out of a bend too, and a car driving
+     * straight in a cloud of its own hides both: that is a wisp, the cloud
+     * is for a slide and for a burnout on the spot */
+    const side0 = Math.min(1, Math.max(0, (Math.abs(p[P.slip]) - 0.06) / 0.28));
+    const show = Math.max(side0, Math.min(1, Math.max(0, (7 - Math.abs(p[P.speed])) / 4)));
     for (let k = 0; k < 2; k += 1) {
-      const much = p[k ? P.smokeR : P.smokeL];
+      const much = p[k ? P.smokeR : P.smokeL] * (0.06 + 0.94 * show);
       const key = slot * 8 + k;
       const side = (k ? 1 : -1) * 0.785;
       const x = p[P.x] + hx * body.axleR - hz * side;
@@ -547,7 +568,30 @@ export class CarFx {
     }
   }
 
+  /* Hide the lines behind the smoke: one more draw while there is any, so
+   * it is asked for by the drive and not by every map with a car on it. */
+  veil() {
+    if (this.vMesh) {
+      return;
+    }
+    this.vMat = new THREE.ShaderMaterial({
+      uniforms: this.material.uniforms,
+      vertexShader: VERT.replace(/#include <fog[a-z_]*>/g, ''),
+      fragmentShader: VEIL,
+      transparent: true,
+      colorWrite: false,
+    });
+    this.vMesh = new THREE.Mesh(this.mesh.geometry, this.vMat);
+    this.vMesh.name = 'carFxVeil';
+    this.vMesh.frustumCulled = false;
+    this.vMesh.renderOrder = 7;
+    this.mesh.add(this.vMesh);
+  }
+
   dispose() {
+    if (this.vMat) {
+      this.vMat.dispose();
+    }
     this.group.removeFromParent();
     this.mesh.geometry.dispose();
     this.material.dispose();

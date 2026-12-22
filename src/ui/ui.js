@@ -12906,9 +12906,13 @@ export class Ui {
          * back on the ground at its own end, and the match goes on. */
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
-          : (this.riding
-            ? s.map === 'gtring' ? { label: 'Back on the road', action: 'ride-restart', note: 'Put back on the track where you left it. R does the same.' } : { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
-            : { label: 'Restart run', action: 'restart' }),
+          : this.riding
+            ? (s.map === 'gtring'
+              ? { label: 'Back on the road', action: 'ride-restart', note: 'Put back on the track where you left it. R does the same.' }
+              : (this.driveCars
+                ? { label: 'Back to the line', action: 'ride-restart', note: 'The run again from the start. R does the same.' }
+                : { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }))
+            : { label: 'Restart run', action: 'restart' },
         ...this.goatItems(),
         ...ribbonRoomItems(r),
         ...dogfightRoomItems(r),
@@ -12917,8 +12921,8 @@ export class Ui {
         ...driftRoomItems(r, s.map, this.riding, this.driveCars),
         ...ballRoomItems(r),
         roomRow(r),
-        /* there is no quad to feel wrong with a race car's wheel in hand */
-        ...(this.riding && s.map === 'gtring' ? [] : [
+        /* at the wheel there is no quad to put right */
+        ...(this.riding && (this.driveCars || s.map === 'gtring') ? [] : [
           { label: 'Does it feel wrong?', section: true },
           /* The room's quad, as pictures. See quadSwapItem. */
           ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),

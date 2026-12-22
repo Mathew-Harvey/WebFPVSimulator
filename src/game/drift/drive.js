@@ -66,6 +66,15 @@ const FILM_TILT = (25 * Math.PI) / 180;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const CARS = Object.keys(DRIFT_CARS);
+/* The maps that ship, which carry no name of their own in their document. */
+const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf' };
+/* The roads the board keeps a list for, by what it calls them. The yard is
+ * the starter map alone (STARTER_ID, src/maps/built/starter.js): any other
+ * built map is a pilot's own road, and a score on it is theirs. */
+const BOARDS = {
+  drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
+};
+
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
@@ -176,7 +185,7 @@ export class Drive {
     this.root = root;
     this.prefs = prefs();
     const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
-    const C = driftCourse(dh.traffic, { id, name: dh.name });
+    const C = driftCourse(dh.traffic, { id, name: (dh.course && dh.course.name) || NAMES[id] || 'This road' });
     this.C = C;
     this.walls = Walls.of(dh.map.colliders, C);
     room(C, this.walls);
@@ -193,6 +202,9 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 420);
     this.posts = new Posts(C);
     this.group.add(this.fx.group, this.posts.group);
+    if (!this.lite) {
+      this.fx.veil();
+    }
     /* a road nobody can see the stones of is a road at no speed */
     this.tarmac = this.lite ? null : new Tarmac(C, planOf(C, 2));
     if (this.tarmac) {
@@ -225,6 +237,9 @@ export class Drive {
     this.best = read(BEST + id, null);
     this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
     dh.carSet.hide(true);
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('is-driving');
+    }
     this.hud = root ? new DriveHud(root, C) : null;
     if (this.hud) {
       this.mountTouch();
@@ -248,7 +263,7 @@ export class Drive {
     if (this.drawn.me) {
       this.drawn.me.dispose();
     }
-    this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light });
+    this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
     this.group.add(this.drawn.me.root);
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
@@ -265,7 +280,7 @@ export class Drive {
       }
       /* the other car, in a paint of its own for each of the three */
       const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
-      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light });
+      this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light, beam: true });
       this.group.add(this.drawn.them.root);
       this.them = new Entry(id, this);
       this.them.skill = this.prefs.skill;
@@ -569,8 +584,10 @@ export class Drive {
       const { v, was, pb } = this.result;
       N.append(el('div', 'dr-kick', `${this.C.name}, judged run`));
       const top = el('div', 'dr-big');
-      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'First run on the board') : `Best ${was}`));
-      N.append(top, bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
+      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'Your first score here') : `Best ${was}`));
+      const three = bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]);
+      const list = el('div', 'dr-board');
+      N.append(top, three, list);
       N.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
@@ -630,6 +647,12 @@ export class Drive {
     }
     N.append(acts);
     N.hidden = false;
+    const course = BOARDS[this.C.id];
+    if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
+      this.env.board({
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)),
+      });
+    }
   }
 
   /* One thing to do next time: whatever cost the most. */
@@ -1445,7 +1468,8 @@ export class Drive {
           S && S.event('lose');
           break;
         case 'hit':
-          this.say('Wall!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
+        case 'bang':
+          this.say(e.kind === 'bang' ? 'Contact!' : 'Wall!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
           break;
         default:
       }
@@ -1507,7 +1531,8 @@ export class Drive {
     const p = me.draw(ahead);
     this.drawn.me.put(p);
     if (duel) {
-      this.drawn.them.put(them.draw(ahead));
+      this.rivalPose = them.draw(ahead);
+      this.drawn.them.put(this.rivalPose);
     }
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);
@@ -1536,17 +1561,71 @@ export class Drive {
       this.camFriend = false;
       this.cams.cut();
     }
-    this.cams.drive(this.prefs.cam, p, dt);
+    const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+  }
+
+  /* The nearest friend's car, by what can be told of it from outside: how
+   * fast it goes, whether it smokes, and gears guessed from the speed. */
+  heardFriend() {
+    const C = this.cam;
+    let best = null;
+    let most = 70 * 70;
+    for (const g of this.dh.guests.list) {
+      const d = (g.x - C[0]) ** 2 + (g.z - C[2]) ** 2;
+      if (g.on && d < most) {
+        most = d;
+        best = g;
+      }
+    }
+    if (!best) {
+      return null;
+    }
+    const p = best.car.pose;
+    const H = best.hears || (best.hears = { car: { x: 0, z: 0, vx: 0, vz: 0 } });
+    const v = p[P.speed];
+    const smoke = p[P.smokeR];
+    const top = [0, 11, 18, 26, 36, 60];
+    let gear = 1;
+    while (gear < 5 && v > top[gear] * 0.92) {
+      gear += 1;
+    }
+    const S = DRIFT_CARS[best.body.id] || this.me.car.spec;
+    H.rpm = clamp(smoke > 0.1 ? 0.62 + 0.3 * (v / 30) : v / top[gear], 0.16, 1) * S.redline;
+    H.load = p[P.throttle];
+    H.boost = smoke > 0.1 ? 0.7 : 0.2;
+    H.blow = 0;
+    H.cut = 0;
+    H.gear = gear;
+    H.v = v;
+    H.howl = smoke > 0.02 ? 4 + 9 * smoke : 0;
+    H.loose = 0;
+    H.scrape = 0;
+    H.pop = false;
+    H.crowd = 0;
+    H.car.x = best.x;
+    H.car.z = best.z;
+    H.car.vx = best.vx;
+    H.car.vz = best.vz;
+    return H;
   }
 
   noise(ms, quiet) {
     if (this.sound) {
       this.sound.frame(ms, this.heard(this.me), quiet);
     }
+    const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
+    if (mate && !this.sound2) {
+      this.sound2 = new CarSound(this.env.audio, { voice: 'four', lite: true, redline: 7600, level: 0.8 });
+    }
     if (this.sound2) {
-      const e = this.them;
-      const on = this.mode === 'battle' && this.state !== 'garage';
-      const h = this.heard(e);
+      const e = mate || this.them;
+      if (!e) {
+        this.sound2.frame(ms, this.heard(this.me), true);
+        return;
+      }
+      const on = Boolean(mate) || (this.mode === 'battle' && this.state !== 'garage');
+      const h = mate || this.heard(e);
       const C = this.cam;
       const dx = e.car.x - C[0];
       const dz = e.car.z - C[2];
@@ -1664,6 +1743,9 @@ export class Drive {
   dispose() {
     this.take.dispose();
     this.dh.carSet.hide(false);
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('is-driving');
+    }
     this.dh.self.on = false;
     for (const k of ['me', 'them', 'ghost']) {
       if (this.drawn[k]) {

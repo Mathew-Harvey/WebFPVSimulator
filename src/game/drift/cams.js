@@ -56,6 +56,8 @@ export class Cams {
     this.roll = 0;
     this.yaw = null;
     this.pull = 1;
+    this.rise = 0;
+    this.over = 0;
     this.shake = 0;
     this.t = 0;
     this.q = null;
@@ -75,7 +77,20 @@ export class Cams {
   }
 
   /* `p` a pose of src/car/drawncar.js; dt in s, 0 when paused. */
-  drive(kind, p, dt) {
+  drive(kind, p, dt, rival = null) {
+    /* the car being chased, wherever it is ahead: the lens goes up to see
+     * it over the roof, and turns a little its way */
+    let near = 0;
+    this.over = 0;
+    if (rival) {
+      const dx = rival[0] - p[0];
+      const dz = rival[2] - p[2];
+      const d = Math.sqrt(dx * dx + dz * dz);
+      const off = wrap(Math.atan2(dz, dx) - this.way(p, 0.52));
+      near = clamp((34 - d) / 12, 0, 1) * clamp((1.5 - Math.abs(off)) / 0.6, 0, 1);
+      this.over = clamp(off, -0.6, 0.6) * 0.3 * near;
+    }
+    this.rise += (near - this.rise) * (1 - Math.exp(-dt * 2.2));
     this.t += dt;
     this.shake = Math.max(0, this.shake - dt * 2.6);
     const v = p[21];
@@ -104,7 +119,7 @@ export class Cams {
   }
 
   chase(R, p, dt, v) {
-    const to = this.way(p, R.share);
+    const to = this.way(p, R.share) + this.over;
     if (this.yaw === null) {
       this.yaw = to;
     }
@@ -112,14 +127,14 @@ export class Cams {
     const cx = Math.cos(this.yaw);
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
-    const back = R.back * (1 - 0.1 * fast);
+    const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise;
     const at = this.a;
     at[0] = p[0] + cx * 0.4;
     at[1] = p[1] + 1.25;
     at[2] = p[2] + cz * 0.4;
     const to2 = this.b;
     to2[0] = p[0] - cx * back;
-    to2[1] = p[1] + R.up;
+    to2[1] = p[1] + R.up + 1.05 * this.rise;
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;
@@ -142,7 +157,7 @@ export class Cams {
     C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
     C[3] = p[0] + cx * R.ahead;
-    C[4] = p[1] + R.look;
+    C[4] = p[1] + R.look + 0.3 * this.rise;
     C[5] = p[2] + cz * R.ahead;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;

@@ -134,14 +134,16 @@ export class Judge {
     }
     if (hit && hit.v > HARD) {
       this.hits += 1;
-      this.lose('hit');
+      this.lose(hit.car ? 'bang' : 'hit');
       hit.v = 0;
+      hit.car = false;
     } else if (hit && hit.v > 0.5 && this.sliding && this.x > 1) {
       /* a tap: the slide goes on for less */
       this.x = Math.max(1, this.x - 1);
       this.hits += 0.25;
       this.say('tap');
       hit.v = 0;
+      hit.car = false;
     }
 
     const good = a > SLIDE && a < SPUN && v > SLIDE_V && !off;
@@ -307,7 +309,7 @@ export class Judge {
           /* the tail's place across the road */
           const sx = -(car.hx * on.hz) + car.hz * on.hx;
           const tail = on.d - sx * hl * 0.8;
-          const deep = clamp(1 - (Math.abs(tail - m.d) - m.wide / 2 - 0.2) / 1.6, 0, 1);
+          const deep = clamp(1 - (Math.abs(tail - m.d) - m.wide / 2 - 0.2) / 2.2, 0, 1);
           this.now[i] += (dt * Math.max(1, car.speed) / m.len) * deep * (a > SLIDE ? 1 : 0.2);
         } else if (this.met[i] === 1) {
           this.close(i, clamp(this.now[i] * 1.15, 0, 1));

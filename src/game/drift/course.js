@@ -270,12 +270,17 @@ function marks(C) {
     /* the inside, on the edge of the road, at the tightest: right for a
      * right hander */
     C.marks.push({
-      kind: 'clip', corner: c.i, s: c.apex, d: c.dir * (half - 0.35), side: c.dir, reach: Math.min(2.6, half * 0.42),
+      kind: 'clip', corner: c.i, s: c.apex, d: c.dir * (half - 0.35), side: c.dir, reach: Math.min(3.6, half * 0.55),
     });
     /* the outside: a long corner is filled in its second half and on the way
      * out, where a car with the power down wants to go; a tight one before
      * it, where it is thrown in */
     const late = c.turn > 1.1;
+    /* a kink has only its inside: from the outside of one to its post is
+     * further across than the road is long */
+    if (!late && c.length < 26) {
+      continue;
+    }
     const len = Math.max(12, Math.min(24, c.length * 0.5));
     const from = late ? c.s1 - len * 0.45 : c.s0 - len * 0.75;
     const wide = Math.min(3, half * 0.5);

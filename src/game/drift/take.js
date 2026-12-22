@@ -57,11 +57,14 @@ export class Take {
   }
 
   clear() {
+    this.D.dh.guests.hold(false);
     this.n = 0;
     this.t = [];
     this.me = [];
     this.them = [];
     this.f = [];
+    /* the friends in cars who were there, each look at it */
+    this.g = [];
     this.shots = [];
     this.by.clear();
     this.edit = null;
@@ -82,13 +85,14 @@ export class Take {
       this.them.push(q);
     }
     const f = this.D.filmers.size ? this.D.inFrame(p) : null;
+    this.g.push(this.D.dh.guests.save());
     this.f.push(f ? {
       id: f.id, name: f.name, bot: f.bot, x: f.x, y: f.y, z: f.z, q: f.q.clone(),
     } : null);
     this.n += 1;
     if (this.D.mode === 'free' && ms - this.t[0] > ROLL_MS * 1.25) {
       const k = this.t.findIndex((t) => ms - t < ROLL_MS);
-      for (const list of [this.t, this.me, this.f]) {
+      for (const list of [this.t, this.me, this.f, this.g]) {
         list.splice(0, k);
       }
       this.n = this.t.length;
@@ -126,6 +130,7 @@ export class Take {
       this.edit = null;
       return;
     }
+    this.D.dh.guests.hold(true);
     const t0 = this.t[0];
     this.edit = {
       t: 0, t0, end: this.t[this.n - 1] - t0, i: 0, shot: null, view: 0, rate: 1,
@@ -208,10 +213,71 @@ export class Take {
           S.kind = shots.length && shots[shots.length - 1].kind === 'nose' ? 'low' : 'nose';
         }
       }
+      if (this.crowded(S)) {
+        S.kind = 'high';
+      }
       shots.push(S);
       i = j;
     }
     this.shots = shots;
+  }
+
+  /* A friend's car as it was at one look, or null. */
+  friendAt(i, k) {
+    const G = this.g[i];
+    if (G) {
+      for (const q of G) {
+        if (q.k === k) {
+          return q.p;
+        }
+      }
+    }
+    return null;
+  }
+
+  friends(i, k, u, s) {
+    const { D } = this;
+    const { list } = D.dh.guests;
+    for (let n = 0; n < list.length; n += 1) {
+      const { car } = list[n];
+      const a = this.friendAt(i, n);
+      car.visible = Boolean(a);
+      if (!a) {
+        continue;
+      }
+      const b = this.friendAt(k, n) || a;
+      const far = Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) > 6;
+      const q = lerpPose(a, b, far ? 0 : u, this.b);
+      car.put(q, 1);
+      if (s > 0) {
+        D.fx.from(20 + n, q, car.body, s);
+      }
+    }
+  }
+
+  /* Would another car drive through this lens? */
+  crowded(S) {
+    if (S.kind === 'friend' || S.kind === 'high') {
+      return false;
+    }
+    for (let k = S.i0; k < S.i1; k += 4) {
+      const p = this.me[k];
+      const go = p[P.speed] > 3 ? Math.atan2(p[P.vz], p[P.vx]) : Math.atan2(p[P.hz], p[P.hx]);
+      let [x, z] = [p[0], p[2]];
+      if (S.at) {
+        [x, , z] = S.at;
+      } else {
+        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
+        const r = S.kind === 'nose' ? 6.2 : 5.4;
+        x += Math.cos(a) * r;
+        z += Math.sin(a) * r;
+      }
+      const near = (q) => (q[0] - x) ** 2 + (q[2] - z) ** 2 < (S.at ? 6 : 12.5);
+      if ((this.them[k] && near(this.them[k])) || (this.g[k] && this.g[k].some((q) => near(q.p)))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   cornerNear(s) {
@@ -235,7 +301,7 @@ export class Take {
    */
   spot(i, j, s) {
     const { C, dh } = this.D;
-    const looks = [0, 0.25, 0.5, 0.75, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
+    const looks = [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 0.87, 1].map((u) => this.me[Math.min(this.n - 1, Math.round(i + (j - 1 - i) * u))]);
     const p = {};
     let best = null;
     let most = 0;
@@ -252,11 +318,17 @@ export class Take {
               const dz = e[2] - q[2];
               const d = Math.sqrt(dx * dx + dz * dz);
               near = Math.min(near, d);
+              /* the car and a step to each side of it: a post beside the
+               * line is a post across the picture a moment later */
+              const wx = (-dz / (d || 1)) * 1.3;
+              const wz = (dx / (d || 1)) * 1.3;
               if (!dh.clear(e, [q[0], q[1] + 0.8, q[2]])) {
-                score -= 2.2;
+                score -= 1.6;
+              } else if (!dh.clear(e, [q[0] + wx, q[1] + 0.8, q[2] + wz]) || !dh.clear(e, [q[0] - wx, q[1] + 0.8, q[2] - wz])) {
+                score -= 0.4;
               } else {
                 const face = (dx * q[P.hx] + dz * q[P.hz]) / (d || 1);
-                score += 1 + 0.5 * face - Math.max(0, d - 34) / 30;
+                score += (1 + 0.5 * face - Math.max(0, d - 34) / 30) * 0.56;
               }
             }
             if (near < 3) {
@@ -315,6 +387,7 @@ export class Take {
         D.fx.from(1, q, D.drawn.them.body, s);
       }
     }
+    this.friends(i, k, u, s);
     D.clock += dt;
     D.fx.frame(D.clock);
     D.posts.frame(s);
@@ -533,5 +606,6 @@ export class Take {
 
   dispose() {
     this.close();
+    this.D.dh.guests.hold(false);
   }
 }

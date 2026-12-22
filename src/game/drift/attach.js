@@ -192,6 +192,27 @@ class Guests {
     }
   }
 
+  /* Who is here now, for the film of somebody's run: null for nobody. */
+  save() {
+    let out = null;
+    for (let k = 0; k < this.list.length; k += 1) {
+      const g = this.list[k];
+      if (g.on) {
+        out = out || [];
+        out.push({ k, p: new Float32Array(g.car.pose) });
+      }
+    }
+    return out;
+  }
+
+  /* A film has the cars: they stand where it says and nowhere else. */
+  hold(on) {
+    this.held = on;
+    for (const g of this.list) {
+      g.car.visible = !on && g.on;
+    }
+  }
+
   dispose() {
     for (const g of this.list) {
       g.car.dispose();
@@ -253,7 +274,7 @@ class CarFilm {
 
   filmOn(on) {
     this.set.hold(on);
-    this.guests.held = on;
+    this.guests.hold(on);
     this.fx = this.set.fx;
     if (this.fx) {
       this.fx.clear();

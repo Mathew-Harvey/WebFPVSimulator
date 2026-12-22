@@ -169,7 +169,6 @@ export class FilmScreen {
     }
     this.presses = new PadPresses();
     this.faces = null;
-    this.after = null;
     box.addEventListener('contextmenu', (e) => e.preventDefault());
     box.addEventListener('dragstart', (e) => e.preventDefault());
     for (const type of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'wheel']) {
@@ -375,9 +374,6 @@ export class FilmScreen {
   frame(t, by) {
     const L = this.last;
     this.t = t;
-    if (this.after) {
-      queueMicrotask(this.after);
-    }
     this.pad();
     if (!this.box.isConnected) {
       return;
@@ -474,8 +470,6 @@ export class FilmScreen {
     let said = null;
     try {
       const { saveFilm } = await import('../share/filmsave.js');
-      this.seek(0);
-      this.setPlaying(true);
       const r = await saveFilm({
         canvas: this.film.canvas,
         audio: this.film.audio,
@@ -483,10 +477,12 @@ export class FilmScreen {
         name: this.film.file,
         signal: stop.signal,
         at: () => this.t,
-        tell,
-        drawn: (fn) => {
-          this.after = fn;
+        cue: () => {
+          this.seek(0);
+          this.setPlaying(false);
         },
+        play: () => this.setPlaying(true),
+        tell,
       });
       said = { head: 'Film saved', words: r.path ? 'It is in your Videos, ready to share.' : '', path: r.path, done: true };
     } catch (e) {
@@ -498,7 +494,6 @@ export class FilmScreen {
       }
     }
     this.saving = null;
-    this.after = null;
     note.remove();
     if (!this.box.isConnected) {
       return;

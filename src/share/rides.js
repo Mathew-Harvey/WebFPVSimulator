@@ -134,10 +134,11 @@ function flagName(code) {
 /*
  * The board in the results: `host` is the panel's empty slot, `splits` the
  * list already in it. `best` is the player's best on this list, { ms, crashes }
- * or { points, crashes }, or null. `ask()` resolves to a name or null.
+ * or { points, crashes }, or null. `own` is what the page's own list is
+ * called on its tab. `ask()` resolves to a name or null.
  */
 export function mountRideBoard({
-  host, splits, course, mode, best, fmt, ask: askName, auto = false, hidden = false,
+  host, splits, course, mode, best, fmt, ask: askName, auto = false, hidden = false, own = 'Splits',
 }) {
   if (hidden) {
     return;
@@ -163,7 +164,7 @@ export function mountRideBoard({
   const paint = () => {
     const name = readPilotName() || '';
     tabs.replaceChildren();
-    for (const [id, text] of [['splits', 'Splits'], ['world', 'World'], ...(flag ? [['flag', flag]] : [])]) {
+    for (const [id, text] of [['splits', own], ['world', 'World'], ...(flag ? [['flag', flag]] : [])]) {
       const b = el('button', id === tab ? 'is-on' : '', text);
       b.type = 'button';
       b.setAttribute('role', 'tab');

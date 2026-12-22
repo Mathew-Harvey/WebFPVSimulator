@@ -28,6 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { whenDrawn } from '../render/drawn.js';
 import { writeWebmDuration } from './orbitcache.js';
 
 /* What this browser can write, the one the most players open first. */
@@ -39,8 +40,7 @@ const KINDS = [
   ['video/webm', 'webm'],
 ];
 
-/* Sixty frames, and enough of the wire that flat ink does not crawl. */
-const FPS = 60;
+/* Enough of the wire that flat ink does not crawl. */
 const BITS = 24e6;
 /*
  * The most picture a film is made of. A canvas past this is drawn down to it
@@ -126,13 +126,12 @@ async function openSink(name, ext, type) {
 }
 
 /*
- * `at` is where the film is, in ms. `drawn(fn)` has fn called after every
- * frame the game draws and with null no more, which is when a canvas that is
- * cleared behind the page still has its picture in it. `tell(u)` is how far
- * the film has got, nought to one. Answers { path }, empty for a download.
+ * `cue()` puts the film on its first picture and `play()` starts it. `at()`
+ * is where the film is, in ms, and `tell(u)` is told how far that is, nought
+ * to one. Answers { path }, empty for a download.
  */
 export async function saveFilm({
-  canvas, audio, ms, name, signal, at, drawn, tell,
+  canvas, audio, ms, name, signal, at, cue, play, tell,
 }) {
   if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
     throw new Error('nothing here can record a canvas');
@@ -140,17 +139,19 @@ export async function saveFilm({
   const [type, ext] = KINDS.find(([k]) => MediaRecorder.isTypeSupported(k)) || KINDS[KINDS.length - 1];
   const plain = type.split(';')[0];
   const size = filmSize(canvas.width, canvas.height);
-  let from = canvas;
-  if (drawn && (size.w !== canvas.width || size.h !== canvas.height)) {
-    from = document.createElement('canvas');
-    from.width = size.w;
-    from.height = size.h;
-    const pen = from.getContext('2d', { alpha: false });
-    pen.imageSmoothingQuality = 'high';
-    drawn(() => pen.drawImage(canvas, 0, 0, size.w, size.h));
-  }
+  /* Always by way of a canvas of its own: the game's own can change size in
+   * the middle of a film (Auto finding the machine slow, a window pulled
+   * wider), and a video file has one size from its first picture to its
+   * last. It hands over a picture when the game has drawn one and says so,
+   * because a stream left to look for itself stopped looking after a second. */
+  const from = document.createElement('canvas');
+  from.width = size.w;
+  from.height = size.h;
+  const pen = from.getContext('2d', { alpha: false });
+  pen.imageSmoothingQuality = 'high';
   const sink = await openSink(name, ext, plain);
-  const stream = from.captureStream(FPS);
+  const stream = from.captureStream(0);
+  const [eye] = stream.getVideoTracks();
   let tap = null;
   if (audio && audio.ctx && audio.master) {
     tap = audio.ctx.createMediaStreamDestination();
@@ -176,7 +177,23 @@ export async function saveFilm({
       since = performance.now();
     }
   };
+  let rolling = false;
   try {
+    /* the film stands on its first picture until that has been drawn here:
+     * a recorder started before it began every film with black */
+    cue();
+    await new Promise((done, fail) => {
+      const late = setTimeout(() => fail(new Error('nothing was drawn')), 20000);
+      whenDrawn(() => {
+        pen.drawImage(canvas, 0, 0, size.w, size.h);
+        if (rolling) {
+          eye.requestFrame();
+        } else {
+          clearTimeout(late);
+          done();
+        }
+      });
+    });
     await new Promise((done, fail) => {
       let look = 0;
       const stop = (e) => {
@@ -228,6 +245,9 @@ export async function saveFilm({
       rec.onerror = (e) => stop(e.error || new Error('the recorder stopped'));
       document.addEventListener('visibilitychange', hold);
       rec.start(1000);
+      rolling = true;
+      eye.requestFrame();
+      play();
       since = performance.now();
     });
     await queue;
@@ -246,9 +266,7 @@ export async function saveFilm({
     throw e;
   } finally {
     document.removeEventListener('visibilitychange', hold);
-    if (drawn) {
-      drawn(null);
-    }
+    whenDrawn(null);
     if (rec.state !== 'inactive') {
       rec.ondataavailable = null;
       rec.onstop = null;

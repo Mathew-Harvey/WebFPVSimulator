@@ -112,9 +112,10 @@ function cut(poly, k, t) {
 /*
  * `paint` is { fields(slope, h, x, z) -> [f0, f1], bands: [[limit,
  * material] ...] over f0 (the last limit Infinity; a material may be a pair
- * split by f1 at 0), trench(kind) }.
+ * split by f1 at 0), trench(kind) }. `ends` are the course's two ends, each
+ * { x, z, hx, hz } looking off the course.
  */
-export function drawHill(kit, ground, paint) {
+export function drawHill(kit, ground, paint, ends) {
   const { x0, step, n, H } = ground.grid;
   const bins = new Bins();
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
@@ -154,8 +155,10 @@ export function drawHill(kit, ground, paint) {
       }
     }
   };
+  /* under the course's own slab, which does not run on past its ends */
+  const under = (v) => ground.near(v[0], v[2], nr) && !ends.some((e) => (v[0] - e.x) * e.hx + (v[2] - e.z) * e.hz > 0);
   const tri = (a, b, c) => {
-    if (ground.near(a[0], a[2], nr) && ground.near(b[0], b[2], nr) && ground.near(c[0], c[2], nr)) {
+    if (under(a) && under(b) && under(c)) {
       return;
     }
     const mx = (a[0] + b[0] + c[0]) / 3;

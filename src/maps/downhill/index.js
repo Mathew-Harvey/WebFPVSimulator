@@ -271,7 +271,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     el: { id, type: id },
     parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
     draw: (kit) => {
-      drawHill(kit, ground, paint.hill);
+      const from = pointAt(course, 0, {});
+      const to = pointAt(course, course.length, {});
+      drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to]);
       drawSlab(kit, course, ground, paint);
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);
@@ -351,10 +353,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       const b = riders.bikes[k];
       const along = b.on ? (b.x - end.x) * end.hx + (b.z - end.z) * end.hz : -9;
       const near = b.on && Math.abs((b.x - end.x) * end.hz - (b.z - end.z) * end.hx) < reach + 1;
-      if (near && along >= 0 && along < 4 && b.short) {
+      /* seven metres short, so it is up in front of a rider's own eyes */
+      if (near && along >= -7 && along < 4 && b.coming) {
         confetti.fire(now);
       }
-      b.short = near && along < 0 && along > -8;
+      b.coming = near && along < -7 && along > -14;
     }
     confetti.frame(now);
   };

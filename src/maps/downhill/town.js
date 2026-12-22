@@ -167,8 +167,18 @@ function stoneLantern(B, x, z, y) {
 function nobori(B, x, z, y, m) {
   B.post('dhCedarDark', x, z, y - 0.3, y + 4.2, 0.05);
   B.dress(() => {
-    B.box(m, x - 0.03, y + 1.2, z - 0.3, x + 0.03, y + 4.0, z + 0.3, { solid: false, fine: true });
+    B.box(m, x - 0.03, y + 1.2, z - 0.32, x + 0.03, y + 4.0, z + 0.32, { solid: false, fine: true });
+    B.box('dhCedarDark', x - 0.02, y + 4.0, z - 0.36, x + 0.02, y + 4.05, z + 0.36, { solid: false, fine: true });
   });
+  /* its picture, three times down the cloth, both sides */
+  const print = m === 'dhRed' ? 'flower' : 'fish';
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k += 1) {
+      B.prints.push({
+        c: [x, z], face: [s, 0], print, y: y + 1.75 + k * 0.85, w: 0.5, h: 0.5, d: 0.045,
+      });
+    }
+  }
 }
 
 /* The shrine at the top, behind the start: a hall on a stone platform,

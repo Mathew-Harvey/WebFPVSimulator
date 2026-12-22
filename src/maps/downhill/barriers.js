@@ -36,7 +36,7 @@ const H = 1.02;
 const STEP = 2;
 
 /* The prints, in the order they lie on the page. A panel is 4 m by 1 m. */
-const PRINTS = ['word', 'sim', 'stripe', 'send', 'brakes', 'petal', 'check', 'bolt', 'chevR', 'chevL', 'finish', 'arrow', 'word2', 'dots', 'wave', 'hold', 'pictA', 'pictB', 'flags', 'blank'];
+const PRINTS = ['word', 'sim', 'stripe', 'send', 'brakes', 'petal', 'check', 'bolt', 'chevR', 'chevL', 'finish', 'arrow', 'word2', 'dots', 'wave', 'hold', 'pictA', 'pictB', 'flags', 'line'];
 /* Four pictures a panel, for the shops' signs, and the bunting's colours. */
 const PICTS = ['fruit', 'fish', 'cup', 'flower', 'bread', 'bowl', 'book', 'bike'];
 const FLAGS = 5;
@@ -305,7 +305,7 @@ function drawPrints(id) {
     g.fillStyle = f;
     g.fillRect((i * PW) / FLAGS, 0, PW / FLAGS + 1, PH);
   });
-  draw.blank = () => {};
+  draw.line = () => { for (let i = 0; i < 16; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = INK; g.fillRect(i * 32, j * 32, 32, 32); } } } };
   PRINTS.forEach((name, i) => {
     g.save();
     g.translate((i % COLS) * PW, Math.floor(i / COLS) * PH);
@@ -315,7 +315,7 @@ function drawPrints(id) {
     g.fillStyle = PAPER;
     g.fillRect(0, 0, PW, PH);
     draw[name]();
-    if (name === 'pictA' || name === 'pictB' || name === 'flags' || name === 'blank') {
+    if (name === 'pictA' || name === 'pictB' || name === 'flags' || name === 'line') {
       g.restore();
       return;
     }
@@ -434,6 +434,16 @@ export function drawBarriers(THREE, cel, I, id, low) {
     const rz = -fx;
     const w = q.w / 2;
     const h = q.h / 2;
+    if (q.flat) {
+      /* painted on the ground, its top edge away from the reader */
+      const k4 = [[-w, 1, u0, v0], [w, 1, u1, v0], [w, -1, u1, v1], [-w, -1, u0, v1]].map(([a, f, u, v]) => {
+        const at = push(x + rx * a + fx * h * f, q.y, z + rz * a + fz * h * f, 0, 0, u, v);
+        nor[at * 3 + 1] = 1;
+        return at;
+      });
+      idx.push(k4[0], k4[1], k4[2], k4[0], k4[2], k4[3]);
+      continue;
+    }
     const a = push(x - rx * w, q.y - h, z - rz * w, fx, fz, u0 + 0.0008, v0 + 0.0008);
     const b = push(x + rx * w, q.y - h, z + rz * w, fx, fz, u1 - 0.0008, v0 + 0.0008);
     const d = push(x + rx * w, q.y + h, z + rz * w, fx, fz, u1 - 0.0008, v1 - 0.0008);

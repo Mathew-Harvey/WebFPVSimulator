@@ -41,7 +41,7 @@ import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Parts } from './shape.js';
 
-const MAX = 220;
+const MAX = 320;
 const MAX_LOW = 70;
 const CLOSE = 13;
 const TICK_MS = 83;

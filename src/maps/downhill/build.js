@@ -226,7 +226,19 @@ export function tent(B, x, z, y, w, d, m, opts = {}) {
   B.box(m, x0 - 0.15, y + h - 0.35, z1 + 0.1, x1 + 0.15, y + h, z1 + 0.15, { solid: false });
   B.hidden(x0 - 0.15, y + h - 0.35, z0 - 0.15, x1 + 0.15, y + h + 0.6, z1 + 0.15, 'wall', 'tent');
   if (opts.table) {
-    B.box('dhTimber', x0 + 0.3, y + 0.75, z0 + 0.3, x1 - 0.3, y + 0.85, z0 + 1.0);
+    /* a stall under it, a cloth to the ground and the catch laid out */
+    const side = opts.table === 'z1' ? z1 - 1.0 : z0 + 0.3;
+    B.box(m === 'dhTentRed' ? 'dhWhite' : 'dhNavy', x0 + 0.3, y - 0.3, side, x1 - 0.3, y + 0.82, side + 0.7, { name: 'stall' });
+    B.box('dhTimber', x0 + 0.22, y + 0.82, side - 0.08, x1 - 0.22, y + 0.88, side + 0.78, { solid: false });
+    B.dress(() => {
+      for (let k = 0; k < 3; k += 1) {
+        const c = x0 + 0.55 + k * ((x1 - x0 - 1.7) / 2 || 0.6);
+        B.box('dhTimberDark', c, y + 0.88, side + 0.1, c + 0.62, y + 0.98, side + 0.6, { solid: false });
+        for (let q = 0; q < 6; q += 1) {
+          B.ball(['dhMetal', 'dhOrange', 'dhLime'][k], c + 0.12 + (q % 3) * 0.19, y + 1.0, side + 0.23 + Math.floor(q / 3) * 0.22, 0.09, 0.8);
+        }
+      }
+    });
   }
 }
 
@@ -450,12 +462,13 @@ export function buildCourse(id, options = {}) {
       const t = 0.08;
       B.box(look.banner, Math.min(e[0], g[0]) - Math.abs(pa.hx) * t, y + 3.44, Math.min(e[1], g[1]) - Math.abs(pa.hz) * t, Math.max(e[0], g[0]) + Math.abs(pa.hx) * t, y + 4.46, Math.max(e[1], g[1]) + Math.abs(pa.hz) * t, { name: 'finish board' });
     }
-    /* the line itself */
-    for (let k = -1; k <= 1; k += 2) {
-      const a = [pa.x + lxa * (leg.half - 0.1), pa.z + lza * (leg.half - 0.1)];
-      const c = [pa.x - lxa * (leg.half - 0.1), pa.z - lza * (leg.half - 0.1)];
-      void k;
-      B.ribbon('dhLine', [[a[0] + pa.hx * 0.2, y + 0.03, a[1] + pa.hz * 0.2]], [[c[0] + pa.hx * 0.2, y + 0.03, c[1] + pa.hz * 0.2]]);
+    /* the line itself, a chequer painted across the road */
+    const tiles = Math.floor(leg.half - 0.1);
+    for (let k = 0; k < tiles; k += 1) {
+      const u = (k - (tiles - 1) / 2) * 2;
+      B.prints.push({
+        c: [pa.x + lxa * u, pa.z + lza * u], face: [-pa.hx, -pa.hz], print: 'line', y: y + 0.02, w: 2, h: 0.75, d: 0, flat: true,
+      });
     }
   }
 

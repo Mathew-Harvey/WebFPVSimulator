@@ -136,6 +136,9 @@ export class Ride {
     this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
     this.state = 'wait';
     this.clockMs = 0;
+    /* the same clock for the take, which runs on over the line */
+    this.runMs = 0;
+    this.outMs = 0;
     this.crashes = 0;
     this.splits = [];
     this.flash = '';
@@ -432,10 +435,18 @@ export class Ride {
       this.acc += dt / 1000;
       while (this.acc >= RIDE_STEP) {
         this.acc -= RIDE_STEP;
+        if (this.state === 'out') {
+          /* over the line: the rider sits up and brakes */
+          st.pedal = 0;
+          st.brake = m.v > 2.5 ? 0.5 : 0;
+          st.pop = false;
+          this.outMs -= RIDE_STEP * 1000;
+        }
         m.step(st);
         if (this.state === 'wait' && m.v > 0.3) {
           this.state = 'run';
           this.clockMs = 0;
+          this.runMs = 0;
           if (this.sound) {
             this.sound.event('go');
           }
@@ -443,6 +454,7 @@ export class Ride {
             this.hud.tip.hidden = true;
           }
         }
+        this.runMs += RIDE_STEP * 1000;
         if (this.state === 'run') {
           this.clockMs += RIDE_STEP * 1000;
           this.record();
@@ -453,7 +465,16 @@ export class Ride {
         }
         if (this.state === 'run' && m.s >= this.course.finishS) {
           this.finish();
-          break;
+        }
+        if (this.state === 'out') {
+          this.record();
+          if (this.outMs <= 0 || m.s > this.course.length - 2.5) {
+            this.state = 'done';
+            this.flashMs = 0;
+            this.showPanel();
+            this.startEdit();
+            break;
+          }
         }
       }
       this.flashMs -= dt;
@@ -470,10 +491,10 @@ export class Ride {
   record() {
     const m = this.model;
     const T = this.take;
-    if (T.length === 0 || this.clockMs - T[T.length - 1].t >= 33) {
+    if (T.length === 0 || this.runMs - T[T.length - 1].t >= 33) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.clockMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance,
       });
     }
   }
@@ -709,6 +730,10 @@ export class Ride {
   aim(camera) {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
+    } else if (this.edit && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
+      /* the results are on the left: the rider goes in the right of the
+       * frame while they are up */
+      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.42));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -722,7 +747,8 @@ export class Ride {
 
   finish() {
     const ms = Math.round(this.clockMs);
-    this.state = 'done';
+    this.state = 'out';
+    this.outMs = 1900;
     const was = this.best;
     const pb = !was || ms < was.ms;
     if (pb) {
@@ -732,16 +758,13 @@ export class Ride {
     this.result = {
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
-    /* the panel says it: no shout over the top of it */
-    this.flashMs = 0;
+    this.say(pb && was ? 'New best!' : 'Finish!', 1700);
     if (this.sound) {
       this.sound.cheer(true);
     }
     if (this.env.onFinish) {
       this.env.onFinish(this.result);
     }
-    this.showPanel();
-    this.startEdit();
   }
 
   showPanel() {

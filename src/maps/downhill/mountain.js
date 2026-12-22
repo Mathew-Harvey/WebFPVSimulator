@@ -94,6 +94,17 @@ function bannerArch(B, course, s, leg, m) {
   const tx = Math.abs(p.hx) * 0.06 + 0.02;
   const tz = Math.abs(p.hz) * 0.06 + 0.02;
   B.box(m, lo[0] - tx, y + 4.0, lo[1] - tz, hi[0] + tx, y + 5.0, hi[1] + tz, { name: 'banner' });
+  /* printed on both sides */
+  const n = Math.floor((w * 2) / 4) || 1;
+  const each = Math.min(4, (w * 2 - 0.3) / n);
+  for (const dir of [1, -1]) {
+    for (let k = 0; k < n; k += 1) {
+      const u = (k - (n - 1) / 2) * each;
+      B.prints.push({
+        c: [p.x + p.hz * u, p.z - p.hx * u], face: [p.hx * dir, p.hz * dir], print: (k + (dir > 0 ? 1 : 0)) % 2 ? 'word' : 'word2', y: y + 4.5, w: each, h: Math.min(0.96, each / 4), d: 0.07,
+      });
+    }
+  }
 }
 
 /* A rope bridge over the canyon, its deck sagging between the banks:

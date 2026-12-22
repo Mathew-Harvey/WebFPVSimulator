@@ -577,7 +577,9 @@ export class Wheel {
     }
     let list = [];
     try {
-      list = await this.hid.getDevices();
+      /* the wheel it had last time, or a base known by number: the desktop
+       * game lists a radio here too, and a radio is not a wheel */
+      list = (await this.hid.getDevices()).filter((d) => baseOf(d) || keyOf(d) === this.cfg.dev);
     } catch (e) {
       return false;
     }

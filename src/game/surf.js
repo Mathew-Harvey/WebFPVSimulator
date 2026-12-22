@@ -413,7 +413,12 @@ export class Surf {
     if (m.ph < -3) {
       return `You are out ahead of it. Hold ${this.hand('left')} to turn back to the lip.`;
     }
-    return this.at.brk.lineAt(m.k, m.z + 24)[2] > 0.7 ? `A barrel is coming. Hold ${this.hand('back')} and let it cover you.` : '';
+    if (this.at.brk.lineAt(m.k, m.z + 24)[2] <= 0.7) {
+      return '';
+    }
+    /* the lip takes a few seconds to catch up, and a hand that is doing it
+     * right is told so before it gives up */
+    return m.ph > -0.9 && m.quit > 0.5 ? `Keep holding ${this.hand('back')}. The lip is nearly over you.` : `A barrel is coming. Hold ${this.hand('back')} and let it cover you.`;
   }
 
   /*

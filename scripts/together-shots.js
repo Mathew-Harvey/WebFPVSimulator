@@ -4863,8 +4863,8 @@ async function sceneGt() {
     check('the friend is out in the car they picked, not on a quad', await page.until("window.__downhill().guests.some((g) => g.on && g.name === 'Kite Runner' && window.__downhill().bikes.bikes[g.k].entry.car === 'raiko')", 30000).then(() => true, () => false));
     await page.tap('KeyB');
     check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
-    const rows = await page.evaluate(`(${R}).rowsOf().map((r) => r.name || r.go).join(', ')`);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Get on the road, Film them instead', rows);
+    const rows = await page.evaluate(`(${R}).rowsOf().map((r) => r.name).concat([...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent)).join(', ')`);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Wheel, Get on the road, Film from a quad', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
@@ -4880,12 +4880,12 @@ async function sceneGt() {
     }
     check('and seats three bots', await page.until('window.__roomBots().seats().length === 3', 10000).then(() => true, () => false));
     await page.evaluate(`(() => { (${R}).garage(); return 1; })()`);
-    const mine = await page.evaluate(`(${R}).rowsOf().map((r) => r.name || r.go).join(', ')`);
+    const mine = await page.evaluate(`(${R}).rowsOf().map((r) => r.name).concat([...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent)).join(', ')`);
     check('the host\'s garage starts everybody\'s race', mine.includes('Race, everybody'), mine);
     await wait(500);
     await shot('host-garage');
     heard.clear();
-    await page.evaluate(`(() => { (${R}).rowsOf().find((r) => r.go === 'Race, everybody').act(); return 1; })()`);
+    await page.evaluate(`(() => { document.querySelector('.gs.is-setup .gs-go').click(); return 1; })()`);
     const counted = await page.until(`(${R}).state === 'race' && (${R}).inRoom && (${R}).race.phase === 'grid'`, 15000).then(() => true, () => false);
     check('the board counts it in and the page is on the grid', counted);
     const g = JSON.parse(await page.evaluate(`JSON.stringify({ left: -(${R}).race.clock, slot: (${R}).player.slot, bots: (${R}).race.cars.filter((c) => c.bot).length, n: window.__dogfight().state.n })`));

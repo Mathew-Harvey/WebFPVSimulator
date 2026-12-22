@@ -589,7 +589,7 @@ export class GtGame {
     } else if (code === 'KeyG') {
       this.garage();
     } else if (code === 'KeyF') {
-      this.film();
+      this.showFilm();
     } else {
       return false;
     }
@@ -1329,7 +1329,7 @@ export class GtGame {
     const first = make('div', 'gs-acts');
     first.append(press(!seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again(), 'gs-go'));
     const more = make('div', 'gs-acts');
-    more.append(press('Watch your film', () => this.film()), press('Set up', () => this.garage()));
+    more.append(press('Watch your film', () => this.showFilm()), press('Set up', () => this.garage()));
     if (this.env.onFilm) {
       more.append(press('Film from a quad', () => this.env.onFilm()));
     }
@@ -1343,7 +1343,9 @@ export class GtGame {
   }
 
   /* The film, from the results: in a room, over the rest of the race. */
-  film() {
+  /* Not `film`: the shell takes a game with one of those for a film being
+   * watched, and stops telling the room where its car is. */
+  showFilm() {
     if (this.table) {
       this.finish();
     }

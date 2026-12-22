@@ -79358,3 +79358,41 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Live check: by 01:27:11Z https://webfpv.org/sim/ served 30f18e2's src/input/input.js, scripts/input-selftest.js, src/main.js and index.html byte for byte, page Last-Modified 01:20:46Z. A fresh headless Chromium through the proxy booted https://webfpv.org/sim/ to the shell (`__shellReady`) in 15.3 s with no page error and no console error; the served input.js carries `namedRadio`, and the live module imported in the page exports `InputManager`.
 - The Steam game: on the repack's branch `claude/radio-deadzone-17979024235724`, after `git fetch --unshallow`, one `git subtree pull --prefix=game ... main --squash`, 3ea92931 to 30f18e2a (22740304 squashed, eb35c2b0 the merge). One conflict, `gamepadLike` in `game/src/input/input.js`, where the Steam edition already had `protonRadio`: resolved to the Steam edition's line with both tests, `!(namedRadio(gp) || protonRadio(gp))`. The Steam edition's edits to that file are the same 36 lines against upstream before and after. On that exact tree, in `game/`: `input:selftest` 605 of 605, `check:threedrow`, `check:padnav`, `lint:3d`, `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:i18n` ok, `feel:response` pass; `roompick-check` fails one line (a room link with two pads plugged in, the join sheet times out), the same on Steam main 060a336 before the pull. At the repack's root after `npm ci --ignore-scripts`: `npm test` 506 of 506, `npm run test:crlf` PASS, `npm run lint:dashes` PASS, `npm run lint:steamworks` PASS, `node scripts/stage.js --check` PASS. The record in the repack's PROGRESS.md (5bbc5112). Steam main fast forwarded 060a3365 to 5bbc5112 at 01:27:02Z, nothing forced. It reaches players with Update Steam on the owner's PC.
 - The board: bug-3f82b5fd and bug-436697d9 updated to `fixed` (01:27Z, both 200), naming d82df03 on main, live on reload, the Steam game in its next update, and bug-3f82b5fd's zero option still a feature request. bug-7c1bba5d, filed 01:04Z after the triage (feel, about right, a Flysky FS-i6XCN on a Mac, unmapped so already on the radio's floor), read and closed `wontfix`, feel note kept. Afterwards (01:28:04Z) the board lists 0 open and 0 in progress.
+
+## 2026-12-22, Downhill: two maps to film mountain bikes on, or to ride
+
+The owner: "it's time to make a new and ambitious mini game mode ... there should be 2 maps - urban downhill and hardline. your job is to chase and film the riders with quads... or... you can ride and be filmed either on by a bot flying or in multi player, your friend can film while you ride"; then "ensure you build the entire thing, ability to ride or fly etc etc and that the graphics are very polished cell shading, not poly world"; then "do a critical gap analysis ... find all gaps and close them, keep the loop going until there are no further gaps". Where it goes: "Draft PR only", so branch `claude/project-thread-im7299` and nothing to test, main or Steam.
+
+### What was built
+
+- Two maps, `dhsteps` (Sakamichi Steps, a harbour town, 393 m to the line) and `dhridge` (Raijin Ridge, a red rock ridge, 482 m), all in `src/maps/downhill/`. A course is one line with a profile (`course.js`), and the ground, the slab, the bot riders, the ride and the barriers all read it. No asset files: every surface is drawn in code into one texture array (`skin.js`).
+- FILM. The Mini games cards open Drift Matsuri's round and room (`driftround.js`, `driftroom.js`) with the downhill riders as the cars, so the wire and the board's rooms are unchanged.
+- RIDE. `src/game/ride.js` and `ridemodel.js`: a bike on a fixed 240 Hz step of its own, never the plant, which is held seated by `poseLock` as a parked quad is. Assisted brakes for the corners, Manual does not. Splits, bests, restart, steady cam, touch, whips and pops, a bot quad filming, and the edit after the line.
+- ROOMS. A rider's pose goes out in the same bytes with three flag bits that were spare (`src/net/pose.js` FLAG_RIDE, FLAG_RIDE_AIR, FLAG_RIDE_DOWN), so an old page sees a quad and a new one sees a bike. B swaps bike and quad, V goes round the friends' cameras, and the edit is cut from what they filmed.
+- Leaderboards, world and by the flag the rider picked, on the board's `/api/rides` with a new field `hill` (board branch of the same name; it deploys first).
+
+### For the latency rule
+
+- A flight on any other map: one null check a frame, and `ride*.js` is not fetched until somebody rides. No sampling, polling or hand off changed.
+- On the two maps, proxies in headless Chromium, not times: High 70 to 106 draw calls and 0.7 to 1.33M triangles, Low 24 to 49 calls and 135 to 230k. The town on High is 584 calls and 1.33M, on Low 362 and 367k. The drawn surfaces are two texture reads a pixel on Medium and High and one on Low, no pass and no target.
+- Input to screen on a real machine has not been read.
+
+### The gap list, last pass
+
+Seven found on the finished tree and closed: the ridge's far walls were flat red sheets (rock now reads its own strata again at 52 m a tile in place of the plain wash, the same number of reads); one flat colour of dirt (the slab is cut across in seven and coloured as a worn line, a rut and loose edges); pines like folded paper; triangles of scree from one steep node (the paint now goes by the slope round about); shirts torn at the hem, which was a leg as wide as the shirt coming through it; the tyres under the wind (gain up, wind down, measured offline: ground 5 to 7 dB over air); and ride bests not on the cards. No gap against the original is known to be open.
+
+### What went wrong
+
+- `together.room` was called and did not exist, so for a while B did nothing in a room and an earlier room block had never run. It took the rooms scene to see it, not a lint.
+- The first pose a ride sent was the origin, so a friend saw the bike flash at 0, 0, 0. The bike is now placed when the ride is made.
+- The hem was "fixed" once by moving its last ring and came back in the ridge's crowd. The first fix treated what showed. The cause was the leg.
+- The peaks grew stairs of blocks where trench walls ran on up them, the lips flickered against their own boxes, and the paving came up through the road's edge in a saw. All three were two things drawn in one plane, or a grid coarser than what lay on it.
+- The board's table first called the field `course`, which its noun lint refuses. It is `hill`.
+- `minigames-check --only=ride` asserted that the quad had LANDED, which a slow page had not always done by then. It now asserts what its name says, that the quad does not move while the bike rides.
+
+### Checks this turn, on the finished tree
+
+- Pass: `check:downhill` 26 of 26; `minigames-check` `ride`, `ridetouch`, `downhill` and `menu`; `together-shots --only=downhill`; `net:selftest`; `check:driftroom`; `lint:preload`, `lint:boot`, `lint:fc`, `lint:responsive`, `lint:cursor`, `lint:i18n`.
+- Fail, and the same on a clean copy of main 9be976d: `lint:shell` (the same 12 lines) and `lint:input` (the same 2). `lint:nouns` fails on French lines and scripts that are main's; the one line of this branch's it named is reworded.
+- Not run: `lint:catalog`, which needs the Betaflight sources and this checkout has none. `npm run verify`: nothing here is the physics, the plant, the module ABI or the build.
+- Not ridden or flown by a person, and the sounds were measured and not heard.

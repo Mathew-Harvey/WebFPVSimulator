@@ -79682,7 +79682,7 @@ References: one browser surfing game was played (2D, all timing off the lip), on
 ### The picture
 
 - The face of the wave was large flat shapes close to. The pattern it already read draws brush strokes of water being pulled up it now. It goes by fast next to a surfer, which is most of what says how fast they are going. No read was added.
-- THE LIP LANDS. There were 190 puffs a wave where it did, and they were born behind the curtain, so nobody had seen one. They go up ahead of it, in bursts down the line, and each ball of a puff is lit as a ball: by height alone every puff was cut straight across, like paper.
+- THE LIP LANDS. There were 190 puffs a wave where it did, and they were born behind the curtain, so hardly any were seen. They go up ahead of it, in bursts down the line, and each ball of a puff is lit as a ball: by height alone every puff was cut straight across, like paper.
 - Daylight in the barrel's wall. The land and the cliffs drawn again. A trail that comes to a point.
 - The loading sheet, the menu card and the map's picture are taken again, because the old ones no longer looked like the game.
 

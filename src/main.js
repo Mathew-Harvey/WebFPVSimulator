@@ -15700,6 +15700,8 @@ export async function boot({ loading, bootStart, mapId }) {
          * (syncScoreVisible in src/ui/ui.js, Infected's points are the
          * game's strip), so it promises no count it will not show. */
         second = '\nNo clock and no gates. Fly the whole school.';
+      } else if (race.freestyle && view.downhill && view.downhill.flyTip) {
+        second = `\n${view.downhill.flyTip(Boolean(touch) && !input.firstGamepad())}`;
       } else if (race.freestyle) {
         /* The counter counts the lines in every position (decision 2), so
          * even Lines only has something to promise now. With Manga and

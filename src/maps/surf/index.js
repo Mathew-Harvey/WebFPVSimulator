@@ -513,6 +513,8 @@ export async function buildMap(shell, onProgress, options) {
     /* the game there is to get on: surfing, and not a bike */
     play: () => import('../../game/surf.js').then((m) => m.Surf),
     rideTip: 'Fly and film the surfers, or press B to surf\nand let your friends film you.',
+    /* flown alone, under the way to take off */
+    flyTip: (touch) => (touch ? 'Chase the surfers, or pause and pick Surf it.' : 'Chase the surfers, or press B to surf.'),
     /* what the wire says of a surfer is a place on a wave */
     unwire: (pose) => unwire(pose, brk, clock.t),
     guest(id, pose, handle, now) {

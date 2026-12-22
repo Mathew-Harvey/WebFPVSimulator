@@ -3037,6 +3037,14 @@
       .surf-rows .is-me { background: var(--amber); }
       .ride-panel .surf-rows { min-width: 0; margin: 4px 0 10px; border-top: 3px solid var(--ri); padding-top: 6px; }
       .surf-hud .ride-p-acts { grid-template-columns: 1fr 1fr; }
+      /* a phone on its side: the panel is a page wide and all of it is there */
+      @media (max-height: 480px) {
+        .surf-hud .ride-panel { width: min(560px, 74vw); padding: 10px 18px 12px; left: 18px; max-height: 96vh; }
+        .surf-hud .ride-p-time { font-size: 38px; }
+        .surf-hud .ride-p-row { margin: 4px 0 6px; } .surf-hud .ride-p-row b { font-size: 17px; }
+        .ride-panel .surf-rows { font-size: 13px; line-height: 1.45; margin-bottom: 4px; }
+        .surf-hud .ride-p-acts { grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 8px; } .surf-hud .ride-p-acts button.is-first { grid-column: auto; font-size: 13px; } .surf-hud .ride-p-acts button { min-height: 44px; line-height: 1.1; }
+      }
       .surf-wipe { position: absolute; inset: 0; --w: 0; }
       .surf-wipe i { position: absolute; left: -10%; right: -10%; height: 130%; top: calc(108% - var(--w) * 140%); background: var(--cream); clip-path: polygon(0 6%, 5% 2%, 11% 5%, 17% 1%, 24% 6%, 31% 2%, 38% 5%, 46% 0, 53% 5%, 60% 2%, 68% 6%, 75% 1%, 82% 5%, 89% 2%, 95% 6%, 100% 3%, 100% 100%, 0 100%); }
       .surf-wipe i:nth-child(1) { background: #17659a; margin-top: -9vh; } .surf-wipe i:nth-child(2) { background: #a9c4e2; margin-top: -4vh; left: -14%; }

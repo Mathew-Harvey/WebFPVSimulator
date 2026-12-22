@@ -500,7 +500,7 @@ export class Surf {
     this.savePrefs();
     const place = this.standings().findIndex((r) => r.me) + 1;
     this.result = {
-      total: h.total, counted: h.counted, was, pb, place, mode: this.mode, size: this.at.brk.size.name, top: this.top || 0, tube: this.tubeS || 0,
+      total: h.total, counted: h.counted, was, pb, place, mode: this.mode, best: this.bests[key] || 0, sizeId: this.at.brk.size.id, size: this.at.brk.size.name, top: this.top || 0, tube: this.tubeS || 0,
     };
     this.top = 0;
     this.tubeS = 0;
@@ -541,7 +541,7 @@ export class Surf {
     };
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
     cell('In the barrel', `${r.tube.toFixed(1)} s`);
-    cell('Best wave', this.notes[r.counted[0]] || '');
+    cell('Best move', this.notes[r.counted[0]] || '');
     P.append(row);
     const acts = el('div', 'ride-p-acts');
     const act = (text, fn, first) => {
@@ -568,8 +568,15 @@ export class Surf {
     if (this.env.onFilm) {
       act('Fly and film', () => this.env.onFilm());
     }
-    P.append(acts);
+    P.append(acts, el('div', 'ride-p-board', ''));
     P.hidden = false;
+    /* The panel's best heats, kept where the bikes' times are: in points, a
+     * tenth of a mark each, and more of them is better. */
+    if (this.env.board && r.best > 0) {
+      this.env.board({
+        host: P.lastChild, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
+      });
+    }
   }
 
   /* ---------------------------------------------------------------- */

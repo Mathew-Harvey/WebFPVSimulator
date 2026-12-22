@@ -1,7 +1,329 @@
 /*
- * mountain.js: stub.
+ * mountain.js: the mountain round Raijin Ridge, a big mountain line cut
+ * down a ridge: a bare summit with a hut and a small shrine, a red rock
+ * slab, a timber step down, a pine chute through a dense forest, a fire
+ * road and a canyon to jump, a rock garden, a cliff drop, and a finish
+ * arena in the valley with stands full of people.
+ *
+ * The forest is real density, so the gaps between the trunks are flight
+ * lines, and every pine is solid: a trunk and a canopy capsule standing on
+ * its lowest tier, the North Pole's firs' rule. Nothing built here stands
+ * on the line: every tree, rock and stand is placed only where it stays
+ * clear of it.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-export function buildMountain(B, course, ground, R) {
-  void B; void course; void ground; void R;
-  return {};
+
+import { pointAt } from './course.js';
+import { hash2 } from './ground.js';
+
+/* A point `d` to the left of the line at s (negative is right), and the
+ * unit vector pointing away from the line on that side. */
+function beside(course, s, d) {
+  const p = pointAt(course, s, {});
+  const sd = d < 0 ? -1 : 1;
+  return { x: p.x + p.hz * d, z: p.z - p.hx * d, out: [p.hz * sd, -p.hx * sd], hx: p.hx, hz: p.hz };
+}
+
+/* A group of people watching from beside the line, along it from s0 to
+ * s1, `d` out (negative is the right), faced in. */
+function watchers(B, R, K, ground, course, s0, s1, d, rows = 2) {
+  const a = beside(course, s0, d);
+  const b = beside(course, s1, d);
+  if (!K.rectClear(K.clear, Math.min(a.x, b.x) - 0.5, Math.min(a.z, b.z) - 0.5, Math.max(a.x, b.x) + 0.5, Math.max(a.z, b.z) + 0.5, 0.4)) {
+    return;
+  }
+  K.crowd(B, R, ground, [a.x, a.z], [b.x, b.z], rows, a.out, { barrier: 'dhTimber' });
+  const far = Math.abs(d) + 1 + rows * 0.8;
+  const c = beside(course, s0, Math.sign(d) * far);
+  const e = beside(course, s1, Math.sign(d) * far);
+  K.claimed.take(Math.min(a.x, b.x, c.x, e.x) - 0.5, Math.min(a.z, b.z, c.z, e.z) - 0.5, Math.max(a.x, b.x, c.x, e.x) + 0.5, Math.max(a.z, b.z, c.z, e.z) + 0.5);
+}
+
+/* The summit: a little shrine of timber with a rope over its door, a
+ * cairn, a tall flag. */
+function summit(B, R, K, ground, course) {
+  const st = course.start;
+  const x = st.x - 10;
+  const z = st.z + 6;
+  const y = ground.floor(x, z);
+  K.claimed.take(x - 3, z - 3, x + 3, z + 3);
+  B.box('dhStone', x - 1.6, y - 1, z - 1.6, x + 1.6, y + 0.6, z + 1.6, { name: 'shrine base' });
+  B.box('dhTimber', x - 1.1, y + 0.6, z - 1.1, x + 1.1, y + 2.4, z + 1.1, { name: 'shrine' });
+  B.prism('dhTimberDark', 'x', [[z - 1.6, y + 2.3], [z, y + 3.4], [z + 1.6, y + 2.3], [z + 1.6, y + 2.1], [z, y + 3.2], [z - 1.6, y + 2.1]], x - 1.5, x + 1.5);
+  B.hidden(x - 1.5, y + 2.1, z - 1.6, x + 1.5, y + 3.0, z + 1.6, 'wall', 'shrine roof');
+  B.dress(() => {
+    B.cyl('dhWhite', [x + 1.15, y + 2.1, z - 1.0], [x + 1.15, y + 2.1, z + 1.0], 0.09, 6);
+    for (const dz of [-0.5, 0, 0.5]) {
+      B.box('dhWhite', x + 1.12, y + 1.6, z + dz - 0.08, x + 1.18, y + 2.05, z + dz + 0.08, { solid: false, fine: true });
+    }
+  });
+  const fx = st.x - 4;
+  const fz = st.z - 6;
+  const fy = ground.floor(fx, fz);
+  B.post('dhMetal', fx, fz, fy - 0.5, fy + 9, 0.07);
+  B.box('dhYellow', fx + 0.05, fy + 7.2, fz - 0.03, fx + 2.8, fy + 8.9, fz + 0.03, { solid: false });
+  K.rock(B, R, st.x - 6, st.z + 12, ground.floor(st.x - 6, st.z + 12), 1.3, 1.6, 'dhRockGrey');
+}
+
+/* A banner arch over the line at s: two timber poles outside it, the
+ * banner between, over the riders' heads. Solid. */
+function bannerArch(B, course, s, leg, m) {
+  const p = pointAt(course, s, {});
+  const y = course.surf(s);
+  const w = leg.half + 0.8;
+  const a = [p.x + p.hz * w, p.z - p.hx * w];
+  const b = [p.x - p.hz * w, p.z + p.hx * w];
+  B.post('dhTimberDark', a[0], a[1], y - 1, y + 5.2, 0.14);
+  B.post('dhTimberDark', b[0], b[1], y - 1, y + 5.2, 0.14);
+  const lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
+  const hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  const tx = Math.abs(p.hx) * 0.06 + 0.02;
+  const tz = Math.abs(p.hz) * 0.06 + 0.02;
+  B.box(m, lo[0] - tx, y + 4.0, lo[1] - tz, hi[0] + tx, y + 5.0, hi[1] + tz, { name: 'banner' });
+}
+
+/* A rope bridge over the canyon, its deck sagging between the banks:
+ * planks you hit, ropes you see. */
+function ropeBridge(B, K, ground, t, at) {
+  const alongX = t.along === 'x';
+  const e0 = (alongX ? t.z0 : t.x0) - 5;
+  const e1 = (alongX ? t.z1 : t.x1) + 5;
+  const pt = (u) => (alongX ? [at, u] : [u, at]);
+  const y0 = ground.floor(...pt(e0)) + 0.2;
+  const y1 = ground.floor(...pt(e1)) + 0.2;
+  const n = 14;
+  const sag = 2.2;
+  for (let i = 0; i < n; i += 1) {
+    const ta = i / n;
+    const tb = (i + 1) / n;
+    const ua = e0 + (e1 - e0) * ta;
+    const ub = e0 + (e1 - e0) * tb;
+    const tm = (ta + tb) / 2;
+    const y = y0 + (y1 - y0) * tm - sag * 4 * tm * (1 - tm);
+    if (alongX) {
+      B.box('dhTimber', at - 0.8, y - 0.12, ua + 0.05, at + 0.8, y, ub - 0.05, { name: 'bridge plank' });
+    } else {
+      B.box('dhTimber', ua + 0.05, y - 0.12, at - 0.8, ub - 0.05, y, at + 0.8, { name: 'bridge plank' });
+    }
+  }
+  for (const sd of [-1, 1]) {
+    const o = at + sd * 0.85;
+    const A = alongX ? [o, y0 + 1.0, e0] : [e0, y0 + 1.0, o];
+    const C = alongX ? [o, y1 + 1.0, e1] : [e1, y1 + 1.0, o];
+    B.wire('dhWire', A, C, sag, 0.03);
+    for (const [P, y] of [[A, y0], [C, y1]]) {
+      B.post('dhTimberDark', P[0], P[2], y - 1.5, y + 1.4, 0.1);
+    }
+  }
+  K.claimed.take(...(alongX ? [at - 2, e0 - 2, at + 2, e1 + 2] : [e0 - 2, at - 2, e1 + 2, at + 2]));
+}
+
+/* The fire road under the first gap: a parked truck, people on the road
+ * either side of the jump. */
+function fireRoad(B, R, K, ground, course, t) {
+  const leg = course.legs.find((l) => l.name === 'Fire road gap');
+  const p = pointAt(course, leg.s0, {});
+  const alongX = t.along === 'x';
+  const mid = alongX ? (t.z0 + t.z1) / 2 : (t.x0 + t.x1) / 2;
+  const at = alongX ? p.x : p.z;
+  for (const sd of [-1, 1]) {
+    const u = at + sd * (leg.half + 6);
+    const a = alongX ? [u, t.z0 + 1.2] : [t.x0 + 1.2, u];
+    const b = alongX ? [u, t.z1 - 1.2] : [t.x1 - 1.2, u];
+    K.crowd(B, R, ground, a, b, 2, alongX ? [sd, 0] : [0, sd], { barrier: 'dhTimber' });
+  }
+  /* the truck, well clear */
+  const u = at + 28;
+  const y = t.floor;
+  if (alongX) {
+    B.box('dhWhite', u - 2.6, y + 0.5, mid - 1.0, u + 1.0, y + 1.5, mid + 1.0, { name: 'truck' });
+    B.box('dhWhite', u + 1.0, y + 0.5, mid - 1.0, u + 2.6, y + 2.3, mid + 1.0, { name: 'truck cab' });
+    B.paint('dhWindow', u + 2.6, y + 1.5, mid - 0.8, u + 2.64, y + 2.1, mid + 0.8);
+  } else {
+    B.box('dhWhite', mid - 1.0, y + 0.5, u - 2.6, mid + 1.0, y + 1.5, u + 1.0, { name: 'truck' });
+    B.box('dhWhite', mid - 1.0, y + 0.5, u + 1.0, mid + 1.0, y + 2.3, u + 2.6, { name: 'truck cab' });
+  }
+  B.dress(() => {
+    for (const k of [-1.8, 0.6, 1.9]) {
+      for (const sd of [-1, 1]) {
+        const x = alongX ? u + k : mid + sd * 1.0;
+        const z = alongX ? mid + sd * 1.0 : u + k;
+        B.ball('dhIron', x, y + 0.42, z, 0.42, 1);
+      }
+    }
+  });
+  K.tent(B, ...(alongX ? [at - 20, mid] : [mid, at - 20]), y, 4, 4, 'dhTentRed', { table: true });
+}
+
+/* The finish arena: stands of timber on both sides of the last leg, the
+ * crowd on them, team tents behind, banners. */
+function arena(B, R, K, ground, course, leg) {
+  const w = leg.half;
+  for (const sd of [-1, 1]) {
+    const a = beside(course, leg.s0 + 1, sd * (w + 0.6));
+    const b = beside(course, leg.s1 - 1, sd * (w + 0.6));
+    K.crowd(B, R, ground, [a.x, a.z], [b.x, b.z], 2, a.out, { barrier: 'dhMetal' });
+    /* the stand: four tiers going back, each a step higher */
+    const base = Math.max(ground.floor(a.x, a.z), ground.floor(b.x, b.z));
+    for (let k = 0; k < 4; k += 1) {
+      const d0 = w + 3 + k * 1.4;
+      const d1 = d0 + 1.4;
+      const c0 = beside(course, leg.s0 + 1, sd * d0);
+      const c1 = beside(course, leg.s1 - 1, sd * d1);
+      const y = base + 0.6 + k * 0.7;
+      B.box(k % 2 ? 'dhTimber' : 'dhTimberDark', Math.min(c0.x, c1.x), base - 1, Math.min(c0.z, c1.z), Math.max(c0.x, c1.x), y, Math.max(c0.z, c1.z), { name: 'stand' });
+      B.dress(() => {
+        for (let s = leg.s0 + 1.5; s < leg.s1 - 1.5; s += 0.8) {
+          if (R.chance(0.2)) {
+            continue;
+          }
+          const q = beside(course, s, sd * (d0 + 0.7));
+          K.person(B, R, q.x, y, q.z, R.chance(0.4));
+        }
+      });
+    }
+    const f0 = beside(course, leg.s0 + 1, sd * (w + 3));
+    const f1 = beside(course, leg.s1 - 1, sd * (w + 3 + 5.6));
+    B.hidden(Math.min(f0.x, f1.x), base, Math.min(f0.z, f1.z), Math.max(f0.x, f1.x), base + 0.6 + 3 * 0.7 + 1.7, Math.max(f0.z, f1.z), 'wall', 'crowd');
+    for (let s = leg.s0 + 3; s < leg.s1 + 6; s += 6) {
+      const q = beside(course, Math.min(s, leg.s1 - 0.1), sd * (w + 13));
+      K.tent(B, q.x, q.z, ground.floor(q.x, q.z), 4.5, 4.5, R.chance(0.5) ? 'dhTent' : 'dhTentRed', { table: true });
+    }
+    const all0 = beside(course, leg.s0, sd * (w + 0.3));
+    const all1 = beside(course, leg.s1, sd * (w + 17));
+    K.claimed.take(Math.min(all0.x, all1.x), Math.min(all0.z, all1.z), Math.max(all0.x, all1.x), Math.max(all0.z, all1.z));
+  }
+  bannerArch(B, course, leg.s0 + 2, leg, 'dhBannerYellow');
+}
+
+export function buildMountain(B, course, ground, R, K) {
+  const legNamed = (name) => course.legs.find((l) => l.name === name);
+
+  summit(B, R, K, ground, course);
+  arena(B, R, K, ground, course, legNamed('Finish arena'));
+  for (const t of ground.trenches) {
+    if (t.water) {
+      const leg = legNamed('Canyon gap');
+      const p = pointAt(course, leg.s0, {});
+      ropeBridge(B, K, ground, t, (t.along === 'x' ? p.x : p.z) + 46);
+      ropeBridge(B, K, ground, t, (t.along === 'x' ? p.x : p.z) - 70);
+    } else if (t.name === 'Fire road gap') {
+      fireRoad(B, R, K, ground, course, t);
+    }
+  }
+  /* banners over the line at the features */
+  bannerArch(B, course, legNamed('Timber step down').s0 + 2, legNamed('Timber step down'), 'dhBanner');
+  bannerArch(B, course, legNamed('Rock garden').s0 + 2, legNamed('Rock garden'), 'dhBannerYellow');
+
+  /* the people out on the hill, at the features */
+  const step = legNamed('Timber step down');
+  const sOf = (leg, f) => leg.s0 + (leg.s1 - leg.s0) * f;
+  watchers(B, R, K, ground, course, sOf(step, 0.4), sOf(step, 0.75), step.half + 1.4);
+  watchers(B, R, K, ground, course, sOf(step, 0.45), sOf(step, 0.8), -(step.half + 1.4));
+  const rocks = legNamed('Rock garden');
+  watchers(B, R, K, ground, course, sOf(rocks, 0.2), sOf(rocks, 0.6), rocks.half + 3.2, 1);
+  const drop = legNamed('Cliff drop');
+  watchers(B, R, K, ground, course, sOf(drop, 0.15), sOf(drop, 0.5), -(drop.half + 1.8));
+  const arenaJump = legNamed('Arena jump');
+  watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), arenaJump.half + 1.6, 3);
+  watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), -(arenaJump.half + 1.6), 3);
+  const slab = legNamed('Red slab');
+  watchers(B, R, K, ground, course, sOf(slab, 0.1), sOf(slab, 0.35), slab.half + 2, 1);
+
+  /* THE ROCK GARDEN: boulders down both edges of the line, and more on
+   * the summit and round the cliff. */
+  let rocksN = 0;
+  const boulder = (x, z, r, h, m) => {
+    if (K.clear(x, z) < r + 0.3 || !K.claimed.free(x - r, z - r, x + r, z + r)) {
+      return;
+    }
+    K.rock(B, R, x, z, ground.floor(x, z), r, h, m);
+    K.claimed.take(x - r, z - r, x + r, z + r);
+    rocksN += 1;
+  };
+  for (let s = rocks.s0; s < rocks.s1; s += 1.8) {
+    for (const sd of [-1, 1]) {
+      const r = R.range(0.5, 1.4);
+      const q = beside(course, s, sd * (rocks.half + r + R.range(0.4, 2.5)));
+      boulder(q.x, q.z, r, r * R.range(0.8, 1.4), R.chance(0.3) ? 'dhRockDark' : 'dhRock');
+    }
+  }
+  for (const leg of [drop, legNamed('Red slab'), legNamed('Ridge chute')]) {
+    for (let s = leg.s0; s < leg.s1; s += 3) {
+      for (const sd of [-1, 1]) {
+        if (R.chance(0.5)) {
+          const r = R.range(0.8, 2.2);
+          const q = beside(course, s, sd * (leg.half + r + R.range(1, 6)));
+          boulder(q.x, q.z, r, r * R.range(0.7, 1.3), R.chance(0.5) ? 'dhRockGrey' : 'dhRock');
+        }
+      }
+    }
+  }
+
+  /* THE FOREST: a jittered lattice over the whole hill, thick in clumps
+   * and in the pine chute, thin on the bare summit, none in the trenches
+   * or on the line. */
+  const chute = legNamed('Pine chute');
+  const inChute = (x, z) => {
+    const a = pointAt(course, chute.s0 - 10, {});
+    const b = pointAt(course, chute.s1 + 4, {});
+    return x > Math.min(a.x, b.x) - 30 && x < Math.max(a.x, b.x) + 30 && z > Math.min(a.z, b.z) && z < Math.max(a.z, b.z);
+  };
+  const top = course.start.h;
+  let trees = 0;
+  const lattice = 6.5;
+  for (let gz = -215; gz < 215; gz += lattice) {
+    for (let gx = -215; gx < 215; gx += lattice) {
+      const i = Math.round(gx / lattice);
+      const j = Math.round(gz / lattice);
+      const x = gx + hash2(i, j, 3) * lattice;
+      const z = gz + hash2(i, j, 7) * lattice;
+      if (x * x + z * z > 220 * 220) {
+        continue;
+      }
+      const y = ground.floor(x, z);
+      const clump = hash2(Math.floor(x / 26), Math.floor(z / 26), 11);
+      let p = clump > 0.45 ? 0.75 : 0.18;
+      if (inChute(x, z)) {
+        p = 0.9;
+      }
+      if (y > top - 10) {
+        p *= 0.15;
+      }
+      if (hash2(i, j, 13) > p) {
+        continue;
+      }
+      const c = K.clear(x, z);
+      if (c < 1.6) {
+        continue;
+      }
+      let inTrench = false;
+      for (const t of ground.trenches) {
+        if (x > t.x0 - 5 && x < t.x1 + 5 && z > t.z0 - 5 && z < t.z1 + 5) {
+          inTrench = true;
+        }
+      }
+      if (inTrench || !K.claimed.free(x - 0.6, z - 0.6, x + 0.6, z + 0.6)) {
+        continue;
+      }
+      const h = c < 6 ? R.range(9, 14) : R.range(8, 17);
+      K.pine(B, R, x, z, y, h, c < 5 ? c + 0.4 : Infinity);
+      trees += 1;
+    }
+  }
+  return { trees, rocks: rocksN };
 }

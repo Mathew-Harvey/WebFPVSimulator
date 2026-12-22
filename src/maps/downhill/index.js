@@ -83,7 +83,7 @@ const PAINT = {
     side: 'dhStoneDark',
   },
   dhridge: {
-    hill: (slope, h, trench) => (trench === 'water' ? 'dhWater' : (trench ? 'dhDirt' : (slope > 1.1 ? 'dhRock' : (slope > 0.6 ? 'dhRockDark' : (h < 6 ? 'dhGrass' : (slope > 0.3 ? 'dhNeedles' : 'dhGrassDry')))))),
+    hill: (slope, h, trench) => (trench === 'water' ? 'dhWater' : (trench ? 'dhDirt' : (slope > 1.1 ? 'dhRock' : (slope > 0.75 ? 'dhRockDark' : (h < 26 ? 'dhGrass' : 'dhNeedles'))))),
     top: (leg, kind) => {
       if (kind === 'ramp') {
         return 'dhTimber';

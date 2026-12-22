@@ -70,6 +70,222 @@ export function lowestSurf(course, s0, s1) {
   return m;
 }
 
+
+/*
+ * HOW FAR A POINT IS FROM THE COURSE: the distance to the nearest metre of
+ * the line less that leg's half width, so 0 is the course's edge and a
+ * negative number is on it. Plain arithmetic: it only places dressing.
+ */
+export function clearOf(course) {
+  const P = course.points;
+  const n = P.length;
+  const xs = new Float64Array(n);
+  const zs = new Float64Array(n);
+  const hs = new Float64Array(n);
+  for (let k = 0; k < n; k += 1) {
+    xs[k] = P[k].x;
+    zs[k] = P[k].z;
+    hs[k] = course.legs[P[k].leg].half;
+  }
+  return (x, z) => {
+    let best = Infinity;
+    for (let k = 0; k < n; k += 1) {
+      const dx = x - xs[k];
+      const dz = z - zs[k];
+      const d2 = dx * dx + dz * dz;
+      if (d2 < (best + hs[k] + 1) * (best + hs[k] + 1)) {
+        const d = Math.sqrt(d2) - hs[k];
+        if (d < best) {
+          best = d;
+        }
+      }
+    }
+    return best;
+  };
+}
+
+/* Does a rectangle stay `gap` clear of the course? Tested on a lattice a
+ * metre and a half apart over it, edges included. */
+export function rectClear(clear, x0, z0, x1, z1, gap) {
+  const nx = Math.max(1, Math.ceil((x1 - x0) / 1.5));
+  const nz = Math.max(1, Math.ceil((z1 - z0) / 1.5));
+  for (let i = 0; i <= nx; i += 1) {
+    for (let j = 0; j <= nz; j += 1) {
+      if (clear(x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz) < gap) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/* The ground's lowest and highest over a rectangle. */
+export function spanOf(ground, x0, z0, x1, z1) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i <= 2; i += 1) {
+    for (let j = 0; j <= 2; j += 1) {
+      const h = ground.floor(x0 + ((x1 - x0) * i) / 2, z0 + ((z1 - z0) * j) / 2);
+      lo = h < lo ? h : lo;
+      hi = h > hi ? h : hi;
+    }
+  }
+  return { lo, hi };
+}
+
+/* A list of claimed rectangles, so two things are never built in one
+ * place. */
+export function claims() {
+  const list = [];
+  return {
+    list,
+    take(x0, z0, x1, z1) {
+      list.push({ x0, z0, x1, z1 });
+    },
+    free(x0, z0, x1, z1, pad = 0) {
+      for (const r of list) {
+        if (x1 + pad > r.x0 && x0 - pad < r.x1 && z1 + pad > r.z0 && z0 - pad < r.z1) {
+          return false;
+        }
+      }
+      return true;
+    },
+  };
+}
+
+/*
+ * THE CROWD AND THE FURNITURE BOTH COURSES SHARE, drawn in the comic's
+ * plainest marks: a person is a capsule in a kit colour and a round head,
+ * a pine three cones on a trunk, a rock a faceted lump. People are dressing
+ * (near only, gone on Low) and stand behind a barrier that is solid; a
+ * hidden box over each row makes the crowd solid to its height, so what a
+ * quad sees there is what it hits.
+ */
+const SHIRTS = ['dhOrange', 'dhNavy', 'dhTeal', 'dhYellow', 'dhWhite', 'dhLime', 'dhPurple', 'dhRed'];
+export function person(B, R, x, y, z, cheer) {
+  const shirt = R.pick(SHIRTS);
+  const h = R.range(0.92, 1.08);
+  B.cyl(shirt, [x, y + 0.05, z], [x, y + 1.2 * h, z], 0.22, 6, 0.2);
+  B.ball('dhSkin', x, y + 1.45 * h, z, 0.16);
+  if (cheer) {
+    const a = R.range(0.2, 0.5);
+    B.cyl('dhSkin', [x - 0.18, y + 1.15 * h, z], [x - 0.3, y + 1.75 * h, z + a * 0.2], 0.05, 4);
+    B.cyl('dhSkin', [x + 0.18, y + 1.15 * h, z], [x + 0.3, y + 1.75 * h, z - a * 0.2], 0.05, 4);
+  }
+}
+
+/* A row of people from a to b ([x, z]) on the ground, `rows` deep towards
+ * `back` (a unit [x, z]), behind a barrier on the front edge. */
+export function crowd(B, R, ground, a, b, rows, back, opts = {}) {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const L = Math.sqrt(dx * dx + dz * dz);
+  const n = Math.max(1, Math.floor(L / 0.75));
+  let top = -Infinity;
+  let low = Infinity;
+  B.dress(() => {
+    for (let r = 0; r < rows; r += 1) {
+      for (let i = 0; i < n; i += 1) {
+        if (R.chance(0.12)) {
+          continue;
+        }
+        const t = (i + 0.5 + R.range(-0.25, 0.25)) / n;
+        const off = 0.7 + r * 0.8 + R.range(-0.1, 0.1);
+        const x = a[0] + dx * t + back[0] * off;
+        const z = a[1] + dz * t + back[1] * off;
+        const y = ground.floor(x, z) + r * (opts.tier || 0);
+        top = Math.max(top, y + 1.7);
+        low = Math.min(low, y);
+        person(B, R, x, y, z, R.chance(0.35));
+      }
+    }
+  });
+  /* the barrier, solid, on posts */
+  const ya = ground.floor(a[0], a[1]);
+  const yb = ground.floor(b[0], b[1]);
+  const m = opts.barrier || 'dhMetal';
+  B.cyl(m, [a[0], ya + 1.0, a[1]], [b[0], yb + 1.0, b[1]], 0.04, 5);
+  B.cyl(m, [a[0], ya + 0.5, a[1]], [b[0], yb + 0.5, b[1]], 0.03, 4);
+  for (let i = 0; i <= n; i += 3) {
+    const t = i / n;
+    const x = a[0] + dx * t;
+    const z = a[1] + dz * t;
+    B.post(m, x, z, ground.floor(x, z) - 0.2, ground.floor(x, z) + 1.0, 0.04);
+  }
+  const deep = 0.7 + rows * 0.8;
+  const xs = [a[0] + back[0] * 0.4, b[0] + back[0] * 0.4, a[0] + back[0] * deep, b[0] + back[0] * deep];
+  const zs = [a[1] + back[1] * 0.4, b[1] + back[1] * 0.4, a[1] + back[1] * deep, b[1] + back[1] * deep];
+  if (top > -Infinity) {
+    B.hidden(Math.min(...xs), low - 0.5, Math.min(...zs), Math.max(...xs), top, Math.max(...zs), 'wall', 'crowd');
+  }
+}
+
+/* A market or team tent: four poles, a pitched canopy, a valance. */
+export function tent(B, x, z, y, w, d, m, opts = {}) {
+  const h = opts.h || 2.4;
+  const x0 = x - w / 2;
+  const x1 = x + w / 2;
+  const z0 = z - d / 2;
+  const z1 = z + d / 2;
+  for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    B.post('dhMetal', px, pz, y - 0.3, y + h, 0.04);
+  }
+  B.prism(m, 'x', [[z0 - 0.15, y + h], [z, y + h + 0.9], [z1 + 0.15, y + h], [z1 + 0.15, y + h - 0.06], [z, y + h + 0.84], [z0 - 0.15, y + h - 0.06]], x0 - 0.15, x1 + 0.15);
+  B.box(m, x0 - 0.15, y + h - 0.35, z0 - 0.15, x1 + 0.15, y + h, z0 - 0.1, { solid: false });
+  B.box(m, x0 - 0.15, y + h - 0.35, z1 + 0.1, x1 + 0.15, y + h, z1 + 0.15, { solid: false });
+  B.hidden(x0 - 0.15, y + h - 0.35, z0 - 0.15, x1 + 0.15, y + h + 0.6, z1 + 0.15, 'wall', 'tent');
+  if (opts.table) {
+    B.box('dhTimber', x0 + 0.3, y + 0.75, z0 + 0.3, x1 - 0.3, y + 0.85, z0 + 1.0);
+  }
+}
+
+/* A pine: a trunk you hit, a canopy you hit, three tiers of cones. Its
+ * canopy's capsule stands on the lowest tier, as the North Pole's firs'
+ * (../northpole/plan.js fir). */
+export function pine(B, R, x, z, y, h, maxR = Infinity) {
+  const Rr = Math.min(h * R.range(0.22, 0.28), maxR);
+  const rho = Rr * 0.42;
+  const base = 1.3;
+  B.post('dhBark', x, z, y - 0.4, y + base + 0.6, 0.2, { kind: 'tree', name: 'pine trunk' });
+  B.cap('dhPine', [x, y + base + rho, z], [x, y + h * 0.66, z], rho, { kind: 'canopy', name: 'pine', draw: false });
+  const m = R.chance(0.45) ? 'dhPineLight' : 'dhPine';
+  for (let k = 0; k < 3; k += 1) {
+    const rk = Rr * (1 - 0.27 * k);
+    const b = y + base + k * h * 0.26;
+    const th = h * (k === 2 ? 0.5 : 0.4);
+    B.cone(m, x, b, z, rk, th, 6);
+  }
+}
+
+/* A blossom tree: a trunk, and a round crown you hit. */
+export function blossom(B, R, x, z, y, h, m = 'dhSakura') {
+  const r = h * R.range(0.3, 0.36);
+  B.post('dhBark', x, z, y - 0.3, y + h * 0.55, 0.18, { kind: 'tree', name: 'trunk' });
+  B.ball(m, x, y + h - r * 0.8, z, r, 0.8);
+  B.ball(m, x + r * 0.5, y + h - r * 1.1, z + r * 0.2, r * 0.7, 0.8);
+  B.ball(m, x - r * 0.45, y + h - r * 1.15, z - r * 0.3, r * 0.65, 0.8);
+  B.cap(m, [x, y + h - r * 1.2, z], [x, y + h - r * 0.7, z], r * 0.75, { kind: 'canopy', name: 'crown', draw: false });
+}
+
+/* A rock: a faceted lump of two tiers, solid to an inscribed box. */
+export function rock(B, R, x, z, y, r, h, m = 'dhRock') {
+  const n = R.int(5, 7);
+  const a0 = R.range(0, 6.283);
+  const ring = (k, s) => {
+    const pts = [];
+    for (let i = 0; i < n; i += 1) {
+      const a = a0 + (6.283 * i) / n + k;
+      const rr = r * s * R.range(0.75, 1.15);
+      pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr]);
+    }
+    return pts;
+  };
+  B.poly(m, m, ring(0, 1), y - 0.6, y + h * 0.6);
+  B.poly(m === 'dhRock' ? 'dhRockGrey' : 'dhRock', m, ring(0.3, 0.68), y + h * 0.6, y + h);
+  const q = r * 0.6;
+  B.hidden(x - q, y - 0.6, z - q, x + q, y + h * 0.8, z + q, 'wall', 'rock');
+}
+
 const LOOK = {
   dhsteps: {
     face: 'dhStone', tower: 'dhCedar', towerTop: 'dhCedarDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhMetal', banner: 'dhBanner', arch: 'dhRed',
@@ -207,8 +423,49 @@ export function buildCourse(id, options = {}) {
     }
   });
 
+  const clear = clearOf(course);
+  const claimed = claims();
+  /* the tower's and the start's ground is taken */
+  claimed.take(tw.x - 4, tw.z - 4, tw.x + 4, tw.z + 4);
+  const K = {
+    clear, claimed, tower: { ...tw, y: deckY }, person, crowd, tent, pine, blossom, rock, legBox, lowestSurf, axisOf, spanOf, rectClear,
+  };
+
+  /* THE TRENCHES' WALLS: each gap's street, canal or canyon is cut across
+   * the hill, and the hill's grid meets the cut in a slope a cell wide.
+   * A retaining wall along both edges, from the bed to the bank, stands
+   * over that slope, square and solid, which is what a street cut into a
+   * hill looks like and what the comic's ink wants. Never on the line. */
+  for (const t of ground.trenches) {
+    const m = id === 'dhsteps' ? 'dhStone' : 'dhRockDark';
+    const alongX = t.along === 'x';
+    const a0 = alongX ? t.x0 : t.z0;
+    const a1 = alongX ? t.x1 : t.z1;
+    for (let u = a0; u < a1 - 0.5; u += 4) {
+      const v = Math.min(u + 4, a1);
+      for (const sd of [-1, 1]) {
+        const edge = alongX ? (sd < 0 ? t.z0 : t.z1) : (sd < 0 ? t.x0 : t.x1);
+        const lo = sd < 0 ? edge - 4.5 : edge - 0.3;
+        const hi = sd < 0 ? edge + 0.3 : edge + 4.5;
+        const box = alongX ? { x0: u, x1: v, z0: lo, z1: hi } : { x0: lo, x1: hi, z0: u, z1: v };
+        if (!rectClear(clear, box.x0, box.z0, box.x1, box.z1, 0.25)) {
+          continue;
+        }
+        let top = -Infinity;
+        for (const w of [u, (u + v) / 2, v]) {
+          const o = edge + sd * 5;
+          const h = alongX ? ground.floor(w, o) : ground.floor(o, w);
+          top = h > top ? h : top;
+        }
+        if (top > t.floor + 0.5) {
+          B.box(m, box.x0, t.floor - 1, box.z0, box.x1, top + 0.15, box.z1, { name: 'trench wall' });
+        }
+      }
+    }
+  }
+
   /* THE PLACE. */
-  const place = id === 'dhsteps' ? buildTown(B, course, ground, R, options) : buildMountain(B, course, ground, R, options);
+  const place = id === 'dhsteps' ? buildTown(B, course, ground, R, K) : buildMountain(B, course, ground, R, K);
 
   /* The named gaps, for the trick judge: every gap's hole, square across
    * its leg, from the floor to the lip. */

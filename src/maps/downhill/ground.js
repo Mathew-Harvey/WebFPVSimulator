@@ -241,8 +241,8 @@ export function groundOf(id) {
     const lo = (a, b) => (a < b ? a : b);
     const hi = (a, b) => (a > b ? a : b);
     return along === 'x'
-      ? { x0: lo(pa.x, pb.x), x1: hi(pa.x, pb.x), z0: pa.z - reach, z1: pa.z + reach, floor: lip.bottom, i }
-      : { x0: pa.x - reach, x1: pa.x + reach, z0: lo(pa.z, pb.z), z1: hi(pa.z, pb.z), floor: lip.bottom, i };
+      ? { x0: lo(pa.x, pb.x), x1: hi(pa.x, pb.x), z0: pa.z - reach, z1: pa.z + reach, floor: lip.bottom, i, along: 'z', water: Boolean(leg.f && leg.f.water), name: f.name }
+      : { x0: pa.x - reach, x1: pa.x + reach, z0: lo(pa.z, pb.z), z1: hi(pa.z, pb.z), floor: lip.bottom, i, along: 'x', water: Boolean(leg.f && leg.f.water), name: f.name };
   });
 
   /* The hill at a node, before the course is pressed into it. */

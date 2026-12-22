@@ -30,11 +30,16 @@ import { P, poseOf } from '../../car/drawncar.js';
 import { CarSound } from '../../car/carsound.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
-import { pointAt, ring, NAME } from '../../maps/gtring/course.js';
+import {
+  HALF, NAME, pointAt, ring,
+} from '../../maps/gtring/course.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
+import {
+  AIDS, FEET, LEAD, Wheel, assist,
+} from './help.js';
 import { Hands } from './hands.js';
 import {
   Hud, colourOf, el, fmt, signed,
@@ -44,7 +49,7 @@ import {
   Director, HEAD, Log, cutsOf, nearestS,
 } from './replay.js';
 import { DriveLine } from './driveline.js';
-import { TrackFx } from './trackfx.js';
+import { TrackFx, smoking } from './trackfx.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
 export const HELP = [
@@ -119,6 +124,7 @@ export class GtGame {
     this.cars = dh.bikes;
     this.prefs = readPrefs();
     this.hands = new Hands();
+    this.wheel = new Wheel();
     this.hud = root ? new Hud(root) : null;
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
@@ -148,11 +154,11 @@ export class GtGame {
     this.path = racePath();
     this.sounds = new Map();
     this.others = [];
-    this.fx = new TrackFx(dh.bikes.group.parent || env.scene, dh.quality);
+    this.fx = new TrackFx(env.scene, dh.quality);
     this.line = new DriveLine(env.scene, dh.quality);
     this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
     this.cockpit = null;
-    this.selected = 0;
+    this.selected = 7;
     this.mountTouch();
     this.garage();
   }
@@ -476,7 +482,6 @@ export class GtGame {
     this.t = 0;
     this.off = 0;
     this.lead = 0;
-    this.auto = 0;
     this.camPos = null;
     this.look.ready = false;
     this.result = null;
@@ -528,43 +533,7 @@ export class GtGame {
   }
 
   helpWith(m) {
-    const h = this.prefs.help;
-    Object.assign(m.aids, h === 0 ? {
-      abs: 1, tc: 1, esc: 0.75, steer: 1,
-    } : (h === 1 ? {
-      abs: 1, tc: 0.85, esc: 0.3, steer: 1,
-    } : {
-      abs: 0.9, tc: 0.55, esc: 0, steer: 0.72,
-    }));
-  }
-
-  /*
-   * THE HELP: with all of it on, the brake is worked for the corner ahead
-   * when the driver has not, off the same table of speeds the arrows on the
-   * road are coloured by; and the throttle is eased, never cut, where it
-   * would only push the car wide.
-   */
-  assist(I, m) {
-    const c = this.player;
-    const n = this.R.n;
-    const i = c.at.i;
-    const ahead = (i + 2 + Math.round((m.speed * 0.1) / this.R.step)) % n;
-    const want = this.speeds.v[ahead];
-    /* off its line a car goes round a tighter bend than the table knew */
-    const over = m.speed - want * 0.985;
-    const gas = I.throttle;
-    if (over > 0 && m.speed > 12) {
-      const b = clamp(over / 3.4, 0, 1);
-      if (b > I.brake) {
-        I.brake = b;
-        I.throttle = 0;
-        this.auto = 1;
-      }
-    } else if (over > -2 && Math.abs(m.accY || 0) > 9) {
-      I.throttle = Math.min(gas, 0.62);
-    } else {
-      this.auto = 0;
-    }
+    Object.assign(m.aids, AIDS[this.prefs.help]);
   }
 
   frame(dtMs, ch, paused) {
@@ -615,9 +584,13 @@ export class GtGame {
         }
       }
       if (this.driving && this.prefs.help === 0 && R.phase === 'race') {
-        this.assist(I, m);
+        const { at } = c;
+        assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i]);
       }
       this.reverse(I, m);
+      if (this.driving) {
+        this.wheelFor(I, m, c);
+      }
       R.step(dt, I);
       this.heed();
       this.t += dt;
@@ -631,7 +604,8 @@ export class GtGame {
       this.keepGhost(c);
     }
     this.chaseGhost(c);
-    this.fx.frame(this.cars.bikes, R, this.byK, paused ? 0 : dt, now);
+    this.fx.eye = this.cam;
+    this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
     this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < 2 && !c.done, dt);
     this.lens(dt, paused);
     this.hear(dtMs, paused);
@@ -639,6 +613,16 @@ export class GtGame {
     if (!paused && this.endAt && this.t > this.endAt) {
       this.finish();
     }
+  }
+
+  /* The wheel, by what is in the driver's hands: ./help.js. */
+  wheelFor(I, m, c) {
+    const h = this.prefs.help;
+    const { who } = this.hands;
+    const keys = who === 'keys';
+    const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
+    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, HALF - 1.05, keys || who === 'touch' ? FEET[h] : 0);
+    m.aids.steer = on ? 0 : AIDS[h].steer;
   }
 
   /* Stopped, and the brake still held: backwards, as every road car's game
@@ -1021,6 +1005,10 @@ export class GtGame {
       poseOf(m, c.player && !c.bot ? this.hands.input : (c.bot && c.bot.input), b.pose);
       b.pose[P.x] += m.vx * ahead;
       b.pose[P.z] += m.vz * ahead;
+      const W = m.wheels;
+      b.pose[P.smokeL] = smoking(W[2]);
+      b.pose[P.smokeR] = smoking(W[3]);
+      b.pose[P.smokeF] = Math.max(smoking(W[0]), smoking(W[1]));
       if (R.phase === 'grid') {
         b.pose[P.brake] = 1;
       }
@@ -1122,7 +1110,7 @@ export class GtGame {
     this.useQuat = false;
     this.shift = 0.4;
     this.fov = 38;
-    this.fx.frame(null, null, null, dt, performance.now());
+    this.fx.frame(null, null, dt);
   }
 
   toggleCam() {
@@ -1290,7 +1278,7 @@ export class GtGame {
       this.v1.y += -Math.abs(fore) * 0.006 + q * Math.sin(t * 67);
       this.v1.z += -over * 0.016;
     } else {
-      this.v1.set(car.body.axleF - 0.62, car.body.belt.length ? 1.0 : 1, 0);
+      this.v1.set(car.body.axleF - 0.2, 1.06, 0);
       this.v1.y += q * 0.6 * Math.sin(t * 67);
     }
     car.root.updateMatrixWorld(true);
@@ -1497,7 +1485,8 @@ export class GtGame {
       this.fov = this.director.fov;
       by = 'Filmed by the circuit';
     }
-    this.fx.frame(this.cars.bikes, null, null, dt * r.rate, performance.now());
+    this.fx.eye = this.cam;
+    this.fx.frame(this.cars.bikes, null, dt * r.rate);
     this.hearReel(dt * 1000, r.rate === 0 || dt === 0);
     if (this.screen) {
       this.screen.frame(r.t, by);

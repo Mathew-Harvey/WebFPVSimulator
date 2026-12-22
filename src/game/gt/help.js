@@ -1,0 +1,140 @@
+/*
+ * THE HELP a driver can have: how much each of the car's own aids does, and,
+ * with all of it on, a right foot that knows where the corners are.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/* What the car's aids are set to, by HELP's own places. */
+export const AIDS = [
+  {
+    abs: 1, tc: 1, esc: 0.75, steer: 1,
+  },
+  {
+    abs: 1, tc: 0.85, esc: 0.3, steer: 1,
+  },
+  {
+    abs: 0.9, tc: 0.55, esc: 0, steer: 0.72,
+  },
+];
+
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+/*
+ * The brake worked for the corner ahead when the driver has not, off the
+ * same table of speeds the arrows on the road are coloured by, and the
+ * throttle eased where it would only push the car wide. `I` the hands'
+ * input, changed in place; `m` the car; `i` where on the ring; `d` how far
+ * off the racing line. True while it is braking.
+ */
+export function assist(I, m, i, speeds, n, step, d) {
+  const v = m.speed;
+  if (v < 12) {
+    return false;
+  }
+  /* what the road wants a moment from now, and a little further on */
+  const near = speeds.v[(i + 1 + Math.round((v * 0.1) / step)) % n];
+  /* off its line a car goes round a tighter bend than the table knew */
+  const off = Math.abs(d);
+  const want = near * (0.985 - Math.min(0.09, Math.max(0, off - 1.2) * 0.022));
+  const over = v - want;
+  if (over > 0) {
+    const b = clamp(over / 3.2, 0, 1);
+    if (b > I.brake) {
+      I.brake = b;
+      I.throttle = 0;
+      return true;
+    }
+  } else if (over > -2.5 && Math.abs(m.accY) > 8 && I.throttle > 0.6) {
+    I.throttle = 0.6 + (0.4 * -over) / 2.5;
+  }
+  return false;
+}
+
+/* How much of the way round is steered for whoever is on keys, or on a stick
+ * or a screen, by HELP's places. */
+export const LEAD = { keys: [0.85, 0.45, 0], stick: [0.4, 0, 0], touch: [0.75, 0.35, 0] };
+
+/* And how much of a key's pedal is eased for the bend. */
+export const FEET = [1, 1, 0.8];
+
+/*
+ * THE WHEEL FOR A KEYBOARD. A key is all or nothing and a race car at its
+ * limit wants a third of a turn, so a key held down asks here for a bend and
+ * not for an angle: up to the tightest the tyres will hold at this speed,
+ * with the hands that get the car round it, and out of a slide, the same as
+ * the other drivers'. On top of it is the road: let go, and the car goes on
+ * along it, as far from its edge as it was, for as much as `lead` says. What
+ * a key does then is move the car across.
+ */
+export class Wheel {
+  constructor() {
+    this.keep = null;
+    this.on = false;
+  }
+
+  /* `ask` -1 to 1; c the car on the road ({ at, d, s }), R the ring. False
+   * where the plain wheel is the better one: slow, backwards, turned about. */
+  steer(I, m, c, R, ask, lead, room, feet = 0) {
+    const v = m.speed;
+    const { i } = c.at;
+    const face = m.hx * R.hx[i] + m.hz * R.hz[i];
+    if (v < 7 || m.u < 3 || face < 0.3 || Math.abs(m.slip) > 0.7) {
+      this.keep = null;
+      this.on = false;
+      return false;
+    }
+    this.on = true;
+    const s = m.spec;
+    const gx = m.vx / v;
+    const gz = m.vz / v;
+    const stick = Math.min(1, (m.wheels[0].grip + m.wheels[1].grip) / 2 + 0.02);
+    const hold = stick * s.gripF * (9.81 + (0.61 * (s.downF + s.downR) * v * v) / s.mass);
+    const most = (hold * 0.97) / (v * v);
+    let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
+    if (lead > 0) {
+      const over = -gx * R.hz[i] + gz * R.hx[i];
+      if (Math.abs(ask) > 0.12 || this.keep === null) {
+        this.keep = c.d + over * v * 0.3;
+      }
+      const to = Math.max(-room, Math.min(room, this.keep));
+      const a = (i + Math.round((6 + v * 0.42) / R.step)) % R.n;
+      const tx = R.x[a] - R.hz[a] * to - m.x;
+      const tz = R.z[a] + R.hx[a] * to - m.z;
+      const side = -tx * gz + tz * gx;
+      k += lead * Math.max(-most, Math.min(most, (2 * side) / Math.max(9, tx * tx + tz * tz)));
+    } else {
+      this.keep = null;
+    }
+    const f = Math.max(-1, Math.min(1, (k * v * v) / hold));
+    const slip = s.peakF * (0.72 * f + 0.27 * f * f * f);
+    const go = Math.atan2(m.v + m.yawRate * m.a, Math.max(2, m.u));
+    const path = m.held / v;
+    const x = (go + slip + (path - m.yawRate) * 0.12) / s.lock;
+    I.steer = Math.max(-1, Math.min(1, x));
+    if (feet > 0) {
+      /* a key for a pedal is all of it too: no more of either than leaves
+       * the tyres the bend they are in, and less while the car slides */
+      const used = Math.min(0.97, Math.max(Math.abs(m.accY), Math.abs(k) * v * v) / (hold * 0.92));
+      const slide = Math.max(0, Math.abs(m.slip) - 0.08);
+      const b = Math.sqrt(1 - used * used);
+      const g = Math.max(0.12, Math.min(1, 1.35 - used * used) * Math.max(0, 1 - slide * 8));
+      I.brake *= 1 - feet + feet * b;
+      I.throttle *= 1 - feet + feet * g;
+    }
+    return true;
+  }
+}

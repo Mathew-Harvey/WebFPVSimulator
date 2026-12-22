@@ -715,7 +715,7 @@ BODIES.shiden = profile('shiden', {
     mirrors(S, B.to(0.62), 0.77, 0.79);
     diffuser(S, B, f);
     rearWing(S, B, f, 1.17);
-    pipes(S, B.tail - 0.02, 0.47, [-0.09, 0.09], 0.05);
+    pipes(S, B.tail - 0.02, 0.33, [-0.09, 0.09], 0.05);
     eyes(S, B);
     /* the scoop on the roof that feeds it */
     const x = B.to(-0.5);

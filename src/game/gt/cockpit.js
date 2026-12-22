@@ -50,7 +50,7 @@ export class Cockpit {
     const s1 = B.to(b);
     const hx = B.to(HEAD[B.id] ?? -0.3);
     const roof = f.roof(hx);
-    this.eye = new THREE.Vector3(hx, roof - 0.17, SEAT);
+    this.eye = new THREE.Vector3(hx, roof - 0.19, SEAT);
     this.group = new THREE.Group();
     this.group.name = 'cockpit';
     this.group.visible = false;
@@ -59,8 +59,8 @@ export class Cockpit {
     const foot = f.belt(s0) + f.crown(s0) * 0.5;
     const top = f.roof(s1);
     /* the dash: a shelf under the glass, a hood over the screen, a face */
-    const dx = hx + 0.56;
-    const dy = this.eye.y - 0.3;
+    const dx = hx + 0.72;
+    const dy = this.eye.y - 0.2;
     const shelf = [];
     for (let i = 0; i <= 8; i += 1) {
       const z = -0.78 + (i / 8) * 1.56;
@@ -93,10 +93,7 @@ export class Cockpit {
     }
     S.tube('trim', [s1 - 0.07, top - 0.055, -z1 + 0.05], [s1 - 0.07, top - 0.055, z1 - 0.05], 0.021, 8, 0.021, false);
     const up = (x, z) => [x, f.roof(x) - 0.012, z];
-    const head = [[up(s1 + 0.13, -z1 - 0.02), up(s1 + 0.13, z1 + 0.02)], [up(s1 - 0.02, -z1), up(s1 - 0.02, z1)], [up(hx - 0.5, -z1), up(hx - 0.5, z1)]];
-    head[0].forEach((p) => {
-      p[1] -= 0.03;
-    });
+    const head = [[up(s1 + 0.03, -z1 - 0.01), up(s1 + 0.03, z1 + 0.01)], [up(s1 - 0.02, -z1), up(s1 - 0.02, z1)], [up(hx - 0.5, -z1), up(hx - 0.5, z1)]];
     S.sheet('ink', head, false);
     S.sheet('ink', head, true);
     /* a little blower on the far side of the dash, as they all have */
@@ -123,16 +120,16 @@ export class Cockpit {
         W.tube(Math.abs(p[0]) > 0.11 ? 'ink' : 'dark', [0, p[1], p[0]], [0, q[1], q[0]], 0.0165, 8, 0.0165, false);
       }
     }
-    W.box({ x: 'carbon', y: 'ink', z: 'ink' }, [0.004, -0.062, -0.12], [0.024, 0.066, 0.12]);
-    W.box({ x: 'ink', y: 'ink', z: 'ink' }, [-0.006, -0.02, -0.034], [0.006, 0.03, 0.034]);
-    const spots = [['red', 0.045, -0.09], ['lamp', 0.012, -0.096], ['accent', -0.026, -0.086], ['lamp', 0.045, 0.09], ['red', 0.012, 0.096], ['accent', -0.026, 0.086], ['white', 0.046, -0.05], ['white', 0.046, 0.05]];
+    W.box({ x: 'carbon', y: 'ink', z: 'ink' }, [0.004, -0.088, -0.12], [0.024, 0.022, 0.12]);
+    W.box({ x: 'ink', y: 'ink', z: 'ink' }, [-0.006, -0.062, -0.034], [0.006, -0.012, 0.034]);
+    const spots = [['red', 0.004, -0.09], ['lamp', -0.03, -0.092], ['accent', -0.064, -0.082], ['lamp', 0.004, 0.09], ['red', -0.03, 0.092], ['accent', -0.064, 0.082], ['white', 0.006, -0.054], ['white', 0.006, 0.054]];
     for (const [c, y, z] of spots) {
       W.tube(c, [-0.007, y, z], [0.005, y, z], 0.0105, 8);
     }
     W.box('accent', [-0.02, 0.112, -0.012], [0.016, 0.128, 0.012]);
     for (const s of [1, -1]) {
       /* the paddles */
-      W.box('steel', [0.034, -0.02, s * 0.086 - 0.026], [0.038, 0.05, s * 0.086 + 0.026]);
+      W.box('ink', [0.034, -0.07, s * 0.1 - 0.02], [0.038, -0.01, s * 0.1 + 0.026]);
       /* a glove round the grip: palm, four fingers, a thumb, a cuff, an arm */
       const z = s * 0.15;
       W.tube('accent', [0.03, -0.045, z + s * 0.004], [0.024, 0.043, z + s * 0.004], 0.03, 10, 0.028);
@@ -145,8 +142,8 @@ export class Cockpit {
     }
     this.wheel = new THREE.Mesh(W.geometry(), car.material);
     this.tilt = new THREE.Group();
-    this.tilt.position.set(hx + 0.44, this.eye.y - 0.225, SEAT);
-    this.tilt.rotation.z = -0.32;
+    this.tilt.position.set(hx + 0.52, this.eye.y - 0.255, SEAT);
+    this.tilt.rotation.z = -0.3;
     this.tilt.add(this.wheel);
 
     /* THE SCREEN, over the wheel */
@@ -159,13 +156,34 @@ export class Cockpit {
     this.tex.generateMipmaps = false;
     this.tex.minFilter = THREE.LinearFilter;
     this.lit = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
-    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), this.lit);
-    this.screen.position.set(dx - 0.058, dy - 0.025, SEAT);
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.125), this.lit);
+    this.screen.position.set(dx - 0.062, dy - 0.052, SEAT);
     this.screen.rotation.set(0, -Math.PI / 2, 0);
     this.screen.rotateX(-0.12);
     this.drawn = 0;
 
-    this.open = new THREE.Mesh(buildShell(B, { cabin: false }).shell, car.material);
+    /* the car's own skin round the driver, with the deck the cabin stands on
+     * cut out of it: what is under there is the inside of the car */
+    const open = buildShell(B, { cabin: false }).shell;
+    const at = open.attributes.position;
+    const ix = open.index.array;
+    const keep = [];
+    for (let i = 0; i < ix.length; i += 3) {
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      for (let k = 0; k < 3; k += 1) {
+        x += at.getX(ix[i + k]) / 3;
+        y += at.getY(ix[i + k]) / 3;
+        z += at.getZ(ix[i + k]) / 3;
+      }
+      const inside = x < s0 - 0.02 && x > hx - 0.75 && Math.abs(z) < f.cabin(Math.min(x, hx + 0.3)) - 0.02 && y > f.belt(x) - 0.16;
+      if (!inside) {
+        keep.push(ix[i], ix[i + 1], ix[i + 2]);
+      }
+    }
+    open.setIndex(keep);
+    this.open = new THREE.Mesh(open, car.material);
     this.open.name = 'cockpit:shell';
     for (const m of [this.inside, this.wheel, this.open]) {
       m.castShadow = false;

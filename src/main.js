@@ -12436,7 +12436,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     rideLoading = true;
     const at = view;
-    import('./game/ride.js').then(({ Ride }) => {
+    /* What there is to get on is the map's to say: `play` gives the game's
+     * class (the cars of src/game/gt/), and without one it is the bike. */
+    (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
       if (view !== at || mode === 'title' || rideGame) {
         return;
       }

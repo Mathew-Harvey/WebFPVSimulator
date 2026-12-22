@@ -944,12 +944,13 @@ async function sceneRide() {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
     check('W rolls it over the start', await until(`${R} return r.state === 'run' && r.model.v > 1;`, 30000));
-    /* held still, whether or not it had settled on its feet when the ride
-     * began: on a slow page it has not always */
+    /* W is the pedal here and the throttle on the quad left at the top,
+     * which took off on it, sound and count and all, without moving */
     const quadAt = () => ev('return JSON.stringify(window.__ground());');
     const still = await quadAt();
     await sleep(400);
-    check('and the quad does not move', await quadAt() === still, still);
+    const after = await quadAt();
+    check('and the quad has not taken off or moved', after === still && await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'), `${still} then ${after}`);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);

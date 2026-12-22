@@ -79388,7 +79388,7 @@ Seven found on the finished tree and closed: the ridge's far walls were flat red
 - The hem was "fixed" once by moving its last ring and came back in the ridge's crowd. The first fix treated what showed. The cause was the leg.
 - The peaks grew stairs of blocks where trench walls ran on up them, the lips flickered against their own boxes, and the paving came up through the road's edge in a saw. All three were two things drawn in one plane, or a grid coarser than what lay on it.
 - The board's table first called the field `course`, which its noun lint refuses. It is `hill`.
-- `minigames-check --only=ride` asserted that the quad had LANDED, which a slow page had not always done by then. It now asserts what its name says, that the quad does not move while the bike rides.
+- `minigames-check --only=ride` failed one line now and then, that the quad left at the top was still landed, and I first read it as a slow page and made the check softer. The softer check failed too, on a clean copy, and printing both readings showed a real fault: W is the pedal on the bike and the throttle on the quad, so the parked quad took off, sounded it and was counted as a flight, without leaving the deck. The take off branch in src/main.js now stands down during a ride, as it does in a replay, and the check asks for landed, not flown and not moved.
 
 ### Checks this turn, on the finished tree
 

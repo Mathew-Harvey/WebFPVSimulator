@@ -13183,9 +13183,11 @@ export async function boot({ loading, bootStart, mapId }) {
      * replay leaves at 0; the frame after parks the craft again. A held
      * throttle sent the ghost back to the start of its lap and held it
      * there, and counted the capture as a flight. beginLaunchStaging keeps L
-     * out of a replay the same way.
+     * out of a replay the same way. A ride is the same: W is the pedal there
+     * and the throttle here, and the quad left at the top took off, sounded
+     * it, and was counted as a flight without leaving the deck.
      */
-    if (mode === 'flight' && landed && !replayMode) {
+    if (mode === 'flight' && landed && !replayMode && !rideGame) {
       const thr = samples.length ? samples[samples.length - 1].throttle : input.channels.throttle;
       if (landed && liftThrottle(thr) > TAKEOFF_THROTTLE) {
         if (turtleRecover) {

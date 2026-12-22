@@ -146,9 +146,9 @@ try {
     const a = held.find((h) => h.game === game && h.n === 1);
     const b = held.find((h) => h.game === game && h.n === rounds);
     if (a && b && rounds > 1) {
-      /* the first round is still filling what every game shares */
-      const last = held.filter((h) => h.n === 1).pop();
-      check(`${game} again leaves no more behind than a whole round did`, b.geometries <= last.geometries + 40 && b.textures <= last.textures + 12, `${a.geometries}, ${a.textures} then ${b.geometries}, ${b.textures}; the round ended at ${last.geometries}, ${last.textures}`);
+      /* the page is over that game's own map, so it is held to its own last
+       * time: a little over, for what the games between have in common */
+      check(`${game} again holds no more than it did the first time`, b.geometries <= a.geometries + 10 && b.textures <= a.textures + 6, `${a.geometries} geometries and ${a.textures} textures, then ${b.geometries} and ${b.textures}`);
     }
   }
 } catch (e) {

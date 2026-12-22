@@ -72,7 +72,7 @@ const MADE = {
     hemi: { sky: 0xdfe6f4, intensity: 2.5 },
     fog: 0xb9c3d2,
     sky: {
-      top: 0x8d9bb4, mid: 0xaab6c9, haze: 0xcdd5df, cloud: 0xdde3ec, cloudOpacity: 0.94, cloudShade: 0x8f9bb2, cloudShadeOpacity: 0.7, streak: 0, heapShade: 0xa9b3c6,
+      top: 0x74849f, mid: 0x9fadc3, haze: 0xd3dae2, cloud: 0xe6ebf2, cloudOpacity: 0.94, cloudShade: 0x8f9bb2, cloudShadeOpacity: 0.7, streak: 0.62, heapShade: 0x9aa6bc,
     },
     hills: { far: 0xa9b5c8, near: 0x8896ae },
     grade: { shadowTint: 0xc2cae0, lightTint: 0xf6f8fc, saturation: 1.02, warmth: 0 },
@@ -165,7 +165,7 @@ const lines = (n) => `
           float s = abs( dot( v, uGtLampS[ i ] ) );
           float h = dot( v, cross( uGtLampS[ i ], uGtLampD[ i ] ) );
           /* wide and flat, with a top to it, and a long hot middle */
-          vec2 e = vec2( s / ( 1.5 + 0.5 * d ), h / ( h > 0.0 ? 0.35 + 0.085 * d : 0.9 + 0.2 * d ) );
+          vec2 e = vec2( s / ( 1.8 + 0.72 * d ), h / ( h > 0.0 ? 0.35 + 0.085 * d : 0.9 + 0.2 * d ) );
           vec2 q = vec2( s / ( 0.9 + 0.17 * d ), h / ( h > 0.0 ? 0.3 + 0.045 * d : 0.8 + 0.12 * d ) );
           float a = 0.4 * ( 1.0 - smoothstep( 0.7, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( 0.66, 1.0, dot( q, q ) ) );
           float g = d / 60.0;

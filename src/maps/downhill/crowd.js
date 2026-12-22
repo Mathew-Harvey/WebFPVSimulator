@@ -224,10 +224,6 @@ const LOOK = `
     diffuseColor.rgb += ( diffuseColor.rgb * 0.7 + 0.035 ) * dhAt( 0.008 - abs( vDhL.y - 1.692 - 0.012 * sin( vDhL.z * 60.0 ) ) );
     diffuseColor.rgb *= 1.0 - 0.6 * dhPen( fract( vDhL.z * 21.0 + vDhL.x * 9.0 ) - 0.5, 0.07 ) * step( vDhL.y, 1.7 );
   }
-  /* the pen's hatching on whatever of them is in shade */
-  #ifdef DH_LIT
-    dhHatch = dhPen( fract( ( vDhL.y + vDhL.z * 0.8 + vDhL.x * 0.6 ) * 24.0 ) - 0.5, 0.11 ) * step( vDhWho, 1.5 );
-  #endif
 `;
 
 /*

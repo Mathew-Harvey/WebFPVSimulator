@@ -179,19 +179,18 @@ vec3 dhMark( vec3 c, vec2 uv, float layer, float k, float ink, float far ) {
    * distance: a stone's own, over a whole cliff, is courses of brick */
   bool rock = far > 0.0;
   vec3 t = texture( uDhInk, rock ? vec3( uv * far, ${cliff} ) : vec3( uv * k, layer ) ).rgb;
-  c *= rock ? 0.68 + 0.64 * t.g : 1.0;` : 'vec3 t = texture( uDhInk, vec3( uv * k, layer ) ).rgb;'}
+  c *= rock ? 0.68 + 0.64 * t.g : 1.0;` : `vec3 t = vec3( 0.0, 0.5, 0.0 );
+  float away = far > 0.0 ? smoothstep( 25.0, 90.0, distance( vDhP, cameraPosition ) ) : 0.0;
+  if ( away < 1.0 ) t.rg = texture( uDhInk, vec3( uv * k, layer ) ).rg;`}
   ${low ? '' : `if ( far > 0.0 ) {
     /* a stone's own marks are for a stone at hand: across the valley they
      * read as courses of brick, and the cliff's drawing takes over */
-    t = mix( t, vec3( 0.0, 0.5, 0.0 ), smoothstep( 25.0, 90.0, distance( vDhP, cameraPosition ) ) );
+    t = mix( t, vec3( 0.0, 0.5, 0.0 ), away );
     vec3 f = texture( uDhInk, vec3( uv * far, ${cliff} ) ).rgb;
     c *= 0.44 + 1.12 * f.g;
-    t.rb = max( t.rb, f.rb );
+    t.r = max( t.r, f.r );
   }`}
   c *= 0.76 + 0.48 * t.g;
-  #ifdef DH_LIT
-    dhHatch = t.b;
-  #endif
   return mix( c, c * ${INK} + 0.004, t.r * ink );
 }
 vec2 dhFlat() {
@@ -280,6 +279,7 @@ const TRAIL = {
     float g = 0.05 + 0.95 * n1.r * n2.g + 0.35 * n2.r - 0.12 - e;
     float grown = dhE( g, 0.012 );
     vec3 turf = dhTones( mix( ${col(0x7c9c48)}, ${col(0xa0a854)}, n1.g ), n2.g );
+    turf = mix( turf, turf * vec3( 0.62, 0.8, 0.66 ), dhE( n2.r + 0.3 * n1.r - 0.62, 0.012 ) );
     c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
     c = mix( c, turf, grown );
     c = dhMark( c, uv, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, ${I.dirt.ink}, 0.0 );`,
@@ -294,9 +294,6 @@ const TRAIL = {
     float gut = 1.0 - dhE( abs( e - 0.34 ) - 0.13, 0.008 );
     c *= 1.0 - 0.3 * gut;
     vec3 t = texture( uDhInk, vec3( uv * ${I.cobble.k}, ${I.cobble.at} ) ).rgb;
-    #ifdef DH_LIT
-      dhHatch = t.b;
-    #endif
     c *= 0.7 + 0.6 * t.g;
     float moss = 1.0 - smoothstep( 0.3, 1.7, e + ( n2.r - 0.5 ) * 2.2 + ( n1.r - 0.5 ) * 1.6 );
     c = mix( c, c * ${INK} + 0.004, t.r * ${I.cobble.ink} );

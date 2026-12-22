@@ -38,10 +38,12 @@ const TRIM = 0.11;
 
 /*
  * `list` is B.panes: { m, f, u0, y0, u1, y1, d } a quad each on face f, with
- * `bare` { trim, shutter } on one that has no frame of its own (shutter null
- * for none). Returns { mesh, dispose() }.
+ * `bare` { trim, shutter, built } where it has a frame (shutter null for
+ * none), drawn in the quad unless it is `built` and the houses' dressing is up,
+ * which on `low` it never is. Returns { mesh, dispose() }.
  */
-export function drawWindows(list) {
+export function drawWindows(all, low = false) {
+  const list = all.map((p) => ({ ...p, bare: p.bare && (low || !p.bare.built) ? p.bare : null }));
   const pos = [];
   const nor = [];
   const at = [];

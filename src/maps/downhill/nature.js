@@ -179,17 +179,18 @@ export { noise as paintNoise };
 /*
  * `list` is B.pines: { x, y, z, h, r, light, near } with y the foot of the
  * trunk and r the lowest boughs' reach. Six tiers with a ragged hem near
- * the line, five plainer ones past it, and three of six sides on Low.
+ * the line, five plainer ones past it, and on Low four of ten
+ * sides near it and three of six past it.
  */
 export function drawPines(kit, list, low) {
   const bins = new Bins();
   for (const t of list) {
     const near = t.near && !low;
-    const tiers = near ? 6 : (low ? 3 : 5);
-    const sides = near ? 26 : (low ? 6 : 14);
+    const tiers = near ? 6 : (low ? (t.near ? 4 : 3) : 5);
+    const sides = near ? 26 : (low ? (t.near ? 10 : 6) : 14);
     /* how far up the last tier starts: high, or the top of every tree is one
      * plain cone */
-    const climb = low ? 0.86 : 0.98;
+    const climb = low ? (t.near ? 0.94 : 0.86) : 0.98;
     const chunk = t.chunk || chunkOf(t.x, t.z);
     const base = 1.25;
     const top = t.h;
@@ -200,10 +201,19 @@ export function drawPines(kit, list, low) {
     const tone = gold ? ['dhLarch', 'dhLarchDeep'] : [t.light ? 'dhPineLight' : 'dhPine', t.light ? 'dhPine' : 'dhPineDeep'];
     /* the crown's middle, which every bough is shaded about */
     const cy = t.y + base + (top - base) * 0.34;
-    const N = (b, x, y, z) => {
+    /* `under` is how far up beneath the tier above a point is. It turns the
+     * point's face to the ground, so every tier carries the shade of the one
+     * over it in the light's own cut edge, and it costs a frame nothing. */
+    const N = (b, x, y, z, under) => {
       let nx = x - t.x;
       let ny = (y - cy) * 0.32 + 0.16 * t.r;
       let nz = z - t.z;
+      if (under) {
+        const q = Math.sqrt(nx * nx + nz * nz) || 1;
+        nx *= (0.4 * t.r) / q;
+        nz *= (0.4 * t.r) / q;
+        ny = -under * t.r;
+      }
       const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       nx /= l;
       ny /= l;
@@ -223,9 +233,9 @@ export function drawPines(kit, list, low) {
       for (let i = 0; i < sides; i += 1) {
         const a = spin + (i / sides) * 6.28318;
         const tip = i % 2 === 0;
-        const jag = low ? 1 : (tip ? 1.02 + 0.14 * hash2(i, k, 5) : 0.84);
+        const jag = tip ? 1.02 + 0.14 * hash2(i, k, 5) : (low ? 0.8 : 0.84);
         const r = rk * jag;
-        const y = y0 - (low ? 0 : (tip ? 0.1 * rk : -0.13 * rk));
+        const y = y0 - (tip ? 0.1 * rk : -0.13 * rk);
         const c = Math.cos(a);
         const s = Math.sin(a);
         hem.push([t.x + c * r, y, t.z + s * r]);
@@ -233,10 +243,11 @@ export function drawPines(kit, list, low) {
         mid.push([t.x + c * rk * 0.36, y0 + (y1 - y0) * 0.44, t.z + s * rk * 0.36]);
       }
       const apex = [t.x, y1, t.z];
+      const shade = k === tiers - 1 ? 0 : 0.55;
       const put = (q, p0, p1, p2) => {
         for (const p of [p0, p1, p2]) {
           q.pos.push(p[0], p[1], p[2]);
-          N(q, p[0], p[1], p[2]);
+          N(q, p[0], p[1], p[2], p === apex ? shade : 0);
         }
       };
       for (let i = 0; i < sides; i += 1) {

@@ -51,8 +51,8 @@ const C = {
 /* The steering axis, up the head tube. */
 const AXIS = new THREE.Vector3(CLAMP[0] - AXLE[0] * 0.98, CLAMP[1] - AXLE[1], 0).normalize();
 
-function frameParts() {
-  const P = new Parts();
+function frameParts(fine) {
+  const P = new Parts(fine);
   /* the top tube, fat, its decal along it, and the down tube under */
   P.tube(C.frame, [[0.47, 0.9, 0], [0.2, 0.84, 0], [-0.12, 0.76, 0]], [0.05, 0.044, 0.036], { round: 28, along: 8 });
   P.tube(C.frame, [[0.5, 0.82, 0], [0.24, 0.56, 0], [0, 0.36, 0]], [0.056, 0.058, 0.05], { round: 14, along: 8 });
@@ -64,8 +64,8 @@ function frameParts() {
   return P.bake();
 }
 
-function barParts() {
-  const P = new Parts();
+function barParts(fine) {
+  const P = new Parts(fine);
   const half = 0.405;
   /* THE BAR: level through the clamp, up through the bend, back at the
    * ends, a wide downhill bar */
@@ -170,12 +170,12 @@ function barParts() {
   return P.bake();
 }
 
-function wheelParts() {
-  const P = new Parts();
-  const tyre = paint(new THREE.TorusGeometry(WHEEL_R - 0.046, 0.046, 14, 56), C.tyre);
+function wheelParts(fine) {
+  const P = new Parts(fine);
+  const tyre = paint(new THREE.TorusGeometry(WHEEL_R - 0.046, 0.046, fine < 1 ? 9 : 14, fine < 1 ? 36 : 56), C.tyre);
   P.add(tyre);
-  P.add(paint(new THREE.TorusGeometry(WHEEL_R - 0.094, 0.0145, 10, 48), C.rim));
-  P.add(paint(new THREE.TorusGeometry(WHEEL_R - 0.072, 0.03, 8, 48), C.rim));
+  P.add(paint(new THREE.TorusGeometry(WHEEL_R - 0.094, 0.0145, fine < 1 ? 5 : 10, fine < 1 ? 32 : 48), C.rim));
+  P.add(paint(new THREE.TorusGeometry(WHEEL_R - 0.072, 0.03, fine < 1 ? 5 : 8, fine < 1 ? 32 : 48), C.rim));
   /* the knobs: a centre pair, then the shoulders, staggered round it */
   const N = 38;
   for (let k = 0; k < N; k += 1) {
@@ -210,19 +210,22 @@ function wheelParts() {
  * bars turn on the head tube's axis, the fork's travel lifts the wheel.
  */
 export class RideBars {
-  constructor() {
+  /* `fine` under one for Low: fewer sides, the same shapes. */
+  constructor(fine = 1) {
     this.mat = cel({
       color: 0xffffff, vertexColors: true, bands: 3, tint: 0x5c5680, cache: false,
     });
     this.group = new THREE.Group();
     this.group.name = 'rideBars';
     this.group.matrixAutoUpdate = false;
-    this.geos = [frameParts(), barParts(), wheelParts()];
+    this.geos = [frameParts(fine), barParts(fine), wheelParts(fine)];
     const mesh = (g) => {
       const m = new THREE.Mesh(g, this.mat);
       m.frustumCulled = false;
       m.castShadow = false;
       m.receiveShadow = false;
+      /* nearest the eye, so first: what they cover is then never shaded */
+      m.renderOrder = -20;
       return m;
     };
     this.frame = mesh(this.geos[0]);

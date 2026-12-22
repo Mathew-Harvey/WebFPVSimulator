@@ -100,7 +100,7 @@ const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 export class Race {
   /*
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,
-   *   car }], practice }: `player` null for a race nobody here drives in,
+   *   car }], field: [{ car, k }] the bots' cars, practice }: `player` null for a race nobody here drives in,
    * `practice` for one car and no race: laps until it is left.
    */
   constructor(o) {
@@ -138,7 +138,7 @@ export class Race {
     }
     for (const g of o.guests || []) {
       this.add({
-        id: g.id, name: g.name, spec: GT3_CARS[g.car] || GT3_CARS.shiden, slot: g.slot === undefined ? slots.shift() : g.slot, guest: true, livery: g.livery || 0,
+        id: g.id, name: g.name, spec: GT3_CARS[g.car] || GT3_CARS.shiden, slot: g.slot === undefined ? slots.shift() : g.slot, guest: true, livery: g.livery || 0, k: g.k,
       });
       if (g.slot !== undefined) {
         const k = slots.indexOf(g.slot);
@@ -151,13 +151,14 @@ export class Race {
     this.level = level;
     for (let i = 0; i < (o.bots || 0); i += 1) {
       const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
-      const spec = GT3_CARS[GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
+      const own = o.field && o.field[i];
+      const spec = GT3_CARS[own ? own.car : GT3_ORDER[(i * 3 + 1 + Math.floor(i / 4)) % GT3_ORDER.length]];
       /* the quickest at the front, near enough: a grid is a qualifying */
       const share = o.bots > 1 ? i / (o.bots - 1) : 0;
       const pace = level.best - level.spread * share + (this.rand() - 0.5) * 0.008;
       const slot = slots.shift();
       const c = this.add({
-        id: `bot${i}`, name: who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1,
+        id: `bot${i}`, name: who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
       c.model = c.bot.car;
     }

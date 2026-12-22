@@ -1,0 +1,1966 @@
+/*
+ * THE GT3 GAME ON RYUSEI RING: the garage a car is picked in, a race against
+ * eleven others or a clear track and a clock, and the film of it. The shell
+ * drives it exactly as it drives a ride (rideTick in src/main.js, and
+ * ../ride.js, which this answers the same questions as): the quad is held
+ * where it is parked, `frame` is called once a frame, `cam` is where the lens
+ * goes and `aim` turns it.
+ *
+ * What a race is, is ./race.js; how a car drives is ../../car/carmodel.js;
+ * who else is in it is ./driver.js. This file is the pilot's own seat.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { P, poseOf } from '../../car/drawncar.js';
+import { CarSound } from '../../car/carsound.js';
+import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
+import { GT3_BODIES } from '../../car/cars-gt3.js';
+import { pointAt, ring, NAME } from '../../maps/gtring/course.js';
+import { FilmScreen } from '../../ui/filmscreen.js';
+import { Race, LEVELS } from './race.js';
+import { Driver, DRIVERS } from './driver.js';
+import { racePath, speedsFor } from './line.js';
+import { Hands } from './hands.js';
+import {
+  Hud, colourOf, el, fmt, signed,
+} from './hud.js';
+import { Cockpit } from './cockpit.js';
+import {
+  Director, HEAD, Log, cutsOf, nearestS,
+} from './replay.js';
+import { DriveLine } from './driveline.js';
+import { TrackFx } from './trackfx.js';
+
+/* How much of the driving is done for whoever is at the wheel. */
+export const HELP = [
+  { id: 'full', name: 'Full', about: 'Brakes for the corners. You steer and go.' },
+  { id: 'some', name: 'Some', about: 'You brake. The car keeps itself tidy.' },
+  { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
+];
+const LAPS = [2, 3, 5, 8, 12];
+const RIVALS = [3, 5, 7, 9, 11];
+const VOICE = {
+  v8: 'gt8', v10: 'gt10', flat6: 'gtflat', i6t: 'gt6t',
+};
+const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
+const CAM_NAMES = {
+  chase: 'Chase cam', far: 'Far chase', bonnet: 'Bonnet cam', cockpit: 'Cockpit',
+};
+
+const PREF_KEY = 'webfpv.gt.prefs.v1';
+const BEST_KEY = 'webfpv.gt.best.v1.';
+const GHOST_KEY = 'webfpv.gt.ghost.v1.';
+const GHOST_MS = 100;
+const read = (key, or) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v === null ? or : v;
+  } catch (e) {
+    return or;
+  }
+};
+const write = (key, v) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch (e) {
+    /* full, or private: it lasts the session */
+  }
+};
+function readPrefs() {
+  const p = read(PREF_KEY, {}) || {};
+  const int = (v, n, or) => (Number.isInteger(v) && v >= 0 && v < n ? v : or);
+  return {
+    car: GT3_ORDER.includes(p.car) ? p.car : 'shiden',
+    livery: int(p.livery, 3, 0),
+    laps: int(p.laps, LAPS.length, 1),
+    rivals: int(p.rivals, RIVALS.length, 4),
+    level: int(p.level, LEVELS.length, 0),
+    help: int(p.help, HELP.length, 0),
+    manual: p.manual === true,
+    line: p.line !== false,
+    ghost: p.ghost !== false,
+    cam: CAMS.includes(p.cam) ? p.cam : 'chase',
+  };
+}
+export function bestOf(car) {
+  const b = read(BEST_KEY + car, null);
+  return b && b.t > 20 && b.t < 900 && Array.isArray(b.splits) ? b : null;
+}
+
+/* What a friend's lens is given, and what it counts as having in frame:
+ * as ../ride.js has it, for something longer and quicker than a bike. */
+const FILM_TILT = (25 * Math.PI) / 180;
+const FILM_COS = 0.42;
+const FILM_FAR = 95;
+const FILMER_GONE_MS = 600;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
+
+export class GtGame {
+  constructor(dh, root, env = {}) {
+    this.dh = dh;
+    this.env = env;
+    this.cars = dh.bikes;
+    this.prefs = readPrefs();
+    this.hands = new Hands();
+    this.hud = root ? new Hud(root) : null;
+    this.cam = [0, 0, 0, 0, 0, 1];
+    this.quat = new THREE.Quaternion();
+    this.useQuat = false;
+    this.fov = 60;
+    this.t = 0;
+    this.state = 'garage';
+    this.race = null;
+    this.me = -1;
+    this.filmers = new Map();
+    this.friend = 0;
+    this.camPos = null;
+    this.look = {
+      yaw: 0, dip: 0, dipV: 0, lean: 0, t: 0, ready: false,
+    };
+    this.sent = {
+      x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false,
+    };
+    this.e = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.e2 = new THREE.Euler(0, 0, 0, 'YZX');
+    this.q1 = new THREE.Quaternion();
+    this.q2 = new THREE.Quaternion();
+    this.v1 = new THREE.Vector3();
+    this.v2 = new THREE.Vector3();
+    this.m1 = new THREE.Matrix4();
+    this.R = ring();
+    this.path = racePath();
+    this.sounds = new Map();
+    this.others = [];
+    this.fx = new TrackFx(dh.bikes.group.parent || env.scene, dh.quality);
+    this.line = new DriveLine(env.scene, dh.quality);
+    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
+    this.cockpit = null;
+    this.selected = 0;
+    this.mountTouch();
+    this.garage();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The garage                                                        */
+  /* ---------------------------------------------------------------- */
+
+  entryOf(car, livery) {
+    return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery);
+  }
+
+  garage() {
+    this.leaveRace();
+    this.state = 'garage';
+    this.camPos = null;
+    this.me = this.entryOf(this.prefs.car, this.prefs.livery);
+    this.cars.race(true, this.me);
+    this.spinAt = this.spinAt || 0;
+    if (this.hud) {
+      this.hud.race.hidden = true;
+      this.hud.lamp(-1);
+      this.hud.tip.hidden = true;
+      this.hud.hurry(0);
+      this.page();
+    }
+    this.dh.self.on = false;
+    this.stand();
+  }
+
+  /* The car that is picked, on the grid's own slot with the stand over it. */
+  stand() {
+    const b = this.cars.bikes[this.me];
+    this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    const s = this.R.startS - 14;
+    pointAt(s, 1.6, this.v1);
+    const p = b.pose;
+    p.fill(0);
+    p[P.x] = this.v1.x;
+    p[P.y] = this.v1.y;
+    p[P.z] = this.v1.z;
+    const i = Math.round(s / this.R.step);
+    p[P.hx] = this.R.hx[i];
+    p[P.hz] = this.R.hz[i];
+    p[P.steer] = -0.3;
+    this.cars.show(b);
+  }
+
+  rowsOf() {
+    const p = this.prefs;
+    const spec = GT3_CARS[p.car];
+    const turn = (list, v, d) => (v + d + list.length) % list.length;
+    return [
+      {
+        name: 'Car',
+        value: spec.name,
+        turn: (d) => {
+          p.car = GT3_ORDER[turn(GT3_ORDER, GT3_ORDER.indexOf(p.car), d)];
+        },
+      },
+      {
+        name: 'Paint',
+        value: GT3_BODIES[p.car].liveries[p.livery].name,
+        turn: (d) => {
+          p.livery = (p.livery + d + 3) % 3;
+        },
+      },
+      {
+        name: 'Laps',
+        value: String(LAPS[p.laps]),
+        turn: (d) => {
+          p.laps = turn(LAPS, p.laps, d);
+        },
+      },
+      {
+        name: 'Rivals',
+        value: String(RIVALS[p.rivals]),
+        turn: (d) => {
+          p.rivals = turn(RIVALS, p.rivals, d);
+        },
+      },
+      {
+        name: 'How quick',
+        value: LEVELS[p.level].name,
+        turn: (d) => {
+          p.level = turn(LEVELS, p.level, d);
+        },
+      },
+      {
+        name: 'Help',
+        value: HELP[p.help].name,
+        about: HELP[p.help].about,
+        turn: (d) => {
+          p.help = turn(HELP, p.help, d);
+        },
+      },
+      {
+        name: 'Gears',
+        value: p.manual ? 'Yours' : 'Automatic',
+        turn: () => {
+          p.manual = !p.manual;
+        },
+      },
+      { go: 'Race', act: () => this.start(false) },
+      { go: 'Practice', act: () => this.start(true) },
+      ...(this.env.onFilm ? [{ go: 'Film them instead', act: () => this.env.onFilm() }] : []),
+    ];
+  }
+
+  page() {
+    if (!this.hud) {
+      return;
+    }
+    const spec = GT3_CARS[this.prefs.car];
+    const best = bestOf(this.prefs.car);
+    const node = el('div', 'gt-page');
+    node.append(el('span', 'gt-kick', NAME), el('h2', '', spec.name), el('p', '', spec.about));
+    const stats = el('div', 'gt-stats');
+    const top = Math.max(...spec.torque.map((q) => q[1] * q[0])) / spec.mass;
+    const bar = (name, v, c) => {
+      const i = el('i');
+      i.style.setProperty('--w', `${Math.round(100 * clamp(v, 0.08, 1))}%`);
+      i.style.setProperty('--c', c);
+      stats.append(el('span', '', name), i);
+    };
+    bar('Power', (top - 2050) / 900 + 0.35, '#ffc83d');
+    bar('Turning', (2250 - spec.inertia) / 560 + 0.25, '#58e6a8');
+    bar('Brakes', (spec.gripF - 1.5) * 6 + (1 - spec.bias) * 0.8, '#ff7a62');
+    bar('Steady', (spec.frontShare - 0.38) * 7, '#7fb8f0');
+    node.append(stats);
+    if (best) {
+      node.append(el('p', '', `Your best lap ${fmt(best.t)}`));
+    }
+    const rows = this.rowsOf();
+    this.selected = Math.min(this.selected, rows.length - 1);
+    const pair = el('div', 'gt-row2');
+    rows.forEach((r, i) => {
+      const on = i === this.selected;
+      if (r.go) {
+        const b = el('button', `gt-go${on ? ' on' : ''}`, r.go);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          b.blur();
+          this.selected = i;
+          r.act();
+        });
+        (i === 7 ? node : pair).append(b);
+        return;
+      }
+      const o = el('div', `gt-opt${on ? ' on' : ''}`);
+      const go = (d) => {
+        this.selected = i;
+        r.turn(d);
+        this.changed();
+      };
+      const l = el('button', '', '\u2039');
+      const n = el('button', '', '\u203a');
+      l.type = 'button';
+      n.type = 'button';
+      l.setAttribute('aria-label', `${r.name}, back`);
+      n.setAttribute('aria-label', `${r.name}, on`);
+      l.addEventListener('click', (e) => {
+        e.stopPropagation();
+        go(-1);
+      });
+      n.addEventListener('click', (e) => {
+        e.stopPropagation();
+        go(1);
+      });
+      o.addEventListener('click', () => go(1));
+      o.append(el('span', '', r.name), l, el('b', '', r.value), n);
+      node.append(o);
+      if (r.about && on) {
+        node.append(el('p', '', r.about));
+      }
+    });
+    if (pair.childElementCount) {
+      node.append(pair);
+    }
+    this.hud.showPage(node);
+  }
+
+  changed() {
+    write(PREF_KEY, this.prefs);
+    const k = this.entryOf(this.prefs.car, this.prefs.livery);
+    if (k !== this.me) {
+      this.cars.hide(this.me);
+      this.me = k;
+      this.cars.race(true, k);
+      this.stand();
+    }
+    this.page();
+  }
+
+  move(way) {
+    const rows = this.rowsOf();
+    if (way === 'up' || way === 'down') {
+      this.selected = (this.selected + (way === 'up' ? -1 : 1) + rows.length) % rows.length;
+      this.page();
+      return;
+    }
+    const r = rows[this.selected];
+    if (way === 'go') {
+      if (r.go) {
+        r.act();
+      } else {
+        /* Enter on a choice is off to the race: everything has an answer */
+        this.selected = 7;
+        this.page();
+      }
+    } else if (r.turn) {
+      r.turn(way === 'left' ? -1 : 1);
+      this.changed();
+    } else if (this.selected >= 8) {
+      this.selected = this.selected === 8 ? Math.min(9, rows.length - 1) : 8;
+      this.page();
+    }
+  }
+
+  /* A radio's sticks and a pad's buttons, on a page. */
+  menu(ch) {
+    for (const h of this.hands.take()) {
+      if (this.busy()) {
+        return;
+      }
+      if (this.state === 'garage') {
+        this.move(h === 'a' ? 'go' : h);
+      } else if (this.state === 'done' && h === 'a') {
+        this.start(this.race.practice);
+        return;
+      }
+    }
+    if (!ch || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
+      return;
+    }
+    const x = Math.abs(ch.roll) > 0.6 ? Math.sign(ch.roll) : 0;
+    const y = Math.abs(ch.pitch) > 0.6 ? Math.sign(ch.pitch) : 0;
+    const k = Math.abs(ch.yaw) > 0.7 ? 1 : 0;
+    const was = this.sticks || [0, 0, 0];
+    if (this.state === 'garage') {
+      if (x && x !== was[0]) {
+        this.move(x < 0 ? 'left' : 'right');
+      }
+      if (y && y !== was[1]) {
+        this.move(y < 0 ? 'up' : 'down');
+      }
+    }
+    if (k && !was[2] && this.sticks) {
+      if (this.state === 'garage') {
+        this.move('go');
+      } else if (this.state === 'done') {
+        this.start(this.race.practice);
+      }
+    }
+    this.sticks = [x, y, k];
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The race                                                          */
+  /* ---------------------------------------------------------------- */
+
+  leaveRace() {
+    this.unwatch(true);
+    if (this.cockpit) {
+      this.cockpit.show(false);
+    }
+    this.useQuat = false;
+    this.race = null;
+    this.log = null;
+    this.reel = null;
+    this.cars.ghostHide();
+    this.fx.clear();
+    this.line.show(false);
+    this.quiet();
+  }
+
+  quiet() {
+    for (const s of this.sounds.values()) {
+      s.dispose();
+    }
+    this.sounds.clear();
+    this.others = [];
+  }
+
+  /* `room`, if it is one: { at, cars: [{ id, name, entry, slot }], slot,
+   * laps, bots } (../../net/, by way of `gate`). */
+  start(practice, room = null) {
+    this.leaveRace();
+    const p = this.prefs;
+    const seed = room ? room.seed : (Math.floor(performance.now() * 7) % 100000) + 1;
+    this.me = this.entryOf(p.car, p.livery);
+    const free = this.cars.entries.map((e, k) => k).filter((k) => k !== this.me && !(room && room.cars.some((c) => c.entry === k)));
+    /* the ones there are, in an order that is this race's own */
+    for (let i = free.length - 1; i > 0; i -= 1) {
+      const j = (seed * (i + 7) * 31 + i * 13) % (i + 1);
+      [free[i], free[j]] = [free[j], free[i]];
+    }
+    const bots = practice ? 0 : (room ? room.bots : RIVALS[p.rivals]);
+    const field = free.slice(0, bots);
+    const n = field.length + 1 + (room ? room.cars.length : 0);
+    this.laps = room ? room.laps : LAPS[p.laps];
+    this.race = new Race({
+      laps: this.laps,
+      level: p.level,
+      practice,
+      seed,
+      bots: field.length,
+      field: field.map((k) => ({ car: this.cars.entries[k].car, k })),
+      shuffle: seed % DRIVERS.length,
+      player: {
+        car: p.car, slot: room ? room.slot : Math.round((n - 1) * 0.65), livery: p.livery,
+      },
+      guests: room ? room.cars.map((c) => ({
+        id: c.id, name: c.name, car: this.cars.entries[c.entry].car, slot: c.slot, k: c.entry,
+      })) : [],
+    });
+    this.player = this.race.player;
+    this.player.k = this.me;
+    this.driving = true;
+    this.state = 'race';
+    this.t = 0;
+    this.off = 0;
+    this.lead = 0;
+    this.auto = 0;
+    this.camPos = null;
+    this.look.ready = false;
+    this.result = null;
+    this.endAt = 0;
+    this.lapGhost = [];
+    this.top = 0;
+    const m = this.player.model;
+    m.auto = !p.manual;
+    this.helpWith(m);
+    this.speeds = speedsFor(m.spec, 0.93);
+    this.best = bestOf(p.car);
+    this.ghost = practice && this.best ? read(GHOST_KEY + p.car, null) : null;
+    this.gi = 0;
+    this.cars.race(true, this.me);
+    this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
+    this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
+    this.log = new Log(this.cars, practice ? 420 : this.laps * 95 + 60);
+    this.line.show(p.line && p.help < 2);
+    if (this.hud) {
+      const H = this.hud;
+      H.showPage(null);
+      H.race.hidden = false;
+      H.setField(this.race.cars.map((c) => ({ player: c.player, colour: this.colour(c) })));
+      H.lamp(practice ? -1 : 0);
+      H.tip.hidden = false;
+      H.tip.textContent = this.tips();
+      this.tipMs = practice ? 7000 : 9000;
+    }
+    this.mountSound();
+    this.pose(0);
+    this.cars.park();
+    this.lens(0, false);
+  }
+
+  colour(c) {
+    return this.cars.bikes[c.k] ? this.cars.bikes[c.k].livery.body : 0x888888;
+  }
+
+  tips() {
+    const h = this.prefs.help;
+    if (this.hasTouch) {
+      return `Drag on the left to steer. Go${h === 0 ? ', and it brakes for the corners' : ' and Brake are on the right'}.`;
+    }
+    const brakes = h === 0 ? 'It brakes for the corners, you pick the line.' : 'Follow the arrows on the road: red is where to brake.';
+    if (this.hands.who === 'pad') {
+      return `Right trigger to go, left to brake, stick to steer. ${h < 2 ? brakes : ''}\nY: camera. X: look back.${this.prefs.manual ? ' Bumpers: gears.' : ''} Hold A: handbrake.`;
+    }
+    return `W or stick forward to go, S or stick back to brake, A and D or stick to steer.\n${h < 2 ? `${brakes}\n` : ''}V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' E and Q: gears.' : ''}`;
+  }
+
+  helpWith(m) {
+    const h = this.prefs.help;
+    Object.assign(m.aids, h === 0 ? {
+      abs: 1, tc: 1, esc: 0.75, steer: 1,
+    } : (h === 1 ? {
+      abs: 1, tc: 0.85, esc: 0.3, steer: 1,
+    } : {
+      abs: 0.9, tc: 0.55, esc: 0, steer: 0.72,
+    }));
+  }
+
+  /*
+   * THE HELP: with all of it on, the brake is worked for the corner ahead
+   * when the driver has not, off the same table of speeds the arrows on the
+   * road are coloured by; and the throttle is eased, never cut, where it
+   * would only push the car wide.
+   */
+  assist(I, m) {
+    const c = this.player;
+    const n = this.R.n;
+    const i = c.at.i;
+    const ahead = (i + 2 + Math.round((m.speed * 0.1) / this.R.step)) % n;
+    const want = this.speeds.v[ahead];
+    /* off its line a car goes round a tighter bend than the table knew */
+    const over = m.speed - want * 0.985;
+    const gas = I.throttle;
+    if (over > 0 && m.speed > 12) {
+      const b = clamp(over / 3.4, 0, 1);
+      if (b > I.brake) {
+        I.brake = b;
+        I.throttle = 0;
+        this.auto = 1;
+      }
+    } else if (over > -2 && Math.abs(m.accY || 0) > 9) {
+      I.throttle = Math.min(gas, 0.62);
+    } else {
+      this.auto = 0;
+    }
+  }
+
+  frame(dtMs, ch, paused) {
+    const dt = Math.min(0.1, dtMs / 1000);
+    const now = performance.now();
+    const H = this.hud;
+    if (H) {
+      H.flag('paused', H.box, 'is-paused', paused);
+    }
+    if (this.waiting) {
+      this.countIn();
+    }
+    if (this.state === 'garage') {
+      if (!paused) {
+        this.hands.read(dt, null, ch, true, 0);
+        this.menu(ch);
+        this.spinAt += dt;
+      }
+      if (this.state === 'garage') {
+        this.showroom(dt);
+        return;
+      }
+    }
+    if (this.reel) {
+      if (!paused) {
+        this.hands.read(dt, null, ch, true, 0);
+        this.menu(ch);
+      }
+      if (this.reel) {
+        this.playReel(paused ? 0 : dt);
+        if (H) {
+          H.tick(dtMs);
+        }
+        return;
+      }
+    }
+    const R = this.race;
+    const c = this.player;
+    const m = c.model;
+    if (!paused) {
+      const keys = this.env.keys && !this.busy() ? this.env.keys() : null;
+      const I = this.hands.read(dt, keys, ch, this.env.keyboard && this.env.keyboard(), m.speed);
+      for (const h of this.hands.take()) {
+        if (h === 'y') {
+          this.toggleCam();
+        } else if (h === 'up') {
+          this.rescue();
+        }
+      }
+      if (this.driving && this.prefs.help === 0 && R.phase === 'race') {
+        this.assist(I, m);
+      }
+      this.reverse(I, m);
+      R.step(dt, I);
+      this.heed();
+      this.t += dt;
+      this.feel(m, dt);
+    }
+    this.pose(paused ? 0 : R.acc);
+    if (!paused) {
+      if (R.clock > -2.5) {
+        this.log.put((R.clock + 2.5) * 1000, this.filmers.size ? this.shotOf(c) : null);
+      }
+      this.keepGhost(c);
+    }
+    this.chaseGhost(c);
+    this.fx.frame(this.cars.bikes, R, this.byK, paused ? 0 : dt, now);
+    this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < 2 && !c.done, dt);
+    this.lens(dt, paused);
+    this.hear(dtMs, paused);
+    this.paint(dtMs, now, paused);
+    if (!paused && this.endAt && this.t > this.endAt) {
+      this.finish();
+    }
+  }
+
+  /* Stopped, and the brake still held: backwards, as every road car's game
+   * has it; and off it again when the driver asks to go. */
+  reverse(I, m) {
+    if (!this.driving || this.race.phase !== 'race') {
+      return;
+    }
+    if (m.gear === -1) {
+      if (I.throttle > 0.1 && m.u > -1.5) {
+        m.gear = 1;
+        m.shiftT = 0;
+        return;
+      }
+      const go = I.brake;
+      I.brake = I.throttle;
+      I.throttle = go * 0.6;
+    } else if (I.brake > 0.5 && m.u < 0.7 && m.speed < 1.2) {
+      this.backT = (this.backT || 0) + 1;
+      if (this.backT > 12) {
+        this.backT = 0;
+        m.gear = -1;
+        m.shiftT = 0;
+      }
+    } else {
+      this.backT = 0;
+    }
+  }
+
+  /* What a body in the seat is told that the eye is not: the car's weight
+   * going over its nose and its side, and what is under the wheels. */
+  feel(m, dt) {
+    const L = this.look;
+    const g = 9.81;
+    const near = (k) => 1 - Math.exp(-dt * k);
+    L.fore = (L.fore || 0) + ((m.accX || 0) / g - (L.fore || 0)) * near(7);
+    L.over = (L.over || 0) + ((m.accY || 0) / g - (L.over || 0)) * near(7);
+    let rough = 0;
+    let howl = 0;
+    let loose = 0;
+    for (const w of m.wheels) {
+      rough += w.rough;
+      howl = Math.max(howl, w.kind === 'grass' || w.kind === 'gravel' ? 0 : w.speed);
+      loose += w.kind === 'grass' || w.kind === 'gravel' ? 0.25 : 0;
+    }
+    this.rough = rough / 4;
+    this.howl = howl;
+    this.loose = loose;
+    this.kerb = m.wheels.some((w) => w.kind === 'kerb');
+    this.top = Math.max(this.top, m.speed);
+    this.shake = Math.max(0, (this.shake || 0) - dt * 3);
+    if (this.kerb && m.speed > 12) {
+      this.shake = Math.max(this.shake, 0.32);
+    }
+    this.rumbleT = (this.rumbleT || 0) - dt;
+    if (this.rumbleT <= 0) {
+      this.rumbleT = 0.1;
+      const lock = m.wheels.reduce((a, w) => Math.max(a, w.slide), 0);
+      const a = this.kerb ? 0.45 : (this.loose ? 0.5 : 0);
+      const b = clamp((lock - 1) * 0.35, 0, 0.6);
+      if ((a || b) && m.speed > 6) {
+        this.hands.rumble(a, Math.max(a * 0.5, b), 110);
+      }
+    }
+  }
+
+  /* What has happened since last frame, to the ear, the eye and the hand. */
+  heed() {
+    const R = this.race;
+    const me = this.player;
+    const H = this.hud;
+    const S = this.sounds.get('me');
+    for (const e of R.events) {
+      const mine = e.car === me;
+      switch (e.kind) {
+        case 'light':
+          if (H) {
+            H.lamp(e.n);
+          }
+          if (S) {
+            S.event('count');
+          }
+          break;
+        case 'go':
+          if (H) {
+            H.lamp(-1);
+            H.say('GO!', 900, 'good');
+          }
+          if (S) {
+            S.event('go');
+            S.cheer(true);
+          }
+          break;
+        case 'place':
+          if (mine && R.clock > 4 && H) {
+            const up = e.to < e.from;
+            H.pos.className = `gt-pos ${up ? 'is-up' : 'is-down'}`;
+            this.posMs = 900;
+            if (S && up) {
+              S.event('good');
+            }
+          }
+          break;
+        case 'sector':
+          if (mine && H && this.best && this.best.splits[e.n]) {
+            H.gapTo(e.time - this.best.splits[e.n]);
+          }
+          break;
+        case 'lap':
+          if (mine) {
+            this.lapDone(e);
+          } else if (e.fast && R.fastest && H && me.lap > 1) {
+            H.tell(`Fastest lap: ${e.car.name}, ${fmt(e.time)}`);
+          }
+          break;
+        case 'off':
+          if (mine && H && !R.practice) {
+            this.offs = (this.offs || 0) + 1;
+          }
+          if (mine && R.practice && H && me.lap > 0) {
+            H.tell('All four wheels off: this lap will not count', 2000, true);
+          }
+          break;
+        case 'warn':
+          if (mine && H && e.n % 3) {
+            H.tell(`Track limits, warning ${e.n % 3} of 2`, 2200, true);
+          }
+          break;
+        case 'penalty':
+          if (mine && H) {
+            H.tell(`Track limits: ${e.s} seconds added`, 2800, true);
+            if (S) {
+              S.event('lose');
+            }
+          }
+          break;
+        case 'hit': {
+          const near = mine || e.other === me;
+          this.fx.hit(e, this.cars.bikes[e.car.k]);
+          if (near) {
+            const h = clamp(e.hard / 9, 0, 1);
+            if (S) {
+              S.event(h > 0.12 ? 'hit' : 'post', h);
+            }
+            this.shake = Math.max(this.shake || 0, 0.4 + h * 1.6);
+            this.hands.rumble(0.4 + h, h, 90 + 200 * h);
+          }
+          break;
+        }
+        case 'finish':
+          if (mine) {
+            this.over(e);
+          }
+          break;
+        default:
+      }
+    }
+    R.events.length = 0;
+  }
+
+  lapDone(e) {
+    const H = this.hud;
+    const p = this.prefs;
+    const was = this.best;
+    const better = e.ok && (!was || e.time < was.t);
+    if (better) {
+      this.best = { t: e.time, splits: e.splits };
+      write(BEST_KEY + p.car, this.best);
+      if (this.lapGhost.length > 60) {
+        write(GHOST_KEY + p.car, this.lapGhost);
+        if (this.race.practice) {
+          this.ghost = this.lapGhost;
+        }
+      }
+      this.newBest = true;
+    }
+    this.lapGhost = [];
+    this.gi = 0;
+    if (!H) {
+      return;
+    }
+    if (!e.ok) {
+      H.tell(`Lap ${e.n} did not count: ${fmt(e.time)}`, 2600, true);
+    } else {
+      H.gapTo(was ? e.time - was.t : 0, was ? 3600 : 0);
+      const fast = e.fast && !this.race.practice;
+      if (better && was) {
+        H.say(fast ? 'Fastest lap!' : 'New best!', 1300, 'good');
+      }
+      H.tell(`Lap ${e.n}: ${fmt(e.time)}`, 2600);
+    }
+    const S = this.sounds.get('me');
+    if (S && better) {
+      S.event('bank');
+    }
+    if (!this.race.practice && e.n === this.laps - 1 && !this.player.done) {
+      H.say('Last lap!', 1500);
+    }
+  }
+
+  /* The flag: the car is driven on by somebody who knows the way, and the
+   * others are given time to come home. */
+  over(e) {
+    const c = this.player;
+    this.driving = false;
+    this.endAt = this.t + 5.2;
+    if (this.hud) {
+      this.hud.say(c.place === 1 ? 'You win!' : 'Finish!', 2600, c.place <= 3 ? 'good' : '');
+      this.hud.tip.hidden = true;
+    }
+    const S = this.sounds.get('me');
+    if (S) {
+      S.event('bank');
+      S.cheer(true);
+    }
+    void e;
+    this.handOver(c);
+  }
+
+  handOver(c) {
+    const who = { ...DRIVERS[0], name: c.name };
+    const D = new Driver(c.spec, who, 0.72, 5);
+    D.put(c.s, c.d, c.speed);
+    const m = c.model;
+    D.car = m;
+    m.world.ground = D.ground;
+    D.ground.forget();
+    m.auto = true;
+    Object.assign(m.aids, {
+      steer: 0, abs: 1, tc: 1, esc: 0.6,
+    });
+    if (m.gear < 1) {
+      m.gear = 1;
+    }
+    c.bot = D;
+  }
+
+  finish() {
+    this.endAt = 0;
+    const R = this.race;
+    /* the rest of them are run home in their absence */
+    const L = this.R.length;
+    for (const c of R.cars) {
+      if (!c.done) {
+        const left = Math.max(0, this.laps * L - c.dist);
+        const v = c.bot ? L / (speedsFor(c.spec, 1).time / Math.max(0.6, c.pace)) : 40;
+        c.time = R.clock + left / v;
+        c.est = true;
+        c.finLap = this.laps;
+      }
+    }
+    const list = R.cars.slice().sort((a, b) => (a.time + a.penalty) - (b.time + b.penalty));
+    list.forEach((c, i) => {
+      c.place = i + 1;
+    });
+    this.result = { list, place: this.player.place };
+    this.state = 'done';
+    this.keepResult();
+    this.startReel();
+    this.results();
+  }
+
+  keepResult() {
+    const key = 'webfpv.gt.wins.v1';
+    const w = read(key, {}) || {};
+    const l = LEVELS[this.prefs.level].id;
+    const was = w[l];
+    if (!(was > 0) || this.player.place < was) {
+      w[l] = this.player.place;
+      write(key, w);
+    }
+  }
+
+  results() {
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    const R = this.race;
+    const c = this.player;
+    const { list, place } = this.result;
+    const node = el('div', 'gt-page gt-res');
+    const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
+    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} laps, ${LEVELS[this.prefs.level].name}`));
+    const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
+    if (this.newBest) {
+      h.append(el('span', 'gt-new', 'New best lap'));
+    }
+    node.append(h);
+    const T = el('div', 'gt-table');
+    const lead = list[0].time + list[0].penalty;
+    const fast = R.fastest && R.fastest.car;
+    list.forEach((q, i) => {
+      const d = el('div', `${q === c ? 'is-me' : ''}${q === fast ? ' is-fast' : ''}`);
+      const u = el('u');
+      u.style.background = colourOf(this.colour(q));
+      const t = q.time + q.penalty;
+      d.append(el('i', '', String(i + 1)), u, el('b', '', `${q.name}${q.penalty ? `  +${q.penalty} s` : ''}`),
+        el('span', '', i ? signed(t - lead, 1) : fmt(t, 1)), el('span', '', q.best < 1e6 ? fmt(q.best) : ''));
+      T.append(d);
+    });
+    node.append(T);
+    const facts = el('div', 'gt-facts');
+    const fact = (k, v) => {
+      const d = el('div');
+      d.append(el('b', '', v), document.createTextNode(k));
+      facts.append(d);
+    };
+    fact('Best lap', c.best < 1e6 ? fmt(c.best) : 'None');
+    fact('Top speed', `${Math.round(this.top * 3.6)} km/h`);
+    fact('Places made', `${c.slot + 1 - place > 0 ? '+' : ''}${c.slot + 1 - place}`);
+    fact('Contacts', String(c.hits));
+    node.append(facts);
+    const act = (text, fn, first, to) => {
+      const b = el('button', `gt-go${first ? ' on' : ''}`, text);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        b.blur();
+        fn();
+      });
+      to.append(b);
+    };
+    act('Race again', () => this.start(false), true, node);
+    const pair = el('div', 'gt-row2');
+    act('Watch the film', () => this.watch(), false, pair);
+    act('The garage', () => this.garage(), false, pair);
+    node.append(pair);
+    H.race.hidden = true;
+    H.hurry(0);
+    H.showPage(node);
+  }
+
+  /* R: back on the road, where it was left; and in practice the lap again
+   * from the last corner. */
+  rescue() {
+    const R = this.race;
+    if (!R || this.state !== 'race' || !this.driving || R.phase !== 'race') {
+      return;
+    }
+    const c = this.player;
+    if (R.practice) {
+      R.placeCar(c, this.R.startS - 160, 0, 38);
+      c.dist = Math.max(0, c.lap - 1) * this.R.length - 160;
+      c.lap = Math.max(0, c.lap - 1);
+      c.lapOk = true;
+      c.sector = 0;
+      this.lapGhost = [];
+      this.gi = 0;
+    } else {
+      if (this.t - (this.rescued || -9) < 2.5) {
+        return;
+      }
+      this.rescued = this.t;
+      R.bringBack(c);
+      c.model.reset({
+        x: c.x, z: c.z, hx: this.R.hx[c.at.i], hz: this.R.hz[c.at.i], speed: 8,
+      });
+    }
+    this.camPos = null;
+    this.look.ready = false;
+    if (this.hud) {
+      this.hud.black.classList.add('on');
+      requestAnimationFrame(() => requestAnimationFrame(() => this.hud && this.hud.black.classList.remove('on')));
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Where the cars are drawn                                          */
+  /* ---------------------------------------------------------------- */
+
+  /* Drawn where they are by now and not at the last whole step. */
+  pose(ahead) {
+    const R = this.race;
+    for (const c of R.cars) {
+      const b = this.cars.bikes[c.k];
+      if (!b || !c.model) {
+        continue;
+      }
+      const m = c.model;
+      poseOf(m, c.player && !c.bot ? this.hands.input : (c.bot && c.bot.input), b.pose);
+      b.pose[P.x] += m.vx * ahead;
+      b.pose[P.z] += m.vz * ahead;
+      if (R.phase === 'grid') {
+        b.pose[P.brake] = 1;
+      }
+      b.name = c.name;
+      this.cars.show(b);
+    }
+    const b = this.cars.bikes[this.me];
+    const p = b.pose;
+    const m = this.player.model;
+    const S = this.dh.self;
+    S.on = true;
+    S.x = p[P.x];
+    S.y = p[P.y];
+    S.z = p[P.z];
+    S.hx = p[P.hx];
+    S.hz = p[P.hz];
+    S.vx = m.vx;
+    S.vy = 0;
+    S.vz = m.vz;
+    const w = this.sent;
+    w.x = S.x;
+    w.y = S.y;
+    w.z = S.z;
+    this.e2.set(p[P.roll], Math.atan2(-p[P.hz], p[P.hx]), p[P.pitch], 'YZX');
+    this.q1.setFromEuler(this.e2);
+    w.qx = this.q1.x;
+    w.qy = this.q1.y;
+    w.qz = this.q1.z;
+    w.qw = this.q1.w;
+  }
+
+  wire() {
+    return this.sent;
+  }
+
+  /* The best lap, a tenth of a second at a time: x, z and the way it faces,
+   * whole centimetres. */
+  keepGhost(c) {
+    if (!(c.lap > 0) || c.done) {
+      return;
+    }
+    const t = this.race.clock - c.lapStart;
+    const i = this.lapGhost.length / 4;
+    if (t * 1000 >= i * GHOST_MS && i < 1800) {
+      this.lapGhost.push(Math.round(c.x * 100), Math.round(c.z * 100), Math.round(c.hx * 1000), Math.round(c.hz * 1000));
+    }
+  }
+
+  chaseGhost(c) {
+    const D = this.ghost;
+    if (!Array.isArray(D) || D.length < 240 || !this.race.practice || !this.prefs.ghost || !(c.lap > 0)) {
+      this.cars.ghostHide();
+      return;
+    }
+    const t = ((this.race.clock - c.lapStart) * 1000) / GHOST_MS;
+    const i = Math.floor(t);
+    if (i < 0 || (i + 2) * 4 > D.length) {
+      this.cars.ghostHide();
+      return;
+    }
+    const u = t - i;
+    const at = (k) => D[i * 4 + k] + (D[i * 4 + 4 + k] - D[i * 4 + k]) * u;
+    const x = at(0) / 100;
+    const z = at(1) / 100;
+    if ((x - c.x) ** 2 + (z - c.z) ** 2 < 20) {
+      this.cars.ghostHide();
+      return;
+    }
+    const g = this.gp || (this.gp = [0, 0, 0, 1, 0]);
+    g[0] = x;
+    g[1] = this.dh.ground.floor(x, z);
+    g[2] = z;
+    g[3] = at(2) / 1000;
+    g[4] = at(3) / 1000;
+    this.cars.ghostPut(this.me, g);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The lens                                                          */
+  /* ---------------------------------------------------------------- */
+
+  showroom(dt) {
+    const p = this.cars.bikes[this.me].pose;
+    const a = 0.62 + Math.sin(this.spinAt * 0.16) * 0.7;
+    const fx = p[P.hx];
+    const fz = p[P.hz];
+    const c = Math.cos(a);
+    const s = -Math.sin(a);
+    const dx = fx * c - fz * s;
+    const dz = fz * c + fx * s;
+    const cam = this.cam;
+    const r = 6.7;
+    cam[0] = p[P.x] + dx * r;
+    cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
+    cam[2] = p[P.z] + dz * r;
+    cam[3] = p[P.x];
+    cam[4] = p[P.y] + 0.62;
+    cam[5] = p[P.z];
+    this.useQuat = false;
+    this.shift = 0.4;
+    this.fov = 38;
+    this.fx.frame(null, null, null, dt, performance.now());
+  }
+
+  toggleCam() {
+    const live = this.live();
+    let mode = this.prefs.cam;
+    if (this.camMode === 'friend') {
+      const i = live.findIndex((f) => f.id === this.friend) + 1;
+      if (i < live.length) {
+        this.friend = live[i].id;
+        this.say(`${live[i].name}'s camera`);
+        return;
+      }
+      this.camMode = '';
+      mode = CAMS[0];
+    } else {
+      const i = CAMS.indexOf(mode) + 1;
+      if (i >= CAMS.length && live.length) {
+        this.camMode = 'friend';
+        this.friend = live[0].id;
+        this.say(`${live[0].name}'s camera`);
+        return;
+      }
+      mode = CAMS[i % CAMS.length];
+    }
+    this.prefs.cam = mode;
+    write(PREF_KEY, this.prefs);
+    this.camPos = null;
+    this.look.ready = false;
+    this.say(CAM_NAMES[mode]);
+  }
+
+  say(text) {
+    if (this.hud) {
+      this.hud.tell(text, 1100);
+    }
+  }
+
+  lens(dt, paused) {
+    const c = this.player;
+    const m = c.model;
+    const b = this.cars.bikes[this.me];
+    const p = b.pose;
+    this.shift = 0;
+    if (this.camMode === 'friend') {
+      const f = this.filmers.get(this.friend);
+      if (f && performance.now() - f.at < FILMER_GONE_MS) {
+        this.inside(false);
+        this.through(f.x, f.y, f.z, f.q, f.bot, p[0], p[1] + 0.6, p[2]);
+        return;
+      }
+      this.camMode = '';
+      this.look.ready = false;
+    }
+    const mode = this.prefs.cam;
+    const inside = mode === 'cockpit' && !this.hands.back;
+    this.inside(inside);
+    if (this.hands.back) {
+      this.useQuat = false;
+      const cam = this.cam;
+      cam[0] = p[0] + p[3] * 0.2;
+      cam[1] = p[1] + 1.55;
+      cam[2] = p[2] + p[4] * 0.2;
+      cam[3] = p[0] - p[3] * 20;
+      cam[4] = p[1] + 0.7;
+      cam[5] = p[2] - p[4] * 20;
+      this.fov = 66;
+      this.camPos = null;
+      this.look.ready = false;
+      return;
+    }
+    if (inside || mode === 'bonnet') {
+      this.seat(dt, paused, inside, m, p, b);
+    } else {
+      this.chase(dt, paused, mode === 'far', m, p);
+    }
+  }
+
+  inside(on) {
+    if (on && !this.cockpit) {
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car);
+      this.cockpitOf = this.me;
+    }
+    if (this.cockpit && this.cockpitOf !== this.me) {
+      this.cockpit.dispose();
+      this.cockpit = null;
+      this.inside(on);
+      return;
+    }
+    if (this.cockpit) {
+      this.cockpit.show(on);
+    }
+  }
+
+  /*
+   * THE CHASE: behind the way the car is going more than the way it points,
+   * so a slide is seen from outside it; further back as it accelerates and
+   * nearer as it brakes, wider and lower with speed. It is hung on the car
+   * and not after it: what lags is the angle, never the distance, so the car
+   * is as sharp on the screen at two hundred and forty as it is on the grid.
+   */
+  chase(dt, paused, far, m, p) {
+    const cam = this.cam;
+    const L = this.look;
+    this.useQuat = false;
+    const v = m.speed;
+    let yaw = Math.atan2(p[4], p[3]);
+    if (v > 4 && m.u > 0) {
+      yaw += clamp(m.slip, -0.5, 0.5) * -0.42;
+    }
+    if (!L.ready) {
+      L.yaw = yaw;
+      L.pull = 0;
+      L.up = p[1];
+      L.ready = true;
+    }
+    let d = yaw - L.yaw;
+    d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+    const near = (k) => (paused ? 0 : 1 - Math.exp(-dt * k));
+    L.yaw += d * near(6.5 + v * 0.07);
+    L.pull += (clamp((L.fore || 0) * 0.34, -0.55, 0.42) - L.pull) * near(4);
+    L.up += (p[1] - L.up) * near(14);
+    const back = (far ? 7.6 : 5.35) + L.pull;
+    const high = far ? 2.55 : 1.82;
+    const hx = Math.cos(L.yaw);
+    const hz = Math.sin(L.yaw);
+    const fast = clamp((v - 12) / 58, 0, 1);
+    const t = (L.t += paused ? 0 : dt);
+    const q = (this.shake || 0) * 0.02 + fast * fast * 0.006 + (this.loose || 0) * 0.02 * clamp(v / 20, 0, 1);
+    const jx = q * Math.sin(t * 61);
+    const jy = q * Math.sin(t * 73 + 1);
+    cam[0] = p[0] - hx * back + jx * hz;
+    cam[1] = L.up + high - fast * 0.16 + jy;
+    cam[2] = p[2] - hz * back + jx * hx;
+    const floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
+    cam[1] = Math.max(cam[1], floor);
+    cam[3] = p[0] + hx * 6;
+    cam[4] = L.up + (far ? 1.05 : 0.98) + jy * 0.5;
+    cam[5] = p[2] + hz * 6;
+    this.fov = (far ? 52 : 57) + 15 * fast;
+  }
+
+  /* From the seat, or from the bonnet: the eye goes where the car goes, and
+   * only the head on its neck is late: down as it brakes, over in a corner,
+   * and looking a little into where it is being steered. */
+  seat(dt, paused, inside, m, p, b) {
+    const L = this.look;
+    const near = (k) => (paused ? 0 : 1 - Math.exp(-dt * k));
+    if (!L.ready) {
+      L.into = 0;
+      L.nod = 0;
+      L.ready = true;
+    }
+    const v = m.speed;
+    const into = clamp(m.steerAt * 1.1 + m.yawRate * 0.13, -0.3, 0.3) * clamp(v / 12, 0, 1);
+    L.into += (into - L.into) * near(5);
+    L.t += paused ? 0 : dt;
+    const t = L.t;
+    const q = (this.shake || 0) * 0.011 + clamp(v / 70, 0, 1) * 0.0016 + (this.loose || 0) * 0.008;
+    const fore = L.fore || 0;
+    const over = L.over || 0;
+    const car = b.car;
+    if (inside) {
+      this.v1.copy(this.cockpit.eye);
+      this.v1.x += clamp(-fore, -0.7, 1.3) * 0.028;
+      this.v1.y += -Math.abs(fore) * 0.006 + q * Math.sin(t * 67);
+      this.v1.z += -over * 0.016;
+    } else {
+      this.v1.set(car.body.axleF - 0.62, car.body.belt.length ? 1.0 : 1, 0);
+      this.v1.y += q * 0.6 * Math.sin(t * 67);
+    }
+    car.root.updateMatrixWorld(true);
+    this.v1.applyMatrix4(car.lean.matrixWorld);
+    this.cam[0] = this.v1.x;
+    this.cam[1] = this.v1.y;
+    this.cam[2] = this.v1.z;
+    const yaw = Math.atan2(-p[4], p[3]);
+    /* the horizon is half the driver's own neck's to keep */
+    this.e.set(p[5] * 0.7 - clamp(-fore, -0.5, 1.4) * 0.012 - (inside ? 0.055 : 0.05) + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * 0.55 + over * 0.012);
+    this.quat.setFromEuler(this.e);
+    this.useQuat = true;
+    this.cam[3] = this.cam[0] + p[3] * 10;
+    this.cam[4] = this.cam[1];
+    this.cam[5] = this.cam[2] + p[4] * 10;
+    this.fov = (inside ? 62 : 66) + 9 * clamp((v - 14) / 56, 0, 1);
+    if (inside) {
+      const c = this.player;
+      const D = this.dial || (this.dial = {});
+      D.revs = m.rpm / m.spec.redline;
+      D.gear = m.gear;
+      D.v = v;
+      D.place = this.race.practice ? '' : `P${c.place}`;
+      D.lap = this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
+      D.said = '';
+      this.cockpit.set(m.steerAt, D, performance.now());
+    }
+  }
+
+  through(x, y, z, q, bot, tx, ty, tz) {
+    const cam = this.cam;
+    cam[0] = x;
+    cam[1] = y;
+    cam[2] = z;
+    cam[3] = tx;
+    cam[4] = ty;
+    cam[5] = tz;
+    this.useQuat = true;
+    this.fov = 78;
+    this.quat.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(q);
+    this.v1.set(x, y, z);
+    this.v2.set(tx, ty, tz);
+    this.m1.lookAt(this.v1, this.v2, UP);
+    this.q2.setFromRotationMatrix(this.m1);
+    const off = this.quat.angleTo(this.q2);
+    this.quat.slerp(this.q2, bot ? 1 : (off < 1.25 ? 0.6 : 0));
+  }
+
+  aim(camera) {
+    if (this.useQuat) {
+      camera.quaternion.copy(this.quat);
+    }
+    /* a page is on the left: what it is about goes to the right of it */
+    if ((this.state === 'garage' || (this.reel && !this.screen)) && camera.aspect > 1.2) {
+      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
+    }
+    if (Math.abs(camera.fov - this.fov) > 0.02) {
+      camera.fov = this.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Friends filming                                                   */
+  /* ---------------------------------------------------------------- */
+
+  filmer(id, name, bot, x, y, z, qx, qy, qz, qw, now) {
+    let f = this.filmers.get(id);
+    if (!f) {
+      f = { id, q: new THREE.Quaternion() };
+      this.filmers.set(id, f);
+    }
+    f.name = name || 'A friend';
+    f.bot = bot;
+    f.x = x;
+    f.y = y;
+    f.z = z;
+    f.q.set(qx, qy, qz, qw);
+    f.at = now;
+  }
+
+  live() {
+    const now = performance.now();
+    const out = [];
+    for (const f of this.filmers.values()) {
+      if (now - f.at < FILMER_GONE_MS) {
+        out.push(f);
+      } else {
+        this.filmers.delete(f.id);
+      }
+    }
+    return out.sort((a, b) => (a.bot - b.bot) || (a.id - b.id));
+  }
+
+  /* What the nearest friend's lens has of the car now, or null. */
+  shotOf(c) {
+    let best = null;
+    let most = Infinity;
+    for (const f of this.live()) {
+      const dx = c.x - f.x;
+      const dy = c.y + 0.6 - f.y;
+      const dz = c.z - f.z;
+      const m = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (m > FILM_FAR || m < 1.5) {
+        continue;
+      }
+      this.v1.set(0, 0, -1).applyQuaternion(this.q1.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(f.q));
+      if ((this.v1.x * dx + this.v1.y * dy + this.v1.z * dz) / m < FILM_COS) {
+        continue;
+      }
+      const w = m + (f.bot ? 1000 : 0);
+      if (w < most) {
+        most = w;
+        best = f;
+      }
+    }
+    return best ? {
+      id: best.id, name: best.name, bot: best.bot, x: best.x, y: best.y, z: best.z, q: [best.q.x, best.q.y, best.q.z, best.q.w],
+    } : null;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The film                                                          */
+  /* ---------------------------------------------------------------- */
+
+  startReel() {
+    if (!this.log || this.log.n < 20) {
+      return;
+    }
+    this.inside(false);
+    this.cars.ghostHide();
+    this.line.show(false);
+    this.fx.clear();
+    this.reel = {
+      t: 0, i: 0, rate: 1, view: 0, lap: 0, last: 0, hint: 0,
+    };
+    this.director.key = '';
+  }
+
+  playReel(dt) {
+    const r = this.reel;
+    const T = this.log;
+    const D = T.data;
+    const w = T.stride;
+    r.t += dt * 1000 * r.rate;
+    if (r.t > T.ms) {
+      if (this.screen) {
+        r.t = T.ms;
+        if (r.rate > 0) {
+          this.screen.over();
+        }
+      } else {
+        r.t = 0;
+        r.i = 0;
+        r.lap = 0;
+      }
+    }
+    r.i = T.find(r.t, r.i);
+    const a = r.i * w;
+    const b = Math.min(T.n - 1, r.i + 1) * w;
+    const u = D[b] > D[a] ? clamp((r.t - D[a]) / (D[b] - D[a]), 0, 1) : 0;
+    const eye = this.cam;
+    this.cars.filmShow(D, a + HEAD, b + HEAD, u, r.t, eye);
+    const me = this.cars.bikes[this.me];
+    const p = me.pose;
+    r.hint = nearestS(this.R, p[0], p[2], r.hint);
+    const s = r.hint * this.R.step;
+    if (r.last > this.R.length * 0.8 && s < this.R.length * 0.2) {
+      r.lap += 1;
+    }
+    r.last = s;
+    const S = D[a + 1];
+    let by = '';
+    this.useQuat = false;
+    if (r.view === 1 && this.cockpitOf !== undefined) {
+      this.inside(true);
+      const m = this.player.model;
+      const seen = this.seen || (this.seen = {});
+      Object.assign(seen, {
+        speed: p[P.speed], steerAt: p[P.steer], yawRate: 0, rpm: p[P.revs] * m.spec.redline, spec: m.spec, gear: Math.round(p[P.gear]),
+      });
+      this.look.fore = 0;
+      this.look.over = 0;
+      this.shake = 0;
+      this.loose = 0;
+      this.seat(dt, false, true, seen, p, me);
+      by = 'From the driver\'s seat';
+    } else if (r.view === 0 && S >= 0) {
+      this.inside(false);
+      const f = T.shots[S];
+      const g = D[b + 1] >= 0 && T.shots[D[b + 1]].id === f.id ? T.shots[D[b + 1]] : f;
+      const v = g === f ? 0 : u;
+      this.q1.fromArray(f.q).slerp(this.q2.fromArray(g.q), v);
+      this.v2.set(f.x + (g.x - f.x) * v, f.y + (g.y - f.y) * v, f.z + (g.z - f.z) * v);
+      this.through(this.v2.x, this.v2.y, this.v2.z, this.q1, f.bot, p[0], p[1] + 0.6, p[2]);
+      this.director.key = '';
+      by = `Filmed by ${f.name}`;
+    } else {
+      this.inside(false);
+      const cam = this.director.frame(p, s, r.lap, dt * r.rate, r.view === 2 ? 'quad' : null);
+      for (let i = 0; i < 6; i += 1) {
+        this.cam[i] = cam[i];
+      }
+      this.fov = this.director.fov;
+      by = 'Filmed by the circuit';
+    }
+    this.fx.frame(this.cars.bikes, null, null, dt * r.rate, performance.now());
+    this.hearReel(dt * 1000, r.rate === 0 || dt === 0);
+    if (this.screen) {
+      this.screen.frame(r.t, by);
+    }
+  }
+
+  watch() {
+    if (!this.reel || this.screen || typeof document === 'undefined') {
+      return;
+    }
+    const r = this.reel;
+    if (!this.cockpit) {
+      this.inside(true);
+      this.inside(false);
+    }
+    r.t = 0;
+    r.i = 0;
+    r.lap = 0;
+    r.last = 0;
+    r.view = 0;
+    const H = this.hud;
+    H.showPage(null);
+    H.box.classList.add('is-film');
+    const place = this.result.place;
+    const names = [...new Set(this.log.shots.map((f) => f.name))];
+    this.screen = new FilmScreen(this.env.root || H.root, {
+      kicker: 'Your race',
+      title: NAME,
+      line: names.length ? `Filmed by ${names.slice(0, 3).join(', ')}` : `${this.player.spec.name}, ${place === 1 ? 'the winner' : `P${place}`}`,
+      ms: this.log.ms,
+      cuts: cutsOf(this.log, this.me, this.director),
+      views: ['The broadcast', 'Driver\'s seat', 'Quad behind'],
+      canvas: this.env.canvas,
+      audio: this.env.audio,
+      file: `webFPV ${NAME} P${place}`,
+    }, {
+      seek: (t) => {
+        r.t = t;
+        r.i = 0;
+        r.last = 0;
+        r.lap = 0;
+        this.director.key = '';
+        this.look.ready = false;
+        this.fx.clear();
+      },
+      play: (on) => {
+        r.rate = on ? 1 : 0;
+      },
+      view: (i) => {
+        r.view = i;
+        this.director.key = '';
+        this.look.ready = false;
+      },
+      close: () => this.unwatch(),
+    });
+  }
+
+  unwatch(quietly = false) {
+    if (!this.screen) {
+      return;
+    }
+    this.screen.dispose();
+    this.screen = null;
+    if (this.hud) {
+      this.hud.box.classList.remove('is-film');
+    }
+    if (this.reel) {
+      this.reel.rate = 1;
+      this.reel.view = 0;
+      this.director.key = '';
+    }
+    if (!quietly) {
+      this.results();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* What is heard                                                     */
+  /* ---------------------------------------------------------------- */
+
+  mountSound() {
+    const A = this.env.audio;
+    if (!A) {
+      return;
+    }
+    const spec = this.player.spec;
+    this.sounds.set('me', new CarSound(A, { voice: VOICE[spec.engine] || 'eight', redline: spec.redline, level: 0.9 }));
+    if (this.race.cars.length > 1) {
+      /* two others, the nearest: anybody further is under these */
+      for (let i = 0; i < 2; i += 1) {
+        this.others.push({ sound: null, of: null });
+      }
+    }
+  }
+
+  crowdAt(x, z) {
+    const C = this.dh.crowds;
+    let c = 0;
+    for (let i = 0; i < C.length; i += 1) {
+      const dx = C[i].x - x;
+      const dz = C[i].z - z;
+      c += C[i].n / (30 + dx * dx + dz * dz);
+    }
+    return Math.min(1, c * 1.4);
+  }
+
+  hear(dtMs, paused) {
+    const S = this.sounds.get('me');
+    if (!S) {
+      return;
+    }
+    const m = this.player.model;
+    const h = this.heard || (this.heard = {});
+    h.rpm = m.rpm;
+    h.load = m.throttleAt;
+    h.boost = m.boost || 0;
+    h.blow = m.blow || 0;
+    h.cut = m.cut;
+    h.gear = m.gear;
+    h.v = m.speed;
+    h.howl = this.howl || 0;
+    h.loose = this.loose || 0;
+    h.scrape = clamp(1 - (this.race.clock - (this.player.wall || -9)) * 6, 0, 1);
+    h.crowd = this.crowdAt(this.player.x, this.player.z);
+    h.pop = m.throttleAt < 0.05 && m.rpm > m.spec.redline * 0.62 && Math.sin(this.t * 9.7) > 0.72;
+    h.kerb = this.kerb ? clamp(m.speed / 40, 0.2, 1) : 0;
+    S.frame(dtMs, h, paused);
+    this.hearOthers(dtMs, paused, this.player.x, this.player.z, m.vx, m.vz, -this.player.hz, this.player.hx);
+  }
+
+  hearOthers(dtMs, paused, x, z, vx, vz, rx, rz) {
+    if (!this.others.length) {
+      return;
+    }
+    const near = [];
+    for (const c of this.race.cars) {
+      if (c === this.player) {
+        continue;
+      }
+      const b = this.cars.bikes[c.k];
+      const dx = b.x - x;
+      const dz = b.z - z;
+      near.push({ c, b, d: Math.sqrt(dx * dx + dz * dz), dx, dz });
+    }
+    near.sort((a, b) => a.d - b.d);
+    const take = near.slice(0, this.others.length);
+    for (const o of this.others) {
+      const i = take.findIndex((n) => o.of === n.c);
+      if (i >= 0) {
+        o.n = take[i];
+        take.splice(i, 1);
+      } else {
+        o.n = null;
+      }
+    }
+    for (const o of this.others) {
+      if (!o.n && take.length) {
+        o.n = take.shift();
+        const spec = o.n.c.spec;
+        if (!o.sound || o.voice !== spec.engine) {
+          if (o.sound) {
+            o.sound.dispose();
+          }
+          o.sound = new CarSound(this.env.audio, { voice: VOICE[spec.engine] || 'eight', redline: spec.redline, lite: true, level: 0.75 });
+          o.voice = spec.engine;
+        }
+        o.of = o.n.c;
+      }
+      if (!o.sound || !o.n) {
+        continue;
+      }
+      const { b, d, dx, dz, c } = o.n;
+      const h = o.h || (o.h = {});
+      const p = b.pose;
+      h.rpm = p[P.revs] * c.spec.redline;
+      h.load = p[P.throttle];
+      h.v = p[P.speed];
+      h.howl = Math.max(p[P.smokeL], p[P.smokeR]) * 9;
+      h.cut = 0;
+      h.near = clamp(1.05 / (1 + (d / 9) ** 1.5), 0, 0.8);
+      h.side = d > 0.5 ? (dx * rx + dz * rz) / d : 0;
+      const ov = c.model ? c.model.vx : c.vx;
+      const oz = c.model ? c.model.vz : c.vz;
+      h.closing = d > 0.5 ? -((ov - vx) * dx + (oz - vz) * dz) / d : 0;
+      o.sound.frame(dtMs, h, paused || d > 90);
+    }
+  }
+
+  /* A film is heard from where it is seen. */
+  hearReel(dtMs, still) {
+    const S = this.sounds.get('me');
+    if (!S) {
+      return;
+    }
+    const p = this.cars.bikes[this.me].pose;
+    const d = Math.hypot(p[0] - this.cam[0], p[1] - this.cam[1], p[2] - this.cam[2]);
+    const h = this.heard || (this.heard = {});
+    const k = 1 / (1 + (d / 24) ** 1.4);
+    const v = p[P.speed];
+    const to = d > 1 ? ((this.cam[0] - p[0]) * p[P.hx] + (this.cam[2] - p[2]) * p[P.hz]) / d : 0;
+    /* past the lens and gone: the note falls as it goes by */
+    h.rpm = p[P.revs] * this.player.spec.redline * (1 + clamp((v * to) / 340, -0.17, 0.2) * (this.reel.view === 1 ? 0 : 1));
+    h.load = p[P.throttle] * k;
+    h.boost = 0;
+    h.blow = 0;
+    h.cut = 0;
+    h.gear = Math.round(p[P.gear]);
+    h.v = v * k;
+    h.howl = Math.max(p[P.smokeL], p[P.smokeR], p[P.smokeF]) * 10 * k;
+    h.loose = 0;
+    h.scrape = 0;
+    h.kerb = 0;
+    h.crowd = this.crowdAt(this.cam[0], this.cam[2]);
+    h.pop = false;
+    S.level = 0.9 * (0.12 + 0.88 * k);
+    S.frame(dtMs, h, still);
+    for (const o of this.others) {
+      if (o.sound) {
+        o.sound.frame(dtMs, o.h || {
+          rpm: 1000, load: 0, v: 0, howl: 0, near: 0,
+        }, true);
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The screen                                                        */
+  /* ---------------------------------------------------------------- */
+
+  paint(dtMs, now, paused) {
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    const R = this.race;
+    const c = this.player;
+    const m = c.model;
+    if (!paused) {
+      H.tick(dtMs);
+      if (this.tipMs > 0) {
+        this.tipMs -= dtMs;
+        if (this.tipMs <= 0) {
+          H.tip.hidden = true;
+        }
+      }
+      if (this.posMs > 0) {
+        this.posMs -= dtMs;
+        if (this.posMs <= 0) {
+          H.pos.className = 'gt-pos';
+        }
+      }
+    }
+    H.gauges(m, this.hands.input);
+    const t = c.done ? c.time : (c.lap > 0 ? R.clock - c.lapStart : 0);
+    H.put('t', H.timeN, c.done ? fmt(c.time + c.penalty, 1) : fmt(t, 1));
+    H.flag('void', H.time, 'is-void', !c.lapOk && !c.done && c.lap > 0 && R.practice);
+    H.put('tb', H.timeB, this.best ? `Best ${fmt(this.best.t)}` : '');
+    H.hurry((m.speed - 52) / 26);
+    if (now - (this.slowAt || 0) < 100) {
+      return;
+    }
+    this.slowAt = now;
+    H.put('p', H.posN, `P${c.place}`);
+    H.put('po', H.posOf, R.practice ? '' : `Lap ${clamp(c.lap, 1, this.laps)}/${this.laps}`);
+    let l = false;
+    let r = false;
+    const L = this.R.length;
+    R.cars.forEach((q, i) => {
+      H.spot(i, q.x, q.z);
+      if (q !== c) {
+        let g = q.s - c.s;
+        g -= Math.round(g / L) * L;
+        const d = q.d - c.d;
+        if (Math.abs(g) < 5.4 && Math.abs(d) < 4.6 && Math.abs(d) > 0.8 && c.speed > 4) {
+          l = l || d < 0;
+          r = r || d > 0;
+        }
+      }
+    });
+    H.flag('sl', H.sideL, 'on', l);
+    H.flag('sr', H.sideR, 'on', r);
+    if (c.wrong > 1.2) {
+      H.tell('Wrong way', 400, true);
+    }
+    if (now - (this.towerAt || 0) < 260) {
+      return;
+    }
+    this.towerAt = now;
+    const list = R.order || R.cars;
+    list.forEach((q, i) => {
+      let gap = '';
+      if (q === c) {
+        gap = '';
+      } else if (q.done && c.done) {
+        gap = signed(q.time + q.penalty - c.time - c.penalty, 1);
+      } else {
+        const g = (c.dist - q.dist) / Math.max(18, (c.speed + q.speed) / 2);
+        gap = R.phase === 'grid' ? '' : (Math.abs(c.dist - q.dist) > L ? `${Math.trunc((q.dist - c.dist) / L)} lap` : signed(g, 1));
+      }
+      H.row(i, i + 1, q.player ? 'You' : q.name, this.colour(q), gap, q === c);
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* What the shell and a room ask                                      */
+  /* ---------------------------------------------------------------- */
+
+  busy() {
+    const at = typeof document === 'undefined' ? null : document.activeElement;
+    return Boolean((at && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) || (this.env.busy && this.env.busy()));
+  }
+
+  key(code) {
+    if (this.busy() || this.screen) {
+      return true;
+    }
+    if (this.state === 'garage') {
+      const way = {
+        ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'go', NumpadEnter: 'go', Space: 'go',
+      }[code];
+      if (way) {
+        this.move(way);
+      }
+      return true;
+    }
+    if (this.state === 'done') {
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
+        this.start(false);
+      } else if (code === 'KeyG') {
+        this.garage();
+      }
+      return true;
+    }
+    if (code === 'KeyR') {
+      this.rescue();
+      return true;
+    }
+    if (code === 'KeyV') {
+      this.toggleCam();
+      return true;
+    }
+    if (code === 'KeyG' && this.race && this.race.practice) {
+      this.toggleGhost();
+      return true;
+    }
+    if (code === 'KeyL') {
+      this.toggleSteady();
+      return true;
+    }
+    return false;
+  }
+
+  restart() {
+    if (this.state === 'garage') {
+      return;
+    }
+    this.start(this.race ? this.race.practice : false);
+  }
+
+  /* the pause page's rows: the help, the line on the road, the ghost */
+  toggleMode() {
+    this.prefs.help = (this.prefs.help + 1) % HELP.length;
+    write(PREF_KEY, this.prefs);
+    if (this.race && this.driving) {
+      this.helpWith(this.player.model);
+    }
+    this.say(`Help: ${HELP[this.prefs.help].name}`);
+  }
+
+  toggleSteady() {
+    this.prefs.line = !this.prefs.line;
+    write(PREF_KEY, this.prefs);
+    this.say(this.prefs.line ? 'Arrows on the road: on' : 'Arrows on the road: off');
+  }
+
+  toggleGhost() {
+    this.prefs.ghost = !this.prefs.ghost;
+    write(PREF_KEY, this.prefs);
+    this.say(this.prefs.ghost ? 'Ghost on' : 'Ghost off');
+  }
+
+  gate(at) {
+    this.waiting = at;
+    void at;
+  }
+
+  countIn() {
+    this.waiting = 0;
+  }
+
+  mountTouch() {
+    if (!this.hud || typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+    const T = this.hands.touch;
+    const pad = el('div', 'gt-touch');
+    const wheel = el('div', 'gt-wheel');
+    const nub = wheel.appendChild(el('i'));
+    let id = null;
+    let x0 = 0;
+    wheel.addEventListener('pointerdown', (e) => {
+      id = e.pointerId;
+      x0 = e.clientX;
+      wheel.setPointerCapture(id);
+      e.preventDefault();
+    });
+    wheel.addEventListener('pointermove', (e) => {
+      if (e.pointerId === id) {
+        T.steer = clamp((e.clientX - x0) / 78, -1, 1);
+        nub.style.transform = `translateX(${T.steer * 52}px)`;
+      }
+    });
+    const up = (e) => {
+      if (e.pointerId === id) {
+        id = null;
+        T.steer = 0;
+        nub.style.transform = '';
+      }
+    };
+    wheel.addEventListener('pointerup', up);
+    wheel.addEventListener('pointercancel', up);
+    const hold = (cls, text, key) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('pointerdown', (e) => {
+        T[key] = true;
+        b.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      const off = () => {
+        T[key] = false;
+      };
+      b.addEventListener('pointerup', off);
+      b.addEventListener('pointercancel', off);
+      return b;
+    };
+    const tap = (cls, text, fn) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('click', fn);
+      return b;
+    };
+    pad.append(wheel, hold('gt-t-gas', 'Go', 'gas'), hold('gt-t-brake', 'Brake', 'brake'),
+      tap('gt-t-cam', 'Camera', () => this.toggleCam()), tap('gt-t-back', 'Reset', () => this.rescue()));
+    this.hud.race.append(pad);
+    this.hud.box.classList.add('has-touch');
+    this.hasTouch = true;
+    this.hands.who = 'touch';
+  }
+
+  dispose() {
+    this.leaveRace();
+    if (this.cockpit) {
+      this.cockpit.dispose();
+      this.cockpit = null;
+    }
+    this.fx.dispose();
+    this.line.dispose();
+    this.dh.self.on = false;
+    this.cars.race(false);
+    if (this.hud) {
+      this.hud.dispose();
+      this.hud = null;
+    }
+  }
+}

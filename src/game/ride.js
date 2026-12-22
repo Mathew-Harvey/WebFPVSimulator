@@ -271,7 +271,7 @@ export class Ride {
       ? 'Drag on the left to steer. Hold Pedal to drop in, and brake before the corners.'
       : `W or stick forward to drop in. ${this.mode === 'assist' ? 'It brakes for the corners, you pick the line.' : 'Brake before the corners, with S or stick back, and steer through them.'} S on a lip pops. Q and E whip.\nR: top of the hill. V: camera. C: steady cam. M: ${this.mode === 'assist' ? 'Manual' : 'Assisted'}.`;
     this.hud.tip.textContent = words;
-    this.hud.tip.hidden = false;
+    this.hud.last.wait = null;
   }
 
   say(text, ms = 1300) {
@@ -958,6 +958,14 @@ export class Ride {
     if (H.last.replay !== replay) {
       H.last.replay = replay;
       H.box.classList.toggle('is-edit', replay);
+    }
+    /* the how to is the gate's: it goes with the first turn of the cranks,
+     * and the speed, which it would lie over, comes with it */
+    const wait = this.state === 'wait';
+    if (H.last.wait !== wait) {
+      H.last.wait = wait;
+      H.box.classList.toggle('is-wait', wait);
+      H.tip.hidden = !wait;
     }
     const v = replay ? this.editV || 0 : m.v;
     put('time', H.time, fmt(replay ? Math.min(this.edit.t, this.result.ms) : (this.state === 'wait' ? 0 : this.clockMs)));

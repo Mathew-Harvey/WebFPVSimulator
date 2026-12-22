@@ -39,7 +39,7 @@
 
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
-import { Parts } from './shape.js';
+import { Parts, block } from './shape.js';
 
 const MAX = 320;
 const MAX_LOW = 70;
@@ -65,7 +65,7 @@ function person(pose, lite) {
      * Low: no face */
     const tube = P.tube.bind(P);
     P.tube = (hex, pts, rad, opts) => {
-      const small = typeof rad === 'number' ? rad < 0.03 : false;
+      const small = typeof rad === 'number' ? rad < 0.03 && !(opts && opts.keep) : false;
       if (!small) {
         tube(hex, pts, rad, { ...opts, round: 6, along: pts.length - 1, caps: 1 });
       }
@@ -111,8 +111,11 @@ function person(pose, lite) {
     } else if (a.hold === 'bell') {
       P.tube(BELL, [[ha[0], ha[1] + 0.05, ha[2]], [ha[0], ha[1] + 0.19, ha[2]]], [0.035, 0.075], { round: 10, along: 2 });
     } else if (a.hold === 'flag') {
-      P.tube(SHOE, [[ha[0], ha[1] - 0.08, ha[2]], [ha[0], ha[1] + 0.62, ha[2]]], 0.011, { round: 6, along: 1 });
-      P.tube(SHIRT, [[ha[0], ha[1] + 0.5, ha[2]], [ha[0] - 0.2, ha[1] + 0.47, ha[2] + s * 0.02], [ha[0] - 0.42, ha[1] + 0.51, ha[2]]], 0.11, { round: 6, along: 6, flat: 0.08 });
+      /* the pole, and the flag hung from it as three boards of a wave */
+      P.tube(SHOE, [[ha[0], ha[1] - 0.08, ha[2]], [ha[0], ha[1] + 0.62, ha[2]]], 0.013, { round: 6, along: 1, keep: true });
+      for (let k = 0; k < 3; k += 1) {
+        P.add(block(0.16, 0.28 - 0.02 * k, 0.012, 0.003, SHIRT), [ha[0] - 0.075 - 0.145 * k, ha[1] + 0.46 - 0.012 * k, ha[2] + (k === 1 ? 0 : 0.018)], [0, k === 1 ? 0.24 : -0.24, 0]);
+      }
     }
   });
   return P.bake();

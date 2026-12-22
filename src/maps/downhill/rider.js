@@ -55,8 +55,8 @@ const colourOf = (key) => (FAMILY_MATERIALS[key] ? FAMILY_MATERIALS[key].c : 0xf
 
 const THIGH = 0.44;
 const SHIN = 0.445;
-const UPPER = 0.3;
-const FORE = 0.29;
+const UPPER = 0.265;
+const FORE = 0.255;
 const CRANK = 0.17;
 
 /* Where a joint sits between a and b, `la` from a and `lb` from b, bent
@@ -179,11 +179,12 @@ function build(livery, pose, low) {
     /* a stripe of the bike's colour down the thigh, the pad on the knee */
     tube(frame, [mix(knee, h, 0.2).map((v, i) => v + (i === 2 ? s * 0.03 : 0)), mix(knee, h, 0.85).map((v, i) => v + (i === 2 ? s * 0.045 : 0))], [0.062, 0.078], { along: 4 });
     tube(C.pad, [mix(knee, ankle, 0.2).map((v, i) => v + (i === 0 ? 0.022 : 0)), [knee[0] + 0.02, knee[1] + 0.005, knee[2]], mix(knee, h, 0.13).map((v, i) => v + (i === 0 ? 0.018 : 0))], [0.05, 0.066, 0.052], { along: 5 });
-    /* the arm: hand on the grip, the elbow up and out */
+    /* the arm: hand on the grip, the elbow out and back, a little under
+     * the shoulder. Straight out sideways it read as a plank from behind. */
     const sh = [chest[0] + 0.005, chest[1] + s * tilt * 0.12, chest[2] + s * 0.19];
     const hand = [0.445, 1.2, s * 0.345];
     const wrist = [hand[0] - 0.05, hand[1] + 0.035, s * 0.345];
-    const el = joint(sh, wrist, UPPER, FORE, [-0.25, 0.35, s * 1]);
+    const el = joint(sh, wrist, UPPER, FORE, [-0.55, -0.12, s * 0.85]);
     tube(kit, [[chest[0] - 0.03, chest[1] + 0.02, chest[2] + s * 0.08], sh, mix(sh, el, 0.55), el], [0.1, 0.088, 0.072, 0.064], { along: 9 });
     tube(kit, [el, mix(el, wrist, 0.45), mix(el, wrist, 0.92)], [0.063, 0.056, 0.042], { along: 5 });
     tube(frame, [mix(el, wrist, 0.3), mix(el, wrist, 0.52)], [0.0625, 0.0565], { along: 2 });

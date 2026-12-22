@@ -2935,7 +2935,7 @@
       .is-riding .osd, .is-riding .banner, .is-riding .touch-fly { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
-      .ride-hud [hidden] { display: none; }
+      .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
       .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
       /* The rush: two sheets of ink strokes round the edge of the frame, cut
          clear of the middle, shown in turn. Only opacity and transform ever

@@ -159,7 +159,8 @@ export const UP = /* glsl */ `
  * screen, so the twelve copies of an edge run together with no noise added:
  * a first try jittered them and the grain showed on every flat wall. The
  * grade adds it, up to a warm white and never past it, so looking into the
- * sun is bright and not blank.
+ * sun is bright and not blank, and less of it on what is drawn dark, so a
+ * wire or a gate's edge against the sun is still a line.
  *
  * It is not drawn at all with the sun behind the pilot. The grade's fetches
  * now share one coordinate where each had worked the fisheye out again, which
@@ -281,8 +282,9 @@ export function glowPipeline(pipeline, want = GLOW_DAY) {
       vec4 glow = texture2D( tGlow, gradeUv );
       /* Less on what is drawn dark: a wire or an ink line against the sky
        * is a pen stroke and stays one. */
-      c += ( glow.rgb - c * glow.a ) * uGlowSky * smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );${rays ? `
-      c += texture2D( tShaft, gradeUv ).r * uShaft * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : ''}`);
+      float drawn = smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );
+      c += ( glow.rgb - c * glow.a ) * uGlowSky * drawn;${rays ? `
+      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : ''}`);
   if (rays) {
     g.uniforms.tShaft = { value: rays.target.texture };
     g.uniforms.uShaft = { value: rays.shaft };

@@ -76,7 +76,8 @@ export const FLAG_SPIN = 0x04;
  * them and draws a quad where the bike is. A race car (src/game/gt/) is
  * never in the air nor off itself, so there the last two bits say which of
  * the four cars it is. A bike has no motors, so FLAG_SPIN is a surfer's hand
- * on the board.
+ * on the board, and on a circuit it is a drift car and not a race car, whose
+ * other two bits are smoke and the brake as on a drift map.
  */
 export const FLAG_RIDE = 0x20;
 export const FLAG_RIDE_AIR = 0x40;

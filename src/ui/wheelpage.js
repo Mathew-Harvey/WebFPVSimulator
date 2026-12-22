@@ -26,7 +26,11 @@
  * It is opened over a game's garage and closes back onto it. The wheel is
  * src/input/wheel.js, the one there is.
  *
- *   openWheelPage(root, wheel, { done(ready) })   returns { close }
+ *   openWheelPage(root, wheel, { done(ready), seat })   returns { close }
+ *
+ * `seat` is the game's own { wide, glance, bare, keep() }: how much its driver's
+ * seat sees up and down in degrees, how far the head turns into a slide, and
+ * whether the wheel on the screen is put away.
  */
 
 const CSS = `
@@ -229,7 +233,7 @@ export class LearnTurn {
   }
 }
 
-export function openWheelPage(root, wheel, { done } = {}) {
+export function openWheelPage(root, wheel, { done, seat = null } = {}) {
   if (!document.getElementById('wh-css')) {
     const st = el('style');
     st.id = 'wh-css';
@@ -539,6 +543,9 @@ export function openWheelPage(root, wheel, { done } = {}) {
         put(Number(r.value));
         n.textContent = show(get());
         wheel.save();
+        if (seat) {
+          seat.keep();
+        }
       });
       set.append(el('span', '', name), r, n);
     };
@@ -556,6 +563,18 @@ export function openWheelPage(root, wheel, { done } = {}) {
     slide('Brake curve', 1, 3, 0.1, () => cfg.brakeCurve, (v) => {
       cfg.brakeCurve = v;
     }, (v) => (v < 1.05 ? 'Straight' : v.toFixed(1)));
+    if (seat) {
+      /* how it looks from the driver's seat, for a screen that stands where a
+       * windscreen would */
+      slide('View, up and down', 28, 90, 1, () => seat.wide, (v) => {
+        seat.wide = v;
+      }, (v) => `${Math.round(v)}\u00b0`);
+      if (seat.glance !== undefined) {
+        slide('Look into the slide', 0, 1, 0.05, () => seat.glance, (v) => {
+          seat.glance = v;
+        }, (v) => `${Math.round(v * 100)}%`);
+      }
+    }
     const list = el('div', 'wh-list');
     const one = (name, text, label, fn) => {
       const d = el('div');
@@ -574,6 +593,13 @@ export function openWheelPage(root, wheel, { done } = {}) {
       sheetOf();
     } : again(GATE));
     one('Restart and camera', cfg.binds.restart || cfg.binds.view ? 'Set' : 'On the keyboard', 'Set up', again(MORE));
+    if (seat) {
+      one('Wheel on the screen', seat.bare ? 'Off: yours is in your hands' : 'On', seat.bare ? 'Show it' : 'Hide it', () => {
+        seat.bare = !seat.bare;
+        seat.keep();
+        sheetOf();
+      });
+    }
     if (wheel.speak) {
       one('Which way it pushes', 'Tried with a small nudge', 'Try it', nudge);
     } else if (wheel.canPush) {

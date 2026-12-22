@@ -369,6 +369,7 @@ const SIX_BODY = {
   cabin: [[-1.72, 0.7], [-1.2, 0.745], [0, 0.765], [0.66, 0.735]],
   roof: [[-1.72, 0.9], [-1.62, 0.955], [-1.05, 1.235], [-0.9, 1.275], [-0.4, 1.298], [-0.06, 1.285], [0.06, 1.25], [0.6, 0.905], [0.66, 0.87]],
   roofFront: 0, roofBack: -0.98, tumble: 0.42, bow: 0.1, crease: 0.7, swell: 0.032, flare: 0.09, flareW: 0.105,
+  mirror: [0.38, 0.945, 0.8],
   wheel: { r: 0.318, width: 0.255, rim: 0.235, spokes: 6, dish: 0.075, spokeW: 0.036 },
   liveries: SIX,
   art: {
@@ -487,7 +488,7 @@ const SIX_BODY = {
     const B = SIX_BODY;
     skirts(S, B, f);
     splitter(S, B, f, 0.09);
-    mirrors(S, 0.38, 0.945, 0.8);
+    mirrors(S, ...B.mirror);
     /* a wing on the boot: two feet and a blade bent down at its ends */
     const x = B.tail + 0.14;
     blade(S, x, 1.13, 0.79, 0.24, 0.035, 0.1);
@@ -521,6 +522,7 @@ const COUPE_BODY = {
   cabin: [[-1.78, 0.62], [-1.3, 0.73], [-0.3, 0.77], [0.6, 0.735]],
   roof: [[-1.78, 0.95], [-1.65, 1.02], [-1.15, 1.25], [-0.85, 1.335], [-0.45, 1.375], [-0.12, 1.36], [0.02, 1.315], [0.5, 0.985], [0.6, 0.915]],
   roofFront: -0.05, roofBack: -1.0, tumble: 0.42, bow: 0.2, bowR: 0.08, crease: 0.66, swell: 0.05, flare: 0.075, flareW: 0.11, tuck: 0.07,
+  mirror: [0.3, 1, 0.8],
   wheel: { r: 0.318, width: 0.26, rim: 0.24, spokes: 5, dish: 0.055, spokeW: 0.05 },
   liveries: COUPE,
   art: {
@@ -641,7 +643,7 @@ const COUPE_BODY = {
     const B = COUPE_BODY;
     skirts(S, B, f);
     splitter(S, B, f, 0.1);
-    mirrors(S, 0.3, 1.0, 0.8);
+    mirrors(S, ...B.mirror);
     /* the big wing, on two posts through the boot */
     const x = B.tail + 0.02;
     blade(S, x, 1.42, 0.84, 0.3, 0.04, 0);

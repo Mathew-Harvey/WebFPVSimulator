@@ -368,6 +368,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     cars.frame(shell.camera.position);
     fans.time.value = (now / 1000) % 3600;
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
+    if (map.downhill && map.downhill.drifters) {
+      map.downhill.drifters.frame(now);
+    }
   };
   map.updateShadowFocus = (target) => {
     focus(light.aim(target, shell.camera, seen));
@@ -382,6 +385,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
 
   const baseDispose = map.dispose;
   map.dispose = () => {
+    gone = true;
+    if (map.downhill.drifters) {
+      map.downhill.drifters.dispose();
+    }
     cars.dispose();
     if (skin) {
       skin.dispose();
@@ -442,15 +449,52 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     riders: M.riders,
     ride: cars.rideOf,
   };
+  /* what the drift cars need of the map */
+  const road = { name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders };
+  let asked = false;
+  let gone = false;
   map.downhill = {
-    play: () => import('../../game/gt/gt.js').then((m) => m.GtGame),
+    /* which cars are driven here: the race's, or the drift cars
+     * (../../game/drift/circuit.js) when the set up page is asked for them */
+    wheels: '',
+    get kind() {
+      return this.wheels === 'drift' ? 'drift' : undefined;
+    },
+    play() {
+      return this.wheels === 'drift'
+        ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
+        : import('../../game/gt/gt.js').then((m) => m.GtGame);
+    },
+    /* A friend in a car. The bit that is a surfer's hand is a drift car's
+     * here (src/net/pose.js), and theirs is fetched when the first one comes. */
     guest(id, pose, handle, now) {
+      if (pose.spinning) {
+        if (this.drifters) {
+          this.drifters.put(id, pose, handle, now);
+        } else if (!asked) {
+          asked = true;
+          import('../../game/drift/attach.js').then((m) => {
+            if (!gone) {
+              m.driftersOf(map.downhill, road);
+            }
+          }).catch(() => {
+            asked = false;
+          });
+        }
+        return;
+      }
       const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
       if (i >= 0) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
     },
-    sweep: cars.guestSweep,
+    sweep(now) {
+      cars.guestSweep(now);
+      if (this.drifters) {
+        this.drifters.sweep(now);
+      }
+    },
+    drifters: null,
     /* a film of them is heard as well as seen (../../game/reel.js) */
     passing: (audio) => new PassingCar(audio, (k) => {
       const spec = GT3_CARS[cars.entries[k].car];

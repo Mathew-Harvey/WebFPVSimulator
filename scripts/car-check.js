@@ -46,6 +46,13 @@ import {
 import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
 import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
+import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
+import { CIRCUITS } from '../src/maps/gtring/circuits.js';
+import { pick } from '../src/maps/gtring/course.js';
+import { tyreGround } from '../src/maps/gtring/ground.js';
+
+/* `--circuits` is the classic circuits and nothing else. */
+const ALL = !process.argv.includes('--circuits');
 
 let failed = 0;
 let passed = 0;
@@ -163,6 +170,9 @@ const PAVED = {
 };
 
 function world(C, off) {
+  if (off === 'circuit') {
+    return { ground: tyreGround() };
+  }
   const probe = { i: -1, s: 0, d: 0 };
   return {
     ground: (x, z, out) => {
@@ -176,12 +186,19 @@ function world(C, off) {
   };
 }
 
+function seat(car, p) {
+  if (car.world.ground.forget) {
+    car.world.ground.forget();
+  }
+  car.reset(p);
+}
+
 /* One car and its bot round a road, or two of them, one behind the other. */
 function drive(C, W, off, cars, seconds = 130) {
   const list = cars.map(({ id, skill }, k) => {
     const car = new CarModel(DRIFT_CARS[id], world(C, off));
     car.auto = true;
-    car.reset({ ...at(C, C.startS - k * 9, 0, {}) });
+    seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
       car, bot: new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
@@ -236,7 +253,7 @@ function drive(C, W, off, cars, seconds = 130) {
       if (e.bot.lost) {
         e.lost += 1;
         const s = e.on.s;
-        e.car.reset({ ...at(C, s + 2, 0, {}), speed: 6 });
+        seat(e.car, { ...at(C, s + 2, 0, {}), speed: 6 });
         e.bot.stuck = 0;
         e.bot.t = 0;
       }
@@ -258,7 +275,7 @@ function drive(C, W, off, cars, seconds = 130) {
 
 const angles = [0, 0, 0];
 let runs = 0;
-for (const [name, [doc, parts, grass]] of Object.entries(ROADS)) {
+for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
   console.log(name);
   const d = doc();
   const C = driftCourse(trafficOf(d), { id: name });
@@ -300,7 +317,35 @@ for (const [name, [doc, parts, grass]] of Object.entries(ROADS)) {
     check(`a ${SKILLS[chase.skill].name} in ${chase.id} chases a ${SKILLS[lead.skill].name} in ${lead.id}`, R.list[0].went >= C.runLength && q.went > C.runLength * 0.9 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
   }
 }
-check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
+/* ---- the classic circuits, a stretch at a time ---- */
+for (const [id, list] of Object.entries(STRETCHES)) {
+  const S = CIRCUITS[id];
+  pick(id, S.real ? (await S.real()).default : null);
+  for (let w = 0; w < list.length; w += 1) {
+    const C = circuitCourse(id, S.name, w);
+    console.log(C.name);
+    const W = circuitWalls(C);
+    room(C, W);
+    seatMarks(C, at);
+    check('it is a run', C.corners.length >= 1 && C.marks.length >= 1 && C.runLength > 200, `${C.length.toFixed(0)} m, bends ${C.corners.map((c) => `${c.apex.toFixed(0)}:${c.radius.toFixed(0)} m`).join(' ')}, ${C.marks.length} marks`);
+    for (let skill = 0; skill < 3; skill += 1) {
+      for (const car of CARS) {
+        const R = drive(C, W, 'circuit', [{ id: car, skill }]);
+        const e = R.list[0];
+        check(`${SKILLS[skill].name} in ${car} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
+      }
+    }
+    const R = drive(C, W, 'circuit', [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
+    const q = R.list[1];
+    check('and a pair of them does', R.list[0].went >= C.runLength && q.went > C.runLength * 0.85 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
+  }
+  const L = circuitCourse(id, S.name, -1);
+  check(`the whole lap of ${S.name}`, L.closed && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
+}
+
+if (ALL) {
+  check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
+}
 
 /* ---- walls and cars ---- */
 console.log('contact');

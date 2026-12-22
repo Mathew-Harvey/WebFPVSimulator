@@ -1994,7 +1994,9 @@ export class Surf {
     flag('hot', H.meter, 'is-hot', m.ph > -1.3 && m.ph < 0.25);
     flag('now', H.meter, 'is-now', m.ph >= 0.25 && m.tube === 0);
     /* the white water that wipes one wave off and the next one on */
-    const w = this.state === 'over' ? clamp((this.overMs - (this.fell ? 2300 : 3500)) / 600, 0, 1) : clamp(1 - (this.t - this.startAt) / 0.5, 0, 1);
+    /* sitting out the back in a room, the wave is still to come: the sea is
+     * seen till the last half second before it */
+    const w = this.state === 'over' ? clamp((this.overMs - (this.fell ? 2300 : 3500)) / 600, 0, 1) : clamp(1 - Math.abs(this.t - this.startAt) / 0.5, 0, 1);
     const wipe = Math.round(w * 40) / 40;
     if (L.wipe !== wipe) {
       L.wipe = wipe;

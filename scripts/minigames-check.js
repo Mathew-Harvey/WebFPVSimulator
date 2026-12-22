@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,gtwheel,gttrack,gtquad,quad-gteifel,quad-gtparco,quad-gtardennes,quad-gteifelgp]
+ *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,drivecircuit,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,gtwheel,gttrack,gtquad,quad-gteifel,quad-gtparco,quad-gtardennes,quad-gteifelgp]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -1655,6 +1655,85 @@ async function sceneDriveWheel() {
   }
 }
 
+/*
+ * A DRIFT CAR ON A CLASSIC CIRCUIT (src/game/drift/circuit.js): out of the race
+ * car and into it from the set up page, onto another stretch, a judged run to
+ * its verdict with the driver's seat for a camera, the whole lap in free
+ * drive, and back into the race car with nothing of it left behind.
+ */
+async function sceneDriveCircuit() {
+  console.log('drivecircuit: a drift car on a classic circuit');
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=gteifelgp&fly=1' });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  const press = (text) => ev(`const b = [...document.querySelectorAll('.gs button')].find((x) => x.textContent === '${text}'); if (b) b.click(); return Boolean(b);`);
+  const turn = (name) => ev(`${R} const i = r.rows().findIndex((q) => q.name === '${name}'); r.sheet.turn(i, 1); return 1;`);
+  try {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'gteifelgp');", 150000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev("localStorage.removeItem('webfpv.drive.v1'); window.__ui.onRide('start'); return 1;");
+    check('the race car is what a circuit gives first', await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000));
+    const scene = () => ev('let n = 0; window.__mapScene().traverse(() => { n += 1; }); return n;');
+    await ev("window.__gap = 0; const t = setInterval(() => { window.__gap += window.__ride() ? 0 : 1; }, 5); setTimeout(() => clearInterval(t), 20000); return 1;");
+    check('its set up page has the drift cars', await press('Drift cars'));
+    check('and that is the drift car, on a stretch of the road', await until(`${R} return Boolean(r && r.parts && r.parts.length > 1 && r.C.runLength > 200);`, 40000), await ev(`${R} return r && r.C ? r.C.name : 'nothing';`));
+    check('with no quad between the two', await ev('return window.__gap;') === 0);
+    for (const [width, height] of [[844, 390], [1280, 720]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);
+      await sleep(300);
+      const out = await ev("return [...document.querySelectorAll('.gs.is-setup button')].filter((e) => { const b = e.getBoundingClientRect(); return b.top < 0 || b.bottom > innerHeight; }).map((e) => e.textContent).join();");
+      check(`every button is on it at ${width} by ${height}`, out === '', out);
+    }
+    const first = await ev(`${R} return r.C.part;`);
+    await turn('Stretch');
+    check('the Stretch row is another one', await ev(`${R} return r.C.part !== '${first}' && Math.hypot(r.me.car.x - r.C.x[0], r.me.car.z - r.C.z[0]) < 12;`), await ev(`${R} return r.C.part;`));
+    const run = JSON.parse(await ev(`${R}
+      const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
+      r.prefs.cam = 'seat'; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
+      const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
+      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      let n = 0; let off = 0; let seat = 0; const T = [];
+      while (r.state !== 'done' && n < 9000) {
+        const t = performance.now(); r.frame(16.7, null, false); T.push(performance.now() - t); n += 1;
+        off = Math.max(off, Math.abs(r.me.car.y - r.floor(r.me.car.x, r.me.car.z)));
+        seat += r.me.cabin || (r.cams.cabin) ? 1 : 0;
+        if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0));
+      }
+      delete r.readHands; r.held = true; T.sort((a, b) => a - b);
+      return JSON.stringify({ state: r.state, n, off: +off.toFixed(2), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, step: +T[T.length >> 1].toFixed(2) });`));
+    check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
+    check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
+    check('and a film of it', run.took > 300 && run.shots > 3, `${run.took} looks, ${run.shots} shots`);
+    await ev(`${R} r.toGarage(); return 1;`);
+    await ev(`${R} r.prefs.cam = 'chase'; r.prefs.mode = 'free'; r.relay(); r.sheet.draw(); return 1;`);
+    check('free drive has the whole lap', await ev(`${R} return r.C.closed && r.C.length > 5000;`), await ev(`${R} return r.C.part + ', ' + Math.round(r.C.length) + ' m';`));
+    check('begun where the stretch is', await ev(`${R} return Math.hypot(r.me.car.x - r.C.x[r.C.wrap(Math.round(r.C.startS / r.C.ds))], r.me.car.z - r.C.z[r.C.wrap(Math.round(r.C.startS / r.C.ds))]) < 12;`));
+    await ev(`${R} r.prefs.mode = 'run'; r.relay(); return 1;`);
+    /* there and back again leaves the scene as it was */
+    const there = async () => {
+      await press('Race cars');
+      await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000);
+      await sleep(300);
+      return scene();
+    };
+    const s0 = await there();
+    check('Race cars is the race car again', await ev(`${R} return Boolean(r && !r.parts);`));
+    await press('Drift cars');
+    await until(`${R} return Boolean(r && r.parts);`, 40000);
+    await sleep(300);
+    const s1 = await there();
+    check('and there and back leaves nothing behind', s1 === s0, `${s0} then ${s1}`);
+    await ev("window.__ui.onRide('stop'); return 1;");
+    check('out of it is a quad again', await until('return window.__ride() === null', 8000));
+    const errs = pageErrors(page).filter((e) => !/assets\/cover\//.test(e));
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
 /* The same car on the glass: each control in reach, on top and let go of. */
 async function sceneDriveTouch() {
   for (const [w, h] of [[844, 390], [1024, 768]]) {
@@ -2077,7 +2156,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -2424,6 +2503,7 @@ try {
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();
   if (wanted('drivewheel')) await sceneDriveWheel();
+  if (wanted('drivecircuit')) await sceneDriveCircuit();
   if (wanted('film')) await sceneFilm();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtfilm')) await sceneGtFilm();

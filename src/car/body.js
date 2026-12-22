@@ -57,7 +57,7 @@ export const ATLAS = {
   /* flat paints, sixteen across */
   flat: { x: 0, y: 0.9, w: 0.6, h: 0.09 },
 };
-export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake'];
+export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot'];
 
 const CREASE = Math.cos((34 * Math.PI) / 180);
 

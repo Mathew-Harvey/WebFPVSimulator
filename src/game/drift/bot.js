@@ -52,6 +52,19 @@ export const SKILLS = [
 ];
 
 /*
+ * What a road with hills in it takes from that, and only such a road: the maps
+ * whose roads are flat are driven by the numbers those were tuned on. DOWN is
+ * how much of a bend's grip a hill going down takes, a share a rise of 1. CARE
+ * is what is kept back everywhere, and KINK in a bend too gentle to slide in,
+ * where a drift car's tail is only waiting to be asked. EASE is how much of
+ * the gas is left alone while the tyres are already busy sideways.
+ */
+const DOWN = 2.2;
+const CARE = 0.94;
+const KINK = 0.8;
+const EASE = 0.8;
+
+/*
  * What a course asks for at each metre: the angle, right turning positive,
  * the place across the road and the speed. Worked out once a course and a
  * skill, and shared by every bot on it.
@@ -128,13 +141,19 @@ export function planOf(C, skill) {
     for (let q = -3; q <= 3; q += 1) {
       k = Math.max(k, Math.abs(C.k[wrap(i + q)]));
     }
-    speed[i] = Math.min(S.top, Math.sqrt(lat / Math.max(k, 0.001)));
+    let hold = lat;
+    if (C.rise) {
+      /* a bank gives, a hill going down takes */
+      hold *= CARE * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
+      hold += G * C.lean[i] * Math.sign(C.k[i]) * 0.7;
+    }
+    speed[i] = Math.min(S.top, Math.sqrt(hold / Math.max(k, 0.001)));
   }
-  const slow = 5.5;
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
+        const slow = 5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0);
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
       }
     }
@@ -210,7 +229,7 @@ export class DriftBot {
       }
       const near = clamp((26 - gap) / 18, 0, 1);
       const turn = Math.sign(want);
-      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.4;
+      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * (C.rise ? 0.2 : 0.4);
       const room = gap - car.spec.length - S.gap;
       const lv = Math.sqrt(lead.vx * lead.vx + lead.vz * lead.vz);
       /* what it is gaining eats the gap before the gas can answer, so the
@@ -218,7 +237,7 @@ export class DriftBot {
       const gain = v - lv;
       const left = room - Math.max(0, gain) * CH.see;
       const follow = lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9);
-      pace = Math.min(pace * (1.02 + 0.1 * clamp((gap - 9) / 12, 0, 1)), Math.max(4, follow));
+      pace = Math.min(pace * (1.02 + (C.rise ? 0.05 : 0.1) * clamp((gap - 9) / 12, 0, 1)), Math.max(4, follow));
       this.chase = gap;
       close = clamp(-left / 3, 0, 1);
     }
@@ -287,6 +306,9 @@ export class DriftBot {
     const over = v - pace;
     let gas = clamp(0.42 - over * 0.3, 0, 1);
     let brake = clamp((over - 0.6) * 0.3, 0, 1);
+    if (C.rise) {
+      gas *= 1 - EASE * clamp((Math.max(Math.abs(car.held), Math.abs(bend) * v * v) - 5) / 3, 0, 1);
+    }
     if (slide) {
       const short = Math.abs(want) - out;
       /* more gas for more angle, and off it when there is too much */

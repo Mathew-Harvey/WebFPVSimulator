@@ -80116,6 +80116,7 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - The ghost stayed the car it had been when a new best was made in another.
 - The first ceiling given to the release thread for Assisted, about 60, was from memory and wrong. It was measured and corrected.
 - A policy for a practised player on four keys without help was tried in the novice table and taken out: it was tuning a bot, and said nothing about people. Manual on keys is hard, and this is still so.
+- The smoke close up was the scales of a fish: every puff had a pen line right round it. A third of them have one now, and they come in different sizes. It also hid the driver's own car and the bend in a tandem, which no check had an eye for and large pictures showed at once. What stands between the lens behind a car and that car is seen through now (`uSee` in `src/car/fx.js`), another car's smoke more than one's own; in a film it is as thick as ever. The two things together are a few more sums at each corner of a puff and about 7% less area drawn.
 - With the lists split, the set up page still showed the best of the list just left, when Help was changed over a verdict. The new check found it on its first run.
 
 ## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
@@ -80167,3 +80168,39 @@ The key held is now seventh to last, a first go is fourth to eleventh, and someb
 ### GT racing: the view from the seat
 
 For somebody in front of a wheel. A real screen on a desk covers so many degrees and no more, and a picture drawn wider than that has the distances wrong: corners come later and slower than they are. So from the cockpit and the bonnet the field of view can be set, in degrees top to bottom: a row in the garage once a wheel is set up or one of those cameras is picked, and minus and equals on the road, a degree at a time. Set, it stays put where the game's own widens with speed, and the head is bolted to the car: no nod, no lean, no look into the bend. Not set, nothing is different. Looked at at 50 and 35 on Medium, both cameras. Four checks in `gtwheel`. Latency: no change, it is one number the camera already took; a narrow view draws less.
+
+## 2026-12-22 | graphics | New art style, the draft: the town on High asks no more of the processor than live does
+
+- Ask: a note from the project's coordinator, 18:22Z, under the owner's "make good use of the time, work all night": the one thing in the draft worth more time was the entry above's 1 ms of script in the town on High, because of the latency rule. Still a draft (PR 324), still behind New art style, off.
+- Where it went: a profile, main and this taking turns, put about 0.5 ms on more changes of program and material (near first in bands, and one more attribute) and 0.3 on asking what is in view. Neither can be taken back without giving up more of the frame than it costs, as the entry above says. So the time was looked for elsewhere in the same frame.
+- What was found: the town is 4,514 nodes and about a thousand can draw. The rest are the groups the merge emptied and the meshes it hid, and three goes through all of them for its matrices, for what is in view and for the shadow map, every frame. Main has always paid that, on every level.
+- What was done, all in `setAside` in `src/render/inview.js`, at the end of the load:
+  - what stands still and holds nothing that draws is taken off its parent's list: 1,975 to 2,119 nodes. It is put back before the map is let go, so it is freed with the rest;
+  - what is left and stands still hangs on one group for each cell of the cull grid, so a hidden cell is one question and not one for each thing in it;
+  - the train, near five hundred nodes, is not placed while it is out of sight. The frame that shows it places it (`animate` in `src/maps/city/index.js`).
+- Working out the scene's matrices alone goes from 80 us, after the first of those, to 27 after all three.
+- Tried in the last step and not taken: no bands (script down 1.3 ms, the frame up 3.9 percent), two bands for four (no script back, the frame up 1.5 percent).
+
+### Measured, no graphics card, so proxies
+
+- Script, the town on High, with every draw call made to do nothing so that only the script and the calls are timed: four runs, the two builds changing places, new against main +0.3, -0.4, +0.4 and 0.0 ms of about 6. Level. It was +1. The profile, over 120 frames each, has it at 11.8 ms for main's 12.5.
+- With the drawing in, three rigs do not agree to better than half a millisecond either way, and whichever page is opened second tends to read slower. So "level" is what can be said, and not "faster".
+- Medium by the same rig: within 2 percent both ways round. Low: 1 percent under.
+- The whole frame in the town, best of 8 to 12 passes at 320 by 180: Low -10, Medium -14, High -15 percent of main's, and -8 with the two changing places. The table above was at 480 by 270.
+- The setting off, against main 42b5798c, traffic hidden, five views a level: the town on High the same to the last pixel in two runs of each side by side (a third landed main in a second state it has, the shadow map's other frame). On Low three are, and the other two differ by 12 and 139 pixels where main differs from itself by 16 and 117.
+- LATENCY with the setting off: no change, none of it runs. With it on: script level with main's in the town on every level, and the whole frame shorter.
+- Pictures against the draft before this, five views of the town a level at 1600 by 900: the same to the last pixel on Medium and High. On Low four are, and 81 pixels differ in one box 18 wide, where main differs from itself. The yard is not touched by this.
+
+### What went wrong
+
+- The new line about the train failed now and then on the branch where the mini games are gathered. It read between two draws, and with the card behind, a frame may move the clock on and be let go undrawn (`gpugate.js`): what it caught was never on screen. It asks inside each draw now, and with the train never placed, on purpose, it fails on all 15 draws. It then left the train passing through the picture another line compares, which failed that one once, so it is asked last.
+- `check:sunworld` failed one landing once, with every pixel of the picture different: the canvas had been handed over and read black. A landing with a black picture is made again now, up to eight times. The threshold is what it was.
+- One Medium timing read script up 12 percent. The best pass of a level that draws its shadows every other frame picks the frames without them, which flatters main. Middles and means were read as well after that.
+
+### Checks this turn, on this tree
+
+- `check:drawn` all pass, with three lines more: nothing put aside is wanted later, the train, and what is still held after the town goes.
+- `check:sunworld` all pass. `npm run verify` 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
+- The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
+- Not flown by a person, and not timed on a graphics card. Steam not touched.

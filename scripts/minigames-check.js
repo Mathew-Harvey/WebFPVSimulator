@@ -1756,6 +1756,11 @@ async function sceneDrive() {
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
+    /* A material on one drawn thing and on many at once has its program worked
+     * out again twice a frame: the drift cars' wheels did, a tenth of a
+     * millisecond of every flight past them. */
+    const both = await ev(`const on = new Map(); window.__mapScene().traverseVisible((o) => { for (const m of o.geometry && o.material ? [].concat(o.material) : []) { const q = on.get(m) || new Set(); q.add(Boolean(o.isInstancedMesh)); on.set(m, q); } }); return [...on].filter(([, q]) => q.size > 1).map(([m]) => m.name || m.type).join();`);
+    check('no material is drawn both by itself and by the dozen', both === '', both);
     const SEE = 'r.fx.material.uniforms.uSee.value';
     check('smoke between the driver and their own car is seen through', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
     check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));

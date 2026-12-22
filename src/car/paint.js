@@ -316,16 +316,17 @@ export function paintCar(B, L, size = 2048) {
 /*
  * The material. uBrake 0 to 1 lights the tail lamps, uHot 0 to 1 the discs,
  * uNight lifts the lamps after dark. `sky` and `low` are what paint sees over
- * and under the horizon, from the map's own time of day.
+ * and under the horizon, from the map's own time of day. `shared` is the
+ * uniforms of another of these, for a second one that is lit as the first is.
  */
 export function carMaterial(map, {
   sky = 0xcfe4f2, low = 0x6a6478, sun = 0xfff2d8, tint = 0x5d5488, night = 0, cheap = false, name = 'car',
-} = {}) {
+} = {}, shared = null) {
   const m = cel({
     color: 0xffffff, map, bands: 3, tint, cache: false,
   });
   m.name = name;
-  const u = {
+  const u = shared || {
     uBrake: { value: 0 },
     uHot: { value: 0 },
     uNight: { value: night },

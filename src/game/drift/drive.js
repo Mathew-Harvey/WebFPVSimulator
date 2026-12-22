@@ -2426,10 +2426,12 @@ export class Drive {
     if (!this.drawn.ghost) {
       this.ghostKind = kind;
       const c = new DrawnCar(g.car && DRIFT_BODIES[g.car] ? g.car : this.prefs.car, g.livery || 0, { size: 512, light: { ...this.dh.light, cheap: true }, shadow: false });
-      c.material.transparent = true;
-      c.material.opacity = 0.34;
-      c.material.depthWrite = false;
-      c.material.userData.ghost = true;
+      for (const m of [c.material, c.rims]) {
+        m.transparent = true;
+        m.opacity = 0.34;
+        m.depthWrite = false;
+        m.userData.ghost = true;
+      }
       c.shade.visible = false;
       this.drawn.ghost = c;
       this.ghostPose = new Float32Array(POSE);

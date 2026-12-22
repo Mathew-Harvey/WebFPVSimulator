@@ -82,6 +82,8 @@ const CSS = `
 .dr-big { display: flex; align-items: center; gap: 16px; margin: 6px 0 8px; }
 .dr-big b { font: 900 italic 82px/.86 var(--ui-font); } .dr-big i { font: 900 italic 58px/1 var(--ui-font); width: 86px; height: 86px; display: grid; place-items: center; background: var(--mint); border: 5px solid var(--i); transform: rotate(5deg); }
 .dr-big span { font: 900 italic 16px/1.25 var(--ui-font); }
+.dr-bars[hidden] { display: none; }
+.dr-panel { --ri: var(--i); }
 .dr-bars div { display: grid; grid-template-columns: 78px 1fr 58px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }

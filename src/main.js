@@ -12432,6 +12432,25 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.riding = false;
     document.body.classList.remove('is-riding');
   }
+  /* The loading screen stays up until the bike or the car somebody asked for
+   * from the menu is there to be got on: without it the map's menu and then
+   * a quad they did not ask for were on the screen first. So the fly that
+   * leads to it goes under the cover too (flyIfLinked, which without this
+   * waits for the loading screen to go). A ride that does not come lets go
+   * of the screen by itself, and the time is there for the one that never
+   * says so. */
+  let rideHeld = 0;
+  function rideHolds() {
+    if (!(ui.rideAsk || rideLoading) || !view || !view.downhill) {
+      rideHeld = 0;
+      return false;
+    }
+    if (!rideHeld) {
+      rideHeld = performance.now();
+      flyIfLinked();
+    }
+    return performance.now() - rideHeld < 15000;
+  }
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
       return;
@@ -15815,7 +15834,7 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame) {
+    if (finishLoadingOnFrame && !rideHolds()) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end

@@ -67,8 +67,12 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 const CARS = Object.keys(DRIFT_CARS);
 /* The maps that ship, which carry no name of their own in their document. */
-const NAMES = {
-  drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf', built: 'Hibari Yard',
+const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf' };
+/* The roads the board keeps a list for, by what it calls them. The yard is
+ * the starter map alone (STARTER_ID, src/maps/built/starter.js): any other
+ * built map is a pilot's own road, and a score on it is theirs. */
+const BOARDS = {
+  drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
 };
 
 const MODES = [
@@ -577,8 +581,10 @@ export class Drive {
       const { v, was, pb } = this.result;
       N.append(el('div', 'dr-kick', `${this.C.name}, judged run`));
       const top = el('div', 'dr-big');
-      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'First run on the board') : `Best ${was}`));
-      N.append(top, bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
+      top.append(el('b', '', String(v.total)), el('i', '', v.grade), el('span', '', pb ? (was ? `New best, up ${v.total - was}` : 'Your first score here') : `Best ${was}`));
+      const three = bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]);
+      const list = el('div', 'dr-board');
+      N.append(top, three, list);
       N.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
@@ -638,6 +644,12 @@ export class Drive {
     }
     N.append(acts);
     N.hidden = false;
+    const course = BOARDS[this.C.id];
+    if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
+      this.env.board({
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: 'run', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)),
+      });
+    }
   }
 
   /* One thing to do next time: whatever cost the most. */

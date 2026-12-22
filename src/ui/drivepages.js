@@ -27,13 +27,13 @@ import {
  * a pilot built with drift cars on it has the same way in from its pause. */
 const ROADS = [
   {
-    map: 'drift', name: 'Drift Matsuri', line: 'Wide and fast, under the cherry trees. Start here.', art: 'assets/thumbs/drift.jpg', bends: 'Easy',
+    map: 'drift', name: 'Drift Matsuri', line: 'Wide and fast, under the cherry trees. Start here.', art: 'assets/gate/road-drift.jpg', bends: 'Easy',
   },
   {
-    map: 'dock', name: 'Kamome Wharf', line: 'Long slides between the containers, right by the water.', art: 'assets/thumbs/dock.jpg', bends: 'Medium',
+    map: 'dock', name: 'Kamome Wharf', line: 'Long slides between the containers, right by the water.', art: 'assets/gate/road-dock.jpg', bends: 'Medium',
   },
   {
-    map: 'ekimae', name: 'Ekimae Drift', line: 'City streets with the walls close on both sides.', art: 'assets/thumbs/ekimae.jpg', bends: 'Hard',
+    map: 'ekimae', name: 'Ekimae Drift', line: 'City streets with the walls close on both sides.', art: 'assets/gate/road-ekimae.jpg', bends: 'Hard',
   },
 ];
 const SKILLS = ['Rookie', 'Pro', 'Legend'];

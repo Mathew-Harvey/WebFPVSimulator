@@ -135,7 +135,7 @@ import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
 import { Race } from '../src/game/gt/race.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
-import { at as roadAt, driftCourse } from '../src/game/drift/course.js';
+import { at as roadAt, driftCourse, find as roadFind } from '../src/game/drift/course.js';
 import { circuitCourse } from '../src/game/drift/stretches.js';
 import { circuitGround } from '../src/maps/gtring/ground.js';
 import { pick } from '../src/maps/gtring/course.js';
@@ -4976,6 +4976,7 @@ async function sceneDrive() {
   let s = C.startS;
   let clock = Date.now();
   const p = {};
+  const here = { i: -1, s: 0, d: 0 };
   const drive = (dt, slip, side) => {
     s = (s + dt * 13) % C.length;
     roadAt(C, s, side, p);
@@ -4989,6 +4990,12 @@ async function sceneDrive() {
     if (!kite.s.inRoom) return;
     if (hands === 'drive') {
       drive(dt, 0.5, 0);
+    } else if (hands === 'lead' && hearing()) {
+      /* sideways, eight metres up the road from the page's car, and going as
+       * it goes */
+      roadFind(C, me.px, me.pz, here, true);
+      s = here.s + 8;
+      drive(0, 0.5, 0);
     } else if (hands === 'film' && hearing()) {
       /* six metres off its nose side, up a little, looking at it */
       const x = me.px + 5;
@@ -5032,6 +5039,11 @@ async function sceneDrive() {
     const kept = JSON.parse(await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; return { n: t.n, g: t.g.filter((q) => q && q.length === 1).length }; })())`));
     check('with the friend\'s car in the film', kept.g > kept.n * 0.8, JSON.stringify(kept));
     await shot('together');
+    hands = 'lead';
+    check('close behind them is a tandem, and says so', await page.until(`${R}.mate && ${R}.mate.name === 'Kite Runner' && ${R}.hud.vs.hidden === false && ${R}.lead.gap < 9 && Math.abs(${R}.lead.slip) > 0.3`, 20000).then(() => true, () => false), await page.evaluate(`JSON.stringify([${R}.lead, ${R}.hud.vs.innerText])`));
+    check('off the room\'s own chip', await page.evaluate("(() => { const a = document.querySelector('.dr-vs').getBoundingClientRect(); const b = document.querySelector('#tg .roomchip').getBoundingClientRect(); return a.top >= b.bottom || a.right <= b.left; })()"));
+    await shot('tandem');
+    hands = 'drive';
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.tap('KeyF');
     check('F plays it', await page.until(`${R}.state === 'film' && ${R}.take.screen`, 10000).then(() => true, () => false));

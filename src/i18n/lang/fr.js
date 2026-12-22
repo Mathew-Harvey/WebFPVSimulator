@@ -2462,6 +2462,7 @@ export default {
 "1eu5e4g": "{0}° de butée à butée",
 "1pw3c8d": "Pédales et vitesses",
 "bz20j9": "Dans ce salon",
+"ih7kwt": "À la portière",
 "baojud": "Pas encore de passage",
 "r4tptj": "Dernier : {0}",
 "19oxemg": "Grosse, lourde et sans turbo. Elle pousse dès que tu le demandes.",

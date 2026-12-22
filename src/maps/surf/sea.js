@@ -346,7 +346,9 @@ void main() {
   vec2 q = vec2( vU.x, vU.y );
   vec4 a = texture2D( uPat, q * vec2( 0.021, 0.034 ) );
   ${tier === 'low' ? 'vec4 b = a.wzyx;' : `vec4 b = texture2D( uPat, q.yx * vec2( 0.13, 0.055 ) + a.gb * 0.06 );
-  vec4 c = texture2D( uPat, q * 0.23 + vec2( uTime * 0.02, 0.0 ) );`}
+  /* long and thin, because everything close to the lens is being pulled: the
+   * flecks of foam, the glitter and the brush marks on the face */
+  vec4 c = texture2D( uPat, q * vec2( 0.07, 0.5 ) + vec2( uTime * 0.02, 0.0 ) );`}
   float near = 1.0 - smoothstep( 60.0, 420.0, dist );
   /* far off the small pattern would be seen to repeat, and a great slow one
    * takes over */
@@ -368,7 +370,7 @@ void main() {
    * picture is one flat dark */
   float t = 0.17 + 0.2 * clamp( hi, 0.0, 1.0 ) + 0.62 * through + 0.12 * lit + chop * ( 0.16 + 0.55 * shade ) - 0.19 * shade * ( 1.0 - thin );
   /* the steps, cut by hand: each edge is the pattern's */
-  vec3 col = mix( uDeep, uNavy, cut( 0.12, t ) );
+  vec3 col = mix( uDeep, uNavy, cut( 0.09, t ) );
   col = mix( col, mix( uNavy, uBlue, 0.55 ), cut( 0.2, t + ( b.b - 0.5 ) * 0.03 ) );
   col = mix( col, uBlue, cut( 0.29, t + ( b.b - 0.5 ) * 0.05 ) );
   col = mix( col, mix( uBlue, uTeal, 0.6 ), cut( 0.38, t + ( b.b - 0.5 ) * 0.06 ) );
@@ -383,9 +385,15 @@ void main() {
   /* the strokes: long pale brush marks the water is drawn up the face by */
   ${far ? '' : `float face = smoothstep( 0.02, 0.2, hi ) * ( 1.0 - step( ${f(C_TIP)}, vU.w ) );
   /* bent by the slow pattern, or the same stroke comes round every few metres */
-  float stroke = texture2D( uPat, vec2( q.x * 0.016 + wide.b, q.y * 0.083 + wide.g * 1.7 + a.b * 0.12 ) ).g;
-  stroke = cut( 0.63, stroke + 0.05 * ( b.b - 0.5 ) + 0.3 * ( wide.a - 0.45 ) );
+  vec4 pull = texture2D( uPat, vec2( q.x * 0.016 + wide.b, q.y * 0.083 + wide.g * 1.7 + a.b * 0.12 ) );
+  ${tier === 'low' ? '' : `float stroke = cut( 0.63, pull.g + 0.05 * ( b.b - 0.5 ) + 0.3 * ( wide.a - 0.45 ) );
   col = mix( col, mix( uTeal, uGreen, clamp( t * 1.3, 0.0, 1.0 ) ), stroke * face * 0.42 * ( 1.0 - 0.85 * shade ) );`}
+  /* and the brush itself, seen close: a step lighter where the water is dark
+   * and a step darker where the sun is in it. It goes by fast beside a
+   * surfer, which is most of what says how fast they are going. */
+  float brush = cut( ${tier === 'low' ? '0.62, pull.r' : '0.56, mix( b.r, c.r, 0.6 * hand )'} + 0.8 * ( pull.g - 0.55 ) ) * face * near * ( 1.0 - 0.45 * shade );
+  float sunny = smoothstep( 0.45, 0.8, t );
+  col = mix( col, mix( col * 1.25 + vec3( 0.0, 0.03, 0.05 ), mix( uTeal, uGreen, 0.55 ), sunny ), brush * ( 0.4 + 0.2 * sunny ) );`}
 
   /* THE SKY IN IT, in two flat steps, by how flat the lens lies to it */
   float graze = 1.0 - max( 0.0, dot( nn, -dir ) );

@@ -5,8 +5,8 @@
  *
  * A PERSON IS DRAWN ROUND: legs, a body, arms with hands and a head with
  * hair or a cap, swept and rounded (./shape.js), in six poses. The poses
- * are six instanced meshes, so a crowd is six draw calls however big it
- * is, and a shirt, trousers, hair and skin are picked an instance at a time
+ * are six instanced meshes, close and far, so a crowd is a dozen draw calls
+ * however big it is, and a shirt, trousers, hair and skin are picked an instance at a time
  * from a hash of where the person stands.
  *
  * THEY MOVE ON THREES, twelve poses a second, as a drawn crowd does: a
@@ -16,10 +16,10 @@
  * physics. Everybody's solid is the box or the capsule the builder put where
  * they stand, which does not move.
  *
- * For the latency rule: Medium and High only (Low draws no dressing), six
- * draw calls, at most MAX people, and nothing at all on the eleven frames in
- * twelve that the pose does not change unless the camera has moved to other
- * people. No shadow is cast.
+ * For the latency rule: six draw calls at most, at most MAX people in reach
+ * (on Low MAX_LOW, each a few hundred triangles, because a person who is
+ * solid has to be seen), and nothing at all on the frames between two
+ * poses. No shadow is cast.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -42,6 +42,8 @@ import { cel } from '../city/vendored/core/toon.js';
 import { Parts } from './shape.js';
 
 const MAX = 220;
+const MAX_LOW = 70;
+const CLOSE = 13;
 const TICK_MS = 83;
 
 /* Colours that stand for "this person's own", read by the shader. */
@@ -56,8 +58,19 @@ const BELL = 0xe0a63c;
 const SHIRTS = [0xf07a2a, 0x26346a, 0x2aa49a, 0xf4cc3a, 0xf6f0e2, 0x9ad43a, 0x7a4ab8, 0xd23c3a, 0xf6a8bc, 0x3a8acb].map((h) => new THREE.Color(h));
 
 /* One person, feet at the origin, facing +x, 1.72 m tall. */
-function person(pose) {
+function person(pose, lite) {
   const P = new Parts();
+  if (lite) {
+    /* the same person in a few hundred triangles, for further off and for
+     * Low: no face */
+    const tube = P.tube.bind(P);
+    P.tube = (hex, pts, rad, opts) => {
+      const small = typeof rad === 'number' ? rad < 0.03 : false;
+      if (!small) {
+        tube(hex, pts, rad, { ...opts, round: 6, along: pts.length - 1, caps: 1 });
+      }
+    };
+  }
   const o = { round: 9 };
   for (const s of [-1, 1]) {
     const z = s * 0.1;
@@ -130,7 +143,9 @@ vec3 dhPick( vec3 c, vec3 own, float h ) {
  * { group, frame(eye, riders, now), stats(), dispose() }: `riders` a list of
  * { on, x, z } the crowd warms to.
  */
-export function buildCrowd(people, course) {
+export function buildCrowd(people, course, low = false) {
+  const most = low ? MAX_LOW : MAX;
+  const reach = low ? 2 : 4;
   const group = new THREE.Group();
   group.name = 'crowd';
   const mat = cel({
@@ -154,11 +169,14 @@ export function buildCrowd(people, course) {
   };
   mat.customProgramCacheKey = () => 'dhCrowd';
 
-  const geos = POSES.map(person);
+  /* the first six are drawn whole and stand close, the rest are the light
+   * ones, past CLOSE; Low has only those */
+  const geos = low ? POSES.map((p) => person(p, true)) : [...POSES.map((p) => person(p, false)), ...POSES.map((p) => person(p, true))];
+  const far = low ? 0 : POSES.length;
   const meshes = geos.map((g, k) => {
-    const m = new THREE.InstancedMesh(g, mat, MAX);
+    const m = new THREE.InstancedMesh(g, mat, most);
     m.name = `crowd:${k}`;
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3);
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.count = 0;
@@ -208,6 +226,7 @@ export function buildCrowd(people, course) {
   const POS = new THREE.Vector3();
   const SC = new THREE.Vector3();
   const near = [];
+  const counts = new Array(meshes.length).fill(0);
   let last = -Infinity;
   let shown = 0;
   return {
@@ -220,11 +239,10 @@ export function buildCrowd(people, course) {
       last = now;
       const t = now / 1000;
       near.length = 0;
-      const R = 4;
       const ci = Math.floor(eye.x / CELL);
       const cj = Math.floor(eye.z / CELL);
       /* nearest squares first, so the cap drops the far ones */
-      for (let ring = 0; ring <= R && near.length < MAX; ring += 1) {
+      for (let ring = 0; ring <= reach && near.length < most; ring += 1) {
         for (let i = -ring; i <= ring; i += 1) {
           for (let j = -ring; j <= ring; j += 1) {
             if (Math.max(Math.abs(i), Math.abs(j)) !== ring) {
@@ -232,14 +250,14 @@ export function buildCrowd(people, course) {
             }
             const c = cells.get(`${ci + i},${cj + j}`);
             if (c) {
-              for (let k = 0; k < c.length && near.length < MAX; k += 1) {
+              for (let k = 0; k < c.length && near.length < most; k += 1) {
                 near.push(c[k]);
               }
             }
           }
         }
       }
-      const counts = [0, 0, 0, 0, 0, 0];
+      counts.fill(0);
       for (const p of near) {
         let heat = 0.18;
         for (let k = 0; k < riders.length; k += 1) {
@@ -262,6 +280,11 @@ export function buildCrowd(people, course) {
           pose = beat > -0.2 ? (p.pose === 0 ? 1 : p.pose) : (p.pose === 1 ? 3 : p.pose);
         } else if (heat <= 0.4 && (pose === 1 || pose === 5) && p.h > 0.35) {
           pose = 0;
+        }
+        const ex = p.x - eye.x;
+        const ez = p.z - eye.z;
+        if (ex * ex + ez * ez > CLOSE * CLOSE) {
+          pose += far;
         }
         const m = meshes[pose];
         const at = counts[pose];

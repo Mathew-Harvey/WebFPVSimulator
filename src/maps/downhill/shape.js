@@ -43,7 +43,9 @@ export function paint(geo, hex) {
  * number, or one a point), its ends rounded shut, its normals smooth. `flat`
  * squashes it across the curve's side, for a palm or a plate.
  */
-export function sweep(pts, rad, { along = 12, round = 10, flat = 1, hex } = {}) {
+export function sweep(pts, rad, {
+  along = 12, round = 10, flat = 1, caps = 3, hex,
+} = {}) {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   const frames = curve.computeFrenetFrames(along, false);
   const pos = [];
@@ -74,8 +76,8 @@ export function sweep(pts, rad, { along = 12, round = 10, flat = 1, hex } = {}) 
     const t = i / along;
     curve.getPointAt(t, p);
     const r = at(t);
-    for (let q = 0; q < 3; q += 1) {
-      const a = (dir < 0 ? (q / 3) : (1 - (q + 1) / 3)) * (Math.PI / 2);
+    for (let q = 0; q < caps; q += 1) {
+      const a = (dir < 0 ? (q / caps) : (1 - (q + 1) / caps)) * (Math.PI / 2);
       const e = p.clone().addScaledVector(frames.tangents[i], dir * r * flat * Math.cos(a));
       ring(e, frames.normals[i], frames.binormals[i], frames.tangents[i], Math.max(1e-4, r * Math.sin(a)), dir * (Math.PI / 2 - a));
       rings += 1;

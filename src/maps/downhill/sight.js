@@ -1,0 +1,106 @@
+/*
+ * sight.js: can one point on a downhill course see another? For the ride
+ * mode's bot quad and its replay (src/game/ride.js), whose lens must never
+ * be behind a wall or in a roof.
+ *
+ * The place's big boxes and its trunks, filed in eight metre squares, and
+ * the ground. Barriers, people and pots are let through: a filmer shoots
+ * over them. Asked a few times a frame at most, and only on a ride seen from
+ * outside; the flying modes never ask.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const CELL = 8;
+const LET = new Set(['spectator', 'crowd', 'barrier', 'barrier post', 'pot', 'crates', 'sign', 'sign bracket', 'lantern cap', '']);
+
+export function sightOf(parts, ground) {
+  const cells = new Map();
+  for (const p of parts) {
+    if (!p.solid || LET.has(p.name || '')) {
+      continue;
+    }
+    let b;
+    if (p.t === 'box') {
+      b = [p.lo[0], p.lo[1], p.lo[2], p.hi[0], p.hi[1], p.hi[2]];
+    } else if (p.a && p.b) {
+      b = [0, 1, 2].map((k) => Math.min(p.a[k], p.b[k]) - p.r).concat([0, 1, 2].map((k) => Math.max(p.a[k], p.b[k]) + p.r));
+    } else {
+      continue;
+    }
+    for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[3] / CELL); i += 1) {
+      for (let j = Math.floor(b[2] / CELL); j <= Math.floor(b[5] / CELL); j += 1) {
+        const k = i * 4096 + j;
+        const c = cells.get(k);
+        if (c) {
+          c.push(b);
+        } else {
+          cells.set(k, [b]);
+        }
+      }
+    }
+  }
+  const hits = (b, a, d) => {
+    let t0 = 0;
+    let t1 = 1;
+    for (let k = 0; k < 3; k += 1) {
+      if (Math.abs(d[k]) < 1e-9) {
+        if (a[k] < b[k] || a[k] > b[k + 3]) {
+          return false;
+        }
+        continue;
+      }
+      const u = (b[k] - a[k]) / d[k];
+      const v = (b[k + 3] - a[k]) / d[k];
+      t0 = Math.max(t0, Math.min(u, v));
+      t1 = Math.min(t1, Math.max(u, v));
+      if (t0 > t1) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const d = [0, 0, 0];
+  /* a and b are [x, y, z] */
+  return (a, b) => {
+    for (let k = 0; k < 3; k += 1) {
+      d[k] = b[k] - a[k];
+    }
+    const i0 = Math.floor(Math.min(a[0], b[0]) / CELL);
+    const i1 = Math.floor(Math.max(a[0], b[0]) / CELL);
+    const j0 = Math.floor(Math.min(a[2], b[2]) / CELL);
+    const j1 = Math.floor(Math.max(a[2], b[2]) / CELL);
+    for (let i = i0; i <= i1; i += 1) {
+      for (let j = j0; j <= j1; j += 1) {
+        const c = cells.get(i * 4096 + j);
+        if (c) {
+          for (let k = 0; k < c.length; k += 1) {
+            if (hits(c[k], a, d)) {
+              return false;
+            }
+          }
+        }
+      }
+    }
+    for (let q = 0; q <= 6; q += 1) {
+      const t = q / 6;
+      if (a[1] + d[1] * t < ground.floor(a[0] + d[0] * t, a[2] + d[2] * t) + 0.15) {
+        return false;
+      }
+    }
+    return true;
+  };
+}

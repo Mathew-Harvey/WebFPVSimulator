@@ -353,3 +353,85 @@ export function drawRocks(kit, list, low) {
   }
   ball.dispose();
 }
+
+/* ------------------------------------------------------------------ */
+/* The glass                                                           */
+/* ------------------------------------------------------------------ */
+
+/* `list` is B.panes: { m, f, u0, y0, u1, y1, d }, a quad each, on face f. */
+export function drawPanes(kit, list) {
+  const bins = new Bins();
+  for (const p of list) {
+    const { f } = p;
+    const at = f.at + f.sign * p.d;
+    const q = (u, y) => (f.n === 'x' ? [at, y, u] : [u, y, at]);
+    /* the reader's left to right runs one way on +z and -x and the other
+     * on the other two */
+    const flip = (f.n === 'z') === (f.sign > 0);
+    const l = flip ? p.u0 : p.u1;
+    const r = flip ? p.u1 : p.u0;
+    const a = q(l, p.y0);
+    const b = q(r, p.y0);
+    const c = q(r, p.y1);
+    const d = q(l, p.y1);
+    const bin = bins.of(chunkOf(a[0], a[2]), p.m);
+    const n = f.n === 'x' ? [f.sign, 0, 0] : [0, 0, f.sign];
+    for (const v of [a, b, c, a, c, d]) {
+      bin.pos.push(v[0], v[1], v[2]);
+      bin.nor.push(n[0], n[1], n[2]);
+    }
+  }
+  bins.give(kit);
+}
+
+/* ------------------------------------------------------------------ */
+/* Lanterns, flowers and blossom                                       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * `list` is B.balls: { m, x, y, z, r, sy, fine, near }. A small one is a
+ * round ball. A big one, a tree's crown, is a clump: a ball of leaves with
+ * lobes all over it, shaded as one round mass so the light falls on the tree
+ * and not on each lobe. The leaves themselves are ./skin.js's.
+ */
+export function drawBalls(kit, list, low, cellOf) {
+  const small = [new THREE.SphereGeometry(1, 8, 6), new THREE.SphereGeometry(1, 14, 10)];
+  const big = new THREE.SphereGeometry(1, low ? 10 : 26, low ? 7 : 18);
+  const m4 = new THREE.Matrix4();
+  for (const b of list) {
+    if (low && b.fine) {
+      continue;
+    }
+    kit.begin(0, 0, 0, 0, cellOf(b, b.x, b.z));
+    if (b.r < 1) {
+      m4.makeScale(b.r, b.r * b.sy, b.r).setPosition(b.x, b.y, b.z);
+      kit.add(b.m, small[b.r < 0.17 || low ? 0 : 1], m4.clone());
+      continue;
+    }
+    const g = big.clone();
+    const p = g.attributes.position;
+    const salt = Math.round(hash2(Math.round(b.x * 9), Math.round(b.z * 9), 4) * 900);
+    for (let i = 0; i < p.count; i += 1) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      /* lobes: the nearest of a few dozen bumps, as clouds are drawn */
+      let near = 9;
+      for (let k = 0; k < 26; k += 1) {
+        const v = 1 - (2 * (k + 0.5)) / 26;
+        const q = Math.sqrt(1 - v * v);
+        const a = k * 2.399 + salt;
+        const dx = x - q * Math.cos(a);
+        const dy = y - v;
+        const dz = z - q * Math.sin(a);
+        near = Math.min(near, dx * dx + dy * dy + dz * dz);
+      }
+      const s = 1.07 - 0.75 * Math.min(0.22, near);
+      p.setXYZ(i, b.x + x * s * b.r, b.y + y * s * b.r * b.sy, b.z + z * s * b.r);
+    }
+    kit.add(b.m, g);
+  }
+  small[0].dispose();
+  small[1].dispose();
+  big.dispose();
+}

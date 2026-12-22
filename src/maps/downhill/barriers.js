@@ -36,7 +36,10 @@ const H = 1.02;
 const STEP = 2;
 
 /* The prints, in the order they lie on the page. A panel is 4 m by 1 m. */
-const PRINTS = ['word', 'sim', 'stripe', 'send', 'brakes', 'petal', 'check', 'bolt', 'chevR', 'chevL', 'finish', 'arrow', 'word2', 'dots', 'wave', 'hold'];
+const PRINTS = ['word', 'sim', 'stripe', 'send', 'brakes', 'petal', 'check', 'bolt', 'chevR', 'chevL', 'finish', 'arrow', 'word2', 'dots', 'wave', 'hold', 'pictA', 'pictB', 'flags', 'blank'];
+/* Four pictures a panel, for the shops' signs, and the bunting's colours. */
+const PICTS = ['fruit', 'fish', 'cup', 'flower', 'bread', 'bowl', 'book', 'bike'];
+const FLAGS = 5;
 const RUN_TOWN = ['word', 'stripe', 'sim', 'petal', 'send', 'word2', 'wave', 'brakes', 'check', 'sim', 'dots', 'hold'];
 const RUN_RIDGE = ['word', 'bolt', 'sim', 'stripe', 'send', 'word2', 'arrow', 'brakes', 'wave', 'sim', 'check', 'hold'];
 
@@ -126,6 +129,72 @@ export function planBarriers(B, course) {
 const PW = 512;
 const PH = 128;
 const COLS = 2;
+
+/* A shop's sign, a picture 128 across at x: whatever the pilot reads. */
+function pict(g, name, x, INK) {
+  const bg = {
+    fruit: '#f8f4e8', fish: '#2f5fb0', cup: '#f4c22f', flower: '#f8f4e8', bread: '#2aa88a', bowl: '#e2443c', book: '#f8f4e8', bike: '#f4c22f',
+  }[name];
+  g.save();
+  g.translate(x, 0);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, 116, 116);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.lineWidth = 6;
+  const P = (fn, fill) => {
+    g.beginPath();
+    fn();
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill();
+    }
+    g.stroke();
+  };
+  if (name === 'fruit') {
+    P(() => g.arc(50, 74, 26, 0, 7), '#f07a2a');
+    P(() => g.arc(82, 80, 21, 0, 7), '#e2443c');
+    P(() => { g.moveTo(50, 48); g.quadraticCurveTo(54, 32, 78, 28); g.quadraticCurveTo(76, 46, 50, 48); }, '#4e9a5a');
+  } else if (name === 'fish') {
+    P(() => { g.moveTo(22, 64); g.quadraticCurveTo(54, 26, 86, 60); g.lineTo(108, 40); g.lineTo(108, 88); g.lineTo(86, 68); g.quadraticCurveTo(54, 102, 22, 64); }, '#f8f4e8');
+    g.fillStyle = INK;
+    g.beginPath();
+    g.arc(42, 60, 5, 0, 7);
+    g.fill();
+  } else if (name === 'cup') {
+    P(() => g.arc(88, 72, 13, -1.4, 1.4));
+    P(() => { g.moveTo(32, 54); g.lineTo(88, 54); g.quadraticCurveTo(86, 98, 60, 98); g.quadraticCurveTo(34, 98, 32, 54); }, '#f8f4e8');
+    for (const q of [46, 60, 74]) {
+      P(() => { g.moveTo(q, 44); g.quadraticCurveTo(q - 8, 36, q, 30); g.quadraticCurveTo(q + 7, 26, q, 20); });
+    }
+  } else if (name === 'flower') {
+    for (let k = 0; k < 6; k += 1) {
+      const a = (k / 6) * 6.283;
+      P(() => g.arc(64 + 24 * Math.cos(a), 60 + 24 * Math.sin(a), 15, 0, 7), '#f29db4');
+    }
+    P(() => g.arc(64, 60, 13, 0, 7), '#f4c22f');
+  } else if (name === 'bread') {
+    P(() => { g.moveTo(26, 92); g.lineTo(26, 62); g.quadraticCurveTo(20, 36, 46, 36); g.lineTo(84, 36); g.quadraticCurveTo(108, 36, 102, 62); g.lineTo(102, 92); g.closePath(); }, '#e6b46a');
+    for (const q of [48, 66, 84]) {
+      P(() => { g.moveTo(q, 50); g.lineTo(q - 8, 64); });
+    }
+  } else if (name === 'bowl') {
+    P(() => { g.moveTo(24, 64); g.lineTo(104, 64); g.quadraticCurveTo(100, 102, 64, 102); g.quadraticCurveTo(28, 102, 24, 64); }, '#f8f4e8');
+    P(() => { g.moveTo(58, 62); g.lineTo(98, 22); g.moveTo(70, 62); g.lineTo(106, 32); });
+    P(() => { g.moveTo(34, 56); g.quadraticCurveTo(44, 46, 52, 56); });
+  } else if (name === 'book') {
+    P(() => { g.moveTo(64, 40); g.quadraticCurveTo(42, 28, 22, 38); g.lineTo(22, 92); g.quadraticCurveTo(42, 82, 64, 94); g.closePath(); }, '#2f5fb0');
+    P(() => { g.moveTo(64, 40); g.quadraticCurveTo(86, 28, 106, 38); g.lineTo(106, 92); g.quadraticCurveTo(86, 82, 64, 94); g.closePath(); }, '#e2443c');
+  } else {
+    P(() => g.arc(36, 82, 19, 0, 7), '#f8f4e8');
+    P(() => g.arc(92, 82, 19, 0, 7), '#f8f4e8');
+    P(() => { g.moveTo(36, 82); g.lineTo(52, 52); g.lineTo(82, 52); g.lineTo(62, 82); g.lineTo(36, 82); g.moveTo(52, 52); g.lineTo(62, 82); g.moveTo(92, 82); g.lineTo(78, 38); g.lineTo(92, 34); g.moveTo(44, 44); g.lineTo(58, 44); });
+  }
+  g.restore();
+}
 
 function drawPrints(id) {
   const rows = Math.ceil(PRINTS.length / COLS);
@@ -230,6 +299,13 @@ function drawPrints(id) {
     wave: () => { for (let r = 0; r < 3; r += 1) { for (let i = -1; i < 10; i += 1) { const x = i * 58 + (r % 2) * 29; const y = 74 + r * 32; for (const [q, f] of [[34, Bc], [26, PAPER], [18, Bc], [10, PAPER]]) { g.fillStyle = f; g.beginPath(); g.arc(x, y, q, Math.PI, 0); g.fill(); } } } },
     hold: () => { g.fillStyle = MINT; g.fillRect(0, 0, PW, PH); word('HOLD THE LINE', PW / 2, PH / 2 + 4, 62, PAPER); },
   };
+  draw.pictA = () => PICTS.slice(0, 4).forEach((n, i) => pict(g, n, i * PH, INK));
+  draw.pictB = () => PICTS.slice(4).forEach((n, i) => pict(g, n, i * PH, INK));
+  draw.flags = () => [A, PAPER, GOLD, Bc, PINK].forEach((f, i) => {
+    g.fillStyle = f;
+    g.fillRect((i * PW) / FLAGS, 0, PW / FLAGS + 1, PH);
+  });
+  draw.blank = () => {};
   PRINTS.forEach((name, i) => {
     g.save();
     g.translate((i % COLS) * PW, Math.floor(i / COLS) * PH);
@@ -239,6 +315,10 @@ function drawPrints(id) {
     g.fillStyle = PAPER;
     g.fillRect(0, 0, PW, PH);
     draw[name]();
+    if (name === 'pictA' || name === 'pictB' || name === 'flags' || name === 'blank') {
+      g.restore();
+      return;
+    }
     /* the vinyl's own shade: a hem top and bottom and the eyelets */
     g.fillStyle = 'rgba(29,26,43,.16)';
     g.fillRect(0, 0, PW, 5);
@@ -262,7 +342,8 @@ function drawPrints(id) {
 
 /* Returns { mesh, dispose() }. `cel` and `THREE` are handed in, so this
  * file still loads in Node without either. */
-export function drawBarriers(THREE, cel, runs, id, low) {
+export function drawBarriers(THREE, cel, I, id, low) {
+  const runs = I.barriers;
   const pos = [];
   const nor = [];
   const uv = [];
@@ -325,6 +406,69 @@ export function drawBarriers(THREE, cel, runs, id, low) {
     }
     panel += 1;
   }
+  /* THE SIGNS AND BOARDS: one quad each, a hair off what they hang on. */
+  for (const q of I.prints) {
+    let c = q.c;
+    let fx;
+    let fz;
+    if (q.f) {
+      [fx, fz] = q.f.n === 'x' ? [q.f.sign, 0] : [0, q.f.sign];
+      c = q.f.n === 'x' ? [q.f.at, q.u] : [q.u, q.f.at];
+    } else {
+      [fx, fz] = q.face;
+    }
+    const pk = PICTS.indexOf(q.print);
+    const k = PRINTS.indexOf(pk >= 0 ? (pk < 4 ? 'pictA' : 'pictB') : q.print);
+    let u0 = (k % COLS) / COLS;
+    let u1 = u0 + 1 / COLS;
+    if (pk >= 0) {
+      u0 += (pk % 4) / 4 / COLS;
+      u1 = u0 + 1 / 4 / COLS;
+    }
+    const v1 = 1 - Math.floor(k / COLS) / rows;
+    const v0 = v1 - 1 / rows;
+    const x = c[0] + fx * q.d;
+    const z = c[1] + fz * q.d;
+    /* the reader's right, looking at the face */
+    const rx = fz;
+    const rz = -fx;
+    const w = q.w / 2;
+    const h = q.h / 2;
+    const a = push(x - rx * w, q.y - h, z - rz * w, fx, fz, u0 + 0.0008, v0 + 0.0008);
+    const b = push(x + rx * w, q.y - h, z + rz * w, fx, fz, u1 - 0.0008, v0 + 0.0008);
+    const d = push(x + rx * w, q.y + h, z + rz * w, fx, fz, u1 - 0.0008, v1 - 0.0008);
+    const e = push(x - rx * w, q.y + h, z - rz * w, fx, fz, u0 + 0.0008, v1 - 0.0008);
+    idx.push(a, b, d, a, d, e);
+  }
+  /* THE BUNTING: a pennant every half metre along a sagging string. */
+  {
+    const k = PRINTS.indexOf('flags');
+    const v = 1 - (Math.floor(k / COLS) + 0.5) / rows;
+    let n = 0;
+    for (const s of I.bunting) {
+      const dx = s.b[0] - s.a[0];
+      const dz = s.b[2] - s.a[2];
+      const L = Math.sqrt(dx * dx + dz * dz);
+      const count = Math.floor(L / (low ? 1.1 : 0.55));
+      const at = (t) => [s.a[0] + dx * t, s.a[1] + (s.b[1] - s.a[1]) * t - s.sag * 4 * t * (1 - t), s.a[2] + dz * t];
+      for (let i = 0; i < count; i += 1) {
+        const p = at((i + 0.12) / count);
+        const q = at((i + 0.88) / count);
+        const m = at((i + 0.5) / count);
+        const u = (k % COLS) / COLS + ((n % FLAGS) + 0.5) / FLAGS / COLS;
+        const nx = -dz / L;
+        const nz = dx / L;
+        /* each turned a little by the wind */
+        const sway = 0.12 * Math.sin(n * 1.7);
+        const a = push(p[0], p[1], p[2], nx, nz, u, v);
+        const b = push(q[0], q[1], q[2], nx, nz, u, v);
+        const c = push(m[0] + nx * sway, m[1] - 0.42, m[2] + nz * sway, nx, nz, u, v);
+        idx.push(a, c, b);
+        n += 1;
+      }
+    }
+  }
+
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

@@ -260,6 +260,80 @@ export function rock(B, R, x, z, y, r, h, m = 'dhRock') {
   B.hidden(x - q, y - 0.6, z - q, x + q, y + h * 0.8, z + q, 'wall', 'rock');
 }
 
+/*
+ * THE PEOPLE DOWN THE COURSE, behind the barriers and the tape: in knots
+ * along the straights, shoulder to shoulder on the outside of a corner, by
+ * the stairs and the jumps, two deep where there is room. Each is a capsule
+ * a quad hits. They are put down last, where nothing else stands.
+ */
+function lineWatchers(B, R, course, ground, K) {
+  const taken = B.people.slice();
+  const free = (x, z) => {
+    if (!K.claimed.free(x, z, x, z, 0.3)) {
+      return false;
+    }
+    for (const p of taken) {
+      if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 0.3) {
+        return false;
+      }
+    }
+    for (const t of B.pines) {
+      if ((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z) < 1.2) {
+        return false;
+      }
+    }
+    for (const k of B.rocks) {
+      if ((k.x - x) * (k.x - x) + (k.z - z) * (k.z - z) < (k.r + 0.4) * (k.r + 0.4)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const near = (s, f) => f !== undefined && Math.abs(s - f) < 9;
+  for (let s = 7; s < course.length - 2; s += 0.72) {
+    const leg = legAt(course, s);
+    if (leg.alley || leg.arcade || leg.slab) {
+      continue;
+    }
+    const hole = course.flights.some((fl) => fl.kind === 'gap' && s > fl.a - 0.6 && s < fl.b + 0.6);
+    if (hole) {
+      continue;
+    }
+    const knot = Math.sin(s * 0.43) + Math.sin(s * 0.17 + 2);
+    const hot = course.flights.some((fl) => near(s, fl.a) || near(s, fl.b));
+    for (const side of [-1, 1]) {
+      const outer = leg.turn && Math.sign(leg.turn) === side;
+      const inner = leg.turn && !outer;
+      let chance = knot * side > 0.35 ? 0.62 : 0.1;
+      chance = hot ? Math.max(chance, 0.72) : chance;
+      chance = outer ? 0.88 : (inner ? 0.12 : chance);
+      const p = pointAt(course, s, {});
+      for (let row = 0; row < 3; row += 1) {
+        if (!R.chance(chance * (row === 0 ? 1 : (row === 1 ? 0.6 : 0.28)))) {
+          continue;
+        }
+        const d = side * (leg.half + 0.95 + row * 0.68 + R.range(-0.08, 0.1));
+        const u = R.range(-0.16, 0.16);
+        const x = p.x + p.hz * d + p.hx * u;
+        const z = p.z - p.hx * d + p.hz * u;
+        if (K.clear(x, z) < 0.72 || !free(x, z)) {
+          continue;
+        }
+        const y = ground.floor(x, z);
+        /* nobody stands on a bank they would slide off, or far under or
+         * over the line they are watching */
+        const y2 = ground.floor(x + p.hz * side * 0.4, z - p.hx * side * 0.4);
+        if (Math.abs(y2 - y) > 0.5 || Math.abs(y - course.surf(s)) > 1.8) {
+          continue;
+        }
+        person(B, R, x, y, z, R.chance(0.45));
+        taken.push({ x, z });
+        B.cap('dhNavy', [x, y + 0.24, z], [x, y + 1.5, z], 0.22, { kind: 'wall', name: 'spectator', draw: false });
+      }
+    }
+  }
+}
+
 const LOOK = {
   dhsteps: {
     face: 'dhStone', tower: 'dhCedar', towerTop: 'dhCedarDark', tape: 'dhTape', tapeRed: 'dhTapeRed', post: 'dhMetal', banner: 'dhBanner', arch: 'dhRed',
@@ -282,6 +356,9 @@ export function buildCourse(id, options = {}) {
   B.people = [];
   B.pines = [];
   B.rocks = [];
+  B.panes = [];
+  B.prints = [];
+  B.bunting = [];
   const R = rng(id === 'dhsteps' ? 41 : 73);
 
   /* THE FACES. Every sheer face of the course is a box under its top, so a
@@ -334,9 +411,14 @@ export function buildCourse(id, options = {}) {
     for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) {
       B.post(look.tower, x, z, y - 2, y + 3.0, 0.14);
     }
-    B.dress(() => {
-      B.box(look.banner, b.x0, y + 2.4, b.z0, b.x1, y + 3.0, b.z1, { solid: false });
-    });
+    /* its board, printed, read from up the hill and down it */
+    const pf = pointAt(course, s1, {});
+    const pb = pointAt(course, s0, {});
+    const wide = Math.min(half * 2 - 0.4, 4);
+    B.prints.push({ c: [pf.x, pf.z], face: [pf.hx, pf.hz], print: 'word', y: y + 3.55, w: wide, h: wide / 4, d: 0.02 });
+    B.prints.push({ c: [pb.x - pf.hx * 3, pb.z - pf.hz * 3], face: [-pf.hx, -pf.hz], print: 'word', y: y + 3.55, w: wide, h: wide / 4, d: 0.02 });
+    const hb = legBox(course, leg, s0 - 2.98, s1 - 0.02, -wide / 2, wide / 2);
+    B.box(look.banner, hb.x0, y + 3.3, hb.z0, hb.x1, y + 3.3 + wide / 4 + 0.05, hb.z1, { name: 'start board' });
   }
 
   /* THE FINISH ARCH, square across the finish leg at the line. */
@@ -352,9 +434,22 @@ export function buildCourse(id, options = {}) {
     B.cap(look.arch, [left[0], y - 0.5, left[1]], [left[0], y + 4.6, left[1]], 0.3);
     B.cap(look.arch, [right[0], y - 0.5, right[1]], [right[0], y + 4.6, right[1]], 0.3);
     B.cap(look.arch, [left[0], y + 4.6, left[1]], [right[0], y + 4.6, right[1]], 0.4);
-    B.dress(() => {
-      B.cyl(look.banner, [left[0], y + 3.9, left[1]], [right[0], y + 3.9, right[1]], 0.35, 4, null);
-    });
+    /* the board under the beam, printed on both sides, and a clock */
+    const n = Math.max(1, Math.floor((half * 2 - 1) / 4));
+    for (const dir of [1, -1]) {
+      for (let k = 0; k < n; k += 1) {
+        const u = (k - (n - 1) / 2) * 4;
+        B.prints.push({
+          c: [pa.x + lxa * u, pa.z + lza * u], face: [pa.hx * dir, pa.hz * dir], print: n > 1 && k !== (n - 1) / 2 && n % 2 ? 'word2' : 'finish', y: y + 3.95, w: 4, h: 1, d: 0.09,
+        });
+      }
+    }
+    {
+      const e = [pa.x + lxa * n * 2, pa.z + lza * n * 2];
+      const g = [pa.x - lxa * n * 2, pa.z - lza * n * 2];
+      const t = 0.08;
+      B.box(look.banner, Math.min(e[0], g[0]) - Math.abs(pa.hx) * t, y + 3.44, Math.min(e[1], g[1]) - Math.abs(pa.hz) * t, Math.max(e[0], g[0]) + Math.abs(pa.hx) * t, y + 4.46, Math.max(e[1], g[1]) + Math.abs(pa.hz) * t, { name: 'finish board' });
+    }
     /* the line itself */
     for (let k = -1; k <= 1; k += 2) {
       const a = [pa.x + lxa * (leg.half - 0.1), pa.z + lza * (leg.half - 0.1)];
@@ -438,6 +533,8 @@ export function buildCourse(id, options = {}) {
 
   /* THE PLACE. */
   const place = id === 'dhsteps' ? buildTown(B, course, ground, R, K) : buildMountain(B, course, ground, R, K);
+
+  lineWatchers(B, R, course, ground, K);
 
   /* The named gaps, for the trick judge: every gap's hole, square across
    * its leg, from the floor to the lip. */

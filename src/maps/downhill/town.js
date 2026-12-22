@@ -30,8 +30,9 @@
  */
 
 import { pointAt } from './course.js';
+import { atFace, dressFace, freshFacades, styleOf } from './facade.js';
 
-const WALLS = ['dhPlaster', 'dhPlasterOchre', 'dhPlasterPink', 'dhPlasterBlue', 'dhPlaster', 'dhPlasterOchre', 'dhConcrete'];
+const WALLS = ['dhPlaster', 'dhPlasterOchre', 'dhPlasterPink', 'dhPlasterBlue', 'dhPlaster', 'dhPlasterRust', 'dhPlasterGreen', 'dhPlasterOchre'];
 const ROOFS = ['dhTileBlue', 'dhTileTerra', 'dhTileGrey', 'dhTileTerra'];
 const CLOTHS = ['dhLaundry', 'dhLaundryBlue', 'dhLaundryPink', 'dhWhite'];
 const STOREY = 3.0;
@@ -78,39 +79,6 @@ function gableRoof(B, m, x0, z0, x1, z1, eave, pitch = 0.55) {
   return { axis, ridge, c };
 }
 
-/*
- * The windows on one face of a house: `face` is { n: 'x' or 'z' (the
- * face's normal axis), at, sign, a0, a1 } and the storeys run from y0 to
- * y1. Paint, a few centimetres proud, near only.
- */
-function windows(B, R, face, y0, y1, every = 2.4) {
-  const span = face.a1 - face.a0;
-  const cols = Math.max(1, Math.floor((span - 1.2) / every));
-  const pad = (span - (cols - 1) * every) / 2;
-  const t0 = face.at;
-  const t1 = face.at + face.sign * 0.07;
-  B.dress(() => {
-    for (let y = y0; y + 1.5 < y1; y += STOREY) {
-      for (let k = 0; k < cols; k += 1) {
-        const u = face.a0 + pad + k * every;
-        const m = R.chance(0.14) ? 'dhWindowLit' : 'dhWindow';
-        const shutter = R.chance(0.35);
-        if (face.n === 'x') {
-          B.paint(m, Math.min(t0, t1), y, u - 0.45, Math.max(t0, t1), y + 1.4, u + 0.45, true);
-          if (shutter) {
-            B.paint('dhPlant', Math.min(t0, t1) - 0.01, y, u - 0.85, Math.max(t0, t1) + 0.01, y + 1.4, u - 0.5, true);
-          }
-        } else {
-          B.paint(m, u - 0.45, y, Math.min(t0, t1), u + 0.45, y + 1.4, Math.max(t0, t1), true);
-          if (shutter) {
-            B.paint('dhPlant', u - 0.85, y, Math.min(t0, t1) - 0.01, u - 0.5, y + 1.4, Math.max(t0, t1) + 0.01, true);
-          }
-        }
-      }
-    }
-  });
-}
-
 /* The four faces of a rectangle, each with its outward normal. */
 function facesOf(x0, z0, x1, z1) {
   return [
@@ -147,47 +115,20 @@ function house(B, R, K, ground, x0, z0, x1, z1, o = {}) {
   } else {
     gableRoof(B, o.roof ?? R.pick(ROOFS), x0, z0, x1, z1, top, R.range(0.45, 0.7));
   }
+  /* its fronts: ./facade.js. A house by the line gets the lot. */
   const show = o.show ?? (() => true);
+  const st = styleOf(o.alley);
   for (const f of facesOf(x0, z0, x1, z1)) {
-    if (show(f)) {
-      windows(B, R, f, hi + 3.4, top - 0.4, o.every ?? 2.4);
+    if (!show(f)) {
+      continue;
     }
-  }
-  if (o.front) {
-    shopFront(B, R, ground, o.front, o.awning !== false);
+    const mid = atFace(f, (f.a0 + f.a1) / 2, 0.4);
+    const front = o.front === f || (o.front && o.front.n === f.n && o.front.sign === f.sign);
+    dressFace(B, ground, f, front ? ground.floor(mid[0], mid[1]) : hi, top, st, {
+      near: Boolean(o.near), front, shop: front && o.shop, room: o.room ?? 3,
+    });
   }
   return { top, lo, hi };
-}
-
-/* A shop at street level on face f: a curtain over the door, and an
- * awning a metre out, solid, if there is room for one. */
-function shopFront(B, R, ground, f, awning) {
-  const mid = (f.a0 + f.a1) / 2;
-  const fx = f.n === 'x' ? f.at : mid;
-  const fz = f.n === 'x' ? mid : f.at;
-  const y = ground.floor(fx + (f.n === 'x' ? f.sign * 0.5 : 0), fz + (f.n === 'z' ? f.sign * 0.5 : 0));
-  const w = Math.min(1.6, (f.a1 - f.a0) / 2 - 0.4);
-  const cloth = R.chance(0.5) ? 'dhNorenRed' : 'dhNorenIndigo';
-  const t0 = f.at;
-  const t1 = f.at + f.sign * 0.08;
-  B.dress(() => {
-    if (f.n === 'x') {
-      B.paint('dhWindowLit', Math.min(t0, t1), y, mid - w, Math.max(t0, t1), y + 2.2, mid + w, true);
-      B.paint(cloth, Math.min(t0, t1) - 0.02, y + 1.3, mid - w, Math.max(t0, t1) + 0.02, y + 2.2, mid + w, true);
-    } else {
-      B.paint('dhWindowLit', mid - w, y, Math.min(t0, t1), mid + w, y + 2.2, Math.max(t0, t1), true);
-      B.paint(cloth, mid - w, y + 1.3, Math.min(t0, t1) - 0.02, mid + w, y + 2.2, Math.max(t0, t1) + 0.02, true);
-    }
-  });
-  if (awning) {
-    const a = R.chance(0.5) ? 'dhAwning' : 'dhAwningStripe';
-    const out = f.at + f.sign * 1.0;
-    if (f.n === 'x') {
-      B.box(a, Math.min(f.at, out), y + 2.5, mid - w - 0.3, Math.max(f.at, out), y + 2.7, mid + w + 0.3, { name: 'awning' });
-    } else {
-      B.box(a, mid - w - 0.3, y + 2.5, Math.min(f.at, out), mid + w + 0.3, y + 2.7, Math.max(f.at, out), { name: 'awning' });
-    }
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -418,7 +359,7 @@ function bathhouse(B, R, K, ground, course, leg) {
   });
   /* the lane side: windows and the curtain */
   for (const f of facesOf(all.x0, all.z0, all.x1, all.z1)) {
-    windows(B, R, f, lo + 1.4, top - 0.4, 3.0);
+    dressFace(B, ground, f, lo - 2, top - 0.2, { ...styleOf(false), kind: 'lattice', w: 1.5, h: 1.2 }, { near: true, front: false, room: 0 });
   }
 }
 
@@ -573,6 +514,8 @@ function frontGap(leg) {
 export function buildTown(B, course, ground, R, K) {
   const legNamed = (name) => course.legs.find((l) => l.name === name);
 
+  freshFacades();
+
   /* THE SET PIECES, which take their ground first. */
   shrine(B, R, K, ground, course);
   for (const t of ground.trenches) {
@@ -660,13 +603,34 @@ export function buildTown(B, course, ground, R, K) {
         const front = facesOf(b.x0, b.z0, b.x1, b.z1).find((f) => (f.n === 'x' ? f.sign === Math.sign(toLine[0]) && Math.abs(toLine[0]) > 0.5 : f.sign === Math.sign(toLine[1]) && Math.abs(toLine[1]) > 0.5));
         house(B, R, K, ground, b.x0, b.z0, b.x1, b.z1, {
           storeys: leg.alley ? R.int(3, 5) : R.int(2, 5),
-          front: front && !leg.alley && !(leg.f && leg.f.kind === 'stairs') && R.chance(0.7) ? front : null,
-          awning: g > 1.5,
-          show: (f) => f !== undefined && (f === front || R.chance(0.5)),
+          front,
+          shop: !leg.alley && !(leg.f && leg.f.kind === 'stairs') && R.chance(0.6),
+          room: g,
+          alley: leg.alley,
+          near: true,
+          show: (f) => f.n !== (front ? front.n : '') || f.sign === (front ? front.sign : 0),
         });
         K.claimed.take(b.x0, b.z0, b.x1, b.z1);
         houses += 1;
       }
+    }
+  }
+
+  /* BUNTING across the lanes, wall to wall, over the riders' heads. */
+  for (const leg of course.legs) {
+    if (!leg.axis || leg.alley || leg.arcade || (leg.f && ['roof', 'stairs', 'gap'].includes(leg.f.kind))) {
+      continue;
+    }
+    for (let s = leg.s0 + 3.5; s < leg.s1 - 1; s += 7) {
+      const p = pointAt(course, s, {});
+      const w = leg.half + frontGap(leg) + (leg.f && leg.f.kind === 'finish' ? 2.5 : 0);
+      const y = course.surf(s) + 6.4;
+      const d = R.range(-1.4, 1.4);
+      B.bunting.push({
+        a: [p.x + p.hz * w + p.hx * d, y + R.range(-0.4, 0.5), p.z - p.hx * w + p.hz * d],
+        b: [p.x - p.hz * w - p.hx * d, y + R.range(-0.4, 0.5), p.z + p.hx * w - p.hz * d],
+        sag: 0.7,
+      });
     }
   }
 
@@ -702,8 +666,7 @@ export function buildTown(B, course, ground, R, K) {
       }
       house(B, R, K, ground, x0, z0, x1, z1, {
         storeys: c < 30 ? R.int(2, 5) : R.int(1, 3),
-        show: c < 45 ? () => R.chance(0.6) : () => false,
-        every: 2.8,
+        near: c < 16,
       });
       K.claimed.take(x0, z0, x1, z1);
       houses += 1;

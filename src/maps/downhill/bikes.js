@@ -4,12 +4,11 @@
  * tyres in one batch of cel dust clouds: Ridgeline MX's way
  * (../moto/bikes.js), with a downhill bike and a rider stood up on it.
  *
- * THE BODY IS ONE VERTEX COLOURED MESH a rider, built from a few dozen
- * boxes and tubes: the frame in the team's colour, the long travel fork,
- * the shock, the bars and the cranks, and the rider stood on the pedals in
- * the attack position, elbows out, chin over the stem, in a jersey, pads
- * and a full face helmet with goggles. Drawn in the town's cel material, so
- * the post pass inks every silhouette as it inks a car's. The wheels are
+ * THE BODY IS ONE VERTEX COLOURED MESH a rider, bike and all (./rider.js),
+ * in six poses blended by five numbers this file works out each frame: low
+ * after a landing and through a berm, long in the air, stood up out of the
+ * lean, the cranks going round. Drawn in the town's cel material, so the
+ * post pass inks every silhouette as it inks a car's. The wheels are
  * instances of one tyre, rim and spokes.
  *
  * RENDER READS THE POSE THE PHYSICS USED. place() is handed two
@@ -20,8 +19,8 @@
  * not drawn.
  *
  * For the latency rule: one draw call a rider, one for the wheels, one for
- * the dust; about 700 triangles a rider. Per frame on the CPU: the riders'
- * matrices, nothing allocated.
+ * the dust. Per frame on the CPU: the riders' matrices and five numbers
+ * each, nothing allocated.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -41,182 +40,25 @@
 
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
-import { bake } from '../city/vendored/core/util.js';
-import { FAMILY_MATERIALS } from '../../props/catalog.js';
 import { Smoke } from '../built/cars.js';
 import { hash01 } from './riders.js';
+import {
+  FRONT_X, REAR_X, WHEEL_R, riderGeometry, wheelGeometry,
+} from './rider.js';
 
-/* Metres: a 29 inch wheel, the axles' x either side of the bottom bracket. */
-export const WHEEL_R = 0.37;
+export { WHEEL_R };
+
 /* The pilot's own kit, in none of the pack's colours. */
 const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
-const FRONT_X = 0.68;
-const REAR_X = -0.6;
-const TYRE_W = 0.07;
-
-const COL = {
-  tyre: 0x24232a, rim: 0x2c2c34, hub: 0x9a9ca6, metal: 0xb4b8c2, gold: 0xd9a441, black: 0x26262e, skin: 0xebc6a2, visor: 0x1b2230, pad: 0x2e2e36, glove: 0x2a2a30, shoe: 0x2a2a30, pants: 0x2c2e3a,
-};
 
 const DUST_EVERY = 64;
-
-const colourOf = (key) => (FAMILY_MATERIALS[key] ? FAMILY_MATERIALS[key].c : 0xffffff);
-
-function painted(geo, hex) {
-  const c = new THREE.Color(hex);
-  const n = geo.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i += 1) {
-    col[3 * i] = c.r;
-    col[3 * i + 1] = c.g;
-    col[3 * i + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
-}
-
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
-const _q = new THREE.Quaternion();
-const _a = new THREE.Vector3();
-const _b = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0);
-
-function pieces() {
-  const out = [];
-  const box = (hex, x0, y0, z0, x1, y1, z1) => {
-    const g = painted(new THREE.BoxGeometry(1, 1, 1), hex);
-    _p.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    _s.set(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
-    out.push({ geometry: g, matrix: new THREE.Matrix4().compose(_p, _q.identity(), _s) });
-  };
-  const tube = (hex, a, b, r, seg = 6, rTop = null) => {
-    _a.set(a[0], a[1], a[2]);
-    _b.set(b[0], b[1], b[2]);
-    const dir = _b.clone().sub(_a);
-    const len = dir.length();
-    if (len < 1e-6) {
-      return;
-    }
-    const g = painted(new THREE.CylinderGeometry(rTop === null ? r : rTop, r, len, seg, 1), hex);
-    _q.setFromUnitVectors(_y, dir.normalize());
-    _p.copy(_a).add(_b).multiplyScalar(0.5);
-    out.push({ geometry: g, matrix: new THREE.Matrix4().compose(_p, _q, _s.set(1, 1, 1)) });
-  };
-  const ball = (hex, c, rx, ry, rz) => {
-    const g = painted(new THREE.SphereGeometry(1, 8, 6), hex);
-    _p.set(c[0], c[1], c[2]);
-    out.push({ geometry: g, matrix: new THREE.Matrix4().compose(_p, _q.identity(), _s.set(rx, ry, rz)) });
-  };
-  return {
-    out, box, tube, ball,
-  };
-}
-
-/*
- * One downhill bike and its rider, nose +x, y up, z to the right, the
- * wheels' ground line at the origin, in `livery` = [frame, jersey].
- */
-export function riderGeometry(livery) {
-  const frame = colourOf(livery[0]);
-  const kit = colourOf(livery[1]);
-  const {
-    out, box, tube, ball,
-  } = pieces();
-  const R = WHEEL_R;
-  const bb = [0, 0.36, 0];
-  const head = [0.5, 1.02, 0];
-  const seat = [-0.2, 0.9, 0];
-  /* the frame: down tube, top tube, seat tube, the stays to the rear axle */
-  tube(frame, bb, head, 0.045);
-  tube(frame, [-0.14, 0.82, 0], [0.46, 0.96, 0], 0.035);
-  tube(frame, bb, seat, 0.04);
-  for (const side of [-1, 1]) {
-    tube(frame, [REAR_X, R, side * 0.06], [bb[0] - 0.04, bb[1] + 0.02, side * 0.05], 0.025);
-    tube(frame, [REAR_X, R, side * 0.06], [-0.12, 0.74, side * 0.03], 0.02);
-  }
-  /* the shock, gold, from the top tube to the swing link */
-  tube(COL.gold, [-0.02, 0.72, 0], [-0.24, 0.5, 0], 0.035);
-  box(COL.black, -0.3, 0.88, -0.06, -0.1, 0.94, 0.06);
-  /* the fork: dual crown, gold stanchions into black lowers */
-  for (const side of [-1, 1]) {
-    const z = side * 0.075;
-    tube(COL.black, [FRONT_X, R, z], [0.58, 0.68, z], 0.028);
-    tube(COL.gold, [0.58, 0.68, z], [0.47, 1.08, z], 0.022);
-  }
-  box(COL.black, 0.44, 1.04, -0.11, 0.54, 1.1, 0.11);
-  /* bars, wide, and the stem */
-  tube(COL.black, [0.47, 1.1, 0], [0.43, 1.16, 0], 0.03);
-  tube(COL.black, [0.42, 1.16, -0.4], [0.42, 1.16, 0.4], 0.016);
-  /* cranks and pedals, level, as a rider stood on them holds them */
-  tube(COL.metal, [-0.17, 0.36, 0.12], [0.17, 0.36, -0.12], 0.02);
-  box(COL.black, 0.12, 0.33, -0.2, 0.24, 0.37, -0.12);
-  box(COL.black, -0.24, 0.33, 0.12, -0.12, 0.37, 0.2);
-  /* THE RIDER, in the attack position: feet on the pedals, knees bent and
-   * out, hips back over the rear wheel, back flat, elbows up. */
-  const hip = [-0.22, 1.02, 0];
-  for (const side of [-1, 1]) {
-    const z = side * 0.16;
-    const foot = side < 0 ? [0.18, 0.39, -0.16] : [-0.18, 0.39, 0.16];
-    const knee = [foot[0] + 0.2, 0.74, z * 1.25];
-    box(COL.shoe, foot[0] - 0.1, 0.38, foot[2] - 0.05, foot[0] + 0.12, 0.45, foot[2] + 0.05);
-    tube(COL.pants, [foot[0], 0.44, foot[2]], knee, 0.06);
-    box(COL.pad, knee[0] - 0.06, knee[1] - 0.1, knee[2] - 0.06, knee[0] + 0.07, knee[1] + 0.06, knee[2] + 0.06);
-    tube(COL.pants, knee, [hip[0], hip[1], z * 0.8], 0.08);
-    /* the arm: shoulder, elbow out and up, hand on the grip */
-    const sh = [0.18, 1.42, side * 0.2];
-    const el = [0.22, 1.28, side * 0.42];
-    const hand = [0.42, 1.17, side * 0.36];
-    ball(kit, sh, 0.09, 0.085, 0.085);
-    tube(kit, sh, el, 0.055);
-    tube(kit, el, hand, 0.045);
-    box(COL.glove, hand[0] - 0.05, hand[1] - 0.04, hand[2] - 0.05, hand[0] + 0.06, hand[1] + 0.05, hand[2] + 0.05);
-  }
-  /* hips and the back, flat and forward */
-  box(COL.pants, hip[0] - 0.14, hip[1] - 0.08, -0.17, hip[0] + 0.12, hip[1] + 0.1, 0.17);
-  tube(kit, [hip[0] + 0.02, hip[1] + 0.06, 0], [0.2, 1.44, 0], 0.17, 8, 0.2);
-  /* a stripe across the jersey in the bike's colour */
-  tube(frame, [0.0, 1.27, 0], [0.04, 1.32, 0], 0.205, 8);
-  /* the head and the full face helmet, goggles on */
-  tube(kit, [0.22, 1.48, 0], [0.3, 1.55, 0], 0.06);
-  const helmet = frame;
-  ball(helmet, [0.36, 1.64, 0], 0.15, 0.145, 0.14);
-  box(helmet, 0.42, 1.52, -0.08, 0.52, 1.6, 0.08);
-  box(COL.visor, 0.42, 1.6, -0.12, 0.5, 1.68, 0.12);
-  box(0xf1eee6, 0.3, 1.66, -0.145, 0.44, 1.7, 0.145);
-  box(helmet, 0.34, 1.76, -0.07, 0.6, 1.78, 0.07);
-  const geo = bake(out);
-  out.forEach((p) => p.geometry.dispose());
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-/* One wheel: tyre, rim, hub and spokes, axis along z, vertex coloured. */
-export function wheelGeometry() {
-  const { out } = pieces();
-  const tyre = painted(new THREE.TorusGeometry(WHEEL_R - 0.035, 0.035, 5, 18), COL.tyre);
-  out.push({ geometry: tyre });
-  const rim = painted(new THREE.TorusGeometry(WHEEL_R - 0.075, 0.014, 4, 18), COL.rim);
-  out.push({ geometry: rim });
-  const hub = painted(new THREE.CylinderGeometry(0.035, 0.035, 0.13, 6, 1), COL.hub);
-  hub.rotateX(Math.PI / 2);
-  out.push({ geometry: hub });
-  for (let k = 0; k < 4; k += 1) {
-    const sp = painted(new THREE.BoxGeometry((WHEEL_R - 0.07) * 2, 0.008, 0.008), COL.hub);
-    sp.rotateZ((k * Math.PI) / 4);
-    out.push({ geometry: sp });
-  }
-  const geo = bake(out);
-  out.forEach((p) => p.geometry.dispose());
-  return geo;
-}
 
 /*
  * The riders. `R` is ./riders.js ridersOf's answer. Returns { group,
  * place(prev, curr, alpha, now), emit(step, poses), clear(), gapAt(x, y,
  * z, reach), stats(), dispose(), mats }.
  */
-export function buildRiders(look, R) {
+export function buildRiders(look, R, low = false) {
   const group = new THREE.Group();
   group.name = 'riders';
   const owned = { geometries: [], materials: [] };
@@ -228,7 +70,7 @@ export function buildRiders(look, R) {
   /* One bike more than the movers: the pilot's own, for the ride mode
    * (src/game/ride.js), drawn only while somebody is on it. */
   const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map((b) => {
-    const geo = riderGeometry(b.livery);
+    const geo = riderGeometry(b.livery, low);
     owned.geometries.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = `rider:${b.element}`;
@@ -239,11 +81,11 @@ export function buildRiders(look, R) {
     mesh.visible = false;
     group.add(mesh);
     return {
-      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0,
+      slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, crouch: 0, stretch: 0, lean: 0, spin: 0, flew: false, at: 0, went: 0,
     };
   });
 
-  const wheelGeo = wheelGeometry();
+  const wheelGeo = wheelGeometry(low);
   owned.geometries.push(wheelGeo);
   const wheels = new THREE.InstancedMesh(wheelGeo, mat, bikes.length * 2);
   wheels.name = 'riderWheels';
@@ -287,6 +129,46 @@ export function buildRiders(look, R) {
     }
   };
 
+  /*
+   * HOW THE BODY RIDES IT, for the eye only: springs on the page's own
+   * clock, so nothing here is read by anything that is judged or timed. A
+   * landing drives the rider down and they come up again; in the air they
+   * reach; in a corner they are low and stand up out of the bike's lean; and
+   * under fourteen metres a second on the level they pedal.
+   */
+  function limber(bike, rd, distance) {
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - bike.at) / 1000));
+    bike.at = now;
+    const air = rd.air > 0;
+    const rolled = rd.roll < 0 ? -rd.roll : rd.roll;
+    if (bike.flew && !air) {
+      bike.crouch = 1.15;
+    }
+    bike.flew = air;
+    const ease = (v, to, rate) => v + (to - v) * (1 - Math.exp(-rate * dt));
+    bike.crouch = ease(bike.crouch, air ? 0.1 : Math.min(0.8, rolled * 0.9 + (rd.tuck || 0)), 5);
+    bike.stretch = ease(bike.stretch, air ? 0.85 : 0, air ? 6 : 14);
+    bike.lean = ease(bike.lean, Math.max(-1, Math.min(1, rd.roll * 1.25)), 9);
+    const went = distance - bike.went;
+    bike.went = distance;
+    const v = dt > 0.001 ? went / dt : 0;
+    const pedals = !air && rolled < 0.22 && (rd.pedal === undefined ? v > 0.5 && v < 11 : rd.pedal);
+    if (pedals && went > 0 && went < 3) {
+      bike.spin += went * 1.35;
+    } else {
+      /* level feet, by the short way round */
+      const k = Math.round(bike.spin / TAU) * TAU;
+      bike.spin = ease(bike.spin, k, 9);
+    }
+    const m = bike.mesh.morphTargetInfluences;
+    m[0] = bike.crouch;
+    m[1] = bike.stretch;
+    m[2] = bike.lean;
+    m[3] = (1 - Math.cos(bike.spin)) / 2;
+    m[4] = -Math.sin(bike.spin);
+  }
+
   /* Pose rider k's body and wheels from a ride and its place. Exported
    * through the returned object for the ride mode and the edit, which pose
    * a bike that is not a mover. */
@@ -307,6 +189,7 @@ export function buildRiders(look, R) {
     bike.mesh.matrix.copy(BODY);
     bike.mesh.matrixWorldNeedsUpdate = true;
     bike.mesh.visible = true;
+    limber(bike, rd, distance);
     const turn = WHEEL_R * TAU;
     const roll = -((distance - Math.floor(distance / turn) * turn) / WHEEL_R);
     for (let w = 0; w < 2; w += 1) {

@@ -128,6 +128,10 @@ export class Ride {
     this.fov = FOV_HELMET;
     this.acc = 0;
     this.pose = {};
+    /* scratch for the chase lens, and how far back it is let */
+    this.eyeAt = [0, 0, 0];
+    this.lensAt = [0, 0, 0];
+    this.pull = 1;
     this.camPos = null;
     this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
     this.state = 'wait';
@@ -658,9 +662,9 @@ export class Ride {
     this.useQuat = false;
     this.bars.group.visible = false;
     this.fov = FOV_CHASE;
-    const back = 5.4;
+    const back = 4.3;
     const wx = p.x - p.hx * back;
-    const wy = p.y + 2.35;
+    const wy = p.y + 2.05;
     const wz = p.z - p.hz * back;
     if (!this.camPos) {
       this.camPos = [wx, wy, wz];
@@ -674,9 +678,28 @@ export class Ride {
     if (this.camPos[1] < floor) {
       this.camPos[1] = floor;
     }
-    cam[0] = this.camPos[0];
-    cam[1] = this.camPos[1];
-    cam[2] = this.camPos[2];
+    /* never through a wall or a roof: where something stands between the
+     * lens and the rider, the quad is in closer, and backs off slowly */
+    let u = 1;
+    if (this.env.clear) {
+      const from = this.eyeAt;
+      from[0] = p.x;
+      from[1] = p.y + 1.35;
+      from[2] = p.z;
+      const to = this.lensAt;
+      for (; u > 0.3; u -= 0.17) {
+        for (let k = 0; k < 3; k += 1) {
+          to[k] = from[k] + (this.camPos[k] - from[k]) * (u + 0.06);
+        }
+        if (this.env.clear(to, from)) {
+          break;
+        }
+      }
+    }
+    this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dtMs / 1000 * 2.5));
+    cam[0] = p.x + (this.camPos[0] - p.x) * this.pull;
+    cam[1] = p.y + 1.35 + (this.camPos[1] - p.y - 1.35) * this.pull;
+    cam[2] = p.z + (this.camPos[2] - p.z) * this.pull;
     cam[3] = p.x + p.hx * 2.5;
     cam[4] = p.y + 0.95;
     cam[5] = p.z + p.hz * 2.5;
@@ -709,7 +732,8 @@ export class Ride {
     this.result = {
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
-    this.say(pb ? 'New best!' : 'Finish!', 1800);
+    /* the panel says it: no shout over the top of it */
+    this.flashMs = 0;
     if (this.sound) {
       this.sound.cheer(true);
     }
@@ -903,6 +927,10 @@ export class Ride {
       }
     };
     const replay = Boolean(this.edit);
+    if (H.last.replay !== replay) {
+      H.last.replay = replay;
+      H.box.classList.toggle('is-edit', replay);
+    }
     const v = replay ? this.editV || 0 : m.v;
     put('time', H.time, fmt(replay ? Math.min(this.edit.t, this.result.ms) : (this.state === 'wait' ? 0 : this.clockMs)));
     put('best', H.best, `${MODE_NAMES[this.mode]}${this.best ? `, best ${fmt(this.best.ms)}` : ''}`);

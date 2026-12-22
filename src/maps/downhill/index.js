@@ -57,8 +57,10 @@ import { buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
-import { drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
+import { drawBalls, drawHill, drawPanes, drawPines, drawRocks, paintNoise } from './nature.js';
 import { drawBarriers } from './barriers.js';
+import { sightOf } from './sight.js';
+import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
 
 const NEAR_R = { medium: 55, high: 75 };
@@ -271,9 +273,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     draw: (kit) => {
       drawHill(kit, ground, paint.hill);
       drawSlab(kit, course, ground, paint);
-      drawIsle(kit, I, low);
+      drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
+      drawBalls(kit, I.balls, low, cellOf);
       drawPines(kit, I.pines, low);
       drawRocks(kit, I.rocks, low);
+      drawPanes(kit, I.panes);
     },
     floor: ground.floor,
     padBase: C.spawn.y,
@@ -315,26 +319,44 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
 
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
-  const vinyl = drawBarriers(THREE, cel, I.barriers, id, low);
+  const vinyl = drawBarriers(THREE, cel, I, id, low);
   map.scene.add(vinyl.mesh);
-  const crowd = low || !I.people.length ? null : buildCrowd(I.people, course);
+  const crowd = I.people.length ? buildCrowd(I.people, course, low) : null;
   if (crowd) {
     map.scene.add(crowd.group);
   }
 
   /* THE RIDERS, in the place of the built map's cars. */
   const R = ridersOf(id);
-  const riders = buildRiders(map.look || null, R);
+  const riders = buildRiders(map.look || null, R, low);
   map.scene.add(riders.group);
   map.traffic = R.traffic;
   map.restKeepOut = null;
   map.uploadTraffic = (sim) => uploadTraffic(sim, R.traffic);
   map.chaseCars = () => [];
   map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now);
+  /* paper off the finish arch's feet when a rider, or the pilot, comes in */
+  const end = pointAt(C.course, C.course.finishS, {});
+  const reach = legAt(C.course, C.course.finishS).half;
+  const confetti = buildConfetti([1, -1].map((sd) => ({
+    x: end.x + end.hz * reach * sd, y: C.course.surf(C.course.finishS) + 0.6, z: end.z - end.hx * reach * sd,
+  })), low ? 60 : 220);
+  map.scene.add(confetti.mesh);
   const crowdFrame = () => {
+    const now = performance.now();
     if (crowd) {
-      crowd.frame(shell.camera.position, riders.bikes, performance.now());
+      crowd.frame(shell.camera.position, riders.bikes, now);
     }
+    for (let k = 0; k < riders.bikes.length; k += 1) {
+      const b = riders.bikes[k];
+      const along = b.on ? (b.x - end.x) * end.hx + (b.z - end.z) * end.hz : -9;
+      const near = b.on && Math.abs((b.x - end.x) * end.hz - (b.z - end.z) * end.hx) < reach + 1;
+      if (near && along >= 0 && along < 4 && b.short) {
+        confetti.fire(now);
+      }
+      b.short = near && along < 0 && along > -8;
+    }
+    confetti.frame(now);
   };
   map.carTick = (step, poses) => riders.emit(step, poses);
   map.clearSmoke = () => riders.clear();
@@ -346,6 +368,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       skin.dispose();
     }
     vinyl.dispose();
+    confetti.dispose();
     if (crowd) {
       crowd.dispose();
     }
@@ -386,7 +409,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     ride: R.rideOf,
   };
   map.downhill = {
-    id, course, ground, riders: R, bikes: riders, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people),
+    id, course, ground, riders: R, bikes: riders, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), clear: sightOf(C.parts, ground),
   };
   map.attract = {
     path: courseTour(course), speed: 9, lookAhead: 20, aimDrop: 4,

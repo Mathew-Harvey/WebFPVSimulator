@@ -157,6 +157,7 @@ export class RideModel {
       }
     }
     this.reset();
+    this.style = 0;
   }
 
   /* The speed at a gap's run up that clears it with a pedal and a pop, and

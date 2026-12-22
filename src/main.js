@@ -12362,6 +12362,7 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        clear: at.downhill.clear,
       });
       ui.riding = true;
       document.body.classList.add('is-riding');

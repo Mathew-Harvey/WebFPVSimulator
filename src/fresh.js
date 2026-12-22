@@ -170,6 +170,7 @@
     'src/game/drift/contact.js',
     'src/game/drift/course.js',
     'src/game/drift/drive.js',
+    'src/game/drift/help.js',
     'src/game/drift/hud.js',
     'src/game/drift/judge.js',
     'src/game/drift/posts.js',

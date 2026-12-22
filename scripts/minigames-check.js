@@ -1773,9 +1773,20 @@ async function sceneDrive() {
     const cam = await ev(`${R} return r.prefs.cam;`);
     await row('ride-cam');
     check('Change the camera does', await ev(`${R} return r.prefs.cam !== '${cam}';`));
-    await row('ride-mode');
+    await row('ride-steady');
     check('Automatic or Manual changes the box', await ev(`${R} return r.prefs.auto === false && r.me.car.auto === false;`));
+    await row('ride-steady');
+    /* Somebody new, on the page's own keys: the gas held all the way and a key
+     * held into each bend, which is all the line on the screen says to do. */
+    const first = JSON.parse(await ev(`${R} const K = window.__input.keys; r.begin('run'); r.held = false; let n = 0; const saw = [];
+      const say = r.say; r.say = function (t, ...a) { saw.push(t); return say.call(this, t, ...a); };
+      while (r.state !== 'done' && n < 7000) { K.add('KeyW'); const b = r.aid.bot.bendAt(r.me.car); for (const [k, w] of [['KeyA', -1], ['KeyD', 1]]) { if (b === w) K.add(k); else K.delete(k); } r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
+      for (const k of ['KeyW', 'KeyA', 'KeyD']) K.delete(k); delete r.say; r.held = true;
+      return JSON.stringify({ help: r.prefs.help, state: r.state, v: r.result && r.result.v, saw: [...new Set(saw)].join(' ') });`));
+    check('Help is on for somebody new, and four keys are a drift and a grade', first.help && first.state === 'done' && first.v.spins === 0 && first.v.total >= 40 && !/Spun|Wall!/.test(first.saw), JSON.stringify(first));
     await row('ride-mode');
+    check('and Manual is the car on its own', await ev(`${R} return r.prefs.help === false && r.pauseValues()['ride-mode'] === 'Manual';`));
+    await ev(`${R} localStorage.removeItem('webfpv.drive.best.v1.drift'); r.best = null; r.toGarage(); return 1;`);
     /* A whole run, by the bot's hands on the player's car, off the clock */
     const drive = (mode) => `${R}
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
@@ -2776,7 +2787,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves), )?((Your best beside you|Beside you), )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?((Your best beside you|Beside you), )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
 /* What every game on the ground has the same (docs/mini-games-pattern.md):
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */

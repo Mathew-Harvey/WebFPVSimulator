@@ -59,12 +59,15 @@ function piece(R, i0, m, opts) {
   return C;
 }
 
-/* The course for a stretch, or for the lap when `which` is below 0. */
-export function circuitCourse(id, name, which) {
+/* The course for a stretch, or for the lap when `which` is below 0, begun
+ * where stretch `from` does: a lap's own line is on its longest straight, and
+ * that is the last place to be handed a drift car. */
+export function circuitCourse(id, name, which, from = -1) {
   const R = ring();
   if (which < 0) {
-    const C = piece(R, 0, R.n, { id: `${id}:lap`, name, closed: true, laps: 1, start: 0 });
-    C.startS = (R.startS / R.length) * C.length;
+    const C = piece(R, 0, R.n, { id: from < 0 ? `${id}:lap` : `${id}:lap:${from}`, name, closed: true, laps: 1, start: 0 });
+    const s = from < 0 ? R.startS : STRETCHES[id][from % STRETCHES[id].length][1];
+    C.startS = (s / R.length) * C.length;
     C.runLength = C.length;
     C.part = LAP;
     C.i0 = 0;

@@ -271,10 +271,15 @@ export class Drive {
   }
 
   /* The road to be driven now: the map's own, or the stretch that is picked. */
+  part() {
+    return clamp(Math.round((this.prefs.part || {})[this.dh.id]) || 0, 0, this.parts.length - 1);
+  }
+
   road() {
     const { dh, prefs: f } = this;
     if (this.parts) {
-      return dh.courseFor(f.mode === 'free' ? -1 : clamp(Math.round((f.part || {})[dh.id]) || 0, 0, this.parts.length - 1));
+      const i = this.part();
+      return f.mode === 'free' ? dh.courseFor(-1, i) : dh.courseFor(i);
     }
     const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
     return driftCourse(dh.traffic, { id, name: (dh.course && dh.course.name) || NAMES[id] || 'This road' });
@@ -501,16 +506,14 @@ export class Drive {
     if (this.parts) {
       const free = f.mode === 'free';
       const n = this.parts.length;
-      const i = free ? -1 : this.parts.indexOf(this.C.part);
+      const i = this.part();
       rows.push({
         name: 'Stretch',
         value: this.C.part,
-        small: free ? `${(this.C.length / 1000).toFixed(1)} km` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
         turn: (d) => {
-          if (!free) {
-            f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
-            this.relay();
-          }
+          f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
+          this.relay();
         },
       });
     }

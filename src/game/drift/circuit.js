@@ -88,7 +88,7 @@ export function driftOf(dh, map) {
     floor: (x, z) => dh.ground.floor(x, z),
     tyres: () => ({ ground: tyreGround() }),
     parts: STRETCHES[dh.id].map((s) => s[0]),
-    courseFor: (which) => circuitCourse(dh.id, name, which),
+    courseFor: (which, from) => circuitCourse(dh.id, name, which, from),
     wallsFor: (C) => {
       walls = circuitWalls(C);
       return walls;

@@ -128,6 +128,8 @@ import { buildRoadMesh, roadCover } from './roadmesh.js';
 import { buildCars } from './cars.js';
 import { buildGround } from './ground.js';
 import { warmPrograms } from '../../render/warm.js';
+import { sunWorld } from '../../render/sunworld.js';
+import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -1477,6 +1479,11 @@ export async function buildMap(shell, onProgress, options) {
    * in the colours and at the offsets the map's time of day gives them
    * (golden's are the town's). See src/maps/city/index.js for the shadow
    * box and its numbers. */
+  /* Hibari Yard is lit by one low sun instead (SUN_YARD in
+   * src/render/sunlooks.js), its two other directional lights never added.
+   * The starter alone, and only at the hour it was drawn for: every other
+   * document keeps the light its builder saw it in. */
+  const sunLook = chosen.source === 'starter' && look.timeId === 'golden' && !extra ? SUN_YARD : null;
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -1497,15 +1504,20 @@ export async function buildMap(shell, onProgress, options) {
   scene.add(sun);
   scene.add(sun.target);
   const fill = new THREE.DirectionalLight(PAL.fill, 1.08);
-  scene.add(fill);
-  scene.add(fill.target);
   const bounce = new THREE.DirectionalLight(0xd8cbe8, 0.34);
-  scene.add(bounce);
-  scene.add(bounce.target);
+  if (!sunLook) {
+    scene.add(fill);
+    scene.add(fill.target);
+    scene.add(bounce);
+    scene.add(bounce.target);
+  }
   const hemi = new THREE.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.12);
   scene.add(hemi);
   paintLights({ sun, fill, bounce, hemi }, T);
-  const SUN_OFFSET = new THREE.Vector3(...T.sun.at).setLength(sunBack);
+  if (sunLook) {
+    paintSun({ sun, hemi }, sunLook);
+  }
+  const SUN_OFFSET = new THREE.Vector3(...(sunLook ? sunLook.dir : T.sun.at)).setLength(sunBack);
   const FILL_OFFSET = new THREE.Vector3(...T.fill.at);
   const BOUNCE_OFFSET = new THREE.Vector3(...T.bounce.at);
 
@@ -1514,6 +1526,9 @@ export async function buildMap(shell, onProgress, options) {
    * Medium and High, in the time's colours: src/render/comicsky.js. */
   comicSky(sky, skyLook(T), { streaks: q.id !== 'low' });
   paintSky(sky, T);
+  if (sunLook && sky.clouds.userData.comicPaint) {
+    sky.clouds.userData.comicPaint({ ...skyLook(T), sun: sunLook.dir });
+  }
   const backdrop = buildBackdrop(scene, hillScale, T.hills);
   progress(0.1);
   await yieldToPaint();
@@ -1713,9 +1728,13 @@ export async function buildMap(shell, onProgress, options) {
   /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
    * Low or Medium, whose pipeline is then exactly what it was. */
   if (q.city.glow === true) {
-    glowPipeline(pipeline, T.glow || (T.night ? GLOW_DUSK : GLOW_DAY));
+    const glow = T.glow || (T.night ? GLOW_DUSK : GLOW_DAY);
+    glowPipeline(pipeline, sunLook ? { ...glow, rays: { ...sunLook.rays, dir: sunLook.dir } } : glow);
   }
   paintPost(pipeline, T);
+  if (sunLook) {
+    paintSunPost(pipeline, sunLook);
+  }
   const dims = shell.resize();
   pipeline.setSize(dims.w, dims.h);
 
@@ -1748,6 +1767,43 @@ export async function buildMap(shell, onProgress, options) {
     sun,
   }) : NO_CATS;
 
+  /*
+   * The light, the air and the shadows of all that stands still, in one map
+   * of the whole plot drawn here and not again: src/render/sunworld.js. The
+   * parts that turn (mountTurning), the cars, the cat and the craft go on
+   * casting into three's own map every frame. Low has no shadows and gets
+   * none here (sunYard in ../../render/quality.js says what they cost it),
+   * and the pilot's Shadows row turns these off with the rest.
+   */
+  const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
+  let sunlight = null;
+  if (sunLook) {
+    const still = [];
+    if (keepShadows) {
+      props.updateMatrixWorld(true);
+      const walk = (o) => {
+        if (o.userData.turning) {
+          return;
+        }
+        if (o.isMesh && o.castShadow) {
+          still.push(o);
+        }
+        o.children.forEach(walk);
+      };
+      walk(props);
+      walk(ground.group);
+    }
+    sunlight = sunWorld(renderer, {
+      look: sunLook,
+      sun,
+      dome: sky.dome,
+      fog: scene.fog.color,
+      casters: keepShadows ? still : null,
+      shadow: keepShadows ? {
+        size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
+      } : null,
+    });
+  }
   scene.add(shell.quad);
   /* Every program the yard draws, linked now and against the pipeline's
    * scene target instead of one at a time as the pilot first sees each: see
@@ -1792,14 +1848,19 @@ export async function buildMap(shell, onProgress, options) {
       Math.round(target.z * 2) / 2,
     );
     seat(sun, SUN_OFFSET, shadowTarget);
-    seat(fill, FILL_OFFSET, shadowTarget);
-    seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    if (!sunLook) {
+      seat(fill, FILL_OFFSET, shadowTarget);
+      seat(bounce, BOUNCE_OFFSET, shadowTarget);
+    }
     shadowRate.step(shadowTarget);
+    if (sunlight) {
+      sunlight.step(target);
+    }
     /* A proxy paints nothing, but the colour pass draws it all the same, so
      * on a frame that does not redraw the shadow map it is a draw and every
      * triangle of its chunk's casters for nothing: the proxies are shown only
      * on a frame that does. A few materials, not a walk of the chunks. */
-    const casting = renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate;
+    const casting = !(sunlight && sunlight.kept) && (renderer.shadowMap.autoUpdate || renderer.shadowMap.needsUpdate);
     for (let i = 0; i < proxyMaterials.length; i += 1) {
       proxyMaterials[i].visible = casting;
     }
@@ -2006,6 +2067,8 @@ export async function buildMap(shell, onProgress, options) {
     source: chosen.source,
     stats: () => ({
       source: chosen.source,
+      /* null on every map but the starter: see src/render/sunworld.js. */
+      keptShadow: sunlight ? sunlight.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,
@@ -2087,6 +2150,9 @@ export async function buildMap(shell, onProgress, options) {
         carSet.dispose();
       }
       pipeline.dispose();
+      if (sunlight) {
+        sunlight.dispose();
+      }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* The kit's own textured materials (signs, graffiti, adverts) live in
        * a module cache so a second element reuses them; the scene walk has

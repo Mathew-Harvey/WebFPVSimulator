@@ -31,6 +31,12 @@ export const AIDS = [
   },
 ];
 
+/* How much slower all the help goes through a bend for a driver who has
+ * their hands in their lap. Without it the go key held down and nothing else
+ * won a first race on the long circuits, since the help is never late on the
+ * brakes and never off the line: steering has to be worth something. */
+const CARE = 0.09;
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 /*
@@ -38,9 +44,11 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
  * same table of speeds the arrows on the road are coloured by, and the
  * throttle eased where it would only push the car wide. `I` the hands'
  * input, changed in place; `m` the car; `i` where on the ring; `d` how far
- * off the racing line. True while it is braking.
+ * off the racing line; `alone` how much of the driving nobody is doing
+ * (Wheel below), 0 to 1, and it takes the bends that much easier. True while
+ * it is braking.
  */
-export function assist(I, m, i, speeds, n, step, d) {
+export function assist(I, m, i, speeds, n, step, d, alone = 0) {
   const v = m.speed;
   if (v < 12) {
     return false;
@@ -49,7 +57,7 @@ export function assist(I, m, i, speeds, n, step, d) {
   const near = speeds.v[(i + 1 + Math.round((v * 0.1) / step)) % n];
   /* off its line a car goes round a tighter bend than the table knew */
   const off = Math.abs(d);
-  const want = near * (0.985 - Math.min(0.09, Math.max(0, off - 1.2) * 0.022));
+  const want = near * (1 - CARE * alone) * (0.985 - Math.min(0.09, Math.max(0, off - 1.2) * 0.022));
   const over = v - want;
   if (over > 0) {
     const b = clamp(over / 3.2, 0, 1);
@@ -118,6 +126,10 @@ export class Wheel {
     this.on = false;
     /* how long it has been left alone, 0 to 1 */
     this.idle = 0;
+    /* and how much of the road's bends has gone by like that, radians: a
+     * long straight is nobody's idleness */
+    this.bent = 0;
+    this.alone = 0;
   }
 
   /* `ask` -1 to 1; c the car on the road ({ at, d, s }), R the ring. False
@@ -132,6 +144,8 @@ export class Wheel {
       return false;
     }
     this.on = true;
+    this.bent = Math.abs(ask) > 0.12 ? 0 : this.bent + Math.abs(m.yawRate) * dt;
+    this.alone = clamp((this.bent - 0.9) / 0.7, 0, 1);
     const s = m.spec;
     const gx = m.vx / v;
     const gz = m.vz / v;
@@ -206,6 +220,28 @@ export class Wheel {
       I.brake *= 1 - feet + feet * b;
       I.throttle *= 1 - feet + feet * g;
     }
+    return true;
+  }
+}
+
+/*
+ * For whoever has all the help: against something with the go key held, and
+ * going nowhere, for `STUCK` seconds. A first time driver does not know there
+ * is a way back on the track, and a small one cannot read what it says.
+ */
+const STUCK = 5;
+export class Nowhere {
+  constructor() {
+    this.t = 0;
+  }
+
+  /* True once it has been that long, and then it starts again. */
+  step(I, m, dt) {
+    this.t = m.gear > 0 && I.throttle > 0.5 && m.speed < 1.5 ? this.t + dt : 0;
+    if (this.t < STUCK) {
+      return false;
+    }
+    this.t = 0;
     return true;
   }
 }

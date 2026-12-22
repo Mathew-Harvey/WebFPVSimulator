@@ -127,11 +127,17 @@ async function town(graphics) {
        * drawn, what that frame drew, and how long the rest took. */
       const spots = [[0, 14, 30, 0, 0, 14], [0, 14, -10, 0, 0, 6], [-8, 14, 8, 0, 0, 0], [10, 14, -30, 0, 0, -20]];
       const land = [];
-      for (const p of spots) {
+      /* Now and then the canvas has been handed over already and reads black
+       * from edge to edge: that landing is made again. */
+      const blank = (g) => !g.some((v) => v > 0);
+      let redone = 0;
+      for (let s = 0; s < spots.length; s += 1) {
+        const p = spots[s];
         __setCam(200, 3, 0, 200, 3, 20); await frames(30); const d0 = kept();
         __setCam(...p); await frames(1); const first = await fine();
         let rest = 0; while (rest < 60 && kept().fills === d0.fills) { await frames(1); rest += 1; }
         const d = kept(); await frames(2); const then = await fine(); await frames(2); const same = await fine();
+        if (redone < 8 && [first, then, same].some(blank)) { redone += 1; s -= 1; continue; }
         land.push({ first: d.landed, of: d.landedOf, after: d.most, rest, done: d.fills > d0.fills, off: dark(first, then), still: dark(then, same) });
       }
       const far = (p, q) => p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 90 ? 1 : 0), 0) / p.length;

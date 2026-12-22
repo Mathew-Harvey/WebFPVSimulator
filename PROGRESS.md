@@ -80088,6 +80088,34 @@ and a car passing a quad that films it are turned down to sit where surfing
 was: 7.2, 5.5, 7.0 and 5.3 dB over the quad now. `npm run check:loud` holds all
 four between 2 and 10. No sound has been listened to by a person yet.
 
+GT's tenth row (Light) had pushed Race off the foot of the set up page on a
+phone 360 px tall, which the check did not ask about: 390 was its smallest.
+`gamesheet.js` has one step more, for every game: the name goes beside the
+place, the rows close up, and where that is still too much the rows scroll
+under the buttons and the buttons stay. `minigames-check --only=pattern` asks
+at ten sizes now, down to 640 by 320 and 360 by 640.
+
+Flight again on this version, paired against main 42b5798c in software: the
+town whole frame +0.2% on Low and -0.8% on High, inside the noise.
+
+### One paint, one program
+
+The drift cars' thread found it: a material on a mesh and on an instanced mesh
+is two programs, so three.js works out which from nothing, twice a frame. The
+same was in the bikes (their wheels, and the ghost of a best run), the
+surfers' skis and the woods of the real circuits, near and far. Each has a
+second material of the same paint now, and `onePaint` in `minigames-check`
+asks it of the whole scene in ride, surf, gttrack and drive. It failed on the
+bikes' ghost, which reading the code had missed. The motocross map on main has
+it too (`src/maps/moto/bikes.js`, wheels) and is left for a change of its own.
+
+Latency: script time off every frame that has one of these in view, nothing
+added. Not timed for the three small ones. Run on it: check:ride,
+check:downhill, check:surf, check:gt, check:drive, minigames-check ride,
+downhill, surf, gttrack and drive, lint:i18n, lint:preload, lint:boot and one
+round of every game on Low and on High. `npm run verify` was run on 119f149b,
+before this, by another thread: 17 of 18, check 16 failing as on main.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.
@@ -80142,7 +80170,129 @@ the smoke was drawn before the lens was placed, so each cut opened on one frame 
 found that, and the smoke is drawn after the lens now. The film's check, "its smoke as thick as it was", said the
 opposite of what was wanted and is replaced by one that asks every kind of lens. New pictures, with the smoke as it is
 drawn now, for the three loading screens, the four road cards and the Mini games card, 700 KB against 729 KB before.
-The film also ran the
-same shot from above twice in a row on a straight with two cars on it; the second is from ahead now, with both cars in
-it. Latency: none, the film is watched after the run and the flight and the drive are as they were. Checked:
-`minigames-check --only=drive,drivecircuit` and `together-shots --only=drive`, all passed. Not run: `npm run verify`.
+The film also ran the same shot from above twice in a row on a straight with two cars on it; the second is from ahead
+now, with both cars in it. Latency: none, the film is watched after the run and the flight and the drive are as they
+were. Checked: `minigames-check --only=drive,drivecircuit` and `together-shots --only=drive`, all passed. Not run:
+`npm run verify`.
+
+## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
+
+The owner went to bed with "work all night and return a master piece in the morning". Not a word for test, main or Steam. What changed after the first entry:
+
+- **Tyres have a temperature** (`src/game/gt/tyres.js`), and only the driver's own car: cold on the first lap, hot when slid. `bench:gt` still holds 67 of 67.
+- **Gravel.** A stopped car could not drive out of it, on full throttle, for good: a real fault `check:gt` found as "a radio with none". Its drag now falls with speed (`bog` in `race.js`), and traction control shuts a wheel that has let go. Four new checks in a part of their own.
+- **Sound** fitted to recordings of real GT3 cars: the eight octaves of it, the firing note, and the share of notes to rush, held by `minigames-check --only=gtsound`. The recordings were measured, and nothing of them is in the game. The release thread then set how loud each game is played (`check:loud`), so gtsound hears the voices at the level they were fitted at and says nothing about the mix.
+- **Nine languages**, 181 lines, the words that change while driving translated by the HUD itself.
+- **THE LIGHT** (`src/maps/gtring/hours.js`): the garage has a Light row: the circuit's own hour, midday, overcast, dusk and night. Nothing is built again for it: colours, where the sun stands, and the still shadow map drawn once more behind the garage. After dark the cars' lamps are laid over the picture in the pen's pass from its depth, so they light trees, boards and other cars and no lamp is a light in the scene. The windows over the pits are lit. By day neither pass has a word of it: the shader text is put in when the dark is picked and taken out after, and `gthours` checks the day comes back to the letter.
+
+**Two faults in rooms**, both found because `together-shots` was run beside another browser and the page fell behind:
+
+- A friend not heard of for about a second had moved more than sixty metres, which `lapOf` took for a mistake and did not believe. The guard compared with a place `guest()` had already written over, so the car stood where it was last seen, for the race, until it came round again: a lap late. It is for a car driven here only now. On the base the new check gives 78 s for a lap of 42.
+- A page that stood still (another window) or could not keep up had a race clock that stood still with it, so its driver came home in less time than it took, on their own page only. After GO the clock now follows the room's when it is 0.15 s behind. Two browsers now agree on everybody to under a second with one of them at a few frames a second, where they were 40 to 100 s apart.
+
+**Went wrong on the way.**
+
+- The lamps were first in the grade, after the pen, and multiplied the ink lines into pink ones; and a car close behind lit the one in front past white, where the grade's curve turns over and the colours invert. They are laid on before the pen now, and never past white.
+- The first `back to the day` did not come back: the house look (`src/render/look.js`) goes over a map's sun, sky and fog after it is built. What it left is kept and put back.
+- Three browsers of a check that had been cut off were still running two and a half hours later and took most of the machine. Checks that had been flaky passed first time once they were stopped.
+- `W is the right foot` and the wheel's push were timed from outside the page and failed on a busy machine. The key is held till the car has answered, and the wheel is watched frame by frame inside. No threshold changed.
+- On a machine drawing under about five frames a second a wheel's force never fades in: that is the wheel reader's own safety (`QUIET_MS`), left as it is.
+
+**Latency.** Nothing in the flight loop, the input path, the plant or the module. By day the picture costs what it did: same passes, same shader text, same draw calls. Dusk and night, which are picked, add one depth read and two to four short cones to a full screen pass: on software drawing at 960 by 540, own against night, 444 to 493 ms on Medium, and no difference that could be told from noise on Low and High. A ratio on a CPU, not a time on a graphics card.
+
+**Run on the joined code** (with gmg7wi at 32045b2): `check:gt` 124 on each of four circuits and 121 on Eifelwald, `bench:gt` 67, `check:wheel` 60, `check:drive` 394, `check:loud`, `lint:i18n`, `lint:preload`, minigames-check gt, gtfilm, gtwheel, gttrack, gtsound, gttouch, gthours, gtquad, drivecircuit and downhill, `together-shots --only=gt` against the release branch's board, `rounds-check` on Low. Not run: `npm run verify`, because nothing of the plant, the ABI or the build changed.
+
+**Not known.** Nobody has driven it. No real wheel has been on it. No graphics card has timed it, and nobody has heard it.
+
+### GT racing: somebody's first go, and somebody hitting every key
+
+The hands in `check:gt` could all drive. Three more were made that cannot: one holds the go key and nothing else, one sees a bend half a second late and one time in twelve has the wrong key, one hits everything.
+
+**Holding the go key won.** On what the garage opens on, Full help and the Club, a brick on W came first or second on Eifel GP and Parco and tenth on Ryusei Ring. Two causes. The help is never late on the brakes and never off the line, so steering was worth nothing; and a rival's pace is how much of the car they use in the bends, so on the circuits that are mostly straights the Club was slower than on Ryusei Ring, where it had been set.
+
+- All the help now goes up to nine in a hundred slower through a bend once somebody has steered nothing for about ninety degrees of road (`Wheel.alone`, counted in bends and not seconds, so a long straight is nobody's idleness), and one card a race says that steering is quicker. A touch of a key and it is all back.
+- The Club is `LIFT` better on the four long circuits, National a third of that, Pro and Alien as they were.
+
+The key held is now seventh to last, a first go is fourth to eleventh, and somebody with the hang of it is first to fourth, on each of the four circuits; on Eifelwald, one lap of twenty kilometres, fifth, fourth and in front.
+
+**Stuck on a wall with the go key held.** There is a card that says R, which the youngest cannot read. With Full help a car going nowhere for five seconds with the go key down is put back.
+
+**Hitting every key** at random through the garage, the race, the pause menu, the finish and the film: six runs of 75 to 100 s on three circuits, some 4,000 keys, no error on the page and nothing it could not get out of. That was by a harness that is not kept.
+
+`check:gt` has a part for it, `first`, six checks (five on Eifelwald). The second of them, where the key held comes in, is the one the code before could not pass: it came first and second. 130 passed on each of four circuits, 126 on Eifelwald; `bench:gt` 67; minigames-check gt all passed; `lint:i18n` ok with the one new line in nine languages. The browser scenes for wheel, film, sound and rooms were not run again: none of what they look at changed.
+
+### GT racing: the view from the seat
+
+For somebody in front of a wheel. A real screen on a desk covers so many degrees and no more, and a picture drawn wider than that has the distances wrong: corners come later and slower than they are. So from the cockpit and the bonnet the field of view can be set, in degrees top to bottom: a row in the garage once a wheel is set up or one of those cameras is picked, and minus and equals on the road, a degree at a time. Set, it stays put where the game's own widens with speed, and the head is bolted to the car: no nod, no lean, no look into the bend. Not set, nothing is different. Looked at at 50 and 35 on Medium, both cameras. Four checks in `gtwheel`. Latency: no change, it is one number the camera already took; a narrow view draws less.
+
+## 2026-12-22 | graphics | New art style, the draft: the town on High asks no more of the processor than live does
+
+- Ask: a note from the project's coordinator, 18:22Z, under the owner's "make good use of the time, work all night": the one thing in the draft worth more time was the entry above's 1 ms of script in the town on High, because of the latency rule. Still a draft (PR 324), still behind New art style, off.
+- Where it went: a profile, main and this taking turns, put about 0.5 ms on more changes of program and material (near first in bands, and one more attribute) and 0.3 on asking what is in view. Neither can be taken back without giving up more of the frame than it costs, as the entry above says. So the time was looked for elsewhere in the same frame.
+- What was found: the town is 4,514 nodes and about a thousand can draw. The rest are the groups the merge emptied and the meshes it hid, and three goes through all of them for its matrices, for what is in view and for the shadow map, every frame. Main has always paid that, on every level.
+- What was done, all in `setAside` in `src/render/inview.js`, at the end of the load:
+  - what stands still and holds nothing that draws is taken off its parent's list: 1,975 to 2,119 nodes. It is put back before the map is let go, so it is freed with the rest;
+  - what is left and stands still hangs on one group for each cell of the cull grid, so a hidden cell is one question and not one for each thing in it;
+  - the train, near five hundred nodes, is not placed while it is out of sight. The frame that shows it places it (`animate` in `src/maps/city/index.js`).
+- Working out the scene's matrices alone goes from 80 us, after the first of those, to 27 after all three.
+- Tried in the last step and not taken: no bands (script down 1.3 ms, the frame up 3.9 percent), two bands for four (no script back, the frame up 1.5 percent).
+
+### Measured, no graphics card, so proxies
+
+- Script, the town on High, with every draw call made to do nothing so that only the script and the calls are timed: four runs, the two builds changing places, new against main +0.3, -0.4, +0.4 and 0.0 ms of about 6. Level. It was +1. The profile, over 120 frames each, has it at 11.8 ms for main's 12.5.
+- With the drawing in, three rigs do not agree to better than half a millisecond either way, and whichever page is opened second tends to read slower. So "level" is what can be said, and not "faster".
+- Medium by the same rig: within 2 percent both ways round. Low: 1 percent under.
+- The whole frame in the town, best of 8 to 12 passes at 320 by 180: Low -10, Medium -14, High -15 percent of main's, and -8 with the two changing places. The table above was at 480 by 270.
+- The setting off, against main 42b5798c, traffic hidden, five views a level: the town on High the same to the last pixel in two runs of each side by side (a third landed main in a second state it has, the shadow map's other frame). On Low three are, and the other two differ by 12 and 139 pixels where main differs from itself by 16 and 117.
+- LATENCY with the setting off: no change, none of it runs. With it on: script level with main's in the town on every level, and the whole frame shorter.
+- Pictures against the draft before this, five views of the town a level at 1600 by 900: the same to the last pixel on Medium and High. On Low four are, and 81 pixels differ in one box 18 wide, where main differs from itself. The yard is not touched by this.
+
+### What went wrong
+
+- The new line about the train failed now and then on the branch where the mini games are gathered. It read between two draws, and with the card behind, a frame may move the clock on and be let go undrawn (`gpugate.js`): what it caught was never on screen. It asks inside each draw now, and with the train never placed, on purpose, it fails on all 15 draws. It then left the train passing through the picture another line compares, which failed that one once, so it is asked last.
+- `check:sunworld` failed one landing once, with every pixel of the picture different: the canvas had been handed over and read black. A landing with a black picture is made again now, up to eight times. The threshold is what it was.
+- One Medium timing read script up 12 percent. The best pass of a level that draws its shadows every other frame picks the frames without them, which flatters main. Middles and means were read as well after that.
+
+### Checks this turn, on this tree
+
+- `check:drawn` all pass, with three lines more: nothing put aside is wanted later, the train, and what is still held after the town goes.
+- `check:sunworld` all pass. `npm run verify` 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
+- The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
+- Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-23, Downhill on the smallest phones
+
+The release thread asked the ride's touch check at 740 by 360 and 360 by 640, and two lines failed: the tip lay over the clock and the Hop pad with the phone on its side, and upright the results ran 42 px past their panel with the last buttons cut through. Both sizes are in `minigames-check` ridetouch for good, beside the three that were there. All of it is style in `index.html`:
+
+- On its side, 800 px wide or less, the tip lies between the clock and the strip, over the pads, in two lines.
+- Upright, 385 px wide or less, the tip keeps clear of the strip, the results are a size smaller, and the last row of buttons sticks to the foot of the panel, so a longer tip or a smaller window cannot push it off.
+- On any phone on its side the Splits tab was open over nothing, because the splits were hidden under 560 px of height. They have the empty half of the panel now, in one column. No check saw this; the picture did. This is the one thing that also changes at 844 by 390.
+
+Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
+
+For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
+## 2026-12-22, Ryujin Point: small phones
+
+The surfing's touch page was asked about at 844 by 390 and up, and nowhere
+smaller. The release thread asked at 740 by 360 and 360 by 640 and things lay
+on each other: the lesson on the wave's card and the buttons, the speed on
+Stall, and the heat's marks under the pads between waves. Two sets of rules
+in `index.html`, for a phone on its side up to 800 wide and one stood up to
+520, put one thing under another. Between waves on those the pads that do
+nothing are clear, and still there: a thumb is often on Stall at the fall and
+its letting go has to be heard. Bigger screens match neither rule.
+
+Both sizes are in `surftouch` for good, which now also asks that nothing
+between waves is off the glass. Looked at too at 700 by 320 and 360 by 560,
+for a browser with its bars up. There the barrel's tip touches Pop at 700 by
+320 and the wave's name crosses the meter for its second and a half. The
+results scroll on a phone, as they did.
+The first run of the new question failed on three sizes, and it was the
+question: the marks spring up from under the edge and were measured on their
+way. It waits half a second now, and all four sizes pass.
+### GT racing: last pass of the night
+
+Ten races in a row on two circuits, through every light and car, with the film watched after: buffers, textures, programs and vertex arrays made less those deleted go up and down with which car is out and do not climb. Read off WebGL itself, since the page's own heap reading is rounded.
+
+`together-shots --only=gt` failed once with a 404 for the board's times. Not the code: it picks a port at random and got one where an old board of my own, left by a check cut off at 17:00, was still answering. The three of those were stopped and it passed on the newest board of the release branch. Run again tonight after the pace of the Club changed, all passed: `rounds-check` on Low, `check:loud`, `check:drive` 394, minigames-check gt, gtfilm, gtsound, gtwheel, gttrack, gthours, gtquad, gttouch, pattern and drivecircuit. `check:gt` and `bench:gt` as above.

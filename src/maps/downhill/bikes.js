@@ -80,11 +80,18 @@ export function buildRiders(look, R, low = false) {
   const group = new THREE.Group();
   group.name = 'riders';
   const owned = { geometries: [], materials: [] };
-  const mat = cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
-  });
-  owned.materials.push(mat);
-  const unworn = wornOf(mat);
+  const paint = () => {
+    const m = cel({
+      color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
+    });
+    owned.materials.push(m);
+    return [m, wornOf(m)];
+  };
+  const [mat, unworn] = paint();
+  /* The wheels' own, though it is the same paint: a material on one drawn
+   * thing and on many at once is two programs, and the renderer works out
+   * which from nothing twice a frame. */
+  const [wheelMat, unwornWheels] = paint();
 
   /* One bike more than the movers: the pilot's own, for the ride mode
    * (src/game/ride.js), drawn only while somebody is on it. */
@@ -108,7 +115,7 @@ export function buildRiders(look, R, low = false) {
 
   const wheelGeo = wheelGeometry(low);
   owned.geometries.push(wheelGeo);
-  const wheels = new THREE.InstancedMesh(wheelGeo, mat, (own + GUESTS) * 2);
+  const wheels = new THREE.InstancedMesh(wheelGeo, wheelMat, (own + GUESTS) * 2);
   wheels.count = own * 2;
   wheels.name = 'riderWheels';
   wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -262,23 +269,31 @@ export function buildRiders(look, R, low = false) {
   let ghost = null;
   function ghostReady() {
     if (!ghost) {
-      const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
-      flat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( normalMatrix * normal ).y;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
-          .replace('#include <color_fragment>', `#include <color_fragment>
+      const holed = () => {
+        const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
+        flat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( normalMatrix * normal ).y;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
+            .replace('#include <color_fragment>', `#include <color_fragment>
   vec2 gd = mod( vec2( gl_FragCoord.x + gl_FragCoord.y, gl_FragCoord.x - gl_FragCoord.y ), 6.0 ) - 3.0;
   if ( dot( gd, gd ) > 5.2 ) discard;
   diffuseColor.rgb *= vGhost > 0.45 ? 1.0 : 0.55;`)
-          .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${GRASS_CODE.toFixed(2)};`);
+            .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${GRASS_CODE.toFixed(2)};`);
+        };
+        flat.customProgramCacheKey = () => 'dhGhost';
+        owned.materials.push(flat);
+        return flat;
       };
-      flat.customProgramCacheKey = () => 'dhGhost';
-      owned.materials.push(flat);
+      /* one for the bike and one for its wheels, of a single colour: see
+       * wheelMat above */
+      const flat = holed();
+      const flatRims = holed();
+      flatRims.color = flat.color;
       const mesh = new THREE.Mesh(bikes[own - 1].mesh.geometry, flat);
       mesh.matrixAutoUpdate = false;
       mesh.frustumCulled = false;
-      const rims = new THREE.InstancedMesh(wheelGeo, flat, 2);
+      const rims = new THREE.InstancedMesh(wheelGeo, flatRims, 2);
       rims.frustumCulled = false;
       rims.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(mesh, rims);
@@ -693,6 +708,7 @@ export function buildRiders(look, R, low = false) {
         m.dispose();
       }
       unworn();
+      unwornWheels();
       dust.dispose();
       group.clear();
     },

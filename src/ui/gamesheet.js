@@ -80,6 +80,7 @@ const CSS = `
 .gs.is-two { width: min(720px, calc(100vw - 36px)); } .gs.is-two .gs-row small { display: none; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 @media (max-width: 480px) { .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 70px 44px minmax(0, 1fr) 44px; } .gs-row > b { font-size: 16px; } }
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
 @media (max-height: 480px) {
@@ -95,7 +96,13 @@ const CSS = `
   .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
   .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(38% - 6px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { width: calc(62% - 6px); margin-left: 12px; }
   .gs.is-two .gs-acts button { min-height: 44px; padding: 4px; font-size: 14px; } .gs.is-two .gs-acts button.gs-go { font-size: 20px; }
+  .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 39px; }
 }
+/* and where that is still too much, a phone smaller again or one held
+   upright, the rows scroll and the buttons do not: they lie over the foot */
+.gs.is-low { scroll-padding: 8px 0 calc(var(--more, 0px) + 66px); }
+.gs.is-low .gs-acts { position: sticky; bottom: 0; z-index: 2; background: var(--cream); box-shadow: 0 0 0 7px var(--cream), 0 14px 0 4px var(--cream); }
+.gs.is-low .gs-acts:has(+ .gs-acts) { bottom: var(--more, 0px); z-index: 1; }
 `;
 
 /* The look, once a page. */
@@ -234,23 +241,34 @@ export class SetupSheet {
     this.el.replaceChildren(...out);
     this.fit();
     this.el.scrollTop = top;
+    const on = this.el.querySelector('.gs-row.is-on');
+    if (on && this.el.classList.contains('is-low')) {
+      on.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   /* The buttons are never under the fold. How many rows there are is the
    * game's, and how tall the window is the player's, so it is measured: as
-   * drawn if it fits, closer together if not, then the rows two and two. A
-   * narrow phone held upright has no second column, and scrolls. */
+   * drawn if it fits, closer together if not, then the rows two and two (a
+   * narrow phone held upright has no second column), and last the rows scroll
+   * under the buttons. */
   fit() {
     const e = this.el;
     if (!e) {
       return;
     }
-    e.classList.remove('is-tight', 'is-two');
+    e.classList.remove('is-tight', 'is-two', 'is-low');
     const over = () => e.scrollHeight > e.clientHeight + 1;
     if (over()) {
       e.classList.add('is-tight');
       if (window.innerWidth > 640 && over()) {
         e.classList.add('is-two');
+      }
+      if (over()) {
+        e.classList.add('is-low');
+        /* one bar of buttons over the other, or both on the one line */
+        const [a, b] = e.querySelectorAll('.gs-acts');
+        e.style.setProperty('--more', b && b.offsetTop > a.offsetTop + 4 ? `${b.offsetHeight + 10}px` : '0px');
       }
     }
   }

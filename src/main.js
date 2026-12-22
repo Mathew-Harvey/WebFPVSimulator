@@ -12532,7 +12532,6 @@ export async function boot({ loading, bootStart, mapId }) {
    * it does: a module that never comes leaves the quad, not a cover. */
   let rideCoverAt = 0;
   const RIDE_COVER_MS = 15000;
-  const RIDE_TITLE_MS = 1500;
   /*
    * THE LISTS ON THE RESULTS of every game on the ground: the board's times
    * and marks (src/share/rides.js), handed over by the game's own page. Null
@@ -15974,7 +15973,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.adoptLinkedTune();
       rideCoverAt = riding ? performance.now() : 0;
     } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
-      || (ui.screen !== 'flight' && performance.now() - rideCoverAt > RIDE_TITLE_MS)
+      || (ui.screen !== 'flight' && !linkFlying)
       || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
       /* the title is passed through on the way (flyIfLinked), and a pilot who
        * is stopped on it, or on a question, is not left behind a cover */
@@ -16001,6 +16000,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * exactly the one a press gives. wakeAudio first: the browser may hold
    * the context until the first key or click, and start() resumes it then.
    */
+  let linkFlying = false; /* on its way off the title */
   function flyIfLinked() {
     const wanted = ui.flyOnLoad;
     const course = flyOnLoadCourse;
@@ -16014,7 +16014,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (course != null && loadedCourseKey(view) !== course) {
       return;
     }
+    linkFlying = true;
     setTimeout(() => {
+      linkFlying = false;
       if (ui.screen !== 'title' || view.id !== wanted) {
         return;
       }

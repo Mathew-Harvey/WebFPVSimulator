@@ -161,8 +161,22 @@ export function claims() {
  * makes the crowd solid to its height, so what a quad sees there is what it
  * hits. A pine and a rock are lists too, drawn round by ./nature.js.
  */
+const ROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
+
 export function person(B, R, x, y, z, cheer) {
   B.people.push({ x, y, z, cheer: Boolean(cheer) });
+}
+
+/* Whether somebody can stand here: no edge of a bank or a wall within a
+ * boot's length either way, or their feet are over nothing. */
+function level(ground, x, z, y) {
+  for (let k = 0; k < 8; k += 1) {
+    const [i, j] = ROUND[k];
+    if (Math.abs(ground.floor(x + i * 0.42, z + j * 0.42) - y) > 0.42) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /* A row of people from a to b ([x, z]) on the ground, `rows` deep towards
@@ -184,7 +198,11 @@ export function crowd(B, R, ground, a, b, rows, back, opts = {}) {
         const off = 0.7 + r * 0.8 + R.range(-0.1, 0.1);
         const x = a[0] + dx * t + back[0] * off;
         const z = a[1] + dz * t + back[1] * off;
-        const y = ground.floor(x, z) + r * (opts.tier || 0);
+        const g = ground.floor(x, z);
+        if (!level(ground, x, z, g)) {
+          continue;
+        }
+        const y = g + r * (opts.tier || 0);
         top = Math.max(top, y + 1.7);
         low = Math.min(low, y);
         person(B, R, x, y, z, R.chance(0.35));
@@ -334,8 +352,7 @@ function lineWatchers(B, R, course, ground, K) {
         const y = ground.floor(x, z);
         /* nobody stands on a bank they would slide off, or far under or
          * over the line they are watching */
-        const y2 = ground.floor(x + p.hz * side * 0.4, z - p.hx * side * 0.4);
-        if (Math.abs(y2 - y) > 0.5 || Math.abs(y - course.surf(s)) > 1.8) {
+        if (!level(ground, x, z, y) || Math.abs(y - course.surf(s)) > 1.8) {
           continue;
         }
         person(B, R, x, y, z, R.chance(0.45));

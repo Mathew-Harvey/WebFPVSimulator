@@ -142,7 +142,11 @@ function watcher(boxes, matrix) {
  */
 function drawer(renderer) {
   const gl = renderer.getContext();
-  const multi = renderer.extensions.get('WEBGL_multi_draw');
+  /* Asked for again when three has new extensions, which is after a lost
+   * graphics context comes back: the old one's call draws nothing, says
+   * nothing, and left the town with one house in three. */
+  let from = renderer.extensions;
+  let multi = from.get('WEBGL_multi_draw');
   const tally = { triangles: 0, runs: 0, frame: -1 };
   /* The runs of the mesh being drawn, past its first. */
   let offs = new Int32Array(0);
@@ -207,6 +211,10 @@ function drawer(renderer) {
       range.count = Infinity;
       if (more === 0) {
         return;
+      }
+      if (from !== r.extensions) {
+        from = r.extensions;
+        multi = from.get('WEBGL_multi_draw');
       }
       let sum = 0;
       for (let i = 0; i < more; i += 1) {

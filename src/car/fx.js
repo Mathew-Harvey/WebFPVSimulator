@@ -100,7 +100,8 @@ const VERT = /* glsl */ `
       float c = cos( a );
       float s = sin( a );
       mvPosition = modelViewMatrix * vec4( at, 1.0 );
-      float near = 1.0 - smoothstep( 1.2, 5.6, -mvPosition.z - r );
+      /* it thins on its way to the lens, or the driver's camera is in it */
+      float near = 1.0 - smoothstep( 1.0, 4.0, -mvPosition.z - r );
       vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
       mvPosition.xy += q;
       /* thin where it meets the road, or the road cuts it with a ruler */
@@ -110,6 +111,11 @@ const VERT = /* glsl */ `
       vInk = 0.055 * ( 1.0 - u );
       /* the pen goes first: a thin cloud with its lines on is soap */
       vPen = 1.0 - smoothstep( 0.1, 0.5, u );
+      /* and most are never gone round with it: every one drawn, a thick
+       * cloud is the scales of a fish and not smoke */
+      vPen *= mix( 0.16, 1.0, step( 0.68, fract( aLook.z * 3.17 ) ) );
+      /* thin with its lines on is a soap bubble */
+      vPen *= ( 1.0 - near ) * ( 1.0 - near );
       vAlpha = ( aLook.w > 1.5 ? 1.0 : 0.88 * ( 1.0 - smoothstep( 0.35, 1.0, u ) ) ) * ( 1.0 - near );
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
@@ -393,8 +399,11 @@ export class CarFx {
   smoke(x, y, z, vx, vz, much, tint = null) {
     const h = rand();
     const life = 1.1 + 1.5 * much * (0.7 + 0.6 * h);
+    /* a few big ones among the small, as much cloud between them as if they
+     * were all the one size */
+    const size = 0.74 + 0.62 * rand() ** 2;
     this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, 0.35 + 0.5 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
-      0.3 + 0.26 * much, 2.6 + 2.8 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+      (0.3 + 0.26 * much) * size, 2.6 + 2.8 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
   }
 
   sparks(x, y, z, vx, vz, n) {

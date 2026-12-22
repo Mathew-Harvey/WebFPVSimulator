@@ -102,7 +102,7 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
     const go = (how) => close({ map: ROADS[at].map, how });
     const drive = btn('qp-btn qp-fly', 'Drive');
     const friends = btn('qp-btn', 'Drive with friends');
-    const film = btn('qp-btn', 'Film it from a quad');
+    const film = btn('qp-btn', 'Film from a quad');
     const back = btn('qp-btn', 'Back');
     const keys = el('span', 'qp-keys');
     keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> pick \u00b7 <kbd>Enter</kbd> drive \u00b7 <kbd>Esc</kbd> back';

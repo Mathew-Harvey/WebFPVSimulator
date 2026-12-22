@@ -2916,10 +2916,15 @@
         grid-template-columns: repeat(12, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(0, 1fr));
         grid-template-areas:
-          "dog dog dog rib rib rib goat goat goat inf inf inf"
-          "drive drive drive drift drift drift ball ball ball moto moto moto"
-          "steps steps steps ridge ridge ridge surf surf surf ring ring ring";
+          "ring ring ring drive drive drive surf surf surf steps steps steps"
+          "ridge ridge ridge dog dog dog rib rib rib ball ball ball"
+          "goat goat goat inf inf inf drift drift drift moto moto moto";
       }
+      /* Twelve panels are pictures with a name on them. The words of the one
+         under the cursor are read, and all twelve at once were a page of
+         boxes with no picture left (2026-12-22). */
+      .gate-page-games .gate-card:not(.on, :hover) .gate-card-blurb { display: none; }
+      .gate-page-games .gate-card:is(.on, :hover) .gate-card-chips { display: none; }
       .gate-card-mg-dogfight { grid-area: dog; }
       .gate-card-mg-ribbon { grid-area: rib; }
       .gate-card-mg-goats { grid-area: goat; }
@@ -7738,6 +7743,17 @@
       /* Discard, on the unsaved guard. The only button in this product
          that throws work away, so it is the only one wearing a warning
          colour: quiet until the pointer is on it, and never the default. */
+      /* Over a ride it is on the ride's own paper (src/ui/gamesheet.js): the
+         results it is asked from are cream and ink, and a grey glass box on
+         them was another program's. */
+      .is-riding .name-dialog-box:not(.qp-page) { color: #1d1a2b; background: var(--cream); border: 5px solid #1d1a2b; border-radius: 0; box-shadow: 10px 10px 0 #1d1a2b; transform: rotate(-0.6deg); }
+      .is-riding .name-dialog-box:not(.qp-page) h2 { color: #1d1a2b; font: 900 italic 30px/1.1 var(--ui-font); }
+      .is-riding .name-dialog-box:not(.qp-page) :is(p, .lede, .name-dialog-label, .name-dialog-hint) { color: #1d1a2b; font-weight: 700; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-err { color: #a3211f; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-input { color: #1d1a2b; background: #fff; border: 3px solid #1d1a2b; border-radius: 0; font-weight: 800; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-input::placeholder { color: #1d1a2b; opacity: 0.55; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-btn { min-height: 44px; padding: 8px 18px; color: #1d1a2b; background: #fff; border: 3px solid #1d1a2b; border-radius: 0; box-shadow: 4px 4px 0 #1d1a2b; font-weight: 900; }
+      .is-riding .name-dialog-box:not(.qp-page) .name-dialog-btn.on { background: var(--amber); }
       .name-dialog-btn.danger { color: #ff8f8f; border-color: rgba(255, 143, 143, 0.35); }
       .name-dialog-btn.danger:hover { color: var(--deep); background: #ff8f8f; border-color: #ff8f8f; }
       /*

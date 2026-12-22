@@ -147,6 +147,7 @@ const PRESETS = {
        * without (PROGRESS.md, 2026-12-22). The owner: Low takes no hit. */
       sunTown: 0,
       sunYard: 0,
+      drawn: 256,
       foliageKeep: 0.22,
       /* The town's canopy blobs near the eye drawn at eighty faces, or as
        * clumps with leafClumps, rather than twenty, within this many metres
@@ -213,6 +214,7 @@ const PRESETS = {
        * take what the one 1024 colour and depth map took: about 8 MB. */
       sunTown: 1216,
       sunYard: 1920,
+      drawn: 512,
       foliageKeep: 0.30,
       leafRound: 25,
       leafClumps: true,
@@ -283,6 +285,9 @@ const PRESETS = {
        * colour and depth map they replace. */
       sunTown: 2560,
       sunYard: 4096,
+      /* The drawn surfaces of the new art style (src/render/drawn.js): how
+       * many texels a tile is across. One byte each, fifteen tiles. */
+      drawn: 1024,
       foliageKeep: 0.48,
       leafRound: 25,
       leafClumps: true,

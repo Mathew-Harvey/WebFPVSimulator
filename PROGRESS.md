@@ -79395,6 +79395,9 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 ### Checks this turn
 
 - New: `npm run check:sunworld`, 17 pass. The yard's map is drawn once and not again over 80 m of flight, on High and Low; a street of the town hands over with no frame above 16 casters and ends with the same picture as a map drawn there whole (it fails with a third of the casters left out); a lost graphics context has them drawn again; Ekimae has none of it.
-- Pass: `lint:quality` 71 of 71, `lint:boot` 10 of 10, `lint:frame` 34, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:glloss` 13, `check:cat`, `check:windmill`, `check:town-patrons` 24.
+- Pass: `lint:quality` 71 of 71, `lint:boot` 10 of 10, `lint:frame` 34, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
 - Fail, the same on main 9be976d: `lint:nouns` (148 names on both), `lint:memory` (one line, sunny pulls in built/sea.js; the town's and the yard's rows are clean).
+- Unsteady, and not from this change: `check:glloss` passed 13 of 13 once, then 12 of 13 twice on the final tree and 12 of 13 on main 9be976d in the same container. The line that fails is "and nothing is drawn": the frame counter kept counting under an open loss, on both. The banner, the report and the return after a restore pass every time. Not looked into further here.
+- After the last small change (the rays weaker on dark things) these were run again: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `check:freeze`, `check:orbit`. `check:cat`, `check:windmill` and `check:town-patrons` were not.
+- The craft's own shadow was looked at in Hibari Yard on High, craft drawn over the slab: it is there, on main and here.
 - Not run: `npm run verify`, because nothing here is the physics, the plant, the ABI or the build. Not flown by a person. The Input to screen reading on a real machine is what decides whether this is as cheap as it counts.

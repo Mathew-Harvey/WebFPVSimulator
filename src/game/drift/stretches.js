@@ -29,7 +29,7 @@ export const STRETCHES = {
   gteifel: [['The Carousel', 14370, 15110], ['Hunters Brook', 3800, 4560], ['Weir Drop', 10130, 10990], ['Dark Forest', 8010, 8330]],
   gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
   gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
-  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Ford Bend', 1960, 2240], ['Castle', 3540, 3990]],
+  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Millpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;

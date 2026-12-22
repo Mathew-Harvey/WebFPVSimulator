@@ -79,7 +79,7 @@ const LIVERIES = {
         P.rect(-1.0, -0.42, 0.3, 0.42, hex(0x1f1c2b));
         P.rect(-2.5, -1.1, -1.5, 1.1, hex(0x1f1c2b));
         plaque(P, 1.55, 0.42, 0.34, 0.26, L.num, -Math.PI / 2);
-        P.text(String(L.num), -0.45, 0, 0.52, hex(0xf6c324), { turn: -Math.PI / 2 });
+        P.text(String(L.num), -0.45, 0, 0.52, hex(0xf6c324), { turn: Math.PI / 2 });
       },
       rear(P) { P.rect(-1.1, 0, 1.1, 1, hex(0x1f1c2b)); },
     },
@@ -264,7 +264,7 @@ const LIVERIES = {
           P.fill([[2.5, s * 0.44], [0.8, s * 0.64], [0.8, s * 0.7], [2.5, s * 0.56]], hex(0x3f5fc0));
           P.rect(-1.4, s * 0.36, 0.2, s * 0.46, hex(0x57d3e6));
         }
-        P.text(String(L.num), -0.5, 0, 0.5, hex(0x57d3e6), { turn: -Math.PI / 2 });
+        P.text(String(L.num), -0.5, 0, 0.5, hex(0x57d3e6), { turn: Math.PI / 2 });
         plaque(P, 1.5, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
     },
@@ -282,7 +282,7 @@ const LIVERIES = {
         P.fill([[2.5, -0.62], [0.6, -0.5], [0.6, 0.5], [2.5, 0.62]], hex(0x1f2a24));
         P.rect(-1.5, -0.4, 0.2, 0.4, hex(0x1f2a24));
         P.rect(-2.5, -1.1, -1.7, 1.1, hex(0x1f2a24));
-        P.text(String(L.num), -0.55, 0, 0.5, hex(0x9bcf3f), { turn: -Math.PI / 2 });
+        P.text(String(L.num), -0.55, 0, 0.5, hex(0x9bcf3f), { turn: Math.PI / 2 });
         plaque(P, 1.5, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.4, hex(0x1f2a24)); },
@@ -304,7 +304,7 @@ const LIVERIES = {
         P.line([[2.5, -0.17], [0.6, -0.42]], 0.04, hex(0xf3b33e), 'paint');
         P.line([[2.5, 0.17], [0.6, 0.42]], 0.04, hex(0xf3b33e), 'paint');
         P.disc(-0.5, 0, 0.34, hex(0xf3b33e));
-        P.text(String(L.num), -0.5, 0, 0.44, INK, { turn: -Math.PI / 2 });
+        P.text(String(L.num), -0.5, 0, 0.44, INK, { turn: Math.PI / 2 });
         plaque(P, 1.36, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
       rear(P) { P.rect(-1.1, 0, 1.1, 0.55, hex(0x261a45)); },

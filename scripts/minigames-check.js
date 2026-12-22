@@ -1479,7 +1479,7 @@ async function sceneDriveSound() {
       const out = {};
       for (const id of Object.keys(DRIFT_CARS)) {
         const spec = DRIFT_CARS[id];
-        const cyl = { six: 6, four: 4 }[spec.voice];
+        const cyl = { six: 6, four: 4, eight: 8 }[spec.voice];
         const steady = { rpm: 6000, load: 1, boost: 0.6, blow: 0, cut: 0, gear: 3, v: 25, howl: 0, loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false };
         const d = await play(spec, 1.5, () => steady);
         const fire = 6000 / 60 * cyl / 2;
@@ -1487,8 +1487,6 @@ async function sceneDriveSound() {
         const F = at(d, 20000, N, fire);
         let low = 0;
         for (let hz = 30; hz < fire * 0.6; hz += 10) low = Math.max(low, at(d, 20000, N, hz));
-        let up = 0;
-        for (let k = 2; k < 9; k += 1) up += at(d, 20000, N, fire * k);
         /* and a car held on its limiter, as the game's own page hears it */
         const car = new CarModel(spec, { ground: (x, z, o) => { o.grip = 1; o.rough = 0; o.drag = 0; o.kind = 'tarmac'; } });
         const e = { car, scrape: 0 };
@@ -1501,14 +1499,19 @@ async function sceneDriveSound() {
         const slide = await play(spec, 1, () => ({ ...steady, load: 0.3, howl: 11 }));
         const quiet = await play(spec, 1, () => ({ ...steady, load: 0.3 }));
         let peak = 0; for (const q of [d, lim, slide]) for (const x of q) { if (!(Math.abs(x) <= peak)) peak = Math.abs(x); }
-        out[id] = { voice: spec.voice, fire, low: +(low / F).toFixed(2), up: +(up / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
+        out[id] = { voice: spec.voice, redline: spec.redline, cyl, fire, low: +(low / F).toFixed(2), turns, swing: +(Math.max(...parts) / Math.min(...parts)).toFixed(1), slide: +(rms(slide, 20000, 44000) / rms(quiet, 20000, 44000)).toFixed(2), peak: +(peak * 0.6).toFixed(2) };
       }
       return JSON.stringify(out);`));
     const all = Object.values(said);
     check('every car has an engine of its own to hear', new Set(all.map((q) => q.voice)).size === all.length, all.map((q) => q.voice).join(', '));
     for (const [id, q] of Object.entries(said)) {
       check(`${id}: the note is its engine firing, with no boom under it`, q.low < 0.5, JSON.stringify(q));
-      check(`${id}: and more over it than a hum`, q.up > 0.25, String(q.up));
+      const on = [];
+      for (const at of [0.62, 0.8, 0.97]) {
+        on.push(await hearEngine(ev, { ...q, level: 0.6 }, at, 1));
+      }
+      const out = outBy(on);
+      check(`${id}: from its rumble to its hiss it has what a real one through an open pipe has`, out.every((v) => v === 0), `${on[1].octaves.map((v) => v.toFixed(0)).join(' ')}${out.some((v) => v) ? `, out by ${out.map((v) => v.toFixed(1)).join(' ')}` : ''}`);
       check(`${id}: the limiter stutters`, q.turns > 12 && q.swing > 1.6, `${q.turns} times in a second, ${q.swing} to 1`);
       check(`${id}: a slide is heard over the engine`, q.slide > 1.15, `${q.slide} to 1`);
       check(`${id}: under full scale, as loud as the game plays it`, q.peak < 0.95, String(q.peak));
@@ -1579,41 +1582,46 @@ function heardAs(x, fire) {
   };
 }
 
+/* An engine held at a share of its red line, as it is heard. */
+async function hearEngine(ev, car, at, load) {
+  const x = JSON.parse(await ev(`
+    const { CarSound } = await import('/src/car/carsound.js');
+    const oc = new OfflineAudioContext(1, 44100 * 1.9, 44100);
+    const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+    const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, { voice: '${car.voice}', redline: ${car.redline}, level: ${car.level} });
+    snd.frame(1000 / 60, { rpm: ${car.redline * at}, load: ${load}, boost: 0, blow: 0, cut: 0, gear: 1, v: 0, howl: 0, loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false }, false);
+    const d = (await oc.startRendering()).getChannelData(0);
+    const out = [];
+    for (let i = 13230; i + 1 < d.length; i += 2) out.push(Math.round((d[i] + d[i + 1]) * 16384));
+    return JSON.stringify(out);`)).map((v) => v / 32768);
+  return {
+    ...heardAs(x, ((car.redline * at) / 60) * (car.cyl / 2)), rms: 10 * Math.log10(x.reduce((a, v) => a + v * v, 0) / x.length), peak: x.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
+  };
+}
+
+/* An octave at a time, over the revs: within 3 dB of what the five have. The
+ * two lowest are only held from above: what is down there beside a race is the
+ * wind and the lorries as well as the car. */
+function outBy(on) {
+  return GT3_HEARD.map(([a, b], k) => {
+    const v = on.reduce((q, o) => q + o.octaves[k], 0) / on.length;
+    return k > 1 && v < a - 3 ? v - a : (v > b + 3 ? v - b : 0);
+  });
+}
+
 async function sceneGtSound() {
   console.log('gtsound: the race cars\' engines, against recordings of real ones');
   const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
   const { ev } = asks(page);
   try {
-    const cars = JSON.parse(await ev("const m = await import('/src/car/specs-gt3.js'); return JSON.stringify(m.GT3_ORDER.map((id) => ({ id, voice: m.GT3_VOICE[m.GT3_CARS[id].engine], redline: m.GT3_CARS[id].redline, cyl: { v8: 8, v10: 10, flat6: 6, i6t: 6 }[m.GT3_CARS[id].engine] })));"));
-    const hear = async (car, at, load) => {
-      const x = JSON.parse(await ev(`
-        const { CarSound } = await import('/src/car/carsound.js');
-        const { LOUD } = await import('/src/game/gt/gt.js');
-        const oc = new OfflineAudioContext(1, 44100 * 1.9, 44100);
-        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
-        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, { voice: '${car.voice}', redline: ${car.redline}, level: LOUD });
-        snd.frame(1000 / 60, { rpm: ${car.redline * at}, load: ${load}, boost: 0, blow: 0, cut: 0, gear: 1, v: 0, howl: 0, loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false }, false);
-        const d = (await oc.startRendering()).getChannelData(0);
-        const out = [];
-        for (let i = 13230; i + 1 < d.length; i += 2) out.push(Math.round((d[i] + d[i + 1]) * 16384));
-        return JSON.stringify(out);`)).map((v) => v / 32768);
-      return {
-        ...heardAs(x, ((car.redline * at) / 60) * (car.cyl / 2)), rms: 10 * Math.log10(x.reduce((a, v) => a + v * v, 0) / x.length), peak: x.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
-      };
-    };
+    const cars = JSON.parse(await ev("const m = await import('/src/car/specs-gt3.js'); const { LOUD } = await import('/src/game/gt/gt.js'); return JSON.stringify(m.GT3_ORDER.map((id) => ({ id, level: LOUD, voice: m.GT3_VOICE[m.GT3_CARS[id].engine], redline: m.GT3_CARS[id].redline, cyl: { v8: 8, v10: 10, flat6: 6, i6t: 6 }[m.GT3_CARS[id].engine] })));"));
     for (const car of cars) {
       const on = [];
       for (const at of [0.62, 0.8, 0.97]) {
-        on.push(await hear(car, at, 1));
+        on.push(await hearEngine(ev, car, at, 1));
       }
-      const off = await hear(car, 0.8, 0);
-      /* an octave at a time, over the revs: within 3 dB of what the five
-       * have. The two lowest are only held from above: what is down there
-       * beside a race is the wind and the lorries as well as the car. */
-      const out = GT3_HEARD.map(([a, b], k) => {
-        const v = on.reduce((q, o) => q + o.octaves[k], 0) / on.length;
-        return k > 1 && v < a - 3 ? v - a : (v > b + 3 ? v - b : 0);
-      });
+      const off = await hearEngine(ev, car, 0.8, 0);
+      const out = outBy(on);
       const said = on[1].octaves.map((v) => v.toFixed(0)).join(' ');
       check(`${car.id}: from its rumble to its hiss it has what a real one has`, out.every((v) => v === 0), `${said}${out.some((v) => v) ? `, out by ${out.map((v) => v.toFixed(1)).join(' ')}` : ''}`);
       check(`${car.id}: notes with a rush over them, not an organ and not a hiss`, on.every((o) => o.notes > 0.6 && o.notes < 0.92), on.map((o) => o.notes.toFixed(2)).join(', '));

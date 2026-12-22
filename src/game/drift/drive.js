@@ -33,7 +33,7 @@
 import * as THREE from 'three';
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
-import { DRIFT_BODIES } from '../../car/cars-drift.js';
+import { DRIFT_BODIES, kitOf } from '../../car/cars-drift.js';
 import {
   DrawnCar, POSE, P, poseOf,
 } from '../../car/drawncar.js';
@@ -47,7 +47,7 @@ import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
-import { tr } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -70,6 +70,8 @@ const AGAIN = 2;
  * the soft clip at the end of the chain left alone (src/render/audio.js). */
 const LOUD = 0.6;
 const COUNT_MS = 3000;
+/* how often a room is told which car this is and what it has scored */
+const TELL_MS = 6000;
 const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
@@ -250,6 +252,14 @@ export class Drive {
     this.keysHeld = new Set();
     this.filmers = new Map();
     this.friend = 0;
+    /* a room's scores (tellRoom) */
+    this.tonight = { best: -1, last: -1, part: 0 };
+    this.tonightAt = null;
+    this.mates = [];
+    this.tellMs = 0;
+    this.askMs = 0;
+    this.underMs = 0;
+    this.toldKit = kitOf(this.prefs.car, this.prefs.livery);
     this.gateUntil = 0;
     this.gateSaid = 0;
     this.sent = {
@@ -367,6 +377,77 @@ export class Drive {
 
   friends() {
     return Boolean(this.env.room && this.env.room());
+  }
+
+  /*
+   * WHAT A ROOM IS TOLD of this driver: the car and its paint, so everybody
+   * draws the one that is driven, and the judged runs, the best since coming
+   * in and the last, with which stretch of a circuit they were on. Said on
+   * getting in, on every way onto the road and after a run, and again every
+   * few seconds for whoever comes in later. Changing paints in the garage says
+   * nothing: each one would be a car built on somebody's screen in flight.
+   */
+  tellRoom() {
+    this.tellMs = TELL_MS;
+    if (this.friends() && this.env.tellMarks) {
+      const { best, last, part } = this.tonight;
+      this.env.tellMarks(best >= 0 ? [best, last, part] : [], this.toldKit);
+    }
+  }
+
+  roomFrame(dt) {
+    if (!this.env.mates || !this.friends()) {
+      return;
+    }
+    if (this.underMs > 0) {
+      this.underMs -= dt;
+      if (this.underMs <= 0) {
+        this.hud.text('under', this.hud.under, this.underLine());
+      }
+    }
+    this.tellMs -= dt;
+    if (this.tellMs <= 0) {
+      this.tellRoom();
+    }
+    this.askMs -= dt;
+    if (this.askMs > 0) {
+      return;
+    }
+    this.askMs = 700;
+    const now = this.env.mates(true).map((m) => ({
+      id: m.id, name: m.name, best: m.marks.length === 3 ? m.marks[0] : -1, last: m.marks.length === 3 ? m.marks[1] : -1, part: m.marks.length === 3 ? m.marks[2] : -1, key: m.marks.join(),
+    }));
+    let moved = now.length !== this.mates.length;
+    for (const m of now) {
+      const was = this.mates.find((q) => q.id === m.id);
+      if (!was || was.key !== m.key) {
+        moved = true;
+        if (was && m.last >= 0 && this.hud && (this.state === 'run' || this.state === 'wait')) {
+          this.underMs = 5000;
+          /* a pilot's name is nobody's to translate */
+          this.hud.last.under = null;
+          this.hud.under.textContent = `${m.name}: ${m.last}`;
+        }
+      }
+    }
+    this.mates = now;
+    if (moved && this.tonightAt) {
+      this.roomTable(this.tonightAt);
+    }
+  }
+
+  /* Everybody driving here and what the judges gave them, best first. */
+  roomTable(host) {
+    const { best, last, part } = this.tonight;
+    const rows = [{ name: tr('You'), me: true, best, last }, ...this.mates.map((m) => (m.part === part ? m : { name: m.name, best: -1, last: -1 }))];
+    rows.sort((a, b) => b.best - a.best || (a.me ? -1 : 1));
+    host.replaceChildren(el('p', 'dr-room-t', tr('In this room')));
+    rows.forEach((r, i) => {
+      const row = el('div', r.me ? 'is-me' : '');
+      row.dataset.i18n = 'off';
+      row.append(el('b', '', r.best >= 0 ? String(i + 1) : ''), el('span', '', r.name), el('i', '', r.last >= 0 && r.last !== r.best ? trf('Last {0}', r.last) : ''), el('em', '', r.best >= 0 ? String(r.best) : tr('No run yet')));
+      host.append(row);
+    });
   }
 
   /* The car in the garage, and its paint. */
@@ -702,9 +783,25 @@ export class Drive {
     this.grid();
   }
 
+  /* Under the score: what there is to beat, or what this is. */
+  underLine() {
+    if (this.mode === 'run') {
+      return this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run';
+    }
+    if (this.mode === 'battle') {
+      return this.leading ? 'You lead' : 'You chase';
+    }
+    return this.hasTouch ? 'Free drive' : 'F: watch your film';
+  }
+
   /* Onto the line, for whichever run it is. */
   grid() {
     this.take.close();
+    const kit = kitOf(this.prefs.car, this.prefs.livery);
+    if (kit !== this.toldKit) {
+      this.toldKit = kit;
+      this.tellMs = 0;
+    }
     const { C, me } = this;
     const duel = this.mode === 'battle';
     this.leading = !duel || this.round % 2 === 0;
@@ -749,9 +846,8 @@ export class Drive {
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
     H.score.hidden = false;
-    H.text('under', H.under, this.mode === 'run'
-      ? (this.best && this.best.total ? `Best ${this.best.total}, ${this.best.grade}` : 'First run')
-      : (duel ? (this.leading ? 'You lead' : 'You chase') : (this.hasTouch ? 'Free drive' : 'F: watch your film')));
+    this.underMs = 0;
+    H.text('under', H.under, this.underLine());
     if (duel) {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
@@ -799,6 +895,10 @@ export class Drive {
         write(BEST + C.id, this.best);
         this.take.ghost(GHOST + C.id, v.total);
       }
+      const part = this.parts ? this.part() : 0;
+      const T = this.tonight;
+      this.tonight = { best: T.part === part ? Math.max(T.best, v.total) : v.total, last: v.total, part };
+      this.tellRoom();
       this.say(pb && was ? 'New best!' : 'Finish!', `${v.total} points`, 'good', 1600);
     } else {
       this.them.judge.bank();
@@ -849,6 +949,7 @@ export class Drive {
     const H = this.hud;
     const N = H.panel;
     N.replaceChildren();
+    this.tonightAt = null;
     const first = make('div', 'gs-acts');
     const acts = make('div', 'gs-acts');
     const act = (text, fn, go) => (go ? first : acts).append(press(text, fn, go ? 'gs-go' : ''));
@@ -900,7 +1001,13 @@ export class Drive {
         ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
       ]));
       line(this.advice(v));
-      right.append(three, list);
+      right.append(three);
+      if (this.friends()) {
+        this.tonightAt = el('div', 'dr-room');
+        this.roomTable(this.tonightAt);
+        right.append(this.tonightAt);
+      }
+      right.append(list);
       act('Drive again', () => this.restart(), true);
     } else {
       const [a, b] = this.score;
@@ -1532,6 +1639,7 @@ export class Drive {
 
   frame(dtMs, ch, paused) {
     const dt = Math.min(100, dtMs);
+    this.roomFrame(dt);
     if (this.hud && this.hud.last.paused !== paused) {
       this.hud.last.paused = paused;
       this.hud.box.classList.toggle('is-paused', paused);

@@ -79,6 +79,9 @@ const CSS = `
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
+.dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
+.dr-room div { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-top: 2px solid rgba(42,36,56,.2); } .dr-room .is-me { background: var(--amber); }
+.dr-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dr-room i { font-size: 12px; opacity: .7; font-style: normal; } .dr-room em { font-size: 17px; }
 .dr-touch { position: absolute; inset: 0; }
 .dr-steer { position: absolute; left: 0; bottom: 0; width: 46%; height: 66%; pointer-events: auto; touch-action: none; }
 .dr-steer i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--i); }

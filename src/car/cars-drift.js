@@ -1037,6 +1037,14 @@ function canards(S, B, f) {
 
 export const DRIFT_BODIES = { r32: SIX_BODY, e82: COUPE_BODY, v8: EIGHT_BODY };
 
+/* A car and its paint as the one small number a room passes on (it takes 0
+ * to 15): no more than four paints to a car, and four cars. */
+const IDS = Object.keys(DRIFT_BODIES);
+const PAINTS = 4;
+export const DRIFT_KITS = IDS.length * PAINTS;
+export const kitOf = (car, livery) => IDS.indexOf(car) * PAINTS + (livery % PAINTS);
+export const kitCar = (kit) => [IDS[Math.floor(kit / PAINTS) % IDS.length], kit % PAINTS];
+
 /* The body and the livery for a car, by its physics' id. */
 export function bodyFor(id, livery = 0) {
   const B = DRIFT_BODIES[id] || SIX_BODY;

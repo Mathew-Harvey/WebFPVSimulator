@@ -524,11 +524,20 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
  * find all of a map, which is the map's own dispose.
  *
  * Only what is marked `userData.still`, that holds nothing which draws or
- * lights and is not hidden, and is not in `keep`: whatever the map itself
- * shows and hides as it goes. `npm run check:drawn` looks all round the town
- * and asks whether anything put aside has been shown, or had something added.
+ * lights and is not hidden, and is not in a cell of the cull grid, `cells`:
+ * those the map shows and hides as it goes. `npm run check:drawn` looks all
+ * round the town and asks whether anything put aside has been shown, or had
+ * something added.
+ *
+ * What is left and stands still is hung on one group for each cell, and one
+ * for what is in no cell. A still thing's place in the world is worked out
+ * already and never asked for again (freezeStill in ../maps/city/bake.js), so
+ * whose child it is makes no difference to where it stands: and the walk for
+ * matrices stops at the group, and the one for what is in view stops at the
+ * group of a cell that is hidden, where they had asked every one.
  */
-export function setAside(root, keep = new Set()) {
+export function setAside(root, cells = []) {
+  const keep = new Set(cells.flatMap((c) => c.items));
   const taken = [];
   let nodes = 0;
   const wanted = (o) => {
@@ -557,6 +566,41 @@ export function setAside(root, keep = new Set()) {
   });
   const state = () => hid.reduce((n, o) => n + (o.visible ? 1 : 0) + o.children.length, 0);
   const was = state();
+
+  const loose = new Set(root.children.filter((o) => o.userData.still));
+  const hang = (list) => {
+    const g = new THREE.Group();
+    g.matrixAutoUpdate = false;
+    g.matrixWorldAutoUpdate = false;
+    g.matrixWorld.copy(root.matrixWorld);
+    g.userData.still = true;
+    for (const o of list) {
+      o.parent = g;
+      g.children.push(o);
+      loose.delete(o);
+    }
+    return g;
+  };
+  const groups = [];
+  for (const c of cells) {
+    const mine = c.items.filter((o) => loose.has(o) && o.visible === c.on);
+    if (mine.length > 1) {
+      const g = hang(mine);
+      g.visible = c.on;
+      mine.forEach((o) => {
+        o.visible = true;
+      });
+      const moved = new Set(mine);
+      c.items = [g, ...c.items.filter((o) => !moved.has(o))];
+      groups.push(g);
+    }
+  }
+  groups.push(hang([...loose]));
+  root.children = root.children.filter((o) => o.parent === root);
+  for (const g of groups) {
+    root.add(g);
+  }
+
   return {
     stats: () => ({ nodes, changed: state() - was }),
     /* What has been hung on a parent since stays on it, after its own. */

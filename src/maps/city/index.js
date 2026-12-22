@@ -2868,11 +2868,17 @@ export async function buildMap(shell, onProgress, options) {
       m.visible = false;
     }
   }
-  /* The last thing done to the tree: see src/render/inview.js. The cull grid
-   * shows and hides what is in its cells, so those stay. */
-  const aside = sunLook
-    ? setAside(world.root, new Set(cull.cells.flatMap((c) => c.items)))
-    : null;
+  /* The last thing done to the tree: see src/render/inview.js. */
+  const aside = sunLook ? setAside(world.root, cull.cells) : null;
+  /* And the train, near five hundred nodes that turn, is not placed while it
+   * is out of sight, which is most of the time. The frame that shows it does. */
+  const animate = sunLook
+    ? (step) => {
+      anim.update(step);
+      const { group } = world.train;
+      group.matrixWorldAutoUpdate = group.visible;
+    }
+    : anim.update;
   /* quality.js owns this number; there used to be a SHADOW_PROXY_CELL
    * constant here holding a second copy of the same 24. The `||` rather
    * than `??` is deliberate and narrow: the lowest tier sets
@@ -3087,12 +3093,12 @@ export async function buildMap(shell, onProgress, options) {
       ? (step) => {
         const dt = Math.max(0, Math.min(0.25, (step - placeStep) * 0.001));
         placeStep = step;
-        anim.update(step);
+        animate(step);
         for (const fn of places.updaters) {
           fn(dt);
         }
       }
-      : anim.update,
+      : animate,
     references,
     setCullRadius,
     world,

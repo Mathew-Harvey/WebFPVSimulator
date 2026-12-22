@@ -1509,6 +1509,114 @@ async function sceneDriveSound() {
 }
 
 /*
+ * WHAT A RACE CAR SOUNDS LIKE, against race cars. The loudest eighth of five
+ * recordings made beside GT3 races (freesound.org 802540, 802541, 275191,
+ * 556039 and 350677: Brands Hatch twice, Silverstone, Moscow and the
+ * Nordschleife), octave by octave from 63 Hz, each octave's share of the
+ * whole in decibels: the least and the most of the five. Nothing of them is
+ * in the game, only these numbers.
+ */
+const GT3_HEARD = [[-30.4, -12.2], [-11.5, -2.9], [-10.5, -4.7], [-14.6, -4], [-17.4, -5.3], [-14.9, -7.5], [-18.4, -13.1], [-28.9, -18.5]];
+
+/* A sound at 22050 a second: its octaves, how much of 150 Hz to 3 kHz stands
+ * up as notes, and its firing note over whatever sounds below it. */
+function heardAs(x, fire) {
+  const N = 4096;
+  const P = new Float64Array(N / 2);
+  let notes = 0;
+  let of = 0;
+  for (let s = 0; s + N <= x.length; s += N / 2) {
+    const re = new Float64Array(N);
+    const im = new Float64Array(N);
+    for (let i = 0; i < N; i += 1) {
+      let r = 0;
+      for (let b = 0; b < 12; b += 1) {
+        r |= ((i >> b) & 1) << (11 - b);
+      }
+      re[r] = x[s + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+    }
+    for (let w = 2; w <= N; w *= 2) {
+      for (let k = 0; k < w / 2; k += 1) {
+        const c = Math.cos((2 * Math.PI * k) / w);
+        const d = -Math.sin((2 * Math.PI * k) / w);
+        for (let i = k; i < N; i += w) {
+          const j = i + w / 2;
+          const a = re[j] * c - im[j] * d;
+          const b = re[j] * d + im[j] * c;
+          re[j] = re[i] - a;
+          im[j] = im[i] - b;
+          re[i] += a;
+          im[i] += b;
+        }
+      }
+    }
+    const p = re.subarray(0, N / 2).map((v, i) => v * v + im[i] * im[i]);
+    for (let i = 0; i < N / 2; i += 1) {
+      P[i] += p[i];
+    }
+    for (let i = 28; i < 557; i += 1) {
+      const round = Array.from(p.subarray(Math.max(28, i - 31), i + 32)).sort((a, b) => a - b);
+      of += p[i];
+      notes += p[i] > 4 * round[round.length >> 1] ? p[i] : 0;
+    }
+  }
+  const step = 22050 / N;
+  const all = GT3_HEARD.map((_, k) => P.reduce((a, v, i) => a + (i * step >= (62.5 * 2 ** k) / Math.SQRT2 && i * step < 62.5 * 2 ** k * Math.SQRT2 ? v : 0), 0));
+  const sum = all.reduce((a, b) => a + b);
+  const top = (a, b) => P.subarray(Math.floor(a / step), Math.ceil(b / step)).reduce((m, v) => Math.max(m, v), 0);
+  return {
+    octaves: all.map((v) => 10 * Math.log10(v / sum)), notes: notes / of, over: 10 * Math.log10(top(fire - 9, fire + 9) / top(40, fire * 0.92)),
+  };
+}
+
+async function sceneGtSound() {
+  console.log('gtsound: the race cars\' engines, against recordings of real ones');
+  const page = await openPage({ root: ROOT, width: 640, height: 400, url: '/index.html' });
+  const { ev } = asks(page);
+  try {
+    const cars = JSON.parse(await ev("const m = await import('/src/car/specs-gt3.js'); return JSON.stringify(m.GT3_ORDER.map((id) => ({ id, voice: m.GT3_VOICE[m.GT3_CARS[id].engine], redline: m.GT3_CARS[id].redline, cyl: { v8: 8, v10: 10, flat6: 6, i6t: 6 }[m.GT3_CARS[id].engine] })));"));
+    const hear = async (car, at, load) => {
+      const x = JSON.parse(await ev(`
+        const { CarSound } = await import('/src/car/carsound.js');
+        const { LOUD } = await import('/src/game/gt/gt.js');
+        const oc = new OfflineAudioContext(1, 44100 * 1.9, 44100);
+        const ctx = new Proxy(oc, { get(t, k) { if (k === 'state') return 'running'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+        const snd = new CarSound({ ctx, preMaster: oc.destination, enabled: true, mix: { effects: 1, wind: 0 } }, { voice: '${car.voice}', redline: ${car.redline}, level: LOUD });
+        snd.frame(1000 / 60, { rpm: ${car.redline * at}, load: ${load}, boost: 0, blow: 0, cut: 0, gear: 1, v: 0, howl: 0, loose: 0, scrape: 0, crowd: 0, kerb: 0, pop: false }, false);
+        const d = (await oc.startRendering()).getChannelData(0);
+        const out = [];
+        for (let i = 13230; i + 1 < d.length; i += 2) out.push(Math.round((d[i] + d[i + 1]) * 16384));
+        return JSON.stringify(out);`)).map((v) => v / 32768);
+      return {
+        ...heardAs(x, ((car.redline * at) / 60) * (car.cyl / 2)), rms: 10 * Math.log10(x.reduce((a, v) => a + v * v, 0) / x.length), peak: x.reduce((a, v) => Math.max(a, Math.abs(v)), 0),
+      };
+    };
+    for (const car of cars) {
+      const on = [];
+      for (const at of [0.62, 0.8, 0.97]) {
+        on.push(await hear(car, at, 1));
+      }
+      const off = await hear(car, 0.8, 0);
+      /* an octave at a time, over the revs: within 3 dB of what the five
+       * have. The two lowest are only held from above: what is down there
+       * beside a race is the wind and the lorries as well as the car. */
+      const out = GT3_HEARD.map(([a, b], k) => {
+        const v = on.reduce((q, o) => q + o.octaves[k], 0) / on.length;
+        return k > 1 && v < a - 3 ? v - a : (v > b + 3 ? v - b : 0);
+      });
+      const said = on[1].octaves.map((v) => v.toFixed(0)).join(' ');
+      check(`${car.id}: from its rumble to its hiss it has what a real one has`, out.every((v) => v === 0), `${said}${out.some((v) => v) ? `, out by ${out.map((v) => v.toFixed(1)).join(' ')}` : ''}`);
+      check(`${car.id}: notes with a rush over them, not an organ and not a hiss`, on.every((o) => o.notes > 0.6 && o.notes < 0.92), on.map((o) => o.notes.toFixed(2)).join(', '));
+      check(`${car.id}: it sings at its own firing note`, on.every((o) => o.over > 1), on.map((o) => `${o.over.toFixed(1)} dB`).join(', '));
+      check(`${car.id}: loud, and under full scale`, on.every((o) => o.peak < 0.95 && o.rms > -20 && o.rms < -11), on.map((o) => `${o.rms.toFixed(1)} dB, peak ${o.peak.toFixed(2)}`).join('; '));
+      check(`${car.id}: and off the power it shuts up`, off.rms < on[1].rms - 5, `${(on[1].rms - off.rms).toFixed(1)} dB down`);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+/*
  * THE CIRCUITS FROM THE DRIFT CARD: its fourth road is the race cars' five
  * circuits, with the drift car on them and not a race car first, another
  * circuit is a row of the set up page, and a graphics setting changed from
@@ -2693,6 +2801,7 @@ try {
   if (wanted('drivesound')) await sceneDriveSound();
   if (wanted('film')) await sceneFilm();
   if (wanted('gt')) await sceneGt();
+  if (wanted('gtsound')) await sceneGtSound();
   if (wanted('gtfilm')) await sceneGtFilm();
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtwheel')) await sceneGtWheel();

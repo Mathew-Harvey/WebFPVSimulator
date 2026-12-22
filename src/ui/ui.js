@@ -11051,7 +11051,14 @@ export class Ui {
               card: c.id,
               art: c.art,
               burst: c.burst,
-              kicker: c.kicker,
+              /* A browser that has never flown is told which door is its
+               * first (the owner's pick of 2026-12-22, item 4 of the
+               * whole-game review): the Fly solo panel's kicker reads
+               * "New? Start here" until the flight screen has come up
+               * once, which is when firstRun goes false. The Career
+               * panel behind it says "Start here" too, so the label
+               * leads somewhere that agrees with it. */
+              kicker: c.id === 'solo' && this.firstRun ? 'New? Start here' : c.kicker,
               caption: (c.id === 'mp-host' && hostLine) || (c.id === 'mp-find' && findLine) || c.caption,
               sticker: c.sticker,
               action: c.action,

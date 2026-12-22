@@ -3312,6 +3312,7 @@ export default {
 "rmp7r0": "Seu piloto",
 "j30rqe": "Seu rosto, seu nome e suas cores, como a sala os vê.",
 "1ch7ihv": "Comece aqui",
+"d8gtr0": "Novo por aqui? Comece aqui",
 "c56qef": "Nunca voou? Uma habilidade por lição, um treinador no ouvido e medalhas para buscar.",
 "194k1wp": "Pistas com portões contra o relógio. Cada volta que você terminar pode ir para o quadro público.",
 "e7e3o6": "Um quad minúsculo com dutos em uma pista que cabe em uma sala de estar.",

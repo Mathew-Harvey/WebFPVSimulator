@@ -922,6 +922,9 @@ export async function boot({ loading, bootStart, mapId }) {
    * sticks", and the board has no business knowing which radio.
    */
   const flightStats = createFlightStats({
+    /* Whether this browser had never flown before this page load, read
+     * now because ui.firstRun goes false when the flight screen opens. */
+    fresh: ui.firstRun,
     describe: () => ({
       craft: ui.settings.airframe === 'whoop65' ? 'whoop65' : '5inch',
       map: ui.settings.map,
@@ -937,6 +940,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }),
   });
   
+  if (!replayMode) {
+    flightStats.step('open');
+  }
   /*
    * THE PROMPT ON SCREEN, and the screen it was shown on. It goes the
    * moment that screen is left: "never during a run", and a pilot on a
@@ -12791,6 +12797,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!replayMode) {
       flightStats.tick(nowWall, {
+        onFlight: ui.screen === 'flight',
         started: flownThisRun,
         /* Airborne, and not on the grass upside down: a minute spent in
          * crashflip waiting to be righted is not a minute of flying, and the
@@ -13824,6 +13831,7 @@ export async function boot({ loading, bootStart, mapId }) {
             }
           }
           if (res.passed != null) {
+            flightStats.noteGate();
             view.setNextGate(race.nextSceneIndex(), race.followSceneIndex());
             if (typeof audio.event === 'function') {
               audio.event('gate');

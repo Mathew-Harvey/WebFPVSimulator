@@ -70,6 +70,7 @@ const {
   setOptedOut,
   pingVisit,
   sendEvent,
+  createFlightStats,
 } = await import('../src/share/stats.js');
 
 let passed = 0;
@@ -367,6 +368,62 @@ mockNavigator.globalPrivacyControl = false;
 setOptedOut(true);
 const optOutVisit = pingVisit('sim');
 check('pingVisit returns false under opt-out', optOutVisit === false);
+
+
+/* THE FIRST MINUTES: one word per step, once per page load, with the
+ * cohort read when the stats were made. */
+console.log('\nstats-selftest: the funnel\n');
+localStorage.removeItem('webfpv.stats.v1');
+const sentFunnel = [];
+mockNavigator.sendBeacon = (url, blob) => {
+  const b = JSON.parse(blob.parts[0]);
+  if (b.kind === 'funnel') {
+    sentFunnel.push(b);
+  }
+  return true;
+};
+const fs1 = createFlightStats({ fresh: true, describe: () => ({ craft: '5inch', map: 'custom', input: 'keyboard' }) });
+fs1.step('open');
+fs1.step('open');
+fs1.noteGate();
+check('a gate before takeoff counts nothing', sentFunnel.filter((b) => b.step === 'gate1').length === 0);
+fs1.tick(1000, { onFlight: true, started: false, flying: false, laps: 0 });
+fs1.tick(2000, { onFlight: true, started: true, flying: true, laps: 0 });
+fs1.tick(3000, { onFlight: true, started: true, flying: true, laps: 0 });
+fs1.noteGate();
+fs1.noteGate();
+fs1.noteGate();
+fs1.noteGate();
+fs1.tick(4000, { onFlight: true, started: true, flying: true, laps: 1 });
+fs1.tick(5000, { onFlight: true, started: true, flying: true, laps: 2 });
+const names = sentFunnel.map((b) => b.step);
+check('open, flight, takeoff, gate1, gate3, lap1 in the order reached',
+  names.join(',') === 'open,flight,takeoff,gate1,gate3,lap1', names.join(','));
+check('every step says it is a new browser', sentFunnel.every((b) => b.fresh === true));
+check('the second lap and the fourth gate send nothing', names.length === 6);
+/* Five minutes of flying, a second at a time. */
+let wall = 6000;
+for (let i = 0; i < 301; i += 1) {
+  wall += 1000;
+  fs1.tick(wall, { onFlight: true, started: true, flying: true, laps: 2 });
+}
+check('five minutes in the air sends min5, once', sentFunnel.filter((b) => b.step === 'min5').length === 1);
+/* A tab hidden for an hour comes back with one enormous gap. */
+const fs2 = createFlightStats({ fresh: false, describe: () => ({}) });
+fs2.tick(1000, { onFlight: true, started: true, flying: true, laps: 0 });
+fs2.tick(3_600_000, { onFlight: true, started: true, flying: true, laps: 0 });
+check('an hour away is not five minutes of flying', !sentFunnel.some((b) => b.fresh === false && b.step === 'min5'));
+check('a veteran is counted as old', sentFunnel.some((b) => b.fresh === false && b.step === 'takeoff'));
+const fs3 = createFlightStats({ fresh: true, describe: () => ({}) });
+fs3.stop();
+const before = sentFunnel.length;
+fs3.step('open');
+check('a stopped counter sends nothing', sentFunnel.length === before);
+setOptedOut(true);
+const fs4 = createFlightStats({ fresh: true, describe: () => ({}) });
+fs4.step('open');
+check('a pilot who switched counting off sends no step', sentFunnel.length === before);
+setOptedOut(false);
 
 /* Clean up globals. */
 delete globalThis.window;

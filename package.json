@@ -75,6 +75,7 @@
     "check:padnav": "node scripts/padnav-check.js",
     "check:autoreset": "node scripts/autoreset-check.js",
     "check:gatesettings": "node scripts/gate-settings-check.js",
+    "check:funnel": "node scripts/funnel-check.js",
     "check:hostwhoop": "node scripts/host-whoop-check.js",
     "check:retry": "node scripts/retry-check.js",
     "check:bestkey": "node scripts/bestkey-check.js",

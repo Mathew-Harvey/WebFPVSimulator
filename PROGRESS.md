@@ -79278,3 +79278,15 @@ Fix: `clubLapRefusal` in src/share/clubs.js decides from the setup (Arcade, a tu
 Check: `npm run clublap:selftest` (new), fails on the base (5) and passes. `lint:preload`, `lint:boot` 10 of 10, `check:mapboard` pass. Not flown.
 
 Latency: none in the flight loop. One setup read (four comparisons) on a lap's frame; the post was already in an idle turn.
+
+## 2026-12-22: "New? Start here" on the cover, and the first minutes counted
+
+Mat, 2026-12-22 00:27Z, on the whole-game review's items 4 and 5: "do them all ... take all measures possible to avoid asking me to do things". The review's own numbers: about 1,650 visits a day flat since November, and no way to say where a newcomer gives up.
+
+Label: the cover's Fly solo panel reads "New? Start here" in place of "Just you" while `ui.firstRun` is true (a browser that has not yet had the flight screen come up), and "Just you" for everybody else. The Career panel behind it already says "Start here". New string, added to `scripts/i18n/source.json` and the nine catalogues (machine drafts, like the rest). Viewed at 1280x720 and 390x780: it fits.
+
+Counters: a new `funnel` event kind, one word per step a page load reaches, once each: open, flight, takeoff, gate1, gate3, lap1, min5, with `fresh` (browser had never flown), read once when `createFlightStats` is made because `firstRun` turns false the moment the flight screen opens. Sent through the same `sendEvent`, so GPC and the opt out switch silence it. `noteGate` is called where the race counts a gate; lap1 rides the existing lap delta; min5 is five minutes of airborne frames, with a hidden tab's gap capped at a second as the flight seconds already are. Freestyle maps have no gates, so their pilots show open to takeoff and min5 only. The board side (closed list, refused when off it, dims only, no day row) is in the board's PR, which deploys first.
+
+Checks: `npm run stats:selftest` (88, new funnel cases), `npm run check:funnel` (new, 40 s, real shell: a newcomer and a veteran, a real flight through three gates, every beacon read), `lint:i18n` ok, `lint:preload` ok, `firstflight:selftest` 67 of 67. `lint:nouns` is red with 148 on the base too, unchanged. Not run: `npm run verify`, `check:firstflight`, `lint:shell`: nothing in physics, the ABI or the build changed, and the guide itself is untouched. Not flown by a person.
+
+Latency: none to speak of. Per frame, one string compare and a property read, and a Set lookup that returns early; seven small beacons per page load at moments that are not in the flight loop's hot path. Proxy only (no GPU here), by reading the diff; no draw call, shader or allocation added per frame.

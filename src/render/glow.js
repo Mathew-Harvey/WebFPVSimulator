@@ -162,8 +162,8 @@ export const UP = /* glsl */ `
  * sun is bright and not blank, and less of it on what is drawn dark, so a
  * wire or a gate's edge against the sun is still a line.
  *
- * It is not drawn at all with the sun behind the pilot. The grade's fetches
- * now share one coordinate where each had worked the fisheye out again, which
+ * It is not drawn at all with the sun behind the pilot. With it the grade's
+ * fetches share one coordinate where each had worked the fisheye out again, which
  * by the shader compiler's count more than pays for the fetch this adds.
  */
 const SHAFT = /* glsl */ `
@@ -277,14 +277,18 @@ export function glowPipeline(pipeline, want = GLOW_DAY) {
   g.fragmentShader = fs
     .replace(GRADE_HEAD_AT, `${GRADE_HEAD_AT}\n    uniform sampler2D tGlow;\n    uniform float uGlowSky;${
       rays ? '\n    uniform sampler2D tShaft;\n    uniform vec3 uShaft;' : ''}`)
-    .replace(GRADE_FETCH, (line, uv) => `vec2 gradeUv = ${uv};
+    .replace(GRADE_FETCH, (line, uv) => (rays ? `vec2 gradeUv = ${uv};
       vec3 c = texture2D( tDiffuse, gradeUv ).rgb;
       vec4 glow = texture2D( tGlow, gradeUv );
       /* Less on what is drawn dark: a wire or an ink line against the sky
        * is a pen stroke and stays one. */
       float drawn = smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );
-      c += ( glow.rgb - c * glow.a ) * uGlowSky * drawn;${rays ? `
-      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : ''}`);
+      c += ( glow.rgb - c * glow.a ) * uGlowSky * drawn;
+      c += texture2D( tShaft, gradeUv ).r * uShaft * ( 0.3 + 0.7 * drawn ) * max( vec3( 0.0 ), vec3( 0.95, 0.85, 0.7 ) - c );` : `${line}
+      vec4 glow = texture2D( tGlow, ${uv} );
+      /* Less on what is drawn dark: a wire or an ink line against the sky
+       * is a pen stroke and stays one. */
+      c += ( glow.rgb - c * glow.a ) * uGlowSky * smoothstep( 0.03, 0.3, max( c.r, max( c.g, c.b ) ) );`));
   if (rays) {
     g.uniforms.tShaft = { value: rays.target.texture };
     g.uniforms.uShaft = { value: rays.shaft };

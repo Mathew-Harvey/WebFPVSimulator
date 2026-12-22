@@ -1474,11 +1474,13 @@ export async function buildMap(shell, onProgress, options) {
    * in the colours and at the offsets the map's time of day gives them
    * (golden's are the town's). See src/maps/city/index.js for the shadow
    * box and its numbers. */
-  /* Hibari Yard is lit by one low sun instead (SUN_YARD in
-   * src/render/sunlooks.js), its two other directional lights never added.
+  /* With the pilot's New art style row on, Hibari Yard is lit by one low sun
+   * instead (SUN_YARD in src/render/sunlooks.js), its two other directional
+   * lights never added.
    * The starter alone, and only at the hour it was drawn for: every other
    * document keeps the light its builder saw it in. */
-  const sunLook = chosen.source === 'starter' && look.timeId === 'golden' && !extra ? SUN_YARD : null;
+  const starter = chosen.source === 'starter' && look.timeId === 'golden' && !extra;
+  const sunLook = starter && q.newArt === true ? SUN_YARD : null;
   const sun = new THREE.DirectionalLight(PAL.sun, 2.25);
   sun.castShadow = q.shadows;
   const shadowMap = q.city.shadowMap || 2048;
@@ -1718,7 +1720,7 @@ export async function buildMap(shell, onProgress, options) {
   pipeline.enabled.fxaa = q.city.fxaa;
   /* High's contact shade: see src/render/shade.js. The same rule. */
   if (q.city.shade === true) {
-    shadePipeline(pipeline);
+    shadePipeline(pipeline, { texel: sunLook !== null });
   }
   /* High's light wrap and lamp glow: see src/render/glow.js. Never built on
    * Low or Medium, whose pipeline is then exactly what it was. */
@@ -1888,6 +1890,8 @@ export async function buildMap(shell, onProgress, options) {
     name: doc.name,
     mode: 'freestyle',
     graphics: q.id,
+    /* Which of its two looks it wears; no other document has a second. */
+    newArt: starter ? Boolean(sunLook) : undefined,
     scene,
     post: pipeline,
     colliders,
@@ -2062,7 +2066,7 @@ export async function buildMap(shell, onProgress, options) {
     source: chosen.source,
     stats: () => ({
       source: chosen.source,
-      /* null on every map but the starter: see src/render/sunworld.js. */
+      /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
       keptShadow: sunlight ? sunlight.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,

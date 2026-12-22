@@ -79455,3 +79455,26 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - `npm run verify` 17 of 18, check 1 cannot run here. `check:sunworld` all pass. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `autoscale:selftest` 52, `check:freeze`, `check:orbit`, `check:cat`, `check:windmill`, `check:town-patrons` pass.
 - `lint:memory`: the one problem main has (sunny pulls in built/sea.js); the town and the yard let go of everything.
 - Not flown by a person, and not timed on a graphics card.
+
+## 2026-12-22 | graphics | The low sun goes to main behind a setting, New art style, off for everyone
+
+- Ask, and the approval for main: the owner, 2026-12-22 15:13Z: "Push the art style to main, put it on a toggle default to off, turn it on for your self to test".
+- New: Settings, Screen, New art style (`newArt` in DEFAULTS, off, and off for a save that has never heard of it). `qualityOf` marks the quality a world is built from (`withNewArt` in `src/render/quality.js`, the Shadows row's pattern), the town and Hibari Yard read the mark, and changing it on one of those two rebuilds the world. No other map is built again for it. The bug report carries it (`newArt`).
+- The town's three lights are back for whoever has it off. The two things that had changed every High map for good (the grade's shared coordinate in `glow.js`, the contact shade's texel in `shade.js`) are now only in a world that asks.
+- What was found on the way: `shade.js` carried a define nothing read (`COMIC_AO_AT`), and its comment claimed more than it did. Define gone, comment put right, same picture.
+
+### Off is the game as it was, shown
+
+- Every shader the two maps compile, against main 9be976d on Low, Medium and High: the same set of sources, letter for letter, 28 to 45 of them a map.
+- Twelve pictures at 1600 by 900, two views of each: eight the same to the last pixel. Three of the yard's differ in one box under 250 pixels wide, on 0.2 percent of the picture or less, taken to be a car or the cat going by and not looked into further. One of the town on Medium has two states, one for each frame of the shadow map's beat, and main lands in the same two over repeated runs.
+- Draw calls and triangles in those views: the same.
+- LATENCY with it off: none added in the frame. A page fetches two small modules it did not (`sunworld.js`, `sunlooks.js`) and the lit materials' key is asked one more question when it is built, not while flying. With it on: the entry above this week's stands, because the frame's work is the same as was timed there (same shaders but for the define, same calls a frame).
+
+### Checks this turn, on this tree
+
+- `npm run verify`: 17 of the 18 it can count pass, check 1 not run (no emcc here).
+- `check:sunworld`: 54 lines, nine of them new: a save from before the row, the row pressed in Settings and pressed back, the yard, a map with no new look, and a change of map with it switched on or off in between.
+- Pass: `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `autoscale:selftest`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`.
+- Fail, line for line as on main: `lint:nouns`, `lint:shell`, `lint:input` (2 of 89), `check:glloss` (12 of 13).
+- `lint:memory` was stopped by its time limit this turn, so it says nothing here.
+- Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.

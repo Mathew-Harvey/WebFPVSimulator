@@ -67,10 +67,18 @@ const CSS = `
 .gs-acts + .gs-acts { margin-top: 10px; }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
-.gs button:is(.is-on, .is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+.gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
 @media (max-height: 760px) { .gs { padding: 14px 22px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
 @media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
+/* a page with more rows than the window has room for: closer first, then two
+   and two (fit() below) */
+.gs.is-tight { padding-block: 12px; } .gs.is-tight :is(.gs-keys, .gs-bars) { display: none; }
+.gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
+.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row small { margin-top: 0; }
+.gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
+.gs.is-two { width: min(720px, calc(100vw - 36px)); } .gs.is-two .gs-row small { display: none; }
+.gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 @media (max-width: 480px) { .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
@@ -84,6 +92,9 @@ const CSS = `
   .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
+  .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
+  .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(50% - 7px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { margin-left: 14px; }
+  .gs.is-two .gs-acts button { min-height: 44px; }
 }
 `;
 
@@ -143,6 +154,9 @@ export class SetupSheet {
     this.el = make('div', 'gs is-setup');
     host.append(this.el);
     this.at = null;
+    this.fitted = () => this.fit();
+    window.addEventListener('resize', this.fitted);
+    document.body.classList.add('is-setup');
     this.draw();
     openPadKeys(this.el, (code) => this.key(code));
   }
@@ -218,7 +232,27 @@ export class SetupSheet {
       out.push(make('p', 'gs-keys', s.keys));
     }
     this.el.replaceChildren(...out);
+    this.fit();
     this.el.scrollTop = top;
+  }
+
+  /* The buttons are never under the fold. How many rows there are is the
+   * game's, and how tall the window is the player's, so it is measured: as
+   * drawn if it fits, closer together if not, then the rows two and two. A
+   * narrow phone held upright has no second column, and scrolls. */
+  fit() {
+    const e = this.el;
+    if (!e) {
+      return;
+    }
+    e.classList.remove('is-tight', 'is-two');
+    const over = () => e.scrollHeight > e.clientHeight + 1;
+    if (over()) {
+      e.classList.add('is-tight');
+      if (window.innerWidth > 640 && over()) {
+        e.classList.add('is-two');
+      }
+    }
   }
 
   turn(i, d) {
@@ -266,6 +300,8 @@ export class SetupSheet {
   close() {
     if (this.el) {
       closePadRow(this.el);
+      window.removeEventListener('resize', this.fitted);
+      document.body.classList.remove('is-setup');
       this.el.remove();
       this.el = null;
     }

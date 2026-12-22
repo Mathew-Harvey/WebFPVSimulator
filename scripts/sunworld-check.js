@@ -16,6 +16,9 @@
  *   - a graphics context lost and given back, which blanks both maps: every
  *     shadow gone, or everything in shadow, for the rest of the session;
  *   - a map without the sun keeping a shader of one that has it;
+ *   - any of it reaching a pilot who has not switched New art style on (the
+ *     owner, 2026-12-22: "put it on a toggle default to off"), or staying
+ *     behind when they switch it back;
  *   - Low given shadows or an order of drawing that cost it a frame's time it
  *     did not pay before (the owner, 2026-12-22: Low and Medium take no hit).
  *
@@ -51,9 +54,10 @@ function check(name, ok, detail) {
   console.log(`  ${ok ? 'pass' : 'FAIL'}  ${name}${detail !== undefined ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
 }
 
+/* With New art style on, unless `more` says otherwise. */
 async function open(map, graphics, more = {}) {
   const seed = [`try{localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({
-    graphics: '${graphics}', graphicsAuto: false, map: '${map}', airframeAsked: true, ...${JSON.stringify(more)} }));}catch(e){}`];
+    graphics: '${graphics}', graphicsAuto: false, map: '${map}', airframeAsked: true, newArt: true, ...${JSON.stringify(more)} }));}catch(e){}`];
   seed.push(`(()=>{ const P = WebGL2RenderingContext.prototype; const link = P.linkProgram; window.__links = 0;
     P.linkProgram = function linkProgram(...a) { window.__links += 1; return link.apply(this, a); }; })()`);
   const page = await openPage({ root: ROOT, width: 480, height: 270, url: `/index.html?map=${map}&graphics=${graphics}`, seed });
@@ -211,8 +215,48 @@ async function other() {
   }
 }
 
+/*
+ * New art style off, which is what everybody has until they ask. A save from
+ * before the row has no such key, so that is what is seeded: the town as it
+ * was, its three lights, no program of the sun's, none of its passes, and the
+ * same for the yard. Then the row itself, pressed in Settings, there and back.
+ */
+async function switchedOff() {
+  console.log('\nNew art style: off unless asked for, and there and back');
+  const { page, ev, errors } = await open('city', 'high', { newArt: null });
+  const look = `(() => { const n = { lights: 0, sun: 0, toon: 0 }; __mapScene().traverse((o) => { n.lights += o.isDirectionalLight ? 1 : 0;
+    const m = o.material; if (m && m.customProgramCacheKey) { const k = m.customProgramCacheKey(); n.toon += m.isMeshToonMaterial ? 1 : 0; n.sun += /\\|sun/.test(k) ? 1 : 0; } });
+    const g = __map(); return { id: g.id, on: g.newArt, order: g.nearBands, kept: kept() ? kept().maps : 0, lights: n.lights, toon: n.toon, sun: n.sun }; })()`;
+  const was = (x) => x.on === false && x.order === false && x.kept === 0 && x.lights === 3 && x.sun === 0 && x.toon > 0;
+  try {
+    const first = await ev(`await frames(2); return ${look};`);
+    check('the town of a save from before there was a row is the town it was', was(first), first);
+    check('and the setting reads off', (await ev('return __ui.settings.newArt;')) === false);
+    const press = async () => ev(`const u = __ui; const m = __mapScene(); u.show('pilot');
+      const at = u.items().findIndex((x) => x && x.label === 'New art style'); if (at < 0) { return null; }
+      u.setCursor(at); u.select();
+      for (let i = 0; i < 600 && !(__map().ready && __mapScene() !== m); i += 1) { await new Promise((r) => setTimeout(r, 50)); }
+      await frames(2); return { row: u.items()[u.items().findIndex((x) => x && x.label === 'New art style')]?.value, saved: JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})).newArt, ...${look} };`);
+    const on = await press();
+    check('the row in Settings, pressed: the town again in the new look', on && on.saved === true && on.on === true && on.kept === 2 && on.lights === 1 && on.sun > 0 && on.order === true, on);
+    const back = await press();
+    check('and pressed again: the town it was, with nothing left behind', back && back.saved === false && was(back), back);
+    const again = await ev(`const out = []; const go = async (map) => { await __setMap(map); for (let i = 0; i < 600 && !(__map().ready && __map().id === map); i += 1) { await new Promise((r) => setTimeout(r, 50)); } await frames(2); };
+      const u = __ui; await go('built'); out.push(${look}); await go('ekimae'); const m = __mapScene();
+      u.settings.newArt = true; u.onSettings(u.settings); await new Promise((r) => setTimeout(r, 1500)); await frames(2); out.push(__mapScene() === m, ${look});
+      await go('built'); out.push(${look}); u.settings.newArt = false; await go('city'); out.push(${look}); return out;`);
+    check('Hibari Yard is the yard it was', was(again[0]), again[0]);
+    check('a map with no new look is not built again for it, and says so', again[1] === true && again[2].on === null && again[2].sun === 0 && again[2].lights === 3, again[2]);
+    check('switched on there, the yard comes up in it', again[3].on === true && again[3].lights === 1 && again[3].kept === 1, again[3]);
+    check('switched off in the yard, the town comes up without', was(again[4]), again[4]);
+    check('no page error', errors().length === 0, errors().slice(0, 2));
+  } finally {
+    await page.close();
+  }
+}
+
 const runs = [...await Promise.allSettled([yard('high'), yard('medium'), town('high'), other()]),
-  ...await Promise.allSettled([town('medium'), switches()]),
+  ...await Promise.allSettled([town('medium'), switches(), switchedOff()]),
   ...await Promise.allSettled([plain('built', 'low'), plain('city', 'low'), plain('city', 'medium')])];
 for (const r of runs) {
   if (r.status === 'rejected') {

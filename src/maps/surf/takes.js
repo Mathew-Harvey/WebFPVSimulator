@@ -67,7 +67,7 @@ export function rideWave(brk, k, skill, seed) {
     if (m.event === 'go') {
       go = t;
     }
-    if (m.event === 'land' || m.event === 'carve') {
+    if (m.event === 'land' || m.event === 'carve' || m.event === 'pump') {
       sprung = 1;
     }
     if (m.tube > 0 || m.state === 'air') {

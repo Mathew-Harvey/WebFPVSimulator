@@ -29,7 +29,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ring, roadHeight, nearest, HALF } from './course.js';
+import { perRing, roadHeight, nearest } from './course.js';
 
 export const TOP = 39;
 export const LATERAL = 13;
@@ -48,18 +48,13 @@ function wave(u) {
   return t * (1.5 - 0.5 * t * t);
 }
 
-let MADE = null;
-export function moversOf() {
-  if (MADE) {
-    return MADE;
-  }
-  const R = ring();
+export const moversOf = perRing((R) => {
   const roads = [];
   const total = [];
   for (let q = 0; q < ROADS; q += 1) {
     const points = [];
     for (let i = 0; i < R.n; i += EVERY) {
-      const most = HALF - 1.35;
+      const most = R.half[i] - 1.35;
       let d = R.lineD[i] * 0.86 + SWING * wave((i / R.n) * 3 + q / ROADS);
       d = d > most ? most : (d < -most ? -most : d);
       points.push({
@@ -74,7 +69,7 @@ export function moversOf() {
     }
     total.push(length);
     roads.push({
-      index: q, points, closed: true, element: `gtring-line-${q}`, lane: 0, reverse: false, length, modulePoints: points.length, line: null,
+      index: q, points, closed: true, element: `${R.id}-line-${q}`, lane: 0, reverse: false, length, modulePoints: points.length, line: null,
     });
   }
   /* four, three and three, nose to tail, a third of a lap between packs,
@@ -87,7 +82,7 @@ export function moversOf() {
     for (let i = 0; i < n; i += 1) {
       const road = (g + i * 2) % ROADS;
       const at = (s - i * 9.5) / R.length;
-      const element = `gtring-car-${k}`;
+      const element = `${R.id}-car-${k}`;
       vehicles.push({
         slot: k,
         road,
@@ -143,6 +138,5 @@ export function moversOf() {
     out.nz = nz * l;
     return out;
   }
-  MADE = { traffic, riders, under, R };
-  return MADE;
-}
+  return { traffic, riders, under, R };
+});

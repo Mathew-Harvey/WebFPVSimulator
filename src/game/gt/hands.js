@@ -30,9 +30,15 @@ const dead = (v, d) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
 export class Hands {
   constructor() {
     this.input = {
-      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+      throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0, rim: null, gear: null,
     };
     this.who = 'keys';
+    /* the steering wheel on the desk (src/input/wheel.js), if there is one,
+     * and the car it is turning */
+    this.device = null;
+    this.car = null;
+    this.rimAt = 0;
+    this.wasWheel = {};
     this.back = false;
     this.steer = 0;
     this.gas = 0;
@@ -124,9 +130,42 @@ export class Hands {
     if (ch && !keyboard && !P && (Math.abs(ch.roll) > 0.2 || Math.abs(ch.pitch) > 0.2)) {
       this.who = 'radio';
     }
+    /* and a wheel, once a pedal of it is pressed or it is really turned */
+    const W = this.device && this.device.ready ? this.device.read() : null;
+    if (W && W.on && !(up || dn || lf || rt) && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (this.who !== 'wheel' && Math.abs(W.angle - this.rimAt) > 0.5))) {
+      this.who = 'wheel';
+    } else if (this.who === 'wheel' && !(W && W.on)) {
+      /* unplugged: the car is anybody's */
+      this.who = 'keys';
+    }
+    if (W && this.who !== 'wheel') {
+      this.rimAt = W.angle;
+    }
+    I.rim = null;
+    I.gear = null;
     this.back = lb || Boolean(P && P.back);
     let shift = 0;
-    if (this.who === 'pad') {
+    if (this.who === 'wheel') {
+      const c = this.car;
+      I.steer = W.steer;
+      this.steer = W.steer;
+      I.rim = c ? W.steer * c.rack() * c.spec.lock : null;
+      I.throttle = W.gas;
+      I.brake = W.brake;
+      I.clutch = W.clutch;
+      I.hand = W.hand;
+      I.gear = W.gear;
+      shift = (W.up ? 1 : 0) - (W.down ? 1 : 0);
+      const was = this.wasWheel;
+      if (W.menu.view && !was.view) {
+        this.hits.push('y');
+      }
+      if (W.menu.restart && !was.restart) {
+        this.hits.push('reset');
+      }
+      was.view = W.menu.view;
+      was.restart = W.menu.restart;
+    } else if (this.who === 'pad') {
       /* finer round the middle, all of it at the end */
       const x = P.x;
       I.steer = x * (0.55 + 0.45 * Math.abs(x));
@@ -167,6 +206,9 @@ export class Hands {
       I.brake = this.stop;
       I.hand = hb ? 1 : 0;
       shift = (more ? 1 : 0) - (less ? 1 : 0);
+    }
+    if (this.who !== 'wheel') {
+      I.clutch = 0;
     }
     I.shift = shift;
     return I;

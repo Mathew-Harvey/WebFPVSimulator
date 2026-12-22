@@ -38,7 +38,7 @@
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { hitWalls, hitCars, HIT } from '../../car/carcontact.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
-import { ring, nearest, HALF } from '../../maps/gtring/course.js';
+import { ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { Driver, DRIVERS, mulberry } from './driver.js';
 import { speedsFor } from './line.js';
@@ -505,7 +505,7 @@ export class Race {
     /* off the road with all four wheels */
     const half = Math.abs(c.d);
     const kerb = R.kerb[c.d < 0 ? 0 : 1][c.at.i];
-    const out = half - 0.84 > HALF + kerb + 0.1;
+    const out = half - 0.84 > R.half[c.at.i] + kerb + 0.1;
     if (out) {
       c.offT += h;
       if (c.offT > 0.12 && !c.isOff) {

@@ -32,6 +32,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { onRing } from '../maps/registry.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -494,7 +495,7 @@ export function askGoats(ui, kit, mapName) {
  * (Set the match, then the room's code) or joins one by its code. Quick
  * match kicks off with bots and lets real pilots take a bot's seat. Only
  * the first one is offered without rooms. `at` is the card it opens on.
- * Resolves { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
+ * Resolves { how: 'bots' | 'make' | 'join' | 'quick' | 'ride', code } or null.
  */
 export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
   return askPlayHow(ui, kit, {
@@ -503,17 +504,6 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
   });
 }
 
-/*
- * EVERY MINI GAME'S DOOR, the owner's ask of 2026-10-31 ("i click on mini
- * games and i go to maps ... hard to know if double clicking on a map is
- * for single player or multi"). The Mini games page used to carry a small
- * Just me / With friends switch across its top, and the panel took the
- * pilot straight to a map picker in whichever way the switch happened to
- * say. Now each panel asks this one question first, in big cards, and
- * nothing behind it changes until it is answered: Back is the Mini games
- * page, as it was. Quad Ball adds its quick match. Resolves
- * { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
- */
 /*
  * The games on the ground ask it in one order (docs/mini-games-pattern.md):
  * play it yourself, which is what the game is and so where the cursor is,
@@ -526,6 +516,17 @@ const GROUND = {
   car: ['Race it', 'LIGHTS OUT!', 'Pick a car, line up on the grid and race the field to the flag. Then watch your film.', 'Race each other, or film each other.', 'Chase the race cars round the track with your quad against bot pilots. Best reel wins.'],
 };
 
+/*
+ * EVERY MINI GAME'S DOOR, the owner's ask of 2026-10-31 ("i click on mini
+ * games and i go to maps ... hard to know if double clicking on a map is
+ * for single player or multi"). The Mini games page used to carry a small
+ * Just me / With friends switch across its top, and the panel took the
+ * pilot straight to a map picker in whichever way the switch happened to
+ * say. Now each panel asks this one question first, in big cards, and
+ * nothing behind it changes until it is answered: Back is the Mini games
+ * page, as it was. Quad Ball adds its quick match. Resolves
+ * { how: 'bots' | 'make' | 'join' | 'quick' | 'ride', code } or null.
+ */
 export function askPlayHow(ui, kit, {
   rooms = true, at: first = 0, quick = false, ride = '', game = 'Mini game', label = '', bots: botsLine = '', art = '', thumb = '',
 } = {}) {
@@ -583,7 +584,7 @@ export function askPlayHow(ui, kit, {
     ];
     const cards = ways.map((w) => w.card);
     const n = cards.length;
-    const goBtn = btn('qp-btn qp-fly', 'Play with bots');
+    const goBtn = btn('qp-btn qp-fly', '');
     const back = btn('qp-btn', 'Back');
     let at = Math.max(0, Math.min(n - 1, first | 0));
     /* The big button says what it will do, so Enter is never a guess. */
@@ -717,9 +718,9 @@ export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
   const surf = action === 'map:surf';
-  const ring = action === 'map:gtring';
+  const ring = onRing(action.slice(4));
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? 'Ryusei Ring' : 'Drift Matsuri')),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? mapName : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,

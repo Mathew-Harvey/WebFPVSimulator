@@ -495,8 +495,10 @@ const SIX_BODY = {
       S.box('trim', [x - 0.05, 0.9, s * 0.56 - 0.02], [x + 0.09, 1.13, s * 0.56 + 0.02]);
       plate(S, [[x - 0.17, 1.04], [x + 0.1, 1.02], [x + 0.17, 1.11], [x + 0.13, 1.175], [x - 0.17, 1.2]], s * 0.8);
     }
-    S.tube('steel', [B.tail - 0.05, 0.27, 0.5], [B.tail + 0.2, 0.27, 0.5], 0.052, 10);
-    S.tube('ink', [B.tail - 0.052, 0.27, 0.5], [B.tail - 0.045, 0.27, 0.5], 0.04, 10);
+    /* the pipe: it stands well out of the bumper, and its inside is soot and
+     * not the bumper's own black, or its end is a white ring in the air */
+    S.tube('steel', [B.tail - 0.13, 0.285, 0.5], [B.tail + 0.2, 0.255, 0.5], 0.058, 12);
+    S.tube('soot', [B.tail - 0.132, 0.285, 0.5], [B.tail - 0.125, 0.285, 0.5], 0.043, 12);
     canards(S, B, f);
     /* the strap they drag it out of the gravel by */
     S.box('red', [B.nose + 0.05, 0.2, -0.3], [B.nose + 0.15, 0.225, -0.24]);
@@ -649,8 +651,8 @@ const COUPE_BODY = {
       plate(S, [[x - 0.2, 1.4], [x - 0.06, 1.33], [x + 0.14, 1.34], [x + 0.2, 1.42], [x + 0.14, 1.475], [x - 0.2, 1.515]], s * 0.85);
     }
     for (const z of [-0.32, -0.42]) {
-      S.tube('steel', [B.tail - 0.06, 0.29, z], [B.tail + 0.2, 0.29, z], 0.043, 10);
-      S.tube('ink', [B.tail - 0.062, 0.29, z], [B.tail - 0.055, 0.29, z], 0.033, 10);
+      S.tube('steel', [B.tail - 0.12, 0.3, z], [B.tail + 0.2, 0.28, z], 0.045, 12);
+      S.tube('soot', [B.tail - 0.122, 0.3, z], [B.tail - 0.115, 0.3, z], 0.033, 12);
     }
     canards(S, B, f);
     S.box('red', [B.nose + 0.13, 0.2, 0.24], [B.nose + 0.23, 0.225, 0.3]);

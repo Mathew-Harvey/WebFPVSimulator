@@ -26,6 +26,7 @@
  */
 
 import { ring } from '../../maps/gtring/course.js';
+import { PLANS } from './plans.js';
 
 const CSS = `
 .gt { --k: #17131f; --p: #fbf3e2; --ri: var(--k); position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; font-family: var(--ui-font); color: var(--p); user-select: none; -webkit-user-select: none; }
@@ -35,11 +36,6 @@ const CSS = `
 .is-riding .osd, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
 body.is-gt .df-hud { display: none !important; }
 .gt-out { -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; }
-.gt-pos { position: absolute; left: 26px; top: 56px; display: flex; align-items: flex-end; gap: 12px; transform: rotate(-2deg); }
-.gt-pos b { font: 900 italic 76px/.8 var(--ui-font); color: var(--amber); -webkit-text-stroke: 10px var(--k); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
-.gt-pos span { font: 900 italic 22px/1 var(--ui-font); -webkit-text-stroke: 6px var(--k); paint-order: stroke fill; padding-bottom: 2px; }
-.gt-pos.is-up b { color: var(--mint); } .gt-pos.is-down b { color: #ff7a62; }
-.gt-tower { position: absolute; left: 26px; top: 136px; width: 212px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
 .gt-row { display: flex; align-items: center; height: 24px; background: var(--p); color: var(--k); margin-bottom: 2px; font: 900 13px/1 var(--ui-font); }
 .gt-row:last-child { margin-bottom: 0; }
 .gt-row i { font: 900 italic 14px/24px var(--ui-font); width: 27px; text-align: center; color: var(--p); background: var(--k); }
@@ -47,12 +43,6 @@ body.is-gt .df-hud { display: none !important; }
 .gt-row b { flex: 1; padding-left: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gt-row em { font: 800 12px/1 var(--ui-font); padding-right: 7px; font-variant-numeric: tabular-nums; opacity: .8; }
 .gt-row.is-me { background: var(--amber); }
-.gt-time { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); text-align: center; }
-.gt-time b { display: block; font: 900 italic 40px/1 var(--ui-font); -webkit-text-stroke: 8px var(--k); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
-.gt-time.is-void b { color: #ff8d78; }
-.gt-time span { display: inline-block; margin-top: 5px; font: 900 15px/1 var(--ui-font); -webkit-text-stroke: 5px var(--k); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
-.gt-delta { display: inline-block; margin-top: 7px; padding: 5px 11px; font: 900 italic 19px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 3px solid var(--k); transform: rotate(-2deg); font-variant-numeric: tabular-nums; }
-.gt-delta.is-slow { background: #ff8d78; }
 .gt-dash { position: absolute; right: 30px; bottom: 26px; width: 262px; height: 128px; transform: rotate(-2.5deg); }
 .gt-gear { position: absolute; left: 0; bottom: 6px; width: 92px; height: 104px; background: var(--k); border: 4px solid var(--p); box-shadow: 0 0 0 4px var(--k), 7px 7px 0 4px var(--k); font: 900 italic 88px/104px var(--ui-font); text-align: center; color: var(--p); }
 .gt-dash.is-red .gt-gear { background: #e8433f; }
@@ -81,47 +71,40 @@ body.is-gt .df-hud { display: none !important; }
 .gt-tip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 62vw; width: max-content; padding: 11px 17px; background: var(--p); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); font: 800 15px/1.5 var(--ui-font); text-align: center; white-space: pre-line; }
 .gt-rush { position: absolute; inset: 0; opacity: 0; -webkit-mask: radial-gradient(ellipse 60% 64% at 50% 44%, transparent 64%, #000 118%); mask: radial-gradient(ellipse 60% 64% at 50% 44%, transparent 64%, #000 118%); }
 .gt-rush i { position: absolute; left: 50%; top: 44%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,253,244,.8) 0 .2deg, transparent .28deg 4.1deg, rgba(255,253,244,.55) 4.2deg 4.32deg, transparent 4.4deg 9.8deg); animation: ride-rush .16s steps(1) infinite; }
-.gt-page { position: absolute; left: clamp(16px, 4vw, 64px); top: 50%; transform: translateY(-50%) rotate(-.6deg); box-sizing: border-box; width: min(498px, 94vw); max-height: 94vh; overflow: auto; scrollbar-width: none; padding: 20px 24px 20px; color: var(--k); background: var(--p); border: 5px solid var(--k); box-shadow: 10px 10px 0 var(--k); pointer-events: auto; }
-.gt-page::-webkit-scrollbar { display: none; }
-.gt-kick { display: inline-block; font: 900 italic 14px/1 var(--ui-font); padding: 6px 10px; color: var(--p); background: #e8433f; transform: skewX(-8deg); letter-spacing: .04em; }
-.gt-page h2 { margin: 9px 0 3px; font: 900 italic 44px/.95 var(--ui-font); letter-spacing: -.01em; }
-.gt-page p { margin: 0 0 12px; font: 800 14px/1.4 var(--ui-font); }
-.gt-stats { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0 0 14px; font: 900 12px/1 var(--ui-font); align-items: center; }
-.gt-stats i { height: 11px; border: 3px solid var(--k); background: linear-gradient(var(--c), var(--c)) no-repeat 0 0 / var(--w) 100%, #fff; }
-.gt-opt { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 10px; border-top: 3px solid #17131f22; font: 900 14px/1 var(--ui-font); cursor: pointer; }
-.gt-opt span { flex: 0 0 96px; } .gt-opt b { flex: 1; text-align: center; font: 900 italic 17px/1 var(--ui-font); }
-.gt-opt button { width: 34px; height: 30px; font: 900 17px/1 var(--ui-font); color: var(--k); background: #fff; border: 3px solid var(--k); cursor: pointer; padding: 0; }
-.gt-opt.on { background: var(--amber); }
-.gt-go { display: block; width: 100%; margin-top: 12px; padding: 14px; font: 900 italic 25px/1 var(--ui-font); color: var(--k); background: #fff; border: 4px solid var(--k); box-shadow: 5px 5px 0 var(--k); cursor: pointer; }
-.gt-go.on, .gt-go:hover { background: var(--amber); }
-.gt-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .gt-row2 .gt-go { font-size: 16px; padding: 12px 6px; }
-.gt-res { width: min(618px, 94vw); }
-.gt-res h2 { font-size: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.gt-res .gt-kick { font-size: 13px; padding: 5px 9px; }
-.gt-res .ride-b-tabs { margin-top: 8px; } .gt-res .ride-b-tabs button { padding: 5px 11px; min-height: 30px; }
-.gt-res .ride-b-rows { padding: 6px 0 4px; line-height: 1.62; } .gt-res .ride-b-rows div { display: flex; gap: 12px; }
-.gt-res .ride-b-foot { margin-top: 6px; } .gt-res .ride-b-foot select, .gt-res .ride-b-foot button { padding: 7px 8px; }
+.gt-black { position: absolute; inset: 0; background: var(--k); opacity: 0; transition: opacity .22s; } .gt-black.on { opacity: 1; transition: none; }
+.gt-slip { position: absolute; left: 24px; top: 58px; display: flex; align-items: stretch; gap: 0; background: var(--cream, #fbf3e2); color: var(--k); border: 4px solid var(--k); box-shadow: 6px 6px 0 var(--k); transform: rotate(-1.5deg); }
+.gt-pos { display: grid; place-items: center; min-width: 66px; padding: 0 9px; background: var(--k); color: var(--amber); font: 900 italic 40px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
+.gt-pos.is-up { color: var(--mint); } .gt-pos.is-down { color: #ff7a62; }
+.gt-time { padding: 9px 18px 9px 14px; min-width: 132px; }
+.gt-time b { display: block; font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
+.gt-time.is-void b { color: #d9302c; }
+.gt-time span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.gt-tower { position: absolute; left: 24px; top: 170px; width: 216px; background: var(--k); border: 3px solid var(--k); box-shadow: 4px 4px 0 #17131f66; }
+.gt-delta { position: absolute; left: 50%; top: 24px; transform: translateX(-50%) rotate(-2deg); padding: 7px 14px; font: 900 italic 24px/1 var(--ui-font); color: var(--k); background: var(--mint); border: 4px solid var(--k); font-variant-numeric: tabular-nums; }
+.gt-delta.is-slow { background: #ff8d78; }
+.gt-where { position: absolute; left: 26px; bottom: 184px; font: 900 italic 24px/1 var(--ui-font); -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; opacity: 0; transition: opacity .3s; }
+.gt-where.on { opacity: 1; transition: none; }
 .gt-table { margin: 6px 0 4px; font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gt-table div { display: grid; grid-template-columns: 26px 9px 1fr 76px 84px; gap: 9px; align-items: center; height: 25px; border-top: 2px solid #17131f22; padding-right: 6px; }
 .gt-table u { align-self: stretch; margin: 3px 0; box-shadow: 0 0 0 1px var(--k); } .gt-table i { font: 900 italic 15px/1 var(--ui-font); text-align: right; } .gt-table b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gt-table span { text-align: right; }
 .gt-table .is-me { background: var(--amber); } .gt-table .is-fast span:last-child { color: #7b2fc4; font-weight: 900; }
-.gt-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0 2px; } .gt-facts div { font: 800 12px/1.2 var(--ui-font); } .gt-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
-.gt-new { display: inline-block; padding: 5px 9px; font: 900 italic 15px/1 var(--ui-font); background: var(--mint); border: 3px solid var(--k); transform: rotate(2deg); }
+.gt-plan { position: absolute; right: 24px; top: 104px; padding: 12px 18px 14px; color: var(--k); background: var(--cream, #fbf3e2); border: 5px solid var(--k); box-shadow: 8px 8px 0 var(--k); transform: rotate(1deg); }
+.gt-plan svg { display: block; width: 264px; height: 172px; overflow: visible; } .gt-plan path { fill: none; stroke-linejoin: round; }
+.gt-plan b { display: block; margin-top: 10px; font: 900 italic 24px/1 var(--ui-font); } .gt-plan span { display: block; margin-top: 5px; font: 800 13px/1.35 var(--ui-font); }
+.gt .gs.is-setup .gs-row { grid-template-columns: 74px 42px 1fr 42px; }
 .gt-touch { position: absolute; inset: 0; } .gt-touch > * { position: absolute; pointer-events: auto; touch-action: none; }
-.gt-wheel { left: 0; bottom: 0; width: 46%; height: 72%; } .gt-wheel i { position: absolute; left: 34%; bottom: 34px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: #fbf3e28c; border: 4px solid var(--k); }
-.gt-touch button { font: 900 italic 18px/1 var(--ui-font); color: var(--k); background: #fbf3e2cc; border: 4px solid var(--k); border-radius: 18px; }
-.gt-t-gas { right: 18px; bottom: 22px; width: 104px; height: 132px; } .gt-t-brake { right: 134px; bottom: 22px; width: 96px; height: 104px; }
-.gt-t-cam, .gt-t-back { top: 12px; padding: 9px 12px; font-size: 14px !important; } .gt-t-cam { right: 96px; } .gt-t-back { right: 196px; }
-.gt-black { position: absolute; inset: 0; background: var(--k); opacity: 0; transition: opacity .22s; } .gt-black.on { opacity: 1; transition: none; }
-.gt.has-touch .gt-map, .gt.has-touch .gt-tower { transform: scale(.72); transform-origin: 0 0; } .gt.has-touch .gt-map { top: 210px; bottom: auto; display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-pos { top: 56px; } .gt.has-touch .gt-tower { top: 122px; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; }
-@media (max-height: 760px) { .gt-garage { top: calc(50% + 18px); max-height: calc(100vh - 56px); padding: 14px 22px; } .gt-garage .gt-opt { height: 35px; } .gt-garage .gt-opt button { height: 27px; } .gt-garage .gt-go { margin-top: 9px; } .gt-garage h2 { font-size: 38px; margin: 6px 0 2px; } .gt-garage p { margin: 0 0 7px; } .gt-table div { height: 21px; } .gt-res .gt-go { margin-top: 9px; padding: 10px; font-size: 22px; } .gt-res .gt-row2 .gt-go { font-size: 15px; padding: 9px 6px; } .gt-res h2 { font-size: 44px; margin: 6px 0 0; } .gt-facts { margin: 6px 0 0; } }
-@media (max-height: 640px) { .gt-page h2 { font-size: 32px; } .gt-res h2 { font-size: 36px; }
-  .gt-res { width: min(830px, 94vw); display: grid; grid-template: 'list head' auto 'list acts' 1fr / 1.35fr 1fr; column-gap: 22px; } .gt-res .gt-list { grid-area: list; min-width: 0; } .gt-res .gt-head { grid-area: head; } .gt-res .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; }
-  .gt-page { padding: 13px 18px; } .gt-stats { display: none; } .gt-opt { height: 33px; } .gt-table div { height: 20px; } .gt-map { width: 150px; height: 106px; } .gt-page p { margin-bottom: 6px; } }
-@media (max-height: 480px) { .gt-garage { top: 50%; max-height: 94vh; } .gt-res { width: min(740px, 86vw); } .gt-facts { gap: 4px 14px; } .gt-page { padding: 11px 15px; } .gt-page h2 { font-size: 28px; margin: 5px 0 2px; } .gt-kick { font-size: 12px; padding: 4px 8px; } .gt-pos { top: 42px; } .gt-pos b { font-size: 54px; } .gt-tower { top: 104px; }
-  .gt-garage { width: min(570px, 68vw); } .gt-garage .gt-opts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; } .gt-garage .gt-opts p { grid-column: 1 / -1; margin: 4px 0; font-size: 12px; } .gt-garage .gt-opt { padding: 0 2px; gap: 4px; } .gt-garage .gt-opt span { flex-basis: 74px; font-size: 13px; } .gt-garage .gt-opt b { font-size: 14px; } .gt-garage .gt-opt { height: 37px; } .gt-garage .gt-opt button { width: 42px; height: 31px; } .gt-garage .gt-kick { float: right; margin-top: 4px; } .gt-garage h2 { margin: 0; } .gt-garage p { margin: 0 0 4px; } .gt-res .ride-b-tabs button { padding: 8px 12px; min-height: 30px; }
-  .gt-page .gt-go { margin-top: 7px; padding: 9px; font-size: 20px; } .gt-page .gt-row2 .gt-go { font-size: 14px; padding: 8px 4px; } .gt-table div { height: 19px; font-size: 13px; } .gt-facts { gap: 4px 16px; } .gt-facts b { font-size: 17px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } }
-@media (max-width: 900px) { .gt-tower { width: 168px; } .gt-side.is-l { left: 208px; } }
+.gt-wheel { left: 0; bottom: 0; width: 46%; height: 66%; } .gt-wheel i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--k); }
+.gt-touch button { font: 900 italic 15px/1 var(--ui-font); color: var(--k); background: rgba(255,250,235,.8); border: 4px solid var(--k); border-radius: 50%; box-shadow: 3px 3px 0 var(--k); user-select: none; -webkit-user-select: none; }
+.gt-t-gas { right: 20px; bottom: 26px; width: 108px; height: 108px; } .gt-t-brake { right: 140px; bottom: 20px; width: 78px; height: 78px; }
+.gt-touch :is(.gt-t-cam, .gt-t-back) { top: 12px; right: 104px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream, #fbf3e2); } .gt-touch .gt-t-cam { right: 206px; }
+.gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; }
+@media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 21px; } }
+@media (max-height: 640px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
+  .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
+@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 52px 44px 1fr 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { gap: 4px 14px; } .gt-res .gs-facts b { font-size: 17px; } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
+  .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
+@media (max-width: 1100px) { .gt-plan { display: none; } }
+@media (max-width: 900px) { .gt-side.is-l { left: 208px; } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
 
@@ -179,18 +162,21 @@ export class Hud {
     this.rush = el('div', 'gt-rush');
     this.rush.append(el('i'));
     this.race = el('div');
-    this.pos = el('div', 'gt-pos');
-    this.posN = el('b');
-    this.posOf = el('span');
-    this.pos.append(this.posN, this.posOf);
+    /* the time and the place on the one slip, where every game has them */
+    this.slip = el('div', 'gt-slip');
+    this.pos = el('b', 'gt-pos');
     this.tower = el('div', 'gt-tower');
     this.rows = [];
     this.time = el('div', 'gt-time');
     this.timeN = el('b');
+    this.posOf = el('span');
     this.timeB = el('span');
     this.delta = el('div', 'gt-delta');
     this.delta.hidden = true;
-    this.time.append(this.timeN, this.timeB, el('br'), this.delta);
+    this.time.append(this.timeN, this.posOf, this.timeB);
+    this.slip.append(this.pos, this.time);
+    this.corner = el('div', 'gt-where');
+    this.cornerMs = 0;
     this.dash = el('div', 'gt-dash');
     this.gear = el('div', 'gt-gear');
     const sp = el('div', 'gt-speed');
@@ -207,7 +193,7 @@ export class Hud {
     this.note = el('div', 'gt-note');
     this.note.hidden = true;
     this.map = this.drawMap();
-    this.race.append(this.pos, this.tower, this.time, this.dash, this.map, this.sideL, this.sideR, this.note);
+    this.race.append(this.slip, this.tower, this.delta, this.dash, this.map, this.corner, this.sideL, this.sideR, this.note);
     this.lights = el('div', 'gt-lights');
     this.lamps = Array.from({ length: 5 }, () => this.lights.appendChild(el('i')));
     this.lights.hidden = true;
@@ -361,6 +347,10 @@ export class Hud {
       this.noteMs -= dt;
       this.note.hidden = this.noteMs <= 0;
     }
+    if (this.cornerMs > 0) {
+      this.cornerMs -= dt;
+      this.corner.classList.toggle('on', this.cornerMs > 0);
+    }
     if (this.deltaMs > 0) {
       this.deltaMs -= dt;
       this.delta.hidden = this.deltaMs <= 0;
@@ -388,6 +378,13 @@ export class Hud {
       this.last.stop = b;
       this.stop.style.setProperty('--v', b);
     }
+  }
+
+  /* The corner that is coming, by its name, over the map of the lap. */
+  where(name) {
+    this.corner.textContent = name;
+    this.corner.classList.add('on');
+    this.cornerMs = 2600;
   }
 
   hurry(v) {
@@ -418,5 +415,38 @@ export class Hud {
   dispose() {
     window.removeEventListener('resize', this.fitting);
     this.box.remove();
+  }
+}
+
+/* The circuit that is picked, from above, beside the car in the garage. */
+export class Plan {
+  constructor(host) {
+    this.box = el('div', 'gt-plan');
+    this.box.hidden = true;
+    this.name = el('b');
+    this.line = el('span');
+    host.append(this.box);
+  }
+
+  show(id, best) {
+    const p = PLANS[id];
+    this.box.hidden = false;
+    if (this.id !== id) {
+      this.id = id;
+      const s = svg('svg', { viewBox: `${-(200 - p.w) / 2} ${-(130 - p.h) / 2} 200 130` });
+      const to = p.d.slice(1).split('L').slice(0, 2).map((q) => q.split(' ').map(Number));
+      const l = Math.hypot(to[1][0] - to[0][0], to[1][1] - to[0][1]) || 1;
+      const nx = (-(to[1][1] - to[0][1]) / l) * 6;
+      const ny = ((to[1][0] - to[0][0]) / l) * 6;
+      s.append(svg('path', { d: p.d, stroke: '#17131f', 'stroke-width': 6 }), svg('path', { d: p.d, stroke: '#ffc83d', 'stroke-width': 2.6 }),
+        svg('path', { d: `M${to[0][0] - nx} ${to[0][1] - ny}L${to[0][0] + nx} ${to[0][1] + ny}`, stroke: '#d9302c', 'stroke-width': 3 }));
+      this.box.replaceChildren(s, this.name, this.line);
+      this.name.textContent = p.name;
+    }
+    this.line.textContent = `${p.km.toFixed(1)} km, ${p.turns} corners${best ? `. Your best ${fmt(best)}` : ''}`;
+  }
+
+  hide() {
+    this.box.hidden = true;
   }
 }

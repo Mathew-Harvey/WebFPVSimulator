@@ -307,7 +307,7 @@ export function buildPlace({ low = false } = {}) {
 
   /* ---- rocks: the foot of the cliff, the gate's reef, the far stacks ---- */
   const rock = (x, z, r, h, y = -1.4) => {
-    B.rocks.push({ x, y, z, r, h, m: R.chance(0.7) ? 'dhRockGrey' : 'dhStoneDark', spin: R.range(0, 6.28) });
+    B.rocks.push({ x, y, z, r, h, m: 'dhRockGrey', spin: R.range(0, 6.28) });
     B.hidden(x - r * 0.68, y - 3, z - r * 0.62, x + r * 0.68, y + h * 0.62, z + r * 0.62);
   };
   for (let i = 0; i < (low ? 26 : 54); i += 1) {
@@ -352,16 +352,85 @@ export function buildPlace({ low = false } = {}) {
       const h = R.range(3.4, 7.4);
       const y = ground.floor(x, z);
       const m = R.pick(WALLS);
-      B.box(m, x - d / 2, y - 3, z - w / 2, x + d / 2, y + h, z + w / 2);
-      B.prism(R.pick(ROOFS), 'z', [[x - d / 2 - 0.7, y + h - 0.1], [x, y + h + d * 0.28], [x + d / 2 + 0.7, y + h - 0.1]], z - w / 2 - 0.6, z + w / 2 + 0.6);
-      const n = Math.floor(w / 3);
+      const tiles = R.pick(ROOFS);
+      const x0 = x - d / 2;
+      const eave = y + h;
+      B.box(m, x0, y - 3, z - w / 2, x + d / 2, eave, z + w / 2);
+      B.prism(tiles, 'z', [[x0 - 0.9, eave - 0.25], [x, eave + d * 0.3], [x + d / 2 + 0.9, eave - 0.25]], z - w / 2 - 0.7, z + w / 2 + 0.7);
+      /* a second, lower house against the first: a street of plain blocks
+       * is a street of toys */
+      if (R.chance(0.45)) {
+        const s = R.chance(0.5) ? 1 : -1;
+        const ww = R.range(3.6, 5.2);
+        const za = s > 0 ? z + w / 2 : z - w / 2 - ww;
+        const wh = Math.min(h * 0.62, 3.2);
+        B.box(m, x0 + 1.4, y - 3, za, x0 + 1.4 + d * 0.6, y + wh, za + ww);
+        B.prism(tiles, 'x', [[za - 0.5, y + wh - 0.2], [za + ww / 2, y + wh + ww * 0.3], [za + ww + 0.5, y + wh - 0.2]], x0 + 0.8, x0 + 1.9 + d * 0.6);
+      }
+      if (R.chance(0.55)) {
+        const cz = z + R.range(-0.3, 0.3) * w;
+        B.box('dhStone', x + d * 0.14, eave, cz - 0.45, x + d * 0.14 + 0.9, eave + d * 0.3 + 1.1, cz + 0.45);
+      }
+      /* the side to the sea: a door under a porch, windows in white frames
+       * with their shutters back, a blind over one or two. The front row
+       * keeps them on Low, where the rest are colour in the haze */
+      const plain = row > 0;
+      const n = Math.max(2, Math.floor(w / 3));
+      const door = Math.floor(R.range(0, n));
+      const shut = R.pick(['dhShutter', 'dhShutterBlue', 'dhCedar', 'dhWhite']);
+      const front = (mat, za, ya, zb, yb, out, fine = plain) => B.box(mat, x0 - out, ya, za, x0, yb, zb, { solid: false, cast: false, fine });
       for (let f = 0; f < (h > 5.4 ? 2 : 1); f += 1) {
         for (let q = 0; q < n; q += 1) {
           const wz = z - w / 2 + ((q + 0.5) * w) / n;
-          B.paint(R.chance(0.25) ? 'dhWindowLit' : 'dhWindow', x - d / 2 - 0.05, y + 1 + f * 2.7, wz - 0.65, x - d / 2, y + 2.2 + f * 2.7, wz + 0.65, true);
+          const wy = y + 1 + f * 2.8;
+          if (f === 0 && q === door) {
+            front('dhWhite', wz - 0.72, y - 0.2, wz + 0.72, y + 2.35, 0.06, true);
+            front(shut === 'dhWhite' ? 'dhCedar' : shut, wz - 0.55, y - 0.2, wz + 0.55, y + 2.2, 0.1);
+            B.prism(tiles, 'z', [[x0 - 1.4, y + 2.45], [x0 - 1.4, y + 2.6], [x0, y + 3.05], [x0, y + 2.45]], wz - 1.2, wz + 1.2, { solid: false });
+            continue;
+          }
+          front('dhWhite', wz - 0.8, wy - 0.13, wz + 0.8, wy + 1.4, 0.06, true);
+          front(R.chance(0.3) ? 'dhWindowLit' : 'dhWindow', wz - 0.65, wy, wz + 0.65, wy + 1.26, 0.1);
+          front('dhWhite', wz - 0.04, wy, wz + 0.04, wy + 1.26, 0.13, true);
+          for (const s of [-1, 1]) {
+            front(shut, wz + s * 1.09 - 0.27, wy - 0.05, wz + s * 1.09 + 0.27, wy + 1.32, 0.09, true);
+          }
+          if (R.chance(0.16)) {
+            B.prism(R.chance(0.5) ? 'dhAwning' : 'dhTentRed', 'z', [[x0 - 1.1, wy + 1.05], [x0 - 1.1, wy + 1.12], [x0, wy + 1.7], [x0, wy + 1.62]], wz - 1.1, wz + 1.1, { solid: false, fine: true });
+          }
         }
       }
     }
+  }
+  /* poles along the front street, their wires slung between them */
+  let last = null;
+  for (let i = 0; i < 14; i += 1) {
+    const z = -248 + i * 31;
+    const x = shoreX(z) + 65.5;
+    const y = ground.floor(x, z);
+    B.post('dhTimberDark', x, z, y - 1, y + 8.6, 0.14);
+    B.deco('dhTimberDark', x - 0.07, y + 7.7, z - 1.1, x + 0.07, y + 7.86, z + 1.1);
+    if (last && !low) {
+      for (const s of [-0.9, 0.9]) {
+        B.wire('dhIron', [last[0], last[1] + 7.9, last[2] + s], [x, y + 7.9, z + s], 0.8, 0.025);
+      }
+    }
+    last = [x, y, z];
+  }
+  /* boats drawn up on the sand, and boards stood in it */
+  for (let i = 0; i < 7; i += 1) {
+    const z = -190 + i * 52 + R.range(-9, 9);
+    if (z > 170) {
+      continue;
+    }
+    const x = shoreX(z) + R.range(24, 38);
+    const y = ground.floor(x, z);
+    const hull = R.pick(['dhTeal', 'dhWhite', 'dhTentRed', 'dhNavy', 'dhOrange']);
+    B.prism(hull, 'z', [[x - 0.5, y - 0.1], [x - 1.15, y + 1], [x + 1.15, y + 1], [x + 0.5, y - 0.1]], z - 2.6, z + 2.2);
+    B.prism(hull, 'z', [[x - 0.35, y + 0.15], [x - 0.75, y + 1.15], [x + 0.75, y + 1.15], [x + 0.35, y + 0.15]], z - 3.4, z - 2.6);
+    B.deco('dhTimber', x - 1.0, y + 0.92, z - 2.4, x + 1.0, y + 1.04, z + 2.0);
+    B.deco('dhWhite', x - 1.2, y + 0.9, z - 2.7, x - 1.06, y + 1.12, z + 2.25);
+    B.deco('dhWhite', x + 1.06, y + 0.9, z - 2.7, x + 1.2, y + 1.12, z + 2.25);
   }
   /* a sea wall along the top of the sand */
   for (let z = -260; z < 180; z += 20) {

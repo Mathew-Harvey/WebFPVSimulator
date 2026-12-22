@@ -1756,6 +1756,8 @@ async function sceneDrive() {
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
+    const SEE = 'r.fx.material.uniforms.uSee.value';
+    check('smoke between the driver and their own car is seen through', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
     check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
     check('and the quad has not taken off', await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'));
     await page.cdp.send('Input.dispatchKeyEvent', {
@@ -1812,6 +1814,7 @@ async function sceneDrive() {
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
+    check('its smoke as thick as it was', await ev(`${R} return r.fx.material.uniforms.uSee.value === 0;`));
     const saver = await ev("return [...document.querySelectorAll('.fs button, .fs a')].map((b) => b.textContent).join(', ')");
     check('with nothing on the web that saves it', !/save|download|export/i.test(saver), saver);
     await page.tap('Escape');

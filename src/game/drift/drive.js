@@ -77,6 +77,8 @@ const COUNT_MS = 3000;
 const TELL_MS = 6000;
 /* what is added to the stretch a room is told of when the run had help */
 const HELPED = 50;
+/* the cameras with the car, and its smoke, in front of them */
+const BEHIND = new Set(['chase', 'low', 'quad']);
 const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
 const WHEEL = 'fpv.wheel.v1';
@@ -2202,6 +2204,11 @@ export class Drive {
     const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+    const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
+    this.fx.see = from ? Math.hypot(from[0] - p[P.x], from[2] - p[P.z]) : 0;
+    if (this.dh.guests && this.dh.guests.fx) {
+      this.dh.guests.fx.see = this.fx.see;
+    }
   }
 
   /* Into the driver's seat, or out of it. The cabin is built the first time

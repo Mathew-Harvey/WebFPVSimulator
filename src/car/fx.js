@@ -23,7 +23,10 @@
  *     flame(x, y, z, vx, vz, size)            out of the pipe
  *     mark(key, x, y, z, rx, rz, wide, dark)  a tyre's line goes on to here
  *     lift(key)                               and stops
- *     from(slot, pose, body, dt, base)        all of the above, from a pose
+ *     from(slot, pose, body, dt, base)        all of the above, from a pose; slot 0 is
+ *                                             the driver's own car
+ *     see = m                                 set before each frame by a lens behind a car
+ *                                             somebody drives: how far off that car is
  *     frame(now)                              ms, the clock it is drawn at
  *     clear()
  *
@@ -49,9 +52,10 @@ import { P } from './drawncar.js';
 const VERT = /* glsl */ `
   attribute vec4 aBorn;   /* where, and when, s */
   attribute vec4 aGo;     /* its velocity, and how long it lives, s */
-  attribute vec4 aLook;   /* half size at birth, how many times it grows, turn, kind */
+  attribute vec4 aLook;   /* half size at birth, how many times it grows, turn, kind: -1 another car's smoke, 0 this one's, 1 a spark, 2 a flame */
   attribute vec3 aTint;
   uniform float uNow;
+  uniform float uSee;     /* how far the driver's own car is from their lens, m, or 0 */
   uniform vec3 uFill;
   uniform vec3 uShade;
   varying vec2 vUv;
@@ -102,6 +106,13 @@ const VERT = /* glsl */ `
       mvPosition = modelViewMatrix * vec4( at, 1.0 );
       /* it thins on its way to the lens, or the driver's camera is in it */
       float near = 1.0 - smoothstep( 1.0, 4.0, -mvPosition.z - r );
+      /* and what is between them and their own car is seen through, thick as
+       * it may be: it hides the bend, and the car they are chasing */
+      if ( uSee > 0.0 ) {
+        near = max( near, aLook.w < -0.5
+          ? 0.9 * ( 1.0 - smoothstep( uSee + 0.6, uSee + 3.4, -mvPosition.z ) )
+          : 0.76 * ( 1.0 - smoothstep( uSee - 2.6, uSee - 0.6, -mvPosition.z ) ) );
+      }
       vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
       mvPosition.xy += q;
       /* thin where it meets the road, or the road cuts it with a ruler */
@@ -310,6 +321,7 @@ export class CarFx {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uMap: { value: this.map },
         uNow: { value: 0 },
+        uSee: { value: 0 },
         uFill: { value: new THREE.Color(light) },
         uShade: { value: new THREE.Color(shade) },
         uInk: { value: new THREE.Color(ink) },
@@ -335,6 +347,7 @@ export class CarFx {
     this.lo = 0;
     this.n = 0;
     this.now = 0;
+    this.see = 0;
     this.until = -1;
     this.puffT = new Map();
 
@@ -396,14 +409,14 @@ export class CarFx {
     this.until = Math.max(this.until, t + life);
   }
 
-  smoke(x, y, z, vx, vz, much, tint = null) {
+  smoke(x, y, z, vx, vz, much, tint = null, other = false) {
     const h = rand();
     const life = 1.1 + 1.5 * much * (0.7 + 0.6 * h);
     /* a few big ones among the small, as much cloud between them as if they
      * were all the one size */
     const size = 0.74 + 0.62 * rand() ** 2;
     this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, 0.35 + 0.5 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
-      (0.3 + 0.26 * much) * size, 2.6 + 2.8 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+      (0.3 + 0.26 * much) * size, 2.6 + 2.8 * much, (rand() - 0.5) * 3, other ? -1 : 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
   }
 
   sparks(x, y, z, vx, vz, n) {
@@ -506,7 +519,7 @@ export class CarFx {
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
-          this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint);
+          this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
           t += 0.034 + 0.075 * (1 - much);
         }
         t = Math.max(t, 0);
@@ -529,6 +542,8 @@ export class CarFx {
   frame(nowMs) {
     const now = nowMs / 1000;
     this.material.uniforms.uNow.value = now;
+    this.material.uniforms.uSee.value = this.see;
+    this.see = 0;
     this.now = now;
     this.mesh.visible = this.until > now;
     /* nothing drawn, nothing sent: it all goes when there is */

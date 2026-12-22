@@ -442,6 +442,11 @@ export class Ride {
           st.pop = false;
           this.outMs -= RIDE_STEP * 1000;
         }
+        if (this.state === 'wait' && st.pedal < 0.1) {
+          /* a foot down at the gate: the ramp does not roll the bike off,
+           * or start the clock, before the rider does */
+          continue;
+        }
         m.step(st);
         if (this.state === 'wait' && m.v > 0.3) {
           this.state = 'run';

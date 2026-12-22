@@ -17399,7 +17399,9 @@ export class Ui {
         const always = quadAlways(this.settings)[key];
         /* A map flown on one quad only is not asked about: Midori Gakuen
          * is whoops only, by the owner's word (2026-11-08). */
-        const only = world && world.craftOnly ? world.craft : '';
+        /* Ride it is on a bike (src/game/ride.js), so no quad is asked for:
+         * whatever is seated waits on the stand until they come off it. */
+        const only = world && world.craftOnly ? world.craft : (this.rideAsk ? this.settings.airframe : '');
         const asked = only
           ? Promise.resolve({ craft: only, always: false, tune: false })
           : always
@@ -17418,7 +17420,9 @@ export class Ui {
             this.leaveMapGamePick();
             return;
           }
-          this.seatPickedQuad(key, got);
+          if (!this.rideAsk) {
+            this.seatPickedQuad(key, got);
+          }
           this.quadPicking = true;
           this.quadTuneNext = got.tune;
           try {

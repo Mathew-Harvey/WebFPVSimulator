@@ -45,6 +45,7 @@ const near = (k, dt) => 1 - Math.exp(-k * dt);
 const SEATS = {
   r32: { head: -0.21, foot: 0.62, top: 0.05, z0: 0.66, z1: 0.56 },
   e82: { head: -0.27, foot: 0.54, top: 0, z0: 0.66, z1: 0.55 },
+  v8: { head: -0.5, foot: 0.31, top: -0.25, z0: 0.68, z1: 0.565 },
 };
 const SIDE = 0.35;
 const RIM = 0.168;

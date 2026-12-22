@@ -87,6 +87,13 @@ const BOARDS = {
   drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
 };
 
+/* what each car is like, in a line */
+const SAID = {
+  r32: 'Long, square, one big turbo. It lets go slowly.',
+  e82: 'Short and light. Quick to swap sides.',
+  v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
+};
+
 const MODES = [
   ['run', 'Judged run', 'Line, angle and style, out of 100'],
   ['battle', 'Tandem battle', 'Lead one, chase one, against a bot'],
@@ -485,7 +492,7 @@ export class Drive {
     return {
       tag: away ? away.name : this.C.name,
       title: s.name,
-      line: f.car === 'r32' ? 'Long, square, one big turbo. It lets go slowly.' : 'Short and light. Quick to swap sides.',
+      line: SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -1912,8 +1919,7 @@ export class Drive {
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
       e.popT = 0.06 + 0.1 * Math.random();
-      const z = body.id === 'e82' ? -0.37 : 0.5;
-      const x = body.tail - 0.14;
+      const [x, z] = body.pipe;
       this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }

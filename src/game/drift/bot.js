@@ -218,6 +218,10 @@ export class DriftBot {
     const ahead = on.s + iL * C.ds;
     let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
     let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
+    /* a heavier car is asked for less by those who ask for the most */
+    if (car.spec.poise) {
+      pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
+    }
     /* how far too near the car ahead it is about to be, 0 to 1 */
     let close = 0;
     if (lead) {

@@ -357,6 +357,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       for (const o of horizon) {
         o.position.x = eye.x;
         o.position.z = eye.z;
+        /* and up and down three hundred metres of hills with it, or from the
+         * top of them there is sky under the mountains */
+        o.position.y = eye.y - 12;
       }
     }
     paint.time.value = (now / 1000) % 3600;
@@ -501,7 +504,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,

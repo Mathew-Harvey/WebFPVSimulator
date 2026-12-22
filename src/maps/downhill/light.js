@@ -99,6 +99,25 @@ export const SKIES = {
     grade: { shadowTint: 0xb8b6e2, lightTint: 0xfff2da, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.05 },
     air: 0xffc988,
   },
+  /* RYUSEI RING (../gtring/): the last hour over a harbour. The sun is low
+   * in the south west, over the sea and off the left hand of a car on the
+   * start straight, so the straight is all long shadow and lit flank, the
+   * climb is side on to it and the run down from the ridge has it full on
+   * the paint. */
+  gtring: {
+    sun: { color: 0xffcf8a, intensity: 3.4, at: [-52, 40, 44], soft: 1 },
+    fill: { color: 0x86a0f2, intensity: 0.8, at: [46, 34, -34] },
+    bounce: { color: 0xf2b48c, intensity: 0.38, at: [-8, -18, 30] },
+    hemi: { sky: 0xb6cefc, ground: 0xc2a290, intensity: 1.32 },
+    fog: { color: 0xb4c8ea, near: 1, far: 1.7 },
+    sky: {
+      top: 0x2a68c2, mid: 0x7ab2e8, haze: 0xffd2a0, bands: 26,
+      cloud: 0xfff0da, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
+    },
+    hills: { far: 0xa6bce4, near: 0x8299cc },
+    grade: { shadowTint: 0xaeb2e6, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+    air: 0xffc682,
+  },
 };
 
 const SKY_OUT = 'gl_FragColor = vec4( col, 1.0 );';
@@ -499,12 +518,14 @@ export function lightOf(map, renderer, opts) {
     uDhLean: { value: new THREE.Vector2(toSun.x / toSun.y, toSun.z / toSun.y) },
   };
 
+  const half = opts.nearHalf || NEAR_HALF;
+  const ahead = opts.nearAhead || NEAR_AHEAD;
   if (near) {
     const cam = sun.shadow.camera;
-    cam.left = -NEAR_HALF;
-    cam.right = NEAR_HALF;
-    cam.top = NEAR_HALF;
-    cam.bottom = -NEAR_HALF;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
     cam.updateProjectionMatrix();
     /* the pass draws into three's own target, and its depth is kept where
      * the GPU can compare against it, which is what we read */
@@ -627,7 +648,7 @@ export function lightOf(map, renderer, opts) {
     aim(target, camera, out) {
       const e = camera.matrixWorld.elements;
       const l = Math.sqrt(e[8] * e[8] + e[10] * e[10]);
-      const k = l > 0.2 ? NEAR_AHEAD / l : 0;
+      const k = l > 0.2 ? ahead / l : 0;
       return out.set(target.x - e[8] * k, target.y, target.z - e[10] * k);
     },
     /* Every still thing under `roots`, once, whatever is culled now. */

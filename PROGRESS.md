@@ -80007,3 +80007,11 @@ the surfer is what pays, and nothing was changed.
 - Pass: `check:sunworld`, `lint:quality`, `lint:boot`, `lint:frame`, `lint:preload`, `lint:i18n`, `check:freeze`, `check:cat`, `check:windmill`, `check:orbit`, `check:town-patrons`, `check:roads`, `check:props`, `check:yard`, `check:mapgate`, `check:world`, `check:cartrap`, `check:minigames`.
 - Fail, and on main 42b5798c with the same lines, run side by side this turn: `lint:shell`, `lint:nouns`, `lint:attract` (sqtrees), `check:features` (the one that waits for "4 stars"). Fail as they were already recorded to on main, not run there again: `lint:input` (2 of 89), `check:glloss` (12 of 13), `lint:memory` (sunny pulls in built/sea.js; the town and the yard let go of everything).
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+Tried after that and left out: asking for the barrel only once they are low on
+the wall. It lengthened the second and third rides on the giants for one pair
+of beginner's hands and not for the other, and three in ten of both no longer
+got a barrel in their first heat. The release branch at f518dbd is merged in.
+Timed after the first of these two joins, drawn in software with no GPU so
+ratios only: the surf map against 96c39b8, whole frame -0.4 percent on Low and
+-1.4 on High, script level on both.

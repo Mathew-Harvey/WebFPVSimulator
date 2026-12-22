@@ -101,7 +101,8 @@ export class Race {
   /*
    * { laps, level, player: { car, slot }, bots, seed, guests: [{ id, name,
    *   car }], field: [{ car, k }] the bots' cars, practice }: `player` null for a race nobody here drives in,
-   * `practice` for one car and no race: laps until it is left.
+   * `practice` for one car and no race: laps until it is left. `goIn`, in
+   * seconds, when the lights are somebody else's to put out: a room's.
    */
   constructor(o) {
     this.o = o;
@@ -112,10 +113,15 @@ export class Race {
     this.practice = Boolean(o.practice);
     this.t = 0;
     /* seconds since the lights went out; negative before it */
-    this.clock = -8;
     this.lights = 0;
     this.phase = this.practice ? 'race' : 'grid';
     this.goAt = 5 + 0.4 + this.rand() * 1.4;
+    this.litAt = 0;
+    if (o.goIn !== undefined) {
+      this.goAt = o.goIn;
+      this.litAt = o.goIn - 5.6;
+    }
+    this.clock = this.practice ? 0 : -this.goAt;
     this.acc = 0;
     this.thinkT = 0;
     this.events = [];
@@ -158,7 +164,7 @@ export class Race {
       const pace = level.best - level.spread * share + (this.rand() - 0.5) * 0.008;
       const slot = slots.shift();
       const c = this.add({
-        id: `bot${i}`, name: who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
+        id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
       c.model = c.bot.car;
     }
@@ -263,7 +269,7 @@ export class Race {
   tick(h, input) {
     this.t += h;
     if (this.phase === 'grid') {
-      const l = Math.min(5, Math.floor(this.t));
+      const l = Math.max(0, Math.min(5, Math.floor(this.t - this.litAt)));
       if (l !== this.lights) {
         this.lights = l;
         this.say('light', null, { n: l });
@@ -331,7 +337,7 @@ export class Race {
     }
     for (let i = 0; i < this.cars.length; i += 1) {
       const c = this.cars[i];
-      if (c.model || c.moved) {
+      if (c.model || (c.moved && c.on)) {
         this.lapOf(c, h);
       }
     }
@@ -375,12 +381,27 @@ export class Race {
     return b;
   }
 
-  /* Another page's car this frame. */
-  guest(id, p) {
-    const c = this.cars.find((e) => e.id === id && e.guest);
-    if (!c) {
-      return;
+  /* The clock a room keeps, in seconds from its GO: a page that was slow to
+   * start has its grid catch up. */
+  sync(clock) {
+    if (this.phase === 'grid') {
+      this.acc += Math.max(0, clock + this.goAt - this.t - this.acc);
     }
+  }
+
+  /* Another page's car this frame: `p` { x, y, z, hx, hz, vx, vz, k, car,
+   * name }. The first time, it is let in; one that arrives well after the
+   * lights is on the road and not in the race. */
+  guest(id, p) {
+    let c = this.cars.find((e) => e.id === id && e.guest);
+    const fresh = !c;
+    if (!c) {
+      c = this.add({
+        id, name: p.name, spec: GT3_CARS[p.car] || GT3_CARS.shiden, slot: this.cars.length, guest: true, k: p.k, late: !this.practice && this.clock > 12,
+      });
+      this.order = null;
+    }
+    c.k = p.k;
     c.x = p.x;
     c.y = p.y;
     c.z = p.z;
@@ -392,6 +413,21 @@ export class Race {
     c.moved = true;
     c.on = true;
     this.read(c);
+    if (fresh || this.phase === 'grid') {
+      c.dist = wrap(((c.s % this.L) + this.L) % this.L - this.R.startS, this.L);
+      c.start = c.dist;
+    }
+    return fresh;
+  }
+
+  /* They have gone: out of the car, or out of the room. */
+  gone(id) {
+    const c = this.cars.find((e) => e.id === id && e.guest);
+    if (c && c.on) {
+      c.on = false;
+      c.speed = 0;
+      this.say('gone', c);
+    }
   }
 
   towFor(c) {
@@ -523,7 +559,7 @@ export class Race {
       c.lapStart = at;
       c.sector = 0;
       c.lapOk = true;
-      if (!this.practice && (c.lap > this.laps || (this.winner && c.lap > 1))) {
+      if (!this.practice && !c.late && (c.lap > this.laps || (this.winner && c.lap > 1))) {
         c.done = true;
         c.time = at;
         c.finLap = c.lap - 1;
@@ -546,6 +582,10 @@ export class Race {
       if (a.done !== b.done) {
         return a.done ? -1 : 1;
       }
+      const x = !a.on || Boolean(a.late);
+      if (x !== (!b.on || Boolean(b.late))) {
+        return x ? 1 : -1;
+      }
       return b.dist - a.dist;
     });
     for (let i = 0; i < list.length; i += 1) {
@@ -561,7 +601,7 @@ export class Race {
   }
 
   finished() {
-    return !this.practice && this.cars.every((c) => c.done || !c.on);
+    return !this.practice && this.cars.every((c) => c.done || !c.on || c.late);
   }
 
   /* What a perfect lap in this car would be, for the target times. */

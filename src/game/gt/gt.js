@@ -64,6 +64,18 @@ export const STAND = {
 };
 const LAPS = [2, 3, 5, 8, 12];
 const RIVALS = [3, 5, 7, 9, 11];
+/* A room's race: long enough to pass in, short enough to go again. */
+const ROOM_LAPS = 3;
+/* The car while its driver is in the menu of a room that races on. */
+const ROLL = {
+  throttle: 0, brake: 0.3, steer: 0,
+};
+/* Which of the four it is, in the bits a pose has for a bike's falls and
+ * jumps (../../net/pose.js). */
+const rideOf = (car) => {
+  const i = Math.max(0, GT3_ORDER.indexOf(car));
+  return 0x20 | ((i & 1) << 6) | ((i & 2) << 6);
+};
 const VOICE = {
   v8: 'gt8', v10: 'gt10', flat6: 'gtflat', i6t: 'gt6t',
 };
@@ -157,6 +169,10 @@ export class GtGame {
     this.m1 = new THREE.Matrix4();
     this.R = ring();
     this.path = racePath();
+    /* the film round's own clock and table are a filmer's: ./hud.js */
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('is-gt');
+    }
     this.sounds = new Map();
     this.others = [];
     this.fx = new TrackFx(env.scene, dh.quality);
@@ -166,7 +182,7 @@ export class GtGame {
     this.line = new DriveLine(env.scene, dh.quality);
     this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
     this.cockpit = null;
-    this.selected = 7;
+    this.selected = -1;
     this.mountTouch();
     this.garage();
   }
@@ -182,6 +198,7 @@ export class GtGame {
   garage() {
     this.leaveRace();
     this.state = 'garage';
+    this.selected = -1;
     this.camPos = null;
     this.me = this.entryOf(this.prefs.car, this.prefs.livery);
     this.cars.race(true, this.me);
@@ -225,6 +242,7 @@ export class GtGame {
     const p = this.prefs;
     const spec = GT3_CARS[p.car];
     const turn = (list, v, d) => (v + d + list.length) % list.length;
+    const seat = this.env.seat ? this.env.seat() : null;
     return [
       {
         name: 'Car',
@@ -242,6 +260,7 @@ export class GtGame {
       },
       {
         name: 'Laps',
+        solo: true,
         value: String(LAPS[p.laps]),
         turn: (d) => {
           p.laps = turn(LAPS, p.laps, d);
@@ -249,6 +268,7 @@ export class GtGame {
       },
       {
         name: 'Rivals',
+        solo: true,
         value: String(RIVALS[p.rivals]),
         turn: (d) => {
           p.rivals = turn(RIVALS, p.rivals, d);
@@ -256,6 +276,7 @@ export class GtGame {
       },
       {
         name: 'How quick',
+        solo: Boolean(seat && !seat.host),
         value: LEVELS[p.level].name,
         turn: (d) => {
           p.level = turn(LEVELS, p.level, d);
@@ -276,10 +297,19 @@ export class GtGame {
           p.manual = !p.manual;
         },
       },
-      { go: 'Race', act: () => this.start(false) },
-      { go: 'Practice', act: () => this.start(true) },
+      ...(seat && !seat.host ? [] : [{
+        go: seat ? 'Race, everybody' : 'Race',
+        act: () => {
+          if (!seat) {
+            this.start(false);
+          } else if (!this.env.begin()) {
+            this.start(true);
+          }
+        },
+      }]),
+      { go: seat ? 'Get on the road' : 'Practice', act: () => this.start(true) },
       ...(this.env.onFilm ? [{ go: 'Film them instead', act: () => this.env.onFilm() }] : []),
-    ];
+    ].filter((r) => !(seat && r.solo));
   }
 
   page() {
@@ -310,7 +340,8 @@ export class GtGame {
       node.append(el('p', '', `Your best lap ${fmt(best.t)}`));
     }
     const rows = this.rowsOf();
-    this.selected = Math.min(this.selected, rows.length - 1);
+    const first = rows.findIndex((r) => r.go);
+    this.selected = this.selected < 0 ? first : Math.min(this.selected, rows.length - 1);
     const pair = el('div', 'gt-row2');
     rows.forEach((r, i) => {
       const on = i === this.selected;
@@ -322,7 +353,7 @@ export class GtGame {
           this.selected = i;
           r.act();
         });
-        (i === 7 ? node : pair).append(b);
+        (i === first ? node : pair).append(b);
         return;
       }
       const o = el('div', `gt-opt${on ? ' on' : ''}`);
@@ -383,14 +414,14 @@ export class GtGame {
         r.act();
       } else {
         /* Enter on a choice is off to the race: everything has an answer */
-        this.selected = 7;
+        this.selected = -1;
         this.page();
       }
     } else if (r.turn) {
       r.turn(way === 'left' ? -1 : 1);
       this.changed();
-    } else if (this.selected >= 8) {
-      this.selected = this.selected === 8 ? Math.min(9, rows.length - 1) : 8;
+    } else if (rows[this.selected - 1].go) {
+      this.selected = this.selected === rows.length - 1 ? rows.length - 2 : rows.length - 1;
       this.page();
     }
   }
@@ -404,7 +435,7 @@ export class GtGame {
       if (this.state === 'garage') {
         this.move(h === 'a' ? 'go' : h);
       } else if (this.state === 'done' && h === 'a') {
-        this.start(this.race.practice);
+        this.again();
         return;
       }
     }
@@ -427,7 +458,7 @@ export class GtGame {
       if (this.state === 'garage') {
         this.move('go');
       } else if (this.state === 'done') {
-        this.start(this.race.practice);
+        this.again();
       }
     }
     this.sticks = [x, y, k];
@@ -460,38 +491,44 @@ export class GtGame {
     this.others = [];
   }
 
-  /* `room`, if it is one: { at, cars: [{ id, name, entry, slot }], slot,
-   * laps, bots } (../../net/, by way of `gate`). */
+  /* `room`, if it is one: { goIn, slot, n, bots: [{ id, name }] }, from
+   * `gate`. Whoever else is in it is let in as they are seen. */
   start(practice, room = null) {
     this.leaveRace();
+    this.waiting = 0;
     const p = this.prefs;
-    const seed = room ? room.seed : (Math.floor(performance.now() * 7) % 100000) + 1;
+    const seed = room ? room.n * 977 + 13 : (Math.floor(performance.now() * 7) % 100000) + 1;
     this.me = this.entryOf(p.car, p.livery);
-    const free = this.cars.entries.map((e, k) => k).filter((k) => k !== this.me && !(room && room.cars.some((c) => c.entry === k)));
+    const free = this.cars.entries.map((e, k) => k).filter((k) => k !== this.me && !(this.cars.bikes[k].guest >= 0));
     /* the ones there are, in an order that is this race's own */
     for (let i = free.length - 1; i > 0; i -= 1) {
       const j = (seed * (i + 7) * 31 + i * 13) % (i + 1);
       [free[i], free[j]] = [free[j], free[i]];
     }
-    const bots = practice ? 0 : (room ? room.bots : RIVALS[p.rivals]);
+    const bots = practice ? 0 : (room ? room.bots.length : RIVALS[p.rivals]);
     const field = free.slice(0, bots);
-    const n = field.length + 1 + (room ? room.cars.length : 0);
-    this.laps = room ? room.laps : LAPS[p.laps];
+    const n = field.length + 1;
+    this.laps = room ? ROOM_LAPS : LAPS[p.laps];
+    this.inRoom = Boolean(room);
+    this.table = false;
     this.race = new Race({
       laps: this.laps,
       level: p.level,
       practice,
       seed,
       bots: field.length,
-      field: field.map((k) => ({ car: this.cars.entries[k].car, k })),
+      field: field.map((k, i) => ({ car: this.cars.entries[k].car, k, ...(room ? room.bots[i] : null) })),
       shuffle: seed % DRIVERS.length,
       player: {
         car: p.car, slot: room ? room.slot : Math.round((n - 1) * 0.65), livery: p.livery,
       },
-      guests: room ? room.cars.map((c) => ({
-        id: c.id, name: c.name, car: this.cars.entries[c.entry].car, slot: c.slot, k: c.entry,
-      })) : [],
+      ...(room ? { goIn: Math.max(0.05, room.goIn) } : null),
     });
+    if (room) {
+      /* past the last of its own field: theirs are on it, or will be */
+      this.race.player.slot = room.slot;
+      this.race.toGrid(this.race.player);
+    }
     this.player = this.race.player;
     this.player.k = this.me;
     this.driving = true;
@@ -512,7 +549,7 @@ export class GtGame {
     this.best = bestOf(p.car);
     this.ghost = practice && this.best ? read(GHOST_KEY + p.car, null) : null;
     this.gi = 0;
-    this.cars.race(true, this.me);
+    this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     this.log = new Log(this.cars, practice ? 420 : this.laps * 95 + 60);
@@ -521,7 +558,7 @@ export class GtGame {
       const H = this.hud;
       H.showPage(null);
       H.race.hidden = false;
-      H.setField(this.race.cars.map((c) => ({ player: c.player, colour: this.colour(c) })));
+      this.fieldOf();
       H.lamp(practice ? -1 : 0);
       H.tip.hidden = false;
       H.tip.textContent = this.tips();
@@ -531,6 +568,13 @@ export class GtGame {
     this.pose(0);
     this.cars.park();
     this.lens(0, false);
+  }
+
+  fieldOf() {
+    this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
+    if (this.hud) {
+      this.hud.setField(this.race.cars.map((c) => ({ player: c.player, colour: this.colour(c) })));
+    }
   }
 
   colour(c) {
@@ -560,9 +604,6 @@ export class GtGame {
     if (H) {
       H.flag('paused', H.box, 'is-paused', paused);
     }
-    if (this.waiting) {
-      this.countIn();
-    }
     if (this.state === 'garage') {
       if (!paused) {
         this.hands.read(dt, null, ch, true, 0);
@@ -590,9 +631,21 @@ export class GtGame {
     const R = this.race;
     const c = this.player;
     const m = c.model;
+    /* a room does not stop for one driver: with the menu up, the car is
+     * let roll to a stop and everybody's bots race on */
+    const away = paused && Boolean(this.env.seat && this.env.seat());
+    if (away) {
+      paused = false;
+    }
+    if (this.dh.guests) {
+      this.roomCars(R);
+    }
+    if (this.waiting) {
+      R.sync((now - this.waiting) / 1000);
+    }
     if (!paused) {
       const keys = this.env.keys && !this.busy() ? this.env.keys() : null;
-      const I = this.hands.read(dt, keys, ch, this.env.keyboard && this.env.keyboard(), m.speed);
+      const I = away ? Object.assign(this.hands.read(dt, null, null, true, m.speed), ROLL) : this.hands.read(dt, keys, ch, this.env.keyboard && this.env.keyboard(), m.speed);
       for (const h of this.hands.take()) {
         if (h === 'y') {
           this.toggleCam();
@@ -600,7 +653,7 @@ export class GtGame {
           this.rescue();
         }
       }
-      if (this.driving && this.prefs.help === 0 && R.phase === 'race') {
+      if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
         assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i]);
       }
@@ -628,7 +681,44 @@ export class GtGame {
     this.hear(dtMs, paused);
     this.paint(dtMs, now, paused);
     if (!paused && this.endAt && this.t > this.endAt) {
-      this.finish();
+      if (this.inRoom) {
+        this.endAt = this.t + 1;
+        this.standings();
+      } else {
+        this.finish();
+      }
+    }
+  }
+
+  /* Whoever else in the room is at the wheel, onto the same road. */
+  roomCars(R) {
+    let fresh = false;
+    for (const g of this.dh.guests) {
+      if (g.id < 0 || !g.on || g.k < 0) {
+        continue;
+      }
+      const q = this.gq || (this.gq = {});
+      q.x = g.dx;
+      q.y = g.dy;
+      q.z = g.dz;
+      q.hx = g.hx;
+      q.hz = g.hz;
+      q.vx = g.vx;
+      q.vz = g.vz;
+      q.name = g.name;
+      q.k = g.k;
+      q.car = this.cars.bikes[g.k].entry.car;
+      const c = this.byK.get(g.k);
+      fresh = R.guest(g.id, q) || !c || c.id !== g.id || fresh;
+    }
+    for (const c of R.cars) {
+      if (c.guest && c.on && !this.dh.guests.some((g) => g.on && g.id === c.id)) {
+        R.gone(c.id);
+        fresh = true;
+      }
+    }
+    if (fresh) {
+      this.fieldOf();
     }
   }
 
@@ -897,9 +987,36 @@ export class GtGame {
     });
     this.result = { list, place: this.player.place };
     this.state = 'done';
-    this.keepResult();
+    this.table = false;
+    if (!this.inRoom) {
+      this.keepResult();
+    }
     this.startReel();
     this.results();
+  }
+
+  /* A room's table, over the race it is about while the last of them come
+   * home, written again every second until they have. */
+  standings() {
+    const R = this.race;
+    if (R.finished()) {
+      this.endAt = 0;
+    }
+    const list = R.rank().slice();
+    this.result = { list, place: this.player.place };
+    this.table = true;
+    this.results();
+  }
+
+  /* From the table: a race again. In a room that is the host's to start,
+   * and everybody else has the road to themselves till they do. */
+  again() {
+    const seat = this.env.seat ? this.env.seat() : null;
+    if (!seat) {
+      this.start(this.race.practice);
+    } else if (!seat.host || !this.env.begin()) {
+      this.start(true);
+    }
   }
 
   keepResult() {
@@ -923,7 +1040,7 @@ export class GtGame {
     const { list, place } = this.result;
     const node = el('div', 'gt-page gt-res');
     const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
-    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} laps, ${LEVELS[this.prefs.level].name}`));
+    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} laps${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
     const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
     if (this.newBest) {
       h.append(el('span', 'gt-new', 'New best lap'));
@@ -938,7 +1055,7 @@ export class GtGame {
       u.style.background = colourOf(this.colour(q));
       const t = q.time + q.penalty;
       d.append(el('i', '', String(i + 1)), u, el('b', '', `${q.name}${q.penalty ? `  +${q.penalty} s` : ''}`),
-        el('span', '', i ? signed(t - lead, 1) : fmt(t, 1)), el('span', '', q.best < 1e6 ? fmt(q.best) : ''));
+        el('span', '', this.table && !q.done ? (q.on && !q.late ? `Lap ${Math.max(1, q.lap)}` : 'Out') : (i ? signed(t - lead, 1) : fmt(t, 1))), el('span', '', q.best < 1e6 ? fmt(q.best) : ''));
       T.append(d);
     });
     node.append(T);
@@ -962,9 +1079,15 @@ export class GtGame {
       });
       to.append(b);
     };
-    act('Race again', () => this.start(false), true, node);
+    const seat = this.inRoom && this.env.seat ? this.env.seat() : null;
+    act(!seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again(), true, node);
     const pair = el('div', 'gt-row2');
-    act('Watch the film', () => this.watch(), false, pair);
+    act('Watch the film', () => {
+      if (this.table) {
+        this.finish();
+      }
+      this.watch();
+    }, false, pair);
     act('The garage', () => this.garage(), false, pair);
     node.append(pair);
     H.race.hidden = true;
@@ -1055,10 +1178,15 @@ export class GtGame {
     w.qy = this.q1.y;
     w.qz = this.q1.z;
     w.qw = this.q1.w;
+    const r = rideOf(this.prefs.car);
+    w.air = Boolean(r & 0x40);
+    w.down = Boolean(r & 0x80);
   }
 
+  /* Null in the garage: the room is told of the quad, where it stands, and
+   * not of a car on the road that nobody is in. */
   wire() {
-    return this.sent;
+    return this.state === 'garage' ? null : this.sent;
   }
 
   /* The best lap, a tenth of a second at a time: x, z and the way it faces,
@@ -1829,9 +1957,9 @@ export class GtGame {
       }
       return true;
     }
-    if (this.state === 'done') {
+    if (this.state === 'done' || this.table) {
       if (code === 'Enter' || code === 'NumpadEnter' || code === 'KeyR') {
-        this.start(false);
+        this.again();
       } else if (code === 'KeyG') {
         this.garage();
       }
@@ -1860,6 +1988,10 @@ export class GtGame {
     if (this.state === 'garage') {
       return;
     }
+    if (this.env.seat && this.env.seat()) {
+      this.rescue();
+      return;
+    }
     this.start(this.race ? this.race.practice : false);
   }
 
@@ -1885,13 +2017,58 @@ export class GtGame {
     this.say(this.prefs.ghost ? 'Ghost on' : 'Ghost off');
   }
 
-  gate(at) {
+  /* A room's race, counted in: `at` on this page's clock, the room's `n`th.
+   * Whoever is at the wheel is on the grid, the host's bots in front and
+   * the people behind them, turn about from one race to the next. */
+  gate(at, n = 1) {
+    const seat = this.env.seat ? this.env.seat() : null;
+    if (!seat) {
+      return;
+    }
+    const people = [seat.you];
+    let fast = seat.host;
+    for (const g of this.dh.guests || []) {
+      if (g.on && g.id >= 0 && !seat.bots.some((b) => b.id === g.id)) {
+        people.push(g.id);
+      }
+    }
+    people.sort((a, b) => a - b);
+    /* the bots drive where the host does */
+    fast = seat.host || this.hostDrives(seat);
+    const bots = fast ? seat.bots.length : 0;
+    const turn = (people.indexOf(seat.you) + n) % people.length;
+    this.start(false, {
+      goIn: (at - performance.now()) / 1000, slot: bots + turn, n, bots: seat.host ? seat.bots.map((b) => ({ id: b.id, name: b.name })) : [],
+    });
     this.waiting = at;
-    void at;
   }
 
-  countIn() {
-    this.waiting = 0;
+  hostDrives(seat) {
+    return (this.dh.guests || []).some((g) => g.on && g.id === seat.hostId);
+  }
+
+  /* A room's bots, in the race this page runs: each one's place, its nose
+   * and its up to `tell`, as a pilot's of its number. False where there is
+   * no such race, and they are on their quads. */
+  racers(tell) {
+    const R = this.race;
+    if (!R || !this.inRoom || this.state !== 'race' || R.practice) {
+      return false;
+    }
+    let any = false;
+    for (const c of R.cars) {
+      if (!c.bot || c.player) {
+        continue;
+      }
+      any = true;
+      const p = this.cars.bikes[c.k].pose;
+      this.e2.set(p[P.roll], Math.atan2(-p[P.hz], p[P.hx]), p[P.pitch], 'YZX');
+      this.q1.setFromEuler(this.e2);
+      const n = this.v1.set(1, 0, 0).applyQuaternion(this.q1);
+      const u = this.v2.set(0, 1, 0).applyQuaternion(this.q1);
+      tell(c.id, p[P.x], p[P.y], p[P.z], u.y * n.z - u.z * n.y, u.z * n.x - u.x * n.z, u.x * n.y - u.y * n.x, u.x, u.y, u.z, rideOf(c.spec.id));
+    }
+    return any;
   }
 
   mountTouch() {
@@ -1955,6 +2132,9 @@ export class GtGame {
   }
 
   dispose() {
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('is-gt');
+    }
     this.leaveRace();
     if (this.cockpit) {
       this.cockpit.dispose();

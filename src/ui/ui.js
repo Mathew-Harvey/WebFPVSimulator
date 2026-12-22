@@ -5355,7 +5355,7 @@ function driftRoomItems(info, map = '', riding = false, cars = false) {
   const ring = map === 'gtring';
   const hill = map === 'dhsteps' || map === 'dhridge';
   const bike = ring ? (riding
-    ? [...DRIVE_ROWS, { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad. B does the same.' }]
+    ? [...DRIVE_ROWS, { label: 'The garage', action: 'ride-garage', note: 'Another car, another paint.' }, { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad. B does the same.' }]
     : [{ label: 'Drive a car', action: 'ride-start', note: 'Get in a race car. Friends race you, or film you. B does the same.' }]) : cars ? (riding ? driveItems(true) : [{ label: 'Drive a drift car', action: 'ride-start', note: 'Get in, and your friends film you or drive with you. B does the same.' }]) : !hill ? [] : (riding
     ? [
       { label: 'Change the camera', action: 'ride-cam', note: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.' },
@@ -12888,7 +12888,7 @@ export class Ui {
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
           : (this.riding
-            ? { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
+            ? s.map === 'gtring' ? { label: 'Back on the road', action: 'ride-restart', note: 'Put back on the track where you left it. R does the same.' } : { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
             : { label: 'Restart run', action: 'restart' }),
         ...this.goatItems(),
         ...ribbonRoomItems(r),
@@ -12898,17 +12898,20 @@ export class Ui {
         ...driftRoomItems(r, s.map, this.riding, this.driveCars),
         ...ballRoomItems(r),
         roomRow(r),
-        { label: 'Does it feel wrong?', section: true },
-        /* The room's quad, as pictures. See quadSwapItem. */
-        ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
-        tuneItem(s, true),
-        flightModeItem(s, this.flightModeKey()),
-        {
-          label: 'Rates',
-          value: ratesShort(s.rates),
-          action: 'rates',
-          note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
-        },
+        /* there is no quad to feel wrong with a race car's wheel in hand */
+        ...(this.riding && s.map === 'gtring' ? [] : [
+          { label: 'Does it feel wrong?', section: true },
+          /* The room's quad, as pictures. See quadSwapItem. */
+          ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
+          tuneItem(s, true),
+          flightModeItem(s, this.flightModeKey()),
+          {
+            label: 'Rates',
+            value: ratesShort(s.rates),
+            action: 'rates',
+            note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+          },
+        ]),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
         ...roomExitRows(r),

@@ -2585,8 +2585,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* What the room pump last gave a DogfightRoom of the bot seats. */
   let fightSeats = null;
   let fightBots = null;
-  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
-    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz);
+  const fightBotPose = (id, x, y, z, fx, fy, fz, ux, uy, uz, ride) => {
+    fightBots.pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride);
   };
   const fightHuds = {
     dogfight: null, ribbon: null, goats: null, drift: null, ball: null, infected: null,
@@ -3361,7 +3361,11 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       if (bots.mine()) {
         fightBots = bots;
-        g.eachFlown(fightBotPose);
+        /* in a race this page runs, they are at the wheel (src/game/gt/) */
+        g.driving = Boolean(rideGame && rideGame.racers && rideGame.racers(fightBotPose));
+        if (!g.driving) {
+          g.eachFlown(fightBotPose);
+        }
       }
     }
     together.driftReady(Boolean(g.film));
@@ -5439,8 +5443,8 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying && rideGame && !rideGame.film) {
-      const w = rideGame.wire();
+    const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
+    if (w) {
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
@@ -5455,7 +5459,7 @@ export async function boot({ loading, bootStart, mapId }) {
       mpHostId = session.link.hostId;
       session.eachRemote(mpDraw);
       /* The bots this page flies are not in what it hears. */
-      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift') {
+      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift' && !fightGame.driving) {
         fightGame.eachFlown(rideFilmBot);
       }
     }
@@ -12459,6 +12463,13 @@ export async function boot({ loading, bootStart, mapId }) {
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
         room: () => Boolean(together && together.room && together.room()),
+        /* who this page is in it, which are bots, and the host's Start */
+        seat: () => {
+          const who = together && together.room && together.room() ? together.ribbonWho() : null;
+          const bots = who ? together.roomBots() : null;
+          return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
+        },
+        begin: () => Boolean(together && together.driftStart()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         /* the board's times, on the results: not in the Steam game, which
@@ -12591,7 +12602,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (st.phase === 'count' && st.n !== rideRoundN) {
       rideRoundN = st.n;
-      rideGame.gate(together.boardToLocal(st.goAt));
+      rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }
   function rideTick(dt) {

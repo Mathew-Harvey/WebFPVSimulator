@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { DrawnCar, P, POSE } from '../../car/drawncar.js';
 import { paintCar } from '../../car/paint.js';
 import { GT3_ENTRIES, gt3Body } from '../../car/cars-gt3.js';
+import { GT3_ORDER } from '../../car/specs-gt3.js';
 import { SKIES } from '../downhill/light.js';
 
 export const ENTRIES = GT3_ENTRIES;
@@ -226,12 +227,30 @@ export function buildCars({ movers, parked, low, tier }) {
   /*
    * THE OTHERS IN A ROOM WHO ARE DRIVING (src/net/pose.js FLAG_RIDE): the
    * wire has where a car is and how it is turned, and the rest is read off
-   * how it moves. `want` is the entry they chose, when it is known.
+   * how it moves. `want` is which of the four cars it is, by GT3_ORDER.
    */
   const guests = [];
   const GE = new THREE.Euler();
   const GQ = new THREE.Quaternion();
   let own = -1;
+  /* What is seen of another page is a tenth of a second and the wire old,
+   * which is six metres at the end of the straight. Two cars side by side
+   * would each see the other behind, so in a race it is drawn where it will
+   * have got to. */
+  const LEAD = 0.15;
+  /* Theirs, of the three there are of each car: the same on every page
+   * where nobody has it. */
+  const freeFor = (id, want) => {
+    const ok = (b) => b.guest < 0 && b.k !== own && !b.held;
+    const all = bikes.filter((b) => b.entry.car === GT3_ORDER[want]);
+    for (let i = 0; i < all.length; i += 1) {
+      const b = all[(i + id) % all.length];
+      if (ok(b)) {
+        return b;
+      }
+    }
+    return bikes.find((b) => ok(b) && b.slot < 0) || bikes.find(ok);
+  };
   function guestPut(id, pose, name, now, want = -1) {
     if (filming) {
       return -1;
@@ -251,16 +270,19 @@ export function buildCars({ movers, parked, low, tier }) {
     }
     const g = guests[i];
     const fresh = g.id !== id || !g.on;
-    if (g.k < 0 || (want >= 0 && g.k !== want && bikes[want].guest < 0 && want !== own)) {
+    if (g.k < 0 || g.want !== want || g.k === own || bikes[g.k].held) {
       if (g.k >= 0) {
         bikes[g.k].guest = -1;
-        hide(g.k);
+        if (g.k !== own && !bikes[g.k].held) {
+          hide(g.k);
+        }
+        g.k = -1;
       }
-      const free = (b) => b.guest < 0 && b.k !== own;
-      const b = (want >= 0 && free(bikes[want]) && bikes[want]) || bikes.find((q) => free(q) && q.slot < 0) || bikes.find(free);
+      const b = freeFor(id, want);
       if (!b) {
         return -1;
       }
+      g.want = want;
       g.k = b.k;
       b.guest = i;
     }
@@ -302,9 +324,13 @@ export function buildCars({ movers, parked, low, tier }) {
     g.hx = Math.cos(yaw);
     g.hz = -Math.sin(yaw);
     g.at = now;
-    p[0] = g.x;
-    p[1] = g.y;
-    p[2] = g.z;
+    const lead = own >= 0 ? LEAD : 0;
+    g.dx = g.x + g.vx * lead;
+    g.dy = g.y + g.vy * lead;
+    g.dz = g.z + g.vz * lead;
+    p[0] = g.dx;
+    p[1] = g.dy;
+    p[2] = g.dz;
     p[3] = g.hx;
     p[4] = g.hz;
     p[5] = GE.z;
@@ -546,12 +572,14 @@ export function buildCars({ movers, parked, low, tier }) {
     ghostPut,
     ghostHide,
     frame,
-    /* the page has them, not the module; `k` is its own car */
-    race(on, k = -1) {
+    /* the page has them, not the module; `k` is its own car, `held` the
+     * ones its own race has drivers in */
+    race(on, k = -1, held = []) {
       mode = on ? 'race' : 'film';
       own = on ? k : -1;
       for (const b of bikes) {
-        if (b.guest < 0) {
+        b.held = held.includes(b.k);
+        if (b.guest < 0 || b.held || b.k === own) {
           hide(b.k);
         }
       }

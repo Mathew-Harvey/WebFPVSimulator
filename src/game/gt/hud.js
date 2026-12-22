@@ -33,6 +33,7 @@ const CSS = `
 .gt.is-paused > :not(.gt-black) { visibility: hidden; }
 .gt.is-film > * { display: none !important; }
 .is-riding .osd, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
+body.is-gt .df-hud { display: none !important; }
 .gt-out { -webkit-text-stroke: 7px var(--k); paint-order: stroke fill; }
 .gt-pos { position: absolute; left: 26px; top: 50px; display: flex; align-items: flex-end; gap: 12px; transform: rotate(-2deg); }
 .gt-pos b { font: 900 italic 76px/.8 var(--ui-font); color: var(--amber); -webkit-text-stroke: 10px var(--k); paint-order: stroke fill; font-variant-numeric: tabular-nums; }

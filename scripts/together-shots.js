@@ -123,6 +123,8 @@ import { rollAvatar } from '../src/net/avatar.js';
 import { QUICK } from '../src/net/together.js';
 import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
+import { Race } from '../src/game/gt/race.js';
+import { DRIVERS, Driver } from '../src/game/gt/driver.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const opts = {
@@ -4639,6 +4641,146 @@ async function sceneDownhill() {
 }
 
 /*
+ * RACE YOUR FRIENDS (the owner, 2026-12-22: "a gt3 race track where i can
+ * race the cars vs bots or real people or chase all the same as the bikes").
+ * The friend is a race of its own in Node (src/game/gt/race.js), a driver
+ * at its wheel, saying where its car is as a page would and hearing the
+ * page's: two pages' races, which have to come to the same order. The page
+ * is given the room half way, seats bots, and its bots have to race on the
+ * friend's side too.
+ */
+async function sceneGt() {
+  console.log('\ngt: a grid of friends and bots, one set of lights, one order home');
+  const map = 'gtring';
+  const kite = bot('Kite Runner', 371);
+  const room = await hostRoom(kite, {
+    name: 'GT', way: 'freestyle', map, mapName: 'Ryusei Ring', scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Track Pilot', map }));
+  const shot = shooter(page, 'gt');
+  const R = 'window.__ride && window.__ride()';
+  let race = null;
+  let last = Date.now();
+  let on = false;
+  const heard = new Map();
+  /* A driver who is not stopped by what a first gear start does to one put
+   * in by hand: the driver's own car is the car. */
+  const grid = (goIn, slot) => {
+    const r = new Race({
+      laps: goIn === null ? 9 : 1, level: 1, bots: 0, seed: 3, practice: goIn === null, ...(goIn === null ? null : { goIn }), player: { car: 'raiko', slot: 0 },
+    });
+    const c = r.player;
+    const d = new Driver(c.spec, { ...DRIVERS[0], name: 'Kite' }, 0.93, 5);
+    c.slot = slot;
+    c.model = d.car;
+    c.bot = d;
+    r.toGrid(c);
+    return r;
+  };
+  const timer = setInterval(() => {
+    const now = Date.now();
+    const dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    if (!kite.s.inRoom || !on || !race) return;
+    for (let t = dt; t > 0; t -= 0.05) {
+      race.step(Math.min(0.05, t), null);
+    }
+    kite.s.eachRemote((id, p) => {
+      if (!(p.ride & 0x20)) return;
+      heard.set(id, p.ride);
+      const yaw = Math.atan2(2 * (p.qw * p.qy + p.qx * p.qz), 1 - 2 * (p.qy * p.qy + p.qz * p.qz));
+      const was = heard.get(`at${id}`) || { x: p.px, z: p.pz, t: now - 50 };
+      const k = 1000 / Math.max(1, now - was.t);
+      race.guest(id, {
+        x: p.px, y: p.py, z: p.pz, hx: Math.cos(yaw), hz: -Math.sin(yaw), vx: (p.px - was.x) * k, vz: (p.pz - was.z) * k, k: id, car: 'shiden', name: String(id),
+      });
+      heard.set(`at${id}`, { x: p.px, z: p.pz, t: now });
+    });
+    const m = race.player.model;
+    const yaw = Math.atan2(-m.hz, m.hx);
+    /* the raiko is the third car: the second of the last two bits */
+    kite.s.uplink(m.x, m.y, m.z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), false, 0, 0x20 | 0x80);
+  }, 40);
+  const order = (list) => list.join(' ');
+  try {
+    race = grid(null, 0);
+    on = true;
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    check('the friend is out in the car they picked, not on a quad', await page.until("window.__downhill().guests.some((g) => g.on && g.name === 'Kite Runner' && window.__downhill().bikes.bikes[g.k].entry.car === 'raiko')", 30000).then(() => true, () => false));
+    await page.tap('KeyB');
+    check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
+    const rows = await page.evaluate(`(${R}).rowsOf().map((r) => r.name || r.go).join(', ')`);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Get on the road, Film them instead', rows);
+    await wait(700);
+    await shot('garage');
+    check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
+    await page.evaluate(`(() => { (${R}).start(true); return 1; })()`);
+    check('on the road, the friend sees a car', await until(() => heard.size > 0, 10000));
+    check('and is one in the page\'s own practice', await page.until(`(${R}).race.cars.some((c) => c.guest && c.name === 'Kite Runner' && c.on)`, 10000).then(() => true, () => false));
+
+    const you = await page.evaluate('window.__together().you');
+    kite.s.link.sendJson({ t: 'makeHost', id: you });
+    check('the page is given the room', await page.until('window.__roomBots().mine()', 10000).then(() => true, () => false));
+    for (let i = 0; i < 3; i += 1) {
+      await page.evaluate("window.__roomBots().add('pilot').then((x) => x)");
+    }
+    check('and seats three bots', await page.until('window.__roomBots().seats().length === 3', 10000).then(() => true, () => false));
+    await page.evaluate(`(() => { (${R}).garage(); return 1; })()`);
+    const mine = await page.evaluate(`(${R}).rowsOf().map((r) => r.name || r.go).join(', ')`);
+    check('the host\'s garage starts everybody\'s race', mine.includes('Race, everybody'), mine);
+    await wait(500);
+    await shot('host-garage');
+    heard.clear();
+    await page.evaluate(`(() => { (${R}).rowsOf().find((r) => r.go === 'Race, everybody').act(); return 1; })()`);
+    const counted = await page.until(`(${R}).state === 'race' && (${R}).inRoom && (${R}).race.phase === 'grid'`, 15000).then(() => true, () => false);
+    check('the board counts it in and the page is on the grid', counted);
+    const g = JSON.parse(await page.evaluate(`JSON.stringify({ left: -(${R}).race.clock, slot: (${R}).player.slot, bots: (${R}).race.cars.filter((c) => c.bot).length, n: window.__dogfight().state.n })`));
+    check('three bots in front of it', g.bots === 3 && g.slot >= 3, JSON.stringify(g));
+    const people = [kite.s.you, you].sort((a, b) => a - b);
+    race = grid(g.left, 3 + ((people.indexOf(kite.s.you) + g.n) % 2));
+    await page.evaluate(`(() => { const g = window.__ride(); g.laps = 1; g.race.laps = 1; return 1; })()`);
+    check('the bots are cars to the friend', await until(() => [201, 202, 203].every((id) => (heard.get(id) & 0x20) === 0x20), 10000), [...heard.keys()].join(', '));
+    await page.until(`(${R}).race.lights >= 3`, 20000).catch(() => {});
+    await shot('lights');
+    check('the two people have a grid slot each', await page.evaluate(`(() => { const c = (${R}).race.cars.filter((q) => !q.bot); return c.length === 2 && Math.abs(c[0].dist - c[1].dist) > 4; })()`));
+    check('out they go', await page.until(`(${R}).race.phase === 'race'`, 20000).then(() => true, () => false));
+    /* somebody to drive the page's */
+    await page.evaluate(`import('/src/game/gt/driver.js').then((m) => { const G = ${R}; const c = G.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d; return 1; })`);
+    await wait(9000);
+    await shot('race');
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
+    const at = await page.evaluate(`(${R}).race.clock`);
+    await wait(1500);
+    check('the race does not stop for a menu', await page.evaluate(`(${R}).race.clock`) > at + 0.4);
+    const pause = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
+    check('and the menu is a driver\'s, in a room', ['Change the camera', 'Help', 'Film the cars instead'].every((x) => pause.includes(x)), pause.join(', '));
+    await shot('pause');
+    await page.evaluate("(() => { window.__ui.act('resume'); return 1; })()");
+    check('over the line, the table', await page.until(`(${R}).table === true`, 180000).then(() => true, () => false));
+    await page.until(`(${R}).race.finished()`, 60000).catch(() => {});
+    await wait(1300);
+    const there = JSON.parse(await page.evaluate(`JSON.stringify((${R}).result.list.map((c) => (c.player ? 'page' : (c.guest ? 'kite' : c.id))))`));
+    const here = race.rank().map((c) => (c.player ? 'kite' : (c.id === you ? 'page' : c.id)));
+    check('everybody comes home in the same order on both sides', order(there.map(String)) === order(here.map(String)), `${order(there)} / ${order(here)}`);
+    await shot('table');
+    await page.evaluate(`(() => { (${R}).again(); return 1; })()`);
+    check('the host\'s Race again is everybody\'s, or the road to themselves till it can be', await page.until(`(${R}).state === 'race' && !(${R}).table`, 20000).then(() => true, () => false));
+    on = false;
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    clearInterval(timer);
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * HOSTING A MINI GAME IS SET UP AS THE SOLO GAME IS. The owner,
  * 2026-10-29 09:52Z: a double click on a map picking an arena flew it
  * with no bots and no buttons, "entering a mini game should be fool proof
@@ -4918,6 +5060,7 @@ try {
   if (wanted('dogfight')) { await freshBoard(); await sceneDogfight(); }
   if (wanted('goats')) { await freshBoard(); await sceneGoats(); }
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
+  if (wanted('gt')) { await freshBoard(); await sceneGt(); }
   if (wanted('gamehost')) { await freshBoard(); await sceneGameHost('dogfight'); await freshBoard(); await sceneGameHost('ribbon'); }
   if (wanted('gamehostmaps')) { await freshBoard(); await sceneMapGameHost('goats'); await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostdrift')) { await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }

@@ -358,12 +358,14 @@ export async function buildMap(shell, onProgress, options) {
   map.downhill = {
     play: () => import('../../game/gt/gt.js').then((m) => m.GtGame),
     guest(id, pose, handle, now) {
-      const i = cars.guestPut(id, pose, handle, now);
+      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
       if (i >= 0) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
     },
     sweep: cars.guestSweep,
+    /* whoever else in the room is at the wheel, for the race */
+    guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
     veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,

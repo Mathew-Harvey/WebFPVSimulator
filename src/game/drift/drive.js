@@ -151,6 +151,11 @@ class Entry {
 
   seat(s, d, speed = 0) {
     const p = at(this.C, s, d, {});
+    const { ground } = this.car.world;
+    if (ground.forget) {
+      /* it looks for the road from where it last was */
+      ground.forget();
+    }
     this.car.reset({ ...p, speed });
     this.on.i = -1;
     this.probe.i = -1;

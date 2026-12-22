@@ -27,82 +27,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ring } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { CarFx } from '../../car/fx.js';
 import { Drive } from './drive.js';
-import { Walls, courseOf } from './course.js';
-
-/* The stretches of each: [name, from, to], metres round the lap. `to` past the
- * lap's length goes on over the line. The first is the one to begin on. */
-export const STRETCHES = {
-  gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
-  gteifel: [['Karussell', 14370, 15110], ['Hatzenbach', 3780, 4560], ['Wehrseifen', 10130, 10990], ['Adenau Forest', 8010, 8330]],
-  gtparco: [['Triple Kink', 4000, 4440], ['Chestnut Bend', 2920, 3200], ['First Chicane', 960, 1250]],
-  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Fir Chicane to Quarry Bend', 4590, 5290], ['Bus Halt', 6780, 7090]],
-  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260]],
-};
-const LAP = 'The whole lap';
-const RIM = 0.14;
-
-function piece(R, i0, m, opts) {
-  const pts = [];
-  const wide = [];
-  for (let k = 0; k < m; k += 1) {
-    const i = (((i0 + k) % R.n) + R.n) % R.n;
-    pts.push({ x: R.x[i], z: R.z[i] });
-    wide.push(R.half[i]);
-  }
-  wide.sort((a, b) => a - b);
-  return courseOf(pts, { ...opts, half: wide[Math.floor(wide.length * 0.1)] });
-}
-
-/* The course for a stretch, or for the lap when `which` is below 0. */
-export function circuitCourse(id, name, which) {
-  const R = ring();
-  if (which < 0) {
-    const C = piece(R, 0, R.n, { id: `${id}:lap`, name, closed: true, laps: 1, start: 0 });
-    C.startS = (R.startS / R.length) * C.length;
-    C.runLength = C.length;
-    C.part = LAP;
-    C.i0 = 0;
-    C.m = R.n;
-    return C;
-  }
-  const S = STRETCHES[id];
-  const [part, a, b] = S[which % S.length];
-  const i0 = Math.round(a / R.step);
-  const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: `${id}:${a}`, name: `${name}, ${part}`, closed: false });
-  C.part = part;
-  C.i0 = i0;
-  C.m = m;
-  return C;
-}
-
-/* What stands either side of it, and of what leads on from both its ends. */
-export function circuitWalls(C) {
-  const R = ring();
-  const W = new Walls();
-  const on = C.closed ? 0 : 30;
-  for (let side = 0; side < 2; side += 1) {
-    const g = side ? 1 : -1;
-    let px = 0;
-    let pz = 0;
-    for (let k = -on; k <= C.m + on; k += 1) {
-      const i = (((C.i0 + k) % R.n) + R.n) % R.n;
-      const d = g * R.edge[side][i];
-      const x = R.x[i] - R.hz[i] * d;
-      const z = R.z[i] + R.hx[i] * d;
-      if (k > -on) {
-        W.add(px, pz, x, z, RIM);
-      }
-      px = x;
-      pz = z;
-    }
-  }
-  return W;
-}
+import { STRETCHES, circuitCourse, circuitWalls } from './stretches.js';
 
 /* A circuit's `map.downhill`, as the drift game asks for one. */
 export function driftOf(dh, map) {
@@ -132,7 +60,7 @@ export function driftOf(dh, map) {
       return fx;
     },
     floor: (x, z) => dh.ground.floor(x, z),
-    tyres: () => tyreGround(),
+    tyres: () => ({ ground: tyreGround() }),
     parts: STRETCHES[dh.id].map((s) => s[0]),
     courseFor: (which) => circuitCourse(dh.id, name, which),
     wallsFor: circuitWalls,

@@ -1609,8 +1609,8 @@ async function sceneDriveWheel() {
       b.live(); window.__ui.onRide('start'); return 1;`);
     await until('return Boolean(window.__ride())', 20000);
     check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|wheelpage/.test(e.name)).length") === 0);
-    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Wheel'); r.sheet.turn(i, 1); return 1;`);
-    check('the garage\'s Wheel row opens its page', await at('Connect your wheel'));
+    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Steering wheel'); r.sheet.turn(i, 1); return 1;`);
+    check('the garage\'s Steering wheel row opens its page', await at('Connect your wheel'));
     await click('Connect');
     check('a press connects it', await at('Set it straight'), await head());
     await click('It is straight');

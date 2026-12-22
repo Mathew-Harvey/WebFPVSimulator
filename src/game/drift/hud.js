@@ -25,6 +25,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { tr } from '../../i18n/i18n.js';
+
 const CSS = `
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
@@ -285,7 +287,9 @@ export class DriveHud {
   text(k, node, text) {
     if (this.last[k] !== text) {
       this.last[k] = text;
-      node.textContent = text;
+      /* the page's own translator does not hear a word that is changed while
+       * somebody drives (src/i18n/i18n.js, flightText) */
+      node.textContent = tr(text);
     }
   }
 
@@ -296,9 +300,9 @@ export class DriveHud {
       return;
     }
     this.flashBox.className = `dr-flash${tone ? ` is-${tone}` : ''}`;
-    this.flashBox.textContent = text;
+    this.flashBox.textContent = tr(text);
     if (small) {
-      this.flashBox.append(el('small', '', small));
+      this.flashBox.append(el('small', '', tr(small)));
     }
     /* so the same word twice is still two arrivals */
     void this.flashBox.offsetWidth;

@@ -47,6 +47,7 @@ import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
+import { tr } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -543,7 +544,7 @@ export class Drive {
     const set = Boolean(w && w.ready);
     if (!this.hasTouch || set) {
       rows.push({
-        name: 'Wheel',
+        name: 'Steering wheel',
         value: set ? (w.name || 'Set up') : 'Set up',
         small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
         turn: () => this.wheelPage(),
@@ -677,9 +678,9 @@ export class Drive {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
       H.gapBar.hidden = false;
     }
-    H.tip.textContent = duel
+    H.tip.textContent = tr(duel
       ? (this.leading ? 'You lead. Take the line, and be sideways early.' : 'You chase. Copy the angle and stay on the door, and do not hit it.')
-      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.');
+      : (this.hasTouch ? 'Hold Gas to go. Hold Hand going in to throw the tail out,\nthen steer the way you are sliding.' : 'Gas to go. Pull the hand brake going into the bend to throw the tail out,\nthen steer the way you are sliding and hold it there with the gas.'));
     H.tip.hidden = false;
   }
 

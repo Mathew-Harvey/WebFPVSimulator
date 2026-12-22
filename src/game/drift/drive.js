@@ -693,6 +693,9 @@ export class Drive {
     let id = null;
     let x0 = 0;
     steer.addEventListener('pointerdown', (e) => {
+      if (id !== null) {
+        return;
+      }
       id = e.pointerId;
       x0 = e.clientX;
       steer.setPointerCapture(id);
@@ -713,6 +716,8 @@ export class Drive {
     };
     steer.addEventListener('pointerup', up);
     steer.addEventListener('pointercancel', up);
+    /* a sheet over it takes the thumb away and says only this */
+    steer.addEventListener('lostpointercapture', up);
     const hold = (cls, text, key) => {
       const b = el('button', cls, text);
       b.type = 'button';
@@ -727,6 +732,7 @@ export class Drive {
       };
       b.addEventListener('pointerup', off);
       b.addEventListener('pointercancel', off);
+      b.addEventListener('lostpointercapture', off);
       return b;
     };
     pad.append(steer, hold('dr-t-gas', 'Gas', 'gas'), hold('dr-t-brake', 'Brake', 'brake'), hold('dr-t-hand', 'Hand', 'hand'), this.hud.button('Restart', () => this.restart(), 'dr-t-again'));

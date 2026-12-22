@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,goats,drift,dogfight,ribbon,scale]
+ *   node scripts/minigames-check.js [--only=menu,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -515,14 +515,14 @@ async function sceneMenu() {
     await ev("window.__ui.act('gate-games'); return 1;");
     check('Mini games turns to its page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
     const cards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
-    check('with seven games and no switch', cards === 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto', cards);
+    check('with nine games and no switch', cards === 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge', cards);
     /* The list above is the page's model, which the grid can hide a card
      * from: Quad Ball and Ridgeline MX were in it for a day with no grid
      * area, and sat in an implicit row nobody could see (2026-10-30). So
      * the cards are read where they are drawn: every one has a real size
      * and lies inside the window, at the two sizes a pilot has. */
     const drawn = `const out = []; for (const e of document.querySelectorAll('.gate-card')) { const m = [...e.classList].map((c) => /^gate-card-(mg-[a-z]+)$/.exec(c)).find(Boolean); if (!m) continue; const r = e.getBoundingClientRect(); out.push(m[1] + ':' + (r.width >= 120 && r.height >= 30 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2 ? 'ok' : 'hidden ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join('/'))); } return out.join(' ');`;
-    const wanted = 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto'.split(',');
+    const wanted = 'mg-dogfight,mg-ribbon,mg-goats,mg-infected,mg-drift,mg-ball,mg-moto,mg-dhsteps,mg-dhridge'.split(',');
     for (const [w, h] of [[1280, 720], [1024, 600]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', {
         width: w, height: h, deviceScaleFactor: 1, mobile: false,
@@ -535,7 +535,7 @@ async function sceneMenu() {
         await sleep(500);
         got = await ev(drawn);
       }
-      check(`all seven cards are drawn inside the window at ${w}x${h}`, wanted.every((id) => got.includes(`${id}:ok`)), got);
+      check(`all nine cards are drawn inside the window at ${w}x${h}`, wanted.every((id) => got.includes(`${id}:ok`)), got);
     }
     await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
     await sleep(300);
@@ -571,6 +571,8 @@ async function sceneMenu() {
       ['mg-drift', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-ball', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-moto', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-dhsteps', false, "Boolean(document.querySelector('.qp-page'))", 1],
+      ['mg-dhridge', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dogfight', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'dogfight')", 1],
       ['mg-ribbon', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'ribbon')", 1],
       /* Quad Ball with friends: the door was answered on the page, so
@@ -854,9 +856,9 @@ async function sceneLoadKeys() {
  * HUD, the bots go to the cars and score their own takes on the map's
  * judge, and the end of the take ends the round with a table.
  */
-async function sceneDriftBots() {
-  console.log('driftbots: Drift Matsuri with bots');
-  const { page, ev, until } = await flying('drift');
+async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
+  console.log(`${map === 'drift' ? 'driftbots' : 'downhill'}: ${label} with bots`);
+  const { page, ev, until } = await flying(map);
   try {
     await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
     check('the round is built on the map\'s judge', await until(`${G} return Boolean(g && g.film && g.driftRules && g.driftRules.bots === 3);`, 30000));
@@ -905,6 +907,11 @@ try {
   if (wanted('touch')) await sceneTouch();
   if (wanted('herd')) await sceneHerd();
   if (wanted('driftbots')) await sceneDriftBots();
+  /* The two downhill courses are the same round on bikes. */
+  if (wanted('downhill')) {
+    await sceneDriftBots('dhsteps', 'Sakamichi Steps');
+    await sceneDriftBots('dhridge', 'Raijin Ridge');
+  }
   /* The goat map's score box: its arrow at the garage is up in a fight
    * too, by the owner's word of 2026-11-11 (sceneHerd). */
   if (wanted('goats')) await sceneMapGame('goats', 'goat-box');

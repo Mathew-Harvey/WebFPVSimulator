@@ -97,7 +97,7 @@ export const GATE_SIDES = [
     label: 'Mini games',
     kicker: 'Play',
     art: 'assets/gate/dogfight.jpg',
-    caption: 'Dogfights, ribbons, goats, drift, Quad Ball and motocross. Alone or with friends.',
+    caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross and downhill. Alone or with friends.',
     action: 'gate-games',
   },
   /* The builder, on the cover as its fourth panel by the owner's ask of
@@ -192,7 +192,7 @@ export const GATE_MINI = {
   label: 'Mini games',
   kicker: 'Play',
   art: 'assets/gate/dogfight.jpg',
-  caption: 'Dogfights, ribbons, goats, drift, Quad Ball and motocross. Alone or with friends.',
+  caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross and downhill. Alone or with friends.',
   action: 'gate-games',
 };
 
@@ -275,6 +275,26 @@ export const GATE_GAMES = [
     chips: ['Bots', 'Friends', 'Ridgeline MX'],
     action: 'gate-moto',
     room: 'gate-moto-room',
+  },
+  {
+    id: 'mg-dhsteps',
+    label: 'Sakamichi Steps',
+    kicker: 'New! Downhill',
+    art: 'assets/gate/dhsteps.jpg',
+    caption: 'Chase the mountain bikes down a harbour town: stairs, rooftops and a canal gap. Best reel wins.',
+    chips: ['Bots', 'Friends', 'Downhill'],
+    action: 'gate-dhsteps',
+    room: 'gate-dhsteps-room',
+  },
+  {
+    id: 'mg-dhridge',
+    label: 'Raijin Ridge',
+    kicker: 'New! Downhill',
+    art: 'assets/gate/dhridge.jpg',
+    caption: 'Chase the mountain bikes down a big mountain line: a canyon gap, a cliff drop and the pines. Best reel wins.',
+    chips: ['Bots', 'Friends', 'Downhill'],
+    action: 'gate-dhridge',
+    room: 'gate-dhridge-room',
   },
 ];
 

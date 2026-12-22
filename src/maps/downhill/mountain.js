@@ -219,8 +219,22 @@ export function buildMountain(B, course, ground, R, K) {
     if (t.water) {
       const leg = legNamed('Canyon gap');
       const p = pointAt(course, leg.s0, {});
-      ropeBridge(B, K, ground, t, (t.along === 'x' ? p.x : p.z) + 46);
-      ropeBridge(B, K, ground, t, (t.along === 'x' ? p.x : p.z) - 70);
+      /* two bridges, each where both banks stand level with each other
+       * and well over the water, one each side of the line */
+      const line = t.along === 'x' ? p.x : p.z;
+      for (const dir of [1, -1]) {
+        for (let k = 16; k < 160; k += 2) {
+          const at = line + dir * k;
+          const e0 = (t.along === 'x' ? t.z0 : t.x0) - 5;
+          const e1 = (t.along === 'x' ? t.z1 : t.x1) + 5;
+          const y0 = t.along === 'x' ? ground.floor(at, e0) : ground.floor(e0, at);
+          const y1 = t.along === 'x' ? ground.floor(at, e1) : ground.floor(e1, at);
+          if (Math.abs(y0 - y1) < 4 && Math.min(y0, y1) > t.floor + 5) {
+            ropeBridge(B, K, ground, t, at);
+            break;
+          }
+        }
+      }
     } else if (t.name === 'Fire road gap') {
       fireRoad(B, R, K, ground, course, t);
     }

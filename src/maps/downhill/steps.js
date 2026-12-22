@@ -21,7 +21,7 @@
 import { DHSTEPS_DOC_ID } from '../registry.js';
 import { buildDownhill } from './index.js';
 
-export const CARD_LENS = { eye: [0, 60, 0], at: [0, 0, 0] };
+export const CARD_LENS = { eye: [-22, 50.5, -24], at: [-22, 60, -60] };
 
 export function buildMap(shell, onProgress, options) {
   return buildDownhill('dhsteps', 'Sakamichi Steps', DHSTEPS_DOC_ID, CARD_LENS, shell, onProgress, options);

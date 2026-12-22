@@ -687,8 +687,9 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
  */
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
+  const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : 'Drift Matsuri',
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : 'Drift Matsuri'),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,
@@ -697,7 +698,9 @@ export function askDrift(ui, kit, mapName, action = '') {
     says: saysForDrift,
     how: moto
       ? 'Chase the riders for one minute. Close, smooth, the bike in the middle of the picture, a whip or a big jump, and the clipping zones all score. The best reel wins.'
-      : 'Film the drift battles for one minute. Close, smooth, the car in the middle of the picture, both cars of a battle, and the clipping zones all score. The best reel wins.',
+      : downhill
+        ? 'Chase the riders down the hill for one minute. Close, smooth, the rider in the middle of the picture, a rider in the air over a gap, and the stairs, drops and jumps all score. The best reel wins.'
+        : 'Film the drift battles for one minute. Close, smooth, the car in the middle of the picture, both cars of a battle, and the clipping zones all score. The best reel wins.',
     go: 'Roll!',
     buttons: false,
   });

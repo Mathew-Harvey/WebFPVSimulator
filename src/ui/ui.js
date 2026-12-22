@@ -1193,6 +1193,7 @@ const scoringBoardBuilt = (where) => 'Scored run: two minutes from the first thi
 function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
   const built = mapId === 'built' || mapId === 'house' || mapId === 'heads' || mapId === 'bardwell' || mapId === 'warehouse'
     || mapId === 'goats' || mapId === 'sunny' || mapId === 'drift' || mapId === 'ball' || mapId === 'moto' || mapId === 'dome' || mapId === 'cedar'
+    || mapId === 'dhsteps' || mapId === 'dhridge'
     || mapId === 'towers' || mapId === 'alps' || mapId === 'office' || mapId === 'kaza' || mapId === 'sana'
     || mapId === 'shiokaze' || mapId === 'factory' || mapId === 'rally' || mapId === 'fmx'
     || mapId === 'airfield' || mapId === 'touge'
@@ -1216,7 +1217,7 @@ function scoringNote(mode, mapId, fromBoard = false, drawn = true) {
           : mapId === 'dock' ? 'Kamome Wharf'
           : mapId === 'factory' ? 'Hamakaze Works'
           : mapId === 'shiokaze' ? 'Shiokaze Point'
-            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
+            : mapId === 'drift' ? 'Drift Matsuri' : mapId === 'ball' ? 'Quad Ball' : mapId === 'moto' ? 'Ridgeline MX' : mapId === 'dhsteps' ? 'Sakamichi Steps' : mapId === 'dhridge' ? 'Raijin Ridge' : mapId === 'ekimae' ? 'Ekimae Drift' : mapId === 'dome' ? 'Bakuon Dome' : mapId === 'dunes' ? 'Kazesuna Dunes' : mapId === 'cedar' ? 'Kodama Onsen' : mapId === 'airfield' ? 'Kazami Airfield' : mapId === 'towers' ? 'Kumoi Towers' : mapId === 'alps' ? 'Raicho Ridge' : mapId === 'kaza' ? 'Kazahana Plain' : mapId === 'sana' ? 'Kirigaoka Sanatorium' : mapId === 'rally' ? 'Tanada RX' : mapId === 'fmx' ? 'Shiroyama FMX' : mapId === 'hotaru' ? 'Hotaru Valley' : mapId === 'fest' ? 'Tonbo Fest' : mapId === 'touge' ? 'Momiji Pass' : mapId === 'haikyo' ? 'Tsukimi Danchi' : mapId === 'hayate' ? 'Hayate Circuit' : mapId === 'concert' ? 'Hanabi Sound' : mapId === 'school' ? 'Midori Gakuen' : (built ? (fromBoard ? 'this map' : 'Your map') : 'the town');
   if (mode === 'off') {
     return `${drawn ? '' : `${SCORING_UNDRAWN} `}${scoringOff(where)} ${built ? scoringMoreBuilt(where) : SCORING_MORE}`;
   }
@@ -1311,6 +1312,16 @@ const SCHOOL_OFF_BOARD = 'The board keeps no runs for Midori Gakuen, so a run fl
   + ' Fly the town for a run that can go up.';
 
 const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown there stays here.';
+
+/* The two downhill courses, the same way. */
+const DHSTEPS_OFF_BOARD = 'The board keeps no runs for Sakamichi Steps, so a run flown there stays here.';
+const DHRIDGE_OFF_BOARD = 'The board keeps no runs for Raijin Ridge, so a run flown there stays here.';
+
+/* Which Mini games card a filming map's game is: Drift Matsuri's round
+ * is played on three other maps under their own cards. */
+function filmCard(map) {
+  return map === 'moto' ? 'mg-moto' : map === 'dhsteps' ? 'mg-dhsteps' : map === 'dhridge' ? 'mg-dhridge' : 'mg-drift';
+}
 
 /* Kamome Wharf, the same way. */
 const DOCK_OFF_BOARD = 'The board keeps no runs for Kamome Wharf, so a run flown there stays here.'
@@ -3204,6 +3215,8 @@ const GAME_BEST_WORDS = {
   'mg-ball': (n) => `${n} ${n === 1 ? 'goal' : 'goals'}`,
   'mg-drift': (n) => `reel ${formatScore(n)}`,
   'mg-moto': (n) => `reel ${formatScore(n)}`,
+  'mg-dhsteps': (n) => `reel ${formatScore(n)}`,
+  'mg-dhridge': (n) => `reel ${formatScore(n)}`,
 };
 
 function gameBestOf(key) {
@@ -3227,6 +3240,12 @@ function gameBestOf(key) {
   }
   if (key === 'webfpv.moto.best.v1' || key.startsWith('webfpv.drift.best.moto:')) {
     return 'mg-moto';
+  }
+  if (key.startsWith('webfpv.drift.best.dhsteps:')) {
+    return 'mg-dhsteps';
+  }
+  if (key.startsWith('webfpv.drift.best.dhridge:')) {
+    return 'mg-dhridge';
   }
   return '';
 }
@@ -12969,6 +12988,7 @@ export class Ui {
         const built = this.settings.map === 'built' || this.settings.map === 'house' || this.settings.map === 'heads'
           || this.settings.map === 'bardwell' || this.settings.map === 'warehouse' || this.settings.map === 'goats'
           || this.settings.map === 'sunny' || this.settings.map === 'drift' || this.settings.map === 'ball' || this.settings.map === 'moto'
+          || this.settings.map === 'dhsteps' || this.settings.map === 'dhridge'
           || this.settings.map === 'dome' || this.settings.map === 'cedar' || this.settings.map === 'touge' || this.settings.map === 'towers' || this.settings.map === 'alps'
           || this.settings.map === 'office' || this.settings.map === 'kaza' || this.settings.map === 'sana'
           || this.settings.map === 'shiokaze' || this.settings.map === 'factory'
@@ -13024,6 +13044,8 @@ export class Ui {
                             : this.settings.map === 'ball' ? BALL_OFF_BOARD
                             : this.settings.map === 'school' ? SCHOOL_OFF_BOARD
                           : this.settings.map === 'moto' ? MOTO_OFF_BOARD
+                          : this.settings.map === 'dhsteps' ? DHSTEPS_OFF_BOARD
+                          : this.settings.map === 'dhridge' ? DHRIDGE_OFF_BOARD
                           : this.settings.map === 'ekimae' ? EKIMAE_OFF_BOARD
                           : this.settings.map === 'dunes' ? DUNES_OFF_BOARD
                           : this.settings.map === 'alps' ? ALPS_OFF_BOARD
@@ -15496,9 +15518,9 @@ export class Ui {
   }
 
   playMapGameOn(id, room) {
-    /* Ridgeline MX is Drift Matsuri's game on another map: the same round,
-     * the same room, the board's 'drift'. Midori Gakuen is Infected's. */
-    const game = id === 'moto' ? 'drift' : (id === 'school' ? 'infected' : id);
+    /* Ridgeline MX and the two downhill courses are Drift Matsuri's game
+     * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */
+    const game = id === 'moto' || id === 'dhsteps' || id === 'dhridge' ? 'drift' : (id === 'school' ? 'infected' : id);
     const entry = this.pickerEntries().find((e) => e.item && e.item.action === `map:${id}`);
     if (!entry) {
       return;
@@ -17833,6 +17855,8 @@ export class Ui {
           : drift
           ? (this.fightPick.map === 'moto'
             ? ['Ridgeline MX', 'The riders are out', 'Set the chase, then fly.', 'Ridgeline MX']
+            : this.fightPick.map === 'dhsteps' || this.fightPick.map === 'dhridge'
+            ? [this.fightPick.map === 'dhsteps' ? 'Sakamichi Steps' : 'Raijin Ridge', 'The riders are out', 'Set the shoot, then fly.', 'Downhill']
             : ['Drift Matsuri', 'The cars are out', 'Set the shoot, then fly.', 'Drift Matsuri'])
           : ribbon
           ? ['Ribbon cutting', 'Pick a map', `${this.arenaName('ribbon')} is a good first map. Any map works. Double click a map, or choose it and press Fly here.`, 'Ribbon cutting']
@@ -21357,6 +21381,8 @@ export class Ui {
       /* Infected's points are its own strip's (src/ui/infectedhud.js). */
       && this.settings.map !== 'school'
       && this.settings.map !== 'moto'
+      && this.settings.map !== 'dhsteps'
+      && this.settings.map !== 'dhridge'
       && this.settings.map !== 'ekimae'
       && this.settings.map !== 'fmx'
       && (this.screen === 'flight' || this.screen === 'paused'),
@@ -24702,7 +24728,7 @@ export class Ui {
     }
     const game = was && was.game ? String(was.game) : '';
     if (game) {
-      this.gameLast = game === 'drift' ? (this.settings.map === 'moto' ? 'mg-moto' : 'mg-drift') : `mg-${game}`;
+      this.gameLast = game === 'drift' ? filmCard(this.settings.map) : `mg-${game}`;
       this.quitToGames = true;
       this.act('title');
       this.quitToGames = false;
@@ -25447,7 +25473,7 @@ export class Ui {
         const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
         if (game) {
           /* On the panel of the game just left. */
-          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? (this.settings.map === 'moto' ? 'mg-moto' : 'mg-drift')
+          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? filmCard(this.settings.map)
             : r.ribbon ? 'mg-ribbon' : 'mg-dogfight';
         }
         if (this.onRoom) {
@@ -25595,6 +25621,10 @@ export class Ui {
     }
     if (action === 'gate-moto' || action === 'gate-moto-room') {
       this.playMapGame('moto', action.endsWith('-room'));
+      return;
+    }
+    if (action === 'gate-dhsteps' || action === 'gate-dhsteps-room' || action === 'gate-dhridge' || action === 'gate-dhridge-room') {
+      this.playMapGame(action.startsWith('gate-dhsteps') ? 'dhsteps' : 'dhridge', action.endsWith('-room'));
       return;
     }
     if (action === 'gate-infected' || action === 'gate-infected-room') {

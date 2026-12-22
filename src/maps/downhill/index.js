@@ -122,7 +122,7 @@ function drawHill(kit, ground, paint) {
   const nr = { s: 0, d: 0, half: 0, leg: 0 };
   const trenchOf = (x, z, h) => {
     for (const t of ground.trenches) {
-      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h < t.floor + 0.5) {
+      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h < t.floor + 0.5 && h > t.floor - 0.6) {
         return t.water ? 'water' : 'road';
       }
     }

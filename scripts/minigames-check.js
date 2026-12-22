@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,gtwheel,gttrack]
+ *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,gtwheel,gttrack,gtquad,quad-gteifel,quad-gtparco,quad-gtardennes,quad-gteifelgp]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -2445,7 +2445,15 @@ try {
     await sceneDriftBots('dhridge', 'Raijin Ridge');
   }
   /* Filming the race cars is that round too. */
-  if (wanted('gtquad')) await sceneDriftBots('gtring', 'Ryusei Ring');
+  if (wanted('gtquad')) {
+    await sceneDriftBots('gtring', 'Ryusei Ring');
+  }
+  /* and round the four real circuits, a scene each: they take their time */
+  for (const [id, name] of [['gteifel', 'Eifelwald'], ['gtparco', 'Parco Veloce'], ['gtardennes', 'Ardennes'], ['gteifelgp', 'Eifelwald Short']]) {
+    if (wanted(`quad-${id}`)) {
+      await sceneDriftBots(id, name);
+    }
+  }
   if (wanted('surffilm')) await sceneDriftBots('surf', 'Ryujin Point');
   if (wanted('surf')) await sceneSurf();
   if (wanted('surftouch')) await sceneSurfTouch();

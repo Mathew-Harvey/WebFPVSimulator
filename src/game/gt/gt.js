@@ -220,7 +220,8 @@ export class GtGame {
     this.garage();
     const go = then;
     then = '';
-    if (go && !(env.seat && env.seat())) {
+    this.went = Boolean(go && !(env.seat && env.seat()));
+    if (this.went) {
       this.start(go === 'practice');
     }
   }
@@ -233,8 +234,14 @@ export class GtGame {
     return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery);
   }
 
-  /* What the pause and the other games call it. */
+  /* What the pause and the other games call it. The shell opens every game
+   * with it too, and one that was asked for from another circuit's garage has
+   * already gone. */
   setUp() {
+    if (this.went) {
+      this.went = false;
+      return;
+    }
     this.garage();
   }
 
@@ -759,6 +766,7 @@ export class GtGame {
   }
 
   frame(dtMs, ch, paused) {
+    this.went = false;
     const dt = Math.min(0.1, dtMs / 1000);
     const now = performance.now();
     const H = this.hud;

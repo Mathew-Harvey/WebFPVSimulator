@@ -147,6 +147,15 @@ for (const id of ['dhsteps', 'dhridge']) {
     }
   }
   check('nothing solid stands where the riders ride', hit === '', hit);
+  /* a sign hangs on something: one a few metres off what carries it is read
+   * backwards from the other side */
+  const boxes = a.parts.filter((p) => p.t === 'box');
+  const loose = a.I.prints.filter((q) => q.face && !q.flat && ![-0.3, 0.3].every((f) => {
+    const x = q.c[0] + q.face[1] * q.w * f - q.face[0] * 0.02;
+    const z = q.c[1] - q.face[0] * q.w * f - q.face[1] * 0.02;
+    return boxes.some((p) => p.lo[0] <= x && p.hi[0] >= x && p.lo[1] <= q.y && p.hi[1] >= q.y && p.lo[2] <= z && p.hi[2] >= z);
+  }));
+  check('every sign has something behind it', a.I.prints.length > 20 && loose.length === 0, `${loose.length} of ${a.I.prints.length} ${loose.slice(0, 3).map((q) => `${q.print} at ${q.c.map((v) => v.toFixed(1))}`).join(' | ')}`);
 }
 
 /* the menu knows both maps */

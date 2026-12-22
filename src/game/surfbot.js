@@ -47,7 +47,7 @@ export class SurfBot {
     this.for = 0;
     this.goAt = -2.4 + 0.7 * this.rnd() * this.skill;
     this.flair = this.rnd();
-    this.airs = 0;
+    this.sent = false;
   }
 
   to(what) {
@@ -66,15 +66,24 @@ export class SurfBot {
     st.stall = 0;
     st.pop = false;
     if (m.state === 'tow') {
-            st.drive = m.ph > this.goAt ? 1 : 0;
+      st.drive = m.ph > this.goAt ? 1 : 0;
       this.what = 'drop';
       this.for = 0;
       return st;
     }
     if (m.state === 'air') {
       /* a hand on the board while there is air under it */
-      st.pop = this.flair > 0.35 && this.flair < 0.85 && m.airMs > 160 && m.vy > -3.5;
+      st.pop = this.flair > 0.35 && this.flair < 0.85 && m.airMs > 160 && m.airLeft() > 0.36;
       st.steer = this.spinTo && Math.abs(m.spun) < this.spinTo - 0.5 ? -1 : 0;
+      if (m.airMs < 100) {
+        this.over = this.flair > 0.8 && m.airLeft() > 1.05 && skill > 0.6;
+      }
+      if (this.over) {
+        /* over once, and the weight off it as the board comes round */
+        st.pop = false;
+        st.steer = 0;
+        st.stall = m.over < 5.9 ? 1 : 0;
+      }
       return st;
     }
     if (m.state !== 'ride') {
@@ -95,7 +104,7 @@ export class SurfBot {
     if (this.what === 'tube' && (far < 0.6 || end)) {
       this.to('out');
     }
-    if (this.what === 'out' && ph < -0.5) {
+    if (this.what === 'out' && ph < 0.05) {
       this.to('down');
     }
     if ((this.what === 'up' || this.what === 'down') && ph < -2.2 && m.fz > 0) {
@@ -126,8 +135,14 @@ export class SurfBot {
       case 'down':
         st.steer = m.trim(0.05, 0);
         st.drive = ph > -1 ? 1 : 0.3;
+        /* down in a crouch, and out of it along the wave at the bottom */
+        st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52;
         if (m.high < 0.3 || (this.for > 1.6 && m.high < 0.45)) {
-          this.to(ph < -0.7 && pit < 0.5 && skill > 0.4 && this.rnd() < 0.34 ? 'air' : 'up');
+          /* the last of the wave is there to be hit */
+          const last = m.z > 128 && !this.sent && skill > 0.5;
+          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < 0.34);
+          this.sent = this.sent || (jump && last);
+          this.to(jump ? 'air' : 'up');
         }
         break;
       case 'cut':

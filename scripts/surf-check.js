@@ -38,6 +38,8 @@ import {
 import { SurfBot } from '../src/game/surfbot.js';
 import { WaveCard, heatOf } from '../src/game/surfjudge.js';
 import { GOALS, SurfGoals } from '../src/game/surfgoals.js';
+import { SHOTS, planEdit } from '../src/game/surfedit.js';
+import { MOVES, SurfLesson } from '../src/game/surflesson.js';
 
 let failed = 0;
 let passed = 0;
@@ -65,16 +67,19 @@ function person(kind, mode) {
   let way = 0;
   let from = 0;
   const think = (m, t) => {
-    seen.push([t, m.high, m.ph, Math.atan2(m.fx * m.S.tx + m.fy * m.S.ty, m.fz), m.rel]);
+    seen.push([t, m.high, m.ph, Math.atan2(m.fx * m.S.tx + m.fy * m.S.ty, m.fz), m.rel, m.climb]);
     while (seen.length > 1 && seen[1][0] <= t - (stick ? 0.2 : 0.25)) seen.shift();
     if (t < next) return keys;
     next = t + (stick ? 0.03 : 0.12);
-    const [, high, ph, tip, rel] = seen[0];
+    const [, high, ph, tip, rel, climb] = seen[0];
     keys = { steer: 0, drive: 0, stall: 0, pop: false };
     if (m.state === 'air') return keys;
     if (high < 0.3) up = true;
     if (high > 0.62) up = false;
-    const want = kind === 'keys' ? (up ? 0.75 : -0.55) : Math.max(-1, Math.min(1, (0.4 - high) * 2 + 0.12));
+    /* somebody on their way down who sees that they are not going down turns
+     * further: the water carries a board up the wall whichever way it points */
+    const more = !stick && climb > -2 && (kind === 'keys' ? !up : high > 0.45) ? -0.4 : 0;
+    const want = kind === 'keys' ? (up ? 0.75 : -0.55) + more : Math.max(-1, Math.min(1, (0.4 - high) * 2 + 0.12)) + more;
     const off = want - tip;
     keys.steer = stick ? Math.max(-1, Math.min(1, off)) : (off > 0.22 ? 1 : (off < -0.22 ? -1 : 0));
     const bold = kind !== 'keys';
@@ -283,6 +288,189 @@ function flyer(mode, until) {
   check('and Assisted lets go for them', Boolean(helped.best && helped.best.held > 0.4), helped.why);
 }
 
+console.log('the moves');
+/* On the heavy wave, by a rule for the hands, until `stop` has what it came
+ * for. `seen` gets every trick and event. */
+function until(mode, hands, stop, k = 0, top = 0.68) {
+  const B = makeBreak('heavy');
+  const m = new SurfModel(B, mode);
+  let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+  m.reset(k, t);
+  const seen = [];
+  let up = false;
+  for (let i = 0; i < 240 * 40 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+    const s = { steer: 0, drive: 0, stall: 0, pop: false };
+    if (m.state === 'tow') {
+      s.drive = m.ph > -1.9 ? 1 : 0;
+    } else {
+      up = m.high < 0.22 || (up && m.high < top);
+      hands(m, s, up);
+    }
+    m.step(SURF_STEP, s, t);
+    t += SURF_STEP;
+    if (m.event) seen.push(m.event);
+    for (const q of m.tricks) seen.push(q);
+    m.tricks.length = 0;
+    if (stop(m, seen)) break;
+  }
+  return { m, seen };
+}
+{
+  /* A bottom turn: right over at the bottom of the drop, and how much of the
+   * speed is left when the board is pointing up the face again. */
+  let into = 0;
+  let out = 0;
+  until('manual', (m, s, up) => {
+    s.steer = up ? 1 : m.trim(0.02, 0);
+    if (up && !into) into = m.rel;
+    if (into && !out && m.high > 0.25 && m.climb > 3) out = m.rel;
+  }, () => out > 0);
+  check('a bottom turn keeps its speed', out > into * 0.72, `${into.toFixed(1)} in, ${out.toFixed(1)} out`);
+
+  /* The same line with the legs and without: a pump is worth having. */
+  const fast = (legs) => {
+    let top = 0;
+    until('assist', (m, s, up) => {
+      s.steer = up ? 1 : -1;
+      s.pop = legs && !up && m.high < 0.5;
+      if (up && m.high < 0.4) top = Math.max(top, m.rel);
+    }, (m) => m.ride > 8);
+    return top;
+  };
+  const a = fast(false);
+  const b = fast(true);
+  check('letting go of a crouch at the bottom is speed', b > a + 1, `${a.toFixed(1)} and ${b.toFixed(1)}`);
+  const hop = until('assist', (m, s, up) => {
+    s.steer = up ? 1 : -1;
+    s.pop = !up && m.high < 0.5;
+  }, (m, seen) => seen.includes('pump'));
+  check('and it stays on the water', hop.seen.includes('pump') && hop.m.state === 'ride');
+
+  const flip = (mode, stop) => until(mode, (m, s, up) => {
+    if (m.state === 'air') {
+      s.stall = stop(m) ? 0 : 1;
+      return;
+    }
+    s.steer = mode === 'assist' ? (up ? 1 : -1) : m.trim(up ? 1.6 : 0.05, 0);
+    s.pop = up && m.high < 0.74 && m.high > 0.35;
+  }, (m, seen) => seen.some((q) => q.flips), 1, 0.9);
+  const done = flip('assist', (m) => m.over > 1);
+  check('Assisted sees a flip through once it is begun', done.seen.some((q) => q.flips === 1 && /flip/.test(q.name)), done.m.why);
+  const half = flip('manual', (m) => m.over > 2.6);
+  check('and in Manual half of one is a fall', half.m.why === 'over', half.m.why || half.m.state);
+  const slid = until('assist', (m, s, up) => {
+    s.steer = up ? 1 : -1;
+    s.stall = !up && m.high > 0.5 ? 1 : 0;
+  }, (m, seen) => seen.some((q) => q.name === 'Tail slide'));
+  check('weight back in a turn off the top is a tail slide', slid.seen.some((q) => q.name === 'Tail slide'));
+}
+{
+  /* The lesson: nothing in it is passed by waiting, and hands that make the
+   * moves are through it. */
+  const L = new SurfLesson();
+  const idle = new SurfModel(makeBreak('heavy'), 'assist');
+  for (let i = 0; i < 600; i += 1) L.look(1 / 60, idle, 0, []);
+  const waited = L.done.size;
+  const B = makeBreak('heavy');
+  for (let k = 0; k < 9 && !L.over; k += 1) {
+    const m = new SurfModel(B, 'assist');
+    let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+    m.reset(k, t);
+    let up = false;
+    for (let i = 0; i < 240 * 40 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+      const s = { steer: 0, drive: 0, stall: 0, pop: false };
+      const now = L.now;
+      if (m.state === 'tow') {
+        s.drive = m.ph > -1.9 ? 1 : 0;
+      } else if (m.state === 'air') {
+        s.stall = now === 'flip' && m.over < 1 ? 1 : 0;
+      } else if (now === 'tube') {
+        s.stall = m.ph < 0.4 ? 1 : 0;
+      } else {
+        const fly = now === 'air' || now === 'flip';
+        up = m.high < 0.25 || (up && m.high < (fly ? 0.9 : 0.68));
+        s.steer = up ? 1 : -1;
+        s.pop = now === 'pump' ? !up && m.high < 0.5 : fly && up && m.high > 0.35 && m.high < 0.74;
+      }
+      m.step(SURF_STEP, s, t);
+      t += SURF_STEP;
+      const did = [];
+      if (m.event === 'go') did.push('rope');
+      if (m.event === 'pump') did.push('pump');
+      for (const q of m.tricks) {
+        if (q.kind === 'turn' || q.kind === 'air') did.push(q.kind);
+        if (q.flips) did.push('flip');
+      }
+      m.tricks.length = 0;
+      L.look(SURF_STEP, m, B.lineAt(k, m.z + 24)[2], did);
+    }
+  }
+  check('no move is learnt by waiting', waited === 0, String(waited));
+  check('and hands that do what the card says learn them all', L.done.size === MOVES.length, `${L.done.size} of ${MOVES.length}: ${MOVES.filter((m) => !L.done.has(m.id)).map((m) => m.id).join()}`);
+  check('what is kept of it is only its own words', new SurfLesson(['rope', 'x', 4]).done.size === 1 && new SurfLesson('no').done.size === 0);
+}
+
+console.log('the film');
+{
+  /* A heat of three as the page records it, by a bot that jumps. */
+  const B = makeBreak('heavy');
+  const film = (filmed) => {
+    const F = [];
+    let clock = 0;
+    for (let k = 0; k < 3; k += 1) {
+      const m = new SurfModel(B, 'assist');
+      const bot = new SurfBot(0.95, 40 + k);
+      const from = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      let t = from;
+      m.reset(k, t);
+      for (let i = 0; i < 240 * 45 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+        m.step(SURF_STEP, bot.think(m, SURF_STEP, t), t);
+        t += SURF_STEP;
+        if (i % 8 === 0) {
+          F.push({
+            t, w: k, at: clock + t - from, x: m.x - B.crestX(k, t), y: m.y, z: m.z, fy: m.fy, lean: m.lean, rel: m.rel, u: m.u, state: { tow: 0, ride: 1, air: 2, down: 3, out: 4 }[m.state], tube: m.tube > 0, f: filmed && filmed(t - from) ? { id: 7, name: 'Kaia' } : null,
+          });
+        }
+      }
+      clock += t - from;
+    }
+    return { F, long: clock };
+  };
+  const { F, long } = film();
+  const end = planEdit(F);
+  const cuts = [];
+  F.forEach((q, i) => {
+    if (!i || q.set !== F[i - 1].set) cuts.push(i);
+  });
+  let split = 0;
+  let jumps = 0;
+  F.forEach((q, i) => {
+    if (q.state === 2 && F[i - 1].state !== 2) {
+      let j = i;
+      while (F[j + 1] && F[j + 1].state === 2 && F[j + 1].w === q.w) j += 1;
+      if (F[j].at - q.at > 0.9) {
+        jumps += 1;
+        split += F[i - 5].set === F[j].set ? 0 : 1;
+      }
+    }
+  });
+  check('a jump is all in the one shot, leaving and landing', jumps > 0 && split === 0, `${split} cut of ${jumps}`);
+  const lens = cuts.map((c, n) => F[(cuts[n + 1] || F.length) - 1].at - F[c].at);
+  check('no shot is a flash and none is a wait', Math.min(...lens) > 0.75 && Math.max(...lens) < 14, `${Math.min(...lens).toFixed(1)} to ${Math.max(...lens).toFixed(1)} s, ${cuts.length} shots`);
+  check('the same shot is not used twice running', cuts.every((c, n) => !n || F[c].shot !== F[cuts[n - 1]].shot || F[c].state !== 1 || F[c - 1].w !== F[c].w));
+  check('every moment has a shot there is', F.every((q) => SHOTS[q.shot] && Number.isFinite(q.cx + q.cy)));
+  check('the film clock only goes forward, and is longer for the slow parts', F.every((q, i) => !i || q.at >= F[i - 1].at) && end > long + 1 && end < long * 1.6, `${long.toFixed(0)} s ridden, ${end.toFixed(0)} s of film`);
+  const inside = F.filter((q, i) => q.tube && F[i - 20] && F[i - 20].tube && F[i + 20] && F[i + 20].tube);
+  check('a barrel is seen from the barrel or its mouth', inside.every((q) => q.shot === 'tube' || q.shot === 'mouth'), String(inside.length));
+
+  const by = new Set();
+  const G = film((s) => (s > 6 && s < 12) || (s > 12.3 && s < 14) || (s > 20 && s < 20.4)).F;
+  planEdit(G, by);
+  const mine = G.filter((q) => q.cut);
+  check('a friend who had them in shot is used, through a blink, and named', by.has('Kaia') && mine.length > 3 * 7 * 30 * 0.9 && mine.every((q) => q.f), String(mine.length));
+  check('and not for a glance', !G.some((q) => q.cut && q.t - G.find((g) => g.w === q.w).t > 19 && q.t - G.find((g) => g.w === q.w).t < 21));
+}
+
 console.log('the goals');
 {
   const kept = new Map();
@@ -297,7 +485,7 @@ console.log('the goals');
   const all = wave({
     list: [
       { kind: 'turn', name: 'Off the lip' }, { kind: 'turn', name: 'Cutback' }, { kind: 'drop', name: 'Late drop' },
-      { kind: 'air', name: 'Air 360, rail grab', spins: 2, held: 1 }, { kind: 'tube', name: 'Deep barrel', secs: 6 }, { kind: 'tube', name: 'Barrel', secs: 1 },
+      { kind: 'air', name: 'Air 360, rail grab', spins: 2, held: 1 }, { kind: 'air', name: 'Backflip', flips: 1 }, { kind: 'turn', name: 'Tail slide' }, { kind: 'tube', name: 'Deep barrel', secs: 6 }, { kind: 'tube', name: 'Barrel', secs: 1 },
     ],
     mark: 9.4, made: true, full: true, size: 'giant', mode: 'manual',
   });

@@ -358,9 +358,27 @@ export function withoutShadows(id) {
   return NO_SHADOWS[key];
 }
 
+/*
+ * The New art style row's On: the same numbers, marked for the maps that have
+ * a look of that kind (sunlooks.js) to be lit by it. A mark and not a preset,
+ * because it goes with any of them, Shadows off too. With the row off, which
+ * is how it ships (the owner, 2026-12-22: "put it on a toggle default to
+ * off"), a world is handed exactly what it was handed before there was one.
+ * Cached for the same reason as the above.
+ */
+const NEW_ART = new Map();
+export function withNewArt(quality) {
+  const p = qualityFor(quality);
+  if (!NEW_ART.has(p)) {
+    NEW_ART.set(p, Object.freeze({ ...p, newArt: true }));
+  }
+  return NEW_ART.get(p);
+}
+
 /* What a world is built from, given the pilot's settings. */
 export function qualityOf(settings) {
-  return settings.shadowsOff ? withoutShadows(settings.graphics) : normalizeGraphics(settings.graphics);
+  const q = settings.shadowsOff ? withoutShadows(settings.graphics) : normalizeGraphics(settings.graphics);
+  return settings.newArt === true ? withNewArt(q) : q;
 }
 
 export function graphicsLabel(id) {

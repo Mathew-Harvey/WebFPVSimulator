@@ -2029,6 +2029,13 @@ const DEFAULTS = {
    */
   shadowsOff: false,
   /*
+   * The new art style, off until the owner says otherwise (2026-12-22: "Push
+   * the art style to main, put it on a toggle default to off"). So far it is
+   * one low sun, its shadows and its air, on The town and Hibari Yard:
+   * src/render/sunworld.js. Changing it on one of those rebuilds the world.
+   */
+  newArt: false,
+  /*
    * Race time: 'track' flies a five inch race at the time its author chose,
    * 'day' and 'night' override it on every track (the owner's ask of
    * 2026-11-03). A string so loadSettings' typeof gate accepts it; anything
@@ -12509,6 +12516,14 @@ export class Ui {
               : 'On: the sun casts shadows, at this preset\'s detail. Turn it off if the picture is slow or the shadow edges bother you. Changing this rebuilds the world.',
           normalizeGraphics(s.graphics) !== 'low' && !s.shadowsOff,
           (v) => { if (normalizeGraphics(s.graphics) !== 'low') { s.shadowsOff = !v; } },
+        ),
+        toggle(
+          'New art style',
+          s.newArt
+            ? 'On: The town and Hibari Yard in the new look, with one low warm sun and long shadows. An early look, and the other maps are as they were. Changing this rebuilds the world.'
+            : 'Off: every map as you know it. On is an early look at a new style, with one low warm sun and long shadows, on The town and Hibari Yard for now. Changing this rebuilds the world.',
+          Boolean(s.newArt),
+          (v) => { s.newArt = Boolean(v); },
         ),
         choice(
           'Race time',
@@ -26477,10 +26492,12 @@ export class Ui {
     if (action === 'fly') {
       this.seatCraftForCourse();
     }
-    if (action === 'fly' && this.tell3d()) {
+    /* Both are about the quad, and a rider on their way to a bike
+     * (src/game/ride.js) is not flying one: they are asked at the next Fly. */
+    if (action === 'fly' && !this.rideAsk && this.tell3d()) {
       return;
     }
-    if (action === 'fly' && this.tellRealPhysics()) {
+    if (action === 'fly' && !this.rideAsk && this.tellRealPhysics()) {
       return;
     }
     if (action === 'fly' && !this.seatMatchesMode()) {

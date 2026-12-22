@@ -245,6 +245,30 @@ export class RideBars {
     this.one = new THREE.Vector3(1, 1, 1);
   }
 
+  /* The rig in a kit's two colours, the bike's and the jersey's: what is seen
+   * from the helmet is what the film shows from outside. */
+  kit(frame, jersey) {
+    const F = new THREE.Color(frame);
+    const J = new THREE.Color(jersey);
+    const to = [
+      [C.frame, F], [C.frameDark, F.clone().multiplyScalar(0.62)], [C.sleeve, J], [C.cuff, J.clone().multiplyScalar(0.55)], [C.band, F], [C.gloveAccent, J],
+    ].map(([hex, c]) => [new THREE.Color(hex), c]);
+    this.plain = this.plain || this.geos.map((g) => g.attributes.color.array.slice());
+    this.geos.forEach((g, n) => {
+      const was = this.plain[n];
+      const a = g.attributes.color;
+      for (let i = 0; i < was.length; i += 3) {
+        const hit = to.find(([h]) => Math.abs(h.r - was[i]) + Math.abs(h.g - was[i + 1]) + Math.abs(h.b - was[i + 2]) < 1e-4);
+        if (hit) {
+          a.array[i] = hit[1].r;
+          a.array[i + 1] = hit[1].g;
+          a.array[i + 2] = hit[1].b;
+        }
+      }
+      a.needsUpdate = true;
+    });
+  }
+
   /* `body` the bike's matrix, `steer` radians (left +), `roll` the wheel's
    * angle, `sag` the fork's travel used, metres, `rise` how far the bars
    * have rattled up. */

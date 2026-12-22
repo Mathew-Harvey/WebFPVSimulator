@@ -4633,7 +4633,7 @@ async function sceneDownhill() {
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.until("document.querySelector('.ride-credit').textContent === 'Filmed by Kite Runner'", 30000).catch(() => {});
     await shot('edit');
-    check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-panel').textContent")));
+    check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-done').textContent")));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
     check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));
@@ -4740,6 +4740,8 @@ async function sceneSurf() {
     await page.evaluate(`(() => { window.__rideShot = setInterval(() => { const g = ${guest}; if (g) window.__setCam(g.x + 11, g.y + 0.5, g.z + 8, g.x - 1, g.y + 1.5, g.z); }, 16); return 1; })()`);
     await page.until(`(() => { const g = ${guest}; return Boolean(g) && g.z > -90 && g.z < 90; })()`, 40000).catch(() => {});
     await shot('friend-surfs');
+    kite.s.link.raceSend({ t: 'drMark', marks: [74], kit: 4 });
+    check('a friend is in the suit they picked', await page.until(`(() => { const g = ${guest}; return Boolean(g) && ${DH}.bikes.all[g.i].kit === 4; })()`, 60000).then(() => true, () => false));
     await page.evaluate('(() => { clearInterval(window.__rideShot); window.__setCam(null); return 1; })()');
 
     hands = 'film';
@@ -4752,6 +4754,7 @@ async function sceneSurf() {
       const p = unwire({ ...me }, brk, sea());
       return Math.hypot(p.px - at[1], p.pz - at[2]) < 12;
     }, 40000, 200));
+    check('and hears what the judges gave the page, and its suit', await until(() => said.some((h) => h.name === 'drMark' && Array.isArray(h.data.marks) && h.data.kit === 0), 20000), said.map((h) => h.name).join());
     check('the friend is a camera on the ride', await page.until(`${R}.live().some((f) => f.name === 'Kite Runner' && !f.bot)`, 20000).then(() => true, () => false));
     kite.s.link.raceSend({ t: 'drStart' });
     check('a round holds the surfer for the next wave', await page.until(`${R}.gateUntil > 0`, 10000).then(() => true, () => false));
@@ -4764,6 +4767,13 @@ async function sceneSurf() {
     await wait(1500);
     await shot('friends-camera');
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    /* and the friend on a board as well: one heat between them */
+    hands = 'surf';
+    kite.s.link.raceSend({ t: 'drMark', marks: [74, 31], kit: 4 });
+    check('a friend surfing is in the page\'s heat, with their marks', await page.until(`${R}.standings().some((q) => q.name === 'Kite Runner' && q.marks.join() === '7.4,3.1' && !q.me)`, 60000).then(() => true, () => false), JSON.stringify(await page.evaluate(`${R}.standings()`)));
+    await wait(1300);
+    kite.s.link.raceSend({ t: 'drMark', marks: [74, 31, 88], kit: 4 });
+    check('and a new one is called out', await page.until(`/Kite Runner: 8.8/.test(${R}.note)`, 20000).then(() => true, () => false), await page.evaluate(`${R}.note`));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
     check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));

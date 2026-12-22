@@ -5099,7 +5099,8 @@ export async function boot({ loading, bootStart, mapId }) {
         if (view.downhill.unwire) {
           view.downhill.unwire(pose);
         }
-        view.downhill.guest(id, pose, pilot.handle, ovNow);
+        const mate = together.surfMark(id);
+        view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1);
       }
       mpRiders.add(id);
     } else {
@@ -5524,7 +5525,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHz = eye.z;
     const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
     if (w) {
-      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
@@ -9119,6 +9120,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && wantId === view.id
       && wantQ === view.graphics
       && Boolean(ui.settings.shadowsOff) === Boolean(view.shadowsOff)
+      /* Only a map that has a new look says which one it wears. */
+      && (view.newArt === undefined || Boolean(ui.settings.newArt) === view.newArt)
       /* Only a race track reads Race time, so only one is rebuilt for it. */
       && (wantId !== 'custom' || view.raceTime === 'n/a' || raceTimeOf(ui.settings) === view.raceTime)
       && wantedCourseKey(wantId) === loadedCourseKey(view);
@@ -9176,6 +9179,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const previous = view.id;
     const previousGraphics = view.graphics;
     const previousShadowsOff = Boolean(view.shadowsOff);
+    const previousNewArt = view.newArt;
     /*
      * The published map each side of the swap flies, when it is the built
      * world. The failure below names the one that would not build by its
@@ -9225,6 +9229,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.settings.map = previous;
       ui.settings.graphics = previousGraphics;
       ui.settings.shadowsOff = previousShadowsOff;
+      if (previousNewArt !== undefined) {
+        ui.settings.newArt = previousNewArt;
+      }
       sharedMap = previousShared;
       ui.setSharedMap(sharedMap);
       try {
@@ -12600,6 +12607,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return performance.now() - rideHeld < 15000;
   }
+  let rideAgain = false;
   /* Another circuit, picked in the race cars' own garage: its map is built
    * as a card's would be, and the driver is in the car again when it is up. */
   function toTrack(id) {
@@ -12641,12 +12649,32 @@ export async function boot({ loading, bootStart, mapId }) {
           return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
         begin: () => Boolean(together && together.driftStart()),
+        /* the friends surfing with this page, and what each has been given */
+        mates: () => {
+          const out = [];
+          for (const id of mpRiders) {
+            const m = together && together.surfMark(id);
+            const p = m && together.pilotOf(id);
+            if (p) {
+              out.push({ id, name: p.handle, marks: m.marks });
+            }
+          }
+          return out;
+        },
+        tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         board: gameBoard,
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
+      /* The page before the ride, on the way in: not in a room, where a round
+       * may be about to drop its gate, and not when the same rider is put back
+       * on the same hill after a graphics setting. */
+      if (rideGame.setUp && !rideAgain && !(together && together.room && together.room())) {
+        rideGame.setUp();
+      }
+      rideAgain = false;
     }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
       rideLoading = false;
     });
@@ -12726,6 +12754,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     } else if (rideGame && what === 'ghost') {
       rideGame.toggleGhost();
+    } else if (rideGame && what === 'setup' && rideGame.setUp) {
+      rideGame.setUp();
     } else if (rideGame && what === 'size' && rideGame.nextSize) {
       rideGame.nextSize();
     }
@@ -12793,6 +12823,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
+    } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
+      /* backed out of on the way, and flying somewhere else: forgotten */
+      ui.rideAsk = false;
     }
     if (!rideGame) {
       return;
@@ -12803,6 +12836,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const again = mode !== 'title' && !rideGame.film && view && view.downhill && view.id === rideView.id;
       rideStop();
       ui.rideAsk = Boolean(again);
+      rideAgain = Boolean(again);
       return;
     }
     poseLock = true;
@@ -17732,6 +17766,8 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The Shadows row, because Medium with it Off is a lighter machine than
      * the report's graphics field says. */
     shadowsOff: Boolean(ui.settings.shadowsOff),
+    /* The New art style row: other light and other shaders on its maps. */
+    newArt: Boolean(ui.settings.newArt),
     /* Auto graphics: its resolution factor now, and whether it moved the
      * preset this session. Null when the pilot fixed a preset by hand. */
     auto: ui.settings.graphicsAuto
@@ -18239,6 +18275,7 @@ export async function boot({ loading, bootStart, mapId }) {
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
     nearBands: Boolean(view.nearBands),
+    newArt: view.newArt ?? null,
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

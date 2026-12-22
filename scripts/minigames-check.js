@@ -1735,6 +1735,21 @@ async function sceneDrive() {
     check('Enter is on the line', t0 === 'wait', t0);
     await sleep(700);
     check('where nothing runs until the gas is used', await ev(`${R} return r.state === 'wait' && r.runMs === 0;`));
+    /* What the first slide and the first look from the seat are drawn with is
+     * made on the line (Drive.warm): made mid run, each was a late frame. */
+    const made = JSON.parse(await ev(`${R}
+      const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
+      const seen = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+      const P = WebGL2RenderingContext.prototype; const out = []; const real = {};
+      for (const k of ['linkProgram', 'texImage2D', 'texStorage2D']) { real[k] = P[k]; P[k] = function (...a) { out.push(k + ' at ' + Math.round(r.runMs)); return real[k].apply(this, a); }; }
+      const bot = new DriftBot(r.C, planOf(r.C, 1), 3); r.held = false; const cam = r.prefs.cam; let smoke = 0;
+      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      for (let n = 0; n < 720; n += 1) { r.me.input.throttle = 1; r.frame(16.7, null, false); if (n % 40 === 0) await seen(); if (n === 600) r.prefs.cam = 'seat'; smoke = Math.max(smoke, r.me.pose[22], r.me.pose[23]); }
+      for (const k of Object.keys(real)) P[k] = real[k];
+      delete r.readHands; r.prefs.cam = cam; const at = r.runMs; r.restart();
+      return JSON.stringify({ out, smoke, at });`));
+    check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
+    await until(`${R} return r.state === 'wait';`, 3000);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);

@@ -86,7 +86,7 @@ import { readCounterBest, writeCounterBest } from './game/counterbest.js';
 import { GhostBook, GhostLap, GhostRecorder } from './game/ghost.js';
 import { buildGhostCraft } from './render/ghostcraft.js';
 import { buildPropView } from './render/propview.js';
-import { warmPrograms } from './render/warm.js';
+import { warmPrograms, warmScene } from './render/warm.js';
 import { decodeGhost, encodeGhost, ghostFromBase64, ghostToBase64 } from './share/ghostdata.js';
 import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleClock, readVehicles, makeVehiclePoses, moverVelocityInPlant, vehicleSurfaceInPlant } from './game/plantworld.js';
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
@@ -12651,6 +12651,11 @@ export async function boot({ loading, bootStart, mapId }) {
         canvas: shell.renderer.domElement,
         scene: at.scene,
         wear: at.wearLight,
+        /* what the game has made, sent and linked now and not mid run */
+        warm: () => {
+          const p = at.post;
+          return warmScene(shell.renderer, at.scene, shell.camera, p ? (p.rtScene || (p.composer && p.composer.renderTarget1) || null) : null);
+        },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),

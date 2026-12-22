@@ -151,6 +151,9 @@ export const HANDS = {
   mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
 };
 
+/* and what it adds to them behind another car */
+export const CH = { see: 0.45, hard: 0.8, late: 0.8 };
+
 export class DriftBot {
   constructor(course, plan, seed = 1) {
     this.C = course;
@@ -196,6 +199,8 @@ export class DriftBot {
     const ahead = on.s + iL * C.ds;
     let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
     let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
+    /* how far too near the car ahead it is about to be, 0 to 1 */
+    let close = 0;
     if (lead) {
       /* the chase: the lead's own line a little inside it, its angle, and
        * its speed with what is left of the gap closed */
@@ -208,9 +213,14 @@ export class DriftBot {
       d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.4;
       const room = gap - car.spec.length - S.gap;
       const lv = Math.sqrt(lead.vx * lead.vx + lead.vz * lead.vz);
-      const follow = lv + clamp(room * 0.75, -6, 9);
+      /* what it is gaining eats the gap before the gas can answer, so the
+       * room is what will be left of it, not what there is */
+      const gain = v - lv;
+      const left = room - Math.max(0, gain) * CH.see;
+      const follow = lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9);
       pace = Math.min(pace * (1.02 + 0.1 * clamp((gap - 9) / 12, 0, 1)), Math.max(4, follow));
       this.chase = gap;
+      close = clamp(-left / 3, 0, 1);
     }
     const half = C.half - 1.2;
     d = clamp(d, -half, half);
@@ -281,7 +291,7 @@ export class DriftBot {
       const short = Math.abs(want) - out;
       /* more gas for more angle, and off it when there is too much */
       gas = clamp(H.gas + short * H.feed - over * H.slow - miss * H.lift, 0, 1);
-      brake = clamp((over - H.late) * 0.2, 0, 0.6);
+      brake = clamp((over - H.late * (1 - close * CH.late)) * 0.2, 0, 0.6);
       gas = Math.min(gas, 1 - 0.8 * clamp((over - H.fast) / 3, 0, 1));
       if (brake > 0) {
         gas = Math.min(gas, 0.3);

@@ -288,8 +288,17 @@ for (const [name, [doc, parts, grass]] of Object.entries(ROADS)) {
       check(`${SKILLS[skill].name} in ${id} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
     }
   }
-  const R = drive(C, W, grass || PAVED, [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
-  check('a Legend chases a Pro round it', R.list[0].went >= C.runLength && R.list[1].went > C.runLength * 0.9 && R.gap / R.n < 16 && R.over === 0, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${R.list[1].lost}`);
+  /* tandem: near enough to be one, and not by leaning on the car ahead */
+  for (const [lead, chase] of [
+    [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }],
+    [{ id: 'e82', skill: 1 }, { id: 'r32', skill: 2 }],
+    [{ id: 'e82', skill: 2 }, { id: 'e82', skill: 2 }],
+    [{ id: 'r32', skill: 1 }, { id: 'r32', skill: 1 }],
+  ]) {
+    const R = drive(C, W, grass || PAVED, [lead, chase]);
+    const q = R.list[1];
+    check(`a ${SKILLS[chase.skill].name} in ${chase.id} chases a ${SKILLS[lead.skill].name} in ${lead.id}`, R.list[0].went >= C.runLength && q.went > C.runLength * 0.9 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
+  }
 }
 check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 

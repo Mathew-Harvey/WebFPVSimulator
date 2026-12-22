@@ -27,6 +27,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { CarFx } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
@@ -88,6 +89,14 @@ export function driftOf(dh, map) {
     },
     floor: (x, z) => dh.ground.floor(x, z),
     tyres: () => ({ ground: tyreGround() }),
+    /* every circuit there is, for the set up page's row: what it is called,
+     * its stretches, and what the best on one is kept under */
+    tracks: Object.keys(STRETCHES).filter((id) => mapById(id).id === id).map((id) => ({
+      id,
+      name: mapById(id).name,
+      parts: STRETCHES[id].map((s) => s[0]),
+      best: STRETCHES[id].map((s) => `${id}:${s[1]}`),
+    })),
     parts: STRETCHES[dh.id].map((s) => s[0]),
     courseFor: (which, from) => circuitCourse(dh.id, name, which, from),
     wallsFor: (C) => {

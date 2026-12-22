@@ -58,11 +58,17 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
 const BEST = 'webfpv.drive.best.v1.';
 const GHOST = 'webfpv.drive.ghost.v1.';
+/* A run asked for on a circuit that was not up yet: kept here while its map
+ * is built (toTrack in src/main.js). */
+let then = false;
 const JUDGE_EVERY = 8;
 /* How far back the chasing car starts, m, and how near two totals are when
  * nobody has won: they run it again. */
 const GRID_GAP = 9;
 const AGAIN = 2;
+/* How loud the cars are: as loud as a quad flown hard and a little over, with
+ * the soft clip at the end of the chain left alone (src/render/audio.js). */
+const LOUD = 0.6;
 const COUNT_MS = 3000;
 const OUT_MS = 1700;
 /* where a steering wheel's set up is kept: src/input/wheel.js */
@@ -79,6 +85,13 @@ const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wh
  * built map is a pilot's own road, and a score on it is theirs. */
 const BOARDS = {
   drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
+};
+
+/* what each car is like, in a line */
+const SAID = {
+  r32: 'Long, square, one big turbo. It lets go slowly.',
+  e82: 'Short and light. Quick to swap sides.',
+  v8: 'Big, heavy and no turbo. It pulls the moment you ask.',
 };
 
 const MODES = [
@@ -112,6 +125,7 @@ function prefs() {
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
     part: p.part && typeof p.part === 'object' ? p.part : {},
+    ring: typeof p.ring === 'string' ? p.ring : '',
     /* the driver's seat: how wide it sees, up and down, in degrees; how much
      * the head turns into a slide; whether the wheel is drawn */
     wide: Number.isFinite(p.wide) ? clamp(p.wide, 28, 90) : 64,
@@ -257,7 +271,7 @@ export class Drive {
     if (this.hud) {
       this.mountTouch();
     }
-    this.sound = env.audio ? new CarSound(env.audio, { voice: 'six', redline: DRIFT_CARS[this.prefs.car].redline }) : null;
+    this.sound = null;
     this.sound2 = null;
     this.wheel = null;
     this.jolt = 0;
@@ -272,11 +286,26 @@ export class Drive {
       });
     }
     this.toGarage();
+    const go = then;
+    then = false;
+    if (this.parts) {
+      this.prefs.ring = dh.id;
+      write(PREFS, this.prefs);
+      if (go && !this.friends()) {
+        this.begin();
+      }
+    }
+  }
+
+  /* The circuit that is picked, when it is not the one that is up. */
+  away() {
+    const { tracks, id } = this.dh;
+    return (tracks && this.track && this.track !== id && !this.friends() && tracks.find((q) => q.id === this.track)) || null;
   }
 
   /* The road to be driven now: the map's own, or the stretch that is picked. */
-  part() {
-    return clamp(Math.round((this.prefs.part || {})[this.dh.id]) || 0, 0, this.parts.length - 1);
+  part(id = this.dh.id, n = this.parts.length) {
+    return clamp(Math.round((this.prefs.part || {})[id]) || 0, 0, n - 1);
   }
 
   road() {
@@ -355,9 +384,21 @@ export class Drive {
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
     this.me.seat(this.C.startS, 0);
-    if (this.sound) {
-      this.sound.redline = DRIFT_CARS[id].redline;
+    this.voice('sound', id);
+  }
+
+  /* The sound of the car that is being driven, or of the other one: each car
+   * has its own engine, so another car in the seat is another sound. */
+  voice(slot, id) {
+    const { audio } = this.env;
+    const { voice, redline } = DRIFT_CARS[id];
+    if (!audio || (this[slot] && this[slot].voiceName === voice)) {
+      return;
     }
+    if (this[slot]) {
+      this[slot].dispose();
+    }
+    this[slot] = new CarSound(audio, { voice, redline, ...(slot === 'sound' ? { level: LOUD } : { lite: true, level: LOUD * 0.85 }) });
   }
 
   dress(car) {
@@ -381,9 +422,7 @@ export class Drive {
       this.them.mine = this.prefs.car;
       this.bot = new DriftBot(this.C, planOf(this.C, this.prefs.skill), 3 + this.prefs.skill);
       this.lead = {};
-      if (this.env.audio && !this.sound2) {
-        this.sound2 = new CarSound(this.env.audio, { voice: 'four', lite: true, redline: DRIFT_CARS[id].redline, level: 0.8 });
-      }
+      this.voice('sound2', id);
     }
     return this.them;
   }
@@ -447,11 +486,13 @@ export class Drive {
     const s = DRIFT_CARS[f.car];
     const rows = this.rows();
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
-    const said = f.mode === 'battle' ? '' : (this.best && this.best.total ? `Best here: ${this.best.total}, ${this.best.grade}` : '');
+    const away = this.away();
+    const best = away ? read(BEST + away.best[this.part(away.id, away.parts.length)], null) : this.best;
+    const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${best.total}, ${best.grade}` : '');
     return {
-      tag: this.C.name,
+      tag: away ? away.name : this.C.name,
       title: s.name,
-      line: f.car === 'r32' ? 'Long, square, one big turbo. It lets go slowly.' : 'Short and light. Quick to swap sides.',
+      line: SAID[f.car],
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
@@ -462,6 +503,12 @@ export class Drive {
       ],
       keys: this.help(),
     };
+  }
+
+  /* The best on the stretch that is picked, on a circuit that is not up. */
+  bestThere(q, what) {
+    const b = read(BEST + q.best[this.part(q.id, q.parts.length)], null);
+    return b && Number.isFinite(b[what]) ? b[what] : null;
   }
 
   /* What the pause's rows are set to now, by what each does. */
@@ -507,7 +554,29 @@ export class Drive {
         },
       },
     ];
-    if (this.parts) {
+    const away = this.away();
+    if (this.parts && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
+      const all = this.dh.tracks;
+      const i = all.findIndex((q) => q.id === (this.track || this.dh.id));
+      rows.unshift({
+        name: 'Track',
+        value: all[i].name,
+        turn: (d) => {
+          this.track = all[(i + d + all.length) % all.length].id;
+        },
+      });
+    }
+    if (away) {
+      const n = away.parts.length;
+      const i = this.part(away.id, n);
+      rows.push({
+        name: 'Stretch',
+        value: f.mode === 'free' ? 'The whole lap' : away.parts[i],
+        turn: (d) => {
+          f.part = { ...f.part, [away.id]: (i + d + n) % n };
+        },
+      });
+    } else if (this.parts) {
       const free = f.mode === 'free';
       const n = this.parts.length;
       const i = this.part();
@@ -525,7 +594,7 @@ export class Drive {
       rows.push({
         name: 'Rival',
         value: SKILLS[f.skill].name,
-        small: this.wins >= f.skill ? 'Beaten here' : 'Not beaten here yet',
+        small: (away ? this.bestThere(away, 'beat') ?? -1 : this.wins) >= f.skill ? 'Beaten here' : 'Not beaten here yet',
         turn: (d) => {
           f.skill = (f.skill + d + SKILLS.length) % SKILLS.length;
         },
@@ -618,6 +687,12 @@ export class Drive {
   /* ---------------------------------------------------------------- */
 
   begin(mode = this.prefs.mode) {
+    if (this.state === 'garage' && this.away()) {
+      then = true;
+      write(PREFS, this.prefs);
+      this.env.toTrack(this.track, 'drift');
+      return;
+    }
     this.mode = mode;
     this.round = 0;
     this.score = [null, null];
@@ -1814,6 +1889,7 @@ export class Drive {
   }
 
   /* What the sound needs of a car. */
+  /* What a car is heard by. Nothing of this page is read, so a check can ask. */
   heard(e, idle = false) {
     const H = e.hears || (e.hears = {});
     const c = e.car;
@@ -1822,7 +1898,9 @@ export class Drive {
     H.load = idle ? 0 : c.throttleAt;
     H.boost = c.boost || 0;
     H.blow = c.blow || 0;
-    H.cut = c.limitT > 0 || c.cut > 0 ? 1 : 0;
+    /* on the limiter the spark goes and comes back a dozen times a second,
+     * and that is what is heard: not one long quiet */
+    H.cut = c.cut > 0 ? 1 : 0;
     H.gear = c.gear;
     H.v = c.speed;
     H.howl = Math.max(W[2].load > 200 ? W[2].speed : 0, W[3].load > 200 ? W[3].speed : 0, (W[0].speed + W[1].speed) * 0.4);
@@ -1841,8 +1919,7 @@ export class Drive {
     e.popT = (e.popT || 0) - dt;
     if ((h.pop || (e.car.limitT > 0 && e.car.throttleAt > 0.6)) && e.popT <= 0) {
       e.popT = 0.06 + 0.1 * Math.random();
-      const z = body.id === 'e82' ? -0.37 : 0.5;
-      const x = body.tail - 0.14;
+      const [x, z] = body.pipe;
       this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
@@ -1960,7 +2037,8 @@ export class Drive {
     while (gear < 5 && v > top[gear] * 0.92) {
       gear += 1;
     }
-    const S = DRIFT_CARS[best.body.id] || this.me.car.spec;
+    H.id = DRIFT_CARS[best.body.id] ? best.body.id : CARS[0];
+    const S = DRIFT_CARS[H.id];
     H.rpm = clamp(smoke > 0.1 ? 0.62 + 0.3 * (v / 30) : v / top[gear], 0.16, 1) * S.redline;
     H.load = p[P.throttle];
     H.boost = smoke > 0.1 ? 0.7 : 0.2;
@@ -1985,8 +2063,8 @@ export class Drive {
       this.sound.frame(ms, this.heard(this.me), quiet);
     }
     const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
-    if (mate && !this.sound2) {
-      this.sound2 = new CarSound(this.env.audio, { voice: 'four', lite: true, redline: 7600, level: 0.8 });
+    if (mate) {
+      this.voice('sound2', mate.id);
     }
     if (this.sound2) {
       const e = mate || this.them;

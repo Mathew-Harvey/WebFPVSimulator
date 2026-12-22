@@ -56,16 +56,29 @@ const BASE = {
 export const DRIFT_CARS = {
   /* Six cylinders in line and one big turbo: nothing, then all of it. */
   r32: {
-    ...BASE, id: 'r32', name: 'Six',
+    ...BASE, id: 'r32', name: 'Six', voice: 'six',
     torque: [[900, 230], [2500, 330], [3600, 480], [4500, 575], [5800, 580], [6800, 520], [7800, 430], [8400, 250]],
     boost: { from: 2200, full: 4300, rise: 4.2, share: 0.42 },
   },
   /* Shorter, lighter at the back and quicker to swap sides. */
   e82: {
-    ...BASE, id: 'e82', name: 'Coupe',
+    ...BASE, id: 'e82', name: 'Coupe', voice: 'four',
     mass: 1190, inertia: 1720, wheelbase: 2.66, frontShare: 0.52, trackF: 1.55, trackR: 1.55, cg: 0.45,
     torque: [[900, 300], [2000, 460], [3000, 530], [5000, 530], [6200, 490], [7300, 410], [8000, 240]],
     redline: 7300,
     boost: { from: 1500, full: 3000, rise: 7, share: 0.3 },
+  },
+  /* A big eight with nothing to wait for, and the weight of it: slow to turn
+   * in, slow to come back, and it pulls in any gear at all. */
+  v8: {
+    ...BASE, id: 'v8', name: 'Eight', voice: 'eight',
+    length: 4.55, width: 1.86,
+    mass: 1350, inertia: 2120, inertiaP: 1900, inertiaR: 530,
+    wheelbase: 2.74, frontShare: 0.54, trackF: 1.6, trackR: 1.61, cg: 0.48,
+    gripR: 1.18, springF: 66000, springR: 50000, dampF: 5100, dampR: 4300,
+    torque: [[800, 430], [1800, 560], [3200, 660], [4600, 690], [5600, 650], [6500, 540], [7000, 300]],
+    idle: 820, launch: 4200, redline: 6600, engineI: 0.23, final: 3.5, brake: 8200,
+    /* what a bot leaves in hand for the weight of it */
+    poise: 0.96,
   },
 };

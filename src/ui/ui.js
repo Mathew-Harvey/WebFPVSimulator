@@ -3310,17 +3310,21 @@ export function readGameBests() {
   } catch (e) {
     /* No storage, or not a best: nothing to show. */
   }
-  /* The drift game's: the best judged run on any road. */
+  /* The drift game's: the best judged run on any road, a stretch of a circuit
+   * among them. */
   let run = null;
-  for (const id of ['drift', 'dock', 'ekimae']) {
-    try {
-      const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${id}`) || 'null');
-      if (v && v.total > 0 && (!run || v.total > run.total)) {
-        run = v;
+  try {
+    const st = globalThis.localStorage;
+    for (let i = 0; i < st.length; i += 1) {
+      if (st.key(i).startsWith('webfpv.drive.best.v1.')) {
+        const v = JSON.parse(st.getItem(st.key(i)) || 'null');
+        if (v && v.total > 0 && (!run || v.total > run.total)) {
+          run = v;
+        }
       }
-    } catch (e) {
-      /* No storage, or not a best: nothing to show. */
     }
+  } catch (e) {
+    /* No storage, or not a best: nothing to show. */
   }
   if (run) {
     words['mg-drive'] = `Best run ${Math.round(run.total)}`;
@@ -15756,6 +15760,8 @@ export class Ui {
      * and this one goes past it, so Back to Mini games was the cover */
     this.gameReturn = true;
     this.gameLast = 'mg-drive';
+    /* a circuit has two kinds of car on it, and gives the race's unless told */
+    this.rideWheels = to.wheels;
     this.playMapGame(to.map, to.how === 'friends');
   }
 
@@ -25937,6 +25943,7 @@ export class Ui {
     }
     if (action.startsWith('gate-gtring')) {
       this.rideAsk = action.endsWith('-ride') || this.rideAsk;
+      this.rideWheels = '';
       this.playMapGame(lastRing(), action.endsWith('-room'));
       return;
     }

@@ -3028,6 +3028,7 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     }
     fightHud = fightHuds[kind];
+    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
     fightBest = readFightBest();
@@ -4972,6 +4973,11 @@ export async function boot({ loading, bootStart, mapId }) {
   const ovCtl = { x: 0, z: 0, y: 0, turn: 0, tilt: 0, fast: false };
   const ovKeepAt = { x: 0, y: 0, z: 0 };
   let ovKeepSeen = false;
+  /* Who in the room is on a bike, by id, for the round's table; and the
+   * turn from a bike's nose to a quad's, for the camera that watches. */
+  const mpRiders = new Set();
+  const watchQuat = new THREE.Quaternion();
+  const BIKE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
   const mpDraw = (id, pose, pilot) => {
     /* A ribbon cutting room's game draws every pilot's ribbon from here. */
     if (fightGame && fightGame.room) {
@@ -4981,6 +4987,19 @@ export async function boot({ loading, bootStart, mapId }) {
      * with their name only in sight (src/render/infected.js roomPilot). */
     const drawnAs = fightKind === 'infected' && fightGame && fightGame.room && fightView && fightView.roomPilot
       ? fightView.roomPilot(fightGame, id, pilot) : pilot;
+    /* On a bike (src/game/ride.js), and this map has them: the bike is the
+     * map's to draw. Off one, and this page riding: another lens on it. */
+    if (pose.ride) {
+      if (view && view.downhill) {
+        view.downhill.guest(id, pose, pilot.handle, ovNow);
+      }
+      mpRiders.add(id);
+    } else {
+      mpRiders.delete(id);
+      if (rideGame) {
+        rideGame.filmer(id, pilot.handle, Boolean(pilot.bot), pose.px, pose.py, pose.pz, pose.qx, pose.qy, pose.qz, pose.qw, ovNow);
+      }
+    }
     const dx = pose.px - mpHx;
     const dy = pose.py - mpHy;
     const dz = pose.pz - mpHz;
@@ -5008,6 +5027,16 @@ export async function boot({ loading, bootStart, mapId }) {
       watchPose.qz = pose.qz;
       watchPose.qw = pose.qw;
       watchPose.cut = Boolean(pose.cut);
+      if (pose.ride) {
+        /* A bike's nose is +x and its middle is over its wheels; the
+         * camera that follows a quad looks along -z. */
+        watchQuat.set(pose.qx, pose.qy, pose.qz, pose.qw).multiply(BIKE_NOSE);
+        watchPose.py += 0.9;
+        watchPose.qx = watchQuat.x;
+        watchPose.qy = watchQuat.y;
+        watchPose.qz = watchQuat.z;
+        watchPose.qw = watchQuat.w;
+      }
     }
     /* No hello while watching: the pilot's own quad is parked, and the
      * camera passing a pilot is not meeting them. */
@@ -5313,6 +5342,12 @@ export async function boot({ loading, bootStart, mapId }) {
     const session = together.session;
     if (!session) {
       mpAway = null;
+      if (mpRiders.size) {
+        mpRiders.clear();
+        if (view && view.downhill) {
+          view.downhill.sweep(nowWall);
+        }
+      }
       if (mpCraft && mpCraft.group.visible) {
         mpCraft.begin();
         mpCraft.end();
@@ -5379,7 +5414,10 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    if (flying) {
+    if (flying && rideGame) {
+      const w = rideGame.wire();
+      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, false, mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+    } else if (flying) {
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
       const spinning = Boolean(stateCurr) && Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
@@ -5391,6 +5429,13 @@ export async function boot({ loading, bootStart, mapId }) {
     if (same) {
       mpHostId = session.link.hostId;
       session.eachRemote(mpDraw);
+      /* The bots this page flies are not in what it hears. */
+      if (rideGame && fightBots && fightGame && fightGame.room && fightKind === 'drift') {
+        fightGame.eachFlown(rideFilmBot);
+      }
+    }
+    if (view && view.downhill) {
+      view.downhill.sweep(nowWall);
     }
     mpCraft.end();
     if (mpCraft.group.visible && shell.quad.parent && mpCraft.group.parent !== shell.quad.parent) {
@@ -11887,6 +11932,26 @@ export async function boot({ loading, bootStart, mapId }) {
     /* Here and on pointerdown, never inside wakeAudio, which a link's
      * timer also calls: the voice is opened by a gesture or not at all. */
     lapVoice.prime();
+    /* On a bike in a room, the ride's own keys come first: V is its cameras
+     * and Q its whip. And B is on or off the bike, for anybody in a room on
+     * a downhill course. */
+    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && together && together.room && together.room()
+      && !(together.sheetUp && together.sheetUp())) {
+      if (code === 'KeyB' && !repeat && !(rideGame && rideGame.busy())) {
+        if (rideGame) {
+          rideStop();
+        } else {
+          rideStart();
+        }
+        return;
+      }
+      if (rideGame && /^(Key[RVCMQEWASDO]|Arrow\w+|Space)$/.test(code)) {
+        if (!repeat) {
+          rideGame.key(code);
+        }
+        return;
+      }
+    }
     /* A room's sheets, while one is up, and its few keys in flight
      * (src/net/together.js): 1 to 7, Q, Tab, Enter and G. */
     if (together && together.handleKey(code, repeat)) {
@@ -12345,7 +12410,7 @@ export async function boot({ loading, bootStart, mapId }) {
     document.body.classList.remove('is-riding');
   }
   function rideStart() {
-    if (rideGame || rideLoading || !view || !view.downhill || (together && together.room && together.room())) {
+    if (rideGame || rideLoading || !view || !view.downhill) {
       return;
     }
     rideLoading = true;
@@ -12362,6 +12427,7 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        room: () => Boolean(together && together.room && together.room()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
         /* the board's times, on the results: not in the Steam game, which
@@ -12393,6 +12459,52 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     }
   };
+  /* A bot's quad this page flies, to the ride as one more camera: its lens
+   * is its nose, so a turn from its forward and up is all there is. */
+  const rideBotM = new THREE.Matrix4();
+  const rideBotQ = new THREE.Quaternion();
+  const rideBotX = new THREE.Vector3();
+  const rideBotY = new THREE.Vector3();
+  const rideBotZ = new THREE.Vector3();
+  const rideFilmBot = (id, x, y, z, fx, fy, fz, ux, uy, uz) => {
+    rideBotZ.set(-fx, -fy, -fz);
+    rideBotY.set(ux, uy, uz);
+    rideBotX.crossVectors(rideBotY, rideBotZ);
+    rideBotQ.setFromRotationMatrix(rideBotM.makeBasis(rideBotX, rideBotY, rideBotZ));
+    const p = together.pilotOf(id);
+    rideGame.filmer(id, p ? p.handle : 'A bot', true, x, y, z, rideBotQ.x, rideBotQ.y, rideBotQ.z, rideBotQ.w, ovNow);
+  };
+  /* A room's rounds, for a rider: back to the top when one is counted in,
+   * and the gate drops at GO. And, once a room, how to get on a bike. */
+  let rideRoundN = -1;
+  let rideToldRoom = '';
+  let rideTellAt = 0;
+  function rideRoom() {
+    const room = together && together.room ? together.room() : null;
+    if (!room || !view || !view.downhill) {
+      return;
+    }
+    if (rideGame && rideToldRoom !== room.code) {
+      rideToldRoom = room.code;
+    }
+    if (rideToldRoom !== room.code && mode === 'flight' && ui.screen === 'flight') {
+      /* After the room's own welcome, which lies over this line. */
+      rideTellAt = rideTellAt || performance.now() + 9000;
+      if (performance.now() > rideTellAt) {
+        rideToldRoom = room.code;
+        rideTellAt = 0;
+        mpSay('Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+      }
+    }
+    const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;
+    if (!rideGame || !st) {
+      return;
+    }
+    if (st.phase === 'count' && st.n !== rideRoundN) {
+      rideRoundN = st.n;
+      rideGame.gate(together.boardToLocal(st.goAt));
+    }
+  }
   function rideTick(dt) {
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
@@ -14557,6 +14669,9 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = true;
       }
     }
+    if (view && view.downhill) {
+      rideRoom();
+    }
     if (rideGame || ui.rideAsk) {
       rideTick(dt);
     }
@@ -16046,6 +16161,7 @@ export async function boot({ loading, bootStart, mapId }) {
     hits: lastGroundHits,
   });
   window.__ride = () => rideGame;
+  window.__downhill = () => (view && view.downhill ? view.downhill : null);
   window.__setCam = (a, b, c, d, e, f) => {
     camOverride = a == null ? null : [a, b, c, d, e, f];
   };

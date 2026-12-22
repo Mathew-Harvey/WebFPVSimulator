@@ -470,7 +470,9 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
     }
     p.set(pose.px, pose.py, pose.pz);
     q.set(pose.qx, pose.qy, pose.qz, pose.qw);
-    drawn.setScalar(scale / WORLD_SCALE);
+    /* a pilot on a bike is drawn by the map (src/maps/downhill/): the tag
+     * here, over their helmet, and no quad */
+    drawn.setScalar(pose.ride ? 0 : scale / WORLD_SCALE);
     tagMat.uniforms.uLift.value = 0.09 / WORLD_SCALE;
     m4.compose(p, q, drawn);
     body.setMatrixAt(n, m4);
@@ -479,7 +481,7 @@ export function buildRoomCraft({ capacity = 30, whoop = false, scale = 1 } = {})
       discs.setMatrixAt(nd, m4);
       nd += 1;
     }
-    m4.makeTranslation(pose.px, pose.py, pose.pz);
+    m4.makeTranslation(pose.px, pose.py + (pose.ride ? 1.9 : 0), pose.pz);
     tags.setMatrixAt(n, m4);
     /* noTag: a pilot the game hides the name of, for now (Infected's,
      * behind a wall: a name over the scenery would give a hider away). */

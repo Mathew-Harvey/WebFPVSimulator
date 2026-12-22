@@ -53,7 +53,7 @@ import { Film } from '../../game/film.js';
 import { pointAt, legAt } from './course.js';
 import { buildCourse } from './build.js';
 import { ridersOf } from './riders.js';
-import { buildRiders } from './bikes.js';
+import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf } from './skin.js';
 import { cel } from '../city/vendored/core/toon.js';
@@ -62,6 +62,9 @@ import { drawBarriers } from './barriers.js';
 import { sightOf } from './sight.js';
 import { buildConfetti } from './confetti.js';
 import { buildCrowd } from './crowd.js';
+
+/* The judge's slot for this page's own rider; the guests' follow it. */
+const SELF = 32;
 
 const NEAR_R = { medium: 55, high: 75 };
 
@@ -385,10 +388,58 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* THE GAME, for the shell (filmFeed in src/main.js): the judge, which
    * mover slot is which rider, and the course's features as its zones. */
   const film = new Film();
-  film.setCars(R.riders.map((r) => ({
+  /* The room's riders, and this page's own, are riders to the judge too, in
+   * slots of their own over the movers': SELF, then a guest each. */
+  film.setCars([...R.riders.map((r) => ({
     slot: r.slot, group: r.slot, height: 1.7, label: r.name.toUpperCase(),
-  })));
-  film.setGroups(R.riders.map(() => ({ name: 'Rider', size: 1 })));
+  })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
+    slot: SELF + i, group: R.riders.length + i, height: 1.7, label: 'RIDER', friend: true,
+  }))]);
+  film.setGroups([...R.riders, ...Array.from({ length: GUESTS + 1 })].map(() => ({ name: 'Rider', size: 1 })));
+  const people = Array.from({ length: GUESTS + 1 }, () => ({
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
+  }));
+  const asPose = (p, on, g) => {
+    p.on = on;
+    if (on) {
+      p.x = g.x;
+      p.y = g.y;
+      p.z = g.z;
+      p.hx = g.hx;
+      p.hz = g.hz;
+      p.tx = g.hx;
+      p.tz = g.hz;
+      p.vx = g.vx;
+      p.vy = g.vy;
+      p.vz = g.vz;
+      p.speed = Math.sqrt(g.vx * g.vx + g.vz * g.vz);
+    }
+  };
+  /* `self` is the ride mode's { on, x, y, z, hx, hz, vx, vy, vz }. */
+  const self = {
+    on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0,
+  };
+  const posed = (poses) => {
+    const out = R.posed(poses);
+    /* This page's own rider has the course to themselves, so nothing the
+     * page flies films a rider nobody can see. */
+    if (self.on) {
+      for (const r of R.riders) {
+        if (out[r.slot]) {
+          out[r.slot].on = false;
+        }
+      }
+    }
+    asPose(people[0], self.on, self);
+    for (let i = 0; i < GUESTS; i += 1) {
+      const g = riders.guests[i];
+      asPose(people[i + 1], Boolean(g && g.on), g);
+    }
+    for (let i = 0; i <= GUESTS; i += 1) {
+      out[SELF + i] = people[i];
+    }
+    return out;
+  };
   const zones = [];
   const Z = {};
   for (const z of course.zones) {
@@ -405,14 +456,23 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.filmGame = {
     film,
     zones,
-    posed: R.posed,
+    posed,
     kicker: name,
     words: WORDS,
     riders: R.riders,
     ride: R.rideOf,
   };
   map.downhill = {
-    id, course, ground, riders: R, bikes: riders, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), clear: sightOf(C.parts, ground),
+    /* one of a room's riders this frame, and the frame's end */
+    guest(id2, pose, handle, now) {
+      riders.guestPut(id2, pose, handle, now);
+      const i = riders.guests.findIndex((g) => g.id === id2);
+      if (i >= 0) {
+        film.groups[R.riders.length + 1 + i].name = handle || 'Rider';
+      }
+    },
+    sweep: riders.guestSweep,
+    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), clear: sightOf(C.parts, ground),
   };
   map.attract = {
     path: courseTour(course), speed: 9, lookAhead: 20, aimDrop: 4,

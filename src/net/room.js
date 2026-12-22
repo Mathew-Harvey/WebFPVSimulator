@@ -267,12 +267,13 @@ export class RoomSession {
 
   /*
    * This pilot's pose, every frame, in scene world metres, whether the
-   * props are turning, and how many times the craft has been put back.
+   * props are turning, how many times the craft has been put back, and, on a
+   * bike, the bike's bits (pose.js FLAG_RIDE).
    * Sends at most one pose every POSE_INTERVAL_MS, and none when nothing
    * changed but the one copy that says a moving craft stopped. Returns true when one went. Positional, so the frame loop
    * that calls it allocates nothing.
    */
-  uplink(px, py, pz, qx, qy, qz, qw, spinning = false, resets = 0) {
+  uplink(px, py, pz, qx, qy, qz, qw, spinning = false, resets = 0, ride = 0) {
     /* While the board is being reconnected, the direct links carry on:
      * the nearest pilots are still here. */
     if (!this.link.inRoom && !this.peers.links.size) {
@@ -295,7 +296,7 @@ export class RoomSession {
       this.resendAt = 0;
       L.flags = -1;
     }
-    const flags = poseFlags(spinning, resets);
+    const flags = poseFlags(spinning, resets, ride);
     const ix = Math.round(px * this.units);
     const iy = Math.round(py * this.units);
     const iz = Math.round(pz * this.units);

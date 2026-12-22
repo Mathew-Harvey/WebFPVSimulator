@@ -204,7 +204,7 @@ export class Film {
   }
 
   setCars(cars) {
-    this.cars = cars.map((c) => ({ slot: c.slot, group: c.group, height: c.height || 1.3, label: c.label || '' }));
+    this.cars = cars.map((c) => ({ slot: c.slot, group: c.group, height: c.height || 1.3, label: c.label || '', friend: Boolean(c.friend) }));
   }
 
   setGroups(groups) {

@@ -993,7 +993,7 @@ async function sceneRide() {
     }
     check('and a name with an r, a w and an m in it is only a name', top && await ev(`${R} return r.edit !== null && r.state === 'done' && document.querySelector('.name-dialog input').value === 'rwm';`), await ev("return document.querySelector('.name-dialog input').value"));
     await page.tap('Enter');
-    check('then the time goes up, with the flag', await until("const s = window.__rideSent[0]; return Boolean(s && s.name === 'rwm' && s.flag === 'AU' && s.course === 'dhsteps' && s.mode === 'assist' && Number.isInteger(s.ms));", 8000), JSON.stringify(await ev('return window.__rideSent')));
+    check('then the time goes up, with the flag', await until("const s = window.__rideSent[0]; return Boolean(s && s.name === 'rwm' && s.flag === 'AU' && s.hill === 'dhsteps' && s.mode === 'assist' && Number.isInteger(s.ms));", 8000), JSON.stringify(await ev('return window.__rideSent')));
     check('and the rider is on the list, in their place', await until("const e = document.querySelector('.ride-b-rows .is-me'); return Boolean(e && /^4rwm/.test(e.textContent)) && !document.querySelector('.ride-b-post');", 5000), await text('.ride-p-board'));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));

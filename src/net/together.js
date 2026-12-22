@@ -2344,11 +2344,11 @@ export function createTogether(shell) {
       return false;
     }
     if (!driftCan) {
-      toast('Drift Matsuri needs the drift map. Move the room there first.', 'warn');
+      toast('A round needs the map it is filmed on. Move the room there first.', 'warn');
       return true;
     }
     if (session.link.pilots.size + session.link.bots.size < 2) {
-      toast('Drift Matsuri needs two. Add a bot or send the link.', 'warn');
+      toast('A round needs two. Add a bot or send the link.', 'warn');
       return true;
     }
     sendStart({ t: 'drStart' });
@@ -7227,6 +7227,10 @@ export function createTogether(shell) {
         session.link.raceSend(msg);
       }
     },
+    /* The room this page is in, or null. */
+    room: () => (session && session.inRoom ? room() : null),
+    /* Whether a sheet, the overview or a watched pilot has the keys. */
+    sheetUp: () => !modal.hidden || Boolean(overviewing || watching),
     /* A time on the board's clock on this page's. */
     boardToLocal(ms) {
       return race ? race.clock.toLocal(ms) : ms;

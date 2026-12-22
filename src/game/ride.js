@@ -9,6 +9,12 @@
  * sounds (./ridesound.js), the clock with its splits, the screen, and the
  * edit, the run played back as the bot quad filmed it.
  *
+ * IN A ROOM the others see the bike (wire(), which the shell sends in place
+ * of the quad's pose, src/net/pose.js FLAG_RIDE) and film it. Whoever is
+ * filming is handed in every frame (filmer()): their quad is one more
+ * camera on V, live, and what it saw is kept with the run, so the edit is
+ * cut from their footage wherever they had the rider in frame.
+ *
  * FOR THE LATENCY RULE. The quad's plant is held where it stands (the
  * shell's poseLock) and this module is only fetched when somebody rides, so
  * a flight costs one null check a frame for all of it. The ride's own path
@@ -97,6 +103,22 @@ const HEAD_DOWN = 0.37;
 const FOV_HELMET = 88;
 const FOV_FAST = 9;
 const FOV_CHASE = 72;
+const FOV_FRIEND = 78;
+
+/* A friend's lens: the tilt a filming quad's camera is given, and what
+ * counts as having the rider in frame: near enough, far enough, and inside
+ * this much of where the quad looks (a cosine). A filmer not heard for
+ * FILMER_GONE_MS has landed or left. */
+const FILM_TILT = (25 * Math.PI) / 180;
+const FILM_NEAR = 1.2;
+const FILM_FAR = 46;
+const FILM_COS = 0.42;
+const FILMER_GONE_MS = 600;
+/* A shot shorter than this is a glitch and longer than that is dull. */
+const SHOT_MIN_MS = 1100;
+const SHOT_MAX_MS = 6500;
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -134,6 +156,19 @@ export class Ride {
     this.pull = 1;
     this.camPos = null;
     this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
+    /* a room's: whoever is filming, by id, the one V has picked, and the
+     * moment a round's gate drops, on performance.now()'s clock */
+    this.filmers = new Map();
+    this.friend = 0;
+    this.gateUntil = 0;
+    this.gateSaid = 0;
+    this.sent = {
+      x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false,
+    };
+    this.fq = new THREE.Quaternion();
+    this.fl = new THREE.Quaternion();
+    this.fv = new THREE.Vector3();
+    this.fm = new THREE.Matrix4();
     this.state = 'wait';
     this.clockMs = 0;
     /* the same clock for the take, which runs on over the line */
@@ -158,6 +193,9 @@ export class Ride {
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.v3 = new THREE.Vector3();
     this.bikes.solo(this.k);
+    /* on the ramp from the first, so nobody is told of a bike at nowhere */
+    this.model.pose(this.pose);
+    this.place(0);
     this.showTip();
     this.paint();
   }
@@ -195,9 +233,10 @@ export class Ride {
     const tip = el('div', 'ride-tip', '');
     const panel = el('div', 'ride-panel');
     panel.hidden = true;
-    box.append(rush, top, gauge, strip, flash, tip, panel);
+    const credit = el('div', 'ride-credit', '');
+    box.append(rush, top, gauge, strip, flash, credit, tip, panel);
     const H = {
-      box, rush, time, best, split, speed, style, dot, flash, tip, panel, last: {},
+      box, credit, rush, time, best, split, speed, style, dot, flash, tip, panel, last: {},
     };
     this.mountTouch(box);
     root.append(box);
@@ -269,8 +308,9 @@ export class Ride {
     }
     const words = this.hasTouch
       ? 'Drag on the left to steer. Hold Pedal to drop in, and brake before the corners.'
-      : `W or stick forward to drop in. ${this.mode === 'assist' ? 'It brakes for the corners, you pick the line.' : 'Brake before the corners, with S or stick back, and steer through them.'} S on a lip pops. Q and E whip.\nR: top of the hill. V: camera. C: steady cam. M: ${this.mode === 'assist' ? 'Manual' : 'Assisted'}.`;
+      : `W or stick forward to drop in. S on a lip pops, Q and E whip.\n${this.mode === 'assist' ? 'It brakes for the corners, you pick the line.' : 'Brake before the corners, with S or stick back, and steer through them.'}\nR: top of the hill. V: camera${this.env.room && this.env.room() ? ', your friends\' too. B: film instead' : ''}. C: steady cam. M: ${this.mode === 'assist' ? 'Manual' : 'Assisted'}.`;
     this.hud.tip.textContent = words;
+    this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
   }
 
@@ -283,13 +323,118 @@ export class Ride {
   /* What the rider can change                                         */
   /* ---------------------------------------------------------------- */
 
+  /* The helmet, the bot quad, then in a room each filmer's own camera. */
   toggleCam() {
-    this.camMode = this.camMode === 'chase' ? 'helmet' : 'chase';
+    const live = this.live();
+    if (this.camMode === 'helmet') {
+      this.camMode = 'chase';
+    } else {
+      const at = this.camMode === 'friend' ? live.findIndex((f) => f.id === this.friend) + 1 : 0;
+      if (at < live.length) {
+        this.camMode = 'friend';
+        this.friend = live[at].id;
+        this.camPos = null;
+        this.look.ready = false;
+        this.say(`${live[at].name}'s camera`, 900);
+        return;
+      }
+      this.camMode = 'helmet';
+    }
     this.prefs.cam = this.camMode;
     writePrefs(this.prefs);
     this.camPos = null;
     this.look.ready = false;
     this.say(this.camMode === 'chase' ? 'Bot quad cam' : 'Helmet cam', 800);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Who is filming                                                    */
+  /* ---------------------------------------------------------------- */
+
+  /* One of the room's quads this frame, as it is drawn: where it is and
+   * how it is turned, nose along -z. `bot` is the host's or anybody's. */
+  filmer(id, name, bot, x, y, z, qx, qy, qz, qw, now) {
+    let f = this.filmers.get(id);
+    if (!f) {
+      f = { id, q: new THREE.Quaternion() };
+      this.filmers.set(id, f);
+    }
+    f.name = name || 'A friend';
+    f.bot = bot;
+    f.x = x;
+    f.y = y;
+    f.z = z;
+    f.q.set(qx, qy, qz, qw);
+    f.at = now;
+  }
+
+  /* Everybody filming now, people before bots. */
+  live() {
+    const now = performance.now();
+    const out = [];
+    for (const f of this.filmers.values()) {
+      if (now - f.at < FILMER_GONE_MS) {
+        out.push(f);
+      } else {
+        this.filmers.delete(f.id);
+      }
+    }
+    return out.sort((a, b) => (a.bot - b.bot) || (a.id - b.id));
+  }
+
+  /* Whose lens has the rider at x, y, z, or null: a person's before a
+   * bot's, then the nearest. */
+  inFrame(x, y, z) {
+    let best = null;
+    let most = Infinity;
+    for (const f of this.filmers.values()) {
+      const dx = x - f.x;
+      const dy = y - f.y;
+      const dz = z - f.z;
+      const m = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (m < FILM_NEAR || m > FILM_FAR) {
+        continue;
+      }
+      this.fv.set(0, 0, -1).applyQuaternion(this.fq.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(f.q));
+      if ((this.fv.x * dx + this.fv.y * dy + this.fv.z * dz) / m < FILM_COS) {
+        continue;
+      }
+      const w = m + (f.bot ? 1000 : 0);
+      if (w < most) {
+        most = w;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  /* The lens where a filmer's quad is: their own view, brought part of the
+   * way round to the rider, all the way for a bot, whose camera is on a
+   * gimbal. With the rider behind them it is their own view alone. */
+  through(x, y, z, q, bot, tx, ty, tz) {
+    const cam = this.cam;
+    cam[0] = x;
+    cam[1] = y;
+    cam[2] = z;
+    cam[3] = tx;
+    cam[4] = ty;
+    cam[5] = tz;
+    this.useQuat = true;
+    this.fov = FOV_FRIEND;
+    this.quat.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(q);
+    this.v3.set(x, y, z);
+    this.fv.set(tx, ty, tz);
+    this.fm.lookAt(this.v3, this.fv, UP);
+    this.fl.setFromRotationMatrix(this.fm);
+    const off = this.quat.angleTo(this.fl);
+    this.quat.slerp(this.fl, bot ? 1 : (off < 1.25 ? 0.6 : 0));
+    this.bars.group.visible = false;
+  }
+
+  /* The bike as the room is told of it: the last place the rider was, and
+   * not where the edit is playing. */
+  wire() {
+    return this.sent;
   }
 
   toggleSteady() {
@@ -347,6 +492,10 @@ export class Ride {
   }
 
   restart() {
+    if (this.hud) {
+      this.hud.credit.textContent = '';
+      this.hud.last.credit = '';
+    }
     this.model.reset(0.5);
     this.model.style = 0;
     this.state = 'wait';
@@ -421,7 +570,38 @@ export class Ride {
   /* The frame                                                         */
   /* ---------------------------------------------------------------- */
 
+  /* How long a round's gate has left to stand. */
+  gateMs() {
+    return this.gateUntil > 0 ? this.gateUntil - performance.now() : 0;
+  }
+
+  /* A room's round: back to the top, and the gate drops at `at`. */
+  gate(at) {
+    this.restart();
+    this.held = false;
+    this.gateUntil = at;
+    this.gateSaid = 0;
+  }
+
+  countdown() {
+    if (!this.gateUntil) {
+      return;
+    }
+    const n = Math.ceil(this.gateMs() / 1000);
+    if (n <= 0) {
+      this.gateUntil = 0;
+      this.say('Go!', 900);
+      if (this.sound) {
+        this.sound.event('go');
+      }
+    } else if (n !== this.gateSaid) {
+      this.gateSaid = n;
+      this.say(n > 3 ? 'At the gate' : String(n), 1100);
+    }
+  }
+
   frame(dtMs, ch, paused) {
+    this.countdown();
     const st = this.read(ch);
     const dt = Math.min(100, dtMs);
     if (this.hud) {
@@ -451,7 +631,7 @@ export class Ride {
           st.pop = false;
           this.outMs -= RIDE_STEP * 1000;
         }
-        if (this.state === 'wait' && st.pedal < 0.1) {
+        if (this.state === 'wait' && (st.pedal < 0.1 || this.gateMs() > 0)) {
           /* a foot down at the gate: the ramp does not roll the bike off,
            * or start the clock, before the rider does */
           continue;
@@ -485,8 +665,8 @@ export class Ride {
           if (this.outMs <= 0 || m.s > this.course.length - 2.5) {
             this.state = 'done';
             this.flashMs = 0;
-            this.showPanel();
             this.startEdit();
+            this.showPanel();
             break;
           }
         }
@@ -508,9 +688,17 @@ export class Ride {
     if (T.length === 0 || this.runMs - T[T.length - 1].t >= 33) {
       const p = m.pose(this.pose);
       T.push({
-        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance,
+        t: this.runMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance, f: this.filmers.size ? this.shot(p) : null,
       });
     }
+  }
+
+  /* What a friend's lens saw at this moment of the run, or null. */
+  shot(p) {
+    const f = this.inFrame(p.x, p.y + 0.9, p.z);
+    return f ? {
+      id: f.id, name: f.name, bot: f.bot, x: f.x, y: f.y, z: f.z, q: [f.q.x, f.q.y, f.q.z, f.q.w],
+    } : null;
   }
 
   split() {
@@ -601,6 +789,31 @@ export class Ride {
   place(dist) {
     const p = this.pose;
     this.bikes.poseBike(this.k, p.x, p.z, p.hx, p.hz, p, dist, p.steer || 0);
+    if (this.edit) {
+      return;
+    }
+    const m = this.model;
+    const w = this.sent;
+    w.x = p.x;
+    w.y = p.y;
+    w.z = p.z;
+    this.fq.setFromRotationMatrix(this.bikes.bikes[this.k].mesh.matrix);
+    w.qx = this.fq.x;
+    w.qy = this.fq.y;
+    w.qz = this.fq.z;
+    w.qw = this.fq.w;
+    w.air = Boolean(m.air);
+    w.down = m.down > 0;
+    const S = this.dh.self;
+    S.on = true;
+    S.x = p.x;
+    S.y = p.y;
+    S.z = p.z;
+    S.hx = p.hx;
+    S.hz = p.hz;
+    S.vx = p.hx * m.v;
+    S.vy = 0;
+    S.vz = p.hz * m.v;
   }
 
   /* ---------------------------------------------------------------- */
@@ -608,6 +821,17 @@ export class Ride {
   /* ---------------------------------------------------------------- */
 
   lens(dtMs, paused) {
+    if (this.camMode === 'friend') {
+      const f = this.filmers.get(this.friend);
+      if (f && performance.now() - f.at < FILMER_GONE_MS) {
+        const p = this.pose;
+        this.through(f.x, f.y, f.z, f.q, f.bot, p.x, p.y + 0.9, p.z);
+        return;
+      }
+      /* they landed or left: the helmet, and no word of it */
+      this.camMode = 'helmet';
+      this.look.ready = false;
+    }
     if (this.camMode === 'helmet' && !this.edit) {
       this.helmet(dtMs, paused);
     } else {
@@ -744,7 +968,8 @@ export class Ride {
   aim(camera) {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
-    } else if (this.edit && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
+    }
+    if (this.edit && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
       /* the results are on the left: the rider goes in the right of the
        * frame while they are up */
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.42));
@@ -835,6 +1060,10 @@ export class Ride {
       this.edit.t = 0;
       this.edit.i = 0;
     });
+    if (this.edit && this.edit.by.size) {
+      const names = [...this.edit.by];
+      P.append(el('div', 'ride-p-by', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
+    }
     if (this.env.onFilm) {
       act('Fly and film', () => this.env.onFilm());
     }
@@ -857,8 +1086,58 @@ export class Ride {
       return;
     }
     this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1 };
+    this.footage();
     this.camPos = null;
     this.held = true;
+  }
+
+  /*
+   * THE FRIENDS' FOOTAGE, sorted into shots: each run of the take where one
+   * filmer had the rider in frame with nothing between, long enough to be a
+   * shot and cut before it is a dull one. q.cut is the shot a moment is in,
+   * or -1 for the bot quad's own cameras. After each long shot the edit goes
+   * back to those for a moment, so a run filmed end to end still cuts.
+   */
+  footage() {
+    const T = this.take;
+    const seen = (q) => {
+      if (!q.f || !this.env.clear) {
+        return Boolean(q.f);
+      }
+      const p = pointAt(this.course, q.s, {});
+      return this.env.clear([q.f.x, q.f.y, q.f.z], [p.x + p.hz * q.d, q.y + 1, p.z - p.hx * q.d]);
+    };
+    let shot = 0;
+    this.edit.by = new Set();
+    for (const q of T) {
+      q.cut = -1;
+    }
+    for (let i = 0; i < T.length;) {
+      if (!seen(T[i])) {
+        i += 1;
+        continue;
+      }
+      const first = T[i];
+      let j = i + 1;
+      /* the ray is asked every third moment, a tenth of a second */
+      while (j < T.length && T[j].f && T[j].f.id === first.f.id && T[j].t - first.t < SHOT_MAX_MS && (j % 3 || seen(T[j]))) {
+        j += 1;
+      }
+      if (T[j - 1].t - first.t >= SHOT_MIN_MS) {
+        for (let k = i; k < j; k += 1) {
+          T[k].cut = shot;
+        }
+        shot += 1;
+        this.edit.by.add(first.f.name);
+        if (j < T.length && T[j].t - first.t >= SHOT_MAX_MS) {
+          const rest = T[j].t + 2200;
+          while (j < T.length && T[j].t < rest) {
+            j += 1;
+          }
+        }
+      }
+      i = j;
+    }
   }
 
   playEdit(dtMs) {
@@ -893,7 +1172,20 @@ export class Ride {
     /* the shot: a feature's zone gets the side angle, the rest the chase */
     const zone = this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
     const cam = this.cam;
-    if (zone) {
+    const credit = a.cut >= 0 ? `Filmed by ${a.f.name}` : '';
+    if (this.hud && this.hud.last.credit !== credit) {
+      this.hud.last.credit = credit;
+      this.hud.credit.textContent = credit;
+    }
+    if (a.cut >= 0) {
+      const g = a.f;
+      const h = b.cut === a.cut && !jump ? b.f : g;
+      e.shot = -2;
+      this.camPos = null;
+      this.fq.fromArray(g.q).slerp(this.fl.fromArray(h.q), h === g ? 0 : u);
+      const uu = h === g ? 0 : u;
+      this.through(g.x + (h.x - g.x) * uu, g.y + (h.y - g.y) * uu, g.z + (h.z - g.z) * uu, this.fq, g.bot, p.x, p.y + 0.9, p.z);
+    } else if (zone) {
       if (e.shot !== zone.s0) {
         e.shot = zone.s0;
         e.fixed = this.sideShot(zone);
@@ -1007,6 +1299,7 @@ export class Ride {
   }
 
   dispose() {
+    this.dh.self.on = false;
     this.bikes.solo(-1);
     this.bikes.hide(this.k);
     this.bars.dispose();

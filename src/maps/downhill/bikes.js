@@ -53,6 +53,13 @@ const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
 
 const DUST_EVERY = 64;
 
+/* A room's riders: how many of the others are drawn on bikes at once, and
+ * their kits, in the order they come. */
+export const GUESTS = 8;
+const GUEST_LIVERIES = [
+  ['dhTeal', 'dhOrange'], ['dhWhite', 'dhPurple'], ['dhLime', 'dhNavy'], ['dhRed', 'dhYellow'], ['dhNavy', 'dhLime'], ['dhPurple', 'dhWhite'], ['dhOrange', 'dhTeal'], ['dhWhite', 'dhNavy'],
+];
+
 /*
  * The riders. `R` is ./riders.js ridersOf's answer. Returns { group,
  * place(prev, curr, alpha, now), emit(step, poses), clear(), gapAt(x, y,
@@ -69,7 +76,7 @@ export function buildRiders(look, R, low = false) {
 
   /* One bike more than the movers: the pilot's own, for the ride mode
    * (src/game/ride.js), drawn only while somebody is on it. */
-  const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map((b) => {
+  const build = (b) => {
     const geo = riderGeometry(b.livery, low);
     owned.geometries.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
@@ -83,17 +90,20 @@ export function buildRiders(look, R, low = false) {
     return {
       slot: b.slot, element: b.element, number: b.number, label: b.name, mesh, on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, air: 0, wasAir: 0, crouch: 0, stretch: 0, lean: 0, spin: 0, flew: false, at: 0, went: 0,
     };
-  });
+  };
+  const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map(build);
+  const own = bikes.length;
 
   const wheelGeo = wheelGeometry(low);
   owned.geometries.push(wheelGeo);
-  const wheels = new THREE.InstancedMesh(wheelGeo, mat, bikes.length * 2);
+  const wheels = new THREE.InstancedMesh(wheelGeo, mat, (own + GUESTS) * 2);
+  wheels.count = own * 2;
   wheels.name = 'riderWheels';
   wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   wheels.frustumCulled = false;
   wheels.castShadow = true;
   const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < bikes.length * 2; i += 1) {
+  for (let i = 0; i < (own + GUESTS) * 2; i += 1) {
     wheels.setMatrixAt(i, HIDDEN);
   }
   group.add(wheels);
@@ -314,9 +324,100 @@ export function buildRiders(look, R, low = false) {
     return best;
   }
 
+  /*
+   * THE OTHERS IN A ROOM WHO ARE RIDING (src/net/pose.js FLAG_RIDE), drawn
+   * from what the wire carries: where the bike is, how it is turned, and
+   * whether it is in the air. How far the wheels have rolled and how the
+   * bars are turned are read off the way it moves. A bike is built the first
+   * time somebody gets on one, so a page with nobody riding has none.
+   */
+  const guests = [];
+  const GE = new THREE.Euler();
+  const GQ = new THREE.Quaternion();
+  const grd = {
+    y: 0, pitch: 0, roll: 0, yaw: 0, air: 0,
+  };
+  function guestPut(id, pose, name, now) {
+    let g = guests.find((q) => q.id === id) || guests.find((q) => q.id < 0);
+    if (!g) {
+      if (guests.length >= GUESTS) {
+        return;
+      }
+      const n = guests.length;
+      g = {
+        id: -1, k: bikes.length, name: '', on: false, seen: 0, dist: 0, yaw: 0, steer: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, down: false, air: false,
+      };
+      bikes.push(build({
+        slot: -1, element: `guest-${n}`, number: 0, name: '', livery: GUEST_LIVERIES[n % GUEST_LIVERIES.length],
+      }));
+      wheels.count = bikes.length * 2;
+      guests.push(g);
+    }
+    const fresh = g.id !== id || !g.on;
+    g.id = id;
+    g.name = name;
+    g.seen = now;
+    g.on = true;
+    GQ.set(pose.qx, pose.qy, pose.qz, pose.qw);
+    GE.setFromQuaternion(GQ, 'YZX');
+    const yaw = GE.y;
+    const hx = Math.cos(yaw);
+    const hz = -Math.sin(yaw);
+    const dt = (now - g.at) / 1000;
+    if (fresh || pose.cut || !(dt > 0) || dt > 0.5) {
+      g.vx = 0;
+      g.vy = 0;
+      g.vz = 0;
+    } else {
+      const dx = pose.px - g.x;
+      const dy = pose.py - g.y;
+      const dz = pose.pz - g.z;
+      const went = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (went < 3) {
+        g.dist += went;
+        const a = 1 - Math.exp(-dt * 12);
+        g.vx += (dx / dt - g.vx) * a;
+        g.vy += (dy / dt - g.vy) * a;
+        g.vz += (dz / dt - g.vz) * a;
+        let turn = yaw - g.yaw;
+        turn -= Math.round(turn / TAU) * TAU;
+        const bend = went > 0.01 ? turn / went : 0;
+        const to = (pose.ride & 0x40) ? 0 : Math.max(-0.5, Math.min(0.5, Math.atan(1.3 * bend)));
+        g.steer += (to - g.steer) * a;
+      }
+    }
+    g.x = pose.px;
+    g.y = pose.py;
+    g.z = pose.pz;
+    g.yaw = yaw;
+    g.hx = hx;
+    g.hz = hz;
+    g.at = now;
+    g.air = Boolean(pose.ride & 0x40);
+    g.down = Boolean(pose.ride & 0x80);
+    grd.y = pose.py;
+    grd.pitch = GE.z;
+    grd.roll = -GE.x;
+    grd.air = g.air ? 0.5 : 0;
+    poseBike(g.k, pose.px, pose.pz, hx, hz, grd, g.dist, g.steer);
+  }
+  /* Once a frame, after the puts: whoever was not put is off their bike. */
+  function guestSweep(now) {
+    for (const g of guests) {
+      if (g.on && g.seen !== now) {
+        g.on = false;
+        g.id = -1;
+        hide(g.k);
+      }
+    }
+  }
+
   return {
     group,
     bikes,
+    guests,
+    guestPut,
+    guestSweep,
     place,
     emit,
     poseBike,
@@ -327,7 +428,7 @@ export function buildRiders(look, R, low = false) {
       wheels.setMatrixAt(k * 2 + 1, HIDDEN);
       wheels.instanceMatrix.needsUpdate = true;
     },
-    playerBike: bikes.length - 1,
+    playerBike: own - 1,
     solo(k) {
       soloK = k;
     },

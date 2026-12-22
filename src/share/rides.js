@@ -3,8 +3,8 @@
  * (its src/rides.js is the copy of record), and the part of the ride's
  * results that shows them: the splits, the world, and the rider's own flag.
  *
- *   Read   GET  {board}/api/rides?course=&mode=&flag=&name=
- *   Post   POST {board}/api/rides { course, mode, name, flag, ms, crashes }
+ *   Read   GET  {board}/api/rides?hill=&mode=&flag=&name=
+ *   Post   POST {board}/api/rides { hill: course, mode, name, flag, ms, crashes }
  *
  * NOTHING IS SENT UNTIL THE RIDER SAYS SO. The list is read when a run
  * ends, because that is when it is shown. A time goes up when Post is
@@ -73,7 +73,7 @@ async function answer(res) {
 }
 
 export async function fetchRides({ course, mode, flag = '', name = '' }, origin = boardOrigin()) {
-  const q = new URLSearchParams({ course, mode });
+  const q = new URLSearchParams({ hill: course, mode });
   if (flag) {
     q.set('flag', flag);
   }
@@ -232,7 +232,7 @@ export function mountRideBoard({
     paint();
     try {
       list = await postRide({
-        course, mode, name, flag, ms: Math.round(best.ms), crashes: best.crashes || 0,
+        hill: course, mode, name, flag, ms: Math.round(best.ms), crashes: best.crashes || 0,
       });
       tab = flag && list.me && list.me.rank > 5 ? 'flag' : 'world';
     } catch (e) {

@@ -214,6 +214,10 @@ export class DriftRound extends Dogfight {
       const dx = p.x - this.x[i];
       const dz = p.z - this.z[i];
       let score = Math.sqrt(dx * dx + dz * dz) + this.rand() * 20;
+      /* somebody riding (src/maps/downhill/) is who the bots came to film */
+      if (cars[c].friend) {
+        score -= 90;
+      }
       for (let j = 1; j < this.cap; j += 1) {
         if (j !== i && this.dCar[j] === c) {
           score += 40;

@@ -152,7 +152,7 @@ export class DriftHud extends DogfightHud {
       L.meScore = score;
       this.scoreMe.textContent = tr(score);
     }
-    const ms = g.roundMs ? g.leftMs() : -1;
+    const ms = g.roundMs || (g.room && g.taking) ? g.leftMs() : -1;
     const clock = clockText(Math.max(0, ms));
     if (L.clock !== clock) {
       L.clock = clock;
@@ -242,7 +242,9 @@ export class DriftHud extends DogfightHud {
       if (r.bot) {
         name.append(el('span', 'df-bot', 'BOT'));
       }
-      tr.append(el('td', 'n', String(n + 1)), name, el('td', 'n', String(r.reel)), el('td', 'n', r.grade || gradeOf(r.reel)));
+      /* Somebody on a bike is filmed, and has no reel to show for it. */
+      const rides = !r.reel && extra.riding && extra.riding(r.slot);
+      tr.append(el('td', 'n', String(n + 1)), name, el('td', 'n', rides ? 'RIDER' : String(r.reel)), el('td', 'n', rides ? '' : r.grade || gradeOf(r.reel)));
       table.append(tr);
     });
     const medals = el('div');
@@ -252,7 +254,11 @@ export class DriftHud extends DogfightHud {
       medals.append(m);
     };
     const mine = g.pops[ME];
-    medal('Your reel', `${mine} points, grade ${gradeOf(mine)}`);
+    if (!mine && extra.riding && extra.riding(ME)) {
+      medal('You', 'On the bike, in everybody\'s reel');
+    } else {
+      medal('Your reel', `${mine} points, grade ${gradeOf(mine)}`);
+    }
     const place = rows.findIndex((r) => r.slot === ME);
     if (place >= 0) {
       medal('Your place', `${place + 1} of ${rows.length}`);

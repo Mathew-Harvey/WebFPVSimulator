@@ -68,6 +68,17 @@ export const POSE_ENTRY_BYTES = 16;
 export const SCALES = Object.freeze([50, 100, 200]);
 
 export const FLAG_SPIN = 0x04;
+/*
+ * THE BIKE'S THREE BITS, on a downhill course (src/maps/downhill/): the
+ * pilot is riding, so the place and the turn are their bike's, nose along
+ * +x, and not their quad's; they are in the air; they are off it. The board
+ * passes the byte on as it came, and a page from before these bits ignores
+ * them and draws a quad where the bike is.
+ */
+export const FLAG_RIDE = 0x20;
+export const FLAG_RIDE_AIR = 0x40;
+export const FLAG_RIDE_DOWN = 0x80;
+const RIDE_MASK = FLAG_RIDE | FLAG_RIDE_AIR | FLAG_RIDE_DOWN;
 const DROP_MASK = 0x03;
 const RESET_SHIFT = 3;
 const RESET_MASK = 0x18;
@@ -84,8 +95,8 @@ function clampI16(v) {
  * The flags byte from its parts. resets is any whole number; only its
  * last two bits travel.
  */
-export function poseFlags(spinning = false, resets = 0) {
-  return (spinning ? FLAG_SPIN : 0) | ((resets & 3) << RESET_SHIFT);
+export function poseFlags(spinning = false, resets = 0, ride = 0) {
+  return (spinning ? FLAG_SPIN : 0) | ((resets & 3) << RESET_SHIFT) | (ride & RIDE_MASK);
 }
 
 /*
@@ -133,7 +144,7 @@ export function encodePose(out, units, clockMs, flags, px, py, pz, qx, qy, qz, q
 
 /*
  * The 15 bytes after a kind or an id, at offset `at` of view, into out =
- * { flags, clock, spinning, resets, px, py, pz, qx, qy, qz, qw }.
+ * { flags, clock, spinning, resets, ride, px, py, pz, qx, qy, qz, qw }.
  */
 export function decodePoseAt(view, at, units, out) {
   const flags = view.getUint8(at);
@@ -141,6 +152,7 @@ export function decodePoseAt(view, at, units, out) {
   out.flags = flags;
   out.spinning = (flags & FLAG_SPIN) !== 0;
   out.resets = (flags & RESET_MASK) >> RESET_SHIFT;
+  out.ride = flags & RIDE_MASK;
   out.clock = view.getUint16(at + 1, true);
   out.px = view.getInt16(at + 3, true) / units;
   out.py = view.getInt16(at + 5, true) / units;
@@ -167,7 +179,7 @@ export function decodePoseAt(view, at, units, out) {
  * keeps. Returns the number of poses, or -1 for a frame that is not one.
  */
 const scratch = {
-  flags: 0, clock: 0, spinning: false, resets: 0, px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1,
+  flags: 0, clock: 0, spinning: false, resets: 0, ride: 0, px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 1,
 };
 export function decodeFrame(bytes, units, onPose) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

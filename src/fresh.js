@@ -727,6 +727,7 @@
     'src/share/pilot.js',
     'src/share/plan.js',
     'src/share/rating.js',
+    'src/share/rides.js',
     'src/share/session.js',
     'src/share/stamps.js',
     'src/share/stats.js',

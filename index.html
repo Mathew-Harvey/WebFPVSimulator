@@ -2932,7 +2932,10 @@
       .gate-card-mg-infected { grid-area: inf; }
       /* The downhill courses' ride mode (src/game/ride.js): the clock on a
          slip of paper, the call lettered across the middle. */
-      .is-riding .osd, .is-riding .banner, .is-riding .touch-fly { display: none !important; }
+      .is-riding .osd, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
+      /* In a room the round's clock and best reel stay: the marks over the
+         other quads and the pilot's own reel are the camera's. */
+      .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
       .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
@@ -2957,6 +2960,7 @@
       .ride-gauge span, .ride-gauge em { font: 900 italic 20px/1 var(--ui-font); -webkit-text-stroke: 5px var(--ri); paint-order: stroke fill; margin-left: 8px; }
       .ride-gauge em { display: block; margin-top: 10px; color: var(--amber); }
       .ride-strip { position: absolute; right: 34px; top: 21%; height: 42%; width: 6px; background: var(--ri); box-shadow: 0 0 0 2px var(--cream); }
+      .ride-hud.is-room .ride-strip { top: 36%; height: 36%; }
       .ride-strip span { position: absolute; right: 16px; transform: translateY(-50%); white-space: nowrap; font: 800 11px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 3px var(--ri); paint-order: stroke fill; letter-spacing: .03em; }
       .ride-strip span { color: transparent; -webkit-text-stroke: 0; }
       .ride-strip span.is-next { color: var(--cream); -webkit-text-stroke: 4px var(--ri); font-size: 13px; }
@@ -2966,6 +2970,9 @@
       .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
       .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
       .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); width: min(410px, 88vw); max-height: 88vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
+      .ride-credit { position: absolute; right: 26px; bottom: 24px; font: 900 italic 19px/1.2 var(--ui-font); color: var(--cream); -webkit-text-stroke: 6px var(--ri); paint-order: stroke fill; }
+      .ride-credit:empty, .ride-hud.is-paused .ride-credit { display: none; }
+      .ride-p-by { font: 900 italic 14px/1.3 var(--ui-font); margin: -4px 0 10px; }
       .ride-p-kick { font: 900 13px/1.2 var(--ui-font); letter-spacing: .06em; }
       .ride-p-time { font: 900 italic 66px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
       .ride-p-pb { font: 900 italic 17px/1 var(--ui-font); padding: 7px 10px; background: var(--mint); border: 3px solid var(--ri); transform: rotate(3deg); }

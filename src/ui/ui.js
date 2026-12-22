@@ -5291,25 +5291,35 @@ function dogfightRoomItems(info) {
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info) {
+function driftRoomItems(info, map = '', riding = false) {
   const dr = info.drift;
+  const hill = map === 'dhsteps' || map === 'dhridge';
+  const bike = !hill ? [] : (riding
+    ? [
+      { label: 'Change the camera', action: 'ride-cam', note: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.' },
+      { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. M does the same.' },
+      { label: 'Film the riders instead', action: 'ride-stop', note: 'Off the bike and back on your quad. B does the same.' },
+    ]
+    : [{ label: 'Ride the course', action: 'ride-start', note: 'Get on a bike, and your friends and the bots film you. B does the same.' }]);
   if (!dr) {
-    return [];
+    return bike;
   }
   const between = dr.phase === 'pit' || dr.phase === 'results';
+  const films = hill ? 'the riders' : 'the battles';
   if (!info.host) {
-    return [{
-      label: 'Drift Matsuri',
+    return [...bike, {
+      label: hill ? 'Downhill' : 'Drift Matsuri',
       value: between ? 'Waiting' : 'Take on',
       action: 'noop',
-      note: 'The host starts each round. Everybody films one minute of the battles, and the best reel wins.',
+      note: `The host starts each round. Everybody ${hill ? 'on a quad ' : ''}films one minute of ${films}, and the best reel wins.`,
     }];
   }
   return [
+    ...bike,
     {
-      label: between ? 'Start a drift round' : 'Take on',
+      label: between ? (hill ? 'Start a round' : 'Start a drift round') : 'Take on',
       action: between ? 'room-dr-start' : 'noop',
-      note: between ? 'Everybody films one minute of the battles, the bots too. Or press G while flying.' : 'The next one can start when every take is cut.',
+      note: between ? `Everybody ${hill ? 'on a quad ' : ''}films one minute of ${films}, the bots too. Or press G while flying.` : 'The next one can start when every take is cut.',
     },
     {
       label: 'Fill the roster',
@@ -12813,13 +12823,15 @@ export class Ui {
          * back on the ground at its own end, and the match goes on. */
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
-          : { label: 'Restart run', action: 'restart' },
+          : (this.riding
+            ? { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
+            : { label: 'Restart run', action: 'restart' }),
         ...this.goatItems(),
         ...ribbonRoomItems(r),
         ...dogfightRoomItems(r),
         ...goatsRoomItems(r),
         ...infectedRoomItems(r),
-        ...driftRoomItems(r),
+        ...driftRoomItems(r, s.map, this.riding),
         ...ballRoomItems(r),
         roomRow(r),
         { label: 'Does it feel wrong?', section: true },

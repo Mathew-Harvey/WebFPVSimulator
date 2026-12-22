@@ -821,7 +821,7 @@ export function lightOf(map, renderer, opts) {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m && m.isMeshToonMaterial && !m.transparent && !done.has(m)) {
             done.add(m);
-            own.push(m);
+            own.push([m, m.onBeforeCompile, m.customProgramCacheKey]);
             lit(m, rim, gloss, line);
           }
         }
@@ -886,6 +886,14 @@ export function lightOf(map, renderer, opts) {
       return seen.length;
     },
     dispose() {
+      /* the paints that outlive a map are given back as they were: the next
+       * map's light would else be written into their program twice */
+      for (const [m, compile, key] of own) {
+        m.onBeforeCompile = compile;
+        m.customProgramCacheKey = key;
+        m.needsUpdate = true;
+      }
+      own.length = 0;
       if (shafts) {
         shafts.dispose();
       }

@@ -189,6 +189,7 @@
     'src/game/gt/help.js',
     'src/game/gt/hud.js',
     'src/game/gt/line.js',
+    'src/game/gt/plans.js',
     'src/game/gt/race.js',
     'src/game/gt/replay.js',
     'src/game/gt/trackfx.js',

@@ -14,6 +14,9 @@
  *     frame, as the pilot turns. This is the one that matters most, so it is
  *     looked at from a dozen poses, on its side and straight down too, with
  *     and without the extension that draws many runs in one call;
+ *   - something put aside at load as never drawing (setAside in the same
+ *     file) that is shown later after all, or never given back and so never
+ *     freed when the map goes;
  *   - the sky, now drawn last, showing through or over anything;
  *   - a shader compiled while the pilot flies, or a graphics error;
  *   - a graphics context lost and given back, and the tiles gone with it;
@@ -151,6 +154,11 @@ async function world(map, graphics, multi = true) {
     check(map === 'city' ? 'and it is a good part of the town' : 'and it is some of it', seen.n > 0 && share < (map === 'city' ? 0.85 : 1), { meshes: seen.n, drawn: +share.toFixed(2) });
     check('nothing is compiled as the pilot looks about, and the card has no complaint', seen.links === 0 && seen.glError === 0, { links: seen.links, error: seen.glError });
 
+    if (map === 'city') {
+      const aside = await ev(`return __map().aside;`);
+      check('what never draws is out of every frame\'s walk, and none of it was wanted after all', aside.nodes > 1500 && aside.changed === 0, aside);
+    }
+
     const sky = await ev(`const poses = ${JSON.stringify(POSES[map].slice(0, 6))}; const S = __mapScene(); const late = []; S.traverse((o) => { if (o.renderOrder >= 39 && o.isMesh) { late.push(o); } });
       const at = late.map((o) => o.renderOrder); const out = [];
       for (const p of poses) { __setCam(...p); await frames(3); const x = await fine(); late.forEach((o, i) => { o.renderOrder = at[i] - 60; }); await frames(3); const y = await fine(); late.forEach((o, i) => { o.renderOrder = at[i]; });
@@ -193,6 +201,15 @@ async function paint() {
     check('and the town the town', none(city), city);
     const back = await go('city', 'medium', true);
     check('switched on again, there it is', back.drawn > 10 && back.keyed > back.drawn && back.runs > 0, back);
+    /* The town comes and goes, and leaves as much behind it as it does off:
+     * its shapes and pictures freed, those put aside with the rest. It holds
+     * some 450 and 50; what the yard holds after goes up and down by forty
+     * with what has been in view, on or off. */
+    const held = async (on) => { await go('built', 'medium', on); return ev(`await frames(3); return __gpuMemory();`); };
+    const with1 = await held(true);
+    await go('city', 'medium', true);
+    const with2 = await held(true);
+    check('and when the town goes, all of it goes', with2.geometries < with1.geometries + 100 && with2.textures < with1.textures + 25, [with1, with2]);
     const other = await go('ekimae', 'medium', true);
     check('and a map with no new look has none of it', none(other), other);
     check('no page error', errors().length === 0, errors().slice(0, 2));

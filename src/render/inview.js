@@ -510,3 +510,62 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
       triangles: draw.tally.triangles, runs: draw.tally.runs }),
   };
 }
+
+/*
+ * WHAT NEVER DRAWS, OUT OF THE WALK. three goes through every node of a scene
+ * some four times a frame: for its matrices, for what is in view, and for
+ * each shadow map. A town built by hand and merged after is mostly nodes with
+ * nothing left in them: of 4,514 about a thousand can draw, and the rest are
+ * the groups the merge emptied and the meshes it hid. Measured on 2026-12-22,
+ * walking past them was some 0.7 ms of a frame of 12 on High.
+ *
+ * So each is taken off its parent's list, and stands otherwise as it was: it
+ * still has its parent, and `back` puts it where it stood, for whatever has to
+ * find all of a map, which is the map's own dispose.
+ *
+ * Only what is marked `userData.still`, that holds nothing which draws or
+ * lights and is not hidden, and is not in `keep`: whatever the map itself
+ * shows and hides as it goes. `npm run check:drawn` looks all round the town
+ * and asks whether anything put aside has been shown, or had something added.
+ */
+export function setAside(root, keep = new Set()) {
+  const taken = [];
+  let nodes = 0;
+  const wanted = (o) => {
+    const kids = o.children;
+    let any = keep.has(o) || !o.userData.still
+      || (o.visible && Boolean(o.isMesh || o.isLine || o.isPoints || o.isSprite || o.isLight || o.isCamera || o.isLOD));
+    const left = [];
+    for (const c of kids) {
+      if (wanted(c)) {
+        left.push(c);
+        any = true;
+      }
+    }
+    if (left.length < kids.length) {
+      taken.push([o, kids.slice()]);
+      nodes += kids.length - left.length;
+      o.children = left;
+    }
+    return any;
+  };
+  wanted(root);
+  /* For the check: a count that changes if one is shown or added to. */
+  const hid = taken.flatMap(([o, kids]) => {
+    const left = new Set(o.children);
+    return kids.filter((c) => !left.has(c));
+  });
+  const state = () => hid.reduce((n, o) => n + (o.visible ? 1 : 0) + o.children.length, 0);
+  const was = state();
+  return {
+    stats: () => ({ nodes, changed: state() - was }),
+    /* What has been hung on a parent since stays on it, after its own. */
+    back() {
+      for (const [o, kids] of taken) {
+        const had = new Set(kids);
+        o.children = kids.filter((c) => c.parent === o).concat(o.children.filter((c) => !had.has(c)));
+      }
+      taken.length = 0;
+    },
+  };
+}

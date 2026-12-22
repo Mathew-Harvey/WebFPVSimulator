@@ -413,7 +413,7 @@ export class GtGame {
     const alone = { label: seat ? 'Get on the road' : 'Practice', act: () => this.begin(true) };
     const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
-    if (this.env.swap && !seat) {
+    if (this.env.swap) {
       film.unshift({ label: 'Drift cars', act: () => this.env.swap('drift') });
     }
     const guest = seat && !seat.host;

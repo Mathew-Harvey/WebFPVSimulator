@@ -56,6 +56,7 @@ import { RideSound } from './ridesound.js';
 import { Hands } from './gt/hands.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make as sheetNode, press, sheetLook } from '../ui/gamesheet.js';
+import { rivalOf } from './riderival.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
 
@@ -86,6 +87,8 @@ function writeBest(id, mode, best) {
  */
 const GHOST_KEY = 'webfpv.ride.ghost.v1.';
 const GHOST_MS = 100;
+/* Bronze, silver and gold, as a ghost shows them. */
+const GHOST_INKS = [0xff9a4a, 0x93bdf5, 0xffcf3f];
 const GHOST_W = 9;
 function ghostOf(take) {
   const out = [];
@@ -135,10 +138,10 @@ function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), ghost: p.ghost !== false, cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), beside: p.ghost === false ? 'off' : (['medal', 'best', 'off'].includes(p.beside) ? p.beside : 'medal'), cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, ghost: true, cam: 'helmet', kit: 0 };
+    return { mode: 'assist', steady: false, beside: 'medal', cam: 'helmet', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -286,8 +289,8 @@ export class Ride {
     /* where the clock is split: the top of each feature the course names */
     this.marks = dh.course.zones.filter((z) => z.s0 > 20 && z.s0 < dh.course.finishS - 10).map((z) => ({ s: z.s0, name: z.name }));
     this.best = readBest(this.course.id, this.mode);
-    this.ghost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
-    this.gi = 0;
+    this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
+    this.armGhost();
     this.gp = {};
     this.bars = new RideBars(dh.low ? 0.6 : 1);
     if (env.scene) {
@@ -571,9 +574,11 @@ export class Ride {
   }
 
   toggleGhost() {
-    this.prefs.ghost = !this.prefs.ghost;
+    this.prefs.beside = this.beside1(1);
     writePrefs(this.prefs);
-    this.say(this.prefs.ghost ? 'Your best rides with you' : 'Your best is off', 1000);
+    this.armGhost();
+    const who = this.besideName();
+    this.say(who ? `${who} rides with you` : 'Riding alone', 1000);
   }
 
   /*
@@ -581,9 +586,45 @@ export class Ride {
    * the others on the hill are people, not over a film, and not when it is
    * in the rider's own lap: nearer than a bike's length it is put away.
    */
+  /*
+   * WHO RIDES BESIDE YOU: a rider on the next medal's time while there is
+   * one to win (riderival.js), your own best run, or nobody. With every medal
+   * won the medal is your best. The splits are against the same rider.
+   */
+  besideNow() {
+    const want = this.prefs.beside;
+    if (want === 'medal' && nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0)) {
+      return 'medal';
+    }
+    return want !== 'off' && this.bestGhost ? 'best' : '';
+  }
+
+  besideName() {
+    const now = this.besideNow();
+    return now === 'medal' ? nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0).name : (now ? 'Your best' : '');
+  }
+
+  /* The choice after this one, `d` along, of those there is somebody for. */
+  beside1(d) {
+    const next = nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0);
+    const all = [...(next ? ['medal'] : []), ...(this.bestGhost ? ['best'] : []), 'off'];
+    const at = Math.max(0, all.indexOf(this.besideNow() || 'off'));
+    return all[(at + d + all.length) % all.length];
+  }
+
+  armGhost() {
+    const now = this.besideNow();
+    const n = medalsOf(this.course.id, this.mode, this.best ? this.best.ms : 0);
+    const R = now === 'medal' ? rivalOf(this.course, this.mode, n, this.marks) : null;
+    this.ghost = R ? R.at : (now ? this.bestGhost : null);
+    this.versus = R ? R.splits : (this.best ? this.best.splits : null);
+    this.gi = 0;
+    this.bikes.ghostTint(R ? GHOST_INKS[n] : 0x5cf0b4);
+  }
+
   race() {
     const D = this.ghost;
-    if (!D || !this.prefs.ghost || this.edit || (this.state !== 'run' && this.state !== 'wait') || (this.env.room && this.env.room())) {
+    if (!D || this.edit || (this.state !== 'run' && this.state !== 'wait') || (this.env.room && this.env.room())) {
       this.bikes.ghostHide();
       return;
     }
@@ -634,8 +675,9 @@ export class Ride {
     writePrefs(this.prefs);
     this.model.mode = this.mode;
     this.best = readBest(this.course.id, this.mode);
-    this.ghost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
+    this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.next = null;
+    this.armGhost();
   }
 
   toggleMode() {
@@ -697,10 +739,6 @@ export class Ride {
   sheetSays() {
     const P = this.prefs;
     const kits = this.bikes.kits;
-    const flip = (k) => () => {
-      P[k] = !P[k];
-      writePrefs(P);
-    };
     const live = this.camMode === 'friend';
     const pad = this.hands.pad();
     return {
@@ -738,10 +776,14 @@ export class Ride {
           },
         },
         {
-          name: 'Your best',
-          value: P.ghost ? 'Rides with you' : 'Off',
-          small: this.best ? 'A mint ghost of your fastest run.' : 'From your second run down.',
-          turn: flip('ghost'),
+          name: 'Beside you',
+          value: this.besideName() || 'Nobody',
+          small: this.besideNow() === 'medal' ? 'A rider on that time. Stay with them.' : (this.besideNow() ? 'A mint ghost of your fastest run.' : 'You and the hill.'),
+          turn: (d) => {
+            P.beside = this.beside1(d);
+            writePrefs(P);
+            this.armGhost();
+          },
         },
       ],
       go: { label: 'Ride', act: () => this.setDown() },
@@ -760,7 +802,7 @@ export class Ride {
     return {
       'ride-cam': f ? f.name : (this.camMode === 'chase' ? 'The bot quad' : 'Your helmet'),
       'ride-mode': MODE_NAMES[this.mode],
-      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
+      'ride-ghost': this.besideName() || 'Nobody',
       'ride-steady': this.steady ? 'On' : 'Off',
     };
   }
@@ -881,9 +923,10 @@ export class Ride {
     this.takeMs = TAKE_MS;
     this.edit = null;
     if (this.next) {
-      this.ghost = this.next;
+      this.bestGhost = this.next;
       this.next = null;
     }
+    this.armGhost();
     this.gi = 0;
     this.held = true;
     if (this.hud) {
@@ -1177,7 +1220,7 @@ export class Ride {
       return;
     }
     this.splits.push(this.clockMs);
-    const was = this.best && this.best.splits[i];
+    const was = this.versus && this.versus[i];
     const H = this.hud;
     if (H) {
       H.split.textContent = was ? `${this.marks[i].name} ${delta(this.clockMs - was)}` : `${this.marks[i].name} ${fmt(this.clockMs)}`;
@@ -1578,8 +1621,12 @@ export class Ride {
       ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, styled, tight: this.model.tight, stunts: this.model.stunts, corners: this.course.legs.filter((l) => l.turn).length, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
     /* a medal not had before is the news, and then a best */
-    this.say(medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0) ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
+    this.say(won ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
     if (this.sound) {
+      if (won) {
+        this.sound.event('medal', medals);
+      }
       this.sound.cheer(true);
     }
     if (this.env.onFinish) {

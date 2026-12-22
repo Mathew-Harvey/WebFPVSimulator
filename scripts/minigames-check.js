@@ -986,7 +986,7 @@ async function sceneRide() {
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
     check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 4;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the kit, the help, the camera and your best, then Ride and the quad', /Kit.*Help.*Camera.*Your best.*Ride.*Film from a quad/s.test(sheet), sheet);
+    check('with the kit, the help, the camera and who is beside you, then Ride and the quad', /Kit.*Help.*Camera.*Beside you.*Bronze.*Ride.*Film from a quad/s.test(sheet), sheet);
     const k0 = await ev(`${R} return r.prefs.kit;`);
     for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 0;`)); i += 1) {
       await page.tap('ArrowUp');
@@ -1090,10 +1090,14 @@ async function sceneRide() {
     check('G is the set up page, over the hill and not over the results', await until(`${R} return Boolean(r.sheet) && r.hud.panel.hidden && !r.edit && r.state === 'wait';`, 5000));
     await page.tap('Enter');
     await until(`${R} return !r.sheet;`, 5000);
-    const g0 = await ev(`${R} return r.prefs.ghost;`);
+    const who = () => ev(`${R} return [r.besideNow(), r.prefs.beside, Boolean(r.ghost)].join(' ');`);
+    const b0 = await who();
     await page.tap('KeyG');
-    check('and on the hill G is your best, on or off', await ev(`${R} return r.prefs.ghost === ${!g0} && !r.sheet;`));
+    const b1 = await who();
     await page.tap('KeyG');
+    const b2 = await who();
+    await page.tap('KeyG');
+    check('and on the hill G goes round who is beside you: the next medal, your best, nobody', [b0, b1, b2, await who()].join(', ') === 'medal medal true, best best true, off false, medal medal true'.replace('off false', ' off false'), [b0, b1, b2, await who()].join(', '));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);
@@ -1140,7 +1144,7 @@ async function sceneRideEdges() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
     check('it opens on storage full of rubbish', await until('return Boolean(window.__ride())', 20000));
-    check('and starts from nothing: assisted, no best, no ghost', await ev(`${R} return r.mode === 'assist' && r.camMode === 'helmet' && !r.best && !r.ghost;`));
+    check('and starts from nothing: assisted, no best, and the bronze rider to beat', await ev(`${R} return r.mode === 'assist' && r.camMode === 'helmet' && !r.best && !r.bestGhost && r.besideName() === 'Bronze';`));
     await ev('window.__ride().setDown(); return 1;');
 
     /* A SCREEN AT ANY RATE rides the same run. */

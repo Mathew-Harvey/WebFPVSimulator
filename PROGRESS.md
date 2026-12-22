@@ -79934,3 +79934,19 @@ The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morn
 ### For the latency rule
 
 Frames paired against the shorter tracks at the same places, drawn in software with no GPU, so ratios and not times. Town: High 0 to +6 percent and -2 the second time, Medium +8, Low -4. Ridge: High 0, Low -4. Draw calls +1 to 2. The words are translated when something is called and not in a frame, and the style line is now made only when it changes. Flying any other map loads none of this. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.
+
+## 2026-12-22, Ryujin Point: joined with the release branch again, and what standing still films
+
+The release branch at 7925ff5 is merged in: longer downhill tracks and their
+words, the GT circuits and the new surfaces. Its words and these had 63
+strings in common, written twice. The later of each pair was the one in
+force, so the earlier was taken out and nothing read changes. On the joined
+tree: `check:surf` 69 of 69, `lint:i18n`, `lint:preload`, the surf, surftouch,
+surffilm and surfsave scenes, and two players in one room
+(`together-shots --only=surf`), all pass. A picture on High shows no stripes.
+
+The surfing was wrong about hands that do nothing clever, so filming was asked
+the same thing. A quad parked at the best of 450 places over a minute of the
+default waves makes 391 points looking one way and 864 turning to whoever is
+nearest, both a D. The bot pilots chasing them made 1124 to 1522. Following
+the surfer is what pays, and nothing was changed.

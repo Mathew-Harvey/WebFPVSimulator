@@ -45,14 +45,14 @@ const CSS = `
 .dr-deg { font-size: 22px; margin-top: 6px; }
 .dr-dial { position: absolute; right: 26px; bottom: 22px; width: 208px; height: 208px; }
 .dr-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; will-change: transform; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
+.dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
 .dr-gear { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cream); border: 5px solid var(--i); display: grid; place-items: center; font: 900 italic 50px/1 var(--ui-font); }
 .dr-dial.is-red .dr-gear { background: #ff5a4d; color: #fff; }
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
 .dr-map canvas { display: block; }
-.dr-map i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); will-change: transform; }
+.dr-map i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 104px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
 .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
@@ -284,6 +284,10 @@ export class DriveHud {
 
   flash(text, small = '', tone = '', ms = 1100) {
     this.flashMs = ms;
+    if (!text) {
+      this.flashBox.className = 'dr-flash';
+      return;
+    }
     this.flashBox.className = `dr-flash${tone ? ` is-${tone}` : ''}`;
     this.flashBox.textContent = text;
     if (small) {

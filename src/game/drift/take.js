@@ -417,12 +417,13 @@ export class Take {
     const e = this.edit;
     const { D } = this;
     const { cams } = D;
+    D.inside(e.view === 2, p, dt);
     if (e.view === 1) {
       cams.drive('chase', p, dt);
       return VIEWS[1];
     }
     if (e.view === 2) {
-      cams.drive('bonnet', p, dt);
+      cams.drive('seat', p, dt);
       return VIEWS[2];
     }
     const S = this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];

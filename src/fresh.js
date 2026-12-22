@@ -164,6 +164,7 @@
     'src/game/dogroom.js',
     'src/game/drift/attach.js',
     'src/game/drift/bot.js',
+    'src/game/drift/cabin.js',
     'src/game/drift/cams.js',
     'src/game/drift/contact.js',
     'src/game/drift/course.js',

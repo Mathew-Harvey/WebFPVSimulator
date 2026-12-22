@@ -46,6 +46,7 @@ import { DriftBot, SKILLS, planOf } from './bot.js';
 import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
 import { Tarmac } from './tarmac.js';
+import { Cabin } from './cabin.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -109,6 +110,12 @@ function prefs() {
     auto: p.auto !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
+    /* the driver's seat: how wide it sees, up and down, in degrees; how much
+     * the head turns into a slide; whether the wheel is drawn */
+    wide: Number.isFinite(p.wide) ? clamp(p.wide, 28, 90) : 64,
+    glance: Number.isFinite(p.glance) ? clamp(p.glance, 0, 1) : 0.5,
+    bare: p.bare === true,
+    sat: p.sat === true,
   };
 }
 
@@ -275,6 +282,7 @@ export class Drive {
     this.prefs.car = id;
     this.prefs.livery = ((livery % n) + n) % n;
     write(PREFS, this.prefs);
+    this.unseat();
     if (this.drawn.me) {
       this.drawn.me.dispose();
     }
@@ -325,6 +333,7 @@ export class Drive {
     }
     this.hideGhost();
     if (this.hud) {
+      this.hud.flash('', '', '', 0);
       this.hud.playing(false);
       this.hud.vs.hidden = true;
       this.hud.panel.hidden = true;
@@ -480,7 +489,9 @@ export class Drive {
       const { at } = this.sheet;
       this.sheet.close();
       this.sheet = null;
+      this.prefs.keep = () => write(PREFS, this.prefs);
       this.paging = m.openWheelPage(this.root, this.wheel, {
+        seat: this.prefs,
         done: () => {
           this.paging = null;
           if (this.state === 'garage' && !this.over) {
@@ -505,7 +516,7 @@ export class Drive {
     }
     const more = 'R restart, V camera, M gears, G ghost.';
     if (this.pad()) {
-      return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch, Y camera.`;
+      return `Triggers for gas and brake, left stick steers.\nA hand brake, X clutch.\nY camera, held it starts again.`;
     }
     if (this.env.keyboard && !this.env.keyboard()) {
       return `Throttle is gas and roll steers. Pitch back brakes,\npitch forward is the hand brake. ${more}`;
@@ -926,6 +937,15 @@ export class Drive {
     const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
     if (W && W.on && (W.gas > 0.1 || W.brake > 0.1 || W.clutch > 0.2 || (h.src !== 'wheel' && Math.abs(W.angle - (h.rim || 0)) > 0.5))) {
       h.src = 'wheel';
+      if (!this.prefs.sat) {
+        /* the first time a real wheel is turned, the seat is where to be */
+        this.prefs.sat = true;
+        if (this.prefs.cam !== 'seat') {
+          this.prefs.cam = 'seat';
+          this.cams.cut();
+        }
+        write(PREFS, this.prefs);
+      }
     } else if (up || dn || lf || rt || hb || cl) {
       h.src = 'keys';
     } else if (g && (btn(6) > 0.1 || btn(7) > 0.1 || Math.abs(g.axes[0]) > 0.2 || btn(0) > 0.5)) {
@@ -1057,7 +1077,20 @@ export class Drive {
       }
       was[i] = p;
     };
-    on(3, () => this.toggleCam());
+    /* Y is the camera, and start again when it is held, as it is in the other
+     * games: the camera waits for it to be let go */
+    const y = Boolean(g.buttons[3] && g.buttons[3].pressed);
+    const now = performance.now();
+    if (y && !was[3]) {
+      this.yAt = now;
+    } else if (y && this.yAt && now - this.yAt > 600) {
+      this.yAt = 0;
+      this.restart();
+    } else if (!y && was[3] && this.yAt) {
+      this.yAt = 0;
+      this.toggleCam();
+    }
+    was[3] = y;
     on(4, () => {
       this.shiftAsk = -1;
     });
@@ -1359,6 +1392,7 @@ export class Drive {
   /* In the garage: the car on the line, looked at from all round. */
   sit(dt) {
     this.padMenu();
+    this.inside(false);
     this.spin += dt * 0.00016;
     const p = this.me.draw(0);
     p[P.steer] = 0.42;
@@ -1753,6 +1787,7 @@ export class Drive {
     if (this.camFriend) {
       const f = this.filmers.get(this.friend);
       if (f && performance.now() - f.at < FILMER_GONE_MS) {
+        this.inside(false);
         this.through(f.x, f.y, f.z, f.q, f.bot, p);
         return;
       }
@@ -1760,7 +1795,44 @@ export class Drive {
       this.cams.cut();
     }
     const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    this.inside(this.prefs.cam === 'seat', p, dt, this.me);
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
+  }
+
+  /* Into the driver's seat, or out of it. The cabin is built the first time
+   * somebody sits in it. `who` is null for a car that is being watched back,
+   * whose hands are told from how its wheels were turned. */
+  inside(on, p = null, dt = 0, who = null) {
+    if (!on) {
+      if (this.cabin) {
+        this.cabin.show(false);
+      }
+      return;
+    }
+    if (!this.cabin) {
+      this.cabin = new Cabin(this.drawn.me);
+      this.cams.cabin = this.cabin;
+    }
+    this.cabin.show(true);
+    this.cabin.bare(this.prefs.bare);
+    this.cams.wide = this.prefs.wide;
+    this.cams.glance = this.prefs.glance;
+    let K = null;
+    if (who) {
+      K = this.does || (this.does = { rim: null, hand: 0, boost: 0 });
+      K.rim = who.input.rim !== null && who.input.rim !== undefined ? who.input.rim : null;
+      K.hand = who.input.hand;
+      K.boost = who.car.boost || 0;
+    }
+    this.cabin.set(p, dt, K);
+  }
+
+  unseat() {
+    if (this.cabin) {
+      this.cabin.dispose();
+      this.cabin = null;
+      this.cams.cabin = null;
+    }
   }
 
   /* The nearest friend's car, by what can be told of it from outside: how
@@ -1958,6 +2030,7 @@ export class Drive {
       document.body.classList.remove('is-driving');
     }
     this.dh.self.on = false;
+    this.unseat();
     for (const k of ['me', 'them', 'ghost']) {
       if (this.drawn[k]) {
         this.drawn[k].dispose();

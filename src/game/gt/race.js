@@ -301,6 +301,10 @@ export class Race {
     const think = this.thinkT <= 0;
     if (think) {
       this.thinkT += 1 / 30;
+      for (const c of this.cars) {
+        /* how long it has been standing there, with a race going on */
+        c.still = !held && c.speed < 4 ? (c.still || 0) + 1 / 30 : 0;
+      }
     }
     for (let i = 0; i < this.cars.length; i += 1) {
       const c = this.cars[i];

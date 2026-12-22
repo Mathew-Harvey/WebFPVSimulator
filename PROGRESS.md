@@ -79480,3 +79480,9 @@ The owner, after round two: "go for anophter round of graphical polish and perfo
 - Fail, and the same as on main 9be976d: `lint:memory` (sunny), `lint:shell`, `lint:input` (2), `lint:nouns` (148, none of this branch's).
 - Not run: `npm run verify` (no plant, module ABI or build change), `check:takeoff` and `lint:catalog`.
 - Seen in pictures at Low, Medium and High down both tracks. Not ridden by a person. The cover and card pictures are round two's.
+
+### The full suite, run after the entry above
+
+- `npm run verify` on this branch: 17 of 18. Check 1 SKIP (no emcc, and vendor/betaflight is not checked out). Check 16 map-isolation FAIL ("MAP_MODULE_COUNT says 70 city modules, the browser fetched 51"). Run again on main 9be976d in a clean worktree: the same row, number for number, so it is not this branch's. Its cause is written up under "OPEN QUESTIONS: check 16, map-isolation". Determinism, the flight numbers, `world-golden` (36 of 36) and `console-clean` pass.
+- `check:takeoff`: all pass.
+- It found nothing in Downhill to fix. Still not ridden by a person.

@@ -292,7 +292,7 @@ export class CarModel {
    * let go and the wheels run round to it, as they do in a real car, and the
    * slide is damped as a driver's hands damp it.
    */
-  hands(dt, steer, u, v, r) {
+  hands(dt, steer, u, v, r, hand = 0) {
     const s = this.spec;
     const k = this.aids.steer;
     const lock = s.lock;
@@ -308,7 +308,10 @@ export class CarModel {
       const path = speed > 3 ? this.held / speed : r;
       const on = clamp((speed - 2) / 5, 0, 1);
       const reach = s.steerSlow + (s.steerFast - s.steerSlow) * clamp((speed - 5) / 25, 0, 1);
-      const free = steer * reach + go * s.caster + (path - r) * s.steerDamp;
+      /* a driver throwing a car in, on the lever or on the wheel, does not
+       * fight the turn they asked for: that is for the catch */
+      const more = steer * r > 0 ? 1 - 0.45 * Math.abs(steer) : 1;
+      const free = steer * reach + go * s.caster + (path - r) * s.steerDamp * more * (1 - 0.8 * hand);
       /* past the angle a slide can be held at, the help stops asking for
        * more of it and winds the wheels on against it */
       const past = this.slip > s.steerMost ? this.slip - s.steerMost : (this.slip < -s.steerMost ? this.slip + s.steerMost : 0);
@@ -387,7 +390,7 @@ export class CarModel {
     this.slip = speed > 1 ? Math.atan2(v, Math.abs(u) > 0.01 || v !== 0 ? u : 1) : 0;
 
     this.box(dt, input);
-    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r);
+    this.hands(dt, clamp(input.steer || 0, -1, 1), u, v, r, clamp(input.hand || 0, 0, 1));
 
     /* ---------------- the body on its springs, and the loads ---------- */
     const q = 0.5 * RHO * speed * speed;
@@ -643,7 +646,20 @@ export class CarModel {
     let oA = A.omega;
     let oB = B.omega;
     const gg = G0;
-    for (let pass = 0; pass < 3; pass += 1) {
+    /*
+     * Each is tried held, let slip when it is asked for more than it holds,
+     * and tried held again if letting it slip would have had it drag the
+     * wrong way, which the other one's letting go can bring about. What
+     * drags the wrong way makes speed out of nothing. Six tries settle it;
+     * if they have not, both are held, which can only ever lose energy.
+     */
+    let backC = false;
+    let backD = false;
+    for (let pass = 0; pass < 7; pass += 1) {
+      if (pass === 6) {
+        clutchHeld = most > 0;
+        diffHeld = true;
+      }
       /* the clutch locked: the engine's spin is the axle's */
       const j = clutchHeld ? Je * gg * gg : 0;
       const drive = clutchHeld ? gg * (Je * this.wEngine + dt * tE) : dt * tc * gg;
@@ -665,42 +681,41 @@ export class CarModel {
         oB = (m11 * y2 - m12 * y1) / det;
       }
       const axle = (oA + oB) / 2;
-      let ok = true;
       if (clutchHeld) {
         wE = axle * gg;
         tc = tE - (Je * (wE - this.wEngine)) / dt;
-        if (Math.abs(tc) > most) {
-          tc = Math.sign(tc) * most;
-          clutchHeld = false;
-          ok = false;
-        }
       } else {
         wE = this.wEngine + (dt * (tE - tc)) / Je;
       }
-      if (diffHeld) {
+      if (pass === 6) {
+        break;
+      }
+      let ok = true;
+      if (clutchHeld && Math.abs(tc) > most && !backC) {
+        tc = Math.sign(tc) * most;
+        clutchHeld = false;
+        ok = false;
+      } else if (!clutchHeld && most > 0 && (wE - axle * gg) * tc < 0) {
+        clutchHeld = true;
+        backC = true;
+        ok = false;
+      }
+      const can = s.diff.preload + s.diff.lock * Math.abs(tc * gg);
+      if (diffHeld && !backD) {
         /* what holding them together took, over an even split */
         const t = (bA + (clutchHeld ? dt * tc * gg : drive) / 2 - aA * oA) / dt;
-        const can = s.diff.preload + s.diff.lock * Math.abs(tc * gg);
-        if (Math.abs(t) > can) {
+        if (ok && Math.abs(t) > can) {
           diffT = Math.sign(t) * can;
           diffHeld = false;
           ok = false;
         }
+      } else if (ok && !diffHeld && (oA - oB) * diffT < 0) {
+        diffHeld = true;
+        backD = true;
+        ok = false;
       }
       if (ok) {
         break;
-      }
-    }
-    if (!clutchHeld && most > 0) {
-      /* slipping: it drags the engine toward the axle and never past it */
-      const axle = ((oA + oB) / 2) * gg;
-      const was = this.wEngine - ((A.omega + B.omega) / 2) * gg;
-      const now = wE - axle;
-      if (was * now < 0) {
-        wE = axle;
-      } else if (Math.sign(tc) !== Math.sign(now) && Math.abs(now) > 1) {
-        tc = Math.sign(now) * most;
-        wE = this.wEngine + (dt * (tE - tc)) / Je;
       }
     }
     A.omega = oA;

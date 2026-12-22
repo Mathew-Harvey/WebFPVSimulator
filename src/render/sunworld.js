@@ -494,26 +494,38 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
   let front = makeMap();
   let back = span ? makeMap() : null;
 
-  /* The list of the map being drawn: `queue[done..count)` is still to come. */
+  /* The list of the map being drawn: `queue[done..count)` is still to come,
+   * and the first `near` of it are all that can reach the part shown. */
   const queue = new Array(items.length);
   let count = 0;
+  let near = 0;
   let done = 0;
   let left = 0;
   let total = 0;
   let filling = null;
-  const tally = { fills: 0, swaps: 0, draws: 0, triangles: 0, frameDraws: 0, frameTriangles: 0 };
+  const tally = { fills: 0, swaps: 0, draws: 0, triangles: 0, frameDraws: 0, frameTriangles: 0,
+    /* For the check: the most a frame drew since the craft was
+     * last put down somewhere, and what was drawn at once then, of how many. */
+    most: 0, landed: 0, landedOf: 0 };
 
   function aim(map, x, y) {
     map.x = Math.round(x / texel) * texel;
     map.y = Math.round(y / texel) * texel;
     map.ready = false;
     count = 0;
+    near = 0;
     done = 0;
     total = 0;
     for (let i = 0; i < items.length; i += 1) {
       const it = items[i];
       if (it.x1 > map.x - hx && it.x0 < map.x + hx && it.y1 > map.y - hy && it.y0 < map.y + hy) {
         queue[count] = it;
+        if (span && Math.abs(it.x0 + it.x1 - 2 * map.x) < it.x1 - it.x0 + 2 * span.reach[0] + 2 * texel
+          && Math.abs(it.y0 + it.y1 - 2 * map.y) < it.y1 - it.y0 + 2 * span.reach[1] + 2 * texel) {
+          queue[count] = queue[near];
+          queue[near] = it;
+          near += 1;
+        }
         count += 1;
         total += it.triangles;
       }
@@ -561,8 +573,10 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
     tally.triangles += t;
     tally.frameDraws = n;
     tally.frameTriangles = t;
-    if (done >= count) {
+    if (first) {
       filling.matrix.copy(halfBias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    }
+    if (done >= count) {
       filling.ready = true;
       filling = null;
       tally.fills += 1;
@@ -574,12 +588,26 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
     U.matrix.value.copy(front.matrix);
   }
 
-  /* A map drawn whole, now: at the build, after a reset that put the craft
-   * somewhere else, and when the browser gives a lost context back with
-   * every target blank. */
+  /* The one map of a whole plot, now: while it loads, and when the browser
+   * gives a lost context back with every target blank. */
   function whole(x, y) {
     aim(front, x, y);
     fill(Infinity, Infinity, 0);
+    show();
+  }
+
+  /* A map for somewhere the craft has been put and not flown to. What can
+   * reach the part shown is drawn now, so no shadow is missing on the first
+   * frame, and the rest over the next few, before the pilot can get to it.
+   * Drawn whole it was the one frame in the town that did more than the
+   * heaviest frame did before there was any of this. */
+  function here(x, y) {
+    aim(front, x, y);
+    tally.most = 0;
+    tally.landedOf = count;
+    fill(near, Infinity, total);
+    tally.landed = tally.frameDraws;
+    front.ready = true;
     show();
   }
 
@@ -614,20 +642,23 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
         front.ready = false;
         back.ready = false;
       }
-      let far = front.ready ? used(front) : Infinity;
+      const far = front.ready ? used(front) : Infinity;
       if (far > 1) {
         /* Past the edge with the next map not ready: a reset, not a flight. */
         filling = null;
-        whole(eye.x, eye.y);
-        far = 0;
+        here(eye.x, eye.y);
+      } else if (filling === front) {
+        fill(FILL_DRAWS, FILL_TRIANGLES, total * (1 - Math.min(1, far / FILL_FROM)));
+        tally.most = Math.max(tally.most, tally.frameDraws);
       } else if (!filling && far > FILL_FROM) {
         /* As far again past the pilot as they have come, so a map is made
          * for where they are going. */
         aim(back, 2 * eye.x - front.x, 2 * eye.y - front.y);
       }
-      if (filling) {
+      if (filling && filling !== front) {
         const share = Math.min(1, (far - FILL_FROM) / (FILL_BY - FILL_FROM));
         fill(FILL_DRAWS, FILL_TRIANGLES, total * (1 - Math.max(0, share)));
+        tally.most = Math.max(tally.most, tally.frameDraws);
         if (back.ready && used(back) < far) {
           const old = front;
           front = back;

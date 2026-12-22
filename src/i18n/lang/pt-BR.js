@@ -2361,7 +2361,6 @@ export default {
 "1cc11kz": "Marchas manuais",
 "1t0497k": "Fantasma ligado a partir da próxima passada",
 "gn9ugl": "Fantasma desligado",
-"1pqow2v": "Cinco circuitos",
 "dn1pjc": "Circuitos de corrida",
 "irnk7m": "São cinco. Pegue as melhores curvas ou faça a volta inteira de lado.",
 "8eqryj": "Na linha",

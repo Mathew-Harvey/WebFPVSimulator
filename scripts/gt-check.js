@@ -1030,6 +1030,73 @@ async function room() {
     S.step(0.05, null);
   }
   check('a page that was slow to start is on the room\'s clock', Math.abs(S.clock - 0) < 0.25, `${S.clock.toFixed(2)} s when the room says 0`);
+
+  /* and one that stood still in the middle, its window behind another: the
+   * time went, though the car did not. A page that keeps up is not touched. */
+  const race1 = () => {
+    const r = new Race({
+      laps: 1, bots: 0, seed: 1, goIn: 6, player: { car: 'tengu', slot: 0 },
+    });
+    let room = -6;
+    return {
+      r,
+      frame(dt) {
+        r.sync(room);
+        r.step(dt, null);
+        room += dt;
+        return room;
+      },
+      still(dt) {
+        room += dt;
+      },
+    };
+  };
+  const steady = race1();
+  let off = 0;
+  for (let i = 0; i < 60 * 20; i += 1) {
+    const room = steady.frame(1 / 60);
+    off = Math.max(off, Math.abs(steady.r.clock - room));
+  }
+  check('a page that keeps up keeps its own clock, to the frame', steady.r.goAt === 6 && off < 0.02, `${off.toFixed(3)} s at most`);
+  const slow = race1();
+  for (let i = 0; i < 60 * 10; i += 1) {
+    slow.frame(1 / 60);
+  }
+  slow.still(5);
+  slow.frame(1 / 60);
+  const after = slow.frame(1 / 60);
+  check('five seconds behind another window are five seconds of the race', Math.abs(slow.r.clock - after) < 0.02, `${slow.r.clock.toFixed(2)} s when the room says ${after.toFixed(2)}`);
+  let worst = 0;
+  for (let i = 0; i < 50; i += 1) {
+    /* four frames a second, and a step that makes up a tenth of one */
+    slow.r.sync(after + i * 0.25);
+    slow.r.step(0.25, null);
+    worst = Math.max(worst, after + i * 0.25 - slow.r.clock);
+  }
+  check('and one too slow to keep up is never a place behind', worst < 0.3, `${worst.toFixed(2)} s at most`);
+
+  /* a page that hears nothing of the others for a while, once in the middle
+   * of the lap and once as they come over the line */
+  const away = (gaps) => {
+    const seen = carried({ laps: 1 }, 2);
+    let room = -6;
+    while (room < 1 || (!seen.race.finished() && room < 120 * LONG)) {
+      const gap = gaps.find((g) => !g.had && seen.at[0] - seen.race.gridAt(0).s > g.at);
+      const dt = gap ? gap.for : 1 / 30;
+      if (gap) {
+        gap.had = true;
+      }
+      seen.race.sync(room + dt - 1 / 30);
+      seen.move(room > 0 ? [62, 58] : [0, 0], dt);
+      room += dt;
+    }
+    return seen.race;
+  };
+  const L = away([]).L;
+  const whole = away([]);
+  const holes = away([{ at: L * 0.4, for: 3 }, { at: L - 40, for: 2 }]);
+  const timed = (r) => r.rank().map((c) => `${c.id} ${c.time.toFixed(2)}`).join(', ');
+  check('a friend not heard of for three seconds has still done the lap', holes.finished() && holes.cars.length === 2 && holes.cars.every((c, i) => Math.abs(c.time - whole.cars[i].time) < 0.15), `${timed(holes)}, and ${timed(whole)} when they were`);
 }
 
 /* ------------------------------------------------------------------ */

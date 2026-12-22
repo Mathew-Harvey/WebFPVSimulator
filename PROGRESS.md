@@ -80057,6 +80057,27 @@ ratios only: the surf map against 96c39b8, whole frame -0.4 percent on Low and
 
 Checks on this tree: `npm run verify` 17 of the 17 that can run here (check 1 needs a compiler this container does not have), `check:ride` 81, `check:downhill` 34, `minigames-check` downhill 30, film 54, rideloads 12, ridetouch 54, menu 53, `together-shots --only=downhill`, `lint:i18n`. Before the pairs and not again since: `minigames-check` ride 44 and rideedges 30, `check:rides` against the release branch's board, `lint:frame`, `boot`, `preload`, `responsive`, `quality`, `presets`, `cursor`, `scale`, `reset`, `3d`, and four runs back to back with the heap level at 126 MB. `lint:devices` fails here and on main, in the track builder's and the results' fixtures. The two menu thumbnails were redrawn, looked at and put back: the old ones have riders in them and the places still stand. A partner in view is one more draw call and 14,000 triangles, counted and not timed. Nobody has ridden or flown it.
 
+### Later the same night: one late frame as Ride was pressed
+
+The release thread's `scripts/rounds-check.js`, once it looked from the first moment of a run, saw one shader linked at the start of a ride. It is the handlebars and gloves. They are hung in the scene when somebody gets on the bike and hidden until Ride is pressed, so the map's warm up under the loading screen never saw them, and the first frame of the first ride on a map linked their program and sent their twelve buffers. It is on every preset, not only Low; whether that check saw it depended on when it began to count. `map.wearLight` in `src/maps/downhill/index.js` now draws the bars once as they are hung, behind the page before the ride, with everything else masked out and the shadows left alone (`sendAll`'s new `only`).
+
+What went wrong: `minigames-check` rideloads has counted this since round three, and began counting 0.6 s AFTER Ride was pressed, with a comment that said so. It now counts from the press. Without the change it fails on both tracks (12 calls each, the town on High and the ridge on Low), and with it both are 0.
+
+For the latency rule: one hitch fewer at the start of a ride, nothing added to any frame. Counted at the GL, not timed, because there is no GPU here. Checks on this tree: rideloads 14, `minigames-check --only=ride`, `check:downhill` 34, and on the joined release branch with this change laid on it `rounds-check --gfx=low --rounds=2 --games=dhridge,dhsteps`, all passed. `verify` was not run again: no physics, ABI or build is touched.
+
+Later the same night: `check:rounds` now counts from the press of the start
+button. The bikes' thread found why it had missed a late frame: it emptied its
+list after the set up page had gone, and a bike's handlebars were made on the
+frame before that (their fix is joined, a37c0bdf). Counted from the press, the
+drift cars and the GT cars also link shaders there, one to four of them, and
+that is on purpose: `warmScene` on the grid, before the clock. So those are
+counted apart and only the rest fails. All four games pass on Low and on High.
+
+And a board from before these lists were kept (the live one, until PR 99 is on
+it) answered a posted result with "Nothing at that address.", which was printed
+to the player. A 404 is now read as a board that is not answering, in the words
+that say the best is kept here. `check:rides` failed on it first and passes.
+
 ## 2026-12-22, Drift cars, through the night: a third car, help for a first run, friends side by side (draft, not on main)
 
 The owner, 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". This is what came after the entry "Drift cars: drive them" above.

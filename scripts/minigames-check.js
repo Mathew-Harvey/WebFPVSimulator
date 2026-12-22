@@ -1309,9 +1309,10 @@ async function sceneRideEdges() {
 
 /*
  * NOTHING IS LOADED IN THE MIDDLE OF A RUN. Every buffer, texture and program
- * is made under the loading screen or at the gate, because one made on the
- * way into a corner is a frame that comes late. Every call that makes one is
- * counted at the GL itself, down the whole hill, over the line into the edit,
+ * is made under the loading screen or behind the page before the ride, because
+ * one made on the way into a corner is a frame that comes late. Every call that
+ * makes one is counted at the GL itself, from the press of Ride (the bars' own
+ * program was linked there once), down the whole hill, over the line into the edit,
  * and through the start of a second run, with the ghost of the first in it.
  */
 async function sceneRideLoads() {
@@ -1345,9 +1346,11 @@ async function sceneRideLoads() {
       /* the page before the ride, a kit picked on it, and the gate */
       await ev(`${R} r.sheet.turn(0, 1); return 1;`);
       await sleep(600);
-      await ev(`${R} r.setDown(); return 1;`);
-      await sleep(600);
       check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
+      await ev(`${R} window.__made.length = 0; r.setDown(); return 1;`);
+      await sleep(1500);
+      const gate = await ev('return window.__made;');
+      check('nothing is made at the press of Ride', gate.length === 0, `${gate.length} ${gate.slice(0, 6).join(', ')}`);
       /* the ride a dozen steps to a drawn frame, so the hill goes by in a
        * minute of a slow machine */
       await ev(`${R} window.__made.length = 0; r.held = false; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 12; i += 1) f(16.67, ch, false); }; return 1;`);
@@ -2680,9 +2683,19 @@ async function sceneGtWheel() {
     const g0 = await ev(`${GR} return r.player.model.gear;`);
     await button(5);
     check('the paddles are the gears', await until(`${GR} return r.player.model.gear < ${g0} || r.player.model.shiftTo < ${g0};`, 5000), String(g0));
-    await ev('window.__to = 0.5; return 1;');
+    /* watched from in the page, every frame: held over at full throttle the
+     * car is off the road in seconds, and a slow machine asking from out
+     * here can miss the moment it is asking about */
+    await ev(`
+      window.__to = 0.5; window.__back = 0;
+      const look = () => {
+        const r = window.__ride(); const m = r && r.player && r.player.model;
+        if (m && r.device && r.device.live && Math.abs(m.steerAt * m.rack() - r.device.angle) < 0.12 && r.device.angle > 0.3 && r.device.sent < -0.05 && r.device.oil > 0.5) window.__back += 1;
+        if (window.__back < 3) requestAnimationFrame(look);
+      };
+      look(); return 1;`);
     const said = () => ev(`${GR} const m = r.player.model; return { front: m.steerAt * m.rack(), rim: r.device.angle, sent: r.device.sent, v: m.speed, oil: r.device.oil };`);
-    check('the front wheels are where the rim is, and it is pushed back to the middle', await until(`${GR} const m = r.player.model; return r.device.live && Math.abs(m.steerAt * m.rack() - r.device.angle) < 0.12 && r.device.angle > 0.3 && r.device.sent < -0.05 && r.device.oil > 0.5;`, 15000), JSON.stringify(await said()));
+    check('the front wheels are where the rim is, and it is pushed back to the middle', await until('return window.__back >= 3;', 15000), JSON.stringify(await said()));
     const cam = await ev(`${GR} return r.prefs.cam;`);
     await button(6);
     check('a button of it changes the camera', await until(`${GR} return r.prefs.cam !== '${cam}';`, 4000));

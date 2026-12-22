@@ -2361,7 +2361,6 @@ export default {
 "1cc11kz": "Vitesses manuelles",
 "1t0497k": "Fantôme activé au prochain passage",
 "gn9ugl": "Fantôme désactivé",
-"1pqow2v": "Cinq circuits",
 "dn1pjc": "Circuits de course",
 "irnk7m": "Il y en a cinq. Prends leurs plus beaux virages, ou glisse sur le tour entier.",
 "8eqryj": "Sur la ligne",

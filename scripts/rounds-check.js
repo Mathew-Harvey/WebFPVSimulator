@@ -76,11 +76,15 @@ const page = await openPage({
   height: 270,
   url: '/index.html',
   seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false, airframeAsked: true, newArt: ${newArt} }));
+    /* What a game links ahead of itself, on the grid before its clock
+     * (src/render/warm.js), is asked for where nobody can feel it and is not
+     * counted. The rest is a late frame. */
     window.__made = [];
+    Error.stackTraceLimit = 80;
     for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D']) {
       const real = WebGL2RenderingContext.prototype[k];
       WebGL2RenderingContext.prototype[k] = function (...a) {
-        window.__made.push(k);
+        window.__made.push(k === 'linkProgram' && new Error().stack.includes('/render/warm.js') ? 'warmed' : k);
         return real.apply(this, a);
       };
     }`],
@@ -119,16 +123,20 @@ try {
       if (!up) {
         break;
       }
-      await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+      /* counted from the press itself: a bike's handlebars were made on the
+       * first frame it was ridden, before the page behind had even gone */
+      await ev("window.__made.length = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
       await until("return !document.querySelector('.gs.is-setup');", 20000);
+      /* from the first moment of it: the smoke and the skid marks of a drift
+       * were made in the first seconds, which this used to look away from */
       await ev(`${HANDS[game]} r.held = false; return 1;`);
       await sleep(3000);
       /* the game six steps to a drawn frame, so a good part of the run is
        * looked at before the check is old */
-      const at = await ev(`window.__made.length = 0; const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
+      const at = await ev(`const f = r.frame.bind(r); r.frame = (dt, ch, p) => { for (let i = 0; i < 6; i += 1) f(16.67, i ? null : ch, false); }; return r.state;`);
       await sleep(12000);
-      const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, sent: window.__made.length };');
-      check('no shader is made while it is played', seen.links === 0, `${seen.links} linked, ${seen.sent} in all, ${at} to ${seen.state}`);
+      const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, warm: window.__made.filter((k) => k === \'warmed\').length, sent: window.__made.length };');
+      check('no shader is made while it is played', seen.links === 0, `${seen.links} linked late, ${seen.warm} ahead, ${seen.sent} in all, ${at} to ${seen.state}`);
       await ev("u.act('pause'); u.show('paused'); return 1;");
       await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
       const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");

@@ -2361,7 +2361,6 @@ export default {
 "1cc11kz": "Manuell schalten",
 "1t0497k": "Ghost ab dem nächsten Lauf an",
 "gn9ugl": "Ghost aus",
-"1pqow2v": "Fünf Rennstrecken",
 "dn1pjc": "Rennstrecken",
 "irnk7m": "Fünf Stück. Nimm ihre besten Kurven oder drifte die ganze Runde.",
 "8eqryj": "An die Linie",

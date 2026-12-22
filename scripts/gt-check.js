@@ -50,7 +50,7 @@ import { VOICES } from '../src/car/carsound.js';
 import { Race, LEVELS, wallsOf } from '../src/game/gt/race.js';
 import { Driver, DRIVERS } from '../src/game/gt/driver.js';
 import { Hands } from '../src/game/gt/hands.js';
-import { AIDS, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
+import { AIDS, Nowhere, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { fmt } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -517,7 +517,7 @@ async function cars() {
 /* Somebody who has the hang of it: sees the road ahead as it was a fifth of
  * a second ago, is never quite on the line, and has keys or a stick. */
 function person({
-  help, who, car, laps = 2, practice = true, bots = 0, level = 0, seed = 4, asleep = false,
+  help, who, car, laps = 2, practice = true, bots = 0, level = 0, seed = 4, asleep = false, first = false,
 }) {
   const R = ring();
   const race = new Race({
@@ -527,6 +527,7 @@ function person({
   const m = c.model;
   const h = new Hands();
   const W = new Wheel();
+  const lost = new Nowhere();
   Object.assign(m.aids, AIDS[help]);
   m.auto = true;
   /* and nobody hurls a car with little help down twenty kilometres of road
@@ -542,7 +543,9 @@ function person({
     r = (r * 16807) % 2147483647;
     return r / 2147483647 - 0.5;
   };
-  const out = { laps: [], offs: 0, spins: 0, walls: 0, place: 0, race };
+  const out = {
+    laps: [], offs: 0, spins: 0, walls: 0, backs: 0, place: 0, race,
+  };
   let spun = false;
   let over = false;
   for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
@@ -578,6 +581,21 @@ function person({
         } else if (v > vw * 1.03) {
           keys.add('KeyS');
         }
+        if (first) {
+          /* somebody's first go: sees the bend half a second late, holds a
+           * key for as long as it takes to look again, never lets go of the
+           * throttle, and one time in twelve has the wrong key */
+          think = 0.25 + (rnd() + 0.5) * 0.4;
+          const w = past[Math.max(0, past.length - 26)];
+          const k = (w[5] + Math.round((9 + w[4] * 0.7) / R.step)) % R.n;
+          const x = R.x[k] - w[0];
+          const z = R.z[k] - w[1];
+          const b = Math.atan2(w[2] * z - w[3] * x, w[2] * x + w[3] * z);
+          keys = new Set(['KeyW']);
+          if (Math.abs(b) > 0.07) {
+            keys.add((b > 0) !== (rnd() > 0.42) ? 'KeyD' : 'KeyA');
+          }
+        }
       } else {
         h.who = 'radio';
         const b = help > 0 && v > vw * 1.02 ? Math.min(1, (v - vw) / 4) : 0;
@@ -586,8 +604,12 @@ function person({
     }
     const I = h.read(1 / 60, keys, stick, who === 'keys', m.speed);
     if (help === 0 && race.phase === 'race') {
-      assist(I, m, c.at.i, S, R.n, R.step, c.d - R.lineD[c.at.i]);
+      assist(I, m, c.at.i, S, R.n, R.step, c.d - R.lineD[c.at.i], W.alone);
       mind(I, c, race.cars, race.L);
+      if (lost.step(I, m, 1 / 60)) {
+        race.bringBack(c);
+        out.backs += 1;
+      }
     }
     const lead = (who === 'keys' ? LEAD.keys : LEAD.stick)[help];
     if (who === 'keys' || lead) {
@@ -703,6 +725,62 @@ async function duel() {
     check(`a race against the Club finishes`, o.laps.length === RACE && o.race.player.done, `P${o.place} of 12, ${told(o)}`);
   }
   check('and somebody with the hang of it is near the front, not alone there', places.every((p) => p <= 7), `P${places.join(', P')}`);
+}
+
+/* A first race, by people who cannot drive: all the help and the Club, which
+ * is what the garage opens on. Holding the go key and nothing else used to
+ * win it on the long circuits. */
+async function first() {
+  const seeds = LONG > 5 ? [4] : [4, 9];
+  const go = (o) => seeds.map((seed) => person({
+    help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: RACE, seed, ...o,
+  }));
+  const say = (l) => l.map((o) => `P${o.place}, ${told(o)}`).join('; ');
+  const idle = go({ asleep: true });
+  check('the go key held and nothing else gets home', idle.every((o) => o.race.player.done), say(idle));
+  /* the twenty kilometres are one lap, and the Club is well strung out */
+  check('and is nowhere near winning', idle.every((o) => o.place >= (LONG > 5 ? 4 : 6)), idle.map((o) => `P${o.place}`).join(', '));
+  const some = go({ first: true });
+  check('somebody on their first go gets home, and without a wall every lap', some.every((o) => o.race.player.done && o.walls <= RACE * Math.max(1, Math.ceil(LONG))), say(some));
+  if (LONG < 5) {
+    check('and does not win either, or come last', some.every((o) => o.place > 2 && o.place < 12), some.map((o) => `P${o.place}`).join(', '));
+  }
+  /* nose first at the wall with the go key held, in five places: some slide
+   * along it and go on, and whoever does not is found */
+  const R = ring();
+  const backs = [];
+  let left = 0;
+  for (const u of [0.08, 0.25, 0.4, 0.6, 0.8]) {
+    const race = new Race({ laps: 2, practice: true, bots: 0, level: 0, seed: 4, player: { car: 'shiden' } });
+    const m = race.player.model;
+    const lost = new Nowhere();
+    const I = {
+      throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    m.auto = true;
+    const i = Math.round((R.length * u) / R.step) % R.n;
+    race.player.ground.forget();
+    m.reset({
+      x: R.x[i], z: R.z[i], hx: -R.hz[i], hz: R.hx[i], speed: 0,
+    });
+    let back = 0;
+    for (let f = 0; f < 60 * 25 && !back; f += 1) {
+      race.step(1 / 60, I);
+      back = lost.step(I, m, 1 / 60) ? f / 60 : 0;
+    }
+    if (back) {
+      backs.push(back);
+    } else if (m.speed < 1.5) {
+      left += 1;
+    }
+  }
+  check('stuck on a wall with the go key held, they are put back', backs.length > 0 && left === 0 && Math.min(...backs) > 5, `${backs.length} of five stuck, back after ${backs.map((t) => t.toFixed(1)).join(', ')} s`);
+  const slow = new Nowhere();
+  let early = false;
+  for (let f = 0; f < 60 * 20; f += 1) {
+    early = slow.step({ throttle: f % 200 ? 1 : 0 }, { gear: 1, speed: 0.4 }, 1 / 60) || slow.step({ throttle: 1 }, { gear: -1, speed: 0.4 }, 1 / 60) || early;
+  }
+  check('and nobody who is working their own way out is', !early);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1277,7 +1355,7 @@ function gravel() {
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  gravel, tyres, road, place, cars, hands, plans, parked, duel, rivals, rules, room, film,
+  gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, rules, room, film,
 };
 
 if (part) {

@@ -93,8 +93,8 @@ const CSS = `
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
   .gs.is-two { width: min(600px, calc(100vw - 130px)); padding-block: 7px 9px; } .gs.is-two .gs-row { min-height: 42px; } .gs.is-two .gs-line { display: none; }
-  .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(50% - 7px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { margin-left: 14px; }
-  .gs.is-two .gs-acts button { min-height: 44px; }
+  .gs.is-two .gs-acts { display: inline-grid; vertical-align: top; width: calc(36% - 7px); margin-top: 5px; } .gs.is-two .gs-acts + .gs-acts { width: calc(64% - 7px); margin-left: 14px; }
+  .gs.is-two .gs-acts button { min-height: 44px; } .gs.is-two .gs-acts + .gs-acts button { padding: 4px; font-size: 13px; }
 }
 `;
 

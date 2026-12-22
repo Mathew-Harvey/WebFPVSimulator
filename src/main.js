@@ -12620,6 +12620,8 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.mode = 'freestyle';
     ui.seatMap(id);
     ui.rideAsk = true;
+    /* the race was asked for in the garage: it is not asked again there */
+    rideAgain = true;
     ui.onFlySeated();
   }
   function rideStart() {

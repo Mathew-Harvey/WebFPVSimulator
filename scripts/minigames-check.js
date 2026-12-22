@@ -1674,7 +1674,7 @@ async function sceneDriveCircuit() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("localStorage.removeItem('webfpv.drive.v1'); window.__ui.onRide('start'); return 1;");
     check('the race car is what a circuit gives first', await until(`${R} return Boolean(r && !r.parts && document.querySelector('.gs.is-setup'));`, 40000));
-    const scene = () => ev('let n = 0; window.__map().scene.traverse(() => { n += 1; }); return n;');
+    const scene = () => ev('let n = 0; window.__mapScene().traverse(() => { n += 1; }); return n;');
     check('its set up page has the drift cars', await press('Drift cars instead'));
     check('and that is the drift car, on a stretch of the road', await until(`${R} return Boolean(r && r.parts && r.parts.length > 1 && r.C.runLength > 200);`, 40000), await ev(`${R} return r && r.C ? r.C.name : 'nothing';`));
     const first = await ev(`${R} return r.C.part;`);

@@ -79278,3 +79278,15 @@ Fix: `clubLapRefusal` in src/share/clubs.js decides from the setup (Arcade, a tu
 Check: `npm run clublap:selftest` (new), fails on the base (5) and passes. `lint:preload`, `lint:boot` 10 of 10, `check:mapboard` pass. Not flown.
 
 Latency: none in the flight loop. One setup read (four comparisons) on a lap's frame; the post was already in an idle turn.
+
+## 2026-12-22: Hatsuhi Shrine, the January map
+
+The owner, 2026-12-22 00:27Z, on the review list whose item 6 was "Plan a January map" (Squadding Quads Bando 187 hours and North Pole 153 since 16 December, against the town's 38, and North Pole's season ends on 6 January): "do them all ... take all measures possible to avoid asking me to do things". The theme was left to this thread, and the map is built, not only planned.
+
+What it is: `hatsuhi`, "Hatsuhi Shrine", a mountain shrine in snow on the first morning of the year, manga cel shaded like The town (houseInk pen, two bands on every hs material). Season 1 to 31 January in the registry, so it leads the Freestyle list from New Year and North Pole is second until its season ends on 6 January. Lines: the great torii over the approach street, under the drum bridge, the second torii, under the bell, the pagoda between its eaves, through the worship hall, the dondo bonfire frame, the tunnel of torii up the hill (one every 1.3 m), the inner shrine torii, and the dance stage on stilts over the valley with its lattice and under it. Twelve named gaps, five kites, the balloon chase, hidden Konex on the pagoda, partner donor boards. Files: src/maps/hatsuhi/{plan,yard,index}.js, src/props/hatsuhi.js, the registry, build cost, preload, main.js, edge/preview.js and boardcards entries, assets/thumbs/hatsuhi.jpg.
+
+Check: `npm run check:hatsuhi` (new, Node only): season order on 3 January and 20 December, every gap clear for the air and the craft, the tunnel's three lines and every I.line clear, every lattice cell open, start clear, crowns inside their cones, roof solids inside the drawn roofs, marks on solid faces. All pass. Also `lint:preload` 2 of 2, `lint:boot` 10 of 10, `lint:frame` 34 of 34, `lint:quality` 71 of 71, `lint:partners` 133 of 133, `test:edge`, `check:mapboard`, `check:flown`, `check:northpole`, `check:squad` pass. `lint:memory` fails once, on sunny pulling in sea.js, and fails the same on main 3ea9293 without this change. `npm run verify` not run: no physics, plant, ABI or build change.
+
+What went wrong: cedar canopy solids first poked out of the drawn tiers (now two caps sized to the tier waists); the sacred tree's cap was too tall; a pine cap was flagged as a crown; lint:preload failed until the new files were tracked, because gen-preload reads git; the first thumbnail hid the pagoda behind the sacred tree, moved.
+
+Latency: none in the flight loop; the map loads only when picked. Headless proxies, 18 views: Low 14 to 49 draw calls, 114k to 222k triangles; Medium 17 to 58, 160k to 335k; High 37 to 67, 215k to 341k. The town, the ceiling: High 421 to 666, 1.0M to 1.37M; Low 214 to 440, 0.30M to 0.38M. Per frame one walk of the near cells, nothing allocated. Not flown.

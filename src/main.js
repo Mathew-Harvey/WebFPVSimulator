@@ -538,6 +538,9 @@ MAP_MODULE_COUNT.northpole = 5;
  * the Bando's draw.js, which its prefix does not match. */
 MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
+/* Hatsuhi Shrine (src/maps/hatsuhi/): its three, drawn with the Bando's
+ * draw.js and the North Pole's frame.js, which its prefix does not match. */
+MAP_MODULE_COUNT.hatsuhi = 3;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -579,6 +582,7 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
+  hatsuhi: '/src/maps/hatsuhi/',
   school: '/src/maps/school/',
 };
 
@@ -7928,6 +7932,7 @@ export async function boot({ loading, bootStart, mapId }) {
     arctic: 'arctic',
     haikyo: 'haikyo',
     northpole: 'northpole',
+    hatsuhi: 'hatsuhi',
   };
   function markMapWord(mark) {
     return String(mark.key).startsWith('city#') ? 'city' : (MARK_MAP_WORDS[view.source] || null);

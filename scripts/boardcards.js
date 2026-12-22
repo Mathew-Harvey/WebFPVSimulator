@@ -424,6 +424,10 @@ const WORLDS = [
    * the field's lone oak and fork with the town below the hill. */
   { id: 'sqbando', file: 'sqbando.jpg', name: 'Squadding Quads Bando', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
   { id: 'sqtrees', file: 'sqtrees.jpg', name: 'Squadding Quads Field', shot: { tp: 0.45, tr: 0.8, ta: 0.6 } },
+  /* Hatsuhi Shrine, added 22 December 2026: the map's own lens, over the
+   * drum bridge and the stair to the pagoda and the hall, the torii
+   * climbing the hill behind (CARD_LENS in src/maps/hatsuhi/index.js). */
+  { id: 'hatsuhi', file: 'hatsuhi.jpg', name: 'Hatsuhi Shrine' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

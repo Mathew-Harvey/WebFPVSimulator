@@ -144,6 +144,7 @@ export const WORLDS = {
   fmx: { name: 'Shiroyama FMX', thumb: 'fmx' },
   sqbando: { name: 'Squadding Quads Bando', thumb: 'sqbando' },
   sqtrees: { name: 'Squadding Quads Field', thumb: 'sqtrees' },
+  hatsuhi: { name: 'Hatsuhi Shrine', thumb: 'hatsuhi' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

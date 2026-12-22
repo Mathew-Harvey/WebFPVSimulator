@@ -27,7 +27,7 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import { ring } from '../../maps/gtring/course.js';
+import { perRing, ring } from '../../maps/gtring/course.js';
 
 const G = 9.81;
 const SWAP = 24;
@@ -35,12 +35,7 @@ const RHO = 1.22;
 
 /* The racing line itself: x z y, heading, its own bend, the distance along
  * it to the next point, at the ring's own points. */
-let PATH = null;
-export function racePath() {
-  if (PATH) {
-    return PATH;
-  }
-  const R = ring();
+export const racePath = perRing((R) => {
   const { n } = R;
   const P = {
     n, x: new Float64Array(n), z: new Float64Array(n), y: new Float64Array(n), k: new Float64Array(n), ds: new Float64Array(n), hx: new Float64Array(n), hz: new Float64Array(n), crest: new Float64Array(n), grade: new Float64Array(n), length: 0,
@@ -74,9 +69,8 @@ export function racePath() {
     P.k[i] = (P.hx[a] * P.hz[b] - P.hz[a] * P.hx[b]) / l;
     P.crest[i] = (P.grade[b] - P.grade[a]) / l;
   }
-  PATH = P;
   return P;
-}
+});
 
 /* What the engine pushes the car with at v, N, in the best gear for it. */
 export function pushAt(spec, v) {
@@ -103,11 +97,11 @@ export function pushAt(spec, v) {
  * The speeds: { v, time, lat, thr } with v at every point of the ring.
  * `grip` is how much of what the tyres hold the driver uses, 1 is all of it.
  */
-const KEPT = new Map();
+const KEPT = perRing(() => new Map());
 export function speedsFor(spec, grip = 1) {
   const key = `${spec.id}:${grip.toFixed(3)}`;
-  if (KEPT.has(key)) {
-    return KEPT.get(key);
+  if (KEPT().has(key)) {
+    return KEPT().get(key);
   }
   const P = racePath();
   const R = ring();
@@ -157,6 +151,6 @@ export function speedsFor(spec, grip = 1) {
     time += P.ds[i] / ((v[i] + v[(i + 1) % n]) / 2);
   }
   const out = { v, time, grip };
-  KEPT.set(key, out);
+  KEPT().set(key, out);
   return out;
 }

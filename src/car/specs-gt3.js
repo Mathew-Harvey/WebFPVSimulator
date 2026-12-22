@@ -33,7 +33,7 @@ const BASE = {
   mass: 1340, inertia: 1950, inertiaP: 1750, inertiaR: 480,
   wheelbase: 2.68, frontShare: 0.48, trackF: 1.7, trackR: 1.68, cg: 0.39,
   tyreR: 0.345, wheelI: 1.35,
-  gripF: 1.56, gripR: 1.6, peakF: 0.105, peakR: 0.1, peakX: 0.095,
+  gripF: 1.58, gripR: 1.62, peakF: 0.105, peakR: 0.1, peakX: 0.095,
   floor: 0.76, fade: 3.2, sensitivity: 0.09, rolling: 0.012,
   springF: 128000, springR: 118000, dampF: 8800, dampR: 8200, barF: 46000, barR: 26000, travel: 0.05,
   lock: 0.42, ackermann: 0.03, steerRate: 4.2, caster: 0.94, steerDamp: 0.34, steerSlow: 0.34, steerFast: 0.115, steerMost: 0.16,
@@ -42,7 +42,7 @@ const BASE = {
   clutch: 1300, shiftTime: 0.055,
   diff: { preload: 90, lock: 0.42 },
   gears: [2.7, 1.96, 1.54, 1.27, 1.08, 0.94], reverse: 2.7, final: 3.72,
-  cda: 1.14, downF: 1.42, downR: 1.86,
+  cda: 1.14, downF: 1.62, downR: 2.12,
   aids: { abs: 1, tc: 0.8, esc: 0, steer: 1 },
 };
 
@@ -57,14 +57,14 @@ export const GT3_CARS = {
   /* Ten cylinders in the middle: turns the moment it is asked. */
   shiden: {
     ...BASE, id: 'shiden', name: 'Shiden V10', engine: 'v10', about: 'Mid V10. Turns in now, wants a tidy right foot.',
-    wheelbase: 2.65, frontShare: 0.445, inertia: 1800, peakR: 0.096, gripF: 1.58,
+    wheelbase: 2.65, frontShare: 0.445, inertia: 1800, peakR: 0.096, gripF: 1.6,
     torque: [[1000, 300], [3000, 420], [4500, 490], [6500, 535], [7800, 500], [8600, 420], [9000, 300]],
     redline: 8650, final: 3.96,
   },
   /* Six flat behind the back axle: brakes late, drives out hard. */
   raiko: {
     ...BASE, id: 'raiko', name: 'Raiko Six', engine: 'flat6', about: 'Rear flat six. Brakes latest, pushes in fast corners.',
-    wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.6, gripR: 1.67, trackF: 1.68, bias: 0.6, downF: 1.3, downR: 1.98,
+    wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.62, gripR: 1.69, trackF: 1.68, bias: 0.6, downF: 1.48, downR: 2.26,
     torque: [[1000, 280], [3000, 400], [4500, 455], [6300, 500], [7800, 485], [9000, 420], [9500, 300]],
     redline: 9150, final: 4.16,
   },

@@ -1,5 +1,5 @@
 /*
- * swept.js: the meshes of Ryusei Ring that are swept or gridded and not
+ * swept.js: the meshes of a circuit that are swept or gridded and not
  * built of parts: the road from wall to wall, the land, the sea, the walls
  * round the lap with their vinyl, the tyres in front of them, the catch
  * fence, the flags, the half tyre over the ridge road and the five lights.
@@ -28,13 +28,15 @@
 
 import * as THREE from 'three';
 import {
-  ring, roadHeight, HALF, KERB,
+  circuit, ring, roadHeight, KERB,
 } from './course.js';
-import { circuitGround, quayZ, PADS, SEA } from './ground.js';
+import { circuitGround, quayZ, SEA } from './ground.js';
 import { racePath, speedsFor } from '../../game/gt/line.js';
 import { GT3_CARS } from '../../car/specs-gt3.js';
 
-const SQUARE = 175;
+/* The long lap is cut coarser: twenty kilometres in squares of 175 m is a
+ * draw call too many down every straight. */
+const squareOf = () => (ring().length > 9000 ? 300 : 175);
 
 /* ------------------------------------------------------------------ */
 /* Meshes by the square                                                */
@@ -44,10 +46,11 @@ class Bins {
   constructor(names) {
     this.names = names;
     this.map = new Map();
+    this.size = squareOf();
   }
 
   of(x, z) {
-    const key = `${Math.floor((x + 700) / SQUARE)},${Math.floor((z + 525) / SQUARE)}`;
+    const key = `${Math.floor((x + 700) / this.size)},${Math.floor((z + 525) / this.size)}`;
     let q = this.map.get(key);
     if (!q) {
       q = { pos: [], nor: [], idx: [], n: 0, ids: new Map() };
@@ -119,19 +122,25 @@ export function roadMeshes(material, low) {
   const R = ring();
   const G = circuitGround();
   const brk = brakes();
-  const bins = new Bins([['dhAt', 4], ['dhRd', 3]]);
+  const bins = new Bins([['dhAt', 4], ['dhRd', 4]]);
   const every = low ? 2 : 1;
-  const COLS = [0, 2.2, 4.6, HALF, HALF + KERB * 0.5, HALF + KERB, HALF + KERB + 0.6, HALF + 2, HALF + 4.2];
+  /* metres past the road's edge; the first three are shares of its half */
+  const COLS = [0, 0.333, 0.697, 0, KERB * 0.5, KERB, KERB + 0.6, 2, 4.2];
   const across = (side, i, c) => {
     const e = G.rim[side][i];
-    return c < COLS.length ? Math.min(COLS[c], e) : (c === COLS.length ? COLS[COLS.length - 1] + (e - COLS[COLS.length - 1]) * 0.5 : e);
+    const half = R.half[i];
+    const last = Math.min(half + COLS[COLS.length - 1], e);
+    if (c < 3) {
+      return COLS[c] * half;
+    }
+    return c < COLS.length ? Math.min(half + COLS[c], e) : (c === COLS.length ? last + (e - last) * 0.5 : e);
   };
   const NC = COLS.length + 2;
   /* where the kerb is narrower than its full width the columns follow it */
   const place = (side, i, c) => {
     const w = R.kerb[side][i];
     if (w > 0.2 && c >= 4 && c <= 6) {
-      return HALF + [w * 0.5, w, w + 0.5][c - 4];
+      return R.half[i] + [w * 0.5, w, w + 0.5][c - 4];
     }
     return Math.max(across(side, i, c), 0);
   };
@@ -156,8 +165,8 @@ export function roadMeshes(material, low) {
     const e = R.edge[side][i];
     q.pos.push(x, y, z);
     q.nor.push(nx, l, nz);
-    q.dhAt.push(d, last ? R.length : i * R.step, R.kerb[side][i], R.trap[side][i] > 0 ? R.trap[side][i] : e - HALF + 1.2);
-    q.dhRd.push(R.lineD[i], brk[i], e);
+    q.dhAt.push(d, last ? R.length : i * R.step, R.kerb[side][i], R.trap[side][i] > 0 ? R.trap[side][i] : e - R.half[i] + 1.2);
+    q.dhRd.push(R.lineD[i], brk[i], e, R.half[i]);
     q.ids.set(id, q.n);
     q.n += 1;
     return q.n - 1;
@@ -189,6 +198,8 @@ export function roadMeshes(material, low) {
 
 export function landMeshes(material) {
   const G = circuitGround();
+  const PADS = circuit().pads;
+  const wet = circuit().sea;
   const { H, nx, nz, x0, z0, step } = G.grid;
   const bins = new Bins([['dhAt', 4]]);
   const at = (i, j) => H[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
@@ -213,7 +224,8 @@ export function landMeshes(material) {
     const l = 1 / Math.sqrt(1 + gx * gx + gz * gz);
     q.pos.push(x, at(i, j), z);
     q.nor.push(-gx * l, l, -gz * l);
-    q.dhAt.push(Math.sqrt(gx * gx + gz * gz), pad(x, z), Math.min(60, G.past[id]), at(i, j));
+    /* under a wood's crown: minus how far under, where a pad would be */
+    q.dhAt.push(Math.sqrt(gx * gx + gz * gz), G.crown[id] > 0 ? -Math.min(1, G.crown[id] / 9) : pad(x, z), Math.min(60, G.past[id]), at(i, j));
     q.ids.set(id, q.n);
     q.n += 1;
     return q.n - 1;
@@ -227,7 +239,7 @@ export function landMeshes(material) {
     let drowned = true;
     for (const [a, b] of [[0, 0], [w, 0], [0, w], [w, w]]) {
       hid = hid && G.past[(j + b) * nx + i + a] < -0.4;
-      drowned = drowned && at(i + a, j + b) < SEA - 1.5;
+      drowned = drowned && wet && at(i + a, j + b) < SEA - 1.5;
     }
     if ((hid && w === 1) || drowned) {
       return;
@@ -285,7 +297,7 @@ export function seaMesh(material) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('dhAt', new THREE.Float32BufferAttribute(at, 4));
-  g.setAttribute('dhRd', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setAttribute('dhRd', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 4), 4));
   g.setIndex(idx);
   const m = new THREE.Mesh(g, material);
   m.name = 'sea';
@@ -304,7 +316,7 @@ const PW = 512;
 const PH = 128;
 /* Two to a row, but for the long ones, which have a row each and are drawn
  * for a board thirteen times as wide as it is high. */
-const LONG = ['ring', 'webfpv', 'grid', 'tobari', 'mine'];
+const LONG = ['ring', 'webfpv', 'grid', 'one', 'two'];
 const SHORT = ['tengu', 'shiden', 'raiko', 'okami', 'fly', 'ringS', 'petal', 'stripe', 'wave', 'check', 'chevR', 'chevL', 'steel', 'concrete', 'boards', 'bolt'];
 const ROWS = LONG.length + SHORT.length / 2;
 const RUN = ['tengu', 'ringS', 'fly', 'shiden', 'stripe', 'raiko', 'petal', 'fly', 'okami', 'ringS', 'wave', 'bolt'];
@@ -335,6 +347,7 @@ const TEAL = '#1f8f86';
 const PINK = '#f2a0b6';
 
 function drawPrints(K) {
+  const W = circuit().words;
   const c = document.createElement('canvas');
   c.width = PW * 2 * K;
   c.height = PH * ROWS * K;
@@ -406,17 +419,17 @@ function drawPrints(K) {
   };
   const draw = {
     /* the long ones: laid out 13.4 wide to 1, then squashed to their row */
-    ring: (w) => { field(NAVY, w); for (let k = 0; k < 5; k += 1) { slash(150 + k * 26, 13, k % 2 ? RED : PAPER, 26); slash(w - 290 + k * 26, 13, k % 2 ? RED : PAPER, 26); } comet(w / 2 - 520, 66, 44, GOLD); word('RYUSEI RING', w / 2 + 40, 69, 100, PAPER, { max: 960 }); },
+    ring: (w) => { field(NAVY, w); for (let k = 0; k < 5; k += 1) { slash(150 + k * 26, 13, k % 2 ? RED : PAPER, 26); slash(w - 290 + k * 26, 13, k % 2 ? RED : PAPER, 26); } comet(w / 2 - 520, 66, 44, GOLD); word(W.ring, w / 2 + 40, 69, 100, PAPER, { max: 960 }); },
     webfpv: (w) => { field(PAPER, w); slash(-20, 260, RED, 40); slash(w - 240, 300, RED, 40); word('WebFPV', w / 2 - 260, 68, 104, INK, { max: 620 }); word('RACING', w / 2 + 280, 68, 104, RED, { max: 520 }); },
-    grid: (w) => { field(RED, w); for (let i = 0; i < 10; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = PAPER; g.fillRect(i * 32, j * 32, 32, 32); g.fillRect(w - i * 32 - 32, j * 32, 32, 32); } } } word('HARBOUR STRAIGHT', w / 2, 68, 92, PAPER, { max: 1050 }); },
-    tobari: (w) => { field('#a82a26', w); word('TOBARI', w / 2, 68, 100, PAPER); comet(w / 2 - 420, 66, 40, GOLD); comet(w / 2 + 420, 66, 40, GOLD); },
-    mine: (w) => { field('#e7ddcc', w); word('MINE GALLERY', w / 2, 68, 88, INK, { max: 900 }); g.fillStyle = GOLD; g.fillRect(80, 40, 250, 48); g.fillRect(w - 330, 40, 250, 48); },
+    grid: (w) => { field(RED, w); for (let i = 0; i < 10; i += 1) { for (let j = 0; j < 4; j += 1) { if ((i + j) % 2) { g.fillStyle = PAPER; g.fillRect(i * 32, j * 32, 32, 32); g.fillRect(w - i * 32 - 32, j * 32, 32, 32); } } } word(W.straight, w / 2, 68, 92, PAPER, { max: 1050 }); },
+    one: (w) => { field('#a82a26', w); word(W.one, w / 2, 68, 100, PAPER, { max: 700 }); comet(w / 2 - 420, 66, 40, GOLD); comet(w / 2 + 420, 66, 40, GOLD); },
+    two: (w) => { field('#e7ddcc', w); word(W.two, w / 2, 68, 88, INK, { max: 900 }); g.fillStyle = GOLD; g.fillRect(80, 40, 250, 48); g.fillRect(w - 330, 40, 250, 48); },
     tengu: () => { field(PAPER, PW); slash(-24, 128, RED); mark.tengu(56, 64, 0.95, PAPER); word('TENGU', 320, 68, 98, INK, { max: 330 }); },
     shiden: () => { field('#3b2a78', PW); mark.shiden(64, 64, 1.05, GOLD); word('SHIDEN', 304, 68, 94, PAPER, { max: 350 }); },
     raiko: () => { field(GOLD, PW); mark.raiko(66, 66, 1, INK); word('RAIKO', 310, 68, 100, INK, { max: 340 }); },
     okami: () => { field('#dfe6ec', PW); mark.okami(62, 60, 1, NAVY); word('OKAMI', 310, 68, 98, NAVY, { max: 340 }); slash(PW - 40, 60, TEAL); },
     fly: () => { field(PAPER, PW); slash(PW - 66, 90, PINK); word('Web', PW / 2 - 118, 68, 88, INK); word('FPV', PW / 2 + 62, 68, 88, RED); },
-    ringS: () => { field(NAVY, PW); comet(66, 66, 40, GOLD); word('RYUSEI', 316, 68, 92, PAPER, { max: 350 }); },
+    ringS: () => { field(NAVY, PW); comet(66, 66, 40, GOLD); word(W.short, 316, 68, 92, PAPER, { max: 350 }); },
     petal: () => { field('#f7dfe4', PW); [[64, 62, 44], [196, 78, 34], [310, 52, 46], [440, 74, 40]].forEach(([x, y, r]) => petal(x, y, r, '#ea7f9c')); },
     stripe: () => { field(PAPER, PW); [RED, INK, NAVY, GOLD, TEAL].forEach((f2, i) => slash(70 + i * 80, 50, f2, 46)); },
     wave: () => { field('#cfe6ea', PW); for (let r = 0; r < 3; r += 1) { for (let i = -1; i < 10; i += 1) { const x = i * 58 + (r % 2) * 29; const y = 74 + r * 32; for (const [q, f2] of [[34, NAVY], [26, PAPER], [18, NAVY], [10, PAPER]]) { g.fillStyle = f2; g.beginPath(); g.arc(x, y, q, Math.PI, 0); g.fill(); } } } },
@@ -759,6 +772,209 @@ export function tyreArch(A, material) {
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   return m;
+}
+
+/* ------------------------------------------------------------------ */
+/* What is turned to the road                                          */
+/* ------------------------------------------------------------------ */
+
+/* ./trackside.js's spans: oblongs at any heading, five faces each. */
+export function spanMeshes(list, material, low) {
+  const bins = new Bins([['color', 3]]);
+  const c0 = new THREE.Color();
+  for (const b of list) {
+    const q = bins.of(b.x, b.z);
+    c0.set(b.c);
+    const rx = -b.hz;
+    const rz = b.hx;
+    const at = (u, v, y) => [b.x + b.hx * u * b.along + rx * v * b.across, y, b.z + b.hz * u * b.along + rz * v * b.across];
+    const face = (p, n, k) => {
+      const id = q.n;
+      for (const v of p) {
+        q.pos.push(...v);
+        q.nor.push(...n);
+        q.color.push(c0.r * k, c0.g * k, c0.b * k);
+      }
+      q.n += 4;
+      q.idx.push(id, id + 1, id + 2, id, id + 2, id + 3);
+    };
+    face([at(1, -1, b.y0), at(1, -1, b.y1), at(1, 1, b.y1), at(1, 1, b.y0)], [b.hx, 0, b.hz], 1);
+    face([at(-1, 1, b.y0), at(-1, 1, b.y1), at(-1, -1, b.y1), at(-1, -1, b.y0)], [-b.hx, 0, -b.hz], 1);
+    face([at(1, 1, b.y0), at(1, 1, b.y1), at(-1, 1, b.y1), at(-1, 1, b.y0)], [rx, 0, rz], 0.94);
+    face([at(-1, -1, b.y0), at(-1, -1, b.y1), at(1, -1, b.y1), at(1, -1, b.y0)], [-rx, 0, -rz], 0.94);
+    face([at(-1, -1, b.y1), at(-1, 1, b.y1), at(1, 1, b.y1), at(1, -1, b.y1)], [0, 1, 0], 1);
+    face([at(-1, 1, b.y0), at(-1, -1, b.y0), at(1, -1, b.y0), at(1, 1, b.y0)], [0, -1, 0], 0.8);
+  }
+  return bins.meshes(material, 'spans', { cast: !low });
+}
+
+/* What the crowd has painted on the road. */
+export const CHALK = ['GO GO GO', 'FLAT OUT', 'HELLO MUM', 'LIFT? NO', 'TENGU!', 'SHIDEN', 'RAIKO 7', 'OKAMI', 'LATE BRAKER', 'KEEP LEFT', 'SEND IT', 'NO FEAR', 'FULL GAS', 'WebFPV', 'HOLD ON', 'AGAIN!'];
+
+/*
+ * THE CORNERS' NAMES on their boards and THE PAINT ON THE ROAD, on one page
+ * drawn here. The boards are paper on navy and the paint is rolled on by
+ * hand: broken up, no two letters square. Returns { meshes, dispose }.
+ */
+export function wordMeshes(B, cel, low) {
+  const names = [...new Set(B.names.map((n) => n.text))];
+  const cols = 2;
+  const cw = 512;
+  const ch = 128;
+  const rows = Math.ceil(names.length / cols) + CHALK.length / cols;
+  const c = document.createElement('canvas');
+  c.width = cw * cols;
+  c.height = ch * rows;
+  const g = c.getContext('2d');
+  let seed = 4211;
+  const R = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  names.forEach((t, i) => {
+    const x = (i % cols) * cw;
+    const y = Math.floor(i / cols) * ch;
+    g.fillStyle = NAVY;
+    g.fillRect(x, y, cw, ch);
+    g.fillStyle = GOLD;
+    g.fillRect(x, y + ch - 16, cw, 10);
+    g.fillStyle = PAPER;
+    g.font = 'italic 900 74px Inter, "Arial Black", Arial, sans-serif';
+    g.fillText(t, x + cw / 2, y + 56, cw - 44);
+  });
+  const from = Math.ceil(names.length / cols) * ch;
+  CHALK.forEach((t, i) => {
+    const x = (i % cols) * cw;
+    const y = from + Math.floor(i / cols) * ch;
+    g.save();
+    g.beginPath();
+    g.rect(x + 4, y + 4, cw - 8, ch - 8);
+    g.clip();
+    g.strokeStyle = '#ffffff';
+    g.fillStyle = '#ffffff';
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    const letters = [...t];
+    const step = Math.min(56, (cw - 50) / letters.length);
+    letters.forEach((l, k) => {
+      g.save();
+      g.translate(x + cw / 2 + (k - (letters.length - 1) / 2) * step, y + ch / 2 + (R() - 0.5) * 12);
+      g.rotate((R() - 0.5) * 0.2);
+      g.font = `900 ${84 + R() * 14}px "Arial Narrow", "Comic Sans MS", Arial, sans-serif`;
+      g.scale(Math.min(1, step / 58), 1);
+      g.fillText(l, 0, 0);
+      g.restore();
+    });
+    /* where the roller ran dry and the cars have been over it */
+    g.globalCompositeOperation = 'destination-out';
+    for (let k = 0; k < 90; k += 1) {
+      g.globalAlpha = 0.4 + 0.6 * R();
+      g.fillRect(x + R() * cw, y + R() * ch, 4 + 40 * R(), 1 + 2.4 * R());
+    }
+    g.restore();
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = low ? 2 : 8;
+  const cell = (i, top) => {
+    const u = (i % cols) / cols;
+    const v = 1 - (top + Math.floor(i / cols) * ch) / c.height;
+    return { u0: u + 0.002, u1: u + 1 / cols - 0.002, v1: v - 0.001, v0: v - ch / c.height + 0.001 };
+  };
+  const mats = [];
+  const out = [];
+  if (B.names.length) {
+    const bins = new Bins([['uv', 2]]);
+    for (const n of B.names) {
+      const q = bins.of(n.x, n.z);
+      const u = cell(names.indexOf(n.text), 0);
+      const rx = n.hz;
+      const rz = -n.hx;
+      const id = q.n;
+      for (const [a, b, uu, vv] of [[-1, -1, u.u0, u.v0], [1, -1, u.u1, u.v0], [1, 1, u.u1, u.v1], [-1, 1, u.u0, u.v1]]) {
+        q.pos.push(n.x + (rx * a * n.w) / 2, n.y + (b * n.h) / 2, n.z + (rz * a * n.w) / 2);
+        q.nor.push(n.hx, 0, n.hz);
+        q.uv.push(uu, vv);
+      }
+      q.n += 4;
+      q.idx.push(id, id + 1, id + 2, id, id + 2, id + 3);
+    }
+    const mat = cel({
+      color: 0xffffff, map: tex, bands: 2, tint: 0x5e5880, side: THREE.DoubleSide, cache: false,
+    });
+    mats.push(mat);
+    out.push(...bins.meshes(mat, 'boards'));
+  }
+  if (B.chalk.length) {
+    const Rg = ring();
+    const INKS = [0xf6f2ea, 0xf4c83c, 0xf6f2ea, 0xe2574c].map((h) => new THREE.Color(h));
+    const bins = new Bins([['uv', 2], ['color', 3]]);
+    for (const k of B.chalk) {
+      const u = cell(k.t, from);
+      const ink = INKS[k.c];
+      const cs = Math.cos(k.turn);
+      const sn = Math.sin(k.turn);
+      const W2 = k.w / 2;
+      /* drawn long down the road, as it is read from a seat a metre up */
+      const H2 = k.w * 0.34;
+      /* cut in four along the road, so it lies on a crest */
+      let q = null;
+      let was = -1;
+      for (let j = 0; j <= 4; j += 1) {
+        const row = [];
+        for (const a of [-1, 1]) {
+          const e = -1 + j / 2;
+          const across = a * W2 * cs - e * H2 * sn;
+          const on = a * W2 * sn + e * H2 * cs;
+          const s = (k.s + on + Rg.length) % Rg.length;
+          const uu = s / Rg.step;
+          const i = Math.floor(uu) % Rg.n;
+          const i2 = (i + 1) % Rg.n;
+          const t = uu - Math.floor(uu);
+          const d = Math.max(-Rg.half[i] + 0.4, Math.min(Rg.half[i] - 0.4, k.d + across));
+          const y = roadHeight(Rg, i, i2, t, d) + 0.012;
+          const x = Rg.x[i] + (Rg.x[i2] - Rg.x[i]) * t - Rg.hz[i] * d;
+          const z = Rg.z[i] + (Rg.z[i2] - Rg.z[i]) * t + Rg.hx[i] * d;
+          row.push([x, y, z, a < 0 ? u.u0 : u.u1, u.v0 + ((u.v1 - u.v0) * j) / 4]);
+        }
+        q = q || bins.of(row[0][0], row[0][2]);
+        const id = q.n;
+        for (const r of row) {
+          q.pos.push(r[0], r[1], r[2]);
+          q.nor.push(0, 1, 0);
+          q.uv.push(r[3], r[4]);
+          q.color.push(ink.r, ink.g, ink.b);
+        }
+        q.n += 2;
+        if (was >= 0) {
+          q.idx.push(was, was + 1, id + 1, was, id + 1, id);
+        }
+        was = id;
+      }
+    }
+    const mat = cel({
+      color: 0xffffff, map: tex, vertexColors: true, alphaTest: 0.5, key: 'gtChalk', bands: 2, tint: 0x5e5880, cache: false,
+    });
+    mat.polygonOffset = true;
+    mat.polygonOffsetFactor = -2;
+    mat.polygonOffsetUnits = -4;
+    mats.push(mat);
+    out.push(...bins.meshes(mat, 'chalk', { order: 2 }));
+  }
+  return {
+    meshes: out,
+    dispose() {
+      for (const m of out) {
+        m.geometry.dispose();
+      }
+      for (const m of mats) {
+        m.dispose();
+      }
+      tex.dispose();
+    },
+  };
 }
 
 /* ------------------------------------------------------------------ */

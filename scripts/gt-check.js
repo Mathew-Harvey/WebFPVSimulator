@@ -38,7 +38,8 @@ import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { CRAFT_WORLD_R } from '../src/game/collide.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
-import { ring, pointAt, nearest, HALF, NAME } from '../src/maps/gtring/course.js';
+import { pick, ring, pointAt, nearest } from '../src/maps/gtring/course.js';
+import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { circuitGround, tyreGround } from '../src/maps/gtring/ground.js';
 import { buildLayout } from '../src/maps/gtring/layout.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
@@ -57,6 +58,17 @@ const here = fileURLToPath(import.meta.url);
 const root = join(dirname(here), '..');
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
 const part = arg('part');
+/* which circuit: Ryusei Ring unless --map says */
+const MAP = CIRCUITS[arg('map') || 'gtring'];
+if (!MAP) {
+  throw new Error(`--map is one of ${Object.keys(CIRCUITS).join(', ')}`);
+}
+pick(MAP.id, MAP.real ? (await MAP.real()).default : null);
+/* half the road's width at s */
+const halfAt = (s) => {
+  const R = ring();
+  return R.half[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n];
+};
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -75,7 +87,7 @@ const two = (v) => Math.round(v * 100) / 100;
 
 async function road() {
   const R = ring();
-  check(`${NAME} is a lap`, R.length > 2200 && R.length < 3200 && R.corners.length >= 8, `${R.length.toFixed(0)} m, ${R.corners.length} corners`);
+  check(`${R.name} is a lap`, R.length > 2200 && R.length < (MAP.real ? 21000 : 3200) && R.corners.length >= 8, `${R.length.toFixed(0)} m, ${R.corners.length} corners`);
   /* the plant meets this floor, so it is only what is exact everywhere */
   for (const f of ['course.js', 'ground.js', 'movers.js']) {
     const src = await readFile(join(root, 'src/maps/gtring', f), 'utf8');
@@ -105,17 +117,18 @@ async function road() {
   let where = '';
   let lost = 0;
   const q = {};
-  for (const d of [-HALF, -4, -1.5, 0, 1.5, 4, HALF]) {
+  for (const share of [-1, -0.6, -0.2, 0, 0.2, 0.6, 1]) {
     g.forget();
     let was = null;
     let up = null;
     for (let s = 0; s < R.length; s += 0.12) {
+      const d = share * halfAt(s);
       pointAt(s, d, p);
       g(p.x, p.z, o);
       /* the hill is the hill: a step is where the climb changes at once */
       if (up !== null && Math.abs(o.y - was - up) > jump) {
         jump = Math.abs(o.y - was - up);
-        where = `${s.toFixed(0)} m, ${d} right`;
+        where = `${s.toFixed(0)} m, ${two(d)} right`;
       }
       up = was === null ? null : o.y - was;
       steep = Math.max(steep, Math.abs(up || 0) / 0.12);
@@ -137,7 +150,7 @@ async function road() {
     for (const side of [-1, 1]) {
       let was = null;
       const e = R.edge[side > 0 ? 1 : 0][Math.floor(s / R.step) % R.n];
-      for (let d = HALF - 0.5; d < e - 0.3; d += 0.1) {
+      for (let d = halfAt(s) - 0.5; d < e - 0.3; d += 0.1) {
         pointAt(s, side * d, p);
         g(p.x, p.z, o);
         if (was !== null && Math.abs(o.y - was) > ledge) {
@@ -284,7 +297,7 @@ async function place() {
     for (const r of riders) {
       const q = poses[r.slot];
       under(r.slot, q.x, q.z, o);
-      off = Math.max(off, Math.abs(o.d) + 1 - HALF);
+      off = Math.max(off, Math.abs(o.d) + 1 - halfAt(o.s));
       high = Math.max(high, Math.abs(q.y - o.y));
       seen[r.slot].add(Math.floor(o.s / 200));
     }
@@ -487,7 +500,7 @@ function person({
       for (const q of race.cars) {
         const g = q.s - c.s;
         if (q !== c && g > 3 && g < 22 && c.speed > q.speed - 1 && Math.abs(q.d - c.d) < 3) {
-          l = Math.max(1.2 - HALF, Math.min(HALF - 1.2, q.d + (q.d > 0 ? -2.8 : 2.8)));
+          l = Math.max(1.2 - R.half[j], Math.min(R.half[j] - 1.2, q.d + (q.d > 0 ? -2.8 : 2.8)));
         }
       }
       const tx = R.x[j] - R.hz[j] * l - o[0];
@@ -520,7 +533,7 @@ function person({
     }
     const lead = (who === 'keys' ? LEAD.keys : LEAD.stick)[help];
     if (who === 'keys' || lead) {
-      m.aids.steer = W.steer(I, m, c, R, I.steer, lead, HALF - 1.05, who === 'keys' ? FEET[help] : 0, 1 / 60) ? 0 : AIDS[help].steer;
+      m.aids.steer = W.steer(I, m, c, R, I.steer, lead, R.half[c.at.i] - 1.05, who === 'keys' ? FEET[help] : 0, 1 / 60) ? 0 : AIDS[help].steer;
     }
     race.step(1 / 60, I);
     const slip = Math.abs(m.slip);
@@ -748,7 +761,7 @@ async function rules() {
       const lap = race.cars[0].lap;
       const into = (at[0] - R.startS) % race.L;
       const out = lap === 2 && ((into > 300 && into < 350) || (into > 900 && into < 950) || (into > 2000 && into < 2050));
-      for (const e of move([50, 46], 1 / 30, [out ? HALF + 4.2 : 0, 0])) {
+      for (const e of move([50, 46], 1 / 30, [out ? halfAt(at[0]) + 4.2 : 0, 0])) {
         if (e.car && e.car.id === 'g0') {
           if (e.kind === 'lap') {
             seen[e.ok ? 'good' : 'bad'] += 1;
@@ -962,7 +975,7 @@ if (part) {
 const only = arg('only');
 const want = Object.keys(PARTS).filter((k) => !only || only.split(',').includes(k));
 const run = (k) => new Promise((done) => {
-  const p = spawn(process.execPath, [here, `--part=${k}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [here, `--part=${k}`, `--map=${MAP.id}`], { stdio: ['ignore', 'pipe', 'pipe'] });
   let text = '';
   p.stdout.on('data', (d) => {
     text += d;

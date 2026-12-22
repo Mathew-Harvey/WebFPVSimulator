@@ -31,7 +31,7 @@ import { CarSound } from '../../car/carsound.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
 import {
-  HALF, NAME, pointAt, ring,
+  pointAt, ring,
 } from '../../maps/gtring/course.js';
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { Race, LEVELS } from './race.js';
@@ -321,7 +321,7 @@ export class GtGame {
     const best = bestOf(this.prefs.car, this.prefs.help);
     const page = el('div', 'gt-page gt-garage');
     let node = page.appendChild(el('div', 'gt-head'));
-    node.append(el('span', 'gt-kick', NAME), el('h2', '', spec.name), el('p', '', spec.about));
+    node.append(el('span', 'gt-kick', this.R.name), el('h2', '', spec.name), el('p', '', spec.about));
     const stats = el('div', 'gt-stats');
     /* each against the other three: the bars say which, not how much */
     const of = (name, f, c) => {
@@ -744,7 +744,7 @@ export class GtGame {
     const { who } = this.hands;
     const keys = who === 'keys';
     const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
-    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, HALF - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
+    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
     m.aids.steer = on ? 0 : AIDS[h].steer;
   }
 
@@ -1039,7 +1039,7 @@ export class GtGame {
     const host = el('div', 'gt-board');
     node.append(host);
     this.env.board({
-      host, splits: this.sheet, word: 'This race', course: 'gtring', mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000),
+      host, splits: this.sheet, word: 'This race', course: this.R.id, mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000),
     });
   }
 
@@ -1096,7 +1096,7 @@ export class GtGame {
     const page = el('div', 'gt-page gt-res');
     let node = page.appendChild(el('div', 'gt-head'));
     const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
-    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
+    node.append(el('span', 'gt-kick', `${this.R.name}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
     const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
     if (this.newBest) {
       h.append(el('span', 'gt-new', 'New best lap'));
@@ -1708,14 +1708,14 @@ export class GtGame {
     const names = [...new Set(this.log.shots.map((f) => f.name))];
     this.screen = new FilmScreen(this.env.root || H.root, {
       kicker: 'Your race',
-      title: NAME,
+      title: this.R.name,
       line: names.length ? `Filmed by ${names.slice(0, 3).join(', ')}` : `${this.player.spec.name}, ${place === 1 ? 'the winner' : `P${place}`}`,
       ms: this.log.ms,
       cuts: cutsOf(this.log, this.me, this.director),
       views: ['The broadcast', 'Driver\'s seat', 'Quad behind'],
       canvas: this.env.canvas,
       audio: this.env.audio,
-      file: `webFPV ${NAME} P${place}`,
+      file: `webFPV ${this.R.name} P${place}`,
     }, {
       seek: (t) => {
         r.t = t;

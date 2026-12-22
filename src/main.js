@@ -1909,6 +1909,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * here allocates on a frame.
    */
   let trafficOn = false;
+  /* A map may drive its cars itself, where the module's roads are too short
+   * for it (view.driven, src/maps/gtring/driven.js): a pose is still a pure
+   * function of the clock, and the craft meets them as pushSails' boxes. */
+  function readCars(clock, out) {
+    if (view.driven) {
+      view.driven.poses(clock, out);
+    } else {
+      readVehicles(sim, out);
+    }
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -1949,8 +1959,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (trafficOn) {
       /* Both drawn poses from the new map's cars, so no frame draws a car
        * between this map and the last. */
-      readVehicles(sim, carPrev);
-      readVehicles(sim, carCurr);
+      readCars(0, carPrev);
+      readCars(0, carCurr);
     }
   }
 
@@ -1958,7 +1968,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * train. The world report numbers mover m as -2 - m. */
   function moverKind(m) {
     if (sails && m >= sails.base) {
-      return 'boom';
+      return view.driven ? 'car' : 'boom';
     }
     return trafficOn && carCurr[m] && carCurr[m].on ? 'car' : 'train';
   }
@@ -1978,16 +1988,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * the smoke's feed. `feed` is false on the launch stand, where the craft
    * is held and chases nothing. */
   function trafficStep(clock, st, i, steps, feed) {
-    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0) {
+    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0 || (view.driven && worldReport[0] > 0 && worldReport[3] <= -2)) {
       carTouched = true;
     }
     if (i === steps - 2) {
-      readVehicles(sim, carPrev);
+      readCars(clock, carPrev);
     }
     if (clock % CHASE_EVERY !== 0) {
       return;
     }
-    readVehicles(sim, carFeed);
+    readCars(clock, carFeed);
     view.carTick(clock, carFeed);
     carTickLast = clock;
     if (!feed) {
@@ -2203,7 +2213,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* After a stretch of stepping: the pose the craft's stateCurr is at. */
   function trafficAfterSteps() {
-    readVehicles(sim, carCurr);
+    readCars(simTimeMs, carCurr);
     carStepped = true;
     carClockRead = simTimeMs;
   }
@@ -2223,7 +2233,7 @@ export async function boot({ loading, bootStart, mapId }) {
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
       setVehicleClock(sim, t);
-      readVehicles(sim, carFeed);
+      readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
@@ -2243,9 +2253,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
       setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
-      readVehicles(sim, carPrev);
+      readCars(clock > 0 ? clock - 1 : 0, carPrev);
       setVehicleClock(sim, clock);
-      readVehicles(sim, carCurr);
+      readCars(clock, carCurr);
       carClockRead = clock;
     }
     carStepped = false;
@@ -13525,7 +13535,7 @@ export async function boot({ loading, bootStart, mapId }) {
             sim.step(steps - 1);
             statePrev = readState();
             if (trafficOn) {
-              readVehicles(sim, carPrev);
+              readCars(simTimeMs + steps - 1, carPrev);
             }
           } else {
             statePrev = stateCurr;

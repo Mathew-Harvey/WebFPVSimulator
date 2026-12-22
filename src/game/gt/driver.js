@@ -43,7 +43,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import { CarModel } from '../../car/carmodel.js';
-import { ring, nearest, HALF } from '../../maps/gtring/course.js';
+import { ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { racePath, speedsFor } from './line.js';
 
@@ -155,7 +155,7 @@ export class Driver {
     const i = this.at.i;
     const lineD = R.lineD[i];
     const v = this.car.speed;
-    const room = HALF - 1.05;
+    const room = R.half[i] - 1.05;
 
     /* on the first lap there are ten others on cold tyres, and they know it */
     const calm = me.lap !== undefined && me.lap <= 1 && cars.length > 3;
@@ -366,7 +366,7 @@ export class Driver {
     const ahead = 4.5 + v * 0.34;
     const q = Math.round(ahead / R.step);
     const a = (i + q) % n;
-    const room = HALF - 0.85;
+    const room = R.half[a] - 0.85;
     const dA = clamp(R.lineD[a] + this.off, -room, room);
     const tx = R.x[a] - R.hz[a] * dA - car.x;
     const tz = R.z[a] + R.hx[a] * dA - car.z;
@@ -399,7 +399,7 @@ export class Driver {
     const lead = Math.max(1, Math.round((v * 0.09) / R.step));
     let target = V[(i + lead) % n] * e;
     target = Math.min(target, this.limit);
-    const wide = Math.abs(this.at.d) > HALF + 0.6;
+    const wide = Math.abs(this.at.d) > R.half[i] + 0.6;
     if (wide) {
       /* on the grass: no quicker than it can be turned back at */
       target = Math.min(target, Math.max(11, Math.min(26, Math.sqrt((0.55 * hold) / Math.max(0.01, Math.abs(k))))));

@@ -54,42 +54,47 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* Metres between the points of the line, and half the road's width. */
+import { CIRCUITS } from './circuits.js';
+
+/* Metres between the points of the line. */
 export const STEP = 2;
-export const HALF = 6.6;
 export const KERB = 1.25;
 /* The road's own mesh, kerbs, line and verge in it, reaches this far. */
 export const RIBBON = 11;
 /* The barrier's own: how many points of the line one length of it spans, and
  * how far behind `edge` the middle of it is. */
 export const RAIL = { every: 4, back: 0.32 };
-/* Where the lap is counted from, metres from the first point. */
-export const NAME = 'Ryusei Ring';
 
-/* [x, z, radius, name]: x east, z south. Clockwise seen from above. */
-const NODES = [
-  [388, 232, 58, 'Minato'],
-  [-352, 236, 40, 'Tobari'],
-  [-330, 96, 74, 'Ishidan'],
-  [-402, 6, 62, ''],
-  [-332, -84, 62, ''],
-  [-374, -226, 50, 'Torii'],
-  [-196, -232, 190, ''],
-  [-40, -262, 150, 'Mine'],
-  [128, -236, 74, 'Taki'],
-  [104, -62, 34, 'Suzume'],
-  [262, -66, 90, ''],
-  [318, -214, 24, 'Kabuto'],
-  [402, -150, 60, ''],
-  [402, 58, 26, 'Hatoba'],
-  [452, 92, 24, ''],
-];
-
-/* Heights: [how far from corner a to corner b, as a + share, metres]. */
-const HEIGHTS = [
-  [0.0, 6], [0.5, 6], [1.0, 7], [2.0, 13], [3.0, 20], [4.0, 27], [5.0, 34], [6.0, 37], [6.6, 35], [7.0, 38], [7.7, 39.5], [8.0, 37],
-  [8.5, 24], [9.0, 16], [9.6, 17], [10.0, 21], [11.0, 30], [12.0, 28], [12.5, 19], [13.0, 11], [14.0, 7.5],
-];
+/*
+ * WHICH CIRCUIT. One is up at a time, because one map is: `pick(id)` before
+ * anything is built, with what its ./real/ file says when it is a real one.
+ * What is worked out from a ring is kept by the ring (`perRing`), so the
+ * last map's goes when it does.
+ */
+let NOW = CIRCUITS.gtring;
+let RING = null;
+let CELLS = null;
+export const circuit = () => NOW;
+export function pick(id, data = null) {
+  const to = CIRCUITS[id];
+  if (to === NOW && (RING || !data)) {
+    return NOW;
+  }
+  NOW = data ? { ...to, data } : to;
+  RING = null;
+  CELLS = null;
+  return NOW;
+}
+export function perRing(make) {
+  const kept = new WeakMap();
+  return () => {
+    const R = ring();
+    if (!kept.has(R)) {
+      kept.set(R, make(R));
+    }
+    return kept.get(R);
+  };
+}
 
 /* The camber a corner is laid with: the curvature times this, never more
  * than BANK_MAX, and a road that is straight falls to one side a little so
@@ -100,7 +105,7 @@ const BANK_MAX = 0.075;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /* The corners rounded and the whole walked out evenly. */
-function walk() {
+function walk(NODES) {
   const n = NODES.length;
   const fine = [];
   const at = [];
@@ -178,13 +183,80 @@ function ease(v, times) {
 }
 
 /*
- * THE RACING LINE. Every point is slid across the road until the bend at
- * it is the mean of the bends either side, in steps from far neighbours
- * down to near ones: the path of least, and least changing, curvature
- * inside the white lines, which is near enough the quick way round. `room`
- * is how near the edge the middle of a car may go.
+ * A REAL CIRCUIT'S RACING LINE: of all the ways round between the white
+ * lines (`room` is how near them the middle of a car may go) the one that
+ * bends least, the sum of every bend squared,
+ * which is what a driver's line is to within a tenth or two a corner. Found
+ * a point at a time: each is slid across the road to where the bends at it
+ * and at the two beside it add up to least, from far neighbours down to
+ * near ones, so the long sweep from one corner to the next is found before
+ * the kerbs are.
  */
 function racingLine(R, room) {
+  const { n } = R;
+  const D = new Float64Array(n);
+  const X = Float64Array.from(R.x);
+  const Z = Float64Array.from(R.z);
+  const put = (i, d) => {
+    D[i] = d;
+    X[i] = R.x[i] - R.hz[i] * d;
+    Z[i] = R.z[i] + R.hx[i] * d;
+  };
+  for (let gap = 32; gap >= 1; gap /= 2) {
+    const m = Math.floor(n / gap);
+    const at = (a) => ((a + m) % m) * gap;
+    const rounds = gap > 2 ? 160 : 60;
+    for (let q = 0; q < rounds; q += 1) {
+      for (let b = 0; b < m; b += 1) {
+        const a = q % 2 ? m - 1 - b : b;
+        const i = at(a);
+        const p = at(a - 1);
+        const pp = at(a - 2);
+        const e = at(a + 1);
+        const ee = at(a + 2);
+        /* the bend at each of the three is how far the middle one is from
+         * between its neighbours, over their spacing squared */
+        let g = 0;
+        let h = 0;
+        for (let c = 0; c < 3; c += 1) {
+          const u = c === 0 ? pp : (c === 1 ? p : i);
+          const v = c === 0 ? p : (c === 1 ? i : e);
+          const w = c === 0 ? i : (c === 1 ? e : ee);
+          const dx = X[w] - X[u];
+          const dz = Z[w] - Z[u];
+          const l = (dx * dx + dz * dz) * 0.25;
+          const k = 1 / (l * Math.sqrt(l));
+          const f = c === 1 ? -2 : 1;
+          g += k * f * ((X[u] - 2 * X[v] + X[w]) * -R.hz[i] + (Z[u] - 2 * Z[v] + Z[w]) * R.hx[i]);
+          h += k * f * f;
+        }
+        const d = D[i] - (1.4 * g) / h;
+        put(i, Math.max(-room[i], Math.min(room[i], d)));
+      }
+    }
+    if (gap > 1) {
+      for (let a = 0; a < m; a += 1) {
+        const i = a * gap;
+        const j = at(a + 1);
+        const len = (j > i ? j : j + n) - i;
+        for (let q = 1; q < len; q += 1) {
+          put((i + q) % n, lerp(D[i], D[j], q / len));
+        }
+      }
+    }
+  }
+  return ease(D, 2);
+}
+
+/*
+ * RYUSEI'S LINE, which its bots, its lap times and the hands that drive it
+ * in the checks are all tuned to. Every point is slid across the road until
+ * the bend at it is the mean of the bends either side, in steps from far
+ * neighbours down to near ones: the least changing curvature inside the
+ * white lines. A hair slower than the one above on a circuit made of
+ * straights and hairpins, and never as hurried at the way in.
+ */
+function evenLine(R, room) {
   const { n } = R;
   const D = new Float64Array(n);
   const X = Float64Array.from(R.x);
@@ -229,7 +301,7 @@ function racingLine(R, room) {
           continue;
         }
         const t = (dx * (Z[p] - R.z[i]) - dz * (X[p] - R.x[i])) / den;
-        const lim = (d) => Math.max(-room, Math.min(room, d));
+        const lim = (d) => Math.max(-room[i], Math.min(room[i], d));
         put(i, lim(t));
         const was = bend(p, i, e);
         put(i, lim(t) + 0.01);
@@ -256,12 +328,9 @@ function racingLine(R, room) {
   return ease(D, 2);
 }
 
-let RING = null;
-export function ring() {
-  if (RING) {
-    return RING;
-  }
-  const W = walk();
+/* Ryusei's: the corners rounded, walked out, and eased. */
+function drawnRoad(C) {
+  const W = walk(C.nodes);
   const n = Math.round(W.L / STEP);
   let x = ease(resample(W.S, W.fine.map((p) => p[0]), W.L, n), 50);
   let z = ease(resample(W.S, W.fine.map((p) => p[1]), W.L, n), 50);
@@ -276,6 +345,111 @@ export function ring() {
   const cornerS = W.at.map((s) => S[Math.min(n - 1, Math.round((s / W.L) * n))]);
   x = resample(S, x, length, n);
   z = resample(S, z, length, n);
+  const HS = [];
+  const HV = [];
+  for (const [at, h] of C.heights) {
+    const i = Math.floor(at);
+    const a = i === 0 ? 0 : cornerS[i];
+    const b = i + 1 < cornerS.length ? cornerS[i + 1] : length;
+    HS.push(i === 0 ? cornerS[0] + (cornerS[1] - cornerS[0]) * (at - i) : a + (b - a) * (at - i));
+    HV.push(h);
+  }
+  /* the list starts at the first corner, which is the first point or so */
+  HS[0] = 0;
+  HS.push(length);
+  return {
+    n, length, x, z, y: ease(resample(HS, HV, length, n), 260), half: new Float64Array(n).fill(C.half), names: C.nodes.map((nd, j) => [cornerS[j], nd[3]]),
+    /* the line itself, and the grid behind it: a third of the way along */
+    startS: cornerS[0] + (cornerS[1] - cornerS[0]) * 0.52,
+  };
+}
+
+/* Numbers kept as steps from the last one, in hundredths or the like. */
+export function unpack(text, scale) {
+  const list = text.split(' ');
+  const out = new Float64Array(list.length);
+  let v = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    v += Number(list[i]);
+    out[i] = v / scale;
+  }
+  return out;
+}
+
+/* A real one's: the points of its file with a curve through each four. */
+function realRoad(C) {
+  const { data } = C;
+  const X = unpack(data.x, 100);
+  const Z = unpack(data.z, 100);
+  const Y = unpack(data.y, 100);
+  const W = unpack(data.w, 10);
+  const m = X.length;
+  const S = [0];
+  for (let i = 1; i <= m; i += 1) {
+    const dx = X[i % m] - X[i - 1];
+    const dz = Z[i % m] - Z[i - 1];
+    S.push(S[i - 1] + Math.sqrt(dx * dx + dz * dz));
+  }
+  const length = S[m];
+  const n = Math.round(length / STEP);
+  /* V read off at each s of `at`, a curve through each four */
+  const curve = (V, at) => {
+    const out = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i += 1) {
+      const s = at ? at[i] : (i * length) / n;
+      while (S[j + 1] <= s) {
+        j += 1;
+      }
+      const t = (s - S[j]) / (S[j + 1] - S[j]);
+      const a = V[(j + m - 1) % m];
+      const b = V[j];
+      const c = V[(j + 1) % m];
+      const d = V[(j + 2) % m];
+      out[i] = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    }
+    return out;
+  };
+  /* walked out twice: a curve bows out from between its points, so the
+   * first walk's steps are longer in the corners than on the straights */
+  let at = null;
+  let long = length;
+  for (let q = 0; q < 2; q += 1) {
+    const x = ease(curve(X, at), 4);
+    const z = ease(curve(Z, at), 4);
+    const T = [0];
+    for (let i = 1; i <= n; i += 1) {
+      const dx = x[i % n] - x[i - 1];
+      const dz = z[i % n] - z[i - 1];
+      T.push(T[i - 1] + Math.sqrt(dx * dx + dz * dz));
+    }
+    const was = at || Float64Array.from({ length: n }, (u, i) => (i * length) / n);
+    const next = new Float64Array(n);
+    let j = 0;
+    for (let i = 0; i < n; i += 1) {
+      const s = (i * T[n]) / n;
+      while (T[j + 1] <= s) {
+        j += 1;
+      }
+      next[i] = lerp(was[j], j + 1 < n ? was[j + 1] : length, (s - T[j]) / (T[j + 1] - T[j]));
+    }
+    at = next;
+    long = T[n];
+  }
+  return {
+    n, length: long, x: ease(curve(X, at), 4), z: ease(curve(Z, at), 4), y: ease(curve(Y, at), 12), half: ease(curve(W, at).map((w) => w / 2), 30), names: C.names, startS: data.lead,
+  };
+}
+
+export function ring() {
+  if (RING) {
+    return RING;
+  }
+  const C = NOW;
+  const road = C.nodes ? drawnRoad(C) : realRoad(C);
+  const {
+    n, length, x, z, y, half,
+  } = road;
   const step = length / n;
 
   const hx = new Float64Array(n);
@@ -295,25 +469,24 @@ export function ring() {
   }
   k = ease(k, 6);
 
-  const HS = [];
-  const HV = [];
-  for (const [at, h] of HEIGHTS) {
-    const i = Math.floor(at);
-    const a = i === 0 ? 0 : cornerS[i];
-    const b = i + 1 < cornerS.length ? cornerS[i + 1] : length;
-    HS.push(i === 0 ? cornerS[0] + (cornerS[1] - cornerS[0]) * (at - i) : a + (b - a) * (at - i));
-    HV.push(h);
-  }
-  /* the list starts at the first corner, which is the first point or so */
-  HS[0] = 0;
-  HS.push(length);
-  const y = ease(resample(HS, HV, length, n), 260);
   const bank = ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
+  for (const b of C.cork || []) {
+    let turns = 0;
+    for (let i = 0; i < n; i += 1) {
+      turns += i * step > b.a && i * step < b.b ? k[i] : 0;
+    }
+    for (let i = 0; i < n; i += 1) {
+      const t = Math.min((i * step - b.a) / 26, (b.b - i * step) / 26);
+      const u = t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t));
+      bank[i] += ((turns < 0 ? -b.bank : b.bank) - bank[i]) * u;
+    }
+  }
 
   const R = {
-    n, step, length, x, z, y, hx, hz, k, bank, nodes: NODES, cornerS,
+    n, step, length, x, z, y, hx, hz, k, bank, half, id: C.id, name: C.name,
   };
-  R.lineD = racingLine(R, HALF - 1.15);
+  RING = R;
+  R.lineD = (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
 
   /*
    * THE KERBS are where the cars want to be off the road: wherever the
@@ -329,7 +502,7 @@ export function ring() {
     let hot = new Float64Array(n);
     const out = new Float64Array(n);
     for (let i = 0; i < n; i += 1) {
-      const near = HALF - 1.15 - sg * R.lineD[i];
+      const near = half[i] - C.room - sg * R.lineD[i];
       const turning = Math.abs(k[i]) > 0.0028 || Math.abs(k[(i + 10) % n]) > 0.004 || Math.abs(k[(i + n - 14) % n]) > 0.004;
       /* and all the way out of a tight one, on the side they run out to */
       let bend = 0;
@@ -342,7 +515,7 @@ export function ring() {
       let o = 0;
       /* longest out of the last corner, where a car that ran wide of its
        * kerb met the wall coming back in */
-      const long = side === 0 && i * step > 2480 ? 42 : 30;
+      const long = side === 0 && i * step > C.longOut ? 42 : 30;
       for (let q = -10; q <= long - 4; q += 1) {
         const v = -sg * k[(i + n - q) % n];
         const w = q < 0 ? 1 + q / 11 : 1 - q / long;
@@ -351,10 +524,10 @@ export function ring() {
       out[i] = o;
     }
     hot = ease(hot, 6);
-    const run = ease(out.map((o) => Math.min(17, Math.max(0, (o - 0.0035) * 1500))), 24);
+    const run = ease(out.map((o) => Math.min(C.run.most, Math.max(0, (o - C.run.from) * C.run.gain))), 24);
     for (let i = 0; i < n; i += 1) {
       R.kerb[side][i] = KERB * Math.max(0, Math.min(1, (hot[i] - 0.3) * 4));
-      R.edge[side][i] = HALF + 5.2 + run[i];
+      R.edge[side][i] = half[i] + C.run.base + run[i];
       R.trap[side][i] = run[i] > 4.5 ? 3.4 : 0;
     }
     R.edge[side] = ease(R.edge[side], 10);
@@ -362,9 +535,10 @@ export function ring() {
   /* the start straight has the pit wall on its right and the stand's on its
    * left, each a car's width off the road */
   for (let i = 0; i < n; i += 1) {
-    if (z[i] > 215 && x[i] < 330 && x[i] > -285) {
-      R.edge[0][i] = HALF + 3.4;
-      R.edge[1][i] = HALF + 3.0;
+    if (z[i] > 215 && z[i] < 250 && x[i] < C.flat[1] && x[i] > C.flat[0]) {
+      /* the walls stand where the pits and the stands are built to them */
+      R.edge[0][i] = 10.0;
+      R.edge[1][i] = 9.6;
       R.trap[0][i] = 0;
       R.trap[1][i] = 0;
     }
@@ -381,9 +555,9 @@ export function ring() {
         const px = x[i] - hz[i] * sg * e;
         const pz = z[i] + hx[i] * sg * e;
         let clash = false;
-        for (let j = 0; j < n; j += 3) {
+        for (const j of cells().get(cellKey(px, pz)) || []) {
           const gap = Math.min(Math.abs(j - i), n - Math.abs(j - i)) * step;
-          if (gap < 60) {
+          if (j % 3 || gap < 60) {
             continue;
           }
           const dx = px - x[j];
@@ -393,12 +567,30 @@ export function ring() {
             break;
           }
         }
-        if (!clash || e < HALF + 2) {
+        if (!clash || e < half[i] + 1.4) {
           break;
         }
         e -= 0.5;
       }
       R.edge[side][i] = e;
+    }
+  }
+  /* And never past where the inside of a bend turns about, where a wall
+   * laid behind it doubles back on itself (a real circuit's hairpins). */
+  if (C.real) {
+    for (const side of [0, 1]) {
+      const sg = side ? 1 : -1;
+      const most = new Float64Array(n).fill(99);
+      for (let i = 0; i < n; i += 1) {
+        const inward = sg * k[i];
+        if (inward > 0.004) {
+          for (let q = -8; q <= 8; q += 1) {
+            const j = (i + n + q) % n;
+            most[j] = Math.min(most[j], Math.max(half[j] + 1.4, 0.72 / inward + Math.abs(q) * 0.5));
+          }
+        }
+      }
+      R.edge[side] = ease(R.edge[side].map((e, i) => Math.min(e, most[i])), 4);
     }
   }
   /*
@@ -428,16 +620,14 @@ export function ring() {
     }
   }
 
-  R.corners = findCorners(R, cornerS);
-  /* the line itself, and the grid behind it: a third of the way along */
-  R.startS = cornerS[0] + (cornerS[1] - cornerS[0]) * 0.52;
-  RING = R;
+  R.corners = findCorners(R, road);
+  R.startS = road.startS;
   return R;
 }
 
 /* The corners a driver would count: a run of the lap that turns one way,
  * by more than fifteen degrees or so. */
-function findCorners(R, cornerS) {
+function findCorners(R, road) {
   const { n, k, step } = R;
   const raw = [];
   let i0 = 0;
@@ -468,18 +658,18 @@ function findCorners(R, cornerS) {
     dir: r.dir, s0: (r.a % n) * step, s1: (r.b % n) * step, apex: r.apex * step, radius: 1 / r.most, turn: r.turn, name: '',
   }));
   /* numbered from the start line */
-  const line = cornerS[0] + (cornerS[1] - cornerS[0]) * 0.52;
+  const line = road.startS;
   const from = (s) => (s - line + R.length) % R.length;
   out.sort((a, b) => from(a.apex) - from(b.apex));
   out.forEach((c, i) => {
     c.no = i + 1;
-    let best = 40;
-    NODES.forEach((nd, j) => {
-      const d = Math.abs(cornerS[j] - c.apex);
+    let best = road.names.length > 20 && R.length > 9000 ? 190 : 40;
+    road.names.forEach(([at, name]) => {
+      const d = Math.abs(at - c.apex);
       const g = Math.min(d, R.length - d);
-      if (nd[3] && g < best) {
+      if (name && g < best) {
         best = g;
-        c.name = nd[3];
+        c.name = name;
       }
     });
   });
@@ -509,17 +699,18 @@ export function roadHeight(R, i, j, t, d) {
   const b = lerp(R.bank[i], R.bank[j], t);
   const a = d < 0 ? -d : d;
   let h = y - b * (a > 9 ? (d < 0 ? -9 : 9) : d);
-  if (a > HALF) {
+  const half = lerp(R.half[i], R.half[j], t);
+  if (a > half) {
     const kr = d < 0 ? R.kerb[0] : R.kerb[1];
     const w = lerp(kr[i], kr[j], t);
     if (w > 0.2) {
-      const u = (a - HALF) / w;
+      const u = (a - half) / w;
       /* up five centimetres to its back edge, and down again behind it */
       h += u < 1 ? 0.05 * u : 0.05 * Math.max(0, 1 - (u - 1) * w * 2);
     }
-    if (a > HALF + 2) {
+    if (a > half + 2) {
       /* and the verge lies a little lower than the road */
-      h -= 0.05 * Math.min(1, (a - HALF - 2) / 2);
+      h -= 0.05 * Math.min(1, (a - half - 2) / 2);
     }
   }
   return h;
@@ -550,14 +741,16 @@ export function pointAt(s, d, out) {
 
 /* A grid of which points of the line are near where, CELL metres square. */
 const CELL = 16;
-const REACH = 34;
-let CELLS = null;
+/* A real one's woods begin further out than that, and ask. */
+const reachOf = (C) => (C.real ? 62 : 34);
+const cellKey = (x, z) => (Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500;
 function cells() {
   if (CELLS) {
     return CELLS;
   }
   const R = ring();
   const map = new Map();
+  const REACH = reachOf(NOW);
   for (let i = 0; i < R.n; i += 1) {
     const a = Math.floor((R.x[i] - REACH) / CELL);
     const b = Math.floor((R.x[i] + REACH) / CELL);
@@ -584,7 +777,7 @@ function cells() {
  * right of the middle. `hint` is where it was a moment ago, an index, and
  * then only the points round it are asked, which is what a car does six
  * thousand times a second; -1 asks everywhere near. False when the line is
- * more than REACH away.
+ * more than reachOf away.
  */
 export function nearest(x, z, hint, out) {
   const R = ring();
@@ -603,7 +796,7 @@ export function nearest(x, z, hint, out) {
       }
     }
   } else {
-    const list = cells().get((Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500);
+    const list = cells().get(cellKey(x, z));
     if (!list) {
       return false;
     }
@@ -617,7 +810,7 @@ export function nearest(x, z, hint, out) {
         at = i;
       }
     }
-    if (best > REACH * REACH) {
+    if (best > reachOf(NOW) * reachOf(NOW)) {
       return false;
     }
   }

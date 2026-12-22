@@ -118,6 +118,56 @@ export const SKIES = {
     grade: { shadowTint: 0xcac8e0, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
     air: 0xffc682,
   },
+  /* THE REAL CIRCUITS (../gtring/circuits.js), each at the hour it is
+   * photographed. EIFELWALD, both of them: an hour after sunrise in high
+   * hills, mist still in the valleys, the sun low through the firs and the
+   * sky washed clear. */
+  gteifel: {
+    sun: { color: 0xffd8a0, intensity: 3.5, at: [50, 44, 40], soft: 1 },
+    fill: { color: 0x9db4ee, intensity: 0.98, at: [-46, 34, -34] },
+    bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
+    hemi: { sky: 0xc4d4f4, ground: 0xa8a888, intensity: 1.56 },
+    fog: { color: 0xb8cce6, near: 1, far: 3.1 },
+    sky: {
+      top: 0x2f70c4, mid: 0x86b9e8, haze: 0xffe6c4, bands: 26,
+      cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
+    },
+    hills: { far: 0xa4bfde, near: 0x7f9fc4 },
+    grade: { shadowTint: 0xc0cae6, lightTint: 0xfff5e0, saturation: 1.14, lift: 0.006, vignette: 0.16, warmth: 0.04 },
+    air: 0xffdca4,
+  },
+  /* PARCO VELOCE: the end of a September afternoon in a royal park, gold on
+   * the chestnuts and haze off the plain. */
+  gtparco: {
+    sun: { color: 0xffc97c, intensity: 3.5, at: [-54, 38, 38], soft: 1 },
+    fill: { color: 0xb0b6e6, intensity: 1.0, at: [46, 34, -34] },
+    bounce: { color: 0xf0b880, intensity: 0.4, at: [-8, -18, 30] },
+    hemi: { sky: 0xd2d6ec, ground: 0xd0b890, intensity: 1.7 },
+    fog: { color: 0xcfcfdc, near: 1, far: 2.5 },
+    sky: {
+      top: 0x3a74c4, mid: 0x93bde4, haze: 0xffd49a, bands: 26,
+      cloud: 0xfff0d6, cloudOpacity: 0.82, cloudShade: 0xc6b2d2, cloudShadeOpacity: 0.5,
+    },
+    hills: { far: 0xbcc2dc, near: 0x9aa8ca },
+    grade: { shadowTint: 0xccc6e0, lightTint: 0xfff2d6, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.06 },
+    air: 0xffc67c,
+  },
+  /* ARDENNES: the rain has just gone through. Dark blue cloud over the
+   * firs, white sun under it, and everything very green. */
+  gtardennes: {
+    sun: { color: 0xfff0cc, intensity: 3.7, at: [44, 46, 48], soft: 1 },
+    fill: { color: 0x8fa6e4, intensity: 1.0, at: [-46, 34, -34] },
+    bounce: { color: 0xb8c49c, intensity: 0.3, at: [8, -18, 30] },
+    hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.5 },
+    fog: { color: 0xa9bcd8, near: 1, far: 2.6 },
+    sky: {
+      top: 0x2c558f, mid: 0x6f9ac8, haze: 0xf2ead2, bands: 26,
+      cloud: 0xf0f2f4, cloudOpacity: 0.96, cloudShade: 0x7d90b8, cloudShadeOpacity: 0.8,
+    },
+    hills: { far: 0x8fa9c8, near: 0x6a88ac },
+    grade: { shadowTint: 0xb8c6e4, lightTint: 0xfffaea, saturation: 1.15, lift: 0.004, vignette: 0.18, warmth: 0.02 },
+    air: 0xfff0ca,
+  },
 };
 
 const SKY_OUT = 'gl_FragColor = vec4( col, 1.0 );';
@@ -470,8 +520,154 @@ function shaftsOf(post, dir, warm) {
 }
 
 /*
+ * THE FAR MAP OF A PLACE TOO BIG FOR ONE. Twenty kilometres of road in one
+ * map would be two metres to a texel. So the map is a window round the lens,
+ * `half` metres to each side, and there are two of them: while one is read
+ * the other is drawn for where the lens is going, a few squares of the place
+ * a frame, and when it is whole they change over. Everything in it stands
+ * still, so nobody sees it happen, and no frame ever pays for a whole one.
+ * Windows move by whole texels, so an edge falls where it fell before.
+ */
+const SLICE = 45000;
+function followed(half, tier, toSun, u) {
+  const n = 2048;
+  const maps = [0, 1].map(() => {
+    const depth = new THREE.DepthTexture(n, n, THREE.UnsignedShortType);
+    depth.compareFunction = THREE.LessEqualCompare;
+    depth.minFilter = THREE.LinearFilter;
+    depth.magFilter = THREE.LinearFilter;
+    return { depth, rt: new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat }), m: new THREE.Matrix4() };
+  });
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 10);
+  cam.position.copy(toSun);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld(true);
+  const inv = cam.matrixWorldInverse;
+  const mat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+  const scene = new THREE.Scene();
+  scene.overrideMaterial = mat;
+  scene.matrixWorldAutoUpdate = false;
+  const HALF = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0006, 0, 0, 0, 1);
+  const list = [];
+  const at = { x: Infinity, y: 0 };
+  const want = new THREE.Vector3();
+  let on = 0;
+  let queue = null;
+  let next = { x: 0, y: 0 };
+  const texel = (2 * half) / n;
+  const begin = (p) => {
+    next = { x: Math.round(p.x / texel) * texel, y: Math.round(p.y / texel) * texel };
+    cam.left = next.x - half;
+    cam.right = next.x + half;
+    cam.bottom = next.y - half;
+    cam.top = next.y + half;
+    cam.near = -p.z - half * 1.5 - 250;
+    cam.far = -p.z + half * 1.5 + 250;
+    cam.updateProjectionMatrix();
+    queue = list.filter((q) => Math.abs(q.x - next.x) < half + q.r && Math.abs(q.y - next.y) < half + q.r);
+    queue.at = 0;
+  };
+  /* draw some of what is waiting, or all of it */
+  const some = (renderer, all) => {
+    const back = maps[1 - on];
+    const was = renderer.getRenderTarget();
+    const { autoUpdate, needsUpdate } = renderer.shadowMap;
+    const info = renderer.info.autoReset;
+    const clear = renderer.autoClear;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = false;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(back.rt);
+    if (queue.at === 0) {
+      renderer.clear(true, true, false);
+    }
+    let tris = 0;
+    while (queue.at < queue.length && (all || tris < SLICE)) {
+      scene.add(queue[queue.at].mesh);
+      tris += queue[queue.at].tris;
+      queue.at += 1;
+    }
+    renderer.render(scene, cam);
+    scene.clear();
+    renderer.setRenderTarget(was);
+    renderer.shadowMap.autoUpdate = autoUpdate;
+    renderer.shadowMap.needsUpdate = needsUpdate || !autoUpdate;
+    renderer.info.autoReset = info;
+    renderer.autoClear = clear;
+    if (queue.at >= queue.length) {
+      back.m.copy(HALF).multiply(cam.projectionMatrix).multiply(inv);
+      on = 1 - on;
+      u.uDhFarM.value.copy(back.m);
+      u.uDhFarMap.value = back.depth;
+      at.x = next.x;
+      at.y = next.y;
+      queue = null;
+    }
+  };
+  u.uDhFarPx.value = 1 / n;
+  u.uDhFarMap.value = maps[0].depth;
+  return {
+    take(roots) {
+      const s = new THREE.Sphere();
+      for (const root of roots) {
+        root.updateMatrixWorld(true);
+        root.traverse((o) => {
+          /* a wood casts its plain trees: the same outline for a tenth of it */
+          if (o.isMesh && !o.isInstancedMesh && o.geometry && o.material && o.material.name !== 'shadowProxy' && !o.material.transparent && !/glass|decal/i.test(o.material.name || '') && !/chalk|boards|road/.test(o.name)) {
+            const mesh = new THREE.Mesh(o.geometry, mat);
+            mesh.matrixAutoUpdate = false;
+            mesh.matrixWorld.copy(o.matrixWorld);
+            mesh.frustumCulled = false;
+            if (!o.geometry.boundingSphere) {
+              o.geometry.computeBoundingSphere();
+            }
+            s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+            s.center.applyMatrix4(inv);
+            list.push({
+              mesh, x: s.center.x, y: s.center.y, r: s.radius, tris: (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3,
+            });
+          }
+        });
+      }
+    },
+    /* all of it at once, round p: under the loading screen, or after a jump */
+    now(renderer, p) {
+      begin(want.set(p.x, p.y, p.z).applyMatrix4(inv));
+      some(renderer, true);
+      return list.length;
+    },
+    step(renderer, camera) {
+      if (!list.length) {
+        return;
+      }
+      const e = camera.matrixWorld.elements;
+      want.set(e[12] - e[8] * half * 0.4, e[13], e[14] - e[10] * half * 0.4).applyMatrix4(inv);
+      const d = Math.max(Math.abs(want.x - at.x), Math.abs(want.y - at.y));
+      if (d > half * 1.3) {
+        begin(want);
+        some(renderer, true);
+      } else if (queue) {
+        some(renderer, false);
+      } else if (d > half * 0.3) {
+        begin(want);
+        some(renderer, false);
+      }
+    },
+    dispose() {
+      mat.dispose();
+      for (const m of maps) {
+        m.depth.dispose();
+        m.rt.dispose();
+      }
+    },
+  };
+}
+
+/*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
- * course's), low and high of its ground }. Returns
+ * course's), low and high of its ground, `follow` how far to each side a far
+ * map that goes with the lens reaches, when the place is too big for one }.
+ * Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
  *   aim(position, camera)    where the near map looks this frame
@@ -531,8 +727,9 @@ export function lightOf(map, renderer, opts) {
     u.uDhNearPx.value = 1 / n;
   }
 
+  const walks = far && opts.follow ? followed(opts.follow, tier, toSun, u) : null;
   let farRt = null;
-  if (far) {
+  if (far && !walks) {
     const n = tier === 'high' ? 4096 : 2048;
     const depth = new THREE.DepthTexture(n, n, THREE.UnsignedShortType);
     depth.compareFunction = THREE.LessEqualCompare;
@@ -631,6 +828,9 @@ export function lightOf(map, renderer, opts) {
       });
     },
     aim(target, camera, out) {
+      if (walks) {
+        walks.step(renderer, camera);
+      }
       const e = camera.matrixWorld.elements;
       const l = Math.sqrt(e[8] * e[8] + e[10] * e[10]);
       const k = l > 0.2 ? ahead / l : 0;
@@ -638,6 +838,10 @@ export function lightOf(map, renderer, opts) {
     },
     /* Every still thing under `roots`, once, whatever is culled now. */
     bake(roots) {
+      if (walks) {
+        walks.take(roots);
+        return walks.now(renderer, opts.points[0]);
+      }
       if (!farRt) {
         return;
       }
@@ -684,6 +888,9 @@ export function lightOf(map, renderer, opts) {
     dispose() {
       if (shafts) {
         shafts.dispose();
+      }
+      if (walks) {
+        walks.dispose();
       }
       if (farRt) {
         farRt.depthTexture.dispose();

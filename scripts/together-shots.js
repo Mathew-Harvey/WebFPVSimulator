@@ -4684,7 +4684,7 @@ async function sceneGt() {
   };
   const timer = setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(0.25, (now - last) / 1000);
+    const dt = Math.min(5, (now - last) / 1000);
     last = now;
     if (!kite.s.inRoom || !on || !race) return;
     for (let t = dt; t > 0; t -= 0.05) {
@@ -4768,6 +4768,8 @@ async function sceneGt() {
     await wait(1300);
     const there = JSON.parse(await page.evaluate(`JSON.stringify((${R}).result.list.map((c) => (c.player ? 'page' : (c.guest ? 'kite' : c.id))))`));
     const here = race.rank().map((c) => (c.player ? 'kite' : (c.id === you ? 'page' : c.id)));
+    const times = (list) => list.map((c) => `${c.name}:${c.done ? c.time.toFixed(2) : `out ${c.dist.toFixed(0)}`}`).join(' ');
+    console.log(`        page ${await page.evaluate(`(${times})((${R}).result.list)`)}\n        friend ${times(race.rank())}`);
     check('everybody comes home in the same order on both sides', order(there.map(String)) === order(here.map(String)), `${order(there)} / ${order(here)}`);
     await shot('table');
     await page.evaluate(`(() => { (${R}).again(); return 1; })()`);

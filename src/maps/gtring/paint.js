@@ -33,7 +33,7 @@
 
 import * as THREE from 'three';
 import { landPaint } from '../downhill/land.js';
-import { HALF, ring } from './course.js';
+import { circuit, ring } from './course.js';
 
 const col = (hex) => {
   const c = new THREE.Color(hex);
@@ -44,19 +44,37 @@ const f = (v) => v.toFixed(3);
 /* The grid: ../../game/gt/race.js gridAt says where the cars stand. */
 export const GRID = { first: 6, gap: 8.4, out: 2.7, nose: 2.75, rows: 6 };
 
+/* What each place is painted with: its road, the grass by it, what grows
+ * further off, its kerbs, and the leaves of its woods seen from above. */
+const TONES = {
+  gtring: {
+    tar: 0x74747f, turf: [0x86b04a, 0x6e9c40], dry: 0xb9b456, meadow: [0x7fa848, 0xb4b654], under: [0x66853e, 0x86783e], kerb: [0xf4efe4, 0xd6342c], leaf: [0x3f7a48, 0x82b24c, 0x24504a],
+  },
+  gteifel: {
+    tar: 0x6e6e7b, turf: [0x77a546, 0x64923e], dry: 0x9da552, meadow: [0x7da64a, 0xa8b052], under: [0x55713c, 0x6e6a3c], kerb: [0xf4efe4, 0xd6342c], leaf: [0x35684a, 0x74a34a, 0x1d4440],
+  },
+  gtparco: {
+    tar: 0x777680, turf: [0x92b450, 0x7ba346], dry: 0xc8b862, meadow: [0x8fb04e, 0xc2b85c], under: [0x74883e, 0x8f7c40], kerb: [0xf4efe4, 0xd6342c], leaf: [0x5a8f45, 0xa2c052, 0x34624a],
+  },
+  gtardennes: {
+    tar: 0x676874, turf: [0x6fa04a, 0x5c8c42], dry: 0x8fa052, meadow: [0x72a04c, 0x9cac54], under: [0x4e6c3e, 0x665f3a], kerb: [0xf2d24c, 0xd6342c], leaf: [0x2f6248, 0x6a9a48, 0x1a3f3e],
+  },
+};
+TONES.gteifelgp = TONES.gteifel;
+
 /*
  * THE ROAD. vDhAt is how far right of the middle, how far round, how wide
  * the kerb on this hand is and how far from the tar the gravel starts;
  * vDhRd is where the cars' line crosses, how hard they are braking there,
  * and how far out the wall stands.
  */
-const ROAD = (I, low) => `
+const ROAD = (T, C) => (I, low) => `
     float d = vDhAt.x;
     float s = vDhAt.y;
     float a = abs( d );
     float kw = vDhAt.z;
     float px = fwidth( d ) + fwidth( s ) * 0.3;
-    float out1 = a - ${f(HALF)};
+    float out1 = a - vDhRd.w;
     float brk = vDhRd.y;
     /* noise drawn out along the road, as rubber and wear are */
     vec4 st = texture( uDhLand, vec2( d / 5.3, s / 83.0 ) );
@@ -64,7 +82,7 @@ const ROAD = (I, low) => `
     float mkS = ${I.asphalt.k};
     float mkI = ${I.asphalt.ink} * 0.32;
     if ( out1 < 0.0 ) {
-      c = dhTones( ${col(0x74747f)}, n1.r * 0.55 + n2.g * 0.45 );
+      c = dhTones( ${col(T.tar)}, n1.r * 0.55 + n2.g * 0.45 );
       /* where the road has been laid again: a run of newer, darker tar */
       float lay = dhE( st.b * 0.0 + n1.g * 0.0 + sin( s * 0.0127 ) + 0.6 * sin( s * 0.031 ) - 0.7, 0.004 );
       c *= 1.0 - 0.13 * lay;
@@ -78,6 +96,22 @@ const ROAD = (I, low) => `
       c *= 1.0 - lane * on * ( 0.2 + 0.32 * brk );
       /* dust off the line, lighter */
       c *= 1.0 + 0.1 * smoothstep( 2.6, 5.0, abs( x ) ) * n2.g;
+      ${C.cork ? `/* the trough round the inside of a hairpin: slabs, laid square, a
+       * joint every five metres and one along it, black where they meet */
+      for ( int q = 0; q < 2; q ++ ) {
+        vec3 ck = uGtCork[ q ];
+        float in1 = min( s - ck.x, ck.y - s );
+        float side = d * ck.z;
+        if ( in1 > 0.0 && side > -0.6 ) {
+          vec3 slab = dhTones( ${col(0xb4aea6)}, n1.r * 0.4 + n2.g * 0.6 );
+          float jt = min( abs( fract( s / 4.6 ) - 0.5 ) * 4.6, 9.0 );
+          slab *= 1.0 - 0.42 * ( 1.0 - smoothstep( 0.03, 0.05 + px, jt ) );
+          slab *= 1.0 - 0.4 * ( 1.0 - smoothstep( 0.03, 0.05 + px, abs( side - 1.9 ) ) );
+          slab *= 1.0 - 0.34 * rub;
+          slab *= 1.0 - 0.5 * ( 1.0 - smoothstep( 0.05, 0.16, side + 0.6 ) );
+          c = mix( c, slab, step( 0.0, in1 ) );
+        }
+      }` : ''}
       /* the paving's seam down the middle and its joints across */
       float seam = 1.0 - smoothstep( 0.012, 0.03 + px, abs( d - 0.15 + ( st.g - 0.5 ) * 0.16 ) );
       c *= 1.0 - 0.3 * seam * ( 1.0 - smoothstep( 0.02, 0.08, px ) );
@@ -103,7 +137,7 @@ const ROAD = (I, low) => `
       /* THE KERB */
       float q = fract( s / 3.2 );
       float r = dhE( abs( q - 0.5 ) - 0.25, 0.004 );
-      c = mix( ${col(0xf4efe4)}, ${col(0xd6342c)}, r );
+      c = mix( ${col(T.kerb[0])}, ${col(T.kerb[1])}, r );
       c *= 0.84 + 0.22 * dhE( n2.g * 0.6 + n1.r * 0.4 - 0.47, 0.02 );
       /* black from tyres, most of it on the road's side */
       float sm = dhE( st.r + 0.3 * ( 1.0 - out1 / max( kw, 0.1 ) ) - 0.72, 0.03 );
@@ -122,8 +156,8 @@ const ROAD = (I, low) => `
       float stone = dhE( tg, 0.02 );
       /* the grass, mown in bands across the way */
       float band = dhE( abs( fract( ( s + d * 0.55 ) / 13.0 ) - 0.5 ) - 0.25, 0.006 );
-      vec3 turf = mix( ${col(0x86b04a)}, ${col(0x6e9c40)}, band );
-      turf = dhTones( mix( turf, ${col(0xb9b456)}, dhE( n1.g * 0.6 + n2.r * 0.4 - 0.62, 0.03 ) * 0.7 ), n2.g * 0.6 + n1.r * 0.4 );
+      vec3 turf = mix( ${col(T.turf[0])}, ${col(T.turf[1])}, band );
+      turf = dhTones( mix( turf, ${col(T.dry)}, dhE( n1.g * 0.6 + n2.r * 0.4 - 0.62, 0.03 ) * 0.7 ), n2.g * 0.6 + n1.r * 0.4 );
       /* earth where wheels have been off the tar, and thrown out of the trap */
       float bare = max( 1.0 - smoothstep( 0.05, 0.75, out1 - max( kw + 0.9 * step( 0.3, kw ), 0.0 ) + ( n2.g - 0.5 ) * 0.9 ), 1.0 - smoothstep( 0.0, 0.5, abs( tg ) ) );
       turf = mix( turf, dhTones( ${col(0xa98556)}, n2.r ), dhE( bare - 0.5, 0.05 ) );
@@ -141,13 +175,13 @@ const ROAD = (I, low) => `
     c *= 1.0 - 0.32 * ( 1.0 - smoothstep( 0.1, 1.0, vDhRd.z - a + ( n2.g - 0.5 ) * 0.6 ) );
     c = dhMark( c, uv, mk, mkS, mkI, 0.0 );`;
 
-/* THE LAND. vDhAt is its steepness, whether it is a pad, how far past the
- * wall it is, and its height. */
-const LAND = (I) => `
+/* THE LAND. vDhAt is its steepness, whether it is a pad (and below nought,
+ * how far under a wood's crown), how far past the wall it is, and its height. */
+const LAND = (T, C) => (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.42 + ( n2.g - 0.5 ) * 0.2;
     float open = dhE( n1.g * 0.6 + n2.r * 0.4 - 0.5 + vDhAt.w * 0.002, 0.02 );
-    vec3 meadow = dhTones( mix( ${col(0x7fa848)}, ${col(0xb4b654)}, smoothstep( 0.52, 0.76, n1.r ) ), n2.g * 0.6 + n1.g * 0.4 );
-    vec3 wood = dhTones( mix( ${col(0x66853e)}, ${col(0x86783e)}, dhE( n1.r * 0.6 + n2.g * 0.4 - 0.55, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
+    vec3 meadow = dhTones( mix( ${col(T.meadow[0])}, ${col(T.meadow[1])}, smoothstep( 0.52, 0.76, n1.r ) ), n2.g * 0.6 + n1.g * 0.4 );
+    vec3 wood = dhTones( mix( ${col(T.under[0])}, ${col(T.under[1])}, dhE( n1.r * 0.6 + n2.g * 0.4 - 0.55, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
     c = mix( meadow, wood, open * smoothstep( 6.0, 26.0, vDhAt.z ) );
     /* flowers in the banks */
     float bloom = n2.a * dhE( n1.g - 0.55, 0.03 );
@@ -163,6 +197,27 @@ const LAND = (I) => `
     c *= 1.0 - 0.34 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
     vec3 m = st > 0.78 ? vec3( ${I.rock.at}, ${I.rock.k}, 0.95 * scree ) : vec3( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink} );
     float far = st > 0.78 ? ${I.rock.far} : 0.0;
+    ${C.woods ? `/* A WOOD FROM OVER IT: crowns five metres across, each lit on the side
+     * the sun is and dark between, no two of a height or a green */
+    if ( vDhAt.y < -0.02 ) {
+      vec2 q = vDhP.xz / 5.3;
+      q.x += 0.5 * mod( floor( q.y ), 2.0 );
+      vec2 id = floor( q );
+      vec3 hs = fract( sin( vec3( dot( id, vec2( 12.99, 78.23 ) ), dot( id, vec2( 39.35, 11.13 ) ), dot( id, vec2( 73.16, 52.24 ) ) ) ) * vec3( 437.58, 263.41, 197.31 ) );
+      vec2 o = fract( q ) - 0.5 - ( hs.xy - 0.5 ) * 0.34;
+      float r = length( o ) + ( n2.g - 0.5 ) * 0.22;
+      float lit = dot( o, -uDhSunWay.xz );
+      vec3 leaf = mix( ${col(T.leaf[0])}, ${col(T.leaf[1])}, step( 0.72, hs.z ) * 0.8 );
+      leaf *= 0.86 + 0.3 * hs.x;
+      vec3 k = leaf * ( 0.8 + 0.5 * dhE( -lit - 0.02 + ( n2.r - 0.5 ) * 0.2, 0.02 ) );
+      k = mix( k, ${col(T.leaf[2])}, dhE( r - 0.46, 0.03 ) );
+      /* the side of the wood, where it comes down to the open */
+      float side = smoothstep( 0.9, 1.7, vDhAt.x );
+      k = mix( k, ${col(T.leaf[2])} * ( 0.55 + 0.6 * n2.g ), side * 0.8 );
+      float in1 = dhE( -vDhAt.y - 0.3 + ( n2.r - 0.5 ) * 0.2, 0.03 );
+      c = mix( c, k, in1 );
+      if ( in1 > 0.5 ) { m = vec3( ${I.grass.at}, ${I.grass.k} * 0.4, 0.0 ); far = 0.0; }
+    }` : ''}
     /* THE PADS: concrete laid in bays, stained, with the bays marked out */
     if ( vDhAt.y > 0.02 ) {
       float pad = dhE( vDhAt.y - 0.55 + ( n2.r - 0.5 ) * 0.3, 0.03 );
@@ -215,22 +270,34 @@ const SEA = (I, low) => `
     c = mix( c, ${col(0xf2f8f6)}, foam * step( -4.0, vDhAt.x ) * 0.9 );`;
 
 export function circuitPaint({ low, anisotropy, sun }) {
+  const C = circuit();
+  const T = TONES[C.id];
   const uniforms = {
     uGtStart: { value: new THREE.Vector2(ring().startS, 0) },
+    uGtCork: {
+      value: [0, 1].map((k) => {
+        const b = (C.cork || [])[k];
+        if (!b) {
+          return new THREE.Vector3(1, 0, 1);
+        }
+        const R = ring();
+        return new THREE.Vector3(b.a + 8, b.b - 8, Math.sign(R.k[Math.floor((b.a + b.b) / 2 / R.step)]));
+      }),
+    },
     uGtT: { value: 0 },
   };
   const paint = landPaint({
-    id: 'gtring',
+    id: C.id,
     low,
     anisotropy,
     sun,
     uniforms,
-    vert: ['\nattribute vec3 dhRd;\nvarying vec3 vDhRd;\n', '\n  vDhRd = dhRd;\n'],
-    head: '\nuniform vec2 uGtStart;\nuniform float uGtT;\nvarying vec3 vDhRd;\n',
+    vert: ['\nattribute vec4 dhRd;\nvarying vec4 vDhRd;\n', '\n  vDhRd = dhRd;\n'],
+    head: '\nuniform vec2 uGtStart;\nuniform float uGtT;\nuniform vec3 uGtCork[ 2 ];\nvarying vec4 vDhRd;\n',
     own: {
-      road: { body: ROAD, tint: 0x565270 },
-      land: { body: LAND, tint: 0x4e4c6c },
-      sea: { body: SEA, tint: 0x5a6a94 },
+      road: { body: ROAD(T, C), tint: 0x565270 },
+      land: { body: LAND(T, C), tint: 0x4e4c6c },
+      ...(C.sea ? { sea: { body: SEA, tint: 0x5a6a94 } } : {}),
     },
   });
   return { ...paint, time: uniforms.uGtT };

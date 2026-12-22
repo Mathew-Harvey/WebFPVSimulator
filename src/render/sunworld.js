@@ -95,6 +95,12 @@ function airText(w) {
 }
 
 /*
+ * How much haze is in front of a thing is 1 - exp( -x ), and it is drawn as
+ * the parabola that lies within two hundredths of it as far as the parabola
+ * climbs, and level after. Every pixel on the screen pays for this one line,
+ * and the exponential was a tenth of a frame in the yard on Low where there
+ * is no graphics card to speak of (PROGRESS.md, 2026-12-23).
+ *
  * Written into a shader three is about to compile. Text, not uniforms: the
  * numbers are the world's and never change while it is up, and a constant is
  * free where a uniform is a register.
@@ -123,7 +129,8 @@ function injectAir(shader, w) {
 #endif`)
     .replace('#include <fog_fragment>', `#include <fog_fragment>
 #ifdef USE_FOG
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, vSunAir.rgb, vSunAir.a - vSunAir.a * exp2( vFogDepth * ${f(-w.airDensity)} ) );
+  float sunHaze = min( vFogDepth * ${f(w.airDensity * Math.LN2)}, 1.6937 );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, vSunAir.rgb, vSunAir.a * sunHaze * ( 0.90882 - 0.26829 * sunHaze ) );
 #endif`);
 }
 

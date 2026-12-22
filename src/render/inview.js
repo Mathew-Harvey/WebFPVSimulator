@@ -53,6 +53,9 @@ const CELL = 24;
 const LAP = 8;
 /* A batch with fewer triangles is not worth a second look. */
 const LEAST = 400;
+/* Two runs with no more than this between them, in vertices, are drawn as
+ * one: that many triangles cost less than asking again. */
+const GAP = 3 * 300;
 
 const plainBefore = THREE.Object3D.prototype.onBeforeRender;
 const plainAfter = THREE.Object3D.prototype.onAfterRender;
@@ -170,18 +173,18 @@ function drawer(renderer) {
           continue;
         }
         const s = starts[i];
-        const c = starts[i + 1] - s;
+        const e = starts[i + 1];
         if (n === 0) {
           first = s;
-          len = c;
+          len = e - s;
           n = 1;
-        } else if (n === 1 && first + len === s) {
-          len += c;
-        } else if (n > 1 && offs[n - 2] + lens[n - 2] === s) {
-          lens[n - 2] += c;
+        } else if (n === 1 && s - first - len <= GAP) {
+          len = e - first;
+        } else if (n > 1 && s - offs[n - 2] - lens[n - 2] <= GAP) {
+          lens[n - 2] = e - offs[n - 2];
         } else {
           offs[n - 1] = s;
-          lens[n - 1] = c;
+          lens[n - 1] = e - s;
           n += 1;
         }
       }
@@ -232,34 +235,76 @@ function drawer(renderer) {
 }
 
 /*
- * The heaped clouds (./comicsky.js) the same way. They are one mesh all the
+ * THE SKY LAST. The dome, the clouds and the painted ridges were laid down
+ * before the world and then built over: every pixel of a wall paid for the
+ * sky behind it as well. Here they come after everything solid, and the
+ * depth test throws away all of them that is hidden, before it is shaded.
+ *
+ * The picture is the same one, which takes some care. The dome writes its
+ * depth at 500 m as it always did, so what stood past it still does not
+ * show. A cloud never wrote any, so everything in the world was in front of
+ * it: now that it is asked, it answers with a depth a little inside the
+ * dome's, whatever its own. `ridges` are drawn before the dome, by theirs.
+ *
+ * `ground`, where a map has it apart, is drawn between the two: what stands
+ * on it hides a good deal of it.
+ */
+const GROUND = 20;
+const SKY = 40;
+const CLOUD_AT = 490;
+export function skyLast(sky, ridges = null, ground = []) {
+  for (const g of ground) {
+    g.traverse((o) => {
+      o.renderOrder += GROUND;
+    });
+  }
+  if (ridges) {
+    ridges.traverse((o) => {
+      o.renderOrder = SKY - 1;
+    });
+  }
+  sky.dome.renderOrder = SKY;
+  sky.clouds.traverse((o) => {
+    if (o.userData.puffs) {
+      o.renderOrder = SKY + 1;
+      o.material.vertexShader = o.material.vertexShader.replace('gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * mv;
+    vec4 at = projectionMatrix * vec4( mv.xyz * ( ${CLOUD_AT}.0 / length( mv.xyz ) ), 1.0 );
+    gl_Position.z = at.z / at.w * gl_Position.w;`);
+    }
+  });
+}
+
+/*
+ * The heaped clouds (./comicsky.js) in runs too. They are one mesh all the
  * way round the sky, with no depth of their own, laid down far to near: that
- * order is what puts one in front of another, so it is kept, and a run is a
- * puff.
+ * order is what puts one in front of another, so it is kept: a run is a
+ * puff, and a puff is in view when the box round its heap is.
  */
 export function skyInView(renderer, sky) {
   sky.traverse((o) => {
-    const starts = o.userData.puffs;
-    if (!starts) {
+    const puffs = o.userData.puffs;
+    if (!puffs) {
       return;
     }
+    const { starts, heaps } = puffs;
     const pos = o.geometry.attributes.position;
     const ix = o.geometry.index;
-    const n = starts.length - 1;
-    const boxes = new Float32Array(n * 6);
+    const n = Math.max(...heaps) + 1;
+    const round = Array.from({ length: n }, () => new THREE.Box3());
     const at = new THREE.Vector3();
-    const box = new THREE.Box3();
-    for (let i = 0; i < n; i += 1) {
-      box.makeEmpty();
+    for (let i = 0; i < heaps.length; i += 1) {
       for (let k = starts[i]; k < starts[i + 1]; k += 1) {
-        box.expandByPoint(at.fromBufferAttribute(pos, ix ? ix.getX(k) : k));
+        round[heaps[i]].expandByPoint(at.fromBufferAttribute(pos, ix ? ix.getX(k) : k));
       }
+    }
+    const boxes = new Float32Array(n * 6);
+    round.forEach((box, i) => {
       box.expandByScalar(0.1);
       box.min.toArray(boxes, i * 6);
       box.max.toArray(boxes, i * 6 + 3);
-    }
+    });
     const see = watcher(boxes, o.matrixWorld);
-    drawer(renderer).attach(o, Array.from({ length: n }, (_, i) => i), starts, (scene, camera) => see(camera));
+    drawer(renderer).attach(o, heaps, starts, (scene, camera) => see(camera));
   });
 }
 

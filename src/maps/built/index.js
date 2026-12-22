@@ -131,7 +131,7 @@ import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
 import { coloursOf, drawWorld } from '../../render/drawn.js';
-import { skyInView } from '../../render/inview.js';
+import { skyInView, skyLast } from '../../render/inview.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -506,6 +506,21 @@ const BACKDROP = [
   { r: HILLS_NEAR, h: 34, tone: 'near', y: -4, bumps: [2, 4, 5, 7, 9, 11, 12], phase: 0 },
 ];
 const BACKDROP_STEPS = 360;
+
+/* What a painted tile comes to from far enough off: its mean, as light. */
+function meanOf(canvas) {
+  const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  const sum = [0, 0, 0];
+  const c = new THREE.Color();
+  for (let i = 0; i < px.length; i += 4 * 61) {
+    c.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, THREE.SRGBColorSpace);
+    sum[0] += c.r;
+    sum[1] += c.g;
+    sum[2] += c.b;
+  }
+  const n = Math.ceil(px.length / (4 * 61));
+  return c.setRGB(sum[0] / n, sum[1] / n, sum[2] / n, THREE.LinearSRGBColorSpace);
+}
 
 /* Exported for src/props/gallery.js, whose open ground showed the town's
  * cut ends the same way. `hills` is a time of day's ridge colours
@@ -1818,9 +1833,26 @@ export async function buildMap(shell, onProgress, options) {
     for (const o of marked) {
       if (laid[o.name]) {
         o.material.userData.drawnOver = true;
+        /* On Low the drawn slab is instead of the ground's own concrete
+         * and not over it: one read a pixel, where there was one before,
+         * on what is half the picture from most heights. Its joints and
+         * its stains are drawn ones; what goes is one slab being a shade
+         * off the next. The plain it stands in keeps its map and loses the
+         * eight taps along it, which a mottle 40 m across has no use for. */
+        if (q.id === 'low') {
+          const own = o.material.map;
+          o.material.color.multiply(meanOf(own.image));
+          o.material.map = null;
+          own.dispose();
+        }
+      }
+      if (o.name === 'terrain' && q.id === 'low') {
+        o.material.map.anisotropy = 1;
+        o.material.map.needsUpdate = true;
       }
     }
     skyInView(renderer, sky.clouds);
+    skyLast(sky, backdrop.group ?? backdrop, [ground.group, roads.group]);
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
       sharp: q.id === 'high' ? 4 : 1,

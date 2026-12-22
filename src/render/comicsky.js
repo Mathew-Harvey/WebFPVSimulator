@@ -382,7 +382,7 @@ function cumulus(group) {
     for (const p of puffs) {
       centre.set(p[0], p[1], p[2]).applyMatrix4(m);
       const d = centre.length();
-      parts.push({ geo: puffGeometry(p, m, (p[3] * s) / d), d });
+      parts.push({ geo: puffGeometry(p, m, (p[3] * s) / d), d, heap: cards.length });
     }
     cards.push(card);
   });
@@ -391,8 +391,8 @@ function cumulus(group) {
   }
   parts.sort((a, b) => b.d - a.d);
   const geo = mergeGeometries(parts.map((p) => p.geo));
-  /* Where each puff begins, for a map that draws only those in view: see
-   * skyInView in ./inview.js. */
+  /* Where each puff begins and which heap it is of, for a map that draws only
+   * those in view: see skyInView in ./inview.js. */
   const starts = [0];
   for (const p of parts) {
     starts.push(starts[starts.length - 1] + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count));
@@ -429,7 +429,7 @@ function cumulus(group) {
   mesh.name = 'comicCumulus';
   mesh.renderOrder = -9;
   mesh.frustumCulled = false;
-  mesh.userData.puffs = starts;
+  mesh.userData.puffs = { starts, heaps: parts.map((p) => p.heap) };
   group.add(mesh);
   for (const card of cards) {
     card.visible = false;

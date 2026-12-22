@@ -85,7 +85,7 @@ import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_TOWN, paintSun, paintSunPost } from '../../render/sunlooks.js';
 import { coloursOf, drawWorld } from '../../render/drawn.js';
-import { drawInView, skyInView } from '../../render/inview.js';
+import { drawInView, skyInView, skyLast } from '../../render/inview.js';
 
 /*
  * Where a run starts. On the road south of the level crossing, facing north
@@ -2825,6 +2825,7 @@ export async function buildMap(shell, onProgress, options) {
       }
     });
     skyInView(renderer, sky.clouds);
+    skyLast(sky);
     drawnOn = drawWorld(renderer, still, {
       size: q.city.drawn,
       sharp: q.id === 'high' ? 4 : 1,

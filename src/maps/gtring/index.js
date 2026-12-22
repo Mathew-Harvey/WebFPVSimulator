@@ -58,6 +58,7 @@ import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
 import { sightOf } from '../downhill/sight.js';
+import { hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pick, pointAt } from './course.js';
 import { CIRCUITS } from './circuits.js';
@@ -344,6 +345,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.clearSmoke = () => cars.clear();
   map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
 
+  let hours = null;
   const ahead = new THREE.Vector3();
   const seen = new THREE.Vector3();
   const focus = map.updateShadowFocus;
@@ -366,6 +368,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
     cars.frame(shell.camera.position);
+    if (hours) {
+      hours.frame(shell.camera);
+    }
     fans.time.value = (now / 1000) % 3600;
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
     if (map.downhill && map.downhill.drifters) {
@@ -461,6 +466,11 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       return this.wheels === 'drift' ? 'drift' : undefined;
     },
     play() {
+      /* the drift cars have no lamps out here: they have the circuit's own
+       * light, whatever the race was in */
+      if (this.wheels === 'drift' && this.hours) {
+        this.hours.set('own');
+      }
       return this.wheels === 'drift'
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
@@ -522,7 +532,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     light.wear(root, rim, gloss, 0.5);
   };
   await step(0.87, 'Setting the sun');
-  light.bake([props, dressed, woods, earth].filter(Boolean));
+  const still = [props, dressed, woods, earth].filter(Boolean);
+  light.bake(still);
+  /* and the other hours it can be raced at, for the garage (./hours.js) */
+  hours = hoursOf({
+    map, light, cars, tier, base: sky, roots: still, windows: glass.mesh,
+  });
+  map.downhill.hours = hours;
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   /* and again for what a game has hung in the world since, with its pictures:

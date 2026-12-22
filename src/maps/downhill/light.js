@@ -539,10 +539,13 @@ function followed(half, tier, toSun, u) {
     return { depth, rt: new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat }), m: new THREE.Matrix4() };
   });
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 10);
-  cam.position.copy(toSun);
-  cam.lookAt(0, 0, 0);
-  cam.updateMatrixWorld(true);
   const inv = cam.matrixWorldInverse;
+  const look = () => {
+    cam.position.copy(toSun);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+  };
+  look();
   const mat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
   const scene = new THREE.Scene();
   scene.overrideMaterial = mat;
@@ -622,13 +625,26 @@ function followed(half, tier, toSun, u) {
               o.geometry.computeBoundingSphere();
             }
             s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+            const middle = s.center.clone();
             s.center.applyMatrix4(inv);
             list.push({
-              mesh, x: s.center.x, y: s.center.y, r: s.radius, tris: (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3,
+              mesh, at: middle, x: s.center.x, y: s.center.y, r: s.radius, tris: (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3,
             });
           }
         });
       }
+    },
+    /* the sun has moved: everything is somewhere else as it sees it */
+    turn() {
+      look();
+      const s = new THREE.Vector3();
+      for (const q of list) {
+        s.copy(q.at).applyMatrix4(inv);
+        q.x = s.x;
+        q.y = s.y;
+      }
+      queue = null;
+      at.x = Infinity;
     },
     /* all of it at once, round p: under the loading screen, or after a jump */
     now(renderer, p) {
@@ -747,6 +763,7 @@ export function lightOf(map, renderer, opts) {
 
   const walks = far && opts.follow ? followed(opts.follow, tier, toSun, u) : null;
   let farRt = null;
+  let boxed = null;
   if (far && !walks) {
     const n = tier === 'high' ? 4096 : 2048;
     const depth = new THREE.DepthTexture(n, n, THREE.UnsignedShortType);
@@ -756,33 +773,37 @@ export function lightOf(map, renderer, opts) {
     farRt = new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat });
     u.uDhFarMap.value = depth;
     u.uDhFarPx.value = 1 / n;
-    /* a box round the course as the sun sees it */
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10);
-    cam.position.copy(toSun);
-    cam.lookAt(0, 0, 0);
-    cam.updateMatrixWorld(true);
-    const inv = cam.matrixWorldInverse;
-    const box = new THREE.Box3();
-    const v = new THREE.Vector3();
-    for (const p of points) {
-      for (const [dx, dy, dz] of [[-1, -0.3, -1], [1, -0.3, -1], [-1, -0.3, 1], [1, -0.3, 1], [0, 0.5, 0]]) {
-        box.expandByPoint(v.set(p.x + dx * FAR_ROUND, p.y + dy * FAR_ROUND, p.z + dz * FAR_ROUND).applyMatrix4(inv));
+    boxed = () => {
+      /* a box round the course as the sun sees it */
+      cam.position.copy(toSun);
+      cam.lookAt(0, 0, 0);
+      cam.updateMatrixWorld(true);
+      const inv = cam.matrixWorldInverse;
+      const box = new THREE.Box3();
+      const v = new THREE.Vector3();
+      for (const p of points) {
+        for (const [dx, dy, dz] of [[-1, -0.3, -1], [1, -0.3, -1], [-1, -0.3, 1], [1, -0.3, 1], [0, 0.5, 0]]) {
+          box.expandByPoint(v.set(p.x + dx * FAR_ROUND, p.y + dy * FAR_ROUND, p.z + dz * FAR_ROUND).applyMatrix4(inv));
+        }
       }
-    }
-    cam.left = box.min.x;
-    cam.right = box.max.x;
-    cam.bottom = box.min.y;
-    cam.top = box.max.y;
-    cam.near = -box.max.z - 380;
-    cam.far = -box.min.z + 20;
-    cam.updateProjectionMatrix();
-    u.uDhFarM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1)
-      .multiply(cam.projectionMatrix).multiply(inv);
+      cam.left = box.min.x;
+      cam.right = box.max.x;
+      cam.bottom = box.min.y;
+      cam.top = box.max.y;
+      cam.near = -box.max.z - 380;
+      cam.far = -box.min.z + 20;
+      cam.updateProjectionMatrix();
+      u.uDhFarM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.0004, 0, 0, 0, 1)
+        .multiply(cam.projectionMatrix).multiply(inv);
+    };
+    boxed();
     farRt.userData = { cam };
   }
 
   const done = new WeakSet();
   const own = [];
+  const rims = [];
   const lit = (m, rim, gloss, line) => {
     unlit(m);
     const was = m.onBeforeCompile;
@@ -796,6 +817,7 @@ export function lightOf(map, renderer, opts) {
     }
     const on = { line: line > 0, rim: rim > 0 && tier !== 'low', gloss: gloss > 0 && tier !== 'low' };
     const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
+    rims.push({ my, rim, gloss });
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
         user.call(this, shader, r);
@@ -828,7 +850,29 @@ export function lightOf(map, renderer, opts) {
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);
   const shafts = tier === 'high' ? shaftsOf(map.post, toSun, u.uDhSunAir.value) : null;
+  /* The sun is where `T` says and as bright: every vector and colour here is
+   * the one the shaders hold, so they are told by it being changed. What
+   * stands still is drawn into the far map again (`roots`, as bake). */
+  const strong = sun.intensity;
+  const turn = function turn(T, roots) {
+    toSun.set(...T.sun.at).normalize();
+    u.uDhSunAir.value.set(T.air);
+    u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
+    const k = Math.min(1, T.sun.intensity / strong);
+    for (const q of rims) {
+      q.my.uDhRim.value = q.rim * k;
+      q.my.uDhGloss.value = q.gloss * k;
+    }
+    if (walks) {
+      walks.turn();
+      walks.now(renderer, map.post.camera.position);
+    } else if (boxed) {
+      boxed();
+      this.bake(roots);
+    }
+  };
   return {
+    turn,
     sun,
     uniforms: u,
     shafts,

@@ -4877,7 +4877,7 @@ async function sceneGt() {
     check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
     const page1 = "(() => { const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Help, Gears, Steering wheel, Get on the road, Drift cars, Film from a quad', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Steering wheel, Get on the road, Drift cars, Film from a quad', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));

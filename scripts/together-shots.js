@@ -83,6 +83,10 @@
  *   surf     a room on the big wave: a friend surfs the same wave the page
  *           sees and is filmed, then the page surfs and the friend films it
  *
+ *   gt       a grid of friends and bots on Ryusei Ring, one set of lights
+ *   cards    each game on the ground with friends from its own card, to the
+ *            host out in it and a friend seeing them (cards-surf is one)
+ *
  * The race scene also has the host leave in the countdown.
  *
  * Usage:
@@ -5184,6 +5188,65 @@ async function sceneMapGameHost(game) {
 }
 
 /*
+ * A GAME ON THE GROUND WITH FRIENDS, FROM ITS OWN CARD: the first question's
+ * "with friends", the room's own sheet, and the host is
+ * in the game (a race car in its garage, the others straight out, since a
+ * round may be about to start), with no quad and no invite page on
+ * the way, and a friend who comes in by the code sees them.
+ */
+async function sceneCards(id, map) {
+  console.log(`\ncards: ${map} with friends from the Mini games page`);
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=city`, seedFor({ met: true, name: 'Card Host', map: 'city' }));
+  const shot = shooter(page, `cards-${map}`);
+  const kite = bot('Kite Runner', 379);
+  const seen = new Map();
+  let timer = 0;
+  try {
+    await page.until("window.__ui && window.__ui.screen && window.__ui.roomsOn && window.__ui.onFlyTogether", 30000);
+    await page.evaluate(`(() => { const u = window.__ui; u.settings.airframeAsked = true; u.act('gate-games'); u.gameDoor('${id}'); return 1; })()`);
+    await page.until("Boolean(document.querySelector('.df-page'))", 30000);
+    await wait(600);
+    await shot('door');
+    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|Drive with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
+    for (let i = 0; i < 8; i += 1) {
+      if (await page.evaluate("[...document.querySelectorAll('#tg .sheet')].some((e) => e.getBoundingClientRect().width > 0)")) break;
+      if (await page.evaluate("Boolean(document.querySelector('.df-page'))")) await page.tap('Enter');
+      await wait(800);
+    }
+    check('with friends is the room\'s own sheet', await sheetIs(page, 'host').then(() => true, () => false));
+    await shot('sheet');
+    await pressKey(page, 'open');
+    check('the room opens', await page.until(`${T} && window.__together().inRoom`, 30000).then(() => true, () => false));
+    const up = await page.until("Boolean(window.__ride && window.__ride() && document.body.classList.contains('is-riding'))", 150000).then(() => true, () => false);
+    check('and the host is in the game, not on a quad', up, up ? '' : JSON.stringify(await state(page)));
+    check('on the map of the card', await page.evaluate('window.__map().id') === map);
+    await wait(2500);
+    await shot('setup');
+    kite.s.join(await page.evaluate('window.__together().code'), { invite: await page.evaluate('window.__together().invite || undefined') });
+    timer = setInterval(() => {
+      if (kite.s.inRoom) {
+        kite.s.eachRemote((k, p) => seen.set(k, p.ride));
+      }
+    }, 50);
+    await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
+    check('and out in it at one press or none', await page.until("!document.querySelector('.gs.is-setup')", 20000).then(() => true, () => false));
+    check('and a friend who joins by the code sees them in it', await until(() => [...seen.values()].some((r) => (r & 0x20) === 0x20), 20000), [...seen].join(' '));
+    await wait(1500);
+    check('with nothing laid over the whole of it', await page.evaluate("[...document.querySelectorAll('.surf-wipe')].every((e) => e.hidden || Number(e.style.getPropertyValue('--w')) < 0.9)"));
+    await shot('out');
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    clearInterval(timer);
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * QUAD BALL'S DOOR, two real pilots (the owner, 2026-10-30: "you go into a
  * match up, with bots to play with until you are matched with a IRL
  * player"). The first pilot's Quick match finds nothing, opens a listed
@@ -5345,6 +5408,9 @@ try {
   if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
   if (wanted('gt')) { await freshBoard(); await sceneGt(); }
   if (wanted('drive')) { await freshBoard(); await sceneDrive(); }
+  for (const [id, map] of [['mg-dhridge', 'dhridge'], ['mg-surf', 'surf'], ['mg-drive', 'drift'], ['mg-gtring', 'gtring']]) {
+    if (wanted('cards') || only.has(`cards-${map}`)) { await freshBoard(); await sceneCards(id, map); }
+  }
   if (wanted('gamehost')) { await freshBoard(); await sceneGameHost('dogfight'); await freshBoard(); await sceneGameHost('ribbon'); }
   if (wanted('gamehostmaps')) { await freshBoard(); await sceneMapGameHost('goats'); await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostdrift')) { await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }

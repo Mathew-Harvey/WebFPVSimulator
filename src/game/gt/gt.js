@@ -413,7 +413,8 @@ export class GtGame {
     const alone = { label: seat ? 'Get on the road' : 'Practice', act: () => this.begin(true) };
     const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
     const guest = seat && !seat.host;
-    if (this.plan) {
+    /* the room picked the circuit, and its own card is where the plan goes */
+    if (this.plan && !seat) {
       this.plan.show(p.track, best ? best.t : 0);
     }
     return {

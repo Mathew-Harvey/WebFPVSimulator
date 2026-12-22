@@ -313,8 +313,17 @@ export class Ride {
     this.setMode(this.mode === 'assist' ? 'manual' : 'assist');
   }
 
+  /* Hands on something else: a name being typed, a flag being picked. */
+  busy() {
+    const at = typeof document === 'undefined' ? null : document.activeElement;
+    return Boolean((at && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) || (this.env.busy && this.env.busy()));
+  }
+
   /* A key the ride owns, true if it was one. */
   key(code) {
+    if (this.busy()) {
+      return true;
+    }
     switch (code) {
       case 'KeyR':
       case 'Enter':
@@ -419,7 +428,7 @@ export class Ride {
       this.hud.box.classList.toggle('is-paused', paused);
     }
     if (this.edit) {
-      if (!paused && st.pedal > 0.4) {
+      if (!paused && st.pedal > 0.4 && !this.busy()) {
         this.restart();
         this.held = false;
       } else {
@@ -757,7 +766,7 @@ export class Ride {
     const was = this.best;
     const pb = !was || ms < was.ms;
     if (pb) {
-      this.best = { ms, splits: this.splits.map(Math.round) };
+      this.best = { ms, splits: this.splits.map(Math.round), crashes: this.crashes };
       writeBest(this.course.id, this.mode, this.best);
     }
     this.result = {
@@ -808,7 +817,6 @@ export class Ride {
       line.append(el('span', '', k.name), el('b', '', fmt(r.splits[i])));
       list.append(line);
     });
-    P.append(list);
     const acts = el('div', 'ride-p-acts');
     const act = (text, fn, first) => {
       const b = el('button', first ? 'is-first' : '', text);
@@ -830,11 +838,12 @@ export class Ride {
     if (this.env.onFilm) {
       act('Fly and film', () => this.env.onFilm());
     }
-    P.append(acts);
-    P.append(el('div', 'ride-p-board', ''));
+    P.append(acts, list, el('div', 'ride-p-board', ''));
     P.hidden = false;
     if (this.env.board) {
-      this.env.board(this.result, P.lastChild);
+      this.env.board({
+        host: P.lastChild, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
+      });
     }
   }
 

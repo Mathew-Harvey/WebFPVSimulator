@@ -12363,6 +12363,14 @@ export async function boot({ loading, bootStart, mapId }) {
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
         clear: at.downhill.clear,
+        busy: () => !ui.nameDialog.hidden,
+        /* the board's times, on the results: not in the Steam game, which
+         * goes online only where its player said so */
+        board: STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
+          ...panel,
+          auto: Boolean(ui.settings.autoPost),
+          ask: () => ui.askName({ title: 'Your name', detail: 'A time on the public board needs a name. It stays in this browser.' }),
+        })).catch((e) => console.warn('ride: the board did not load', e)),
       });
       ui.riding = true;
       document.body.classList.add('is-riding');

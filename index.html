@@ -2973,9 +2973,21 @@
       .ride-p-row b { display: block; font: 900 italic 22px/1.1 var(--ui-font); }
       .ride-p-row span { font: 800 12px/1.2 var(--ui-font); }
       .ride-p-splits { border-top: 3px solid var(--ri); padding-top: 8px; font: 800 13px/1.55 var(--ui-font); }
-      .ride-p-splits div, .ride-p-board div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
-      .ride-p-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
-      .ride-p-acts button { padding: 11px 8px; font: 900 15px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
+      .ride-p-splits div, .ride-b-rows div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+      .ride-b-tabs { display: flex; gap: 6px; margin-top: 14px; border-bottom: 3px solid var(--ri); }
+      .ride-b-tabs button { padding: 6px 12px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: transparent; border: 3px solid transparent; border-bottom: 0; cursor: pointer; }
+      .ride-b-tabs button.is-on { background: var(--ri); color: var(--cream); }
+      .ride-b-tabs + .ride-p-splits { border-top: 0; }
+      .ride-b-rows { padding-top: 8px; font: 800 14px/1.7 var(--ui-font); }
+      .ride-b-rows i { font-style: normal; min-width: 26px; } .ride-b-rows span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ride-b-rows em { font-style: normal; font-size: 11px; opacity: .75; }
+      .ride-b-rows .is-me { background: var(--amber); margin: 0 -8px; padding: 0 8px; }
+      .ride-b-rows p, .ride-b-foot p { margin: 6px 0 0; font: 800 13px/1.4 var(--ui-font); }
+      .ride-b-foot { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 8px; }
+      .ride-b-foot p { flex-basis: 100%; margin: 0; }
+      .ride-b-foot select, .ride-b-foot button { padding: 9px 8px; font: 800 14px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); min-width: 0; flex: 1 1 0; cursor: pointer; }
+      .ride-b-foot button { background: var(--mint); font-weight: 900; box-shadow: 3px 3px 0 var(--ri); }
+      .ride-p-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 14px; }
+      .ride-p-acts button { padding: 11px 5px; font: 900 13px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
       .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
       .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
       .ride-touch { position: absolute; inset: 0; }

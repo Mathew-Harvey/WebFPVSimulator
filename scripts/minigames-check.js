@@ -924,6 +924,19 @@ async function sceneRide() {
     if (!up) {
       return;
     }
+    await ev(`window.__rideSent = [];
+      const real = window.fetch;
+      const rows = [['Moss', 'GB', 36950], ['Kiri T', 'NZ', 37200], ['Cy Wren', 'AU', 39900]].map(([name, flag, ms], i) => ({ id: 'ride-0000000' + i, name, flag, ms, crashes: 0 }));
+      window.fetch = (url, opts) => {
+        const u = String(url);
+        if (!u.includes('/api/rides')) return real(url, opts);
+        if (opts && opts.method === 'POST') { const b = JSON.parse(opts.body); window.__rideSent.push(b); rows.push({ id: 'ride-11111111', name: b.name, flag: b.flag, ms: b.ms, crashes: b.crashes }); rows.sort((x, y) => x.ms - y.ms); }
+        const q = new URL(u).searchParams; const body = opts && opts.body ? JSON.parse(opts.body) : {};
+        const flag = body.flag || q.get('flag') || ''; const name = body.name || q.get('name') || '';
+        const local = flag ? rows.filter((r) => r.flag === flag) : []; const me = rows.findIndex((r) => r.name === name);
+        return Promise.resolve(new Response(JSON.stringify({ total: rows.length, world: rows, flagTotal: local.length, local, me: me < 0 ? null : { ...rows[me], rank: me + 1, flagRank: local.indexOf(rows[me]) + 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+      };
+      return 1;`);
     const gate = await ev(`${R} return r.state + ' ' + r.clockMs + ' ' + r.model.s.toFixed(2) + ' ' + r.model.v.toFixed(2);`);
     check('waiting at the gate, clock stopped', gate.startsWith('wait 0 '), gate);
     /* the key goes down for real: the ride reads the shell's own keys */
@@ -959,6 +972,29 @@ async function sceneRide() {
     check('then the results are up, over the edit', await until(`${R} return r.state === 'done' && Boolean(r.edit) && !r.hud.panel.hidden;`, 30000));
     const panel = await ev(`${R} return r.hud.panel.textContent;`);
     check('with the time on them', /1:3\d\.\d\d/.test(panel), panel.slice(0, 160));
+    /* The board's times (src/share/rides.js), off a board that is here in
+     * the page: what is asked, what is sent, and what the panel says. */
+    const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
+    check('the world is on the results, fastest first', await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000), await text('.ride-b-rows'));
+    check('with this time offered, and no flag guessed', /^Post 1:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').value === '' && !window.__rideSent.length;"));
+    await ev("const f = document.querySelector('.ride-b-flag'); f.value = 'AU'; f.dispatchEvent(new Event('change')); return 1;");
+    check('a flag picked has its own list', await until("return [...document.querySelectorAll('.ride-b-tabs button')].some((b) => b.textContent === 'AU')", 5000));
+    await ev("document.querySelector('.ride-b-post').click(); return 1;");
+    check('Post asks for a name first', await until("return !document.querySelector('.name-dialog').hidden", 5000));
+    const top = await ev(`${R} return r.edit !== null;`);
+    for (const k of ['r', 'w', 'm']) {
+      await page.cdp.send('Input.dispatchKeyEvent', {
+        type: 'keyDown', key: k, text: k, code: `Key${k.toUpperCase()}`, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0),
+      }, page.sessionId);
+      await sleep(120);
+      await page.cdp.send('Input.dispatchKeyEvent', {
+        type: 'keyUp', key: k, code: `Key${k.toUpperCase()}`, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0),
+      }, page.sessionId);
+    }
+    check('and a name with an r, a w and an m in it is only a name', top && await ev(`${R} return r.edit !== null && r.state === 'done' && document.querySelector('.name-dialog input').value === 'rwm';`), await ev("return document.querySelector('.name-dialog input').value"));
+    await page.tap('Enter');
+    check('then the time goes up, with the flag', await until("const s = window.__rideSent[0]; return Boolean(s && s.name === 'rwm' && s.flag === 'AU' && s.course === 'dhsteps' && s.mode === 'assist' && Number.isInteger(s.ms));", 8000), JSON.stringify(await ev('return window.__rideSent')));
+    check('and the rider is on the list, in their place', await until("const e = document.querySelector('.ride-b-rows .is-me'); return Boolean(e && /^4rwm/.test(e.textContent)) && !document.querySelector('.ride-b-post');", 5000), await text('.ride-p-board'));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden;`, 5000));
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);

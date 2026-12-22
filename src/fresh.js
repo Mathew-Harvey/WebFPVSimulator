@@ -196,6 +196,7 @@
     'src/game/gt/race.js',
     'src/game/gt/replay.js',
     'src/game/gt/trackfx.js',
+    'src/game/gt/tyres.js',
     'src/game/guide.js',
     'src/game/infectbots.js',
     'src/game/infected.js',

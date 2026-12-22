@@ -45,7 +45,7 @@ import {
 } from './help.js';
 import { Hands } from './hands.js';
 import {
-  Hud, Plan, colourOf, el, fmt, signed,
+  Hud, Plan, colourOf, el, fmt, signed, says,
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
@@ -56,9 +56,12 @@ import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
+/* How loud a race car is: as loud as the drift cars, a little over a quad
+ * flown hard, with room over it for the rest of the field. */
+export const LOUD = 0.6;
 export const HELP = [
-  { id: 'full', name: 'Full', about: 'Brakes for the corners. You steer and go.' },
-  { id: 'some', name: 'Some', about: 'You brake. The car keeps itself tidy.' },
+  { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
+  { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
   { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
 ];
 /* Where the picked car stands to be looked at: on the road, in the sun, with
@@ -361,7 +364,7 @@ export class GtGame {
       },
     }, {
       name: 'Gears',
-      value: p.manual ? 'Yours' : 'Automatic',
+      value: p.manual ? 'By hand' : 'Automatic',
       turn: () => {
         p.manual = !p.manual;
       },
@@ -441,7 +444,7 @@ export class GtGame {
       rows: this.rowsOf(),
       go: guest ? alone : race,
       more: guest ? film : [alone, ...film],
-      keys: this.keysText(),
+      keys: says(this.keysText()),
     };
   }
 
@@ -675,6 +678,7 @@ export class GtGame {
       this.dh.warm();
     }
     this.t = 0;
+    this.heatSaid = 0;
     this.off = 0;
     this.lead = 0;
     this.camPos = null;
@@ -703,7 +707,7 @@ export class GtGame {
       this.fieldOf();
       H.lamp(practice ? -1 : 0);
       H.tip.hidden = false;
-      H.tip.textContent = this.tips();
+      H.tip.textContent = says(this.tips());
       this.tipMs = practice ? 7000 : 9000;
     }
     this.mountSound();
@@ -828,7 +832,7 @@ export class GtGame {
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
         if (this.tipMs > 0 && H) {
-          H.tip.textContent = this.tips();
+          H.tip.textContent = says(this.tips());
         }
       }
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
@@ -901,6 +905,21 @@ export class GtGame {
     }
     if (fresh) {
       this.fieldOf();
+    }
+  }
+
+  /* The tyres on the glass, for whoever drives without all of the help; and
+   * a word when a pair of them has been asked for too much, not often. */
+  warmth() {
+    const heat = this.driving && this.prefs.help > 0 ? this.player.tyres : null;
+    this.hud.warmth(heat);
+    if (!heat || this.t < (this.heatSaid || 0)) {
+      return;
+    }
+    const front = Math.max(heat.state(0), heat.state(1)) > 1;
+    if (front || Math.max(heat.state(2), heat.state(3)) > 1) {
+      this.heatSaid = this.t + 40;
+      this.hud.tell(front ? 'Front tyres too hot: turn in slower' : 'Back tyres too hot: go easier on the power', 2600, true);
     }
   }
 
@@ -1989,7 +2008,7 @@ export class GtGame {
       return;
     }
     const spec = this.player.spec;
-    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.9 }));
+    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: LOUD }));
     if (this.race.cars.length > 1) {
       /* two others, the nearest: anybody further is under these */
       for (let i = 0; i < 2; i += 1) {
@@ -2074,7 +2093,7 @@ export class GtGame {
           if (o.sound) {
             o.sound.dispose();
           }
-          o.sound = new CarSound(this.env.audio, { voice: GT3_VOICE[spec.engine], redline: spec.redline, lite: true, level: 0.75 });
+          o.sound = new CarSound(this.env.audio, { voice: GT3_VOICE[spec.engine], redline: spec.redline, lite: true, level: LOUD * 0.85 });
           o.voice = spec.engine;
         }
         o.of = o.n;
@@ -2172,6 +2191,7 @@ export class GtGame {
       }
     }
     H.gauges(m, this.hands.input);
+    this.warmth();
     const t = c.done ? c.time : (c.lap > 0 ? R.clock - c.lapStart : 0);
     const M = this.best && this.best.marks;
     if (M && this.marks.length && this.marks.length <= M.length && c.lap > 0 && !c.done && now - (this.gapAt || 0) > 200) {
@@ -2213,7 +2233,7 @@ export class GtGame {
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
     if (this.still && now - this.still > 2500) {
       const { who } = this.hands;
-      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the track' : 'R: back on the road'), 400, true);
+      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the track' : 'R: back on the track'), 400, true);
     }
     if (now - (this.towerAt || 0) < 260) {
       return;
@@ -2328,7 +2348,7 @@ export class GtGame {
       this.lapGhost = [];
       this.recall();
     }
-    this.say(`Help: ${HELP[this.prefs.help].name}`);
+    this.say(HELP[this.prefs.help].name);
   }
 
   toggleSteady() {

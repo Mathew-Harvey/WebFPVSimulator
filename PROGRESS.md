@@ -79790,3 +79790,45 @@ The owner: "nexdt i want the same treatment for the drift cars. Any track that h
 - Before the last join and not again since: `together-shots` `drive` and `drivecircuit` passed; `gt` passed but for one 404, because the board checked out here has no list for that circuit.
 - Not run: `npm run verify`.
 - No wheel has been plugged into it. The driver was written from the published reports and tried on a pretend wheel, so which way the force pulls, and how strong, are for the owner's hands.
+
+## 2026-12-22, GT racing: drive it, race it, film it, on Ryusei Ring and four classic circuits (draft, not on main)
+
+The owner, 12:58Z: "create a gt3 race track wher ei can race the cars vs bots or real people or chase all the same as the bikes but make a solid car racing sim mini game". 15:10Z: "Ensure this works on some classic gt3 tracks ..., ensure the driving sim is realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic, the SIM should rival AC with pure mod, set up a self verification loop comparing game play against reference gAmes ... good enough isn't done, keep going". 15:31Z: "work all night and return a master piece in the morning". None of it is a word for test, main or Steam.
+
+### What was built
+
+- FIVE CIRCUITS. Ryusei Ring, 2.57 km and wholly made up, and four on real ground: Eifelwald (20.8 km), Eifelwald Short (5.1), Parco Veloce (5.8) and Ardennes (7.0). The lines and widths are OpenStreetMap's and the TUM racetrack database's, the heights are measured terrain, and `scripts/gt-circuits.py` makes the four files from them, byte for byte. Every name on them, circuit and corner, is ours.
+- FOUR CARS with marques of our own, a V8, a V10, a flat six and a turbo, three paints each, on the model the drift cars share (`src/car/carmodel.js`, 480 Hz, plain JavaScript, no ABI and no build change).
+- THE RACE. A grid of twelve, lights, slipstream and dirty air, contact, track limits, a table, films cut like a broadcast. Rivals at four paces. Practice with the best lap beside you. Rooms of friends and bots on one set of lights.
+- THE WHEEL. Force from the front tyres' own aligning moment, scaled to the base, with the road's kerbs and the walls in it (the drift thread's `src/input/wheel.js`). Help in three steps, from a car that brakes for the corners to ABS and traction control only.
+- FILMING. The pack is there to be chased with a quad on all five, judged as the bikes are.
+- The set up page, results, pause and buttons are `docs/mini-games-pattern.md`'s, with a Track row that draws the circuit from above.
+
+### How it was held to the real thing
+
+- `npm run bench:gt`: 67 numbers in 67 bands. 0 to 100 in 2.9 to 3.9 s, 0 to 200 in 8.8 to 9.7, flat out 281 to 285 km/h, 200 to nothing in 76 to 79 m, 1.46 g in a slow corner and 2.04 to 2.14 at 200. The rim is 5.2 to 7.9 Nm at its heaviest; the maker of one wheel base says 6 to 8 for a GT3.
+- Laps by a bot in each car against the quickest of a real field: Parco Veloce 1:49.1 (Monza 1:45.4), Ardennes 2:17.5 (Spa 2:15.5), Eifelwald Short 1:57.1 (1:53.7), Eifelwald 6:28.0. That last one has no GT3 lap of its own to be held to: 6:38 is an estimate, from the 8:11.1 pole of the 24 hours over the longer course.
+- Benchmarks looked at for how they play: Assetto Corsa with Pure, ACC, Gran Turismo 7, iRacing, Automobilista 2, Forza; for the look, Need for Speed Unbound, Auto Modellista, Inertial Drift, art of rally.
+
+### What was wrong, found by the checks, and fixed
+
+- Rivals queued behind a stopped car for ever. The first cure took the whole standing grid for stopped cars and the player for one of them; now a car is stopped when it has been still a second and a half.
+- On the long circuit Full help ran wide bend after bend. It looks 0.7 s ahead now, and a whole lap is clean in all four cars.
+- In a room nobody saw your car. The game had a method called `film`, and the shell takes a game with a `film` for one being watched. The release thread fixed the same thing in main.js in the same hour.
+- The film's last two bends were filmed from a pole on the other side of the circuit: the hand over from one camera to the next knew nothing of the line, where the lap's metres begin again. And poles are asked now whether they see over the hoardings (`overWalls`, a check on all five).
+- Low graphics linked a shader and sent three pictures at the first puff of smoke, in the middle of a race. All of it is made on the grid now, and so is the driver's seat. `rounds-check` reads none.
+- Corner signs read backwards from behind.
+- Draw calls on Low were up to 302 on the real circuits. Bigger squares of land, walls and boards, and tyres and chalk not drawn far off, made it 91 to 170.
+- Race on another circuit landed back in the garage.
+- Some corner names were translations of real ones and one sign had a real nickname on it, after I had told another thread they were all ours. They are now.
+
+### For the latency rule
+
+- FLYING: no change. Nothing of this is in the flight loop, the input path, the plant or the module; the game is fetched when somebody opens it.
+- ON THE CIRCUITS, drawn in software with no GPU, so proxies: Low 91 to 170 draw calls and 200 to 340 thousand triangles (the town on Low is 110 and 80 thousand), High 122 to 263 and 0.5 to 1.1 million. The game's own work is 0.5 to 1.1 ms a frame. Input to screen on a real machine has not been read, and more triangles than the town on Low is the thing to look at there.
+
+### Not done
+
+- NOT DRIVEN BY A PERSON, and not on a real Simagic: the wheel was tested against a pretend 12 Nm base.
+- Sounds were measured and not heard. New words are in English only.
+- Whether shapes this close to real circuits may ship in the paid Steam game is the owner's to say. Ryusei Ring needs no word.

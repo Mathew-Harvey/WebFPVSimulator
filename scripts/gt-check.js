@@ -53,6 +53,7 @@ import { Hands } from '../src/game/gt/hands.js';
 import { AIDS, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { fmt } from '../src/game/gt/hud.js';
+import { Tyres, warmOf } from '../src/game/gt/tyres.js';
 import { Log, cutsOf, Director, overWalls } from '../src/game/gt/replay.js';
 
 const here = fileURLToPath(import.meta.url);
@@ -1086,9 +1087,130 @@ async function film() {
 }
 
 /* ------------------------------------------------------------------ */
+/* The tyres' heat                                                     */
+/* ------------------------------------------------------------------ */
+
+function tyres() {
+  for (const car of GT3_ORDER) {
+    /* a lap and a bit at a rival's pace, on this circuit's own bends */
+    const race = new Race({
+      laps: 2, practice: true, bots: 0, level: 3, seed: 4, player: { car },
+    });
+    const c = race.player;
+    const d = new Driver(c.spec, { ...DRIVERS[0], name: 'x' }, 0.97, 5);
+    d.put(c.s, c.d, c.speed);
+    c.model = d.car;
+    c.bot = d;
+    const heat = new Tyres(c.model);
+    let most = 0;
+    let least = 1;
+    for (let f = 0; f < 60 * 100; f += 1) {
+      race.step(1 / 60, null);
+      race.events.length = 0;
+      heat.step(1 / 60);
+      most = Math.max(most, ...heat.at);
+      for (const w of c.model.wheels) {
+        least = Math.min(least, w.warm);
+      }
+    }
+    check(`${car}: driven well, its tyres stay where they hold`, least > 0.985 && most > 78 && most < 125, `${(least * 100).toFixed(1)}% of the grip at the least, ${most.toFixed(0)} degrees at the most`);
+  }
+  /* and thrown at a long bend for half a minute, they do not */
+  const m = new CarModel(GT3_CARS.tengu);
+  m.reset({ speed: 38 });
+  const heat = new Tyres(m);
+  const go = (seconds, push, v) => {
+    let st = 0.3;
+    let g = 0;
+    for (let i = 0; i < seconds / CAR_STEP; i += 1) {
+      st = Math.max(push ? 0.02 : 0, Math.min(1, st + (push - (m.wheels[0].push + m.wheels[1].push) / 2) * 0.8 * CAR_STEP));
+      m.step(CAR_STEP, {
+        throttle: Math.max(0, Math.min(1, (v - m.speed) * 0.6)), brake: 0, hand: 0, clutch: 0, shift: 0, steer: st,
+      });
+      if (i % 8 === 0) {
+        heat.step(CAR_STEP * 8);
+      }
+      g = Math.abs(m.accY) / 9.81;
+    }
+    return g;
+  };
+  const fresh = go(4, 1.6, 36);
+  const worn = go(30, 1.6, 36);
+  check('slid round one long bend they go off', heat.state(0) === 2 && m.wheels[0].warm < 0.97 && worn < fresh, `${heat.at[0].toFixed(0)} degrees, ${fresh.toFixed(3)} g then ${worn.toFixed(3)}`);
+  check('by a few parts in a hundred and never by a cliff', warmOf(400) > 0.9299 && warmOf(-20) > 0.9399);
+  go(14, 0, 50);
+  check('and they come back when they are let be', heat.state(0) <= 0 && m.wheels[0].warm > 0.995, `${heat.at[0].toFixed(0)} degrees after fourteen seconds`);
+  heat.at.fill(NaN);
+  heat.reset();
+  check('and a new race is a new set', heat.at.every((t) => t === heat.at[0]) && m.wheels.every((w) => w.warm > 0.99));
+}
+
+/* ------------------------------------------------------------------ */
+/* Out of the gravel                                                   */
+/* ------------------------------------------------------------------ */
+
+/* The gravel stops a car that comes in fast, and lets one that has stopped
+ * drive out: the front engined car once sat in it on full throttle, wheels
+ * turning, for half a minute. */
+function gravel() {
+  const R = ring();
+  const spots = [];
+  const deep = (i, side) => R.trap[side][i % R.n] > 0 && R.edge[side][i % R.n] > R.half[i % R.n] + R.trap[side][i % R.n] + 5;
+  for (let i = 0; i < R.n; i += 1) {
+    for (const side of [0, 1]) {
+      const from = R.half[i] + R.trap[side][i];
+      let long = 0;
+      while (long < 44 / R.step && deep(i + long, side)) {
+        long += 1;
+      }
+      if (long >= 44 / R.step) {
+        spots.push({ i, side, d: (side ? 1 : -1) * (from + 2.5), up: R.y[(i + 6) % R.n] - R.y[i] });
+      }
+    }
+  }
+  /* the steepest way up out of it that this circuit has */
+  spots.sort((a, b) => b.up - a.up);
+  const q = spots[0];
+  if (!q) {
+    /* the long one is barrier from end to end and has none */
+    check('no gravel here to sit in', LONG > 5);
+    return;
+  }
+  for (const car of GT3_ORDER) {
+    const race = new Race({ laps: 2, practice: true, bots: 0, level: 0, seed: 4, player: { car } });
+    const m = race.player.model;
+    const put = (speed) => {
+      race.player.ground.forget();
+      m.reset({
+        x: R.x[q.i] - R.hz[q.i] * q.d, z: R.z[q.i] + R.hx[q.i] * q.d, hx: R.hx[q.i], hz: R.hz[q.i], speed,
+      });
+      m.auto = true;
+      Object.assign(m.aids, AIDS[2]);
+      for (const w of m.wheels) {
+        w.warm = 0.935;
+      }
+    };
+    const go = (seconds, throttle) => {
+      let far = 0;
+      for (let k = 0; k < seconds / CAR_STEP; k += 1) {
+        m.step(CAR_STEP, { throttle, brake: 0, hand: 0, clutch: 0, shift: 0, steer: 0 });
+        far += m.speed * CAR_STEP;
+      }
+      return far;
+    };
+    put(0);
+    const out = go(4, 1);
+    put(35);
+    go(1, 0);
+    const lost = 35 - m.speed;
+    check(`${car}: gravel lets a stopped car out and stops a quick one`, out > 6 && lost > 6, `${out.toFixed(1)} m in four seconds from rest up ${((q.up / (6 * R.step)) * 100).toFixed(0)} in 100, ${lost.toFixed(1)} m/s gone in the first second at 35`);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 
 const PARTS = {
-  road, place, cars, hands, plans, parked, duel, rivals, rules, room, film,
+  gravel, tyres, road, place, cars, hands, plans, parked, duel, rivals, rules, room, film,
 };
 
 if (part) {

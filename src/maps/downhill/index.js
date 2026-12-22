@@ -55,13 +55,22 @@ import { buildCourse } from './build.js';
 import { ridersOf } from './riders.js';
 import { buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
+import { skinOf } from './skin.js';
+import { cel } from '../city/vendored/core/toon.js';
+import { drawHill, drawPines, drawRocks, paintNoise } from './nature.js';
+import { drawBarriers } from './barriers.js';
+import { buildCrowd } from './crowd.js';
 
 const NEAR_R = { medium: 55, high: 75 };
 
 /* What each course paints its ground and its slab with. */
 const PAINT = {
   dhsteps: {
-    hill: (slope, h, trench) => (trench === 'water' ? 'dhWater' : (trench ? 'dhAsphalt' : (slope > 0.9 ? 'dhStoneDark' : 'dhConcrete'))),
+    hill: {
+      fields: (slope, h, x, z) => [slope + (paintNoise(x, z, 11, 2) - 0.5) * 0.3, paintNoise(x, z, 34, 6) - 0.72],
+      bands: [[0.85, ['dhConcrete', 'dhCobble']], [Infinity, 'dhWallStone']],
+      trench: (t) => (t === 'water' ? 'dhWater' : 'dhAsphalt'),
+    },
     top: (leg, kind) => {
       if (kind === 'ramp') {
         return 'dhTimber';
@@ -83,7 +92,13 @@ const PAINT = {
     side: 'dhStoneDark',
   },
   dhridge: {
-    hill: (slope, h, trench) => (trench === 'water' ? 'dhWater' : (trench ? 'dhDirt' : (slope > 1.1 ? 'dhRock' : (slope > 0.75 ? 'dhRockDark' : (h < 26 ? 'dhGrass' : 'dhNeedles'))))),
+    hill: {
+      /* how steep, with the scree wandering out onto the flat, and whether
+       * it is meadow or the forest's floor: lower down, and in clearings */
+      fields: (slope, h, x, z) => [slope + (paintNoise(x, z, 13, 2) - 0.5) * 0.5, (h - 30) / 40 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
+      bands: [[0.72, ['dhGrass', 'dhNeedles']], [1.02, 'dhRockDark'], [Infinity, 'dhRock']],
+      trench: (t) => (t === 'water' ? 'dhWater' : 'dhDirt'),
+    },
     top: (leg, kind) => {
       if (kind === 'ramp') {
         return 'dhTimber';
@@ -96,87 +111,6 @@ const PAINT = {
     side: 'dhDirtDark',
   },
 };
-
-/* ------------------------------------------------------------------ */
-/* The hill                                                            */
-/* ------------------------------------------------------------------ */
-
-/*
- * THE HILL is the ground grid's own triangles, split along the same
- * diagonal ./ground.js reads them on, coloured by how steep each is and
- * what it is, one geometry a colour a chunk. Triangles wholly under the
- * course's slab are left out.
- */
-function drawHill(kit, ground, paint) {
-  const { x0, step, n, H } = ground.grid;
-  const bins = new Map();
-  const bin = (chunk, m) => {
-    const key = `${chunk}|${m}`;
-    let b = bins.get(key);
-    if (!b) {
-      b = { chunk, m, pos: [] };
-      bins.set(key, b);
-    }
-    return b;
-  };
-  const nr = { s: 0, d: 0, half: 0, leg: 0 };
-  const trenchOf = (x, z, h) => {
-    for (const t of ground.trenches) {
-      if (x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1 && h < t.floor + 0.5 && h > t.floor - 0.6) {
-        return t.water ? 'water' : 'road';
-      }
-    }
-    return null;
-  };
-  const tri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
-    const mx = (ax + bx + cx) / 3;
-    const mz = (az + bz + cz) / 3;
-    if (ground.near(ax, az, nr) && ground.near(bx, bz, nr) && ground.near(cx, cz, nr)) {
-      return;
-    }
-    /* slope: the triangle's rise over its run */
-    const ux = bx - ax;
-    const uy = by - ay;
-    const uz = bz - az;
-    const vx = cx - ax;
-    const vy = cy - ay;
-    const vz = cz - az;
-    const nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    const flat = Math.sqrt(nx * nx + nz * nz);
-    ny = ny < 0 ? -ny : ny;
-    const slope = ny > 1e-9 ? flat / ny : 9;
-    const my = (ay + by + cy) / 3;
-    const m = paint.hill(slope, my, trenchOf(mx, mz, my));
-    const b = bin(chunkOf(mx, mz), m);
-    /* faced up: seen from above, counter clockwise */
-    b.pos.push(ax, ay, az, cx, cy, cz, bx, by, bz);
-  };
-  for (let j = 0; j + 1 < n; j += 1) {
-    for (let i = 0; i + 1 < n; i += 1) {
-      const xa = x0 + i * step;
-      const xb = xa + step;
-      const za = x0 + j * step;
-      const zb = za + step;
-      const a = H[j * n + i];
-      const b = H[j * n + i + 1];
-      const c = H[(j + 1) * n + i];
-      const d = H[(j + 1) * n + i + 1];
-      /* the cell's two triangles, either side of the (i, j) to (i + 1,
-       * j + 1) diagonal, as ./ground.js hill() reads them */
-      tri(xa, a, za, xb, b, za, xb, d, zb);
-      tri(xa, a, za, xb, d, zb, xa, c, zb);
-    }
-  }
-  for (const b of bins.values()) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.computeVertexNormals();
-    kit.begin(0, 0, 0, 0, b.chunk);
-    kit.add(b.m, g);
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /* The course's slab                                                   */
@@ -311,6 +245,20 @@ const WORDS = {
   find: 'Find a rider', smoke: 'Send it!', inShot: 'Rider in shot', tandem: 'Riders in frame', smokeLabel: 'In the air', lost: 'Find a rider', tip: '\nYou are the camera. Chase the riders down the hill for a minute.',
 };
 
+/* Where the crowd is heard from: its people counted in 12 m squares. */
+function heardAt(people) {
+  const cells = new Map();
+  for (const p of people) {
+    const k = `${Math.floor(p.x / 12)},${Math.floor(p.z / 12)}`;
+    const c = cells.get(k) || { x: 0, z: 0, n: 0 };
+    c.x += p.x;
+    c.z += p.z;
+    c.n += 1;
+    cells.set(k, c);
+  }
+  return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
+}
+
 export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
@@ -321,9 +269,11 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     el: { id, type: id },
     parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
     draw: (kit) => {
-      drawHill(kit, ground, paint);
+      drawHill(kit, ground, paint.hill);
       drawSlab(kit, course, ground, paint);
       drawIsle(kit, I, low);
+      drawPines(kit, I.pines, low);
+      drawRocks(kit, I.rocks, low);
     },
     floor: ground.floor,
     padBase: C.spawn.y,
@@ -331,7 +281,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   const doc = downhillDocument(docId, name, C.spawn, C.gaps);
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [],
+    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [], inkFacets: false,
   });
   houseInk(map.post);
   map.id = id;
@@ -344,6 +294,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   }
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
+  /* the marks on every surface, before the programs are built */
+  const skin = props ? skinOf(props, {
+    low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2),
+  }) : null;
   const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
   const focus = map.updateShadowFocus;
   map.updateShadowFocus = (target) => {
@@ -351,12 +305,21 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     if (near) {
       near.to(shell.camera.position);
     }
+    crowdFrame();
   };
   if (near) {
     near.to(shell.camera.position);
   }
   if (I.wires.length) {
     map.scene.add(wireLines(I));
+  }
+
+  /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
+  const vinyl = drawBarriers(THREE, cel, I.barriers, id, low);
+  map.scene.add(vinyl.mesh);
+  const crowd = low || !I.people.length ? null : buildCrowd(I.people, course);
+  if (crowd) {
+    map.scene.add(crowd.group);
   }
 
   /* THE RIDERS, in the place of the built map's cars. */
@@ -368,17 +331,29 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.uploadTraffic = (sim) => uploadTraffic(sim, R.traffic);
   map.chaseCars = () => [];
   map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now);
+  const crowdFrame = () => {
+    if (crowd) {
+      crowd.frame(shell.camera.position, riders.bikes, performance.now());
+    }
+  };
   map.carTick = (step, poses) => riders.emit(step, poses);
   map.clearSmoke = () => riders.clear();
   map.carGap = (x, y, z, reach) => riders.gapAt(x, y, z, reach);
   const baseDispose = map.dispose;
   map.dispose = () => {
     riders.dispose();
+    if (skin) {
+      skin.dispose();
+    }
+    vinyl.dispose();
+    if (crowd) {
+      crowd.dispose();
+    }
     baseDispose();
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, riders: riders.stats(),
+    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, riders: riders.stats(), barriers: vinyl.triangles, crowd: crowd ? crowd.stats() : null,
   });
 
   /* THE GAME, for the shell (filmFeed in src/main.js): the judge, which
@@ -411,7 +386,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     ride: R.rideOf,
   };
   map.downhill = {
-    id, course, ground, riders: R, spawn: C.spawn,
+    id, course, ground, riders: R, bikes: riders, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people),
   };
   map.attract = {
     path: courseTour(course), speed: 9, lookAhead: 20, aimDrop: 4,

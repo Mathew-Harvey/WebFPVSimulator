@@ -6797,6 +6797,11 @@ export class Ui {
     this.dogfight = null;
     this.input = null;
     this.onFight = null;
+    /* The downhill courses' ride mode (src/game/ride.js): whether the
+     * pilot is on a bike, whether they asked to be, and the shell's hand. */
+    this.riding = false;
+    this.rideAsk = false;
+    this.onRide = null;
     this.onRoom = null;
     this.roomInfo = null;
     this.roomCounts = null;
@@ -12833,6 +12838,19 @@ export class Ui {
         ...roomExitRows(r),
       ];
     }
+    if (this.screen === 'paused' && this.riding) {
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' },
+        { label: 'Change the camera', action: 'ride-cam', note: 'The bot quad filming you, or your own helmet. V does the same.' },
+        { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.' },
+        { label: 'Steady cam', action: 'ride-steady', note: 'Takes the shake out of the helmet view, or puts it back. C does the same.' },
+        { label: 'Film the riders instead', action: 'ride-stop', note: 'Off the bike and back on your quad.' },
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: 'Ends the ride.' },
+      ];
+    }
     if (this.screen === 'paused' && this.dogfight) {
       return miniGamePauseItems(s, this.dogfight.game, this.flightModeKey(), this.roomsOn, this.quadSwapItem());
     }
@@ -12879,6 +12897,7 @@ export class Ui {
       return [
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
+        ...(s.map === 'dhsteps' || s.map === 'dhridge' ? [{ label: 'Ride the course', action: 'ride-start', note: 'Get on a bike and ride it yourself, filmed by a bot quad.' }] : []),
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
@@ -15460,8 +15479,9 @@ export class Ui {
       how = await pages.askPlayHow(this, { letterHeading }, {
         game: c.label,
         quick: id === 'mg-ball',
+        ride: id === 'mg-dhsteps' || id === 'mg-dhridge',
         label: `${c.label}: how do you want to play?`,
-        bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
+        bots: id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'Fly the camera. Chase the riders down the hill against bot pilots, best reel wins.' : id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
     } catch (e) {
       console.warn('mini games: the pages did not load', e);
@@ -15481,6 +15501,11 @@ export class Ui {
       /* Quad Ball's room way is its door's: the door has been answered. */
       this.ballHow = how.how;
     }
+    if (how.how === 'ride') {
+      this.act(`${c.action}-ride`);
+      return;
+    }
+    this.rideAsk = false;
     this.act(how.how === 'bots' ? c.action : c.room);
   }
 
@@ -15558,7 +15583,7 @@ export class Ui {
     }
     /* Goat herding alone is a round with bots (src/game/goatround.js):
      * Set the herd first, as a dogfight's arena has Set the fight. */
-    if (game === 'goats' || game === 'drift' || game === 'ball' || game === 'infected') {
+    if (!this.rideAsk && (game === 'goats' || game === 'drift' || game === 'ball' || game === 'infected')) {
       this.fightPick = { from: 'gate', game, map: id };
       this.fightArmed = false;
     }
@@ -25621,6 +25646,18 @@ export class Ui {
     }
     if (action === 'gate-moto' || action === 'gate-moto-room') {
       this.playMapGame('moto', action.endsWith('-room'));
+      return;
+    }
+    if (action.startsWith('ride-')) {
+      if (this.onRide) {
+        this.onRide(action.slice(5));
+      }
+      this.act('resume');
+      return;
+    }
+    if (action === 'gate-dhsteps-ride' || action === 'gate-dhridge-ride') {
+      this.rideAsk = true;
+      this.playMapGame(action === 'gate-dhsteps-ride' ? 'dhsteps' : 'dhridge', false);
       return;
     }
     if (action === 'gate-dhsteps' || action === 'gate-dhsteps-room' || action === 'gate-dhridge' || action === 'gate-dhridge-room') {

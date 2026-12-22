@@ -1,0 +1,947 @@
+/*
+ * ride.js: the downhill courses ridden, not filmed. The owner's ask of
+ * 2026-12-22: "your job is to chase and film the riders with quads... or...
+ * you can ride and be filmed either on by a bot flying or in multi player".
+ *
+ * This is the ride in the shell: the bike's model (./ridemodel.js), the
+ * rider drawn on the map's sixth bike, the view from the helmet with the
+ * bars and the gloves in it (./ridebars.js) or from the bot quad behind, the
+ * sounds (./ridesound.js), the clock with its splits, the screen, and the
+ * edit, the run played back as the bot quad filmed it.
+ *
+ * FOR THE LATENCY RULE. The quad's plant is held where it stands (the
+ * shell's poseLock) and this module is only fetched when somebody rides, so
+ * a flight costs one null check a frame for all of it. The ride's own path
+ * from stick to screen is one frame: the sticks are read, the model stepped
+ * and the lens placed in the frame they are drawn in, and nothing here is
+ * smoothed that the rider steers by.
+ *
+ * THE STICKS, as the quad's on any radio or pad:
+ *   pitch forward  pedal          pitch back   brake, and a pop off a lip
+ *   roll           steer          yaw          whip the bike in the air
+ * and on a keyboard, the way every bike game has them: W or up to pedal, S,
+ * down or Space to brake, A and D or left and right to steer, Q and E to
+ * whip. On a phone, a drag on the left steers and two buttons on the right.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+import { pointAt, legAt } from '../maps/downhill/course.js';
+import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
+import { RideBars, EYE } from './ridebars.js';
+import { RideSound } from './ridesound.js';
+
+export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
+
+/* This browser's own bests, one a course a mode: { ms, splits }. */
+const BEST_KEY = 'webfpv.downhill.best2.';
+const PREF_KEY = 'webfpv.downhill.ride';
+function readBest(id, mode) {
+  try {
+    const v = JSON.parse(localStorage.getItem(`${BEST_KEY}${id}.${mode}`) || 'null');
+    return v && v.ms > 0 && Array.isArray(v.splits) ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+function writeBest(id, mode, best) {
+  try {
+    localStorage.setItem(`${BEST_KEY}${id}.${mode}`, JSON.stringify(best));
+  } catch (e) {
+    /* private mode: the best lasts the session */
+  }
+}
+function readPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+    return {
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), cam: p.cam === 'chase' ? 'chase' : 'helmet',
+    };
+  } catch (e) {
+    return { mode: 'assist', steady: false, cam: 'helmet' };
+  }
+}
+function writePrefs(p) {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify(p));
+  } catch (e) {
+    /* the choice lasts the session */
+  }
+}
+
+export function fmt(ms) {
+  const t = Math.max(0, ms) / 1000;
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`;
+}
+const delta = (ms) => `${ms < 0 ? '-' : '+'}${(Math.abs(ms) / 1000).toFixed(2)}`;
+
+/* The camera's own words, radians: how far the head looks down past the
+ * bike, and the two lenses, vertical degrees. */
+const HEAD_DOWN = 0.37;
+const FOV_HELMET = 88;
+const FOV_FAST = 9;
+const FOV_CHASE = 72;
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+/*
+ * frame(dtMs, channels, paused) once a frame; `cam` is where the shell puts
+ * its lens, [x, y, z, lookX, lookY, lookZ], and aim(camera) turns it.
+ */
+export class Ride {
+  constructor(dh, root, env = {}) {
+    this.dh = dh;
+    this.course = dh.course;
+    this.env = env;
+    this.prefs = readPrefs();
+    this.mode = this.prefs.mode;
+    this.camMode = this.prefs.cam;
+    this.steady = this.prefs.steady;
+    this.model = new RideModel(dh.course, this.mode);
+    this.bikes = dh.bikes;
+    this.k = dh.playerBike;
+    this.sticks = { pedal: 0, brake: 0, steer: 0, whip: 0, pop: false };
+    this.cam = [0, 0, 0, 0, 0, 1];
+    this.quat = new THREE.Quaternion();
+    this.useQuat = false;
+    this.fov = FOV_HELMET;
+    this.acc = 0;
+    this.pose = {};
+    this.camPos = null;
+    this.look = { yaw: 0, pitch: 0, roll: 0, sag: 0, sagV: 0, t: 0, ready: false };
+    this.state = 'wait';
+    this.clockMs = 0;
+    this.crashes = 0;
+    this.splits = [];
+    this.flash = '';
+    this.flashMs = 0;
+    this.take = [];
+    this.edit = null;
+    this.touch = { steer: 0, pedal: false, brake: false };
+    /* where the clock is split: the top of each feature the course names */
+    this.marks = dh.course.zones.filter((z) => z.s0 > 20 && z.s0 < dh.course.finishS - 10).map((z) => ({ s: z.s0, name: z.name }));
+    this.best = readBest(this.course.id, this.mode);
+    this.bars = new RideBars();
+    if (env.scene) {
+      env.scene.add(this.bars.group);
+    }
+    this.sound = env.audio ? new RideSound(env.audio) : null;
+    this.hud = root ? this.mountHud(root) : null;
+    this.e = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.v3 = new THREE.Vector3();
+    this.bikes.solo(this.k);
+    this.showTip();
+    this.paint();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The screen                                                        */
+  /* ---------------------------------------------------------------- */
+
+  mountHud(root) {
+    const box = el('div', 'ride-hud');
+    const rush = el('div', 'ride-rush');
+    rush.append(el('i'), el('i'));
+    const top = el('div', 'ride-top');
+    const time = el('div', 'ride-time', '0:00.00');
+    const best = el('div', 'ride-best', '');
+    const split = el('div', 'ride-split', '');
+    top.append(time, best, split);
+    const gauge = el('div', 'ride-gauge');
+    const speed = el('b', '', '0');
+    const unit = el('span', '', 'km/h');
+    const style = el('em', '', '');
+    gauge.append(speed, unit, style);
+    const strip = el('div', 'ride-strip');
+    const dot = el('i', 'ride-dot');
+    const L = this.course.finishS;
+    this.stops = [];
+    for (const z of this.marks) {
+      const t = el('span', '', z.name);
+      t.style.top = `${(100 * z.s) / L}%`;
+      strip.append(t);
+      this.stops.push(t);
+    }
+    strip.append(dot);
+    const flash = el('div', 'ride-flash', '');
+    const tip = el('div', 'ride-tip', '');
+    const panel = el('div', 'ride-panel');
+    panel.hidden = true;
+    box.append(rush, top, gauge, strip, flash, tip, panel);
+    const H = {
+      box, rush, time, best, split, speed, style, dot, flash, tip, panel, last: {},
+    };
+    this.mountTouch(box);
+    root.append(box);
+    return H;
+  }
+
+  /* A phone's hands: a drag on the left half steers, two pads on the right
+   * pedal and brake, and a corner button for the camera. */
+  mountTouch(box) {
+    if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+    const pad = el('div', 'ride-touch');
+    const steer = el('div', 'ride-steer');
+    const nub = el('i');
+    steer.append(nub);
+    let id = null;
+    let x0 = 0;
+    const move = (e) => {
+      if (e.pointerId !== id) {
+        return;
+      }
+      const u = Math.max(-1, Math.min(1, (e.clientX - x0) / 70));
+      this.touch.steer = u;
+      nub.style.transform = `translateX(${u * 48}px)`;
+    };
+    const up = (e) => {
+      if (e.pointerId === id) {
+        id = null;
+        this.touch.steer = 0;
+        nub.style.transform = '';
+      }
+    };
+    steer.addEventListener('pointerdown', (e) => {
+      id = e.pointerId;
+      x0 = e.clientX;
+      steer.setPointerCapture(id);
+      e.preventDefault();
+    });
+    steer.addEventListener('pointermove', move);
+    steer.addEventListener('pointerup', up);
+    steer.addEventListener('pointercancel', up);
+    const hold = (cls, text, key) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('pointerdown', (e) => {
+        this.touch[key] = true;
+        b.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      const off = () => {
+        this.touch[key] = false;
+      };
+      b.addEventListener('pointerup', off);
+      b.addEventListener('pointercancel', off);
+      return b;
+    };
+    const again = el('button', 'ride-t-again', 'Restart');
+    again.type = 'button';
+    again.addEventListener('click', () => this.restart());
+    pad.append(steer, hold('ride-t-pedal', 'Pedal', 'pedal'), hold('ride-t-brake', 'Brake', 'brake'), again);
+    box.append(pad);
+    this.hasTouch = true;
+  }
+
+  showTip() {
+    if (!this.hud) {
+      return;
+    }
+    const words = this.hasTouch
+      ? 'Drag on the left to steer. Hold Pedal to drop in, and brake before the corners.'
+      : `W or stick forward to drop in. ${this.mode === 'assist' ? 'It brakes for the corners, you pick the line.' : 'Brake before the corners, with S or stick back, and steer through them.'} S on a lip pops. Q and E whip.\nR: top of the hill. V: camera. C: steady cam. M: ${this.mode === 'assist' ? 'Manual' : 'Assisted'}.`;
+    this.hud.tip.textContent = words;
+    this.hud.tip.hidden = false;
+  }
+
+  say(text, ms = 1300) {
+    this.flash = text;
+    this.flashMs = ms;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* What the rider can change                                         */
+  /* ---------------------------------------------------------------- */
+
+  toggleCam() {
+    this.camMode = this.camMode === 'chase' ? 'helmet' : 'chase';
+    this.prefs.cam = this.camMode;
+    writePrefs(this.prefs);
+    this.camPos = null;
+    this.look.ready = false;
+    this.say(this.camMode === 'chase' ? 'Bot quad cam' : 'Helmet cam', 800);
+  }
+
+  toggleSteady() {
+    this.steady = !this.steady;
+    this.prefs.steady = this.steady;
+    writePrefs(this.prefs);
+    this.say(this.steady ? 'Steady cam on' : 'Steady cam off', 800);
+  }
+
+  setMode(mode) {
+    this.mode = mode === 'manual' ? 'manual' : 'assist';
+    this.prefs.mode = this.mode;
+    writePrefs(this.prefs);
+    this.model.mode = this.mode;
+    this.best = readBest(this.course.id, this.mode);
+    this.restart();
+    this.say(MODE_NAMES[this.mode], 900);
+  }
+
+  toggleMode() {
+    this.setMode(this.mode === 'assist' ? 'manual' : 'assist');
+  }
+
+  /* A key the ride owns, true if it was one. */
+  key(code) {
+    switch (code) {
+      case 'KeyR':
+      case 'Enter':
+      case 'NumpadEnter':
+        if (code === 'KeyR' || this.state === 'done') {
+          this.restart();
+        }
+        return true;
+      case 'KeyV':
+        this.toggleCam();
+        return true;
+      case 'KeyC':
+        this.toggleSteady();
+        return true;
+      case 'KeyM':
+        this.toggleMode();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  restart() {
+    this.model.reset(0.5);
+    this.model.style = 0;
+    this.state = 'wait';
+    this.clockMs = 0;
+    this.crashes = 0;
+    this.splits = [];
+    this.camPos = null;
+    this.look.ready = false;
+    this.take = [];
+    this.edit = null;
+    this.held = true;
+    if (this.hud) {
+      this.hud.panel.hidden = true;
+      this.hud.split.textContent = '';
+    }
+    this.showTip();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The hands                                                         */
+  /* ---------------------------------------------------------------- */
+
+  read(ch) {
+    const st = this.sticks;
+    const K = this.env.keys ? this.env.keys() : null;
+    const has = (a, b) => Boolean(K && (K.has(a) || K.has(b)));
+    const up = has('KeyW', 'ArrowUp');
+    const dn = has('KeyS', 'ArrowDown') || Boolean(K && K.has('Space'));
+    const lf = has('KeyA', 'ArrowLeft');
+    const rt = has('KeyD', 'ArrowRight');
+    const wl = Boolean(K && K.has('KeyQ'));
+    const wr = Boolean(K && K.has('KeyE'));
+    if (up || dn || lf || rt || wl || wr || this.keyHands) {
+      /* a key anywhere is the keyboard's hands until a stick is moved: the
+       * quad's own channels follow the same keys and would answer twice */
+      this.keyHands = true;
+      st.pedal = up ? 1 : 0;
+      st.brake = dn ? 1 : 0;
+      st.steer = (rt ? 1 : 0) - (lf ? 1 : 0);
+      st.whip = (wr ? 1 : 0) - (wl ? 1 : 0);
+      if (!(up || dn || lf || rt || wl || wr) && this.env.keyboard && !this.env.keyboard()) {
+        this.keyHands = false;
+      }
+    } else {
+      st.pedal = ch.pitch < -0.08 ? Math.min(1, -ch.pitch * 1.15) : 0;
+      st.brake = ch.pitch > 0.08 ? Math.min(1, ch.pitch * 1.15) : 0;
+      st.steer = Math.abs(ch.roll) > 0.04 ? Math.max(-1, Math.min(1, ch.roll)) : 0;
+      st.whip = Math.abs(ch.yaw) > 0.08 ? ch.yaw : 0;
+    }
+    if (this.hasTouch) {
+      const T = this.touch;
+      if (T.steer || T.pedal || T.brake) {
+        st.steer = T.steer;
+        st.pedal = T.pedal ? 1 : 0;
+        st.brake = T.brake ? 1 : 0;
+      }
+    }
+    st.pop = st.brake > 0.3;
+    /* a restart held on the pedal waits for the foot to come up first, so
+     * a rider who finished pedalling does not drop straight back in */
+    if (this.held) {
+      if (st.pedal > 0) {
+        st.pedal = 0;
+      } else {
+        this.held = false;
+      }
+    }
+    return st;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The frame                                                         */
+  /* ---------------------------------------------------------------- */
+
+  frame(dtMs, ch, paused) {
+    const st = this.read(ch);
+    const dt = Math.min(100, dtMs);
+    if (this.hud) {
+      this.hud.box.classList.toggle('is-paused', paused);
+    }
+    if (this.edit) {
+      if (!paused && st.pedal > 0.4) {
+        this.restart();
+        this.held = false;
+      } else {
+        this.playEdit(paused ? 0 : dt);
+        if (this.sound) {
+          this.sound.frame(dt, this.heard(true), paused);
+        }
+        return;
+      }
+    }
+    const m = this.model;
+    if (!paused) {
+      this.acc += dt / 1000;
+      while (this.acc >= RIDE_STEP) {
+        this.acc -= RIDE_STEP;
+        m.step(st);
+        if (this.state === 'wait' && m.v > 0.3) {
+          this.state = 'run';
+          this.clockMs = 0;
+          if (this.sound) {
+            this.sound.event('go');
+          }
+          if (this.hud) {
+            this.hud.tip.hidden = true;
+          }
+        }
+        if (this.state === 'run') {
+          this.clockMs += RIDE_STEP * 1000;
+          this.record();
+          this.split();
+        }
+        if (m.event) {
+          this.happen(m.event);
+        }
+        if (this.state === 'run' && m.s >= this.course.finishS) {
+          this.finish();
+          break;
+        }
+      }
+      this.flashMs -= dt;
+    }
+    m.pose(this.pose);
+    this.place(m.distance);
+    this.lens(dt, paused);
+    if (this.sound) {
+      this.sound.frame(dt, this.heard(false), paused);
+    }
+    this.paint();
+  }
+
+  record() {
+    const m = this.model;
+    const T = this.take;
+    if (T.length === 0 || this.clockMs - T[T.length - 1].t >= 33) {
+      const p = m.pose(this.pose);
+      T.push({
+        t: this.clockMs, s: m.s, d: m.d, v: m.v, y: p.y, pitch: p.pitch, roll: p.roll, yaw: p.yaw, air: p.air, steer: p.steer, dist: m.distance,
+      });
+    }
+  }
+
+  split() {
+    const i = this.splits.length;
+    if (i >= this.marks.length || this.model.s < this.marks[i].s) {
+      return;
+    }
+    this.splits.push(this.clockMs);
+    const was = this.best && this.best.splits[i];
+    const H = this.hud;
+    if (H) {
+      H.split.textContent = was ? `${this.marks[i].name} ${delta(this.clockMs - was)}` : `${this.marks[i].name} ${fmt(this.clockMs)}`;
+      H.split.classList.toggle('is-up', Boolean(was) && this.clockMs < was);
+      H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
+    }
+    if (this.sound) {
+      this.sound.event('split', !was || this.clockMs < was ? 1 : 0);
+    }
+  }
+
+  happen(what) {
+    const m = this.model;
+    const L = this.look;
+    if (what === 'crash') {
+      this.crashes += 1;
+      this.say(`${m.why}!`, 1400);
+      L.sagV += 1.4;
+      if (this.sound) {
+        this.sound.event('crash');
+      }
+    } else if (what === 'land' || what === 'touch') {
+      const hard = Math.min(1, m.hit / 10);
+      L.sagV += 0.5 + 1.5 * hard;
+      if (this.sound) {
+        this.sound.event('land', hard);
+      }
+      if (what === 'land') {
+        const w = m.whipPeak;
+        this.say(w > 0.35 ? 'Whip!' : (m.landed > 900 ? 'Send it!' : 'Clean!'), 850);
+        if (this.sound && m.landed > 700) {
+          this.sound.cheer(false);
+        }
+      }
+    } else if (what === 'lip') {
+      L.sagV -= 0.6;
+      if (this.sound) {
+        this.sound.event('lip');
+      }
+    } else if (what === 'respawn') {
+      this.camPos = null;
+      L.ready = false;
+    }
+  }
+
+  /* What the sound needs of this frame. */
+  heard(replay) {
+    const m = this.model;
+    const H = this.hearing || (this.hearing = {});
+    const s = replay ? this.editS || 0 : m.s;
+    const leg = legAt(this.course, s);
+    const S = surfaceOf(this.course, leg, m.onRamp(s));
+    H.v = replay ? this.editV || 0 : m.v;
+    H.air = replay ? this.editAir : m.air;
+    H.surface = S.kind;
+    H.braking = replay ? 0 : m.braking;
+    H.pedalling = replay ? 1 : m.pedalling;
+    H.scrape = replay ? 0 : m.scrape;
+    H.slip = replay ? 0 : m.slip;
+    H.down = !replay && m.down > 0;
+    H.crowd = this.crowdAt(this.pose.x, this.pose.z);
+    return H;
+  }
+
+  crowdAt(x, z) {
+    const C = this.dh.crowds;
+    if (!C) {
+      return 0;
+    }
+    let c = 0;
+    for (let i = 0; i < C.length; i += 1) {
+      const dx = C[i].x - x;
+      const dz = C[i].z - z;
+      c += C[i].n / (12 + dx * dx + dz * dz);
+    }
+    return c > 1 ? 1 : c;
+  }
+
+  place(dist) {
+    const p = this.pose;
+    this.bikes.poseBike(this.k, p.x, p.z, p.hx, p.hz, p, dist, p.steer || 0);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The lens                                                          */
+  /* ---------------------------------------------------------------- */
+
+  lens(dtMs, paused) {
+    if (this.camMode === 'helmet' && !this.edit) {
+      this.helmet(dtMs, paused);
+    } else {
+      this.chase(dtMs, paused);
+    }
+  }
+
+  /*
+   * THE HELMET. The eye is on the bike, so it goes where the bike goes the
+   * frame it goes there; only the head is slow. The head stays leveller
+   * than the bike in a corner and looks into the bend a little, it shakes
+   * with the ground and the speed, and a landing pushes it down into the
+   * rider's arms and back. Steady takes most of the shake out.
+   */
+  helmet(dtMs, paused) {
+    const p = this.pose;
+    const m = this.model;
+    const L = this.look;
+    const dt = paused ? 0 : dtMs / 1000;
+    const bike = this.bikes.bikes[this.k].mesh;
+    this.useQuat = true;
+    const down = m.down > 0;
+    const yaw = Math.atan2(-p.hz, p.hx) + p.yaw * (down ? 0.2 : 0.8);
+    const bend = m.air ? 0 : (m.bend || 0);
+    const into = down ? 0 : -(bend * 1.6 + m.bar * 0.06) * Math.min(1, m.v / 6);
+    const pitch = (down ? -0.25 : p.pitch * 0.72) - HEAD_DOWN;
+    const roll = down ? p.roll * 0.75 : p.roll * 0.5;
+    if (!L.ready) {
+      L.into = into;
+      L.pitch = pitch;
+      L.roll = roll;
+      L.sag = 0;
+      L.sagV = 0;
+      L.ready = true;
+    }
+    const near = (k) => 1 - Math.exp(-dt * k);
+    L.into += (into - L.into) * near(5);
+    L.pitch += (pitch - L.pitch) * near(this.steady ? 5 : 9);
+    L.roll += (roll - L.roll) * near(this.steady ? 6 : 12);
+    L.sagV += (-L.sag * 150 - L.sagV * 15) * dt;
+    L.sag += L.sagV * dt;
+    L.sag = Math.max(-0.08, Math.min(0.16, L.sag));
+    L.t += dt * (4 + m.v * 1.15);
+    /* the shake: three slow sines a rider's neck lets through, scaled by
+     * the ground's roughness and the speed */
+    const leg = legAt(this.course, m.s);
+    const rough = m.air || down ? 0.04 : surfaceOf(this.course, leg, m.onRamp(m.s)).rough;
+    const amp = (0.12 + rough) * Math.min(1, m.v / 12) * (this.steady ? 0.22 : 1);
+    const t = L.t;
+    const sx = (Math.sin(t * 3.1) + 0.6 * Math.sin(t * 5.3 + 1)) * 0.0042 * amp;
+    const sy = (Math.sin(t * 3.7 + 2) + 0.7 * Math.sin(t * 6.1)) * 0.0085 * amp;
+    const sr = Math.sin(t * 2.3 + 1.3) * 0.009 * amp;
+    /* what a rider sees rattle is the bars, more than their own head */
+    const jolt = Math.sin(t * 4.9) * 0.0055 * amp;
+    this.v3.set(EYE[0] + L.sag * 0.35, EYE[1] - L.sag * 0.8 + sy + (down ? -0.35 : 0), EYE[2] + sx);
+    this.v3.applyMatrix4(bike.matrix);
+    /* never into the ground, however the bike lies */
+    const floor = this.dh.ground.floor(this.v3.x, this.v3.z) + 0.35;
+    if (this.v3.y < floor) {
+      this.v3.y = floor;
+    }
+    this.cam[0] = this.v3.x;
+    this.cam[1] = this.v3.y;
+    this.cam[2] = this.v3.z;
+    this.e.set(L.pitch + sy * 1.4 - L.sag * 0.35, yaw + L.into - Math.PI / 2, L.roll + sr);
+    this.quat.setFromEuler(this.e);
+    /* a look point too, for whatever in the shell reads one */
+    this.cam[3] = this.cam[0] + p.hx * 8;
+    this.cam[4] = this.cam[1] + Math.sin(L.pitch) * 8;
+    this.cam[5] = this.cam[2] + p.hz * 8;
+    const fast = Math.max(0, Math.min(1, (m.v - 5) / 12));
+    this.fov = FOV_HELMET + FOV_FAST * fast;
+    /* the rider's own body is behind the lens: only the rig is drawn */
+    bike.visible = false;
+    this.bikes.hideWheels(this.k);
+    this.bars.group.visible = true;
+    const fork = Math.max(0, L.sag) * 0.7 + Math.max(0, jolt) * 1.6 + 0.012;
+    this.v3.set(0, jolt - L.sag * 0.25, 0);
+    this.bars.set(bike.matrix, p.steer || 0, -(m.distance % (0.38 * Math.PI * 2)) / 0.38, fork, this.v3.y);
+  }
+
+  /* THE BOT QUAD: back and up, lagging as a pilot does, never under the
+   * ground, closer and lower the faster it goes. */
+  chase(dtMs, paused) {
+    const p = this.pose;
+    const cam = this.cam;
+    this.useQuat = false;
+    this.bars.group.visible = false;
+    this.fov = FOV_CHASE;
+    const back = 5.4;
+    const wx = p.x - p.hx * back;
+    const wy = p.y + 2.35;
+    const wz = p.z - p.hz * back;
+    if (!this.camPos) {
+      this.camPos = [wx, wy, wz];
+    } else if (!paused) {
+      const a = 1 - Math.exp(-dtMs / 1000 * 6);
+      this.camPos[0] += (wx - this.camPos[0]) * a;
+      this.camPos[1] += (wy - this.camPos[1]) * a;
+      this.camPos[2] += (wz - this.camPos[2]) * a;
+    }
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1;
+    if (this.camPos[1] < floor) {
+      this.camPos[1] = floor;
+    }
+    cam[0] = this.camPos[0];
+    cam[1] = this.camPos[1];
+    cam[2] = this.camPos[2];
+    cam[3] = p.x + p.hx * 2.5;
+    cam[4] = p.y + 0.95;
+    cam[5] = p.z + p.hz * 2.5;
+  }
+
+  /* The shell's camera, after it has been put at `cam`. */
+  aim(camera) {
+    if (this.useQuat) {
+      camera.quaternion.copy(this.quat);
+    }
+    if (Math.abs(camera.fov - this.fov) > 0.02) {
+      camera.fov = this.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* The finish and the edit                                           */
+  /* ---------------------------------------------------------------- */
+
+  finish() {
+    const ms = Math.round(this.clockMs);
+    this.state = 'done';
+    const was = this.best;
+    const pb = !was || ms < was.ms;
+    if (pb) {
+      this.best = { ms, splits: this.splits.map(Math.round) };
+      writeBest(this.course.id, this.mode, this.best);
+    }
+    this.result = {
+      ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
+    };
+    this.say(pb ? 'New best!' : 'Finish!', 1800);
+    if (this.sound) {
+      this.sound.cheer(true);
+    }
+    if (this.env.onFinish) {
+      this.env.onFinish(this.result);
+    }
+    this.showPanel();
+    this.startEdit();
+  }
+
+  showPanel() {
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    const r = this.result;
+    const P = H.panel;
+    P.replaceChildren();
+    P.append(el('div', 'ride-p-kick', `${this.course.name}, ${MODE_NAMES[r.mode]}`));
+    const big = el('div', 'ride-p-time', fmt(r.ms));
+    if (r.pb) {
+      big.append(el('span', 'ride-p-pb', r.was ? `New best, ${delta(r.ms - r.was)}` : 'First time down'));
+    }
+    P.append(big);
+    const row = el('div', 'ride-p-row');
+    const cell = (k, v) => {
+      const c = el('div');
+      c.append(el('b', '', v), el('span', '', k));
+      row.append(c);
+    };
+    cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
+    cell('Style', String(r.style));
+    cell('Crashes', String(r.crashes));
+    if (!r.pb && r.was) {
+      cell('To your best', delta(r.ms - r.was));
+    }
+    P.append(row);
+    const list = el('div', 'ride-p-splits');
+    this.marks.forEach((k, i) => {
+      if (r.splits[i] === undefined) {
+        return;
+      }
+      const line = el('div');
+      line.append(el('span', '', k.name), el('b', '', fmt(r.splits[i])));
+      list.append(line);
+    });
+    P.append(list);
+    const acts = el('div', 'ride-p-acts');
+    const act = (text, fn, first) => {
+      const b = el('button', first ? 'is-first' : '', text);
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        b.blur();
+        fn();
+      });
+      acts.append(b);
+    };
+    act('Ride again', () => this.restart(), true);
+    act(this.mode === 'assist' ? 'Try Manual' : 'Try Assisted', () => this.toggleMode());
+    act('Watch the edit', () => {
+      P.hidden = true;
+      this.edit.t = 0;
+      this.edit.i = 0;
+    });
+    if (this.env.onFilm) {
+      act('Fly and film', () => this.env.onFilm());
+    }
+    P.append(acts);
+    P.append(el('div', 'ride-p-board', ''));
+    P.hidden = false;
+    if (this.env.board) {
+      this.env.board(this.result, P.lastChild);
+    }
+  }
+
+  /*
+   * THE EDIT: the run just ridden, played back from the bot quad's
+   * cameras, cut between a chase, a low side angle at each feature and a
+   * wide from above, as a filmer would cut it. Pedalling ends it.
+   */
+  startEdit() {
+    if (this.take.length < 10) {
+      return;
+    }
+    this.edit = { t: 0, end: this.take[this.take.length - 1].t, i: 0, shot: -1 };
+    this.camPos = null;
+    this.held = true;
+  }
+
+  playEdit(dtMs) {
+    const e = this.edit;
+    this.flashMs -= dtMs;
+    e.t += dtMs;
+    const T = this.take;
+    while (e.i + 1 < T.length && T[e.i + 1].t <= e.t) {
+      e.i += 1;
+    }
+    const a = T[e.i];
+    const b = T[Math.min(T.length - 1, e.i + 1)];
+    const u = b.t > a.t ? Math.min(1, Math.max(0, (e.t - a.t) / (b.t - a.t))) : 0;
+    const mix = (k) => a[k] + (b[k] - a[k]) * u;
+    /* a crash puts the rider back up the hill: never slide between */
+    const jump = Math.abs(b.s - a.s) > 3;
+    const s = jump ? a.s : mix('s');
+    const p = pointAt(this.course, s, this.pose);
+    const d = jump ? a.d : mix('d');
+    p.x += p.hz * d;
+    p.z -= p.hx * d;
+    p.y = jump ? a.y : mix('y');
+    p.pitch = mix('pitch');
+    p.roll = mix('roll');
+    p.yaw = mix('yaw');
+    p.steer = mix('steer');
+    p.air = a.air;
+    this.editS = s;
+    this.editV = mix('v');
+    this.editAir = a.air > 0;
+    this.place(mix('dist'));
+    /* the shot: a feature's zone gets the side angle, the rest the chase */
+    const zone = this.course.zones.find((z) => s > z.s0 - 6 && s < z.s1 + 3);
+    const cam = this.cam;
+    if (zone) {
+      if (e.shot !== zone.s0) {
+        e.shot = zone.s0;
+        e.fixed = this.sideShot(zone);
+        this.camPos = null;
+      }
+      this.useQuat = false;
+      this.bars.group.visible = false;
+      this.fov = 46;
+      cam[0] = e.fixed[0];
+      cam[1] = e.fixed[1];
+      cam[2] = e.fixed[2];
+      cam[3] = p.x;
+      cam[4] = p.y + 0.9;
+      cam[5] = p.z;
+    } else {
+      e.shot = -1;
+      this.chase(dtMs, false);
+    }
+    if (e.t >= e.end + 1400) {
+      e.t = 0;
+      e.i = 0;
+      this.camPos = null;
+    }
+    this.paint();
+  }
+
+  /* A hover beside a feature with a clear view of it: the shell's own ray
+   * test where it is lent one, tried left then right, low then high. */
+  sideShot(zone) {
+    const mid = (zone.s0 + zone.s1) / 2;
+    const at = pointAt(this.course, mid, {});
+    const half = legAt(this.course, mid).half;
+    const y = this.course.rideH(mid);
+    let pick = null;
+    for (const up of [1.6, 3.4, 6]) {
+      for (const side of (Math.floor(zone.s0) % 2 ? [1, -1] : [-1, 1])) {
+        for (const off of [half + 5, half + 2.2, half + 0.4]) {
+          const x = at.x + at.hz * off * side;
+          const z = at.z - at.hx * off * side;
+          const c = [x, Math.max(this.dh.ground.floor(x, z) + 1.4, y + up), z];
+          pick = pick || c;
+          if (!this.env.clear || (this.env.clear(c, [at.x, y + 1, at.z]) && this.env.clear(c, this.over(zone.s0 + 1)) && this.env.clear(c, this.over(zone.s1 - 1)))) {
+            return c;
+          }
+        }
+      }
+    }
+    /* nothing beside it is clear: over the line behind it, looking down it */
+    const b = pointAt(this.course, Math.max(1, zone.s0 - 5), {});
+    return [b.x, this.course.rideH(Math.max(1, zone.s0 - 5)) + 3.2, b.z];
+  }
+
+  over(s) {
+    const p = pointAt(this.course, s, {});
+    return [p.x, this.course.rideH(s) + 1, p.z];
+  }
+
+  paint() {
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    const m = this.model;
+    const put = (k, node, text) => {
+      if (H.last[k] !== text) {
+        H.last[k] = text;
+        node.textContent = text;
+      }
+    };
+    const replay = Boolean(this.edit);
+    const v = replay ? this.editV || 0 : m.v;
+    put('time', H.time, fmt(replay ? Math.min(this.edit.t, this.result.ms) : (this.state === 'wait' ? 0 : this.clockMs)));
+    put('best', H.best, `${MODE_NAMES[this.mode]}${this.best ? `, best ${fmt(this.best.ms)}` : ''}`);
+    put('speed', H.speed, String(Math.round(v * 3.6)));
+    put('style', H.style, m.style > 0 ? `Style ${m.style}` : '');
+    const at = Math.round(1000 * Math.min(1, (replay ? this.editS || 0 : m.s) / this.course.finishS)) / 10;
+    if (H.last.at !== at) {
+      H.last.at = at;
+      H.dot.style.top = `${at}%`;
+      /* the strip names what is next and nothing else */
+      const s = replay ? this.editS || 0 : m.s;
+      const next = this.marks.findIndex((k) => k.s > s);
+      if (H.last.next !== next) {
+        H.last.next = next;
+        this.stops.forEach((n, i) => n.classList.toggle('is-next', i === next));
+      }
+    }
+    const rush = this.camMode === 'helmet' && !replay ? Math.round(20 * Math.max(0, Math.min(1, (m.v - 9) / 9))) / 20 : 0;
+    if (H.last.rush !== rush) {
+      H.last.rush = rush;
+      H.rush.style.opacity = String(rush * (this.steady ? 0.35 : 0.8));
+    }
+    const show = this.flashMs > 0 ? this.flash : '';
+    if (H.last.flash !== show) {
+      H.last.flash = show;
+      H.flash.textContent = show;
+      H.flash.classList.toggle('is-on', Boolean(show));
+    }
+  }
+
+  dispose() {
+    this.bikes.solo(-1);
+    this.bikes.hide(this.k);
+    this.bars.dispose();
+    if (this.sound) {
+      this.sound.dispose();
+    }
+    if (this.hud) {
+      this.hud.box.remove();
+    }
+  }
+}

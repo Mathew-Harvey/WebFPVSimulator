@@ -512,14 +512,14 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
  * { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
  */
 export function askPlayHow(ui, kit, {
-  rooms = true, at: first = 0, quick = false, game = 'Mini game', label = '', bots: botsLine = '',
+  rooms = true, at: first = 0, quick = false, ride = false, game = 'Mini game', label = '', bots: botsLine = '',
 } = {}) {
   if (!rooms) {
     return Promise.resolve({ how: 'bots' });
   }
   return new Promise((resolve) => {
     const p = page(ui, game, 'How do you', 'want to play?', label || `${game}: how do you want to play?`);
-    const body = el('div', quick ? 'df-door' : 'df-door df-door-two');
+    const body = el('div', quick || ride ? 'df-door' : 'df-door df-door-two');
     const code = el('input', 'df-code');
     code.maxLength = 7;
     code.placeholder = 'CODE';
@@ -546,7 +546,7 @@ export function askPlayHow(ui, kit, {
     const join = btn('df-chip', 'Join');
     row.append(make, join);
     const friends = mk('With friends', 'GG!', 'Play with friends', 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
-    const quickCard = quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
+    const quickCard = ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the course yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
     const cards = quickCard ? [bots, friends, quickCard] : [bots, friends];
     const n = cards.length;
     const goBtn = btn('qp-btn qp-fly', 'Play with bots');
@@ -555,7 +555,7 @@ export function askPlayHow(ui, kit, {
     /* The big button says what it will do, so Enter is never a guess. */
     const paint = () => {
       cards.forEach((c, i) => c.classList.toggle('is-at', i === at));
-      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? 'Quick match' : (code.value.trim() ? 'Join' : 'Make a game');
+      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? 'Ride it' : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
     };
     const pick = (i) => {
       at = i;
@@ -574,7 +574,7 @@ export function askPlayHow(ui, kit, {
       if (at === 0) {
         go('bots');
       } else if (at === 2) {
-        go('quick');
+        go(ride ? 'ride' : 'quick');
       } else if (code.value.trim()) {
         joinIt();
       } else {
@@ -584,7 +584,7 @@ export function askPlayHow(ui, kit, {
     cards.forEach((c, i) => c.addEventListener('focus', () => pick(i)));
     bots.addEventListener('click', () => go('bots'));
     if (quickCard) {
-      quickCard.addEventListener('click', () => go('quick'));
+      quickCard.addEventListener('click', () => go(ride ? 'ride' : 'quick'));
     }
     friends.addEventListener('click', () => pick(1));
     make.addEventListener('click', (e) => {

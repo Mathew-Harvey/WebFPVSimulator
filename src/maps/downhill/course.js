@@ -126,7 +126,7 @@ const STEPS = {
     { len: 12, turn: 90, grade: 0.08, half: 2.4, berm: 1 },
     { len: 30, grade: 0.1, half: 1.7, arcade: true, name: 'Railway arcade' },
     { len: 12, turn: -90, grade: 0.08, half: 2.4, berm: -1 },
-    { len: 36, grade: 0.05, half: 2.4, f: { kind: 'gap', at: 7, ramp: 5, lip: 1.4, gap: 14, depth: 5, land: 6, water: true }, name: 'Canal gap' },
+    { len: 36, grade: 0.05, half: 2.4, f: { kind: 'gap', at: 7, ramp: 5, lip: 1.4, gap: 12, depth: 5, land: 8, water: true }, name: 'Canal gap' },
     { len: 14, grade: 0.12, half: 2.6 },
     { len: 12, turn: 90, grade: 0.08, half: 2.6, berm: 1 },
     { len: 18, grade: 0.38, half: 3.0, f: { kind: 'stairs', rise: 0.16 }, name: 'Harbour stairs' },

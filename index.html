@@ -2930,6 +2930,62 @@
       .gate-card-mg-dhsteps { grid-area: steps; }
       .gate-card-mg-dhridge { grid-area: ridge; }
       .gate-card-mg-infected { grid-area: inf; }
+      /* The downhill courses' ride mode (src/game/ride.js): the clock on a
+         slip of paper, the call lettered across the middle. */
+      .is-riding .osd, .is-riding .banner, .is-riding .touch-fly { display: none !important; }
+      .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
+      .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
+      .ride-hud [hidden] { display: none; }
+      /* The rush: two sheets of ink strokes round the edge of the frame, cut
+         clear of the middle, shown in turn. Only opacity and transform ever
+         change, so the compositor does it all. */
+      .ride-rush { position: absolute; inset: 0; opacity: 0; -webkit-mask: radial-gradient(ellipse 58% 62% at 50% 40%, transparent 62%, #000 118%); mask: radial-gradient(ellipse 58% 62% at 50% 40%, transparent 62%, #000 118%); }
+      .ride-rush i { position: absolute; left: 50%; top: 40%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,253,244,.85) 0 .22deg, transparent .3deg 3.7deg, rgba(255,253,244,.6) 3.8deg 3.95deg, transparent 4.05deg 9.1deg, rgba(255,253,244,.9) 9.2deg 9.55deg, transparent 9.65deg 14.3deg); animation: ride-rush .16s steps(1) infinite; }
+      .ride-rush i + i { transform: rotate(5deg) scaleX(-1); animation-delay: -.08s; }
+      @keyframes ride-rush { 0% { opacity: 1; } 50% { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .ride-rush { display: none; } }
+      .ride-top { position: absolute; left: 24px; top: 58px; padding: 10px 20px 9px 14px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); transform: rotate(-1.5deg); }
+      .ride-time { font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .ride-best { font: 800 13px/1.5 var(--ui-font); letter-spacing: .04em; }
+      .ride-split { font: 900 italic 15px/1.3 var(--ui-font); }
+      .ride-split:empty { display: none; }
+      .ride-split.is-up { color: #0c7a56; }
+      .ride-split.is-down { color: #b3292a; }
+      .ride-gauge { position: absolute; right: 30px; bottom: 26px; text-align: right; color: var(--cream); transform: rotate(-3deg); }
+      .ride-gauge b { font: 900 italic 84px/.8 var(--ui-font); font-variant-numeric: tabular-nums; -webkit-text-stroke: 8px var(--ri); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ri); }
+      .ride-gauge span, .ride-gauge em { font: 900 italic 20px/1 var(--ui-font); -webkit-text-stroke: 5px var(--ri); paint-order: stroke fill; margin-left: 8px; }
+      .ride-gauge em { display: block; margin-top: 10px; color: var(--amber); }
+      .ride-strip { position: absolute; right: 34px; top: 21%; height: 42%; width: 6px; background: var(--ri); box-shadow: 0 0 0 2px var(--cream); }
+      .ride-strip span { position: absolute; right: 16px; transform: translateY(-50%); white-space: nowrap; font: 800 11px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 3px var(--ri); paint-order: stroke fill; letter-spacing: .03em; }
+      .ride-strip span { color: transparent; -webkit-text-stroke: 0; }
+      .ride-strip span.is-next { color: var(--cream); -webkit-text-stroke: 4px var(--ri); font-size: 13px; }
+      .ride-strip span::after { content: ''; position: absolute; right: -16px; top: 50%; width: 12px; height: 3px; margin-top: -1px; background: var(--cream); }
+      .ride-dot { position: absolute; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--amber); border: 4px solid var(--ri); transform: rotate(45deg); }
+      .ride-flash { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font: 900 italic clamp(38px, 7vw, 92px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--ri); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--ri); transform: rotate(-4deg) scale(.7); opacity: 0; }
+      .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
+      .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
+      .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); width: min(410px, 88vw); max-height: 88vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
+      .ride-p-kick { font: 900 13px/1.2 var(--ui-font); letter-spacing: .06em; }
+      .ride-p-time { font: 900 italic 66px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+      .ride-p-pb { font: 900 italic 17px/1 var(--ui-font); padding: 7px 10px; background: var(--mint); border: 3px solid var(--ri); transform: rotate(3deg); }
+      .ride-p-row { display: flex; gap: 20px; margin: 8px 0 12px; }
+      .ride-p-row b { display: block; font: 900 italic 22px/1.1 var(--ui-font); }
+      .ride-p-row span { font: 800 12px/1.2 var(--ui-font); }
+      .ride-p-splits { border-top: 3px solid var(--ri); padding-top: 8px; font: 800 13px/1.55 var(--ui-font); }
+      .ride-p-splits div, .ride-p-board div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+      .ride-p-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+      .ride-p-acts button { padding: 11px 8px; font: 900 15px/1 var(--ui-font); color: var(--ri); background: #fff; border: 3px solid var(--ri); box-shadow: 3px 3px 0 var(--ri); cursor: pointer; }
+      .ride-p-acts button.is-first { grid-column: 1 / -1; font-size: 20px; background: var(--amber); }
+      .ride-p-acts button:hover, .ride-p-acts button:focus-visible { background: var(--sakura); outline: none; }
+      .ride-touch { position: absolute; inset: 0; }
+      .ride-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; pointer-events: auto; touch-action: none; }
+      .ride-steer i { position: absolute; left: 24%; bottom: 42px; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--ri); }
+      .ride-touch button { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font: 900 italic 17px/1 var(--ui-font); color: var(--ri); background: rgba(255,250,235,.8); border: 4px solid var(--ri); }
+      .ride-t-pedal { right: 22px; bottom: 30px; width: 104px; height: 104px; border-radius: 50%; }
+      .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
+      .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
+      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
+      @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {
         padding: 3px 6px;

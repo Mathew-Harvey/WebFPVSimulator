@@ -29,6 +29,7 @@ import { courseOf, pointAt, legAt } from './course.js';
 import { groundOf } from './ground.js';
 import { buildTown } from './town.js';
 import { buildMountain } from './mountain.js';
+import { planBarriers } from './barriers.js';
 
 /* Along a leg's axis: the unit plan step, and the across axis. */
 export function axisOf(axis) {
@@ -154,24 +155,14 @@ export function claims() {
 }
 
 /*
- * THE CROWD AND THE FURNITURE BOTH COURSES SHARE, drawn in the comic's
- * plainest marks: a person is a capsule in a kit colour and a round head,
- * a pine three cones on a trunk, a rock a faceted lump. People are dressing
- * (near only, gone on Low) and stand behind a barrier that is solid; a
- * hidden box over each row makes the crowd solid to its height, so what a
- * quad sees there is what it hits.
+ * THE CROWD AND THE FURNITURE BOTH COURSES SHARE. A person is a place to
+ * stand (B.people), drawn near the camera by ./crowd.js and gone on Low;
+ * they stand behind a barrier that is solid, and a hidden box over each row
+ * makes the crowd solid to its height, so what a quad sees there is what it
+ * hits. A pine and a rock are lists too, drawn round by ./nature.js.
  */
-const SHIRTS = ['dhOrange', 'dhNavy', 'dhTeal', 'dhYellow', 'dhWhite', 'dhLime', 'dhPurple', 'dhRed'];
 export function person(B, R, x, y, z, cheer) {
-  const shirt = R.pick(SHIRTS);
-  const h = R.range(0.92, 1.08);
-  B.cyl(shirt, [x, y + 0.05, z], [x, y + 1.2 * h, z], 0.22, 6, 0.2);
-  B.ball('dhSkin', x, y + 1.45 * h, z, 0.16);
-  if (cheer) {
-    const a = R.range(0.2, 0.5);
-    B.cyl('dhSkin', [x - 0.18, y + 1.15 * h, z], [x - 0.3, y + 1.75 * h, z + a * 0.2], 0.05, 4);
-    B.cyl('dhSkin', [x + 0.18, y + 1.15 * h, z], [x + 0.3, y + 1.75 * h, z - a * 0.2], 0.05, 4);
-  }
+  B.people.push({ x, y, z, cheer: Boolean(cheer) });
 }
 
 /* A row of people from a to b ([x, z]) on the ground, `rows` deep towards
@@ -239,22 +230,17 @@ export function tent(B, x, z, y, w, d, m, opts = {}) {
   }
 }
 
-/* A pine: a trunk you hit, a canopy you hit, three tiers of cones. Its
- * canopy's capsule stands on the lowest tier, as the North Pole's firs'
- * (../northpole/plan.js fir). */
-export function pine(B, R, x, z, y, h, maxR = Infinity) {
+/* A pine: a trunk you hit, a canopy you hit, and boughs drawn round it by
+ * ./nature.js. Its canopy's capsule stands on the lowest tier, as the North
+ * Pole's firs' (../northpole/plan.js fir). `near` is whether it stands by
+ * the line, where it is drawn with more boughs. */
+export function pine(B, R, x, z, y, h, maxR = Infinity, near = false) {
   const Rr = Math.min(h * R.range(0.22, 0.28), maxR);
   const rho = Rr * 0.42;
   const base = 1.3;
   B.post('dhBark', x, z, y - 0.4, y + base + 0.6, 0.2, { kind: 'tree', name: 'pine trunk' });
   B.cap('dhPine', [x, y + base + rho, z], [x, y + h * 0.66, z], rho, { kind: 'canopy', name: 'pine', draw: false });
-  const m = R.chance(0.45) ? 'dhPineLight' : 'dhPine';
-  for (let k = 0; k < 3; k += 1) {
-    const rk = Rr * (1 - 0.27 * k);
-    const b = y + base + k * h * 0.26;
-    const th = h * (k === 2 ? 0.5 : 0.4);
-    B.cone(m, x, b, z, rk, th, 6);
-  }
+  B.pines.push({ x, y, z, h, r: Rr, light: R.chance(0.45), near });
 }
 
 /* A blossom tree: a trunk, and a round crown you hit. */
@@ -267,21 +253,9 @@ export function blossom(B, R, x, z, y, h, m = 'dhSakura') {
   B.cap(m, [x, y + h - r * 1.2, z], [x, y + h - r * 0.7, z], r * 0.75, { kind: 'canopy', name: 'crown', draw: false });
 }
 
-/* A rock: a faceted lump of two tiers, solid to an inscribed box. */
+/* A rock: a boulder drawn by ./nature.js, solid to a box inside it. */
 export function rock(B, R, x, z, y, r, h, m = 'dhRock') {
-  const n = R.int(5, 7);
-  const a0 = R.range(0, 6.283);
-  const ring = (k, s) => {
-    const pts = [];
-    for (let i = 0; i < n; i += 1) {
-      const a = a0 + (6.283 * i) / n + k;
-      const rr = r * s * R.range(0.75, 1.15);
-      pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr]);
-    }
-    return pts;
-  };
-  B.poly(m, m, ring(0, 1), y - 0.6, y + h * 0.6);
-  B.poly(m === 'dhRock' ? 'dhRockGrey' : 'dhRock', m, ring(0.3, 0.68), y + h * 0.6, y + h);
+  B.rocks.push({ x, y, z, r, h, m, spin: R.range(0, 6.283) });
   const q = r * 0.6;
   B.hidden(x - q, y - 0.6, z - q, x + q, y + h * 0.8, z + q, 'wall', 'rock');
 }
@@ -305,6 +279,9 @@ export function buildCourse(id, options = {}) {
   const ground = groundOf(id);
   const look = LOOK[id];
   const B = new Pole();
+  B.people = [];
+  B.pines = [];
+  B.rocks = [];
   const R = rng(id === 'dhsteps' ? 41 : 73);
 
   /* THE FACES. Every sheer face of the course is a box under its top, so a
@@ -387,41 +364,36 @@ export function buildCourse(id, options = {}) {
     }
   }
 
-  /* THE TAPE: a post every few metres down both sides of the line, the
-   * tape between them, red where the course turns. Drawn only, so the
-   * riders' line is the only thing a quad meets on the course. */
-  B.dress(() => {
-    const every = 4;
-    let last = null;
-    for (let s = 3; s < course.length - 2; s += every) {
-      const leg = legAt(course, s);
-      if (leg.alley || leg.arcade || (leg.f && (leg.f.kind === 'roof'))) {
-        last = null;
-        continue;
-      }
-      const inHole = course.flights.some((fl) => fl.kind === 'gap' && s > fl.a - 1 && s < fl.b + 1);
-      if (inHole) {
-        last = null;
-        continue;
-      }
-      const p = pointAt(course, s, {});
-      const y = course.surf(s);
-      const off = leg.half + 0.35;
-      const pts = [-1, 1].map((side) => [p.x + p.hz * off * side, y, p.z - p.hx * off * side]);
-      for (const q of pts) {
-        B.cyl(look.post, [q[0], q[1] - 0.2, q[2]], [q[0], q[1] + 1.0, q[2]], 0.03, 4);
-      }
-      if (last) {
-        const red = (leg.turn || 0) !== 0;
-        for (let i = 0; i < 2; i += 1) {
-          const a = last[i];
-          const b = pts[i];
-          B.cyl(red ? look.tapeRed : look.tape, [a[0], a[1] + 0.85, a[2]], [b[0], b[1] + 0.85, b[2]], 0.025, 3);
+  /* THE BARRIERS down both sides, solid, printed (./barriers.js), and
+   * where there is none of them on the mountain, a tape on stakes. The tape
+   * is drawn only: it is tape. */
+  const barriers = planBarriers(B, course);
+  B.barriers = barriers;
+  if (id === 'dhridge') {
+    const held = (x, z) => barriers.some((r) => r.pts.some((q) => (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < 5));
+    B.dress(() => {
+      for (const side of [-1, 1]) {
+        let last = null;
+        for (let s = 3; s < course.length - 2; s += 4) {
+          const leg = legAt(course, s);
+          const inHole = course.flights.some((fl) => fl.kind === 'gap' && s > fl.a - 1 && s < fl.b + 1);
+          const p = pointAt(course, s, {});
+          const off = (leg.half + 0.35) * side;
+          const q = [p.x + p.hz * off, course.surf(s), p.z - p.hx * off];
+          if (inHole || held(q[0], q[2])) {
+            last = null;
+            continue;
+          }
+          B.cyl(look.post, [q[0], q[1] - 0.2, q[2]], [q[0], q[1] + 1.0, q[2]], 0.035, 6);
+          if (last) {
+            B.wire(look.tapeRed, [last[0], last[1] + 0.9, last[2]], [q[0], q[1] + 0.9, q[2]], 0.06, 0.022);
+            B.wire(look.tape, [last[0], last[1] + 0.6, last[2]], [q[0], q[1] + 0.6, q[2]], 0.07, 0.022);
+          }
+          last = q;
         }
       }
-      last = pts;
-    }
-  });
+    });
+  }
 
   const clear = clearOf(course);
   const claimed = claims();

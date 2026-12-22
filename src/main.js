@@ -11920,6 +11920,12 @@ export async function boot({ loading, bootStart, mapId }) {
     if (repeat) {
       return;
     }
+    /* On a bike: R is the top of the hill, V the camera, and no key of the
+     * quad's reaches the quad that is parked. */
+    if (rideGame) {
+      rideGame.key(code);
+      return;
+    }
     /* Flight only keys. */
     if (code === 'KeyR') {
       /* Reset to Last gate, when the pilot picked it: see retryFromGate.
@@ -12316,6 +12322,85 @@ export async function boot({ loading, bootStart, mapId }) {
   let prevWall = performance.now();
   /* Harness camera override, six numbers: position then look at target. */
   let camOverride = null;
+  /*
+   * THE RIDE MODE of the two downhill courses (src/game/ride.js): the pilot
+   * on a bike instead of a quad. The plant is held as seated (poseLock) and
+   * the lens is the ride's, so flight costs nothing for it: off a ride this
+   * is one null check a frame. The module is fetched on the first ride.
+   */
+  const RIDE_NEAR = 0.1;
+  let rideGame = null;
+  let rideView = null;
+  let rideLoading = false;
+  function rideStop() {
+    if (!rideGame) {
+      return;
+    }
+    rideGame.dispose();
+    rideGame = null;
+    rideView = null;
+    poseLock = false;
+    camOverride = null;
+    ui.riding = false;
+    document.body.classList.remove('is-riding');
+  }
+  function rideStart() {
+    if (rideGame || rideLoading || !view || !view.downhill || (together && together.room && together.room())) {
+      return;
+    }
+    rideLoading = true;
+    const at = view;
+    import('./game/ride.js').then(({ Ride }) => {
+      if (view !== at || mode === 'title' || rideGame) {
+        return;
+      }
+      reset();
+      rideView = at;
+      rideGame = new Ride(at.downhill, ui.root, {
+        audio,
+        scene: at.scene,
+        keys: () => input.keys,
+        keyboard: () => input.source === 'the keyboard',
+        onFilm: () => rideStop(),
+      });
+      ui.riding = true;
+      document.body.classList.add('is-riding');
+    }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
+      rideLoading = false;
+    });
+  }
+  ui.onRide = (what) => {
+    if (what === 'start') {
+      rideStart();
+    } else if (what === 'stop') {
+      rideStop();
+    } else if (rideGame && what === 'restart') {
+      rideGame.restart();
+    } else if (rideGame && what === 'cam') {
+      rideGame.toggleCam();
+    } else if (rideGame && what === 'mode') {
+      rideGame.toggleMode();
+    } else if (rideGame && what === 'steady') {
+      rideGame.toggleSteady();
+    }
+  };
+  function rideTick(dt) {
+    if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
+      ui.rideAsk = false;
+      rideStart();
+    }
+    if (!rideGame) {
+      return;
+    }
+    if (view !== rideView || mode === 'title') {
+      rideStop();
+      return;
+    }
+    poseLock = true;
+    introMs = -1;
+    rideGame.frame(dt, input.channels, mode !== 'flight' || ui.screen !== 'flight');
+    camOverride = rideGame.cam;
+  }
   const camLookAt = new THREE.Vector3();
 
   /*
@@ -14463,6 +14548,9 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = true;
       }
     }
+    if (rideGame || ui.rideAsk) {
+      rideTick(dt);
+    }
     if (camOverride) {
       shell.camera.position.set(camOverride[0], camOverride[1], camOverride[2]);
       shell.camera.up.set(0, 1, 0);
@@ -14470,6 +14558,12 @@ export async function boot({ loading, bootStart, mapId }) {
       /* The harness camera obeys the lens's rule too, so a capture put
        * against a wall photographs the wall rather than what is behind it. */
       setCameraNear(fpvNear(shell.camera.position));
+      if (rideGame) {
+        rideGame.aim(shell.camera);
+        if (rideGame.useQuat) {
+          setCameraNear(RIDE_NEAR);
+        }
+      }
     }
 
     /* Attract clock and scenery only while this context is actually
@@ -15942,6 +16036,7 @@ export async function boot({ loading, bootStart, mapId }) {
     rest: REST_HEIGHT,
     hits: lastGroundHits,
   });
+  window.__ride = () => rideGame;
   window.__setCam = (a, b, c, d, e, f) => {
     camOverride = a == null ? null : [a, b, c, d, e, f];
   };

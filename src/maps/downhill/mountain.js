@@ -335,7 +335,7 @@ export function buildMountain(B, course, ground, R, K) {
         continue;
       }
       const h = c < 6 ? R.range(9, 14) : R.range(8, 17);
-      K.pine(B, R, x, z, y, h, c < 5 ? c + 0.4 : Infinity);
+      K.pine(B, R, x, z, y, h, c < 5 ? c + 0.4 : Infinity, c < 16);
       trees += 1;
     }
   }

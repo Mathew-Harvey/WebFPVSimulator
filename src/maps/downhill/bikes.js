@@ -48,6 +48,8 @@ import { hash01 } from './riders.js';
 
 /* Metres: a 29 inch wheel, the axles' x either side of the bottom bracket. */
 export const WHEEL_R = 0.37;
+/* The pilot's own kit, in none of the pack's colours. */
+const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
 const FRONT_X = 0.68;
 const REAR_X = -0.6;
 const TYRE_W = 0.07;
@@ -223,7 +225,9 @@ export function buildRiders(look, R) {
   });
   owned.materials.push(mat);
 
-  const bikes = R.riders.map((b) => {
+  /* One bike more than the movers: the pilot's own, for the ride mode
+   * (src/game/ride.js), drawn only while somebody is on it. */
+  const bikes = [...R.riders, { slot: -1, element: 'you', number: 0, name: 'You', livery: PLAYER_LIVERY }].map((b) => {
     const geo = riderGeometry(b.livery);
     owned.geometries.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
@@ -270,6 +274,8 @@ export function buildRiders(look, R) {
   const WM = new THREE.Matrix4();
   const TAU = Math.PI * 2;
 
+  /* Which one bike is ridden alone, -1 for the pack. */
+  let soloK = -1;
   const hide = (k) => {
     const bike = bikes[k];
     if (bike.on) {
@@ -319,6 +325,13 @@ export function buildRiders(look, R) {
     const b = 1 - a;
     for (let k = 0; k < bikes.length; k += 1) {
       const bike = bikes[k];
+      if (bike.slot < 0) {
+        continue;
+      }
+      if (soloK >= 0) {
+        hide(k);
+        continue;
+      }
       const q = curr[bike.slot];
       const p = prev[bike.slot] && prev[bike.slot].on ? prev[bike.slot] : q;
       if (!q || !q.on) {
@@ -366,7 +379,7 @@ export function buildRiders(look, R) {
     }
     for (let k = 0; k < bikes.length; k += 1) {
       const bike = bikes[k];
-      const pose = poses[bike.slot];
+      const pose = soloK >= 0 || bike.slot < 0 ? null : poses[bike.slot];
       if (!pose || !pose.on || !(pose.speed > 3)) {
         continue;
       }
@@ -425,6 +438,16 @@ export function buildRiders(look, R) {
     emit,
     poseBike,
     hide,
+    /* the helmet view draws its own front wheel (src/game/ridebars.js) */
+    hideWheels(k) {
+      wheels.setMatrixAt(k * 2, HIDDEN);
+      wheels.setMatrixAt(k * 2 + 1, HIDDEN);
+      wheels.instanceMatrix.needsUpdate = true;
+    },
+    playerBike: bikes.length - 1,
+    solo(k) {
+      soloK = k;
+    },
     clear() {
       dust.clear();
       lastStep = -1;

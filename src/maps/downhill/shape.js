@@ -127,8 +127,11 @@ export function block(w, h, d, bevel, hex) {
 }
 
 export class Parts {
-  constructor() {
+  /* `fine` under one leaves out rings and sides, for a computer on Low. A
+   * tube keeps enough sides that its outline still reads as round. */
+  constructor(fine = 1) {
     this.out = [];
+    this.fine = fine;
   }
 
   add(geometry, at = null, rot = null) {
@@ -144,7 +147,14 @@ export class Parts {
   }
 
   tube(hex, pts, rad, opts = {}) {
-    this.add(sweep(pts, rad, { ...opts, hex }));
+    const f = this.fine;
+    const o = { along: 12, round: 10, caps: 3, ...opts, hex };
+    if (f < 1) {
+      o.along = Math.max(Math.min(o.along, pts.length - 1), Math.ceil(o.along * f));
+      o.round = Math.max(Math.min(o.round, 8), Math.ceil(o.round * f));
+      o.caps = 2;
+    }
+    this.add(sweep(pts, rad, o));
   }
 
   bake() {

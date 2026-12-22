@@ -238,7 +238,7 @@ export class Ride {
     this.ghost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.gi = 0;
     this.gp = {};
-    this.bars = new RideBars();
+    this.bars = new RideBars(dh.low ? 0.6 : 1);
     if (env.scene) {
       env.scene.add(this.bars.group);
       if (env.wear) {

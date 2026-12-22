@@ -30,7 +30,7 @@
  */
 
 import { pointAt } from './course.js';
-import { atFace, dressFace, freshFacades, styleOf } from './facade.js';
+import { atFace, coach, dressFace, freshFacades, styleOf } from './facade.js';
 
 const WALLS = ['dhPlaster', 'dhPlasterOchre', 'dhPlasterPink', 'dhPlasterBlue', 'dhPlaster', 'dhPlasterRust', 'dhPlasterGreen', 'dhPlasterOchre'];
 const ROOFS = ['dhTileBlue', 'dhTileTerra', 'dhTileGrey', 'dhTileTerra'];
@@ -156,10 +156,12 @@ function stoneLantern(B, x, z, y) {
   B.box('dhStone', x - 0.35, y - 0.3, z - 0.35, x + 0.35, y + 0.25, z + 0.35, { name: 'lantern' });
   B.post('dhStone', x, z, y + 0.25, y + 1.2, 0.14);
   B.box('dhStone', x - 0.32, y + 1.2, z - 0.32, x + 0.32, y + 1.75, z + 0.32, { name: 'lantern' });
-  B.dress(() => {
-    B.paint('dhWindowLit', x - 0.33, y + 1.35, z - 0.2, x + 0.33, y + 1.6, z + 0.2, true);
-  });
-  B.cone('dhStoneDark', x, y + 1.75, z, 0.55, 0.45, 6);
+  B.paint('dhWindowLit', x - 0.33, y + 1.35, z - 0.2, x + 0.33, y + 1.6, z + 0.2, true);
+  /* the cap, eaves out and a ball on top, in the lantern's own stone: a
+   * plain dark cone behind a banner read as a rock */
+  B.cone('dhStone', x, y + 1.75, z, 0.5, 0.2, 12);
+  B.cone('dhStone', x, y + 1.86, z, 0.26, 0.3, 12);
+  B.ball('dhStone', x, y + 2.2, z, 0.1, 1.1);
   B.hidden(x - 0.4, y + 1.75, z - 0.4, x + 0.4, y + 2.1, z + 0.4, 'wall', 'lantern cap');
 }
 
@@ -283,18 +285,14 @@ function tramStreet(B, R, K, ground, course, t) {
   B.wire('dhWire', [cx, y + 5.6, t.z0 + 6], [cx, y + 5.6, lineZ - 6], 0.4, 0.02);
   B.wire('dhWire', [cx, y + 5.6, lineZ + 6], [cx, y + 5.6, t.z1 - 4], 0.4, 0.02);
   /* the trams */
-  const tram = (z, m) => {
-    B.box(m, cx - 1.25, y + 0.35, z - 5.5, cx + 1.25, y + 3.2, z + 5.5, { name: 'tram' });
-    B.box('dhWhite', cx - 1.1, y + 3.2, z - 5.2, cx + 1.1, y + 3.5, z + 5.2, { name: 'tram roof' });
+  const tram = (z, colour, line) => {
+    coach(B, 'z', z - 5.5, z + 5.5, cx, 1.25, y + 0.35, y + 3.2, { colour, line, roof: 'dhConcreteDark', name: 'tram' });
     B.dress(() => {
-      for (const sd of [-1, 1]) {
-        B.paint('dhWindow', cx + sd * 1.25 - 0.04, y + 1.7, z - 4.8, cx + sd * 1.25 + 0.04, y + 2.7, z + 4.8, true);
-      }
       B.cyl('dhIron', [cx, y + 3.5, z], [cx, y + 5.5, z - 0.8], 0.04, 4);
     });
   };
-  tram(lineZ + 26, 'dhTeal');
-  tram(lineZ - 30, 'dhYellow');
+  tram(lineZ + 26, 'dhTeal', 'dhNavy');
+  tram(lineZ - 30, 'dhYellow', 'dhRed');
   /* the crowd on the street, either side of the line, faced in */
   K.crowd(B, R, ground, [t.x0 + 1.5, lineZ + 7], [t.x1 - 1.5, lineZ + 7], 3, [0, 1]);
   K.crowd(B, R, ground, [t.x0 + 1.5, lineZ - 7], [t.x1 - 1.5, lineZ - 7], 3, [0, -1]);
@@ -426,13 +424,7 @@ function viaduct(B, R, K, ground, course, leg) {
     }
   });
   const mid = ax === 'x' ? (lo0 + hi0) / 2 : (lo1 + hi1) / 2;
-  if (ax === 'x') {
-    B.box('dhWhite', mid - 8, top + 0.4, c - 1.35, mid + 6, top + 3.6, c + 1.35, { name: 'train' });
-    B.paint('dhTeal', mid - 8.02, top + 1.0, c - 1.37, mid + 6.02, top + 1.4, c + 1.37);
-  } else {
-    B.box('dhWhite', c - 1.35, top + 0.4, mid - 8, c + 1.35, top + 3.6, mid + 6, { name: 'train' });
-    B.paint('dhTeal', c - 1.37, top + 1.0, mid - 8.02, c + 1.37, top + 1.4, mid + 6.02);
-  }
+  coach(B, ax, mid - 8, mid + 6, c, 1.35, top + 0.4, top + 3.6, { colour: 'dhTeal', line: 'dhOrange', roof: 'dhConcreteDark', name: 'train' });
   B.dress(() => {
     for (let s = leg.s0 + 2; s < leg.s1; s += 4) {
       const p = pointAt(course, s, {});

@@ -3130,7 +3130,7 @@ export default {
 "v49e7c": "Corrida GT",
 "ogb8uf": "Novo! Corrida GT",
 "10ug98v": "Carros de corrida",
-"12pfrmt": "Corra com um GT em cinco pistas contra bots ou amigos, ou persiga o pelotão com seu quad e filme.",
+"1ubljxc": "Corra com um GT contra bots ou amigos, ou persiga o pelotão com seu quad e filme.",
 "zx2lk": "Catorze curvas entre o porto e a montanha",
 "k4uq6s": "Vinte quilômetros de floresta e nenhum deles reto",
 "rs0n1p": "Pé embaixo sob as velhas árvores, e freie ainda mais tarde",

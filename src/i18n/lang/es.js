@@ -3130,7 +3130,7 @@ export default {
 "v49e7c": "Carreras GT",
 "ogb8uf": "¡Nuevo! Carreras GT",
 "10ug98v": "Coches de carreras",
-"12pfrmt": "Corre con un GT en cinco circuitos contra bots o amigos, o persigue al grupo con tu quad y grábalo.",
+"1ubljxc": "Corre con un GT contra bots o amigos, o persigue al grupo con tu quad y grábalo.",
 "zx2lk": "Catorce curvas entre el puerto y la montaña",
 "k4uq6s": "Veinte kilómetros de bosque y ni uno recto",
 "rs0n1p": "A fondo bajo los viejos árboles, y frena aún más tarde",

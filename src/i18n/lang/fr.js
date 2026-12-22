@@ -3130,7 +3130,7 @@ export default {
 "v49e7c": "Course GT",
 "ogb8uf": "Nouveau ! Course GT",
 "10ug98v": "Voitures de course",
-"12pfrmt": "Cours en GT sur cinq circuits contre des bots ou des amis, ou poursuis le peloton avec ton quad et filme-le.",
+"1ubljxc": "Cours en GT contre des bots ou des amis, ou poursuis le peloton avec ton quad et filme-le.",
 "zx2lk": "Quatorze virages entre le port et la montagne",
 "k4uq6s": "Vingt kilomètres de forêt et pas un seul de droit",
 "rs0n1p": "À fond sous les vieux arbres, puis freine encore plus tard",

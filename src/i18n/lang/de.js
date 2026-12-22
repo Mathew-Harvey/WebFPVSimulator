@@ -3130,7 +3130,7 @@ export default {
 "v49e7c": "GT-Rennen",
 "ogb8uf": "Neu! GT-Rennen",
 "10ug98v": "Rennautos",
-"12pfrmt": "Fahr einen GT auf fünf Strecken gegen Bots oder Freunde, oder jag das Feld mit deinem Quad und film es.",
+"1ubljxc": "Fahr einen GT gegen Bots oder Freunde, oder jag das Feld mit deinem Quad und film es.",
 "zx2lk": "Vierzehn Kurven zwischen Hafen und Berg",
 "k4uq6s": "Zwanzig Kilometer Wald und keiner davon gerade",
 "rs0n1p": "Vollgas unter den alten Bäumen, dann noch später bremsen",

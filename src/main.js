@@ -12528,6 +12528,11 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideGame = null;
   let rideView = null;
   let rideLoading = false;
+  /* When the loading screen began to wait for a ride, or 0, and the longest
+   * it does: a module that never comes leaves the quad, not a cover. */
+  let rideCoverAt = 0;
+  const RIDE_COVER_MS = 15000;
+  const RIDE_TITLE_MS = 1500;
   /*
    * THE LISTS ON THE RESULTS of every game on the ground: the board's times
    * and marks (src/share/rides.js), handed over by the game's own page. Null
@@ -15957,10 +15962,25 @@ export async function boot({ loading, bootStart, mapId }) {
        * Marking it done anywhere earlier would be a bar that reaches the end
        * before the thing it measures has happened. */
       finishLoadingOnFrame = false;
-      loading.done('frame');
-      loading.finish();
+      /* On the way to a ride the first picture a player should see is the
+       * ride's: its module comes over the wire after the world does, and the
+       * quad stood there with its own instruments until it had. */
+      const riding = Boolean(ui.rideAsk && view && view.downhill);
+      if (!riding) {
+        loading.done('frame');
+        loading.finish();
+      }
       flyIfLinked();
       ui.adoptLinkedTune();
+      rideCoverAt = riding ? performance.now() : 0;
+    } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
+      || (ui.screen !== 'flight' && performance.now() - rideCoverAt > RIDE_TITLE_MS)
+      || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
+      /* the title is passed through on the way (flyIfLinked), and a pilot who
+       * is stopped on it, or on a question, is not left behind a cover */
+      rideCoverAt = 0;
+      loading.done('frame');
+      loading.finish();
     }
   }
   /* The course a track card asked flyIfLinked for, beside the map in

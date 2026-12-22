@@ -45,7 +45,7 @@ import { Smoke } from '../built/cars.js';
 import { hash01 } from './riders.js';
 import { wornOf } from './skin.js';
 import {
-  FRONT_X, REAR_X, WHEEL_R, riderGeometry, wheelGeometry,
+  FRONT_X, REAR_X, WHEEL_R, colourOf, riderColours, riderGeometry, wheelGeometry,
 } from './rider.js';
 
 export { WHEEL_R };
@@ -53,8 +53,14 @@ export { WHEEL_R };
 /* What a flip turns about, over the wheels, as src/game/ridemodel.js has it. */
 const FLIP_AXIS = 0.85;
 
-/* The pilot's own kit, in none of the pack's colours. */
-const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
+/* The pilot's own kits, [name, bike, jersey]: the first is in none of the
+ * pack's colours, and the rest are there to be picked before a ride. */
+export const KITS = [
+  ['Marigold', 'dhYellow', 'dhRed'], ['Harbour', 'dhTeal', 'dhOrange'], ['Wisteria', 'dhPurple', 'dhWhite'], ['Festival', 'dhRed', 'dhWhite'], ['Bamboo', 'dhLime', 'dhNavy'], ['Night bus', 'dhNavy', 'dhYellow'], ['First snow', 'dhWhite', 'dhTeal'],
+];
+/* A kit's two colours, the bike's and the jersey's, as numbers. */
+export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
+const PLAYER_LIVERY = KITS[0].slice(1);
 
 const DUST_EVERY = 64;
 
@@ -230,6 +236,20 @@ export function buildRiders(look, R, low = false) {
       set.setMatrixAt(at + w, WM);
     }
     set.instanceMatrix.needsUpdate = true;
+  }
+
+  /* The pilot's own bike in another of KITS, before a ride and never in one:
+   * the same shape with other colours in it. */
+  let kitNow = 0;
+  function dress(kit) {
+    const n = KITS[kit] ? kit : 0;
+    if (n !== kitNow) {
+      kitNow = n;
+      const c = bikes[own - 1].mesh.geometry.attributes.color;
+      c.array.set(riderColours(KITS[n].slice(1), low).array);
+      c.needsUpdate = true;
+    }
+    return n;
   }
 
   /*
@@ -630,6 +650,9 @@ export function buildRiders(look, R, low = false) {
     emit,
     poseBike,
     ghostReady,
+    dress,
+    kits: KITS,
+    kitColours,
     ghostPut,
     ghostHide,
     hide,

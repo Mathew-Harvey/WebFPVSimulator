@@ -22,10 +22,13 @@
  * and the lens placed in the frame they are drawn in, and nothing here is
  * smoothed that the rider steers by.
  *
- * THE STICKS, as the quad's on any radio or pad:
+ * THE STICKS, as the quad's on a radio:
  *   pitch forward  pedal          pitch back   brake, and a pop off a lip
  *   roll           steer          yaw          whip the bike in the air
- * and on a keyboard, the way every bike game has them: W or up to pedal, S,
+ * and on a game pad as every game on wheels has it (./gt/hands.js reads it):
+ * the right trigger pedals and the left one brakes, the left stick steers,
+ * A hops, the right stick whips, the right shoulder is the camera and Y held
+ * is the top of the hill. On a keyboard, the way every bike game has them: W or up to pedal, S,
  * down or Space to brake, A and D or left and right to steer, Q and E to
  * whip. On a phone, a drag on the left steers and two buttons on the right.
  *
@@ -50,7 +53,9 @@ import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
+import { Hands } from './gt/hands.js';
 import { FilmScreen } from '../ui/filmscreen.js';
+import { SetupSheet, make as sheetNode, press, sheetLook } from '../ui/gamesheet.js';
 import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
@@ -112,10 +117,10 @@ function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), ghost: p.ghost !== false, cam: p.cam === 'chase' ? 'chase' : 'helmet',
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), ghost: p.ghost !== false, cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, ghost: true, cam: 'helmet' };
+    return { mode: 'assist', steady: false, ghost: true, cam: 'helmet', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -271,6 +276,10 @@ export class Ride {
         env.wear(this.bars.group, 0.7, 0.55);
       }
     }
+    this.dress(this.prefs.kit);
+    this.hands = new Hands();
+    this.sheet = null;
+    this.againMs = 0;
     this.sound = env.audio ? new RideSound(env.audio) : null;
     this.hud = root ? this.mountHud(root) : null;
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -288,7 +297,8 @@ export class Ride {
   /* ---------------------------------------------------------------- */
 
   mountHud(root) {
-    const box = el('div', 'ride-hud');
+    const box = el('div', 'ride-hud is-bike');
+    sheetLook();
     const rush = el('div', 'ride-rush');
     rush.append(el('i'), el('i'));
     const top = el('div', 'ride-top');
@@ -314,7 +324,7 @@ export class Ride {
     strip.append(dot);
     const flash = el('div', 'ride-flash', '');
     const tip = el('div', 'ride-tip', '');
-    const panel = el('div', 'ride-panel');
+    const panel = el('div', 'gs ride-done');
     panel.hidden = true;
     const credit = el('div', 'ride-credit', '');
     box.append(rush, top, gauge, strip, flash, credit, tip, panel);
@@ -388,14 +398,10 @@ export class Ride {
     again.type = 'button';
     again.addEventListener('click', () => this.restart());
     pad.append(steer, hold('ride-t-pedal', 'Pedal', 'pedal'), hold('ride-t-brake', 'Brake', 'brake'), hold('ride-t-hop', 'Hop', 'hop'), again);
-    if (this.env.pause) {
-      /* the shell's own Pause goes away with the quad's thumb sticks, and
-       * the menu behind it is the only way off the bike on glass */
-      const pause = el('button', 'ride-t-pause', 'Pause');
-      pause.type = 'button';
-      pause.addEventListener('click', () => this.env.pause());
-      pad.append(pause);
-    }
+    const cam = el('button', 'ride-t-cam', 'Camera');
+    cam.type = 'button';
+    cam.addEventListener('click', () => this.toggleCam());
+    pad.append(cam);
     box.append(pad);
     this.hasTouch = true;
   }
@@ -406,7 +412,9 @@ export class Ride {
     }
     const words = this.hasTouch
       ? 'Drag on the left to steer. Hold Pedal to drop in.\nHold Hop and let go at a lip. Brake in the air is a backflip.'
-      : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\nIn the air S is a backflip, Q and E whip.\n${this.mode === 'assist' ? 'It brakes for the corners, you pick the line.' : 'Brake before the corners, with S or stick back, and steer through them.'}\nR: top of the hill. V: camera${this.env.room && this.env.room() ? ', your friends\' too. B: film instead' : ''}. C: steady cam. M: ${this.mode === 'assist' ? 'Manual' : 'Assisted'}.`;
+      : this.hands.pad()
+      ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.'
+      : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\n${this.mode === 'assist' ? 'In the air S is a backflip, Q and E whip.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
     this.hud.tip.textContent = words;
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
@@ -544,7 +552,7 @@ export class Ride {
   toggleGhost() {
     this.prefs.ghost = !this.prefs.ghost;
     writePrefs(this.prefs);
-    this.say(this.prefs.ghost ? 'Ghost on' : 'Ghost off', 800);
+    this.say(this.prefs.ghost ? 'Your best rides with you' : 'Your best is off', 1000);
   }
 
   /*
@@ -594,18 +602,135 @@ export class Ride {
   }
 
   setMode(mode) {
+    this.takeMode(mode);
+    this.restart();
+    this.say(MODE_NAMES[this.mode], 900);
+  }
+
+  takeMode(mode) {
     this.mode = mode === 'manual' ? 'manual' : 'assist';
     this.prefs.mode = this.mode;
     writePrefs(this.prefs);
     this.model.mode = this.mode;
     this.best = readBest(this.course.id, this.mode);
     this.ghost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
-    this.restart();
-    this.say(MODE_NAMES[this.mode], 900);
+    this.next = null;
   }
 
   toggleMode() {
     this.setMode(this.mode === 'assist' ? 'manual' : 'assist');
+  }
+
+  dress(kit) {
+    this.prefs.kit = this.bikes.dress(kit);
+    this.bars.kit(...this.bikes.kitColours(this.prefs.kit));
+  }
+
+  /*
+   * THE PAGE BEFORE THE RIDE (src/ui/gamesheet.js, docs/mini-games-pattern.md):
+   * on the way in and when it is asked for, never between one run and the
+   * next. The rider stands at the gate beside it, in the kit it says.
+   */
+  setUp() {
+    if (!this.hud || this.sheet) {
+      return;
+    }
+    this.restart();
+    this.camPos = null;
+    this.sheetMs = 0;
+    this.sheet = new SetupSheet(this.hud.box, () => this.sheetSays(), {
+      turned: () => {
+        if (this.sound) {
+          this.sound.event('tick');
+        }
+      },
+    });
+    this.hud.box.classList.add('is-setup');
+  }
+
+  /* The page is done with: to the gate, the pedal up first. */
+  setDown() {
+    if (!this.sheet) {
+      return;
+    }
+    this.sheet.close();
+    this.sheet = null;
+    this.hud.box.classList.remove('is-setup');
+    this.held = true;
+    this.camPos = null;
+    this.look.ready = false;
+    this.showTip();
+  }
+
+  sheetSays() {
+    const P = this.prefs;
+    const kits = this.bikes.kits;
+    const flip = (k) => () => {
+      P[k] = !P[k];
+      writePrefs(P);
+    };
+    const live = this.camMode === 'friend';
+    const pad = this.hands.pad();
+    return {
+      tag: this.course.name,
+      title: 'Set up',
+      line: this.best ? `Your best is ${fmt(this.best.ms)}, ${MODE_NAMES[this.mode]}.` : `No time yet, ${MODE_NAMES[this.mode]}.`,
+      rows: [
+        {
+          name: 'Kit',
+          value: kits[P.kit][0],
+          paints: kits.map((k, i) => {
+            const [a, b] = this.bikes.kitColours(i).map((c) => `#${c.toString(16).padStart(6, '0')}`);
+            return `linear-gradient(90deg, ${a} 50%, ${b} 50%)`;
+          }),
+          paint: P.kit,
+          turn: (d) => {
+            this.dress((P.kit + d + kits.length) % kits.length);
+            writePrefs(P);
+          },
+        },
+        {
+          name: 'Help',
+          value: MODE_NAMES[this.mode],
+          small: this.mode === 'assist' ? 'It brakes for the corners. You pick the line.' : 'The brakes and the line are both yours.',
+          turn: () => this.takeMode(this.mode === 'assist' ? 'manual' : 'assist'),
+        },
+        {
+          name: 'Camera',
+          value: this.camMode === 'helmet' ? 'Your helmet' : (live ? 'A friend' : 'The bot quad'),
+          small: this.camMode === 'helmet' ? 'Bars, gloves and all.' : 'Behind you, as it films you.',
+          turn: () => {
+            this.camMode = this.camMode === 'helmet' ? 'chase' : 'helmet';
+            P.cam = this.camMode;
+            writePrefs(P);
+          },
+        },
+        {
+          name: 'Your best',
+          value: P.ghost ? 'Rides with you' : 'Off',
+          small: this.best ? 'A mint ghost of your fastest run.' : 'From your second run down.',
+          turn: flip('ghost'),
+        },
+      ],
+      go: { label: 'Ride', act: () => this.setDown() },
+      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      keys: this.hasTouch
+        ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
+        : pad
+        ? 'Right trigger pedals, left trigger brakes, left stick steers. A hops.\nRight shoulder: camera. Hold Y: top of the hill.'
+        : 'W pedals, S brakes, A and D steer. Space hops, Q and E whip.\nR: top of the hill. V: camera. G: your best.',
+    };
+  }
+
+  /* What the pause menu's rows are set to now, by their action. */
+  pauseValues() {
+    const f = this.camMode === 'friend' ? this.filmers.get(this.friend) : null;
+    return {
+      'ride-cam': f ? f.name : (this.camMode === 'chase' ? 'The bot quad' : 'Your helmet'),
+      'ride-mode': MODE_NAMES[this.mode],
+      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
+      'ride-steady': this.steady ? 'On' : 'Off',
+    };
   }
 
   /* Hands on something else: a name being typed, a flag being picked. */
@@ -658,7 +783,23 @@ export class Ride {
     if (this.busy()) {
       return true;
     }
+    if (this.sheet) {
+      return this.sheet.key(code);
+    }
+    const over = Boolean(this.hud && !this.hud.panel.hidden && !this.screen);
     switch (code) {
+      case 'KeyG':
+        if (over) {
+          this.setUp();
+        } else if (!this.edit) {
+          this.toggleGhost();
+        }
+        return true;
+      case 'KeyF':
+        if (over) {
+          this.watch();
+        }
+        return over;
       case 'KeyR':
       case 'Enter':
       case 'NumpadEnter':
@@ -749,6 +890,8 @@ export class Ride {
       if (!(up || dn || lf || rt || wl || wr || hp) && this.env.keyboard && !this.env.keyboard()) {
         this.keyHands = false;
       }
+    } else if (this.padRead(st)) {
+      st.keys = false;
     } else {
       st.pedal = ch.pitch < -0.08 ? Math.min(1, -ch.pitch * 1.15) : 0;
       st.brake = ch.pitch > 0.08 ? Math.min(1, ch.pitch * 1.15) : 0;
@@ -774,6 +917,17 @@ export class Ride {
         st.brake = T.brake ? 1 : 0;
       }
     }
+    if (this.sheet) {
+      /* the page has the hands */
+      st.pedal = 0;
+      st.brake = 0;
+      st.steer = 0;
+      st.whip = 0;
+      st.hop = false;
+      this.held = true;
+      st.flip = 0;
+      return st;
+    }
     st.flip = st.brake;
     /* a restart held on the pedal waits for the foot to come up first, so
      * a rider who finished pedalling does not drop straight back in */
@@ -787,6 +941,38 @@ export class Ride {
     return st;
   }
 
+  /* A game pad, read here and now and not through the quad's channels, which
+   * put the bike on the wrong stick. True if there is one. */
+  padRead(st) {
+    const p = this.hands.pad();
+    if (!p) {
+      return false;
+    }
+    const P = this.hands.readPad(p);
+    st.pedal = P.gas;
+    st.brake = P.stop;
+    /* finer round the middle, all of it at the end */
+    st.steer = P.x * (0.6 + 0.4 * Math.abs(P.x));
+    const w = p.axes[2] || 0;
+    st.whip = Math.abs(w) > 0.25 ? w : 0;
+    st.hop = P.hand > 0;
+    this.padAgain = Boolean(p.buttons[3] && p.buttons[3].pressed);
+    return true;
+  }
+
+  /* The pad's own buttons, on the bike and off a page. */
+  padPresses(dt) {
+    const hits = this.hands.take();
+    if (hits.includes('rb') && !this.edit) {
+      this.toggleCam();
+    }
+    this.againMs = this.padAgain && !this.edit ? this.againMs + dt : 0;
+    if (this.againMs > 450) {
+      this.againMs = -1e9;
+      this.restart();
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* The frame                                                         */
   /* ---------------------------------------------------------------- */
@@ -798,6 +984,7 @@ export class Ride {
 
   /* A room's round: back to the top, and the gate drops at `at`. */
   gate(at) {
+    this.setDown();
     this.restart();
     this.held = false;
     this.gateUntil = at;
@@ -827,6 +1014,13 @@ export class Ride {
     const dt = Math.min(100, dtMs);
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
+    }
+    if (this.sheet) {
+      this.stand(paused ? 0 : dt);
+      return;
+    }
+    if (!paused) {
+      this.padPresses(dt);
     }
     if (this.edit) {
       this.choose(st, paused);
@@ -1202,6 +1396,36 @@ export class Ride {
     this.bars.set(bike.matrix, p.steer || 0, -(m.distance % (0.38 * Math.PI * 2)) / 0.38, fork, this.v3.y);
   }
 
+  /* THE RIDER AT THE GATE, beside the page before the ride: from in front and
+   * to one side, drifting across as a camera on a crane does. */
+  stand(dtMs) {
+    this.sheetMs += dtMs;
+    this.model.pose(this.pose, 0);
+    this.place(this.model.distance);
+    const p = this.pose;
+    const cam = this.cam;
+    const t = this.sheetMs / 1000;
+    const in1 = 1 - Math.exp(-t * 2.2);
+    const a = 0.52 + 0.2 * Math.sin(t * 0.33);
+    /* further back where the page leaves little room beside it */
+    const far = (3.7 + 1.5 * (1 - in1)) * (this.beside > 0.55 ? 1.45 : 1);
+    const ds = far * Math.cos(a);
+    const sd = far * Math.sin(a);
+    cam[0] = p.x + p.hx * ds + p.hz * sd;
+    cam[2] = p.z + p.hz * ds - p.hx * sd;
+    cam[1] = Math.max(p.y + 0.95, this.dh.ground.floor(cam[0], cam[2]) + 0.6);
+    cam[3] = p.x;
+    cam[4] = p.y + 0.9;
+    cam[5] = p.z;
+    this.useQuat = false;
+    this.bars.group.visible = false;
+    this.fov = 40;
+    if (this.sound) {
+      this.sound.frame(dtMs, this.heard(false), dtMs === 0);
+    }
+    this.paint();
+  }
+
   /* THE BOT QUAD: back and up, lagging as a pilot does, never under the
    * ground, closer and lower the faster it goes. */
   chase(dtMs, paused) {
@@ -1255,15 +1479,27 @@ export class Ride {
     cam[5] = p.z + p.hz * 2.5;
   }
 
+  /* How far right of the middle the middle of what a page leaves is, of half
+   * the screen. Measured when the page or the window is new, not every frame. */
+  besides() {
+    const page = this.sheet ? this.sheet.el : this.hud.panel;
+    if (this.besideW !== window.innerWidth || this.besideOf !== page) {
+      this.besideW = window.innerWidth;
+      this.besideOf = page;
+      this.beside = Math.min(0.72, Math.max(0.2, page.getBoundingClientRect().right / window.innerWidth));
+    }
+    return this.beside;
+  }
+
   /* The shell's camera, after it has been put at `cam`. */
   aim(camera) {
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
-    if (this.edit && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
+    if (this.hud && (this.sheet || (this.edit && !this.hud.panel.hidden)) && camera.aspect > 1.2) {
       /* the results are on the left: the rider goes in the right of the
        * frame while they are up */
-      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * 0.42));
+      camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * this.besides()));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -1310,17 +1546,21 @@ export class Ride {
     const r = this.result;
     const P = H.panel;
     P.replaceChildren();
-    P.append(el('div', 'ride-p-kick', `${this.course.name}, ${MODE_NAMES[r.mode]}`));
-    const big = el('div', 'ride-p-time', fmt(r.ms));
+    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${MODE_NAMES[r.mode]}`));
+    const big = sheetNode('h2', 'gs-title is-big', fmt(r.ms));
     if (r.pb) {
-      big.append(el('span', 'ride-p-pb', r.was ? `New best, ${delta(r.ms - r.was)}` : 'First time down'));
+      big.append(sheetNode('span', 'gs-badge', r.was ? `New best, ${delta(r.ms - r.was)}` : 'First time down'));
     }
     P.append(big);
-    const row = el('div', 'ride-p-row');
+    if (this.edit && this.edit.by.size) {
+      const names = [...this.edit.by];
+      P.append(sheetNode('p', 'gs-line', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
+    }
+    const facts = sheetNode('div', 'gs-facts');
     const cell = (k, v) => {
-      const c = el('div');
-      c.append(el('b', '', v), el('span', '', k));
-      row.append(c);
+      const c = sheetNode('div');
+      c.append(sheetNode('b', '', v), k);
+      facts.append(c);
     };
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
     cell('Style', String(r.style));
@@ -1328,7 +1568,7 @@ export class Ride {
     if (!r.pb && r.was) {
       cell('To your best', delta(r.ms - r.was));
     }
-    P.append(row);
+    P.append(facts);
     const list = el('div', 'ride-p-splits');
     this.marks.forEach((k, i) => {
       if (r.splits[i] === undefined) {
@@ -1338,30 +1578,19 @@ export class Ride {
       line.append(el('span', '', k.name), el('b', '', fmt(r.splits[i])));
       list.append(line);
     });
-    const acts = el('div', 'ride-p-acts');
-    const act = (text, fn, first) => {
-      const b = el('button', first ? 'is-first' : '', text);
-      b.type = 'button';
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        b.blur();
-        fn();
-      });
-      acts.append(b);
-    };
-    act('Ride again', () => this.restart(), true);
-    act(this.mode === 'assist' ? 'Try Manual' : 'Try Assisted', () => this.toggleMode());
-    act('Watch your film', () => this.watch());
-    if (this.edit && this.edit.by.size) {
-      const names = [...this.edit.by];
-      P.append(el('div', 'ride-p-by', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
-    }
+    const slot = el('div', 'ride-p-board', '');
+    const go = sheetNode('div', 'gs-acts');
+    go.append(press('Ride again', () => this.restart(), 'gs-go'));
+    const more = sheetNode('div', 'gs-acts');
+    more.append(press('Watch your film', () => this.watch()), press('Set up', () => this.setUp()));
     if (this.env.onFilm) {
-      act('Fly and film', () => this.env.onFilm());
+      more.append(press('Film from a quad', () => this.env.onFilm()));
     }
-    P.append(acts, list, el('div', 'ride-p-board', ''));
+    const lists = el('div', 'ride-done-list');
+    lists.append(list, slot);
+    P.append(lists, go, more);
     P.hidden = false;
-    this.picks = [...acts.children];
+    this.picks = [...go.children, ...more.children];
     this.steered = true;
     this.picked(0);
     /* a pad's cross and its A go along the whole panel, the board with it */
@@ -1375,7 +1604,7 @@ export class Ride {
     });
     if (this.env.board) {
       this.env.board({
-        host: P.lastChild, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
+        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
       });
     }
   }
@@ -1821,6 +2050,10 @@ export class Ride {
     if (this.screen) {
       this.screen.dispose();
       this.screen = null;
+    }
+    if (this.sheet) {
+      this.sheet.close();
+      this.sheet = null;
     }
     closePadRow();
     this.dh.self.on = false;

@@ -4633,7 +4633,7 @@ async function sceneDownhill() {
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.until("document.querySelector('.ride-credit').textContent === 'Filmed by Kite Runner'", 30000).catch(() => {});
     await shot('edit');
-    check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-panel').textContent")));
+    check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-done').textContent")));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
     check('the pause menu is a rider\'s in a room', ['Back to the top', 'Change the camera', 'Film the riders instead', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));

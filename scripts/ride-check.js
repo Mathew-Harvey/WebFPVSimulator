@@ -27,6 +27,8 @@
 
 import { RideModel, RIDE_STEP, riderSticks } from '../src/game/ridemodel.js';
 import { courseOf, legAt } from '../src/maps/downhill/course.js';
+import { rivalOf } from '../src/game/riderival.js';
+import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
 
 let passed = 0;
 let failed = 0;
@@ -446,6 +448,85 @@ for (const id of ['dhsteps', 'dhridge']) {
     return 2;
   });
   check('every gap clears with an eighth of the speed gone', room.every((k) => k <= 0.875), gaps.map((l, i) => `${l.name} ${Math.round(room[i] * 100)}%`).join(', '));
+}
+
+/*
+ * WHAT IT IS RIDDEN FOR. Holding the pedal down and nothing else gets a
+ * rider down on Assisted, and it must not also be the quick way: the corners
+ * and the jumps each have to be worth a medal, and both of them gold.
+ */
+console.log('\nmedals, tight lines and flow');
+const pedalOnly = (m, st) => {
+  Object.assign(st, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false, keys: true });
+};
+const inside = (m, st) => {
+  const near = legAt(m.course, m.s + m.v * 0.5).turn || legAt(m.course, m.s).turn || 0;
+  st.steer = Math.sign(near) * 0.9;
+};
+const jumps = (m, st) => {
+  const f = m.lips.find((q) => q.s > m.s);
+  const d = f ? f.s - m.s : 1e9;
+  st.hop = !m.air && d < m.v * 0.45 && d > 1.2;
+  st.flip = m.air && m.airMs > 30 && m.airLeft() > 0.72 ? 1 : 0;
+};
+for (const id of ['dhsteps', 'dhridge']) {
+  const T = (...h) => run(id, 'assist', (m, st) => {
+    pedalOnly(m, st);
+    h.forEach((k) => k(m, st));
+  });
+  const n = (r) => medalsOf(id, 'assist', r.ms);
+  const plain = T();
+  const lines = T(inside);
+  const air = T(jumps);
+  const both = T(inside, jumps);
+  check(`${id}: the pedal and nothing else is bronze`, n(plain) === 1, String(plain.ms));
+  check(`${id}: the corners alone, or the jumps alone, are silver`, n(lines) === 2 && n(air) === 2, `${lines.ms} ${air.ms}`);
+  check(`${id}: the two together are gold, with something in hand`, n(both) === 3 && both.ms < medalTimes(id, 'assist')[2] - 200, String(both.ms));
+  check(`${id}: a corner held on the inside is paid as one`, lines.tricks.filter((q) => q === 'Tight line').length >= 5 && !plain.tricks.includes('Tight line'), lines.tricks.join(', '));
+  check(`${id}: linked, the same things are worth far more`, both.m.style > 3 * plain.m.style && both.m.flowTop === 5 && plain.m.flowTop === 1, `${plain.m.style} ${both.m.style}`);
+  const slow = run(id, 'manual', null, 0.3);
+  const quick = run(id, 'manual', null, 0.8);
+  check(`${id}: by hand, careful is bronze or better and quick is silver`, medalsOf(id, 'manual', slow.ms) >= 1 && medalsOf(id, 'manual', quick.ms) === 2, `${slow.ms} ${quick.ms}`);
+}
+/* SOMEBODY TO BEAT: a rider on each medal's own time, who rode it. */
+for (const id of ['dhsteps', 'dhridge']) {
+  const c = courseOf(id);
+  const marks = c.zones.filter((z) => z.s0 > 20 && z.s0 < c.finishS - 10).map((z) => ({ s: z.s0 }));
+  const all = ['assist', 'manual'].flatMap((mode) => [0, 1, 2].map((n) => rivalOf(c, mode, n, marks)));
+  check(`${id}: every medal has its rider, on its time and not stretched to it by more than a twentieth or so`, all.every((r) => r && Math.abs(r.k - 1) < 0.07), all.map((r) => r.k.toFixed(3)).join(' '));
+  check(`${id}: they stay on the bike, from the gate to the line`, all.every((r) => {
+    for (let i = 9; i < r.at.length; i += 9) {
+      if (r.at[i] <= r.at[i - 9] || r.at[i + 1] < r.at[i - 8] || r.at[i + 1] - r.at[i - 8] > 300) {
+        return false;
+      }
+    }
+    return r.at[1] < 200 && r.at[r.at.length - 8] > (c.finishS - 3) * 100;
+  }));
+  check(`${id}: and pass every split in order, the better medal sooner`, all.every((r, i) => r.splits.length === marks.length && r.splits.every((v, k) => k === 0 || v > r.splits[k - 1]) && (i % 3 === 0 || r.splits[r.splits.length - 1] < all[i - 1].splits[marks.length - 1])));
+  check(`${id}: one is made once`, rivalOf(c, 'assist', 1, marks) === all[1] && rivalOf(c, 'assist', 3, marks) === null);
+}
+{
+  const m = new RideModel(courseOf('dhsteps'), 'assist');
+  m.paid('Drift', 100);
+  m.link();
+  m.paid('Drift', 100);
+  m.link();
+  const pushed = m.push;
+  check('the second in a row counts twice, and pushes no harder', m.style === 300 && Math.abs(pushed - 200 / 420) < 1e-9, `${m.style} ${pushed}`);
+  m.v = 8;
+  const st = { pedal: 0, brake: 1, steer: 0, whip: 0 };
+  for (let i = 0; i < 240 * 5.2; i += 1) {
+    m.step(st);
+  }
+  check('five seconds of nothing and the flow is gone', m.flow === 1);
+  m.link();
+  m.crash('Too deep');
+  check('and a crash takes it at once', m.flow === 1 && m.style === 300);
+  m.fresh();
+  check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
+  const r = (o) => coach('dhsteps', { ms: 34650, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
+  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 32000 })), r({}));
+  check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

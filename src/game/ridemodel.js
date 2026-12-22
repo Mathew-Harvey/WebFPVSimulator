@@ -122,6 +122,15 @@ const PUSH_A_POINT = 1 / 420;
 const PUSH_MOST = 2.2;
 const PUSH = 3.2;
 const PUSH_TOP = 3.5;
+/* FLOW: a trick, a drift or a tight line inside FLOW_MS of wheels on the
+ * ground since the last one is worth once more than it was, up to FLOW_MOST
+ * times. It is points and never speed. */
+const FLOW_MS = 5000;
+const FLOW_MOST = 5;
+/* A tight line: how far over to the inside a corner was ridden on the whole,
+ * of the room there was, and the slowest it is one, m/s. */
+const TIGHT = 0.5;
+const TIGHT_V = 5;
 const TAU = Math.PI * 2;
 /* How close to a wall the bars' ends let the wheels get. */
 const BAR_HALF = 0.42;
@@ -248,6 +257,11 @@ export class RideModel {
     this.back = null;
     this.reset();
     this.style = 0;
+    this.flow = 1;
+    this.flowMs = 0;
+    this.flowTop = 1;
+    this.tight = 0;
+    this.stunts = 0;
   }
 
   /* The speed at a gap's run up that clears it with a pedal and nothing
@@ -297,6 +311,8 @@ export class RideModel {
     this.drift = 0;
     this.driftMs = 0;
     this.push = 0;
+    this.corner = null;
+    this.inside = 0;
     this.flip = 0;
     this.flipV = 0;
     this.flipArm = false;
@@ -349,6 +365,9 @@ export class RideModel {
     this.load = 0;
     this.push = 0;
     this.driftMs = 0;
+    this.flow = 1;
+    this.flowMs = 0;
+    this.corner = null;
     this.tricks.length = 0;
     /* over the bars at speed, or stopped by what was hit */
     this.tumble = this.v > 7 ? 1 : 0;
@@ -359,11 +378,42 @@ export class RideModel {
     this.flip = 0;
   }
 
-  /* A trick landed: its points, and the push it is worth. */
+  /* A trick landed: its points, as many times over as the flow is, and the
+   * push it is worth, which the flow has no part in. */
   paid(name, pts) {
-    this.tricks.push({ name, pts });
-    this.style += pts;
+    const worth = pts * this.flow;
+    this.tricks.push({ name, pts: worth, flow: this.flow });
+    this.style += worth;
     this.push = Math.min(PUSH_MOST, this.push + pts * PUSH_A_POINT);
+  }
+
+  /* One more in the chain, once for a landing whatever was in it. */
+  link() {
+    this.flow = Math.min(FLOW_MOST, this.flow + 1);
+    this.flowTop = Math.max(this.flowTop, this.flow);
+    this.flowMs = FLOW_MS;
+  }
+
+  /*
+   * THE TIGHT LINE: how far inside a corner was ridden, taken over the whole
+   * of it, and paid on the way out. The inside is the shorter way round, and
+   * a rider who puts the bike there and holds it comes out with a push, so a
+   * corner is something to do and not something to wait for.
+   */
+  cornered(leg, half, ds) {
+    if (leg !== this.corner) {
+      const was = this.corner;
+      if (was && this.inside / (was.s1 - was.s0) > TIGHT && this.v > TIGHT_V) {
+        this.tight += 1;
+        this.paid('Tight line', Math.round(40 + 40 * Math.min(1, Math.abs(was.turn) / 90)));
+        this.link();
+      }
+      this.corner = leg.turn ? leg : null;
+      this.inside = 0;
+    }
+    if (this.corner) {
+      this.inside += (-this.d * Math.sign(leg.turn) / half) * ds;
+    }
   }
 
   /* How long until these wheels are down again, s, nothing touched. */
@@ -527,6 +577,8 @@ export class RideModel {
       } else if (this.driftMs > 0 && this.drift < 0.3) {
         if (this.driftMs > 420) {
           this.paid('Drift', Math.round(Math.min(1600, this.driftMs) * 0.16));
+          this.stunts += 1;
+          this.link();
         }
         this.driftMs = 0;
       }
@@ -605,6 +657,13 @@ export class RideModel {
         }
         this.v -= Math.min(this.v, 3.5 * h);
         this.scrape = 1;
+      }
+      this.cornered(leg, half, ds);
+      if (this.flowMs > 0) {
+        this.flowMs -= h * 1000;
+        if (this.flowMs <= 0) {
+          this.flow = 1;
+        }
       }
       const s1 = this.s + ds;
       /* off the ground at a lip or a drop, and only there: a rider's legs
@@ -759,6 +818,10 @@ export class RideModel {
           }
           if (this.goodPop) {
             this.paid('Good pop', 60);
+          }
+          if (turns > 0 || this.whipPeak > 0.35 || this.goodPop) {
+            this.stunts += 1;
+            this.link();
           }
         }
         this.goodPop = false;

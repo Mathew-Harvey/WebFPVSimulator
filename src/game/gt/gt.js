@@ -36,7 +36,7 @@ import {
 import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
-import { GT_RINGS } from '../../maps/registry.js';
+import { GT_RINGS, mapById } from '../../maps/registry.js';
 import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
@@ -72,7 +72,7 @@ const FAR = 50;
 const RIVALS = [3, 5, 7, 9, 11];
 /* The circuits, as the garage turns through them: the longest name first in
  * nobody's list but the players'. */
-const TRACKS = ['gtring', 'gteifel', 'gtardennes', 'gtparco', 'gteifelgp'].filter((id) => GT_RINGS[id]);
+const TRACKS = ['gtring', 'gteifel', 'gtardennes', 'gtparco', 'gteifelgp'].filter((id) => GT_RINGS[id] && mapById(id).id === id);
 /* What was asked for on a circuit that was not up yet: 'race' or 'practice',
  * kept here while its map is built (toTrack in src/main.js). */
 let then = '';
@@ -220,7 +220,8 @@ export class GtGame {
     this.garage();
     const go = then;
     then = '';
-    if (go && !(env.seat && env.seat())) {
+    this.went = Boolean(go && !(env.seat && env.seat()));
+    if (this.went) {
       this.start(go === 'practice');
     }
   }
@@ -233,8 +234,14 @@ export class GtGame {
     return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery);
   }
 
-  /* What the pause and the other games call it. */
+  /* What the pause and the other games call it. The shell opens every game
+   * with it too, and one that was asked for from another circuit's garage has
+   * already gone. */
   setUp() {
+    if (this.went) {
+      this.went = false;
+      return;
+    }
     this.garage();
   }
 
@@ -260,7 +267,7 @@ export class GtGame {
   stand() {
     const b = this.cars.bikes[this.me];
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
-    const s = STAND.s;
+    const s = this.dh.stand || STAND.s;
     pointAt(s, STAND.d, this.v1);
     const p = b.pose;
     p.fill(0);
@@ -268,8 +275,14 @@ export class GtGame {
     p[P.y] = this.v1.y;
     p[P.z] = this.v1.z;
     const i = Math.round(s / this.R.step);
-    const c = Math.cos(STAND.turn);
-    const n = Math.sin(STAND.turn);
+    /* on the circuits of the world it is turned so the lens has the sun over
+     * one shoulder, wherever the road happens to be going */
+    const { sun } = this.dh;
+    const turn = this.dh.stand
+      ? Math.atan2(sun[2], sun[0]) + 0.5 + STAND.look - Math.atan2(this.R.hz[i], this.R.hx[i])
+      : STAND.turn;
+    const c = Math.cos(turn);
+    const n = Math.sin(turn);
     p[P.hx] = this.R.hx[i] * c - this.R.hz[i] * n;
     p[P.hz] = this.R.hz[i] * c + this.R.hx[i] * n;
     /* on its four wheels, whichever way the road leans there */
@@ -412,6 +425,10 @@ export class GtGame {
     };
     const alone = { label: seat ? 'Get on the road' : 'Practice', act: () => this.begin(true) };
     const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    /* the drift cars know these roads too (../drift/circuit.js) */
+    if (this.env.swap) {
+      film.unshift({ label: 'Drift cars', act: () => this.env.swap('drift') });
+    }
     const guest = seat && !seat.host;
     /* the room picked the circuit, and its own card is where the plan goes */
     if (this.plan && !seat) {
@@ -754,6 +771,7 @@ export class GtGame {
   }
 
   frame(dtMs, ch, paused) {
+    this.went = false;
     const dt = Math.min(0.1, dtMs / 1000);
     const now = performance.now();
     const H = this.hud;
@@ -989,7 +1007,7 @@ export class GtGame {
     const loose = (F[0].kind === 'gravel' || F[0].kind === 'grass' ? 1 : 0) + (F[1].kind === 'gravel' || F[1].kind === 'grass' ? 1 : 0);
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
-    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK);
+    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
   }
 
   calm() {
@@ -1337,7 +1355,7 @@ export class GtGame {
     this.watch();
   }
 
-  /* R: back on the road, where it was left; and in practice the lap again
+  /* R: back on the track, where it was left; and in practice the lap again
    * from the last corner. */
   rescue() {
     const R = this.race;
@@ -1493,7 +1511,7 @@ export class GtGame {
     const dx = fx * c - fz * s;
     const dz = fz * c + fx * s;
     const cam = this.cam;
-    const r = 6.7;
+    const r = 7.3;
     cam[0] = p[P.x] + dx * r;
     cam[1] = p[P.y] + 1.35 + 0.25 * Math.sin(this.spinAt * 0.11);
     cam[2] = p[P.z] + dz * r;
@@ -2190,7 +2208,7 @@ export class GtGame {
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
     if (this.still && now - this.still > 2500) {
       const { who } = this.hands;
-      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the road' : 'R: back on the road'), 400, true);
+      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the track' : 'R: back on the road'), 400, true);
     }
     if (now - (this.towerAt || 0) < 260) {
       return;

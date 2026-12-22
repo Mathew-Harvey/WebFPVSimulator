@@ -372,3 +372,51 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality }) {
     dispose: () => guests.dispose(),
   };
 }
+
+/*
+ * FRIENDS IN DRIFT CARS ON A MAP WHOSE OWN CARS ARE OTHERS, a circuit's
+ * (src/maps/gtring/index.js). Made when the first of them turns up, so a map
+ * nobody drifts on has nothing of it, and kept on the map's `downhill` for
+ * whoever drives here: the cars they lean on and hear are these.
+ */
+export function driftersOf(dh, map) {
+  if (!dh.drifters) {
+    const group = new THREE.Group();
+    group.name = 'drifters';
+    map.scene.add(group);
+    const guests = new Guests(group, {
+      sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, cheap: dh.quality === 'low',
+    });
+    let fx = null;
+    const fxOf = () => {
+      if (!fx) {
+        fx = new CarFx({
+          light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most: dh.quality === 'low' ? 130 : 240, skids: false,
+        });
+        if (dh.veil) {
+          dh.veil(fx);
+        }
+        group.add(fx.group);
+      }
+      return fx;
+    };
+    dh.drifters = {
+      guests,
+      group,
+      put: (id, pose, handle, now) => guests.put(id, pose, handle, now, fxOf),
+      sweep: (now) => guests.sweep(now),
+      frame: (now) => {
+        if (fx) {
+          fx.frame(now);
+        }
+      },
+      dispose: () => {
+        guests.dispose();
+        if (fx) {
+          fx.dispose();
+        }
+      },
+    };
+  }
+  return dh.drifters;
+}

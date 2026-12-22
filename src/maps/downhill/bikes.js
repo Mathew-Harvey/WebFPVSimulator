@@ -287,6 +287,12 @@ export function buildRiders(look, R, low = false) {
       rims.visible = false;
     }
   }
+  /* Its one colour: mint for the player's own best, a medal's for a rider
+   * on that medal's time. */
+  function ghostTint(hex) {
+    ghostReady();
+    ghost.mesh.material.color.setHex(hex);
+  }
   function ghostPut(x, z, hx, hz, rd, distance, steer) {
     ghostReady();
     poseOn(ghost.bike, ghost.rims, 0, x, z, hx, hz, rd, distance, steer);
@@ -654,6 +660,7 @@ export function buildRiders(look, R, low = false) {
     kits: KITS,
     kitColours,
     ghostPut,
+    ghostTint,
     ghostHide,
     hide,
     /* the helmet view draws its own front wheel (src/game/ridebars.js) */

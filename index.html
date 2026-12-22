@@ -2971,6 +2971,7 @@
       .ride-top { position: absolute; left: 24px; top: 58px; padding: 10px 20px 9px 14px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); transform: rotate(-1.5deg); }
       .ride-time { font: 900 italic 38px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
       .ride-best { font: 800 13px/1.5 var(--ui-font); letter-spacing: .04em; }
+      .is-bike .ride-best { white-space: pre-line; line-height: 1.3; margin-top: 3px; }
       .ride-split { font: 900 italic 15px/1.3 var(--ui-font); }
       .ride-split:empty { display: none; }
       .ride-split.is-up { color: #0c7a56; }
@@ -2989,6 +2990,14 @@
       .ride-flash { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font: 900 italic clamp(38px, 7vw, 92px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--ri); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--ri); transform: rotate(-4deg) scale(.7); opacity: 0; }
       .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
       .ride-flash small { display: block; margin-top: 6px; font-size: .42em; color: var(--mint); -webkit-text-stroke-width: 8px; }
+      .ride-flash.is-small { font-size: clamp(26px, 3.4vw, 44px); -webkit-text-stroke-width: 9px; text-shadow: 4px 4px 0 var(--ri); }
+      .ride-flash.is-small small { font-size: .62em; -webkit-text-stroke-width: 7px; }
+      .ride-medals { display: flex; gap: 8px 16px; margin: 10px 0 2px; font: 800 12px/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
+      .ride-medals span { display: grid; grid-template-columns: auto auto; column-gap: 7px; align-items: center; opacity: .62; }
+      .ride-medals i { grid-row: 1 / span 2; box-sizing: border-box; width: 26px; height: 26px; border: 3px dashed var(--ri); border-radius: 50%; }
+      .ride-medals b { font: 900 italic 14px/1.1 var(--ui-font); }
+      .ride-medals .is-won { opacity: 1; } .ride-medals .is-won i { border-style: solid; background: #cf8240; box-shadow: 2px 2px 0 var(--ri); }
+      .ride-medals .is-won.is-m1 i { background: #dbe4ec; } .ride-medals .is-won.is-m2 i { background: var(--amber); }
       .ride-gauge.is-push b { color: var(--amber); }
       .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
       .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(468px, calc(100vw - 40px)); max-height: 92vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
@@ -3097,11 +3106,14 @@
       /* a phone on its side: the list goes beside the time and not under it,
          so the buttons are never below the fold */
       @media (max-height: 480px) {
-        .ride-done { width: min(660px, calc(100vw - 130px)); column-gap: 22px; }
-        .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; }
+        .ride-hud .ride-done { width: min(600px, calc(100vw - 130px)); column-gap: 22px; }
+        .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; align-items: start; }
         .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
-        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 4; } .ride-done > .gs-acts { grid-column: 1 / -1; } .ride-done .ride-b-tabs { margin-top: 0; }
-        .ride-done .gs-facts { gap: 4px 12px; }
+        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 6; } .ride-done > .gs-acts { grid-column: 1 / -1; } .ride-done .ride-b-tabs { margin-top: 0; }
+        .ride-done .gs-facts { gap: 4px 12px; margin: 6px 0 4px; flex-wrap: nowrap; } .ride-done .gs-facts b { font-size: 17px; } .ride-done .gs-facts > div { font-size: 11px; white-space: nowrap; }
+        .ride-done .gs-title { flex-wrap: nowrap; } .ride-done .gs-badge { font-size: 13px; padding: 5px 8px; white-space: nowrap; }
+        .ride-hud .ride-done .gs-line { font-size: 13px; line-height: 1.3; margin: 5px 0 4px; } .ride-hud .ride-done .gs-acts { margin-top: 7px; }
+        .ride-medals { gap: 6px 9px; margin: 4px 0 0; font-size: 11px; } .ride-medals i { width: 20px; height: 20px; } .ride-medals b { font-size: 12px; }
       }
       @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-top { top: 74px; } .is-bike .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .is-bike .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }

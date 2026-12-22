@@ -82,7 +82,7 @@ const VERT = /* glsl */ `
     if ( aLook.w > 0.5 && aLook.w < 1.5 ) {
       /* a spark: a bright line along the way it flies, falling */
       at += aGo.xyz * age + vec3( 0.0, -4.9, 0.0 ) * age * age;
-      at.y = max( at.y, 0.03 );
+      at.y = max( at.y, aBorn.y - 0.32 );
       vec3 v = ( modelViewMatrix * vec4( aGo.xyz + vec3( 0.0, -9.8, 0.0 ) * age, 0.0 ) ).xyz;
       mvPosition = modelViewMatrix * vec4( at, 1.0 );
       vec2 d = normalize( v.xy + vec2( 1e-4 ) );
@@ -104,7 +104,7 @@ const VERT = /* glsl */ `
       vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
       mvPosition.xy += q;
       /* thin where it meets the road, or the road cuts it with a ruler */
-      vLow = ( at.y + q.y ) / ( 0.15 + 0.35 * r );
+      vLow = ( at.y + q.y - aBorn.y + 0.05 ) / ( 0.15 + 0.35 * r );
       /* it thins as one thing: eaten to pieces, a cloud is a handful of worms */
       vCut = 0.07 + 0.16 * u;
       vInk = 0.055 * ( 1.0 - u );
@@ -469,6 +469,12 @@ export class CarFx {
     const vz = p[P.vz];
     const y = p[P.y];
     const w = (body.wheel && body.wheel.width) || 0.25;
+    /* the road under a wheel: the car's own middle's where it is flat, or a
+     * line up a hill is in the air at one end */
+    const under = (i, ax, side) => {
+      const g = y + p[P.pitch] * ax - p[P.roll] * side + p[P.comp + i];
+      return g - y > 0.03 || y - g > 0.03 ? g : y;
+    };
     /* the wheels turn over on the way out of a bend too, and a car driving
      * straight in a cloud of its own hides both: that is a wisp, the cloud
      * is for a slide and for a burnout on the spot */
@@ -481,7 +487,7 @@ export class CarFx {
       const x = p[P.x] + hx * body.axleR - hz * side;
       const z = p[P.z] + hz * body.axleR + hx * side;
       if (much > 0.02) {
-        this.mark(key, x, y + 0.018, z, -hz, hx, w * 0.92, 0.2 + 0.42 * much);
+        this.mark(key, x, under(2 + k, body.axleR, side) + 0.018, z, -hz, hx, w * 0.92, 0.2 + 0.42 * much);
       } else {
         this.lift(key);
       }
@@ -503,7 +509,7 @@ export class CarFx {
     if (p[P.smokeF] > 0.25) {
       for (let k = 0; k < 2; k += 1) {
         const side = (k ? 1 : -1) * 0.78;
-        this.mark(slot * 8 + 2 + k, p[P.x] + hx * body.axleF - hz * side, y + 0.016, p[P.z] + hz * body.axleF + hx * side, -hz, hx, w * 0.7, 0.2 * p[P.smokeF]);
+        this.mark(slot * 8 + 2 + k, p[P.x] + hx * body.axleF - hz * side, under(k, body.axleF, side) + 0.016, p[P.z] + hz * body.axleF + hx * side, -hz, hx, w * 0.7, 0.2 * p[P.smokeF]);
       }
     } else {
       this.lift(slot * 8 + 2);

@@ -55,10 +55,11 @@ import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
 import { Hands } from './gt/hands.js';
 import { FilmScreen } from '../ui/filmscreen.js';
-import { SetupSheet, make as sheetNode, press, sheetLook } from '../ui/gamesheet.js';
+import { SetupSheet, make, press as button, sheetLook } from '../ui/gamesheet.js';
 import { rivalOf } from './riderival.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
+import { tr, trf } from '../i18n/i18n.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
@@ -218,9 +219,34 @@ const UP = new THREE.Vector3(0, 1, 0);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = tr(text);
   return e;
 };
+/* The words here are put in the player's language where they are written:
+ * the page's own watcher (src/ui/ui.js) stands down in flight. In English
+ * tr() hands its string straight back. */
+const sheetNode = (tag, cls, text) => (text === undefined ? make(tag, cls) : make(tag, cls, tr(text)));
+const press = (label, act, cls) => button(tr(label), act, cls);
+/* The people who filmed it: one, two, or a list and the last. */
+const both = (names) => {
+  const all = names.map(tr);
+  return all.length > 1 ? trf('{0} and {1}', all.slice(0, -1).join(', '), all[all.length - 1]) : all[0];
+};
+/* Lines of their own, each with a translation of its own. */
+const lines = (text) => text.split('\n').map(tr).join('\n');
+/* How wide a line is, in letters: a Japanese one is two of ours. */
+const wide = (text) => [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0);
+/* The set up page's words, all of them (src/ui/gamesheet.js puts up what it
+ * is handed). */
+const said = (s) => ({
+  ...s,
+  title: tr(s.title),
+  line: tr(s.line),
+  rows: s.rows.map((r) => ({ ...r, name: tr(r.name), value: tr(r.value), small: r.small && tr(r.small) })),
+  go: { ...s.go, label: tr(s.go.label) },
+  more: s.more.map((m) => ({ ...m, label: tr(m.label) })),
+  keys: lines(s.keys),
+});
 
 /*
  * frame(dtMs, channels, paused) once a frame; `cam` is where the shell puts
@@ -438,13 +464,13 @@ export class Ride {
       : this.hands.pad()
       ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.'
       : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\n${this.mode === 'assist' ? 'In the air S is a backflip, Q and E whip.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
-    this.hud.tip.textContent = words;
+    this.hud.tip.textContent = lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
   }
 
   say(text, ms = 1300) {
-    this.flash = text;
+    this.flash = tr(text);
     this.flashMs = ms;
     this.small = false;
   }
@@ -465,7 +491,7 @@ export class Ride {
         this.friend = live[at].id;
         this.camPos = null;
         this.look.ready = false;
-        this.say(`${live[at].name}'s camera`, 900);
+        this.say(trf('{0}\'s camera', tr(live[at].name)), 900);
         return;
       }
       this.camMode = 'helmet';
@@ -578,7 +604,7 @@ export class Ride {
     writePrefs(this.prefs);
     this.armGhost();
     const who = this.besideName();
-    this.say(who ? `${who} rides with you` : 'Riding alone', 1000);
+    this.say(who ? trf('{0} rides with you', tr(who)) : 'Riding alone', 1000);
   }
 
   /*
@@ -701,7 +727,7 @@ export class Ride {
     this.restart();
     this.camPos = null;
     this.sheetMs = 0;
-    this.sheet = new SetupSheet(this.hud.box, () => this.sheetSays(), {
+    this.sheet = new SetupSheet(this.hud.box, () => said(this.sheetSays()), {
       turned: () => {
         if (this.sound) {
           this.sound.event('tick');
@@ -730,10 +756,11 @@ export class Ride {
     const ms = this.best ? this.best.ms : 0;
     const next = nextMedal(this.course.id, this.mode, ms);
     const n = medalsOf(this.course.id, this.mode, ms);
+    const after = next ? ` ${trf('{0} is {1}.', tr(next.name), fmt(next.ms))}` : '';
     if (!ms) {
-      return next ? `No time yet. ${next.name} is ${fmt(next.ms)}.` : 'No time yet.';
+      return tr('No time yet.') + after;
     }
-    return `Your best is ${fmt(ms)}${n ? `, ${MEDALS[n - 1]}` : ''}.${next ? ` ${next.name} is ${fmt(next.ms)}.` : ''}`;
+    return (n ? trf('Your best is {0}, {1}.', fmt(ms), tr(MEDALS[n - 1])) : trf('Your best is {0}.', fmt(ms))) + after;
   }
 
   sheetSays() {
@@ -1223,7 +1250,7 @@ export class Ride {
     const was = this.versus && this.versus[i];
     const H = this.hud;
     if (H) {
-      H.split.textContent = was ? `${this.marks[i].name} ${delta(this.clockMs - was)}` : `${this.marks[i].name} ${fmt(this.clockMs)}`;
+      H.split.textContent = `${tr(this.marks[i].name)} ${was ? delta(this.clockMs - was) : fmt(this.clockMs)}`;
       H.split.classList.toggle('is-up', Boolean(was) && this.clockMs < was);
       H.split.classList.toggle('is-down', Boolean(was) && this.clockMs >= was);
     }
@@ -1237,7 +1264,7 @@ export class Ride {
     const L = this.look;
     if (what === 'crash') {
       this.crashes += 1;
-      this.say(`${m.why}!`, 1400);
+      this.say(trf('{0}!', tr(m.why)), 1400);
       L.sagV += 1.4;
       if (this.sound) {
         this.sound.event('crash');
@@ -1283,8 +1310,8 @@ export class Ride {
       }
     }
     const what = list.filter((q) => q.name !== 'Air' && q.name !== 'Good pop').map((q) => q.name);
-    this.say(what.length > 1 ? `${what.join(' + ')}!` : `${top.name === 'Air' ? 'Clean' : top.name}!`, 950);
-    this.gain = `+${many(pts)}${flow > 1 ? `, flow x${flow}` : ''}`;
+    this.say(trf('{0}!', what.length > 1 ? what.map(tr).join(' + ') : tr(top.name === 'Air' ? 'Clean' : top.name)), 950);
+    this.gain = `+${many(pts)}${flow > 1 ? `, ${trf('flow x{0}', flow)}` : ''}`;
     /* a corner is called small: there are seven of them, and the next one is
      * where the eyes are */
     this.small = top.name === 'Tight line' || top.name === 'Air';
@@ -1329,6 +1356,7 @@ export class Ride {
     H.slip = replay ? 0 : m.slip;
     H.down = !replay && m.down > 0;
     H.crowd = this.crowdAt(this.pose.x, this.pose.z);
+    H.walls = leg.hall ? 1 : (leg.arcade ? 0.85 : (leg.alley ? 0.5 : 0));
     return H;
   }
 
@@ -1622,7 +1650,7 @@ export class Ride {
     };
     /* a medal not had before is the news, and then a best */
     const won = medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0);
-    this.say(won ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
+    this.say(won ? trf('{0}!', tr(MEDALS[medals - 1])) : (pb && was ? 'New best!' : 'Finish!'), 1700);
     if (this.sound) {
       if (won) {
         this.sound.event('medal', medals);
@@ -1654,24 +1682,24 @@ export class Ride {
     const r = this.result;
     const P = H.panel;
     P.replaceChildren();
-    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${MODE_NAMES[r.mode]}`));
+    P.append(sheetNode('span', 'gs-tag', `${this.course.name}, ${tr(MODE_NAMES[r.mode])}`));
     const big = sheetNode('h2', 'gs-title is-big', fmt(r.ms));
     if (r.pb) {
-      big.append(sheetNode('span', 'gs-badge', r.was ? `New best, ${delta(r.ms - r.was)}` : 'First time down'));
+      big.append(sheetNode('span', 'gs-badge', r.was ? trf('New best, {0}', delta(r.ms - r.was)) : 'First time down'));
     }
     P.append(big);
     if (this.edit && this.edit.by.size) {
       const names = [...this.edit.by];
-      P.append(sheetNode('p', 'gs-line', `Filmed by ${names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ')}`));
+      P.append(sheetNode('p', 'gs-line', trf('Filmed by {0}', names.length > 2 ? trf('{0} and {1} more', names.slice(0, 2).map(tr).join(', '), names.length - 2) : both(names))));
     }
     const facts = sheetNode('div', 'gs-facts');
     const cell = (k, v) => {
       const c = sheetNode('div');
-      c.append(sheetNode('b', '', v), k);
+      c.append(sheetNode('b', '', v), tr(k));
       facts.append(c);
     };
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
-    cell(r.styled ? 'Style, your most' : 'Style', many(r.style));
+    cell(r.styled ? 'Style points, your most' : 'Style points', many(r.style));
     cell('Crashes', String(r.crashes));
     if (!r.pb && r.was) {
       cell('To your best', delta(r.ms - r.was));
@@ -1756,12 +1784,12 @@ export class Ride {
     const cuts = this.cutsOf();
     const by = [...e.by];
     this.screen = new FilmScreen(this.env.root || H.box.parentNode, {
-      kicker: 'Your run',
+      kicker: tr('Your run'),
       title: this.course.name,
-      line: by.length ? `Filmed by ${by.length > 1 ? `${by.slice(0, -1).join(', ')} and ${by[by.length - 1]}` : by[0]}` : `${MODE_NAMES[this.result.mode]}, ${fmt(this.result.ms)}`,
+      line: by.length ? trf('Filmed by {0}', both(by)) : `${tr(MODE_NAMES[this.result.mode])}, ${fmt(this.result.ms)}`,
       ms: e.end,
       cuts,
-      views: ['The edit', 'Helmet cam'],
+      views: [tr('The edit'), tr('Helmet cam')],
       canvas: this.env.canvas,
       audio: this.env.audio,
       file: `webFPV ${this.course.name} ${fmt(this.result.ms).replace(':', '.')}`,
@@ -1994,7 +2022,7 @@ export class Ride {
     const zone = this.zoneAt(s);
     const cam = this.cam;
     const head = e.view === 1;
-    const credit = a.cut >= 0 && !head ? `Filmed by ${a.f.name}` : '';
+    const credit = a.cut >= 0 && !head ? trf('Filmed by {0}', tr(a.f.name)) : '';
     if (this.hud && this.hud.last.credit !== credit) {
       this.hud.last.credit = credit;
       this.hud.credit.textContent = credit;
@@ -2046,7 +2074,7 @@ export class Ride {
       this.shoot(a.shot || 'chase', s, dtMs);
     }
     if (this.screen) {
-      this.screen.frame(e.t, credit || (head ? 'Helmet cam' : 'Filmed by the bot quad'));
+      this.screen.frame(e.t, credit || tr(head ? 'Helmet cam' : 'Filmed by the bot quad'));
       if (e.t >= e.end && e.rate > 0) {
         this.screen.over();
       }
@@ -2089,6 +2117,16 @@ export class Ride {
     return [p.x, this.course.rideH(s) + 1, p.z];
   }
 
+  /* The style so far, made again only when it changes. */
+  styled(pts, flow) {
+    if (this.styleAt !== pts || this.styleBy !== flow) {
+      this.styleAt = pts;
+      this.styleBy = flow;
+      this.styleSays = `${trf('Style {0}', many(pts))}${flow > 1 ? `, x${flow}` : ''}`;
+    }
+    return this.styleSays;
+  }
+
   /* Under the clock: this rider's best, and the medal after it. Worked out
    * when one of them changes and not every frame. */
   aims() {
@@ -2097,8 +2135,8 @@ export class Ride {
       this.aimMs = ms;
       this.aimMode = this.mode;
       const next = nextMedal(this.course.id, this.mode, ms);
-      const mine = ms ? `Best ${fmt(ms)}` : MODE_NAMES[this.mode];
-      this.aim1 = `${mine}\n${next ? `${next.name} ${fmt(next.ms)}` : 'Gold'}`;
+      const mine = ms ? trf('Best {0}', fmt(ms)) : tr(MODE_NAMES[this.mode]);
+      this.aim1 = `${mine}\n${next ? `${tr(next.name)} ${fmt(next.ms)}` : tr('Gold')}`;
     }
     return this.aim1;
   }
@@ -2132,7 +2170,7 @@ export class Ride {
     put('time', H.time, fmt(replay ? Math.min(this.edit.t, this.result.ms) : (this.state === 'wait' ? 0 : this.clockMs)));
     put('best', H.best, this.aims());
     put('speed', H.speed, String(Math.round(v * 3.6)));
-    put('style', H.style, m.style > 0 ? `Style ${many(m.style)}${m.flow > 1 ? `, x${m.flow}` : ''}` : '');
+    put('style', H.style, m.style > 0 ? this.styled(m.style, m.flow) : '');
     const at = Math.round(1000 * Math.min(1, (replay ? this.editS || 0 : m.s) / this.course.finishS)) / 10;
     if (H.last.at !== at) {
       H.last.at = at;
@@ -2161,6 +2199,7 @@ export class Ride {
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
       H.flash.classList.toggle('is-small', Boolean(this.small));
+      H.flash.classList.toggle('is-long', !this.small && wide(show) > 22);
       /* what it was worth, under the word that was called for it */
       if (show && this.gain) {
         H.flash.append(el('small', '', this.gain));

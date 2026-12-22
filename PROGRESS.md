@@ -79790,3 +79790,31 @@ The owner: "nexdt i want the same treatment for the drift cars. Any track that h
 - Before the last join and not again since: `together-shots` `drive` and `drivecircuit` passed; `gt` passed but for one 404, because the board checked out here has no list for that circuit.
 - Not run: `npm run verify`.
 - No wheel has been plugged into it. The driver was written from the published reports and tried on a pretend wheel, so which way the force pulls, and how strong, are for the owner's hands.
+
+## 2026-12-23, Downhill, round five: longer tracks, and the bikes in nine languages (draft, not on main)
+
+The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken. The weakest thing on the last list was that a run was over in 35 seconds.
+
+### What changed
+
+- BOTH TRACKS ARE HALF AS LONG AGAIN. Sakamichi Steps is 653 m (it was about 450) and Raijin Ridge 713 m. The old middles stand where they stood. New in the town: a cherry avenue and a gap over a lantern street at the top, and before the harbour stairs an ice house ridden through, a slipway gap over water, a loading dock and a net yard. New on the ridge: a log deck and the drop off it, a boulder run, twin jumps and a fern gully before the arena. A run ridden well is about 52 s in the town and 48 s on the ridge.
+- MEDALS set again for the new lengths (`src/game/ridegoals.js`), by the same rule as before: bronze is a clean first run, silver wants the corners held or the jumps worked, gold wants both. Saved bests keep their key, because no build with the short tracks ever reached a player.
+- NINE LANGUAGES. Every word of the ride is in `scripts/i18n/source.json` and the nine Steam languages, 188 lines, in one block. `ride.js` puts them through `tr()` where they are written, because the page's own translator stands down in flight. In English `tr()` hands its string back.
+- A long line called across the screen is set smaller and in two level lines. In German and Japanese three tricks at once ran off both sides.
+- The results at 1024 by 600 pushed the last buttons off the foot of the panel, in English too, now that there are ten splits. They are in two columns in a short window.
+- WALLS ARE HEARD. An alley, the arcade and the ice house throw the sound back: one short echo, one decibel up when rolling and two and a half on a hard landing, nothing in the open. Rendered and measured; not heard by a person.
+
+### Limits in the checks that moved, and why
+
+`check:ride` gave a run 45 s to finish and now gives 114 ms a metre, which is the same pace over the new length. `check:downhill` held a track to its old length and a rider's loop to its old time, and now holds 600 to 800 m and 240 s. Those numbers described the short tracks. No limit on speed, crashes, gaps, clearances or cost was touched.
+
+### What went wrong
+
+- A market tent stood on the new loading dock. The hairpin is wider and a tent now asks whether its place is clear.
+- The arena jump's old trench, 130 m wide, cut a canyon through the new twin jumps. A trench can now be told how far it reaches.
+- The longer town first drew a quarter more triangles. The near dressing of the lattice houses now stops at 11 m and the heaped plants are coarser balls: 9 percent more, where the view is longest.
+- Two things a check could not see were found by looking at the results page in German: the flash and the panel's foot, above. Both have a check or a rule now.
+
+### For the latency rule
+
+Frames paired against the shorter tracks at the same places, drawn in software with no GPU, so ratios and not times. Town: High 0 to +6 percent and -2 the second time, Medium +8, Low -4. Ridge: High 0, Low -4. Draw calls +1 to 2. The words are translated when something is called and not in a frame, and the style line is now made only when it changes. Flying any other map loads none of this. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.

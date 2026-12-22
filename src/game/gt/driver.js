@@ -77,6 +77,9 @@ export const DRIVERS = [
   { name: 'Tombo', craft: 0.82, nerve: 0.85, head: 0.55, start: 0.7 },
 ];
 
+/* Standing on the road, and not only slow to get off the grid. */
+const stopped = (c) => c.speed < 1.2 && (c.still || 0) > 1.5;
+
 export class Driver {
   constructor(spec, who, pace, seed) {
     this.spec = spec;
@@ -200,10 +203,10 @@ export class Driver {
       }
       if (g > 0) {
         const mine = Math.abs(across) < 2.15 || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
-        if (mine && c.speed < 4 && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
+        if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
           /* round a car that has stopped, at a walk until it is clear */
-          limit = Math.min(limit, 5 + c.speed);
-        } else if (mine && c.speed < 4 && g > 3.6) {
+          limit = Math.min(limit, 7 + c.speed);
+        } else if (mine && stopped(c) && g > 3.6) {
           /* and behind one, back far enough to turn out from */
           limit = Math.min(limit, g > 10.5 ? Math.sqrt(16 * (g - 10.5)) + 0.5 : c.speed);
         } else if (mine && g > 3.6) {
@@ -248,8 +251,8 @@ export class Driver {
     let want = 0;
 
     /* nose to tail with it there is no turning out: it backs off first */
-    this.boxed = Boolean(front && front.speed < 1.5 && gapF < 8 && v < 2.5);
-    const parked = front && front.speed < 4 && gapF < 40 + v * 2.4;
+    this.boxed = Boolean(front && stopped(front) && front.speed < 1.5 && gapF < 8 && v < 2.5);
+    const parked = front && stopped(front) && gapF < 40 + v * 2.4;
     if (this.away > 0 && !parked) {
       /* off the line: straight on in the row it stood in, for a while */
       this.away -= v * dt;

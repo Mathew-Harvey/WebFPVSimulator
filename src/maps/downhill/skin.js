@@ -273,7 +273,8 @@ class Pen {
 
 /*
  * Each: how many metres a tile covers, how strong its ink is, and how it is
- * drawn. The order is the layer's number.
+ * drawn. `far` is the metres a tile covers when it is read again at a
+ * hill's scale (fragBody). The order is the layer's number.
  */
 const SURFACES = {
   /* 0: no marks of its own, only the paint. Its green is the wide wash
@@ -487,6 +488,7 @@ const SURFACES = {
   },
   rock: {
     m: 4.4,
+    far: 52,
     ink: 0.62,
     draw: (p) => {
       /* strata: bands of tone with a broken line under each */
@@ -664,9 +666,9 @@ const SURFACE_OF = {
   dhPlaster: 'plaster', dhPlasterOchre: 'plaster', dhPlasterPink: 'plaster', dhPlasterBlue: 'plaster', dhPlasterGreen: 'plaster', dhPlasterRust: 'plaster',
   dhCedar: 'board', dhCedarDark: 'board', dhTimber: 'board', dhTimberDark: 'board', dhShutter: 'board', dhShutterBlue: 'board',
   dhTileBlue: 'tile', dhTileTerra: 'tile', dhTileGrey: 'tile',
-  dhConcrete: 'paving', dhConcreteDark: 'paving', dhStone: 'paving', dhStoneDark: 'rubble', dhWallStone: 'rubble', dhCobble: 'cobble', dhAsphalt: 'asphalt',
+  dhConcrete: 'paving', dhConcreteDark: 'paving', dhStone: 'paving', dhStoneDark: 'rubble', dhWallStone: 'rubble', dhCobble: 'cobble', dhCobbleLine: 'cobble', dhCobbleEdge: 'cobble', dhAsphalt: 'asphalt',
   dhWater: 'water', dhPlant: 'leaf', dhPlantDark: 'leaf', dhSakura: 'leaf', dhBougain: 'leaf',
-  dhRock: 'rock', dhRockDark: 'rock', dhRockGrey: 'rock', dhDirt: 'dirt', dhDirtDark: 'dirt', dhGrass: 'grass', dhGrassDry: 'grass', dhNeedles: 'grass',
+  dhRock: 'rock', dhRockDark: 'rock', dhRockGrey: 'rock', dhDirt: 'dirt', dhDirtDark: 'dirt', dhDirtLine: 'dirt', dhDirtLoose: 'dirt', dhGrass: 'grass', dhGrassDry: 'grass', dhNeedles: 'grass',
   dhPine: 'needle', dhPineLight: 'needle', dhPineDeep: 'needle', dhBark: 'bark',
   dhTent: 'cloth', dhTentRed: 'cloth', dhBanner: 'cloth', dhBannerYellow: 'cloth', dhLaundry: 'cloth', dhLaundryBlue: 'cloth', dhLaundryPink: 'cloth', dhAwning: 'cloth', dhAwningStripe: 'cloth',
 };
@@ -735,7 +737,7 @@ const VERT_BODY = `
 const fragDecl = (n) => `
 precision highp sampler2DArray;
 uniform sampler2DArray uDhInk;
-uniform vec2 uDhSurf[ ${n} ];
+uniform vec4 uDhSurf[ ${n} ];
 varying float vDhPat;
 varying vec3 vDhP;
 varying vec3 vDhN;
@@ -744,11 +746,16 @@ varying vec3 vDhN;
  * The surface's place on its texture is the world's: a floor by x and z, a
  * wall by its long axis and its height, a slope (a roof, a ramp) with v
  * running down it, which is the way tiles and boards are laid.
+ *
+ * THE SECOND READ is the paint at a hill's scale. For most surfaces that is
+ * the plain wash. Rock reads its own strata again ten times the size, or a
+ * red wall two hundred metres off, where a stone's own marks have gone to a
+ * flat grey, is a flat red sheet: one drawing, seen near and seen far.
  */
 const fragBody = (wide) => `
   {
     int dhL = int( vDhPat + 0.5 );
-    vec2 dhS = uDhSurf[ dhL ];
+    vec4 dhS = uDhSurf[ dhL ];
     vec3 dhA = abs( vDhN );
     vec2 dhUv = dhA.y > 0.55 * length( vDhN )
       ? ( dhA.x > dhA.z ? vec2( vDhP.z, vDhP.x * sign( vDhN.x ) ) : vec2( vDhP.x, vDhP.z * sign( vDhN.z + 1e-6 ) ) )
@@ -756,7 +763,9 @@ const fragBody = (wide) => `
     if ( dhA.y > 0.55 * length( vDhN ) ) dhUv.y = -dhUv.y;
     vec2 dhK = texture( uDhInk, vec3( dhUv * dhS.x, float( dhL ) ) ).rg;
     float dhT = 0.76 + 0.48 * dhK.g;
-    ${wide ? 'dhT *= 0.9 + 0.2 * texture( uDhInk, vec3( dhUv * 0.041, 0.0 ) ).g;' : ''}
+    ${wide ? `vec2 dhW = texture( uDhInk, vec3( dhUv * dhS.z, dhS.w > 0.0 ? float( dhL ) : 0.0 ) ).rg;
+    dhT *= 0.9 - 0.46 * dhS.w + ( 0.2 + 0.92 * dhS.w ) * dhW.g;
+    dhK.r = max( dhK.r, dhW.r * dhS.w );` : ''}
     diffuseColor.rgb *= dhT;
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.2, 0.17, 0.26 ), dhK.r * dhS.y );
   }
@@ -779,7 +788,7 @@ export function skinOf(root, { low = false, anisotropy = 1 } = {}) {
       byHex.set(spec.c, LAYER[surface]);
     }
   }
-  const surf = SURFACE_NAMES.map((n) => new THREE.Vector2(1 / SURFACES[n].m, SURFACES[n].ink));
+  const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / SURFACES[n].m, SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.041, SURFACES[n].far ? 1 : 0));
   const uniforms = { uDhInk: { value: shared }, uDhSurf: { value: surf } };
   const made = new Map();
   const wide = !low;

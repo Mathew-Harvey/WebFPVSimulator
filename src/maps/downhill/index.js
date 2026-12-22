@@ -154,6 +154,34 @@ function drawSlab(kit, course, ground, paint) {
       }
     }
   }
+  /*
+   * THE LINE EVERYBODY RIDES, worn into the surface: a band down the course
+   * wandering as a pack's wheels do, wide to the outside of a corner and
+   * tight across its middle, and what the wheels throw lying along both
+   * edges, with a rut down the middle of it in dirt. The same slab cut
+   * across in seven and coloured, so it cannot flicker against the surface
+   * and it is no draw call.
+   */
+  const WEAR = {
+    dhDirt: ['dhDirtLoose', 'dhDirt', 'dhDirtLine', 'dhDirtDark', 'dhDirtLine', 'dhDirt', 'dhDirtLoose'],
+    dhCobble: ['dhCobbleEdge', 'dhCobble', 'dhCobbleLine', 'dhCobbleLine', 'dhCobbleLine', 'dhCobble', 'dhCobbleEdge'],
+  };
+  const turn = (s) => {
+    const a = pointAt(course, Math.max(0, s - 5), {});
+    const b = pointAt(course, Math.min(course.length, s + 5), {});
+    return a.hx * b.hz - a.hz * b.hx;
+  };
+  const cuts = (s, half) => {
+    const n = (cell, salt) => paintNoise(s, 0.5, cell, salt) - 0.5;
+    const mid = half * (0.5 * n(17, 31) + 0.75 * Math.max(-0.6, Math.min(0.6, turn(s))));
+    const w = Math.max(0.28, half * (0.24 + 0.16 * n(5, 33)));
+    const e = (salt) => half - half * (0.16 + 0.2 * n(3.1, salt) + 0.14 * n(1.3, salt + 1));
+    const lo = Math.max(-half + 0.5, mid - w);
+    const hi = Math.min(half - 0.5, mid + w);
+    const r = mid + 0.7 * w * n(7, 39);
+    const t = 0.05 + 0.12 * Math.max(0, n(2.3, 41) + 0.35);
+    return [-half, Math.min(-e(35), lo - 0.1), lo, r - t, r + t, hi, Math.max(e(37), hi + 0.1), half];
+  };
   const inRamp = (s) => ramps.some(([a, b]) => s > a + 0.01 && s < b - 0.01);
   const bins = new Map();
   const bin = (chunk, m) => {
@@ -178,6 +206,10 @@ function drawSlab(kit, course, ground, paint) {
       s,
       h: station.h,
       leg,
+      half,
+      lx,
+      lz,
+      at: [P.x, P.z],
       L: [P.x + lx * half, P.z + lz * half],
       R: [P.x - lx * half, P.z - lz * half],
     };
@@ -201,8 +233,21 @@ function drawSlab(kit, course, ground, paint) {
     const b1 = [prev.R[0], ph, prev.R[1]];
     const c1 = [cur.R[0], qh, cur.R[1]];
     const d1 = [cur.L[0], qh, cur.L[1]];
-    /* a riser faces back up the course, a tread up */
-    if (cur.s - prev.s < 1e-6 && cur.h > prev.h) {
+    const wear = cur.s - prev.s < 1e-6 ? null : WEAR[m];
+    if (wear) {
+      const u = cuts(prev.s, prev.half);
+      const v = cuts(cur.s, cur.half);
+      for (let q = 0; q < wear.length; q += 1) {
+        const into = bin(chunk, wear[q]);
+        const on = (e, o) => [e.at[0] - e.lx * o, e.h, e.at[1] - e.lz * o];
+        const a2 = on(prev, u[q]);
+        const b2 = on(prev, u[q + 1]);
+        const c2 = on(cur, v[q + 1]);
+        const d2 = on(cur, v[q]);
+        into.pos.push(...a2, ...b2, ...c2, ...a2, ...c2, ...d2);
+      }
+    } else if (cur.s - prev.s < 1e-6 && cur.h > prev.h) {
+      /* a riser faces back up the course, a tread up */
       b.pos.push(...a1, ...c1, ...b1, ...a1, ...d1, ...c1);
     } else {
       /* a tread seen from above, a riser seen from down the course */

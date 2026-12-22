@@ -109,6 +109,9 @@ function cut(poly, k, t) {
   return [under, over];
 }
 
+/* A node and the eight round it, and how much each counts. */
+const ROUND = [[0, 0, 0.25], [-1, 0, 0.125], [1, 0, 0.125], [0, -1, 0.125], [0, 1, 0.125], [-1, -1, 0.0625], [1, -1, 0.0625], [-1, 1, 0.0625], [1, 1, 0.0625]];
+
 /*
  * `paint` is { fields(slope, h, x, z) -> [f0, f1], bands: [[limit,
  * material] ...] over f0 (the last limit Infinity; a material may be a pair
@@ -138,7 +141,16 @@ export function drawHill(kit, ground, paint, ends) {
       const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * step);
       const gz = (at(i, j + 1) - at(i, j - 1)) / (2 * step);
       const l = Math.sqrt(gx * gx + gz * gz + 1);
-      const f = paint.fields(l > 1 ? Math.sqrt(gx * gx + gz * gz) : 0, y, x, z);
+      /* the paint goes by the slope of the ground round about, not of the
+       * one cell: a single steep node paints a red triangle on a brown hill,
+       * and that is a polygon and not a patch of scree */
+      let slope = 0;
+      for (const [a, b, w] of ROUND) {
+        const sx = (at(i + a + 1, j + b) - at(i + a - 1, j + b)) / (2 * step);
+        const sz = (at(i + a, j + b + 1) - at(i + a, j + b - 1)) / (2 * step);
+        slope += w * Math.sqrt(sx * sx + sz * sz);
+      }
+      const f = paint.fields(slope, y, x, z);
       nodes[j * n + i] = [x, y, z, -gx / l, 1 / l, -gz / l, f[0], f[1]];
     }
   }
@@ -212,15 +224,18 @@ export { noise as paintNoise };
 
 /*
  * `list` is B.pines: { x, y, z, h, r, light, near } with y the foot of the
- * trunk and r the lowest boughs' reach. Four tiers with a ragged hem near
- * the line, three plainer ones past it, and three of six sides on Low.
+ * trunk and r the lowest boughs' reach. Six tiers with a ragged hem near
+ * the line, five plainer ones past it, and three of six sides on Low.
  */
 export function drawPines(kit, list, low) {
   const bins = new Bins();
   for (const t of list) {
     const near = t.near && !low;
-    const tiers = near ? 5 : (low ? 3 : 4);
-    const sides = near ? 16 : (low ? 6 : 10);
+    const tiers = near ? 6 : (low ? 3 : 5);
+    const sides = near ? 26 : (low ? 6 : 14);
+    /* how far up the last tier starts: high, or the top of every tree is one
+     * plain cone */
+    const climb = low ? 0.86 : 0.98;
     const chunk = chunkOf(t.x, t.z);
     const base = 1.25;
     const top = t.h;
@@ -240,8 +255,8 @@ export function drawPines(kit, list, low) {
     };
     for (let k = 0; k < tiers; k += 1) {
       const u = k / tiers;
-      const y0 = t.y + base + (top - base) * (u * 0.86);
-      const y1 = k === tiers - 1 ? t.y + top : t.y + base + (top - base) * Math.min(0.97, u * 0.86 + 0.44 - 0.12 * u);
+      const y0 = t.y + base + (top - base) * (u * climb);
+      const y1 = k === tiers - 1 ? t.y + top : t.y + base + (top - base) * Math.min(0.97, u * climb + 0.44 - 0.12 * u);
       const rk = t.r * (1 - 0.8 * u) * (0.93 + 0.14 * hash2(k, Math.round(seed * 999), 3));
       const spin = seed * 6.28 + k * 1.1;
       const b = bins.of(chunk, tone[k % 2]);
@@ -251,7 +266,7 @@ export function drawPines(kit, list, low) {
       for (let i = 0; i < sides; i += 1) {
         const a = spin + (i / sides) * 6.28318;
         const tip = i % 2 === 0;
-        const jag = low ? 1 : (tip ? 1.06 + 0.1 * hash2(i, k, 5) : 0.76);
+        const jag = low ? 1 : (tip ? 1.02 + 0.14 * hash2(i, k, 5) : 0.84);
         const r = rk * jag;
         const y = y0 - (low ? 0 : (tip ? 0.1 * rk : -0.13 * rk));
         const c = Math.cos(a);

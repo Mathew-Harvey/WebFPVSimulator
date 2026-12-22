@@ -61,6 +61,9 @@ export const MATERIALS = {
   dhStone: { c: 0xa8a49c, tint: 0x5c5a76 },
   dhStoneDark: { c: 0x7c7872, tint: 0x46445a },
   dhCobble: { c: 0x9a8e80, tint: 0x54506a, noCast: true },
+  /* the setts the tyres have worn pale, and the mossy ones at the kerb */
+  dhCobbleLine: { c: 0xb0a494, tint: 0x605c78, noCast: true },
+  dhCobbleEdge: { c: 0x84806c, tint: 0x484a5e, noCast: true },
   dhAsphalt: { c: 0x5a5860, tint: 0x36344a, noCast: true },
   dhLine: { c: 0xf4f0e6, tint: 0x8a83a8, noCast: true },
   dhRail: { c: 0x8a8c96, tint: 0x4a4a60 },
@@ -91,6 +94,9 @@ export const MATERIALS = {
   dhRockGrey: { c: 0x9a8e86, tint: 0x524a62 },
   dhDirt: { c: 0xc89a62, tint: 0x6a4a4e, noCast: true },
   dhDirtDark: { c: 0x9a6c44, tint: 0x4e3444 },
+  /* where the tyres run and where the loose stuff they throw has landed */
+  dhDirtLine: { c: 0xa87a4a, tint: 0x5a3e48, noCast: true },
+  dhDirtLoose: { c: 0xd8b07a, tint: 0x745458, noCast: true },
   dhGrass: { c: 0x8aa65a, tint: 0x3e5250 },
   dhGrassDry: { c: 0xb8b06a, tint: 0x5c5650 },
   dhNeedles: { c: 0x7a6a4a, tint: 0x40344a },

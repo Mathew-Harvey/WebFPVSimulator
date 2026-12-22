@@ -67,7 +67,7 @@ function person(pose, lite) {
     P.tube = (hex, pts, rad, opts) => {
       const small = typeof rad === 'number' ? rad < 0.03 && !(opts && opts.keep) : false;
       if (!small) {
-        tube(hex, pts, rad, { ...opts, round: 6, along: pts.length - 1, caps: 1 });
+        tube(hex, pts, rad, { ...opts, round: typeof rad !== 'number' && Math.max(...rad) > 0.09 ? 10 : 6, along: pts.length - 1, caps: 1 });
       }
     };
   }
@@ -75,12 +75,14 @@ function person(pose, lite) {
   for (const s of [-1, 1]) {
     const z = s * 0.1;
     P.tube(SHOE, [[-0.05, 0.05, z], [0.13, 0.045, z * 1.15]], [0.055, 0.045], { ...o, along: 2, flat: 0.8 });
-    P.tube(PANTS, [[0, 0.07, z], [0.012, 0.44, z * 0.98], [0, 0.86, z * 0.8]], [0.055, 0.07, 0.08], { ...o, along: 4 });
+    P.tube(PANTS, [[0, 0.07, z], [0.012, 0.44, z * 0.92], [0, 0.82, z * 0.66]], [0.055, 0.068, 0.07], { ...o, along: 4 });
   }
   const lean = pose.lean || 0;
   const at = (x, y, z) => [x + lean * (y - 0.85), y, z];
   P.tube(PANTS, [at(0, 0.8, 0), at(0, 0.92, 0)], [0.118, 0.122], { ...o, round: 12, along: 1, flat: 0.72 });
-  P.tube(SHIRT, [at(0, 0.8, 0), at(0.012, 1.08, 0), at(0.0, 1.32, 0), at(-0.006, 1.42, 0)], [0.162, 0.156, 0.168, 0.1], { round: 14, along: 6, flat: 0.72 });
+  /* the hem stands clear of the legs all round, at six sides as at
+   * fourteen, or a leg comes through it and it reads as torn */
+  P.tube(SHIRT, [at(0, 0.78, 0), at(0.012, 1.08, 0), at(0.0, 1.32, 0), at(-0.006, 1.42, 0)], [0.182, 0.164, 0.17, 0.1], { round: 14, along: 6, flat: 0.72 });
   P.tube(SKIN, [at(0, 1.42, 0), at(0.01, 1.5, 0)], [0.05, 0.048], { ...o, along: 1 });
   const hx = 0.015 + lean * 0.75;
   P.tube(SKIN, [[hx, 1.535, 0], [hx + 0.008, 1.66, 0]], [0.088, 0.096], { round: 14, along: 3 });

@@ -49,6 +49,8 @@ const said = (p) => p.then(() => '', (e) => e.message);
 const TIMES = [
   ['dhsteps', 'assist', 91000], ['dhsteps', 'manual', 88000], ['dhridge', 'assist', 101000], ['dhridge', 'manual', 97000],
   ['gtring', 'assist', 101000], ['gtring', 'manual', 98000],
+  ['gtparco', 'assist', 118000], ['gtardennes', 'manual', 149000],
+  ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
 ];
 const MARKS = [
   ['drift', 'run', 88], ['ekimae', 'run', 71], ['dock', 'run', 64], ['built', 'run', 93],

@@ -4636,7 +4636,7 @@ async function sceneDownhill() {
     check('and says so', /Filmed by Kite Runner/.test(await page.evaluate("document.querySelector('.ride-panel').textContent")));
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a rider\'s in a room', ['Back to the top', 'Change the camera', 'Film the riders instead', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));
+    check('the pause menu is a rider\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad', 'Downhill'].every((x) => rows.includes(x)), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the bike, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
@@ -4766,7 +4766,7 @@ async function sceneSurf() {
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
     const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('the pause menu is a surfer\'s in a room', ['Change the camera', 'Film the surfers instead'].every((x) => rows.includes(x)) && !rows.includes('Change the waves'), rows.join(', '));
+    check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
     check('off the board, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
@@ -4897,7 +4897,7 @@ async function sceneGt() {
     await wait(1500);
     check('the race does not stop for a menu', await page.evaluate(`(${R}).race.clock`) > at + 0.4);
     const pause = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
-    check('and the menu is a driver\'s, in a room', ['Change the camera', 'Help', 'Film the cars instead'].every((x) => pause.includes(x)), pause.join(', '));
+    check('and the menu is a driver\'s, in a room', ['Camera', 'Help', 'Film from a quad'].every((x) => pause.includes(x)), pause.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('resume'); return 1; })()");
     check('over the line, the table', await page.until(`(${R}).table === true`, 180000).then(() => true, () => false));

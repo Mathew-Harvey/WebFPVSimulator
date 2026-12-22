@@ -42,6 +42,7 @@ import { LandBins, landPaint } from '../downhill/land.js';
 import { skinOf } from '../downhill/skin.js';
 import { buildCrowd } from '../downhill/crowd.js';
 import { gradeOf, lightOf } from '../downhill/light.js';
+import { uploadTraffic } from '../built/traffic.js';
 import { Film } from '../../game/film.js';
 import { unwire } from './wire.js';
 import { buildSpray } from './spray.js';
@@ -280,7 +281,7 @@ export async function buildMap(shell, onProgress, options) {
   gradeOf(map.post, SKY);
   map.id = 'surf';
   map.source = 'surf';
-  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads', 'backdrop']) {
+  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads', 'backdrop', 'groundPaint']) {
     const m = map.scene.getObjectByName(nm);
     if (m) {
       m.visible = false;
@@ -448,6 +449,8 @@ export async function buildMap(shell, onProgress, options) {
       p.x = f.x;
       p.y = f.y;
       p.z = f.z;
+      /* the bots film from in front of the wave, never from inside it */
+      p.side = f.hz >= 0 ? -1 : 1;
       p.hx = f.hx;
       p.hz = f.hz;
       p.tx = f.hx;
@@ -468,10 +471,43 @@ export async function buildMap(shell, onProgress, options) {
     }
     return people;
   };
+  /* How low a bot's camera may be: over the water, or in the barrel. */
+  const floor = (x, y, z) => {
+    if (y > brk.size.h * 1.4) {
+      return 0.6;
+    }
+    const D = brk.depth(x, y, z, clock.t);
+    return (D.wet ? D.top : D.under) + 0.6;
+  };
   map.filmGame = {
+    floor,
     film, zones: film.zones, posed, kicker: NAME, words: WORDS, riders: NAMES.slice(0, RIDERS).map((name, slot) => ({ slot, name })), ride: null,
   };
   const wire = {};
+  /*
+   * THE SHELL'S CAMERA GAME IS THE CARS' (src/main.js trafficOn): the judge is
+   * fed where the module's vehicles are. A surfer is nobody's vehicle, the
+   * wave they are on is a sum the plant has never heard of, so the module
+   * is given the one it needs to have any, up and down a line sixty
+   * metres under the sea where nothing flies, and who is filmed is `posed` above.
+   */
+  const keel = [0, 40].map((x) => ({ x, y: -60, z: 0 }));
+  map.traffic = {
+    roads: [{
+      index: 0, points: keel, closed: false, element: 'surf-keel', lane: 0, reverse: false, length: 40, modulePoints: 2, line: null,
+    }],
+    vehicles: [{
+      slot: 0, road: 0, offset: 0, topSpeed: 1, lateral: 1, drift: 0, length: 1, width: 0.5, height: 0.5, clearance: 0, kind: 'train', style: 'dh', variant: 1, seed: 1, element: 'surf-keel-0', name: '',
+    }],
+    problems: [],
+    drawn: [],
+    field: null,
+  };
+  map.restKeepOut = null;
+  map.uploadTraffic = (sim) => uploadTraffic(sim, map.traffic);
+  map.chaseCars = () => [];
+  map.poseCars = () => {};
+  map.carTick = () => {};
   map.downhill = {
     id: 'surf',
     /* the game there is to get on: surfing, and not a bike */
@@ -496,6 +532,27 @@ export async function buildMap(shell, onProgress, options) {
     clear: (a, b) => clearOf(brk, a, b, clock.t),
     /* whether a place is under the water, for a quad */
     wet: (x, y, z) => y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet,
+    /* who a quad has flown into, or null: a surfer is solid too */
+    hit(x, y, z) {
+      for (const f of surfers.all) {
+        if (f && f.on && f.state !== DOING.out && Math.abs(f.y - y) < 2.4) {
+          const u = Math.max(0, Math.min(1.7, (x - f.x) * f.nx + (y - f.y) * f.ny + (z - f.z) * f.nz));
+          if (Math.hypot(x - f.x - f.nx * u, y - f.y - f.ny * u, z - f.z - f.nz * u) < 0.5) {
+            return f;
+          }
+        }
+      }
+      return null;
+    },
+    /* and what the sea does about one that is */
+    splash(x, y, z) {
+      const top = Math.max(y, brk.depth(x, y, z, clock.t).top);
+      for (let i = 0; i < 26; i += 1) {
+        const a = i * 2.4;
+        const r = 1 + (i % 5) * 0.9;
+        water.spray.put(clock.t, x + Math.cos(a) * 0.4, top, z + Math.sin(a) * 0.4, brk.speed * 0.4 + Math.cos(a) * r, 4 + (i % 7) * 1.5, Math.sin(a) * r, 0.22 + (i % 4) * 0.1, 0.9 + (i % 3) * 0.25, i % 2);
+      }
+    },
     clock,
     setSize,
     get brk() { return brk; },

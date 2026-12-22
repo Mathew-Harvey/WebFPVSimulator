@@ -7,7 +7,7 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch]
+ *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,surfsave]
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -1873,11 +1873,58 @@ async function sceneSurfTouch() {
       check('a drag right on the left half steers right, with Speed held', await until(`${R} return r.touch.steer > 0.5 && r.touch.drive;`, 5000));
       await touch('touchEnd', []);
       check('and thumbs off lets go of both', await until(`${R} return r.touch.steer === 0 && !r.touch.drive;`, 5000));
+      /* fallen off, with the marks up, what to do next time and the way on */
+      await ev(`${R} const real = r.read; r.read = () => Object.assign(r.sticks, { steer: 0, drive: r.model.state === 'tow' ? 1 : 0, stall: r.model.state === 'ride' ? 1 : 0, pop: false }); let n = 0; while (r.state !== 'over' && n < 6000) { r.frame(1000 / 60, null, false); n += 1; } for (let i = 0; i < 75; i += 1) r.frame(1000 / 60, null, false); r.read = real; return n;`);
+      const mess = await ev("const m = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent || !e.textContent) return null; const b = e.getBoundingClientRect(); return { left: b.left + 5, right: b.right - 5, top: b.top + 5, bottom: b.bottom - 5 }; }; const all = ['.surf-heat', '.surf-note', '.ride-tip', '.surf-hud .ride-top', '.ride-t-again', '.ride-t-cam', '.ride-t-hop', '.ride-t-brake'].map((c) => [c, m(c)]).filter((q) => q[1]); const out = []; for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) { const [a, b] = [all[i][1], all[j][1]]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(all[i][0] + ' on ' + all[j][0]); } return { up: all.map((q) => q[0]), out };");
+      check('between waves the marks, the advice and the way on are up, and apart', ['.surf-heat', '.surf-note', '.ride-tip'].every((c) => mess.up.includes(c)) && mess.out.length === 0, JSON.stringify(mess));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
       await page.close();
     }
+  }
+}
+
+/*
+ * THE FILM OF A HEAT, in the Steam edition: that it is the heat that was
+ * surfed, wave for wave, through its cuts and its slow parts, and that it is
+ * saved to a file by the shell under the heat's own name.
+ */
+async function sceneSurfSave() {
+  console.log('surfsave: a heat kept on Steam');
+  const page = await openPage({
+    root: ROOT, width: 960, height: 540, url: '/index.html?map=surf&fly=1', seed: [PAD_SEED, DESK_SEED],
+  });
+  const { ev, until } = asks(page);
+  const R = 'const r = window.__ride();';
+  try {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'surf');", 150000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev("window.__ui.onRide('start'); return 1;");
+    await until('return Boolean(window.__ride() && window.__ride().setup)', 20000);
+    await page.tap('Enter');
+    const done = await ev(`${R} const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); const real = r.read;
+      r.read = () => b.think(r.model, 1 / 60, r.t); let n = 0; window.__seen = [];
+      while (r.state !== 'done' && n < 12000) { r.frame(1000 / 60, null, false); n += 1; const q = r.take[r.take.length - 1]; if (n % 131 === 0 && r.state === 'ride' && q) window.__seen.push([q.w, q.t, q.x, q.y, q.z]); if (n % 200 === 0) await new Promise((k) => setTimeout(k, 0)); }
+      r.read = real; return { state: r.state, n };`);
+    check('a heat is surfed', done.state === 'done', JSON.stringify(done));
+    await page.tap('KeyF');
+    check('its film is up, with Save film on it', await until("return [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent));", 5000));
+    const off = await ev(`${R} r.screen.setPlaying(false); let worst = 0; let n = 0; const S = r.people.self; for (const [w, t, x, y, z] of window.__seen) { const q = r.film.find((f) => f.w === w && f.t >= t - 1e-6); if (!q) continue; r.screen.seek(q.at * 1000); r.playEdit(0); n += 1; worst = Math.max(worst, Math.hypot(S.x - r.at.brk.crestX(q.k, r.t) - x, S.y - y, S.z - z)); } return [n, worst];`);
+    check('it is the actual heat: the surfer is where they were', off[0] > 20 && off[1] < 0.4, off.join(' and '));
+    check('with slow parts in it', await ev(`${R} return r.film.some((q) => q.pace < 0.6) && r.film.some((q) => q.pace > 0.99);`));
+    /* a couple of seconds of it, or this check is an hour of drawing */
+    await ev(`${R} const k = r.film.findIndex((q) => q.at > 2.4); r.film.length = k; r.edit.end = r.film[k - 1].at; r.edit.i = 0; r.screen.film.ms = r.edit.end * 1000; return 1;`);
+    await ev("[...document.querySelectorAll('.fs button')].find((b) => /Save film$/.test(b.textContent)).click(); return 1;");
+    check('a film goes to the shell', await until("return window.__desk.calls.includes('close');", 120000), await ev('return window.__desk.calls.join()'));
+    const d = await ev('const D = window.__desk; return { bytes: D.bytes, open: D.calls[0] };');
+    check('with a picture in it, under the heat\'s own name', d.bytes > 60000 && /^open webFPV Ryujin Point .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
+    check('the end of it says where, and nothing about buying', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !document.querySelector('.fs-steam');", 5000));
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
   }
 }
 
@@ -2374,6 +2421,7 @@ try {
   if (wanted('gtquad')) await sceneDriftBots('gtring', 'Ryusei Ring');
   if (wanted('surffilm')) await sceneDriftBots('surf', 'Ryujin Point');
   if (wanted('surf')) await sceneSurf();
+  if (wanted('surfsave')) await sceneSurfSave();
   if (wanted('surftouch')) await sceneSurfTouch();
   /* The goat map's score box: its arrow at the garage is up in a fight
    * too, by the owner's word of 2026-11-11 (sceneHerd). */

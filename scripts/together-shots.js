@@ -4728,12 +4728,15 @@ async function sceneSurf() {
     await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
     const guest = `${DH}.bikes.guests.find((g) => g.on && g.name === 'Kite Runner')`;
     check('the friend on a board is drawn on one, and not as a quad', await page.until(`Boolean(${guest})`, 60000).then(() => true, () => false));
-    /* The closest of a dozen readings: a slow page's last frame is old by
-     * the time it is asked, and that is the frame's age and not the sea's. */
+    /* Each reading is taken on a frame as it is drawn, with the time it was,
+     * and held to what the sea should have been then: how long the page takes
+     * to draw one, or to answer, is not in it. The closest of a dozen, for the
+     * readings the machine held up between the two. */
     let off = 9;
     for (let i = 0; i < 12; i += 1) {
-      const its = await page.evaluate(`${DH}.clock.t`);
-      off = Math.min(off, Math.abs(((sea() - its + 2700) % 5400) - 2700));
+      const [its, at] = await page.evaluate(`new Promise((r) => requestAnimationFrame(() => r([${DH}.clock.t, Date.now()])))`);
+      const then = sea() - (Date.now() - at) / 1000;
+      off = Math.min(off, Math.abs((((then - its + 2700) % 5400) + 5400) % 5400 - 2700));
       await wait(130);
     }
     check('and the two seas are one sea', off < 0.35, `${off.toFixed(3)} s apart`);

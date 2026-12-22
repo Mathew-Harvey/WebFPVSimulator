@@ -365,6 +365,39 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   check('weight back in a turn off the top is a tail slide', slid.seen.some((q) => q.name === 'Tail slide'));
 }
 {
+  /* What the page says of a barrel is true: in Assisted, somebody who holds
+   * the key when it says one is coming, and does no more, is in one. */
+  let had = 0;
+  let of = 0;
+  for (const size of ['clean', 'heavy', 'giant']) {
+    const B = makeBreak(size);
+    for (let k = 0; k < SET.length; k += 1) {
+      const m = new SurfModel(B, 'assist');
+      let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      m.reset(k, t);
+      let tube = 0;
+      while (m.state !== 'down' && m.state !== 'out' && m.z < 200) {
+        const s = { steer: 0, drive: 0, stall: 0, pop: false };
+        const said = m.state === 'ride' && m.ph >= -3 && m.ph <= 0.2 && m.tube === 0 && B.lineAt(k, m.z + 24)[2] > 0.7;
+        if (m.state === 'tow') s.drive = m.ph > -1.9 ? 1 : 0;
+        else if (m.tube > 0) {
+          s.drive = m.ph > 1 ? 1 : 0;
+          s.stall = m.ph < 0.2 ? 1 : 0;
+        } else if (said) s.stall = 1;
+        else if (m.ph > 0.2) s.drive = 1;
+        else if (m.ph < -3) s.steer = -1;
+        m.step(SURF_STEP, s, t);
+        t += SURF_STEP;
+        tube = Math.max(tube, m.tube);
+        m.tricks.length = 0;
+      }
+      of += 1;
+      had += tube > 0.6 && m.state !== 'down' ? 1 : 0;
+    }
+  }
+  check('a hand that only does what the tip says gets a barrel on every wave, and out of it', had === of, `${had} of ${of}`);
+}
+{
   /* The lesson: nothing in it is passed by waiting, and hands that make the
    * moves are through it. */
   const L = new SurfLesson();

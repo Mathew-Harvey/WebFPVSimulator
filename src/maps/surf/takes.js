@@ -43,7 +43,19 @@ const AFTER = 5;
 export const NAMES = ['Kaia', 'Tama', 'Noa', 'Ren', 'Isla', 'Bodhi'];
 const SKILLS = [0.7, 0.55, 0.95, 0.8, 0.6, 0.9];
 
+/* One ride, start to finish. */
 export function rideWave(brk, k, skill, seed) {
+  const it = rideSteps(brk, k, skill, seed);
+  let r = it.next();
+  while (!r.done) {
+    r = it.next();
+  }
+  return r.value;
+}
+
+/* The same, stopping for breath: a ride is a tenth of a second of work, and
+ * a page that is up cannot be still for that. */
+function* rideSteps(brk, k, skill, seed) {
   const m = new SurfModel(brk, 'manual');
   const bot = new SurfBot(skill, seed);
   const card = new WaveCard();
@@ -56,6 +68,9 @@ export function rideWave(brk, k, skill, seed) {
   let sprung = 0;
   for (let n = 0; n < 240 * 60 && over < AFTER; n += 1) {
     const t = start + n * SURF_STEP;
+    if (n % 240 === 239) {
+      yield;
+    }
     if (n % STEPS === 0) {
       rows.push(
         m.x - brk.crestX(k, t), m.y, m.z, m.fx, m.fy, m.fz, m.nx, m.ny, m.nz,
@@ -86,13 +101,19 @@ export function rideWave(brk, k, skill, seed) {
   };
 }
 
-/* A ride for each wave of the set: the first of a few tries that is worth
- * watching, since nobody films a surfer who falls at the start. */
-export function takesOf(brk) {
-  return SET.map((w, k) => {
+/* The rope of wave k is taken here, seconds into the wave's own time. */
+export const startOf = (brk, k) => brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+
+/*
+ * A ride for each wave of the set: the first of a few tries that is worth
+ * watching, since nobody films a surfer who falls at the start. `out[k]` is
+ * there as soon as it is known, in the order they are wanted.
+ */
+export function* takeSteps(brk, out, order = SET.map((w, k) => k)) {
+  for (const k of order) {
     let best = null;
     for (let i = 0; i < 4; i += 1) {
-      const r = rideWave(brk, k, SKILLS[k], 11 + k * 7 + i * 31);
+      const r = yield* rideSteps(brk, k, SKILLS[k], 11 + k * 7 + i * 31);
       if (!best || r.n + (r.made ? 200 : 0) > best.n + (best.made ? 200 : 0)) {
         best = r;
       }
@@ -100,8 +121,16 @@ export function takesOf(brk) {
         break;
       }
     }
-    return best;
-  });
+    out[k] = best;
+  }
+}
+
+export function takesOf(brk) {
+  const out = [];
+  for (const step of takeSteps(brk, out)) {
+    void step;
+  }
+  return out;
 }
 
 /*

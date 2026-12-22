@@ -78,16 +78,17 @@ const KIT_NAMES = ['Sunrise', 'Plum', 'Tangerine', 'Blossom', 'Lemon', 'Paper'];
 const css = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
 /* What to do about each way of falling off, said once it has happened. */
+/* {go} and {back} are said as whatever is in the pilot's hands. */
 const NEXT_TIME = {
   lip: 'Turn down before it lands, or get in deeper and let it go over you.',
   falls: 'You went up with the lip. Turn sooner under it.',
-  shut: 'Go faster inside: weight forward, and aim for the light.',
+  shut: 'Go faster inside: hold {go} and aim for the light.',
   foam: 'The white water caught you. Stay ahead of it.',
   hard: 'Too high to land. Come down on the steep part of the face.',
   side: 'Straighten the board before it touches.',
   curtain: 'Stay behind the curtain until it opens in front of you.',
   grab: 'Let go of the board before you land.',
-  over: 'Start the flip as soon as you leave the lip, and stop leaning back once you are round.',
+  over: 'Start the flip as soon as you leave the lip, and let {back} go once you are round.',
 };
 
 const PREF_KEY = 'webfpv.surf.v1';
@@ -110,6 +111,9 @@ function writeJson(key, v) {
 
 /* The lenses, vertical degrees, and where the bot quad hangs, metres off the
  * surfer: out from the face, up, and back down the line. */
+/* How long a tip is up, and how long before the same one is said again, s. */
+const TIP_READ = 3.2;
+const TIP_REST = 14;
 const FOV = 70;
 const FOV_FAST = 9;
 const FOV_BOARD = 86;
@@ -138,6 +142,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TAKE_EVERY = 1 / 30;
 /* How often a page in a room says its marks again, with nothing new. */
 const TELL_MS = 6000;
+/* What a frame behind the set up page gives to working out who is out there. */
+const DEMO_MS = 5;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -182,7 +188,11 @@ export class Surf {
     this.look = null;
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
+    this.eyes = false;
     this.fov = FOV;
+    this.saidAt = new Map();
+    this.give = 0;
+    this.eyes = false;
     this.filmers = new Map();
     this.friend = 0;
     this.sent = {
@@ -403,7 +413,31 @@ export class Surf {
     if (m.ph < -3) {
       return `You are out ahead of it. Hold ${this.hand('left')} to turn back to the lip.`;
     }
-    return this.at.brk.lineAt(m.k, m.z + 24)[2] > 0.7 ? `A barrel is coming. Hold ${this.hand('back')} and let it cover you.` : '';
+    if (this.at.brk.lineAt(m.k, m.z + 24)[2] <= 0.7) {
+      return '';
+    }
+    /* the lip takes a few seconds to catch up, and a hand that is doing it
+     * right is told so before it gives up */
+    return m.ph > -0.9 && m.quit > 0.5 ? `Keep holding ${this.hand('back')}. The lip is nearly over you.` : `A barrel is coming. Hold ${this.hand('back')} and let it cover you.`;
+  }
+
+  /*
+   * A line is read once and then it is in the way: it is up for as long as it
+   * takes to read, and the same one is not said again for a while. What to
+   * press for the next wave stays, because nothing else is going on.
+   */
+  brief(text) {
+    const R = this.saidAt;
+    if (!text || this.state !== 'ride') {
+      return text;
+    }
+    const was = R.get(text);
+    const now = this.t;
+    if (was === undefined || now < was || now - was > TIP_REST) {
+      R.set(text, now);
+      return text;
+    }
+    return now - was < TIP_READ ? text : '';
   }
 
   say(text, ms = 1300, gain = '') {
@@ -514,7 +548,7 @@ export class Surf {
     }
     const early = !fell && m.z < 60;
     if (fell || early) {
-      this.note = fell ? NEXT_TIME[m.why] || '' : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
+      this.note = fell ? (NEXT_TIME[m.why] || '').replace(/\{(\w+)\}/g, (a, k) => this.hand(k)) : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
       this.noteMs = 3600;
     }
     this.won('on', {
@@ -864,34 +898,82 @@ export class Surf {
    * waves, by a figure in the pilot's colours, from the bot quad.
    */
   demo() {
-    const T = this.people.learn();
     this.state = 'page';
-    this.k += SET.length - (((this.k % SET.length) + SET.length) % SET.length) + 1;
-    const take = T[((this.k % T.length) + T.length) % T.length];
-    const from = this.k * this.at.brk.period;
-    this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3), i: 0 };
-    this.t = from + take.go + 1.2;
-    this.people.keep(this.k);
+    this.ridden = null;
+    this.peeling = false;
+    this.people.self.on = false;
     this.people.alone(false);
     this.people.filmCut();
     this.off = null;
     this.goAt = 0;
   }
 
-  playDemo(dt) {
-    const D = this.ridden;
-    const S = this.people.self;
-    this.t += dt;
-    if (this.t > D.end) {
-      this.demo();
+  /* The next of them there is, and none until one is known. */
+  nextDemo() {
+    const n = SET.length;
+    const T = this.people.learnSome(DEMO_MS);
+    let k = this.k + 1;
+    while (k < this.k + 1 + n && !T[((k % n) + n) % n]) {
+      k += 1;
+    }
+    const take = T[((k % n) + n) % n];
+    if (!take) {
       return;
     }
+    this.k = k;
+    const from = k * this.at.brk.period;
+    this.ridden = { take, end: from + take.from + (take.n - 1) / HZ - (take.made ? 1.5 : 3) };
+    this.t = from + take.go + 1.2;
+    this.people.keep(k);
+    this.people.filmCut();
+    this.off = null;
+  }
+
+  /* The wave itself going over, until there is somebody to be seen on it. */
+  peel(dt) {
+    const B = this.at.brk;
+    const cam = this.cam;
+    const from = this.k * B.period;
+    let z = B.peelZ(this.k, this.t);
+    if (!this.peeling || z > 90) {
+      this.peeling = true;
+      this.t = from + B.lineAt(this.k, -90)[0];
+      z = -90;
+    }
+    this.t += dt;
+    const x = B.crestX(this.k, this.t) - B.bow(z + 20);
+    this.useQuat = false;
+    this.eyes = false;
+    cam[0] = x + 30 + B.size.h * 1.6;
+    cam[1] = 3.5 + B.size.h * 0.2;
+    cam[2] = z + 52;
+    this.give = 0;
+    this.dry(cam, this.people.self, false);
+    cam[3] = x;
+    cam[4] = B.size.h * 0.5;
+    cam[5] = z + 6;
+    this.fov = 48;
+  }
+
+  playDemo(dt) {
+    if (!this.ridden || this.t + dt > this.ridden.end) {
+      this.nextDemo();
+      if (!this.ridden) {
+        this.peel(dt);
+        return;
+      }
+    }
+    const D = this.ridden;
+    const S = this.people.self;
+    this.people.learnSome(DEMO_MS);
+    this.t += dt;
     takeAt(D.take, this.at.brk, this.k, this.t, S);
     S.k = this.k;
     S.claim = false;
     S.since = this.t - this.k * this.at.brk.period - D.take.go;
     S.z0 = S.z;
     this.useQuat = false;
+    this.eyes = false;
     /* out in front of them and off the wave, with the lip coming after */
     const cam = this.cam;
     if (!this.off) {
@@ -904,6 +986,7 @@ export class Surf {
     cam[0] = this.off[0] + 11;
     cam[1] = this.off[1] + 2.6;
     cam[2] = S.z + 13;
+    this.give = 0;
     this.dry(cam, S, false);
     cam[3] = S.x;
     cam[4] = S.y * 0.7 + this.off[1] * 0.3 + 1.4;
@@ -1232,6 +1315,7 @@ export class Surf {
     cam[4] = ty;
     cam[5] = tz;
     this.useQuat = true;
+    this.eyes = false;
     this.fov = FOV_FRIEND;
     this.quat.setFromAxisAngle(AXIS_X, FILM_TILT).premultiply(q);
     this.fm.lookAt(this.v3.set(x, y, z), this.fv.set(tx, ty, tz), UP);
@@ -1501,11 +1585,14 @@ export class Surf {
     }
     if (!this.filled && this.card.full >= 1) {
       this.filled = true;
-      this.say('In the flow!', 1100, 'Every move is worth more');
-      if (this.sound) {
-        this.sound.cheer(true);
+      /* on the last move of a wave there is nothing left for it to be worth */
+      if (this.state === 'ride' && this.model.state !== 'out') {
+        this.say('In the flow!', 1100, 'Every move is worth more');
+        if (this.sound) {
+          this.sound.cheer(true);
+        }
+        return;
       }
-      return;
     }
     if (top && top.kind !== 'base' && plus >= 0.05) {
       this.say(top.kind === 'tube' ? `${top.name}! ${top.secs.toFixed(1)} s` : `${top.name}!`, 950, `+${plus.toFixed(1)}${top.neat ? ', clean landing' : ''}`);
@@ -1597,6 +1684,7 @@ export class Surf {
     const H = HANG[kind];
     const m = this.model;
     this.useQuat = false;
+    this.eyes = false;
     const big = 0.82 + B.size.h * 0.014;
     /* the nose has a little of the say in where it looks from */
     const w = kind === 'ride' ? clamp((1 - S.fz) * 0.5, 0, 0.75) : 0;
@@ -1615,7 +1703,7 @@ export class Surf {
     cam[0] = S.x + this.off[0];
     cam[1] = S.y + this.off[1];
     cam[2] = S.z + this.off[2];
-    this.dry(cam, S, kind === 'tube');
+    this.dry(cam, S, kind === 'tube', dt);
     /* looking past them down the line: at the shoulder in the open, at the
      * way out in a barrel */
     const lx = kind === 'tube' ? -0.2 : -0.5 - 0.6 * w;
@@ -1648,20 +1736,36 @@ export class Surf {
     cam[5] += Math.sin(t * 0.83 + 1) * 0.12 * a;
   }
 
-  /* Never under the water, or in it: up out of the face, or in a barrel in
-   * toward the surfer until there is room. */
-  dry(cam, S, inside) {
+  /* Never under the water, or in it: up out of the face, or in a barrel out
+   * from the wall of it, where there is room, and only with none there in
+   * toward the surfer. The wall comes at a lens hung behind somebody going in
+   * faster than the lens would ease away from it, so it gives at once and
+   * takes its time coming back. */
+  dry(cam, S, inside, dt = 0) {
     const B = this.at.brk;
-    const D = B.depth(cam[0], cam[1], cam[2], this.t);
+    const back = 1 - Math.exp(-Math.max(0, dt) * 1.6);
     if (inside) {
+      let out = 0;
+      while (out < 6 && B.depth(cam[0] + out - 1.5, cam[1], cam[2], this.t).wet) {
+        out += 0.2;
+      }
+      if (out < 6) {
+        this.give = Math.max(out, this.give + (out - this.give) * back);
+        cam[0] += this.give;
+        return;
+      }
+      let D = B.depth(cam[0], cam[1], cam[2], this.t);
       for (let u = 0.86; D.wet && u > 0.3; u -= 0.14) {
         cam[0] = S.x + (cam[0] - S.x) * u;
         cam[1] = S.y + 0.9 + (cam[1] - S.y - 0.9) * u;
         cam[2] = S.z + (cam[2] - S.z) * u;
-        B.depth(cam[0], cam[1], cam[2], this.t);
+        D = B.depth(cam[0], cam[1], cam[2], this.t);
       }
       return;
     }
+    this.give -= this.give * back;
+    cam[0] += this.give;
+    const D = B.depth(cam[0], cam[1], cam[2], this.t);
     const under = D.wet ? D.top : D.under;
     if (cam[1] < under + 0.9) {
       cam[1] = under + 0.9;
@@ -1684,18 +1788,21 @@ export class Surf {
     L.n.lerp(this.v3, k).normalize();
     const tall = 1.8 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
-    cam[0] = S.x + S.nx * tall + S.fx * 0.3;
-    cam[1] = S.y + S.ny * tall + S.fy * 0.3;
-    cam[2] = S.z + S.nz * tall + S.fz * 0.3;
+    /* a hand's breadth behind the eyes, or the board they are on is under the
+     * bottom of the picture */
+    cam[0] = S.x + S.nx * tall + S.fx * -0.6;
+    cam[1] = S.y + S.ny * tall + S.fy * -0.6;
+    cam[2] = S.z + S.nz * tall + S.fz * -0.6;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
-    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? 0.3 : -1.9);
+    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? -2 : -2.6);
     cam[3] = this.v3.x;
     cam[4] = this.v3.y;
     cam[5] = this.v3.z;
     this.fm.lookAt(this.fv, this.v3, L.n);
     this.quat.setFromRotationMatrix(this.fm);
     this.useQuat = true;
+    this.eyes = true;
     this.fov = FOV_BOARD;
   }
 
@@ -1713,6 +1820,7 @@ export class Surf {
   }
 
   aim(camera) {
+    this.people.inside(this.eyes);
     if (this.useQuat) {
       camera.quaternion.copy(this.quat);
     }
@@ -1848,10 +1956,12 @@ export class Surf {
     const B = this.at.brk;
     const cam = this.cam;
     this.useQuat = false;
+    this.eyes = false;
     this.fov = W.fov;
     if (e.set !== a.set) {
       e.set = a.set;
       e.from = a.at;
+      this.give = 0;
     }
     if (!W.at) {
       /* a ski out on the shoulder with a long lens, on the swell: it keeps
@@ -1870,7 +1980,7 @@ export class Surf {
       cam[1] = my + W.at[1] * o;
       cam[2] = S.z + W.at[2] * o;
     }
-    this.dry(cam, S, W === SHOTS.tube);
+    this.dry(cam, S, W === SHOTS.tube, dt);
     /* the lens is most of the way with them, and never quite */
     cam[3] = S.x + mx * 0.35 + W.look[0];
     cam[4] = S.y + (my - S.y) * 0.35 + W.look[1];
@@ -2003,7 +2113,7 @@ export class Surf {
       H.wipe.style.setProperty('--w', String(wipe));
       H.wipe.hidden = wipe <= 0;
     }
-    const sit = this.state === 'sit' ? `The next wave is coming: ${Math.max(1, Math.ceil(this.startAt - this.t))}` : this.coach();
+    const sit = this.state === 'sit' ? `The next wave is coming: ${Math.max(1, Math.ceil(this.startAt - this.t))}` : this.brief(this.coach());
     if (L.tip !== sit) {
       L.tip = sit;
       H.tip.textContent = sit;

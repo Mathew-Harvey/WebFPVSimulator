@@ -110,6 +110,8 @@ const MAP_ROOTS = {
   northpole: 'src/maps/northpole/index.js',
   sqbando: 'src/maps/sqbando/index.js',
   sqtrees: 'src/maps/sqtrees/index.js',
+  dhsteps: 'src/maps/downhill/steps.js',
+  dhridge: 'src/maps/downhill/ridge.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

@@ -539,6 +539,10 @@ MAP_MODULE_COUNT.northpole = 5;
  * the Bando's draw.js, which its prefix does not match. */
 MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
+/* The downhill courses (src/maps/downhill/): every file under it but the
+ * other course's entry. */
+MAP_MODULE_COUNT.dhsteps = 11;
+MAP_MODULE_COUNT.dhridge = 11;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -580,6 +584,8 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
+  dhsteps: '/src/maps/downhill/',
+  dhridge: '/src/maps/downhill/',
   school: '/src/maps/school/',
 };
 

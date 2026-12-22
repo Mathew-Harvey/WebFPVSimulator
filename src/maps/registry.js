@@ -278,6 +278,31 @@ export const MAPS = [
     load: () => import('./moto/index.js'),
   },
   /*
+   * SAKAMICHI STEPS and RAIJIN RIDGE, the downhill bike mini game, on the
+   * owner's ask of 22 December 2026 ("2 maps - urban downhill and
+   * hardline. your job is to chase and film the riders with quads... or...
+   * you can ride and be filmed"): a hillside harbour town and a red rock
+   * ridge, each with its riders coming down one after another
+   * (src/maps/downhill/). Built on the North Pole's pipeline and pen; off
+   * the board like Ridgeline MX.
+   */
+  {
+    id: 'dhsteps',
+    name: 'Sakamichi Steps',
+    mode: 'freestyle',
+    note: 'A downhill bike course down a hillside harbour town. Riders drop from the shrine, rattle down the stone stairs, squeeze the washing alley, gap the tram street, drop off the bathhouse roof and clear the canal. Chase them down and film it.',
+    buildMs: MAP_BUILD_MS.dhsteps,
+    load: () => import('./downhill/steps.js'),
+  },
+  {
+    id: 'dhridge',
+    name: 'Raijin Ridge',
+    mode: 'freestyle',
+    note: 'A big mountain downhill line down a red rock ridge. Riders drop off the summit, down the slab, off the timber step down, over the fire road and the canyon, off the cliff and into the arena. Follow them down and film the big hits.',
+    buildMs: MAP_BUILD_MS.dhridge,
+    load: () => import('./downhill/ridge.js'),
+  },
+  /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
    * event round the station district of a harbour town, under an elevated
@@ -796,6 +821,8 @@ export const WORLD_ADDED = {
   northpole: '2026-12-06T06:01:00Z',
   sqbando: '2026-12-15T09:44:00Z',
   sqtrees: '2026-12-15T09:44:00Z',
+  dhsteps: '2026-12-22T09:00:00Z',
+  dhridge: '2026-12-22T09:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -861,6 +888,9 @@ export const HAIKYO_DOC_ID = 'trk-4a1c7d0e';
 export const ARCTIC_DOC_ID = 'trk-a7c71c00';
 /* The North Pole Workshop's (src/maps/northpole/yard.js), the same way. */
 export const NORTHPOLE_DOC_ID = 'trk-40e1e2ab';
+/* The downhill courses' (src/maps/downhill/yard.js), the same way. */
+export const DHSTEPS_DOC_ID = 'trk-d4115e9a';
+export const DHRIDGE_DOC_ID = 'trk-d41b1d9e';
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

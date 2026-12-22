@@ -1,0 +1,28 @@
+/*
+ * ridge.js: Raijin Ridge as a map (./index.js buildDownhill), the module the
+ * registry loads for 'dhridge'.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { DHRIDGE_DOC_ID } from '../registry.js';
+import { buildDownhill } from './index.js';
+
+export const CARD_LENS = { eye: [0, 60, 0], at: [0, 0, 0] };
+
+export function buildMap(shell, onProgress, options) {
+  return buildDownhill('dhridge', 'Raijin Ridge', DHRIDGE_DOC_ID, CARD_LENS, shell, onProgress, options);
+}

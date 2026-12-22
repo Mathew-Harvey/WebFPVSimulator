@@ -115,6 +115,11 @@ export const MAP_BUILD_MS = {
   /* Squadding Quads' bando and tree field: mock ups, estimates. */
   sqbando: 2600,
   sqtrees: 2600,
+  /* The downhill courses (src/maps/downhill/): a hill of some forty
+   * thousand triangles, the course's slab and its place. Estimates until
+   * they are measured. */
+  dhsteps: 2600,
+  dhridge: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

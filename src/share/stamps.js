@@ -50,7 +50,7 @@ import { DOCK_DOC_ID, EKIMAE_DOC_ID } from '../maps/registry.js';
 import { DUNES_DOC_ID } from '../maps/registry.js';
 import { TOUGE_DOC_ID } from '../maps/registry.js';
 import { ARCTIC_DOC_ID } from '../maps/registry.js';
-import { NORTHPOLE_DOC_ID } from '../maps/registry.js';
+import { NORTHPOLE_DOC_ID, DHSTEPS_DOC_ID, DHRIDGE_DOC_ID } from '../maps/registry.js';
 import { HAYATE_DOC_ID } from '../maps/registry.js';
 import { PARK_DOC_ID, YUME_DOC_ID } from '../maps/registry.js';
 import { CONCERT_DOC_ID } from '../maps/registry.js';
@@ -253,6 +253,12 @@ export function stampKeyForMap(mapId) {
   }
   if (mapId === 'northpole') {
     return `built:${NORTHPOLE_DOC_ID}`;
+  }
+  if (mapId === 'dhsteps') {
+    return `built:${DHSTEPS_DOC_ID}`;
+  }
+  if (mapId === 'dhridge') {
+    return `built:${DHRIDGE_DOC_ID}`;
   }
   if (mapId === 'arctic') {
     return `built:${ARCTIC_DOC_ID}`;

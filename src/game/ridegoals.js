@@ -1,0 +1,70 @@
+/*
+ * ridegoals.js: what a downhill run is ridden for. Three medals a track in
+ * each mode, the next one up, and the one thing most worth trying to get it,
+ * read off the run that was just ridden and never a stock tip.
+ *
+ * The times are off the model itself (scripts/ride-check.js holds them to
+ * it). Assisted with the pedal held down and nothing else is bronze and no
+ * more. Silver needs the corners or the jumps, gold needs both. By hand the
+ * same three are a rider who gets down, one who is quick, and one who takes
+ * the inside line with the brakes late.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+export const MEDALS = ['Bronze', 'Silver', 'Gold'];
+const TIMES = {
+  dhsteps: { assist: [36000, 34400, 33000], manual: [38500, 35000, 33300] },
+  dhridge: { assist: [36000, 34200, 33300], manual: [38500, 35200, 33600] },
+};
+const NONE = [0, 0, 0];
+
+export function medalTimes(id, mode) {
+  return (TIMES[id] && TIMES[id][mode]) || NONE;
+}
+
+/* How many medals a time is worth, 0 to 3. */
+export function medalsOf(id, mode, ms) {
+  return ms > 0 ? medalTimes(id, mode).filter((t) => ms <= t).length : 0;
+}
+
+/* The next one up from a time, { name, ms }, or null with gold in hand. No
+ * time at all is the first of them. */
+export function nextMedal(id, mode, ms) {
+  const n = medalsOf(id, mode, ms);
+  return n < 3 && medalTimes(id, mode)[n] > 0 ? { name: MEDALS[n], ms: medalTimes(id, mode)[n] } : null;
+}
+
+/* What to try next, off `r` { ms, crashes, mode, tight, stunts, corners }. */
+export function coach(id, r) {
+  const next = nextMedal(id, r.mode, r.ms);
+  let tip;
+  if (r.crashes > 0) {
+    tip = 'Stay on the bike: a crash costs several seconds.';
+  } else if (r.tight * 2 < r.corners) {
+    tip = 'Hold the inside of the corners. It is shorter, and it throws you out faster.';
+  } else if (r.stunts < 3) {
+    tip = 'Hold Hop on the ramps, let go at the lip, then flip or whip. A landed trick is speed.';
+  } else if (r.mode === 'manual') {
+    tip = 'Brake later, and only in a straight line.';
+  } else {
+    tip = 'Link them: a corner, a jump, a corner, with nothing in between.';
+  }
+  if (!next) {
+    return 'Gold. Only your own time left to beat.';
+  }
+  return `${((r.ms - next.ms) / 1000).toFixed(2)} to ${next.name}. ${tip}`;
+}

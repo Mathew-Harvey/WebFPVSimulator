@@ -254,6 +254,9 @@ export class RideSound {
       this.beep(1180, 320, 0.26);
     } else if (kind === 'split') {
       this.beep(hard > 0.5 ? 1320 : 780, 90, 0.16);
+    } else if (kind === 'flow') {
+      /* a step up a scale for each one linked */
+      this.beep(660 * 2 ** ([0, 2, 4, 7, 9][Math.min(4, hard - 1)] / 12), 110, 0.13);
     } else if (kind === 'tick') {
       this.beep(660, 35, 0.07);
     }

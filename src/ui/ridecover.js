@@ -52,8 +52,10 @@ export const hasCover = (id) => Boolean(COVERS[id]);
 
 const TIPS_KEYS = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
-  'W pedals, S brakes, A and D steer. On a pad or a radio it is all on the right stick.',
+  'W pedals, S brakes, A and D steer. On a pad the triggers pedal and brake. On a radio it is all on the right stick.',
   'Hold Space on the way up a ramp and let go at the lip. A good pop buys you more air.',
+  'The inside of a corner is shorter, and holding it throws you out faster.',
+  'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Pull back with S on a big jump for a backflip. Q and E whip the bike. Land straight.',
   'Tap the brake with the bars over and the back wheel comes round. Drifts, flips and whips all pay.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
@@ -67,6 +69,8 @@ const TIPS_TOUCH = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
   'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
+  'The inside of a corner is shorter, and holding it throws you out faster.',
+  'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
 ];

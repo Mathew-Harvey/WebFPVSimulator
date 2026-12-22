@@ -43,10 +43,10 @@ const squareOf = () => (ring().length > 9000 ? 300 : 175);
 /* ------------------------------------------------------------------ */
 
 class Bins {
-  constructor(names) {
+  constructor(names, by = 1) {
     this.names = names;
     this.map = new Map();
-    this.size = squareOf();
+    this.size = squareOf() * by;
   }
 
   of(x, z) {
@@ -201,7 +201,9 @@ export function landMeshes(material) {
   const PADS = circuit().pads;
   const wet = circuit().sea;
   const { H, nx, nz, x0, z0, step } = G.grid;
-  const bins = new Bins([['dhAt', 4]]);
+  /* the land is a few hundred triangles to a square: it is cut coarser, a
+   * quarter of the draw calls for a little more of it out of sight */
+  const bins = new Bins([['dhAt', 4]], 2);
   const at = (i, j) => H[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
   const pad = (x, z) => {
     let k = 0;
@@ -651,7 +653,7 @@ export function tyreMeshes(B, material, low) {
   const RUST = hue(0xd9372f);
   const D = 0.66;
   const ROW = 0.31;
-  const F = low ? 3 : 5;
+  const F = low ? 2 : 5;
   for (const run of B.barriers) {
     const P = run.pts;
     const n = P.length;
@@ -682,7 +684,15 @@ export function tyreMeshes(B, material, low) {
         const rings = [];
         for (let h = 0; h < 3; h += 1) {
           const y0 = y + h * ROW;
-          rings.push([y0, r * 0.86, GROOVE], [y0 + ROW * 0.24, r, paint], [y0 + ROW * 0.78, r, paint], [y0 + ROW, r * 0.86, GROOVE]);
+          if (low) {
+            /* a tyre is a bulge: in, out, in */
+            rings.push([y0 + 0.02, r * 0.84, GROOVE], [y0 + ROW * 0.5, r, paint]);
+          } else {
+            rings.push([y0, r * 0.86, GROOVE], [y0 + ROW * 0.24, r, paint], [y0 + ROW * 0.78, r, paint], [y0 + ROW, r * 0.86, GROOVE]);
+          }
+        }
+        if (low) {
+          rings.push([y + ROW * 3, r * 0.86, GROOVE]);
         }
         const base = G.n;
         for (const [ry, rr, c] of rings) {
@@ -706,7 +716,7 @@ export function tyreMeshes(B, material, low) {
         G.n += (rings.length + 1) * (F + 1);
         const put = (i0, i1, i2, i3) => (sg > 0 ? G.idx.push(i0, i2, i1, i0, i3, i2) : G.idx.push(i0, i1, i2, i0, i2, i3));
         for (let h = 0; h + 1 < rings.length; h += 1) {
-          if (h % 4 === 3) {
+          if (!low && h % 4 === 3) {
             continue;
           }
           for (let f = 0; f < F; f += 1) {
@@ -886,7 +896,7 @@ export function wordMeshes(B, cel, low) {
   const mats = [];
   const out = [];
   if (B.names.length) {
-    const bins = new Bins([['uv', 2]]);
+    const bins = new Bins([['uv', 2]], 2);
     for (const n of B.names) {
       const q = bins.of(n.x, n.z);
       const u = cell(names.indexOf(n.text), 0);
@@ -910,7 +920,7 @@ export function wordMeshes(B, cel, low) {
   if (B.chalk.length) {
     const Rg = ring();
     const INKS = [0xf6f2ea, 0xf4c83c, 0xf6f2ea, 0xe2574c].map((h) => new THREE.Color(h));
-    const bins = new Bins([['uv', 2], ['color', 3]]);
+    const bins = new Bins([['uv', 2], ['color', 3]], 2);
     for (const k of B.chalk) {
       const u = cell(k.t, from);
       const ink = INKS[k.c];

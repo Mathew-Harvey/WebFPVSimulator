@@ -56,6 +56,7 @@ import { RideSound } from './ridesound.js';
 import { Hands } from './gt/hands.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make as sheetNode, press, sheetLook } from '../ui/gamesheet.js';
+import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
@@ -113,6 +114,23 @@ function writeGhost(id, mode, ms, at) {
     /* full or private: the ghost lasts the session */
   }
 }
+/* The most style in one run, a track, whichever mode. */
+const STYLE_KEY = 'webfpv.downhill.style.v1.';
+function readStyle(id) {
+  try {
+    const n = Number(localStorage.getItem(STYLE_KEY + id));
+    return n > 0 ? Math.round(n) : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+function writeStyle(id, n) {
+  try {
+    localStorage.setItem(STYLE_KEY + id, String(n));
+  } catch (e) {
+    /* the most of the session */
+  }
+}
 function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
@@ -137,6 +155,8 @@ export function fmt(ms) {
   const s = t - m * 60;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`;
 }
+/* Points as they are read: 12,480. */
+const many = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 const delta = (ms) => `${ms < 0 ? '-' : '+'}${(Math.abs(ms) / 1000).toFixed(2)}`;
 
 /* The camera's own words, radians: how far the head looks down past the
@@ -423,6 +443,7 @@ export class Ride {
   say(text, ms = 1300) {
     this.flash = text;
     this.flashMs = ms;
+    this.small = false;
   }
 
   /* ---------------------------------------------------------------- */
@@ -662,6 +683,17 @@ export class Ride {
     this.showTip();
   }
 
+  /* The line under the set up page's title: where they are and what is next. */
+  goal() {
+    const ms = this.best ? this.best.ms : 0;
+    const next = nextMedal(this.course.id, this.mode, ms);
+    const n = medalsOf(this.course.id, this.mode, ms);
+    if (!ms) {
+      return next ? `No time yet. ${next.name} is ${fmt(next.ms)}.` : 'No time yet.';
+    }
+    return `Your best is ${fmt(ms)}${n ? `, ${MEDALS[n - 1]}` : ''}.${next ? ` ${next.name} is ${fmt(next.ms)}.` : ''}`;
+  }
+
   sheetSays() {
     const P = this.prefs;
     const kits = this.bikes.kits;
@@ -674,7 +706,7 @@ export class Ride {
     return {
       tag: this.course.name,
       title: 'Set up',
-      line: this.best ? `Your best is ${fmt(this.best.ms)}, ${MODE_NAMES[this.mode]}.` : `No time yet, ${MODE_NAMES[this.mode]}.`,
+      line: this.goal(),
       rows: [
         {
           name: 'Kit',
@@ -1199,17 +1231,27 @@ export class Ride {
   scored(list) {
     let top = null;
     let pts = 0;
+    let flow = 1;
     for (const q of list) {
       pts += q.pts;
+      flow = q.flow;
       if (!top || q.pts > top.pts) {
         top = q;
       }
     }
     const what = list.filter((q) => q.name !== 'Air' && q.name !== 'Good pop').map((q) => q.name);
     this.say(what.length > 1 ? `${what.join(' + ')}!` : `${top.name === 'Air' ? 'Clean' : top.name}!`, 950);
-    this.gain = `+${pts}`;
-    if (this.sound && pts > 300) {
-      this.sound.cheer(pts > 480);
+    this.gain = `+${many(pts)}${flow > 1 ? `, flow x${flow}` : ''}`;
+    /* a corner is called small: there are seven of them, and the next one is
+     * where the eyes are */
+    this.small = top.name === 'Tight line' || top.name === 'Air';
+    if (this.sound) {
+      if (pts / flow > 300) {
+        this.sound.cheer(pts / flow > 480);
+      }
+      if (top.name !== 'Air' && top.name !== 'Sent it') {
+        this.sound.event('flow', flow);
+      }
     }
   }
 
@@ -1526,16 +1568,35 @@ export class Ride {
         writeGhost(this.course.id, this.mode, ms, this.next);
       }
     }
+    const most = readStyle(this.course.id);
+    const styled = most > 0 && this.model.style > most;
+    if (this.model.style > most) {
+      writeStyle(this.course.id, this.model.style);
+    }
+    const medals = medalsOf(this.course.id, this.mode, ms);
     this.result = {
-      ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
+      ms, pb, was: was ? was.ms : 0, crashes: this.crashes, style: this.model.style, styled, tight: this.model.tight, stunts: this.model.stunts, corners: this.course.legs.filter((l) => l.turn).length, mode: this.mode, splits: this.splits.slice(), top: this.take.reduce((a, q) => Math.max(a, q.v), 0),
     };
-    this.say(pb && was ? 'New best!' : 'Finish!', 1700);
+    /* a medal not had before is the news, and then a best */
+    this.say(medals > medalsOf(this.course.id, this.mode, was ? was.ms : 0) ? `${MEDALS[medals - 1]}!` : (pb && was ? 'New best!' : 'Finish!'), 1700);
     if (this.sound) {
       this.sound.cheer(true);
     }
     if (this.env.onFinish) {
       this.env.onFinish(this.result);
     }
+  }
+
+  /* The three medals and their times, the ones `ms` has won filled in. */
+  medalRow(mode, ms) {
+    const row = sheetNode('div', 'ride-medals');
+    const won = medalsOf(this.course.id, mode, ms);
+    medalTimes(this.course.id, mode).forEach((t, i) => {
+      const b = sheetNode('span', `is-m${i}${i < won ? ' is-won' : ''}`);
+      b.append(sheetNode('i'), sheetNode('b', '', MEDALS[i]), fmt(t));
+      row.append(b);
+    });
+    return row;
   }
 
   showPanel() {
@@ -1563,12 +1624,12 @@ export class Ride {
       facts.append(c);
     };
     cell('Top speed', `${Math.round(r.top * 3.6)} km/h`);
-    cell('Style', String(r.style));
+    cell(r.styled ? 'Style, your most' : 'Style', many(r.style));
     cell('Crashes', String(r.crashes));
     if (!r.pb && r.was) {
       cell('To your best', delta(r.ms - r.was));
     }
-    P.append(facts);
+    P.append(facts, this.medalRow(r.mode, r.ms), sheetNode('p', 'gs-line', coach(this.course.id, r)));
     const list = el('div', 'ride-p-splits');
     this.marks.forEach((k, i) => {
       if (r.splits[i] === undefined) {
@@ -1981,6 +2042,20 @@ export class Ride {
     return [p.x, this.course.rideH(s) + 1, p.z];
   }
 
+  /* Under the clock: this rider's best, and the medal after it. Worked out
+   * when one of them changes and not every frame. */
+  aims() {
+    const ms = this.best ? this.best.ms : 0;
+    if (this.aimMs !== ms || this.aimMode !== this.mode) {
+      this.aimMs = ms;
+      this.aimMode = this.mode;
+      const next = nextMedal(this.course.id, this.mode, ms);
+      const mine = ms ? `Best ${fmt(ms)}` : MODE_NAMES[this.mode];
+      this.aim1 = `${mine}\n${next ? `${next.name} ${fmt(next.ms)}` : 'Gold'}`;
+    }
+    return this.aim1;
+  }
+
   paint() {
     const H = this.hud;
     if (!H) {
@@ -2008,9 +2083,9 @@ export class Ride {
     }
     const v = replay ? this.editV || 0 : m.v;
     put('time', H.time, fmt(replay ? Math.min(this.edit.t, this.result.ms) : (this.state === 'wait' ? 0 : this.clockMs)));
-    put('best', H.best, `${MODE_NAMES[this.mode]}${this.best ? `, best ${fmt(this.best.ms)}` : ''}`);
+    put('best', H.best, this.aims());
     put('speed', H.speed, String(Math.round(v * 3.6)));
-    put('style', H.style, m.style > 0 ? `Style ${m.style}` : '');
+    put('style', H.style, m.style > 0 ? `Style ${many(m.style)}${m.flow > 1 ? `, x${m.flow}` : ''}` : '');
     const at = Math.round(1000 * Math.min(1, (replay ? this.editS || 0 : m.s) / this.course.finishS)) / 10;
     if (H.last.at !== at) {
       H.last.at = at;
@@ -2038,6 +2113,7 @@ export class Ride {
       H.last.flash = show;
       H.flash.textContent = show;
       H.flash.classList.toggle('is-on', Boolean(show));
+      H.flash.classList.toggle('is-small', Boolean(this.small));
       /* what it was worth, under the word that was called for it */
       if (show && this.gain) {
         H.flash.append(el('small', '', this.gain));

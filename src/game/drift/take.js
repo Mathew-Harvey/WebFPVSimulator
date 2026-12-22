@@ -208,10 +208,38 @@ export class Take {
           S.kind = shots.length && shots[shots.length - 1].kind === 'nose' ? 'low' : 'nose';
         }
       }
+      if (this.crowded(S)) {
+        S.kind = 'high';
+      }
       shots.push(S);
       i = j;
     }
     this.shots = shots;
+  }
+
+  /* Would the other car drive through this lens? */
+  crowded(S) {
+    if (!this.them.length || S.kind === 'friend' || S.kind === 'high') {
+      return false;
+    }
+    for (let k = S.i0; k < S.i1; k += 4) {
+      const p = this.me[k];
+      const q = this.them[k];
+      const go = p[P.speed] > 3 ? Math.atan2(p[P.vz], p[P.vx]) : Math.atan2(p[P.hz], p[P.hx]);
+      let [x, z] = [p[0], p[2]];
+      if (S.at) {
+        [x, , z] = S.at;
+      } else {
+        const a = go + (S.kind === 'nose' ? 0 : (S.kind === 'door' ? (p[P.slip] < 0 ? 1.15 : -1.15) : Math.PI));
+        const r = S.kind === 'nose' ? 6.2 : 5.4;
+        x += Math.cos(a) * r;
+        z += Math.sin(a) * r;
+      }
+      if ((q[0] - x) ** 2 + (q[2] - z) ** 2 < (S.at ? 6 : 12.5)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   cornerNear(s) {

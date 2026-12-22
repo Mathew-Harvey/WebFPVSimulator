@@ -79396,3 +79396,45 @@ Seven found on the finished tree and closed: the ridge's far walls were flat red
 - Fail, and the same on a clean copy of main 9be976d: `lint:shell` (the same 12 lines) and `lint:input` (the same 2). `lint:nouns` fails on French lines and scripts that are main's; the one line of this branch's it named is reworded.
 - Not run: `lint:catalog`, which needs the Betaflight sources and this checkout has none. `npm run verify`: nothing here is the physics, the plant, the module ABI or the build.
 - Not ridden or flown by a person, and the sounds were measured and not heard.
+
+## 2026-12-22, Downhill, round two: light, ink, a crowd, films you can watch, and a bike worth riding
+
+The owner, on round one: the screenshots are too low res, raise the graphical fidelity, "introduce a loading screen, ensure we optimise for performance, but i want it to look much better. also ensure the physics and the feel and game play are aaa quality. self verify before calling it done". Then on films: "on web you should be able to view the film that was taken either by you or of you, but on steam you should be able to save the film. the film should be of your actual run", "after watching it back, you should get a prompt to buy it on steam to save your films and export them", "on web we should protect the film so a user can't easily download it". Then on the look, while the round was being built: a polished comic look, "lighting is super important to make it look amazing", and "we don't want to go overboard with the hatching". Still a draft; nothing on test, main or Steam.
+
+### What was built
+
+- LIGHT (`src/maps/downhill/light.js`). A low gold sun across each track, never square behind it, so there is a lit side, a cool side and a long shadow. Two shadow maps (near and far), a band of warmth where light turns to shade, cloud shadow that drifts over (worked out at the corners), warm haze toward the sun, a sun with rings in the dome, and on High shafts of light: twelve depth reads over a sixteenth of the pixels and one read in the grade, and nothing at all while the sun is out of the frame.
+- INK (`skin.js`, `land.js`). Every surface is redrawn with a brush, cracks and chips in one texture array. A hatch channel shows only in shade and at a tenth, after the owner's word. There is no cross hatching and none on a face.
+- GROUND, GROWTH, WINDOWS, CROWD, KIT. Painted land, crags round the ridge, grass, ferns and flowers, windows with rooms behind them, a crowd with jaws, hair and poses, mud and scuffs on bikes, kit and banners.
+- THE RIDE. A loaded hop, a back wheel that comes round, flips, a push for style, a crash that tumbles, a ghost of the best run. All in the bike's own 240 Hz step (`ridemodel.js`), drawn extrapolated. The quad's flight physics is untouched.
+- FILMS (`src/game/reel.js`, `src/ui/filmscreen.js`, `src/share/filmsave.js`). A film is the camera and the riders' poses of the run, played again in the page, so on the web there is no video file to download. After it, the web offers the game on Steam; the Steam edition has Save instead, which records the canvas once from the top.
+- A LOADING SHEET of its own (`src/ui/ridecover.js`) with the track's own picture, and the track's shaders warmed under it so the first corner does not hitch.
+
+### Order, for whoever ships it
+
+1. The board (`sim-film` is a new word in a closed list, and `hill` rides).
+2. The Steam edition, with film saving in it, out to players.
+3. The web. The prompt after a film says that Steam saves films, so it must not be live before that is true.
+
+### For the latency rule
+
+- A flight on any other map: no sampling, polling or hand off changed. One thing outside Downhill's own files is on every flight on High: `src/render/shade.js` names the texel it reads depth from. The half size shade pass was reading on the corner of four texels, and with nearest filtering that striped the ground on every High map. Same reads, same passes.
+- On the two tracks, headless Chromium with no GPU, a ratio and not a time, 1280x720 riding, round one against now: ridge High 1083 ms to 1158, town High 1305 to 1071, ridge Low about 115 to 156, town Low 125 to 158. Parked in a quad on Low against maps already live: ridge 71, town track 75, Ridgeline MX 53, The town 58, the drift map 81; on High 625 and 625 against 714, 500 and 833. So Low costs a third more than round one did and sits among the live maps. Where it goes: the land 37, the ink on props 22, the shadow 18, the crowd 11.
+- Input to screen on a real machine has not been read.
+
+### What went wrong
+
+- The loading sheet stayed up as an invisible layer that ate every click: `display: grid` beats the `hidden` attribute. Now `:not([hidden])`.
+- The stripes on the dirt were first "fixed" in light.js, which only moved them. The cause was the shade pass, above.
+- The hill read its drawing with hand made slopes to avoid a seam where the projection turns a corner. That was a third of High's frame. The seam does not show, so it is gone.
+- The first redrawn crowd had hair like cat ears and shoulders like a doll. The hatching was first put on everything at six tenths, crossed, faces too, and it was far too much. The weather layer is seen seventeen metres wide, so a chip drawn in it came out half a metre long: it now carries no ink.
+- With the sun first set over the far cliff, the finish arena, the end of the whole ride, sat in full shade. The sun was moved to the other side of the line.
+- Capping the crowd by the nearest people first meant that culling those behind the camera saved nothing: the cap filled up with people further ahead. The caps came down with it.
+- A back row of the crowd stood on air under the viaduct, because the ground's grid climbs a wall over one cell. Nobody is placed now where the ground steps within a boot's length.
+
+### Checks this turn
+
+- Pass: `check:ride` 30 of 30; `check:downhill` 26 of 26; `minigames-check` `ride`, `ridetouch`, `downhill`, `menu`, `film`; `together-shots --only=downhill`; `net:selftest`; `check:driftroom`; `check:takeoff`; `lint:preload`, `lint:boot`, `lint:fc`, `lint:responsive`, `lint:cursor`, `lint:i18n`, `lint:frame`, `lint:quality`.
+- Fail, and the same on main 9be976d: `lint:memory` (sunny pulls in sea.js), `lint:shell` (12 lines), `lint:input` (2 lines), `lint:nouns` (148 names, none of them this branch's: its four were reworded).
+- Not run: `lint:catalog`, which needs the Betaflight sources, and `npm run verify`: nothing here is the plant, the module ABI or the build.
+- Seen in pictures at Low, Medium and High down both tracks. Not ridden or flown by a person, and the sounds were not heard. New words are in English only.

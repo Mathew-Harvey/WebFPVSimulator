@@ -81,7 +81,8 @@ export function buildLayout() {
   const G = circuitGround();
   const C = ring();
   B.people = [];
-  B.pines = [];
+  B.fans = [];
+  B.trees = [];
   B.rocks = [];
   B.barriers = [];
   B.prints = [];
@@ -136,7 +137,7 @@ export function buildLayout() {
   for (const p of B.cyls) {
     file(p, (p.a[0] + p.b[0]) / 2, (p.a[2] + p.b[2]) / 2);
   }
-  for (const list of [B.cones, B.balls, B.pines, B.rocks]) {
+  for (const list of [B.cones, B.balls, B.rocks]) {
     for (const p of list) {
       file(p, p.x, p.z);
     }
@@ -343,8 +344,13 @@ function stands(B, C, R, gaps, person, take) {
         const z = z0 + r * deep;
         const h = y + 1.5 + r * rise;
         B.box(m, a, h, z + 0.42, b, h + 0.4, z + 0.86, { solid: false, cast: false });
+        if (r > 0) {
+          /* behind the front row they are drawn on strips (./fans.js) */
+          B.fans.push({ x0: a, x1: b, y: h + 0.02, z: z + 0.4 });
+          continue;
+        }
         for (let x = a + 0.35; x < b - 0.2; x += 0.62) {
-          if (R.chance(0.6)) {
+          if (R.chance(0.8)) {
             person(x + R.range(-0.08, 0.08), h + 0.02, z + 0.36, R.chance(0.4));
           }
         }
@@ -714,15 +720,21 @@ function pine(B, R, x, z, y, h, near) {
   const rho = Rr * 0.42;
   B.post('dhBark', x, z, y - 0.4, y + 1.9, 0.22, { kind: 'tree', name: 'pine trunk' });
   B.cap('dhPine', [x, y + 1.3 + rho, z], [x, y + h * 0.66, z], rho, { kind: 'canopy', name: 'pine', draw: false });
-  B.pines.push({ x, y, z, h, r: Rr, light: R.chance(0.45), near });
+  /* the coast's pine by the road and the sea, the cedar up the mountain,
+   * and a green head here and there in both */
+  const high = y > 24 || z < -300;
+  const kind = R.chance(high ? 0.14 : 0.2) ? 'round' : (R.chance(high ? 0.8 : 0.22) ? 'sugi' : 'matsu');
+  B.trees.push({
+    kind, x, y, z, h: kind === 'sugi' ? h * 1.18 : h * 0.86, near, seed: B.trees.length * 97 + 13,
+  });
 }
 function blossom(B, R, x, z, y, h, m) {
   const r = h * R.range(0.3, 0.37);
   B.post('dhBark', x, z, y - 0.3, y + h * 0.6, 0.2, { kind: 'tree', name: 'trunk' });
-  B.ball(m, x, y + h - r * 0.8, z, r, 0.8);
-  B.ball(m, x + r * 0.62, y + h - r * 1.15, z + r * 0.25, r * 0.7, 0.8);
-  B.ball(m, x - r * 0.5, y + h - r * 1.2, z - r * 0.4, r * 0.66, 0.8);
-  B.cap(m, [x, y + h - r * 1.2, z], [x, y + h - r * 0.7, z], r * 0.75, { kind: 'canopy', name: 'crown', draw: false });
+  B.cap(m, [x, y + h * 0.52, z], [x, y + h * 0.62, z], r * 0.8, { kind: 'canopy', name: 'crown', draw: false });
+  B.trees.push({
+    kind: 'sakura', x, y, z, h, near: true, seed: B.trees.length * 97 + 13,
+  });
 }
 
 function forest(B, C, R, G, free) {

@@ -106,16 +106,16 @@ export const SKIES = {
    * the paint. */
   gtring: {
     sun: { color: 0xffcf8a, intensity: 3.4, at: [-52, 40, 44], soft: 1 },
-    fill: { color: 0x9fb2f0, intensity: 1.05, at: [46, 34, -34] },
+    fill: { color: 0xadb8e4, intensity: 1.05, at: [46, 34, -34] },
     bounce: { color: 0xf2b48c, intensity: 0.38, at: [-8, -18, 30] },
-    hemi: { sky: 0xc6d4f8, ground: 0xc8ac98, intensity: 1.72 },
+    hemi: { sky: 0xd0d6ee, ground: 0xd0b49c, intensity: 1.78 },
     fog: { color: 0xb4c8ea, near: 1, far: 1.7 },
     sky: {
       top: 0x2a68c2, mid: 0x7ab2e8, haze: 0xffd2a0, bands: 26,
       cloud: 0xfff0da, cloudOpacity: 0.88, cloudShade: 0xb6aede, cloudShadeOpacity: 0.55,
     },
     hills: { far: 0xa6bce4, near: 0x8299cc },
-    grade: { shadowTint: 0xc2c2e4, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+    grade: { shadowTint: 0xcac8e0, lightTint: 0xfff4de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
     air: 0xffc682,
   },
 };

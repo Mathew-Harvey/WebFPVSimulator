@@ -49,10 +49,11 @@ import { drawIsle, nearCull, houseInk } from '../sqbando/draw.js';
 import { cel } from '../city/vendored/core/toon.js';
 import { Film } from '../../game/film.js';
 import { GTRING_DOC_ID } from '../registry.js';
-import { drawBalls, drawPines, drawRocks } from '../downhill/nature.js';
+import { drawBalls, drawRocks } from '../downhill/nature.js';
 import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
+import { fansMesh } from './fans.js';
 import { sightOf } from '../downhill/sight.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pointAt, NAME } from './course.js';
@@ -62,6 +63,7 @@ import { circuitPaint } from './paint.js';
 import {
   fenceLines, flagMesh, landMeshes, roadMeshes, seaMesh, startLights, tyreArch, tyreMeshes, wallMeshes,
 } from './swept.js';
+import { treeMeshes } from './trees.js';
 import { moversOf } from './movers.js';
 import { GUESTS, buildCars } from './cars.js';
 
@@ -165,7 +167,6 @@ export async function buildMap(shell, onProgress, options) {
     draw: (kit) => {
       drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
       drawBalls(kit, B.balls, low, fileUnder);
-      drawPines(kit, B.pines, low);
       drawRocks(kit, B.rocks, low);
     },
     floor: G.floor,
@@ -208,6 +209,12 @@ export async function buildMap(shell, onProgress, options) {
   const dressed = new THREE.Group();
   dressed.name = 'trackside';
   dressed.add(...walls.meshes, ...tyres, arch);
+  const woods = new THREE.Group();
+  woods.name = 'woods';
+  woods.add(...treeMeshes(B.trees, cel({
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+  }), low));
+  map.scene.add(woods);
   map.scene.add(dressed);
   const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low);
   const fence = fenceLines(B.fences);
@@ -251,7 +258,8 @@ export async function buildMap(shell, onProgress, options) {
     facing.push({ x: C.x[i], z: C.z[i], hx: C.hx[i], hz: C.hz[i] });
   }
   const crowd = buildCrowd(people, { points: facing }, low);
-  map.scene.add(crowd.group);
+  const fans = fansMesh(B.fans, cel, { low, anisotropy });
+  map.scene.add(crowd.group, fans.mesh);
 
   await step(0.82, 'Rolling out the cars');
   const M = moversOf();
@@ -276,6 +284,7 @@ export async function buildMap(shell, onProgress, options) {
     flags.time.value = (now / 1000) % 3600;
     shell.camera.getWorldDirection(ahead);
     cars.frame(shell.camera.position);
+    fans.time.value = (now / 1000) % 3600;
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
   };
   map.updateShadowFocus = (target) => {
@@ -307,6 +316,7 @@ export async function buildMap(shell, onProgress, options) {
     light.dispose();
     paint.dispose();
     crowd.dispose();
+    fans.dispose();
     baseDispose();
   };
   const stats = map.stats;
@@ -355,7 +365,7 @@ export async function buildMap(shell, onProgress, options) {
     sweep: cars.guestSweep,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt(people), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
+    id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier,
   };
   map.attract = {
     path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,
@@ -363,7 +373,9 @@ export async function buildMap(shell, onProgress, options) {
   map.cardLens = CARD_LENS;
   cars.wear(light);
   light.wear(crowd.group, 0.6, 0, 0.9);
+  light.wear(fans.mesh, 0.2, 0, 0);
   light.wear(dressed, 0.3);
+  light.wear(woods, 0.8, 0, 0.6);
   light.wear(earth, 0);
   light.wear(map.scene, 0.5);
   /* what the race hangs in front of the lens */
@@ -371,7 +383,7 @@ export async function buildMap(shell, onProgress, options) {
     light.wear(root, rim, gloss, 0.5);
   };
   await step(0.87, 'Setting the sun');
-  light.bake([props, dressed, earth].filter(Boolean));
+  light.bake([props, dressed, woods, earth].filter(Boolean));
   await step(0.9, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   await walk(map, shell, C, step);

@@ -57,6 +57,11 @@ export const HELP = [
   { id: 'some', name: 'Some', about: 'You brake. The car keeps itself tidy.' },
   { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
 ];
+/* Where the picked car stands to be looked at: on the road, in the sun, with
+ * the mountain behind it. */
+export const STAND = {
+  s: 1960, d: 0.6, turn: -2.8, steer: -0.32, look: 0.56,
+};
 const LAPS = [2, 3, 5, 8, 12];
 const RIVALS = [3, 5, 7, 9, 11];
 const VOICE = {
@@ -193,17 +198,23 @@ export class GtGame {
   stand() {
     const b = this.cars.bikes[this.me];
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
-    const s = this.R.startS - 14;
-    pointAt(s, 1.6, this.v1);
+    const s = STAND.s;
+    pointAt(s, STAND.d, this.v1);
     const p = b.pose;
     p.fill(0);
     p[P.x] = this.v1.x;
     p[P.y] = this.v1.y;
     p[P.z] = this.v1.z;
     const i = Math.round(s / this.R.step);
-    p[P.hx] = this.R.hx[i];
-    p[P.hz] = this.R.hz[i];
-    p[P.steer] = -0.3;
+    const c = Math.cos(STAND.turn);
+    const n = Math.sin(STAND.turn);
+    p[P.hx] = this.R.hx[i] * c - this.R.hz[i] * n;
+    p[P.hz] = this.R.hz[i] * c + this.R.hx[i] * n;
+    /* on its four wheels, whichever way the road leans there */
+    const f = (a, b) => this.dh.ground.floor(p[0] + p[3] * a - p[4] * b, p[2] + p[4] * a + p[3] * b);
+    p[P.pitch] = Math.atan((f(1.3, 0) - f(-1.3, 0)) / 2.6);
+    p[P.roll] = -Math.atan((f(0, 0.8) - f(0, -0.8)) / 1.6);
+    p[P.steer] = STAND.steer;
     this.cars.show(b);
   }
 
@@ -277,17 +288,20 @@ export class GtGame {
     const node = el('div', 'gt-page');
     node.append(el('span', 'gt-kick', NAME), el('h2', '', spec.name), el('p', '', spec.about));
     const stats = el('div', 'gt-stats');
-    const top = Math.max(...spec.torque.map((q) => q[1] * q[0])) / spec.mass;
-    const bar = (name, v, c) => {
+    /* each against the other three: the bars say which, not how much */
+    const of = (name, f, c) => {
+      const all = GT3_ORDER.map((id) => f(GT3_CARS[id]));
+      const lo = Math.min(...all);
+      const v = 0.42 + (0.58 * (f(spec) - lo)) / (Math.max(...all) - lo || 1);
       const i = el('i');
-      i.style.setProperty('--w', `${Math.round(100 * clamp(v, 0.08, 1))}%`);
+      i.style.setProperty('--w', `${Math.round(100 * v)}%`);
       i.style.setProperty('--c', c);
       stats.append(el('span', '', name), i);
     };
-    bar('Power', (top - 2050) / 900 + 0.35, '#ffc83d');
-    bar('Turning', (2250 - spec.inertia) / 560 + 0.25, '#58e6a8');
-    bar('Brakes', (spec.gripF - 1.5) * 6 + (1 - spec.bias) * 0.8, '#ff7a62');
-    bar('Steady', (spec.frontShare - 0.38) * 7, '#7fb8f0');
+    of('Power', (q) => Math.max(...q.torque.map(([rpm, t]) => rpm * t)) / q.mass, '#ffc83d');
+    of('Turning', (q) => -q.inertia / q.mass, '#58e6a8');
+    of('Brakes', (q) => q.gripF * (q.downF + q.downR + 8), '#ff7a62');
+    of('Steady', (q) => q.frontShare * 6 + q.gripR - q.gripF, '#7fb8f0');
     node.append(stats);
     if (best) {
       node.append(el('p', '', `Your best lap ${fmt(best.t)}`));
@@ -1092,7 +1106,7 @@ export class GtGame {
 
   showroom(dt) {
     const p = this.cars.bikes[this.me].pose;
-    const a = 0.62 + Math.sin(this.spinAt * 0.16) * 0.7;
+    const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
     const fx = p[P.hx];
     const fz = p[P.hz];
     const c = Math.cos(a);

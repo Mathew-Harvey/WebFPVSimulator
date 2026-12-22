@@ -544,7 +544,7 @@ MAP_MODULE_COUNT.sqtrees = 3;
 MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 9;
+MAP_MODULE_COUNT.gtring = 10;
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.

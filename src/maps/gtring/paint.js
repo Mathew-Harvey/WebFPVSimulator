@@ -62,7 +62,7 @@ const ROAD = (I, low) => `
     vec4 st = texture( uDhLand, vec2( d / 5.3, s / 83.0 ) );
     float mk = ${I.asphalt.at};
     float mkS = ${I.asphalt.k};
-    float mkI = ${I.asphalt.ink} * 0.8;
+    float mkI = ${I.asphalt.ink} * 0.32;
     if ( out1 < 0.0 ) {
       c = dhTones( ${col(0x74747f)}, n1.r * 0.55 + n2.g * 0.45 );
       /* where the road has been laid again: a run of newer, darker tar */

@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { CarFx } from '../../car/fx.js';
 import { P } from '../../car/drawncar.js';
 
-const EARTH = { grass: new THREE.Color(0x8fa46a), gravel: new THREE.Color(0xd9bf94) };
+const EARTH = { grass: new THREE.Color(0xb4a67a), gravel: new THREE.Color(0xd9bf94) };
 const FAR = 150;
 
 /* A race tyre is always working a little and it does not smoke for that:
@@ -83,8 +83,8 @@ export class TrackFx {
             const side = Math.sin(this.clock * 370 + i * 2.1) * 0.8;
             const x = p[0] + p[3] * b.car.body.axleR - p[4] * side;
             const z = p[2] + p[4] * b.car.body.axleR + p[3] * side;
-            this.fx.smoke(x, p[1] + 0.1, z, p[P.vx] * 0.7, p[P.vz] * 0.7, kind === 'gravel' ? 0.85 : 0.42, EARTH[kind]);
-            t += kind === 'gravel' ? 0.035 : 0.075;
+            this.fx.smoke(x, p[1] + 0.1, z, p[P.vx] * 0.7, p[P.vz] * 0.7, kind === 'gravel' ? 0.8 : 0.2, EARTH[kind]);
+            t += kind === 'gravel' ? 0.04 : 0.1;
           }
           this.dust.set(b.k, Math.max(t, 0));
         }

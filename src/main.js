@@ -12454,6 +12454,7 @@ export async function boot({ loading, bootStart, mapId }) {
         room: () => Boolean(together && together.room && together.room()),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
+        pause: () => ui.pauseChip.click(),
         /* the board's times, on the results: not in the Steam game, which
          * goes online only where its player said so */
         board: STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
@@ -12589,6 +12590,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
+    } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
+      /* backed out of on the way, and flying somewhere else: forgotten */
+      ui.rideAsk = false;
     }
     if (!rideGame) {
       return;

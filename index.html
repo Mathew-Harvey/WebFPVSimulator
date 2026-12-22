@@ -2940,6 +2940,7 @@
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }
       .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
+      .ride-hud.is-paused :is(.ride-top, .ride-strip, .ride-gauge, .ride-touch, .ride-rush) { display: none; }
       .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
       /* The rush: two sheets of ink strokes round the edge of the frame, cut
          clear of the middle, shown in turn. Only opacity and transform ever
@@ -3009,7 +3010,9 @@
       .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
       .ride-t-hop { right: 150px; bottom: 124px; width: 78px; height: 78px; border-radius: 50%; }
       .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
-      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
+      .ride-t-pause { right: max(16px, env(safe-area-inset-right)); top: 16px; padding: 9px 14px; }
+      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-strip span { display: none; } }
+      @media (pointer: coarse) and (orientation: portrait) { .ride-top { top: 74px; } .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {

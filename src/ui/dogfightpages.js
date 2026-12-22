@@ -512,7 +512,7 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
  * { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
  */
 export function askPlayHow(ui, kit, {
-  rooms = true, at: first = 0, quick = false, ride = false, game = 'Mini game', label = '', bots: botsLine = '',
+  rooms = true, at: first = 0, quick = false, ride = false, botsName = 'Play with bots', friendsLine = 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', game = 'Mini game', label = '', bots: botsLine = '',
 } = {}) {
   if (!rooms) {
     return Promise.resolve({ how: 'bots' });
@@ -540,22 +540,22 @@ export function askPlayHow(ui, kit, {
       return c;
     };
     const go = (how) => close({ how, code: code.value.trim() });
-    const bots = mk('Just you', 'VS BOTS!', 'Play with bots', botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
+    const bots = mk('Just you', 'VS BOTS!', botsName, botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
     const row = el('div', 'df-chips');
     const make = btn('df-chip is-on', 'Make a game');
     const join = btn('df-chip', 'Join');
     row.append(make, join);
-    const friends = mk('With friends', 'GG!', 'Play with friends', 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
-    const quickCard = ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
+    const friends = mk('With friends', 'GG!', 'Play with friends', friendsLine, row, code);
+    const quickCard = ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the film.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
     const cards = quickCard ? [bots, friends, quickCard] : [bots, friends];
     const n = cards.length;
-    const goBtn = btn('qp-btn qp-fly', 'Play with bots');
+    const goBtn = btn('qp-btn qp-fly', botsName);
     const back = btn('qp-btn', 'Back');
     let at = Math.max(0, Math.min(n - 1, first | 0));
     /* The big button says what it will do, so Enter is never a guess. */
     const paint = () => {
       cards.forEach((c, i) => c.classList.toggle('is-at', i === at));
-      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? 'Ride it' : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
+      goBtn.textContent = at === 0 ? botsName : at === 2 ? (ride ? 'Ride it' : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
     };
     const pick = (i) => {
       at = i;

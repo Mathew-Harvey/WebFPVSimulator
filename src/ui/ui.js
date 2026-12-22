@@ -15513,8 +15513,12 @@ export class Ui {
         game: c.label,
         quick: id === 'mg-ball',
         ride: id === 'mg-dhsteps' || id === 'mg-dhridge',
+        ...(id === 'mg-dhsteps' || id === 'mg-dhridge' ? {
+          botsName: 'Film the riders',
+          friendsLine: 'Make a private game and send its code, or type a friend\'s code. Ride while they film you, or film them.',
+        } : {}),
         label: `${c.label}: how do you want to play?`,
-        bots: id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'Fly the camera. Chase the riders down the hill against bot pilots, best reel wins.' : id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
+        bots: id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'Chase the riders down the hill with your quad. Bots film them too, and the best reel wins.' : id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
     } catch (e) {
       console.warn('mini games: the pages did not load', e);
@@ -26249,10 +26253,12 @@ export class Ui {
     if (action === 'fly') {
       this.seatCraftForCourse();
     }
-    if (action === 'fly' && this.tell3d()) {
+    /* Both are about the quad, and a rider on their way to a bike
+     * (src/game/ride.js) is not flying one: they are asked at the next Fly. */
+    if (action === 'fly' && !this.rideAsk && this.tell3d()) {
       return;
     }
-    if (action === 'fly' && this.tellRealPhysics()) {
+    if (action === 'fly' && !this.rideAsk && this.tellRealPhysics()) {
       return;
     }
     if (action === 'fly' && !this.seatMatchesMode()) {

@@ -279,7 +279,7 @@ export const GATE_GAMES = [
   {
     id: 'mg-dhsteps',
     label: 'Sakamichi Steps',
-    kicker: 'New! Downhill',
+    kicker: 'New!',
     art: 'assets/gate/dhsteps.jpg',
     caption: 'Ride down a harbour town, or chase the riders with your quad: stairs, rooftops and a canal gap.',
     chips: ['Bots', 'Friends', 'Downhill'],
@@ -289,7 +289,7 @@ export const GATE_GAMES = [
   {
     id: 'mg-dhridge',
     label: 'Raijin Ridge',
-    kicker: 'New! Downhill',
+    kicker: 'New!',
     art: 'assets/gate/dhridge.jpg',
     caption: 'Ride a big mountain line, or chase the riders with your quad: a canyon gap, a cliff drop and the pines.',
     chips: ['Bots', 'Friends', 'Downhill'],

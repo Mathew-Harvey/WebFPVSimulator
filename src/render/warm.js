@@ -86,3 +86,26 @@ export async function warmPrograms(renderer, scene, camera, target) {
     console.warn('warmPrograms: the programs will compile on the first frame instead', e);
   }
 }
+
+/*
+ * AND FOR WHAT A GAME HAS HUNG IN A WORLD SINCE IT WAS BUILT: the programs of
+ * its smoke and its cars, and their pictures, which would otherwise be sent on
+ * the first frame that shows them. Asked for where a late frame is not felt
+ * (on the grid, before the clock), and cheap when nothing is new.
+ */
+export function warmScene(renderer, scene, camera, target) {
+  const send = (t) => {
+    if (t && t.isTexture && t.image && !t.isRenderTargetTexture && !(renderer.properties.get(t).__version === t.version)) {
+      renderer.initTexture(t);
+    }
+  };
+  scene.traverse((o) => {
+    for (const m of o.material ? [o.material].flat() : []) {
+      Object.values(m).forEach(send);
+      for (const u of Object.values(m.uniforms || {})) {
+        send(u && u.value);
+      }
+    }
+  });
+  return warmPrograms(renderer, scene, camera, target);
+}

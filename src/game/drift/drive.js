@@ -832,6 +832,7 @@ export class Drive {
     if (!this.ghostRun) {
       this.hideGhost();
     }
+    this.warm();
     const H = this.hud;
     if (!H) {
       return;
@@ -2137,10 +2138,7 @@ export class Drive {
       }
       return;
     }
-    if (!this.cabin) {
-      this.cabin = new Cabin(this.drawn.me);
-      this.cams.cabin = this.cabin;
-    }
+    this.seated();
     this.cabin.show(true);
     this.cabin.bare(this.prefs.bare);
     this.cams.wide = this.prefs.wide;
@@ -2155,7 +2153,35 @@ export class Drive {
     this.cabin.set(p, dt, K);
   }
 
+  seated() {
+    if (!this.cabin) {
+      this.cabin = new Cabin(this.drawn.me);
+      this.cabin.show(false);
+      this.cams.cabin = this.cabin;
+    }
+  }
+
+  /*
+   * Before a run: the seat, the smoke and the cars, made and sent to the card
+   * while the car stands on the line. Left to the first slide or the first
+   * look from the seat, each is a late frame in the middle of it. Once for a
+   * car, its paint and who else is on the road.
+   */
+  warm() {
+    const key = `${this.me.id} ${this.prefs.livery} ${this.mode === 'battle'} ${this.ghostRun !== null}`;
+    if (this.warmed === key || !this.env.warm) {
+      return;
+    }
+    this.warmed = key;
+    this.seated();
+    if (this.ghostRun) {
+      this.race();
+    }
+    this.env.warm();
+  }
+
   unseat() {
+    this.warmed = null;
     if (this.cabin) {
       this.cabin.dispose();
       this.cabin = null;
@@ -2299,7 +2325,14 @@ export class Drive {
       this.hideGhost();
       return;
     }
+    const kind = `${g.car} ${g.livery}`;
+    if (this.drawn.ghost && this.ghostKind !== kind) {
+      /* the best run is another car's since */
+      this.drawn.ghost.dispose();
+      this.drawn.ghost = null;
+    }
     if (!this.drawn.ghost) {
+      this.ghostKind = kind;
       const c = new DrawnCar(g.car && DRIFT_BODIES[g.car] ? g.car : this.prefs.car, g.livery || 0, { size: 512, light: { ...this.dh.light, cheap: true }, shadow: false });
       c.material.transparent = true;
       c.material.opacity = 0.34;

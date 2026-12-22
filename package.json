@@ -34,6 +34,7 @@
     "check:moto": "node scripts/moto-check.js",
     "check:downhill": "node scripts/downhill-check.js",
     "check:ride": "node scripts/ride-check.js",
+    "check:rides": "node scripts/rides-selftest.js",
     "capture:minigame": "node scripts/capture-minigame.mjs",
     "check:ekimae": "node scripts/ekimae-check.js",
     "check:arctic": "node scripts/arctic-check.js",

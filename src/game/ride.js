@@ -51,6 +51,7 @@ import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
 import { FilmScreen } from '../ui/filmscreen.js';
+import { closePadRow, openPadRow } from '../ui/padkeys.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
@@ -621,6 +622,7 @@ export class Ride {
     this.held = true;
     if (this.hud) {
       this.hud.panel.hidden = true;
+      closePadRow(this.hud.panel);
       this.hud.split.textContent = '';
     }
     this.showTip();
@@ -1241,6 +1243,7 @@ export class Ride {
     }
     P.append(acts, list, el('div', 'ride-p-board', ''));
     P.hidden = false;
+    openPadRow(P);
     if (this.env.board) {
       this.env.board({
         host: P.lastChild, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
@@ -1690,6 +1693,7 @@ export class Ride {
       this.screen.dispose();
       this.screen = null;
     }
+    closePadRow();
     this.dh.self.on = false;
     this.bikes.solo(-1);
     this.bikes.ghostHide();

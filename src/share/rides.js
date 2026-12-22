@@ -1,13 +1,19 @@
 /*
- * rides.js: the times down the two downhill courses on the public board
- * (its src/rides.js is the copy of record), and the part of the ride's
- * results that shows them: the splits, the world, and the rider's own flag.
+ * rides.js: the results of the games on the ground on the public board (its
+ * src/rides.js is the copy of record, and names every list there is): the
+ * downhill times, the GT laps, the drift marks and the surf heats, and the
+ * part of each game's results that shows them: the splits, the world, and
+ * the player's own flag.
  *
  *   Read   GET  {board}/api/rides?hill=&mode=&flag=&name=
- *   Post   POST {board}/api/rides { hill: course, mode, name, flag, ms, crashes }
+ *   Post   POST {board}/api/rides { hill: course, mode, name, flag, ms or points, crashes }
+ *
+ * A TIME OR A MARK. A best with `ms` is a time, less is better; one with
+ * `points` is a mark, whole points, more is better. Nothing else about the
+ * two is different here.
  *
  * NOTHING IS SENT UNTIL THE RIDER SAYS SO. The list is read when a run
- * ends, because that is when it is shown. A time goes up when Post is
+ * ends, because that is when it is shown. A result goes up when Post is
  * pressed, or on its own if the pilot has already turned that on for laps
  * (Settings, autoPost) and has a name. The flag is picked from the list
  * beside the button and may be left at none: it starts at none, and is
@@ -59,17 +65,28 @@ function writeFlag(f) {
   }
 }
 
-async function answer(res) {
+/* What a player is told when the board does not answer or answers nonsense:
+ * never the browser's own words for it, and never a status code. */
+const AWAY = 'The board is not answering. Your best is kept here, so post it another time.';
+const POST_TIMEOUT_MS = 12000;
+
+async function ask(url, init) {
+  let res;
   let body = null;
   try {
+    res = await fetch(url, init);
     body = await res.json();
   } catch (e) {
     body = null;
   }
-  if (!res.ok) {
-    throw new Error(body && body.code === 'WORDS' ? 'That name is not allowed. Pick another.' : (body && body.error) || `The board answered ${res.status}.`);
+  if (res && res.ok && body) {
+    return body;
   }
-  return body;
+  if (body && body.code === 'WORDS') {
+    throw new Error('That name is not allowed. Pick another.');
+  }
+  /* a refusal is written for whoever posted; anything else is not */
+  throw new Error(res && res.status >= 400 && res.status < 500 && body && body.error ? body.error : AWAY);
 }
 
 export async function fetchRides({ course, mode, flag = '', name = '' }, origin = boardOrigin()) {
@@ -80,14 +97,18 @@ export async function fetchRides({ course, mode, flag = '', name = '' }, origin 
   if (name) {
     q.set('name', name);
   }
-  return answer(await fetch(`${origin}/api/rides?${q}`, { signal: AbortSignal.timeout(BOARD_READ_TIMEOUT_MS) }));
+  return ask(`${origin}/api/rides?${q}`, { signal: AbortSignal.timeout(BOARD_READ_TIMEOUT_MS) });
 }
 
 export async function postRide(ride, origin = boardOrigin()) {
-  return answer(await fetch(`${origin}/api/rides`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ride),
-  }));
+  return ask(`${origin}/api/rides`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ride), signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+  });
 }
+
+/* A best's or a row's own number, and whether `a` is as good as `b`. */
+export const valueOf = (r) => (r.points === undefined ? r.ms : r.points);
+export const asGood = (a, b) => (b.points === undefined ? a.ms <= b.ms : a.points >= b.points);
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -112,11 +133,11 @@ function flagName(code) {
 
 /*
  * The board in the results: `host` is the panel's empty slot, `splits` the
- * list already in it. `best` is the rider's best on this course this way,
- * { ms, crashes }. `ask()` resolves to a name or null.
+ * list already in it. `best` is the player's best on this list, { ms, crashes }
+ * or { points, crashes }, or null. `ask()` resolves to a name or null.
  */
 export function mountRideBoard({
-  host, splits, course, mode, best, fmt, ask, auto = false, hidden = false,
+  host, splits, course, mode, best, fmt, ask: askName, auto = false, hidden = false,
 }) {
   if (hidden) {
     return;
@@ -136,7 +157,7 @@ export function mountRideBoard({
 
   const line = (at, r, me) => {
     const d = el('div', me ? 'is-me' : '');
-    d.append(el('i', '', String(at)), el('span', '', r.name), el('em', '', r.flag), el('b', '', fmt(r.ms)));
+    d.append(el('i', '', String(at)), el('span', '', r.name), el('em', '', r.flag), el('b', '', fmt(valueOf(r))));
     return d;
   };
   const paint = () => {
@@ -170,14 +191,14 @@ export function mountRideBoard({
         rows.append(line(at, me, true));
       }
       if (!shown.length) {
-        rows.append(el('p', '', list ? 'Nobody has posted a time here yet.' : 'The board is not answering.'));
+        rows.append(el('p', '', list ? 'Nobody has posted here yet. Be the first.' : 'The board is not answering.'));
       }
     }
     foot.replaceChildren();
     /* a post is offered while the rider's best is not the one up there */
-    const owed = Boolean(best && list && !(list.me && list.me.ms <= best.ms));
+    const owed = Boolean(best && list && !(list.me && asGood(list.me, best)));
     if (owed) {
-      const post = el('button', 'ride-b-post', busy ? 'Posting' : `Post ${fmt(best.ms)}`);
+      const post = el('button', 'ride-b-post', busy ? 'Posting' : `Post ${fmt(valueOf(best))}`);
       post.type = 'button';
       post.disabled = busy;
       post.addEventListener('click', () => {
@@ -223,7 +244,7 @@ export function mountRideBoard({
     if (busy) {
       return;
     }
-    const name = readPilotName() || await ask();
+    const name = readPilotName() || await askName();
     if (!name || gone()) {
       return;
     }
@@ -232,11 +253,11 @@ export function mountRideBoard({
     paint();
     try {
       list = await postRide({
-        hill: course, mode, name, flag, ms: Math.round(best.ms), crashes: best.crashes || 0,
+        hill: course, mode, name, flag, [best.points === undefined ? 'ms' : 'points']: Math.round(valueOf(best)), crashes: best.crashes || 0,
       });
       tab = flag && list.me && list.me.rank > 5 ? 'flag' : 'world';
     } catch (e) {
-      note = e.message || 'The board is not answering.';
+      note = e.message;
     }
     busy = false;
     if (!gone()) {
@@ -252,7 +273,7 @@ export function mountRideBoard({
       tab = 'world';
       paint();
     }
-    if (auto && readPilotName() && best && !(list.me && list.me.ms <= best.ms)) {
+    if (auto && readPilotName() && best && !(list.me && asGood(list.me, best))) {
       send();
     }
   });

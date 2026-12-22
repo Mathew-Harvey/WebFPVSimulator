@@ -1062,25 +1062,68 @@ async function sceneRideTouch() {
  * and says where it can be kept; and that the Steam edition has the button
  * and a file comes out of it.
  */
+/* An Xbox pad by the browser's standard layout, pressed one button at a time
+ * by hit(): down, long enough for a frame to see it, and up. */
+const PAD_SEED = `window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+navigator.getGamepads = () => [window.__pad, null, null, null];`;
+/* The desktop shell's side of a film being saved (desktop/videos.cjs). */
+const DESK_SEED = `window.__desk = { calls: [], bytes: 0, head: null, full: false };
+window.webfpvDesktop = { app: {
+  videoOpen: async (name) => { window.__desk.calls.push('open ' + name); window.__desk.bytes = 0; return { ok: true, id: 7 }; },
+  videoWrite: async (id, b) => { if (window.__desk.full) return { ok: false, reason: 'ENOSPC', full: true }; window.__desk.calls.push('write'); if (!window.__desk.bytes) window.__desk.first = b.slice(0, 2048); window.__desk.bytes += b.length; return { ok: id === 7 }; },
+  videoClose: async (id, head) => { window.__desk.calls.push('close'); window.__desk.head = head; return { ok: true, path: 'C:\\\\Users\\\\pilot\\\\Videos\\\\WebFPV\\\\film.mp4' }; },
+  videoDrop: async () => { window.__desk.calls.push('drop'); return { ok: true }; },
+  showFile: async (f) => { window.__desk.calls.push('show ' + f); return true; },
+} };`;
+
 async function sceneFilm() {
   const R = 'const r = window.__ride();';
-  const press = (words) => `const b = [...document.querySelectorAll('.ride-p-acts button, .df-result .df-btn, .fs button')].find((e) => e.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
+  const press = (words) => `const b = [...document.querySelectorAll('.ride-p-acts button, .df-result .df-btn, .fs button')].find((e) => e.lastChild && e.lastChild.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
   /* a whole run ridden by the ride's own frames, pedalling, off the clock */
   const RUN = `${R} const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false }); let n = 0; const seen = []; while (r.state !== 'done' && n < 9000) { r.frame(16, null, false); n += 1; if (n % 97 === 0 && r.state === 'run') { seen.push([r.runMs, r.pose.x, r.pose.y, r.pose.z]); } } r.read = real; r.held = true; window.__seen = seen; return r.state === 'done' && seen.length > 8;`;
   for (const steam of [false, true]) {
     console.log(`film: a run watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
     const page = await openPage({
-      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? ['window.webfpvDesktop = {};'] : [],
+      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
     });
     const { ev, until } = asks(page);
+    const hit = async (i) => {
+      const set = (on) => ev(`const b = window.__pad.buttons[${i}]; b.pressed = ${on}; b.value = ${on ? 1 : 0}; window.__pad.timestamp += 1; return new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => k(1)))));`);
+      /* a frame first: a page that has only just come up learns what is held
+       * before anything on it is a press */
+      await set(false);
+      await set(true);
+      await set(false);
+    };
     try {
       await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight'", 20000);
       await ev("window.__ui.onRide('start'); return 1;");
       await until('return Boolean(window.__ride())', 20000);
+      const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
       check('the loading screen is gone, and not a clear sheet over the game', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 60000));
       check('a whole run is ridden', await ev(RUN));
+      /* the pad on the results: nothing held is a press, then along the row */
+      const lit = () => ev("const b = document.querySelector('.ride-panel .is-pad'); return b ? b.textContent : '';");
+      await hit(15);
+      check('a pad finds Ride again first', await lit() === 'Ride again', await lit());
+      await hit(15);
+      await hit(15);
+      check('and walks to the film', await lit() === 'Watch your film', await lit());
+      await hit(0);
+      check('A opens it', await until("return Boolean(document.querySelector('.fs'))", 5000));
+      check('with the pad\'s letters on its buttons', await until("return [...document.querySelectorAll('.fs kbd')].map((k) => k.textContent).join('') .includes('A')", 5000));
+      await hit(0);
+      check('A pauses it, and the A that opened it did not', await ev(`${R} return r.edit.rate === 0;`));
+      const was = await ev(`${R} return r.edit.t;`);
+      await hit(15);
+      check('right winds it on', await ev(`${R} return r.edit.t > ${was} + 2000;`));
+      await hit(3);
+      check('Y is the other camera', await ev(`${R} return r.edit.view === 1;`));
+      await hit(3);
+      await hit(1);
+      check('B is back to the results, with the run not restarted', await until(`${R} return !r.screen && !r.hud.panel.hidden && r.state === 'done';`, 5000));
       check('the results offer the film', await ev(press('Watch your film')));
       const over = await until("const f = document.querySelector('.fs'); if (!f) return false; const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return Boolean(t && f.contains(t));", 5000);
       check('and it is up, over everything', over, over ? '' : await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return t ? t.tagName + '.' + t.className + ' in ' + t.parentNode.className : 'nothing'"));
@@ -1088,17 +1131,31 @@ async function sceneFilm() {
       check('it is the actual run: the rider is where they were', off < 0.35, `${off.toFixed(3)} m at worst`);
       await ev(press('The edit'));
       check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bars.group.visible;`, 5000));
-      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => b.textContent === 'Save film'), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
+      const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent)), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");
       check('no video and no link to one on the page, and no right click', !saves.video && !saves.link && saves.menu && !saves.rec, JSON.stringify(saves));
       check(steam ? 'Steam has Save film' : 'the web has no Save film', saves.save === steam);
       if (steam) {
-        await ev(`URL.createObjectURL = ((f) => (b) => { window.__blob = b; return f.call(URL, b); })(URL.createObjectURL); HTMLAnchorElement.prototype.click = function () { window.__file = this.download; }; ${R} const k = r.take.findIndex((q) => q.t > 2500); r.take.length = k; r.edit.end = r.take[k - 1].t; r.edit.i = 0; r.screen.film.ms = r.edit.end; return 1;`);
-        await ev(press('Save film'));
-        check('and a video comes out of it', await until('return Boolean(window.__blob && window.__file)', 90000), await ev("return window.__blob ? window.__blob.type + ' ' + window.__blob.size + ' ' + window.__file : 'nothing'"));
-        check('of a size that has a picture in it', await ev('return Boolean(window.__blob && window.__blob.size > 60000)'));
-        await until(`${R} return !r.screen.saving;`, 10000);
+        const cut = (ms) => `${R} const k = r.take.findIndex((q) => q.t > ${ms}); r.take.length = k; r.edit.end = r.take[k - 1].t; r.edit.i = 0; r.screen.film.ms = r.edit.end; return 1;`;
+        await hit(2);
+        check('X on the pad saves, and says how far it is and how to stop', await until("const e = document.querySelector('.fs-saving'); return Boolean(e && /Saving \\d+%\\. B stops/.test(e.textContent));", 20000), await text(".fs-saving"));
+        await hit(1);
+        check('B stops it and nothing is left behind', await until(`${R} return !r.screen.saving && /Not saved/.test(r.screen.end.textContent) && window.__desk.calls.includes('drop') && !window.__desk.calls.includes('close');`, 20000), await ev('return window.__desk.calls.join()'));
+        await ev(cut(2500));
+        await ev('window.__desk.full = true; return 1;');
+        await ev(press('Try again'));
+        check('a full disk is said in words', await until("return /no room left on the disk/.test(document.querySelector('.fs-end').textContent) && !document.querySelector('.fs-end').hidden;", 60000));
+        await ev('window.__desk.full = false; window.__desk.calls.length = 0; return 1;');
+        await ev(press('Try again'));
+        check('and with room a film goes to the shell', await until("return window.__desk.calls.includes('close');", 90000), await ev('return window.__desk.calls.join()'));
+        const d = await ev("const D = window.__desk; const H = D.head; let ms = -1; if (H) { const v = new DataView(H.buffer, H.byteOffset); for (let i = 0; i + 40 < H.length; i += 1) { if (v.getUint32(i) === 0x6d766864) { ms = v.getUint8(i + 4) === 1 ? 1000 * Number(v.getBigUint64(i + 28)) / v.getUint32(i + 24) : 1000 * v.getUint32(i + 20) / v.getUint32(i + 16); break; } } } return { ms, bytes: D.bytes, open: D.calls[0], writes: D.calls.filter((c) => c === 'write').length };");
+        check('with a picture in it, in pieces, under the run\'s own name', d.bytes > 60000 && d.writes > 1 && /^open webFPV Raijin Ridge .*\.(mp4|webm)$/.test(d.open), JSON.stringify(d));
+        check('and its length in the front', !/mp4$/.test(d.open) || (d.ms > 2000 && d.ms < 60000), String(d.ms));
+        check('the end of it says where', await until("const e = document.querySelector('.fs-end'); return !e.hidden && /Film saved/.test(e.textContent) && /Videos/.test(e.textContent) && !/Try again|Save film/.test(e.textContent);", 5000));
+        await ev(press('Show in folder'));
+        check('and opens the folder', await until("return window.__desk.calls.some((c) => /^show .*film\\.mp4$/.test(c))", 3000));
         check('with no word about buying what they own', await ev("return !document.querySelector('.fs-steam')"));
       } else {
+        check('the web says on the picture where films are kept', /Save your films on Steam/.test(await text('.fs-mark')));
         await ev(`${R} r.screen.seek(r.edit.end - 200); r.screen.setPlaying(true); return 1;`);
         check('the end of it says how to keep it', await until("const e = document.querySelector('.fs-steam'); return Boolean(e && e.offsetParent && /save your films/.test(e.textContent) && /Get it on Steam/.test(e.textContent));", 20000));
         check('and it can be watched again', await ev(press('Watch it again')) && await until(`${R} return r.edit.rate === 1 && document.querySelector('.fs-end').hidden;`, 3000));

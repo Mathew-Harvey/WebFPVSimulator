@@ -153,6 +153,7 @@ import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
+import { pollPadRow, setPadSource } from './ui/padkeys.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
 /*
@@ -11943,6 +11944,8 @@ export async function boot({ loading, bootStart, mapId }) {
     };
   }
 
+  setPadSource(padNav);
+
   /* Any real key or pointer press is the user gesture browsers require
    * before audio can start. */
   /*
@@ -13303,6 +13306,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.padRearm = true;
     } else if (ui.isModal()) {
       ui.pollPad(padNav());
+    } else {
+      /* the results of a game on the ground, which are over the flight */
+      pollPadRow(nowWall);
     }
 
     /*

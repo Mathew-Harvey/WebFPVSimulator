@@ -27,8 +27,8 @@
 
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
-  dhsteps: { assist: [36000, 34400, 33000], manual: [38500, 35000, 33300] },
-  dhridge: { assist: [36000, 34200, 33300], manual: [38500, 35200, 33600] },
+  dhsteps: { assist: [58500, 55700, 52600], manual: [61500, 56500, 53000] },
+  dhridge: { assist: [52500, 49600, 48000], manual: [55000, 51300, 48700] },
 };
 const NONE = [0, 0, 0];
 

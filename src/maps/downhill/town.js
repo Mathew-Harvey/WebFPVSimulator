@@ -298,20 +298,29 @@ function tramStreet(B, R, K, ground, course, t) {
   K.crowd(B, R, ground, [t.x0 + 1.5, lineZ - 7], [t.x1 - 1.5, lineZ - 7], 3, [0, -1]);
 }
 
-/* The canal, under the second gap: water on its bed (the hill's paint),
- * moored boats, and two stone bridges a quad can fly under. */
+/* A canal under a gap: water on its bed (the hill's paint), moored boats,
+ * and two stone bridges a quad can fly under. The slipway's is the same
+ * water lower down, with the fishing boats on it. */
 function canal(B, R, K, ground, course, t) {
   const y = t.floor;
   K.claimed.take(t.x0, t.z0 - 0.5, t.x1, t.z1 + 0.5);
   const cz = (t.z0 + t.z1) / 2;
-  const lineX = pointAt(course, course.legs.find((l) => l.name === 'Canal gap').s0, {}).x;
+  const lineX = pointAt(course, course.legs.find((l) => l.name === t.name).s0, {}).x;
+  const fleet = t.name === 'Slipway gap';
   const boat = (x, m) => {
     B.box(m, x - 3, y - 0.2, cz - 0.9, x + 3, y + 0.7, cz + 0.9, { name: 'boat' });
     B.box('dhWhite', x - 1, y + 0.7, cz - 0.6, x + 1.2, y + 1.8, cz + 0.6, { name: 'boat cabin' });
   };
-  boat(lineX + 14, 'dhCedar');
-  boat(lineX - 19, 'dhNavy');
-  boat(lineX + 45, 'dhRed');
+  if (fleet) {
+    for (const [dx, m] of [[11, 'dhTeal'], [19, 'dhWhite'], [-12, 'dhRed'], [-20, 'dhNavy'], [-44, 'dhTeal'], [38, 'dhCedar']]) {
+      boat(lineX + dx, m);
+      fishing(B, lineX + dx, y, cz, dx > 0 ? 1 : -1);
+    }
+  } else {
+    boat(lineX + 14, 'dhCedar');
+    boat(lineX - 19, 'dhNavy');
+    boat(lineX + 45, 'dhRed');
+  }
   for (const bx of [lineX + 28, lineX - 32]) {
     const za = t.z0 - 2.5;
     const zb = t.z1 + 2.5;
@@ -336,6 +345,276 @@ function canal(B, R, K, ground, course, t) {
       }
     }
   });
+}
+
+/* What makes a boat a fishing boat: its mast and boom, a lamp for the squid
+ * along the rail, and a net heaped in the stern. `dir` is the way she lies. */
+function fishing(B, x, y, z, dir) {
+  B.post('dhMetal', x - dir * 1.4, z, y + 0.6, y + 4.6, 0.06);
+  B.dress(() => {
+    B.cyl('dhMetal', [x - dir * 1.4, y + 1.7, z], [x - dir * 3.4, y + 3.1, z], 0.04, 5);
+    B.wire('dhWire', [x - dir * 1.4, y + 4.5, z], [x - dir * 3.4, y + 3.1, z], 0.02, 0.012);
+    B.wire('dhWire', [x - dir * 1.4, y + 4.5, z], [x + dir * 2.9, y + 1.0, z], 0.05, 0.012);
+    for (let k = 0; k < 4; k += 1) {
+      B.ball('dhLantern', x + dir * (0.2 + k * 0.7), y + 2.3 - k * 0.12, z, 0.12, 1.2);
+    }
+    for (const [dx, dz, r] of [[-2.2, -0.2, 0.42], [-2.5, 0.25, 0.36], [-1.9, 0.3, 0.3]]) {
+      B.ball('dhNet', x + dir * dx, y + 0.78, z + dz, r, 0.6);
+    }
+  });
+}
+
+/* CHERRY AVENUE, the way into the town from the shrine: a row of trees
+ * down each side whose crowns meet over the riders, and lanterns strung
+ * from trunk to trunk between them. */
+function cherries(B, R, K, ground, course, leg) {
+  const last = {};
+  for (let s = leg.s0 + 2.5; s < leg.s1 - 0.5; s += 5.4) {
+    const p = pointAt(course, s, {});
+    for (const sd of [-1, 1]) {
+      const d = (leg.half + 1.7 + R.range(-0.15, 0.25)) * sd;
+      const x = p.x + p.hz * d + p.hx * (sd > 0 ? 1.6 : 0);
+      const z = p.z - p.hx * d + p.hz * (sd > 0 ? 1.6 : 0);
+      if (!K.claimed.free(x - 0.4, z - 0.4, x + 0.4, z + 0.4)) {
+        continue;
+      }
+      const y = ground.floor(x, z);
+      K.blossom(B, R, x, z, y, R.range(7.2, 8.4));
+      K.claimed.take(x - 1.2, z - 1.2, x + 1.2, z + 1.2);
+      const was = last[sd];
+      if (was) {
+        B.wire('dhWire', [was.x, was.y + 3.2, was.z], [x, y + 3.2, z], 0.5, 0.015);
+        B.dress(() => {
+          for (const t of [0.25, 0.5, 0.75]) {
+            B.ball(t === 0.5 ? 'dhLantern' : 'dhSignWhite', was.x + (x - was.x) * t, was.y + (y - was.y) * t + 3.0 - 0.5 * 4 * t * (1 - t), was.z + (z - was.z) * t, 0.2, 1.3);
+          }
+        });
+      }
+      last[sd] = { x, y, z };
+    }
+  }
+}
+
+/* LANTERN STREET, under the first gap: a street of stalls on a festival
+ * night, strings of paper lanterns from wall to wall all down it, and
+ * everybody in it looking up. The riders go over the lot, so nothing hangs
+ * within a rider's reach of the line. */
+function lanternStreet(B, R, K, ground, course, t) {
+  const y = t.floor;
+  const cz = (t.z0 + t.z1) / 2;
+  K.claimed.take(t.x0, t.z0 - 0.5, t.x1, t.z1 + 0.5);
+  const lineX = pointAt(course, course.legs.find((l) => l.name === t.name).s0, {}).x;
+  for (const sd of [-1, 1]) {
+    K.crowd(B, R, ground, [lineX + sd * 5.5, t.z0 + 1.2], [lineX + sd * 5.5, t.z1 - 1.2], 3, [sd, 0]);
+    for (let k = 0; k < 4; k += 1) {
+      const x = lineX + sd * (12 + k * 6);
+      const side = k % 2 ? 1 : -1;
+      if (x - 2.4 < t.x0 || x + 2.4 > t.x1) {
+        continue;
+      }
+      K.tent(B, x, cz + side * 2.2, y, 4, 2.8, (k + (sd > 0 ? 1 : 0)) % 2 ? 'dhTent' : 'dhTentRed', { table: side > 0 ? 'z1' : 'z0', h: 2.3 });
+    }
+  }
+  for (let x = t.x0 + 3; x < t.x1 - 1; x += 4.2) {
+    if (Math.abs(x - lineX) < 4.5) {
+      continue;
+    }
+    const a = [x, y + 4.3, t.z0 + 0.35];
+    const b = [x, y + 4.3, t.z1 - 0.35];
+    B.wire('dhWire', a, b, 0.5, 0.02);
+    B.dress(() => {
+      for (let k = 0; k < 5; k += 1) {
+        const u = (k + 0.5) / 5;
+        B.ball(k % 2 ? 'dhSignWhite' : 'dhLantern', x, y + 4.02 - 0.5 * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u, 0.24, 1.25);
+      }
+    });
+  }
+}
+
+/*
+ * THE ICE HOUSE, ridden through from end to end: the long shed on the
+ * quay where the ice for the catch is cut and kept. Boarded walls well out
+ * from the line, windows high in them, trusses overhead and a roof laid in
+ * bays with a slot of sky between each and the next, so the sun comes in in
+ * bars across the floor. Solid all of it, and open at both ends and tall
+ * enough under the trusses for a quad to follow a rider in.
+ */
+function iceHouse(B, R, K, ground, course, leg) {
+  const w = leg.half + 2.7;
+  const a = leg.s0 + 1.2;
+  const b = leg.s1 - 1.2;
+  const eave = course.surf(leg.s0) + 4.7;
+  const ridge = eave + 2.7;
+  const { ax, az } = K.axisOf(leg.axis);
+  const p0 = pointAt(course, a, {});
+  const P = (u, d) => [p0.x + ax * u + az * d, p0.z + az * u - ax * d];
+  const L = b - a;
+  const all = K.legBox(course, leg, a, b, -w - 0.4, w + 0.4);
+  K.claimed.take(all.x0 - 0.8, all.z0 - 0.8, all.x1 + 0.8, all.z1 + 0.8);
+  const rect = (m, s0, s1, d0, d1, y0, y1, o) => {
+    const q = K.legBox(course, leg, s0, s1, d0, d1);
+    B.box(m, q.x0, y0, q.z0, q.x1, y1, q.z1, o);
+  };
+  const bays = 5;
+  const bay = L / bays;
+  for (const sd of [-1, 1]) {
+    const d0 = sd < 0 ? -w - 0.25 : w;
+    const d1 = sd < 0 ? -w : w + 0.25;
+    for (let k = 0; k < bays; k += 1) {
+      const s0 = a + k * bay;
+      const s1 = s0 + bay;
+      const q = K.legBox(course, leg, s0, s1, d0, d1);
+      const { lo } = K.spanOf(ground, q.x0, q.z0, q.x1, q.z1);
+      /* a sill of stone, boards to the windows, a gap, boards to the eaves */
+      rect('dhStone', s0, s1, d0 - 0.06, d1 + 0.06, lo - 1.2, course.surf(s0) + 0.55, { name: 'ice house wall' });
+      rect('dhPlasterBlue', s0, s1, d0, d1, course.surf(s0) + 0.55, eave - 1.45, { name: 'ice house wall' });
+      rect('dhCedar', s0, s1, d0, d1, eave - 0.3, eave, { name: 'ice house wall' });
+      for (const u of [0, 0.25, 0.5, 0.75]) {
+        rect('dhCedar', s0 + u * bay, s0 + u * bay + 0.22, d0, d1, eave - 1.45, eave - 0.3, { name: 'ice house wall' });
+      }
+    }
+    /* what is stacked along it: ice under straw, crates, tubs */
+    for (let s = a + 0.8; s < b - 2; s += R.range(2.3, 3.1)) {
+      const y = course.surf(s + 1.5) - 0.3;
+      const g = ground.floor(...P(s - a + 0.9, sd * (w - 0.8)));
+      const pick = R.range(0, 1);
+      const in0 = sd * (w - 1.35);
+      const in1 = sd * (w - 0.12);
+      const d2 = Math.min(in0, in1);
+      const d3 = Math.max(in0, in1);
+      const base = Math.min(g, y) - 0.4;
+      const top = Math.max(g, y + 0.3);
+      if (pick < 0.42) {
+        rect('dhWhite', s, s + 1.7, d2, d3, base, top + 0.62, { name: 'ice' });
+        rect('dhPlasterBlue', s + 0.12, s + 1.5, d2 + 0.1, d3 - 0.1, top + 0.62, top + 1.24, { name: 'ice' });
+        if (R.chance(0.6)) {
+          rect('dhWhite', s + 0.3, s + 1.1, d2 + 0.2, d3 - 0.2, top + 1.24, top + 1.8, { name: 'ice' });
+        }
+      } else if (pick < 0.8) {
+        rect('dhTimber', s, s + 0.95, d2 + 0.1, d3 - 0.1, base, top + 0.6, { name: 'crates' });
+        rect('dhTimberDark', s + 1.02, s + 1.95, d2 + 0.15, d3 - 0.05, base, top + 0.6, { name: 'crates' });
+        rect('dhTimber', s + 0.4, s + 1.4, d2 + 0.15, d3 - 0.15, top + 0.6, top + 1.2, { name: 'crates' });
+      } else {
+        const [x, z] = P(s - a + 0.8, sd * (w - 0.8));
+        B.cyl('dhTeal', [x, base, z], [x, top + 0.85, z], 0.55, 14);
+        B.cyl('dhIron', [x, top + 0.66, z], [x, top + 0.74, z], 0.57, 14);
+        B.hidden(x - 0.45, base, z - 0.45, x + 0.45, top + 0.85, z + 0.45, 'wall', 'tub');
+      }
+    }
+  }
+  /* the trusses, a lamp under each, and the roof between them */
+  for (let k = 0; k <= bays; k += 1) {
+    const u = Math.min(L - 0.13, Math.max(0.13, k * bay));
+    const l = P(u, w + 0.1);
+    const r = P(u, -w - 0.1);
+    const c = P(u, 0);
+    B.cap('dhCedarDark', [l[0], eave, l[1]], [r[0], eave, r[1]], 0.13);
+    B.cap('dhCedarDark', [l[0], eave, l[1]], [c[0], ridge - 0.12, c[1]], 0.11);
+    B.cap('dhCedarDark', [r[0], eave, r[1]], [c[0], ridge - 0.12, c[1]], 0.11);
+    B.cap('dhCedarDark', [c[0], eave, c[1]], [c[0], ridge - 0.2, c[1]], 0.09);
+    for (const sd of [-1, 1]) {
+      const e = P(u, sd * (w - 0.14));
+      B.post('dhCedarDark', e[0], e[1], ground.floor(e[0], e[1]) - 0.5, eave, 0.14);
+    }
+    if (k > 0 && k < bays) {
+      B.dress(() => {
+        B.cyl('dhWire', [c[0], eave - 0.1, c[1]], [c[0], eave - 0.62, c[1]], 0.012, 4);
+        B.cone('dhIron', c[0], eave - 0.72, c[1], 0.34, 0.2, 14);
+        B.ball('dhWindowLit', c[0], eave - 0.76, c[1], 0.13, 1);
+      });
+    }
+  }
+  const run = w + 0.7;
+  const rise = (ridge - eave) / w;
+  const cross = az === 0 ? p0.z : p0.x;
+  const along = az === 0 ? p0.x : p0.z;
+  const way = az === 0 ? ax : az;
+  for (let k = 0; k < bays; k += 1) {
+    const u0 = k * bay + (k === 0 ? -0.6 : 0.32);
+    const u1 = (k + 1) * bay + (k === bays - 1 ? 0.6 : -0.32);
+    const e0 = Math.min(along + way * u0, along + way * u1);
+    const e1 = Math.max(along + way * u0, along + way * u1);
+    const low = eave - 0.7 * rise;
+    B.prism(k % 2 ? 'dhTileGrey' : 'dhTileBlue', az === 0 ? 'x' : 'z', [
+      [cross - run, low], [cross, ridge], [cross + run, low], [cross + run, low - 0.16], [cross, ridge - 0.16], [cross - run, low - 0.16],
+    ], e0, e1);
+    /* solid under its slopes, a step at a time */
+    const n = 5;
+    for (let i = 0; i < n; i += 1) {
+      for (const sd of [-1, 1]) {
+        const c0 = cross + sd * (run * i) / n;
+        const c1 = cross + sd * (run * (i + 1)) / n;
+        const hi = ridge - (rise * run * i) / n;
+        const lo = ridge - (rise * run * (i + 1)) / n - 0.16;
+        const q0 = Math.min(c0, c1);
+        const q1 = Math.max(c0, c1);
+        if (az === 0) {
+          B.hidden(e0, lo, q0, e1, hi, q1, 'wall', 'roof');
+        } else {
+          B.hidden(q0, lo, e0, q1, hi, e1, 'wall', 'roof');
+        }
+      }
+    }
+  }
+  /* its board over the way in, and a curtain either side of it */
+  for (const [u, dir] of [[-0.12, -1], [L + 0.12, 1]]) {
+    const c = P(u, 0);
+    const y = eave - 0.75;
+    const q = K.legBox(course, leg, dir < 0 ? a - 0.12 : b, dir < 0 ? a : b + 0.12, -2.1, 2.1);
+    B.box('dhBanner', q.x0, y - 0.55, q.z0, q.x1, y + 0.55, q.z1, { name: 'ice house board' });
+    B.prints.push({ c: [c[0], c[1]], face: [ax * dir, az * dir], print: 'word2', y, w: 4, h: 1, d: 0.02 });
+    for (const sd of [-1, 1]) {
+      const v = K.legBox(course, leg, dir < 0 ? a - 0.06 : b, dir < 0 ? a : b + 0.06, Math.min(sd * 2.4, sd * w), Math.max(sd * 2.4, sd * w));
+      B.box(sd > 0 ? 'dhNorenIndigo' : 'dhNorenRed', v.x0, eave - 1.7, v.z0, v.x1, eave - 0.1, v.z1, { solid: false });
+    }
+  }
+}
+
+/* THE NET LOFT'S YARD, inside the last hairpin: boats turned over on
+ * trestles, nets drying on their poles, a crowd at the rail. */
+function netYard(B, R, K, ground, course, leg) {
+  const a = pointAt(course, leg.s0, {});
+  const b = pointAt(course, leg.s1, {});
+  const cx = (a.x + b.x) / 2;
+  const cz = (a.z + b.z) / 2;
+  const back = [-a.hx, -a.hz];
+  const at = (u, d) => [cx - back[0] * u + a.hz * d, cz - back[1] * u - a.hx * d];
+  const free = (x, z, r) => K.clear(x, z) > r && K.claimed.free(x - r, z - r, x + r, z + r);
+  let k = 0;
+  for (const [u, d] of [[1.4, 0], [-2.4, 1.8], [-2.6, -2.0], [-7, 0.4]]) {
+    const [x, z] = at(u, d);
+    if (!free(x, z, 1.5)) {
+      continue;
+    }
+    const y = ground.floor(x, z);
+    const m = ['dhTeal', 'dhRed', 'dhWhite', 'dhNavy'][k % 4];
+    k += 1;
+    /* bottom up: the hull's a ridge, on two trestles */
+    B.prism(m, 'x', [[z - 0.75, y + 0.62], [z - 0.5, y + 1.18], [z, y + 1.36], [z + 0.5, y + 1.18], [z + 0.75, y + 0.62]], x - 1.7, x + 1.7);
+    B.box('dhTimberDark', x - 1.85, y + 1.28, z - 0.05, x + 1.85, y + 1.44, z + 0.05, { solid: false });
+    B.hidden(x - 1.7, y - 0.2, z - 0.7, x + 1.7, y + 1.3, z + 0.7, 'wall', 'boat');
+    for (const dx of [-1.1, 1.1]) {
+      B.box('dhTimber', x + dx - 0.07, y - 0.3, z - 0.72, x + dx + 0.07, y + 0.64, z + 0.72, { solid: false });
+    }
+    K.claimed.take(x - 1.8, z - 0.9, x + 1.8, z + 0.9);
+  }
+  const rack = [at(-5, -4.6), at(-5, 4.6)];
+  if (rack.every(([x, z]) => free(x, z, 0.5))) {
+    const y = rack.map(([x, z]) => ground.floor(x, z));
+    rack.forEach(([x, z], i) => B.post('dhCedarDark', x, z, y[i] - 0.4, y[i] + 3.2, 0.08));
+    B.wire('dhWire', [rack[0][0], y[0] + 3.1, rack[0][1]], [rack[1][0], y[1] + 3.1, rack[1][1]], 0.25, 0.025);
+    B.dress(() => {
+      for (let i = 0; i < 9; i += 1) {
+        const t = (i + 0.5) / 9;
+        const x = rack[0][0] + (rack[1][0] - rack[0][0]) * t;
+        const z = rack[0][1] + (rack[1][1] - rack[0][1]) * t;
+        const top = y[0] + (y[1] - y[0]) * t + 3.05 - 0.25 * 4 * t * (1 - t);
+        const hang = 1.5 + 0.7 * Math.abs(((i * 5) % 7) / 7 - 0.5);
+        B.box(i % 3 === 1 ? 'dhTeal' : 'dhNet', x - 0.05, top - hang, z - 0.46, x + 0.05, top, z + 0.46, { solid: false });
+        B.ball('dhOrange', x, top - hang, z + 0.2, 0.11, 1);
+      }
+    });
+  }
 }
 
 /* The bathhouse whose roof the course crosses: a block under the roof leg,
@@ -452,6 +731,9 @@ function market(B, R, K, ground, course, leg) {
       const run = s > leg.s1 - 0.1 ? s - (leg.s1 - 0.1) : 0;
       const x = p.x + p.hx * run + lx * (w + 7.5);
       const z = p.z + p.hz * run + lz * (w + 7.5);
+      if (!K.rectClear(K.clear, x - 2.2, z - 2.2, x + 2.2, z + 2.2, 0.8)) {
+        continue;
+      }
       K.tent(B, x, z, ground.floor(x, z), 4, 4, R.chance(0.5) ? 'dhTent' : 'dhTentRed', { table: true });
     }
     for (let s = leg.s0 + 1; s < leg.s1; s += 6) {
@@ -510,6 +792,7 @@ function vending(B, x, z, y, face) {
 function frontGap(leg) {
   if (leg.alley) return 0.3;
   if (leg.f && leg.f.kind === 'stairs') return 1.4;
+  if (leg.name === 'Cherry avenue') return 4.6;
   return 2.2;
 }
 
@@ -523,6 +806,8 @@ export function buildTown(B, course, ground, R, K) {
   for (const t of ground.trenches) {
     if (t.water) {
       canal(B, R, K, ground, course, t);
+    } else if (t.name === 'Lantern street gap') {
+      lanternStreet(B, R, K, ground, course, t);
     } else {
       tramStreet(B, R, K, ground, course, t);
     }
@@ -531,6 +816,9 @@ export function buildTown(B, course, ground, R, K) {
   viaduct(B, R, K, ground, course, legNamed('Railway arcade'));
   market(B, R, K, ground, course, legNamed('Fish market finish'));
   washing(B, R, course, legNamed('Washing alley'));
+  cherries(B, R, K, ground, course, legNamed('Cherry avenue'));
+  iceHouse(B, R, K, ground, course, legNamed('Ice house'));
+  netYard(B, R, K, ground, course, legNamed('Net loft hairpin'));
 
   /* the torii up the long stairs, and lanterns down the temple lane */
   {
@@ -560,7 +848,7 @@ export function buildTown(B, course, ground, R, K) {
   /* poles and vending machines along the open legs */
   let vend = 0;
   for (const leg of course.legs) {
-    if (!leg.axis || leg.alley || leg.arcade || (leg.f && ['roof', 'finish', 'stairs', 'gap'].includes(leg.f.kind)) || leg.name === 'Temple lane') {
+    if (!leg.axis || leg.alley || leg.arcade || leg.hall || (leg.f && ['roof', 'finish', 'stairs', 'gap'].includes(leg.f.kind)) || leg.name === 'Temple lane' || leg.name === 'Cherry avenue') {
       continue;
     }
     const side = leg.index % 2 === 0 ? 1 : -1;
@@ -581,7 +869,7 @@ export function buildTown(B, course, ground, R, K) {
    * every straight leg, their shop fronts to the line. */
   let houses = 0;
   for (const leg of course.legs) {
-    if (!leg.axis || (leg.f && ['roof', 'finish'].includes(leg.f.kind))) {
+    if (!leg.axis || leg.hall || (leg.f && ['roof', 'finish'].includes(leg.f.kind))) {
       continue;
     }
     const g = leg.arcade ? 2.4 : frontGap(leg);
@@ -620,7 +908,7 @@ export function buildTown(B, course, ground, R, K) {
 
   /* BUNTING across the lanes, wall to wall, over the riders' heads. */
   for (const leg of course.legs) {
-    if (!leg.axis || leg.alley || leg.arcade || (leg.f && ['roof', 'stairs', 'gap'].includes(leg.f.kind))) {
+    if (!leg.axis || leg.alley || leg.arcade || leg.hall || leg.name === 'Cherry avenue' || (leg.f && ['roof', 'stairs', 'gap'].includes(leg.f.kind))) {
       continue;
     }
     for (let s = leg.s0 + 3.5; s < leg.s1 - 1; s += 7) {
@@ -668,7 +956,8 @@ export function buildTown(B, course, ground, R, K) {
       }
       house(B, R, K, ground, x0, z0, x1, z1, {
         storeys: c < 30 ? R.int(2, 5) : R.int(1, 3),
-        near: c < 16,
+        /* past the front row the panes draw their own frames */
+        near: c < 11,
       });
       K.claimed.take(x0, z0, x1, z1);
       houses += 1;

@@ -29,7 +29,11 @@
  *   step     a step down: a kicker, then the landing `height` lower, no
  *            hole, the face under the lip filled in
  *   roof     the leg runs across a roof `up` metres over the lane under it
- *            (the urban course's rooftop), and ends in a drop
+ *            (the urban course's rooftop), and ends in a drop; `crib` is a
+ *            deck of logs stacked up off the hill instead
+ *
+ * A gap's street or stream is cut across the hill as far as ./ground.js
+ * says, or `reach` metres either side of the line where it says so itself.
  *
  * WHAT IT GIVES: `courseOf(id)` returns the course with its line sampled a
  * metre apart (x, z, the heading, the base height), the ground's profile
@@ -100,16 +104,24 @@ export function sc(t, out) {
 /*
  * SAKAMICHI STEPS, the urban course: a hillside harbour town of our own,
  * dropped from the shrine terrace at the top to the fish market plaza on
- * the quay, through its lanes, down its stone stairs, along an alley under
- * the washing, over two streets, across the roof of the bathhouse and
- * through the arcade under the railway. About 480 m, 64 m of fall.
+ * the quay, down an avenue of cherries and over a street of paper lanterns,
+ * through its lanes, down its stone stairs, along an alley under the
+ * washing, over a tram and a canal, across the roof of the bathhouse,
+ * through the arcade under the railway and the hall where the ice is kept,
+ * and off the end of a loading dock. About 640 m, 72 m of fall: a minute,
+ * near enough, where the first lay of it was 410 m and over in thirty five
+ * seconds.
  */
 const STEPS = {
   id: 'dhsteps',
   name: 'Sakamichi Steps',
-  start: { x: -68, z: -62, heading: 0, h: 66 },
+  start: { x: -116.532, z: -108.532, heading: 0, h: 73.34 },
   legs: [
     { len: 12, grade: 0.32, half: 2.2, f: { kind: 'start' }, name: 'Shrine drop in' },
+    { len: 32, grade: 0.1, half: 2.4, name: 'Cherry avenue' },
+    { len: 13, turn: 90, grade: 0.09, half: 2.6, berm: 1 },
+    { len: 30, grade: 0.06, half: 2.4, f: { kind: 'gap', at: 6, ramp: 4, lip: 1.1, gap: 9, depth: 3.6, land: 5, reach: 34 }, name: 'Lantern street gap' },
+    { len: 13, turn: -90, grade: 0.09, half: 2.6, berm: -1 },
     { len: 26, grade: 0.1, half: 2.4, name: 'Temple lane' },
     { len: 13, turn: 90, grade: 0.09, half: 2.6, berm: 1, name: 'Lantern corner' },
     { len: 22, grade: 0.4, half: 2.2, f: { kind: 'stairs', rise: 0.18 }, name: 'Long stairs' },
@@ -129,6 +141,12 @@ const STEPS = {
     { len: 36, grade: 0.05, half: 2.4, f: { kind: 'gap', at: 7, ramp: 5, lip: 1.4, gap: 12, depth: 5, land: 8, water: true }, name: 'Canal gap' },
     { len: 14, grade: 0.12, half: 2.6 },
     { len: 12, turn: 90, grade: 0.08, half: 2.6, berm: 1 },
+    { len: 32, grade: 0.07, half: 2.4, hall: true, name: 'Ice house' },
+    { len: 12, turn: -90, grade: 0.08, half: 2.4, berm: -1 },
+    { len: 34, grade: 0.05, half: 2.4, f: { kind: 'gap', at: 7, ramp: 5, lip: 1.3, gap: 11, depth: 4, land: 7, water: true, reach: 58 }, name: 'Slipway gap' },
+    { len: 12, turn: -90, grade: 0.08, half: 2.4, berm: -1 },
+    { len: 30, grade: 0.07, half: 2.6, f: { kind: 'step', at: 8, ramp: 4, lip: 1.0, height: 2.6, land: 7 }, name: 'Loading dock' },
+    { len: 34, turn: 180, grade: 0.06, half: 2.8, berm: 1, name: 'Net loft hairpin' },
     { len: 18, grade: 0.38, half: 3.0, f: { kind: 'stairs', rise: 0.16 }, name: 'Harbour stairs' },
     { len: 26, grade: 0.02, half: 4.0, f: { kind: 'finish', at: 8 }, name: 'Fish market finish' },
   ],
@@ -138,13 +156,14 @@ const STEPS = {
  * RAIJIN RIDGE, the big mountain course: a line of our own down a ridge
  * of red rock and pine above a gorge, built as the big freeride lines are,
  * a start hut on the summit, a chute, a rock slab, wooden step downs, a
- * fire road gap, a canyon gap, a cliff drop and a last jump into the
- * finish arena. About 640 m, 120 m of fall.
+ * fire road gap, a canyon gap, a cliff drop, a deck of logs built out over
+ * the slope, a run of boulders, two gaps one straight after the other and a
+ * last jump into the finish arena. About 710 m, 130 m of fall.
  */
 const RIDGE = {
   id: 'dhridge',
   name: 'Raijin Ridge',
-  start: { x: -114, z: -150, heading: 0, h: 122 },
+  start: { x: -114, z: -150, heading: 0, h: 150 },
   legs: [
     { len: 12, grade: 0.45, half: 2.2, f: { kind: 'start' }, name: 'Summit hut' },
     { len: 34, grade: 0.26, half: 2.4, name: 'Ridge chute' },
@@ -162,9 +181,18 @@ const RIDGE = {
     { len: 30, grade: 0.3, half: 3.0, rocks: true, name: 'Rock garden' },
     { len: 26, grade: 0.22, half: 2.8, f: { kind: 'drop', height: 6 }, name: 'Cliff drop' },
     { len: 18, turn: 90, grade: 0.15, half: 2.6, berm: 1 },
-    { len: 16, turn: -90, grade: 0.15, half: 2.6, berm: -1 },
-    { len: 20, grade: 0.18, half: 2.6 },
-    { len: 36, grade: 0.08, half: 2.8, f: { kind: 'gap', at: 6, ramp: 5, lip: 1.5, gap: 12, depth: 3, land: 7 }, name: 'Arena jump' },
+    { len: 32, grade: 0.1, half: 2.6, f: { kind: 'roof', up: 2.6, ramp: 7, crib: true }, name: 'Log deck' },
+    { len: 24, grade: 0.16, half: 2.8, f: { kind: 'drop', height: 3.4 }, name: 'Deck drop' },
+    { len: 14, turn: -45, grade: 0.15, half: 2.6, berm: -1 },
+    { len: 26, grade: 0.24, half: 2.8, rocks: true, name: 'Boulder run' },
+    { len: 14, turn: 45, grade: 0.13, half: 2.6, berm: 1 },
+    { len: 28, grade: 0.08, half: 2.6, f: { kind: 'gap', at: 6, ramp: 4, lip: 1.2, gap: 8, depth: 2.6, land: 5, reach: 11 }, name: 'First twin' },
+    { len: 27, grade: 0.08, half: 2.6, f: { kind: 'gap', at: 4, ramp: 4, lip: 1.3, gap: 9, depth: 2.6, land: 5, reach: 11 }, name: 'Second twin' },
+    { len: 18, turn: -90, grade: 0.15, half: 2.6, berm: -1 },
+    { len: 26, grade: 0.2, half: 2.2, forest: true, name: 'Fern gully' },
+    { len: 18, turn: -90, grade: 0.14, half: 2.6, berm: -1 },
+    { len: 18, grade: 0.16, half: 2.6 },
+    { len: 36, grade: 0.08, half: 2.8, f: { kind: 'gap', at: 6, ramp: 5, lip: 1.5, gap: 12, depth: 3, land: 7, reach: 17 }, name: 'Arena jump' },
     { len: 30, grade: 0.02, half: 5.0, f: { kind: 'finish', at: 8 }, name: 'Finish arena' },
   ],
 };

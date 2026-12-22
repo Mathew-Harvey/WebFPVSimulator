@@ -211,11 +211,19 @@ export function groundOf(id) {
   /* The line's heights for the hill: the surface with every hole filled
    * and every flight flown, every few metres. */
   const holes = course.flights.filter((f) => f.kind === 'gap');
+  const cribs = course.legs.filter((l) => l.f && l.f.crib);
   const hillLine = (s) => {
     for (const f of holes) {
       if (s > f.a - 6 && s < f.b + 2) {
         const t = (s - (f.a - 6)) / (f.b + 2 - (f.a - 6));
         return course.surf(f.a - 6) + (course.surf(f.b + 2) - course.surf(f.a - 6)) * t;
+      }
+    }
+    for (const l of cribs) {
+      /* a deck of logs stands up off the hill, which goes on down under it */
+      if (s > l.s0 && s < l.s1 + 3) {
+        const a = course.surf(l.s0);
+        return a + (course.surf(l.s1 + 3) - a) * ((s - l.s0) / (l.s1 + 3 - l.s0));
       }
     }
     return course.rideLine(s);
@@ -237,7 +245,7 @@ export function groundOf(id) {
     const pa = P[Math.round(lip.s)];
     const pb = P[Math.round(land.s)];
     const along = leg.axis[0];
-    const reach = f.depth > 8 ? style.cross[1] : style.cross[0];
+    const reach = leg.f.reach || (f.depth > 8 ? style.cross[1] : style.cross[0]);
     const lo = (a, b) => (a < b ? a : b);
     const hi = (a, b) => (a > b ? a : b);
     return along === 'x'

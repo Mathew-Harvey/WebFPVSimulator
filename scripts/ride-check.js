@@ -48,7 +48,7 @@ function run(id, mode, hands = null, skill = 0.8) {
   const st = {};
   const out = { crashes: [], tricks: [], ms: 0, m };
   let t = 0;
-  while (m.s < m.course.finishS && t < 200) {
+  while (m.s < m.course.finishS && t < 400) {
     riderSticks(m, skill, st);
     st.hop = false;
     st.flip = 0;
@@ -390,7 +390,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   console.log(`${id}, by a person`);
   for (const keys of [false, true]) {
     const a = run(id, 'manual', person(0.2, 0.1, keys), 0.6);
-    check(`by hand on ${keys ? 'the keyboard' : 'a stick'}, a fifth of a second late, no crash`, a.crashes.length === 0 && a.ms < 45000, `${(a.ms / 1000).toFixed(1)} s ${a.crashes.join(', ')}`);
+    check(`by hand on ${keys ? 'the keyboard' : 'a stick'}, a fifth of a second late, no crash`, a.crashes.length === 0 && a.ms < 114 * courseOf(id).finishS, `${(a.ms / 1000).toFixed(1)} s ${a.crashes.join(', ')}`);
   }
   const weave = run(id, 'assist', (m, st, t) => {
     Object.assign(st, { pedal: 1, brake: 0, steer: Math.floor(t * 0.7) % 2 ? 1 : -1, keys: true, pop: false });
@@ -402,7 +402,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   const lost = run(id, 'manual', (m, st) => {
     Object.assign(st, { pedal: 1, brake: 0, steer: 0, pop: false });
   });
-  check('by hand with only W held, thrown at every corner, the bottom is still reached', lost.ms < 200000 && lost.crashes.length > 8, `${(lost.ms / 1000).toFixed(0)} s, ${lost.crashes.length} crashes`);
+  check('by hand with only W held, thrown at every corner, the bottom is still reached', lost.ms < 400000 && lost.crashes.length > 8, `${(lost.ms / 1000).toFixed(0)} s, ${lost.crashes.length} crashes`);
   const hands0 = new RideModel(courseOf(id), 'manual');
   const stuck = hands0.checks.filter((q) => q.v > 0).filter((q) => {
     /* put back there, and nothing but the pedal: over what it is for? */
@@ -524,8 +524,8 @@ for (const id of ['dhsteps', 'dhridge']) {
   check('and a crash takes it at once', m.flow === 1 && m.style === 300);
   m.fresh();
   check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
-  const r = (o) => coach('dhsteps', { ms: 34650, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
-  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 32000 })), r({}));
+  const r = (o) => coach('dhsteps', { ms: 55950, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
+  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 52000 })), r({}));
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
 }
 

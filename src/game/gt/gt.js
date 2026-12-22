@@ -93,6 +93,12 @@ const rideOf = (car) => {
   return 0x20 | ((i & 1) << 6) | ((i & 2) << 6);
 };
 const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
+/* How much is seen from the seat, degrees from the top of the picture to the
+ * bottom of it. 0 is the game's own, which widens with speed; a number is for
+ * whoever sits in front of a wheel and has worked out what their screen is:
+ * then it stays there, and the head is bolted to the car as the screen is to
+ * the desk. */
+const FOVS = [0, 65, 60, 55, 50, 45, 40, 35, 30, 25];
 const CAM_NAMES = {
   chase: 'Chase', far: 'Far chase', bonnet: 'Bonnet', cockpit: 'Cockpit',
 };
@@ -135,6 +141,7 @@ function readPrefs(id) {
     line: p.line !== false,
     ghost: p.ghost !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
+    fov: Number.isInteger(p.fov) && p.fov >= 20 && p.fov <= 75 ? p.fov : 0,
     hour: HOURS.includes(p.hour) ? p.hour : 'own',
   };
 }
@@ -393,6 +400,18 @@ export class GtGame {
     });
     const w = this.device;
     const set = Boolean(w && w.ready);
+    /* only where it is looked through, or where somebody is likely to */
+    if (set || p.cam === 'cockpit' || p.cam === 'bonnet') {
+      const near = FOVS.reduce((a, v) => (v && Math.abs(v - p.fov) < Math.abs(a - p.fov) ? v : a), 65);
+      rows.push({
+        name: 'View from the seat',
+        value: p.fov ? `${p.fov}°` : 'Usual',
+        small: p.fov ? 'Stays put. Minus and equals change it on the road' : 'Widens with speed',
+        turn: (d) => {
+          p.fov = FOVS[turn(FOVS, p.fov ? FOVS.indexOf(near) : 0, d)];
+        },
+      });
+    }
     if (!this.hasTouch || set) {
       rows.push({
         name: 'Steering wheel',
@@ -1616,6 +1635,10 @@ export class GtGame {
     this.camPos = null;
     this.look.ready = false;
     this.say(CAM_NAMES[mode]);
+    if ((mode === 'bonnet' || mode === 'cockpit') && !this.fovSaid && this.hud && this.hands.who !== 'touch' && !this.hasTouch) {
+      this.fovSaid = true;
+      this.hud.tell('Minus and equals keys: field of view', 2600);
+    }
   }
 
   say(text) {
@@ -1745,13 +1768,16 @@ export class GtGame {
       L.ready = true;
     }
     const v = m.speed;
-    const into = clamp(m.steerAt * 1.1 + m.yawRate * 0.13, -0.3, 0.3) * clamp(v / 12, 0, 1);
+    /* a fixed view is a screen on a desk: it moves as the car does */
+    const { fov } = this.prefs;
+    const neck = fov ? 0 : 1;
+    const into = neck * clamp(m.steerAt * 1.1 + m.yawRate * 0.13, -0.3, 0.3) * clamp(v / 12, 0, 1);
     L.into += (into - L.into) * near(5);
     L.t += paused ? 0 : dt;
     const t = L.t;
     const q = (this.shake || 0) * 0.011 + clamp(v / 70, 0, 1) * 0.0016 + (this.loose || 0) * 0.008;
-    const fore = L.fore || 0;
-    const over = L.over || 0;
+    const fore = neck * (L.fore || 0);
+    const over = neck * (L.over || 0);
     const car = b.car;
     if (inside) {
       this.v1.copy(this.cockpit.eye);
@@ -1769,13 +1795,13 @@ export class GtGame {
     this.cam[2] = this.v1.z;
     const yaw = Math.atan2(-p[4], p[3]);
     /* the horizon is half the driver's own neck's to keep */
-    this.e.set(p[5] * 0.7 - clamp(-fore, -0.5, 1.4) * 0.012 - (inside ? 0.055 : 0.05) + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * 0.55 + over * 0.012);
+    this.e.set(p[5] * (neck ? 0.7 : 1) - clamp(-fore, -0.5, 1.4) * 0.012 - (inside ? 0.055 : 0.05) + q * Math.sin(t * 53), yaw - L.into - Math.PI / 2, -p[6] * (neck ? 0.55 : 1) + over * 0.012);
     this.quat.setFromEuler(this.e);
     this.useQuat = true;
     this.cam[3] = this.cam[0] + p[3] * 10;
     this.cam[4] = this.cam[1];
     this.cam[5] = this.cam[2] + p[4] * 10;
-    this.fov = (inside ? 62 : 66) + 9 * clamp((v - 14) / 56, 0, 1);
+    this.fov = fov || (inside ? 62 : 66) + 9 * clamp((v - 14) / 56, 0, 1);
     if (inside) {
       const c = this.player;
       const D = this.dial || (this.dial = {});
@@ -2348,6 +2374,16 @@ export class GtGame {
     }
     if (code === 'KeyG' && this.race && this.race.practice) {
       this.toggleGhost();
+      return true;
+    }
+    if ((code === 'Minus' || code === 'Equal' || code === 'NumpadSubtract' || code === 'NumpadAdd') && (this.prefs.cam === 'cockpit' || this.prefs.cam === 'bonnet')) {
+      /* less of the road and nearer, or more of it */
+      const p = this.prefs;
+      p.fov = clamp((p.fov || 60) + (code === 'Minus' || code === 'NumpadSubtract' ? -1 : 1), 20, 75);
+      this.save();
+      if (this.hud) {
+        this.hud.tell(`Field of view ${p.fov}`, 1400);
+      }
       return true;
     }
     if (code === 'KeyL') {

@@ -80305,3 +80305,24 @@ day with the page of twelve. At 701 to 800 px of height the tag stands aside whi
 size smaller; under that a card has its tag and its name and no more. Taller windows and phones match neither rule.
 `minigames-check --only=menu` asks it at three sizes now: it failed at all three without the rules and passes with
 them. Latency: none, style rules on a menu page. Not run: `npm run verify`.
+
+## 2026-12-22, full checks on the joined mini games
+
+Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a8e2cd8 and the Mini games page's fix).
+
+- `npm run verify`: 17 pass, none fail, check 1 cannot run here (no emcc).
+- `check:drive` 394, `check:gt` 130, `check:wheel` 60, `check:ride` 81, `check:downhill` 34, `check:surf` 69, `check:driftroom`,
+  `check:loud`, `bench:drift` 78, `bench:gt` 67, `lint:i18n`, `lint:preload`, `lint:boot`, `lint:3d`, `lint:quality`,
+  `lint:responsive`, `lint:presets`, `lint:partners`, `lint:cursor`: pass.
+- `minigames-check`, all 39 parts: 38 passed. `gthours` failed on the headlamps, one time in three. The fault was the
+  check's: the lens is put behind the car by the page's own frame, and on a busy machine the picture was read before it
+  and was the garage's. It waits for the lens now: 8 of 8 with four at a time. No line of the game changed.
+- `together-shots` against the release branch's board (f18f29a): drive, drivecircuit, gt, downhill, surf, goats, dogfight,
+  ribbon, gamehost, gamehostmaps, gamehostdrift, lobby, race, quickball, overview, and `check:rides`: pass.
+- Fail, and the same way on main 42b5798c run beside it: `lint:shell`, `lint:input`, `lint:memory`, `lint:devices`,
+  `lint:nouns` (17 more than main, every one the French word "course", which is a race), together-shots `host` and
+  `keys`. `lint:catalog` cannot run here: it reads vendor/betaflight, which is not checked out.
+- Speed, frames taken in turns with main, drawn in software, so proxies. Low: Hibari Yard and the town level in script
+  and whole frame. Drift Matsuri read 0 to 7 percent more script in three short runs, so it was timed again with the
+  drawing made to do nothing, four runs with the pages changing places: the same medians (1.6 to 1.9 ms), 0.0 percent
+  with the new page second. High there: script level to 9 percent down. The yard and the town on High were not timed.

@@ -2813,6 +2813,10 @@ async function sceneGtHours() {
       names.push(await ev(`${GR} return r.rowsOf().find((q) => q.name === 'Light').value;`));
       /* on the straight, the lens behind the car */
       await ev(`${GR} r.start(true); r.race.placeCar(r.player, 300, 0, 50); r.camPos = null; r.look.ready = false; for (let k = 0; k < 20; k += 1) r.frame(1000 / 60, null, false); return 1;`);
+      /* the page's own frame puts the lens there: read before it on a busy
+       * machine, the picture is the garage's and has no road in it */
+      const there = await until(`${GR} const c = window.__downhill().hours.map.post.camera.position; return Math.hypot(c.x - r.player.x, c.z - r.player.z) < 20;`, 15000);
+      if (!there) check(`the lens is behind the car at ${hour}`, false);
       seen[hour] = await ev(`${look} return look();`);
       if (hour === 'night') {
         const lit = seen.night.road;

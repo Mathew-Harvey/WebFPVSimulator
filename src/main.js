@@ -12613,13 +12613,15 @@ export async function boot({ loading, bootStart, mapId }) {
     return performance.now() - rideHeld < 15000;
   }
   let rideAgain = false;
-  /* Another circuit, picked in the race cars' own garage: its map is built
-   * as a card's would be, and the driver is in the car again when it is up. */
-  function toTrack(id) {
+  /* Another circuit, picked on the set up page of either kind of car: its map
+   * is built as a card's would be, and the driver is in the car again when it
+   * is up. */
+  function toTrack(id, wheels = '') {
     rideStop();
     ui.mode = 'freestyle';
     ui.seatMap(id);
     ui.rideAsk = true;
+    ui.rideWheels = wheels;
     /* the race was asked for in the garage: it is not asked again there */
     rideAgain = true;
     ui.onFlySeated();
@@ -12840,10 +12842,15 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
+      if (view.downhill.wheels !== undefined) {
+        view.downhill.wheels = ui.rideWheels || '';
+      }
+      ui.rideWheels = '';
       rideStart();
     } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
       /* backed out of on the way, and flying somewhere else: forgotten */
       ui.rideAsk = false;
+      ui.rideWheels = '';
     }
     if (!rideGame) {
       return;
@@ -12852,6 +12859,7 @@ export async function boot({ loading, bootStart, mapId }) {
       /* the same hill built again, for a graphics setting changed on pause:
        * the rider is a rider still, back at the top of it */
       const again = mode !== 'title' && !rideFilm() && view && view.downhill && view.id === rideView.id;
+      ui.rideWheels = again ? rideView.downhill.wheels || '' : '';
       rideStop();
       ui.rideAsk = Boolean(again);
       rideAgain = Boolean(again);

@@ -19,11 +19,24 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { onRing } from '../maps/registry.js';
 import {
   btn, el, page, show,
 } from './dogfightpages.js';
 
-/* The roads with drift cars on them, each with the map's own picture. A map
+/* The circuit the drift cars were last on, which is the one that card is of:
+ * the others are a row of the set up page there. */
+function ring() {
+  try {
+    const v = JSON.parse(globalThis.localStorage.getItem('webfpv.drive.prefs.v1') || '{}').ring;
+    return onRing(v) ? v : 'gtring';
+  } catch (e) {
+    return 'gtring';
+  }
+}
+
+/* The roads with drift cars on them, each with the map's own picture; the one
+ * with no map to its name is the circuits, which the race cars share. A map
  * a pilot built with drift cars on it has the same way in from its pause. */
 const ROADS = [
   {
@@ -35,21 +48,37 @@ const ROADS = [
   {
     map: 'ekimae', name: 'Ekimae Drift', line: 'City streets with the walls close on both sides.', art: 'assets/gate/road-ekimae.jpg', bends: 'Hard',
   },
+  {
+    map: '', name: 'Race circuits', line: 'Five of them. Take their best bends, or slide the whole lap.', art: 'assets/gate/road-ring.jpg', bends: 'Fast',
+  },
 ];
 const SKILLS = ['Rookie', 'Pro', 'Legend'];
 
 const CSS = `
-.dp-roads { padding: 26px 26px 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.dp-road { position: relative; padding: 0; text-align: left; background: var(--cream, #fff6e0); color: #1d1a2b; border: 5px solid #1d1a2b; box-shadow: 6px 6px 0 #1d1a2b; cursor: pointer; transform: rotate(-.6deg); font: inherit; }
+.dp-roads { padding: 26px 26px 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; overflow: auto; gap: 16px; }
+.dp-road { position: relative; display: flex; flex-direction: column; justify-content: flex-start; padding: 0; text-align: left; background: var(--cream, #fff6e0); color: #1d1a2b; border: 5px solid #1d1a2b; box-shadow: 6px 6px 0 #1d1a2b; cursor: pointer; transform: rotate(-.6deg); font: inherit; }
 .dp-road:nth-child(2) { transform: rotate(.5deg); }
 .dp-road.is-at { outline: 6px solid var(--sakura, #f39ab8); outline-offset: 1px; transform: rotate(0) scale(1.02); }
-.dp-pic { height: clamp(96px, 23vh, 190px); background-size: cover; background-position: 50% 60%; border-bottom: 5px solid #1d1a2b; }
+.dp-pic { flex: none; align-self: stretch; height: clamp(96px, 23vh, 190px); background-size: cover; background-position: 50% 60%; border-bottom: 5px solid #1d1a2b; }
 .dp-road b { display: block; margin: 10px 12px 2px; font: 900 italic 25px/1.05 var(--ui-font); }
 .dp-road p { margin: 0 12px 10px; font: 800 14px/1.4 var(--ui-font); }
 .dp-road em { position: absolute; left: -9px; top: 12px; padding: 5px 11px; background: var(--mint, #7fd3b4); border: 4px solid #1d1a2b; font: 900 italic 14px/1 var(--ui-font); transform: rotate(-5deg); }
 .dp-road i { position: absolute; right: -8px; top: -12px; min-width: 40px; padding: 7px 9px; text-align: center; background: var(--amber, #ffb03a); border: 4px solid #1d1a2b; font: 900 italic 23px/1 var(--ui-font); transform: rotate(6deg); }
 .dp-road small { display: block; margin: 0 12px 12px; font: 900 12px/1.3 var(--ui-font); color: #7b3156; }
-@media (max-width: 820px) { .dp-roads { grid-template-columns: 1fr; gap: 10px; } .dp-pic { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; height: auto; border-bottom: 0; border-right: 5px solid #1d1a2b; } .dp-road b, .dp-road p, .dp-road small { margin-left: 38%; } }
+@media (max-width: 1000px) { .dp-roads + .qp-caption { flex-wrap: wrap; } }
+@media (max-width: 820px), (max-height: 480px) {
+  .dp-roads { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 10px; }
+  .dp-road { min-height: 92px; }
+  .dp-pic { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; height: auto; border-bottom: 0; border-right: 5px solid #1d1a2b; }
+  .dp-road b, .dp-road p, .dp-road small { margin-left: 38%; }
+  .dp-road i { top: auto; right: auto; left: calc(34% - 60px); bottom: -7px; font-size: 19px; }
+}
+@media (min-width: 640px) and (max-height: 480px) {
+  .dp-roads { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 20px 16px; }
+  .dp-road b { margin-top: 6px; font-size: 20px; }
+  .dp-road p { margin-bottom: 6px; font-size: 12px; line-height: 1.25; }
+  .dp-road small { margin-bottom: 7px; }
+}
 `;
 
 /* What has been done on a road, from the browser's own store. */
@@ -62,7 +91,30 @@ export function driveBest(map) {
   }
 }
 
-/* Resolves { map, how: 'solo' | 'friends' | 'film' }, or null for Back. */
+/* The best of everything done on the circuits, a stretch at a time. */
+function ringBest() {
+  const all = { beat: -1 };
+  try {
+    const st = globalThis.localStorage;
+    for (let i = 0; i < st.length; i += 1) {
+      const m = /^webfpv\.drive\.best\.v1\.((\w+):\w+)/.exec(st.key(i));
+      const b = m && onRing(m[2]) ? driveBest(m[1]) : null;
+      if (b) {
+        all.beat = Math.max(all.beat, Number.isFinite(b.beat) ? b.beat : -1);
+        if (b.total > (all.total || 0)) {
+          all.total = b.total;
+          all.grade = b.grade;
+        }
+      }
+    }
+  } catch (e) {
+    /* no store: nothing done */
+  }
+  return all;
+}
+
+/* Resolves { map, how: 'solo' | 'friends' | 'film', wheels }, or null for
+ * Back. */
 export function askDrive(ui, kit, { rooms = true } = {}) {
   return new Promise((resolve) => {
     if (!document.getElementById('dp-css')) {
@@ -80,7 +132,7 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
       const pic = el('div', 'dp-pic');
       pic.style.backgroundImage = `url("${r.art}")`;
       c.append(pic, el('em', null, r.bends), el('b', null, r.name), el('p', null, r.line));
-      const best = driveBest(r.map);
+      const best = r.map ? driveBest(r.map) : ringBest();
       if (best && best.grade) {
         c.append(el('i', null, best.grade));
       }
@@ -98,8 +150,11 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
     const pick = (i) => {
       at = i;
       cards.forEach((c, k) => c.classList.toggle('is-at', k === at));
+      /* what a quad films on a circuit is the race, and it is asked for on
+       * the race cars' own card */
+      film.hidden = !ROADS[at].map;
     };
-    const go = (how) => close({ map: ROADS[at].map, how });
+    const go = (how) => close({ map: ROADS[at].map || ring(), how, wheels: ROADS[at].map ? '' : 'drift' });
     const drive = btn('qp-btn qp-fly', 'Drive');
     const friends = btn('qp-btn', 'Drive with friends');
     const film = btn('qp-btn', 'Film from a quad');

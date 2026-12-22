@@ -56,13 +56,13 @@ const BASE = {
 export const DRIFT_CARS = {
   /* Six cylinders in line and one big turbo: nothing, then all of it. */
   r32: {
-    ...BASE, id: 'r32', name: 'Six',
+    ...BASE, id: 'r32', name: 'Six', voice: 'six',
     torque: [[900, 230], [2500, 330], [3600, 480], [4500, 575], [5800, 580], [6800, 520], [7800, 430], [8400, 250]],
     boost: { from: 2200, full: 4300, rise: 4.2, share: 0.42 },
   },
   /* Shorter, lighter at the back and quicker to swap sides. */
   e82: {
-    ...BASE, id: 'e82', name: 'Coupe',
+    ...BASE, id: 'e82', name: 'Coupe', voice: 'four',
     mass: 1190, inertia: 1720, wheelbase: 2.66, frontShare: 0.52, trackF: 1.55, trackR: 1.55, cg: 0.45,
     torque: [[900, 300], [2000, 460], [3000, 530], [5000, 530], [6200, 490], [7300, 410], [8000, 240]],
     redline: 7300,

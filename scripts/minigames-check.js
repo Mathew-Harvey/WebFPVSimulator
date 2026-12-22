@@ -944,7 +944,12 @@ async function sceneRide() {
       type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);
     check('W rolls it over the start', await until(`${R} return r.state === 'run' && r.model.v > 1;`, 30000));
-    check('and the quad has not moved', await ev('const c = window.__craftState(); return Boolean(c.landed);'));
+    /* held still, whether or not it had settled on its feet when the ride
+     * began: on a slow page it has not always */
+    const quadAt = () => ev('return JSON.stringify(window.__ground());');
+    const still = await quadAt();
+    await sleep(400);
+    check('and the quad does not move', await quadAt() === still, still);
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,
     }, page.sessionId);

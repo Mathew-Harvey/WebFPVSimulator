@@ -212,9 +212,9 @@ export class RideSound {
     const ground = r.air || r.down ? 0 : 1;
     to(this.tyre.f.frequency, S.hz * (0.55 + 0.9 * u), 0.06);
     to(this.tyre.f.Q, S.q, 0.06);
-    to(this.tyre.g.gain, ground * S.level * u * 1.5, 0.03);
+    to(this.tyre.g.gain, ground * S.level * u * 2.6, 0.03);
     to(this.wind.f.frequency, 300 + 1500 * u, 0.1);
-    to(this.wind.g.gain, (0.03 + 0.4 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
+    to(this.wind.g.gain, (0.03 + 0.25 * u * u) * (A.mix.wind > 0 ? 0.35 + A.mix.wind : 0), 0.1);
     to(this.brake.f.frequency, 1900 + 700 * u, 0.05);
     to(this.brake.g.gain, ground * Math.min(1, r.braking) * u * 0.22, 0.04);
     to(this.scrape.g.gain, ground * (r.scrape ? 0.5 : r.slip * 0.3) * u, 0.03);

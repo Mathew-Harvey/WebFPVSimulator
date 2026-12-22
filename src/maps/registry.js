@@ -290,7 +290,7 @@ export const MAPS = [
     id: 'dhsteps',
     name: 'Sakamichi Steps',
     mode: 'freestyle',
-    note: 'A downhill bike course down a hillside harbour town. Riders drop from the shrine, rattle down the stone stairs, squeeze the washing alley, gap the tram street, drop off the bathhouse roof and clear the canal. Chase them down and film it.',
+    note: 'A downhill bike run through a hillside harbour town. Riders drop from the shrine, rattle down the stone stairs, squeeze the washing alley, gap the tram street, drop off the bathhouse roof and clear the canal. Chase them down and film it.',
     buildMs: MAP_BUILD_MS.dhsteps,
     load: () => import('./downhill/steps.js'),
   },

@@ -3269,6 +3269,26 @@ export function readGameBests() {
   for (const [id, n] of Object.entries(out)) {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
+  /* The downhill courses are ridden too (src/game/ride.js, BEST_KEY): the
+   * quicker of Assisted and Manual, beside the reel. */
+  for (const id of ['dhsteps', 'dhridge']) {
+    let ms = 0;
+    for (const mode of ['assist', 'manual']) {
+      try {
+        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.downhill.best2.${id}.${mode}`) || 'null');
+        if (v && v.ms > 0 && (!ms || v.ms < ms)) {
+          ms = v.ms;
+        }
+      } catch (e) {
+        /* No storage, or not a best: nothing to show. */
+      }
+    }
+    if (ms) {
+      const card = `mg-${id}`;
+      const ride = `ride ${(ms / 1000).toFixed(1)} s`;
+      words[card] = words[card] ? `${words[card]}, ${ride}` : `Best ${ride}`;
+    }
+  }
   return words;
 }
 

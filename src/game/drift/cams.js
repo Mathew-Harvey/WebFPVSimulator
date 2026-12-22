@@ -36,9 +36,9 @@ import * as THREE from 'three';
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
-export const CAMS = ['chase', 'low', 'bonnet', 'quad'];
+export const CAMS = ['chase', 'low', 'bonnet', 'seat', 'quad'];
 export const CAM_NAMES = {
-  chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', quad: 'Bot quad camera',
+  chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', seat: 'Driver\u2019s seat', quad: 'Bot quad camera',
 };
 const RIG = {
   chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.52, ease: 7.5 },
@@ -46,9 +46,12 @@ const RIG = {
 };
 
 export class Cams {
-  constructor(clear, floor = () => 0) {
+  constructor(clear, floor = () => 0, hills = false) {
     this.clear = clear;
     this.floor = floor;
+    /* the road's own rise, for a lens that hangs behind on it */
+    this.hills = hills;
+    this.hill = 0;
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
@@ -64,12 +67,26 @@ export class Cams {
     this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.a = [0, 0, 0];
     this.b = [0, 0, 0];
+    /* the seat: whose cabin it is, how wide it sees, and how much of the way
+     * to where the car is going the driver looks */
+    this.cabin = null;
+    this.wide = 64;
+    this.glance = 0.5;
+    this.turn = 0;
+    this.fore = 0;
+    this.side = 0;
+    this.was = [0, 0, false];
+    this.v3 = new THREE.Vector3();
   }
 
   cut() {
     this.yaw = null;
     this.q = null;
     this.pull = 1;
+    this.turn = 0;
+    this.fore = 0;
+    this.side = 0;
+    this.was[2] = false;
   }
 
   bump(k) {
@@ -96,6 +113,8 @@ export class Cams {
     const v = p[21];
     if (kind === 'bonnet') {
       this.bonnet(p, dt);
+    } else if (kind === 'seat' && this.cabin) {
+      this.seat(p, dt);
     } else if (kind === 'quad') {
       this.quad(p, dt);
     } else {
@@ -128,13 +147,16 @@ export class Cams {
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
     const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise;
+    if (this.hills) {
+      this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
+    }
     const at = this.a;
     at[0] = p[0] + cx * 0.4;
     at[1] = p[1] + 1.25;
     at[2] = p[2] + cz * 0.4;
     const to2 = this.b;
     to2[0] = p[0] - cx * back;
-    to2[1] = p[1] + R.up + 1.05 * this.rise;
+    to2[1] = p[1] + R.up + 1.05 * this.rise - this.hill * back;
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;
@@ -157,7 +179,7 @@ export class Cams {
     C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
     C[3] = p[0] + cx * R.ahead;
-    C[4] = p[1] + R.look + 0.3 * this.rise;
+    C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * R.ahead;
     C[5] = p[2] + cz * R.ahead;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;
@@ -184,6 +206,59 @@ export class Cams {
     C[4] = C[1];
     C[5] = C[2] + Math.sin(this.yaw) * 8;
     this.fov = 66 + 12 * clamp(p[21] / 34, 0, 1);
+  }
+
+  /*
+   * From the driver's seat. The eye is fixed in the car, where the cabin is
+   * drawn, and what moves is the head on its neck: it turns toward where the
+   * car is going, which in a slide is out of the side window and is the whole
+   * of how a drift is driven; it is pushed a little by the corner and by the
+   * pedals; and it keeps half of the horizon's level for itself.
+   */
+  seat(p, dt) {
+    const v = p[21];
+    const head = Math.atan2(p[4], p[3]);
+    const to = clamp(wrap(this.way(p, 1) - head) * this.glance, -0.72, 0.72);
+    this.turn += (to - this.turn) * (1 - Math.exp(-dt * 7));
+    /* what the seat pushes with, in g, from how the speed changes */
+    const W = this.was;
+    if (dt > 0) {
+      if (W[2]) {
+        const ax = clamp((p[27] - W[0]) / dt, -20, 20) / 9.81;
+        const az = clamp((p[28] - W[1]) / dt, -20, 20) / 9.81;
+        const k = 1 - Math.exp(-dt * 6);
+        this.fore += (ax * p[3] + az * p[4] - this.fore) * k;
+        this.side += (-ax * p[4] + az * p[3] - this.side) * k;
+      }
+      W[0] = p[27];
+      W[1] = p[28];
+      W[2] = true;
+    }
+    const C = this.cam;
+    const E = this.v3.copy(this.cabin.eye);
+    const n = this.t * 47;
+    const s = this.shake * this.shake;
+    E.x -= clamp(this.fore, -1.2, 1.2) * 0.022;
+    E.y += Math.sin(n) * 0.014 * s - Math.abs(this.fore) * 0.004;
+    E.z -= clamp(this.side, -1.4, 1.4) * 0.018;
+    const lean = this.cabin.car.lean.rotation;
+    this.e.set(lean.x, -head, lean.z, 'YXZ');
+    E.applyEuler(this.e);
+    C[0] = p[0] + E.x;
+    C[1] = p[1] + E.y;
+    C[2] = p[2] + E.z;
+    const a = head + this.turn;
+    /* the lean of the car as it is seen along the way the head is turned */
+    const nod = lean.z * Math.cos(this.turn) - lean.x * Math.sin(this.turn);
+    const tip = lean.x * Math.cos(this.turn) + lean.z * Math.sin(this.turn);
+    this.e.set(-0.06 + nod * 0.5 + this.fore * 0.008, -a - Math.PI / 2, -tip * 0.5 + this.side * 0.01 + Math.cos(n * 0.8) * 0.01 * s, 'YXZ');
+    this.quat.setFromEuler(this.e);
+    this.useQuat = true;
+    this.roll = 0;
+    C[3] = C[0] + Math.cos(a) * 8;
+    C[4] = C[1];
+    C[5] = C[2] + Math.sin(a) * 8;
+    this.fov = this.wide + 5 * clamp(v / 34, 0, 1);
   }
 
   /* A pilot chasing: behind and outside, higher the faster, and it does lag,

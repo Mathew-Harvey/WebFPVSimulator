@@ -12645,6 +12645,13 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        /* another kind of car on the same road: this one is got out of and
+         * the other is there to be set up */
+        swap: (wheels) => {
+          at.downhill.wheels = wheels;
+          rideStop();
+          ui.rideAsk = true;
+        },
         toTrack,
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */

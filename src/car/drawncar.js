@@ -278,6 +278,15 @@ export class DrawnCar {
       this.wheels.setMatrixAt(i, M);
     }
     this.wheels.instanceMatrix.needsUpdate = true;
+    /* its shade and its lamps' light lie on the road: up the hill with it */
+    const T = this.track;
+    const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
+    const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
+    const flat = up < 0.012 && up > -0.012 && over < 0.012 && over > -0.012;
+    this.shade.rotation.set(flat ? -Math.PI / 2 : -Math.PI / 2 + over, flat ? 0 : -up, 0);
+    if (this.beam) {
+      this.beam.rotation.set(flat ? 0 : over, 0, flat ? 0 : up);
+    }
     const u = this.material.userData.car;
     u.uBrake.value = clamp(p[16] * 3, 0, 1);
     u.uHot.value = p[25];

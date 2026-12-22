@@ -310,7 +310,7 @@ export class Take {
         for (const off of [1.4, 3.4, 6.5]) {
           at(C, s + ds, side * (C.half + off), p);
           for (const up of [0.62, 1.7, 3.6]) {
-            const e = [p.x, up, p.z];
+            const e = [p.x, up + this.D.floor(p.x, p.z), p.z];
             let score = 0;
             let near = 1e9;
             for (const q of looks) {
@@ -372,7 +372,7 @@ export class Take {
     const jump = Math.abs(this.me[k][0] - this.me[i][0]) + Math.abs(this.me[k][2] - this.me[i][2]) > 6;
     const u = span > 0 && !jump ? clamp((now - this.t[i]) / span, 0, 1) : 0;
     const p = lerpPose(this.me[i], this.me[k], u, this.a);
-    D.drawn.me.put(p);
+    D.drawn.me.put(p, D.sway);
     const s = dt / 1000;
     if (s > 0) {
       D.fx.from(0, p, D.drawn.me.body, s);
@@ -382,7 +382,7 @@ export class Take {
       const b = this.them[k];
       const far = Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) > 6;
       const q = lerpPose(a, b, far ? 0 : u, this.b);
-      D.drawn.them.put(q);
+      D.drawn.them.put(q, D.sway);
       if (s > 0) {
         D.fx.from(1, q, D.drawn.them.body, s);
       }
@@ -417,12 +417,13 @@ export class Take {
     const e = this.edit;
     const { D } = this;
     const { cams } = D;
+    D.inside(e.view === 2, p, dt);
     if (e.view === 1) {
       cams.drive('chase', p, dt);
       return VIEWS[1];
     }
     if (e.view === 2) {
-      cams.drive('bonnet', p, dt);
+      cams.drive('seat', p, dt);
       return VIEWS[2];
     }
     const S = this.shots.find((q) => i >= q.i0 && i < q.i1) || this.shots[this.shots.length - 1];

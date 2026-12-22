@@ -412,6 +412,10 @@ export class GtGame {
     };
     const alone = { label: seat ? 'Get on the road' : 'Practice', act: () => this.begin(true) };
     const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    /* the drift cars know these roads too (../drift/circuit.js) */
+    if (this.env.swap && !seat) {
+      film.unshift({ label: 'Drift cars instead', act: () => this.env.swap('drift') });
+    }
     const guest = seat && !seat.host;
     /* the room picked the circuit, and its own card is where the plan goes */
     if (this.plan && !seat) {

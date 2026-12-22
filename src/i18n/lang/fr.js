@@ -2029,6 +2029,7 @@ export default {
 "17to198": "votre route",
 "pksfl2": "conduire ·",
 "13y12vk": "Intermédiaires",
+"17pgvh6": "Caméra de {0}",
 "1942f8z": "Série",
 "qj8ga3": "Retirer la marque : je n'ai pas volé ça",
 "1upd6w1": "Je sais déjà voler ça",

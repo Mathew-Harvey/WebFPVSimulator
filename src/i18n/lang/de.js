@@ -2029,6 +2029,7 @@ export default {
 "17to198": "deine Straße",
 "pksfl2": "fahren ·",
 "13y12vk": "Zwischenzeiten",
+"17pgvh6": "Kamera von {0}",
 "1942f8z": "Durchgang",
 "qj8ga3": "Markierung entfernen: Das bin ich nicht geflogen",
 "1upd6w1": "Das kann ich schon fliegen",

@@ -2029,6 +2029,7 @@ export default {
 "17to198": "tu carretera",
 "pksfl2": "conducir ·",
 "13y12vk": "Parciales",
+"17pgvh6": "La cámara de {0}",
 "1942f8z": "Manga",
 "qj8ga3": "Desmarcar: no he volado esto",
 "1upd6w1": "Ya sé volar esto",

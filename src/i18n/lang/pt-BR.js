@@ -2029,6 +2029,7 @@ export default {
 "17to198": "sua estrada",
 "pksfl2": "dirigir ·",
 "13y12vk": "Parciais",
+"17pgvh6": "Câmera de {0}",
 "1942f8z": "Bateria",
 "qj8ga3": "Desmarcar: não voei isso",
 "1upd6w1": "Eu já sei voar isso",

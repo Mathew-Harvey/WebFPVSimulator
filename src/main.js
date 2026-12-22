@@ -141,7 +141,7 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById } from './maps/registry.js';
+import { MAPS, mapById, onRing } from './maps/registry.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -548,7 +548,10 @@ MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 10;
+MAP_MODULE_COUNT.gtring = 16;
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel']) {
+  MAP_MODULE_COUNT[id] = 18;
+}
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
  * modules under the city's prefix and the bar sat at zero.
@@ -594,6 +597,10 @@ const MAP_MODULE_PREFIX = {
   dhridge: '/src/maps/downhill/',
   surf: '/src/maps/surf/',
   gtring: '/src/maps/gtring/',
+  gteifel: '/src/maps/gtring/',
+  gtparco: '/src/maps/gtring/',
+  gtardennes: '/src/maps/gtring/',
+  gteifelgp: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -642,7 +649,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {
@@ -1963,6 +1970,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * here allocates on a frame.
    */
   let trafficOn = false;
+  /* A map may drive its cars itself, where the module's roads are too short
+   * for it (view.driven, src/maps/gtring/driven.js): a pose is still a pure
+   * function of the clock, and the craft meets them as pushSails' boxes. */
+  function readCars(clock, out) {
+    if (view.driven) {
+      view.driven.poses(clock, out);
+    } else {
+      readVehicles(sim, out);
+    }
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -2003,8 +2020,8 @@ export async function boot({ loading, bootStart, mapId }) {
     if (trafficOn) {
       /* Both drawn poses from the new map's cars, so no frame draws a car
        * between this map and the last. */
-      readVehicles(sim, carPrev);
-      readVehicles(sim, carCurr);
+      readCars(0, carPrev);
+      readCars(0, carCurr);
     }
   }
 
@@ -2012,7 +2029,7 @@ export async function boot({ loading, bootStart, mapId }) {
    * train. The world report numbers mover m as -2 - m. */
   function moverKind(m) {
     if (sails && m >= sails.base) {
-      return 'boom';
+      return view.driven ? 'car' : 'boom';
     }
     return trafficOn && carCurr[m] && carCurr[m].on ? 'car' : 'train';
   }
@@ -2032,16 +2049,16 @@ export async function boot({ loading, bootStart, mapId }) {
    * the smoke's feed. `feed` is false on the launch stand, where the craft
    * is held and chases nothing. */
   function trafficStep(clock, st, i, steps, feed) {
-    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0) {
+    if (sim.e.sim_world_vehicle_contacts(0, 0) > 0 || (view.driven && worldReport[0] > 0 && worldReport[3] <= -2)) {
       carTouched = true;
     }
     if (i === steps - 2) {
-      readVehicles(sim, carPrev);
+      readCars(clock, carPrev);
     }
     if (clock % CHASE_EVERY !== 0) {
       return;
     }
-    readVehicles(sim, carFeed);
+    readCars(clock, carFeed);
     view.carTick(clock, carFeed);
     carTickLast = clock;
     if (!feed) {
@@ -2261,7 +2278,7 @@ export async function boot({ loading, bootStart, mapId }) {
 
   /* After a stretch of stepping: the pose the craft's stateCurr is at. */
   function trafficAfterSteps() {
-    readVehicles(sim, carCurr);
+    readCars(simTimeMs, carCurr);
     carStepped = true;
     carClockRead = simTimeMs;
   }
@@ -2281,7 +2298,7 @@ export async function boot({ loading, bootStart, mapId }) {
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
       setVehicleClock(sim, t);
-      readVehicles(sim, carFeed);
+      readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
@@ -2301,9 +2318,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
       setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
-      readVehicles(sim, carPrev);
+      readCars(clock > 0 ? clock - 1 : 0, carPrev);
       setVehicleClock(sim, clock);
-      readVehicles(sim, carCurr);
+      readCars(clock, carCurr);
       carClockRead = clock;
     }
     carStepped = false;
@@ -3108,7 +3125,7 @@ export async function boot({ loading, bootStart, mapId }) {
       });
     }
     fightHud = fightHuds[kind];
-    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideGame.film) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
+    fightExtra.riding = (slot) => (slot === fightMods.ME ? Boolean(rideGame && !rideFilm()) : Boolean(fightGame && fightGame.idAt && mpRiders.has(fightGame.idAt(slot))));
     fightExtra.film = () => Boolean(filmTape && filmTape.ms > 3000 && view && filmTape.bikes === (view.downhill && view.downhill.bikes));
     fightExtra.kicker = fightKind === 'drift' && view && view.filmGame && view.filmGame.kicker ? view.filmGame.kicker : fightMods.kicker;
     fightFor = view;
@@ -3601,7 +3618,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* After the table's time a solo fight starts its next round, and a
      * room's table is put away: its next round is the host's to start. */
-    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !(rideGame && rideGame.film)) {
+    if (g.over && !g.dismissed && g.sinceOverMs() >= RESULT_MS && !rideFilm()) {
       fightNewRound();
     }
     const t = feedFraction(ahead);
@@ -5506,7 +5523,7 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    const w = flying && rideGame && !rideGame.film ? rideGame.wire() : null;
+    const w = flying && rideGame && !rideFilm() ? rideGame.wire() : null;
     if (w) {
       session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
@@ -9103,6 +9120,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && wantId === view.id
       && wantQ === view.graphics
       && Boolean(ui.settings.shadowsOff) === Boolean(view.shadowsOff)
+      /* Only a map that has a new look says which one it wears. */
+      && (view.newArt === undefined || Boolean(ui.settings.newArt) === view.newArt)
       /* Only a race track reads Race time, so only one is rebuilt for it. */
       && (wantId !== 'custom' || view.raceTime === 'n/a' || raceTimeOf(ui.settings) === view.raceTime)
       && wantedCourseKey(wantId) === loadedCourseKey(view);
@@ -9160,6 +9179,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const previous = view.id;
     const previousGraphics = view.graphics;
     const previousShadowsOff = Boolean(view.shadowsOff);
+    const previousNewArt = view.newArt;
     /*
      * The published map each side of the swap flies, when it is the built
      * world. The failure below names the one that would not build by its
@@ -9209,6 +9229,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.settings.map = previous;
       ui.settings.graphics = previousGraphics;
       ui.settings.shadowsOff = previousShadowsOff;
+      if (previousNewArt !== undefined) {
+        ui.settings.newArt = previousNewArt;
+      }
       sharedMap = previousShared;
       ui.setSharedMap(sharedMap);
       try {
@@ -10855,9 +10878,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || view.id === 'gtring' || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || onRing(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : view.id === 'gtring' ? 'Ryusei Ring' : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12537,6 +12560,11 @@ export async function boot({ loading, bootStart, mapId }) {
   const RIDE_NEAR = 0.1;
   let rideGame = null;
   let rideView = null;
+  /* A film being watched stands where the ride does and is flown by the same
+   * calls (reel.js). Its mark is `film: true` and nothing looser: the race
+   * car has a film() of its own and the surfer keeps their take in one, and
+   * read as a film those two were never sent to the friends in the room. */
+  const rideFilm = () => Boolean(rideGame) && rideGame.film === true;
   let rideLoading = false;
   /* When the loading screen began to wait for a ride, or 0, and the longest
    * it does: a module that never comes leaves the quad, not a cover. */
@@ -12584,6 +12612,16 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return performance.now() - rideHeld < 15000;
   }
+  let rideAgain = false;
+  /* Another circuit, picked in the race cars' own garage: its map is built
+   * as a card's would be, and the driver is in the car again when it is up. */
+  function toTrack(id) {
+    rideStop();
+    ui.mode = 'freestyle';
+    ui.seatMap(id);
+    ui.rideAsk = true;
+    ui.onFlySeated();
+  }
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
       return;
@@ -12607,6 +12645,7 @@ export async function boot({ loading, bootStart, mapId }) {
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
         onFilm: () => rideStop(),
+        toTrack,
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */
         seat: () => {
@@ -12634,6 +12673,13 @@ export async function boot({ loading, bootStart, mapId }) {
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
+      /* The page before the ride, on the way in: not in a room, where a round
+       * may be about to drop its gate, and not when the same rider is put back
+       * on the same hill after a graphics setting. */
+      if (rideGame.setUp && !rideAgain && !(together && together.room && together.room())) {
+        rideGame.setUp();
+      }
+      rideAgain = false;
     }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
       rideLoading = false;
     });
@@ -12699,8 +12745,12 @@ export async function boot({ loading, bootStart, mapId }) {
       rideStop();
     } else if (rideGame && what === 'restart') {
       rideGame.restart();
-    } else if (rideGame && what === 'garage' && rideGame.garage) {
-      rideGame.garage();
+    } else if (rideGame && what === 'garage') {
+      if (rideGame.setUp) {
+        rideGame.setUp();
+      } else if (rideGame.garage) {
+        rideGame.garage();
+      }
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
     } else if (rideGame && what === 'mode') {
@@ -12709,9 +12759,17 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     } else if (rideGame && what === 'ghost') {
       rideGame.toggleGhost();
+    } else if (rideGame && what === 'setup' && rideGame.setUp) {
+      rideGame.setUp();
     } else if (rideGame && what === 'size' && rideGame.nextSize) {
       rideGame.nextSize();
     }
+  };
+  /* What each of those is set to now, for the pause to say. A film played
+   * back is a ride too, with nothing to set. */
+  ui.onRideNow = () => rideGame && {
+    ...(rideGame.pauseValues ? rideGame.pauseValues() : null),
+    'ride-garage': rideGame.setUp || rideGame.garage ? '' : false,
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
    * is its nose, so a turn from its forward and up is all there is. */
@@ -12770,6 +12828,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();
+    } else if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && !view.downhill) {
+      /* backed out of on the way, and flying somewhere else: forgotten */
+      ui.rideAsk = false;
     }
     if (!rideGame) {
       return;
@@ -12777,9 +12838,10 @@ export async function boot({ loading, bootStart, mapId }) {
     if (view !== rideView || mode === 'title') {
       /* the same hill built again, for a graphics setting changed on pause:
        * the rider is a rider still, back at the top of it */
-      const again = mode !== 'title' && !rideGame.film && view && view.downhill && view.id === rideView.id;
+      const again = mode !== 'title' && !rideFilm() && view && view.downhill && view.id === rideView.id;
       rideStop();
       ui.rideAsk = Boolean(again);
+      rideAgain = Boolean(again);
       return;
     }
     poseLock = true;
@@ -13669,7 +13731,7 @@ export async function boot({ loading, bootStart, mapId }) {
             sim.step(steps - 1);
             statePrev = readState();
             if (trafficOn) {
-              readVehicles(sim, carPrev);
+              readCars(simTimeMs + steps - 1, carPrev);
             }
           } else {
             statePrev = stateCurr;
@@ -15207,7 +15269,7 @@ export async function boot({ loading, bootStart, mapId }) {
        * impact frame, or a replay seen through it), never the intro, the
        * finish camera or a chase camera. A uniform, set only when one of
        * its inputs moved: see src/render/fisheye.js. */
-      setFisheye(view.post, fpvLens || (rideGame && rideGame.film) || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
+      setFisheye(view.post, fpvLens || rideFilm() || (replayMode && replayCamera === 'fpv') ? ui.settings.fisheye : 0,
         shell.camera.fov, shell.camera.aspect);
       if (view.nearBands) {
         setNearBands(shell.camera);
@@ -17709,6 +17771,8 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The Shadows row, because Medium with it Off is a lighter machine than
      * the report's graphics field says. */
     shadowsOff: Boolean(ui.settings.shadowsOff),
+    /* The New art style row: other light and other shaders on its maps. */
+    newArt: Boolean(ui.settings.newArt),
     /* Auto graphics: its resolution factor now, and whether it moved the
      * preset this session. Null when the pilot fixed a preset by hand. */
     auto: ui.settings.graphicsAuto
@@ -18216,6 +18280,7 @@ export async function boot({ loading, bootStart, mapId }) {
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
     nearBands: Boolean(view.nearBands),
+    newArt: view.newArt ?? null,
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

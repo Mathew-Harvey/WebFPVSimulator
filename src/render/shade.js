@@ -64,7 +64,26 @@ export const SHADE_AMOUNT = 0.7;
 /* Metres. The tone fades out over the last two fifths of this. */
 export const SHADE_FAR = 30;
 
-const ESTIMATE = /* glsl */ `
+/*
+ * THE TEXEL A READ IS FROM, for a world in the new art style. This pass is
+ * half the depth's size, so every one of its pixels sits on the corner where
+ * four depth texels meet, and which one a nearest read takes there is down to
+ * rounding: it changed from row to row. The point was then built from one
+ * place and the depth of another, half a texel off, and flat ground leaning
+ * away from a low camera shaded itself in thin level stripes, which a low sun
+ * shows up (2026-12-22). So with `texel` the pixel's own read says which texel
+ * it wants, always the same one of the four, the point is built where that
+ * texel is, and the taps are measured from there. A world without it draws
+ * what it always drew.
+ */
+const TEXEL = /* glsl */ `
+  uniform vec2 uFull;
+  vec2 texelAt( vec2 uv ) {
+    return ( floor( uv * uFull - 0.25 ) + 0.5 ) / uFull;
+  }
+`;
+
+const estimateGlsl = (texel) => /* glsl */ `
   #include <packing>
   uniform sampler2D tDepth;
   uniform float uNear, uFar, uSkyDepth;
@@ -72,32 +91,16 @@ const ESTIMATE = /* glsl */ `
   float linearDepth( vec2 uv ) {
     return -perspectiveDepthToViewZ( texture2D( tDepth, uv ).x, uNear, uFar );
   }
-  #define COMIC_AO_DEPTH(uv) linearDepth(uv)
-  /*
-   * THE TEXEL A READ IS FROM. This pass is half the depth's size, so every
-   * one of its pixels sits on the corner where four depth texels meet, and
-   * which one a nearest read takes there is down to rounding: it changed
-   * from row to row. The point was then built from one place and the depth
-   * of another, half a texel off, and flat ground leaning away from a low
-   * camera shaded itself in thin level stripes (seen on the downhill's
-   * dirt, 2026-12-22). So every read says which texel it wants, always the
-   * same one of the four, and the point is built where that texel is.
-   */
-  uniform vec2 uFull;
-  vec2 texelAt( vec2 uv ) {
-    return ( floor( uv * uFull - 0.25 ) + 0.5 ) / uFull;
-  }
-  #define COMIC_AO_AT(uv) texelAt( uv )
+  #define COMIC_AO_DEPTH(uv) linearDepth(uv)${texel ? TEXEL : ''}
   ${AO_GLSL}
   void main() {
-    vec2 at = texelAt( vUv );
-    float dc = linearDepth( at );
+    ${texel ? 'vec2 at = texelAt( vUv );\n    ' : ''}float dc = linearDepth( ${texel ? 'at' : 'vUv'} );
     float open = 1.0;
     if ( dc < uSkyDepth ) {
-      vec3 P = comicAoPos( at, dc );
+      vec3 P = comicAoPos( ${texel ? 'at' : 'vUv'}, dc );
       vec3 N = normalize( cross( dFdx( P ), dFdy( P ) ) );
       N *= sign( dot( N, -P ) + 1e-6 );
-      open = comicAo( at, P, N );
+      open = comicAo( ${texel ? 'at' : 'vUv'}, P, N );
     }
     gl_FragColor = vec4( open, open, open, 1.0 );
   }
@@ -109,7 +112,7 @@ const ESTIMATE = /* glsl */ `
 const INK_HEAD_AT = '    varying vec2 vUv;';
 const INK_LINE_AT = '      vec3 line = mix( uInk, col * 0.42, 0.22 );';
 
-export function shadePipeline(pipeline) {
+export function shadePipeline(pipeline, { texel = false } = {}) {
   const mat = pipeline.ink && pipeline.ink.mat;
   if (!mat || !comicGL2(pipeline.renderer) || !pipeline.rtScene || !pipeline.rtScene.depthTexture) {
     return false;
@@ -137,12 +140,12 @@ export function shadePipeline(pipeline) {
    * that sharpened as the pilot flew closer (owner, 2026-11-10). A contact
    * tone is a near thing in any case. */
   ao.uAoFar.value = SHADE_FAR;
-  const estimate = quad(ESTIMATE, {
+  const estimate = quad(estimateGlsl(texel), {
     tDepth: { value: pipeline.rtScene.depthTexture },
     uNear: ink.uNear,
     uFar: ink.uFar,
     uSkyDepth: ink.uSkyDepth,
-    uFull: { value: pipeline.size },
+    ...(texel ? { uFull: { value: pipeline.size } } : {}),
     ...ao,
   });
   const down = quad(DOWN, { tDiffuse: { value: half.texture }, uTexel: { value: new THREE.Vector2() } });

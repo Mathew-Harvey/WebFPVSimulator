@@ -463,12 +463,15 @@ export function buildCourse(id, options = {}) {
     for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) {
       B.post(look.tower, x, z, y - 2, y + 3.0, 0.14);
     }
-    /* its board, printed, read from up the hill and down it */
+    /* its board, printed, read from up the hill and down it. The line has
+     * no point above its first, so the hut's back is at 0, and the board's
+     * is there with it: it hung 2.8 m behind once, read backwards from
+     * under the roof. */
     const pf = pointAt(course, s1, {});
-    const pb = pointAt(course, s0, {});
+    const pb = pointAt(course, 0, {});
     const wide = Math.min(half * 2 - 0.4, 4);
-    B.prints.push({ c: [pf.x, pf.z], face: [pf.hx, pf.hz], print: 'word', y: y + 3.55, w: wide, h: wide / 4, d: 0.02 });
-    B.prints.push({ c: [pb.x - pf.hx * 3, pb.z - pf.hz * 3], face: [-pf.hx, -pf.hz], print: 'word', y: y + 3.55, w: wide, h: wide / 4, d: 0.02 });
+    B.prints.push({ c: [pf.x, pf.z], face: [pf.hx, pf.hz], print: 'word', y: y + 3.32 + wide / 8, w: wide, h: wide / 4, d: 0.02 });
+    B.prints.push({ c: [pb.x, pb.z], face: [-pf.hx, -pf.hz], print: 'word', y: y + 3.32 + wide / 8, w: wide, h: wide / 4, d: 0.02 });
     const hb = legBox(course, leg, s0 - 2.98, s1 - 0.02, -wide / 2, wide / 2);
     B.box(look.banner, hb.x0, y + 3.3, hb.z0, hb.x1, y + 3.3 + wide / 4 + 0.05, hb.z1, { name: 'start board' });
   }

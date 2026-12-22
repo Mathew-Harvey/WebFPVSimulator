@@ -32,6 +32,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { onRing } from '../maps/registry.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -93,6 +94,8 @@ const CSS = `
 .df-doorcard p { margin: 0; padding: 8px 10px; background: #fff; border: 3px solid var(--ink-line); font: 700 14px/1.3 var(--ui-font); }
 .df-doorcard .df-tag { margin-bottom: auto; align-self: flex-start; padding: 5px 8px; font: 800 11px/1 var(--ui-font); letter-spacing: .14em; text-transform: uppercase; background: var(--ink-line); color: var(--sakura); }
 .df-doorcard .df-chips { gap: 8px; }
+.df-doorpic { flex: 1 1 96px; min-height: 64px; margin: -14px -14px 0; background: var(--ink-line) center / cover; border-bottom: 4px solid var(--ink-line); }
+.df-doorpic + .df-tag { position: absolute; left: 12px; top: 10px; }
 .df-door.df-door-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .df-doorcard .df-sfx { position: absolute; right: 14px; top: 8px; transform: rotate(-6deg); font: 900 italic 36px/1 var(--ui-font); letter-spacing: .02em; color: var(--amber); -webkit-text-stroke: 2px var(--ink-line); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink-line); pointer-events: none; }
 .df-doorcard:nth-child(1) .df-sfx { color: #8fe0ff; }
@@ -111,6 +114,7 @@ const CSS = `
   .df-door { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 10px 12px; }
   .df-doorcard { min-height: 0; padding: 8px 10px; gap: 6px; border-top-width: 8px; }
   .df-doorcard .df-tag, .df-doorcard .df-sfx { display: none; }
+  .df-doorpic { flex-basis: 40px; min-height: 40px; margin: -8px -10px 0; }
   .df-door.df-door-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .df-doorcard h3 { font-size: 19px; }
   .df-doorcard p { padding: 5px 7px; font-size: 12px; line-height: 1.25; }
@@ -491,7 +495,7 @@ export function askGoats(ui, kit, mapName) {
  * (Set the match, then the room's code) or joins one by its code. Quick
  * match kicks off with bots and lets real pilots take a bot's seat. Only
  * the first one is offered without rooms. `at` is the card it opens on.
- * Resolves { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
+ * Resolves { how: 'bots' | 'make' | 'join' | 'quick' | 'ride', code } or null.
  */
 export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
   return askPlayHow(ui, kit, {
@@ -499,6 +503,18 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
     bots: 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.',
   });
 }
+
+/*
+ * The games on the ground ask it in one order (docs/mini-games-pattern.md):
+ * play it yourself, which is what the game is and so where the cursor is,
+ * then with friends, then from behind the camera. Each has its verb, its
+ * word lettered over the picture, what it is and what filming it is.
+ */
+const GROUND = {
+  bike: ['Ride it', 'SEND IT!', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch your film.', 'Ride together, or film each other.', 'Chase the riders down the hill with your quad against bot pilots. Best reel wins.'],
+  surf: ['Surf it', 'DROP IN!', 'Get towed into a set of three and surf them yourself while a bot quad films you. Then watch your film.', 'Surf together, or film each other.', 'Chase the surfers down the wave and into the barrel with your quad against bot pilots. Best reel wins.'],
+  car: ['Race it', 'LIGHTS OUT!', 'Pick a car, line up on the grid and race the field to the flag. Then watch your film.', 'Race each other, or film each other.', 'Chase the race cars round the track with your quad against bot pilots. Best reel wins.'],
+};
 
 /*
  * EVERY MINI GAME'S DOOR, the owner's ask of 2026-10-31 ("i click on mini
@@ -509,17 +525,17 @@ export function askBallHow(ui, kit, mapName, { rooms = false, at = 0 } = {}) {
  * say. Now each panel asks this one question first, in big cards, and
  * nothing behind it changes until it is answered: Back is the Mini games
  * page, as it was. Quad Ball adds its quick match. Resolves
- * { how: 'bots' | 'make' | 'join' | 'quick', code } or null.
+ * { how: 'bots' | 'make' | 'join' | 'quick' | 'ride', code } or null.
  */
 export function askPlayHow(ui, kit, {
-  rooms = true, at: first = 0, quick = false, ride = false, game = 'Mini game', label = '', bots: botsLine = '',
+  rooms = true, at: first = 0, quick = false, ride = '', game = 'Mini game', label = '', bots: botsLine = '', art = '', thumb = '',
 } = {}) {
-  if (!rooms) {
+  if (!rooms && !ride) {
     return Promise.resolve({ how: 'bots' });
   }
   return new Promise((resolve) => {
     const p = page(ui, game, 'How do you', 'want to play?', label || `${game}: how do you want to play?`);
-    const body = el('div', quick || ride ? 'df-door' : 'df-door df-door-two');
+    const body = el('div', (quick || ride) && rooms ? 'df-door' : 'df-door df-door-two');
     const code = el('input', 'df-code');
     code.maxLength = 7;
     code.placeholder = 'CODE';
@@ -531,6 +547,12 @@ export function askPlayHow(ui, kit, {
      * its picture: words, so it costs nothing to fetch. */
     const mk = (tag, sfx, name, line, ...extra) => {
       const c = el('div', 'df-doorcard');
+      const pic = extra.length ? '' : (ride && !body.children.length ? art : thumb);
+      if (ride && pic) {
+        const i = el('div', 'df-doorpic');
+        i.style.backgroundImage = `url("${pic}")`;
+        c.append(i);
+      }
       c.tabIndex = 0;
       c.setAttribute('role', 'button');
       const fx = el('span', 'df-sfx', sfx);
@@ -540,22 +562,35 @@ export function askPlayHow(ui, kit, {
       return c;
     };
     const go = (how) => close({ how, code: code.value.trim() });
-    const bots = mk('Just you', 'VS BOTS!', 'Play with bots', botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
+    const G = GROUND[ride] || null;
+    const solo = G
+      ? mk('Just you', G[1], G[0], G[2])
+      : mk('Just you', 'VS BOTS!', 'Play with bots', botsLine || 'You and as many bots as you like. Starts in seconds, nobody to wait for.');
     const row = el('div', 'df-chips');
     const make = btn('df-chip is-on', 'Make a game');
     const join = btn('df-chip', 'Join');
     row.append(make, join);
-    const friends = mk('With friends', 'GG!', 'Play with friends', 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
-    const quickCard = ride === 'surf' ? mk('Just you', 'SEND IT!', 'Surf it', 'Get towed into a set of three and surf them yourself while a bot quad films you. Then watch the edit.') : ride === 'car' ? mk('Just you', 'LIGHTS OUT!', 'Race it', 'Get in a race car. Pick one of four, line up on the grid and race the field to the flag. Then watch the film.') : ride ? mk('Just you', 'SEND IT!', 'Ride it', 'Get on the bike and ride the track yourself while a bot quad films you. Then watch the edit.') : quick ? mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.') : null;
-    const cards = quickCard ? [bots, friends, quickCard] : [bots, friends];
+    const friends = rooms && mk('With friends', 'GG!', G ? `${G[0].split(' ')[0]} with friends` : 'Play with friends', G
+      ? `${G[3]} Make a private game and send its code, or type a friend's code.`
+      : 'Make a private game and send its code, or type a friend\'s code. Bots keep the empty seats, and a friend who joins takes one.', row, code);
+    const third = G
+      ? mk('From your quad', 'ACTION!', 'Film it', G[4])
+      : quick && mk('Real pilots', 'GO!', 'Quick match', 'Kick off now with bots. Another pilot who picks Quick match takes a bot\'s seat. Preset chat only.');
+    /* what each card answers, and what the big button says on it */
+    const ways = [
+      { card: solo, how: G ? 'ride' : 'bots', says: G ? G[0] : 'Play with bots' },
+      ...(friends ? [{ card: friends, how: 'friends' }] : []),
+      ...(third ? [{ card: third, how: G ? 'bots' : 'quick', says: G ? 'Film it' : 'Quick match' }] : []),
+    ];
+    const cards = ways.map((w) => w.card);
     const n = cards.length;
-    const goBtn = btn('qp-btn qp-fly', 'Play with bots');
+    const goBtn = btn('qp-btn qp-fly', '');
     const back = btn('qp-btn', 'Back');
     let at = Math.max(0, Math.min(n - 1, first | 0));
     /* The big button says what it will do, so Enter is never a guess. */
     const paint = () => {
       cards.forEach((c, i) => c.classList.toggle('is-at', i === at));
-      goBtn.textContent = at === 0 ? 'Play with bots' : at === 2 ? (ride ? (ride === 'surf' ? 'Surf it' : ride === 'car' ? 'Race it' : 'Ride it') : 'Quick match') : (code.value.trim() ? 'Join' : 'Make a game');
+      goBtn.textContent = ways[at].says || (code.value.trim() ? 'Join' : 'Make a game');
     };
     const pick = (i) => {
       at = i;
@@ -571,10 +606,8 @@ export function askPlayHow(ui, kit, {
       go('join');
     };
     const choose = () => {
-      if (at === 0) {
-        go('bots');
-      } else if (at === 2) {
-        go(ride ? 'ride' : 'quick');
+      if (ways[at].says) {
+        go(ways[at].how);
       } else if (code.value.trim()) {
         joinIt();
       } else {
@@ -582,11 +615,7 @@ export function askPlayHow(ui, kit, {
       }
     };
     cards.forEach((c, i) => c.addEventListener('focus', () => pick(i)));
-    bots.addEventListener('click', () => go('bots'));
-    if (quickCard) {
-      quickCard.addEventListener('click', () => go(ride ? 'ride' : 'quick'));
-    }
-    friends.addEventListener('click', () => pick(1));
+    ways.forEach((w, i) => w.card.addEventListener('click', () => (w.says ? go(w.how) : pick(i))));
     make.addEventListener('click', (e) => {
       e.stopPropagation();
       code.value = '';
@@ -609,7 +638,7 @@ export function askPlayHow(ui, kit, {
     code.addEventListener('focus', () => pick(1));
     code.addEventListener('click', (e) => e.stopPropagation());
     const keys = el('span', 'qp-keys');
-    keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> pick \u00b7 <kbd>Enter</kbd> choose \u00b7 type a code to join \u00b7 <kbd>Esc</kbd> back';
+    keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> pick \u00b7 <kbd>Enter</kbd> choose \u00b7 ' + (friends ? 'type a code to join \u00b7 ' : '') + '<kbd>Esc</kbd> back';
     p.caption.append(goBtn, back, keys);
     const close = show(ui, kit, p, body, (e) => {
       if (document.activeElement === code) {
@@ -630,7 +659,7 @@ export function askPlayHow(ui, kit, {
         return true;
       }
       /* A letter or a number typed anywhere is a code being typed. */
-      if (e.key.length === 1 && /[A-Za-z0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (friends && e.key.length === 1 && /[A-Za-z0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         pick(1);
         code.focus();
         return false;
@@ -689,9 +718,9 @@ export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
   const surf = action === 'map:surf';
-  const ring = action === 'map:gtring';
+  const ring = onRing(action.slice(4));
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? 'Ryusei Ring' : 'Drift Matsuri')),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring ? mapName : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,

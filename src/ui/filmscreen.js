@@ -165,7 +165,8 @@ export class FilmScreen {
       if (wishlistAllowed()) {
         mark.append(el('span', '', 'Save your films on Steam'));
       }
-      box.append(mark);
+      /* under the last card, which on a phone reaches down to it */
+      this.end.before(mark);
     }
     this.presses = new PadPresses();
     this.faces = null;

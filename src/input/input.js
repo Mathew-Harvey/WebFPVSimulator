@@ -884,6 +884,34 @@ function snapshotAxes(gp) {
  * poll. */
 const ROSTER_MS = 100;
 
+/*
+ * A STEERING WHEEL IS NOT A RADIO. A browser lists a wheel base, and the
+ * pedals and shifters that go with one, as it lists any pad, and a pilot
+ * with a rig on the same desk had the first of them taken for their sticks:
+ * a pedal at rest is an axis at one end, which is a stick held over for
+ * ever. They are read by the games with a car in them (src/input/wheel.js)
+ * and are nothing to a quad. By number, never by a word in a name: the
+ * makers whose every device is part of a rig, and the wheels alone of those
+ * who make pads and sticks as well.
+ */
+const RIG_VENDORS = new Set(['3670', '346e', '0eb7', '2433', '3416']);
+const RIG_DEVICES = new Set([
+  '0483:0522', '0483:a355', '16d0:0d5a', '16d0:0d5f', '16d0:0d60', '16d0:0d61',
+  '046d:c24f', '046d:c260', '046d:c262', '046d:c266', '046d:c267', '046d:c268', '046d:c26d', '046d:c26e', '046d:c272', '046d:c295', '046d:c298', '046d:c299', '046d:c29a', '046d:c29b',
+  '044f:b651', '044f:b653', '044f:b654', '044f:b65a', '044f:b65d', '044f:b65e', '044f:b669', '044f:b66d', '044f:b66e', '044f:b66f', '044f:b67f', '044f:b696',
+]);
+const rigIds = new Map();
+
+export function rigPad(id) {
+  let is = rigIds.get(id);
+  if (is === undefined) {
+    const m = /Vendor: ([0-9a-f]{4}) Product: ([0-9a-f]{4})/i.exec(id) || /^([0-9a-f]{4})-([0-9a-f]{4})-/i.exec(id);
+    is = Boolean(m) && (RIG_VENDORS.has(m[1].toLowerCase()) || RIG_DEVICES.has(`${m[1]}:${m[2]}`.toLowerCase()));
+    rigIds.set(id, is);
+  }
+  return is;
+}
+
 function listGamepads() {
   const out = [];
   const list = typeof navigator !== 'undefined' && navigator.getGamepads
@@ -891,7 +919,7 @@ function listGamepads() {
     : [];
   for (let i = 0; i < list.length; i += 1) {
     const gp = list[i];
-    if (gp && gp.connected && gp.axes && gp.axes.length >= 4) {
+    if (gp && gp.connected && gp.axes && gp.axes.length >= 4 && !rigPad(gp.id)) {
       out.push(firefoxTriggerView(gp));
     }
   }
@@ -926,7 +954,7 @@ function unflyableGamepads() {
   }
   for (let i = 0; i < list.length; i += 1) {
     const gp = list[i];
-    if (gp && gp.connected && !(gp.axes && gp.axes.length >= 4)) {
+    if (gp && gp.connected && !(gp.axes && gp.axes.length >= 4) && !rigPad(gp.id)) {
       out.push({ name: shortPadName(gp.id), axes: gp.axes ? gp.axes.length : 0 });
     }
   }

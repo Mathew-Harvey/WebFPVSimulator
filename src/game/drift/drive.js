@@ -237,6 +237,9 @@ export class Drive {
     this.best = read(BEST + id, null);
     this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
     dh.carSet.hide(true);
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('is-driving');
+    }
     this.hud = root ? new DriveHud(root, C) : null;
     if (this.hud) {
       this.mountTouch();
@@ -1562,14 +1565,67 @@ export class Drive {
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
   }
 
+  /* The nearest friend's car, by what can be told of it from outside: how
+   * fast it goes, whether it smokes, and gears guessed from the speed. */
+  heardFriend() {
+    const C = this.cam;
+    let best = null;
+    let most = 70 * 70;
+    for (const g of this.dh.guests.list) {
+      const d = (g.x - C[0]) ** 2 + (g.z - C[2]) ** 2;
+      if (g.on && d < most) {
+        most = d;
+        best = g;
+      }
+    }
+    if (!best) {
+      return null;
+    }
+    const p = best.car.pose;
+    const H = best.hears || (best.hears = { car: { x: 0, z: 0, vx: 0, vz: 0 } });
+    const v = p[P.speed];
+    const smoke = p[P.smokeR];
+    const top = [0, 11, 18, 26, 36, 60];
+    let gear = 1;
+    while (gear < 5 && v > top[gear] * 0.92) {
+      gear += 1;
+    }
+    const S = DRIFT_CARS[best.body.id] || this.me.car.spec;
+    H.rpm = clamp(smoke > 0.1 ? 0.62 + 0.3 * (v / 30) : v / top[gear], 0.16, 1) * S.redline;
+    H.load = p[P.throttle];
+    H.boost = smoke > 0.1 ? 0.7 : 0.2;
+    H.blow = 0;
+    H.cut = 0;
+    H.gear = gear;
+    H.v = v;
+    H.howl = smoke > 0.02 ? 4 + 9 * smoke : 0;
+    H.loose = 0;
+    H.scrape = 0;
+    H.pop = false;
+    H.crowd = 0;
+    H.car.x = best.x;
+    H.car.z = best.z;
+    H.car.vx = best.vx;
+    H.car.vz = best.vz;
+    return H;
+  }
+
   noise(ms, quiet) {
     if (this.sound) {
       this.sound.frame(ms, this.heard(this.me), quiet);
     }
+    const mate = this.mode !== 'battle' && this.env.audio && this.dh.guests.list.length ? this.heardFriend() : null;
+    if (mate && !this.sound2) {
+      this.sound2 = new CarSound(this.env.audio, { voice: 'four', lite: true, redline: 7600, level: 0.8 });
+    }
     if (this.sound2) {
-      const e = this.them;
-      const on = this.mode === 'battle' && this.state !== 'garage';
-      const h = this.heard(e);
+      const e = mate || this.them;
+      if (!e) {
+        this.sound2.frame(ms, this.heard(this.me), true);
+        return;
+      }
+      const on = Boolean(mate) || (this.mode === 'battle' && this.state !== 'garage');
+      const h = mate || this.heard(e);
       const C = this.cam;
       const dx = e.car.x - C[0];
       const dz = e.car.z - C[2];
@@ -1687,6 +1743,9 @@ export class Drive {
   dispose() {
     this.take.dispose();
     this.dh.carSet.hide(false);
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('is-driving');
+    }
     this.dh.self.on = false;
     for (const k of ['me', 'them', 'ghost']) {
       if (this.drawn[k]) {

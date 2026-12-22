@@ -2937,6 +2937,10 @@
       /* In a room the round's clock and best reel stay: the marks over the
          other quads and the pilot's own reel are the camera's. */
       .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
+      /* At the wheel of a drift car none of it is the driver's: the round is
+         the filmers', and the driver has a score of their own. */
+      .is-driving .df-hud { display: none !important; }
+      .is-film #tg .roomchip { display: none; }
       .is-reeled .film-card { display: none !important; }
       .ride-hud { --ri: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); z-index: 6; overflow: hidden; }
       .ride-hud.is-paused .ride-panel, .ride-hud.is-paused .ride-tip, .ride-hud.is-paused .ride-flash { display: none; }

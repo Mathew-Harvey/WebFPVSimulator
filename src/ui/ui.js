@@ -12871,7 +12871,9 @@ export class Ui {
          * back on the ground at its own end, and the match goes on. */
         r.ball
           ? { label: 'Back to your end', action: 'restart', note: 'On the ground at your own end. The match carries on.' }
-          : (this.riding
+          : (this.riding && this.driveCars
+            ? { label: 'Back to the line', action: 'ride-restart', note: 'The run again from the start. R does the same.' }
+            : this.riding
             ? { label: 'Back to the top', action: 'ride-restart', note: 'A fresh run from the start gate. R does the same.' }
             : { label: 'Restart run', action: 'restart' }),
         ...this.goatItems(),
@@ -12882,17 +12884,20 @@ export class Ui {
         ...driftRoomItems(r, s.map, this.riding, this.driveCars),
         ...ballRoomItems(r),
         roomRow(r),
-        { label: 'Does it feel wrong?', section: true },
-        /* The room's quad, as pictures. See quadSwapItem. */
-        ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
-        tuneItem(s, true),
-        flightModeItem(s, this.flightModeKey()),
-        {
-          label: 'Rates',
-          value: ratesShort(s.rates),
-          action: 'rates',
-          note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
-        },
+        /* at the wheel there is no quad to put right */
+        ...(this.riding && this.driveCars ? [] : [
+          { label: 'Does it feel wrong?', section: true },
+          /* The room's quad, as pictures. See quadSwapItem. */
+          ...(this.quadSwapItem() ? [this.quadSwapItem()] : []),
+          tuneItem(s, true),
+          flightModeItem(s, this.flightModeKey()),
+          {
+            label: 'Rates',
+            value: ratesShort(s.rates),
+            action: 'rates',
+            note: 'How far the sticks go, and the throttle limit. Changing them here leaves the quad where it is and the clock running.',
+          },
+        ]),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
         ...roomExitRows(r),

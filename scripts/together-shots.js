@@ -74,6 +74,8 @@
  *   swap    the host swapping quads: a pilot moved onto the new quad with
  *           the splash, the world scale with it, and the page as host
  *           swapping everybody back from the room's page
+ *   drive     a room on Drift Matsuri: a friend in a car, driven with, then
+ *             filming the page's car, and the film of both
  *   downhill  a room on a downhill course: the page films a friend who is
  *           riding, then gets on a bike itself with B, the friend's quad
  *           follows it, V looks through the friend's camera, a round puts
@@ -123,6 +125,9 @@ import { rollAvatar } from '../src/net/avatar.js';
 import { QUICK } from '../src/net/together.js';
 import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
+import { at as roadAt, driftCourse } from '../src/game/drift/course.js';
+import { trafficOf } from '../src/maps/built/traffic.js';
+import { driftDocument } from '../src/maps/drift/yard.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const opts = {
@@ -4639,6 +4644,133 @@ async function sceneDownhill() {
 }
 
 /*
+ * DRIVE WITH FRIENDS (the owner, 2026-12-22: "i want the same treatment for
+ * the drift cars": drive it, or film it, with bots or with people). One
+ * friend in Node, who first drives round while the page looks on, then
+ * drives in front of the page's own car, then films it from a quad.
+ */
+async function sceneDrive() {
+  console.log('\ndrive: a friend in a car, driving with them, and being filmed by them');
+  const map = 'drift';
+  const C = driftCourse(trafficOf(driftDocument()), { id: map });
+  const kite = bot('Kite Runner', 377);
+  const room = await hostRoom(kite, {
+    name: 'Sideways', way: 'freestyle', map, mapName: 'Drift Matsuri', scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Side Pilot', map }));
+  const shot = shooter(page, 'drive');
+  const R = 'window.__ride && window.__ride()';
+  const DH = 'window.__downhill()';
+  let me = null;
+  const hearing = () => {
+    kite.s.eachRemote((id, pose) => {
+      me = { ...pose, id };
+    });
+    return me;
+  };
+  let hands = null;
+  let s = C.startS;
+  let clock = Date.now();
+  const p = {};
+  const drive = (dt, slip, side) => {
+    s = (s + dt * 13) % C.length;
+    roadAt(C, s, side, p);
+    const yaw = Math.atan2(-p.hz, p.hx) + slip;
+    kite.s.uplink(p.x, 0, p.z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), false, 0, 0x20 | (slip ? 0x40 : 0));
+  };
+  const timer = setInterval(() => {
+    const now = Date.now();
+    const dt = (now - clock) / 1000;
+    clock = now;
+    if (!kite.s.inRoom) return;
+    if (hands === 'drive') {
+      drive(dt, 0.5, 0);
+    } else if (hands === 'film' && hearing()) {
+      /* six metres off its nose side, up a little, looking at it */
+      const x = me.px + 5;
+      const z = me.pz + 4;
+      const yaw = Math.atan2(x - me.px, z - me.pz);
+      kite.s.uplink(x, me.py + 2.4, z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), true, 0, 0);
+    }
+  }, 33);
+  try {
+    hands = 'drive';
+    await joinByCode(page, room.code);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    const G = `${DH}.guests.list`;
+    check('the friend is drawn as a car', await page.until(`${G}.some((g) => g.on && g.car.visible && g.name === 'Kite Runner')`, 30000).then(() => true, () => false));
+    await wait(1500);
+    const seen = JSON.parse(await page.evaluate(`JSON.stringify((() => { const g = ${G}[0]; const q = g.car.pose; return { y: g.y, v: q[21], slip: q[20], smoke: q[22], dist: g.dist }; })())`));
+    check('sliding, smoking and with its wheels turning', Math.abs(seen.slip) > 0.3 && seen.smoke > 0.2 && seen.dist > 2 && seen.v > 5, JSON.stringify(seen));
+    await page.evaluate(`(() => { const g = ${G}[0]; window.__rideShot = setInterval(() => { window.__setCam(g.x + g.hx * 6 + g.hz * 4, 1.4, g.z + g.hz * 6 - g.hx * 4, g.x, 0.7, g.z); }, 16); return 1; })()`);
+    await wait(1500);
+    await shot('friend-drives');
+    await page.evaluate('(() => { clearInterval(window.__rideShot); window.__setCam(null); return 1; })()');
+
+    await page.tap('KeyB');
+    check('B puts the page in a car', await page.until(`Boolean(${R}) && ${R}.state === 'garage'`, 60000).then(() => true, () => false));
+    check('and there is no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
+    await shot('garage');
+    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
+    await page.evaluate(`(() => { ${R}.begin('free'); return 1; })()`);
+    /* the page's car goes where the friend is going, a little behind */
+    await page.evaluate(`(() => { const r = ${R}; const me = r.me; me.seat(${G}[0] ? r.C.startS : 0, 0, 0); return 1; })()`);
+    s = C.startS + 14;
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    check('a drive with them in it is kept', await page.until(`${R}.take.n > 60`, 90000).then(() => true, () => false));
+    const kept = JSON.parse(await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; return { n: t.n, g: t.g.filter((q) => q && q.length === 1).length }; })())`));
+    check('with the friend\'s car in the film', kept.g > kept.n * 0.8, JSON.stringify(kept));
+    await shot('together');
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    await page.tap('KeyF');
+    check('F plays it', await page.until(`${R}.state === 'film' && ${R}.take.screen`, 10000).then(() => true, () => false));
+    await wait(1500);
+    const film = JSON.parse(await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; const e = t.edit; const g = ${G}[0]; const a = t.friendAt(e.i, 0); return { at: a && [a[0], a[2]], car: [g.car.pose[0], g.car.pose[2]], live: [g.x, g.z], seen: g.car.visible }; })())`));
+    check('and the friend is where they were, not where they are', film.at && film.seen && Math.hypot(film.at[0] - film.car[0], film.at[1] - film.car[1]) < 2.5, JSON.stringify(film));
+    await shot('film-together');
+    await page.tap('Escape');
+    check('closed, the friend is live again', await page.until(`${R}.state !== 'film' && !${DH}.guests.held && ${G}.some((g) => g.on && g.car.visible)`, 10000).then(() => true, () => false));
+
+    hands = 'film';
+    check('on a quad, the friend is no longer a car', await page.until(`!${G}.some((g) => g.on)`, 15000).then(() => true, () => false));
+    check('and is a camera on the page\'s car', await page.until(`${R}.live().some((f) => f.name === 'Kite Runner' && !f.bot)`, 15000).then(() => true, () => false));
+    kite.s.link.raceSend({ t: 'drStart' });
+    check('a round holds the car on the line', await page.until(`${R}.gateUntil > 0 && ${R}.state === 'wait' && ${R}.mode === 'run'`, 15000).then(() => true, () => false));
+    await page.evaluate("(() => { window.__input.keys.add('KeyW'); return 1; })()");
+    await wait(900);
+    check('whatever the driver does', await page.evaluate(`!(${R}.gateUntil > 0) || (${R}.state === 'wait' && ${R}.me.car.speed < 0.5)`));
+    await shot('count');
+    check('and lets it go at GO', await page.until(`${R}.state === 'run' && ${R}.me.car.speed > 3`, 40000).then(() => true, () => false));
+    await page.evaluate(`(() => { const r = ${R}; r.camFriend = true; r.friend = r.live()[0] ? r.live()[0].id : 0; return 1; })()`);
+    await wait(1200);
+    await shot('friends-camera');
+    await page.until(`${R}.take.n > 70`, 60000).catch(() => {});
+    const took = JSON.parse(await page.evaluate(`JSON.stringify((() => { const t = ${R}.take; return { n: t.n, f: t.f.filter(Boolean).length }; })())`));
+    check('the run keeps what the friend\'s camera saw', took.f > took.n / 3, JSON.stringify(took));
+    await page.evaluate(`(() => { const r = ${R}; r.me.went = r.C.runLength; return 1; })()`);
+    check('over the line, the film is cut from it', await page.until(`${R}.state === 'done' && ${R}.take.by.has('Kite Runner')`, 60000).then(() => true, () => false));
+    await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
+    await shot('verdict');
+    await page.evaluate("(() => { window.__ui.act('pause'); window.__ui.show('paused'); return 1; })()");
+    const rows = await page.evaluate("window.__ui.items().filter(Boolean).map((x) => x.label)");
+    check('the pause menu is a driver\'s', rows.some((x) => /film/i.test(x)) && !rows.some((x) => /rider|bike|hill/i.test(x)), rows.join(', '));
+    await shot('pause');
+    await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
+    check('out of the car, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    clearInterval(timer);
+    kite.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * HOSTING A MINI GAME IS SET UP AS THE SOLO GAME IS. The owner,
  * 2026-10-29 09:52Z: a double click on a map picking an arena flew it
  * with no bots and no buttons, "entering a mini game should be fool proof
@@ -4918,6 +5050,7 @@ try {
   if (wanted('dogfight')) { await freshBoard(); await sceneDogfight(); }
   if (wanted('goats')) { await freshBoard(); await sceneGoats(); }
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
+  if (wanted('drive')) { await freshBoard(); await sceneDrive(); }
   if (wanted('gamehost')) { await freshBoard(); await sceneGameHost('dogfight'); await freshBoard(); await sceneGameHost('ribbon'); }
   if (wanted('gamehostmaps')) { await freshBoard(); await sceneMapGameHost('goats'); await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }
   if (wanted('gamehostdrift')) { await freshBoard(); await sceneMapGameHost('drift'); await freshBoard(); await sceneMapGameHost('infected'); }

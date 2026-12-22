@@ -79434,3 +79434,9 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - `check:sunworld` 25 pass, with new lines that hold Low to no kept shadows and Low and Medium to three's own order. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `check:freeze`, `check:orbit` 17, `check:cat`, `check:windmill`, `check:town-patrons` 24.
 - `node scripts/shots.js`: both maps flown from the title on Low, Medium and High, and looked at.
 - Not flown by a person, and not timed on a graphics card.
+
+## 2026-12-22 | graphics | The low sun goes to the test branch, not to main
+
+- Approval: the owner tapped "On the test branch" at 14:20:24Z on the card "Where do you want to fly the new light, now the checks are done?" ("I bring the test branch up to date with main, add this draft and tell you when it is there. Players see nothing."). It covers `test` only. Main waits on his word.
+- `test` was main of 2026-10-11 and one commit of its own, which turned Flight feel tuning on once per browser so the three sliders could be seen. Everything else on it has been on main since. It is merged and not reset, so its history stays, and its files are this branch's to the byte: that one commit's marker is left out, so that what is flown there differs from the live site by the new light and nothing else.
+- Code: none changed for this. The checks in the entry above are of this same code.

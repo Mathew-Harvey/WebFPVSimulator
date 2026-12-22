@@ -15756,12 +15756,12 @@ export class Ui {
       return;
     }
     this.rideAsk = to.how !== 'film';
+    /* a circuit has two kinds of car on it, and gives the race's unless told */
+    this.rideWheels = to.wheels;
     /* the way back is this panel: the other games' doors say so by act(),
      * and this one goes past it, so Back to Mini games was the cover */
     this.gameReturn = true;
     this.gameLast = 'mg-drive';
-    /* a circuit has two kinds of car on it, and gives the race's unless told */
-    this.rideWheels = to.wheels;
     this.playMapGame(to.map, to.how === 'friends');
   }
 

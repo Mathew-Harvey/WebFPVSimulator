@@ -7352,6 +7352,10 @@ export function createTogether(shell) {
     surfMark(id) {
       return surfMarks.get(id) || null;
     },
+    /* Everybody in the room who has said, whatever they are in now. */
+    markedPilots() {
+      return [...surfMarks.keys()].filter((id) => session && id !== session.you);
+    },
     sendDrift(msg) {
       if (session && session.inRoom && driftRoom()) {
         session.link.raceSend(msg);

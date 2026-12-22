@@ -27,7 +27,7 @@
 
 import * as THREE from 'three';
 import { DrawnCar, POSE, P, lerpPose } from '../../car/drawncar.js';
-import { DRIFT_BODIES } from '../../car/cars-drift.js';
+import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
 import { CarFx } from '../../car/fx.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 
@@ -88,7 +88,9 @@ class Guests {
     this.held = false;
   }
 
-  put(id, pose, name, now, fxOf) {
+  /* `kit` is the car and the paint they said they are in (kitOf), or -1 for
+   * nobody has said: one is made up for them until they do. */
+  put(id, pose, name, now, fxOf, kit = -1) {
     if (this.held) {
       return;
     }
@@ -97,14 +99,20 @@ class Guests {
       if (this.list.length >= FRIENDS) {
         return;
       }
-      const ids = Object.keys(DRIFT_BODIES);
       const n = this.list.length;
-      const car = new DrawnCar(ids[(n + 1) % ids.length], n + 1, { light: this.light });
-      this.group.add(car.root);
+      const mine = kit >= 0 ? kit : (n * 5 + 5) % DRIFT_KITS;
+      const car = this.build(mine);
       g = {
-        id: -1, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
+        id: -1, kit: mine, car, on: false, seen: 0, at: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, yaw: 0, yawRate: 0, dist: 0, steer: 0, name: '', body: car.body, spec: { length: 4.45, width: 1.8 },
       };
       this.list.push(g);
+    }
+    if (kit >= 0 && kit !== g.kit) {
+      /* they have changed cars, or somebody else has this place now */
+      g.car.dispose();
+      g.car = this.build(kit);
+      g.kit = kit;
+      g.body = g.car.body;
     }
     const fresh = g.id !== id || !g.on;
     g.id = id;
@@ -177,6 +185,12 @@ class Guests {
       this.fx = fxOf();
     }
     this.fx.from(20 + this.list.indexOf(g), p, g.body, dt > 0 && dt < 0.2 ? dt : 0);
+  }
+
+  build(kit) {
+    const car = new DrawnCar(...kitCar(kit), { light: this.light });
+    this.group.add(car.root);
+    return car;
   }
 
   sweep(now) {
@@ -368,7 +382,7 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
     fxFor: (most) => smokeFor(look, most, true),
     /* whether b can be seen from a, both [x, y, z] */
     clear: (a, b) => !K || !K.segmentCrossesAny(a[0], a[1], a[2], b[0], b[1], b[2]),
-    guest: (id, pose, handle, now) => guests.put(id, pose, handle, now, fxOf),
+    guest: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),
     sweep: (now) => guests.sweep(now),
     play: () => import('./drive.js').then((m) => m.Drive),
     dispose: () => guests.dispose(),
@@ -405,7 +419,7 @@ export function driftersOf(dh, map) {
     dh.drifters = {
       guests,
       group,
-      put: (id, pose, handle, now) => guests.put(id, pose, handle, now, fxOf),
+      put: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),
       sweep: (now) => guests.sweep(now),
       frame: (now) => {
         if (fx) {

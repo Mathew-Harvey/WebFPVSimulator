@@ -12669,10 +12669,11 @@ export async function boot({ loading, bootStart, mapId }) {
           return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
         begin: () => Boolean(together && together.driftStart()),
-        /* the friends surfing with this page, and what each has been given */
-        mates: () => {
+        /* the friends surfing or driving with this page, and what each has
+         * been given; `all` is also whoever has got out and is filming */
+        mates: (all = false) => {
           const out = [];
-          for (const id of mpRiders) {
+          for (const id of all && together ? together.markedPilots() : mpRiders) {
             const m = together && together.surfMark(id);
             const p = m && together.pilotOf(id);
             if (p) {

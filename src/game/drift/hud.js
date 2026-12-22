@@ -79,6 +79,9 @@ const CSS = `
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
+.dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
+.dr-room div { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-top: 2px solid rgba(42,36,56,.2); } .dr-room .is-me { background: var(--amber); }
+.dr-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dr-room i { font-size: 12px; opacity: .7; font-style: normal; } .dr-room em { font-size: 17px; }
 .dr-touch { position: absolute; inset: 0; }
 .dr-steer { position: absolute; left: 0; bottom: 0; width: 46%; height: 66%; pointer-events: auto; touch-action: none; }
 .dr-steer i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--i); }
@@ -120,6 +123,8 @@ export const big = (n) => Math.round(n).toLocaleString('en-US');
 /* The dial: from a little past seven o'clock round to four. */
 const A0 = 140;
 const A1 = 395;
+/* and what it says at the end of it, turns a minute */
+const TOP = 8000;
 const MAP_W = 178;
 const MAP_H = 132;
 
@@ -150,7 +155,6 @@ export class DriveHud {
     this.slide.append(this.pot, this.x, arc, this.deg);
 
     this.dial = el('div', 'dr-dial');
-    this.dial.innerHTML = this.face();
     this.needle = el('div', 'dr-needle');
     this.gear = el('div', 'dr-gear', 'N');
     this.kmh = el('div', 'dr-kmh dr-line');
@@ -183,7 +187,8 @@ export class DriveHud {
     this.flashMs = 0;
   }
 
-  face() {
+  /* The dial's face, with the red where this car's is. */
+  face(redline) {
     const P = (a, r) => {
       const t = (a * Math.PI) / 180;
       return `${(104 + Math.cos(t) * r).toFixed(1)} ${(104 + Math.sin(t) * r).toFixed(1)}`;
@@ -198,8 +203,21 @@ export class DriveHud {
         ticks += `<text x="${x}" y="${Number(y) + 6}" text-anchor="middle" font-size="17" font-weight="900" font-style="italic" fill="#fff6e0">${i}</text>`;
       }
     }
-    const red = A0 + (A1 - A0) * 0.88;
+    const red = A0 + ((A1 - A0) * redline) / TOP;
     return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 6, A1 + 6, 84)}" fill="none" stroke="#1d1a2b" stroke-width="42" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
+  }
+
+  /* The car that is in the seat, by where its engine is cut. */
+  engine(redline) {
+    if (this.red === redline) {
+      return;
+    }
+    this.red = redline;
+    const old = this.dial.querySelector('svg');
+    if (old) {
+      old.remove();
+    }
+    this.dial.insertAdjacentHTML('afterbegin', this.face(redline));
   }
 
   /* The road on the little map: again when it is another. */
@@ -318,7 +336,7 @@ export class DriveHud {
       }
     }
     const L = this.last;
-    const u = Math.min(1.03, car.rpm / (spec.redline * 1.06));
+    const u = Math.min(1.03, car.rpm / TOP);
     const a = Math.round((A0 + (A1 - A0) * u) * 2) / 2;
     if (L.needle !== a) {
       L.needle = a;

@@ -138,6 +138,24 @@ export class Wheel {
     const stick = Math.min(1, (m.wheels[0].grip + m.wheels[1].grip) / 2 + 0.02);
     const hold = stick * s.gripF * (9.81 + (0.61 * (s.downF + s.downR) * v * v) / s.mass);
     const most = (hold * 0.97) / (v * v);
+    let wide = 0;
+    if (lead > 0) {
+      /* A key held toward the edge of the road does less and less as the car
+       * gets there: where it will be across the road in most of a second,
+       * going as it is, says how much. With all the help it does nothing by
+       * the white line, so a key held a moment too long on a road eight
+       * metres wide is not the wall. */
+      const t = 0.7;
+      const j = (i + Math.round((v * t) / R.step)) % R.n;
+      const turn = 0.5 * m.held * t * t;
+      const jx = m.x + gx * v * t - gz * turn - R.x[j];
+      const jz = m.z + gz * v * t + gx * turn - R.z[j];
+      const soon = -jx * R.hz[j] + jz * R.hx[j];
+      if (soon * ask > 0) {
+        ask *= 1 - Math.min(1, lead * 1.2) * clamp((Math.abs(soon) - room + 1.1) / 1.6, 0, 1);
+      }
+      wide = Math.abs(soon) - room - 2.6;
+    }
     let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
     if (lead > 0) {
       const over = -gx * R.hz[i] + gz * R.hx[i];
@@ -163,6 +181,11 @@ export class Wheel {
       if (lead > 0.6 && short > 0) {
         I.throttle = 0;
         I.brake = Math.max(I.brake, Math.min(0.75, short * 1.6));
+      }
+      if (lead > 0.6 && wide > 0 && v > 18) {
+        /* or where it is going off the road for any other reason */
+        I.throttle = 0;
+        I.brake = Math.max(I.brake, Math.min(0.8, wide * 0.5));
       }
     } else {
       this.keep = null;

@@ -238,6 +238,32 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const dressed = new THREE.Group();
   dressed.name = 'trackside';
   dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []));
+  /* What is too small to see from far off is not drawn there: a stack of
+   * tyres a metre high, the lettering on a wall. By the square, asked again
+   * every few metres; past the haze of a long straight nobody sees it go. */
+  const small = [];
+  const far = { low: 420, medium: 650, high: 900 }[tier];
+  for (const m of dressed.children) {
+    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2 }[m.name];
+    if (k && m.geometry.boundingSphere) {
+      small.push({ m, c: m.geometry.boundingSphere.center, d: far * k + m.geometry.boundingSphere.radius });
+    }
+  }
+  let sx = Infinity;
+  let sz = Infinity;
+  const thin = (at) => {
+    if ((at.x - sx) * (at.x - sx) + (at.z - sz) * (at.z - sz) < 64) {
+      return;
+    }
+    sx = at.x;
+    sz = at.z;
+    for (let i = 0; i < small.length; i += 1) {
+      const q = small[i];
+      const dx = q.c.x - sx;
+      const dz = q.c.z - sz;
+      q.m.visible = dx * dx + dz * dz < q.d * q.d;
+    }
+  };
   const leaves = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
@@ -324,6 +350,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const frame = () => {
     const now = performance.now();
     light.drift(now);
+    thin(shell.camera.position);
     if (wood) {
       const eye = shell.camera.position;
       wood.frame(eye);

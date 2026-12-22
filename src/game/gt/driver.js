@@ -135,6 +135,7 @@ export class Driver {
     this.pass = 0;
     this.back = 0;
     this.stuck = 0;
+    this.boxed = false;
   }
 
   /*
@@ -165,6 +166,8 @@ export class Driver {
     const path = clamp(lineD + this.off, -room, room);
     let front = null;
     let gapF = 70;
+    /* one that has stopped is seen from further off: it takes the braking */
+    let gapS = 230;
     let behind = null;
     let gapB = 26;
     let lo = -room;
@@ -176,11 +179,14 @@ export class Driver {
         continue;
       }
       const g = wrap(c.s - me.s, L);
-      if (g > 75 || g < -26) {
+      if ((g > 75 && !(g < 230 && c.speed < 12 && v > 30)) || g < -26) {
         continue;
       }
       const dv = v - c.speed;
-      const across = c.d - me.d;
+      /* one that has all but stopped is met where the line goes by it, and
+       * not where this car is across the road now */
+      const slow = c.speed < 12 && g > 12;
+      const across = c.d - (slow ? clamp(R.lineD[(i + Math.round(g / R.step)) % R.n] + this.off, -room, room) : me.d);
       /* beside, and for a moment before and after: longer when the two are
        * at different speeds */
       const reach = 6.4 + Math.min(5, Math.abs(dv) * 0.35);
@@ -193,15 +199,22 @@ export class Driver {
         }
       }
       if (g > 0) {
-        const mine = Math.abs(across) < 2.15 || (Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
-        if (mine && g > 3.6) {
+        const mine = Math.abs(across) < 2.15 || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
+        if (mine && c.speed < 4 && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
+          /* round a car that has stopped, at a walk until it is clear */
+          limit = Math.min(limit, 5 + c.speed);
+        } else if (mine && c.speed < 4 && g > 3.6) {
+          /* and behind one, back far enough to turn out from */
+          limit = Math.min(limit, g > 10.5 ? Math.sqrt(16 * (g - 10.5)) + 0.5 : c.speed);
+        } else if (mine && g > 3.6) {
           /* not into the back of it: a car's length and a bit, and the
            * room it takes to lose what is being gained */
           const space = g - 5.3 - v * (calm ? 0.07 : 0.035);
           const safe = c.speed + (space > 0 ? Math.min(space * 1.25, Math.sqrt(18 * space)) : space * 2.4);
           limit = Math.min(limit, safe);
         }
-        if (g < gapF && Math.abs(across) < 4.4) {
+        if (g < (c.speed < 12 ? Math.max(gapF, gapS) : gapF) && Math.abs(across) < 4.4) {
+          gapS = 0;
           front = c;
           gapF = g;
         }
@@ -234,32 +247,35 @@ export class Driver {
     const bend = Math.abs(R.k[(i + 5) % R.n]);
     let want = 0;
 
-    if (this.away > 0) {
+    /* nose to tail with it there is no turning out: it backs off first */
+    this.boxed = Boolean(front && front.speed < 1.5 && gapF < 8 && v < 2.5);
+    const parked = front && front.speed < 4 && gapF < 40 + v * 2.4;
+    if (this.away > 0 && !parked) {
       /* off the line: straight on in the row it stood in, for a while */
       this.away -= v * dt;
       want = this.row - lineD;
     } else if (this.pass > 0) {
-      this.pass -= dt;
+      this.pass -= parked && v < 8 ? 0 : dt;
       const c = this.target;
       const g = c && c.on ? wrap(c.s - me.s, L) : -99;
       const left = c ? (this.passSide > 0 ? room - c.d : room + c.d) : 0;
       if (g < -6.5) {
         this.pass = 0;
         this.rest = 0.6;
-      } else if (this.pass <= 0 || g > 45 || (g > 5 && left < 2) || (g > 5.2 && (bend > 0.012 || racePath().grade[(i + 12) % R.n] < -0.12))) {
+      } else if (this.pass <= 0 || g > 45 || (g > 5 && left < 2) || (g > 5.2 && !parked && (bend > 0.012 || racePath().grade[(i + 12) % R.n] < -0.12))) {
         /* the door was shut, or the corner came first */
         this.pass = 0;
         this.rest = 1.6 + 2.4 * this.rand();
       } else {
         want = clamp(c.d + this.passSide * 2.7, -room, room) - lineD;
       }
-    } else if (front && this.rest <= 0) {
+    } else if (front && (this.rest <= 0 || parked)) {
       const closing = v - front.speed;
       const time = gapF / Math.max(6, v);
       const better = this.pace - (front.pace || 0);
-      const run = closing > 0.5 || (time < 0.5 && better > 0.003) || front.speed < 20;
+      const run = parked || closing > 0.5 || (time < 0.5 && better > 0.003) || front.speed < 20;
       const steep = racePath().grade[(i + 12) % R.n] < -0.1;
-      if (run && !steep && !(calm && me.dist < 420) && time < 0.45 + 0.7 * who.nerve && gapF > 4 && bend < 0.0075 && (toCorner > 25 + v * 0.5 || closing > 6)) {
+      if (parked || (run && !steep && !(calm && me.dist < 420) && time < 0.45 + 0.7 * who.nerve && gapF > 4 && bend < 0.0075 && (toCorner > 25 + v * 0.5 || closing > 6))) {
         /* the inside of what comes next, unless they are already there */
         const inside = dir || 1;
         const roomIn = inside > 0 ? room - front.d : room + front.d;
@@ -268,7 +284,7 @@ export class Driver {
         let side = 0;
         if (roomIn > need) {
           side = inside;
-        } else if (roomOut > need && toCorner > 110) {
+        } else if (roomOut > need && (parked || toCorner > 110)) {
           side = -inside;
         }
         if (side) {
@@ -455,8 +471,8 @@ export class Driver {
       input.brake = car.gear > 0 && v > 1 ? 1 : 0;
       input.shift = car.gear > -1 && car.shiftT <= 0 ? -1 : 0;
       input.throttle = car.gear < 0 ? 0.5 : 0;
-      input.steer = turn > 0 ? -1 : 1;
-      if (this.back <= 0 || face > 0.8) {
+      input.steer = this.boxed ? 0 : (turn > 0 ? -1 : 1);
+      if (this.back <= 0 || (face > 0.8 && !this.boxed)) {
         this.back = 0;
         car.shift(1);
         input.shift = 0;
@@ -468,13 +484,14 @@ export class Driver {
       input.throttle = 0.45;
       input.brake = 0;
       input.steer = face > 0.5 ? input.steer : (turn > 0 ? 1 : -1);
-      if (v < 0.8 && this.stuck > 2.4) {
+      if (v < 0.8 && this.stuck > (this.boxed ? 1.3 : 2.4)) {
         this.back = 1.8;
         this.stuck = 1.3;
         this.tries = (this.tries || 0) + 1;
       }
     }
-    if (this.stuck > 9 || this.tries > 2) {
+    /* bogged in the gravel it is not getting out of there: sooner */
+    if (this.stuck > (Math.abs(this.at.d) > R.half[i] + 3 ? 5 : 9) || this.tries > 2) {
       this.rescue = true;
       this.tries = 0;
       this.stuck = 0;

@@ -38,8 +38,10 @@ const BASE = {
   springF: 128000, springR: 118000, dampF: 8800, dampR: 8200, barF: 46000, barR: 26000, travel: 0.05,
   lock: 0.42, ackermann: 0.03, steerRate: 4.2, caster: 0.94, steerDamp: 0.34, steerSlow: 0.34, steerFast: 0.115, steerMost: 0.16,
   /* what a real wheel feels: a race car's rim is quick, half a turn and a
-   * half from lock to lock, and heavy with the wings: see feel(). */
-  rim: 4.7, trail: 0.024, tyreTrail: 0.034, scrub: 0.012, boostRack: 0.2,
+   * half from lock to lock, and heavy with the wings: see feel(). `oil` is
+   * the damper on the rack, N m for each radian a second at speed: without
+   * one a rim let go of at 200 shakes itself to the stops. */
+  rim: 4.7, trail: 0.024, tyreTrail: 0.034, scrub: 0.012, boostRack: 0.2, oil: 1.4,
   brake: 15500, bias: 0.63, handbrake: 5000,
   idle: 1500, launch: 5200, redline: 8200, engineI: 0.12, friction: 28, pumping: 85,
   clutch: 1300, shiftTime: 0.055,

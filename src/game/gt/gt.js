@@ -989,7 +989,7 @@ export class GtGame {
     const loose = (F[0].kind === 'gravel' || F[0].kind === 'grass' ? 1 : 0) + (F[1].kind === 'gravel' || F[1].kind === 'grass' ? 1 : 0);
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
-    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK);
+    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
   }
 
   calm() {
@@ -1337,7 +1337,7 @@ export class GtGame {
     this.watch();
   }
 
-  /* R: back on the road, where it was left; and in practice the lap again
+  /* R: back on the track, where it was left; and in practice the lap again
    * from the last corner. */
   rescue() {
     const R = this.race;
@@ -2190,7 +2190,7 @@ export class GtGame {
     this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
     if (this.still && now - this.still > 2500) {
       const { who } = this.hands;
-      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the road' : 'R: back on the road'), 400, true);
+      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the track' : 'R: back on the road'), 400, true);
     }
     if (now - (this.towerAt || 0) < 260) {
       return;

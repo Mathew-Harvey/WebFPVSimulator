@@ -48,16 +48,16 @@ export const GRID = { first: 6, gap: 8.4, out: 2.7, nose: 2.75, rows: 6 };
  * further off, its kerbs, and the leaves of its woods seen from above. */
 const TONES = {
   gtring: {
-    tar: 0x74747f, turf: [0x86b04a, 0x6e9c40], dry: 0xb9b456, meadow: [0x7fa848, 0xb4b654], under: [0x66853e, 0x86783e], kerb: [0xf4efe4, 0xd6342c], leaf: [0x3f7a48, 0x82b24c, 0x24504a],
+    tar: 0x848788, turf: [0x86b04a, 0x6e9c40], dry: 0xb9b456, meadow: [0x7fa848, 0xb4b654], under: [0x66853e, 0x86783e], kerb: [0xf4efe4, 0xd6342c], leaf: [0x3f7a48, 0x82b24c, 0x24504a],
   },
   gteifel: {
-    tar: 0x6e6e7b, turf: [0x77a546, 0x64923e], dry: 0x9da552, meadow: [0x7da64a, 0xa8b052], under: [0x55713c, 0x6e6a3c], kerb: [0xf4efe4, 0xd6342c], leaf: [0x35684a, 0x74a34a, 0x1d4440],
+    tar: 0x7d8184, turf: [0x77a546, 0x64923e], dry: 0x9da552, meadow: [0x7da64a, 0xa8b052], under: [0x55713c, 0x6e6a3c], kerb: [0xf4efe4, 0xd6342c], leaf: [0x35684a, 0x74a34a, 0x1d4440],
   },
   gtparco: {
-    tar: 0x777680, turf: [0x92b450, 0x7ba346], dry: 0xc8b862, meadow: [0x8fb04e, 0xc2b85c], under: [0x74883e, 0x8f7c40], kerb: [0xf4efe4, 0xd6342c], leaf: [0x5a8f45, 0xa2c052, 0x34624a],
+    tar: 0x7f868e, turf: [0x92b450, 0x7ba346], dry: 0xc8b862, meadow: [0x8fb04e, 0xc2b85c], under: [0x74883e, 0x8f7c40], kerb: [0xf4efe4, 0xd6342c], leaf: [0x5a8f45, 0xa2c052, 0x34624a],
   },
   gtardennes: {
-    tar: 0x676874, turf: [0x6fa04a, 0x5c8c42], dry: 0x8fa052, meadow: [0x72a04c, 0x9cac54], under: [0x4e6c3e, 0x665f3a], kerb: [0xf2d24c, 0xd6342c], leaf: [0x2f6248, 0x6a9a48, 0x1a3f3e],
+    tar: 0x767b80, turf: [0x6fa04a, 0x5c8c42], dry: 0x8fa052, meadow: [0x72a04c, 0x9cac54], under: [0x4e6c3e, 0x665f3a], kerb: [0xf2d24c, 0xd6342c], leaf: [0x2f6248, 0x6a9a48, 0x1a3f3e],
   },
 };
 TONES.gteifelgp = TONES.gteifel;
@@ -88,7 +88,7 @@ const ROAD = (T, C) => (I, low) => `
       c *= 1.0 - 0.13 * lay;
       float x = d - vDhRd.x;
       float rub = 1.0 - smoothstep( 0.7, 2.5, abs( x ) + ( st.r - 0.5 ) * 1.6 );
-      c = mix( c, c * ${col(0xa09aa8)}, rub * ( 0.8 + 0.2 * brk ) );
+      c = mix( c, c * ${col(0x8a868e)}, rub * ( 0.8 + 0.2 * brk ) );
       /* the streaks two wheels leave, many cars' of them */
       float w = abs( x + ( st.g - 0.5 ) * 1.4 );
       float lane = 1.0 - dhE( abs( w - 0.82 ) - 0.15, 0.02 );
@@ -115,6 +115,14 @@ const ROAD = (T, C) => (I, low) => `
       /* the paving's seam down the middle and its joints across */
       float seam = 1.0 - smoothstep( 0.012, 0.03 + px, abs( d - 0.15 + ( st.g - 0.5 ) * 0.16 ) );
       c *= 1.0 - 0.3 * seam * ( 1.0 - smoothstep( 0.02, 0.08, px ) );
+      ${low ? '' : `/* A LOW SUN ON WORN TAR: looking toward it, and flat along the road,
+       * the stones shine, most where tyres have polished them */
+      vec3 look = normalize( vDhP - cameraPosition );
+      float sh = clamp( 1.0 + look.y * 3.4, 0.0, 1.0 );
+      float to = clamp( dot( look.xz, uDhSunWay.xz ), 0.0, 1.0 );
+      to *= to;
+      sh *= sh * ( 0.1 + 0.9 * to * to );
+      c += ${col(0xffe2b8)} * sh * ( 0.3 + 0.5 * rub ) * ( 0.6 + 0.8 * n2.g );`}
       /* the white line, and what tyres have taken off it */
       float wh = 1.0 - dhE( abs( out1 + 0.24 ) - 0.09, 0.004 );
       wh *= 1.0 - 0.75 * dhE( n2.g + ( st.r - 0.5 ) * 0.5 - 0.66, 0.03 );

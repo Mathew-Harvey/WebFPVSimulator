@@ -75,40 +75,137 @@ function vert(q, x, y, z, nx, ny, nz, c, k) {
   return q.n - 1;
 }
 
-/* One pad: middle, reach, thickness; `o` { n, drop, spin, paint, k, seed,
- * under, hub: the middle of the whole crown, which it is shaded about }. */
-function pad(q, x, y, z, r, h, o) {
-  const { n, paint, k, hub } = o;
-  const N = (px, py, pz) => [(px - x) / r * 0.7 + (px - hub[0]) * o.lean, (py - y) / h * 0.5 + 0.35 + (py - hub[1]) * o.lean * 0.6, (pz - z) / r * 0.7 + (pz - hub[2]) * o.lean];
-  const top = vert(q, x, y + h, z, 0, 1, 0, hue(paint[0]), k);
-  const mid = [];
-  const rim = [];
-  const low = [];
-  for (let i = 0; i < n; i += 1) {
-    const a = o.spin + (i / n) * 6.28318;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const w = hash(o.seed, i, 7);
-    /* needles are torn at the hem; a round head is a ring of lobes */
-    const lobe = o.lobes ? Math.abs(Math.sin((a - o.spin) * o.lobes * 0.5)) : 0;
-    const tip = o.lobes ? lobe > 0.55 : i % 2 === 0;
-    const rr = o.lobes ? r * (0.82 + 0.22 * lobe + 0.06 * w) : r * (tip ? 1 + 0.16 * w : 0.84 + 0.08 * w);
-    const m = r * (o.lobes ? 0.6 + 0.1 * lobe : 0.52 + 0.08 * hash(o.seed, i, 3));
-    let p = [x + c * m, y + h * (o.lobes ? 0.74 : 0.68), z + s * m];
-    mid.push(vert(q, ...p, ...N(...p), hue(tip ? paint[0] : paint[1]), k));
-    p = [x + c * rr, y - (tip ? h * o.drop : -h * 0.12), z + s * rr];
-    rim.push(vert(q, ...p, ...N(...p), hue(tip ? paint[1] : paint[2]), k));
-    if (o.under) {
-      low.push(vert(q, ...p, c * 0.3, -1, s * 0.3, hue(paint[2]), k));
+/* A ball of twelve corners, or of forty two: what a clump of leaves is cut
+ * from. */
+const BALLS = [0, 1].map((k) => {
+  const g = new THREE.IcosahedronGeometry(1, k);
+  const p = g.attributes.position;
+  const at = [];
+  const idx = [];
+  const seen = new Map();
+  for (let i = 0; i < p.count; i += 1) {
+    const v = [p.getX(i), p.getY(i), p.getZ(i)];
+    const key = v.map((c) => Math.round(c * 1000)).join();
+    if (!seen.has(key)) {
+      seen.set(key, at.length);
+      at.push(v);
+    }
+    idx.push(seen.get(key));
+  }
+  g.dispose();
+  return { at, idx };
+});
+
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/* The four paints of a tree by how much sky a leaf sees, nought to one. */
+const shade = (paint, u) => {
+  const v = Math.max(0, Math.min(2.999, (1 - u) * 3));
+  const i = Math.floor(v);
+  return mix(hue(paint[i]), hue(paint[i + 1]), v - i);
+};
+
+/*
+ * A CLUMP of leaves: a lump, flat underneath and soft on top, lit as part of
+ * the whole crown and not as a thing of its own, with `tufts` sprays of leaf
+ * standing out of it. The lump is the mass and the shadow in it; the sprays
+ * are what break its edge against the sky, which is where the eye reads
+ * leaves. `o` { ball, tufts, blades, size, paint, k, seed, hub, tall, flat }.
+ */
+function clump(q, x, y, z, r, o) {
+  const { ball, paint, k, hub, seed } = o;
+  const { at, idx } = BALLS[ball];
+  const base = q.n;
+  /* how high in the crown the middle of it is: the low ones are in shade */
+  const high = Math.max(0, Math.min(1, (y - hub[1]) / o.tall * 0.5 + 0.5));
+  const nor = (px, py, pz, dx, dy, dz) => [dx * 0.62 + ((px - hub[0]) / o.tall) * 0.9, dy * 0.55 + 0.22 + ((py - hub[1]) / o.tall) * 0.7, dz * 0.62 + ((pz - hub[2]) / o.tall) * 0.9];
+  for (let i = 0; i < at.length; i += 1) {
+    const [dx, dy, dz] = at[i];
+    const m = r * (0.86 + 0.26 * hash(seed, i, 5));
+    const px = x + dx * m;
+    const py = y + (dy > 0 ? dy : dy * 0.75) * m * o.flat;
+    const pz = z + dz * m;
+    vert(q, px, py, pz, ...nor(px, py, pz, dx, dy, dz), shade(paint, 0.12 + 0.34 * high + 0.3 * (dy + 1) * 0.5), k);
+  }
+  for (const i of idx) {
+    q.idx.push(base + i);
+  }
+  for (let i = 0; i < o.tufts; i += 1) {
+    /* spread evenly from the top down to a little under the middle */
+    const dy = 1 - ((i + 0.5) / o.tufts) * 1.5;
+    const e = Math.sqrt(Math.max(0, 1 - dy * dy));
+    const a = i * 2.39996 + seed;
+    const dx = Math.cos(a) * e;
+    const dz = Math.sin(a) * e;
+    const w = hash(seed, i, 9);
+    const px = x + dx * r * 0.95;
+    const py = y + (dy > 0 ? dy : dy * 0.75) * r * 0.95 * o.flat;
+    const pz = z + dz * r * 0.95;
+    const n = nor(px, py, pz, dx, dy, dz);
+    const lit = Math.max(0, Math.min(1, 0.3 + 0.38 * high + 0.32 * dy + 0.22 * (w - 0.5)));
+    const c0 = shade(paint, lit - 0.12);
+    const c1 = shade(paint, lit + 0.14);
+    /* two directions across the lump: along it, and down it */
+    const sx = -Math.sin(a);
+    const sz = Math.cos(a);
+    const ux = -dx * dy;
+    const uy = e;
+    const uz = -dz * dy;
+    const s = o.size * r * (0.8 + 0.5 * hash(seed, i, 13));
+    const turn = hash(seed, i, 17) * 6.28;
+    for (let b = 0; b < o.blades; b += 1) {
+      /* a leaf: root, two shoulders and a tip, lifted off the lump */
+      const t = turn + (b / o.blades) * 6.28318 + 0.5 * (hash(seed + b, i, 19) - 0.5);
+      const c = Math.cos(t);
+      const v = Math.sin(t);
+      const fx = sx * c + ux * v;
+      const fy = uy * v - 0.18;
+      const fz = sz * c + uz * v;
+      const gx = -sx * v + ux * c;
+      const gy = uy * c;
+      const gz = -sz * v + uz * c;
+      const P = (f, g, l) => [px + (fx * f + gx * g + dx * l) * s, py + (fy * f + gy * g + dy * l) * s, pz + (fz * f + gz * g + dz * l) * s];
+      const j = vert(q, ...P(-0.1, 0, 0.1), ...n, c0, k);
+      vert(q, ...P(0.5, 0.42, 0.3), ...n, c1, k);
+      vert(q, ...P(1.12, 0, 0.2), ...n, c1, k * 1.04);
+      vert(q, ...P(0.5, -0.42, 0.3), ...n, c1, k);
+      q.idx.push(j, j + 1, j + 2, j, j + 2, j + 3);
     }
   }
-  const dark = o.under ? vert(q, x, y - h * o.belly, z, 0, -1, 0, hue(paint[3]), k) : 0;
+}
+
+/*
+ * A SKIRT of boughs, for a cedar: `n` of them round the trunk at one height,
+ * each a blade with a ridge, wide at the shoulder and hanging at the tip,
+ * over a dark cone that closes the gaps.
+ */
+function skirt(q, x, y, z, r, h, o) {
+  const { n, paint, k, seed, up } = o;
+  const base = q.n;
+  const m = o.core;
+  vert(q, x, y + h * 0.9, z, 0, 1, 0, shade(paint, 0.3 + 0.3 * up), k);
+  for (let i = 0; i < m; i += 1) {
+    const a = o.spin + (i / m) * 6.28318;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    vert(q, x + c * r * 0.66, y - h * 0.06, z + s * r * 0.66, c, 0.35, s, shade(paint, 0.04 + 0.2 * up), k);
+    q.idx.push(base, base + 1 + ((i + 1) % m), base + 1 + i);
+  }
   for (let i = 0; i < n; i += 1) {
-    const j = (i + 1) % n;
-    q.idx.push(top, mid[j], mid[i], mid[i], mid[j], rim[i], mid[j], rim[j], rim[i]);
-    if (o.under) {
-      q.idx.push(dark, low[i], low[j]);
-    }
+    const w = hash(seed, i, 7);
+    const a = o.spin + ((i + 0.5 * (w - 0.5)) / n) * 6.28318;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const l = r * (0.84 + 0.34 * hash(seed, i, 3));
+    const wide = (6.28318 * r * 0.62) / n;
+    const drop = h * (0.3 + 0.3 * w);
+    const lit = 0.34 + 0.34 * up + 0.2 * (hash(seed, i, 21) - 0.5);
+    const P = (f, g, d) => [x + c * f - s * g, y + d, z + s * f + c * g];
+    const j = vert(q, ...P(r * 0.1, 0, h * 0.72), c * 0.5, 0.9, s * 0.5, shade(paint, lit), k);
+    vert(q, ...P(l * 0.6, wide, h * 0.02), c * 0.75 - s * 0.55, 0.4, s * 0.75 + c * 0.55, shade(paint, lit - 0.2), k);
+    vert(q, ...P(l * 0.66, 0, h * 0.24), c * 0.8, 0.62, s * 0.8, shade(paint, lit + 0.12), k);
+    vert(q, ...P(l * 0.6, -wide, h * 0.02), c * 0.75 + s * 0.55, 0.4, s * 0.75 - c * 0.55, shade(paint, lit - 0.2), k);
+    vert(q, ...P(l * 1.06, 0, -drop), c * 0.95, 0.35, s * 0.95, shade(paint, lit + 0.26), k);
+    q.idx.push(j, j + 1, j + 2, j, j + 2, j + 3, j + 1, j + 4, j + 2, j + 2, j + 4, j + 3);
   }
 }
 
@@ -167,25 +264,26 @@ export function treeMeshes(list, material, low) {
     const paint = PAINT[t.kind];
     const k = 0.88 + 0.22 * R(1);
     const o = {
-      n: low ? (by ? 10 : 7) : (near ? 16 : 10), paint, k, under: !low || t.kind !== 'sugi', lobes: 0, spin: R(2) * 6.28, seed, drop: 0.25, belly: -0.1, hub: [x, y + h * 0.6, z], lean: 0.5 / h,
+      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 32 : (low ? (by ? 7 : 3) : 9), size: near ? 0.3 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
     };
     const bark = TRUNK[t.kind];
     const S = low ? 4 : (near ? 7 : 5);
     if (t.kind === 'sugi') {
       const r = h * (0.15 + 0.045 * R(3));
       limb(q, [x, y - 0.5, z], [x, y + h * 0.5, z], h * 0.022 + 0.08, h * 0.012, S, bark, k);
-      const tiers = low ? (by ? 7 : 5) : (near ? 9 : 6);
-      const from = 0.13 + 0.07 * R(4);
+      const tiers = low ? (by ? 7 : 5) : (near ? 11 : 7);
+      const from = 0.12 + 0.07 * R(4);
       for (let i = 0; i < tiers; i += 1) {
         const u = i / tiers;
         const a = R(20 + i) * 6.28;
-        const rr = r * ((1 - u) ** 0.72) * (0.86 + 0.3 * R(40 + i));
-        const e = r * 0.2 * (1 - u);
+        const rr = r * ((1 - u) ** 0.8) * (0.88 + 0.26 * R(40 + i)) + h * 0.008;
+        const e = r * 0.12 * (1 - u);
         const th = (h * (1 - from)) / tiers;
         o.spin = a;
         o.seed = seed + i * 31;
-        o.drop = 0.22;
-        pad(q, x + Math.cos(a) * e, y + h * (from + (1 - from) * u) + th * 0.2, z + Math.sin(a) * e, rr, th * (i === tiers - 1 ? 0.95 : 1.65), o);
+        o.up = u;
+        o.n = Math.max(4, Math.round((low ? (by ? 6 : 4) : (near ? 12 : 7)) * (1 - 0.5 * u)));
+        skirt(q, x + Math.cos(a) * e, y + h * (from + (1 - from) * u) + th * 0.2, z + Math.sin(a) * e, rr, th * (i === tiers - 1 ? 0.95 : 1.6), o);
       }
       continue;
     }
@@ -219,8 +317,8 @@ export function treeMeshes(list, material, low) {
         }
         o.spin = b;
         o.seed = seed + i * 31;
-        o.drop = 0.3;
-        pad(q, px, py, pz, r, r * 0.46, o);
+        o.flat = 0.46;
+        clump(q, px, py, pz, r, o);
       }
       continue;
     }
@@ -228,26 +326,24 @@ export function treeMeshes(list, material, low) {
     const fork = y + h * 0.36;
     const w = h * 0.03 + 0.06;
     limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.72, S, bark, k);
-    const pads = low ? 5 : (near ? 10 : 7);
+    /* A crown is a big clump on top and smaller ones hung round it, two
+     * rings of them, so there are gaps to see branches and sky through. */
+    const pads = low ? 5 : (near ? 11 : 7);
     const wide = h * (t.kind === 'sakura' ? 0.35 : 0.3);
-    o.belly = 0.42;
-    o.n = low ? 8 : (near ? 20 : 10);
-    o.lobes = low || !near ? 0 : 5;
     for (let i = 0; i < pads; i += 1) {
-      const last = i >= pads - 2;
+      const last = i === pads - 1;
+      const ring = i % 2;
       const b = R(5) * 6.28 + i * 2.4;
-      const out = last ? wide * 0.22 : wide * (0.6 + 0.24 * R(50 + i));
-      const u = last ? 0.68 + 0.07 * (i - pads + 2) : 0.44 + 0.2 * (i / pads) + 0.06 * R(30 + i);
-      const r = wide * (last ? 0.8 : 0.68 + 0.16 * R(60 + i));
+      const out = last ? wide * 0.08 : wide * (ring ? 0.5 : 0.84) * (0.86 + 0.28 * R(50 + i));
+      const u = last ? 0.79 : (ring ? 0.67 : 0.5) + 0.09 * (R(30 + i) - 0.5);
+      const r = wide * (last ? 0.62 : (ring ? 0.56 : 0.5) * (0.84 + 0.36 * R(60 + i)));
       const px = x + Math.cos(b) * out;
       const pz = z + Math.sin(b) * out;
-      if (!low && !last && i % 2 === 0) {
+      if (!low && !last && !ring) {
         limb(q, [x, fork - 0.2, z], [px, y + h * u, pz], w * 0.6, w * 0.25, 4, bark, k);
       }
-      o.spin = b;
       o.seed = seed + i * 31;
-      o.drop = 0.34;
-      pad(q, px, y + h * u, pz, r, r * 0.8, o);
+      clump(q, px, y + h * u, pz, r, o);
     }
   }
   const out = [];

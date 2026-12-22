@@ -136,6 +136,8 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
 const TAKE_EVERY = 1 / 30;
+/* How often a page in a room says its marks again, with nothing new. */
+const TELL_MS = 6000;
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -211,6 +213,9 @@ export class Surf {
     this.sound = env.audio ? new SurfSound(env.audio) : null;
     this.hud = root ? this.mountHud(root) : null;
     this.setup = null;
+    this.mates = [];
+    this.askMs = 0;
+    this.rows = null;
     this.wear(this.prefs.kit);
     this.newHeat();
     this.lens(0, true);
@@ -414,6 +419,7 @@ export class Surf {
   newHeat() {
     this.wave = 0;
     this.marks = [];
+    this.tellMs = 0;
     this.notes = [];
     this.falls = 0;
     this.got = [];
@@ -492,6 +498,7 @@ export class Surf {
     const m = this.model;
     const v = this.card.mark();
     this.marks.push(v);
+    this.tellMs = 0;
     this.falls = (this.falls || 0) + (m.state === 'down' ? 1 : 0);
     const best = this.card.best();
     this.notes.push(best ? best.name : 'Nothing yet');
@@ -524,10 +531,46 @@ export class Surf {
     return got;
   }
 
+  /*
+   * FRIENDS IN THE WATER. A room is one sea, so whoever else is on it is in
+   * the same heat: each page says what its own surfer has been given, after
+   * each wave and every few seconds for whoever has only just come, and the
+   * table is everybody. The next best mark is called out as it lands.
+   */
+  water(dtMs) {
+    if (!this.shared || !this.env.mates) {
+      return;
+    }
+    this.tellMs -= dtMs;
+    this.askMs -= dtMs;
+    if (this.tellMs <= 0) {
+      this.tellMs = TELL_MS;
+      this.env.tellMarks(this.marks.map((v) => Math.round(v * 10)), this.prefs.kit);
+    }
+    if (this.askMs <= 0) {
+      this.askMs = 700;
+      const now = this.env.mates();
+      let moved = now.length !== this.mates.length;
+      for (const m of now) {
+        const was = this.mates.find((q) => q.id === m.id);
+        moved = moved || !was || was.marks.join() !== m.marks.join();
+        if (was && m.marks.length > was.marks.length && this.noteMs <= 0) {
+          this.note = `${m.name}: ${mark(m.marks[m.marks.length - 1] / 10)}`;
+          this.noteMs = 2400;
+        }
+      }
+      this.mates = now;
+      if (moved && this.rows && !this.hud.panel.hidden) {
+        this.rows.replaceChildren();
+        this.table(this.rows);
+      }
+    }
+  }
+
   /* The heat as it stands, after each wave. */
   standings() {
     const n = this.marks.length;
-    const rows = [{ name: 'You', me: true, marks: this.marks }, ...(this.shared ? [] : this.rivals.map((r) => ({ name: r.name, marks: r.marks.slice(0, n) })))];
+    const rows = [{ name: 'You', me: true, marks: this.marks }, ...(this.shared ? this.mates.map((r) => ({ name: r.name, marks: r.marks.map((v) => v / 10) })) : this.rivals.map((r) => ({ name: r.name, marks: r.marks.slice(0, n) })))];
     for (const r of rows) {
       const h = heatOf(r.marks);
       r.total = h.total;
@@ -612,11 +655,13 @@ export class Surf {
     const r = this.result;
     const P = H.panel;
     const big = make('h2', 'gs-title is-big', mark(r.total));
-    const place = ['', 'You won the heat', 'Second in the heat', 'Third in the heat', 'Fourth in the heat'][r.place];
-    const slip = r.pb && r.was ? `New best, up from ${mark(r.was)}` : (this.shared ? (r.pb ? 'New best' : `Your best ${mark(r.was)}`) : place);
+    const place = this.shared ? (['', 'Best in the water', 'Second in the water', 'Third in the water'][r.place] || `${r.place}th in the water`)
+      : ['', 'You won the heat', 'Second in the heat', 'Third in the heat', 'Fourth in the heat'][r.place];
+    const slip = r.pb && r.was ? `New best, up from ${mark(r.was)}` : (this.shared && !this.mates.length ? (r.pb ? 'New best' : `Your best ${mark(r.was)}`) : place);
     big.append(make('span', 'gs-badge', slip));
     const rows = el('div', 'surf-rows');
     this.table(rows);
+    this.rows = rows;
     const board = el('div', 'ride-p-board', '');
     const facts = make('div', 'gs-facts');
     const fact = (k, v) => {
@@ -1217,6 +1262,7 @@ export class Surf {
       w.qw = this.fq.w;
       w.air = m.state === 'air';
       w.down = m.state === 'down';
+      w.grab = m.state === 'air' && m.gripped;
     }
     return w;
   }
@@ -1247,6 +1293,7 @@ export class Surf {
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
+    this.water(dtMs);
     this.padPress(dtMs, paused || Boolean(this.edit || this.setup) || this.busy());
     if (this.edit) {
       this.playEdit(paused ? 0 : dt);
@@ -1497,6 +1544,14 @@ export class Surf {
     H.tube = S.tube;
     H.air = S.state === DOING.air;
     H.down = S.state === DOING.down;
+    /* the lip is up the line behind them: which side of the lens that is */
+    if (S.on) {
+      const lx = S.x - 4 - cam[0];
+      const lz = S.z - 14 - cam[2];
+      const ax = cam[3] - cam[0];
+      const az = cam[5] - cam[2];
+      H.side = clamp((ax * lz - az * lx) / (Math.hypot(ax, az) * Math.hypot(lx, lz) + 0.01), -1, 1);
+    }
     let c = 0;
     for (const p of this.at.crowds) {
       const dx = p.x - cam[0];

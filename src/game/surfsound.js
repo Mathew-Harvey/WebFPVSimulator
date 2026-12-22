@@ -28,12 +28,35 @@ export class SurfSound extends RideSound {
     if (!this.on) {
       return;
     }
-    const V = (type, hz, q) => {
+    /* The sea has its own noise: longer than an ear can follow round, and
+     * each sample leaning on the last, which is where the weight of it is. */
+    const long = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 9), this.ctx.sampleRate);
+    const D = long.getChannelData(0);
+    let low = 0;
+    let seed = 20261;
+    for (let i = 0; i < D.length; i += 1) {
+      seed = (seed * 16807) % 2147483647;
+      const w = seed / 1073741824 - 1;
+      low += (w - low) * 0.09;
+      D[i] = low * 1.7 + w * 0.22;
+    }
+    /* and its end runs into its beginning, or there is a tick in it */
+    const m = Math.floor(this.ctx.sampleRate * 0.25);
+    for (let i = 0; i < m; i += 1) {
+      const u = i / m;
+      D[D.length - m + i] = D[D.length - m + i] * (1 - u) + D[i] * u;
+    }
+    this.pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    if (this.pan) {
+      this.pan.connect(this.out);
+      this.nodes.push(this.pan);
+    }
+    const V = (type, hz, q, sea) => {
       const c = this.ctx;
       const n = c.createBufferSource();
-      n.buffer = this.noise;
+      n.buffer = sea ? long : this.noise;
       n.loop = true;
-      n.playbackRate.value = 0.55 + (hz % 7) * 0.07;
+      n.playbackRate.value = sea ? 0.8 + (hz % 7) * 0.05 : 0.55 + (hz % 7) * 0.07;
       const f = c.createBiquadFilter();
       f.type = type;
       f.frequency.value = hz;
@@ -42,13 +65,13 @@ export class SurfSound extends RideSound {
       g.gain.value = 0;
       n.connect(f);
       f.connect(g);
-      g.connect(this.out);
+      g.connect(sea && this.pan ? this.pan : this.out);
       n.start(0, (hz % 13) * 0.11);
       this.nodes.push(n, f, g);
       return { f, g };
     };
-    this.roar = V('lowpass', 190, 0.6);
-    this.wash = V('bandpass', 720, 0.35);
+    this.roar = V('lowpass', 190, 0.6, true);
+    this.wash = V('bandpass', 720, 0.35, true);
     this.hiss = V('highpass', 2600, 0.5);
     this.hollow = V('bandpass', 132, 5);
     this.said = new Map();
@@ -67,7 +90,8 @@ export class SurfSound extends RideSound {
 
   /*
    * Once a frame. `r` is { v, near (0 to 1, how near the lip is), high (the
-   * wave, metres), lean, tube, air, down, crowd }.
+   * wave, metres), lean, tube, air, down, crowd, side (-1 to 1, where the
+   * lip is from the lens) }.
    */
   frame(dtMs, r, quiet) {
     if (!this.on) {
@@ -84,7 +108,13 @@ export class SurfSound extends RideSound {
     if (quiet) {
       return;
     }
-    const big = Math.min(1.25, 0.4 + r.high / 22);
+    /* a wave breathes: two slow swings that never fall together */
+    this.sea = (this.sea || 0) + dtMs / 1000;
+    const heave = 1 + 0.14 * Math.sin(this.sea * 1.9) + 0.1 * Math.sin(this.sea * 0.83 + 1);
+    const big = Math.min(1.15, 0.45 + r.high / 26) * heave;
+    if (this.pan) {
+      this.to(this.pan.pan, 0.55 * (r.side || 0) * (r.tube ? 0.2 : 1), 0.18);
+    }
     const wet = r.air || r.down ? 0 : 1;
     const u = Math.min(1, r.v / 22);
     const t = r.tube ? 1 : 0;
@@ -106,32 +136,34 @@ export class SurfSound extends RideSound {
 
   event(kind, hard = 0.5) {
     if (kind === 'land') {
-      this.thud(84, 0.35 + 0.5 * hard, 210);
-      this.shot(1500, 0.4, 0.4 + 0.4 * hard, 260, 'lowpass');
+      this.thud(84, 0.25 + 0.4 * hard, 210);
+      this.shot(1500, 0.4, 0.3 + 0.32 * hard, 260, 'lowpass');
       this.shot(4200, 0.5, 0.22, 180, 'highpass');
     } else if (kind === 'carve') {
       this.shot(2400, 0.4, 0.2 + 0.4 * hard, 340, 'highpass');
       this.shot(900, 0.5, 0.2 + 0.2 * hard, 240);
     } else if (kind === 'pop') {
-      this.shot(700, 1.2, 0.35, 70);
+      this.shot(700, 0.8, 0.8, 90);
+      this.thud(130, 0.16, 90);
     } else if (kind === 'pump') {
       this.shot(620, 0.5, 0.35, 260);
       this.shot(2100, 0.4, 0.22, 300, 'highpass');
     } else if (kind === 'wipe') {
-      this.thud(58, 1, 620);
-      this.shot(520, 0.3, 1, 1300, 'lowpass');
-      this.shot(2400, 0.4, 0.5, 700);
+      this.thud(58, 0.7, 620);
+      this.shot(520, 0.3, 0.62, 1300, 'lowpass');
+      this.shot(2400, 0.4, 0.3, 700);
     } else if (kind === 'spat') {
-      this.shot(1900, 0.4, 0.7, 620, 'highpass');
-      this.thud(96, 0.5, 260);
+      this.shot(1900, 0.4, 0.5, 620, 'highpass');
+      this.thud(96, 0.36, 260);
     } else if (kind === 'go') {
       this.shot(1500, 0.6, 0.3, 220);
-      this.beep(980, 110, 0.16);
+      this.beep(980, 110, 0.26);
     } else if (kind === 'mark') {
-      this.beep(660, 90, 0.15);
-      setTimeout(() => this.beep(990, 190, 0.17), 110);
+      this.beep(660, 90, 0.34);
+      setTimeout(() => this.beep(990, 190, 0.38), 110);
     } else if (kind === 'tick') {
-      this.beep(1320, 45, 0.08);
+      this.beep(1320, 60, 0.24);
+      this.beep(1980, 90, 0.12);
     }
   }
 }

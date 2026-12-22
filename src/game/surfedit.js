@@ -45,6 +45,9 @@ export const SHOTS = {
 };
 /* Between the moments, in turn. */
 const BETWEEN = ['chase', 'ahead', 'side', 'chase', 'high', 'ahead', 'boat'];
+const OTHER = {
+  lip: 'wing', wing: 'lip', side: 'high', mouth: 'tube',
+};
 /* A shot with nothing in it to wait for, and the shortest there is. */
 const SHOT_S = 3.2;
 const SHORT_S = 1.3;
@@ -190,6 +193,10 @@ export function planEdit(F, by = new Set()) {
         cuts[cuts.length - 1][1] = h[0];
       } else if (h[0] > i) {
         fill(i, h[0]);
+      }
+      if (h[2] === last) {
+        /* two of a kind with nothing between them: the other side of it */
+        h[2] = OTHER[last] || last;
       }
       cuts.push(h);
       last = h[2];

@@ -80162,6 +80162,17 @@ The owner, 15:31Z: "All your agents and you are on your own till morning now, ma
 - `lint:i18n`, `lint:boot`, `lint:preload`, `lint:3d`: clean. `lint:nouns` fails as it does on main.
 - Not run: `npm run verify`. Not driven by a person, and no real wheel has been on it.
 
+**The last look at the film, 20:45Z.** Taking new pictures for the loading screens showed what no check did: a tandem's
+film could be a wall of cloud with no car in it for a second at a time, from above and from beside the road. The smoke
+between the lens and the car was thinned for the driver and not for the film. Every lens of the film thins it now
+(`thin` in `src/game/drift/take.js`), and what is past the car is as thick as it was. The first go was a frame behind:
+the smoke was drawn before the lens was placed, so each cut opened on one frame of the last lens's smoke; the check
+found that, and the smoke is drawn after the lens now. The film's check, "its smoke as thick as it was", said the
+opposite of what was wanted and is replaced by one that asks every kind of lens. New pictures, with the smoke as it is
+drawn now, for the three loading screens, the four road cards and the Mini games card, 700 KB against 729 KB before.
+Latency: none, the film is watched after the run and the flight and the drive are as they were. Checked:
+`minigames-check --only=drive`, all passed. Not run: `npm run verify`.
+
 ## 2026-12-22, GT racing, through the night: tyres, gravel, sound, nine languages, room clocks and the light (draft, not on main)
 
 The owner went to bed with "work all night and return a master piece in the morning". Not a word for test, main or Steam. What changed after the first entry:

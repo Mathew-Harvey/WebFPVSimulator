@@ -1828,7 +1828,13 @@ async function sceneDrive() {
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
-    check('its smoke as thick as it was', await ev(`${R} return r.fx.material.uniforms.uSee.value === 0;`));
+    /* A tandem's film was a wall of cloud with no car in it, a second at a
+     * time, from beside the road as well as from above. */
+    const seen = JSON.parse(await ev(`${R} const T = r.take; const E = T.edit; const was = E.t; const o = {};
+      for (const S of T.shots) { if (o[S.kind]) continue; E.t = T.t[Math.min(S.i1 - 1, S.i0 + 10)]; E.i = 0; E.shot = null; T.cut(); r.frame(16, null, false);
+        const c = r.cams.cam; const p = T.me[S.i0 + 10] || T.me[S.i0]; o[S.kind] = [${SEE}, Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2])]; }
+      E.t = was; E.i = 0; E.shot = null; T.cut(); return JSON.stringify(o);`));
+    check('and every lens of it sees the car through the smoke', Object.keys(seen).length > 2 && Object.values(seen).every(([a, b]) => a > 1 && Math.abs(a - b) < 2), JSON.stringify(seen));
     const saver = await ev("return [...document.querySelectorAll('.fs button, .fs a')].map((b) => b.textContent).join(', ')");
     check('with nothing on the web that saves it', !/save|download|export/i.test(saver), saver);
     await page.tap('Escape');

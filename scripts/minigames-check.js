@@ -1009,7 +1009,7 @@ async function sceneRide() {
     check('Film the riders instead is off the bike', await until('return window.__ride() === null && !document.body.classList.contains("is-riding")', 5000));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const back = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and the pause has the way back on', /Ride the course/.test(back), back);
+    check('and the pause has the way back on', /Ride the track/.test(back), back);
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the bike again', await until('return Boolean(window.__ride())', 10000));
     await ev("window.__ui.act('pause'); window.__ui.act('title'); return 1;");

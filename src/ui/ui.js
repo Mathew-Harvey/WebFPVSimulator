@@ -5320,7 +5320,7 @@ function driftRoomItems(info, map = '', riding = false) {
       { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. M does the same.' },
       { label: 'Film the riders instead', action: 'ride-stop', note: 'Off the bike and back on your quad. B does the same.' },
     ]
-    : [{ label: 'Ride the course', action: 'ride-start', note: 'Get on a bike, and your friends and the bots film you. B does the same.' }]);
+    : [{ label: 'Ride the track', action: 'ride-start', note: 'Get on a bike, and your friends and the bots film you. B does the same.' }]);
   if (!dr) {
     return bike;
   }
@@ -12930,7 +12930,7 @@ export class Ui {
       return [
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
-        ...(s.map === 'dhsteps' || s.map === 'dhridge' ? [{ label: 'Ride the course', action: 'ride-start', note: 'Get on a bike and ride it yourself, filmed by a bot quad.' }] : []),
+        ...(s.map === 'dhsteps' || s.map === 'dhridge' ? [{ label: 'Ride the track', action: 'ride-start', note: 'Get on a bike and ride it yourself, filmed by a bot quad.' }] : []),
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),

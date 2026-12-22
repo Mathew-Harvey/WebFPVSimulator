@@ -341,7 +341,7 @@ async function walk(map, shell, course, step) {
       map.updateShadowFocus(cam.position);
       shell.renderer.shadowMap.needsUpdate = true;
       map.post.render();
-      await step(0.9 + (0.1 * (i + 1)) / WALK.length, 'Walking the course');
+      await step(0.9 + (0.1 * (i + 1)) / WALK.length, 'Walking the track');
     }
   } catch (e) {
     console.warn('downhill: the first frames will do their own warming', e);

@@ -36,7 +36,7 @@
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { hash2 } from './ground.js';
-import { inkOf } from './skin.js';
+import { INK, inkOf } from './skin.js';
 
 const S = 512;
 
@@ -156,7 +156,7 @@ const VERT_BODY = `
   vDhN = mat3( modelMatrix ) * normal;
 `;
 
-const head = (low) => `
+const head = (low, own, cliff) => `
 precision highp sampler2DArray;
 uniform sampler2DArray uDhInk;
 uniform sampler2D uDhLand;
@@ -172,16 +172,24 @@ float dhE( float v, float soft ) {
 vec3 dhTones( vec3 c, float n ) {
   return c * ( 0.86 + 0.13 * dhE( n - 0.42, 0.012 ) + 0.13 * dhE( n - 0.6, 0.012 ) );
 }
+/* Read with the GPU's own slopes wherever they are right, or wrong only on
+ * a line that has an edge drawn along it: bringing your own costs a chip up
+ * to four reads' time. The hill above Low is the exception, because its
+ * drawing turns a corner across open rock. */
+#define dhRead( map, at, gx, gy ) ${own ? 'textureGrad( map, at, gx, gy )' : 'texture( map, at )'}
 /* the pen's marks for one kind of ground, off the shared drawing */
 vec3 dhMark( vec3 c, vec2 uv, vec2 gx, vec2 gy, float layer, float k, float ink, float far ) {
-  vec2 t = textureGrad( uDhInk, vec3( uv * k, layer ), gx * k, gy * k ).rg;
+  vec3 t = dhRead( uDhInk, vec3( uv * k, layer ), gx * k, gy * k ).rgb;
   c *= 0.76 + 0.48 * t.g;
   ${low ? '' : `if ( far > 0.0 ) {
-    vec2 f = textureGrad( uDhInk, vec3( uv * far, layer ), gx * far, gy * far ).rg;
-    c *= 0.5 + 1.0 * f.g;
-    t.r = max( t.r, f.r );
+    vec3 f = dhRead( uDhInk, vec3( uv * far, ${cliff} ), gx * far, gy * far ).rgb;
+    c *= 0.44 + 1.12 * f.g;
+    t.rb = max( t.rb, f.rb );
   }`}
-  return mix( c, c * vec3( 0.2, 0.17, 0.26 ), t.r * ink );
+  #ifdef DH_LIT
+    dhHatch = t.b;
+  #endif
+  return mix( c, c * ${INK} + 0.004, t.r * ink );
 }
 vec2 dhFlat() {
   vec3 a = abs( vDhN );
@@ -213,8 +221,8 @@ const HILL = {
     rock = mix( rock, rock * ( 0.5 + 0.95 * n2.b ), n2.a * ( 1.0 - wall ) );
     c = mix( c, rock, scree );
     c *= 1.0 - 0.38 * scree * ( 1.0 - smoothstep( 0.0, 0.07, st - 0.78 ) );
-    if ( st > 0.78 ) c = dhMark( c, uv, gx, gy, ${I.rock.at}, ${I.rock.k}, 0.62 * scree, ${I.rock.far} );
-    else c = dhMark( c, uv, gx, gy, ${I.grass.at}, ${I.grass.k}, 0.5, 0.0 );`,
+    bool up = st > 0.78;
+    c = dhMark( c, uv, gx, gy, up ? ${I.rock.at} : ${I.grass.at}, up ? ${I.rock.k} : ${I.grass.k}, up ? 0.95 * scree : ${I.grass.ink}, up ? ${I.rock.far} : 0.0 );`,
   dhsteps: (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.3 + ( n2.g - 0.5 ) * 0.12;
     float bank = dhE( st - 0.42, 0.012 );
@@ -228,10 +236,12 @@ const HILL = {
     c = mix( paved, green, bank );
     c = mix( c, dhTones( ${col(0xa39c92)}, n2.g ), wall );
     c *= 1.0 - 0.34 * bank * ( 1.0 - smoothstep( 0.0, 0.05, st - 0.42 ) );
-    if ( st > 1.3 ) c = dhMark( c, uv, gx, gy, ${I.rubble.at}, ${I.rubble.k}, ${I.rubble.ink}, 0.0 );
-    else if ( st > 0.42 ) c = dhMark( c, uv, gx, gy, ${I.grass.at}, ${I.grass.k}, 0.45, 0.0 );
-    else if ( vDhAt.y > 0.0 ) c = dhMark( c, uv, gx, gy, ${I.cobble.at}, ${I.cobble.k}, ${I.cobble.ink}, 0.0 );
-    else c = dhMark( c, uv, gx, gy, ${I.paving.at}, ${I.paving.k}, ${I.paving.ink}, 0.0 );`,
+    /* which drawing, how big, how heavy: one read, whichever it is */
+    vec3 m = st > 1.3 ? vec3( ${I.rubble.at}, ${I.rubble.k}, ${I.rubble.ink} )
+      : ( st > 0.42 ? vec3( ${I.grass.at}, ${I.grass.k}, ${I.grass.ink} )
+      : ( vDhAt.y > 0.0 ? vec3( ${I.cobble.at}, ${I.cobble.k}, ${I.cobble.ink} )
+      : vec3( ${I.paving.at}, ${I.paving.k}, ${I.paving.ink} ) ) );
+    c = dhMark( c, uv, gx, gy, m.x, m.y, m.z, 0.0 );`,
 };
 
 /* The trail. vDhAt is how far across it, its half width, where the line
@@ -269,7 +279,7 @@ const TRAIL = {
     vec3 turf = dhTones( mix( ${col(0x7c9c48)}, ${col(0xa0a854)}, n1.g ), n2.g );
     c *= 1.0 - 0.34 * smoothstep( -0.09, 0.0, g );
     c = mix( c, turf, grown );
-    c = dhMark( c, uv, gx, gy, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, 0.46, 0.0 );`,
+    c = dhMark( c, uv, gx, gy, g > 0.0 ? ${I.grass.at} : ${I.dirt.at}, g > 0.0 ? ${I.grass.k} : ${I.dirt.k}, ${I.dirt.ink}, 0.0 );`,
   dhsteps: (I) => `
     float d = vDhAt.x;
     float x = d - vDhAt.z;
@@ -280,10 +290,13 @@ const TRAIL = {
     /* the gutter down each side, and the moss that lives in it */
     float gut = 1.0 - dhE( abs( e - 0.34 ) - 0.13, 0.008 );
     c *= 1.0 - 0.3 * gut;
-    vec2 t = textureGrad( uDhInk, vec3( uv * ${I.cobble.k}, ${I.cobble.at} ), gx * ${I.cobble.k}, gy * ${I.cobble.k} ).rg;
+    vec3 t = dhRead( uDhInk, vec3( uv * ${I.cobble.k}, ${I.cobble.at} ), gx * ${I.cobble.k}, gy * ${I.cobble.k} ).rgb;
+    #ifdef DH_LIT
+      dhHatch = t.b;
+    #endif
     c *= 0.7 + 0.6 * t.g;
     float moss = 1.0 - smoothstep( 0.3, 1.7, e + ( n2.r - 0.5 ) * 2.2 + ( n1.r - 0.5 ) * 1.6 );
-    c = mix( c, c * vec3( 0.2, 0.17, 0.26 ), t.r * ${I.cobble.ink} );
+    c = mix( c, c * ${INK} + 0.004, t.r * ${I.cobble.ink} );
     c = mix( c, ${col(0x6f8f45)} * ( 0.7 + 0.5 * n2.g ), moss * clamp( t.r * 1.5 + dhE( moss * n2.g - 0.42, 0.03 ), 0.0, 1.0 ) * 0.9 );
     /* rain left in the low places */
     float wet = n1.r * 0.6 + n2.r * 0.4 - 0.69 - worn * 0.03;
@@ -303,6 +316,7 @@ export function landPaint({ id, low, anisotropy = 1 }) {
   users += 1;
   const ink = inkOf(anisotropy);
   const I = {};
+  const cliff = ink.layer('rock').farAt.toFixed(1);
   for (const n of ['rock', 'grass', 'dirt', 'cobble', 'paving', 'rubble']) {
     const q = ink.layer(n);
     I[n] = {
@@ -326,13 +340,13 @@ export function landPaint({ id, low, anisotropy = 1 }) {
         .replace('#include <common>', `#include <common>${VERT_HEAD}`)
         .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>${head(low)}`)
+        .replace('#include <common>', `#include <common>${head(low, !low && kind === 'hill', cliff)}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec2 uv = dhFlat();
     vec2 gx = dFdx( uv );
     vec2 gy = dFdy( uv );
-    vec4 n2 = textureGrad( uDhLand, uv / 6.3, gx / 6.3, gy / 6.3 );
+    vec4 n2 = dhRead( uDhLand, uv / 6.3, gx / 6.3, gy / 6.3 );
     vec4 n1 = ${low ? 'n2.grba' : 'texture( uDhLand, vDhP.xz / 31.0 )'};
     vec3 c;
     ${body(I, low)}
@@ -400,6 +414,9 @@ export class LandBins {
       m.name = name;
       m.receiveShadow = true;
       m.castShadow = cast;
+      /* after all that stands on it: it is the dearest paint on the map, and
+       * what a wall or a rider hides of it is then never painted */
+      m.renderOrder = 1;
       m.matrixAutoUpdate = false;
       out.push(m);
     }

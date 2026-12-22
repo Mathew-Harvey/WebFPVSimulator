@@ -413,7 +413,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2),
   }) : null;
   /* THE GROUND, painted: the hill and the trail, a mesh a square of each */
-  const land = landPaint({ id, low, anisotropy: qid === 'high' || qid === 'ultra' ? 8 : (low ? 1 : 4) });
+  const land = landPaint({ id, low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2) });
   const earth = new THREE.Group();
   earth.name = 'land';
   earth.add(...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false));

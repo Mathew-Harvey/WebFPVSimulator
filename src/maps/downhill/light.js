@@ -101,12 +101,18 @@ const TINT_KEY = /^celTint_[0-9a-f]{6}$/;
 const CEL_LINE = 'vec3 irradiance = celBand * mix( uShadowTint, vec3( 1.0 ), celBand ) * directLight.color;';
 const PLAIN_LINE = 'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;';
 
-const VERT_HEAD = `
-varying vec3 vDhW;
+const vertHead = (tier) => `
 varying vec3 vDhFar;
 uniform mat4 uDhFarM;
+${tier === 'low' ? `varying vec2 vDhAir;
+uniform vec3 uDhSun;
+uniform vec4 uDhAir;
+#ifdef USE_FOG
+uniform float fogNear;
+uniform float fogFar;
+#endif` : 'varying vec3 vDhW;'}
 `;
-const VERT_BODY = `
+const vertBody = (tier) => `
   {
     vec4 dhW4 = vec4( transformed, 1.0 );
     vec3 dhWn = objectNormal;
@@ -116,13 +122,16 @@ const VERT_BODY = `
     #endif
     dhW4 = modelMatrix * dhW4;
     dhWn = normalize( mat3( modelMatrix ) * dhWn );
-    vDhW = dhW4.xyz;
+    ${tier === 'low' ? `#ifdef USE_FOG
+    ${AIR('dhW4.xyz', '-mvPosition.z')}
+    vDhAir = vec2( dhG, dhA );
+    #endif` : 'vDhW = dhW4.xyz;'}
     vDhFar = ( uDhFarM * vec4( dhW4.xyz + dhWn * 0.14, 1.0 ) ).xyz;
   }
 `;
 
 const fragHead = (tier, near, far) => `
-varying vec3 vDhW;
+varying ${tier === 'low' ? 'vec2 vDhAir' : 'vec3 vDhW'};
 varying vec3 vDhFar;
 uniform vec3 uDhSun;
 uniform vec3 uDhSunAir;
@@ -131,11 +140,13 @@ uniform float uDhRim;
 uniform float uDhGloss;
 ${near ? 'uniform highp sampler2DShadow uDhNear;\nuniform float uDhNearPx;' : ''}
 ${far ? 'uniform highp sampler2DShadow uDhFarMap;\nuniform float uDhFarPx;' : ''}
-/* what the sun gives this pixel, the map's shadow in it, and which of the
- * lamps is being added up */
+/* the map's shadow in this pixel, and what the sun gives it */
 float dhSunlit = 1.0;
 float dhKey = 1.0;
-int dhLamp = 0;
+/* the pen's hatching here, if this surface is drawn on: skin.js, land.js */
+#define DH_LIT
+float dhHatch = 0.0;
+float dhShadeInk = 0.0;
 float dhCut( float s ) {
   float w = clamp( fwidth( s ) * 0.75, 0.07, 0.5 );
   return smoothstep( 0.5 - w, 0.5 + w, s );
@@ -194,21 +205,28 @@ float dhShade( vec4 sc, float bias ) {
  * away side of a thing are one tone here, as they are in ink. */
 const LAMP = `
     float dhNL = dot( geometryNormal, directLight.direction );
-    vec3 irradiance;
-    if ( dhLamp == 0 ) {
-      float dhWd = clamp( fwidth( dhNL ) * 0.8, 0.012, 0.3 );
-      dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL ) * dhSunlit;
-      vec3 dhBand = vec3( mix( 0.36, 1.0, dhKey ) );
-      irradiance = dhBand * mix( DH_TINT, vec3( 1.0 ), dhBand ) * directLight.color;
-    } else {
-      irradiance = directLight.color * ( 0.42 + 0.5 * dhNL );
-    }`;
+    float dhWd = clamp( fwidth( dhNL ) * 0.8, 0.012, 0.3 );
+    /* the hatching runs a little out of the shade into the light, so a
+     * round thing's shadow ends in strokes and not in a line */
+    dhKey = smoothstep( 0.05 - dhWd, 0.05 + dhWd, dhNL - dhHatch * 0.14 ) * dhSunlit;
+    vec3 dhBand = vec3( mix( 0.36, 1.0, dhKey ) );
+    vec3 irradiance = dhBand * mix( DH_TINT, vec3( 1.0 ), dhBand ) * directLight.color;
+    /* the fills in the sun's own turn of the loop, which then goes round
+     * once: they are two dot products, and a turn each was most of a lamp */
+    #if NUM_DIR_LIGHTS > 1
+      irradiance += directionalLights[ 1 ].color * ( 0.42 + 0.5 * dot( geometryNormal, directionalLights[ 1 ].direction ) );
+    #endif
+    #if NUM_DIR_LIGHTS > 2
+      irradiance += directionalLights[ 2 ].color * ( 0.42 + 0.5 * dot( geometryNormal, directionalLights[ 2 ].direction ) );
+    #endif
+    dhShadeInk = dhHatch * ( 1.0 - dhKey );`;
 
 const AFTER = `
   {
     vec3 dhNw = inverseTransformDirection( normal, viewMatrix );
     vec3 dhVd = normalize( vViewPosition );
     float dhFr = 1.0 - clamp( dot( normal, dhVd ), 0.0, 1.0 );
+    outgoingLight *= 1.0 - 0.6 * dhShadeInk;
     /* the rim: on what stands up, on the side the light is */
     float dhUp = 1.0 - smoothstep( 0.6, 0.9, dhNw.y );
     float dhSide = smoothstep( -0.35, 0.35, dot( dhNw, uDhSun ) );
@@ -221,17 +239,22 @@ const AFTER = `
   }
 `;
 
-const FOG = `
+/* How much air is in front of a place, and how much of the sun is in it.
+ * It changes over tens of metres, so on Low the corners work it out and the
+ * pixels only mix. */
+const AIR = (at, depth) => `
+    vec3 dhDir = normalize( ${at} - cameraPosition );
+    float dhG = clamp( dot( dhDir, uDhSun ), 0.0, 1.0 );
+    dhG = dhG * dhG * dhG * 0.8;
+    float dhFar = smoothstep( fogNear, fogFar, ${depth} );
+    /* the valley holds more air than the hill does */
+    float dhLow = 1.0 - smoothstep( uDhAir.x, uDhAir.y, ${at}.y );
+    float dhA = clamp( dhFar * 0.92 + dhLow * uDhAir.z * smoothstep( 25.0, 190.0, ${depth} ), 0.0, uDhAir.w );`;
+const fog = (tier) => `
 #ifdef USE_FOG
   {
-    vec3 dhDir = normalize( vDhW - cameraPosition );
-    float dhG = clamp( dot( dhDir, uDhSun ), 0.0, 1.0 );
-    dhG = dhG * dhG * dhG;
-    float dhFar = smoothstep( fogNear, fogFar, vFogDepth );
-    /* the valley holds more air than the hill does */
-    float dhLow = 1.0 - smoothstep( uDhAir.x, uDhAir.y, vDhW.y );
-    float dhA = clamp( dhFar * 0.92 + dhLow * uDhAir.z * smoothstep( 25.0, 190.0, vFogDepth ), 0.0, uDhAir.w );
-    gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, uDhSunAir, dhG * 0.8 ), dhA );
+    ${tier === 'low' ? 'float dhG = vDhAir.x;\n    float dhA = vDhAir.y;' : AIR('vDhW', 'vFogDepth')}
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, uDhSunAir, dhG ), dhA );
   }
 #endif
 `;
@@ -406,8 +429,8 @@ export function lightOf(map, renderer, opts) {
       }
       Object.assign(shader.uniforms, u, my);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${VERT_HEAD}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}`);
+        .replace('#include <common>', `#include <common>${vertHead(tier)}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>${vertBody(tier)}`);
       let fs = shader.fragmentShader;
       if (!fs.includes(CEL_LINE)) {
         fs = fs.replace('#include <lights_toon_pars_fragment>', THREE.ShaderChunk.lights_toon_pars_fragment);
@@ -417,14 +440,14 @@ export function lightOf(map, renderer, opts) {
         .replace('vec3 celBand = getGradientIrradiance( geometryNormal, directLight.direction );', '')
         .replace(tinted ? CEL_LINE : PLAIN_LINE, LAMP.replace('DH_TINT', tinted ? 'uShadowTint' : 'vec3( 0.42, 0.38, 0.6 )'))
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
+          .replace('i < NUM_DIR_LIGHTS', 'i < 1')
           .replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
-          dhLamp = UNROLLED_LOOP_INDEX;
-          ${near ? '' : 'if ( dhLamp == 0 ) dhSunlit = dhShade( vec4( 0.0 ), 0.0 );'}`)
+          ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0 );'}`)
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
             ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias ) : 1.0;' : ''))
         .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
         .replace('#include <opaque_fragment>', `${AFTER}\n#include <opaque_fragment>`)
-        .replace('#include <fog_fragment>', FOG);
+        .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
     m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}`;

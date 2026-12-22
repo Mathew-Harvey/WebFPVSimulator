@@ -40,9 +40,32 @@
 
 import * as THREE from 'three';
 import { FAMILY_MATERIALS } from '../../props/catalog.js';
+import { hash2 } from './ground.js';
 
 const S = 512;
 const TAU = Math.PI * 2;
+
+/* A tile of smooth noise, nought to one, `cells` bumps across. */
+function tileNoise(cells, salt) {
+  const out = new Float32Array(S * S);
+  const k = cells / S;
+  for (let y = 0; y < S; y += 1) {
+    const j = Math.floor(y * k);
+    const g = y * k - j;
+    const v = g * g * (3 - 2 * g);
+    const j1 = (j + 1) % cells;
+    for (let x = 0; x < S; x += 1) {
+      const i = Math.floor(x * k);
+      const f = x * k - i;
+      const u = f * f * (3 - 2 * f);
+      const i1 = (i + 1) % cells;
+      const a = hash2(i, j, salt) * (1 - u) + hash2(i1, j, salt) * u;
+      const b = hash2(i, j1, salt) * (1 - u) + hash2(i1, j1, salt) * u;
+      out[y * S + x] = a * (1 - v) + b * v;
+    }
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ */
 /* The pen                                                             */
@@ -188,6 +211,212 @@ class Pen {
   }
 
   /*
+   * THE HATCH, in blue: what the light's shader lays over a shaded face and
+   * nowhere else (light.js), so a thing turned away from the sun is drawn
+   * there and not only darker. Lines a `gap` apart along (a, -b), broken
+   * where a hand lifts, and a few across them at half the weight. A whole
+   * number of lines to the tile, so it wraps.
+   */
+  hatch(gap, w, a = 1, b = 1, cross = 0.35) {
+    const run = (n, dx, dy, alpha, keep) => {
+      const len = Math.hypot(dx, dy) * S;
+      for (let k = 0; k < n; k += 1) {
+        const x0 = (k + this.r(-0.16, 0.16)) * (S / n);
+        let t = this.r(-0.1, 0.1);
+        while (t < 1) {
+          const l = this.r(50, 170) / len;
+          if (this.r() < keep) {
+            const pts = [];
+            for (let i = 0; i <= 3; i += 1) {
+              const u = t + (l * i) / 3;
+              pts.push([(((x0 + dx * S * t) % S) + S) % S + dx * S * (u - t) + this.r(-1, 1), (((dy * S * t) % S) + S) % S + dy * S * (u - t) + this.r(-1, 1)]);
+            }
+            const xs = pts.map((q) => q[0]);
+            const ys = pts.map((q) => q[1]);
+            this.g.globalCompositeOperation = 'lighter';
+            this.wrap(Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w, (g) => {
+              g.strokeStyle = `rgba(0,0,255,${alpha})`;
+              g.lineCap = 'round';
+              for (let i = 0; i < 3; i += 1) {
+                g.lineWidth = w * [1, 0.8, 0.45][i];
+                g.beginPath();
+                g.moveTo(pts[i][0], pts[i][1]);
+                g.lineTo(pts[i + 1][0], pts[i + 1][1]);
+                g.stroke();
+              }
+            });
+          }
+          t += l + this.r(6, 26) / len;
+        }
+      }
+    };
+    run(Math.round(S / gap), a, -b, 1, 0.9);
+    if (cross > 0) {
+      run(Math.round(S / gap), a, b, 0.55, cross);
+    }
+  }
+
+  /* A few short heavy ticks side by side, each a wedge: how a pen says
+   * that an edge is chipped or a face is rough. */
+  ticks(n, len, w, a = 0.95) {
+    for (let i = 0; i < n; i += 1) {
+      const x = this.r(S);
+      const y = this.r(S);
+      const t = this.r(-0.5, 0.5) + (this.r() < 0.5 ? 0.9 : 2.2);
+      const m = 2 + Math.floor(this.r(4));
+      for (let k = 0; k < m; k += 1) {
+        const l = len * this.r(0.5, 1.1);
+        const ox = x + k * w * 2.6 * Math.sin(t) + this.r(-2, 2);
+        const oy = y - k * w * 2.6 * Math.cos(t) + this.r(-2, 2);
+        const c = Math.cos(t);
+        const q = Math.sin(t);
+        this.ink(a);
+        const st = this.g.fillStyle;
+        this.wrap(ox - l, oy - l, ox + l, oy + l, (g) => {
+          g.fillStyle = st;
+          g.beginPath();
+          g.moveTo(ox - q * w * 0.5, oy + c * w * 0.5);
+          g.lineTo(ox + c * l, oy + q * l);
+          g.lineTo(ox + q * w * 0.5, oy - c * w * 0.5);
+          g.fill();
+        });
+      }
+    }
+  }
+
+  /* A patch with a torn, hard edge: a stain, a worn place, flaked paint.
+   * `under` inks the lower side of it, as if it had a thickness. */
+  blot(x, y, rx, ry, v, a = 0.6, under = 0) {
+    const n = 18;
+    const pts = [];
+    let k = this.r(0.7, 1.1);
+    for (let i = 0; i < n; i += 1) {
+      k += (this.r(0.55, 1.2) - k) * 0.6;
+      const t = (i / n) * TAU;
+      pts.push([x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k]);
+    }
+    this.tone(v, a);
+    const st = this.g.fillStyle;
+    this.wrap(x - rx * 1.3, y - ry * 1.3, x + rx * 1.3, y + ry * 1.3, (g) => {
+      g.fillStyle = st;
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.closePath();
+      g.fill();
+    });
+    if (under > 0) {
+      this.stroke(pts.slice(0, n / 2 + 1), under, 0.9, 0.8);
+      this.stroke(pts.slice(n / 2 + 1, n - 2), under * 0.55, 0.7, 0.8);
+    }
+    return pts;
+  }
+
+  /* Dirt that rain has run down from a line: narrow, darker, ragged. */
+  drips(x, y, w, len, v, a = 0.5) {
+    let u = 0;
+    while (u < w) {
+      const q = this.r(4, 14);
+      const l = len * this.r(0.2, 1);
+      const at = x + u;
+      this.tone(v + this.r(-10, 14), a);
+      const st = this.g.fillStyle;
+      this.wrap(at, y, at + q, y + l, (g) => {
+        g.fillStyle = st;
+        g.beginPath();
+        g.moveTo(at, y);
+        g.lineTo(at + q, y);
+        g.lineTo(at + q * 0.62, y + l * 0.7);
+        g.lineTo(at + q * 0.5, y + l);
+        g.lineTo(at + q * 0.36, y + l * 0.66);
+        g.fill();
+      });
+      u += q * this.r(0.8, 2.4);
+    }
+  }
+
+  /*
+   * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
+   * tile, each with a lit face, a face and a dark face cut by hard edges,
+   * black in the joints between them, wide in some and closed in others. The
+   * dark faces are hatched even in the sun.
+   */
+  blocks(cx, cy, o = {}) {
+    const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0 } = o;
+    const seed = Math.floor(this.r(1e6));
+    const img = this.g.getImageData(0, 0, S, S);
+    const d = img.data;
+    const cell = [];
+    for (let j = 0; j < cy; j += 1) {
+      for (let i = 0; i < cx; i += 1) {
+        const t = hash2(i, j, seed + 3) * TAU;
+        cell.push({
+          x: 0.12 + 0.76 * hash2(i, j, seed), y: 0.12 + 0.76 * hash2(i, j, seed + 1), v: (hash2(i, j, seed + 2) - 0.5) * 2 * amp, a: Math.cos(t) * 0.35 - 0.55, b: Math.sin(t) * 0.35 - tilt, c: hash2(i, j, seed + 4) * 0.16 - 0.08,
+        });
+      }
+    }
+    const n1 = tileNoise(6, seed + 9);
+    const n2 = tileNoise(14, seed + 11);
+    const n3 = tileNoise(30, seed + 13);
+    for (let y = 0; y < S; y += 1) {
+      for (let x = 0; x < S; x += 1) {
+        const q = y * S + x;
+        const u = (x / S) * cx + (n1[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.35;
+        const v = (y / S) * cy + (n2[q] - 0.5) * warp + (n3[q] - 0.5) * warp * 0.25;
+        const iu = Math.floor(u);
+        const iv = Math.floor(v);
+        let best = 9;
+        let bx = 0;
+        let by = 0;
+        let bc = null;
+        for (let j = -1; j <= 1; j += 1) {
+          for (let i = -1; i <= 1; i += 1) {
+            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
+            const dx = iu + i + c.x - u;
+            const dy = iv + j + c.y - v;
+            const dd = dx * dx + dy * dy;
+            if (dd < best) {
+              best = dd;
+              bx = dx;
+              by = dy;
+              bc = c;
+            }
+          }
+        }
+        let edge = 9;
+        for (let j = -1; j <= 1; j += 1) {
+          for (let i = -1; i <= 1; i += 1) {
+            const c = cell[(((iv + j) % cy) + cy) % cy * cx + (((iu + i) % cx) + cx) % cx];
+            const dx = iu + i + c.x - u;
+            const dy = iv + j + c.y - v;
+            const ex = dx - bx;
+            const ey = dy - by;
+            const el = ex * ex + ey * ey;
+            if (el > 1e-4) {
+              edge = Math.min(edge, ((bx + dx) * 0.5 * ex + (by + dy) * 0.5 * ey) / Math.sqrt(el));
+            }
+          }
+        }
+        /* which face of the block: -bx, -by is where we are from its middle */
+        const f = bx * -bc.a + by * -bc.b + bc.c + (n3[q] - 0.5) * 0.16;
+        const px = cx / S;
+        const lit = Math.max(0, Math.min(1, (-f - 0.1) / (px * 1.6) + 0.5));
+        const dark = Math.max(0, Math.min(1, (f - 0.16) / (px * 1.6) + 0.5));
+        const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
+        const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
+        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step + (n2[q] - 0.5) * 22 - bedded * 26));
+        const w = line * Math.max(0, n1[q] * 2.6 - 0.62);
+        let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
+        if (w <= 0) {
+          ink = 0;
+        }
+        const lines = dark > 0.5 ? Math.max(0, 1 - Math.abs((((x + y * 0.6) / 13 + n1[q] * 2) % 1) - 0.5) * 5) * (n3[q] > 0.42 ? 0.75 : 0) : 0;
+        d[q * 4] = Math.max(d[q * 4], 255 * Math.max(ink, lines));
+      }
+    }
+    this.g.putImageData(img, 0, 0);
+  }
+
+  /*
    * COURSES OF STONE. `rows` courses a tile, each cut into blocks about
    * `aspect` as long as they are high, each block its own tone, a hand's
    * wobble in its outline, its lower edge inked heavier than its upper, a
@@ -277,81 +506,127 @@ class Pen {
  * hill's scale (fragBody). The order is the layer's number.
  */
 const SURFACES = {
-  /* 0: no marks of its own, only the paint. Its green is the wide wash
-   * every other surface is laid over. */
-  plain: { m: 5, ink: 0, draw: (p) => { p.wash(46, 50, 170, 60); p.brush(60, 190, 40, 34, 0.3, 0.3); } },
-  plaster: {
+  /* 0: no marks of its own. Its green and its red are the weather every
+   * other surface is seen through on a second read, a tile of it many
+   * metres wide: big stains with torn edges, dirt run down from them, a
+   * long crack or two. */
+  plain: {
     m: 5,
-    ink: 0.5,
+    ink: 0,
     draw: (p) => {
-      p.wash(26, 40, 130, 26);
-      p.brush(90, 120, 30, 20, 0.32, 0.15);
-      /* rain has run down it: streaks from above, and it has cracked */
-      for (let i = 0; i < 12; i += 1) {
+      p.wash(46, 50, 170, 52);
+      p.brush(60, 190, 40, 30, 0.3, 0.3);
+      for (let i = 0; i < 15; i += 1) {
+        const v = p.r() < 0.62 ? p.r(58, 98) : p.r(160, 200);
         const x = p.r(S);
         const y = p.r(S);
-        const l = p.r(50, 170);
-        p.tone(104, 0.32);
-        const st = p.g.fillStyle;
-        const w = p.r(5, 15);
-        p.wrap(x - w, y, x + w, y + l, (g) => {
-          g.fillStyle = st;
-          g.beginPath();
-          g.moveTo(x - w / 2, y);
-          g.lineTo(x + w / 2, y);
-          g.lineTo(x + w * 0.15, y + l);
-          g.lineTo(x - w * 0.15, y + l);
-          g.fill();
-        });
+        const rx = p.r(16, 58);
+        p.blot(x, y, rx, rx * p.r(0.4, 0.9), v, 0.5);
+        if (v < 120) {
+          p.drips(x - rx * 0.7, y, rx * 1.4, p.r(50, 130), v, 0.42);
+        }
       }
       for (let i = 0; i < 5; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(70, 170), 2.6, p.r(TAU));
+        p.crack(p.r(S), p.r(S), p.r(90, 200), 2.6, Math.PI / 2 + p.r(-0.9, 0.9));
       }
-      /* where the plaster is off: a few bricks */
+      p.ticks(12, 20, 3.4, 0.8);
+      p.hatch(12.8, 3.4, 1, 1, 0.3);
+    },
+  },
+  plaster: {
+    m: 5,
+    ink: 0.86,
+    draw: (p) => {
+      p.wash(26, 40, 130, 26);
+      p.brush(110, 130, 26, 24, 0.36, 0.15);
+      for (let i = 0; i < 9; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(14, 52), p.r(10, 34), p.r() < 0.5 ? p.r(84, 106) : p.r(152, 176), 0.55);
+      }
+      /* rain has run down it, and it has cracked */
+      for (let i = 0; i < 9; i += 1) {
+        p.drips(p.r(S), p.r(S), p.r(20, 80), p.r(50, 170), 92, 0.4);
+      }
+      /* where the plaster is off: a torn hole, the bricks in it */
       for (let i = 0; i < 2; i += 1) {
-        const x = p.r(S);
+        const x = 110 + i * 262 + p.r(-40, 40);
         const y = p.r(S);
-        for (let r = 0; r < 4; r += 1) {
-          for (let k = 0; k < 3; k += 1) {
-            if (p.r() < 0.3) {
+        const rx = p.r(44, 72);
+        const ry = p.r(30, 46);
+        p.blot(x, y, rx * 1.12, ry * 1.16, 182, 0.9);
+        p.blot(x, y, rx, ry, 74, 0.95, 5);
+        for (let r = -2; r <= 2; r += 1) {
+          for (let k = -2; k <= 2; k += 1) {
+            const bx = x + (k + (r & 1) * 0.5) * 29 + p.r(-1, 1);
+            const by = y + r * 14;
+            const e = (((bx - x) / rx) ** 2) + (((by - y) / ry) ** 2);
+            if (e > 0.62) {
               continue;
             }
-            const bx = x + (k + (r % 2) * 0.5) * 27 + p.r(-1, 1);
-            const by = y + r * 12;
-            p.tone(96, 0.8);
+            p.tone(104 + p.r(-14, 26), 1);
             const st = p.g.fillStyle;
-            p.wrap(bx, by, bx + 25, by + 10, (g) => {
+            p.wrap(bx - 13, by - 6, bx + 13, by + 6, (g) => {
               g.fillStyle = st;
-              g.fillRect(bx, by, 24, 9.5);
+              g.fillRect(bx - 12.5, by - 5.5, 25, 11);
             });
-            p.stroke([[bx, by + 10], [bx + 12, by + 10.4], [bx + 25, by + 10]], 2.2, 0.85, 0.6);
-            p.stroke([[bx + 25, by], [bx + 25, by + 10]], 1.8, 0.7, 0.5);
+            p.stroke([[bx - 13, by + 6], [bx, by + 6.4], [bx + 13, by + 6]], 3, 0.95, 0.6);
+            p.stroke([[bx + 13, by - 6], [bx + 13, by + 6]], 2.4, 0.9, 0.5);
           }
         }
       }
+      for (let i = 0; i < 5; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(80, 190), p.r(2.6, 4.4), p.r(TAU));
+      }
+      p.ticks(20, 15, 3.2, 0.85);
       for (let i = 0; i < 26; i += 1) {
         const x = p.r(S);
         const y = p.r(S);
-        p.stroke([[x, y], [x + p.r(4, 12), y + p.r(-2, 2)]], 1.8, 0.5, 0.8);
+        p.stroke([[x, y], [x + p.r(4, 12), y + p.r(-2, 2)]], 2.2, 0.7, 0.8);
       }
+      p.hatch(18.3, 4.4, 1, 1, 0.3);
     },
   },
-  rubble: { m: 2.6, ink: 0.72, draw: (p) => { p.stones(8, 1.7, { jit: 0.24, round: 14, amp: 34, gap: 4.2, marks: 0.6 }); p.wash(14, 40, 110, 20); } },
-  cobble: { m: 2.1, ink: 0.55, draw: (p) => { p.stones(13, 1.25, { jit: 0.13, round: 11, amp: 26, gap: 3.6, marks: 0.25, heavy: 1.3 }); } },
+  rubble: {
+    m: 2.6,
+    ink: 0.95,
+    draw: (p) => {
+      p.stones(8, 1.7, { jit: 0.24, round: 14, amp: 38, gap: 5.4, marks: 0.6, heavy: 1.9 });
+      p.wash(14, 40, 110, 20);
+      p.ticks(34, 13, 3.4, 0.85);
+      for (let i = 0; i < 8; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(12, 34), p.r(8, 22), p.r(80, 170), 0.4);
+      }
+      p.hatch(23, 5.4, 1, 1, 0.3);
+    },
+  },
+  cobble: {
+    m: 2.1,
+    ink: 0.82,
+    draw: (p) => {
+      p.stones(13, 1.25, { jit: 0.13, round: 11, amp: 34, gap: 4.4, marks: 0.3, heavy: 1.8 });
+      p.wash(16, 40, 120, 22);
+      p.ticks(26, 12, 3.4, 0.8);
+      p.hatch(26, 6, 1, 1, 0.25);
+    },
+  },
   paving: {
     m: 3.2,
-    ink: 0.55,
+    ink: 0.85,
     draw: (p) => {
-      p.stones(4, 1.5, { jit: 0.05, round: 4, amp: 16, gap: 2.8, marks: 0.9, heavy: 1.1 });
-      p.brush(40, 80, 16, 14, 0.22, 0.4);
-      for (let i = 0; i < 3; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(60, 140), 2.2, p.r(TAU));
+      p.stones(4, 1.5, { jit: 0.05, round: 4, amp: 22, gap: 3.6, marks: 0.9, heavy: 1.7 });
+      p.brush(40, 80, 16, 18, 0.26, 0.4);
+      for (let i = 0; i < 9; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(12, 44), p.r(8, 26), p.r() < 0.6 ? p.r(86, 108) : 158, 0.5);
       }
+      for (let i = 0; i < 4; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(70, 170), 3.4, p.r(TAU));
+      }
+      p.ticks(24, 15, 3.4, 0.85);
+      p.hatch(21, 5, 1, 1, 0.3);
     },
   },
   asphalt: {
     m: 5,
-    ink: 0.55,
+    ink: 0.8,
     draw: (p) => {
       p.wash(30, 40, 150, 24);
       for (let i = 0; i < 260; i += 1) {
@@ -377,13 +652,15 @@ const SURFACES = {
         g.fillStyle = st;
         g.fillRect(x, y, 150, 100);
       });
-      p.stroke([[x, y], [x + 75, y + 1], [x + 150, y], [x + 151, y + 50], [x + 150, y + 100], [x + 75, y + 99], [x, y + 100], [x - 1, y + 50], [x, y]], 4, 0.8, 1.5);
+      p.stroke([[x, y], [x + 75, y + 1], [x + 150, y], [x + 151, y + 50], [x + 150, y + 100], [x + 75, y + 99], [x, y + 100], [x - 1, y + 50], [x, y]], 5, 0.9, 1.5);
+      p.ticks(16, 16, 3.2, 0.8);
+      p.hatch(18.3, 4.4, 1, 1, 0.3);
     },
   },
   /* roof tiles, rows of round ends, v down the slope */
   tile: {
     m: 2.2,
-    ink: 0.72,
+    ink: 0.92,
     draw: (p) => {
       const rows = 8;
       const n = 11;
@@ -407,37 +684,58 @@ const SURFACES = {
             g.fillRect(x + w * 0.22, y, w * 0.2, h * 0.82);
           });
           p.stroke([[x, y], [x + 0.6, y + h * 0.5], [x, y + h * 0.8]], 3.6, 0.9, 0.6);
-          p.stroke([[x, y + h * 0.78], [x + w * 0.2, y + h * 0.95], [x + w * 0.5, y + h], [x + w * 0.8, y + h * 0.95], [x + w, y + h * 0.78]], 6.5, 0.95, 0.5);
+          p.stroke([[x, y + h * 0.78], [x + w * 0.2, y + h * 0.95], [x + w * 0.5, y + h], [x + w * 0.8, y + h * 0.95], [x + w, y + h * 0.78]], 7.5, 1, 0.5);
         }
       }
+      for (let i = 0; i < 10; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(14, 44), p.r(10, 30), p.r() < 0.6 ? 78 : 168, 0.38);
+      }
+      p.ticks(18, 12, 3.4, 0.85);
+      p.hatch(24.4, 5.6, 1, 1, 0);
     },
   },
   /* boards laid across v, their grain along u */
   board: {
     m: 1.8,
-    ink: 0.62,
+    ink: 0.88,
     draw: (p) => {
       const n = 9;
       const h = S / n;
       for (let i = 0; i < n; i += 1) {
         const y = i * h;
-        const v = 128 + p.r(-26, 26);
+        const v = 128 + p.r(-34, 30);
         p.tone(v);
         p.g.fillRect(0, y, S, h + 1);
-        p.tone(v + 22);
+        for (let k = 0; k < 3; k += 1) {
+          const wx = p.r(S);
+          const wl = p.r(70, 220);
+          p.tone(v + p.r(-30, 34), 0.6);
+          const wt = p.g.fillStyle;
+          const wy = y + h * p.r(0.2, 0.7);
+          p.wrap(wx, wy, wx + wl, wy + 10, (g) => {
+            g.fillStyle = wt;
+            g.beginPath();
+            g.moveTo(wx, wy + 3);
+            g.lineTo(wx + wl * 0.5, wy);
+            g.lineTo(wx + wl, wy + 4);
+            g.lineTo(wx + wl * 0.6, wy + 9);
+            g.fill();
+          });
+        }
+        p.tone(v + 26);
         p.g.fillRect(0, y, S, h * 0.16);
         for (let k = 0; k < 5; k += 1) {
           const gx = p.r(S);
           const gy = y + p.r(0.25, 0.85) * h;
           const l = p.r(60, 190);
-          p.stroke([[gx, gy], [gx + l * 0.35, gy + p.r(-3, 3)], [gx + l * 0.7, gy + p.r(-3, 3)], [gx + l, gy]], 2, 0.5, 1);
+          p.stroke([[gx, gy], [gx + l * 0.35, gy + p.r(-3, 3)], [gx + l * 0.7, gy + p.r(-3, 3)], [gx + l, gy]], p.r(2, 4.4), 0.8, 1);
         }
         if (p.r() < 0.6) {
           const kx = p.r(S);
           const ky = y + h * 0.5;
           p.stroke([[kx - 9, ky], [kx, ky - 5], [kx + 9, ky], [kx, ky + 5], [kx - 9, ky]], 2.4, 0.6, 0.6);
         }
-        p.stroke([[0, y], [S * 0.33, y + 1], [S * 0.66, y - 1], [S, y]], 5, 0.95, 0.6);
+        p.stroke([[0, y], [S * 0.33, y + 1], [S * 0.66, y - 1], [S, y]], 6.5, 1, 0.6);
         p.stroke([[0, y + 1], [S * 0.5, y], [S, y + 1]], 3, 0.8, 0.5);
         const jx = p.r(S);
         p.stroke([[jx, y], [jx + 1, y + h]], 3.4, 0.9, 0.5);
@@ -450,17 +748,19 @@ const SURFACES = {
             p.wrap(nx - 3, ny - 3, nx + 3, ny + 3, (g) => {
               g.fillStyle = st;
               g.beginPath();
-              g.arc(nx, ny, 2.4, 0, TAU);
+              g.arc(nx, ny, 3, 0, TAU);
               g.fill();
             });
           }
         }
       }
+      p.ticks(16, 14, 3.4, 0.85);
+      p.hatch(28.4, 6.4, 1, 1, 0);
     },
   },
   dirt: {
     m: 3.6,
-    ink: 0.42,
+    ink: 0.72,
     draw: (p) => {
       p.wash(40, 30, 120, 34);
       p.brush(70, 90, 24, 26, 0.3, 0.1);
@@ -482,40 +782,37 @@ const SURFACES = {
         const x = p.r(S);
         const y = p.r(S);
         const l = p.r(18, 60);
-        p.stroke([[x, y], [x + l * 0.5, y + p.r(-4, 4)], [x + l, y + p.r(-3, 3)]], 2.2, 0.55, 1.4);
+        p.stroke([[x, y], [x + l * 0.5, y + p.r(-4, 4)], [x + l, y + p.r(-3, 3)]], 2.8, 0.75, 1.4);
       }
+      for (let i = 0; i < 7; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(50, 130), 3, p.r(TAU));
+      }
+      p.ticks(30, 13, 3.4, 0.85);
+      p.hatch(20.5, 5, 1, 1, 0.25);
     },
   },
+  /* a boulder, or a cliff an arm's length off: broken blocks */
   rock: {
     m: 4.4,
-    far: 52,
-    ink: 0.62,
+    far: 58,
+    ink: 0.95,
     draw: (p) => {
-      /* strata: bands of tone with a broken line under each */
-      let y = 0;
-      while (y < S) {
-        const h = p.r(18, 62);
-        p.tone(128 + p.r(-34, 34));
-        p.g.fillRect(0, y, S, Math.min(h, S - y) + 1);
-        y += h;
+      p.blocks(5, 6, { line: 0.07, amp: 24, step: 42, tilt: 0.7, warp: 0.26 });
+      for (let i = 0; i < 9; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(50, 130), p.r(2.4, 4.6), Math.PI / 2 + p.r(-0.9, 0.9));
       }
-      p.brush(60, 120, 16, 30, 0.35, 0.02);
-      for (let i = 0; i < 22; i += 1) {
-        const x = p.r(S);
-        const v = p.r(S);
-        const l = p.r(60, 220);
-        p.stroke([[x, v], [x + l * 0.3, v + p.r(-7, 7)], [x + l * 0.6, v + p.r(-9, 9)], [x + l, v + p.r(-6, 6)]], p.r(2.6, 5.2), 0.92, 2);
-      }
-      for (let i = 0; i < 16; i += 1) {
-        p.crack(p.r(S), p.r(S), p.r(40, 130), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.5, 0.5));
-      }
+      p.ticks(30, 17, 4, 0.9);
+      p.hatch(20.5, 5, 1, 1, 0.35);
     },
   },
   grass: {
     m: 3.4,
-    ink: 0.42,
+    ink: 0.66,
     draw: (p) => {
       p.wash(44, 30, 120, 40);
+      for (let i = 0; i < 20; i += 1) {
+        p.blot(p.r(S), p.r(S), p.r(14, 46), p.r(8, 24), p.r() < 0.5 ? p.r(84, 104) : p.r(150, 172), 0.5);
+      }
       const tuft = (x, y, h) => {
         const n = 4;
         for (let k = 0; k < n; k += 1) {
@@ -534,14 +831,15 @@ const SURFACES = {
         });
       };
       for (let i = 0; i < 74; i += 1) {
-        tuft(p.r(S), p.r(S), p.r(10, 24));
+        tuft(p.r(S), p.r(S), p.r(12, 30));
       }
+      p.hatch(21.4, 5, 1, 2, 0);
     },
   },
   /* leaves: overlapping scallops, light on the upper edge of each */
   leaf: {
     m: 1.9,
-    ink: 0.5,
+    ink: 0.8,
     draw: (p) => {
       p.wash(30, 40, 120, 40);
       for (let i = 0; i < 170; i += 1) {
@@ -560,15 +858,16 @@ const SURFACES = {
           g.fill();
         });
         if (p.r() < 0.55) {
-          p.stroke([[x - r, y], [x - r * 0.5, y + r * 0.5], [x, y + r * 0.08], [x + r * 0.5, y + r * 0.5], [x + r, y]], 2.8, 0.85, 0.8);
+          p.stroke([[x - r, y], [x - r * 0.5, y + r * 0.5], [x, y + r * 0.08], [x + r * 0.5, y + r * 0.5], [x + r, y]], 3.6, 0.95, 0.8);
         }
       }
+      p.hatch(26, 6, 1, 1, 0);
     },
   },
   /* needles: a pine's boughs, short falling strokes in tufts */
   needle: {
     m: 2.2,
-    ink: 0.52,
+    ink: 0.86,
     draw: (p) => {
       p.wash(26, 40, 120, 40);
       for (let i = 0; i < 96; i += 1) {
@@ -591,22 +890,25 @@ const SURFACES = {
         });
         for (let k = 0; k < 4; k += 1) {
           const u = -0.75 + k * 0.5;
-          p.stroke([[x + u * w * 0.8, y + w * 0.05], [x + u * w, y + w * 0.46]], 2.6, 0.8, 1);
+          p.stroke([[x + u * w * 0.8, y + w * 0.05], [x + u * w, y + w * 0.46]], 3.6, 0.9, 1);
         }
       }
+      p.hatch(23.3, 5.6, 1, 2, 0);
     },
   },
   bark: {
     m: 1.3,
-    ink: 0.7,
+    ink: 0.92,
     draw: (p) => {
       p.brush(60, 160, 24, 34, 0.5, Math.PI / 2);
       for (let i = 0; i < 46; i += 1) {
         const x = p.r(S);
         const y = p.r(S);
         const l = p.r(60, 190);
-        p.stroke([[x, y], [x + p.r(-7, 7), y + l * 0.35], [x + p.r(-7, 7), y + l * 0.7], [x, y + l]], p.r(3, 6.5), 0.92, 2);
+        p.stroke([[x, y], [x + p.r(-7, 7), y + l * 0.35], [x + p.r(-7, 7), y + l * 0.7], [x, y + l]], p.r(3.4, 8), 0.95, 2);
       }
+      p.ticks(18, 18, 5, 0.9);
+      p.hatch(32, 8, 1, 1, 0);
     },
   },
   water: {
@@ -637,7 +939,7 @@ const SURFACES = {
   /* cloth and canvas: folds falling */
   cloth: {
     m: 1.6,
-    ink: 0.4,
+    ink: 0.7,
     draw: (p) => {
       for (let i = 0; i < 16; i += 1) {
         const x = p.r(S);
@@ -653,8 +955,24 @@ const SURFACES = {
         const x = p.r(S);
         const y = p.r(S);
         const l = p.r(60, 200);
-        p.stroke([[x, y], [x + p.r(-5, 5), y + l * 0.5], [x + p.r(-9, 9), y + l]], 2.8, 0.7, 1.5);
+        p.stroke([[x, y], [x + p.r(-5, 5), y + l * 0.5], [x + p.r(-9, 9), y + l]], p.r(3, 5), 0.85, 1.5);
       }
+      p.ticks(10, 16, 4, 0.8);
+      p.hatch(28.4, 6.4, 1, 1, 0);
+    },
+  },
+  /* THE SAME ROCK SEEN FROM ACROSS THE VALLEY: this is what `far` reads.
+   * Tall blocks standing side by side, black between them. */
+  cliff: {
+    m: 58,
+    ink: 0.95,
+    draw: (p) => {
+      p.blocks(9, 4, { line: 0.075, amp: 28, step: 46, tilt: 0.3, warp: 0.3, lay: 9 });
+      for (let i = 0; i < 12; i += 1) {
+        p.crack(p.r(S), p.r(S), p.r(60, 150), p.r(2.4, 4.4), Math.PI / 2 + p.r(-0.4, 0.4));
+      }
+      p.ticks(34, 17, 3.6, 0.9);
+      p.hatch(16, 4, 1, 1, 0.35);
     },
   },
 };
@@ -682,7 +1000,7 @@ let users = 0;
 
 function drawnTexture() {
   const N = SURFACE_NAMES.length;
-  const data = new Uint8Array(S * S * N * 2);
+  const data = new Uint8Array(S * S * N * 4);
   const canvas = document.createElement('canvas');
   canvas.width = S;
   canvas.height = S;
@@ -696,25 +1014,26 @@ function drawnTexture() {
     /* the canvas runs down the page and the world runs up, so the rows are
      * turned over: a stone's heavy edge stays its lower one */
     for (let y = 0; y < S; y += 1) {
-      let at = (layer * S * S + (S - 1 - y) * S) * 2;
+      let at = (layer * S * S + (S - 1 - y) * S) * 4;
       let from = y * S * 4;
       for (let x = 0; x < S; x += 1) {
         data[at] = px[from];
         data[at + 1] = px[from + 1];
-        at += 2;
+        data[at + 2] = px[from + 2];
+        data[at + 3] = 255;
+        at += 4;
         from += 4;
       }
     }
   });
   const t = new THREE.DataArrayTexture(data, S, S, N);
-  t.format = THREE.RGFormat;
+  t.format = THREE.RGBAFormat;
   t.type = THREE.UnsignedByteType;
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.unpackAlignment = 1;
   t.needsUpdate = true;
   return t;
 }
@@ -728,7 +1047,7 @@ export function inkOf(anisotropy = 1) {
   users += 1;
   return {
     texture: shared,
-    layer: (name) => ({ at: LAYER[name], m: SURFACES[name].m, ink: SURFACES[name].ink, far: SURFACES[name].far || 0 }),
+    layer: (name) => ({ at: LAYER[name], m: SURFACES[name].m, ink: SURFACES[name].ink, far: SURFACES[name].far || 0, farAt: LAYER.cliff }),
     dispose: drop,
   };
 }
@@ -756,6 +1075,8 @@ const VERT_BODY = `
   vDhP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
   vDhN = mat3( modelMatrix ) * normal;
 `;
+/* What ink leaves of the paint it is over: near black, a little cool. */
+export const INK = 'vec3( 0.1, 0.08, 0.13 )';
 const fragDecl = (n) => `
 precision highp sampler2DArray;
 uniform sampler2DArray uDhInk;
@@ -783,13 +1104,18 @@ const fragBody = (wide) => `
       ? ( dhA.x > dhA.z ? vec2( vDhP.z, vDhP.x * sign( vDhN.x ) ) : vec2( vDhP.x, vDhP.z * sign( vDhN.z + 1e-6 ) ) )
       : ( dhA.x > dhA.z ? vec2( vDhP.z, vDhP.y ) : vec2( vDhP.x, vDhP.y ) );
     if ( dhA.y > 0.55 * length( vDhN ) ) dhUv.y = -dhUv.y;
-    vec2 dhK = texture( uDhInk, vec3( dhUv * dhS.x, float( dhL ) ) ).rg;
+    vec3 dhK = texture( uDhInk, vec3( dhUv * dhS.x, float( dhL ) ) ).rgb;
     float dhT = 0.76 + 0.48 * dhK.g;
-    ${wide ? `vec2 dhW = texture( uDhInk, vec3( dhUv * dhS.z, dhS.w > 0.0 ? float( dhL ) : 0.0 ) ).rg;
-    dhT *= 0.9 - 0.46 * dhS.w + ( 0.2 + 0.92 * dhS.w ) * dhW.g;
-    dhK.r = max( dhK.r, dhW.r * dhS.w );` : ''}
+    ${wide ? `vec3 dhW = texture( uDhInk, vec3( dhUv * dhS.z, dhS.w ) ).rgb;
+    /* the weather, or on rock the whole cliff, drawn harder */
+    dhT *= dhS.w > 0.0 ? 0.44 + 1.12 * dhW.g : 0.72 + 0.56 * dhW.g;
+    dhK.r = max( dhK.r, dhW.r * ( dhS.w > 0.0 ? 1.0 : 0.8 ) );
+    dhK.b = max( dhK.b, dhW.b * min( dhS.w, 1.0 ) );` : ''}
     diffuseColor.rgb *= dhT;
-    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.2, 0.17, 0.26 ), dhK.r * dhS.y );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * ${INK} + 0.004, dhK.r * dhS.y );
+    #ifdef DH_LIT
+      dhHatch = dhK.b;
+    #endif
   }
 `;
 
@@ -810,7 +1136,7 @@ export function skinOf(root, { low = false, anisotropy = 1 } = {}) {
       byHex.set(spec.c, LAYER[surface]);
     }
   }
-  const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / SURFACES[n].m, SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.041, SURFACES[n].far ? 1 : 0));
+  const surf = SURFACE_NAMES.map((n) => new THREE.Vector4(1 / SURFACES[n].m, SURFACES[n].ink, SURFACES[n].far ? 1 / SURFACES[n].far : 0.057, SURFACES[n].far ? LAYER.cliff : 0));
   const uniforms = { uDhInk: { value: shared }, uDhSurf: { value: surf } };
   const made = new Map();
   const wide = !low;

@@ -116,16 +116,16 @@ export const CIRCUITS = {
       { at: 1500, print: 'two' }, { at: 2060, print: 'webfpv' }, { at: 6060, print: 'one' }, { at: 9000, print: 'webfpv' }, { at: 13300, print: 'two' }, { at: 17450, print: 'webfpv' }, { at: 19200, print: 'one' },
     ],
     banks: 26, castle: { x: -1560, z: -240 },
-    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'THE GREEN HELL', one: 'KEEP LEFT', two: 'THE LONG LAP' },
+    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
     /* the two hairpins with a trough of concrete laid round the inside */
-    cork: [{ a: 14915, b: 15045, bank: 0.3, name: 'Karussell' }, { a: 19835, b: 19920, bank: 0.2, name: 'Little Karussell' }],
+    cork: [{ a: 14915, b: 15045, bank: 0.3, name: 'The Carousel' }, { a: 19835, b: 19920, bank: 0.2, name: 'Little Carousel' }],
     names: [
-      [2160, 'Tiergarten'], [2560, 'Hohenrain'], [3110, 'First Bend'], [3420, 'Hatzenbogen'], [3900, 'Hatzenbach'], [4500, 'Hocheichen'], [5000, 'Quiddelbach'], [5420, 'Flugplatz'],
-      [6480, 'Schwedenkreuz'], [6800, 'Aremberg'], [7500, 'Foxhole'], [8080, 'Adenau Forest'], [8800, 'Metzgesfeld'], [9250, 'Kallenhard'], [9690, 'Mirror Bend'],
-      [9950, 'Three Rights'], [10280, 'Wehrseifen'], [10760, 'Breidscheid'], [11150, 'Ex Muehle'], [11600, 'The Kink'], [12010, 'Bergwerk'], [12560, 'Left on Trust'], [13200, 'Kesselchen'], [13760, 'Courage'],
-      [14180, 'Klostertal'], [14600, 'Steep Quarter'], [14960, 'Karussell'], [15600, 'High Eight'], [16230, 'Hedwigshoehe'], [16500, 'Wippermann'], [16840, 'Eschbach'], [17280, 'Bruennchen'],
-      [17620, 'Ice Bend'], [18050, 'Plant Garden'], [18620, 'Jump Hill'], [18960, 'The S'], [19420, 'Swallow Tail'], [19620, 'The Dip'], [19877, 'Little Karussell'], [20300, 'Gallows Head'],
+      [2160, 'Deer Park'], [2560, 'High Meadow'], [3110, 'First Bend'], [3420, 'Hunters Arc'], [3900, 'Hunters Brook'], [4500, 'High Oaks'], [5000, 'Quince Brook'], [5420, 'The Airfield'],
+      [6480, 'Old Cross'], [6800, 'Eagle Hill'], [7500, 'Foxhole'], [8080, 'Dark Forest'], [8800, 'Butchers Field'], [9250, 'Bald Hill'], [9690, 'Mirror Bend'],
+      [9950, 'Three Rights'], [10280, 'Weir Drop'], [10760, 'The Bridge'], [11150, 'Old Mill'], [11600, 'The Kink'], [12010, 'The Mine'], [12560, 'Left on Trust'], [13200, 'Little Kettle'], [13760, 'Courage'],
+      [14180, 'Abbey Valley'], [14600, 'Steep Quarter'], [14960, 'The Carousel'], [15600, 'High Eight'], [16230, 'Chapel Rise'], [16500, 'The Seesaw'], [16840, 'Ash Brook'], [17280, 'Little Well'],
+      [17620, 'Ice Bend'], [18050, 'Plant Garden'], [18620, 'Jump Hill'], [18960, 'The S'], [19420, 'Swallow Tail'], [19620, 'The Dip'], [19877, 'Little Carousel'], [20300, 'Gallows Head'],
     ],
   },
   gtparco: {

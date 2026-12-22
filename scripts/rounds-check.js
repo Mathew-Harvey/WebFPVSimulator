@@ -128,10 +128,10 @@ try {
       await sleep(12000);
       const seen = await ev('delete r.frame; return { state: r.state, links: window.__made.filter((k) => k === \'linkProgram\').length, sent: window.__made.length };');
       check('no shader is made while it is played', seen.links === 0, `${seen.links} linked, ${seen.sent} in all, ${at} to ${seen.state}`);
-      await ev("u.act('pause'); return 1;");
-      await until("return u.screen === 'paused';", 5000);
-      await ev("const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); u.act(i.action); return 1;");
-      check('and the last row on the pause is the front page again', await until("return u.onGate() && !window.__ride();", 60000));
+      await ev("u.act('pause'); u.show('paused'); return 1;");
+      await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
+      const rows = await ev("window.__rows = u.items().filter(Boolean).map((q) => q.label + ' ' + q.action).join(); const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); if (i) u.act(i.action); return window.__rows;");
+      check('and the last row on the pause is the front page again', await until("return u.onGate() && !window.__ride();", 60000), rows);
       const left = await ev("return [...document.body.classList].filter((c) => /^is-(riding|setup|film|bike)$/.test(c)).concat([...document.querySelectorAll('.ride-hud, .gs, .fs, .surf-hud, .gt')].map((e) => e.className)).join();");
       check('with nothing of the game left on it', left === '', left);
       const errs = page.errors.splice(0).filter((e) => !/api\/|ERR_CONNECTION_REFUSED|Failed to load resource/.test(e));

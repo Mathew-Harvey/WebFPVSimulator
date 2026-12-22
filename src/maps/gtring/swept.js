@@ -908,11 +908,17 @@ export function wordMeshes(B, cel, low) {
         q.nor.push(n.hx, 0, n.hz);
         q.uv.push(uu, vv);
       }
-      q.n += 4;
-      q.idx.push(id, id + 1, id + 2, id, id + 2, id + 3);
+      /* and its back, which is the paint of the board and no writing */
+      for (const [a, b] of [[1, -1], [-1, -1], [-1, 1], [1, 1]]) {
+        q.pos.push(n.x + (rx * a * n.w) / 2, n.y + (b * n.h) / 2, n.z + (rz * a * n.w) / 2);
+        q.nor.push(-n.hx, 0, -n.hz);
+        q.uv.push(u.u0 + 0.004, u.v1 - 0.004);
+      }
+      q.n += 8;
+      q.idx.push(id, id + 1, id + 2, id, id + 2, id + 3, id + 4, id + 5, id + 6, id + 4, id + 6, id + 7);
     }
     const mat = cel({
-      color: 0xffffff, map: tex, bands: 2, tint: 0x5e5880, side: THREE.DoubleSide, cache: false,
+      color: 0xffffff, map: tex, bands: 2, tint: 0x5e5880, cache: false,
     });
     mats.push(mat);
     out.push(...bins.meshes(mat, 'boards'));

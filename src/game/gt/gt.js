@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { P, poseOf } from '../../car/drawncar.js';
 import { CarSound } from '../../car/carsound.js';
-import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
+import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../../car/specs-gt3.js';
 import { GT3_BODIES } from '../../car/cars-gt3.js';
 import {
   HALF, NAME, pointAt, ring,
@@ -38,7 +38,7 @@ import { Race, LEVELS } from './race.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
-  AIDS, FEET, LEAD, Wheel, assist,
+  AIDS, FEET, LEAD, Wheel, assist, mind,
 } from './help.js';
 import { Hands } from './hands.js';
 import {
@@ -75,9 +75,6 @@ const ROLL = {
 const rideOf = (car) => {
   const i = Math.max(0, GT3_ORDER.indexOf(car));
   return 0x20 | ((i & 1) << 6) | ((i & 2) << 6);
-};
-const VOICE = {
-  v8: 'gt8', v10: 'gt10', flat6: 'gtflat', i6t: 'gt6t',
 };
 const CAMS = ['chase', 'far', 'bonnet', 'cockpit'];
 const CAM_NAMES = {
@@ -119,8 +116,12 @@ function readPrefs() {
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
   };
 }
-export function bestOf(car) {
-  const b = read(BEST_KEY + car, null);
+/* A lap with the brakes done for you, or the car kept tidy, is not a lap in
+ * the race car only: each has a best and a ghost of its own. */
+export const modeOf = (help) => (help >= 2 ? 'manual' : 'assist');
+const listOf = (car, help) => `${car}${help >= 2 ? '.raw' : ''}`;
+export function bestOf(car, help = 0) {
+  const b = read(BEST_KEY + listOf(car, help), null);
   return b && b.t > 20 && b.t < 900 && Array.isArray(b.splits) ? b : null;
 }
 
@@ -317,7 +318,7 @@ export class GtGame {
       return;
     }
     const spec = GT3_CARS[this.prefs.car];
-    const best = bestOf(this.prefs.car);
+    const best = bestOf(this.prefs.car, this.prefs.help);
     const node = el('div', 'gt-page');
     node.append(el('span', 'gt-kick', NAME), el('h2', '', spec.name), el('p', '', spec.about));
     const stats = el('div', 'gt-stats');
@@ -546,8 +547,7 @@ export class GtGame {
     m.auto = !p.manual;
     this.helpWith(m);
     this.speeds = speedsFor(m.spec, 0.93);
-    this.best = bestOf(p.car);
-    this.ghost = practice && this.best ? read(GHOST_KEY + p.car, null) : null;
+    this.recall();
     this.gi = 0;
     this.cars.race(true, this.me, field);
     this.cars.hero(this.me, this.dh.quality === 'low' ? 1024 : 2048);
@@ -568,6 +568,15 @@ export class GtGame {
     this.pose(0);
     this.cars.park();
     this.lens(0, false);
+  }
+
+  /* The best lap in this car with this much help, and in practice the car
+   * that drove it. */
+  recall() {
+    const p = this.prefs;
+    this.best = bestOf(p.car, p.help);
+    this.ghost = this.race.practice && this.best ? read(GHOST_KEY + listOf(p.car, p.help), null) : null;
+    this.gi = 0;
   }
 
   fieldOf() {
@@ -656,10 +665,11 @@ export class GtGame {
       if (this.driving && !away && this.prefs.help === 0 && R.phase === 'race') {
         const { at } = c;
         assist(I, m, at.i, this.speeds, this.R.n, this.R.step, c.d - this.R.lineD[at.i]);
+        mind(I, c, R.cars, R.L);
       }
-      this.reverse(I, m);
+      this.reverse(I, m, dt);
       if (this.driving) {
-        this.wheelFor(I, m, c);
+        this.wheelFor(I, m, c, dt);
       }
       R.step(dt, I);
       this.heed();
@@ -723,18 +733,18 @@ export class GtGame {
   }
 
   /* The wheel, by what is in the driver's hands: ./help.js. */
-  wheelFor(I, m, c) {
+  wheelFor(I, m, c, dt) {
     const h = this.prefs.help;
     const { who } = this.hands;
     const keys = who === 'keys';
     const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
-    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, HALF - 1.05, keys || who === 'touch' ? FEET[h] : 0);
+    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, HALF - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
     m.aids.steer = on ? 0 : AIDS[h].steer;
   }
 
   /* Stopped, and the brake still held: backwards, as every road car's game
    * has it; and off it again when the driver asks to go. */
-  reverse(I, m) {
+  reverse(I, m, dt) {
     if (!this.driving || this.race.phase !== 'race') {
       return;
     }
@@ -748,8 +758,8 @@ export class GtGame {
       I.brake = I.throttle;
       I.throttle = go * 0.6;
     } else if (I.brake > 0.5 && m.u < 0.7 && m.speed < 1.2) {
-      this.backT = (this.backT || 0) + 1;
-      if (this.backT > 12) {
+      this.backT = (this.backT || 0) + dt;
+      if (this.backT > 0.2) {
         this.backT = 0;
         m.gear = -1;
         m.shiftT = 0;
@@ -897,9 +907,9 @@ export class GtGame {
     const better = e.ok && (!was || e.time < was.t);
     if (better) {
       this.best = { t: e.time, splits: e.splits };
-      write(BEST_KEY + p.car, this.best);
+      write(BEST_KEY + listOf(p.car, p.help), this.best);
       if (this.lapGhost.length > 60) {
-        write(GHOST_KEY + p.car, this.lapGhost);
+        write(GHOST_KEY + listOf(p.car, p.help), this.lapGhost);
         if (this.race.practice) {
           this.ghost = this.lapGhost;
         }
@@ -1004,8 +1014,27 @@ export class GtGame {
     }
     const list = R.rank().slice();
     this.result = { list, place: this.player.place };
+    if (this.table && this.sheet) {
+      const next = this.tableOf();
+      this.sheet.replaceChildren(...next.childNodes);
+      return;
+    }
     this.table = true;
     this.results();
+  }
+
+  /* The best laps online, in the table's place when they are asked for. */
+  online(node) {
+    if (!this.env.board) {
+      return;
+    }
+    const mode = modeOf(this.prefs.help);
+    const laps = GT3_ORDER.map((car) => bestOf(car, this.prefs.help)).filter(Boolean).map((b) => b.t);
+    const host = el('div', 'gt-board');
+    node.append(host);
+    this.env.board({
+      host, splits: this.sheet, course: 'gtring', mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000),
+    });
   }
 
   /* From the table: a race again. In a room that is the host's to start,
@@ -1030,22 +1059,11 @@ export class GtGame {
     }
   }
 
-  results() {
-    const H = this.hud;
-    if (!H) {
-      return;
-    }
+  /* Who came where, by how much, and everybody's best lap. */
+  tableOf() {
     const R = this.race;
     const c = this.player;
-    const { list, place } = this.result;
-    const node = el('div', 'gt-page gt-res');
-    const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
-    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} laps${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
-    const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
-    if (this.newBest) {
-      h.append(el('span', 'gt-new', 'New best lap'));
-    }
-    node.append(h);
+    const { list } = this.result;
     const T = el('div', 'gt-table');
     const lead = list[0].time + list[0].penalty;
     const fast = R.fastest && R.fastest.car;
@@ -1058,7 +1076,27 @@ export class GtGame {
         el('span', '', this.table && !q.done ? (q.on && !q.late ? `Lap ${Math.max(1, q.lap)}` : 'Out') : (i ? signed(t - lead, 1) : fmt(t, 1))), el('span', '', q.best < 1e6 ? fmt(q.best) : ''));
       T.append(d);
     });
-    node.append(T);
+    return T;
+  }
+
+  results() {
+    const H = this.hud;
+    if (!H) {
+      return;
+    }
+    const R = this.race;
+    const c = this.player;
+    const { place } = this.result;
+    const node = el('div', 'gt-page gt-res');
+    const ord = ['', '1st', '2nd', '3rd'][place] || `${place}th`;
+    node.append(el('span', 'gt-kick', `${NAME}, ${this.laps} lap${this.laps === 1 ? '' : 's'}${this.inRoom ? '' : `, ${LEVELS[this.prefs.level].name}`}`));
+    const h = el('h2', '', place === 1 ? 'You win!' : `You came ${ord}`);
+    if (this.newBest) {
+      h.append(el('span', 'gt-new', 'New best lap'));
+    }
+    node.append(h);
+    this.sheet = this.tableOf();
+    node.append(this.sheet);
     const facts = el('div', 'gt-facts');
     const fact = (k, v) => {
       const d = el('div');
@@ -1090,6 +1128,7 @@ export class GtGame {
     }, false, pair);
     act('The garage', () => this.garage(), false, pair);
     node.append(pair);
+    this.online(node);
     H.race.hidden = true;
     H.hurry(0);
     H.showPage(node);
@@ -1718,7 +1757,7 @@ export class GtGame {
       return;
     }
     const spec = this.player.spec;
-    this.sounds.set('me', new CarSound(A, { voice: VOICE[spec.engine] || 'eight', redline: spec.redline, level: 0.9 }));
+    this.sounds.set('me', new CarSound(A, { voice: GT3_VOICE[spec.engine], redline: spec.redline, level: 0.9 }));
     if (this.race.cars.length > 1) {
       /* two others, the nearest: anybody further is under these */
       for (let i = 0; i < 2; i += 1) {
@@ -1766,44 +1805,60 @@ export class GtGame {
     if (!this.others.length) {
       return;
     }
-    const near = [];
+    /* the two nearest, whoever was already one of them keeping its voice */
+    let one = null;
+    let two = null;
     for (const c of this.race.cars) {
-      if (c === this.player) {
+      if (c === this.player || !c.on) {
         continue;
       }
       const b = this.cars.bikes[c.k];
-      const dx = b.x - x;
-      const dz = b.z - z;
-      near.push({ c, b, d: Math.sqrt(dx * dx + dz * dz), dx, dz });
-    }
-    near.sort((a, b) => a.d - b.d);
-    const take = near.slice(0, this.others.length);
-    for (const o of this.others) {
-      const i = take.findIndex((n) => o.of === n.c);
-      if (i >= 0) {
-        o.n = take[i];
-        take.splice(i, 1);
-      } else {
-        o.n = null;
+      c.ear = (b.x - x) * (b.x - x) + (b.z - z) * (b.z - z);
+      if (!one || c.ear < one.ear) {
+        two = one;
+        one = c;
+      } else if (!two || c.ear < two.ear) {
+        two = c;
       }
     }
     for (const o of this.others) {
-      if (!o.n && take.length) {
-        o.n = take.shift();
-        const spec = o.n.c.spec;
+      o.n = o.of && (o.of === one || o.of === two) ? o.of : null;
+      if (o.n === one) {
+        one = null;
+      } else if (o.n === two) {
+        two = null;
+      }
+    }
+    for (const o of this.others) {
+      if (!o.n && (one || two)) {
+        o.n = one || two;
+        if (o.n === one) {
+          one = null;
+        } else {
+          two = null;
+        }
+        const { spec } = o.n;
         if (!o.sound || o.voice !== spec.engine) {
           if (o.sound) {
             o.sound.dispose();
           }
-          o.sound = new CarSound(this.env.audio, { voice: VOICE[spec.engine] || 'eight', redline: spec.redline, lite: true, level: 0.75 });
+          o.sound = new CarSound(this.env.audio, { voice: GT3_VOICE[spec.engine], redline: spec.redline, lite: true, level: 0.75 });
           o.voice = spec.engine;
         }
-        o.of = o.n.c;
+        o.of = o.n;
       }
-      if (!o.sound || !o.n) {
+      if (!o.sound) {
         continue;
       }
-      const { b, d, dx, dz, c } = o.n;
+      if (!o.n) {
+        o.sound.frame(dtMs, o.h, true);
+        continue;
+      }
+      const c = o.n;
+      const b = this.cars.bikes[c.k];
+      const dx = b.x - x;
+      const dz = b.z - z;
+      const d = Math.sqrt(c.ear);
       const h = o.h || (o.h = {});
       const p = b.pose;
       h.rpm = p[P.revs] * c.spec.redline;
@@ -1916,6 +1971,12 @@ export class GtGame {
     if (c.wrong > 1.2) {
       H.tell('Wrong way', 400, true);
     }
+    /* stood still with the race on: against a wall, or in the gravel */
+    this.still = R.clock > 4 && !c.done && c.speed < 1.5 ? (this.still || now) : 0;
+    if (this.still && now - this.still > 2500) {
+      const { who } = this.hands;
+      H.tell(who === 'touch' ? 'Tap Reset to get back' : (who === 'pad' ? 'Up on the pad: back on the road' : 'R: back on the road'), 400, true);
+    }
     if (now - (this.towerAt || 0) < 260) {
       return;
     }
@@ -2001,6 +2062,10 @@ export class GtGame {
     write(PREF_KEY, this.prefs);
     if (this.race && this.driving) {
       this.helpWith(this.player.model);
+      /* the lap it was changed on is neither one thing nor the other */
+      this.player.lapOk = false;
+      this.lapGhost = [];
+      this.recall();
     }
     this.say(`Help: ${HELP[this.prefs.help].name}`);
   }

@@ -3309,6 +3309,25 @@ export function readGameBests() {
       words[card] = words[card] ? `${words[card]}, ${ride}` : `Best ${ride}`;
     }
   }
+  /* And the race cars: the quickest lap in any of them (src/game/gt/gt.js,
+   * BEST_KEY). */
+  let lap = 0;
+  for (const car of ['shiden', 'tengu', 'raiko', 'okami']) {
+    for (const list of ['', '.raw']) {
+      try {
+        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.gt.best.v1.${car}${list}`) || 'null');
+        if (v && v.t > 0 && (!lap || v.t < lap)) {
+          lap = v.t;
+        }
+      } catch (e) {
+        /* No storage, or not a best: nothing to show. */
+      }
+    }
+  }
+  if (lap) {
+    const quick = `lap ${Math.floor(lap / 60)}:${(lap % 60).toFixed(1).padStart(4, '0')}`;
+    words['mg-gtring'] = words['mg-gtring'] ? `${words['mg-gtring']}, ${quick}` : `Best ${quick}`;
+  }
   return words;
 }
 

@@ -30,6 +30,7 @@
 import { ring } from '../../maps/gtring/course.js';
 
 const G = 9.81;
+const SWAP = 24;
 const RHO = 1.22;
 
 /* The racing line itself: x z y, heading, its own bend, the distance along
@@ -125,7 +126,10 @@ export function speedsFor(spec, grip = 1) {
     for (let q = 0; q < 30 && k > 1e-5; q += 1) {
       s = Math.min(top, Math.sqrt((hold(i, s) + help) / k)) * 0.5 + s * 0.5;
     }
-    v[i] = s;
+    /* from one lock to the other takes a car a moment, whatever its tyres
+     * would hold: how quickly the push from the side may change, m/s3 */
+    const turn = Math.abs(P.k[(i + 4) % n] - P.k[(i + n - 4) % n]) / (8 * R.step);
+    v[i] = Math.min(s, Math.cbrt(SWAP / Math.max(1e-6, turn)));
   }
   const spare = (i, s) => {
     const a = hold(i, s);

@@ -77,4 +77,8 @@ export const GT3_CARS = {
     boost: { from: 1500, full: 2600, rise: 11, share: 0.25 },
   },
 };
+/* What each engine is called by ./carsound.js. */
+export const GT3_VOICE = {
+  v8: 'gt8', v10: 'gt10', flat6: 'gtflat', i6t: 'gt6t',
+};
 export const GT3_ORDER = ['shiden', 'tengu', 'raiko', 'okami'];

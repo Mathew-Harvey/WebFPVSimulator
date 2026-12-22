@@ -53,6 +53,8 @@ import { drawBalls, drawRocks } from '../downhill/nature.js';
 import { skinOf, wornOf } from '../downhill/skin.js';
 import { drawWindows } from '../downhill/windows.js';
 import { buildCrowd } from '../downhill/crowd.js';
+import { PassingCar } from '../../car/passing.js';
+import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
 import { sightOf } from '../downhill/sight.js';
@@ -364,6 +366,11 @@ export async function buildMap(shell, onProgress, options) {
       }
     },
     sweep: cars.guestSweep,
+    /* a film of them is heard as well as seen (../../game/reel.js) */
+    passing: (audio) => new PassingCar(audio, (k) => {
+      const spec = GT3_CARS[cars.entries[k].car];
+      return { voice: GT3_VOICE[spec.engine], redline: spec.redline };
+    }),
     /* whoever else in the room is at the wheel, for the race */
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */

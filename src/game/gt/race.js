@@ -11,8 +11,8 @@
  * but never pushed from here.
  *
  * THE RULES, which are a real race's with the small print left out.
- *   the start   five red lights, one a second, then out. Going before they
- *               are out is a five second penalty
+ *   the start   five red lights, one a second, then out. The brakes are held
+ *               till they are: nobody can jump it
  *   the track   is what is between the outsides of the kerbs. All four
  *               wheels past them and the lap's time does not count; gain a
  *               place by it, or cut a corner, and there is a warning, and
@@ -49,7 +49,7 @@ export const GRID_GAP = 8.4;
 /* How good the bots are, by level: the pace of the best of them, and how
  * far it is to the slowest. */
 export const LEVELS = [
-  { id: 'club', name: 'Club', best: 0.8, spread: 0.06 },
+  { id: 'club', name: 'Club', best: 0.755, spread: 0.07 },
   { id: 'national', name: 'National', best: 0.875, spread: 0.05 },
   { id: 'pro', name: 'Pro', best: 0.945, spread: 0.035 },
   { id: 'alien', name: 'Alien', best: 0.985, spread: 0.025 },
@@ -94,6 +94,11 @@ export function wallsOf() {
   };
   return walls;
 }
+
+/* Nobody at the controls: it rolls. */
+const NOBODY = {
+  throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+};
 
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
@@ -182,7 +187,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      gap: 0, off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0, jumped: false,
+      gap: 0, off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
       ...c,
     };
     e.at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
@@ -257,7 +262,8 @@ export class Race {
 
   /* A step of everything, dt seconds of it, whatever dt is. `input` is the
    * player's, as the car model takes it. */
-  step(dt, input) {
+  step(dt, held) {
+    const input = held || NOBODY;
     this.acc += Math.min(dt, 0.1);
     const h = CAR_STEP * 2;
     while (this.acc >= h) {
@@ -354,8 +360,8 @@ export class Race {
     const hold = this.hold || (this.hold = {
       throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 1, shift: 0,
     });
-    hold.throttle = input ? input.throttle : 0;
-    hold.steer = input ? input.steer : 0;
+    hold.throttle = input.throttle;
+    hold.steer = input.steer;
     c.model.step(h * 0.5, hold);
     c.model.step(h * 0.5, hold);
   }

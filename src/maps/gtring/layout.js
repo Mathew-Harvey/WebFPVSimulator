@@ -33,7 +33,7 @@
  */
 import { Pole, rng } from '../northpole/frame.js';
 import {
-  ring, nearest, pointAt, HALF,
+  ring, nearest, pointAt, HALF, RAIL,
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
 
@@ -176,12 +176,12 @@ function spawnOf(C) {
  */
 function walls(B, C) {
   const n = C.n;
-  const every = 4;
+  const { every, back } = RAIL;
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
     const pts = [];
     for (let i = 0; i < n; i += every) {
-      const d = sg * (C.edge[side][i] + 0.32);
+      const d = sg * (C.edge[side][i] + back);
       const x = C.x[i] - C.hz[i] * d;
       const z = C.z[i] + C.hx[i] * d;
       const p = pointAt(i * C.step, sg * C.edge[side][i], {});
@@ -430,7 +430,7 @@ function bridges(B, C, R, gaps, take) {
       B.lamps.push({ x: p.x + 0.9, y: y + 6.05, z: p.z - 2.4 + k * 1.2, n: k });
     }
     take(p.x - 2, a - 1, p.x + 2, b + 1);
-    gaps.push({ x: p.x, z: p.z, w: 20, h0: y + 0.4, h1: y + 5.4, along: 'z', name: 'Start lights' });
+    gaps.push({ x: p.x, z: p.z, w: 18, h0: y + 0.4, h1: y + 5.4, along: 'z', name: 'Start lights' });
   }
   /* THE FOOTBRIDGE, before Tobari, with the harbour behind it */
   {
@@ -457,7 +457,7 @@ function bridges(B, C, R, gaps, take) {
     }
     B.prints.push({ x: p.x + 2.08, y: y + 6.86, z: p.z, w: 20, h: 1.1, face: 'x+', print: 'tobari' });
     take(p.x - 4, a - 3, p.x + 4, b + 3);
-    gaps.push({ x: p.x, z: p.z, w: 22, h0: y + 0.4, h1: y + 6.3, along: 'z', name: 'Red bridge' });
+    gaps.push({ x: p.x, z: p.z, w: 18, h0: y + 0.4, h1: y + 6.3, along: 'z', name: 'Red bridge' });
   }
   /* THE TYRE: half of one, over the road on the ridge, as every old circuit
    * has. Drawn in ./index.js off this; solid as an arch of short boxes. */
@@ -479,7 +479,7 @@ function bridges(B, C, R, gaps, take) {
       B.cap('dhIron', f(am, rm, -wide + 1.5), f(am, rm, wide - 1.5), 1.55, { draw: false, name: 'tyre bridge', kind: 'wall' });
     }
     take(p.x - 16, p.z - 16, p.x + 16, p.z + 16);
-    gaps.push({ x: p.x, z: p.z, w: 20, h0: p.y + 0.4, h1: p.y + 9.8, along: 'z', name: 'Big tyre' });
+    gaps.push({ x: p.x, z: p.z, w: 13, h0: p.y + 0.4, h1: p.y + 8.2, along: 'z', name: 'Big tyre' });
   }
 }
 

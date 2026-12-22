@@ -60,6 +60,9 @@ export const HALF = 6.6;
 export const KERB = 1.25;
 /* The road's own mesh, kerbs, line and verge in it, reaches this far. */
 export const RIBBON = 11;
+/* The barrier's own: how many points of the line one length of it spans, and
+ * how far behind `edge` the middle of it is. */
+export const RAIL = { every: 4, back: 0.32 };
 /* Where the lap is counted from, metres from the first point. */
 export const NAME = 'Ryusei Ring';
 
@@ -328,12 +331,21 @@ export function ring() {
     for (let i = 0; i < n; i += 1) {
       const near = HALF - 1.15 - sg * R.lineD[i];
       const turning = Math.abs(k[i]) > 0.0028 || Math.abs(k[(i + 10) % n]) > 0.004 || Math.abs(k[(i + n - 14) % n]) > 0.004;
-      hot[i] = near < 0.9 && turning ? 1 : 0;
+      /* and all the way out of a tight one, on the side they run out to */
+      let bend = 0;
+      for (let q = 1; q <= 18; q += 1) {
+        bend = Math.max(bend, -sg * k[(i + n - q) % n]);
+      }
+      const running = bend > 0.012 && sg * (R.lineD[(i + 4) % n] - R.lineD[i]) > 0.3;
+      hot[i] = (near < 0.9 && turning) || running ? 1 : 0;
       /* how much of a corner's outside this is, here and just after it */
       let o = 0;
-      for (let q = -10; q <= 26; q += 1) {
+      /* longest out of the last corner, where a car that ran wide of its
+       * kerb met the wall coming back in */
+      const long = side === 0 && i * step > 2480 ? 42 : 30;
+      for (let q = -10; q <= long - 4; q += 1) {
         const v = -sg * k[(i + n - q) % n];
-        const w = q < 0 ? 1 + q / 11 : 1 - q / 30;
+        const w = q < 0 ? 1 + q / 11 : 1 - q / long;
         o = Math.max(o, v * w);
       }
       out[i] = o;
@@ -387,6 +399,32 @@ export function ring() {
         e -= 0.5;
       }
       R.edge[side][i] = e;
+    }
+  }
+  /*
+   * A barrier is straight lengths bolted end to end, and the edge is where
+   * they are and not the curve they were laid along: where the run off opens
+   * out the one cut inside the other by the width of a door, and a car went
+   * through the rail to be stopped behind it.
+   */
+  for (const side of [0, 1]) {
+    const sg = side ? 1 : -1;
+    const was = R.edge[side].slice();
+    const foot = (i) => {
+      const d = sg * (was[i] + RAIL.back);
+      return [x[i] - R.hz[i] * d, z[i] + R.hx[i] * d];
+    };
+    for (let i = 0; i < n; i += RAIL.every) {
+      const [ax, az] = foot(i);
+      const [bx, bz] = foot(i + RAIL.every < n ? i + RAIL.every : 0);
+      for (let q = i + 1; q < Math.min(n, i + RAIL.every); q += 1) {
+        /* out along the road's right hand to where the length crosses it */
+        const rx = -sg * R.hz[q];
+        const rz = sg * R.hx[q];
+        const over = rx * (bz - az) - rz * (bx - ax);
+        const e = ((ax - x[q]) * (bz - az) - (az - z[q]) * (bx - ax)) / over - RAIL.back;
+        R.edge[side][q] = Math.max(was[q] - 1.5, Math.min(was[q] + 1.5, e));
+      }
     }
   }
 

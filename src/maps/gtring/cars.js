@@ -457,6 +457,10 @@ export function buildCars({ movers, parked, low, tier }) {
         near.revs = p[P.revs];
         near.throttle = p[P.throttle];
         near.k = k;
+        /* to the right of the way the lens looks, or the left */
+        const lx = eye[3] - eye[0];
+        const lz = eye[5] - eye[2];
+        near.side = (ez * -lx + ex * lz) / -((Math.sqrt(lx * lx + lz * lz) || 1) * (d || 1));
       }
     }
     return near;

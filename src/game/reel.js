@@ -123,7 +123,10 @@ export class Reel {
     this.hearing = {
       v: 0, air: false, surface: dh.id === 'dhsteps' ? 'cobble' : 'dirt', braking: 0, pedalling: 1, scrape: 0, slip: 0, down: false, crowd: 0,
     };
-    this.sound = env.audio && dh.kind !== 'drift' ? new RideSound(env.audio) : null;
+    /* what goes by is the map's to say: `passing` gives a car's voice
+     * (../car/passing.js), and without one it is a bike */
+    this.car = env.audio && dh.passing ? dh.passing(env.audio) : null;
+    this.sound = env.audio && !this.car && dh.kind !== 'drift' ? new RideSound(env.audio) : null;
     this.bikes.filmOn(true);
     this.screen = new FilmScreen(root, {
       kicker: 'Your film', title: dh.course.name, line: env.line, ms: tape.ms, canvas: env.canvas, audio: env.audio, file: `webFPV ${dh.course.name}`,
@@ -169,6 +172,9 @@ export class Reel {
     cam[4] = cam[1] + this.v.y;
     cam[5] = cam[2] + this.v.z;
     const near = this.bikes.filmShow(D, a + HEAD, b + HEAD, u, this.t, cam, D[b] - D[a]);
+    if (this.car) {
+      this.car.frame(dt, near, paused || this.rate === 0);
+    }
     if (this.sound) {
       const H = this.hearing;
       const k = 1 / (1 + near.d * near.d * 0.02);
@@ -218,6 +224,9 @@ export class Reel {
 
   dispose() {
     this.screen.dispose();
+    if (this.car) {
+      this.car.dispose();
+    }
     if (this.sound) {
       this.sound.dispose();
     }

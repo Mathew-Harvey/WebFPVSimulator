@@ -482,7 +482,7 @@ export class CarModel {
     }
     let yawBrake = 0;
     if (this.aids.esc > 0 && speed > 6) {
-      const over = Math.abs(this.slip) - 0.12;
+      const over = Math.abs(this.slip) - 0.07;
       if (over > 0) {
         const e = this.aids.esc * clamp(over / 0.2, 0, 1);
         throttle *= 1 - e;
@@ -605,7 +605,7 @@ export class CarModel {
         bt *= 1 - this.aids.abs * clamp((-sx - 0.09) / 0.07, 0, 1);
       }
       if (yawBrake !== 0 && w.front && (w.right ? yawBrake > 0 : yawBrake < 0)) {
-        bt += Math.abs(yawBrake) * s.brake * 0.2;
+        bt += Math.abs(yawBrake) * s.brake * 0.6;
       }
       if (!w.front) {
         bt += hand * s.handbrake * 0.5;

@@ -79618,3 +79618,18 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - A board's wake was a taut cream line and read as a tow rope in the barrel. Its sides are torn now.
 - For the latency rule: the same place before and after, frames paired, drawn in software with no GPU: whole frame -0.1% on High and 0.0% on Low, script level. A ratio and not a time.
 - Pass, run again on the merged tree: `check:surf`, `check:ride`, `check:downhill`, `minigames-check` `surf`, `surffilm`, `ride`, `menu`, `together-shots --only=surf`, `lint:preload`, `lint:quality`, `lint:boot`. `lint:shell` was compared row by row with the branch under this and differs only by the new card in the list.
+
+## 2026-12-22 | graphics | The low sun: the last heavy frame, and tests for what had none
+
+- Ask: the owner, 14:24Z: "For all new code, run full performance tests, bug checks and write tests to cover ... Ensure new lighting and graphics does not impact latency and performance etc". Not on main.
+- The one frame heavier than main's worst. Put down far away in the town (a reset), the craft had its whole shadow map drawn in one frame: 116 to 171 casters. Now that frame draws what can reach the part shown (69 to 109) and the rest follow at 8 a frame (`here` and `near` in src/render/sunworld.js), so no shadow is late. On Medium the worst frame of a flight is 1,144 draws for main's 1,199, and 1.37 M triangles for 1.36 M, on that landing frame alone. On High no frame passes main's worst in draws, triangles or calls. Shader program changes in the town on High are the one count that is up, 163 to 180 a frame.
+- Memory and garbage, Medium: 375 KB a frame of garbage for main's 381 in the town, 87 for 94 in the yard; what is still held after 420 frames grew 0.8 MB for 0.9. This file makes about half a kilobyte a frame.
+- Medium's script time in the town read up in three timings of four, so it was run again with the builds changing places and with main against itself. Main against itself read -5 percent; the two orders put this at -7, -1 and +2 percent of main. Level.
+- `check:sunworld` has grown to what could break: the town on Medium as well as High, no program linked in flight, four landings compared at once and settled, Shadows off, and six worlds come to from one another in one session. Proved by leaving out three quarters of the landing's casters: both landings fail. The first version of that line did not catch it, because it looked at a picture 48 texels wide; it looks at 240 now.
+- What went wrong: asking the page for "this frame's draws" from outside missed frames, so the most a frame drew is counted inside (`most`), and it caught a frame the old line had not seen: the title's camera, which jumps.
+
+### Checks this turn, on this tree
+
+- `npm run verify` 17 of 18, check 1 cannot run here. `check:sunworld` all pass. `lint:quality` 71 of 71, `lint:frame` 34, `lint:boot` 10 of 10, `lint:preload` 2, `autoscale:selftest` 52, `check:freeze`, `check:orbit`, `check:cat`, `check:windmill`, `check:town-patrons` pass.
+- `lint:memory`: the one problem main has (sunny pulls in built/sea.js); the town and the yard let go of everything.
+- Not flown by a person, and not timed on a graphics card.

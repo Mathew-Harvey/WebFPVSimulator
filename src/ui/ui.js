@@ -12877,6 +12877,7 @@ export class Ui {
         { label: 'Change the camera', action: 'ride-cam', note: 'The bot quad filming you, or your own helmet. V does the same.' },
         { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. Each keeps its own best. M does the same.' },
         { label: 'Steady cam', action: 'ride-steady', note: 'Takes the shake out of the helmet view, or puts it back. C does the same.' },
+        { label: 'Race your best run', action: 'ride-ghost', note: 'Your best run down this hill rides beside you as a ghost. Turn it on or off.' },
         { label: 'Film the riders instead', action: 'ride-stop', note: 'Off the bike and back on your quad.' },
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },

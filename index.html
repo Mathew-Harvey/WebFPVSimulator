@@ -2969,6 +2969,8 @@
       .ride-dot { position: absolute; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--amber); border: 4px solid var(--ri); transform: rotate(45deg); }
       .ride-flash { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font: 900 italic clamp(38px, 7vw, 92px)/1 var(--ui-font); color: var(--amber); -webkit-text-stroke: 12px var(--ri); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--ri); transform: rotate(-4deg) scale(.7); opacity: 0; }
       .ride-flash.is-on { opacity: 1; transform: rotate(-4deg) scale(1); transition: transform .12s cubic-bezier(.2,1.8,.4,1); }
+      .ride-flash small { display: block; margin-top: 6px; font-size: .42em; color: var(--mint); -webkit-text-stroke-width: 8px; }
+      .ride-gauge.is-push b { color: var(--amber); }
       .ride-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: max-content; max-width: min(700px, 74vw); padding: 11px 18px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); font: 800 15px/1.45 var(--ui-font); text-align: center; white-space: pre-line; }
       .ride-panel { position: absolute; left: clamp(20px, 5vw, 70px); top: 50%; transform: translateY(-50%) rotate(-1deg); width: min(410px, 88vw); max-height: 88vh; overflow: auto; padding: 20px 24px 18px; background: var(--cream); color: var(--ri); border: 5px solid var(--ri); box-shadow: 10px 10px 0 var(--ri); pointer-events: auto; }
       .ride-credit { position: absolute; right: 26px; bottom: 24px; font: 900 italic 19px/1.2 var(--ui-font); color: var(--cream); -webkit-text-stroke: 6px var(--ri); paint-order: stroke fill; }
@@ -3004,6 +3006,7 @@
       .ride-touch button { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font: 900 italic 17px/1 var(--ui-font); color: var(--ri); background: rgba(255,250,235,.8); border: 4px solid var(--ri); }
       .ride-t-pedal { right: 22px; bottom: 30px; width: 104px; height: 104px; border-radius: 50%; }
       .ride-t-brake { right: 138px; bottom: 22px; width: 84px; height: 84px; border-radius: 50%; }
+      .ride-t-hop { right: 150px; bottom: 124px; width: 78px; height: 78px; border-radius: 50%; }
       .ride-t-again { left: 50%; top: 16px; transform: translateX(-50%); padding: 9px 14px; }
       @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }

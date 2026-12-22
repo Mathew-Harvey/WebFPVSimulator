@@ -281,6 +281,11 @@ export function gradeOf(post, sky) {
         if ( dhG < ${(GRASS_CODE + 0.04).toFixed(2)} ) edge *= 0.14;
       }
       ${INKED}`);
+    /* THE PEN'S REACH IS WHOLE PIXELS. It was one and a half, and a depth
+     * is read to the nearest: on some rows that came out as two up and one
+     * down, which reads as a bend in ground that has none, and drew the
+     * trail in faint stripes from the wheel to the first corner. */
+    pen.fragmentShader = pen.fragmentShader.replace('vec2 t = uTexel * uThickness;', 'vec2 t = uTexel * floor( uThickness + 0.5 );');
     pen.needsUpdate = true;
   }
   /* the pen is lifted before the air has taken what it outlines */

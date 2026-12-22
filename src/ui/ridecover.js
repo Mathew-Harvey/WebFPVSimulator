@@ -42,8 +42,11 @@ export const hasCover = (id) => Boolean(COVERS[id]);
 const TIPS_KEYS = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
   'W pedals, S brakes, A and D steer. On a pad or a radio it is all on the right stick.',
-  'Press S just before a lip to pop off it. A good pop clears the gap with room to spare.',
-  'Q and E whip the bike in the air. Bring it back straight before you land.',
+  'Hold Space on the way up a ramp and let go at the lip. A good pop buys you more air.',
+  'Pull back with S on a big jump for a backflip. Q and E whip the bike. Land straight.',
+  'Tap the brake with the bars over and the back wheel comes round. Drifts, flips and whips all pay.',
+  'Every trick you land gives you a push. The stylish line is the fast one.',
+  'Beat your best and it rides beside you next time. Look for the green ghost.',
   'Brake before the corner and not in it. Look where you want to go and let it run.',
   'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
   'V changes the camera. Try the bot quad behind you, then race your own best.',
@@ -52,13 +55,14 @@ const TIPS_KEYS = [
 const TIPS_TOUCH = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
   'Drag on the left to steer. Hold Pedal to go and Brake before the corners.',
-  'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
+  'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
+  'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
 ];
 
 const CSS = `
 #loading.is-ride:not([hidden]) { display: block; }
-#loading.is-ride { background: #1c2f4a; display: block; overflow: hidden; }
+#loading.is-ride { background: #1c2f4a; overflow: hidden; }
 #loading.is-ride .loading-mark, #loading.is-ride .loading-powered { display: none; }
 .rc-pic { position: absolute; inset: -4%; background-size: cover; background-position: 50% 40%; opacity: 0; transition: opacity .35s ease; animation: rc-drift 16s ease-out both; will-change: transform; }
 .rc-pic.is-in { opacity: 1; }

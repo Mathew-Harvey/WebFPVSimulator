@@ -12535,6 +12535,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {
       rideGame.toggleSteady();
+    } else if (rideGame && what === 'ghost') {
+      rideGame.toggleGhost();
     }
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens

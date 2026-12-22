@@ -209,6 +209,8 @@ export class Reel {
 
   toggleSteady() {}
 
+  toggleGhost() {}
+
   /* A room's next round is counting in: the film is over. */
   gate() {
     this.env.close();

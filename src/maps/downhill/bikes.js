@@ -38,6 +38,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Smoke } from '../built/cars.js';
@@ -47,6 +48,9 @@ import {
 } from './rider.js';
 
 export { WHEEL_R };
+
+/* What a flip turns about, over the wheels, as src/game/ridemodel.js has it. */
+const FLIP_AXIS = 0.85;
 
 /* The pilot's own kit, in none of the pack's colours. */
 const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
@@ -183,7 +187,9 @@ export function buildRiders(look, R, low = false) {
    * through the returned object for the ride mode and the edit, which pose
    * a bike that is not a mover. */
   function poseBike(k, x, z, hx, hz, rd, distance, steer) {
-    const bike = bikes[k];
+    poseOn(bikes[k], wheels, k * 2, x, z, hx, hz, rd, distance, steer);
+  }
+  function poseOn(bike, set, at, x, z, hx, hz, rd, distance, steer) {
     bike.on = true;
     bike.x = x;
     bike.z = z;
@@ -192,9 +198,13 @@ export function buildRiders(look, R, low = false) {
     bike.hz = hz;
     bike.air = rd.air;
     const yaw = Math.atan2(-hz, hx) + rd.yaw;
-    E.set(-rd.roll, yaw, rd.pitch, 'YZX');
+    /* a flip turns about the middle of rider and bike, and the wheels with
+     * it, not about where the tyres touch */
+    const flip = rd.flip || 0;
+    E.set(-rd.roll, yaw, rd.pitch + flip, 'YZX');
     Q.setFromEuler(E);
-    POS.set(x, rd.y, z);
+    const on = flip ? FLIP_AXIS * Math.sin(flip) : 0;
+    POS.set(x + hx * on, rd.y + (flip ? FLIP_AXIS * (1 - Math.cos(flip)) : 0), z + hz * on);
     BODY.compose(POS, Q, ONE);
     bike.mesh.matrix.copy(BODY);
     bike.mesh.matrixWorldNeedsUpdate = true;
@@ -204,20 +214,61 @@ export function buildRiders(look, R, low = false) {
     const roll = -((distance - Math.floor(distance / turn) * turn) / WHEEL_R);
     bike.steer = steer;
     bike.roll = roll;
-    wheel(k, steer, roll);
+    wheel(set, at, steer, roll);
   }
 
-  /* The two wheels of bike k where BODY has it. */
-  function wheel(k, steer, roll) {
+  /* A bike's two wheels, at `at` in their set, where BODY has it. */
+  function wheel(set, at, steer, roll) {
     for (let w = 0; w < 2; w += 1) {
       E.set(0, w === 0 ? steer : 0, roll, 'YXZ');
       Q.setFromEuler(E);
       POS.set(w === 0 ? FRONT_X : REAR_X, WHEEL_R, 0);
       LOCAL.compose(POS, Q, ONE);
       WM.multiplyMatrices(BODY, LOCAL);
-      wheels.setMatrixAt(k * 2 + w, WM);
+      set.setMatrixAt(at + w, WM);
     }
-    wheels.instanceMatrix.needsUpdate = true;
+    set.instanceMatrix.needsUpdate = true;
+  }
+
+  /*
+   * THE GHOST OF A BEST RUN (src/game/ride.js): the pilot's own bike again,
+   * in one flat mint cut full of holes, so it is seen through without
+   * anything being blended, and never inked. Made the first time there is a
+   * best to race, and two draw calls while it is raced.
+   */
+  let ghost = null;
+  function ghostPut(x, z, hx, hz, rd, distance, steer) {
+    if (!ghost) {
+      const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
+      flat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n  vGhost = 0.5 + 0.5 * normalize( normalMatrix * normal ).y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGhost;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+  vec2 gd = mod( vec2( gl_FragCoord.x + gl_FragCoord.y, gl_FragCoord.x - gl_FragCoord.y ), 6.0 ) - 3.0;
+  if ( dot( gd, gd ) > 5.2 ) discard;
+  diffuseColor.rgb *= vGhost > 0.45 ? 1.0 : 0.55;`)
+          .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${GRASS_CODE.toFixed(2)};`);
+      };
+      flat.customProgramCacheKey = () => 'dhGhost';
+      owned.materials.push(flat);
+      const mesh = new THREE.Mesh(bikes[own - 1].mesh.geometry, flat);
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      const rims = new THREE.InstancedMesh(wheelGeo, flat, 2);
+      rims.frustumCulled = false;
+      rims.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(mesh, rims);
+      ghost = { mesh, rims, bike: { ...bikes[own - 1], mesh } };
+    }
+    poseOn(ghost.bike, ghost.rims, 0, x, z, hx, hz, rd, distance, steer);
+    ghost.rims.visible = true;
+  }
+  function ghostHide() {
+    if (ghost && ghost.mesh.visible) {
+      ghost.mesh.visible = false;
+      ghost.rims.visible = false;
+    }
   }
 
   function place(prev, curr, alpha, now) {
@@ -514,7 +565,7 @@ export function buildRiders(look, R, low = false) {
       }
       let turn = D[e + 16] - D[o + 16];
       turn -= Math.round(turn / TAU) * TAU;
-      wheel(k, at(15), D[o + 16] + turn * w);
+      wheel(wheels, k * 2, at(15), D[o + 16] + turn * w);
       const v = went < 2 ? went / Math.max(0.004, filmGap / 1000) : 0;
       const ex = bike.x - eye[0];
       const ey = bike.y - eye[1];
@@ -570,6 +621,8 @@ export function buildRiders(look, R, low = false) {
     place,
     emit,
     poseBike,
+    ghostPut,
+    ghostHide,
     hide,
     /* the helmet view draws its own front wheel (src/game/ridebars.js) */
     hideWheels(k) {

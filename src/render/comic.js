@@ -1440,7 +1440,7 @@ const AO_TAPS = Array.from({ length: 8 }, (_, i) => {
   const a = (i * 2.3999632).toFixed(6);
   return `    {
       float a = ang + ${a};
-      vec2 suv = clamp( uv + vec2( cos( a ), sin( a ) ) * ( ${r} * px ) / uAoRes, vec2( 0.0 ), vec2( 1.0 ) );
+      vec2 suv = COMIC_AO_AT( clamp( uv + vec2( cos( a ), sin( a ) ) * ( ${r} * px ) / uAoRes, vec2( 0.0 ), vec2( 1.0 ) ) );
       vec3 v = comicAoPos( suv, COMIC_AO_DEPTH( suv ) ) - P;
       float len = length( v ) + 1e-4;
       occ += max( 0.0, ( dot( N, v ) - COMIC_AO_QUANT ) / len - 0.12 ) * ( 1.0 - smoothstep( uAoRadius * 0.6, uAoRadius * 1.6, len ) );
@@ -1459,6 +1459,11 @@ export const AO_GLSL = /* glsl */ `
    */
   #ifndef COMIC_AO_QUANT
   #define COMIC_AO_QUANT 0.0
+  #endif
+  /* Where a tap really reads: a pass drawn smaller than its depth texture
+   * names the texel it will be given (shade.js). As aimed, otherwise. */
+  #ifndef COMIC_AO_AT
+  #define COMIC_AO_AT(uv) ( uv )
   #endif
   uniform vec2 uAoTanHalf;
   uniform vec2 uAoRes;

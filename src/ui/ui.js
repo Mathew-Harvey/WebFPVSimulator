@@ -5418,8 +5418,8 @@ const GROUND = {
   drift: {
     start: ['Drive it yourself', 'Get in and drift this road: judged runs, tandem battles, and a film of it after. B does the same.', 'Get in, and your friends film you or drive with you. B does the same.'],
     again: 'The run again from the line. R does the same.',
-    cam: 'Chase, low, bonnet or a bot quad. V does the same.',
-    camRoom: 'Chase, low, bonnet or a bot quad, or the camera of a friend who is filming you. V does the same.',
+    cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
+    camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Gears', 'Who changes them. Q and E, or the shoulder buttons, in Manual. M does the same.'],
     more: [],
     ghost: 'Your best run drives beside you.',
@@ -15752,6 +15752,10 @@ export class Ui {
       return;
     }
     this.rideAsk = to.how !== 'film';
+    /* the way back is this panel: the other games' doors say so by act(),
+     * and this one goes past it, so Back to Mini games was the cover */
+    this.gameReturn = true;
+    this.gameLast = 'mg-drive';
     this.playMapGame(to.map, to.how === 'friends');
   }
 

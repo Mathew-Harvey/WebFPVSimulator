@@ -493,6 +493,9 @@ export function fillCredits(host, { assetBase = 'assets/credits' } = {}) {
   legal.append(
     document.createTextNode('Betaflight, Track Draw, Grok, Claude, Dutch Drone Squad, and their marks belong to their owners. The channel pictures belong to the pilots. Using them here is credit, not a claim they endorse this page. The partners\' marks belong to the partners, shown with their agreement. WebFPV is free software under '),
     link('https://www.gnu.org/licenses/gpl-3.0.html', 'GPLv3'),
+    /* the open database's own terms ask for this where a player can see it */
+    document.createTextNode('. The roads of the GT circuits are drawn from data by '),
+    link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
     document.createTextNode('.'),
   );
   host.append(legal);

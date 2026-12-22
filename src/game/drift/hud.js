@@ -25,6 +25,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { tr } from '../../i18n/i18n.js';
+
 const CSS = `
 .dr { --i: #1d1a2b; position: absolute; inset: 0; pointer-events: none; font-family: var(--ui-font); color: var(--i); z-index: 6; overflow: hidden; }
 .dr [hidden], .dr.is-paused > *, .dr.is-film > * { display: none !important; }
@@ -35,18 +37,19 @@ const CSS = `
 .dr-score span { display: block; font: 800 13px/1.5 var(--ui-font); letter-spacing: .03em; }
 .dr-slide { position: absolute; left: 50%; top: 9%; width: 460px; margin-left: -230px; text-align: center; opacity: 0; transition: opacity .18s; }
 .dr-slide.is-on { opacity: 1; }
-.dr-pot { font-size: 58px; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
+.dr-pot { font-size: 58px; letter-spacing: .03em; line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 10px; text-shadow: 5px 5px 0 var(--i); }
 .dr-x { position: absolute; left: 100%; top: -8px; margin-left: -86px; min-width: 62px; padding: 9px 11px; font: 900 italic 30px/1 var(--ui-font); color: var(--i); background: var(--amber); border: 4px solid var(--i); transform: rotate(6deg); }
 .dr-x.is-pop { animation: dr-pop .28s cubic-bezier(.2,1.9,.4,1); }
 @keyframes dr-pop { 0% { transform: rotate(6deg) scale(1.7); } 100% { transform: rotate(6deg) scale(1); } }
 .dr-arc { position: relative; width: 300px; height: 26px; margin: 10px auto 0; background: rgba(20,17,32,.72); border: 4px solid var(--i); transform: skewX(-12deg); overflow: hidden; }
 .dr-arc i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, var(--mint), var(--amber) 62%, var(--sakura)); transform-origin: 0 50%; transform: scaleX(0); }
 .dr-arc u { position: absolute; top: 0; bottom: 0; left: 57%; width: 3px; background: var(--cream); }
-.dr-deg { font-size: 22px; margin-top: 6px; }
+.dr-deg { font-size: 24px; margin-top: 6px; letter-spacing: .09em; }
 .dr-dial { position: absolute; right: 26px; bottom: 22px; width: 208px; height: 208px; }
 .dr-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dr-needle { position: absolute; left: 50%; top: 50%; width: 88px; height: 8px; margin: -4px 0 0 0; background: var(--sakura); border: 3px solid var(--i); transform-origin: 0 50%; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); }
 .dr-gear { position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; background: var(--cream); border: 5px solid var(--i); display: grid; place-items: center; font: 900 italic 50px/1 var(--ui-font); }
+.dr.is-seat :is(.dr-dial svg, .dr-needle) { display: none; }
 .dr-dial.is-red .dr-gear { background: #ff5a4d; color: #fff; }
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
@@ -81,7 +84,7 @@ const CSS = `
 .dr-steer i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--i); }
 .dr-touch button { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 50%; background: rgba(255,250,235,.8); border-width: 4px; font-style: italic; }
 .dr-t-gas { right: 20px; bottom: 26px; width: 108px; height: 108px; } .dr-t-brake { right: 140px; bottom: 20px; width: 78px; height: 78px; } .dr-t-hand { right: 128px; bottom: 112px; width: 88px; height: 88px; }
-.dr-touch :is(.dr-t-again, .dr-t-cam) { right: 104px; top: 12px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream); } .dr-touch .dr-t-cam { right: 206px; }
+.dr-touch :is(.dr-t-again, .dr-t-cam) { right: 104px; top: 12px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream); } .dr-touch .dr-t-again { right: 206px; }
 @media (pointer: coarse) { .dr-map { bottom: auto; top: 130px; } .dr-dial { left: 50%; right: auto; margin-left: -104px; bottom: 12px; transform: scale(.62); transform-origin: 50% 100%; } .dr-tip { bottom: auto; top: 86px; } .dr-vs { top: 14px; } }
 /* a phone on its side: the verdict is two columns, and what is over the road is smaller */
 @media (max-height: 480px) {
@@ -284,7 +287,9 @@ export class DriveHud {
   text(k, node, text) {
     if (this.last[k] !== text) {
       this.last[k] = text;
-      node.textContent = text;
+      /* the page's own translator does not hear a word that is changed while
+       * somebody drives (src/i18n/i18n.js, flightText) */
+      node.textContent = tr(text);
     }
   }
 
@@ -295,9 +300,9 @@ export class DriveHud {
       return;
     }
     this.flashBox.className = `dr-flash${tone ? ` is-${tone}` : ''}`;
-    this.flashBox.textContent = text;
+    this.flashBox.textContent = tr(text);
     if (small) {
-      this.flashBox.append(el('small', '', small));
+      this.flashBox.append(el('small', '', tr(small)));
     }
     /* so the same word twice is still two arrivals */
     void this.flashBox.offsetWidth;

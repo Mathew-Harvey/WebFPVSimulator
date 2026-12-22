@@ -897,8 +897,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
     let near = await nearest();
     /* A surfer is done in half a minute and the next one starts at the far
-     * end of the point, so a bot there is on its way for some of a take. */
-    for (let t = 0; map === 'surf' && t < 200 && !near.every((d) => d >= 0 && d < 20); t += 1) {
+     * end of the point, and a rider at the foot of the hill, so a bot there
+     * is on its way for some of a take. */
+    for (let t = 0; (map === 'surf' || map.startsWith('dh')) && t < (map === 'surf' ? 200 : 20) && !near.every((d) => d >= 0 && d < 20); t += 1) {
       await sleep(400);
       const now = await nearest();
       near = near.map((d, k) => (d < 0 ? now[k] : (now[k] < 0 ? d : Math.min(d, now[k]))));
@@ -1061,6 +1062,16 @@ async function sceneRide() {
     check('the three medals, none won by a time like this, and how far off the first is', medals[0] === 3 && medals[1] === 0 && /^\d+\.\d\d to Bronze\. /.test(medals[2]), JSON.stringify(medals));
     const ways = await ev("return [...document.querySelectorAll('.ride-done .gs-acts button')].map((b) => b.textContent).join(', ')");
     check('and the ways on, the ride first', ways === 'Ride again, Watch your film, Set up, Film from a quad', ways);
+    /* Ten splits down a short window pushed the last buttons off the panel's
+     * foot (2026-12-23, the longer tracks). */
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1024, height: 600, deviceScaleFactor: 1, mobile: false,
+    }, page.sessionId);
+    await sleep(500);
+    const over = await ev("const e = document.querySelector('.ride-done'); return [e.scrollHeight - e.clientHeight, Math.round(e.getBoundingClientRect().bottom), innerHeight];");
+    check('all of it in a window of 1024 by 600, nothing to scroll for', over[0] <= 6 && over[1] <= over[2], over.join());
+    await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
+    await sleep(300);
     /* The board's times (src/share/rides.js), off a board that is here in
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
@@ -1609,8 +1620,8 @@ async function sceneDriveWheel() {
       b.live(); window.__ui.onRide('start'); return 1;`);
     await until('return Boolean(window.__ride())', 20000);
     check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|wheelpage/.test(e.name)).length") === 0);
-    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Wheel'); r.sheet.turn(i, 1); return 1;`);
-    check('the garage\'s Wheel row opens its page', await at('Connect your wheel'));
+    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Steering wheel'); r.sheet.turn(i, 1); return 1;`);
+    check('the garage\'s Steering wheel row opens its page', await at('Connect your wheel'));
     await click('Connect');
     check('a press connects it', await at('Set it straight'), await head());
     await click('It is straight');
@@ -2219,7 +2230,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Wheel, Race, Practice, Drift cars, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);

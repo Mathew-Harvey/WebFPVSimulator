@@ -90,7 +90,7 @@ const PAINT = {
       if (leg.f && leg.f.kind === 'roof') {
         return 'dhConcrete';
       }
-      if (leg.alley || leg.arcade) {
+      if (leg.alley || leg.arcade || leg.hall) {
         return 'dhConcreteDark';
       }
       if (leg.f && leg.f.kind === 'finish') {
@@ -104,7 +104,7 @@ const PAINT = {
     hill: {
       /* how steep, and whether it is meadow or the forest's floor: lower
        * down, and in clearings */
-      fields: (slope, h, x, z) => [slope, (h - 78) / 60 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
+      fields: (slope, h, x, z) => [slope, (h - 98) / 68 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
       trench: (t) => (t === 'water' ? 'dhWater' : 'dhDirt'),
     },
     top: (leg, kind) => {
@@ -136,6 +136,11 @@ function rampsOf(course) {
         const g1 = leg.s0 + leg.f.at + leg.f.ramp + leg.f.gap;
         ramps.push([g1, g1 + leg.f.land]);
       }
+    }
+  }
+  for (const leg of course.legs) {
+    if (leg.f && leg.f.crib) {
+      ramps.push([leg.s0, leg.s1]);
     }
   }
   return ramps;
@@ -176,6 +181,8 @@ function drawSlab(kit, course, ground, paint, trail) {
     return a.hx * b.hz - a.hz * b.hx;
   };
   const line = (s, half) => half * (0.5 * (paintNoise(s, 0.5, 17, 31) - 0.5) + 0.75 * Math.max(-0.6, Math.min(0.6, turn(s))));
+  const wet = course.legs.filter((l) => l.f && l.f.water).map((l) => [l.s0 + l.f.at + l.f.ramp, l.s0 + l.f.at + l.f.ramp + l.f.gap]);
+  const inWater = (s) => wet.some(([a, b]) => s > a && s < b);
   const inRamp = (s) => ramps.some(([a, b]) => s > a + 0.01 && s < b - 0.01);
   const bins = new Map();
   const bin = (chunk, m) => {
@@ -215,7 +222,7 @@ function drawSlab(kit, course, ground, paint, trail) {
     pointAt(course, mid, Q);
     const chunk = chunkOf(Q.x, Q.z);
     const kind = inRamp(mid) ? 'ramp' : 'top';
-    const m = cur.s - prev.s < 1e-6 ? paint.side : paint.top(legAt(course, mid), kind);
+    const m = cur.s - prev.s < 1e-6 ? paint.side : (inWater(mid) ? 'dhWater' : paint.top(legAt(course, mid), kind));
     const b = bin(chunk, m);
     /* A lip's, a landing's or a drop's sheer face has a box standing in it
      * (build.js, THE FACES), its own face in the same plane: the box is what
@@ -256,7 +263,8 @@ function drawSlab(kit, course, ground, paint, trail) {
       b.pos.push(...a1, ...b1, ...c1, ...a1, ...c1, ...d1);
     }
     /* the sides, down into the hill */
-    const sb = bin(chunk, paint.side);
+    const under = legAt(course, mid);
+    const sb = bin(chunk, under.f && under.f.crib ? 'dhTimberDark' : paint.side);
     for (const side of ['L', 'R']) {
       const p0 = prev[side];
       const p1 = cur[side];

@@ -21,7 +21,7 @@
 import { DHRIDGE_DOC_ID } from '../registry.js';
 import { buildDownhill } from './index.js';
 
-export const CARD_LENS = { eye: [96, 32, 150], at: [108, 50, 40] };
+export const CARD_LENS = { eye: [-58, 48, 96], at: [0, 44, 76] };
 
 export function buildMap(shell, onProgress, options) {
   return buildDownhill('dhridge', 'Raijin Ridge', DHRIDGE_DOC_ID, CARD_LENS, shell, onProgress, options);

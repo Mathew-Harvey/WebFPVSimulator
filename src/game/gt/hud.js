@@ -27,6 +27,7 @@
 
 import { ring } from '../../maps/gtring/course.js';
 import { PLANS } from './plans.js';
+import { tr } from '../../i18n/i18n.js';
 
 const CSS = `
 .gt { --k: #17131f; --p: #fbf3e2; --ri: var(--k); position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; font-family: var(--ui-font); color: var(--p); user-select: none; -webkit-user-select: none; }
@@ -55,6 +56,8 @@ body.is-gt .df-hud { display: none !important; }
 .gt-dash.is-red .gt-revs i.on { background: #7fd0ff; }
 .gt-pedals { position: absolute; left: 110px; bottom: 6px; width: 74px; display: grid; gap: 4px; }
 .gt-pedals i { height: 6px; background: #17131faa; position: relative; } .gt-pedals i::after { content: ''; position: absolute; inset: 0; background: var(--mint); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); } .gt-pedals i + i::after { background: #ff5a48; }
+.gt-tyres { position: absolute; left: -58px; bottom: 6px; width: 40px; height: 70px; padding: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; background: var(--k); border: 3px solid var(--p); box-shadow: 0 0 0 4px var(--k); box-sizing: border-box; }
+.gt-tyres i { background: var(--mint); border-radius: 2px; } .gt-tyres i.is-cold { background: #7fd0ff; } .gt-tyres i.is-warm { background: var(--amber); } .gt-tyres i.is-hot { background: #ff5a48; }
 .gt-map { position: absolute; left: 26px; bottom: 24px; width: 214px; height: 150px; overflow: visible; }
 .gt-map path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .gt-map circle { stroke: var(--k); stroke-width: 2.5; }
@@ -96,7 +99,7 @@ body.is-gt .df-hud { display: none !important; }
 .gt-wheel { left: 0; bottom: 0; width: 46%; height: 66%; } .gt-wheel i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--k); }
 .gt-touch button { font: 900 italic 15px/1 var(--ui-font); color: var(--k); background: rgba(255,250,235,.8); border: 4px solid var(--k); border-radius: 50%; box-shadow: 3px 3px 0 var(--k); user-select: none; -webkit-user-select: none; }
 .gt-t-gas { right: 20px; bottom: 26px; width: 108px; height: 108px; } .gt-t-brake { right: 140px; bottom: 20px; width: 78px; height: 78px; }
-.gt-touch :is(.gt-t-cam, .gt-t-back) { top: 12px; right: 104px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream, #fbf3e2); } .gt-touch .gt-t-cam { right: 206px; }
+.gt-touch :is(.gt-t-cam, .gt-t-back) { top: 12px; right: 104px; height: 44px; border-radius: 0; border-width: 3px; font-style: normal; padding: 0 13px; background: var(--cream, #fbf3e2); } .gt-touch .gt-t-back { right: 206px; }
 .gt.has-touch .gt-map, .gt.has-touch .gt-where { display: none; } .gt.has-touch .gt-dash { right: 50%; margin-right: -100px; bottom: 6px; transform: scale(.66); transform-origin: 50% 100%; } .gt.has-touch .gt-tip { bottom: auto; top: 90px; }
 @media (max-height: 760px) { .gt-plan { padding: 8px 14px 10px; } .gt-plan svg { width: 190px; height: 124px; } .gt-plan b { margin-top: 6px; font-size: 20px; } .gt-table div { height: 21px; } }
 @media (max-height: 640px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
@@ -117,6 +120,22 @@ export const el = (tag, cls, text) => {
     e.textContent = text;
   }
   return e;
+};
+
+/* What is said while driving, in the driver's own language. The page's own
+ * watcher (src/i18n/i18n.js) rests in flight, so every word here goes through
+ * this one, a line at a time because the breaks are kept. */
+export const says = (text) => (text.includes('\n') ? text.split('\n').map(tr).join('\n') : tr(text));
+
+/* Rewritten where it stands: a number that changes many times a second makes
+ * no new node. */
+const write = (node, text) => {
+  const t = node.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) {
+    t.data = says(text);
+  } else {
+    node.textContent = says(text);
+  }
 };
 
 export function fmt(t, places = 3) {
@@ -187,7 +206,10 @@ export class Hud {
     const ped = el('div', 'gt-pedals');
     this.gas = ped.appendChild(el('i'));
     this.stop = ped.appendChild(el('i'));
-    this.dash.append(this.gear, sp, revs, ped);
+    /* the four tyres from above, by how warm they are */
+    this.tyres = el('div', 'gt-tyres');
+    this.tyreAt = Array.from({ length: 4 }, () => this.tyres.appendChild(el('i')));
+    this.dash.append(this.gear, sp, revs, ped, this.tyres);
     this.sideL = el('div', 'gt-side is-l');
     this.sideR = el('div', 'gt-side is-r');
     this.note = el('div', 'gt-note');
@@ -211,7 +233,7 @@ export class Hud {
   put(key, node, text) {
     if (this.last[key] !== text) {
       this.last[key] = text;
-      node.textContent = text;
+      write(node, text);
     }
   }
 
@@ -317,20 +339,20 @@ export class Hud {
   }
 
   say(text, ms = 1300, tone = '') {
-    this.call.textContent = text;
+    write(this.call, text);
     this.call.className = `gt-call on${tone ? ` is-${tone}` : ''}`;
     this.callMs = ms;
   }
 
   tell(text, ms = 2200, bad = false) {
-    this.note.textContent = text;
+    write(this.note, text);
     this.note.classList.toggle('is-bad', bad);
     this.note.hidden = false;
     this.noteMs = ms;
   }
 
   gapTo(v, ms = 3000) {
-    this.delta.textContent = signed(v);
+    write(this.delta, signed(v));
     this.delta.classList.toggle('is-slow', v >= 0);
     this.delta.hidden = false;
     this.deltaMs = ms;
@@ -380,9 +402,24 @@ export class Hud {
     }
   }
 
+  /* `heat` is ./tyres.js's, or null for nobody to be bothered with it. */
+  warmth(heat) {
+    if (this.last.heat !== Boolean(heat)) {
+      this.last.heat = Boolean(heat);
+      this.tyres.hidden = !heat;
+    }
+    for (let i = 0; heat && i < 4; i += 1) {
+      const n = heat.state(i);
+      if (this.last[`h${i}`] !== n) {
+        this.last[`h${i}`] = n;
+        this.tyreAt[i].className = n < 0 ? 'is-cold' : (n === 0 ? '' : (n === 1 ? 'is-warm' : 'is-hot'));
+      }
+    }
+  }
+
   /* The corner that is coming, by its name, over the map of the lap. */
   where(name) {
-    this.corner.textContent = name;
+    write(this.corner, name);
     this.corner.classList.add('on');
     this.cornerMs = 2600;
   }

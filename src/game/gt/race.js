@@ -42,6 +42,7 @@ import { ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { Driver, DRIVERS, mulberry } from './driver.js';
 import { speedsFor } from './line.js';
+import { Tyres } from './tyres.js';
 
 /* A GT3 car from above, metres. */
 export const SIZE = { long: 4.62, wide: 1.98 };
@@ -99,6 +100,13 @@ export function wallsOf() {
 const NOBODY = {
   throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
 };
+
+/* Loose ground is ploughed through at speed and rolled over at a crawl. A
+ * car that comes to rest in the gravel must be able to drive out of it, its
+ * tyres cold and the hill against it. */
+export function bog(v) {
+  return 0.15 + 0.85 * Math.min(1, v / 14);
+}
 
 const MARK = 50;
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
@@ -179,7 +187,18 @@ export class Race {
     }
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
-        c.model = new CarModel(c.spec, { ground: (c.ground = tyreGround()) });
+        const under = tyreGround();
+        c.ground = under;
+        c.model = new CarModel(c.spec, {
+          ground: (x, z, out) => {
+            under(x, z, out);
+            if (out.drag > 0) {
+              out.drag *= bog(c.model ? c.model.speed : 0);
+            }
+          },
+        });
+        c.tyres = new Tyres(c.model);
+        c.heatT = 0;
       }
       this.toGrid(c);
     }
@@ -326,6 +345,13 @@ export class Race {
         } else {
           c.model.step(h * 0.5, input);
           c.model.step(h * 0.5, input);
+          /* a driver's own tyres have a temperature. The rivals drive to
+           * what theirs hold and never leave the window */
+          c.heatT -= h;
+          if (c.heatT <= 0) {
+            c.heatT += 1 / 60;
+            c.tyres.step(1 / 60);
+          }
         }
       }
       if (c.model) {

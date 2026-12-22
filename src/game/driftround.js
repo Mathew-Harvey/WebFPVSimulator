@@ -293,9 +293,12 @@ export class DriftRound extends Dogfight {
     let wvy = (ty - this.y[i]) * sk.pull;
     let wvz = (a.vz || 0) + (tz - this.z[i]) * sk.pull;
     /* From far off it comes in no faster than it can stop from: a surfer is
-     * done at one end of the point and the next one starts at the other. */
+     * done at one end of the point and the next one starts at the other, a
+     * rider at the foot of the hill and the next one at the top. Without it
+     * a bot came down on its next rider at 45 m/s, went by, and swung to and
+     * fro across the hill for ten seconds of its take. */
     const far = Math.sqrt((tx - this.x[i]) ** 2 + (ty - this.y[i]) ** 2 + (tz - this.z[i]) ** 2);
-    if (this.sea && far > 12) {
+    if (far > 12) {
       const slow = Math.min(1, Math.min(34, 5 + Math.sqrt(sk.most * far)) / (far * sk.pull));
       wvx = (a.vx || 0) + (tx - this.x[i]) * sk.pull * slow;
       wvy = (ty - this.y[i]) * sk.pull * slow;

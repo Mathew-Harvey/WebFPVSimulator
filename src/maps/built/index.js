@@ -100,7 +100,7 @@ import { makeShadowRate, shadowOnly } from '../../render/shadowrate.js';
 import { readAutosave } from '../../trackbuilder/storage.js';
 import { normalize } from '../../trackbuilder/model.js';
 import { docModeOf } from '../../trackbuilder/elements.js';
-import { PropKit, ownedPropMaterials } from '../../props/kit.js';
+import { PropKit, kitColours, ownedPropMaterials } from '../../props/kit.js';
 import { addSolids, placeSolids } from '../../props/solids.js';
 import { rotorAngle, sailsOf } from '../../props/windmill.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
@@ -130,6 +130,8 @@ import { buildGround } from './ground.js';
 import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_YARD, paintSun, paintSunPost } from '../../render/sunlooks.js';
+import { coloursOf, drawWorld } from '../../render/drawn.js';
+import { skyInView, skyLast } from '../../render/inview.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -504,6 +506,21 @@ const BACKDROP = [
   { r: HILLS_NEAR, h: 34, tone: 'near', y: -4, bumps: [2, 4, 5, 7, 9, 11, 12], phase: 0 },
 ];
 const BACKDROP_STEPS = 360;
+
+/* What a painted tile comes to from far enough off: its mean, as light. */
+function meanOf(canvas) {
+  const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  const sum = [0, 0, 0];
+  const c = new THREE.Color();
+  for (let i = 0; i < px.length; i += 4 * 61) {
+    c.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, THREE.SRGBColorSpace);
+    sum[0] += c.r;
+    sum[1] += c.g;
+    sum[2] += c.b;
+  }
+  const n = Math.ceil(px.length / (4 * 61));
+  return c.setRGB(sum[0] / n, sum[1] / n, sum[2] / n, THREE.LinearSRGBColorSpace);
+}
 
 /* Exported for src/props/gallery.js, whose open ground showed the town's
  * cut ends the same way. `hills` is a time of day's ridge colours
@@ -1784,6 +1801,7 @@ export async function buildMap(shell, onProgress, options) {
    */
   const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
   let sunlight = null;
+  let drawnOn = null;
   if (sunLook) {
     const still = [];
     if (keepShadows) {
@@ -1809,6 +1827,73 @@ export async function buildMap(shell, onProgress, options) {
       shadow: keepShadows ? {
         size: q.city.sunYard, span: null, bias: 0.08, normalBias: 0.05,
       } : null,
+    });
+    const marked = [];
+    const every = (o) => {
+      if (!o.userData.turning) {
+        marked.push(o);
+        o.children.forEach(every);
+      }
+    };
+    every(props);
+    every(ground.group);
+    every(roads.group);
+    const colours = coloursOf(kitColours());
+    const laid = { plot: q.id === 'low' ? 'bays' : 'slab' };
+    for (const o of marked) {
+      if (laid[o.name]) {
+        o.material.userData.drawnOver = true;
+        /* On Low the drawn slab is instead of the ground's own concrete
+         * and not over it: one read a pixel, where there was one before,
+         * on what is half the picture from most heights. Its joints and
+         * its stains are drawn ones; what goes is one slab being a shade
+         * off the next. The plain it stands in keeps its map and loses the
+         * eight taps along it, which a mottle 40 m across has no use for. */
+        if (q.id === 'low') {
+          const own = o.material.map;
+          o.material.color.multiply(meanOf(own.image));
+          o.material.map = null;
+          own.dispose();
+        }
+      }
+      /* The lane paint leans toward the eye as steeply as the tarmac under
+       * it and no more, and clears it by whole steps of depth instead. Its
+       * own steeper lean stood it off the road at a grazing look, by
+       * enough for the ink to draw round a centre dash and fill it in. */
+      if (o.name === 'roadPaint') {
+        const under = roads.group.getObjectByName('roadAsphalt').material;
+        o.material.polygonOffsetFactor = under.polygonOffsetFactor;
+        o.material.polygonOffsetUnits = under.polygonOffsetUnits - 8;
+      }
+      if (o.name === 'terrain' && q.id === 'low') {
+        o.material.map.anisotropy = 1;
+        o.material.map.needsUpdate = true;
+      }
+    }
+    /* A name stencilled on a container hangs clear of the ribs it is
+     * painted over, and the ink, which goes by depth, cut every letter out
+     * of the wall and filled in the narrow ones. Painted without leaving
+     * its depth, after the wall it is on, it takes the ribs' own lines. A
+     * copy, because the kit keeps its materials from one map to the next. */
+    const stencils = new Map();
+    for (const o of marked) {
+      const m = o.isMesh && o.material;
+      if (m && m.userData && m.userData.stencil) {
+        if (!stencils.has(m)) {
+          const own = m.clone();
+          own.depthWrite = false;
+          stencils.set(m, own);
+        }
+        o.material = stencils.get(m);
+        o.renderOrder += 1;
+      }
+    }
+    skyInView(renderer, sky.clouds);
+    skyLast(sky, backdrop.group ?? backdrop, [ground.group, roads.group]);
+    drawnOn = drawWorld(renderer, marked, {
+      size: q.city.drawn,
+      sharp: q.id === 'high' ? 4 : 1,
+      surfaceOf: (hex, ny, name) => laid[name] ?? colours(hex),
     });
   }
   scene.add(shell.quad);
@@ -2078,6 +2163,7 @@ export async function buildMap(shell, onProgress, options) {
       source: chosen.source,
       /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
       keptShadow: sunlight ? sunlight.stats() : null,
+      drawn: drawnOn ? drawnOn.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,
@@ -2165,6 +2251,9 @@ export async function buildMap(shell, onProgress, options) {
       if (sunlight) {
         sunlight.dispose();
       }
+      if (drawnOn) {
+        drawnOn.dispose();
+      }
       disposeSceneGraph(scene, SESSION_TEXTURES);
       /* The kit's own textured materials (signs, graffiti, adverts) live in
        * a module cache so a second element reuses them; the scene walk has
@@ -2179,7 +2268,7 @@ export async function buildMap(shell, onProgress, options) {
     },
   };
   map.downhill = driving ? driving.attachDrive(map, {
-    traffic, look, carSet, doc, quality: q.id,
+    traffic, look, carSet, doc, quality: q.id, low: pipeline.shade ? pipeline.shade.low : null,
   }) : null;
   return map;
 }

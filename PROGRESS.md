@@ -79745,6 +79745,93 @@ Frames paired, drawn in software with no GPU, so ratios and not times. The surf 
 - `lint:input` stops at "the picker opens from Settings", the same on main 42b5798. `lint:catalog` cannot run here. `npm run verify` was not run: no plant, ABI or build change.
 - Not surfed or flown by a person, the sounds were not heard, and the new words are in English only.
 
+## 2026-12-22, Drift cars: drive them, on the drift maps and on the circuits (draft, not on main)
+
+The owner: "nexdt i want the same treatment for the drift cars. Any track that has drift cars should give me the option of driving them they should be greatly enhacned. and a real car difting sim". Then 14:24Z: full performance tests, bug checks and tests for all new code, a full review of how it plays and reads, scoring right on Steam and on the web, and keep going round. Then 15:11Z: "Ensure this works on some classic gt3 tracks", "realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic", "should rival AC with pure mod", a loop that compares the driving with reference games, single and multi player, and the same menus as the other mini games. Then 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night". None of that is a word to put it on test, main or Steam.
+
+### What was built
+
+- THE CAR (`src/car/carmodel.js`, shared with the race cars). Four tyres with load and slip, springs and dampers, a turbo that takes time to come, a clutch, a limited slip differential and a handbrake, stepped at 480 Hz in plain JavaScript. It is a mini game's car and not the plant: the quad's flight physics is untouched and held while anybody drives. Two cars, called Six and Coupe on the page, in painted liveries.
+- WHERE. Every map with drift cars: Drift Matsuri, Ekimae Drift, Kamome Wharf, Hibari Yard, and any map of a pilot's own that has a drift car on a road. And 18 stretches of the five circuits, each with its lead in, or the whole lap (`src/game/drift/stretches.js`).
+- WHAT. A judged run (line, angle, style, speed), a tandem battle against a bot that leads and then chases, and free drive. Automatic or manual gears.
+- THE FILM. The run that was driven, cut from lenses beside the road, with the smoke. On the web it is watched and not saved, as the owner ruled for the bikes.
+- THE WHEEL (`src/input/wheel.js`, `src/ui/wheelpage.js`). Force from the front tyres' own aligning moment, through the browser's HID interface, with a page to set it up and a slider of its own strength. Shared with the race cars.
+- THE SEAT (`src/game/drift/cabin.js`). A driver's view with a wheel, hands, dials and levers that move.
+- FRIENDS. A room can hold quads filming and cars being driven, and on a circuit race cars and drift cars together. A friend's car costs no byte more than a friend's quad: it is told from a race car by a bit the pose already had.
+- The set up page, results, pause and countdown are the ones in `docs/mini-games-pattern.md`.
+
+### How it was held to the real thing
+
+`npm run bench:drift`: 54 numbers, each beside a published one where there is one, from grip and gearing to how fast the front swings and what the rim does with nobody holding it. All 54 are in their band. Two bands are a judgement and say so in the file. Nothing in it is a claim about another simulator: none was run here, and nobody has driven the two side by side.
+
+### For the latency rule
+
+- FLYING. This branch against main (42b5798), frames paired, drawn in software with no GPU, so these are proxies. Whole frame: Drift Matsuri High +1.2%, Medium +0.9%, Low +2.8% and then level with the order of the pages turned round; the town on Low 2.7% down. A pair of main against itself moves by the same amount, so this is no change that can be measured. Sampling, polling, the step and the hand off are not touched.
+- One thing nearly went down as a rise: script time on Medium and Low first read 20 to 49% up. With the pages opened the other way round it read 6% down, and main against main read 8% down. It is the rig.
+- DRIVING against flying past the same cars from the same places: Drift Matsuri High 188 to 164 draw calls, Low 144 to 111; Ryusei Ring High 111 to 112, Low 68 to 71. The cars' own step is 0.4 to 0.5 ms a frame on this machine.
+- The mirrors in the seat are a fixed picture, because a live one is another pass.
+- Input to screen on a real machine has not been read.
+
+### What went wrong
+
+- The bots crashed on 35 of the first 112 circuit drives. The flat maps had never asked them about a crest, a dip at speed or a road eight metres wide. They now read the rise of the road. The same terms made chasing worse on the flat maps, so they are used only where the road has a rise. Four stretches were wrong for drifting and were swapped for others rather than the bots being let off.
+- A film lens stood behind an advertising hoarding, because the test for a clear view knew trees and not barriers.
+- Changing from race car to drift car showed a quad in between on a slow machine. The old car now stays until the new one is there.
+- Race on another circuit went back to the garage. The shell learned to open every game on its set up page and the race had already begun. Found here and on the circuits' branch in the same hour; theirs is the fix kept.
+- A comment in the bench said its angles came from films of drivers. They did not. It now says they are a judgement.
+- A heavier car (1230 kg) was tried for a calmer tail and put back: more of the chasing bots failed.
+- A steering damper was tried for a rim let go at speed. It made it worse and is not in.
+
+### Checks this turn, on this tree
+
+- `check:drive` 244 passed. `check:wheel` 60. `bench:drift` 54 of 54.
+- `minigames-check` `drive`, `drivetouch`, `drivewheel`, `drivecircuit`, `gttrack`, `pattern`: all passed.
+- `lint:boot`, `lint:preload`, `lint:3d`: clean.
+- Before the last join and not again since: `together-shots` `drive` and `drivecircuit` passed; `gt` passed but for one 404, because the board checked out here has no list for that circuit.
+- Not run: `npm run verify`.
+- No wheel has been plugged into it. The driver was written from the published reports and tried on a pretend wheel, so which way the force pulls, and how strong, are for the owner's hands.
+
+## 2026-12-22, GT racing: drive it, race it, film it, on Ryusei Ring and four classic circuits (draft, not on main)
+
+The owner, 12:58Z: "create a gt3 race track wher ei can race the cars vs bots or real people or chase all the same as the bikes but make a solid car racing sim mini game". 15:10Z: "Ensure this works on some classic gt3 tracks ..., ensure the driving sim is realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic, the SIM should rival AC with pure mod, set up a self verification loop comparing game play against reference gAmes ... good enough isn't done, keep going". 15:31Z: "work all night and return a master piece in the morning". None of it is a word for test, main or Steam.
+
+### What was built
+
+- FIVE CIRCUITS. Ryusei Ring, 2.57 km and wholly made up, and four on real ground: Eifelwald (20.8 km), Eifelwald Short (5.1), Parco Veloce (5.8) and Ardennes (7.0). The lines and widths are OpenStreetMap's and the TUM racetrack database's, the heights are measured terrain, and `scripts/gt-circuits.py` makes the four files from them, byte for byte. Every name on them, circuit and corner, is ours.
+- FOUR CARS with marques of our own, a V8, a V10, a flat six and a turbo, three paints each, on the model the drift cars share (`src/car/carmodel.js`, 480 Hz, plain JavaScript, no ABI and no build change).
+- THE RACE. A grid of twelve, lights, slipstream and dirty air, contact, track limits, a table, films cut like a broadcast. Rivals at four paces. Practice with the best lap beside you. Rooms of friends and bots on one set of lights.
+- THE WHEEL. Force from the front tyres' own aligning moment, scaled to the base, with the road's kerbs and the walls in it (the drift thread's `src/input/wheel.js`). Help in three steps, from a car that brakes for the corners to ABS and traction control only.
+- FILMING. The pack is there to be chased with a quad on all five, judged as the bikes are.
+- The set up page, results, pause and buttons are `docs/mini-games-pattern.md`'s, with a Track row that draws the circuit from above.
+
+### How it was held to the real thing
+
+- `npm run bench:gt`: 67 numbers in 67 bands. 0 to 100 in 2.9 to 3.9 s, 0 to 200 in 8.8 to 9.7, flat out 281 to 285 km/h, 200 to nothing in 76 to 79 m, 1.46 g in a slow corner and 2.04 to 2.14 at 200. The rim is 5.2 to 7.9 Nm at its heaviest; the maker of one wheel base says 6 to 8 for a GT3.
+- Laps by a bot in each car against the quickest of a real field: Parco Veloce 1:49.1 (Monza 1:45.4), Ardennes 2:17.5 (Spa 2:15.5), Eifelwald Short 1:57.1 (1:53.7), Eifelwald 6:28.0. That last one has no GT3 lap of its own to be held to: 6:38 is an estimate, from the 8:11.1 pole of the 24 hours over the longer course.
+- Benchmarks looked at for how they play: Assetto Corsa with Pure, ACC, Gran Turismo 7, iRacing, Automobilista 2, Forza; for the look, Need for Speed Unbound, Auto Modellista, Inertial Drift, art of rally.
+
+### What was wrong, found by the checks, and fixed
+
+- Rivals queued behind a stopped car for ever. The first cure took the whole standing grid for stopped cars and the player for one of them; now a car is stopped when it has been still a second and a half.
+- On the long circuit Full help ran wide bend after bend. It looks 0.7 s ahead now, and a whole lap is clean in all four cars.
+- In a room nobody saw your car. The game had a method called `film`, and the shell takes a game with a `film` for one being watched. The release thread fixed the same thing in main.js in the same hour.
+- The film's last two bends were filmed from a pole on the other side of the circuit: the hand over from one camera to the next knew nothing of the line, where the lap's metres begin again. And poles are asked now whether they see over the hoardings (`overWalls`, a check on all five).
+- Low graphics linked a shader and sent three pictures at the first puff of smoke, in the middle of a race. All of it is made on the grid now, and so is the driver's seat. `rounds-check` reads none.
+- Corner signs read backwards from behind.
+- Draw calls on Low were up to 302 on the real circuits. Bigger squares of land, walls and boards, and tyres and chalk not drawn far off, made it 91 to 170.
+- Race on another circuit landed back in the garage.
+- Some corner names were translations of real ones and one sign had a real nickname on it, after I had told another thread they were all ours. They are now.
+
+### For the latency rule
+
+- FLYING: no change. Nothing of this is in the flight loop, the input path, the plant or the module; the game is fetched when somebody opens it.
+- ON THE CIRCUITS, drawn in software with no GPU, so proxies: Low 91 to 170 draw calls and 200 to 340 thousand triangles (the town on Low is 110 and 80 thousand), High 122 to 263 and 0.5 to 1.1 million. The game's own work is 0.5 to 1.1 ms a frame. Input to screen on a real machine has not been read, and more triangles than the town on Low is the thing to look at there.
+
+### Not done
+
+- NOT DRIVEN BY A PERSON, and not on a real Simagic: the wheel was tested against a pretend 12 Nm base.
+- Sounds were measured and not heard. New words are in English only.
+- Whether shapes this close to real circuits may ship in the paid Steam game is the owner's to say. Ryusei Ring needs no word.
 ## 2026-12-22, Ryujin Point: the full verify, and its words in the nine Steam languages
 
 `npm run verify` was run on 96c39b8: 17 of 18 pass. Check 1 is skipped (no
@@ -79808,8 +79895,8 @@ of 6, 28 and 6 seconds to 40, 29 and 29.
 **Hitting every key beat surfing.** Tiny hops, turned half round by whatever
 was held, were worth more than a turn off the lip. An air is worth all of it
 from about a second off the water now and a fifth of it for a hop, and one the
-help had to straighten at the water is worth less. Random hands went from 6.1
-a wave to 4.2 on the default waves, and the people who surf it are where they
+help had to straighten at the water is worth less. Random hands went from 5.5
+a wave to 4.4 on the default waves, and the people who surf it are where they
 were. They still win a share of heats against the three in Assisted, so those
 three now start as easy as before and get a little better each heat for five.
 
@@ -79817,5 +79904,33 @@ Tried and taken out again: making the brake in Assisted bring them down the
 wall on the giants. It saved some falls and cost most of the barrels. The
 giants stay hard, and the check says so.
 
-Seven checks for all of it in `check:surf` (69 now). On the model as it was,
+Six checks for all of it in `check:surf` (69 now). On the model as it was,
 four of them fail.
+
+## 2026-12-23, Downhill, round five: longer tracks, and the bikes in nine languages (draft, not on main)
+
+The owner, 2026-12-22 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night and return a master piece in the morning". Not a go ahead for test, main or Steam, and none was taken. The weakest thing on the last list was that a run was over in 35 seconds.
+
+### What changed
+
+- BOTH TRACKS ARE HALF AS LONG AGAIN. Sakamichi Steps is 653 m (it was about 450) and Raijin Ridge 713 m. The old middles stand where they stood. New in the town: a cherry avenue and a gap over a lantern street at the top, and before the harbour stairs an ice house ridden through, a slipway gap over water, a loading dock and a net yard. New on the ridge: a log deck and the drop off it, a boulder run, twin jumps and a fern gully before the arena. A run ridden well is about 52 s in the town and 48 s on the ridge.
+- MEDALS set again for the new lengths (`src/game/ridegoals.js`), by the same rule as before: bronze is a clean first run, silver wants the corners held or the jumps worked, gold wants both. Saved bests keep their key, because no build with the short tracks ever reached a player.
+- NINE LANGUAGES. Every word of the ride is in `scripts/i18n/source.json` and the nine Steam languages, 188 lines, in one block. `ride.js` puts them through `tr()` where they are written, because the page's own translator stands down in flight. In English `tr()` hands its string back.
+- A long line called across the screen is set smaller and in two level lines. In German and Japanese three tricks at once ran off both sides.
+- The results at 1024 by 600 pushed the last buttons off the foot of the panel, in English too, now that there are ten splits. They are in two columns in a short window.
+- WALLS ARE HEARD. An alley, the arcade and the ice house throw the sound back: one short echo, one decibel up when rolling and two and a half on a hard landing, nothing in the open. Rendered and measured; not heard by a person.
+
+### Limits in the checks that moved, and why
+
+`check:ride` gave a run 45 s to finish and now gives 114 ms a metre, which is the same pace over the new length. `check:downhill` held a track to its old length and a rider's loop to its old time, and now holds 600 to 800 m and 240 s. Those numbers described the short tracks. No limit on speed, crashes, gaps, clearances or cost was touched.
+
+### What went wrong
+
+- A market tent stood on the new loading dock. The hairpin is wider and a tent now asks whether its place is clear.
+- The arena jump's old trench, 130 m wide, cut a canyon through the new twin jumps. A trench can now be told how far it reaches.
+- The longer town first drew a quarter more triangles. The near dressing of the lattice houses now stops at 11 m and the heaped plants are coarser balls: 9 percent more, where the view is longest.
+- Two things a check could not see were found by looking at the results page in German: the flash and the panel's foot, above. Both have a check or a rule now.
+
+### For the latency rule
+
+Frames paired against the shorter tracks at the same places, drawn in software with no GPU, so ratios and not times. Town: High 0 to +6 percent and -2 the second time, Medium +8, Low -4. Ridge: High 0, Low -4. Draw calls +1 to 2. The words are translated when something is called and not in a frame, and the style line is now made only when it changes. Flying any other map loads none of this. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.

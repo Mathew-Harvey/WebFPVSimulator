@@ -306,6 +306,9 @@ export function paintCar(B, L, size = 2048) {
     gold: [shade(L.wheel ?? 0xd9a441, 0), 'paint'],
     rubber: ['#322e3a', 'matte'],
     brake: ['#77727f', 'disc'],
+    /* the inside: what faces the sun, and what is over the head */
+    flock: ['#736a7e', 'matte'],
+    cloth: ['#5c5369', 'matte'],
   });
   return P.texture();
 }

@@ -25,6 +25,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
+import { fold, keyOf } from '../src/i18n/i18n.js';
 import { RideModel, RIDE_STEP, riderSticks } from '../src/game/ridemodel.js';
 import { courseOf, legAt } from '../src/maps/downhill/course.js';
 import { rivalOf } from '../src/game/riderival.js';
@@ -48,7 +50,7 @@ function run(id, mode, hands = null, skill = 0.8) {
   const st = {};
   const out = { crashes: [], tricks: [], ms: 0, m };
   let t = 0;
-  while (m.s < m.course.finishS && t < 200) {
+  while (m.s < m.course.finishS && t < 400) {
     riderSticks(m, skill, st);
     st.hop = false;
     st.flip = 0;
@@ -390,7 +392,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   console.log(`${id}, by a person`);
   for (const keys of [false, true]) {
     const a = run(id, 'manual', person(0.2, 0.1, keys), 0.6);
-    check(`by hand on ${keys ? 'the keyboard' : 'a stick'}, a fifth of a second late, no crash`, a.crashes.length === 0 && a.ms < 45000, `${(a.ms / 1000).toFixed(1)} s ${a.crashes.join(', ')}`);
+    check(`by hand on ${keys ? 'the keyboard' : 'a stick'}, a fifth of a second late, no crash`, a.crashes.length === 0 && a.ms < 114 * courseOf(id).finishS, `${(a.ms / 1000).toFixed(1)} s ${a.crashes.join(', ')}`);
   }
   const weave = run(id, 'assist', (m, st, t) => {
     Object.assign(st, { pedal: 1, brake: 0, steer: Math.floor(t * 0.7) % 2 ? 1 : -1, keys: true, pop: false });
@@ -402,7 +404,7 @@ for (const id of ['dhsteps', 'dhridge']) {
   const lost = run(id, 'manual', (m, st) => {
     Object.assign(st, { pedal: 1, brake: 0, steer: 0, pop: false });
   });
-  check('by hand with only W held, thrown at every corner, the bottom is still reached', lost.ms < 200000 && lost.crashes.length > 8, `${(lost.ms / 1000).toFixed(0)} s, ${lost.crashes.length} crashes`);
+  check('by hand with only W held, thrown at every corner, the bottom is still reached', lost.ms < 400000 && lost.crashes.length > 8, `${(lost.ms / 1000).toFixed(0)} s, ${lost.crashes.length} crashes`);
   const hands0 = new RideModel(courseOf(id), 'manual');
   const stuck = hands0.checks.filter((q) => q.v > 0).filter((q) => {
     /* put back there, and nothing but the pedal: over what it is for? */
@@ -524,9 +526,38 @@ for (const id of ['dhsteps', 'dhridge']) {
   check('and a crash takes it at once', m.flow === 1 && m.style === 300);
   m.fresh();
   check('a new run starts from none of it', m.style === 0 && m.flowTop === 1 && m.tight === 0 && m.stunts === 0);
-  const r = (o) => coach('dhsteps', { ms: 34650, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
-  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 32000 })), r({}));
+  const r = (o) => coach('dhsteps', { ms: 55950, crashes: 0, mode: 'assist', tight: 0, stunts: 0, corners: 7, ...o });
+  check('the tip after a run is about that run', /^0\.25 to Silver\. Hold the inside/.test(r({})) && /Stay on the bike/.test(r({ crashes: 1 })) && /pick Assisted/.test(r({ crashes: 4, mode: 'manual' })) && /Hold Hop/.test(r({ tight: 5 })) && /Link them/.test(r({ tight: 5, stunts: 4 })) && /^Gold/.test(r({ ms: 52000 })), r({}));
   check('no time yet is a rider with the first medal to win', nextMedal('dhridge', 'manual', 0).name === 'Bronze' && nextMedal('dhridge', 'manual', 30000) === null && medalsOf('nowhere', 'assist', 1000) === 0);
+}
+
+/*
+ * THE WORDS, in every language Steam sells. The page's own translator stands
+ * down in flight, so a word the ride writes in English and nobody put in
+ * scripts/i18n/source.json stays English for good, and nothing else says so.
+ * (npm run lint:i18n holds every language to that list.)
+ */
+{
+  const src = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const known = new Set(Object.keys(JSON.parse(src('scripts/i18n/source.json'))));
+  const quoted = (code) => [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
+  const ride = src('src/game/ride.js');
+  const said = new Set([
+    ...quoted(ride.slice(ride.indexOf('export const MODE_NAMES'))),
+    ...quoted(src('src/game/ridegoals.js')),
+    ...src('src/game/ridemodel.js').split('\n').filter((l) => /this\.(crash|paid)\(/.test(l)).flatMap(quoted),
+    ...['dhsteps', 'dhridge'].flatMap((id) => courseOf(id).zones.map((z) => z.name)),
+    ...src('src/maps/downhill/bikes.js').split('\n').filter((l) => /^ {2}\['[A-Z]/.test(l) && /Marigold/.test(l)).flatMap(quoted),
+    ...src('src/maps/downhill/index.js').split('\n').filter((l) => /await step\(|find: '/.test(l)).flatMap(quoted),
+    ...quoted(src('src/ui/ridecover.js').split('const SURF_KEYS')[0].split('const TIPS_KEYS')[1]),
+  ].flatMap((s) => s.split('\\n')).map(fold)
+    /* a word on the screen starts with a capital or has a hole in it: the
+     * rest are class names, and a key's code is one word with two capitals */
+    .filter((s) => (/^[A-Z][a-z]|^[A-Z] /.test(s) || /\{0\}/.test(s)) && !/^[A-Z][a-z]+[A-Z]/.test(s) && !/^(Space|Enter|INPUT)/.test(s)));
+  /* what the ride never paints: 'Air' is called Clean */
+  said.delete('Air');
+  const lost = [...said].filter((s) => !known.has(keyOf(s)));
+  check('every word a rider reads is in the list the languages are held to', said.size > 150 && lost.length === 0, lost.length ? lost.join(' | ') : `${said.size} of them`);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

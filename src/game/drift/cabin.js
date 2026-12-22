@@ -52,6 +52,8 @@ const RIM = 0.168;
 const REACH = 0.5;
 const DROP = 0.295;
 const TILT = -0.36;
+/* How far the hood over the dials stands up from the dash. */
+const HOOD = 0.095;
 /* How far each hand goes round with the wheel before it takes it again,
  * clockwise positive: the right one goes down further than it goes up. */
 const FAR = [[-1.75, 1.25], [-1.25, 1.75]];
@@ -165,15 +167,18 @@ export class Cabin {
     const dx = hx + 0.74;
     const dy = Math.min(ey - 0.205, foot + 0.04);
     const shelf = [];
+    const face = [];
     for (let i = 0; i <= 16; i += 1) {
       const z = -0.78 + (i / 16) * 1.56;
       const hood = Math.max(0, 1 - ((z - SIDE) / 0.23) ** 4);
+      const up = hood * HOOD;
       shelf.push([
-        [K.foot - 0.02, foot + 0.015, z], [(K.foot + dx) / 2 + 0.04, Math.max(foot, dy) + 0.015 + hood * 0.05, z],
-        [dx - 0.05 * hood, dy + hood * 0.075, z], [dx - 0.075 * hood - 0.03, dy - 0.025 + hood * 0.075, z], [dx - 0.02, dy - 0.05, z], [dx - 0.02, dy - 0.36, z],
+        [K.foot - 0.02, foot + 0.015, z], [(K.foot + dx) / 2 + 0.04, Math.max(foot, dy) + 0.015 + hood * 0.055, z], [dx - 0.05 * hood, dy + up, z],
       ]);
+      face.push([[dx - 0.05 * hood, dy + up, z], [dx - 0.075 * hood - 0.03, dy - 0.025 + up, z], [dx - 0.02, dy - 0.05, z], [dx - 0.02, dy - 0.36, z]]);
     }
-    S.sheet('dark', shelf, false);
+    S.sheet('flock', shelf, false);
+    S.sheet('cloth', face, false);
     S.box({ x: 'body', y: 'ink', z: 'ink' }, [dx - 0.045, dy - 0.125, -0.76], [dx - 0.015, dy - 0.06, SIDE - 0.25]);
     /* the middle: two vents, a row of switches under covers, a big button */
     S.box({ x: 'carbon', y: 'ink', z: 'ink' }, [dx - 0.075, dy - 0.36, -0.17], [dx - 0.02, dy - 0.135, 0.09]);
@@ -184,7 +189,7 @@ export class Cabin {
     S.tube('steel', [dx - 0.082, dy - 0.245, -0.09], [dx - 0.07, dy - 0.245, -0.09], 0.03, 14);
     S.tube('red', [dx - 0.095, dy - 0.245, -0.09], [dx - 0.08, dy - 0.245, -0.09], 0.021, 14);
     /* what holds the dials */
-    S.box({ x: 'ink', y: 'ink', z: 'ink' }, [dx - 0.055, dy - 0.13, SIDE - 0.215], [dx - 0.02, dy + 0.045, SIDE + 0.215]);
+    S.box({ x: 'ink', y: 'ink', z: 'ink' }, [dx - 0.034, dy - 0.15, SIDE - 0.215], [dx - 0.02, dy + 0.045, SIDE + 0.215]);
     /* the column */
     S.tube('ink', [dx, ey - DROP - 0.1, SIDE], [hx + REACH + 0.06, ey - DROP - 0.015, SIDE], 0.045, 10, 0.04);
 
@@ -202,7 +207,7 @@ export class Cabin {
       S.quad('dark', door[0], door[1], door[2], door[3]);
       S.quad('dark', door[3], door[2], door[1], door[0]);
       S.box({ x: 'body', y: 'body', z: 'body' }, [hx - 0.35, belt - 0.27, s > 0 ? w - 0.05 : -w - 0.0], [K.foot - 0.22, belt - 0.1, s > 0 ? w : -w + 0.05]);
-      S.tube('ink', [K.foot - 0.03, belt + 0.004, s * (K.z0 + 0.01)], [hx - 0.75, belt + 0.004, s * (w - 0.01)], 0.024, 8, 0.024, false);
+      S.tube('flock', [K.foot - 0.03, belt + 0.004, s * (K.z0 + 0.01)], [hx - 0.75, belt + 0.004, s * (w - 0.01)], 0.024, 8, 0.024, false);
       /* the door's cross */
       S.tube('accent', [K.foot - 0.25, belt - 0.4, s * (w - 0.1)], [hx - 0.5, belt - 0.03, s * (w - 0.1)], 0.02, 10, 0.02, false);
       S.tube('accent', [K.foot - 0.2, belt - 0.08, s * (w - 0.1)], [hx - 0.5, belt - 0.36, s * (w - 0.1)], 0.02, 10, 0.02, false);
@@ -219,8 +224,8 @@ export class Cabin {
     S.tube('accent', [hx - 0.55, roof - 0.065, -K.z1 + 0.03], [hx - 0.55, roof - 0.065, K.z1 - 0.03], 0.021, 10, 0.021, false);
     const up = (x, z) => [x, f.roof(x) - 0.014, z];
     const lid = [[up(K.top + 0.03, -K.z1 - 0.01), up(K.top + 0.03, K.z1 + 0.01)], [up(K.top - 0.02, -K.z1), up(K.top - 0.02, K.z1)], [up(hx - 0.7, -K.z1), up(hx - 0.7, K.z1)]];
-    S.sheet('dark', lid, false);
-    S.sheet('dark', lid, true);
+    S.sheet('cloth', lid, false);
+    S.sheet('cloth', lid, true);
     /* a mirror on the screen: glass that shows sky, not a second picture */
     S.box('ink', [K.top - 0.0, top - 0.105, -0.1], [K.top + 0.03, top - 0.05, 0.1]);
     S.tube('ink', [K.top + 0.02, top - 0.05, 0], [K.top + 0.02, top, 0], 0.008, 6);
@@ -246,7 +251,7 @@ export class Cabin {
       [K.top - 0.002, top - 0.099, 0, 0.094, 0.043],
       [mx - 0.055, my + 0.05, mz + 0.1, 0.074, 0.044], [mx - 0.055, my + 0.05, -mz - 0.1, 0.074, 0.044],
     ]);
-    this.dials(car, dx - 0.057, dy - 0.042);
+    this.dials(car, dx - 0.057, dy - 0.052);
     this.plate(dx - 0.047, dy - 0.0925);
     this.rim(mesh, hx, ey);
     this.levers(mesh, hx, dy);
@@ -395,7 +400,7 @@ export class Cabin {
     this.mine.push(g);
     const m = new THREE.Mesh(g, this.face);
     m.name = 'cabin:plate';
-    m.position.set(x, y, SIDE - 0.25 - 0.36);
+    m.position.set(x, y, SIDE - 0.25 - 0.28);
     m.rotation.set(0, -Math.PI / 2, 0);
     m.frustumCulled = false;
     this.group.add(m);

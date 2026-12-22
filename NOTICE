@@ -314,6 +314,26 @@ wear after the scarf (cat ears, bow, sakura, star clips, the prop beanie's
 propeller, shades and halo) are drawn in code in src/net/avatar.js, and are
 this repository's own, under its licence.
 
+## The GT circuits' roads and hills
+
+    Files       src/maps/gtring/real/ (eifel.js, eifelgp.js, ardennes.js, parco.js)
+    Lines       OpenStreetMap, (c) OpenStreetMap contributors, for eifel.js;
+                the TUM racetrack database
+                (https://github.com/TUMFTM/racetrack-database) for the other
+                three, itself made from OpenStreetMap
+    Heights     Terrain Tiles on AWS (EU-DEM, SRTM and others), produced using
+                Copernicus data and information funded by the European Union
+    Licence     Open Database Licence 1.0 (https://opendatacommons.org/licenses/odbl/)
+                for what is OpenStreetMap's; LGPL-3.0 for the TUM database
+    Placed by   the outlines in f1-circuits.geojson by bacinger (MIT), used to
+                find where on the earth the TUM lines lie; none of it is here
+
+Each of the four holds where a real road runs, how wide it is and how high it
+lies, thinned and packed. As data drawn from an open database they stay under
+that database's own licence, and anybody may take them on the same terms. What
+stands beside the road, every sign, every colour and every name in the game is
+the project's own, and none of the places has anything to do with WebFPV.
+
 ## three.js
 
     Upstream    https://github.com/mrdoob/three.js

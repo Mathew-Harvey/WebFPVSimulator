@@ -26,6 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { trf } from '../../i18n/i18n.js';
 import {
   P, POSE, lerpPose, poseOf,
 } from '../../car/drawncar.js';
@@ -552,7 +553,7 @@ export class Take {
       D.hud.box.classList.add('is-film');
     }
     const by = [...this.by];
-    const names = by.length > 1 ? `${by.slice(0, -1).join(', ')} and ${by[by.length - 1]}` : by[0];
+    const names = by.length > 1 ? trf('{0} and {1}', by.slice(0, -1).join(', '), by[by.length - 1]) : by[0];
     this.screen = new FilmScreen(D.env.root || D.root, {
       kicker: 'Your run',
       title: D.C.name,

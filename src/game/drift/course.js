@@ -427,7 +427,10 @@ export class Walls {
     if (!colliders) {
       return W;
     }
-    const K = colliders;
+    /* a map's own, before or after it is built for flying in */
+    const K = colliders.fr ? {
+      ax: colliders.fax, ay: colliders.fay, az: colliders.faz, bx: colliders.fbx, by: colliders.fby, bz: colliders.fbz, r: colliders.fr, box: colliders.fbox,
+    } : colliders;
     const probe = { i: -1 };
     const near = (x, z) => {
       find(C, x, z, probe, true);

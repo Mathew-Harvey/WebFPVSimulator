@@ -12575,7 +12575,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay('Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.words || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;

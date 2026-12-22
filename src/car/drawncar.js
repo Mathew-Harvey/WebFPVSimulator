@@ -180,7 +180,12 @@ export class DrawnCar {
     this.track = this.body.track ?? [0.78, 0.785];
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
-    this.heat = 0;
+    /* where its lamps are, for whoever lights the road after dark */
+    const B = this.body;
+    this.lamps = {
+      front: [-1, 1].map((k) => [B.nose + 0.06, 0.6, k * 0.56]),
+      rear: [-1, 1].map((k) => [B.tail - 0.04, 0.75, k * 0.56]),
+    };
     this.put(this.pose);
   }
 

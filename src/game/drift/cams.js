@@ -1,0 +1,237 @@
+/*
+ * cams.js: where the drift mode looks from. A slide is a car going one way
+ * and pointing another, so a lens has to choose, and each of these chooses
+ * for a reason.
+ *
+ *   chase    behind the way it is GOING more than the way it points, so the
+ *            whole flank is seen and the road ahead is where the eye is
+ *   low      the same, closer and lower: the show
+ *   bonnet   on the car, turned part of the way to where it is going, as a
+ *            driver looks through the side glass
+ *   quad     a drone pilot on the outside of the bend, banking
+ *
+ * NO LENS LAGS IN PLACE. A chase camera that trails on a spring puts the
+ * car a different distance away at every speed and every frame rate, and
+ * what a driver feels of that is late steering. So the lens is placed from
+ * the car the frame it is drawn, and only its turn round the car is eased.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import * as THREE from 'three';
+
+const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+const wrap = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+
+export const CAMS = ['chase', 'low', 'bonnet', 'quad'];
+export const CAM_NAMES = {
+  chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', quad: 'Bot quad camera',
+};
+const RIG = {
+  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.52, ease: 7.5 },
+  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.62, ease: 8.5 },
+};
+
+export class Cams {
+  constructor(clear, floor = () => 0) {
+    this.clear = clear;
+    this.floor = floor;
+    this.cam = [0, 0, 0, 0, 0, 1];
+    this.quat = new THREE.Quaternion();
+    this.useQuat = false;
+    this.fov = 60;
+    this.roll = 0;
+    this.yaw = null;
+    this.pull = 1;
+    this.shake = 0;
+    this.t = 0;
+    this.q = null;
+    this.e = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.a = [0, 0, 0];
+    this.b = [0, 0, 0];
+  }
+
+  cut() {
+    this.yaw = null;
+    this.q = null;
+    this.pull = 1;
+  }
+
+  bump(k) {
+    this.shake = Math.min(1, this.shake + k);
+  }
+
+  /* `p` a pose of src/car/drawncar.js; dt in s, 0 when paused. */
+  drive(kind, p, dt) {
+    this.t += dt;
+    this.shake = Math.max(0, this.shake - dt * 2.6);
+    const v = p[21];
+    if (kind === 'bonnet') {
+      this.bonnet(p, dt);
+    } else if (kind === 'quad') {
+      this.quad(p, dt);
+    } else {
+      this.chase(RIG[kind] || RIG.chase, p, dt, v);
+    }
+  }
+
+  /* The heading a lens goes by: the car's, turned `share` of the way to the
+   * way it is going. */
+  way(p, share) {
+    const head = Math.atan2(p[4], p[3]);
+    const v = p[21];
+    if (v < 2.5) {
+      return head;
+    }
+    const go = Math.atan2(p[28], p[27]);
+    let off = wrap(go - head);
+    /* going backwards is still looked at from behind */
+    off = clamp(off, -1.9, 1.9);
+    return head + off * share * clamp((v - 2.5) / 4, 0, 1);
+  }
+
+  chase(R, p, dt, v) {
+    const to = this.way(p, R.share);
+    if (this.yaw === null) {
+      this.yaw = to;
+    }
+    this.yaw += wrap(to - this.yaw) * (1 - Math.exp(-dt * R.ease));
+    const cx = Math.cos(this.yaw);
+    const cz = Math.sin(this.yaw);
+    const fast = clamp(v / 34, 0, 1);
+    const back = R.back * (1 - 0.1 * fast);
+    const at = this.a;
+    at[0] = p[0] + cx * 0.4;
+    at[1] = p[1] + 1.25;
+    at[2] = p[2] + cz * 0.4;
+    const to2 = this.b;
+    to2[0] = p[0] - cx * back;
+    to2[1] = p[1] + R.up;
+    to2[2] = p[2] - cz * back;
+    /* never through a wall: in close, and out again slowly */
+    let u = 1;
+    if (this.clear) {
+      const e = [0, 0, 0];
+      for (; u > 0.35; u -= 0.16) {
+        for (let k = 0; k < 3; k += 1) {
+          e[k] = at[k] + (to2[k] - at[k]) * (u + 0.07);
+        }
+        if (this.clear(at, e)) {
+          break;
+        }
+      }
+    }
+    this.pull = u < this.pull ? u : this.pull + (u - this.pull) * (1 - Math.exp(-dt * 2.4));
+    const C = this.cam;
+    const s = this.shake * this.shake;
+    const n = this.t * 31;
+    C[0] = at[0] + (to2[0] - at[0]) * this.pull + Math.sin(n) * 0.09 * s;
+    C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + Math.sin(n * 1.3 + 2) * 0.1 * s);
+    C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
+    C[3] = p[0] + cx * R.ahead;
+    C[4] = p[1] + R.look;
+    C[5] = p[2] + cz * R.ahead;
+    this.useQuat = false;
+    this.fov = R.fov + R.wide * fast;
+    this.roll = clamp(p[6] * 0.35, -0.03, 0.03);
+  }
+
+  bonnet(p, dt) {
+    const to = this.way(p, 0.3);
+    if (this.yaw === null) {
+      this.yaw = to;
+    }
+    this.yaw += wrap(to - this.yaw) * (1 - Math.exp(-dt * 14));
+    const hx = p[3];
+    const hz = p[4];
+    const C = this.cam;
+    const x = 0.62;
+    C[0] = p[0] + hx * x;
+    C[1] = p[1] + 1.12 + p[5] * x + Math.sin(this.t * 40) * 0.012 * this.shake;
+    C[2] = p[2] + hz * x;
+    this.useQuat = true;
+    this.e.set(-0.045 + p[5] * 0.7, -this.yaw - Math.PI / 2, -p[6] * 0.7);
+    this.quat.setFromEuler(this.e);
+    C[3] = C[0] + Math.cos(this.yaw) * 8;
+    C[4] = C[1];
+    C[5] = C[2] + Math.sin(this.yaw) * 8;
+    this.fov = 66 + 12 * clamp(p[21] / 34, 0, 1);
+  }
+
+  /* A pilot chasing: behind and outside, higher the faster, and it does lag,
+   * because that is what a quad does; for watching more than for driving. */
+  quad(p, dt) {
+    const go = this.way(p, 0.9);
+    const out = clamp(p[20], -0.7, 0.7);
+    const a = go + Math.PI + out * 0.75;
+    const back = 6.2;
+    const x = p[0] + Math.cos(a) * back;
+    const y = p[1] + 2.5;
+    const z = p[2] + Math.sin(a) * back;
+    if (!this.q) {
+      this.q = { x, y, z };
+    }
+    const k = 1 - Math.exp(-dt * 5.5);
+    this.q.x += (x - this.q.x) * k;
+    this.q.y += (y - this.q.y) * k;
+    this.q.z += (z - this.q.z) * k;
+    const C = this.cam;
+    C[0] = this.q.x;
+    C[1] = Math.max(this.floor(this.q.x, this.q.z) + 0.6, this.q.y);
+    C[2] = this.q.z;
+    C[3] = p[0] + p[27] * 0.06;
+    C[4] = p[1] + 0.7;
+    C[5] = p[2] + p[28] * 0.06;
+    if (this.clear) {
+      const at = [p[0], p[1] + 1.2, p[2]];
+      for (let u = 1; u > 0.35 && !this.clear(at, [C[0], C[1], C[2]]); u -= 0.16) {
+        for (let i = 0; i < 3; i += 1) {
+          C[i] = at[i] + (C[i] - at[i]) * 0.82;
+        }
+      }
+    }
+    this.useQuat = false;
+    this.fov = 74;
+    this.roll = clamp(-out * 0.22, -0.16, 0.16);
+  }
+
+  /* A lens that stands still by the road and follows, its zoom with it. */
+  stand(x, y, z, p, tight = 5.2) {
+    const C = this.cam;
+    C[0] = x;
+    C[1] = y;
+    C[2] = z;
+    C[3] = p[0] + p[27] * 0.05;
+    C[4] = p[1] + 0.62;
+    C[5] = p[2] + p[28] * 0.05;
+    const d = Math.hypot(C[3] - x, C[4] - y, C[5] - z);
+    this.useQuat = false;
+    this.roll = 0;
+    this.fov = clamp((2 * Math.atan(tight / 2 / Math.max(1, d)) * 180) / Math.PI, 13, 62);
+  }
+
+  aim(camera) {
+    if (this.useQuat) {
+      camera.quaternion.copy(this.quat);
+    } else if (this.roll) {
+      camera.rotateZ(this.roll);
+    }
+    if (Math.abs(camera.fov - this.fov) > 0.02) {
+      camera.fov = this.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+}

@@ -123,7 +123,7 @@ export class Reel {
     this.hearing = {
       v: 0, air: false, surface: dh.id === 'dhsteps' ? 'cobble' : 'dirt', braking: 0, pedalling: 1, scrape: 0, slip: 0, down: false, crowd: 0,
     };
-    this.sound = env.audio ? new RideSound(env.audio) : null;
+    this.sound = env.audio && dh.kind !== 'drift' ? new RideSound(env.audio) : null;
     this.bikes.filmOn(true);
     this.screen = new FilmScreen(root, {
       kicker: 'Your film', title: dh.course.name, line: env.line, ms: tape.ms, canvas: env.canvas, audio: env.audio, file: `webFPV ${dh.course.name}`,

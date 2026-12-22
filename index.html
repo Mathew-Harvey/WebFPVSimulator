@@ -2932,7 +2932,7 @@
       .gate-card-mg-infected { grid-area: inf; }
       /* The downhill courses' ride mode (src/game/ride.js): the clock on a
          slip of paper, the call lettered across the middle. */
-      .is-riding .osd, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
+      .is-riding .osd, .is-riding .score-hud, .is-riding .banner, .is-riding .film-hud, .is-riding .touch-fly { display: none !important; }
       /* In a room the round's clock and best reel stay: the marks over the
          other quads and the pilot's own reel are the camera's. */
       .is-riding .df-hud > :is(.df-canvas, .df-me-panel, .df-call, .df-pop-call, .df-feed) { display: none !important; }
@@ -3013,12 +3013,12 @@
       .surf-hud .ride-time { font-size: 58px; line-height: .95; }
       .surf-hud .ride-tip { bottom: 92px; font-size: 16px; }
       .surf-meter { position: absolute; left: 50%; bottom: 40px; width: min(440px, 40vw); height: 12px; transform: translateX(-50%); border: 3px solid var(--ri); background: linear-gradient(90deg, #17659a 0 52%, var(--mint) 52% 78%, #ff6f5e 78%); box-shadow: 0 0 0 2px var(--cream), 5px 6px 0 var(--ri); }
-      .surf-meter span { position: absolute; top: 17px; font: 900 italic 13px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 4px var(--ri); paint-order: stroke fill; }
+      .surf-meter span { position: absolute; top: 20px; font: 900 italic 13px/1 var(--ui-font); color: var(--cream); -webkit-text-stroke: 4px var(--ri); paint-order: stroke fill; }
       .surf-meter span:nth-child(1) { left: 0; } .surf-meter span:nth-child(2) { left: 58%; } .surf-meter span:nth-child(3) { right: 0; }
-      .surf-meter .ride-dot { top: 50%; left: 0; transition: none; }
+      .surf-meter .ride-dot { top: 50%; left: 0; transition: none; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 3px; }
       .surf-meter.is-hot .ride-dot { background: var(--mint); }
       .surf-meter.is-now .ride-dot { background: #ff6f5e; animation: surf-now .22s steps(2) infinite; }
-      @keyframes surf-now { 50% { width: 26px; height: 26px; margin: -13px 0 0 -13px; } }
+      @keyframes surf-now { 50% { width: 24px; height: 24px; margin: -12px 0 0 -12px; } }
       .ride-hud.is-edit :is(.surf-meter, .surf-heat, .surf-note), .ride-hud.is-over :is(.surf-meter, .ride-gauge, .ride-tip) { display: none; }
       .surf-note { position: absolute; left: 50%; top: 36%; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 82vw); padding: 9px 16px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 5px 5px 0 var(--ri); font: 800 16px/1.35 var(--ui-font); text-align: center; }
       .surf-note:empty { display: none; }

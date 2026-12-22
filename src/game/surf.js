@@ -125,7 +125,7 @@ const SHOTS = {
   high: { at: [9, 12, 7], fov: 50, look: [-1, 0, -2] },
   boat: { at: null, fov: 17, look: [0, 2.6, -3] },
   tube: { at: [1.2, 0.5, -4.6], fov: 84, look: [-0.4, 0.9, 5] },
-  mouth: { at: [2.4, 0.5, 9.5], fov: 54, look: [-0.6, 1.2, 0] },
+  mouth: { at: [6.4, 0.2, 11], fov: 50, look: [1.2, 1.2, -1] },
 };
 const TURNS = ['chase', 'ahead', 'side', 'chase', 'high', 'boat', 'ahead'];
 const SHOT_S = 2.9;
@@ -425,14 +425,16 @@ export class Surf {
     this.state = 'over';
     this.overMs = 0;
     const fell = m.state === 'down';
+    this.fell = fell;
     if (this.sound) {
       this.sound.event('mark');
       if (v >= 6) {
         this.sound.cheer(v >= 8);
       }
     }
-    if (fell) {
-      this.note = NEXT_TIME[m.why] || '';
+    const early = !fell && m.z < 60;
+    if (fell || early) {
+      this.note = fell ? NEXT_TIME[m.why] || '' : (m.u > 76 ? 'You went over the back. Turn down before the top.' : 'It ran away from you. Stay near the lip, where it is steep.');
       this.noteMs = 3600;
     }
     this.showHeat();
@@ -470,7 +472,7 @@ export class Surf {
     const v = this.marks[this.marks.length - 1];
     H.heat.replaceChildren();
     const big = el('div', 'surf-mark');
-    big.append(el('b', '', mark(v)), el('span', '', shoutOf(v)));
+    big.append(el('b', '', mark(v)), el('span', '', this.fell ? 'WIPEOUT' : shoutOf(v)));
     const rows = el('div', 'surf-rows');
     this.table(rows);
     H.heat.append(big, rows);
@@ -1153,18 +1155,20 @@ export class Surf {
     const L = this.head || (this.head = { f: new THREE.Vector3(), n: new THREE.Vector3(), ready: false });
     const k = L.ready && dt > 0 ? 1 - Math.exp(-dt * 9) : (L.ready ? 0 : 1);
     L.ready = true;
-    this.v3.set(S.fx, S.fy * 0.75, S.fz + 0.25).normalize();
+    /* the eyes go down the line, where the wave is going, more than the board
+     * does: in the barrel that is the way out of it */
+    this.v3.set(S.fx + (S.tube ? 0.35 : 0), S.fy * (S.tube ? 0.15 : 0.5), S.fz + (S.tube ? 1.6 : 0.55)).normalize();
     L.f.lerp(this.v3, k).normalize();
-    this.v3.set(S.nx * 0.62, S.ny * 0.62 + 0.38, S.nz * 0.62).normalize();
+    this.v3.set(S.nx * 0.45, S.ny * 0.45 + 0.55, S.nz * 0.45).normalize();
     L.n.lerp(this.v3, k).normalize();
-    const tall = 1.95 - 0.55 * this.people.all[this.people.SELF].s[0];
+    const tall = 1.8 - 0.5 * this.people.all[this.people.SELF].s[0];
     const cam = this.cam;
-    cam[0] = S.x + S.nx * tall + S.fx * 0.34;
-    cam[1] = S.y + S.ny * tall + S.fy * 0.34;
-    cam[2] = S.z + S.nz * tall + S.fz * 0.34;
+    cam[0] = S.x + S.nx * tall + S.fx * 0.3;
+    cam[1] = S.y + S.ny * tall + S.fy * 0.3;
+    cam[2] = S.z + S.nz * tall + S.fz * 0.3;
     this.v3.copy(L.f).multiplyScalar(8);
     this.fv.set(cam[0], cam[1], cam[2]);
-    this.v3.add(this.fv).addScaledVector(L.n, -1.5);
+    this.v3.add(this.fv).addScaledVector(L.n, S.tube ? 0.3 : -1.9);
     cam[3] = this.v3.x;
     cam[4] = this.v3.y;
     cam[5] = this.v3.z;
@@ -1263,6 +1267,11 @@ export class Surf {
       q.set = set;
       q.cut = Boolean(friend);
       q.shot = friend ? '' : (was === 'tube' ? (turn % 2 ? 'tube' : 'mouth') : TURNS[turn % TURNS.length]);
+      if (q.shot === 'boat' && F.slice(i, i + Math.ceil(SHOT_S * 30)).some((f) => f.u > 73)) {
+        /* over the back or off the lip, and the ski in front would see only
+         * the wall */
+        q.shot = 'high';
+      }
       if (friend) {
         this.edit.by.add(q.f.name);
       }
@@ -1344,10 +1353,14 @@ export class Surf {
       this.off = null;
     }
     if (!W.at) {
-      /* a boat in the channel, on the swell */
-      cam[0] = S.x + 34;
+      /* a ski out on the shoulder with a long lens, on the swell: it keeps
+       * its distance, and the lens keeps the wave's height in the frame */
       cam[1] = 4.5 + 0.5 * Math.sin(this.t * 0.9);
-      cam[2] = 236;
+      cam[2] = Math.min(240, S.z + 64);
+      /* clear of the same wave's front further down the line, which bows */
+      cam[0] = S.x + 34 + Math.max(0, B.bow(S.z) - B.bow(cam[2]));
+      const far = Math.hypot(cam[0] - S.x, cam[2] - S.z);
+      this.fov = (360 / Math.PI) * Math.atan((B.size.h * 0.62) / far);
     } else {
       const drift = 1 - 0.05 * clamp((e.t - e.from) / SHOT_S, 0, 1.4);
       const big = 0.82 + B.size.h * 0.014;
@@ -1455,6 +1468,8 @@ export class Surf {
     flag('replay', H.box, 'is-edit', Boolean(this.edit));
     flag('over', H.box, 'is-over', this.state === 'over');
     if (this.edit) {
+      H.wipe.hidden = true;
+      L.wipe = -1;
       return;
     }
     put('best', H.best, `Wave ${Math.min(WAVES, this.wave + 1)} of ${WAVES}, ${SET[((m.k % SET.length) + SET.length) % SET.length].name}`);

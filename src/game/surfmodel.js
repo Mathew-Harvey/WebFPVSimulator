@@ -304,6 +304,14 @@ export class SurfModel {
     }
     this.lean += (steer - this.lean) * ease;
     this.quit = clamp(st.stall, 0, 1);
+    this.brake = this.quit;
+    this.gas = clamp(st.drive, 0, 1);
+    if (riding && this.mode === 'assist') {
+      /* the back foot lets up before the board is too slow to stay on the
+       * wall, and the front one leans in when the barrel is shutting */
+      this.brake *= clamp((this.ride - 1.2) * 2, 0, 1) * clamp((this.rel - 9) / 2.5, 0, 1) * clamp((0.9 - this.high) / 0.2, 0, 1);
+      this.gas = Math.max(this.gas, 0.8 * clamp((this.ph - 1.05) / 0.7, 0, 1));
+    }
     let spring = 0;
     if (st.pop) {
       this.load = Math.min(1, this.load + dt / LOAD_S);
@@ -361,8 +369,8 @@ export class SurfModel {
     const yaw = this.lean * Math.min(TURN, TURN_G / fast) * clamp(al / 5, 0.25, 1);
     this.yaw = yaw;
     this.yawBy(yaw * dt);
-    const drive = clamp(st.drive, 0, 1);
-    const stall = clamp(st.stall, 0, 1);
+    const drive = this.gas;
+    const stall = this.brake;
     const kd = DRAG * (1 - DRIVE * drive) + STALL * stall + S.foam * 0.006;
     const hold = along * (kd * al + DRAG_SLOW + STALL_SLOW * stall);
     const rail = clamp(across * RAIL_K, -RAIL, RAIL);
@@ -584,7 +592,12 @@ export class SurfModel {
     }
     /* how high it may go: less of the wall once the lip is on its way */
     const top = this.ph > -0.7 ? clamp(0.7 - (this.ph + 0.7) * 0.22, 0.5, 0.7) : 0.7;
-    const near = st.pop || (st.stall > 0.5 && steer > 0.5) ? 0 : clamp((this.high - top + this.climb * 0.014) / 0.1, 0, 1);
+    let near = st.pop || (st.stall > 0.5 && steer > 0.5 && this.ph < -0.9 && this.ride > 2.5) ? 0 : clamp((this.high - top + this.climb * 0.014) / 0.1, 0, 1);
+    if (this.ph > -0.3) {
+      /* under the lip a height says little, since the wall leans out over
+       * itself: how far round it the board has got is what matters */
+      near = Math.max(near, clamp((this.u - (C_ROOF - 13) + this.climb * 0.55) / 5, 0, 1));
+    }
     if (near > 0) {
       out += (Math.min(out, this.trim(0.35, -0.3)) - out) * near;
     }
@@ -678,6 +691,10 @@ export class SurfModel {
     this.state = 'out';
     this.clean = clean;
     this.made = clean && this.z > Z_OUT - 70;
+    if (this.made) {
+      /* all the way down the point is worth something on its own */
+      this.score('made', 'All the way', 1.25);
+    }
     this.event = 'out';
     this.downMs = 0;
   }

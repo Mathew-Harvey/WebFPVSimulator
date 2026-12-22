@@ -37,6 +37,7 @@
  */
 
 import * as THREE from 'three';
+import { GRASS_CODE } from '../downhill/light.js';
 import {
   COLS, C_CREST, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, SET, STRIDE, X_BEACH, X_IN, Z_LINE,
 } from './wave.js';
@@ -413,11 +414,11 @@ void main() {
   float l1 = texture2D( uPat, gq ).a;
   bump += 0.55 * ( l1 - texture2D( uPat, gq + tw * 1.6 ).a );`}
   float up = 0.5 + 0.5 * n.y;
-  float tone = 0.5 + 0.95 * bump * ( 0.35 + 0.65 * solid ) + 0.3 * ( up - 0.55 ) + 0.36 * lit + 0.3 * through - 0.3 * shade + 0.12 * ( l0 - 0.5 );
+  float tone = 0.4 + 1.7 * bump * ( 0.3 + 0.7 * solid ) + 0.24 * ( up - 0.55 ) + 0.2 * lit + 0.3 * through - 0.3 * shade + 0.5 * ( l0 - 0.42 ) * solid;
   vec3 paper = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, cut( 0.3, tone ) );
   paper = mix( paper, uFoam, cut( 0.52, tone ) );
   paper *= mix( vec3( 1.0 ), uSunC * 1.12, 0.3 * lit + 0.25 * cut( 0.86, tone ) );
-  float crack = ( 1.0 - cut( 0.13, l0 * 0.8 + l1 * 0.2 ) ) * solid * near;
+  float crack = ( 1.0 - cut( 0.2, l0 * 0.75 + l1 * 0.25 ) ) * solid * near;
   paper = mix( paper, uFoamShade * vec3( 0.42, 0.55, 0.85 ), crack * 0.75 );
   col = mix( col, paper, white );
 
@@ -428,7 +429,9 @@ void main() {
       col *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, d ) );
     }
   }
-  gl_FragColor = vec4( seaAir( col, vW ), 1.0 );
+  /* the pen draws the edge of the water and never the folds in the paper:
+   * white water is a heap, and a heap's lines are its own shading */
+  gl_FragColor = vec4( seaAir( col, vW ), white * smoothstep( 0.4, 0.7, foam ) > 0.5 ? ${GRASS_CODE.toFixed(2)} : 1.0 );
 }
 `;
 

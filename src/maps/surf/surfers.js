@@ -597,7 +597,9 @@ export function buildSurfers(at, low = false) {
       const key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
       mat.onBeforeCompile = (sh, r) => {
         was.call(mat, sh, r);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.66, 0.76, 0.86 ) + vec3( 0.008, 0.012, 0.03 ) );
+        sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `/* a head the lens is inside of is not drawn over it */
+if ( dot( vViewPosition, vViewPosition ) < 0.4 ) discard;
+outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.74, 0.8, 0.88 ) + vec3( 0.01, 0.014, 0.03 ) );
 #include <opaque_fragment>`);
       };
       mat.customProgramCacheKey = () => `${key}|surfer`;

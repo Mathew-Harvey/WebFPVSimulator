@@ -658,6 +658,6 @@ export function makeBreak(sizeId = 'heavy') {
   return {
     size: S, speed, wavelength, froude, fall, span, period: PERIOD, set: SET,
     tables: { pitch, crumble }, lines, reach,
-    timeOf, crestX, phaseAt, peelZ, lineAt, point, nearest, depth, waveOver,
+    timeOf, crestX, bow, phaseAt, peelZ, lineAt, point, nearest, depth, waveOver,
   };
 }

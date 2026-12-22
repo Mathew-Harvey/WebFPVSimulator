@@ -49,6 +49,7 @@ varying vec3 vW;
 const FRAG = `
 ${HEAD}
 uniform vec3 uFoam, uFoamShade, uSunC;
+uniform sampler2D uPat;
 ${SEA_AIR}
 float ball( vec2 p, vec2 at, float r ) { return length( p - at ) - r; }
 void main() {
@@ -71,13 +72,17 @@ void main() {
     for ( int i = 0; i < 6; i ++ ) {
       float a = s + float( i ) * 1.0472 + 0.5 * sin( s * 3.0 + float( i ) * 2.1 );
       float f = 0.5 + 0.5 * sin( s * 7.0 + float( i ) * 4.7 );
-      vec2 at = vec2( cos( a ), sin( a ) ) * ( 0.34 + w * f );
-      float r = ( 0.42 - 0.17 * f ) * ( 1.0 - gone * ( 0.55 + 0.45 * f ) );
+      vec2 at = vec2( cos( a ), sin( a ) ) * ( 0.34 + w * f ) * ( 1.0 - 0.45 * gone );
+      float r = ( 0.44 - 0.17 * f ) * ( 1.0 - gone * ( 0.62 + 0.38 * f ) );
       float b = ball( p, at, r );
       if ( b < d ) { d = b; n = ( p - at ) / max( r, 0.02 ); }
     }
-    float b = ball( p, vec2( 0.0 ), 0.46 * ( 1.0 - gone * 1.1 ) );
+    float b = ball( p, vec2( 0.0 ), 0.46 * ( 1.0 - gone ) );
     if ( b < d ) { d = b; n = p / 0.46; }
+    /* torn round the edge, and it goes in holes: water, never a bubble */
+    vec4 rag = texture2D( uPat, p * 0.085 + vS.x * vec2( 3.7, 9.1 ) );
+    d += ( 0.62 - rag.r ) * ( 0.2 + 0.5 * gone );
+    n += ( vec2( rag.g, rag.b ) - 0.5 ) * 1.1;
     if ( d > 0.0 ) discard;
   }
   float lit = n.y * 0.55 + n.x * uView.x * 0.45 + p.y * 0.35 + vS.z * 0.5;
@@ -178,6 +183,8 @@ void main() {
   vS.w = drop * 2.0;
   vP = c;
   vS.x = fract( s + th * 0.01 );
+  /* none of it in the lens's own face */
+  if ( length( at - cameraPosition ) < 3.0 + size * 2.2 ) return;
   gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
 }
 `;
@@ -357,9 +364,10 @@ void main() {
   /* across, along, how old */
   /* lace: whole under the board, holes and then threads as it goes */
   vec2 at = vec2( vA.y, vA.x * vWide );
-  float web = texture2D( uPat, at * 0.075 ).r * 0.65 + texture2D( uPat, at.yx * 0.19 + 0.4 ).r * 0.5;
-  float a = abs( vA.x );
-  float want = web + 0.75 - 1.15 * smoothstep( 0.0, 0.85, vA.z ) - 0.55 * a * a - 0.42 * smoothstep( 0.05, 0.3, vA.z );
+  float web = texture2D( uPat, at * 0.13 ).r * 0.7 + texture2D( uPat, at.yx * 0.33 + 0.4 ).r * 0.5;
+  /* the sides are torn, never ruled */
+  float a = abs( vA.x ) + ( texture2D( uPat, vec2( at.x * 0.05, 0.3 + 0.2 * sign( vA.x ) ) ).g - 0.4 ) * 0.9;
+  float want = web + 0.34 - 0.75 * smoothstep( 0.0, 0.9, vA.z ) - 0.75 * a * a - 0.3 * smoothstep( 0.02, 0.2, vA.z );
   if ( want < 0.0 ) discard;
   vec3 col = mix( uFoamShade, uFoam, step( 0.12, want ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
@@ -375,6 +383,7 @@ void main() {
   const S = {};
   const S2 = {};
   let then = 0;
+  const LIFE = LEN * EVERY;
   /* A board on the water this frame: its wave, its column, and how wide it
    * is ploughing. */
   function mark(id, k, u, z, t, wideness, on) {
@@ -392,24 +401,33 @@ void main() {
       T.k = k;
       T.n = 0;
     }
-    if (!on || t - T.last < EVERY) {
+    if (!on) {
+      T.live = false;
       return;
     }
-    /* the newest at the front */
-    const m = Math.min(LEN - 1, T.n);
-    for (const A of [T.u, T.z, T.at, T.way, T.w]) {
-      A.copyWithin(1, 0, m);
+    /* the newest at the front, and it stays under the board until the next
+     * is due, or the wake would be left a stride behind */
+    const due = !T.live || t - T.last >= EVERY;
+    if (due) {
+      const m = Math.min(LEN - 1, T.n);
+      for (const A of [T.u, T.z, T.at, T.way, T.w]) {
+        A.copyWithin(1, 0, m);
+      }
+      T.run += EVERY * 14;
+      T.way[0] = T.run;
+      T.n = m + 1;
+      T.last = t;
+      if (!T.live && m > 0) {
+        /* there was air between: what it left behind is let go */
+        T.at[1] = t - LIFE;
+      }
+      T.live = true;
     }
     T.u[0] = u;
     T.z[0] = z;
     T.at[0] = t;
-    T.run += EVERY * 14;
-    T.way[0] = T.run;
     T.w[0] = wideness;
-    T.n = m + 1;
-    T.last = t;
   }
-  const LIFE = LEN * EVERY;
   function wakes(t) {
     const dt = t - then;
     then = t;
@@ -444,7 +462,7 @@ void main() {
         const a = Math.max(0, j - 1);
         const b = Math.min(T.n - 1, j + 1);
         const age = Math.min(1, (t - T.at[j]) / LIFE);
-        const w = T.w[j] * Math.min(1, 0.25 + i * 0.25) * (0.6 + 0.9 * age);
+        const w = T.w[j] * Math.min(1, 0.3 + 1.6 * age) * (0.6 + 0.9 * age);
         brk.point(S2, T.k, T.u[a], T.z[a], t);
         let dx = S2.x;
         let dy = S2.y;

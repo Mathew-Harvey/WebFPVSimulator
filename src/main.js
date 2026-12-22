@@ -9119,6 +9119,8 @@ export async function boot({ loading, bootStart, mapId }) {
       && wantId === view.id
       && wantQ === view.graphics
       && Boolean(ui.settings.shadowsOff) === Boolean(view.shadowsOff)
+      /* Only a map that has a new look says which one it wears. */
+      && (view.newArt === undefined || Boolean(ui.settings.newArt) === view.newArt)
       /* Only a race track reads Race time, so only one is rebuilt for it. */
       && (wantId !== 'custom' || view.raceTime === 'n/a' || raceTimeOf(ui.settings) === view.raceTime)
       && wantedCourseKey(wantId) === loadedCourseKey(view);
@@ -9176,6 +9178,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const previous = view.id;
     const previousGraphics = view.graphics;
     const previousShadowsOff = Boolean(view.shadowsOff);
+    const previousNewArt = view.newArt;
     /*
      * The published map each side of the swap flies, when it is the built
      * world. The failure below names the one that would not build by its
@@ -9225,6 +9228,9 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.settings.map = previous;
       ui.settings.graphics = previousGraphics;
       ui.settings.shadowsOff = previousShadowsOff;
+      if (previousNewArt !== undefined) {
+        ui.settings.newArt = previousNewArt;
+      }
       sharedMap = previousShared;
       ui.setSharedMap(sharedMap);
       try {
@@ -17726,6 +17732,8 @@ export async function boot({ loading, bootStart, mapId }) {
     /* The Shadows row, because Medium with it Off is a lighter machine than
      * the report's graphics field says. */
     shadowsOff: Boolean(ui.settings.shadowsOff),
+    /* The New art style row: other light and other shaders on its maps. */
+    newArt: Boolean(ui.settings.newArt),
     /* Auto graphics: its resolution factor now, and whether it moved the
      * preset this session. Null when the pilot fixed a preset by hand. */
     auto: ui.settings.graphicsAuto
@@ -18233,6 +18241,7 @@ export async function boot({ loading, bootStart, mapId }) {
     graphics: view.graphics,
     shadowsOff: Boolean(view.shadowsOff),
     nearBands: Boolean(view.nearBands),
+    newArt: view.newArt ?? null,
     gates: view.gates.length,
     sponsorsPainted: view.sponsorsPainted ?? 0,
     spawn: { x: startX, y: startY, z: startZ, yaw: startYaw },

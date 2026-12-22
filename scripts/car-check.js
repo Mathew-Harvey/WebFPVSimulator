@@ -412,11 +412,11 @@ console.log('the judging');
     car.slip = -slip;
     find(C, car.x, car.z, on);
   };
-  const run = (slip, from = 0) => {
+  const run = (slip, from = 0, lead = null) => {
     J.reset();
     for (let s = from; s < C.length; s += 0.3) {
       put(typeof slip === 'function' ? slip(s) : slip, 18, C.startS + s);
-      J.step(1 / 60, car, on, hit, 9, null);
+      J.step(1 / 60, car, on, hit, 9, lead);
     }
     J.bank();
     return J.verdict(1);
@@ -426,6 +426,12 @@ console.log('the judging');
   const deep = run(0.75);
   check('straight down the middle is worth next to nothing', straight.points === 0 && straight.angle === 0 && straight.total < 20, `${straight.total}`);
   check('more angle is worth more', deep.points > small.points * 1.4 && deep.angle > small.angle, `${small.points} and ${deep.points}`);
+  /* behind a friend's car in a room: on their door pays into the slide, and
+   * the hundred, which is the road's, is what it would be with nobody there */
+  const tandem = run(0.75, 0, { slip: -0.75, gap: 2 });
+  const apart = run(0.75, 0, { slip: -0.75, gap: 12 });
+  check('on a friend\'s door is worth more points and the same score', tandem.points > deep.points * 1.15 && tandem.total === deep.total && tandem.door > 5, `${deep.points} and ${tandem.points}, ${tandem.total}`);
+  check('and twelve metres behind them is not on it', apart.points === deep.points && apart.door === 0);
   J.reset();
   for (let s = 0; s < 60; s += 0.3) {
     put(0.7, 18, C.startS + s);

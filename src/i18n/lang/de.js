@@ -2444,6 +2444,7 @@ export default {
 "1eu5e4g": "{0}° von Anschlag zu Anschlag",
 "1pw3c8d": "Pedale und Gänge",
 "bz20j9": "In diesem Raum",
+"ih7kwt": "An der Tür",
 "baojud": "Noch kein Lauf",
 "r4tptj": "Zuletzt {0}",
 "19oxemg": "Groß, schwer und ohne Turbo. Er zieht, sobald du es willst.",

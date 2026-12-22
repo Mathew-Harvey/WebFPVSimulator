@@ -2444,6 +2444,7 @@ export default {
 "1eu5e4g": "{0}° de tope a tope",
 "1pw3c8d": "Pedales y marchas",
 "bz20j9": "En esta sala",
+"ih7kwt": "Pegado a la puerta",
 "baojud": "Sin pasada aún",
 "r4tptj": "Última: {0}",
 "19oxemg": "Grande, pesado y sin turbo. Empuja en cuanto se lo pides.",

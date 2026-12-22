@@ -259,6 +259,8 @@ export class Drive {
     this.tellMs = 0;
     this.askMs = 0;
     this.underMs = 0;
+    this.mate = null;
+    this.mateMs = 0;
     this.toldKit = kitOf(this.prefs.car, this.prefs.livery);
     this.gateUntil = 0;
     this.gateSaid = 0;
@@ -845,8 +847,11 @@ export class Drive {
     H.last.on = null;
     H.slide.classList.remove('is-on');
     H.vs.hidden = !duel;
+    H.box.classList.toggle('is-room', this.friends());
     H.score.hidden = false;
     this.underMs = 0;
+    this.mate = null;
+    this.mateMs = 0;
     H.text('under', H.under, this.underLine());
     if (duel) {
       H.text('vsName', H.vsName, this.leading ? `${SKILLS[this.prefs.skill].name} is chasing` : `Stay on ${SKILLS[this.prefs.skill].name}`);
@@ -998,7 +1003,7 @@ export class Drive {
       const list = el('div', 'dr-board');
       left.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
-        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
+        ['Top speed', `${Math.round(v.topSpeed * 3.6)} km/h`], ...(v.door > 0.5 ? [['On the door', `${v.door.toFixed(1)} s`]] : []), ...(v.fine ? [['Faults', `-${v.fine}`]] : []),
       ]));
       line(this.advice(v));
       right.append(three);
@@ -1850,6 +1855,39 @@ export class Drive {
     return this.walls.ray(car.x - car.hx * hl * 0.92 + rx * hw, car.z - car.hz * hl * 0.92 + rz * hw, rx, rz, 3);
   }
 
+  /*
+   * IN A ROOM, a friend's car just ahead is one to be chased: sitting on
+   * their door pays into the slide the way it does behind a bot. It is never
+   * in the hundred, which is for the road and the same with nobody about.
+   */
+  mateAhead() {
+    const { car } = this.me;
+    let best = null;
+    let near = 13;
+    for (const g of this.dh.guests.list) {
+      if (!g.on) {
+        continue;
+      }
+      const dx = g.x - car.x;
+      const dz = g.z - car.z;
+      const d = Math.sqrt(dx * dx + dz * dz);
+      const v = Math.sqrt(g.vx * g.vx + g.vz * g.vz);
+      /* ahead is the way this car is going, not the way it points */
+      if (d < near && v > 4 && dx * car.vx + dz * car.vz > 0.3 * d * car.speed) {
+        near = d;
+        best = g;
+      }
+    }
+    this.mate = best;
+    if (!best) {
+      return null;
+    }
+    this.lead = this.lead || {};
+    this.lead.slip = Math.atan2(-best.vx * best.hz + best.vz * best.hx, best.vx * best.hx + best.vz * best.hz);
+    this.lead.gap = Math.max(0, near - 3.1);
+    return this.lead;
+  }
+
   look(dt, duel) {
     const { me, them } = this;
     me.place();
@@ -1866,6 +1904,8 @@ export class Drive {
         lead.slip = them.car.slip;
         lead.gap = this.apart;
       }
+    } else {
+      lead = this.mateAhead();
     }
     if (this.posts.touch(me.car) && this.sound) {
       this.sound.event('post');
@@ -2212,6 +2252,19 @@ export class Drive {
       const near = lead.judge.near || 0;
       H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
       H.text('vsLine', H.vsLine, this.apart === undefined ? '' : `${Math.round(this.apart)} m ${this.leading ? 'behind you' : 'ahead'}`);
+    } else if (this.mate && this.state === 'run') {
+      const near = clamp(1 - (this.lead.gap - 0.9) / 8, 0, 1);
+      this.mateMs = 1200;
+      H.vs.hidden = false;
+      if (H.last.vsName !== this.mate.name) {
+        H.last.vsName = this.mate.name;
+        H.vsName.textContent = this.mate.name;
+      }
+      H.gapTo(near, near > 0.62 ? '#7fd3b4' : (near > 0.3 ? '#ffb03a' : '#ff6a5c'));
+      H.text('vsLine', H.vsLine, `${Math.round(this.lead.gap)} m ahead`);
+    } else if (this.mateMs > 0) {
+      this.mateMs -= ms;
+      H.vs.hidden = this.mateMs <= 0;
     }
     for (const g of this.dh.guests.list) {
       if (g.on) {
@@ -2219,7 +2272,7 @@ export class Drive {
       }
     }
     H.put(L);
-    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1) {
+    if (this.mode === 'run' && this.state === 'run' && this.C.laps > 1 && !(this.underMs > 0)) {
       const lap = Math.min(this.C.laps, 1 + Math.floor(me.went / this.C.length));
       H.text('under', H.under, `Lap ${lap} of ${this.C.laps}${this.best && this.best.total ? `, best ${this.best.total}` : ''}`);
     }

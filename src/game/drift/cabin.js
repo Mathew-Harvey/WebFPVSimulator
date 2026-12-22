@@ -34,6 +34,7 @@
 
 import * as THREE from 'three';
 import { Skin, buildShell, linesOf } from '../../car/body.js';
+import { mirrorWide } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -250,7 +251,7 @@ export class Cabin {
     const [mx, my, mz] = B.mirror;
     this.glass(car, [
       [K.top - 0.002, top - 0.099, 0, 0.094, 0.043],
-      [mx - 0.055, my + 0.05, mz + 0.1, 0.074, 0.044], [mx - 0.055, my + 0.05, -mz - 0.1, 0.074, 0.044],
+      [mx - 0.053, my + 0.05, mz + 0.1, 0.08, 0.05], [mx - 0.053, my + 0.05, -mz - 0.1, 0.08, 0.05],
     ]);
     this.dials(car, dx - 0.057, dy - 0.052);
     this.plate(dx - 0.047, dy - 0.0925);
@@ -284,7 +285,8 @@ export class Cabin {
     const top = Math.ceil(this.spec.redline / 1000) + 1;
     this.most = { revs: top * 1000, speed: 240, boost: 1 };
     dial(g, FACES.speed, 12, 2, 1, 'km/h', accent);
-    dial(g, FACES.boost, 10, 5, 0.86, 'boost', accent);
+    /* an engine with nothing blown into it has its oil there to be watched */
+    dial(g, FACES.boost, 10, 5, 0.86, this.spec.boost ? 'boost' : 'oil', accent);
     dial(g, FACES.revs, top * 2, 2, this.spec.redline / 1000 / top, 'x1000', accent);
     /* and under them the plate for the dash */
     const body = `#${new THREE.Color(car.livery.body).getHexString()}`;
@@ -365,13 +367,21 @@ export class Cabin {
       return [y, c.r, c.g, c.b];
     };
     const rows = [line(0, road), line(0.36, uCarLow.value.clone().lerp(road, 0.6)), line(0.37, far), line(0.5, far), line(0.52, uCarSky.value.clone().lerp(new THREE.Color(1, 1, 1), 0.45)), line(1, uCarSky.value)];
+    /* the picture's bands, and between them whatever the round corners need */
+    const V = [...new Set([0, 0.015, 0.05, 0.12, 0.24, 0.76, 0.88, 0.95, 0.985, ...rows.map((q) => q[0])])].sort((a, b) => a - b);
+    const colour = (v) => {
+      const i = Math.max(1, rows.findIndex((q) => q[0] >= v));
+      const [a, b] = [rows[i - 1], rows[i]];
+      const u = (v - a[0]) / (b[0] - a[0]);
+      return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * u);
+    };
     list.forEach(([x, y, z, w, h], n) => {
       const h0 = n ? -h : 0;
       const hh = n ? h * 2 : h;
-      rows.forEach(([v, r, g, b], i) => {
+      V.forEach((v, i) => {
         for (const s of [-1, 1]) {
-          at.push(x, y + h0 + v * hh, z + s * w);
-          col.push(r, g, b);
+          at.push(x, y + h0 + v * hh, z + s * w * mirrorWide(v, n ? 3.4 : 9));
+          col.push(...colour(v));
         }
         if (i) {
           const o = at.length / 3 - 4;
@@ -541,7 +551,7 @@ export class Cabin {
     };
     turn('revs', (p[18] * spec.redline) / this.most.revs);
     turn('speed', (p[21] * 3.6) / this.most.speed);
-    turn('boost', K ? K.boost : p[17] * 0.8);
+    turn('boost', spec.boost ? (K ? K.boost : p[17] * 0.8) : 0.3 + 0.42 * Math.min(1, p[18] * 1.6));
     this.lamp.visible = p[18] > 0.94;
 
     /* a gear: the stick goes through its gate and the hand goes with it */

@@ -972,12 +972,38 @@ function splitter(S, B, f, out) {
   S.sheet('ink', [low(A), low(C)], false);
 }
 
+/* A side mirror's outline: how wide it is at a share `v` of its height, 0 at
+ * the bottom and 1 at the top, against how wide it is at the middle. The glass
+ * the driver sees (src/game/drift/cabin.js) is cut to it. */
+export const mirrorWide = (v, k = 3.4) => (1 - Math.abs(2 * v - 1) ** k) ** (1 / k);
+
+/* Out on a stalk each side: a round cornered pod, full behind the glass and
+ * drawn in to the front, a dark lip round the glass. */
 function mirrors(S, x, y, z) {
+  const n = 14;
+  /* [ahead of the pod's middle, half as wide, half as high, how far in] */
+  const R = [[-0.05, 0.086, 0.056, 0], [-0.052, 0.093, 0.062, 0], [-0.012, 0.094, 0.063, 0], [0.032, 0.08, 0.053, 0.006], [0.062, 0.05, 0.032, 0.014]];
+  const cut = (a) => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const q = (Math.abs(c) ** 3.4 + Math.abs(s) ** 3.4) ** (-1 / 3.4);
+    return [c * q, s * q];
+  };
   for (const s of [1, -1]) {
-    S.box('ink', [x - 0.02, y - 0.02, s > 0 ? z - 0.06 : -z - 0.03], [x + 0.03, y + 0.015, s > 0 ? z + 0.03 : -z + 0.06]);
-    S.box({ x: 'body', y: 'body', z: 'body' }, [-0.05, -0.055, -0.09], [0.06, 0.055, 0.09],
-      (q) => [x + q[0] * (1 - 0.5 * Math.abs(q[1]) / 0.055 * (q[0] > 0 ? 1 : 0)), y + 0.05 + q[1], s * (z + 0.1) + q[2]]);
-    S.quad('glass', [x - 0.052, y, s * (z + 0.1) - 0.078], [x - 0.052, y, s * (z + 0.1) + 0.078], [x - 0.052, y + 0.1, s * (z + 0.1) + 0.078], [x - 0.052, y + 0.1, s * (z + 0.1) - 0.078]);
+    S.box('ink', [x - 0.022, y - 0.02, s > 0 ? z - 0.07 : -z - 0.045], [x + 0.034, y + 0.006, s > 0 ? z + 0.045 : -z + 0.07]);
+    const mid = s * (z + 0.1);
+    const at = ([dx, w, h, into], i) => {
+      const [c, u] = cut((i / n) * Math.PI * 2);
+      return [x + dx, y + 0.05 + u * h, mid - s * into - c * w];
+    };
+    for (let i = 0; i < n; i += 1) {
+      for (let k = 0; k + 1 < R.length; k += 1) {
+        S.quad(k ? 'body' : 'ink', at(R[k], i), at(R[k], i + 1), at(R[k + 1], i + 1), at(R[k + 1], i));
+      }
+      const nose = R[R.length - 1];
+      S.tri('body', [x + nose[0] + 0.006, y + 0.05, mid - s * nose[3]], at(nose, i), at(nose, i + 1));
+      S.tri('glass', [x - 0.047, y + 0.05, mid], at([-0.047, 0.086, 0.056, 0], i + 1), at([-0.047, 0.086, 0.056, 0], i));
+    }
   }
 }
 

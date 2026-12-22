@@ -98,6 +98,8 @@ export class Judge {
     this.matchT = 0;
     this.leadT = 0;
     this.near = 0;
+    this.doorMs = 0;
+    this.doorT = 0;
     this.events.length = 0;
   }
 
@@ -206,7 +208,8 @@ export class Judge {
         this.matchT += dt * close * clamp(1 - Math.abs(Math.abs(lead.slip) - a) / 0.6, 0, 1) * (lead.slip * car.slip >= 0 ? 1 : 0.4);
         if (good && close > 0.62) {
           this.pot += dt * 260 * close;
-          this.doorMs = (this.doorMs || 0) + ms;
+          this.doorT += dt;
+          this.doorMs += ms;
           if (this.doorMs > 900) {
             this.doorMs = -1500;
             this.up(1);
@@ -352,7 +355,7 @@ export class Judge {
     const S = Math.round(12 * speed * linked + 9 * linked + 9 * smooth);
     const total = clamp(L + A + S - Math.round(fine), 0, 100);
     return {
-      total, line: L, angle: A, style: S, fine: Math.round(fine), grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, spins: this.spins, hits: Math.floor(this.hits),
+      total, line: L, angle: A, style: S, fine: Math.round(fine), grade: gradeOf(total), points: this.points, best: this.best, topAngle: this.topAngle, topSpeed: this.topSpeed, longest: this.longest, links: this.links, door: this.doorT, spins: this.spins, hits: Math.floor(this.hits),
     };
   }
 

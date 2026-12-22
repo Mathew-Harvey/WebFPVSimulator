@@ -2444,6 +2444,7 @@ export default {
 "1eu5e4g": "{0}° de ponta a ponta",
 "1pw3c8d": "Pedais e marchas",
 "bz20j9": "Nesta sala",
+"ih7kwt": "Na porta",
 "baojud": "Nenhuma passada ainda",
 "r4tptj": "Última: {0}",
 "19oxemg": "Grande, pesado e sem turbo. Puxa na hora em que você pede.",

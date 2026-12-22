@@ -120,6 +120,9 @@ export const MAP_BUILD_MS = {
    * they are measured. */
   dhsteps: 2600,
   dhridge: 2600,
+  /* Ryusei Ring (src/maps/gtring/): a circuit of 2.6 km and its hill. An
+   * estimate until it is measured. */
+  gtring: 3200,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

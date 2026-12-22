@@ -318,10 +318,11 @@ const TRAIL = {
  * `opts` is { id, low, anisotropy }. Returns { hill, trail } materials and
  * dispose(). A map with ground of its own hands it over as `own`: { hill,
  * trail, and any more: { body(I, low), tint } }, with `head` for what they
- * all read and `uniforms` for it (../gtring/paint.js).
+ * all read, `vert` for what its corners say beside dhAt and `uniforms` for
+ * it (../gtring/paint.js).
  */
 export function landPaint({
-  id, low, anisotropy = 1, sun = [0, 1, 0], own = null, head: ownHead = '', uniforms = null,
+  id, low, anisotropy = 1, sun = [0, 1, 0], own = null, head: ownHead = '', vert = ['', ''], uniforms = null,
 }) {
   const way = new THREE.Vector3(sun[0], 0, sun[2]).normalize();
   shared = shared || landTexture();
@@ -354,8 +355,8 @@ export function landPaint({
         Object.assign(shader.uniforms, uniforms);
       }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>${VERT_HEAD}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}`);
+        .replace('#include <common>', `#include <common>${VERT_HEAD}${vert[0]}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>${VERT_BODY}${vert[1]}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>${head(low, cliff)}${ownHead}`)
         .replace('#include <color_fragment>', `#include <color_fragment>

@@ -5011,6 +5011,10 @@ export async function boot({ loading, bootStart, mapId }) {
      * map's to draw. Off one, and this page riding: another lens on it. */
     if (pose.ride) {
       if (view && view.downhill) {
+        /* A surfer is sent as a place on a wave: back in the sea first. */
+        if (view.downhill.unwire) {
+          view.downhill.unwire(pose);
+        }
         view.downhill.guest(id, pose, pilot.handle, ovNow);
       }
       mpRiders.add(id);
@@ -12539,6 +12543,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     } else if (rideGame && what === 'ghost') {
       rideGame.toggleGhost();
+    } else if (rideGame && what === 'size' && rideGame.nextSize) {
+      rideGame.nextSize();
     }
   };
   /* A bot's quad this page flies, to the ride as one more camera: its lens
@@ -12558,11 +12564,17 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* A room's rounds, for a rider: back to the top when one is counted in,
    * and the gate drops at GO. And, once a room, how to get on a bike. */
+  const roomSea = () => ((performance.now() - together.boardToLocal(0)) / 1000) % 5400;
   let rideRoundN = -1;
   let rideToldRoom = '';
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
+    /* A sea is the same sea for everybody in the room: seconds on the board's
+     * clock, going round every hour and a half, a whole number of sets. */
+    if (view && view.downhill && view.downhill.clock) {
+      view.downhill.clock.share = room ? roomSea : null;
+    }
     if (!room || !view || !view.downhill) {
       return;
     }
@@ -12575,7 +12587,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay('Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;

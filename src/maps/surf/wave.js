@@ -246,7 +246,7 @@ function slice(keys, ph) {
   /* the top of the lip, from its tip to the crest: a thrown thing's arc over
    * the tube, and a heap's round front once it is one */
   const heap = smooth(ph, 1.3, 3);
-  const back = pa + 180 - 8 * (1 - heap) - heap * 22;
+  const back = pa + 180 - (8 + 22 * bump(ph, 0.2, 0.7, 1, 1.6)) * (1 - heap) - heap * 22;
   curve(out, [px, py], back, [kx, ky], 180, C_CREST - C_TIP, 0.36 + 0.2 * heap, 0.36 + 0.24 * heap);
   curve(out, [kx, ky], 180, [-b, 0], 178, C_BACK - C_CREST, 0.3, 0.42, 1.25);
   while (out.length < COLS) {

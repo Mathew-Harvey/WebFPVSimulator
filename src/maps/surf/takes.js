@@ -1,0 +1,144 @@
+/*
+ * takes.js: the surfers already out there. One rides each wave of the set,
+ * over and over, for a quad to chase, and they are the rivals of a heat.
+ *
+ * Each ride is surfed once, when the sea is made, by src/game/surfbot.js on
+ * the board src/game/surfmodel.js gives the pilot, and kept as a row of
+ * numbers thirty times a second against the wave's own clock. So a surfer is
+ * where they are because of the sea's time and nothing else: the same in a
+ * film run backwards, and on every page of a room.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { SurfBot } from '../../game/surfbot.js';
+import { SurfModel, SURF_STEP, TOW_FROM, TOW_Z } from '../../game/surfmodel.js';
+import { WaveCard } from '../../game/surfjudge.js';
+import { SET } from './wave.js';
+
+export const HZ = 30;
+const STEPS = Math.round(1 / (HZ * SURF_STEP));
+/* A moment: x off the crest, y, z, the nose, the way up, how low, over on
+ * the rail, how fast it comes round, what it is doing, in a barrel or not,
+ * how fast over the water. */
+export const WIDE = 16;
+export const DOING = { tow: 0, ride: 1, air: 2, down: 3, out: 4 };
+/* How long a surfer is seen after it is over, seconds. */
+const AFTER = 5;
+
+/* The riders, a wave of the set each. */
+export const NAMES = ['Kaia', 'Tama', 'Noa', 'Ren', 'Isla', 'Bodhi'];
+const SKILLS = [0.7, 0.55, 0.95, 0.8, 0.6, 0.9];
+
+export function rideWave(brk, k, skill, seed) {
+  const m = new SurfModel(brk, 'manual');
+  const bot = new SurfBot(skill, seed);
+  const card = new WaveCard();
+  const start = k * brk.period + brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+  m.reset(k, start);
+  bot.reset();
+  const rows = [];
+  let over = 0;
+  let go = 0;
+  let sprung = 0;
+  for (let n = 0; n < 240 * 60 && over < AFTER; n += 1) {
+    const t = start + n * SURF_STEP;
+    if (n % STEPS === 0) {
+      rows.push(
+        m.x - brk.crestX(k, t), m.y, m.z, m.fx, m.fy, m.fz, m.nx, m.ny, m.nz,
+        m.crouch, m.lean, m.yaw || 0, DOING[m.state], m.tube > 0 ? 1 : 0, m.rel, sprung,
+      );
+      sprung = 0;
+    }
+    m.step(SURF_STEP, bot.think(m, SURF_STEP, t), t);
+    if (m.event === 'go') {
+      go = t;
+    }
+    if (m.event === 'land' || m.event === 'carve') {
+      sprung = 1;
+    }
+    for (const q of m.tricks) {
+      card.add(q);
+    }
+    m.tricks.length = 0;
+    if (m.state === 'down' || m.state === 'out') {
+      over += SURF_STEP;
+    }
+  }
+  return {
+    k, from: start - k * brk.period, n: rows.length / WIDE, rows: new Float32Array(rows), go: go - k * brk.period, mark: card.mark(), best: card.best(), made: m.state === 'out', why: m.why, list: card.list,
+  };
+}
+
+/* A ride for each wave of the set: the first of a few tries that is worth
+ * watching, since nobody films a surfer who falls at the start. */
+export function takesOf(brk) {
+  return SET.map((w, k) => {
+    let best = null;
+    for (let i = 0; i < 4; i += 1) {
+      const r = rideWave(brk, k, SKILLS[k], 11 + k * 7 + i * 31);
+      if (!best || r.n + (r.made ? 200 : 0) > best.n + (best.made ? 200 : 0)) {
+        best = r;
+      }
+      if (r.made) {
+        break;
+      }
+    }
+    return best;
+  });
+}
+
+/*
+ * Take `T` at sea time t on wave k into `out`, or out.on false. The turns
+ * between two moments are slid; a wipeout is not a jump, so nothing is cut.
+ */
+export function takeAt(T, brk, k, t, out) {
+  const s = (t - k * brk.period - T.from) * HZ;
+  out.on = s >= 0 && s < T.n - 1;
+  if (!out.on) {
+    return out;
+  }
+  const i = Math.floor(s);
+  const u = s - i;
+  const D = T.rows;
+  const a = i * WIDE;
+  const b = a + WIDE;
+  const at = (j) => D[a + j] + (D[b + j] - D[a + j]) * u;
+  out.x = at(0) + brk.crestX(k, t);
+  out.y = at(1);
+  out.z = at(2);
+  /* turned round in the air to land the other way is a flip of the nose */
+  const flip = D[a + 3] * D[b + 3] + D[a + 4] * D[b + 4] + D[a + 5] * D[b + 5] < 0;
+  const v = flip ? 0 : u;
+  out.fx = D[a + 3] + (D[b + 3] - D[a + 3]) * v;
+  out.fy = D[a + 4] + (D[b + 4] - D[a + 4]) * v;
+  out.fz = D[a + 5] + (D[b + 5] - D[a + 5]) * v;
+  out.nx = at(6);
+  out.ny = at(7);
+  out.nz = at(8);
+  out.crouch = at(9);
+  out.lean = at(10);
+  out.yaw = at(11);
+  out.state = D[a + 12];
+  out.tube = D[a + 13] > 0;
+  out.rel = at(14);
+  out.vx = brk.speed + (D[b] - D[a]) * HZ;
+  out.vy = (D[b + 1] - D[a + 1]) * HZ;
+  out.vz = (D[b + 2] - D[a + 2]) * HZ;
+  out.k = k;
+  out.since = t - k * brk.period - T.go;
+  return out;
+}

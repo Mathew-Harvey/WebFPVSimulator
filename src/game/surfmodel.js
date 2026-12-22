@@ -84,7 +84,9 @@ const AIR_UP = 8.4;
 const TOW_U = 45;
 const TOW_LAST = -0.95;
 const TOW_V = 8;
-export const TOW_FROM = -4.2;
+export const TOW_FROM = -3.3;
+/* Where down the line the rope starts. */
+export const TOW_Z = Z_IN + 34;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
@@ -126,7 +128,7 @@ export class SurfModel {
     this.u = TOW_U;
     this.x = 0;
     this.y = 0;
-    this.z = Z_IN + 6;
+    this.z = TOW_Z;
     this.vx = this.brk.speed;
     this.vy = 0;
     this.vz = TOW_V;
@@ -604,7 +606,7 @@ export class SurfModel {
       this.deep = Math.max(this.deep, ph);
     } else if (this.tube > 0 && riding) {
       if (this.tube > 0.45) {
-        this.score('tube', this.tube > 2.4 ? 'Deep barrel' : 'Barrel', Math.min(6.5, 0.5 + this.tube * 1.15 + 0.5 * Math.max(0, this.deep - 0.8)), this.tube);
+        this.score('tube', this.tube > 2.4 ? 'Deep barrel' : 'Barrel', this.tubeWorth(), this.tube);
         this.event = 'spat';
       }
       this.tube = 0;
@@ -725,6 +727,11 @@ export class SurfModel {
   }
 
   /* ---- what is worth something ---- */
+
+  /* What the barrel they are in is worth so far. */
+  tubeWorth() {
+    return Math.min(6.5, 0.5 + this.tube * 1.15 + 0.5 * Math.max(0, this.deep - 0.8));
+  }
 
   score(kind, name, pts, secs = 0) {
     this.tricks.push({

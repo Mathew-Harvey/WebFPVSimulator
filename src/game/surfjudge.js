@@ -70,6 +70,11 @@ export class WaveCard {
     return row;
   }
 
+  /* The score with `pts` more on it, for one still being earned. */
+  with(pts) {
+    return pts > 0 ? 10 * (1 - Math.exp(-(this.sum + pts) / BEND)) : this.score;
+  }
+
   /* The thing that made it, for the line under the score. */
   best() {
     return this.list.reduce((a, b) => (!a || b.plus > a.plus ? b : a), null);

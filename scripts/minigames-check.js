@@ -897,8 +897,9 @@ async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
     const nearest = () => ev(`${G} const P = g.pen.poses(); const out = []; for (let i = 1; i <= 3; i += 1) { const c = g.dCar[i]; if (c < 0) { out.push(-1); continue; } const p = P[g.film.cars[c].slot]; out.push(Math.hypot(p.x - g.x[i], p.z - g.z[i])); } return out;`);
     let near = await nearest();
     /* A surfer is done in half a minute and the next one starts at the far
-     * end of the point, so a bot there is on its way for some of a take. */
-    for (let t = 0; map === 'surf' && t < 200 && !near.every((d) => d >= 0 && d < 20); t += 1) {
+     * end of the point, and a rider at the foot of the hill, so a bot there
+     * is on its way for some of a take. */
+    for (let t = 0; (map === 'surf' || map.startsWith('dh')) && t < (map === 'surf' ? 200 : 20) && !near.every((d) => d >= 0 && d < 20); t += 1) {
       await sleep(400);
       const now = await nearest();
       near = near.map((d, k) => (d < 0 ? now[k] : (now[k] < 0 ? d : Math.min(d, now[k]))));

@@ -668,6 +668,12 @@ export class GtGame {
     this.player.k = this.me;
     this.driving = true;
     this.state = 'race';
+    /* what a race will want is made on the grid, and not at the first puff
+     * of smoke or the first look from the seat, where it is a late frame */
+    this.seated();
+    if (this.dh.warm) {
+      this.dh.warm();
+    }
     this.t = 0;
     this.off = 0;
     this.lead = 0;
@@ -1593,16 +1599,21 @@ export class GtGame {
     }
   }
 
-  inside(on) {
-    if (on && !this.cockpit) {
-      this.cockpit = new Cockpit(this.cars.bikes[this.me].car);
-      this.cockpitOf = this.me;
-    }
+  /* The seat of the car being driven, out of sight until it is looked from. */
+  seated() {
     if (this.cockpit && this.cockpitOf !== this.me) {
       this.cockpit.dispose();
       this.cockpit = null;
-      this.inside(on);
-      return;
+    }
+    if (!this.cockpit) {
+      this.cockpit = new Cockpit(this.cars.bikes[this.me].car);
+      this.cockpitOf = this.me;
+    }
+  }
+
+  inside(on) {
+    if (on) {
+      this.seated();
     }
     if (this.cockpit) {
       this.cockpit.show(on);

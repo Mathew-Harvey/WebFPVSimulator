@@ -325,6 +325,8 @@ this repository's own, under its licence.
                 Copernicus data and information funded by the European Union
     Licence     Open Database Licence 1.0 (https://opendatacommons.org/licenses/odbl/)
                 for what is OpenStreetMap's; LGPL-3.0 for the TUM database
+    Placed by   the outlines in f1-circuits.geojson by bacinger (MIT), used to
+                find where on the earth the TUM lines lie; none of it is here
 
 Each of the four holds where a real road runs, how wide it is and how high it
 lies, thinned and packed. As data drawn from an open database they stay under

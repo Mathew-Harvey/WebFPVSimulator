@@ -45,7 +45,7 @@ import { Smoke } from '../built/cars.js';
 import { hash01 } from './riders.js';
 import { wornOf } from './skin.js';
 import {
-  FRONT_X, REAR_X, WHEEL_R, riderGeometry, wheelGeometry,
+  FRONT_X, REAR_X, WHEEL_R, colourOf, riderColours, riderGeometry, wheelGeometry,
 } from './rider.js';
 
 export { WHEEL_R };
@@ -53,8 +53,14 @@ export { WHEEL_R };
 /* What a flip turns about, over the wheels, as src/game/ridemodel.js has it. */
 const FLIP_AXIS = 0.85;
 
-/* The pilot's own kit, in none of the pack's colours. */
-const PLAYER_LIVERY = ['dhYellow', 'dhRed'];
+/* The pilot's own kits, [name, bike, jersey]: the first is in none of the
+ * pack's colours, and the rest are there to be picked before a ride. */
+export const KITS = [
+  ['Marigold', 'dhYellow', 'dhRed'], ['Harbour', 'dhTeal', 'dhOrange'], ['Wisteria', 'dhPurple', 'dhWhite'], ['Festival', 'dhRed', 'dhWhite'], ['Bamboo', 'dhLime', 'dhNavy'], ['Night bus', 'dhNavy', 'dhYellow'], ['First snow', 'dhWhite', 'dhTeal'],
+];
+/* A kit's two colours, the bike's and the jersey's, as numbers. */
+export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
+const PLAYER_LIVERY = KITS[0].slice(1);
 
 const DUST_EVERY = 64;
 
@@ -232,14 +238,29 @@ export function buildRiders(look, R, low = false) {
     set.instanceMatrix.needsUpdate = true;
   }
 
+  /* The pilot's own bike in another of KITS, before a ride and never in one:
+   * the same shape with other colours in it. */
+  let kitNow = 0;
+  function dress(kit) {
+    const n = KITS[kit] ? kit : 0;
+    if (n !== kitNow) {
+      kitNow = n;
+      const c = bikes[own - 1].mesh.geometry.attributes.color;
+      c.array.set(riderColours(KITS[n].slice(1), low).array);
+      c.needsUpdate = true;
+    }
+    return n;
+  }
+
   /*
    * THE GHOST OF A BEST RUN (src/game/ride.js): the pilot's own bike again,
    * in one flat mint cut full of holes, so it is seen through without
-   * anything being blended, and never inked. Made the first time there is a
-   * best to race, and two draw calls while it is raced.
+   * anything being blended, and never inked. Made under the
+   * loading screen, because a program linked in the first second of a run is
+   * a hitch in it, and two draw calls while it is raced.
    */
   let ghost = null;
-  function ghostPut(x, z, hx, hz, rd, distance, steer) {
+  function ghostReady() {
     if (!ghost) {
       const flat = new THREE.MeshBasicMaterial({ color: 0x5cf0b4 });
       flat.onBeforeCompile = (sh) => {
@@ -262,7 +283,12 @@ export function buildRiders(look, R, low = false) {
       rims.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       group.add(mesh, rims);
       ghost = { mesh, rims, bike: { ...bikes[own - 1], mesh } };
+      mesh.visible = false;
+      rims.visible = false;
     }
+  }
+  function ghostPut(x, z, hx, hz, rd, distance, steer) {
+    ghostReady();
     poseOn(ghost.bike, ghost.rims, 0, x, z, hx, hz, rd, distance, steer);
     ghost.rims.visible = true;
   }
@@ -623,6 +649,10 @@ export function buildRiders(look, R, low = false) {
     place,
     emit,
     poseBike,
+    ghostReady,
+    dress,
+    kits: KITS,
+    kitColours,
     ghostPut,
     ghostHide,
     hide,

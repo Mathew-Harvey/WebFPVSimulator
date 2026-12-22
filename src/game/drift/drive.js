@@ -110,6 +110,7 @@ function prefs() {
     auto: p.auto !== false,
     cam: CAMS.includes(p.cam) ? p.cam : 'chase',
     ghost: p.ghost !== false,
+    part: p.part && typeof p.part === 'object' ? p.part : {},
     /* the driver's seat: how wide it sees, up and down, in degrees; how much
      * the head turns into a slide; whether the wheel is drawn */
     wide: Number.isFinite(p.wide) ? clamp(p.wide, 28, 90) : 64,
@@ -126,7 +127,7 @@ class Entry {
     this.on = { i: -1, s: 0, d: 0 };
     this.probe = { i: -1, s: 0, d: 0 };
     const { C } = D;
-    this.car = new CarModel(DRIFT_CARS[id], {
+    this.car = new CarModel(DRIFT_CARS[id], D.dh.tyres ? D.dh.tyres() : {
       ground: (x, z, out) => {
         find(C, x, z, this.probe);
         const off = Math.abs(this.probe.d) - C.half - D.verge;
@@ -195,12 +196,12 @@ export class Drive {
     this.env = env;
     this.root = root;
     this.prefs = prefs();
-    const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
-    const C = driftCourse(dh.traffic, { id, name: (dh.course && dh.course.name) || NAMES[id] || 'This road' });
-    this.C = C;
-    this.walls = Walls.of(dh.map.colliders, C);
-    room(C, this.walls);
-    seatMarks(C, at);
+    /* a circuit is driven a stretch at a time, or all of it (./circuit.js):
+     * which stretch of which is remembered */
+    this.parts = dh.parts || null;
+    this.floor = dh.floor || (() => 0);
+    /* a car's lean is drawn a little more than it is, but not the hill's */
+    this.sway = dh.floor ? 1 : 1.3;
     this.verge = 1.2;
     const g = dh.look ? dh.look.groundId : 'concrete';
     this.off = g === 'grass' || g === 'dirt'
@@ -211,17 +212,11 @@ export class Drive {
     this.group.name = 'drive';
     (env.scene || dh.map.scene).add(this.group);
     this.fx = dh.fxFor(this.lite ? 200 : 420);
-    this.posts = new Posts(C);
-    this.group.add(this.fx.group, this.posts.group);
+    this.group.add(this.fx.group);
     if (!this.lite) {
       this.fx.veil();
     }
-    /* a road nobody can see the stones of is a road at no speed */
-    this.tarmac = this.lite ? null : new Tarmac(C, planOf(C, 2));
-    if (this.tarmac) {
-      this.group.add(this.tarmac.mesh);
-    }
-    this.cams = new Cams((a, b) => dh.clear(a, b));
+    this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
     this.acc = 0;
@@ -245,13 +240,11 @@ export class Drive {
     this.me = null;
     this.them = null;
     this.drawn = {};
-    this.best = read(BEST + id, null);
-    this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
     dh.carSet.hide(true);
     if (typeof document !== 'undefined') {
       document.body.classList.add('is-driving');
     }
-    this.hud = root ? new DriveHud(root, C) : null;
+    this.hud = root ? new DriveHud(root) : null;
     if (this.hud) {
       this.mountTouch();
     }
@@ -259,7 +252,7 @@ export class Drive {
     this.sound2 = null;
     this.wheel = null;
     this.jolt = 0;
-    this.car(this.prefs.car, this.prefs.livery);
+    this.lay();
     /* a wheel set up on this machine before is woken; without one, nothing
      * of it is fetched */
     if (read(WHEEL, null)) {
@@ -270,6 +263,63 @@ export class Drive {
       });
     }
     this.toGarage();
+  }
+
+  /* The road to be driven now: the map's own, or the stretch that is picked. */
+  road() {
+    const { dh, prefs: f } = this;
+    if (this.parts) {
+      return dh.courseFor(f.mode === 'free' ? -1 : clamp(Math.round((f.part || {})[dh.id]) || 0, 0, this.parts.length - 1));
+    }
+    const id = dh.id === 'built' ? `m:${dh.map.documentId}` : dh.id;
+    return driftCourse(dh.traffic, { id, name: (dh.course && dh.course.name) || NAMES[id] || 'This road' });
+  }
+
+  /* Everything that is made for one road: its walls, its marks, its best, and
+   * the cars, which know what they stand on. */
+  lay() {
+    const { dh } = this;
+    const C = this.road();
+    this.C = C;
+    this.walls = dh.wallsFor ? dh.wallsFor(C) : Walls.of(dh.map.colliders, C);
+    room(C, this.walls);
+    seatMarks(C, at);
+    if (this.posts) {
+      this.posts.dispose();
+    }
+    this.posts = new Posts(C, this.floor);
+    this.group.add(this.posts.group);
+    /* a road nobody can see the stones of is a road at no speed; a circuit's
+     * own has them */
+    if (this.tarmac) {
+      this.tarmac.dispose();
+    }
+    this.tarmac = this.lite || dh.tyres ? null : new Tarmac(C, planOf(C, 2));
+    if (this.tarmac) {
+      this.group.add(this.tarmac.mesh);
+    }
+    if (this.env.wear) {
+      this.env.wear(this.posts.group, 0.25, 0);
+    }
+    this.best = read(BEST + C.id, null);
+    this.wins = this.best && Number.isFinite(this.best.beat) ? this.best.beat : -1;
+    if (this.hud) {
+      this.hud.course(C);
+    }
+    if (this.drawn.them) {
+      this.drawn.them.dispose();
+      this.drawn.them = null;
+    }
+    this.them = null;
+    this.car(this.prefs.car, this.prefs.livery);
+  }
+
+  /* Onto another road, when what was turned on the set up page asks for one. */
+  relay() {
+    if (this.parts && this.road().id !== this.C.id) {
+      this.fx.clear(true);
+      this.lay();
+    }
   }
 
   friends() {
@@ -287,12 +337,19 @@ export class Drive {
       this.drawn.me.dispose();
     }
     this.drawn.me = new DrawnCar(id, this.prefs.livery, { size: this.lite ? 1024 : 2048, light: this.dh.light, beam: true });
-    this.group.add(this.drawn.me.root);
+    this.dress(this.drawn.me);
     this.me = new Entry(id, this);
     this.me.car.auto = this.prefs.auto;
     this.me.seat(this.C.startS, 0);
     if (this.sound) {
       this.sound.redline = DRIFT_CARS[id].redline;
+    }
+  }
+
+  dress(car) {
+    this.group.add(car.root);
+    if (this.env.wear) {
+      this.env.wear(car.root, 0.25, 0);
     }
   }
 
@@ -304,7 +361,7 @@ export class Drive {
       /* the other car, in a paint of its own for each of the three */
       const id = CARS[(CARS.indexOf(this.prefs.car) + 1) % CARS.length];
       this.drawn.them = new DrawnCar(id, [1, 3, 0][this.prefs.skill], { size: 1024, light: this.dh.light, beam: true });
-      this.group.add(this.drawn.them.root);
+      this.dress(this.drawn.them);
       this.them = new Entry(id, this);
       this.them.skill = this.prefs.skill;
       this.them.mine = this.prefs.car;
@@ -385,7 +442,10 @@ export class Drive {
       best: said,
       rows,
       go: { label: 'Drive', act: () => this.begin() },
-      more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
+      more: [
+        ...(this.parts && this.env.swap ? [{ label: 'Race cars instead', act: () => this.env.swap('') }] : []),
+        ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
+      ],
       keys: this.help(),
     };
   }
@@ -429,9 +489,26 @@ export class Drive {
         turn: (d) => {
           const i = all.findIndex((q) => q[0] === f.mode);
           f.mode = all[(i + d + all.length) % all.length][0];
+          this.relay();
         },
       },
     ];
+    if (this.parts) {
+      const free = f.mode === 'free';
+      const n = this.parts.length;
+      const i = free ? -1 : this.parts.indexOf(this.C.part);
+      rows.push({
+        name: 'Stretch',
+        value: this.C.part,
+        small: free ? `${(this.C.length / 1000).toFixed(1)} km` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
+        turn: (d) => {
+          if (!free) {
+            f.part = { ...f.part, [this.dh.id]: (i + d + n) % n };
+            this.relay();
+          }
+        },
+      });
+    }
     if (f.mode === 'battle') {
       rows.push({
         name: 'Rival',
@@ -1629,7 +1706,7 @@ export class Drive {
       const k = clamp(h.v / 7, 0, 1);
       if (e.touchT <= 0 || h.v > 2.5) {
         e.touchT = 0.09;
-        this.fx.sparks(h.x, 0.35, h.z, e.car.vx, e.car.vz, Math.round(3 + 12 * k));
+        this.fx.sparks(h.x, e.car.y + 0.35, h.z, e.car.vx, e.car.vz, Math.round(3 + 12 * k));
         if (mine) {
           this.cams.bump(0.25 + 0.7 * k);
           if (this.sound) {
@@ -1649,7 +1726,7 @@ export class Drive {
         e.scrape = clamp(h.rub / 14, 0, 1);
         if (e.touchT <= 0) {
           e.touchT = 0.05;
-          this.fx.sparks(h.x || e.car.x, 0.3, h.z || e.car.z, e.car.vx, e.car.vz, 2);
+          this.fx.sparks(h.x || e.car.x, e.car.y + 0.3, h.z || e.car.z, e.car.vx, e.car.vz, 2);
         }
       }
     }
@@ -1761,10 +1838,10 @@ export class Drive {
     const duel = this.mode === 'battle';
     const ahead = paused ? 0 : this.acc;
     const p = me.draw(ahead);
-    this.drawn.me.put(p);
+    this.drawn.me.put(p, this.sway);
     if (duel) {
       this.rivalPose = them.draw(ahead);
-      this.drawn.them.put(this.rivalPose);
+      this.drawn.them.put(this.rivalPose, this.sway);
     }
     if (!paused) {
       this.trail(0, me, this.drawn.me.body, dt);

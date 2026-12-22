@@ -664,6 +664,24 @@ function followed(half, tier, toSun, u) {
 }
 
 /*
+ * A LIT MATERIAL AS IT WAS BEFORE. The cel materials are shared by every map
+ * in the page (src/props) and outlive this one, so the light comes off them
+ * when the map goes. It was left on once, and a map built again, for a
+ * graphics setting, wrote its light into a shader that already had one: that
+ * does not compile, and what wore it was not drawn.
+ */
+const PLAIN = new WeakMap();
+function unlit(m) {
+  const p = PLAIN.get(m);
+  if (p) {
+    PLAIN.delete(m);
+    m.onBeforeCompile = p.was;
+    m.customProgramCacheKey = p.wasKey;
+    m.needsUpdate = true;
+  }
+}
+
+/*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground, `follow` how far to each side a far
  * map that goes with the lens reaches, when the place is too big for one }.
@@ -766,9 +784,11 @@ export function lightOf(map, renderer, opts) {
   const done = new WeakSet();
   const own = [];
   const lit = (m, rim, gloss, line) => {
+    unlit(m);
     const was = m.onBeforeCompile;
     const user = was && 'comicUser' in was ? was.comicUser : was;
     const wasKey = m.customProgramCacheKey;
+    PLAIN.set(m, { was, wasKey, by: own });
     const userKey = wasKey && 'comicUserKey' in wasKey ? wasKey.comicUserKey : null;
     let key = userKey ? String(userKey.call(m)) : (user ? user.toString() : '');
     if (TINT_KEY.test(key)) {
@@ -886,6 +906,11 @@ export function lightOf(map, renderer, opts) {
       return seen.length;
     },
     dispose() {
+      for (const m of own) {
+        if (PLAIN.has(m) && PLAIN.get(m).by === own) {
+          unlit(m);
+        }
+      }
       if (shafts) {
         shafts.dispose();
       }

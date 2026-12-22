@@ -52,14 +52,14 @@ const CSS = `
 .gs-facts b { display: block; font: 900 italic 21px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; }
 .gs-bars { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: center; margin: 0 0 12px; font: 900 12px/1 var(--ui-font); }
 .gs-bars i { height: 11px; border: 3px solid var(--i); background: linear-gradient(var(--c), var(--c)) no-repeat 0 0 / var(--w) 100%, #fff; }
-.gs-row { display: grid; grid-template-columns: 82px 44px 1fr 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
+.gs-row { display: grid; grid-template-columns: 82px 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
 .gs-row.is-on { background: #fff; border-color: var(--i); }
 .gs-row > span { font: 900 14px/1.1 var(--ui-font); }
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
-.gs-paints i { width: 28px; height: 17px; border: 3px solid var(--i); transform: skewX(-14deg); }
+.gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
 .gs-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
@@ -67,10 +67,11 @@ const CSS = `
 .gs-acts + .gs-acts { margin-top: 10px; }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
-.gs button:is(.is-on, .is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
+.gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
 .gs-keys { margin: 12px 0 0; font: 800 12.5px/1.5 var(--ui-font); white-space: pre-line; }
 @media (max-height: 760px) { .gs { padding: 14px 22px; } .gs-title { font-size: 36px; margin: 6px 0 2px; } .gs-title.is-big { font-size: 50px; } .gs-row { min-height: 42px; } .gs-row button { height: 34px; } .gs-acts { margin-top: 10px; } }
 @media (max-height: 640px) { .gs-bars, .gs-keys { display: none; } .gs-acts button.gs-go { min-height: 46px; font-size: 20px; } }
+@media (max-width: 480px) { .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
 @media (max-height: 480px) {
@@ -78,10 +79,10 @@ const CSS = `
   .gs.is-setup { width: min(600px, calc(100vw - 130px)); }
   .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
   .gs-line { margin: 0 0 4px; font-size: 13px; }
-  .gs-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
-  .gs-row { grid-template-columns: 52px 44px 1fr 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
+  .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
+  .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
   .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
-  .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { width: 18px; height: 12px; }
+  .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-acts button { min-height: 40px; }
 }
 `;

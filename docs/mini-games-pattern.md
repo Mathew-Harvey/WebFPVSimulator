@@ -9,7 +9,7 @@ The owner, 2026-12-22: "the uiux is consistent across all mini games". What a pl
 | Set up page | `src/ui/gamesheet.js`, `SetupSheet` | the rows and what the buttons do |
 | Results | `gs` classes in `src/ui/gamesheet.js`, the list from `env.board` | the numbers and the words |
 | Film | `src/ui/filmscreen.js` | the film |
-| Pause | `rideItems` in `src/ui/ui.js` | `pauseFacts()` |
+| Pause | `rideItems` in `src/ui/ui.js` | `pauseValues()` |
 | Pad on a page | `src/ui/padkeys.js` | nothing |
 
 ## The way through

@@ -121,7 +121,7 @@ const MAP_W = 178;
 const MAP_H = 132;
 
 export class DriveHud {
-  constructor(root, course) {
+  constructor(root) {
     if (!document.getElementById('drive-css')) {
       const s = el('style');
       s.id = 'drive-css';
@@ -157,7 +157,6 @@ export class DriveHud {
 
     this.map = el('div', 'dr-map');
     this.dots = [];
-    this.drawMap(course);
 
     this.vs = el('div', 'dr-vs');
     this.vsName = el('b', '', '');
@@ -198,6 +197,13 @@ export class DriveHud {
     }
     const red = A0 + (A1 - A0) * 0.88;
     return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 6, A1 + 6, 84)}" fill="none" stroke="#1d1a2b" stroke-width="42" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
+  }
+
+  /* The road on the little map: again when it is another. */
+  course(C) {
+    this.map.replaceChildren();
+    this.dots = [];
+    this.drawMap(C);
   }
 
   drawMap(C) {

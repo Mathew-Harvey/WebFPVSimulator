@@ -46,9 +46,12 @@ const RIG = {
 };
 
 export class Cams {
-  constructor(clear, floor = () => 0) {
+  constructor(clear, floor = () => 0, hills = false) {
     this.clear = clear;
     this.floor = floor;
+    /* the road's own rise, for a lens that hangs behind on it */
+    this.hills = hills;
+    this.hill = 0;
     this.cam = [0, 0, 0, 0, 0, 1];
     this.quat = new THREE.Quaternion();
     this.useQuat = false;
@@ -144,13 +147,16 @@ export class Cams {
     const cz = Math.sin(this.yaw);
     const fast = clamp(v / 34, 0, 1);
     const back = R.back * (1 - 0.1 * fast) + 0.7 * this.rise;
+    if (this.hills) {
+      this.hill += (clamp(p[5], -0.25, 0.25) - this.hill) * (this.pull === 1 && this.t < 0.1 ? 1 : 1 - Math.exp(-dt * 5));
+    }
     const at = this.a;
     at[0] = p[0] + cx * 0.4;
     at[1] = p[1] + 1.25;
     at[2] = p[2] + cz * 0.4;
     const to2 = this.b;
     to2[0] = p[0] - cx * back;
-    to2[1] = p[1] + R.up + 1.05 * this.rise;
+    to2[1] = p[1] + R.up + 1.05 * this.rise - this.hill * back;
     to2[2] = p[2] - cz * back;
     /* never through a wall: in close, and out again slowly */
     let u = 1;
@@ -173,7 +179,7 @@ export class Cams {
     C[1] = Math.max(this.floor(to2[0], to2[2]) + 0.35, at[1] + (to2[1] - at[1]) * this.pull + Math.sin(n * 1.3 + 2) * 0.1 * s);
     C[2] = at[2] + (to2[2] - at[2]) * this.pull + Math.cos(n * 0.9) * 0.09 * s;
     C[3] = p[0] + cx * R.ahead;
-    C[4] = p[1] + R.look + 0.3 * this.rise;
+    C[4] = p[1] + R.look + 0.3 * this.rise + this.hill * R.ahead;
     C[5] = p[2] + cz * R.ahead;
     this.useQuat = false;
     this.fov = R.fov + R.wide * fast;

@@ -100,7 +100,7 @@ export class WaveCard {
     const was = this.score;
     this.score = 10 * (1 - Math.exp(-this.sum / BEND));
     const row = {
-      name: t.name, kind: t.kind, secs: t.secs || 0, plus: this.score - was, times, spins: t.spins || 0, held: t.held || 0, grab: t.grab || '',
+      name: t.name, kind: t.kind, secs: t.secs || 0, plus: this.score - was, times, spins: t.spins || 0, held: t.held || 0, grab: t.grab || '', flips: t.flips || 0, neat: Boolean(t.neat),
     };
     this.list.push(row);
     return row;

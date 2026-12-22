@@ -413,7 +413,17 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     ride: cars.rideOf,
   };
   map.downhill = {
-    play: () => import('../../game/gt/gt.js').then((m) => m.GtGame),
+    /* which cars are driven here: the race's, or the drift cars
+     * (../../game/drift/circuit.js) when the set up page is asked for them */
+    wheels: '',
+    get kind() {
+      return this.wheels === 'drift' ? 'drift' : undefined;
+    },
+    play() {
+      return this.wheels === 'drift'
+        ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive({ name: set.name, sky: sky.sky, scene: map.scene, colliders: map.colliders }))
+        : import('../../game/gt/gt.js').then((m) => m.GtGame);
+    },
     guest(id, pose, handle, now) {
       const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
       if (i >= 0) {

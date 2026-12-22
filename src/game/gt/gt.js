@@ -220,8 +220,7 @@ export class GtGame {
     this.garage();
     const go = then;
     then = '';
-    this.went = Boolean(go && !(env.seat && env.seat()));
-    if (this.went) {
+    if (go && !(env.seat && env.seat())) {
       this.start(go === 'practice');
     }
   }
@@ -234,14 +233,8 @@ export class GtGame {
     return this.cars.entries.findIndex((e) => e.car === car && e.livery === livery);
   }
 
-  /* What the pause and the other games call it. The shell opens every game
-   * with it too, and one that was asked for from another circuit's garage has
-   * already gone. */
+  /* What the pause and the other games call it. */
   setUp() {
-    if (this.went) {
-      this.went = false;
-      return;
-    }
     this.garage();
   }
 
@@ -594,7 +587,7 @@ export class GtGame {
     } else if (code === 'KeyG') {
       this.garage();
     } else if (code === 'KeyF') {
-      this.film();
+      this.showFilm();
     } else {
       return false;
     }
@@ -771,7 +764,6 @@ export class GtGame {
   }
 
   frame(dtMs, ch, paused) {
-    this.went = false;
     const dt = Math.min(0.1, dtMs / 1000);
     const now = performance.now();
     const H = this.hud;
@@ -1334,7 +1326,7 @@ export class GtGame {
     const first = make('div', 'gs-acts');
     first.append(press(!seat ? 'Race again' : (seat.host ? 'Race again, everybody' : 'Practice till the next one'), () => this.again(), 'gs-go'));
     const more = make('div', 'gs-acts');
-    more.append(press('Watch your film', () => this.film()), press('Set up', () => this.garage()));
+    more.append(press('Watch your film', () => this.showFilm()), press('Set up', () => this.garage()));
     if (this.env.onFilm) {
       more.append(press('Film from a quad', () => this.env.onFilm()));
     }
@@ -1348,7 +1340,9 @@ export class GtGame {
   }
 
   /* The film, from the results: in a room, over the rest of the race. */
-  film() {
+  /* Not `film`: the shell takes a game with one of those for a film being
+   * watched, and stops telling the room where its car is. */
+  showFilm() {
     if (this.table) {
       this.finish();
     }

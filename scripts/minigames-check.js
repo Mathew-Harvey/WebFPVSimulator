@@ -7,7 +7,9 @@
  * a round ending and the next one starting, leaving, a restart, a quad of
  * another size, and the results table's buttons.
  *
- *   node scripts/minigames-check.js [--only=menu,pattern,afterpause,quadswap,frontdoor,load,yard,touch,herd,driftbots,downhill,goats,drift,dogfight,ribbon,scale,ride,rideedges,rideloads,ridetouch,drive,drivetouch,drivewheel,drivecircuit,surf,surffilm,surftouch,film,gt,gtfilm,gttouch,gtwheel,gttrack,gtquad,quad-gteifel,quad-gtparco,quad-gtardennes,quad-gteifelgp,surfsave]
+ *   node scripts/minigames-check.js [--only=menu,ride,gt]
+ *
+ * The scenes are the wanted() names at the foot of this file.
  *
  * Minutes of wall clock on a software rasteriser. Written for the bug hunt
  * of 2026-10-29 ("Across all games before we push to main, please do a bug
@@ -986,7 +988,7 @@ async function sceneRide() {
     /* THE SET UP PAGE, before the first ride and by the keys alone. */
     check('the set up page is up first', await ev(`${R} return Boolean(r.sheet) && r.bikes.bikes[r.k].mesh.visible && document.querySelectorAll('.ride-hud .gs-row').length === 4;`));
     const sheet = await ev("const e = window.__ride().sheet.el; return e ? e.textContent : '';");
-    check('with the kit, the help, the camera and your best, then Ride and the quad', /Kit.*Help.*Camera.*Your best.*Ride.*Film from a quad/s.test(sheet), sheet);
+    check('with the kit, the help, the camera and who is beside you, then Ride and the quad', /Kit.*Help.*Camera.*Beside you.*Bronze.*Ride.*Film from a quad/s.test(sheet), sheet);
     const k0 = await ev(`${R} return r.prefs.kit;`);
     for (let i = 0; i < 9 && !(await ev(`${R} return r.sheet.at === 0;`)); i += 1) {
       await page.tap('ArrowUp');
@@ -1037,7 +1039,7 @@ async function sceneRide() {
     await sleep(900);
     check('the pause holds the clock', await ev(`${R} return r.clockMs;`) === held);
     const rows = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
-    check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && /Help, Steady cam, Your best/.test(rows), rows);
+    check('and its rows are the ones every game has', PAUSE_ROWS.test(rows) && /Help, Steady cam, Beside you/.test(rows), rows);
     check('and each says what it is set to', await ev("return [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Your helmet' && e.offsetParent) && [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent === 'Assisted' && e.offsetParent);"), await ev(`${R} return JSON.stringify(r.pauseValues());`));
     await ev("window.__ui.act('resume'); return 1;");
     await row('ride-cam');
@@ -1090,10 +1092,14 @@ async function sceneRide() {
     check('G is the set up page, over the hill and not over the results', await until(`${R} return Boolean(r.sheet) && r.hud.panel.hidden && !r.edit && r.state === 'wait';`, 5000));
     await page.tap('Enter');
     await until(`${R} return !r.sheet;`, 5000);
-    const g0 = await ev(`${R} return r.prefs.ghost;`);
+    const who = () => ev(`${R} return [r.besideNow(), r.prefs.beside, Boolean(r.ghost)].join(' ');`);
+    const b0 = await who();
     await page.tap('KeyG');
-    check('and on the hill G is your best, on or off', await ev(`${R} return r.prefs.ghost === ${!g0} && !r.sheet;`));
+    const b1 = await who();
     await page.tap('KeyG');
+    const b2 = await who();
+    await page.tap('KeyG');
+    check('and on the hill G goes round who is beside you: the next medal, your best, nobody', [b0, b1, b2, await who()].join(', ') === 'medal medal true, best best true, off false, medal medal true'.replace('off false', ' off false'), [b0, b1, b2, await who()].join(', '));
     await page.tap('KeyR');
     check('R is the top of the hill again', await until(`${R} return r.state === 'wait' && r.hud.panel.hidden && !r.sheet;`, 5000));
     const snd = await ev(`${R} return r.sound ? Object.keys(r.sound).length : 0;`);
@@ -1140,7 +1146,7 @@ async function sceneRideEdges() {
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
     check('it opens on storage full of rubbish', await until('return Boolean(window.__ride())', 20000));
-    check('and starts from nothing: assisted, no best, no ghost', await ev(`${R} return r.mode === 'assist' && r.camMode === 'helmet' && !r.best && !r.ghost;`));
+    check('and starts from nothing: assisted, no best, and the bronze rider to beat', await ev(`${R} return r.mode === 'assist' && r.camMode === 'helmet' && !r.best && !r.bestGhost && r.besideName() === 'Bronze';`));
     await ev('window.__ride().setDown(); return 1;');
 
     /* A SCREEN AT ANY RATE rides the same run. */
@@ -2494,7 +2500,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves), )?(Your best beside you, )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves), )?((Your best beside you|Beside you), )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
 /* What every game on the ground has the same (docs/mini-games-pattern.md):
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */

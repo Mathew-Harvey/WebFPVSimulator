@@ -152,7 +152,7 @@ import { cliMap, composeConfig, moduleDump, moduleGet, RATES_KEEP, ratesFromDump
 import { GATE_SCALE, MICRO_SCALE } from './game/track.js';
 import { YardRace, inAskZone } from './game/yardrace.js';
 import { setLifeScale } from './ui/scorehud.js';
-import { drawn } from './render/drawn.js';
+import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
 import { pollPadRow, setPadSource } from './ui/padkeys.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
@@ -12620,6 +12620,8 @@ export async function boot({ loading, bootStart, mapId }) {
     ui.mode = 'freestyle';
     ui.seatMap(id);
     ui.rideAsk = true;
+    /* the race was asked for in the garage: it is not asked again there */
+    rideAgain = true;
     ui.onFlySeated();
   }
   /* `from` is the ride this one takes the place of: it stays where it is until

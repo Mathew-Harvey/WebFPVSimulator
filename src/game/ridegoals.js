@@ -52,7 +52,9 @@ export function nextMedal(id, mode, ms) {
 export function coach(id, r) {
   const next = nextMedal(id, r.mode, r.ms);
   let tip;
-  if (r.crashes > 0) {
+  if (r.mode === 'manual' && r.crashes > 3) {
+    tip = 'Brake before the corners, or pick Assisted in Set up while you learn the track.';
+  } else if (r.crashes > 0) {
     tip = 'Stay on the bike: a crash costs several seconds.';
   } else if (r.tight * 2 < r.corners) {
     tip = 'Hold the inside of the corners. It is shorter, and it throws you out faster.';

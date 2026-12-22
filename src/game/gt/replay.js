@@ -26,7 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { perRing, pointAt, ring } from '../../maps/gtring/course.js';
+import { nearest, perRing, pointAt, ring } from '../../maps/gtring/course.js';
 
 const EVERY = 50;
 const HEAD = 2;
@@ -73,8 +73,40 @@ export class Log {
   }
 }
 
+/*
+ * Whether a line of sight goes over whatever stands along the road, and not
+ * through it. The map's own sight is of its trees and stands: a lens a step
+ * behind a hoarding, or one looking across the inside of a hairpin, sees the
+ * back of a wall that knows nothing of.
+ */
+const WALL_TOP = 1.45;
+const near = {};
+const roadside = {};
+export function overWalls(eye, to) {
+  const R = ring();
+  const L = Math.hypot(to[0] - eye[0], to[2] - eye[2]);
+  const n = Math.ceil(L / 2);
+  let out = null;
+  for (let k = 0; k <= n; k += 1) {
+    const u = k / n;
+    const x = eye[0] + (to[0] - eye[0]) * u;
+    const z = eye[2] + (to[2] - eye[2]) * u;
+    const beyond = !nearest(x, z, -1, near) || Math.abs(near.d) > R.edge[near.d > 0 ? 1 : 0][near.at];
+    if (out !== null && beyond !== out) {
+      pointAt(near.s, near.d, roadside);
+      if (eye[1] + (to[1] - eye[1]) * u < roadside.y + WALL_TOP) {
+        return false;
+      }
+    }
+    out = beyond;
+  }
+  return true;
+}
+
 /* The lap cut into who is watching it: at each corner a camera stood on the
  * outside, and what is left between them. */
+/* where the car is asked to be in sight, from the start of the shot to its end */
+const SEEN = [-86, -68, -50, -32, -14, 4, 22, 40, 52];
 const RIGS = perRing(() => ({ all: null }));
 function rigs(clear) {
   const kept = RIGS();
@@ -93,36 +125,47 @@ function rigs(clear) {
     /* outside of the corner first, past the wall and up a pole */
     const outside = c.dir > 0 ? -1 : 1;
     let best = null;
-    for (const [side, over, up, along] of [[outside, 2.4, 4.2, 26], [outside, 3, 7.5, 34], [-outside, 2, 3.4, 30], [-outside, 2.6, 7.5, 20], [outside, 2.4, 11, 0]]) {
+    for (const [side, over, up, along] of [[outside, 2.4, 4.2, 26], [outside, 3, 7.5, 34], [-outside, 2, 3.4, 30], [-outside, 2.6, 7.5, 20], [outside, 2.4, 11, 0], [-outside, 2.4, 11, 0]]) {
       const s = c.apex + along;
       const e = R.edge[side > 0 ? 1 : 0][Math.round((((s % L) + L) % L) / R.step) % R.n];
       pointAt(s, side * (e + over), p);
       pointAt(s, 0, q);
       const eye = [p.x, Math.max(p.y, q.y) + up, p.z];
       let seen = 0;
-      for (const b of [-70, -35, 0, 35]) {
+      for (const b of SEEN) {
         pointAt(c.apex + b, 0, q);
-        seen += !clear || clear(eye, [q.x, q.y + 1, q.z]) ? 1 : 0;
+        const car = [q.x, q.y + 1, q.z];
+        seen += overWalls(eye, car) && (!clear || clear(eye, car)) ? 1 : 0;
       }
       if (!best || seen > best.seen) {
         best = { eye, seen };
       }
-      if (seen === 4) {
+      if (seen === SEEN.length) {
         break;
       }
     }
-    if (best.seen >= 3) {
+    if (best.seen >= SEEN.length - 1) {
       out.push({
         from: c.apex - 88, to: c.apex + 52, kind: 'pole', eye: best.eye, name: c.name, i,
       });
     }
   }
-  /* one hands over to the next: where they meet, half way */
-  for (let k = 0; k + 1 < out.length; k += 1) {
-    if (out[k].to > out[k + 1].from) {
-      const m = (out[k].to + out[k + 1].from) / 2;
+  /* One hands over to the next: where they meet, half way. In the order they
+   * are come to, which is not the order of the list where a bend's place on
+   * the lap is past the line, and round the line too. */
+  for (const r of out) {
+    const over = Math.floor(r.from / L) * L;
+    r.from -= over;
+    r.to -= over;
+  }
+  out.sort((a, b) => a.from - b.from);
+  for (let k = 0; k < out.length && out.length > 1; k += 1) {
+    const next = out[(k + 1) % out.length];
+    const lap = k + 1 < out.length ? 0 : L;
+    if (out[k].to > next.from + lap) {
+      const m = (out[k].to + next.from + lap) / 2;
       out[k].to = m;
-      out[k + 1].from = m;
+      next.from = m - lap;
     }
   }
   kept.all = out;
@@ -135,12 +178,16 @@ export class Director {
   constructor(clear, floor) {
     this.clear = clear;
     this.floor = floor;
-    this.rigs = rigs(clear);
     this.cam = [0, 0, 0, 0, 0, 1];
     this.fov = 50;
     this.at = null;
     this.key = '';
     this.t = 0;
+  }
+
+  /* Stood when the first film asks: a garage has no use for them. */
+  get rigs() {
+    return rigs(this.clear);
   }
 
   /* Which shot has `s` on lap `lap`: { kind, key, ... }. */

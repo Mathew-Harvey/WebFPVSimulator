@@ -79657,6 +79657,94 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - `lint:memory` was stopped by its time limit this turn, so it says nothing here.
 - Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.
 
+## 2026-12-22, Downhill, round four: handling, the shared menus, medals and somebody to race
+
+- Ask: the owner, 14:24Z "For all new code, run full performance tests, bug checks and write tests to cover", 14:25Z "For this game the bike should handle spot on", 14:26Z "Complete all previous work, make a to-do list", 15:31Z "you are on your own till morning now ... work all night". Still drafts: his pick of 06:44Z, and none of these is a go ahead for test, main or Steam.
+- One pattern for every mini game (docs/mini-games-pattern.md, the release thread's). The bikes have the shared set up page before the first ride (Kit, Help, Camera, Beside you) with the rider standing at the gate beside it, results in the shared layout, F for the film, G for Set up on the results, and Camera on the glass. The release branch is merged in, so this branch and PR 319 hold the surf, drift and GT games and the wheel reader as well.
+- Seven kits, on the bike, the rider, the sleeves and bars in the helmet, and the film. It is the vertex colours written once when one is picked: no new material, program or texture.
+- A game pad's own triggers pedal and brake, the left stick steers, the right shoulder is the camera, Y held is the top of the hill. Read in the frame it is used in and not through the quad's channels, so nothing is added between the hand and the bike.
+- FOUND BY MEASURING: holding the pedal and nothing else on Assisted was 34.65 s at Sakamichi Steps, and a decent rider by hand 35.6. There was nothing to get better at. Now a corner held on the inside is paid (`cornered` in ridemodel.js: points and a small push), and tricks, drifts and tight lines within five seconds of each other build flow, up to five times the points and never more speed. The same track is 34.65 with the pedal alone, 33.08 with the corners, 34.33 with the jumps, 32.71 with both.
+- Medals on those numbers (src/game/ridegoals.js): the pedal alone is bronze, the corners or the jumps are silver, both are gold. After a run, how far off the next one is and the one thing most worth trying, read off that run.
+- Somebody beside you from the first run (src/game/riderival.js): a rider on the next medal's time, ridden down the hill by the ride's own model and stretched by a few parts in a hundred to finish on it. About 60 ms to make, under the loading screen or at the gate, and kept. G goes round the next medal, your best, nobody.
+
+### What was wrong, and is fixed with a check for each
+
+- A pilot who had flown before was stopped by the quad's physics question on the way to the bike and never reached it.
+- No Pause on a phone, and the riding pads lay over the pause menu.
+- Graphics changed in the middle of a ride made shaders that did not compile, and the hill's low sun stayed on the paint of the next map. Both were one cause: the light was put on materials every map shares and never taken off.
+- Buffers and textures were sent to the card on the way into the first corners. All of it goes up before the gate now.
+- The start hut's back sign read backwards, hung in the air behind it.
+- At 844 by 390 the results' buttons were below the fold, and seven paints pushed the arrow off the set up page.
+
+### What went wrong on the way
+
+- The first version of the kit row's swatches could not shrink, in a file every game shares. Fixed there (`minmax(0, 1fr)`) and said to the thread that owns it.
+- The first gold time could be had with the corners alone. The check for it failed, and the medal's time moved, which is the game's number and not the check's.
+- A test edit was written and not saved, and had to be written twice.
+
+### Latency
+
+- Flying: nothing of this is in the flight loop or the input path. The ride's code is fetched when somebody rides.
+- Riding: the rider beside you is two more draw calls. Timed in software with it in the picture and without: 95.5 and 102.1 ms a frame on Low, 528.8 and 538.2 on High, which is level. Against round three the scene costs the same on Low (133 and 131 ms, the same calls) and no more on High. Loading is 0.2 to 0.7 s longer in software, because everything is uploaded before the gate.
+- Three runs in a row with their films: heap 102.6 to 103.1 MB, and not one more geometry, texture or program.
+- No GPU here: these are ratios. Input to screen on a real machine is still to be read.
+
+### Checks this turn, on this tree
+
+- `check:ride` 80 of 80 (26 of them new), `check:downhill` 28, `minigames-check` ride 43, ridetouch 54, rideedges 30, rideloads 12, film 54, menu 53, downhill 30, `together-shots --only=downhill` 20, `check:rides` against the board's branch.
+- `lint:frame`, `lint:boot`, `lint:preload`, `lint:i18n`, `lint:responsive`, `lint:quality` pass.
+- Sound: a linked trick and a medal ring as struck notes, not beeps. Rendered offline to look at the levels: every surface rolls at -20 to -23 dB, the air is 8 dB quieter, a crash and a landing stand out, nothing is not a number. That is a measurement and not a listen.
+- About 2,000 random keys, taps, crashes, pauses and changes of window over six sessions: no error, and never two pages up at once.
+- `npm run verify` was NOT run in this round: no plant, module or build was changed by the bikes.
+- NOT RIDDEN BY A PERSON. The sounds were measured and not heard. New words are in English only.
+
+## 2026-12-22, Ryujin Point: a night of playing it, finding fault and mending it
+
+The owner, 2026-12-22 15:08Z: "Surfing game play physics can be tricky , find reference games and play them, critically review your game play, the physics of how the wave and surfing works, how to do trivks, how the bot surfs, how the bot films in single player , how multiplayer works, how videos are saved for steam etc etc , Undertake looping self verification with improvements each time". Then 15:31Z: "make good use of the time, work all night". A draft still: nothing here goes to test, main or Steam without the owner's word.
+
+References: one browser surfing game was played (2D, all timing off the lip), one 3D prototype never got past its opening panel, two would not open for this machine's browser and were read about instead, with a console game's list of controls and a board maker's account of how a board trims, stalls and planes.
+
+### What changed for a surfer
+
+- FLOW: one good thing after another without a rest multiplies what is scored, and standing about loses it. Grabs in the air, tail slides, backflips, pumping for speed, a jump that is held and let go. 24 goals. Arms up after a good one.
+- A lesson a move at a time, ticked by doing it and not by reading it. A tip is up as long as it takes to read, names the key or the button in the pilot's hand, and is not said again for a while.
+- THE BARREL. The wall used to catch the lens and drag it to a metre behind the surfer for two seconds, in the best moment of the wave. It gives sideways now, never comes closer than 4.3 m and never goes under water, on all three sizes. "Keep holding" is said as the lip comes over: `check:surf` surfs with a hand that does only what the tip says, and gets into a barrel and out of it 18 times of 18.
+- Your own eyes see your own board and feet. A size of wave picked on the set up page is seen breaking behind it at once, with no hitch.
+- The set up page, results, keys and pad are the ones every mini game has (`docs/mini-games-pattern.md`).
+
+### The bots, the film, the rooms, Steam
+
+- A bot cuts back to a barrel rather than wait for it standing still, brakes harder on a small wave, gives a barrel up when it is not coming, and ends on a move. 48 rides a size: made 35, 47 and 37 of them (Clean, Heavy, Giant), marks 7.5, 8.5 and 8.0 when made.
+- The bot's film of a heat cuts on the action: a jump is whole in one shot and the big moments are slowed.
+- Filming with the real plant in Node, half a second behind on the sticks: the surfer is in shot 83 to 88 percent of the time, at 73 to 88 km/h at most.
+- Friends in one heat see each other's marks as they come. The two pages' seas were 4 ms apart.
+- `minigames-check --only=surfsave`: on Steam a heat's film saves, and what is saved is the heat that was surfed.
+
+### The picture
+
+- The face of the wave was large flat shapes close to. The pattern it already read draws brush strokes of water being pulled up it now. It goes by fast next to a surfer, which is most of what says how fast they are going. No read was added.
+- THE LIP LANDS. There were 190 puffs a wave where it did, and they were born behind the curtain, so hardly any were seen. They go up ahead of it, in bursts down the line, and each ball of a puff is lit as a ball: by height alone every puff was cut straight across, like paper.
+- Daylight in the barrel's wall. The land and the cliffs drawn again. A trail that comes to a point.
+- The loading sheet, the menu card and the map's picture are taken again, because the old ones no longer looked like the game.
+
+### What went wrong
+
+- TWO FAULTS CAME IN WITH A JOIN, and no check saw either. Main's New art style had, rightly for itself, put the grade's shared coordinate and the contact shade's texel back to how main had them for every map that does not ask. The mini games' maps had been leaning on both. High read 2 percent slower, and faint level stripes came back on the water. The coordinate is worked out once for every map now (`glow.js`: the same expression, so the same picture, though the pixels were not compared one by one). A map with a sky of its own asks for the texel, which mends the downhill and the GT maps as well, and `check:surf` fails if that is lost again. The stripes were looked at before and after on the surf map only.
+- The brush strokes and the bursts first cost Low 2.2 percent. Low now draws the one kind of stroke in place of the other and fewer puffs, and reads -0.4.
+- The view through your own eyes was first half a head with a hole in it. The bots were first made to give a barrel up after 3.5 seconds, and lost barrels they would have had: 7 now.
+- On a phone, after a fall, the line for the next wave was pinned at both ends and stood as a tall empty panel over the buttons. `surftouch` now falls off on both sizes of glass and looks for anything lying on anything else.
+
+### For the latency rule
+
+Frames paired, drawn in software with no GPU, so ratios and not times. The surf map against the start of the night (a374a17): Low +0.4 percent, Medium +0.8, High -0.1, each with quartiles either side of nothing. The town against main (42b5798): Low -0.5, High -1.1. Surfing is 0.1 ms of script a frame, as it was. Sampling, polling, the step and the hand off are not touched. Input to screen on a real machine has not been read.
+
+### Checks this turn, on this tree
+
+- Pass: `check:surf` (62), `check:ride` (54), `check:downhill` (28), `lint:preload`, `lint:quality`, `lint:boot`, `lint:i18n`, `lint:frame`, `lint:presets`; `minigames-check` `surf`, `surfsave`, `surffilm`, `surftouch`, `menu`, `downhill`; `together-shots --only=surf`.
+- Passed earlier tonight and not run again since the last changes to the picture: `minigames-check` `ride` and `film`, `together-shots --only=cards-surf`, `lint:responsive`, `lint:cursor`.
+- `lint:input` stops at "the picker opens from Settings", the same on main 42b5798. `lint:catalog` cannot run here. `npm run verify` was not run: no plant, ABI or build change.
+- Not surfed or flown by a person, the sounds were not heard, and the new words are in English only.
+
 ## 2026-12-22, Drift cars: drive them, on the drift maps and on the circuits (draft, not on main)
 
 The owner: "nexdt i want the same treatment for the drift cars. Any track that has drift cars should give me the option of driving them they should be greatly enhacned. and a real car difting sim". Then 14:24Z: full performance tests, bug checks and tests for all new code, a full review of how it plays and reads, scoring right on Steam and on the web, and keep going round. Then 15:11Z: "Ensure this works on some classic gt3 tracks", "realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic", "should rival AC with pure mod", a loop that compares the driving with reference games, single and multi player, and the same menus as the other mini games. Then 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night". None of that is a word to put it on test, main or Steam.

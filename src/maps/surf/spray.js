@@ -41,7 +41,8 @@ const HEAD = `
 precision highp float;
 uniform vec3 uView;
 varying vec2 vP;
-varying vec4 vS;   /* seed, age 0 to 1, how much light comes through, kind */
+varying vec4 vS;   /* seed, age 0 to 1, how much light comes through, kind:
+                    * 0 torn spray, 1 a heap thrown up, 2 a drop */
 varying vec3 vW;
 `;
 
@@ -81,11 +82,14 @@ void main() {
     if ( b < d ) { d = b; n = p / 0.46; }
     /* torn round the edge, and it goes in holes: water, never a bubble */
     vec4 rag = texture2D( uPat, p * 0.13 + vS.x * vec2( 3.7, 9.1 ) );
-    d += ( 0.62 - rag.r ) * ( 0.24 + 0.7 * gone );
-    n += ( vec2( rag.g, rag.b ) - 0.5 ) * 0.4;
+    float heap = step( 0.5, vS.w );
+    d += ( 0.62 - rag.r ) * ( 0.24 - 0.14 * heap + 0.7 * gone );
+    n = n * ( 1.0 + 0.3 * heap ) + ( vec2( rag.g, rag.b ) - 0.5 ) * 0.4;
     if ( d > 0.0 ) discard;
   }
-  float lit = n.y * 0.55 + n.x * uView.x * 0.45 + p.y * 0.35 + vS.z * 0.5;
+  /* each ball is lit as a ball, so where its light stops is a curve: by its
+   * height alone every puff was cut straight across, like paper */
+  float lit = n.y * 0.55 + n.x * uView.x * 0.45 + p.y * 0.2 + 0.7 * sqrt( max( 0.0, 1.0 - dot( n, n ) * 0.8 ) ) - 0.42 + vS.z * 0.5;
   vec3 col = mix( uFoamShade, uFoam, step( -0.1, lit ) );
   col = mix( col, uFoam * mix( vec3( 1.0 ), uSunC * 1.15, 0.45 ), step( 0.62, lit ) );
   col = mix( col, uFoamShade * vec3( 0.62, 0.72, 0.95 ), step( lit, -0.62 ) );
@@ -149,10 +153,15 @@ void main() {
     size = ( 0.2 + 0.4 * s3 ) * rt * ( 0.6 + 1.3 * k );
     g = 7.0;
   } else if ( kind < 1.5 ) {
-    v = vec3( uSea.x * ( 0.95 + 0.4 * s ), ( 4.5 + 9.0 * s3 * ( 0.4 + 0.6 * q.pit ) ) * rt, 2.0 * s2 );
-    size = ( 0.8 + 1.7 * s2 ) * rt * ( 0.45 + 0.9 * sqrt( k ) );
+    /* THE LIP LANDS, and what it lands on goes up: ahead of the curtain,
+     * where it can be seen, and in bursts down the line, never one hedge */
+    float loud = 0.45 + 0.95 * smoothstep( 0.2, 0.8, h1( floor( cell / 3.0 ) + W.x * 3.0 ) );
+    q.p.x += 0.05 * q.h;
+    v = vec3( uSea.x + ( 1.0 + 9.0 * s ) * rt, ( 7.0 + 13.0 * s3 ) * rt * loud, 2.0 * s2 - 1.0 );
+    size = ( 0.8 + 2.6 * s2 ) * rt * ( 0.4 + sqrt( k ) );
   } else if ( kind < 2.5 ) {
-    v = vec3( uSea.x * ( 0.9 + 0.3 * s ), ( 2.0 + 3.4 * s3 ) * rt, 1.0 );
+    q.p.x += 0.06 * q.h;
+    v = vec3( uSea.x + ( 1.0 + 8.0 * s ) * rt, ( 3.0 + 8.0 * s3 ) * rt, 1.0 );
     size = ( 0.6 + 1.1 * s2 ) * rt * ( 0.5 + 0.8 * sqrt( k ) );
   } else {
     /* a barrel shut behind somebody breathes out */
@@ -179,8 +188,9 @@ void main() {
     off = ( cx * w.x + cy * w.y ) * c.y * len + ( cx * -w.y + cy * w.x ) * c.x * ( 0.05 + 0.07 * s ) * rt;
   }
   vW = at + off;
-  vS.z = kind < 0.5 ? 0.8 : 0.25 * s2;
-  vS.w = drop * 2.0;
+  float heap = kind > 0.5 && kind < 2.5 ? 1.0 : 0.0;
+  vS.z = kind < 0.5 ? 0.8 : ( heap > 0.5 ? -0.1 - 0.4 * s2 : 0.25 * s2 );
+  vS.w = drop > 0.5 ? 2.0 : heap;
   vP = c;
   vS.x = fract( s + th * 0.01 );
   /* none of it in the lens's own face */
@@ -249,7 +259,7 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   const view = { value: new THREE.Vector3() };
 
   /* THE WAVES' OWN */
-  const per = low ? [34, 44, 26, 0] : (fine ? [170, 190, 120, 60] : [90, 100, 64, 30]);
+  const per = low ? [30, 38, 18, 0] : (fine ? [170, 250, 130, 60] : [90, 120, 64, 30]);
   const cells = low ? 34 : 46;
   const wide = 2.2;
   const rows = [];
@@ -462,7 +472,8 @@ void main() {
         const a = Math.max(0, j - 1);
         const b = Math.min(T.n - 1, j + 1);
         const age = Math.min(1, (t - T.at[j]) / LIFE);
-        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age);
+        /* and it comes to a point where it starts, however young it is */
+        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age) * Math.min(1, 0.05 + (T.n - 1 - j) * 0.3);
         brk.point(S2, T.k, T.u[a], T.z[a], t);
         let dx = S2.x;
         let dy = S2.y;

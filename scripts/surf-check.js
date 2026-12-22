@@ -28,6 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import {
   makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
@@ -546,6 +547,17 @@ console.log('the wire');
   check('a surfer comes out of it where they were, on their own wave', worst < 0.011 && !wrong, `${(worst * 1000).toFixed(0)} mm at worst, ${wrong} on another`);
   /* 5400 s is where a room's sea goes round: a whole number of sets. */
   check('and the sea goes round on a whole set', (5400 / PERIOD) % SET.length === 0 && X_IN < 0);
+}
+
+console.log('the picture');
+{
+  /* High's contact shade drew faint level stripes on the water until it said
+   * which texel it was reading. A join with another branch took that away
+   * from every map but two on 2026-12-22, and no check could see it. */
+  const read = (f) => readFileSync(new URL(`../src/maps/${f}`, import.meta.url), 'utf8');
+  const asks = /shadePipeline\(pipeline, \{ texel: [^}]*options\.sky/.test(read('built/index.js'));
+  const bring = ['surf', 'downhill', 'gtring'].filter((m) => /buildBuilt\([\s\S]{0,400}?\bsky\b/.test(read(`${m}/index.js`)));
+  check('a map with a sky of its own has its shade read one texel, so no stripes', asks && bring.length === 3, bring.join(', '));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

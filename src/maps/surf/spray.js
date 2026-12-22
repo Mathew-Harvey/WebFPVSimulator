@@ -472,7 +472,8 @@ void main() {
         const a = Math.max(0, j - 1);
         const b = Math.min(T.n - 1, j + 1);
         const age = Math.min(1, (t - T.at[j]) / LIFE);
-        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age);
+        /* and it comes to a point where it starts, however young it is */
+        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age) * Math.min(1, 0.05 + (T.n - 1 - j) * 0.3);
         brk.point(S2, T.k, T.u[a], T.z[a], t);
         let dx = S2.x;
         let dy = S2.y;

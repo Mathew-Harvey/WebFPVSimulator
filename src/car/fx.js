@@ -60,6 +60,7 @@ const VERT = /* glsl */ `
   varying float vAlpha;
   varying float vKind;
   varying float vLow;
+  varying float vPen;
   varying vec3 vFill;
   varying vec3 vDark;
   #include <fog_pars_vertex>
@@ -69,6 +70,7 @@ const VERT = /* glsl */ `
     vec2 corner = position.xy;
     vKind = aLook.w;
     vLow = 1.0;
+    vPen = 1.0;
     if ( u < 0.0 || u >= 1.0 ) {
       gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
       return;
@@ -98,14 +100,17 @@ const VERT = /* glsl */ `
       float c = cos( a );
       float s = sin( a );
       mvPosition = modelViewMatrix * vec4( at, 1.0 );
-      float near = 1.0 - smoothstep( 0.8, 4.2, -mvPosition.z - r );
+      float near = 1.0 - smoothstep( 1.2, 5.6, -mvPosition.z - r );
       vec2 q = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
       mvPosition.xy += q;
       /* thin where it meets the road, or the road cuts it with a ruler */
       vLow = ( at.y + q.y ) / ( 0.15 + 0.35 * r );
-      vCut = mix( 0.08 + 0.8 * u * sqrt( u ), 1.02, near );
-      vInk = 0.06 * ( 1.0 - near ) * ( 1.0 - u );
-      vAlpha = aLook.w > 1.5 ? 1.0 : mix( 0.9, 0.5, u );
+      /* it thins as one thing: eaten to pieces, a cloud is a handful of worms */
+      vCut = 0.07 + 0.16 * u;
+      vInk = 0.055 * ( 1.0 - u );
+      /* the pen goes first: a thin cloud with its lines on is soap */
+      vPen = 1.0 - smoothstep( 0.1, 0.5, u );
+      vAlpha = ( aLook.w > 1.5 ? 1.0 : 0.88 * ( 1.0 - smoothstep( 0.35, 1.0, u ) ) ) * ( 1.0 - near );
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
       vUv = ( vUv * 0.94 + 0.03 + vec2( mod( pick, 2.0 ), floor( pick * 0.5 ) ) ) * 0.5;
@@ -126,6 +131,7 @@ const FRAG = /* glsl */ `
   varying float vAlpha;
   varying float vKind;
   varying float vLow;
+  varying float vPen;
   varying vec3 vFill;
   varying vec3 vDark;
   #include <fog_pars_fragment>
@@ -138,11 +144,11 @@ const FRAG = /* glsl */ `
     } else {
       /* how deep in the cloud, how lit, and the pen */
       vec3 m = texture2D( uMap, vUv ).rgb;
-      if ( m.r < vCut ) discard;
+      if ( m.r < vCut || a < 0.004 ) discard;
       col = mix( vDark, vFill, smoothstep( 0.42, 0.5, m.g ) );
       if ( vKind < 0.5 ) {
         float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * vInk * 6.0 );
-        col = mix( col, uInk, pen * 0.75 );
+        col = mix( col, uInk, pen * 0.7 * vPen );
       }
     }
     gl_FragColor = vec4( col, a * clamp( vLow, 0.0, 1.0 ) );
@@ -297,6 +303,11 @@ export class CarFx {
     this.mesh.name = 'carFx';
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
+    /* what is new is sent until it has been drawn, not until it was asked
+     * for: two frames of the game can go by for one of the screen */
+    this.mesh.onAfterRender = () => {
+      this.n = 0;
+    };
     this.group.add(this.mesh);
     this.next = 0;
     this.lo = 0;
@@ -335,6 +346,9 @@ export class CarFx {
       this.sMesh.name = 'skids';
       this.sMesh.frustumCulled = false;
       this.sMesh.renderOrder = 0;
+      this.sMesh.onAfterRender = () => {
+        this.sN = 0;
+      };
       this.group.add(this.sMesh);
     }
     this.sNext = 0;
@@ -364,7 +378,7 @@ export class CarFx {
     const h = rand();
     const life = 1.1 + 1.5 * much * (0.7 + 0.6 * h);
     this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, 0.35 + 0.5 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
-      0.26 + 0.24 * much, 2.6 + 2.4 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+      0.3 + 0.26 * much, 2.6 + 2.8 * much, (rand() - 0.5) * 3, 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
   }
 
   sparks(x, y, z, vx, vz, n) {
@@ -481,7 +495,9 @@ export class CarFx {
     this.material.uniforms.uNow.value = now;
     this.now = now;
     this.mesh.visible = this.until > now;
-    if (this.n > 0) {
+    /* nothing drawn, nothing sent: it all goes when there is */
+    this.n = Math.min(this.n, this.most);
+    if (this.n > 0 && this.mesh.visible) {
       const all = this.n >= this.most;
       for (const [a, w] of [[this.born, 4], [this.go, 4], [this.look, 4], [this.tint, 3]]) {
         a.clearUpdateRanges();
@@ -496,7 +512,6 @@ export class CarFx {
         }
         a.needsUpdate = true;
       }
-      this.n = 0;
     }
     if (this.sN > 0) {
       const all = this.sN >= RIBS;
@@ -513,7 +528,6 @@ export class CarFx {
         }
         a.needsUpdate = true;
       }
-      this.sN = 0;
       this.sMesh.geometry.setDrawRange(0, this.sAll * 6);
     }
   }

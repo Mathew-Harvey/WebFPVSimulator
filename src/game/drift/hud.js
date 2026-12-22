@@ -327,7 +327,7 @@ export class DriveHud {
     }
     if (on) {
       const deg = Math.round(Math.abs(car.slip) * 57.3);
-      this.text('pot', this.pot, big(judge.pot / 10) + '0');
+      this.text('pot', this.pot, big(Math.round(judge.pot / 10) * 10));
       this.text('deg', this.deg, `${deg}\u00b0`);
       const w = Math.round(100 * Math.min(1, deg / 84)) / 100;
       if (L.arc !== w) {

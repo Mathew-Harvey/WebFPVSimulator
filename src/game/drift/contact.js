@@ -42,11 +42,15 @@ export const newHit = () => ({
 const PX = [1, 1, -1, -1, 1, -1, 0, 0];
 const PY = [1, -1, 1, -1, 0, 0, 1, -1];
 
+/* A wall turns the car this much of what it would: the whole of it spins a
+ * car round for a brush of the back bumper, and that is a slide thrown away. */
+const WALL_ARM = 0.45;
+
 /* One touch at (px, pz), the way out (nx, nz), `deep` m of it, against
  * something that moves at (ox, oz) there. Returns the closing speed. */
-function touch(car, px, pz, nx, nz, deep, ox, oz, share, hit, give) {
-  const rx = px - car.x;
-  const rz = pz - car.z;
+function touch(car, px, pz, nx, nz, deep, ox, oz, share, hit, soft, arm = 1) {
+  const rx = (px - car.x) * arm;
+  const rz = (pz - car.z) * arm;
   /* the point's own speed: the body turning right moves its nose right */
   const w = car.yawRate;
   const vx = car.vx - rz * w - ox;
@@ -59,12 +63,11 @@ function touch(car, px, pz, nx, nz, deep, ox, oz, share, hit, give) {
     const m = car.spec.mass;
     const I = car.spec.inertia;
     const cn = rx * nz - rz * nx;
-    const k = 1 / m + (cn * cn) / I;
-    const j = (-(1 + BOUNCE) * vn * give) / k;
+    const j = (-(1 + BOUNCE) * vn) / (1 / m + (cn * cn) / I + soft);
     const ct = rx * nx + rz * nz;
     const kt = 1 / m + (ct * ct) / I;
     const jt = clamp(-vt / kt, -RUB * j, RUB * j);
-    car.push(nx * j - nz * jt, nz * j + nx * jt, px, pz);
+    car.push(nx * j - nz * jt, nz * j + nx * jt, car.x + rx, car.z + rz);
   }
   hit.n += 1;
   const s = vn < 0 ? -vn : 0;
@@ -128,7 +131,7 @@ export class Contact {
         }
         const deep = r - ((px - ax) * nx + (pz - az) * nz);
         if (deep > 0 && deep < 1.6) {
-          touch(car, px, pz, nx, nz, deep, 0, 0, 0.7, this.hit, 1);
+          touch(car, px, pz, nx, nz, deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
         }
       }
     }
@@ -157,9 +160,14 @@ export class Contact {
         nz = car.hx * g;
         deep = ds;
       }
-      touch(car, car.x + wx, car.z + wz, nx, nz, deep, 0, 0, 0.7, this.hit, 1);
+      touch(car, car.x + wx, car.z + wz, nx, nz, deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
     }
   }
+}
+
+function gives(car, px, pz, nx, nz) {
+  const cn = (px - car.x) * nz - (pz - car.z) * nx;
+  return 1 / car.spec.mass + (cn * cn) / car.spec.inertia;
 }
 
 /*
@@ -214,11 +222,15 @@ export function carToCar(a, b, hit, hitB = null) {
       const ix = P.vx - (pz - P.z) * pw;
       const iz = P.vz + (px - P.x) * pw;
       const share = both ? 0.4 : 0.8;
+      /* how easily each gives at that point: both sides of the push are
+       * worked out from the two together, so what one gets the other loses */
+      const sA = both ? gives(P, px, pz, nx, nz) : 0;
+      const sB = both ? gives(Q, px, pz, nx, nz) : 0;
       if (P.push) {
-        touch(P, px, pz, nx, nz, deep, ox, oz, share, P === a ? hit : (hitB || hit), both ? 0.5 : 1);
+        touch(P, px, pz, nx, nz, deep, ox, oz, share, P === a ? hit : (hitB || hit), both ? sB : 0);
       }
       if (Q.push) {
-        touch(Q, px, pz, -nx, -nz, deep, ix, iz, share, Q === a ? hit : (hitB || hit), both ? 0.5 : 1);
+        touch(Q, px, pz, -nx, -nz, deep, ix, iz, share, Q === a ? hit : (hitB || hit), both ? sA : 0);
       }
     }
   }

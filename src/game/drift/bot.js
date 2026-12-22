@@ -79,9 +79,9 @@ export function planOf(C, skill) {
       put(want, wrapS(C, c.s0 + s), c.dir * S.angle * size * ease, 'max');
     }
     const big = clamp(c.turn / 1.5, 0.3, 1);
-    knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.7 * big });
-    knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.7 * big });
-    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * 0.6 * big });
+    knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.75 * big });
+    knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.92 * big });
+    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * 0.75 * big });
   }
   /* two bends the same way with a short straight between are one slide, held
    * shallower across the gap */
@@ -90,7 +90,7 @@ export function planOf(C, skill) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
     const gap = C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1;
-    if (a !== b && a.dir === b.dir && gap > 0 && gap < 32) {
+    if (a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
       for (let s = 0; s <= gap; s += ds) {
         put(want, wrapS(C, a.s1 + s), a.dir * S.angle * 0.55, 'max');
       }
@@ -147,8 +147,8 @@ export function planOf(C, skill) {
  * changes to these, keeping what stayed on the line, at the angle, quickest.
  */
 export const HANDS = {
-  see: 3.6, seeV: 0.1, look: 0.88, early: 0.08, pace: 0.99, angle: 0.59, come: 5.8, hold: -0.01, turn: 0.48, near: 0.23, catch: 0.38,
-  gas: 0.63, feed: 1.2, slow: 0.095, lift: 0.81, late: 8.4, throw: 0.21,
+  see: 4.954, seeV: 0.118, look: 1.203, early: 0.082, pace: 0.929, angle: 1.029, come: 2.642, hold: -0.005, turn: 1.099, near: 0.425, catch: 0.375,
+  mix: 0.171, again: 0.29, rest: 0.084, gas: 0.989, feed: 0.561, slow: 0.132, lift: 1.868, late: 7.038, throw: 0.142, fast: 4.17, stop: 0.151, run: 0.802,
 };
 
 export class DriftBot {
@@ -162,6 +162,7 @@ export class DriftBot {
     };
     this.on = { i: -1, s: 0, d: 0 };
     this.p = {};
+    this.w = {};
     this.reset();
   }
 
@@ -204,11 +205,11 @@ export class DriftBot {
       }
       const near = clamp((26 - gap) / 18, 0, 1);
       const turn = Math.sign(want);
-      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.55;
+      d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.4;
       const room = gap - car.spec.length - S.gap;
       const lv = Math.sqrt(lead.vx * lead.vx + lead.vz * lead.vz);
       const follow = lv + clamp(room * 0.75, -6, 9);
-      pace = Math.min(pace * 1.12, Math.max(4, follow));
+      pace = Math.min(pace * 1.02, Math.max(4, follow));
       this.chase = gap;
     }
     const half = C.half - 1.2;
@@ -229,7 +230,9 @@ export class DriftBot {
     const slide = Math.abs(want) > 0.12 && v > 6;
     const dir = Math.sign(want);
     const out = dir * angle;
-    let steer;
+    /* the front tyres are at their best near a third of the stick: more of
+     * it on a straight is a slide nobody asked for */
+    let steer = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.4, 0.4);
     /* tighter than its bend is asked for with more angle and less speed */
     const tight = dir * bend * v * v;
     const have = dir * car.held;
@@ -238,24 +241,32 @@ export class DriftBot {
       const ask = Math.abs(want) * clamp(1 + miss * H.angle, 0.5, 1.45);
       /* what the car would have to be turning at to come to that angle */
       const rate = have / Math.max(v, 4) + clamp(ask - out, -0.5, 0.5) * H.come;
-      steer = dir * clamp(H.hold + (rate - dir * car.yawRate) * H.turn + (ask - out) * H.near, -1, 1);
-    } else {
-      /* the front tyres are at their best near a third of the stick: more of
-       * it on a straight is a slide nobody asked for */
-      steer = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.4, 0.4);
+      const held = dir * clamp(H.hold + (rate - dir * car.yawRate) * H.turn + (ask - out) * H.near, -1, 1);
+      /* hardly sideways yet, it is still steered like a car, and so it is
+       * when the slide is taking it away over the inside of the bend */
+      const away = clamp(1 + (tight + 1) / 4, 0, 1);
+      steer += (held - steer) * clamp(Math.abs(out) / H.mix, 0, 1) * away;
     }
     input.steer = steer;
 
     /* the start of a slide: turned in and thrown on the lever, held until the
      * tail has come round, where the weight of the car will not do it */
     this.rest -= dt;
-    if (slide && this.throwT <= 0 && this.rest <= 0 && v > 8 && out < Math.abs(want) * 0.35) {
+    /* and never thrown at a speed the bend has no use for: in too fast, it
+     * is stopped like any car first and thrown when there is time to */
+    const full = Math.abs(want);
+    /* nor while it is on its way to the outside of it, where a throw would
+     * only take it there sooner */
+    const w = at(C, on.s, 0, this.w);
+    const run = on.d + (-car.vx * w.hz + car.vz * w.hx) * H.run;
+    const hot = out < 0.3 && (v - pace > H.fast || (-dir * run > half + 0.5 && v > 9));
+    if (slide && !hot && Math.abs(on.d) < half + 0.4 && this.throwT <= 0 && this.rest <= 0 && v > 8 && out < full * H.again) {
       this.throwT = 0.8;
-      this.rest = 1.5;
+      this.rest = 0.8 + H.rest;
     }
     if (this.throwT > 0) {
       this.throwT -= dt;
-      if (!slide || out > Math.abs(want) * H.catch) {
+      if (!slide || out > full * H.catch) {
         this.throwT = 0;
       }
     }
@@ -271,9 +282,15 @@ export class DriftBot {
       /* more gas for more angle, and off it when there is too much */
       gas = clamp(H.gas + short * H.feed - over * H.slow - miss * H.lift, 0, 1);
       brake = clamp((over - H.late) * 0.2, 0, 0.6);
+      gas = Math.min(gas, 1 - 0.8 * clamp((over - H.fast) / 3, 0, 1));
       if (brake > 0) {
         gas = Math.min(gas, 0.3);
       }
+    }
+    if (slide && hot && !thrown) {
+      gas = 0;
+      brake = clamp(0.3 + over * H.stop, 0, 1);
+      input.steer = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.45, 0.45);
     }
     if (thrown) {
       brake = 0;

@@ -632,9 +632,11 @@ function raceTimeOf(settings) {
   return v === 'day' || v === 'night' ? v : 'track';
 }
 
-/* The Downhill maps have a loading screen of their own: src/ui/ridecover.js. */
+/* The Downhill maps and the drift cars' roads have a loading screen of their
+ * own: src/ui/ridecover.js. */
+const COVERED = new Set(['dhridge', 'dhsteps', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
-  if ((id === 'dhridge' || id === 'dhsteps') && !loading.undress) {
+  if (COVERED.has(id) && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
       m.dressLoading(loading, id);
@@ -11966,7 +11968,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDO]|Arrow\w+|Space)$/.test(code)) {
+      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -12588,6 +12590,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
   }
   function rideTick(dt) {
+    ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       rideStart();

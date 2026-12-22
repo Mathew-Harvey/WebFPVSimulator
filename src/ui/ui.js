@@ -3269,6 +3269,21 @@ export function readGameBests() {
   for (const [id, n] of Object.entries(out)) {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
+  /* The drift game's: the best judged run on any road. */
+  let run = null;
+  for (const id of ['drift', 'dock', 'ekimae']) {
+    try {
+      const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.drive.best.v1.${id}`) || 'null');
+      if (v && v.total > 0 && (!run || v.total > run.total)) {
+        run = v;
+      }
+    } catch (e) {
+      /* No storage, or not a best: nothing to show. */
+    }
+  }
+  if (run) {
+    words['mg-drive'] = `Best run ${Math.round(run.total)}`;
+  }
   /* The downhill courses are ridden too (src/game/ride.js, BEST_KEY): the
    * quicker of Assisted and Manual, beside the reel. */
   for (const id of ['dhsteps', 'dhridge']) {
@@ -5307,14 +5322,25 @@ function dogfightRoomItems(info) {
   ];
 }
 
+/* The pause rows at the wheel of a drift car (src/game/drift/drive.js). */
+function driveItems(room = false) {
+  return [
+    ...(room ? [] : [{ label: 'Back to the line', action: 'ride-restart', note: 'The run again from the start. R does the same.' }]),
+    { label: 'Change the camera', action: 'ride-cam', note: 'Chase, low, bonnet or a bot quad, and the camera of any friend who is filming you. V does the same.' },
+    { label: 'Automatic or Manual', action: 'ride-mode', note: 'Who changes gear. Q and E, or the shoulder buttons, in Manual. M does the same.' },
+    ...(room ? [] : [{ label: 'Race your best run', action: 'ride-ghost', note: 'Your best run drives beside you as a ghost. Turn it on or off.' }]),
+    { label: 'Film the cars instead', action: 'ride-stop', note: 'Out of the car and back on your quad.' },
+  ];
+}
+
 /*
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info, map = '', riding = false) {
+function driftRoomItems(info, map = '', riding = false, cars = false) {
   const dr = info.drift;
   const hill = map === 'dhsteps' || map === 'dhridge';
-  const bike = !hill ? [] : (riding
+  const bike = cars ? (riding ? driveItems(true) : [{ label: 'Drive a drift car', action: 'ride-start', note: 'Get in, and your friends film you or drive with you. B does the same.' }]) : !hill ? [] : (riding
     ? [
       { label: 'Change the camera', action: 'ride-cam', note: 'Your helmet, the bot quad, or the camera of a friend who is filming you. V does the same.' },
       { label: 'Assisted or Manual', action: 'ride-mode', note: 'Assisted brakes for the corners and follows the bend. Manual leaves both to you. M does the same.' },
@@ -6830,6 +6856,8 @@ export class Ui {
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
+    /* There are drift cars here, so there is one to drive (src/main.js). */
+    this.driveCars = false;
     this.rideAsk = false;
     this.onRide = null;
     this.onRoom = null;
@@ -12851,7 +12879,7 @@ export class Ui {
         ...dogfightRoomItems(r),
         ...goatsRoomItems(r),
         ...infectedRoomItems(r),
-        ...driftRoomItems(r, s.map, this.riding),
+        ...driftRoomItems(r, s.map, this.riding, this.driveCars),
         ...ballRoomItems(r),
         roomRow(r),
         { label: 'Does it feel wrong?', section: true },
@@ -12868,6 +12896,15 @@ export class Ui {
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
         ...roomExitRows(r),
+      ];
+    }
+    if (this.screen === 'paused' && this.riding && this.driveCars) {
+      return [
+        { label: 'Resume', action: 'resume', primary: true },
+        ...driveItems(),
+        { label: 'Elsewhere', section: true },
+        { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
+        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: 'Ends the drive.' },
       ];
     }
     if (this.screen === 'paused' && this.riding) {
@@ -12931,6 +12968,7 @@ export class Ui {
         { label: 'Resume', action: 'resume', primary: true },
         { label: 'Restart run', action: 'restart' },
         ...(s.map === 'dhsteps' || s.map === 'dhridge' ? [{ label: 'Ride the track', action: 'ride-start', note: 'Get on a bike and ride it yourself, filmed by a bot quad.' }] : []),
+        ...(this.driveCars ? [{ label: 'Drive a drift car', action: 'ride-start', note: 'Get in and drift this road yourself: judged runs, tandem battles, and a film of it after.' }] : []),
         ...(this.changeMapItem() ? [this.changeMapItem()] : []),
         ...(builder ? [builder] : []),
         ...this.ghostItems(),
@@ -15498,6 +15536,10 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
+    if (id === 'mg-drive') {
+      this.driveDoor();
+      return;
+    }
     if (!this.roomsOn || !this.onFlyTogether) {
       this.act(c.action);
       return;
@@ -15540,6 +15582,32 @@ export class Ui {
     }
     this.rideAsk = false;
     this.act(how.how === 'bots' ? c.action : c.room);
+  }
+
+  /*
+   * THE DRIFT GAME'S DOOR (drivepages.js): which road, and alone, with
+   * friends or behind the camera. Alone and with friends both end at the
+   * wheel (rideAsk, which src/main.js reads once the map is up).
+   */
+  async driveDoor() {
+    this.gameDooring = true;
+    let to = null;
+    try {
+      const pages = await import('./drivepages.js');
+      if (this.onUiSound) {
+        this.onUiSound('select');
+      }
+      to = await pages.askDrive(this, { letterHeading }, { rooms: Boolean(this.roomsOn && this.onFlyTogether) });
+    } catch (e) {
+      console.warn('mini games: the drift page did not load', e);
+    } finally {
+      this.gameDooring = false;
+    }
+    if (!to || !this.onGate()) {
+      return;
+    }
+    this.rideAsk = to.how !== 'film';
+    this.playMapGame(to.map, to.how === 'friends');
   }
 
   /*
@@ -15606,7 +15674,7 @@ export class Ui {
           const how = this.ballHow || '';
           this.ballHow = '';
           this.ballDoor('fly', entry, null, false, 1, how);
-        } else if (game === 'goats' || game === 'drift' || game === 'infected') {
+        } else if (!this.rideAsk && (game === 'goats' || game === 'drift' || game === 'infected')) {
           this.armRoomGame(world, entry, game, false);
         } else {
           this.onFlyTogether(world);
@@ -25679,6 +25747,10 @@ export class Ui {
     if (action === 'gate-goats' || action === 'gate-goats-room' || action === 'gate-drift' || action === 'gate-drift-room'
       || action === 'gate-ball' || action === 'gate-ball-room') {
       this.playMapGame(action.includes('goats') ? 'goats' : (action.includes('ball') ? 'ball' : 'drift'), action.endsWith('-room'));
+      return;
+    }
+    if (action === 'gate-drive' || action === 'gate-drive-room') {
+      this.driveDoor();
       return;
     }
     if (action === 'gate-moto' || action === 'gate-moto-room') {

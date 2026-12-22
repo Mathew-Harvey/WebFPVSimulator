@@ -45,6 +45,7 @@ import { Contact, carToCar, newHit } from './contact.js';
 import { DriftBot, SKILLS, planOf } from './bot.js';
 import { Judge, seatMarks, SLIDE } from './judge.js';
 import { Posts } from './posts.js';
+import { Tarmac } from './tarmac.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -192,6 +193,11 @@ export class Drive {
     this.fx = dh.fxFor(this.lite ? 200 : 420);
     this.posts = new Posts(C);
     this.group.add(this.fx.group, this.posts.group);
+    /* a road nobody can see the stones of is a road at no speed */
+    this.tarmac = this.lite ? null : new Tarmac(C, planOf(C, 2));
+    if (this.tarmac) {
+      this.group.add(this.tarmac.mesh);
+    }
     this.cams = new Cams((a, b) => dh.clear(a, b));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -226,12 +232,7 @@ export class Drive {
     this.sound = env.audio ? new CarSound(env.audio, { voice: 'six', redline: DRIFT_CARS[this.prefs.car].redline }) : null;
     this.sound2 = null;
     this.car(this.prefs.car, this.prefs.livery);
-    if (this.friends()) {
-      /* in a room there is no garage to sit in: straight onto the road */
-      this.begin('free');
-    } else {
-      this.toGarage();
-    }
+    this.toGarage();
   }
 
   friends() {
@@ -303,16 +304,25 @@ export class Drive {
     }
   }
 
+  /* In a room the others are the rivals: there is no battle with a bot. */
+  modes() {
+    return this.friends() ? [MODES[2], MODES[0]] : MODES;
+  }
+
   rows() {
     const f = this.prefs;
-    const m = MODES.find((q) => q[0] === f.mode);
+    const all = this.modes();
+    if (!all.some((q) => q[0] === f.mode)) {
+      f.mode = all[0][0];
+    }
+    const m = all.find((q) => q[0] === f.mode);
     const B = DRIFT_BODIES[f.car];
     const rows = [
       ['Car', DRIFT_CARS[f.car].name, f.car === 'r32' ? 'Long, square, a big turbo' : 'Short, quick to swap sides', (d) => this.car(CARS[(CARS.indexOf(f.car) + d + CARS.length) % CARS.length], f.livery)],
       ['Paint', B.liveries[f.livery].name, null, (d) => this.car(f.car, f.livery + d)],
       ['Mode', m[1], m[2], (d) => {
-        const i = MODES.findIndex((q) => q[0] === f.mode);
-        f.mode = MODES[(i + d + MODES.length) % MODES.length][0];
+        const i = all.findIndex((q) => q[0] === f.mode);
+        f.mode = all[(i + d + all.length) % all.length][0];
       }],
     ];
     if (f.mode === 'battle') {
@@ -716,6 +726,19 @@ export class Drive {
     return null;
   }
 
+  /*
+   * What a whole key, or a thumb on glass, means to a wheel. Less at speed,
+   * and less the further round the tail already is: a key held down winds
+   * the car out to about forty five degrees and keeps it there, where a
+   * wheel held on the stop would spin it. Let go and it straightens; the
+   * other key catches it, with nothing taken off.
+   */
+  eased(ask) {
+    const { car } = this.me;
+    const out = ask > 0 ? -car.slip : car.slip;
+    return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
+  }
+
   readHands(ch, dt) {
     const I = this.me.input;
     const h = this.hands;
@@ -767,7 +790,7 @@ export class Drive {
       clutch = cl ? 1 : 0;
       /* a key is all or nothing and a wheel is not: it is turned, quicker
        * back than out, and less far the faster the road goes by */
-      const to = ((rt ? 1 : 0) - (lf ? 1 : 0)) * (1 - 0.3 * clamp((this.me.car.speed - 14) / 26, 0, 1));
+      const to = this.eased((rt ? 1 : 0) - (lf ? 1 : 0));
       const rate = to === 0 || to * h.steer < 0 ? 9 : 4.6;
       h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
       steer = h.steer;
@@ -777,7 +800,7 @@ export class Drive {
     }
     const T = this.touch;
     if (T.used || T.steer) {
-      steer = T.steer || steer;
+      steer = T.steer ? this.eased(T.steer) : steer;
       gas = T.gas ? 1 : gas;
       brake = T.brake ? 1 : brake;
       hand = T.hand ? 1 : hand;
@@ -1473,7 +1496,7 @@ export class Drive {
       e.popT = 0.06 + 0.1 * Math.random();
       const z = body.id === 'e82' ? -0.37 : 0.5;
       const x = body.tail - 0.14;
-      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.17 + 0.12 * Math.random());
+      this.fx.flame(p[0] + p[3] * x - p[4] * z, p[1] + 0.28, p[2] + p[4] * x + p[3] * z, e.car.vx, e.car.vz, 0.075 + 0.07 * Math.random());
     }
   }
 
@@ -1649,6 +1672,9 @@ export class Drive {
     }
     this.fx.dispose();
     this.posts.dispose();
+    if (this.tarmac) {
+      this.tarmac.dispose();
+    }
     this.group.removeFromParent();
     if (this.sound) {
       this.sound.dispose();

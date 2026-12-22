@@ -36,6 +36,9 @@
 const COVERS = {
   dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
   dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+  drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', car: true },
+  dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', car: true },
+  ekimae: { name: 'Ekimae Drift', line: 'City streets, walls both sides, no room to be shy', car: true },
 };
 export const hasCover = (id) => Boolean(COVERS[id]);
 
@@ -58,6 +61,24 @@ const TIPS_TOUCH = [
   'Hold Hop on the way up a ramp and let go at the lip. Brake in the air is a backflip.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
+];
+
+/* The roads with drift cars on them (src/game/drift/drive.js). */
+const TIPS_CAR = [
+  'Drive it or film it. Pause and pick Drive a drift car, or fly your quad after the ones already out there.',
+  'Going in: off the gas, turn, and pull the hand brake. When the tail comes round, get back on the gas.',
+  'Then steer the way you are sliding. The gas holds the slide, not the wheel.',
+  'Too far round? Ease off the gas. Straightening up? Give it more.',
+  'Nose by the posts inside the bend, tail over the pink paint outside it. That is the line the judges want.',
+  'Swing it from one bend to the next without straightening up and the multiplier climbs.',
+  'Tail close to a wall lifts the multiplier. Tail in the wall drops the lot.',
+  'Chasing in a battle? Match their angle and stay on their door.',
+  'V changes the camera. The film of your run is cut from all of them.',
+  'The dark rubber on the road is where the good line goes. Follow it.',
+];
+const TIPS_CAR_TOUCH = [
+  'Drag on the left to steer. Hold Gas on the right, and Hand to throw the tail out.',
+  ...TIPS_CAR.slice(1, 8),
 ];
 
 const CSS = `
@@ -86,6 +107,9 @@ const CSS = `
 .rc-w { position: absolute; bottom: 0; width: 34px; height: 34px; box-sizing: border-box; border: 5px solid #15151b; border-radius: 50%; background: conic-gradient(#15151b 0 3%, #e9e2d0 3% 25%, #15151b 25% 28%, #e9e2d0 28% 50%, #15151b 50% 53%, #e9e2d0 53% 75%, #15151b 75% 78%, #e9e2d0 78%); animation: rc-roll .42s linear infinite; will-change: transform; }
 .rc-w.a { left: 6px; } .rc-w.b { right: 2px; }
 @keyframes rc-roll { to { transform: rotate(360deg); } }
+/* The car stands on its own wheels, and what comes off them is smoke. */
+.rc-bike.is-car { left: -75px; width: 150px; height: 62px; } .is-car .rc-w { width: 30px; height: 30px; z-index: 1; } .is-car .rc-w.a { left: 18px; } .is-car .rc-w.b { right: 23px; }
+.is-car .rc-dust { right: 118px; } .is-car .rc-dust u { width: 26px; height: 26px; background: #f3ede2; }
 .rc-dust { position: absolute; right: 96px; bottom: 2px; width: 70px; height: 26px; }
 .rc-dust u { position: absolute; bottom: 0; right: 0; width: 18px; height: 18px; border-radius: 50%; background: #ecd9b0; border: 3px solid var(--ink-line); animation: rc-puff .7s linear infinite; will-change: transform, opacity; }
 .rc-dust u:nth-child(2) { animation-delay: -.23s; } .rc-dust u:nth-child(3) { animation-delay: -.46s; }
@@ -112,6 +136,17 @@ const BIKE = `<svg viewBox="0 0 104 88" fill="none" stroke-linecap="round" strok
 <path d="M61 27 64 40 76 38" stroke="#0b1116" stroke-width="10"/><path d="M61 27 64 40 76 38" stroke="#fbf6e8" stroke-width="5.5"/>
 <path d="M63 16a12 12 0 0 1 23-4l4 1-3 5 1 8-9 3-9-2z" fill="#7fe0b8" stroke="#0b1116" stroke-width="4"/>
 <path d="M75 14h11v7H76z" fill="#20222c" stroke="#0b1116" stroke-width="2"/><path d="M80 7 95 9" stroke="#0b1116" stroke-width="5"/></svg>`;
+
+/* And a drift car, side on, nose down and on full lock. */
+const CAR = `<svg viewBox="0 0 150 62" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 40 11 26 34 22 53 9 88 9 106 23 133 28 141 34 141 46 9 47Z" fill="#fbf6e8" stroke="#0b1116" stroke-width="5"/>
+<path d="M10 36 40 33 74 36 141 37 141 46 9 47Z" fill="#ec6d97"/>
+<path d="M42 22 55 13 69 13 69 23ZM75 13 87 13 99 23 75 23Z" fill="#35405e" stroke="#0b1116" stroke-width="3"/>
+<path d="M4 17 24 17M12 17 13 25M20 17 21 24" stroke="#0b1116" stroke-width="5"/>
+<path d="M72 13 71 45" stroke="#0b1116" stroke-width="2.5"/>
+<path d="M131 31 139 33" stroke="#ffd25e" stroke-width="5"/><path d="M10 30 10 34" stroke="#ff4d3f" stroke-width="5"/>
+<path d="M17 47a17 17 0 0 1 33 0ZM96 47a17 17 0 0 1 33 0Z" fill="#0b1116"/>
+<path d="M9 47 141 47" stroke="#0b1116" stroke-width="5"/></svg>`;
 
 /*
  * Dress `loading` for map `id`, until its next run or a failure. `base` is
@@ -144,7 +179,7 @@ export function dressLoading(loading, id, base = '') {
   img.src = src;
   const name = make('div', 'rc-name');
   const tag = document.createElement('i');
-  tag.textContent = 'Downhill';
+  tag.textContent = c.car ? 'Sideways' : 'Downhill';
   const big = document.createElement('b');
   big.textContent = c.name;
   const line = document.createElement('span');
@@ -158,10 +193,10 @@ export function dressLoading(loading, id, base = '') {
   const hill = document.createElement('div');
   hill.className = 'rc-hill';
   home.insertBefore(hill, track);
-  const go = make('div', 'rc-go', `<div class="rc-bike"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${BIKE}</div></div>`);
+  const go = make('div', 'rc-go', `<div class="rc-bike${c.car ? ' is-car' : ''}"><div class="rc-dust"><u></u><u></u><u></u></div><div class="rc-w a"></div><div class="rc-w b"></div><div class="rc-bob">${c.car ? CAR : BIKE}</div></div>`);
   hill.append(track, go);
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  loading.lines = coarse ? TIPS_TOUCH : TIPS_KEYS;
+  loading.lines = c.car ? (coarse ? TIPS_CAR_TOUCH : TIPS_CAR) : (coarse ? TIPS_TOUCH : TIPS_KEYS);
   loading.follow(go);
   root.classList.add('is-ride');
   loading.undress = () => {

@@ -51,7 +51,7 @@ export const REAR_X = -0.56;
 const C = {
   tyre: 0x26252c, knob: 0x1d1c22, rim: 0x33333c, hub: 0x9a9ca6, metal: 0xb4b8c2, gold: 0xd9a441, black: 0x26262e, lens: 0x2b6f9a, pad: 0x2e2e36, sole: 0xd8d2c4, shoe: 0x2a2a30, pants: 0x2b2e3e, white: 0xf1eee6, spring: 0xe2443c, rotor: 0x8a8c96,
 };
-const colourOf = (key) => (FAMILY_MATERIALS[key] ? FAMILY_MATERIALS[key].c : 0xffffff);
+export const colourOf = (key) => (FAMILY_MATERIALS[key] ? FAMILY_MATERIALS[key].c : 0xffffff);
 
 const THIGH = 0.44;
 const SHIN = 0.445;
@@ -254,6 +254,14 @@ export function riderGeometry(livery, low) {
   g.morphTargetsRelative = true;
   g.computeBoundingSphere();
   return g;
+}
+
+/* The same rider in another kit: the colours alone, for a shape that stays. */
+export function riderColours(livery, low) {
+  const g = build(livery, NEUTRAL, low);
+  const c = g.attributes.color;
+  g.dispose();
+  return c;
 }
 
 /* One wheel: a knobbled tyre, rim, spokes, hub and brake disc, its axle

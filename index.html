@@ -2955,8 +2955,8 @@
       /* the pause sheet has the screen to itself: on a phone the buttons were
          lying on its rows */
       .ride-hud.is-paused > * { display: none; }
+      .ride-hud.is-setup > :not(.is-setup) { display: none; }
       .ride-hud [hidden], .ride-hud.is-wait .ride-gauge { display: none; }
-      .ride-hud.is-paused :is(.ride-top, .ride-strip, .ride-gauge, .ride-touch, .ride-rush) { display: none; }
       .ride-hud.is-edit :is(.ride-top, .ride-strip, .ride-gauge, .ride-flash, .ride-tip, .ride-touch) { display: none; }
       /* The rush: two sheets of ink strokes round the edge of the frame, cut
          clear of the middle, shown in turn. Only opacity and transform ever
@@ -3084,8 +3084,21 @@
       @media (pointer: coarse) { .surf-meter { bottom: 100px; width: 28vw; } .surf-hud .ride-tip { bottom: auto; top: 60px; left: auto; right: 14px; transform: rotate(-1deg); max-width: 40vw; font-size: 14px; } .surf-hud .ride-t-again, .ride-t-cam { left: auto; top: max(8px, env(safe-area-inset-top)); transform: none; padding: 9px 12px; background: var(--cream); font-size: 14px; border-width: 3px; box-shadow: 3px 3px 0 var(--ri); } .surf-hud .ride-t-again { right: calc(max(12px, env(safe-area-inset-right)) + 184px); } .ride-t-cam { right: calc(max(12px, env(safe-area-inset-right)) + 82px); } }
       @media (max-height: 480px) { .surf-learn { top: 8px; left: auto; right: 290px; transform: none; gap: 9px; max-width: calc(100vw - 512px); padding: 5px 9px 5px 6px; } .surf-ring { min-width: 52px; height: 52px; padding: 5px; } .surf-ring b { padding: 0 6px; font-size: 14px; } .surf-learn-says { font-size: 14px; } .surf-dots { gap: 3px; margin-top: 4px; } .surf-dots i { width: 9px; height: 9px; border-width: 2px; } .surf-hud .ride-flash { top: 27%; } }
       @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }
-      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-strip span { display: none; } }
-      @media (pointer: coarse) and (orientation: portrait) { .ride-top { top: 74px; } .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
+      @media (pointer: coarse) { .ride-gauge { right: auto; left: 50%; bottom: 14px; transform: translateX(-50%) rotate(-3deg); } .ride-gauge b { font-size: 52px; } .is-bike .ride-tip { bottom: auto; top: 84px; left: calc(50% + 26px); max-width: min(430px, 46vw); font-size: 14px; } .ride-tip { bottom: auto; top: 88px; } .ride-strip span { display: none; } }
+      /* the bike's: Restart, Camera and the shell's own Pause in a row at the
+         top right, and on a phone held upright nothing over anything else */
+      .is-bike .ride-t-again { left: auto; right: 194px; top: 8px; transform: none; } .is-bike .ride-t-cam { right: 98px; top: 8px; padding: 9px 12px; } .is-bike .ride-t-again, .is-bike .ride-t-cam { min-height: 44px; font-size: 15px; }
+      .ride-done { width: min(468px, calc(100vw - 40px)); } .ride-done .gs-acts + .gs-acts { margin-top: 10px; } .ride-done .gs-facts { margin-bottom: 6px; } .ride-done .ride-b-tabs { margin-top: 8px; }
+      /* a phone on its side: the list goes beside the time and not under it,
+         so the buttons are never below the fold */
+      @media (max-height: 480px) {
+        .ride-done { width: min(660px, calc(100vw - 130px)); column-gap: 22px; }
+        .ride-done:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-content: start; }
+        .ride-done > * { grid-column: 1; justify-self: stretch; } .ride-done > .gs-tag { justify-self: start; white-space: nowrap; }
+        .ride-done > .ride-done-list { grid-column: 2; grid-row: 1 / span 4; } .ride-done > .gs-acts { grid-column: 1 / -1; } .ride-done .ride-b-tabs { margin-top: 0; }
+        .ride-done .gs-facts { gap: 4px 12px; }
+      }
+      @media (pointer: coarse) and (orientation: portrait) { .is-bike .ride-top { top: 74px; } .is-bike .ride-tip { left: 50%; top: 200px; max-width: 84vw; } .is-bike .ride-gauge { left: 24px; bottom: 132px; transform: rotate(-3deg); } }
       @media (max-height: 560px) { .ride-p-splits { display: none; } .ride-p-time { font-size: 48px; } }
       .gate-card-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
       .gate-chip {

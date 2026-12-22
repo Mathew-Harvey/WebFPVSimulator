@@ -12606,6 +12606,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     return performance.now() - rideHeld < 15000;
   }
+  let rideAgain = false;
   function rideStart() {
     if (rideGame || rideLoading || !view || !view.downhill) {
       return;
@@ -12643,6 +12644,13 @@ export async function boot({ loading, bootStart, mapId }) {
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
+      /* The page before the ride, on the way in: not in a room, where a round
+       * may be about to drop its gate, and not when the same rider is put back
+       * on the same hill after a graphics setting. */
+      if (rideGame.setUp && !rideAgain && !(together && together.room && together.room())) {
+        rideGame.setUp();
+      }
+      rideAgain = false;
     }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
       rideLoading = false;
     });
@@ -12722,6 +12730,8 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.toggleSteady();
     } else if (rideGame && what === 'ghost') {
       rideGame.toggleGhost();
+    } else if (rideGame && what === 'setup' && rideGame.setUp) {
+      rideGame.setUp();
     } else if (rideGame && what === 'size' && rideGame.nextSize) {
       rideGame.nextSize();
     }
@@ -12802,6 +12812,7 @@ export async function boot({ loading, bootStart, mapId }) {
       const again = mode !== 'title' && !rideGame.film && view && view.downhill && view.id === rideView.id;
       rideStop();
       ui.rideAsk = Boolean(again);
+      rideAgain = Boolean(again);
       return;
     }
     poseLock = true;

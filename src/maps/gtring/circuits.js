@@ -197,7 +197,7 @@ export const CIRCUITS = {
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
     names: [
-      [856, 'First Hook'], [1084, 'The Arena'], [1344, 'The Arena'], [1410, 'The Arena'], [1874, 'Meadow Bend'], [2060, 'Ford Bend'], [2652, 'The Hollow'], [3048, 'Hill S'], [3224, 'Hill S'], [3654, 'Castle Left'], [3814, 'Castle Right'], [4286, 'Flat Right'], [4767, 'Valley Chicane'], [4815, 'Valley Chicane'], [5029, 'Chapel Bend'],
+      [856, 'First Hook'], [1084, 'The Arena'], [1344, 'The Arena'], [1410, 'The Arena'], [1874, 'Meadow Bend'], [2060, 'Millpond Bend'], [2652, 'The Hollow'], [3048, 'Hill S'], [3224, 'Hill S'], [3654, 'Castle Left'], [3814, 'Castle Right'], [4286, 'Flat Right'], [4767, 'Valley Chicane'], [4815, 'Valley Chicane'], [5029, 'Chapel Bend'],
     ],
   },
 };

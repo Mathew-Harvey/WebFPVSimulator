@@ -303,6 +303,37 @@ export const MAPS = [
     load: () => import('./downhill/ridge.js'),
   },
   /*
+   * RYUJIN POINT, the big wave mini game, on the owner's ask of 22 December
+   * 2026 ("make a big wave surfing mini game, where i can chase and film or
+   * surf"): a headland with a swell peeling down it, surfers towed into it,
+   * and a crowd on the cliff (src/maps/surf/). Built on the North Pole's
+   * pipeline and pen; off the board like Ridgeline MX.
+   */
+  {
+    id: 'surf',
+    name: 'Ryujin Point',
+    mode: 'freestyle',
+    note: 'A headland where the winter swell comes in as tall as a temple. Surfers are towed in behind jet skis, drop down the face and disappear behind the lip. Chase them along the wave and through the barrel, or let go of the rope and surf it yourself.',
+    buildMs: MAP_BUILD_MS.surf,
+    load: () => import('./surf/index.js'),
+  },
+  /*
+   * RYUSEI RING, the car racing mini game, on the owner's ask of 22 December
+   * 2026 ("create a gt3 race track where i can race the cars vs bots or real
+   * people or chase all the same as the bikes"): a circuit between a harbour
+   * and a mountain, its cars to race in or to chase and film
+   * (src/maps/gtring/, src/game/gt/). On the downhill maps' pipeline and
+   * light; off the board like them.
+   */
+  {
+    id: 'gtring',
+    name: 'Ryusei Ring',
+    mode: 'freestyle',
+    note: 'A race circuit between a harbour and a mountain. Fourteen corners: flat out past the stands, up through the shrine gates, along the ridge and back down to the sea. Get in a car and race it, or chase the pack with your quad and film it.',
+    buildMs: MAP_BUILD_MS.gtring,
+    load: () => import('./gtring/index.js'),
+  },
+  /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
    * event round the station district of a harbour town, under an elevated
@@ -823,6 +854,8 @@ export const WORLD_ADDED = {
   sqtrees: '2026-12-15T09:44:00Z',
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
+  surf: '2026-12-22T14:00:00Z',
+  gtring: '2026-12-22T21:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -891,6 +924,10 @@ export const NORTHPOLE_DOC_ID = 'trk-40e1e2ab';
 /* The downhill courses' (src/maps/downhill/yard.js), the same way. */
 export const DHSTEPS_DOC_ID = 'trk-d4115e9a';
 export const DHRIDGE_DOC_ID = 'trk-d41b1d9e';
+/* Ryujin Point's (src/maps/surf/yard.js), the same way. */
+export const SURF_DOC_ID = 'trk-5c4f9a7e';
+/* Ryusei Ring's (src/maps/gtring/document.js), the same way. */
+export const GTRING_DOC_ID = 'trk-61e3a1f7';
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

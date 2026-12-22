@@ -443,7 +443,7 @@ function readUint(bytes, offset, size) {
  * thumbnail that glitched. Stamp the real length in the header so the
  * element loops at the end of the shot.
  */
-function writeWebmDuration(bytes, durationMs) {
+export function writeWebmDuration(bytes, durationMs) {
   const headEnd = Math.min(bytes.length, 16384);
   const cluster = findBytes(bytes, [0x1F, 0x43, 0xB6, 0x75], 0, headEnd);
   const end = cluster < 0 ? headEnd : cluster;

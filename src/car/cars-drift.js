@@ -762,3 +762,8 @@ export function bodyFor(id, livery = 0) {
   const n = B.liveries.length;
   return { body: B, livery: B.liveries[((Math.round(livery) % n) + n) % n] };
 }
+
+/* The brushes and the bolted on parts, for the other cars of ./cars-gt3.js. */
+export {
+  along, blade, blossom, flames, gap, helmet, pane, petal, plate, roundLamp, slash, splitter, tear,
+};

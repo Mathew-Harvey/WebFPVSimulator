@@ -44,7 +44,7 @@ const REVS = 12;
 
 /* A loop of `revs` turns of an engine of `cyl` at `rpm`: firings, rung
  * through [Hz, decay, level] pipes. */
-function engineLoop(ctx, rpm, cyl, pipes, rough) {
+function engineLoop(ctx, rpm, cyl, pipes, rough, uneven = 0.16) {
   const rate = ctx.sampleRate;
   const n = Math.round((REVS * 60 * rate) / rpm);
   const buf = ctx.createBuffer(1, n, rate);
@@ -56,7 +56,7 @@ function engineLoop(ctx, rpm, cyl, pipes, rough) {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return seed / 0x3fffffff - 1;
   };
-  const bank = Array.from({ length: cyl }, () => 1 + 0.16 * rnd());
+  const bank = Array.from({ length: cyl }, () => 1 + uneven * rnd());
   for (let i = 0; i < fires; i += 1) {
     const at = ((i + 0.05 * rnd() * rough) * n) / fires;
     const amp = bank[i % cyl] * (1 + 0.12 * rough * rnd());
@@ -109,6 +109,12 @@ export const VOICES = {
   four: { cyl: 4, rough: 1, pipes: [[98, 0.024, 1], [205, 0.014, 1], [430, 0.007, 0.9], [980, 0.003, 0.55], [1900, 0.0016, 0.3]] },
   /* eight: a rumble under it */
   eight: { cyl: 8, rough: 1.2, pipes: [[74, 0.03, 1.1], [158, 0.018, 1], [390, 0.008, 0.7], [900, 0.003, 0.42]] },
+  /* the race cars, through open pipes: a big eight's bark, ten that scream,
+   * the flat six's hollow rasp, and the turbo six with its top let out */
+  gt8: { cyl: 8, rough: 1.05, pipes: [[88, 0.028, 1.1], [186, 0.017, 1.1], [440, 0.008, 0.9], [1050, 0.0034, 0.6], [2300, 0.0016, 0.3]] },
+  gt10: { cyl: 10, rough: 0.4, uneven: 0.05, pipes: [[165, 0.014, 0.4], [340, 0.011, 0.8], [780, 0.006, 1.2], [1650, 0.003, 1.1], [3300, 0.0014, 0.7]] },
+  gtflat: { cyl: 6, rough: 0.9, pipes: [[136, 0.022, 1], [290, 0.012, 0.8], [640, 0.008, 1.15], [1480, 0.003, 0.7], [2800, 0.0015, 0.35]] },
+  gt6t: { cyl: 6, rough: 0.8, pipes: [[104, 0.026, 1.1], [222, 0.015, 1], [470, 0.007, 0.8], [1120, 0.003, 0.5], [2000, 0.0016, 0.3]] },
 };
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -171,7 +177,7 @@ export class CarSound {
     this.engine.connect(this.out);
     this.loops = (this.lite ? LAYERS.slice(1) : LAYERS).map((rpm) => {
       const src = keep(ctx.createBufferSource());
-      src.buffer = engineLoop(ctx, rpm, V.cyl, V.pipes, V.rough);
+      src.buffer = engineLoop(ctx, rpm, V.cyl, V.pipes, V.rough, V.uneven);
       src.loop = true;
       const g = keep(ctx.createGain());
       g.gain.value = 0;
@@ -217,6 +223,18 @@ export class CarSound {
       this.gravel = voice('lowpass', 700, 0.7, 0.45);
       this.scrape = voice('highpass', 1500, 0.8, 1.3);
       this.crowd = voice('bandpass', 760, 1.2, 0.6);
+      /* a tyre over the ribs of a kerb: as many a second as it crosses */
+      this.ribs = keep(ctx.createOscillator());
+      this.ribs.type = 'sawtooth';
+      const box = keep(ctx.createBiquadFilter());
+      box.type = 'lowpass';
+      box.frequency.value = 520;
+      this.ribsG = keep(ctx.createGain());
+      this.ribsG.gain.value = 0;
+      this.ribs.connect(box);
+      box.connect(this.ribsG);
+      this.ribsG.connect(this.out);
+      this.ribs.start();
       this.whine = keep(ctx.createOscillator());
       this.whine.type = 'triangle';
       this.whineG = keep(ctx.createGain());
@@ -282,7 +300,7 @@ export class CarSound {
   /*
    * Once a frame. `h`, what is heard: { rpm, load 0 to 1, boost, blow, cut,
    * gear, v m/s, howl m/s of rubber over road, loose 0 to 1, scrape 0 to 1,
-   * crowd 0 to 1 }, and for a lite one { near 0 to 1, side -1 to 1, closing
+   * crowd 0 to 1, kerb 0 to 1 }, and for a lite one { near 0 to 1, side -1 to 1, closing
    * m/s }.
    */
   frame(dtMs, h, quiet) {
@@ -348,6 +366,8 @@ export class CarSound {
     to(this.whistle.g.gain, 0.5 * (h.boost || 0) * (h.boost || 0) * h.load, 0.06);
     to(this.gravel.g.gain, 1.1 * (h.loose || 0) * clamp(h.v / 14, 0, 1), 0.05);
     to(this.scrape.g.gain, 0.55 * (h.scrape || 0), 0.02);
+    to(this.ribs.frequency, 18 + h.v * 2.5, 0.02);
+    to(this.ribsG.gain, 0.34 * (h.kerb || 0), 0.02);
     to(this.whine.frequency, 40 + h.v * 46, 0.03);
     to(this.whineG.gain, 0.012 * clamp(h.v / 12, 0, 1) * (0.4 + 0.6 * h.load), 0.05);
     this.swell = Math.max(0, this.swell - dtMs / 2600);

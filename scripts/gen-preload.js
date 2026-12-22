@@ -112,6 +112,8 @@ const MAP_ROOTS = {
   sqtrees: 'src/maps/sqtrees/index.js',
   dhsteps: 'src/maps/downhill/steps.js',
   dhridge: 'src/maps/downhill/ridge.js',
+  surf: 'src/maps/surf/index.js',
+  gtring: 'src/maps/gtring/index.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

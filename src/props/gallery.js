@@ -191,14 +191,17 @@ for (const el of items) {
   cursor += w + 6;
 }
 const props = kit.finish();
-/* ?drive=r32&livery=1: the drift car a pilot drives, in place of the row,
+/* ?drive=r32&livery=1: a car a pilot drives, in place of the row,
  * with ?steer= and ?lean= to pose it. */
 if (params.get('drive')) {
   const { DrawnCar } = await import('../car/drawncar.js');
   const { bodyFor } = await import('../car/cars-drift.js');
-  const many = params.get('livery') === 'all' ? bodyFor(params.get('drive')).body.liveries.length : 1;
+  const { GT3_BODIES, gt3Body } = await import('../car/cars-gt3.js');
+  const id = params.get('drive');
+  const dress = (n) => (GT3_BODIES[id] ? gt3Body(id, n) : bodyFor(id, n));
+  const many = params.get('livery') === 'all' ? dress(0).body.liveries.length : 1;
   for (let i = 0; i < many; i += 1) {
-    const car = new DrawnCar(params.get('drive'), many > 1 ? i : Number(params.get('livery') ?? 0), { size: 2048 });
+    const car = new DrawnCar(dress(many > 1 ? i : Number(params.get('livery') ?? 0)), 0, { size: 2048 });
     const p = car.pose.slice();
     const a = Number(params.get('yaw') ?? 0);
     p[0] = placed[0].x + (i - (many - 1) / 2) * 3.4;
@@ -307,6 +310,7 @@ function frame() {
 }
 frame();
 window.__gallery = {
+  camera,
   items: placed.map((p) => ({ type: p.el.type, style: p.el.style, x: p.x, w: p.w, dims: p.el.dims })),
   renderer,
   props,

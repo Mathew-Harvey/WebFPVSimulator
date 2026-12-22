@@ -1,0 +1,312 @@
+/*
+ * THE RACE ON FILM. What is kept is where every car was, twenty times a
+ * second, and what a friend's lens saw if one was filming; it is played by
+ * putting the cars back there and pointing a lens at them, so it is the race
+ * that was driven and there is no video of it anywhere.
+ *
+ * THE BROADCAST cuts it as a circuit's own cameras do: one stood at every
+ * corner on a long lens, handing over as the car leaves it, and between them
+ * the ones that move, by turns: a quad behind the car, a helicopter, a
+ * camera on the nose, one low at the back wheel and one looking back down
+ * the road at who is coming.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { pointAt, ring } from '../../maps/gtring/course.js';
+
+const EVERY = 50;
+const HEAD = 2;
+const MOST_S = 900;
+
+export class Log {
+  constructor(cars, seconds) {
+    this.cars = cars;
+    this.stride = HEAD + cars.FILM_MOST * cars.FILM_STRIDE;
+    this.room = Math.ceil((Math.min(MOST_S, seconds) * 1000) / EVERY);
+    this.data = new Float32Array(this.room * this.stride);
+    this.n = 0;
+    this.shots = [];
+    this.k = 0;
+  }
+
+  get ms() {
+    return this.n > 1 ? this.data[(this.n - 1) * this.stride] : 0;
+  }
+
+  /* `shot` what a friend's lens has of it now, or null. */
+  put(t, shot) {
+    if (this.n >= this.room || (this.n && t - this.data[(this.n - 1) * this.stride] < EVERY - 1)) {
+      return;
+    }
+    const o = this.n * this.stride;
+    this.data[o] = t;
+    this.data[o + 1] = -1;
+    if (shot) {
+      this.data[o + 1] = this.shots.length;
+      this.shots.push(shot);
+    }
+    this.cars.filmSave(this.data, o + HEAD);
+    this.n += 1;
+  }
+
+  find(t, i) {
+    const w = this.stride;
+    let k = i < this.n && this.data[i * w] <= t ? i : 0;
+    while (k + 1 < this.n && this.data[(k + 1) * w] <= t) {
+      k += 1;
+    }
+    return k;
+  }
+}
+
+/* The lap cut into who is watching it: at each corner a camera stood on the
+ * outside, and what is left between them. */
+let RIGS = null;
+function rigs(clear) {
+  if (RIGS) {
+    return RIGS;
+  }
+  const R = ring();
+  const L = R.length;
+  const p = {};
+  const q = {};
+  const out = [];
+  const C = R.corners;
+  for (let k = 0; k < C.length; k += 1) {
+    const c = C[k];
+    const i = Math.round(c.apex / R.step) % R.n;
+    /* outside of the corner first, past the wall and up a pole */
+    const outside = c.dir > 0 ? -1 : 1;
+    let best = null;
+    for (const [side, over, up, along] of [[outside, 2.4, 4.2, 26], [outside, 3, 7.5, 34], [-outside, 2, 3.4, 30], [-outside, 2.6, 7.5, 20], [outside, 2.4, 11, 0]]) {
+      const s = c.apex + along;
+      const e = R.edge[side > 0 ? 1 : 0][Math.round((((s % L) + L) % L) / R.step) % R.n];
+      pointAt(s, side * (e + over), p);
+      pointAt(s, 0, q);
+      const eye = [p.x, Math.max(p.y, q.y) + up, p.z];
+      let seen = 0;
+      for (const b of [-70, -35, 0, 35]) {
+        pointAt(c.apex + b, 0, q);
+        seen += !clear || clear(eye, [q.x, q.y + 1, q.z]) ? 1 : 0;
+      }
+      if (!best || seen > best.seen) {
+        best = { eye, seen };
+      }
+      if (seen === 4) {
+        break;
+      }
+    }
+    if (best.seen >= 3) {
+      out.push({
+        from: c.apex - 88, to: c.apex + 52, kind: 'pole', eye: best.eye, name: c.name, i,
+      });
+    }
+  }
+  /* one hands over to the next: where they meet, half way */
+  for (let k = 0; k + 1 < out.length; k += 1) {
+    if (out[k].to > out[k + 1].from) {
+      const m = (out[k].to + out[k + 1].from) / 2;
+      out[k].to = m;
+      out[k + 1].from = m;
+    }
+  }
+  RIGS = out;
+  return out;
+}
+
+const MOVING = ['quad', 'back', 'sky', 'nose', 'low'];
+
+export class Director {
+  constructor(clear, floor) {
+    this.clear = clear;
+    this.floor = floor;
+    this.rigs = rigs(clear);
+    this.cam = [0, 0, 0, 0, 0, 1];
+    this.fov = 50;
+    this.at = null;
+    this.key = '';
+    this.t = 0;
+  }
+
+  /* Which shot has `s` on lap `lap`: { kind, key, ... }. */
+  shot(s, lap) {
+    const L = ring().length;
+    for (let k = 0; k < this.rigs.length; k += 1) {
+      const r = this.rigs[k];
+      const f = (((s - r.from) % L) + L) % L;
+      if (f < r.to - r.from) {
+        r.key = `p${k}`;
+        return r;
+      }
+    }
+    /* the stretch between two poles, by which it is and which lap */
+    let k = 0;
+    while (k < this.rigs.length && this.rigs[k].from < s) {
+      k += 1;
+    }
+    return { kind: MOVING[(k + lap * 2) % MOVING.length], key: `m${k}:${lap}` };
+  }
+
+  /* p: the car's pose, by drawncar.js's places. */
+  frame(p, s, lap, dt, want = null) {
+    const S = want ? { kind: want, key: want } : this.shot(s, lap);
+    const cut = S.key !== this.key;
+    this.key = S.key;
+    this.t += dt;
+    const cam = this.cam;
+    const [x, y, z, hx, hz] = p;
+    const v = p[21];
+    const rx = -hz;
+    const rz = hx;
+    let to = null;
+    let fov = 50;
+    let rate = 9;
+    const look = [x, y + 0.6, z];
+    if (S.kind === 'pole') {
+      to = S.eye;
+      const d = Math.hypot(to[0] - x, to[1] - y, to[2] - z);
+      fov = Math.max(9, Math.min(46, (2 * Math.atan(3.5 / d) * 180) / Math.PI));
+      rate = 1e3;
+      look[0] += hx * 1.2;
+      look[2] += hz * 1.2;
+    } else if (S.kind === 'sky') {
+      to = [x - hx * 17 + rx * 11, y + 15, z - hz * 17 + rz * 11];
+      fov = 34;
+      rate = 3 + v * 0.09;
+      look[0] += hx * 4;
+      look[2] += hz * 4;
+    } else if (S.kind === 'back') {
+      to = [x + hx * 6.6 + rx * 1.1, y + 1.25, z + hz * 6.6 + rz * 1.1];
+      fov = 46;
+      rate = 40;
+      look[0] -= hx * 5;
+      look[2] -= hz * 5;
+      look[1] += 0.1;
+    } else if (S.kind === 'nose') {
+      to = [x + hx * 2.42, y + 0.62, z + hz * 2.42];
+      fov = 82;
+      rate = 1e3;
+      look[0] = x + hx * 30;
+      look[1] = y + 0.7 + p[5] * 28;
+      look[2] = z + hz * 30;
+    } else if (S.kind === 'low') {
+      to = [x - hx * 3.6 - rx * 1.7, y + 0.55, z - hz * 3.6 - rz * 1.7];
+      fov = 62;
+      rate = 60;
+      look[0] += hx * 7;
+      look[2] += hz * 7;
+    } else {
+      to = [x - hx * 7.4, y + 2.7, z - hz * 7.4];
+      fov = 62 + v * 0.14;
+      rate = 7 + v * 0.2;
+      look[0] += hx * 3;
+      look[2] += hz * 3;
+      look[1] += 0.3;
+    }
+    if (cut || !this.at) {
+      this.at = to.slice();
+      this.fov = fov;
+      this.eyes = look.slice();
+    }
+    const a = 1 - Math.exp(-dt * rate);
+    for (let i = 0; i < 3; i += 1) {
+      this.at[i] += (to[i] - this.at[i]) * a;
+    }
+    /* the operator's hands: a little behind, a little unsteady */
+    const b = S.kind === 'pole' ? 1 - Math.exp(-dt * 13) : 1;
+    for (let i = 0; i < 3; i += 1) {
+      this.eyes[i] += (look[i] - this.eyes[i]) * b;
+    }
+    this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 5));
+    const wob = S.kind === 'pole' ? this.fov * 0.004 : (S.kind === 'nose' || S.kind === 'low' ? 0.006 * Math.min(1, v / 40) : 0);
+    cam[0] = this.at[0];
+    cam[1] = this.at[1] + wob * Math.sin(this.t * 31) * 0.6;
+    cam[2] = this.at[2];
+    if (this.floor && S.kind !== 'nose' && S.kind !== 'low') {
+      cam[1] = Math.max(cam[1], this.floor(cam[0], cam[2]) + 0.6);
+    }
+    cam[3] = this.eyes[0] + wob * Math.sin(this.t * 2.3) * 3;
+    cam[4] = this.eyes[1] + wob * Math.sin(this.t * 3.1 + 1) * 3;
+    cam[5] = this.eyes[2];
+    return cam;
+  }
+}
+
+/* What the strip under a film marks: where the broadcast changes camera. */
+export function cutsOf(log, k, director) {
+  const D = log.data;
+  const w = log.stride;
+  const S = log.cars.FILM_STRIDE;
+  const at = {};
+  const R = ring();
+  const out = [];
+  let was = '';
+  let lap = 0;
+  let last = 0;
+  let hint = 0;
+  for (let i = 0; i < log.n; i += 4) {
+    const o = i * w + HEAD + k * S + 1;
+    if (!D[o - 1]) {
+      continue;
+    }
+    hint = nearestS(R, D[o], D[o + 2], hint);
+    at.s = hint * R.step;
+    if (last > R.length * 0.8 && at.s < R.length * 0.2) {
+      lap += 1;
+    }
+    last = at.s;
+    const { key } = director.shot(at.s, lap);
+    if (key !== was && was) {
+      out.push(D[i * w]);
+    }
+    was = key;
+  }
+  return out;
+}
+
+/* The ring's own point nearest x, z, looked for from the last. */
+export function nearestS(R, x, z, from) {
+  const d2 = (i) => (R.x[i] - x) ** 2 + (R.z[i] - z) ** 2;
+  let i = from;
+  let best = d2(i);
+  for (let step = 32; step; step >>= 1) {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const j of [(i + step) % R.n, (i - step + R.n) % R.n]) {
+        const d = d2(j);
+        if (d < best) {
+          best = d;
+          i = j;
+          moved = true;
+        }
+      }
+    }
+  }
+  if (best > 1600) {
+    for (let j = 0; j < R.n; j += 1) {
+      const d = d2(j);
+      if (d < best) {
+        best = d;
+        i = j;
+      }
+    }
+  }
+  return i;
+}
+
+export { HEAD };

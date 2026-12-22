@@ -211,6 +211,7 @@
     'src/game/ridebars.js',
     'src/game/ridegoals.js',
     'src/game/ridemodel.js',
+    'src/game/riderival.js',
     'src/game/ridesound.js',
     'src/game/score.js',
     'src/game/surf.js',

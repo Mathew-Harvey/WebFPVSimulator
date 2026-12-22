@@ -79656,3 +79656,49 @@ It stands on the downhill branch and takes its loading sheet, its films, its jud
 - Fail, line for line as on main: `lint:nouns`, `lint:shell`, `lint:input` (2 of 89), `check:glloss` (12 of 13).
 - `lint:memory` was stopped by its time limit this turn, so it says nothing here.
 - Not flown by a person, and not timed on a graphics card. Steam not touched: its copy takes this with the next pull.
+
+## 2026-12-22, Drift cars: drive them, on the drift maps and on the circuits (draft, not on main)
+
+The owner: "nexdt i want the same treatment for the drift cars. Any track that has drift cars should give me the option of driving them they should be greatly enhacned. and a real car difting sim". Then 14:24Z: full performance tests, bug checks and tests for all new code, a full review of how it plays and reads, scoring right on Steam and on the web, and keep going round. Then 15:11Z: "Ensure this works on some classic gt3 tracks", "realistically with a SIM racing rig, I should get feedback through my sim rig wheel SIM magic", "should rival AC with pure mod", a loop that compares the driving with reference games, single and multi player, and the same menus as the other mini games. Then 15:31Z: "All your agents and you are on your own till morning now, make good use of the time, work all night". None of that is a word to put it on test, main or Steam.
+
+### What was built
+
+- THE CAR (`src/car/carmodel.js`, shared with the race cars). Four tyres with load and slip, springs and dampers, a turbo that takes time to come, a clutch, a limited slip differential and a handbrake, stepped at 480 Hz in plain JavaScript. It is a mini game's car and not the plant: the quad's flight physics is untouched and held while anybody drives. Two cars, called Six and Coupe on the page, in painted liveries.
+- WHERE. Every map with drift cars: Drift Matsuri, Ekimae Drift, Kamome Wharf, Hibari Yard, and any map of a pilot's own that has a drift car on a road. And 18 stretches of the five circuits, each with its lead in, or the whole lap (`src/game/drift/stretches.js`).
+- WHAT. A judged run (line, angle, style, speed), a tandem battle against a bot that leads and then chases, and free drive. Automatic or manual gears.
+- THE FILM. The run that was driven, cut from lenses beside the road, with the smoke. On the web it is watched and not saved, as the owner ruled for the bikes.
+- THE WHEEL (`src/input/wheel.js`, `src/ui/wheelpage.js`). Force from the front tyres' own aligning moment, through the browser's HID interface, with a page to set it up and a slider of its own strength. Shared with the race cars.
+- THE SEAT (`src/game/drift/cabin.js`). A driver's view with a wheel, hands, dials and levers that move.
+- FRIENDS. A room can hold quads filming and cars being driven, and on a circuit race cars and drift cars together. A friend's car costs no byte more than a friend's quad: it is told from a race car by a bit the pose already had.
+- The set up page, results, pause and countdown are the ones in `docs/mini-games-pattern.md`.
+
+### How it was held to the real thing
+
+`npm run bench:drift`: 54 numbers, each beside a published one where there is one, from grip and gearing to how fast the front swings and what the rim does with nobody holding it. All 54 are in their band. Two bands are a judgement and say so in the file. Nothing in it is a claim about another simulator: none was run here, and nobody has driven the two side by side.
+
+### For the latency rule
+
+- FLYING. This branch against main (42b5798), frames paired, drawn in software with no GPU, so these are proxies. Whole frame: Drift Matsuri High +1.2%, Medium +0.9%, Low +2.8% and then level with the order of the pages turned round; the town on Low 2.7% down. A pair of main against itself moves by the same amount, so this is no change that can be measured. Sampling, polling, the step and the hand off are not touched.
+- One thing nearly went down as a rise: script time on Medium and Low first read 20 to 49% up. With the pages opened the other way round it read 6% down, and main against main read 8% down. It is the rig.
+- DRIVING against flying past the same cars from the same places: Drift Matsuri High 188 to 164 draw calls, Low 144 to 111; Ryusei Ring High 111 to 112, Low 68 to 71. The cars' own step is 0.4 to 0.5 ms a frame on this machine.
+- The mirrors in the seat are a fixed picture, because a live one is another pass.
+- Input to screen on a real machine has not been read.
+
+### What went wrong
+
+- The bots crashed on 35 of the first 112 circuit drives. The flat maps had never asked them about a crest, a dip at speed or a road eight metres wide. They now read the rise of the road. The same terms made chasing worse on the flat maps, so they are used only where the road has a rise. Four stretches were wrong for drifting and were swapped for others rather than the bots being let off.
+- A film lens stood behind an advertising hoarding, because the test for a clear view knew trees and not barriers.
+- Changing from race car to drift car showed a quad in between on a slow machine. The old car now stays until the new one is there.
+- Race on another circuit went back to the garage. The shell learned to open every game on its set up page and the race had already begun. Found here and on the circuits' branch in the same hour; theirs is the fix kept.
+- A comment in the bench said its angles came from films of drivers. They did not. It now says they are a judgement.
+- A heavier car (1230 kg) was tried for a calmer tail and put back: more of the chasing bots failed.
+- A steering damper was tried for a rim let go at speed. It made it worse and is not in.
+
+### Checks this turn, on this tree
+
+- `check:drive` 244 passed. `check:wheel` 60. `bench:drift` 54 of 54.
+- `minigames-check` `drive`, `drivetouch`, `drivewheel`, `drivecircuit`, `gttrack`, `pattern`: all passed.
+- `lint:boot`, `lint:preload`, `lint:3d`: clean.
+- Before the last join and not again since: `together-shots` `drive` and `drivecircuit` passed; `gt` passed but for one 404, because the board checked out here has no list for that circuit.
+- Not run: `npm run verify`.
+- No wheel has been plugged into it. The driver was written from the published reports and tried on a pretend wheel, so which way the force pulls, and how strong, are for the owner's hands.

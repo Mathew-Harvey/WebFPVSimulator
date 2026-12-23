@@ -78,6 +78,7 @@ import { moversOf } from './movers.js';
 import { drivenOf } from './driven.js';
 import { venueWorks } from './venue.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
+import { LapWire } from '../../net/lapwire.js';
 import { GUESTS, buildCars } from './cars.js';
 
 /* The judge's slot for this page's own car; the guests' follow it. */
@@ -551,13 +552,18 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
             asked = false;
           });
         }
-        return;
+        return true;
       }
-      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
-      if (i >= 0) {
+      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), kit, shell.camera.position);
+      if (i >= 0 && i < GUESTS) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
+      /* false for one there is no car left to draw as */
+      return i < 0 || cars.guests[i].k >= 0;
     },
+    /* where somebody is, for a room, on a circuit longer than a pose is
+     * wide: src/net/lapwire.js */
+    wire: set.real ? new LapWire(C) : null,
     sweep(now) {
       cars.guestSweep(now);
       if (this.drifters) {

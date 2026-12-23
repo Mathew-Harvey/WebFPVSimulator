@@ -5447,6 +5447,7 @@ const GROUND = {
     mode: ['Help', 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.'],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad. B does the same.',
     ends: 'Ends the race.',
@@ -5454,7 +5455,7 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
 
 /* Which of them this map is, or nothing. */
 function groundGame(map, cars = '') {
@@ -5481,8 +5482,9 @@ function groundItems(kind, room = false, now = null, own = false) {
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
+    ...(G.laps ? [row('Best laps', 'ride-laps', G.laps)] : []),
     row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', G.stop),
-  ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
+  ].filter((r) => (r.action !== 'ride-garage' || !now || now['ride-garage'] !== false) && (r.action !== 'ride-laps' || Boolean(now && now['ride-laps'])));
 }
 
 /*

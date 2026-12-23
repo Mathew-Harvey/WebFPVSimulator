@@ -5096,6 +5096,7 @@ export async function boot({ loading, bootStart, mapId }) {
   const watchQuat = new THREE.Quaternion();
   const BIKE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
   const mpDraw = (id, pose, pilot) => {
+    let drawn = true;
     /* A ribbon cutting room's game draws every pilot's ribbon from here. */
     if (fightGame && fightGame.room) {
       fightGame.remote(id, pose, pilot);
@@ -5113,7 +5114,7 @@ export async function boot({ loading, bootStart, mapId }) {
           view.downhill.unwire(pose);
         }
         const mate = together.surfMark(id);
-        view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1);
+        drawn = view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1) !== false;
       }
       mpRiders.add(id);
     } else {
@@ -5128,8 +5129,10 @@ export async function boot({ loading, bootStart, mapId }) {
     const d2 = dx * dx + dy * dy + dz * dz;
     /* The host's tag stays up however far: in a streamer room, the one the
      * viewers came to find. So does the tag of the pilot being watched. */
-    mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
-      ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    if (drawn) {
+      mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
+        ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    }
     if (ovField) {
       ovField.note(id, pose.px, pose.py, pose.pz, pose.cut, ovNow);
     }
@@ -5536,9 +5539,12 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
+    /* a map too big for a pose's sixteen bits has its own way of saying
+     * where (src/net/lapwire.js) */
+    session.lay(same && view && view.downhill ? view.downhill.wire : null);
     const w = flying && rideGame && !rideFilm() ? rideGame.wire() : null;
     if (w) {
-      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets + (w.backs || 0), 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
     } else if (flying) {
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
@@ -12724,6 +12730,8 @@ export async function boot({ loading, bootStart, mapId }) {
           }
           return out;
         },
+        /* every word of a friend's since it was last asked, [{ by, marks }] */
+        heardMarks: () => together && together.takeMarks(),
         tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden,
@@ -12818,6 +12826,12 @@ export async function boot({ loading, bootStart, mapId }) {
         ui.overPage = false;
         ui.renderMenu();
       });
+    } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
+      ui.overPage = true;
+      rideGame.bestLaps(() => {
+        ui.overPage = false;
+        ui.renderMenu();
+      });
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {
@@ -12888,7 +12902,7 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (st.phase === 'count' && st.n !== rideRoundN) {
       rideRoundN = st.n;
-      rideGame.gate(together.boardToLocal(st.goAt), st.n);
+      rideGame.gate(together.boardToLocal(st.goAt), st.n, st.rows);
     }
   }
   /* What the pause calls getting in here, or in the car what the car is. */

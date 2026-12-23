@@ -1,0 +1,146 @@
+/*
+ * keep.js: what there is to come back for in the GT3 game, and nothing that
+ * draws it. The three times to beat in each car on each circuit, the best
+ * place against each level of rival, and THE CUP: five races, one after the
+ * other, for points.
+ *
+ * Nothing here is typed in by hand. A time to beat is a share of the lap the
+ * car could do if nobody ever got anything wrong (speedsFor in ./line.js), so
+ * a circuit laid tomorrow has its three the same day.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+const CUP_KEY = 'webfpv.gt.cup.v1';
+const WINS_KEY = 'webfpv.gt.wins.v2';
+
+const read = (key, or) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v === null ? or : v;
+  } catch (e) {
+    return or;
+  }
+};
+const write = (key, v) => {
+  try {
+    if (v === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(v));
+    }
+  } catch (e) {
+    /* full, or private: it lasts the session */
+  }
+};
+
+/*
+ * THE TIMES TO BEAT, the easiest first. On a lap whose ideal is a minute they
+ * are 1:15, 1:08.4 and 1:04.2: the first is a clean lap by somebody who has
+ * learnt which way the road goes, the last is as quick as the Pro rivals.
+ */
+export const TARGETS = [
+  { id: 'bronze', name: 'Bronze', share: 1.25, colour: '#c98a55' },
+  { id: 'silver', name: 'Silver', share: 1.14, colour: '#c9cfd8' },
+  { id: 'gold', name: 'Gold', share: 1.07, colour: '#ffc83d' },
+];
+export const targetsFor = (ideal) => TARGETS.map((q) => ({ ...q, t: Math.ceil(ideal * q.share * 10) / 10 }));
+/* How many of the three a lap is good for, 0 to 3. */
+export function reached(t, ideal) {
+  let n = 0;
+  for (const q of targetsFor(ideal)) {
+    n += t <= q.t ? 1 : 0;
+  }
+  return n;
+}
+/* And the least a lap can be and be a lap: the ideal is every tyre used up to
+ * all it holds at every point of the road. What was kept as quicker is off the
+ * reset that used to put a car down short of the line with the clock running. */
+export const FLOOR = 0.97;
+
+/* The best place against each level, by circuit. (The first of these had a
+ * place in it for a driver a lap down, sorted on time alone.) */
+export function placeAt(track, level) {
+  const w = read(WINS_KEY, {});
+  const p = w && w[track] && w[track][level];
+  return Number.isInteger(p) && p > 0 ? p : 0;
+}
+export function keepPlace(track, level, place) {
+  const was = placeAt(track, level);
+  if (was && was <= place) {
+    return;
+  }
+  const w = read(WINS_KEY, {}) || {};
+  w[track] = { ...(w[track] || {}), [level]: place };
+  write(WINS_KEY, w);
+}
+export const ordinal = (n) => ['', '1st', '2nd', '3rd'][n] || `${n}th`;
+
+/* ------------------------------------------------------------------ */
+/* The cup                                                             */
+/* ------------------------------------------------------------------ */
+
+export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+export const CUP_RACES = 5;
+/* The ones it goes to where the player has them: every one a different kind of
+ * lap, and none of them twenty kilometres. */
+const CUP_ON = ['gtring', 'gtridge', 'gtparco', 'gtreiho', 'gtardennes'];
+
+/* `tracks` the circuits this player has, `kmOf` how long each is. */
+export function newCup(tracks, kmOf, o) {
+  const on = CUP_ON.filter((id) => tracks.includes(id));
+  const more = tracks.filter((id) => !on.includes(id)).sort((a, b) => kmOf(a) - kmOf(b));
+  const all = [...on, ...more];
+  const races = [];
+  for (let i = 0; i < CUP_RACES; i += 1) {
+    const id = all[i % all.length];
+    /* about eight kilometres each, which is three minutes */
+    races.push({ id, laps: Math.max(1, Math.min(3, Math.round(8 / kmOf(id)))) });
+  }
+  return {
+    races, at: 0, level: o.level, rivals: o.rivals, seed: o.seed, points: {}, wins: {},
+  };
+}
+
+export function readCup(tracks) {
+  const c = read(CUP_KEY, null);
+  const ok = c && Array.isArray(c.races) && c.races.length === CUP_RACES && c.races.every((r) => r && tracks.includes(r.id) && r.laps > 0)
+    && Number.isInteger(c.at) && c.at >= 0 && c.at < CUP_RACES && Number.isInteger(c.level) && c.rivals > 0 && Number.isInteger(c.seed) && c.points && c.wins;
+  return ok ? c : null;
+}
+export const saveCup = (cup) => write(CUP_KEY, cup);
+
+/* A race of it is run: `names` in the order they came home, the player's own
+ * by `me`. True when that was the last. */
+export function cupRun(cup, names) {
+  names.forEach((name, i) => {
+    cup.points[name] = (cup.points[name] || 0) + (POINTS[i] || 0);
+    if (!i) {
+      cup.wins[name] = (cup.wins[name] || 0) + 1;
+    }
+  });
+  cup.last = names;
+  cup.at += 1;
+  return cup.at >= CUP_RACES;
+}
+
+/* Everybody by their points: level, more wins is in front, and then whoever
+ * was in front in the last race. */
+export function cupTable(cup) {
+  const last = cup.last || [];
+  return Object.keys(cup.points).map((name) => ({ name, points: cup.points[name], got: POINTS[last.indexOf(name)] || 0 }))
+    .sort((a, b) => b.points - a.points || (cup.wins[b.name] || 0) - (cup.wins[a.name] || 0) || last.indexOf(a.name) - last.indexOf(b.name));
+}

@@ -141,7 +141,9 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById, onRing } from './maps/registry.js';
+import {
+  MAPS, mapById, onHill, onRing,
+} from './maps/registry.js';
 import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
@@ -1999,6 +2001,29 @@ export async function boot({ loading, bootStart, mapId }) {
       readVehicles(sim, out);
     }
   }
+  /*
+   * THE CARS' CLOCK is the lap clock, but on a map whose rider waits for the
+   * camera (view.filmGame.waits, src/maps/downhill/): there it stands at
+   * nought, the rider at the gate, until the take rolls or a room's round
+   * does, and runs from that step on. The step is the judge's own, so the
+   * same flight still meets the same rider.
+   */
+  let carsFrom = -1;
+  function carClock(clock) {
+    const game = view.filmGame;
+    if (!game || !game.waits || mode === 'title') {
+      return clock;
+    }
+    const began = game.film.startStep;
+    if ((began < 0 && !(fightGame && fightGame.room && fightGame.taking)) || game.waits()) {
+      carsFrom = -1;
+      return 0;
+    }
+    if (carsFrom < 0 || carsFrom > clock) {
+      carsFrom = began >= 0 && clock - began < 200 ? began : clock;
+    }
+    return clock - carsFrom;
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -2056,7 +2081,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Before a stretch of stepping: the cars' clock to the lap clock, and the
    * drawn pair moved on one, as statePrev takes stateCurr. */
   function trafficBeforeSteps() {
-    setVehicleClock(sim, simTimeMs);
+    setVehicleClock(sim, carClock(simTimeMs));
     const t = carPrev;
     carPrev = carCurr;
     carCurr = t;
@@ -2316,12 +2341,12 @@ export async function boot({ loading, bootStart, mapId }) {
     let t = Math.max(carTickLast < 0 ? 0 : carTickLast + CHASE_EVERY, newest - (SMOKE_CATCH_UP - 1) * CHASE_EVERY);
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
-      setVehicleClock(sim, t);
+      setVehicleClock(sim, carClock(t));
       readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
-    setVehicleClock(sim, to);
+    setVehicleClock(sim, carClock(to));
   }
 
   /*
@@ -2336,9 +2361,10 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
-      setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
+      const at = carClock(clock);
+      setVehicleClock(sim, at > 0 ? at - 1 : 0);
       readCars(clock > 0 ? clock - 1 : 0, carPrev);
-      setVehicleClock(sim, clock);
+      setVehicleClock(sim, at);
       readCars(clock, carCurr);
       carClockRead = clock;
     }
@@ -3462,7 +3488,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
       }
     }
-    together.driftReady(Boolean(g.film));
+    together.driftReady(Boolean(g.film), g.takeMs);
     g.wheel = rideGame && !rideFilm() ? (rideOut() ? 2 : 1) : 0;
     const st = together.takeDrift();
     if (st) {
@@ -5376,7 +5402,7 @@ export async function boot({ loading, bootStart, mapId }) {
     stillOut: () => rideOut(),
     /* What a start is here: a race and how long it may be, or null for a
      * round with nobody in it but quads. */
-    round: () => (view && view.downhill && (rideGame || mpRiders.size > 0 || view.downhill.kind !== 'drift') ? roundOf(view.downhill) : null),
+    round: () => (view && view.downhill && (rideGame || mpRiders.size > 0 || view.downhill.kind !== 'drift') ? roundOf(view.downhill, Math.max(1, mpRiders.size + (rideGame ? 1 : 0))) : null),
     /* The pilot's height over whatever is under them, for the pilot card,
      * in real metres as the OSD prints its own (hudLifeScale). */
     heightAt: (x, y, z) => (view ? (y - view.height(x, z, y, y)) / hudLifeScale() : 0),
@@ -12969,7 +12995,7 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     if (!filmTape || filmTape.bikes !== view.downhill.bikes) {
-      filmTape = new filmLib.Tape(view.downhill.bikes);
+      filmTape = new filmLib.Tape(view.downhill.bikes, game.film.takeMs);
     }
     const on = game.film.running && !(fightGame && fightGame.over);
     if (on && !filmWas) {
@@ -13105,7 +13131,7 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideLateAt = 0;
   function rideLate(room, st) {
     const round = roundKey(room, st);
-    if (st.phase !== 'live' || st.kind === 'film' || rideLateN === round || rideRoundN === round || mode !== 'flight' || ui.screen !== 'flight') {
+    if (st.phase !== 'live' || st.kind === 'film' || onHill(view.id) || rideLateN === round || rideRoundN === round || mode !== 'flight' || ui.screen !== 'flight') {
       rideLateAt = 0;
       return;
     }
@@ -13143,7 +13169,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.words || view.downhill.rideTip || 'Film the rider, or press B to ride.\nOne on the track at a time: you take turns.', 7000);
       }
     }
     const st = roomRound();

@@ -1011,6 +1011,8 @@ export const GT_RINGS = {
   gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+export const HILL_IDS = ['dhsteps', 'dhridge', 'dhstein', 'dhboreal', 'dhkaiser', 'dhedel', 'dhloup', 'dhours', 'dhrenard', 'dhhollow'];
+export const onHill = (id) => HILL_IDS.includes(id);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

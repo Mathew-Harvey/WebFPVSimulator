@@ -45,7 +45,7 @@
 import { DOGFIGHT_EVERY, ME } from './dogfight.js';
 import { DogfightRoom, ROOM_SLOTS } from './dogroom.js';
 import { DriftRound, filming } from './driftround.js';
-import { TAKE_MS, gradeOf } from './film.js';
+import { gradeOf } from './film.js';
 
 export { ROOM_SLOTS };
 
@@ -269,7 +269,7 @@ export class DriftRoom extends DogfightRoom {
     const score = Math.round(this.scoreOf(i));
     const f = i === ME ? this.film : this.films[i];
     const driven = i === ME && this.wheel > 0;
-    const done = driven ? this.wheel === 1 : Boolean(f && f.done) || now - this.takeFrom > TAKE_MS + 1000;
+    const done = driven ? this.wheel === 1 : Boolean(f && f.done) || now - this.takeFrom > this.takeMs + 1000;
     if (driven && !done) {
       /* in the race: they are done when they are home and not before */
       return;
@@ -349,7 +349,7 @@ export class DriftRoom extends DogfightRoom {
         bot: Boolean(this.isBot[i]),
         alive: true,
         reel: this.pops[i],
-        grade: gradeOf(this.pops[i]),
+        grade: gradeOf(this.pops[i], this.takeMs),
         pops: this.pops[i],
         popped: 0,
       });

@@ -34,7 +34,7 @@ export const QUIET_MS = 1200;
  * whoever comes in late: about how long it runs, and the longest it is worth
  * holding the room for somebody still out there. By the metre on a road, at
  * a new driver's pace and at a walking one. */
-export function roundOf(dh) {
+export function roundOf(dh, riders = 1) {
   const len = dh && dh.course && dh.course.length > 0 ? dh.course.length : 0;
   let about = 120;
   let most = 480;
@@ -47,8 +47,9 @@ export function roundOf(dh) {
   } else if (dh && dh.id === 'surf') {
     about = 180;
   } else if (len) {
-    about = len / 11;
-    most = len / 3 + 60;
+    /* down a hill they go one at a time (rideturns.js), so it is a ride each */
+    about = (len / 11) * riders;
+    most = (len / 3 + 60) * riders;
   }
   return { about: Math.round(about) * 1000, most: Math.round(most) * 1000 };
 }

@@ -272,6 +272,15 @@ export function planOf(C, skill) {
   for (let i = 0; i < n; i += 1) {
     hi[i] = C.roomR ? clamp(C.roomR[i] - H.wall, 0.2, edge) : edge;
     lo[i] = C.roomL ? -clamp(C.roomL[i] - H.wall, 0.2, edge) : -edge;
+    /* and never far into the crook of a tight one, where a metre along the
+     * road is nothing along the line */
+    let k = 0;
+    for (let q = -6; q <= 6; q += 1) {
+      k += C.k[wrap(i + q)] / 13;
+    }
+    const crook = Math.max(0.5, H.crook / Math.max(0.001, Math.abs(k)));
+    hi[i] = k > 0 ? Math.min(hi[i], crook) : hi[i];
+    lo[i] = k < 0 ? Math.max(lo[i], -crook) : lo[i];
   }
   const inside = Math.max(0.8, Math.min(C.roam || 99, edge)) * (S.line === undefined ? 1 : S.line);
   const pulls = [];
@@ -368,6 +377,8 @@ export function planOf(C, skill) {
         const m = wrap(i + q + 3);
         need += (Math.sign(want[i]) * (line[m] * speed[m] * speed[m] - (C.lean ? G * C.lean[m] : 0))) / 9;
       }
+      /* with the gas flat out of it, it hangs on less than when it is slowing */
+      need += (H.out * clamp(gain[i], 0, 3)) / 3;
       want[i] *= clamp((need - H.from) / (H.full - H.from), H.floor, 1);
     }
   }
@@ -385,8 +396,8 @@ export function planOf(C, skill) {
 export const HANDS = {
   front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 1, lift: 0.14, push: 0.12,
-  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
-  lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, floor: 0.2,
+  crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
+  lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */

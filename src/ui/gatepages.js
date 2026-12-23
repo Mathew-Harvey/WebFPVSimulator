@@ -192,7 +192,7 @@ export const GATE_MINI = {
   label: 'Mini games',
   kicker: 'Play',
   art: 'assets/gate/dogfight.jpg',
-  caption: 'Dogfights, ribbons, goats, drift, Quad Ball, motocross, downhill and surfing. Alone or with friends.',
+  caption: 'Dogfights, ribbons, goats, Quad Ball, motocross, race cars, drifting, downhill and surfing. Alone or with friends.',
   action: 'gate-games',
 };
 

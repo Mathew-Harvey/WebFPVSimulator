@@ -48,6 +48,8 @@
  *   kerbInk[2]   and its paint, see INKS
  *   hump[2]      { from, wide, ink }: a sausage or a row of blocks behind
  *                that, from the road's edge, metres, wide 0 where none
+ *   dip          where there is a trough round the inside of a bend, how deep
+ *                it is and where its lip is (troughs), else undefined
  *   pave[2]      metres of tarmac past the edge
  *   band[2]      { from, to, ink }: the run off painted, past the edge, and
  *   band2[2]     a second stripe further out than that
@@ -1020,17 +1022,8 @@ export function ring() {
 
   const M = C.data && C.data.e0 ? C.data : null;
   const bank = C.bank || road.bank || (M ? reader(road, n, length).line(M.b, 1000, 3) : null) || ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
-  for (const b of C.cork || []) {
-    let turns = 0;
-    for (let i = 0; i < n; i += 1) {
-      turns += i * step > b.a && i * step < b.b ? k[i] : 0;
-    }
-    for (let i = 0; i < n; i += 1) {
-      const t = Math.min((i * step - b.a) / 26, (b.b - i * step) / 26);
-      const u = t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t));
-      bank[i] += ((turns < 0 ? -b.bank : b.bank) - bank[i]) * u;
-    }
-  }
+  const asFound = C.cork ? Float64Array.from(bank) : null;
+  const dip = C.cork ? troughs(C.cork, n, step, k, half, bank) : null;
 
   const R = {
     n, step, length, x, z, y, hx, hz, k, bank, half, id: C.id, name: C.name,
@@ -1066,6 +1059,19 @@ export function ring() {
     beside(R, C, road);
   } else {
     imagined(R, C);
+  }
+  if (dip) {
+    /* the ground under the wall the bend goes round stays where the survey
+     * found it, whatever the road before it does */
+    R.dip = dip;
+    for (let i = 0; i < n; i += 1) {
+      if (dip.on[i] > 0) {
+        const side = dip.sg[i] < 0 ? 0 : 1;
+        const e = dip.sg[i] * R.edge[side][i];
+        const was = y[i] - asFound[i] * e + R.fall[side][i];
+        R.fall[side][i] = was - (y[i] - bank[i] * e - dipAt(R, i, i, 0, e).h);
+      }
+    }
   }
   if (C.real) {
     /* a wall sixty metres off has to be near something */
@@ -1303,6 +1309,70 @@ export function along(col, s) {
 }
 
 /*
+ * A TROUGH ROUND THE INSIDE OF A HAIRPIN: slabs of concrete laid a third as
+ * steep as a stair, and the tar round the outside of them at a third of
+ * that, so there is a lip between the two that a wheel falls off. `lip` is
+ * how far in from the middle it is, `lean` how much steeper it is past it,
+ * `on` how much of all this there is, coming and going in TROUGH.ends metres.
+ * Past the slabs the ground is level, and rises from there to what the survey
+ * found under the wall.
+ */
+const TROUGH = { ends: 15, lip: 0.22, step: 0.07 };
+function troughs(cork, n, step, k, half, bank) {
+  const T = { sg: new Float64Array(n), on: new Float64Array(n), lip: new Float64Array(n), lean: new Float64Array(n), out: new Float64Array(n) };
+  for (const b of cork) {
+    let turns = 0;
+    for (let i = 0; i < n; i += 1) {
+      turns += i * step > b.a && i * step < b.b ? k[i] : 0;
+    }
+    const sg = turns < 0 ? -1 : 1;
+    for (let i = 0; i < n; i += 1) {
+      const far = Math.min(i * step - b.a, b.b - i * step);
+      const ease1 = (t) => (t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t)));
+      bank[i] += (sg * b.bank - bank[i]) * ease1(far / 26);
+      if (far > -4 * step) {
+        T.sg[i] = sg;
+        T.on[i] = ease1(far / TROUGH.ends);
+        T.lip[i] = Math.max(0.2, half[i] - b.wide);
+        T.lean[i] = (b.trough - b.bank) * T.on[i];
+        T.out[i] = half[i];
+      }
+    }
+  }
+  return T;
+}
+/* How far under the road's one plane the trough is at d, and how much more
+ * steeply it falls there, outward. */
+const dipped = { h: 0, g: 0 };
+function dipAt(R, i, j, t, d) {
+  const T = R.dip;
+  dipped.h = 0;
+  dipped.g = 0;
+  const sg = T.sg[i] || T.sg[j];
+  const a = sg * d;
+  if (!sg || a <= 0) {
+    return dipped;
+  }
+  const lip = lerp(T.lip[i] || T.lip[j], T.lip[j] || T.lip[i], t);
+  if (a <= lip) {
+    return dipped;
+  }
+  const on = lerp(T.on[i], T.on[j], t);
+  const lean = lerp(T.lean[i], T.lean[j], t);
+  const out = lerp(T.out[i] || T.out[j], T.out[j] || T.out[i], t);
+  const u = (Math.min(a, out) - lip) / TROUGH.lip;
+  dipped.h = lean * (Math.min(a, out) - lip) + TROUGH.step * on * Math.min(1, u);
+  dipped.g = lean + (u < 1 ? (TROUGH.step * on) / TROUGH.lip : 0);
+  if (a > out) {
+    /* level from the last slab out */
+    const b = sg * lerp(R.bank[i], R.bank[j], t) * on;
+    dipped.h -= b * (a - out);
+    dipped.g = -b;
+  }
+  return dipped;
+}
+
+/*
  * How high the road is at s, d metres right of its middle: the fall across
  * it, the crown of the kerb, and past that the same fall easing out.
  */
@@ -1367,6 +1437,9 @@ function laidHeight(R, i, j, t, d) {
   const a = d < 0 ? -d : d;
   const half = lerp(R.half[i], R.half[j], t);
   let h = lerp(R.y[i], R.y[j], t) - lerp(R.bank[i], R.bank[j], t) * d;
+  if (R.dip) {
+    h -= dipAt(R, i, j, t, d).h;
+  }
   if (a <= half) {
     return h;
   }
@@ -1397,7 +1470,10 @@ const HUMP = 0.1;
 /* How the ground lies across the road at d, metres up for a metre to the
  * right: what a wheel out there leans on. */
 export function acrossAt(R, i, j, t, d) {
-  const b = -(R.bank[i] + (R.bank[j] - R.bank[i]) * t);
+  let b = -(R.bank[i] + (R.bank[j] - R.bank[i]) * t);
+  if (R.dip) {
+    b -= dipAt(R, i, j, t, d).g * (d < 0 ? -1 : 1);
+  }
   if (!R.measured) {
     return d < 9 && d > -9 ? b : 0;
   }
@@ -1409,6 +1485,9 @@ export function acrossAt(R, i, j, t, d) {
   const g = fallAt(R, d < 0 ? 0 : 1, i, j, t, a, half).g;
   return b + (d < 0 ? -g : g);
 }
+/* And at a point of the ring, as R.bank has it: the lean of whichever part
+ * of a troughed bend the racing line is on. */
+export const leanAt = (R, i, d) => (R.dip ? -acrossAt(R, i, i, 0, d) : R.bank[i]);
 /* The same at a measured place: flat across the tar, the kerb a round of its
  * own on the edge of it, and then straight to where the land takes over. */
 function venueHeight(R, i, j, t, d) {

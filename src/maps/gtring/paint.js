@@ -171,20 +171,35 @@ const ROAD = (T, C, EXIT) => (I, low) => `
       c = mix( c, ${col(0xb6aca0)}, 0.12 * smoothstep( 2.8, 5.4, abs( x ) ) * ( 0.4 + n2.g ) );
       c = mix( c, ${col(T.sand)} * 0.86, 0.5 * step( kw, 0.1 ) * dhE( out1 + 0.3 * n2.r + 0.16 * n2.g + 0.02, 0.03 ) );
       mkI = ${I.asphalt.ink} * 0.4 * smoothstep( 0.5, 0.62, n1.r );
-      ${C.cork ? `/* the trough round the inside of a hairpin: slabs, laid square, a
-       * joint every five metres and one along it, black where they meet */
+      ${C.cork ? `/* THE TROUGH round the inside of a hairpin: slabs of concrete laid
+       * square, no two the same grey, a joint filled with tar every four and
+       * a half metres and one along the middle, stained where the wet runs
+       * down them and polished where the wheels go; and at the lip a black
+       * seam, with the tar broken away over it */
       for ( int q = 0; q < 2; q ++ ) {
         vec3 ck = uGtCork[ q ];
         float in2 = min( s - ck.x, ck.y - s );
-        float side = d * ck.z;
-        if ( in2 > 0.0 && side > -0.6 ) {
-          vec3 slab = dhTones( ${col(0xb4aea6)}, n1.r * 0.4 + n2.g * 0.6 );
-          float jt = min( abs( fract( s / 4.6 ) - 0.5 ) * 4.6, 9.0 );
-          slab *= 1.0 - 0.42 * ( 1.0 - smoothstep( 0.03, 0.05 + px, jt ) );
-          slab *= 1.0 - 0.4 * ( 1.0 - smoothstep( 0.03, 0.05 + px, abs( side - 1.9 ) ) );
-          slab *= 1.0 - 0.34 * rub;
-          slab *= 1.0 - 0.5 * ( 1.0 - smoothstep( 0.05, 0.16, side + 0.6 ) );
-          c = mix( c, slab, step( 0.0, in2 ) );
+        float side = d * sign( ck.z ) - vDhRd.w + abs( ck.z );
+        if ( in2 > 0.0 && side > -0.16 ) {
+          float bay = s / 4.6 + 0.5;
+          float row1 = step( 1.75, side );
+          float hb = gtHash( floor( bay ) + row1 * 17.0 );
+          vec3 slab = dhTones( mix( ${col(0xbdb6aa)}, ${col(0xd2cbbd)}, hb ), n1.r * 0.4 + n2.g * 0.6 );
+          slab *= 0.94 + 0.1 * dhE( n2.r - 0.4 - 0.2 * hb, 0.03 );
+          slab = mix( slab, ${col(0x8d877f)}, 0.34 * dhE( st.g * 0.3 + n1.g * 0.7 - 0.56, 0.03 ) );
+          slab *= 1.0 - 0.3 * rub * ( 0.5 + 0.5 * dhE( st.r - 0.42, 0.05 ) );
+          slab *= 1.0 - 0.26 * lane * on;
+          float jt = abs( fract( bay ) - 0.5 ) * 4.6;
+          jt = 2.3 - jt;
+          float seam = max( 1.0 - smoothstep( 0.035, 0.06 + px * 0.6, jt + ( n2.g - 0.5 ) * 0.03 ), 1.0 - smoothstep( 0.03, 0.05 + px * 0.6, abs( side - 1.75 ) ) );
+          slab *= 1.0 - 0.62 * seam * ( 1.0 - 0.6 * smoothstep( 0.1, 0.6, px ) );
+          /* a corner gone here and there, filled with whatever there was */
+          slab = mix( slab, ${col(T.tar)} * 0.8, step( 0.7, hb ) * dhE( 0.5 - length( vec2( jt, abs( side - 1.75 ) ) ) + ( n2.r - 0.5 ) * 0.5, 0.02 ) );
+          /* and the lip */
+          float edge1 = side + ( n2.r - 0.5 ) * 0.16;
+          slab = mix( ${col(0x24232b)}, slab, dhE( edge1 - 0.13 - px * 0.3, 0.02 ) );
+          slab *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.1, 0.6, side ) );
+          c = slab;
         }
       }` : ''}
       ${low ? '' : C.wet ? `/* AFTER RAIN: dark, dry where the cars have gone round and wet to
@@ -471,7 +486,7 @@ export function circuitPaint({ low, anisotropy, sun }) {
           return new THREE.Vector3(1, 0, 1);
         }
         const R = ring();
-        return new THREE.Vector3(b.a + 8, b.b - 8, Math.sign(R.k[Math.floor((b.a + b.b) / 2 / R.step)]));
+        return new THREE.Vector3(b.a + 8, b.b - 8, Math.sign(R.k[Math.floor((b.a + b.b) / 2 / R.step)]) * b.wide);
       }),
     },
     uGtT: { value: 0 },

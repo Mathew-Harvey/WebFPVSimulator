@@ -79594,3 +79594,64 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - A flake in the new browser check was my own: headless frames slow enough to read as a pause clear a verdict set from outside. The check sets it until it takes; in the page the verdict is reached in the frame that reads it.
 - Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
 - Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.
+
+## 2026-12-23 | graphics | The new art style on every map, behind the same switch. A draft
+
+- Ask: the owner, 00:46:20Z: "ok now ensure all maps, including existing maps get the new arts style behind the switch". It is not a word for main, nor for the switch to be on by default, so this is a draft.
+- What has it now: all 39 maps in the registry (the town and Hibari Yard had it), the race field by day and by night, the whoop rooms, and every map a pilot builds, whatever hour and ground they give it. The row (Settings, Screen, New art style) says so. Still off by default.
+- Rules it was made to, as before: no hatching, no thicker line, "low and medium graphics doesn' ttake any hits", latency first.
+
+### How a map gets it
+
+- `dress()` on the map, called by the shell when the whole map is built (`loadMap` in `src/main.js`). Thirty odd maps are `src/maps/built/index.js` and then their own: they merge, swap the ground and stand riders in the scene after that file has handed the map back, so the pass that keeps shadows and lays tiles has to come last. The race field has one of its own in `src/render/scene.js`.
+- The light goes by the hour the map was given: golden, noon, dusk, overcast (`src/render/sunlooks.js`). A map that needs its own numbers hands in the ones that differ (`sunLook`): snow (Arctic, North Pole), a higher sun (the towers), a sun on the other side (Shiokaze). A night race and a whoop room keep their light and take the surfaces.
+- What a surface is made of goes by the name of its colour in the props library, then by its hue and which way it faces, with rules for rooms, wild land and snow (`src/render/drawn.js`). Found by looking, map by map: tiles on flat roofs, planks on sand, grass on green walls, leaves on ice. All have rules now.
+- What is still is what the map's own groups hold and does not turn, and what a map marks `userData.still`. Anything else is taken to move and keeps a live shadow, which is never wrong.
+- A new map that goes through `buildMap` in `src/maps/built` gets all this with nothing to do. Ground it stands in the scene itself wants `userData.still = 'ground'`, and `npm run check:newart` says if it was forgotten.
+
+### Measured, no graphics card here, so proxies
+
+- Whole frames, a software renderer at 480 by 270, five views a map, live with the switch off against this with it on, taking turns. Two runs of the same thing come within about 5 percent.
+
+| new against live, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The middle one of 41 worlds | -8% | -16% | -21% |
+| The best | -34% | -29% | -35% |
+| The worst | level | -1% | -3% |
+| The race field by day | -2% | -11% | -26% |
+| by night | -11% | -19% | -6% |
+| A whoop room | -5% | -6% | -10% |
+
+- On Low four maps first read 1 to 5 percent up (Drift Matsuri, Kazesuna Dunes, Tsukimi Danchi, the bando). Tsukimi Danchi was timed four times and Drift Matsuri three: +0.6, +4.5, +2.1, -4.8 and +1.8, +3.1, -1.7. That is level and not faster, and it is the least room there is anywhere in this.
+- Script: 0 to 0.3 ms a frame up on most maps, of 1 to 3, where the whole frame is shorter. The same reason as in the entries above: what is in view is asked about by the piece.
+- Loading: with the switch on, half a second to a second more a map here, under the loading screen. The tiles are kept from one map to the next. With it off, nothing.
+- LATENCY with the switch off: none. Every shader of all 41 worlds on Medium, and of 13 on Low and High, is live's to the letter, and the pictures differ only where something moves, by as much as live differs from itself. The page fetches 17 KB more before the menu, compressed: the race field is part of what every page loads first, and it now brings two more small modules with it.
+- LATENCY with it on: a shorter frame than live's on every map but the four above, which are level.
+
+### What paid for it
+
+- `drawInView` on every map and not only the town: of a merged batch, only the parts in view are drawn. Its cells grow with the map, or a mountain is thousands of boxes to ask about.
+- The clouds' shadows on the race field are off with the switch on. They were three octaves of noise on half the screen.
+- Two of a whoop room's four lamps.
+- On an open map a pixel reads the shadow map it lies on and no other: one read of the six for the far hillside.
+
+### What went wrong
+
+- Without the last of those the Alps were 7 percent slower on Medium. The shadows this takes the place of asked nothing out past their box, and on a mountain that is most of the screen.
+- The whoop room was 23 percent slower on Low: it had nothing old to save on. The first two lamps that paid for it were bright enough to make the end walls glow on High, which the room's own comment had warned of.
+- On High the Alps and the whoop room paid for sharp reads of drawn ground they had no use for. They have Medium's.
+- Shiokaze's start was in the shade of its own hotels.
+- The first race field was peach and neon green. Its sky is blue now, and it is the grass that is a step darker, because the gates are what a pilot looks for.
+- `check:drawn` failed on the tile for painted walls, which was so faint that it counted as bare. It has a few scuffs now. The threshold is what it was.
+- Seen and left: far from the pilot, 60 m or more, the edge of a long straight shadow is a little stepped, because the map out there is coarse. Four reads of it in place of one made the steps softer and not gone, so the one stays.
+- The first timing of Low said four maps were 6 to 8 percent slower. Timed again with twice the frames, none was. Too few frames, on a machine that wanders by 5 percent.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:newart` (`scripts/newart-check.js`), all 408 lines pass on Medium: every map in the registry, the race field by day and by night, a whoop room, and a pilot's own map at four hours on four grounds. It asks that the look is on, one sun, shadows kept (none on Low), nothing that moves taken for still, nothing compiled as the pilot looks about, nothing in view left out against the same view drawn whole, the sky last the same as the sky first, no page error, and nothing left behind when it is switched off. Made to leave out one cell in five it fails. Some five minutes.
+- `check:drawn` and `check:sunworld` all pass. In both, Ekimae was the map that did not have the look, so they ask about it switched off there now.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Pass: `lint:preload`, `lint:quality`, `lint:i18n`, `lint:frame`, `lint:boot`, `check:world`, `check:freeze`, `check:cat`, `check:orbit`, `check:windmill`, `check:props`, `check:roads`, `check:yard`, `check:mapgate`, `check:cartrap`, `check:town-patrons`, `check:minigames`, and each map's own check: squad, moto, ekimae, arctic, northpole, fest, concert, school, alps, rally, dome, yume, shiokaze, fmx, hayate, house, heads, warehouse, office, bardwell, sunny, park, dunes, dock, factory, towers, cedar, touge, kaza, sana, airfield, hotaru, haikyo.
+- Fail, and on main 5dbc2556 with the same lines, run this turn: `check:goats` (the parts gone), `lint:nouns` (148 names). `lint:memory` did not finish here on either tree in 100 s; in its place five maps were gone round three times with the switch on, on Medium: geometries, textures, programs and heap on the third round are what they were on the first or the second.
+- Every map was looked at from five places on Low, Medium and High, before and after. No person has flown one.
+- Not flown by a person, and not timed on a graphics card. Steam not touched. The four new mini games' maps are on their own branch and are not in this; those that go through `src/maps/built` get it when the two meet, and `check:newart` will ask.

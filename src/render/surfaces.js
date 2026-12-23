@@ -530,6 +530,16 @@ export const SURFACES = [
       p.joint(0, at, S, at, 1.8, 0.62);
     }
   } },
+
+  /* A wall in a room somebody lives in or goes to school in: the brush, a
+   * roller's laps and nothing broken. Plaster's cracks and runs are for
+   * outdoors and for places nobody looks after. */
+  { name: 'painted', m: 4, draw: (p) => {
+    p.wash(26, 60, 170, 0.07);
+    for (let i = 0; i < 12; i += 1) {
+      p.patch(p.r(S), p.r(S), p.r(22, 60), p.r(50, 120), 1 + p.r(-0.05, 0.05), 0.7);
+    }
+  } },
 ];
 
 /* Its place in the texture, by name. */

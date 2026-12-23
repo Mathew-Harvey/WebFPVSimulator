@@ -428,6 +428,9 @@ export async function buildMap(shell, onProgress, options) {
     groundGroup.add(p.mesh);
   }
   markGround(groundGroup);
+  /* It never moves: the new art style draws on it and keeps its shadow
+   * (`dress` in ../built/index.js). */
+  groundGroup.userData.still = 'ground';
   scene.add(groundGroup);
   const lake = buildLake();
   scene.add(lake);

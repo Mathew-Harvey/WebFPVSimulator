@@ -273,7 +273,7 @@ function drawer(renderer) {
 const GROUND = 20;
 const SKY = 40;
 const CLOUD_AT = 490;
-export function skyLast(sky, ridges = null, ground = []) {
+export function skyLast(sky, ridges = null, ground = [], cloudAt = CLOUD_AT) {
   for (const g of ground) {
     g.traverse((o) => {
       o.renderOrder += GROUND;
@@ -289,7 +289,7 @@ export function skyLast(sky, ridges = null, ground = []) {
     if (o.userData.puffs) {
       o.renderOrder = SKY + 1;
       o.material.vertexShader = o.material.vertexShader.replace('gl_Position = projectionMatrix * mv;', `gl_Position = projectionMatrix * mv;
-    vec4 at = projectionMatrix * vec4( mv.xyz * ( ${CLOUD_AT}.0 / length( mv.xyz ) ), 1.0 );
+    vec4 at = projectionMatrix * vec4( mv.xyz * ( ${cloudAt.toFixed(1)} / length( mv.xyz ) ), 1.0 );
     gl_Position.z = at.z / at.w * gl_Position.w;`);
     }
   });

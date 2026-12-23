@@ -47,6 +47,7 @@
  */
 
 import * as THREE from 'three';
+import { sunAirInject, sunKey } from '../../render/sunworld.js';
 
 /* sRGB to linear, the curve of three's SRGBToLinear, per channel. */
 const LINEAR_GLSL = `
@@ -211,7 +212,7 @@ function toonLook(m) {
     shader.fragmentShader = shader.fragmentShader.replace(TINT_UNIFORM, 'varying vec3 vSfTint;\n#define uShadowTint vSfTint');
   };
   look.customProgramCacheKey = () => 'sunnyPalette';
-  look.userData = { ...m.userData };
+  look.userData = { ...m.userData, srgbColors: true };
   look.name = 'sunnyPalette';
   return look;
 }
@@ -225,8 +226,9 @@ function flatLook(m) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${LINEAR_GLSL}`)
       .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.xyz = sfLinear(vColor.xyz);');
+    sunAirInject(shader);
   };
-  look.customProgramCacheKey = () => 'sunnyPaletteFlat';
+  look.customProgramCacheKey = () => `sunnyPaletteFlat${sunKey()}`;
   look.name = 'sunnyPaletteFlat';
   return look;
 }

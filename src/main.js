@@ -16585,7 +16585,11 @@ export async function boot({ loading, bootStart, mapId }) {
     if (firstFrameMs < 0) {
       firstFrameMs = performance.now() - BOOT_START;
     }
-    if (finishLoadingOnFrame && !rideHolds()) {
+    /* A frame the cap or the guard held back drew nothing, and the canvas
+     * still has what was there before: a race came out from under its cover
+     * with the parked quad in the middle of it. */
+    const undrawn = worldLive && !drawThis && !harnessNoDraw;
+    if (finishLoadingOnFrame && !rideHolds() && !undrawn) {
       /* The last stage is the first frame, and this IS the first frame: the
        * world is on screen behind the loading screen at the moment it goes.
        * Marking it done anywhere earlier would be a bar that reaches the end
@@ -16603,7 +16607,7 @@ export async function boot({ loading, bootStart, mapId }) {
       ui.adoptLinkedTune();
       linkedOffer();
       rideCoverAt = riding ? performance.now() : 0;
-    } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
+    } else if (rideCoverAt > 0 && !(rideGame && undrawn) && (rideGame || !(ui.rideAsk || rideLoading)
       || (ui.screen !== 'flight' && !linkFlying)
       || performance.now() - rideCoverAt > RIDE_COVER_MS)) {
       /* the title is passed through on the way (flyIfLinked), and a pilot who

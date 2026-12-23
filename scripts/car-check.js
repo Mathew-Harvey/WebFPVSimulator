@@ -47,7 +47,7 @@ import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
 import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from '../src/game/drift/bot.js';
-import { Help } from '../src/game/drift/help.js';
+import { Help, eased } from '../src/game/drift/help.js';
 import { Hold, MOST } from '../src/game/drift/hold.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
@@ -63,6 +63,9 @@ const NOVICE = process.argv.includes('--novice');
  * of its own in LEVELS, or on all of them with `--levels=all`, and prints the
  * line: minutes, not seconds. */
 const LEVELLING = process.argv.find((a) => a.startsWith('--levels'));
+/* `--road=words` is the roads whose name has them. */
+const ROAD = (process.argv.find((a) => a.startsWith('--road=')) || '').slice(7).toLowerCase();
+const wanted = (name) => name.toLowerCase().includes(ROAD);
 /* How many marks a level has to have over the one below it. */
 const CLEAR = 5;
 
@@ -258,8 +261,9 @@ class Novice {
       throttle: 1, brake: 0, steer: 0, hand: 0,
     };
     /* the key as src/game/drift/drive.js has it: a wheel turned out and back */
-    const rate = key === 0 || key * this.st < 0 ? 9 : 4.6;
-    this.st += clamp(key - this.st, -rate * dt, rate * dt);
+    const to = this.help && !this.half ? eased(car, key) : key;
+    const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
+    this.st += clamp(to - this.st, -rate * dt, rate * dt);
     ask.steer = this.st;
     if (this.help && !this.half) {
       Object.assign(I, this.help.step(dt, car, ask, lead));
@@ -425,6 +429,9 @@ function level(C, W, off) {
 const angles = [0, 0, 0];
 let runs = 0;
 for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {})) {
+  if (!wanted(name)) {
+    continue;
+  }
   console.log(name);
   const d = doc();
   const C = driftCourse(trafficOf(d), { id: id1 || name });
@@ -483,6 +490,9 @@ for (const [id, list] of Object.entries(STRETCHES)) {
   pick(id, S.real ? (await S.real()).default : null);
   for (let w = 0; w < list.length; w += 1) {
     const C = circuitCourse(id, S.name, w);
+    if (!wanted(C.name)) {
+      continue;
+    }
     console.log(C.name);
     const W = circuitWalls(C);
     room(C, W);

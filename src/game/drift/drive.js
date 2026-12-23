@@ -45,7 +45,7 @@ import { Contact, carToCar, newHit } from './contact.js';
 import {
   DriftBot, SKILLS, chaseOf, planOf,
 } from './bot.js';
-import { Help } from './help.js';
+import { Help, eased } from './help.js';
 import { Hold, MOST } from './hold.js';
 import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
 import { Posts } from './posts.js';
@@ -1669,7 +1669,7 @@ export class Drive {
       } else {
         /* a key is all or nothing and a wheel is not: it is turned, quicker
          * back than out, and less far the faster the road goes by */
-        const to = Q.x;
+        const to = this.prefs.help === true ? eased(this.me.car, Q.x) : Q.x;
         const rate = (to === 0 || to * h.steer < 0 ? 9 : 4.6) * rig.cfg.keys.speed;
         h.whole = true;
         h.steer += clamp(to - h.steer, -rate * dt, rate * dt);
@@ -1702,7 +1702,7 @@ export class Drive {
     }
     const T = this.touch;
     if (T.used || T.steer) {
-      steer = T.steer || steer;
+      steer = T.steer ? (this.prefs.help === true ? eased(this.me.car, T.steer) : T.steer) : steer;
       h.whole = T.steer ? false : h.whole;
       gas = T.gas ? 1 : gas;
       brake = T.brake ? 1 : brake;
@@ -2347,6 +2347,8 @@ export class Drive {
       L.d = me.on.d;
       L.slip = me.car.slip;
       lead = L;
+    } else if (this.state === 'run') {
+      bot.waitFor(this.passed ? 0 : this.apart || 0, this.prefs.skill);
     }
     const q = bot.drive(dt, them.car, lead);
     const I = them.input;

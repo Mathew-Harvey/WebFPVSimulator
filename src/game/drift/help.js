@@ -70,6 +70,17 @@ const GOING = 0.98;
 const PACE = 1.05;
 const SOON = 0.6;
 
+/*
+ * What a whole key, or a thumb on glass, means to a wheel with this beside it:
+ * less at speed, and less the further round the tail already is. What the hands
+ * ask for is asked for through this; a driver without the help holds an angle
+ * instead (./hold.js).
+ */
+export function eased(car, ask) {
+  const out = ask > 0 ? -car.slip : car.slip;
+  return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
+}
+
 export class Help {
   constructor(C) {
     this.C = C;
@@ -100,7 +111,7 @@ export class Help {
     } else if (this.behind !== plan) {
       this.behind = plan;
       this.after = planOf(this.C, {
-        ...H, angle: Math.max(HELPER.angle, plan.skill.angle * 0.9), pace: plan.skill.pace * 1.04, top: plan.skill.top + 2, gap: 2.4,
+        ...H, angle: clamp(plan.skill.angle, HELPER.angle, 0.72), pace: Math.min(0.95, plan.skill.pace + 0.15), top: plan.skill.top + 7, gap: 1.6, wander: 0.2,
       });
     }
     if (plan) {
@@ -140,10 +151,7 @@ export class Help {
    * and `lead`, in a chase, the car ahead as ./bot.js is told of it. */
   step(dt, car, I, lead = null) {
     const { bot, C, out } = this;
-    /* a whole key is less of the wheel at speed, and less the further round the
-     * tail already is */
-    const out1 = I.steer > 0 ? -car.slip : car.slip;
-    const ask = I.steer * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out1 - 0.5) / 0.4, 0, 1));
+    const ask = I.steer;
     const way = ask > 0.15 ? 1 : (ask < -0.15 ? -1 : 0);
     const bend = bot.bendAt(car);
     /* asked for once, a slide is kept to the end of its bend: only the other

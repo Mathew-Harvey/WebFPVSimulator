@@ -234,6 +234,9 @@ export const HANDS = {
   mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
 };
 
+/* how much of its pace one that waits gives up (waitFor) */
+const WAIT = 0.3;
+
 /* and what it adds to them behind another car */
 export const CH = { see: 0.45, hard: 0.8, late: 0.8 };
 
@@ -252,8 +255,20 @@ export class DriftBot {
     this.reset();
   }
 
+  /*
+   * A ROOKIE WAITS for whoever is behind them, a Pro a little and a Legend for
+   * nobody: `gap` is how far back the chaser is, m. Without it a chase was over
+   * at the first bend for anybody who took it slower than the car ahead, and
+   * the rest of the road was driven at the back of nothing.
+   */
+  waitFor(gap, skill) {
+    const from = [3, 9, 1e9][skill];
+    this.wait = clamp((gap - from) / 8, 0, 1);
+  }
+
   reset() {
     this.t = 0;
+    this.wait = 0;
     this.on.i = -1;
     this.throwT = 0;
     this.rest = 0;
@@ -303,6 +318,7 @@ export class DriftBot {
     if (car.spec.poise) {
       pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
     }
+    pace *= 1 - WAIT * this.wait;
     /* how far too near the car ahead it is about to be, 0 to 1 */
     let close = 0;
     if (lead) {

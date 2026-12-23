@@ -46,6 +46,8 @@
  *                                 car's own help lets this take it, rad
  */
 
+import { gripOf } from '../../car/carmodel.js';
+
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
 /* the least and the most angle a stick asks for, and what the gas adds from
@@ -74,6 +76,38 @@ const KEY_MOST = 0.9;
  * way: it threw the car across the road, gripping, and off the outside. */
 const TRIM = 1.1;
 const KEEP = 0.3;
+/*
+ * STEERED LIKE A CAR, a car answers at once: turned, the nose goes round and
+ * the front wheels meet more and more of the road from the side they are
+ * turned to, so what they were turned in with dies away as the turn builds.
+ * The car's own help undoes that. It turns the wheels off the way they are
+ * going, so a stick held still is the same bite for ever and the nose winds
+ * up to its turn over half a second and more. Gripping, then, a stick or a key
+ * is given at once what the wheels will have been turned to once the turn is
+ * there, and the help's own damping, which is for a slide, is given back. How
+ * much of each: QUICK. Measured by ../../../scripts/car-transient.js.
+ */
+const QUICK = 0.85;
+/* less of it for a key, which is all of the stick whatever was meant */
+const QUICK_KEY = 0.35;
+const G = 9.81;
+/* where the front axle will be going, off straight ahead, when a turn asked
+ * for by `x` of the stick has come, rad, and how fast it is turning then */
+const turn = { go: 0, rate: 0 };
+function comes(s, x, reach, v) {
+  const front = s.gripF * gripOf(Math.min(1, (Math.abs(x) * reach) / s.peakF), 1, 1);
+  const share = Math.min(0.92, front / (s.gripR * 1.02));
+  /* what the back tyres will be sliding at to hold that: gripOf turned round */
+  let q = share / 1.5;
+  for (let i = 0; i < 4; i += 1) {
+    q = (share + 0.5 * q * q * q) / 1.5;
+  }
+  const side = share * s.gripR * 1.02 * G;
+  turn.go = Math.sign(x) * ((side * s.wheelbase) / (v * v) - q * s.peakR);
+  turn.rate = side / v;
+  return turn;
+}
+
 /* from being steered like a car to being held in a slide, rad */
 const FROM = 0.1;
 const TO = 0.24;
@@ -104,17 +138,39 @@ export class Hold {
     this.gas = 0;
   }
 
+  /* The stick with what is said over QUICK on top of it, `on` of it. */
+  lead(car, x, hand, on, quick) {
+    const s = car.spec;
+    const v = car.speed;
+    if (on <= 0 || v < 6) {
+      return x;
+    }
+    const reach = s.steerSlow + (s.steerFast - s.steerSlow) * clamp((v - 5) / 25, 0, 1);
+    const go = Math.atan2(car.v + car.yawRate * car.a, Math.max(car.u, 1.5));
+    const more = x * car.yawRate > 0 ? 1 - 0.45 * Math.abs(x) : 1;
+    const damp = (car.yawRate - car.held / v) * s.steerDamp * more * (1 - 0.8 * hand);
+    const to = comes(s, x, reach, v);
+    let add = (to.go - go) * s.caster + damp;
+    if (add * x > 0) {
+      /* once it is turning as fast as that, more of it is not the turn on its
+       * way: it is the tail, and the help has that */
+      add *= clamp((1.05 - (car.yawRate * Math.sign(x)) / Math.max(0.01, to.rate)) / 0.3, 0, 1);
+    }
+    return clamp(x + (quick * on * clamp((v - 6) / 4, 0, 1) * add) / reach, -1, 1);
+  }
+
   step(dt, car, ask, whole, bend = 0, lane = 0) {
     const x = clamp(ask.steer, -1, 1);
     const size = Math.abs(x);
     const angle = -car.slip;
     const v = car.speed;
     /* a car that is not sliding is steered: less of the lock at speed */
-    const grip = x * (1 - 0.3 * clamp((v - 14) / 26, 0, 1)) * (whole ? 1 - 0.6 * clamp((Math.sign(x) * angle - 0.5) / 0.4, 0, 1) : 1);
+    const plain = x * (1 - 0.3 * clamp((v - 14) / 26, 0, 1)) * (whole ? 1 - 0.6 * clamp((Math.sign(x) * angle - 0.5) / 0.4, 0, 1) : 1);
     if (v < 4 || car.gear < 0 || Math.abs(angle) > 1.7) {
       this.want = angle;
-      return grip;
+      return plain;
     }
+    const grip = this.lead(car, plain, ask.hand || 0, 1 - clamp((Math.abs(angle) - 0.05) / 0.12, 0, 1), whole ? QUICK_KEY : QUICK);
     const gas = clamp(ask.throttle, 0, 1);
     this.gas += (gas - this.gas) * Math.min(1, dt / SETTLE);
     if (whole) {

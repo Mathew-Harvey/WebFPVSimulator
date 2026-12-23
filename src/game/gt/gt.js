@@ -966,7 +966,7 @@ export class GtGame {
     m.auto = !p.manual;
     this.hands.car = m;
     this.helpWith(m);
-    this.speeds = speedsFor(m.spec, 0.93);
+    this.speeds = speedsFor(m.spec, 0.94);
     this.recall();
     this.gi = 0;
     this.cars.race(true, this.me, field);
@@ -1296,7 +1296,9 @@ export class GtGame {
     const who = KIN[this.hands.who] || this.hands.who;
     const keys = who === 'keys';
     const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
-    const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
+    /* (a stick with some of the help has it too, with no say in where the car
+     * goes: the car's own steering help took half a second to build a turn) */
+    const on = (keys || h < MANUAL) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
     m.aids.steer = on ? 0 : AIDS[h].steer;
   }
 
@@ -1646,7 +1648,11 @@ export class GtGame {
   /* The best laps online, in the table's place when they are asked for, under
    * a word on which of the two lists this lap is for. */
   online(node) {
-    if (!this.env.board || this.here) {
+    if (!this.env.board) {
+      return;
+    }
+    if (this.here) {
+      node.append(make('p', 'gs-line', 'There is no world list here. Your best is kept on this machine.'));
       return;
     }
     const mode = modeOf(this.prefs.help);

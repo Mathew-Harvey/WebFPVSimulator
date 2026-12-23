@@ -1321,7 +1321,7 @@ const MOTO_OFF_BOARD = 'The board keeps no runs for Ridgeline MX, so a run flown
 /* Which Mini games card a filming map's game is: Drift Matsuri's round
  * is played on four other maps under their own cards. */
 function filmCard(map) {
-  return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : onWave(map) ? 'mg-surf' : onRing(map) ? 'mg-gtring' : 'mg-drift';
+  return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : onWave(map) ? 'mg-surf' : onRing(map) ? 'mg-gtring' : onVenue(map) ? 'mg-drive' : 'mg-drift';
 }
 
 /* Kamome Wharf, the same way. */
@@ -5407,7 +5407,16 @@ const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghos
 
 /* Every map that is one of their tracks: Freestyle lists them after the
  * places made to fly in (src/picker/picker.js). */
-const GROUND_MAPS = new Set(Object.values(TRACKS).flat().map((t) => t.map));
+const GROUND_GAME = new Map(Object.entries(TRACKS).flatMap(([game, list]) => list.map((t) => [t.map, game])));
+const GROUND_MAPS = new Set(GROUND_GAME.keys());
+/* What each is stamped there, as its card has it (src/ui/trackpage.js), and
+ * what else a player might type to find it. */
+const GROUND_NAMES = {
+  car: 'GT racing', drift: 'Sideways', bike: 'Downhill', surf: 'Big wave',
+};
+const GROUND_WORDS = {
+  car: 'gt racing race car cars circuit', drift: 'sideways drift drifting car cars', bike: 'downhill bike bikes mountain', surf: 'big wave surf surfing',
+};
 
 /* Which of them this map is, or nothing. */
 function groundGame(map, cars = '') {
@@ -7019,6 +7028,8 @@ export class Ui {
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
+    /* and the panel of what they are riding (src/main.js) */
+    this.ridingCard = '';
     /* There are drift cars here, so there is one to drive (src/main.js). */
     this.driveCars = '';
     /* and it is a map a pilot made, with no battles on it to film: out of
@@ -12712,10 +12723,10 @@ export class Ui {
         { label: 'Sound', section: true },
         toggle('Sound', 'All sound: motors, wind, music, cues and every lap time called out loud.', s.sound, (v) => { s.sound = v; }),
         soundRow('Volume', 'Overall level, the lap call included. Zero to ten.', s, 'volume'),
-        soundRow('Motors', 'The blade pass tone. You fly on its pitch, so keep some of it.', s, 'motorLevel'),
+        soundRow('Motors', 'Your quad\'s props. You fly on their pitch, so keep some of it. The engine of a car you drive is under Effects.', s, 'motorLevel'),
         soundRow('Wind', 'Air over the airframe. Rises with speed.', s, 'windLevel'),
         soundRow('Music', 'Recorded tracks in flight, and a quieter bed in the menus. One level for both. The skip buttons on screen jump a track.', s, 'musicLevel'),
-        soundRow('Effects', 'Crashes, gate clicks, grazes, landings and the menu taps. Zero silences them.', s, 'effectsLevel'),
+        soundRow('Effects', 'Crashes, gate clicks, grazes, landings and the menu taps, and in the mini games the engines, the tyres, the sea and the crowd. Zero silences them.', s, 'effectsLevel'),
         soundRow('Callouts', 'Every voice: the lap time said aloud, and the recorded lines on the maps. Zero silences them.', s, 'calloutLevel'),
         choice(
           'Music track',
@@ -17420,6 +17431,7 @@ export class Ui {
             added: WORLD_ADDED[id] || '',
             lead: inSeason(it.map),
             ground: GROUND_MAPS.has(id),
+            words: GROUND_WORDS[GROUND_GAME.get(id)] || '',
           }],
         });
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
@@ -17433,7 +17445,13 @@ export class Ui {
           }
           continue;
         }
-        out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
+        /* A mini game's track says which game it is from, by the name on that
+         * game's card: a shelf of sixty four places all stamped World said
+         * nothing of the race circuits, the hills and the wave among them. */
+        const game = GROUND_NAMES[GROUND_GAME.get(id)] || '';
+        out.push({
+          ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : game, stampCls: rec ? 'is-official' : game ? 'is-world' : '', item: it,
+        });
       } else if (it.boardMap) {
         const m = it.boardMap;
         const flown = this.popular && this.popular.map[m.id];
@@ -25309,7 +25327,7 @@ export class Ui {
     }
     const game = was && was.game ? String(was.game) : '';
     if (game) {
-      this.gameLast = game === 'drift' ? filmCard(this.settings.map) : `mg-${game}`;
+      this.gameLast = game === 'drift' ? (this.riding && this.ridingCard) || filmCard(this.settings.map) : `mg-${game}`;
       this.quitToGames = true;
       this.act('title');
       this.quitToGames = false;
@@ -26070,7 +26088,7 @@ export class Ui {
         const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
         if (game) {
           /* On the panel of the game just left. */
-          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? filmCard(this.settings.map)
+          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? (this.riding && this.ridingCard) || filmCard(this.settings.map)
             : r.ribbon ? 'mg-ribbon' : 'mg-dogfight';
         }
         if (this.onRoom) {
@@ -27187,8 +27205,11 @@ export class Ui {
      * to land on the menu of the way the game seated, a list with a Fly on
      * it that flew the empty stadium, unless the game had happened to
      * start from the Mini games page. */
+    /* (and out of a car, off a bike or a board: a friend's link, Try again and
+     * the pause of a map all put a rider on one without that page) */
+    const ridden = Boolean(this.riding && this.ridingCard);
     const fromGame = action === 'title' && (from === 'paused' || from === 'flight' || from === 'results')
-      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames)
+      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames) || ridden
         || (this.gatePage === 'games' && Boolean(this.gameLast)));
     if (action === 'title' && this.dogfight && (from === 'paused' || from === 'flight' || from === 'results')) {
       this.dogfight = null;
@@ -27204,6 +27225,9 @@ export class Ui {
       this.mode = null;
       this.craftGate = true;
       this.gatePage = 'games';
+      if (ridden) {
+        this.gameLast = this.ridingCard;
+      }
       this.gateTurn = 'back';
       this.setCursor(this.titleStop());
       this.renderMenu();

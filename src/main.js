@@ -514,7 +514,8 @@ const CAPTION_KEYS_ACRO = `Keyboard races fly ${CAPTION_ACRO}`;
  * eight under places/ that build the works road, the disused works, the
  * municipal pool, the training field and the blossom that falls over the
  * first three: 72 in all, and 70 since the perf pass of 2026-11-06 (sim
- * PR 239), measured by check 16 on a cold load. It was 63 while vendored/world/petals.js sat
+ * PR 239), measured by check 16 on a cold load, and 72 again when it was next
+ * able to count (2026-12-23). It was 63 while vendored/world/petals.js sat
  * in the tree unimported, and 64 once the falling blossom was built again.
  * scan.js is ours and harness only, so it never arrives on a player's
  * load. Check 16 asserts the city count against what the browser actually
@@ -533,7 +534,7 @@ const CAPTION_KEYS_ACRO = `Keyboard races fly ${CAPTION_ACRO}`;
  * alone. The entry is written out because it has moved with the directory:
  * it was three before looks.js came and four before egg.js, and with no
  * entry then the bar sat at 75 percent until the import resolved. */
-const MAP_MODULE_COUNT = { field: 1, city: 70, custom: 1, built: 5, house: 3, heads: 4, bardwell: 4, warehouse: 5, goats: 9, sunny: 12, factory: 9, drift: 3, towers: 11, alps: 6, office: 4, kaza: 10, sana: 6, shiokaze: 10, fmx: 8, airfield: 9, dunes: 5, arctic: 9, haikyo: 11 };
+const MAP_MODULE_COUNT = { field: 1, city: 72, custom: 1, built: 5, house: 3, heads: 4, bardwell: 4, warehouse: 5, goats: 9, sunny: 12, factory: 9, drift: 3, towers: 11, alps: 6, office: 4, kaza: 10, sana: 6, shiokaze: 10, fmx: 8, airfield: 9, dunes: 5, arctic: 9, haikyo: 11 };
 /* Kamome Wharf (src/maps/dock/): its ten. */
 MAP_MODULE_COUNT.dock = 10;
 /* Thomas More's Shop was three until 2026-11-17, when Thomas walking it
@@ -5485,7 +5486,8 @@ export async function boot({ loading, bootStart, mapId }) {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
     ui.onJoinCode = (code) => {
-      loadTogether().then((t) => t && t.joinCode(code));
+      /* No code: a pad's press on Join, asking for somewhere to type one. */
+      loadTogether().then((t) => t && (code ? t.joinCode(code) : t.fromGate('code')));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));
@@ -9318,6 +9320,10 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       /* Already gone, or the last swap never produced a world. */
     }
+    /* three.js keeps the lists it draws from, a scene's things in a row, and
+     * never empties the end of a row that got shorter: the map before this
+     * one stayed in memory with every picture on it. */
+    shell.renderer.renderLists.dispose();
     applyPixelRatio(shell, wantQ, renderScaleOf(ui.settings));
     try {
       view = await loadMap(shell, wantId, loading, {
@@ -12947,7 +12953,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A race is on and this page came in after the lights: it films from its
      * quad, and the car waits for the round to end. */
     if (!from && together && together.roundWatch && together.roundWatch()) {
-      mpSay(rideFilmOnly(), 4500);
+      mpSay(rideFilmSays(), 4500);
       return;
     }
     rideLoading = true;
@@ -13052,6 +13058,8 @@ export async function boot({ loading, bootStart, mapId }) {
         at.post.flatPen(true);
       }
       ui.riding = true;
+      /* its panel on the Mini games page, where Leave lands */
+      ui.ridingCard = { gt: 'mg-gtring', drift: 'mg-drive', surf: 'mg-surf' }[rideGame.rig && rideGame.rig.game] || (onWave(ui.settings.map) ? 'mg-surf' : 'mg-dhsteps');
       document.body.classList.add('is-riding');
       /* at the wheel of a car, a wheel is not also the quad's sticks */
       input.driving = document.body.classList.contains('is-gt') || document.body.classList.contains('is-driving');
@@ -13272,10 +13280,16 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideToldRoom = '';
   /* Said once a round to a page that came in after the lights. */
   let rideToldFilm = false;
+  /* What is on, for a page that came in on it, and that it is over: in the
+   * words of the game it is. */
+  const RIDE_FILM = {
+    car: ['A race is on.\nFilm it from your quad: B gets you a car when it is over.', 'That race is over.\nPress B to drive in the next one.'],
+    drift: ['A round is on.\nFilm it from your quad: B gets you a car when it is over.', 'That round is over.\nPress B to drive in the next one.'],
+    bike: ['A race is on.\nFilm it from your quad: B gets you a bike when it is over.', 'That race is over.\nPress B to ride in the next one.'],
+    surf: ['A heat is on.\nFilm it from your quad: B gets you a board when it is over.', 'That heat is over.\nPress B to surf in the next one.'],
+  };
+  const rideFilmSays = (over = 0) => RIDE_FILM[onHill(view.id) ? 'bike' : onWave(view.id) ? 'surf' : view.downhill.kind === 'drift' ? 'drift' : 'car'][over];
   let rideFilmAt = 0;
-  const rideFilmOnly = () => (onWave(view.id) ? 'A heat is on.\nFilm it from your quad: B gets you a board when it is over.'
-    : onHill(view.id) ? 'A race is on.\nFilm it from your quad: B gets you a bike when it is over.'
-      : 'A race is on.\nFilm it from your quad: B gets you a car when it is over.');
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13295,6 +13309,10 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const watch = Boolean(together.roundWatch && together.roundWatch());
     if (!watch) {
+      /* and the way in, once it is over: nothing said it */
+      if (rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+        mpSay(rideFilmSays(1), 6000);
+      }
       rideToldFilm = false;
       rideFilmAt = 0;
     } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
@@ -13303,7 +13321,7 @@ export async function boot({ loading, bootStart, mapId }) {
       rideToldRoom = room.code;
       if (performance.now() > rideFilmAt) {
         rideToldFilm = true;
-        mpSay(rideFilmOnly(), 6000);
+        mpSay(rideFilmSays(), 6000);
       }
     }
     if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
@@ -16841,6 +16859,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (ui.settings.sound) {
         audio.wake();
       }
+      audio.hush(false);
       /* The experimental timer loop was stopped below when the page hid;
        * back on screen it resumes, and its first frame reads the same
        * capped dt an rAF return does, because prevWall was left alone. */
@@ -16866,6 +16885,7 @@ export async function boot({ loading, bootStart, mapId }) {
     audioRpm[2] = 0;
     audioRpm[3] = 0;
     audio.update(audioRpm, 0);
+    audio.hush(true);
     /*
      * A HIDDEN TAB PAUSES, THE WAY EVERY OTHER GAME DOES.
      *

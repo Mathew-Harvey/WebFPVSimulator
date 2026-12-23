@@ -364,7 +364,7 @@ const vertBody = (tier) => `
   }
 `;
 
-const fragHead = (tier, near, far) => `
+const fragHead = (tier, near, far, soft) => `
 varying ${tier === 'low' ? 'vec2 vDhAir' : 'vec3 vDhW'};
 varying vec4 vDhFar;
 uniform vec3 uDhSun;
@@ -399,6 +399,24 @@ float dhNearAt( vec3 c ) {
   return 0.25 * ( texture( uDhNear, c + vec3( o.xx, 0.0 ) ) + texture( uDhNear, c + vec3( o.xy, 0.0 ) )
     + texture( uDhNear, c + vec3( o.yx, 0.0 ) ) + texture( uDhNear, c + vec3( o.yy, 0.0 ) ) );
 }` : ''}
+${soft ? `
+/* Four reads as those are, but set and weighed so that together they are one
+ * smooth hump four texels wide. Read alike, the hard edge cut out of them ran
+ * in steps, and on the ground at a rider's own lens each was a hand high. */
+float dhSoft( highp sampler2DShadow m, vec3 c, float px ) {
+  vec2 p = c.xy / px - 0.5;
+  vec2 f = fract( p );
+  p -= f;
+  vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g;
+  vec2 w1 = 4.0 - 3.0 * f * f * ( 1.0 + g );
+  vec2 w3 = f * f * f;
+  vec2 a = ( w0 + w1 ) / 6.0;
+  vec4 at = vec4( p - 0.5 + w1 / ( w0 + w1 ), p + 1.5 + w3 / ( 6.0 - w0 - w1 ) ) * px;
+  return mix(
+    mix( texture( m, vec3( at.zw, c.z ) ), texture( m, vec3( at.xw, c.z ) ), a.x ),
+    mix( texture( m, vec3( at.zy, c.z ) ), texture( m, vec3( at.xy, c.z ) ), a.x ), a.y );
+}` : ''}
 /* facing is how square a face is to the sun: one turned away is in shade
  * already, and the map is not read to be told so. */
 float dhShade( vec4 sc, float bias, float facing ) {
@@ -410,7 +428,7 @@ float dhShade( vec4 sc, float bias, float facing ) {
   c.z += bias;
   vec2 e = abs( c.xy - 0.5 );
   float out1 = c.z > 1.0 ? 1.0 : smoothstep( 0.45, 0.49, max( e.x, e.y ) );
-  ${far ? `if ( out1 < 1.0 ) s = dhNearAt( c );
+  ${far ? `if ( out1 < 1.0 ) s = ${soft ? 'dhSoft( uDhNear, c, uDhNearPx )' : 'dhNearAt( c )'};
   if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar.xyz ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar.xyz );' : '')}
   }
   return dhCut( s ) * mix( 0.3, 1.0, smoothstep( -0.95, -0.62, vDhFar.w ) );
@@ -492,6 +510,8 @@ const fog = (tier) => `
 const SATURATE = 'c = mix( vec3( l ), c, uSaturation );';
 const INKED = 'gl_FragColor = vec4( mix( col, line, clamp( edge, 0.0, 1.0 ) ), 1.0 );';
 export const GRASS_CODE = 0.1;
+/* And a dug trail's own (real/paint.js): under the comic layer's codes. */
+export const DIRT_CODE = 0.18;
 const SMOOTHED = 'gl_FragColor = vec4( ( lB < lMin || lB > lMax ) ? rgbA : rgbB, 1.0 );';
 export function gradeOf(post, sky) {
   const g = post && post.grade && post.grade.mat;
@@ -522,9 +542,19 @@ export function gradeOf(post, sky) {
   if (pen && pen.fragmentShader.includes(INKED)) {
     pen.fragmentShader = pen.fragmentShader.replace(INKED, `if ( edge > 0.02 ) {
         ivec2 dhQ = ivec2( vUv * vec2( textureSize( tDiffuse, 0 ) ) );
-        float dhG = texelFetch( tDiffuse, dhQ, 0 ).a;
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a ) );
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a ) );
+        vec4 dhR = vec4( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a,
+          texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a );
+        float dhC = texelFetch( tDiffuse, dhQ, 0 ).a;
+        float dhG = min( dhC, min( min( dhR.x, dhR.y ), min( dhR.z, dhR.w ) ) );
+        /* NOR IS A BUMP IN A TRAIL. Each stands a hand over the one behind
+         * it, and from low down that is a line a bump, all the way to the
+         * corner: a hill of them was a page of hatching. A crest with a drop
+         * past it is still drawn. */
+        vec4 dhD = abs( dhR - ${DIRT_CODE.toFixed(2)} );
+        if ( abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w < 0.02 ) {
+          float gap = max( max( abs( dl - dc ), abs( dr - dc ) ), max( abs( du - dc ), abs( dd - dc ) ) ) / dc;
+          edge *= mix( 0.0, 1.0, smoothstep( 0.16, 0.5, gap ) );
+        }
         if ( dhG < ${(GRASS_CODE + 0.04).toFixed(2)} ) edge *= 0.14;
       }
       ${INKED}`);
@@ -875,7 +905,9 @@ function unlit(m) {
 /*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground, `follow` how far to each side a far
- * map that goes with the lens reaches, when the place is too big for one }.
+ * map that goes with the lens reaches, when the place is too big for one,
+ * `soft` for the near map read smooth: a rider's lens is a stride off the
+ * ground, where a racing car's or a wave's is not }.
  * Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
@@ -893,6 +925,7 @@ export function lightOf(map, renderer, opts) {
   });
   const gl2 = renderer.capabilities.isWebGL2 !== false;
   const near = Boolean(gl2 && shadows && sun.castShadow);
+  const soft = Boolean(near && opts.soft);
   const far = Boolean(gl2 && (shadows || (tier === 'low' && !opts.shadowsOff)));
   const toSun = sun.position.clone().sub(sun.target.position).normalize();
   const u = {
@@ -979,8 +1012,19 @@ export function lightOf(map, renderer, opts) {
   }
 
   const done = new WeakSet();
-  const own = [];
-  const rims = [];
+  const own = new Set();
+  const rims = new Map();
+  /* A CAR COMES AND GOES while its map stays, and its paint with it: what is
+   * thrown away is let go of here too, or it is all kept until the map goes. */
+  const gone = ({ target: m }) => {
+    m.removeEventListener('dispose', gone);
+    if (PLAIN.has(m) && PLAIN.get(m).by === own) {
+      unlit(m);
+    }
+    own.delete(m);
+    rims.delete(m);
+    done.delete(m);
+  };
   const lit = (m, rim, gloss, line) => {
     unlit(m);
     const was = m.onBeforeCompile;
@@ -994,7 +1038,7 @@ export function lightOf(map, renderer, opts) {
     }
     const on = { line: line > 0, rim: rim > 0 && tier !== 'low', gloss: gloss > 0 && tier !== 'low' };
     const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
-    rims.push({ my, rim, gloss });
+    rims.set(m, { my, rim, gloss });
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
         user.call(this, shader, r);
@@ -1017,12 +1061,12 @@ export function lightOf(map, renderer, opts) {
           ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0, dot( geometryNormal, directLight.direction ) );'}`)
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
             ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias, dot( geometryNormal, directLight.direction ) ) : 1.0;' : ''))
-        .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
+        .replace('#include <common>', `#include <common>${fragHead(tier, near, far, soft)}`)
         .replace('#include <opaque_fragment>', `${after(on)}\n#include <opaque_fragment>`)
         .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
+    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
     m.needsUpdate = true;
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);
@@ -1036,7 +1080,7 @@ export function lightOf(map, renderer, opts) {
     u.uDhSunAir.value.set(T.air);
     u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
     const k = Math.min(1, T.sun.intensity / strong);
-    for (const q of rims) {
+    for (const q of rims.values()) {
       q.my.uDhRim.value = q.rim * k;
       q.my.uDhGloss.value = q.gloss * k;
     }
@@ -1062,7 +1106,8 @@ export function lightOf(map, renderer, opts) {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m && m.isMeshToonMaterial && !m.transparent && !done.has(m)) {
             done.add(m);
-            own.push(m);
+            own.add(m);
+            m.addEventListener('dispose', gone);
             lit(m, rim, gloss, line);
           }
         }
@@ -1128,6 +1173,7 @@ export function lightOf(map, renderer, opts) {
     },
     dispose() {
       for (const m of own) {
+        m.removeEventListener('dispose', gone);
         if (PLAIN.has(m) && PLAIN.get(m).by === own) {
           unlit(m);
         }

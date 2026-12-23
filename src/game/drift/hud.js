@@ -107,7 +107,11 @@ const CSS = `
   .dr-map { transform: scale(.7); transform-origin: 0 100%; }
   .dr-dial { transform: scale(.66); transform-origin: 100% 100%; }
 }
-@media (max-height: 480px) and (pointer: coarse) { .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; } }
+/* (what the slide is worth goes on the left of it here: on the right it stood
+   under Restart) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; }
+  /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
+  .dr-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .dr-score { left: max(24px, env(safe-area-inset-left)); } .dr-map { left: max(22px, env(safe-area-inset-left)); } .dr-vs { right: max(26px, env(safe-area-inset-right)); } }
 /* and upright: three round buttons and a dial do not go side by side in the width
  * of a phone, so the dial is up in the right corner, and what is read once is
  * under what is read all the time */
@@ -229,7 +233,7 @@ export class DriveHud {
       }
     }
     const red = A0 + ((A1 - A0) * redline) / TOP;
-    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 6, A1 + 6, 84)}" fill="none" stroke="#1d1a2b" stroke-width="42" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
+    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 3, A1 + 3, 75)}" fill="none" stroke="#1d1a2b" stroke-width="57" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
   }
 
   /* The car that is in the seat, by where its engine is cut. */

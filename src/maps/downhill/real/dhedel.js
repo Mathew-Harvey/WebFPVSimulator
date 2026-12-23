@@ -133,7 +133,7 @@ export const SPEC = {
   look: {
     grass: [0x5a9a42, 0x7cae4c], dry: 0x9cb45a, flower: [0xffffff, 0xf7dc4a], flowers: 1,
     floor: [0x5c4a34, 0x4f7236], moss: 0x7aa24a,
-    rock: [0xb4b0ac, 0xd9d4ca], dirt: 0xc3b69c, loose: 0xd9cfba, worn: 0xa08f73, loam: 0x4a3828,
+    rock: [0xb4b0ac, 0xd9d4ca], dirt: 0xc3b69c, loose: 0xd9cfba, worn: 0xa08f73, loam: 0x614b37,
     stone: 0xcac5ba, slab: 0xc0bbb0, gravel: 0xd2ccbe,
     leaf: [0x2f6a44, 0x5f9a48, 0x1f4a42],
     line: 560, bare: 640, snow: 1500, stones: 0.4,

@@ -228,6 +228,9 @@ const AGAIN_MS = [30000, 120000, 600000];
 let tries = 0;
 let timer = 0;
 let sending = false;
+/* How the last list drawn hears of it. Held by the list's own element and only
+ * lent to this file, because it reaches the whole game that list is of: held
+ * here, the car, its paint and its sounds stayed for as long as the page did. */
 let whenSent = null;
 
 export function owe(ride) {
@@ -260,8 +263,9 @@ export async function sendOwed() {
       try {
         const list = await put(ride);
         tries = 0;
-        if (whenSent) {
-          whenSent(ride, list);
+        const say = whenSent && whenSent.deref();
+        if (say) {
+          say(ride, list);
         }
       } catch (e) {
         if (e.code === 'AWAY') {
@@ -316,8 +320,14 @@ const CSS = `
 .ride-b-foot { min-height: 38px; align-items: center; } .ride-b-foot p.is-line { flex: 1 1 0; }
 .ride-b-foot .ride-b-flag { flex: 0 1 auto; max-width: 42%; background: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ride-b-foot button.is-plain { background: #fff; }
+/* The post, and where it put the player, over the buttons and always in sight:
+   on a phone the list is longer than the page, so what had to be pressed lay
+   under the fold of a page nothing said could be scrolled. */
+.gs .ride-b-host { display: contents; } .gs .ride-b-foot { position: sticky; bottom: var(--acts, 0px); z-index: 1; padding-block: 4px; margin-top: 4px; background: var(--cream); }
 @media (max-width: 480px) { .ride-b-tabs { gap: 0; } .ride-b-tabs button { padding: 6px 8px; font-size: 12px; } }
 @media (max-height: 660px) { .ride-b-stage > .ride-b-rows { min-height: 80px; font-size: 12px; line-height: 16px; } .ride-b-foot { min-height: 34px; } }
+/* (beside the tabs, and not in the corner the shell's Pause has) */
+@media (max-height: 480px) and (max-width: 760px) { .ride-b-tabs .ride-b-all { margin-left: 4px; } }
 @media (max-height: 480px) { .ride-b-stage > .ride-b-rows { min-height: 0; } .ride-b-tabs { gap: 0; } .ride-b-tabs button { padding: 5px 7px; font-size: 11px; white-space: nowrap; } }
 `;
 function css() {
@@ -369,7 +379,14 @@ export function mountRideBoard({
   splits.before(tabs, stage);
   stage.append(splits, rows);
   host.append(foot);
+  host.classList.add('ride-b-host');
   const gone = () => !host.isConnected;
+  /* as far up as the page's own buttons are tall, however the phone is held */
+  const page = host.closest('.gs');
+  const acts = page && page.querySelector('.gs-foot');
+  if (acts) {
+    new ResizeObserver(() => page.style.setProperty('--acts', `${acts.offsetHeight}px`)).observe(acts);
+  }
 
   const rideOf = (up, name) => ({
     hill: course, mode, name, flag: readFlag(), [up.points === undefined ? 'ms' : 'points']: Math.round(valueOf(up)), crashes: up.crashes || 0,
@@ -628,7 +645,7 @@ export function mountRideBoard({
     }
   };
   /* A post that waited for the board has gone up while this is on screen. */
-  whenSent = (ride, now) => {
+  host.whenSent = (ride, now) => {
     if (!gone() && ride.hill === course && ride.mode === mode) {
       list = now;
       state = 'here';
@@ -636,6 +653,7 @@ export function mountRideBoard({
       paint();
     }
   };
+  whenSent = new WeakRef(host.whenSent);
   paint();
   read().then(() => {
     if (gone() || !auto || !readPilotName() || owedOn(course, mode)) {

@@ -2910,6 +2910,26 @@
           "career career career career free free pilots pilots build build games games"
           "career career career career times times clubs clubs week week week week";
       }
+      /* In the window a laptop's browser leaves (657 px high, 585 on a small
+         one) three lines of type on a small panel pushed its own name off
+         the top of it, over the tag: Mini games was half gone (2026-12-23).
+         The name and the tag stay, the line goes. And a name is drawn on one
+         line whatever its words wrap to, so it is one line high: Maps and
+         Tracks stood a line up from the others. */
+      .gate-page-solo .gate-card-nm { grid-template-columns: minmax(0, 1fr); }
+      .gate-page-solo .gate-card-name.is-lettered { white-space: nowrap; }
+      @media (min-width: 861px) and (max-height: 800px) {
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 760px) {
+        .gate-page-solo :is(.gate-card-freestyle-5inch, .gate-card-pilots, .gate-card-builder, .gate-card-games) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 660px) {
+        .gate-page-solo :is(.gate-card-race-5inch, .gate-card-race-whoop65) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 640px) {
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-kicker { display: none; }
+      }
       .gate-card-week { grid-area: week; }
       .gate-card-mytimes { grid-area: times; }
       .gate-card-clubs { grid-area: clubs; }
@@ -2967,6 +2987,8 @@
          shows round them */
       .is-riding:is(.is-setup, .is-results) .music-dock { visibility: hidden; }
       .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
+      /* (30 px high: a thumb gets the corner round it as well, short of Camera) */
+      .is-riding .touch-fly .touch-pause::after { content: ''; position: absolute; inset: -8px -12px -10px -6px; }
       /* The room's round is the filmers': whoever is riding, surfing or at a
          wheel has a clock and a score of their own, and the filmers' table
          came down over the wave a minute into every one. */
@@ -5711,6 +5733,14 @@
         .gate-card-blurb { display: none; }
         .gate-page-cover .gate-card-blurb { display: block; font-size: 12.5px; }
         .gate-card-kicker { left: calc(var(--gc-bleed) + 8px); top: 8px; font-size: 10px; }
+        /* Four panels down a phone whose browser keeps its bars are a
+           hundred pixels each, and the words in them are half of that: they
+           stood over the panel's own name, and Mini games had no name on it
+           at all. There a panel is a tag, a name and a picture, like every
+           page behind it. */
+        @media (max-height: 760px) and (orientation: portrait) {
+          .gate-page-cover .gate-card-blurb { display: none; }
+        }
         /* Six rows of games on a short phone leave a card under 60 px, and
            the name's ink came up over the tag that says what the game is.
            Each keeps to its own edge there. */
@@ -5767,7 +5797,9 @@
       }
       @media (max-height: 520px) {
         .screen-title {
-          padding: 1.6vh 3.5vw 1.4vh;
+          /* (a phone's notch is wider than 3.5vw: the wordmark and the first
+             panel's name began under it) */
+          padding: 1.6vh max(3.5vw, env(safe-area-inset-right)) 1.4vh max(3.5vw, env(safe-area-inset-left));
         }
         .screen-title .brand-sub,
         .screen-title .brand-best,

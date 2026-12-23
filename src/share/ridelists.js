@@ -79,7 +79,7 @@ const KEPT = {
     return v && v.ms > 0 ? { ms: Math.round(v.ms), crashes: v.crashes || 0 } : null;
   },
   drift(l, way) {
-    const v = read(`webfpv.drive.best.v1.${l.id === 'built' ? YARD_DRIFT : l.id}${way === 'assist' ? '.assist' : ''}`);
+    const v = read(`webfpv.drive.best.v1.${l.id === 'built' ? YARD_DRIFT : l.run || l.id}${way === 'assist' ? '.assist' : ''}`);
     return v && v.total > 0 ? { points: Math.round(v.total * 10), crashes: 0 } : null;
   },
   surf(l, way) {

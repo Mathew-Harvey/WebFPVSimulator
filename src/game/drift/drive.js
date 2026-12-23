@@ -64,7 +64,7 @@ import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
-import { locked, tracksOf } from '../../share/steamlock.js';
+import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
 import { FREE, listsOf } from '../../maps/tracks.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -128,11 +128,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CARS = Object.keys(DRIFT_CARS);
 /* The maps that ship, which carry no name of their own in their document. */
 const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf' };
-/* The roads the board keeps a list for, by what it calls them. The yard is
+/* The roads the board keeps a list for, by what it calls them. A track driven
+ * a stretch at a time has one, of the stretch that is judged there. The yard is
  * the starter map alone (STARTER_ID, src/maps/built/starter.js): any other
  * built map is a pilot's own road, and a score on it is theirs. */
 const YARD = 'm:trk-1b4a7d00';
-const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' ? YARD : l.id, l.id]));
+const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' ? YARD : l.run || l.id, l.id]));
+/* The list of a track, whichever of its stretches is picked, or none. */
+const listFor = (id) => listsOf('drift').find((l) => l.track === String(id).split(':')[0]) || null;
 
 /* what each car is like, in a line */
 const SAID = {
@@ -397,6 +400,16 @@ export class Drive {
   /* The circuit that is picked, when it is not the one that is up. */
   away() {
     return (this.track && this.track !== this.dh.id && !this.friends() && this.tracks().find((q) => q.id === this.track)) || null;
+  }
+
+  /*
+   * A place anybody may fly and film, and on the web only the Steam edition
+   * may drive (src/maps/tracks.js). The page the tracks are picked on has said
+   * so from the start; B on the ground there got you in the car all the same,
+   * and drove. A room is let be: its host picked the place.
+   */
+  shut() {
+    return !this.dh.own && !this.friends() && !this.away() && locked('drift', this.dh.id);
   }
 
   /* Every track of ours this copy may drift on, for the Track row: the drift
@@ -735,12 +748,12 @@ export class Drive {
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
-      go: { label: 'Drive', act: () => this.begin() },
+      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
-      lists: { list: BOARDS[away ? away.id : this.C.id] || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
+      lists: { list: (away ? null : BOARDS[this.C.id]) || (listFor(away ? away.id : this.C.id) || {}).id || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
     };
   }
@@ -802,12 +815,14 @@ export class Drive {
     const away = this.away();
     const roads = this.friends() ? [] : this.tracks();
     if (roads.length) {
-      const i = Math.max(0, roads.findIndex((q) => q.id === (this.track || this.dh.id)));
+      /* the one it stands on may not be one of them: see shut */
+      const i = roads.findIndex((q) => q.id === (this.track || this.dh.id));
       rows.unshift({
         name: 'Track',
-        value: roads[i].name,
-        turn: roads.length > 1 ? (d) => {
-          this.track = roads[(i + d + roads.length) % roads.length].id;
+        value: i < 0 ? this.C.name : roads[i].name,
+        small: i < 0 ? 'In webFPV on Steam' : '',
+        turn: roads.length > 1 || i < 0 ? (d) => {
+          this.track = roads[(Math.max(i, d > 0 ? i : 0) + d + roads.length) % roads.length].id;
         } : null,
         open: () => this.pickTrack(),
       });
@@ -1016,6 +1031,14 @@ export class Drive {
       then = true;
       write(PREFS, this.prefs);
       this.env.toTrack(this.track, 'drift');
+      return;
+    }
+    if (this.shut()) {
+      offer({ game: 'drift', track: this.dh.id, free: Boolean(this.env.toTrack) }).then((v) => {
+        if (v === 'free' && this.sheet) {
+          this.env.toTrack(FREE.drift, 'drift');
+        }
+      });
       return;
     }
     this.mode = mode;
@@ -1454,7 +1477,8 @@ export class Drive {
       }
       right.append(list);
       if (this.mode === 'run' && this.env.board && !BOARDS[this.C.id]) {
-        right.append(make('p', 'gs-line', 'There is no world list for this road. Your best is kept on this machine.'));
+        const at = listFor(this.C.id);
+        right.append(make('p', 'gs-line', at ? trf('The world list here is for {0}. Your best on this one is kept on this machine.', tr(at.part)) : 'There is no world list here. Your best is kept on this machine.'));
       }
       go = ['Drive again', () => this.restart()];
     } else {

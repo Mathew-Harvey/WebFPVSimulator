@@ -61,6 +61,19 @@ import { racePath, speedsFor } from './line.js';
 const AIM = 5.23;
 const AIM_T = 0.437;
 const CALM = 0.051;
+
+/*
+ * The part of the wheel that settles a car, held to what a car on its own can
+ * ask for, radians. It reads how far the way the tyres are pushing is from
+ * the way the car is turning, and another car leaning on a back corner in a
+ * bend turns that round: the hands answered with half the lock they had on,
+ * the wheel came straight, and the car went off with whoever leaned on it. A
+ * slide is worth more of it.
+ */
+export function settle(x, slip) {
+  const most = 0.03 + Math.max(0, Math.abs(slip) - 0.06) * 1.5;
+  return Math.max(-most, Math.min(most, x));
+}
 const EARLY = 0.16;
 /* Of the grip there is, the most a bend is steered for before it is slowed
  * for, and the most the brakes reckon a bend is using. */
@@ -193,6 +206,7 @@ export class Driver {
     this.pass = 0;
     this.passSide = 0;
     this.rest = 0;
+    this.spare = 0;
     this.moved = 0;
     this.slip = 0;
     this.lost = 0;
@@ -371,9 +385,11 @@ export class Driver {
           mine = Math.abs(across + (his - own) * Math.min(1.2, Math.max(0, g - 4.7) / dv)) < 2;
         }
         if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
-          /* round a car that has stopped, at a walk until it is clear */
-          limit = Math.min(limit, 7 + c.speed);
-        } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 11.5) {
+          /* round a car that has stopped, at a walk by the time it is there
+           * (it was at a walk from seventy metres off) until it is clear, and
+           * slower than that while its own nose is not past the other's side */
+          limit = Math.min(limit, (g < 10 && Math.abs(across) < 2.1 ? 3 : Math.sqrt(49 + 12 * Math.max(0, g - 16))) + c.speed);
+        } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 7) {
           /* turning out from behind it, at a walk: creeping, it comes out by
            * a hand's breadth at a time with ten more waiting behind */
           limit = Math.min(limit, 4);
@@ -385,9 +401,10 @@ export class Driver {
            * room it takes to lose what is being gained */
           const space = g - 5.2 - v * (calm ? GAP_FIRST : GAP);
           /* what it will be doing by the time this one's foot has moved, and
-           * no more brake than the bend leaves */
+           * no more brake than the bend leaves. (Coming up on one fast that is
+           * on its own brakes, less of it is worth anything: both are slowing) */
           const soon = c.speed + (c.model ? Math.min(0, c.model.accX) * 0.3 : 0);
-          const left = 10 * (1.1 - this.used * 0.7);
+          const left = Math.max(3, 10 * (1.1 - this.used * 0.7) + (dv > 4 && c.model ? Math.min(0, c.model.accX) * 0.4 : 0));
           const safe = Math.max(0, soon) + (space > 0 ? Math.min(space * 0.9, Math.sqrt(left * space)) : space * 2.4);
           limit = Math.min(limit, safe);
         }
@@ -458,9 +475,13 @@ export class Driver {
        * before the bend. Behind one that is only braking for the corner
        * first, everybody is closing, and that is no run. */
       const run = !braking && closing > 0.7 && gapF < 7 + 4 * who.nerve + closing * 3 && toCorner > v * 0.9 && (toCorner / v) * closing > gapF - 4;
+      /* OR ONE IN HAND: sat in the tow with its foot half up, for being as
+       * near as it dares, and a long way to the bend. It is not closing, and
+       * out from behind it would be. */
+      const held = !braking && gapF < 11 && this.spare > 0.3 - 0.2 * who.nerve && toCorner > v * 3;
       /* OR A DIVE: close enough at the brakes to be there with them */
       const dive = toCorner > v * 0.5 && toCorner < v * 2.6 && gapF < 5 + 5 * who.nerve && closing > -0.6 && turn !== this.dived;
-      if (parked || (!steep && !(calm && me.dist < 420) && gapF > 4 && ((run && bend < 0.0075) || (dive && bend < 0.01) || (front.speed < 12 && v > 22 && bend < 0.0075)))) {
+      if (parked || (!steep && !(calm && me.dist < 420) && gapF > 4 && (((run || held) && bend < 0.0075) || (dive && bend < 0.01) || (front.speed < 12 && v > 22 && bend < 0.0075)))) {
         /* the inside of what comes next, unless they are already there */
         const inside = dir || 1;
         const roomIn = inside > 0 ? room - front.d : room + front.d;
@@ -474,6 +495,16 @@ export class Driver {
           side = inside;
         } else if (roomOut > need && toCorner > v * 1.8) {
           side = -inside;
+        }
+        /* two abreast in front and that side of them is not a way through at
+         * the brakes: three into one bend was the hardest knock there was */
+        if (side && !parked && closing > 3 && toCorner < v * 2.6) {
+          for (const o of cars) {
+            if (o !== me && o !== front && o.on && Math.abs(wrap(o.s - front.s, L)) < 8 && (o.d - front.d) * side > 1) {
+              side = 0;
+              break;
+            }
+          }
         }
         if (side) {
           this.pass = 7;
@@ -661,7 +692,7 @@ export class Driver {
     const f = clamp(need / hold, -0.98, 0.98);
     const slip = s.peakF * (0.795 * f + 0.25 * f * f * f);
     const path = v > 3 ? car.held / v : car.yawRate;
-    let delta = go + slip + (path - car.yawRate) * CALM;
+    let delta = go + slip + settle((path - car.yawRate) * CALM, car.slip);
     if (v < 6) {
       delta = clamp(k * s.wheelbase, -s.lock, s.lock) * (1 - v / 6) + delta * (v / 6);
     }
@@ -721,6 +752,9 @@ export class Driver {
     if (this.lost > 0) {
       thr = Math.min(thr, 0.8);
     }
+    /* how much of its foot is kept back for whoever is in front */
+    const free = V[(i + lead) % n] * e - v > 1 && this.limit < v + 1 && brk === 0 ? 1 - thr : 0;
+    this.spare += (free - this.spare) * Math.min(1, dt * 2);
     input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
     input.brake += clamp(brk - input.brake, -7.4 * dt, 7.4 * dt);
     /* going nowhere, or round the wrong way: it gets itself pointed down the

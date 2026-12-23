@@ -31,6 +31,7 @@ import { cel } from '../../city/vendored/core/toon.js';
 import { takeCourse } from '../course.js';
 import { takeGround } from '../ground.js';
 import { buildDownhill } from '../index.js';
+import { DIRT_CODE } from '../light.js';
 import { realCourse } from './course.js';
 import { buildReal } from './build.js';
 import { fileAt } from './hill.js';
@@ -45,6 +46,10 @@ const SEEN = { low: 420, medium: 650, high: 900 };
 /* How far from the lens the ground beside the track is in one metre squares,
  * and past it in two. */
 const HALVED = { low: 32, medium: 130, high: 210 };
+/* And how closely the trail is drawn: rows to the metre, and out to where. */
+const TRAILS = {
+  low: { tier: 'low', fine: 3, near: 16 }, medium: { tier: 'medium', fine: 3, near: 34 }, high: { tier: 'high', fine: 4, near: 60 },
+};
 /* How far round the lens the shadows of what stands still reach. */
 export const SHADOWS = 280;
 
@@ -187,6 +192,7 @@ function handOver(course, spec) {
   let litter = null;
   let tape = null;
   let hill = null;
+  let trail = null;
   return {
     C,
     look,
@@ -203,13 +209,13 @@ function handOver(course, spec) {
     /* the ground, the trail and the valley: { land, meshes } */
     earth({ low, qid, anisotropy, sky }) {
       paint = realPaint({
-        id: course.id, low, anisotropy, sun: sky.sun.at, look: spec.look, spots: C.spots,
+        id: course.id, low, anisotropy, sun: sky.sun.at, look: spec.look, spots: C.spots, dirt: DIRT_CODE,
       });
       const fine = qid === 'high' || qid === 'ultra';
-      const line = (s, half) => half * Math.max(-0.62, Math.min(0.62, 0.45 * Math.sin(s * 0.09) * Math.sin(s * 0.037 + 1) + 9 * course.bendAt(s)));
       hill = hillMeshes(C.ground, paint.hill, HALVED[low ? 'low' : (fine ? 'high' : 'medium')]);
+      trail = trailMeshes(C.ground, C.relief, paint.trail, { ...TRAILS[low ? 'low' : (fine ? 'high' : 'medium')], sun: sky.sun.at });
       const meshes = [...hill.meshes, farMesh(C.ground, paint.far),
-        ...trailMeshes(C.ground, paint.trail, { along: fine ? 0.5 : 1, across: low ? 9 : 15, line })];
+        ...trail.meshes];
       return { land: paint, meshes };
     },
     /* and what stands on it: a group each */
@@ -222,6 +228,7 @@ function handOver(course, spec) {
     },
     frame(eye, now) {
       hill.frame(eye);
+      trail.frame(eye);
       woods.frame(eye);
       litter.frame(eye);
       paint.time.value = (now / 1000) % 3600;

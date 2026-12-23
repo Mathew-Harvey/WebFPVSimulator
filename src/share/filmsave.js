@@ -75,6 +75,11 @@ export function writeMp4Duration(bytes, ms) {
   return false;
 }
 
+/* What the shell said of a file it would not write. `full` is a disk with no
+ * room, which is the one a player can do something about, and it can be found
+ * out at the first second, in the middle or at the last. */
+const refused = (r, or) => Object.assign(new Error((r && r.reason) || or), { full: Boolean(r && r.full) });
+
 /* Where the seconds go: a file in the player's Videos the shell holds open,
  * or a list to be handed over as a download. */
 async function openSink(name, ext, type) {
@@ -82,19 +87,19 @@ async function openSink(name, ext, type) {
   if (app && app.videoOpen) {
     const r = await app.videoOpen(`${name}.${ext}`);
     if (!r || !r.ok) {
-      throw new Error((r && r.reason) || 'no file to write to');
+      throw refused(r, 'no file to write to');
     }
     return {
       write: async (bytes) => {
         const w = await app.videoWrite(r.id, bytes);
         if (!w || !w.ok) {
-          throw Object.assign(new Error((w && w.reason) || 'the file could not be written'), { full: Boolean(w && w.full) });
+          throw refused(w, 'the file could not be written');
         }
       },
       close: async (head) => {
         const c = await app.videoClose(r.id, head);
         if (!c || !c.ok) {
-          throw new Error((c && c.reason) || 'the file could not be finished');
+          throw refused(c, 'the file could not be finished');
         }
         return { path: c.path };
       },

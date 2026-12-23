@@ -51,14 +51,14 @@ const CSS = `
 .fs-bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #0b0a12; transition: transform .5s cubic-bezier(.2,.9,.2,1); }
 .fs-bar.is-top { top: 0; transform: translateY(-100%); } .fs-bar.is-low { bottom: 0; transform: translateY(100%); }
 .fs.is-in .fs-bar { transform: none; }
-.fs-head { position: absolute; left: 3.4vw; right: 3.4vw; top: 0; height: var(--bar); display: flex; align-items: center; gap: 16px; }
+.fs-head { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); top: 0; height: var(--bar); display: flex; align-items: center; gap: 16px; }
 .fs-kick { font: 900 italic 15px/1 var(--ui-font); letter-spacing: .05em; padding: 7px 11px; color: #fff6e0; background: #e8433f; transform: skewX(-8deg); white-space: nowrap; }
 .fs-name { font: 900 italic 20px/1.1 var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-x { margin-left: auto; flex: none; }
 .fs-keys { margin-left: auto; font: 800 13px/1.2 var(--ui-font); white-space: nowrap; opacity: .82; } .fs-keys:not(:empty) + .fs-x { margin-left: 0; }
 .fs button { min-height: 44px; font: 900 14px/1 var(--ui-font); color: var(--i); background: #fff6e0; border: 3px solid var(--i); padding: 10px 14px; cursor: pointer; }
 .fs button:hover, .fs button:focus-visible { background: var(--sakura); outline: none; }
-.fs-foot { position: absolute; left: 3.4vw; right: 3.4vw; bottom: 0; height: var(--bar); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
+.fs-foot { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); right: max(3.4vw, env(safe-area-inset-right)); bottom: 0; height: var(--bar); display: flex; align-items: center; gap: 14px; transition: opacity .25s; }
 .fs-foot .fs-play { min-width: 84px; }
 .fs-time { font: 800 14px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fs-strip { position: relative; flex: 1; height: 34px; cursor: pointer; touch-action: none; }
@@ -66,8 +66,8 @@ const CSS = `
 .fs-strip i { position: absolute; left: 0; top: 13px; height: 8px; width: 100%; background: var(--amber); transform-origin: 0 50%; transform: scaleX(0); }
 .fs-strip u { position: absolute; top: 9px; width: 3px; height: 16px; background: #fff6e0; }
 .fs-strip b { position: absolute; left: 0; top: 7px; width: 14px; height: 20px; margin-left: -7px; background: #fff6e0; border: 3px solid var(--i); }
-.fs-by { position: absolute; right: 3.4vw; bottom: calc(var(--bar) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
-.fs-mark { position: absolute; left: 3.4vw; bottom: calc(var(--bar) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
+.fs-by { position: absolute; right: max(3.4vw, env(safe-area-inset-right)); bottom: calc(var(--bar) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
+.fs-mark { position: absolute; left: max(3.4vw, env(safe-area-inset-left)); bottom: calc(var(--bar) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
 .fs-mark span { display: block; margin-top: 7px; font-size: 13px; }
 /* the last card says it, and on a phone lay across it */
 .fs-end:not([hidden]) ~ .fs-mark { visibility: hidden; }

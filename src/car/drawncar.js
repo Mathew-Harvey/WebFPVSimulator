@@ -231,6 +231,9 @@ const Q = new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
 const M2 = new THREE.Matrix4();
 
+/* how far a front wheel would lean at a right angle, rad */
+const CASTER = 0.15;
+
 export class DrawnCar {
   /* `id` a car of ./cars-drift.js, or { body, livery } of your own. `size`
    * is the picture's width: 2048 for the one that is driven. `light` is
@@ -316,7 +319,10 @@ export class DrawnCar {
       const y = p[5] * x - p[6] * z + p[8 + i] + R;
       const camber = front ? 0.075 : 0.03;
       /* a wheel is one shape, its face out: the left one stands turned */
-      E.set(side * -camber, (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
+      /* a front wheel turns about a leaning axis, so it leans over as it
+       * turns, both of them the same way: at full lock it is half of what a
+       * drift car looks like */
+      E.set(side * -camber + (front ? Math.sin(p[7]) * CASTER : 0), (side > 0 ? 0 : Math.PI) - (front ? p[7] : 0), 0);
       Q.setFromEuler(E);
       M.makeRotationZ(-side * p[12 + i]);
       M.premultiply(M2.makeRotationFromQuaternion(Q));
@@ -445,7 +451,13 @@ export class DrawnCar {
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
+    /* The map's light keeps every material it was ever put on until the map
+     * goes (src/maps/downhill/light.js), so what is kept of this one is let
+     * go of its paint: two megabytes were left behind by every way in and out
+     * of a drift car. */
+    this.material.map = null;
     this.rims.dispose();
+    this.rims.map = null;
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();

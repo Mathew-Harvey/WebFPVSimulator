@@ -1311,7 +1311,7 @@ export class Surf {
       lists: { list: listFor(this.spot), way: this.mode },
       rows: [
         ...(spots.length > 1 ? [{
-          name: 'Spot',
+          name: 'Track',
           value: spot.name,
           small: shut ? 'On Steam' : spot.facts[0],
           turn: (d) => {

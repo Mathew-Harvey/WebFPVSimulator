@@ -275,8 +275,11 @@ for (const fps of [30, 60, 144]) {
   }
   ok('straight on, there is nothing in it', Math.abs(car.rim) < 0.05, car.rim.toFixed(3));
   const a = car.rim;
-  car.step(CAR_STEP, { rim: 0.02 });
-  car.step(CAR_STEP, { rim: 0.02 });
+  /* over a hundredth of a second and a bit, which is what it is told for: the
+   * tyres roll that long before they have answered */
+  for (let i = 0; i < 6; i += 1) {
+    car.step(CAR_STEP, { rim: 0.02 });
+  }
   const k = (car.rim - a) / 0.02;
   ok('how it changes with the angle is told right', k < 0 && Math.abs(k / car.rimK - 1) < 0.35, `${k.toFixed(0)} against ${car.rimK.toFixed(0)}`);
 }
@@ -307,7 +310,7 @@ console.log('letting go');
         await null;
         seen.push(R.base.force);
       }
-      return seen.filter((f, k) => k && Math.sign(f) !== Math.sign(seen[k - 1])).length;
+      return seen.filter((f, k) => k && f * seen[k - 1] < 0).length;
     };
     const still = await swings(0);
     const kerb = await swings(1);

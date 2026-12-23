@@ -40,6 +40,7 @@ import { pointAt } from '../course.js';
 import { person, rock } from '../build.js';
 import { Hill } from './hill.js';
 import { realGround } from './ground.js';
+import { reliefOf } from './relief.js';
 import { spotsOf } from './spot.js';
 import { overhangs, treeSolids, treesOf } from './forest.js';
 import { gable } from './gable.js';
@@ -657,16 +658,39 @@ function watchers(B, K) {
 /* STONES, ROOTS, STUMPS AND LOGS (./near.js). In the trail they are what the
  * ground's own kind says; beside it, what a wood or a scree would have. */
 function litter(B, K) {
-  const { at, course, ground, spec, R, spots } = K;
+  const { at, course, ground, spec, R, spots, relief } = K;
   const T = K.tones;
+  /* its own dice, so nothing solid moves for what is only drawn */
+  const D = rng((spec.seed || 97) + 501);
+  const nr = {};
+  /* how far what is drawn at a place is over its floor */
+  const over = (x, z) => (ground.find(x, z, nr) && !ground.bridged(nr.s) ? relief.drawn(nr.s, nr.d) : 0);
   const stoneAt = (x, z, r, tall, tone) => {
     const y = ground.floor(x, z);
     B.litter.push({
-      kind: 'stone', x, y: y - r * 0.3, z, sx: r * R.range(0.85, 1.25), sy: tall, sz: r * R.range(0.8, 1.1), spin: R.range(0, TAU), lean: R.range(-0.2, 0.2), leanX: R.range(-0.2, 0.2), tone,
+      kind: 'stone', x, y: y - r * 0.3 + over(x, z), z, sx: r * R.range(0.85, 1.25), sy: tall, sz: r * R.range(0.8, 1.1), spin: R.range(0, TAU), lean: R.range(-0.2, 0.2), leanX: R.range(-0.2, 0.2), tone,
     });
     if (tall - r * 0.3 > 0.22 && !(ground.find(x, z, K.nr) && Math.abs(K.nr.d) < K.nr.half + r * 0.75)) {
       B.cap('dhRock', [x, y, z], [x, y + tall - r * 0.3 - r * 0.5, z], r * 0.75, { kind: 'wall', name: 'stone', draw: false });
     }
+  };
+  const stood = (x, z, r, top) => {
+    if (ground.find(x, z, nr)) {
+      relief.stone(nr.s, nr.d, r, top);
+    }
+  };
+  /* a stone in the trail: a hand high where a wheel may climb it, and down in
+   * the ground by an edge */
+  const bedded = (x, z, r, tall) => {
+    const at0 = B.litter.length;
+    stoneAt(x, z, r, tall, tone());
+    const q = B.litter[at0];
+    if (!ground.find(x, z, nr)) {
+      return;
+    }
+    const top = Math.max(tall * 0.86 - r * 0.3, Math.min(0.11, r * D.range(0.16, 0.5)) * relief.clearAt(nr.s));
+    q.sy = (top + r * 0.3) / 0.86;
+    relief.stone(nr.s, nr.d, r, top * relief.clearAt(nr.s));
   };
   const tone = () => R.pick(T.pebbles || [0x8c857c, 0x9a9186, 0x76706a, 0x867a6e]);
   for (let s = 6; s < course.length - 2; s += 1) {
@@ -683,7 +707,20 @@ function litter(B, K) {
       const d = R.range(-1, 1) * (half - 0.1);
       const q = at(s + R.range(-0.5, 0.5), d);
       const r = kind === 'rock' ? R.range(0.09, 0.34) : R.range(0.05, 0.14);
-      stoneAt(q.x, q.z, r, Math.min(r * 0.62, 0.05 + r * 0.3 + 0.03), tone());
+      bedded(q.x, q.z, r, Math.min(r * 0.62, 0.05 + r * 0.3 + 0.03));
+    }
+    /* and in rough dirt a few the wheels have dug out, that stand up */
+    if (kind !== 'rock' && kind !== 'grass' && D.chance(course.roughAt(s) * 0.42 * (spec.stony === undefined ? 1 : spec.stony))) {
+      const q = at(s + D.range(-0.5, 0.5), D.range(-0.95, 0.95) * half);
+      const r = D.range(0.12, 0.24);
+      const lie = [r * D.range(0.9, 1.3), r * D.range(0.8, 1.1), D.range(0, TAU), D.range(-0.2, 0.2), D.range(-0.2, 0.2)];
+      const top = Math.min(0.11, r * D.range(0.3, 0.52)) * relief.clearAt(s);
+      if (top > 0.02) {
+        B.litter.push({
+          kind: 'stone', x: q.x, y: ground.floor(q.x, q.z) + over(q.x, q.z) - r * 0.3, z: q.z, sx: lie[0], sy: (top + r * 0.3) / 0.86, sz: lie[1], spin: lie[2], lean: lie[3], leanX: lie[4], tone: D.pick(T.pebbles || [0x8c857c, 0x9a9186, 0x76706a, 0x867a6e]),
+        });
+        stood(q.x, q.z, r, top);
+      }
     }
     /* the roots of a wood */
     if (kind === 'loam' || (wood > 0.5 && kind === 'dirt')) {
@@ -691,9 +728,21 @@ function litter(B, K) {
       if (R.chance(many)) {
         const q = at(s, R.range(-0.7, 0.7) * half);
         const l = R.range(1, 2.6);
+        const [k, turn, hue] = [R.range(0.8, 1.3), Math.atan2(-q.hx, -q.hz) + R.range(-0.7, 0.7), R.pick([0x7a5a42, 0x8a6a4c, 0x6a4c3a])];
+        /* laid on what is under each end of it, not level over a hollow */
+        const [ex, ez] = [Math.cos(turn) * l * 0.4, -Math.sin(turn) * l * 0.4];
+        const y0 = ground.floor(q.x - ex, q.z - ez) + over(q.x - ex, q.z - ez);
+        const y1 = ground.floor(q.x + ex, q.z + ez) + over(q.x + ex, q.z + ez);
+        const ym = ground.floor(q.x, q.z) + over(q.x, q.z);
+        const clear = relief.clearAt(s);
+        const thick = k * (1 + 0.55 * clear);
         B.litter.push({
-          kind: 'root', x: q.x, y: ground.floor(q.x, q.z), z: q.z, sx: l, sy: R.range(0.8, 1.3), sz: l * 0.8, spin: Math.atan2(-q.hx, -q.hz) + R.range(-0.7, 0.7), lean: 0, tone: R.pick([0x7a5a42, 0x8a6a4c, 0x6a4c3a]),
+          kind: 'root', x: q.x, y: Math.max(ym - 0.02, (y0 + y1) / 2 - 0.01), z: q.z, sx: l, sy: thick, sz: l * 0.8, spin: turn, lean: Math.atan2(y1 - y0, l * 0.8), tone: hue,
         });
+        const a = {};
+        if (clear > 0.1 && ground.find(q.x - ex, q.z - ez, a) && ground.find(q.x + ex, q.z + ez, nr) && Math.abs(a.s - nr.s) < 2.4) {
+          relief.root(a.s, a.d, nr.s, nr.d, 0.056 * thick * clear);
+        }
       }
     }
     /* at its edges, kicked there by wheels, and up to a hand's height */
@@ -749,6 +798,7 @@ function litter(B, K) {
 export function buildReal(course, tones) {
   const { spec } = course;
   const ground = realGround(course);
+  const relief = reliefOf(course, ground);
   const { plot } = ground;
   const place = { roads: [], streams: [], lakes: [], lifts: [], towers: [], buildings: [], stones: [], ...spec.place };
   const B = new Hill();
@@ -758,7 +808,7 @@ export function buildReal(course, tones) {
     deck: 'dhTimber', wall: 'dhCedar', post: 'dhTimberDark', trim: 'dhCedarDark', roof: 'dhTileGrey', arch: 'dhNavy', band: 'dhYellow', ...(spec.dressed || {}),
   };
   const K = {
-    course, ground, spec, place, plot, at, R, look, tones, nr: {},
+    course, ground, relief, spec, place, plot, at, R, look, tones, nr: {},
   };
 
   const dm = (q, from) => q.slice(from).map((v) => v / 10);
@@ -873,6 +923,6 @@ export function buildReal(course, tones) {
   }
   B.file();
   return {
-    parts: B.P.list, I: B, spawn, gaps: B.gaps, look, course, ground, place, tower: { x: t0.x, z: t0.z, y: deckY }, hill: true, trees, spots: K.spots,
+    parts: B.P.list, I: B, spawn, gaps: B.gaps, look, course, ground, relief, place, tower: { x: t0.x, z: t0.z, y: deckY }, hill: true, trees, spots: K.spots,
   };
 }

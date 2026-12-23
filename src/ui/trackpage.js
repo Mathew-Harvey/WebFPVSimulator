@@ -47,7 +47,7 @@ import {
   LOCKED_GO, artOf, locked, offer, slip, tracksOf,
 } from '../share/steamlock.js';
 import {
-  btn, el, page, show,
+  btn, el, page, sayHands, show,
 } from './dogfightpages.js';
 import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
@@ -284,7 +284,7 @@ const CSS = `
 @media (max-height: 520px) {
   .name-dialog-box.qp-page.df-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
   .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; }
-  .tp { gap: 11px; padding: 9px 12px 11px; } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
+  .tp { gap: 11px; padding: 9px max(12px, env(safe-area-inset-right) - 6px) 11px max(12px, env(safe-area-inset-left) - 6px); } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
   .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }
@@ -731,6 +731,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         done({ how: 'join', code: v, track: '', map: '', wheels: '', part: -1 });
         return;
       }
+      /* A pad has no keys to type a code with: none typed is the rooms' own
+       * page for one, which has a keyboard a pad can work. */
+      if (!v && ui.lastInput === 'pad') {
+        done({ how: 'join', code: '', track: '', map: '', wheels: '', part: -1 });
+        return;
+      }
       code.classList.toggle('is-bad', Boolean(v));
       code.focus();
     };
@@ -850,8 +856,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     const close = show(ui, kit, p, body, key, resolve);
     if (riding) {
-      const told = (k) => key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      const told = (k) => {
+        sayHands(p.box, p.box.classList.contains('is-padded'));
+        return key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      };
       riding.over = told;
+      sayHands(p.box, Boolean(document.querySelector('.gs.is-padded')));
       holdPadRow(() => openPadKeys(p.box, told));
     }
     paint();

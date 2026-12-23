@@ -153,7 +153,7 @@ function walls(K, half, L) {
       if (s >= b) {
         return at;
       }
-      const k = Math.abs(C.k[Math.round((((s + 3) % L) + L) % L / C.step) % C.n]);
+      const k = Math.max(...[0, 3, 6, 9].map((u) => Math.abs(C.k[Math.round((((s + u) % L) + L) % L / C.step) % C.n])));
       s = Math.min(b, s + (k > 0.05 ? 1.6 : (k > 0.012 ? 3 : (k > 0.004 ? 5 : 10))));
     }
   };

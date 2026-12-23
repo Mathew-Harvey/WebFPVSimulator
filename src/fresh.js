@@ -522,6 +522,7 @@
     'src/maps/gtring/prints.js',
     'src/maps/gtring/real/ardennes.js',
     'src/maps/gtring/real/drbowl.js',
+    'src/maps/gtring/real/drharbor.js',
     'src/maps/gtring/real/drhoshi.js',
     'src/maps/gtring/real/drkiri.js',
     'src/maps/gtring/real/drtoge.js',

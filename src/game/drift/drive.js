@@ -1511,7 +1511,17 @@ export class Drive {
     if (this.take.by.size) {
       line(`Filmed by ${[...this.take.by].join(', ')}`);
     }
-    this.acts = resultActs(N, { go, setUp: () => this.toGarage(), film: () => this.take.watch() });
+    /* another road is one press from here, where Set up and its first row are two */
+    const other = !this.friends() && this.tracks().length > 1;
+    this.acts = resultActs(N, {
+      go,
+      setUp: () => this.toGarage(),
+      film: () => this.take.watch(),
+      extra: other ? ['Change track', () => {
+        this.toGarage();
+        this.pickTrack();
+      }] : null,
+    });
     N.append(two, this.acts.foot);
     N.hidden = false;
     N.scrollTop = 0;

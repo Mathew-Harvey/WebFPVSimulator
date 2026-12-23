@@ -268,6 +268,7 @@ const CSS = `
 .tp-code { box-sizing: border-box; width: 142px; padding: 0 10px; font: 900 17px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--i); background: #fff; border: 3px solid var(--i); border-right: 0; border-radius: 0; }
 .tp-code::placeholder { font: 800 13px/1 var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--qp-quiet); opacity: 1; }
 .tp-code.is-bad { background: #ffe4e0; } .tp-page .tp-join .qp-btn { padding: 12px 14px; }
+@media (min-width: 641px) { .tp-cards.is-odd .tp-card:last-child { grid-column: span 2; } }
 @media (max-width: 1180px) { .tp-tips, .tp-ask { display: none; } .tp-page .qp-btn.qp-fly { min-width: 200px; } }
 @media (max-height: 760px) { .tp { gap: 14px; padding: 13px 16px 16px; } .tp-info { gap: 7px; padding: 10px 14px 12px; } .tp-facts b { font-size: 21px; } .tp-info p { font-size: 14px; } .tp-page .qp-caption { padding-block: 9px; } }
 /* a short window: the plan goes beside the words, where over them it was a smudge */
@@ -463,6 +464,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     cards.style.setProperty('--up', n <= 4 ? '2' : (n <= 6 ? '3' : '4'));
     cards.classList.toggle('is-few', n <= 5);
     cards.classList.toggle('is-many', n > 6);
+    /* two rows of an odd number leave a hole at the end: the last one fills it */
+    cards.classList.toggle('is-odd', n > 6 && n % 2 === 1);
     /* one track is its own large picture, with nothing to compare it to */
     cards.hidden = n === 1;
     const tiles = all.map(({ t, kind }, i) => {

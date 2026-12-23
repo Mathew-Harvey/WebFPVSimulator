@@ -1861,7 +1861,10 @@ export class GtGame {
       extra: this.cup && !this.cupOver ? ['End the cup', () => {
         saveCup(null);
         this.garage();
-      }] : null,
+      }] : (seat || this.here || this.cup || !this.env.toTrack ? null : ['Change track', () => {
+        this.garage();
+        this.sheet.s.rows.find((r) => r.name === 'Track').open();
+      }]),
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);

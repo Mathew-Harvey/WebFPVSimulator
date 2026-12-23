@@ -172,6 +172,12 @@ SITES = {
             ('a', 26, 11, 48, 4, 32, 26, 8, 58, -14, 88, -34, 116, -52, 134, -76, 150, -108, 158, -134, 154, -150, 142, -128, 146, -98, 150, -70, 142, -52, 126, -42, 108, -34, 84, -25, 63, -4, 57, 10, 40),
         ],
     ),
+    'drmomi': dict(
+        says='a kilometre and three quarters up and down a valley of maples', origin=(34.8056, 136.4960), reach=470, japan=True,
+        # the straight first and downhill to the hairpin: against the way's nodes
+        ways=[-1577092559, -1577092558, -384282896], start=(96, -52), lead=44, half=(3.8, 9.5), verge=6.5, lam=1.4,
+        margin=170, beyond=1600, sunk=1.2,
+    ),
     'drtoge': dict(
         says='the lower half of a mountain road, down to a hot spring town', origin=(36.49626, 138.90506), reach=900, japan=True, open=True,
         ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), astray=[(-296, 360, 30)], start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,

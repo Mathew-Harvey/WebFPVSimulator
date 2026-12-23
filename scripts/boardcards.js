@@ -143,6 +143,8 @@ function cardPath(item, board, n) {
   const q = new URLSearchParams();
   if (item.kind === 'world') {
     q.set('map', item.id);
+    /* a map only the Steam edition opens is drawn here all the same */
+    q.set('unlock', '1');
     for (const [k, v] of Object.entries(item.shot || {})) {
       q.set(k, String(v));
     }

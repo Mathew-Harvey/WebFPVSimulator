@@ -143,7 +143,7 @@ export const CIRCUITS = {
   gtnuit: {
     id: 'gtnuit', name: 'Grande Nuit', sky: 'gtnuit', real: () => import('./real/nuit.js'), room: 1, laps: 2, seat: 'forest', stand: 640,
     walls: 'steel', pair: 3.4,
-    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]] },
+    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]], loose: { n: 760, reach: 330, knot: 6 } },
     words: { ring: 'GRANDE NUIT', short: 'NUIT', straight: 'LA LONGUE', one: 'LE GRAND PIN', two: 'PHARES ALLUMES' },
     lens: { eye: [-150, 26, 210], at: [40, 12, 262] },
   },

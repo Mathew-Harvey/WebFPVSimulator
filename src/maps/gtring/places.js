@@ -1557,7 +1557,7 @@ function carpark(Y, t) {
   Y.note('carpark');
 }
 
-function camp(Y, t) {
+export function camp(Y, t) {
   const { R } = Y;
   if (has(t, /marquee|white square/)) {
     const cut = cutBack(Y.C, t);
@@ -1582,11 +1582,22 @@ function camp(Y, t) {
     if (R.chance(0.22)) {
       Y.flag(H, 2.4, 0, 1.8, 5, Y.tools.teams[Math.floor(R.next() * 8)]);
     }
-    if (R.chance(0.4)) {
+    if (t.fires && R.chance(0.34)) {
+      fire(Y, G.to(-3.4, -3, 0, R.range(0, 3)));
+    } else if (R.chance(0.4)) {
       Y.person(H, R.range(-2, 2), 0, -2.6, false);
     }
   });
   Y.note('camp');
+}
+
+/* A fire in a ring of stones, and whoever is round it. */
+function fire(Y, F) {
+  F.lathe([0x5d5862, 0x5d5862], 0, 0, [[0.75, -0.1], [0.7, 0.22], [0.5, 0.2]], 7);
+  F.lathe([0xffa23c, 0xffd070], 0, 0, [[0.46, 0.1], [0.3, 0.62], [0, 1.25]], 5, 'lamp');
+  for (const [u, v] of [[-1.7, 0.2], [0.5, 1.7], [1.5, -0.8]]) {
+    Y.person(F, u, 0, v, false);
+  }
 }
 
 /* A pond or a lake: a flat sheet at the height of the ground at its middle,

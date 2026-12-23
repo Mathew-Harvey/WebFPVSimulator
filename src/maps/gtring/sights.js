@@ -31,7 +31,7 @@
 import { pointAt } from './course.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
-  clear, cutBack, fence, footbridge, has, mast, pits, shade, terrace, walkway,
+  camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
 } from './places.js';
 
 const WHITE = 0xf2eee6;
@@ -974,9 +974,117 @@ function bowl(Y, t, o = {}) {
   Y.claim(t);
 }
 
+/*
+ * A HOUSE WITH A LONG GLASS FRONT and its lamps on: the museum, the
+ * restaurant over the first corner, the row of shops. White walls, glass from
+ * the floor up between white piers, a fascia over it that comes out as a
+ * porch, and a roof in `folds` low ones side by side. `o` { roof, folds,
+ * glass how high, sign, out the terrace before it, awning }.
+ */
+function pavilion(Y, t, o) {
+  if (o.steps) {
+    /* down a hill it goes in lengths, each at its own height */
+    const w = t.along / o.steps;
+    for (let k = 0; k < o.steps; k += 1) {
+      const u = -t.along + (2 * k + 1) * w;
+      pavilion(Y, {
+        ...t, x: t.x + t.hx * u, z: t.z + t.hz * u, along: w,
+      }, { ...o, steps: 0 });
+    }
+    return;
+  }
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    Y.lost.push(t);
+    return;
+  }
+  const F = Y.frame(t, 'mid', cut);
+  Y.claim(t);
+  const { R } = Y;
+  const [v0, v1] = cut;
+  const L = t.along;
+  const H = o.glass + 1.9;
+  /* its floor is a step over the ground in front of it, and what the hill
+   * does behind is dug into */
+  F.y = Math.max(...[-0.9, -0.3, 0.3, 0.9].map((q) => {
+    const p = F.at(q * L, 0, v0 - (o.out || 0) * 0.6);
+    return Y.foot(p[0], p[2]);
+  })) + 0.35;
+  let f = 0;
+  for (const u of [-L, -L / 2, 0, L / 2, L]) {
+    for (const v of [v0 - (o.out || 0), v1]) {
+      const p = F.at(u, 0, v);
+      f = Math.min(f, Y.foot(p[0], p[2]) - F.y);
+    }
+  }
+  F.box(WHITE, -L, L, v0, v1, f - 0.6, H, { k: 'panel', solid: 'pavilion' });
+  const n = Math.max(3, Math.round(L / 3.2));
+  const e = (2 * L) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * e;
+    const b = a + e;
+    F.quad(0xffffff, [b - 0.25, 0.25, v0 - 0.06], [a + 0.25, 0.25, v0 - 0.06], [a + 0.25, o.glass, v0 - 0.06], [b - 0.25, o.glass, v0 - 0.06], 'office');
+    F.box(WHITE, a - 0.2, a + 0.2, v0 - 0.4, v0, -0.2, o.glass + 0.2, { bare: 't' });
+    if (o.awning) {
+      F.quad(k % 2 ? o.awning : WHITE, [b, 2.9, v0 - 2.6], [a, 2.9, v0 - 2.6], [a, 3.7, v0 - 0.1], [b, 3.7, v0 - 0.1], 'awning');
+    }
+  }
+  if (!o.awning) {
+    /* the porch, its own under side lit by the glass */
+    F.box(o.trim || NAVY, -L - 0.6, L + 0.6, v0 - 2.6, v0 + 0.1, o.glass + 0.2, o.glass + 0.75, { under: true, low: 0xffe2a8, solid: 'porch' });
+  }
+  /* the back and the ends, which a quad sees */
+  for (let k = 0; k < Math.floor(n / 2); k += 1) {
+    const u = -L + (k + 0.5) * 2 * e;
+    Y.pane(F, u, Math.min(2.4, H - 1.5), v1 + 0.02, 2.2, 1.3, 'b', k % 3 === 0);
+  }
+  const m = o.folds || 1;
+  const w = (2 * L) / m;
+  for (let k = 0; k < m; k += 1) {
+    F.gable(o.roof, WHITE, -L + k * w, -L + (k + 1) * w, v0, v1, H, o.rise || 2.6, { k: 'sheet', across: m > 1, lip: 0.5, solid: 'pavilion roof' });
+  }
+  if (o.sign) {
+    F.box(NAVY, -13, 13, v0 - 2.86, v0 - 2.6, o.glass + 0.1, o.glass + 2.3, {});
+    Y.board(F, 0, o.glass + 1.2, v0 - 2.9, 22, 1.7, o.sign);
+  }
+  const deep = o.out || 0;
+  if (deep) {
+    F.box(CONCRETE, -L, L, v0 - deep, v0, f - 0.6, 0.12, { solid: 'terrace', k: 'stone' });
+    for (let u = -L + 2.5; u < L - 1.5; u += 5) {
+      const v = v0 - deep * 0.55 - (o.awning ? 0.9 : 0.6);
+      if (o.cars && Math.round((u + L) / 5) % 3 === 1) {
+        o.cars(F.to(u, v, 0.12, 0.5), [RED, 0x2f66a8, GOLD, 0xe4e2de][Math.floor(R.next() * 4)]);
+        continue;
+      }
+      const c = R.chance(0.5) ? RED : GOLD;
+      F.box(STEEL, u - 0.05, u + 0.05, v - 0.05, v + 0.05, 0.1, 2.3, { bare: 't' });
+      F.lathe([c], u, v, [[1.5, 2.1], [0, 2.75]], 8);
+      F.lathe([WHITE], u, v, [[0.55, 0.85], [0, 0.88]], 7);
+      for (const [a, b] of [[-0.9, 0.2], [0.8, -0.3]]) {
+        if (R.chance(0.75)) {
+          Y.person(F, u + a, 0.12, v + b, false);
+        }
+      }
+    }
+    /* and a line of bulbs along the edge of it */
+    for (let u = -L; u <= L + 0.1; u += L / 3) {
+      F.box(STEEL, u - 0.06, u + 0.06, v0 - deep + 0.1, v0 - deep + 0.22, 0, 3.5, { bare: 't' });
+    }
+    for (let u = -L + 0.8; u < L; u += 1.6) {
+      F.box(0xffdf9a, u - 0.1, u + 0.1, v0 - deep + 0.06, v0 - deep + 0.26, 3.2, 3.42, { k: 'lamp' });
+    }
+  }
+  Y.note('pavilion');
+}
+
+/* Where the camp grounds are, round the lap and off it: people have come for
+ * the night. [metres of `long` round, right of the road, half along, deep] */
+const CAMPS = [[930, 118, 60, 26], [1560, 96, 40, 20], [2360, -74, 44, 20], [9760, 62, 34, 15], [11240, -92, 44, 20], [11980, 86, 40, 20], [12400, -84, 44, 22], [12850, -96, 40, 22]];
+
 function nuit(Y) {
   const { C } = Y;
   let wheel = false;
+  let museum = false;
   return {
     take(t) {
       if (has(t, /tyre bridge: half a giant/)) {
@@ -984,6 +1092,28 @@ function nuit(Y) {
         return true;
       }
       if (has(t, /covered walkway down from the tyre/)) {
+        return true;
+      }
+      if (has(t, /low wide museum/)) {
+        /* looked at from all round the bend and written down each time: one */
+        if (!museum) {
+          museum = true;
+          pavilion(Y, { ...t, x: -640, z: 143, hx: -0.545, hz: -0.838, along: 82, across: 29 }, {
+            roof: 0x9a4a36, folds: 7, rise: 3.4, glass: 5.2, sign: 'ring', out: 9, trim: 0x2f5fa8, cars: parkedCar,
+          });
+        }
+        return true;
+      }
+      if (has(t, /white restaurant with a terrace/)) {
+        pavilion(Y, { ...t, across: 7 }, {
+          roof: 0x4d5262, folds: 1, rise: 2.8, glass: 3.6, out: 5.4, awning: 0x2f66a8, steps: 2,
+        });
+        return true;
+      }
+      if (has(t, /row of shops/)) {
+        pavilion(Y, { ...t, across: 9 }, {
+          roof: 0xb9bec6, folds: 2, rise: 2, glass: 3.4, out: 5, awning: RED, steps: 3,
+        });
         return true;
       }
       if (t.kind === 'tents' && has(t, /fun fair/)) {
@@ -1029,6 +1159,12 @@ function nuit(Y) {
       fair(Y, {
         x: p.x, z: p.z, hx: p.hx, hz: p.hz, along: 60, across: 26, out: 1,
       }, { n: 9 });
+      for (const [at, d, along, across] of CAMPS) {
+        const q = pointAt(at, d, {});
+        camp(Y, {
+          kind: 'tents', note: '', x: q.x, z: q.z, hx: q.hx, hz: q.hz, along, across, s: at, d, out: d < 0 ? -1 : 1, fires: true,
+        });
+      }
     },
   };
 }

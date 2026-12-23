@@ -234,6 +234,12 @@ function bends(C, place) {
     const span = (Math.sqrt(ax * ax + az * az) + Math.sqrt(bx * bx + bz * bz)) / 2;
     out[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / Math.max(1, span);
   }
+  /* the two ends of a road that has them have nothing on one side to be bent
+   * from, and take what is a car's length in */
+  if (!C.closed) {
+    out.fill(out[w], 0, w);
+    out.fill(out[n - 1 - w], n - w);
+  }
   /* A road made of straight pieces, as one laid by hand in the builder is,
    * bends in steps, hard and not at all by turns, and no car is driven so: it
    * is gone round as the one bend it looks like. */
@@ -398,7 +404,7 @@ export function planOf(C, skill) {
  * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  front: 0.016, mend: 0.03, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
+  front: 0.016, mend: 0.045, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.12,
   reach: 4, crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002775, rest0: 0.000002, bound: 0.004, smooth: 6.5, lead: 0.5, end: 0.5, home: 0.7,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,

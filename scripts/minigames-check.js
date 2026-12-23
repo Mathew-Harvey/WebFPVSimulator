@@ -2647,7 +2647,7 @@ async function sceneGt() {
     check('off with all four in a race says the lap will not count', /will not count/.test(lost), lost);
     for (const [k, w] of [['yellow', /^Yellow flag/], ['blue', /^Blue flag/]]) {
       await ev(`${GR} r.race.flagFor = () => '${k}'; return 1;`);
-      await until("const e = document.querySelector('.gt-flag'); return !e.hidden && e.getBoundingClientRect().width > 40;", 5000);
+      await until(`const e = document.querySelector('.gt-flag'); return !e.hidden && e.getBoundingClientRect().width > 40 && ${w}.test(e.textContent);`, 5000);
       const f = await ev("return document.querySelector('.gt-flag').textContent");
       await snap(page, `gt-${k}`);
       check(`the ${k} flag is held out`, w.test(f), f);

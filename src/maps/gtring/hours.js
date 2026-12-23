@@ -113,7 +113,7 @@ const MADE = {
     hills: { far: 0x8a7cb0, near: 0x5f5790 },
     grade: { shadowTint: 0xb0aedc, lightTint: 0xfff2e2, saturation: 1.1, vignette: 0.2, warmth: 0.02 },
     air: 0xffa878,
-    night: 0.8,
+    night: 0.55,
     beam: 0.7,
   },
   night: {

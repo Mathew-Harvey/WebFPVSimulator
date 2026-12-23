@@ -293,6 +293,10 @@ const rand = (() => {
 /* What tyre smoke is coloured, by day and by how much of the night it is in:
  * white in the sun, and after dark no brighter than what is round it. */
 export function smokeIn(night = 0) {
+  if (night > 0.4 && night <= 0.6) {
+    /* under a stadium's lights at dusk: pale still, and mauve in its shade */
+    return { light: 0xdccfe0, shade: 0x8a7eb2, ink: 0x2a2438 };
+  }
   return night > 0.6 ? { light: 0x565d86, shade: 0x2f3560, ink: 0x10132a } : { light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438 };
 }
 

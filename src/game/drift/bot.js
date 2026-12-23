@@ -104,7 +104,7 @@ export function planOf(C, skill) {
     const size = clamp(c.turn / 1.3, 0.7, 1);
     const lead = 9;
     /* and there a bend that is not a hairpin is driven, not slid */
-    for (let s = narrow && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
+    for (let s = narrow > 0.1 && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
       const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
       put(want, wrapS(C, c.s0 + s), c.dir * angle * size * ease, 'max');
     }
@@ -120,7 +120,7 @@ export function planOf(C, skill) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
     const gap = C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1;
-    if (!narrow && a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
+    if (narrow < 0.1 && a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
       for (let s = 0; s <= gap; s += ds) {
         put(want, wrapS(C, a.s1 + s), a.dir * angle * 0.55, 'max');
       }

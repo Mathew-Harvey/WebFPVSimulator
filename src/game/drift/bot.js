@@ -299,12 +299,16 @@ export function planOf(C, skill) {
   /* where it is to be sideways, and how far round */
   for (const c of C.corners) {
     const size = clamp(c.turn / 1.3, 0.7, 1);
-    for (let s = -H.lead; s <= c.length + 3; s += ds) {
-      const ease = clamp((s + H.lead) / H.lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
+    /* thrown in and brought home by the clock and not by the metre */
+    const v = Math.min(S.top, Math.sqrt(H.lat * c.radius));
+    const lead = Math.max(5, v * H.lead);
+    const home = Math.max(6, v * H.end);
+    for (let s = -lead; s <= c.length + 3; s += ds) {
+      const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / home, 0, 1);
       const i = wrap(Math.round(wrapS(C, c.s0 + s) / ds));
-      const v = c.dir * S.angle * size * ease;
-      if (Math.abs(v) > Math.abs(want[i])) {
-        want[i] = v;
+      const a = c.dir * S.angle * size * ease;
+      if (Math.abs(a) > Math.abs(want[i])) {
+        want[i] = a;
       }
     }
   }
@@ -396,7 +400,7 @@ export function planOf(C, skill) {
 export const HANDS = {
   front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 1, lift: 0.14, push: 0.12,
-  crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
+  crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 0.5, end: 0.5, home: 0.7,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
 
@@ -611,8 +615,11 @@ export class DriftBot {
     } else {
       gas = clamp(0.12 + ask * 0.25, 0, 1);
       brake = clamp((-0.7 - ask) / STOP, 0, 0.8);
-      /* the tyres are already busy sideways */
+      /* the tyres are already busy sideways; and a tail still out after its
+       * bend is let come home before the gas goes on, or it takes the car on
+       * round and over the inside of the road */
       gas *= 1 - 0.8 * clamp((Math.abs(need) - 5) / 4, 0, 1);
+      gas = Math.min(gas, 1 - H.home * clamp((Math.abs(angle) - 0.08) / 0.2, 0, 1));
     }
     if (thrown) {
       brake = 0;

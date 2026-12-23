@@ -50,7 +50,7 @@ export function cellOf(name) {
   if (l >= 0) {
     return { u0: 0.001, u1: 0.999, v0: 1 - (l + 1) / ROWS + 0.0006, v1: 1 - l / ROWS - 0.0006 };
   }
-  const b = ['b150', 'b100', 'b50', 'post', 'cap', 'capW'].indexOf(name);
+  const b = ['b200', 'b150', 'b100', 'post', 'cap', 'capW'].indexOf(name);
   const rail = name.startsWith('rail') ? Number(name[4]) : -1;
   const k = SHORT.indexOf(b >= 0 ? 'boards' : (rail >= 0 ? 'rail' : name));
   const row = LONG.length + Math.floor(k / 2);
@@ -341,7 +341,7 @@ export function drawPrints(K, belt) {
     if (name === 'boards') {
       /* the boards that count down to a corner, square, and beside them the
        * plain stuffs */
-      ['150', '100', '50'].forEach((t, k) => { g.fillStyle = PAPER; g.fillRect(k * 128, 0, 128, 128); g.fillStyle = RED; g.fillRect(k * 128, 0, 128, 12); g.fillRect(k * 128, 116, 128, 12); g.save(); g.translate(k * 128 + 64, 68); g.scale(1.25, 1); word(t, 0, 0, 62, INK, { max: 96 }); g.restore(); });
+      ['200', '150', '100'].forEach((t, k) => { g.fillStyle = PAPER; g.fillRect(k * 128, 0, 128, 128); g.fillStyle = RED; g.fillRect(k * 128, 0, 128, 12); g.fillRect(k * 128, 116, 128, 12); g.save(); g.translate(k * 128 + 64, 68); g.scale(1.25, 1); word(t, 0, 0, 62, INK, { max: 96 }); g.restore(); });
       ['#767c88', '#c2bcb4', '#f1ece2'].forEach((f2, k) => { g.fillStyle = f2; g.fillRect(384 + k * (128 / 3), 0, 128 / 3 + 1, 128); });
     } else {
       g.scale(PW / DW, 1);

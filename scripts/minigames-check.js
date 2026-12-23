@@ -33,6 +33,7 @@
  */
 
 import { dirname, join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { answerQuadPicker, openPage as openOne } from '../tests/lib/page.js';
 import { ALL_MAPS } from '../src/maps/registry.js';
@@ -2875,6 +2876,14 @@ async function press(page, code, key, vk, ms = 60) {
   await send('keyUp');
 }
 
+/* A picture of the page, for somebody to look at: only where one is asked for. */
+async function snap(page, name) {
+  if (process.env.MG_SHOTS) {
+    const { data } = await page.cdp.send('Page.captureScreenshot', { format: 'png' }, page.sessionId);
+    await writeFile(`${process.env.MG_SHOTS}/${name}.png`, Buffer.from(data, 'base64'));
+  }
+}
+
 /* Straight to the garage, by the map's own address. */
 /* `unlock` opens the tracks that are the Steam game's, as they are there. */
 async function garaged({ unlock = false, ...opts }) {
@@ -2936,7 +2945,8 @@ async function sceneGt() {
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
-    for (let i = 0; i < 10; i += 1) {
+    const ups = await ev("return document.querySelectorAll('.gs.is-setup .gs-row').length - 1");
+    for (let i = 0; i < ups; i += 1) {
       await press(page, 'ArrowUp', 'ArrowUp', 38);
     }
     await press(page, 'ArrowRight', 'ArrowRight', 39);
@@ -2953,8 +2963,9 @@ async function sceneGt() {
     const w = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
     await w('keyDown');
     await until(`${GR} return r.player.speed > ${v0} + 2;`, 12000);
-    await w('keyUp');
+    /* (read with the foot still down: off it, a car at forty is losing speed) */
     const v1 = await ev(`${GR} return r.player.speed;`);
+    await w('keyUp');
     check('W is the right foot', v1 > v0 + 2, `${v0.toFixed(0)} then ${v1.toFixed(0)} m/s`);
     check('and the quad has not taken off or moved', await quadAt() === still);
     await press(page, 'KeyR', 'r', 82);
@@ -2964,13 +2975,46 @@ async function sceneGt() {
     const kept = await ev(`${GR} return { car: r.prefs.car, help: r.prefs.help, best: r.best && r.best.t, own: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car), raw: localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + '.raw'), last: r.player.last };`);
     check('a lap of practice is the best, and kept', kept.best > 55 && kept.best < 90 && JSON.parse(kept.own).t === kept.best && Math.abs(kept.best - kept.last) < 1e-6 && kept.help < 2, JSON.stringify(kept));
     check('with its own ghost to chase', await ev(`${GR} return Boolean(r.ghost && r.ghost.length > 20 && localStorage.getItem('webfpv.gt.ghost.v1.' + r.prefs.car));`));
+    /* the best goes by beside this lap from its first hundred metres, not
+     * from where the ring's own metres begin */
+    await ev("window.__stopAt = (r) => r.player.dist - (r.player.lap - 1) * r.R.length > 330; await window.__lapAt(30); return 1;");
+    /* (the laps above are run off the page's clock and the gap is painted by it) */
+    await until("const d = document.querySelector('.gt-delta'); return Boolean(d && !d.hidden);", 3000);
+    const gap = await ev("const d = document.querySelector('.gt-delta'); return d && !d.hidden ? d.textContent : '';");
+    check('the gap to the best is up a few hundred metres into the next', /^[+-]\d+\.\d\d$/.test(gap), gap);
+    /* R again, now with a lap behind it: what comes next is an out lap */
+    await press(page, 'KeyR', 'r', 82);
+    await until(`${GR} return r.player.lap === 0;`, 3000);
+    await ev("window.__stopAt = (r) => r.player.lap > 0 && r.player.dist % r.R.length > 90; await window.__lapAt(20); return 1;");
+    const after = await ev(`${GR} return { best: r.best.t, kept: JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)).t, lap: r.player.lap };`);
+    check('a run up to the line after R is not a lap of it', after.best === kept.best && after.kept === kept.best && after.lap === 1, JSON.stringify(after));
+
+    /* the best laps, over the pause, and the lap put on the list from there */
+    await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
+    check('practice has its best laps in the pause', /Best laps/.test(await ev("return window.__ui.items().map((i) => i.label).join(', ')")));
+    await ev("window.__ui.act('ride-laps'); return 1;");
+    const page2 = "const p = document.querySelector('.gt-over .gt-laps'); if (!p) return null; const b = p.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + 30); return { over: p.contains(t), text: p.textContent };";
+    await until("return Boolean(document.querySelector('.gt-over .ride-b-post'))", 10000);
+    const laps = await ev(page2);
+    check('they are up over it: three times to beat, the lap that was done, and the list it is for', Boolean(laps && laps.over && /Bronze.*Silver.*Gold/.test(laps.text) && laps.text.includes((kept.best % 60).toFixed(3))), JSON.stringify(laps));
+    await snap(page, 'gt-laps');
+    const says = await ev("const b = [...document.querySelectorAll('.gt-over .ride-b-tabs button')].find((e) => e.textContent === 'World'); b.click(); return document.querySelector('.gt-over .gt-which').textContent;");
+    check('Assisted, in words', /^Assisted laps/.test(says), says);
+    const put = await ev("return document.querySelector('.gt-over .ride-b-post').textContent;");
+    check('and a lap of practice can be posted', put.includes((kept.best % 60).toFixed(3)), put);
+    await press(page, 'Escape', 'Escape', 27);
+    check('Escape is the pause again', await until("return !document.querySelector('.gt-over') && window.__ui.screen === 'paused' && document.querySelectorAll('.gt-over').length === 0", 3000));
+    await ev("window.__ui.act('resume'); return 1;");
+    /* what to press, for what is in the hand */
+    const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
+    check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
     /* the help turned off is another list */
     while (await ev(`${GR} return r.prefs.help;`) !== 2) {
       await row('ride-mode');
       await ev("window.__ui.act('resume'); return 1;");
     }
     check('with the help off it is nobody\'s best yet', await ev(`${GR} return r.best === null && !r.player.lapOk;`));
-    await ev("window.__stopAt = (r) => r.player.lap === 4; await window.__lapAt(200, 0.93); return 1;");
+    await ev("window.__stopAt = (r) => r.player.lap === 3; await window.__lapAt(200, 0.93); return 1;");
     const two = await ev(`${GR} const g = (k) => JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car + k)); return { helped: g('').t, raw: g('.raw') && g('.raw').t, lap3: r.player.last };`);
     check('and a lap of it is kept apart, the helped one as it was', two.helped === kept.best && two.raw === two.lap3, JSON.stringify(two));
 
@@ -2994,12 +3038,28 @@ async function sceneGt() {
     check('on the grid, behind the lights', grid.phase === 'grid' && grid.cars >= 6 && grid.place > 1, JSON.stringify(grid));
     await ev("window.__stopAt = null; await window.__lapAt(30, 0.97); return 1;");
     const mid = await ev(`${GR} return { phase: r.race.phase, tower: document.querySelectorAll('.gt-tower .gt-row').length, p: document.querySelector('.gt-pos').textContent, v: r.player.speed };`);
+    /* off in a race: the lap is gone, and the page says so */
+    await ev(`${GR} r.race.events.push({ kind: 'off', car: r.player, t: r.race.clock, lost: true }); r.frame(16, null, false); return 1;`);
+    const lost = await ev("const n = document.querySelector('.gt-note'); return n.hidden ? '' : n.textContent;");
+    check('off with all four in a race says the lap will not count', /will not count/.test(lost), lost);
+    for (const [k, w] of [['yellow', /^Yellow flag/], ['blue', /^Blue flag/]]) {
+      await ev(`${GR} r.race.flagFor = () => '${k}'; return 1;`);
+      await until(`const e = document.querySelector('.gt-flag'); return !e.hidden && e.getBoundingClientRect().width > 40 && ${w}.test(e.textContent);`, 5000);
+      const f = await ev("return document.querySelector('.gt-flag').textContent");
+      await snap(page, `gt-${k}`);
+      check(`the ${k} flag is held out`, w.test(f), f);
+    }
+    await ev(`${GR} delete r.race.flagFor; return 1;`);
+    check('and put away when it is over', await until("return document.querySelector('.gt-flag').hidden", 5000));
     check('away, with the order down the side and the place on the page', mid.phase === 'race' && mid.tower >= 6 && /P\d/.test(mid.p) && mid.v > 5, JSON.stringify(mid));
     await ev('await window.__lapAt(500, 0.97); return 1;');
     check('the flag is the results', await until(`${GR} return r.state === 'done' && Boolean(document.querySelector('.gt-res'));`, 10000));
     const res = await ev(`${GR} const c = r.player; const t = [...document.querySelectorAll('.gt-table div')].map((d) => d.textContent); return { place: r.result.place, mine: r.result.list.indexOf(c) + 1, title: document.querySelector('.gt-res h2').textContent, rows: t.length, me: [...document.querySelectorAll('.gt-table div')].findIndex((d) => d.classList.contains('is-me')) + 1, best: c.best, facts: document.querySelector('.gt-res .gs-facts').textContent, sorted: r.result.list.filter((q) => q.done).every((q, i, a) => !i || q.finLap < a[i - 1].finLap || q.time + q.penalty >= a[i - 1].time + a[i - 1].penalty) };`);
     const word = ['', '1st', '2nd', '3rd'][res.place] || `${res.place}th`;
     check('the place on the title is the place in the table', res.place === res.mine && res.me - res.place <= 1 && res.me >= res.place && (res.place === 1 ? /You win/ : new RegExp(word)).test(res.title), JSON.stringify(res));
+    check('and which laps it was driven for', /, Assisted$/.test(await ev("return document.querySelector('.gt-res .gs-tag').textContent")), await ev("return document.querySelector('.gt-res .gs-tag').textContent"));
+    check('the best place is kept for how quick they were', await ev(`${GR} return r.placeSaid(0);`) === `Your best here: ${word}`, await ev(`${GR} return r.placeSaid(0);`));
+    await snap(page, 'gt-results');
     check('a slower lap than the best is not called a new one', !/New best/.test(res.title) || res.best < kept.best, res.title);
     check('everybody is in it, in the order of their times', res.rows >= grid.cars && res.sorted);
 
@@ -3023,9 +3083,20 @@ async function sceneGt() {
 
     await press(page, 'KeyG', 'g', 71);
     check('G is the garage', await until(`${GR} return r.state === 'garage';`, 5000));
+    /* a lap no car could do, off the reset there used to be */
+    const drop = await ev(`${GR} const k = 'webfpv.gt.best.v1.' + r.prefs.car; const was = localStorage.getItem(k); localStorage.setItem(k, JSON.stringify({ t: 21.4, splits: [], marks: [] })); r.sheet.draw(); const said = document.querySelector('.gs.is-setup').textContent; const gone = localStorage.getItem(k) === null; localStorage.setItem(k, was); r.sheet.draw(); return { gone, said };`);
+    check('a best no car could have done is dropped, and there are times to beat', drop.gone && !/21\.4/.test(drop.said) && /To beat: Bronze/.test(drop.said), JSON.stringify(drop).slice(0, 300));
+    /* over the line first with something to be added */
+    const pen = await ev(`${GR} r.start(false); r.player.place = 1; r.player.penalty = 5; r.over({ car: r.player, time: 100 }); const t = [document.querySelector('.gt-call').textContent, document.querySelector('.gt-note').textContent]; r.player.penalty = 0; r.over({ car: r.player, time: 100 }); t.push(document.querySelector('.gt-call').textContent); r.garage(); return t;`);
+    check('nobody has won with a penalty still to add', pen[0] === 'Finish!' && /^5 seconds to add/.test(pen[1]) && pen[2] === 'You win!', pen.join(' / '));
     check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gs.is-setup').textContent.includes(b.t.toFixed(3).slice(-3));`));
     await row('ride-stop');
     check('Film from a quad is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
+    /* twenty friends and twelve bodies, the far ones there first */
+    const crowd = await ev(`const D = window.__downhill(); const cam = D.hours.map.post.camera.position; const C = D.course; let at = 0; for (let i = 0, b = 1e9; i < C.n; i += 1) { const d = Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z); if (d < b) { b = d; at = i; } }
+      const now = performance.now(); let out = []; for (let turn = 0; turn < 4; turn += 1) { out = []; for (let q = 19; q >= 0; q -= 1) { const i = (at + Math.round((8 + q * 14) / C.step)) % C.n; const yaw = Math.atan2(-C.hz[i], C.hx[i]); const pose = { ride: 0x20, spinning: false, resets: 0, px: C.x[i], py: C.y[i], pz: C.z[i], qx: 0, qy: Math.sin(yaw / 2), qz: 0, qw: Math.cos(yaw / 2) }; const drawn = D.guest(700 + q, pose, 'Friend ' + q, now + turn * 50, 0); out.push([Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z), drawn]); } }
+      const near = out.filter((o) => o[1]).map((o) => o[0]); const far = out.filter((o) => !o[1]).map((o) => o[0]); return { near: near.length, far: far.length, worst: Math.max(...near), best: Math.min(...far) };`);
+    check('more friends than cars: the nearest are drawn, and the rest have no name in the air', crowd.near >= 8 && crowd.far > 0 && crowd.near + crowd.far === 20 && crowd.worst < crowd.best + 16, JSON.stringify(crowd));
     check('and the page of the car has gone with it', await ev("return !document.querySelector('.gt') && window.__ui.screen === 'flight'"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const back = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
@@ -3165,14 +3236,16 @@ async function sceneGtWheel() {
   }
 }
 
-/* One game, five circuits: another one from the garage, and each has its own
- * bests. */
+/* One game, many circuits: another one from the garage, and each has its own
+ * bests. The surveyed ones are the Steam game's, which has no board on the
+ * page: that a list is asked for by its circuit is sceneGt's to say. */
 async function sceneGtTrack() {
   console.log('gttrack: another circuit from the garage');
-  const { page, ev, until } = await garaged({ unlock: true, width: 1280, height: 720 });
+  const { page, ev, until } = await garaged({ width: 1280, height: 720, seed: ['window.webfpvDesktop = {};'] });
   const on = (id, state) => until(`${GR} return Boolean(r && r.R && r.R.id === '${id}' && r.state === '${state}');`, 150000);
   try {
-    await ev(`${GR} r.sheet.turn(0, 1); return 1;`);
+    /* (which comes after which is the garage's own business) */
+    await ev(`${GR} for (let i = 0; i < 12 && (!i || r.prefs.track !== 'gteifel'); i += 1) r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
     check('the Track row turns, and shows the circuit from above', /Eifelwald.*20\.8 km/.test(said) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
@@ -3185,12 +3258,54 @@ async function sceneGtTrack() {
     await onePaint(ev);
     const tag = await ev("return document.querySelector('.gt-res .gs-tag').textContent;");
     check('the results name it', /Parco Veloce, 1 lap/.test(tag), tag);
-    await until("return document.querySelector('.ride-b-tabs') !== null", 8000);
-    check('the board is asked for its own list', await until("return /hill=gtparco/.test(window.__rideAsked.at(-1) || '')", 10000), await ev("return window.__rideAsked.at(-1) || ''"));
+    check('and the Steam game asks the board for nothing', await ev("return document.querySelector('.ride-b-tabs') === null && window.__rideAsked.length === 0"));
+    check('its place and its best are its own', await ev(`${GR} return /Your best here/.test(r.placeSaid(r.level)) && Object.keys(localStorage).some((k) => k.startsWith('webfpv.gt.best.v1.gtparco.'));`));
     await ev(`${GR} r.garage(); while (r.prefs.track !== 'gtring') r.sheet.turn(0, 1); [...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => b.textContent === 'Practice').click(); return 1;`);
     check('and back again, to practise', await on('gtring', 'race') && await ev(`${GR} return r.race.practice;`));
     const errs = pageErrors(page);
     check('no errors on the page, nor from a shader', errs.length === 0, errs.slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
+/* The cup: five races on the circuits there are, from the garage's own button,
+ * the points after each, and one that is begun gone on with. */
+async function sceneGtCup() {
+  console.log('gtcup: five races and the points for them');
+  const { page, ev, until } = await garaged({ width: 1280, height: 720, seed: ['window.webfpvDesktop = {};'] });
+  const button = (words) => ev(`const b = [...document.querySelectorAll('.gs button')].find((e) => e.textContent === ${JSON.stringify(words)} && e.offsetParent); if (b) b.click(); return Boolean(b);`);
+  const on = (id, state) => until(`${GR} return Boolean(r && r.R && r.R.id === '${id}' && r.state === '${state}');`, 150000);
+  const cup = () => ev("return JSON.parse(localStorage.getItem('webfpv.gt.cup.v1'))");
+  try {
+    await ev(`${GR} r.prefs.help = 0; r.prefs.level = 0; r.sheet.draw(); return 1;`);
+    check('the garage has a cup', await button('Cup'));
+    check('and it is a race, on the first of its circuits', await on('gtring', 'race'));
+    const c = await cup();
+    check('five of them, on five circuits', c.races.length === 5 && new Set(c.races.map((r) => r.id)).size === 5 && c.at === 0, JSON.stringify(c.races));
+    await ev(`${GR} r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(200, 0.93); return 1;`);
+    check('run to the flag', await on('gtring', 'done'));
+    const one = await ev("const t = [...document.querySelectorAll('.gt-res .ride-b-tabs button')].map((b) => b.textContent); return { tabs: t.join(), tag: document.querySelector('.gt-res .gs-tag').textContent, go: document.querySelector('.gt-res .gs-go').textContent, board: Boolean(document.querySelector('.gt-board')) };");
+    check('the results are a race of the cup, with the next one under the finger', one.tabs === 'Race,Cup' && one.tag === 'Cup, race 1 of 5' && one.go === 'Next race' && !one.board, JSON.stringify(one));
+    await ev("[...document.querySelectorAll('.gt-res .ride-b-tabs button')][1].click(); return 1;");
+    const table = await ev("return [...document.querySelectorAll('.gt-res .gt-table')].filter((t) => t.offsetParent).map((t) => [...t.children].map((d) => d.lastChild.textContent).join())");
+    const kept = await cup();
+    check('the cup is points for places', table.length === 1 && /^25,18,15/.test(table[0]) && kept.at === 1, `${table.join(' | ')}`);
+    await snap(page, 'gt-cup');
+    await button('Set up');
+    const garage = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent).join()");
+    check('and the garage has it to go on with', /Cup, race 2 of 5/.test(garage), garage);
+    await snap(page, 'gt-garage-cup');
+    await button('Cup, race 2 of 5');
+    check('which is the next circuit, and its race', await on(c.races[1].id, 'race') && await ev(`${GR} return r.cup.at === 1 && r.laps === ${c.races[1].laps} && r.race.cars.length === ${c.rivals + 1};`));
+    /* and the last of them, as if the others had been run */
+    await ev(`${RIDES} ${DRIVE} ${GR} r.cup.at = 4; r.cup.points[r.player.name] = 90; r.laps = 1; r.race.laps = 1; window.__stopAt = null; await window.__lapAt(300, 0.93); return 1;`);
+    check('the last race is the end of it', await on(c.races[1].id, 'done') && await cup() === null);
+    const end = await ev("return { title: document.querySelector('.gt-res h2').textContent, go: document.querySelector('.gt-res .gs-go').textContent, on: document.querySelector('.gt-res .ride-b-tabs .is-on').textContent };");
+    check('with a winner', /^You win the cup!/.test(end.title) && end.go === 'Another cup' && end.on === 'Cup', JSON.stringify(end));
+    await snap(page, 'gt-cup-end');
+    const errs = pageErrors(page);
+    check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   } finally {
     await page.close();
   }
@@ -3247,7 +3362,7 @@ async function sceneGtHours() {
 }
 
 async function sceneGtTouch() {
-  for (const [w, h] of [[844, 390], [1024, 768]]) {
+  for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
     console.log(`gttouch: the race car on the glass at ${w} by ${h}`);
     const { page, ev, until } = await garaged({ width: w, height: h, touch: true });
     const q = (c) => `const e = document.querySelector('${c}'); if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2; const t = document.elementFromPoint(x, y); return { x, y, w: b.width, h: b.height, on: b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1, top: Boolean(t && (t === e || e.contains(t))), hit: t ? t.className : '' };`;
@@ -3262,6 +3377,18 @@ async function sceneGtTouch() {
         at[k] = await ev(q(c));
       }
       check('the wheel, both pedals, the camera and the reset are there and on top', Object.values(at).every((a) => a && a.on && a.top && a.w >= 44 && a.h >= 30), JSON.stringify(at));
+      /* what is read is clear of what is pressed, and of the lamps */
+      const over = (list) => ev(`const box = (c) => { const e = document.querySelector(c); if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return b.width ? b : null; }; return ${JSON.stringify(list)}.filter(([a, b]) => { const p = box(a); const q = box(b); return !p || !q || (p.left < q.right - 2 && q.left < p.right - 2 && p.top < q.bottom - 2 && q.top < p.bottom - 2); }).map((q) => q.join(' and '));`);
+      await snap(page, `gt-touch-${w}`);
+      const hid = await over([['.gt-speed b', '.gt-t-brake'], ['.gt-speed b', '.gt-t-gas'], ['.gt-gear', '.gt-t-brake']]);
+      check('the speed and the gear are clear of the pedals', hid.length === 0, hid.join(', '));
+      await ev(`${GR} r.prefs.rivals = 5; r.start(false); return 1;`);
+      await until(`${GR} return r.race.lights >= 2;`, 20000);
+      await snap(page, `gt-lights-${w}`);
+      const dark = await over([['.gt-tip', '.gt-lights'], ['.gt-tip', '.gt-slip'], ['.gt-tip', '.gt-t-gas'], ['.gt-lights', '.gt-slip'], ['.gt-lights', '.gt-tower'], ['.gt-slip', '.gt-t-back'], ['.gt-tip', '.gt-speed b']]);
+      check('the first tip leaves the start lights, the place and the pedals to be seen', dark.length === 0, dark.join(', '));
+      await ev(`${GR} r.start(true); return 1;`);
+      await sleep(300);
       const plates = await ev("return [...document.querySelectorAll('.touch-plate')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).length");
       check('and the quad\'s thumb plates are put away', plates === 0, String(plates));
       const touch = (type, points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }, page.sessionId);
@@ -3283,6 +3410,7 @@ async function sceneGtTouch() {
       await until("return Boolean(document.querySelector('.gt-res'))", 5000);
       await sleep(300);
       const f = await fits();
+      await snap(page, `gt-touch-results-${w}`);
       check('the results are on the glass too', f.on && f.scroll && !f.small, JSON.stringify(f));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -3297,7 +3425,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Leave, While you play, Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?Film from a quad, Settings$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Leave, While you play, Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?(Best laps, )?Film from a quad, Settings$/;
 
 /*
  * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly
@@ -3969,6 +4097,7 @@ try {
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
+  if (wanted('gtcup')) await sceneGtCup();
   if (wanted('gthours')) await sceneGtHours();
   if (wanted('menu')) await sceneMenu();
   if (wanted('afterpause')) await sceneAfterPause();

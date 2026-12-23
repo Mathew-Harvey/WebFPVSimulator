@@ -172,6 +172,7 @@ export const WORDS = Object.freeze({
  *
  *   go    [the words, what it does]: the yellow one, another go
  *   setUp, film   what those two do; without a film there is no button
+ *   extra [the words, what it does]: a button only one of them has, or none
  *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
  *
  * The order, the words and the keys are here and nowhere else: R, G, F,
@@ -184,7 +185,7 @@ export const WORDS = Object.freeze({
  * keys and the pad once it is up.
  */
 export function resultActs(panel, {
-  go, setUp, film = null, pedal = false,
+  go, setUp, film = null, extra = null, pedal = false,
 }) {
   const first = make('div', 'gs-acts');
   const more = make('div', 'gs-acts gs-more');
@@ -205,6 +206,9 @@ export function resultActs(panel, {
   put(WORDS.setUp, 'KeyG', room ? '' : 'G', setUp);
   if (film) {
     put(WORDS.film, 'KeyF', 'F', film);
+  }
+  if (extra) {
+    put(extra[0], '', '', extra[1]);
   }
   const leave = put(WORDS.leave, '', '', () => pageShell.leave());
   leave.dataset.key = 'Esc';

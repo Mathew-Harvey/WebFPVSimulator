@@ -5386,6 +5386,7 @@ const GROUND = {
     mode: ['Help', 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.'],
     more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
+    laps: 'Yours in every car, the times to beat, and everybody\'s. Post a lap from here.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad.',
     ends: 'Ends the race.',
@@ -5393,7 +5394,7 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls', 'ride-laps']);
 
 /* Every map that is one of their tracks: Freestyle lists them after the
  * places made to fly in (src/picker/picker.js). */
@@ -5442,6 +5443,7 @@ function groundItems(kind, room = false, now = null, exit = null, own = false) {
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
+    ...(G.laps && now && now['ride-laps'] ? [row('Best laps', 'ride-laps', G.laps)] : []),
     /* B is a room's key: alone it is no key at all, and the row said it was */
     row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', room ? `${G.stop} B does the same.` : G.stop),
   ].filter((r) => r && (r.action !== 'ride-garage' || !now || now['ride-garage'] !== false));

@@ -104,7 +104,7 @@ export class Kit {
       return;
     }
     if (this.cars) {
-      this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
+      this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), paint);
     } else {
       this.racers().catch(() => {
         this.wait = null;

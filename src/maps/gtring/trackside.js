@@ -124,12 +124,27 @@ const NEAR = {
   s: 0, d: 0, i: 0, j: 0, t: 0, at: -1,
 };
 function offRoad(C, x, z, r) {
-  return !nearest(x, z, -1, NEAR) || Math.abs(NEAR.d) > C.edge[NEAR.d < 0 ? 0 : 1][NEAR.i] + r;
+  if (!nearest(x, z, -1, NEAR)) {
+    return true;
+  }
+  const e = C.edge[NEAR.d < 0 ? 0 : 1];
+  const i = NEAR.i;
+  return Math.abs(NEAR.d) > Math.max(e[(i + C.n - 1) % C.n], e[i], e[(i + 1) % C.n], e[(i + 2) % C.n]) + r;
 }
 
 /* The corners worth sitting at: the tightest, no two together. */
-function watched(C, n) {
+function watched(C, n, spots) {
   const out = [];
+  /* a place may say itself where people go to watch, by the lap */
+  for (const s of spots || []) {
+    const c = C.corners.reduce((a, b) => (Math.abs(b.apex - s) < Math.abs(a.apex - s) ? b : a));
+    if (!out.includes(c)) {
+      out.push(c);
+    }
+  }
+  if (out.length) {
+    return out;
+  }
   const list = C.corners.filter((c) => c.radius < 120).sort((a, b) => a.radius / (0.5 + a.turn) - b.radius / (0.5 + b.turn));
   for (const c of list) {
     if (out.length < n && out.every((o) => Math.abs(o.apex - c.apex) > 170)) {
@@ -173,8 +188,9 @@ function bank(B, C, G, R, c, n, tools) {
   }
   for (let q = -len / 2; q <= len / 2; q += len / 3) {
     const s = c.apex + q;
-    pointAt(s, sg * (C.edge[side][at(s)] + 2.4), p);
-    if (free(p.x, p.z, 1)) {
+    const e = [-4, -2, 0, 2, 4].map((o) => C.edge[side][at(s + o)]);
+    pointAt(s, sg * (Math.max(...e) + 2.4), p);
+    if (free(p.x, p.z, 1) && offRoad(C, p.x, p.z, 0.3)) {
       flag(p.x, G.floor(p.x, p.z), p.z, 5.2, teams[Math.floor(R.next() * teams.length)]);
     }
   }
@@ -199,7 +215,7 @@ function bank(B, C, G, R, c, n, tools) {
 }
 
 /* The marshals' hut before a corner, the corner's name on a board past it,
- * and 150 100 50 where the brakes are used in earnest. */
+ * and 200 150 100 where the brakes are used in earnest. */
 function manned(B, C, G, take, free, known) {
   const p = {};
   const at = (s) => Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
@@ -220,8 +236,15 @@ function manned(B, C, G, take, free, known) {
     }
     if (c.name && c.name !== last) {
       last = c.name;
-      const s = c.s0 - 42;
-      pointAt(s, sg * (C.edge[side][at(s)] + 1.5), p);
+      let s = c.s0 - 42;
+      /* clear of the wall, and of what the wall does next */
+      let off = known ? 1.9 : 1.5;
+      pointAt(s, sg * (C.edge[side][at(s)] + off), p);
+      for (let q = 0; known && q < 27 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3)); q += 1) {
+        off = 1.9 + (q % 3) * 0.8;
+        s = c.s0 - 42 + [0, -8, 8, -16, 16, -24, -32, -40, -48][Math.floor(q / 3)];
+        pointAt(s, sg * (C.edge[side][at(s)] + off), p);
+      }
       if (free(p.x, p.z, 1)) {
         B.names.push({ x: p.x, y: p.y + 2.35, z: p.z, w: 3.6, h: 0.9, hx: -p.hx, hz: -p.hz, text: c.name.toUpperCase() });
         for (const o of [-1.5, 1.5]) {
@@ -230,7 +253,7 @@ function manned(B, C, G, take, free, known) {
       }
     }
     if (c.radius < 62 && run > 190) {
-      [150, 100, 50].forEach((m) => {
+      [200, 150, 100].forEach((m) => {
         const s = c.s0 - m + 14;
         pointAt(s, sg * (C.edge[side][at(s)] + 1.1), p);
         B.prints.push({ x: p.x, y: p.y + 1.75, z: p.z, w: 0.9, h: 1.3, print: `b${m}`, hx: -p.hx, hz: -p.hz, post: true });
@@ -247,13 +270,13 @@ function chalk(B, C, R, list) {
   const put = (s, i) => {
     const h = C.half[Math.floor(s / C.step) % C.n];
     B.chalk.push({
-      s, d: R.range(-0.45, 0.45) * h, w: R.range(3.2, 5.4), t: i % CHALKS, turn: R.range(-0.16, 0.16) + (R.chance(0.3) ? Math.PI : 0), c: Math.floor(R.next() * 4),
+      s, d: R.range(-0.45, 0.45) * h, w: R.range(3.8, 6), t: i % CHALKS, turn: R.range(-0.16, 0.16) + (R.chance(0.3) ? Math.PI : 0), c: R.chance(0.6) ? 0 : Math.floor(R.next() * 4),
     });
   };
   let i = 0;
   for (const c of list) {
-    for (let k = 0; k < 7; k += 1) {
-      put((c.s0 - 70 + k * 21 + R.range(-6, 6) + C.length) % C.length, i);
+    for (let k = 0; k < 12; k += 1) {
+      put((c.s0 - 96 + k * 15 + R.range(-5, 5) + C.length) % C.length, i);
       i += 5;
     }
   }
@@ -304,7 +327,8 @@ export function dressReal(B, C, set, R, G, tools) {
   B.spans = [];
   B.names = [];
   B.chalk = [];
-  B.clear = [];
+  /* ./sights.js may have asked for some already */
+  B.clear = B.clear || [];
   /* one that has been surveyed has its own of all this (./places.js) */
   const known = C.things.length > 0;
   if (!known) {
@@ -315,7 +339,7 @@ export function dressReal(B, C, set, R, G, tools) {
       castle(B, G, tools.gaps, tools.take, set.castle.x, set.castle.z);
     }
   }
-  const list = watched(C, set.banks || (C.length > 9000 ? 22 : 9));
+  const list = watched(C, set.banks || (C.length > 9000 ? 22 : 9), set.spots);
   const each = Math.floor(1900 / list.length);
   manned(B, C, G, tools.take, tools.free, known);
   for (const c of list) {

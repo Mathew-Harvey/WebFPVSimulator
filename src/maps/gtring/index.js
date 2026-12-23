@@ -58,7 +58,7 @@ import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
 import {
-  fabricMeshes, paneOf, peakMesh, turnPanes, turning, wireMesh,
+  fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
@@ -79,6 +79,7 @@ import { drivenOf } from './driven.js';
 import { venueWorks } from './venue.js';
 import { litCars } from './venuenight.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
+import { LapWire } from '../../net/lapwire.js';
 import { GUESTS, buildCars } from './cars.js';
 
 /* The judge's slot for this page's own car; the guests' follow it. */
@@ -342,7 +343,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     points: down,
     low: lowest - 8,
     high: lowest + (highest - lowest) * 0.7 + 10,
-    mist: set.real ? 0.2 : 0.14,
+    mist: sky.mist ?? (set.real ? 0.2 : 0.14),
     follow: set.real ? 520 : 0,
     sunAir: sky.air,
     nearHalf: 38,
@@ -372,6 +373,10 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);
   }
+  const keep = B.keep ? keepMesh(B.keep, sky) : null;
+  if (keep) {
+    map.scene.add(keep.mesh);
+  }
   const cars = V ? V.cars(M, (fx) => veilInk(map.post, fx), () => (map.downhill && map.downhill.drifters ? map.downhill.drifters.guests.list : [])) : buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
   map.scene.add(cars.group);
   map.traffic = M.traffic;
@@ -399,6 +404,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     const now = performance.now();
     light.drift(now);
     thin(shell.camera.position);
+    if (keep) {
+      keep.from(shell.camera.position.x, shell.camera.position.z);
+    }
     if (wood) {
       const eye = shell.camera.position;
       wood.frame(eye);
@@ -420,6 +428,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         /* who has a light on in a window, and how the mountain stands */
         lit = hours.sky;
         fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (keep && lit.hills) {
+          keep.tone(sky.hills.near, lit.hills.near);
+        }
         if (peak && lit.hills) {
           peak.tone(sky.hills.far, lit.hills.far);
         }
@@ -474,6 +485,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     wire.dispose();
     fabric.dispose();
     wheel.dispose();
+    if (keep) {
+      keep.dispose();
+    }
     if (peak) {
       peak.dispose();
     }
@@ -560,13 +574,18 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
             asked = false;
           });
         }
-        return;
+        return true;
       }
-      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
-      if (i >= 0) {
+      const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), kit, shell.camera.position);
+      if (i >= 0 && i < GUESTS) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
+      /* false for one there is no car left to draw as */
+      return i < 0 || cars.guests[i].k >= 0;
     },
+    /* where somebody is, for a room, on a circuit longer than a pose is
+     * wide: src/net/lapwire.js */
+    wire: set.real ? new LapWire(C) : null,
     sweep(now) {
       cars.guestSweep(now);
       if (this.drifters) {

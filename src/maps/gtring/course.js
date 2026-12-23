@@ -77,6 +77,7 @@
  */
 
 import { CIRCUITS } from './circuits.js';
+import { LINES } from './lines.js';
 
 /* PAINT, by the letter it is written with in the surveys: red, white, green,
  * yellow, blue, black, concrete left bare, dry grass or worn turf, and the
@@ -297,6 +298,35 @@ function racingLine(R, room) {
     }
   }
   return ease(D, 2);
+}
+
+/*
+ * The quickest line, where scripts/gt-lines.js has learnt it (./lines.js): a
+ * curve through its points, kept off the white lines by the same `room`.
+ * Null where it has not, or the road has been measured again since and is
+ * another length.
+ */
+function learnt(R, C) {
+  const L = LINES[C.id];
+  if (!C.data || !L || Math.abs(L.length - R.length) > 3) {
+    return null;
+  }
+  const V = unpack(L.d, 100);
+  const m = V.length;
+  const D = new Float64Array(R.n);
+  for (let i = 0; i < R.n; i += 1) {
+    const u = (i * m) / R.n;
+    const j = Math.floor(u);
+    const t = u - j;
+    const a = V[(j + m - 1) % m];
+    const b = V[j];
+    const c = V[(j + 1) % m];
+    const d = V[(j + 2) % m];
+    const most = R.half[i] - C.room;
+    const v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    D[i] = Math.max(-most, Math.min(most, v));
+  }
+  return D;
 }
 
 /*
@@ -839,6 +869,44 @@ function folded(R) {
   }
 }
 
+/*
+ * NO WALL RUNS STRAIGHT AT THE ROAD. Read off square to the road, a run off
+ * that opens out in a couple of metres, or the tongue of it between two parts
+ * of the lap, is a wall end on to whoever comes along the edge. A real one is
+ * brought out at a slant, so the edge opens and closes by no more than SLANT
+ * metres for each one along it, and stops short of the middle a bend goes
+ * round, where square to the road is every way at once. Only ever nearer the
+ * road, never further.
+ */
+const SLANT = 1.2;
+function eased(R) {
+  const { n, k, step } = R;
+  for (const side of [0, 1]) {
+    const sg = side ? 1 : -1;
+    const E = R.edge[side];
+    const was = E.slice();
+    for (let i = 0; i < n; i += 1) {
+      E[i] = Math.max(Math.min(E[i], R.half[i] + 0.6), Math.min(E[i], 0.86 / Math.max(0.001, sg * k[i])));
+    }
+    const more = (i) => SLANT * step * Math.max(0.1, 1 - sg * k[i] * E[i]);
+    for (let q = 0; q < 2 * n; q += 1) {
+      const i = q % n;
+      const j = (i + 1) % n;
+      E[j] = Math.min(E[j], E[i] + more(i));
+    }
+    for (let q = 2 * n; q > 0; q -= 1) {
+      const j = q % n;
+      const i = (q - 1) % n;
+      E[i] = Math.min(E[i], E[j] + more(j));
+    }
+    for (let i = 0; i < n; i += 1) {
+      if (was[i] - E[i] > 0.7) {
+        R.open[side][i] = 0;
+      }
+    }
+  }
+}
+
 /* What a road with nothing measured beside it has beside it: nothing. */
 function bare(R) {
   R.fall = pair(() => new Float64Array(R.n));
@@ -969,7 +1037,7 @@ export function ring() {
   };
   RING = R;
   R.real = Boolean(C.real);
-  R.lineD = (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
+  R.lineD = learnt(R, C) || (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
   R.kerbGap = pair(() => new Float64Array(n));
   R.kerbInk = pair(() => new Uint16Array(n));
   R.hump = pair(() => ({ from: new Float64Array(n), wide: new Float64Array(n), ink: new Uint16Array(n) }));
@@ -1009,6 +1077,7 @@ export function ring() {
 
   if (M) {
     folded(R);
+    eased(R);
   }
   /* no two walls in one place: never past half way to another part of the
    * lap */
@@ -1385,6 +1454,39 @@ export function pointAt(s, d, out) {
   return out;
 }
 
+/*
+ * HOW FAR PAST THE EDGE a wall stands at point i, measured straight across
+ * the road, and how thin it is there. The edge mostly runs along with the
+ * road. Where the run off opens out or closes in, "across the road" is a
+ * slant across the wall, and a wall set back by a hand's width that way would
+ * be in the way of a car still inside the edge: so it stands further back and
+ * is thinner. Where two parts of the lap share the ground there is one line
+ * for the two of them, and each one's wall is on it.
+ */
+export function offEdge(C, side, i, out) {
+  const sg = side ? 1 : -1;
+  let along = 1;
+  let bow = 0;
+  for (let q = -2; q < 2; q += 1) {
+    const a = (i + q + C.n) % C.n;
+    const b = (a + 1) % C.n;
+    const da = sg * C.edge[side][a];
+    const db = sg * C.edge[side][b];
+    const x = C.x[b] - C.hz[b] * db - C.x[a] + C.hz[a] * da;
+    const z = C.z[b] + C.hx[b] * db - C.z[a] - C.hx[a] * da;
+    const l = Math.sqrt(x * x + z * z);
+    if (l > 0.01) {
+      along = Math.min(along, Math.abs(x * C.hx[i] + z * C.hz[i]) / l);
+      /* and by how much the edge bows out from a straight length of it: a
+       * hand or two, sixty metres out from a tight bend */
+      bow = Math.max(bow, (l * l * Math.abs(C.k[a])) / (8 * Math.max(1, 1 - sg * C.k[a] * C.edge[side][a])));
+    }
+  }
+  out.d = C.open[side][i] ? 0 : Math.max(RAIL.back, Math.min(1.9, (0.42 + bow) / Math.max(0.1, along) - 0.7));
+  out.r = Math.max(0.09, Math.min(0.3, (0.7 + out.d) * along - 0.27 - bow));
+  return out;
+}
+
 /* A grid of which points of the line are near where, CELL metres square. */
 const CELL = 16;
 /* A real one's woods begin further out than that, and ask. */
@@ -1443,6 +1545,20 @@ export function nearest(x, z, hint, out) {
         best = e;
         at = i;
       }
+    }
+    /* the nearest of the nine is the last of them: it is further on yet, as
+     * it is right across the outside of a hairpin */
+    const way = at === (hint + 4) % n ? 1 : (at === (hint - 4 + n) % n ? n - 1 : 0);
+    for (let q = 0; way && q < 60; q += 1) {
+      const i = (at + way) % n;
+      const dx = x - R.x[i];
+      const dz = z - R.z[i];
+      const e = dx * dx + dz * dz;
+      if (e >= best) {
+        break;
+      }
+      best = e;
+      at = i;
     }
   } else {
     const list = cells().get(cellKey(x, z));

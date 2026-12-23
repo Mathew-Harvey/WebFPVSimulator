@@ -27,9 +27,11 @@ import * as THREE from 'three';
 import { treeMeshes } from './trees.js';
 
 const SQUARE = 96;
+/* How many squares a side are drawn as one from far off. */
+const GANG = 4;
 /* Inside this the ones with every leaf on, outside it the same trees with
  * fewer: a square at a time, so it is one to four squares of them. */
-const CLOSE = { low: 0, medium: 26, high: 44 };
+const CLOSE = { low: 0, medium: 26, high: 36 };
 const NEAR = { low: 84, medium: 128, high: 190 };
 const FAR = { low: 620, medium: 900, high: 1300 };
 /* The height the near ones are modelled at. */
@@ -50,7 +52,14 @@ const PLAIN = {
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
   oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
-  gum: { n: 5, rings: [[0, 0.016, 0xc8beae], [0.5, 0.014, 0xe2d8c8], [0.5, 0.1, 0x3c5852], [0.66, 0.26, 0x64825f], [0.84, 0.2, 0x93a878], [0.98, 0.05, 0xc6cd98]] },
+  /* a gum is not one crown but three or four heads at the ends of its arms,
+   * and is told from all other trees by the sky between them */
+  gum: {
+    n: 4,
+    heads: [[0, 0, 0.7, 0.95, 0.13], [0.17, 0.06, 0.5, 0.75, 0.13], [-0.13, 0.14, 0.58, 0.84, 0.115], [-0.05, -0.19, 0.54, 0.77, 0.12]],
+    paint: [0x4c6a55, 0x7f9a68, 0xc3ca8c],
+    stem: [0.32, 0.017, 0xe2d8c8],
+  },
   pine: { n: 5, rings: [[0, 0.018, 0x8a5644], [0.66, 0.013, 0xa86c50], [0.66, 0.12, 0x1f463c], [0.77, 0.29, 0x376741], [0.9, 0.22, 0x648f45], [1.0, 0.07, 0xa9b455]] },
   plane: { n: 5, rings: [[0, 0.02, 0xcfc6ae], [0.32, 0.018, 0xcfc6ae], [0.32, 0.2, 0x33604c], [0.42, 0.26, 0x5a8c48], [0.86, 0.25, 0x93b64c], [0.98, 0.12, 0xcdd66a]] },
 };
@@ -62,12 +71,70 @@ const shadeOf = (hex) => {
   }
   return shades.get(hex);
 };
-function plainInto(q, t) {
+/* A far tree in several heads: each two cones foot to foot, bright on top, on
+ * an arm of three sides from where the trunk parts. */
+function headsInto(q, t, P, low) {
+  const ca = Math.cos(t.spin);
+  const sa = Math.sin(t.spin);
+  const s = 0.9 + 0.2 * (((t.x * 7.3 + t.z * 3.1) % 1 + 1) % 1);
+  const put = (x, y, z, nx, ny, nz, c) => {
+    const [r, g, b] = shadeOf(c);
+    q.pos.push(t.x + (x * ca - z * sa) * t.h, t.y + y * t.h, t.z + (x * sa + z * ca) * t.h);
+    q.nor.push(nx * ca - nz * sa, ny, nx * sa + nz * ca);
+    q.col.push(r * s, g * s, b * s);
+    q.n += 1;
+    return q.n - 1;
+  };
+  const arm = (x0, y0, z0, x1, y1, z1, r0, r1, c) => {
+    const at = q.n;
+    for (let i = 0; i < 3; i += 1) {
+      const a = i * 2.0944;
+      const [x, z] = [Math.cos(a), Math.sin(a)];
+      put(x0 + x * r0, y0, z0 + z * r0, x, 0, z, c);
+      put(x1 + x * r1, y1, z1 + z * r1, x, 0, z, c);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const a = at + i * 2;
+      const b = at + ((i + 1) % 3) * 2;
+      q.idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  };
+  const [fork, w, bark] = P.stem;
+  arm(0, -0.02, 0, 0, low ? 0.62 : fork, 0, w, w * 0.8, bark);
+  for (const [x, z, y0, y1, r] of P.heads) {
+    if (!low) {
+      arm(0, fork, 0, x, y0 + 0.06, z, w * 0.7, w * 0.35, bark);
+    }
+    const foot = put(x * 1.05, y0, z * 1.05, 0, -0.8, 0.6, P.paint[0]);
+    const ring = q.n;
+    for (let i = 0; i < P.n; i += 1) {
+      const a = (i / P.n) * 6.28318 + x * 9;
+      const m = r * (i % 2 ? 1.12 : 0.92);
+      put(x + Math.cos(a) * m, y0 + (y1 - y0) * (i % 2 ? 0.38 : 0.52), z + Math.sin(a) * m, Math.cos(a), 0.2, Math.sin(a), P.paint[1]);
+    }
+    const top = put(x, y1, z, 0, 1, 0, P.paint[2]);
+    for (let i = 0; i < P.n; i += 1) {
+      const a = ring + i;
+      const b = ring + ((i + 1) % P.n);
+      q.idx.push(foot, a, b, a, top, b);
+    }
+  }
+}
+function plainInto(q, t, low) {
   const P = PLAIN[t.kind];
+  if (P.heads) {
+    headsInto(q, t, P, low);
+    return;
+  }
   const { n } = P;
   const base = q.n;
-  const stem = P.rings.length - 4;
-  P.rings.forEach(([u, r, c], k) => {
+  /* one that stands in the open is seen to have a trunk */
+  if (t.open && P.rings.length === 4 && !P.stood) {
+    P.stood = [[0, 0.02, 0x5a463c], [P.rings[0][0], 0.018, 0x6d5448], ...P.rings];
+  }
+  const rings = (t.open && P.stood) || P.rings;
+  const stem = rings.length - 4;
+  rings.forEach(([u, r, c], k) => {
     const [cr, cg, cb] = shadeOf(c);
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
@@ -81,7 +148,7 @@ function plainInto(q, t) {
       q.col.push(cr * s, cg * s, cb * s);
     }
   });
-  for (let k = 0; k + 1 < P.rings.length; k += 1) {
+  for (let k = 0; k + 1 < rings.length; k += 1) {
     for (let i = 0; i < n; i += 1) {
       const j = (i + 1) % n;
       const a = base + k * n + i;
@@ -89,7 +156,7 @@ function plainInto(q, t) {
       q.idx.push(a, a + n, b, b, a + n, b + n);
     }
   }
-  q.n += P.rings.length * n;
+  q.n += rings.length * n;
 }
 
 /*
@@ -130,14 +197,30 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
   const S = new THREE.Vector3();
   const out = [];
   let turn = 0;
-  for (const q of squares.values()) {
+  /* A GANG OF SQUARES IS ONE THING from far off. Their plain trees lie in one
+   * set of buffers, a square's after a square's, so that all of them are
+   * one draw when none is near and each still has a draw of its own when one
+   * is. */
+  const gangs = new Map();
+  for (const [key, q] of squares) {
     turn += 1;
-    const far = { pos: [], nor: [], col: [], idx: [], n: 0 };
+    const i4 = Math.floor(Math.floor((key + 32768) / 65536) / GANG);
+    const j4 = Math.floor((key - Math.floor((key + 32768) / 65536) * 65536) / GANG);
+    const k4 = i4 * 65536 + j4;
+    let gang = gangs.get(k4);
+    if (!gang) {
+      gang = {
+        b: { pos: [], nor: [], col: [], idx: [], n: 0 }, parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, lo: Infinity, hi: -Infinity, is: -1,
+      };
+      gangs.set(k4, gang);
+    }
+    const far = gang.b;
+    const from = far.idx.length;
     const kinds = {};
     let lo = Infinity;
     let hi = -Infinity;
     for (const t of q.trees) {
-      plainInto(far, t);
+      plainInto(far, t, low);
       (kinds[t.kind] = kinds[t.kind] || []).push(t);
       lo = Math.min(lo, t.y);
       hi = Math.max(hi, t.y + t.h);
@@ -161,19 +244,47 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       near.push(m);
       group.add(m);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(far.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(far.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(far.col, 3));
-    g.setIndex(far.idx);
-    g.boundingSphere = ball;
-    const m = new THREE.Mesh(g, plain);
-    m.name = 'trees far';
-    m.receiveShadow = !low;
-    m.matrixAutoUpdate = false;
-    m.visible = false;
-    group.add(m);
-    out.push({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: m, is: -1, close: false });
+    const part = {
+      x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: null, is: -1, close: false,
+      /* a draw for two or three trees is not worth it till they are by you */
+      few: q.trees.length < 5 ? 0.3 : 1,
+    };
+    out.push(part);
+    gang.parts.push({ part, from, count: far.idx.length - from, ball });
+    gang.x0 = Math.min(gang.x0, q.x0);
+    gang.x1 = Math.max(gang.x1, q.x1);
+    gang.z0 = Math.min(gang.z0, q.z0);
+    gang.z1 = Math.max(gang.z1, q.z1);
+    gang.lo = Math.min(gang.lo, lo);
+    gang.hi = Math.max(gang.hi, hi);
+  }
+  const whole = [...gangs.values()];
+  for (const f of whole) {
+    const lie = (from, count, ball) => {
+      const g = new THREE.BufferGeometry();
+      for (const [nm, a] of Object.entries(f.at)) {
+        g.setAttribute(nm, a);
+      }
+      g.setIndex(f.index);
+      g.setDrawRange(from, count);
+      g.boundingSphere = ball;
+      const m = new THREE.Mesh(g, plain);
+      m.name = 'trees far';
+      m.receiveShadow = !low;
+      m.matrixAutoUpdate = false;
+      m.visible = false;
+      group.add(m);
+      return m;
+    };
+    f.at = {
+      position: new THREE.Float32BufferAttribute(f.b.pos, 3), normal: new THREE.Float32BufferAttribute(f.b.nor, 3), color: new THREE.Float32BufferAttribute(f.b.col, 3),
+    };
+    f.index = f.b.n > 65535 ? new THREE.Uint32BufferAttribute(f.b.idx, 1) : new THREE.Uint16BufferAttribute(f.b.idx, 1);
+    for (const p of f.parts) {
+      p.part.far = lie(p.from, p.count, p.ball);
+    }
+    f.far = f.parts.length > 1 ? lie(0, f.b.idx.length, new THREE.Sphere(new THREE.Vector3((f.x0 + f.x1) / 2, (f.lo + f.hi) / 2, (f.z0 + f.z1) / 2), Math.hypot(f.x1 - f.x0 + 12, f.hi - f.lo, f.z1 - f.z0 + 12) / 2)) : null;
+    f.b = null;
   }
   const c2 = closest * closest;
   const n2 = nearer * nearer;
@@ -195,7 +306,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         const dx = Math.max(q.x0 - lx, lx - q.x1, 0);
         const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
         const d = dx * dx + dz * dz;
-        const is = d < n2 ? 1 : (d < f2 ? 2 : 0);
+        const is = d < n2 * q.few ? 1 : (d < f2 ? 2 : 0);
         const close = d < c2;
         if (close !== q.close) {
           q.close = close;
@@ -205,10 +316,27 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         }
         if (is !== q.is) {
           q.is = is;
-          q.far.visible = is === 2;
           for (const m of q.near) {
             m.visible = is === 1;
           }
+        }
+      }
+      for (let i = 0; i < whole.length; i += 1) {
+        const f = whole[i];
+        let n = 0;
+        let near = 0;
+        for (let k = 0; k < f.parts.length; k += 1) {
+          const { is } = f.parts[k].part;
+          n += is === 2 ? 1 : 0;
+          near += is === 1 ? 1 : 0;
+        }
+        const all = f.far !== null && n > 1 && near === 0;
+        if (f.far) {
+          f.far.visible = all;
+        }
+        for (let k = 0; k < f.parts.length; k += 1) {
+          const q = f.parts[k].part;
+          q.far.visible = !all && q.is === 2;
         }
       }
     },
@@ -216,6 +344,11 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       for (const l of Object.values(shapes)) {
         for (const g of l.flat()) {
           g.dispose();
+        }
+      }
+      for (const f of whole) {
+        if (f.far) {
+          f.far.geometry.dispose();
         }
       }
       for (const q of out) {

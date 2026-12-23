@@ -5145,6 +5145,7 @@ export async function boot({ loading, bootStart, mapId }) {
   const watchQuat = new THREE.Quaternion();
   const BIKE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
   const mpDraw = (id, pose, pilot) => {
+    let drawn = true;
     /* A ribbon cutting room's game draws every pilot's ribbon from here. */
     if (fightGame && fightGame.room) {
       fightGame.remote(id, pose, pilot);
@@ -5168,7 +5169,7 @@ export async function boot({ loading, bootStart, mapId }) {
           view.downhill.unwire(pose);
         }
         const mate = together.surfMark(id);
-        view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1);
+        drawn = view.downhill.guest(id, pose, pilot.handle, ovNow, mate ? mate.kit : -1) !== false;
       }
       mpRiders.add(id);
     } else {
@@ -5183,7 +5184,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const d2 = dx * dx + dy * dy + dz * dz;
     /* The host's tag stays up however far: in a streamer room, the one the
      * viewers came to find. So does the tag of the pilot being watched. */
-    if (!gone || pose.quiet < 5000 || ovOn || id === watchId) {
+    if (drawn && (!gone || pose.quiet < 5000 || ovOn || id === watchId)) {
       mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
         ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, gone || (ovOn && ovKeep && ovPick && id !== ovPick));
     }
@@ -5608,10 +5609,13 @@ export async function boot({ loading, bootStart, mapId }) {
      * are still moving: a room's sea and its race do not stop for one of them,
      * and a car that froze in mid corner was a wall for the one behind. At
      * rest with a page up, or the game paused, it is told no more (Parked). */
+    /* a map too big for a pose's sixteen bits has its own way of saying
+     * where (src/net/lapwire.js) */
+    session.lay(same && view && view.downhill ? view.downhill.wire : null);
     const w = rideGame && !rideFilm() && same && (inAir || ui.screen === 'paused') ? rideGame.wire() : null;
     if (w) {
       if (!mpParked.at(w, !inAir || reading(rideGame), nowWall)) {
-        session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+        session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets + (w.backs || 0), 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
       }
     } else if (flying) {
       /* so that getting in is always told, parked where it was before or not */
@@ -12985,6 +12989,8 @@ export async function boot({ loading, bootStart, mapId }) {
           }
           return out;
         },
+        /* every word of a friend's since it was last asked, [{ by, marks }] */
+        heardMarks: () => together && together.takeMarks(),
         tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
         clear: at.downhill.clear,
         busy: () => !ui.nameDialog.hidden || document.body.classList.contains('is-lists'),
@@ -13091,6 +13097,12 @@ export async function boot({ loading, bootStart, mapId }) {
       /* over the pause, which waits under it with the pad and the keys taken */
       ui.overPage = true;
       rideGame.controls(() => {
+        ui.overPage = false;
+        ui.renderMenu();
+      });
+    } else if (rideGame && what === 'laps' && rideGame.bestLaps) {
+      ui.overPage = true;
+      rideGame.bestLaps(() => {
         ui.overPage = false;
         ui.renderMenu();
       });
@@ -13235,7 +13247,7 @@ export async function boot({ loading, bootStart, mapId }) {
     rideLate(room, st);
     if (rideGame && st.phase === 'count' && rideRoundN !== roundKey(room, st)) {
       rideRoundN = roundKey(room, st);
-      rideGame.gate(together.boardToLocal(st.goAt), st.n);
+      rideGame.gate(together.boardToLocal(st.goAt), st.n, st.rows);
     }
   }
   /* What the pause calls getting in here, or in the car what the car is. */

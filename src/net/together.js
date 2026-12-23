@@ -2094,6 +2094,12 @@ export function createTogether(shell) {
         break;
       case 'drMark':
         surfMarks.set(data.by, { marks: data.marks, kit: data.kit });
+        /* and every one of them in turn, for a game that says more than fits
+         * in one (src/game/gt/tell.js) */
+        marksIn.push(data);
+        if (marksIn.length > 64) {
+          marksIn.shift();
+        }
         break;
       case 'drReel':
         reelHeard(data);
@@ -2372,6 +2378,7 @@ export function createTogether(shell) {
   /* The marks and the suits of friends on the big wave (src/game/surf.js),
    * by who they are, as last said. */
   const surfMarks = new Map();
+  let marksIn = [];
   let driftCan = false;
   /* How long a take of the map here is, for the board's clock: a whole ride
    * down a hill runs over two minutes, the drift map's take is one. */
@@ -2818,6 +2825,7 @@ export function createTogether(shell) {
     infectedHeard(data.infected);
     driftIn = [];
     surfMarks.clear();
+    marksIn = [];
     driftHeard(data.drift);
     ballIn = [];
     ballHeard(data.ball);
@@ -7604,6 +7612,14 @@ export function createTogether(shell) {
     /* a friend's heat, { marks in tenths, kit }, or null; and this page's */
     surfMark(id) {
       return surfMarks.get(id) || null;
+    },
+    takeMarks() {
+      if (!marksIn.length) {
+        return null;
+      }
+      const out = marksIn;
+      marksIn = [];
+      return out;
     },
     /* Everybody in the room who has said, whatever they are in now. */
     markedPilots() {

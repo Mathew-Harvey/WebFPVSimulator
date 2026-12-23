@@ -18,11 +18,17 @@
  *   swap     how quickly a car is thrown from one lock to the other, m/s3
  *   laps     what a race is when nobody has said
  *   seat     what is over the driver's head: 'forest', 'park'
+ *   aprons   tarmac with a paddock on it that no survey of the road counts:
+ *            [how far round the lap, how far right of it, half its length
+ *            along, half its width across]
  *   stand    how far round the lap the car in the garage is shown
  *   walls    what most of its walls are, 'steel' or 'concrete'
  *   pair     how long a red and a white of its kerbs are together, metres
  *   woods    how much of the land is wood where no map says, how tall it is,
  *            how far apart the trees stand by the road, and which trees
+ *            `wild`: how much of the country past seventy metres is wood
+ *            that no map names; `loose`: trees in knots in the open, how
+ *            many, how far out, how many to a knot
  *   cork     lengths of a hairpin with a trough of concrete round the inside
  *            { a, b, bank, name }
  *   castle   where one stands, when one does
@@ -109,7 +115,8 @@ export const CIRCUITS = {
   gtreiho: {
     id: 'gtreiho', name: 'Reiho Speedway', sky: 'gtreiho', real: () => import('./real/reiho.js'), room: 0.95, laps: 4, seat: 'park', stand: 2620,
     walls: 'steel', pair: 4.8,
-    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]] },
+    aprons: [[4700, 103, 150, 24]],
+    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]], loose: { n: 420, reach: 420, knot: 9 }, wild: 0.66 },
     words: { ring: 'REIHO SPEEDWAY', short: 'REIHO', straight: 'HOME STRAIGHT', one: 'ICHIBAN', two: 'WHITE MOUNTAIN' },
     lens: { eye: [-60, 20, 200], at: [140, 16, 326] },
   },
@@ -118,7 +125,7 @@ export const CIRCUITS = {
   gtmount: {
     id: 'gtmount', name: 'Mount Banksia', sky: 'gtmount', real: () => import('./real/mount.js'), room: 1.3, laps: 3, seat: 'forest', stand: 5200,
     walls: 'concrete', pair: 4,
-    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]] },
+    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]], loose: { n: 1000, reach: 640, knot: 7 } },
     words: { ring: 'MOUNT BANKSIA', short: 'BANKSIA', straight: 'BACK STRAIGHT', one: 'OVER THE TOP', two: 'KEEP OFF THE WALL' },
     lens: { eye: [96, 30, 170], at: [-40, 40, -300] },
   },
@@ -136,36 +143,43 @@ export const CIRCUITS = {
   gtnuit: {
     id: 'gtnuit', name: 'Grande Nuit', sky: 'gtnuit', real: () => import('./real/nuit.js'), room: 1, laps: 2, seat: 'forest', stand: 640,
     walls: 'steel', pair: 3.4,
-    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]] },
+    woods: { share: 0.6, tall: [13, 22], apart: 8.4, kinds: [['matsu', 0.62], ['round', 1]], loose: { n: 760, reach: 330, knot: 6 } },
     words: { ring: 'GRANDE NUIT', short: 'NUIT', straight: 'LA LONGUE', one: 'LE GRAND PIN', two: 'PHARES ALLUMES' },
     lens: { eye: [-150, 26, 210], at: [40, 12, 262] },
   },
   gteifel: {
     id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.2, laps: 1, seat: 'forest', stand: 1520,
+    /* where people have always gone to watch, metres round the lap */
+    spots: [2700, 3870, 4235, 5251, 6779, 8043, 8927, 9447, 9779, 10375, 10853, 11885, 13776, 14510, 15006, 15954, 16706, 17150, 17348, 17670, 18242, 18646, 19476, 19886],
     walls: 'steel', pair: 4,
     woods: { share: 0.8, tall: [15, 25], apart: 8.4, kinds: [['sugi', 0.66], ['round', 1]] },
+    /* where the survey has the concrete, and 8 m more at both ends for the
+     * lean to come and go in, which is what the paint leaves bare. The lean
+     * is between the trough's own and the tar's outside of it, since the road
+     * has one lean from edge to edge here */
+    cork: [{ a: 14903.5, b: 15070.5, bank: 0.27, name: 'The Carousel' }, { a: 19863, b: 19933.5, bank: 0.22, name: 'Little Carousel' }],
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
   },
   gtparco: {
-    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park', stand: 4460,
+    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, laps: 3, seat: 'park', stand: 4460,
     walls: 'steel', pair: 4,
     woods: { share: 0.74, tall: [12, 20], apart: 8.2, kinds: [['round', 0.86], ['matsu', 1]] },
-    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTIFILO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
+    words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTILINEO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gtardennes: {
-    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750,
+    id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750, wet: true,
     walls: 'steel', pair: 4,
     woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]] },
-    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'RED WATER', two: 'FOREST ROAD' },
+    words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'THE OLD PITS', one: 'THE PLUNGE', two: 'FOREST ROAD' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest', stand: 1025,
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
-    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },
+    words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE BOWL', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   ...VENUES,

@@ -6173,5 +6173,14 @@ export default {
 "17yqo6m": "Acelerador, en modo 3D: se queda donde lo dejas, el centro es empuje cero y la parte baja es reversa total. Para que mantenga la altura al soltar, desactívalo en Configuración, Piloto, Modo 3D.",
 "xkhy8u": "Clava un Powerloop y un Split-S",
 "un999q": "En cualquier orden. Powerloop: primero por debajo, luego arriba y por encima. Split-S: por encima, medio roll, tira hasta completar.",
-"8qnaq8": "Un Split-S sobre la valla o la pasarela. Los dos trucos pueden ir en cualquier orden."
+"8qnaq8": "Un Split-S sobre la valla o la pasarela. Los dos trucos pueden ir en cualquier orden.",
+"1vaapm9": "Trueno",
+"1nxizma": "Glaciar",
+"1mhhl2c": "Brasa",
+"1ik7xw6": "Bermellón",
+"ad949f": "Tormenta gris",
+"srlo6m": "Porcelana",
+"8cnq6f": "Martín pescador",
+"1xz40td": "Medianoche",
+"5e7ww8": "Wasabi"
 };

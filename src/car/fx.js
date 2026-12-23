@@ -608,8 +608,9 @@ export class CarFx {
   /* The car that is driven, seen from `eye`: nothing is drawn over it. */
   clearOf(x, y, z, hx, hz, eye) {
     const dx = x - eye[0];
+    const dy = y + 0.6 - eye[1];
     const dz = z - eye[2];
-    this.see = Math.sqrt(dx * dx + dz * dz);
+    this.see = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const U = this.material.uniforms;
     U.uCar.value.set(x, y + 0.6, z);
     U.uWay.value.set(hx, hz);

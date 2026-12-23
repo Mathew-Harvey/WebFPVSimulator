@@ -94,7 +94,6 @@ body.is-gt .df-hud { display: none !important; }
 .gt-plan { position: absolute; right: 24px; top: 104px; padding: 12px 18px 14px; color: var(--k); background: var(--cream, #fbf3e2); border: 5px solid var(--k); box-shadow: 8px 8px 0 var(--k); transform: rotate(1deg); }
 .gt-plan svg { display: block; width: 264px; height: 172px; overflow: visible; } .gt-plan path { fill: none; stroke-linejoin: round; }
 .gt-plan b { display: block; margin-top: 10px; font: 900 italic 24px/1 var(--ui-font); } .gt-plan span { display: block; margin-top: 5px; font: 800 13px/1.35 var(--ui-font); }
-.gt .gs.is-setup .gs-row { grid-template-columns: 74px 42px 1fr 42px; }
 .gt-touch { position: absolute; inset: 0; } .gt-touch > * { position: absolute; pointer-events: auto; touch-action: none; }
 .gt-wheel { left: 0; bottom: 0; width: 46%; height: 66%; } .gt-wheel i { position: absolute; left: 34%; bottom: 46px; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: rgba(255,250,235,.55); border: 4px solid var(--k); }
 .gt-touch button { font: 900 italic 15px/1 var(--ui-font); color: var(--k); background: rgba(255,250,235,.8); border: 4px solid var(--k); border-radius: 50%; box-shadow: 3px 3px 0 var(--k); user-select: none; -webkit-user-select: none; }
@@ -105,7 +104,7 @@ body.is-gt .df-hud { display: none !important; }
 @media (max-height: 640px) and (min-width: 521px) { .gt-res { width: min(860px, calc(100vw - 36px)); display: grid; grid-template: 'said list' auto 'acts list' 1fr / 1fr 1.35fr; column-gap: 24px; } .gt-said { grid-area: said; } .gt-list { grid-area: list; min-width: 0; } .gt-acts { grid-area: acts; } .gt-res .ride-b-tabs { margin-top: 0; } .gt-table div { height: 20px; }
   .gt-map { width: 150px; height: 106px; } .gt-where { bottom: 138px; } .gt-plan { display: none; } }
 @media (max-width: 520px) { .gt-table div { grid-template-columns: 20px 7px minmax(0, 1fr) 54px 66px; gap: 6px; font-size: 12.5px; } }
-@media (max-height: 480px) { .gt .gs.is-setup .gs-row { grid-template-columns: 52px 44px 1fr 44px; } .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { gap: 4px 14px; } .gt-res .gs-facts b { font-size: 17px; } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
+@media (max-height: 480px) { .gt-res { width: min(740px, 86vw); } .gt-res .gs-facts { gap: 4px 14px; } .gt-res .gs-facts b { font-size: 17px; } .gt-table div { height: 19px; font-size: 13px; grid-template-columns: 22px 7px 1fr 62px 72px; gap: 7px; }
   .gt-slip { left: 16px; top: 52px; border-width: 3px; box-shadow: 4px 4px 0 var(--k); } .gt-pos { min-width: 46px; font-size: 27px; } .gt-time { padding: 5px 12px 5px 9px; min-width: 96px; } .gt-time b { font-size: 25px; } .gt-time span { font-size: 11px; line-height: 1.35; } .gt-tower { left: 16px; top: 128px; width: 160px; } .gt-map { width: 128px; height: 90px; bottom: 12px; } .gt-where { bottom: 108px; font-size: 18px; } }
 @media (max-width: 1100px) { .gt-plan { display: none; } .gt:not(.has-touch) .gt-tip { left: auto; right: 312px; bottom: 26px; transform: none; max-width: calc(100vw - 500px); padding: 6px 12px; font-size: 12px; line-height: 1.42; border-width: 3px; } }
 @media (max-width: 900px) { .gt-side.is-l { left: 208px; } }

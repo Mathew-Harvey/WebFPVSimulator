@@ -467,6 +467,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
       im.alt = '';
       im.loading = 'lazy';
       im.decoding = 'async';
+      /* no picture is a dark card, never the browser's torn one */
+      im.addEventListener('error', () => im.remove(), { once: true });
       im.src = artOf(t);
       c.append(im, say('b', '', t.name));
       if (t.level) {

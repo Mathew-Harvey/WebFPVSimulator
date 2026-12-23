@@ -3037,7 +3037,9 @@ async function sceneGtTrack() {
   try {
     await ev(`${GR} r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
-    check('the Track row turns, and shows the circuit from above', /Eifelwald.*20\.8 km/.test(said) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
+    const { TRACKS } = await import('../src/maps/tracks.js');
+    const next = TRACKS.car[1];
+    check('the Track row turns, and shows the circuit from above', said.startsWith(`${next.name}${next.facts[0]}`) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev(`${GR} while (r.prefs.track !== 'gtparco') r.sheet.turn(0, 1); r.prefs.lapsOn.gtparco = 1; r.prefs.rivals = 0; r.prefs.help = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;`);
     check('Race is the race on it, with no garage between', await on('gtparco', 'race'));
@@ -3211,6 +3213,7 @@ async function scenePattern() {
 async function sceneTracks() {
   const { readFileSync } = await import('node:fs');
   const { playerMaps } = await import('./player-maps.js');
+  const { TRACKS } = await import('../src/maps/tracks.js');
   const doc = playerMaps().find((q) => q.id === 'levels').doc;
   const saved = { ...JSON.parse(JSON.stringify(doc)), id: 'trk-aaaa1111', name: 'My other town' };
   const open = async (url = '/index.html', opts = {}) => {
@@ -3241,7 +3244,7 @@ async function sceneTracks() {
       check('nothing of the page is fetched before it is asked for', early === '', early);
       const names = await ev("return window.__ui.items().map((i) => i.label).slice(0, 5).join(', ');");
       check('the race cars\' card is not one circuit\'s name', /^GT racing,/.test(names), names);
-      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Drift Matsuri'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
+      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Hoshizaka Drift Park'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
         await press(ev, id);
         check(`${game}: its card opens the page`, await up(at));
         const has = JSON.parse(await ev(`const ways = [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent); return JSON.stringify({ ways, name: document.querySelector('.tp-pic h3').textContent, focus: ${on}, code: Boolean(document.querySelector('.tp-code')) });`));
@@ -3266,7 +3269,7 @@ async function sceneTracks() {
       await page.tap('ArrowRight');
       const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
       check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
-      const got = await ev(`const id = '${shut.name === 'Parco Veloce' ? 'gtparco' : 'none'}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
+      const got = await ev(`const id = '${TRACKS.car.find((t) => t.name === shut.name).map}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
       check('and nothing of it is fetched but its picture', got === '', got);
       await page.tap('Enter');
       check('Enter on it is the offer', await until("return Boolean(document.querySelector('.sl'));", 5000));
@@ -3283,7 +3286,7 @@ async function sceneTracks() {
       await ev(`const m = await import('/src/trackbuilder/storage.js'); m.saveTrack(${JSON.stringify(saved)}); return 1;`);
       await press(ev, 'mg-gtring');
       await up(at);
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = await ev("return document.querySelectorAll('.tp-card').length;"); i > 1; i -= 1) {
         await page.tap('ArrowRight');
       }
       check('the last card is what players made, never locked', await ev(card) === 'Your maps and tracks' && await ev("return document.querySelector('.tp-page .qp-fly').textContent;") === 'Choose a map');
@@ -3332,10 +3335,13 @@ async function sceneTracks() {
         await pad(what, v);
         seen.push(await ev(card));
       }
-      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Drift Matsuri' && seen[3] === seen[1], seen.join(', '));
-      await pad(13);
+      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Hoshizaka Drift Park' && seen[3] === seen[1], seen.join(', '));
+      const rows = await ev("return new Set([...document.querySelectorAll('.tp-card')].map((c) => Math.round(c.getBoundingClientRect().top))).size;");
+      for (let i = 0; i < rows; i += 1) {
+        await pad(13);
+      }
       const down = await ev(`return ${on};`);
-      check('down is the yellow button', /qp-fly/.test(down), down);
+      check('down past the cards is the yellow button', /qp-fly/.test(down), `${rows} rows, ${down}`);
       await pad(12);
       await pad(1);
       check('B is Back', await until(`return !${P};`, 5000));
@@ -3344,7 +3350,7 @@ async function sceneTracks() {
       await up(at);
       await sleep(400);
       await pad(0);
-      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drift';"));
+      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drhoshi';"));
       /* the garage's own row */
       await ev("const r = window.__ride(); r.sheet.at = r.rows().findIndex((q) => q.name === 'Track'); r.sheet.draw(); return 1;");
       await sleep(300);
@@ -3356,7 +3362,7 @@ async function sceneTracks() {
       const to = await ev(card);
       await pad(0);
       check('and A picks it, back in the garage', await until(`return !${P} && Boolean(window.__ride().sheet);`, 5000) && await ev("return document.querySelector('.gs.is-setup .gs-open').textContent;") === to, to);
-      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drift' && window.__ride().state === 'garage';"));
+      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drhoshi' && window.__ride().state === 'garage';"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -3488,6 +3494,9 @@ async function sceneAnywhere() {
     await ev(`${D} d.sweep(performance.now()); ${DRIVE} ${R} r.start(false); return 1;`);
     const raced = JSON.parse(await ev(`${R} await window.__lapAt(45); const c = r.player; return JSON.stringify({ cars: r.race.cars.length, went: c.lap * r.R.length + c.s, off: Math.abs(c.d), phase: r.race.phase, speed: c.speed, others: r.race.cars.filter((q) => q !== c).map((q) => Math.round(q.lap * r.R.length + q.s)) });`));
     check('a race goes round it, the others too', raced.cars > 1 && raced.went > 200 && raced.others.every((w) => w > 150), JSON.stringify(raced));
+    /* to the flag: it once threw there and the race never ended */
+    await ev(`${R} r.laps = r.race.laps = r.player.lap + 1; await window.__lapAt(150); return 1;`);
+    check('and it ends, with who came where', await until(`${R} return r.state === 'done' && /You (came|win|won)/.test((document.querySelector('.gt-res') || {}).textContent || '');`, 6000), await ev(`${R} return r.state + ' ' + r.race.phase;`));
     const sent = await ev("return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /api\\/rides/.test(n)).length");
     check('and nothing of it is asked of the board', sent === 0, String(sent));
     await b();
@@ -3505,12 +3514,18 @@ async function sceneAnywhere() {
     await setUp(until);
     check('B on the ground is the set up page', await ev(`${R} return Boolean(r && r.state === 'garage');`));
     check('round the track', /Where: Round the track/.test(await rows(ev)), await rows(ev));
+    const cue = 'const v = window.__downhill().map; return v.targetAim().active;';
+    check('the pilot\'s next gate is dark for a driver', await ev(cue) === false);
     await ev(`${R} r.begin('run'); return 1;`);
     const went = await ev(`${R} ${BOT} for (let n = 0; n < 60 * 20 && r.state !== 'done'; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); } delete r.readHands; delete r.hold.step; return r.me.went;`);
     check('and it can be driven', went > 150, String(went));
     await b();
     await until('return window.__ride() === null;', 5000);
     check('the quad is where it was, on its pads', await until("return window.__ui.screen === 'flight' && !window.__ride();", 3000));
+    check('its next gate lit again', await ev(cue) === true);
+    /* this machine draws no shadows, so the box is asked with a sun of ours */
+    const box = await ev("const { Kit } = await import('/src/game/anywhere/play.js'); const lens = { right: 80, updateProjectionMatrix() {} }; const k = Object.assign(Object.create(Kit.prototype), { dh: { cue() {} }, map: { scene: { children: [{ isDirectionalLight: true, castShadow: true, shadow: { camera: lens } }] } } }); k.seated(true); const near = lens.right; k.seated(false); return `${near} ${lens.right} ${lens.left}`;");
+    check('a driver\'s shadows are near ones, and the quad has its own back', box === '46 80 -80', box);
   });
 
   await run('a town with a lap too tight for a field', 'town', async ({ ev, until }) => {

@@ -23,6 +23,7 @@
  */
 
 import { lightFor } from '../drift/attach.js';
+import { nearShade } from '../../car/nearshade.js';
 import { Site } from './site.js';
 
 export class Kit {
@@ -94,22 +95,29 @@ export class Kit {
     return this.wait;
   }
 
+  /* Somebody gets in, or out: what of the map is only one of theirs. */
+  seated(on) {
+    this.near = this.near || nearShade(this.map.scene);
+    this.near(on);
+    this.dh.cue(!on);
+  }
+
+  /* Whether they are drawn: a name with no car under it is a name in the air. */
   guest(id, pose, handle, now, paint) {
     if (pose.spinning) {
       if (this.dh.drifters) {
-        this.dh.drifters.put(id, pose, handle, now, paint);
-      } else {
-        this.drifters();
+        return this.dh.drifters.put(id, pose, handle, now, paint);
       }
-      return;
+      this.drifters();
+      return false;
     }
     if (this.cars) {
-      this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
-    } else {
-      this.racers().catch(() => {
-        this.wait = null;
-      });
+      return this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2)) >= 0;
     }
+    this.racers().catch(() => {
+      this.wait = null;
+    });
+    return false;
   }
 
   /* Friends in drift cars, on a map with none of its own. */

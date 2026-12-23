@@ -544,13 +544,16 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         ? import('../../game/drift/circuit.js').then((m) => m.circuitDrive(road))
         : import('../../game/gt/gt.js').then((m) => m.GtGame);
     },
-    /* A friend in a car. The bit that is a surfer's hand is a drift car's
+    /* A friend in a car, and whether they are drawn: a room may hold more
+     * drivers than there are cars, and a name with no car under it is a name
+     * in the air. The bit that is a surfer's hand is a drift car's
      * here (src/net/pose.js), and theirs is fetched when the first one comes. */
     guest(id, pose, handle, now, kit) {
       if (pose.spinning || V) {
         if (this.drifters) {
-          this.drifters.put(id, pose, handle, now, kit);
-        } else if (!asked) {
+          return this.drifters.put(id, pose, handle, now, kit);
+        }
+        if (!asked) {
           asked = true;
           import('../../game/drift/attach.js').then((m) => {
             if (!gone) {
@@ -560,12 +563,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
             asked = false;
           });
         }
-        return;
+        return false;
       }
       const i = cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
       if (i >= 0) {
         film.groups[3 + 1 + i].name = handle || 'Racer';
       }
+      return i >= 0;
     },
     sweep(now) {
       cars.guestSweep(now);

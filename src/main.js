@@ -560,7 +560,7 @@ MAP_MODULE_COUNT.dhridge = 23;
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
 MAP_MODULE_COUNT.gtring = 16;
-for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl']) {
+for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay']) {
   MAP_MODULE_COUNT[id] = 18;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
@@ -620,6 +620,10 @@ const MAP_MODULE_PREFIX = {
   drhoshi: '/src/maps/gtring/',
   drtoge: '/src/maps/gtring/',
   drbowl: '/src/maps/gtring/',
+  drfuta: '/src/maps/gtring/',
+  drmomi: '/src/maps/gtring/',
+  drharbor: '/src/maps/gtring/',
+  drclay: '/src/maps/gtring/',
   school: '/src/maps/school/',
 };
 
@@ -668,7 +672,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay', 'surf', 'drift', 'dock', 'ekimae']);
 /* `side` is who is on the way: 'play', 'film', or nothing for a pilot who
  * only picked the place to fly in, who gets the page's own screen and none
  * of the driving tips (coverSide). */

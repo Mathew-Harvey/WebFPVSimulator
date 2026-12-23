@@ -76,19 +76,36 @@ export class Laid {
       }
     };
     const h = C.half;
+    /* A lap that crosses itself is one piece of tar where it does: no line and
+     * no kerb of the one way lies over the other, and both are the one colour,
+     * or they would fight for it. */
+    const other = (s, d, reach) => {
+      at(C, s, d, p);
+      for (let i = 0; i < C.n; i += 1) {
+        const dx = C.x[i] - p.x;
+        const dz = C.z[i] - p.z;
+        if (dx * dx + dz * dz < reach * reach) {
+          const gap = Math.abs(i * C.ds - s) % C.length;
+          if (Math.min(gap, C.length - gap) > 3 * h) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
     /* here and there it was laid on another day */
-    strip(-h - 0.2, h + 0.2, 0, (s) => (Math.sin(s * 0.031) + Math.sin(s * 0.083) > 0.5 ? ROAD_2 : ROAD), flat ? 1 : Math.ceil(h * 1.6));
+    strip(-h - 0.2, h + 0.2, 0, (s) => (Math.sin(s * 0.031) + Math.sin(s * 0.083) > 0.5 && !other(s, 0, 2 * h) ? ROAD_2 : ROAD), flat ? 1 : Math.ceil(h * 1.6));
     for (const side of [-1, 1]) {
       const a = side * (h - 0.32);
       const b = side * (h - 0.18);
-      strip(Math.min(a, b), Math.max(a, b), 0.006, () => LINE);
+      strip(Math.min(a, b), Math.max(a, b), 0.006, (s) => (other(s, side * h, h + 0.3) ? null : LINE));
       const stone = (s) => {
         const i = C.wrap(Math.round(s / C.ds));
         let k = 0;
         for (let q = -4; q <= 4; q += 2) {
           k = Math.max(k, side * C.k[C.wrap(i + q)]);
         }
-        return k > 0.028 ? (Math.floor(s / 1.5) % 2 ? RED : LINE) : null;
+        return k > 0.028 && !other(s, side * h, h + 0.6) ? (Math.floor(s / 1.5) % 2 ? RED : LINE) : null;
       };
       strip(Math.min(side * (h - 0.05), side * (h + 0.55)), Math.max(side * (h - 0.05), side * (h + 0.55)), 0.012, stone);
     }

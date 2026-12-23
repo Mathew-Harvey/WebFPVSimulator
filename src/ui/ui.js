@@ -18292,7 +18292,12 @@ export class Ui {
    */
   paintHostPick() {
     /* a car wants none of the quad's own rows, tabs or rooms: index.html */
-    document.body.classList.toggle('is-carpick', Boolean(this.fightPick && this.fightPick.game === 'cars'));
+    const forCar = Boolean(this.fightPick && this.fightPick.game === 'cars');
+    document.body.classList.toggle('is-carpick', forCar);
+    /* nor is a track the size of a quad to somebody looking for a road */
+    if (this.picker && this.picker.setNames) {
+      this.picker.setNames(forCar ? { five: { label: 'Tracks', note: 'Race tracks players made', title: [['Tracks', 'mint']], tab: [['Tracks', 'mint']], one: 'Race track' } } : null);
+    }
     const on = Boolean(this.hostPick || this.fightPick) && isCardScreen(this.screen) && Boolean(this.pickerHost && this.pickerHost.isConnected);
     if (!this.hostBand) {
       this.hostBand = el('div', 'host-band');
@@ -18333,7 +18338,7 @@ export class Ui {
       const race = cars && this.fightPick.wheels === 'race';
       const [kick, title, line, tab] = !this.hostPick
         ? (cars
-          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick a map to race on' : 'Pick a map to drive on', 'What players have made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
+          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick where to race' : 'Pick where to drive', 'What players have made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
           : infected
           ? ['Infected', 'After school', 'Seat the bots, then fly.', 'Infected']
           : ball
@@ -18375,6 +18380,7 @@ export class Ui {
       const lineEl = this.hostBand.querySelector('.host-band-line');
       lineEl.textContent = touch
         ? line.replace('Double click a map, or choose it and press', 'Tap a map, then press')
+          .replace('Double click one, or choose it and press', 'Tap one, then press')
         : line;
       if (kind) {
         /* In full where there is room for it, and in a few words on a

@@ -131,7 +131,7 @@ export default {
       flood(K, p);
     }
     for (let k = 0; k < PALMS.length; k += 2) {
-      palm(K, PALMS[k], PALMS[k + 1]);
+      K.palm(PALMS[k], PALMS[k + 1]);
     }
     stand(K);
     halls(K);
@@ -169,32 +169,6 @@ function flood(K, [x, z, tall, wide, tx, tz]) {
     F.box('dhWindowLit', 0.42, y - 0.24, -w + 0.1, 0.5, y + 0.28, w - 0.1, { solid: false, foot: true });
   }
   K.B.glow.push({ x: tx, y: F.y + tall, z: tz, r: wide, hex: FLOOD, k: tall > 20 ? 0.24 : 0.3, cone: false });
-}
-
-/* A palm: a trunk with a lean to it, a skirt of dead leaves, and eleven that
- * go out and over. */
-function palm(K, x, z) {
-  const { R } = K;
-  const H = R.range(9.5, 15);
-  const a = R.range(0, 6.283);
-  const F = K.at(x, z, x + Math.cos(a), z + Math.sin(a));
-  const lean = R.range(0.2, 0.9);
-  F.bar('dhTimberDark', [0, -0.3, 0], [lean * 0.35, H * 0.55, 0], 0.2, { solid: true, name: 'palm' });
-  F.bar('dhTimberDark', [lean * 0.35, H * 0.55, 0], [lean, H, 0], 0.15, { solid: true, name: 'palm' });
-  F.box('dhGrassDry', lean - 0.34, H - 1.3, -0.34, lean + 0.34, H - 0.1, 0.34, { solid: false });
-  const n = 11;
-  for (let k = 0; k < n; k += 1) {
-    const t = (k / n) * 6.283 + R.range(-0.2, 0.2);
-    const c = Math.cos(t);
-    const s = Math.sin(t);
-    const long = R.range(2.5, 3.3);
-    const up = k % 2 ? 0.95 : 0.25;
-    const at = (r, y, w) => [lean + c * r - s * w, H + y, s * r + c * w];
-    const m = k % 3 ? 'dhPine' : 'dhPlantDark';
-    F.sheet(m, [at(0, 0, 0), at(long * 0.5, up, -0.46), at(long * 0.56, up + 0.12, 0), at(long * 0.5, up, 0.46)]);
-    F.sheet(m, [at(long * 0.5, up, -0.46), at(long, up - 1.25, 0), at(long * 0.56, up + 0.12, 0)]);
-    F.sheet(m, [at(long * 0.56, up + 0.12, 0), at(long, up - 1.25, 0), at(long * 0.5, up, 0.46)]);
-  }
 }
 
 /* THE GRANDSTAND: nine tiers in six blocks over the straight, the suites

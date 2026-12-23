@@ -125,8 +125,10 @@ export const buildLayout = perRing((C) => {
   const person = (x, y, z, cheer) => B.people.push({ x, y, z, cheer: Boolean(cheer) });
 
   /* A circuit that has been surveyed has its own pits, stands and bridges,
-   * where they are (./places.js); the others have the ones here. */
-  const known = C.things.length > 0;
+   * where they are (./places.js); the others have the ones here. One whose
+   * survey found none is still not the harbour's: without the second half
+   * of this Golden Ridge never loaded. */
+  const known = C.things.length > 0 || Boolean(set.real && !set.venue);
   const tools = {
     gaps, person, take, free, flag: (x, y, z, h, m) => flag(B, x, y, z, h, m), teams: TEAMS,
   };

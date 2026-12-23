@@ -133,6 +133,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
+import { FREE } from '../src/maps/tracks.js';
 import { roomsUrl } from '../src/net/link.js';
 import { RoomSession } from '../src/net/room.js';
 import { roomUrl } from '../src/net/roomlinks.js';
@@ -4937,7 +4938,7 @@ async function sceneGt() {
   const room = await hostRoom(kite, {
     name: 'GT', way: 'freestyle', map, mapName: 'Ryusei Ring', scale: 50, game: 'drift',
   });
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Track Pilot', map }));
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}&unlock=1`, seedFor({ met: true, name: 'Track Pilot', map }));
   const shot = shooter(page, 'gt');
   const R = 'window.__ride && window.__ride()';
   let race = null;
@@ -5670,7 +5671,11 @@ async function sceneCards(id, map) {
     check('the room opens', await page.until(`${T} && window.__together().inRoom`, 30000).then(() => true, () => false));
     const up = await page.until("Boolean(window.__ride && window.__ride() && document.body.classList.contains('is-riding'))", 150000).then(() => true, () => false);
     check('and the host is in the game, not on a quad', up, up ? '' : JSON.stringify(await state(page)));
-    check('on the map of the card', await page.evaluate('window.__map().id') === map);
+    /* a card opens its game's free track, on the web, and which one that is
+     * is the list's to say: drifting's is not the car park it began in */
+    const card = map === 'drift' ? FREE.drift : map;
+    const on = await page.evaluate('window.__map().id');
+    check('on the map of the card', on === card, on);
     await wait(2500);
     await shot('setup');
     kite.s.join(await page.evaluate('window.__together().code'), { invite: await page.evaluate('window.__together().invite || undefined') });

@@ -40,6 +40,8 @@ import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press, resultActs } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow, padRowKey } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
+import { FREE } from '../../maps/tracks.js';
+import { locked, offer, slip } from '../../share/steamlock.js';
 import {
   Race, LEVELS, LEVELS_WERE, slotIn, stepFor,
 } from './race.js';
@@ -596,7 +598,25 @@ export class GtGame {
     const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
-      film.unshift({ label: 'Drift cars', act: () => this.env.swap('drift') });
+      /* but on the web only the drift game's own free place is theirs, so
+       * there this is what a locked track's button is (src/share/steamlock.js).
+       * A map a player made is never locked. */
+      const shut = !this.here && locked('drift', this.dh.id);
+      film.unshift({
+        label: 'Drift cars',
+        mark: shut ? slip() : null,
+        act: () => {
+          if (!shut) {
+            this.env.swap('drift');
+            return;
+          }
+          offer({ game: 'drift', track: this.dh.id, free: !seat }).then((v) => {
+            if (v === 'free' && this.sheet) {
+              this.env.toTrack(FREE.drift);
+            }
+          });
+        },
+      });
     }
     const guest = seat && !seat.host;
     const cup = [];

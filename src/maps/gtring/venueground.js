@@ -92,6 +92,25 @@ export function venueGround(R, C) {
   const bx = (nx - 1) / BLOCK;
   const bz = (nz - 1) / BLOCK;
   const coarse = new Uint8Array(bx * bz);
+  /* and at a long place (./venues.js `wide`) from half as far off, and nearer
+   * those the road does not touch that are as good as level, a quay or a car
+   * park, for two flats say it */
+  const CLEAR = BLOCK * step * 0.71 + 15;
+  const even = (i0, j0) => {
+    const h = (i, j) => H[(j0 + j) * nx + i0 + i];
+    const [p, q, r, s] = [h(0, 0), h(BLOCK, 0), h(0, BLOCK), h(BLOCK, BLOCK)];
+    for (let j = 0; j <= BLOCK; j += 1) {
+      for (let i = 0; i <= BLOCK; i += 1) {
+        const u = i / BLOCK;
+        const v = j / BLOCK;
+        const flat = u >= v ? p + (q - p) * u + (s - q) * v : p + (s - r) * u + (r - p) * v;
+        if (Math.abs(h(i, j) - flat) > 0.14) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
   for (let b = 0; b < bz; b += 1) {
     for (let a = 0; a < bx; a += 1) {
       const cx = x0 + (a + 0.5) * BLOCK * step;
@@ -102,7 +121,7 @@ export function venueGround(R, C) {
           d2 = Math.min(d2, (cx - R.x[q]) * (cx - R.x[q]) + (cz - R.z[q]) * (cz - R.z[q]));
         }
       }
-      coarse[b * bx + a] = d2 > FINE * FINE ? 1 : 0;
+      coarse[b * bx + a] = d2 > FINE * FINE || (C.wide && (d2 > FINE * FINE * 0.3 || (d2 > CLEAR * CLEAR && even(a * BLOCK, b * BLOCK)))) ? 1 : 0;
     }
   }
   const at = (i, j) => H[j * nx + i];

@@ -440,7 +440,7 @@ export function attachDrive(map, { traffic, look, carSet, doc, quality, low = nu
     clear: (a, b) => !K || !K.segmentCrossesAny(a[0], a[1], a[2], b[0], b[1], b[2]),
     guest: (id, pose, handle, now, kit) => guests.put(id, pose, handle, now, fxOf, kit),
     sweep: (now) => guests.sweep(now),
-    play: () => import('./drive.js').then((m) => m.Drive),
+    play: () => Promise.all([import('./drive.js'), import('./trim.js')]).then(([m, t]) => t.dressed(m.Drive, map.id)),
     dispose: () => guests.dispose(),
   };
 }

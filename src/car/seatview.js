@@ -187,7 +187,7 @@ export function seatRow(open) {
     name: 'Driver\u2019s view',
     value: seatSet() ? 'Set your way' : 'As built',
     small: 'Field of view, eye height, seat and wheel',
-    turn: open,
+    open,
   };
 }
 

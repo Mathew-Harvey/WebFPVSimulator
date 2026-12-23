@@ -42,7 +42,7 @@ import { ALL_MAPS, MAPS, lockedMap } from '../src/maps/registry.js';
 import { FREE, TRACKS } from '../src/maps/tracks.js';
 import { locked, lockedPlace, tracksOf } from '../src/share/steamlock.js';
 import { STEAM_PLACES } from '../src/share/patreon.js';
-import { openPage } from '../tests/lib/page.js';
+import { answerQuadPicker, openPage } from '../tests/lib/page.js';
 
 const ROOT = process.env.CHECK_ROOT || dirname(dirname(fileURLToPath(import.meta.url)));
 const TEASER_MAX = 1.6 * 1024 * 1024;
@@ -191,6 +191,26 @@ if (!only || only === 'room') {
     await ev("document.querySelector('button.room').click(); return 1;");
     check('and a press on it is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Eifelwald'", 4000));
     check('nothing was joined, and nothing of the circuit fetched', await ev(`return window.__joined === 0 && ${FILES}.every((n) => /teasers/.test(n))`));
+  });
+}
+if (!only || only === 'cars') {
+  console.log('cars: the drift cars on the circuit that is free to race');
+  const ASK = "[...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((b) => /^Drift cars/.test(b.textContent))";
+  const garage = "const q = [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent); return !document.querySelector('.sl') && q.length > 0";
+  await visit(`/index.html?map=gtring&craft=5inch&fly=1&board=${board}`, async ({ page, ev, until }) => {
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'gtring')", 170000);
+    await answerQuadPicker(page, 60000).catch(() => {});
+    await until("return window.__ui.screen === 'flight'", 20000);
+    await ev('window.__ui.rideAsk = true; return 1;');
+    check('the garage has them, marked as Steam\'s', await until(`const b = ${ASK}; return Boolean(b) && Boolean(b.querySelector('.sl-slip'))`, 60000));
+    await ev(`${ASK}.click(); return 1;`);
+    check('and a press is the offer, with a drift car on it', await until("return document.querySelector('.sl h2')?.textContent === 'Drift the circuits' && /road-ring/.test(document.querySelector('.sl-pic').style.backgroundImage) && !document.querySelector('.sl video')", 5000));
+    await page.tap('Escape');
+    check('Back is the same garage, with the race car in it', await until(garage, 5000) && await ev("const r = window.__ride(); return window.__map().id === 'gtring' && Boolean(r) && !r.parts"));
+    await ev(`${ASK}.click(); return 1;`);
+    await until("return Boolean(document.querySelector('.sl'))", 5000);
+    await ev("[...document.querySelectorAll('.sl button')][1].click(); return 1;");
+    check('and the free one is the drift place, in its garage', await until("return window.__map().ready && window.__map().id === 'drhoshi' && Boolean(window.__ride()) && Boolean(document.querySelector('.gs.is-setup'))", 90000));
   });
 }
 if (!only || only === 'steam') {

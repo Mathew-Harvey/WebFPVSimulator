@@ -55,6 +55,12 @@ that, in the order it is easiest done.
    | `tones` | `dark`, `pale`, `dry`: where the photograph's brightness is wood, dust, straw |
    | `margin`, `apart` | how far past the road the fine heights go (190 m) and how far apart they are (4 m) |
    | `bumps` | how long a bump may be and still be smoothed out of the road, m |
+   | `soft` | how many times the page eases the line; 4 left out, 2 for a lap with a hairpin under 12 m |
+   | `fine` | True: the United States' laser heights, a metre a cell, and its photograph 0.4 m a pixel, from the services they are kept on. The photograph's fails about one time in two; what came is kept, so run it again |
+   | `sharp` | 'line': the fine photograph for the line's edges only, and the tiled one for the ground |
+   | `line`, `astray` | the road traced by hand, [x, z, half width], and where the map of the world goes another way |
+   | `sea`, `tide`, `ponds`, `isles` | what is lower than `sea` is the sea's bed; how high the water is; still waters [height, x, z, ...] and what stands out of them |
+   | `ground` | one letter for all of the ground the hand's `cover` does not name, with no photograph asked |
 
    LOOK at `/tmp/look/dr<short>-road.png`: red and green are the edges found,
    over the photograph, numbered in metres round. They must lie on the painted
@@ -66,7 +72,8 @@ that, in the order it is easiest done.
    each word is. `room` is how near the edge the middle of a car goes, `yard`
    the middle of where most things stand (the squares meshes are filed under
    are counted from it), `sky` one of `../downhill/light.js` SKIES, `woods.kinds`
-   a list of [kind, share up to] from `./trees.js`.
+   a list of [kind, share up to] from `./trees.js`: `sugi`, `round`, `sakura`,
+   `momiji` (red), `icho` (yellow).
 
 5. **`src/maps/gtring/venues/dr<short>.js`**: its dress, part 2 below.
 
@@ -146,7 +153,8 @@ it and nothing in front.
 `box`, `face`, `sheet`, `bar`, `post`, `truss`, `roof('gable'|'hip'|'shed')`,
 `window`, `door`, `inset`, `folds`, `print`. Pass `{ solid: false }` to what
 nobody can hit, and `{ fine: true }` to what is only worth drawing near by and
-never on Low. `print` puts one of the page of prints on a wall: `tengu`,
+never on Low, `'far'` to what is drawn at any distance and not on Low, `'mid'` to
+what Low draws a quarter of a kilometre off and no further. `print` puts one of the page of prints on a wall: `tengu`,
 `shiden`, `raiko`, `okami`, `fly`, `petal`, `bolt`, `wave`, `check`, `chevL`,
 `chevR`, `stripe` (two to a row, 4 by 1) and `ring`, `one`, `two`, `ringS`, whose
 words are the place's own `words`.
@@ -253,7 +261,14 @@ the kerbs' height, where people and cars stand. The cherry trees, the red gate o
 the upper island, the start gantry, the cone circle and every board are ours. The
 line of sea on the horizon is the sky's: the real place is inland.
 
-**Open.** The drift bots do not get round it cleanly: see `check:drive`.
+**Driven.** The three rivals and somebody new get round all three of its
+stretches without touching the wall (`check:drive`).
+
+### The others
+
+Each has a file of its own: `docs/venues-drfuta.md` (Futamine Circuit),
+`docs/venues-drmomi.md` (Momijisawa Circuit), `docs/venues-drtoge.md` (Yamagiri
+Pass) and `docs/venues-drbowl.md` (Palmera Speedway).
 
 ## 5. What the machine takes besides
 

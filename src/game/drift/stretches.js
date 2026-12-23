@@ -26,20 +26,34 @@ import { buildLayout } from '../../maps/gtring/layout.js';
 import { Walls, courseOf } from './course.js';
 
 /* The stretches of each: [name, from, to], metres round the lap. `to` past the
- * lap's length goes on over the line. The first is the one to begin on. */
+ * lap's length goes on over the line. The first is the one to begin on. Each
+ * has a run up on a straight and is laid over the corners as they were
+ * surveyed (`corner` in ../../maps/gtring/real/): a circuit that is measured
+ * again has its stretches looked at again. */
 export const STRETCHES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
   gteifel: [['The Teacup', 14370, 15110], ['Otter Brook', 3800, 4560], ['Millers Drop', 10130, 10990], ['Owl Wood', 8010, 8330]],
-  gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
-  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Lantern Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Tollgate', 6780, 7090]],
-  gteifelgp: [['The Bowl', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Duckpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
+  gtparco: [['Chestnut Bend', 2745, 3000], ['Second Chicane', 2010, 2290]],
+  gtardennes: [['Woodcutters to Foresters', 2390, 3470], ['Lantern Hairpin', 350, 600], ['Quarry Bend', 4890, 5160], ['Tollgate', 6690, 6975]],
+  gteifelgp: [['The Bowl', 595, 1400], ['The Hollow', 2355, 2700], ['Chapel Bend', 4735, 5060], ['Duckpond Bend', 1640, 2060], ['Castle', 3355, 3830]],
+  gtreiho: [['Kasumi to Yuhi', 3010, 3840], ['Kappa Hairpin', 1880, 2140], ['Ishidan', 2715, 3260]],
+  gtridge: [['The Laundry Chute', 2540, 3080], ['Dry Lake', 520, 860], ['Last Fence', 3370, 3610]],
+  gtmount: [['Snakebite and Boomerang', 3850, 4160], ['Magpie Corner', 400, 650]],
+  gtnuit: [['La Cuvette and Le Hameau', 9960, 10530], ['Porte du Ciel', 970, 1270], ['Rond-Point', 7880, 8110]],
   /* and the drift places (../../maps/gtring/venues.js): what is judged there
    * first */
   drhoshi: [['The Wall and the Bowl', 48, 330], ['Hilltop to the Drop', 376, 600], ['The Wall to the Climb', 40, 420]],
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
-  drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236]],
-  drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720]],
+  drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236], ['Fox Bend', 740, 1236], ['The Lookout', 220, 710]],
+  drbowl: [['The Full Run', 640, 1358], ['The Small Bank', 296, 592], ['The Island', 480, 720], ['The Big Bank', 640, 1008]],
+  drfuta: [['The Judged Run', 110, 760], ['The Bridge', 760, 1110], ['The Far Hairpin', 1150, 1450]],
+  drmomi: [['The Judged Run', 270, 700], ['The Snake', 560, 960], ['The Way Home', 1440, 1700], ['Stone Bend', 1140, 1376]],
+  drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
+  drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
+/* What a stretch is known by, in a pilot's bests and in a room: both its ends,
+ * because two of them may begin at the same metre. */
+export const stretchId = (id, [, from, to]) => `${id}:${from}-${to}`;
 const LAP = 'The whole lap';
 const RIM = 0.14;
 
@@ -98,7 +112,7 @@ export function circuitCourse(id, name, which, from = -1) {
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: `${id}:${a}`, name: `${name}, ${part}`, closed: false });
+  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name}, ${part}`, closed: false });
   /* the road goes on behind it: where a room's cars line up */
   C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;

@@ -572,7 +572,7 @@ function person({
   m.auto = true;
   /* and nobody hurls a car with little help down twenty kilometres of road
    * eight metres wide the way they do round a lap they know */
-  const S = speedsFor(m.spec, LONG > 5 && help > 0 ? 0.84 : 0.93);
+  const S = speedsFor(m.spec, LONG > 5 && help > 0 ? 0.84 : 0.94);
   const past = [];
   let keys = new Set();
   let stick = null;
@@ -654,7 +654,7 @@ function person({
       }
     }
     const lead = (who === 'keys' ? LEAD.keys : LEAD.stick)[help];
-    if (who === 'keys' || lead) {
+    if (who === 'keys' || help < MANUAL) {
       m.aids.steer = W.steer(I, m, c, R, I.steer, lead, R.half[c.at.i] - 1.05, who === 'keys' ? FEET[help] : 0, 1 / 60) ? 0 : AIDS[help].steer;
     }
     race.step(1 / 60, I);

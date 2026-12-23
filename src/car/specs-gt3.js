@@ -74,7 +74,7 @@ export const GT3_CARS = {
   /* Front engine, long nose, all torque: calm, and early on the power. */
   tengu: {
     ...BASE, id: 'tengu', name: 'Tengu V8', engine: 'v8', about: 'Front V8. Steady, strong out of slow corners.',
-    wheelbase: 2.72, frontShare: 0.505, inertia: 2080, stopX: 0.815, downF: 1.64, downR: 2.1,
+    wheelbase: 2.72, frontShare: 0.505, inertia: 2080, stopX: 0.825, aeroF: 3, downF: 1.47, downR: 2.05,
     springF: 247000, springR: 156000, dampF: 11600, dampR: 9100, barF: 34000, barR: 18000,
     torque: [[1000, 391], [2500, 515], [4000, 603], [5500, 628], [6500, 603], [7300, 536], [7900, 412]],
     redline: 7600, final: 3.42, launch: 2700,
@@ -99,7 +99,7 @@ export const GT3_CARS = {
   /* A straight six and two turbos: long legs, and it leans on its wing. */
   okami: {
     ...BASE, id: 'okami', name: 'Okami Turbo', engine: 'i6t', about: 'Front turbo six. Quick on the straights, soft over the kerbs.',
-    wheelbase: 2.86, frontShare: 0.5, inertia: 2180, stopX: 0.83, downF: 1.63, downR: 2.11, cda: 1.09,
+    wheelbase: 2.86, frontShare: 0.5, inertia: 2180, stopX: 0.82, aeroF: 3.5, downF: 1.63, downR: 2.11, cda: 1.09,
     springF: 226000, springR: 148000, dampF: 10600, dampR: 8600, barF: 35000, barR: 19000,
     torque: [[1000, 340], [2200, 536], [3200, 659], [5000, 680], [6000, 628], [6800, 515], [7300, 391]],
     redline: 7050, final: 3.2, launch: 2700,

@@ -195,7 +195,10 @@ function tyres(spec, real) {
       }
       go = Math.max(go, b.read(0, s).x);
     }
-    row('the same tyre holds, braked', stop, 'x load', 1.35, 2.2, 'padova, delft', 'M');
+    /* (both theses have it over what it does sideways, 1.75 and 2.2. With that
+     * much a car stops harder from 250 than any is said to, so it is held
+     * down till the whole car is right) */
+    row('the same tyre holds, braked', stop, 'x load', 1.3, 2.2, 'held down by the brief', 'J');
     row('its best is at', stopAt * 100, '% slip', 5, 10, 'hpa', 'M', 0);
     row('and driven', go, 'x load', 1.5, 2.2, 'padova, delft', 'M');
     /* a bend and the brakes at once: the round of all it can give */

@@ -109,7 +109,7 @@ export const CIRCUITS = {
   gtreiho: {
     id: 'gtreiho', name: 'Reiho Speedway', sky: 'gtreiho', real: () => import('./real/reiho.js'), room: 0.95, laps: 4, seat: 'park', stand: 2620,
     walls: 'steel', pair: 4.8,
-    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]] },
+    woods: { share: 0.3, tall: [11, 19], apart: 8.2, kinds: [['round', 0.52], ['sugi', 0.86], ['matsu', 1]], loose: { n: 520, reach: 460, knot: 9 } },
     words: { ring: 'REIHO SPEEDWAY', short: 'REIHO', straight: 'HOME STRAIGHT', one: 'ICHIBAN', two: 'WHITE MOUNTAIN' },
     lens: { eye: [-60, 20, 200], at: [140, 16, 326] },
   },
@@ -118,7 +118,7 @@ export const CIRCUITS = {
   gtmount: {
     id: 'gtmount', name: 'Mount Banksia', sky: 'gtmount', real: () => import('./real/mount.js'), room: 1.3, laps: 3, seat: 'forest', stand: 5200,
     walls: 'concrete', pair: 4,
-    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]] },
+    woods: { share: 0.34, tall: [9, 17], apart: 8.6, kinds: [['round', 0.8], ['matsu', 1]], loose: { n: 1000, reach: 640, knot: 7 } },
     words: { ring: 'MOUNT BANKSIA', short: 'BANKSIA', straight: 'BACK STRAIGHT', one: 'OVER THE TOP', two: 'KEEP OFF THE WALL' },
     lens: { eye: [96, 30, 170], at: [-40, 40, -300] },
   },

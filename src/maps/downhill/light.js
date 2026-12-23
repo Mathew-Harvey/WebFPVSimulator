@@ -219,15 +219,19 @@ export const SKIES = {
     fill: { color: 0x84aef6, intensity: 0.9, at: [-38, 34, -32] },
     bounce: { color: 0xe2b88c, intensity: 0.38, at: [-8, -18, -28] },
     hemi: { sky: 0xbcd8ff, ground: 0xbaaa88, intensity: 1.42 },
-    fog: { color: 0x9cc0ea, near: 1, far: 3 },
+    /* the haze over dry paddocks is dust and grass seed: a blue one laid a
+     * lake in the valley */
+    fog: { color: 0xc8cfb4, near: 1, far: 4.6 },
     sky: {
       top: 0x1658c0, mid: 0x5ea8f0, haze: 0xe0eef4, bands: 26,
       cloud: 0xffffff, cloudOpacity: 0.84, cloudShade: 0xaec6ea, cloudShadeOpacity: 0.5,
     },
     hills: {
-      far: 0x8aaede, near: 0x6a8cbc, rides: true,
+      /* blue ranges, and in front of them the near side of the valley, which
+       * is paddocks and not water */
+      far: 0x86a8d6, near: 0x9db08c, rides: true,
       shape: {
-        far: { h: 40, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
+        far: { h: 46, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
         near: { h: 26, y: -8, bumps: [2, 3, 6, 9, 14, 21, 29], phase: 2.6 },
       },
     },

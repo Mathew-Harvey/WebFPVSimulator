@@ -268,7 +268,9 @@ function reiho(Y) {
     rest() {
       const { peak, old } = C.marks;
       if (peak) {
-        B.far.push({ kind: 'mountain', a: Math.atan2(peak[1], peak[0]), up: 10.2 });
+        /* nine and a half degrees by the map; half as much again by everybody
+         * who has stood there and drawn it */
+        B.far.push({ kind: 'mountain', a: Math.atan2(peak[1], peak[0]), up: 15 });
       }
       if (old) {
         oldAsphalt(Y, old);
@@ -351,50 +353,66 @@ function oldAsphalt(Y, old) {
 /* Mount                                                               */
 /* ------------------------------------------------------------------ */
 
-/* A WORD ON A HILLSIDE in white stones, as high as the plot it is in and
- * laid on the slope there is, its head up the hill to be read from below. */
-function stones(Y, t, text) {
-  const F = new Frame(Y.B, t.x, t.z, t.hx * t.out, t.hz * t.out, 0);
-  const W = 2 * t.along;
-  const H = Math.min(2 * t.across, 21);
-  const thick = 2.5;
+/* A WORD ON A HILLSIDE in white stones, its head up the hill to be read from
+ * below, and larger than it was measured: from the valley, two kilometres
+ * off and through the haze, it has to be a word and not a smudge. Its head is
+ * built up a little, `LEAN` of its height, so it looks down at whoever looks
+ * up at it. `down` is how far down the hill of its plot it lies. */
+const LEAN = 0.13;
+function stones(Y, t, text, down) {
+  const F = new Frame(Y.B, t.x - t.hz * t.out * down, t.z + t.hx * t.out * down, t.hx * t.out, t.hz * t.out, 0);
+  const W = 2 * t.along * 1.45;
+  const H = 42;
+  const thick = 6.4;
   const y = (u, v) => {
     const p = F.at(u, 0, v);
     return Y.foot(p[0], p[2]);
   };
   spell(text, W, H, 0.7, (x0, y0, x1, y1) => {
     const l = Math.hypot(x1 - x0, y1 - y0);
-    const n = Math.max(1, Math.round(l / 3.6));
+    const n = Math.max(1, Math.round(l / 4.2));
     const ox = (-(y1 - y0) / l) * (thick / 2);
     const oy = ((x1 - x0) / l) * (thick / 2);
     const ex = ((x1 - x0) / l) * (thick / 2);
     const ey = ((y1 - y0) / l) * (thick / 2);
+    const rise = (q) => 0.7 + LEAN * Math.max(0, Math.min(H, q));
     for (let i = 0; i < n; i += 1) {
       const a = [x0 - ex + ((x1 - x0 + 2 * ex) * i) / n, y0 - ey + ((y1 - y0 + 2 * ey) * i) / n];
       const b = [x0 - ex + ((x1 - x0 + 2 * ex) * (i + 1)) / n, y0 - ey + ((y1 - y0 + 2 * ey) * (i + 1)) / n];
-      const at = (p, s, dy) => {
+      const at = (p, s, top) => {
         const u = -W / 2 + p[0] + ox * s;
         const v = H / 2 - (p[1] + oy * s);
-        return [u, y(u, v) + dy, v];
+        return [u, y(u, v) + (top ? rise(p[1] + oy * s) : -0.8), v];
       };
-      const h = 0.75;
-      F.quad(WHITE, at(a, -1, h), at(b, -1, h), at(b, 1, h), at(a, 1, h), 'stone');
-      F.quad(0xd8d2c8, at(b, 1, -0.6), at(a, 1, -0.6), at(a, 1, h), at(b, 1, h), 'stone');
-      F.quad(0xd8d2c8, at(a, -1, -0.6), at(b, -1, -0.6), at(b, -1, h), at(a, -1, h), 'stone');
+      F.quad(WHITE, at(a, -1, 1), at(b, -1, 1), at(b, 1, 1), at(a, 1, 1), 'plain');
+      F.quad(0xe6e2da, at(b, 1, 0), at(a, 1, 0), at(a, 1, 1), at(b, 1, 1), 'panel');
+      F.quad(0xe6e2da, at(a, -1, 0), at(b, -1, 0), at(b, -1, 1), at(a, -1, 1), 'panel');
+      if (i === 0) {
+        F.quad(0xe6e2da, at(a, 1, 0), at(a, -1, 0), at(a, -1, 1), at(a, 1, 1), 'panel');
+      }
+      if (i === n - 1) {
+        F.quad(0xe6e2da, at(b, -1, 0), at(b, 1, 0), at(b, 1, 1), at(b, -1, 1), 'panel');
+      }
     }
-    const p = F.at(-W / 2 + x0, 0, H / 2 - y0);
-    const q = F.at(-W / 2 + x1, 0, H / 2 - y1);
+    const p = [-W / 2 + x0, y0];
+    const q = [-W / 2 + x1, y1];
     const m = Math.max(1, Math.ceil(l / 9));
     for (let i = 0; i < m; i += 1) {
-      const e = (k) => {
-        const x = p[0] + ((q[0] - p[0]) * k) / m;
-        const z = p[2] + ((q[2] - p[2]) * k) / m;
-        return [x, Y.foot(x, z) - 0.35, z];
+      const e = (k, dy) => {
+        const u = p[0] + ((q[0] - p[0]) * k) / m;
+        const h = p[1] + ((q[1] - p[1]) * k) / m;
+        const o = F.at(u, 0, H / 2 - h);
+        return [o[0], Y.foot(o[0], o[2]) + Math.max(0, rise(h) - 1.7) * dy - 0.35, o[2]];
       };
-      Y.B.cap('dhStone', e(i), e(i + 1), 1.1, { draw: false, name: 'white stones', kind: 'wall' });
+      const tall = rise((p[1] + q[1]) / 2);
+      for (const dy of tall > 9 ? [1, 0.66, 0.33, 0] : (tall > 4.5 ? [1, 0.5, 0] : [1, 0])) {
+        Y.B.cap('dhStone', e(i, dy), e(i + 1, dy), 1.6, { draw: false, name: 'white stones', kind: 'wall' });
+      }
     }
   });
-  Y.claim(t, 6);
+  Y.B.plots.push({
+    x: F.x, z: F.z, hx: F.hx, hz: F.hz, a: W / 2 + 8, c: H / 2 + 12,
+  });
 }
 
 /* THE HOTEL on the way back down: four white storeys bent round the hill,
@@ -484,7 +502,15 @@ function town(Y, x, z, r, n) {
     const wall = [0xf3efe6, 0xe8dcc8, 0xd9b49a, 0xe2d6cc][Math.floor(R.next() * 4)];
     const roof = [0xb5543e, 0x7f8790, 0x9cb3a0, 0xb9bec6, 0x8a4a3c][Math.floor(R.next() * 5)];
     F.box(wall, -w, w, -d, d, -2, h, { bare: 't' });
-    F.hip(roof, -w, w, -d, d, h, 2.1, { k: 'plain' });
+    F.hip(roof, -w - 0.5, w + 0.5, -d - 0.5, d + 0.5, h, R.range(2.2, 3.4), { k: 'plain' });
+    /* a tree in the garden, taller than the roof */
+    if (made % 2) {
+      const q = R.chance(0.5) ? 1 : -1;
+      const tx = px + q * (w + 3.5);
+      B.trees.push({
+        kind: 'gum', x: tx, y: Y.foot(tx, pz + 4), z: pz + 4, h: R.range(7, 12), spin: R.range(0, 6.28), alone: true,
+      });
+    }
     F.solid(-w, w, -d, d, -2, h + 1.2, 'house');
     B.plots.push({ x: px, z: pz, hx: 1, hz: 0, a: w + 2, c: d + 2 });
     made += 1;
@@ -497,9 +523,12 @@ function mount(Y) {
   return {
     take(t) {
       if (t.kind === 'sign' && has(t, /white stone letters/)) {
-        const text = has(t, /first word/) ? 'MOUNT' : 'BANKSIA';
         word += 1;
-        stones(Y, t, text);
+        if (has(t, /first word/)) {
+          stones(Y, t, 'MOUNT', 12);
+        } else {
+          stones(Y, t, 'BANKSIA', 34);
+        }
         return true;
       }
       if (has(t, /lookout deck/)) {
@@ -554,7 +583,7 @@ function mount(Y) {
       const l = Math.hypot(a.x - top.x, a.z - top.z) || 1;
       const ux = (a.x - top.x) / l;
       const uz = (a.z - top.z) / l;
-      town(Y, a.x + ux * 420 + 120, a.z + uz * 420, 340, 190);
+      town(Y, a.x + ux * 265 + 60, a.z + uz * 265, 430, 300);
     },
   };
 }

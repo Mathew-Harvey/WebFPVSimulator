@@ -120,4 +120,44 @@ export function plant(B, C, set, R, G, { free, beyond }) {
       }
     }
   }
+  /* OPEN COUNTRY is not empty: trees in knots, by a fence or in a hollow,
+   * `loose.n` of them within `loose.reach` of the lap, about `loose.knot` to
+   * a knot and one kind to it */
+  const { loose } = set.woods;
+  let left = loose ? loose.n : 0;
+  const land = G.grid;
+  const wide = (land.nx - 3) * land.step;
+  const deep = (land.nz - 3) * land.step;
+  for (let k = 0; left > 0 && k < loose.n; k += 1) {
+    const s = R.range(0, C.length);
+    const out = 34 + (loose.reach - 34) * R.next() ** 1.4;
+    pointAt(s, (R.chance(0.5) ? 1 : -1) * out, p);
+    const { x: cx, z: cz } = p;
+    const pick = R.next();
+    let kind = 0;
+    while (kind < kinds.length - 1 && pick > kinds[kind][1]) {
+      kind += 1;
+    }
+    const name = kinds[kind][0];
+    const n = Math.round(loose.knot * R.range(0.3, 1.7));
+    const spread = 4 + n * 2.4;
+    const way = R.range(0, 6.283);
+    for (let i = 0; i < n && left > 0; i += 1) {
+      /* longer than it is wide: most stand along something */
+      const u = R.range(-1, 1) * spread;
+      const v = R.range(-0.3, 0.3) * spread;
+      const x = cx + Math.cos(way) * u - Math.sin(way) * v;
+      const z = cz + Math.sin(way) * u + Math.cos(way) * v;
+      const big = R.next();
+      const turn = R.range(0, 6.283);
+      if (x < land.x0 + 6 || z < land.z0 + 6 || x > land.x0 + wide || z > land.z0 + deep || beyond(x, z) < 12 || !free(x, z, 4) || clear(x, z) || !roomy(x, z, apart * 0.6) || woodAt(set, x, z, 60) > 0.02) {
+        continue;
+      }
+      const h = (tall[0] + (tall[1] - tall[0]) * big) * FORM[name][0];
+      const y = G.floor(x, z);
+      B.trees.push({ kind: name, x, y, z, h, spin: turn });
+      root(name, x, y, z, h);
+      left -= 1;
+    }
+  }
 }

@@ -30,7 +30,7 @@ import * as THREE from 'three';
 import {
   circuit, ring, roadHeight,
 } from './course.js';
-import { circuitGround, quayZ, SEA } from './ground.js';
+import { circuitGround, hash2, quayZ, SEA } from './ground.js';
 import { cellOf, drawPrints, MAKERS } from './prints.js';
 import { racePath, speedsFor } from '../../game/gt/line.js';
 import { GT3_CARS } from '../../car/specs-gt3.js';
@@ -327,8 +327,9 @@ export function landMeshes(material) {
   const wet = circuit().sea;
   const { H, nx, nz, x0, z0, step } = G.grid;
   /* the land is a few hundred triangles to a square: it is cut coarser, a
-   * quarter of the draw calls for a little more of it out of sight */
-  const bins = new Bins([['dhAt', 4]], 2);
+   * quarter of the draw calls for a little more of it out of sight, and a
+   * surveyed one's, which goes on for kilometres, coarser again */
+  const bins = new Bins([['dhAt', 4]], circuit().real ? 4 : 2);
   const at = (i, j) => H[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
   const pad = (x, z) => {
     let k = 0;
@@ -337,6 +338,19 @@ export function landMeshes(material) {
       k = Math.max(k, 1 - d / 9);
     }
     return k;
+  };
+  /* how far past the wall it is, to sixty metres; and beyond that, how dry
+   * the field it is in: a plain seen from up a hill is fields, some mown and
+   * some not, and not one grass to the edge of the world */
+  const farOf = (id, x, z) => {
+    const past = G.past[id];
+    if (past < 60) {
+      return past;
+    }
+    const u = (x * 0.94 + z * 0.34) / 150;
+    const v = (z * 0.94 - x * 0.34) / 108;
+    const j = Math.floor(v);
+    return 60 + 40 * hash2(Math.floor(u + 0.37 * (j % 3)), j, 61);
   };
   const vert = (q, i, j) => {
     const id = j * nx + i;
@@ -352,7 +366,7 @@ export function landMeshes(material) {
     q.pos.push(x, at(i, j), z);
     q.nor.push(-gx * l, l, -gz * l);
     /* under a wood's crown: minus how far under, where a pad would be */
-    q.dhAt.push(Math.sqrt(gx * gx + gz * gz), G.crown[id] > 0 ? -Math.min(1, G.crown[id] / 9) : pad(x, z), Math.min(60, G.past[id]), at(i, j));
+    q.dhAt.push(Math.sqrt(gx * gx + gz * gz), G.crown[id] > 0 ? -Math.min(1, G.crown[id] / 9) : pad(x, z), farOf(id, x, z), at(i, j));
     q.ids.set(id, q.n);
     q.n += 1;
     return q.n - 1;

@@ -599,64 +599,169 @@ export function turning(list, material, draw, low) {
 
 /*
  * THE WHITE MOUNTAIN, alone on the horizon: a cone that steepens as it goes
- * up and has had its point taken off, snow down to a ragged line and blue
- * under it, darker on the side away from the sun. `m` { a the way it stands,
- * across the ground, up how high it stands in the sky, degrees }, `r` how
- * far off it is drawn, `sun` the light's [x, y, z]. Flat colours and out of
- * the fog, as the hills in front of it are (../built/index.js), and it goes
- * with the eye as they do.
+ * up and has had its point taken off, snow in tongues down the gullies and
+ * blue rock on the spurs between them, going pale where the haze of the
+ * plain lies round its foot. Drawn as it would be with a brush: a side in
+ * the sun, a side in shade with the spurs' own light on it, and one line
+ * round it, thick at the lip and gone before the foot. `m` { a the way it
+ * stands, across the ground, up how high it stands in the sky, degrees },
+ * `r` how far off it is drawn, `sun` the light's [x, y, z]. Flat colours and
+ * out of the fog, as the hills in front of it are (../built/index.js), and
+ * it goes with the eye as they do.
  */
 export function peakMesh(m, r, sun) {
   const high = Math.tan((m.up * Math.PI) / 180) * r;
-  const wide = high * 3.1;
+  const wide = high * 2.9;
   const cx = Math.cos(m.a);
   const cz = Math.sin(m.a);
   /* the side of the sky the sun is on, as it is seen from here */
   const lit = -cz * sun[0] + cx * sun[2] > 0 ? 1 : -1;
   const pos = [];
   const col = [];
-  const SNOW = [hue(0xffffff), hue(0xc9d6f2)];
-  const ROCK = [hue(0x86a4d2), hue(0x6c8bc0)];
-  /* how high it is at `t` of its half width, one at the middle */
+  const SNOW = [hue(0xffffff), hue(0xb7cbf2)];
+  const ROCK = [hue(0x6f94d0), hue(0x4e72b4)];
+  const FOOT = hue(0xa9c4e8);
+  const INK = hue(0x2c4378);
+  /* how high it is at `t` of its half width, one at the middle: a flat top
+   * with a lip each side, and sides that lie down as they go out */
+  const LIP = 0.062;
   const top = (t) => {
-    const a = Math.max(0, Math.abs(t) - 0.055) / 0.945;
-    return Math.min(1, 0.9 * (1 - a) ** 2.3 + 0.1 * (1 - a)) - 0.012 * Math.sin(t * 46) * (1 - a);
+    const u = Math.max(0, Math.abs(t) - LIP) / (1 - LIP);
+    const crater = Math.abs(t) < LIP ? 0.012 * Math.cos((t / LIP) * 9) - 0.012 : 0;
+    return 0.86 * (1 - u) ** 2.35 + 0.14 * (1 - u) + crater + 0.006 * Math.sin(t * 61) * (1 - u) * Math.min(1, u * 9);
   };
-  const ragged = (t) => 0.52 + 0.055 * Math.sin(t * 39 + 1) + 0.05 * Math.sin(t * 83) + 0.035 * Math.sin(t * 171 + 2) + 0.12 * Math.abs(t);
+  /* THE SPURS: lines down it from the lip, spreading, each with its own reach
+   * of snow either side. [where at the foot, how far down the snow comes in
+   * the gully before it, and on its own back] */
+  const SPURS = [-0.94, -0.72, -0.55, -0.4, -0.27, -0.15, -0.05, 0.06, 0.17, 0.3, 0.43, 0.6, 0.78, 0.96];
+  const DEEP = [0.5, 0.3, 0.42, 0.24, 0.36, 0.2, 0.34, 0.23, 0.38, 0.22, 0.34, 0.28, 0.44, 0.3, 0.5];
+  const BACK = [0.62, 0.52, 0.6, 0.47, 0.56, 0.44, 0.52, 0.5, 0.42, 0.57, 0.46, 0.6, 0.5, 0.64];
   const at = (t, y) => {
     const u = t * wide;
     pos.push(cx * r - cz * u, y * high - 4, cz * r + cx * u);
   };
-  const N = 96;
-  /* the ridge between its bright side and its dark comes down crooked */
-  const side = (t, y) => (lit * (t + 0.05 * Math.sin(y * 21) * (1 - y) + lit * 0.02) > 0 ? 0 : 1);
-  const patch = (t0, t1, a0, a1, b0, b1, c) => {
-    at(t0, a0);
-    at(t1, b0);
-    at(t1, b1);
-    at(t0, a0);
-    at(t1, b1);
-    at(t0, a1);
-    for (let i = 0; i < 6; i += 1) {
-      col.push(...c);
+  const tri = (a, b, c, k) => {
+    at(...a);
+    at(...b);
+    at(...c);
+    for (const p of [a, b, c]) {
+      /* the haze it stands in */
+      const e = Math.max(0, Math.min(1, 1 - (p[1] - 0.02) / 0.34)) * (k === INK ? 0.9 : 1);
+      col.push(k[0] + (FOOT[0] - k[0]) * e, k[1] + (FOOT[1] - k[1]) * e, k[2] + (FOOT[2] - k[2]) * e);
     }
   };
-  for (let k = 0; k < N; k += 1) {
-    const t0 = -1 + (2 * k) / N;
-    const t1 = -1 + (2 * (k + 1)) / N;
-    const [h0, h1] = [top(t0), top(t1)];
-    const [s0, s1] = [Math.min(h0, ragged(t0)), Math.min(h1, ragged(t1))];
-    const bands = 7;
-    for (let q = 0; q < bands; q += 1) {
-      const e = q / bands;
-      const f = (q + 1) / bands;
-      const mid = (t0 + t1) / 2;
-      patch(t0, t1, -0.3 + (s0 + 0.3) * e, -0.3 + (s0 + 0.3) * f, -0.3 + (s1 + 0.3) * e, -0.3 + (s1 + 0.3) * f, ROCK[side(mid, s0 * f)]);
-      if (h0 > s0 || h1 > s1) {
-        patch(t0, t1, s0 + (h0 - s0) * e, s0 + (h0 - s0) * f, s1 + (h1 - s1) * e, s1 + (h1 - s1) * f, SNOW[side(mid, s0 + (h0 - s0) * f)]);
+  const quad = (a, b, c, d, k) => {
+    tri(a, b, c, k);
+    tri(a, c, d, k);
+  };
+  /* where the ground of the picture is at `t` across and `y` up, pulled in
+   * under the outline as a cone's lines are */
+  const edge = (y) => {
+    let a = 0;
+    let b = 1;
+    for (let i = 0; i < 22; i += 1) {
+      const c = (a + b) / 2;
+      if (top(c) > y) {
+        a = c;
+      } else {
+        b = c;
       }
     }
+    return a;
+  };
+  const ROWS = 20;
+  const ys = [];
+  for (let i = 0; i <= ROWS; i += 1) {
+    ys.push(-0.12 + 1.12 * (i / ROWS));
   }
+  const lines = [-1, ...SPURS, 1];
+  const line = (k, y) => lines[k] * (y < 0 ? 1 - y * 6 : edge(Math.min(0.985, y))) + (k > 0 && k < lines.length - 1 ? 0.011 * Math.sin(y * 31 + k * 2.1) * (1 - y) : 0);
+  /* the body, a gully at a time: rock all of it, the side toward the sun of
+   * each spur bright and the other in shade */
+  for (let k = 0; k + 1 < lines.length; k += 1) {
+    const mid = (lines[k] + lines[k + 1]) / 2;
+    const shady = lit * mid < 0.05;
+    for (let i = 0; i < ROWS; i += 1) {
+      const [y0, y1] = [ys[i], ys[i + 1]];
+      const [a0, b0, a1, b1] = [line(k, y0), line(k + 1, y0), line(k, y1), line(k + 1, y1)];
+      /* the fold of the gully is not in its middle: nearer the shady side */
+      const f = lit > 0 ? 0.36 : 0.64;
+      const [m0, m1] = [a0 + (b0 - a0) * f, a1 + (b1 - a1) * f];
+      const one = lit > 0 ? 1 : 0;
+      quad([a0, y0], [m0, y0], [m1, y1], [a1, y1], ROCK[shady ? 1 : 1 - one]);
+      quad([m0, y0], [b0, y0], [b1, y1], [m1, y1], ROCK[shady ? 1 : one]);
+    }
+  }
+  /* the snow over it, from the lip down to a line that goes in tongues */
+  const snow = [];
+  for (let k = 0; k + 1 < lines.length; k += 1) {
+    const g = DEEP[k];
+    const a = k === 0 ? 0.6 : BACK[k - 1];
+    const b = k === lines.length - 2 ? 0.6 : BACK[k];
+    const n = 8;
+    for (let i = 0; i < n; i += 1) {
+      const t = i / n;
+      const d = Math.abs(t - 0.5) * 2;
+      const y = g + ((t < 0.5 ? a : b) - g) * d ** 1.5 + (i % 2 ? 0.02 : -0.02);
+      const x = line(k, y) + (line(k + 1, y) - line(k, y)) * t;
+      snow.push([x, y, k, t]);
+    }
+  }
+  snow.push([line(lines.length - 1, 0.6), 0.6, lines.length - 2, 1]);
+  for (let i = 0; i + 1 < snow.length; i += 1) {
+    const [x0, y0, k0, t0] = snow[i];
+    const [x1, y1, k1, t1] = snow[i + 1];
+    const n = 8;
+    const up = (k, t, y, x, q) => {
+      const v = y + (0.988 - y) * q;
+      const l = line(k, v);
+      return [q === 0 ? x : l + (line(k + 1, v) - l) * t, v];
+    };
+    const mid = (lines[k0] + lines[k0 + 1]) / 2;
+    const f = lit > 0 ? 0.36 : 0.64;
+    const dark = lit * mid < 0.05 ? (lit > 0 ? t0 > f - 0.2 : t0 < f + 0.2) || lit * mid < -0.3 : (lit > 0 ? t0 < f - 0.1 : t0 > f + 0.1);
+    for (let q = 0; q < n; q += 1) {
+      quad(up(k0, t0, y0, x0, q / n), up(k0, k1 === k0 ? t1 : 1, y1, x1, q / n), up(k0, k1 === k0 ? t1 : 1, y1, x1, (q + 1) / n), up(k0, t0, y0, x0, (q + 1) / n), SNOW[dark ? 1 : 0]);
+    }
+  }
+  /* the lip itself, over the straight edge the rows end in */
+  for (let i = 0; i < 24; i += 1) {
+    const t0 = -LIP * 1.25 + (2.5 * LIP * i) / 24;
+    const t1 = -LIP * 1.25 + (2.5 * LIP * (i + 1)) / 24;
+    quad([t0, 0.93], [t1, 0.93], [t1, top(t1)], [t0, top(t0)], SNOW[lit * (t0 + t1) > 0 ? 0 : 1]);
+  }
+  /* THE INK: round the outside, under the snow where it ends on the rock, and
+   * a stroke down a few of the spurs */
+  const stroke = (list, w) => {
+    for (let i = 0; i + 1 < list.length; i += 1) {
+      const [a, b] = [list[i], list[i + 1]];
+      const dx = (b[0] - a[0]) * 2.9;
+      const dy = b[1] - a[1];
+      const l = Math.hypot(dx, dy) || 1;
+      const wa = w * a[2];
+      const wb = w * b[2];
+      const n = [(-dy / l) / 2.9, dx / l];
+      quad([a[0] - n[0] * wa, a[1] - n[1] * wa], [b[0] - n[0] * wb, b[1] - n[1] * wb], [b[0] + n[0] * wb, b[1] + n[1] * wb], [a[0] + n[0] * wa, a[1] + n[1] * wa], INK);
+    }
+  };
+  const rim = [];
+  for (let i = 0; i <= 150; i += 1) {
+    const t = -1 + (2 * i) / 150;
+    rim.push([t, top(t), Math.max(0.1, Math.min(1, top(t) * 1.6))]);
+  }
+  stroke(rim, 0.0085);
+  stroke(snow.map(([x, y], i) => [x, y, 0.35 + 0.65 * ((i * 7) % 5) / 4]), 0.0048);
+  SPURS.forEach((_, k) => {
+    if (k % 2 && k !== 7) {
+      return;
+    }
+    const from = 0.93 - 0.06 * (k % 3);
+    const to = BACK[k] + 0.07;
+    stroke([0, 1, 2, 3, 4, 5].map((i) => {
+      const y = from + ((to - from) * i) / 5;
+      return [line(k + 1, y), y, Math.sin((Math.PI * (i + 0.4)) / 6)];
+    }), 0.0046);
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

@@ -171,6 +171,7 @@ export const WORDS = Object.freeze({
  *   setUp, film   what those two do; without a film there is no button
  *   list  what Leaderboard opens, if this game has one of its own; else the
  *         shell's (pageShell.list), and with neither there is no button
+ *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
  *
  * The order, the words and the keys are here and nowhere else: R, G, F, L,
  * and Escape or B for Leave. Those two put the light on Leave and the second
@@ -182,7 +183,7 @@ export const WORDS = Object.freeze({
  * keys and the pad once it is up.
  */
 export function resultActs(panel, {
-  go, setUp, film = null, list = null,
+  go, setUp, film = null, list = null, pedal = false,
 }) {
   const first = make('div', 'gs-acts');
   const more = make('div', 'gs-acts gs-more');
@@ -218,6 +219,7 @@ export function resultActs(panel, {
     foot,
     open: () => openPadRow(panel, {
       cls: 'is-pick',
+      pedal,
       first: again,
       keys,
       back: () => {

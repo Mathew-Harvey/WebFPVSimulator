@@ -42,7 +42,7 @@
 import { STEAM_EDITION, wishlistAllowed } from '../steam/edition.js';
 import { openWishlist, STEAM_LABEL } from '../share/patreon.js';
 import {
-  PadPresses, padFaces, walkRow, walkWay,
+  PadPresses, padFaces, pageLeft, walkRow, walkWay,
 } from './padkeys.js';
 import { tr } from '../i18n/i18n.js';
 
@@ -580,5 +580,6 @@ export class FilmScreen {
     window.removeEventListener('keydown', this.keys, true);
     document.body.classList.remove('is-film');
     this.box.remove();
+    pageLeft();
   }
 }

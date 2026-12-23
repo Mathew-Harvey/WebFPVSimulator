@@ -1190,12 +1190,17 @@ async function sceneRideEdges() {
     }
     check('the same run at 144, 60 and 30 frames a second is the same time', rates[0] > 20000 && Math.max(...rates) - Math.min(...rates) <= 40, rates.join(' '));
 
-    /* THE RESULTS WITH NO MOUSE. The bars pick, the pedal presses. */
+    /* THE RESULTS WITH NO MOUSE, on a radio: its roll picks, its pitch is the
+     * pedal and presses. It is in a socket as well as in the ride's hands,
+     * since the light is walked by what the shell reads of it. */
+    await ev("window.__radio = { index: 0, id: 'Selftest radio (Vendor: 1209 Product: 4f54)', connected: true, mapping: '', timestamp: 1, axes: [0, 0, -1, 0, 0, 0], buttons: Array.from({ length: 8 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [window.__radio]; return 1;");
+    await sleep(500);
     await ev(`${R} window.__real = r.read; window.__st = { pedal: 0, brake: 0, steer: 0 }; r.read = () => { r.keyHands = false; const q = window.__st; return window.__real.call(r, { pitch: q.brake - q.pedal, roll: q.steer, yaw: 0, throttle: 0 }); }; return 1;`);
     const hold = async (o) => {
-      await ev(`Object.assign(window.__st, ${JSON.stringify(o)}); return 1;`);
+      const axes = (q) => `const G = window.__radio; G.axes[0] = ${q.steer || 0}; G.axes[1] = ${(q.pedal || 0) - (q.brake || 0)}; G.timestamp += 1;`;
+      await ev(`Object.assign(window.__st, ${JSON.stringify(o)}); ${axes(o)} return 1;`);
       await sleep(260);
-      await ev('Object.assign(window.__st, { pedal: 0, brake: 0, steer: 0 }); return 1;');
+      await ev(`Object.assign(window.__st, { pedal: 0, brake: 0, steer: 0 }); ${axes({})} return 1;`);
       await sleep(260);
     };
     const pick = () => ev("const b = document.querySelector('.ride-done .gs-acts .is-pick'); return b ? b.textContent : '';");

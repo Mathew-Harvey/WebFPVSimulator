@@ -1688,7 +1688,7 @@ export class Ride {
       list.append(line);
     });
     const slot = el('div', 'ride-p-board', '');
-    const acts = resultActs(P, { go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch() });
+    const acts = resultActs(P, { go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);
     P.append(lists, acts.foot);

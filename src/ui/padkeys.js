@@ -170,7 +170,9 @@ export function padFaces(pad) {
  * it is on has a class the page can paint, and A, Enter and Space click it.
  * `back` is what B and Escape do, if anything; `cls` the class, where the page
  * has its own; `onto` is told each button it comes to; `sticks` as readPad;
- * `keys` a button for each key that is one's own ({ KeyF: button }).
+ * `keys` a button for each key that is one's own ({ KeyF: button }); `pedal`
+ * a page whose game has a radio's pitch for its pedal, which presses here: its
+ * roll alone walks, through every button in turn.
  */
 let row = null;
 /* Whose hands the last press was from: the page says the buttons of those. */
@@ -188,13 +190,17 @@ function hands(pad) {
  * up page from the results or the results after their film, has nothing to be
  * quiet about: whoever pressed was on a page already. */
 let leftAt = -Infinity;
+/* and a film that was over the page has gone, which has its own hands */
+export function pageLeft() {
+  leftAt = performance.now();
+}
 const openedNow = () => (row || under || performance.now() - leftAt < 500 ? -Infinity : performance.now());
 
 export function openPadRow(panel, {
-  back = null, first = null, cls = 'is-pad', onto = null, sticks = true, keys = null,
+  back = null, first = null, cls = 'is-pad', onto = null, sticks = true, keys = null, pedal = false,
 } = {}) {
   row = {
-    panel, back, cls, onto, at: first, own: keys, presses: new PadPresses(sticks), down: new Set(), openedAt: openedNow(),
+    panel, back, pedal, cls, onto, at: first, own: keys, presses: new PadPresses(sticks), down: new Set(), openedAt: openedNow(),
   };
   if (first) {
     light(panel, first, cls);
@@ -456,7 +462,11 @@ export function pollPadRow(now) {
     return;
   }
   const way = Object.keys(WAYS).find((k) => p[k]);
-  if (way) {
+  if (row.pedal && !row.presses.pad && way) {
+    if (way === 'left' || way === 'right') {
+      row.at = walkRow(panel, row.at, way === 'right' ? 1 : -1, row.cls);
+    }
+  } else if (way) {
     step(way);
   } else if (p.a) {
     pressLit();

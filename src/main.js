@@ -12718,7 +12718,9 @@ export async function boot({ loading, bootStart, mapId }) {
           const bots = who ? together.roomBots() : null;
           return who && { you: who.you, host: who.host, hostId: mpHostId, bots: bots ? bots.seats() : [] };
         },
-        begin: () => Boolean(together && together.driftStart()),
+        /* false: there is nothing to start, or nobody to start it with, and
+         * the button is this player's own */
+        begin: () => { const did = together && together.driftStart(); return Boolean(did) && did !== 'alone'; },
         /* the friends surfing or driving with this page, and what each has
          * been given; `all` is also whoever has got out and is filming */
         mates: (all = false) => {

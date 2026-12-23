@@ -2464,7 +2464,8 @@ export function createTogether(shell) {
    * sheet, which would have stopped their car to ask.
    *
    * False when there was nothing here to start, true when it has been dealt
-   * with, 'asked' while the answer is still to come.
+   * with, 'asked' while the answer is still to come, and 'alone' for a driver
+   * with nobody to race yet, whose button puts them on the road to practise.
    */
   const ASK_MS = 5000;
   let askedAt = -1e9;
@@ -2486,6 +2487,10 @@ export function createTogether(shell) {
       return true;
     }
     if (session.link.pilots.size + session.link.bots.size < 2) {
+      if (shell.ride && shell.ride()) {
+        toast('Nobody else is here yet. Practise, and send your friends the link.');
+        return 'alone';
+      }
       toast('A round needs two. Add a bot or send the link.', 'warn');
       return true;
     }
@@ -7315,7 +7320,8 @@ export function createTogether(shell) {
     } else if (action === 'room-bl-round') {
       ballRound();
     } else if (action === 'room-dr-start') {
-      if (driftStart() === true) {
+      const did = driftStart();
+      if (did && did !== 'asked') {
         shell.resume();
       }
     } else if (action === 'room-if-start') {

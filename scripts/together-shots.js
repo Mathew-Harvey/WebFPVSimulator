@@ -4574,7 +4574,7 @@ async function sceneDownhill() {
   const room = await hostRoom(kite, {
     name: 'Downhill', way: 'freestyle', map, mapName: 'Raijin Ridge', scale: 50, game: 'drift',
   });
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Trail Pilot', map }));
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}&unlock=1`, seedFor({ met: true, name: 'Trail Pilot', map }));
   const shot = shooter(page, 'downhill');
   const R = 'window.__ride && window.__ride()';
   const DH = 'window.__downhill()';
@@ -5378,17 +5378,26 @@ async function sceneRounds() {
     await pressKey(page, 'yes');
     await page.until('!window.__together().inRoom', 8000);
   };
-  const firstRace = async (which) => {
-    await joinByCode(friend, await fromCard());
+  const firstRace = async (which, alone = false) => {
+    const code = await fromCard();
+    if (alone) {
+      await press(host, '.gs.is-setup .gs-go');
+      check(`${which}: with nobody else here yet, the yellow button puts the host on the road to practise`, await yes(host, `${R}.state === 'race' && ${R}.race.practice`, 8000) && /Nobody else is here yet/.test(await host.evaluate("(document.querySelector('#tg .toast') || {}).textContent || ''")));
+    }
+    await joinByCode(friend, code);
     check(`${which}: the friend lands in the garage, with the choice to film`, await yes(friend, `Boolean(${R}) && ${R}.state === 'garage' && [...document.querySelectorAll('.gs button')].some((b) => b.textContent === 'Film from a quad')`, 90000));
     await wait(600);
-    check(`${which}: the host's yellow button starts it`, await press(host, '.gs.is-setup .gs-go'));
+    if (alone) {
+      await host.tap('KeyG');
+    } else {
+      check(`${which}: the host's yellow button starts it`, await press(host, '.gs.is-setup .gs-go'));
+    }
     check(`${which}: its first race starts for the host`, await yes(host, racing, 12000), JSON.stringify(await host.evaluate(st)));
     check(`${which}: and for the friend`, await yes(friend, racing, 12000), JSON.stringify(await friend.evaluate(st)));
   };
   try {
     friend = await open(url('gtring'), [seedFor({ met: true, name: 'Grid Friend', map: 'gtring' }), NODRAW].join('\n'), { width: 960, height: 540 });
-    await firstRace('room one');
+    await firstRace('room one', true);
     check('it is a race to the board, and not a film take', await yes(host, `(${st}).phase === 'live' && (${st}).kind === 'race'`, 12000), JSON.stringify(await host.evaluate(st)));
     /* Eighty seconds, in steps no page is taken for gone in: the board shuts
      * a line that has said nothing for seventy. */

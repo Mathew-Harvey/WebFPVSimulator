@@ -3217,7 +3217,7 @@ async function sceneGtWheel() {
       await ev('window.__base.buttons = 0; return 1;');
       await sleep(200);
     };
-    await ev(`${GR} r.prefs.help = 3; r.prefs.manual = true; r.prefs.rivals = 0; return 1;`);
+    await ev(`${GR} r.sheet.at = r.sheet.s.rows.length; r.sheet.draw(); r.prefs.help = 3; r.prefs.manual = true; r.prefs.rivals = 0; return 1;`);
     await button(4);
     check('the gear up paddle starts the race', await until(`${GR} return r.state === 'race';`, 5000));
     await ev(`${GR} r.start(true); return 1;`);
@@ -3293,7 +3293,7 @@ async function sceneGtTrack() {
     await ev(`${GR} for (let i = 0; i < 12 && (!i || r.prefs.track !== 'gteifel'); i += 1) r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
     const { TRACKS } = await import('../src/maps/tracks.js');
-    const next = TRACKS.car[1];
+    const next = TRACKS.car.find((t) => t.id === 'gteifel');
     check('the Track row turns, and shows the circuit from above', said.startsWith(`${next.name}${next.facts[0]}`) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev(`${GR} while (r.prefs.track !== 'gtparco') r.sheet.turn(0, 1); r.prefs.lapsOn.gtparco = 1; r.prefs.rivals = 0; r.prefs.help = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;`);
@@ -3362,7 +3362,7 @@ async function sceneGtCup() {
  * lamps after dark, and the day put back as it was to the letter. */
 async function sceneGtHours() {
   console.log('gthours: midday, overcast, dusk and night');
-  const { page, ev, until } = await garaged({ width: 960, height: 540 });
+  const { page, ev, until } = await garaged({ width: 960, height: 540, seed: [STEAM_SEED] });
   /* the picture's middle, where the road ahead is, and the whole of it */
   const look = `const look = () => { const m = window.__downhill().hours.map; const r = m.post.renderer; const gl = r.getContext(); m.updateShadowFocus(m.post.camera.position); r.shadowMap.needsUpdate = true; m.post.render();
     const w = gl.drawingBufferWidth; const h = gl.drawingBufferHeight; const d = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);

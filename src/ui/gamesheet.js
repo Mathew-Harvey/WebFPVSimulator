@@ -65,6 +65,7 @@ const CSS = `
 .gs-row { display: grid; grid-template-columns: 82px 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
 .gs-row.is-on { background: #fff; border-color: var(--i); }
 .gs-row > span { font: 900 14px/1.1 var(--ui-font); }
+:is(:lang(fr), :lang(ru)) .gs-row > span { font-size: 12.5px; }
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }

@@ -2085,7 +2085,7 @@ async function sceneDriveWheel() {
     check('and going on takes it up again', await until('return window.__base.playing;', 5000));
     /* What comes after a run, with nothing in hand but the rim. Its film had
      * no way out: a pad was read there and a rim was not. */
-    const lit = () => ev("const b = document.querySelector('.dr-panel .is-pick, .fs-end:not([hidden]) .is-pad'); return b ? b.textContent : '';");
+    const lit = () => ev("const b = document.querySelector('.fs') ? document.querySelector('.fs-end:not([hidden]) .is-pad') : document.querySelector('.dr-panel .is-pick'); return b ? b.textContent : '';");
     await ev(`${R} window.__base.pedals = [0, 0, 0]; r.finish(); return 1;`);
     check('the results come up lit on Drive again', await until(`${R} return r.state === 'done' && !r.hud.panel.hidden;`, 15000) && await lit() === 'Drive again', await lit());
     await sleep(900);

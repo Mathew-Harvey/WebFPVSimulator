@@ -81107,6 +81107,10 @@ trail and not at every pixel of it (`vDhRut` in land.js). Drawn by the processor
 places on Steinbock on High: 1390, 1261 and 1318 ms before against 1281, 1246 and 1253 after, so no dearer. A ratio and not a
 graphics card's time.
 
+WENT WRONG: rideedges failed on "the pedal opens it" three times and passed alone each time. The check held the pedal for 900
+ms of its own clock and the ride counts its own, so with six browsers on the machine it never pressed at all, and the next
+press left the game. It holds till the page answers now, and passed four at once.
+
 ## 2026-12-23, NIGHT: A MAP THAT WAS LEFT STAYED IN MEMORY
 
 check:rounds, all four games and then again, failed on the bikes and on surf after the new spots were joined: 120 MB of script

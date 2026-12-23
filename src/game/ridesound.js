@@ -314,18 +314,29 @@ export class RideSound {
     }
   }
 
+  /* Down first and then off: a sea cut off in the middle of a roar is a click
+   * in the ear of whoever pressed Leave. */
   dispose() {
-    for (const n of this.nodes) {
-      try {
-        if (n.stop) {
-          n.stop();
+    const nodes = this.nodes.splice(0);
+    const off = () => {
+      for (const n of nodes) {
+        try {
+          if (n.stop) {
+            n.stop();
+          }
+          n.disconnect();
+        } catch (e) {
+          /* already stopped */
         }
-        n.disconnect();
-      } catch (e) {
-        /* already stopped */
       }
-    }
-    this.nodes.length = 0;
+    };
+    const heard = this.on && this.ctx.state === 'running';
     this.on = false;
+    if (!heard) {
+      off();
+      return;
+    }
+    this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.025);
+    setTimeout(off, 170);
   }
 }

@@ -47,8 +47,74 @@ const HANDS = [0.275, 0.985, 0.02];
 const FIGURE = 1.18;
 const BIG = new THREE.Vector3(FIGURE, FIGURE, FIGURE);
 
-const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
+/*
+ * WHAT IS DRAWN NEVER JUMPS. Where a surfer is comes from the model, and there
+ * are moments when it is somewhere else at once: a landing, a landing the wrong
+ * way round, where the tail is the nose from then on, somebody coming off. So
+ * whatever is left over between where they were going and where they are now is
+ * kept and let go of, in SOFT seconds; and until it is there, nothing is added,
+ * least of all time: a push on the stick is drawn when it was. JERK is as hard
+ * as anybody is thrown about in one piece, m/s2 and with SLOP m for the clock's
+ * own unevenness, and WHIRL as fast as a board is ever turned, rad/s.
+ */
+const SOFT = 0.17;
+const SOFT_TURN = 0.26;
+const JERK = 55;
+const SLOP = 0.012;
+const WHIRL = 8.2;
+/* As much as a landing, or a throw, changes how fast they go, m/s. */
+const THROWN = 14;
+/* The deepest a landing puts the board, m. */
+const SINKS = 0.12;
+/* The board on the water: how far fore and aft it is felt, m, how much the
+ * rocker lifts each of those clear of a flat, and how far it is lifted at most
+ * by a face that is hollower than it is. */
+const FEEL = 1.1;
+const NOSE_UP = 0.109;
+const TAIL_UP = 0.038;
+const SPAN = 0.12;
+/* from how near, m. */
+const SEEN = 70;
+const GRAVITY = 9.81;
+/* The furthest a board is rolled over into a wall and out from one, rad. */
+const ROLL_IN = 1;
+const ROLL_OUT = 0.95;
+/* and how fast at most, rad/s: from one rail to the other in a third of a
+ * second, which is as quick as anybody does it. */
+const ROLLS = 4.4;
+
+/* A fraction of the way there, `rate` a second, whole numbers up to 63. Every
+ * figure asks for a dozen of them in the one picture and it is the same dozen,
+ * so each is worked out once a picture. */
+const PART = new Float64Array(64);
+let partOf = -1;
+function ease(v, to, rate, dt) {
+  if (dt !== partOf) {
+    PART.fill(-1);
+    partOf = dt;
+  }
+  let k = PART[rate];
+  if (k < 0) {
+    k = 1 - Math.exp(-rate * dt);
+    PART[rate] = k;
+  }
+  return v + (to - v) * k;
+}
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+
+/* What is remembered of a figure for that: when it was, the wave it was on, its
+ * place, how it was moving, its nose and deck; and what is left over of each. */
+const fresh = () => ({
+  t: -1e9, k: NaN, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx: 1, fy: 0, fz: 0, nx: 0, ny: 1, nz: 0, moved: 0, o: new Float64Array(3), ov: new Float64Array(3), r: new Float64Array(3), rv: new Float64Array(3), left: 0,
+});
+/* v[i] to nought in about `T` seconds, setting off as gently as it arrives. */
+function settle(v, r, i, T, dt) {
+  const w = 3.4 / T;
+  const e = Math.exp(-w * dt);
+  const c = r[i] + w * v[i];
+  r[i] = (r[i] - w * c * dt) * e;
+  v[i] = (v[i] + c * dt) * e;
+}
 
 /* `at` is { get brk(), spray, now(), eye() }, the last where the lens is. */
 export function buildSurfers(at, low = false) {
@@ -80,7 +146,7 @@ export function buildSurfers(at, low = false) {
     mesh.visible = false;
     group.add(mesh);
     return {
-      mesh, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, s: new Float32Array(SHAPES.length), vs: 0,
+      mesh, kit, name, on: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vy: 0, vz: 0, air: 0, k: -1, u: 40, at: 0, dig: 0, fan: 0, was: 1, s: new Float32Array(SHAPES.length), vs: 0, roll: 0, want: 0, up: 0, ext: 0, still: fresh(), end: { k: NaN, u: 0, x: 0, y: 0, z: 0, off: 0, t: 0, go: false },
     };
   };
   /* [0, RIDERS) the ones out there, RIDERS the pilot, then the room's. */
@@ -117,7 +183,7 @@ export function buildSurfers(at, low = false) {
   skis.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   skis.visible = false;
   /* a metre of rope and its handle, drawn out to whatever length it is: in
-   * the ski's own paint, and there only for as long as somebody has hold of it */
+   * the ski's own paint, and there for as long as the ski is */
   const rope = new THREE.InstancedMesh(ropeGeometry(low), skiMat, MOST);
   rope.name = 'ropes';
   rope.frustumCulled = false;
@@ -131,6 +197,7 @@ export function buildSurfers(at, low = false) {
   const M = new THREE.Matrix4();
   const P = new THREE.Vector3();
   const S = {};
+  const E = {};
   const seen = new Set();
   let towed = 0;
   let held = 0;
@@ -145,6 +212,193 @@ export function buildSurfers(at, low = false) {
     }
   };
 
+  const F1 = {};
+  /*
+   * THE BOARD ON THE WATER. A face is hollow, and a board is two and a half
+   * metres of nearly straight: laid along the slope under its middle, its nose
+   * was a hand's breadth in the water on a wall and its tail out of it. It is
+   * felt for under both ends, what the rocker takes up is taken off, and it is
+   * tipped till they are as near as each other.
+   */
+  function lie(q, f, t) {
+    const { brk } = at;
+    const u = q.u === undefined ? f.u : q.u;
+    const ax = q.x - q.fx * FEEL;
+    const ay = q.y - q.fy * FEEL;
+    const az = q.z - q.fz * FEEL;
+    f.tail = brk.nearest(q.k, ax, ay, az, t, u - 1, 1, C_CREST + 6);
+    brk.raw.drift(F1, q.k, f.tail, az * dir, t);
+    const aft = (F1.x - q.x) * q.nx + (F1.y - q.y) * q.ny + (az - q.z) * q.nz - TAIL_UP;
+    const bx = q.x + q.fx * FEEL;
+    const by = q.y + q.fy * FEEL;
+    const bz = q.z + q.fz * FEEL;
+    f.nose = brk.nearest(q.k, bx, by, bz, t, f.nose === undefined || Math.abs(f.nose - u) > 6 ? u : f.nose, 1, C_CREST + 6);
+    brk.raw.drift(F1, q.k, f.nose, bz * dir, t);
+    const fore = (F1.x - q.x) * q.nx + (F1.y - q.y) * q.ny + (bz - q.z) * q.nz - NOSE_UP;
+    /* over the edge of a lip one of them is on nothing that holds it up */
+    const tip = clamp((clamp(fore, -0.5, 0.5) - clamp(aft, -0.5, 0.5)) / (2 * FEEL), -0.3, 0.3);
+    const up = clamp(0.35 * (fore + aft), 0, SPAN);
+    f.tip = ease(f.tip === undefined ? tip : f.tip, tip, 30, clamp(t - f.still.t, 0, 0.1));
+    f.up = ease(f.up, up, 30, clamp(t - f.still.t, 0, 0.1));
+    const { fx, fy, fz } = q;
+    const c = Math.cos(f.tip);
+    const s = Math.sin(f.tip);
+    q.fx = fx * c + q.nx * s;
+    q.fy = fy * c + q.ny * s;
+    q.fz = fz * c + q.nz * s;
+    q.nx = q.nx * c - fx * s;
+    q.ny = q.ny * c - fy * s;
+    q.nz = q.nz * c - fz * s;
+    q.x += q.nx * f.up;
+    q.y += q.ny * f.up;
+    q.z += q.nz * f.up;
+  }
+
+  function isNear(q) {
+    const e = at.eye ? at.eye() : self;
+    return (q.x - e.x) ** 2 + (q.z - e.z) ** 2 < SEEN * SEEN;
+  }
+
+  const Q0 = new THREE.Quaternion();
+  const Q1 = new THREE.Quaternion();
+  const basis = (Q, fx, fy, fz, nx, ny, nz) => {
+    X.set(fx, fy, fz).normalize();
+    Y.set(nx, ny, nz);
+    Z.crossVectors(X, Y).normalize();
+    Y.crossVectors(Z, X);
+    return Q.setFromRotationMatrix(M.makeBasis(X, Y, Z));
+  };
+  /*
+   * Figure i's pose q at t, as it is to be drawn: on the water, and following on
+   * from the last. Whoever puts a lens on it asks first, and it is only done the
+   * once for a moment.
+   */
+  function steady(i, q, t) {
+    const f = all[i];
+    const H = f.still;
+    if (H.q === q && H.t === t) {
+      return q;
+    }
+    f.far = i !== SELF && !isNear(q);
+    if (f.far) {
+      /* nobody sees a hand's breadth from the far end of the wave */
+      H.k = NaN;
+      f.tail = undefined;
+      return q;
+    }
+    const dt = t - H.t;
+    const on = f.on && H.k === q.k && dt >= 0 && dt < 0.12;
+    if (!f.on) {
+      f.u = 40;
+      f.tip = undefined;
+      f.nose = undefined;
+    }
+    if (q.state === DOING.ride || q.state === DOING.tow) {
+      lie(q, f, t);
+    } else {
+      f.tip = 0;
+      f.up = 0;
+      f.tail = undefined;
+    }
+    if (!on) {
+      H.left = 0;
+      H.o.fill(0);
+      H.ov.fill(0);
+      H.r.fill(0);
+      H.rv.fill(0);
+      H.moved = 0;
+    } else if (dt > 0) {
+      const px = H.x + H.vx * dt;
+      const py = H.y + H.vy * dt;
+      const pz = H.z + H.vz * dt;
+      const ex = px - q.x;
+      const ey = py - q.y;
+      const ez = pz - q.z;
+      /* How fast they go after a jump is for the next picture to say, and there
+       * is a whole landing to allow for in that; but where the next is one too,
+       * it is that and not how fast they go, or they were drawn going on up at
+       * thirty metres a second from it. (Twice and no more: a third is them.) */
+      const most = SLOP + (H.moved === 1 ? JERK * dt : THROWN) * dt;
+      if ((H.moved === 1 || H.moved === 2) && ex * ex + ey * ey + ez * ez > most * most) {
+        H.o[0] += ex;
+        H.o[1] += ey;
+        H.o[2] += ez;
+        H.left = 1;
+        H.moved += 1;
+      } else {
+        H.vx = (q.x - H.x) / dt;
+        H.vy = (q.y - H.y) / dt;
+        H.vz = (q.z - H.z) / dt;
+        H.moved = 1;
+      }
+      const c = Math.cos(Math.min(1.5, WHIRL * dt + 0.02));
+      if (q.fx * H.fx + q.fy * H.fy + q.fz * H.fz < c || q.nx * H.nx + q.ny * H.ny + q.nz * H.nz < c) {
+        /* from how it is to how it was drawn, the short way round */
+        basis(Q0, H.fx, H.fy, H.fz, H.nx, H.ny, H.nz);
+        const a = Math.hypot(H.r[0], H.r[1], H.r[2]);
+        if (a > 1e-4) {
+          Q0.premultiply(Q1.setFromAxisAngle(P.set(H.r[0] / a, H.r[1] / a, H.r[2] / a), a));
+        }
+        basis(Q1, q.fx, q.fy, q.fz, q.nx, q.ny, q.nz).invert();
+        Q0.multiply(Q1);
+        const s = Q0.w < 0 ? -1 : 1;
+        const l = Math.hypot(Q0.x, Q0.y, Q0.z);
+        const by = l > 1e-5 ? (s * 2 * Math.atan2(l, Math.abs(Q0.w))) / l : 0;
+        H.r[0] = Q0.x * by;
+        H.r[1] = Q0.y * by;
+        H.r[2] = Q0.z * by;
+        H.rv.fill(0);
+        H.left = 1;
+      }
+    }
+    H.q = q;
+    H.t = t;
+    H.k = q.k;
+    H.x = q.x;
+    H.y = q.y;
+    H.z = q.z;
+    H.fx = q.fx;
+    H.fy = q.fy;
+    H.fz = q.fz;
+    H.nx = q.nx;
+    H.ny = q.ny;
+    H.nz = q.nz;
+    if (H.left) {
+      for (let j = 0; j < 3; j += 1) {
+        settle(H.o, H.ov, j, SOFT, dt);
+        settle(H.r, H.rv, j, SOFT_TURN, dt);
+      }
+      q.x += H.o[0];
+      q.y += H.o[1];
+      q.z += H.o[2];
+      const deep = H.o[0] * q.nx + H.o[1] * q.ny + H.o[2] * q.nz;
+      if (deep < 0 && q.state === DOING.ride) {
+        /* and a landing goes in to the ankles and not to the knees: carried on
+         * down as they were going, the board was gone for a picture or two */
+        const back = -deep - SINKS * Math.tanh(-deep / SINKS);
+        q.x += q.nx * back;
+        q.y += q.ny * back;
+        q.z += q.nz * back;
+      }
+      const a = Math.sqrt(H.r[0] * H.r[0] + H.r[1] * H.r[1] + H.r[2] * H.r[2]);
+      if (a > 1e-3) {
+        Q0.setFromAxisAngle(P.set(H.r[0] / a, H.r[1] / a, H.r[2] / a), a);
+        P.set(q.fx, q.fy, q.fz).applyQuaternion(Q0);
+        q.fx = P.x;
+        q.fy = P.y;
+        q.fz = P.z;
+        P.set(q.nx, q.ny, q.nz).applyQuaternion(Q0);
+        q.nx = P.x;
+        q.ny = P.y;
+        q.nz = P.z;
+      }
+      if (a < 2e-3 && Math.hypot(H.o[0], H.o[1], H.o[2]) < 2e-3) {
+        H.left = 0;
+      }
+    }
+    return q;
+  }
+
   /*
    * Figure i, from a pose: { x y z, fx fy fz, nx ny nz, vx vy vz, crouch,
    * lean, yaw, state, tube, rel, k }. The body goes to its shape on springs
@@ -152,12 +406,20 @@ export function buildSurfers(at, low = false) {
    */
   function pose(i, q, t) {
     const f = all[i];
+    steady(i, q, t);
     const dt = f.on ? clamp(t - f.at, 0, 0.1) : 1;
     f.at = t;
     f.on = true;
     f.x = q.x;
     f.y = q.y;
     f.z = q.z;
+    /* what is coming up at them through the board, m/s2 */
+    if (dt > 0 && dt < 0.1 && f.k === q.k && !f.air && !f.far) {
+      const push = ((q.vx - f.vx) * q.nx + (q.vy - f.vy) * q.ny + (q.vz - f.vz) * q.nz) / dt;
+      f.ext = ease(f.ext, clamp(push, -20, 30), 9, dt);
+    } else if (dt > 0) {
+      f.ext = 0;
+    }
     f.vx = q.vx;
     f.vy = q.vy;
     f.vz = q.vz;
@@ -181,7 +443,7 @@ export function buildSurfers(at, low = false) {
      * their feet over their own nose: so the steeper it is there the more it
      * is drawn along the line, the way they are getting to, and never more
      * than a third of a right angle or so under it. */
-    const flat = Math.hypot(q.nx, q.nz);
+    const flat = Math.sqrt(q.nx * q.nx + q.nz * q.nz);
     if (q.state === DOING.ride && q.fy < 0 && q.ny < 0.6 && flat > 0.1) {
       P.set(-q.nz, 0, q.nx).multiplyScalar(dir / flat);
       const along = clamp(X.dot(P), -1, 1);
@@ -194,29 +456,53 @@ export function buildSurfers(at, low = false) {
     }
     Z.crossVectors(X, Y).normalize();
     Y.crossVectors(Z, X);
-    f.vs = ease(f.vs, lean, 14, dt);
-    /* Nobody stands straight out from a wall. The rail under the wall is in
-     * it, so the deck is flatter than the wave is, and whoever is on it is
-     * more nearly upright. */
+    f.vs = ease(f.vs, lean, 24, dt);
+    /*
+     * HOW FAR OVER IS PHYSICS. What the water pushes on is the bottom of a board,
+     * so a board in a turn is laid over till that push both holds them up and
+     * brings them round: it stands along what the rider feels as down, which is
+     * gravity and the turn together. At the foot of a wave that is right over
+     * into it; running along a wall it is nearly upright, with the rail under
+     * the wall buried in it; and in a hard one off the top they lie right out
+     * from it, and no lower than level. It used to be so much for so much stick,
+     * and a turn that pulls two g was stood through like a bus.
+     */
     const riding = q.state === DOING.ride || tow;
     const wall = riding ? clamp(Z.y, -0.9, 0.9) : 0;
-    /* off the top they are out from the wall already, and laid over as far
-     * again they hung off it by their feet */
-    const over = air ? 0.5 : 0.62 * (f.vs * dir < 0 ? 1 - 0.9 * Math.min(1, Math.abs(wall) * 1.3) : 1);
-    const roll = over * f.vs * fast + wall * (0.4 + 1.5 * Math.max(0, 0.2 - Y.y));
+    let to = 0;
+    if (air) {
+      to = 0.5 * f.vs * fast;
+    } else if (riding) {
+      const side = GRAVITY * Z.y + (q.yaw || 0) * (q.rel || 0) * (tow ? 0 : 1);
+      const down = GRAVITY * Math.max(0.3, Y.y);
+      to = Math.atan2(side, down);
+      /* its own rail's worth of it before there is any turn to see */
+      to = 0.8 * to + 0.16 * f.vs * fast;
+      const into = to * dir > 0;
+      const most = into ? ROLL_IN : ROLL_OUT;
+      to = most * Math.tanh(to / most);
+      if (!into) {
+        /* the lowest they lie is not quite level */
+        const flat2 = Math.atan2(Math.max(0, Y.y - 0.27), Math.abs(Z.y) + 1e-3);
+        to = -dir * Math.min(Math.abs(to), flat2);
+      }
+    }
+    f.roll += clamp(ease(f.roll, to, riding ? 26 : 12, dt) - f.roll, -ROLLS * dt, ROLLS * dt);
+    const { roll } = f;
     const c = Math.cos(roll);
     const s = Math.sin(roll);
     /* right rail down is +: up tips toward the right */
     P.copy(Y).multiplyScalar(c).addScaledVector(Z, s);
     Z.multiplyScalar(c).addScaledVector(Y, -s);
     Y.copy(P);
-    const up = air ? 0.05 : 0.09;
+    /* a planing board is a finger's breadth in the water and not on it */
+    const up = air ? 0.05 : 0.06;
     M.makeBasis(X, Y, Z).scale(BIG);
     M.setPosition(q.x + Y.x * up, q.y + Y.y * up + (q.state === DOING.out ? 0.02 : 0), q.z + Y.z * up);
     f.mesh.matrix.copy(M);
     f.mesh.matrixWorldNeedsUpdate = true;
     f.mesh.visible = true;
-    const hl = Math.hypot(X.x, X.z) || 1;
+    const hl = Math.sqrt(X.x * X.x + X.z * X.z) || 1;
     f.hx = X.x / hl;
     f.hz = X.z / hl;
     /* a landing is taken in the knees */
@@ -224,7 +510,7 @@ export function buildSurfers(at, low = false) {
       f.dig = 1;
     }
     f.was = f.air;
-    f.dig = ease(f.dig, 0, 3.4, dt);
+    f.dig = ease(f.dig, 0, 3, dt);
     /*
      * WHICH POSE. Each is a whole person, so they share one between them: a
      * turn off the top takes from the crouch what it is given, and the rope
@@ -232,14 +518,33 @@ export function buildSurfers(at, low = false) {
      * it. Up the wave is round at the foot of it, a hand to the water; down is
      * wound up off the top. And along a wall as steep as this the hand is
      * never far off it.
+     *
+     * THE BODY GOES FIRST, and the board comes round after it: so where they
+     * are asked to go is in the shoulders at once, a third of a second before
+     * the rail can be over. And it is legs that surf. They sit down into a
+     * drop, take what comes at the foot of it folded up, push up out of that
+     * as the board climbs, fold at the very top so that the board can come
+     * round under them, and are long again on the way down from it. What comes
+     * up through the board on the way they give to, and never quite stand
+     * still.
      */
-    const turn = riding && !tow && !q.tube ? clamp(lean * dir * 1.2, -1, 1) * fast : 0;
+    const asked = clamp(q.want === undefined ? lean : q.want, -1, 1);
+    const lead = lean + 0.6 * (asked - lean) * Math.min(1, 2 * Math.abs(asked));
+    const turn = riding && !tow && !q.tube ? clamp(lead * dir * 1.2, -1, 1) * fast : 0;
+    const rise = riding && !tow ? q.vy / Math.max(6, q.rel || 0) : 0;
+    const climb = clamp(rise * 1.9 - 0.1, 0, 1);
+    const drop = clamp(-rise * 1.7 - 0.25, 0, 1);
     const reach = riding && !tow && !q.tube && turn > -0.2 ? 0.26 * clamp(wall * dir * 1.5 - 0.2, 0, 1) : 0;
-    const round = Math.max(turn, reach);
+    const round = Math.max(turn * (1 - 0.45 * climb), reach);
     const off = Math.max(0, -turn);
-    const down1 = Math.max(q.crouch || 0, f.dig * 1.1, 0.12);
+    const loose = riding && !q.tube ? 1 - Math.abs(turn) : 0;
+    /* (and none of that is seen from the far end of it either) */
+    const idle = low || f.far ? 0 : loose;
+    const give = clamp(f.ext / 22, -0.3, 1) * 0.35 + (idle ? 0.07 * idle * Math.sin(t * 1.3 + i * 2.4) : 0);
+    const legs = 0.16 + 0.62 * drop * (1 - off) + 0.55 * off * clamp(1 - Math.abs(rise) * 3, 0, 1) - 0.1 * climb + give;
+    const down1 = Math.max(q.crouch || 0, f.dig * 1.1, Math.min(0.9, legs), 0.03);
     const w = f.s;
-    let sat = clamp(down1 * (1 - 0.75 * off), 0, 1.1);
+    let sat = clamp(down1 * (1 - 0.35 * off), 0, 1.1);
     if (air) {
       sat = q.grab ? 0 : 0.55;
     } else if (tow) {
@@ -252,9 +557,9 @@ export function buildSurfers(at, low = false) {
     w[0] = ease(w[0], sat, 11, dt);
     w[1] = ease(w[1], Math.max(0, round), 9, dt);
     /* the shoulders go first, then the board */
-    w[2] = ease(w[2], off, 12, dt);
+    w[2] = ease(w[2], off + (idle ? 0.06 * idle * (1 + Math.sin(t * 1.7 + i)) : 0), 12, dt);
     /* flung wide in the air, or both arms to the crowd after a good one */
-    w[3] = ease(w[3], air ? (q.grab ? 0 : 0.55) : (q.claim ? 1 : 0), air ? 8 : (q.claim ? 5 : 13), dt);
+    w[3] = ease(w[3], air ? (q.grab ? 0 : 0.55) : (q.claim ? 1 : (idle ? 0.05 * idle * (1 + Math.sin(t * 2.3 + 2 * i)) : 0)), air ? 8 : (q.claim ? 5 : 13), dt);
     w[4] = ease(w[4], tow ? 1 : 0, 7, dt);
     w[5] = ease(w[5], down ? 1 : 0, 9, dt);
     w[6] = ease(w[6], air && q.grab ? 1 : 0, 13, dt);
@@ -278,10 +583,13 @@ export function buildSurfers(at, low = false) {
     const riding = q.state === DOING.ride || q.state === DOING.tow;
     if (riding && q.k >= -1e6) {
       /* the tail's own column, for the line it draws */
-      const tx = q.x - q.fx * 0.8;
-      const ty = q.y - q.fy * 0.8;
       const tz = q.z - q.fz * 0.8;
-      f.u = brk.nearest(q.k, tx, ty, tz, t, q.u === undefined ? f.u : q.u, 1, C_CREST + 6);
+      if (f.tail !== undefined && q.u !== undefined && Math.abs(f.tail - q.u) < 4) {
+        /* it was felt for a hand's breadth further back, in `lie` */
+        f.u = q.u + (f.tail - q.u) * (0.8 / FEEL);
+      } else {
+        f.u = brk.nearest(q.k, q.x - q.fx * 0.8, q.y - q.fy * 0.8, tz, t, f.tail === undefined ? (q.u === undefined ? f.u : q.u) : f.tail, 1, C_CREST + 6);
+      }
       /* a rail laid over ploughs, and a board let go straight down a face
        * lays the whole of its bottom on the water: the widest track there is */
       spray.mark(i, q.k, f.u, tz, t, 0.25 + 0.3 * Math.abs(q.lean || 0) + 0.5 * clamp(-q.fy - 0.3, 0, 0.6), true, q.rel || 14);
@@ -347,7 +655,8 @@ export function buildSurfers(at, low = false) {
    */
   function ski(q, t, f) {
     const { brk } = at;
-    const since = q.since;
+
+    const { since } = q;
     if (towed >= MOST || !(since < 3.4)) {
       return;
     }
@@ -370,18 +679,52 @@ export function buildSurfers(at, low = false) {
       const r = Math.random;
       at.spray.put(t, S.x - X.x * 2, S.y + 0.2, S.z - X.z * 2, brk.speed * 0.75 + (r() - 0.5) * 2, 2.5 + 3.5 * r(), dir * (2 + 3 * r()), 0.16 + 0.34 * r(), 0.7, r() < 0.5);
     }
+    /* the ski's tail, where it is made fast */
+    const tx = S.x - X.x * 1.3 + Y.x * 0.6;
+    const ty = S.y - X.y * 1.3 + Y.y * 0.6;
+    const tz = S.z - X.z * 1.3 + Y.z * 0.6;
+    const h = f.end;
+    let slack = 1;
     if (since < 0) {
-      /* from the handle, in both hands, to the ski's tail */
-      const m = f.mesh.matrix;
-      P.set(HANDS[0], HANDS[1], HANDS[2]).applyMatrix4(m);
-      X.set(S.x - X.x * 1.3 + Y.x * 0.6 - P.x, S.y - X.y * 1.3 + Y.y * 0.6 - P.y, S.z - X.z * 1.3 + Y.z * 0.6 - P.z);
-      Z.set(-X.z, 0, X.x).normalize();
-      Y.crossVectors(Z, X).normalize();
-      M.makeBasis(X, Y, Z);
-      M.setPosition(P);
-      rope.setMatrixAt(held, M);
-      held += 1;
+      /* in both hands */
+      P.set(HANDS[0], HANDS[1], HANDS[2]).applyMatrix4(f.mesh.matrix);
+      h.k = q.k;
+      h.u = f.u;
+      h.x = P.x;
+      h.y = P.y;
+      h.z = P.z;
+      h.off = P.z - S.z;
+      h.t = t;
+      h.go = true;
+    } else if (h.k === q.k) {
+      /* LET GO OF, it does not go anywhere: it drops to the water and skips
+       * off after the ski with a belly in it, on up the wave and over. What was
+       * between where it was and there is let out as it falls. */
+      const hu = h.u + (u - h.u) * (1 - Math.exp(-1.5 * gone));
+      brk.point(E, q.k, Math.min(hu, C_CREST), S.z + h.off, t);
+      const high = Math.max(0.07, 1 + gone - 4.9 * gone * gone) + 0.16 * Math.abs(Math.sin(gone * 9)) * Math.exp(-gone);
+      P.set(E.x + E.nx * high, E.y + E.ny * high, S.z + h.off);
+      if (h.go) {
+        const dt = t - h.t;
+        h.go = false;
+        h.x += q.vx * dt - P.x;
+        h.y += q.vy * dt - P.y;
+      }
+      const left = Math.exp(-3.5 * gone);
+      P.x += h.x * left;
+      P.y += h.y * left;
+      slack = 1 + 4 * Math.min(1, gone * 3) * Math.exp(-0.7 * gone);
+    } else {
+      towed += 1;
+      return;
     }
+    X.set(tx - P.x, ty - P.y, tz - P.z);
+    Z.set(-X.z, 0, X.x).normalize();
+    Y.crossVectors(Z, X).normalize().multiplyScalar(slack);
+    M.makeBasis(X, Y, Z);
+    M.setPosition(P);
+    rope.setMatrixAt(held, M);
+    held += 1;
     towed += 1;
   }
 
@@ -756,6 +1099,7 @@ outgoingLight = max( outgoingLight, diffuseColor.rgb * vec3( 0.9, 0.93, 0.98 ) +
       }
     },
     frame,
+    steady: (q, t) => steady(SELF, q, t),
     hide,
     learn,
     learnSome,

@@ -33,10 +33,17 @@ import { buildBreak } from '../build.js';
 import { WORN } from '../coast.js';
 import { KIND, unpack, wash } from '../ground.js';
 import real from '../real/niho.js';
-import { Shore, cushion, fallen } from '../shore.js';
+import {
+  Shore, cushion, fallen, rig,
+} from '../shore.js';
 import { SPOTS } from '../spots.js';
 
 const ID = 'surfniho';
+/* the rig the quads go from: between the boats and the wave's shoulder, clear of
+ * the biggest set */
+const RIG = {
+  x: -20, z: 246, y: 8.6, deg: 92, hull: 'dhTeal', rings: 'dhOrange',
+};
 
 /*
  * PAST NOON, WITH THE TRADES UP. A high hard sun off the channel's side: it
@@ -543,14 +550,13 @@ function place({ low, coast }) {
     return lips.get(k);
   };
 
-  /* ---- where a quad goes from: a nose of the edge, right over it, so there
-   * is nothing in front of it but the bay ---- */
+  /* ---- a nose of the edge, right over it, with nothing in front of it but the
+   * bay, and nobody parked on it ---- */
   {
     const z = 6;
     const x = lip(z) + 1.4;
     const y = Math.max(coast.floor(x + 3, z) - 0.2, coast.floor(x, z));
     coast.level(x + 1.2, z, 3.4, 2.7, 0, y, 1.3);
-    B.spawn = { x, y, z, deg: 179 };
     taken.push([x, z, 2.9], [x - 3, z, 2.6]);
   }
 
@@ -739,6 +745,10 @@ function place({ low, coast }) {
     B.box('dhBannerYellow', x - hx - 0.26, y + 1.5, z - hz - 0.1, x - hx - 0.2, y + 2.3, z + hz + 0.1);
     B.box('dhTeal', x - hx, y + 1.5, z - hz - 0.26, x + hx, y + 2.3, z - hz - 0.2);
     B.prism('dhTent', 'z', [[x - hx - 0.6, y + 7.9], [x, y + 9.1], [x + hx + 0.6, y + 7.9], [x, y + 8.95]], z - hz - 0.6, z + hz + 0.6);
+    /* solid in steps, up to the ridge */
+    for (const [half, h0, h1] of [[hx + 0.5, 7.92, 8.2], [1.9, 8.2, 8.5], [1, 8.5, 8.95]]) {
+      B.hidden(x - half, y + h0, z - hz - 0.5, x + half, y + h1, z + hz + 0.5, 'wall', 'roof');
+    }
     for (let i = 0; i < 16; i += 1) {
       B.cyl('dhMetal', [x + hx + 0.3, y + 0.35 + i * 0.34, z + 1.2], [x + hx + 0.3, y + 0.35 + i * 0.34, z + 1.8], 0.025, 4);
     }
@@ -870,7 +880,9 @@ function place({ low, coast }) {
       for (let k = 0; k < n; k += 1) {
         const t = k / n;
         const on = (c) => q[1][c] + 0.5 * t * (q[2][c] - q[0][c] + t * (2 * q[0][c] - 5 * q[1][c] + 4 * q[2][c] - q[3][c] + t * (3 * (q[1][c] - q[2][c]) + q[3][c] - q[0][c])));
-        pts.push([on(0), on(1), q[1][2] + (q[2][2] - q[1][2]) * smooth(t, 0.55, 1) - 0.06]);
+        /* never far off the bed, which falls evenly: held up any longer it
+         * is a sheet of glass in the air */
+        pts.push([on(0), on(1), q[1][2] + (q[2][2] - q[1][2]) * smooth(t, 0, 1) - 0.06]);
       }
     }
     for (let i = 1; i + 2 < pts.length; i += 1) {
@@ -989,8 +1001,12 @@ function place({ low, coast }) {
   {
     const [x, z] = [596, 26];
     const y = coast.floor(x, z);
-    coast.level(x, z, 11, 6, 0.1, y, 6);
-    S.house(x, z, 8, 4.6, 0.1, { floors: 1, wall: 'dhRoofTin', roof: 'dhRoofRed', trim: 'dhTimberDark', pitch: 0.36, eave: 0.8, near: true, blank: 0.6, storey: 3.6, door: 'dhCedarDark' });
+    coast.level(x, z, 11, 6, 0, y, 6);
+    const shed = S.house(x, z, 8, 4.6, 0, { floors: 1, wall: 'dhRoofTin', roof: 'dhRoofRed', trim: 'dhTimberDark', pitch: 0.36, eave: 0.8, near: true, blank: 0.6, storey: 3.6, door: 'dhCedarDark' });
+    /* its eaves are as wide as a door */
+    for (const v of [-4.95, 4.95]) {
+      S.solid(x, z + v, 8.7, 0.4, 0, shed.y + 3.6, shed.y + 3.95, 'eave');
+    }
     const [tx, tz] = [x + 13, z + 2];
     const ty = coast.floor(tx, tz);
     B.cyl('dhTimber', [tx, ty - 0.6, tz], [tx, ty + 3.4, tz], 2.2, low ? 10 : 18);
@@ -1001,6 +1017,11 @@ function place({ low, coast }) {
     truck(x - 11, z - 8, 0.6, 'dhRed');
   }
 
+  /* ---- where a quad goes from: the edge is two hundred metres behind the wave
+   * and its people have the best of it, so there is a rig stood in the channel,
+   * between the boats and the shoulder, and the wave comes down the line at it ---- */
+  B.spawn = rig(S, RIG, (x, z, how, y) => S.folk(x, z, Math.atan2(20 - z, 40 - x), how, { y, hats: 0.8 }));
+
   /* ---- the channel: whoever could get hold of anything that floats ---- */
   const at = [40, 60];
   const fleet = [
@@ -1009,7 +1030,7 @@ function place({ low, coast }) {
     { kind: 'ski', x: 152, z: 200, roam: { r: 18, speed: 4 } },
     { kind: 'ski', x: 30, z: 226, roam: { r: 30, speed: 7 } },
     { kind: 'ski', x: 206, z: 224, roam: { r: 20, speed: 5 } },
-    { kind: 'ski', x: -70, z: 232, roam: { r: 36, speed: 8 } },
+    { kind: 'ski', x: -108, z: 236, roam: { r: 36, speed: 8 } },
     { kind: 'ski', x: -214, z: 30, roam: { r: 40, speed: 7 } },
     { kind: 'ski', x: -252, z: -40, roam: { r: 30, speed: 6 } },
     { kind: 'ski', x: 168, z: 232, yaw: 2.9 },

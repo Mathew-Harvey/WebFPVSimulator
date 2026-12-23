@@ -718,8 +718,13 @@ function place({ low, coast }) {
   for (let z = -90; z < 90; z += 14) {
     watch.push({ x: 20 - z * 0.7, z, hx: 0, hz: 0 });
   }
+  /* the start pads are laid on what is solid, and grass is not */
+  const spawn = {
+    x: PAD.x - 2.6, y: coast.floor(PAD.x - 2.6, PAD.z), z: PAD.z, deg: 168,
+  };
+  B.hidden(spawn.x - 1.3, spawn.y - 0.3, spawn.z - 3.3, spawn.x + 1.3, spawn.y, spawn.z + 3.3, 'wall', 'pad');
   return {
-    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: { x: PAD.x - 2.6, y: coast.floor(PAD.x - 2.6, PAD.z), z: PAD.z, deg: 168 }, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
+    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
   };
 }
 

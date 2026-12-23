@@ -34,8 +34,11 @@ import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import { SEA_AIR, SEA_AT } from './sea.js';
 import {
-  C_CREST, C_TIP, C_WALL, Z_LINE,
+  C_CREST, C_ROOF, C_TIP, C_WALL, Z_LINE,
 } from './wave.js';
+
+/* The far side of the lip, before it goes: ../../game/surfmodel.js's own. */
+const C_OVER = 70;
 
 const HEAD = `
 precision highp float;
@@ -448,6 +451,10 @@ void main() {
   /* what is carried up as far as the lip goes when the lip does: on the thrown
    * side of it a ribbon was drawn from the one side of the barrel to the other */
   vA.w = max( vA.w, smoothstep( 0.12, 0.45, q.pit ) * smoothstep( ${(C_TIP - 12).toFixed(1)}, ${(C_TIP - 4).toFixed(1)}, u ) );
+  /* nor anything on the fold a lip is before it goes: a line over the top of
+   * the wave goes from this side of it to that, and what was laid down the
+   * inside of it hung off the crest like a splinter */
+  vA.w = max( vA.w, smoothstep( ${(C_ROOF + 0.5).toFixed(1)}, ${(C_ROOF + 2).toFixed(1)}, u ) * ( 1.0 - smoothstep( ${(C_OVER - 2).toFixed(1)}, ${(C_OVER - 0.5).toFixed(1)}, u ) ) );
   /* the cloth is straight between its corners and this is between its own */
   vW = q.p + q.n * ${low ? '0.09' : '0.05'};
   vB.y = q.thin;

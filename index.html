@@ -2963,8 +2963,9 @@
       .is-riding .osd, .is-riding .banner, .is-riding .score-hud, .is-riding .film-hud, .is-riding .touch-fly > :not(.touch-pause) { display: none !important; }
       /* Pause stays, over the ride's own page: on a phone it is the only way
          to the menu and so the only way out. */
-      /* a set up page may be as tall as the window: nothing shows round it */
-      .is-riding.is-setup .music-dock { visibility: hidden; }
+      /* a set up page and the results may be as tall as the window: nothing
+         shows round them */
+      .is-riding:is(.is-setup, .is-results) .music-dock { visibility: hidden; }
       .is-riding .touch-fly .touch-pause { z-index: 7; pointer-events: auto; }
       /* The room's round is the filmers': whoever is riding, surfing or at a
          wheel has a clock and a score of their own, and the filmers' table
@@ -3138,6 +3139,9 @@
       @media (max-height: 480px) { .surf-learn { top: 8px; left: auto; right: 290px; transform: none; gap: 9px; max-width: calc(100vw - 512px); padding: 5px 9px 5px 6px; } .surf-ring { min-width: 52px; height: 52px; padding: 5px; } .surf-ring b { padding: 0 6px; font-size: 14px; } .surf-learn-says { font-size: 14px; } .surf-dots { gap: 3px; margin-top: 4px; } .surf-dots i { width: 9px; height: 9px; border-width: 2px; } .surf-hud .ride-flash { top: 27%; } }
       /* a phone on its side: a shout keeps under the tip, and between waves it is over the marks with what to do next time below it. Then only
          the button that does something is seen: the others are clear and not gone, for a thumb is often still on one at the fall. */
+      /* a narrow window with a mouse: what to learn is under the slip, the
+         shout under that, and the meter over the speed */
+      @media not all and (pointer: coarse) { @media (max-width: 760px) and (min-height: 481px) { .surf-learn { top: 214px; left: 22px; right: auto; transform: none; max-width: calc(100vw - 60px); } .surf-hud .ride-flash { top: 326px; font-size: clamp(34px, 8vw, 60px); } .surf-meter { bottom: 138px; width: 76vw; } } }
       @media (pointer: coarse) and (max-height: 480px) { .surf-heat { left: calc(50% - 60px); } .surf-hud .ride-flash { top: 140px; font-size: 44px; -webkit-text-stroke-width: 9px; } .surf-hud.is-over .ride-flash { top: 14px; left: 12px; right: 280px; font-size: 36px; } .surf-hud.is-over .surf-note { top: 78px; left: 12px; right: calc(34vw + 26px); transform: rotate(-1deg); max-width: none; font-size: 14px; padding: 6px 12px; } .surf-hud.is-over .ride-top { display: none; } .surf-hud.is-over :is(.ride-t-hop, .ride-t-brake, .ride-steer i) { opacity: 0; } }
       @media (pointer: coarse) { .surf-hud.is-over .ride-tip { bottom: auto; } }
       @media (max-width: 760px), (max-height: 480px) { .surf-heat { gap: 12px; padding: 8px 12px; } .surf-mark b { font-size: 48px; } .surf-mark { min-width: 84px; } .surf-rows { min-width: 230px; font-size: 13px; } .surf-hud .ride-time { font-size: 40px; } .surf-hud .ride-top { min-width: 0; } }

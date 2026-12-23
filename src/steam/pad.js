@@ -40,12 +40,45 @@ const NONE = Object.freeze({
  * does: see FIREFOX ON LINUX in src/input/input.js) is still a radio. */
 const RADIO_NAME = /joystick|edgetx|opentx|freedomtx|radiomaster|frsky|jumper/i;
 
+/*
+ * A PRESS SHORTER THAN A PICTURE. The browser has no event for a pad's button:
+ * whoever looks sees what is down then, and the pages look once a frame. On a
+ * slow page, or one drawn by the timer (Low), a quick press of Start or A could
+ * begin and end between two looks and was never heard: about one in three in the
+ * first second of a game, where the frames are longest. So the sticks' own look,
+ * every two thousandths of a second (InputManager.poll), notes what it finds
+ * down, and it is still down for the next frame's look, whatever it is by then.
+ * main.js forgets it when that frame is over. One mask of buttons a pad.
+ */
+const seen = [0, 0, 0, 0];
+export function notePad(gp) {
+  if (gp && gp.mapping === 'standard' && gp.buttons) {
+    let m = 0;
+    for (let i = 0; i < 16; i += 1) {
+      if (gp.buttons[i] && gp.buttons[i].pressed) {
+        m |= 1 << i;
+      }
+    }
+    seen[gp.index & 3] |= m;
+  }
+}
+export function forgetPads() {
+  seen[0] = 0;
+  seen[1] = 0;
+  seen[2] = 0;
+  seen[3] = 0;
+}
+/* Down now, or since the last frame. */
+export function padDown(gp, i) {
+  return Boolean((gp.buttons[i] && gp.buttons[i].pressed) || (gp.mapping === 'standard' && (seen[gp.index & 3] >> i) & 1));
+}
+
 export function padExtras(gp) {
   if (!gp || gp.mapping !== 'standard' || !gp.buttons || gp.buttons.length < 16
     || RADIO_NAME.test(String(gp.id || ''))) {
     return NONE;
   }
-  const at = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
+  const at = (i) => padDown(gp, i);
   return {
     up: at(12),
     down: at(13),

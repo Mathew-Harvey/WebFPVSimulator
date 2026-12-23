@@ -582,13 +582,40 @@ console.log('the board clock');
   check('nor one that took more than five seconds', c.heard(3000, 92000, 8001) === false);
   check('nor one with no time in it', c.heard(3000, NaN, 3010) === false);
   /* Slower answers, with the board's clock half way through each, do not
-   * beat the quick one; once the quick one is eight answers old, the best
-   * of the eight since is used. */
-  for (let i = 0; i < 7; i += 1) c.heard(4000 + i * 100, 4000 + i * 100 + 20 + 89010, 4000 + i * 100 + 40);
-  check('the quickest of the last eight answers is the one believed', c.offset === 89000 && c.rtt === 6);
-  c.heard(5000, 5000 + 20 + 89010, 5040);
+   * beat the quick one; once the quick one is sixteen answers old, the
+   * sixteen since are what is used. */
+  for (let i = 0; i < 15; i += 1) c.heard(4000 + i * 100, 4000 + i * 100 + 20 + 89010, 4000 + i * 100 + 40);
+  check('the quickest of the last sixteen answers is the one believed', c.offset === 89000 && c.rtt === 6);
+  c.heard(6000, 6000 + 20 + 89010, 6040);
   check('and an old quick answer gives way to the newer ones', c.offset === 89010 && c.rtt === 40);
   check('toLocal and toBoard undo each other', c.toLocal(c.toBoard(123456.5)) === 123456.5);
+  check('one that comes back in 40 ms is known well enough', c.sure);
+  /* a clock that was moved: a laptop that slept */
+  c.heard(9000, 9000 + 5 + 95000, 9010);
+  check('and answers that cannot all be true leave the newest', c.offset === 95000 && c.samples.length === 1);
+
+  /* A page that takes 130 to 330 ms over a picture reads its answers only
+   * between two of them, so each comes home up to a picture late: the walls of
+   * all of them together have it, where the quickest alone was well out. */
+  const slow = new BoardClock();
+  let quickest = Infinity;
+  let by = 0;
+  let at = 0;
+  let k = 7;
+  for (let i = 0; i < 16; i += 1) {
+    const asked = 1000 + i * 1000 + ((i * 37) % 90);
+    while (at < asked + 24) {
+      k = (k * 73 + 41) % 200;
+      at += 130 + k;
+    }
+    const there = asked + 12 + ((i * 29) % 17);
+    slow.heard(asked, there + 70000, at);
+    if (at - asked < quickest) {
+      quickest = at - asked;
+      by = there + 70000 - (asked + quickest / 2);
+    }
+  }
+  check('a page that draws four pictures a second knows the time to a twentieth of one', Math.abs(slow.offset - 70000) < 25, `${(slow.offset - 70000).toFixed(1)} ms out, and by the quickest alone ${(by - 70000).toFixed(1)}`);
 }
 
 console.log('a race on one page');
@@ -602,12 +629,19 @@ console.log('a race on one page');
   };
   rr.welcome({ now: t + B, race: pit }, t);
   check('a room\'s race, in the pit, asks nothing of the page', rr.frame() === '' && !rr.racing() && rr.goAt() === 0 && rr.phase === 'pit');
+  const pings = () => sent.filter((m) => m.t === 'ping').length;
   for (; t < 4000; t += 50) rr.frame();
-  const burst = sent.filter((m) => m.t === 'ping').length;
+  const burst = pings();
   for (; t < 14000; t += 50) rr.frame();
-  check(`six quick pings after a welcome (${burst}), then one every fifteen seconds`, burst === 6 && sent.filter((m) => m.t === 'ping').length === 6);
+  check(`six quick pings after a welcome, then one a second while no answer says much (${burst}, ${pings()})`, burst >= 6 && burst <= 8 && pings() >= 15 && pings() <= 17);
   rr.pong({ c: 14000, s: 14000 + 5 + B + 7 }, 14010);
   check('a pong sets the clock', rr.clock.offset === B + 7 && rr.clock.rtt === 10);
+  {
+    const had = pings();
+    const from = t;
+    for (; t < from + 14000; t += 50) rr.ping(t);
+    check('and a quick one is enough: one every fifteen seconds from there', pings() - had <= 2, `${pings() - had} in fourteen`);
+  }
 
   const goLocal = t + 5000;
   const rows = [{

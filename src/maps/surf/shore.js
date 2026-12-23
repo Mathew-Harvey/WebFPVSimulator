@@ -220,9 +220,12 @@ export class Shore {
     const hu = w / nu;
     const hv = d / nv;
     /* each a little inside what it stands for, so a gap that is seen between
-     * two houses is a gap */
-    const a = (Math.abs(c) * hu + Math.abs(s) * hv) * 0.86;
-    const b = (Math.abs(s) * hu + Math.abs(c) * hv) * 0.86;
+     * two houses is a gap; and never so little that there is one between it and
+     * the next, or a quad comes through the wall of a house that is a few
+     * degrees off square */
+    const [cu, su] = [Math.abs(c), Math.abs(s)];
+    const a = Math.max((cu * hu + su * hv) * 0.86, cu > su ? cu * hu : su * hv);
+    const b = Math.max((su * hu + cu * hv) * 0.86, cu > su ? cu * hv : su * hu);
     for (let i = 0; i < nu; i += 1) {
       for (let j = 0; j < nv; j += 1) {
         const u = -w + hu * (2 * i + 1);
@@ -1081,4 +1084,70 @@ export function fallen(S, x, y, z, w, h, d, yaw, m, { square = 0.6, tilt = 0.12,
     S.solid(x, z, w * 0.86, d * 0.86, yaw, y - 0.35 * h, y + h * 0.95, 'rock');
   }
   return y + h;
+}
+
+/*
+ * A RIG STOOD IN THE CHANNEL, for the places whose land is a long way from
+ * their wave: what a harbour sounds its bottom from, a deck on four legs, clear
+ * of the biggest of the sea. It is still, so a quad can go from it; the front of
+ * it has no rail, and what is under it can be flown through. `stood(x, z, how,
+ * y)` puts somebody on it. Answers with the take off.
+ */
+export function rig(S, {
+  x, z, y: deck, deg, hull = 'dhRed', rings = 'dhRed',
+}, stood) {
+  const { B, low } = S;
+  const mix = (a, b, t) => a + (b - a) * t;
+  const T = S.turned(x, 0, z, 0);
+  const [hu, hv, keel] = [12, 7.5, deck - 2.1];
+  T.box(hull, -hu, keel, -hv, hu, deck - 0.5, hv, true);
+  T.box('dhWhite', -hu - 0.08, deck - 0.5, -hv - 0.08, hu + 0.08, deck, hv + 0.08, true);
+  T.box('dhTimber', -hu + 0.5, deck - 0.02, -hv + 0.5, hu - 0.5, deck + 0.03, hv - 0.5);
+  /* its top is the boards, which is what the start pads are laid on */
+  S.solid(x, z, hu + 0.08, hv + 0.08, 0, keel, deck + 0.03, 'rig');
+  /* the legs, the collars that climb them, and the rings painted on them */
+  for (const [i, u] of [-10.3, 10.3].entries()) {
+    for (const [j, v] of [-5.9, 5.9].entries()) {
+      const top = deck + 8.6 + ((i * 2 + j * 3) % 4) * 0.7;
+      B.cyl('dhMetal', T.at(u, -17, v), T.at(u, top, v), 0.52, low ? 6 : 10);
+      B.cap('dhMetal', T.at(u, -17, v), T.at(u, top - 0.4, v), 0.5, { draw: false });
+      T.box('dhYellow', u - 0.95, deck, v - 0.95, u + 0.95, deck + 1.5, v + 0.95);
+      S.solid(x + u, z + v, 0.95, 0.95, 0, deck, deck + 1.5, 'rig');
+      for (const h of [4.2, 5.7, 7.2]) {
+        B.cyl(rings, T.at(u, deck + h, v), T.at(u, deck + h + 0.6, v), 0.55, low ? 6 : 10);
+      }
+    }
+  }
+  /* her house, and the crane that lifts the skis in */
+  T.box('dhWhite', 1.4, deck, 1.6, 8.4, deck + 2.9, 6.4);
+  T.box('dhShutterBlue', 1.1, deck + 2.9, 1.3, 8.7, deck + 3.1, 6.7, true);
+  S.solid(x + 4.9, z + 4, 3.8, 2.7, 0, deck, deck + 3.1, 'rig');
+  for (const [u0, u1] of [[1.9, 3.5], [4.2, 5.8], [6.5, 7.9]]) {
+    T.face('dhWindow', [u1, deck + 1.1, 1.57], [u0, deck + 1.1, 1.57], [u0, deck + 2.2, 1.57], [u1, deck + 2.2, 1.57]);
+  }
+  T.face('dhIron', [1.37, deck + 0.05, 3.4], [1.37, deck + 0.05, 4.4], [1.37, deck + 2.1, 4.4], [1.37, deck + 2.1, 3.4]);
+  const mast = [T.at(-7.2, deck, 4.6), T.at(-7.2, deck + 4.4, 4.6), T.at(-10.4, deck + 7.6, 10.6)];
+  for (const [k, r] of [[0, 0.42], [1, 0.24]]) {
+    B.cyl('dhYellow', mast[k], mast[k + 1], r, 7, k ? 0.13 : r);
+    B.cap('dhYellow', mast[k], mast[k + 1], r, { draw: false });
+  }
+  B.cyl('dhIron', mast[2], T.at(-10.4, deck + 2.4, 10.6), 0.03, 3);
+  /* a rail along the back and the ends of her, and none where the quads go */
+  for (const [a, b] of [[[-8.9, 7.3], [8.9, 7.3]], [[-11.8, -4.4], [-11.8, 4.4]], [[11.8, -4.4], [11.8, 4.4]]]) {
+    const n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.2);
+    const p = (k, h) => T.at(mix(a[0], b[0], k / n), deck + h, mix(a[1], b[1], k / n));
+    for (let k = 0; k <= n; k += 1) {
+      B.cyl('dhWhite', p(k, 0), p(k, 1.05), 0.035, 4);
+    }
+    for (const h of [0.55, 1.05]) {
+      B.cyl('dhWhite', p(0, h), p(n, h), 0.03, 4);
+      B.cap('dhWhite', p(0, h), p(n, h), 0.05, { draw: false });
+    }
+  }
+  for (const [u, v, how] of [[-4.2, 1.6, 'look'], [-2.9, 2.3, 'stand'], [9.6, -1.2, 'look']]) {
+    stood(x + u, z + v, how, deck + 0.03);
+  }
+  return {
+    x: x - 0.4, y: deck + 0.03, z: z - 4.2, deg,
+  };
 }

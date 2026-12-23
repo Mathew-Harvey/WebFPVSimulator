@@ -69,6 +69,8 @@ const CSS = `
 .fs-by { position: absolute; right: 3.4vw; bottom: calc(var(--bar) + 18px); font: 900 italic 20px/1.2 var(--ui-font); -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }
 .fs-mark { position: absolute; left: 3.4vw; bottom: calc(var(--bar) + 18px); font: 900 italic 17px/1 var(--ui-font); opacity: .8; -webkit-text-stroke: 5px var(--i); paint-order: stroke fill; }
 .fs-mark span { display: block; margin-top: 7px; font-size: 13px; }
+/* the last card says it, and on a phone lay across it */
+.fs-end:not([hidden]) ~ .fs-mark { visibility: hidden; }
 .fs button.is-pad { background: var(--sakura); outline: 4px solid var(--sakura); } .fs-row button.is-go.is-pad { background: var(--amber); }
 .fs button kbd { display: inline-block; min-width: 1.5em; margin-right: 8px; padding: 2px 0; font: 900 12px/1.2 var(--ui-font); text-align: center; color: #fff6e0; background: var(--i); border-radius: 1em; }
 .fs-saving { position: absolute; left: 50%; bottom: calc(var(--bar) + 18px); width: min(420px, 80vw); margin-left: calc(max(-210px, -40vw)); font: 900 italic 18px/1.2 var(--ui-font); text-align: center; -webkit-text-stroke: 6px var(--i); paint-order: stroke fill; }

@@ -59,7 +59,7 @@ const TALL = BIG ? 900 : 540;
 const GOOD = 1000 * 1000;
 const MOST = 1.6 * 1024 * 1024;
 const CAMS = ['heli', 'trackside', 'chase', 'seat'];
-const SURF = ['tube', 'mouth', 'lip', 'ahead', 'side'];
+const SURF = ['tube', 'mouth', 'lip', 'ahead', 'side', 'lens'];
 /* Where no file says: a different lens on each of them, the road first. */
 const USUAL = {
   car: [['trackside', 2], ['heli', 2], ['seat', 1.6], ['chase', 2.4]],
@@ -165,14 +165,14 @@ async function film(t) {
     await ev(`const s = document.createElement('style'); s.textContent = '#ui, .gs, #loading { visibility: hidden !important; }'; document.head.append(s); window.__capture.hide({ hud: true }); await window.__capture.step(2); return 1;`);
     const up = await ev(`window.__T = await import('/scripts/lib/teaserpage.js'); return window.__T.play(${JSON.stringify(t.game)}, ${JSON.stringify(set)});`);
     const cuts = lengthen(moments || USUAL[t.game].map(([cam, seconds], i) => ({ at: up.best[i % up.best.length], cam, seconds })));
-    console.log(`${t.id}: ${(up.ms / 1000).toFixed(1)} s played by ${((Date.now() - began) / 1000).toFixed(0)} s${up.pick ? `, wave ${up.pick.k} hand ${up.pick.seed}` : ''}${moments ? '' : ', no file of moments: its own'}`);
+    console.log(`${t.id}: ${(up.ms / 1000).toFixed(1)} s played by ${((Date.now() - began) / 1000).toFixed(0)} s${up.pick ? `, wave ${up.pick.k} hand ${up.pick.seed}${up.pick.things ? `, ${up.pick.seconds.toFixed(1)} s: ${up.pick.things.join(', ')}` : ''}` : ''}${moments ? '' : ', no file of moments: its own'}`);
     let at = 0;
     for (const m of cuts) {
       const c = await ev(`const c = window.__T.cue(${JSON.stringify(m)}); await window.__capture.step(2, 0.5); return c;`);
       const from = Math.round(at * FPS);
       at += m.seconds;
       const count = Math.round(at * FPS) - from;
-      console.log(`  ${m.cam.padEnd(9)} at ${m.at.toFixed(3)} for ${m.seconds.toFixed(1)} s (${(c.t0 / 1000).toFixed(1)} s in)${c.score === null ? '' : `, in sight ${c.score}`}`);
+      console.log(`  ${m.cam.padEnd(9)} at ${c.at.toFixed(3)} for ${m.seconds.toFixed(1)} s (${(c.t0 / 1000).toFixed(1)} s in)${c.score === null ? '' : `, in sight ${c.score}`}${c.look ? `, the surfer ${(c.look.small * 100).toFixed(0)} to ${(c.look.large * 100).toFixed(0)} % of its height${Object.entries(c.look.bad).map(([k, v]) => `, ${k.toUpperCase()} ${v} of 25`).join('')}` : ''}`);
       if (has('stills')) {
         for (const [skip, name] of [[1, 'its start'], [(count >> 1) - 2, 'its middle'], [(count >> 1) - 3, 'its end']]) {
           await ev(`window.__T.skip(${skip}); await window.__capture.step(1, ${1000 / FPS}); return 1;`);

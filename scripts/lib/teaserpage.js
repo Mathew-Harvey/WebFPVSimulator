@@ -44,6 +44,9 @@ const wrapA = (d) => d - Math.round(d / (Math.PI * 2)) * Math.PI * 2;
 function run(r, seconds, done) {
   const n = window.__capture.wind(Math.round(seconds * 60), (ms) => {
     r.frame(ms, HANDS_OFF, false);
+    if (A && A.settle) {
+      A.settle();
+    }
     return done && done();
   });
   if (done && n >= Math.round(seconds * 60)) {
@@ -310,40 +313,190 @@ async function bike(r, set) {
 
 /* ---- the surfers ---- */
 
-/* Which of the set, and by which hand, is the wave to show: every one of them
- * ridden here first with no picture, the longest barrel that is come out of. */
+/*
+ * Which of the set, and by which hand, is the wave to show: every one of them
+ * ridden here first with no picture. What is wanted of it is `set.want`, how
+ * much each thing in it is worth: `tube` a second in the barrel (six of them
+ * at most), `air` a second off the lip, `turn` how hard the hardest three are,
+ * `long` a second of ride. The barrel, where it does not say.
+ */
 async function bestWave(brk, set) {
-  const [M, B, J, T] = await Promise.all([import('/src/game/surfmodel.js'), import('/src/game/surfbot.js'), import('/src/game/surfjudge.js'), import('/src/maps/surf/takes.js')]);
-  let best = null;
-  for (let k = 0; k < 9; k += 1) {
-    for (let seed = 1; seed <= 6; seed += 1) {
+  const [M, B, J] = await Promise.all([import('/src/game/surfmodel.js'), import('/src/game/surfbot.js'), import('/src/game/surfjudge.js')]);
+  const want = { tube: 1, air: 0, turn: 0, long: 0, ...(set.want || {}) };
+  const all = [];
+  const ks = set.wave === undefined ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [set.wave];
+  for (const k of ks) {
+    for (let seed = 1; seed <= (set.wave === undefined ? 6 : 24); seed += 1) {
       const m = new M.SurfModel(brk, 'manual');
       const card = new J.WaveCard();
       const bot = new B.SurfBot(set.pace || 0.95, seed);
-      let t = k * brk.period + M.TOW_FROM * brk.fall + brk.lineAt(k, -185)[0];
+      let t = k * brk.period + M.TOW_FROM * brk.fall + brk.lineAt(k, brk.towZ)[0];
       m.reset(k, t);
       let tube = 0;
+      let air = 0;
+      const turns = [];
       for (let i = 0; i < 240 * 70 && m.state !== 'down' && m.state !== 'out'; i += 1) {
         m.step(M.SURF_STEP, bot.think(m, M.SURF_STEP, t), t);
         t += M.SURF_STEP;
         tube += m.tube > 0 ? M.SURF_STEP : 0;
+        air += m.state === 'air' ? M.SURF_STEP : 0;
         for (const q of m.tricks) {
           card.add(q);
+          if (q.kind === 'turn') {
+            turns.push(q.pts);
+          }
         }
         m.tricks.length = 0;
       }
-      const mark = m.state === 'out' ? card.mark() + Math.min(tube, 6) : 0;
-      if (!best || mark > best.mark) {
-        best = { mark, k, seed };
-      }
+      const hard = turns.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
+      const made = m.state === 'out';
+      all.push({
+        k, seed, made, tube, air, hard, long: m.ride, mark: made ? card.mark() + Math.min(tube, 6) * want.tube + air * want.air + hard * want.turn + m.ride * want.long : 0,
+      });
     }
   }
-  void T;
-  return best;
+  all.sort((a, b) => b.mark - a.mark);
+  return { ...all[0], all };
+}
+
+/*
+ * A LENS PUT DOWN ON PURPOSE, `cam: "lens"`, which only a wave has: the other
+ * games' lenses find their own place beside a road that is always there, and a
+ * wave is somewhere else every second, in front of the one thing its place is
+ * known by.
+ *   eye, to       where it is at the start of the cut and at the end of it
+ *   on            what those are from: "world" (metres, y up, as the map has
+ *                 it), "wave" (the curl: x on from the crest, y over the sea,
+ *                 z down the line from where the lip is going over) or
+ *                 "surfer" (the middle of their line, a second of it). On a
+ *                 left z is turned over for both of the last two
+ *   look, lookTo, lookOn   where it looks, the same way; the surfer, where it
+ *                 does not say
+ *   past, off, up instead of an eye: over the top of one thing in the world, a
+ *                 bell, a fort, a crowd, at them. `past` is where it stands,
+ *                 and the lens is put down `off` metres behind it and `up`
+ *                 over the sea, in line with where they are half way through
+ *                 but for `by` metres to the right of that
+ *   fov, fovTo    degrees from top to bottom, or
+ *   fill          how much of the picture's height the surfer is, and the zoom
+ *                 is held to that
+ *   air           how many times clearer than it is the air is
+ * What it asks for is looked into before it is filmed: the lens in the water
+ * or in a hill, somebody hidden or out of the picture, is said and is a fault.
+ */
+function lensOf(H, m, cut) {
+  const { brk, floor } = H;
+  const F = H.path;
+  const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+  /* the middle of their line, a bell a second wide */
+  const middle = (t) => {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    let n = 0;
+    for (let d = -900; d <= 900; d += 100) {
+      const q = at(t + d);
+      const w = Math.exp(-((d / 420) ** 2));
+      x += (q.x - brk.crestX(H.k, q.sea)) * w;
+      y += q.y * w;
+      z += q.z * w;
+      n += w;
+    }
+    return [x / n, y / n, z / n];
+  };
+  const place = (on, v, t) => {
+    const { sea } = at(t);
+    if (on === 'world') {
+      return v;
+    }
+    if (on === 'wave') {
+      const z = brk.peelZ(H.k, sea);
+      return [brk.crestX(H.k, sea) - brk.bow(z) + v[0], v[1], z + v[2] * brk.dir];
+    }
+    const c = middle(t);
+    return [brk.crestX(H.k, sea) + c[0] + v[0], c[1] + v[1], c[2] + v[2] * brk.dir];
+  };
+  let { eye: from, on } = m;
+  if (m.past) {
+    const q = at((cut.t0 + cut.t1) / 2);
+    const [x, , z] = m.past;
+    const d = Math.hypot(x - q.x, z - q.z);
+    const a = [(x - q.x) / d, (z - q.z) / d];
+    const by = m.by || 0;
+    from = [x + a[0] * m.off + a[1] * by, m.up || 5, z + a[1] * m.off - a[0] * by];
+    on = 'world';
+  }
+  const see = (t) => {
+    const u = clamp((t - cut.t0) / Math.max(1, cut.t1 - cut.t0), -0.2, 1.05);
+    const eye = place(on || 'surfer', m.to ? mix(from, m.to, u) : from, t);
+    const look = m.look || [0, 0.9, 0];
+    const aim = place(m.lookOn || 'surfer', m.lookTo ? mix(look, m.lookTo, u) : look, t);
+    let fov = m.fovTo ? m.fov + (m.fovTo - m.fov) * u : m.fov || 40;
+    if (m.fill) {
+      const c = place('surfer', [0, 0, 0], t);
+      const d = Math.hypot(eye[0] - c[0], eye[1] - c[1], eye[2] - c[2]);
+      fov = clamp((360 / Math.PI) * Math.atan(H.tall / (2 * m.fill * d)), 1.5, 75);
+    }
+    return { eye, aim, fov, about: m.past };
+  };
+  /* what is wrong with it, in words, from the start of the cut to the end */
+  const audit = () => {
+    const bad = {};
+    const say = (k) => {
+      bad[k] = (bad[k] || 0) + 1;
+    };
+    let small = 9;
+    let large = 0;
+    const N = 24;
+    const seen = [];
+    for (let i = 0; i <= N; i += 1) {
+      const t = cut.t0 + ((cut.t1 - cut.t0) * i) / N;
+      const q = at(t);
+      const { eye, aim, fov } = see(t);
+      const D = brk.depth(eye[0], eye[1], eye[2], q.sea);
+      const top = D.wet ? D.top : D.under;
+      if (D.wet || eye[1] < top + 0.35) {
+        say('in the water');
+      }
+      if (floor(eye[0], eye[2]) > eye[1] - 0.4) {
+        say('in a hill');
+      }
+      const f = [aim[0] - eye[0], aim[1] - eye[1], aim[2] - eye[2]];
+      const fl = Math.hypot(...f);
+      const g = f.map((v) => v / fl);
+      const rl = Math.hypot(g[0], g[2]) || 1;
+      const r = [-g[2] / rl, 0, g[0] / rl];
+      const up = [r[1] * g[2] - r[2] * g[1], r[2] * g[0] - r[0] * g[2], r[0] * g[1] - r[1] * g[0]];
+      const c = [q.x - eye[0], q.y + H.tall * 0.45 - eye[1], q.z - eye[2]];
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const d = dot(c, g);
+      const h = Math.tan((fov * Math.PI) / 360);
+      const sx = dot(c, r) / d / h / (16 / 9);
+      const sy = dot(c, up) / d / h;
+      const big = H.tall / (2 * d * h);
+      small = Math.min(small, big);
+      large = Math.max(large, big);
+      if (d < 1 || Math.abs(sx) > 0.93 || Math.abs(sy) > 0.97 - big) {
+        say('out of the picture');
+      }
+      const far = Math.hypot(...c);
+      let hid = false;
+      for (let a = 1.5; a < far - 1.6 && !hid; a += a > far - 90 ? 0.7 : 4) {
+        const p = [0, 1, 2].map((j) => eye[j] + (c[j] * a) / far);
+        hid = floor(p[0], p[2]) > p[1] || brk.depth(p[0], p[1], p[2], q.sea).wet;
+      }
+      if (hid) {
+        say('hidden');
+      }
+      seen.push(`${sx.toFixed(2)},${sy.toFixed(2)}`);
+    }
+    return { bad, small, large, first: seen[0], last: seen[N] };
+  };
+  return { see, audit };
 }
 
 async function surf(r, set) {
-  const [M, B, T] = await Promise.all([import('/src/game/surfmodel.js'), import('/src/game/surfbot.js'), import('/src/maps/surf/takes.js')]);
+  const [M, B, T, L] = await Promise.all([import('/src/game/surfmodel.js'), import('/src/game/surfbot.js'), import('/src/maps/surf/takes.js'), import('/scripts/lib/surflens.js')]);
   r.showPanel = () => {};
   r.showHeat = () => {};
   if (set.size) {
@@ -353,9 +506,16 @@ async function surf(r, set) {
     r.wear(set.kit);
   }
   r.shutPages();
-  const pick = set.wave === undefined ? await bestWave(r.at.brk, set) : { k: set.wave, seed: set.seed || 1 };
+  /* how this spot's bots surf it, for one wave that has something to show */
+  Object.assign(r.at.brk.raw.spot.bots || {}, set.bots || {});
+  const pick = set.wave === undefined || set.seed === undefined ? await bestWave(r.at.brk.raw, set) : { k: set.wave, seed: set.seed };
   r.mode = 'manual';
   r.newHeat();
+  /* the rope as long as it was when the wave was picked */
+  Object.defineProperty(r, 'old', { value: 9 });
+  /* nobody is moved over for a page that is not up */
+  Object.defineProperty(r, 'aside', { get: () => 0, set: () => {} });
+  r.beside = () => 0;
   r.k = pick.k;
   r.take = [];
   r.nextWave(true);
@@ -364,26 +524,115 @@ async function surf(r, set) {
   const step = M.SurfModel.prototype.step;
   m.step = (dt, st, at) => step.call(m, dt, bot.think(m, dt, at), at);
   r.read = () => HANDS_OFF;
-  run(r, 200, () => r.state === 'over' && r.overMs > 1500);
+  run(r, 200, () => r.state === 'over' && r.overMs > 2500);
   r.result = { size: r.at.brk.size, total: 0, marks: r.marks };
-  r.startEdit();
+  r.people.alone(true);
+  r.held = true;
+  r.off = null;
   r.state = 'done';
   r.screen = NO_SCREEN;
   r.hud.box.hidden = true;
-  const F = r.film;
+  /* THE WHOLE OF IT, and not the game's own edit, which leaves out whatever
+   * nothing happened in and shows the best twice */
+  const F = r.take.filter((q) => q.w === r.take[0].w);
+  const t0 = F[0].t;
+  for (const q of F) {
+    q.at = q.t - t0;
+  }
+  r.film = F;
+  r.edit = {
+    t: 0, end: F[F.length - 1].at, i: 0, rate: 1, view: 0, set: -1, by: new Set(), q: {},
+  };
   let name = 'chase';
-  const go = F.findIndex((q) => q.since >= 0);
-  const span = F[F.length - 1].at - F[go].at;
+  const go = Math.max(0, F.findIndex((q) => q.since >= 0));
+  let over = F.findIndex((q) => q.since >= 0 && q.state >= T.DOING.down);
+  over = over < 0 ? F.length - 1 : over;
+  const span = F[over].at - F[go].at;
+  const { brk, ground } = r.at;
   const path = F.map((q) => ({
-    t: q.at * 1000, u: clamp((q.at - F[go].at) / span, 0, 1), x: q.x, y: q.y, z: q.z, hx: 0, hz: 1, v: q.rel, tube: q.tube, air: q.state === T.DOING.air,
+    t: q.at * 1000, u: clamp((q.at - F[go].at) / span, 0, 1), x: q.x + brk.crestX(q.k, q.t), y: q.y, z: q.z, hx: 0, hz: 1, v: q.rel, tube: q.tube, air: q.state === T.DOING.air, sea: q.t, lean: q.lean,
   }));
+  /* when each thing in it is, for whoever writes the file, and for a cut that
+   * is put down by one of them */
+  const things = [];
+  const marks = [];
+  const thing = (word, said, q) => {
+    things.push(`${said} ${q.u.toFixed(3)}`);
+    marks.push({ word, t: q.t });
+  };
+  for (let i = go; i < over; i += 1) {
+    const q = path[i];
+    const p = path[i - 1] || q;
+    if (q.tube !== p.tube) {
+      thing(q.tube ? 'in' : 'out', `${q.tube ? 'in' : 'out of'} the barrel`, q);
+    }
+    if (q.air !== p.air) {
+      thing(q.air ? 'off' : 'down', `${q.air ? 'off' : 'down on'} the water`, q);
+    }
+    if (i > go + 20 && i < over - 20 && Math.abs(q.lean) * q.v > 9 && path.slice(i - 20, i + 21).every((o) => Math.abs(o.lean) * o.v <= Math.abs(q.lean) * q.v)) {
+      const top = q.y > brk.size.h * 0.5;
+      thing(top ? 'top' : 'bottom', `turn at the ${top ? 'top' : 'bottom'}`, q);
+    }
+  }
+  /* THE SECOND OF A CUT THAT SAYS WHAT IT IS OF. A surfer is ridden by a bot
+   * through a model, both are made better now and then, and every fraction in
+   * the file is then a little out: a cut of somebody coming out of the barrel
+   * is of an empty wall. So `after` names the thing, "in" or "out" (of the
+   * barrel, the longest there is), "off" or "down" (the water, the last), "top"
+   * or "bottom" (a turn, the first), with a number after it for another one of
+   * them, "off 0" the first and "off -1" the last, and `wait` is how many
+   * seconds after it the cut opens, or before it. `at` is what is left where
+   * the ride has no such thing in it. */
+  const when = (m) => {
+    const [word, nth] = String(m.after).split(' ');
+    let of = marks.filter((q) => q.word === word);
+    if (!of.length) {
+      return null;
+    }
+    let one = nth === undefined ? null : of.at(Number(nth));
+    if (!one && (word === 'in' || word === 'out')) {
+      of = marks.filter((q) => q.word === 'in' || q.word === 'out');
+      let long = -1;
+      of.forEach((q, i) => {
+        const b = of[i + 1];
+        if (q.word === 'in' && b && b.t - q.t > long) {
+          long = b.t - q.t;
+          one = word === 'in' ? q : b;
+        }
+      });
+    }
+    one = one || of[word === 'top' || word === 'bottom' ? 0 : of.length - 1];
+    return one.t + (m.wait || 0) * 1000;
+  };
+  const lensed = new L.SurfLens(window.__mapScene());
   /* the barrel first, then the drop and the turns */
   const tube = path.filter((q) => q.tube);
   const best = tube.length > 20 ? [0.03, tube[0].u - 0.02, tube[Math.floor(tube.length * 0.6)].u] : [0.03, 0.3, 0.55];
+  const H = {
+    brk, k: pick.k, path, floor: (x, z) => (ground && ground.floor ? ground.floor(x, z) : -99), tall: 2.1,
+  };
   return {
     path,
-    pick,
+    pick: {
+      k: pick.k, seed: pick.seed, all: pick.all, seconds: span, things,
+    },
     own: { heli: 'high', trackside: 'boat', chase: 'chase', lip: 'lip', ahead: 'ahead', side: 'side', tube: 'tube', mouth: 'mouth' },
+    keys: ['sea'],
+    /* what is thrown up and the line behind a board are made as the sea is
+     * drawn, and there are three seconds of a line: so while the film is run up
+     * to and nothing is drawn, they are made all the same */
+    lead: 3200,
+    settle: () => {
+      r.people.frame(r.t);
+      r.at.spray.frame(r.t, 0);
+    },
+    when,
+    put: (cut, w) => lensOf(H, w, cut),
+    shot: (w, cut) => lensed.set(w && { eye: w.eye, at: w.aim, fov: w.fov, air: cut.air, about: w.about }),
+    lens: (v) => {
+      r.fov = v;
+      r.useQuat = false;
+    },
     seek: (t) => {
       const e = r.edit;
       e.t = t / 1000;
@@ -478,7 +727,7 @@ function at(t) {
   const far = Math.hypot(b.x - a.x, b.z - a.z) > 8;
   const w = b.t > a.t && !far ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
   const q = {};
-  for (const k of ['x', 'y', 'z']) {
+  for (const k of ['x', 'y', 'z', ...(A.keys || [])]) {
     q[k] = a[k] + (b[k] - a[k]) * w;
   }
   return q;
@@ -576,6 +825,9 @@ function hung(o, t, cut) {
 /* What the picture is taken with, this moment of the cut. */
 function eyeOf(cut) {
   const t = cut.now;
+  if (cut.set.see) {
+    return cut.set.see(t);
+  }
   const c = looksAt(t);
   if (cut.cam === 'trackside') {
     const eye = cut.set.eye;
@@ -607,6 +859,9 @@ export async function play(game, set = {}) {
         ride.cam[i + 3] = w.aim[i];
       }
       lens.last = w.fov;
+      if (A.shot) {
+        A.shot(w, lens);
+      }
       A.lens(w.fov);
     }
   };
@@ -618,27 +873,33 @@ export async function play(game, set = {}) {
  * it is run up to first, so the smoke and the dust there would be are. */
 export function cue(m) {
   const { path } = A;
-  const i = path.findIndex((q) => q.u >= m.at);
+  const said = m.after && A.when ? A.when(m) : null;
+  const i = path.findIndex((q) => (said === null ? q.u >= m.at : q.t >= said));
   const speed = m.speed || 1;
   const t0 = path[i < 0 ? path.length - 1 : i].t;
   const cut = {
-    cam: m.cam, t0, t1: Math.min(path[path.length - 1].t, t0 + m.seconds * 1000 * speed), side: m.side === 'left' ? -1 : (m.side === 'right' ? 1 : 0), far: m.far || 1, high: m.high || 1, fov: m.fov || 0, speed, now: 0, set: null,
+    cam: m.cam, t0, t1: Math.min(path[path.length - 1].t, t0 + m.seconds * 1000 * speed), air: m.air || 1, side: m.side === 'left' ? -1 : (m.side === 'right' ? 1 : 0), far: m.far || 1, high: m.high || 1, fov: m.fov || 0, speed, now: 0, set: null,
   };
-  const own = Boolean(A.own) || m.cam === 'chase' || m.cam === 'seat';
-  if (!own) {
+  const own = m.cam !== 'lens' && (Boolean(A.own) || m.cam === 'chase' || m.cam === 'seat');
+  if (m.cam === 'lens') {
+    cut.set = A.put(cut, m);
+  } else if (!own) {
     cut.set = m.cam === 'trackside' ? beside(cut) : above(cut);
   }
   A.view(m.cam);
-  const from = Math.max(0, t0 - 1500);
+  const from = Math.max(0, t0 - (A.lead || 1500));
   A.seek(from);
   A.rate(1);
   cut.now = from;
   cut.speed = 1;
   lens = own ? null : cut;
+  if (own && A.shot) {
+    A.shot(null);
+  }
   run(ride, (t0 - from) / 1000);
   A.rate(speed);
   cut.speed = speed;
-  return { t0: Math.round(t0), t1: Math.round(cut.t1), score: cut.set ? Number(cut.set.score.toFixed(2)) : null };
+  return { at: path[i < 0 ? path.length - 1 : i].u, t0: Math.round(t0), t1: Math.round(cut.t1), score: cut.set && cut.set.score !== undefined ? Number(cut.set.score.toFixed(2)) : null, look: cut.set && cut.set.audit ? cut.set.audit() : null };
 }
 
 /* On by so many thirtieths of a second with nothing drawn, for stills. */

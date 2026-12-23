@@ -344,16 +344,18 @@ const POSES = {
     crown: [0, 0.82, 0.5],
   },
   /* OFF THE TOP: the back leg shoving the tail round, the chest gone on ahead
-   * of the board to where it is going next, and both arms flung with it */
+   * of the board to where it is going next, and both arms flung with it. It is
+   * the board that is laid over and not them: they are bent up out of it at the
+   * waist, or on a steep wall the head was the lowest there was of them */
   top: {
-    hip: [-0.02, 0.62, -0.19],
-    chest: [0.13, 0.98, -0.22],
+    hip: [-0.02, 0.62, -0.17],
+    chest: [0.13, 0.99, -0.07],
     hips: 62,
     turn: 122,
-    up: [0.18, 1, -0.2],
+    up: [0.18, 1, 0.12],
     arch: -0.02,
     knee: [[0.95, 0.35, 0.35], [0.1, 0.1, 1]],
-    hand: [[0.0, 0.94, -0.78], [0.3, 1.52, 0.2]],
+    hand: [[0.03, 1.0, -0.66], [0.3, 1.5, 0.32]],
     point: [[-0.4, 0.15, -0.85], [0.1, 0.9, 0.42]],
     back: [[0.1, 1, 0.1], [-0.6, 0.3, 0.6]],
     shut: [0.05, 0.05],
@@ -392,22 +394,29 @@ const POSES = {
     elbow: [[0, -1, -0.3], [0, -1, 0.3]],
     look: [1, 0.02, 0.06],
   },
-  /* GONE: everything a different way */
+  /* GONE: off it. The board is out from under them and out to the side on its
+   * leash, stood on its tail while they are under (their feet are at nought
+   * and it is what is still in the air) and lying flat by their shoulder when
+   * they are up again on their back, with a hand on it: see `fallen` in
+   * ../../game/surfmodel.js, which turns the lot. */
   gone: {
-    hip: [0.05, 0.62, 0.12],
-    chest: [0.32, 0.93, 0.2],
-    hips: 20,
-    turn: 10,
-    up: [0.7, 0.7, 0.1],
-    arch: -0.05,
-    knee: [[0.7, 0.7, 0.3], [-0.3, 0.9, 0.5]],
-    hand: [[0.86, 1.17, -0.02], [0.02, 1.47, 0.42]],
-    point: [[0.8, 0.5, -0.3], [-0.3, 0.9, 0.3]],
-    back: [[0, 0.5, -0.8], [0.5, 0.2, -0.8]],
-    shut: [0.0, 0.0],
-    elbow: [[0.2, -0.6, 0.8], [0.8, 0.1, 0.5]],
-    look: [0.9, -0.3, 0.4],
-    foot: [[0.46, 0.13, -0.22], [-0.62, 0.3, 0.1]],
+    hip: [0.05, 0.79, 0.02],
+    chest: [0.09, 1.13, 0.0],
+    hips: 80,
+    turn: 92,
+    up: [-0.1, 1, 0.05],
+    arch: -0.07,
+    knee: [[1, 0.2, -0.35], [1, 0.3, 0.4]],
+    hand: [[0.17, 1.1, -0.64], [0.0, 1.62, 0.56]],
+    point: [[0.05, 0.25, -1], [0.1, 0.75, 0.65]],
+    back: [[1, 0.1, 0], [1, -0.1, 0.1]],
+    shut: [0.1, 0.0],
+    elbow: [[-0.5, -0.8, -0.1], [-0.5, -0.5, 0.6]],
+    look: [0.95, -0.12, 0.22],
+    crown: [0.1, 1, 0.06],
+    foot: [[-0.04, 0.03, -0.24], [0.2, 0.13, 0.22]],
+    toes: [104, 76],
+    board: [0.1, 1.72, -0.88],
   },
   /* A HAND ON THE BOARD: folded up tight round it, the back hand on the
    * rail between the feet, the front one flung at the sky */
@@ -490,7 +499,9 @@ function build(pose, low) {
   const B = new Body();
   const q = pose === null ? STAND : { ...STAND, ...POSES[pose] };
   const pick = (list, some) => (low ? some.map((i) => list[i]) : list);
+  const its = [];
   boardOf(B, low);
+  its.push([0, B.p.length]);
 
   /* the trunk: up from the hips to the chest along a back that bends */
   const facing = (d) => [Math.sin(rad(d)), 0, Math.cos(rad(d))];
@@ -583,9 +594,27 @@ function build(pose, low) {
     });
     B.loft((low ? [[-0.045, 0.02, 0.03], [0, 0.036, 0.085], [0.09, 0.043, 0.05], [0.17, 0.045, 0.022], [0.205, 0.024, 0.008]]
       : [[-0.052, 0.012, 0.018], [-0.044, 0.026, 0.044], [-0.02, 0.034, 0.078], [0.02, 0.036, 0.092], [0.06, 0.039, 0.068], [0.1, 0.044, 0.045], [0.14, 0.048, 0.03], [0.175, 0.047, 0.022], [0.198, 0.038, 0.018], [0.21, 0.018, 0.008]]).map((r) => sole(...r)), low ? 8 : 12, SKIN, OWN, 3);
-    /* and the strap it is under, over the instep */
-    const across2 = (k) => add(add(heel, toe, 0.1), side, k);
+    /* and the strap it is under, over the instep, which is the board's: it
+     * stays where a foot stands on it, whether there is one there or not */
+    const t2 = rad(STAND.toes[i]);
+    const toe2 = [Math.sin(t2), 0, Math.cos(t2)];
+    const side2 = [toe2[2], 0, -toe2[0]];
+    const across2 = q.board ? (k) => add(add(STAND.foot[i], toe2, 0.05), side2, k) : (k) => add(add(heel, toe, 0.1), side, k);
+    const first = B.p.length;
     strand(B, [[-0.085, -0.002], [-0.06, 0.05], [0, 0.074], [0.06, 0.05], [0.085, -0.002]].map(([k, y]) => add(across2(k), [0, y, 0])), toe, [0.022, 0.03, 0.032, 0.03, 0.022], 6, i === 0 ? DARK : DARK, OWN, 0, 0.8);
+    its.push([first, B.p.length]);
+  }
+  if (q.board) {
+    /* up on its tail beside them, deck the way their chest is */
+    const { p } = B;
+    for (const [a, b] of its) {
+      for (let k = a; k < b; k += 3) {
+        const x = p[k];
+        p[k] = q.board[0] + p[k + 1];
+        p[k + 1] = q.board[1] + x;
+        p[k + 2] = q.board[2] - p[k + 2];
+      }
+    }
   }
 
   /* the arms, and the hands open or shut on what they hold */
@@ -799,7 +828,7 @@ export function surferGeometry(kit, low, turned = false) {
   g.morphAttributes.position = b.morph.position;
   g.morphAttributes.normal = b.morph.normal;
   g.morphTargetsRelative = true;
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.6);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.2);
   g.userData.eyes = b.eyes;
   return g;
 }

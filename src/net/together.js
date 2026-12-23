@@ -1073,6 +1073,7 @@ export function createTogether(shell) {
     race = new RoomRace({
       send: (m) => session && session.link.raceSend(m),
       you: () => (session ? session.you : 0),
+      later: (go) => setTimeout(go, 0),
     });
     bots = createRoomBots(session);
     return session;
@@ -6933,8 +6934,12 @@ export function createTogether(shell) {
       offerWatch(now);
     }
     const r = room();
-    if (r && race && (r.game === 'ribbon' || r.game === 'dogfight')) {
-      /* The board's clock, for GO and the round's end. */
+    if (r && race) {
+      /* The board's clock, in every room: for GO and the round's end in any
+       * game, and for the sea and the riders that two people see as one. Rooms
+       * of the ribbon and the dogfight alone asked for it, and the rest had the
+       * time as the board said it once, on the way in, late by however long the
+       * page had been busy loading. */
       race.ping(now);
     }
     if (!r || !race || !RoomRace.racing(r.way)) {
@@ -7707,6 +7712,7 @@ export function createTogether(shell) {
         link: session ? session.link.state : '',
         pilots: pilotsList().length,
         race: race && race.race ? race.race.phase : '',
+        clock: race ? [Math.round(race.clock.apart), Math.round(race.clock.rtt), race.pings] : null,
         racing: racingNow(),
         direct: session ? session.peers.openCount() : 0,
         peerPoses: session ? session.peerPoses : 0,

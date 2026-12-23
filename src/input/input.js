@@ -53,7 +53,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { padExtras } from '../steam/pad.js';
+import { notePad, padDown, padExtras } from '../steam/pad.js';
 import {
   stickChannels, stickCaption, stickSideOf, DEFAULT_STICK_MODE, normaliseStickMode, STICK_MODES,
 } from './stickmode.js';
@@ -4128,7 +4128,7 @@ export class InputManager {
       this.padArmed = false;
       return { select: false, back: false };
     }
-    const at = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
+    const at = (i) => padDown(gp, i);
     const b = [at(0), at(1), at(2), at(3)];
     if (!this.padArmed) {
       if (!b.some(Boolean)) {
@@ -5719,6 +5719,8 @@ export class InputManager {
 
     const pads = listGamepads();
     const gp = this.pickPad(pads);
+    /* a press shorter than a frame is kept for the next one: src/steam/pad.js */
+    notePad(gp);
     this.syncGuess(gp);
     /*
      * THE ROSTER (hotplug, the picker's queue, a lost radio) at once when the

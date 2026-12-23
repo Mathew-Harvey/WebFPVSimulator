@@ -24,12 +24,15 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { SurfBot } from '../../game/surfbot.js';
+import { STYLES, SurfBot } from '../../game/surfbot.js';
 import { SurfModel, SURF_STEP, TOW_FROM } from '../../game/surfmodel.js';
 import { WaveCard } from '../../game/surfjudge.js';
 
 export const HZ = 30;
 const STEPS = Math.round(1 / (HZ * SURF_STEP));
+/* How long before the board their shoulders go into a turn, in moments: a
+ * seventh of a second, as they do for a hand on the stick. */
+const AHEAD = 4;
 /* A moment: x off the crest, y, z, the nose, the way up, how low, over on
  * the rail, how fast it comes round, what it is doing, in a barrel or not,
  * how fast over the water, sprung or not, and a hand on the board. */
@@ -78,7 +81,7 @@ export function rideWave(brk, k, skill, seed) {
 function* rideSteps(sea, k, skill, seed, trip = false) {
   const brk = sea.raw;
   const m = new SurfModel(brk, 'manual');
-  const bot = new SurfBot(skill, seed);
+  const bot = new SurfBot(skill, seed, STYLES[k % STYLES.length]);
   const card = new WaveCard();
   const start = k * brk.period + startOf(brk, k);
   m.reset(k, start);
@@ -197,5 +200,8 @@ export function takeAt(T, brk, k, t, out) {
   out.vz = (D[b + 2] - D[a + 2]) * HZ;
   out.k = k;
   out.since = t - k * brk.period - T.go;
+  /* and where they are about to lean, which their shoulders know already */
+  const c = Math.min(T.n - 2, i + AHEAD) * WIDE + 10;
+  out.want = (D[c] + (D[c + WIDE] - D[c]) * u) * brk.dir;
   return brk.dir < 0 ? turned(out) : out;
 }

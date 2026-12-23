@@ -80935,3 +80935,147 @@ those pages here three lost it; of seven on the last commit, before this work, o
 and may be commoner now: not settled. `npm run lint:i18n` ok, 6274 strings. `npm run check:rides` against the board all
 passed. The save check now skips what the film leaves out and compares 84 moments. Not run: `npm run verify`, which
 cannot see any of this.
+
+## 2026-12-23, Big wave surfing: the movement measured against real surfing, and what looked false put right (draft, not on main)
+
+The owner: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this".
+Real numbers first (sensors on boards in a wave pool and at sea, contest GPS, the tow records), then ours against them,
+then the page at twelve pictures a second from the side and from behind.
+
+| | real | before | after |
+|---|---|---|---|
+| Speed, a ride's median and its most | contests 32 to 39 km/h, the biggest waves 67 to 76 | 73/81/88 and 91/111/120 (clean/heavy/giant) | 72/82/89 and about 119 |
+| Bottom turn | 3.8 m round at 7.3 m/s, 1.4 g | 10.5/13.9/15.7 m at 15 to 18 m/s, 2.1 g | 10.6/13.9/15.9 m, 2.1 to 2.2 g |
+| Turn off the top | 2.2 m at 6.7 m/s, 2.0 g | 6.2 to 8.4 m, 2.1 g | 7.1 to 8.8 m, 2.1 g |
+| Down the drop | 2.9 m/s2 | 4.3/3.5/3.2 | 4.0/3.6/3.2 |
+| Let go of the rope | under ten g on the arms | 236 g, in one step | 9.2 g over .15 s |
+| Furthest a board was put in one step, not carried | none | 446 cm | 45 cm |
+| How fast a body goes over in a fall | a somersault is about 6 rad/s | 342 | 6 |
+| Drawn: most it was out in a picture, and the nose turned | none | 447 cm, 179 degrees | 52 cm, 44 degrees |
+| Drawn: the lens thrown in a picture | none | 17 m | 1.35 m, in white water after a fall |
+| From on the board: most the picture turned in one | a head, 5 rad/s | 107 degrees | 7 |
+| Nose off the water, median and nine in ten | none | 3.9 and 9.9 cm | 3.7 and 6.5 |
+| A stick to the picture: the body at 50 ms, the deck at 100 | | .07 of a pose, 8.4 degrees | .21, 12.1 degrees |
+
+What looked false, and is put right:
+
+- **Teleports.** One wave in a few put a board up to four and a half metres off in the middle of a turn. The root of it
+  was `nearest()` in `wave.js`: asked for the nearest place on the wave it looked past a corner of it and came back with
+  the wrong side. The landing did the same on the way down.
+- **The fold of a lip that has not gone.** It is a hand's width and any slope at all, and a deck turned over and back on
+  it. It is one straight piece to a board now, let go of as the lip goes. Nobody hangs from an overhang either.
+- **The body.** It went where the stick was, stiff, after the board. The shoulders go first now, the board after; they
+  sit into a drop, take the foot of the wave folded, push up out of it, fold at the top and stretch down from it. How far
+  over they lie is the turn they are in and gravity, and not so much for so much stick: that was the leaning right out
+  off a steep wall. The pose off the top is bent up out of the board.
+- **The board on the water.** Felt for under both ends of it, for a face is hollow and a board is not.
+- **Nothing drawn jumps.** What is left over between where they were going and where they are is let go of in a sixth of
+  a second. It adds no wait: a stick is seen sooner than it was.
+- **Falling.** Thrown the way they were going by what threw them, over once or so, under for a second with the board
+  stood on its leash, and up on their back beside it.
+- **The rope.** It pulls them in over a moment, and let go of it trails after the ski with a belly in it.
+- **Bots.** Six of them went to the same tenth of the wall and back. Each has a way of surfing now (STYLES).
+- **The lens.** It sees the water coming half a second before and is out of the way of it, comes closer where there is
+  no up, and looks into a turn a third of a second before it is made. From on the board a head goes round only so fast:
+  a landing tail first, and a nose going straight up a wall, turned the whole picture over in one.
+
+Went wrong, and is worth knowing:
+
+- A limit on how fast the rail goes over looked right and made Manual harder at every size. Out.
+- The whip over .3 s cost Cannon Reef's heavy day (1 of 24 made). It is .15.
+- The straight piece over the lip, ending all at once, kicked a board to 139 km/h. It comes in over a third of a phase.
+- A push off a soft lip broke flips, the first heat and the giants' barrels. Out.
+- Smoothing two jumps running without a limit to it left a figure over two metres off. Twice, and no more.
+- "Manual on keys by the day" was nine waves, and went either way by luck. It is forty two, with the same limits.
+- Being put down where they came down made the giants' landings harder than they had been by accident: 19 m/s and not 18.
+
+Still not right, and known:
+
+- Turns are three times as wide as a contest surfer's, because they are made at twice the speed: near two g either way,
+  and a turn is as wide as the square of that. Slower boards would be a different game on these waves. Left on purpose.
+- The Stair's own step is a drop of two thirds of a metre in one step of the clock, smoothed only in how it is drawn.
+- Off the very top of a lip up to a tenth of jumps lose upward speed at once. Smoothed only in how it is drawn.
+- After a fall the lens is in white water for about one picture in twenty, and a surfer under a lot of foam can be two or
+  three seconds coming up.
+- Nobody has played it on a real card or a real pad.
+
+Work a picture, the same wave on both trees, medians: 7.7 us of script before and 10.2 now, for six surfers and the
+player and their lens and the four steps of the clock. It was asked not to go up and it has, by a few millionths of a
+second: feeling for the water under both ends of a board is most of it. What a fall asks of the sea is asked a quarter as
+often as it was, and what the lens asks is no more.
+
+New in `npm run check:surf`: "how it moves" (nobody put anywhere, top speed, a fall, how wide and how hard a turn, the
+rope) and "how it is drawn" (the figure and both lenses, sixty pictures a second, with `scripts/lib/threemaths.js`
+standing in for three.js). On the tree as it was 3 of the first 5 and all 6 of the second fail.
+
+Files outside the model, the bots, the figures and the lens: `wave.js` (`nearest()`), `spray.js` (no line drawn on the
+fold of a lip, where a white splinter hung off the crest).
+
+Checks, on the finished tree: `npm run check:surf` 125 passed. Before the last edit, which changed three square roots in
+how a figure is drawn: `node scripts/minigames-check.js --only=` surf, surffilm, surfsave, surftouch and hands-surf all
+passed, `npm run check:surfsolids` and `npm run lint:i18n` passed. 108 blind clocks at nine spots: the best is worth 4.8
+where the limit is 5, before the last changes to the lens and to how a fall is drawn, which do not touch a mark. Looked
+at on the page: first drop, turns, tow, barrel, a backflip and its landing, falls, a right, two lefts, Low, and from on
+the board. `npm run lint:nouns` fails on 192 names, none of them in the surfing's files. Not run: `npm run verify`,
+which cannot see any of this.
+
+## 2026-12-23, Big wave surfing: the whole way walked as a first time player, and every other game's pad and rooms with it (draft, not on main)
+
+The owner: "get everything polished", "Ensure all UIUX is perfect, and complete", "ensure we don't break the User
+expereince". Walked from the title to a heat, its results, its film, the offer, another wave, the pause and out, on the
+web with keys, a pad and a thumb at 1920x1080, 1280x720, 844x390, 390x844, 360x640 and a 600 wide window, then the Steam
+edition, then all nine from a quad. Every page photographed.
+
+**Two real faults that were every game's and not surfing's.**
+
+- **A quick press of the pad was lost.** The pad is read once a frame, so a tap shorter than a slow frame was never
+  seen. A press is kept between frames now (`notePad`, `padDown`, `forgetPads` in `src/steam/pad.js`), for the four
+  ridden games, the pages over them and the pause. The surf page by pad alone, over and over: one press lost in about
+  nine runs before, none in eight after.
+- **Rooms of surf, bikes, drift and GT never asked the board the time.** Only the ribbon and dogfights did, so
+  everybody else's page kept the time it was given at the door, late by however long the page took to load. That was
+  the 0.3 to 0.58 s between two friends' waves. Every room asks now, once a second until it knows to 60 ms and then
+  every 15 s, and asks after the picture is drawn and not before. A surf room at 2 to 6 frames a second is 0.015 to
+  0.095 s apart. A slow page in one catches up by the clock on the wall.
+
+**Pages put right.** Results on an upright phone lay under the two corner buttons, and on a phone's side ran under them
+(bikes and GT too). The music chip showed through the set up and the results. In a narrow window with a mouse the card
+that teaches lay over the slip, the chip and the shout, and the meter ran into the speed. The film's mark showed through
+its last card. The chart was thin at laptop height. The view stayed where it was for a moment after a phone was turned.
+Leaving cut the sound off dead, which is a click, in all four games: it fades in 170 ms.
+
+**From a quad.**
+
+- The start pads were not drawn at Banshee Head.
+- Foghorn Ledge's take off was 25 s from the wave and Niho Nui's 14. Both are now a rig on four legs in the channel
+  (`rig()` in `shore.js`): 6.5 and 8 s, and the bots at Foghorn score 2300 where they had 1300. The other seven: 2.5 to
+  9.5 s for five, up to 14 at Hundred Mile Bank for the slowest bot, 11 to 15 at Forte Grande, whose pad stays on the
+  fort's roof because that is the picture.
+- Moving the pad made `check:surfsolids` fall on different places at Niho Nui and it failed, on faults that had been
+  there all along: a judges' roof and a shed's eaves you could fly through, a stream hanging two metres over its bed, and
+  slots between the pieces of any house a few degrees off square (`solid()` in `shore.js`, so all nine gain). Fixed in the
+  place and not in the check.
+
+**What it weighs**, Medium, a quad at the pad: 26 to 139 draws and 170k to 700k triangles, about 1 ms of script a
+picture, where the town is 512 to 936 draws, 1.17M to 1.32M and 4 to 8 ms. Low: 16 to 133 draws and 74k to 192k. In to
+the page in 4 to 5.5 s where the town takes 8 to 9. No long task from pressing Surf to the first wave, none over 50 ms in
+a ride on a quiet machine, one of 53 to 99 when the results come up. The first load of the site has no surf module and no
+surf picture in it. Sound: `check:loud` passed, 7 to 8 dB over a hovering quad (4 once, on a busy machine), the bikes and
+the drift 7 and GT 9.
+
+**Checks changed, and why.** `surfsave` compared a moment of the film with the heat up to 0.05 s later, which just before
+a cut is 0.66 m on, and failed about one run in five: it holds the same moment to itself, and the 0.4 m is untouched.
+`hands` failed 11 at GT, and failed the same 11 on the tree before any of this: the results of GT and drift have a fifth
+button now, Change track, and the check knew a row of four. It walks a row of five. `net-selftest` has the new clock.
+
+**Went wrong on the way.** The first idea for the rooms was that the clock was read badly, and it was rebuilt before
+finding that it was never asked at all. The narrow window's first rule asked for a fine pointer, which a headless page
+does not say it has, so it did nothing and the picture showed it.
+
+**Left.** A results page's one long task. The "Keep it flying" card lies over part of Mini games after leaving any game,
+as it did. Garbage while surfing is 1.5 MB a second, most of it the wave's own sums, against 3.2 for a quad in the town.
+
+Checks, on the finished tree: `minigames-check --only=surf,surffilm,surfsave,surftouch,hands-surf,tracks` and `--only=hands`
+passed; `check:surfsolids`, `check:rides`, `check:steamlock`, `check:padnav`, `check:loud`, `lint:i18n`, `lint:preload`,
+`lint:quality` and `net-selftest` passed; `together-shots --only=` surfroom, ribbon, dogfight, downhill, race, gt, surf,
+surffog and surfniho passed. Not run: `npm run verify`.

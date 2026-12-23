@@ -308,6 +308,7 @@ const CSS = `
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
 /* a chart is wide, and is read by its words and its boats */
+@media (min-height: 521px) and (max-height: 760px) and (min-width: 1000px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: minmax(84px, 45%) minmax(0, 1fr); } }
 @media (max-height: 520px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 138px minmax(0, 1fr); } }
 @media (max-width: 640px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 112px minmax(0, 1fr); } }
 @media (max-width: 640px), (max-height: 520px) { .tp-best.is-none { margin-left: 0; } .tp-plan.is-wave text { font-size: 15px; } .tp-plan.is-wave .tp-boat { stroke-width: 2.4; } }

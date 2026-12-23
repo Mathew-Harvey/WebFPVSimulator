@@ -2826,8 +2826,9 @@ async function sceneSurfSave() {
     check('its film is up, with Save film on it', await until("return [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent));", 5000));
     /* the film is a cut of the heat: a moment it leaves out has nothing to be held
      * to, and the best of it is shown again at the end, which is not the clock's
-     * first time there */
-    const off = await ev(`${R} r.screen.setPlaying(false); let worst = 0; let n = 0; const S = r.people.self; for (const [w, t, x, y, z] of window.__seen) { const q = r.film.find((f) => f.w === w && !f.again && f.t >= t - 1e-6); if (!q || q.t - t > 0.05) continue; r.screen.seek(q.at * 1000); r.playEdit(0); n += 1; worst = Math.max(worst, Math.hypot(S.x - r.at.brk.crestX(q.k, r.t) - x, S.y - y, S.z - z)); } return [n, worst];`);
+     * first time there. Only the same moment is held to itself: just before a cut
+     * the next there is may be a twentieth of a second on, and that is two feet */
+    const off = await ev(`${R} r.screen.setPlaying(false); let worst = 0; let n = 0; const S = r.people.self; for (const [w, t, x, y, z] of window.__seen) { const q = r.film.find((f) => f.w === w && !f.again && f.t >= t - 1e-6); if (!q || q.t - t > 0.002) continue; r.screen.seek(q.at * 1000); r.playEdit(0); n += 1; worst = Math.max(worst, Math.hypot(S.x - r.at.brk.crestX(q.k, r.t) - x, S.y - y, S.z - z)); } return [n, worst];`);
     check('it is the actual heat: the surfer is where they were', off[0] > 20 && off[1] < 0.4, off.join(' and '));
     check('with slow parts in it', await ev(`${R} return r.film.some((q) => q.pace < 0.6) && r.film.some((q) => q.pace > 0.99);`));
     /* a couple of seconds of it, or this check is an hour of drawing */
@@ -3763,7 +3764,7 @@ async function sceneHands(map, card, verb) {
   /* to the button with those words, the way it lies, and never past where the
    * light can go */
   const walk = async (H, to) => {
-    for (const k of ['down', 'right', 'right', 'right', 'down', 'left', 'left', 'left', 'up', 'right', 'right', 'right']) {
+    for (const k of ['down', 'right', 'right', 'right', 'right', 'down', 'left', 'left', 'left', 'left', 'up', 'right', 'right', 'right', 'right']) {
       if (await lit() === to) {
         return true;
       }
@@ -3854,7 +3855,7 @@ async function sceneHands(map, card, verb) {
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,|Change track,)?Leave$/.test(has), has);
       check(`with the yellow one lit, ${by}`, await lit() === go, await lit());
       check(`the film is one walk away, ${by}`, await walk(H, 'Watch your film'), await lit());
       await H.go();

@@ -59,12 +59,46 @@ const WAY = {
   look: 44, end: 40, last: 62, jump: 0.34, deep: 0, slow: 0, lead: 0, clear: 9, turn: -2.2, top: 0, late: 0, drop: 2.2, run: 0.3, close: 0,
 };
 
+/*
+ * AND WHO IS SURFING IT. Six of them on one wave went up and down it like six
+ * of the same: to the same tenth of the wall, off the same foot of it. Nobody
+ * surfs like anybody else, and from a boat it is how they are told apart, so
+ * each of the lineup (NAMES in ../maps/surf/takes.js, in that order) has their
+ * own; nobody in particular has PLAIN.
+ *   aim    how straight up it they go, and `rail` how hard they lean on it to
+ *   top    how much higher they take a turn, of the wall
+ *   foot   how low they go for one
+ *   jump   how much oftener they go off the lip than the wave asks for, `run`
+ *          how much oftener in front of the white water
+ *   back   how much sooner they come back to it, seconds of the lip, once they
+ *          are out in front
+ *   deep   how much further back in a barrel they sit
+ */
+const PLAIN = {
+  aim: 1, rail: 1, top: 0, foot: 0.3, jump: 1, run: 1, back: 0, deep: 0,
+};
+export const STYLES = [
+  /* long lines drawn slowly, and never the top of it when the middle will do */
+  { ...PLAIN, aim: 0.72, rail: 0.7, top: -0.13, foot: 0.24, jump: 0.3, run: 1.5 },
+  /* all the way down and straight up at it */
+  { ...PLAIN, aim: 1.35, top: 0.03, foot: 0.17, jump: 0.5, run: 0.6 },
+  /* there for the barrels */
+  { ...PLAIN, aim: 0.9, foot: 0.32, jump: 0.5, run: 0.5, back: 0.5, deep: 0.12 },
+  /* there for the air */
+  { ...PLAIN, aim: 1.2, top: 0.02, foot: 0.27, jump: 2.4, run: 0.7 },
+  /* out on the shoulder and back again */
+  { ...PLAIN, aim: 0.85, rail: 0.85, top: -0.05, back: 0.8, jump: 0.6 },
+  /* quick, high on the wall, and never at the bottom of it */
+  { ...PLAIN, aim: 1.1, top: 0.02, foot: 0.44, back: 0.2, jump: 1.3 },
+];
+
 /* How far ahead of where it will be a hand is, seconds. */
 const AHEAD = 0.7;
 
 export class SurfBot {
-  constructor(skill = 0.8, seed = 1) {
+  constructor(skill = 0.8, seed = 1, style = PLAIN) {
     this.skill = skill;
+    this.style = style;
     this.seed = (seed * 2654435761) >>> 0 || 1;
     this.st = {
       steer: 0, drive: 0, stall: 0, pop: false,
@@ -107,7 +141,7 @@ export class SurfBot {
 
   /* The sticks, for a model at sea time t. */
   think(m, dt, t) {
-    const { st, skill } = this;
+    const { st, skill, style } = this;
     const B = m.brk;
     const W = this.way(B.spot.bots);
     this.for += dt;
@@ -182,7 +216,7 @@ export class SurfBot {
     if (this.what === 'out' && ph < 0.05) {
       this.to('down');
     }
-    if ((this.what === 'up' || this.what === 'down') && ph < W.turn && m.fz > 0) {
+    if ((this.what === 'up' || this.what === 'down') && ph < W.turn + style.back && m.fz > 0) {
       this.to('cut');
     }
     switch (this.what) {
@@ -191,8 +225,8 @@ export class SurfBot {
         st[W.drop < 1 ? 'stall' : 'drive'] = 1;
         break;
       case 'up': {
-        const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill + W.top;
-        st.steer = m.trim(1.3, 0);
+        const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill + W.top + style.top;
+        st.steer = style.rail * m.trim(1.3 * style.aim, 0);
         if (m.high > top - m.climb * (W.lead ? Math.min(0.045, W.lead / m.h) : 0.045)) {
           this.to('down');
         }
@@ -213,13 +247,13 @@ export class SurfBot {
         /* down in a crouch, and out of it along the wave at the bottom,
          * and not on the way up, where letting go of one is a jump */
         st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52 && m.climb < 3;
-        if (m.high < 0.3 || (this.for > 1.6 && m.high < 0.45)) {
+        if (m.high < style.foot || (this.for > 1.6 && m.high < style.foot + 0.15)) {
           /* the last of the wave is there to be hit */
           const last = m.z > B.zOut - W.last && !this.sent && skill > 0.5;
-          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < W.jump);
+          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < W.jump * style.jump);
           this.sent = this.sent || (jump && last);
           /* one run and then a turn: running all the way is one thing done */
-          const run = !jump && !this.puffed && pit < 0.4 && far < 0.5 && ph > -2 && this.rnd() < W.run;
+          const run = !jump && !this.puffed && pit < 0.4 && far < 0.5 && ph > -2 && this.rnd() < W.run * style.run;
           this.puffed = run;
           /* with the white water at its back there is no going up */
           const shut = !jump && !run && ph > 0.25 && pit < 0.5;
@@ -248,7 +282,7 @@ export class SurfBot {
          * kept to it, they sat in the mouth of a big barrel and a clock that
          * looked at nothing got deeper.)
          */
-        const deep = Math.min(0.7 + 0.65 * skill + W.deep, m.safe * (0.9 + 0.35 * skill));
+        const deep = Math.min(0.7 + 0.65 * skill + W.deep + style.deep, m.safe * (0.9 + 0.35 * skill));
         const at = ph + clamp(this.gain, -0.6, 0.6) * AHEAD;
         /* a small wave is waited for by all but stopping; a big one runs over
          * anybody who does */

@@ -34,11 +34,14 @@ import { WORN } from '../coast.js';
 import { KIND, sheet, wash } from '../ground.js';
 import real from '../real/fog.js';
 import {
-  Shore, contour, cushion, fallen,
+  Shore, contour, cushion, fallen, rig,
 } from '../shore.js';
 import { SPOTS } from '../spots.js';
 
 const ID = 'surffog';
+/* the rig the quads go from: beside where the wave runs out, near enough for the
+ * drop to be the first picture and far enough for the biggest set to pass */
+const RIG = { x: 74, z: 240, y: 8.2, deg: 104 };
 
 const ramp = (v, a, b) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -1121,8 +1124,8 @@ function place({ low, coast }) {
   const stood = (x, z, how, far = false, y = undefined) => S.folk(x, z, facing(x, z), how, {
     ...(y === undefined ? {} : { y }), far, tops: ZIP, legs: JEANS, cold: true, hats: 0.35,
   });
-  const lens = (x, z) => {
-    const y = coast.floor(x, z);
+  const lens = (x, z, on = undefined) => {
+    const y = on === undefined ? coast.floor(x, z) : on;
     const a = Math.atan2(20 - z, 40 - x);
     const [c, s] = [Math.cos(a), Math.sin(a)];
     for (let i = 0; i < 3; i += 1) {
@@ -1131,7 +1134,7 @@ function place({ low, coast }) {
     }
     B.cyl('dhIron', [x - c * 0.12, y + 1.48, z - s * 0.12], [x + c * 0.1, y + 1.48, z + s * 0.1], 0.085, 6);
     B.cyl('dhWhite', [x + c * 0.1, y + 1.48, z + s * 0.1], [x + c * 0.55, y + 1.5, z + s * 0.55], 0.06, 7, 0.08);
-    stood(x - c * 0.55, z - s * 0.55, 'look');
+    stood(x - c * 0.55, z - s * 0.55, 'look', false, on);
   };
   /* along the edge of the bluff, two and three deep behind a line of tape */
   const south = rim.filter((c) => c.nz > 0.5 && c.x > 345 && c.x < 640 && c.y1 > 20);
@@ -1242,8 +1245,8 @@ function place({ low, coast }) {
     T.face(m, ...o.map(([a, b, c]) => [a, b, c - 0.06]).reverse());
   }
 
-  /* a deck to go from, a step up off the grass so that it looks over the edge,
-   * and the two whose turn it is */
+  /* a deck on the edge, a step up off the grass so that it looks over, and the
+   * two who would sooner watch from here */
   {
     const [x, z] = [LEDGE.px, LEDGE.pz];
     const y = coast.floor(x, z);
@@ -1267,7 +1270,6 @@ function place({ low, coast }) {
     B.cyl('dhMetal', T.at(-1.4, 0, -2.7), T.at(-1.4, 4.2, -2.7), 0.04, 5);
     const [a, h, b] = T.at(-1.4, 4, -2.7);
     B.cyl('dhOrange', [a, h, b], [a + 1.5, h - 0.35, b + 0.9], 0.24, 8, 0.13);
-    B.spawn = { x, y: y + 0.9, z, deg: 234 };
   }
   const watch = [];
   for (let z = -90; z < 130; z += 18) {
@@ -1320,6 +1322,12 @@ function place({ low, coast }) {
     { kind: 'sitter', x: -58, z: 238, yaw: 3.3, paint: 4 },
     { kind: 'folk', people: B.people, at: [40, 20] },
   ];
+
+  /* ---- where a quad goes from: half a mile is a battery there and back, so
+   * the harbour has lent the rig it sounds the bottom from ---- */
+  B.spawn = rig(S, RIG, (x, z, how, y) => stood(x, z, how, false, y));
+  lens(RIG.x + 7.8, RIG.z - 2.4, RIG.y + 0.03);
+
   return {
     B, parts: B.P.list, ground: coast, spawn: B.spawn, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
   };

@@ -122,14 +122,14 @@ const CSS = `
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
-  .gs.is-setup { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
+  .is-riding .gs { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
   .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
 }
 /* a phone on its side: the rows go two and two, so the button that starts it
    is never under the fold */
 @media (max-height: 480px) {
   .gs { left: 18px; max-height: 95vh; --px: 16px; padding-block: 10px 12px; }
-  .gs.is-setup { width: min(600px, calc(var(--vw) - 130px)); }
+  .gs.is-setup, .gs.is-wide { width: min(600px, calc(var(--vw) - 130px)); }
   .gs-title, .gs-title.is-big { font-size: 27px; margin: 4px 0 1px; }
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }

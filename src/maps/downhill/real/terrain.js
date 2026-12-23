@@ -389,7 +389,8 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
         const P = course.points[Math.min(course.length, Math.round(a.s))];
         const v = [a.p[c], a.p[c + 1], b.p[c], b.p[c + 1]].map((p) => {
           const k = q.put(p.x, p.y, p.z, P.hx * n, 0.05, P.hz * n);
-          q.at.push(p.d, a.k[1], 0, a.s);
+          /* no wheel's groove down the face: the line is put out of reach */
+          q.at.push(p.d, a.k[1], 9, a.s);
           q.kind.push(0, 0, a.k[0][2] * 255, 255);
           return k;
         });

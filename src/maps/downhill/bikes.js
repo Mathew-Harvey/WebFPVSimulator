@@ -63,7 +63,7 @@ export const KITS = [
 export const kitColours = (k) => [colourOf(KITS[k][1]), colourOf(KITS[k][2])];
 const PLAYER_LIVERY = KITS[0].slice(1);
 
-const DUST_EVERY = 64;
+const DUST_EVERY = 32;
 /*
  * THE DUST. How much comes off each kind of ground, 0 to 1: boards, steps,
  * stone and wet roots give none. A puff every DUST_EVERY at a run, two when
@@ -147,6 +147,13 @@ export function buildRiders(look, R, low = false) {
   const dust = new Smoke(THREE, look, {
     max: low ? 90 : 200, life: wet ? 0.45 : 1.1, fill: town ? 0xd8d0c4 : (earth ? pale(earth.loose) : 0xe2c8a6), shade: town ? 0xa8a094 : (earth ? earth.loose : 0xb8956e), name: 'dust',
   });
+  /* it stands in front of what is behind it for the pen too, which works from
+   * depth: without this every outline behind a cloud was drawn over it, and
+   * the grass and the crowd showed through as scribble. The pen draws its
+   * outline then, so it needs no rim of its own, and puffs close enough to
+   * run into each other are one cloud with one line round it. */
+  dust.mesh.material.depthWrite = true;
+  dust.mesh.material.uniforms.uInk.value.copy(dust.mesh.material.uniforms.uFill.value);
   group.add(dust.mesh);
 
   const ride = {
@@ -455,7 +462,7 @@ export function buildRiders(look, R, low = false) {
       return;
     }
     const n = landed ? (low ? 3 : BURST) : 1;
-    const size = (0.1 + 0.09 * Math.min(1, v / 14) + 0.17 * dig + (landed ? 0.02 : 0)) * (0.5 + 0.5 * loose) * (wet ? 0.45 : 1);
+    const size = 1.35 * (0.1 + 0.09 * Math.min(1, v / 14) + 0.17 * dig + (landed ? 0.02 : 0)) * (0.5 + 0.5 * loose) * (wet ? 0.45 : 1);
     const back = -0.62;
     for (let i = 0; i < n; i += 1) {
       const h1 = hash01(t, k, 3 + i * 5);

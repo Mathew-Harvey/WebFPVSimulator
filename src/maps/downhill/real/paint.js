@@ -198,6 +198,8 @@ const TRAIL = (T) => (I, low) => `
     /* a cut bank, a lip's face, a wall: earth from the side, darker down */
     float face = smoothstep( 1.4, 2.6, st ) * ( 1.0 - board );
     c = mix( c, dhTones( mix( ${col(T.dirt)}, ${col(T.loam)}, 0.45 ), n2.g * 0.5 + n1.r * 0.5 ), face * ( 1.0 - vDhKind.y ) );
+    /* nor a crack of the ground's, which runs down it as a black bar */
+    m.z *= 1.0 - face;
     c = dhMark( c, uv, m.x, m.y, m.z, m.w );`;
 
 const FAR = (T) => (I, low) => `

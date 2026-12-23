@@ -1895,6 +1895,14 @@ async function sceneDrive() {
   }
 }
 
+/* A page that draws nothing from here on. What these parts prove is hands and
+ * cars and pages, and on a machine without a graphics card a frame of the
+ * world is longer than a wheel's force is let last (QUIET_MS, wheel.js), so
+ * the check would be of the rasteriser. */
+const undrawn = (ev) => ev(`const P = WebGL2RenderingContext.prototype;
+  for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) P[n] = () => {};
+  return 1;`);
+
 /*
  * THE STEERING WHEEL, one made of numbers (scripts/fakewheel.js) plugged
  * into the page: set up from nothing by moving it, as a driver would, and
@@ -1905,13 +1913,14 @@ async function sceneDriveWheel() {
   const page = await openPage({ root: ROOT, width: 1280, height: 720, url: '/index.html?map=drift&fly=1' });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
-  const head = () => ev("const h = document.querySelector('.wh h2'); return h ? h.textContent : '';");
-  const click = (text) => ev(`const b = [...document.querySelectorAll('.wh button')].find((x) => x.textContent === '${text}'); if (b) b.click(); return Boolean(b);`);
-  const at = async (text, ms = 15000) => until(`const h = document.querySelector('.wh h2'); return Boolean(h && h.textContent === ${JSON.stringify(text)});`, ms);
+  const head = () => ev("const h = document.querySelector('.ct-big'); return h ? h.textContent : '';");
+  const click = (text) => ev(`const b = [...document.querySelectorAll('.ct button')].find((x) => x.textContent === '${text}'); if (b) b.click(); return Boolean(b);`);
+  const at = async (text, ms = 15000) => until(`const h = document.querySelector('.ct-big'); return Boolean(h && h.textContent === ${JSON.stringify(text)});`, ms);
   try {
     await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'drift');", 150000);
     await answerQuadPicker(page, 60000).catch(() => {});
     await until("return window.__ui.screen === 'flight'", 20000);
+    await undrawn(ev);
     const seen = () => ev("return performance.getEntriesByType('resource').filter((e) => /wheel/.test(e.name)).length");
     check('nothing of it is fetched for a pilot', await seen() === 0);
     await ev(`const { FakeBase, fakeNavigator } = await import('/scripts/fakewheel.js');
@@ -1921,15 +1930,17 @@ async function sceneDriveWheel() {
       Object.defineProperty(navigator, 'hid', { configurable: true, value: fakeNavigator([b], { letIn: false }).hid });
       b.live(); window.__ui.onRide('start'); return 1;`);
     await until('return Boolean(window.__ride())', 20000);
-    check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|wheelpage/.test(e.name)).length") === 0);
-    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Steering wheel'); r.sheet.turn(i, 1); return 1;`);
-    check('the garage\'s Steering wheel row opens its page', await at('Connect your wheel'));
+    check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|controlspage/.test(e.name)).length") === 0);
+    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Controls'); r.sheet.turn(i, 1); return 1;`);
+    await until("return Boolean(document.querySelector('.ct-kind[data-kind=wheel]'));", 15000);
+    await ev("document.querySelector('.ct-kind[data-kind=wheel]').click(); return 1;");
+    check('the garage\'s Controls row opens its page, and the wheel is one of five', await at('Connect your wheel'));
     await click('Connect');
     check('a press connects it', await at('Set it straight'), await head());
     await click('It is straight');
     await at('A quarter turn right');
     await ev('window.__to = Math.PI / 2; return 1;');
-    check('a quarter turn says what it is set to', await until("return /900/.test(document.querySelector('.wh-face b').textContent);", 15000), await ev("return document.querySelector('.wh-face b').textContent"));
+    check('a quarter turn says what it is set to', await until("return /900/.test(document.querySelector('.ct-said').textContent);", 15000), await ev("return document.querySelector('.ct-said').textContent"));
     await click('It is a quarter round');
     await at('Gas');
     await ev('window.__to = 0; return 1;');
@@ -1955,12 +1966,12 @@ async function sceneDriveWheel() {
     check('and the hand brake and both paddles', await at('Hands off'), await head());
     await ev('window.__to = null; return 1;');
     await click('Hands are off');
-    check('a nudge finds which way the motor runs', await at('Simagic EVO', 15000) && await ev("return JSON.parse(localStorage.getItem('fpv.wheel.v1')).flip;") === -1, await head());
+    check('a nudge finds which way the motor runs', await until("return /All set|the right way/.test(document.querySelector('.ct-foot p').textContent);", 15000) && await ev("return JSON.parse(localStorage.getItem('fpv.wheel.v1')).flip;") === -1, await head());
     const kept = await ev("return JSON.parse(localStorage.getItem('fpv.wheel.v1'));");
     check('each control is what was moved', kept.range === 900 && kept.binds.steer.axis === 0 && kept.binds.steer.way === -1 && kept.binds.gas.axis === 1 && kept.binds.brake.axis === 2 && kept.binds.clutch.axis === 5 && kept.binds.hand.button === 2 && kept.binds.up.button === 4 && kept.binds.down.button === 5, JSON.stringify(kept.binds));
     await page.shot?.('drivewheel-set');
     await click('Done');
-    check('Done is the garage again, with the wheel in it', await until("const g = document.querySelector('.gs.is-setup'); return Boolean(g && /Simagic EVO/.test(g.textContent) && /Force feedback on/.test(g.textContent) && !document.querySelector('.wh'));", 5000));
+    check('Done is the garage again, with the wheel in it', await until("const g = document.querySelector('.gs.is-setup'); return Boolean(g && /Simagic EVO/.test(g.textContent) && /Force feedback on/.test(g.textContent) && !document.querySelector('.ct'));", 5000));
     /* to the road, by the paddle */
     await button(4);
     check('the gear up paddle goes to the line', await until(`${R} return r.state === 'wait';`, 5000));
@@ -2535,7 +2546,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Controls, Driver\u2019s view, Race, Practice, Drift cars, Film from a quad', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -2693,7 +2704,8 @@ async function sceneGtWheel() {
   console.log('gtwheel: the race car on a force feedback wheel');
   const { page, ev, until } = await garaged({ width: 1280, height: 720 });
   try {
-    check('nothing of a wheel is fetched for a driver without one', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|wheelpage/.test(e.name)).length") === 0);
+    await undrawn(ev);
+    check('nothing of a wheel is fetched for a driver without one', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|controlspage/.test(e.name)).length") === 0);
     await ev(`window.__ui.onRide('stop');
       const { FakeBase, fakeNavigator } = await import('/scripts/fakewheel.js');
       const b = window.__base = new FakeBase('simagic', { nm: 12 });

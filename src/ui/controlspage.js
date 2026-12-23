@@ -135,7 +135,7 @@ const CSS = `
 .ct-foot p span { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; white-space: nowrap; } .ct-foot p b { min-width: 26px; padding: 4px 7px; font: 900 12px/1 var(--ui-font); text-align: center; background: #fff; border: 2.5px solid var(--i); }
 .ct-said.is-no { color: #b3201c; }
 .ct.is-peek { place-items: stretch end; padding: 0; background: none; pointer-events: none; } .ct.is-peek .ct-sheet { pointer-events: auto; width: clamp(370px, 40vw, 600px); height: 100%; border-width: 0 0 0 5px; box-shadow: none; } .ct.is-peek :is(.ct-kinds, .ct-live, .ct-foot label) { display: none; } .ct.is-peek .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); border-top: 0; } .ct.is-peek .ct-tabs { border-top: 4px solid var(--i); } .ct.is-peek .ct-set { grid-template-columns: minmax(0, 1fr) 76px; } .ct.is-peek .ct-set input { grid-row: 2; grid-column: 1 / -1; }
-body.is-ctpeek :is(.menu-layer, .screen-paused, .ride-pausebar) { visibility: hidden; }
+body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibility: hidden; }
 @media (max-height: 720px) and (min-width: 821px) { .ct-head { padding: 10px 20px 8px; } .ct-head h2 { font-size: 26px; } .ct-kinds { padding: 0 20px 11px; } .ct .ct-kind { min-height: 58px; padding: 5px 9px; } .ct-kind svg { height: 42px; } .ct-show > svg { height: 132px; } .ct-feet u { height: 88px; } .ct-live { padding: 11px 14px; gap: 9px; } .ct-foot { padding: 8px 20px; } .ct-big { font-size: 30px; } .ct-page { padding: 11px 18px 14px; } }
 @media (max-width: 1080px) { .ct-body { grid-template-columns: minmax(0, 350px) minmax(0, 1fr); } .ct .ct-kind { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ct-kind svg { grid-row: auto; height: 38px; } .ct-act { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 230px); } }
 @media (max-width: 820px) {
@@ -909,6 +909,7 @@ export function openControls(root, {
    * what is behind it. */
   let aside = false;
   let moving = '';
+  let movedAt = 0;
   function stand() {
     const on = Boolean(peek) && !flow && ready() && tab === 'view' && !closed;
     if (on !== aside || !title.textContent) {
@@ -1088,7 +1089,9 @@ export function openControls(root, {
     const n = el('em', '', show(get()));
     r.addEventListener('input', () => {
       if (aside) {
+        /* shown for as long as it is being moved, and a moment after */
         moving = id;
+        movedAt = performance.now();
         stand();
       }
       put(Number(r.value));
@@ -1985,6 +1988,10 @@ export function openControls(root, {
     found();
     drawTiles();
     guide();
+    if (aside && moving && t - movedAt > 2200) {
+      moving = '';
+      wide = 0;
+    }
     if (aside && wide !== window.innerWidth + window.innerHeight * 1e4) {
       wide = window.innerWidth + window.innerHeight * 1e4;
       stand();

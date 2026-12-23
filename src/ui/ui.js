@@ -3689,13 +3689,14 @@ function el(tag, cls, text) {
   }
   return n;
 }
-/* A pilot's name, kept from the translator (src/i18n/i18n.js): "Will Rush" on
- * a list is not a sentence. */
+/* The name `node` starts with, kept from the translator (src/i18n/i18n.js):
+ * "Will Rush" on a list is not a sentence. */
 function asName(node, name) {
-  if (name) {
-    node.dataset.i18n = 'off';
+  if (name && node.firstChild) {
+    const own = el('span', '', name);
+    own.dataset.i18n = 'off';
+    node.replaceChild(own, node.firstChild);
   }
-  return node;
 }
 
 function btn(cls, text) {
@@ -16553,9 +16554,10 @@ export class Ui {
       }
       line.append(
         el('span', 'sheet-podium-rank', String(i + 1)),
-        asName(el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'), row.name),
+        el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'),
         el('span', 'sheet-podium-time', formatTime(row.ms)),
       );
+      asName(line.children[1], row.name);
       box.append(line);
     });
   }
@@ -18555,8 +18557,7 @@ export class Ui {
         line.classList.add('is-record');
       }
       line.append(el('span', 'standings-rank', String(i + 1)));
-      const who = el('span', 'standings-pilot');
-      who.append(asName(el('span', '', row.name || 'Unnamed pilot'), row.name));
+      const who = el('span', 'standings-pilot', row.name || 'Unnamed pilot');
       /* A time flown off 100 says so, as the board's own table does. The
        * board ranks every weight on the clock, so the label is the only
        * thing that tells two rows apart. */
@@ -18568,6 +18569,7 @@ export class Ui {
          * so the rows that carry one say so. */
         who.append(el('span', 'standings-ghost', 'ghost'));
       }
+      asName(who, row.name);
       line.append(who);
       line.append(el('span', 'standings-lap', formatTime(room ? row.threeMs : row.lapMs)));
       table.append(line);

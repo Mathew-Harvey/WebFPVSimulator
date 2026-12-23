@@ -135,7 +135,7 @@ const CSS = `
 .ct-out { display: grid; gap: 9px; padding: 11px 13px; background: var(--amber); border: 4px solid var(--i); font: 900 14px/1.35 var(--ui-font); } .ct-out b { font: 900 italic 18px/1.1 var(--ui-font); } .ct .ct-out button { justify-self: start; }
 .ct-foot p span { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; white-space: nowrap; } .ct-foot p b { min-width: 26px; padding: 4px 7px; font: 900 12px/1 var(--ui-font); text-align: center; background: #fff; border: 2.5px solid var(--i); }
 .ct-said.is-no { color: #b3201c; }
-.ct.is-peek { place-items: stretch end; padding: 0; background: none; pointer-events: none; } .ct.is-peek .ct-sheet { pointer-events: auto; width: clamp(370px, 40vw, 600px); height: 100%; border-width: 0 0 0 5px; box-shadow: none; } .ct.is-peek :is(.ct-kinds, .ct-live, .ct-foot label) { display: none; } .ct.is-peek .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); border-top: 0; } .ct.is-peek .ct-tabs { border-top: 4px solid var(--i); } .ct.is-peek .ct-set { grid-template-columns: minmax(0, 1fr) 76px; } .ct.is-peek .ct-set input { grid-row: 2; grid-column: 1 / -1; }
+.ct.is-peek { place-items: stretch end; padding: 0; background: none; pointer-events: none; } .ct.is-peek .ct-sheet { pointer-events: auto; width: clamp(370px, 40vw, 600px); height: 100%; border-width: 0 0 0 5px; box-shadow: none; } .ct.is-peek :is(.ct-kinds, .ct-live, .ct-foot label) { display: none; } .ct.is-peek .ct-foot p { flex: 1 1 150px; } .ct.is-peek .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); border-top: 0; } .ct.is-peek .ct-tabs { border-top: 4px solid var(--i); } .ct.is-peek .ct-set { grid-template-columns: minmax(0, 1fr) 76px; } .ct.is-peek .ct-set input { grid-row: 2; grid-column: 1 / -1; }
 body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibility: hidden; }
 @media (max-height: 720px) and (min-width: 821px) { .ct-head { padding: 10px 20px 8px; } .ct-head h2 { font-size: 26px; } .ct-kinds { padding: 0 20px 11px; } .ct .ct-kind { min-height: 58px; padding: 5px 9px; } .ct-kind svg { height: 42px; } .ct-show > svg { height: 132px; } .ct-feet u { height: 88px; } .ct-live { padding: 11px 14px; gap: 9px; } .ct-foot { padding: 8px 20px; } .ct-big { font-size: 30px; } .ct-page { padding: 11px 18px 14px; } }
 @media (max-width: 1080px) { .ct-body { grid-template-columns: minmax(0, 350px) minmax(0, 1fr); } .ct .ct-kind { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ct-kind svg { grid-row: auto; height: 38px; } .ct-act { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 230px); } }
@@ -146,6 +146,15 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
   .ct-foot { position: sticky; bottom: 0; z-index: 2; padding: 9px 14px; background: var(--cream); border-top: 4px solid var(--i); } .ct-body { border-bottom: 0; } .ct-set { grid-template-columns: minmax(0, 1fr) 70px; } .ct-set input { grid-row: 2; grid-column: 1 / -1; min-height: 30px; }
   .ct-act, .ct-act.is-one { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 178px); min-height: 48px; } .ct .ct-slots button { min-height: 40px; }
   .ct.is-peek { place-items: end stretch; } .ct.is-peek .ct-sheet { width: 100%; height: 58%; border-width: 5px 0 0; }
+}
+/* a phone on its side: the five on one line, and the rest of it the page's */
+@media (max-height: 520px) and (min-width: 560px) {
+  .ct { padding: 0; } .ct-sheet { display: grid; height: 100%; overflow: hidden; border-width: 0; box-shadow: none; } .ct:not(.is-peek) .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct:not(.is-peek) .ct-head { display: none; } .ct.is-peek .ct-head { padding: 7px 14px; } .ct.is-peek .ct-head h2 { font-size: 20px; }
+  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 11px 14px 9px; overflow: visible; } .ct .ct-kind { grid-template-columns: 1fr; min-height: 40px; padding: 3px 6px; border-width: 3px; box-shadow: 2px 2px 0 var(--i); } .ct .ct-kind :is(svg, span) { display: none; } .ct .ct-kind b { align-self: center; font-size: 13px; } .ct-kind em { top: -9px; right: -5px; padding: 2px 5px; font-size: 10px; border-width: 2px; } .ct-kind.is-live::before { left: 4px; top: 4px; width: 10px; height: 10px; border-width: 2px; }
+  .ct-body { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); border-width: 3px 0; } .ct-live { padding: 9px 12px; gap: 7px; overflow: auto; border-right: 4px solid var(--i); border-bottom: 0; } .ct-page { padding: 9px 14px; overflow: auto; } .ct .ct-tabs button { padding: 9px 4px 7px; font-size: 13px; }
+  .ct-live h3 { font-size: 17px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 96px; } .ct-feet { gap: 4px; } .ct-feet div { width: 34px; font-size: 10px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 56px; } .ct-big { margin: 2px 0 4px; font-size: 24px; } .ct-do { font-size: 16px; } .ct-page p { margin-bottom: 7px; } .ct-steps { margin-bottom: 8px; } .ct-acts { margin-top: 8px; }
+  .ct-foot { position: static; flex-wrap: nowrap; padding: 5px 14px; border-top: 0; } .ct .ct-foot button.is-go { padding: 9px 18px; font-size: 16px; } .ct .ct-foot p { flex: 1 1 0; }
+  .ct.is-peek { place-items: stretch end; } .ct.is-peek .ct-sheet { width: 46%; height: 100%; border-width: 0 0 0 5px; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); }
 }
 `;
 
@@ -635,7 +644,8 @@ export function openControls(root, {
     }
     const lastBox = el('div', 'ct-last');
     if (L.length) {
-      live.append(lastBox, boards);
+      /* one thing to do at a time: not while something else is asked for */
+      live.append(...(flow || !ready() ? [] : [lastBox]), boards);
     }
     live.classList.toggle('is-bare', !L.length && !flat && kind !== 'mouse');
     const lights = kind === 'pad' ? [...art.querySelectorAll('[data-b],[data-t]')].map((n) => [Number(n.dataset.b || n.dataset.t), n, n.getAttribute('fill')]) : [];

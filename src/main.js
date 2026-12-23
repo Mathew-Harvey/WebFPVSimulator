@@ -15878,8 +15878,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     /* Not over a car: which of the things plugged in is the quad's is nothing
      * to a driver, whose own Controls page has them all. It is asked once they
-     * are out of it. */
-    const queuedPick = rideGame && rideGame.rig ? null : input.takePadPickQueue();
+     * are out of it. Nor on the way into one, which waits for the flight
+     * screen and would have waited behind the question. */
+    const queuedPick = (rideGame ? rideGame.rig : ui.rideAsk || rideLoading) ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }

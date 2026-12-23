@@ -96,6 +96,8 @@ const RAD_RPM = 60 / (2 * Math.PI);
 const V_SLIP = 2.2;
 /* Under this, rad/s, a brake holds a wheel as treacle would. */
 const W_HOLD = 1.2;
+/* how far a tyre is pressed before its rim is on the road, m */
+const RIM = 0.09;
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
@@ -650,12 +652,17 @@ export class CarModel {
       let load = rest + k * comp + this.damp(vc, c);
       /* the bump stop, and the wheel hanging */
       if (comp > s.travel) {
-        load += k * 6 * (comp - s.travel);
+        /* (a car with wheels of their own comes off its stops with a tenth of
+         * what went into them, as rubber does: all of it back, off a roof, and
+         * it was still bouncing metres high six seconds later) */
+        load += k * 6 * (comp - s.travel) * (own && vc < 0 ? 0.1 : (own ? 1.4 : 1));
       }
       w.comp = comp;
       if (own) {
         w.sus = load;
-        load = rest + s.tyreK * (gy - w.hub) + s.tyreC * (rise - w.vHub);
+        /* and past the tyre's own height it is the rim that takes it */
+        const flat = Math.max(0, gy - w.hub - RIM);
+        load = rest + s.tyreK * (gy - w.hub + flat * (w.vHub > rise ? -0.9 : 2)) + s.tyreC * (rise - w.vHub);
       }
       if (load < 0) {
         load = 0;

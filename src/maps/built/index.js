@@ -1626,6 +1626,7 @@ export async function buildMap(shell, onProgress, options) {
   const kit = new PropKit(kitLook(look.timeId), { clumps: q.city.leafClumps !== false });
   /* The parts that turn are collected rather than baked in: mountTurning. */
   kit.turners = [];
+  kit.leafBalls = Boolean(sunLook);
   /* A structure as big as a town may cut the map into chunks of its own
    * (extra.chunkOf, world x and z to a chunk's name): the document's
    * assets and the structure's parts are then filed by it, so a map

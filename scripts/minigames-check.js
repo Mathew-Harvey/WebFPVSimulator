@@ -2061,7 +2061,7 @@ async function sceneDrive() {
     await onePaint(ev);
     const SEE = 'r.fx.material.uniforms.uSee.value';
     check('smoke is kept out of the way between the driver and their own car', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
-    check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
+    check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000), await ev(`${R} return [r.state, r.me.car.speed.toFixed(1), r.runMs, Object.values(r.me.input).join(' '), document.hasFocus(), (document.activeElement || {}).tagName].join(' '); `));
     check('and the quad has not taken off', await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'));
     await page.cdp.send('Input.dispatchKeyEvent', {
       type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87,

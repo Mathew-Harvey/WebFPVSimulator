@@ -267,11 +267,13 @@ export class Driver {
     let toCorner = 400;
     let dir = 0;
     let turn = -1;
-    let tight = false;
+    let tight = 0;
     for (let q = 0; q < R.corners.length; q += 1) {
       const c = R.corners[q];
       const g = ((c.s0 - me.s + L) % L);
-      tight = tight || (c.radius < TIGHT && (g < 12 || g > L - (c.s1 - c.s0) - 6));
+      if (c.radius < TIGHT && (g < 12 || g > L - (c.s1 - c.s0) - 6)) {
+        tight = TIGHT - c.radius;
+      }
       if (g < toCorner && c.radius < 100) {
         toCorner = g;
         dir = c.dir;
@@ -335,11 +337,12 @@ export class Driver {
           limit = Math.min(limit, c.speed + (room < NARROW ? -2 : (g > 3.4 ? -1 : 0.2)));
         }
       }
-      if (tight && g > 1.5 && g < 12 && Math.abs(across) < 4 && c.speed > 5) {
+      if (tight > 0 && g > 1.5 && g < 12 && Math.abs(across) < 4 && c.speed > 5) {
         /* round a hairpin a car is as good as sideways on the road, and the
          * tail of the one in front swings over where this one's nose is: who
-         * is behind stays behind till it is out of it */
-        limit = Math.min(limit, c.speed - 1);
+         * is behind stays behind till it is out of it, and the more the
+         * tighter it is */
+        limit = Math.min(limit, c.speed - tight * 0.4);
       }
       if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
         limit = Math.min(limit, this.clear(me, c, v));

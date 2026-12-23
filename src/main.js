@@ -15879,8 +15879,11 @@ export async function boot({ loading, bootStart, mapId }) {
     /* Not over a car: which of the things plugged in is the quad's is nothing
      * to a driver, whose own Controls page has them all. It is asked once they
      * are out of it. Nor on the way into one, which waits for the flight
-     * screen and would have waited behind the question. */
-    const queuedPick = (rideGame ? rideGame.rig : ui.rideAsk || rideLoading) ? null : input.takePadPickQueue();
+     * screen and would have waited behind the question. Only the question the
+     * page asks by itself waits: one asked for by hand always opens. */
+    const pickWaits = /^(boot|hotplug|missing)$/.test(input.padPickQueued || '')
+      && (rideGame ? rideGame.rig : ui.rideAsk || rideLoading);
+    const queuedPick = pickWaits ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }

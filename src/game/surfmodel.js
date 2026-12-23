@@ -84,7 +84,12 @@ const CARVE = 0.6;
  * ask for. */
 const TURN = 2.9;
 const TURN_G = 27;
-const LEAN_RATE = 9;
+/* How quickly the rail goes over and how quickly it comes back, 1/s: a push is
+ * seen on the board in the next picture or two, and let go of it rolls back as
+ * a body does. At nine both ways a hand that pushed waited a quarter of a
+ * second for nine tenths of it, and thought it had not been heard. */
+const LEAN_IN = 14;
+const LEAN_OUT = 9;
 /* How far off the water still counts as on it, and how hard a landing a pair
  * of legs takes, m/s. */
 const TOUCH = 0.22;
@@ -493,7 +498,6 @@ export class SurfModel {
     this.ride += dt;
 
     /* THE HANDS, eased: a rail takes a moment to set */
-    const ease = 1 - Math.exp(-LEAN_RATE * dt);
     let steer = clamp(st.steer, -1, 1);
     this.want = steer;
     const riding = this.state === 'ride';
@@ -516,7 +520,8 @@ export class SurfModel {
        * go over, they do not */
       this.legs = st.pop || this.loaded || st.stall > 0.5 ? 0 : KNEES * clamp((this.high - 0.7 + (this.climb * 0.22) / Math.max(10, this.h)) / 0.12, 0, 1);
     }
-    this.lean += (steer - this.lean) * ease;
+    const over = steer * this.lean < 0 || steer * steer > this.lean * this.lean;
+    this.lean += (steer - this.lean) * (1 - Math.exp(-(over ? LEAN_IN : LEAN_OUT) * dt));
     this.quit = clamp(st.stall, 0, 1);
     this.brake = this.quit;
     this.gas = clamp(st.drive, 0, 1);

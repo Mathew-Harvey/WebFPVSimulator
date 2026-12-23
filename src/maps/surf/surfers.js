@@ -264,7 +264,9 @@ export function buildSurfers(at, low = false) {
       const ty = q.y - q.fy * 0.8;
       const tz = q.z - q.fz * 0.8;
       f.u = brk.nearest(q.k, tx, ty, tz, t, q.u === undefined ? f.u : q.u, 1, C_CREST + 6);
-      spray.mark(i, q.k, f.u, tz, t, 0.2 + 0.3 * Math.abs(q.lean || 0), true);
+      /* a rail laid over ploughs, and a board let go straight down a face
+       * lays the whole of its bottom on the water: the widest track there is */
+      spray.mark(i, q.k, f.u, tz, t, 0.25 + 0.3 * Math.abs(q.lean || 0) + 0.5 * clamp(-q.fy - 0.3, 0, 0.6), true, q.rel || 14);
     } else {
       spray.mark(i, q.k, f.u, q.z, t, 0.2, false);
     }

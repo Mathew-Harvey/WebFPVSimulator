@@ -80800,3 +80800,25 @@ The owner, 2026-12-23 14:39Z, on the four mini games: "this one is the weakest o
 - Checked: `check:ride` has five new questions a track (travel used, wheels never in the ground, nothing through its stops, limbs' lengths, the head's pace) and three more, on all ten.
 - Latency: nothing in the quad's flight, plant or input path. On the bike, script a frame 0.05 to 0.06 ms before and 0.06 after (headless, `r.frame` alone); draws, triangles and buffers are under what they were: Mont Boreal on Low 350k to 323k triangles, on Medium 192 to 178 draws and 58 to 40 MB of buffers. Proxies: there is no GPU here. The stick reaches the bars and the line in the same frame it did.
 
+## 2026-12-24: the bikes, a second look (draft, not on main)
+
+The new bike filmed frame by frame on nine of the ten tracks, and what that found.
+
+- A CRASH FROZE THE RIDER ON THE BIKE. What moves the springs and the body goes by the distance ridden, and none is counted
+  while a rider is down, so the whole fall was one stiff shape. It goes by the clock while they are down now, and the rider
+  comes off: hands and feet let go, the body lands ahead of the bike and lies there (`fall` in rig.js, kept by the films).
+- A SLEEVE WAS CUT OPEN BY THE LENS in the helmet view when the bike leaned: the shoulders were kept to the bike, and the
+  eye does not lean as far as it does. They are placed from the eye now. The nearest an arm comes went from 0.07 to 0.25.
+- THE BIKE ROLLED OVER FASTER THAN ANYBODY CAN THROW ONE, 560 degrees a second at worst on the made up tracks, 80 to 160
+  for most of a real one. Capped at 300. The start of a lean is not held back, so nothing answers later.
+- The wet soil of four real tracks was near black in the shade, and is a little lighter. The camera at the gate starts
+  nearer, so it no longer looks through a fence for its first second.
+
+Measured on whole runs by the check's own rider: braking 0.5 to 0.6 of a g, corners 0.7 to 1.4 g, gravity in the air to the
+letter, lap times unchanged. Three new checks; the two for the bugs fail on the bike before this.
+
+LATENCY: no change that a pilot could feel. One small matrix and two points more a frame in the helmet view, no new draw and
+no new shader. Checked by reading, not timed again, and nothing here has a graphics card.
+
+WENT WRONG: the first go at the fall changed nothing on screen, because the clock behind it stood still. That is the bug the
+new check is for.

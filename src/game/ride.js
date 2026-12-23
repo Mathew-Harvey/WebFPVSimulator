@@ -183,6 +183,8 @@ const HEAD_DOWN = 0.37;
 const FOV_HELMET = 88;
 /* where the rider's eye is on the bike, stood on it on the level */
 const EYE = [0.08, 1.5, 0];
+/* where the shoulders are from it as it looks: right, down and behind */
+const SHOULDERS = [0.3, -0.24, 0.12];
 const FOV_FAST = 9;
 const FOV_CHASE = 68;
 const FOV_FRIEND = 78;
@@ -318,6 +320,7 @@ export class Ride {
     this.sent = {
       x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, air: false, down: false,
     };
+    this.fm = new THREE.Matrix4();
     this.fq = new THREE.Quaternion();
     this.fl = new THREE.Quaternion();
     this.fv = new THREE.Vector3();
@@ -1632,6 +1635,17 @@ export class Ride {
     this.cam[2] = this.v3.z;
     this.e.set(L.pitch + flip + sy * 1.4 - L.dive * (this.steady ? 0.012 : 0.034), yaw + L.into - Math.PI / 2, L.roll + sr);
     this.quat.setFromEuler(this.e);
+    /* THE ARMS COME IN FROM BESIDE THE EYE, wherever the lean has put it:
+     * shoulders kept to the bike went through the lens in a corner */
+    const eyed = this.bikes.bikes[this.k].springs.eyed || (this.bikes.bikes[this.k].springs.eyed = [[0, 0, 0], [0, 0, 0]]);
+    this.fm.copy(bike.matrix).invert();
+    for (let i = 0; i < 2; i += 1) {
+      this.v3.set(i ? -SHOULDERS[0] : SHOULDERS[0], SHOULDERS[1], SHOULDERS[2]).applyQuaternion(this.quat);
+      this.v3.x += this.cam[0];
+      this.v3.y += this.cam[1];
+      this.v3.z += this.cam[2];
+      this.v3.applyMatrix4(this.fm).toArray(eyed[i]);
+    }
     /* a look point too, for whatever in the shell reads one */
     this.cam[3] = this.cam[0] + p.hx * 8;
     this.cam[4] = this.cam[1] + Math.sin(L.pitch + flip) * 8;
@@ -1654,7 +1668,7 @@ export class Ride {
     const in1 = 1 - Math.exp(-t * 2.2);
     const a = 0.52 + 0.2 * Math.sin(t * 0.33);
     /* further back where the page leaves little room beside it */
-    const far = (3.7 + 1.5 * (1 - in1)) * (this.beside > 0.55 ? 1.45 : 1);
+    const far = (3.7 + 0.5 * (1 - in1)) * (this.beside > 0.55 ? 1.45 : 1);
     const ds = far * Math.cos(a);
     const sd = far * Math.sin(a);
     cam[0] = p.x + p.hx * ds + p.hz * sd;

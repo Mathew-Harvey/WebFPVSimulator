@@ -169,7 +169,8 @@ export function buildRiders(look, R, low = false, light = {}) {
       bike.phz = bike.hz;
     }
     const v = rd.v === undefined ? (clock > 0.001 ? went / clock : bike.v) : rd.v;
-    const dt = v > 2 ? Math.min(0.1, Math.max(0, went) / v) : clock;
+    /* a rider who is down slides on with no distance counted: the clock's */
+    const dt = v > 2 && !(rd.down > 0) ? Math.min(0.1, Math.max(0, went) / v) : clock;
     if (went > 0.004) {
       const turn = bike.phx * bike.hz - bike.phz * bike.hx;
       const k = 1 - Math.exp(-went * 1.4);
@@ -223,6 +224,7 @@ export function buildRiders(look, R, low = false, light = {}) {
       S.go(dt / n, OF);
     }
     S.turn(dt, went, pedal);
+    S.fall = rd.thrown ? S.fall + (rd.thrown - S.fall) * (1 - Math.exp(-dt * 7)) : 0;
     drape(S, v, now);
   }
 
@@ -659,6 +661,7 @@ export function buildRiders(look, R, low = false, light = {}) {
     grd.pitch = GE.z;
     grd.roll = -GE.x;
     grd.air = g.air ? 0.5 : 0;
+    grd.thrown = g.down ? 1 : 0;
     /* where on the trail that is, so their springs work on the same stones */
     const on = !g.air && !g.down && light.near && light.near(pose.px, pose.pz, GN);
     grd.s = on ? GN.s : -1;

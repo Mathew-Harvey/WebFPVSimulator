@@ -230,9 +230,14 @@ for (const id of HILLS_ASKED) {
     let went = null;
     let most = 0;
     let where = 0;
+    let tip = 0;
     for (let i = 0; q.s < c.finishS && i < 60 * 240; i += 1) {
       riderSticks(q, 0.7, st);
+      const leant = q.lean;
       q.step(st);
+      if (!q.air && !(q.down > 0) && !q.event) {
+        tip = Math.max(tip, Math.abs(q.lean - leant) * 240);
+      }
       if (i % 4) {
         continue;
       }
@@ -251,6 +256,8 @@ for (const id of HILLS_ASKED) {
       went = way;
     }
     check(`the picture never jumps, ${mode}`, most < 0.3, `${most.toFixed(2)} m at ${where.toFixed(0)}`);
+    /* a rider throws a bike over at 300 degrees a second at the very most */
+    check(`and the bike leans no quicker than a rider can throw it, ${mode}`, tip > 0.3 && tip < 5.3, `${(tip * 57.3).toFixed(0)} degrees a second at most`);
   }
 
   /* ANY HANDS AT ALL: a repeatable mess of them, for four minutes each */

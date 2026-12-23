@@ -104,6 +104,9 @@ const LAND_HARD = 15.5;
 const LAND_LEAN = 0.6;
 /* How long a landing is taken with the legs before the lean is all there, s. */
 const SETTLE_S = 0.22;
+/* The quickest a rider throws a bike from one side to the other, rad/s: a
+ * hard flick, 300 degrees a second. How soon it starts is not held back. */
+const TIP_MOST = 5.2;
 /* How square a wall has to be met to stop the run, m/s into it. */
 const WALL_HARD = 3.4;
 const DOWN_MS = 1150;
@@ -966,7 +969,10 @@ export class RideModel {
       /* just down off a jump the legs come first and the lean after them */
       this.settle = this.settle > h ? this.settle - h : 0;
       const leant = this.lean;
-      this.lean += (lean - this.lean) * Math.min(1, h * 15 * (1 - (0.6 * this.settle) / SETTLE_S));
+      let tip = (lean - this.lean) * Math.min(1, h * 15 * (1 - (0.6 * this.settle) / SETTLE_S));
+      const most = TIP_MOST * h;
+      tip = tip > most ? most : (tip < -most ? -most : tip);
+      this.lean += tip;
       /* a bike is leaned by turning the bars the other way first */
       this.counter += ((this.lean - leant) / h - this.counter) * Math.min(1, h * 30);
       this.whip += (0 - this.whip) * Math.min(1, h * 10);
@@ -1158,6 +1164,8 @@ export class RideModel {
     out.d = d;
     out.v = this.v;
     out.down = this.down;
+    /* off the bike: half off it is a rider lying through the frame */
+    out.thrown = this.down > 0 ? 1 : 0;
     out.load = this.load;
     out.brake = this.braking || 0;
     out.pedal = this.pedalling > 0;

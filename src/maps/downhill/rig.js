@@ -334,9 +334,30 @@ export function stand(M, p, steer = 0, roll = 0) {
   let cx = SHOULDER[0] + p.chestX;
   let cy = SHOULDER[1] + p.chestY;
   const cz = p.chestZ;
+  /* OFF IT, in a fall: hands and feet let go of the bike, the body goes on
+   * ahead of it down the trail and lies along that, limbs anyhow */
+  const f = p.fall || 0;
+  if (f > 0) {
+    hx += 1.35 * f;
+    hy += (0.62 - hy) * f;
+    cx += (hx + 0.44 - cx) * f;
+    cy += (0.8 - cy) * f;
+    for (let i = 0; i < 2; i += 1) {
+      const s = i ? -1 : 1;
+      const [wr, an] = [wri[i], ank[i]];
+      const to = [cx + (i ? 0.34 : 0.1), cy + (i ? 0.2 : -0.38), cz + s * 0.3];
+      const at1 = [hx - (i ? 0.72 : 0.5), hy - (i ? 0.02 : 0.42), hz + s * 0.16];
+      for (let q = 0; q < 3; q += 1) {
+        wr[q] += (to[q] - wr[q]) * f;
+        an[q] += (at1[q] - an[q]) * f;
+      }
+      turned(M, at(BONE.handR + i), wr[0] - WRIST[0], wr[1] - WRIST[1], wr[2] - s * WRIST[2], s * 0.12, -0.5 * (1 - f), s * 0.1);
+      turned(M, at(BONE.footR + i), an[0] - ANKLE[0], an[1] - ANKLE[1], an[2] - s * ANKLE[2], -s * 0.3 * f, -0.9 * f, 0);
+    }
+  }
   /* over the saddle or behind it, never in it */
   const low = SADDLE + p.heave + p.tilt * hx;
-  if (hy < low) {
+  if (hy < low && f === 0) {
     const by = low - hy;
     hx -= by * 1.1;
     hy = Math.max(hy, low - clamp((-0.4 - hx) * 1.6, 0, 0.2));
@@ -410,9 +431,16 @@ export function stand(M, p, steer = 0, roll = 0) {
       /* seen by their own eyes the arms come in from the sides and from
        * behind, past a pair of shoulders nobody can see, and not up through
        * the lens */
-      shoJ[0] -= 0.1;
-      shoJ[1] -= 0.05;
-      shoJ[2] += s * 0.1;
+      const e = p.eyed ? p.eyed[i] : null;
+      if (e) {
+        shoJ[0] = e[0];
+        shoJ[1] = e[1];
+        shoJ[2] = e[2];
+      } else {
+        shoJ[0] -= 0.1;
+        shoJ[1] -= 0.05;
+        shoJ[2] += s * 0.1;
+      }
     }
     within(shoJ, wri[i], (UPPER + FORE) * 0.99);
     limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.42, -0.55 + 0.75 * p.elbows, s * 0.95, 1, J);

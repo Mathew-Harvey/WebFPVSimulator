@@ -1111,8 +1111,10 @@ async function sceneRide() {
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     check('the world is on the results, fastest first', await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000), await text('.ride-b-rows'));
-    check('with this time offered, and no flag guessed', /^Post 1:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').value === '' && !window.__rideSent.length;"));
-    await ev("const f = document.querySelector('.ride-b-flag'); f.value = 'AU'; f.dispatchEvent(new Event('change')); return 1;");
+    check('with this time offered, and no flag guessed', /^Post 1:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'No flag' && !window.__rideSent.length;"));
+    await ev("document.querySelector('.ride-b-flag').click(); return 1;");
+    check('the flags are a page of their own', await until("return [...document.querySelectorAll('.gl-flags button')].some((b) => b.textContent === 'Australia');", 5000));
+    await ev("[...document.querySelectorAll('.gl-flags button')].find((b) => b.textContent === 'Australia').click(); return 1;");
     check('a flag picked has its own list', await until("return [...document.querySelectorAll('.ride-b-tabs button')].some((b) => b.textContent === 'AU')", 5000));
     await ev("document.querySelector('.ride-b-post').click(); return 1;");
     check('Post asks for a name first', await until("return !document.querySelector('.name-dialog').hidden", 5000));
@@ -2663,7 +2665,7 @@ async function sceneGt() {
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
     const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
-    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Steering wheel, Race, Practice, Drift cars, Film from a quad, Leave', said);
+    check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Steering wheel, Race, Practice, Drift cars, Leaderboard, Film from a quad, Leave', said);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -3099,6 +3101,7 @@ async function scenePattern() {
       check('with a camera and what it is set to for the pause list', has.setUp === 'function' && has.values.includes('ride-cam'), JSON.stringify(has));
       const go = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((b) => b.textContent);");
       check('its yellow button is the verb, and the way out is the last, after filming', go[0] === first && go.slice(-2).join() === 'Film from a quad,Leave', go.join());
+      check('and the Leaderboard is on it', go[go.length - 3] === 'Leaderboard', go.join());
       for (const [width, height] of [[1920, 1080], [1280, 800], [1280, 720], [1024, 600], [844, 390], [740, 360], [667, 375], [640, 320], [390, 844], [360, 640]]) {
         await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
         await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);

@@ -750,7 +750,7 @@ export class Surf {
      * tenth of a mark each, and more of them is better. */
     if (this.env.board && r.best > 0) {
       this.env.board({
-        host: board, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, fmt: (p) => mark(p / 10),
+        host: board, splits: rows, course: `surf-${r.sizeId}`, mode: r.mode, own: 'Heat', best: { points: Math.round(r.best * 10), crashes: 0 }, run: Math.round(r.total * 10), fmt: (p) => mark(p / 10),
       });
     }
   }
@@ -833,6 +833,7 @@ export class Surf {
       tag: this.course.name,
       title: 'Set up',
       best: best ? `Your best heat here is ${mark(best)}` : '',
+      lists: { list: `surf-${id}`, way: this.mode },
       rows: [
         ...(this.shared ? [] : [{
           name: 'Waves', value: SIZES[id].name, small: SIZE_SAYS[id], turn: (d) => this.swell(round(SIZE_IDS, id, d)),

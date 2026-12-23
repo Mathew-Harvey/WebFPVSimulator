@@ -40,6 +40,8 @@ import {
   closePadRow, lightNow, litNow, nextThatWay, openPadKeys, openPadRow, padFaces, pageShell, standardPad,
 } from './padkeys.js';
 import { tr } from '../i18n/i18n.js';
+import { hasLists } from '../share/ridelists.js';
+import { STEAM_EDITION } from '../steam/edition.js';
 
 const CSS = `
 /* --z: a sheet is as big a part of a big screen as it is of a laptop's */
@@ -169,11 +171,9 @@ export const WORDS = Object.freeze({
  *
  *   go    [the words, what it does]: the yellow one, another go
  *   setUp, film   what those two do; without a film there is no button
- *   list  what Leaderboard opens, if this game has one of its own; else the
- *         shell's (pageShell.list), and with neither there is no button
  *   pedal true where a radio's pitch is the pedal, as padkeys.js has it
  *
- * The order, the words and the keys are here and nowhere else: R, G, F, L,
+ * The order, the words and the keys are here and nowhere else: R, G, F,
  * and Escape or B for Leave. Those two put the light on Leave and the second
  * press goes, because the first is as often the end of a run still being
  * ridden, and the film of it is gone with the page. In a room G is the host's
@@ -183,7 +183,7 @@ export const WORDS = Object.freeze({
  * keys and the pad once it is up.
  */
 export function resultActs(panel, {
-  go, setUp, film = null, list = null, pedal = false,
+  go, setUp, film = null, pedal = false,
 }) {
   const first = make('div', 'gs-acts');
   const more = make('div', 'gs-acts gs-more');
@@ -204,10 +204,6 @@ export function resultActs(panel, {
   put(WORDS.setUp, 'KeyG', room ? '' : 'G', setUp);
   if (film) {
     put(WORDS.film, 'KeyF', 'F', film);
-  }
-  const open = list || pageShell.list;
-  if (open) {
-    put(WORDS.list, 'KeyL', 'L', open);
   }
   const leave = put(WORDS.leave, '', '', () => pageShell.leave());
   leave.dataset.key = 'Esc';
@@ -245,6 +241,10 @@ export function resultActs(panel, {
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
  *   go     { label, act }: the yellow button
  *   more   [{ label, act }]: the white ones under it
+ *   lists  { list, way }: the world list this page is about, by the track
+ *          picked and the help it is set to. The Leaderboard button is put
+ *          before the last by this file, for every game alike, where there
+ *          are lists.
  *   keys   the controls, for the hands this player has
  *
  * Leave is the last white button of every one of them, put there here.
@@ -280,7 +280,14 @@ export class SetupSheet {
       return;
     }
     const s = this.read();
-    const more = [...(s.more || []), ...(pageShell.leave ? [{ label: tr(WORDS.leave), act: pageShell.leave }] : [])];
+    const more = [...(s.more || [])];
+    if (s.lists && hasLists(STEAM_EDITION)) {
+      /* before the last of them: filming is last in every game */
+      more.splice(-1, 0, { label: tr(WORDS.list), act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
+    }
+    if (pageShell.leave) {
+      more.push({ label: tr(WORDS.leave), act: pageShell.leave });
+    }
     this.s = { ...s, more };
     /* the rows, then the yellow button, then the white ones */
     this.n = s.rows.length + 1 + more.length;
@@ -438,8 +445,9 @@ export class SetupSheet {
     if (this.el) {
       closePadRow(this.el);
       window.removeEventListener('resize', this.fitted);
-      document.body.classList.remove('is-setup');
       this.el.remove();
+      /* the lists lie over a set up page that is still there */
+      document.body.classList.toggle('is-setup', Boolean(document.querySelector('.gs.is-setup')));
       this.el = null;
     }
   }

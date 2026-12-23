@@ -5,7 +5,9 @@
  * two repositories, so a list only one of them knows is a post refused on
  * results a player has just ridden for. Then what the page says when the
  * board is away: a board that hangs, one that breaks, one that answers
- * nonsense and one that says no.
+ * nonsense and one that says no. And what it keeps: whose row is whose when
+ * two riders have one name, the post that waited for the board, the result an
+ * admin took off, and the one number a card and the results both say.
  *
  * The board half needs a checkout of the leaderboard beside this one, or
  * NET_BOARD naming it, and says it did not run without one.
@@ -35,7 +37,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { asGood, fetchRides, postRide, valueOf } from '../src/share/rides.js';
+/* The browser's own keeping place, before anything reads it. */
+const kept = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k), key: (i) => [...kept.keys()][i] ?? null, get length() { return kept.size; },
+  },
+});
+const {
+  asGood, fetchRides, mineOn, owe, owedOn, postRide, readList, sendOwed, valueOf,
+} = await import('../src/share/rides.js');
+const { bestOn, cardBests, clock, listById, sayValue } = await import('../src/share/ridelists.js');
+const { ALL_LISTS, FREE, TRACKS } = await import('../src/maps/tracks.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -45,22 +59,41 @@ function check(name, ok, detail = '') {
 }
 const said = (p) => p.then(() => '', (e) => e.message);
 
-/* Every list there is, and a result a good player of it could have. */
-const TIMES = [
-  ['dhsteps', 'assist', 91000], ['dhsteps', 'manual', 88000], ['dhridge', 'assist', 101000], ['dhridge', 'manual', 97000],
-  ['gtring', 'assist', 101000], ['gtring', 'manual', 98000],
-  ['gtparco', 'assist', 118000], ['gtardennes', 'manual', 149000],
-  ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
-];
-const MARKS = [
-  ...['drift', 'ekimae', 'dock', 'built'].flatMap((s) => [[s, 'assist', 62], [s, 'manual', 88]]),
-  ...['clean', 'heavy', 'giant'].flatMap((s) => [[`surf-${s}`, 'assist', 143], [`surf-${s}`, 'manual', 158]]),
-];
+/* Every list there is, from the tracks themselves, and a result a good player
+ * of it could have; a track with no line here is given ten minutes. */
+const GOOD = {
+  dhsteps: 88000, dhridge: 97000, gtring: 98000, gtparco: 118000, gtardennes: 149000, gteifelgp: 128000, gteifel: 421000,
+};
+const TIMES = ALL_LISTS.filter((l) => !l.marks).flatMap((l) => [[l.id, 'assist', (GOOD[l.id] || 600000) + 3000], [l.id, 'manual', GOOD[l.id] || 600000]]);
+const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 62], [l.id, 'manual', 88]]);
 
 console.log('rides: numbers');
 check('a time is as good when it is no longer', asGood({ ms: 90000 }, { ms: 90000 }) && !asGood({ ms: 90001 }, { ms: 90000 }));
 check('marks are as good when they are no fewer', asGood({ points: 80 }, { points: 80 }) && !asGood({ points: 79 }, { points: 80 }));
 check('a row is read by the number it has', valueOf({ ms: 5 }) === 5 && valueOf({ points: 0 }) === 0);
+
+console.log('rides: one number, wherever it is read');
+{
+  check('a time never says sixty seconds', clock(119970) === '1:59.970' && clock(119999.6) === '2:00.000' && clock(59999) === '0:59.999', clock(119999.6));
+  check('every track has its lists', Object.values(TRACKS).flat().every((t) => ALL_LISTS.some((l) => l.track === t.id)));
+  kept.set('webfpv.gt.best.v1.gteifel.shiden', JSON.stringify({ t: 404.8, splits: [] }));
+  kept.set('webfpv.gt.best.v1.gtparco.raiko.raw', JSON.stringify({ t: 113.1, splits: [] }));
+  check('a lap of a long circuit is on the card when that is the circuit it opens on', cardBests('gtparco')['mg-gtring'] === 'lap 1:53.100, Parco Veloce' && !cardBests()['mg-gtring'], JSON.stringify(cardBests('gtparco')));
+  kept.set('webfpv.gt.best.v1.shiden', JSON.stringify({ t: 119.97, splits: [] }));
+  kept.set('webfpv.gt.best.v1.okami', JSON.stringify({ t: 121.2, splits: [] }));
+  kept.set('webfpv.downhill.best2.dhsteps.assist', JSON.stringify({ ms: 121340, splits: [1], crashes: 2 }));
+  kept.set('webfpv.surf.best.v1', JSON.stringify({ 'heavy.assist': 17.2, 'clean.manual': 9.9 }));
+  kept.set('webfpv.drive.best.v1.gtring:2.assist', JSON.stringify({ total: 71 }));
+  kept.set('webfpv.drive.best.v1.drift', JSON.stringify({ total: 58 }));
+  const on = (id, way) => { const l = listById(id); const v = bestOn(l, way); return v ? sayValue(l, valueOf(v)) : ''; };
+  const c = cardBests(FREE.car);
+  check('the card says the lap the results have', c['mg-gtring'] === `lap ${on('gtring', 'assist')}, Ryusei Ring` && on('gtring', 'assist') === '1:59.970', c['mg-gtring']);
+  check('and the run', c['mg-dhsteps'] === `ride ${on('dhsteps', 'assist')}` && on('dhsteps', 'assist') === '2:01.340' && bestOn(listById('dhsteps'), 'assist').crashes === 2, c['mg-dhsteps']);
+  check('and the heat, of the size it was', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}` && on('surf-heavy', 'assist') === '17.2' && on('surf-clean', 'manual') === '9.9' && !on('surf-clean', 'assist'), c['mg-surf']);
+  check('and the drift, on any road', c['mg-drive'] === 'run 71' && on('drift', 'manual') === '58' && !on('drift', 'assist'), c['mg-drive']);
+  check('nothing played is nothing said', !on('gteifelgp', 'manual') && !c['mg-dhridge']);
+  kept.clear();
+}
 
 console.log('rides: a board that is not well');
 {
@@ -87,7 +120,7 @@ console.log('rides: a board that is not well');
   await new Promise((k) => stub.listen(0, '127.0.0.1', k));
   const at = `http://127.0.0.1:${stub.address().port}`;
   const ride = { hill: 'dhridge', mode: 'assist', name: 'Rides test', flag: '', ms: 90000, crashes: 0 };
-  const away = /^The board is not answering\. Your best is kept here/;
+  const away = /^The board is not answering\. Your best is saved here/;
   const from = Date.now();
   const [hang, broken, page, no, words, off, old] = await Promise.all([
     said(postRide(ride, `${at}/hang`)), said(postRide(ride, `${at}/broken`)), said(postRide(ride, `${at}/page`)),
@@ -100,7 +133,7 @@ console.log('rides: a board that is not well');
   check('and one that is not there', away.test(off), off);
   check('and one from before there were rides', away.test(old), old);
   check('a refusal is said as the board wrote it', no === 'That is a lot of runs. Try again in a few minutes.', no);
-  check('a name it will not print is said shortly', words === 'That name is not allowed. Pick another.', words);
+  check('a name it will not print is said, with what to do', words === 'That name has a word in it that cannot go on the board. Pick another.', words);
   held.forEach((r) => r.destroy());
   await new Promise((k) => stub.close(k));
 }
@@ -122,7 +155,9 @@ if (!boardDir) {
   await Promise.all(groups.map(async (lists, g) => {
     const dir = mkdtempSync(join(tmpdir(), 'rides-'));
     const port = 20000 + ((process.pid * 7 + g) % 20000);
-    const env = { ...process.env, PORT: String(port), BOARD_FILE: join(dir, 'board.json') };
+    const env = {
+      ...process.env, PORT: String(port), BOARD_FILE: join(dir, 'board.json'), BOARD_ADMIN_TOKEN: 'rides-selftest-rides-selftest-rides',
+    };
     delete env.DATABASE_URL;
     const board = spawn(process.execPath, [join(boardDir, 'src', 'server.js')], { env, stdio: 'ignore' });
     const at = `http://127.0.0.1:${port}`;
@@ -162,7 +197,41 @@ if (!boardDir) {
         const third = (r) => said(postRide({ name: 'Third rider', crashes: 0, ...r }, at));
         check('a mark on a list of times is refused', /not a time/.test(await third({ hill: 'dhridge', mode: 'assist', points: 90 })));
         check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 90000 })));
+        /* WHOSE ROW. Sam posts; another Sam, on another machine, is not told
+         * they are the first one, and the first is still known by the row. */
+        const L = { course: 'dhridge', mode: 'manual' };
+        globalThis.window = { location: { search: `?board=${encodeURIComponent(at)}`, hostname: 'localhost' }, addEventListener() {} };
+        kept.set('webfpv.pilot.name', 'Sam');
+        const sam = { hill: 'dhridge', mode: 'manual', name: 'Sam', flag: '', ms: 96000, crashes: 0 };
+        kept.set('webfpv.ride.owed.v1', '{}');
+        owe(sam);
+        check('a post that waits for the board is kept', owedOn('dhridge', 'manual')?.ms === 96000);
+        await sendOwed();
+        const seen = await readList(L);
+        check('and goes up once it answers', !owedOn('dhridge', 'manual') && seen.mine?.ms === 96000 && !seen.other && mineOn('dhridge', 'manual').id === seen.mine.id, JSON.stringify(seen.mine));
+        await sendOwed();
+        check('and once only', (await fetchRides(L, at)).total === seen.total);
+        const mineKept = kept.get('webfpv.ride.mine.v1');
+        kept.delete('webfpv.ride.mine.v1');
+        const namesake = await readList({ ...L, best: { ms: 99000, crashes: 0 } });
+        check('somebody else with the name is not shown the row as theirs', !namesake.mine && namesake.other?.name === 'Sam', JSON.stringify(namesake.mine));
+        const early = await readList({ ...L, best: { ms: 96000, crashes: 0 } });
+        check('a row posted before ids were kept is known by its number', early.mine?.name === 'Sam' && Boolean(mineOn('dhridge', 'manual')));
+        kept.set('webfpv.ride.mine.v1', mineKept);
+        kept.set('webfpv.pilot.name', 'Samantha');
+        check('and a rider who changes their name still has their row', (await readList(L)).mine?.name === 'Sam');
+        const flagged = await postRide({ ...sam, flag: 'JP' }, at);
+        check('a flag is changed on the row that is up', flagged.me.flag === 'JP' && flagged.me.id === seen.mine.id && !flagged.improved, JSON.stringify(flagged.me));
+        const phone = await postRide({ ...sam, name: 'Call 0412345678', ms: 95000 }, at).then(() => null, (e) => e);
+        check('a phone number is not a name, and is said to be the name', phone?.code === 'NAME' && /phone number/.test(phone.message), phone?.message);
+        const soon = await postRide({ ...sam, hill: 'gtring', ms: 53999 }, at).then(() => null, (e) => e);
+        check('a lap no car could do is refused, and says track', /track/.test(soon?.message || '') && !/course/.test(soon?.message || ''), soon?.message);
         check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
+        /* THE ONE AN ADMIN TOOK OFF: the browser still has it as its best. */
+        const off = await fetch(`${at}/api/rides/${seen.mine.id}/remove`, { method: 'POST', headers: { authorization: 'Bearer rides-selftest-rides-selftest-rides' } });
+        owe(sam);
+        await sendOwed();
+        check('a result that was taken off does not come back by itself', off.ok && !(await fetchRides({ ...L, name: 'Sam' }, at)).me && mineOn('dhridge', 'manual').off === 96000 && !owedOn('dhridge', 'manual'), `${off.status}`);
       }
     } finally {
       board.kill();

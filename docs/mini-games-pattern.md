@@ -30,7 +30,7 @@ Card, first question, set up page, play, results, film. Every game, in that orde
 | Yellow button, set up | Ride | Surf | Drive | Race |
 | Yellow button, results | Ride again | Surf again | Drive again | Race again |
 
-White buttons on the results, in this order: **Set up**, **Watch your film**, **Leaderboard**, **Leave**. Leaderboard is there when the game gives `resultActs` a `list`, or the shell gives `pageShell.list`. On the set up page: any other way to play (Practice), then **Film from a quad**, then **Leave**. The pause has **Resume**, **Start again**, **Set up** and **Leave** first, then what is set while playing, with **Film from a quad** and **Settings** last. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
+White buttons on the results, in this order: **Set up**, **Watch your film**, **Leave**; the **Leaderboard** is beside the lists (`src/share/rides.js`). On the set up page: any other way to play (Practice), then **Leaderboard** (`lists` in the page's read; `src/ui/gamesheet.js` puts it there), then **Film from a quad**, then **Leave**. The pause has **Resume**, **Start again**, **Set up** and **Leave** first, then what is set while playing, with **Film from a quad** and **Settings** last. The help row is **Help** with **Assisted** or **Manual** where there are two, and says what each does under it. Gears are **Gears**, **Automatic** or **Manual**.
 
 One word for one thing, on every page:
 

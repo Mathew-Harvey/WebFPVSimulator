@@ -37,6 +37,7 @@
     "check:downhill": "node scripts/downhill-check.js",
     "check:ride": "node scripts/ride-check.js",
     "check:rides": "node scripts/rides-selftest.js",
+    "check:lists": "node scripts/lists-check.js",
     "check:surf": "node scripts/surf-check.js",
     "check:gt": "node scripts/gt-check.js",
     "check:steamlock": "node scripts/steamlock-check.js",

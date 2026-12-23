@@ -485,6 +485,7 @@ export class GtGame {
       rows: this.rowsOf(),
       go: guest ? alone : race,
       more: guest ? film : [alone, ...film],
+      lists: { list: p.track, way: modeOf(p.help) },
       keys: says(this.keysText()),
     };
   }
@@ -1307,7 +1308,7 @@ export class GtGame {
     const host = el('div', 'gt-board');
     node.append(host);
     this.env.board({
-      host, splits: this.list, course: this.R.id, mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, fmt: (ms) => fmt(ms / 1000), own: 'Race',
+      host, splits: this.list, course: this.R.id, mode, best: laps.length ? { ms: Math.round(Math.min(...laps) * 1000), crashes: 0 } : null, run: this.player.best < 1e6 ? Math.round(this.player.best * 1000) : 0, fmt: (ms) => fmt(ms / 1000), own: 'Race',
     });
   }
 

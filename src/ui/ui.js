@@ -288,6 +288,7 @@ import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
 import { FREE, TRACKS } from '../maps/tracks.js';
+import { cardBests } from '../share/ridelists.js';
 import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { nextThatWay } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
@@ -3301,75 +3302,10 @@ export function readGameBests() {
   for (const [id, n] of Object.entries(out)) {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
-  /* Ryujin Point is surfed too (src/game/surf.js, BEST_KEY): the best heat
-   * there has been, whatever the waves were. */
-  try {
-    const heats = Object.values(JSON.parse(globalThis.localStorage.getItem('webfpv.surf.best.v1') || '{}'));
-    const best = Math.max(0, ...heats.filter((v) => Number.isFinite(v)));
-    if (best > 0) {
-      const heat = `heat ${best.toFixed(1)}`;
-      words['mg-surf'] = words['mg-surf'] ? `${words['mg-surf']}, ${heat}` : `Best ${heat}`;
-    }
-  } catch (e) {
-    /* No storage, or not a best: nothing to show. */
-  }
-  /* The drift game's: the best judged run on any road, a stretch of a circuit
-   * among them. */
-  let run = null;
-  try {
-    const st = globalThis.localStorage;
-    for (let i = 0; i < st.length; i += 1) {
-      if (st.key(i).startsWith('webfpv.drive.best.v1.')) {
-        const v = JSON.parse(st.getItem(st.key(i)) || 'null');
-        if (v && v.total > 0 && (!run || v.total > run.total)) {
-          run = v;
-        }
-      }
-    }
-  } catch (e) {
-    /* No storage, or not a best: nothing to show. */
-  }
-  if (run) {
-    words['mg-drive'] = `Best run ${Math.round(run.total)}`;
-  }
-  /* The downhill courses are ridden too (src/game/ride.js, BEST_KEY): the
-   * quicker of Assisted and Manual, beside the reel. */
-  for (const id of ['dhsteps', 'dhridge']) {
-    let ms = 0;
-    for (const mode of ['assist', 'manual']) {
-      try {
-        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.downhill.best2.${id}.${mode}`) || 'null');
-        if (v && v.ms > 0 && (!ms || v.ms < ms)) {
-          ms = v.ms;
-        }
-      } catch (e) {
-        /* No storage, or not a best: nothing to show. */
-      }
-    }
-    if (ms) {
-      const card = `mg-${id}`;
-      const ride = `ride ${(ms / 1000).toFixed(1)} s`;
-      words[card] = words[card] ? `${words[card]}, ${ride}` : `Best ${ride}`;
-    }
-  }
-  /* And the race cars: the quickest lap in any of them (src/game/gt/gt.js,
-   * BEST_KEY). */
-  let lap = 0;
-  for (const car of ['shiden', 'tengu', 'raiko', 'okami']) {
-    for (const list of ['', '.raw']) {
-      try {
-        const v = JSON.parse(globalThis.localStorage.getItem(`webfpv.gt.best.v1.${car}${list}`) || 'null');
-        if (v && v.t > 0 && (!lap || v.t < lap)) {
-          lap = v.t;
-        }
-      } catch (e) {
-        /* No storage, or not a best: nothing to show. */
-      }
-    }
-  }
-  if (lap) {
-    const quick = `lap ${Math.floor(lap / 60)}:${(lap % 60).toFixed(1).padStart(4, '0')}`;
-    words['mg-gtring'] = words['mg-gtring'] ? `${words['mg-gtring']}, ${quick}` : `Best ${quick}`;
+  /* The games on the ground are played too, and what was done in them is read
+   * where their results and the Leaderboard page read it. */
+  for (const [card, text] of Object.entries(cardBests(lastRing()))) {
+    words[card] = words[card] ? `${words[card]}, ${text}` : `Best ${text}`;
   }
   return words;
 }
@@ -3753,6 +3689,15 @@ function el(tag, cls, text) {
     n.textContent = tr(text);
   }
   return n;
+}
+/* The name `node` starts with, kept from the translator (src/i18n/i18n.js):
+ * "Will Rush" on a list is not a sentence. */
+function asName(node, name) {
+  if (name && node.firstChild) {
+    const own = el('span', '', name);
+    own.dataset.i18n = 'off';
+    node.replaceChild(own, node.firstChild);
+  }
 }
 
 function btn(cls, text) {
@@ -16677,6 +16622,7 @@ export class Ui {
         el('span', 'sheet-podium-name', row.name || 'Unnamed pilot'),
         el('span', 'sheet-podium-time', formatTime(row.ms)),
       );
+      asName(line.children[1], row.name);
       box.append(line);
     });
   }
@@ -18689,6 +18635,7 @@ export class Ui {
          * so the rows that carry one say so. */
         who.append(el('span', 'standings-ghost', 'ghost'));
       }
+      asName(who, row.name);
       line.append(who);
       line.append(el('span', 'standings-lap', formatTime(room ? row.threeMs : row.lapMs)));
       table.append(line);
@@ -20019,9 +19966,37 @@ export class Ui {
       window.location.replace(wikiPageUrl(h));
       return;
     }
+    if (h.startsWith('game=')) {
+      this.openGameAt(h.slice(5));
+      return;
+    }
     if (this.screen === 'credits') {
       this.back();
     }
+  }
+
+  /*
+   * A GAME'S OWN ADDRESS, #game=mg-gtring: the board's Games tab sends a
+   * player here to play what they were reading about (its public/games.js).
+   * The Mini games page, with that game chosen, as a press on its card is,
+   * once the cover is up. The address is dropped, so a reload is a plain one.
+   */
+  openGameAt(id) {
+    if (!GATE_GAMES.some((g) => g.id === id)) {
+      return;
+    }
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    let left = 480;
+    const look = () => {
+      if (this.screen === 'title' && this.onGate()) {
+        this.act('gate-games');
+        this.gameDoor(id);
+      } else if (this.screen !== 'flight' && (left -= 1) > 0) {
+        setTimeout(look, 250);
+      }
+    };
+    /* never from inside the constructor, which reads the address too */
+    setTimeout(look, 0);
   }
 
   /*

@@ -64,6 +64,7 @@ const FROM = {
   S: 'Goh and Gerdes, AVEC 2018; stiffness from Righetti et al. 2024',
   E: 'Velenis et al., Control Engineering Practice 2011',
   T: 'tyre belt tests to 90 degrees, Transportation Research Board, 1976',
+  A: 'arithmetic: what the weights, lengths and forces must come to',
   J: 'estimate: film of competition drifting, set ups on sale, what drivers say',
 };
 const used = new Set();
@@ -443,6 +444,78 @@ function drag(spec) {
   return (60 / 3.6 - c.speed) / G;
 }
 
+/* THE FOOT BRAKE, from 100 with nothing else touched: how far it takes, how
+ * hard at its best, which pair stops turning first when the pedal has no
+ * help, and what the front pair gains in weight over what it must. */
+function stop(spec) {
+  const c = bare(spec, 100 / 3.6);
+  c.aids.abs = 1;
+  const I = hands();
+  for (let i = 0; i < 240; i += 1) {
+    I.throttle = cruise(c, 100 / 3.6);
+    c.step(CAR_STEP, I);
+  }
+  const still = c.wheels[0].load + c.wheels[1].load;
+  I.throttle = 0;
+  I.brake = 0.45;
+  let shift = 0;
+  let hard = 0;
+  let n = 0;
+  for (let i = 0; i < 480; i += 1) {
+    c.step(CAR_STEP, I);
+    if (i > 240 && i < 440) {
+      shift += c.wheels[0].load + c.wheels[1].load - still;
+      hard += -c.accX;
+      n += 1;
+    }
+  }
+  /* what the air was pressing with goes with the speed, so it is taken off */
+  const must = ((hard / n) * spec.mass * spec.cg) / spec.wheelbase;
+  const d = bare(spec, 100 / 3.6);
+  d.aids.abs = 1;
+  I.brake = 1;
+  let far = 0;
+  let best = 0;
+  let tenth = 0;
+  while (d.speed > 0.3 && far < 200) {
+    d.step(CAR_STEP, I);
+    far += d.speed * CAR_STEP;
+    /* over a tenth of a second, as an instrument in a car has it */
+    tenth += (-d.accX / G - tenth) * CAR_STEP * 10;
+    best = d.speed > 3 ? Math.max(best, tenth) : best;
+  }
+  const e = bare(spec, 100 / 3.6);
+  let first = 0;
+  for (let i = 0; i < 480 * 3 && !first; i += 1) {
+    I.brake = Math.min(1, i / 700);
+    e.step(CAR_STEP, I);
+    first = e.wheels[0].omega < 1 ? 1 : (e.wheels[2].omega < 1 ? -1 : 0);
+  }
+  return { far, best, first, gain: (100 * shift) / n / must };
+}
+
+/* a bend held: what goes from the inside wheels to the outside ones, over what
+ * the weight, its height and the track say has to */
+function over(spec) {
+  const c = bare(spec, 22);
+  const I = hands();
+  let rim = 0;
+  let got = 0;
+  let g = 0;
+  for (let i = 0; i < 480 * 6; i += 1) {
+    rim += clamp((0.7 - c.accY / G) * 0.3, -0.5, 0.5) * CAR_STEP * 3;
+    I.rim = rim;
+    I.throttle = cruise(c, 22);
+    c.step(CAR_STEP, I);
+    if (i > 480 * 5) {
+      const W = c.wheels;
+      got += ((W[0].load - W[1].load) * spec.trackF) / 2 + ((W[2].load - W[3].load) * spec.trackR) / 2;
+      g += c.accY;
+    }
+  }
+  return (100 * Math.abs(got)) / Math.abs(g * spec.mass * spec.cg);
+}
+
 /*
  * A TYRE A LONG WAY PAST ITS BEST, which is where a drift car lives. The car is
  * set down moving at an angle with its wheels turning as asked, given one step,
@@ -629,7 +702,7 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('  and the side force by', b.sideLate, 15, 75, 'deg', 0, 'I');
   row('  two and a half a second: the yaw is late by', d.late, 30, race ? 85 : 100, 'deg', 0, 'I');
   row('  and is this much of what a slow one gives', (100 * d.gain) / a.gain, 25, 130, '%', 0, 'I');
-  const lift = inBend(spec, 90, race ? 1.2 : 0.95, { throttle: 0 });
+  const lift = inBend(spec, 90, race ? 1.2 : 1.05, { throttle: 0 });
   row('the foot off in a bend near the limit: the nose comes in', lift.tight, 3, race ? 40 : 60, '%', 0, 'I');
   row('  and the back steps out by', lift.slip, race ? 0.1 : 0.5, race ? 12 : 35, 'deg', 1, 'J');
   const trail = inBend(spec, 90, race ? 1.0 : 0.75, { throttle: 0, brake: race ? 0.3 : 0.25 });
@@ -658,6 +731,12 @@ for (const id of process.env.QUIET ? [] : WANT) {
     row('  damped, of what would stop it dead', d / (2 * Math.sqrt(k * m)), 0.4, 0.95, '', 2, 'J');
   }
   row('the front wheels turn as far as', spec.lock * DEG, 52, 68, 'deg', 0, 'J');
+  const b0 = stop(spec);
+  row('the foot brake from 100, the pedal flat: stopped in', b0.far, 33, 42, 'm', 1, 'J');
+  row('  at its hardest', b0.best, 0.9, 1.35, 'g', 2, 'J');
+  row('  without help the front pair stops turning first (1) and not the back', b0.first, 1, 1, '', 0, 'J');
+  row('  the front pair gains, of what the arithmetic says it must', b0.gain, 90, 112, '%', 0, 'A');
+  row('a bend held at 0.7 g: weight across, of what the arithmetic says', over(spec), 94, 106, '%', 0, 'A');
   row('the lever alone, straight on at 60, slows it at', drag(spec), 0.3, 0.6, 'g', 2, 'J');
   const f = flick(spec, 75, 35, TRACE === 'flick');
   row('thrown from side to side at 75, 35 degrees: times it did', f.spun ? 0 : f.n, 3, 9, '', 0, 'J');

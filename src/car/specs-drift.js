@@ -37,7 +37,7 @@ const BASE = {
   /* the tyres: what they hold of what presses on them, where along each way
    * that is, and how gently they let go past it */
   gripF: 1.32, gripR: 1.16, peakF: 0.135, peakR: 0.09, peakX: 0.11,
-  floor: 0.8, fade: 7, sensitivity: 0.12, rolling: 0.014,
+  floor: 0.8, fade: 7, sensitivity: 0.12, rolling: 0.014, stopX: 0.88,
   /* The back pair is much the stiffer for what it carries, as a wide tyre
    * with no steering in it is: Stanford's drift car was measured at 28 a
    * radian behind and 11 in front. It is what makes a car that will slide
@@ -58,8 +58,8 @@ const BASE = {
    * long, for a wheel that finds the slide by itself; the tyre's own; the
    * scrub; and what the pump leaves for the hands. See feel(). */
   rim: 7.85, trail: 0.034, tyreTrail: 0.045, scrub: 0.03, boostRack: 0.25,
-  brake: 7600, bias: 0.72, handbrake: 5200,
-  idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 60,
+  brake: 7600, bias: 0.76, handbrake: 5200,
+  idle: 950, launch: 5200, redline: 7800, engineI: 0.17, friction: 24, pumping: 95,
   clutch: 1150, shiftTime: 0.13,
   diff: { preload: 700, lock: 1.4 },
   gears: [2.92, 1.98, 1.44, 1.12, 0.9], reverse: 2.9, final: 3.9,

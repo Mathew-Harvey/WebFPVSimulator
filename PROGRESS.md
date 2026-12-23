@@ -80755,3 +80755,6 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - `assets/gate/drift.jpg` had no car in it and a strip of an old menu along its foot; it and the three road pictures are taken again from the stills.
 - Drift's last commit joined: kerbs at the wheel's own rate, a thumb that turns quicker, the Fountain Chicane.
 - Checks on the join: `check:drive` 1162, `check:newart --graphics=low` 440, `minigames-check` drivewheel, drive, tracks, `lint:preload`, `lint:i18n`. Latency: films and pictures load only when a locked track is picked or its page is open; no flight loop change.
+
+- `check:rounds` on this tree said a shader was made in the middle of a GT race. It was the picture on the dash screen, linked in `warmScene`'s second half (`src/render/sendall.js`), which `GtGame.start` runs on the grid before the lights: ahead, not late. The check only knew `warm.js` by name. It knows both now, and says what a late one was. No limit moved.
+- `check:newart` 440 on Low, Medium and High, `check:anywhere` 202, `check:loud`, and `minigames-check` ride, gttouch, downhill, frontdoor, menu pass.

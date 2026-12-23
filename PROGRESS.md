@@ -81088,3 +81088,16 @@ surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test
 - On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
 - Looked at in play on seven of the eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
 - Looked for and not there: the term that straightens a race car's wheel when another leans on its back corner. The drift help has the same one, and with 2,500 N on a back corner at 45, 70 and 100 km/h it keeps the slide it is in; without it the car goes round.
+
+## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
+
+THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
+with a bike on it. It has a drawing of its own now (`soil` in skin.js): lumps of every size lit on top and dark at the foot,
+crumbs between, nearly no ink, and dry needles where no wheel goes. What lies loose at the side of a dry trail wears it too.
+It takes the place of the drawing that was read there, so a pixel reads as often as it did. One more layer in the shared
+sheet of drawings, about 0.7 MB on the card, on every map that uses the sheet.
+
+THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release thread): it lets go of a material when it is
+thrown away. A new check in the rideedges scene, which fails on the light before.
+
+LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.

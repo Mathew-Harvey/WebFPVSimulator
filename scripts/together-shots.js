@@ -4799,7 +4799,11 @@ async function sceneGroundPad(map, mapName) {
     }
     check('the page is in the game', await page.until('Boolean(window.__ride && window.__ride())', 60000).then(() => true, () => false));
     await wait(1500);
-    if (await is(SHEET)) {
+    if (map === 'surf' && await is(SHEET)) {
+      /* the room's sea does not wait for a page: B is back out on it */
+      await padPress(page, 1, `!${SHEET}`);
+      check('B on its set up page is back out on the sea, and the room is kept', await is(`${FLYING} && !${SHEET} && window.__ride() && window.__together().inRoom`));
+    } else if (await is(SHEET)) {
       await padPress(page, 1, PAUSED);
       check('B on its set up page is the pause, and the room is kept', await is(`${PAUSED} && window.__together().inRoom`));
       await heeds();

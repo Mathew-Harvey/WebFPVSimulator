@@ -671,8 +671,8 @@ console.log('the judging');
   const J = new Judge(C);
   const on = { i: -1, s: 0, d: 0 };
   const hit = newHit();
-  const put = (slip, v, s) => {
-    const p = at(C, s, 0, {});
+  const put = (slip, v, s, d = 0) => {
+    const p = at(C, s, d, {});
     const a = Math.atan2(p.hz, p.hx) + slip;
     car.reset({ x: p.x, z: p.z, hx: Math.cos(a), hz: Math.sin(a) });
     car.vx = p.hx * v;
@@ -733,9 +733,10 @@ console.log('the judging');
   /* a mark is paid once a lap: turned round in front of three times over, it is
    * worth what it was the first time, and the next lap pays again */
   const m = C.marks.findIndex((q) => q.kind === 'clip');
+  const post = find(C, C.marks[m].x, C.marks[m].z, { i: -1, s: 0, d: 0 }).d;
   const pass = (went) => {
     for (let s = -10; s < 10; s += 0.3) {
-      put(0.7, 18, C.marks[m].s + s);
+      put(0.7, 18, C.marks[m].s + s, Math.sign(post) * (Math.abs(post) - 2));
       J.step(1 / 60, car, on, hit, 9, null, went + s);
     }
     return J.sum[m];

@@ -33,8 +33,8 @@ import { TILE } from './ground.js';
 const NN = TILE + 1;
 /* How many squares of the plot a mesh is, each way, near the line and past
  * it. */
-const GROUP = 8;
-const WIDE = 32;
+const GROUP = 5;
+const WIDE = 48;
 
 class Sheet {
   constructor(size) {
@@ -78,7 +78,12 @@ class Sheet {
 /* A square's two triangles, a at its (0, 0), b along x, c along z. */
 const square = (idx, a, b, c, d) => idx.push(a, d, b, a, c, d);
 
-export function hillMeshes(ground, material) {
+/*
+ * THE HILL IN SQUARES: { meshes, frame(eye) }. The ones beside the track have
+ * a corner a metre, and past `fine` metres from the lens they are drawn from
+ * every other one of the same corners: no more to hold but a list of them.
+ */
+export function hillMeshes(ground, material, fine1 = Infinity) {
   const { plot, hill, land } = ground;
   const { TW, TH, x0, z0, fine } = plot;
   const bins = new Map();
@@ -111,6 +116,16 @@ export function hillMeshes(ground, material) {
           }
         }
       }
+      if (level < 2) {
+        q.half = q.half || [];
+        const e2 = level === 0 ? 2 : 1;
+        for (let b = 0; b < m; b += e2) {
+          for (let a = 0; a < m; a += e2) {
+            const k = at + b * (m + 1) + a;
+            square(q.half, k, k + e2, k + e2 * (m + 1), k + e2 * (m + 1) + e2);
+          }
+        }
+      }
       for (let b = 0; b < m; b += 1) {
         for (let a = 0; a < m; a += 1) {
           const k = b * (m + 1) + a;
@@ -126,7 +141,40 @@ export function hillMeshes(ground, material) {
       }
     }
   }
-  return [...bins.values()].map((q) => q.mesh(material, 'hill'));
+  const meshes = [];
+  const pairs = [];
+  for (const q of bins.values()) {
+    const m = q.mesh(material, 'hill');
+    meshes.push(m);
+    if (!q.half || q.half.length > q.idx.length * 0.7) {
+      continue;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(m.geometry.attributes)) {
+      g.setAttribute(k, a);
+    }
+    g.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.half, 1) : new THREE.Uint16BufferAttribute(q.half, 1));
+    g.boundingSphere = m.geometry.boundingSphere;
+    const far = m.clone();
+    far.geometry = g;
+    far.visible = false;
+    meshes.push(far);
+    pairs.push({ m, far, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, r: g.boundingSphere.radius * 0.7 });
+  }
+  return {
+    meshes,
+    frame(eye) {
+      for (let i = 0; i < pairs.length; i += 1) {
+        const p = pairs[i];
+        const d = fine1 + p.r;
+        const close = (p.x - eye.x) * (p.x - eye.x) + (p.z - eye.z) * (p.z - eye.z) < d * d;
+        if (p.m.visible !== close) {
+          p.m.visible = close;
+          p.far.visible = !close;
+        }
+      }
+    },
+  };
 }
 
 export function farMesh(ground, material) {
@@ -170,6 +218,34 @@ export function farMesh(ground, material) {
       }
     }
   }
+  /* THE SKYLINE BEHIND IT, which was not measured: ridges as high as the ones
+   * that were, so no valley ends at a flat line like a sea's */
+  let lo = Infinity;
+  let hi = -Infinity;
+  const rim = [];
+  const sides = 4 * Math.round((2 * out) / (step * 5));
+  for (let k = 0; k < sides; k += 1) {
+    const t = (k / sides) * 4;
+    const e = Math.floor(t);
+    const f = (t - e) * 2 - 1;
+    const [x, z] = [[f, -1], [1, f], [-f, 1], [-1, -f]][e];
+    const h = valley(Math.min(x * out, out - 0.01), Math.min(z * out, out - 0.01));
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+    rim.push([x * out, h, z * out]);
+  }
+  const wave = (k, a) => 0.5 + 0.5 * Math.sin(k * a + a * 40) * Math.sin(k * a * 0.37 + 2);
+  const rows = [1, 1.3, 1.62, 1.9].map((far1, j) => rim.map(([x, h, z], k) => {
+    const up = [0, 0.3, 0.8, 0.5][j] + [0, 0.3, 0.42, 0.3][j] * wave(k + j * 3, 0.9);
+    const y = j ? Math.max(h * [1, 0.7, 0.2, 0][j] + (lo + (hi - lo) * up) * [0, 0.3, 0.8, 1][j], lo) : h;
+    return q.put(x * far1, y, z * far1, -x * 0.4, out, -z * 0.4);
+  }));
+  for (let j = 0; j + 1 < rows.length; j += 1) {
+    for (let k = 0; k < sides; k += 1) {
+      const n1 = (k + 1) % sides;
+      q.idx.push(rows[j][k], rows[j][n1], rows[j + 1][k], rows[j][n1], rows[j + 1][n1], rows[j + 1][k]);
+    }
+  }
   const m = q.mesh(material, 'far');
   /* behind everything there is, so nothing under it is painted twice */
   m.renderOrder = 2;
@@ -186,7 +262,7 @@ const KINDS = {
  * and two at a sheer face; the line everybody rides wanders across it as
  * ../index.js drawSlab has it, and is all the mesh says of it.
  */
-export function trailMeshes(ground, material, { along = 1, across = 15, length = 64, line }) {
+export function trailMeshes(ground, material, { along = 1, across = 15, length = 128, line }) {
   const { course, hill } = ground;
   const { S } = course.profile;
   const st = [];

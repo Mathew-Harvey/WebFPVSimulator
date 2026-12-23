@@ -97,6 +97,8 @@ export const MATERIALS = {
   dhRock: { c: 0xb4604a, tint: 0x5a3048 },
   dhRockDark: { c: 0x84443a, tint: 0x40263c },
   dhRockGrey: { c: 0x9a8e86, tint: 0x524a62 },
+  /* limestone and granite cut white, for the blocks set along a berm */
+  dhRockWhite: { c: 0xe2ddd0, tint: 0x8c86a4 },
   dhDirt: { c: 0xc89a62, tint: 0x6a4a4e, noCast: true },
   dhDirtDark: { c: 0x9a6c44, tint: 0x4e3444 },
   /* where the tyres run and where the loose stuff they throw has landed */

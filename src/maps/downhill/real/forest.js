@@ -35,7 +35,7 @@ import * as THREE from 'three';
 import { addKind, treeMeshes } from '../../gtring/trees.js';
 import { added, unpack } from './course.js';
 
-const SQUARE = 128;
+const SQUARE = 160;
 const CLOSE = { low: 16, medium: 26, high: 40 };
 const NEAR = { low: 55, medium: 85, high: 130 };
 const STEP = 5;
@@ -66,6 +66,12 @@ const hue = (hex) => {
 const PLAIN = {
   sugi: (from) => ({ n: 5, rings: [[from, 1.0, 3], [from + (1 - from) * 0.36, 0.62, 1], [from + (1 - from) * 0.38, 0.8, 2], [1, 0.02, 0]] }),
   round: () => ({ n: 6, rings: [[0.28, 0.42, 3], [0.46, 1.1, 2], [0.74, 0.98, 1], [0.98, 0.24, 0]] }),
+};
+
+/* On Low, one ring the fewer: a wood's outline is its tips. */
+const PLAINER = {
+  sugi: (from) => ({ n: 5, rings: [[from, 0.95, 3], [from + (1 - from) * 0.45, 0.62, 1], [1, 0.02, 0]] }),
+  round: () => ({ n: 5, rings: [[0.32, 0.6, 3], [0.64, 1.1, 1], [0.98, 0.24, 0]] }),
 };
 
 /* The hash the trees are told apart by: not Math.sin, because where a trunk
@@ -127,9 +133,9 @@ export function treeSolids(B, trees) {
   }
 }
 
-function plainInto(q, t) {
+function plainInto(q, t, low) {
   const k = KINDS[t.kind];
-  const P = PLAIN[k.form](Math.min(0.5, k.from || 0));
+  const P = (low ? PLAINER : PLAIN)[k.form](Math.min(0.5, k.from || 0));
   const { n } = P;
   const base = q.n;
   const wide = t.h * k.wide * 1.12;
@@ -213,7 +219,7 @@ export function forestMeshes(list, cel, { low, tier }) {
       q = { pos: [], nor: [], col: [], foot: [], idx: [], n: 0 };
       squares.set(key, q);
     }
-    plainInto(q, t);
+    plainInto(q, t, low);
   }
   const far = [];
   for (const q of squares.values()) {

@@ -26,6 +26,7 @@
 
 import data from './dhstein.data.js';
 import place from './dhstein.place.js';
+import flights from './dhstein.run.js';
 
 export const SPEC = {
   id: 'dhstein',
@@ -34,6 +35,7 @@ export const SPEC = {
   card: { eye: [470, 398, -90], at: [420, 330, -140] },
   data,
   place,
+  flights,
   seed: 31,
   finish: 1714,
 
@@ -101,4 +103,37 @@ export const SPEC = {
     [560, 600, 0, 0.3, 1], [670, 716, 0, 0.6, 2], [870, 930, 0, 0.3, 1], [1100, 1145, 0, 0.6, 2], [1330, 1392, 0, 0.35, 1],
     [1430, 1475, 0, 0.45, 1], [1540, 1600, 0, 0.4, 2], [1644, 1684, 0, 0.8, 3], [1690, 1730, 0, 0.9, 4],
   ],
+  /* the gravel in front of the valley station, where it all ends */
+  yards: [
+    [0, -570, 158, -578, 150, -590, 146, -604, 148, -612, 160, -610, 176, -600, 184, -586, 178, -572, 170],
+  ],
+
+  dress(B, K, F) {
+    /* the finish: a stand on the right, tents on the car park, a screen */
+    const back = (p) => [-p.way[0], -p.way[1]];
+    const seat = F.beside(K, 1700, -1, 3.4);
+    F.stand(B, K, seat.x, seat.z, seat.way, 14, 5, 0.85);
+    for (const [s, out, m] of [[1692, 5.5, 'dhTent'], [1696, 5.8, 'dhNavy'], [1700.5, 6, 'dhTent'], [1705, 6, 'dhRed'], [1709, 5.6, 'dhTent']]) {
+      const t = F.beside(K, s, 1, out);
+      F.tent(B, K, t.x, t.z, t.way, 3, 3, m, m === 'dhTent' ? 'dhNavy' : 'dhWhite');
+    }
+    const big = F.beside(K, 1684, -1, 9);
+    F.screen(B, K, big.x, big.z, big.way, 7);
+    /* the cameras: at the last drop, the road gap, the table, the step up */
+    for (const [s, side, out, h] of [[1674, 1, 3.6, 3.2], [1131, 1, 3.4, 4], [702, 1, 3.2, 4.2], [474, 1, 3.4, 4], [62, -1, 3.2, 3.4]]) {
+      const q = F.beside(K, s, side, out);
+      F.mast(B, K, q.x, q.z, side > 0 ? q.way : back(q), h);
+    }
+    /* white stones set round the inside of the berm */
+    for (let s = 1386; s < 1409; s += 2.1) {
+      const q = F.beside(K, s, 1, 0.75 + K.R.range(0, 0.25));
+      B.slab('dhRockWhite', q.x, q.y - 0.35, q.z, q.way, K.R.range(1.1, 1.6), K.R.range(0.8, 1.05), K.R.range(0.65, 0.85), { name: 'stone block' });
+    }
+    /* boards at the turns, and the nets under the edge and the bridges */
+    for (const [s, side, out] of [[118, 1, 2.4], [250, -1, 2.6], [664, -1, 2.2], [905, 1, 2.4], [1425, 1, 2.6], [1584, -1, 2.4]]) {
+      F.board(B, K, s, side, out, 'word', 4);
+    }
+    F.fence(B, K, 1344, 1384, -1, 0.7, { net: true, h: 1.3, rails: 1 });
+    F.fence(B, K, 1470, 1486, 1, 0.8, { net: true, h: 1.3, rails: 1 });
+  },
 };

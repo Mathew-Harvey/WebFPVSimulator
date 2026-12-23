@@ -42,6 +42,9 @@ import { farMesh, hillMeshes, trailMeshes } from './terrain.js';
 
 /* How far the props are drawn at all: a hut, a lift's towers. */
 const SEEN = { low: 420, medium: 650, high: 900 };
+/* How far from the lens the ground beside the track is in one metre squares,
+ * and past it in two. */
+const HALVED = { low: 32, medium: 130, high: 210 };
 /* How far round the lens the shadows of what stands still reach. */
 export const SHADOWS = 280;
 
@@ -71,8 +74,10 @@ const skyOf = (own) => {
   return out;
 };
 
-/* THE TAPE, striped, and the stakes it is on: a mesh every so many metres. */
-function tapeMeshes(tape, stripes) {
+/* THE TAPE, striped, and the stakes it is on: a mesh to a square of the plot,
+ * so both sides of the track and the next bend's are one. */
+const TAPE_SQUARE = 192;
+function tapeMeshes(tape, stripes, low) {
   const material = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x4e4a68, cache: false, side: THREE.DoubleSide,
   });
@@ -80,11 +85,9 @@ function tapeMeshes(tape, stripes) {
   const group = new THREE.Group();
   group.name = 'tape';
   const [A, B, W] = [...stripes, 0xd8c8a8].map((c) => new THREE.Color(c));
+  const squares = new Map();
   let q = null;
-  const flush = () => {
-    if (!q || !q.idx.length) {
-      return;
-    }
+  const drawn = () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(q.nor, 3));
@@ -108,11 +111,13 @@ function tapeMeshes(tape, stripes) {
   };
   for (const run of tape) {
     for (let k = 0; k < run.pts.length; k += 1) {
-      if (k % 60 === 0) {
-        flush();
-        q = { pos: [], nor: [], col: [], idx: [] };
-      }
       const [x, y, z, stake] = run.pts[k];
+      const key = `${Math.floor(x / TAPE_SQUARE)},${Math.floor(z / TAPE_SQUARE)}`;
+      q = squares.get(key);
+      if (!q) {
+        q = { pos: [], nor: [], col: [], idx: [] };
+        squares.set(key, q);
+      }
       if (stake) {
         const r = 0.022;
         for (const [ax, az, bx, bz] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) {
@@ -124,7 +129,7 @@ function tapeMeshes(tape, stripes) {
         continue;
       }
       const hung = (i) => 0.9 - 0.05 * [0, 0.64, 0.96, 0.96, 0.64][i % 5];
-      const n = 2;
+      const n = low ? 1 : 2;
       const l = Math.sqrt((to[0] - x) * (to[0] - x) + (to[2] - z) * (to[2] - z)) || 1;
       const N = [((to[2] - z) / l) * 0.96, 0.28, (-(to[0] - x) / l) * 0.96];
       for (let i = 0; i < n; i += 1) {
@@ -134,7 +139,9 @@ function tapeMeshes(tape, stripes) {
       }
     }
   }
-  flush();
+  for (q of squares.values()) {
+    drawn();
+  }
   return {
     group,
     dispose() {
@@ -173,6 +180,7 @@ function handOver(course, spec) {
   let woods = null;
   let litter = null;
   let tape = null;
+  let hill = null;
   return {
     C,
     look,
@@ -193,7 +201,8 @@ function handOver(course, spec) {
       });
       const fine = qid === 'high' || qid === 'ultra';
       const line = (s, half) => half * Math.max(-0.62, Math.min(0.62, 0.45 * Math.sin(s * 0.09) * Math.sin(s * 0.037 + 1) + 9 * course.bendAt(s)));
-      const meshes = [...hillMeshes(C.ground, paint.hill), farMesh(C.ground, paint.far),
+      hill = hillMeshes(C.ground, paint.hill, HALVED[low ? 'low' : (fine ? 'high' : 'medium')]);
+      const meshes = [...hill.meshes, farMesh(C.ground, paint.far),
         ...trailMeshes(C.ground, paint.trail, { along: fine ? 0.5 : 1, across: low ? 9 : 15, line })];
       return { land: paint, meshes };
     },
@@ -201,11 +210,12 @@ function handOver(course, spec) {
     stands({ low, tier }) {
       woods = forestMeshes(C.trees, cel, { low, tier });
       litter = nearMeshes(C.I.litter, cel, { low, tier });
-      tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea]);
+      tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);
       return { still: [woods.group, tape.group], near: [litter.group] };
     },
     frame(eye, now) {
+      hill.frame(eye);
       woods.frame(eye);
       litter.frame(eye);
       paint.time.value = (now / 1000) % 3600;

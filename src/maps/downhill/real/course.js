@@ -136,6 +136,34 @@ const CORNER_M = 5;
  * wider than a taped track is. */
 const HALF_MIN = 1.55;
 const HALF_MAX = 3.4;
+/* No lip a bike is sent off climbs steeper than this, and nothing turns up
+ * quicker than KINK a metre: past either it is a survey's edge, a deck read
+ * half on and half off, and would throw a rider at the sky. */
+const FACE = 0.62;
+const KINK = 0.5;
+
+/* Heights a half metre apart, eased where they do either. */
+function faired(v) {
+  const a = Float64Array.from(v);
+  const n = a.length;
+  for (let q = 0; q < 200; q += 1) {
+    let bad = false;
+    for (let i = 4; i < n - 4; i += 1) {
+      const up = (a[i + 1] - a[i - 1]) / 100;
+      const was = (a[i - 1] - a[i - 3]) / 100;
+      if (up > FACE || (up - was > KINK && up > 0.2)) {
+        bad = true;
+        for (let k = i - 3; k <= i + 3; k += 1) {
+          a[k] += ((a[k - 1] + a[k + 1]) / 2 - a[k]) * 0.5;
+        }
+      }
+    }
+    if (!bad) {
+      break;
+    }
+  }
+  return a;
+}
 
 /*
  * spec is ID.js's: { id, name, data, flights, zones, gaps, hold, rough, wide,
@@ -147,7 +175,7 @@ export function realCourse(spec) {
   const n = length + 1;
   const xs = added(unpack(D.x, n), 2);
   const zs = added(unpack(D.z, n), 2);
-  const ups = added(unpack(D.up, 2 * length + 1), 2);
+  const ups = faired(added(unpack(D.up, 2 * length + 1), 2));
   const halves = added(unpack(D.half, n));
   const W = D.cutN;
   const mid = (W - 1) / 2;

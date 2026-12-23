@@ -26,6 +26,8 @@
 import { readFileSync } from 'node:fs';
 import { driftCourse } from '../src/game/drift/course.js';
 import { courseOf } from '../src/maps/downhill/course.js';
+import { realCourse } from '../src/maps/downhill/real/course.js';
+import { HILL_IDS } from '../src/maps/registry.js';
 import { trafficOf } from '../src/maps/built/traffic.js';
 import { driftDocument } from '../src/maps/drift/yard.js';
 import { ekimaeDocument } from '../src/maps/ekimae/yard.js';
@@ -42,20 +44,25 @@ const road = (doc) => {
   };
 };
 /* A trail down a hill, and what it falls. */
-const trail = (id) => {
-  const C = courseOf(id);
+const trail = (C) => {
   const P = C.points;
   return {
-    pts: P.map((p) => [p.x, p.z]), closed: false, length: C.length, turns: 0, drop: Math.max(...P.map((p) => p.base)) - Math.min(...P.map((p) => p.base)),
+    pts: P.map((p) => [p.x, p.z]), closed: false, length: C.finishS, turns: 0, drop: C.surf(0) - C.surf(C.finishS),
   };
 };
 const DRAWN = {
   drift: () => road(driftDocument),
   dock: () => road(dockDocument),
   ekimae: () => road(ekimaeDocument),
-  dhsteps: () => trail('dhsteps'),
-  dhridge: () => trail('dhridge'),
+  dhsteps: () => trail(courseOf('dhsteps')),
+  dhridge: () => trail(courseOf('dhridge')),
 };
+
+/* the hills measured from real ones, a file each */
+for (const id of HILL_IDS.slice(2)) {
+  const { SPEC } = await import(`../src/maps/downhill/real/${id}.js`);
+  DRAWN[id] = () => trail(realCourse(SPEC));
+}
 
 const licence = readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(9, 25).join('\n');
 const out = [];

@@ -37,6 +37,14 @@
 const COVERS = {
   dhridge: { name: 'Raijin Ridge', line: 'Off the ridge, over the canyon and through the pines' },
   dhsteps: { name: 'Sakamichi Steps', line: 'Down the stairs, over the roofs and out through the market' },
+  dhstein: { name: 'Steinbock', line: 'Over the road, through the rock garden and into the noise' },
+  dhedel: { name: 'Edelweiss Park', line: 'Big tables in the sun, then down into the dark wood' },
+  dhrenard: { name: 'Mont Renard', line: 'Past the lake, over the gully and down to the roar' },
+  dhours: { name: "Pic de l'Ours", line: 'Under the railway, down the white rock and off the roof' },
+  dhhollow: { name: 'Timber Hollow', line: 'Over the road, down the ledges and hold on through the stones' },
+  dhboreal: { name: 'Mont Boréal', line: 'Granite, a ski run and a very long way down' },
+  dhkaiser: { name: 'Kaiserhang', line: 'Through the roots, under the cables and into the lights' },
+  dhloup: { name: 'Plan du Loup', line: 'Steep, wet and full of roots. Stay off the brakes' },
   surf: {
     name: 'Ryujin Point', line: 'In off the rope, down the face and into the green room', tag: 'Big wave', look: 'is-surf',
   },

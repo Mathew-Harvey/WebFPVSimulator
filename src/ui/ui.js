@@ -12563,8 +12563,8 @@ export class Ui {
         toggle(
           'New art style',
           s.newArt
-            ? 'On: The town and Hibari Yard in the new look, with one low warm sun and long shadows. An early look, and the other maps are as they were. Changing this rebuilds the world.'
-            : 'Off: every map as you know it. On is an early look at a new style, with one low warm sun and long shadows, on The town and Hibari Yard for now. Changing this rebuilds the world.',
+            ? 'On: every map in the new look, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. A night race and a whoop room keep their own light. An early look. Changing this rebuilds the world.'
+            : 'Off: every map as you know it. On is an early look at a new style for all of them, with one low warm sun, long shadows, leaves on the trees and wear on the walls and roads. Changing this rebuilds the world.',
           Boolean(s.newArt),
           (v) => { s.newArt = Boolean(v); },
         ),

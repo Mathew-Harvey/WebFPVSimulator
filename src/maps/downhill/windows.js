@@ -67,13 +67,16 @@ export function drawWindows(all, low = false) {
     /* the reader's left to right runs one way on +z and -x and the other on
      * the other two */
     const flip = (f.n === 'z') === (f.sign > 0) ? 1 : -1;
-    const n = f.n === 'x' ? [f.sign, 0, 0] : [0, 0, f.sign];
+    /* a wall that stands at an angle says which way it looks, and the middle
+     * of the pane (./real/build.js) */
+    const n = f.face ? [f.face[0], 0, f.face[1]] : (f.n === 'x' ? [f.sign, 0, 0] : [0, 0, f.sign]);
     const seed = ((i * 0.61803) % 1) * 0.98;
     const kind = (p.bare ? (shut ? 2 : 1) : 0) + (p.m === 'dhWindowLit' ? 4 : 0) + (h > 1.9 ? 8 : 0);
     const c = shut ? hex(p.bare.shutter) : (p.bare ? hex(p.bare.trim) : [1, 1, 1]);
     const put = (x, y) => {
       const u = mid + x * flip;
-      const q = f.n === 'x' ? [off, p.y0 + y, u] : [u, p.y0 + y, off];
+      const q = f.face ? [f.c[0] + f.face[1] * x + f.face[0] * p.d, p.y0 + y, f.c[1] - f.face[0] * x + f.face[1] * p.d]
+        : (f.n === 'x' ? [off, p.y0 + y, u] : [u, p.y0 + y, off]);
       pos.push(...q);
       nor.push(...n);
       at.push(x, y);

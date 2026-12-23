@@ -80511,3 +80511,147 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Joined the GT branch at 28 commits past the last join: rivals that pass one another at every level, places, targets and a five race cup, each circuit's own hour, tails with tyres, a set up page that folds its rows behind More settings (`first` in gamesheet.js, only GT turns it on).
 - Three page tests were red on the join and none of it was the game: gttrack read the second track's name where it had picked Eifelwald, gthours looked for the drift cars' button on the web where that circuit has a lock on it, gtwheel left the Controls row in hand so the paddle opened it. Each asks the same thing as before.
 - Run on this tree: `check:gt` 231; `minigames-check` gt, gtcup, gthours, gttouch, gttrack, gtwheel, gtfilm, gtsound, fit, drivecircuit; `together-shots` gt: all pass.
+## 2026-12-23: Downhill has eight tracks copied from real ones, joined with the release branch
+
+- Asked: the owner, 00:50Z, at least eight famous tracks for the bikes with all but one behind Steam, and 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks". A draft: no word for test, main or Steam. No physics, ABI or build change to the quad; the bike is not the plant.
+- Eight hills, measured: the line, the width, the lean and the height of every metre of trail, the ground and the woods beside it, the roads, lifts and houses and the far hills, from public laser surveys and OpenStreetMap (NOTICE has each). `scripts/downhill-tracks.py` packs them, `docs/real-downhill.md` is how one is made. Our own names on all of it. The town and the ridge stay, and do not count to the eight.
+- The bike on open ground: it leaves where the hill falls away and not at a mark, a bank holds a tyre, a hollow can be pumped, rough grass slows, and a rider thrown twice by one place is put down past it (it was four times, which on a hill of fifty corners was a quarter of an hour to the bottom).
+- Look: no hatching left on rock, boughs or chips. Dust off the back wheel, paler than its ground, and none of it near the lens.
+- Cost: every hill about at the budget on Medium and High, counting draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
+- What went wrong, and what found it:
+  - Gaps called a clear jump "cased" on every other run: the holes were read off the last flights written. They are read off the hill now.
+  - The replay from the helmet threw on every frame, on the pushed branch too: the film's rider had none of what only the bike knows. `minigames-check film` pressed the button and asked nothing of the picture; it asks now that the lens is on the rider and moving.
+  - `check:ride` had only ever been asked of the two drawn tracks. Asked of all ten it found a corner no careful rider could hold on Plan du Loup (a brake does not hold a bike there: a bank was dug, `berms` in the spec), a landing that threw the picture over (the lean waits for the legs now), and 128 lines in no language but English.
+  - Dust was clouds of brown with a line round them, which is a boulder.
+  - The teasers' lens stood behind the crowd: the sight it asks for knew the solids and nobody standing on them.
+- Thresholds, argued and not moved to pass: on a real hill the jumps alone are not a medal, because real tracks are corners; and the longest two are won inside the owner's three and a half minutes but a rider who does nothing but pedal takes 224 and 231 s. Making them shorter would have been a different hill.
+- LATENCY: nothing in the quad's flight path. A ride's frame has one more small buffer written for the dust, in a batch that was there already, and no pass, material or shader program added. Counted, not timed: no graphics card here.
+
+**The place checks now ask all ten hills** (`npm run check:downhill`, and
+`--only=ID` for one). They had only ever asked the two made up ones, and on
+the eight measured ones they found, all in the riders' way: crowns of seven
+trees hung over the trail at head height or under, two lift towers of the
+Kaiserhang's old lift stood in it, a corner of the station on Pic de l'Ours,
+and two stones. The trees go (`overhangs` in `real/forest.js`), a tower in the
+trail moves along its own rope to the first place beside it, the station is
+0.4 m further up, and a stone keeps its own width off. And one that was not a
+solid: the riders a pilot films took off from the FLOOR of a gap wherever the
+flight begins at the lip itself, through the wall of it, because the height
+they leave from was read at the far side of the step. On four hills.
+The check asks a measured hill at its own width, a hand wider than each solid,
+since at a coarse step a net's post a hand thick was found or missed by luck.
+Two of its rules are looser there and say why: a hill copied from a real one
+may have no gap at all, only jumps, and its boards are turned any way, which
+the point behind a sign cannot see.
+
+**A hole under every far bank.** The face of a landing that stands over its gap
+was wound the wrong way round, so the graphics card threw it away and the
+picture went through it, to the sky or the woods: a flat pink sheet behind the
+logs on Kaiserhang at dusk. The dressing had hidden most of it. It faces the
+gap now, on all eight. Watchers no longer stand on the boards of a ramp.
+
+**Pictures**: a loading picture and a thumbnail for each of the eight, out of
+the game itself (`node scripts/teaser.js ID --stills --big`).
+
+**Dust, again.** The puffs wrote no depth, and the ink is drawn from depth, so
+every line of the crowd behind them was scribbled over them. They write it now
+and are one outlined plume. No wheel lines or cracks down the cut face of a
+jump: a bank is earth.
+
+**The results page** ran 32 px over the smallest phone and 10 px over an
+upright tablet, so its last buttons had to be scrolled to. Six splits and not
+seven, one line each, and on a small phone the badge stands beside the time.
+`minigames-check --only=ridetouch` found it. Three of its neighbours' answers
+were out of date and were put right, not loosened: a held pedal wins no medal
+(it has not since the medals were set harder, and `check:ride` says so), the
+order of the buttons is the shared page's, and rideloads turned the kit
+through a name only the race game has.
+
+**Eight teasers**, eight seconds each, under `assets/teasers`, filmed from the
+game (`node scripts/teaser.js ID`). Each was looked at.
+
+**What each hill costs**, counted at 24 places down each (draws and thousands
+of triangles, the middle place): Low 106 to 137 and 241 to 352, Medium 141 to
+192 and 431 to 683, High 159 to 205 and 654 to 1,084. The free town is 484,
+907 and 1,201 thousand, so every hill asks for fewer triangles than the track
+everybody gets, and for more draw calls (the town 50 to 89). A few middles sit
+a little over the budget the mini games set themselves: Mont Boreal's most
+(its detailed trees come in a little later for it), Timber Hollow's by under
+a tenth. Most take one pass more than the budget has on Low and Medium. Counted, not timed.
+
+Checked here: `check:ride` 333 and `check:downhill` 216 over all ten,
+`minigames-check` downhill, film, ride, menu, ridetouch, rideloads, rideedges,
+`together-shots --only=downhill`, `check:rounds` on the town and on
+Kaiserhang, `check:rides` and `check:lists` against the release branch's board,
+`check:drift`, `lint:i18n`, `preload`, `boot`, `quality`. `check:gt
+--map=gtring` has two that fail ("they pass one another", State and Elite),
+and they fail the same on the release branch without this. `npm run verify`
+was not run: nothing here is physics, the ABI or the build. Nobody has ridden
+these hills yet.
+## 2026-12-23 | graphics | The new art style on every map, behind the same switch. A draft
+
+- Ask: the owner, 00:46:20Z: "ok now ensure all maps, including existing maps get the new arts style behind the switch". It is not a word for main, nor for the switch to be on by default, so this is a draft.
+- What has it now: all 39 maps in the registry (the town and Hibari Yard had it), the race field by day and by night, the whoop rooms, and every map a pilot builds, whatever hour and ground they give it. The row (Settings, Screen, New art style) says so. Still off by default.
+- Rules it was made to, as before: no hatching, no thicker line, "low and medium graphics doesn' ttake any hits", latency first.
+
+### How a map gets it
+
+- `dress()` on the map, called by the shell when the whole map is built (`loadMap` in `src/main.js`). Thirty odd maps are `src/maps/built/index.js` and then their own: they merge, swap the ground and stand riders in the scene after that file has handed the map back, so the pass that keeps shadows and lays tiles has to come last. The race field has one of its own in `src/render/scene.js`.
+- The light goes by the hour the map was given: golden, noon, dusk, overcast (`src/render/sunlooks.js`). A map that needs its own numbers hands in the ones that differ (`sunLook`): snow (Arctic, North Pole), a higher sun (the towers), a sun on the other side (Shiokaze). A night race and a whoop room keep their light and take the surfaces.
+- What a surface is made of goes by the name of its colour in the props library, then by its hue and which way it faces, with rules for rooms, wild land and snow (`src/render/drawn.js`). Found by looking, map by map: tiles on flat roofs, planks on sand, grass on green walls, leaves on ice. All have rules now.
+- What is still is what the map's own groups hold and does not turn, and what a map marks `userData.still`. Anything else is taken to move and keeps a live shadow, which is never wrong.
+- A new map that goes through `buildMap` in `src/maps/built` gets all this with nothing to do. Ground it stands in the scene itself wants `userData.still = 'ground'`, and `npm run check:newart` says if it was forgotten.
+
+### Measured, no graphics card here, so proxies
+
+- Whole frames, a software renderer at 480 by 270, five views a map, live with the switch off against this with it on, taking turns. Two runs of the same thing come within about 5 percent.
+
+| new against live, frame | Low | Medium | High |
+| --- | --- | --- | --- |
+| The middle one of 41 worlds | -8% | -16% | -21% |
+| The best | -34% | -29% | -35% |
+| The worst | level | -1% | -3% |
+| The race field by day | -2% | -11% | -26% |
+| by night | -11% | -19% | -6% |
+| A whoop room | -5% | -6% | -10% |
+
+- On Low four maps first read 1 to 5 percent up (Drift Matsuri, Kazesuna Dunes, Tsukimi Danchi, the bando). Tsukimi Danchi was timed four times and Drift Matsuri three: +0.6, +4.5, +2.1, -4.8 and +1.8, +3.1, -1.7. That is level and not faster, and it is the least room there is anywhere in this.
+- Script: 0 to 0.3 ms a frame up on most maps, of 1 to 3, where the whole frame is shorter. The same reason as in the entries above: what is in view is asked about by the piece.
+- Loading: with the switch on, half a second to a second more a map here, under the loading screen. The tiles are kept from one map to the next. With it off, nothing.
+- LATENCY with the switch off: none. Every shader of all 41 worlds on Medium, and of 13 on Low and High, is live's to the letter, and the pictures differ only where something moves, by as much as live differs from itself. The page fetches 17 KB more before the menu, compressed: the race field is part of what every page loads first, and it now brings two more small modules with it.
+- LATENCY with it on: a shorter frame than live's on every map but the four above, which are level.
+
+### What paid for it
+
+- `drawInView` on every map and not only the town: of a merged batch, only the parts in view are drawn. Its cells grow with the map, or a mountain is thousands of boxes to ask about.
+- The clouds' shadows on the race field are off with the switch on. They were three octaves of noise on half the screen.
+- Two of a whoop room's four lamps.
+- On an open map a pixel reads the shadow map it lies on and no other: one read of the six for the far hillside.
+
+### What went wrong
+
+- Without the last of those the Alps were 7 percent slower on Medium. The shadows this takes the place of asked nothing out past their box, and on a mountain that is most of the screen.
+- The whoop room was 23 percent slower on Low: it had nothing old to save on. The first two lamps that paid for it were bright enough to make the end walls glow on High, which the room's own comment had warned of.
+- On High the Alps and the whoop room paid for sharp reads of drawn ground they had no use for. They have Medium's.
+- Shiokaze's start was in the shade of its own hotels.
+- The first race field was peach and neon green. Its sky is blue now, and it is the grass that is a step darker, because the gates are what a pilot looks for.
+- `check:drawn` failed on the tile for painted walls, which was so faint that it counted as bare. It has a few scuffs now. The threshold is what it was.
+- The maples and hedges at the three house maps are balls in the colour a door or a cushion is painted, so they came out as wood with rings, and then, called leaves by name, as smeared ones. With the switch on the kit draws a solid ball that a map calls a tree as it draws any tree's canopy (`leafBalls` in `src/props/kit.js`), and Nick's maples have the autumn rust the plan always said they were. Timed again after it: Nick's -5, -23 and -29 percent, Heads' -7, -12 and -17, Bardwell's -9, -7 and -19, on Low, Medium and High. The first of those timings was thrown away: ten browsers my own look script had left open were running beside it.
+- Seen and left: far from the pilot, 60 m or more, the edge of a long straight shadow is a little stepped, because the map out there is coarse. Four reads of it in place of one made the steps softer and not gone, so the one stays.
+- The first timing of Low said four maps were 6 to 8 percent slower. Timed again with twice the frames, none was. Too few frames, on a machine that wanders by 5 percent.
+
+### Checks this turn, on this tree
+
+- New: `npm run check:newart` (`scripts/newart-check.js`), all 408 lines pass on each of Low, Medium and High, on the tree with main 862576f1 and the leaves in it: every map in the registry, the race field by day and by night, a whoop room, and a pilot's own map at four hours on four grounds. It asks that the look is on, one sun, shadows kept (none on Low), nothing that moves taken for still, nothing compiled as the pilot looks about, nothing in view left out against the same view drawn whole, the sky last the same as the sky first, no page error, and nothing left behind when it is switched off. Made to leave out one cell in five it fails. Some five minutes.
+- `check:drawn` and `check:sunworld` all pass. In both, Ekimae was the map that did not have the look, so they ask about it switched off there now.
+- `npm run verify`: 17 of 18, check 1 cannot run here (no emcc).
+- Main moved to 862576f1 (the slow picture offer) after these, and the leaves went in. Run again on that tree and all pass: `check:newart` on three levels, `check:minigames` (193; it had been cut off at 400 s before, with nothing failed), `check:drawn`, `check:sunworld`, `check:house`, `check:heads`, `check:bardwell`, `check:props`, `check:perfwatch`, `check:perfoffer`, `check:world`, `check:orbit`, `lint:preload`, `lint:quality`, `lint:frame`, `lint:boot`, `lint:i18n`. With the switch off, the three houses, Raicho Ridge and the race field were compared with live again on Medium: the same shaders, and the pictures differ only where something moves. The rest below and `verify` are from the tree before it, which differs from it by main's own five files, `src/props/kit.js`, one colour in `src/props/homes.js` and one line of `src/maps/built/index.js`.
+- Pass: `lint:preload`, `lint:quality`, `lint:i18n`, `lint:frame`, `lint:boot`, `check:world`, `check:freeze`, `check:cat`, `check:orbit`, `check:windmill`, `check:props`, `check:roads`, `check:yard`, `check:mapgate`, `check:cartrap`, `check:town-patrons`, and each map's own check: squad, moto, ekimae, arctic, northpole, fest, concert, school, alps, rally, dome, yume, shiokaze, fmx, hayate, house, heads, warehouse, office, bardwell, sunny, park, dunes, dock, factory, towers, cedar, touge, kaza, sana, airfield, hotaru, haikyo.
+- Fail, and on main 5dbc2556 with the same lines, run this turn: `check:goats` (the parts gone), `lint:nouns` (148 names). `lint:memory` did not finish here on either tree in 100 s; in its place five maps were gone round three times with the switch on, on Medium: geometries, textures, programs and heap on the third round are what they were on the first or the second.
+- Every map was looked at from five places on Low, Medium and High, before and after. No person has flown one.
+- Not flown by a person, and not timed on a graphics card. Steam not touched. The four new mini games' maps are on their own branch and are not in this; those that go through `src/maps/built` get it when the two meet, and `check:newart` will ask.
+
+### To main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
+- Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.

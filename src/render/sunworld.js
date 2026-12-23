@@ -76,6 +76,8 @@ const U = {
   matrix: { value: new THREE.Matrix4() },
   reach: { value: new THREE.Vector4(0.5, 0.5, 1, 1) },
   move: { value: null },
+  far: { value: null },
+  farAt: { value: new THREE.Vector4(1, 1, 0, 0) },
 };
 
 const f = (n) => Number(n).toFixed(8);
@@ -156,6 +158,10 @@ function injectShadow(shader, w) {
   shader.uniforms.uSunMatrix = U.matrix;
   shader.uniforms.uSunReach = U.reach;
   shader.uniforms.uSunMove = U.move;
+  if (w.far) {
+    shader.uniforms.uSunFar = U.far;
+    shader.uniforms.uSunFarAt = U.farAt;
+  }
   shader.vertexShader = vs
     .replace('#include <shadowmap_pars_vertex>', `#include <shadowmap_pars_vertex>
   uniform mat4 uSunMatrix;
@@ -174,12 +180,15 @@ function injectShadow(shader, w) {
    * it can be with no gap between its reads: narrower, and a shadow's edge
    * that lay nearly along the texels was still a saw. Drawn tight again
    * after, so the edge stays a cel's and not a blur. */
-  const read = `
+  const turned = `
     vec3 a = vec3( ${f(1.28 * w.texel[0])}, ${f(0.52 * w.texel[1])}, 0.0 );
-    vec3 b = vec3( ${f(-0.52 * w.texel[0])}, ${f(1.28 * w.texel[1])}, 0.0 );
+    vec3 b = vec3( ${f(-0.52 * w.texel[0])}, ${f(1.28 * w.texel[1])}, 0.0 );`;
+  const read = `${turned}
     float lit = 0.25 * ( texture( uSunMap, vSunAt + a ) + texture( uSunMap, vSunAt - a )
       + texture( uSunMap, vSunAt + b ) + texture( uSunMap, vSunAt - b ) );
     lit = smoothstep( 0.18, 0.82, lit );`;
+  /* Past the part shown there is nothing, in the town, whose streets shut
+   * the view before it. */
   const reach = w.rolling ? `
     vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
     lit = max( lit, smoothstep( 0.7, 1.0, dot( r, r ) ) );` : '';
@@ -190,13 +199,43 @@ function injectShadow(shader, w) {
     vec2 e = abs( m.xy - 0.5 );
     lit = min( lit, max( texture( uSunMove, m ), step( 0.498, max( e.x, e.y ) ) ) );
 #endif` : '';
+  /* On an open map there is one read of a coarse map of all of it past there
+   * (`far` in sunWorld), or a tower's shadow would stop in a curve half way
+   * across the square. The two lie the same way to the light, so a place on
+   * one is a place on the other scaled and moved.
+   *
+   * And there most of the screen can be out past the near one, where the
+   * shadows this takes the place of asked nothing. So a pixel reads the map
+   * it is on and no other: one read of the six on a mountain across the
+   * valley, five beside the pilot. */
+  const open = `
+    vec2 r = ( vSunAt.xy - uSunReach.xy ) * uSunReach.zw;
+    float past = smoothstep( 0.7, 1.0, dot( r, r ) );
+    float lit = 1.0;
+    if ( past < 1.0 ) {${turned}
+      lit = 0.25 * ( textureLod( uSunMap, vSunAt + a, 0.0 ) + textureLod( uSunMap, vSunAt - a, 0.0 )
+        + textureLod( uSunMap, vSunAt + b, 0.0 ) + textureLod( uSunMap, vSunAt - b, 0.0 ) );
+      lit = smoothstep( 0.18, 0.82, lit );
+    }
+    if ( past > 0.0 ) {
+      lit = mix( lit, textureLod( uSunFar, vec3( vSunAt.xy * uSunFarAt.xy + uSunFarAt.zw, vSunAt.z - ${f(w.farBias)} ), 0.0 ), past );
+    }${w.movers ? `
+#ifdef USE_SHADOWMAP
+    vec3 m = vDirectionalShadowCoord[ 0 ].xyz;
+    vec2 e = abs( m.xy - 0.5 );
+    if ( max( e.x, e.y ) < 0.498 ) {
+      lit = min( lit, textureLod( uSunMove, vec3( m.xy, m.z + directionalLightShadows[ 0 ].shadowBias ), 0.0 ) );
+    }
+#endif` : ''}`;
   shader.fragmentShader = fs
     .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
   uniform highp sampler2DShadow uSunMap;
   uniform highp sampler2DShadow uSunMove;
-  uniform vec4 uSunReach;
+  uniform vec4 uSunReach;${w.far ? `
+  uniform highp sampler2DShadow uSunFar;
+  uniform vec4 uSunFarAt;` : ''}
   varying vec3 vSunAt;
-  float sunLit() {${read}${reach}${moving}
+  float sunLit() {${w.far ? open : read + reach + moving}
     return lit;
   }`)
     .replace('#include <lights_fragment_begin>',
@@ -204,14 +243,25 @@ function injectShadow(shader, w) {
   return true;
 }
 
-/* Asked by the toon hook in ./comic.js for every program it builds. */
+/* Asked by the toon hook in ./comic.js for every program it builds. Twice
+ * for some: a material whose own hook was read off another toon material
+ * (the kit's copies) runs that one's wrapper and then its own, and the
+ * second time there is nothing left to do. */
 export function sunInject(shader) {
-  if (!world) {
+  if (!world || shader.vertexShader.includes('vSunAir')) {
     return;
   }
   injectAir(shader, world);
   if (world.kept) {
     injectShadow(shader, world);
+  }
+}
+
+/* For an unlit material with a hook of its own that wants the air as well
+ * (../maps/sunny/palette.js): call this in it, and put sunKey in its key. */
+export function sunAirInject(shader) {
+  if (world) {
+    injectAir(shader, world);
   }
 }
 
@@ -223,6 +273,7 @@ export function clearSunWorld() {
   world = null;
   U.map.value = null;
   U.move.value = null;
+  U.far.value = null;
 }
 
 /*
@@ -406,7 +457,7 @@ function trianglesOf(o) {
  * the height the oval stops following the pilot up at, so from high over a
  * street its shadows are still there.
  */
-function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
+function makeKeptShadow(renderer, dir, casters, { size, span, bias }, to = { map: U.map, matrix: U.matrix }) {
   const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
   const up = new THREE.Vector3().crossVectors(dir, right);
   const toLight = new THREE.Matrix4().makeBasis(right, up, dir).transpose();
@@ -470,6 +521,8 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
       triangles: trianglesOf(o),
     });
     o.castShadow = false;
+    /* For the checks: whatever says this may never move again. */
+    o.userData.keptShadow = true;
   }
   if (!items.length) {
     all.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
@@ -593,8 +646,8 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
   }
 
   function show() {
-    U.map.value = front.target.depthTexture;
-    U.matrix.value.copy(front.matrix);
+    to.map.value = front.target.depthTexture;
+    to.matrix.value.copy(front.matrix);
   }
 
   /* The one map of a whole plot, now: while it loads, and when the browser
@@ -633,6 +686,10 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
 
   return {
     texel: [1 / w, 1 / h],
+    range,
+    /* Where the map being read lies across the light: its middle and half
+     * its width and height, in metres. */
+    lies: (out) => out.set(front.x, front.y, hx, hy),
     /* Once a frame, before the world is drawn. */
     step(focus) {
       tally.frameDraws = 0;
@@ -685,7 +742,8 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
       );
     },
     stats: () => ({
-      size: [w, h], maps: span ? 2 : 1, texel, range, casters: items.length, ...tally,
+      size: [w, h], maps: span ? 2 : 1, texel, range, casters: items.length,
+      largest: items.reduce((m, it) => Math.max(m, it.triangles), 0), ...tally,
     }),
     dispose() {
       renderer.domElement.removeEventListener('webglcontextrestored', onRestore);
@@ -718,7 +776,9 @@ function makeKeptShadow(renderer, dir, casters, { size, span, bias }) {
  *   sun      the world's key light
  *   dome     the sky's, and `fog` the colour the land goes to under it
  *   casters  what is never going to move, or null for a world with no shadows
- *   shadow   { size, span, bias, normalBias }: see makeKeptShadow
+ *   shadow   { size, span, bias, normalBias }: see makeKeptShadow. And for a
+ *            world with a span and long views, `far`: the width in texels of
+ *            one more map, of everything, drawn once and read past the span
  *
  * Returns { kept, step( focus ), stats, dispose }. On WebGL 1, which has no
  * depth comparison, the shadows and the dome stay as they were and only the
@@ -739,6 +799,8 @@ export function sunWorld(renderer, { look, sun, dome, fog, casters, shadow }) {
     kept: keep,
     movers,
     rolling: Boolean(keep && shadow.span),
+    far: Boolean(keep && shadow.span && shadow.far),
+    farBias: 0,
     normalBias: shadow ? shadow.normalBias : 0,
     /* One texel of the kept map, as a share of it. */
     texel: [0, 0],
@@ -748,8 +810,16 @@ export function sunWorld(renderer, { look, sun, dome, fog, casters, shadow }) {
     maps = makeKeptShadow(renderer, dir, casters, shadow);
     w.texel = maps.texel;
   }
+  let far = null;
+  if (w.far) {
+    far = makeKeptShadow(renderer, dir, casters, { size: shadow.far, span: null, bias: 0 }, { map: U.far, matrix: { value: new THREE.Matrix4() } });
+    /* What the near map's bias does not cover of a texel this much wider. */
+    w.farBias = (0.6 * far.stats().texel) / far.range;
+  }
+  const here = new THREE.Vector4();
+  const all = new THREE.Vector4();
   w.key = `|sun${[look.dir, look.warm, look.cool, look.airDensity, look.airMax, look.airHorizon,
-    keep ? 1 : 0, movers ? 1 : 0, w.rolling ? 1 : 0, w.normalBias, w.texel].join(',')}`;
+    keep ? 1 : 0, movers ? 1 : 0, w.rolling ? 1 : 0, w.normalBias, w.texel, ...(w.far ? [w.farBias] : [])].join(',')}`;
   world = w;
   const sky = gl2 ? sunDome(dome, w, fog) : null;
   if (movers) {
@@ -771,14 +841,25 @@ export function sunWorld(renderer, { look, sun, dome, fog, casters, shadow }) {
       if (maps) {
         maps.step(focus);
       }
+      if (far) {
+        far.step(focus);
+        maps.lies(here);
+        far.lies(all);
+        const sx = here.z / all.z;
+        const sy = here.w / all.w;
+        U.farAt.value.set(sx, sy, 0.5 - 0.5 * sx + (here.x - all.x) / (2 * all.z), 0.5 - 0.5 * sy + (here.y - all.y) / (2 * all.w));
+      }
     },
-    stats: () => (maps ? maps.stats() : null),
+    stats: () => (maps ? { ...maps.stats(), ...(far ? { far: far.stats() } : null) } : null),
     dispose() {
       if (sky) {
         sky.dispose();
       }
       if (maps) {
         maps.dispose();
+      }
+      if (far) {
+        far.dispose();
       }
       if (movers) {
         sun.shadow.map.depthTexture.dispose();

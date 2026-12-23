@@ -42,8 +42,14 @@ export async function attachComposer(shell, map, q) {
   const d = shell.resize();
   post.setSize(d.w, d.h);
   /* The scene's programs, linked now and against the composer's own target,
-   * which is what its frames draw into: see render/warm.js. */
-  await warmPrograms(shell.renderer, map.scene, shell.camera, post.composer.renderTarget1);
+   * which is what its frames draw into: see render/warm.js. With the new art
+   * style on, its last pass links them instead: `dress` in
+   * ../render/scene.js. */
+  if (!map.newArt) {
+    await warmPrograms(shell.renderer, map.scene, shell.camera, post.composer.renderTarget1);
+  }
+  const { dress } = map;
+  map.dress = () => dress(post);
   const sceneDispose = map.dispose;
   map.post = post;
   map.dispose = () => {

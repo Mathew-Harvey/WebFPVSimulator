@@ -126,10 +126,12 @@ export const SKIES = {
     sun: { color: 0xffe2b4, intensity: 3.85, at: [50, 44, 40], soft: 1 },
     fill: { color: 0x9db4ee, intensity: 0.94, at: [-46, 34, -34] },
     bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
-    hemi: { sky: 0xc4d4f4, ground: 0xa8a888, intensity: 1.44 },
-    fog: { color: 0xb2caea, near: 1, far: 3.1 },
+    hemi: { sky: 0xcad8f2, ground: 0xb0ae92, intensity: 1.5 },
+    fog: { color: 0xccd8e6, near: 1, far: 1.9 },
+    /* how thick it lies in the low ground */
+    mist: 0.52,
     sky: {
-      top: 0x2468c4, mid: 0x7cb6ee, haze: 0xffe6c4, bands: 26,
+      top: 0x4a84c8, mid: 0xa6c8e8, haze: 0xffecd2, bands: 26,
       cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
     },
     hills: {
@@ -172,10 +174,11 @@ export const SKIES = {
     fill: { color: 0x8fa6e4, intensity: 1.0, at: [-46, 34, -34] },
     bounce: { color: 0xb8c49c, intensity: 0.3, at: [8, -18, 30] },
     hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.38 },
-    fog: { color: 0xa2bce0, near: 1, far: 2.6 },
+    fog: { color: 0xabbdd2, near: 1, far: 2.3 },
+    mist: 0.36,
     sky: {
-      top: 0x265493, mid: 0x68a0d6, haze: 0xf2ead2, bands: 26,
-      cloud: 0xf0f2f4, cloudOpacity: 0.96, cloudShade: 0x7d90b8, cloudShadeOpacity: 0.8,
+      top: 0x2f5486, mid: 0x7f9fc0, haze: 0xffeec4, bands: 26,
+      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x5d6f94, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x6d7fa4,
     },
     hills: {
       far: 0x8fa9c8, near: 0x5f7fa2, rides: true,

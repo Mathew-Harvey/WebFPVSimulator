@@ -528,6 +528,7 @@
     'src/maps/gtring/reiho.js',
     'src/maps/gtring/ridge.js',
     'src/maps/gtring/rubber.js',
+    'src/maps/gtring/sheds.js',
     'src/maps/gtring/sights.js',
     'src/maps/gtring/sliders.js',
     'src/maps/gtring/swept.js',

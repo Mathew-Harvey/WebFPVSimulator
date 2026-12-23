@@ -33,6 +33,9 @@ import { Frame, spell, SURFACE } from './kit.js';
 import {
   clear, cutBack, fence, footbridge, has, mast, pits, shade, terrace, walkway,
 } from './places.js';
+import {
+  chalet, dice, encamp, lodge, parasol, plot, sunPanels, wallOf, works,
+} from './sheds.js';
 
 const WHITE = 0xf2eee6;
 const STEEL = 0x9aa0ac;
@@ -64,6 +67,70 @@ function face(B, P, want, c, k = 'plain', uv = null, fine = false) {
 /* ------------------------------------------------------------------ */
 /* The old bankings                                                    */
 /* ------------------------------------------------------------------ */
+
+/*
+ * THE BACK OF IT, one bay from e to f: the wall set in under a deep lip in
+ * its own shade, a leaning post at each bay with a foot, a beam across half
+ * way up, an old rail along the top. Where rain has run down it is stained,
+ * and ivy has come over in places. `k` is which bay of the eleven it is.
+ */
+function arcade(Y, e, f, top, g0, g1, c, k) {
+  const { B } = Y;
+  const want = [e.nx, 0, e.nz];
+  const on = (q, t, d, y) => [top[0][0] + (top[1][0] - top[0][0]) * t + q.nx * d, y, top[0][2] + (top[1][2] - top[0][2]) * t + q.nz * d];
+  const h0 = top[0][1];
+  const h1 = top[1][1];
+  const tall = Math.min(h0 - g0, h1 - g1);
+  face(B, [on(e, 0, 0, g0), on(f, 1, 0, g1), on(f, 1, 0, h1 - 0.5), on(e, 0, 0, h0 - 0.5)], want, shade(c, 0.66), 'panel');
+  /* the lip, thick, and its shadow side */
+  face(B, [on(e, 0, 1.25, h0 - 0.62), on(f, 1, 1.25, h1 - 0.62), on(f, 1, 1.25, h1), on(e, 0, 1.25, h0)], want, shade(c, 1.1));
+  face(B, [on(e, 0, 0, h0), on(f, 1, 0, h1), on(f, 1, 1.25, h1), on(e, 0, 1.25, h0)], [0, 1, 0], shade(c, 1.06));
+  face(B, [on(e, 0, 0, h0 - 0.95), on(f, 1, 0, h1 - 0.95), on(f, 1, 1.25, h1 - 0.62), on(e, 0, 1.25, h0 - 0.62)], [0, -1, 0], shade(c, 0.5));
+  /* the post between this bay and the last, wider at its foot */
+  const F = new Frame(B, top[0][0], top[0][2], e.nx, e.nz, 0);
+  const w = 0.34;
+  const P = shade(c, 1);
+  const y = h0 - 0.62;
+  const foot = tall > 2.6 ? 1.5 : 0.9;
+  F.quad(P, [foot, g0, w], [foot, g0, -w], [0.95, y, -w], [0.95, y, w], 'panel');
+  F.quad(shade(c, 0.84), [foot, g0, -w], [0, g0, -w], [0, y, -w], [0.95, y, -w], 'panel');
+  F.quad(shade(c, 0.84), [0, g0, w], [foot, g0, w], [0.95, y, w], [0, y, w], 'panel');
+  if (tall > 3) {
+    const b = 0.5;
+    const m0 = g0 + (h0 - g0) * 0.52;
+    const m1 = g1 + (h1 - g1) * 0.52;
+    face(B, [on(e, 0, b, m0), on(f, 1, b, m1), on(f, 1, b, m1 + 0.34), on(e, 0, b, m0 + 0.34)], want, shade(c, 0.94));
+    face(B, [on(e, 0, 0, m0 + 0.34), on(f, 1, 0, m1 + 0.34), on(f, 1, b, m1 + 0.34), on(e, 0, b, m0 + 0.34)], [0, 1, 0], shade(c, 1.05));
+  }
+  /* ivy over the lip and down it, leaf on leaf, two greens and a dark */
+  if (k % 11 < 5) {
+    const n = 5 + (k % 3);
+    for (let q = 0; q < n; q += 1) {
+      const m = 0.06 + ((q + 0.5) / n) * 0.88;
+      const drop = tall * (0.2 + 0.13 * ((q * 5 + k * 3) % 5));
+      const H = h0 + (h1 - h0) * m + 0.16;
+      const u = 0.09 + 0.025 * ((q * 3 + k) % 3);
+      const g = [0x5c8a44, 0x7ea04c, 0x48743e][(q + k) % 3];
+      const rows = Math.max(2, Math.round(drop / 0.62));
+      for (let r = 0; r < rows; r += 1) {
+        const w0 = u * (1 - (0.7 * r) / rows);
+        const y0 = H - (drop * r) / rows;
+        const y1 = y0 - (drop / rows) * 1.5;
+        const o = m + (((r * 7 + q * 5) % 5) - 2) * 0.012;
+        const d = 1.3 + 0.03 * (r % 2) + 0.02 * (q % 2);
+        face(B, [on(e, o - w0, d, y0), on(f, o, d + 0.05, y1), on(f, o + w0, d, y0 - 0.1), on(f, o, d, y0 + 0.2)], want, r % 2 ? g : shade(g, 1.16));
+      }
+    }
+  } else if (k % 3 === 0) {
+    face(B, [on(e, 0.42, 0.03, g0 + tall * 0.2), on(f, 0.5, 0.03, g0 + tall * 0.2), on(f, 0.62, 0.03, h0 - 1), on(e, 0.34, 0.03, h0 - 1)], want, shade(c, 0.52));
+  }
+  /* the rail along the lip, rusty */
+  const rust = 0x9a5a3c;
+  face(B, [on(e, 0, 1.1, h0 + 0.86), on(f, 1, 1.1, h1 + 0.86), on(f, 1, 1.1, h1 + 0.98), on(e, 0, 1.1, h0 + 0.98)], want, rust);
+  face(B, [on(e, 0, 1.08, h0 + 0.86), on(f, 1, 1.08, h1 + 0.86), on(f, 1, 1.08, h1 + 0.98), on(e, 0, 1.08, h0 + 0.98)], [-want[0], 0, -want[2]], rust);
+  F.box(rust, 1.03, 1.15, -0.05, 0.05, h0, h0 + 0.98, { bare: 't' });
+  B.cap('dhConcrete', on(e, 0, 1.1, h0 + 0.7), on(f, 1, 1.1, h1 + 0.7), 0.26, { draw: false, name: 'old banking', kind: 'wall' });
+}
 
 /*
  * A LENGTH OF OLD BANKING through `cuts`, each { x, z, nx, nz, w, low, up }:
@@ -128,10 +195,7 @@ function banking(Y, cuts, o = {}) {
         continue;
       }
       if (a.up + a.low - g0 > 1.1) {
-        face(B, [[top[0][0], g0, top[0][2]], [top[1][0], g1, top[1][2]], out(top[1], 0, top[1][1] - 0.5), out(top[0], 0, top[0][1] - 0.5)], [e.nx, 0, e.nz], shade(c, 0.8), 'panel');
-        /* a rib */
-        const F = new Frame(B, top[0][0] + e.nx * 0.3, top[0][2] + e.nz * 0.3, e.nx, e.nz, 0);
-        F.box(shade(c, 0.92), -0.3, 0.45, -0.22, 0.22, g0, top[0][1] - 0.4, { k: 'panel', bare: 't' });
+        arcade(Y, e, f, top, g0, g1, c, (i * 7 + j * 3) % 11);
         const h = (top[0][1] + g0) / 2;
         B.cap('dhConcrete', [top[0][0] - e.nx * 0.5, h, top[0][2] - e.nz * 0.5], [top[1][0] - e.nx * 0.5, h, top[1][2] - e.nz * 0.5], Math.min(1.4, Math.max(0.4, (top[0][1] - g0) / 2)), { draw: false, name: 'old banking', kind: 'wall' });
       }
@@ -140,7 +204,11 @@ function banking(Y, cuts, o = {}) {
       const h0 = Y.foot(lo[0][0], lo[0][2]) - 0.6;
       const h1 = Y.foot(lo[1][0], lo[1][2]) - 0.6;
       if (lo[0][1] - h0 > 0.7) {
-        face(B, [[lo[0][0], h0, lo[0][2]], [lo[1][0], h1, lo[1][2]], lo[1], lo[0]], [-e.nx, 0, -e.nz], shade(c, 0.88), 'panel');
+        if (lo[0][1] - h0 > 2.4 && lo[1][1] - h1 > 2.4) {
+          arcade(Y, { nx: -e.nx, nz: -e.nz }, { nx: -f.nx, nz: -f.nz }, lo, h0, h1, c, (i * 5 + j * 3) % 11);
+        } else {
+          face(B, [[lo[0][0], h0, lo[0][2]], [lo[1][0], h1, lo[1][2]], lo[1], lo[0]], [-e.nx, 0, -e.nz], shade(c, 0.88), 'panel');
+        }
       }
     }
   }
@@ -1030,6 +1098,115 @@ function bow(Y, t) {
   Y.claim(t);
 }
 
+/*
+ * THE LONG LOW HOUSE at the end of the pits, where the guests are: below, a
+ * colonnade with the teams' stores behind it, doors up, crates and carts
+ * about; over it two decks of rooms with glass fronts and people out on the
+ * rail; a white roof far out over all of it with its name along the edge.
+ */
+function pavilion(Y, t, o = {}) {
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    return false;
+  }
+  const { R } = Y;
+  const F = Y.frame(t, 'front', cut);
+  const [v0, v1] = cut;
+  const L = t.along;
+  const f = Math.min(-0.8, F.lo - 1);
+  const [HUE, PALE, TRIM] = o.hues;
+  const floors = Math.max(1, Math.round((t.high - 5.4) / 3.5));
+  const g = 4.6;
+  const set = Math.min(3.6, (v1 - v0) * 0.2);
+  const top = g + floors * 3.5;
+  const n = Math.max(3, Math.round((2 * L) / 7.4));
+  const w = (2 * L) / n;
+  const wall = 0xe9e4d8;
+  F.box(wall, -L, L, v0 + set, v1, f, top, { k: 'plain', bare: 'ft' });
+  F.solid(-L, L, v0 + set, v1, f, top, 'hall');
+  F.quad(0xb4aeaa, [-L, 0.05, v0 + set], [L, 0.05, v0 + set], [L, 0.05, v0 - 1.2], [-L, 0.05, v0 - 1.2], 'panel');
+  /* the stores and the rooms, bay by bay */
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * w;
+    const b = a + w;
+    const u = a + w / 2;
+    const v = v0 + set;
+    const hue = [HUE, TRIM, 0x24407e, GOLD, 0x1f8f86, 0xf08a3c][(k * 5) % 6];
+    F.quad(wall, [b, -0.8, v], [a, -0.8, v], [a, g, v], [b, g, v], 'plain');
+    if (k % 4 === 3) {
+      F.quad(0xffffff, [b - 0.4, 0.2, v - 0.06], [a + 0.4, 0.2, v - 0.06], [a + 0.4, 3.7, v - 0.06], [b - 0.4, 3.7, v - 0.06], 'glass');
+      F.box(hue, a + 0.6, b - 0.6, v - 1.7, v, 3.1, 3.25, { under: true });
+    } else {
+      /* a store with its door up: its dark inside, shelves, a stripe */
+      F.quad(0x35323f, [b - 0.5, 0.06, v - 0.05], [a + 0.5, 0.06, v - 0.05], [a + 0.5, 3.5, v - 0.05], [b - 0.5, 3.5, v - 0.05]);
+      F.box(hue, a + 0.4, b - 0.4, v - 0.34, v, 2.95, 3.75, { k: 'shutter' });
+      F.quad(0xf2eee6, [b - 1, 0.06, v - 0.07], [b - 1.2, 0.06, v - 0.07], [b - 1.2, 2.9, v - 0.07], [b - 1, 2.9, v - 0.07]);
+      F.box(hue, a + 0.8, a + 2.4, v - 0.7, v - 0.05, 0.05, 1.9, { k: 'shutter' });
+      F.box(0xb98a56, a + 2.7, a + 3.9, v - 0.9, v - 0.05, 0.05, 1.05, { k: 'boards' });
+      F.box(0x4f6f9e, a + 2.8, a + 3.6, v - 0.8, v - 0.05, 1.05, 1.7, { k: 'boards' });
+      if (k % 4 === 1) {
+        Y.person(F, u + 1.2, 0.05, v - 1.2, false);
+        Y.person(F, u + 2, 0.05, v - 1.6, false);
+      }
+    }
+    F.dress(() => {
+      F.box(NAVY, u - 0.5, u + 0.5, v - 0.09, v, 3.85, 4.45, { bare: 'b' });
+      F.quad(0xfff2cf, [u + 1.4, g - 0.12, v - 1.8], [u - 1.4, g - 0.12, v - 1.8], [u - 1.4, g - 0.12, v - 1.5], [u + 1.4, g - 0.12, v - 1.5], 'lamp');
+    });
+    for (let q = 0; q < floors; q += 1) {
+      const y = g + 0.35 + q * 3.5;
+      F.quad(0xffffff, [b - 0.16, y, v], [a + 0.16, y, v], [a + 0.16, y + 2.9, v], [b - 0.16, y + 2.9, v], 'glass');
+      F.box(PALE, a - 0.16, a + 0.16, v - 0.5, v + 0.02, y - 0.35, y + 3.2, { bare: 't' });
+      F.box(q ? TRIM : HUE, a + 0.16, b - 0.16, v - 0.03, v + 0.02, y + 2.9, y + 3.2, { bare: 'tb' });
+      for (let x = a + 0.6; x < b - 0.5; x += 0.9) {
+        if (R.chance(q ? 0.3 : 0.5)) {
+          Y.person(F, x, y - 0.02, v0 + 0.7 + R.range(-0.2, 0.7), R.chance(0.3));
+        }
+      }
+    }
+  }
+  for (let q = 0; q < floors; q += 1) {
+    const y = g + q * 3.5;
+    F.box(PALE, -L - 0.3, L + 0.3, v0, v0 + set, y, y + 0.33, { under: true, low: 0xa8a29a });
+    F.solid(-L - 0.3, L + 0.3, v0, v0 + set, y, y + 0.33, 'hall deck');
+    F.box(q ? TRIM : HUE, -L - 0.32, L + 0.32, v0 - 0.05, v0, y - 0.05, y + 0.4, {});
+    F.quad(0xa9cfe0, [L, y + 0.4, v0 + 0.05], [-L, y + 0.4, v0 + 0.05], [-L, y + 1.3, v0 + 0.05], [L, y + 1.3, v0 + 0.05]);
+    F.box(STEEL, -L, L, v0 + 0.02, v0 + 0.12, y + 1.3, y + 1.4, {});
+    F.solid(-L, L, v0, v0 + 0.15, y + 0.3, y + 1.4, 'hall rail');
+  }
+  for (let k = 0; k <= n; k += 1) {
+    const u = Math.max(-L + 0.2, Math.min(L - 0.2, -L + k * w));
+    F.box(PALE, u - 0.2, u + 0.2, v0 + 0.3, v0 + 0.7, f, top, { bare: 't' });
+    F.solid(u - 0.2, u + 0.2, v0 + 0.3, v0 + 0.7, f, top, 'hall column');
+  }
+  /* the roof, out over the decks, its edge a line of colour */
+  F.box(0xf3f0ea, -L - 1.4, L + 1.4, v0 - 2.2, v1 + 0.8, top, top + 0.5, { topK: 'sheet', under: true, low: 0xb9b2a8 });
+  F.solid(-L - 1.4, L + 1.4, v0 - 2.2, v1 + 0.8, top, top + 0.5, 'hall roof');
+  F.box(HUE, -L - 1.42, L + 1.42, v0 - 2.3, v0 - 2.2, top - 0.1, top + 0.24, {});
+  F.box(NAVY, -9.2, 9.2, v0 - 2.05, v0 - 1.85, top + 0.5, top + 2.1, {});
+  Y.board(F, 0, top + 1.3, v0 - 2.08, 17.4, 1.36, 'ring');
+  for (let k = 0; k <= 8; k += 1) {
+    Y.flag(F, -L + 2 + (k * (2 * L - 4)) / 8, top + 0.5, v1 - 1, 5, Y.tools.teams[k % Y.tools.teams.length]);
+  }
+  works(Y, F, {
+    L, v0: v0 + set, v1, f, H: top, wall, hue: HUE, front: false, near: 200, flat: top + 0.5, word: 'webfpv',
+  });
+  /* out in front of it: tables, and what a store has at its door */
+  for (let k = 0; k < n; k += 2) {
+    const T = F.to(-L + (k + 0.3) * w, v0 - 3);
+    const p = F.at(-L + (k + 0.3) * w, 0, v0 - 3);
+    if (clear(Y.C, p[0], p[2]) > 5) {
+      T.y = Y.foot(p[0], p[2]);
+      parasol(T, k % 4 ? HUE : TRIM);
+      Y.person(T, 1.1, 0, 0.2, false);
+      Y.person(T, -1, 0, 0.5, false);
+    }
+  }
+  Y.claim(t, 2);
+  Y.note('hall');
+  return true;
+}
+
 function parco(Y) {
   const { C, B } = Y;
   const old = [];
@@ -1080,6 +1257,9 @@ function parco(Y) {
         pits(Y, t, { body: 0xe4e4e2, roof: 0xcdd3da, lip: 0x2f7f68, setback: 4.5 });
         return true;
       }
+      if (has(t, /big hospitality hall/)) {
+        return pavilion(Y, t, { hues: [0x2f7f68, 0xf2eee6, 0xd9372f] });
+      }
       return false;
     },
     rest() {
@@ -1128,10 +1308,20 @@ function parco(Y) {
       const F = new Frame(B, p.x, p.z, p.hx, p.hz, p.y);
       for (const [v, o] of [[-L, -1], [R, 1]]) {
         const q = [v, v + o * 1.2].sort((a, b) => a - b);
-        F.box(shade(CONCRETE, 0.92), -w / 2, w / 2, q[0], q[1], -1.4, 5.6, { k: 'panel' });
+        F.box(shade(CONCRETE, 0.72), -w / 2, w / 2, q[0], q[1], -1.4, 5.6, { k: 'panel' });
         F.solid(-w / 2, w / 2, q[0], q[1], -1.4, 5.6, 'old banking');
+        /* whitewashed to the height of a car, a red band over it, and a
+         * post every four metres under a beam: an arcade, not a wall */
+        const near = o > 0 ? q[0] : q[1];
+        const side = (a, b) => (o > 0 ? [near - b, near - a] : [near + a, near + b]);
+        F.box(0xf2ebdc, -w / 2, w / 2, ...side(0, 0.12), -1.2, 1.5, {});
+        F.box(RED, -w / 2, w / 2, ...side(0, 0.14), 1.5, 1.86, {});
+        F.box(shade(CONCRETE, 1.08), -w / 2, w / 2, ...side(0, 0.5), 4.7, 5.6, { under: true, low: shade(CONCRETE, 0.6) });
         for (let u = -w / 2 + 0.4; u <= w / 2; u += 4) {
-          F.box(CONCRETE, u - 0.35, u + 0.35, o > 0 ? q[0] - 0.4 : q[1], o > 0 ? q[0] : q[1] + 0.4, -1.2, 5.4, { bare: 't' });
+          F.box(shade(CONCRETE, 1.05), u - 0.35, u + 0.35, ...side(0, 0.4), -1.2, 4.7, { bare: 't', k: 'panel' });
+          if (u + 4 < w / 2) {
+            Y.board(F, u + 2, 0.72, near - o * 0.14, 3, 0.75, ['ringS', 'fly', 'bolt', 'tengu'][Math.round(u + 9) % 4], o > 0 ? 'f' : 'b');
+          }
         }
       }
       Y.board(F, -w / 2 - 0.35, 6.5, (R - L) / 2, Math.min(13.4, L + R - 2), 1, 'webfpv', 'l');
@@ -1150,6 +1340,176 @@ function parco(Y) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Ardennes                                                            */
+/* ------------------------------------------------------------------ */
+
+/* A RACING HELMET as big as a house, on the bank: the shell in its bands,
+ * the dark visor looking at the road, a foot under it. */
+function helmet(Y, t) {
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    return false;
+  }
+  const F = Y.frame(t, 'high', cut).to(0, (cut[0] + cut[1]) / 2);
+  const r = Math.min(4.2, t.high * 0.56);
+  const red = has(t, /all red/);
+  const [A, C, D] = red ? [0xd9372f, 0xf2eee6, 0x24365f] : [0xf2eee6, 0x7fc4a4, 0x2d5fa8];
+  const at = (e) => [Math.cos(e) * r, r * 0.86 + Math.sin(e) * r];
+  const N = 10;
+  const rings = [];
+  for (let k = 0; k <= N; k += 1) {
+    rings.push(at(-0.9 + ((Math.PI / 2 + 0.9) * k) / N));
+  }
+  rings[N][0] = 0;
+  F.lathe([D, D, C, C, A, A, A, C, D, A], 0, 0, rings, 22);
+  F.lathe([DARK, DARK], 0, 0, [[r * 0.74, -1.2], [r * 0.74, 0.12], [r * 0.6, 0.2]], 16);
+  /* the visor, a hand out from the shell, and its frame */
+  const v = (e, k) => [Math.cos(e) * r * k, r * 0.86 + Math.sin(e) * r * k];
+  F.lathe([0x1b2136, 0x35507c, 0x86b4d8], 0, 0, [v(-0.22, 1.03), v(0.02, 1.05), v(0.24, 1.05), v(0.42, 1.03)], 14, 'plain', { from: -Math.PI / 2 + 1.05, turn: 2.1 });
+  F.lathe([red ? 0xf2eee6 : DARK], 0, 0, [v(0.42, 1.035), v(0.52, 1.02)], 14, 'plain', { from: -Math.PI / 2 + 1.12, turn: 2.24 });
+  F.lathe([red ? 0xf2eee6 : DARK], 0, 0, [v(-0.32, 1.02), v(-0.22, 1.035)], 14, 'plain', { from: -Math.PI / 2 + 1.12, turn: 2.24 });
+  F.rod('giant helmet', [0, r * 0.84, 0], [0, r * 0.9, 0], r * 0.98);
+  seen(Y, F, 9, -r, t.s - 75);
+  Y.claim(t, 1.5);
+  Y.note('helmet');
+  return true;
+}
+
+/* A roof laid over the old pits' own: half a barrel, or a row of teeth. */
+function oldRoof(Y, P, c, barrel, high) {
+  const { F, v0, v1, L } = P;
+  const y = high;
+  if (barrel) {
+    const n = 8;
+    const m = (v0 - 2.8 + v1) / 2;
+    const w = (v1 - v0 + 3) / 2;
+    const at = (k, u, d = 0) => [u, y + Math.sin((k / n) * Math.PI) * (w * 0.42 + d), m - Math.cos((k / n) * Math.PI) * (w + d)];
+    for (let k = 0; k < n; k += 1) {
+      const run = (w * 3.1) / n;
+      F.quad(shade(c, 1 + 0.03 * k), at(k, L + 0.8), at(k, -L - 0.8), at(k + 1, -L - 0.8), at(k + 1, L + 0.8), 'sheet', [0, 0, 2 * L, 0, 2 * L, run, 0, run]);
+      for (const s of [-1, 1]) {
+        const q = [at(k, s * L), at(k + 1, s * L), [s * L, y, at(k + 1, 0)[2]], [s * L, y, at(k, 0)[2]]];
+        F.quad(0xe4dfd6, ...(s < 0 ? [q[3], q[2], q[1], q[0]] : [q[2], q[3], q[0], q[1]]), 'office');
+      }
+    }
+    F.rod('pit roof', [-L + 1, y + w * 0.1, m], [L - 1, y + w * 0.1, m], w * 0.36);
+    return;
+  }
+  const n = Math.max(3, Math.round((2 * L) / 8));
+  const e = (2 * L) / n;
+  for (let k = 0; k < n; k += 1) {
+    const a = -L + k * e;
+    F.quad(k % 2 ? c : shade(c, 0.93), [a, y, v1], [a + e * 0.72, y + 2.5, v1], [a + e * 0.72, y + 2.5, v0 - 2.6], [a, y, v0 - 2.6], 'sheet');
+    F.quad(0x8fb6d6, [a + e * 0.72, y + 2.5, v1], [a + e, y, v1], [a + e, y, v0 - 2.6], [a + e * 0.72, y + 2.5, v0 - 2.6]);
+    F.quad(0xf3eee2, [a + e, y, v0 - 2.62], [a, y, v0 - 2.62], [a + e * 0.72, y + 2.5, v0 - 2.62], [a + e * 0.72, y + 2.5, v0 - 2.62]);
+    F.bar(RED, [a, y, v0 - 2.7], [a + e * 0.72, y + 2.5, v0 - 2.7], 0.3);
+    F.bar(RED, [a + e * 0.72, y + 2.5, v0 - 2.7], [a + e, y, v0 - 2.7], 0.3);
+    F.quad(0xd8d2c8, [a, y, v1 + 0.02], [a + e, y, v1 + 0.02], [a + e * 0.72, y + 2.5, v1 + 0.02], [a + e * 0.72, y + 2.5, v1 + 0.02]);
+  }
+  F.solid(-L, L, v0 - 2.6, v1, y, y + 1.4, 'pit roof');
+}
+
+/* No trees between a thing and the road, a strip as wide as it is, or
+ * nobody ever sees what was put there to be seen. */
+function seen(Y, F, wide, from, s) {
+  if (s !== undefined) {
+    /* and none on the line from where a driver first looks for it */
+    const q = pointAt(s, 0, {});
+    const l = Math.hypot(q.x - F.x, q.z - F.z);
+    for (let k = 4; k < l; k += 6) {
+      for (const o of [-5, 0, 5]) {
+        const x = F.x + ((q.x - F.x) * k) / l - ((q.z - F.z) * o) / l;
+        const z = F.z + ((q.z - F.z) * k) / l + ((q.x - F.x) * o) / l;
+        if (clear(Y.C, x, z) > 0) {
+          Y.B.clear.push([x, z]);
+        }
+      }
+    }
+  }
+  for (let v = from; v > from - 60; v -= 7) {
+    for (let u = -wide; u <= wide; u += 7) {
+      const p = F.at(u, 0, v);
+      if (clear(Y.C, p[0], p[2]) < 0) {
+        return;
+      }
+      Y.B.clear.push([p[0], p[2]]);
+    }
+  }
+}
+
+function ardennes(Y) {
+  return {
+    take(t) {
+      if (t.kind === 'building' && has(t, /old race control/)) {
+        /* three floors in cream with a glass box on its roof, not a slab */
+        const cut = cutBack(Y.C, t);
+        if (!cut) {
+          return false;
+        }
+        const F = Y.frame(t, 'mid', cut);
+        const [v0, v1] = cut;
+        const L = t.along;
+        const f = Math.min(-0.8, F.lo - 1);
+        F.box(0xefe7d6, -L, L, v0, v1, f, 7.4, { k: 'office', solid: 'building' });
+        F.box(0xd9372f, -L - 0.2, L + 0.2, v0 - 0.2, v1 + 0.2, 7.4, 7.9, { topK: 'plain' });
+        for (let k = 0; k <= 4; k += 1) {
+          const u = -L + (k * 2 * L) / 4;
+          F.box(0xf7f2e6, u - 0.3, u + 0.3, v0 - 0.35, v0, f, 7.4, { bare: 'bt' });
+        }
+        F.box(0xf7f2e6, -L, L, v0 - 0.9, v0, 3.2, 3.6, { under: true, bare: 'b' });
+        F.box(0xefe7d6, -L * 0.52, L * 0.2, v0 + 1, v1 - 1, 7.9, 12.2, { k: 'glass', topK: 'plain', solid: 'building' });
+        F.box(0x4a4e5e, -L * 0.52 - 0.7, L * 0.2 + 0.7, v0 + 0.3, v1 - 0.3, 12.2, 12.7, { under: true, solid: 'building' });
+        F.box(NAVY, L * 0.26, L * 0.95, v0 - 0.05, v0 + 0.15, 7.9, 9.3, {});
+        Y.board(F, L * 0.6, 8.6, v0 - 0.08, Math.min(8, L * 0.66), 1.1, 'ringS');
+        Y.flag(F, -L * 0.16, 12.7, (v0 + v1) / 2, 6, Y.tools.teams[1]);
+        Y.claim(t);
+        Y.note('block');
+        return true;
+      }
+      if (t.kind === 'tower' && has(t, /racing helmet/)) {
+        return helmet(Y, t);
+      }
+      if (t.kind === 'pits' && has(t, /old pits/)) {
+        const barrel = has(t, /barrel/);
+        const P = pits(Y, t, {
+          body: 0xf0e9dc, roof: barrel ? 0x3a5480 : 0xd8d4ca, lip: 0xd9372f, setback: 2.6, glass: false, lane: false,
+        });
+        if (P) {
+          oldRoof(Y, P, barrel ? 0x3f5c8c : 0xf0ece4, barrel, Math.max(t.high, 5.4) + 0.35);
+        }
+        return true;
+      }
+      if (t.kind === 'building' && has(t, /old house|old low house|square house|white house at/)) {
+        const cut = cutBack(Y.C, t);
+        if (!cut) {
+          return false;
+        }
+        lodge(Y, t, Y.frame(t, 'mid', cut), cut, {
+          stone: true, wall: 0xf3eee2, roof: has(t, /red tiled/) ? 0xa8493a : 0x434859, steep: 0.86,
+        });
+        Y.claim(t);
+        Y.note('house');
+        return true;
+      }
+      return false;
+    },
+    rest() {
+      /* chalets among the trees, where they look down on the road: [s, side,
+       * how far behind the wall] */
+      for (const [s, sg, d, k] of [
+        [420, -1, 30, 1], [640, -1, 16, 1], [1496, -1, 14, 1.1], [1530, 1, 14, 1], [2430, -1, 16, 1.1], [2466, -1, 22, 1], [2620, 1, 16, 1], [2760, -1, 15, 1.1], [3330, -1, 16, 1.15], [3390, 1, 18, 1], [3980, -1, 22, 1], [4560, -1, 18, 1.1], [5080, -1, 18, 1], [5380, 1, 22, 1], [6240, 1, 18, 1.1], [6330, 1, 20, 1], [6700, -1, 18, 1],
+      ]) {
+        const F = plot(Y, s, sg, d, 7, { wood: true, slope: 3.4 });
+        if (F) {
+          chalet(Y, F, k);
+          seen(Y, F, 6, -8, s - 60);
+        }
+      }
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Eifel, the short one and the long                                   */
 /* ------------------------------------------------------------------ */
 
@@ -1161,6 +1521,7 @@ function parco(Y) {
  */
 function castle(Y, x, z, k, hill) {
   const { B } = Y;
+  const first = B.fab.length;
   const y = hill ? hill.top : Y.foot(x, z) + 0.5;
   const F = new Frame(B, x, z, 0.94, 0.34, y);
   F.long = 40;
@@ -1220,6 +1581,8 @@ function castle(Y, x, z, k, hill) {
   F.quad(RED, [0.1, 31 * k, 0], [3.4 * k, 31 * k, 0.4], [3.4 * k, 32.8 * k, 0.4], [0.1, 32.8 * k, 0]);
   F.quad(RED, [3.4 * k, 31 * k, 0.4], [0.1, 31 * k, 0], [0.1, 32.8 * k, 0], [3.4 * k, 32.8 * k, 0.4]);
   B.plots.push({ x, z, hx: 1, hz: 0, a: r + 4, c: r + 4 });
+  /* and once more to be seen from a mile off (./fabric.js keepMesh) */
+  B.keep = B.fab.slice(first);
 }
 
 /* A COASTER'S TRACK through `pts` [u, y, v]: two white rails and a spine
@@ -1338,6 +1701,31 @@ function crescent(Y, t) {
       M.quad(c, at(a, r, F.lo - 1), at(b, r, F.lo - 1), at(b, r, h), at(a, r, h), 'panel');
       M.quad(c, at(b, r, F.lo - 1), at(a, r, F.lo - 1), at(a, r, h), at(b, r, h), 'panel');
     }
+    /* its two ends, stepped as the rows are, in a colour with a name on */
+    for (const [e, i] of [[a, 0], [b, n - 1]]) {
+      if (k !== i) {
+        continue;
+      }
+      for (let r = 0; r < rows; r += 1) {
+        const q0 = r0 + ((r1 - r0) * r) / rows;
+        const q1 = r0 + ((r1 - r0) * (r + 1)) / rows;
+        const h = 1.6 + ((top - 1.6) * r) / rows;
+        const P = [at(e, q0, F.lo - 1), at(e, q1, F.lo - 1), at(e, q1, h + 0.7), at(e, q0, h + 0.7)];
+        M.quad(r % 4 === 3 ? 0xf2eee6 : 0x24407e, ...(k ? P : [P[1], P[0], P[3], P[2]]));
+      }
+    }
+    /* its curved back, which is what most of the lap sees of it: doors,
+     * three rows of windows and a stripe, like any house of that size */
+    {
+      const m = (a + b) / 2;
+      const p = at(m, r1 * Math.cos((b - a) / 2) + 0.03, 0);
+      const G = M.to(p[0], p[2], 0, Math.PI - m);
+      const half = r1 * Math.sin((b - a) / 2);
+      const q = G.at(0, 0, 0);
+      wallOf(Y, G, half, 'b', {
+        f: F.lo - 1, H: top + 1.2, wall: 0xe4e0da, near: 60,
+      }, dice(q[0], q[2]), k % 2 ? RED : 0x2d5fa8);
+    }
     for (let q = 0; q < 4; q += 1) {
       const r = r0 + ((r1 - r0) * (q + 0.5)) / 4;
       M.rod('stand step', at(a, r, 0.4 + ((top - 1) * q) / 4), at(b, r, 0.4 + ((top - 1) * q) / 4), 2.4);
@@ -1404,7 +1792,8 @@ export function painted(Y, t) {
       return w < 0.03 || w > 0.97 ? 0x8d8892 : f((w - 0.03) / 0.94, v);
     },
     body: 0xc9c3be,
-    full: 0.24,
+    /* a few people on it, and the picture still to be read */
+    full: 0.12,
   });
 }
 
@@ -1439,16 +1828,74 @@ function eifel(Y) {
         painted(Y, t);
         return true;
       }
+      if (t.kind === 'stand' && has(t, /faded red seats/)) {
+        /* nobody plants a wood in front of a stand */
+        seen(Y, Y.frame(t, 'front'), t.along, -t.across);
+        return false;
+      }
+      if (t.kind === 'building' && has(t, /solar panels on the bank/)) {
+        const cut = cutBack(C, t);
+        const F = Y.frame(t, 'high', cut || undefined);
+        const up = (u, v) => {
+          const p = F.at(u, 0, v);
+          return Y.foot(p[0], p[2]) - F.y + 0.3;
+        };
+        sunPanels(F, -t.along, t.along, -t.across, t.across, up);
+        for (let v = -t.across + 1.5; v < t.across; v += 3.6) {
+          for (let u = -t.along; u < t.along - 6; u += 14) {
+            F.rod('panels', [u + 1, up(u + 1, v) + 0.6, v], [u + 13, up(u + 13, v) + 0.6, v], 0.5);
+          }
+        }
+        Y.claim(t, 1);
+        return true;
+      }
+      if (t.kind === 'building' && t.high <= 11 && t.high > 5 && has(t, /house|inn\b|restaurant/) && !has(t, /stage|solar/)) {
+        const cut = cutBack(C, t);
+        if (!cut) {
+          return false;
+        }
+        lodge(Y, t, Y.frame(t, 'mid', cut), cut, { timber: true, stone: Math.floor(t.s) % 2 === 0, sign: has(t, /\binn\b|guest house|restaurant/) ? 'okami' : null });
+        Y.claim(t);
+        Y.note('house');
+        return true;
+      }
       return false;
     },
     rest() {
+      if (Y.set.id === 'gteifel') {
+        /* they come on Thursday and stay till Monday: whole camps on the
+         * banks at the places everybody knows, [s, side, how long] */
+        for (const [s, sg, len] of [[5251, -1, 70], [5251, 1, 60], [8060, -1, 60], [8200, 1, 50], [9447, 1, 50], [10853, 1, 50], [14980, -1, 60], [15080, 1, 60], [16700, 1, 50], [17170, -1, 80], [17300, 1, 70], [17360, -1, 70], [18242, -1, 60], [18300, 1, 60], [18640, 1, 60], [19480, -1, 60], [19886, 1, 50]]) {
+          encamp(Y, s, sg, len);
+        }
+      }
       const c = C.marks.castle || (Y.set.castle ? [Y.set.castle.x, Y.set.castle.z] : null);
       if (!c) {
         return;
       }
       const g = Y.G.grid;
       const inside = c[0] > g.x0 + 60 && c[0] < g.x0 + g.step * (g.nx - 1) - 60 && c[1] > g.z0 + 60 && c[1] < g.z0 + g.step * (g.nz - 1) - 60;
-      castle(Y, c[0], c[1], 1.35, inside ? null : { foot: -22, top: 74 });
+      /* where the land here does not reach it, it stands on a hill of its own
+       * on the line it is really seen along, but no further off than it can
+       * be made out from: a quarter of a mile past the last of the road */
+      let [x, z] = c;
+      if (!inside) {
+        const p = {};
+        let near = Infinity;
+        let at = null;
+        for (let e = 0; e < C.length; e += 60) {
+          pointAt(e, 0, p);
+          const l = Math.hypot(x - p.x, z - p.z);
+          if (l < near) {
+            near = l;
+            at = [p.x, p.z];
+          }
+        }
+        const k = Math.min(1, 430 / near);
+        x = at[0] + (x - at[0]) * k;
+        z = at[1] + (z - at[1]) * k;
+      }
+      castle(Y, x, z, inside ? 1.9 : 2.5, inside ? null : { foot: -22, top: 104 });
     },
   };
 }
@@ -1456,7 +1903,7 @@ function eifel(Y) {
 /* ------------------------------------------------------------------ */
 
 const OF = {
-  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gteifelgp: eifel, gteifel: eifel,
+  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gtardennes: ardennes, gteifelgp: eifel, gteifel: eifel,
 };
 
 export function sightsOf(Y) {

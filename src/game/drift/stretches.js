@@ -28,10 +28,10 @@ import { Walls, courseOf } from './course.js';
  * lap's length goes on over the line. The first is the one to begin on. */
 export const STRETCHES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
-  gteifel: [['The Carousel', 14370, 15110], ['Hunters Brook', 3800, 4560], ['Weir Drop', 10130, 10990], ['Dark Forest', 8010, 8330]],
+  gteifel: [['The Teacup', 14370, 15110], ['Otter Brook', 3800, 4560], ['Millers Drop', 10130, 10990], ['Owl Wood', 8010, 8330]],
   gtparco: [['Chestnut Bend', 2920, 3200], ['Second Chicane', 2190, 2480]],
-  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Spring Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Bus Halt', 6780, 7090]],
-  gteifelgp: [['The Arena', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Millpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
+  gtardennes: [['Woodcutters to Foresters', 2470, 3560], ['Lantern Hairpin', 440, 760], ['Quarry Bend', 4980, 5260], ['Tollgate', 6780, 7090]],
+  gteifelgp: [['The Bowl', 730, 1560], ['The Hollow', 2500, 3210], ['Chapel Bend', 4640, 5260], ['Duckpond Bend', 1960, 2240], ['Castle', 3540, 3990]],
   /* and the drift places (../../maps/gtring/venues.js): what is judged there
    * first */
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],

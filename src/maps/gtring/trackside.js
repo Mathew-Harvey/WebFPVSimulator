@@ -128,8 +128,18 @@ function offRoad(C, x, z, r) {
 }
 
 /* The corners worth sitting at: the tightest, no two together. */
-function watched(C, n) {
+function watched(C, n, spots) {
   const out = [];
+  /* a place may say itself where people go to watch, by the lap */
+  for (const s of spots || []) {
+    const c = C.corners.reduce((a, b) => (Math.abs(b.apex - s) < Math.abs(a.apex - s) ? b : a));
+    if (!out.includes(c)) {
+      out.push(c);
+    }
+  }
+  if (out.length) {
+    return out;
+  }
   const list = C.corners.filter((c) => c.radius < 120).sort((a, b) => a.radius / (0.5 + a.turn) - b.radius / (0.5 + b.turn));
   for (const c of list) {
     if (out.length < n && out.every((o) => Math.abs(o.apex - c.apex) > 170)) {
@@ -247,13 +257,13 @@ function chalk(B, C, R, list) {
   const put = (s, i) => {
     const h = C.half[Math.floor(s / C.step) % C.n];
     B.chalk.push({
-      s, d: R.range(-0.45, 0.45) * h, w: R.range(3.2, 5.4), t: i % CHALKS, turn: R.range(-0.16, 0.16) + (R.chance(0.3) ? Math.PI : 0), c: Math.floor(R.next() * 4),
+      s, d: R.range(-0.45, 0.45) * h, w: R.range(3.8, 6), t: i % CHALKS, turn: R.range(-0.16, 0.16) + (R.chance(0.3) ? Math.PI : 0), c: R.chance(0.6) ? 0 : Math.floor(R.next() * 4),
     });
   };
   let i = 0;
   for (const c of list) {
-    for (let k = 0; k < 7; k += 1) {
-      put((c.s0 - 70 + k * 21 + R.range(-6, 6) + C.length) % C.length, i);
+    for (let k = 0; k < 12; k += 1) {
+      put((c.s0 - 96 + k * 15 + R.range(-5, 5) + C.length) % C.length, i);
       i += 5;
     }
   }
@@ -304,7 +314,8 @@ export function dressReal(B, C, set, R, G, tools) {
   B.spans = [];
   B.names = [];
   B.chalk = [];
-  B.clear = [];
+  /* ./sights.js may have asked for some already */
+  B.clear = B.clear || [];
   /* one that has been surveyed has its own of all this (./places.js) */
   const known = C.things.length > 0;
   if (!known) {
@@ -315,7 +326,7 @@ export function dressReal(B, C, set, R, G, tools) {
       castle(B, G, tools.gaps, tools.take, set.castle.x, set.castle.z);
     }
   }
-  const list = watched(C, set.banks || (C.length > 9000 ? 22 : 9));
+  const list = watched(C, set.banks || (C.length > 9000 ? 22 : 9), set.spots);
   const each = Math.floor(1900 / list.length);
   manned(B, C, G, tools.take, tools.free, known);
   for (const c of list) {

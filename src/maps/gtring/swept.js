@@ -1007,7 +1007,7 @@ export function wordMeshes(B, cel, low) {
       const sn = Math.sin(k.turn);
       const W2 = k.w / 2;
       /* drawn long down the road, as it is read from a seat a metre up */
-      const H2 = k.w * 0.34;
+      const H2 = k.w * 0.72;
       /* cut in four along the road, so it lies on a crest */
       let q = null;
       let was = -1;

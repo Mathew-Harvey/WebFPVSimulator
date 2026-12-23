@@ -99,6 +99,7 @@ export const buildLayout = perRing((C) => {
   B.wire = [];
   B.fenced = new Set();
   B.plots = [];
+  B.clear = [];
   B.moving = [];
   B.far = [];
   const gaps = [];

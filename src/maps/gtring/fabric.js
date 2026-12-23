@@ -680,6 +680,63 @@ export function peakMesh(m, r, sun) {
   };
 }
 
+/*
+ * WHAT STANDS ON A HILL A MILE OFF. The air here takes anything of
+ * ./kit.js's to nothing by then, and a castle is known by being seen from
+ * there: so the same quads once more in two flat tones, half way to the
+ * colour of the hills behind, and out of the fog as they are. It is shown
+ * from 520 metres on and what it stands for hides behind it. `list` is those
+ * quads, `day` the sky's own { hills, sun, sky, fog }.
+ */
+export function keepMesh(list, day) {
+  const pos = [];
+  const col = [];
+  const air = hue(day.hills.near);
+  /* its foot goes off into the mist, or it would end in a line */
+  const mist = hue(day.sky.haze).map((v, i) => (v + hue(day.fog.color)[i]) / 2);
+  const low = list.reduce((m, q) => Math.min(m, q.p[0][1]), Infinity);
+  const [sx, sy, sz] = day.sun.at;
+  const mid = [0, 0, 0];
+  for (const q of list) {
+    const [A, B, C, D] = q.p;
+    const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+    const lit = (e[1] * f[2] - e[2] * f[1]) * sx + (e[2] * f[0] - e[0] * f[2]) * sy + (e[0] * f[1] - e[1] * f[0]) * sz > 0;
+    const c = hue(q.c).map((v, i) => v * (lit ? 0.55 : 0.2) + air[i] * (lit ? 0.3 : 0.36));
+    for (const P of [A, B, C, A, C, D]) {
+      const k = Math.max(0, Math.min(1, 1.15 - (P[1] - low) / 78));
+      pos.push(...P);
+      col.push(...c.map((v, i) => v + (mist[i] - v) * k));
+    }
+    mid[0] += A[0] / list.length;
+    mid[2] += A[2] / list.length;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const mat = new THREE.MeshBasicMaterial({
+    vertexColors: true, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+  });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.name = 'keep';
+  mesh.matrixAutoUpdate = false;
+  return {
+    mesh,
+    from(x, z) {
+      mesh.visible = (x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]) > 520 * 520;
+    },
+    tone(was, now) {
+      const a = hue(was);
+      const b = hue(now);
+      mat.color.setRGB(b[0] / a[0], b[1] / a[1], b[2] / a[2]);
+    },
+    dispose() {
+      g.dispose();
+      mat.dispose();
+    },
+  };
+}
+
 /* The catch fences that are not square to the map: `list` is B.wire, each a
  * length from one post to the next [x, y, z, x, y, z, high]. Lines, so it is
  * seen through; one draw for the lap. */

@@ -34,6 +34,7 @@
 import { circuit, nearest, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
+import { works } from './sheds.js';
 
 export const TEAM = [0xd9372f, 0x24407e, 0x1f8f86, 0xf4b92f, 0xf08a3c, 0x6d4bb0, 0x9cc43c, 0xf3efe6];
 const WHITE = 0xf0ece4;
@@ -1125,15 +1126,9 @@ export function hall(Y, t, F, cut) {
   } else {
     F.gable(roof, wall, -L, L, v0, v1, H, Math.max(1, t.high - H), { k: 'sheet', across: v1 - v0 > 2 * L, solid: 'hall roof' });
   }
-  const n = Math.max(1, Math.round(L / 7));
-  for (let i = 0; i < n; i += 1) {
-    const u = -L + ((i + 0.5) * 2 * L) / n;
-    if (i % 3 === 1) {
-      F.box(TEAM[i % 8], u - 2, u + 2, v0 - 0.06, v0, Math.max(f, -0.1), Math.min(H - 0.6, 3.8), { k: 'shutter', bare: 'b' });
-    } else {
-      Y.pane(F, u, Math.min(H - 1.9, 2.1), v0 - 0.02, 2.6, 1.2, 'f', false);
-    }
-  }
+  works(Y, F, {
+    L, v0, v1, f, H, wall, near: Math.abs(t.d), flat: gables < 2 && (has(t, /flat/) || v1 - v0 > 40) ? H + 0.8 : 0, glass: has(t, /glass/) ? Math.min(4.2, H * 0.45) : 0, solar: has(t, /solar/),
+  });
   Y.note('hall');
 }
 

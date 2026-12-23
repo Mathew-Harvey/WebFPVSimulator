@@ -138,7 +138,7 @@ const ROAD = (T, C, EXIT) => (I, low) => `
       float tone = st.r * 0.46 + n2.g * 0.3 + n1.r * 0.24;
       c = ${col(T.tar)} * ( 0.91 + 0.06 * dhE( tone - 0.44, 0.015 ) + 0.07 * dhE( tone - 0.58, 0.015 ) );
       float x = d - vDhRd.x;
-      ${low ? '' : `/* the stones in it, till they are too small to see, and off the line
+      ${low || C.wet ? '' : `/* the stones in it, till they are too small to see, and off the line
        * the crumbs of rubber everybody's tyres have thrown there */
       vec4 ag = texture( uDhLand, way * 2.7 );
       c *= 1.0 + ( ag.b - 0.5 ) * ag.a * 0.42 + ( ag.g - 0.5 ) * 0.1;
@@ -187,7 +187,18 @@ const ROAD = (T, C, EXIT) => (I, low) => `
           c = mix( c, slab, step( 0.0, in2 ) );
         }
       }` : ''}
-      ${low ? '' : `/* A LOW SUN ON WORN TAR: looking toward it, and flat along the road,
+      ${low ? '' : C.wet ? `/* AFTER RAIN: dark, dry where the cars have gone round and wet to
+       * either side of it, standing in the hollows; and the sky lies in it,
+       * the more the flatter it is seen, in long broken pieces */
+      float wet = dhE( n1.r * 0.42 + st.g * 0.38 + n2.g * 0.2 - 0.41 - 0.22 * rub, 0.03 );
+      c *= 0.9 - 0.2 * wet;
+      vec3 look = normalize( vDhP - cameraPosition );
+      float sh = clamp( 1.0 + look.y * ( 3.0 - 1.6 * wet ), 0.0, 1.0 );
+      float to = clamp( dot( look.xz, uDhSunWay.xz ), 0.0, 1.0 );
+      to *= to;
+      sh *= sh;
+      vec3 sky = mix( ${col(0xa9c6e4)}, ${col(0xfff0cc)}, to );
+      c = mix( c, sky, sh * ( 0.1 + 0.68 * wet * ( 0.7 + 0.3 * dhE( st.r - 0.5, 0.03 ) ) ) );` : `/* A LOW SUN ON WORN TAR: looking toward it, and flat along the road,
        * the stones shine, most where tyres have polished them */
       vec3 look = normalize( vDhP - cameraPosition );
       float sh = clamp( 1.0 + look.y * 3.4, 0.0, 1.0 );

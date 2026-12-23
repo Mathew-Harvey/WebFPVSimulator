@@ -147,6 +147,8 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
   .ct-act, .ct-act.is-one { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 178px); min-height: 48px; } .ct .ct-slots button { min-height: 40px; }
   .ct.is-peek { place-items: end stretch; } .ct.is-peek .ct-sheet { width: 100%; height: 58%; border-width: 5px 0 0; }
 }
+/* a big screen is often sat back from: the page grows with it */
+@media (min-width: 1700px) and (min-height: 960px) { .ct:not(.is-peek) .ct-sheet { zoom: 1.2; } }
 /* and held upright: what is asked comes first, and what it does now is short */
 @media (max-width: 820px) and (min-height: 521px) {
   .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }

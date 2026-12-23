@@ -379,10 +379,15 @@ export function unpack(text, scale) {
 /* A real one's: the points of its file with a curve through each four. */
 function realRoad(C) {
   const { data } = C;
-  const X = unpack(data.x, 100);
-  const Z = unpack(data.z, 100);
-  const Y = unpack(data.y, 100);
-  const W = unpack(data.w, 10);
+  let X = unpack(data.x, 100);
+  let Z = unpack(data.z, 100);
+  let Y = unpack(data.y, 100);
+  let W = unpack(data.w, 10);
+  const own = data.venue ? { bank: unpack(data.b, 1000), outL: unpack(data.el, 10), outR: unpack(data.er, 10) } : null;
+  const drawn = X.length;
+  if (data.open) {
+    [X, Z, Y, W, own.bank, own.outL, own.outR] = homeward(X, Z, Y, W, own.bank, own.outL, own.outR);
+  }
   const m = X.length;
   const S = [0];
   for (let i = 1; i <= m; i += 1) {
@@ -436,9 +441,125 @@ function realRoad(C) {
     at = next;
     long = T[n];
   }
-  return {
+  const road = {
     n, length: long, x: ease(curve(X, at), 4), z: ease(curve(Z, at), 4), y: ease(curve(Y, at), 12), half: ease(curve(W, at).map((w) => w / 2), 30), names: C.names, startS: data.lead,
   };
+  if (own) {
+    road.y = ease(curve(Y, at), 4);
+    road.half = ease(curve(W, at).map((w) => w / 2), 4);
+    road.bank = ease(curve(own.bank, at), 4);
+    road.out = [ease(curve(own.outL, at), 2), ease(curve(own.outR, at), 2)];
+    road.end = data.open ? (S[drawn - 1] / length) * long : long;
+  }
+  return road;
+}
+
+/*
+ * A ROAD THAT ENDS SOMEWHERE ELSE. Everything that reads a ring reads it
+ * round and round, so an open road is one too: these are its columns with a
+ * way back from its end to its beginning put on after them, which is only
+ * there in the sums. `R.gone` marks it, and there is no road there, no
+ * ground cut for one, and nothing is ever found to be near it.
+ */
+function homeward(X, Z, ...more) {
+  const n = X.length;
+  const [ax, az, bx, bz] = [X[n - 1], Z[n - 1], X[0], Z[0]];
+  const far = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+  const pull = Math.max(60, far) * 0.9;
+  const way = (i, j) => {
+    const l = Math.sqrt((X[j] - X[i]) * (X[j] - X[i]) + (Z[j] - Z[i]) * (Z[j] - Z[i]));
+    return [((X[j] - X[i]) / l) * pull, ((Z[j] - Z[i]) / l) * pull];
+  };
+  const a = way(n - 2, n - 1);
+  const b = way(0, 1);
+  const pts = [];
+  for (let q = 1; q < 400; q += 1) {
+    const t = q / 400;
+    const u = t * t * (3 - 2 * t);
+    const v = t * (1 - t) * (1 - t);
+    const w = t * t * (t - 1);
+    pts.push([ax + (bx - ax) * u + a[0] * v * 3 + b[0] * w * 3, az + (bz - az) * u + a[1] * v * 3 + b[1] * w * 3, t]);
+  }
+  const out = [Float64Array.from([...X, ...pts.map((p) => p[0])]), Float64Array.from([...Z, ...pts.map((p) => p[1])])];
+  for (const V of more) {
+    out.push(Float64Array.from([...V, ...pts.map((p) => lerp(V[n - 1], V[0], p[2]))]));
+  }
+  return out;
+}
+
+/*
+ * A SMALL PLACE MEASURED WHERE IT LIES (./venues.js, scripts/drift-venues.py):
+ * its lean is the survey's, its kerbs are where its own are, and its ground is
+ * the road's only as far as `out`, where it meets the land as that was
+ * measured (`brim`). It has no wall of its own round it: what stands beside
+ * it stands where the place has it (./venues/).
+ */
+function venueRing(R, road, C) {
+  const { n, step } = R;
+  R.venue = true;
+  R.out = road.out;
+  R.end = road.end;
+  if (C.data.open) {
+    R.gone = new Uint8Array(n);
+    for (let i = 0; i < n; i += 1) {
+      R.gone[i] = i * step > road.end ? 1 : 0;
+    }
+  }
+  const { kerbs = [] } = C.data.dress;
+  R.kerb = [new Float64Array(n), new Float64Array(n)];
+  R.rise = [new Float64Array(n), new Float64Array(n)];
+  R.trap = [new Float64Array(n), new Float64Array(n)];
+  R.brim = [new Float64Array(n), new Float64Array(n)];
+  R.edge = R.out.map((o) => o.map((e) => e - 1.6));
+  for (const [side, from, to, wide = 0.9, high = 0.07] of kerbs) {
+    for (let i = 0; i < n; i += 1) {
+      const s = i * step;
+      const on = from < to ? Math.min(s - from, to - s) : Math.max(s - from, to - s);
+      const u = Math.max(0, Math.min(1, on / 3));
+      if (u * wide > R.kerb[side][i]) {
+        R.kerb[side][i] = u * wide;
+        R.rise[side][i] = u * high;
+      }
+    }
+  }
+  const h = measured(C.data.dem);
+  for (const side of [0, 1]) {
+    const sg = side ? 1 : -1;
+    for (let i = 0; i < n; i += 1) {
+      const d = sg * R.out[side][i];
+      R.brim[side][i] = h(R.x[i] - R.hz[i] * d, R.z[i] + R.hx[i] * d);
+    }
+  }
+  R.corners = findCorners(R, road).filter((c) => !R.gone || c.s1 < road.end);
+  R.startS = road.startS;
+  return R;
+}
+
+/* The surveyed heights as the land is drawn: two flats to a square, split
+ * from its north west corner to its south east. */
+const surveys = new WeakMap();
+export function measured(dem) {
+  if (surveys.has(dem)) {
+    return surveys.get(dem);
+  }
+  const H = unpack(dem.h, dem.scale || 2);
+  const { x0, z0, step, nx, nz } = dem;
+  const at = (x, z) => {
+    const u = Math.max(0, Math.min(nx - 1.000001, (x - x0) / step));
+    const v = Math.max(0, Math.min(nz - 1.000001, (z - z0) / step));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fu = u - i;
+    const fv = v - j;
+    const a = H[j * nx + i];
+    const b = H[j * nx + i + 1];
+    const c = H[(j + 1) * nx + i];
+    const d = H[(j + 1) * nx + i + 1];
+    return fu >= fv ? a + (b - a) * fu + (d - b) * fv : a + (d - c) * fu + (c - a) * fv;
+  };
+  at.H = H;
+  surveys.set(dem, at);
+  return at;
 }
 
 export function ring() {
@@ -469,7 +590,7 @@ export function ring() {
   }
   k = ease(k, 6);
 
-  const bank = ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
+  const bank = road.bank || ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
   for (const b of C.cork || []) {
     let turns = 0;
     for (let i = 0; i < n; i += 1) {
@@ -487,6 +608,9 @@ export function ring() {
   };
   RING = R;
   R.lineD = (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
+  if (road.out) {
+    return venueRing(R, road, C);
+  }
 
   /*
    * THE KERBS are where the cars want to be off the road: wherever the
@@ -697,6 +821,9 @@ export function along(col, s) {
  * it, the crown of the kerb, and past that the same fall easing out.
  */
 export function roadHeight(R, i, j, t, d) {
+  if (R.venue) {
+    return venueHeight(R, i, j, t, d);
+  }
   const y = lerp(R.y[i], R.y[j], t);
   const b = lerp(R.bank[i], R.bank[j], t);
   const a = d < 0 ? -d : d;
@@ -714,6 +841,28 @@ export function roadHeight(R, i, j, t, d) {
       /* and the verge lies a little lower than the road */
       h -= 0.05 * Math.min(1, (a - half - 2) / 2);
     }
+  }
+  return h;
+}
+
+/* The same at a measured place: flat across the tar, the kerb a round of its
+ * own on the edge of it, and then straight to where the land takes over. */
+function venueHeight(R, i, j, t, d) {
+  const side = d < 0 ? 0 : 1;
+  const a = d < 0 ? -d : d;
+  const half = lerp(R.half[i], R.half[j], t);
+  const y = lerp(R.y[i], R.y[j], t);
+  const b = lerp(R.bank[i], R.bank[j], t);
+  if (a <= half) {
+    return y - b * d;
+  }
+  const out = lerp(R.out[side][i], R.out[side][j], t);
+  const u = Math.min(1, (a - half) / (out - half));
+  let h = lerp(y - b * (d < 0 ? -half : half), lerp(R.brim[side][i], R.brim[side][j], t), u);
+  const w = lerp(R.kerb[side][i], R.kerb[side][j], t);
+  if (w > 0.2) {
+    const q = (a - half) / w;
+    h += lerp(R.rise[side][i], R.rise[side][j], t) * (q < 1 ? q * (2 - q) : Math.max(0, 1 - (a - half - w) * 2.5));
   }
   return h;
 }
@@ -754,6 +903,9 @@ function cells() {
   const map = new Map();
   const REACH = reachOf(NOW);
   for (let i = 0; i < R.n; i += 1) {
+    if (R.gone && R.gone[i]) {
+      continue;
+    }
     const a = Math.floor((R.x[i] - REACH) / CELL);
     const b = Math.floor((R.x[i] + REACH) / CELL);
     const c = Math.floor((R.z[i] - REACH) / CELL);
@@ -815,6 +967,9 @@ export function nearest(x, z, hint, out) {
     if (best > reachOf(NOW) * reachOf(NOW)) {
       return false;
     }
+  }
+  if (R.gone && R.gone[at]) {
+    return false;
   }
   /*
    * Which two points it is between, and how far from the one to the other:

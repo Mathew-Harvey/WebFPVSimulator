@@ -1,0 +1,124 @@
+/*
+ * rubber.js: the marks on the tar of a small place (./venues.js), which are
+ * what says that cars are thrown sideways here and not driven round. A
+ * picture of the road unrolled, as long as the lap one way and the road the
+ * other, with the tracks of some hundreds of slides drawn into it, each as the
+ * two back tyres of one car would leave them: thrown wide on the way in,
+ * across the inside at the apex, held out to the edge on the way out, the
+ * back of the car as far out as it was sideways. ./venuepaint.js reads it.
+ *
+ * Two layers: red is rubber, green is where the tar has been laid again or
+ * sealed. Made once, as the map is.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { circuit, perRing } from './course.js';
+import { rng } from '../northpole/frame.js';
+
+/* How wide a road the picture holds, m, and how many places it has across. */
+export const ACROSS = 20;
+const W = 256;
+
+export const rubberOf = perRing((R) => {
+  const { slides = [], patches = [], tracks = 1 } = circuit().data.dress;
+  const H = Math.min(4096, Math.max(1024, Math.round(R.length / 0.25 / 256) * 256));
+  const D = new Uint8Array(W * H * 2);
+  const per = H / R.length;
+  const wide = W / ACROSS;
+  const rand = rng(8117);
+  const at = (V, s) => {
+    const u = (((s % R.length) + R.length) % R.length) / R.step;
+    const i = Math.floor(u) % R.n;
+    return V[i] + (V[(i + 1) % R.n] - V[i]) * (u - Math.floor(u));
+  };
+  /* a touch of dark, `r` places either way across, soft at its edges */
+  const touch = (row, d, half, k) => {
+    const c = (d + ACROSS / 2) * wide;
+    const y = ((row % H) + H) % H;
+    for (let x = Math.max(0, Math.floor(c - half - 1)); x <= Math.min(W - 1, Math.ceil(c + half + 1)); x += 1) {
+      const e = Math.min(1, Math.max(0, half + 0.5 - Math.abs(x + 0.5 - c)));
+      const o = (y * W + x) * 2;
+      D[o] += (255 - D[o]) * k * e;
+    }
+  };
+  /*
+   * ONE SLIDE through `w`: [from, to, side it is thrown to, clip, how far
+   * sideways], each metre of it. The car's middle goes from the outside in to
+   * the clip and out again; its back is out by the sine of its angle.
+   */
+  const slide = ({
+    from, to, dir, clip, angle = 0.62, deep = 1, wide: spread = 1.1,
+  }) => {
+    const off = (rand.next() + rand.next() + rand.next() - 1.5) * spread;
+    const a = angle * rand.range(0.72, 1.12);
+    const s0 = from + rand.range(-9, 7);
+    const s1 = to + rand.range(-8, 12);
+    const mid = clip + rand.range(-5, 5);
+    const k = rand.range(0.1, 0.34) * deep;
+    const tyre = rand.range(0.11, 0.15) * wide;
+    const y0 = Math.floor(s0 * per);
+    const y1 = Math.ceil(s1 * per);
+    let gone = 0;
+    for (let y = y0; y <= y1; y += 1) {
+      const s = y / per;
+      const room = at(R.half, s) - 1.5;
+      const t = s < mid ? (s - s0) / (mid - s0) : 1 - (s - mid) / (s1 - mid);
+      const e = t * t * (3 - 2 * t);
+      const d = dir * (-0.62 + 1.42 * e) * room + off * (1 - 0.6 * e);
+      /* how far sideways: thrown quickly, let go slowly */
+      const on = Math.min(1, (s - s0) / 7, (s1 - s) / 13);
+      const b = a * Math.max(0, on) * dir;
+      const sb = b - (b * b * b) / 6;
+      const cb = 1 - (b * b) / 2;
+      const back = -1.3 * sb;
+      /* a tyre skips, and what it skipped is gone for a metre or two */
+      if (rand.next() < 0.006) {
+        gone = Math.floor(rand.range(2, 9));
+      }
+      gone -= 1;
+      const dark = k * Math.min(1, Math.max(0, on) * 1.6) * (gone > 0 ? 0.25 : 1);
+      touch(y, d + back - 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
+      touch(y, d + back + 0.76 * cb, tyre * (1 + 0.5 * Math.abs(sb)), dark);
+    }
+  };
+  for (const s of slides) {
+    const n = Math.round((s.n || 60) * tracks);
+    for (let q = 0; q < n; q += 1) {
+      slide(s);
+    }
+  }
+  /* what everybody leaves, everywhere: a grey the width of a car where most
+   * of them go */
+  for (let y = 0; y < H; y += 1) {
+    const s = y / per;
+    const c = at(R.lineD, s);
+    for (let x = 0; x < W; x += 1) {
+      const d = (x + 0.5) / wide - ACROSS / 2 - c;
+      const o = (y * W + x) * 2;
+      D[o] += (255 - D[o]) * 0.13 * Math.max(0, 1 - (d * d) / 9);
+    }
+  }
+  /* [from, to, left edge, right edge], new tar let into the old */
+  for (const [a, b, l, r] of patches) {
+    for (let y = Math.floor(a * per); y < b * per; y += 1) {
+      for (let x = Math.max(0, Math.floor((l + ACROSS / 2) * wide)); x < Math.min(W, (r + ACROSS / 2) * wide); x += 1) {
+        D[(((y % H) + H) % H * W + x) * 2 + 1] = 255;
+      }
+    }
+  }
+  return { data: D, w: W, h: H };
+});

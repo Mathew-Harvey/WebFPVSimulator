@@ -124,7 +124,12 @@ const NEAR = {
   s: 0, d: 0, i: 0, j: 0, t: 0, at: -1,
 };
 function offRoad(C, x, z, r) {
-  return !nearest(x, z, -1, NEAR) || Math.abs(NEAR.d) > C.edge[NEAR.d < 0 ? 0 : 1][NEAR.i] + r;
+  if (!nearest(x, z, -1, NEAR)) {
+    return true;
+  }
+  const e = C.edge[NEAR.d < 0 ? 0 : 1];
+  const i = NEAR.i;
+  return Math.abs(NEAR.d) > Math.max(e[(i + C.n - 1) % C.n], e[i], e[(i + 1) % C.n], e[(i + 2) % C.n]) + r;
 }
 
 /* The corners worth sitting at: the tightest, no two together. */
@@ -183,8 +188,9 @@ function bank(B, C, G, R, c, n, tools) {
   }
   for (let q = -len / 2; q <= len / 2; q += len / 3) {
     const s = c.apex + q;
-    pointAt(s, sg * (C.edge[side][at(s)] + 2.4), p);
-    if (free(p.x, p.z, 1)) {
+    const e = [-4, -2, 0, 2, 4].map((o) => C.edge[side][at(s + o)]);
+    pointAt(s, sg * (Math.max(...e) + 2.4), p);
+    if (free(p.x, p.z, 1) && offRoad(C, p.x, p.z, 0.3)) {
       flag(p.x, G.floor(p.x, p.z), p.z, 5.2, teams[Math.floor(R.next() * teams.length)]);
     }
   }
@@ -230,12 +236,13 @@ function manned(B, C, G, take, free, known) {
     }
     if (c.name && c.name !== last) {
       last = c.name;
-      const s = c.s0 - 42;
+      let s = c.s0 - 42;
       /* clear of the wall, and of what the wall does next */
       let off = known ? 1.9 : 1.5;
       pointAt(s, sg * (C.edge[side][at(s)] + off), p);
-      while (known && off < 9 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3))) {
-        off += 0.8;
+      for (let q = 0; known && q < 27 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3)); q += 1) {
+        off = 1.9 + (q % 3) * 0.8;
+        s = c.s0 - 42 + [0, -8, 8, -16, 16, -24, -32, -40, -48][Math.floor(q / 3)];
         pointAt(s, sg * (C.edge[side][at(s)] + off), p);
       }
       if (free(p.x, p.z, 1)) {

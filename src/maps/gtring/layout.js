@@ -33,7 +33,7 @@
  */
 import { Pole, rng } from '../northpole/frame.js';
 import {
-  circuit, nearest, perRing, pointAt, RAIL,
+  circuit, nearest, perRing, pointAt, offEdge, RAIL,
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
@@ -242,11 +242,28 @@ function spawnOf(C, G) {
 function walls(B, C, set, known) {
   const n = C.n;
   const { every, back } = RAIL;
+  /* the last places a car can be, all the way round, by the eight metre
+   * square they are in */
+  const rims = new Map();
+  const near = {};
+  for (let i = 0; known && i < n * 2; i += 1) {
+    const j = i >> 1;
+    for (let side = 0; side < 2; side += 1) {
+      const e = C.edge[side];
+      pointAt((i / 2) * C.step, (side ? 1 : -1) * ((i & 1 ? (e[j] + e[(j + 1) % n]) / 2 : e[j]) - 0.7), near);
+      const key = Math.floor(near.x / 8) * 10007 + Math.floor(near.z / 8);
+      if (!rims.has(key)) {
+        rims.set(key, []);
+      }
+      rims.get(key).push(near.x, near.z);
+    }
+  }
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
     const pts = [];
+    const at = { d: 0, r: 0 };
     const foot = (i) => {
-      const d = sg * (C.edge[side][i] + back);
+      const d = sg * (C.edge[side][i] + (known ? offEdge(C, side, i, at).d : back));
       return [C.x[i] - C.hz[i] * d, C.z[i] + C.hx[i] * d];
     };
     /* a length that would lie off the edge, where the run off opens out all
@@ -258,7 +275,7 @@ function walls(B, C, set, known) {
       const l = Math.hypot(bx - ax, bz - az) || 1;
       for (let q = i + 1; q < Math.min(n, i + every); q += 1) {
         const [x, z] = foot(q);
-        if (Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) > 0.3 * l) {
+        if (Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) > 0.12 * l) {
           return true;
         }
       }
@@ -297,6 +314,23 @@ function walls(B, C, set, known) {
       }
       return true;
     };
+    /* and it is no fatter than leaves a car at the edge of the run off
+     * beside it, there or on another part of the lap that comes by */
+    const thin = (a, b) => {
+      let r = Math.min(offEdge(C, side, a.i, at).r, offEdge(C, side, b.i, at).r);
+      const [lx, lz] = [b.x - a.x, b.z - a.z];
+      const l2 = lx * lx + lz * lz || 1;
+      for (let u = Math.floor((Math.min(a.x, b.x) - 1) / 8); u <= Math.floor((Math.max(a.x, b.x) + 1) / 8); u += 1) {
+        for (let v = Math.floor((Math.min(a.z, b.z) - 1) / 8); v <= Math.floor((Math.max(a.z, b.z) + 1) / 8); v += 1) {
+          const list = rims.get(u * 10007 + v) || [];
+          for (let q = 0; q < list.length; q += 2) {
+            const t = Math.max(0, Math.min(1, ((list[q] - a.x) * lx + (list[q + 1] - a.z) * lz) / l2));
+            r = Math.min(r, Math.hypot(list[q] - a.x - lx * t, list[q + 1] - a.z - lz * t) - 0.27);
+          }
+        }
+      }
+      return r;
+    };
     for (let k = 0, m = 1; k < pts.length; k += m) {
       m = 1;
       while (known && m < 5 && k + m < pts.length && straight(k, m + 1)) {
@@ -304,8 +338,19 @@ function walls(B, C, set, known) {
       }
       const a = pts[k];
       const b = pts[(k + m) % pts.length];
-      B.cap('dhMetal', [a.x, a.y + 0.28, a.z], [b.x, b.y + 0.28, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
-      B.cap('dhMetal', [a.x, a.y + 0.78, a.z], [b.x, b.y + 0.78, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
+      const thick = known ? thin(a, b) : 0.3;
+      /* the inside of a hairpin tighter than half its own road is wide is a
+       * place and not a line: the road goes round a post, and no wall */
+      const tiny = Math.hypot(b.x - a.x, b.z - a.z) < 0.35 * ((b.i - a.i + n) % n) * C.step;
+      if ((thick < 0.03 || tiny) && [a, b].some((q) => C.open[side][q.i]) && [a, b].every((q) => C.edge[side][q.i] < C.half[q.i] + 1.6)) {
+        a.gone = true;
+        a.tyre = false;
+        continue;
+      }
+      const r = Math.max(0.02, thick);
+      for (const h of r < 0.22 ? [0.16, 0.42, 0.68, 0.94] : [0.28, 0.78]) {
+        B.cap('dhMetal', [a.x, a.y + h, a.z], [b.x, b.y + h, b.z], r, { name: 'barrier', kind: 'wall', draw: false });
+      }
     }
     B.barriers.push({ side: sg, pts });
   }

@@ -562,6 +562,10 @@ export function encamp(Y, s, sg, len) {
   }
   /* sheets on the fence, where the wall is a rail to hang one on */
   for (let u = -len / 2; u < len / 2; u += 11) {
+    const e = (o) => C.edge[sg > 0 ? 1 : 0][Math.floor((((s + u + o) % C.length) + C.length) % C.length / C.step) % C.n];
+    if (Math.abs(e(3) - e(-3)) > 1.2) {
+      continue;
+    }
     const y = place(s + u, 1.25);
     const F = new Frame(Y.B, p.x, p.z, p.hx * sg, p.hz * sg, y);
     const w = 1.7;

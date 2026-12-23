@@ -31,7 +31,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { circuit, nearest, pointAt } from './course.js';
+import { circuit, nearest, offEdge, pointAt } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
 import { works } from './sheds.js';
@@ -557,25 +557,46 @@ export function fence(Y, s0, s1, side) {
   const sg = side ? 1 : -1;
   const p = {};
   const q = {};
+  const off = { d: 0, r: 0 };
   const at = (s, o) => {
-    const i = Math.floor((((s % C.length) + C.length) % C.length) / C.step) % C.n;
-    pointAt(s, sg * (C.edge[side][i] + 0.95), o);
+    const u = (((s % C.length) + C.length) % C.length) / C.step;
+    const i = Math.floor(u) % C.n;
+    const j = (i + 1) % C.n;
+    const t = u - Math.floor(u);
+    const e = C.edge[side][i] * (1 - t) + C.edge[side][j] * t;
+    pointAt(s, sg * (e + Math.max(offEdge(C, side, j, off).d, offEdge(C, side, i, off).d) + 0.63), o);
     o.y = Math.min(Y.foot(o.x, o.z), o.y + 0.4);
     o.i = i;
+    o.r = off.r < 0.2 ? 0.06 : Math.min(0.26, off.r);
     return i;
   };
   at(s0, p);
-  for (let s = s0; s < s1; s += 8) {
-    at(Math.min(s1, s + 8), q);
-    const key = `${side}:${Math.floor(p.i / 4)}`;
-    if (!B.fenced.has(key)) {
+  /* eight metres a length, and two where the run off opens out at once: a
+   * long one there would cut the corner of it */
+  const m = {};
+  for (let s = s0; s < s1;) {
+    let to = Math.min(s1, s + 8);
+    at(to, q);
+    for (let u = s + 2; u < to; u += 2) {
+      at(u, m);
+      const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      if (Math.abs((m.x - p.x) * (q.z - p.z) - (m.z - p.z) * (q.x - p.x)) > 0.12 * l) {
+        to = s + 2;
+        at(to, q);
+        break;
+      }
+    }
+    const key = `${side}:${to - s > 2.1 ? Math.floor(p.i / 4) : `${p.i}s`}`;
+    /* none down the middle of a run off two parts of the lap share */
+    if (!B.fenced.has(key) && [p.i, q.i].every((i) => [0, 2, 4, C.n - 2].every((o) => !C.open[side][(i + o) % C.n]))) {
       B.fenced.add(key);
       B.wire.push([p.x, p.y, p.z, q.x, q.y, q.z, 3.9]);
       for (const h of [1.35, 2.1, 2.85, 3.6]) {
-        B.cap('dhMetal', [p.x, p.y + h, p.z], [q.x, q.y + h, q.z], 0.26, { draw: false, name: 'catch fence', kind: 'wall' });
+        B.cap('dhMetal', [p.x, p.y + h, p.z], [q.x, q.y + h, q.z], Math.min(p.r, q.r), { draw: false, name: 'catch fence', kind: 'wall' });
       }
     }
     Object.assign(p, q);
+    s = to;
   }
 }
 

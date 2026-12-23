@@ -28,7 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { pointAt } from './course.js';
+import { nearest, pointAt } from './course.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
   clear, cutBack, fence, footbridge, has, mast, pits, shade, terrace, walkway,
@@ -1267,7 +1267,26 @@ function parco(Y) {
       const flat = old.filter((t) => t.kind === 'building' && t.along * 2 > 10 && t.across < 13 && t.high < 7);
       const one = flat.filter((t) => t.d > 0).sort((a, b) => a.s - b.s);
       const two = flat.filter((t) => t.d < 0).sort((a, b) => a.s - b.s);
-      const past = (list) => cuts(list, true);
+      /* back from the edge of the run off wherever it was read off as over
+       * it: the barrier stands between the two */
+      const q = {};
+      const within = (c, o) => {
+        const x = c.x + c.nx * o;
+        const z = c.z + c.nz * o;
+        if (!nearest(x, z, -1, q)) {
+          return false;
+        }
+        const u = Math.floor(q.s / C.step) % C.n;
+        const e = C.edge[q.d > 0 ? 1 : 0];
+        return Math.abs(q.d) < Math.max(e[(u + C.n - 1) % C.n], e[u], e[(u + 1) % C.n]) + 1.1;
+      };
+      const past = (list) => cuts(list, true).map((c) => {
+        for (let k = 0; k < 24 && [-0.5, -0.25, 0, 0.25, 0.5].some((o) => within(c, c.w * o)); k += 1) {
+          c.x -= c.nx * 0.4;
+          c.z -= c.nz * 0.4;
+        }
+        return c;
+      });
       banking(Y, past(one));
       banking(Y, cuts(two, false));
       for (const t of [...one, ...two]) {

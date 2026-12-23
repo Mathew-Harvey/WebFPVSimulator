@@ -565,6 +565,9 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
     for (let k = 0; k < n; k += 1) {
       const a = P[k];
       const b = P[(k + 1) % n];
+      if (a.gone) {
+        continue;
+      }
       const fa = face[k];
       const fb = face[(k + 1) % n];
       const q = bins.of((a.x + b.x) / 2, (a.z + b.z) / 2);

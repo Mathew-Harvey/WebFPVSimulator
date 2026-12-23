@@ -163,8 +163,10 @@ export class Shocks {
     if (this.fresh) {
       this.fresh = false;
       this.vy = o.vy;
-      this.front = o.air ? 0 : o.front;
-      this.rear = o.air ? 0 : o.rear;
+      /* within a wheel's own reach here as below: a start at the edge of a
+       * drop had the bike up in the air with its wheel, and climbing */
+      this.front = o.air ? 0 : clamp(o.front, -0.5, 0.26);
+      this.rear = o.air ? 0 : clamp(o.rear, -0.5, 0.26);
     }
     /* what the ground did to the bike's own way since the last time, given
      * to the springs over a few hundredths: a tyre and a rim give that much */

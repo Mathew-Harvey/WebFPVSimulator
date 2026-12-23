@@ -1164,8 +1164,6 @@ export class RideModel {
     out.d = d;
     out.v = this.v;
     out.down = this.down;
-    /* off the bike: half off it is a rider lying through the frame */
-    out.thrown = this.down > 0 ? 1 : 0;
     out.load = this.load;
     out.brake = this.braking || 0;
     out.pedal = this.pedalling > 0;

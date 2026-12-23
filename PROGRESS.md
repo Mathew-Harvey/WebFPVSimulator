@@ -80822,3 +80822,11 @@ no new shader. Checked by reading, not timed again, and nothing here has a graph
 
 WENT WRONG: the first go at the fall changed nothing on screen, because the clock behind it stood still. That is the bug the
 new check is for.
+
+AND A BUG OF THE FIRST PUSH, found by the teaser tool the same evening: wind a finished ride's film on and the bike was gone
+for the rest of it, and from the helmet so was everything else. A jump of 75 metres down the hill asked the springs for all
+the ground between in one frame, and their numbers went past any there are and stayed there. A jump asks for none of it now.
+The check written for it found a second: springs started afresh at the edge of a drop took the ground's height raw, 2.6
+metres, and climbed. Both are held by the film scene of minigames-check, which fails on the bike before, and the springs
+started at every metre of all ten tracks stay within 0.24. The film scene used to read only where the rider was, never
+whether they could be seen. A crash in a film throws the rider too, which it did not: the film told the bike nobody was down.

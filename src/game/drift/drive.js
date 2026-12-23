@@ -621,6 +621,7 @@ export class Drive {
         ...(this.parts && this.env.swap ? [{ label: 'Race cars', act: () => this.env.swap('') }] : []),
         ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
+      lists: { list: BOARDS[away ? away.id : this.C.id] || 'drift', way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
     };
   }
@@ -1132,7 +1133,7 @@ export class Drive {
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
       this.env.board({
-        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: this.best.total, crashes: 0 }, fmt: (n) => String(Math.round(n)), own: 'Verdict',
+        host: N.querySelector('.dr-board'), splits: N.querySelector('.dr-bars'), course, mode: this.result.aided ? 'assist' : 'manual', best: { points: this.best.total, crashes: 0 }, run: this.result.v.total, fmt: (n) => String(Math.round(n)), own: 'Verdict',
       });
     }
   }

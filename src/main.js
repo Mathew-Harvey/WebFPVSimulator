@@ -12580,8 +12580,17 @@ export async function boot({ loading, bootStart, mapId }) {
   const gameBoard = STEAM_EDITION ? null : (panel) => import('./share/rides.js').then((m) => m.mountRideBoard({
     ...panel,
     auto: Boolean(ui.settings.autoPost),
-    ask: () => ui.askName({ title: 'Your name', detail: 'A place on the public board needs a name. It stays in this browser.' }),
+    ask: (why) => ui.askName({ title: why ? 'Pick another name' : 'Your name', detail: why || 'A place on the public board needs a name. It stays in this browser.' }),
   })).catch((e) => console.warn('ride: the board did not load', e));
+  /* A result whose Post was pressed with the board away goes up at the next
+   * boot, before anybody flies. Nothing is loaded when there is none. */
+  try {
+    if (!STEAM_EDITION && localStorage.getItem('webfpv.ride.owed.v1')) {
+      import('./share/rides.js').then((m) => m.sendOwed()).catch(() => {});
+    }
+  } catch (e) {
+    /* no storage: nothing is owed */
+  }
   function rideStop() {
     if (!rideGame) {
       return;
@@ -12690,7 +12699,7 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         tellMarks: (marks, kit) => together && together.sendDrift({ t: 'drMark', marks, kit }),
         clear: at.downhill.clear,
-        busy: () => !ui.nameDialog.hidden,
+        busy: () => !ui.nameDialog.hidden || document.body.classList.contains('is-lists'),
         board: gameBoard,
       });
       ui.riding = true;

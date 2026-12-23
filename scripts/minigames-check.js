@@ -1093,8 +1093,10 @@ async function sceneRide() {
      * the page: what is asked, what is sent, and what the panel says. */
     const text = (q) => ev(`const e = document.querySelector('${q}'); return e ? e.textContent : '';`);
     check('the world is on the results, fastest first', await until("return document.querySelectorAll('.ride-b-rows div').length === 3", 10000), await text('.ride-b-rows'));
-    check('with this time offered, and no flag guessed', /^Post 1:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').value === '' && !window.__rideSent.length;"));
-    await ev("const f = document.querySelector('.ride-b-flag'); f.value = 'AU'; f.dispatchEvent(new Event('change')); return 1;");
+    check('with this time offered, and no flag guessed', /^Post 1:3/.test(await text('.ride-b-post')) && await ev("return document.querySelector('.ride-b-flag').textContent === 'No flag' && !window.__rideSent.length;"));
+    await ev("document.querySelector('.ride-b-flag').click(); return 1;");
+    check('the flags are a page of their own', await until("return [...document.querySelectorAll('.gl-flags button')].some((b) => b.textContent === 'Australia');", 5000));
+    await ev("[...document.querySelectorAll('.gl-flags button')].find((b) => b.textContent === 'Australia').click(); return 1;");
     check('a flag picked has its own list', await until("return [...document.querySelectorAll('.ride-b-tabs button')].some((b) => b.textContent === 'AU')", 5000));
     await ev("document.querySelector('.ride-b-post').click(); return 1;");
     check('Post asks for a name first', await until("return !document.querySelector('.name-dialog').hidden", 5000));

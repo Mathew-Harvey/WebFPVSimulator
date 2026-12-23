@@ -182,16 +182,17 @@ export function closePadRow(panel) {
 /* A page over a page: the row under it is kept while `open` puts its own
  * there, and holdPadRow(null) gives it back, reading from fresh so the press
  * that closed the one is not heard by the other. */
-let under = null;
+const under = [];
 export function holdPadRow(open) {
   if (open) {
-    under = row;
+    under.push(row);
     row = null;
     open();
     return;
   }
-  row = under && under.panel.isConnected ? under : null;
-  under = null;
+  /* a page over a page over a page: the lists, and the Steam offer on them */
+  const was = under.pop() || null;
+  row = was && was.panel.isConnected ? was : null;
   if (row) {
     row.presses.was = null;
   }

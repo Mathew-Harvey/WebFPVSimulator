@@ -814,6 +814,7 @@ export class Ride {
         },
       ],
       go: { label: 'Ride', act: () => this.setDown() },
+      lists: { list: this.course.id, way: this.mode },
       more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
@@ -1740,7 +1741,7 @@ export class Ride {
     });
     if (this.env.board) {
       this.env.board({
-        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
+        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt,
       });
     }
   }

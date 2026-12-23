@@ -37,6 +37,8 @@
  */
 
 import { closePadRow, openPadKeys } from './padkeys.js';
+import { hasLists } from '../share/ridelists.js';
+import { STEAM_EDITION } from '../steam/edition.js';
 
 const CSS = `
 .gs { --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(100vw - 36px)); max-height: 92vh; overflow: auto; scrollbar-width: none; padding: 20px 24px; color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
@@ -65,6 +67,7 @@ const CSS = `
 .gs-acts button { min-height: 44px; padding: 8px 6px; font: 900 15px/1.1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 4px 4px 0 var(--i); cursor: pointer; }
 .gs-acts button.gs-go { grid-column: 1 / -1; min-height: 56px; font: 900 italic 24px/1 var(--ui-font); background: var(--amber); border-width: 4px; }
 .gs-acts + .gs-acts { margin-top: 10px; }
+.gs-acts.is-four { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } @media (max-height: 480px) { .gs-acts.is-four { grid-auto-flow: column; grid-template-columns: none; } .gs .gs-acts.is-four button { padding-inline: 2px; font-size: 13px; } }
 .gs button:hover { background: var(--sakura); }
 .gs button:focus { outline: none; }
 .gs-acts button.is-on, .gs button:is(.is-pick, :focus-visible) { outline: 4px solid var(--sakura); outline-offset: 0; }
@@ -147,6 +150,9 @@ export function press(text, act, cls = '') {
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
  *   go     { label, act }: the yellow button
  *   more   [{ label, act }]: the white ones under it
+ *   lists  { list, way }: the world list this page is about, by the track
+ *          picked and the help it is set to. The Leaderboard button is put
+ *          last by this file, for every game alike, where there are lists.
  *   keys   the controls, for the hands this player has
  *
  * `back` is what Escape and B do, or nothing. `turned` is told each time a
@@ -177,7 +183,11 @@ export class SetupSheet {
       return;
     }
     const s = this.read();
-    const more = s.more || [];
+    const more = [...(s.more || [])];
+    if (s.lists && hasLists(STEAM_EDITION)) {
+      more.push({ label: 'Leaderboard', act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
+    }
+    s.more = more;
     this.s = s;
     /* the rows, then the yellow button, then the white ones */
     this.n = s.rows.length + 1 + more.length;
@@ -231,7 +241,7 @@ export class SetupSheet {
     go.append(press(s.go.label, s.go.act, `gs-go${this.at === g ? ' is-on' : ''}`));
     out.push(go);
     if (more.length) {
-      const m = make('div', 'gs-acts');
+      const m = make('div', `gs-acts${more.length > 3 ? ' is-four' : ''}`);
       more.forEach((b, i) => m.append(press(b.label, b.act, this.at === g + 1 + i ? 'is-on' : '')));
       out.push(m);
     }
@@ -319,8 +329,9 @@ export class SetupSheet {
     if (this.el) {
       closePadRow(this.el);
       window.removeEventListener('resize', this.fitted);
-      document.body.classList.remove('is-setup');
       this.el.remove();
+      /* the lists lie over a set up page that is still there */
+      document.body.classList.toggle('is-setup', Boolean(document.querySelector('.gs.is-setup')));
       this.el = null;
     }
   }

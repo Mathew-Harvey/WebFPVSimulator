@@ -42,6 +42,8 @@ import { pick, ring, pointAt, nearest } from '../src/maps/gtring/course.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { circuitGround, tyreGround } from '../src/maps/gtring/ground.js';
 import { buildLayout } from '../src/maps/gtring/layout.js';
+import { lensOf } from '../src/maps/gtring/lensline.js';
+import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
 import { drivenOf } from '../src/maps/gtring/driven.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
@@ -1817,6 +1819,29 @@ async function film() {
     }
     return seen < 7;
   });
+  /* and as the page stands them, by what is drawn there and what is solid: from
+   * end to end of its shot, every two metres, there is nothing in front of a
+   * pole's lens, and nothing hung by it. A flag once was, and the shot was red. */
+  const W = buildLayout();
+  const lens = lensOf(W.B, sightOf(W.parts, W.G));
+  const D = new Director(null, W.G.floor, () => lens);
+  const shut = [];
+  for (const r of D.rigs) {
+    let hid = 0;
+    let n = 0;
+    for (let s = r.from; s <= r.to; s += 2) {
+      pointAt(s, 0, q);
+      n += 1;
+      hid += overWalls(r.eye, [q.x, q.y + 1, q.z]) && lens.open(r.eye, [q.x, q.y + 1, q.z]) ? 0 : 1;
+    }
+    if (hid > n * 0.06 || !lens.room(r.eye)) {
+      shut.push(`${r.name || Math.round(r.from)} ${hid} of ${n}`);
+    }
+  }
+  const flags = W.B.pennants || [];
+  const nigh = Math.min(...D.rigs.map((r) => Math.min(...flags.map((f) => Math.hypot(f.x + 1 - r.eye[0], f.y - 0.7 - r.eye[1], f.z + 0.4 - r.eye[2])))));
+  check('every pole camera has a clear line to the road it films', D.rigs.length > ring().corners.length * 0.5 && !shut.length, `${D.rigs.length} of ${ring().corners.length} corners, ${Math.round((100 * D.rigs.reduce((a, r) => a + r.to - r.from, 0)) / ring().length)}% of the lap${shut.length ? `, not: ${shut.join(', ')}` : ''}`);
+  check('and no flag flies by its lens', !flags.length || nigh > 4, `${flags.length} flags, the nearest ${nigh.toFixed(1)} m from one`);
   check('and no corner is filmed from behind a hoarding', rigs.length > ring().corners.length * 0.5 && !blind.length, `${rigs.length} poles for ${ring().corners.length} corners${blind.length ? `, blind: ${blind.map((r) => r.name || r.i).join(', ')}` : ''}`);
 }
 

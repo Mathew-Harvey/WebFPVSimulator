@@ -274,7 +274,7 @@ export class GtGame {
       dh.veil(this.fx.fx);
     }
     this.line = new DriveLine(env.scene, dh.quality);
-    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
+    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens);
     this.cockpit = null;
     this.mountTouch();
     /* a wheel set up on this machine before is woken; without one, nothing

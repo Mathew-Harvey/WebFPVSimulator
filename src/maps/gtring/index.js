@@ -62,6 +62,7 @@ import {
 } from './fabric.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
+import { lensOf } from './lensline.js';
 import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
 import { pick, pointAt } from './course.js';
@@ -400,8 +401,32 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const ahead = new THREE.Vector3();
   const seen = new THREE.Vector3();
   const focus = map.updateShadowFocus;
+  /*
+   * A LONG LENS BRINGS THE AIR NEAR. The haze goes by how far a place is, and
+   * a camera on a pole a hundred and fifty metres off with a lens of ten
+   * degrees shows it as if it were twenty: so the car, the pines and the road
+   * were all laid over with cream. Seen through a long lens the air is as much
+   * clearer as the lens is longer, and a tree has its leaves by how large it is
+   * on the screen.
+   */
+  const fog = map.scene.fog;
+  const plain = { near: fog ? fog.near : 0, far: fog ? fog.far : 0, valley: light.uniforms.uDhAir.value.z, most: light.uniforms.uDhAir.value.w };
+  let reach = 1;
+  const lens = (fov) => {
+    const z = fov < 46 ? Math.min(5, 50 / fov) : 1;
+    if (z === reach || !fog || (z > 1 && Math.abs(z - reach) < 0.02)) {
+      return;
+    }
+    reach = z;
+    fog.near = plain.near * z;
+    fog.far = plain.far * z;
+    const air = light.uniforms.uDhAir.value;
+    air.z = plain.valley / z;
+    air.w = plain.most / Math.sqrt(z);
+  };
   const frame = () => {
     const now = performance.now();
+    lens(shell.camera.fov);
     light.drift(now);
     thin(shell.camera.position);
     if (keep) {
@@ -409,7 +434,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     if (wood) {
       const eye = shell.camera.position;
-      wood.frame(eye);
+      wood.frame(eye, reach);
       for (const o of horizon) {
         o.position.x = eye.x;
         o.position.z = eye.z;
@@ -540,6 +565,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   };
   let asked = false;
   let gone = false;
+  const clear = sightOf(parts, G);
   map.downhill = {
     /* which cars are driven here: the race's, or the drift cars
      * (../../game/drift/circuit.js) when the set up page is asked for them */
@@ -605,7 +631,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: V ? V.told : 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,

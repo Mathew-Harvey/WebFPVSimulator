@@ -83,7 +83,7 @@ const BEHIND_OUT = 3;
 const BEHIND_IN = 9;
 /* Of the bends taken with somebody right behind, how many go wrong for the
  * driver with no head at all. */
-const SLIPS = 0.16;
+const SLIPS = 0.3;
 /* What more of the car the one with no fear at all uses to get by. */
 const DARE = 0.07;
 

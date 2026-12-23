@@ -54,18 +54,22 @@ export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
 /*
  * HOW QUICK THE OTHERS ARE, in nine steps, each as far from the last as every
- * other. What a step is measured in is a lap: `lap` is the best driver's, in
- * laps of the best there is in the car, and `spread` how much more the last
- * one's is. Below, a circuit says what pace that takes on it.
+ * other. What a step is measured in is a lap: `mid` is what the middle of its
+ * field does, in laps of the best there is in the car, `spread` how much
+ * further round the last of them would be than the first in that time, and
+ * `lap` the best of them. Below, a circuit says what pace that takes on it.
  */
-const QUICKEST = 1.004;
-const STEP = 0.016;
+const TOP = 1.014;
+const STEP = 0.0165;
 export const LEVELS = [
-  ['beginner', 'Beginner'], ['club', 'Club'], ['regional', 'Regional'], ['state', 'State'], ['national', 'National'],
-  ['international', 'International'], ['pro', 'Pro'], ['elite', 'Elite'], ['alien', 'Alien'],
-].map(([id, name], i, l) => ({
-  id, name, lap: QUICKEST + STEP * (l.length - 1 - i), spread: [0.1, 0.075, 0.06, 0.05, 0.042, 0.036, 0.03, 0.025, 0.02][i],
-}));
+  ['beginner', 'Beginner', 0.13], ['club', 'Club', 0.09], ['regional', 'Regional', 0.07], ['state', 'State', 0.055], ['national', 'National', 0.045],
+  ['international', 'International', 0.036], ['pro', 'Pro', 0.03], ['elite', 'Elite', 0.025], ['alien', 'Alien', 0.02],
+].map(([id, name, spread], i, l) => {
+  const mid = TOP + STEP * (l.length - 1 - i);
+  return {
+    id, name, mid, spread, lap: mid - spread / 2,
+  };
+});
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
 export const LEVELS_WERE = [1, 4, 6, 7];
@@ -86,9 +90,9 @@ const WORTH = {
 /* And how far a lap swings either side of what a driver is worth with the
  * form they are in, in laps: enough that whoever is behind for one is not for
  * the whole race. */
-const FORM = 0.006;
+const FORM = 0.014;
 /* Of where a driver stands on the grid, how much is luck. */
-const LUCK = 0.45;
+const LUCK = 0.6;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
 export function paceFor(id, lap) {
   const [a, b] = WORTH[id] || WORTH.gtring;

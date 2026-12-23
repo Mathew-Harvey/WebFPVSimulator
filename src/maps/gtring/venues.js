@@ -48,6 +48,7 @@ export const VENUES = {
     sky: 'gtring',
     real: surveyed(() => import('./real/drkiri.js'), () => import('./venues/drkiri.js')),
     room: 0.9,
+    yard: [80, 10],
     laps: 3,
     pads: [],
     woods: { tall: [12, 19], apart: 6.6, kinds: [['sugi', 0.82], ['round', 1]] },

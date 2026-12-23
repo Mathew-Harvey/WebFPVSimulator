@@ -191,21 +191,22 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const { B, parts, G, C } = L;
   /* and what a small drift place has that a circuit has not */
   const V = set.venue ? venueWorks(set, L, { low, tier, sky }) : null;
+  const file = V ? V.file : fileUnder;
   await step(0.08, 'Raising the grandstands');
   const extra = {
     el: { id: ID, type: ID },
     parts: low ? parts.filter((p) => !(p.fine && !p.solid)) : parts,
     draw: (kit) => {
       drawIsle(kit, Object.assign(Object.create(B), { balls: [] }), low);
-      drawBalls(kit, B.balls, low, fileUnder);
+      drawBalls(kit, B.balls, low, file);
       drawRocks(kit, B.rocks, low);
       if (V) {
-        V.draw(kit, fileUnder);
+        V.draw(kit, file);
       }
     },
     floor: G.floor,
     padBase: L.spawn.y,
-    chunkOf: (x, z, p) => fileUnder(p, x, z),
+    chunkOf: (x, z, p) => file(p, x, z),
   };
   const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.08 + f * 0.5), {
     ...(options || {}), document: circuitDocument(docId, set.name, L.spawn, L.gaps), extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky,
@@ -285,7 +286,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, square: V ? V.square : undefined }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {

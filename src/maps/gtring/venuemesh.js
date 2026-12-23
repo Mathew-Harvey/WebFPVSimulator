@@ -43,7 +43,6 @@ export function venueRoad(material, low) {
   const R = ring();
   const { noline } = circuit().data.dress;
   const bins = new Bins([['dhAt', 4], ['dhRd', 4]], 0.7);
-  const every = low ? 2 : 1;
   const NC = 9;
   const place = (side, i, c) => {
     const half = R.half[i];
@@ -87,7 +86,12 @@ export function venueRoad(material, low) {
     q.n += 1;
     return q.n - 1;
   };
+  /* every other row will do on Low, but not round a hairpin, where the paint
+   * at its edge would go by corners */
+  const straight = (i) => Math.abs(R.k[i]) < 0.02;
+  let every = 1;
   for (let i = 0; i < R.n; i += every) {
+    every = low && i + 2 < R.n && straight(i) && straight(i + 1) && straight(i + 2) ? 2 : 1;
     const last = i + every >= R.n;
     const j = last ? 0 : i + every;
     if (R.gone && (R.gone[i] || R.gone[j])) {
@@ -126,7 +130,7 @@ export function venueLand(material) {
   const G = circuitGround();
   const over = coverOf();
   const { H, nx, nz, x0, z0, step } = G.grid;
-  const bins = new Bins([['dhAt', 4]], 1);
+  const bins = new Bins([['dhAt', 4]], 1.6);
   const at = (i, j) => H[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))];
   /* what a corner of the grid is: where, which way it faces, what is on it */
   const corner = (i, j) => {
@@ -560,7 +564,7 @@ function parkedCar(q, w) {
  */
 export function kerbsideMeshes(B, coat, low) {
   const bins = new Bins([['color', 3]]);
-  const cars = new Bins([['color', 3]], 0.5);
+  const cars = new Bins([['color', 3]], 0.8);
   const wire = [];
   const strung = [];
   const runs = [];

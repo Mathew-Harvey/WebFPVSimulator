@@ -25,6 +25,11 @@ import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.
 import { venuePaint } from './venuepaint.js';
 import { circuit } from './course.js';
 
+/* The squares what is built is filed under, from `yard`, the middle of where
+ * most of it stands: bigger than a big circuit's, for there are few of them
+ * and all of them are in sight. Far ones, and those drawn only near by. */
+const FILE = [260, 130];
+
 /* What the film HUD says here. */
 const WORDS = {
   find: 'Find a pair', smoke: 'Big smoke!', inShot: 'Car in shot', tandem: 'Both in frame', smokeLabel: 'Sideways', lost: 'Find a pair', tip: '\nYou are the camera. Chase the drift cars round the track for a minute.',
@@ -33,11 +38,16 @@ const WORDS = {
 export function venueWorks(set, L, { low, tier, sky }) {
   const { B } = L;
   const { dress } = circuit().data;
+  const [yx, yz] = set.yard || [0, 0];
+  const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
+    /* the woods' */
+    square: 118,
+    file: (p, x, z) => (p && p.chunk) || (p && p.near ? `nn${square(x, z, FILE[1])}` : `gt${square(x, z, FILE[0])}`),
     words: WORDS,
     told: 'Fly and film the drift cars, or press B to drive one\nand let your friends film you.',
     /* the kit's own faces (./venuekit.js), by paint and by square */
-    draw(kit, fileUnder) {
+    draw(kit, file) {
       for (const q of B.raws.values()) {
         if (low && q.fine) {
           continue;
@@ -45,7 +55,7 @@ export function venueWorks(set, L, { low, tier, sky }) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3));
         g.computeVertexNormals();
-        kit.begin(0, 0, 0, 0, fileUnder({ near: q.fine }, q.x, q.z));
+        kit.begin(0, 0, 0, 0, file({ near: q.fine }, q.x, q.z));
         kit.add(q.m, g);
       }
     },

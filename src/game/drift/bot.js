@@ -405,7 +405,7 @@ export function planOf(C, skill) {
  */
 export const HANDS = {
   front: 0.016, mend: 0.045, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
-  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.12,
+  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, slow: 2.5, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.12,
   reach: 4, crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002775, rest0: 0.000002, bound: 0.004, smooth: 6.5, lead: 0.5, end: 0.5, home: 0.7,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
@@ -576,12 +576,13 @@ export class DriftBot {
      * tail has come round, where the weight of the car will not do it. Not in
      * too fast: that is stopped like any car first. Nor while it is on its way
      * to the outside of the bend, where a throw would only take it there
-     * sooner, nor before the last one, the other way, is done with. */
+     * sooner, nor before the last one, the other way, is done with. Nor when
+     * it is slow already: the lever takes what little there is. */
     this.rest -= dt;
     const over = v - pace;
     const full = Math.abs(want);
     const hot = out < 0.3 && (over > H.hot || (-dir * (on.d + across * H.run) > half + 0.5 && v > 9));
-    if (slide && full > 0.22 && dir * need > 4 && !hot && out > -H.swing && this.throwT <= 0 && this.rest <= 0 && v > 7 && out < full * H.again) {
+    if (slide && full > 0.22 && dir * need > 4 && !hot && over > -H.slow && out > -H.swing && this.throwT <= 0 && this.rest <= 0 && v > 7 && out < full * H.again) {
       this.throwT = 0.8;
       this.rest = 0.8 + H.rest;
     }

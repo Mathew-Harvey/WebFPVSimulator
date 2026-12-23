@@ -80341,3 +80341,10 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
   and whole frame. Drift Matsuri read 0 to 7 percent more script in three short runs, so it was timed again with the
   drawing made to do nothing, four runs with the pages changing places: the same medians (1.6 to 1.9 ms), 0.0 percent
   with the new page second. High there: script level to 9 percent down. The yard and the town on High were not timed.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.

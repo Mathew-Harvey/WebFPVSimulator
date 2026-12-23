@@ -3859,7 +3859,7 @@ async function sceneHands(map, card, verb) {
       check(`up again is ${verb}, ${by}`, await lit() === verb, await lit());
       await H.go();
       check(`and what is lit is what is pressed, ${by}`, await ev('return window.__pressed.at(-1);') === verb || !await ev("return Boolean(document.querySelector('.gs.is-setup'));"));
-      check(`it is being played, ${by}`, await until(`return ${S} === 'flight' && !document.querySelector('.gs.is-setup');`, 8000));
+      check(`it is being played, ${by}`, await until(`return ${S} === 'flight' && !document.querySelector('.gs.is-setup');`, 8000), await ev(`return ${S} + (document.querySelector('.gs.is-setup') ? ', on the set up page' : '') + ', pressed ' + window.__pressed.slice(-3).join(', ');`));
       await sleep(300);
       /* the pause */
       await H.pause();

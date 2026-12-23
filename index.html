@@ -2913,12 +2913,22 @@
       /* In the window a laptop's browser leaves (657 px high, 585 on a small
          one) three lines of type on a small panel pushed its own name off
          the top of it, over the tag: Mini games was half gone (2026-12-23).
-         The name and the tag stay, the line goes. */
+         The name and the tag stay, the line goes. And a name is drawn on one
+         line whatever its words wrap to, so it is one line high: Maps and
+         Tracks stood a line up from the others. */
+      .gate-page-solo .gate-card-nm { grid-template-columns: minmax(0, 1fr); }
+      .gate-page-solo .gate-card-name.is-lettered { white-space: nowrap; }
+      @media (min-width: 861px) and (max-height: 800px) {
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-blurb { display: none; }
+      }
       @media (min-width: 861px) and (max-height: 760px) {
-        .gate-page-solo .gate-card:not(.gate-card-career, .gate-card-race-5inch, .gate-card-race-whoop65, .gate-card-week) .gate-card-blurb { display: none; }
+        .gate-page-solo :is(.gate-card-freestyle-5inch, .gate-card-pilots, .gate-card-builder, .gate-card-games) .gate-card-blurb { display: none; }
+      }
+      @media (min-width: 861px) and (max-height: 660px) {
+        .gate-page-solo :is(.gate-card-race-5inch, .gate-card-race-whoop65) .gate-card-blurb { display: none; }
       }
       @media (min-width: 861px) and (max-height: 640px) {
-        .gate-page-solo .gate-card:not(.gate-card-career) .gate-card-blurb { display: none; }
+        .gate-page-solo :is(.gate-card-mytimes, .gate-card-clubs) .gate-card-kicker { display: none; }
       }
       .gate-card-week { grid-area: week; }
       .gate-card-mytimes { grid-area: times; }

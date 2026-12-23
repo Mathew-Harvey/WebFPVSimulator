@@ -35,7 +35,7 @@
 
 import { at, find } from '../../src/game/drift/course.js';
 import { Help, eased } from '../../src/game/drift/help.js';
-import { Hold, MOST } from '../../src/game/drift/hold.js';
+import { Hold, MOST, foot } from '../../src/game/drift/hold.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
@@ -265,7 +265,7 @@ export class Person {
       this.key = act.steer;
       /* a key is tapped for as much of the time as there is gas wanted */
       act.gas = act.gas > 0.9 ? 1 : (act.gas > 0.08 && (this.t % 0.26) / 0.26 < act.gas ? 1 : 0);
-      act.brake = act.brake > 0.3 ? 1 : 0;
+      act.brake = act.brake > 0.85 ? 1 : (act.brake > 0.1 && (this.t % 0.26) / 0.26 < act.brake ? 1 : 0);
     } else if (this.kind === 'pad') {
       if (held) {
         const x = (Math.abs(act.want) - 0.26 - 0.26 * (act.gas - 0.6)) / 0.79;
@@ -306,7 +306,12 @@ export class Person {
     ask.throttle = act.gas;
     ask.brake = act.brake;
     ask.hand = act.hand;
-    if (this.kind !== 'keys') {
+    if (this.kind === 'keys') {
+      this.gas = foot(this.gas, act.gas, dt, 'gas');
+      this.stop = foot(this.stop, act.brake, dt, 'brake');
+      ask.throttle = this.gas;
+      ask.brake = this.stop;
+    } else {
       /* a foot and a trigger take a tenth of a second from end to end */
       this.gas += clamp(act.gas - this.gas, -10 * dt, 10 * dt);
       this.stop += clamp(act.brake - this.stop, -10 * dt, 8 * dt);

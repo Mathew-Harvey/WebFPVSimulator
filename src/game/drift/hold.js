@@ -80,6 +80,18 @@ const TO = 0.24;
 
 export const MOST = 1.0;
 
+/*
+ * A PEDAL UNDER A KEY, or a thumb on glass: down is all of it and up is none,
+ * and between the two a foot takes a moment. So a key that is tapped is a
+ * pedal half way down, for whoever wants that, and one that is held is flat
+ * before they have noticed. /s, on and off.
+ */
+const FOOT = { gas: [6, 8], brake: [4, 9] };
+export function foot(at, to, dt, pedal) {
+  const [on, off] = FOOT[pedal];
+  return at + clamp(to - at, -off * dt, on * dt);
+}
+
 export class Hold {
   constructor() {
     this.reset();

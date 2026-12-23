@@ -46,7 +46,7 @@ import {
   DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
 } from './bot.js';
 import { Help, eased } from './help.js';
-import { Hold, MOST } from './hold.js';
+import { Hold, MOST, foot } from './hold.js';
 import { Levels, roadKey } from './levels.js';
 import { Judge, seatMarks, SLIDE, tenth } from './judge.js';
 import { Posts } from './posts.js';
@@ -1774,6 +1774,11 @@ export class Drive {
       gas = T.gas ? 1 : gas;
       brake = T.brake ? 1 : brake;
       hand = T.hand ? 1 : hand;
+    }
+    if (h.src === 'keys' || h.src === 'mouse' || T.used) {
+      h.gas = foot(h.gas || 0, gas, dt, 'gas');
+      h.brake = foot(h.brake || 0, brake, dt, 'brake');
+      ({ gas, brake } = h);
     }
     if (this.held) {
       /* a pedal still down from the last run is let up first */

@@ -1671,10 +1671,11 @@ export function nearest(x, z, hint, out) {
     }
     /* and one that is out past both walls of where it was thought to be has
      * been lost sight of, as a wheel on the very inside of a hairpin can be,
-     * where one place is as near as another: it is looked for afresh */
+     * where one place is as near as another: it is looked for afresh, and
+     * taken for there if that is on the road or by it */
     const far = Math.max(R.edge[0][at], R.edge[1][at]) + 6;
-    if (R.measured && best > far * far) {
-      return nearest(x, z, -1, out);
+    if (R.measured && best > far * far && nearest(x, z, -1, out) && out.d < far / 2 && out.d > -far / 2) {
+      return true;
     }
   } else {
     const list = cells().get(cellKey(x, z));

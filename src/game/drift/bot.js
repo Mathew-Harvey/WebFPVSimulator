@@ -86,6 +86,7 @@ export const LEVELS = {
   'drbowl:0-650 650': [[0.58, 0.9, 0.3], [0.66, 0.9, 0.7], [0.84, 0.98, 0.8]],
   'drbowl:296-592 295': [[0.42, 0.98, 0.3], [0.62, 0.98, 0.8], [0.84, 1.1, 0.9]],
   'drbowl:480-720 239': [[0.5, 0.95, 0.4], [0.66, 0.98, 0.6], [0.7, 1.16, 1.3]],
+  'drbowl:0-300 299': [[0.47, 1.15, 0.4], [0.6, 1.13, 0.6], [1.04, 1.3, 0.7]],
 };
 
 export const levelKey = (C) => `${C.id} ${Math.round(C.length)}`;
@@ -405,7 +406,7 @@ export const HANDS = {
 const WAIT = 0.3;
 
 /* and what it adds to them behind another car */
-export const CH = { see: 0.45, hard: 0.8, far: 0.08 };
+export const CH = { see: 0.45, hard: 0.8, near: 0.99, far: 0.08 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -510,7 +511,7 @@ export class DriftBot {
        * room is what will be left of it, not what there is */
       const left = room - Math.max(0, v - lv) * CH.see;
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
-      pace *= 1.02 + 0.06 * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
+      pace *= CH.near + 0.06 * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
       if (follow < pace) {
         /* how the plan loses speed is nothing to a car that is under it: at the
          * start of a short road, braking for its bend, it sat where it was */

@@ -136,18 +136,19 @@ NW = [f'nw{i}.osm' for i in range(1, 17)]
 # what it is, where the map of the world has it, where along that the start
 # is, how much of the lap goes before it, how far the map's own line is eased
 # (the surveys are written against it: never change `lam` or `even`), whether
-# the heights are close enough together to show camber (`fine`), and how far
-# off a wall is where nobody has said; `marks` are what is seen from the road
+# the heights are close enough together to show camber (`fine`), how hard a
+# hump may push a car that is flat out (`push`, m/s2: more on the two roads
+# that are known for it), and how far off a wall is where nobody has said; `marks` are what is seen from the road
 # and stands further off than the survey looks
 WANT = {
     'reiho': dict(says='the circuit under the sacred mountain', osm=['fuji.osm'], way='148622740', lat=35.37, even=8, start=4155, lead=300, lam=2, width=14, marks=dict(peak=(35.36056, 138.72778)), **GSI),
     'ridge': dict(says='the circuit in the dry golden hills', osm=['laguna.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, **USGS),
-    'mount': dict(says='the road over the mountain', osm=['bathurst.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, **NSW),
+    'mount': dict(says='the road over the mountain', osm=['bathurst.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, push=13, **NSW),
     'nuit': dict(says='the long lap through the pines', osm=['lm1.osm', 'lm2.osm', 'lm3.osm', 'lm4.osm'], relation='2126739', lat=47.93, even=8, start=1422, lead=400, lam=3, width=11, apart=40, grain=24, **IGN),
     'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['spa1.osm', 'spa2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, **SPW),
     'parco': dict(says='the fast circuit in the royal park', osm=['monza1.osm', 'monza2.osm'], relation='284565', lat=45.62, even=8, start=1929, lead=300, lam=2, width=11, fine=False, **LOMBARDY),
     'eifelgp': dict(says='the short modern circuit in the Eifel', osm=['ngp.osm'], relation='38567', lat=50.33, even=8, start=3729, lead=300, lam=2, width=11, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
-    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
+    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=15, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
 }
 
 
@@ -270,6 +271,21 @@ def between(v, spans, n):
 
 COLOURS = dict(white=0xF1EEE6, cream=0xEFE3C4, grey=0xA9ABAD, silver=0xC6CACD, black=0x2B2A31, red=0xB8392F, orange=0xE07A2E, brown=0x7A5840, blue=0x2F66A8, green=0x55764C, yellow=0xE8BC34, sand=0xCDB48A, stone=0xA89F90, concrete=0xB6B0A6, turquoise=0x3FB3B8, tin=0xB4B8B8, slate=0x5B626C, glass=0x5E7F94, brick=0xA2553F, wood=0x8A6547, wooden=0x8A6547, steel=0x9AA0A6, terracotta=0xB5623F, tiled=0xA85E42)
 OVER = ('roof', 'roofs', 'tiles', 'tiled', 'canopy', 'gable', 'gables', 'hip', 'top')
+
+
+def shared(P, out, at):
+    """How far out from each of a closed line's places another part of it is
+    as near as the place itself is. `out` is which way, a unit each."""
+    n = len(P)
+    most = np.full(len(at), np.inf)
+    for c, i in enumerate(at):
+        D = P - P[i]
+        to = D @ out[i]
+        gap = np.abs(np.arange(n) - i)
+        ok = (to > 0.02) & (np.minimum(gap, n - gap) >= 6)
+        if ok.any():
+            most[c] = ((D[ok] ** 2).sum(1) / (2 * to[ok])).min()
+    return most
 
 
 def colours(note):
@@ -409,6 +425,18 @@ def lay(sources, name, o, margin=420):
             y[i % m] = p + (r - p) * (i - a) / (b - a)
     y = np.interp(of, np.arange(m), y)
     y = eased(y, (46 if fine else 74) / STEP, 2)
+    # the laser takes a kerb of a side road or the lip of a culvert for the
+    # road, and at eighty metres a second that is a ramp: where a car would be
+    # pushed harder than anybody has said it is there, a longer easing
+    pace = np.minimum(78.0**2, 21 / np.maximum(np.interp(np.arange(n), np.arange(n), bend(line)), 1e-4))
+    for _ in range(5):
+        push = np.abs(np.roll(y, -2) - 2 * y + np.roll(y, 2)) / (2 * STEP) ** 2 * pace
+        bad = push > o.get('push', 9.4)
+        if not bad.any():
+            break
+        w = eased(np.max([np.roll(bad, j) for j in range(-6, 7)], 0).astype(float), 60 / STEP, 2).clip(0, 1)
+        y = y * (1 - w) + eased(y, 100 / STEP, 2) * w
+        print(f'  {name}: too steep a hump at', ', '.join(f'{of[j]:.0f}' for j in np.flatnonzero(bad)[::3]))
     lean = slope.copy()
     if not fine:
         # five metres between heights is wider than half the road: a hillside
@@ -480,13 +508,16 @@ def lay(sources, name, o, margin=420):
     base_y = np.interp(np.arange(m), np.r_[of, m], np.r_[y, y[:1]])
     base_b = np.interp(np.arange(m), np.r_[of, m], np.r_[lean, lean[:1]])
     fall = []
+    half = (hi - lo) / 2
     for side in (0, 1):
         sg = side * 2 - 1
         E = ER if side else EL
-        half = (hi - lo) / 2
         jump = 6 if L.o['ground'].get('kind') == 'asked' else 2
         i = np.arange(0, m, jump)
-        out = walls[side][i]
+        # behind a tight bend, and between two roads with nothing between
+        # them, only as far as where the one road's ground is the other's
+        # (`folded` in course.js): the same place from both, so no step in it
+        out = np.minimum(walls[side][i], shared(C, across * sg, i) - half[i])
         p = E[i] + across[i] * (sg * np.maximum(out - 0.2, 0.3))[:, None]
         h = ground.at(*L.earth(p[:, None, :]))[:, 0]
         f = h - (base_y[i] + base_b[i] * sg * (half[i] + out))
@@ -563,7 +594,9 @@ def lay(sources, name, o, margin=420):
             w[4], w[5] = r[4], w[5] + r[5]
         else:
             merged.append(r)
-    for r in merged:
+    # a strip of carpet behind a kerb is the one to go without where there are
+    # more: what is wide is seen
+    for r in sorted(merged, key=lambda r: r[5] == 'g' and r[4] - r[3] < 2.7):
         over = [q_ for q_ in paint if q_[0] == r[0] and min(q_[2], r[2]) - max(q_[1], r[1]) > 0.5]
         before = [q_ for q_ in paint if q_[0] == r[0] and abs(q_[2] - r[1]) < 4 and q_[5] == r[5] and abs(q_[3] - r[3]) < 4]
         taken = {q_[6] for q_ in over}
@@ -643,7 +676,7 @@ def lay(sources, name, o, margin=420):
         f"  y: '{steps(F(y - low), 100)}',",
         f"  w: '{steps(F(wide), 10)}',",
         f"  b: '{steps(F(-lean), 1000)}',",
-        *(f"  {k_}{side}: '{steps(F(ringed(v[side], soft)), sc)}'," for k_, v, sc, soft in (('e', walls, 10, 0), ('f', fall, 10, 1), ('p', pave, 10, 1), ('g', trap, 10, 0), ('o', woods, 1, 0)) for side in (0, 1)),
+        *(f"  {k_}{side}: '{steps(F(ringed(v[side], soft)), sc)}'," for k_, v, sc, soft in (('e', walls, 10, 0), ('f', fall, 100, 1), ('p', pave, 10, 1), ('g', trap, 10, 0), ('o', woods, 1, 0)) for side in (0, 1)),
         *table('kerb', kerbs),
         *table('paint', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1), *r[3:]] for r in paint]),
         *table('tyres', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1)] for r in S.get('tyres', [])]),

@@ -39,25 +39,39 @@ const hue = (hex) => {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 };
-/* The far ones: rings of [height, reach] from the hem up, with a colour. */
+/* The far ones: rings of [height, reach] from the hem up, with a colour.
+ * What stands on a bare trunk has two rings of that first. */
 const PLAIN = {
   sugi: { n: 5, rings: [[0.1, 0.17, 0x1d4440], [0.42, 0.115, 0x38704a], [0.44, 0.145, 0x29594a], [0.98, 0.004, 0x7ea652]] },
   round: { n: 6, rings: [[0.26, 0.12, 0x2a5545], [0.46, 0.35, 0x4a8547], [0.72, 0.31, 0x82b24c], [0.98, 0.08, 0xc0d45c]] },
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
+  straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
+  oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
+  gum: { n: 5, rings: [[0, 0.016, 0xc8beae], [0.5, 0.014, 0xe2d8c8], [0.5, 0.1, 0x3c5852], [0.66, 0.26, 0x64825f], [0.84, 0.2, 0x93a878], [0.98, 0.05, 0xc6cd98]] },
+  pine: { n: 5, rings: [[0, 0.018, 0x8a5644], [0.66, 0.013, 0xa86c50], [0.66, 0.12, 0x1f463c], [0.77, 0.29, 0x376741], [0.9, 0.22, 0x648f45], [1.0, 0.07, 0xa9b455]] },
+  plane: { n: 5, rings: [[0, 0.02, 0xcfc6ae], [0.32, 0.018, 0xcfc6ae], [0.32, 0.2, 0x33604c], [0.42, 0.26, 0x5a8c48], [0.86, 0.25, 0x93b64c], [0.98, 0.12, 0xcdd66a]] },
 };
 
+const shades = new Map();
+const shadeOf = (hex) => {
+  if (!shades.has(hex)) {
+    shades.set(hex, hue(hex));
+  }
+  return shades.get(hex);
+};
 function plainInto(q, t) {
   const P = PLAIN[t.kind];
   const { n } = P;
   const base = q.n;
+  const stem = P.rings.length - 4;
   P.rings.forEach(([u, r, c], k) => {
-    const [cr, cg, cb] = hue(c);
+    const [cr, cg, cb] = shadeOf(c);
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
       const x = Math.cos(a);
       const z = Math.sin(a);
       q.pos.push(t.x + x * r * t.h, t.y + u * t.h, t.z + z * r * t.h);
-      const up = -0.5 + k * 0.55;
+      const up = k < stem ? 0 : -0.5 + (k - stem) * 0.55;
       const l = 1 / Math.sqrt(1 + up * up);
       q.nor.push(x * l, up * l, z * l);
       const s = 0.9 + 0.2 * (((t.x * 7.3 + t.z * 3.1) % 1 + 1) % 1);

@@ -23,11 +23,29 @@
 import { pointAt } from './course.js';
 import { woodAt } from './ground.js';
 
+/* What grows where, over what ./circuits.js says of the woods: a name and how
+ * much of the wood is that or one before it. */
+const GROWS = {
+  gtreiho: [['straw', 0.46], ['round', 0.6], ['sugi', 0.88], ['matsu', 1]],
+  gtmount: [['gum', 1]],
+  gtridge: [['oak', 0.93], ['round', 1]],
+  gtnuit: [['pine', 0.62], ['round', 1]],
+};
+/* A tree's height by its kind, against a cedar's in the same wood; how thick
+ * what a quad flies into is, and how far up it goes. */
+const FORM = {
+  sugi: [1, 0.055, 0.72], matsu: [1, 0.05, 0.72], round: [0.82, 0.05, 0.72], straw: [0.8, 0.05, 0.72], gum: [1, 0.035, 0.6], oak: [0.76, 0.07, 0.62], pine: [1.12, 0.03, 0.74], plane: [0.8, 0.06, 0.74],
+};
+/* How far in from its first trunk a wood is trees, before it is one crown. */
+const ROWS = 4;
+
 /* `B.trees` gets { kind, x, y, z, h, spin }, and each a solid: its trunk and
  * the thick of its crown are one upright capsule, so a quad goes between any
- * two and into neither. */
+ * two and into neither. Those that are there already are the ones somebody
+ * counted (tree() in ./places.js): they want only that. */
 export function plant(B, C, set, R, G, { free, beyond }) {
-  const { tall, apart, kinds } = set.woods;
+  const { tall, apart } = set.woods;
+  const kinds = GROWS[set.id] || set.woods.kinds;
   const cells = new Map();
   const key = (x, z) => Math.floor(x / apart) * 65536 + Math.floor(z / apart);
   const roomy = (x, z, r) => {
@@ -42,6 +60,18 @@ export function plant(B, C, set, R, G, { free, beyond }) {
     }
     return true;
   };
+  const root = (kind, x, y, z, h) => {
+    const k = key(x, z);
+    if (!cells.has(k)) {
+      cells.set(k, []);
+    }
+    cells.get(k).push([x, z]);
+    const rad = FORM[kind][1] * h;
+    B.cap('dhPine', [x, y - 0.3 + rad, z], [x, y + h * FORM[kind][2], z], rad, { kind: 'tree', name: 'tree', draw: false });
+  };
+  for (const t of B.trees) {
+    root(t.kind, t.x, t.y, t.z, t.h);
+  }
   const kept = new Map();
   for (const [x, z] of B.clear) {
     const k = Math.floor(x / 8) * 65536 + Math.floor(z / 8);
@@ -49,42 +79,44 @@ export function plant(B, C, set, R, G, { free, beyond }) {
   }
   const clear = (x, z) => kept.has(Math.floor(x / 8) * 65536 + Math.floor(z / 8));
   const p = {};
-  const rows = 4;
   for (let s = 0; s < C.length; s += apart * 0.82) {
+    const at = Math.floor(s / C.step) % C.n;
     for (let side = 0; side < 2; side += 1) {
       const sg = side ? 1 : -1;
-      const edge = C.edge[side][Math.floor(s / C.step) % C.n];
-      for (let r = 0; r < rows; r += 1) {
-        const out = 5.5 + r * apart + R.range(0, apart * 0.7);
+      /* where a surveyed one's first trunks are, off the pictures of it; and
+       * nowhere is a trunk in the wall */
+      const first = C.measured ? C.tree[side][at] : 0;
+      if (first >= 200) {
+        continue;
+      }
+      const from = C.measured ? Math.max(C.edge[side][at] + 2.6, C.half[at] + first) : C.edge[side][at] + 5.5;
+      for (let r = 0; r < ROWS; r += 1) {
+        const out = from + r * apart + R.range(0, apart * (C.measured && r === 0 ? 0.3 : 0.7));
         const along = s + R.range(-0.35, 0.35) * apart;
         const roll = R.next();
         const big = R.next();
         const pick = R.next();
         const turn = R.range(0, 6.283);
-        pointAt(along, sg * (edge + out), p);
+        pointAt(along, sg * out, p);
         const { x, z } = p;
         /* is there a wood behind here to be the edge of? */
         const wood = woodAt(set, x, z, 60);
-        if (roll > (wood > 0.5 ? 0.93 : 0.07)) {
+        const most = wood > 0.5 ? 0.93 : (C.measured ? [0.86, 0.5, 0.1, 0][r] : 0.07);
+        if (roll > most) {
           continue;
         }
-        if (beyond(x, z) < 4.2 || !free(x, z, 3) || clear(x, z) || !roomy(x, z, apart * 0.72)) {
+        if (beyond(x, z) < (C.measured ? 1.9 : 4.2) || !free(x, z, 3) || clear(x, z) || !roomy(x, z, apart * 0.72)) {
           continue;
         }
         let kind = 0;
         while (kind < kinds.length - 1 && pick > kinds[kind][1]) {
           kind += 1;
         }
-        const h = (tall[0] + (tall[1] - tall[0]) * big) * (r === 0 ? 0.78 : 1) * (kinds[kind][0] === 'round' ? 0.82 : 1);
-        const y = G.land(x, z);
-        const k = key(x, z);
-        if (!cells.has(k)) {
-          cells.set(k, []);
-        }
-        cells.get(k).push([x, z]);
-        B.trees.push({ kind: kinds[kind][0], x, y, z, h, spin: turn });
-        const rad = kinds[kind][0] === 'sugi' ? 0.055 * h : 0.05 * h;
-        B.cap('dhPine', [x, y - 0.3 + rad, z], [x, y + h * 0.72, z], rad, { kind: 'tree', name: 'tree', draw: false });
+        const name = kinds[kind][0];
+        const h = (tall[0] + (tall[1] - tall[0]) * big) * (r === 0 ? 0.78 : 1) * FORM[name][0];
+        const y = G.floor(x, z);
+        B.trees.push({ kind: name, x, y, z, h, spin: turn });
+        root(name, x, y, z, h);
       }
     }
   }

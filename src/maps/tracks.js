@@ -50,19 +50,19 @@ export const TRACKS = Object.freeze({
       id: 'gtreiho', map: 'gtreiho', name: 'Reiho Speedway', level: 'Easy', facts: ['4.6 km', '15 corners'], line: 'A mile flat out under the white mountain, then slow and tight all the way back up the hill. Wide everywhere.',
     },
     {
-      id: 'gtparco', map: 'gtparco', name: 'Parco Veloce', level: 'Medium', facts: ['5.8 km', '11 corners'], line: 'Long straights under the trees, three chicanes and a last corner that never ends.',
+      id: 'gtparco', map: 'gtparco', name: 'Parco Veloce', level: 'Medium', facts: ['5.8 km', '12 corners'], line: 'Long straights under the trees, three chicanes and a last corner that never ends.',
     },
     {
       id: 'gteifelgp', map: 'gteifelgp', name: 'Eifelwald Short', level: 'Medium', facts: ['5.1 km', '15 corners'], line: 'A tight first corner, a long climb and room to race wheel to wheel all the way round.',
     },
     {
-      id: 'gtridge', map: 'gtridge', name: 'Golden Ridge', level: 'Medium', facts: ['3.6 km', '11 corners'], line: 'Short and steep. Uphill to a crest you cannot see over, then a drop of five storeys in two corners.',
+      id: 'gtridge', map: 'gtridge', name: 'Golden Ridge', level: 'Medium', facts: ['3.6 km', '15 corners'], line: 'Short and steep. Uphill to a crest you cannot see over, then a drop of five storeys in two corners.',
     },
     {
       id: 'gtardennes', map: 'gtardennes', name: 'Ardennes', level: 'Hard', facts: ['7.0 km', '19 corners'], line: 'Down the hill, through the dip and flat out up the other side, blind over the top.',
     },
     {
-      id: 'gtnuit', map: 'gtnuit', name: 'Grande Nuit', level: 'Hard', facts: ['13.6 km', '38 corners'], line: 'The long lap through the pines with the sun going down, headlights on and very little rest.',
+      id: 'gtnuit', map: 'gtnuit', name: 'Grande Nuit', level: 'Hard', facts: ['13.6 km', '35 corners'], line: 'The long lap through the pines with the sun going down, headlights on and very little rest.',
     },
     {
       id: 'gtmount', map: 'gtmount', name: 'Mount Banksia', level: 'Hard', facts: ['6.2 km', '23 corners'], line: 'Up the mountain and down again between white walls, with no room at all to be wrong.',

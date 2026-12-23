@@ -543,7 +543,7 @@ function span(R, s0, s1, put) {
   for (let i = Math.floor(a); i <= Math.ceil(b); i += 1) {
     const share = Math.max(0, Math.min(1, Math.min(i + 0.5, b) - Math.max(i - 0.5, a)));
     if (share > 0) {
-      put(((i % R.n) + R.n) % R.n, share);
+      put(((i % R.n) + R.n) % R.n, share, i * R.step);
     }
   }
 }
@@ -556,7 +556,7 @@ function beside(R, C, road) {
   const { n } = R;
   const { line, to } = reader(road, n, R.length);
   R.edge = pair((q) => line(data[`e${q}`], 10, 1).map((v, i) => v + R.half[i]));
-  R.fall = pair((q) => line(data[`f${q}`], 10, 3));
+  R.fall = pair((q) => line(data[`f${q}`], 100, 2));
   R.pave = pair((q) => line(data[`p${q}`], 10, 0));
   R.trap = pair((q) => line(data[`g${q}`], 10, 0));
   R.tree = pair((q) => line(data[`o${q}`], 1, 0));
@@ -598,14 +598,24 @@ function beside(R, C, road) {
     });
   }
   R.kerb = wide;
-  for (const [side, a, b, from, till, ink, second] of data.paint) {
-    span(R, to(a), to(b), (i, share) => {
+  /* a band that goes on in the next row of the list runs straight from the
+   * middle of the one to the middle of the other */
+  const rows = data.paint.map(([side, a, b, from, till, ink, second]) => ({
+    side, a: to(a), b: to(b), from, till, ink, Q: (second ? R.band2 : R.band)[side],
+  }));
+  for (const r of rows) {
+    const on = (p, q) => q.Q === p.Q && q.ink === p.ink && Math.abs(q.a - p.b) < 1.5 && Math.abs(q.from - p.from) < 4;
+    const was = rows.find((q) => q !== r && on(q, r));
+    const next = rows.find((q) => q !== r && on(r, q));
+    const mid = (r.a + r.b) / 2;
+    span(R, r.a, r.b, (i, share, s) => {
       if (share >= 0.5) {
-        const Q = (second ? R.band2 : R.band)[side];
-        const e = R.edge[side][i] - R.half[i];
-        Q.from[i] = from;
-        Q.to[i] = Math.min(till, e);
-        Q.ink[i] = Q.to[i] > from + 0.1 ? inkOf(ink) : 0;
+        const o = s < mid ? was : next;
+        const far = o ? Math.min(0.5, Math.abs(s - mid) / Math.max(1, Math.abs((o.a + o.b) / 2 - mid))) : 0;
+        const e = R.edge[r.side][i] - R.half[i];
+        r.Q.from[i] = o ? lerp(r.from, o.from, far) : r.from;
+        r.Q.to[i] = Math.min(o ? lerp(r.till, o.till, far) : r.till, e);
+        r.Q.ink[i] = r.Q.to[i] > r.Q.from[i] + 0.1 ? inkOf(r.ink) : 0;
       }
     });
   }

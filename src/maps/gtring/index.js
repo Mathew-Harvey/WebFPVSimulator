@@ -57,6 +57,10 @@ import { PassingCar } from '../../car/passing.js';
 import { GT3_CARS, GT3_VOICE } from '../../car/specs-gt3.js';
 import { veilInk } from '../../car/veil.js';
 import { fansMesh } from './fans.js';
+import {
+  fabricMeshes, paneOf, peakMesh, turnPanes, turning, wireMesh,
+} from './fabric.js';
+import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
 import { hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
@@ -236,17 +240,21 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const tyres = tyreMeshes(B, coat, low);
   const arch = B.tyreArch ? [tyreArch(B.tyreArch, coat)] : spanMeshes(B.spans, coat, low);
   const words = set.real ? wordMeshes(B, cel, low) : null;
+  const fabric = fabricMeshes(B.fab, cel, { low, anisotropy });
   const dressed = new THREE.Group();
   dressed.name = 'trackside';
-  dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []));
+  dressed.add(...walls.meshes, ...tyres, ...arch, ...(words ? words.meshes : []), ...fabric.meshes);
+  const wheel = turning(B.moving, fabric.material, wheelParts, low);
   /* What is too small to see from far off is not drawn there: a stack of
    * tyres a metre high, the lettering on a wall. By the square, asked again
    * every few metres; past the haze of a long straight nobody sees it go. */
   const small = [];
   const far = { low: 420, medium: 650, high: 900 }[tier];
   for (const m of dressed.children) {
-    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2 }[m.name];
-    if (k && m.geometry.boundingSphere) {
+    const k = { tyres: 1, chalk: 0.8, boards: 0.9, walls: 2.2, fabric: 3 }[m.name];
+    if (m.name === 'fabric near') {
+      small.push({ m, c: m.geometry.boundingSphere.center, d: NEAR_R[tier] + 30 + m.geometry.boundingSphere.radius });
+    } else if (k && m.geometry.boundingSphere) {
       small.push({ m, c: m.geometry.boundingSphere.center, d: far * k + m.geometry.boundingSphere.radius });
     }
   }
@@ -281,10 +289,16 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const flags = flagMesh(B.pennants, cel, (m) => FAMILY_MATERIALS[m].c, low);
   const fence = fenceLines(B.fences);
   const lamps = startLights(B.lamps);
-  map.scene.add(flags.mesh, fence.mesh, lamps.mesh);
-  const glass = drawWindows(B.panes.map((p) => ({
+  if (C.east) {
+    /* they look back at the cars on the grid, whichever way it faces */
+    lamps.mesh.geometry.rotateY(Math.PI);
+  }
+  const wire = wireMesh(B.wire);
+  map.scene.add(flags.mesh, fence.mesh, lamps.mesh, wire.mesh, ...wheel.meshes);
+  const glass = drawWindows([...B.panes.map((p) => ({
     m: 'dhWindow', f: { n: p.face[0], sign: p.face[1] === '+' ? 1 : -1, at: p.face[0] === 'z' ? p.z : p.x }, d: 0, u0: (p.face[0] === 'z' ? p.x : p.z) - p.w / 2, u1: (p.face[0] === 'z' ? p.x : p.z) + p.w / 2, y0: p.y - p.h / 2, y1: p.y + p.h / 2,
-  })));
+  })), ...B.lights.map(paneOf)]);
+  turnPanes(glass.mesh, B.panes.length, B.lights);
   map.scene.add(glass.mesh);
 
   /* THE LIGHT (../downhill/light.js), its near shadow box wide enough for a
@@ -329,6 +343,12 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   /* what is drawn at the horizon goes with the eye where the place is
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
+  const rings = map.scene.getObjectByName('backdrop');
+  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 36, sky.sun.at) : null;
+  if (peak) {
+    map.scene.add(peak.mesh);
+    horizon.push(peak.mesh);
+  }
   const cars = buildCars({ look: map.look || null, movers: M, parked: B.parked, low, tier });
   map.scene.add(cars.group);
   map.traffic = M.traffic;
@@ -348,6 +368,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   map.carGap = (x, y, z, reach) => cars.gapAt(x, y, z, reach);
 
   let hours = null;
+  let lit = null;
   const ahead = new THREE.Vector3();
   const seen = new THREE.Vector3();
   const focus = map.updateShadowFocus;
@@ -372,8 +393,17 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     cars.frame(shell.camera.position);
     if (hours) {
       hours.frame(shell.camera);
+      if (hours.sky !== lit) {
+        /* who has a light on in a window, and how the mountain stands */
+        lit = hours.sky;
+        fabric.night.value = lit.beam > 0 ? lit.night || 1 : 0;
+        if (peak && lit.hills) {
+          peak.tone(sky.hills.far, lit.hills.far);
+        }
+      }
     }
     fans.time.value = (now / 1000) % 3600;
+    wheel.frame(now);
     crowd.frame(shell.camera.position, cars.bikes, now, ahead);
     if (map.downhill && map.downhill.drifters) {
       map.downhill.drifters.frame(now);
@@ -415,6 +445,12 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     }
     flags.dispose();
     fence.dispose();
+    wire.dispose();
+    fabric.dispose();
+    wheel.dispose();
+    if (peak) {
+      peak.dispose();
+    }
     lamps.dispose();
     glass.dispose();
     light.dispose();
@@ -517,7 +553,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     guests: cars.guests,
     /* what a room tells whoever comes in on a quad (src/main.js rideRoom) */
     words: 'Fly and film the race, or press B to get in a car\nand race your friends.',
-    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: f.z })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
+    veil: (fx) => veilInk(map.post, fx), id: ID, course: C, ground: G, riders: M, bikes: cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear: sightOf(parts, G), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
     path: lapTour(C), speed: 24, lookAhead: 42, aimDrop: 2.5,

@@ -56,25 +56,25 @@ const INK_OF = {
 };
 const TONES = {
   gtring: {
-    tar: 0x83868a, pave: 0x989795, turf: [0x78a44a, 0x669442], dry: 0xaeac58, meadow: [0x7fa848, 0xb4b654], under: [0x66853e, 0x86783e], sand: 0xdcc294, leaf: [0x3f7a48, 0x82b24c, 0x24504a],
+    tar: 0x7e858f, pave: 0x96979a, turf: [0x6c9a46, 0x5c8a40], dry: 0xaeac58, meadow: [0x7fa848, 0xb4b654], under: [0x66853e, 0x86783e], sand: 0xdcc294, leaf: [0x3f7a48, 0x82b24c, 0x24504a],
   },
   gteifel: {
-    tar: 0x6f737a, pave: 0x8b8c8c, turf: [0x5e8e46, 0x4f7e40], dry: 0x9aa052, meadow: [0x73a048, 0xa0aa50], under: [0x4f6d3c, 0x6a673c], sand: 0xcdbb98, leaf: [0x2f624a, 0x6e9e4a, 0x1b4240],
+    tar: 0x6c727c, pave: 0x8b8c8c, turf: [0x5e8e46, 0x4f7e40], dry: 0x9aa052, meadow: [0x73a048, 0xa0aa50], under: [0x4f6d3c, 0x6a673c], sand: 0xcdbb98, leaf: [0x2f624a, 0x6e9e4a, 0x1b4240],
   },
   gtparco: {
-    tar: 0x7c837e, pave: 0x959890, turf: [0x6c9c4a, 0x5c8c44], dry: 0xa8a45c, meadow: [0x86ac4c, 0xb8b45a], under: [0x6c883e, 0x86783e], sand: 0xd8c8a4, leaf: [0x4f8a45, 0x98bc50, 0x2c5e4a], inks: { b: 0x2f74b0 },
+    tar: 0x788289, pave: 0x959890, turf: [0x6c9c4a, 0x5c8c44], dry: 0xa8a45c, meadow: [0x86ac4c, 0xb8b45a], under: [0x6c883e, 0x86783e], sand: 0xd8c8a4, leaf: [0x4f8a45, 0x98bc50, 0x2c5e4a], inks: { b: 0x2f74b0 },
   },
   gtardennes: {
     tar: 0x707a82, pave: 0x7f868c, turf: [0x5a8c48, 0x4b7c42], dry: 0x8fa052, meadow: [0x6a9c4a, 0x96a852], under: [0x4a6a3e, 0x625d3a], sand: 0xd2c2a2, leaf: [0x2b5e48, 0x669648, 0x183c3e], inks: { y: 0xf4d24a, r: 0xdb3d3a },
   },
   gtreiho: {
-    tar: 0x84868a, pave: 0x908e8c, turf: [0xc2ae6a, 0xb0a05c], dry: 0xd8c488, meadow: [0xb4a45e, 0xcab878], under: [0x8a8450, 0x9c8654], sand: 0xc9b890, leaf: [0x6a7a4c, 0xa89a62, 0x46543c], inks: { g: 0x3a9a70, d: 0xc8b47a },
+    tar: 0x80858d, pave: 0x908e8c, turf: [0xc2ae6a, 0xb0a05c], dry: 0xd8c488, meadow: [0xb4a45e, 0xcab878], under: [0x8a8450, 0x9c8654], sand: 0xc9b890, leaf: [0x6a7a4c, 0xa89a62, 0x46543c], inks: { g: 0x3a9a70, d: 0xc8b47a },
   },
   gtmount: {
-    tar: 0x716d66, pave: 0x8c877c, turf: [0x8f9a4e, 0x7e8c46], dry: 0xbcaa5c, meadow: [0x94a052, 0xc0ae60], under: [0x74783e, 0x96844a], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
+    tar: 0x706f6e, pave: 0x8c877c, turf: [0x8f9a4e, 0x7e8c46], dry: 0xbcaa5c, meadow: [0x94a052, 0xc0ae60], under: [0x74783e, 0x96844a], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
   },
   gtridge: {
-    tar: 0x8a8e8c, pave: 0x9c9a94, turf: [0xd0b266, 0xc0a258], dry: 0xe2c67e, meadow: [0xd2b266, 0xe0c67c], under: [0xb4985a, 0xa88a50], sand: 0xd6bf94, leaf: [0x54703e, 0x8a9a4c, 0x36503a], inks: { y: 0xf2c02e },
+    tar: 0x868c90, pave: 0x9c9a94, turf: [0xd0b266, 0xc0a258], dry: 0xe2c67e, meadow: [0xd2b266, 0xe0c67c], under: [0xb4985a, 0xa88a50], sand: 0xd6bf94, leaf: [0x54703e, 0x8a9a4c, 0x36503a], inks: { y: 0xf2c02e },
   },
   gtnuit: {
     tar: 0x5f6670, pave: 0x737981, turf: [0x7c9a4e, 0x6a8a46], dry: 0xb4a660, meadow: [0x849e50, 0xb2aa5e], under: [0x5e6e40, 0x7e6c44], sand: 0xdac49c, leaf: [0x3c6a4a, 0x7c9c50, 0x244a42], inks: { y: 0xf3e29a, b: 0x3578bc, s: 0x5aa2de },
@@ -117,7 +117,7 @@ float gtSkids( float w, float s, float px ) {
  * cars have blacked in; the white line; perhaps a hand of tar more; a kerb;
  * what is painted; what is tarmac; and grass or gravel to the wall.
  */
-const ROAD = (T, C) => (I, low) => `
+const ROAD = (T, C, EXIT) => (I, low) => `
     float d = vDhAt.x;
     float s = vDhAt.y;
     float a = abs( d );
@@ -142,7 +142,7 @@ const ROAD = (T, C) => (I, low) => `
        * the crumbs of rubber everybody's tyres have thrown there */
       vec4 ag = texture( uDhLand, way * 2.7 );
       c *= 1.0 + ( ag.b - 0.5 ) * ag.a * 0.42 + ( ag.g - 0.5 ) * 0.1;
-      c *= 1.0 - 0.5 * ag.a * smoothstep( 2.4, 4.4, abs( x ) ) * dhE( n2.r - 0.5, 0.06 );`}
+      c *= 1.0 - 0.32 * ag.a * smoothstep( 3.0, 5.0, abs( x ) ) * dhE( n2.r - 0.5, 0.06 );`}
       /* LAID AGAIN: one length of the lap is not the age of the next, and
        * here and there one hand of it was dug up and filled, darker, with a
        * line of tar poured round it */
@@ -168,7 +168,7 @@ const ROAD = (T, C) => (I, low) => `
       float on = dhE( st.g * 0.35 + n2.r * 0.45 + n1.g * 0.2 - 0.6 + 0.3 * brk + 0.1 * rub, 0.02 );
       c *= 1.0 - lane * on * ( 0.16 + 0.42 * brk );
       /* dust off the line, and the edge of the tar going to crumbs */
-      c = mix( c, ${col(0xb9ab98)}, 0.16 * smoothstep( 2.8, 5.4, abs( x ) ) * ( 0.4 + n2.g ) );
+      c = mix( c, ${col(0xb6aca0)}, 0.12 * smoothstep( 2.8, 5.4, abs( x ) ) * ( 0.4 + n2.g ) );
       c = mix( c, ${col(T.sand)} * 0.86, 0.5 * step( kw, 0.1 ) * dhE( out1 + 0.3 * n2.r + 0.16 * n2.g + 0.02, 0.03 ) );
       mkI = ${I.asphalt.ink} * 0.4 * smoothstep( 0.5, 0.62, n1.r );
       ${C.cork ? `/* the trough round the inside of a hairpin: slabs, laid square, a
@@ -272,6 +272,9 @@ const ROAD = (T, C) => (I, low) => `
           float jt = min( abs( fract( out1 / 3.7 + 0.5 ) - 0.5 ) * 3.7, abs( fract( s / 38.0 ) - 0.5 ) * 38.0 );
           c *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.02, 0.04 + px * 0.6, jt ) ) * ( 1.0 - smoothstep( 0.1, 0.5, px ) );
           mkI = ${I.asphalt.ink} * 0.4 * smoothstep( 0.46, 0.6, n1.g );
+          ${EXIT ? `/* the line a car coming out of the pits keeps behind */
+          float ex = step( mod( s - uGtExit.x, uGtStart.y ), uGtExit.y ) * step( 0.0, d * uGtExit.z );
+          c = mix( c, ${col(0xf3efe6)}, 0.92 * ex * ( 1.0 - dhE( abs( out1 - vDhRo.x + 3.9 ) - 0.075, 0.004 ) ) );` : ''}
         }
         /* where gravel begins, and stones off it carried onto what is not */
         float tg = out1 - vDhAt.w + ( n2.r - 0.5 ) * 0.5 + ( n1.g - 0.5 ) * 0.5;
@@ -376,14 +379,15 @@ const LAND = (T, C) => (I) => `
       float jw = fwidth( vDhP.x ) + fwidth( vDhP.z );
       k *= 1.0 - 0.3 * ( 1.0 - smoothstep( 0.003, 0.006 + jw * 0.2, 0.5 - max( j.x, j.y ) ) ) * ( 1.0 - smoothstep( 0.05, 0.2, jw ) );
       k *= 1.0 - 0.16 * dhE( n1.r * 0.5 + n2.r * 0.5 - 0.6, 0.02 );
-      if ( vDhP.z > 207.0 && vDhP.z < 224.0 ) {
-        /* the pit lane: tar, with its two lines */
+      ${ring().measured ? '' : `if ( vDhP.z > 207.0 && vDhP.z < 224.0 ) {
+        /* the pit lane: tar, with its two lines. A surveyed circuit's is where
+         * its garages are, and ./places.js lays it */
         k = mix( k, dhTones( ${col(0x787884)}, n2.g * 0.5 + n1.r * 0.5 ), step( 211.4, vDhP.z ) * step( vDhP.z, 219.8 ) );
         float ln = min( abs( vDhP.z - 211.4 ), abs( vDhP.z - 219.8 ) );
         k = mix( k, ${col(0xf3efe6)}, ( 1.0 - dhE( ln - 0.08, 0.004 ) ) * 0.9 );
         ln = abs( vDhP.z - 208.4 );
         k = mix( k, ${col(0xe8b23a)}, ( 1.0 - dhE( ln - 0.07, 0.004 ) ) * step( 0.4, fract( vDhP.x / 1.6 ) ) * 0.9 );
-      }
+      }`}
       c = mix( c, k, pad );
       if ( pad > 0.5 ) {
         m = vec3( ${I.paving.at}, ${I.paving.k}, ${I.paving.ink} * 0.4 );
@@ -419,11 +423,34 @@ const SEA = (I, low) => `
     float foam = max( 1.0 - dhE( lap - 1.2, 0.05 ), ( 1.0 - dhE( abs( lap - 4.6 ) - 0.28, 0.05 ) ) * dhE( w1.r - 0.45, 0.03 ) );
     c = mix( c, ${col(0xf2f8f6)}, foam * step( -4.0, vDhAt.x ) * 0.9 );`;
 
+/* Where the tarmac past the garages is wide enough for a lane out of them:
+ * from where on the lap, for how many metres, and on which hand. */
+function pitExit(R) {
+  let best = null;
+  for (const [kind, , , , , along, , , s, d] of R.things) {
+    if (kind !== 'pits') {
+      continue;
+    }
+    const side = d < 0 ? 0 : 1;
+    const from = Math.round((s + along + 12) / R.step);
+    let i = 0;
+    while (i < 260 && R.pave[side][(((from + i) % R.n) + R.n) % R.n] > 5) {
+      i += 1;
+    }
+    if (i * R.step > 50 && (!best || i * R.step > best.y)) {
+      best = new THREE.Vector3((((from % R.n) + R.n) % R.n) * R.step, i * R.step, side ? 1 : -1);
+    }
+  }
+  return best;
+}
+
 export function circuitPaint({ low, anisotropy, sun }) {
   const C = circuit();
   const T = TONES[C.id] || TONES.gteifel;
+  const exit = pitExit(ring());
   const uniforms = {
-    uGtStart: { value: new THREE.Vector2(ring().startS, 0) },
+    uGtStart: { value: new THREE.Vector2(ring().startS, ring().length) },
+    uGtExit: { value: exit || new THREE.Vector3() },
     uGtCork: {
       value: [0, 1].map((k) => {
         const b = (C.cork || [])[k];
@@ -443,9 +470,9 @@ export function circuitPaint({ low, anisotropy, sun }) {
     sun,
     uniforms,
     vert: ['\nattribute vec4 dhRd;\nattribute vec4 dhRo;\nattribute vec4 dhRi;\nvarying vec4 vDhRd;\nvarying vec4 vDhRo;\nflat varying vec4 vDhRi;\n', '\n  vDhRd = dhRd;\n  vDhRo = dhRo;\n  vDhRi = dhRi;\n'],
-    head: `\nuniform vec2 uGtStart;\nuniform float uGtT;\nuniform vec3 uGtCork[ 2 ];\nvarying vec4 vDhRd;\nvarying vec4 vDhRo;\nflat varying vec4 vDhRi;\n${inksIn(T)}`,
+    head: `\nuniform vec2 uGtStart;\nuniform vec3 uGtExit;\nuniform float uGtT;\nuniform vec3 uGtCork[ 2 ];\nvarying vec4 vDhRd;\nvarying vec4 vDhRo;\nflat varying vec4 vDhRi;\n${inksIn(T)}`,
     own: {
-      road: { body: ROAD(T, C), tint: 0x565270 },
+      road: { body: ROAD(T, C, exit), tint: 0x565270 },
       land: { body: LAND(T, C), tint: 0x4e4c6c },
       ...(C.sea ? { sea: { body: SEA, tint: 0x5a6a94 } } : {}),
     },

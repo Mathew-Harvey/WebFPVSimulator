@@ -38,6 +38,8 @@ import {
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { plant } from './plant.js';
 import { dressReal } from './trackside.js';
+import { furnish, Yard } from './places.js';
+import { sightsOf } from './sights.js';
 
 /* The squares things are filed under: big for what is seen from afar, small
  * for dressing drawn only near the camera. */
@@ -89,6 +91,15 @@ export const buildLayout = perRing((C) => {
   B.panes = [];
   B.lamps = [];
   B.parked = [];
+  /* what ./kit.js draws, the windows, the fences and the trees that go with
+   * it, and the ground each thing keeps to itself, turned as it is */
+  B.fab = [];
+  B.lights = [];
+  B.wire = [];
+  B.fenced = new Set();
+  B.plots = [];
+  B.moving = [];
+  B.far = [];
   const gaps = [];
   const taken = [];
   const take = (x0, z0, x1, z1) => taken.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
@@ -98,18 +109,37 @@ export const buildLayout = perRing((C) => {
         return false;
       }
     }
+    for (const t of B.plots) {
+      const u = (x - t.x) * t.hx + (z - t.z) * t.hz;
+      const v = (z - t.z) * t.hx - (x - t.x) * t.hz;
+      if (u > -t.a - r && u < t.a + r && v > -t.c - r && v < t.c + r) {
+        return false;
+      }
+    }
     return true;
   };
   const person = (x, y, z, cheer) => B.people.push({ x, y, z, cheer: Boolean(cheer) });
 
-  walls(B, C, set);
-  pits(B, C, set, R, gaps, person, take);
-  stands(B, set, R, gaps, person, take);
-  gantry(B, C, gaps, take);
+  /* A circuit that has been surveyed has its own pits, stands and bridges,
+   * where they are (./places.js); the others have the ones here. */
+  const known = C.things.length > 0;
+  const tools = {
+    gaps, person, take, free, flag: (x, y, z, h, m) => flag(B, x, y, z, h, m), teams: TEAMS,
+  };
+  walls(B, C, set, known);
+  if (known) {
+    const Y = new Yard(B, C, R, tools);
+    B.yard = Y;
+    const own = sightsOf(Y);
+    furnish(Y, own.take);
+    own.rest();
+  } else {
+    pits(B, C, set, R, gaps, person, take);
+    stands(B, set, R, gaps, person, take);
+    gantry(B, C, gaps, take);
+  }
   if (set.real) {
-    dressReal(B, C, set, R, G, {
-      gaps, person, take, free, flag: (x, y, z, h, m) => flag(B, x, y, z, h, m), teams: TEAMS,
-    });
+    dressReal(B, C, set, R, G, tools);
     plant(B, C, set, R, G, { free, beyond });
   } else {
     bridges(B, C, R, gaps, take);
@@ -154,13 +184,29 @@ export const buildLayout = perRing((C) => {
   }
 
   return {
-    B, parts: B.P.list, gaps, spawn: spawnOf(C), G, C,
+    B, parts: B.P.list, gaps, spawn: spawnOf(C, G), G, C,
   };
 });
 
 /* The pads: in the pit lane, a little short of the line, looking down the
  * straight the way the cars go. */
-function spawnOf(C) {
+function spawnOf(C, G) {
+  let own = null;
+  for (const t of C.things) {
+    if (t[0] === 'pits' && (!own || t[5] > own[5])) {
+      own = t;
+    }
+  }
+  if (own) {
+    const [, , , , , along, across, , s, d] = own;
+    const side = d < 0 ? 0 : 1;
+    const off = (q) => ((q % C.length) + C.length * 1.5) % C.length - C.length / 2;
+    const at = own[8] + Math.max(-along + 12, Math.min(along - 12, off(C.startS - 30 - s)));
+    const wall = C.edge[side][Math.floor((((at % C.length) + C.length) % C.length) / C.step) % C.n];
+    const front = Math.abs(d) - across;
+    const p = pointAt(at, (side ? 1 : -1) * Math.max(wall + 3.4, wall + (front - wall) * 0.42), {});
+    return { x: p.x, y: G.floor(p.x, p.z) + 0.02, z: p.z, deg: C.east ? 0 : 180 };
+  }
   const p = pointAt(C.startS - 34, 0, {});
   return { x: p.x, y: 6.02, z: 215.4, deg: 180 };
 }
@@ -176,7 +222,7 @@ function spawnOf(C) {
  * is a run of capsules along its foot and its rail, sunk so their faces
  * stand where the wall's does.
  */
-function walls(B, C, set) {
+function walls(B, C, set, known) {
   const n = C.n;
   const { every, back } = RAIL;
   for (let side = 0; side < 2; side += 1) {
@@ -188,7 +234,13 @@ function walls(B, C, set) {
       const z = C.z[i] + C.hx[i] * d;
       const p = pointAt(i * C.step, sg * C.edge[side][i], {});
       pts.push({
-        x, y: p.y, z, i, s: i * C.step, tyre: C.trap[side][i] > 0 && C.edge[side][i] > C.half[i] + 13, city: z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
+        x,
+        y: p.y,
+        z,
+        i,
+        s: i * C.step,
+        tyre: known ? C.tyre[side][i] > 0 : C.trap[side][i] > 0 && C.edge[side][i] > C.half[i] + 13,
+        city: known ? set.walls === 'concrete' || C.edge[side][i] < C.half[i] + 2.6 : z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
     for (let k = 0; k < pts.length; k += 1) {

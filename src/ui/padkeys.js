@@ -196,6 +196,7 @@ export function pageLeft() {
 }
 const openedNow = () => (row || under || performance.now() - leftAt < 500 ? -Infinity : performance.now());
 
+const watched = new WeakSet();
 export function openPadRow(panel, {
   back = null, first = null, cls = 'is-pad', onto = null, sticks = true, keys = null, pedal = false,
 } = {}) {
@@ -204,6 +205,16 @@ export function openPadRow(panel, {
   };
   if (first) {
     light(panel, first, cls);
+  }
+  /* a button that is given the focus, by a click or a reader, is the one that
+   * is lit: there is never one that has the focus and another the light */
+  if (!watched.has(panel)) {
+    watched.add(panel);
+    panel.addEventListener('focusin', (e) => {
+      if (row && row.panel === panel && e.target.tagName === 'BUTTON' && e.target !== row.at) {
+        lightNow(e.target);
+      }
+    });
   }
   panel.classList.toggle('is-padded', padded);
 }
@@ -215,7 +226,7 @@ const KEYS = {
 };
 export function openPadKeys(panel, keys) {
   row = {
-    panel, keys, cls: 'is-pad', presses: new PadPresses(true), down: new Set(), openedAt: openedNow(),
+    panel, keys, cls: 'is-pad', presses: new PadPresses(true), down: new Set(), openedAt: -Infinity,
   };
 }
 
@@ -389,10 +400,10 @@ export function padRowKey(code, repeat = false, shift = false) {
     return true;
   }
   const go = code === 'Enter' || code === 'NumpadEnter' || code === 'Space';
-  /* a key hit in the last strides of a run is not an answer to the page that
-   * came up under it */
-  if (!way && code !== 'Tab' && performance.now() - row.openedAt < QUIET_MS) {
-    return go || code === 'Escape' || Boolean(row.own && row.own[code]);
+  /* a jump or an Escape hit in the last strides of a run is not an answer to
+   * the page that came up under it */
+  if ((go || code === 'Escape') && performance.now() - row.openedAt < QUIET_MS) {
+    return true;
   }
   if (row.keys) {
     return row.keys(code) !== false;

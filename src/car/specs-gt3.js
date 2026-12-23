@@ -55,33 +55,36 @@ const BASE = {
   aids: { abs: 1, tc: 0.8, esc: 0, steer: 1 },
 };
 
+/* The engines are 530 to 565 horsepower at the crank, which is what a real
+ * field's are held to: with less every circuit that is mostly straights was
+ * two or three seconds slow while the ones that are mostly bends were right. */
 export const GT3_CARS = {
   /* Front engine, long nose, all torque: calm, and early on the power. */
   tengu: {
     ...BASE, id: 'tengu', name: 'Tengu V8', engine: 'v8', about: 'Front V8. Steady, strong out of slow corners.',
     wheelbase: 2.72, frontShare: 0.505, inertia: 2080,
-    torque: [[1000, 380], [2500, 500], [4000, 585], [5500, 610], [6500, 585], [7300, 520], [7900, 400]],
+    torque: [[1000, 391], [2500, 515], [4000, 603], [5500, 628], [6500, 603], [7300, 536], [7900, 412]],
     redline: 7600, final: 3.42, launch: 2700,
   },
   /* Ten cylinders in the middle: turns the moment it is asked. */
   shiden: {
     ...BASE, id: 'shiden', name: 'Shiden V10', engine: 'v10', about: 'Mid V10. Turns in now, wants a tidy right foot.',
     wheelbase: 2.65, frontShare: 0.445, inertia: 1800, peakR: 0.096, gripF: 1.66,
-    torque: [[1000, 300], [3000, 420], [4500, 490], [6500, 535], [7800, 500], [8600, 420], [9000, 300]],
+    torque: [[1000, 309], [3000, 433], [4500, 505], [6500, 551], [7800, 515], [8600, 433], [9000, 309]],
     redline: 8650, final: 3.96,
   },
   /* Six flat behind the back axle: brakes late, drives out hard. */
   raiko: {
     ...BASE, id: 'raiko', name: 'Raiko Six', engine: 'flat6', about: 'Rear flat six. Brakes latest, pushes in fast corners.',
     wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.68, gripR: 1.755, trackF: 1.68, bias: 0.66, downF: 1.48, downR: 2.26,
-    torque: [[1000, 280], [3000, 400], [4500, 455], [6300, 500], [7800, 485], [9000, 420], [9500, 300]],
+    torque: [[1000, 288], [3000, 412], [4500, 469], [6300, 515], [7800, 500], [9000, 433], [9500, 309]],
     redline: 9150, final: 4.16,
   },
   /* A straight six and two turbos: long legs, and it leans on its wing. */
   okami: {
     ...BASE, id: 'okami', name: 'Okami Turbo', engine: 'i6t', about: 'Front turbo six. Quick on the straights, soft over the kerbs.',
     wheelbase: 2.86, frontShare: 0.5, inertia: 2180, springF: 114000, springR: 104000, cda: 1.09,
-    torque: [[1000, 330], [2200, 520], [3200, 640], [5000, 660], [6000, 610], [6800, 500], [7300, 380]],
+    torque: [[1000, 340], [2200, 536], [3200, 659], [5000, 680], [6000, 628], [6800, 515], [7300, 391]],
     redline: 7050, final: 3.2, launch: 2700,
     boost: { from: 1500, full: 2600, rise: 11, share: 0.25 },
   },

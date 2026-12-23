@@ -80,8 +80,8 @@ export const LEVELS_WERE = [1, 4, 6, 7];
  * was further than half a part in a hundred from it.
  */
 const WORTH = {
-  gtring: [0.332, 0.805], gtreiho: [0.235, 1.02], gtparco: [0.209, 1.066], gteifelgp: [0.292, 0.906], gtardennes: [0.205, 1.069],
-  gtmount: [0.137, 1.204], gtnuit: [0.228, 1.041], gteifel: [0.238, 0.978], gtridge: [0.25, 1],
+  gtring: [0.309, 0.903], gtreiho: [0.233, 1.035], gtparco: [0.215, 1.086], gteifelgp: [0.305, 0.883], gtardennes: [0.22, 1.045],
+  gtmount: [0.146, 1.188], gtnuit: [0.246, 1.015], gteifel: [0.25, 0.982], gtridge: [0.286, 0.912],
 };
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
 export function paceFor(id, lap) {

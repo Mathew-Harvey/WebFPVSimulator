@@ -79,6 +79,11 @@ export default {
     ['green', 74, -32, 92, -22, 110, -6, 119, 16, 120, 40, 114, 60, 98, 76, 78, 82, 50, 82, 72, 67, 87, 46, 93, 24, 94, 6, 89, -14],
     ['new', 34.0, 104.4, 270.0, 206.0, 270.0, 213.0, 32.0, 111.0],
     ['new', 120.0, -158.0, 210.0, -120.0, 210.0, -178.0, 110.0, -178.0],
+    /* the paddock in the middle is newer tar than what is round it, and so is
+     * the way in to it and where the next pairs wait */
+    ['new', 31, 1, 72, 1, 73, 20, 72, 42, 66, 55, 40, 57, 31, 48],
+    ['new', 58, 1, 64, 1, 63, -22, 56, -30, 50, -27, 57, -18],
+    ['new', -88, 34, -30, 52, -33, 66, -92, 48],
     ['swept', -62.0, -58.0, 46.0, -22.0, 68.0, 10.0, 56.0, 54.0, 18.0, 60.0, 22.0, 10.0, -10.0, -16.0, -62.0, -6.0, -82.0, -18.0],
   ],
   lines: [
@@ -89,6 +94,19 @@ export default {
     ['white', -0.12, -62.0, 62.0, -110.0, 37.0, -136.0, 12.0, -148.0, -10.0, -152.4, -30.0, -150.8, -52.0, -142.8, -74.0, -124.0, -93.0, -102.0, -102.0, -78.0, -104.4, -52.0, -101.6, -20.0, -91.6, 8.0, -79.0, 30.0, -70.0],
     ['white', 0.15, 16.4, -43.6, -10.0, -55.6, -34.0, -61.8, -52.0, -61.6, -66.0, -56.0, -79.0, -42.0, -86.0, -26.0, -88.4, -12.0, -86.8, 0.0],
     ['white', 0.15, 30.0, -37.0, 46.0, -29.0, 60.0, -17.0, 70.0, -2.0, 75.0, 14.0, 74.4, 30.0, 68.0, 45.0, 56.0, 56.0, 40.0, 61.6, 22.0, 62.0, 2.0, 56.0],
+    /* painted ground: the paddock's edge in red and white, its bays, the
+     * dashed road down its middle, the lanes the pairs wait in, and a ring
+     * round the box of tyres that every lap goes about */
+    ['red', 1.1, 31.6, 3, 31.6, 47, 40.4, 56, 65.6, 54, 71.6, 41.6, 72.4, 20, 71.6, 3],
+    ['white', 0.22, 32.8, 3, 32.8, 46.6, 41, 55, 65, 53, 70.4, 41.2, 71.2, 20, 70.4, 3],
+    ['white', -0.14, 60.6, -26, 60.6, 0, 60.6, 52],
+    ['white', 0.12, 57.8, 1, 57.8, 53],
+    ['white', 0.12, 63.4, 1, 63.4, 53],
+    ['yellow', 0.16, -90, 41, -31, 59.4],
+    ['white', 0.14, -88, 35.4, -30.4, 53.4],
+    ['white', 0.14, -91.6, 46.6, -33, 65],
+    ['red', 0.9, -30, 21, -17.4, 11.6, -0.6, 20, -2.6, 38, -15.6, 47.4, -31, 40, -30, 21],
+    ['white', 0.3, -28.6, 21.6, -17.2, 13, -2, 20.6, -4, 37.4, -15.8, 45.8, -29.6, 39.2, -28.6, 21.6],
     ['white', 0.14, -30.0, -103.0, -34.4, -88.4],
     ['white', 0.14, 110.0, -34.0, 99.6, -22.4],
   ].map(bent),
@@ -136,6 +154,7 @@ export default {
     stand(K);
     halls(K);
     island(K);
+    infield(K);
     arch(K);
     pits(K);
     clips(K, half);
@@ -277,6 +296,114 @@ function island(K) {
     Q.box('dhRed', -0.42, -0.1, -0.42, 0.42, 1.0, 0.42, { name: 'barrel' });
     Q.box('dhWhite', -0.44, 0.34, -0.44, 0.44, 0.66, 0.44, { solid: false });
   }
+}
+
+/*
+ * THE MIDDLE, where the teams are: a paddock on newer tar inside the small
+ * oval, two rows of awnings with a car under each and the lorries they came in
+ * between them, a road down the middle, a mast of lamps over it all, a tower
+ * the judges sit in, and on the far side of the flat the next pairs in their
+ * lanes. Nothing of it is nearer the lap than thirteen metres, and what is
+ * nearest is a low wall.
+ */
+const TEAMS = ['dhRed', 'dhShutterBlue', 'dhYellow', 'dhTeal', 'dhWhite', 'dhPurple', 'dhOrange'];
+const COATS = [0xd23c3a, 0xf4f0e6, 0x2a6fd0, 0xf2c43a, 0x2aa49a, 0xe86aa0, 0x26242e];
+function infield(K) {
+  const { R, G } = K;
+  const boards = ['fly', 'tengu', 'stripe', 'okami', 'fly', 'raiko', 'wave', 'shiden'];
+  for (const at of [[30, 4, 30, 24], [30, 28.4, 30, 48, 38.6, 57.4], [43, 58.6, 66.4, 56.6, 73.4, 43]]) {
+    K.line({ kind: 'concrete', at, high: 0.86, colour: 0xf6f4ee, prints: boards, each: 4.9, band: [0.12, 0.76], name: 'paddock wall' });
+  }
+  const team = (x, z, way, k) => {
+    const L = 6.4;
+    const W = 5.2;
+    const F = K.tent(way > 0 ? x : x + L, way > 0 ? z : z + W, x + (way > 0 ? 9 : -9), way > 0 ? z : z + W, {
+      l: L, w: W, m: TEAMS[k % 7], trim: k % 2 ? 'dhWhite' : 'dhIron', high: 2.7,
+    });
+    /* the back of it is a wall with a name on, and the car looks out */
+    F.box('dhIron', L - 0.1, 0, 0.1, L, 2.4, W - 0.1, { name: 'awning', foot: true });
+    F.print('u-', L - 0.1, W / 2, 1.5, 4, 1, ['tengu', 'shiden', 'raiko', 'okami'][k % 4]);
+    const c = F.p(2.5, 0, W / 2);
+    K.car(c[0], c[2], -F.hx, -F.hz, 'coupe', COATS[k % 7]);
+    /* tyres by the post, a chest of tools, and who looks after it */
+    const t = [F.p(-0.5, 0, 0.5), F.p(-0.5, 0, 1.9)];
+    K.line({ kind: 'tyres', at: [t[0][0], t[0][2], t[1][0], t[1][2]], high: 1.2, name: 'tyres' });
+    F.box(k % 2 ? 'dhRed' : 'dhShutterBlue', L - 0.8, 0, 0.5, L - 0.2, 1.0, 1.7, { name: 'tool chest' });
+    for (let q = 0; q < 3; q += 1) {
+      const p = F.p(R.range(-1.6, 4.6), 0, q ? W + R.range(0.2, 0.7) : R.range(-0.6, -0.2));
+      K.person(p[0], G.floor(p[0], p[2]), p[2], false);
+    }
+    const g = F.p(2.2, 2.4, W / 2);
+    K.B.glow.push({ x: g[0], y: g[1], z: g[2], r: 5.2, hex: 0xffe2b0, k: 0.55, cone: false });
+  };
+  [6, 13.6, 21.2, 31, 38.6].forEach((z, k) => team(35.4, z, 1, k));
+  [5, 12.6, 21.4, 29, 36.6].forEach((z, k) => team(64.6, z, 1, k + 5));
+  [[7.6, 'tengu', 'dhWhite', 'dhRed'], [12.4, 'okami', 'dhShutterBlue', 'dhWhite'], [20, 'shiden', 'dhWhite', 'dhYellow'], [31.6, 'fly', 'dhRed', 'dhWhite'], [36.4, 'raiko', 'dhWhite', 'dhTeal'], [44, 'fly', 'dhPurple', 'dhWhite']].forEach(([z, print, m, cab]) => {
+    K.lorry(46.4, z, 60, z, { m, cab, print, l: 9.6 });
+  });
+  /* the mast in the middle of it: a rack of lamps to each side */
+  const mast = K.at(52, 26, 53, 26);
+  K.B.post('dhMetal', 52, 26, mast.y - 0.5, mast.y + 25, 0.26, { name: 'light mast' });
+  mast.box('dhConcrete', -0.7, -0.2, -0.7, 0.7, 0.7, 0.7, { name: 'light mast' });
+  for (const g of [1, -1]) {
+    for (const y of [22.6, 23.8]) {
+      mast.box('dhIron', 0.3 * g - 0.15, y - 0.4, -2.4, 0.3 * g + 0.15, y + 0.42, 2.4, { solid: false, foot: true });
+      mast.box('dhWindowLit', 0.5 * g - 0.05, y - 0.32, -2.3, 0.5 * g + 0.05, y + 0.36, 2.3, { solid: false, foot: true });
+    }
+    K.B.glow.push({ x: 52 + g * 12, y: mast.y + 24, z: 26 + g * 6, r: 25, hex: FLOOD, k: 0.34, cone: false });
+  }
+  /* a row of flags where the road comes in */
+  [[56, -3], [66, -3], [28.6, 2], [28.6, 50]].forEach(([x, z], k) => K.flag(x, z, 6.4, ['dhRed', 'dhYellow', 'dhShutterBlue', 'dhRed'][k]));
+
+  /* THE JUDGES: a tower of scaffold with a deck and an awning on it, in the
+   * middle of the west half, from where both banks can be seen */
+  const J = K.at(-22, -31, -40, -62);
+  for (const [u, v] of [[-2.4, -3], [2.4, -3], [-2.4, 3], [2.4, 3]]) {
+    J.box('dhMetal', u - 0.08, -0.3, v - 0.08, u + 0.08, 7.6, v + 0.08, { name: 'judges' });
+  }
+  for (const v of [-3, 3]) {
+    J.bar('dhMetal', [-2.4, 0.2, v], [2.4, 3.6, v], 0.05);
+    J.bar('dhMetal', [2.4, 0.2, v], [-2.4, 3.6, v], 0.05);
+  }
+  J.box('dhTimber', -2.7, 3.7, -3.3, 2.7, 3.95, 3.3, { name: 'judges', foot: true });
+  J.box('dhRed', 2.62, 3.95, -3.3, 2.74, 5.05, 3.3, { name: 'judges', foot: true });
+  J.print('u+', 2.74, 0, 4.5, 4, 1, 'fly');
+  J.box('dhIron', -2.74, 3.95, -3.3, -2.62, 5.05, 3.3, { name: 'judges', foot: true });
+  J.print('u-', -2.74, 0, 4.5, 4, 1, 'wave');
+  J.roof('hip', 'dhWhite', -2.7, -3.3, 2.7, 3.3, 7.5, 1.1, { over: 0.3, name: 'judges' });
+  J.box('dhWindowLit', -0.3, 7.3, -1.6, 0.3, 7.42, 1.6, { solid: false, foot: true });
+  for (const v of [-2, 0, 2]) {
+    const p = J.p(1.6, 3.95, v);
+    K.person(p[0], p[1], p[2], false);
+  }
+  const jg = J.p(0, 6, 0);
+  K.B.glow.push({ x: jg[0], y: jg[1], z: jg[2], r: 8, hex: 0xffe2b0, k: 0.5, cone: false });
+  K.take(-29, -38, -15, -24);
+  K.line({ kind: 'tyres', at: [-29, -38, -19, -40.6, -14, -34], high: 1.2, name: 'tyres' });
+
+  /* THE NEXT PAIRS, two abreast, noses to the start, a marshal at the head
+   * of them and their people along the barrier */
+  const [hx, hz] = [0.955, 0.297];
+  for (let k = 0; k < 5; k += 1) {
+    for (const g of [0, 1]) {
+      const x = -36 - k * 8.6 - g * 1.6;
+      const z = 55.8 - k * 2.68 + (g ? 3 : -3);
+      K.car(x, z, hx, hz, 'coupe', COATS[(k * 2 + g + 1) % 7]);
+      if ((k + g) % 2) {
+        const p = [x - 0.6, z + (g ? 1.9 : -1.9)];
+        K.person(p[0], G.floor(p[0], p[1]), p[1], false);
+      }
+    }
+  }
+  K.line({ kind: 'concrete', at: [-86, 31.8, -46, 44.2], high: 0.86, colour: 0xf6f4ee, prints: boards, each: 5.2, band: [0.12, 0.76], name: 'paddock wall' });
+  for (let k = 0; k < 14; k += 1) {
+    const t = R.next();
+    const [x, z] = [-84 + 36 * t, 33.6 + 11.2 * t + R.range(0, 0.9)];
+    if (K.free(x, z, 0.3)) {
+      K.person(x, G.floor(x, z), z, R.chance(0.3));
+    }
+  }
+  K.B.glow.push({ x: -58, y: mast.y + 20, z: 48, r: 22, hex: FLOOD, k: 0.26, cone: false });
 }
 
 /* The arch over the straight in front of the stand, which a quad goes

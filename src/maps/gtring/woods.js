@@ -269,7 +269,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
     const part = {
       x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, near, far: null, is: -1, close: false,
       /* a draw for two or three trees is not worth it till they are by you */
-      few: q.trees.length < 5 ? (crowns ? 0.5 : 0.3) : 1,
+      few: q.trees.length < 5 ? 0.3 : 1,
     };
     out.push(part);
     gang.parts.push({

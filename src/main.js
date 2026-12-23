@@ -12823,6 +12823,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     const was = rideGame;
+    if (rideView && rideView.post && rideView.post.flatPen) {
+      rideView.post.flatPen(false);
+    }
     rideGame = null;
     rideView = null;
     forgetSlowPicture();
@@ -13038,6 +13041,10 @@ export async function boot({ loading, bootStart, mapId }) {
         busy: () => !ui.nameDialog.hidden || document.body.classList.contains('is-lists'),
         board: gameBoard,
       });
+      /* a road seen from a metre up asks for a pen of its own */
+      if (at.post && at.post.flatPen) {
+        at.post.flatPen(true);
+      }
       ui.riding = true;
       document.body.classList.add('is-riding');
       /* at the wheel of a car, a wheel is not also the quad's sticks */

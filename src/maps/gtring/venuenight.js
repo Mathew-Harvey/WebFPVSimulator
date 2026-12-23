@@ -57,7 +57,9 @@ const FRAG = `
 /* What shines from further off than the sky is drawn (the towns on the plain,
  * the stars, the moon) is stood on the way to where it is, this side of it:
  * a hill in front still hides it, and it moves by as much as it should. aWide
- * is how much of the sky it takes, for the moon; the rest are a dot. */
+ * is how much of the sky it takes, for the moon; below nought it is a glass
+ * eye by the road, that many metres wide, which shines at whoever comes up to
+ * it and is nothing from far off; the rest are a dot. */
 const FAR_VERT = `
   attribute vec3 aHue;
   attribute float aWide;
@@ -69,10 +71,12 @@ const FAR_VERT = `
     vec3 v = position - cameraPosition;
     float l = length( v );
     v *= min( 1.0, 1250.0 / l );
-    vHue = aHue;
+    float eye = step( aWide, -0.001 );
+    vHue = aHue * mix( 1.0, 1.0 - smoothstep( 90.0, 230.0, l ), eye );
     vMoon = aWide;
     gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + v, 1.0 );
-    gl_PointSize = max( uLeast * uTall / 810.0, aWide * uTall * projectionMatrix[ 1 ][ 1 ] );
+    gl_PointSize = max( uLeast * uTall / 810.0, mix( aWide, -0.5 * aWide / l, eye ) * uTall * projectionMatrix[ 1 ][ 1 ] );
+    if ( eye > 0.5 && l > 230.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   }`;
 const FAR_FRAG = `
   varying vec3 vHue;

@@ -397,6 +397,17 @@ export class FilmScreen {
     }
   }
 
+  /* A press on a rim or a joystick, by the key it stands for. A pad is read
+   * here (pad(), below), but those two are the game's to read, and it sends
+   * them on: with nobody listening, a player with only a wheel had no way out
+   * of their own film. */
+  press(code) {
+    if (this.box.contains(document.activeElement)) {
+      this.box.focus({ preventScroll: true });
+    }
+    this.key({ code, preventDefault() {}, stopImmediatePropagation() {} });
+  }
+
   nextView() {
     if (!this.viewBtn) {
       return;

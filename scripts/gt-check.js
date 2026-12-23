@@ -38,7 +38,7 @@ import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { CRAFT_WORLD_R } from '../src/game/collide.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
-import { pick, ring, pointAt, nearest } from '../src/maps/gtring/course.js';
+import { pick, ring, pointAt, nearest, roadHeight } from '../src/maps/gtring/course.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { circuitGround, tyreGround } from '../src/maps/gtring/ground.js';
 import { buildLayout } from '../src/maps/gtring/layout.js';
@@ -377,6 +377,24 @@ async function place() {
   check('they stay on the road', off < 0.1, `${two(off)} m over the edge at worst`);
   check('on it, not over it', high < 1.2, `${two(high)} m between the box and the road at worst`);
   check('and go all the way round', seen.every((s) => s.size >= Math.floor(R.length / 200)));
+  /* put away while somebody races and brought back a minute on: it stands at
+   * the height of the road it is on, and not of the road it was on */
+  const fresh = {};
+  let wrong = 0;
+  let leg = 0;
+  for (let a = 0; a < R.n; a += 37) {
+    for (let b = 0; b < R.n; b += 53) {
+      if (Math.abs(R.x[a] - R.x[b]) + Math.abs(R.z[a] - R.z[b]) > 40) {
+        under(0, R.x[a], R.z[a], o);
+        under(0, R.x[b], R.z[b], o);
+        if (nearest(R.x[b], R.z[b], -1, fresh)) {
+          wrong = Math.max(wrong, Math.abs(o.y - roadHeight(R, fresh.i, fresh.j, fresh.t, fresh.d)));
+          leg = Math.max(leg, Math.abs(o.s - fresh.s));
+        }
+      }
+    }
+  }
+  check('one that jumps along the lap lands on the road it jumps to', wrong < 0.02 && leg < 0.5, `${two(wrong)} m over or under it at worst, ${two(leg)} m along`);
 }
 
 /* ------------------------------------------------------------------ */

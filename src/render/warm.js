@@ -18,6 +18,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { sendAll } from './sendall.js';
+
 /*
  * WHY THE TARGET IS AN ARGUMENT.
  *
@@ -107,5 +109,13 @@ export function warmScene(renderer, scene, camera, target) {
       }
     }
   });
-  return warmPrograms(renderer, scene, camera, target);
+  /* and the buffers, once the programs are there: the yard went to the card a
+   * piece at a time through the first lap of it, up to a megabyte in a frame */
+  return warmPrograms(renderer, scene, camera, target).then(() => {
+    if (target && scene.children.length) {
+      sendAll(renderer, scene, camera, target, null, true);
+    }
+  }).catch((e) => {
+    console.warn('warmScene: what is new will be sent as it is met', e);
+  });
 }

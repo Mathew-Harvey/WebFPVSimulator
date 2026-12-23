@@ -425,8 +425,8 @@ export function buildSliders({
     relight(T) {
       for (const b of bikes) {
         const u = b.car.material.userData.car;
-        u.uNight.value = T.night;
-        u.uCarSky.value.set(T.night > 0.5 ? T.fog.color : T.sky.mid);
+        u.uNight.value = T.night * (T.coat ? 2.2 : 1);
+        u.uCarSky.value.set(T.coat || (T.night > 0.5 ? T.fog.color : T.sky.mid));
       }
     },
     stats() {

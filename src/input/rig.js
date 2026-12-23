@@ -898,7 +898,8 @@ export const MENU = {
 
 /* A rim in a page: its own menu buttons where it has been given them, and the
  * paddles where it has not: the one for a gear up goes, the other walks the
- * rows. `was` is kept by whoever asks. */
+ * rows, or what stands side by side where `rows` is the key for that. `was` is
+ * kept by whoever asks. */
 export function menuPress(W, was, rows) {
   const M = W.menu;
   let k = '';
@@ -921,7 +922,7 @@ export function menuPress(W, was, rows) {
   if (!k && ((W.up && !was.up) || (M.restart && !was.restart))) {
     k = 'Enter';
   } else if (!k && W.down && !was.down && rows) {
-    k = 'ArrowDown';
+    k = rows === true ? 'ArrowDown' : rows;
   }
   was.up = W.up;
   was.down = W.down;

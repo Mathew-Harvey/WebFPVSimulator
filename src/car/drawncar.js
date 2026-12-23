@@ -144,6 +144,15 @@ function blob(key, feet) {
   return B.tex;
 }
 
+/* How much further the tail is shown to go down under power than it does, and
+ * the most of it, rad: the springs give half a degree, and a drift car is seen
+ * to squat. */
+const SQUAT = 4;
+const SQUAT_MOST = 0.036;
+/* It turns about a place this far behind its middle, m, so that the nose comes
+ * up more than the tail goes down over the tyres. */
+const SQUAT_AT = 0.6;
+
 /* One shell and one wheel a body, shared by every car that wears it. */
 const SHAPES = new Map();
 function shapesOf(B, cabin) {
@@ -253,8 +262,11 @@ export class DrawnCar {
     this.wheels.receiveShadow = true;
     this.wheels.matrixAutoUpdate = false;
     this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
+    this.track = this.body.track ?? [0.78, 0.785];
+    /* how much wider its back tyres are than its front ones, where they are */
+    this.fat = this.body.fat ?? 1;
     this.under = this.body.open ? this.body.id : '';
-    const T0 = this.body.track;
+    const T0 = this.track;
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
       map: blob(this.under, this.body.open ? [[this.body.axleF, T0[0]], [this.body.axleR, T0[1]]] : null), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
@@ -268,7 +280,6 @@ export class DrawnCar {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
       this.root.add(this.beam);
     }
-    this.track = this.body.track ?? [0.78, 0.785];
     this.pose = new Float32Array(POSE);
     this.pose[3] = 1;
     /* where its lamps are, for whoever lights the road after dark */
@@ -287,8 +298,15 @@ export class DrawnCar {
     const r = this.root;
     r.position.set(p[0], p[1], p[2]);
     r.rotation.set(0, Math.atan2(-p[4], p[3]), 0);
-    this.lean.rotation.set(p[6] * more, 0, p[5] * more);
     const B = this.body;
+    const T = this.track;
+    /* the road's own slope under it, and what the springs make of it: only the
+     * second is shown larger than it is */
+    const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
+    const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
+    const sit = p[5] - up;
+    this.lean.rotation.set(over + (p[6] - over) * more, 0, up + (sit > 0 && this.fat > 1 ? Math.min(Math.max(SQUAT_MOST, sit), sit * SQUAT) : sit * more));
+    this.lean.position.y = this.fat > 1 ? Math.max(0, this.lean.rotation.z - up) * SQUAT_AT : 0;
     const R = B.wheel.r;
     for (let i = 0; i < 4; i += 1) {
       const front = i < 2;
@@ -302,14 +320,19 @@ export class DrawnCar {
       Q.setFromEuler(E);
       M.makeRotationZ(-side * p[12 + i]);
       M.premultiply(M2.makeRotationFromQuaternion(Q));
+      if (!front) {
+        /* the back ones are fatter: along their own axle, which is the third
+         * column */
+        const e = M.elements;
+        e[8] *= this.fat;
+        e[9] *= this.fat;
+        e[10] *= this.fat;
+      }
       M.setPosition(x, y, z);
       this.wheels.setMatrixAt(i, M);
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     /* its shade and its lamps' light lie on the road: up the hill with it */
-    const T = this.track;
-    const up = p[5] + (p[8] + p[9] - p[10] - p[11]) / (2 * (B.axleF - B.axleR));
-    const over = p[6] - (p[9] + p[11] - p[8] - p[10]) / (2 * (T[0] + T[1]));
     const flat = up < 0.012 && up > -0.012 && over < 0.012 && over > -0.012;
     this.shade.rotation.set(flat ? -Math.PI / 2 : -Math.PI / 2 + over, flat ? 0 : -up, 0);
     if (this.beam) {

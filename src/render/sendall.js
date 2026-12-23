@@ -19,17 +19,18 @@
  */
 
 /*
- * AND EVERYTHING SENT AT ONCE. What the walk's nine places did not see was
- * still sent to the GPU by the first frame that did, up to most of a megabyte
+ * AND EVERYTHING SENT AT ONCE. What a first look round a map did not see is
+ * still sent to the GPU by the first frame that does, up to most of a megabyte
  * of a house in the middle of a run, and the riders with it at the finish.
  * So one frame has every mesh there is in it, whatever hides it, one
  * triangle of each: the buffers go now, and it costs a draw apiece.
  *
  * `only` is a group in the scene to send by itself, for what is hung in it
  * after the map is up. The lights stay as they are, because how many there
- * are is part of the program.
+ * are is part of the program. `still` leaves the shadows' map as it is, for a
+ * scene that is being looked at.
  */
-export function sendAll(renderer, scene, camera, target, only = null) {
+export function sendAll(renderer, scene, camera, target, only = null, still = Boolean(only)) {
   const was = [];
   const cut = new Map();
   const masks = [];
@@ -47,7 +48,7 @@ export function sendAll(renderer, scene, camera, target, only = null) {
    * would leave an empty map behind for the next frame */
   const shadows = renderer.shadowMap;
   const { autoUpdate, needsUpdate } = shadows;
-  if (only) {
+  if (still) {
     shadows.autoUpdate = false;
     shadows.needsUpdate = false;
   }
@@ -76,7 +77,7 @@ export function sendAll(renderer, scene, camera, target, only = null) {
     renderer.render(scene, camera);
   } finally {
     renderer.setRenderTarget(prior);
-    if (only) {
+    if (still) {
       shadows.autoUpdate = autoUpdate;
       shadows.needsUpdate = needsUpdate;
     }

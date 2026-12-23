@@ -33,6 +33,8 @@ const ROW = 8.4;
 const LAPS = [2, 3, 5, 8, 12, 20];
 const SEEN = 14;
 const ROOM = 1.45;
+/* and how much of the road by the inside of a tight bend is left alone, m */
+const CUT = 0.6;
 
 function ease(v, times) {
   const n = v.length;
@@ -108,7 +110,15 @@ export function circuitHere(site, i) {
   for (let s = 0; s < C.length; s += 0.5) {
     at(C, s, 0, p);
     sides.at(ground.floor(p.x, p.z));
-    const free = Math.min(sides.ray(p.x, p.z, -p.hz, p.hx, C.half + 1), sides.ray(p.x, p.z, p.hz, -p.hx, C.half + 1)) - 0.55;
+    /* and round a tight one the driver looks across the corner and the car
+     * goes where they look: half a metre and more nearer the house on it than
+     * the line it is on */
+    let k = 0;
+    for (let e = -4; e <= 4; e += 2) {
+      k = Math.max(k, Math.abs(C.k[C.wrap(Math.round(s / C.ds) + e)]));
+    }
+    const cut = Math.min(CUT, Math.max(0, k - 0.03) * 20);
+    const free = Math.min(sides.ray(p.x, p.z, -p.hz, p.hx, C.half + 1), sides.ray(p.x, p.z, p.hz, -p.hx, C.half + 1)) - 0.55 - cut;
     const q = Math.floor(s / step) % n;
     tight[q] = Math.min(tight[q], free);
   }

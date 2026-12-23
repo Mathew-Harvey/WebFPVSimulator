@@ -1746,7 +1746,7 @@ export async function buildMap(shell, onProgress, options) {
   /* A drift car can be driven (src/game/drift/attach.js): only a map with
    * one fetches what that takes. */
   const driving = traffic.vehicles.some((v) => v.drift > 0) ? await import('../../game/drift/attach.js') : null;
-  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic, driving ? driving.drawnFor(look, q.id) : {}) : null;
+  const carSet = traffic.vehicles.length ? buildCars(THREE, look, traffic, driving ? driving.drawnFor(look, q.id, Boolean(extra)) : {}) : null;
   if (carSet) {
     scene.add(carSet.group);
   }

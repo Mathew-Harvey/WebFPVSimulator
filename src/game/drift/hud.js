@@ -54,6 +54,8 @@ const CSS = `
 .dr-kmh { position: absolute; right: 6px; bottom: 2px; text-align: right; font-size: 40px; line-height: .9; font-variant-numeric: tabular-nums; -webkit-text-stroke-width: 9px; }
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
+/* from the seat the corner it was in is the car's own dash, and its name */
+@media not all and (pointer: coarse) { .dr.is-seat .dr-map { bottom: auto; top: 164px; transform-origin: 0 0; } }
 .dr-map canvas { display: block; }
 .dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
@@ -130,6 +132,18 @@ export const el = (tag, cls, text) => {
   return e;
 };
 export const big = (n) => Math.round(n).toLocaleString('en-US');
+
+/* Rewritten where it stands. Another text node in the place of the first has
+ * the browser work the whole page's style out again, for the page has rules
+ * that ask what a thing holds, and the score changes with every picture. */
+const write = (node, text) => {
+  const t = node.firstChild;
+  if (t && t.nodeType === 3 && !t.nextSibling) {
+    t.data = text;
+  } else {
+    node.textContent = text;
+  }
+};
 
 /* The dial: from a little past seven o'clock round to four. */
 const A0 = 140;
@@ -318,7 +332,7 @@ export class DriveHud {
       this.last[k] = text;
       /* the page's own translator does not hear a word that is changed while
        * somebody drives (src/i18n/i18n.js, flightText) */
-      node.textContent = tr(text);
+      write(node, tr(text));
     }
   }
 
@@ -382,7 +396,7 @@ export class DriveHud {
       if (L.x !== x) {
         const more = L.x && Number(x.slice(1)) > Number(L.x.slice(1));
         L.x = x;
-        this.x.textContent = x;
+        write(this.x, x);
         if (more) {
           this.x.classList.remove('is-pop');
           void this.x.offsetWidth;

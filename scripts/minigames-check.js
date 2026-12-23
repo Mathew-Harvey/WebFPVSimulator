@@ -2094,7 +2094,7 @@ async function sceneDriveWheel() {
       b.live(); window.__ui.onRide('start'); return 1;`);
     await until('return Boolean(window.__ride())', 20000);
     check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|controlspage/.test(e.name)).length") === 0);
-    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Controls'); r.sheet.turn(i, 1); return 1;`);
+    await ev(`${R} r.rows().find((q) => q.name === 'Controls').open(); return 1;`);
     await until("return Boolean(document.querySelector('.ct-kind[data-kind=wheel]'));", 15000);
     await ev("document.querySelector('.ct-kind[data-kind=wheel]').click(); return 1;");
     check('the garage\'s Controls row opens its page, and the wheel is one of five', await at('Connect your wheel'));
@@ -2147,6 +2147,28 @@ async function sceneDriveWheel() {
     check('the pause lets go of the wheel', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and going on takes it up again', await until('return window.__base.playing;', 5000));
+    /* What comes after a run, with nothing in hand but the rim. Its film had
+     * no way out: a pad was read there and a rim was not. */
+    const lit = () => ev("const b = document.querySelector('.fs') ? document.querySelector('.fs-end:not([hidden]) .is-pad') : document.querySelector('.dr-panel .is-pick'); return b ? b.textContent : '';");
+    await ev(`${R} window.__base.pedals = [0, 0, 0]; r.finish(); return 1;`);
+    check('the results come up lit on Drive again', await until(`${R} return r.state === 'done' && !r.hud.panel.hidden;`, 15000) && await lit() === 'Drive again', await lit());
+    await sleep(900);
+    for (let i = 0; i < 6 && await lit() !== 'Watch your film'; i += 1) {
+      await button(5);
+    }
+    check('the gear down paddle walks them', await lit() === 'Watch your film', await lit());
+    await button(4);
+    check('the other one plays the film', await until(`${R} return Boolean(r.take.screen) && r.take.screen.playing;`, 10000));
+    await sleep(300);
+    await button(4);
+    check('and holds it', await until(`${R} return r.take.screen && !r.take.screen.playing;`, 5000));
+    await ev(`${R} r.take.screen.over(); return 1;`);
+    for (let i = 0; i < 6 && await lit() !== 'Close'; i += 1) {
+      await button(5);
+    }
+    check('at its end the rim walks to Close', await lit() === 'Close', await lit());
+    await button(4);
+    check('which is the results again', await until(`${R} return !r.take.screen && !r.hud.panel.hidden;`, 5000));
     await ev("window.__ui.onRide('stop'); return 1;");
     check('getting out lets go of it', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__base.pedals = [0, 0, 0]; window.__to = 0; window.__ui.onRide('start'); return 1;");
@@ -2185,6 +2207,11 @@ async function sceneControls(game, only = RIGS) {
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [0, 1, 2, 3].map((i) => window.__pads[i] || null) });
       window.__pad = (id, axes, n, mapping = '') => { const p = { id, index: window.__pads.length, connected: true, mapping, timestamp: 0, axes: Array(axes).fill(0), buttons: Array.from({ length: n }, () => ({ pressed: false, value: 0 })), vibrationActuator: { playEffect: async () => { window.__shook = (window.__shook || 0) + 1; } } }; window.__pads.push(p); return p; };
       window.__wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      /* a button is down for as long as a thumb is, and for the pages' next few
+       * looks at it: they look once a frame, and with three other browsers on
+       * this machine one frame was longer than the press, which was then a
+       * press nobody made */
+      window.__held = (ms) => new Promise((f) => { const from = performance.now(); let n = 0; const look = () => { n += 1; if (n > 3 && performance.now() - from >= ms) f(); else requestAnimationFrame(look); }; look(); });
       /* a hand on an axis, a finger on a button, and both let go of */
       window.__axis = async (p, i, to, ms = 160) => { const a = p.axes[i]; for (let k = 1; k <= 8; k += 1) { p.axes[i] = a + ((to - a) * k) / 8; await window.__wait(ms / 8); } };
       window.__push = (p, i, v = 1) => { p.buttons[i] = { pressed: v > 0.5, value: v }; };
@@ -2196,8 +2223,8 @@ async function sceneControls(game, only = RIGS) {
     const at = (text) => until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
     const click = (text) => ev(`const b = [...document.querySelectorAll('.ct button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (b) b.click(); return Boolean(b);`);
     const pull = (dev, i, to, from = 0) => ev(`const p = window.__pads[${dev}]; await window.__axis(p, ${i}, ${to}); await window.__wait(120); await window.__axis(p, ${i}, ${from}); await window.__wait(420); return 1;`);
-    const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__wait(${ms}); window.__push(p, ${i}, 0); await window.__wait(120); return 1;`);
-    const rim = (i) => ev(`window.__base.buttons = ${1 << i}; await window.__wait(160); window.__base.buttons = 0; await window.__wait(120); return 1;`);
+    const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__held(${ms}); window.__push(p, ${i}, 0); await window.__held(120); return 1;`);
+    const rim = (i) => ev(`window.__base.buttons = ${1 << i}; await window.__held(160); window.__base.buttons = 0; await window.__held(120); return 1;`);
     const key = (code) => ev(`window.__key('${code}', true); await window.__wait(120); window.__key('${code}', false); await window.__wait(80); return 1;`);
 
     /* what each of them is: how it is set up, and what a driver does with it */
@@ -2358,7 +2385,7 @@ async function sceneControls(game, only = RIGS) {
       }
       await ev("if (!window.__ride()) window.__ui.onRide('start'); return 1;");
       await until(`${R} return Boolean(r && r.state === 'garage' && r.sheet && !r.paging);`, 60000);
-      await ev(`${R} const L = r.rows ? r.rows() : r.rowsOf(); r.sheet.turn(L.findIndex((q) => q.name === 'Controls'), 1); return 1;`);
+      await ev(`${R} const L = r.rows ? r.rows() : r.rowsOf(); L.find((q) => q.name === 'Controls').open(); return 1;`);
       await until("return Boolean(document.querySelector('.ct-kind'));", 15000);
       await ev(`document.querySelector('.ct-kind[data-kind=${K.kind}]').click(); await window.__wait(400); return 1;`);
       if (K.setUp) {
@@ -4042,6 +4069,14 @@ async function sceneTracks() {
       await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[1]");
       const now = await ev("return document.querySelectorAll('.tp-row b')[1].textContent;");
       check('which its arrow turns, on the outline too', now !== was && await ev("return document.querySelectorAll('.tp-plan path[stroke-dasharray]').length >= 1;"), `${was}, ${now}`);
+      /* the page looked under a name no run was kept by: a stretch that had
+       * been driven said Not tried yet, with its grade on the card above */
+      await ev(`const m = await import('/src/game/drift/stretches.js'); const [id, L] = Object.entries(m.STRETCHES).find(([, q]) => q.some((x) => x[0] === ${JSON.stringify(now)})); localStorage.setItem('webfpv.drive.best.v1.' + m.stretchId(id, L.find((x) => x[0] === ${JSON.stringify(now)})), JSON.stringify({ total: 64.2, grade: 'C' })); return 1;`);
+      await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[0]");
+      const other = await ev("return document.querySelector('.tp-best').textContent;");
+      await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[1]");
+      const own = await ev("return document.querySelector('.tp-best').textContent;");
+      check('a stretch says the best run on it, and the one beside it does not', own === 'Best run 64.2' && other === 'Not tried yet', `${own}, beside ${other}`);
       await tap("document.querySelector('.tp-page .qp-fly')");
       check('and the yellow button is the garage there, on that stretch', await garage(until) && await until(`const r = window.__ride(); return Boolean(r && r.parts && r.C.part === ${JSON.stringify(now)});`, 5000), await ev("const r = window.__ride(); return r && r.C ? r.C.name : '';"));
       const errs = pageErrors(page);
@@ -4099,7 +4134,7 @@ async function sceneAnywhere() {
     await ev("window.__ui.act('ride-start'); return 1;");
     check('which is the set up page', await setUp(until));
     check('a car, its paint, how and where', /^Car: .+, Paint: .+, Mode: .+, Where: Round the map/.test(await rows(ev)), await rows(ev));
-    check('and both kinds of car, and the quad', await acts(ev) === 'Drive, Race cars, Fly the quad', await acts(ev));
+    check('and both kinds of car, and the quad', await acts(ev) === 'Drive, Race cars, Leaderboard, Fly the quad, Leave', await acts(ev));
 
     /* a judged run, by the game's own driver */
     await ev(`${R} r.begin('run'); return 1;`);
@@ -4125,7 +4160,7 @@ async function sceneAnywhere() {
     /* what the pause says in the car */
     await ev(`${R} r.act('pause'); return 1;`);
     const inside = await labels(ev);
-    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Camera, .*Fly the quad.*Quit to title$/.test(inside) && !/Mini games|Film from/.test(inside), inside);
+    check('its pause is the car\'s, with the quad and the title to go to', /Start again, Set up, Leave, .*Camera, .*Fly the quad/.test(inside) && !/Mini games|Film from/.test(inside), inside);
     await page.tap('Escape');
     await until("return window.__ui.screen === 'flight'", 5000);
 

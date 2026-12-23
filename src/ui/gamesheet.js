@@ -45,6 +45,8 @@ import { STEAM_EDITION } from '../steam/edition.js';
 
 const CSS = `
 /* --z: a sheet is as big a part of a big screen as it is of a laptop's */
+/* a line breaks between words where the writing has no spaces to show it */
+:lang(ja) .gs { word-break: auto-phrase; } :lang(ko) .gs { word-break: keep-all; overflow-wrap: break-word; }
 .gs { --z: 1; --vh: calc(100vh / var(--z)); --vw: calc(100vw / var(--z)); zoom: var(--z); --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(var(--vw) - 36px)); max-height: calc(var(--vh) * .92); overflow: auto; scrollbar-width: none; --px: 24px; padding: 20px var(--px); color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
 .gs.is-wide { width: min(620px, calc(var(--vw) - 36px)); }
 @media (min-width: 1700px) and (min-height: 950px) { .gs { --z: 1.3; } }
@@ -63,6 +65,7 @@ const CSS = `
 .gs-row { display: grid; grid-template-columns: 82px 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px; min-height: 48px; margin: 0 -10px; padding: 2px 7px; border: 3px solid transparent; }
 .gs-row.is-on { background: #fff; border-color: var(--i); }
 .gs-row > span { font: 900 14px/1.1 var(--ui-font); }
+:is(:lang(fr), :lang(ru)) .gs-row > span { font-size: 12.5px; }
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
@@ -407,7 +410,7 @@ export class SetupSheet {
           this.at = i;
           r.open();
         }, 'gs-open');
-        o.setAttribute('aria-label', `${r.name}: ${r.value}`);
+        o.setAttribute('aria-label', `${tr(r.name)}: ${tr(r.value)}`);
         v.append(o);
       }
       if (r.small && !this.first) {

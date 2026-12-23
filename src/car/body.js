@@ -357,6 +357,9 @@ export function buildShell(B, { cabin = true } = {}) {
     }
     return s * (B.swell ?? 0.03);
   };
+  /* A tail whose bumper is cut away behind the back wheels, `open`: { z, y },
+   * outside of z and up to y: two fat tyres under its corners are what makes
+   * a car look planted, and from the chase lens a whole bumper hides both. */
   const { open } = B;
   const low = (x) => {
     for (const w of wheels) {
@@ -635,7 +638,15 @@ export function buildWheel(W) {
     }
   };
   /* the tread, the shoulders and the walls */
-  ring(r, -w + 0.03, r, w - 0.03, W.tread ?? 'rubber', true);
+  if (W.groove) {
+    /* a groove in it, so that it is seen to turn and to point */
+    const g = W.groove;
+    ring(r, -w + 0.03, r, -g, 'rubber', true);
+    ring(r, -g, r, g, 'ink', true);
+    ring(r, g, r, w - 0.03, 'rubber', true);
+  } else {
+    ring(r, -w + 0.03, r, w - 0.03, W.tread ?? 'rubber', true);
+  }
   ring(r, w - 0.03, r - 0.022, w, 'rubber', true);
   ring(r - 0.022, w, rim + 0.012, w - 0.006, 'dark', true);
   ring(r, -w + 0.03, r - 0.022, -w, 'rubber');

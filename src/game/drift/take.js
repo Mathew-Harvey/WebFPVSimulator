@@ -26,7 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { trf } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import {
   P, POSE, lerpPose, poseOf,
 } from '../../car/drawncar.js';
@@ -582,14 +582,14 @@ export class Take {
     const names = by.length > 1 ? trf('{0} and {1}', by.slice(0, -1).join(', '), by[by.length - 1]) : by[0];
     this.screen = new FilmScreen(D.env.root || D.root, {
       kicker: 'Your run',
-      title: D.C.name,
+      title: tr(D.C.name).replace(' · ', ', '),
       line: by.length ? `Filmed by ${names}` : this.line(),
       ms: e.end,
       cuts: this.shots.slice(1).map((s) => this.t[s.i0] - e.t0),
       views: VIEWS,
       canvas: D.env.canvas,
       audio: D.env.audio,
-      file: `webFPV ${D.C.name} ${mmss(e.end).replace(':', '.')}`,
+      file: `webFPV ${D.C.name.replace(' · ', ' ')} ${mmss(e.end).replace(':', '.')}`,
     }, {
       seek,
       play: (on) => {

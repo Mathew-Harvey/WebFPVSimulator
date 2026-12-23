@@ -613,7 +613,11 @@ export class VenueKit {
       F.bar('dhWhite', [1.2, 0.2, v], [1.2, 1.18, v], 0.035, { solid: true, name: 'rail' });
     }
     const [fx, , fz] = F.p(-1.3, 0, 1.5);
-    this.flag(fx, fz, 4.3, this.R.chance(0.7) ? 'dhBannerYellow' : 'dhTeal');
+    /* green: the road is clear. It was yellow at two posts in three, which
+     * is a danger ahead to anybody who has driven a track day. The roll stays
+     * so that nothing after it moves. */
+    this.R.chance(0.7);
+    this.flag(fx, fz, 4.3, 'dhTeal');
     this.person(...F.p(0.4, 0.28, this.R.range(-0.4, 0.4)), false);
     this.take(F.x - 2, F.z - 2, F.x + 2, F.z + 2);
     return true;
@@ -623,7 +627,7 @@ export class VenueKit {
   flag(x, z, high = 5, m = 'dhRed') {
     const y = this.G.floor(x, z);
     this.B.post('dhMetal', x, z, y - 0.5, y + high, 0.045, { name: 'flag pole' });
-    this.B.pennants.push({ x, y: y + high, z, m });
+    this.B.pennants.push({ x, y: y + high, z, m, band: m !== 'dhWhite' });
   }
 
   /* A board that counts down to a corner: 100, 50. */

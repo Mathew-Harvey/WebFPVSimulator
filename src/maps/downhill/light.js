@@ -484,6 +484,10 @@ const fog = (tier) => `
  * darks down and lights up round the middle, which is most of what "washed
  * out" was; and on High the smoothing pass, which already holds each pixel's
  * four corners, gives back the edge its smoothing takes, for four adds.
+ *
+ * The curve turns over and falls below nought past one and a half, so what is
+ * brighter than white is left as it came: the new art style's sun is, and it
+ * lost its red to the curve and stood over Hoshizaka the green of mint.
  */
 const SATURATE = 'c = mix( vec3( l ), c, uSaturation );';
 const INKED = 'gl_FragColor = vec4( mix( col, line, clamp( edge, 0.0, 1.0 ) ), 1.0 );';
@@ -496,7 +500,7 @@ export function gradeOf(post, sky) {
     g.uniforms.uLift.value = sky.grade.lift;
     if (g.fragmentShader.includes(SATURATE)) {
       g.fragmentShader = g.fragmentShader.replace(SATURATE, `c = max( c, vec3( 0.0 ) );
-      { vec3 dhC = sqrt( c ); c = mix( dhC, dhC * dhC * ( 3.0 - 2.0 * dhC ), 0.24 ); c *= c; }
+      { vec3 dhC = sqrt( c ); c = mix( dhC, dhC * dhC * ( 3.0 - 2.0 * dhC ), 0.24 * step( dhC, vec3( 1.0 ) ) ); c *= c; }
       ${SATURATE}`);
       g.needsUpdate = true;
     }

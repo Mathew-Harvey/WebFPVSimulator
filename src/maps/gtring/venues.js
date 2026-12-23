@@ -205,7 +205,7 @@ export const VENUES = {
     yard: [0, 0],
     laps: 3,
     pads: [],
-    woods: { tall: [12, 20], apart: 10, kinds: [['momiji', 0.5], ['sugi', 0.82], ['icho', 1]], reach: { high: { close: 3, near: 58, square: 140 }, medium: { close: 2, near: 24, square: 140 }, low: { near: 20, square: 140 } } },
+    woods: { tall: [12, 20], apart: 10, kinds: [['momiji', 0.5], ['sugi', 0.82], ['icho', 1]], reach: { high: { close: 3, near: 58, square: 140 }, medium: { close: 2, near: 24, square: 140 }, low: { near: 20, square: 210 } } },
     tones: {
       grass: [0x9c9a50, 0xb4a85c], dry: [0xc8a05c, 0xb08648], bare: 0xa8805c, dust: 0xe0c498, kerb: [0xf6f0e2, 0x2c5c9c], leaf: [0x9c5038, 0xb8683a, 0x4a3c44],
     },

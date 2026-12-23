@@ -64,13 +64,18 @@ const shadeOf = (hex) => {
   }
   return shades.get(hex);
 };
-function plainInto(q, t) {
+/* On Low a crown has five sides at the most and a trunk three, and nothing is
+ * drawn between the two: a hillside of them is a third fewer. */
+function plainInto(q, t, low) {
   const P = PLAIN[t.kind];
-  const { n } = P;
-  const base = q.n;
   const stem = P.rings.length - 4;
+  const base = [];
+  const sides = P.rings.map((o, k) => (low ? (k < stem ? 3 : Math.min(5, P.n)) : P.n));
   P.rings.forEach(([u, r, c], k) => {
     const [cr, cg, cb] = shadeOf(c);
+    const n = sides[k];
+    base.push(q.n);
+    q.n += n;
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
       const x = Math.cos(a);
@@ -84,14 +89,14 @@ function plainInto(q, t) {
     }
   });
   for (let k = 0; k + 1 < P.rings.length; k += 1) {
-    for (let i = 0; i < n; i += 1) {
+    const n = sides[k];
+    for (let i = 0; i < n && sides[k + 1] === n; i += 1) {
       const j = (i + 1) % n;
-      const a = base + k * n + i;
-      const b = base + k * n + j;
+      const a = base[k] + i;
+      const b = base[k] + j;
       q.idx.push(a, a + n, b, b, a + n, b + n);
     }
   }
-  q.n += P.rings.length * n;
 }
 
 /*
@@ -139,7 +144,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
     let lo = Infinity;
     let hi = -Infinity;
     for (const t of q.trees) {
-      plainInto(far, t);
+      plainInto(far, t, low);
       (kinds[t.kind] = kinds[t.kind] || []).push(t);
       lo = Math.min(lo, t.y);
       hi = Math.max(hi, t.y + t.h);

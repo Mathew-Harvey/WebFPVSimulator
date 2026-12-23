@@ -15,7 +15,9 @@
  *   crowd              [[s0, s1, side, share, rows], ...]
  *   boulders           [[s, off, r, h], ...], off to the left
  *   houses             { wall, base, roof, flat } : what they are built of
- *   dress(B, K)        whatever only this place has
+ *   yards, lakes, roads, streams   more ground of a kind than the map has
+ *   pads               the colour of the mattresses on trees, or false
+ *   dress(B, K, F)     whatever only this place has, F being ./furniture.js
  *
  * This file is part of WebFPVSimulator.
  *
@@ -40,6 +42,8 @@ import { Hill } from './hill.js';
 import { realGround } from './ground.js';
 import { spotsOf } from './spot.js';
 import { treeSolids, treesOf } from './forest.js';
+import { gable } from './gable.js';
+import * as FURNITURE from './furniture.js';
 
 const TAU = 6.283185307179586;
 
@@ -103,53 +107,6 @@ function startHut(B, K) {
   const g = at(0.1, half - 0.5);
   B.post('dhMetal', g.x, g.z, y, y + 0.75, 0.05, { name: 'start gate' });
   B.clearing(c.x, c.z, 6);
-}
-
-/*
- * A GABLE roof over a box about c, `len` along `way` and `wide` across, its
- * eaves at y, rising `pitch` a metre in. `wall` closes its two ends.
- */
-export function gable(B, m, wall, c, way, len, wide, y, pitch, thick = 0.2, over = 0.35) {
-  const [ax, az] = way;
-  const P = (u, v, h) => [c[0] + ax * u + az * v, h, c[1] + az * u - ax * v];
-  const L = len / 2;
-  const W = wide / 2;
-  const top = y + W * pitch;
-  const pos = [];
-  const quad = (a, b, e, d) => pos.push(...a, ...b, ...e, ...a, ...e, ...d);
-  for (const s of [1, -1]) {
-    const e = [P(-L, s * W, y), P(L, s * W, y), P(L, 0, top), P(-L, 0, top)];
-    const f = e.map(([x, h, z]) => [x, h - thick, z]);
-    if (s > 0) {
-      quad(e[1], e[0], e[3], e[2]);
-      quad(f[0], f[1], f[2], f[3]);
-      quad(e[0], e[1], f[1], f[0]);
-      quad(e[3], e[0], f[0], f[3]);
-      quad(e[1], e[2], f[2], f[1]);
-    } else {
-      quad(e[0], e[1], e[2], e[3]);
-      quad(f[1], f[0], f[3], f[2]);
-      quad(e[1], e[0], f[0], f[1]);
-      quad(e[0], e[3], f[3], f[0]);
-      quad(e[2], e[1], f[1], f[2]);
-    }
-  }
-  /* which side of `way` is left decides which way round they came out */
-  B.raw(m, pos);
-  const ends = [];
-  for (const s of [1, -1]) {
-    const u = s * (L - over);
-    const w = W - over;
-    const t = [P(u, w, y - thick + 0.02), P(u, -w, y - thick + 0.02), P(u, 0, y - thick + w * pitch + over * pitch)];
-    ends.push(...(s > 0 ? [t[0], t[1], t[2]] : [t[1], t[0], t[2]]).flat());
-  }
-  B.raw(wall, ends);
-  /* solid in steps up to the ridge */
-  const n = Math.max(2, Math.ceil(W / 1.2));
-  for (let k = 0; k < n; k += 1) {
-    const w = W * (1 - k / n);
-    B.slab(null, c[0], y - thick + (top - y) * (k / n), c[1], way, len, (top - y) / n, w * 2 - 0.2, { name: 'roof' });
-  }
 }
 
 /* The box a ring fits best in: { c, way, len, wide, share }. */
@@ -692,7 +649,7 @@ function litter(B, K) {
       B.cap('dhRock', [x, y, z], [x, y + tall - r * 0.3 - r * 0.5, z], r * 0.75, { kind: 'wall', name: 'stone', draw: false });
     }
   };
-  const tone = () => R.pick(T.stones || [T.stone, T.rock[0], T.rock[1]]);
+  const tone = () => R.pick(T.pebbles || [0x8c857c, 0x9a9186, 0x76706a, 0x867a6e]);
   for (let s = 6; s < course.length - 2; s += 1) {
     const kind = course.groundAt(s);
     const half = course.halfAt(s);
@@ -789,7 +746,7 @@ export function buildReal(course, tones) {
   const lay = {
     roads: place.roads.map((q) => ({ kind: q[0], half: q[1] / 20, pts: dm(q, 2) })).concat((spec.roads || []).map((q) => ({ kind: q[0], half: q[1] / 2, pts: q.slice(2) }))),
     streams: place.streams.map((q) => ({ half: q[0] / 20, pts: dm(q, 1) })).concat((spec.streams || []).map((q) => ({ half: q[0] / 2, pts: q.slice(1) }))),
-    lakes: place.lakes.map((q) => dm(q, 0)),
+    lakes: place.lakes.map((q) => dm(q, 0)).concat(spec.lakes || []),
     yards: (spec.yards || []).map((q) => ({ kind: q[0], ring: q.slice(1) })),
   };
 
@@ -837,7 +794,7 @@ export function buildReal(course, tones) {
   K.spots = spotsOf(plot, lay, trees);
   K.wet = (x, z) => K.spots.water(x, z) > -0.3;
   if (spec.dress) {
-    spec.dress(B, K);
+    spec.dress(B, K, FURNITURE);
   }
   trees = trees.filter((t) => !B.kept(t.x, t.z, t.h * 0.1) && K.spots.road(t.x, t.z) < 0.3 && K.spots.water(t.x, t.z) < 0.2);
   for (const t of trees) {
@@ -852,6 +809,17 @@ export function buildReal(course, tones) {
     }
   }
   treeSolids(B, trees);
+  /* and a mattress on the uphill side of each that a rider could hit */
+  if (spec.pads !== false) {
+    const P = {};
+    for (const t of trees) {
+      if (t.s > 4 && t.s < course.finishS && t.off < 1.5) {
+        at(t.s, 0, P);
+        const r0 = t.h * 0.014 + 0.3;
+        FURNITURE.pad(B, K, t.x - P.hx * r0, t.z - P.hz * r0, [P.hx, P.hz], ground.floor(t.x - P.hx * r0, t.z - P.hz * r0), spec.pads || 'dhNavy');
+      }
+    }
+  }
 
   /* THE STONES too big to be litter. */
   const big = [...place.stones.map(([x, z, h]) => ({ x: x / 10, z: z / 10, h: h / 10, r: Math.max(0.5, h / 10 * R.range(0.7, 1.05)) })),

@@ -191,7 +191,7 @@ function folding(m, u) {
  */
 export function forestMeshes(list, cel, { low, tier }) {
   const paint = () => cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x40586e, cache: false,
   });
   const leaf = paint();
   leaf.name = 'dhLeaf';

@@ -305,6 +305,21 @@ export const MAPS = [
     load: () => import('./downhill/ridge.js'),
   },
   /*
+   * THE EIGHT DOWNHILL TRACKS COPIED FROM REAL ONES (src/maps/downhill/real/),
+   * the owner, 2026-12-23: "at least 8 famous tracks" and "make them perfect
+   * copies of existing famous tracks". Each is that place's own ground, from
+   * open surveys (NOTICE), under a name of ours.
+   */
+  {
+    id: 'dhstein',
+    name: 'Steinbock',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A Swiss mountain from the pasture to the gondola station. Stones, four hairpins, a timber step up, a wood full of roots, the big table, a road gap and two bridges. Four hundred metres down in two and a half minutes.',
+    buildMs: MAP_BUILD_MS.dhstein,
+    load: () => import('./downhill/dhstein.js'),
+  },
+  /*
    * RYUJIN POINT, the big wave mini game, on the owner's ask of 22 December
    * 2026 ("make a big wave surfing mini game, where i can chase and film or
    * surf"): a headland with a swell peeling down it, surfers towed into it,

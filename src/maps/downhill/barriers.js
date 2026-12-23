@@ -196,7 +196,7 @@ function pict(g, name, x, INK) {
   g.restore();
 }
 
-function drawPrints(id, K = 1) {
+function drawPrints(id, K = 1, called = '') {
   const rows = Math.ceil(PRINTS.length / COLS);
   const c = document.createElement('canvas');
   /* K times the size it is laid out at: a rider passes a panel at arm's
@@ -283,7 +283,7 @@ function drawPrints(id, K = 1) {
       g.fill();
     }
   };
-  const big = town ? 'SAKAMICHI' : 'RAIJIN RIDGE';
+  const big = called.toUpperCase() || (town ? 'SAKAMICHI' : 'RAIJIN RIDGE');
   const draw = {
     word: () => { slash(-30, 84, A); word(big, PW / 2 + 40, PH / 2 + 4, town ? 78 : 66, INK, { max: PW - 130 }); },
     word2: () => { g.fillStyle = A; g.fillRect(0, 0, PW, PH); word('DOWNHILL', PW / 2, PH / 2 + 4, 84, PAPER); },
@@ -393,7 +393,7 @@ function drawPrints(id, K = 1) {
 
 /* Returns { mesh, dispose() }. `cel`, `worn` and `THREE` are handed in, so this
  * file still loads in Node without either. */
-export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2) {
+export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2, called = '') {
   const runs = I.barriers;
   const pos = [];
   const nor = [];
@@ -537,7 +537,7 @@ export function drawBarriers(THREE, cel, worn, I, id, low, sharp = 2) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  const tex = new THREE.CanvasTexture(drawPrints(id, low ? 1 : sharp));
+  const tex = new THREE.CanvasTexture(drawPrints(id, low ? 1 : sharp, called));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = low ? 1 : 8;
   const mat = cel({

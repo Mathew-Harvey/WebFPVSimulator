@@ -156,6 +156,11 @@ function indexLine(course) {
 
 const GROUNDS = new Map();
 
+/* A ground made somewhere else, ./real/index.js, to be had by its id. */
+export function takeGround(id, ground) {
+  GROUNDS.set(id, ground);
+}
+
 /*
  * The ground of course `id`: {
  *   course, style,

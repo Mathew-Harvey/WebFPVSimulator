@@ -546,6 +546,10 @@ MAP_MODULE_COUNT.sqtrees = 3;
  * other course's entry. */
 MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
+/* and the ones copied from real ones, their own files besides */
+for (const id of ['dhstein']) {
+  MAP_MODULE_COUNT[id] = 38;
+}
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
@@ -596,6 +600,7 @@ const MAP_MODULE_PREFIX = {
   sqtrees: '/src/maps/sqtrees/',
   dhsteps: '/src/maps/downhill/',
   dhridge: '/src/maps/downhill/',
+  dhstein: '/src/maps/downhill/',
   surf: '/src/maps/surf/',
   gtring: '/src/maps/gtring/',
   gteifel: '/src/maps/gtring/',
@@ -650,7 +655,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['dhstein', 'dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {

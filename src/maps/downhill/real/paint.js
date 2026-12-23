@@ -80,7 +80,7 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
   /* under trees: needles and moss, and the grass's edge hanging over it */
   vec3 fl = dhTones( mix( ${col(T.floor[0])}, ${col(T.floor[1])}, dhE( n1.r * 0.6 + n2.r * 0.4 - 0.52, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
   fl = mix( fl, ${col(T.moss)}, dhE( n2.g * 0.7 + n1.g * 0.3 - 0.68, 0.02 ) * 0.7 );
-  fl = mix( fl, ${col(T.stone)} * ( 0.5 + 0.8 * n2.b ), n2.a * dhE( n1.g - 0.52, 0.05 ) * 0.7 );
+  fl = mix( fl, ${col(T.stone)} * ( 0.44 + 0.6 * n2.b ), n2.a * dhE( n1.g - 0.52, 0.05 ) * 0.7 );
   c = mix( c, fl, wood );
   c *= 1.0 - 0.26 * wood * ( 1.0 - smoothstep( 0.0, 0.12, under - 0.42 ) );
   m = GR;
@@ -96,7 +96,7 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
     float tar = step( 0.75, sp.a );
     float on = dhE( ro, 0.03 );
     vec3 g = dhTones( mix( ${col(T.gravel)}, ${col(T.dirt)}, step( sp.a, 0.25 ) ), n2.g * 0.6 + n1.r * 0.4 );
-    g = mix( g, ${col(T.stone)} * ( 0.5 + 0.9 * n2.b ), n2.a * 0.7 );
+    g = mix( g, ${col(T.stone)} * ( 0.46 + 0.6 * n2.b ), n2.a * 0.7 );
     g = mix( g, g * 1.1, dhE( ro - 0.55, 0.04 ) * ( 1.0 - dhE( ro - 1.25, 0.04 ) ) );
     g = mix( g, dhTones( ${col(T.tar)}, n1.r * 0.5 + n2.g * 0.5 ), tar );
     c *= 1.0 - 0.28 * ( 1.0 - on ) * smoothstep( -0.7, 0.0, ro );
@@ -106,7 +106,7 @@ vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m )
   /* water: stones at its edge, and the sky on it */
   if ( wa > -0.9 ) {
     float on = dhE( wa, 0.03 );
-    c = mix( c, ${col(T.stone)} * ( 0.55 + 0.7 * n2.b ), dhE( wa + 0.55 * n1.r + 0.3, 0.05 ) );
+    c = mix( c, ${col(T.stone)} * ( 0.5 + 0.55 * n2.b ), dhE( wa + 0.55 * n1.r + 0.3, 0.05 ) );
     float w = texture( uDhLand, vDhP.xz / 9.0 + uRlT * vec2( 0.021, 0.034 ) ).g * 0.6 + n1.g * 0.4;
     vec3 look = normalize( vDhP - cameraPosition );
     vec3 q = mix( ${col(T.water[0])}, ${col(T.water[1])}, dhE( w - 0.5, 0.015 ) );
@@ -174,7 +174,7 @@ const TRAIL = (T) => (I, low) => `
       }
       /* stones: a few in the packed dirt, many in the loose */
       float many = max( dhE( n1.g - ${f(1 - T.stones * 0.8)} - 0.08, 0.05 ) * ( 1.0 - worn * 0.6 ), 1.0 - smoothstep( 0.3, 1.1, e ) );
-      c = mix( c, ${col(T.stone)} * ( 0.42 + 0.95 * n2.b ), n2.a * many );
+      c = mix( c, ${col(T.stone)} * ( 0.4 + 0.62 * n2.b ), n2.a * many );
       /* A SLAB or a bed of rock: planes of it, cracked, dust in the cracks */
       float rk = dhE( vDhKind.y + ( n1.r - 0.5 ) * 0.9 + ( n2.g - 0.5 ) * 0.3 - 0.52, 0.02 );
       vec3 slab = dhTones( ${col(T.slab)}, n1.g * 0.6 + n2.r * 0.4 );
@@ -212,13 +212,18 @@ const FAR = (T) => (I, low) => `
     float wood = a.r * 0.7 + b.r * 0.3 + 0.3 * smoothstep( 0.15, 0.5, st ) - ${f(T.open === undefined ? 0.44 : T.open)};
     wood = min( wood, ( ${f(T.line)} - y ) * 0.01 );
     float w = dhE( wood, 0.01 );
-    float cr = n1.r * 0.55 + n2.g * 0.45;
+    /* crowns: two reads that never line up, so a mountain of them shows no
+     * tile, and one tone where they are too small to be told apart */
+    float gone = smoothstep( 700.0, 2600.0, distance( vDhP, cameraPosition ) );
+    vec2 turned = mat2( 0.83, 0.557, -0.557, 0.83 ) * vDhP.xz;
+    float cr = texture( uDhLand, vDhP.xz / 83.0 ).r * 0.5 + texture( uDhLand, turned / 127.0 ).g * 0.5;
+    cr = mix( cr, 0.5 + ( b.g - 0.5 ) * 0.5, gone );
     vec3 leaf = mix( ${col(T.leaf[0])}, ${col(T.leaf[2])}, 1.0 - dhE( cr - 0.44, 0.03 ) );
     leaf = mix( leaf, ${col(T.leaf[1])}, dhE( cr - 0.6, 0.03 ) * 0.8 );
     grass *= 1.0 - 0.25 * ( 1.0 - w ) * smoothstep( -0.03, 0.0, wood );
     c = mix( grass, leaf, w );
     float rr = st * 0.8 + ( y - ${f(T.bare)} ) * 0.0022 + ( b.r - 0.5 ) * 0.5 - 0.62;
-    vec3 rock = mix( ${col(T.rock[0])}, ${col(T.rock[1])}, dhE( b.g * 0.6 + n1.g * 0.4 - 0.5, 0.03 ) );
+    vec3 rock = mix( ${col(T.rock[0])}, ${col(T.rock[1])}, dhE( b.g * 0.6 + a.b * 0.4 - 0.5, 0.03 ) );
     c = mix( c, rock, dhE( rr, 0.03 ) );
     float sn = ( y - ${f(T.snow)} ) * 0.004 - st * 0.5 + ( b.b - 0.5 ) * 0.4;
     c = mix( c, ${col(0xeef2fa)}, dhE( sn, 0.03 ) );`;

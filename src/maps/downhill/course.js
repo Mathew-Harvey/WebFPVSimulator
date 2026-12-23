@@ -338,6 +338,10 @@ function arcAt(f, s) {
  *     faces: [{ s, top, bottom, leg, kind }], zones, finishS, startS }
  */
 const CACHE = new Map();
+/* A course made somewhere else, ./real/index.js, to be had by its id. */
+export function takeCourse(course) {
+  CACHE.set(course.id, course);
+}
 export function courseOf(id) {
   if (CACHE.has(id)) {
     return CACHE.get(id);

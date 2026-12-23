@@ -374,7 +374,7 @@ function cleanRig(k) {
 const asks = () => ({
   on: false, moved: false, x: 0, gas: 0, brake: 0, hand: 0, clutch: 0, up: false, down: false, back: false,
 });
-const MOUSE = /^(Mouse\d|Wheel(Up|Down))$/;
+const ROLLS = ['WheelUp', 'WheelDown'];
 
 export class Rig {
   constructor(store = null, env = {}) {
@@ -690,6 +690,14 @@ export class Rig {
       }
       return false;
     };
+    if (mouse) {
+      /* a turn of the mouse's wheel is a press and not a hold */
+      for (const k of ROLLS) {
+        if (M.has(k) && this.now() > this.wheelEnds) {
+          M.delete(k);
+        }
+      }
+    }
     const l = has('left');
     const r = has('right');
     o.on = true;
@@ -703,14 +711,6 @@ export class Rig {
     o.back = has('back');
     o.moved = l || r || o.gas > 0 || o.brake > 0 || o.hand > 0 || o.clutch > 0;
     o.turns = l || r;
-    if (mouse) {
-      /* a turn of the mouse's wheel is a press and not a hold */
-      for (const k of ['WheelUp', 'WheelDown']) {
-        if (M.has(k) && this.now() > this.wheelEnds) {
-          M.delete(k);
-        }
-      }
-    }
   }
 
   /* Once a frame. `K` the keys that are down, or null. */

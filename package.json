@@ -34,6 +34,7 @@
     "check:venues": "node scripts/venue-check.js",
     "check:anywhere": "node scripts/anywhere-check.js",
     "check:wheel": "node scripts/wheel-check.js",
+    "check:rig": "node scripts/rig-check.js",
     "check:ball": "node scripts/ball-selftest.js && node scripts/ball-check.js",
     "check:moto": "node scripts/moto-check.js",
     "check:downhill": "node scripts/downhill-check.js",

@@ -87,7 +87,9 @@ export class Learn {
           }
           return { dev: s.id, axis: i, hat: Math.round(v * 1e3) / 1e3 };
         }
-        if (this.taken(s.id, 'axis', i, v - q.from)) {
+        /* on its way back it is still on the side it went to, and not on
+         * neither */
+        if (this.taken(s.id, 'axis', i, Math.abs(q.far - q.from) > 0.1 ? q.far - q.from : v - q.from)) {
           continue;
         }
         if (q.from === 0 && q.far === 0 && Math.abs(v) > 0.5) {

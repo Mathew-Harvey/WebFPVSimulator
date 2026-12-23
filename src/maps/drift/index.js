@@ -445,13 +445,26 @@ function drawFurniture(kit, d) {
 /*
  * SOMEBODY WATCHING: legs, a shirt wide at the shoulder, arms, and a head with
  * its hair on. They were a cone with a ball on it, which is a skittle. This is
- * the same 48 triangles a head over the crowd, and no colour it had not got,
- * so it is the same draws: open at the ends nobody sees into.
+ * 44 triangles to their 48, and no colour the crowd had not got, so it is the
+ * same draws: open at the ends nobody sees into.
  */
-const quarter = (g) => g.rotateY(Math.PI / 4);
+const quarter = (g) => {
+  /* a point has no width, so a face up to one is one triangle and not two */
+  const v = g.attributes.position;
+  const at = (i) => `${v.getX(i).toFixed(4)} ${v.getY(i).toFixed(4)} ${v.getZ(i).toFixed(4)}`;
+  const kept = [];
+  for (let i = 0; i < g.index.count; i += 3) {
+    const f = [0, 1, 2].map((k) => g.index.getX(i + k));
+    if (new Set(f.map(at)).size === 3) {
+      kept.push(...f);
+    }
+  }
+  g.setIndex(kept);
+  return g.rotateY(Math.PI / 4);
+};
 const FOLK = {
   legs: quarter(new THREE.CylinderGeometry(0.21, 0.15, 1, 4, 1, true).translate(0, 0.5, 0)),
-  torso: quarter(new THREE.LatheGeometry([[0.2, 0], [0.31, 0.8], [0.02, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 4)),
+  torso: quarter(new THREE.LatheGeometry([[0.2, 0], [0.31, 0.8], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 4)),
   head: quarter(new THREE.CylinderGeometry(0.16, 0.12, 1, 4, 1, true).translate(0, 0.5, 0)),
   hair: quarter(new THREE.ConeGeometry(0.2, 1, 4, 1, true).translate(0, 0.5, 0)),
   arm: new THREE.CylinderGeometry(0.06, 0.05, 1, 3, 1, true).translate(0, 0.5, 0),

@@ -651,11 +651,14 @@ function raceTimeOf(settings) {
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
 const COVERED = new Set(['dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
-async function coverFor(loading, id) {
-  if (COVERED.has(id) && !loading.undress) {
+/* `side` is who is on the way: 'play', 'film', or nothing for a pilot who
+ * only picked the place to fly in, who gets the page's own screen and none
+ * of the driving tips (coverSide). */
+async function coverFor(loading, id, side) {
+  if (side && COVERED.has(id) && !loading.undress) {
     try {
       const m = await import('./ui/ridecover.js');
-      m.dressLoading(loading, id);
+      m.dressLoading(loading, id, side === 'film');
     } catch (e) {
       console.warn('ridecover: the plain loading screen will do', e);
     }
@@ -664,9 +667,12 @@ async function coverFor(loading, id) {
 
 async function loadMap(shell, id, loading, options) {
   const entry = mapById(id);
-  await coverFor(loading, id);
-  loading.start('module');
+  /* The world's own files first and the screen's dress beside them. It was
+   * the dress and then the files, so every load of a game waited a round
+   * trip for its picture before it asked for anything it was waiting for. */
   preloadMapModules(entry.id);
+  await coverFor(loading, id, options && options.cover);
+  loading.start('module');
   const counter = moduleCounter(
     MAP_MODULE_PREFIX[id] ?? `/src/maps/${id}`,
     MAP_MODULE_COUNT[id] ?? 4,
@@ -1724,10 +1730,16 @@ export async function boot({ loading, bootStart, mapId }) {
       ? { document: sharedMap.document, shared: sharedMap }
       : {};
   };
+  /* Who the world is being loaded for, where the place has a game on the
+   * ground: a player on the way into it or already in it, a pilot who came to
+   * film it from its own card or in its room, or neither (coverFor). */
+  const coverSide = () => (ui.rideAsk || ui.riding ? 'play'
+    : (ui.dogfight || ui.fightPick || (ui.roomInfo && ui.roomInfo.drift) ? 'film' : ''));
   /* The most flown track, asked for in the board stage: see featuredWait. */
   await featuredSettled();
   try {
     view = await loadMap(shell, ui.settings.map, loading, {
+      cover: coverSide(),
       quality: qualityOf(ui.settings),
       raceTime: raceTimeOf(ui.settings),
       renderScale: renderScaleOf(ui.settings),
@@ -9172,7 +9184,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const entry = mapById(wantId);
     loading.run(planStages(['module', 'world', 'frame'], entry.buildMs));
-    await coverFor(loading, wantId);
+    const cover = coverSide();
+    preloadMapModules(entry.id);
+    await coverFor(loading, wantId, cover);
     /* Paint the loading screen BEFORE disposing a world and building another,
      * because both of those block the main thread and a screen nobody
      * composited is not a screen. */
@@ -9206,6 +9220,7 @@ export async function boot({ loading, bootStart, mapId }) {
         /* The same map rebuilt (a change of graphics): a map with a game
          * of its own keeps it (the goat map's herd, src/maps/goats/). */
         keepGame: keepPlace,
+        cover,
         ...worldDocument(wantId),
       });
       /* Steam edition: career. Which lesson world this is, if one. */
@@ -9260,6 +9275,9 @@ export async function boot({ loading, bootStart, mapId }) {
          * seatWorld in ui.js), so say so. Not for a map from the board: a
          * fresh page flies Your map, so the promise would not be kept, and
          * its card in the Freestyle room is the way to try it again. */
+        if (ui.rideAsk) {
+          rideMissed(entry.id, ui.rideWheels);
+        }
         notice = {
           text: wantShared
             ? `${wantShared.name} could not be loaded.`
@@ -12565,7 +12583,9 @@ export async function boot({ loading, bootStart, mapId }) {
    * calls (reel.js). Its mark is `film: true` and nothing looser: the race
    * car has a film() of its own and the surfer keeps their take in one, and
    * read as a film those two were never sent to the friends in the room. */
-  const rideFilm = () => Boolean(rideGame) && rideGame.film === true;
+  const rideFilmed = (r) => Boolean(r) && r.film === true;
+  const rideFilm = () => rideFilmed(rideGame);
+  let rideGas = false;
   let rideLoading = false;
   /* When the loading screen began to wait for a ride, or 0, and the longest
    * it does: a module that never comes leaves the quad, not a cover. */
@@ -12586,13 +12606,76 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!rideGame) {
       return;
     }
-    rideGame.dispose();
+    const was = rideGame;
     rideGame = null;
     rideView = null;
     poseLock = false;
     camOverride = null;
     ui.riding = false;
+    input.driving = false;
     document.body.classList.remove('is-riding');
+    /* The pedal is the throttle the moment they are off, and a key or a
+     * trigger still held fired the quad off the deck. The keys are let go as
+     * a reset lets them go, and a stick or a trigger, which nothing here can
+     * move, is no takeoff until it has been seen down (rideGas). */
+    input.keys.clear();
+    input.drain();
+    input.resetKeyboardSticks();
+    rideGas = !rideFilmed(was);
+    was.dispose();
+  }
+  /* A game that broke, or a part of one that never came: said, with a way on
+   * from it. Until 2026-12-23 the first was a still picture and the second a
+   * quad on the deck, and neither said a word. */
+  function rideBroke() {
+    try {
+      rideStop();
+    } catch (e2) {
+      /* half of it went with it: what is the shell's was given back first */
+      console.error('ride: it did not go quietly', e2);
+      document.body.classList.remove('is-gt', 'is-driving', 'is-surfing');
+    }
+    if (mode === 'title') {
+      return;
+    }
+    reset();
+    ui.askConfirm({
+      title: 'The game stopped',
+      detail: 'Something in it broke, and that is ours to fix. Your quad and the menus still work, and Report bug tells us what happened.',
+      yes: 'Back to the menu',
+      no: 'Fly your quad',
+      guard: true,
+    }).then((v) => {
+      if (v) {
+        ui.act('title');
+      }
+    });
+  }
+  /* A browser keeps a module that failed for the life of the page (seatWorld
+   * in ui.js), so trying again is a fresh page, asked for by the link that
+   * ends up in the game and not beside it. */
+  function rideMissed(id, wheels, stay = false) {
+    ui.rideAsk = false;
+    ui.rideWheels = '';
+    const room = together && together.room ? together.room() : null;
+    ui.askConfirm({
+      title: `${mapById(id).name} did not load`,
+      detail: 'Part of the game did not arrive. Check your connection and try again.',
+      yes: 'Try again',
+      no: 'Back',
+      guard: true,
+    }).then((v) => {
+      if (v === true) {
+        const u = new URL(window.location.href);
+        const q = { map: id, craft: ui.settings.airframe, ...(room ? { mp: '1', room: room.code } : { fly: '1', ride: wheels || '1' }) };
+        for (const [k, w] of Object.entries(q)) {
+          u.searchParams.set(k, w);
+        }
+        window.location.assign(u.href);
+      } else if (v === false && !stay && mode !== 'title') {
+        ui.act('title');
+      }
+    });
   }
   /* The loading screen stays up until the bike or the car somebody asked for
    * from the menu is there to be got on: without it the map's menu and then
@@ -12635,11 +12718,24 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     rideLoading = true;
     const at = view;
+    const wheels = at.downhill.wheels || '';
+    /* one that has said nothing for as long as the cover waits is asked about,
+     * and is still welcome if it comes while the question stands */
+    let asked = false;
+    const late = setTimeout(() => {
+      if (view === at && mode !== 'title' && rideGame === from) {
+        asked = true;
+        rideMissed(at.id, wheels, Boolean(from));
+      }
+    }, RIDE_COVER_MS);
     /* What there is to get on is the map's to say: `play` gives the game's
      * class (the cars of src/game/gt/), and without one it is the bike. */
     (at.downhill.play ? at.downhill.play() : import('./game/ride.js').then((m) => m.Ride)).then((Ride) => {
       if (view !== at || mode === 'title' || rideGame !== from) {
         return;
+      }
+      if (asked) {
+        ui.closeNameDialog(null);
       }
       if (from) {
         rideStop();
@@ -12695,6 +12791,8 @@ export async function boot({ loading, bootStart, mapId }) {
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
+      /* at the wheel of a car, a wheel is not also the quad's sticks */
+      input.driving = document.body.classList.contains('is-gt') || document.body.classList.contains('is-driving');
       /* The page before the ride, on the way in: not in a room, where a round
        * may be about to drop its gate, and not when the same rider is put back
        * on the same hill after a graphics setting. */
@@ -12702,7 +12800,18 @@ export async function boot({ loading, bootStart, mapId }) {
         rideGame.setUp();
       }
       rideAgain = false;
-    }).catch((e) => console.warn('ride: the mode did not load', e)).finally(() => {
+    }).catch((e) => {
+      console.warn('ride: the mode did not load', e);
+      if (!asked && view === at && mode !== 'title') {
+        /* made and then broke on its first breath, or never came at all */
+        if (rideGame && rideGame !== from) {
+          rideBroke();
+        } else {
+          rideMissed(at.id, wheels, Boolean(from));
+        }
+      }
+    }).finally(() => {
+      clearTimeout(late);
       rideLoading = false;
     });
   }
@@ -13309,12 +13418,20 @@ export async function boot({ loading, bootStart, mapId }) {
     } catch (e) {
       if (!frameFault) {
         frameFault = e;
+        const inGame = rideGame;
         const message = (e && e.message) ? e.message : String(e);
         /* Recorded for the bug report, which is the one path that carries a
          * fault off this machine. */
         window.__frameFault = { message, stack: e && e.stack ? String(e.stack) : '', atMs: Math.round(performance.now()) };
         console.error('frame fault', e);
         try {
+          if (inGame) {
+            /* the game goes and the quad and the menus stay; if it was never
+             * the game's, the next frame's fault says so itself */
+            rideBroke();
+            prevWall = nowWall;
+            return;
+          }
           ui.setBanner(`The simulator hit a fault and stopped flying.\nPress R to reset, or F8 to report it.\n${message}`, true);
         } catch (inner) {
           /* The shell itself is the thing that broke. Nothing left to say
@@ -13547,7 +13664,8 @@ export async function boot({ loading, bootStart, mapId }) {
      */
     if (mode === 'flight' && landed && !replayMode && !rideGame) {
       const thr = samples.length ? samples[samples.length - 1].throttle : input.channels.throttle;
-      if (landed && liftThrottle(thr) > TAKEOFF_THROTTLE) {
+      rideGas = rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE;
+      if (landed && !rideGas && liftThrottle(thr) > TAKEOFF_THROTTLE) {
         if (turtleRecover) {
           /* Recover owns the stick. Throttle is not takeoff until they
            * centre, or the leftover punch flies them out of turtle. */

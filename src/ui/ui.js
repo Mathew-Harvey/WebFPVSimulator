@@ -287,7 +287,7 @@ import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
-import { FREE } from '../maps/tracks.js';
+import { FREE, TRACKS } from '../maps/tracks.js';
 import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
@@ -297,7 +297,7 @@ import {
   closePadGate, newPadGate, openPadGate, padDtMs, stepPadGate,
 } from '../input/padgate.js';
 import {
-  capital, channelList, platformHelp, radioBlind, stickBrowser, stickPlatform, stickSay, unflyableNote,
+  capital, channelList, platformHelp, radioBlind, rigNote, stickBrowser, stickPlatform, stickSay, unflyableNote,
 } from './stickhelp.js';
 import {
   downloadCli, drawAttitude, FcSession, paintPageStrip, paintTabStrip,
@@ -5451,6 +5451,10 @@ const GROUND = {
  * player sees what it is now and can press it again. */
 const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size']);
 
+/* Every map that is one of their tracks: Freestyle lists them after the
+ * places made to fly in (src/picker/picker.js). */
+const GROUND_MAPS = new Set(Object.values(TRACKS).flat().map((t) => t.map));
+
 /* Which of them this map is, or nothing. */
 function groundGame(map, cars = false) {
   if (map === 'dhsteps' || map === 'dhridge') {
@@ -6177,6 +6181,11 @@ function gpuItem(info) {
 }
 
 function padChooseNote(info, blind = null) {
+  const rig = rigNote(info && info.rigs);
+  return rig ? `${rig} ${padCountNote(info, blind)}` : padCountNote(info, blind);
+}
+
+function padCountNote(info, blind) {
   const n = info && typeof info.count === 'number' ? info.count : 0;
   if (n <= 0) {
     /* A pilot looking at this row has a radio in mind. Where the browser
@@ -6295,6 +6304,14 @@ function linkedFly() {
   }
   const wanted = params.get('map');
   return wanted && MAPS.some((x) => x.id === wanted) ? wanted : null;
+}
+
+function linkedRide() {
+  try {
+    return new URLSearchParams(window.location.search).get('ride') || '';
+  } catch (e) {
+    return '';
+  }
 }
 
 /*
@@ -6818,6 +6835,16 @@ export class Ui {
     /* The map a ?fly=1 link's flight asks the quad picker about first, or
      * null. See askQuadOnFly. */
     this.quadAskOnFly = this.flyOnLoad ? quadAskKey : null;
+    /* ?ride=1 beside it: into the game on that map and not onto a quad over
+     * it, or with the other cars there are (`drift`). It is what Try again
+     * asks for where a game did not load (rideMissed in src/main.js). */
+    const ride = this.flyOnLoad ? linkedRide() : '';
+    if (ride) {
+      dropLinkParam('ride');
+      this.rideAsk = true;
+      this.rideWheels = ride === 'drift' ? 'drift' : '';
+      this.quadAskOnFly = null;
+    }
     /* ?guide=1: the first flight guides, once more. See linkedGuide. */
     if (linkedGuide()) {
       for (const kind of GUIDE_KINDS) {
@@ -7002,7 +7029,8 @@ export class Ui {
     this.riding = false;
     /* There are drift cars here, so there is one to drive (src/main.js). */
     this.driveCars = false;
-    this.rideAsk = false;
+    /* (a link may have asked already: linkedRide, above) */
+    this.rideAsk = Boolean(this.rideAsk);
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */
     this.onRideNow = null;
@@ -17288,6 +17316,7 @@ export class Ui {
             flownSeconds: pop && pop.world[id],
             added: WORLD_ADDED[id] || '',
             lead: inSeason(it.map),
+            ground: GROUND_MAPS.has(id),
           }],
         });
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
@@ -23788,7 +23817,7 @@ export class Ui {
         : ` The sticks drawn are how this page reads it now, which is a guess until you calibrate. If they do not follow your hands, choose it anyway and run Calibrate sticks in ${SCREEN_TITLES.pilot}.`);
     this.padHint.textContent = unflyable && !view.pads.length
       ? unflyable
-      : `${view.hint}${read}${unflyable ? ` ${unflyable}` : ''}`;
+      : `${view.hint}${read}${unflyable ? ` ${unflyable}` : ''}${view.rigs.length ? ` ${rigNote(view.rigs)}` : ''}`;
     if (this.padYesBtn) {
       this.padYesBtn.disabled = !view.canAccept;
     }

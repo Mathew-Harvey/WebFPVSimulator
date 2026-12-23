@@ -1793,15 +1793,6 @@ function ardennes(Y) {
       return false;
     },
     rest() {
-      /* fir on every hill there is, dark with the rain */
-      Y.B.far.push({
-        kind: 'ridges',
-        seed: 4.1,
-        wood: 0x24503f,
-        field: 0x7c9a5c,
-        tops: [{ a: 0.5, h: 7, w: 0.6 }, { a: 2.7, h: 6.4, w: 0.5 }, { a: 4.6, h: 6.8, w: 0.45 }],
-        marks: [{ kind: 'mast', on: 1, a: 3.36, k: 1.05 }, { kind: 'church', on: 2, a: 0.62, k: 1.15 }, { kind: 'church', on: 2, a: 4.2, k: 1.05 }],
-      });
       /* chalets among the trees, where they look down on the road: [s, side,
        * how far behind the wall] */
       for (const [s, sg, d, k] of [
@@ -2407,23 +2398,6 @@ function eifel(Y) {
           encamp(Y, s, sg, len);
         }
       }
-      /* THE HILLS ROUND THEM, the same for both, each turned the way its own
-       * map is: the highest there is with a stone tower on it, behind the
-       * castle from the short lap, and two masts on the ridges */
-      const turn = Y.set.id === 'gteifel' ? -0.55 : 0;
-      Y.B.far.push({
-        kind: 'ridges',
-        seed: 1.7,
-        wood: 0x3d6c55,
-        tops: [{ a: turn - 0.08, h: 8.4, w: 0.46 }, { a: turn + 2.2, h: 7, w: 0.4 }, { a: turn + 4.3, h: 6.6, w: 0.5 }],
-        marks: [
-          { kind: 'lookout', on: 0, a: turn - 0.08, k: 1.1 },
-          { kind: 'mast', on: 1, a: turn + 2.94, k: 1 },
-          { kind: 'mast', on: 0, a: turn + 4.36, k: 1.1 },
-          { kind: 'church', on: 2, a: turn + 1.35, k: 1.15 },
-          { kind: 'church', on: 2, a: turn + 5.2, k: 1.15 },
-        ],
-      });
       const c = C.marks.castle || (Y.set.castle ? [Y.set.castle.x, Y.set.castle.z] : null);
       if (!c) {
         return;

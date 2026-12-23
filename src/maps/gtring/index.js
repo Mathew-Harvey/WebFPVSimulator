@@ -62,7 +62,7 @@ import { fansMesh } from './fans.js';
 import {
   fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
-import { horizonMesh } from './horizon.js';
+import { HORIZONS, horizonMesh } from './horizon.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
@@ -401,10 +401,12 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   const rings = map.scene.getObjectByName('backdrop');
   const ringAt = (k) => rings.children[k].geometry.attributes.position.getX(0);
   let peak = null;
-  if (B.far.length && rings) {
-    peak = B.far[0].kind === 'ridges' ? horizonMesh(B.far[0], [ringAt(0), ringAt(1)], sky, low) : peakMesh(B.far[0], ringAt(0) + 14, sky.sun.at);
+  if (rings && HORIZONS[ID]) {
     /* its own ridges stand where the two plain ones did */
-    rings.visible = B.far[0].kind !== 'ridges';
+    peak = horizonMesh(HORIZONS[ID], [ringAt(0), ringAt(1)], sky, low);
+    rings.visible = false;
+  } else if (rings && B.far.length) {
+    peak = peakMesh(B.far[0], ringAt(0) + 14, sky.sun.at);
   }
   if (peak) {
     map.scene.add(peak.mesh);

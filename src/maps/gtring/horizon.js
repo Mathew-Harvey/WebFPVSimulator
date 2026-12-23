@@ -1,6 +1,6 @@
 /*
- * horizon.js: what stands round a circuit in the forest, all the way round:
- * three ridges one behind the other with firs along their tops, a side of
+ * horizon.js: what stands round a circuit, all the way round: three
+ * ridges one behind the other with firs along their tops, a side of
  * each hill in the sun and a side in shade, fields let into the woods, and
  * on the hills the things a driver finds his way by: a summit, a tall mast,
  * a church with a few roofs under it.
@@ -36,15 +36,84 @@ const hue = (hex) => {
 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
+/*
+ * WHAT IS ROUND EACH OF THEM, by the circuit's id: { seed, wood the woods'
+ * own green, field what is between them, tops [{ a the way it stands in
+ * radians, h how many degrees of sky it takes, w how wide }], on which ridge
+ * those are, marks [{ kind, on which ridge, a, k its size }], hills for each
+ * ridge from the back [how high its hollows, how much higher its hills, both
+ * in degrees, how tall the trees along it, metres] }. The mountain behind
+ * Reiho is ./fabric.js's.
+ */
+const eifel = (turn) => ({
+  /* the highest hill there is, a stone tower on it, behind the castle from
+   * the short lap, and two masts: one place, and its two maps are turned
+   * differently */
+  seed: 1.7,
+  wood: 0x3d6c55,
+  tops: [{ a: turn - 0.08, h: 8.4, w: 0.46 }, { a: turn + 2.2, h: 7, w: 0.4 }, { a: turn + 4.3, h: 6.6, w: 0.5 }],
+  marks: [
+    { kind: 'lookout', on: 0, a: turn - 0.08, k: 1.1 },
+    { kind: 'mast', on: 1, a: turn + 2.94, k: 1 },
+    { kind: 'mast', on: 0, a: turn + 4.36, k: 1.1 },
+    { kind: 'church', on: 2, a: turn + 1.35, k: 1.15 },
+    { kind: 'church', on: 2, a: turn + 5.2, k: 1.15 },
+  ],
+});
+export const HORIZONS = {
+  gteifel: eifel(-0.55),
+  gteifelgp: eifel(0),
+  /* fir on every hill, dark with the rain */
+  gtardennes: {
+    seed: 4.1,
+    wood: 0x24503f,
+    field: 0x7c9a5c,
+    tops: [{ a: 0.5, h: 7, w: 0.6 }, { a: 2.7, h: 6.4, w: 0.5 }, { a: 4.6, h: 6.8, w: 0.45 }],
+    marks: [{ kind: 'mast', on: 1, a: 3.36, k: 1.05 }, { kind: 'church', on: 2, a: 0.62, k: 1.15 }, { kind: 'church', on: 2, a: 4.2, k: 1.05 }],
+  },
+  /* blue ranges over paddocks the colour of straw */
+  gtmount: {
+    seed: 2.3,
+    wood: 0x66865c,
+    field: 0xd8c07c,
+    tops: [{ a: 2.0, h: 5.4, w: 0.5 }, { a: 5.0, h: 5, w: 0.6 }],
+    marks: [{ kind: 'mast', on: 1, a: 1.2, k: 0.95 }],
+    hills: [[2.0, 2.4, 0], [1.2, 2.2, 4], [0.2, 1.7, 5]],
+  },
+  /* grass gone to gold, and the oaks in the folds of it */
+  gtridge: {
+    seed: 0.6,
+    wood: 0xd2b26a,
+    field: 0x6d7f4a,
+    tops: [{ a: 3.7, h: 5.6, w: 0.5 }],
+    marks: [{ kind: 'mast', on: 0, a: 3.7, k: 1 }],
+    hills: [[2.0, 2.6, 0], [1.2, 2.8, 0], [0.3, 2.4, 0]],
+  },
+  /* a plain with woods on it, and the mountains at the end of it */
+  gtparco: {
+    seed: 3.2,
+    wood: 0x7a8a58,
+    field: 0xd8c080,
+    tops: [{ a: 2.36, h: 3.4, w: 0.3 }, { a: 2.62, h: 4.6, w: 0.26 }, { a: 2.9, h: 5.6, w: 0.24 }, { a: 3.1, h: 4.4, w: 0.18 }, { a: 3.34, h: 5.2, w: 0.26 }, { a: 3.66, h: 3.8, w: 0.3 }],
+    marks: [{ kind: 'church', on: 1, a: 5.6, k: 1.05 }, { kind: 'church', on: 1, a: 1.2, k: 0.95 }],
+    hills: [[0.3, 0.6, 0], [0.3, 0.7, 7], [0.1, 0.8, 8]],
+  },
+  /* pines to the edge of a flat land, the old town's church over them */
+  gtnuit: {
+    seed: 5.4,
+    wood: 0x3f4668,
+    field: 0x7c7490,
+    marks: [{ kind: 'church', on: 1, a: 5.9, k: 1.4 }, { kind: 'mast', on: 1, a: 1.75, k: 0.9 }, { kind: 'church', on: 2, a: 3.0, k: 1 }],
+    hills: [[0.4, 0.8, 0], [0.4, 0.8, 8], [0.1, 0.9, 9]],
+  },
+};
+
 /* The eye is this far over the foot of it (./index.js puts it there). */
 const EYE = 12;
 
 /*
- * `o` { seed, tops: [{ a, h, w }], marks: [{ kind, a, k }], wood }: the way
- * each summit stands across the ground in radians, how many degrees of sky
- * it takes and how wide it is, what stands on which ridge (0 the farthest),
- * and the forest's own green. `r` how far off the two plain rings were,
- * [far, near]. `sky` the hour's own (../downhill/light.js).
+ * `o` is one of those. `r` how far off the two plain rings were, [far,
+ * near]. `sky` the hour's own (../downhill/light.js).
  */
 export function horizonMesh(o, r, sky, low) {
   const pos = [];
@@ -69,6 +138,7 @@ export function horizonMesh(o, r, sky, low) {
     { r: r[0] * 0.55 + r[1] * 0.45, lo: 2.2, h: 3.2, bumps: [4, 7, 10, 17, 29], green: 0.5, tooth: 9, n: 540, haze: 0.5 },
     { r: r[1], lo: 0.6, h: 3.4, bumps: [3, 5, 9, 14, 23, 37], green: 0.8, tooth: 9, n: 660, haze: 0.42 },
   ];
+  (o.hills || []).forEach(([lo, h, tooth], i) => Object.assign(RIDGE[i], { lo, h, tooth }));
   const up = (q, a) => {
     let y = 0;
     let all = 0;
@@ -160,7 +230,7 @@ export function horizonMesh(o, r, sky, low) {
         return at(a + d * w, EYE + (y - EYE - q.tooth) * g, e);
       };
       const hill = [up(q, a - w), up(q, a), up(q, a + w)];
-      if (Math.min(...hill) < EYE + 26) {
+      if (Math.min(...hill) < EYE + 17) {
         continue;
       }
       const c = mix(field, near, i === 2 ? 0.18 : 0.42);

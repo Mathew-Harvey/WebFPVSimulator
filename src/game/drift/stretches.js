@@ -40,7 +40,7 @@ export const STRETCHES = {
   drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236]],
   drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720]],
   drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
-  drclay: [['Down to the Bridge', 3440, 4070], ['The Dip', 3540, 3740]],
+  drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
 const LAP = 'The whole lap';
 const RIM = 0.14;

@@ -52,7 +52,7 @@ export function venueWorks(set, L, {
   } : { sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf };
   const square = (x, z, size) => `${Math.floor((x - yx) / size + 0.5)}_${Math.floor((z - yz) / size + 0.5)}`;
   return {
-    /* the woods' */
+    /* the woods', unless the place says for each preset (`woods.reach`) */
     square: 118 * wide,
     file: (p, x, z) => (p && p.chunk) || (p && p.near ? `nn${square(x, z, FILE[1] * wide)}` : `gt${square(x, z, FILE[0] * wide)}`),
     words: WORDS,

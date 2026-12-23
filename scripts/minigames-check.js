@@ -1521,9 +1521,8 @@ async function sceneDriveSound() {
 /*
  * WHAT A RACE CAR SOUNDS LIKE, against race cars. The loudest eighth of five
  * recordings made beside GT3 races (freesound.org 802540, 802541, 275191,
- * 556039 and 350677: Brands Hatch twice, Silverstone, Moscow and the
- * Nordschleife), octave by octave from 63 Hz, each octave's share of the
- * whole in decibels: the least and the most of the five. Nothing of them is
+ * 556039 and 350677, at four circuits), octave by octave from 63 Hz, each
+ * octave's share of the whole in decibels: the least and the most of the five. Nothing of them is
  * in the game, only these numbers.
  */
 const GT3_HEARD = [[-30.4, -12.2], [-11.5, -2.9], [-10.5, -4.7], [-14.6, -4], [-17.4, -5.3], [-14.9, -7.5], [-18.4, -13.1], [-28.9, -18.5]];

@@ -550,9 +550,11 @@ MAP_MODULE_COUNT.dhridge = 23;
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 16;
+MAP_MODULE_COUNT.gtring = 38;
+/* and a circuit off a map has its own entry and its survey too, a drift place
+ * its place as well */
 for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl']) {
-  MAP_MODULE_COUNT[id] = 18;
+  MAP_MODULE_COUNT[id] = id.startsWith('gt') ? 40 : 41;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its

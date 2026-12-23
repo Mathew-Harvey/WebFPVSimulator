@@ -263,7 +263,7 @@ try {
     const wide = await ev("const t = document.querySelector('.ride-b-tabs'); const r = document.querySelector('#res').getBoundingClientRect(); const l = t.lastChild.getBoundingClientRect(); return [t.childElementCount, t.scrollWidth - t.clientWidth, Math.round(r.right - l.right)];");
     check(`the lists and the Leaderboard are in one row at ${w} by ${h}, with a flag's own too`, wide[0] === 4 && wide[1] <= 1 && wide[2] >= 0, wide.join());
   }
-  /* A list longer than a phone, a race of twelve: the post, and what it says
+  /* A list longer than the page, as a full grid's is on a phone: the post, and what it says
    * after, stay over the buttons. They lay under the fold of a page that
    * nothing said could be scrolled. */
   await ev("localStorage.removeItem('webfpv.ride.mine.v1'); localStorage.setItem('webfpv.pilot.name', 'Long List'); return 1;");
@@ -278,8 +278,12 @@ try {
   for (const [w, h, m] of [[390, 664, true], [844, 390, true], [1280, 720]]) {
     await size(w, h, m);
     await sleep(200);
+    /* longer than this window, whatever its size: twelve short lines fit a
+     * phone, and a page that fits says nothing about one that does not */
+    const over = await ev(`const P = document.querySelector('#res'); const s = P.querySelector('.ride-p-splits'); for (let i = 0; i < 80 && P.scrollHeight - P.clientHeight < 120; i += 1) s.append(s.children[i % 3].cloneNode(true)); return P.scrollHeight - P.clientHeight;`);
+    await sleep(100);
     const under = await ev(INSIGHT('.ride-b-post'));
-    check(`the post is in sight under a list of twelve at ${w} by ${h}`, !under, under);
+    check(`the post is in sight on a page longer than ${w} by ${h}`, over >= 120 && !under, `${over} px over, ${under}`);
   }
   await ev("document.querySelector('.ride-b-post').click(); return 1;");
   await until("return /You are/.test(document.querySelector('.ride-b-foot').textContent);");

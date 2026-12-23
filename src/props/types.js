@@ -58,6 +58,8 @@ export const BRIDGE_STYLES = ['road', 'footbridge'];
 export const CAR_STYLES = ['kei', 'keivan', 'hatch', 'sedan', 'wagon', 'minivan', 'van', 'boxtruck', 'minibus', 'r32', 'e82'];
 /* The drift cars of the driving game (src/car/cars-drift.js: the Six, the Coupe, the Eight), parked. */
 export const DRIFT_CAR_STYLES = ['six', 'coupe', 'eight'];
+/* How many liveries each of them has (src/car/cars-drift.js); the variant wraps round them. */
+export const DRIFT_LIVERIES = 4;
 export const TREE_STYLES = ['sakura', 'street', 'pine'];
 
 /*

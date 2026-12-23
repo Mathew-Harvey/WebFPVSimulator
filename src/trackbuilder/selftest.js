@@ -9660,7 +9660,7 @@ function suiteRoomParts() {
   /* WHAT THEY ARE ON THE PALETTE: solid, in the whoop's list after the barrier and before the
    * waypoint, and nowhere else. */
   {
-    check('room.js knows exactly these three', ROOM_TYPES.join() === TYPES.join() && TYPES.every(isRoomType)
+    check('room.js knows exactly these three, and the drift car after them', ROOM_TYPES.join() === [...TYPES, 'trackCar'].join() && TYPES.every(isRoomType)
       && !isRoomType('barrier') && !isRoomType('gate') && !isRoomType(undefined));
     for (const t of TYPES) {
       const def = ELEMENTS[t];
@@ -14881,6 +14881,41 @@ function suiteDriftCarPiece() {
     && back.elements.filter((e) => e.type === 'driftCar').every((e) => def.styles.includes(e.style) && e.dims.variant === 1));
 }
 
+/*
+ * THE DRIFT CAR ON A RACE TRACK (the owner's ask of 2026-12-23): `trackCar`, a room piece, solid boxes
+ * in a car's proportions, on the five inch palette only, carrying which car and which livery. A track
+ * published before it holds none and reads exactly as it did; one that holds a car this build does not
+ * know is the first car, said.
+ */
+function suiteTrackCar() {
+  console.log('\ndrift cars: the same cars, on a race track');
+  const def = ELEMENTS.trackCar;
+  check('the piece is a solid obstacle on the five inch palette, not the whoop\u2019s or a map\u2019s',
+    def && def.kind === KIND.OBSTACLE && def.turns === 'quarter' && isRoomType('trackCar')
+    && PALETTE_ORDER.includes('trackCar') && !MICRO_PALETTE_ORDER.includes('trackCar') && !FREESTYLE_PALETTE_ORDER.includes('trackCar'));
+  const track = createTrack('cars');
+  const car = createElement(track, 'trackCar', { x: 30, y: 20, z: 0 }, 0);
+  check('a new one is the first car in its first livery, a car long and under 1.6 m', car.style === 'six' && car.livery === 1
+    && car.dims.width > 4 && car.dims.height < 1.6);
+  const parts = placedPartsOf({ ...car });
+  check('its boxes are solid, a floor, a body and a cabin', roomBoxes('trackCar', car.dims).length === 3);
+  car.style = 'eight';
+  car.livery = 3;
+  track.elements.push(car);
+  const back = deserialize(serialize(track));
+  const got = back.doc.elements.find((e) => e.type === 'trackCar');
+  check('style and livery round trip, with nothing repaired', back.repairs.length === 0 && got && got.style === 'eight' && got.livery === 3,
+    JSON.stringify(back.repairs));
+  const odd = JSON.parse(serialize(track));
+  odd.elements.find((e) => e.type === 'trackCar').style = 'tank';
+  odd.elements.find((e) => e.type === 'trackCar').livery = 40;
+  const fixed = deserialize(JSON.stringify(odd)).doc.elements.find((e) => e.type === 'trackCar');
+  check('a car this build does not know is the first car, and a livery past the last is the last', fixed.style === 'six' && fixed.livery === 4);
+  const plain = createTrack('plain');
+  check('a track with no car writes no style or livery for anything', !/livery/.test(serialize(plain)));
+  void parts;
+}
+
 async function main() {
   if (process.argv.includes('--emit')) {
     process.stdout.write(serialize(demoTrack()));
@@ -14965,6 +15000,7 @@ async function main() {
   suiteLaunchGate();
   suiteEveryTopIsFinite();
   suiteDriftCarPiece();
+  suiteTrackCar();
   suiteFiveInchRoom();
   await suiteMenus();
   await suiteOfficial();

@@ -1178,6 +1178,7 @@
       'src/art/sponsorpaint.js',
       'src/art/startblock.js',
       'src/art/clubhouse.js',
+      'src/props/driftcarhook.js',
       'src/maps/field.js',
       'src/render/post.js',
       'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js',

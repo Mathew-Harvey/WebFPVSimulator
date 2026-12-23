@@ -48,6 +48,8 @@ export const STRETCHES = {
   drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720], ['The Big Bank', 0, 300]],
   drfuta: [['The Judged Run', 110, 760], ['The Bridge', 760, 1110], ['The Far Hairpin', 1150, 1450]],
   drmomi: [['The Judged Run', 270, 700], ['The Snake', 560, 960], ['The Way Home', 1440, 1700], ['Stone Bend', 1140, 1376]],
+  drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],
+  drclay: [['Down to the Bridge', 3440, 4070], ['The Far End', 1920, 2340]],
 };
 /* What a stretch is known by, in a pilot's bests and in a room: both its ends,
  * because two of them may begin at the same metre. */

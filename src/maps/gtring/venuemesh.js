@@ -208,7 +208,13 @@ export function venueLand(material, low) {
     });
   };
   const B = (nx - 1) / G.bx;
+  /* what lies wholly under the sea is not drawn: the sea is (tideMesh) */
+  const { tide } = circuit().data;
+  const sunk = tide === undefined ? -Infinity : tide - 0.8;
   const cell = (i, j, w) => {
+    if (Math.max(at(i, j), at(i + w, j), at(i, j + w), at(i + w, j + w)) < sunk) {
+      return;
+    }
     const q = bins.of(x0 + (i + w / 2) * step, z0 + (j + w / 2) * step);
     const [a, b, c, d] = [corner(i, j), corner(i + w, j), corner(i, j + w), corner(i + w, j + w)];
     if (w === 1 && between(a, b, c, d)) {
@@ -254,16 +260,18 @@ export function venueLand(material, low) {
   return [...bins.meshes(material, 'land', { order: 1 }), farMesh(material, G, low)];
 }
 
-/* THE HILLS BEYOND, as far as they are seen: the tops of their woods. A plain
- * has none to lose, and on Low is drawn from every second of its corners. */
+/* THE HILLS BEYOND, as far as they are seen: the tops of their woods. */
 function farMesh(material, G, low) {
-  const all = circuit().data.far;
-  const by = low && circuit().plain ? 2 : 1;
-  const far = { ...all, nx: Math.ceil(all.nx / by), nz: Math.ceil(all.nz / by), step: all.step * by };
+  let { far } = circuit().data;
+  if (low) {
+    /* every second corner of it is enough there */
+    far = { ...far, nx: ((far.nx - 1) >> 1) + 1, nz: ((far.nz - 1) >> 1) + 1, step: far.step * 2 };
+  }
   const g0 = G.grid;
   const x1 = g0.x0 + (g0.nx - 1) * g0.step;
   const z1 = g0.z0 + (g0.nz - 1) * g0.step;
   const { nx, nz, x0, z0, step } = far;
+  const { tide = -Infinity } = circuit().data;
   /* its corners that lie under the survey go under it */
   const under = (x, z) => x > g0.x0 && x < x1 && z > g0.z0 && z < z1;
   const h = (i, j) => {
@@ -290,6 +298,9 @@ function farMesh(material, G, low) {
       const x = x0 + i * step;
       const z = z0 + j * step;
       if (under(x, z) && under(x + step, z) && under(x, z + step) && under(x + step, z + step)) {
+        continue;
+      }
+      if (Math.max(h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)) < tide - 0.8) {
         continue;
       }
       const a = j * nx + i;
@@ -335,7 +346,8 @@ export function treeLine(coat, low) {
   const g = G.grid;
   const inside = (x, z) => x > g.x0 + 4 && x < g.x0 + (g.nx - 1) * g.step - 4 && z > g.z0 + 4 && z < g.z0 + (g.nz - 1) * g.step - 4;
   const high = (x, z) => (inside(x, z) ? G.land(x, z) : G.beyond(x, z));
-  const wooded = (x, z) => !inside(x, z) || over.wood(x, z) > EDGE + 3;
+  const sea = C.data.tide || -1e9;
+  const wooded = (x, z) => (!inside(x, z) ? C.data.dress.tops !== false && high(x, z) > sea + 6 : over.wood(x, z) > EDGE + 3);
   const q = { pos: [], nor: [], color: [], idx: [], n: 0 };
   const round = C.woods.kinds.some(([k]) => k === 'round');
   const T = C.woods.tops || [0x2f5c44, 0x3f7a4a, 0x5f8f4c];
@@ -475,14 +487,16 @@ function stake(q, x, y0, y1, z, r, hex) {
 const RAILS = [[0, 0.42], [0.045, 0.47], [0.045, 0.53], [0.005, 0.58], [0.005, 0.6], [0.045, 0.65], [0.045, 0.71], [0, 0.76]];
 
 const DRAW = {
-  armco(q, w) {
+  armco(q, w, few) {
     const { pts } = w;
+    /* on Low its middle and its two edges, no groove */
+    const shape = few ? [RAILS[0], RAILS[RAILS.length >> 1], RAILS[RAILS.length - 1]] : RAILS;
     for (let r = 0; r < (w.rails || 1); r += 1) {
       along(pts, (a, b, n) => {
         for (const g of w.both ? [1, -1] : [w.face || 1]) {
-          for (let k = 0; k + 1 < RAILS.length; k += 1) {
+          for (let k = 0; k + 1 < shape.length; k += 1) {
             const p = (P, [o, y]) => [P.x + n[0] * g * o, P.y + y + r * 0.42, P.z + n[1] * g * o];
-            const v = [p(a, RAILS[k]), p(b, RAILS[k]), p(b, RAILS[k + 1]), p(a, RAILS[k + 1])];
+            const v = [p(a, shape[k]), p(b, shape[k]), p(b, shape[k + 1]), p(a, shape[k + 1])];
             quad(q, ...(g > 0 ? v : [v[1], v[0], v[3], v[2]]), w.colour || 0xbfc4cd, k % 3 === 1 ? 1.08 : 0.92, !w.both);
           }
         }
@@ -492,7 +506,7 @@ const DRAW = {
       stake(q, p.x, p.y - 0.4, p.y + 0.8 + ((w.rails || 1) - 1) * 0.42, p.z, 0.055, 0x7e8492);
     }
   },
-  concrete(q, w) {
+  concrete(q, w, few) {
     let run = 0;
     along(w.pts, (a, b, n) => {
       const T = 0.16;
@@ -511,10 +525,17 @@ const DRAW = {
             const v = [at(t0, g * o0, y0), at(t1, g * o0, y0), at(t1, g * o1, y1), at(t0, g * o1, y1)];
             quad(q, ...(g > 0 ? v : [v[1], v[0], v[3], v[2]]), hex, k);
           };
-          strip(T + 0.05, -0.4, T + 0.05, 0.1, body, 0.74);
-          strip(T + 0.05, 0.1, T, 0.2, body, 0.94);
-          strip(T, 0.2, T, H - 0.17, body, 1);
-          strip(T, H - 0.17, T, H, cap, 1);
+          if (few) {
+            /* no foot, and one colour to the top of a plain one */
+            strip(T, -0.4, T, w.plain ? H : H - 0.17, body, 1);
+          } else {
+            strip(T + 0.05, -0.4, T + 0.05, 0.1, body, 0.74);
+            strip(T + 0.05, 0.1, T, 0.2, body, 0.94);
+            strip(T, 0.2, T, H - 0.17, body, 1);
+          }
+          if (!few || !w.plain) {
+            strip(T, H - 0.17, T, H, cap, 1);
+          }
         }
         quad(q, at(t0, T, H), at(t1, T, H), at(t1, -T, H), at(t0, -T, H), cap, 1.04);
       }
@@ -553,12 +574,12 @@ const DRAW = {
     });
     ends(q, w, 0.07);
   },
-  fence(q, w) {
+  fence(q, w, few) {
     for (const p of w.pts) {
       stake(q, p.x, p.y - 0.4, p.y + w.high + 0.05, p.z, 0.035, w.colour || 0x9aa39c);
     }
     along(w.pts, (a, b, n) => {
-      for (const y of w.high > 1.6 ? [0.12, w.high] : [w.high]) {
+      for (const y of w.high > 1.6 && !few ? [0.12, w.high] : [w.high]) {
         for (const [o, k] of [[0.025, 1], [-0.025, 1]]) {
           const v = [[a.x + n[0] * o, a.y + y - 0.025, a.z + n[1] * o], [b.x + n[0] * o, b.y + y - 0.025, b.z + n[1] * o], [b.x + n[0] * o, b.y + y + 0.025, b.z + n[1] * o], [a.x + n[0] * o, a.y + y + 0.025, a.z + n[1] * o]];
           quad(q, ...(o > 0 ? v : [v[1], v[0], v[3], v[2]]), w.colour || 0x9aa39c, k);
@@ -604,7 +625,7 @@ const BODIES = {
   truck: { s: [[-0.5, 0.86, 1], [-0.48, 0.86, 1], [-0.2, 0.86, 1], [0.1, 0.86, 1], [0.18, 1.1, 1], [0.47, 1.05, 0.98], [0.5, 0.7, 0.92]], house: [0.13, 0.485, 0.16, 0.4] },
 };
 
-function parkedCar(q, w) {
+function parkedCar(q, w, few) {
   const B = BODIES[w.body];
   const { L, W, H, x, y, z, hx, hz } = w;
   const at = (u, h, v) => [x + hx * u - hz * v, y + h, z + hz * u + hx * v];
@@ -672,16 +693,21 @@ function parkedCar(q, w) {
   f(at(r0, H, up), at(r1, H, up), at(r1, H, -up), at(r0, H, -up), paint, 1.05);
   /* wheels: seven flats and a hub */
   const R = w.body === 'kei' || w.body === 'hatch' ? 0.27 : 0.31;
-  const N = 9;
+  const N = few ? 6 : 9;
   for (const u of [-0.29 * L, 0.31 * L]) {
     for (const g of [1, -1]) {
       const p = (k, o, r) => at(u + r * Math.cos((k / N) * 6.2832), R + r * Math.sin((k / N) * 6.2832), g * (half + o));
       for (let k = 0; k < N; k += 1) {
-        const v = [p(k, -0.2, R), p(k + 1, -0.2, R), p(k + 1, 0.015, R), p(k, 0.015, R)];
-        f(...(g > 0 ? v : v.reverse()), 0x26242c);
+        if (!few) {
+          const v = [p(k, -0.2, R), p(k + 1, -0.2, R), p(k + 1, 0.015, R), p(k, 0.015, R)];
+          f(...(g > 0 ? v : v.reverse()), 0x26242c);
+        }
         const h = [at(u, R, g * (half + 0.015)), p(k, 0.015, R), p(k + 1, 0.015, R), at(u, R, g * (half + 0.015))];
         const s = [at(u, R, g * (half + 0.022)), p(k, 0.022, R * 0.62), p(k + 1, 0.022, R * 0.62), at(u, R, g * (half + 0.022))];
         f(...(g > 0 ? [h[0], h[2], h[1], h[3]].reverse() : [h[0], h[2], h[1], h[3]]), 0x26242c);
+        if (few) {
+          continue;
+        }
         f(...(g > 0 ? [s[0], s[2], s[1], s[3]].reverse() : [s[0], s[2], s[1], s[3]]), k % 2 ? 0xc9ccd6 : 0x8d92a0);
       }
     }
@@ -781,14 +807,14 @@ export function kerbsideMeshes(B, coat, low) {
         strung.push(...p(k / n), ...p((k + 1) / n));
       }
     } else if (w.kind === 'car') {
-      parkedCar(cars.of(w.x, w.z), w);
+      parkedCar(cars.of(w.x, w.z), w, low);
     } else if (w.kind === 'tyres') {
       tyreStacks(tyres, w, low);
     } else {
       const mid = w.pts[Math.floor(w.pts.length / 2)];
-      DRAW[w.kind](bins.of(mid.x, mid.z), w);
+      DRAW[w.kind](bins.of(mid.x, mid.z), w, low);
       if (w.kind === 'fence') {
-        const E = low ? 0.6 : 0.34;
+        const E = low ? 0.9 : 0.34;
         along(w.pts, (a, b) => {
           const l = Math.hypot(b.x - a.x, b.z - a.z);
           const H = w.high - 0.12;
@@ -839,6 +865,51 @@ export function kerbsideMeshes(B, coat, low) {
       ink.dispose();
     },
   };
+}
+
+/*
+ * THE SEA round a place that has one: a flat at the height of the tide under
+ * all of it, seen where the survey says there is no land (scripts/
+ * drift-venues.py `sea`). It is painted as the big circuits' is (./paint.js
+ * SEA), and how far out from the shore it is, which that paint asks for, is
+ * kept to its middle: the stones along the edge are the dress's.
+ */
+export function tideMesh(material) {
+  const C = circuit();
+  const [ox, oz] = C.yard || [0, 0];
+  const AT = [-2600, -1300, -760, -420, -200, 0, 200, 420, 760, 1300, 2600];
+  const n = AT.length;
+  const pos = [];
+  const nor = [];
+  const at = [];
+  const idx = [];
+  for (const z of AT) {
+    for (const x of AT) {
+      pos.push(ox + x, C.data.tide, oz + z);
+      nor.push(0, 1, 0);
+      at.push(Math.min(90, 46 + Math.max(0, Math.hypot(x, z) - 420) * 0.1), 0, 0, 0);
+    }
+  }
+  for (let j = 0; j + 1 < n; j += 1) {
+    for (let i = 0; i + 1 < n; i += 1) {
+      const a = j * n + i;
+      idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('dhAt', new THREE.Float32BufferAttribute(at, 4));
+  g.setAttribute('dhRd', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 4), 4));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, material);
+  m.name = 'sea';
+  m.receiveShadow = true;
+  m.castShadow = false;
+  m.renderOrder = 2;
+  m.matrixAutoUpdate = false;
+  return m;
 }
 
 /* ------------------------------------------------------------------ */

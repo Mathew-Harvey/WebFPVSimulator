@@ -88,6 +88,12 @@ export const TRACKS = Object.freeze({
       id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
     },
     {
+      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
+    },
+    {
+      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
+    },
+    {
       id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {

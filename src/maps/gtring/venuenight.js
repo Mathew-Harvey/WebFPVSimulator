@@ -27,6 +27,7 @@
 
 import * as THREE from 'three';
 import { circuitGround } from './ground.js';
+import { nearest, ring, roadHeight } from './course.js';
 
 const VERT = `
   attribute vec3 aAt;
@@ -100,6 +101,20 @@ export function nightMeshes(lamps, town, low) {
   const meshes = [];
   const mine = [];
   const c = new THREE.Color();
+  /* Where the ground falls away beside a road, the light's own mesh would cut
+   * the corner and go under the tarmac in teeth: a point of it that close past
+   * the edge stays as high as the road, and dark by as much as it then hangs
+   * over the bank. */
+  const R = ring();
+  const by = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
+  const brink = (x, z, cell, y) => {
+    if (!nearest(x, z, -1, by)) {
+      return y;
+    }
+    const half = R.half[by.i];
+    const past = Math.abs(by.d) - half;
+    return past > 0 && past < cell ? Math.max(y, roadHeight(R, by.i, by.j, by.t, Math.sign(by.d) * half)) : y;
+  };
   if (lamps.length) {
     const pos = [];
     const at = [];
@@ -109,20 +124,24 @@ export function nightMeshes(lamps, town, low) {
       /* a wide one lies over a bank, and has to go up it */
       const N = Math.ceil(Math.max(low ? 6 : 10, L.r * (low ? 0.6 : 1)));
       c.set(L.hex || 0xffcf8a).multiplyScalar(L.k || 1);
-      const put = (x, y, z, a, b, w) => {
+      const put = (x, y, z, a, b, w, hang = 0) => {
+        const k = hang < 0.8 ? 1 - hang / 0.8 : 0;
         pos.push(x, y, z);
         at.push(a, b, w);
-        hue.push(c.r, c.g, c.b);
+        hue.push(c.r * k, c.g * k, c.b * k);
         return pos.length / 3 - 1;
       };
       const base = pos.length / 3;
+      const cell = ((2 * L.r) / N) * 1.42 + 0.6;
       for (let j = 0; j <= N; j += 1) {
         for (let i = 0; i <= N; i += 1) {
           const a = (i / N) * 2 - 1;
           const b = (j / N) * 2 - 1;
           const x = L.x + a * L.r;
           const z = L.z + b * L.r;
-          put(x, G.floor(x, z) + 0.05, z, a, b, 0);
+          const y = G.floor(x, z);
+          const up = brink(x, z, cell, y);
+          put(x, up + 0.05, z, a, b, 0, up - y);
         }
       }
       for (let j = 0; j < N; j += 1) {

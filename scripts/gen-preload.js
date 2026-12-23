@@ -128,6 +128,8 @@ const MAP_ROOTS = {
   drbowl: 'src/maps/gtring/drbowl.js',
   drfuta: 'src/maps/gtring/drfuta.js',
   drmomi: 'src/maps/gtring/drmomi.js',
+  drharbor: 'src/maps/gtring/drharbor.js',
+  drclay: 'src/maps/gtring/drclay.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

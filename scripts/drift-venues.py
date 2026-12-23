@@ -54,6 +54,7 @@ import argparse
 import io
 import math
 import os
+import re
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -68,6 +69,8 @@ STEP = 2
 AGENT = {'User-Agent': 'track-survey/1.0'}
 GSI = 'https://cyberjapandata.gsi.go.jp/xyz'
 USGS = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile'
+LASER = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage'
+NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage'
 AWS = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium'
 
 LICENCE = """
@@ -114,6 +117,13 @@ survey has there. `photo` is the zoom of the photograph.
 there, m, for water to lie in it: `a` pieces of `cover` are water then too.
 `soft` is how many times the page eases the line, 4 left out: fewer where a
 corner is under ten metres, which every pass draws in.
+`fine` takes the United States' laser heights, a metre a cell, and its
+photograph as it was taken, from the services those are kept on.
+`sea` is how high the land has to be to be land: what is lower is the sea's
+bed, and the water itself is a flat the dress lays (`tide`). `ponds` are
+[how high the water is, x, z, ...], and `isles` what stands in them. `ground` is
+what a place is that has no use for the colours of the photograph, and then
+only `cover` is laid over it.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -223,6 +233,50 @@ SITES = {
         ],
         tones=dict(dark=20, pale=250, dry=60),
     ),
+    # Four kilometres of road in the red hills, the way round it is raced.
+    'drclay': dict(
+        says='four kilometres over the red hills, down into a dip and up under a bridge', origin=(34.1460, -83.8150), reach=1600, fine=True,
+        ways=[-9292566, -1360423185, -1360423184], start=(75, -470), lead=40, sharp='line', half=(4.2, 7.4), verge=5, lam=1.5, bumps=9, margin=150, apart=7, beyond=2600, osmwood=False,
+        tones=dict(dark=100, pale=196, dry=14),
+    ),
+    # The race lap, the way round it is raced, traced on the photograph along
+    # the black that cars leave there, wall to wall. OpenStreetMap has it as a
+    # chain of streets that meet in corners no car can turn (relation 18052024): `astray` are those.
+    'drharbor': dict(
+        says='three kilometres of city streets round a harbour', origin=(33.7655, -118.1905), reach=700, fine=True,
+        ways=[397980021, 397980026, 607819368, 382627473, 382627475, 144928364, 1315971772, 659566229, -983179937, 1315971769, -561149115, -1315971767, -398031774, -398031781, -398031764, -561149114, -561149112, -561149111, -561149109, -398031747, -351202547, -398031742, -13352560, -398031755, -398031769, -398031751, -398031760, 398028509, 398028505, 398028512, 398028513, 398028511, -375502671, 607819369, 967780507, 397980017, 397980024, 397980025, -397977606, -125415817, -397977607, -551063704, -1054964329, -27248467, 1054964326, 1315971771, 27248456, 397980014], start=(303, 360), lead=30, verge=(2.6, 2.6), lam=1.0, bumps=9, margin=150, apart=5, beyond=2600, sea=0.8, tide=0.4, osmwood=False,
+        astray=[(-378, 200, 14), (-564, 62, 14), (-199, 270, 14), (-173, -38, 14), (-513, 276, 34), (-628, 196, 14), (584, 138, 16)],
+        line=[(-136, 326, 7), (-196, 296.6, 7), (-233, 276.4, 7), (-285, 248.6, 7), (-330, 224, 7), (-352, 211.8, 6.8), (-366, 204.8, 6.4), (-377.6, 204.4, 6.2), (-387, 209.8, 6), (-394.4, 219.6, 5.6), (-401.4, 231.6, 5.4), (-411, 243, 5.2), (-424, 251.4, 5.2), (-440, 258, 5.2), (-456, 263.2, 5.2), (-470, 266.4, 5.2), (-481, 269.8, 5.2), (-490.4, 276.6, 5.2), (-496, 285.4, 5.2), (-503, 293.2, 5.2), (-514.6, 296.6, 5.2), (-526.4, 293, 5.2), (-533.2, 285, 5.2), (-535.4, 275.6, 5.2), (-538.4, 266.8, 5.2), (-544.8, 259.2, 5.2), (-555, 252.6, 5.2), (-570, 245, 5.2), (-586, 235.4, 5.4), (-602, 224.6, 5.6), (-616, 214.4, 5.6), (-624.4, 206, 5.6), (-628.8, 196, 5.6), (-629, 184, 5.4), (-625.6, 167, 5.4), (-620.6, 151, 5.4), (-613.4, 134, 5.4), (-604.4, 117, 5.4), (-593.4, 100, 5.6), (-583.4, 84.4, 6), (-577, 74.6, 6.2), (-572.4, 69.2, 6.2), (-565.8, 66.2, 6.2), (-558.6, 66.4, 6.2), (-552.4, 69.2, 6.4), (-538, 78.4, 6.8), (-500, 102.6, 7), (-458, 127.4, 7), (-412, 154.6, 7), (-369, 180.4, 7), (-330, 203, 7), (-293, 224, 7), (-231, 256.6, 6.8), (-216, 264.6, 6.4), (-208.6, 266.8, 6.2), (-201.6, 265.8, 6.2), (-195.4, 262.2, 6.2), (-190.8, 256.4, 6.2), (-184.4, 243, 6.2), (-178.6, 226, 6.4), (-175.6, 208, 6.6), (-174.4, 186, 6.8), (-174, 150, 6.8), (-173.8, 110, 6.8), (-173.6, 55, 6.8), (-173.4, 0, 6.6), (-173, -20, 6.2), (-168, -32.4, 6.2), (-156, -37.2, 6.2), (-142, -38, 6.4), (-104, -38, 6.6), (-45, -38.4, 6.6), (25, -41.6, 6.6), (81, -43, 6.6), (124, -43, 6.6), (169, -41, 6.6), (216, -36.8, 6.6), (280, -31.8, 6.6), (343, -26.8, 6.6), (382, -23, 6.6), (410, -20, 6.6), (424, -17.4, 6.6), (436, -13.4, 6.4), (446, -7.4, 6.2), (453.4, 0, 6.2), (458.4, 9, 6.2), (460.8, 22, 6.2), (461.4, 40, 6.2), (460.2, 60, 6.2), (459, 80, 6.2), (459.4, 103, 6.2), (461.8, 118, 6.4), (467, 129.6, 6.6), (475, 139.6, 6.8), (484.5, 146.4, 6.8), (496, 151, 6.9), (513, 154.6, 6.9), (528, 156, 6.9), (541, 154, 6.9), (552, 149, 6.8), (563, 140.4, 6.6), (571.3, 132.1, 6.6), (579.1, 128.5, 6.6), (586.9, 131.7, 6.6), (590.4, 139.4, 6.6), (587.4, 147.2, 6.6), (581.6, 154.2, 6.6), (572, 163.8, 6.6), (556, 179, 6.8), (535, 197, 7), (505, 218.2, 7), (471, 242, 7), (435, 267.6, 7), (400, 292.4, 7), (339, 335, 7), (303, 360, 7), (269, 380, 7.2), (247, 390, 7.2), (218, 400, 7.2), (183, 408, 7.2), (151, 413, 7.2), (107, 415, 7.2), (73, 412, 7.2), (36, 404, 7), (0, 390, 7), (-60, 363.5, 7)],
+        # a city is tar but for its lawns, the planting by the wide road, the
+        # beach and the dunes over the harbour, read off the photograph
+        ground='t', ponds=[(2.1, 14, 270, 22, 240, 45, 224, 71, 218, 98, 229, 120, 251, 150, 259, 188, 266, 214, 285, 216, 308, 202, 338, 180, 349, 135, 362, 90, 362, 45, 356, 22, 345, 0, 330, -38, 316, -75, 304, -104, 292, -101, 281, -75, 289, -30, 300, 8, 314, 34, 322, 51, 311, 45, 292, 22, 281), (2.1, -161, 255, -150, 248, -128, 259, -116, 281, -135, 283, -154, 272)],
+        cover=[
+            ('.', 124, 428, 180, 428, 248, 409, 322, 375, 405, 326, 480, 270, 501, 300, 442, 338, 360, 405, 292, 450, 218, 488, 128, 521, 120, 495, 129, 450),
+            ('.', 491, 248, 570, 180, 630, 112, 679, 112, 675, 131, 630, 180, 570, 232, 518, 274, 499, 262),
+            ('.', 112, 225, 255, 240, 278, 248, 300, 270, 315, 292, 300, 319, 248, 349, 180, 371, 135, 379, 45, 368, 0, 341, 0, 322, 30, 270),
+            ('.', -22, 210, 38, 210, 75, 214, 30, 232, 8, 270, -19, 270),
+            ('.', -341, 161, -300, 165, -225, 210, -195, 202, -195, 240, -210, 244, -270, 218, -345, 176),
+            ('.', -682, -38, -600, -26, -581, -15, -589, 22, -615, 0, -668, -26),
+            ('.', -604, 259, -562, 262, -570, 292, -600, 281),
+            ('.', 180, -124, 248, -112, 244, -94, 188, -101),
+            ('.', 270, -109, 360, -98, 356, -79, 274, -90),
+            ('.', 405, -90, 480, -79, 480, -60, 405, -71),
+            ('.', -90, 368, 0, 409, -8, 418, -90, 384),
+            ('.', -98, 300, -30, 319, 8, 338, 30, 360, 75, 371, 68, 384, 0, 368, -52, 341, -99, 319),
+            ('.', -172, 210, -120, 210, -114, 285, -142, 292, -169, 270),
+            ('.', 180, -15, 360, -15, 360, -10, 180, -8),
+            ('.', 195, 240, 300, 240, 300, 255, 195, 255),
+            ('.', -435, 270, -398, 270, -390, 300, -428, 308),
+            ('.', -345, 330, -270, 330, -285, 375, -330, 368),
+            ('.', -525, 300, -465, 300, -472, 330, -525, 338),
+            ('g', -705, 22, -638, 30, -604, 68, -608, 101, -638, 165, -668, 225, -682, 188, -675, 98),
+            ('g', -720, 225, -660, 225, -705, 420, -750, 495, -750, 375),
+            ('g', 750, -105, 675, -22, 600, 98, 638, 98, 690, 0, 750, -68),
+            ('d', 660, 180, 742, 98, 825, 38, 825, 420, 742, 330, 675, 240, 650, 210),
+            ('d', -532, 488, -450, 491, -360, 502, -285, 536, -255, 555, -225, 600, -525, 600, -540, 525),
+        ],
+        isles=[(101, 249, 112, 248, 126, 270, 124, 285, 105, 292, 94, 289, 105, 270), (75, 304, 86, 300, 90, 319, 112, 334, 116, 346, 101, 349, 82, 338, 72, 319)],
+    ),
 }
 
 
@@ -282,6 +336,53 @@ class Tiles:
         return whole, x - x0 * 256, y - y0 * 256
 
 
+class Sheets:
+    """The Geological Survey's own picture services, asked for in squares of
+    `side` metres as fine as `cell`: its laser heights, or its photograph."""
+
+    def __init__(self, folder, name, url, cell, lat, side=600):
+        self.k = round(math.cos(math.radians(lat)), 6)
+        self.folder, self.name, self.url, self.cell, self.side = folder, name, url, cell, side
+        self.kept = {}
+        os.makedirs(folder, exist_ok=True)
+
+    def sheet(self, q):
+        if q not in self.kept:
+            # squares of the web's own map, whose metre is 1 / k of a real one
+            w = self.side / self.k
+            n = int(round(self.side / self.cell))
+            box = ','.join(f'{v:.3f}' for v in (q[0] * w, q[1] * w, q[0] * w + w, q[1] * w + w))
+            tif = self.name == 'laser'
+            f = os.path.join(self.folder, f'{self.name}_{self.side}_{self.cell:g}_{q[0]}_{q[1]}')
+            url = f'{self.url}?bbox={box}&bboxSR=3857&imageSR=3857&size={n},{n}&f=image&' + ('format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation' if tif else 'format=png&bandIds=0,1,2')
+            for again in range(8):
+                # it answers late or not at all about one time in two
+                try:
+                    b = fetch(url, f, 0 if not again else 3)
+                    break
+                except OSError:
+                    if again == 7:
+                        raise
+            a = Image.open(io.BytesIO(b))
+            self.kept[q] = np.asarray(a if tif else a.convert('RGB')).astype(float)[::-1]
+        return self.kept[q]
+
+    def at(self, lat, lon):
+        x = np.radians(lon) * 6378137 * self.k / self.side
+        y = np.log(np.tan(np.pi / 4 + np.radians(lat) / 2)) * 6378137 * self.k / self.side
+        n = int(round(self.side / self.cell))
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        out = np.zeros(x.shape + (() if self.name == 'laser' else (3,)))
+        want = sorted(set(zip(i.ravel().tolist(), j.ravel().tolist())))
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(self.sheet, want))
+        for q in want:
+            a = self.sheet(q)
+            m = (i == q[0]) & (j == q[1])
+            out[m] = between(a, np.clip((x[m] - q[0]) * n - 0.5, 0, n - 1), np.clip((y[m] - q[1]) * n - 0.5, 0, n - 1))
+        return out
+
+
 def between(a, x, y):
     """a[y, x] blended between its four neighbours."""
     i, j = np.floor(x).astype(int), np.floor(y).astype(int)
@@ -308,6 +409,10 @@ class Place:
         else:
             self.heights = [Tiles(t, 'aws', AWS + '/{z}/{x}/{y}.png', 15)]
             self.photo = Tiles(t, 'usgs', USGS + '/{z}/{y}/{x}', o.get('photo', 16))
+        # the United States' laser survey, a metre a cell, and the photograph
+        # as it was taken, 0.3 m a pixel here
+        self.laser = Sheets(t, 'laser', LASER, 1.0, self.la) if o.get('fine') else None
+        self.sharp = Sheets(t, 'naip', NAIP, 0.4, self.la) if o.get('fine') and o.get('sharp', True) else None
         r = o['reach']
         dy, dx = r / DEGREE, r / self.k
         url = f'https://api.openstreetmap.org/api/0.6/map?bbox={self.lo - dx:.5f},{self.la - dy:.5f},{self.lo + dx:.5f},{self.la + dy:.5f}'
@@ -329,6 +434,10 @@ class Place:
     def high(self, x, z, coarse=False):
         """Metres above the sea, off the finest survey there is there."""
         lat, lon = self.earth(x, z)
+        if self.laser and not coarse:
+            out = self.laser.at(lat, lon)
+            out[(out < -50) | (out > 9000)] = np.nan
+            return out if self.o.get('sea') is None else np.where(np.isnan(out), 0, out)
         out = np.full(lat.shape, np.nan)
         for t in self.heights[-1:] if coarse else self.heights:
             left = np.isnan(out)
@@ -360,8 +469,11 @@ class Place:
             out = out * t + (1 - t) * self.level + up
         return out
 
-    def seen(self, x, z):
-        """The photograph there, 0 to 255, red green blue."""
+    def seen(self, x, z, line=False):
+        """The photograph there, 0 to 255, red green blue; for the `line`, the
+        fine one, which is not there for all of every site."""
+        if self.sharp and (line or self.o.get('sharp') != 'line'):
+            return self.sharp.at(*self.earth(x, z))
         whole, px, py = self.photo.field(*self.earth(x, z))
         return between(whole.astype(float), px, py)
 
@@ -459,7 +571,7 @@ def edges(place, line, o, closed):
         reach = np.arange(0, hi + 3, 0.25)
         x = line[:, None, 0] + side * r[:, None, 0] * reach
         z = line[:, None, 1] + side * r[:, None, 1] * reach
-        c = place.seen(x, z)
+        c = place.seen(x, z, True)
         grey = c.mean(-1)
         grey = smooth(grey, 1.2, closed)
         at = np.round(ds / 0.25).astype(int)
@@ -701,10 +813,11 @@ def covered(place, o, x0, z0, nx, nz, step):
     """What covers each square of the land, a letter of GROUND, off the colours
     of the photograph, and then by hand."""
     fine = 3
+    plain = o.get('ground')
     a = (np.arange(nx * fine) + 0.5) / fine * step - step / 2 + x0
     b = (np.arange(nz * fine) + 0.5) / fine * step - step / 2 + z0
     X, Z = np.meshgrid(a, b)
-    c = place.seen(X, Z)
+    c = np.zeros((nz * fine, nx * fine, 3)) if plain else place.seen(X, Z)
     c = c.reshape(nz, fine, nx, fine, 3).transpose(0, 2, 1, 3, 4).reshape(nz, nx, fine * fine, 3)
     m = c.mean(2)
     lum = m.mean(-1)
@@ -717,6 +830,8 @@ def covered(place, o, x0, z0, nx, nz, step):
     out[(warm <= T['dry'] - 4) & (lum >= T['dark']) & (leaf < 5)] = 't'
     out[lum > T['pale']] = 'd'
     out[(lum < T['dark'])] = 'w'
+    if plain:
+        out[:] = plain
     # the commonest of the nine round it, three times over
     for _ in range(3):
         votes = []
@@ -732,11 +847,11 @@ def covered(place, o, x0, z0, nx, nz, step):
         draw.polygon(q, fill=GROUND.index(what))
 
     for tags, pts in place.ways.values():
-        if tags.get('natural') == 'water' or tags.get('landuse') == 'reservoir':
+        if o.get('sea') is None and (tags.get('natural') == 'water' or tags.get('landuse') == 'reservoir'):
             paint('a', pts)
         elif (tags.get('landuse') == 'forest' or tags.get('natural') == 'wood') and o.get('osmwood', True):
             paint('w', pts)
-    for row in o.get('cover', []):
+    for row in [*o.get('cover', []), *[('a', *q[1:]) for q in o.get('ponds', [])], *[('.', *q) for q in o.get('isles', [])]]:
         paint(row[0], list(zip(row[1::2], row[2::2])))
     g = np.asarray(img)[fine // 2::fine, fine // 2::fine]
     out = np.where(g < 255, np.array(list(GROUND))[np.minimum(g, len(GROUND) - 1)], out)
@@ -802,6 +917,9 @@ def survey(sources, name, o, look):
     dug = o.get('sunk', 0)
     if dug:
         land = np.where(cover[::2, ::2] == 'a', land - dug, land)
+    if o.get('sea') is not None:
+        land = np.where(land < o['sea'], -2.5, land)
+        land = np.where(cover[::2, ::2] == 'a', land - 1.4, land)
     # and the hills beyond, as far as there is anything to see of them
     out, wide = o.get('beyond', 1400), 50
     fx = round((x0 + nx * apart / 2 - out) / wide) * wide
@@ -810,8 +928,10 @@ def survey(sources, name, o, look):
     X, Z = np.meshgrid(fx + np.arange(fn) * wide, fz + np.arange(fn) * wide)
     far = np.mean([place.high(X + a, Z + b, True) for a in (-14, 14) for b in (-14, 14)], 0)
     far = np.where(np.isnan(far), np.nanmedian(far), far)
+    if o.get('sea') is not None:
+        far = np.where(far < o['sea'] + 0.8, -16, far)
 
-    houses, water, roads = [], [], []
+    houses, water, roads = [], [(q[0] - base, list(zip(q[1::2], q[2::2]))) for q in o.get('ponds', [])], []
     for wid, (tags, pts) in place.ways.items():
         inside = (np.abs(pts[:, 0] - (x0 + nx * apart / 2)) < nx * apart / 2) & (np.abs(pts[:, 1] - (z0 + nz * apart / 2)) < nz * apart / 2)
         if not inside.any():
@@ -820,11 +940,11 @@ def survey(sources, name, o, look):
             kind = tags.get('building')
             tall = float(tags.get('height', '0').split()[0]) or 3.1 * float(tags.get('building:levels', 0))
             houses.append((wid, kind, tall, thin(pts, 0.35)))
-        elif tags.get('natural') == 'water':
+        elif tags.get('natural') == 'water' and o.get('sea') is None:
             h = float(np.nanmin(place.high(pts[:, 0], pts[:, 1])))
             water.append((h - base - dug / 3, thin(pts, 0.8)))
         elif tags.get('highway') and tags['highway'] != 'raceway' and tags.get('tunnel') != 'yes':
-            roads.append((tags['highway'], float(tags.get('width', '0').split()[0]), thin(pts, 0.4) if len(pts) > 5 else [tuple(q) for q in pts]))
+            roads.append((tags['highway'], float((re.match(r'[\d.]+(?= *m?$)', tags.get('width', '')) or ['0'])[0]), thin(pts, 0.4) if len(pts) > 5 else [tuple(q) for q in pts]))
     for row in o.get('cover', []) if dug else []:
         if row[0] == 'a':
             pts = np.array(row[1:], float).reshape(-1, 2)
@@ -840,12 +960,13 @@ def survey(sources, name, o, look):
     if look:
         pictured(place, look, name, p, half, el, er, cover, x0, z0, apart, closed)
     whence = ('the heights and\n * the photograph the edges were found in are the Geospatial Information\n * Authority of Japan\'s' if o.get('japan')
+              else 'the heights are the\n * laser survey of the United States Geological Survey (3DEP), and the photograph\n * the line was traced on is its' if o.get('fine')
               else 'the heights are\n * from the Terrain Tiles on AWS and the photograph the edges were found in\n * is the United States Geological Survey\'s')
     head = (f'/*\n * {name}.js: {o["says"]}, as it lies: its line, its widths,\n * its heights and lean, and what is round it. Made by\n * scripts/drift-venues.py and not by hand. The line, the buildings, the water\n'
             f' * and the roads are from OpenStreetMap, (c) OpenStreetMap contributors, Open\n * Database Licence; {whence}, as NOTICE says.\n *\n * This file is part of WebFPVSimulator.\n *')
     body = [
         'export default {',
-        f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
+        f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},{f' tide: {o["tide"] - base:.2f},' if o.get('tide') else ''}',
         *([f'  soft: {o["soft"]},'] if o.get('soft') else []),
         f'  way: [{flat(joined(place, o["ways"], closed, o.get("part")))}],',
         *([f'  astray: [{flat2(o["astray"])}],'] if o.get('astray') else []),

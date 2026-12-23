@@ -10,9 +10,14 @@
  *
  *   venue    it is one: no pit lane, stands or gantry but its own
  *   sky      one of ../downhill/light.js SKIES, or a sky of its own
- *   plain    it lies on a plain: the land beyond is drawn coarser on Low
  *   woods    how tall its trees are, how far apart, and which
- *   tones    what its ground is painted with, over ./venuepaint.js TONES
+ *            `reach`: for each preset, how near a tree is drawn whole
+ *            (`near`, `close`), how far off it is drawn at all (`far`), and
+ *            the `square` they are drawn by
+ *   wide     for a place kilometres long: how many times bigger than a small
+ *            one's the squares are that it is drawn by
+ *   tones    what its ground is painted with, over ./venuepaint.js TONES;
+ *            `cut: false` where what is steep is not cut rock
  *   words    what is lettered on its boards: `ring` over the start, `short` on
  *            a small one, `straight`, `one` and `two` on long ones
  *   names    [metres round the lap, name] of its corners
@@ -102,7 +107,7 @@ export const VENUES = {
     yard: [-20, 0],
     laps: 1,
     pads: [],
-    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]] },
+    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]], reach: { high: { close: 4, near: 64 } } },
     tones: {
       grass: [0x5f7450, 0x77865a], dry: [0xa89a78, 0x948462], bare: 0x8a7a64, dust: 0xb0a896, kerb: [0x9a968c, 0x8c887e],
     },
@@ -149,7 +154,6 @@ export const VENUES = {
     id: 'drfuta',
     name: 'Futamine Circuit',
     venue: true,
-    plain: true,
     sky: {
       sun: { color: 0xffe0a6, intensity: 3.5, at: [-54, 44, 34], soft: 1 },
       fill: { color: 0x9fb8f0, intensity: 0.95, at: [48, 34, -34] },
@@ -219,5 +223,56 @@ export const VENUES = {
     ],
     slide: { pairs: 3, from: 200 },
     lens: { eye: [-150, 34, 300], at: [-196, 0, 200] },
+  /* Three kilometres of city streets by the sea, a wall and a fence on both
+   * sides of nearly all of it, the way round it is raced. */
+  drharbor: {
+    id: 'drharbor',
+    name: 'Port Calista',
+    venue: true,
+    sky: 'gtmount',
+    real: surveyed(() => import('./real/drharbor.js'), () => import('./venues/drharbor.js')),
+    room: 1,
+    yard: [-20, 120],
+    wide: 2,
+    laps: 1,
+    pads: [],
+    woods: { tall: [5, 8], apart: 8, kinds: [['round', 1]] },
+    tones: {
+      cut: false, tar: 0x6a6e76, grass: [0x7a9c46, 0x96ae58], dry: [0xb9a878, 0xa8905f], bare: 0xb39a70, dust: 0xdccba6, yard: 0x999da4, fresh: 0x676b73, rock: [0xb4b0aa, 0xcac5bc], leaf: [0xb8aa9c, 0xc9bba6, 0x94899a],
+    },
+    words: {
+      ring: 'PORT CALISTA', short: 'CALISTA', straight: 'PORT CALISTA', one: 'STREETS BY THE SEA', two: 'PORT CALISTA',
+    },
+    names: [
+      [745, 'Ferry Left'], [945, 'The Fountain'], [1105, 'Palm Bend'], [1245, 'Arcade Corner'], [1670, 'Pier Street'], [1965, 'Hotel Corner'], [2590, 'Arena Right'], [2765, 'The Gate'], [2868, 'Beach Hairpin'],
+    ],
+    slide: { pairs: 3, from: 2440 },
+    lens: { eye: [560, 26, 214], at: [470, 0, 100] },
+  },
+  /* Four kilometres over the red hills, the way round it is raced: down the
+   * long back straight into a dip, left, right, and up under a bridge. */
+  drclay: {
+    id: 'drclay',
+    name: 'Copper Hollow',
+    venue: true,
+    sky: 'gtparco',
+    real: surveyed(() => import('./real/drclay.js'), () => import('./venues/drclay.js')),
+    room: 1,
+    yard: [-60, 60],
+    wide: 2.4,
+    laps: 1,
+    pads: [],
+    woods: { tall: [15, 24], apart: 9.4, kinds: [['sugi', 0.66], ['round', 1]], reach: { high: { square: 165, close: 3, near: 8, far: 780 }, medium: { square: 165, close: 2, near: 6, far: 560 }, low: { square: 180, near: 2, far: 300 } } },
+    tones: {
+      grass: [0x66904a, 0x86a854], dry: [0x9aa05a, 0xaf9a5c], bare: 0xb4623a, dust: 0xd2a07c, rock: [0xa9512e, 0xc9774c], yard: 0x9b958f, under: [0x5c6c3c, 0x80603c], leaf: [0x3a6c4c, 0x739a4c, 0x1f4640],
+    },
+    words: {
+      ring: 'COPPER HOLLOW', short: 'COPPER', straight: 'COPPER HOLLOW', one: 'RED HILLS', two: 'COPPER HOLLOW RACEWAY',
+    },
+    names: [
+      [476, 'Paddock Bend'], [810, 'Top Left'], [862, 'Top Right'], [994, 'Clay Bank'], [1204, 'Creek Right'], [1266, 'Creek Left'], [1444, 'Pine Corner'], [2050, 'Far Turn'], [2196, 'Last Pine'], [3554, 'The Dip'], [3610, 'The Climb'], [3774, 'Bridge Turn'], [3978, 'The Drop'],
+    ],
+    slide: { pairs: 3, from: 3380 },
+    lens: { eye: [-330, 34, -250], at: [-255, 0, -400] },
   },
 };

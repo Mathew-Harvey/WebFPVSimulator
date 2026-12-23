@@ -105,7 +105,7 @@ function plainInto(q, t, low) {
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier] }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier], far: furthest = FAR[tier] }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -184,7 +184,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
   }
   const c2 = closest * closest;
   const n2 = nearer * nearer;
-  const f2 = FAR[tier] * FAR[tier];
+  const f2 = furthest * furthest;
   let lx = Infinity;
   let lz = Infinity;
   return {

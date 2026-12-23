@@ -53,6 +53,8 @@ const COVERS = {
   drtoge: { name: 'Yamagiri Pass', line: 'Five hairpins in the dark, one after the other', tag: 'Sideways', car: 'drift' },
   drfuta: { name: 'Futamine Circuit', line: 'Flat out across the plain, then hold the slide all the way round', tag: 'Sideways', car: 'drift' },
   drmomi: { name: 'Momijisawa Circuit', line: 'Down the straight, flick it in and dance back up the valley', tag: 'Sideways', car: 'drift' },
+  drharbor: { name: 'Port Calista', line: 'City streets by the sea, and a wall on both sides of them', tag: 'Sideways', car: 'drift' },
+  drclay: { name: 'Copper Hollow', line: 'Red hills and tall pines, down into the dip and up under the bridge', tag: 'Sideways', car: 'drift' },
   drbowl: { name: 'Palmera Speedway', line: 'Back bumper on the wall, all the way round the bank', tag: 'Sideways', car: 'drift' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },

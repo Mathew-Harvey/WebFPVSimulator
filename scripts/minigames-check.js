@@ -2566,8 +2566,9 @@ async function sceneGt() {
     const w = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
     await w('keyDown');
     await until(`${GR} return r.player.speed > ${v0} + 2;`, 12000);
-    await w('keyUp');
+    /* (read with the foot still down: off it, a car at forty is losing speed) */
     const v1 = await ev(`${GR} return r.player.speed;`);
+    await w('keyUp');
     check('W is the right foot', v1 > v0 + 2, `${v0.toFixed(0)} then ${v1.toFixed(0)} m/s`);
     check('and the quad has not taken off or moved', await quadAt() === still);
     await press(page, 'KeyR', 'r', 82);
@@ -2580,6 +2581,8 @@ async function sceneGt() {
     /* the best goes by beside this lap from its first hundred metres, not
      * from where the ring's own metres begin */
     await ev("window.__stopAt = (r) => r.player.dist - (r.player.lap - 1) * r.R.length > 330; await window.__lapAt(30); return 1;");
+    /* (the laps above are run off the page's clock and the gap is painted by it) */
+    await until("const d = document.querySelector('.gt-delta'); return Boolean(d && !d.hidden);", 3000);
     const gap = await ev("const d = document.querySelector('.gt-delta'); return d && !d.hidden ? d.textContent : '';");
     check('the gap to the best is up a few hundred metres into the next', /^[+-]\d+\.\d\d$/.test(gap), gap);
     /* R again, now with a lap behind it: what comes next is an out lap */

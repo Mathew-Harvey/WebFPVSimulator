@@ -471,11 +471,11 @@ function vinyl(K) {
     const A = [[-2.6, 0], [-2.4, 1.3], [-1.5, 2.4], [0, 2.85], [1.5, 2.4], [2.4, 1.3], [2.6, 0]];
     for (let k = 0; k + 1 < A.length; k += 1) {
       const [a, b] = [A[k], A[k + 1]];
-      F.face('dhVinyl', [[0, a[1] - (a[1] ? 0 : 0.4), a[0]], [L, a[1] - (a[1] ? 0 : 0.4), a[0]], [L, b[1] - (b[1] ? 0 : 0.4), b[0]], [0, b[1] - (b[1] ? 0 : 0.4), b[0]]]);
+      F.face('dhTent', [[0, a[1] - (a[1] ? 0 : 0.4), a[0]], [L, a[1] - (a[1] ? 0 : 0.4), a[0]], [L, b[1] - (b[1] ? 0 : 0.4), b[0]], [0, b[1] - (b[1] ? 0 : 0.4), b[0]]]);
     }
     for (const [u, turn] of [[0, 0], [L, 1]]) {
       const P = A.map(([v, y]) => [u, y, v]);
-      F.face('dhVinyl', turn ? P.reverse() : P);
+      F.face('dhTent', turn ? P.reverse() : P);
       F.box('dhShutterBlue', u - 0.05, 0, -0.7, u + 0.05, 1.9, 0.7, { solid: false });
     }
     F.solid(0, 0, -2.4, L, 1.4, 2.4, 'film house');

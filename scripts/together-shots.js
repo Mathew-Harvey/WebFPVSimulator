@@ -85,6 +85,10 @@
  *   surf     a room on the big wave: a friend surfs the same wave the page
  *           sees and is filmed, then the page surfs and the friend films it
  *
+ *   live     a listed room with a round on is in the lobby's Live now band; a
+ *            page that joins from it is a quad that films, and B gives it no
+ *            car until the round is over
+ *
  *   gt       a grid of friends and bots on Ryusei Ring, one set of lights
  *   cards    each game on the ground with friends from its own card, to the
  *            host out in it and a friend seeing them (cards-surf is one)
@@ -4552,6 +4556,64 @@ async function sceneGoats() {
 }
 
 /*
+ * LIVE NOW (the owner, 2026-12-23: "see current live races in the lobby and
+ * jump into any of them as a fpv quad pilot to film, but not race the car, if
+ * there is a race underway"). A listed room with a round on is in the Rooms
+ * shelf's band, and pressing it puts the page in the room as a quad. B does
+ * not put it in a car until the round is over, and does after.
+ */
+async function sceneLive() {
+  console.log('\nlive: a round on, in the lobby, filmed from a quad and not driven');
+  const map = 'dhsteps';
+  const kite = bot('Kite Runner', 371);
+  const mate = bot('Mint Ranger', 41);
+  const room = await hostRoom(kite, {
+    name: 'Live downhill', way: 'freestyle', map, mapName: 'Sakamichi Steps', scale: 50, game: 'drift', listed: true,
+  });
+  await joinRoom(mate, room.code, '');
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}`, seedFor({ met: true, name: 'Film Pilot', map }));
+  const shot = shooter(page, 'live');
+  const R = 'window.__ride && window.__ride()';
+  try {
+    await page.evaluate("(() => { window.__ui.onRooms('freestyle'); return 1; })()");
+    await sheetIs(page, 'lobby');
+    await page.until(`document.querySelector('#tg [data-k="room-${room.code}"]') !== null`, 10000);
+    check('between rounds there is no Live now band', await page.evaluate("document.querySelector('#tg .live-band') === null"));
+    kite.s.link.raceSend({ t: 'drStart' });
+    await until(() => kite.heard.some((x) => x.name === 'drift' || (x.data && x.data.t === 'drift')) || true, 500);
+    check('a round on puts the room in the band', await page.until(`document.querySelector('#tg .live-band [data-k="live-${room.code}"]') !== null`, 25000).then(() => true, () => false));
+    await wait(500);
+    const band = await page.evaluate(`(() => { const c = document.querySelector('#tg .live-band [data-k="live-${room.code}"]'); return { tag: (c.querySelector('.tg-live') || {}).textContent, film: (c.querySelector('.film') || {}).textContent }; })()`);
+    check('with Starting or Live on it, and Film it', /^(Starting|Live)$/.test(band.tag) && /Film it/.test(band.film), JSON.stringify(band));
+    await shot('band');
+    await pressKey(page, `live-${room.code}`);
+    await page.until(`${T} && window.__together().inRoom`, 15000);
+    await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
+    check('the press puts the page in the room, on a quad and not in a car', !(await page.evaluate(`Boolean(${R})`)));
+    await page.until(SEES('A race is on', 'body'), 12000).catch(() => {});
+    check('it says so: a race is on, film it', await page.until(SEES('A race is on', 'body'), 3000).then(() => true, () => false));
+    await wait(5200);
+    await page.tap('KeyB');
+    await wait(1200);
+    check('and B puts it in no car while the round runs', !(await page.evaluate(`Boolean(${R})`)));
+    await shot('filming');
+    kite.s.link.raceSend({ t: 'drPit' });
+    await page.until("window.__dogfight && window.__dogfight().state && window.__dogfight().state.phase === 'pit'", 15000).catch(() => {});
+    await page.tap('KeyB');
+    check('once the round is over B gets it a car', await page.until(`Boolean(${R})`, 30000).then(() => true, () => false));
+    endChecks(page, /thumbs\/drift\.jpg/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    await shot('failed').catch(() => {});
+  } finally {
+    kite.s.leave();
+    mate.s.leave();
+    await page.close();
+  }
+}
+
+/*
  * RIDE, AND YOUR FRIEND FILMS (the owner, 2026-12-22: "you can ride and be
  * filmed either on by a bot flying or in multi player, you friend can film
  * while you ride"). One friend in Node, who first rides while the page
@@ -5525,6 +5587,7 @@ try {
   if (wanted('dogfight')) { await freshBoard(); await sceneDogfight(); }
   if (wanted('goats')) { await freshBoard(); await sceneGoats(); }
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
+  if (wanted('live')) { await freshBoard(); await sceneLive(); }
   if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
   if (wanted('gt')) { await freshBoard(); await sceneGt(); }
   if (wanted('drive')) { await freshBoard(); await sceneDrive(); }

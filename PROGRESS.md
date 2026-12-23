@@ -80362,3 +80362,12 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
 >>>>>>> origin/claude/project-thread-e02isz
+
+## 2026-12-23 | rooms | Film live races from the lobby
+
+- Ask (the owner, 2026-12-23 01:37Z): "i should be able to see current live races in the lobby and jump into any of them as a fpv quad pilot to film, (but not race the car, if there is a race underway)".
+- The board lists the round going on in every room (`live: { kind, phase }`) and `/api/rooms/live` lists the listed rooms with one on, from any card (board draft PR, first to deploy). The Open rooms page shows them in a Live now band over the tab, each card with Live or Starting on it and "Film it from a quad". Boards without the route show no band.
+- A page that comes in after the lights has no row in the round (the board never gave one), so `together.roundWatch()` is true for it and `rideStart` refuses a car with "A race is on. Film it from your quad". It is said once a round on arrival. B works as before once the round is over. A pilot who had a row and got out to film keeps the right to get back in.
+- Check: `node scripts/together-shots.js --only=live` (new), `--only=lobby`: pass against the board branch. Not flown by a person, no GPU timing.
+- Latency: no change to the flight loop or the input path. One extra fetch every 15 s while the lobby page is up, and a boolean read when B is pressed in a room.
+- Found, not mine: this file holds merge conflict markers at the 2026-12-22 GT entry (lines 80299 to 80364), from the joined branch.

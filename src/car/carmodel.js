@@ -442,7 +442,11 @@ export class CarModel {
     const n = this.rack();
     const left = s.boostRack === undefined ? 0.25 : s.boostRack;
     this.rim = (k / n) * left;
-    this.rimK = (-stiff / (n * n)) * left;
+    /* how the pull changes with the rim, for a wheel to go by until the next
+     * picture. A tyre that has to roll before it holds has given only a part
+     * of its answer in the hundredth of a second that is */
+    const rolled = this.speed * 0.012;
+    this.rimK = (-stiff / (n * n)) * left * (s.relax ? rolled / (rolled + s.relax) : 1);
   }
 
   /* A damper, N, at `v` m/s of its wheel up to the car. A racing one is

@@ -132,7 +132,7 @@ export class CarModel {
         steer: 0, omega: 0, spin: 0, load: 0, comp: 0,
         /* the slip, along and across, in shares of the road speed; how many
          * peaks of it; and the speed the rubber slides over the road, m/s */
-        slipR: 0, slipA: 0, slide: 0, speed: 0,
+        slipR: 0, slipA: 0, slide: 0, speed: 0, push: 0,
         fx: 0, fy: 0,
       });
     }
@@ -210,6 +210,7 @@ export class CarModel {
     this.limitT = 0;
     this.clutchAt = 1;
     this.throttleAt = 0;
+    this.tcCut = 0;
     this.holdT = 0;
     this.u = speed;
     this.v = 0;
@@ -582,6 +583,23 @@ export class CarModel {
         throttle *= 1 - tc - (1 - tc) * clamp((over - 0.3) / 0.7, 0, 1);
       }
     }
+    if (s.tcSide && this.aids.tc > 0 && u > 1) {
+      /* And where the car's own numbers ask for it (a race car's do), on
+       * what the back tyres are asked for in all: one leaning on a bend is
+       * at its best long before it spins, and the power that puts it past
+       * is the power that turns the car round. The more the car leans the
+       * sooner it is cut, quickly in and slowly out, and the less aid the
+       * more of a slide is let by first. */
+      const A = W[2];
+      const B = W[3];
+      const push = (A.push * A.load + B.push * B.load) / (A.load + B.load + 1);
+      const lean = Math.min(1, Math.abs(this.accY) / (G * 1.2));
+      const let0 = 1.12 + s.tcSide * (1 - this.aids.tc) - 0.22 * lean;
+      /* (straight on, and out of the gravel, the one above is all there is) */
+      const cut = clamp((push - let0) / 0.3, 0, 1) * Math.min(1, lean * 2.4);
+      this.tcCut += (cut - this.tcCut) * Math.min(1, dt * (cut > this.tcCut ? 40 : 5));
+      throttle *= 1 - this.tcCut;
+    }
     let yawBrake = 0;
     if (this.aids.esc > 0 && speed > 6) {
       const over = Math.abs(this.slip) - 0.07;
@@ -681,6 +699,13 @@ export class CarModel {
       } else {
         dx = 0;
         dy = 0;
+      }
+      if (sx < 0 && s.stopX !== undefined) {
+        /* a tyre being braked gives less along the road than the same one
+         * does across it: the pads and the aid work it either side of its
+         * best and not on it. Only a car whose own numbers say so (../car/
+         * specs-gt3.js); a drift car's are as they were. */
+        dx *= s.stopX;
       }
       w.cos = c;
       w.sin = n;

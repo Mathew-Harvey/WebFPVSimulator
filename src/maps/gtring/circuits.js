@@ -153,7 +153,7 @@ export const CIRCUITS = {
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
   },
   gtparco: {
-    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, swap: 15, laps: 3, seat: 'park', stand: 4460,
+    id: 'gtparco', name: 'Parco Veloce', sky: 'gtparco', real: () => import('./real/parco.js'), room: 0.95, laps: 3, seat: 'park', stand: 4460,
     walls: 'steel', pair: 4,
     woods: { share: 0.74, tall: [12, 20], apart: 8.2, kinds: [['round', 0.86], ['matsu', 1]] },
     words: { ring: 'PARCO VELOCE', short: 'VELOCE', straight: 'RETTIFILO', one: 'NEL PARCO', two: 'PRIMA CURVA' },
@@ -167,7 +167,7 @@ export const CIRCUITS = {
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
-    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, swap: 15, laps: 3, seat: 'forest', stand: 1025,
+    id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifel', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE ARENA', two: 'LAST CHANCE' },

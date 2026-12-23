@@ -77,6 +77,7 @@
  */
 
 import { CIRCUITS } from './circuits.js';
+import { LINES } from './lines.js';
 
 /* PAINT, by the letter it is written with in the surveys: red, white, green,
  * yellow, blue, black, concrete left bare, dry grass or worn turf, and the
@@ -297,6 +298,35 @@ function racingLine(R, room) {
     }
   }
   return ease(D, 2);
+}
+
+/*
+ * The quickest line, where scripts/gt-lines.js has learnt it (./lines.js): a
+ * curve through its points, kept off the white lines by the same `room`.
+ * Null where it has not, or the road has been measured again since and is
+ * another length.
+ */
+function learnt(R, C) {
+  const L = LINES[C.id];
+  if (!C.data || !L || Math.abs(L.length - R.length) > 3) {
+    return null;
+  }
+  const V = unpack(L.d, 100);
+  const m = V.length;
+  const D = new Float64Array(R.n);
+  for (let i = 0; i < R.n; i += 1) {
+    const u = (i * m) / R.n;
+    const j = Math.floor(u);
+    const t = u - j;
+    const a = V[(j + m - 1) % m];
+    const b = V[j];
+    const c = V[(j + 1) % m];
+    const d = V[(j + 2) % m];
+    const most = R.half[i] - C.room;
+    const v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    D[i] = Math.max(-most, Math.min(most, v));
+  }
+  return D;
 }
 
 /*
@@ -956,7 +986,7 @@ export function ring() {
   };
   RING = R;
   R.real = Boolean(C.real);
-  R.lineD = (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
+  R.lineD = learnt(R, C) || (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
   R.kerbGap = pair(() => new Float64Array(n));
   R.kerbInk = pair(() => new Uint16Array(n));
   R.hump = pair(() => ({ from: new Float64Array(n), wide: new Float64Array(n), ink: new Uint16Array(n) }));

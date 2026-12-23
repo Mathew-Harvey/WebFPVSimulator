@@ -40,7 +40,9 @@ import { FilmScreen } from '../../ui/filmscreen.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
 import { GT_RINGS, mapById } from '../../maps/registry.js';
-import { Race, LEVELS, slotIn } from './race.js';
+import {
+  Race, LEVELS, LEVELS_WERE, slotIn, stepFor,
+} from './race.js';
 import {
   CUP_RACES, FLOOR, TARGETS, cupRun, cupTable, keepPlace, newCup, ordinal, placeAt, reached, readCup, saveCup, targetsFor,
 } from './keep.js';
@@ -48,7 +50,7 @@ import { Heard, Teller } from './tell.js';
 import { Driver, DRIVERS } from './driver.js';
 import { racePath, speedsFor } from './line.js';
 import {
-  AIDS, FEET, LEAD, Nowhere, Wheel, assist, mind,
+  AIDS, FEET, HELP_WERE, LEAD, MANUAL, Nowhere, Wheel, assist, mind,
 } from './help.js';
 import { Hands, KIN } from './hands.js';
 import {
@@ -74,6 +76,7 @@ import {
 export const LOUD = 0.24;
 export const HELP = [
   { id: 'full', name: 'Full help', about: 'Brakes for the corners. You steer and go.' },
+  { id: 'steer', name: 'Steering help', about: 'You brake. It keeps you on the line.' },
   { id: 'some', name: 'Some help', about: 'You brake. The car keeps itself tidy.' },
   { id: 'none', name: 'Race car only', about: 'ABS and traction control, as the real one has.' },
 ];
@@ -112,6 +115,7 @@ const CAM_NAMES = {
 };
 
 const PREF_KEY = 'webfpv.gt.prefs.v1';
+const PREF_V = 2;
 const BEST_KEY = 'webfpv.gt.best.v1.';
 const GHOST_KEY = 'webfpv.gt.ghost.v1.';
 const MARK = 100;
@@ -137,14 +141,20 @@ const usual = { gteifel: 1, gtardennes: 2 };
 function readPrefs(id) {
   const p = read(PREF_KEY, {}) || {};
   const int = (v, n, or) => (Number.isInteger(v) && v >= 0 && v < n ? v : or);
+  /* picked while there were four steps of rival and three of help: whichever
+   * of today's is nearest */
+  const old = !(p.v >= PREF_V);
+  const step = (v, were, n) => (old && int(v, were.length, -1) >= 0 ? were[v] : int(v, n, 0));
   return {
+    v: PREF_V,
     track: id,
     lapsOn: p.lapsOn && typeof p.lapsOn === 'object' ? p.lapsOn : {},
     car: GT3_ORDER.includes(p.car) ? p.car : 'shiden',
     livery: int(p.livery, 3, 0),
     rivals: int(p.rivals, RIVALS.length, 4),
-    level: int(p.level, LEVELS.length, 0),
-    help: int(p.help, HELP.length, 0),
+    level: step(p.level, LEVELS_WERE, LEVELS.length),
+    help: step(p.help, HELP_WERE, HELP.length),
+    next: old ? -1 : int(p.next, LEVELS.length, -1),
     manual: p.manual === true,
     line: p.line !== false,
     ghost: p.ghost !== false,
@@ -164,13 +174,13 @@ const OWN_HOUR = {
 /* A lap with the brakes done for you, or the car kept tidy, is not a lap in
  * the race car only: each has a best and a ghost of its own. And so has each
  * circuit; Ryusei Ring, which was the first, has the short name. */
-export const modeOf = (help) => (help >= 2 ? 'manual' : 'assist');
+export const modeOf = (help) => (help >= MANUAL ? 'manual' : 'assist');
 /* The two, in a driver's words, and what is in each. */
 const LISTS = {
-  assist: ['Assisted laps', 'Full help and Some help share this list.'],
+  assist: ['Assisted laps', 'Everything but Race car only shares this list.'],
   manual: ['Manual laps', 'Race car only.'],
 };
-const listOf = (car, help, id = ring().id) => `${id === 'gtring' ? '' : `${id}.`}${car}${help >= 2 ? '.raw' : ''}`;
+const listOf = (car, help, id = ring().id) => `${id === 'gtring' ? '' : `${id}.`}${car}${help >= MANUAL ? '.raw' : ''}`;
 /* The lap this car could do here if nobody ever got anything wrong, seconds,
  * or 0 where it is not known: another circuit's road is not up, and a map
  * somebody made has shorter ways round than its road. */
@@ -435,6 +445,7 @@ export class GtGame {
       rows.push({
         name: 'How quick',
         value: LEVELS[p.level].name,
+        small: this.levelSaid(p.level) + (this.placeSaid(p.level) ? `. ${this.placeSaid(p.level)}` : ''),
         turn: (d) => {
           p.level = turn(LEVELS, p.level, d);
         },
@@ -911,7 +922,7 @@ export class GtGame {
     this.byK = new Map(this.race.cars.map((c) => [c.k, c]));
     const lap = speedsFor(m.spec, 1).time;
     this.log = new Log(this.cars, practice ? Math.max(420, lap * 1.8) : this.laps * lap * 1.45 + 60);
-    this.line.show(p.line && p.help < 2);
+    this.line.show(p.line && p.help < MANUAL);
     if (this.hud) {
       const H = this.hud;
       H.race.hidden = false;
@@ -981,28 +992,39 @@ export class GtGame {
       return `Drag on the left to steer. Go${h === 0 ? ', and it brakes for the corners' : ' and Brake are on the right'}.`;
     }
     if (who === 'wheel') {
-      return `Pedals to go and stop, your wheel to steer. ${h === 0 ? 'It brakes for the corners if you do not.' : (h < 2 ? 'Red arrows are where to brake.' : '')}\n${this.prefs.manual ? 'Paddles change gear. ' : ''}V: camera. R: back on the track.`;
+      return `Pedals to go and stop, your wheel to steer. ${h === 0 ? 'It brakes for the corners if you do not.' : (h < MANUAL ? 'Red arrows are where to brake.' : '')}\n${this.prefs.manual ? 'Paddles change gear. ' : ''}V: camera. R: back on the track.`;
     }
     const brakes = h === 0 ? 'It brakes for the corners, you pick the line.' : 'Follow the arrows on the road: red is where to brake.';
     if (OWN[who] && (who === 'stick' || this.rig.changed(who))) {
-      return `${OWN[who]}\n${h < 2 ? brakes : ''}`;
+      return `${OWN[who]}\n${h < MANUAL ? brakes : ''}`;
     }
     if (who === 'mouse') {
-      return `${MOUSE_SAYS}\n${h < 2 ? brakes : ''}`;
+      return `${MOUSE_SAYS}\n${h < MANUAL ? brakes : ''}`;
     }
     if (who === 'pad') {
-      return `Right trigger to go, left to brake, stick to steer. ${h < 2 ? brakes : ''}\nY: camera. X: look back.${this.prefs.manual ? ' Bumpers: gears.' : ''} Hold A: handbrake.`;
+      return `Right trigger to go, left to brake, stick to steer. ${h < MANUAL ? brakes : ''}\nY: camera. X: look back.${this.prefs.manual ? ' Bumpers: gears.' : ''} Hold A: handbrake.`;
     }
     const keys = `V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' E and Q: gears.' : ''}`;
     /* a radio, by what it has touched or, before that, by what flies here */
     if (who === 'radio' || (this.hands.first && this.env.keyboard && !this.env.keyboard())) {
-      return `Stick forward to go, back to brake, left and right to steer.\n${h < 2 ? `${brakes}\n` : ''}V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' The other stick, left and right: gears.' : ''}`;
+      return `Stick forward to go, back to brake, left and right to steer.\n${h < MANUAL ? `${brakes}\n` : ''}V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' The other stick, left and right: gears.' : ''}`;
     }
-    return `W to go, S to brake, A and D to steer.\n${h < 2 ? `${brakes}\n` : ''}${keys}`;
+    return `W to go, S to brake, A and D to steer.\n${h < MANUAL ? `${brakes}\n` : ''}${keys}`;
+  }
+
+  /* What the row that picks the rivals says of the step picked: which it is,
+   * and what the last race made of the driver. */
+  levelSaid(level) {
+    const { next } = this.prefs;
+    return `${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
   }
 
   helpWith(m) {
     Object.assign(m.aids, AIDS[this.prefs.help]);
+    /* with all of it on the tyres hold as they do at their best, and a foot
+     * that is flat before the lights go out is as good a start as any */
+    this.player.easy = this.prefs.help === 0;
+    this.player.tyres.steady = this.player.easy;
   }
 
   frame(dtMs, ch, paused) {
@@ -1098,7 +1120,7 @@ export class GtGame {
     this.chaseGhost(c);
     this.fx.eye = this.cam;
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
-    this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < 2 && !c.done, dt);
+    this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done, dt);
     this.lens(dt, paused);
     this.hear(dtMs, paused);
     this.paint(dtMs, now, paused);
@@ -1661,8 +1683,20 @@ export class GtGame {
   }
 
   keepResult() {
+    this.suggest();
     if (!this.here) {
       keepPlace(this.R.id, LEVELS[this.level].id, this.player.place);
+    }
+  }
+
+  /* Which of the rivals to race next, off how this one went. */
+  suggest() {
+    const { race, player: c } = this;
+    const w = race.winner;
+    const was = LEVELS.indexOf(race.level);
+    if (!this.inRoom && w && c.done && race.cars.length > 3 && was >= 0) {
+      this.prefs.next = stepFor(was, (c.time + c.penalty) / c.finLap, (w.time + w.penalty) / w.finLap);
+      this.save();
     }
   }
 

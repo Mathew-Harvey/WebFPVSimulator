@@ -107,7 +107,7 @@ export function speedsFor(spec, grip = 1) {
   const R = ring();
   const { n } = P;
   const m = spec.mass;
-  const mu = Math.min(spec.gripF, spec.gripR) * 0.9 * grip * (circuit().care || 1);
+  const mu = Math.min(spec.gripF, spec.gripR) * 0.87 * grip * (circuit().care || 1);
   const down = 0.5 * RHO * (spec.downF + spec.downR);
   const drag = 0.5 * RHO * spec.cda;
   const top = 92;
@@ -146,7 +146,7 @@ export function speedsFor(spec, grip = 1) {
     const j = q % n;
     const i = (j + n - 1) % n;
     const s = v[j];
-    const a = Math.min(spare(i, s) * 0.86, (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
+    const a = Math.min(spare(i, s) * 0.8, (spec.brake / spec.tyreR / m)) + (drag * s * s) / m + G * P.grade[i];
     v[i] = Math.min(v[i], Math.sqrt(s * s + 2 * a * P.ds[i]));
   }
   let time = 0;

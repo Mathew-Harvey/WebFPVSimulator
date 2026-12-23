@@ -43,30 +43,72 @@ import { hitWalls, hitCars, HIT } from '../../car/carcontact.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
 import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
-import { Driver, DRIVERS, mulberry } from './driver.js';
+import {
+  Driver, DRIVERS, mulberry, revsFor,
+} from './driver.js';
 import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
 
 /* A GT3 car from above, metres. */
 export const SIZE = { long: 4.62, wide: 1.98 };
 export const GRID_GAP = 8.4;
-/* How good the bots are, by level: the pace of the best of them, and how
- * far it is to the slowest. */
+/*
+ * HOW QUICK THE OTHERS ARE, in nine steps, each as far from the last as every
+ * other. What a step is measured in is a lap: `lap` is the best driver's, in
+ * laps of the best there is in the car, and `spread` how much more the last
+ * one's is. Below, a circuit says what pace that takes on it.
+ */
+const QUICKEST = 1.002;
+const STEP = 0.016;
 export const LEVELS = [
-  { id: 'club', name: 'Club', best: 0.755, spread: 0.07 },
-  { id: 'national', name: 'National', best: 0.875, spread: 0.05 },
-  { id: 'pro', name: 'Pro', best: 0.945, spread: 0.035 },
-  { id: 'alien', name: 'Alien', best: 0.985, spread: 0.025 },
-];
-/* And how much better the Club is on the circuits that are mostly straights.
- * A pace is how much of the car is used in the bends, so where there are few
- * of them in a lap it costs less, and the same people who are a race for
- * somebody new on Ryusei Ring were behind them everywhere else. All of it for
- * the Club, less for National and none from Pro on. */
-const LIFT = {
-  gteifelgp: 0.07, gtparco: 0.07, gtardennes: 0.045, gteifel: 0.025,
-  gtreiho: 0.07, gtmount: 0.045, gtridge: 0.05, gtnuit: 0.06,
+  ['beginner', 'Beginner'], ['club', 'Club'], ['regional', 'Regional'], ['state', 'State'], ['national', 'National'],
+  ['international', 'International'], ['pro', 'Pro'], ['elite', 'Elite'], ['alien', 'Alien'],
+].map(([id, name], i, l) => ({
+  id, name, lap: QUICKEST + STEP * (l.length - 1 - i), spread: [0.1, 0.075, 0.06, 0.05, 0.042, 0.036, 0.03, 0.025, 0.02][i],
+}));
+/* Where the four there used to be are now: by the laps they did, and not by
+ * what they were called. */
+export const LEVELS_WERE = [1, 4, 6, 7];
+
+/*
+ * WHAT A PACE IS WORTH. A pace is how much of the car's grip is used, and the
+ * lap it makes depends on how much of the lap is bends: at the same pace
+ * the drivers who were a race for somebody new on Ryusei Ring were seconds
+ * quicker than them where it is mostly straights. So each circuit has its
+ * own: a lap at pace p is 1 + a (1 - p) + b (1 - p)^2 of the best one. Off
+ * laps driven alone at six paces from 1 to 0.65, in two of the cars; no lap
+ * was further than half a part in a hundred from it.
+ */
+const WORTH = {
+  gtring: [0.332, 0.805], gtreiho: [0.235, 1.02], gtparco: [0.209, 1.066], gteifelgp: [0.292, 0.906], gtardennes: [0.205, 1.069],
+  gtmount: [0.137, 1.204], gtnuit: [0.228, 1.041], gteifel: [0.238, 0.978], gtridge: [0.25, 1],
 };
+/* The pace of a lap `lap` of the best one, on the circuit `id`. */
+export function paceFor(id, lap) {
+  const [a, b] = WORTH[id] || WORTH.gtring;
+  return 1 - (Math.sqrt(a * a + 4 * b * Math.max(0, lap - 1)) - a) / (2 * b);
+}
+
+/*
+ * WHICH OF THEM TO RACE NEXT, from the race just done: the step whose field
+ * has somebody of this pace a third of the way down it. `was` the step it was
+ * raced at, `mine` and `best` the driver's time and the winner's. No more
+ * than two steps from it at once: one race is one race.
+ */
+export function stepFor(was, mine, best) {
+  const lap = LEVELS[was].lap * (mine / best);
+  let to = was;
+  let least = 9;
+  for (let i = Math.max(0, was - 2); i <= Math.min(LEVELS.length - 1, was + 2); i += 1) {
+    const e = Math.abs(LEVELS[i].lap + LEVELS[i].spread * 0.33 - lap);
+    if (e < least - 1e-9) {
+      least = e;
+      to = i;
+    }
+  }
+  /* whoever has won it has done with it */
+  return mine <= best ? Math.min(LEVELS.length - 1, Math.max(to, was + 1)) : to;
+}
 export const SECTORS = [0.3, 0.655];
 
 /*
@@ -133,6 +175,23 @@ export function bog(v) {
   return 0.15 + 0.85 * Math.min(1, v / 14);
 }
 
+/*
+ * THE START. With the clutch in, an engine goes to its stop on any gas at all,
+ * so what holds the car on the grid holds the revs too, where the clutch wants
+ * them: half a pedal is that, and so is no pedal while all five are lit, for
+ * whoever has a key and means to press it when they go out. The rivals get
+ * away the same way (./driver.js).
+ *
+ * A foot flat on the floor is not a start. The revs are at the stop, the
+ * clutch comes in on all of them and the back tyres light up, with the
+ * traction control no help: for SPIN seconds they hold SMOKE of what they do.
+ * FLAT is how much gas is too much, and EAGER how many seconds of it before
+ * the lights go out, so a key pressed a blink early is let off.
+ */
+const SPIN = 1.4;
+const SMOKE = 0.72;
+const FLAT = 0.85;
+const EAGER = 0.35;
 /* The most a page's race clock may be behind its room's, seconds: more than
  * the frame in hand, less than anybody's place. */
 const SLIP = 0.15;
@@ -207,9 +266,8 @@ export class Race {
         }
       }
     }
-    const level = LEVELS[o.level === undefined ? 1 : o.level] || LEVELS[1];
+    const level = LEVELS[o.level === undefined ? 4 : o.level] || LEVELS[4];
     this.level = level;
-    const lift = (LIFT[this.R.id] || 0) * Math.max(0, (0.945 - level.best) / 0.19);
     for (let i = 0; i < (o.bots || 0); i += 1) {
       const who = DRIVERS[(i + (o.shuffle || 0)) % DRIVERS.length];
       const own = o.field && o.field[i];
@@ -219,12 +277,16 @@ export class Race {
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
-      const pace = level.best + lift - level.spread * share + (this.rand() - 0.5) * 0.008;
+      /* and nobody's qualifying is exactly what they are worth, which is what
+       * gives them each other to pass */
+      const worth = Math.max(0, Math.min(1, share + (this.rand() - 0.5) * 0.4));
+      const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * worth));
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
       c.model = c.bot.car;
+      c.tyres = new Tyres(c.model);
     }
     for (const c of this.cars) {
       if (!c.model && !c.guest) {
@@ -374,6 +436,10 @@ export class Race {
       if (c.bot) {
         if (think) {
           c.bot.think(1 / 30, c, this.cars);
+          if (!held) {
+            /* the rivals' tyres are the same tyres */
+            c.tyres.step(1 / 30);
+          }
         }
         /* nobody has the same hands: a moment after the lights */
         const late = 0.16 + (1 - c.bot.who.start) * 0.32;
@@ -387,10 +453,16 @@ export class Race {
         if (held) {
           this.holdGrid(c, input, h);
         } else {
+          const { aids } = c.model;
+          const { tc } = aids;
+          if (this.clock < SPIN && c.revs > EAGER && !this.practice) {
+            aids.tc = 0;
+            c.model.wheels[2].warm = SMOKE;
+            c.model.wheels[3].warm = SMOKE;
+          }
           c.model.step(h * 0.5, input);
           c.model.step(h * 0.5, input);
-          /* a driver's own tyres have a temperature. The rivals drive to
-           * what theirs hold and never leave the window */
+          aids.tc = tc;
           c.heatT -= h;
           if (c.heatT <= 0) {
             c.heatT += 1 / 60;
@@ -487,7 +559,10 @@ export class Race {
     const hold = this.hold || (this.hold = {
       throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 1, shift: 0,
     });
-    hold.throttle = input.throttle;
+    const flat = input.throttle > FLAT && !c.easy;
+    hold.throttle = flat ? input.throttle : revsFor(c.model, this.lights === 5 ? 1 : input.throttle * 2);
+    /* how long the foot has been flat. Not for whoever has all the help */
+    c.revs = flat ? (c.revs || 0) + h : 0;
     hold.steer = input.steer;
     c.model.step(h * 0.5, hold);
     c.model.step(h * 0.5, hold);

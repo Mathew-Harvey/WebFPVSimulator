@@ -75,7 +75,7 @@ const CSS = `
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pad) { outline: none; }
 .dr-bars[hidden] { display: none; }
-.dr-bars div { display: grid; grid-template-columns: 78px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
+.dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
 .dr-bars s { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--i); }
 .dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }

@@ -728,6 +728,7 @@ console.log('the judging');
   }
   check('backing up is not a spin, and pays nothing', J.spins === 0 && J.points === 0 && J.sum.every((v) => v === 0), `${J.spins} spins`);
   car.gear = 1;
+  car.u = 18;
 
   /* a mark is paid once a lap: turned round in front of three times over, it is
    * worth what it was the first time, and the next lap pays again */

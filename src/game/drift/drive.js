@@ -1366,7 +1366,8 @@ export class Drive {
       } else if (!pb) {
         line(was ? `Best ${mark(was)}` : (v.line + v.angle + v.style > 8 ? 'The faults took all of it. What it was worth without them is below.' : 'Get it sideways to score'));
       }
-      const three = bars([['Line', v.line, 40, best.line], ['Angle', v.angle, 30, best.angle], ['Style', v.style, 30, best.style]]);
+      /* not 'Angle' alone: that is a flight mode's name, and stays English */
+      const three = bars([['Line', v.line, 40, best.line], ['Drift angle', v.angle, 30, best.angle], ['Style', v.style, 30, best.style]]);
       const list = el('div', 'dr-board');
       left.append(facts([
         ['Points', big(v.points)], ['Best slide', big(v.best)], ['Most angle', `${Math.round(v.topAngle * 57.3)}\u00b0`],
@@ -1421,7 +1422,7 @@ export class Drive {
       const v = (b || a)[0];
       right.append(b
         ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
-        : bars([['Line', v.line, 40], ['Angle', v.angle, 30], ['Style', v.style, 30]]));
+        : bars([['Line', v.line, 40], ['Drift angle', v.angle, 30], ['Style', v.style, 30]]));
       line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
       if (!last || tie) {
         act(last ? 'One more time' : 'Now you chase', () => this.nextRound(), true);
@@ -2176,6 +2177,8 @@ export class Drive {
   }
 
   go() {
+    /* whoever has the gas down as the count ends means to go */
+    this.held = false;
     this.say('Go!', '', 'good', 800);
     if (this.sound) {
       this.sound.event('go');
@@ -2428,7 +2431,10 @@ export class Drive {
       /* whoever chases is behind, or they are not chasing */
       const front = this.leading ? them : me;
       const other = this.leading ? me : them;
-      this.passed = (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
+      /* side by side it is which nose is ahead; further off than a bend it is
+       * how far each has come, or a hairpin turns it round */
+      this.passed = this.apart > 12 ? front.went > other.went
+        : (front.car.x - other.car.x) * other.on.hx + (front.car.z - other.car.z) * other.on.hz > 1.2;
       if (this.leading) {
         lead = null;
       } else {

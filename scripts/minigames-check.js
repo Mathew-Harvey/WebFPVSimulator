@@ -1707,6 +1707,11 @@ async function sceneDriveRing() {
   }
 }
 
+/* A bot steers with the front wheels, as a real wheel does. The hands of
+ * everybody else ask for an angle (src/game/drift/hold.js), so what turns the
+ * one into the other stands aside while a bot has the car. */
+const BARE = 'r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.steer; };';
+
 /*
  * THE DRIFT CARS, DRIVEN (src/game/drift/, the owner, 2026-12-22: "i want
  * the same treatment for the drift cars"). From the card through the road
@@ -1765,10 +1770,10 @@ async function sceneDrive() {
       const P = WebGL2RenderingContext.prototype; const out = []; const real = {};
       for (const k of ['linkProgram', 'texImage2D', 'texStorage2D']) { real[k] = P[k]; P[k] = function (...a) { out.push(k + ' at ' + Math.round(r.runMs)); return real[k].apply(this, a); }; }
       const bot = new DriftBot(r.C, planOf(r.C, 1), 3); r.held = false; const cam = r.prefs.cam; let smoke = 0;
-      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       for (let n = 0; n < 720; n += 1) { r.me.input.throttle = 1; r.frame(16.7, null, false); if (n % 40 === 0) await seen(); if (n === 600) r.prefs.cam = 'seat'; smoke = Math.max(smoke, r.me.pose[22], r.me.pose[23]); }
       for (const k of Object.keys(real)) P[k] = real[k];
-      delete r.readHands; r.prefs.cam = cam; const at = r.runMs; r.restart();
+      delete r.readHands; delete r.hold.step; r.prefs.cam = cam; const at = r.runMs; r.restart();
       return JSON.stringify({ out, smoke, at });`));
     check('no shader or picture is made in the first slide, nor from the seat', made.out.length === 0 && made.smoke > 0.2 && made.at > 9000, JSON.stringify(made));
     await until(`${R} return r.state === 'wait';`, 3000);
@@ -1777,7 +1782,7 @@ async function sceneDrive() {
     }, page.sessionId);
     await onePaint(ev);
     const SEE = 'r.fx.material.uniforms.uSee.value';
-    check('smoke between the driver and their own car is seen through', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
+    check('smoke is kept out of the way between the driver and their own car', await until(`${R} return r.prefs.cam === 'chase' && ${SEE} > 3 && ${SEE} < 9;`, 4000), await ev(`${R} return ${SEE};`));
     check('W drives it off', await until(`${R} return r.state === 'run' && r.me.car.speed > 2;`, 30000));
     check('and the quad has not taken off', await ev('return Boolean(window.__craftState().landed && !window.__craftState().flownThisRun);'));
     await page.cdp.send('Input.dispatchKeyEvent', {
@@ -1807,6 +1812,8 @@ async function sceneDrive() {
       return JSON.stringify({ help: r.prefs.help, state: r.state, tag: (r.hud.panel.querySelector('.gs-tag') || {}).textContent, v: r.result && r.result.v, saw: [...new Set(saw)].join(' ') });`));
     check('Help is on for somebody new, and four keys are a drift and a grade', first.help && first.state === 'done' && first.v.spins === 0 && first.v.total >= 40 && !/Spun|Wall!/.test(first.saw), JSON.stringify(first));
     await row('ride-mode');
+    check('Halfway is the step after it', await ev(`${R} return r.prefs.help === 'half' && r.list() === 'drift.assist' && r.pauseValues()['ride-mode'] === 'Halfway';`));
+    await row('ride-mode');
     check('and Manual is the car on its own', await ev(`${R} return r.prefs.help === false && r.pauseValues()['ride-mode'] === 'Manual';`));
     /* a run with help and a run without are two lists, here and on the board */
     const lists = () => ev(`${R} const at = (k) => { const b = JSON.parse(localStorage.getItem(k) || 'null'); return b && b.total; }; return JSON.stringify([at('webfpv.drive.best.v1.drift.assist'), at('webfpv.drive.ghost.v1.drift.assist'), at('webfpv.drive.best.v1.drift')]);`);
@@ -1819,10 +1826,10 @@ async function sceneDrive() {
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
       r.begin('${mode}'); r.held = false; r.count = 0; r.countSaid = 0; if (r.state === 'wait' && '${mode}' === 'battle') r.state = 'run';
       const bot = new DriftBot(r.C, planOf(r.C, 1), 3); const q = r.readHands;
-      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       const wx = r.fx.frame; let n = 0; const t = performance.now();
       while (r.state !== 'done' && n < 9000) { r.frame(16.7, null, false); n += 1; if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0)); }
-      delete r.readHands; r.held = true; r.fx.frame = wx;
+      delete r.readHands; delete r.hold.step; r.held = true; r.fx.frame = wx;
       return JSON.stringify({ state: r.state, n, ms: Math.round(performance.now() - t), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, best: JSON.parse(localStorage.getItem('webfpv.drive.best.v1.drift') || 'null') });`;
     /* the board, as this page answers for it: what is asked and what is sent */
     const run = JSON.parse(await ev(drive('run')));
@@ -1830,7 +1837,7 @@ async function sceneDrive() {
     check('and is kept as the best', run.best && run.best.total === run.total, JSON.stringify(run.best));
     const panel = await ev(`${R} return r.hud.panel.hidden ? '' : r.hud.panel.textContent;`);
     check('on the Manual list, with the Assisted one as it was', await lists() === JSON.stringify([first.v.total, first.v.total, run.total]) && /Manual/.test(panel), await lists());
-    check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
+    check('the verdict says it', new RegExp(String(run.total)).test(panel) && /Line/.test(panel) && /Drift angle/.test(panel) && /Style/.test(panel) && /Watch your film/.test(panel), panel.slice(0, 200));
     check('the film is the run', run.took > 300 && run.shots > 6, `${run.took} looks, ${run.shots} shots`);
     await ev("[...document.querySelectorAll('.dr-panel .gs-acts button')].find((b) => b.textContent === 'Watch your film').click(); return 1;");
     check('and plays', await until(`${R} return Boolean(r.take.screen) && document.body.classList.contains('is-film') && r.take.edit.t > 200;`, 10000));
@@ -1841,7 +1848,7 @@ async function sceneDrive() {
         const c = r.cams.cam; const p = T.me[S.i0 + 10] || T.me[S.i0]; o[S.kind] = [${SEE}, Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2])]; }
       E.t = was; E.i = 0; E.shot = null; T.cut(); return JSON.stringify(o);`));
     check('never the same look from above twice running', await ev(`${R} const L = r.take.shots; return L.every((S, i) => !i || S.kind !== 'high' || L[i - 1].kind !== 'high' || S.ahead !== L[i - 1].ahead);`));
-    check('and every lens of it sees the car through the smoke', Object.keys(seen).length > 2 && Object.values(seen).every(([a, b]) => a > 1 && Math.abs(a - b) < 2), JSON.stringify(seen));
+    check('and every lens of it sees the car past the smoke', Object.keys(seen).length > 2 && Object.values(seen).every(([a, b]) => a > 1 && Math.abs(a - b) < 2), JSON.stringify(seen));
     const saver = await ev("return [...document.querySelectorAll('.fs button, .fs a')].map((b) => b.textContent).join(', ')");
     check('with nothing on the web that saves it', !/save|download|export/i.test(saver), saver);
     await page.tap('Escape');
@@ -2022,7 +2029,7 @@ async function sceneDriveCircuit() {
       const { DriftBot, planOf } = await import('/src/game/drift/bot.js');
       r.prefs.cam = 'seat'; r.begin('run'); r.held = false; r.count = 0; r.countSaid = 0;
       const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
-      r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
+      ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };
       let n = 0; let off = 0; let seat = 0; const T = [];
       while (r.state !== 'done' && n < 9000) {
         const t = performance.now(); r.frame(16.7, null, false); T.push(performance.now() - t); n += 1;
@@ -2030,7 +2037,7 @@ async function sceneDriveCircuit() {
         seat += r.me.cabin || (r.cams.cabin) ? 1 : 0;
         if (n % 400 === 0) await new Promise((f) => setTimeout(f, 0));
       }
-      delete r.readHands; r.held = true; T.sort((a, b) => a - b);
+      delete r.readHands; delete r.hold.step; r.held = true; T.sort((a, b) => a - b);
       return JSON.stringify({ state: r.state, n, off: +off.toFixed(2), total: r.result ? r.result.v.total : null, took: r.take.n, shots: r.take.shots.length, step: +T[T.length >> 1].toFixed(2) });`));
     check('a judged run on it reaches its verdict', run.state === 'done' && run.total > 30, JSON.stringify(run));
     check('with the car on the road all the way, up the hill and down', run.off < 0.6, `${run.off} m from it at most`);
@@ -2899,7 +2906,7 @@ async function sceneGtTouch() {
  * THE PAUSE IS ONE LIST FOR EVERY GAME ON THE GROUND (GROUND in
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
-const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?((Your best beside you|Beside you), )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
+const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?(Controls, )?((Your best beside you|Beside you), )?Film from a quad, Elsewhere, Settings, Back to Mini games$/;
 /* What every game on the ground has the same (docs/mini-games-pattern.md):
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */
@@ -2964,7 +2971,7 @@ async function sceneAnywhere() {
   const acts = (ev) => ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
   const setUp = (until) => until(`${R} return Boolean(r && r.state === 'garage' && document.querySelector('.gs.is-setup .gs-go'));`, 90000);
   const BOT = `const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const bot = new DriftBot(r.C, planOf(r.C, 1), 3);
-    r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };`;
+    ${BARE} r.readHands = function () { const i = bot.drive(1 / 60, this.me.car, null); const I = this.me.input; I.throttle = i.throttle; I.brake = i.brake; I.steer = i.steer; I.hand = i.hand; I.clutch = 0; I.shift = 0; };`;
   const run = async (name, id, go) => {
     console.log(`anywhere: ${name}`);
     const at = await open(id);
@@ -2993,7 +3000,7 @@ async function sceneAnywhere() {
     await ev(`${R} r.begin('run'); return 1;`);
     const judged = JSON.parse(await ev(`${R} ${BOT} let under = 0; let n = 0;
       for (; n < 60 * 25 && r.state !== 'done'; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); under = Math.max(under, r.floor(r.me.car.x, r.me.car.z) - r.me.car.y); }
-      delete r.readHands; return JSON.stringify({ went: r.me.went, points: r.me.judge.points, under, n });`));
+      delete r.readHands; delete r.hold.step; return JSON.stringify({ went: r.me.went, points: r.me.judge.points, under, n });`));
     check('a run round it is judged', judged.went > 120 && judged.points > 300, JSON.stringify(judged));
     check('with the car on the ground all the way', judged.under < 0.35, String(judged.under));
 
@@ -3001,7 +3008,7 @@ async function sceneAnywhere() {
     await ev(`${R} r.begin('free'); return 1;`);
     const off = JSON.parse(await ev(`${R} r.readHands = function () { const I = this.me.input; I.throttle = 0.7; I.steer = 0.25; I.brake = 0; I.hand = 0; };
       for (let n = 0; n < 60 * 8; n += 1) r.frame(16.7, null, false);
-      delete r.readHands; const c = r.me.car; const a = [c.x, c.z]; return JSON.stringify({ a, state: r.state, y: c.y - r.floor(c.x, c.z) });`));
+      delete r.readHands; delete r.hold.step; const c = r.me.car; const a = [c.x, c.z]; return JSON.stringify({ a, state: r.state, y: c.y - r.floor(c.x, c.z) });`));
     check('it can be driven anywhere', off.state !== 'done' && Math.abs(off.y) < 0.6, JSON.stringify(off));
     await ev(`${R} const c = r.me.car; c.x += 4000; return 1;`);
     await until(`${R} return Math.abs(r.me.car.x) < 500;`, 8000);
@@ -3053,7 +3060,7 @@ async function sceneAnywhere() {
     check('B on the ground is the set up page', await ev(`${R} return Boolean(r && r.state === 'garage');`));
     check('round the track', /Where: Round the track/.test(await rows(ev)), await rows(ev));
     await ev(`${R} r.begin('run'); return 1;`);
-    const went = await ev(`${R} ${BOT} for (let n = 0; n < 60 * 20 && r.state !== 'done'; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); } delete r.readHands; return r.me.went;`);
+    const went = await ev(`${R} ${BOT} for (let n = 0; n < 60 * 20 && r.state !== 'done'; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); } delete r.readHands; delete r.hold.step; return r.me.went;`);
     check('and it can be driven', went > 150, String(went));
     await b();
     await until('return window.__ride() === null;', 5000);

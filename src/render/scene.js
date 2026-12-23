@@ -124,8 +124,9 @@ import {
 } from '../art/clubhouse.js';
 import { Colliders } from '../game/collide.js';
 /* A living room's furniture: a table, a chair and a banner, made of boxes. */
-import { isRoomType, roomSolids, ROOM_COLOURS } from '../props/room.js';
-import { addSolids } from '../props/solids.js';
+import { isRoomType, roomSolids, ROOM_COLOURS, ROOM_SIZES } from '../props/room.js';
+import { driftCarObject, ensureDriftCars } from '../props/driftcarhook.js';
+import { addSolids, placedYaw } from '../props/solids.js';
 /* A hoop and a hex gate: the outline of the hole, and of the run of tubes round it. A letter's holes are
  * polygons, which push in and cut into triangles for the same two jobs. */
 import {
@@ -3148,6 +3149,23 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
        * exact rather than inscribed.
        */
       const solids = roomSolids(s.type, s.dims, s.x, y, s.z, s.yaw);
+      /* A DRIFT CAR is the driving game's own model once it has come (src/props/driftcars.js, fetched by
+       * buildFieldScene for a course that holds one), scaled to the piece's three sizes and standing in the
+       * same boxes, which stay the solids and are not drawn. Without the model the boxes are drawn. */
+      const model = s.type === 'trackCar' ? driftCarObject(s.style, s.livery) : null;
+      if (model) {
+        const car = model.clone(true);
+        car.position.set(s.x, y, s.z);
+        car.rotation.y = placedYaw('quarter', s.yaw);
+        car.scale.set(s.dims.width / ROOM_SIZES.trackCar.width, s.dims.height / ROOM_SIZES.trackCar.height, s.dims.depth / ROOM_SIZES.trackCar.depth);
+        car.traverse((o) => {
+          o.castShadow = o.isMesh;
+          o.receiveShadow = o.isMesh;
+        });
+        scene.add(car);
+        addSolids(colliders, solids);
+        continue;
+      }
       for (const o of solids) {
         const [x0, y0, z0, x1, y1, z1] = o.box;
         const part = new THREE.Mesh(
@@ -5480,6 +5498,10 @@ function clouds(rng, count = 26, size = 1) {
  * function has finished a whole thing.
  */
 export async function buildFieldScene(shell, onProgress, course = null, quality = null) {
+  /* The drift car's model, for a course that holds one and for no other (src/props/driftcarhook.js). */
+  if (course && course.structures && course.structures.some((st) => st.type === 'trackCar')) {
+    await ensureDriftCars();
+  }
   const q = quality && quality.field ? quality : qualityFor(quality);
   /*
    * THE PILOT'S NEW ART STYLE ROW: the one low sun, the shadows that are kept

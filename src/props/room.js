@@ -62,7 +62,7 @@ import { Parts } from './parts.js';
 import { placeSolids } from './solids.js';
 import { quarterTurns, quarterSinCos } from './trig.js';
 
-export const ROOM_TYPES = ['table', 'chair', 'banner'];
+export const ROOM_TYPES = ['table', 'chair', 'banner', 'trackCar'];
 
 export function isRoomType(type) {
   return ROOM_TYPES.includes(type);
@@ -80,6 +80,8 @@ export const ROOM_SIZES = {
   table: { width: 1.2, depth: 0.7, height: 0.75 },
   chair: { width: 0.45, depth: 0.45, height: 0.9 },
   banner: { width: 1.2, depth: 0.3, height: 1.6 },
+  /* A drift car (src/car/cars-drift.js), parked: length along the heading, then its width and its roof. */
+  trackCar: { width: 4.5, depth: 1.76, height: 1.4 },
 };
 
 /*
@@ -108,6 +110,9 @@ export const ROOM_COLOURS = {
   seat: 0x506f8c,
   panel: 0xefe4cd,
   foot: 0x2e3542,
+  /* a drift car's body and its glass, for the boxes drawn before the model has come */
+  carBody: 0xe9e4ec,
+  carGlass: 0x2a3550,
 };
 
 /* The thinnest a box is allowed to be. The same floor ./parts.js gives a part,
@@ -181,6 +186,20 @@ const MAKERS = {
    * to the floor on purpose: raised on its feet it would leave a slot a whoop
    * cannot fit and a pilot cannot tell from a gap.
    */
+  /*
+   * A DRIFT CAR, as the solids a quad can hit and, until the model has come, the shape drawn: a low
+   * floor, the body to the waist, and a cabin set back from the nose, all in fractions of the three
+   * sizes so a car stretched or shrunk is the same car. The nose is +x. The drawn car
+   * (src/props/driftcars.js) is scaled to the same three sizes, so it stands in these boxes.
+   */
+  trackCar(box, { width: w, depth: d, height: h }) {
+    const sill = 0.22 * h;
+    const waist = 0.64 * h;
+    box('car under', 'foot', -w / 2 + 0.04 * w, -d / 2 + 0.04 * d, 0, w / 2 - 0.04 * w, d / 2 - 0.04 * d, sill);
+    box('car body', 'carBody', -w / 2, -d / 2, sill, w / 2, d / 2, waist);
+    box('car cabin', 'carGlass', -0.34 * w, -d / 2 + 0.07 * d, waist, 0.12 * w, d / 2 - 0.07 * d, h);
+  },
+
   banner(box, { width: w, depth: d, height: h }) {
     const thick = 0.1 * d;
     const run = 0.14 * w;

@@ -1928,7 +1928,8 @@ async function sceneGtSound() {
   }
   /* An engine is thirty nodes that play until they are told not to, and the
    * two rivals that are heard have one each: every race left theirs droning
-   * under the menu, and the quad, for as long as the page was open. */
+   * under the menu, and the quad, for as long as the page was open. It is
+   * faded before it is stopped, a sixth of a second, hence the wait. */
   const g = await garaged({
     width: 640,
     height: 400,
@@ -1938,7 +1939,7 @@ async function sceneGtSound() {
   });
   try {
     const visits = await g.ev(`${GR} const out = []; const base = window.__live.size; let most = 0;
-      for (let v = 0; v < 5; v += 1) { r.start(false); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); most = Math.max(most, window.__live.size - base); r.quiet(); out.push(window.__live.size - base); }
+      for (let v = 0; v < 5; v += 1) { r.start(false); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); most = Math.max(most, window.__live.size - base); r.quiet(); await new Promise((ok) => setTimeout(ok, 400)); out.push(window.__live.size - base); }
       return JSON.stringify({ most, out });`);
     const { most, out } = JSON.parse(visits);
     check('after five races no engine is left running, one\'s own nor a rival\'s', most > 6 && out.every((n) => n === 0), visits);

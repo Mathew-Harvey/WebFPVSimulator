@@ -81372,3 +81372,7 @@ One line of the check was changed: hardest anywhere asks 3 of 24 to the end wher
 which is harder. A new line asks for the seconds in the barrel on the slabs. `npm run check:surf`: 126 passed.
 `npm run verify` on 2c9c8efd, before this: 18 of 18 that can run here, check 1 needs the compiler. Latency: a few
 additions a step in Manual only, nothing drawn.
+
+- Surf's last two commits joined (2c9c8efd, f76048bc: Devil's Stair's face, Manual on a keyboard at the slab waves).
+- FOUND by the last round of checks: the results of a bike run were 11 px too tall for a phone 360 across, after the sheet moved down under the corner buttons. Mended in `src/ui/gamesheet.js`.
+- `minigames-check --only=gtsound` failed because the engines are now faded before they are stopped. It waits 400 ms and still asks for none left. `together-shots` gate and vote still asked for the front screen and the picker of before the Builder card and Copy link; they fail the same on live main, and now ask for what is there.

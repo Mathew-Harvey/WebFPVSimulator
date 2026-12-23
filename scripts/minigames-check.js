@@ -558,9 +558,7 @@ async function sceneMenu() {
       await sleep(500);
       await ev(friends
         ? "[...document.querySelectorAll('.df-door .df-chip')].find((b) => b.textContent === 'Make a game').click(); return 1;"
-        /* the quad's way: the first card, and the last of a game on the
-         * ground, whose first is getting on it (docs/mini-games-pattern.md) */
-        : "const c = [...document.querySelectorAll('.df-door .df-doorcard')]; (c.find((e) => e.querySelector('h3').textContent === 'Film it') || c[0]).click(); return 1;");
+        : "document.querySelector('.df-door .df-doorcard').click(); return 1;");
     };
     /* The door is asked over the page: nothing behind it changes, and its
      * Back leaves the pilot where they were. */
@@ -568,26 +566,8 @@ async function sceneMenu() {
     await sleep(500);
     await ev("[...document.querySelectorAll('.df-page .qp-btn')].find((b) => b.textContent === 'Back').click(); return 1;");
     check('and its Back is the page, on that panel', await until(onPage('mg-drift'), 5000));
-    /* A game on the ground: playing it is first and under the cursor, with
-     * friends next, filming it last. With nobody to play with there are still two ways
-     * to play it, where the other games have one and are not asked about. */
+    /* The games on the ground have the track page (sceneTracks presses it). */
     await sleep(500);
-    await door('mg-dhsteps');
-    await sleep(500);
-    const ways = "return [...document.querySelectorAll('.df-door .df-doorcard')].map((c) => c.querySelector('h3').textContent + (c.classList.contains('is-at') ? '*' : '')).join(', ') + ' / ' + document.querySelector('.df-page .qp-fly').textContent;";
-    const three = await ev(ways);
-    check('a game to ride asks: ride it, with friends, film it', three === 'Ride it*, Ride with friends, Film it / Ride it', three);
-    await page.tap('Escape');
-    await until("return !document.querySelector('.df-door');", 5000);
-    await ev("window.__fly = window.__ui.onFlyTogether; window.__ui.onFlyTogether = null; return 1;");
-    await door('mg-gtring');
-    await sleep(500);
-    await page.tap('ArrowRight');
-    const two = await ev(ways);
-    check('and with nobody to play with, race it or film it', two === 'Race it, Film it* / Film it', two);
-    await page.tap('Escape');
-    await until("return !document.querySelector('.df-door');", 5000);
-    await ev("window.__ui.onFlyTogether = window.__fly; return 1;");
     for (const [card, friends, open, escs] of [
       ['mg-dogfight', false, "Boolean(window.__ui.fightPick && window.__ui.fightPick.game === 'dogfight')", 1],
       ['mg-ribbon', false, "Boolean(window.__ui.fightPick && window.__ui.fightPick.game === 'ribbon')", 1],
@@ -601,10 +581,6 @@ async function sceneMenu() {
       ['mg-drift', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-ball', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-moto', false, "Boolean(document.querySelector('.qp-page'))", 1],
-      ['mg-dhsteps', false, "Boolean(document.querySelector('.qp-page'))", 1],
-      ['mg-dhridge', false, "Boolean(document.querySelector('.qp-page'))", 1],
-      ['mg-gtring', false, "Boolean(document.querySelector('.qp-page'))", 1],
-      ['mg-surf', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dogfight', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'dogfight')", 1],
       ['mg-ribbon', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'ribbon')", 1],
       /* Quad Ball with friends: the door was answered on the page, so
@@ -1727,15 +1703,12 @@ async function sceneDrive() {
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
     await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-drive')); u.select(); return 1;");
-    check('the card asks for a road', await until("return document.querySelectorAll('.dp-road').length === 4", 30000));
+    check('the card opens the page its track is picked on', await until("return document.querySelectorAll('.tp-page .tp-card').length >= 4", 30000));
     await sleep(500);
-    await page.tap('ArrowRight');
-    check('the arrows pick one', await ev("return [...document.querySelectorAll('.dp-road')].findIndex((e) => e.classList.contains('is-at'))") === 1);
-    await page.tap('ArrowLeft');
     /* Whatever is drawn between Drive and the garage has the loading screen
      * over it: the quad on its pad was seen for seconds first. */
     await ev(`window.__bare = 0; window.__watch = setInterval(() => { if (window.__ride()) { clearInterval(window.__watch); return; } const L = document.querySelector('#loading') || document.querySelector('.loading'); if (window.__ui.screen === 'flight' && L && (L.hidden || L.style.opacity === '0')) window.__bare += 1; }, 30);
-      [...document.querySelectorAll('.df-page .qp-btn, .qp-btn')].find((b) => b.textContent === 'Drive').click(); return 1;`);
+      [...document.querySelectorAll('.df-page .qp-btn, .qp-btn')].find((b) => b.textContent === 'Drive it yourself').click(); return 1;`);
     const up = await until('return Boolean(window.__ride && window.__ride())', 180000);
     check('Drive is in the garage, with no quad to pick', up && await ev(`${R} return r.state === 'garage' && !document.querySelector('.qp-page') && window.__map().id === 'drift';`));
     if (!up) {
@@ -1745,14 +1718,15 @@ async function sceneDrive() {
     /* the garage, by the keys */
     const car = await ev(`${R} return r.prefs.car;`);
     check('which is the page every game has, with Drive under the cursor', await ev("return document.querySelectorAll('.gs.is-setup').length === 1 && document.querySelector('.gs .gs-go').classList.contains('is-on') && document.querySelector('.gs .gs-go').textContent === 'Drive';"));
-    await ev(`${R} r.sheet.at = 0; r.sheet.draw(); return 1;`);
+    /* the Track row is over it: what it opens is sceneTracks' to press */
+    await ev(`${R} r.sheet.at = r.rows().findIndex((q) => q.name === 'Car'); r.sheet.draw(); return 1;`);
     await page.tap('ArrowRight');
     check('the garage changes the car', await ev(`${R} return r.prefs.car !== '${car}' && r.drawn.me.body.id === r.prefs.car;`));
     await page.tap('ArrowLeft');
     await page.tap('ArrowDown');
     await page.tap('ArrowRight');
     check('and the paint', await ev(`${R} return r.prefs.livery === 1;`));
-    await ev(`${R} while (r.prefs.mode !== 'run') r.sheet.turn(2, 1); return 1;`);
+    await ev(`${R} while (r.prefs.mode !== 'run') r.sheet.turn(r.rows().findIndex((q) => q.name === 'Mode'), 1); return 1;`);
     const t0 = await ev(`${R} r.menuKey('Enter'); return r.state;`);
     check('Enter is on the line', t0 === 'wait', t0);
     await sleep(700);
@@ -2941,6 +2915,198 @@ async function scenePattern() {
  * car stands and what the bots can get round is `npm run check:anywhere`;
  * this is the way in and out, the pages and the words.
  */
+/*
+ * THE TRACK PAGE (src/ui/trackpage.js), which all four games on the ground are
+ * entered by: each game's door, by a pad alone, by the keys alone and by
+ * touch, a locked track and the free one, a friend's code, a map a player
+ * made picked and driven, and the garage's Track row.
+ */
+async function sceneTracks() {
+  const { readFileSync } = await import('node:fs');
+  const { playerMaps } = await import('./player-maps.js');
+  const doc = playerMaps().find((q) => q.id === 'levels').doc;
+  const saved = { ...JSON.parse(JSON.stringify(doc)), id: 'trk-aaaa1111', name: 'My other town' };
+  const open = async (url = '/index.html', opts = {}) => {
+    const page = await openPage({
+      root: ROOT, width: 1280, height: 720, url, ...opts,
+      seed: [`${readFileSync(new URL('./fakepad-page.js', import.meta.url), 'utf8')}
+        if (!sessionStorage.seated) { sessionStorage.seated = 1; localStorage.setItem('webfpv.trackbuilder.autosave.freestyle.v1', ${JSON.stringify(JSON.stringify(doc))}); }`],
+    });
+    const at = asks(page);
+    await at.until("return Boolean(window.__ui && window.__ui.screen === 'title' && window.__ui.onGate())", 120000);
+    await at.ev("window.__ui.act('gate-games'); return 1;");
+    await at.until("return window.__ui.gatePageNow() === 'games'", 8000);
+    return { page, ...at };
+  };
+  const P = "document.querySelector('.tp-page')";
+  const on = "(document.activeElement || document.body).className";
+  const card = "const c = document.querySelector('.tp-card.is-at > b'); return c ? c.textContent : '';";
+  const press = (ev, id) => ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${id}')); u.select(); return 1;`);
+  const up = async ({ until }) => { const ok = await until(`return Boolean(${P});`, 30000); await sleep(450); return ok; };
+  const garage = (until) => until("const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go'));", 180000);
+
+  console.log('tracks: each game\'s door, by the keys');
+  {
+    const at = await open();
+    const { page, ev, until } = at;
+    try {
+      const early = await ev("return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /trackpage|trackplans|gate\\/road-/.test(n)).join(' ');");
+      check('nothing of the page is fetched before it is asked for', early === '', early);
+      const names = await ev("return window.__ui.items().map((i) => i.label).slice(0, 5).join(', ');");
+      check('the race cars\' card is not one circuit\'s name', /^GT racing,/.test(names), names);
+      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Drift Matsuri'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
+        await press(ev, id);
+        check(`${game}: its card opens the page`, await up(at));
+        const has = JSON.parse(await ev(`const ways = [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent); return JSON.stringify({ ways, name: document.querySelector('.tp-pic h3').textContent, focus: ${on}, code: Boolean(document.querySelector('.tp-code')) });`));
+        check(`${game}: on the free one, with the three ways, a code and Back`, has.name === first && has.ways[0] === go && /with friends$/.test(has.ways[1]) && has.ways[2] === 'Film from a quad' && has.ways.at(-1) === 'Back' && has.code, JSON.stringify(has));
+        check(`${game}: and something has the focus`, /tp-card|qp-fly/.test(has.focus), has.focus);
+        for (const [width, height] of [[1920, 1080], [1440, 810], [1024, 768], [844, 390], [390, 844]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+          await until(`return window.innerWidth === ${width} && window.innerHeight === ${height};`, 5000);
+          await sleep(250);
+          const out = await ev(`const p = ${P}.getBoundingClientRect(); const all = [...document.querySelectorAll('.tp-page :is(button, input)')].filter((e) => e.offsetParent && !e.classList.contains('is-off')); return [p.left < 0 || p.right > innerWidth || p.bottom > innerHeight ? 'page' : '', ...all.filter((e) => { const b = e.getBoundingClientRect(); return b.left < p.left || b.right > p.right || b.top < p.top || b.bottom > p.bottom || (e.parentNode.className.includes('qp-caption') && b.height < 40); }).map((e) => e.textContent || e.className)].filter(Boolean).join();`);
+          check(`${game}: all of it is on it at ${width} by ${height}`, out === '', out);
+        }
+        await page.cdp.send('Emulation.clearDeviceMetricsOverride', {}, page.sessionId);
+        await sleep(300);
+        await page.tap('Escape');
+        check(`${game}: Escape is the Mini games page, on its card`, await until(`const u = window.__ui; return !${P} && u.gatePageNow() === 'games' && (u.items()[u.cursor] || {}).card === '${id}';`, 5000));
+        await sleep(450);
+      }
+      /* locked: looked at, offered, and let go of */
+      await press(ev, 'mg-gtring');
+      await up(at);
+      await page.tap('ArrowRight');
+      const shut = JSON.parse(await ev(`return JSON.stringify({ name: document.querySelector('.tp-pic h3').textContent, go: document.querySelector('.tp-page .qp-fly').textContent, slip: !document.querySelector('.tp-pic .sl-slip').hidden, on: [...document.querySelectorAll('.tp-page .qp-caption > .qp-btn')].filter((b) => getComputedStyle(b).visibility !== 'hidden').map((b) => b.textContent).join() });`));
+      check('a locked track says so and its button is the shop\'s', shut.slip && shut.go === 'Get it on Steam' && shut.on === 'Get it on Steam,Back', JSON.stringify(shut));
+      const got = await ev(`const id = '${shut.name === 'Parco Veloce' ? 'gtparco' : 'none'}'; return performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(id) && !n.includes('assets/thumbs/')).join(' ');`);
+      check('and nothing of it is fetched but its picture', got === '', got);
+      await page.tap('Enter');
+      check('Enter on it is the offer', await until("return Boolean(document.querySelector('.sl'));", 5000));
+      await page.tap('Escape');
+      check('and Escape is the page again, on the same card', await until(`return !document.querySelector('.sl') && Boolean(${P});`, 5000) && await ev(card) === shut.name);
+      /* a code, typed from anywhere on it */
+      await ev('window.__joined = []; window.__ui.onJoinCode = (c) => window.__joined.push(c); return 1;');
+      await ev("document.querySelector('.tp-code').focus(); return 1;");
+      await page.cdp.send('Input.insertText', { text: 'abc234' }, page.sessionId);
+      await page.tap('Enter');
+      check('a friend\'s code is joined', await until("return window.__joined.join() === 'ABC234';", 5000), await ev('return window.__joined.join();'));
+      await sleep(450);
+      /* a map a player made, off the picker's own shelf, and back */
+      await ev(`const m = await import('/src/trackbuilder/storage.js'); m.saveTrack(${JSON.stringify(saved)}); return 1;`);
+      await press(ev, 'mg-gtring');
+      await up(at);
+      for (let i = 0; i < 8; i += 1) {
+        await page.tap('ArrowRight');
+      }
+      check('the last card is what players made, never locked', await ev(card) === 'Your maps and tracks' && await ev("return document.querySelector('.tp-page .qp-fly').textContent;") === 'Choose a map');
+      await page.tap('Enter');
+      check('which is the map picker\'s own shelf', await until("const u = window.__ui; return u.screen === 'freestyle' && Boolean(u.picker) && u.pickerEntries().length >= 2;", 20000), await ev("return window.__ui.screen;"));
+      const shelf = await ev("const u = window.__ui; return u.pickerEntries().map((e) => e.name + (u.driveCant(e) ? ' no' : '')).join(', ');");
+      check('with the player\'s own maps first and none of ours', /^Your map, My other town/.test(shelf), shelf);
+      await sleep(600);
+      await page.tap('Escape');
+      check('Back is the page it came from', await until(`return Boolean(${P});`, 8000) && await ev(card) === 'Your maps and tracks');
+      await sleep(450);
+      await page.tap('Enter');
+      await until("return window.__ui.screen === 'freestyle';", 8000);
+      await sleep(600);
+      await ev("window.__ui.picker.select('saved:trk-aaaa1111'); return 1;");
+      await page.tap('Enter');
+      check('and one picked is driven, in the race cars', await garage(until) && await ev("const r = window.__ride(); return Boolean(r.here) && window.__map().id === 'built' && /My other town/.test(document.querySelector('.gs.is-setup').textContent);"));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+
+  console.log('tracks: with a pad and nothing else');
+  {
+    const at = await open('/index.html?unlock=1');
+    const { page, ev, until } = at;
+    /* a button, or an axis pushed, for as long as a thumb is: the page is
+     * drawn in software here and a frame can be a fifth of a second, so it is
+     * let go of as soon as it has been seen */
+    const pad = async (what, v = 1) => {
+      await ev(`const p = window.__pad; const n = window.__boot ? window.__boot().frames : 0; ${typeof what === 'number' ? `p.buttons[${what}] = { pressed: true, touched: true, value: 1 };` : `p.axes[${what.slice(1)}] = ${v};`}
+        const end = performance.now() + 3000; while (performance.now() < end && window.__boot && window.__boot().frames < n + 2) await new Promise((r) => setTimeout(r, 5));
+        ${typeof what === 'number' ? `p.buttons[${what}] = { pressed: false, touched: false, value: 0 };` : `p.axes[${what.slice(1)}] = 0;`}
+        const m = window.__boot ? window.__boot().frames : 0; while (performance.now() < end && window.__boot && window.__boot().frames < m + 3) await new Promise((r) => setTimeout(r, 5)); return 1;`);
+      await sleep(60);
+    };
+    try {
+      await ev('window.__plugPad(); await new Promise((r) => setTimeout(r, 1200)); return 1;');
+      await press(ev, 'mg-drive');
+      check('the page is up', await up(at));
+      await sleep(400);
+      const seen = [];
+      for (const [what, v] of [[15], ['a0', 1], ['a2', 1], [14], ['a0', -1], ['a2', -1]]) {
+        await pad(what, v);
+        seen.push(await ev(card));
+      }
+      check('its arrows and both its sticks walk the tracks', new Set(seen.slice(0, 3)).size === 3 && seen[5] === 'Drift Matsuri' && seen[3] === seen[1], seen.join(', '));
+      await pad(13);
+      const down = await ev(`return ${on};`);
+      check('down is the yellow button', /qp-fly/.test(down), down);
+      await pad(12);
+      await pad(1);
+      check('B is Back', await until(`return !${P};`, 5000));
+      await sleep(600);
+      await press(ev, 'mg-drive');
+      await up(at);
+      await sleep(400);
+      await pad(0);
+      check('and A gets in the car', await garage(until) && await ev("return window.__map().id === 'drift';"));
+      /* the garage's own row */
+      await ev("const r = window.__ride(); r.sheet.at = r.rows().findIndex((q) => q.name === 'Track'); r.sheet.draw(); return 1;");
+      await sleep(300);
+      await pad(0);
+      check('A on the Track row opens the page over the garage', await up(at));
+      check('which wants a track and nothing else', await ev("return [...document.querySelectorAll('.tp-page .qp-caption button')].map((b) => b.textContent).join();") === 'Pick this track,Back');
+      await sleep(300);
+      await pad(15);
+      const to = await ev(card);
+      await pad(0);
+      check('and A picks it, back in the garage', await until(`return !${P} && Boolean(window.__ride().sheet);`, 5000) && await ev("return document.querySelector('.gs.is-setup .gs-open').textContent;") === to, to);
+      check('with nothing loaded for it yet', await ev("return window.__map().id === 'drift' && window.__ride().state === 'garage';"));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+
+  console.log('tracks: by touch, on a phone held upright');
+  {
+    const at = await open('/index.html?unlock=1', { width: 390, height: 844, touch: true });
+    const { page, ev, until } = at;
+    const tap = async (find) => {
+      const p = await ev(`const e = ${find}; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
+      await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] }, page.sessionId);
+      await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, page.sessionId);
+      await sleep(300);
+    };
+    try {
+      await press(ev, 'mg-drive');
+      await up(at);
+      await tap("[...document.querySelectorAll('.tp-card')].find((c) => /Race circuits/.test(c.textContent))");
+      check('a tap picks and does not start', Boolean(await ev(`return Boolean(${P});`)) && await ev(card) === 'Race circuits');
+      check('the circuits have a stretch to pick', await until("const r = [...document.querySelectorAll('.tp-row')]; return r.length === 2 && r[1].querySelector('b').textContent.length > 3;", 20000));
+      const was = await ev("return document.querySelectorAll('.tp-row b')[1].textContent;");
+      await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[1]");
+      const now = await ev("return document.querySelectorAll('.tp-row b')[1].textContent;");
+      check('which its arrow turns, on the outline too', now !== was && await ev("return document.querySelectorAll('.tp-plan path[stroke-dasharray]').length >= 1;"), `${was}, ${now}`);
+      await tap("document.querySelector('.tp-page .qp-fly')");
+      check('and the yellow button is the garage there, on that stretch', await garage(until) && await until(`const r = window.__ride(); return Boolean(r && r.parts && r.C.part === ${JSON.stringify(now)});`, 5000), await ev("const r = window.__ride(); return r && r.C ? r.C.name : '';"));
+      const errs = pageErrors(page);
+      check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function sceneAnywhere() {
   const { playerMaps } = await import('./player-maps.js');
   const docs = playerMaps();
@@ -3110,6 +3276,7 @@ try {
   if (wanted('drivesound')) await sceneDriveSound();
   if (wanted('film')) await sceneFilm();
   if (wanted('anywhere')) await sceneAnywhere();
+  if (wanted('tracks')) await sceneTracks();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('gtfilm')) await sceneGtFilm();

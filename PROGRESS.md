@@ -80783,3 +80783,19 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Latency: no change.
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
+
+## 2026-12-23: the race cars measured part by part, and what that found (draft, not on main)
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this, particularly the car SIM". 15:40Z: "you can ensure the road, and tyre physics and suspe Sion and breaks all compute correctly , you can build a monitoring and measurement rig and tune it against a known good physics and feel".
+- `npm run check:carrig` (`scripts/car-rig.js`): 51 readings of each race car's parts, each against a number that is not ours, with its source and whether it is measured or judged. `check:feel` is the drift thread's half. Before, now and target for all of it: `docs/car-physics-rig.md`.
+- The shared car model can now have, where a car's numbers ask: tyres that roll before they hold, wheels of their own weight on tyres that are springs, roll centres, anti dive, lift and squat, dampers that give over a kerb, a floor that follows the road, a differential of its own off the power. The drift cars' trace is to the last digit what it was until their numbers ask for any of it.
+- FOUND, and in every car since the first: the road's rise under a wheel was held to 3 m/s, so a fast car down a steep hill was pushed up off it by its own dampers. Down 17 in 100 at 216 it carried 1.118 of its weight with its wheels off the road for half a second between them. Held about the hill's own slope now: 1.007, and none. The mount went from 18 walls touched to a clean lap.
+- FOUND by the rig in this night's own work: each wheel weighed half as much again over a crest, because the body it hangs from was taken to stand still for the step. 0.966 of the weight by hand, now 1.000.
+- The four race cars have springs, dampers and bars of their own, set from published targets, a braked tyre gives 0.92 of a leaning one and not 0.83, brakes 11200 N m. 200 to nothing is 80 to 83 m, from 87 to 90.
+- The planned speed knows the lip of a banked trough, where a car is on two wheels for its own length, and the braking in it follows the tyre's number. Every circuit's worth of a pace measured again (`WORTH`, `src/game/gt/race.js`).
+- A rival turning out round a car stalled on the grid slows to a walk until its nose is past the other's side: no touch over 3 m/s in 24 starts on four circuits, where it was 5.4 to 11.8 every time.
+- Laps of the quickest car hardly move: the biggest change is a few tenths. A step of the wheel is answered 0.02 s sooner and the side force is there 0.05 s sooner.
+- TRIED AND TAKEN BACK: the tyres' window narrowed to the maker's 80 to 100 C. The tread sits at 82 to 86 there as it is, and the narrow window failed `check:gt` on tyres that stay where they hold. The window is as it was.
+- WENT WRONG: the new suspension let the body bounce on its tyres after a kerb in a bend, and the long lap had a spin in it for an hour. More of it was the planned speed than the springs.
+- STILL MISSES: two cars put weight on the back pair 0.02 s sooner than the sports car range. Not modelled: fuel, wear, pressure, brake fade, damage. Nobody has driven it.
+- LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Twelve race cars for a sixtieth of a second cost 0.047 ms of script here against 0.058 before (a ratio, no GPU).

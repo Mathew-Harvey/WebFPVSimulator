@@ -813,7 +813,9 @@ async function first() {
       x: R.x[i], z: R.z[i], hx: -R.hz[i], hz: R.hx[i], speed: 0,
     });
     let back = 0;
-    for (let f = 0; f < 60 * 25 && !back; f += 1) {
+    /* (one still slow at the end is watched on: it may be only turning about
+     * in the gravel, and that is no wall) */
+    for (let f = 0; f < 60 * (m.speed < 1.5 ? 34 : 25) && !back; f += 1) {
       race.step(1 / 60, I);
       back = lost.step(I, m, 1 / 60) ? f / 60 : 0;
     }

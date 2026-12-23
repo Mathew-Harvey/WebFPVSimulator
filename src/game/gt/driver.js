@@ -371,8 +371,9 @@ export class Driver {
           mine = Math.abs(across + (his - own) * Math.min(1.2, Math.max(0, g - 4.7) / dv)) < 2;
         }
         if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
-          /* round a car that has stopped, at a walk until it is clear */
-          limit = Math.min(limit, 7 + c.speed);
+          /* round a car that has stopped, at a walk until it is clear, and
+           * slower than that while its own nose is not past the other's side */
+          limit = Math.min(limit, (g < 10 && Math.abs(across) < 2.1 ? 3 : 7) + c.speed);
         } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 11.5) {
           /* turning out from behind it, at a walk: creeping, it comes out by
            * a hand's breadth at a time with ten more waiting behind */

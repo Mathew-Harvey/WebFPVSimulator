@@ -428,7 +428,15 @@ def lay(sources, name, o, margin=420):
     # the laser takes a kerb of a side road or the lip of a culvert for the
     # road, and at eighty metres a second that is a ramp: where a car would be
     # pushed harder than anybody has said it is there, a longer easing
-    pace = np.minimum(78.0**2, 21 / np.maximum(np.interp(np.arange(n), np.arange(n), bend(line)), 1e-4))
+    pace = np.minimum(78.0**2, 21 / np.maximum(bend(line), 1e-4))
+    # and nobody is flat out where the road is straight for a car's length
+    # between two bends: as fast as the last let it leave and the next let
+    # it come
+    for _ in range(2):
+        for j in range(n):
+            pace[j] = min(pace[j], pace[j - 1] + 2 * 7 * STEP)
+        for j in range(n - 1, -1, -1):
+            pace[j] = min(pace[j], pace[(j + 1) % n] + 2 * 13 * STEP)
     for _ in range(5):
         push = np.abs(np.roll(y, -2) - 2 * y + np.roll(y, 2)) / (2 * STEP) ** 2 * pace
         bad = push > o.get('push', 9.4)

@@ -51,7 +51,7 @@ export const VENUES = {
     yard: [35, 5],
     laps: 3,
     pads: [],
-    woods: { tall: [12, 18], apart: 6.6, kinds: [['sugi', 0.55], ['round', 0.94], ['sakura', 1]] },
+    woods: { tall: [12, 18], apart: 6.6, kinds: [['sugi', 0.55], ['round', 0.94], ['sakura', 1]], reach: { high: { close: 4, near: 92 }, medium: { close: 3, near: 70 }, low: { near: 60 } } },
     tones: { grass: [0x6f9448, 0x8fae52], dry: [0xa8a860, 0x8f9a54], bare: 0x9a8468, dust: 0xbdb3a0 },
     words: {
       ring: 'HOSHIZAKA DRIFT PARK', short: 'HOSHIZAKA', straight: 'HOSHIZAKA', one: 'THE DROP', two: 'HOSHIZAKA DRIFT PARK',

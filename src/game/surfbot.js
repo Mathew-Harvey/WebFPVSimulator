@@ -49,7 +49,11 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
  *   run     how often it stops turning and runs in front of the white water,
  *           where the wave crumbles, and `close` how near to it
  *   late    how much later it lets go of the rope
- *   drop    how long it gives itself to get to the bottom, seconds
+ *   drop    how long it gives itself to get to the bottom, seconds. Under one
+ *           is not going there at all: where the barrel is at the take off the
+ *           weight goes back as they stand up, and they pull straight in. Sent
+ *           to the bottom first they came up in front of it, and rode most of a
+ *           wave that is all barrel waiting for one
  */
 const WAY = {
   look: 44, end: 40, last: 62, jump: 0.34, deep: 0, slow: 0, lead: 0, clear: 9, turn: -2.2, top: 0, late: 0, drop: 2.2, run: 0.3, close: 0,
@@ -184,7 +188,7 @@ export class SurfBot {
     switch (this.what) {
       case 'drop':
         st.steer = m.trim(0.02, 0);
-        st.drive = 1;
+        st[W.drop < 1 ? 'stall' : 'drive'] = 1;
         break;
       case 'up': {
         const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill + W.top;
@@ -239,9 +243,12 @@ export class SurfBot {
          * How deep: as deep as they dare, and no deeper than they can get out
          * of before it ends, which is a long way on from the back of a barrel.
          * And not where they are but where they will be: nobody drives when the
-         * lip is over them who has not seen it coming.
+         * lip is over them who has not seen it coming. (`safe` is what somebody
+         * who has to be told gets out of, and the good ones dare a bit more:
+         * kept to it, they sat in the mouth of a big barrel and a clock that
+         * looked at nothing got deeper.)
          */
-        const deep = Math.min(0.7 + 0.65 * skill + W.deep, m.safe);
+        const deep = Math.min(0.7 + 0.65 * skill + W.deep, m.safe * (0.9 + 0.35 * skill));
         const at = ph + clamp(this.gain, -0.6, 0.6) * AHEAD;
         /* a small wave is waited for by all but stopping; a big one runs over
          * anybody who does */
@@ -249,7 +256,7 @@ export class SurfBot {
         const least = W.slow * B.speed || 11.5;
         const slow = W.slow || big ? least : 6;
         const want = clamp((deep - at) * 0.9, -1, 1);
-        st.stall = m.rel > (ph < -0.6 ? slow : least) ? clamp(want * (big ? 1 : 2), 0, 1) : 0;
+        st.stall = m.rel > (ph < -0.6 ? slow : least) ? clamp(want * (big ? 1.6 : 2), 0, 1) : 0;
         st.drive = clamp(-want * 3, 0, 1);
         st.steer = m.trim(ph > 0 ? 0.3 : 0.4, 0);
         break;

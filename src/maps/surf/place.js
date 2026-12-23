@@ -400,6 +400,7 @@ export function buildPlace({ low = false } = {}) {
   const rock = (x, z, r, h, y = -1.4) => {
     B.rocks.push({ x, y, z, r, h, m: 'dhRockGrey', spin: R.range(0, 6.28) });
     B.hidden(x - r * 0.68, y - 3, z - r * 0.62, x + r * 0.68, y + h * 0.62, z + r * 0.62);
+    B.hidden(x - r * 0.44, y + h * 0.6, z - r * 0.42, x + r * 0.44, y + h * 0.92, z + r * 0.42);
   };
   for (let i = 0; i < (low ? 26 : 54); i += 1) {
     const x = -190 + R.range(0, 1) * 330;

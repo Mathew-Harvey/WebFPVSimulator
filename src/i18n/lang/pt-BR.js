@@ -6285,5 +6285,19 @@ export default {
 "srlo6m": "Porcelana",
 "8cnq6f": "Martim-pescador",
 "1xz40td": "Meia-noite",
-"5e7ww8": "Wasabi"
+"5e7ww8": "Wasabi",
+"1kz05ze": "Tem uma corrida rolando.",
+"fkuogf": "Tem uma bateria rolando.",
+"1v574bs": "Filme do seu quad: B te dá um carro quando acabar.",
+"1axkwhv": "Filme do seu quad: B te dá uma bike quando acabar.",
+"1og4rwy": "Filme do seu quad: B te dá uma prancha quando acabar.",
+"of9o5u": "As pistas dos circuitos GT e as costas, recifes e casas dos picos de ondas gigantes:",
+"4qka0q": "A terra atrás dessas ondas:",
+"stowt9": "{0} caiu",
+"k2b6b0": "Saia agora: segure {0}.",
+"1ioe8d4": "Freie e deixe a espuma perseguir você",
+"15mqp4l": "Agora fique logo à frente dela",
+"1o3nlt5": "Freie até a espuma ficar logo atrás de você e depois fique logo à frente dela.",
+"1k5aj43": "Você precisa de {0} para liderar",
+"1fywp01": "Você lidera por {0}"
 };

@@ -12934,7 +12934,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A race is on and this page came in after the lights: it films from its
      * quad, and the car waits for the round to end. */
     if (!from && together && together.roundWatch && together.roundWatch()) {
-      mpSay(RIDE_FILM_ONLY, 4500);
+      mpSay(rideFilmOnly(), 4500);
       return;
     }
     rideLoading = true;
@@ -13255,7 +13255,10 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideToldRoom = '';
   /* Said once a round to a page that came in after the lights. */
   let rideToldFilm = false;
-  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
+  let rideFilmAt = 0;
+  const rideFilmOnly = () => (onWave(view.id) ? 'A heat is on.\nFilm it from your quad: B gets you a board when it is over.'
+    : onHill(view.id) ? 'A race is on.\nFilm it from your quad: B gets you a bike when it is over.'
+      : 'A race is on.\nFilm it from your quad: B gets you a car when it is over.');
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13276,10 +13279,15 @@ export async function boot({ loading, bootStart, mapId }) {
     const watch = Boolean(together.roundWatch && together.roundWatch());
     if (!watch) {
       rideToldFilm = false;
+      rideFilmAt = 0;
     } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
-      rideToldFilm = true;
+      /* after the room's own welcome, which lies over this line */
+      rideFilmAt = rideFilmAt || performance.now() + 5000;
       rideToldRoom = room.code;
-      mpSay(RIDE_FILM_ONLY, 6000);
+      if (performance.now() > rideFilmAt) {
+        rideToldFilm = true;
+        mpSay(rideFilmOnly(), 6000);
+      }
     }
     if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */

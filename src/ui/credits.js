@@ -493,10 +493,24 @@ export function fillCredits(host, { assetBase = 'assets/credits' } = {}) {
   legal.append(
     document.createTextNode('Betaflight, Track Draw, Grok, Claude, Dutch Drone Squad, and their marks belong to their owners. The channel pictures belong to the pilots. Using them here is credit, not a claim they endorse this page. The partners\' marks belong to the partners, shown with their agreement. WebFPV is free software under '),
     link('https://www.gnu.org/licenses/gpl-3.0.html', 'GPLv3'),
-    /* the open database's own terms ask for this where a player can see it */
-    document.createTextNode('. The roads of the GT circuits are drawn from data by '),
-    link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
     document.createTextNode('.'),
   );
   host.append(legal);
+
+  /* What real roads and real coasts are drawn from, where a player can read
+   * it and in the words each of them asks for: NOTICE has the rest. */
+  const maps = el('p', 'credits-legal');
+  maps.append(
+    document.createTextNode('The roads of the GT circuits, and the coasts, reefs and houses of the Big wave spots:'),
+    document.createTextNode(' \u00a9 '),
+    link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
+    document.createTextNode(', '),
+    link('https://opendatacommons.org/licenses/odbl/', 'Open Database License'),
+    document.createTextNode('. '),
+    document.createTextNode('The land behind those waves:'),
+    document.createTextNode(' '),
+    link('https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM', 'produced using Copernicus WorldDEM-30 \u00a9 DLR e.V. 2010-2014 and \u00a9 Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved'),
+    document.createTextNode('.'),
+  );
+  host.append(maps);
 }

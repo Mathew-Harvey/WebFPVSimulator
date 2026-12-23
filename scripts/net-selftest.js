@@ -1556,6 +1556,8 @@ console.log('the host\'s bots');
     you: 1,
     units: SCALES[0],
     now: () => clock,
+    /* As the session does it with no lap wire on (src/net/room.js). */
+    encode: (out, ...pose) => encodePose(out, SCALES[0], ...pose),
     link: {
       hostId: 1,
       sendJson: (m) => { json.push(m); return true; },

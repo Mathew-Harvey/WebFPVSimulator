@@ -573,7 +573,10 @@ function ship(S, B, low) {
     T.face('dhNet', ...q);
     T.face('dhNet', ...[...q].reverse());
     rod(wall, [N[k][0], dy + 0.14, N[k][1]], [N[j][0], dy + 0.14, N[j][1]], 0.07, 5);
-    B.cap('dhNet', at((E[k][0] + N[k][0]) / 2, dy - 0.02, (E[k][1] + N[k][1]) / 2), at((E[j][0] + N[j][0]) / 2, dy - 0.02, (E[j][1] + N[j][1]) / 2), 0.4, { draw: false });
+    for (const q2 of [0.18, 0.5, 0.82]) {
+      const e = (i) => at(mix(E[i][0], N[i][0], q2), dy - 0.24 + q2 * 0.24, mix(E[i][1], N[i][1], q2));
+      B.cap('dhNet', e(k), e(j), 0.24, { draw: false });
+    }
     /* lamps round the edge, and the legs */
     B.ball(k % 2 ? 'dhYellow' : 'dhTeal', X(E[k][0] * 0.985 + du * 0.015), dy + 0.08, Z(E[k][1] * 0.985), 0.13, 1);
     if (Math.abs(E[k][1]) > 5) {

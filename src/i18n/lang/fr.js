@@ -6285,5 +6285,19 @@ export default {
 "srlo6m": "Porcelaine",
 "8cnq6f": "Martin-pêcheur",
 "1xz40td": "Minuit",
-"5e7ww8": "Wasabi"
+"5e7ww8": "Wasabi",
+"1kz05ze": "Une course est en cours.",
+"fkuogf": "Une série est en cours.",
+"1v574bs": "Filme-la depuis ton quad : B te donne une voiture quand c'est fini.",
+"1axkwhv": "Filme-la depuis ton quad : B te donne un vélo quand c'est fini.",
+"1og4rwy": "Filme-la depuis ton quad : B te donne une planche quand c'est fini.",
+"of9o5u": "Les routes des circuits GT, et les côtes, récifs et maisons des spots de vagues géantes :",
+"4qka0q": "Les terres derrière ces vagues :",
+"stowt9": "{0} chute",
+"k2b6b0": "Sors maintenant : maintiens {0}.",
+"1ioe8d4": "Ralentis et laisse la mousse te poursuivre",
+"15mqp4l": "Maintenant, reste juste devant",
+"1o3nlt5": "Ralentis jusqu'à avoir la mousse juste derrière toi, puis reste juste devant.",
+"1k5aj43": "Il te faut {0} pour mener",
+"1fywp01": "Tu mènes de {0}"
 };

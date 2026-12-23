@@ -346,6 +346,7 @@ function castle(S) {
   for (const u of [-16.2, 6, 16.2, 25.2, 37]) {
     const h = u > 30 ? 13 : (Math.abs(u) > 16 && u < 20 ? 25 : 23);
     box(DARK, u - 0.7, h - 8, -1.5, u + 0.7, h, 1.5);
+    solid(u, 0, 0.7, 1.4, h - 8, h + 0.8);
     for (const v of [-0.95, 0, 0.95]) {
       box('dhPot', u - 0.3, h, v - 0.3, u + 0.3, h + 0.9, v + 0.3);
     }
@@ -740,7 +741,7 @@ const BANSHEE = {
   clouds: { turn: 0.73, flat: 0.72, lift: 46 },
   sea: {
     sky: { sunColor: 0xfff2cc, low: 0xaebabc, high: 0x54697a, mist: 0.06, near: 700, far: 14000 },
-    ink: { deep: 0x07181f, navy: 0x0c2e36, blue: 0x11444a, teal: 0x195c54, green: 0x4c9c78, glow: 0xd4e8a4, foam: 0xf8f8ee, foamShade: 0x93a8b6, line: 0x08161e },
+    ink: { deep: 0x0b2630, navy: 0x103d48, blue: 0x15545a, teal: 0x1f7064, green: 0x4c9c78, glow: 0xd4e8a4, foam: 0xf8f8ee, foamShade: 0x93a8b6, line: 0x08161e },
     bed: { dye: 0.32, surge: 0.95, edge: 1.4, foam: 0.6, shoal: 0x1c5650, shoalLit: 0x2f7c6c, coral: 0x26362a, floor: 0x567664 },
   },
   light: {

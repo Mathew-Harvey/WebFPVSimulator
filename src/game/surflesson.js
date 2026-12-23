@@ -51,10 +51,17 @@ export const MOVES = [
   {
     id: 'flip', key: 'back', says: 'In the air: lean back and flip it', first: { key: 'crouch', then: 'right', says: 'Jump off the lip again, then lean back in the air' },
   },
+  /* Only where the wave crumbles, and there it is what is scored: nobody finds
+   * out by themselves that being chased is what the marks are for. */
+  {
+    id: 'run', key: 'go', says: 'Now stay just ahead of it', runs: true, far: { key: 'back', says: 'Slow down, and let the white water chase you' },
+  },
 ];
 const FIRST = ['rope', 'down', 'up', 'turn'];
 /* How long a move stays up, ticked, before the next. */
 const SHOWN = 1.1;
+/* How long in front of the white water is having done it, s. */
+const RUN_S = 2;
 
 export class SurfLesson {
   constructor(done = []) {
@@ -62,10 +69,14 @@ export class SurfLesson {
     this.now = null;
     this.ring = 0;
     this.tick = 0;
+    /* whether these waves are ones to run ahead of, and whether the white water
+     * is still too far behind for that */
+    this.runs = false;
+    this.far = true;
   }
 
   get over() {
-    return this.done.size >= MOVES.length && this.tick <= 0;
+    return this.tick <= 0 && MOVES.every((m) => this.done.has(m.id) || (m.runs && !this.runs));
   }
 
   skip() {
@@ -88,12 +99,19 @@ export class SurfLesson {
     if (m.state !== 'ride') {
       return null;
     }
+    if (m.tube > 0 && FIRST.every((id) => !left(id))) {
+      /* in there is no place to be told about anything else */
+      return left('tube') ? 'tube' : null;
+    }
     const first = FIRST.find((id) => id !== 'rope' && left(id));
     if (first) {
       return first;
     }
     if (left('tube') && (m.tube > 0 || (pit > 0.6 && m.ph > -3.5))) {
       return 'tube';
+    }
+    if (this.runs && left('run') && !(pit > 0.6)) {
+      return 'run';
     }
     /* a jump is asked for where the lip throws anybody that far, and a flip
      * where there is time for one: on a mountain neither, and somebody told to
@@ -148,11 +166,16 @@ export class SurfLesson {
       r = m.tube > 0 ? 0.6 + 0.4 * clamp(m.tube) : 0.6 * clamp((m.ph + 3.2) / 3.6);
     } else if (id === 'air') {
       r = m.state === 'air' ? 0.8 : 0.7 * m.load;
+    } else if (id === 'run') {
+      /* let it come, and then go: told only to go they went, and for the whole
+       * of the wave there was nothing behind them */
+      this.far = this.far ? m.ph < 0.05 : m.ph < -0.6;
+      r = this.far ? 0.4 * clamp((m.ph + 3) / 3) : 0.4 + 0.6 * clamp(m.run / RUN_S);
     } else if (id === 'flip') {
       r = 0.9 * clamp(m.over / 6.28);
     }
     this.ring = r > this.ring ? r : this.ring + (r - this.ring) * Math.min(1, dt * 5);
-    if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9)) {
+    if ((id === 'down' && m.high < 0.28) || (id === 'up' && m.high > 0.6) || (id === 'tube' && m.tube > 0.9) || (id === 'run' && m.run > RUN_S)) {
       this.done.add(id);
       this.tick = SHOWN;
       this.ring = 1;

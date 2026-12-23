@@ -995,6 +995,9 @@ function place({ low, coast }) {
     const ty = coast.floor(tx, tz);
     B.cyl('dhTimber', [tx, ty - 0.6, tz], [tx, ty + 3.4, tz], 2.2, low ? 10 : 18);
     B.cyl('dhRoofTin', [tx, ty + 3.4, tz], [tx, ty + 3.7, tz], 2.35, low ? 10 : 18);
+    for (const [u, v] of [[2.1, 0.9], [1.6, 1.6], [0.9, 2.1]]) {
+      B.hidden(tx - u, ty - 0.6, tz - v, tx + u, ty + 3.7, tz + v, 'wall', 'tank');
+    }
     truck(x - 11, z - 8, 0.6, 'dhRed');
   }
 
@@ -1038,6 +1041,14 @@ function place({ low, coast }) {
   }
   return {
     B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: B.spawn, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
+    /* the stream, for a quad that goes into it */
+    wet: (x, y, z) => {
+      if (y > 16 || x < 432 || x > 584 || z < 160 || z > 346) {
+        return false;
+      }
+      const [d, bed] = offLine(STREAM, x, z);
+      return d < 3.9 && y < bed - 0.1;
+    },
   };
 }
 

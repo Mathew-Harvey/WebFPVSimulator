@@ -267,8 +267,10 @@ function crumble(S, edge, o) {
      * the ground under it has not come up yet */
     if (i % (low ? 1 : 3) === 0) {
       const w = low ? st * 0.55 : st * 1.6;
-      for (const [v0, v1] of [[0, 0.3], [0.3, 0.7], [0.7, 1]]) {
-        const p = a.pts[LV.findIndex((v) => v >= v1 - 0.03)];
+      for (const [v0, v1] of low ? [[0, 0.2], [0.2, 0.5], [0.5, 0.84], [0.84, 1]] : [[0, 0.09], [0.09, 0.18], [0.18, 0.3], [0.3, 0.53], [0.53, 0.7], [0.7, 0.86], [0.86, 1]]) {
+        /* as far out as the face is in the middle of the step */
+        const [u, o2] = [a.pts[LV.findIndex((v) => v >= v0 - 0.01)], a.pts[LV.findIndex((v) => v >= v1 - 0.01)]];
+        const p = [(u[0] + o2[0]) / 2, 0, (u[2] + o2[2]) / 2];
         const c = 2.4;
         S.B.hidden(p[0] - a.nx * c - (Math.abs(a.nz) * w + Math.abs(a.nx) * c), mix(a.y0, a.y1, v0), p[2] - a.nz * c - (Math.abs(a.nx) * w + Math.abs(a.nz) * c), p[0] - a.nx * c + (Math.abs(a.nz) * w + Math.abs(a.nx) * c), mix(a.y0, a.y1, v1) - 0.15, p[2] - a.nz * c + (Math.abs(a.nx) * w + Math.abs(a.nz) * c), 'wall', 'cliff');
       }
@@ -419,6 +421,8 @@ function stone(S, x, y, z, r, m) {
     }
   }
   shell(S, m, [x, y, z], [[v[4], v[5], v[6], v[7]], ...[0, 1, 2, 3].map((i) => [v[i], v[(i + 1) % 4], v[4 + ((i + 1) % 4)], v[4 + i]])]);
+  const [ex, ez] = [(Math.abs(c) * w + Math.abs(s) * d) * 0.8, (Math.abs(s) * w + Math.abs(c) * d) * 0.8];
+  S.B.hidden(x - ex, y - h, z - ez, x + ex, y + h * 0.9, z + ez, 'wall', 'stone');
 }
 
 /* A pad of leaves with an underside, for a tree somebody can fly under. */
@@ -508,6 +512,12 @@ function dish(S, x, y, z, r, az, el, post = r * 1.1) {
     S.B.cyl('dhMetal', T.at(...at(r * 0.56, Math.cos(t) * r * 0.9, Math.sin(t) * r * 0.9)), T.at(...f), Math.max(0.05, w * 0.3), 4);
   }
   S.B.ball('dhMetal', ...T.at(...f), Math.max(0.16, r * 0.075), 1);
+  for (const q of S.low ? [0.8] : [0.55, 0.82]) {
+    const rim = (i) => T.at(...at(r * 0.2 + 0.42 * r * q * q, Math.cos((i * Math.PI) / 4) * r * q, Math.sin((i * Math.PI) / 4) * r * q));
+    for (let i = 0; i < 8; i += 1) {
+      S.B.cap('dhMetal', rim(i), rim(i + 1), r * 0.15, { draw: false });
+    }
+  }
   const o = T.at(...at(r * 0.36, 0, 0));
   S.B.hidden(x - r * 0.4, y - 0.4, z - r * 0.4, x + r * 0.4, y + up - r * 0.2, z + r * 0.4, 'wall', 'dish');
   S.B.hidden(o[0] - r * 0.62, o[1] - r * 0.6, o[2] - r * 0.62, o[0] + r * 0.62, o[1] + r * 0.6, o[2] + r * 0.62, 'wall', 'dish');
@@ -563,7 +573,7 @@ function radome(S, x, y, z, r) {
       }
     }
   }
-  for (const [k, a, b] of [[0.62, -0.75, -0.35], [0.88, -0.35, 0.4], [0.62, 0.4, 0.78], [0.3, 0.78, 0.96]]) {
+  for (const [k, a, b] of [[0.66, -0.75, -0.5], [0.86, -0.5, -0.2], [0.97, -0.2, 0.2], [0.9, 0.2, 0.44], [0.76, 0.44, 0.66], [0.55, 0.66, 0.85], [0.3, 0.85, 0.97]]) {
     S.B.hidden(x - r * k * 0.8, y + r * a, z - r * k * 0.8, x + r * k * 0.8, y + r * b, z + r * k * 0.8, 'wall', 'radome');
     S.B.hidden(x - r * k, y + r * a, z - r * k * 0.42, x + r * k, y + r * b, z + r * k * 0.42, 'wall', 'radome');
     S.B.hidden(x - r * k * 0.42, y + r * a, z - r * k, x + r * k * 0.42, y + r * b, z + r * k, 'wall', 'radome');
@@ -928,6 +938,8 @@ function place({ low, coast }) {
     for (const [x, z, h] of [[1596, -368, 9], [838, -276, 7]]) {
       B.cyl('dhConcrete', [x, 3, z], [x, 5.6, z], 1.9, 10);
       B.cyl('dhWhite', [x, 5.6, z], [x, 5.6 + h, z], 0.75, 10);
+      B.cap('dhWhite', [x, 3, z], [x, 5, z], 1.7, { draw: false });
+      B.cap('dhWhite', [x, 5.6, z], [x, 5.6 + h, z], 0.72, { draw: false });
       B.cyl('dhTorii', [x, 5.6 + h * 0.42, z], [x, 5.6 + h * 0.66, z], 0.78, 10);
       B.cyl('dhMetal', [x, 5.6 + h, z], [x, 5.75 + h, z], 1.2, 10);
       B.cyl('dhWindowLit', [x, 5.75 + h, z], [x, 6.7 + h, z], 0.46, 8);

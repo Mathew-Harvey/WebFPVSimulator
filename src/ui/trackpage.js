@@ -302,10 +302,18 @@ const CSS = `
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
-@media (max-width: 640px), (max-height: 520px) { .tp-plan.is-wave text { font-size: 17px; } .tp-plan.is-wave .tp-boat { stroke-width: 2.4; } }
+/* a chart is wide, and is read by its words and its boats */
+@media (max-height: 520px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 138px minmax(0, 1fr); } }
+@media (max-width: 640px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 112px minmax(0, 1fr); } }
+@media (max-width: 640px), (max-height: 520px) { .tp-best.is-none { margin-left: 0; } .tp-plan.is-wave text { font-size: 15px; } .tp-plan.is-wave .tp-boat { stroke-width: 2.4; } }
 @media (max-width: 380px) { .tp-card > b { font-size: 11px; } }
 @media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
-@media (max-width: 640px) and (max-height: 700px) { .tp-card, .tp-cards.is-few .tp-card { height: 46px; } .tp-info p { display: none; } .tp-plan { height: 60px; } }
+@media (max-width: 640px) and (max-height: 700px) {
+  .tp-page .qp-kicker { display: none; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; } .tp { gap: 11px; padding: 10px 11px 12px; }
+  .tp-info p { display: none; } .tp-plan { height: 64px; } .tp-info:not(.is-plain) { gap: 3px 12px; padding: 6px 10px 7px; } .tp-facts b { font-size: 16px; }
+  .tp-pic h3 { font-size: 23px; bottom: 7px; -webkit-text-stroke-width: 5px; } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; }
+  .tp-page .qp-caption { gap: 8px; padding: 8px 11px; } .tp-page .qp-btn.qp-fly { min-height: 46px; } .tp-page .qp-btn { min-height: 42px; padding-block: 5px; }
+}
 `;
 
 /* ------------------------------------------------------------- drawings */
@@ -325,6 +333,7 @@ function drawPlan(host, p, part) {
   host.replaceChildren();
   host.parentNode.classList.toggle('is-plain', !p);
   host.classList.toggle('is-wave', Boolean(p && p.wave));
+  host.parentNode.classList.toggle('is-chart', Boolean(p && p.wave));
   if (!p) {
     return;
   }

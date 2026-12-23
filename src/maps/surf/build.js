@@ -431,7 +431,14 @@ export async function buildBreak(def, shell, onProgress, options) {
   const surfers = buildSurfers(water, low);
   map.scene.add(surfers.group);
   await step(0.8, 'Sending the first surfers out');
-  surfers.learn();
+  /* half a second of rides to work out, and the page breathes between: all in
+   * one go the bar stopped, and so did whatever else the page was at */
+  while (!surfers.learnt()) {
+    surfers.learnSome(14);
+    await new Promise((go) => {
+      setTimeout(go, 0);
+    });
+  }
   const crowds = place.people.length ? crowdsOf(place.people) : [];
 
   /* WHAT THE LENS SEES OF THE WAVES, THE BOATS AND THE FAR LAND. three asks it
@@ -444,7 +451,7 @@ export async function buildBreak(def, shell, onProgress, options) {
   map.scene.onBeforeRender = (r, s, camera) => {
     cone.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const eye = shell.camera.position;
-    sea.cull(cone, eye);
+    sea.cull(cone, eye, camera);
     const [few, plain] = PLAIN[low ? 'low' : 'high'];
     for (const q of squares) {
       const d = q.box.distanceToPoint(eye);
@@ -477,11 +484,14 @@ export async function buildBreak(def, shell, onProgress, options) {
     } else if (clock.from) {
       clock.t = clock.from();
     } else if (!clock.hold && clock.last >= 0) {
-      clock.t += Math.min(0.1, Math.max(0, (now - clock.last) / 1000));
+      /* a room's sea goes on while a slow page draws, so all of it counts */
+      const dt = Math.min(clock.share ? 2 : 0.1, Math.max(0, (now - clock.last) / 1000));
+      clock.t += dt;
       if (clock.share) {
-        /* nudged to the room's sea and never jumped, unless it is far out */
+        /* nudged to the room's sea and never jumped, unless it is far out: as
+         * much a second however many pictures that second has */
         const off = clock.share() - clock.t;
-        clock.t += Math.abs(off) > 0.5 ? off : off * 0.05;
+        clock.t += Math.abs(off) > 0.5 ? off : off * Math.min(1, dt * 3);
       }
     }
     clock.last = now;
@@ -679,7 +689,7 @@ export async function buildBreak(def, shell, onProgress, options) {
     people: [],
     clear: (a, b) => clearOf(brk, a, b, clock.t),
     /* whether a place is under the water, for a quad */
-    wet: (x, y, z) => y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet,
+    wet: (x, y, z) => (y < brk.size.h * 1.35 && brk.depth(x, y, z, clock.t).wet) || Boolean(place.wet && place.wet(x, y, z)),
     fleet,
     /* who a quad has flown into, or null: a surfer is solid too */
     hit(x, y, z) {
@@ -703,6 +713,8 @@ export async function buildBreak(def, shell, onProgress, options) {
       }
     },
     clock,
+    /* where a quad takes off, which is where the film's long lens stands */
+    spawn: place.spawn,
     setSize,
     get brk() { return brk; },
     get spray() { return water.spray; },

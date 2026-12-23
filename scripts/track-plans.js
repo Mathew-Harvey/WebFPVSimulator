@@ -4,9 +4,13 @@
  * and of every wave, from its coast, its reef and a ride somebody took on it.
  * The circuits have theirs already, src/game/gt/plans.js.
  *
- *   node scripts/track-plans.js > src/ui/trackplans.js
+ *   node scripts/track-plans.js            writes src/ui/trackplans.js
+ *   node scripts/track-plans.js --check    says whether it is as it would be
  *
- * A new track: one more line in DRAWN below, or in WAVES, and run it again.
+ * It is written beside and moved into place once every track is drawn, so a
+ * run that fails leaves the page the plans it had. A new track: one more line
+ * in DRAWN below, or in WAVES, and run it again. The waves are to be run again
+ * when the way they ride is changed: the line on each is a ride.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -24,8 +28,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { driftCourse } from '../src/game/drift/course.js';
 import { courseOf } from '../src/maps/downhill/course.js';
 import { trafficOf } from '../src/maps/built/traffic.js';
@@ -68,6 +73,7 @@ const DRAWN = {
  * the picture and the land at the top, so a right goes to the right. `at` is
  * the middle of what is shown and `wide` how much of the coast that is, metres:
  * each its own, close enough to see the ride and far enough to know the shore.
+ * A ride that would leave the picture moves it, by no more than it must.
  * `shoal` is how deep the water is over what stands the wave up.
  *
  * All of it is the game's own: the ground a quad lands on, the depths the sea
@@ -82,7 +88,7 @@ const WAVES = {
   surffog: { at: [60, -130], wide: 1180, shoal: 11 },
   surfniho: { at: [140, 20], wide: 1300, shoal: 13 },
   surfbanshee: { at: [70, 0], wide: 800, shoal: 7 },
-  surfmotu: { at: [305, 70], wide: 1540, shoal: 4 },
+  surfmotu: { at: [420, 90], wide: 1960, shoal: 4 },
   surfstair: { at: [25, 0], wide: 740, shoal: 12 },
 };
 const W = 200;
@@ -142,8 +148,32 @@ function outlines(f, nx, nz) {
 const areaOf = (P) => Math.abs(P.reduce((s, p, i) => s + p[0] * P[(i + 1) % P.length][1] - p[1] * P[(i + 1) % P.length][0], 0)) / 2;
 
 async function wave(id) {
-  const { at: [cx, cz], wide, shoal } = WAVES[id];
+  /* THE LINE: of the six that are ridden, the longest that was made */
+  const brk = makeBreak('heavy', SPOTS[id] || RYUJIN);
+  const ride = takesOf(brk).filter((t) => t.made).map((t) => {
+    const P = [];
+    const wide1 = t.rows.length / t.n;
+    for (let i = 0; i < t.n; i += 1) {
+      const R = t.rows.subarray(i * wide1);
+      const time = t.k * brk.period + t.from + i / 30;
+      if (time >= t.k * brk.period + t.go && R[12] < 3) {
+        P.push([R[0] + brk.raw.crestX(t.k, time), R[2] * brk.dir]);
+      }
+    }
+    return P;
+  }).sort((a, b) => Math.abs(b[b.length - 1][1] - b[0][1]) - Math.abs(a[a.length - 1][1] - a[0][1]))[0];
+  const { at, wide, shoal } = WAVES[id];
   const k = W / wide;
+  /* the ride and its arrow stay clear of the edge */
+  const hold = (c, half, all) => {
+    const [lo, hi] = [Math.min(...all), Math.max(...all)];
+    if (hi - lo > 2 * half) {
+      throw new Error(`${id}: the ride is longer than its picture, make \`wide\` more`);
+    }
+    return Math.max(hi - half, Math.min(lo + half, c));
+  };
+  const cx = hold(at[0], (H / 2 - 10) / k, ride.map((q) => q[0]));
+  const cz = hold(at[1], (W / 2 - 10) / k, ride.map((q) => q[1]));
   /* the world's x is up the picture and its z is across it */
   const put = (x, z) => [(z - cz) * k + W / 2, H / 2 - (x - cx) * k];
   const from = (px, py) => [cx + (H / 2 - py) / k, cz + (px - W / 2) / k];
@@ -189,25 +219,7 @@ async function wave(id) {
   const near = 3 / k;
   const over = [[0, 0], [near, 0], [-near, 0], [0, near], [0, -near], [near, near], [near, -near], [-near, near], [-near, -near]];
   const reef = shape((x, z) => shoal - over.reduce((s, [a, b]) => s + depth(x + a, z + b), 0) / 9, 60, 0.9);
-  /* THE LINE: of the six that are ridden, the longest that was made */
-  const brk = makeBreak('heavy', SPOTS[id] || RYUJIN);
-  const ride = takesOf(brk).filter((t) => t.made).map((t) => {
-    const P = [];
-    const wide1 = t.rows.length / t.n;
-    for (let i = 0; i < t.n; i += 1) {
-      const R = t.rows.subarray(i * wide1);
-      const time = t.k * brk.period + t.from + i / 30;
-      if (time >= t.k * brk.period + t.go && R[12] < 3) {
-        P.push([R[0] + brk.raw.crestX(t.k, time), R[2] * brk.dir]);
-      }
-    }
-    return P;
-  }).sort((a, b) => Math.abs(b[b.length - 1][1] - b[0][1]) - Math.abs(a[a.length - 1][1] - a[0][1]))[0];
   const line = thin(ride.map((q) => put(...q)), 0.5);
-  const out = line.filter(([a, b]) => a < 8 || b < 8 || a > W - 8 || b > H - 8).map((p) => from(...p).map(Math.round));
-  if (out.length) {
-    throw new Error(`${id}: the ride goes off its picture at ${JSON.stringify(out)}: move \`at\` or make \`wide\` more`);
-  }
   /* THE CHANNEL is where the boats lie, or the skis where nobody has a boat */
   const some = (kinds) => boats.filter((b) => kinds.includes(b.kind)).map((b) => put(b.x, b.z)).filter(([a, b]) => a > 6 && a < W - 6 && b > 6 && b < H - 6);
   let lie = some(['launch', 'cruiser', 'rib', 'wasen']);
@@ -223,7 +235,8 @@ async function wave(id) {
   return `  ${id}: {\n    wave: ${brk.dir}, w: ${W}, h: ${H}, boats: ${JSON.stringify(apart)},\n    land: '${land}',\n    reef: '${reef}',\n    d: 'M${q(line)}',\n  },`;
 }
 
-const licence = readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(9, 25).join('\n');
+const own = readFileSync(new URL(import.meta.url), 'utf8');
+const licence = own.slice(own.indexOf(' * This file is part of'), own.indexOf('*/') + 2);
 const out = [];
 for (const [id, of] of Object.entries(DRAWN)) {
   const { pts, closed, length, turns, drop } = of();
@@ -244,4 +257,12 @@ for (const id of Object.keys(VENUES)) {
 for (const id of Object.keys(WAVES)) {
   out.push(await wave(id));
 }
-console.log(`/*\n * The tracks from above, for the page they are picked on: written by\n * scripts/track-plans.js from the roads themselves. Run it again and do not\n * edit it. \`m\` is how long one is, \`drop\` how far down it goes, metres. A\n * \`wave\` breaks right (1) or left (-1), over its \`reef\`, off its \`land\`. The\n * coasts are drawn from open surveys: see NOTICE.\n *\n${licence}\n\nexport const TRACK_PLANS = {\n${out.join('\n')}\n};`);
+const text = `/*\n * The tracks from above, for the page they are picked on: written by\n * scripts/track-plans.js from the roads themselves. Run it again and do not\n * edit it. \`m\` is how long one is, \`drop\` how far down it goes, metres. A\n * \`wave\` breaks right (1) or left (-1), over its \`reef\`, off its \`land\`. The\n * coasts are drawn from open surveys: see NOTICE.\n *\n${licence}\n\nexport const TRACK_PLANS = {\n${out.join('\n')}\n};\n`;
+const file = fileURLToPath(new URL('../src/ui/trackplans.js', import.meta.url));
+if (process.argv.includes('--check')) {
+  const same = readFileSync(file, 'utf8') === text;
+  console.log(same ? 'the plans are as the tracks are' : 'the tracks have moved: run node scripts/track-plans.js');
+  process.exit(same ? 0 : 1);
+}
+writeFileSync(`${file}.new`, text);
+renameSync(`${file}.new`, file);

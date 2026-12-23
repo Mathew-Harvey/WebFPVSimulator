@@ -3072,7 +3072,19 @@
       .surf-goals { margin: 2px 0 12px; font: 800 14px/1.3 var(--ui-font); } .surf-goals > b { display: block; margin-bottom: 3px; font: 900 italic 14px/1.3 var(--ui-font); }
       .surf-goal { position: relative; padding: 2px 0 2px 22px; } .surf-goal::before { content: ''; position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border: 3px solid var(--ri); box-sizing: border-box; }
       .surf-goal.is-done::before { background: #2bc3a4; } .surf-heat .surf-goal { margin: 5px 8px 0; padding-left: 20px; font: 900 italic 14px/1.3 var(--ui-font); }
-      .surf-hud .ride-tip { bottom: 92px; font-size: 16px; }
+      .surf-hud .ride-tip { bottom: 84px; font-size: 16px; max-width: min(600px, 44vw); text-wrap: balance; }
+      .surf-hud .ride-tip.is-now { background: #ff6f5e; font-size: clamp(17px, 2vw, 28px); }
+      /* a shout keeps off the marks, and off the buttons across from them */
+      .surf-hud .ride-flash:where(:not(.is-small, .is-long)) { font-size: clamp(34px, 5.6vw, 84px); }
+      @media (min-width: 761px) and (min-height: 481px) { .surf-hud .ride-flash { left: 254px; right: 254px; }
+        /* through their own eyes the board is where the tips are, so the tips go up */
+        .surf-hud.is-eyes:not(.is-over) .ride-tip { bottom: auto; top: 40px; max-width: min(520px, 37vw); } .surf-hud.is-eyes:not(.is-over) .ride-flash { top: 24%; }
+        /* the marks on the left and whoever got them on the right of them */
+        @media not all and (pointer: coarse) { .surf-hud .surf-heat { left: 22px; bottom: 56px; transform: rotate(-1deg); } .surf-hud.is-over .ride-tip { left: 75%; bottom: 26px; } }
+        /* and a shout goes under a card there is to read */
+        .surf-hud.is-taught:not(.is-over) .ride-flash { top: 24%; }
+        /* after a fall: what it was, what to do about it, and whoever fell, one under the other */
+        .surf-hud.is-over .ride-flash { top: 5%; font-size: clamp(28px, 3.8vw, 56px); } .surf-hud.is-over .surf-note { top: 18%; } }
       /* a move to learn: its key in a ring that fills as it is made */
       .surf-learn { position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(-.6deg); display: flex; align-items: center; gap: 14px; max-width: min(520px, 46vw); padding: 9px 14px 9px 10px; background: var(--cream); color: var(--ri); border: 4px solid var(--ri); box-shadow: 6px 6px 0 var(--ri); }
       .surf-learn[hidden] { display: none; }

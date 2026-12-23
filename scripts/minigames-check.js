@@ -2685,12 +2685,15 @@ async function sceneSurfSave() {
     await page.tap('Enter');
     const done = await ev(`${R} const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); const real = r.read;
       r.read = () => b.think(r.model, 1 / 60, r.t); let n = 0; window.__seen = [];
-      while (r.state !== 'done' && n < 12000) { r.frame(1000 / 60, null, false); n += 1; const q = r.take[r.take.length - 1]; if (n % 131 === 0 && r.state === 'ride' && q) window.__seen.push([q.w, q.t, q.x, q.y, q.z]); if (n % 200 === 0) await new Promise((k) => setTimeout(k, 0)); }
+      while (r.state !== 'done' && n < 12000) { r.frame(1000 / 60, null, false); n += 1; const q = r.take[r.take.length - 1]; if (n % 47 === 0 && r.state === 'ride' && q) window.__seen.push([q.w, q.t, q.x, q.y, q.z]); if (n % 200 === 0) await new Promise((k) => setTimeout(k, 0)); }
       r.read = real; return { state: r.state, n };`);
     check('a heat is surfed', done.state === 'done', JSON.stringify(done));
     await page.tap('KeyF');
     check('its film is up, with Save film on it', await until("return [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent));", 5000));
-    const off = await ev(`${R} r.screen.setPlaying(false); let worst = 0; let n = 0; const S = r.people.self; for (const [w, t, x, y, z] of window.__seen) { const q = r.film.find((f) => f.w === w && f.t >= t - 1e-6); if (!q) continue; r.screen.seek(q.at * 1000); r.playEdit(0); n += 1; worst = Math.max(worst, Math.hypot(S.x - r.at.brk.crestX(q.k, r.t) - x, S.y - y, S.z - z)); } return [n, worst];`);
+    /* the film is a cut of the heat: a moment it leaves out has nothing to be held
+     * to, and the best of it is shown again at the end, which is not the clock's
+     * first time there */
+    const off = await ev(`${R} r.screen.setPlaying(false); let worst = 0; let n = 0; const S = r.people.self; for (const [w, t, x, y, z] of window.__seen) { const q = r.film.find((f) => f.w === w && !f.again && f.t >= t - 1e-6); if (!q || q.t - t > 0.05) continue; r.screen.seek(q.at * 1000); r.playEdit(0); n += 1; worst = Math.max(worst, Math.hypot(S.x - r.at.brk.crestX(q.k, r.t) - x, S.y - y, S.z - z)); } return [n, worst];`);
     check('it is the actual heat: the surfer is where they were', off[0] > 20 && off[1] < 0.4, off.join(' and '));
     check('with slow parts in it', await ev(`${R} return r.film.some((q) => q.pace < 0.6) && r.film.some((q) => q.pace > 0.99);`));
     /* a couple of seconds of it, or this check is an hour of drawing */

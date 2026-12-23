@@ -109,8 +109,8 @@ const CSS = `
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 /* a finger is no smaller for the page being tight */
 @media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-acts button { min-height: 44px; } }
-@media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
-@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } }
+@media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row button.gs-open { height: auto; min-height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
+@media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } .gs .gs-more button { padding-inline: 1px; font-size: 11px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {

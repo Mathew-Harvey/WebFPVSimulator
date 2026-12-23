@@ -352,7 +352,18 @@ export class Shore {
       }
       T.box(roof, -w - 0.3, 2.5, -d - p - 0.3, w + 0.3, 2.64, -d + 0.05, true);
     }
-    this.solid(x, z, w, d, yaw, y + foot, y + h + (top === 'flat' ? 0.5 : rise * 0.55), 'house');
+    /* solid in two steps, the upper half as deep, so that the ridge stops a
+     * quad and the air over the eaves does not */
+    this.solid(x, z, w, d, yaw, y + foot, y + h + (top === 'flat' ? 0.5 : rise * 0.36), 'house');
+    if (top !== 'flat') {
+      this.solid(x, z, top === 'hip' ? Math.max(0.8, w - d * 0.5) : w, d * 0.5, yaw, y + h + rise * 0.3, y + h + rise * 0.88, 'roof');
+    }
+    if (o.chimney) {
+      for (const s of o.chimney > 1 ? [-1, 1] : [1]) {
+        const [cx, cz] = [x + s * (w - 0.9) * Math.cos(yaw), z + s * (w - 0.9) * Math.sin(yaw)];
+        this.B.hidden(cx - 0.42, y + h, cz - 0.42, cx + 0.42, y + h + rise + 1.4, cz + 0.42, 'wall', 'chimney');
+      }
+    }
     return { y, h: h + (top === 'flat' ? 0.5 : rise) };
   }
 
@@ -365,8 +376,8 @@ export class Shore {
       x, y: y - 0.3, z, h, a, k, near, spin: R.range(0, 6.28), deep: R.chance(0.4),
     };
     this.palms.push(p);
-    this.B.cap('dhPalmTrunk', [x, y - 0.3, z], [x + Math.cos(a) * k * 0.4, y + h * 0.55, z + Math.sin(a) * k * 0.4], 0.24, { draw: false });
-    this.B.cap('dhPalmTrunk', [x + Math.cos(a) * k * 0.4, y + h * 0.55, z + Math.sin(a) * k * 0.4], [x + Math.cos(a) * k, y + h, z + Math.sin(a) * k], 0.24, { draw: false });
+    this.B.cap('dhPalmTrunk', [x, y - 0.3, z], [x + Math.cos(a) * k * 0.3, y + h * 0.55, z + Math.sin(a) * k * 0.3], 0.24, { draw: false });
+    this.B.cap('dhPalmTrunk', [x + Math.cos(a) * k * 0.3, y + h * 0.55, z + Math.sin(a) * k * 0.3], [x + Math.cos(a) * k, y + h, z + Math.sin(a) * k], 0.24, { draw: false });
     return p;
   }
 
@@ -942,15 +953,29 @@ export function strata(S, line, o) {
     const out = sum / tall;
 /* solid: the ground is behind it, so a row of boxes along the face */
     const n = Math.max(1, Math.round(p.w / 3.4));
-    const thick = Math.min(out + deep, 4.6);
     const hw = p.w / n / 2;
-    const ex = (Math.abs(p.tx) * hw + Math.abs(p.nx) * (thick / 2)) * 0.94;
-    const ez = (Math.abs(p.tz) * hw + Math.abs(p.nz) * (thick / 2)) * 0.94;
-    for (let i = 0; i < n; i += 1) {
-      const u = -p.w / 2 + hw * (2 * i + 1);
-      const v = out - thick / 2;
-      const [cx, cz] = [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v];
-      S.B.hidden(cx - ex, p.y0, cz - ez, cx + ex, p.y1, cz + ez, 'wall', 'cliff');
+    const steps = [];
+    for (const q of p.beds) {
+      const s = steps[steps.length - 1];
+      if (s && q.y0 - s.y1 < 0.1 && Math.abs(q.out - s.out) < 0.7) {
+        s.y1 = q.y1;
+      } else {
+        steps.push({ y0: q.y0, y1: q.y1, out: q.out });
+      }
+    }
+    for (const q of steps) {
+      const thick = Math.min(q.out + deep, 4.6);
+      if (thick < 0.4) {
+        continue;
+      }
+      const ex = (Math.abs(p.tx) * hw + Math.abs(p.nx) * (thick / 2)) * 0.94;
+      const ez = (Math.abs(p.tz) * hw + Math.abs(p.nz) * (thick / 2)) * 0.94;
+      for (let i = 0; i < n; i += 1) {
+        const u = -p.w / 2 + hw * (2 * i + 1);
+        const v = q.out - thick / 2;
+        const [cx, cz] = [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v];
+        S.B.hidden(cx - ex, q.y0, cz - ez, cx + ex, q.y1, cz + ez, 'wall', 'cliff');
+      }
     }
     give.push({ ...p, out, near: Boolean(o.near), rim: Boolean(o.rim) });
   });

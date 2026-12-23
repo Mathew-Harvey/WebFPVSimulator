@@ -6285,5 +6285,19 @@ export default {
 "srlo6m": "Porzellan",
 "8cnq6f": "Eisvogel",
 "1xz40td": "Mitternacht",
-"5e7ww8": "Wasabi"
+"5e7ww8": "Wasabi",
+"1kz05ze": "Ein Rennen läuft.",
+"fkuogf": "Ein Heat läuft.",
+"1v574bs": "Film es von deinem Quad: B gibt dir ein Auto, wenn es vorbei ist.",
+"1axkwhv": "Film es von deinem Quad: B gibt dir ein Bike, wenn es vorbei ist.",
+"1og4rwy": "Film es von deinem Quad: B gibt dir ein Brett, wenn es vorbei ist.",
+"of9o5u": "Die Straßen der GT-Strecken und die Küsten, Riffe und Häuser der Riesenwellen-Spots:",
+"4qka0q": "Das Land hinter diesen Wellen:",
+"stowt9": "{0} stürzt",
+"k2b6b0": "Jetzt raus: Halte {0}.",
+"1ioe8d4": "Bremse und lass dich vom Weißwasser jagen",
+"15mqp4l": "Jetzt bleib knapp davor",
+"1o3nlt5": "Bremse, bis das Weißwasser direkt hinter dir ist, dann bleib knapp davor.",
+"1k5aj43": "Zur Führung fehlt eine {0}",
+"1fywp01": "Du führst mit {0}"
 };

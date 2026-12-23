@@ -1163,6 +1163,7 @@ function place({ low, coast }) {
   const rock = (x, z, r, h, y = coast.floor(x, z) - r * 0.12, m = 'dhRockSand') => {
     B.rocks.push({ x, y, z, r, h, m, spin: R.range(0, 6.28), chunk: cellAt(x, z) });
     B.hidden(x - r * 0.7, y - 1, z - r * 0.64, x + r * 0.7, y + h * 0.68, z + r * 0.64, 'wall', 'rock');
+    B.hidden(x - r * 0.44, y + h * 0.6, z - r * 0.42, x + r * 0.44, y + h * 0.92, z + r * 0.42, 'wall', 'rock');
   };
   const foot = (x, z) => {
     const d = offLine(EDGE, x, z)[0];

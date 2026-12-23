@@ -610,6 +610,7 @@ function place({ low, coast }) {
     const y = Math.max(-0.7, coast.floor(x, z) - 0.4);
     B.rocks.push({ x, y, z, r, h, m: 'dhBasalt', spin: R.range(0, 6.28), chunk: cellAt(x, z) });
     B.hidden(x - r * 0.66, y - 1, z - r * 0.6, x + r * 0.66, y + h * 0.62, z + r * 0.6, 'wall', 'rock');
+    B.hidden(x - r * 0.44, y + h * 0.6, z - r * 0.42, x + r * 0.44, y + h * 0.92, z + r * 0.42, 'wall', 'rock');
   }
 
   /* ---- the beach: everybody sat up the slope of it, looking one way ---- */

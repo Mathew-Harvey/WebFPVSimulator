@@ -64,7 +64,7 @@ import {
 } from './fabric.js';
 import { HORIZONS, horizonMesh } from './horizon.js';
 import { wheelParts } from './sights.js';
-import { sightOf } from '../downhill/sight.js';
+import { liftOver, sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
 import { hourOf, hoursOf } from './hours.js';
 import { SKIES, gradeOf, lightOf } from '../downhill/light.js';
@@ -675,7 +675,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     veil: (fx) => veilInk(map.post, fx), id: ID, course: C, laps: set.laps, ground: G, riders: M, bikes: V ? cars.film : cars, self, spawn: L.spawn, crowds: heardAt([...people, ...B.fans.flatMap((f) => Array.from({ length: 6 }, (_, i) => ({ x: f.x0 + (i + 0.5) * (f.x1 - f.x0) / 6, y: f.y, z: (f.z0 ?? f.z) + (i + 0.5) * ((f.z1 ?? f.z) - (f.z0 ?? f.z)) / 6 })))]), people: crowd.list, clear, lens: () => lensOf(B, clear), lamps, quality: tier, sun: sky.sun.at, stand: set.stand || 0,
   };
   map.attract = {
-    path: lapTour(C), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
+    path: liftOver(lapTour(C), clear), speed: V ? 17 : 24, lookAhead: 42, aimDrop: 2.5,
   };
   map.cardLens = set.lens;
   cars.wear(light);

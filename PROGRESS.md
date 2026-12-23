@@ -81136,6 +81136,31 @@ collect in flight, and the lists are made again on a map's first frame, behind t
 - The one was check 16, that the town is only fetched when it is chosen. It fails on main at 78e55753 the same way. Its two real questions, nothing of the town before it is chosen and the field costing the same after a visit, were answered right in all of these runs. What it could not do was count: the browser keeps 250 of its records of what was fetched and drops the rest, the front page takes over 200, and the town's 72 files came out as 45 on main and 34 here. The run asks for more room first now.
 - With that it counts 72 where the loading bar was told 70, in a town nobody has touched on this branch. `MAP_MODULE_COUNT` says 72. It is the bar's weight and nothing else. No threshold was changed.
 - LATENCY: no change. One number a loading bar is drawn from, and a test.
+
+## 2026-12-24, NIGHT: THE WHOLE SUITE, AND THE TITLE CAMERA OVER THE BIKES' HILLS
+
+Every `check:` and `lint:` script was run once on ab65538a with `npm run verify`, on the coordinator's ask. What it found:
+- OURS, FIXED: `lint:attract`, the title camera in something solid on 42 of 320 steps at Sakamichi Steps. Its line is a closed
+  one and the map gave only the way down, so it closed itself from the finish to the gate straight through the town, and on the
+  way down it met two houses and a row of poles. `courseTour` (downhill/index.js) now lifts the line over whatever stands in it
+  (`clear.over` in sight.js) and flies back up the hill in the open, bowed to one side so that both ends are a turn. 0 of 320 on
+  all ten. The check only walked the maps the web lists, so a track kept for Steam was never tried: it walks them all now.
+- `npm run verify`, check 16, counted 34 of the town's 70 files: the browser keeps 250 names. Mended on the release branch the
+  same hour (0d27b92b), and theirs is the one kept. With it and the camera in, 18 of 18, and one that needs a compiler skipped.
+- FAILING THE SAME WAY ON LIVE MAIN, so not the mini games': check:goats, check:hostwhoop, check:realrow, check:tune,
+  check:wall, check:features (the quad scene's "4 stars", which is drawn as a star now), check:builder (two cases of 67),
+  check:steamfit, check:longflight (frames counted on a processor), lint:input, lint:shell (12 of its 13), lint:nouns (it reads
+  the French "course", a race, as ours). lint:catalog needs Betaflight's source, which is not here.
+- OTHER GAMES': check:steamlock and the thumbs scene of check:features want eight surf spots' films and pictures; lint:attract
+  has Hoshizaka on 2 steps and Squadding Quads Field on 1; lint:shell has the pause list 49 px under the bar at 1280 by 720 where
+  it was 10, from one more row.
+- check:stall failed once beside three other checks (0.051 where live reads 0.02 to 0.034) and then passed twice, three pairs
+  each, with live's own figures.
+
+WENT WRONG: the first lift evened a line up from under a house into the tree over it, so it is done again until nothing is met.
+
+LATENCY: no change. The line is worked out once, while the map loads, and only the title flies it.
+
 ## 2026-12-23, Big wave surfing: the movement measured against real surfing, and what looked false put right (draft, not on main)
 
 The owner: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this".
@@ -81279,6 +81304,15 @@ Checks, on the finished tree: `minigames-check --only=surf,surffilm,surfsave,sur
 passed; `check:surfsolids`, `check:rides`, `check:steamlock`, `check:padnav`, `check:loud`, `lint:i18n`, `lint:preload`,
 `lint:quality` and `net-selftest` passed; `together-shots --only=` surfroom, ribbon, dogfight, downhill, race, gt, surf,
 surffog and surfniho passed. Not run: `npm run verify`.
+
+## 2026-12-23 (night, the release thread): surf's last round and the bikes' camera joined
+
+- Joined: surf's last round (57766703: how the board and the surfer move, eight teaser films, the pad's quick press, the room's clock, the fade on leaving) and the bikes' title camera (df9b2e5f). GT, drift and the bikes' finished rounds were joined earlier the same night.
+- The title camera clipped a bridge, a gantry or a tree on six circuits, two drift places, one surf spot and Squadding Quads Field. The bikes' lift is now `liftOver` in `src/maps/downhill/sight.js` and the circuits use it too; Niho Nui's loop is tighter and the Field's goes higher over one tree.
+- WRONG: `lint:attract` walked every loop in 320 straight steps, so on a lap of 20 km each step was 64 m and cut the corners. A long loop is now walked a sixth of a second at a time. All 76 worlds walked, none clips anything.
+- The pause menu hung 49 px under the command bar at 1280 by 720, one row more than live. Its rows are 4 px shorter there: 1 px now, where live is 10.
+- The eight surf spots' pictures are on `scripts/boardcards.js`'s list, as posed ones.
+- Quad flying timed against live main, paired, drawn in software, noise about 5 percent: the town on Low +1.3 then -3.5 percent with the sides swapped, the yard on Low -0.5, Bardwell's house on Low +1.1, the town on Medium +1.2, the yard on Medium +1.9. Script a frame the same or lower. Draw calls and triangles a frame the same as live's on Low in the town and the yard.
 
 ## 2026-12-23, evening: surf, the stair in Devil's Stair is water and not folded paper
 

@@ -75,7 +75,7 @@ export function sightOf(parts, ground) {
   };
   const d = [0, 0, 0];
   /* a and b are [x, y, z] */
-  return (a, b) => {
+  const clear = (a, b) => {
     for (let k = 0; k < 3; k += 1) {
       d[k] = b[k] - a[k];
     }
@@ -103,4 +103,56 @@ export function sightOf(parts, ground) {
     }
     return true;
   };
+  /*
+   * The height that is clear of everything standing over the square from a to
+   * b, `air` metres round and starting from y: a house is gone over, and a
+   * wire well above is gone under.
+   */
+  clear.over = (a, b, y, air) => {
+    const lo = [Math.min(a.x, b.x) - air, Math.min(a.z, b.z) - air];
+    const hi = [Math.max(a.x, b.x) + air, Math.max(a.z, b.z) + air];
+    const near = new Set();
+    for (let i = Math.floor(lo[0] / CELL); i <= Math.floor(hi[0] / CELL); i += 1) {
+      for (let j = Math.floor(lo[1] / CELL); j <= Math.floor(hi[1] / CELL); j += 1) {
+        for (const q of cells.get(i * 4096 + j) || []) {
+          if (q[0] < hi[0] && q[3] > lo[0] && q[2] < hi[1] && q[5] > lo[1]) {
+            near.add(q);
+          }
+        }
+      }
+    }
+    for (const q of [...near].sort((m, n) => m[1] - n[1])) {
+      if (q[1] < y + air && q[4] > y - air) {
+        y = q[4] + air;
+      }
+    }
+    return y;
+  };
+  return clear;
+}
+
+/*
+ * A closed line of { x, y, z } for the title camera, lifted over whatever
+ * stands in its way: five points early and five late, and the lift is then
+ * evened out over as many, which can only leave it higher. `clear` is
+ * sightOf's.
+ */
+export function liftOver(line, clear) {
+  const N = line.length;
+  const at = (i) => (i + N) % N;
+  const NEAR = Array.from({ length: 11 }, (_, k) => k - 5);
+  /* Again, because a line lifted over a house can come up under a tree. */
+  for (let go = 0; go < 6; go += 1) {
+    const lift = line.map((p, i) => Math.max(
+      clear.over(line[at(i - 1)], p, p.y, 1.5), clear.over(p, line[at(i + 1)], p.y, 1.5),
+    ) - p.y);
+    if (!lift.some((v) => v > 0)) {
+      break;
+    }
+    const wide = lift.map((v, i) => Math.max(...NEAR.map((k) => lift[at(i + k)])));
+    line.forEach((p, i) => {
+      p.y += NEAR.reduce((v, k) => v + wide[at(i + k)], 0) / NEAR.length;
+    });
+  }
+  return line;
 }

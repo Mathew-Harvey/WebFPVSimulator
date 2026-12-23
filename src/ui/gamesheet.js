@@ -127,6 +127,7 @@ const CSS = `
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
   .gs.is-setup, .is-riding .gs { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
+  .is-riding .gs.ride-done { max-height: calc(var(--vh) - 96px); }
   .gs.is-setup .gs-row > b > button.gs-open { min-height: 44px; }
   .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
 }

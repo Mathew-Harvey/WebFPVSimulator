@@ -455,11 +455,13 @@ export class CarFx {
   smoke(x, y, z, vx, vz, much, tint = null, other = false) {
     const h = rand();
     const life = 1.2 + 1.9 * much * (0.7 + 0.6 * h);
+    /* a tyre that has only begun to let go gives a wisp and not a ball of
+     * cloud on its own */
     /* a few big ones among the small, as much cloud between them as if they
      * were all the one size */
     const size = 0.74 + 0.62 * rand() ** 2;
     this.add(x, y, z, vx * 0.28 + (h - 0.5) * 1.8, 0.35 + 0.5 * h, vz * 0.28 + (rand() - 0.5) * 1.8, life,
-      (0.3 + 0.26 * much) * size, 2.6 + 2.8 * much, (rand() - 0.5) * 3, other ? -1 : 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+      (0.22 + 0.34 * much) * size, 0.6 + 4.8 * much, (rand() - 0.5) * 3, other ? -1 : 0, tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
   }
 
   sparks(x, y, z, vx, vz, n) {
@@ -557,13 +559,13 @@ export class CarFx {
         this.lift(key);
       }
       let t = (this.puffT.get(key) || 0) - dt;
-      if (much > 0.07) {
+      if (much > 0.1) {
         /* as many as were due, each back where the wheel was: a slow screen
          * has the same cloud as a fast one */
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
-          t += this.apart + 0.075 * (1 - much);
+          t += this.apart + 0.05 * (1 - much);
         }
         t = Math.max(t, 0);
       } else {

@@ -3312,6 +3312,25 @@ async function sceneGtFilm() {
 /* On the glass: every page fits, every thumb has its pedal. */
 /* A steering wheel in the race car: set up before, so it is there with nothing
  * to press. The set up page itself is the drift cars' check (drivewheel). */
+/* Every circuit up in a page, at the setting with least in it. What is drawn
+ * is made in a page and nowhere else: `check:gt` passed 208 of 208 on a ring
+ * that no longer loaded, for a colour the made up one has not got. */
+async function sceneGtLoad() {
+  console.log('gtload: every circuit comes up');
+  for (const id of ['gtring', 'gteifel', 'gteifelgp', 'gtparco', 'gtardennes', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit']) {
+    const page = await openPage({
+      root: ROOT, width: 480, height: 270, url: `/index.html?map=${id}&fly=1&unlock=1`, seed: ["localStorage.setItem('webfpv.settings.v3', JSON.stringify({ hasFlown: true, graphics: 'low', graphicsAuto: false }));"],
+    });
+    try {
+      const up = await asks(page).until(`return Boolean(window.__map && window.__map() && window.__map().ready && window.__map().id === '${id}');`, 120000);
+      const bad = [...pageErrors(page), ...page.warnings.filter((e) => /GL_INVALID/.test(e))];
+      check(`${id} comes up, with no error and nothing refused by the card`, up && bad.length === 0, bad.slice(0, 1).join('').slice(0, 240));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function sceneGtWheel() {
   console.log('gtwheel: the race car on a force feedback wheel');
   const { page, ev, until } = await garaged({ width: 1280, height: 720 });
@@ -4290,6 +4309,7 @@ try {
   if (wanted('gtsound')) await sceneGtSound();
   if (wanted('gtfilm')) await sceneGtFilm();
   if (wanted('gttouch')) await sceneGtTouch();
+  if (wanted('gtload')) await sceneGtLoad();
   if (wanted('gtwheel')) await sceneGtWheel();
   if (wanted('gttrack')) await sceneGtTrack();
   if (wanted('gtcup')) await sceneGtCup();

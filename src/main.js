@@ -15989,6 +15989,11 @@ export async function boot({ loading, bootStart, mapId }) {
         ui.chaseMeter(chase.view());
         ui.chaseEvents(chaseEvents);
       }
+    }
+    /* The quad's own instruments, on a quad. A game on the ground hides every
+     * one of them and has its own, and working them out under it was a
+     * twentieth of the game's script (the review of 2026-12-23). */
+    if (mode === 'flight' && !rideGame) {
       /* THE HOUSE MAPS READ AS A 1S WHOOP. Nick's and Heads' house are drawn
        * as the whoop and built at S times life size (`hudScale` in
        * ./maps/registry.js), flown on whichever plant is chosen, so the OSD
@@ -16179,6 +16184,7 @@ export async function boot({ loading, bootStart, mapId }) {
      * so calling it in a condition and again in the body would consume it. */
     const guidedText = (
       ui.guided
+      && !rideGame
       /* Steam edition: career. A lesson has its own coach. */
       && !(career && career.owns())
       /* Quad Ball has its own words (the banner and the count) and the

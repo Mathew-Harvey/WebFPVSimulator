@@ -157,7 +157,7 @@ async function whole(name, { ev, errors }, graphics, { sun = true } = {}) {
     const less = (on) => own.forEach(([o, b, f]) => { o.onBeforeRender = on ? b : O.onBeforeRender; o.onAfterRender = on ? f : O.onAfterRender; o.geometry.drawRange.start = 0; o.geometry.drawRange.count = Infinity; });
     const late = all().filter((o) => o.renderOrder >= 19); const at = late.map((o) => o.renderOrder); const early = (on) => late.forEach((o, i) => { o.renderOrder = on ? at[i] - 60 : at[i]; });
     const out = { n: R.length, late: late.length, left: [], sky: [], share: [] };
-    for (const [i, p] of [[-30, 6, 30, 0, 3, 0], [40, 14, 20, 0, 0, 0], [6, 40, -50, 0, 0, 10]].entries()) { __setCam(...p); const t = 5000 + i * 7000; let a = null; let b = null;
+    for (const [i, p] of [[-30, 6, 30, 0, 3, 0], [-90, 2, 70, 0, 30, 0], [6, 40, -50, 0, 0, 10]].entries()) { __setCam(...p); const t = 5000 + i * 7000; let a = null; let b = null;
       for (let k = 0; k < 4 && !(a && a[0] <= a[1] + 0.002 && b[0] <= b[1] + 0.002); k += 1) {
         const x = await eye(t); const nx = __renderStats().triangles; less(false); const y = await eye(t); const ny = __renderStats().triangles; less(true); early(true); const w = await eye(t); early(false); const z = await eye(t);
         const still = off(x, z); if (!a || off(x, y) - still < a[0] - a[1]) { a = [off(x, y), still, +(nx / ny).toFixed(2)]; } if (!b || off(x, w) - still < b[0] - b[1]) { b = [off(x, w), still]; } }

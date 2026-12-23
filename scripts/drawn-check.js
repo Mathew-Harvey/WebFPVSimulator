@@ -226,7 +226,9 @@ async function paint() {
     const with2 = await held(true);
     check('and when the town goes, all of it goes', with2.geometries < with1.geometries + 100 && with2.textures < with1.textures + 25, [with1, with2]);
     const other = await go('ekimae', 'medium', true);
-    check('and a map with no new look has none of it', none(other), other);
+    check('another map has it', other.drawn > 10 && other.keyed > 0 && other.runs > 0, other);
+    const plain = await go('ekimae', 'medium', false);
+    check('and none of it when it is switched off there', none(plain), plain);
     check('no page error', errors().length === 0, errors().slice(0, 2));
   } finally {
     await page.close();

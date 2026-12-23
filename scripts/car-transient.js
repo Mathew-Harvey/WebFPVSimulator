@@ -38,6 +38,7 @@
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { DRIFT_CARS } from '../src/car/specs-drift.js';
 import { GT3_CARS } from '../src/car/specs-gt3.js';
+import { Hold, MOST } from '../src/game/drift/hold.js';
 
 const DEG = 180 / Math.PI;
 const G = 9.81;
@@ -160,6 +161,31 @@ function step(spec, kmh, g) {
   return {
     yaw: at(1, 0.9), side: at(2, 0.9), roll: at(3, 0.9), load: at(4, 0.9), over: (top(1) - 1) * 100, end: end(2), rollMax: Math.abs(end(3)) * DEG,
   };
+}
+
+/* A THUMB, through what the game does for one (../src/game/drift/hold.js):
+ * some of the stick at once for a second and a bit, and then let go. */
+function thumb(spec, kmh, x) {
+  const v = kmh / 3.6;
+  const c = new CarModel(spec);
+  c.auto = true;
+  c.reset({ speed: v });
+  const h = new Hold();
+  const I = hands();
+  I.most = MOST;
+  const ask = { steer: 0, throttle: 0, brake: 0, hand: 0 };
+  const T = [];
+  for (let i = 0; i < 480 * 2.5; i += 1) {
+    const to = i >= 240 && i < 816 ? x : 0;
+    ask.steer += clamp(to - ask.steer, -8 * CAR_STEP, 8 * CAR_STEP);
+    ask.throttle = cruise(c, v);
+    I.throttle = ask.throttle;
+    I.steer = h.step(CAR_STEP, c, ask, false);
+    c.step(CAR_STEP, I);
+    T.push(c.yawRate * DEG);
+  }
+  const end = T[800];
+  return { yaw: (T.findIndex((q, i) => i > 240 && q >= end * 0.9) - 240) * CAR_STEP, left: Math.abs(T[816 + 240]) };
 }
 
 /* how much more of the wheel each g wants than the bend's own shape does, deg
@@ -610,6 +636,11 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('a little brake in a bend: the nose comes in', trail.tight, 3, 80, '%', 0, 'J');
   if (race) {
     continue;
+  }
+  for (const kmh of [80, 110]) {
+    const p = thumb(spec, kmh, 0.25);
+    row(`a quarter of a stick at ${kmh}: the yaw is there in`, p.yaw, 0.08, 0.32, 's', 2, 'J');
+    row('  let go of: still turning half a second later at', p.left, 0, 2, 'deg/s', 1, 'J');
   }
   const top = best(spec, 2);
   const nose = best(spec, 0);

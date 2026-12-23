@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import { SEA_AIR, SEA_AT } from './sea.js';
 import {
-  C_CREST, C_TIP, C_WALL, SET, Z_IN, Z_LINE,
+  C_CREST, C_TIP, C_WALL, Z_LINE,
 } from './wave.js';
 
 const HEAD = `
@@ -116,9 +116,9 @@ void main() {
   /* the cells run on with the peel: this one is wherever down the line its
    * number comes round to last */
   float n = uCell.x;
-  float turn = floor( ( W.z + 14.0 - ${Z_IN.toFixed(1)} ) / uCell.y - aPuff.x );
+  float turn = floor( ( W.z + 14.0 - uBend.z ) / uCell.y - aPuff.x );
   float cell = aPuff.x + floor( turn / n ) * n;
-  float z = ${Z_IN.toFixed(1)} + ( cell + 0.5 ) * uCell.y;
+  float z = uBend.z + ( cell + 0.5 ) * uCell.y;
   float s = h1( cell * 1.37 + aPuff.z * 57.0 + W.x * 13.0 );
   float s2 = h1( s * 71.0 + 3.0 );
   float s3 = h1( s * 137.0 + 9.0 );
@@ -139,7 +139,7 @@ void main() {
   vP = corner;
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   vW = vec3( 0.0 );
-  if ( age < 0.0 || k > 1.0 || z < ${Z_IN.toFixed(1)} - 6.0 || W.w <= 0.0 ) return;
+  if ( age < 0.0 || k > 1.0 || z < uBend.z - 6.0 || W.w <= 0.0 ) return;
   Sea q = seaWith( L, tb, u, z, 0.0 );
   if ( q.h < 2.0 || ( kind > 2.5 && ( q.pit < 0.6 || h1( floor( cell / 9.0 ) + W.x * 7.0 ) < 0.45 ) ) || ( kind < 0.5 && q.pit < 0.2 + 0.5 * s3 ) ) return;
   float big = q.h / 13.0;
@@ -170,6 +170,7 @@ void main() {
     size = ( 0.2 + 0.45 * s3 ) * rt * ( 0.5 + 1.6 * k );
     g = 3.0;
   }
+  v.z *= uReef.w;
   vec3 at = q.p + v * age;
   at.y -= 0.5 * g * age * age;
   at.y = max( at.y, -size * 0.3 );
@@ -253,7 +254,7 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   const group = new THREE.Group();
   group.name = 'spray';
   const share = {};
-  for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uSea', 'uPat', 'uSun', 'uSunC', 'uFogC', 'uSunAir', 'uAir', 'uFoam', 'uFoamShade', 'uLine']) {
+  for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uSea', 'uReef', 'uBend', 'uPat', 'uSun', 'uSunC', 'uFogC', 'uSunAir', 'uAir', 'uFoam', 'uFoamShade', 'uLine']) {
     share[k] = U[k];
   }
   const view = { value: new THREE.Vector3() };
@@ -503,7 +504,7 @@ void main() {
     ra.needsUpdate = true;
   }
 
-  const n = SET.length;
+  const n = brk.set.length;
   return {
     group,
     /* `right`: which way the sun is across the picture, -1 to 1 */
@@ -521,8 +522,8 @@ void main() {
       let i = 0;
       const first = Math.floor(t / brk.period);
       for (let k = first; k > first - 5 && i < 3; k -= 1) {
-        const z = brk.peelZ(k, t);
-        if (z > Z_IN && z < Z_LINE - 30) {
+        const z = brk.raw.peelZ(k, t);
+        if (z > brk.zIn && z < Z_LINE - 30) {
           uWaves.value[i].set(((k % n) + n) % n, t - k * brk.period, z, 1);
           i += 1;
         }

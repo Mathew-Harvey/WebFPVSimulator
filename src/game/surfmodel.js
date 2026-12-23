@@ -53,7 +53,7 @@
  */
 
 import {
-  C_BACK, C_CREST, C_FACE, C_ROOF, C_TIP, COLS, Z_IN, Z_OUT,
+  C_BACK, C_CREST, C_FACE, C_ROOF, C_TIP, COLS,
 } from '../maps/surf/wave.js';
 
 export const SURF_STEP = 1 / 240;
@@ -77,8 +77,6 @@ const CARVE = 0.6;
 const TURN = 2.9;
 const TURN_G = 27;
 const LEAN_RATE = 9;
-/* Where a wave has shown all it has: its last section is dying from here. */
-export const LAST_Z = 112;
 /* How far off the water still counts as on it, and how hard a landing a pair
  * of legs takes, m/s. */
 const TOUCH = 0.22;
@@ -108,8 +106,6 @@ const TOW_U = 45;
 const TOW_LAST = -0.95;
 const TOW_V = 8;
 export const TOW_FROM = -3.3;
-/* Where down the line the rope starts. */
-export const TOW_Z = Z_IN + 34;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
@@ -147,13 +143,20 @@ export function keyHand(way, held) {
 
 export class SurfModel {
   constructor(brk, mode = 'assist') {
-    this.brk = brk;
+    this.on(brk);
     this.mode = mode;
     this.tricks = [];
     this.S = {};
     this.S2 = {};
     this.tip = {};
     this.reset(0, 0);
+  }
+
+  /* The sea to ride. A left is ridden as the right it is in a mirror
+   * (../maps/surf/wave.js), and whoever draws this turns it back: `dir`. */
+  on(brk) {
+    this.brk = brk.raw;
+    this.dir = brk.dir;
   }
 
   /* On the rope, on wave k. */
@@ -163,7 +166,7 @@ export class SurfModel {
     this.u = TOW_U;
     this.x = 0;
     this.y = 0;
-    this.z = TOW_Z;
+    this.z = this.brk.towZ;
     this.vx = this.brk.speed;
     this.vy = 0;
     this.vz = TOW_V;
@@ -225,7 +228,7 @@ export class SurfModel {
     const B = this.brk;
     /* the rope can be swung a little along the wave: deeper, or wider */
     this.vz += (TOW_V + steer * 4 - this.vz) * (1 - Math.exp(-3 * dt));
-    this.z = Math.min(this.z + this.vz * dt, Z_IN + 90);
+    this.z = Math.min(this.z + this.vz * dt, B.zIn + 90);
     const S = B.point(this.S, this.k, this.u, this.z, t);
     this.x = S.x;
     this.y = S.y;
@@ -364,7 +367,7 @@ export class SurfModel {
       this.gas = Math.max(this.gas, 0.8 * clamp((this.ph - 1.05) / 0.7, 0, 1));
       /* and the last of the wave is left in front of it: past there it shuts
        * all at once, on whoever is still waiting for one more barrel */
-      const last = clamp((this.z - LAST_Z) / 20, 0, 1) * clamp((this.ph + 0.9) / 0.6, 0, 1);
+      const last = clamp((this.z - this.brk.last) / 20, 0, 1) * clamp((this.ph + 0.9) / 0.6, 0, 1);
       this.gas = Math.max(this.gas, last);
       this.brake *= 1 - last;
     }
@@ -870,8 +873,8 @@ export class SurfModel {
     }
     const gone = ph < -7.2 || (this.rel < 3 && this.ride > 2) || S.h < 2.2;
     this.lost = gone ? this.lost + SURF_STEP : 0;
-    if (this.lost > 0.8 || this.z > Z_OUT + 40) {
-      this.finish(t, this.z > Z_OUT - 40);
+    if (this.lost > 0.8 || this.z > B.zOut + 40) {
+      this.finish(t, this.z > B.zOut - 40);
     }
   }
 
@@ -892,7 +895,7 @@ export class SurfModel {
     }
     this.state = 'out';
     this.clean = clean;
-    this.made = clean && this.z > Z_OUT - 70;
+    this.made = clean && this.z > this.brk.zOut - 70;
     if (this.made) {
       /* all the way down the point is worth something on its own */
       this.score('made', 'All the way', 1.25);

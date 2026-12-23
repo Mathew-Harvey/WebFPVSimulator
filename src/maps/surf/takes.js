@@ -25,9 +25,8 @@
  */
 
 import { SurfBot } from '../../game/surfbot.js';
-import { SurfModel, SURF_STEP, TOW_FROM, TOW_Z } from '../../game/surfmodel.js';
+import { SurfModel, SURF_STEP, TOW_FROM } from '../../game/surfmodel.js';
 import { WaveCard } from '../../game/surfjudge.js';
-import { SET } from './wave.js';
 
 export const HZ = 30;
 const STEPS = Math.round(1 / (HZ * SURF_STEP));
@@ -43,6 +42,18 @@ const AFTER = 5;
 export const NAMES = ['Kaia', 'Tama', 'Noa', 'Ren', 'Isla', 'Bodhi'];
 const SKILLS = [0.7, 0.55, 0.95, 0.8, 0.6, 0.9];
 
+/* A pose of the model's as the world has it, where the spot is a left: what
+ * points down the line points the other way, and right is left. */
+export function turned(q) {
+  q.z = -q.z;
+  q.fz = -q.fz;
+  q.nz = -q.nz;
+  q.vz = -q.vz;
+  q.lean = -q.lean;
+  q.yaw = -q.yaw;
+  return q;
+}
+
 /* One ride, start to finish. */
 export function rideWave(brk, k, skill, seed) {
   const it = rideSteps(brk, k, skill, seed);
@@ -55,11 +66,12 @@ export function rideWave(brk, k, skill, seed) {
 
 /* The same, stopping for breath: a ride is a tenth of a second of work, and
  * a page that is up cannot be still for that. */
-function* rideSteps(brk, k, skill, seed) {
+function* rideSteps(sea, k, skill, seed) {
+  const brk = sea.raw;
   const m = new SurfModel(brk, 'manual');
   const bot = new SurfBot(skill, seed);
   const card = new WaveCard();
-  const start = k * brk.period + brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+  const start = k * brk.period + startOf(brk, k);
   m.reset(k, start);
   bot.reset();
   const rows = [];
@@ -102,14 +114,14 @@ function* rideSteps(brk, k, skill, seed) {
 }
 
 /* The rope of wave k is taken here, seconds into the wave's own time. */
-export const startOf = (brk, k) => brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+export const startOf = (brk, k) => brk.raw.lineAt(k, brk.towZ)[0] + TOW_FROM * brk.fall;
 
 /*
  * A ride for each wave of the set: the first of a few tries that is worth
  * watching, since nobody films a surfer who falls at the start. `out[k]` is
  * there as soon as it is known, in the order they are wanted.
  */
-export function* takeSteps(brk, out, order = SET.map((w, k) => k)) {
+export function* takeSteps(brk, out, order = brk.set.map((w, k) => k)) {
   for (const k of order) {
     let best = null;
     for (let i = 0; i < 4; i += 1) {
@@ -174,5 +186,5 @@ export function takeAt(T, brk, k, t, out) {
   out.vz = (D[b + 2] - D[a + 2]) * HZ;
   out.k = k;
   out.since = t - k * brk.period - T.go;
-  return out;
+  return brk.dir < 0 ? turned(out) : out;
 }

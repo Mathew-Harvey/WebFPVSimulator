@@ -39,7 +39,7 @@
 import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import {
-  COLS, C_CREST, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, SET, STRIDE, X_BEACH, X_IN, Z_LINE,
+  COLS, C_CREST, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, STRIDE, Z_LINE,
 } from './wave.js';
 
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
@@ -172,23 +172,25 @@ uniform highp sampler2D uPitchT;
 uniform highp sampler2D uCrumbT;
 uniform highp sampler2D uLinesT;
 uniform vec4 uSea;   /* speed, fall, half a wavelength, the sea's clock */
+uniform vec4 uReef;  /* where a swell stands up, starts to go and is gone; which way it breaks */
+uniform vec4 uBend;  /* the crest's bow and where from; where the peel starts, and ends */
 struct Sea {
   vec3 p; vec3 n; vec2 t;
   float foam; float thin; float shade; float ph; float h; float pit; float at; float run;
 };
 float seaBow( float z ) {
-  float v = ( z + 20.0 ) / 100.0;
-  return 5.5 * v * v / ( 1.0 + 0.12 * v * v );
+  float v = ( z - uBend.y ) / 100.0;
+  return uBend.x * v * v / ( 1.0 + 0.12 * v * v );
 }
 float seaBowSlope( float z ) {
-  float v = ( z + 20.0 ) / 100.0;
+  float v = ( z - uBend.y ) / 100.0;
   float q = 1.0 + 0.12 * v * v;
-  return 11.0 * v / ( q * q ) / 100.0;
+  return 2.0 * uBend.x * v / ( q * q ) / 100.0;
 }
 float seaGrown( float x ) {
-  float a = clamp( ( x - ${f(X_IN - 210)} ) / 250.0, 0.0, 1.0 );
-  float b = clamp( ( x - 190.0 ) / ${f(X_BEACH + 10 - 190)}, 0.0, 1.0 );
-  float c = clamp( ( x + 860.0 ) / 260.0, 0.0, 1.0 );
+  float a = clamp( ( x - uReef.x + 210.0 ) / 250.0, 0.0, 1.0 );
+  float b = clamp( ( x - uReef.y ) / ( uReef.z - uReef.y ), 0.0, 1.0 );
+  float c = clamp( ( x - uReef.x + 530.0 ) / 260.0, 0.0, 1.0 );
   return ( 0.42 * c * c * ( 3.0 - 2.0 * c ) + 0.58 * a * a * ( 3.0 - 2.0 * a ) ) * ( 1.0 - 0.94 * b * b * ( 3.0 - 2.0 * b ) );
 }
 vec4 seaLine( float j, float z ) {
@@ -201,9 +203,10 @@ float seaRow( float ph ) {
   if ( ph < ${f(PH2)} ) return ${f(R1)} + ( ph - ${f(PH1)} ) * 16.0;
   return min( ${f(ROWS - 1)}, ${f(R2)} + ( ph - ${f(PH2)} ) * 2.0 );
 }
+/* z is down the line, whichever way that is; what comes back is the world's */
 Sea seaWith( vec4 L, float tk, float u, float z, float reach ) {
   Sea s;
-  float xc = ${f(X_IN)} + uSea.x * tk - seaBow( z );
+  float xc = uReef.x + uSea.x * tk - seaBow( z );
   s.ph = ( tk - L.x ) / uSea.y;
   s.h = L.y * seaGrown( xc );
   s.pit = L.z;
@@ -229,12 +232,12 @@ Sea seaWith( vec4 L, float tk, float u, float z, float reach ) {
   vec4 a = mix( a0, a1, g );
   vec4 b = mix( b0, b1, g );
   float ea = abs( reach );
-  s.p = vec3( xc + a.x * s.h * ( 1.0 - ea ) + reach * uSea.z, a.y * s.h, z );
+  s.p = vec3( xc + a.x * s.h * ( 1.0 - ea ) + reach * uSea.z, a.y * s.h, z * uReef.w );
   s.t = normalize( b.xy );
   float per = s.ph <= ${f(PH0)} || s.ph >= ${f(PH3)} ? 0.0 : ( s.ph < ${f(PH1)} ? 4.0 : ( s.ph < ${f(PH2)} ? 16.0 : 2.0 ) ) * ( -L.w / uSea.y );
   float zx = ( a1.x - a0.x ) * per * s.h * ( 1.0 - ea ) - seaBowSlope( z );
   float zy = ( a1.y - a0.y ) * per * s.h;
-  s.n = normalize( vec3( s.t.y, -s.t.x, s.t.x * zy - s.t.y * zx ) );
+  s.n = normalize( vec3( s.t.y, -s.t.x, ( s.t.x * zy - s.t.y * zx ) * uReef.w ) );
   s.foam = a.z;
   s.thin = a.w;
   s.shade = b.w;
@@ -277,8 +280,8 @@ uniform sampler2D uPat;
 ${SEA_AT}
 void main() {
   /* the rows stand close round the peel and spread out down the line */
-  float s = aRow;
-  float c = clamp( aWave.z, -200.0, 215.0 );
+  float s = aRow * uReef.w;
+  float c = clamp( aWave.z, uBend.z - 10.0, uBend.w + 25.0 );
   float z = c + 46.0 * s + ( s < 0.0 ? -( ${f(Z_LINE)} + c - 46.0 ) : ${f(Z_LINE)} - c - 46.0 ) * s * s * abs( s );
   Sea q = seaWith( seaLine( aWave.x, z ), aWave.y, aCol, z, aReach );
   /* foam goes out before the cloth does, behind the wave and off both ends:
@@ -294,7 +297,7 @@ void main() {
   vW = q.p;
   vN = q.n;
   vF = vec4( q.foam, q.thin, q.shade, q.h > 0.5 ? q.p.y / q.h : 0.0 );
-  vU = vec4( q.run, z, q.ph, aCol );
+  vU = vec4( q.run, q.p.z, q.ph, aCol );
   gl_Position = projectionMatrix * viewMatrix * vec4( q.p, 1.0 );
 }
 `;
@@ -472,8 +475,10 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
   const uniforms = {
     uPitchT: { value: table(brk.tables.pitch) },
     uCrumbT: { value: table(brk.tables.crumble) },
-    uLinesT: { value: numbers(brk.lines, LINE_N, SET.length) },
+    uLinesT: { value: numbers(brk.lines, LINE_N, brk.set.length) },
     uSea: { value: new THREE.Vector4(brk.speed, brk.fall, brk.wavelength / 2, 0) },
+    uReef: { value: new THREE.Vector4(brk.xIn, brk.spot.xDie, brk.spot.xEnd, brk.dir) },
+    uBend: { value: new THREE.Vector4(brk.spot.bow[0], brk.spot.bow[1], brk.zIn, brk.zOut) },
     uPat: { value: patternTexture(anisotropy) },
     uTime: { value: 0 },
     uSun: { value: sky.sun.clone() },
@@ -559,13 +564,13 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
     uniforms.uSea.value.w = t;
     uniforms.uTime.value = t % 3000;
     /* the oldest still in: the one whose crest has reached the sand */
-    const span = (X_BEACH + brk.wavelength * 0.5 - X_IN) / brk.speed;
+    const span = (brk.spot.xEnd - 10 + brk.wavelength * 0.5 - brk.xIn) / brk.speed;
     const first = Math.ceil((t - span) / brk.period);
     live.first = first;
     for (let i = 0; i < LIVE; i += 1) {
       const k = first + i;
-      const n = SET.length;
-      waves.setXYZW(i, ((k % n) + n) % n, t - k * brk.period, brk.peelZ(k, t), k);
+      const n = brk.set.length;
+      waves.setXYZW(i, ((k % n) + n) % n, t - k * brk.period, brk.raw.peelZ(k, t), k);
     }
     waves.needsUpdate = true;
     const xOld = brk.crestX(first, t) + brk.wavelength / 2;

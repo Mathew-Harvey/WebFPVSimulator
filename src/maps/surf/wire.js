@@ -26,7 +26,7 @@
 import { SET } from './wave.js';
 
 const LANE = 180;
-const N = SET.length;
+const N = SET.length;   /* every spot's set is as long */
 
 /* `w` { px } from x in the world, on wave k at sea time t. */
 export function toWire(brk, k, x, t) {

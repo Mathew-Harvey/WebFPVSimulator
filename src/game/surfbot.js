@@ -95,7 +95,7 @@ export class SurfBot {
     const pit2 = B.lineAt(m.k, m.z + 26)[2];
     const far = B.lineAt(m.k, m.z + 44)[2];
     const { ph } = m;
-    const end = m.z > 150;
+    const end = m.z > B.zOut - 40;
     /* somewhere to be: how near the lip, for what it is doing */
     if (this.what === 'drop' && (m.high < 0.16 || this.for > 2.2)) {
       this.to('up');
@@ -153,7 +153,7 @@ export class SurfBot {
         st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52;
         if (m.high < 0.3 || (this.for > 1.6 && m.high < 0.45)) {
           /* the last of the wave is there to be hit */
-          const last = m.z > 128 && !this.sent && skill > 0.5;
+          const last = m.z > B.zOut - 62 && !this.sent && skill > 0.5;
           const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < 0.34);
           this.sent = this.sent || (jump && last);
           this.to(jump ? 'air' : 'up');
@@ -187,7 +187,7 @@ export class SurfBot {
         st.drive = 1;
         st.steer = m.trim(0.36, 0);
     }
-    if (end && m.z > 172 && this.what !== 'tube') {
+    if (end && m.z > B.zOut - 18 && this.what !== 'tube') {
       /* the end of it: up, and over the back */
       st.steer = 1;
       st.stall = m.high > 0.7 ? 1 : 0;

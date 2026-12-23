@@ -33,7 +33,7 @@ import {
 import {
   DOING, NAMES, startOf, takeAt, takeSteps,
 } from './takes.js';
-import { C_CREST, C_TIP, SET } from './wave.js';
+import { C_CREST, C_TIP } from './wave.js';
 
 /* The riders out there at once, and how many of a room's. */
 export const RIDERS = 3;
@@ -47,6 +47,43 @@ const BIG = new THREE.Vector3(FIGURE, FIGURE, FIGURE);
 
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+
+/* A figure turned over left to right, about its board's own line: its points,
+ * the way each faces, and the way round its triangles go. */
+function inMirror(g) {
+  const flip = (a) => {
+    for (let i = 0; i < a.count; i += 1) {
+      a.setZ(i, -a.getZ(i));
+    }
+  };
+  for (const a of [g.attributes.position, g.attributes.normal, ...(g.morphAttributes.position || []), ...(g.morphAttributes.normal || [])]) {
+    if (a) {
+      flip(a);
+    }
+  }
+  if (g.index) {
+    const x = g.index;
+    for (let i = 0; i < x.count; i += 3) {
+      const b = x.getX(i + 1);
+      x.setX(i + 1, x.getX(i + 2));
+      x.setX(i + 2, b);
+    }
+    return;
+  }
+  const swap = (a) => {
+    for (let i = 0; i < a.count; i += 3) {
+      for (let j = 0; j < a.itemSize; j += 1) {
+        const o = i * a.itemSize + j;
+        const b = a.array[o + a.itemSize];
+        a.array[o + a.itemSize] = a.array[o + 2 * a.itemSize];
+        a.array[o + 2 * a.itemSize] = b;
+      }
+    }
+  };
+  for (const a of [...Object.values(g.attributes), ...Object.values(g.morphAttributes).flat()]) {
+    swap(a);
+  }
+}
 
 /* `at` is { get brk(), spray, sea }. */
 export function buildSurfers(at, low = false) {
@@ -62,9 +99,17 @@ export function buildSurfers(at, low = false) {
   const skiMat = paint();
   const unworn = [mat, skiMat].map((m) => wornOf(m));
   const geos = KITS.map(() => null);
+  /* A left is surfed the other foot forward, so that the chest is to the
+   * wave there too: the figure in a mirror, and its shapes with it. */
+  const { dir } = at.brk;
   const kitOf = (i) => {
     const k = i % KITS.length;
-    geos[k] = geos[k] || surferGeometry(KITS[k], low);
+    if (!geos[k]) {
+      geos[k] = surferGeometry(KITS[k], low);
+      if (dir < 0) {
+        inMirror(geos[k]);
+      }
+    }
     return geos[k];
   };
   /* what the pilot sees of their own figure, made the first time they look
@@ -189,9 +234,9 @@ export function buildSurfers(at, low = false) {
     f.dig = ease(f.dig, 0, 3.4, dt);
     const lowTo = clamp(q.grab ? 0.1 : Math.max(q.crouch || 0, q.tube ? 1 : 0, f.dig * 1.1, 0.12 + 0.3 * Math.abs(lean) * fast, down ? 0.7 : 0), 0, 1.15);
     w[0] = ease(w[0], lowTo, 11, dt);
-    w[1] = ease(w[1], q.tube ? 0.45 : clamp((q.grab ? 0.3 : 1) * lean * 1.15, -1.1, 1.1) * fast, 9, dt);
+    w[1] = ease(w[1], q.tube ? 0.45 : clamp((q.grab ? 0.3 : 1) * lean * dir * 1.15, -1.1, 1.1) * fast, 9, dt);
     /* the shoulders go first, then the board */
-    w[2] = ease(w[2], clamp(lean * 0.9 - (q.yaw || 0) * 0.12, -1, 1), 7, dt);
+    w[2] = ease(w[2], clamp((lean * 0.9 - (q.yaw || 0) * 0.12) * dir, -1, 1), 7, dt);
     /* up in the air, or both arms to the crowd after a good one */
     w[3] = ease(w[3], air ? (q.grab ? 0 : 1) : (q.claim ? 1.1 : 0), air ? (q.grab ? 14 : 7) : (q.claim ? 5 : 13), dt);
     w[4] = ease(w[4], tow ? 1 : 0, 6, dt);
@@ -282,14 +327,14 @@ export function buildSurfers(at, low = false) {
       return;
     }
     const gone = Math.max(0, since);
-    const z = q.z0 === undefined || since < 0 ? q.z + ROPE : q.z0 + ROPE + 13 * gone;
+    const z = q.z0 === undefined || since < 0 ? q.z + dir * ROPE : q.z0 + dir * (ROPE + 13 * gone);
     const u = 50 + 16 * clamp(gone / 1.3, 0, 1) + 13 * clamp((gone - 0.8) / 2.2, 0, 1);
     brk.point(S, q.k, u, z, t);
     if (S.ph > -0.9 && gone > 0 && u < C_CREST) {
       return;
     }
     Y.set(S.nx, S.ny, S.nz);
-    X.set(0.35 + (gone > 0 ? -0.5 * Math.min(1, gone) : 0), 0, 1);
+    X.set(0.35 + (gone > 0 ? -0.5 * Math.min(1, gone) : 0), 0, dir);
     X.addScaledVector(Y, -X.dot(Y)).normalize();
     Z.crossVectors(X, Y).normalize();
     M.makeBasis(X, Y, Z);
@@ -298,7 +343,7 @@ export function buildSurfers(at, low = false) {
     skis.setMatrixAt(towed, M);
     if (at.spray && Math.random() < (low ? 0.25 : 0.7)) {
       const r = Math.random;
-      at.spray.put(t, S.x - X.x * 2, S.y + 0.2, S.z - X.z * 2, brk.speed * 0.75 + (r() - 0.5) * 2, 2.5 + 3.5 * r(), 2 + 3 * r(), 0.16 + 0.34 * r(), 0.7, r() < 0.5);
+      at.spray.put(t, S.x - X.x * 2, S.y + 0.2, S.z - X.z * 2, brk.speed * 0.75 + (r() - 0.5) * 2, 2.5 + 3.5 * r(), dir * (2 + 3 * r()), 0.16 + 0.34 * r(), 0.7, r() < 0.5);
     }
     if (since < 0) {
       /* from the handle, in both hands, to the ski's tail */
@@ -351,7 +396,7 @@ export function buildSurfers(at, low = false) {
   function rider(i, t) {
     const q = now[i];
     const k = waveOf(i, t);
-    const n = SET.length;
+    const n = at.brk.set.length;
     const T = book().takes[((k % n) + n) % n];
     if (k === mine || alone || !T) {
       q.on = false;
@@ -584,7 +629,7 @@ export function buildSurfers(at, low = false) {
       }
       f.mesh.morphTargetInfluences[6] = at2(19);
       const gap = tb - ta;
-      const vz = same && gap > 0.002 ? (D[e + 3] - D[o + 3]) / gap : 8;
+      const vz = same && gap > 0.002 ? (D[e + 3] - D[o + 3]) / gap : 8 * dir;
       const vr = same && gap > 0.002 ? (D[e + 1] - D[o + 1]) / gap : 0;
       const vy = same && gap > 0.002 ? (D[e + 2] - D[o + 2]) / gap : 0;
       const v = Math.hypot(vz, vr + at.brk.speed);

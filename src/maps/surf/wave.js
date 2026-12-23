@@ -1,5 +1,6 @@
 /*
- * wave.js: the wave of Ryujin Point, as numbers. Pure: no Three.js, so the
+ * wave.js: a breaking wave, as numbers: Ryujin Point's here, and every other
+ * spot's by what ./spots.js changes of it. Pure: no Three.js, so the
  * surfer (src/game/surfmodel.js), the check (scripts/surf-check.js) and the
  * page all stand on one wave, and what is drawn is what is ridden: the
  * tables made here are the textures the sea's vertex shader reads
@@ -34,6 +35,12 @@
  *
  * Everything is in metres, seconds and the world's axes; heights are over
  * the still sea.
+ *
+ * A LEFT is a right in a mirror. All the sums are done for a wave that peels
+ * along +z, which is to the right of somebody riding it; a spot that breaks
+ * the other way (`dir` -1) answers in the world with z turned over, and
+ * `raw` is the same wave before that, which is what the surfer's own model
+ * rides, so both ways are the one ride and the one set of checks.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -110,7 +117,7 @@ const deg = Math.PI / 180;
  * Angles are degrees from +x, up positive; the curve runs from the flat to
  * the back.
  */
-const PITCH = [
+export const PITCH = [
   /* ph    h     t             w               wa    a              aa    p               pa   k             b */
   [-8, 0.50, [2.6, -0.02], [1.15, 0.2], 158, [0.10, 0.495], 176, [0.05, 0.499], 178, [0.0, 0.50], 3.4],
   [-5, 0.68, [2.15, -0.04], [0.92, 0.27], 150, [0.09, 0.672], 172, [0.045, 0.678], 176, [0.0, 0.68], 3.2],
@@ -133,7 +140,7 @@ const PITCH = [
 ];
 /* A crest that falls down its own face: no tube, a toppling edge that grows
  * down to the foot. The tip is where the white water has got to. */
-const CRUMBLE = [
+export const CRUMBLE = [
   [-8, 0.50, [2.7, -0.02], [1.2, 0.2], 158, [0.10, 0.495], 176, [0.05, 0.499], 178, [0.0, 0.50], 3.4],
   [-5, 0.68, [2.3, -0.03], [1.0, 0.27], 151, [0.09, 0.672], 173, [0.045, 0.678], 176, [0.0, 0.68], 3.2],
   [-3, 0.83, [1.98, -0.05], [0.8, 0.33], 144, [0.08, 0.81], 164, [0.035, 0.826], 170, [0.0, 0.83], 3.0],
@@ -231,8 +238,36 @@ const bump = (v, a, b, c, d) => smooth(v, a, b) * (1 - smooth(v, c, d));
 export const FRONT = 2.9;
 export const REAR = 3.6;
 
+/*
+ * A STEP in the face: the reef under some waves is a stair, and the wave has
+ * the stair in it, a shelf that comes down the wall as the lip goes over.
+ * `at` is where it is, in heights, as the phase goes; `out` how far it stands
+ * out, `deep` how tall it is. A surfer coming down on to it is thrown off it.
+ */
+function stepped(out, ph, step) {
+  if (!step) {
+    return;
+  }
+  const big = step.out * smooth(ph, step.from, step.from + 1.6) * (1 - smooth(ph, step.to - 0.5, step.to));
+  if (big < 1e-4) {
+    return;
+  }
+  for (let n = 0; n < step.n; n += 1) {
+    const at = step.at + step.gap * n - step.fall * (ph + 2);
+    if (at < 0.03) {
+      continue;
+    }
+    for (let i = C_FACE - 4; i < C_ROOF; i += 1) {
+      const d = (at - out[i][1]) / step.deep;
+      /* flat on top, and its front goes back into the face below it */
+      const s = d < 0 ? 1 - smooth(-d, 0, 0.22) : 1 - smooth(d, 0.1, 1);
+      out[i][0] += big * s;
+    }
+  }
+}
+
 /* One slice at phase `ph`: COLS points. */
-function slice(keys, ph) {
+function slice(keys, ph, step) {
   const [h, tx, ty, wx, wy, wa, ax, ay, aa, px, py, pa, kx, ky, b] = handles(keys, ph);
   void h;
   const out = [];
@@ -252,6 +287,7 @@ function slice(keys, ph) {
   while (out.length < COLS) {
     out.push([-b - ((REAR - b) * (out.length - C_BACK)) / (COLS - 1 - C_BACK), 0]);
   }
+  stepped(out, ph, step);
   return out;
 }
 
@@ -260,12 +296,12 @@ function slice(keys, ph) {
  * much of the water's speed a wave height takes, 2gH over the wave's speed
  * squared: it sets how the water slows as it climbs.
  */
-function tableOf(keys, froude, pitching) {
+function tableOf(keys, froude, pitching, step) {
   const K = keys.map(flat);
   const T = new Float32Array(ROWS * COLS * STRIDE);
   for (let r = 0; r < ROWS; r += 1) {
     const ph = phaseOf(r);
-    const P = slice(K, ph);
+    const P = slice(K, ph, step);
     let label = 0;
     for (let i = 0; i < COLS; i += 1) {
       const o = (r * COLS + i) * STRIDE;
@@ -356,8 +392,9 @@ export const SIZES = {
 };
 export const PERIOD = 15;
 
-/* The reef, metres. A swell stands up at X_IN, has peeled to Z_OUT when it
- * is spent, and dies on the beach. */
+/* The reef, metres, where a spot has none of its own (./spots.js). A swell
+ * stands up at X_IN, has peeled to Z_OUT when it is spent, and dies on the
+ * beach. */
 export const X_IN = -330;
 export const X_BEACH = 330;
 export const Z_IN = -190;
@@ -381,31 +418,93 @@ export const SET = [
   { name: 'The dragon', line: [[-190, 0.98, 1.1, 0.8], [-130, 1.0, 1.12, 0.2], [-60, 1.08, 1.12, 1], [40, 1.08, 1.08, 1], [120, 0.92, 0.9, 0.3], [190, 1.1, 0.6, 0.1]] },
 ];
 
-/* The crest is a bow and not a ruler, how far it hangs back at z. */
-export function bow(z) {
-  const v = (z + 20) / 100;
-  return 5.5 * v * v / (1 + 0.12 * v * v);
-}
-export function bowSlope(z) {
-  const v = (z + 20) / 100;
-  const q = 1 + 0.12 * v * v;
-  return (5.5 * 2 * v) / (q * q) / 100;
+/*
+ * WHAT A SPOT MAY CHANGE of all this, and what each is when it does not:
+ *   dir      1 breaks to the right of whoever rides it, -1 to the left
+ *   sizes    the day's sea, three of them
+ *   set      the six waves
+ *   period   seconds between them
+ *   zIn zOut where it starts to peel, and where it is spent
+ *   last     where its last section starts to die
+ *   xIn      where a swell stands up; xDie, xEnd where it starts to go and is gone
+ *   bow      how far the crest hangs back at a hundred metres, and from where
+ *   pitch crumble   the handles of its two kinds of slice
+ *   step     the stair in its face, or nothing
+ */
+export const RYUJIN = {
+  id: 'surf',
+  name: 'Ryujin Point',
+  dir: 1,
+  sizes: SIZES,
+  set: SET,
+  period: PERIOD,
+  zIn: Z_IN,
+  zOut: Z_OUT,
+  last: 112,
+  xIn: X_IN,
+  xDie: 190,
+  xEnd: X_BEACH + 10,
+  bow: [5.5, -20],
+  pitch: PITCH,
+  crumble: CRUMBLE,
+  step: null,
+};
+/* How far down the line from the start of it the rope is taken. */
+export const TOW_IN = 34;
+
+/* The same wave in a mirror, for the world: every z there is turned over on
+ * the way in and on the way out. */
+function mirrored(B) {
+  const turn = (out) => {
+    out.z = -out.z;
+    out.nz = -out.nz;
+    out.zx = -out.zx;
+    out.zy = -out.zy;
+    return out;
+  };
+  return {
+    ...B,
+    raw: B,
+    dir: -1,
+    bow: (z) => B.bow(-z),
+    lineAt: (k, z) => B.lineAt(k, -z),
+    phaseAt: (k, z, t) => B.phaseAt(k, -z, t),
+    peelZ: (k, t) => -B.peelZ(k, t),
+    point: (out, k, u, z, t) => turn(B.point(out, k, u, -z, t)),
+    nearest: (k, x, y, z, t, u0, from, to) => B.nearest(k, x, y, -z, t, u0, from, to),
+    depth: (x, y, z, t) => B.depth(x, y, -z, t),
+    waveOver: (x, z, t) => B.waveOver(x, -z, t),
+  };
 }
 
-/* How much of itself a swell is with its crest at x. */
-export function grown(x) {
-  return (0.42 + 0.58 * smooth(x, X_IN - 210, X_IN + 40)) * (1 - 0.94 * smooth(x, 190, X_BEACH + 10));
-}
-
-export function makeBreak(sizeId = 'heavy') {
-  const S = SIZES[sizeId] || SIZES.heavy;
+export function makeBreak(sizeId = 'heavy', spot = RYUJIN) {
+  const R = { ...RYUJIN, ...spot };
+  const SET = R.set;
+  const PERIOD = R.period;
+  const X_IN = R.xIn;
+  const Z_IN = R.zIn;
+  const Z_OUT = R.zOut;
+  /* The crest is a bow and not a ruler, how far it hangs back at z. */
+  const [bowBy, bowAt] = R.bow;
+  const bow = (z) => {
+    const v = (z - bowAt) / 100;
+    return bowBy * v * v / (1 + 0.12 * v * v);
+  };
+  const bowSlope = (z) => {
+    const v = (z - bowAt) / 100;
+    const q = 1 + 0.12 * v * v;
+    return (bowBy * 2 * v) / (q * q) / 100;
+  };
+  /* How much of itself a swell is with its crest at x. */
+  const grown = (x) => (0.42 + 0.58 * smooth(x, X_IN - 210, X_IN + 40)) * (1 - 0.94 * smooth(x, R.xDie, R.xEnd));
+  const S = R.sizes[sizeId] || R.sizes.heavy;
   const speed = S.speed;
   const wavelength = speed * PERIOD;
   const froude = Math.min(0.86, (2 * GRAVITY * S.h * 0.62) / (speed * speed));
   /* the lip's fall, a phase of one */
   const fall = Math.sqrt((2 * 0.8 * S.h) / GRAVITY);
-  const pitch = tableOf(PITCH, froude, true);
-  const crumble = tableOf(CRUMBLE, froude, false);
+  const pitch = tableOf(R.pitch, froude, true, R.step);
+  const crumble = tableOf(R.crumble, froude, false, R.step);
 
   /* THE LINES: for each wave of the set, at every Z_STEP down the crest:
    * when it breaks there, how high it is, how much it pitches, and seconds a
@@ -439,7 +538,7 @@ export function makeBreak(sizeId = 'heavy') {
           t += Z_STEP / sub / (S.peel * part(zz, 1) * breath);
         }
         lines[o] = t;
-        lines[o + 1] = S.h * part(z, 2) * (1 - 0.55 * smooth(z, 180, 330));
+        lines[o + 1] = S.h * part(z, 2) * (1 - 0.55 * smooth(z, Z_OUT - 10, Z_OUT + 140));
         lines[o + 2] = part(z, 3);
       }
     }
@@ -655,9 +754,12 @@ export function makeBreak(sizeId = 'heavy') {
     return deep;
   }
 
-  return {
-    size: S, speed, wavelength, froude, fall, span, period: PERIOD, set: SET,
+  const B = {
+    spot: R, dir: 1, sizes: R.sizes, size: S, speed, wavelength, froude, fall, span, period: PERIOD, set: SET,
+    zIn: Z_IN, zOut: Z_OUT, towZ: Z_IN + TOW_IN, last: R.last, xIn: X_IN,
     tables: { pitch, crumble }, lines, reach,
     timeOf, crestX, bow, phaseAt, peelZ, lineAt, point, nearest, depth, waveOver,
   };
+  B.raw = B;
+  return R.dir < 0 ? mirrored(B) : B;
 }

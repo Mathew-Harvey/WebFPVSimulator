@@ -80478,3 +80478,11 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Run on this tree: `check:perfwatch` (rewritten), `check:perfoffer` (rewritten: the verdict comes by the loop's own path; on 5dbc2556 it fails), `lint:preload`, `lint:frame`, `lint:boot`, `lint:quality`, `check:autolow`, `check:fresh`, `npm run verify` 17 of 18 with check 1 skipped (no emcc). `check:features` 189 of 190: the "4 stars" line in its quad scene fails the same way on 5dbc2556, so it is not this change's, and it is not looked into. Pause and results pages looked at in pictures at 1280 by 720.
 - Not run: `lint:shell`, `lint:input`. Not flown. Not seen: the row inside a room, a career lesson or a mini game's pause, whose lists are shorter.
 - To main: the owner tapped "Push to main" at 03:04Z on the card "Push the eight fixes to main now, or fly them first?". A fast forward from 5dbc2556, so the tree is the one checked above with this line added.
+
+## 2026-12-23: main joined into the four games, and what the smoother picture offer does on a ride
+
+- The review of the new games, still a draft, no word yet for test, main or Steam. No physics, ABI or build change.
+- Main's smoother picture offer (862576f1) merged. On a ride, a drive or a wave it offered the next preset down, and another preset builds the map again, so pressing it ended the run and left the pause page of a race over a parked quad. There it is only ever the Render scale now, which changes nothing but the size drawn. Getting on or off the bike or the car drops the evidence and the offer: what was late in the air says nothing about the road. `check:perfoffer` has a bike for it.
+- The quad's instruments (the OSD, the sticks, the air slider, the target lock) are no longer worked out or drawn while a game on the ground is up.
+- LATENCY: a little less script a frame on a ride, nothing added in flight. By reading, not timed on a graphics card.
+- Known: `minigames-check drivecircuit` fails its judged run on The Hollow with no points, and `check:drive` 141 lines, both the drift rivals' driving on tight roads, which the drift thread is on.

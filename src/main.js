@@ -12811,6 +12811,7 @@ export async function boot({ loading, bootStart, mapId }) {
     const was = rideGame;
     rideGame = null;
     rideView = null;
+    forgetSlowPicture();
     /* off and on again before GO is a new place at the gate */
     rideRoundN = '';
     poseLock = false;
@@ -12951,6 +12952,8 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       reset();
       rideView = at;
+      /* What was late in the air says nothing about the road. */
+      forgetSlowPicture();
       rideGame = new Ride(at.downhill, ui.root, {
         audio,
         root: ui.root,
@@ -16839,7 +16842,9 @@ export async function boot({ loading, bootStart, mapId }) {
     perfOffered = true;
     const s = ui.settings;
     const offer = perfPasses < PERF_MAX_PASSES && readPerfVisits(perfStorage()) < PERF_MAX_VISITS
-      ? suggestFor(normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
+      /* On a ride, a drive or a wave it is only ever the Render scale: another
+       * preset builds the map again, and the run would end with it. */
+      ? suggestFor(rideGame ? GRAPHICS_IDS[0] : normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
       : null;
     ui.perfOffer = offer ? { offer, ...perfWords(perfWatch.state.verdict, offer, graphicsLabel) } : null;
   }

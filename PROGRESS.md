@@ -80748,3 +80748,10 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Left alone: the paint on the drift roads already draws in one pass (`forceSinglePass`), it was only asked about.
 - LATENCY: none on the quad's path. Driving by touch answers about 40 ms sooner to full lock. By arithmetic, not timed.
 - Run: `check:wheel` 65, `check:rig` 146, `lint:i18n`, `minigames-check` drivewheel, drivetouch, gttouch, drivering: all pass. Not driven by a person, no real wheel.
+
+## 2026-12-23: teasers for the ten drift places and Raijin Ridge
+
+- Eleven films, 0.93 to 1.62 MB, silent, eight seconds, each looked at a frame a second. Drift Matsuri and Ekimae were cut twice: the tool's own first cut ended inside the smoke on one and behind a wall on the other, so both have a file of moments now.
+- `assets/gate/drift.jpg` had no car in it and a strip of an old menu along its foot; it and the three road pictures are taken again from the stills.
+- Drift's last commit joined: kerbs at the wheel's own rate, a thumb that turns quicker, the Fountain Chicane.
+- Checks on the join: `check:drive` 1162, `check:newart --graphics=low` 440, `minigames-check` drivewheel, drive, tracks, `lint:preload`, `lint:i18n`. Latency: films and pictures load only when a locked track is picked or its page is open; no flight loop change.

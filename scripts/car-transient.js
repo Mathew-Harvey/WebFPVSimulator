@@ -487,12 +487,14 @@ function stop(spec) {
   }
   const e = bare(spec, 100 / 3.6);
   let first = 0;
+  let press = 0;
   for (let i = 0; i < 480 * 3 && !first; i += 1) {
     I.brake = Math.min(1, i / 700);
+    press = I.brake * 100;
     e.step(CAR_STEP, I);
     first = e.wheels[0].omega < 1 ? 1 : (e.wheels[2].omega < 1 ? -1 : 0);
   }
-  return { far, best, first, gain: (100 * shift) / n / must };
+  return { far, best, first, press, gain: (100 * shift) / n / must };
 }
 
 /* a bend held: what goes from the inside wheels to the outside ones, over what
@@ -736,6 +738,7 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('the foot brake from 100, the pedal flat: stopped in', b0.far, 33, 42, 'm', 1, 'J');
   row('  at its hardest', b0.best, 0.9, 1.35, 'g', 2, 'J');
   row('  without help the front pair stops turning first (1) and not the back', b0.first, 1, 1, '', 0, 'J');
+  row('  with the pedal this far down', b0.press, 60, 95, '%', 0, 'J');
   row('  the front pair gains, of what the arithmetic says it must', b0.gain, 90, 112, '%', 0, 'A');
   row('a bend held at 0.7 g: weight across, of what the arithmetic says', over(spec), 94, 106, '%', 0, 'A');
   row('the lever alone, straight on at 60, slows it at', drag(spec), 0.3, 0.6, 'g', 2, 'J');

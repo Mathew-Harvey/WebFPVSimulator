@@ -233,7 +233,7 @@ export class DriveHud {
       }
     }
     const red = A0 + ((A1 - A0) * redline) / TOP;
-    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 6, A1 + 6, 84)}" fill="none" stroke="#1d1a2b" stroke-width="42" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
+    return `<svg viewBox="0 0 208 208"><path d="${arc(A0 - 3, A1 + 3, 75)}" fill="none" stroke="#1d1a2b" stroke-width="57" stroke-linecap="round" opacity=".86"/><path d="${arc(A0, A1, 96)}" fill="none" stroke="#fff6e0" stroke-width="5"/><path d="${arc(red, A1, 93)}" fill="none" stroke="#ff5a4d" stroke-width="11"/>${ticks}</svg>`;
   }
 
   /* The car that is in the seat, by where its engine is cut. */

@@ -80811,22 +80811,6 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
 - LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Twelve race cars for a sixtieth of a second cost 0.047 ms of script here against 0.058 before (a ratio, no GPU).
 
-## 2026-12-23, night: the drift car measured beside real ones and put right
-
-- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
-- The rig is `scripts/car-transient.js` (`npm run check:feel`, a second to run, 161 rows): what the car does between one thing and the next. Tables, sources and what is only our estimate: `docs/car-physics-rig.md`. Two research cars run through our model hold the angle and circle they were measured at within about 7 in a hundred, so the model's own shape was right.
-- FOUND: the front tyres were stiffer for their load than the back. The car took 0.90 s to answer a step of the wheel, had a critical speed near 110 km/h, and ran wide when the foot came off. All of `bench:drift` passed on it, because that asks only what a car settles to. Now 0.17 s, and it runs a little wide by itself as a real one does.
-- FOUND: a stick was 0.6 s becoming a turn, the steering help following the wheels round. `lead()` in `hold.js` gives it at once what the help would have come to: 0.20 s. A key gets a third of that, being all of the stick whatever was meant.
-- FOUND: it stopped from 100 in 30 m. Now 34 m at 1.16 g. The engine holds back half as hard again, so lifting off tucks the nose in by 6 to 13 in a hundred.
-- FOUND: the rim's stiffness told to a real wheel between pictures was twice the truth, the tyres now having to roll first (`rimK`).
-- On screen: front wheels lean over as they turn, on their caster, and the chase lens gives a hand's breadth under gas and brakes.
-- Rivals set again on every road. The chasing rival no longer adds gas for its line's sake with a car close ahead, and does not pull the lever when it is slow already: 17 hard knocks in 82 chases became 5, and it sits 8.9 m behind and not 9.8. `--levels=all --fine` is a closer search for a road the short lists do not part them on.
-- WENT WRONG: with wheels of their own weight, a car off a ten storey roof was still bouncing 7.5 m high six seconds later. `check:anywhere` caught it. Stops and rims give back a tenth now.
-- WENT WRONG: the first go at `lead()` threw a half held stick into a slide at 140 km/h. It stops adding once the car is turning as fast as was asked.
-- CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
-- LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
-- Not driven by a person. No real wheel, no sound heard, no graphics card.
-
 ## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
 
 `surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and
@@ -81027,3 +81011,80 @@ The check written for it found a second: springs started afresh at the edge of a
 metres, and climbed. Both are held by the film scene of minigames-check, which fails on the bike before, and the springs
 started at every metre of all ten tracks stay within 0.24. The film scene used to read only where the rider was, never
 whether they could be seen. A crash in a film throws the rider too, which it did not: the film told the bike nobody was down.
+
+Covers and cards of all ten bike tracks shot again with the new bike, no heavier than the ones they replace. Steinbock's dust
+was pure white: its file named no soil of its own, and a colour that is not there is white. It says its soil now, and
+check:ride asks that of every track.
+
+THE FREE TOWN TRACK COSTS LESS TO DRAW. It lays its walls down once as depth before it paints them, so that nothing hidden is
+painted, and that pass took every sill and tile: 184 thousand triangles of the 457 on Low. Only a triangle of a square metre
+or more goes in now, a third of them, and they hide all but as much: 1.19 coats of paint a pixel against 1.16, and 1.93 with
+no pass at all. Triangles in the middle frame of 24 places: Low 457 to 338 thousand, Medium 877 to 721, High 1205 to 1068,
+and 5 MB less in buffers. Still over the budget on all three, by less. Thirty places on both made up tracks drawn with the
+pass and without it are the same to the pixel. Counted, not timed: there is no graphics card here.
+
+The nine bike teasers are filmed again with the new bike, 1.4 to 1.6 MB each.
+
+WENT WRONG: the check on the sleeves failed on one run and passed on the next. It started from the crash of the check above
+it at the same spot, so it read a rider still getting up. It goes by the gate first now; its limit is as it was.
+
+## 2026-12-23, NIGHT: THE JOINED BUILD GONE OVER BY FRESH EYES, AND SURF'S EIGHT SPOTS JOINED
+
+The owner, 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks
+and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test
+locally tomorrow assuming you are complete", then "Work untill 8am". Four reviewers played through the joined build, each in
+its own worktree, and mended what they met. What a player gets of it:
+
+AS A NEWCOMER, A PHONE AND A SLOW PC MEET IT. Leave from a game come to by a link, or by Try again, went to the cover on Fly
+solo; it is the Mini games page on that game's card by every door. GT's results fit a laptop's window (1366x657, 1280x585),
+where Race again stood over Post. Fly solo's small panels drop their line in a short window: it had pushed Mini games and Maps
+and Tracks off the top of their own panels, on the live site too, and the cover did the same on a short phone. A notched phone
+on its side had Pause over Camera and the clock in the notch; the car games, the sheet, the film, the track page and the menu
+pages step in from it. Drift's x2 is clear of Restart, Pause in a game is 84x48 to a thumb.
+
+LEADERBOARDS, ROOMS AND FILMS. Eight of the eleven drift tracks could never post to their world list, the web's free one with
+them: the board's lists go by track and the drift game's by stretch. `run` in src/maps/tracks.js says which stretch a list is
+of, and check:rides holds it. On a phone the Post button lay under the fold of a long result; it sticks above the page's
+buttons in all four games. A friend who comes in on a race is told what is on in that game's words, and when it is over.
+
+BUILDERS, MAPS, SETTINGS. The web's drift lock had a way round it: B on the ground at Drift Matsuri, Kamome Wharf or Ekimae
+Drift got you in the car and drove. The garage's yellow button is the offer there now; flying and filming are unchanged. In a
+ROOM on one of the three it is left open, because the host picked the place: the owner's call. A race engine droned on in a
+hidden tab. A drift car left 2.5 MB of paint behind a visit. A player's race at night had black cars with noon in the glass.
+The track builder draws the real drift car, not two boxes. The Freestyle shelf finds a game's track by surf, gt, race, bike.
+
+FROM THE STEAM PASS, shared: a pad can join a friend from the track page, pages say A and B to a pad, a full disk is said at
+any moment of a save.
+
+SURF: eight spots only Steam has, joined with their lists. `listsOf` has one form for both games' exceptions.
+
+WENT WRONG: my first join of surf's board branch dropped the stretch from a drift list's heading, and no check saw it: read in
+the diff and put back. The board's picture check failed on a phone because nine tracks run off its side and a lazy picture that
+far off is not fetched; it asks for them now, the pictures were always there.
+
+18 new lines in nine languages, machine drafts like the rest.
+
+CHECKS on the joined tree: check:surf 114, check:ride, check:rides, check:lists, steamlock web, minigames-check surf, surftouch,
+surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test and check:pages 490; in the Steam build npm test
+533, every spot and every hill loaded and played. LATENCY: nothing new per frame in flight. One gain node more in the audio graph.
+
+## 2026-12-23, night: the drift car measured beside real ones and put right
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
+- The rig is `scripts/car-transient.js` (`npm run check:feel`, a second to run, 164 rows): what the car does between one thing and the next. Tables, sources and what is only our estimate: `docs/car-physics-rig.md`. Two research cars run through our model hold the angle and circle they were measured at within about 7 in a hundred, so the model's own shape was right.
+- FOUND: the front tyres were stiffer for their load than the back. The car took 0.90 s to answer a step of the wheel, had a critical speed near 110 km/h, and ran wide when the foot came off. All of `bench:drift` passed on it, because that asks only what a car settles to. Now 0.17 s, and it runs a little wide by itself as a real one does.
+- FOUND: a stick was 0.6 s becoming a turn, the steering help following the wheels round. `lead()` in `hold.js` gives it at once what the help would have come to: 0.20 s. A key gets a third of that, being all of the stick whatever was meant.
+- FOUND: it stopped from 100 in 30 m. Now 34 m at 1.16 g. The pedal is matched to it, so the front wheels lock at three quarters of it as they did. The engine holds back half as hard again, so lifting off tucks the nose in.
+- FOUND: the rim's stiffness told to a real wheel between pictures was twice the truth, the tyres now having to roll first (`rimK`).
+- On screen: front wheels lean over as they turn, on their caster, and the chase lens gives a hand's breadth under gas and brakes.
+- Rivals set again on every road. The chasing rival no longer adds gas for its line's sake with a car close ahead, and does not pull the lever when it is slow already: 17 hard knocks in 82 chases became 7, and it sits 8.5 m behind and not 9.8. `--levels=all --fine` is a closer search for a road the short lists do not part them on.
+- WENT WRONG: with wheels of their own weight, a car off a ten storey roof was still bouncing 7.5 m high six seconds later. `check:anywhere` caught it. Stops and rims give back a tenth now.
+- WENT WRONG: the first go at `lead()` threw a half held stick into a slide at 140 km/h. It stops adding once the car is turning as fast as was asked.
+- CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
+- LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
+- Not driven by a person. No real wheel, no sound heard, no graphics card.
+- Joined with the race cars' wheel hub that counts the body's own movement: it moved the drift cars a hair, enough to put 5 of 3,302 road checks out, so every rival's level and the chase were found again on the joined tree (`CH`: see 0.6, hard 1.6, near 1.1). A tune of rivals is a tune of one exact car.
+- WRONG IN A CHECK, not in the game: `controls-drift` drove on Drift Matsuri, which the web now sells as part of the Steam edition, so its car never left the garage. It opens with `unlock=1` as the others do. And it pressed a wheel's button in the very picture the question came up in, which the page rightly takes for a button already down: the check reads for 0.15 s first now. 105 pass.
+- On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
+- Looked at in play on seven of the eight tracks, large, and two things put right. The dial's numbers stood past the edge of its dark band and were lost over white smoke: the band reaches in under them now. The painted run off inside the kerbs (Hoshizaka's greens, Futamine's) was straight slabs end to end with sawn ends: `strip()` in `venuemesh.js` lays one ribbon round a curve through the same points, inked at its edge and run out to a point. Same mesh, no draw more, about 2,400 triangles on Hoshizaka.
+- Looked for and not there: the term that straightens a race car's wheel when another leans on its back corner. The drift help has the same one, and with 2,500 N on a back corner at 45, 70 and 100 km/h it keeps the slide it is in; without it the car goes round.

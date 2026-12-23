@@ -64,7 +64,7 @@ import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
-import { locked, tracksOf } from '../../share/steamlock.js';
+import { LOCKED_GO, locked, offer, tracksOf } from '../../share/steamlock.js';
 import { FREE, listsOf } from '../../maps/tracks.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
@@ -397,6 +397,16 @@ export class Drive {
   /* The circuit that is picked, when it is not the one that is up. */
   away() {
     return (this.track && this.track !== this.dh.id && !this.friends() && this.tracks().find((q) => q.id === this.track)) || null;
+  }
+
+  /*
+   * A place anybody may fly and film, and on the web only the Steam edition
+   * may drive (src/maps/tracks.js). The page the tracks are picked on has said
+   * so from the start; B on the ground there got you in the car all the same,
+   * and drove. A room is let be: its host picked the place.
+   */
+  shut() {
+    return !this.dh.own && !this.friends() && !this.away() && locked('drift', this.dh.id);
   }
 
   /* Every track of ours this copy may drift on, for the Track row: the drift
@@ -735,7 +745,7 @@ export class Drive {
       bars: [['Power', power / 430, '#f0567f'], ['Quick to turn', 1.9 - s.inertia / 1500, '#ffb03a']],
       best: said,
       rows,
-      go: { label: 'Drive', act: () => this.begin() },
+      go: { label: this.shut() ? LOCKED_GO : 'Drive', act: () => this.begin() },
       more: [
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
@@ -802,12 +812,14 @@ export class Drive {
     const away = this.away();
     const roads = this.friends() ? [] : this.tracks();
     if (roads.length) {
-      const i = Math.max(0, roads.findIndex((q) => q.id === (this.track || this.dh.id)));
+      /* the one it stands on may not be one of them: see shut */
+      const i = roads.findIndex((q) => q.id === (this.track || this.dh.id));
       rows.unshift({
         name: 'Track',
-        value: roads[i].name,
-        turn: roads.length > 1 ? (d) => {
-          this.track = roads[(i + d + roads.length) % roads.length].id;
+        value: i < 0 ? this.C.name : roads[i].name,
+        small: i < 0 ? 'In webFPV on Steam' : '',
+        turn: roads.length > 1 || i < 0 ? (d) => {
+          this.track = roads[(Math.max(i, d > 0 ? i : 0) + d + roads.length) % roads.length].id;
         } : null,
         open: () => this.pickTrack(),
       });
@@ -1016,6 +1028,14 @@ export class Drive {
       then = true;
       write(PREFS, this.prefs);
       this.env.toTrack(this.track, 'drift');
+      return;
+    }
+    if (this.shut()) {
+      offer({ game: 'drift', track: this.dh.id, free: Boolean(this.env.toTrack) }).then((v) => {
+        if (v === 'free' && this.sheet) {
+          this.env.toTrack(FREE.drift, 'drift');
+        }
+      });
       return;
     }
     this.mode = mode;

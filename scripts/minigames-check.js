@@ -1707,6 +1707,92 @@ async function sceneDriveSound() {
  */
 const GT3_HEARD = [[-30.4, -12.2], [-11.5, -2.9], [-10.5, -4.7], [-14.6, -4], [-17.4, -5.3], [-14.9, -7.5], [-18.4, -13.1], [-28.9, -18.5]];
 
+/*
+ * THE TAB PUT AWAY with a race on (2026-12-23): a hidden page has no frames, a
+ * game's sound is set once a frame, and a race car held its last note for as
+ * long as its driver was in another tab. And nothing is left behind by getting
+ * in and out: a drift car's paint was, two megabytes a time.
+ */
+async function sceneAway() {
+  console.log('away: the tab put away with a car at full throttle');
+  const page = await openPage({
+    root: ROOT, width: 640, height: 400, url: '/index.html?unlock=1',
+    /* headless Chromium never hides a page, so it is told that it has */
+    seed: [`(() => {
+      let hid = false; let held = []; const raf = window.requestAnimationFrame.bind(window);
+      Object.defineProperty(document, 'hidden', { get: () => hid });
+      Object.defineProperty(document, 'visibilityState', { get: () => (hid ? 'hidden' : 'visible') });
+      window.requestAnimationFrame = (f) => { if (hid) { held.push(f); return -1; } return raf(f); };
+      window.__hide = (on) => { hid = on; document.dispatchEvent(new Event('visibilitychange')); if (!on) { const l = held; held = []; l.forEach((f) => raf(f)); } };
+    })();`],
+  });
+  const { ev, until } = asks(page);
+  /* what comes out of the speakers, the music put aside, in dBFS */
+  const loud = (ms) => ev(`const A = window.__audio; if (!window.__an) { window.__an = A.ctx.createAnalyser(); window.__an.fftSize = 16384; A.master.connect(window.__an); } A.setMusicEnabled(false);
+    await new Promise((r) => setTimeout(r, ${ms})); const d = new Float32Array(16384); window.__an.getFloatTimeDomainData(d); return Math.round(20 * Math.log10(Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length) + 1e-6));`);
+  const getIn = async (card) => {
+    await until("return Boolean(window.__ui && window.__ui.screen === 'title')", 120000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await until("return window.__ui.gatePageNow() === 'games'", 8000);
+    await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); u.select(); return 1;`);
+    await until("return Boolean(document.querySelector('.tp-page'))", 30000);
+    await sleep(500);
+    await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+    await until("return Boolean(window.__ride() && document.querySelector('.gs.is-setup .gs-go'));", 150000);
+    await sleep(400);
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+  };
+  const leave = async () => {
+    await ev("window.__ui.act('pause'); return 1;");
+    await sleep(400);
+    await ev("window.__ui.act('title'); return 1;");
+    await until("return window.__ride() === null && window.__ui.screen === 'title'", 20000);
+    await sleep(1500);
+  };
+  try {
+    await until('return !!window.__shellReady', 120000);
+    await page.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 4, y: 4, button: 'left', clickCount: 1 }, page.sessionId);
+    await page.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 4, y: 4, button: 'left', clickCount: 1 }, page.sessionId);
+    await getIn('mg-gtring');
+    const w = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+    await w('keyDown');
+    await sleep(3500);
+    const going = await loud(300);
+    await ev('window.__hide(true); return 1;');
+    const away = await loud(900);
+    await w('keyUp');
+    await ev('window.__hide(false); return 1;');
+    const back = await loud(1200);
+    await ev("window.__ui.act('resume'); return 1;");
+    const again = await loud(1500);
+    check('the engine is heard on the road', going > -50, `${going} dBFS`);
+    check('and is silent in the time the tab is away', away < -75, `${away} dBFS`);
+    check('and on the pause it comes back to', back < -75 && await ev("return window.__ride() !== null"), `${back} dBFS`);
+    check('and heard again when the race goes on', again > -50, `${again} dBFS`);
+    await leave();
+    const weigh = async () => {
+      for (let i = 0; i < 3; i += 1) {
+        await page.cdp.send('HeapProfiler.collectGarbage', {}, page.sessionId);
+        await sleep(150);
+      }
+      return ev('const m = window.__gpuMemory(); return { heap: performance.memory.usedJSHeapSize / 1e6, shapes: m.geometries, pictures: m.textures, programs: m.programs };');
+    };
+    const was = [];
+    for (let i = 0; i < 4; i += 1) {
+      await getIn('mg-drive');
+      await sleep(1500);
+      await leave();
+      was.push(await weigh());
+    }
+    const [, a, , b] = was;
+    check('in and out of a drift car leaves no shape, picture or program', a.shapes === b.shapes && a.pictures === b.pictures && a.programs === b.programs, JSON.stringify([a, b]));
+    check('nor its paint', b.heap - a.heap < 2.4, `${was.map((q) => q.heap.toFixed(1)).join(', ')} MB`);
+    check('no errors on the page', pageErrors(page).length === 0, pageErrors(page).slice(0, 3).join(' | '));
+  } finally {
+    await page.close();
+  }
+}
+
 /* A sound at 22050 a second: its octaves, how much of 150 Hz to 3 kHz stands
  * up as notes, and its firing note over whatever sounds below it. */
 function heardAs(x, fire) {
@@ -4311,6 +4397,41 @@ async function sceneAnywhere() {
   });
 }
 
+/*
+ * A race flown at night, driven: both kinds of car had the noon sky in their
+ * paint there and their lamps off, on a field with nothing else lit.
+ */
+async function sceneNightCars() {
+  console.log("anynight: a player's race at night, in both kinds of car");
+  const { playerMaps } = await import('./player-maps.js');
+  const { doc } = playerMaps().find((q) => q.track && !q.micro);
+  for (const [time, lit] of [['night', true], ['day', false]]) {
+    const page = await openPage({
+      root: ROOT, width: 480, height: 270, url: '/index.html?map=custom&craft=5inch&fly=1&unlock=1',
+      seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true, raceTime: '${time}' })); localStorage.setItem('webfpv.trackbuilder.autosave.v1', ${JSON.stringify(JSON.stringify(doc))});`],
+    });
+    const { ev, until } = asks(page);
+    const R = 'const r = window.__ride();';
+    try {
+      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'custom');", 110000);
+      await answerQuadPicker(page, 60000).catch(() => {});
+      await until("return window.__ui.screen === 'flight'", 20000);
+      await ev('window.__ui.rideAsk = true; return 1;');
+      check(`${time}: in a drift car`, await until(`${R} return Boolean(r && r.drawn && r.drawn.me);`, 90000));
+      const car = JSON.parse(await ev(`${R} const c = r.drawn.me; return JSON.stringify({ lamps: Boolean(c.beam), night: c.material.userData.car.uNight.value });`));
+      check(`${time}: its lamps are ${lit ? 'on' : 'off'}`, car.lamps === lit && (car.night > 0.5) === lit, JSON.stringify(car));
+      await ev("[...document.querySelectorAll('.gs.is-setup .gs-acts button')].find((e) => e.textContent === 'Race cars').click(); return 1;");
+      check(`${time}: in a race car`, await until(`${R} return Boolean(r && r.here && r.state === 'garage');`, 90000));
+      const all = JSON.parse(await ev("const L = []; window.__downhill().map.scene.traverse((o) => { if (o.name === 'cars') o.traverse((q) => { if (/^car:/.test(q.name)) L.push(q.getObjectByName('carBeams') ? 1 : 0); }); }); return JSON.stringify(L);"));
+      check(`${time}: and every one of theirs`, all.length > 4 && all.every((v) => Boolean(v) === lit), all.join(''));
+      const errs = pageErrors(page);
+      check(`${time}: no errors on the page`, errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 function asks(page) {
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
@@ -4364,9 +4485,11 @@ try {
     if (wanted(`getin-${map}`)) await sceneGetIn(map);
   }
   if (wanted('anywhere')) await sceneAnywhere();
+  if (wanted('anynight')) await sceneNightCars();
   if (wanted('tracks')) await sceneTracks();
   if (wanted('gt')) await sceneGt();
   if (wanted('gtsound')) await sceneGtSound();
+  if (wanted('away')) await sceneAway();
   if (wanted('gtfilm')) await sceneGtFilm();
   if (wanted('gttouch')) await sceneGtTouch();
   if (wanted('gtload')) await sceneGtLoad();

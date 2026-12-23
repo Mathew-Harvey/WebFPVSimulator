@@ -46,12 +46,16 @@ const TAU = Math.PI * 2;
 /* The driver's top speed in each gear, for what a car on rails sounds like. */
 const GEARS = [0, 21, 29, 38, 47, 57, 70];
 
-export function buildCars({ movers, parked, low, tier }) {
+/* `hour` is what a map that is not a circuit has over it, as carMaterial takes
+ * it (src/game/anywhere/racers.js): a circuit's own cars are lit by relight. */
+export function buildCars({
+  movers, parked, low, tier, hour = null,
+}) {
   const group = new THREE.Group();
   group.name = 'cars';
   const sky = SKIES.gtring;
   const light = {
-    sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, tint: 0x565089, cheap: low,
+    sky: sky.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, tint: 0x565089, cheap: low, ...hour,
   };
   const SIZE = low ? 512 : 1024;
 
@@ -64,7 +68,7 @@ export function buildCars({ movers, parked, low, tier }) {
   });
   const bikes = ENTRIES.map((e, k) => {
     const own = gt3Body(e.car, e.livery);
-    const car = new DrawnCar(own, 0, { size: SIZE, light });
+    const car = new DrawnCar(own, 0, { size: SIZE, light, beam: Boolean(hour) });
     car.root.name = `car:${k}`;
     car.shell.castShadow = tier !== 'low';
     car.farReady();

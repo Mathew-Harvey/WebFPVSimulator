@@ -445,7 +445,13 @@ export class DrawnCar {
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
+    /* The map's light keeps every material it was ever put on until the map
+     * goes (src/maps/downhill/light.js), so what is kept of this one is let
+     * go of its paint: two megabytes were left behind by every way in and out
+     * of a drift car. */
+    this.material.map = null;
     this.rims.dispose();
+    this.rims.map = null;
     this.wheels.dispose();
     this.shade.geometry.dispose();
     this.shade.material.dispose();

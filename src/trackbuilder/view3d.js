@@ -91,13 +91,15 @@ import { travelDirection, markerPassDir } from './faces.js';
 import { knotForSeq, markerSquare } from './path.js';
 import { apertureFrame, clamp, gateSupportFeet, leftOf, normalize, scale } from './geometry.js';
 import { guideFromKnots, knotsFromPath, tessellateGuide } from '../game/guide.js';
-import { isRoomType, roomBoxes, ROOM_COLOURS } from '../props/room.js';
+import {
+  isRoomType, roomBoxes, ROOM_COLOURS, ROOM_SIZES,
+} from '../props/room.js';
 /* What a hoop and a hex gate are: the outline of the hole and of the tubes round it, as bars and as a pane. */
 import {
   barsAlong, frameOutline, outlineOf, paneFan, paneOfPolygon,
 } from '../props/aperture.js';
 import { placedYaw } from '../props/solids.js';
-import { driftCarsReady, ensureDriftCars } from '../props/driftcarhook.js';
+import { driftCarObject, driftCarsReady, ensureDriftCars } from '../props/driftcarhook.js';
 import { primaryOpening } from '../props/letters.js';
 /* A map's traffic, as the physics is handed it, and where each car starts:
  * already on the 2D view's graph, so importing them here loads nothing. The
@@ -684,6 +686,9 @@ export class View3D {
     this.carGhostGroup = null;
     this.carGhostKey = '';
     this.assets = new Map();
+    /* The drift cars standing on a track, whose model is shared: see
+     * parkedCar. */
+    this.parked = [];
     this.builtFreestyle = false;
     this.fsPending = null;
     this.fsFailed = null;
@@ -1773,6 +1778,10 @@ export class View3D {
     for (const art of this.assets.values()) {
       art.group?.removeFromParent();
     }
+    for (const car of this.parked) {
+      car.removeFromParent();
+    }
+    this.parked.length = 0;
     this.content.traverse((o) => {
       if (o.geometry) {
         o.geometry.dispose();
@@ -2135,16 +2144,63 @@ export class View3D {
   buildRoomPiece(group, el, selected) {
     const node = new THREE.Group();
     node.rotation.z = placedYaw('quarter', el.yaw);
+    const car = el.type === 'trackCar' ? this.parkedCar(el) : null;
+    if (car) {
+      node.add(car);
+      if (selected) {
+        const d = el.dims;
+        const round = selectionBox(new THREE.Box3(new THREE.Vector3(-d.width / 2, -d.depth / 2, 0), new THREE.Vector3(d.width / 2, d.depth / 2, d.height)));
+        node.add(round);
+      }
+    }
     for (const b of roomBoxes(el.type, el.dims)) {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]),
-        new THREE.MeshLambertMaterial({ color: selected ? COL.frameSel : ROOM_COLOURS[b.m] }),
+        /* under a car they are what a click finds, and are not drawn */
+        car ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false })
+          : new THREE.MeshLambertMaterial({ color: selected ? COL.frameSel : ROOM_COLOURS[b.m] }),
       );
       mesh.position.set((b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2, (b.lo[2] + b.hi[2]) / 2);
       this.register(mesh, el);
       node.add(mesh);
     }
     group.add(node);
+  }
+
+  /*
+   * A DRIFT CAR ON A TRACK, as the game draws it (courseProps in
+   * src/render/scene.js), or null until its model is here. It was two grey
+   * boxes, so the card's Car and Livery changed nothing anybody could see
+   * until the track was flown. The model is shared by every copy of it, so
+   * disposeContent takes these out before it frees what it finds.
+   */
+  parkedCar(el) {
+    if (!driftCarsReady()) {
+      this.fetchDriftCars();
+      return null;
+    }
+    const model = driftCarObject(el.style, el.livery ?? 1);
+    if (!model) {
+      return null;
+    }
+    const S = ROOM_SIZES.trackCar;
+    const up = new THREE.Group();
+    up.rotation.x = Math.PI / 2;
+    up.scale.set(el.dims.width / S.width, el.dims.height / S.height, el.dims.depth / S.depth);
+    up.add(model.clone(true));
+    this.parked.push(up);
+    return up;
+  }
+
+  /* The cars' model, once, and the view drawn again when it is here. */
+  fetchDriftCars() {
+    if (!this.driftCarsPending) {
+      this.driftCarsPending = ensureDriftCars().then((ok) => {
+        this.driftCarsPending = ok ? null : true;
+        this.dirty = true;
+        this.host.requestDraw();
+      });
+    }
   }
 
   buildAperture(group, el, numbers, selected) {
@@ -4686,13 +4742,7 @@ export class View3D {
       /* The drift car's model is fetched when a map holds one (src/props/driftcarhook.js).
        * Until it is here the piece is its solids, nothing is remembered of
        * it, and the view is drawn again when it arrives. */
-      if (!this.driftCarsPending) {
-        this.driftCarsPending = ensureDriftCars().then(() => {
-          this.driftCarsPending = null;
-          this.dirty = true;
-          this.host.requestDraw();
-        });
-      }
+      this.fetchDriftCars();
       return null;
     }
     const kit = this.fs.kit;

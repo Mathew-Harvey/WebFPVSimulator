@@ -3936,6 +3936,14 @@ async function sceneTracks() {
       await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[1]");
       const now = await ev("return document.querySelectorAll('.tp-row b')[1].textContent;");
       check('which its arrow turns, on the outline too', now !== was && await ev("return document.querySelectorAll('.tp-plan path[stroke-dasharray]').length >= 1;"), `${was}, ${now}`);
+      /* the page looked under a name no run was kept by: a stretch that had
+       * been driven said Not tried yet, with its grade on the card above */
+      await ev(`const m = await import('/src/game/drift/stretches.js'); const [id, L] = Object.entries(m.STRETCHES).find(([, q]) => q.some((x) => x[0] === ${JSON.stringify(now)})); localStorage.setItem('webfpv.drive.best.v1.' + m.stretchId(id, L.find((x) => x[0] === ${JSON.stringify(now)})), JSON.stringify({ total: 64.2, grade: 'C' })); return 1;`);
+      await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[0]");
+      const other = await ev("return document.querySelector('.tp-best').textContent;");
+      await tap("document.querySelectorAll('.tp-row')[1].querySelectorAll('button')[1]");
+      const own = await ev("return document.querySelector('.tp-best').textContent;");
+      check('a stretch says the best run on it, and the one beside it does not', own === 'Best run 64.2' && other === 'Not tried yet', `${own}, beside ${other}`);
       await tap("document.querySelector('.tp-page .qp-fly')");
       check('and the yellow button is the garage there, on that stretch', await garage(until) && await until(`const r = window.__ride(); return Boolean(r && r.parts && r.C.part === ${JSON.stringify(now)});`, 5000), await ev("const r = window.__ride(); return r && r.C ? r.C.name : '';"));
       const errs = pageErrors(page);

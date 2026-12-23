@@ -156,7 +156,8 @@ function surfBest(t) {
  *   last()    the track last played, if the game keeps that itself
  *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, or null
  *   best(t, i) { text, medal } of this player's, or null; `i` the stretch
- *   stretches(t)  a promise of [{ name, from, to }], metres round the lap, or
+ *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
+ *             kept by and the rest metres round the lap, or
  *             null where a road is driven whole
  *   wheels(t) which cars, where a map has two kinds
  */
@@ -179,10 +180,10 @@ export const GAMES = {
     rings: { name: 'Race circuits', level: 'Hard', line: 'Take their best bends sideways, or slide the whole lap.', art: 'assets/gate/road-ring.jpg' },
     plan: (t) => PLANS[t.id] || TRACK_PLANS[t.id] || null,
     best: (t, i, parts) => (onRing(t.map) || onVenue(t.map)
-      ? driftBest(...(parts ? [`${t.id}:${parts[i].from}`] : keysWith(`${DRIFT_BEST}${t.id}:`).map((k) => k.slice(DRIFT_BEST.length).replace(/\.assist$/, ''))))
+      ? driftBest(...(parts ? [parts[i].id] : keysWith(`${DRIFT_BEST}${t.id}:`).map((k) => k.slice(DRIFT_BEST.length).replace(/\.assist$/, ''))))
       : driftBest(t.id)),
     stretches: (t) => (onRing(t.map) || onVenue(t.map)
-      ? import('../game/drift/stretches.js').then((m) => (m.STRETCHES[t.id] || []).map(([name, from, to]) => ({ name, from, to })))
+      ? import('../game/drift/stretches.js').then((m) => (m.STRETCHES[t.id] || []).map((S) => ({ id: m.stretchId(t.id, S), name: S[0], from: S[1], to: S[2] })))
       : null),
     wheels: (t) => (onRing(t.map) ? 'drift' : ''),
   },

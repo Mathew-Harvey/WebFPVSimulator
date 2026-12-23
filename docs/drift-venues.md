@@ -253,7 +253,8 @@ the kerbs' height, where people and cars stand. The cherry trees, the red gate o
 the upper island, the start gantry, the cone circle and every board are ours. The
 line of sea on the horizon is the sky's: the real place is inland.
 
-**Open.** The drift bots do not get round it cleanly: see `check:drive`.
+**Driven.** The three rivals and somebody new get round all three of its
+stretches without touching the wall (`check:drive`).
 
 ## 5. What the machine takes besides
 

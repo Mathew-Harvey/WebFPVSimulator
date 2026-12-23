@@ -47,7 +47,7 @@ export const SKILLS = [
     name: 'Pro', angle: 0.6, pace: 0.96, top: 28.5, gap: 2.8, wander: 0.2, line: 0.55,
   },
   {
-    name: 'Legend', angle: 0.84, pace: 1.05, top: 30, gap: 1.4, wander: 0.05, line: 0.95,
+    name: 'Legend', angle: 0.84, pace: 1.05, top: 30, gap: 1.1, wander: 0.05, line: 0.95,
   },
 ];
 
@@ -58,15 +58,15 @@ export const HELPER = {
 };
 
 /*
- * A HARDER RIVAL HAS TO BE HARDER, on every road there is, and more angle at
- * more pace is not that by itself: on a road that is all one tight bend the
- * Legend's own numbers ran wide of everything and the Rookie won. So what each
- * of the three drives by here was found by driving it, each a clear five marks
- * over the last (`node scripts/car-check.js --levels` finds them again, and
- * check:drive holds them). [angle, pace, line], line being how much of the way
- * to the marks they put the car. A road is known by its name and its length, so
- * one that is laid again is found again; and one that is not in it, a player's
- * own, is driven by the numbers above.
+ * A HARDER RIVAL HAS TO BE HARDER, on every road there is. On most of them, and
+ * so on most a player builds, the three above are a clear five marks apart as
+ * they stand. These are the roads where they are not, one bend and a wall for
+ * the most part, with what each of the three drives by there instead, found by
+ * driving it (`node scripts/car-check.js --levels --road=NAME` finds a road's
+ * again, and check:drive holds all of them, these and the rest). [angle, pace,
+ * line], line being how much of the way to the marks they put the car. A road
+ * is known by its name and its length, so one that is laid again is asked for
+ * again, and until then is driven by the numbers above.
  */
 export const LEVELS = {
   'drift 731': [[0.42, 0.98, 0.3], [0.6, 1.07, 0.2], [0.8, 1.2, 0.8]],
@@ -79,7 +79,7 @@ export const LEVELS = {
   'gteifelgp:3355-3830 474': [[0.5, 0.95, 0.4], [0.6, 0.96, 0.5], [0.84, 1.1, 0.9]],
   'gtridge:2540-3080 540': [[0.5, 0.95, 0.4], [0.56, 0.94, 0.5], [0.9, 1.13, 0.7]],
   'drhoshi:376-600 223': [[0.48, 0.9, 0.2], [0.6, 0.96, 0.5], [0.7, 1.16, 1.3]],
-  'drhoshi:40-420 381': [[0.48, 0.9, 0.2], [0.66, 0.98, 0.6], [0.8, 1.2, 0.8]],
+  'drhoshi:40-420 381': [[0.48, 0.9, 0.2], [0.56, 1.05, 0.8], [0.8, 1.2, 0.8]],
   'drhoshi:48-330 283': [[0.42, 0.98, 0.3], [0.56, 1.05, 0.8], [0.8, 1.2, 0.8]],
   'drkiri:290-508 217': [[0.42, 0.98, 0.3], [0.6, 1.07, 0.2], [0.78, 0.96, 1]],
   'drtoge:2620-3440 821': [[0.5, 0.95, 0.4], [0.66, 0.9, 0.7], [0.8, 1.2, 0.8]],
@@ -406,7 +406,7 @@ export const HANDS = {
 const WAIT = 0.3;
 
 /* and what it adds to them behind another car */
-export const CH = { see: 0.45, hard: 0.8, near: 0.99, far: 0.08 };
+export const CH = { see: 0.45, hard: 0.8, near: 1, mid: 0.06, far: 0.16 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -511,7 +511,7 @@ export class DriftBot {
        * room is what will be left of it, not what there is */
       const left = room - Math.max(0, v - lv) * CH.see;
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
-      pace *= CH.near + 0.06 * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
+      pace *= CH.near + CH.mid * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
       if (follow < pace) {
         /* how the plan loses speed is nothing to a car that is under it: at the
          * start of a short road, braking for its bend, it sat where it was */

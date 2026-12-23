@@ -479,8 +479,9 @@ function levels(sums) {
   check('each rival is a clear step over the last', M[1] >= M[0] + CLEAR && M[2] >= M[1] + CLEAR, M.map((q) => q.toFixed(1)).join(', '));
 }
 
-/* What the three should drive by on a road: the Legend the best clean way
- * round there is, and the others the ones nearest to eight and nine under. */
+/* What the three should drive by on a road their own numbers do not part them
+ * on: the Legend the best clean way round there is, and the others the ones
+ * nearest to nine under and nine under that. */
 function level(C, W, off) {
   const key = levelKey(C);
   if (LEVELS[key] && LEVELLING !== '--levels=all') {
@@ -502,11 +503,26 @@ function level(C, W, off) {
     }
     return { T, s, least };
   };
-  const all = (skill, A, P1, L) => A.flatMap((a) => P1.flatMap((p) => L.map((l) => go([a, p, l], skill)))).filter(Boolean);
-  const [top] = all(2, [0.84, 0.79, 0.74, 0.69, 0.64], [0.98, 0.93, 0.88, 0.83, 0.78], [1, 0.8]).sort((a, b) => b.s - a.s);
-  const under = (up, by, list) => up && list.filter((q) => q.s <= up.s - CLEAR - 0.5 && q.least >= 35).sort((a, b) => Math.abs(a.s - up.s + by) - Math.abs(b.s - up.s + by))[0];
-  const mid = under(top, 8, all(1, [0.74, 0.66, 0.6, 0.54], [0.88, 0.8, 0.72], [1, 0.6, 0.3]));
-  const low = under(mid, 9, all(0, [0.6, 0.54, 0.48, 0.42], [0.8, 0.72, 0.64], [1, 0.5, 0.1]));
+  const all = (skill, list) => list.map((T) => go(T, skill)).filter((q) => q && q.least >= 34);
+  const [top] = all(2, [[0.84, 1.01, 1], [0.84, 0.94, 1], [0.78, 1.01, 1], [0.78, 0.96, 1], [0.84, 0.98, 0.8], [0.9, 0.98, 1], [0.8, 1.2, 0.8], [0.84, 1.1, 0.9], [0.9, 1.13, 0.7], [0.7, 1.16, 1.3], [0.78, 1.08, 1]]).sort((a, b) => b.s - a.s);
+  const mids = top ? all(1, [[0.7, 0.98, 0.8], [0.66, 0.98, 0.6], [0.62, 0.98, 0.8], [0.6, 0.96, 0.5], [0.66, 0.9, 0.7], [0.6, 0.88, 0.6], [0.56, 0.94, 0.5], [0.54, 0.86, 0.4], [0.56, 1.05, 0.8], [0.6, 1.07, 0.2]]) : [];
+  const lows = mids.length ? all(0, [[0.54, 0.95, 0.6], [0.5, 0.95, 0.4], [0.54, 0.88, 0.3], [0.48, 0.9, 0.2], [0.46, 0.82, 0.5], [0.42, 0.88, 0.1], [0.5, 0.8, 0.1], [0.58, 0.9, 0.3], [0.47, 1.05, 0.5], [0.42, 0.98, 0.3]]) : [];
+  /* the two that leave each other and the Legend the most room, up to nine */
+  let mid = null;
+  let low = null;
+  let best = -Infinity;
+  for (const m of mids) {
+    for (const l of lows) {
+      const up = top.s - m.s;
+      const down = m.s - l.s;
+      const v = Math.min(up, down, 8.5) * 10 - Math.abs(up - 9) - Math.abs(down - 9) + Math.min(l.least, 42) * 0.5;
+      if (v > best) {
+        best = v;
+        mid = m;
+        low = l;
+      }
+    }
+  }
   LEVELS[key] = was;
   console.log(low ? `  '${key}': [${[low, mid, top].map((q) => `[${q.T.join(', ')}]`).join(', ')}],   ${[low, mid, top].map((q) => q.s.toFixed(1)).join(', ')}` : `  ${key}: nothing found`);
 }

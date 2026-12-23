@@ -3018,6 +3018,14 @@ async function sceneHands(map, card, verb) {
     /* the drift card's page is its roads, the others' is who with */
     check('A opens the card', await until(`return Boolean(document.querySelector('${map === 'drift' ? '.dp-road' : '.df-door'}'))`, 20000));
     await sleep(700);
+    if (map === 'drift') {
+      const on = () => ev("return [document.activeElement.textContent, document.querySelector('.dp-road.is-at b').textContent].join();");
+      await hit(BUTTON.down);
+      await hit(BUTTON.right);
+      check('the D-pad goes down to the buttons under the roads and along them', /^Drive with friends,|^Film from a quad,/.test(await on()), await on());
+      await hit(BUTTON.up);
+      check('and up again to the road', await ev("return document.activeElement.classList.contains('dp-road');"), await on());
+    }
     await hit(BUTTON.a);
     const ready = "const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');";
     if (!check('and A again is its set up page', await until(ready, 170000))) {

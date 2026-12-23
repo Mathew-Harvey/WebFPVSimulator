@@ -23,6 +23,7 @@ import { onRing } from '../maps/registry.js';
 import {
   btn, el, page, show,
 } from './dogfightpages.js';
+import { nextThatWay } from './padkeys.js';
 
 /* The circuit the drift cars were last on, which is the one that card is of:
  * the others are a row of the set up page there. */
@@ -135,6 +136,8 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
     const p = page(ui, 'Sideways', 'Pick', 'your road', 'Sideways: pick a road to drift');
     const body = el('div', 'dp-roads');
     let at = 0;
+    /* down on the buttons under the roads, and not on a road */
+    let under = false;
     const cards = ROADS.map((r, i) => {
       const c = el('button', 'dp-road');
       c.type = 'button';
@@ -148,7 +151,10 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
       if (best && (best.total || best.beat >= 0)) {
         c.append(el('small', null, [best.total ? `Best run ${best.total}` : '', best.beat >= 0 ? `${SKILLS[best.beat]} beaten` : ''].filter(Boolean).join(', ')));
       }
-      c.addEventListener('focus', () => pick(i));
+      c.addEventListener('focus', () => {
+        under = false;
+        pick(i);
+      });
       c.addEventListener('click', () => {
         pick(i);
         go('solo');
@@ -172,6 +178,25 @@ export function askDrive(ui, kit, { rooms = true } = {}) {
     keys.innerHTML = '<kbd>\u2190</kbd> <kbd>\u2192</kbd> pick \u00b7 <kbd>Enter</kbd> drive \u00b7 <kbd>Esc</kbd> back';
     p.caption.append(drive, ...(rooms ? [friends] : []), film, back, keys);
     const close = show(ui, kit, p, body, (e) => {
+      const low = [drive, friends, film, back].filter((b) => b.isConnected && !b.hidden);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        /* down the roads, then on to the buttons under them, and up again */
+        const down = e.key === 'ArrowDown';
+        const to = under ? cards[at] : nextThatWay(cards, cards[at], down ? 'down' : 'up');
+        if (down && (under || !to)) {
+          if (!under) {
+            under = true;
+            drive.focus();
+          }
+        } else if (to) {
+          to.focus();
+        }
+        return true;
+      }
+      if (under && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        low[Math.max(0, Math.min(low.length - 1, low.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1)))].focus();
+        return true;
+      }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         pick((at + (e.key === 'ArrowRight' ? 1 : ROADS.length - 1)) % ROADS.length);
         cards[at].focus();

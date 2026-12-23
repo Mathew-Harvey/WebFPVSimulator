@@ -266,6 +266,14 @@ export function show(ui, kit, p, body, keys, resolve) {
     if (keys(e)) {
       e.preventDefault();
       e.stopPropagation();
+    } else if (e.key === 'Enter' && !e.isTrusted) {
+      /* a pad's A comes here as Enter, and no browser presses the button that
+       * has the focus for that one */
+      const b = document.activeElement;
+      if (b && b.tagName === 'BUTTON' && p.box.contains(b)) {
+        e.stopPropagation();
+        b.click();
+      }
     }
   };
   document.addEventListener('keydown', onKey, true);

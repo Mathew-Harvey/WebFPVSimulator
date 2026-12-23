@@ -419,7 +419,7 @@ const WAIT = 0.3;
 /* Behind another car: how far ahead it looks at what it is gaining, seconds,
  * how hard it gives way, and how much faster than on its own it drives, near
  * it, some way back, and a long way back. */
-export const CH = { see: 0.65, hard: 0.8, near: 1, mid: 0.06, far: 0.16 };
+export const CH = { see: 0.65, hard: 0.8, near: 1, mid: 0.06, far: 0.16, less: 0.65 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -495,7 +495,7 @@ export class DriftBot {
     const i0 = C.wrap(Math.round(on.s / C.ds));
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
     const iT = C.wrap(i0 + Math.round((along * H.tau) / C.ds));
-    const want = this.grip ? 0 : plan.want[iA];
+    let want = this.grip ? 0 : plan.want[iA];
     let pace = plan.speed[iT];
     let gain = plan.gain[iT];
     /* a heavier car is asked for less by those who ask for the most */
@@ -516,6 +516,10 @@ export class DriftBot {
        * it at the start */
       gap -= Math.min(0, (car.x - o.x) * o.hx + (car.z - o.z) * o.hz);
       const near = clamp((26 - gap) / 18, 0, 1);
+      /* A long way back it hangs the car out less, which is how anybody closes
+       * a gap: a car half way round is a slow one, and nobody is paid for an
+       * angle that far behind. */
+      want *= 1 - CH.less * clamp((gap - 11) / 9, 0, 1);
       const turn = Math.sign(want);
       d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.3;
       const room = gap - car.spec.length - S.gap;

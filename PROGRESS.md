@@ -80999,3 +80999,43 @@ The nine bike teasers are filmed again with the new bike, 1.4 to 1.6 MB each.
 
 WENT WRONG: the check on the sleeves failed on one run and passed on the next. It started from the crash of the check above
 it at the same spot, so it read a rider still getting up. It goes by the gate first now; its limit is as it was.
+
+## 2026-12-23, NIGHT: THE JOINED BUILD GONE OVER BY FRESH EYES, AND SURF'S EIGHT SPOTS JOINED
+
+The owner, 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks
+and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test
+locally tomorrow assuming you are complete", then "Work untill 8am". Four reviewers played through the joined build, each in
+its own worktree, and mended what they met. What a player gets of it:
+
+AS A NEWCOMER, A PHONE AND A SLOW PC MEET IT. Leave from a game come to by a link, or by Try again, went to the cover on Fly
+solo; it is the Mini games page on that game's card by every door. GT's results fit a laptop's window (1366x657, 1280x585),
+where Race again stood over Post. Fly solo's small panels drop their line in a short window: it had pushed Mini games and Maps
+and Tracks off the top of their own panels, on the live site too, and the cover did the same on a short phone. A notched phone
+on its side had Pause over Camera and the clock in the notch; the car games, the sheet, the film, the track page and the menu
+pages step in from it. Drift's x2 is clear of Restart, Pause in a game is 84x48 to a thumb.
+
+LEADERBOARDS, ROOMS AND FILMS. Eight of the eleven drift tracks could never post to their world list, the web's free one with
+them: the board's lists go by track and the drift game's by stretch. `run` in src/maps/tracks.js says which stretch a list is
+of, and check:rides holds it. On a phone the Post button lay under the fold of a long result; it sticks above the page's
+buttons in all four games. A friend who comes in on a race is told what is on in that game's words, and when it is over.
+
+BUILDERS, MAPS, SETTINGS. The web's drift lock had a way round it: B on the ground at Drift Matsuri, Kamome Wharf or Ekimae
+Drift got you in the car and drove. The garage's yellow button is the offer there now; flying and filming are unchanged. In a
+ROOM on one of the three it is left open, because the host picked the place: the owner's call. A race engine droned on in a
+hidden tab. A drift car left 2.5 MB of paint behind a visit. A player's race at night had black cars with noon in the glass.
+The track builder draws the real drift car, not two boxes. The Freestyle shelf finds a game's track by surf, gt, race, bike.
+
+FROM THE STEAM PASS, shared: a pad can join a friend from the track page, pages say A and B to a pad, a full disk is said at
+any moment of a save.
+
+SURF: eight spots only Steam has, joined with their lists. `listsOf` has one form for both games' exceptions.
+
+WENT WRONG: my first join of surf's board branch dropped the stretch from a drift list's heading, and no check saw it: read in
+the diff and put back. The board's picture check failed on a phone because nine tracks run off its side and a lazy picture that
+far off is not fetched; it asks for them now, the pictures were always there.
+
+18 new lines in nine languages, machine drafts like the rest.
+
+CHECKS on the joined tree: check:surf 114, check:ride, check:rides, check:lists, steamlock web, minigames-check surf, surftouch,
+surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test and check:pages 490; in the Steam build npm test
+533, every spot and every hill loaded and played. LATENCY: nothing new per frame in flight. One gain node more in the audio graph.

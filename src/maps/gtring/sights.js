@@ -1388,7 +1388,7 @@ function helmet(Y, t) {
   F.lathe([red ? 0xf2eee6 : DARK], 0, 0, [v(0.42, 1.035), v(0.52, 1.02)], 14, 'plain', { from: -Math.PI / 2 + 1.12, turn: 2.24 });
   F.lathe([red ? 0xf2eee6 : DARK], 0, 0, [v(-0.32, 1.02), v(-0.22, 1.035)], 14, 'plain', { from: -Math.PI / 2 + 1.12, turn: 2.24 });
   F.rod('giant helmet', [0, r * 0.84, 0], [0, r * 0.9, 0], r * 0.98);
-  seen(Y, F, 9, -r, t.s - 75);
+  seen(Y, F, 9, -r, t.s - 105);
   Y.claim(t, 1.5);
   Y.note('helmet');
   return true;
@@ -1431,12 +1431,12 @@ function oldRoof(Y, P, c, barrel, high) {
 /* No trees between a thing and the road, a strip as wide as it is, or
  * nobody ever sees what was put there to be seen. */
 function seen(Y, F, wide, from, s) {
-  if (s !== undefined) {
-    /* and none on the line from where a driver first looks for it */
-    const q = pointAt(s, 0, {});
+  for (const back of s === undefined ? [] : [0, 28, 52]) {
+    /* and none on the lines from where a driver first looks for it, on */
+    const q = pointAt(s + back, 0, {});
     const l = Math.hypot(q.x - F.x, q.z - F.z);
     for (let k = 4; k < l; k += 6) {
-      for (const o of [-5, 0, 5]) {
+      for (const o of [-9, -3, 3, 9]) {
         const x = F.x + ((q.x - F.x) * k) / l - ((q.z - F.z) * o) / l;
         const z = F.z + ((q.z - F.z) * k) / l + ((q.x - F.x) * o) / l;
         if (clear(Y.C, x, z) > 0) {

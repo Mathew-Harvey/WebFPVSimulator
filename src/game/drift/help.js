@@ -181,7 +181,11 @@ export class Help {
     const past = clamp((Math.abs(to) - C.half + ROOM) / ROOM, 0, 1) * (v > 7 ? 1 : 0);
     const wide = -Math.sign(to) * bend > 0;
     const lane = bend && a > 0.15 ? bend * past * (wide ? MORE : -LESS) : 0;
-    const steer = hold.step(dt, car, ask, whole, bend, lane);
+    /* the other way, in a bend that goes on and is not being cut across, is
+     * less of it and not the end of it (TRIM in ./hold.js) */
+    const next = bot.plan.want[C.wrap(Math.round((on.s + 4 + v * 0.5) / C.ds))];
+    const stays = bend !== 0 && next * bend > 0.1 && to * bend < C.half * 0.2;
+    const steer = hold.step(dt, car, ask, whole, stays ? bend : 0, lane);
     out.steer = steer;
     out.hand = ask.hand;
     /* HELD INTO A BEND AND NOT COMING ROUND, it is thrown in for them: a car

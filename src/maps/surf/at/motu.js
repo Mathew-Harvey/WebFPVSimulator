@@ -45,14 +45,14 @@ const SKY = {
   fill: { color: 0x8fb4f6, intensity: 1.0, at: [40, 34, 34] },
   bounce: { color: 0x9fe0cc, intensity: 0.4, at: [-20, -16, 20] },
   hemi: { sky: 0xc4dcff, ground: 0x7fb8a8, intensity: 1.45 },
-  fog: { color: 0xa9d0ea, near: 2, far: 4.6 },
+  fog: { color: 0xa9d0ea, near: 2, far: 2.6 },
   sky: {
-    top: 0x1767bd, mid: 0x62b4e8, haze: 0xffe6bc, bands: 26,
+    top: 0x1a63b8, mid: 0x5fb2e6, haze: 0xe8f2ea, bands: 26,
     cloud: 0xfffaf0, cloudOpacity: 0.95, cloudShade: 0xaebfe2, cloudShadeOpacity: 0.65,
   },
   hills: { far: 0x9cc4dc, near: 0x7fb0c4 },
   grade: { shadowTint: 0xb4c4ea, lightTint: 0xfff6e0, saturation: 1.18, lift: 0.004, vignette: 0.16, warmth: 0.03 },
-  air: 0xffe2ac,
+  air: 0xfff0cc,
 };
 
 const LOOK = {
@@ -62,9 +62,10 @@ const LOOK = {
   far: {
     low: 0x6fae50, lowDeep: 0x4b8f4a, leafLit: 0x4f9a50, leaf: 0x2c6c4a, high: 0x3f8550, highDeep: 0x275f4c, rockLit: 0x6a7a62, rock: 0x4a5c56,
   },
+  strand: 1.5,
   bare: 1.6,
   wet: 0.9,
-  sandWet: 0.5,
+  sandWet: 0.2,
   shade: 0x2f4a66,
   woods: [12, 900],
   tops: 900,
@@ -151,16 +152,19 @@ function place({ low, coast }) {
     });
   });
 
-  /* ---- palms down the shore, then the trees behind them ---- */
-  const shoreY = (x, z, y) => y > 0.9 && y < 4.2 && x < 1000 && coast.kind(x, z) !== KIND.road;
+  /* ---- palms down the shore and all through the village, then the trees ---- */
   const clear = (x, z, r) => !coast.houses.some((h) => Math.abs(h.x - x) < h.w + r && Math.abs(h.z - z) < h.w + r);
-  for (const [x, z] of S.scatter(low ? 130 : 330, [640, 1000, -760, 900], 7, (x, z, y) => shoreY(x, z, y) && clear(x, z, 1) && coast.floor(x - 34, z) < 0.6)) {
-    S.palm(x, z, R.range(8, 15), x < 800);
+  const land = (x, z, y) => y > 0.9 && coast.kind(x, z) !== KIND.road && clear(x, z, 1);
+  for (const [x, z] of S.scatter(low ? 110 : 240, [640, 1000, -760, 900], 6, (x, z, y) => y < 3.4 && land(x, z, y) && coast.floor(x - 30, z) < 0.6)) {
+    S.palm(x, z, R.range(9, 16), x < 800);
   }
-  const GREEN = { leaf: ['dhJungle', 'dhJungleLit'], spread: 0.46, bare: 0.16, clumps: 5 };
-  const DARK = { leaf: ['dhJungle', 'dhJungleDeep'], spread: 0.42, bare: 0.2, clumps: 5 };
-  for (const [x, z] of S.scatter(low ? 170 : 620, [660, 1180, -760, 900], 11, (x, z, y) => y > 1.6 && coast.kind(x, z) === KIND.wood && clear(x, z, 3))) {
-    S.tree(x, z, R.range(8, 17), R.chance(0.4) ? DARK : GREEN, x < 760);
+  for (const [x, z] of S.scatter(low ? 60 : 190, [660, 980, -500, 640], 10, (x, z, y) => y < 9 && land(x, z, y))) {
+    S.palm(x, z, R.range(8, 15), false);
+  }
+  const GREEN = { leaf: ['dhJungle', 'dhJungleLit'], spread: 0.4, bare: 0.16, clumps: 6 };
+  const DARK = { leaf: ['dhJungle', 'dhJungleDeep'], spread: 0.36, bare: 0.2, clumps: 6 };
+  for (const [x, z] of S.scatter(low ? 150 : 520, [680, 1180, -760, 900], 9, (x, z, y) => y > 1.6 && coast.kind(x, z) === KIND.wood && clear(x, z, 4))) {
+    S.tree(x, z, R.range(6, 13), R.chance(0.55) ? DARK : GREEN, x < 760);
   }
 
   /* ---- who is watching: the channel, every day there is a swell ---- */
@@ -200,14 +204,15 @@ const MOTU = {
   real,
   place,
   look: LOOK,
+  ribs: 1.7,
   rough: { face: 0.6, roll: 0.3 },
   rim: [0x86b4c8, 0x9cc4d8, 0xb2d2e2],
   air: { near: 500, far: 11000 },
   cull: 1500,
   sea: {
-    sky: { sunColor: 0xffe2a0, low: 0xffe8c4, high: 0x5fb0e8, mist: 0.14, near: 400, far: 10000 },
-    ink: { deep: 0x0a3a6a, navy: 0x0f5a92, blue: 0x1480b4, teal: 0x18aeb4, green: 0x54dcb4, glow: 0xdcf7a8 },
-    bed: { dye: 0.17, surge: 1.0, edge: 2.4, foam: 0.75, shoal: 0x1fa2bc, shoalLit: 0x63dcc8, coral: 0x3f8f7c, floor: 0xd9efb8 },
+    sky: { sunColor: 0xfff0c0, low: 0x8fd0ea, high: 0x3f98de, mist: 0.05, near: 600, far: 12000 },
+    ink: { deep: 0x0a3a6a, navy: 0x0f5a92, blue: 0x1480b4, teal: 0x18aeb4, green: 0x4fdcc4, glow: 0xc8f8d0, foam: 0xffffff, foamShade: 0xa4cdea },
+    bed: { dye: 0.17, surge: 0.4, edge: 2.4, foam: 0.75, shoal: 0x1496bc, shoalLit: 0x35c8d0, coral: 0x2b7f86, floor: 0x9fe8d4 },
   },
   light: {
     points: [[150, 4, -168], [700, 4, -100], [760, 6, 120], [720, 4, 300]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 30, mist: 0.08,

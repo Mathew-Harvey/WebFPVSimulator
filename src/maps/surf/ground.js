@@ -70,7 +70,7 @@ export function sheet(text, nx, nz, unit) {
   return Float32Array.from(q, (v) => v * unit);
 }
 
-const hash = (i, j, s) => {
+export const hash = (i, j, s) => {
   let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 1274126177)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1103515245);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;

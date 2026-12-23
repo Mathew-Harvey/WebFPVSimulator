@@ -296,6 +296,12 @@ void main() {
     float l2 = textureLod( uPat, vec2( q.run * 0.055, z * 0.06 - uSea.w * 0.02 ), 1.0 ).a;
     q.p += q.n * heap * ( l1 * 1.5 + l2 * 0.6 - 0.5 ) * min( 1.0, q.h * 0.12 );
   }
+  /* each cloth is tucked under the next: their rows are not in step, and the
+   * sky came through between them a dot at a time */
+  float hem = step( 0.99, abs( aReach ) );
+  q.p.x += hem * sign( aReach ) * 1.6;
+  q.run += hem * sign( aReach ) * 1.6;
+  q.p.y -= hem * 0.3;
   vW = q.p;
   vN = q.n;
   vF = vec4( q.foam, q.thin, q.shade, q.h > 0.5 ? q.p.y / q.h : 0.0 );
@@ -345,7 +351,7 @@ float seaDeep( vec2 at ) {
 `;
 const BED_COLOUR = `
   float deep = seaDeep( W.xz );
-  float clear = exp( -deep * uBedAt.w ) * ( 1.0 - 0.72 * smoothstep( 0.04, 0.5, hi ) ) + ( b.b - 0.5 ) * 0.07 + ( wide.g - 0.5 ) * 0.1;
+  float clear = exp( -deep * uBedAt.w ) * ( 1.0 - 0.9 * smoothstep( -0.04, 0.3, hi + 0.12 * ( a.g - 0.5 ) ) ) + ( b.b - 0.5 ) * 0.07 + ( wide.g - 0.5 ) * 0.1;
   col = mix( col, uShoal, 0.62 * cut( 0.1, clear ) );
   col = mix( col, mix( uShoal, uShoalLit, 0.5 ), 0.8 * cut( 0.26, clear ) );
   col = mix( col, uShoalLit, 0.8 * cut( 0.46, clear ) );
@@ -371,7 +377,7 @@ uniform sampler2D uPat;
 uniform vec3 uDeep, uNavy, uBlue, uTeal, uGreen, uGlow, uFoam, uFoamShade, uLine;
 uniform vec3 uSkyLow, uSkyHigh, uSunC;
 uniform float uTime;
-${far ? 'uniform vec4 uHole;' : ''}
+${far ? 'uniform vec4 uHole, uReef, uBend;' : ''}
 ${bed ? BED_HEAD : ''}
 #define BLOBS 4
 uniform vec4 uBlob[ BLOBS ];
@@ -385,7 +391,10 @@ void main() {
   to *= cameraPosition.y / max( 1e-4, -to.y );
   vec3 W = cameraPosition + to;` : `vec3 W = vW;
   vec3 to = W - cameraPosition;`}
-  ${far ? 'if ( W.x > uHole.x && W.x < uHole.y && abs( W.z ) < uHole.z ) discard;' : ''}
+  ${far ? `/* where the waves' own cloth lies, which is bowed as they are */
+  float bw = ( W.z * uReef.w - uBend.y ) / 100.0;
+  float hx = W.x + uBend.x * bw * bw / ( 1.0 + 0.12 * bw * bw );
+  if ( hx > uHole.x && hx < uHole.y && abs( W.z ) < uHole.z ) discard;` : ''}
   float dist = length( to );
   vec3 dir = to / dist;
   vec3 n = normalize( vN );
@@ -393,6 +402,12 @@ void main() {
   float thin = vF.y;
   float shade = vF.z;
   float hi = vF.w;
+  ${bed && !far ? `/* a swell a long way out is a thread a pixel wide, and a dark one breaks
+   * up into dots: it settles into the sea it is coming over */
+  float off = smoothstep( 260.0, 900.0, dist );
+  n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), 0.8 * off ) );
+  shade *= 1.0 - off;
+  hi *= 1.0 - 0.8 * off;` : ''}
   /* the water's own cloth: along the way it runs, and across it */
   vec2 q = ${far && bed ? 'W.xz' : 'vec2( vU.x, vU.y )'};
   vec4 a = texture2D( uPat, q * vec2( 0.021, 0.034 ) );
@@ -645,7 +660,8 @@ export function buildSea(brk, sky, {
   if (!bed) {
     ring.rotateX(-Math.PI / 2);
   }
-  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT(Boolean(bed)), fragmentShader: frag('low', true, Boolean(bed)) });
+  /* over a lagoon the two meet under a quad's nose, so they are the one paint */
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT(Boolean(bed)), fragmentShader: frag(bed ? tier : 'low', true, Boolean(bed)) });
   const sea = new THREE.Mesh(ring, farMat);
   sea.name = 'far sea';
   sea.frustumCulled = false;

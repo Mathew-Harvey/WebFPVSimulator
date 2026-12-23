@@ -31,7 +31,7 @@
 
 import * as THREE from 'three';
 import { VIEW_READS, landPaint } from '../downhill/land.js';
-import { sheet, unpack } from './ground.js';
+import { hash, sheet, unpack } from './ground.js';
 
 /* Where the squeeze starts, and how much room everything past it gets. */
 export const WARP = 1200;
@@ -100,6 +100,9 @@ const HILL = (I, low) => `
     vec3 sand = dhTones( mix( uInk[ 8 ], uInk[ 9 ], dhE( n1.r - 0.5, 0.03 ) ), fine * 0.7 + n1.g * 0.3 );
     sand *= mix( vec3( 0.6, 0.65, 0.72 ), vec3( 1.0 ), dhE( vDhAt.y - uCoast.w - n1.g * 0.6, 0.04 ) );
     c = mix( c, sand, dry );
+    /* and a strand of it along the water, on a coast that has one */
+    float strand = dhE( uCoast.z - vDhAt.y - n1.g * 0.5 * uCoast.z + ( n2.r - 0.5 ) * 0.4 * uCoast.z, 0.03 ) * ( 1.0 - dhE( vDhAt.x - 0.5, 0.05 ) );
+    c = mix( c, sand, strand * ( 1.0 - dry ) );
     /* a road, and the worn ground along it */
     float way = dhE( cv.b - 0.52 + wob * 0.08, 0.02 );
     float edge = dhE( cv.b - 0.3 + wob * 0.3, 0.02 );
@@ -130,7 +133,12 @@ const HILL = (I, low) => `
     bool soft = dry > 0.5 || till > 0.5 || edge > 0.5;
     c = dhMark( c, uv, hard ? ${I.rock.at} : ( soft ? ${I.dirt.at} : ${I.grass.at} ), hard ? ${I.rock.k} : ${I.grass.k}, hard ? 0.95 * scree : ( soft ? 0.12 : ${I.grass.ink} * ( 1.0 - trees ) ) * hand, hard ? ${I.rock.far} : 0.0 );`;
 
+/* The mountains read their own relief: which way each face looks, how deep in
+ * a gully it is and whether a ridge has it in shade. */
+const RELIEF = 'vec4 rel = texture( uRelief, ( vDhP.xz - uReliefAt.xy ) * uReliefAt.zw );';
 const AWAY = () => `
+    ${RELIEF}
+    float gully = rel.b - 0.5;
     float st = vDhAt.x + ( n2.r - 0.5 ) * 0.5;
     float h = vDhAt.y + ( n1.g - 0.5 ) * 0.5 * uFarAt.y + ( n2.g - 0.5 ) * 0.2 * uFarAt.y;
     c = mix( uFar[ 1 ], uFar[ 0 ], dhE( n1.r * 0.6 + n2.g * 0.4 - 0.48, 0.03 ) );
@@ -138,8 +146,145 @@ const AWAY = () => `
     c = mix( c, leaf, dhE( max( h - uFarAt.x, ( vDhAt.x - 0.34 ) * 200.0 ), 3.0 ) );
     vec3 top = mix( uFar[ 5 ], uFar[ 4 ], dhE( n2.r - 0.48, 0.03 ) );
     c = mix( c, top, dhE( h - uFarAt.z, 6.0 ) );
+    /* the spines catch the light and the gullies hold the dark, each with an
+     * edge a brush would leave */
+    float cut = gully + ( n2.g - 0.5 ) * 0.1;
+    c = mix( c, c * vec3( 0.56, 0.66, 0.74 ), 0.8 * dhE( -0.07 - cut, 0.02 ) );
+    c = mix( c, c * vec3( 0.7, 0.78, 0.84 ), 0.7 * dhE( -0.19 - cut, 0.02 ) );
+    c = mix( c, c * vec3( 1.24, 1.2, 1.02 ), 0.75 * dhE( cut - 0.08, 0.02 ) );
     vec3 rock = mix( uFar[ 7 ], uFar[ 6 ], dhE( n2.g - 0.5, 0.03 ) );
-    c = mix( c, rock, dhE( st - uFarAt.w, 0.04 ) );`;
+    c = mix( c, rock * ( 0.82 + 0.3 * smoothstep( -0.15, 0.15, gully ) ), dhE( st - uFarAt.w, 0.04 ) );`;
+const FACES = `  {
+    ${RELIEF}
+    vec3 way = vec3( rel.r * 2.0 - 1.0, 0.0, rel.g * 2.0 - 1.0 );
+    way.y = sqrt( max( 0.04, 1.0 - dot( way, way ) ) );
+    way = normalize( way );
+    way = normalize( way - uReliefSun * ( max( 0.0, dot( way, uReliefSun ) ) + 0.3 ) * smoothstep( 0.35, 0.65, rel.a ) );
+    normal = normalize( mat3( viewMatrix ) * way );
+  }`;
+
+/*
+ * THE RELIEF of the far land, worked out at the load: its heights are forty
+ * odd metres apart, which is a mountain with its gullies sanded off. So water
+ * is run down it again: ribs that follow the fall of each face, steeper where
+ * it is steeper. Out of that come the way every face looks, what is a gully
+ * and what is a spine, and which faces a ridge between them and the sun has
+ * in its shade. One texture, and the heights for the corners.
+ */
+export function reliefOf(d, sun, { low = false, ribs = 1 } = {}) {
+  const H = sheet(d.h, d.nx, d.nz, d.unit);
+  const n = low ? 256 : 512;
+  const w = (d.nx - 1) * d.step;
+  const st = w / n;
+  const at = (x, z) => {
+    const u = Math.max(0, Math.min(d.nx - 1.001, x / d.step));
+    const v = Math.max(0, Math.min(d.nz - 1.001, z / d.step));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = u - i;
+    const b = v - j;
+    const o = j * d.nx + i;
+    return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + d.nx] * (1 - a) + H[o + d.nx + 1] * a) * b;
+  };
+  /* rounded, or every cell of the grid shows as a flat */
+  const base = new Float32Array(n * n);
+  const q = d.step * 0.5;
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const x = (i + 0.5) * st;
+      const z = (j + 0.5) * st;
+      base[j * n + i] = (at(x - q, z - q) + at(x + q, z - q) + at(x - q, z + q) + at(x + q, z + q)) / 4;
+    }
+  }
+  const h = Float32Array.from(base);
+  const get = (a, i, j) => a[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+  const waves = (low ? [[260, 0.1]] : [[280, 0.1], [118, 0.085]]).map(([l, k]) => [l, k * ribs]);
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const o = j * n + i;
+      if (base[o] < 6) {
+        continue;
+      }
+      const gx = (get(base, i + 2, j) - get(base, i - 2, j)) / (4 * st);
+      const gz = (get(base, i, j + 2) - get(base, i, j - 2)) / (4 * st);
+      const g = Math.hypot(gx, gz);
+      if (g < 0.08) {
+        continue;
+      }
+      /* across the fall */
+      const cx = -gz / g;
+      const cz = gx / g;
+      const x = i * st;
+      const z = j * st;
+      let up = 0;
+      for (let k = 0; k < waves.length; k += 1) {
+        const [l, a] = waves[k];
+        const u = x / (l * 1.3) + k * 7.3;
+        const v = z / (l * 1.3) + k * 3.1;
+        const iu = Math.floor(u);
+        const iv = Math.floor(v);
+        let s = 0;
+        let sw = 0;
+        for (let b = 0; b < 2; b += 1) {
+          for (let c = 0; c < 2; c += 1) {
+            const dx = u - iu - c;
+            const dz = v - iv - b;
+            const wt = Math.max(0, 1 - dx * dx) * Math.max(0, 1 - dz * dz);
+            const ph = hash(iu + c, iv + b, 31 + k) * 6.2832;
+            s += wt * Math.cos((dx * cx + dz * cz) * 1.3 * 6.2832 + ph);
+            sw += wt;
+          }
+        }
+        /* sharp along the spine and round in the gully, as rain leaves it */
+        const r = s / (sw || 1);
+        up += a * l * (0.5 - Math.sqrt(0.5 - 0.5 * Math.max(-1, Math.min(1, r)) + 0.004));
+      }
+      h[o] += up * Math.min(1, (g - 0.08) * 1.6) * Math.min(1, base[o] / 40);
+    }
+  }
+  /* the shade: from each place toward the sun until something is in the way */
+  const len = Math.hypot(sun[0], sun[2]) || 1;
+  const sx = sun[0] / len;
+  const sz = sun[2] / len;
+  const rise = sun[1] / len;
+  const data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const o = j * n + i;
+      const y = h[o];
+      const gx = (get(h, i + 1, j) - get(h, i - 1, j)) / (2 * st);
+      const gz = (get(h, i, j + 1) - get(h, i, j - 1)) / (2 * st);
+      const l = Math.sqrt(gx * gx + gz * gz + 1);
+      let round = 0;
+      for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) {
+        round += get(h, i + a, j + b);
+      }
+      let over = -1e3;
+      if (y > 0) {
+        for (let k = 1.5; k < 90; k *= 1.22) {
+          const a = Math.round(i + sx * k);
+          const b = Math.round(j + sz * k);
+          if (a < 0 || b < 0 || a >= n || b >= n) {
+            break;
+          }
+          over = Math.max(over, (h[b * n + a] - y - rise * k * st) / (k * st));
+        }
+      }
+      data[o * 4] = 127.5 - (gx / l) * 127.5;
+      data[o * 4 + 1] = 127.5 - (gz / l) * 127.5;
+      data[o * 4 + 2] = Math.max(0, Math.min(255, 127.5 + ((y - round / 8) / (st * 3)) * 420));
+      data[o * 4 + 3] = Math.max(0, Math.min(255, 127.5 + over * 1200));
+    }
+  }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return {
+    texture: t, at: new THREE.Vector4(d.x0, d.z0, 1 / w, 1 / w), high: (x, z) => get(h, Math.floor((x - d.x0) / st), Math.floor((z - d.z0) / st)), H,
+  };
+}
 
 /* The class map as four soft masks: woods, turned earth, roads, and sand
  * above the half with bare rock below it. */
@@ -185,11 +330,13 @@ function coverTexture(C, anisotropy) {
 const list = (names, own, base) => names.map((n) => new THREE.Color(own && own[n] !== undefined ? own[n] : base[n]));
 
 /*
- * `look` is a coast's own of LOOK, and `sand` the height the sea wets a
- * beach to, `row` the way a field is ploughed (radians). Returns land.js's
+ * `look` is a coast's own of LOOK, and `sandWet` the height the sea wets a
+ * beach to, `strand` how high its sand goes where no map says beach, `row` the way a field is ploughed (radians). Returns land.js's
  * { hill, away, dispose }.
  */
-export function coastPaint(ground, look, { low, anisotropy = 1, sun }) {
+export function coastPaint(ground, look, {
+  low, anisotropy = 1, sun, relief = null,
+}) {
   const L = { ...LOOK, ...look };
   const C = ground.kinds;
   const cover = coverTexture(C, anisotropy);
@@ -203,6 +350,7 @@ export function coastPaint(ground, look, { low, anisotropy = 1, sun }) {
       hill: { body: HILL, tint: L.shade || 0x5c5878, reads: VIEW_READS },
       away: {
         body: AWAY,
+        faces: FACES,
         tint: L.shade || 0x5c5878,
         reads: (l) => `vec2 far = vDhP.xz + uFarAt2.x * 0.14 * sin( vDhP.zx / ( uFarAt2.x * 0.41 ) );
     vec4 n1 = texture( uDhLand, far / uFarAt2.x );
@@ -219,6 +367,9 @@ uniform vec4 uBand;
 uniform vec4 uFarAt;
 uniform vec4 uFarAt2;
 uniform vec2 uRow;
+uniform sampler2D uRelief;
+uniform vec4 uReliefAt;
+uniform vec3 uReliefSun;
 `,
     vert: [LONG_LENS, '\n  gl_Position = longLens( vDhP );\n'],
     uniforms: {
@@ -226,10 +377,13 @@ uniform vec2 uRow;
       uCoverAt: { value: new THREE.Vector4(C.x0, C.z0, 1 / (C.nx * C.step), 1 / (C.nz * C.step)) },
       uInk: { value: list(INKS, L.near, LOOK.near) },
       uFar: { value: list(FARS, L.far, LOOK.far) },
-      uCoast: { value: new THREE.Vector4(L.bare, L.wet, 0, L.sandWet === undefined ? 0.9 : L.sandWet) },
+      uCoast: { value: new THREE.Vector4(L.bare, L.wet, L.strand || 0, L.sandWet === undefined ? 0.9 : L.sandWet) },
       uBand: { value: new THREE.Vector4(1 / L.band, L.banded, 0, 0) },
       uFarAt: { value: new THREE.Vector4(L.woods[0], L.woods[1] - L.woods[0], L.tops, L.crag) },
       uFarAt2: { value: new THREE.Vector4(L.patch, 0, 0, 0) },
+      uRelief: { value: relief && relief.texture },
+      uReliefAt: { value: relief && relief.at },
+      uReliefSun: { value: new THREE.Vector3(...sun).normalize() },
       uRow: { value: new THREE.Vector2(Math.cos(row) / 3.4, Math.sin(row) / 3.4) },
     },
   });
@@ -238,6 +392,9 @@ uniform vec2 uRow;
     look: L,
     dispose() {
       cover.dispose();
+      if (relief) {
+        relief.texture.dispose();
+      }
       paint.dispose();
     },
   };
@@ -400,13 +557,13 @@ export function landMeshes(ground, mat, { low = false, cast = true } = {}) {
 
 /* The land out to the hills behind. Its corners under the near grids are
  * dropped below them, so the two meet and never cross. */
-export function farMesh(data, ground, mat, low) {
+export function farMesh(data, ground, mat, low, relief) {
   const d = data.far;
   if (!d) {
     return null;
   }
   const s = low ? 2 : 1;
-  const H = sheet(d.h, d.nx, d.nz, d.unit);
+  const { H } = relief;
   const nx = Math.floor((d.nx - 1) / s) + 1;
   const nz = Math.floor((d.nz - 1) / s) + 1;
   const st = d.step * s;
@@ -426,7 +583,7 @@ export function farMesh(data, ground, mat, low) {
       const l = Math.sqrt(gx * gx + gz * gz + 1);
       const under = ground.mid.has(x, z);
       dry[o] = y > 0 ? 1 : 0;
-      pos.set([x, under ? ground.mid.at(x, z) - 24 : Math.max(-1, y), z], o * 3);
+      pos.set([x, under ? ground.mid.at(x, z) - 24 : y > 6 ? relief.high(x, z) : Math.max(-1, y), z], o * 3);
       nor.set([-gx / l, 1 / l, -gz / l], o * 3);
       at.set([Math.sqrt(gx * gx + gz * gz), Math.max(0, y), 0, 0], o * 4);
     }

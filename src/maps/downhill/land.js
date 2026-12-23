@@ -359,8 +359,9 @@ export const VIEW_READS = (low) => `/* bent as it goes, so no tile lies the way 
 /*
  * `opts` is { id, low, anisotropy }. Returns { hill, trail } materials and
  * dispose(). A map with ground of its own hands it over as `own`: { hill,
- * trail, and any more: { body(I, low), tint, reads(low) } }, `reads` being
- * where it reads the noise if not where a trail does, with `head` for what they
+ * trail, and any more: { body(I, low), tint, reads(low), faces } }, `reads` being
+ * where it reads the noise if not where a trail does and `faces` what turns its
+ * `normal`, with `head` for what they
  * all read, `vert` for what its corners say beside dhAt and `uniforms` for
  * it (../gtring/paint.js).
  */
@@ -381,7 +382,7 @@ export function landPaint({
     };
   }
   const made = [];
-  const paint = (kind, body, tint, reads = '') => {
+  const paint = (kind, body, tint, reads = '', faces = '') => {
     const m = cel({
       color: 0xffffff, bands: 2, tint, flat: false, cache: false,
     });
@@ -414,6 +415,9 @@ export function landPaint({
     ${body(I, low)}
     diffuseColor.rgb = c;
   }`);
+      if (faces) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${faces}`);
+      }
     };
     m.customProgramCacheKey = () => `dhLand:${id}:${kind}:${low ? 0 : 1}`;
     m.name = `dhLand ${kind}`;
@@ -421,7 +425,7 @@ export function landPaint({
     return m;
   };
   const mats = own
-    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.reads ? o.reads(low) : '')]))
+    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.reads ? o.reads(low) : '', o.faces)]))
     : {
       hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
       trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),

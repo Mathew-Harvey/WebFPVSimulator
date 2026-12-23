@@ -654,7 +654,7 @@ console.log('the picture');
    * from every map but two on 2026-12-22, and no check could see it. */
   const read = (f) => readFileSync(new URL(`../src/maps/${f}`, import.meta.url), 'utf8');
   const asks = /shadePipeline\(pipeline, \{ texel: [^}]*options\.sky/.test(read('built/index.js'));
-  const bring = ['surf', 'downhill', 'gtring'].filter((m) => /buildBuilt\([\s\S]{0,400}?\bsky\b/.test(read(`${m}/index.js`)));
+  const bring = [['surf', 'build'], ['downhill', 'index'], ['gtring', 'index']].filter(([m, at]) => /buildBuilt\([\s\S]{0,400}?\bsky\b/.test(read(`${m}/${at}.js`))).map(([m]) => m);
   check('a map with a sky of its own has its shade read one texel, so no stripes', asks && bring.length === 3, bring.join(', '));
 }
 

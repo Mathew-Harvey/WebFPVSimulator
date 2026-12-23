@@ -1479,7 +1479,8 @@ export async function buildMap(shell, onProgress, options) {
   const cullDefault = fogFar + 4;
   const half = Math.min(SHADOW_HALF_MAX, Math.max(q.city.shadowHalf, SHADOW_SHARE * fogFar));
   const hillScale = Math.max(1, (Math.hypot(placed.W, placed.D) / 2 + 60) / HILLS_NEAR);
-  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60);
+  /* a map with land drawn further out than its fog says how far (opts.sky.out) */
+  const skyRadius = Math.max(500, fogFar + 80, HILLS_FAR * hillScale + 60, T.out || 0);
   const cameraFar = Math.max(CAMERA_FAR, skyRadius * 1.8);
 
   /* Renderer state is the map's: the town's filtering and clear colour. */

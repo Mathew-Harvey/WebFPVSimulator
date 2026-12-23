@@ -46,7 +46,9 @@ import { buildCrowd } from '../downhill/crowd.js';
 import { gradeOf, lightOf } from '../downhill/light.js';
 import { uploadTraffic } from '../built/traffic.js';
 import { Film } from '../../game/film.js';
-import { coastPaint, farMesh, landMeshes, rimMesh } from './coast.js';
+import {
+  RIM, coastPaint, farMesh, landMeshes, reliefOf, rimMesh,
+} from './coast.js';
 import { buildFleet } from './fleet.js';
 import { realGround } from './ground.js';
 import { unwire } from './wire.js';
@@ -76,6 +78,23 @@ function crowdsOf(people) {
   return [...cells.values()].map((c) => ({ x: c.x / c.n, z: c.z / c.n, n: c.n }));
 }
 
+/*
+ * THE HEAPED CLOUDS, IN FRONT OF THE SKY. The light has the dome painted after
+ * everything that stands in front of it, and the clouds write no depth, so it
+ * went over them. They go after it, and as far off as it, so that every hill
+ * there is stands in front of them.
+ */
+function cloudsLast(scene, camera) {
+  scene.traverse((o) => {
+    if (o.name === 'comicCumulus') {
+      const far = (camera.far / 1.8) * 0.985;
+      o.renderOrder = 4;
+      o.material.vertexShader = o.material.vertexShader.replace(/gl_Position = projectionMatrix \* (\w+);/, `gl_Position = projectionMatrix * vec4( $1.xyz * ( ${far.toFixed(1)} / length( $1.xyz ) ), 1.0 );`);
+      o.material.needsUpdate = true;
+    }
+  });
+}
+
 /* Whether one place can be seen from another over the water between. */
 function clearOf(brk, a, b, t) {
   for (let i = 1; i < 6; i += 1) {
@@ -97,7 +116,8 @@ function clearOf(brk, a, b, t) {
  * ./sea.js is told of its colour and its bottom.
  */
 export async function buildBreak(def, shell, onProgress, options) {
-  const { sky: SKY } = def;
+  /* a real coast's far land is drawn as far off as RIM, and the sky past it */
+  const SKY = def.real ? { ...def.sky, out: RIM + 110 } : def.sky;
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
   const fine = qid === 'high' || qid === 'ultra';
@@ -148,6 +168,7 @@ export async function buildBreak(def, shell, onProgress, options) {
       m.visible = false;
     }
   }
+  cloudsLast(map.scene, shell.camera);
   await step(0.56, 'Painting the cliffs');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
@@ -163,9 +184,12 @@ export async function buildBreak(def, shell, onProgress, options) {
   let earth = null;
   let away = null;
   if (coast) {
-    land = coastPaint(coast, def.look, { low, sun: SKY.sun.at, anisotropy: aniso });
+    const relief = reliefOf(def.real.far, SKY.sun.at, { low, ribs: def.ribs });
+    land = coastPaint(coast, def.look, {
+      low, sun: SKY.sun.at, anisotropy: aniso, relief,
+    });
     earth = landMeshes(coast, land.hill, { low, cast: !low });
-    away = farMesh(def.real, coast, land.away, low);
+    away = farMesh(def.real, coast, land.away, low, relief);
   } else {
     earth = new THREE.Group();
     earth.name = 'land';

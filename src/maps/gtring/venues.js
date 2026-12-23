@@ -91,4 +91,31 @@ export const VENUES = {
     slide: { pairs: 3, from: 200 },
     lens: { eye: [44, 104, -250], at: [-46, 52, -178] },
   },
+  /* Two banked ovals and a lap over both of them: along the wall of the big
+   * one, over the straight, along the wall of the small one, round the island
+   * and back. */
+  drbowl: {
+    id: 'drbowl',
+    name: 'Palmera Speedway',
+    venue: true,
+    sky: 'gtparco',
+    hour: 'dusk',
+    real: surveyed(() => import('./real/drbowl.js'), () => import('./venues/drbowl.js')),
+    room: 0.8,
+    yard: [20, 0],
+    laps: 3,
+    pads: [],
+    woods: { tall: [4, 7], apart: 7, kinds: [['round', 1]] },
+    tones: {
+      grass: [0x6f9446, 0x8aa65a], dry: [0xc9b083, 0xb89a6a], bare: 0xb09268, dust: 0xcdb48c,
+    },
+    words: {
+      ring: 'PALMERA SPEEDWAY', short: 'PALMERA', straight: 'PALMERA', one: 'DRIFT FINALS', two: 'PALMERA SPEEDWAY',
+    },
+    names: [
+      [120, 'The Big Bank'], [220, 'The Wall'], [320, 'The Switch'], [460, 'The Small Bank'], [625, 'The Island'], [685, 'The Button Hook'],
+    ],
+    slide: { pairs: 3, from: 30 },
+    lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
+  },
 };

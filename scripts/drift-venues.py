@@ -102,6 +102,14 @@ which is how one under trees is found. `part` is the metres of the way to keep,
 where the road is longer than the place. `astray` are [x, z, r] of places where
 the way as the open map has it is off the road, seen in the heights: they are
 kept for scripts/venue-check.js, which says so and measures the rest.
+`line` is [x, z, half the road] of the places a lap goes through, read off a
+photograph by eye, where there is no way for it: a lap laid out over a speedway
+with tar from wall to wall. `ways` is then only what it is measured against,
+and there [way, first node, last node] is a part of one. `banks` are the banked
+bends of such a place, whose heights no survey there is fine enough for: the
+wall round it, how wide the lane under it is and how steep its thirds are, the
+low one first; the ground between them is level, at the middle of what the
+survey has there. `photo` is the zoom of the photograph.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -117,6 +125,28 @@ SITES = {
         trace='bench', hands=[(-302.5, 354.8), (-296, 356.2)], margin=130, beyond=3000, bumps=4, osmwood=False,
         # what is kept cut below the lookout, or there is nothing to look at
         cover=[('.', 84, 398, 96, 396, 116, 404, 124, 420, 116, 440, 96, 446, 86, 436, 93, 424, 92, 412)], tones=dict(dark=118, pale=196, dry=24),
+    ),
+    'drbowl': dict(
+        says='two banked ovals, one inside the other, and a lap over both', origin=(34.10948, -117.98787), reach=620,
+        ways=[(31969071, 23, 40), (34393094, 2, 23)], start=(27, 88), lead=6, verge=(3.0, 2.0), lam=1.0, bumps=6, margin=230,
+        line=[(27.0, 88.0, 7.2), (49.0, 100.0, 8.2), (76.0, 101.2, 8.4), (94.8, 97.6, 8.4), (112.4, 88.0, 8.4), (126.6, 72.0, 8.4), (135.2, 53.0, 8.4), (138.2, 32.0, 8.4), (136.4, 10.0, 8.4), (129.2, -11.0, 8.4), (116.0, -29.0, 8.4), (98.0, -42.6, 8.4), (72.0, -50.0, 7.6), (42.0, -54.0, 7), (18.0, -59.4, 7), (-6.0, -67.2, 7.4), (-26.0, -72.4, 7.8), (-43.0, -72.0, 8), (-62.0, -68.8, 8), (-79.0, -56.8, 8), (-90.6, -42.4, 8), (-96.8, -25.0, 8), (-98.4, -9.0, 8), (-95.6, 6.0, 7.6), (-87.0, 16.0, 7), (-72.0, 17.0, 6.4), (-54.0, 10.0, 6), (-36.0, 2.0, 6), (-18.0, -1.0, 6), (-1.0, 4.4, 6), (10.6, 18.0, 6), (13.2, 34.0, 6), (10.0, 45.6, 6), (2.4, 55.6, 6), (-2.4, 65.6, 6), (0.4, 74.4, 6), (10.0, 80.0, 6.4)],
+        banks=[
+            dict(wide=18, lean=(6, 9, 12), fall=5, k=(0.004, 0.0115), wall=[(32.0, -80.0), (10.0, -89.0), (-20.0, -101.0), (-50.0, -110.0), (-78.0, -112.4), (-102.0, -111.0), (-124.0, -104.0), (-142.0, -91.0), (-155.0, -74.0), (-163.0, -54.0), (-165.6, -32.0), (-163.0, -12.0), (-156.0, 8.0), (-144.0, 28.0), (-128.0, 45.0), (-104.0, 58.0), (-70.0, 69.4), (-20.0, 92.0), (17.0, 107.0), (36.0, 111.0), (58.0, 111.6), (90.0, 109.0), (110.0, 100.0), (128.0, 84.0), (140.0, 64.0), (146.0, 42.0), (146.8, 22.0), (143.6, 2.0), (136.0, -18.0), (122.0, -36.0), (108.0, -48.0), (90.0, -58.0), (70.0, -66.0)]),
+            dict(wide=17, lean=(4, 6, 7), fall=3, k=(0.006, 0.018), wall=[(30.0, -53.0), (-8.0, -68.4), (-26.0, -76.0), (-44.0, -80.0), (-62.0, -77.0), (-82.0, -66.0), (-96.0, -52.0), (-104.0, -34.0), (-107.6, -18.0), (-107.0, -2.0), (-102.0, 12.0), (-92.0, 28.0), (-70.0, 38.0), (-24.0, 55.0), (10.0, 67.6), (30.0, 75.0), (48.0, 79.0), (62.0, 74.0), (72.0, 66.0), (86.0, 46.0), (92.4, 24.0), (93.0, 6.0), (88.0, -14.0), (75.0, -32.0), (54.0, -43.0)]),
+        ],
+        cover=[
+            # the site and its car parks, the gravel pits south of it, and what
+            # is being dug up over the road
+            ('t', -470, -420, 640, -420, 640, 520, -470, 520),
+            ('d', -470, -70, -264, 14, -145, 61, -14, 121, 142, 183, 449, 305, 642, 361, 642, 555, -470, 555),
+            ('d', -145, -432, -120, -320, 18, -261, 211, -170, 330, -123, 642, -14, 642, -432),
+            ('g', 542, 18, 568, 30, 474, 305, 452, 299),
+            ('g', -95, -192, -79, -201, -20, -148, 18, -126, 11, -119, -45, -139),
+            ('t', 32, -84, -20, -104, -78, -116, -126, -108, -168, -62, -170, -12, -148, 30, -106, 62, -20, 96, 17, 111, 58, 116, 112, 104, 146, 68, 151, 22, 140, -20, 110, -52, 70, -70),
+            ('.', -45, -82, -52, -86, -78, -89, -104, -84, -126, -68, -138, -42, -136, -22, -128, -2, -114, 14, -92, 30, -102, 12, -107, -2, -108, -18, -104, -35, -96, -53, -82, -67, -62, -78),
+            ('.', 74, -32, 92, -22, 110, -6, 119, 16, 120, 40, 114, 60, 98, 76, 78, 82, 50, 82, 72, 67, 87, 46, 93, 24, 94, 6, 89, -14),
+        ],
+        tones=dict(dark=20, pale=250, dry=60),
     ),
 }
 
@@ -193,6 +223,7 @@ class Place:
     def __init__(self, sources, name, o):
         self.o, self.name = o, name
         self.la, self.lo = o['origin']
+        self.level = None
         self.k = math.cos(math.radians(self.la)) * DEGREE
         t = os.path.join(sources, 'tiles')
         if o.get('japan'):
@@ -200,7 +231,7 @@ class Place:
             self.photo = Tiles(t, 'photo', GSI + '/seamlessphoto/{z}/{x}/{y}.jpg', 18)
         else:
             self.heights = [Tiles(t, 'aws', AWS + '/{z}/{x}/{y}.png', 15)]
-            self.photo = Tiles(t, 'usgs', USGS + '/{z}/{y}/{x}', 16)
+            self.photo = Tiles(t, 'usgs', USGS + '/{z}/{y}/{x}', o.get('photo', 16))
         r = o['reach']
         dy, dx = r / DEGREE, r / self.k
         url = f'https://api.openstreetmap.org/api/0.6/map?bbox={self.lo - dx:.5f},{self.la - dy:.5f},{self.lo + dx:.5f},{self.la + dy:.5f}'
@@ -237,6 +268,16 @@ class Place:
             v[whole[..., 0] < 0] = np.nan
             got = between(v, px, py)
             out[left] = got[left]
+        if self.o.get('banks') and not coarse:
+            if self.level is None:
+                g = np.arange(-160, 161, 20.0)
+                gx, gz = np.meshgrid(g, g)
+                h = self.high(gx, gz, True)
+                self.level = float(np.median(h[banked(self.o['banks'], gx, gz)[1] < 0]))
+            up, far = banked(self.o['banks'], np.asarray(x, float), np.asarray(z, float))
+            t = np.clip((far - 80) / 80, 0, 1)
+            t = t * t * (3 - 2 * t)
+            out = out * t + (1 - t) * self.level + up
         return out
 
     def seen(self, x, z):
@@ -306,6 +347,9 @@ def rights(p, closed=True):
 def joined(place, ways, closed, part=None):
     out = []
     for w in ways:
+        if not np.isscalar(w):
+            out.append(place.ways[w[0]][1][w[1]:w[2] + 1])
+            continue
         p = place.ways[abs(w)][1]
         p = p[::-1] if w < 0 else p
         if len(out) and np.hypot(*(out[-1][-1] - p[0])) < 0.5:
@@ -450,8 +494,46 @@ def turned(p, closed):
     return smooth(k, 2, closed)
 
 
+def banked(banks, x, z):
+    """How far the banks stand over the level ground at each x, z, and how far
+    outside the first one's wall it is."""
+    up, far = np.zeros(x.shape), None
+    for b in banks:
+        wall = even(smooth(curved(np.array(b['wall'], float), 1), 4), 1)
+        r = rights(wall)
+        k = np.abs(smooth(turned(wall, True), 14))
+        f = np.clip((k - b['k'][0]) / (b['k'][1] - b['k'][0]), 0, 1)
+        f = b.get('least', 0.1) + (1 - b.get('least', 0.1)) * f * f * (3 - 2 * f)
+        flat = np.c_[x.ravel(), z.ravel()]
+        out, i = np.zeros(len(flat)), np.zeros(len(flat), int)
+        for a in range(0, len(flat), 4000):
+            q = flat[a:a + 4000]
+            d2 = ((q[:, None] - wall[None]) ** 2).sum(-1)
+            i[a:a + 4000] = d2.argmin(1)
+        out = ((flat - wall[i]) * r[i]).sum(1)
+        third = b['wide'] / 3
+        t = np.clip(out + b['wide'], 0, b['wide'])
+        rise = sum(np.clip(t - j * third, 0, third) * math.tan(math.radians(a)) for j, a in enumerate(b['lean']))
+        rise = rise * f[i] * np.clip(1 - (out - 0.8) / b['fall'], 0, 1)
+        up = np.maximum(up, rise.reshape(x.shape))
+        far = out.reshape(x.shape) if far is None else far
+    return up, far
+
+
 def laid(place, o, closed):
     """The middle of the road and half its width, a place every STEP metres."""
+    if o.get('line'):
+        by = np.array(o['line'], float)
+        was = joined(place, o['ways'], closed)
+        line = even(smooth(curved(by[:, :2], 1, closed), 2 + o['lam'], closed), 1, closed)
+        at = np.array([np.hypot(*(line - q[:2]).T).argmin() for q in by])
+        i = np.argsort(at)
+        half = smooth(np.interp(np.arange(len(line)), at[i], by[i, 2], period=len(line)), 5, closed)
+        q = int(np.hypot(line[:, 0] - o['start'][0], line[:, 1] - o['start'][1]).argmin()) - o.get('lead', 40)
+        line, half = np.roll(line, -q, 0), np.roll(half, -q)
+        p = even(line, STEP, closed)
+        h = np.interp(np.linspace(0, len(line), len(p), endpoint=False), np.arange(len(line)), half, period=len(line))
+        return p, h, np.hypot(was[:, None, 0] - p[None, :, 0], was[:, None, 1] - p[None, :, 1]).min(1)
     line = curved(joined(place, o['ways'], closed), 1, closed)
     if o.get('part'):
         line = line[o['part'][0]:o['part'][1]]

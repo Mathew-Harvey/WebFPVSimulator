@@ -24,7 +24,7 @@ import { buildSliders, slidersOf } from './sliders.js';
 import { kerbsideMeshes, paintedLines, venueLand, venueRoad } from './venuemesh.js';
 import { venuePaint } from './venuepaint.js';
 import { circuit } from './course.js';
-import { nightMeshes } from './venuenight.js';
+import { nightMeshes, peaksMesh } from './venuenight.js';
 
 /* The squares what is built is filed under, from `yard`, the middle of where
  * most of it stands: bigger than a big circuit's, for there are few of them
@@ -75,12 +75,15 @@ export function venueWorks(set, L, {
       const lines = paintedLines(dress.lines || [], () => cel({
         color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5876, cache: false,
       }));
+      const peaks = B.peaks ? peaksMesh(B.peaks) : null;
       const night = dark ? nightMeshes(B.glow || [], B.town || [], low) : null;
       return {
-        meshes: [...along.meshes, ...along.lines, lines.mesh, ...(night ? night.meshes : [])],
+        meshes: [...along.meshes, ...along.lines, lines.mesh, ...(night ? night.meshes : []), ...(peaks ? peaks.meshes : [])],
         dispose() {
-          if (night) {
-            night.dispose();
+          for (const q of [night, peaks]) {
+            if (q) {
+              q.dispose();
+            }
           }
           along.dispose();
           lines.dispose();

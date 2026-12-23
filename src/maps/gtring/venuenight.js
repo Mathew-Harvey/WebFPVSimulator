@@ -105,8 +105,9 @@ export function nightMeshes(lamps, town, low) {
     const at = [];
     const hue = [];
     const idx = [];
-    const N = low ? 6 : 10;
     for (const L of lamps) {
+      /* a wide one lies over a bank, and has to go up it */
+      const N = Math.ceil(Math.max(low ? 6 : 10, L.r * (low ? 0.6 : 1)));
       c.set(L.hex || 0xffcf8a).multiplyScalar(L.k || 1);
       const put = (x, y, z, a, b, w) => {
         pos.push(x, y, z);
@@ -190,6 +191,56 @@ export function nightMeshes(lamps, town, low) {
     meshes,
     dispose() {
       mine.forEach((q) => q.dispose());
+    },
+  };
+}
+
+/*
+ * MOUNTAINS FURTHER OFF than anything here is drawn, as big in the sky as they
+ * are: { crest: [[which way, in radians from east by south, how high]...], far,
+ * hue, shade, foot } a range. Spur and gully by turns, the one side of each in
+ * the last of the sun and the other out of it, and all of it going to haze at
+ * its foot. One draw for all of them, lit once, here.
+ */
+export function peaksMesh(ranges) {
+  const pos = [];
+  const col = [];
+  const c = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  for (const { crest, far, hue, shade, foot } of ranges) {
+    c[0].set(hue);
+    c[1].set(shade);
+    c[2].set(foot);
+    const at = (k, down) => {
+      const [a, h] = crest[k];
+      const spur = k % 2 ? 1 : 0;
+      const r = far - (1 - down) * (spur ? 78 : 12);
+      return [Math.cos(a) * r, h * down * (spur || down === 1 ? 1 : 0.8) - 6, Math.sin(a) * r];
+    };
+    for (let k = 0; k + 1 < crest.length; k += 1) {
+      const lit = k % 2 ? 1 : 0;
+      for (const [d0, d1] of [[0, 0.3], [0.3, 0.66], [0.66, 1]]) {
+        const q = [at(k, d0), at(k + 1, d0), at(k + 1, d1), at(k, d1)];
+        for (const [i, d] of [[0, d0], [1, d0], [2, d1], [0, d0], [2, d1], [3, d1]]) {
+          pos.push(...q[i]);
+          c[3].copy(c[2]).lerp(c[lit], Math.min(1, 0.12 + d * 1.1));
+          col.push(c[3].r, c[3].g, c[3].b);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+  const o = new THREE.Mesh(g, m);
+  o.name = 'peaks';
+  o.matrixAutoUpdate = false;
+  o.frustumCulled = false;
+  return {
+    meshes: [o],
+    dispose() {
+      g.dispose();
+      m.dispose();
     },
   };
 }

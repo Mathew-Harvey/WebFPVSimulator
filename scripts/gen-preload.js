@@ -120,6 +120,7 @@ const MAP_ROOTS = {
   gteifelgp: 'src/maps/gtring/eifelgp.js',
   drkiri: 'src/maps/gtring/drkiri.js',
   drtoge: 'src/maps/gtring/drtoge.js',
+  drbowl: 'src/maps/gtring/drbowl.js',
   dunes: 'src/maps/dunes/index.js',
   alps: 'src/maps/alps/index.js',
   towers: 'src/maps/towers/index.js',

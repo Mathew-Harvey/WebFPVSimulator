@@ -99,8 +99,7 @@ where the search lost them: [side -1 left or 1 right, x, z] of points on it;
 for a bench wider than its road, [x, z] of points on the road's middle.
 `trace` 'bench' finds the road in the heights and not in the photograph,
 which is how one under trees is found. `part` is the metres of the way to keep,
-where the road is longer than the place. `lake` is [way, how high] of a water
-past the survey, for the hills beyond.
+where the road is longer than the place.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -300,7 +299,7 @@ def rights(p, closed=True):
     return np.c_[-d[:, 1], d[:, 0]]
 
 
-def joined(place, ways, closed):
+def joined(place, ways, closed, part=None):
     out = []
     for w in ways:
         p = place.ways[abs(w)][1]
@@ -309,6 +308,9 @@ def joined(place, ways, closed):
             p = p[1:]
         out.append(p)
     p = np.concatenate(out)
+    if part:
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        p = p[(s > part[0] - 40) & (s < part[1] + 40)]
     return p[:-1] if closed and np.hypot(*(p[0] - p[-1])) < 0.5 else p
 
 
@@ -659,7 +661,7 @@ def survey(sources, name, o, look):
     body = [
         'export default {',
         f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
-        f'  way: [{flat(joined(place, o["ways"], closed))}],',
+        f'  way: [{flat(joined(place, o["ways"], closed, o.get("part")))}],',
         f"  x: '{steps(p[:, 0], 100)}',", f"  z: '{steps(p[:, 1], 100)}',", f"  y: '{steps(y - base, 100)}',", f"  w: '{steps(2 * half, 10)}',",
         f"  b: '{steps(bank, 1000)}',", f"  el: '{steps(el, 10)}',", f"  er: '{steps(er, 10)}',",
         f"  dem: {{ x0: {int(x0)}, z0: {int(z0)}, step: {apart}, nx: {nx}, nz: {nz}, scale: 10, h: '{steps((land - base).ravel(), 10)}' }},",

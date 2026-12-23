@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { DrawnCar, POSE, P, lerpPose } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
-import { CarFx } from '../../car/fx.js';
+import { CarFx, smokeIn } from '../../car/fx.js';
 import { isDriftCar, driftRoadOf } from './course.js';
 
 const FRIENDS = 7;
@@ -416,7 +416,7 @@ export function driftersOf(dh, map) {
     const fxOf = () => {
       if (!fx) {
         fx = new CarFx({
-          light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most: dh.quality === 'low' ? 130 : 240, skids: false,
+          ...smokeIn(map.light && map.light.night), most: dh.quality === 'low' ? 130 : 240, skids: false,
         });
         if (dh.veil) {
           dh.veil(fx);

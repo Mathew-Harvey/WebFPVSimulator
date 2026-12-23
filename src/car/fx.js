@@ -290,6 +290,12 @@ const rand = (() => {
   };
 })();
 
+/* What tyre smoke is coloured, by day and by how much of the night it is in:
+ * white in the sun, and after dark no brighter than what is round it. */
+export function smokeIn(night = 0) {
+  return night > 0.6 ? { light: 0x8c93b8, shade: 0x4c5280, ink: 0x15182e } : { light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438 };
+}
+
 export class CarFx {
   constructor({
     light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true,

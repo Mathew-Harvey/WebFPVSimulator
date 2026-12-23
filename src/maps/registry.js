@@ -392,6 +392,15 @@ export const MAPS = [
     buildMs: MAP_BUILD_MS.drkiri,
     load: () => import('./gtring/drkiri.js'),
   },
+  {
+    id: 'drtoge',
+    name: 'Yamagiri Pass',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A mountain road after dark: nearly four kilometres downhill through the cedars, from the lookout over the valley to the lodge, with five hairpins in a row on the way. Chase the pairs down it by their headlights, or drive it yourself.',
+    buildMs: MAP_BUILD_MS.drtoge,
+    load: () => import('./gtring/drtoge.js'),
+  },
   /*
    * EKIMAE DRIFT, on the owner's ask of 31 October 2026: a city map with
    * drift cars to chase, in the manga look of the town. A street drift
@@ -945,6 +954,7 @@ export const WORLD_ADDED = {
   gtardennes: '2026-12-22T21:00:00Z',
   gteifelgp: '2026-12-22T21:00:00Z',
   drkiri: '2026-12-23T06:00:00Z',
+  drtoge: '2026-12-23T06:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1031,6 +1041,7 @@ export const onRing = (id) => Boolean(GT_RINGS[id]);
  * machine, with drift cars on it and no race. */
 export const VENUE_DOCS = {
   drkiri: 'trk-d41f7e01',
+  drtoge: 'trk-d41f7e02',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

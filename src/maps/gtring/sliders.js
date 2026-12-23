@@ -32,7 +32,7 @@ import * as THREE from 'three';
 import { DrawnCar, P } from '../../car/drawncar.js';
 import { DRIFT_KITS, kitCar } from '../../car/cars-drift.js';
 import { DRIFT_CARS } from '../../car/specs-drift.js';
-import { CarFx } from '../../car/fx.js';
+import { CarFx, smokeIn } from '../../car/fx.js';
 import { CarFilm } from '../../game/drift/attach.js';
 import { circuit, nearest, perRing, roadHeight } from './course.js';
 
@@ -187,7 +187,7 @@ export function buildSliders({
     };
   });
   const fx = new CarFx({
-    light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most: low ? 170 : 320, skids: false,
+    ...smokeIn(light.night), most: low ? 170 : 320, skids: false,
   });
   if (veil) {
     veil(fx);

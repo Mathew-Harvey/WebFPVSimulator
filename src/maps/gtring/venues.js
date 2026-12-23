@@ -18,6 +18,7 @@
  *   slide    { pairs, from }: how many pairs of drift cars a pilot films, and
  *            where on the lap the first is when the map opens
  *   lens     the picture on the map's card { eye, at }
+ *   hour     one of ./hours.js HOURS, where it is only ever that hour
  *
  * This file is part of WebFPVSimulator.
  *
@@ -63,5 +64,31 @@ export const VENUES = {
     ],
     slide: { pairs: 3, from: 60 },
     lens: { eye: [-34, 20, 62], at: [6, 0, 104] },
+  },
+  /* A road and not a lap: down the hill at night, from the lookout to the
+   * lodge. The metres are from its top. */
+  drtoge: {
+    id: 'drtoge',
+    name: 'Yamagiri Pass',
+    venue: true,
+    sky: 'gteifel',
+    hour: 'night',
+    real: surveyed(() => import('./real/drtoge.js'), () => import('./venues/drtoge.js')),
+    room: 0.7,
+    yard: [-20, 0],
+    laps: 1,
+    pads: [],
+    woods: { tall: [13, 21], apart: 6.2, kinds: [['sugi', 0.62], ['round', 1]] },
+    tones: {
+      grass: [0x5f7450, 0x77865a], dry: [0xa89a78, 0x948462], bare: 0x8a7a64, dust: 0xb0a896, kerb: [0x9a968c, 0x8c887e],
+    },
+    words: {
+      ring: 'YAMAGIRI PASS', short: 'YAMAGIRI', straight: 'YAMAGIRI', one: 'LOOKOUT', two: 'YUNOSAWA  3 km',
+    },
+    names: [
+      [333, 'The Lookout'], [471, 'Lookout Two'], [805, 'Cedar Bend'], [901, 'Fox Bend'], [1068, 'The Top Hairpin'], [1961, 'The Long Hairpin'], [2320, 'Bus Stop'], [2722, 'Hairpin One'], [2824, 'Hairpin Two'], [2945, 'Hairpin Three'], [3041, 'Hairpin Four'], [3315, 'Hairpin Five'], [3415, 'The Lodge'], [3644, 'Last Left'],
+    ],
+    slide: { pairs: 3, from: 200 },
+    lens: { eye: [44, 104, -250], at: [-46, 52, -178] },
   },
 };

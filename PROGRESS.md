@@ -80655,3 +80655,10 @@ these hills yet.
 
 - Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
 - Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.
+
+## 2026-12-23: the eight real bike tracks and main's new art style joined
+
+- Joined: the bikes at 4509b77f (Steinbock, Edelweiss Park, Mont Renard, Pic de l'Ours, Timber Hollow, Mont Boréal, Kaiserhang, Plan du Loup, with covers, thumbnails and teasers) and main at 78e55753 (the new art style on every map, off by default).
+- The join broke two things and both are mended: git put a second `sendAll` back in `src/maps/downhill/index.js`, so no hill loaded (found by `check:newart`), and a filming round set on a new hill was headed Drift Matsuri and talked about cars (`askDrift` knew two hills by name; it asks `onHill` now, and a drift place is headed by its own name). Every file under src and scripts is parsed after a join from now on.
+- Run on this tree: `check:downhill` 216, `check:ride` 333, `check:steamlock`; `minigames-check` ride, ridetouch, rideloads, downhill, menu, tracks, pattern, fit, and rideedges (red beside eight others, green alone). `check:newart` on Medium: 439 and the one red above, mended after.
+- Not run: `npm run verify`, `check:newart` again since. Not ridden by a person.

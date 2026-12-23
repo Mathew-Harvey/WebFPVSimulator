@@ -1859,6 +1859,8 @@ async function sceneDrive() {
     const one = JSON.parse(await ev(drive('battle')));
     check('a tandem battle\'s first half is judged', one.state === 'done' && await ev(`${R} return Boolean(r.score[0] && r.score[0][0].total >= 0 && r.score[0][1].total >= 0) && r.round === 0;`), JSON.stringify(one));
     const led = await ev(`${R} return r.leading;`);
+    /* a key in the first moments of a page is the end of the run's, not its answer */
+    await sleep(400);
     await ev(`${R} r.menuKey('Enter'); return 1;`);
     check('and the second half swaps who leads', await ev(`${R} return r.leading !== ${led} && r.round === 1 && r.state === 'wait';`));
     /* a pad with no mouse beside it, back in the garage */

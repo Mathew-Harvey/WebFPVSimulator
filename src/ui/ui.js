@@ -6993,6 +6993,9 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
+    /* The smoother picture offer and its answer: see items(). */
+    this.perfOffer = null;
+    this.onPerfOffer = null;
     /*
      * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js). What
      * the page has stored is read here, once, and kept: the frame loop never
@@ -10947,7 +10950,28 @@ export class Ui {
    * repeated section headings and Back, which do.
    */
   items() {
-    return stampIds(this.buildItems(), this.screen);
+    const rows = this.buildItems();
+    /*
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause page
+     * only, the calm moment, and never mid flight. Not the results page: a
+     * preset change rebuilds the world, which the pause page survives and the
+     * results page would not (syncWorld's STAY_SCREENS).
+     * Two rows under the first, so a pilot who stopped because it stuttered
+     * sees it at once: take it, or Not now (asked at most twice).
+     * main.js builds `perfOffer` once, when the evidence is firm.
+     */
+    if (this.perfOffer && this.screen === 'paused') {
+      const o = this.perfOffer;
+      /* Under the first row, which is Resume or the run's own primary, so
+       * the cursor still lands where it always did. */
+      rows.splice(
+        Math.min(1, rows.length),
+        0,
+        { label: o.title, action: 'perf-take', note: o.note },
+        { label: 'Not now', action: 'perf-skip', note: 'Keeps the graphics as they are. Asked at most twice, then left alone.' },
+      );
+    }
+    return stampIds(rows, this.screen);
   }
 
   buildItems() {
@@ -25412,6 +25436,13 @@ export class Ui {
     /* While the Browser or Steam page is up, a pad's press belongs to it
      * and not to the row behind it. */
     if (this.steamPage && this.steamPage.steamPageOpen()) {
+      return;
+    }
+    /* The smoother picture offer's two rows: see items(). */
+    if (action === 'perf-take' || action === 'perf-skip') {
+      if (this.onPerfOffer) {
+        this.onPerfOffer(action);
+      }
       return;
     }
     /* A dogfight's pause rows. */

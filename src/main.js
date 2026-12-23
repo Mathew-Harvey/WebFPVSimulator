@@ -53,6 +53,7 @@ import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
 import { measureBudget } from './render/budget.js';
 import { createFlightPerf } from './render/flightperf.js';
+import { createPerfWatch, perfMayAsk, perfWords, readPerfAsks, suggestFor, writePerfAsks } from './render/perfwatch.js';
 import { estimateSceneBytes } from './render/vram.js';
 import { createGpuGate } from './render/gpugate.js';
 import { AUTO_FLOOR, autoPresetMove, autoWatch, createAutoScale } from './render/autoscale.js';
@@ -1076,6 +1077,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * an iPad, read once from the user agent: Auto's headroom watch under the
    * timer leaves that Low alone (autoWatch in autoscale.js). */
   const deviceLowByDefault = detectDefaultGraphics() === 'low';
+  /* Declared here, far above the frame loop, because applySettings runs at
+   * boot and reads them: see perfwatch.js. */
+  const perfWatch = createPerfWatch();
+  let perfOffered = false;
+  let perfAsks = null;
+  let perfSeenKey = '';
   const autoWatchArg = { timer: false, forced: false, pacing: 'auto', graphics: 'low', deviceLow: false };
   /* Whether the browser granted the short path to the glass, for the Low
    * latency view row's note: it is a request, and not every platform can
@@ -9778,6 +9785,17 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function applySettings(s) {
+    /* A new preset or resolution is a new picture: the slow picture watch
+     * starts over, because the frames after a change are the change. Only
+     * those three settings: every menu press comes through here. */
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    if (perfKey !== perfSeenKey) {
+      perfSeenKey = perfKey;
+      perfWatch.reset();
+      perfOffered = false;
+      /* An offer made for the old picture is wrong for the new one. */
+      ui.perfOffer = null;
+    }
     /* Which clock draws the frames, from the Frame pacing row and the
      * graphics preset together (pacingTimerOn in ui.js), unless the ?loop=
      * URL is forcing one for the session. Every route a preset changes by
@@ -15476,6 +15494,15 @@ export async function boot({ loading, bootStart, mapId }) {
      * report about flying. See flightperf.js. */
     if (mode === 'flight' && ui.screen === 'flight' && !replayMode) {
       flightPerf.note(dt, blockMs);
+      /* The slow picture watch, every game mode: see perfwatch.js. A few
+       * adds a frame; the offer is built once, when the verdict first lands,
+       * and shown only on the pause and results pages. */
+      if (worldLive && !swapInFlight && !capturing) {
+        perfWatch.note(dt, latency.displayPeriodMs(), performance.now());
+        if (perfWatch.state.verdict && !perfOffered) {
+          offerSmootherPicture(Boolean(film));
+        }
+      }
     }
     /* The Show FPS readout counts the frames that were DRAWN, here, where
      * the draw's condition is known, and not the callbacks: see notePerf
@@ -15763,6 +15790,57 @@ export async function boot({ loading, bootStart, mapId }) {
   const renderStats = { calls: 0, triangles: 0 };
   /* The flight's own frame record, for the bug report: see flightperf.js. */
   const flightPerf = createFlightPerf();
+  /* A picture that keeps running late, noticed in any game mode and offered
+   * one step down on the pause and results pages: see perfwatch.js. */
+  function perfStorage() {
+    try {
+      return window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+  function offerSmootherPicture(inFilm) {
+    perfOffered = true;
+    if (!perfAsks) {
+      perfAsks = readPerfAsks(perfStorage());
+    }
+    const s = ui.settings;
+    const offer = perfMayAsk(perfAsks)
+      ? suggestFor(normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), inFilm, s.renderScale)
+      : null;
+    const words = offer ? perfWords(perfWatch.state.verdict, offer, graphicsLabel) : null;
+    ui.perfOffer = words ? { offer, title: words.title, note: words.note } : null;
+  }
+  ui.onPerfOffer = (action) => {
+    const o = ui.perfOffer;
+    ui.perfOffer = null;
+    if (!perfAsks) {
+      perfAsks = readPerfAsks(perfStorage());
+    }
+    if (action === 'perf-take' && o) {
+      if (o.offer.kind === 'preset') {
+        ui.settings.graphics = o.offer.to;
+        ui.settings.graphicsAuto = false;
+        ui.settings.graphicsAutoMeasured = false;
+        ui.settings.graphicsAutoRaised = '';
+        ui.settings.graphicsAutoCeiling = '';
+      } else {
+        ui.settings.renderScale = o.offer.to;
+      }
+      ui.persistSettings();
+      applySettings(ui.settings);
+    } else {
+      perfAsks.declined += 1;
+      writePerfAsks(perfStorage(), perfAsks);
+    }
+    /* Looks again after the change: the same machine may still be late. */
+    perfOffered = false;
+    perfWatch.reset();
+    if (ui.renderMenu) {
+      ui.renderMenu();
+    }
+  };
+  document.addEventListener('visibilitychange', () => perfWatch.reset());
   /* Input to screen and the refresh rate, for Settings and the report: see
    * latency.js. */
   const latency = createLatencyMeter();
@@ -15867,6 +15945,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Handles the screenshot harness uses to reach a screen that would
    * otherwise need a flown lap. Nothing in the shell reads them. */
   window.__ui = ui;
+  /* The slow picture watch, for scripts/perfoffer-check.js. */
+  window.__perfWatch = perfWatch;
   /* The input layer, for the same reason: the radio dead ends cannot be
    * exercised from the shell alone, because the thing that is broken is
    * what a gamepad reports, and headless Chromium has no gamepad. The

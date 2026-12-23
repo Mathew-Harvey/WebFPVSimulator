@@ -43,7 +43,7 @@ const BASE = {
    * the damper on the rack, N m for each radian a second at speed: without
    * one a rim let go of at 200 shakes itself to the stops. */
   rim: 4.7, trail: 0.024, tyreTrail: 0.034, scrub: 0.012, boostRack: 0.2, oil: 1.4,
-  brake: 9900, stopX: 0.83, bias: 0.63, handbrake: 5000,
+  brake: 9900, stopX: 0.83, bias: 0.68, handbrake: 5000,
   idle: 1500, launch: 5200, redline: 8200, engineI: 0.12, friction: 28, pumping: 85,
   clutch: 1300, shiftTime: 0.055,
   diff: { preload: 90, lock: 0.42 },
@@ -73,7 +73,7 @@ export const GT3_CARS = {
   /* Six flat behind the back axle: brakes late, drives out hard. */
   raiko: {
     ...BASE, id: 'raiko', name: 'Raiko Six', engine: 'flat6', about: 'Rear flat six. Brakes latest, pushes in fast corners.',
-    wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.68, gripR: 1.755, trackF: 1.68, bias: 0.6, downF: 1.48, downR: 2.26,
+    wheelbase: 2.5, frontShare: 0.41, inertia: 1850, gripF: 1.68, gripR: 1.755, trackF: 1.68, bias: 0.66, downF: 1.48, downR: 2.26,
     torque: [[1000, 280], [3000, 400], [4500, 455], [6300, 500], [7800, 485], [9000, 420], [9500, 300]],
     redline: 9150, final: 4.16,
   },

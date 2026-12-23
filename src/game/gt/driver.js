@@ -23,9 +23,15 @@
  * it takes the tow, then picks the side the next corner is on if there is
  * room there and enough of a run, and holds that side until it is by or has
  * plainly not made it, and then leaves it for a while. With somebody coming
- * up on it, it may move across once, before the braking and never after, and
- * leaves a car's width to anybody whose nose is beside it. A car that is off
- * comes back slowly, and lets the others through first.
+ * up on it, it may move across once, before the braking and never after.
+ *   beside  each car alongside has a lane of the road kept for it, from the
+ *           braking to the exit, and the line is driven in what is left: the
+ *           bend is measured again in that, and slowed for
+ *   behind  into a bend it is the one behind that gives it up
+ *   in front  it watches the other's brake lights and not only the gap, and
+ *           brakes no harder than the bend it is in leaves the tyres
+ *   later   one that is not in the way now may be where the two of them meet
+ * A car that is off comes back slowly, and lets the others through first.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -47,7 +53,35 @@ import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { racePath, speedsFor } from './line.js';
 
-const T = globalThis.T = Object.assign({ must: 0.983, base: 5.23, look: 0.437, yaw: 0.051, lead: 0.143, t0: 1.6, s1: 0.795, s2: 0.25, hold: 0.972, most: 1, ff: 0.9, bg: 0.2, dead: -0.47, sl: 0.055, t1: 1.165, tg: 1.42, rate: 7.4, tail: 1.1, tb: 2, yield: 1.5, yw: 1.2, yd: 1, gapc: 0.15, gap: 0.07, sp: 0.9, sq: 10, wk: 10, g0: 0, look2: 0.3, us: 0.7 }, globalThis.T);
+/* THE HANDS: how far ahead of the car it aims, metres and seconds; how much of
+ * its own swing it takes back out; and how many tenths early the feet are. The
+ * hands' numbers were found together, by the lap, over every circuit. */
+const AIM = 5.23;
+const AIM_T = 0.437;
+const CALM = 0.051;
+const EARLY = 0.16;
+/* Of the grip there is, the most a bend is steered for before it is slowed
+ * for, and the most the brakes reckon a bend is using. */
+const MUST = 0.983;
+const HOLD = 0.972;
+/* m/s over what it should be doing that a lifted foot is enough for. */
+const LIFTED = 0.47;
+/* The slip angle the throttle starts to come up at, radians, and how far past
+ * its peak the back axle may go under brakes. */
+const SLIDE = 0.055;
+const TAIL = 1.1;
+/* What can be shed off the line, where there is a bend to be held too, m/s2. */
+const SHED = 9.6;
+/* The gap kept to the car in front, metres a metre a second: more of it on the
+ * first lap, when there are ten of them in one corner. */
+const GAP = 0.025;
+const GAP_FIRST = 0.12;
+/* How far behind a car beside it, metres, is far enough to be the one that
+ * gives the bend up: going round the outside of it, and on the inside, where
+ * it takes most of two car lengths because the other one can see it there. */
+const BEHIND_OUT = 3;
+const BEHIND_IN = 9;
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 const wrap = (d, L) => (d > L / 2 ? d - L : (d < -L / 2 ? d + L : d));
 
@@ -78,6 +112,7 @@ export const DRIVERS = [
   { name: 'Tombo', craft: 0.82, nerve: 0.85, head: 0.55, start: 0.7 },
 ];
 
+const SOFT = 1.6;
 /* A place across the road kept between two others, coming up to either of
  * them along a curve: a car that ran along the edge and then turned off it at
  * once would want a corner there that nobody could drive. */
@@ -91,7 +126,6 @@ function within(x, a, b) {
   }
   return x;
 }
-const SOFT = 1.6;
 
 /* From the middle of one car to the middle of the next beside it, metres:
  * two halves and a hand between the mirrors. */
@@ -185,7 +219,7 @@ export class Driver {
     const v = this.car.speed;
     const room = R.half[i] - 1.05;
     /* round a tight bend a car stands across its lane */
-    const wide = WIDE + Math.min(0.7, T.wk * Math.max(Math.abs(R.k[i]), Math.abs(R.k[(i + 6) % n])));
+    const wide = WIDE + Math.min(0.7, 10 * Math.max(Math.abs(R.k[i]), Math.abs(R.k[(i + 6) % n])));
 
     /* on the first lap there are ten others on cold tyres, and they know it */
     const calm = me.lap !== undefined && me.lap <= 1 && cars.length > 3;
@@ -247,10 +281,11 @@ export class Driver {
           lo = Math.max(lo, c.d + wide);
           onL += 1;
         }
-        /* and into a bend it is the one behind that gives the road up,
-         * when there is not enough of it */
-        if (g > T.yield && toCorner < 30 + v * T.yw && Math.abs(across) < 3.2) {
-          limit = Math.min(limit, c.speed + (g > 3.4 ? -T.yd : 0.2));
+        /* and into a bend it is the one behind that gives the road up, and
+         * who is behind is who has less to show for it: on the inside a nose
+         * by the other's back wheel is enough, round the outside it is not */
+        if (g > ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
+          limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
         }
       }
       if (g > 0) {
@@ -263,6 +298,14 @@ export class Driver {
           const most = R.half[q] - 1.05;
           mine = Math.abs(clamp(R.lineD[q] + c.d - R.lineD[c.at.i], -most, most) - clamp(R.lineD[q] + this.off, -most, most)) < 2.15;
         }
+        if (!mine && g > 4.7 && dv > 4) {
+          /* or it is coming across, off its line or out of shape: where it
+           * will be when this one is there, both going on as they are */
+          const j = c.at.i;
+          const his = c.vz * R.hx[j] - c.vx * R.hz[j];
+          const own = me.vz * R.hx[i] - me.vx * R.hz[i];
+          mine = Math.abs(across + (his - own) * Math.min(1.2, Math.max(0, g - 4.7) / dv)) < 2;
+        }
         if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
           /* round a car that has stopped, at a walk until it is clear */
           limit = Math.min(limit, 7 + c.speed);
@@ -272,12 +315,12 @@ export class Driver {
         } else if (mine && g > 3.6) {
           /* not into the back of it: a car's length and a bit, and the
            * room it takes to lose what is being gained */
-          const space = g - 5.3 - T.g0 - v * (calm ? T.gapc : T.gap);
+          const space = g - 5.2 - v * (calm ? GAP_FIRST : GAP);
           /* what it will be doing by the time this one's foot has moved, and
            * no more brake than the bend leaves */
-          const soon = c.speed + (c.model ? Math.min(0, c.model.accX) * T.look2 : 0);
-          const left = T.sq * (1.1 - this.used * T.us);
-          const safe = Math.max(0, soon) + (space > 0 ? Math.min(space * T.sp, Math.sqrt(left * space)) : space * 2.4);
+          const soon = c.speed + (c.model ? Math.min(0, c.model.accX) * 0.3 : 0);
+          const left = 10 * (1.1 - this.used * 0.7);
+          const safe = Math.max(0, soon) + (space > 0 ? Math.min(space * 0.9, Math.sqrt(left * space)) : space * 2.4);
           limit = Math.min(limit, safe);
         }
         if (g < (c.speed < 12 ? Math.max(gapF, gapS) : gapF) && Math.abs(across) < 4.4) {
@@ -410,7 +453,7 @@ export class Driver {
         const down = (0.61 * (s.downF + s.downR)) / s.mass;
         const lift = k - mu * down;
         const v2 = lift > 1e-4 ? (mu * 9.81) / lift : 9000;
-        limit = Math.min(limit, Math.sqrt(v2 + 2 * (9.6 * this.edge + 9.81 * grade[(i + (m >> 1)) % n]) * Math.max(0, m * R.step - v * 0.12)));
+        limit = Math.min(limit, Math.sqrt(v2 + 2 * (SHED * this.edge + 9.81 * grade[(i + (m >> 1)) % n]) * Math.max(0, m * R.step - v * 0.12)));
       }
     }
     this.limit = limit;
@@ -445,7 +488,7 @@ export class Driver {
     input.clutch = 0;
 
     /* the place ahead it steers for */
-    const ahead = T.base + v * T.look;
+    const ahead = AIM + v * AIM_T;
     const q = Math.round(ahead / R.step);
     const a = (i + q) % n;
     const room = R.half[a] - 0.85;
@@ -466,9 +509,9 @@ export class Driver {
     const stick = Math.min(1, (car.wheels[0].grip + car.wheels[1].grip) / 2 + 0.02);
     const hold = stick * s.gripF * (9.81 + (0.61 * (s.downF + s.downR) * v * v) / s.mass);
     const f = clamp(need / hold, -0.98, 0.98);
-    const slip = s.peakF * (T.s1 * f + T.s2 * f * f * f);
+    const slip = s.peakF * (0.795 * f + 0.25 * f * f * f);
     const path = v > 3 ? car.held / v : car.yawRate;
-    let delta = go + slip + (path - car.yawRate) * T.yaw;
+    let delta = go + slip + (path - car.yawRate) * CALM;
     if (v < 6) {
       delta = clamp(k * s.wheelbase, -s.lock, s.lock) * (1 - v / 6) + delta * (v / 6);
     }
@@ -478,7 +521,7 @@ export class Driver {
      * used, and off the line for the tighter bend that is */
     const e = Math.sqrt(this.edge);
     const V = this.speeds.v;
-    const lead = Math.max(1, Math.round((v * T.lead) / R.step));
+    const lead = Math.max(1, Math.round((v * EARLY) / R.step));
     let target = V[(i + lead) % n] * e;
     target = Math.min(target, this.limit);
     const wide = Math.abs(this.at.d) > R.half[i] + 0.6;
@@ -487,41 +530,41 @@ export class Driver {
       target = Math.min(target, Math.max(11, Math.min(26, Math.sqrt((0.55 * hold) / Math.max(0.01, Math.abs(k))))));
     }
     /* and no quicker than the bend it is in the middle of can be made at */
-    if (Math.abs(need) > hold * T.must) {
-      target = Math.min(target, v * Math.sqrt((hold * T.must) / Math.abs(need)));
+    if (Math.abs(need) > hold * MUST) {
+      target = Math.min(target, v * Math.sqrt((hold * MUST) / Math.abs(need)));
     }
     const err = target - v;
-    let thr = clamp(0.35 + err * T.tg, 0, 1);
+    let thr = clamp(0.35 + err * 1.42, 0, 1);
     /* never more brake than leaves the tyres the bend */
-    const used = Math.min(0.97, Math.max(Math.abs(car.accY), Math.abs(need)) / (hold * T.hold));
+    const used = Math.min(0.97, Math.max(Math.abs(car.accY), Math.abs(need)) / (hold * HOLD));
     this.used = used;
     let brk = 0;
-    if (err < T.dead) {
+    if (err < -LIFTED) {
       /* the foot goes down for what the road ahead asks to be shed, and a
        * little more or less for being quicker or slower than that */
       const drop = Math.max(0, (V[(i + lead) % n] - V[(i + lead + 3) % n]) / (3 * R.step)) * v * this.edge;
       const pedal = s.brake / (s.tyreR * s.mass);
       const air = (0.61 * s.cda * v * v) / s.mass;
-      const most = (hold * s.stopX * T.most * Math.sqrt(1 - used * used)) / pedal;
-      brk = clamp((drop * T.ff - air) / pedal + (T.dead - err) * T.bg, 0, Math.min(1, most));
+      const most = (hold * s.stopX * Math.sqrt(1 - used * used)) / pedal;
+      brk = clamp((drop * 0.9 - air) / pedal + (-LIFTED - err) * 0.2, 0, Math.min(1, most));
       thr = 0;
     }
     /* a right foot: less of it while the car is turning, or sliding */
     const slide = Math.abs(car.slip);
-    if (slide > T.sl) {
-      thr *= clamp(1 - (slide - T.sl) * 9, 0, 1);
+    if (slide > SLIDE) {
+      thr *= clamp(1 - (slide - SLIDE) * 9, 0, 1);
     }
-    thr = Math.min(thr, clamp(T.t0 - used * used * (T.t1 - this.who.craft * 0.35), 0.15, 1));
+    thr = Math.min(thr, clamp(1.6 - used * used * (1.165 - this.who.craft * 0.35), 0.15, 1));
     /* the back tyres past their best: off the brake, before it is a slide */
     const tail = (car.wheels[2].push * car.wheels[2].load + car.wheels[3].push * car.wheels[3].load) / (car.wheels[2].load + car.wheels[3].load + 1);
-    if (tail > T.tail) {
-      brk *= clamp(1 - (tail - T.tail) * T.tb, 0, 1);
+    if (tail > TAIL) {
+      brk *= clamp(1 - (tail - TAIL) * 2, 0, 1);
     }
     if (wide) {
       thr = Math.min(thr, 0.6);
     }
     input.throttle += clamp(thr - input.throttle, -14 * dt, 7 * dt);
-    input.brake += clamp(brk - input.brake, -T.rate * dt, T.rate * dt);
+    input.brake += clamp(brk - input.brake, -7.4 * dt, 7.4 * dt);
     /* going nowhere, or round the wrong way: it gets itself pointed down the
      * road again, forwards on full lock if it is facing that way at all and
      * backwards if it is not, and after a while a marshal does it */

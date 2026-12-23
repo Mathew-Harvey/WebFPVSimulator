@@ -414,7 +414,7 @@ export const HANDS = {
 const WAIT = 0.3;
 
 /* and what it adds to them behind another car */
-export const CH = { see: 0.45, hard: 0.8, late: 0.8 };
+export const CH = { see: 0.45, hard: 0.8, far: 0.08 };
 
 export class DriftBot {
   constructor(course, plan, seed = 1) {
@@ -507,6 +507,9 @@ export class DriftBot {
       if (C.closed) {
         gap = ((gap % C.length) + C.length * 1.5) % C.length - C.length / 2;
       }
+      /* and what it is short of the first metre of an open road by, sat behind
+       * it at the start */
+      gap -= Math.min(0, (car.x - o.x) * o.hx + (car.z - o.z) * o.hz);
       const near = clamp((26 - gap) / 18, 0, 1);
       const turn = Math.sign(want);
       d += (clamp(lead.d + turn * 0.9, -C.half + 1.6, C.half - 1.6) - d) * near * 0.3;
@@ -516,7 +519,7 @@ export class DriftBot {
        * room is what will be left of it, not what there is */
       const left = room - Math.max(0, v - lv) * CH.see;
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
-      pace *= 1.02 + 0.06 * clamp((gap - 9) / 12, 0, 1);
+      pace *= 1.02 + 0.06 * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
       if (follow < pace) {
         pace = follow;
         gain = Math.min(gain, 0);

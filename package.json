@@ -86,6 +86,7 @@
     "check:hoverline": "node scripts/hoverline-check.js",
     "check:blackbox": "node scripts/blackbox-fit.js --selftest",
     "check:realrow": "node scripts/realrow-check.js",
+    "check:feel": "node scripts/car-transient.js --car=r32,e82,v8",
     "check:feelform": "node scripts/feelform-check.js",
     "check:touchfullscreen": "node scripts/touchfullscreen-check.js",
     "check:threedrow": "node scripts/threedrow-check.js",

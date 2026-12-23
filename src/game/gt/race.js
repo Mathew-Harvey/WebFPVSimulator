@@ -44,7 +44,7 @@ import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
 import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import {
-  Driver, DRIVERS, mulberry, revsFor,
+  Driver, DRIVERS, mulberry, revsFor, TOW,
 } from './driver.js';
 import { speedsFor } from './line.js';
 import { Tyres } from './tyres.js';
@@ -58,7 +58,7 @@ export const GRID_GAP = 8.4;
  * laps of the best there is in the car, and `spread` how much more the last
  * one's is. Below, a circuit says what pace that takes on it.
  */
-const QUICKEST = 1.002;
+const QUICKEST = 1.004;
 const STEP = 0.016;
 export const LEVELS = [
   ['beginner', 'Beginner'], ['club', 'Club'], ['regional', 'Regional'], ['state', 'State'], ['national', 'National'],
@@ -83,6 +83,12 @@ const WORTH = {
   gtring: [0.309, 0.903], gtreiho: [0.233, 1.035], gtparco: [0.215, 1.086], gteifelgp: [0.305, 0.883], gtardennes: [0.22, 1.045],
   gtmount: [0.146, 1.188], gtnuit: [0.246, 1.015], gteifel: [0.25, 0.982], gtridge: [0.286, 0.912],
 };
+/* And how far a lap swings either side of what a driver is worth with the
+ * form they are in, in laps: enough that whoever is behind for one is not for
+ * the whole race. */
+const FORM = 0.006;
+/* Of where a driver stands on the grid, how much is luck. */
+const LUCK = 0.45;
 /* The pace of a lap `lap` of the best one, on the circuit `id`. */
 export function paceFor(id, lap) {
   const [a, b] = WORTH[id] || WORTH.gtring;
@@ -279,12 +285,14 @@ export class Race {
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
       /* and nobody's qualifying is exactly what they are worth, which is what
        * gives them each other to pass */
-      const worth = Math.max(0, Math.min(1, share + (this.rand() - 0.5) * 0.4));
+      const worth = share * (1 - LUCK) + this.rand() * LUCK;
       const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * worth));
+      const [a, b] = WORTH[this.R.id] || WORTH.gtring;
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,
       });
+      c.bot.swing = FORM / (a + 2 * b * (1 - pace));
       c.model = c.bot.car;
       c.tyres = new Tyres(c.model);
     }
@@ -658,8 +666,8 @@ export class Race {
         continue;
       }
       const g = wrap(o.s - c.s, this.L);
-      if (g > 3 && g < 34 && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
-        t = Math.min(t, 1 - 0.3 * (1 - g / 34));
+      if (g > 3 && g < TOW && Math.abs(o.d - c.d) < 1.7 && c.speed > 25) {
+        t = Math.min(t, 1 - 0.3 * (1 - g / TOW));
       }
     }
     c.inTow = t < 1;

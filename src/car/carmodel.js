@@ -497,7 +497,8 @@ export class CarModel {
     const face = speed > 0.1 ? (u * u) / (speed * speed) : 1;
     /* sideways a wing is a board: it drags more and holds down less */
     const cosA = Math.max(0, u) / Math.max(speed, 0.1);
-    const downF = q * s.downF * this.tow * cosA * cosA;
+    /* (a wing in somebody's wake holds less, by a share a car can say) */
+    const downF = q * s.downF * (s.wake === undefined ? this.tow : 1 - (1 - this.tow) * s.wake) * cosA * cosA;
     const downR = q * s.downR * cosA * cosA;
     const drag = q * s.cda * this.tow * (1 + 0.9 * (1 - face));
     let sumN = 0;

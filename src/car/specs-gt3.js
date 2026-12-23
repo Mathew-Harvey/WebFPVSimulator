@@ -48,7 +48,7 @@ const BASE = {
   clutch: 1300, shiftTime: 0.055,
   diff: { preload: 90, lock: 0.42 },
   gears: [2.7, 1.96, 1.54, 1.27, 1.08, 0.94], reverse: 2.7, final: 3.72,
-  cda: 1.14, downF: 1.62, downR: 2.12,
+  cda: 1.14, downF: 1.62, downR: 2.12, wake: 0.4,
   /* traction control that knows the car is in a bend; how many peaks of slip
    * more it lets by at none of the aid than at all of it */
   tcSide: 2,

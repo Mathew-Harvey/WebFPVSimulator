@@ -314,6 +314,9 @@ export class Driver {
           limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
         }
       }
+      if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0)) {
+        limit = Math.min(limit, this.clear(me, c, v));
+      }
       if (g > 0) {
         let mine = Math.abs(across) < 2.15 || (!slow && Math.abs(c.d - path) < 2 && Math.abs(across) < 4.5);
         if (!mine && g > 8 && dv > 1) {
@@ -507,6 +510,41 @@ export class Driver {
     /* the tow: straight behind and close */
     const inTow = front && Math.abs(front.d - me.d) < 1.6 && v > 25;
     this.car.tow = inTow ? 1 - 0.3 * clamp(1 - gapF / TOW, 0, 1) : 1;
+  }
+
+  /*
+   * WHERE THE TWO OF THEM WILL BE, on the ground and not on the lap: in a
+   * hairpin the inside of the road is half as long as its middle, and two
+   * cars with a length of road between them by the lap are nose to door.
+   * Each goes on round the bend it is in. How fast this one may go for not
+   * being where the other is, as it gets there: it is the one behind.
+   */
+  clear(me, c, v) {
+    const m = this.car;
+    const o = c.model;
+    const dx = c.x - me.x;
+    const dz = c.z - me.z;
+    const ahead = dx * me.hx + dz * me.hz;
+    if (ahead < 1 || v < 4) {
+      return 999;
+    }
+    const mine = m.held * 0.5;
+    const his = o ? o.held * 0.5 : 0;
+    /* what one sheds the other will have to */
+    const ax = -c.hz * his + mine * me.hz + (o ? Math.min(0, o.accX) * c.hx * 0.5 : 0);
+    const az = c.hx * his - mine * me.hx + (o ? Math.min(0, o.accX) * c.hz * 0.5 : 0);
+    const ux = c.vx - me.vx;
+    const uz = c.vz - me.vz;
+    for (let t = 0.12; t < 1.1; t += 0.16) {
+      const x = dx + (ux + ax * t) * t;
+      const z = dz + (uz + az * t) * t;
+      const along = x * c.hx + z * c.hz;
+      const over = z * c.hx - x * c.hz;
+      if (Math.abs(along) < 5 && Math.abs(over) < 2.15) {
+        return Math.max(2, c.vx * me.hx + c.vz * me.hz - 0.6 + t * 3);
+      }
+    }
+    return 999;
   }
 
   /* One step of the car, with the hands and feet for it. `held` keeps the

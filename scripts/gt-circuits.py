@@ -271,6 +271,55 @@ def between(v, spans, n):
     return v
 
 
+def rounded(line, half, most=0.88):
+    """The middle of the road laid no sharper than its inner edge can bear.
+
+    A line `half` metres inside a bend of the middle that is less than that
+    round folds over itself, and a car there is in two places at once. A real
+    hairpin that is wider than it is sharp has a nose to it, whose radius is
+    its own, and what goes round it as one road is a line nearer the nose: so
+    where half the width is more than `most` of the middle's radius the
+    middle is let in toward the inside, by as little and as smoothly as does.
+    The inner edge, and its kerb, stay where they were measured. The outer
+    one comes in by twice as much, over what is still tarmac (`came`).
+
+    Gives the line and how far each place of it moved to its right."""
+    n = len(line)
+    soft = lambda v: 0.125 * np.roll(v, 1, 0) + 0.75 * v + 0.125 * np.roll(v, -1, 0)
+
+    def bent(P):
+        """The bend at each place as the ring will have it, and its right."""
+        d = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+        long = np.hypot(*d.T)[:, None]
+        N = np.stack([-d[:, 1], d[:, 0]], 1) / long
+        return 8 * (((np.roll(P, -1, 0) + np.roll(P, 1, 0)) / 2 - P) * N).sum(1) / long[:, 0] ** 2, N
+
+    N = bent(line)[1]
+    k = bent(soft(line))[0]
+    moved = np.zeros(n)
+    sharp = [j for j in range(n) if half[j] * abs(k[j]) > most]
+    while sharp:
+        j = max(sharp, key=lambda q: half[q] * abs(k[q]))
+        sg = np.sign(k[j])
+        at = (j + np.arange(-16, 17)) % n
+        see = (j + np.arange(-20, 21)) % n
+        share = lambda v: ((half - v) * sg * bent(soft(line + N * (sg * v)[:, None]))[0])[see]
+        v = np.zeros(n)
+        D = np.diff(np.eye(len(at)), 2, axis=0) * 3
+        for _ in range(60):
+            f = share(v)
+            J = np.array([(share(v + (np.arange(n) == q) * 0.01) - f) / 0.01 for q in at]).T
+            over = f > most - 0.004
+            if not over.any():
+                break
+            A, x = J[over], v[at]
+            want = np.linalg.solve(0.002 * (np.eye(len(at)) * 0.1 + D.T @ D) + A.T @ A, A.T @ (most - 0.01 - f[over] + A @ x))
+            v[at] = x + 0.4 * (np.maximum(0, want) - x)
+        moved += sg * np.where(v < 0.01, 0, v)
+        sharp = [q for q in sharp if q not in see]
+    return line + N * moved[:, None], moved
+
+
 COLOURS = dict(white=0xF1EEE6, cream=0xEFE3C4, grey=0xA9ABAD, silver=0xC6CACD, black=0x2B2A31, red=0xB8392F, orange=0xE07A2E, brown=0x7A5840, blue=0x2F66A8, green=0x55764C, yellow=0xE8BC34, sand=0xCDB48A, stone=0xA89F90, concrete=0xB6B0A6, turquoise=0x3FB3B8, tin=0xB4B8B8, slate=0x5B626C, glass=0x5E7F94, brick=0xA2553F, wood=0x8A6547, wooden=0x8A6547, steel=0x9AA0A6, terracotta=0xB5623F, tiled=0xA85E42)
 OVER = ('roof', 'roofs', 'tiles', 'tiled', 'canopy', 'gable', 'gables', 'hip', 'top')
 
@@ -467,6 +516,16 @@ def lay(sources, name, o, margin=420):
         lean = lean + eased(laid_, 40 / STEP, 2) * 0.6
         lean = 0.09 * np.tanh(lean / 0.09)
 
+    line, moved = rounded(line, wide / 2)
+    d = np.roll(line, -1, 0) - np.roll(line, 1, 0)
+    N = np.stack([-d[:, 1], d[:, 0]], 1) / np.hypot(*d.T)[:, None]
+    wide = wide - 2 * np.abs(moved)
+    # what each side's edge comes in by: the outside of it alone
+    came = [2 * np.maximum(moved, 0), 2 * np.maximum(-moved, 0)]
+    if moved.any():
+        j = np.abs(moved).argmax()
+        print(f'  {name}: laid rounder at {of[j]:.0f}, its middle {abs(moved[j]):.2f} m in, over {(np.abs(moved) > 0.05).sum() * STEP} m')
+
     # BESIDE IT. Everything is by the survey's metres: `new` says where each
     # of those is on the lap as laid
     s_new = np.arange(n + 1) * 1.0
@@ -514,11 +573,20 @@ def lay(sources, name, o, margin=420):
             w = 0.25 * np.roll(w, 1) + 0.5 * w + 0.25 * np.roll(w, -1)
         return w
 
+    def past(v, side, none=0):
+        """Metres past the edge, where the edge has been brought in."""
+        return v + np.where(v == none, 0, came[side])
+
+    def paved(v, side):
+        return np.where(came[side] > 0.2, v + came[side], v)
+
     walls = lines('wall', o.get('wall', 4.0))
     woods = lines('wood', 200)
     pave, trap = runs('pave'), runs('gravel')
     base_y = np.interp(np.arange(m), np.r_[of, m], np.r_[y, y[:1]])
     base_b = np.interp(np.arange(m), np.r_[of, m], np.r_[lean, lean[:1]])
+    # (the road's plane is where it was: its middle is another line of it)
+    y = y + lean * moved
     fall = []
     half = (hi - lo) / 2
     for side in (0, 1):
@@ -688,7 +756,8 @@ def lay(sources, name, o, margin=420):
         f"  y: '{steps(F(y - low), 100)}',",
         f"  w: '{steps(F(wide), 10)}',",
         f"  b: '{steps(F(-lean), 1000)}',",
-        *(f"  {k_}{side}: '{steps(F(ringed(v[side], soft)), sc)}'," for k_, v, sc, soft in (('e', walls, 10, 0), ('f', fall, 100, 1), ('p', pave, 10, 1), ('g', trap, 10, 0), ('o', woods, 1, 0)) for side in (0, 1)),
+        *(f"  {k_}{side}: '{steps(F(then(ringed(v[side], soft), side)), sc)}'," for k_, v, sc, soft, then in (('e', walls, 10, 0, past), ('f', fall, 100, 1, lambda v, side: v), ('p', pave, 10, 1, paved), ('g', trap, 10, 0, past), ('o', woods, 1, 0, lambda v, side: past(v, side, 200))) for side in (0, 1)),
+        *(f"  i{side}: '{steps(F(came[side]), 10)}'," for side in (0, 1) if moved.any()),
         *table('kerb', kerbs),
         *table('paint', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1), *r[3:]] for r in paint]),
         *table('tyres', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1)] for r in S.get('tyres', [])]),

@@ -37,7 +37,7 @@ import { GT3_CARS } from '../../car/specs-gt3.js';
 
 /* The long lap is cut coarser: twenty kilometres in squares of 175 m is a
  * draw call too many down every straight. */
-const squareOf = () => (ring().length > 9000 ? 300 : 175);
+const squareOf = () => (ring().length > 9000 ? 300 : 175 * (circuit().wide || 1));
 
 /* ------------------------------------------------------------------ */
 /* Meshes by the square                                                */

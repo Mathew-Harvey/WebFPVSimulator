@@ -244,9 +244,9 @@ function prism(K, P, y0, tall, { n = 0, park = false, shop = false, far = false,
       return;
     }
     const [ox, oz] = [dz / l, -dx / l];
-    const quad = (mm, u0, u1, h0, h1, o) => {
+    const quad = (mm, u0, u1, h0, h1, o, fine = false) => {
       const at = (u, y) => [a[0] + (dx * u) / l + ox * o, y0 + y, a[1] + (dz * u) / l + oz * o];
-      F.face(mm, [at(u0, h0), at(u1, h0), at(u1, h1), at(u0, h1)]);
+      F.face(mm, [at(u0, h0), at(u1, h0), at(u1, h1), at(u0, h1)], fine);
     };
     quad(wall, 0, l, -1, tall, 0);
     if (l < 2.6) {
@@ -282,7 +282,7 @@ function prism(K, P, y0, tall, { n = 0, park = false, shop = false, far = false,
       const m2 = Math.max(1, Math.round(l / 8));
       for (let q = 1; q < m2; q += 1) {
         const u = (l * q) / m2;
-        quad(wall, u - 0.35, u + 0.35, foot - 0.2, tall, 0.16);
+        quad(wall, u - 0.35, u + 0.35, foot - 0.2, tall, 0.16, 'far');
       }
     }
     quad(TRIM[n % TRIM.length], 0, l, tall - 0.7, tall - 0.1, 0.07);
@@ -411,7 +411,7 @@ function city(K) {
       F.box(SKIN[n % SKIN.length][0], 0, -8, -d, w, tall, 0, { solid: false });
       const each = 6;
       for (let h = 5; h + 3.4 < tall; h += each) {
-        F.box('dhWindow', 0.9, h, -0.2, w - 0.9, h + 3.1, 0.08, { solid: false });
+        F.face('dhWindow', [[w - 0.9, h, 0.08], [0.9, h, 0.08], [0.9, h + 3.1, 0.08], [w - 0.9, h + 3.1, 0.08]]);
       }
       F.box(TRIM[n % TRIM.length], -0.1, tall - 1.6, -d - 0.1, w + 0.1, tall - 0.4, 0.12, { solid: false });
     }
@@ -594,13 +594,13 @@ function marina(K) {
     const P = [[-long / 2, -w], [long * 0.2, -w], [long / 2, 0], [long * 0.2, w], [-long / 2, w]];
     P.forEach((a, k) => {
       const b = P[(k + 1) % P.length];
-      F.face('dhWhite', [[a[0], -0.3, a[1]], [b[0], -0.3, b[1]], [b[0], deck, b[1]], [a[0], deck, a[1]]]);
+      F.face('dhWhite', [[a[0], -0.3, a[1]], [b[0], -0.3, b[1]], [b[0], deck, b[1]], [a[0], deck, a[1]]], 'mid');
     });
-    F.face('dhTimber', P.map((p) => [p[0], deck, p[1]]));
-    F.box('dhWhite', -long * 0.28, deck, -w * 0.6, long * 0.12, deck + long * 0.09, w * 0.6, { solid: false });
-    F.box(trim, -long * 0.3, deck + long * 0.09, -w * 0.66, long * 0.08, deck + long * 0.12, w * 0.66, { solid: false });
+    F.face('dhTimber', P.map((p) => [p[0], deck, p[1]]), 'mid');
+    F.box('dhWhite', -long * 0.28, deck, -w * 0.6, long * 0.12, deck + long * 0.09, w * 0.6, { solid: false, fine: 'mid' });
+    F.box(trim, -long * 0.3, deck + long * 0.09, -w * 0.66, long * 0.08, deck + long * 0.12, w * 0.66, { solid: false, fine: 'mid' });
     if (R.chance(0.62)) {
-      F.bar('dhWhite', [long * 0.1, deck, 0], [long * 0.1, deck + long * 1.15, 0], 0.05);
+      F.bar('dhWhite', [long * 0.1, deck, 0], [long * 0.1, deck + long * 1.15, 0], 0.05, { fine: 'mid' });
     }
     F.solid(-long / 2, -0.4, -w, long / 2, deck + long * 0.09, w, 'boat');
   };

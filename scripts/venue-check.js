@@ -11,7 +11,8 @@
  *   the line     the road as built against the way as OpenStreetMap has it and
  *                against the survey, the worst of each in metres
  *   the ground   the land and the road's ribbon laid out from above, a point
- *                every twenty centimetres: no place that neither covers, which
+ *                every twenty centimetres: no place that neither covers, nor
+ *                the sea where there is one, which
  *                on the screen is a white crack in the grass, and nowhere the
  *                land standing over the tar
  *   the road     nothing solid on it or over it lower than a car's smoke, and
@@ -72,7 +73,7 @@ const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
 const KNOWN = [...readFileSync(new URL('../src/maps/gtring/woods.js', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): \{ n: /gm)].map((m) => m[1]);
-const { venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
+const { tideMesh, venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;
 let passed = 0;
@@ -215,7 +216,8 @@ for (const [id, set] of Object.entries(VENUES)) {
     const F = { x: Math.min(...R.x) - 45, z: Math.min(...R.z) - 45 };
     F.w = Math.ceil((Math.max(...R.x) + 45 - F.x) / CELL);
     F.h = Math.ceil((Math.max(...R.z) + 45 - F.z) / CELL);
-    const land = seen(venueLand({}), F);
+    /* the sea is what covers the land under it, where a place has one */
+    const land = seen([...venueLand({}), ...(data.tide === undefined ? [] : [tideMesh({})])], F);
     const road = seen(venueRoad({}, low), F);
     let holes = 0;
     let over = 0;

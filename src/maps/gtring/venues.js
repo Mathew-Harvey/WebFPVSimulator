@@ -152,6 +152,7 @@ export const VENUES = {
     real: surveyed(() => import('./real/drharbor.js'), () => import('./venues/drharbor.js')),
     room: 1,
     yard: [-20, 120],
+    wide: 2,
     laps: 1,
     pads: [],
     woods: { tall: [5, 8], apart: 8, kinds: [['round', 1]] },

@@ -181,9 +181,15 @@ SITES = {
         ],
         tones=dict(dark=20, pale=250, dry=60),
     ),
-    # The race lap, the way round it is raced, traced on the photograph along the black that cars leave
-    # there, wall to wall. OpenStreetMap has it as a chain of streets that meet
-    # in corners no car can turn (relation 18052024): `astray` are those.
+    # Four kilometres of road in the red hills, the way round it is raced.
+    'drclay': dict(
+        says='four kilometres over the red hills, down into a dip and up under a bridge', origin=(34.1460, -83.8150), reach=1600, fine=True,
+        ways=[-9292566, -1360423185, -1360423184], start=(75, -470), lead=40, trace=False, width=11, sharp=False, half=(4.2, 8.6), verge=5, lam=1.5, bumps=9, margin=150, apart=7, beyond=2600, osmwood=False,
+        tones=dict(dark=100, pale=196, dry=14),
+    ),
+    # The race lap, the way round it is raced, traced on the photograph along
+    # the black that cars leave there, wall to wall. OpenStreetMap has it as a
+    # chain of streets that meet in corners no car can turn (relation 18052024): `astray` are those.
     'drharbor': dict(
         says='three kilometres of city streets round a harbour', origin=(33.7655, -118.1905), reach=700, fine=True,
         ways=[397980021, 397980026, 607819368, 382627473, 382627475, 144928364, 1315971772, 659566229, -983179937, 1315971769, -561149115, -1315971767, -398031774, -398031781, -398031764, -561149114, -561149112, -561149111, -561149109, -398031747, -351202547, -398031742, -13352560, -398031755, -398031769, -398031751, -398031760, 398028509, 398028505, 398028512, 398028513, 398028511, -375502671, 607819369, 967780507, 397980017, 397980024, 397980025, -397977606, -125415817, -397977607, -551063704, -1054964329, -27248467, 1054964326, 1315971771, 27248456, 397980014], start=(303, 360), lead=30, verge=(2.6, 2.6), lam=1.0, bumps=9, margin=150, apart=5, beyond=2600, sea=0.8, tide=0.4, osmwood=False,
@@ -354,7 +360,7 @@ class Place:
         # the United States' laser survey, a metre a cell, and the photograph
         # as it was taken, 0.3 m a pixel here
         self.laser = Sheets(t, 'laser', LASER, 1.0, self.la) if o.get('fine') else None
-        self.sharp = Sheets(t, 'naip', NAIP, 0.4, self.la) if o.get('fine') else None
+        self.sharp = Sheets(t, 'naip', NAIP, 0.4, self.la) if o.get('fine') and o.get('sharp', True) else None
         r = o['reach']
         dy, dx = r / DEGREE, r / self.k
         url = f'https://api.openstreetmap.org/api/0.6/map?bbox={self.lo - dx:.5f},{self.la - dy:.5f},{self.lo + dx:.5f},{self.la + dy:.5f}'

@@ -5672,6 +5672,9 @@
         @media (max-height: 760px) and (orientation: portrait) {
           .gate-page-games .gate-card-kicker { top: 3px; padding: 2px 7px; font-size: 9px; letter-spacing: 0.1em; }
           .gate-page-games .gate-card-nm { bottom: 1px; }
+          /* and a long one is on one line, where the lettering, which fits
+             itself to the card, sat across the middle of two */
+          #ui:not(.no-manga) .gate-page-games .gate-card-name { white-space: nowrap; }
         }
         .gp-solo-sfx, .gp-bub-a, .gp-bub-b, .gp-career-bub, .gp-free-sfx, .gp-build-bub, .gp-pilot-bub, .gp-dog-sfx, .gp-pilots-bub { display: none; }
         .gate-folio { display: none; }

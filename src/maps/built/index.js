@@ -1963,7 +1963,7 @@ export async function buildMap(shell, onProgress, options) {
       skyRadius * SKY_SHARE);
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
-      sharp: q.id === 'high' ? 4 : 1,
+      sharp: q.id === 'high' ? sunLook.sharp ?? 4 : 1,
       crowns: !starter,
       surfaceOf: (hex, ny, name, o) => {
         if (sunLook.snow && snowOn(hex, ny)) {

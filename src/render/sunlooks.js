@@ -31,6 +31,9 @@
  *   glare     the sun's halo in the dome
  *   rays      colour and strength of the light shafts, High only
  *   grade     what the grade pass is set to, over the map's own
+ *   sharp     1 where High reads the drawn ground as plainly as Medium does.
+ *             On a slant a sharper read is up to four, and where a map is one
+ *             bare hillside with little to save on it, that is a slower frame
  *
  * The blossom is the reason the warmth stops where it does: another step
  * toward orange and the town's cherry trees turn peach.

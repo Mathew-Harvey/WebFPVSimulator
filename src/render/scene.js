@@ -7609,7 +7609,8 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     inView = drawInView(renderer, scene, { most: 32 });
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
-      sharp: q.id === 'high' ? 4 : 1,
+      /* A room is all wall, near and square on: nothing there to sharpen. */
+      sharp: q.id === 'high' && !indoor ? 4 : 1,
       crowns: true,
       surfaceOf: (hex, ny, name, o) => {
         if (o.material.userData.comicGround) {

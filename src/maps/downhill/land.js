@@ -382,7 +382,7 @@ export function landPaint({
     };
   }
   const made = [];
-  const paint = (kind, body, tint, reads = '', faces = '') => {
+  const paint = (kind, body, tint, reads = '', faces = '', code = 0) => {
     const m = cel({
       color: 0xffffff, bands: 2, tint, flat: false, cache: false,
     });
@@ -418,6 +418,10 @@ export function landPaint({
       if (faces) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${faces}`);
       }
+      if (code) {
+        /* what the pen is told it is: ./light.js */
+        shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n  gl_FragColor.a = ${code.toFixed(2)};`);
+      }
     };
     m.customProgramCacheKey = () => `dhLand:${id}:${kind}:${low ? 0 : 1}`;
     m.name = `dhLand ${kind}`;
@@ -425,7 +429,7 @@ export function landPaint({
     return m;
   };
   const mats = own
-    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.reads ? o.reads(low) : '', o.faces)]))
+    ? Object.fromEntries(Object.entries(own).map(([k, o]) => [k, paint(k, o.body, o.tint, o.reads ? o.reads(low) : '', o.faces, o.code)]))
     : {
       hill: paint('hill', HILL[id], id === 'dhridge' ? 0x4c4a68 : 0x5c5878),
       trail: paint('trail', TRAIL[id] || TRAIL.dhridge, id === 'dhridge' ? 0x5c4458 : 0x565270),

@@ -526,7 +526,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   await step(0.78, 'Letting the crowd in');
   /* THE RIDERS, in the place of the built map's cars. */
   const R = ridersOf(id);
-  const riders = buildRiders(map.look || null, R, low);
+  const riders = buildRiders(map.look || null, R, low, { fine: low ? 0.5 : (tier === 'medium' ? 0.72 : 1), sky: sky.hemi.sky, under: sky.hemi.ground, sun: sky.sun.color, near: ground.near });
   map.scene.add(riders.group);
   map.traffic = R.traffic;
   map.restKeepOut = null;
@@ -710,7 +710,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   map.cardLens = cardLens;
   const unworn = [];
-  light.wear(riders.group, 0.9, 0.5, 0.9);
+  light.wear(riders.group, 0.9, 0, 0.9);
   if (crowd) {
     light.wear(crowd.group, 0.6, 0, 0.9);
   }

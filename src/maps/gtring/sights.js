@@ -32,7 +32,7 @@ import { nearest, pointAt } from './course.js';
 import { ridge } from './drygold.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
-  camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
+  building, camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
 } from './places.js';
 import {
   chalet, dice, encamp, lodge, parasol, plot, sunPanels, wallOf, works,
@@ -1156,6 +1156,17 @@ function nuit(Y) {
   let museum = false;
   return {
     take(t) {
+      if (has(t, /big modern square block.*true size/)) {
+        /* seven slices of it, fanned round the bend it stands inside of:
+         * one block, square to the first of them */
+        if (!Y.count.square) {
+          Y.note('square');
+          building(Y, {
+            ...t, x: 526, z: 195, hx: -0.957, hz: 0.29, along: 34, across: 21, s: 13470, d: -78,
+          });
+        }
+        return true;
+      }
       if (has(t, /tyre bridge: half a giant/)) {
         tyreBridge(Y, t);
         return true;

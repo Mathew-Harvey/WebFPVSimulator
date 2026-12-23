@@ -364,8 +364,8 @@ function reeds(Y, t, many) {
     const h = 1.7 + 1.6 * R.next();
     const w = 0.9 + 0.9 * R.next();
     /* a sheaf: tied at the foot, open at the top, heads all one height */
-    const c = R.next() < 0.7 ? [0x7d8c48, 0xb9ac62, 0xdcc684] : [0x5f7a3c, 0x93a04c, 0xc2b46a];
-    F.lathe(c, u, v, [[w * 0.34, y - 0.4], [w * 0.5, y + h * 0.5], [w * 0.8, y + h * 0.95], [w * 0.2, y + h * 1.12]], 5);
+    const c = R.next() < 0.7 ? [0xa9a058, 0xdcc684] : [0x7f9148, 0xc2b46a];
+    F.lathe(c, u, v, [[w * 0.34, y - 0.4], [w * 0.8, y + h * 0.95], [w * 0.2, y + h * 1.12]], 4);
   }
 }
 
@@ -469,7 +469,7 @@ export function ridge(Y) {
         return true;
       }
       if (t.kind === 'water') {
-        reeds(Y, t, t.along > 40 ? 230 : 46);
+        reeds(Y, t, t.along > 40 ? 170 : 34);
         return false;
       }
       if (t.kind === 'carpark' && has(t, /skid marks/)) {

@@ -135,7 +135,7 @@ export const CIRCUITS = {
   gtridge: {
     id: 'gtridge', name: 'Golden Ridge', sky: 'gtridge', real: () => import('./real/ridge.js'), room: 0.95, laps: 5, seat: 'park', stand: 900,
     walls: 'steel', pair: 4,
-    woods: { share: 0.2, tall: [7, 13], apart: 10, kinds: [['round', 0.92], ['matsu', 1]], loose: { n: 420, reach: 620, knot: 6 } },
+    woods: { share: 0.2, tall: [7, 13], apart: 10, kinds: [['round', 0.92], ['matsu', 1]], loose: { n: 260, reach: 520, knot: 7 } },
     words: { ring: 'GOLDEN RIDGE', short: 'RIDGE', straight: 'LAKE STRAIGHT', one: 'OVER THE CREST', two: 'DRY HILLS' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },

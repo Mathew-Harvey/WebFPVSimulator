@@ -1317,7 +1317,7 @@ export function along(col, s) {
  * Past the slabs the ground is level, and rises from there to what the survey
  * found under the wall.
  */
-const TROUGH = { ends: 15, lip: 0.22, step: 0.07 };
+const TROUGH = { ends: 21, lip: 0.22, step: 0.07 };
 function troughs(cork, n, step, k, half, bank) {
   const T = { sg: new Float64Array(n), on: new Float64Array(n), lip: new Float64Array(n), lean: new Float64Array(n), out: new Float64Array(n) };
   for (const b of cork) {
@@ -1613,6 +1613,26 @@ function cells() {
 }
 
 /*
+ * Whether x, z is behind the wall square across from every place on the lap,
+ * and not only from the nearest: where the wall steps out all at once one
+ * spot is beside two places, and open ground from one of them.
+ */
+export function squarely(R, x, z) {
+  const list = cells().get(cellKey(x, z)) || [];
+  for (let q = 0; q < list.length; q += 1) {
+    const k = list[q];
+    const dx = x - R.x[k];
+    const dz = z - R.z[k];
+    const f = dx * R.hx[k] + dz * R.hz[k];
+    const d = dz * R.hx[k] - dx * R.hz[k];
+    if (f < 1.2 && f > -1.2 && (d < 0 ? -d : d) < R.edge[d < 0 ? 0 : 1][k] + 0.2) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
  * The nearest place on the line to x, z: out = { s, d, i, j, t }, d metres
  * right of the middle. `hint` is where it was a moment ago, an index, and
  * then only the points round it are asked, which is what a car does six
@@ -1648,6 +1668,13 @@ export function nearest(x, z, hint, out) {
       }
       best = e;
       at = i;
+    }
+    /* and one that is out past both walls of where it was thought to be has
+     * been lost sight of, as a wheel on the very inside of a hairpin can be,
+     * where one place is as near as another: it is looked for afresh */
+    const far = Math.max(R.edge[0][at], R.edge[1][at]) + 6;
+    if (R.measured && best > far * far) {
+      return nearest(x, z, -1, out);
     }
   } else {
     const list = cells().get(cellKey(x, z));

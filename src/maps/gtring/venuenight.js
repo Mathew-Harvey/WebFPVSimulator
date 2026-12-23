@@ -6,7 +6,8 @@
  *
  * No lights: a pool is a patch of the ground it lies on, laid over it a
  * finger high and added, with the cone it comes down in standing over it, all
- * of a place's in one mesh; and a town is as many points as it has windows.
+ * of a place's in one mesh; and a town is as many points as it has windows,
+ * in one draw with the stars and the moon.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -47,14 +48,51 @@ const FRAG = `
     float r = length( vAt.xy );
     float pool = 0.5 * ( 1.0 - smoothstep( 0.8, 0.98, r ) ) + 0.5 * ( 1.0 - smoothstep( 0.42, 0.54, r ) );
     pool *= 1.0 - 0.45 * r;
-    float cone = ( 1.0 - smoothstep( 0.55, 1.0, abs( vAt.x ) ) ) * vAt.y * vAt.y;
+    float cone = ( 1.0 - smoothstep( 0.72, 1.0, abs( vAt.x ) ) ) * vAt.y;
     gl_FragColor = vec4( vHue * mix( pool * 0.42, cone * 0.3, vAt.z ), 1.0 );
+    #include <colorspace_fragment>
+  }`;
+
+/* What shines from further off than the sky is drawn (the towns on the plain,
+ * the stars, the moon) is stood on the way to where it is, this side of it:
+ * a hill in front still hides it, and it moves by as much as it should. aWide
+ * is how much of the sky it takes, for the moon; the rest are a dot. */
+const FAR_VERT = `
+  attribute vec3 aHue;
+  attribute float aWide;
+  uniform float uTall;
+  uniform float uLeast;
+  varying vec3 vHue;
+  varying float vMoon;
+  void main() {
+    vec3 v = position - cameraPosition;
+    float l = length( v );
+    v *= min( 1.0, 1250.0 / l );
+    vHue = aHue;
+    vMoon = aWide;
+    gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + v, 1.0 );
+    gl_PointSize = max( uLeast * uTall / 810.0, aWide * uTall * projectionMatrix[ 1 ][ 1 ] );
+  }`;
+const FAR_FRAG = `
+  varying vec3 vHue;
+  varying float vMoon;
+  void main() {
+    vec2 q = gl_PointCoord * 2.0 - 1.0;
+    float r = dot( q, q );
+    float a = vMoon > 0.0 ? 1.0 - smoothstep( 0.2, 0.225, r ) + 0.13 * ( 1.0 - smoothstep( 0.2, 0.5, r ) ) + 0.07 * ( 1.0 - smoothstep( 0.6, 0.96, r ) ) : 1.0 - smoothstep( 0.4, 1.0, r );
+    /* the grey seas of it, in one flat tone */
+    if ( vMoon > 0.0 ) {
+      vec2 p = q * 2.2;
+      float sea = min( min( length( p - vec2( 0.3, -0.3 ) ) - 0.3, length( p - vec2( -0.12, -0.42 ) ) - 0.24 ), length( p - vec2( 0.34, 0.26 ) ) - 0.22 );
+      a *= 0.84 + 0.16 * smoothstep( -0.03, 0.03, sea );
+    }
+    gl_FragColor = vec4( vHue * a, 1.0 );
     #include <colorspace_fragment>
   }`;
 
 /*
  * `lamps` is { x, y, z: the lamp itself, r: how wide its pool is, hex, k: how
- * bright }, `town` { x, y, z, hex }. `drawn(x, z)` is how high the ground is
+ * bright }, `town` { x, y, z, hex, k, wide }. `drawn(x, z)` is how high the ground is
  * drawn there. Returns { meshes, dispose }.
  */
 export function nightMeshes(lamps, town, low) {
@@ -125,18 +163,26 @@ export function nightMeshes(lamps, town, low) {
   if (town.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(town.flatMap((p) => [p.x, p.y, p.z]), 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(town.flatMap((p) => {
-      c.set(p.hex);
+    g.setAttribute('aHue', new THREE.Float32BufferAttribute(town.flatMap((p) => {
+      c.set(p.hex).multiplyScalar(p.k || 1);
       return [c.r, c.g, c.b];
     }), 3));
-    const m = new THREE.PointsMaterial({
-      size: low ? 1.6 : 2.4, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    g.setAttribute('aWide', new THREE.Float32BufferAttribute(town.map((p) => p.wide || 0), 1));
+    const u = { uTall: { value: 720 }, uLeast: { value: low ? 1.5 : 2.1 } };
+    const m = new THREE.ShaderMaterial({
+      uniforms: u, vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     const o = new THREE.Points(g, m);
     o.name = 'town';
-    o.renderOrder = 4;
+    o.renderOrder = 2;
     o.layers.set(1);
+    o.frustumCulled = false;
     o.matrixAutoUpdate = false;
+    /* what they are drawn on, which is not always the page */
+    o.onBeforeRender = (renderer) => {
+      const t = renderer.getRenderTarget();
+      u.uTall.value = t ? t.height : renderer.domElement.height;
+    };
     meshes.push(o);
     mine.push(g, m);
   }

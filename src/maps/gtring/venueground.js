@@ -46,6 +46,23 @@ export function venueGround(R, C) {
   const whose = new Int32Array(nx * nz).fill(-1);
   const crown = new Float64Array(nx * nz);
   const near = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
+  /* A road with two ends is cut out of the land square across them: how far
+   * past the end a place is, where that is further than it is past the side,
+   * less what the road is laid over the land by at its sides. */
+  const last = R.gone ? R.gone.indexOf(1) - 1 : 0;
+  const ends = (x, z, was) => {
+    for (const [i, way] of [[0, -1], [last, 1]]) {
+      const dx = x - R.x[i];
+      const dz = z - R.z[i];
+      const on = way * (dx * R.hx[i] + dz * R.hz[i]);
+      const d = dz * R.hx[i] - dx * R.hz[i];
+      const side = Math.abs(d) - rim[d < 0 ? 0 : 1][i];
+      if (on > -8 && on < 40 && side < 24) {
+        return on > 0 ? Math.max(on, side) - 0.49 : Math.max(was, on - 0.49);
+      }
+    }
+    return was;
+  };
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const x = x0 + i * step;
@@ -54,6 +71,9 @@ export function venueGround(R, C) {
       if (nearest(x, z, -1, near)) {
         past[k] = Math.abs(near.d) - rim[near.d < 0 ? 0 : 1][near.i];
         whose[k] = near.i;
+      }
+      if (R.gone) {
+        past[k] = ends(x, z, past[k]);
       }
       const deep = smooth((over.wood(x, z) - EDGE + 3) / 6) * (past[k] > 16 ? 1 : 0);
       if (deep > 0) {

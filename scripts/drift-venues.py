@@ -99,7 +99,9 @@ where the search lost them: [side -1 left or 1 right, x, z] of points on it;
 for a bench wider than its road, [x, z] of points on the road's middle.
 `trace` 'bench' finds the road in the heights and not in the photograph,
 which is how one under trees is found. `part` is the metres of the way to keep,
-where the road is longer than the place.
+where the road is longer than the place. `astray` are [x, z, r] of places where
+the way as the open map has it is off the road, seen in the heights: they are
+kept for scripts/venue-check.js, which says so and measures the rest.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -111,7 +113,7 @@ SITES = {
     ),
     'drtoge': dict(
         says='the lower half of a mountain road, down to a hot spring town', origin=(36.49626, 138.90506), reach=900, japan=True, open=True,
-        ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,
+        ways=[-691869703, -1574747382, -1576969851, -1576969852, -1574747381], part=(2430, 6260), astray=[(-296, 360, 30)], start=(0, 0), lead=14, half=(3.1, 4.7), verge=3.2, lam=1.0,
         trace='bench', hands=[(-302.5, 354.8), (-296, 356.2)], margin=130, beyond=3000, bumps=4, osmwood=False, tones=dict(dark=118, pale=196, dry=24),
     ),
 }
@@ -310,7 +312,7 @@ def joined(place, ways, closed, part=None):
     p = np.concatenate(out)
     if part:
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
-        p = p[(s > part[0] - 40) & (s < part[1] + 40)]
+        p = p[(s >= part[0]) & (s <= part[1])]
     return p[:-1] if closed and np.hypot(*(p[0] - p[-1])) < 0.5 else p
 
 
@@ -647,6 +649,7 @@ def survey(sources, name, o, look):
         elif tags.get('highway') and tags['highway'] != 'raceway' and tags.get('tunnel') != 'yes':
             roads.append((tags['highway'], float(tags.get('width', '0').split()[0]), thin(pts, 0.4) if len(pts) > 5 else [tuple(q) for q in pts]))
     flat = lambda pts: ', '.join(f'{a:.1f}, {b:.1f}' for a, b in pts)
+    flat2 = lambda rows: ', '.join('[' + ', '.join(f'{v:g}' for v in r) + ']' for r in rows)
     low = min(np.nanmin(land), y.min()) - base
 
     print(f'{name}: {len(p) * STEP if closed else (len(p) - 1) * STEP} m, width {2 * half.min():.1f} to {2 * half.max():.1f}, climbs {y.max() - y.min():.1f} m, '
@@ -662,6 +665,7 @@ def survey(sources, name, o, look):
         'export default {',
         f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
         f'  way: [{flat(joined(place, o["ways"], closed, o.get("part")))}],',
+        *([f'  astray: [{flat2(o["astray"])}],'] if o.get('astray') else []),
         f"  x: '{steps(p[:, 0], 100)}',", f"  z: '{steps(p[:, 1], 100)}',", f"  y: '{steps(y - base, 100)}',", f"  w: '{steps(2 * half, 10)}',",
         f"  b: '{steps(bank, 1000)}',", f"  el: '{steps(el, 10)}',", f"  er: '{steps(er, 10)}',",
         f"  dem: {{ x0: {int(x0)}, z0: {int(z0)}, step: {apart}, nx: {nx}, nz: {nz}, scale: 10, h: '{steps((land - base).ravel(), 10)}' }},",

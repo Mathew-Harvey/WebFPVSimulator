@@ -179,18 +179,27 @@ for (const [id, set] of Object.entries(VENUES)) {
   let worst = 0;
   let sum = 0;
   let n = 0;
-  const { way } = data;
+  const { way, astray = [] } = data;
+  /* where the map of the world itself is off the road, which the survey says
+   * by hand after a look at the heights: said here, and not counted */
+  let strayed = 0;
   for (let k = 0; k + 3 < way.length; k += 2) {
     const m = Math.max(1, Math.ceil(Math.hypot(way[k + 2] - way[k], way[k + 3] - way[k + 1])));
     for (let q = 0; q < m; q += 1) {
-      const d = off(way[k] + ((way[k + 2] - way[k]) * q) / m, way[k + 1] + ((way[k + 3] - way[k + 1]) * q) / m, line, !data.open);
+      const x = way[k] + ((way[k + 2] - way[k]) * q) / m;
+      const z = way[k + 1] + ((way[k + 3] - way[k + 1]) * q) / m;
+      const d = off(x, z, line, !data.open);
+      if (astray.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r)) {
+        strayed = Math.max(strayed, d);
+        continue;
+      }
       worst = Math.max(worst, d);
       sum += d;
       n += 1;
     }
   }
   const widest = Math.max(...R.half);
-  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide`);
+  check('the road lies where the map of the world has it', worst < widest && sum / n < 2, `${(R.gone ? R.end : R.length).toFixed(0)} m; ${worst.toFixed(1)} m from it at worst, ${(sum / n).toFixed(1)} on the whole, and the road ${(Math.min(...R.half) * 2).toFixed(1)} to ${(widest * 2).toFixed(1)} m wide${strayed ? `; and ${strayed.toFixed(1)} m where the map of the world is off the road's own bench in the hill` : ''}`);
   const sx = undo(data.x, 100);
   const sz = undo(data.z, 100);
   worst = 0;

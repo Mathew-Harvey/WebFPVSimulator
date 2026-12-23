@@ -455,23 +455,44 @@ function poles(K, half) {
   }
 }
 
-/* THE TOWNS, down where the hill lets one see: more of them the lower the
- * ground is, and one of them close, which is where the road goes. */
+/* WHAT SHINES A LONG WAY OFF: the hot spring town the road is on its way to,
+ * the cities out on the plain behind it, and what is over them. */
 function town(K) {
   const { G, R, B } = K;
   const HUES = [0xffc070, 0xffd9a0, 0xffb060, 0xfff0d8, 0xffc070, 0xcfe4ff, 0xff8a6a];
-  const put = (x, z, up) => B.town.push({ x, y: G.beyond(x, z) + up, z, hex: HUES[Math.floor(R.next() * HUES.length)] });
-  for (let k = 0; k < 340; k += 1) {
+  const put = (x, y, z, k = 1) => B.town.push({ x, y, z, k, hex: HUES[Math.floor(R.next() * HUES.length)] });
+  for (let k = 0; k < 420; k += 1) {
     const a = R.range(0, 6.283);
-    const r = 60 + 520 * R.next() * R.next();
-    put(1850 + Math.cos(a) * r * 0.8, -160 + Math.sin(a) * r, R.range(1, 12));
+    const r = 40 + 560 * R.next() * R.next();
+    const x = 1850 + Math.cos(a) * r * 0.8;
+    const z = -160 + Math.sin(a) * r;
+    put(x, G.beyond(x, z) + R.range(1, 12), z, R.range(0.6, 1));
   }
-  for (let k = 0, n = 0; k < 9000 && n < 900; k += 1) {
+  /* farms and roads on the way down to it */
+  for (let k = 0, n = 0; k < 9000 && n < 260; k += 1) {
     const x = R.range(900, 2950);
     const z = R.range(-2900, 2300);
     if (G.beyond(x, z) - G.floor(68, 420) < -330 - 160 * R.next()) {
-      put(x, z, R.range(1, 9));
+      put(x, G.beyond(x, z) + R.range(1, 9), z, R.range(0.4, 0.8));
       n += 1;
     }
   }
+  /* the plain, eight hundred metres below the lookout: cities, each thicker
+   * in the middle, strung along the river to the south east */
+  const PLAIN = -610;
+  for (const [x, z, wide, n] of [[8200, 600, 1900, 420], [13500, 6200, 3200, 620], [11000, 11500, 2600, 380], [9800, -4200, 1500, 160], [17000, -1500, 2600, 260], [7000, 7600, 1700, 170], [20500, 14000, 3400, 300]]) {
+    for (let k = 0; k < n; k += 1) {
+      const a = R.range(0, 6.283);
+      const r = wide * (0.08 + R.next() * R.next()) * 1.15;
+      put(x + Math.cos(a) * r, PLAIN + R.range(0, 30), z + Math.sin(a) * r, R.range(0.35, 0.95));
+    }
+  }
+  /* stars, and the moon where the light is from (../../downhill/light.js) */
+  for (let k = 0; k < 420; k += 1) {
+    const a = R.range(0, 6.283);
+    const up = 0.09 + 0.8 * R.next();
+    const flat = Math.sqrt(1 - up * up) * 3e4;
+    B.town.push({ x: Math.cos(a) * flat, y: up * 3e4, z: Math.sin(a) * flat, k: 0.16 + 0.5 * R.next() * R.next(), hex: 0xdfe8ff });
+  }
+  B.town.push({ x: 23400, y: 17500, z: 18700, k: 1, hex: 0xe8efff, wide: 0.075 });
 }

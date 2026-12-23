@@ -991,6 +991,10 @@ export function nearest(x, z, hint, out) {
   const f = (x - R.x[at]) * R.hx[at] + (z - R.z[at]) * R.hz[at];
   const i = f < 0 ? (at + n - 1) % n : at;
   const j = (i + 1) % n;
+  if (R.gone && f !== 0 && (R.gone[i] || R.gone[j])) {
+    /* past the end of a road that has one there is no road to be near */
+    return false;
+  }
   let a = f < 0 ? (x - R.x[i]) * R.hx[i] + (z - R.z[i]) * R.hz[i] : f;
   let b = f < 0 ? f : (x - R.x[j]) * R.hx[j] + (z - R.z[j]) * R.hz[j];
   let lo = 0;

@@ -75,7 +75,9 @@ export const VENUES = {
     id: 'drkiri',
     name: 'Kirigaoka Circuit',
     venue: true,
-    sky: 'gtring',
+    /* A summer storm just gone over: slate heaps behind, the sun out under
+     * them, and everything washed. The one place with that light. */
+    sky: 'gtardennes',
     real: surveyed(() => import('./real/drkiri.js'), () => import('./venues/drkiri.js')),
     room: 0.9,
     yard: [80, 10],
@@ -256,7 +258,29 @@ export const VENUES = {
     id: 'drclay',
     name: 'Copper Hollow',
     venue: true,
-    sky: 'gtparco',
+    /* A humid morning in pine country: the sun behind the trees, white mist in
+     * every hollow, and hill after hill going paler. */
+    sky: {
+      sun: { color: 0xffdcb0, intensity: 3.5, at: [54, 38, 30], soft: 1 },
+      fill: { color: 0xa4bcec, intensity: 0.96, at: [-46, 34, -34] },
+      bounce: { color: 0xe09a72, intensity: 0.4, at: [8, -18, 30] },
+      hemi: { sky: 0xd2e0f2, ground: 0xc89a78, intensity: 1.5 },
+      fog: { color: 0xdbe2e6, near: 0.8, far: 1.5 },
+      mist: 0.7,
+      sky: {
+        top: 0x6aa4c4, mid: 0xb4d4dc, haze: 0xfff0d6, bands: 26,
+        cloud: 0xfffaf0, cloudOpacity: 0.7, cloudShade: 0xc4cedc, cloudShadeOpacity: 0.5,
+      },
+      hills: {
+        far: 0xb8cdd6, near: 0x86a8ac, rides: true,
+        shape: {
+          far: { h: 30, y: -6, bumps: [2, 3, 5, 8, 13, 19], phase: 1.9 },
+          near: { h: 24, y: -6, bumps: [2, 4, 7, 11, 23, 41, 67], phase: 0.8 },
+        },
+      },
+      grade: { shadowTint: 0xb4c6e2, lightTint: 0xfff4e0, saturation: 1.14, lift: 0.008, vignette: 0.16, warmth: 0.04 },
+      air: 0xffe6b8,
+    },
     real: surveyed(() => import('./real/drclay.js'), () => import('./venues/drclay.js')),
     room: 1,
     yard: [-60, 60],

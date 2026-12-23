@@ -156,7 +156,7 @@ export class CarModel {
         /* what the car leans on it with, N; how high the wheel is and how fast
          * it moves, for a car whose wheels are things of their own; and the
          * slip its carcass has taken up, for a tyre that has to roll for it */
-        sus: 0, hub: NaN, vHub: 0, lag: 0,
+        sus: 0, hub: NaN, vHub: 0, vb: NaN, lag: 0,
       });
     }
     this.out = {
@@ -222,6 +222,8 @@ export class CarModel {
     /* on the slope it stands on */
     this.pitch = -(o.nx * this.hx + o.nz * this.hz) / o.ny;
     this.roll = (-o.nx * this.hz + o.nz * this.hx) / o.ny;
+    /* and going along it, not off the end of it */
+    this.vHeave = this.pitch * speed;
     this.steerAt = 0;
     this.rim = 0;
     this.rimK = 0;
@@ -260,6 +262,7 @@ export class CarModel {
       w.sus = w.load;
       w.hub = NaN;
       w.vHub = 0;
+      w.vb = NaN;
       w.lag = 0;
       w.push = 0;
       w.fx = 0;
@@ -562,9 +565,15 @@ export class CarModel {
       const on = w.load > 0 ? 1 : 0;
       const kt = on * s.tyreK;
       const k = w.front ? s.springF : s.springR;
-      const c = (w.front ? s.dampF : s.dampR) + on * s.tyreC;
+      const d = w.front ? s.dampF : s.dampR;
+      const c = d + on * s.tyreC;
       const vb = this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay;
-      const pull = w.load - w.sus - dt * (kt * (w.vHub - w.rise) + k * (w.vHub - vb));
+      /* (the body does not stand still while the wheel is solved for: what it
+       * gained in the step before it is gaining in this one, or a wheel on
+       * its way over a crest would weigh half as much again as it does) */
+      const gain = Number.isNaN(w.vb) ? 0 : vb - w.vb;
+      w.vb = vb;
+      const pull = w.load - w.sus - dt * (kt * (w.vHub - w.rise) + k * (w.vHub - vb)) + gain * (d + dt * k);
       w.vHub += (dt * pull) / (m + dt * c + dt * dt * (kt + k));
       w.hub += w.vHub * dt;
     }
@@ -1021,7 +1030,12 @@ export class CarModel {
       const w = W[i];
       /* the force along at the spin the step ended with */
       let fx = w.stiff * (w.omega * Rw - w.along);
-      const cap = (w.front ? s.gripF : s.gripR) * w.grip * w.load * 1.15;
+      let cap = (w.front ? s.gripF : s.gripR) * w.grip * w.load * 1.15;
+      if (fx < 0 && s.stopX !== undefined) {
+        /* (a car slowing hard has slowed by the end of the step, and what it
+         * slid by at the start of it would say a part more than there is) */
+        cap = w.most * s.stopX;
+      }
       fx = clamp(fx, -cap, cap);
       w.fx = fx;
       const px = fx * w.cos - w.fy * w.sin;

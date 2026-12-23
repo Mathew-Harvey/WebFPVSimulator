@@ -2312,7 +2312,7 @@ async function sceneDriveWheel() {
 const RIGS = ['wheel', 'xbox', 'sony', 'stick', 'keys', 'mouse'];
 async function sceneControls(game, only = RIGS) {
   console.log(`controls: ${game === 'gt' ? 'the race car' : 'the drift car'} with everything there is to drive it with`);
-  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: `/index.html?map=${game === 'gt' ? 'gtring' : 'drift'}&fly=1` });
+  const page = await openPage({ root: ROOT, width: 1280, height: 720, url: `/index.html?map=${game === 'gt' ? 'gtring' : 'drift'}&fly=1&unlock=1` });
   const { ev, until } = asks(page);
   const R = 'const r = window.__ride();';
   try {

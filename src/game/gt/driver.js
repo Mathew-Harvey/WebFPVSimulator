@@ -61,6 +61,19 @@ import { racePath, speedsFor } from './line.js';
 const AIM = 5.23;
 const AIM_T = 0.437;
 const CALM = 0.051;
+
+/*
+ * The part of the wheel that settles a car, held to what a car on its own can
+ * ask for, radians. It reads how far the way the tyres are pushing is from
+ * the way the car is turning, and another car leaning on a back corner in a
+ * bend turns that round: the hands answered with half the lock they had on,
+ * the wheel came straight, and the car went off with whoever leaned on it. A
+ * slide is worth more of it.
+ */
+export function settle(x, slip) {
+  const most = 0.03 + Math.max(0, Math.abs(slip) - 0.06) * 1.5;
+  return Math.max(-most, Math.min(most, x));
+}
 const EARLY = 0.16;
 /* Of the grip there is, the most a bend is steered for before it is slowed
  * for, and the most the brakes reckon a bend is using. */
@@ -371,8 +384,9 @@ export class Driver {
           mine = Math.abs(across + (his - own) * Math.min(1.2, Math.max(0, g - 4.7) / dv)) < 2;
         }
         if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 5.4 && Math.abs(c.d - path) > 2.1) {
-          /* round a car that has stopped, at a walk until it is clear */
-          limit = Math.min(limit, 7 + c.speed);
+          /* round a car that has stopped, at a walk until it is clear, and
+           * slower than that while its own nose is not past the other's side */
+          limit = Math.min(limit, (g < 10 && Math.abs(across) < 2.1 ? 3 : 7) + c.speed);
         } else if (mine && stopped(c) && c === this.target && this.pass > 0 && g > 11.5) {
           /* turning out from behind it, at a walk: creeping, it comes out by
            * a hand's breadth at a time with ten more waiting behind */
@@ -661,7 +675,7 @@ export class Driver {
     const f = clamp(need / hold, -0.98, 0.98);
     const slip = s.peakF * (0.795 * f + 0.25 * f * f * f);
     const path = v > 3 ? car.held / v : car.yawRate;
-    let delta = go + slip + (path - car.yawRate) * CALM;
+    let delta = go + slip + settle((path - car.yawRate) * CALM, car.slip);
     if (v < 6) {
       delta = clamp(k * s.wheelbase, -s.lock, s.lock) * (1 - v / 6) + delta * (v / 6);
     }

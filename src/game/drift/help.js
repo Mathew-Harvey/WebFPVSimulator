@@ -63,9 +63,12 @@ const OWN = 3;
 /* Halfway: how much too fast for the bend is left to the driver before the gas
  * is eased and before it is braked for, m/s; and the angle at which a slide
  * that is still going round is a spin, rad */
-const EASY = 1.5;
-const HOT = 3;
+const EASY = 0.5;
+const HOT = 1.5;
 const GOING = 0.98;
+/* of the other seat's own pace, and how far ahead a car running wide is seen, s */
+const PACE = 1.05;
+const SOON = 0.6;
 
 export class Help {
   constructor(C) {
@@ -113,11 +116,14 @@ export class Help {
     const ahead = C.wrap(Math.round((on.s + v * 0.35) / C.ds));
     const along = car.vx * bot.p.hx + car.vz * bot.p.hz;
     at(C, on.s, 0, bot.p);
-    const over = along > 0 ? v - plan.speed[ahead] / HELPER.pace * 0.9 : 0;
+    const over = along > 0 ? v - plan.speed[ahead] * PACE : 0;
+    /* on its way off the road: less gas, and some brake, while there is road */
+    const w = at(C, on.s, 0, this.w);
+    const wide = clamp((Math.abs(on.d + (-car.vx * w.hz + car.vz * w.hx) * SOON) - C.half + 1.2) / 1.4, 0, 1) * (v > 7 ? 1 : 0);
     out.steer = I.steer;
     out.hand = I.hand;
-    out.brake = Math.max(I.brake, clamp((over - HOT) * 0.22, 0, 0.7));
-    out.throttle = out.brake > 0.05 && I.brake < 0.05 ? Math.min(I.throttle, 0.25) : I.throttle * (1 - 0.6 * clamp((over - EASY) / 2, 0, 1));
+    out.brake = Math.max(I.brake, clamp((over - HOT) * 0.22, 0, 0.7), wide * 0.35);
+    out.throttle = out.brake > 0.2 && I.brake < 0.05 ? Math.min(I.throttle, 0.25) : I.throttle * (1 - 0.6 * clamp((over - EASY) / 2, 0, 1));
     /* further round than it can be held, or on its way there */
     const a = Math.abs(car.slip);
     const going = -car.slip * car.yawRate > 0 ? Math.abs(car.yawRate) - Math.abs(car.held) / Math.max(v, 4) : 0;
@@ -134,7 +140,10 @@ export class Help {
    * and `lead`, in a chase, the car ahead as ./bot.js is told of it. */
   step(dt, car, I, lead = null) {
     const { bot, C, out } = this;
-    const ask = I.steer;
+    /* a whole key is less of the wheel at speed, and less the further round the
+     * tail already is */
+    const out1 = I.steer > 0 ? -car.slip : car.slip;
+    const ask = I.steer * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out1 - 0.5) / 0.4, 0, 1));
     const way = ask > 0.15 ? 1 : (ask < -0.15 ? -1 : 0);
     const bend = bot.bendAt(car);
     /* asked for once, a slide is kept to the end of its bend: only the other

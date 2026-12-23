@@ -19,7 +19,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { perRing, ring } from '../../maps/gtring/course.js';
+import { perRing, pointAt, ring } from '../../maps/gtring/course.js';
 import { circuitGround } from '../../maps/gtring/ground.js';
 import { buildLayout } from '../../maps/gtring/layout.js';
 import { Walls, courseOf } from './course.js';
@@ -93,6 +93,8 @@ export function circuitCourse(id, name, which, from = -1) {
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
   const C = piece(R, i0, m, { id: `${id}:${a}`, name: `${name}, ${part}`, closed: false });
+  /* the road goes on behind it: where a room's cars line up */
+  C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;
   C.i0 = i0;
   C.m = m;

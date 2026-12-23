@@ -44,7 +44,9 @@ import {
   Walls, at, driftCourse, find, room,
 } from '../src/game/drift/course.js';
 import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
-import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
+import {
+  DriftBot, LEVELS, SKILLS, chaseOf, levelKey, planOf,
+} from '../src/game/drift/bot.js';
 import { Help } from '../src/game/drift/help.js';
 import { Hold, MOST } from '../src/game/drift/hold.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
@@ -57,6 +59,12 @@ import { tyreGround } from '../src/maps/gtring/ground.js';
 const ALL = !process.argv.includes('--circuits');
 /* `--novice` is somebody new on every road, with the help and without it. */
 const NOVICE = process.argv.includes('--novice');
+/* `--levels` finds what each rival should drive by on a road that has no line
+ * of its own in LEVELS, or on all of them with `--levels=all`, and prints the
+ * line: minutes, not seconds. */
+const LEVELLING = process.argv.find((a) => a.startsWith('--levels'));
+/* How many marks a level has to have over the one below it. */
+const CLEAR = 5;
 
 let failed = 0;
 let passed = 0;
@@ -182,8 +190,8 @@ const ROADS = {
   drift: [driftDocument, () => circuitLayout().parts, { grip: 0.62, rough: 1.6, drag: 1.6, kind: 'grass' }],
   ekimae: [ekimaeDocument, null, null],
   dock: [dockDocument, null, null],
-  'the starter yard': [starterMap, null, null],
-  'the showpiece': [showpieceMap, null, null],
+  'the starter yard': [starterMap, null, null, 'm:trk-1b4a7d00'],
+  'the showpiece': [showpieceMap, null, null, 'm:trk-1b4a7d7a'],
 };
 const PAVED = {
   grip: 0.94, rough: 0.2, drag: 0, kind: 'tarmac',
@@ -274,12 +282,16 @@ function seat(car, p) {
 
 /* One car and its bot round a road, or two of them, one behind the other. */
 function drive(C, W, off, cars, seconds = 130) {
-  const list = cars.map(({ id, skill, novice }, k) => {
+  /* two of them drive by their own numbers, the one ahead being whoever a
+   * player is and not a rival who has been told how good to be (chaseOf) */
+  const list = cars.map(({
+    id, skill, novice, level: told = cars.length < 2,
+  }, k) => {
     const car = new CarModel(DRIFT_CARS[id], world(C, off));
     car.auto = true;
     seat(car, { ...at(C, C.startS - k * 9, 0, {}) });
     return {
-      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, planOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
+      car, bot: novice ? new Novice(C, novice.help, novice.kind) : new DriftBot(C, told ? planOf(C, skill) : chaseOf(C, skill), 3 + k), contact: new Contact(W), hit: newHit(), judge: new Judge(C), on: { i: -1, s: 0, d: 0 }, went: 0, last: null, hard: 0, wide: 0, lost: 0,
     };
   });
   const sum = {
@@ -369,12 +381,53 @@ function novices(C, W, off) {
   }
 }
 
+/*
+ * EACH RIVAL BEATS THE LAST, by CLEAR marks over the three cars, on every road
+ * there is: the owner's reviewer had the Rookie beating the Legend on six.
+ */
+function levels(sums) {
+  const M = sums.map((q) => q / CARS.length);
+  check('each rival is a clear step over the last', M[1] >= M[0] + CLEAR && M[2] >= M[1] + CLEAR, M.map((q) => q.toFixed(1)).join(', '));
+}
+
+/* What the three should drive by on a road: the Legend the best clean way
+ * round there is, and the others the ones nearest to eight and nine under. */
+function level(C, W, off) {
+  const key = levelKey(C);
+  if (LEVELS[key] && LEVELLING !== '--levels=all') {
+    return;
+  }
+  const was = LEVELS[key];
+  const go = (T, skill) => {
+    LEVELS[key] = [T, T, T];
+    let s = 0;
+    let least = 99;
+    for (const id of CARS) {
+      const R = drive(C, W, off, [{ id, skill }]);
+      const [e] = R.list;
+      if (e.lost || e.hard || e.judge.spins || e.went < C.runLength) {
+        return null;
+      }
+      s += e.v.total / CARS.length;
+      least = Math.min(least, e.v.total);
+    }
+    return { T, s, least };
+  };
+  const all = (skill, A, P1, L) => A.flatMap((a) => P1.flatMap((p) => L.map((l) => go([a, p, l], skill)))).filter(Boolean);
+  const [top] = all(2, [0.84, 0.79, 0.74, 0.69, 0.64], [0.98, 0.93, 0.88, 0.83, 0.78], [1, 0.8]).sort((a, b) => b.s - a.s);
+  const under = (up, by, list) => up && list.filter((q) => q.s <= up.s - CLEAR - 0.5 && q.least >= 35).sort((a, b) => Math.abs(a.s - up.s + by) - Math.abs(b.s - up.s + by))[0];
+  const mid = under(top, 8, all(1, [0.74, 0.66, 0.6, 0.54], [0.88, 0.8, 0.72], [1, 0.6, 0.3]));
+  const low = under(mid, 9, all(0, [0.6, 0.54, 0.48, 0.42], [0.8, 0.72, 0.64], [1, 0.5, 0.1]));
+  LEVELS[key] = was;
+  console.log(low ? `  '${key}': [${[low, mid, top].map((q) => `[${q.T.join(', ')}]`).join(', ')}],   ${[low, mid, top].map((q) => q.s.toFixed(1)).join(', ')}` : `  ${key}: nothing found`);
+}
+
 const angles = [0, 0, 0];
 let runs = 0;
-for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
+for (const [name, [doc, parts, grass, id1]] of Object.entries(ALL ? ROADS : {})) {
   console.log(name);
   const d = doc();
-  const C = driftCourse(trafficOf(d), { id: name });
+  const C = driftCourse(trafficOf(d), { id: id1 || name });
   check('it has a course', Boolean(C) && C.closed && C.corners.length >= 2, C && `${C.length.toFixed(0)} m, ${C.corners.length} bends, ${C.marks.length} marks, ${C.laps} laps`);
   const { placed } = seatDocument(normalize(d).doc);
   const K = new Colliders();
@@ -392,19 +445,26 @@ for (const [name, [doc, parts, grass]] of Object.entries(ALL ? ROADS : {})) {
   }
   check('nothing solid stands in the road', tight > C.half - 1.4, `the nearest wall is ${tight.toFixed(1)} m from the middle, the road ${C.half.toFixed(1)} m wide each side`);
   check('its marks are on the road', C.marks.length > 0 && C.marks.every((m) => Math.abs(m.d) < C.half + 0.6));
+  if (LEVELLING) {
+    level(C, W, grass || PAVED);
+    continue;
+  }
   novices(C, W, grass || PAVED);
   if (NOVICE) {
     continue;
   }
+  const sums = [0, 0, 0];
   for (let skill = 0; skill < 3; skill += 1) {
     for (const id of CARS) {
       const R = drive(C, W, grass || PAVED, [{ id, skill }]);
       const e = R.list[0];
       runs += 1;
       angles[skill] += e.angle;
+      sums[skill] += e.v.total;
       check(`${SKILLS[skill].name} in ${id} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
     }
   }
+  levels(sums);
   /* tandem: near enough to be one, and not by leaning on the car ahead */
   for (const [lead, chase] of [
     [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }],
@@ -428,17 +488,24 @@ for (const [id, list] of Object.entries(STRETCHES)) {
     room(C, W);
     seatMarks(C, at);
     check('it is a run', C.corners.length >= 1 && C.marks.length >= 1 && C.runLength > 200, `${C.length.toFixed(0)} m, bends ${C.corners.map((c) => `${c.apex.toFixed(0)}:${c.radius.toFixed(0)} m`).join(' ')}, ${C.marks.length} marks`);
+    if (LEVELLING) {
+      level(C, W, 'circuit');
+      continue;
+    }
     novices(C, W, 'circuit');
     if (NOVICE) {
       continue;
     }
+    const sums = [0, 0, 0];
     for (let skill = 0; skill < 3; skill += 1) {
       for (const car of CARS) {
         const R = drive(C, W, 'circuit', [{ id: car, skill }]);
         const e = R.list[0];
+        sums[skill] += e.v.total;
         check(`${SKILLS[skill].name} in ${car} drifts it to the line`, e.went >= C.runLength && e.lost === 0 && e.hard === 0 && e.v.total >= 34, `${R.t.toFixed(0)} s, ${e.v.total} points (${e.v.line} ${e.v.angle} ${e.v.style}), ${e.angle.toFixed(0)}% of full angle, widest ${e.wide.toFixed(1)} m, put back ${e.lost}, hard knocks ${e.hard}`);
       }
     }
+    levels(sums);
     const R = drive(C, W, 'circuit', [{ id: 'r32', skill: 1 }, { id: 'e82', skill: 2 }]);
     const q = R.list[1];
     check('and a pair of them does', R.list[0].went >= C.runLength && q.went > C.runLength * 0.85 && R.gap / R.n < 16 && R.over === 0 && q.lost === 0 && q.hard <= 1, `${(R.gap / R.n).toFixed(1)} m between their middles, put back ${q.lost}, hard knocks ${q.hard}`);
@@ -447,6 +514,9 @@ for (const [id, list] of Object.entries(STRETCHES)) {
   check(`the whole lap of ${S.name}`, L.closed && L.corners.length > 4, `${L.length.toFixed(0)} m, ${L.corners.length} bends`);
 }
 
+if (LEVELLING) {
+  process.exit(0);
+}
 if (ALL && !NOVICE) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 }

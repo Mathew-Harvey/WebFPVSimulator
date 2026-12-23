@@ -64,19 +64,56 @@ export const HELPER = {
  * of the three drives by here was found by driving it, each a clear five marks
  * over the last (`node scripts/car-check.js --levels` finds them again, and
  * check:drive holds them). [angle, pace, line], line being how much of the way
- * to the marks they put the car. A road that is not in it, a player's own, is
- * driven by the numbers above.
+ * to the marks they put the car. A road is known by its name and its length, so
+ * one that is laid again is found again; and one that is not in it, a player's
+ * own, is driven by the numbers above.
  */
 export const LEVELS = {
+  'drift 731': [[0.54, 0.95, 1], [0.74, 0.74, 1], [0.84, 0.9, 1]],
+  'ekimae 1008': [[0.44, 0.8, 0.1], [0.64, 0.74, 1], [0.84, 0.9, 1]],
+  'dock 759': [[0.64, 0.74, 1], [0.54, 0.95, 1], [0.74, 0.85, 1]],
+  'm:trk-1b4a7d00 292': [[0.48, 0.62, 0.6], [0.54, 0.7, 0.9], [0.64, 0.78, 1]],
+  'm:trk-1b4a7d7a 336': [[0.6, 0.62, 0.6], [0.74, 0.7, 0.6], [0.79, 0.98, 0.8]],
+  'gtring:1690 921': [[0.54, 0.8, 1], [0.74, 0.74, 1], [0.84, 0.74, 1]],
+  'gtring:1110 310': [[0.36, 0.8, 0.1], [0.54, 0.74, 0.1], [0.54, 0.95, 1]],
+  'gtring:640 320': [[0.54, 0.74, 0.1], [0.74, 0.8, 1], [0.84, 0.74, 1]],
+  'gteifel:14370 740': [[0.54, 0.74, 0.1], [0.74, 0.9, 1], [0.74, 0.85, 1]],
+  'gteifel:3800 760': [[0.54, 0.95, 1], [0.74, 0.85, 1], [0.84, 0.95, 1]],
+  'gteifel:10130 860': [[0.54, 0.85, 1], [0.74, 0.95, 1], [0.84, 0.9, 1]],
+  'gteifel:8010 320': [[0.54, 0.8, 0.1], [0.74, 0.8, 1], [0.84, 0.9, 1]],
+  'gtparco:2920 280': [[0.54, 0.8, 1], [0.7, 0.88, 0.6], [0.84, 0.8, 1]],
+  'gtparco:2190 290': [[0.74, 0.85, 1], [0.84, 0.9, 1], [0.84, 0.8, 1]],
+  'gtardennes:2470 1090': [[0.54, 0.85, 1], [0.74, 0.85, 1], [0.84, 0.95, 1]],
+  'gtardennes:440 320': [[0.54, 0.74, 0.1], [0.7, 0.8, 0.3], [0.84, 0.8, 1]],
+  'gtardennes:4980 280': [[0.54, 0.74, 1], [0.7, 0.8, 0.6], [0.84, 0.85, 1]],
+  'gtardennes:6780 310': [[0.44, 0.74, 0.5], [0.84, 0.74, 1], [0.74, 0.95, 1]],
+  'gteifelgp:730 830': [[0.54, 0.74, 1], [0.7, 0.88, 0.6], [0.74, 0.95, 1]],
+  'gteifelgp:2500 710': [[0.44, 0.8, 0.5], [0.64, 0.8, 1], [0.74, 0.95, 1]],
+  'gteifelgp:4640 620': [[0.54, 0.9, 1], [0.7, 0.88, 0.3], [0.84, 0.9, 1]],
+  'gteifelgp:1960 280': [[0.54, 0.8, 1], [0.84, 0.85, 1], [0.74, 0.95, 1]],
+  'gteifelgp:3540 450': [[0.64, 0.9, 1], [0.74, 0.9, 1], [0.84, 0.9, 1]],
+  'drkiri:730 575': [[0.54, 0.74, 1], [0.54, 0.74, 0.1], [0.84, 0.95, 1]],
+  'drkiri:48 281': [[0.54, 0.74, 1], [0.74, 0.85, 1], [0.74, 0.74, 1]],
+  'drkiri:290 217': [[0.54, 0.8, 0.1], [0.64, 0.8, 1], [0.74, 0.95, 1]],
+  'drkiri:730 287': [[0.54, 0.95, 1], [0.54, 0.8, 0.1], [0.84, 0.95, 1]],
+  'drkiri:440 259': [[0.44, 0.8, 0.5], [0.54, 0.8, 0.1], [0.84, 0.95, 1]],
 };
 
-export function levelOf(id, skill) {
+export const levelKey = (C) => `${C.id} ${Math.round(C.length)}`;
+
+export function levelOf(C, skill) {
   const S = SKILLS[skill];
-  const T = LEVELS[id] && LEVELS[id][skill];
+  const L = LEVELS[levelKey(C)];
+  const T = L && L[skill];
   return T ? {
     ...S, angle: T[0], pace: T[1], line: T[2],
   } : S;
 }
+
+/* Behind another car they drive by their own numbers, whatever the road: how
+ * near they sit and how well they copy is the score there, and a Legend who has
+ * been told to take it easy is in the back of a Pro who has not. */
+export const chaseOf = (C, skill) => planOf(C, SKILLS[skill]);
 
 /*
  * What a road with hills in it takes from that, and only such a road: the maps
@@ -97,7 +134,7 @@ const EASE = 0.8;
  * skill, and shared by every bot on it.
  */
 export function planOf(C, skill) {
-  const S = typeof skill === 'number' ? levelOf(C.id, skill) : skill;
+  const S = typeof skill === 'number' ? levelOf(C, skill) : skill;
   const { n, ds, wrap } = C;
   const want = new Float32Array(n);
   const place = new Float32Array(n);

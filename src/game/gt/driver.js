@@ -131,6 +131,13 @@ function within(x, a, b) {
  * two halves and a hand between the mirrors. */
 const WIDE = 2.45;
 
+/* The gas that keeps an engine out of gear at what it is let go from the grid
+ * at, `much` of it 0 to 1, whatever the engine. */
+export function revsFor(car, much) {
+  const s = car.spec;
+  return clamp((s.idle + (s.launch * 0.98 - s.idle) * Math.min(1, much) - car.rpm) / 900 + 0.06, 0, 0.7) * (much > 0 ? 1 : 0);
+}
+
 /* Standing on the road, and not only slow to get off the grid. */
 const stopped = (c) => c.speed < 1.2 && (c.still || 0) > 1.5;
 
@@ -298,7 +305,7 @@ export class Driver {
           const most = R.half[q] - 1.05;
           mine = Math.abs(clamp(R.lineD[q] + c.d - R.lineD[c.at.i], -most, most) - clamp(R.lineD[q] + this.off, -most, most)) < 2.15;
         }
-        if (!mine && g > 4.7 && dv > 4) {
+        if (!mine && g > 4.2 && dv > 2) {
           /* or it is coming across, off its line or out of shape: where it
            * will be when this one is there, both going on as they are */
           const j = c.at.i;
@@ -342,7 +349,9 @@ export class Driver {
     } else if (behind && gapB < 11 && v > 25 && this.rand() < dt * 0.03 * (1 - who.head)) {
       this.lost = 0.9 + this.rand() * 0.9;
     }
-    this.edge = Math.min(1, this.pace + swing + (this.lost > 0 ? 0.03 : 0)) * (calm ? 0.955 : 1);
+    const W = this.car.wheels;
+    const warm = Math.min(1, (W[0].warm + W[1].warm + W[2].warm + W[3].warm) / 4 + 0.004);
+    this.edge = Math.min(1, this.pace + swing + (this.lost > 0 ? 0.03 : 0)) * warm * (calm ? 0.985 : 1);
 
     const bend = Math.abs(R.k[(i + 5) % R.n]);
     let want = 0;
@@ -479,7 +488,7 @@ export class Driver {
 
     if (held) {
       input.brake = 1;
-      input.throttle = 0.75;
+      input.throttle = revsFor(car, 1);
       input.steer = 0;
       input.clutch = 1;
       car.step(dt, input);

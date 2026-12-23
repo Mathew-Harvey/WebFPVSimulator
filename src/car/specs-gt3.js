@@ -61,7 +61,7 @@ export const GT3_CARS = {
     ...BASE, id: 'tengu', name: 'Tengu V8', engine: 'v8', about: 'Front V8. Steady, strong out of slow corners.',
     wheelbase: 2.72, frontShare: 0.505, inertia: 2080,
     torque: [[1000, 380], [2500, 500], [4000, 585], [5500, 610], [6500, 585], [7300, 520], [7900, 400]],
-    redline: 7600, final: 3.42, launch: 4200,
+    redline: 7600, final: 3.42, launch: 2700,
   },
   /* Ten cylinders in the middle: turns the moment it is asked. */
   shiden: {
@@ -82,7 +82,7 @@ export const GT3_CARS = {
     ...BASE, id: 'okami', name: 'Okami Turbo', engine: 'i6t', about: 'Front turbo six. Quick on the straights, soft over the kerbs.',
     wheelbase: 2.86, frontShare: 0.5, inertia: 2180, springF: 114000, springR: 104000, cda: 1.09,
     torque: [[1000, 330], [2200, 520], [3200, 640], [5000, 660], [6000, 610], [6800, 500], [7300, 380]],
-    redline: 7050, final: 3.2, launch: 3800,
+    redline: 7050, final: 3.2, launch: 2700,
     boost: { from: 1500, full: 2600, rise: 11, share: 0.25 },
   },
 };

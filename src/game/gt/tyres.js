@@ -1,6 +1,6 @@
 /*
- * THE TYRES' HEAT. A racing slick holds in a window: a little cold out of the
- * oven, at its best from about seventy five degrees to a hundred and five,
+ * THE TYRES' HEAT. A racing slick holds in a window: cold on the grid and for
+ * most of a lap after it, at its best from about seventy five degrees to a hundred and five,
  * and going off past it, which is why a driver who slides everywhere is
  * slower at the end of a lap than one who does not. The two ends are gentle
  * here and there is no wear: a race is a few laps.
@@ -15,6 +15,8 @@
  *                     wheel's `warm`, which the model reads
  *   heat.at[i]        the tread's degrees, front left, front right, back
  *                     left, back right
+ *   heat.steady       true, and they hold as they do at their best whatever
+ *                     they are at: all the help's
  *   heat.state(i)     -1 cold, 0 right, 1 warm past its best, 2 far past it
  *
  * This file is part of WebFPVSimulator.
@@ -33,8 +35,10 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* What comes out of the oven, and the day's air. */
-const OVEN = 72;
+/* What a set starts at, and the day's air. Nobody has an oven: a first lap is
+ * a lap on cold tyres, for everybody in the race, and costs about what it
+ * does a real one. */
+const START = 50;
 const AIR = 22;
 /* Joules for a degree, of the tread and of what it is on. */
 const TREAD = 5200;
@@ -58,7 +62,7 @@ const HOT = 106;
 export function warmOf(t) {
   if (t < COLD) {
     const e = Math.min(1, (COLD - t) / 45);
-    return 1 - 0.06 * e * e;
+    return 1 - 0.06 * e * (2 - e);
   }
   if (t > HOT) {
     const e = Math.min(1, (t - HOT) / 60);
@@ -72,12 +76,13 @@ export class Tyres {
     this.model = model;
     this.at = new Float64Array(4);
     this.in = new Float64Array(4);
+    this.steady = false;
     this.reset();
   }
 
   reset() {
-    this.at.fill(OVEN);
-    this.in.fill(OVEN);
+    this.at.fill(START);
+    this.in.fill(START);
     this.wear();
   }
 
@@ -85,7 +90,7 @@ export class Tyres {
     const W = this.model.wheels;
     for (let i = 0; i < 4; i += 1) {
       /* the road touches the tread, and the tread sits on the rest */
-      W[i].warm = warmOf(this.at[i] * 0.75 + this.in[i] * 0.25);
+      W[i].warm = this.steady ? 1 : warmOf(this.at[i] * 0.75 + this.in[i] * 0.25);
     }
   }
 

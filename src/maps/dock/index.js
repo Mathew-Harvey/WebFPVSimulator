@@ -463,7 +463,24 @@ export async function buildMap(shell, onProgress, options) {
   tex.anisotropy = 4;
   map.scene.add(signMesh(THREE, T.signs, atlas, paintMaterial(THREE, tex)));
   map.scene.add(wireLines(T));
-  map.scene.add(dockLamps());
+  /* The lamps are a driver's, who has to see a car on it. They are here from
+   * when the map puts its own drift cars away for one until it has them back,
+   * so a quad pilot has not one draw or one program more for them. */
+  const cars = map.downhill && map.downhill.carSet;
+  if (cars) {
+    const lamps = dockLamps();
+    const hide = cars.hide.bind(cars);
+    cars.hide = (on) => {
+      if (on) {
+        map.scene.add(lamps);
+      } else {
+        map.scene.remove(lamps);
+        lamps.geometry.dispose();
+        lamps.material.dispose();
+      }
+      hide(on);
+    };
+  }
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   return map;
 }

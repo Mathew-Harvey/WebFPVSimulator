@@ -1223,6 +1223,8 @@
       'src/render/comicsky.js',
       'src/game/pilotscorner.js',
       'src/render/shadowrate.js',
+      'src/render/sunlooks.js',
+      'src/render/inview.js',
       'src/game/circuit.js',
       'src/game/guide.js',
       'src/render/marks.js',

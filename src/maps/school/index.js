@@ -73,7 +73,7 @@ export async function buildMap(shell, onProgress, options) {
    * yard and not the school. */
   const markSpots = signSpots().map((s) => ({ ...s, chunk: CHUNK }));
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: schoolDocument(), extra, sponsorMarks: false, markSpots,
+    ...(options || {}), indoor: 'home', document: schoolDocument(), extra, sponsorMarks: false, markSpots,
   });
   /* Its own world: the shell keys the world, the results and the board's
    * refusal by this id (src/main.js, src/ui/ui.js), and `source` is the word

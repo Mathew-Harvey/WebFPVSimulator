@@ -733,6 +733,11 @@ async function loadMap(shell, id, loading, options) {
     loading.doing = doing || loading.doing;
     loading.progress('world', f);
   }, options);
+  /* The new art style's pass over the finished map, for the reason given at
+   * `dress` in ./maps/built/index.js. Nothing with the row off. */
+  if (map.newArt && typeof map.dress === 'function') {
+    await map.dress();
+  }
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {

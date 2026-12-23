@@ -215,7 +215,7 @@ export async function buildMap(shell, onProgress, options) {
    * spots off: it sees the yard's document and not the place. */
   const markSpots = placeSigns(L.parts, CHUNK).filter(Boolean);
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots,
+    ...(options || {}), indoor: 'home', document: doc, extra, sponsorMarks: false, markSpots,
   });
   /* Its own world: the shell keys the world, the results and the board's
    * refusal by this id (src/main.js, src/ui/ui.js), and `source` is the word

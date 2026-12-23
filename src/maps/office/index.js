@@ -118,7 +118,7 @@ export async function buildMap(shell, onProgress, options) {
   };
   const doc = officeDocument();
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: signSpots(),
+    ...(options || {}), indoor: 'home', document: doc, extra, sponsorMarks: false, markSpots: signSpots(),
   });
   /* Its own world: the shell keys the world, the results and the board's
    * refusal by this id (src/main.js, src/ui/ui.js), and `source` is the word

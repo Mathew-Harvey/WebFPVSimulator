@@ -195,11 +195,10 @@ async function switches() {
         u.settings.graphics = graphics; await __setMap(map); for (let i = 0; i < 400 && !(__map().ready && __map().id === map); i += 1) { await new Promise((r) => setTimeout(r, 50)); }
         await frames(2); out.push({ map, graphics: __map().graphics, ...${look} }); }
       return out;`);
-    const want = { 'built medium': 1, 'ekimae medium': 0, 'city medium': 2, 'city low': 0, 'built low': 0, 'built high': 1 };
+    const want = { 'built medium': 1, 'ekimae medium': 2, 'city medium': 2, 'city low': 0, 'built low': 0, 'built high': 1 };
     for (const x of seen) {
-      const mine = x.map !== 'ekimae';
       check(`${x.map} on ${x.graphics}, come to from another world`, x.kept === want[`${x.map} ${x.graphics}`]
-        && x.lights === (mine ? 1 : 3) && (mine ? x.sun > 0 : x.sun === 0), x);
+        && x.lights === 1 && x.sun > 0, x);
     }
     check('no page error', errors().length === 0, errors().slice(0, 2));
   } finally {
@@ -207,9 +206,10 @@ async function switches() {
   }
 }
 
+/* Every map has it (npm run check:newart): this is one with it off. */
 async function other() {
-  console.log('\nA map that has none of it (Ekimae on high)');
-  const { page, ev, errors } = await open('ekimae', 'high');
+  console.log('\nA map with it switched off (Ekimae on high)');
+  const { page, ev, errors } = await open('ekimae', 'high', { newArt: false });
   try {
     const r = await ev(`await frames(2); const S = __mapScene(); let lights = 0; S.traverse((o) => { lights += o.isDirectionalLight ? 1 : 0; });
       let sun = 0; let toon = 0; S.traverse((o) => { const m = o.material; if (m && m.isMeshToonMaterial) { toon += 1; sun += m.customProgramCacheKey().includes('|sun') ? 1 : 0; } });
@@ -249,11 +249,11 @@ async function switchedOff() {
     check('and pressed again: the town it was, with nothing left behind', back && back.saved === false && was(back), back);
     const again = await ev(`const out = []; const go = async (map) => { await __setMap(map); for (let i = 0; i < 600 && !(__map().ready && __map().id === map); i += 1) { await new Promise((r) => setTimeout(r, 50)); } await frames(2); };
       const u = __ui; await go('built'); out.push(${look}); await go('ekimae'); const m = __mapScene();
-      u.settings.newArt = true; u.onSettings(u.settings); await new Promise((r) => setTimeout(r, 1500)); await frames(2); out.push(__mapScene() === m, ${look});
+      u.settings.newArt = true; u.onSettings(u.settings); for (let i = 0; i < 600 && !(__map().ready && __mapScene() !== m); i += 1) { await new Promise((r) => setTimeout(r, 50)); } await frames(2); out.push(__mapScene() !== m, ${look});
       await go('built'); out.push(${look}); u.settings.newArt = false; await go('city'); out.push(${look}); return out;`);
     check('Hibari Yard is the yard it was', was(again[0]), again[0]);
-    check('a map with no new look is not built again for it, and says so', again[1] === true && again[2].on === null && again[2].sun === 0 && again[2].lights === 3, again[2]);
-    check('switched on there, the yard comes up in it', again[3].on === true && again[3].lights === 1 && again[3].kept === 1, again[3]);
+    check('switched on in another map, that map is built again in it', again[1] === true && again[2].on === true && again[2].sun > 0 && again[2].lights === 1, again[2]);
+    check('and the yard comes up in it after', again[3].on === true && again[3].lights === 1 && again[3].kept === 1, again[3]);
     check('switched off in the yard, the town comes up without', was(again[4]), again[4]);
     check('no page error', errors().length === 0, errors().slice(0, 2));
   } finally {

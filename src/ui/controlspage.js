@@ -147,6 +147,11 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
   .ct-act, .ct-act.is-one { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 178px); min-height: 48px; } .ct .ct-slots button { min-height: 40px; }
   .ct.is-peek { place-items: end stretch; } .ct.is-peek .ct-sheet { width: 100%; height: 58%; border-width: 5px 0 0; }
 }
+/* and held upright: what is asked comes first, and what it does now is short */
+@media (max-width: 820px) and (min-height: 521px) {
+  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
+  .ct-body { display: flex; flex-direction: column; } .ct.is-ask .ct-live { order: 2; border: 0; border-top: 4px solid var(--i); } .ct-live { gap: 9px; padding: 11px 14px; } .ct-live h3 { font-size: 18px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 104px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 62px; } .ct:not(.is-ask) .ct-boards { display: none; }
+}
 /* a phone on its side: the five on one line, and the rest of it the page's */
 @media (max-height: 520px) and (min-width: 560px) {
   .ct { padding: 0; } .ct-sheet { display: grid; height: 100%; overflow: hidden; border-width: 0; box-shadow: none; } .ct:not(.is-peek) .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct:not(.is-peek) .ct-head { display: none; } .ct.is-peek .ct-head { padding: 7px 14px; } .ct.is-peek .ct-head h2 { font-size: 20px; }
@@ -501,6 +506,10 @@ export function openControls(root, {
         if (!mine.has(s.id) && kindOf(s.pad, rigPad) === 'pad') {
           return false;
         }
+        /* and one that is set up as the joystick is not part of the wheel */
+        if (!mine.has(s.id) && stickOn() && s.id === rig.cfg.stick.binds.steer.dev) {
+          return false;
+        }
         const twice = hid.some(([v, p]) => id.includes(v) && id.includes(p));
         return mine.has(s.id) || (!twice && kindOf(s.pad, rigPad) === 'wheel') || (!wheel || !wheel.ready ? !twice : false);
       });
@@ -612,7 +621,7 @@ export function openControls(root, {
       }
       live.append(el('small', '', 'Green keys do something. Press one and it lights up.'));
     }
-    const boards = el('div');
+    const boards = el('div', 'ct-boards');
     for (const s of L) {
       if (L.length > 1 || (kind === 'wheel' && s.name && s.name !== name)) {
         boards.append(el('small', '', s.name || plainName(s.id)));
@@ -929,6 +938,7 @@ export function openControls(root, {
   let movedAt = 0;
   let onSlide = null;
   function stand() {
+    box.classList.toggle('is-ask', flow || !ready());
     const on = Boolean(peek) && !flow && ready() && tab === 'view' && !closed;
     if (on !== aside || !title.textContent) {
       aside = on;

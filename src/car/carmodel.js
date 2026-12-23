@@ -622,7 +622,12 @@ export class CarModel {
       let comp = gy - corner;
       let rise = Number.isNaN(w.gy) ? 0 : (gy - w.gy) / dt;
       w.gy = gy;
-      rise = clamp(rise, -3, 3);
+      /* a step in the ground is not a wall, so what it can throw a wheel at is
+       * held: past the hill's own slope, which is no step. Held on its own,
+       * the dampers of a car going fast down a steep one pushed it up off
+       * the road. */
+      const hill = -(o.nx * this.vx + o.nz * this.vz) / o.ny;
+      rise = clamp(rise, hill - 3, hill + 3);
       w.rise = rise;
       const vb = this.vHeave + this.vPitch * w.ax - this.vRoll * w.ay;
       let vc = rise - vb;

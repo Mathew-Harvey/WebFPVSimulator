@@ -52,7 +52,7 @@ import { drawIsle, wireLines, nearCull, houseInk } from '../sqbando/draw.js';
 import { Film } from '../../game/film.js';
 import { pointAt, legAt } from './course.js';
 import { buildCourse } from './build.js';
-import { PACKS, ridersOf } from './riders.js';
+import { ridersOf } from './riders.js';
 import { GUESTS, buildRiders } from './bikes.js';
 import { downhillDocument } from './yard.js';
 import { skinOf, wornOf } from './skin.js';
@@ -308,7 +308,7 @@ function courseTour(course) {
 
 /* The words the film HUD uses on these maps. */
 const WORDS = {
-  find: 'Find a rider', smoke: 'Send it!', inShot: 'Rider in shot', tandem: 'Riders in frame', smokeLabel: 'In the air', lost: 'Find a rider', tip: '\nYou are the camera. Chase the riders down the hill for a minute.',
+  find: 'The rider drops in now', smoke: 'Send it!', inShot: 'Rider in shot', smokeLabel: 'In the air', lost: 'Find the rider', tip: '\nYou are the camera. Follow the rider from the gate to the finish.',
 };
 
 /* Where the crowd is heard from: its people counted in 12 m squares. */
@@ -658,11 +658,16 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   /* The room's riders, and this page's own, are riders to the judge too, in
    * slots of their own over the movers': SELF, then a guest each. */
   film.setCars([...R.riders.map((r) => ({
-    slot: r.slot, group: r.pack, height: 1.7, label: r.name.toUpperCase(),
+    slot: r.slot, group: 0, height: 1.7, label: 'RIDER',
   })), ...Array.from({ length: GUESTS + 1 }, (_, i) => ({
-    slot: SELF + i, group: PACKS.length + i, height: 1.7, label: 'RIDER', friend: true,
+    slot: SELF + i, group: 1 + i, height: 1.7, label: 'RIDER', friend: true,
   }))]);
-  film.setGroups([...PACKS, ...Array.from({ length: GUESTS + 1 }, () => [0])].map((p) => ({ name: p.length > 1 ? 'Riders' : 'Rider', size: p.length })));
+  film.setGroups(Array.from({ length: GUESTS + 2 }, () => ({ name: 'Rider', size: 1 })));
+  /* One rider at a time, so there is never a second in the picture: the shot
+   * that counts is the one rider over a gap or a drop. And a take is a run,
+   * from the gate to the line, however long this hill is. */
+  film.setAlone(true);
+  film.setTake(R.takeMs);
   const people = Array.from({ length: GUESTS + 1 }, () => ({
     on: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, tx: 1, tz: 0, vx: 0, vy: 0, vz: 0, speed: 0, distance: 0, yawRate: 0, curvature: 0, slip: 0,
   }));
@@ -688,9 +693,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   const posed = (poses) => {
     const out = R.posed(poses);
-    /* This page's own rider has the course to themselves, so nothing the
+    /* Somebody real on a bike has the course to themselves, so nothing the
      * page flies films a rider nobody can see. */
-    if (self.on) {
+    if (self.on || riders.friendOut()) {
       for (const r of R.riders) {
         if (out[r.slot]) {
           out[r.slot].on = false;
@@ -728,6 +733,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     words: WORDS,
     riders: R.riders,
     ride: R.rideOf,
+    /* The rider stands at the gate until the take rolls (src/main.js
+     * carClock), and for as long as somebody real is on a bike. */
+    waits: () => self.on || riders.friendOut(),
   };
   map.downhill = {
     /* one of a room's riders this frame, and the frame's end */
@@ -735,7 +743,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       riders.guestPut(id2, pose, handle, now);
       const i = riders.guests.findIndex((g) => g.id === id2);
       if (i >= 0) {
-        film.groups[PACKS.length + 1 + i].name = handle || 'Rider';
+        film.groups[2 + i].name = handle || 'Rider';
       }
     },
     sweep: riders.guestSweep,

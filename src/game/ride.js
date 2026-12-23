@@ -9,6 +9,11 @@
  * sounds (./ridesound.js), the clock with its splits, the screen, and the
  * edit, the run played back as the bot quad filmed it.
  *
+ * ONE RIDER ON THE TRACK, against the clock (the owner, 2026-12-23). Alone it
+ * is this one, with their own best run as a see-through ghost if they turn it
+ * on. In a room the riders take turns (./rideturns.js): the gate is held
+ * while somebody else is on their way down.
+ *
  * IN A ROOM the others see the bike (wire(), which the shell sends in place
  * of the quad's pose, src/net/pose.js FLAG_RIDE) and film it. Whoever is
  * filming is handed in every frame (filmer()): their quad is one more
@@ -56,7 +61,8 @@ import { RideSound } from './ridesound.js';
 import { Hands } from './gt/hands.js';
 import { FilmScreen } from '../ui/filmscreen.js';
 import { SetupSheet, make, press as button, sheetLook } from '../ui/gamesheet.js';
-import { rivalOf } from './riderival.js';
+import { paceOf } from './ridepace.js';
+import { Turns } from './rideturns.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
@@ -88,8 +94,6 @@ function writeBest(id, mode, best) {
  */
 const GHOST_KEY = 'webfpv.ride.ghost.v1.';
 const GHOST_MS = 100;
-/* Bronze, silver and gold, as a ghost shows them. */
-const GHOST_INKS = [0xff9a4a, 0x93bdf5, 0xffcf3f];
 const GHOST_W = 9;
 function ghostOf(take) {
   const out = [];
@@ -139,10 +143,10 @@ function readPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     return {
-      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), beside: p.ghost === false ? 'off' : (['medal', 'best', 'off'].includes(p.beside) ? p.beside : 'medal'), cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
+      mode: p.mode === 'manual' ? 'manual' : 'assist', steady: Boolean(p.steady), ghost: p.ghost === true, cam: p.cam === 'chase' ? 'chase' : 'helmet', kit: Number.isInteger(p.kit) ? p.kit : 0,
     };
   } catch (e) {
-    return { mode: 'assist', steady: false, beside: 'medal', cam: 'helmet', kit: 0 };
+    return { mode: 'assist', steady: false, ghost: false, cam: 'helmet', kit: 0 };
   }
 }
 function writePrefs(p) {
@@ -283,6 +287,8 @@ export class Ride {
      * moment a round's gate drops, on performance.now()'s clock */
     this.filmers = new Map();
     this.friend = 0;
+    this.turns = new Turns(this.course);
+    this.turnSaid = '';
     this.gateUntil = 0;
     this.gateSaid = 0;
     this.sent = {
@@ -464,7 +470,7 @@ export class Ride {
       : this.hands.pad()
       ? 'Right trigger to drop in, left trigger to brake, left stick to steer.\nHold A and let go at a lip to pop. In the air the left trigger is a backflip.'
       : `W or stick forward to drop in. Hold Space and let go at a lip to pop.\n${this.mode === 'assist' ? 'In the air S is a backflip, Q and E whip.' : 'Brake before the corners, with S or stick back, and steer through them.'}${this.env.room && this.env.room() ? '\nV: your friends\' cameras. B: film instead.' : ''}`;
-    this.hud.tip.textContent = lines(words);
+    this.hud.tip.textContent = this.turnSaid ? `${this.turnSaid}\n${tr('V: watch them. B: film them from a quad.')}` : lines(words);
     this.hud.box.classList.toggle('is-room', Boolean(this.env.room && this.env.room()));
     this.hud.last.wait = null;
   }
@@ -482,6 +488,15 @@ export class Ride {
   /* The helmet, the bot quad, then in a room each filmer's own camera. */
   toggleCam() {
     const live = this.live();
+    if (this.state === 'wait' && this.turns.out) {
+      /* somebody else's run: their bike from behind, until it is this one's
+       * turn or the lens is asked for back */
+      this.watching = !this.watching;
+      this.camPos = null;
+      this.look.ready = false;
+      this.say(this.watching ? trf('Watching {0}', this.turns.out.name) : 'Your helmet', 900);
+      return;
+    }
     if (this.camMode === 'helmet') {
       this.camMode = 'chase';
     } else {
@@ -599,53 +614,28 @@ export class Ride {
     return this.sent;
   }
 
+  /*
+   * YOUR BEST RUN as a ghost on the same clock, for whoever asks for it: a
+   * time trial is one rider and the hill, so it starts off. Not in a room,
+   * where the others on the hill are people, not over a film, and not when it
+   * is in the rider's own lap: nearer than a bike's length it is put away.
+   */
   toggleGhost() {
-    this.prefs.beside = this.beside1(1);
+    this.prefs.ghost = !this.prefs.ghost;
     writePrefs(this.prefs);
     this.armGhost();
-    const who = this.besideName();
-    this.say(who ? trf('{0} rides with you', tr(who)) : 'Riding alone', 1000);
+    this.say(!this.prefs.ghost ? 'Ghost off' : (this.bestGhost ? 'Ghost on: your best run' : 'Ghost on, once you have a best run'), 1000);
   }
 
-  /*
-   * The best run beside this one, on the same clock. Not in a room, where
-   * the others on the hill are people, not over a film, and not when it is
-   * in the rider's own lap: nearer than a bike's length it is put away.
-   */
-  /*
-   * WHO RIDES BESIDE YOU: a rider on the next medal's time while there is
-   * one to win (riderival.js), your own best run, or nobody. With every medal
-   * won the medal is your best. The splits are against the same rider.
-   */
-  besideNow() {
-    const want = this.prefs.beside;
-    if (want === 'medal' && nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0)) {
-      return 'medal';
-    }
-    return want !== 'off' && this.bestGhost ? 'best' : '';
-  }
-
-  besideName() {
-    const now = this.besideNow();
-    return now === 'medal' ? nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0).name : (now ? 'Your best' : '');
-  }
-
-  /* The choice after this one, `d` along, of those there is somebody for. */
-  beside1(d) {
-    const next = nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0);
-    const all = [...(next ? ['medal'] : []), ...(this.bestGhost ? ['best'] : []), 'off'];
-    const at = Math.max(0, all.indexOf(this.besideNow() || 'off'));
-    return all[(at + d + all.length) % all.length];
-  }
-
+  /* The splits are against the next medal while there is one to win, and
+   * against your own best after that. */
   armGhost() {
-    const now = this.besideNow();
-    const n = medalsOf(this.course.id, this.mode, this.best ? this.best.ms : 0);
-    const R = now === 'medal' ? rivalOf(this.course, this.mode, n, this.marks) : null;
-    this.ghost = R ? R.at : (now ? this.bestGhost : null);
-    this.versus = R ? R.splits : (this.best ? this.best.splits : null);
+    const id = this.course.id;
+    const ms = this.best ? this.best.ms : 0;
+    const P = nextMedal(id, this.mode, ms) ? paceOf(this.course, this.mode, medalsOf(id, this.mode, ms), this.marks) : null;
+    this.ghost = this.prefs.ghost ? this.bestGhost : null;
+    this.versus = P ? P.splits : (this.best ? this.best.splits : null);
     this.gi = 0;
-    this.bikes.ghostTint(R ? GHOST_INKS[n] : 0x5cf0b4);
   }
 
   race() {
@@ -803,11 +793,11 @@ export class Ride {
           },
         },
         {
-          name: 'Beside you',
-          value: this.besideName() || 'Nobody',
-          small: this.besideNow() === 'medal' ? 'A rider on that time. Stay with them.' : (this.besideNow() ? 'A mint ghost of your fastest run.' : 'You and the hill.'),
-          turn: (d) => {
-            P.beside = this.beside1(d);
+          name: 'Ghost',
+          value: P.ghost ? 'Your best run' : 'Off',
+          small: P.ghost ? (this.bestGhost ? 'See through, on the same clock.' : 'There from your second run on.') : 'You and the clock.',
+          turn: () => {
+            P.ghost = !P.ghost;
             writePrefs(P);
             this.armGhost();
           },
@@ -819,7 +809,7 @@ export class Ride {
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
         : pad
         ? 'Right trigger pedals, left trigger brakes, left stick steers. A hops.\nRight shoulder: camera. Hold Y: top of the hill.'
-        : 'W pedals, S brakes, A and D steer. Space hops, Q and E whip.\nR: top of the hill. V: camera. G: your best.',
+        : 'W pedals, S brakes, A and D steer. Space hops, Q and E whip.\nR: top of the hill. V: camera. G: ghost.',
     };
   }
 
@@ -829,7 +819,7 @@ export class Ride {
     return {
       'ride-cam': f ? f.name : (this.camMode === 'chase' ? 'The bot quad' : 'Your helmet'),
       'ride-mode': MODE_NAMES[this.mode],
-      'ride-ghost': this.besideName() || 'Nobody',
+      'ride-ghost': this.prefs.ghost ? 'On' : 'Off',
       'ride-steady': this.steady ? 'On' : 'Off',
     };
   }
@@ -1093,6 +1083,52 @@ export class Ride {
     this.gateSaid = 0;
   }
 
+  /*
+   * WHOSE TURN IT IS, in a room: who else is on a bike and where on the hill,
+   * and so whether this gate opens. Read ten times a second and not every
+   * frame, because each rider is looked for along the whole line.
+   */
+  queue(dtMs) {
+    const R = this.env.room && this.env.room() ? this.bikes.guests : null;
+    const T = this.turns;
+    if (!R || this.edit) {
+      T.clear();
+    } else {
+      const seat = this.env.seat ? this.env.seat() : null;
+      T.look(dtMs, R, seat ? seat.you : 0, {
+        wait: this.state === 'wait', run: this.state === 'run', s: this.model.s,
+      });
+    }
+    if (T.yield && this.state === 'run') {
+      /* both off the gate in the same breath: one of the two goes back */
+      this.restart();
+      this.say(trf('{0} was first away', T.yield), 2200);
+      T.yield = '';
+      return;
+    }
+    const says = this.state !== 'wait' || !T.held ? ''
+      : (T.out ? trf('{0} is on the track. Your turn is next.', T.out.name) : trf('{0} drops in first: you went last.', T.held));
+    if (this.turnSaid !== says) {
+      const was = this.turnSaid;
+      this.turnSaid = says;
+      this.showTip();
+      if (was && !says && this.state === 'wait') {
+        this.watching = false;
+        this.camPos = null;
+        this.look.ready = false;
+        this.say('The track is yours', 1500);
+        if (this.sound) {
+          this.sound.event('go');
+        }
+      }
+    }
+    if (this.state === 'wait') {
+      /* side by side at the gate, and in the middle of it when it opens */
+      const to = T.beside * Math.min(0.95, legAt(this.course, this.model.s).half - 0.5);
+      this.model.d += (to - this.model.d) * Math.min(1, dtMs / 160);
+    }
+  }
+
   countdown() {
     if (!this.gateUntil) {
       return;
@@ -1114,6 +1150,7 @@ export class Ride {
     this.countdown();
     const st = this.read(ch);
     const dt = Math.min(100, dtMs);
+    this.queue(dt);
     if (this.hud) {
       this.hud.box.classList.toggle('is-paused', paused);
     }
@@ -1153,7 +1190,7 @@ export class Ride {
           st.flip = 0;
           this.outMs -= RIDE_STEP * 1000;
         }
-        if (this.state === 'wait' && (st.pedal < 0.1 || this.gateMs() > 0)) {
+        if (this.state === 'wait' && (st.pedal < 0.1 || this.gateMs() > 0 || this.turns.held)) {
           /* a foot down at the gate: the ramp does not roll the bike off,
            * or start the clock, before the rider does */
           continue;
@@ -1161,6 +1198,8 @@ export class Ride {
         m.step(st);
         if (this.state === 'wait' && m.v > 0.3) {
           this.state = 'run';
+          this.watching = false;
+          this.turns.went();
           this.clockMs = 0;
           this.runMs = 0;
           if (this.sound) {
@@ -1411,6 +1450,10 @@ export class Ride {
   /* ---------------------------------------------------------------- */
 
   lens(dtMs, paused) {
+    if (this.watching && this.state === 'wait' && this.turns.out) {
+      this.behind(this.turns.out.g, dtMs, paused);
+      return;
+    }
     if (this.camMode === 'friend') {
       const f = this.filmers.get(this.friend);
       if (f && performance.now() - f.at < FILMER_GONE_MS) {
@@ -1537,6 +1580,30 @@ export class Ride {
       this.sound.frame(dtMs, this.heard(false), dtMs === 0);
     }
     this.paint();
+  }
+
+  /* Somebody else's run, from behind their bike, while this rider waits. */
+  behind(g, dtMs, paused) {
+    const cam = this.cam;
+    this.useQuat = false;
+    this.bars.group.visible = false;
+    this.fov = FOV_CHASE;
+    const w = [g.x - g.hx * 5, g.y + 2.3, g.z - g.hz * 5];
+    if (!this.camPos) {
+      this.camPos = w;
+    } else if (!paused) {
+      const a = 1 - Math.exp((-dtMs / 1000) * 7);
+      for (let k = 0; k < 3; k += 1) {
+        this.camPos[k] += (w[k] - this.camPos[k]) * a;
+      }
+    }
+    const floor = this.dh.ground.floor(this.camPos[0], this.camPos[2]) + 1;
+    cam[0] = this.camPos[0];
+    cam[1] = Math.max(this.camPos[1], floor);
+    cam[2] = this.camPos[2];
+    cam[3] = g.x + g.hx * 2.5;
+    cam[4] = g.y + 0.95;
+    cam[5] = g.z + g.hz * 2.5;
   }
 
   /* THE BOT QUAD: back and up, lagging as a pilot does, never under the

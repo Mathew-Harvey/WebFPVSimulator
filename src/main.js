@@ -1980,6 +1980,29 @@ export async function boot({ loading, bootStart, mapId }) {
       readVehicles(sim, out);
     }
   }
+  /*
+   * THE CARS' CLOCK is the lap clock, but on a map whose rider waits for the
+   * camera (view.filmGame.waits, src/maps/downhill/): there it stands at
+   * nought, the rider at the gate, until the take rolls or a room's round
+   * does, and runs from that step on. The step is the judge's own, so the
+   * same flight still meets the same rider.
+   */
+  let carsFrom = -1;
+  function carClock(clock) {
+    const game = view.filmGame;
+    if (!game || !game.waits || mode === 'title') {
+      return clock;
+    }
+    const began = game.film.startStep;
+    if ((began < 0 && !(fightGame && fightGame.room && fightGame.taking)) || game.waits()) {
+      carsFrom = -1;
+      return 0;
+    }
+    if (carsFrom < 0 || carsFrom > clock) {
+      carsFrom = began >= 0 && clock - began < 200 ? began : clock;
+    }
+    return clock - carsFrom;
+  }
   let carPrev = makeVehiclePoses();
   let carCurr = makeVehiclePoses();
   const carFeed = makeVehiclePoses();
@@ -2037,7 +2060,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Before a stretch of stepping: the cars' clock to the lap clock, and the
    * drawn pair moved on one, as statePrev takes stateCurr. */
   function trafficBeforeSteps() {
-    setVehicleClock(sim, simTimeMs);
+    setVehicleClock(sim, carClock(simTimeMs));
     const t = carPrev;
     carPrev = carCurr;
     carCurr = t;
@@ -2297,12 +2320,12 @@ export async function boot({ loading, bootStart, mapId }) {
     let t = Math.max(carTickLast < 0 ? 0 : carTickLast + CHASE_EVERY, newest - (SMOKE_CATCH_UP - 1) * CHASE_EVERY);
     t = Math.ceil(t / CHASE_EVERY) * CHASE_EVERY;
     for (; t <= to; t += CHASE_EVERY) {
-      setVehicleClock(sim, t);
+      setVehicleClock(sim, carClock(t));
       readCars(t, carFeed);
       view.carTick(t, carFeed);
       carTickLast = t;
     }
-    setVehicleClock(sim, to);
+    setVehicleClock(sim, carClock(to));
   }
 
   /*
@@ -2317,9 +2340,10 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (!carStepped && clock !== carClockRead) {
       trafficTicks(clock);
-      setVehicleClock(sim, clock > 0 ? clock - 1 : 0);
+      const at = carClock(clock);
+      setVehicleClock(sim, at > 0 ? at - 1 : 0);
       readCars(clock > 0 ? clock - 1 : 0, carPrev);
-      setVehicleClock(sim, clock);
+      setVehicleClock(sim, at);
       readCars(clock, carCurr);
       carClockRead = clock;
     }
@@ -12728,7 +12752,7 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     if (!filmTape || filmTape.bikes !== view.downhill.bikes) {
-      filmTape = new filmLib.Tape(view.downhill.bikes);
+      filmTape = new filmLib.Tape(view.downhill.bikes, game.film.takeMs);
     }
     const on = game.film.running && !(fightGame && fightGame.over);
     if (on && !filmWas) {

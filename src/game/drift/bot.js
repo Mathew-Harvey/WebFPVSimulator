@@ -340,20 +340,22 @@ export function planOf(C, skill) {
    * again where it is sideways, and a hill going down takes its share */
   const lat = H.lat * S.pace;
   const tight = new Float32Array(n);
+  const banked = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
     let k = 0;
     for (let q = -1; q <= 1; q += 1) {
       k = Math.max(k, Math.abs(line[wrap(i + q)]));
     }
     tight[i] = k;
-    const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * 0.7 : 0;
+    const bank = C.lean ? G * C.lean[i] * Math.sign(C.k[i]) * H.bank : 0;
+    banked[i] = bank;
     speed[i] = Math.min(S.top, Math.sqrt(Math.max(3, lat + bank) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        const busy = (speed[j] * speed[j] * tight[i]) / 11;
+        const busy = Math.max(0, speed[j] * speed[j] * tight[i] - banked[i]) / 11;
         const all = want[i] ? H.scrub : H.brake * Math.sqrt(Math.max(0.15, 1 - busy * busy));
         const slow = Math.max(1.5, all + (C.rise ? G * C.rise[i] : 0));
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
@@ -366,7 +368,7 @@ export function planOf(C, skill) {
     for (let i = 0; i < n; i += 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        const push = clamp((10.4 - speed[i] * speed[i] * tight[i]) * H.go, 0.1, 5) - (C.rise ? G * C.rise[i] : 0);
+        const push = clamp((10.4 + banked[i] - speed[i] * speed[i] * tight[i]) * H.go, 0.1, 5) - (C.rise ? G * C.rise[i] : 0);
         speed[j] = Math.min(speed[j], Math.sqrt(speed[i] * speed[i] + 2 * Math.max(0.1, push) * ds));
       }
     }
@@ -407,7 +409,7 @@ export const HANDS = {
   front: 0.016, mend: 0.07, yaw: 0.42, see: 3.341, seeV: 0.2, tau: 0.3058, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.1906, share: 0.3235, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, slow: 2.5, run: 0.642, keep: 1.6, go: 0.9951, lift: 0.1602, push: 0.32,
   reach: 4, crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002775, rest0: 0.000002, bound: 0.004, smooth: 6.5, lead: 0.5, end: 0.5, home: 0.7,
-  lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
+  lat: 9.6, bank: 0.9, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */
@@ -521,8 +523,10 @@ export class DriftBot {
       const follow = Math.max(4, lv + clamp(left * (left < 0 ? CH.hard : 0.75), -7, 9));
       pace *= 1.02 + 0.06 * clamp((gap - 9) / 12, 0, 1) + CH.far * clamp((gap - 18) / 14, 0, 1);
       if (follow < pace) {
+        /* how the plan loses speed is nothing to a car that is under it: at the
+         * start of a short road, braking for its bend, it sat where it was */
+        gain = Math.min(gain, 0) * clamp(1 - (pace - follow) / 3, 0, 1);
         pace = follow;
-        gain = Math.min(gain, 0);
       }
       this.chase = gap;
     }

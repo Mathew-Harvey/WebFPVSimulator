@@ -44,7 +44,7 @@ export function roundOf(dh, riders = 1) {
   } else if (dh && dh.laps > 0 && len) {
     about = (dh.laps * len) / 32;
     most = (dh.laps * len) / 13 + 60;
-  } else if (dh && dh.id === 'surf') {
+  } else if (dh && dh.brk) {
     about = 180;
   } else if (len) {
     /* down a hill they go one at a time (rideturns.js), so it is a ride each */

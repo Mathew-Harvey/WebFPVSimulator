@@ -492,6 +492,8 @@ const fog = (tier) => `
 const SATURATE = 'c = mix( vec3( l ), c, uSaturation );';
 const INKED = 'gl_FragColor = vec4( mix( col, line, clamp( edge, 0.0, 1.0 ) ), 1.0 );';
 export const GRASS_CODE = 0.1;
+/* And a dug trail's own (real/paint.js): under the comic layer's codes. */
+export const DIRT_CODE = 0.18;
 const SMOOTHED = 'gl_FragColor = vec4( ( lB < lMin || lB > lMax ) ? rgbA : rgbB, 1.0 );';
 export function gradeOf(post, sky) {
   const g = post && post.grade && post.grade.mat;
@@ -522,9 +524,19 @@ export function gradeOf(post, sky) {
   if (pen && pen.fragmentShader.includes(INKED)) {
     pen.fragmentShader = pen.fragmentShader.replace(INKED, `if ( edge > 0.02 ) {
         ivec2 dhQ = ivec2( vUv * vec2( textureSize( tDiffuse, 0 ) ) );
-        float dhG = texelFetch( tDiffuse, dhQ, 0 ).a;
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a ) );
-        dhG = min( dhG, min( texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a ) );
+        vec4 dhR = vec4( texelFetch( tDiffuse, dhQ + ivec2( 2, 0 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 2, 0 ), 0 ).a,
+          texelFetch( tDiffuse, dhQ + ivec2( 0, 2 ), 0 ).a, texelFetch( tDiffuse, dhQ - ivec2( 0, 2 ), 0 ).a );
+        float dhC = texelFetch( tDiffuse, dhQ, 0 ).a;
+        float dhG = min( dhC, min( min( dhR.x, dhR.y ), min( dhR.z, dhR.w ) ) );
+        /* NOR IS A BUMP IN A TRAIL. Each stands a hand over the one behind
+         * it, and from low down that is a line a bump, all the way to the
+         * corner: a hill of them was a page of hatching. A crest with a drop
+         * past it is still drawn. */
+        vec4 dhD = abs( dhR - ${DIRT_CODE.toFixed(2)} );
+        if ( abs( dhC - ${DIRT_CODE.toFixed(2)} ) + dhD.x + dhD.y + dhD.z + dhD.w < 0.02 ) {
+          float gap = max( max( abs( dl - dc ), abs( dr - dc ) ), max( abs( du - dc ), abs( dd - dc ) ) ) / dc;
+          edge *= mix( 0.0, 1.0, smoothstep( 0.16, 0.5, gap ) );
+        }
         if ( dhG < ${(GRASS_CODE + 0.04).toFixed(2)} ) edge *= 0.14;
       }
       ${INKED}`);

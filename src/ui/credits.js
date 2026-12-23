@@ -501,4 +501,21 @@ export function fillCredits(host, { assetBase = 'assets/credits' } = {}) {
     document.createTextNode('Their widths, hills and kerbs were measured off the public surveys of these, and changed: GSI Tiles (Geospatial Information Authority of Japan), State of New South Wales (CC BY 4.0), U.S. Geological Survey, IGN France (Licence Ouverte 2.0), Service public de Wallonie (CC BY 4.0), Regione Lombardia and AGEA, GeoBasis-DE / LVermGeoRP 2026 (dl-de/by-2-0).'),
   );
   host.append(legal);
+
+  /* What real roads and real coasts are drawn from, where a player can read
+   * it and in the words each of them asks for: NOTICE has the rest. */
+  const maps = el('p', 'credits-legal');
+  maps.append(
+    document.createTextNode('The roads of the GT circuits, and the coasts, reefs and houses of the Big wave spots:'),
+    document.createTextNode(' \u00a9 '),
+    link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'),
+    document.createTextNode(', '),
+    link('https://opendatacommons.org/licenses/odbl/', 'Open Database License'),
+    document.createTextNode('. '),
+    document.createTextNode('The land behind those waves:'),
+    document.createTextNode(' '),
+    link('https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM', 'produced using Copernicus WorldDEM-30 \u00a9 DLR e.V. 2010-2014 and \u00a9 Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved'),
+    document.createTextNode('.'),
+  );
+  host.append(maps);
 }

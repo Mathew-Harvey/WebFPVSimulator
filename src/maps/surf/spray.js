@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
 import { SEA_AIR, SEA_AT } from './sea.js';
 import {
-  C_CREST, C_TIP, C_WALL, SET, Z_IN, Z_LINE,
+  C_CREST, C_TIP, C_WALL, Z_LINE,
 } from './wave.js';
 
 const HEAD = `
@@ -42,7 +42,8 @@ precision highp float;
 uniform vec3 uView;
 varying vec2 vP;
 varying vec4 vS;   /* seed, age 0 to 1, how much light comes through, kind:
-                    * 0 torn spray, 1 a heap thrown up, 2 a drop */
+                    * 0 torn spray, 1 a heap thrown up, 2 a drop, 3 a sheet
+                    * of it with arms */
 varying vec3 vW;
 `;
 
@@ -55,16 +56,51 @@ ${SEA_AIR}
 float ball( vec2 p, vec2 at, float r ) { return length( p - at ) - r; }
 void main() {
   vec2 p = vP;
-  float s = vS.x * 6.283;
-  float drop = step( 1.5, vS.w );
+  /* the same number to the last place at every pixel of it: what is worked
+   * out from it by the sine of a great many times it is not forgiving */
+  float s = floor( vS.x * 997.0 + 0.5 ) * 0.0063;
+  float drop = step( 1.5, vS.w ) * step( vS.w, 2.5 );
   float gone = smoothstep( 0.12, 1.0, vS.y );
   float d;
+  float knob = 0.0;
   vec2 n;
   if ( drop > 0.5 ) {
     /* a drop: thin at the back of the way it goes */
     d = length( vec2( p.x, p.y * 0.92 ) ) - 0.55 - 0.38 * p.y;
     n = p;
     if ( d > -gone * 0.4 ) discard;
+  } else if ( vS.w > 2.5 ) {
+    /* WHAT A RAIL THROWS is a sheet of water: one body where it leaves the
+     * board, and four arms of it with a web between them, with a bead on the end
+     * and a drop gone on ahead. One arm is twice another and each falls away to
+     * its own side: four of a length on a round root were a glove. As it goes the root lets
+     * go first, and the beads are the last of it. Worked out and not read: the
+     * sea's own strokes have straight sides, and were a bundle of sticks. */
+    vec2 q = vec2( p.x, p.y + 0.78 );
+    q.x += 0.16 * sin( s * 5.0 ) * q.y * q.y;
+    d = length( ( q - vec2( 0.0, 0.1 ) ) * vec2( 1.0, 0.5 ) ) - 0.05 * ( 1.0 - gone * 1.6 );
+    float beads = 9.0;
+    n = vec2( q.x * 1.4, 0.0 );
+    for ( int i = 0; i < 4; i ++ ) {
+      float h = fract( sin( s * 91.7 + float( i ) * 37.3 ) * 4375.85 );
+      float a = ( float( i ) - 1.5 ) * 0.34 + 0.5 * ( h - 0.5 );
+      vec2 w = vec2( sin( a ), cos( a ) );
+      float L = fract( h * 7.3 );
+      L = 0.48 + 0.95 * L * L;
+      vec2 c = vec2( q.x - 0.5 * a * q.y * q.y, q.y );
+      float k = clamp( dot( c, w ) / L, min( 0.95, gone * 1.2 ), 1.0 );
+      vec2 o = c - w * L * k;
+      float r = ( 0.012 + 0.018 * h + ( 0.03 + 0.56 * k ) * ( 1.0 - k ) * ( 1.0 - k ) ) * ( 1.0 - 0.4 * gone );
+      float e = length( o ) - r;
+      if ( e < d ) n = o / max( r, 0.02 ) * 0.9;
+      float m = clamp( 0.5 + 0.5 * ( d - e ) / 0.2, 0.0, 1.0 );
+      d = mix( d, e, m ) - 0.2 * m * ( 1.0 - m );
+      o = c - w * L;
+      beads = min( beads, min( length( o ) - 0.026 - 0.03 * h, length( ( o - w * ( 0.17 + 0.16 * h ) ) * vec2( 1.0, 0.85 ) ) - 0.022 - 0.03 * h ) );
+    }
+    d = min( d, beads + 0.03 * gone );
+    if ( d > 0.0 ) discard;
+    knob = 0.12 * q.y - 0.08;
   } else {
     /* a puff is a heap of round ones, each on its own way out */
     float w = 0.12 + 0.2 * vS.y;
@@ -80,19 +116,22 @@ void main() {
     }
     float b = ball( p, vec2( 0.0 ), 0.46 * ( 1.0 - gone ) );
     if ( b < d ) { d = b; n = p / 0.46; }
-    /* torn round the edge, and it goes in holes: water, never a bubble */
-    vec4 rag = texture2D( uPat, p * 0.13 + vS.x * vec2( 3.7, 9.1 ) );
+    /* The sea's own pattern (./sea.js): its lace, which spray is torn by and
+     * goes in holes by, and its heaps, which are lit from the way up the page
+     * their u runs down. A thrown heap is made of what the white water under it
+     * is made of: with a shade worked out here off a rough edge it was stones. */
+    vec4 rag = texture2D( uPat, vec2( -p.y, p.x ) * 0.15 + vS.x * vec2( 3.7, 9.1 ) );
     float heap = step( 0.5, vS.w );
-    d += ( 0.62 - rag.r ) * ( 0.24 - 0.14 * heap + 0.7 * gone );
-    n = n * ( 1.0 + 0.3 * heap ) + ( vec2( rag.g, rag.b ) - 0.5 ) * 0.4;
+    d += mix( ( 0.58 - rag.r ) * ( 0.26 + 0.7 * gone ), ( 0.46 - rag.a ) * 0.16 + ( 0.62 - rag.r ) * 0.75 * gone, heap );
     if ( d > 0.0 ) discard;
+    knob = ( rag.a - 0.46 ) * ( 0.35 + 1.15 * heap );
   }
   /* each ball is lit as a ball, so where its light stops is a curve: by its
    * height alone every puff was cut straight across, like paper */
-  float lit = n.y * 0.55 + n.x * uView.x * 0.45 + p.y * 0.2 + 0.7 * sqrt( max( 0.0, 1.0 - dot( n, n ) * 0.8 ) ) - 0.42 + vS.z * 0.5;
-  vec3 col = mix( uFoamShade, uFoam, step( -0.1, lit ) );
-  col = mix( col, uFoam * mix( vec3( 1.0 ), uSunC * 1.15, 0.45 ), step( 0.62, lit ) );
-  col = mix( col, uFoamShade * vec3( 0.62, 0.72, 0.95 ), step( lit, -0.62 ) );
+  float lit = n.y * 0.42 + n.x * uView.x * 0.36 + p.y * 0.24 + 0.55 * sqrt( max( 0.0, 1.0 - dot( n, n ) * 0.8 ) ) - 0.36 + vS.z * 0.5 + knob;
+  vec3 col = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, step( -0.5, lit ) );
+  col = mix( col, mix( uFoamShade, uFoam, 0.62 ), step( -0.16, lit ) );
+  col = mix( col, uFoam * mix( vec3( 1.0 ), uSunC * 1.12, 0.3 ), step( 0.16, lit ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
 }
 `;
@@ -116,9 +155,9 @@ void main() {
   /* the cells run on with the peel: this one is wherever down the line its
    * number comes round to last */
   float n = uCell.x;
-  float turn = floor( ( W.z + 14.0 - ${Z_IN.toFixed(1)} ) / uCell.y - aPuff.x );
+  float turn = floor( ( W.z + 14.0 - uBend.z ) / uCell.y - aPuff.x );
   float cell = aPuff.x + floor( turn / n ) * n;
-  float z = ${Z_IN.toFixed(1)} + ( cell + 0.5 ) * uCell.y;
+  float z = uBend.z + ( cell + 0.5 ) * uCell.y;
   float s = h1( cell * 1.37 + aPuff.z * 57.0 + W.x * 13.0 );
   float s2 = h1( s * 71.0 + 3.0 );
   float s3 = h1( s * 137.0 + 9.0 );
@@ -139,7 +178,7 @@ void main() {
   vP = corner;
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   vW = vec3( 0.0 );
-  if ( age < 0.0 || k > 1.0 || z < ${Z_IN.toFixed(1)} - 6.0 || W.w <= 0.0 ) return;
+  if ( age < 0.0 || k > 1.0 || z < uBend.z - 6.0 || W.w <= 0.0 ) return;
   Sea q = seaWith( L, tb, u, z, 0.0 );
   if ( q.h < 2.0 || ( kind > 2.5 && ( q.pit < 0.6 || h1( floor( cell / 9.0 ) + W.x * 7.0 ) < 0.45 ) ) || ( kind < 0.5 && q.pit < 0.2 + 0.5 * s3 ) ) return;
   float big = q.h / 13.0;
@@ -170,6 +209,7 @@ void main() {
     size = ( 0.2 + 0.45 * s3 ) * rt * ( 0.5 + 1.6 * k );
     g = 3.0;
   }
+  v.z *= uReef.w;
   vec3 at = q.p + v * age;
   at.y -= 0.5 * g * age * age;
   at.y = max( at.y, -size * 0.3 );
@@ -185,12 +225,22 @@ void main() {
     float wl = max( 0.01, length( w ) );
     w /= wl;
     float len = min( 1.0, 0.05 + wl * 0.028 ) * ( 0.5 + 0.7 * s3 );
-    off = ( cx * w.x + cy * w.y ) * c.y * len + ( cx * -w.y + cy * w.x ) * c.x * ( 0.05 + 0.07 * s ) * rt;
+    off = ( cx * w.x + cy * w.y ) * c.y * len + ( cx * w.y - cy * w.x ) * c.x * ( 0.05 + 0.07 * s ) * rt;
+  }
+  /* What the lip throws up where it lands is thrown, the same as what a rail
+   * throws: arms of it, and here and there a heap among them. All heaps, it was
+   * a pile of balls. */
+  float sheet = drop < 0.5 && ( ( kind > 0.5 && kind < 1.5 && s > 0.1 ) || ( kind > 1.5 && kind < 2.5 && s2 > 0.55 ) ) ? 1.0 : 0.0;
+  if ( sheet > 0.5 ) {
+    vec3 way = v - vec3( uSea.x, g * age * 0.8, 0.0 );
+    vec2 w = vec2( dot( way, cx ), dot( way, cy ) );
+    w /= max( 0.01, length( w ) );
+    off = ( ( cx * w.x + cy * w.y ) * ( c.y + 0.8 ) + ( cx * w.y - cy * w.x ) * c.x ) * size * 1.15;
   }
   vW = at + off;
   float heap = kind > 0.5 && kind < 2.5 ? 1.0 : 0.0;
-  vS.z = kind < 0.5 ? 0.8 : ( heap > 0.5 ? -0.1 - 0.4 * s2 : 0.25 * s2 );
-  vS.w = drop > 0.5 ? 2.0 : heap;
+  vS.z = kind < 0.5 ? 0.8 : ( heap > 0.5 ? -0.1 - 0.4 * s2 * ( 1.0 - 0.6 * sheet ) : 0.25 * s2 );
+  vS.w = drop > 0.5 ? 2.0 : ( sheet > 0.5 ? 3.0 : heap );
   vP = c;
   vS.x = fract( s + th * 0.01 );
   /* none of it in the lens's own face */
@@ -206,10 +256,13 @@ attribute vec4 aFrom;   /* where and when */
 attribute vec4 aWay;    /* how fast, and how big */
 attribute vec2 aKind;   /* how long it lasts, seed */
 uniform float uNow;
+uniform vec3 uRun;      /* how fast whoever throws it is going */
 void main() {
   float age = uNow - aFrom.w;
   float k = age / aKind.x;
-  vS = vec4( fract( aKind.y ), k, 0.55, aKind.y > 1.0 ? 2.0 : 0.0 );
+  /* a streak of any size is a sheet torn off the rail, and a small one a drop */
+  float sheet = aKind.y > 1.0 && aWay.w > 0.17 ? 1.0 : 0.0;
+  vS = vec4( fract( aKind.y ), k, 0.1, aKind.y > 1.0 ? 2.0 + sheet : 0.0 );
   vP = corner;
   vW = vec3( 0.0 );
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
@@ -221,10 +274,13 @@ void main() {
   float size = aWay.w * ( 0.35 + 1.0 * sqrt( k ) );
   vec3 off;
   if ( aKind.y > 1.0 ) {
-    vec3 way = aWay.xyz * exp( -1.1 * age ) - vec3( 0.0, 8.8 * age, 0.0 );
+    /* drawn out along the way it leaves them, which is not the way it goes:
+     * the lens goes along with them, and all of it is going where the wave is */
+    vec3 way = aWay.xyz * exp( -1.1 * age ) - vec3( 0.0, 8.8 * age, 0.0 ) - uRun;
     vec2 w = vec2( dot( way, cx ), dot( way, cy ) );
     w /= max( 0.01, length( w ) );
-    off = ( cx * w.x + cy * w.y ) * corner.y * size * 2.6 + ( cx * -w.y + cy * w.x ) * corner.x * size * 0.42;
+    off = mix( ( cx * w.x + cy * w.y ) * corner.y * size * 2.6 + ( cx * w.y - cy * w.x ) * corner.x * size * 0.42,
+      ( cx * w.x + cy * w.y ) * ( corner.y + 0.8 ) * size * 1.25 + ( cx * w.y - cy * w.x ) * corner.x * size * 1.25, sheet );
   } else {
     off = ( cx * corner.x + cy * corner.y ) * size;
   }
@@ -253,7 +309,7 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   const group = new THREE.Group();
   group.name = 'spray';
   const share = {};
-  for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uSea', 'uPat', 'uSun', 'uSunC', 'uFogC', 'uSunAir', 'uAir', 'uFoam', 'uFoamShade', 'uLine']) {
+  for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uSea', 'uReef', 'uBend', 'uPat', 'uSun', 'uSunC', 'uFogC', 'uSunAir', 'uAir', 'uFoam', 'uFoamShade', 'uLine', 'uNavy', 'uTeal', 'uGreen']) {
     share[k] = U[k];
   }
   const view = { value: new THREE.Vector3() };
@@ -294,7 +350,8 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
   }
   pool.instanceCount = N;
   const now = { value: 0 };
-  const pmat = new THREE.ShaderMaterial({ uniforms: { ...share, uView: view, uNow: now }, vertexShader: POOL_VERT, fragmentShader: FRAG });
+  const run = { value: new THREE.Vector3() };
+  const pmat = new THREE.ShaderMaterial({ uniforms: { ...share, uView: view, uNow: now, uRun: run }, vertexShader: POOL_VERT, fragmentShader: FRAG });
   const fans = new THREE.Mesh(pool, pmat);
   fans.name = 'board spray';
   fans.frustumCulled = false;
@@ -330,74 +387,145 @@ export function buildSpray(brk, sea, { low = false, fine = false } = {}) {
    * THE LINE A BOARD LEAVES, drawn on the face: a ribbon of points that were
    * on the water under the tail, each carried up the face since as the water
    * is. A surfer's own ribbon, TRAILS of them at once.
+   *
+   * It is a V and not a line. A board at seventy kilometres an hour leaves a
+   * hand's breadth of white behind its fins and pushes the water off to either
+   * side of that, so it is two arms going away from each other with torn edges,
+   * and between them the water it has beaten air into, which is pale and full
+   * of holes. A line of one thickness was taken for the tow rope.
+   *
+   * What is kept is where on the wave each point is, and the card finds that
+   * place itself (./sea.js SEA_AT), each edge of the ribbon its own: so a wide
+   * one lies on a hollow face instead of going in and out of it, and a frame is
+   * one short sum a point here and not five of the wave's whole ones.
    */
   const TRAILS = low ? 2 : 4;
-  const LEN = low ? 20 : 34;
-  const EVERY = 0.07;
+  const LEN = low ? 24 : 34;
+  const EVERY = low ? 0.09 : 0.07;
+  const LIFE = LEN * EVERY;
   const rib = new THREE.BufferGeometry();
-  const rp = new THREE.BufferAttribute(new Float32Array(TRAILS * LEN * 2 * 3), 3);
-  const ra = new THREE.BufferAttribute(new Float32Array(TRAILS * LEN * 2 * 3), 3);
-  rp.setUsage(THREE.DynamicDrawUsage);
-  ra.setUsage(THREE.DynamicDrawUsage);
-  rib.setAttribute('position', rp);
-  rib.setAttribute('aAt', ra);
-  const rw = new THREE.BufferAttribute(new Float32Array(TRAILS * LEN * 2), 1);
-  rw.setUsage(THREE.DynamicDrawUsage);
-  rib.setAttribute('aWide', rw);
+  const side = new Float32Array(TRAILS * LEN * 2 * 3);
   const idx = [];
   for (let k = 0; k < TRAILS; k += 1) {
-    for (let i = 0; i + 1 < LEN; i += 1) {
+    for (let i = 0; i < LEN; i += 1) {
       const a = (k * LEN + i) * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      side.set([1, k, 0, -1, k, 0], a * 3);
+      if (i + 1 < LEN) {
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
     }
   }
+  rib.setAttribute('position', new THREE.BufferAttribute(side, 3));
   rib.setIndex(idx);
+  /* column, down the line, and the way across in each; then how far along the
+   * line, how far behind the board, how old and how wide */
+  const lay = new Float32Array(TRAILS * LEN * 2 * 8);
+  const both = new THREE.InterleavedBuffer(lay, 8);
+  both.setUsage(THREE.DynamicDrawUsage);
+  rib.setAttribute('aOn', new THREE.InterleavedBufferAttribute(both, 4, 0));
+  rib.setAttribute('aAt', new THREE.InterleavedBufferAttribute(both, 4, 4));
+  const uTrail = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
   const rmat = new THREE.ShaderMaterial({
-    uniforms: share,
+    uniforms: { ...share, uTrail },
     side: THREE.DoubleSide,
     vertexShader: `
-attribute vec3 aAt;
-attribute float aWide;
-varying float vWide;
-varying vec3 vA;
+attribute vec4 aOn;
+attribute vec4 aAt;
+uniform vec4 uTrail[ 4 ];   /* its wave's place in the set, that wave's time, and whether it is there */
+varying vec4 vA;
+varying vec2 vB;
 varying vec3 vW;
-void main() { vWide = aWide; vA = aAt; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); gl_Position.z -= 0.0004 * gl_Position.w; }`,
+${SEA_AT}
+void main() {
+  vec4 T = uTrail[ int( position.y + 0.5 ) ];
+  vA = vec4( position.x, aAt.xyz );
+  vB = vec2( aAt.w, 0.0 );
+  vW = vec3( 0.0 );
+  gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+  if ( T.z < 0.5 ) return;
+  float u = clamp( aOn.x + position.x * aOn.z, 1.0, ${(C_CREST + 6).toFixed(1)} );
+  Sea q = seaAt( T.x, T.y, u, aOn.y + position.x * aOn.w );
+  /* what is carried up as far as the lip goes when the lip does: on the thrown
+   * side of it a ribbon was drawn from the one side of the barrel to the other */
+  vA.w = max( vA.w, smoothstep( 0.12, 0.45, q.pit ) * smoothstep( ${(C_TIP - 12).toFixed(1)}, ${(C_TIP - 4).toFixed(1)}, u ) );
+  /* the cloth is straight between its corners and this is between its own */
+  vW = q.p + q.n * ${low ? '0.09' : '0.05'};
+  vB.y = q.thin;
+  gl_Position = projectionMatrix * viewMatrix * vec4( vW, 1.0 );
+  gl_Position.z -= 0.0005 * gl_Position.w;
+}`,
     fragmentShader: `
 precision highp float;
-varying float vWide;
-varying vec3 vA;
+varying vec4 vA;   /* across, uphill +; along; metres behind the board; age */
+varying vec2 vB;   /* half its width; the light through the water there */
 varying vec3 vW;
 uniform sampler2D uPat;
-uniform vec3 uFoam, uFoamShade;
+uniform vec3 uFoam, uFoamShade, uTeal, uGreen, uNavy;
 ${SEA_AIR}
 void main() {
-  /* across, along, how old */
-  /* lace: whole under the board, holes and then threads as it goes */
-  vec2 at = vec2( vA.y, vA.x * vWide );
-  float web = texture2D( uPat, at * 0.13 ).r * 0.7 + texture2D( uPat, at.yx * 0.33 + 0.4 ).r * 0.5;
-  /* the sides are torn, never ruled */
-  float a = abs( vA.x ) + ( texture2D( uPat, vec2( at.x * 0.19, 0.3 + 0.2 * sign( vA.x ) ) ).g - 0.42 ) * 2.6;
-  float want = web + 0.34 - 0.75 * smoothstep( 0.0, 0.9, vA.z ) - 0.75 * a * a - 0.42 * smoothstep( 0.0, 0.1, vA.z );
-  if ( want < 0.0 ) discard;
-  vec3 col = mix( uFoamShade, uFoam, step( 0.12, want ) );
+  float x = abs( vA.x ) * vB.x;
+  float s = vA.z;
+  float old = vA.w;
+  if ( old > 0.98 ) discard;
+  float gone = smoothstep( 0.2, 0.95, old );
+  float rag = 0.14 + 0.05 * min( s, 14.0 );
+  float e = max( vB.x * 0.4, vB.x - 0.55 * rag );
+  /* FINGERS: the pattern's strokes laid back from the way the board went and
+   * out from it, as water thrown aside lies. They are what the edge is torn by */
+  vec4 k = texture2D( uPat, vec2( x * 0.05 - vA.y * 0.1, x * 0.16 + vA.y * 0.062 + 0.31 * sign( vA.x ) ) );
+  /* LACE, drawn out along the line: the holes in it */
+  vec4 l = texture2D( uPat, vec2( vA.y * 0.1, vA.x * vB.x * 0.24 + 0.4 ) );
+  float in_ = e - x + ( k.b - 0.45 ) * min( rag, vB.x );
+  /* HOW MUCH OF IT IS WHITE: all of it at the fins, and then the two arms keep
+   * theirs while the water between them opens up, first in holes and then in
+   * threads, and is only the pale of water with air in it */
+  float arm = smoothstep( 0.35, 0.9, x / max( e, 0.05 ) );
+  float full = 1.12 - 0.13 * s * ( 1.0 - 0.72 * arm ) - ( 0.35 + 0.75 * gone );
+  full = max( full, 1.1 - 0.42 * s );
+  float web = l.r * 0.55 + k.b * 0.5;
+  float white = step( 0.0, in_ ) * ( web + full * 1.1 - 0.62 );
+  white = min( white, in_ * 3.0 + 0.02 );
+  float body = in_ + 0.1 > 0.0 ? web - 0.2 - 0.022 * s - 0.6 * gone : 0.0;
+  /* the hollow a wake digs on the side it is climbing from */
+  float dark = vA.x > 0.0 && in_ < 0.0 && in_ > -( 0.03 + 0.014 * min( s, 10.0 ) ) * smoothstep( 1.0, 4.0, s ) * ( 0.25 + 1.6 * k.b ) && k.g > 0.3 + 1.3 * old ? 1.0 : 0.0;
+  if ( white <= 0.0 && body <= 0.0 && dark < 0.5 ) discard;
+  vec3 pale = mix( uFoamShade, mix( uTeal, uGreen, 0.45 + 0.5 * vB.y ), 0.5 + 0.4 * smoothstep( 0.05, 0.5, old ) );
+  vec3 col = pale;
+  if ( dark > 0.5 ) col = uNavy * 0.6;
+  /* its lower lip is in the shade of the rest */
+  if ( white > 0.0 ) col = mix( mix( uFoamShade, pale, 0.3 + 0.5 * gone ), uFoam, step( 0.1 + 0.06 * min( s, 6.0 ) * ( 1.0 - 0.5 * arm ), white ) );
   gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
 }`,
   });
   const wake = new THREE.Mesh(rib, rmat);
   wake.name = 'wakes';
   wake.frustumCulled = false;
+  wake.visible = false;
   group.add(wake);
   const trails = Array.from({ length: TRAILS }, () => ({
-    id: null, k: 0, n: 0, last: -1e9, seen: false, run: 0, u: new Float32Array(LEN), z: new Float32Array(LEN), at: new Float64Array(LEN), way: new Float32Array(LEN), w: new Float32Array(LEN),
+    id: null, k: 0, n: 0, last: -1e9, seen: false, live: false, run: 0, fast: 14, u: new Float32Array(LEN), z: new Float32Array(LEN), at: new Float64Array(LEN), way: new Float32Array(LEN), w: new Float32Array(LEN), m: new Float32Array(LEN),
   }));
-  const S = {};
-  const S2 = {};
+  const D = {
+    m: 0, h: 0, x: 0, y: 0, v: 0, ph: 0,
+  };
+  const { raw } = brk;
   let then = 0;
-  const LIFE = LEN * EVERY;
-  /* A board on the water this frame: its wave, its column, and how wide it
-   * is ploughing. */
-  function mark(id, k, u, z, t, wideness, on) {
-    let T = trails.find((q) => q.id === id) || trails.find((q) => q.id === null);
+  /* A board on the water this frame: its wave, its column, how wide it is
+   * ploughing, and how fast over the water. */
+  function mark(id, k, u, z, t, wideness, on, fast = 14) {
+    let T = null;
+    let free = null;
+    for (let i = 0; i < TRAILS; i += 1) {
+      const q = trails[i];
+      if (q.id === id) {
+        T = q;
+        break;
+      }
+      if (q.id === null && !free) {
+        free = q;
+      }
+    }
+    T = T || free;
     if (!T) {
       return;
     }
@@ -420,90 +548,100 @@ void main() {
     const due = !T.live || t - T.last >= EVERY;
     if (due) {
       const m = Math.min(LEN - 1, T.n);
-      for (const A of [T.u, T.z, T.at, T.way, T.w]) {
-        A.copyWithin(1, 0, m);
-      }
-      T.run += EVERY * 14;
-      T.way[0] = T.run;
+      T.u.copyWithin(1, 0, m);
+      T.z.copyWithin(1, 0, m);
+      T.at.copyWithin(1, 0, m);
+      T.way.copyWithin(1, 0, m);
+      T.w.copyWithin(1, 0, m);
+      T.run = T.way[1] || T.run;
       T.n = m + 1;
-      T.last = t;
       if (!T.live && m > 0) {
         /* there was air between: what it left behind is let go */
         T.at[1] = t - LIFE;
       }
+      T.last = t;
       T.live = true;
     }
     T.u[0] = u;
-    T.z[0] = z;
+    T.z[0] = z * brk.dir;
     T.at[0] = t;
     T.w[0] = wideness;
+    T.way[0] = T.run + (t - T.last + (T.n > 1 ? EVERY : 0)) * fast;
+    T.fast = fast;
   }
   function wakes(t) {
     const dt = t - then;
     then = t;
     const jump = dt < 0 || dt > 0.5;
-    trails.forEach((T, q) => {
-      if (jump || (T.id !== null && !T.seen && T.n === 0)) {
-        T.id = null;
-        T.n = 0;
-      }
-      if (!T.seen && T.id !== null && t - T.last > LIFE) {
+    let any = false;
+    for (let q = 0; q < TRAILS; q += 1) {
+      const T = trails[q];
+      if (jump || (T.id !== null && !T.seen && (T.n === 0 || t - T.last > LIFE))) {
         T.id = null;
         T.n = 0;
       }
       T.seen = false;
-      const o = q * LEN * 2;
-      for (let i = 0; i < LEN; i += 1) {
-        const j = Math.min(i, T.n - 1);
-        if (T.n < 2) {
-          rp.setXYZ(o + i * 2, 0, -50, 0);
-          rp.setXYZ(o + i * 2 + 1, 0, -50, 0);
-          continue;
-        }
-        if (i < T.n) {
-          brk.point(S, T.k, T.u[i], T.z[i], t);
-          brk.point(S2, T.k, T.u[i] + 0.5, T.z[i], t);
-          const m = Math.hypot(S2.x - S.x, S2.y - S.y) * 2;
-          T.u[i] = Math.min(C_CREST + 4, T.u[i] + (S.q * dt) / Math.max(0.05, m));
-        } else {
-          brk.point(S, T.k, T.u[j], T.z[j], t);
-        }
-        /* across the ribbon is across the way it was going */
-        const a = Math.max(0, j - 1);
-        const b = Math.min(T.n - 1, j + 1);
-        const age = Math.min(1, (t - T.at[j]) / LIFE);
-        /* and it comes to a point where it starts, however young it is */
-        const w = T.w[j] * Math.min(1, 0.5 + 1.9 * age) * (0.6 + 0.9 * age) * Math.min(1, 0.05 + (T.n - 1 - j) * 0.3);
-        brk.point(S2, T.k, T.u[a], T.z[a], t);
-        let dx = S2.x;
-        let dy = S2.y;
-        let dz = S2.z;
-        brk.point(S2, T.k, T.u[b], T.z[b], t);
-        dx -= S2.x;
-        dy -= S2.y;
-        dz -= S2.z;
-        let cx = dy * S.nz - dz * S.ny;
-        let cy = dz * S.nx - dx * S.nz;
-        let cz = dx * S.ny - dy * S.nx;
-        const l = Math.hypot(cx, cy, cz) || 1;
-        cx *= w / l;
-        cy *= w / l;
-        cz *= w / l;
-        const e = 0.05;
-        rp.setXYZ(o + i * 2, S.x + S.nx * e + cx, S.y + S.ny * e + cy, S.z + S.nz * e + cz);
-        rp.setXYZ(o + i * 2 + 1, S.x + S.nx * e - cx, S.y + S.ny * e - cy, S.z + S.nz * e - cz);
-        rw.setX(o + i * 2, w);
-        rw.setX(o + i * 2 + 1, w);
-        ra.setXYZ(o + i * 2, 1, T.way[j], age);
-        ra.setXYZ(o + i * 2 + 1, -1, T.way[j], age);
+      const n = T.n;
+      const way = uTrail.value[q];
+      if (n < 2) {
+        way.z = 0;
+        continue;
       }
-    });
-    rp.needsUpdate = true;
-    rw.needsUpdate = true;
-    ra.needsUpdate = true;
+      any = true;
+      const set = brk.set.length;
+      way.set(((T.k % set) + set) % set, t - T.k * brk.period, 1, 0);
+      const { u, z, m } = T;
+      for (let i = 0; i < n; i += 1) {
+        raw.drift(D, T.k, u[i], z[i], t);
+        m[i] = D.m;
+        const to = u[i] + D.v * dt;
+        u[i] = to < C_CREST + 4 ? to : C_CREST + 4;
+      }
+      let o = q * LEN * 16;
+      for (let i = 0; i < LEN; i += 1) {
+        const j = i < n ? i : n - 1;
+        const a = j > 0 ? j - 1 : 0;
+        const b = j < n - 1 ? j + 1 : n - 1;
+        /* across the ribbon is across the way it was going, on the water, and
+         * always with the uphill side the first */
+        const mj = m[j];
+        const du = (u[a] - u[b]) * mj;
+        const dz = z[a] - z[b];
+        const l = Math.sqrt(du * du + dz * dz) || 1;
+        const up = dz < 0 ? -1 : 1;
+        const age = (t - T.at[j]) / LIFE;
+        const s = T.way[0] - T.way[j];
+        /* narrow at the fins, a pair of arms' width five boards behind, and it
+         * comes to a point where it starts, however young it is */
+        const spread = s < 24 ? s : 24;
+        let w = (0.17 * (s < 1.6 ? 0.3 + 0.44 * s : 1) + 0.082 * spread) * (0.6 + 1.3 * T.w[j]);
+        const start = (n - 1 - j) * 0.3;
+        w *= start < 1 ? 0.05 + 0.95 * start : 1;
+        /* under the lip the columns are a hand apart, and so many of them were
+         * from one side of the barrel to the other */
+        const cq = ((up * dz) / l) * w / mj;
+        const cu = cq > 5 ? 5 : (cq < -5 ? -5 : cq);
+        const cz = ((-up * du) / l) * w;
+        for (let e = 0; e < 2; e += 1) {
+          lay[o] = u[j];
+          lay[o + 1] = z[j];
+          lay[o + 2] = cu;
+          lay[o + 3] = cz;
+          lay[o + 4] = T.way[j];
+          lay[o + 5] = s;
+          lay[o + 6] = age < 1 ? age : 1;
+          lay[o + 7] = w;
+          o += 8;
+        }
+      }
+    }
+    wake.visible = any;
+    if (any) {
+      both.needsUpdate = true;
+    }
   }
 
-  const n = SET.length;
+  const n = brk.set.length;
   return {
     group,
     /* `right`: which way the sun is across the picture, -1 to 1 */
@@ -521,8 +659,8 @@ void main() {
       let i = 0;
       const first = Math.floor(t / brk.period);
       for (let k = first; k > first - 5 && i < 3; k -= 1) {
-        const z = brk.peelZ(k, t);
-        if (z > Z_IN && z < Z_LINE - 30) {
+        const z = brk.raw.peelZ(k, t);
+        if (z > brk.zIn && z < Z_LINE - 30) {
           uWaves.value[i].set(((k % n) + n) % n, t - k * brk.period, z, 1);
           i += 1;
         }
@@ -533,6 +671,10 @@ void main() {
       wakes(t);
     },
     put,
+    /* how fast whoever is being looked at goes */
+    along(x, y, z) {
+      run.value.set(x, y, z);
+    },
     mark,
     clear() {
       clear();

@@ -50,6 +50,7 @@ const {
 } = await import('../src/share/rides.js');
 const { bestOn, cardBests, clock, listById, sayValue } = await import('../src/share/ridelists.js');
 const { ALL_LISTS, FREE, TRACKS } = await import('../src/maps/tracks.js');
+const { STRETCHES, stretchId } = await import('../src/game/drift/stretches.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -77,20 +78,33 @@ console.log('rides: one number, wherever it is read');
 {
   check('a time never says sixty seconds', clock(119970) === '1:59.970' && clock(119999.6) === '2:00.000' && clock(59999) === '0:59.999', clock(119999.6));
   check('every track has its lists', Object.values(TRACKS).flat().every((t) => ALL_LISTS.some((l) => l.track === t.id)));
+  /* A drift place is driven a stretch at a time, and a run is known by the
+   * stretch: for a day not one of the eight places' lists could be posted to,
+   * the free one's among them, because each was looked for by the place's own
+   * name. The list is of the stretch that is judged there, the first. */
+  const off = TRACKS.drift.filter((t) => STRETCHES[t.id]).filter((t) => {
+    const l = listById(t.id);
+    const S = STRETCHES[t.id][0];
+    return !t.run || t.run.join() !== S.join() || l.run !== stretchId(t.id, S) || l.part !== S[0];
+  }).map((t) => t.id);
+  check('a drift place\'s list is of the stretch that is judged there, by the name its runs are kept by', off.length === 0 && TRACKS.drift.some((t) => t.run) && TRACKS.drift.every((t) => !t.run || STRETCHES[t.id]), off.join());
+  kept.set(`webfpv.drive.best.v1.${stretchId(FREE.drift, STRETCHES[FREE.drift][0])}.assist`, JSON.stringify({ total: 36.7 }));
+  check('so the free place\'s best is found for it', (bestOn(listById(FREE.drift), 'assist') || {}).points === 367);
+  kept.clear();
   kept.set('webfpv.gt.best.v1.gteifel.shiden', JSON.stringify({ t: 404.8, splits: [] }));
   kept.set('webfpv.gt.best.v1.gtparco.raiko.raw', JSON.stringify({ t: 113.1, splits: [] }));
   check('a lap of a long circuit is on the card when that is the circuit it opens on', cardBests('gtparco')['mg-gtring'] === 'lap 1:53.100, Parco Veloce' && !cardBests()['mg-gtring'], JSON.stringify(cardBests('gtparco')));
   kept.set('webfpv.gt.best.v1.shiden', JSON.stringify({ t: 119.97, splits: [] }));
   kept.set('webfpv.gt.best.v1.okami', JSON.stringify({ t: 121.2, splits: [] }));
   kept.set('webfpv.downhill.best2.dhsteps.assist', JSON.stringify({ ms: 121340, splits: [1], crashes: 2 }));
-  kept.set('webfpv.surf.best.v1', JSON.stringify({ 'heavy.assist': 17.2, 'clean.manual': 9.9 }));
+  kept.set('webfpv.surf.best.v1', JSON.stringify({ 'heavy.assist': 17.2, 'clean.manual': 9.9, 'surfmotu:heavy.manual': 14.1, 'surfmotu:giant.manual': 18 }));
   kept.set('webfpv.drive.best.v1.gtring:2.assist', JSON.stringify({ total: 71 }));
   kept.set('webfpv.drive.best.v1.drift', JSON.stringify({ total: 58 }));
   const on = (id, way) => { const l = listById(id); const v = bestOn(l, way); return v ? sayValue(l, valueOf(v)) : ''; };
   const c = cardBests(FREE.car);
   check('the card says the lap the results have', c['mg-gtring'] === `lap ${on('gtring', 'assist')}, Ryusei Ring` && on('gtring', 'assist') === '1:59.970', c['mg-gtring']);
   check('and the run', c['mg-dhsteps'] === `ride ${on('dhsteps', 'assist')}, Sakamichi Steps` && on('dhsteps', 'assist') === '2:01.340' && bestOn(listById('dhsteps'), 'assist').crashes === 2, c['mg-dhsteps']);
-  check('and the heat, of the size it was', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}` && on('surf-heavy', 'assist') === '17.2' && on('surf-clean', 'manual') === '9.9' && !on('surf-clean', 'assist'), c['mg-surf']);
+  check('and the heat, on the waves that count, and says where', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}, Ryujin Point` && on('surf-heavy', 'assist') === '17.2' && !on('surf-heavy', 'manual') && on('surfmotu', 'manual') === '14.1', c['mg-surf']);
   check('and the drift, on any road', c['mg-drive'] === 'run 71.0' && on('drift', 'manual') === '58.0' && !on('drift', 'assist'), c['mg-drive']);
   check('nothing played is nothing said', !on('gteifelgp', 'manual') && !c['mg-dhridge']);
   kept.clear();
@@ -155,7 +169,11 @@ if (!boardDir) {
   }
   await Promise.all(groups.map(async (lists, g) => {
     const dir = mkdtempSync(join(tmpdir(), 'rides-'));
-    const port = 20000 + ((process.pid * 7 + g) % 20000);
+    /* one nobody has: a port worked out from the process's own number was
+     * another's now and then, on a machine with other checks running */
+    const port = await new Promise((r) => {
+      const s = http.createServer().listen(0, '127.0.0.1', () => { const { port: n } = s.address(); s.close(() => r(n)); });
+    });
     const env = {
       ...process.env, PORT: String(port), BOARD_FILE: join(dir, 'board.json'), BOARD_ADMIN_TOKEN: 'rides-selftest-rides-selftest-rides',
     };
@@ -227,7 +245,8 @@ if (!boardDir) {
         check('a phone number is not a name, and is said to be the name', phone?.code === 'NAME' && /phone number/.test(phone.message), phone?.message);
         const soon = await postRide({ ...sam, hill: 'gtring', ms: 53999 }, at).then(() => null, (e) => e);
         check('a lap no car could do is refused, and says track', /track/.test(soon?.message || '') && !/course/.test(soon?.message || ''), soon?.message);
-        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
+        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-heavy', mode: 'manual', points: 201 })));
+        check('the waves for practice have no list', /not a list/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 150 })));
         /* THE ONE AN ADMIN TOOK OFF: the browser still has it as its best. */
         const off = await fetch(`${at}/api/rides/${seen.mine.id}/remove`, { method: 'POST', headers: { authorization: 'Bearer rides-selftest-rides-selftest-rides' } });
         owe(sam);

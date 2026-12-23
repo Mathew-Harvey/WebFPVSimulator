@@ -47,7 +47,7 @@ import {
   LOCKED_GO, artOf, locked, offer, slip, tracksOf,
 } from '../share/steamlock.js';
 import {
-  btn, el, page, show,
+  btn, el, page, sayHands, show,
 } from './dogfightpages.js';
 import { closePadRow, holdPadRow, openPadKeys } from './padkeys.js';
 import { TRACK_PLANS } from './trackplans.js';
@@ -141,7 +141,7 @@ function bikeBest(t) {
  * a place in front of them, and one that comes after it says which it is. */
 const SURF_BEST = 'webfpv.surf.best.v1';
 function surfBest(t) {
-  const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => (t.id === FREE.surf ? k.split('.').length === 2 : k.startsWith(`${t.id}.`))).map(([, v]) => Number(v) || 0);
+  const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => k.startsWith(`${t.id === 'surf' ? '' : `${t.id}:`}heavy.`)).map(([, v]) => Number(v) || 0);
   const top = Math.max(0, ...all);
   return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)) } : null;
 }
@@ -154,7 +154,8 @@ function surfBest(t) {
  *   made      the way onto maps and tracks players made, `wheels` as the
  *             shell's driveHere takes them; left out where there is none
  *   last()    the track last played, if the game keeps that itself
- *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, or null
+ *   plan(t)   its outline: { d, w, h, km or m, turns, drop, from }, a wave's
+ *             { d, w, h, wave, land, reef, boats }, or null
  *   best(t, i) { text, medal } of this player's, or null; `i` the stretch
  *   stretches(t)  a promise of [{ id, name, from, to }], `id` what its best is
  *             kept by and the rest metres round the lap, or
@@ -198,6 +199,7 @@ export const GAMES = {
     name: 'Big wave',
     title: ['Pick your', 'wave'],
     doors: { self: 'Surf it yourself', friends: 'Surf with friends', film: 'Film from a quad' },
+    last: () => (read('webfpv.surf.v1', {}) || {}).spot,
     plan: (t) => TRACK_PLANS[t.id] || null,
     best: surfBest,
   },
@@ -239,6 +241,7 @@ const CSS = `
 .tp-info.is-plain { grid-template-rows: none; align-content: center; } .tp-info.is-plain .tp-plan { display: none; } .tp-info.is-plain p { font-size: 19px; }
 .tp-plan { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .tp-plan path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.tp-plan .tp-sea { overflow: hidden; } .tp-plan .tp-reef { fill: #b3e0d6; } .tp-plan .tp-land { fill: #efdfae; } .tp-plan .tp-boat { fill: #fff; }
 .tp-plan text { font: 900 italic 10px var(--ui-font); fill: #d9302c; }
 .tp-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -281,7 +284,7 @@ const CSS = `
 @media (max-height: 520px) {
   .name-dialog-box.qp-page.df-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
   .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; }
-  .tp { gap: 11px; padding: 9px 12px 11px; } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
+  .tp { gap: 11px; padding: 9px max(12px, env(safe-area-inset-right) - 6px) 11px max(12px, env(safe-area-inset-left) - 6px); } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
   .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }
@@ -304,11 +307,20 @@ const CSS = `
   .tp-page .qp-btn.is-off { display: none; }
 }
 @media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
+/* a chart is wide, and is read by its words and its boats */
+@media (max-height: 520px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 138px minmax(0, 1fr); } }
+@media (max-width: 640px) { .tp-info.is-chart:not(.is-plain) { grid-template-columns: 112px minmax(0, 1fr); } }
+@media (max-width: 640px), (max-height: 520px) { .tp-best.is-none { margin-left: 0; } .tp-plan.is-wave text { font-size: 15px; } .tp-plan.is-wave .tp-boat { stroke-width: 2.4; } }
 @media (max-width: 420px) { .tp-card > b { font-size: 11px; letter-spacing: -.02em; } }
 /* a tall phone has room for three across, which is room for a long name */
 @media (max-width: 640px) and (min-height: 780px) { .tp-cards.is-many:not(:has(.is-made)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tp-cards.is-many:not(:has(.is-made)) .tp-card > b { font-size: 13px; letter-spacing: 0; } }
 @media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
-@media (max-width: 640px) and (max-height: 700px) { .tp-card, .tp-cards.is-few .tp-card { height: 46px; } .tp-info p { display: none; } .tp-plan { height: 60px; } }
+@media (max-width: 640px) and (max-height: 700px) {
+  .tp-page .qp-kicker { display: none; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; } .tp { gap: 11px; padding: 10px 11px 12px; }
+  .tp-info p { display: none; } .tp-plan { height: 64px; } .tp-info:not(.is-plain) { gap: 3px 12px; padding: 6px 10px 7px; } .tp-facts b { font-size: 16px; }
+  .tp-pic h3 { font-size: 23px; bottom: 7px; -webkit-text-stroke-width: 5px; } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; }
+  .tp-page .qp-caption { gap: 8px; padding: 8px 11px; } .tp-page .qp-btn.qp-fly { min-height: 46px; } .tp-page .qp-btn { min-height: 42px; padding-block: 5px; }
+}
 `;
 
 /* ------------------------------------------------------------- drawings */
@@ -327,7 +339,13 @@ const svg = (tag, at) => {
 function drawPlan(host, p, part) {
   host.replaceChildren();
   host.parentNode.classList.toggle('is-plain', !p);
+  host.classList.toggle('is-wave', Boolean(p && p.wave));
+  host.parentNode.classList.toggle('is-chart', Boolean(p && p.wave));
   if (!p) {
+    return;
+  }
+  if (p.wave) {
+    drawWave(host, p);
     return;
   }
   host.setAttribute('viewBox', `-9 -13 ${p.w + 18} ${p.h + 24}`);
@@ -369,11 +387,54 @@ function drawPlan(host, p, part) {
   host.append(t);
 }
 
+/*
+ * A WAVE AS A CHART HAS IT: the coast, the reef that stands the wave up, the
+ * boats in the channel, where a quad films from, and the line of a surfer who
+ * made it, in the ink the roads are drawn in. The swell comes from the foot of
+ * the picture, so it goes the way whoever rides it goes. Whole from the start
+ * line to the arrow at its end, which is the way it breaks.
+ */
+function drawWave(host, p) {
+  const ink = '#1d1a2b';
+  host.setAttribute('viewBox', `-2 -2 ${p.w + 4} ${p.h + 4}`);
+  const box = { width: p.w, height: p.h };
+  /* what is past the edge is cut off by a picture of its own */
+  const sea = svg('svg', { ...box, viewBox: `0.6 0.6 ${p.w - 1.2} ${p.h - 1.2}`, class: 'tp-sea' });
+  sea.append(svg('path', { d: p.reef, class: 'tp-reef' }));
+  if (p.land) {
+    sea.append(svg('path', { d: p.land, class: 'tp-land', stroke: ink, 'stroke-width': 2 }));
+  }
+  for (const [x, y] of p.boats) {
+    /* a boat: a hull, and something on it for the light */
+    sea.append(svg('path', { d: `M${x - 6} ${y}h12l-2.6 4.6h-7zM${x - 1.6} ${y}v-4.4h4.4V${y}`, class: 'tp-boat', stroke: ink, 'stroke-width': 1.5 }));
+  }
+  host.append(svg('rect', { ...box, fill: '#e9f5f7' }), sea, svg('rect', { ...box, fill: 'none', stroke: ink, 'stroke-width': 3 }));
+  host.append(svg('path', { d: p.d, stroke: ink, 'stroke-width': 5.6 }), svg('path', { d: p.d, stroke: '#fff6e0', 'stroke-width': 1.6 }));
+  const line = host.lastChild;
+  const all = line.getTotalLength ? line.getTotalLength() : 0;
+  const a = line.getPointAtLength(0);
+  const b = line.getPointAtLength(8);
+  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const [nx, ny] = [(-(b.y - a.y) / l) * 6.5, ((b.x - a.x) / l) * 6.5];
+  host.append(svg('path', { d: `M${a.x - nx} ${a.y - ny}L${a.x + nx} ${a.y + ny}`, stroke: '#d9302c', 'stroke-width': 3.6 }));
+  const c = line.getPointAtLength(all);
+  const e = line.getPointAtLength(Math.max(0, all - 9));
+  const far = Math.hypot(c.x - e.x, c.y - e.y) || 1;
+  const [ux, uy] = [(c.x - e.x) / far, (c.y - e.y) / far];
+  const tip = [c.x + ux * 5, c.y + uy * 5];
+  const w = 7;
+  host.append(svg('path', { d: `M${tip[0] - ux * w - uy * w} ${tip[1] - uy * w + ux * w}L${tip[0]} ${tip[1]}L${tip[0] - ux * w + uy * w} ${tip[1] - uy * w - ux * w}`, stroke: '#d9302c', 'stroke-width': 4 }));
+  /* beside the start, on the side the wave does not go to */
+  const t = svg('text', { x: a.x - p.wave * 8, y: Math.min(p.h - 5, a.y + 4), 'text-anchor': p.wave > 0 ? 'end' : 'start', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' });
+  t.textContent = tr('Start');
+  host.append(t);
+}
+
 /* What a card says of a track in two or three short words: its own facts,
  * and where it has none, what its outline knows. */
 function factsOf(t, p) {
   const out = (t.facts || []).map((f) => tr(f));
-  if (!p || /\d/.test((t.facts || []).join(''))) {
+  if (!p || p.wave || /\d/.test((t.facts || []).join(''))) {
     return out;
   }
   const m = p.m || p.km * 1000;
@@ -669,6 +730,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         done({ how: 'join', code: v, track: '', map: '', wheels: '', part: -1 });
         return;
       }
+      /* A pad has no keys to type a code with: none typed is the rooms' own
+       * page for one, which has a keyboard a pad can work. */
+      if (!v && ui.lastInput === 'pad') {
+        done({ how: 'join', code: '', track: '', map: '', wheels: '', part: -1 });
+        return;
+      }
       code.classList.toggle('is-bad', Boolean(v));
       code.focus();
     };
@@ -788,8 +855,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     const close = show(ui, kit, p, body, key, resolve);
     if (riding) {
-      const told = (k) => key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      const told = (k) => {
+        sayHands(p.box, p.box.classList.contains('is-padded'));
+        return key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      };
       riding.over = told;
+      sayHands(p.box, Boolean(document.querySelector('.gs.is-padded')));
       holdPadRow(() => openPadKeys(p.box, told));
     }
     paint();

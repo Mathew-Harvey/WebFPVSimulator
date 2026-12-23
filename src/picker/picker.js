@@ -159,7 +159,8 @@ function ratingOf(raw) {
  *            `lead` for one the host wants first whatever the order (a map
  *            in its season), and `ground` for a mini game's track, a circuit
  *            or a surf spot, which Top rated puts after the places made to
- *            fly in until pilots have rated it
+ *            fly in until pilots have rated it, and `words` for what else
+ *            finds it in the search box: a wave is looked for as surf
  *   board    the board's origin, which the pictures are fetched from
  *
  * Every entry carries the item it came from as `item`, so a host's button
@@ -181,6 +182,7 @@ export function entriesFrom({
       official: true,
       lead: Boolean(w.lead),
       ground: Boolean(w.ground),
+      words: w.words || '',
       rating: ratingOf(w.rating),
       hours: secondsOf(w.flownSeconds),
       best: null,
@@ -292,7 +294,8 @@ export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const on = entries.filter((e) => e.shelf === shelf && (!want
     || e.name.toLowerCase().includes(want)
     || e.author.toLowerCase().includes(want)
-    || String(e.designer || '').toLowerCase().includes(want)));
+    || String(e.designer || '').toLowerCase().includes(want)
+    || String(e.words || '').includes(want)));
   const cmp = order === 'newest'
     ? (a, b) => byNewest(a, b) || byScore(a, b)
     : order === 'flown'

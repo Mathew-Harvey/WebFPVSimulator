@@ -16,9 +16,13 @@
  * as the wave comes, go over in the lip, and are left behind it. That is most
  * of what makes it read as water.
  *
- * FOR THE LATENCY RULE: one draw for every wave and one for the sea beyond
- * them, one material, a pattern texture made once at load. On Low every second
- * column and row, and one pattern read instead of three.
+ * FOR THE LATENCY RULE: one draw for the waves near the lens, one for those
+ * further off and one for the sea beyond them, one paint, a pattern texture
+ * made once at load. Each wave is two halves, one either way from the peel, and
+ * a half the lens does not see is not sent. A wave across the bay has every
+ * second column and row, which is what every wave has on Low. The dear reads of
+ * the pattern are made only where they show: the heaps where there is foam,
+ * the strokes where there is a face.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -38,8 +42,10 @@
 
 import * as THREE from 'three';
 import { GRASS_CODE } from '../downhill/light.js';
+import { LONG_LENS, ROOM, WARP } from './coast.js';
+import { sheet } from './ground.js';
 import {
-  COLS, C_CREST, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, SET, STRIDE, X_BEACH, X_IN, Z_LINE,
+  COLS, C_BACK, C_CREST, C_FACE, C_FOOT, C_ROOF, C_TIP, FRONT, LINE_N, PH0, PH1, PH2, PH3, R1, R2, ROWS, STRIDE, Z_LINE,
 } from './wave.js';
 
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
@@ -57,38 +63,84 @@ const INK = {
   line: 0x0b1c3c,
 };
 
+/* The columns the card has: one more between each two of the table's. */
+const FINE = COLS * 2 - 1;
+
 /* How many waves are drawn at once. */
 export const LIVE = 6;
+/* How far off, in metres, a wave goes over to the coarse cloth and comes back
+ * from it: two numbers, so one on the line does not go to and fro. */
+const COARSE = { low: [170, 150], high: [150, 130] };
 
 /*
- * THE PATTERN, one square that tiles: r a web of foam, its threads bright;
- * g soft clouds; b fine glitter; a round cells, for bubbles and puffs.
+ * THE PATTERN, one square that tiles, and all the drawing there is on the water:
+ *   r  LACE: nought in a hole and one on the thread round it, so more foam is
+ *      smaller holes and rounder ones
+ *   g  soft clouds, for what is slow
+ *   b  STROKES: brush marks along u, fat and drawn out to nothing at both ends.
+ *      Cut anywhere they are long tapering tongues, which is what a wave's face
+ *      is drawn with; laid level they are the sun on the sea
+ *   a  HEAPS: white water, balls boiling up out of balls, as they are lit from
+ *      where the sun is (sx, sz, along u and v). A read of it is a heap's round
+ *      shade, its hollows and the line where one stands before another; it was
+ *      two reads a size to find which way each faced, and that had corners.
+ * N is a power of two: 512, or 256 on Low.
  */
-function patternTexture(anisotropy) {
-  const N = 256;
+function patternData(N, sx, sz) {
   let seed = 9176;
   const rnd = () => {
     seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
     return seed / 4294967296;
   };
-  const cells = (n) => {
+  const out = new Uint8Array(N * N * 4);
+  const mask = N - 1;
+  const soft = (n, across = n) => {
+    const p = new Float32Array(n * across);
+    for (let i = 0; i < p.length; i += 1) {
+      p[i] = rnd();
+    }
+    const lay = (m) => {
+      const to = new Int32Array(N * 2);
+      const by = new Float32Array(N);
+      for (let i = 0; i < N; i += 1) {
+        const x = (i / N) * m;
+        const a = x - Math.floor(x);
+        to[i] = Math.floor(x);
+        to[N + i] = (Math.floor(x) + 1) % m;
+        by[i] = a * a * (3 - 2 * a);
+      }
+      return [to, by];
+    };
+    const [to, by] = lay(n);
+    const [ta, ba] = across === n ? [to, by] : lay(across);
+    return (i, j) => {
+      const a = by[i];
+      const u = p[ta[j] * n + to[i]] * (1 - a) + p[ta[j] * n + to[N + i]] * a;
+      const v = p[ta[N + j] * n + to[i]] * (1 - a) + p[ta[N + j] * n + to[N + i]] * a;
+      return u + (v - u) * ba[j];
+    };
+  };
+  const web = (n) => {
     const p = new Float32Array(n * n * 2);
     for (let i = 0; i < p.length; i += 1) {
       p[i] = rnd();
     }
+    /* nought in the middle of a hole, one on the thread between two: round
+     * where it is a hole and drawn thin where it is a thread */
     return (u, v) => {
       const x = u * n;
       const y = v * n;
       const ix = Math.floor(x);
       const iy = Math.floor(y);
-      let a = 9;
-      let b = 9;
-      for (let j = -1; j <= 1; j += 1) {
-        for (let i = -1; i <= 1; i += 1) {
-          const cx = ((ix + i) % n + n) % n;
-          const cy = ((iy + j) % n + n) % n;
-          const o = (cy * n + cx) * 2;
-          const d = Math.hypot(ix + i + p[o] - x, iy + j + p[o + 1] - y);
+      let a = 99;
+      let b = 99;
+      for (let j = iy - 1; j <= iy + 1; j += 1) {
+        const cy = ((j % n) + n) % n;
+        for (let i = ix - 1; i <= ix + 1; i += 1) {
+          const o = (cy * n + (((i % n) + n) % n)) * 2;
+          const dx = i + p[o] - x;
+          const dy = j + p[o + 1] - y;
+          const d = dx * dx + dy * dy;
           if (d < a) {
             b = a;
             a = d;
@@ -97,50 +149,139 @@ function patternTexture(anisotropy) {
           }
         }
       }
-      return [a, b - a];
+      a = Math.sqrt(a);
+      return (2 * a) / (a + Math.sqrt(b));
     };
   };
-  const soft = (n) => {
-    const p = new Float32Array(n * n);
-    for (let i = 0; i < p.length; i += 1) {
-      p[i] = rnd();
-    }
-    const at = (x, y) => p[((y % n + n) % n) * n + ((x % n + n) % n)];
-    return (u, v) => {
-      const x = u * n;
-      const y = v * n;
-      const ix = Math.floor(x);
-      const iy = Math.floor(y);
-      let a = x - ix;
-      let b = y - iy;
-      a = a * a * (3 - 2 * a);
-      b = b * b * (3 - 2 * b);
-      return (at(ix, iy) * (1 - a) + at(ix + 1, iy) * a) * (1 - b) + (at(ix, iy + 1) * (1 - a) + at(ix + 1, iy + 1) * a) * b;
-    };
-  };
-  const web = cells(7);
-  const web2 = cells(17);
-  const dots = cells(13);
   const s1 = soft(4);
   const s2 = soft(9);
   const s3 = soft(21);
-  const s4 = soft(47);
-  const data = new Uint8Array(N * N * 4);
+  const w1 = web(7);
+  const w2 = web(17);
+  /* THE STROKES */
+  const mark = new Float32Array(N * N);
+  const stroke = (u0, v0, long, wide, bend, top) => {
+    const L = long * N;
+    const W = wide * N;
+    const x0 = u0 * N;
+    const y0 = v0 * N;
+    for (let i = Math.ceil(x0 - L); i <= x0 + L; i += 1) {
+      const s = (i - x0) / L;
+      /* fat a third of the way along and drawn out to nothing */
+      const w = W * (1 - s * s) * (1 - 0.45 * s);
+      if (w < 0.4) {
+        continue;
+      }
+      const y = y0 + bend * N * Math.sin(s * 2.2 + u0 * 9);
+      for (let j = Math.ceil(y - w); j <= y + w; j += 1) {
+        const v = top * (1 - Math.abs(j - y) / w) * Math.min(1, 0.35 + (1 - s * s) * 1.3);
+        const o = (j & mask) * N + (i & mask);
+        if (v > mark[o]) {
+          mark[o] = v;
+        }
+      }
+    }
+  };
+  for (let k = 0; k < 17; k += 1) {
+    stroke(rnd(), (k + 0.8 * rnd()) / 17, 0.2 + 0.22 * rnd(), 0.022 + 0.026 * rnd(), 0.008, 1);
+  }
+  for (let k = 0; k < 40; k += 1) {
+    stroke(rnd(), (k + rnd()) / 40, 0.1 + 0.16 * rnd(), 0.007 + 0.011 * rnd(), 0.004, 0.6 + 0.4 * rnd());
+  }
+  /* THE HEAPS: balls on balls, each as it is lit */
+  const high = new Float32Array(N * N).fill(-1);
+  const under = new Float32Array(N * N).fill(-1);
+  const tone = new Float32Array(N * N);
+  const lx = -0.5 + 0.38 * sx;
+  const ly = 0.38 * sz;
+  const ll = Math.hypot(lx, ly, 0.62);
+  const ball = (u0, v0, r, z) => {
+    const R = r * N;
+    const x0 = u0 * N;
+    const y0 = v0 * N;
+    for (let j = Math.ceil(y0 - R); j <= y0 + R; j += 1) {
+      for (let i = Math.ceil(x0 - R); i <= x0 + R; i += 1) {
+        const nx = (i - x0) / R;
+        const ny = (j - y0) / R;
+        const q = 1 - nx * nx - ny * ny;
+        if (q <= 0) {
+          continue;
+        }
+        const nz = Math.sqrt(q);
+        const h = z + r * nz;
+        const o = (j & mask) * N + (i & mask);
+        if (h > high[o]) {
+          under[o] = high[o];
+          high[o] = h;
+          tone[o] = (nx * lx + ny * ly + nz * 0.62) / ll;
+        } else if (h > under[o]) {
+          under[o] = h;
+        }
+      }
+    }
+  };
+  const big = 6;
+  /* a bed of small ones under it all, so there is no hole in it */
+  for (let k = 0; k < 420; k += 1) {
+    ball(rnd(), rnd(), (0.16 + 0.24 * rnd()) / big, -0.09 + 0.05 * rnd());
+  }
+  for (let j = 0; j < big; j += 1) {
+    for (let i = 0; i < big; i += 1) {
+      const u = (i + 0.2 + 0.6 * rnd() + 0.5 * (j & 1)) / big;
+      const v = (j + 0.2 + 0.6 * rnd()) / big;
+      const r = (0.62 + 0.28 * rnd()) / big;
+      const z = 0.05 * rnd();
+      ball(u, v, r, z);
+      /* and what boils up out of each */
+      for (let k = 0; k < 13; k += 1) {
+        const a = k * 2.4 + 6 * rnd();
+        const d = r * (0.2 + 0.8 * Math.sqrt(k / 13));
+        const q = r * (0.2 + 0.24 * rnd());
+        ball(u + Math.cos(a) * d, v + Math.sin(a) * d, q, z + Math.sqrt(Math.max(0, r * r - d * d)) - q * 0.35);
+      }
+    }
+  }
+  /* and threads between the strokes, too thin to be one: where there was
+   * nothing at all every ink ended at one height, square across the face */
+  const thread = soft(5, 46);
   for (let j = 0; j < N; j += 1) {
+    const v = j / N;
     for (let i = 0; i < N; i += 1) {
       const u = i / N;
-      const v = j / N;
-      const wu = u + 0.05 * (s2(u, v) - 0.5) + 0.016 * (s3(u, v) - 0.5);
-      const wv = v + 0.05 * (s2(v, u) - 0.5) + 0.016 * (s3(v, u) - 0.5);
-      const w1 = 1 - Math.min(1, web(wu, wv)[1] * 1.7);
-      const w2 = 1 - Math.min(1, web2(wu, wv)[1] * 1.8);
-      const cloud = s1(u, v) * 0.5 + s2(u, v) * 0.3 + s3(u, v) * 0.2;
-      const o = (j * N + i) * 4;
-      data[o] = Math.round(255 * Math.min(1, w1 * 0.7 + w2 * 0.42 * (0.4 + w1)));
-      data[o + 1] = Math.round(255 * Math.max(0, Math.min(1, (cloud - 0.5) * 1.7 + 0.5)));
-      data[o + 2] = Math.round(255 * (0.35 * s3(u, v) + 0.65 * s4(u, v)));
-      data[o + 3] = Math.round(255 * (1 - Math.min(1, dots(wu, wv)[0] * 1.25)));
+      const o = j * N + i;
+      const h = thread(i, j);
+      const c2 = s2(i, j);
+      const c3 = s3(i, j);
+      const wu = u + 0.07 * (c2 - 0.5) + 0.013 * (c3 - 0.5);
+      const wv = v + 0.07 * (s2(j, i) - 0.5) + 0.013 * (s3(j, i) - 0.5);
+      const a = w1(wu, wv);
+      const b = w2(wu, wv);
+      const cloud = s1(i, j) * 0.5 + c2 * 0.3 + c3 * 0.2;
+      const p = o * 4;
+      out[p] = 255 * Math.max(0, (a * (0.62 + 0.38 * b) - 0.25) / 0.75) ** 1.25;
+      out[p + 1] = 255 * Math.max(0, Math.min(1, (cloud - 0.5) * 1.7 + 0.5));
+      out[p + 2] = 255 * Math.max(mark[o], 0.44 * h * h);
+      /* a pen's line where one stands in front of another, and where nothing does, the hollow between */
+      const gap = Math.min(1, (high[o] - under[o]) * big * 14);
+      const t = high[o] < -0.5 ? 0 : Math.max(0, tone[o]) * (0.55 + 0.45 * gap) * Math.max(0.45, Math.min(1, 0.62 + high[o] * big * 0.5));
+      out[p + 3] = 255 * Math.max(0, Math.min(1, t));
     }
+  }
+  return out;
+}
+
+/* The last few made, as numbers: the day's swell is changed on a page that is
+ * up, and it is the same water. */
+const made = new Map();
+function patternTexture(N, sun, anisotropy) {
+  const key = `${N}|${sun.x.toFixed(2)}|${sun.z.toFixed(2)}`;
+  let data = made.get(key);
+  if (!data) {
+    if (made.size > 1) {
+      made.clear();
+    }
+    data = patternData(N, sun.x, sun.z);
+    made.set(key, data);
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = THREE.RepeatWrapping;
@@ -172,23 +313,25 @@ uniform highp sampler2D uPitchT;
 uniform highp sampler2D uCrumbT;
 uniform highp sampler2D uLinesT;
 uniform vec4 uSea;   /* speed, fall, half a wavelength, the sea's clock */
+uniform vec4 uReef;  /* where a swell stands up, starts to go and is gone; which way it breaks */
+uniform vec4 uBend;  /* the crest's bow and where from; where the peel starts, and ends */
 struct Sea {
   vec3 p; vec3 n; vec2 t;
   float foam; float thin; float shade; float ph; float h; float pit; float at; float run;
 };
 float seaBow( float z ) {
-  float v = ( z + 20.0 ) / 100.0;
-  return 5.5 * v * v / ( 1.0 + 0.12 * v * v );
+  float v = ( z - uBend.y ) / 100.0;
+  return uBend.x * v * v / ( 1.0 + 0.12 * v * v );
 }
 float seaBowSlope( float z ) {
-  float v = ( z + 20.0 ) / 100.0;
+  float v = ( z - uBend.y ) / 100.0;
   float q = 1.0 + 0.12 * v * v;
-  return 11.0 * v / ( q * q ) / 100.0;
+  return 2.0 * uBend.x * v / ( q * q ) / 100.0;
 }
 float seaGrown( float x ) {
-  float a = clamp( ( x - ${f(X_IN - 210)} ) / 250.0, 0.0, 1.0 );
-  float b = clamp( ( x - 190.0 ) / ${f(X_BEACH + 10 - 190)}, 0.0, 1.0 );
-  float c = clamp( ( x + 860.0 ) / 260.0, 0.0, 1.0 );
+  float a = clamp( ( x - uReef.x + 210.0 ) / 250.0, 0.0, 1.0 );
+  float b = clamp( ( x - uReef.y ) / ( uReef.z - uReef.y ), 0.0, 1.0 );
+  float c = clamp( ( x - uReef.x + 530.0 ) / 260.0, 0.0, 1.0 );
   return ( 0.42 * c * c * ( 3.0 - 2.0 * c ) + 0.58 * a * a * ( 3.0 - 2.0 * a ) ) * ( 1.0 - 0.94 * b * b * ( 3.0 - 2.0 * b ) );
 }
 vec4 seaLine( float j, float z ) {
@@ -201,13 +344,16 @@ float seaRow( float ph ) {
   if ( ph < ${f(PH2)} ) return ${f(R1)} + ( ph - ${f(PH1)} ) * 16.0;
   return min( ${f(ROWS - 1)}, ${f(R2)} + ( ph - ${f(PH2)} ) * 2.0 );
 }
+/* z is down the line, whichever way that is; what comes back is the world's */
 Sea seaWith( vec4 L, float tk, float u, float z, float reach ) {
   Sea s;
-  float xc = ${f(X_IN)} + uSea.x * tk - seaBow( z );
+  float xc = uReef.x + uSea.x * tk - seaBow( z );
   s.ph = ( tk - L.x ) / uSea.y;
-  s.h = L.y * seaGrown( xc );
+  float big = seaGrown( xc );
+  s.h = L.y * big;
   s.pit = L.z;
-  int i = int( min( u, ${f(COLS - 2)} ) );
+  u *= 2.0;
+  int i = int( min( u, ${f(FINE - 2)} ) );
   float fu = u - float( i );
   float r = seaRow( s.ph );
   int r0 = int( min( r, ${f(ROWS - 2)} ) );
@@ -229,16 +375,23 @@ Sea seaWith( vec4 L, float tk, float u, float z, float reach ) {
   vec4 a = mix( a0, a1, g );
   vec4 b = mix( b0, b1, g );
   float ea = abs( reach );
-  s.p = vec3( xc + a.x * s.h * ( 1.0 - ea ) + reach * uSea.z, a.y * s.h, z );
+  s.p = vec3( xc + a.x * s.h * ( 1.0 - ea ) + reach * uSea.z, a.y * s.h, z * uReef.w );
   s.t = normalize( b.xy );
   float per = s.ph <= ${f(PH0)} || s.ph >= ${f(PH3)} ? 0.0 : ( s.ph < ${f(PH1)} ? 4.0 : ( s.ph < ${f(PH2)} ? 16.0 : 2.0 ) ) * ( -L.w / uSea.y );
   float zx = ( a1.x - a0.x ) * per * s.h * ( 1.0 - ea ) - seaBowSlope( z );
   float zy = ( a1.y - a0.y ) * per * s.h;
-  s.n = normalize( vec3( s.t.y, -s.t.x, s.t.x * zy - s.t.y * zx ) );
-  s.foam = a.z;
-  s.thin = a.w;
-  s.shade = b.w;
-  s.at = u;
+  s.n = normalize( vec3( s.t.y, -s.t.x, ( s.t.x * zy - s.t.y * zx ) * uReef.w ) );
+  /* a slice has its shape however low it is: one that has yet to stand up, or
+   * has run out, was still painted as a wall, a thread of dark and light a hand
+   * high right across the sea */
+  float full = smoothstep( 0.07, 0.36, big );
+  s.n = normalize( mix( vec3( 0.0, 1.0, 0.0 ), s.n, 0.12 + 0.88 * full ) );
+  /* and its white water breaks up as it runs out, or it goes in to the land as
+   * one ruled ribbon */
+  s.foam = a.z * smoothstep( 0.06, 0.42, big );
+  s.thin = a.w * full;
+  s.shade = b.w * full;
+  s.at = u * 0.5;
   /* where this water was before the wave came, along the wave's way */
   s.run = s.p.x + ( b.z + ${f(FRONT)} - a.x ) * s.h * ( 1.0 - ea );
   return s;
@@ -264,11 +417,10 @@ vec3 seaAir( vec3 col, vec3 at ) {
 }
 `;
 
-const VERT = `
-attribute float aCol;
-attribute float aRow;
-attribute float aReach;
-attribute vec4 aWave;   /* its place in the set, its time, its peel, unused */
+/* `end` is how far down the line the cloth goes: Z_LINE, where a wave's own
+ * numbers stop, or further, and past there it sinks until it is the flat sea. */
+const VERT = (end, extra) => `
+attribute vec4 aWave;   /* its place in the set, its time, its peel, which half */
 varying vec3 vW;
 varying vec3 vN;
 varying vec4 vF;        /* foam, light through, shade, height */
@@ -276,25 +428,49 @@ varying vec4 vU;        /* run, z, phase, column */
 uniform sampler2D uPat;
 ${SEA_AT}
 void main() {
+  /* a point of the cloth is a column, a row and how far out of the slice it is
+   * pulled; it is no place until the sum is done */
+  float aCol = position.x;
+  float aReach = position.z;
   /* the rows stand close round the peel and spread out down the line */
-  float s = aRow;
-  float c = clamp( aWave.z, -200.0, 215.0 );
+  float s = ( position.y + aWave.w ) * uReef.w;
+  float c = clamp( aWave.z, uBend.z - 10.0, uBend.w + 25.0 );
+  ${extra ? 'float past = max( 0.0, abs( s ) - 1.0 );\n  s = clamp( s, -1.0, 1.0 );' : ''}
   float z = c + 46.0 * s + ( s < 0.0 ? -( ${f(Z_LINE)} + c - 46.0 ) : ${f(Z_LINE)} - c - 46.0 ) * s * s * abs( s );
   Sea q = seaWith( seaLine( aWave.x, z ), aWave.y, aCol, z, aReach );
+  ${extra ? `/* THE END OF A WAVE, with no rock to hide it: carried on past where its
+   * numbers stop, bowed as it was going, and let down into the flat sea */
+  if ( past > 0.0 ) {
+    float zz = sign( z ) * ( ${f(Z_LINE)} + past * ${f(Math.round((end - Z_LINE) / extra))} );
+    float ebb = 1.0 - smoothstep( ${f(Z_LINE)}, ${f(end)}, abs( zz ) );
+    q.p.x += seaBow( z ) - seaBow( zz );
+    q.run += seaBow( z ) - seaBow( zz );
+    q.p.z = zz * uReef.w;
+    q.p.y = q.p.y * ebb - 0.12 * ( 1.0 - ebb );
+    q.n = normalize( mix( vec3( 0.0, 1.0, 0.0 ), q.n, ebb ) );
+    q.thin *= ebb;
+    q.shade *= ebb;
+  }` : ''}
   /* foam goes out before the cloth does, behind the wave and off both ends:
    * a quad overhead saw it stop along a ruled line */
   q.foam *= ( 1.0 - smoothstep( 0.05, 0.85, -aReach ) ) * ( 1.0 - smoothstep( ${f(Z_LINE - 170)}, ${f(Z_LINE - 20)}, abs( z ) ) );
   /* white water stands up off the water: lumps, boiling */
   float heap = smoothstep( 0.55, 1.0, q.foam ) * step( aCol, 90.0 ) * mix( 1.0, smoothstep( 1.05, 1.7, q.ph ), q.pit );
   if ( heap > 0.0 ) {
-    float l1 = textureLod( uPat, vec2( q.run * 0.021 + uSea.w * 0.01, z * 0.024 ), 1.0 ).a;
-    float l2 = textureLod( uPat, vec2( q.run * 0.055, z * 0.06 - uSea.w * 0.02 ), 1.0 ).a;
-    q.p += q.n * heap * ( l1 * 1.5 + l2 * 0.6 - 0.5 ) * min( 1.0, q.h * 0.12 );
+    /* the same heaps the paper has painted on it, there where they are painted */
+    float l1 = textureLod( uPat, vec2( q.run * 0.034 + mod( uSea.w, 3000.0 ) * 0.01, q.p.z * 0.037 ), 3.4 ).a;
+    q.p += q.n * heap * ( l1 * 2.6 - 0.7 ) * min( 1.0, q.h * 0.12 );
   }
+  /* each cloth is tucked under the next: their rows are not in step, and the
+   * sky came through between them a dot at a time */
+  float hem = step( 0.99, abs( aReach ) );
+  q.p.x += hem * sign( aReach ) * 1.6;
+  q.run += hem * sign( aReach ) * 1.6;
+  q.p.y -= hem * 0.3;
   vW = q.p;
   vN = q.n;
   vF = vec4( q.foam, q.thin, q.shade, q.h > 0.5 ? q.p.y / q.h : 0.0 );
-  vU = vec4( q.run, z, q.ph, aCol );
+  vU = vec4( q.run, q.p.z, q.ph, aCol );
   gl_Position = projectionMatrix * viewMatrix * vec4( q.p, 1.0 );
 }
 `;
@@ -304,17 +480,66 @@ varying vec3 vW;
 varying vec3 vN;
 varying vec4 vF;
 varying vec4 vU;
+${LONG_LENS}
 void main() {
   vec3 p = position;
+  /* a wheel of it that goes with the lens, squeezed as the land past it
+   * is (./coast.js). What a pixel is told is a place on its line of sight,
+   * and it finds the water on that line itself */
+  p.xz += cameraPosition.xz;
   vW = p;
+  float d = distance( p, cameraPosition );
+  if ( d > ${f(WARP)} ) vW = cameraPosition + ( p - cameraPosition ) * ( ( ${f(WARP)} + ${f(ROOM)} * ( 1.0 - ${f(WARP)} / d ) ) / d );
   vN = vec3( 0.0, 1.0, 0.0 );
   vF = vec4( 0.0 );
   vU = vec4( p.x, p.z, -9.0, 0.0 );
-  gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
+  gl_Position = longLens( p );
 }
 `;
 
-const frag = (tier, far) => `
+/*
+ * WHAT IS UNDER IT, where a coast says how deep it is: the water pales over a
+ * shoal in steps, coral and sand show through the last of it, and it goes
+ * white along the shore and on the edge of a reef.
+ */
+const BED_HEAD = `
+uniform sampler2D uBed;
+uniform vec4 uBedAt;    /* where it starts, one over its size, how deep the dye goes */
+uniform vec4 uSurge;    /* how deep the shore's foam goes, the reef's edge, its foam, and nothing */
+uniform vec3 uShoal, uShoalLit, uCoral, uFloor;
+/* past its edge the bottom is deep, and it goes down to that over a long way and
+ * by no line: a sixth of the map, less or more by the slow pattern */
+float seaDeep( vec2 at, float slow ) {
+  vec2 q = ( at - uBedAt.xy ) * uBedAt.z;
+  vec2 e = abs( q - 0.5 );
+  float d = texture2D( uBed, q ).r;
+  return mix( d * d * 40.0, 40.0, smoothstep( 0.34, 0.5, max( e.x, e.y ) + 0.14 * ( slow - 0.4 ) ) );
+}
+`;
+const BED_COLOUR = `
+  float deep = seaDeep( W.xz, wide.g );
+  float clear = exp( -deep * uBedAt.w ) * ( 1.0 - 0.9 * smoothstep( -0.04, 0.3, hi + ( mark + 0.5 * grain ) * mix( 0.12, 0.5, face ) ) ) + mark * 0.05 + slow * 0.1;
+  col = mix( col, uShoal, 0.62 * cut( 0.1, clear ) );
+  col = mix( col, mix( uShoal, uShoalLit, 0.5 ), 0.8 * cut( 0.26, clear ) );
+  col = mix( col, uShoalLit, 0.8 * cut( 0.46, clear ) );
+  float coral = cut( 0.54, m.g * 0.4 + wide.g * 0.35 + wide.r * 0.25 );
+  col = mix( col, mix( uFloor, uCoral, coral ), 0.5 * cut( 0.56, clear ) );
+  /* and up a face it is drawn into strokes like the rest of it, a step darker
+   * and a step lighter: over sand the whole foot of a barrel was one flat green */
+  float pull = mark + 0.6 * grain;
+  float ep = clamp( fwidth( pull ) * 0.8, 0.003, 0.1 );
+  col *= 1.0 + face * cut( 0.1, clear ) * ( 0.17 * step2( 0.12, pull, ep ) - 0.15 * ( 1.0 - step2( -0.1, pull, ep ) ) );
+  /* light run together on the bottom by the waves over it */
+  col *= 1.0 + 0.3 * cut( 0.7, m.r ) * cut( 0.4, clear ) * near;
+`;
+const BED_FOAM = `
+  float tide = sin( uTime * 0.55 + wide.g * 14.0 + W.x * 0.02 ) * 0.5 + 0.5;
+  want = max( want, ( 1.0 - smoothstep( 0.1, uSurge.x, deep - 0.3 * uSurge.x * tide ) ) * 0.95 );
+  float reefEdge = smoothstep( uSurge.y * 0.6, uSurge.y, deep ) * ( 1.0 - smoothstep( uSurge.y * 1.3, uSurge.y * 3.2, deep ) );
+  want = max( want, reefEdge * uSurge.z * ( 0.4 + 0.6 * smoothstep( 0.3, 0.8, sin( uTime * 0.4 - W.z * 0.03 + wide.r * 5.0 ) * 0.5 + 0.5 ) ) );
+`;
+
+const frag = (tier, far, bed = false, sharp = 1, tile = 9) => `
 precision highp float;
 varying vec3 vW;
 varying vec3 vN;
@@ -324,7 +549,10 @@ uniform sampler2D uPat;
 uniform vec3 uDeep, uNavy, uBlue, uTeal, uGreen, uGlow, uFoam, uFoamShade, uLine;
 uniform vec3 uSkyLow, uSkyHigh, uSunC;
 uniform float uTime;
-${far ? 'uniform vec4 uHole;' : ''}
+uniform vec2 uLook;
+uniform vec4 uReef;
+${far ? 'uniform vec4 uHole, uBend;' : ''}
+${bed ? BED_HEAD : ''}
 #define BLOBS 4
 uniform vec4 uBlob[ BLOBS ];
 ${SEA_AIR}
@@ -332,9 +560,26 @@ float cut( float at, float v ) {
   float w = clamp( fwidth( v ) * 0.8, 0.0015, 0.2 );
   return smoothstep( at - w, at + w, v );
 }
+float step2( float at, float v, float w ) {
+  return smoothstep( at - w, at + w, v );
+}
+/* How far down the pattern's sizes to read, for a read inside a branch, where
+ * the card cannot work it out: its own sum, and half a step finer the long way
+ * where the plain reads are ${sharp} deep. */
+float lodOf( vec2 x, vec2 y ) {
+  float a = dot( x, x );
+  float b = dot( y, y );
+  return 0.5 * log2( max( 1e-12, ${sharp > 1 ? 'max( min( a, b ), 0.2 * max( a, b ) )' : 'max( a, b )'} ) ) + ${f(tile)};
+}
 void main() {
-  ${far ? 'if ( vW.x > uHole.x && vW.x < uHole.y && abs( vW.z ) < uHole.z ) discard;' : ''}
-  vec3 to = vW - cameraPosition;
+  ${far ? `vec3 to = vW - cameraPosition;
+  to *= cameraPosition.y / max( 1e-4, -to.y );
+  vec3 W = cameraPosition + to;` : `vec3 W = vW;
+  vec3 to = W - cameraPosition;`}
+  ${far ? `/* where the waves' own cloth lies, which is bowed as they are */
+  float bw = ( W.z * uReef.w - uBend.y ) / 100.0;
+  float hx = W.x + uBend.x * bw * bw / ( 1.0 + 0.12 * bw * bw );
+  if ( hx > uHole.x && hx < uHole.y && abs( W.z ) < uHole.z ) discard;` : ''}
   float dist = length( to );
   vec3 dir = to / dist;
   vec3 n = normalize( vN );
@@ -342,139 +587,283 @@ void main() {
   float thin = vF.y;
   float shade = vF.z;
   float hi = vF.w;
-  /* the water's own cloth: along the way it runs, and across it */
-  vec2 q = vec2( vU.x, vU.y );
-  vec4 a = texture2D( uPat, q * vec2( 0.021, 0.034 ) );
-  ${tier === 'low' ? 'vec4 b = a.wzyx;' : `vec4 b = texture2D( uPat, q.yx * vec2( 0.13, 0.055 ) + a.gb * 0.06 );
-  /* long and thin, because everything close to the lens is being pulled: the
-   * flecks of foam, the glitter and the brush marks on the face */
-  vec4 c = texture2D( uPat, q * vec2( 0.07, 0.5 ) + vec2( uTime * 0.02, 0.0 ) );`}
-  float near = 1.0 - smoothstep( 60.0, 420.0, dist );
-  /* far off the small pattern would be seen to repeat, and a great slow one
+  ${bed && !far ? `/* a swell a long way out is a thread a pixel wide, and a dark one breaks
+   * up into dots: it settles into the sea it is coming over */
+  float off = smoothstep( 260.0, 900.0, dist );
+  n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), 0.94 * off ) );
+  shade *= 1.0 - off;
+  thin *= 1.0 - off;
+  hi *= 1.0 - off;` : ''}
+  /* the water's own cloth: along the way it runs, and along the crest */
+  vec2 q = ${far ? 'W.xz' : 'vU.xy'};
+  vec2 qx = dFdx( q );
+  vec2 qy = dFdy( q );
+  /* far off the pattern would be seen to repeat, and a great slow one of it
    * takes over */
-  vec4 wide = texture2D( uPat, q * vec2( 0.0041, 0.0027 ) + 0.3 );
-  a = mix( wide, a, 0.25 + 0.75 * near );
-  ${tier === 'low' ? '' : `float hand = 1.0 - smoothstep( 35.0, 170.0, dist );
-  b = mix( a.wzyx, b, hand );
-  c = mix( a.zwxy, c, hand );`}
-  float chop = ( a.g - 0.5 ) * 0.6 + ( b.g - 0.5 ) * 0.4 * ( 0.3 + 0.7 * near );
-  vec3 nn = normalize( n + vec3( b.g - 0.5, 0.0, a.g - 0.5 ) * ( 0.1 + 0.26 * near ) * ( 1.0 - 0.5 * hi ) );
+  vec2 k = vec2( 0.0021, 0.0043 );
+  vec4 wide = textureLod( uPat, q.yx * k + 0.3, max( ${f(tile - 5)}, lodOf( qx.yx * k, qy.yx * k ) ) );
+  float slow = wide.g - 0.5;
+  float near = 1.0 - smoothstep( 90.0, 480.0, dist );
+  /*
+   * ONE READ FOR WHERE IT IS. Flat water is patches of no way in particular,
+   * and lying down it makes level dashes of them itself. A wave's face is
+   * strokes, from the trough to the lip, because it is the same water being
+   * pulled up it. Each is read only where it is, and between the two is a strip
+   * with neither, or they are crossed and that is hatching.
+   */
+  vec4 m = wide;
+  vec4 b = wide;
+  float face = 0.0;
+  float hand = 1.0 - smoothstep( 24.0, 95.0, dist );
+  ${far ? '' : `face = smoothstep( 16.0, 25.0, vU.w ) * ( 1.0 - smoothstep( ${f(C_CREST + 4)}, ${f(C_CREST + 8)}, vU.w ) );
+  /* the lip once it is thrown, till it is a heap like the rest of it */
+  float sheet = smoothstep( ${f(C_TIP - 4)}, ${f(C_TIP - 1)}, vU.w ) * face * ( 1.0 - smoothstep( 1.2, 2.0, vU.z ) );`}
+  /* and past where its marks are a pixel wide the slow one is all there is */
+  if ( face < 1.0 && near > 0.0 ) {
+    k = vec2( 0.019, 0.026 );
+    vec2 at = q.yx * k + vec2( 0.0, slow * 0.24 );
+    float l = lodOf( qx.yx * k, qy.yx * k );
+    m = mix( wide, textureLod( uPat, at, l ), near );
+    ${tier === 'low' ? '' : `if ( hand > 0.0 && face < 0.5 ) b = textureLod( uPat, at * vec2( 3.3, 3.7 ) + 0.37, l + 1.8 );`}
+  }
+  ${far ? '' : `if ( face > 0.0 ) {
+    k = vec2( 0.0172, 0.049 );
+    /* bent by the slow one, or the same stroke comes round every few strides */
+    vec2 at = q * k + vec2( wide.r * 0.4, slow * 0.3 + q.x * uReef.w * 0.009 );
+    float l = lodOf( qx * k, qy * k );
+    m = mix( m, textureLod( uPat, at, l ), face );
+    ${tier === 'low' ? '' : 'if ( hand > 0.0 && face >= 0.5 ) b = textureLod( uPat, at * vec2( 4.6, 2.7 ) + 0.37, l + 1.8 );'}
+  }`}
+  ${tier === 'low' ? 'b = m;' : `/* the small one is by the lens only, and lets go where the marks turn */
+  hand *= abs( 2.0 * face - 1.0 );
+  b = mix( m, b, hand );`}
+  float calm = 2.0 * face - 1.0;
+  calm *= calm;
+  float mark = calm * mix( ( m.g - 0.55 ) * 0.9, ( m.b - 0.38 ) * ( 0.45 + 0.75 * smoothstep( -0.14, 0.2, slow ) ), face );
+  float grain = ${tier === 'low' ? '0.0' : '( mix( b.g, b.b, face ) - 0.45 ) * hand'};
 
   /* LIGHT THROUGH THE WAVE: a sheet between the lens and the sun is lit,
    * and is the more lit the nearer the lens looks at the sun */
   float toSun = dot( dir, uSun );
-  float through = thin * ( 0.42 + 0.58 * smoothstep( -0.35, 0.85, toSun ) );
+  float through = thin * ( 0.44 + 0.56 * smoothstep( -0.35, 0.85, toSun ) );
   float lit = max( 0.0, dot( n, uSun ) );
-  /* in a barrel the wall has the light of its own roof on it, broken up as it
-   * is by moving water: the pattern counts for more there, or half the
-   * picture is one flat dark */
-  float t = 0.17 + 0.2 * clamp( hi, 0.0, 1.0 ) + 0.62 * through + 0.12 * lit + chop * ( 0.16 + 0.55 * shade ) - 0.19 * shade * ( 1.0 - thin );
-  /* the steps, cut by hand: each edge is the pattern's */
-  vec3 col = mix( uDeep, uNavy, cut( 0.09, t ) );
-  col = mix( col, mix( uNavy, uBlue, 0.55 ), cut( 0.2, t + ( b.b - 0.5 ) * 0.03 ) );
-  col = mix( col, uBlue, cut( 0.29, t + ( b.b - 0.5 ) * 0.05 ) );
-  col = mix( col, mix( uBlue, uTeal, 0.6 ), cut( 0.38, t + ( b.b - 0.5 ) * 0.06 ) );
-  col = mix( col, uTeal, cut( 0.47, t + ( b.b - 0.5 ) * 0.07 ) );
-  col = mix( col, mix( uTeal, uGreen, 0.65 ), cut( 0.57, t + ( b.b - 0.5 ) * 0.08 ) );
-  col = mix( col, uGreen, cut( 0.67, t ) );
-  col = mix( col, mix( uGreen, uGlow, 0.7 ), cut( 0.78, t ) );
-  col = mix( col, uGlow, cut( 0.89, t ) );
+  /*
+   * HOW LIGHT THE WATER IS, one number, and it is cut into flat inks below. Up
+   * a face it climbs, dark at the foot, and the strokes are laid over the climb:
+   * so every edge between two inks is drawn out into tongues that hang down the
+   * face and come to a point. In a barrel they are the ribs of light the roof
+   * has on it, and count for twice as much, or half the picture is one dark.
+   */
+  float t = mix( 0.2 + 0.1 * lit + mark * 0.24 + grain * 0.05,
+    0.058 + 0.31 * smoothstep( -0.05, 1.0, hi ) + 0.56 * through + 0.08 * lit + mark * ( 0.17 + 0.2 * shade + 0.16 * thin ) + grain * 0.06 + slow * 0.08, face );
+  float ew = clamp( fwidth( t ) * 0.8, 0.0015, 0.12 );
+  vec3 col = mix( uDeep, uNavy, step2( 0.1, t, ew ) );
+  col = mix( col, mix( uNavy, uBlue, 0.55 ), step2( 0.18, t, ew ) );
+  col = mix( col, uBlue, step2( 0.275, t, ew ) );
+  col = mix( col, mix( uBlue, uTeal, 0.62 ), step2( 0.365, t, ew ) );
+  col = mix( col, uTeal, step2( 0.46, t, ew ) );
+  col = mix( col, mix( uTeal, uGreen, 0.65 ), step2( 0.56, t, ew ) );
+  col = mix( col, uGreen, step2( 0.67, t, ew ) );
+  col = mix( col, mix( uGreen, uGlow, 0.7 ), step2( 0.79, t, ew ) );
+  col = mix( col, uGlow, step2( 0.9, t, ew ) );
+  ${bed ? BED_COLOUR : ''}
   /* glow runs over the paper's white where the sun is right behind it */
-  col *= 1.0 + 0.7 * through * smoothstep( 0.5, 0.98, toSun );
+  col *= 1.0 + 0.45 * through * smoothstep( 0.5, 0.98, toSun );
+  ${far ? '' : `/* a few long pale lines the light runs up, where the water is dark */
+  float run = cut( 0.56, m.b * 0.62 + ${tier === 'low' ? '0.02' : 'b.b * 0.2 - 0.06'} + slow * 0.2 ) * face * near * ( 1.0 - smoothstep( 0.45, 0.7, t ) ) * ( 1.0 - 0.6 * shade );
+  col = mix( col, mix( uBlue, uTeal, 0.75 ) * 1.12, run * 0.5 );`}
 
-  /* the strokes: long pale brush marks the water is drawn up the face by */
-  ${far ? '' : `float face = smoothstep( 0.02, 0.2, hi ) * ( 1.0 - step( ${f(C_TIP)}, vU.w ) );
-  /* bent by the slow pattern, or the same stroke comes round every few metres */
-  vec4 pull = texture2D( uPat, vec2( q.x * 0.016 + wide.b, q.y * 0.083 + wide.g * 1.7 + a.b * 0.12 ) );
-  ${tier === 'low' ? '' : `float stroke = cut( 0.63, pull.g + 0.05 * ( b.b - 0.5 ) + 0.3 * ( wide.a - 0.45 ) );
-  col = mix( col, mix( uTeal, uGreen, clamp( t * 1.3, 0.0, 1.0 ) ), stroke * face * 0.42 * ( 1.0 - 0.85 * shade ) );`}
-  /* and the brush itself, seen close: a step lighter where the water is dark
-   * and a step darker where the sun is in it. It goes by fast beside a
-   * surfer, which is most of what says how fast they are going. */
-  float brush = cut( ${tier === 'low' ? '0.62, pull.r' : '0.56, mix( b.r, c.r, 0.6 * hand )'} + 0.8 * ( pull.g - 0.55 ) ) * face * near * ( 1.0 - 0.45 * shade );
-  float sunny = smoothstep( 0.45, 0.8, t );
-  col = mix( col, mix( col * 1.25 + vec3( 0.0, 0.03, 0.05 ), mix( uTeal, uGreen, 0.55 ), sunny ), brush * ( 0.4 + 0.2 * sunny ) );`}
-
-  /* THE SKY IN IT, in two flat steps, by how flat the lens lies to it */
+  /* THE SKY IN IT, in two flat inks, by how flat the lens lies to it: level
+   * dashes on the flat, and drawn up out of the trough they are its curve */
+  vec3 nn = normalize( n + vec3( mark, 0.0, m.r - 0.5 ) * ( 0.1 + 0.2 * near ) );
   float graze = 1.0 - max( 0.0, dot( nn, -dir ) );
-  float fres = graze * graze * graze * graze;
-  vec3 r = reflect( dir, nn );
-  vec3 sky = mix( uSkyLow, uSkyHigh, smoothstep( 0.02, 0.5, r.y ) );
-  float sun = max( 0.0, dot( normalize( vec3( r.x, abs( r.y ), r.z ) ), uSun ) );
-  sky = mix( sky, uSunC, 0.5 * smoothstep( 0.8, 0.99, sun ) );
-  float mirror = ( 0.34 * cut( 0.2, fres + chop * 0.25 ) + 0.34 * cut( 0.52, fres + chop * 0.3 ) + 0.2 * fres ) * ( 1.0 - 0.7 * thin ) * ( 1.0 - 0.7 * shade );
-  col = mix( col, sky, mirror );
-  /* the sun's road: hard little leaves of gold */
-  float spark = sun * sun;
-  spark *= spark;
-  spark *= spark;
-  float leaf = ${tier === 'low' ? 'a.b' : '0.5 * ( c.b + b.b )'};
-  col = mix( col, uSunC * 1.35, cut( 0.9, spark * 0.62 + leaf * 0.75 ) * ( 1.0 - 0.8 * shade ) * ( 1.0 - 0.6 * hi ) );
+  float fres = graze * graze;
+  fres *= fres;
+  float sees = fres + mark * mix( 0.36, 0.26, face ) + grain * 0.1;
+  float dull = ( 1.0 - 0.8 * thin ) * ( 1.0 - 0.75 * shade );
+  float es = clamp( fwidth( sees ) * 0.8, 0.0015, 0.2 );
+  col = mix( col, mix( col, mix( uSkyHigh, uSkyLow, 0.25 ), 0.5 ), step2( 0.2, sees, es ) * dull );
+  col = mix( col, mix( uSkyHigh, uSkyLow, 0.6 ), 0.86 * step2( 0.55, sees, es ) * dull );
 
-  /* FOAM: a web that fills in as there is more of it, then paper */
-  ${tier === 'low' ? 'float web = a.r * 0.65 + a.w * 0.35;' : 'float web = a.r * 0.42 + b.r * 0.36 + c.r * 0.22;'}
+  /* THE SUN'S ROAD: level dashes of pale gold, each on its own, and never so
+   * many that they are a plate of it. */
+  vec2 way = normalize( uSun.xz + 1e-4 );
+  float up = reflect( dir, nn ).y;
+  /* a stitch wide at the horizon, and wider and ragged toward the lens */
+  float low = max( 0.004, - dir.y );
+  float road = smoothstep( mix( 0.986, 0.915, smoothstep( 0.0, 0.3, low ) ), 1.0, dot( normalize( dir.xz ), way ) + ( mark + slow ) * 0.03 ) * ( 1.0 - smoothstep( 0.15, 0.75, abs( up - uSun.y ) ) );
+  road *= ( 1.0 - face ) * ( 1.0 - smoothstep( 0.2, 0.6, foam ) );
+  /* The strokes again, laid across the way the lens looks (to the nearest
+   * twenty fourth of a turn, or they would swim as it is turned), and as big as they need
+   * to be to stand so many pixels tall: a size of them for each doubling of what
+   * a pixel covers, and none where one size gives way to the next. So near the
+   * lens they are planks of light and at the horizon a row of stitches, where a
+   * pattern of one size would have run together into its own mean. What a pixel
+   * covers is worked out for level water, by how far and how low the lens looks
+   * at it: asked of the cloth it jumps from one triangle to the next, and the
+   * dashes were cut off along the triangles' sides. */
+  vec3 turned = dFdy( dir );
+  if ( road > 0.12 ) {
+    float deepIn = dist * length( turned ) / low;
+    float sz = log2( max( deepIn, 1e-4 ) * ( 90.0 + 130.0 * near + 420.0 * low ) ) + ( mark + slow ) * 0.9;
+    float full = floor( sz );
+    float turn = sz - full;
+    float tall = exp2( full );
+    float shape = log2( low * 1.2 ) + slow;
+    float longs = floor( shape + 0.5 );
+    float w2 = tall * exp2( longs );
+    vec2 at = vec2( q.x * uLook.y - q.y * uLook.x, dot( q, uLook ) ) / vec2( w2, tall ) + vec2( full * 0.37, uTime * 0.035 );
+    float leaf = textureLod( uPat, at, ${tile > 8 ? '1.4' : '0.6'} ).b;
+    leaf -= 0.5 * ( smoothstep( 0.9, 1.0, turn ) + 1.0 - smoothstep( 0.0, 0.1, turn ) + smoothstep( 0.44, 0.5, abs( shape - longs ) ) );
+    float gold = step2( 1.0 - 0.5 * smoothstep( 0.12, 0.9, road ), leaf, 0.08 );
+    col = mix( col, mix( uSunC, vec3( 1.0, 0.97, 0.86 ), 0.55 ) * 1.12, gold );
+  }
+
+  /* FOAM: lace that fills in as there is more of it, then paper */
+  float web = ${tier === 'low' ? 'm.r' : 'mix( m.r, b.r * 0.62 + m.r * 0.38, hand )'};
+  ${far ? '' : 'web = mix( web, m.b * 0.8 + 0.2 * b.b + 0.1, sheet * 0.8 );'}
   /* and where it is going out it goes by great ragged patches */
-  float want = clamp( foam + ( wide.a + wide.g - 0.95 ) * 3.4 * foam * ( 1.0 - foam ), 0.0, 1.0 );
-  /* caps, here and there on open water */
-  want = max( want, smoothstep( 0.66, 0.9, a.g ) * 0.36 * ( 1.0 - hi ) );
+  web *= 0.84;
+  float want = clamp( foam + ( wide.r + wide.g - 1.05 ) * 2.6 * foam * ( 1.0 - foam ), 0.0, 1.0 );
+  /* caps, here and there on open water, in drifts: a stroke's own thin middle */
+  want = max( want, smoothstep( 0.9, 0.95, m.b ) * smoothstep( 0.62, 0.66, m.g + slow * 0.6 ) * ( 1.0 - smoothstep( 0.0, 0.04, face ) ) * near * smoothstep( 60.0, 160.0, dist ) );
+  ${bed ? BED_FOAM : ''}
   float fm = web + want * 1.22 - 1.0;
-  float edge = cut( 0.0, fm + 0.075 );
-  float white = cut( 0.0, fm );
+  float ef = clamp( fwidth( fm ) * 0.8, 0.0015, 0.2 );
+  float edge = step2( -0.09, fm, ef );
+  float white = step2( 0.0, fm, ef );
   float solid = smoothstep( 0.55, 0.95, foam );
-  col = mix( col, mix( uLine, col, 0.45 ), ( edge - white ) * 0.75 * smoothstep( 0.02, 0.2, want ) );
-  /* THE PAPER IS HEAPED. Round lumps on round lumps, each with a lit side
-   * and a shaded one toward the lens, the way a print draws surf and a
-   * comic draws smoke, and a line where one stands in front of another. */
-  vec2 fq = q * vec2( 0.021, 0.024 ) + vec2( uTime * 0.01, 0.0 );
-  vec2 tw = vec2( uSun.x, uSun.z ) * 0.011;
-  float l0 = texture2D( uPat, fq ).a;
-  float bump = l0 - texture2D( uPat, fq + tw ).a;
-  ${tier === 'low' ? 'float l1 = l0;' : `vec2 gq = q * vec2( 0.055, 0.06 ) - vec2( 0.0, uTime * 0.02 );
-  float l1 = texture2D( uPat, gq ).a;
-  bump += 0.55 * ( l1 - texture2D( uPat, gq + tw * 1.6 ).a );`}
-  float up = 0.5 + 0.5 * n.y;
-  float tone = 0.4 + 1.7 * bump * ( 0.3 + 0.7 * solid ) + 0.24 * ( up - 0.55 ) + 0.2 * lit + 0.3 * through - 0.3 * shade + 0.5 * ( l0 - 0.42 ) * solid;
-  vec3 paper = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, cut( 0.3, tone ) );
-  paper = mix( paper, uFoam, cut( 0.52, tone ) );
-  paper *= mix( vec3( 1.0 ), uSunC * 1.12, 0.3 * lit + 0.25 * cut( 0.86, tone ) );
-  float crack = ( 1.0 - cut( 0.2, l0 * 0.75 + l1 * 0.25 ) ) * solid * near;
-  paper = mix( paper, uFoamShade * vec3( 0.42, 0.55, 0.85 ), crack * 0.75 );
-  col = mix( col, paper, white );
+  /* the water beside it has air in it, and is pale: a dark line there was a
+   * shadow, and foam a piece of torn paper lying over the sea */
+  col = mix( col, mix( mix( uTeal, uGreen, 0.5 ), uFoamShade, 0.45 ), ( edge - white ) * 0.6 * smoothstep( 0.02, 0.2, want ) );
+  if ( white > 0.0 ) {
+    /* THE PAPER IS HEAPED, three inks of it and the pen's line between two
+     * heaps: the pattern has them lit already */
+    ${far ? '' : 'solid *= 1.0 - sheet;'}
+    k = vec2( 0.034, 0.037 );
+    vec2 at = q * k + vec2( uTime * 0.01, 0.0 );
+    float l = lodOf( qx * k, qy * k );
+    float heap = textureLod( uPat, at, l ).a;
+    ${tier === 'low' ? '' : `if ( hand > 0.0 ) heap = mix( heap, heap * 0.5 + 0.5 * textureLod( uPat, at * 2.6 + 0.21, l + 1.4 ).a, hand );`}
+    float tone = mix( 0.5 + 0.25 * mark, heap, 0.35 + 0.65 * solid ) + 0.11 * ( n.y - 0.2 ) + 0.14 * lit + 0.16 * through - 0.2 * shade + slow * 0.1;
+    ${far ? '' : 'tone = mix( tone, 0.34 + 0.8 * m.b, sheet );'}
+    float et = clamp( fwidth( tone ) * 0.8, 0.004, 0.14 );
+    vec3 paper = mix( uFoamShade * vec3( 0.66, 0.76, 0.95 ), uFoamShade, step2( 0.24, tone, et ) );
+    paper = mix( paper, mix( uFoamShade, uFoam, 0.62 ), step2( 0.4, tone, et ) );
+    paper = mix( paper, uFoam * mix( vec3( 1.0 ), uSunC * 1.1, 0.25 * lit ), step2( 0.56, tone, et ) );
+    col = mix( col, paper, white );
+  }
 
   /* under a board: a soft dark, and it is what puts a surfer on the water */
-  for ( int i = 0; i < BLOBS; i ++ ) {
+  if ( dist < 220.0 ) for ( int i = 0; i < BLOBS; i ++ ) {
     if ( uBlob[ i ].w > 0.0 ) {
-      float d = length( ( vW - uBlob[ i ].xyz ) * vec3( 1.0, 0.8, 1.0 ) ) / uBlob[ i ].w;
+      float d = length( ( W - uBlob[ i ].xyz ) * vec3( 1.0, 0.8, 1.0 ) ) / uBlob[ i ].w;
       col *= 1.0 - 0.34 * ( 1.0 - smoothstep( 0.6, 1.0, d ) );
     }
   }
   /* the pen leaves the water alone: white water is a heap whose lines are
    * its own shading, a crest seen along itself came out as three edges, and
    * the paper's own steps are drawn harder than any line */
-  gl_FragColor = vec4( seaAir( col, vW ), ${GRASS_CODE.toFixed(2)} );
+  gl_FragColor = vec4( seaAir( col, W ), ${GRASS_CODE.toFixed(2)} );
 }
 `;
 
+/* The sea as a wheel round the lens, out to where the eye loses it: rings
+ * close together where the squeeze is and far apart past it. */
+function wheel() {
+  const rings = [0, 300, 700, 1000, 1200, 1400, 1700, 2100, 2700, 3600, 5200, 8000, 14000, 30000];
+  const n = 48;
+  /* the hub is off to one side: straight under a level lens it is on the plane
+   * of the lens itself, and a whole slice of the sea went with it */
+  const pos = [0.37, 0, 0.21];
+  const idx = [];
+  for (let k = 1; k < rings.length; k += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2;
+      pos.push(Math.cos(a) * rings[k], 0, Math.sin(a) * rings[k]);
+      const b = 1 + (k - 1) * n + i;
+      const c = 1 + (k - 1) * n + ((i + 1) % n);
+      if (k === 1) {
+        idx.push(0, c, b);
+      } else {
+        idx.push(b - n, c - n, b, c - n, c, b);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
 /*
  * `sky` is { sun (unit, to it), sunColor, low, high, fog, air, near, far,
- * mist }. Returns { group, uniforms, frame(t), blob(i, x, y, z, r), dispose }.
+ * mist }, `ink` a place's own of INK, `bed` what is under it: { x0, z0, size, n,
+ * d (depths, packed as ./real/ has them), dye, surge, edge, foam, shoal,
+ * shoalLit, coral, floor }, `end` how far either way down the line a wave is
+ * carried before it is let down into the sea (nothing, and it stops at Z_LINE).
+ * `bed.raw` is the depths as they are, a byte each, for a place that works its
+ * own out.
+ * Returns { group, uniforms, frame(t), cull(frustum, camera),
+ * blob(i, x, y, z, r), dispose }.
  */
-export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
+export function buildSea(brk, sky, {
+  low = false, anisotropy = 2, ink = null, bed = null, end = Z_LINE,
+} = {}) {
   const tier = low ? 'low' : 'high';
   const col2 = (hex) => ({ value: new THREE.Color(hex) });
-  /* two texels a point: x y foam thin, tx ty label shade */
+  /* Two texels a point: x y foam thin, tx ty label shade. A slice is ninety
+   * seven points with straight lines between, which is what the board rides, and
+   * the strokes up a face near the lens had an elbow at each: so the card has a
+   * point between every two, on the curve through them and their neighbours. It
+   * is a hand's breadth at most from the straight one. The lip's tip is an edge
+   * and stays one. */
   const table = (t) => {
-    const n = t.length / STRIDE;
-    const d = new Float32Array(n * 8);
-    d.set(t);
-    return numbers(d, COLS * 2, ROWS);
+    const d = new Float32Array(FINE * ROWS * STRIDE);
+    const way = new Float32Array(COLS * 2);
+    for (let r = 0; r < ROWS; r += 1) {
+      const p = (i) => (r * COLS + i) * STRIDE;
+      /* which way it is going at each: the shorter of the two lines there says
+       * most, or where wide columns meet narrow ones the curve has an elbow */
+      for (let i = 0; i < COLS; i += 1) {
+        const a = p(Math.max(0, i - 1));
+        const b = p(i);
+        const e = p(Math.min(COLS - 1, i + 1));
+        const l0 = Math.hypot(t[b] - t[a], t[b + 1] - t[a + 1]) + 1e-6;
+        const l1 = Math.hypot(t[e] - t[b], t[e + 1] - t[b + 1]) + 1e-6;
+        for (let c = 0; c < 2; c += 1) {
+          way[i * 2 + c] = (((t[b + c] - t[a + c]) / l0) * l1 + ((t[e + c] - t[b + c]) / l1) * l0) / (l0 + l1);
+        }
+      }
+      for (let i = 0; i < COLS; i += 1) {
+        const o = (r * FINE + i * 2) * STRIDE;
+        const b = p(i);
+        for (let c = 0; c < STRIDE; c += 1) {
+          d[o + c] = t[b + c];
+        }
+        if (i + 1 < COLS) {
+          const e = p(i + 1);
+          for (let c = 0; c < STRIDE; c += 1) {
+            d[o + STRIDE + c] = (t[b + c] + t[e + c]) / 2;
+          }
+          if (i > C_FOOT && i + 1 < C_BACK && i !== C_TIP && i + 1 !== C_TIP) {
+            const l = Math.hypot(t[e] - t[b], t[e + 1] - t[b + 1]) / 8;
+            d[o + STRIDE] += (way[i * 2] - way[i * 2 + 2]) * l;
+            d[o + STRIDE + 1] += (way[i * 2 + 1] - way[i * 2 + 3]) * l;
+          }
+        }
+      }
+    }
+    return numbers(d, FINE * 2, ROWS);
   };
   const uniforms = {
     uPitchT: { value: table(brk.tables.pitch) },
     uCrumbT: { value: table(brk.tables.crumble) },
-    uLinesT: { value: numbers(brk.lines, LINE_N, SET.length) },
+    uLinesT: { value: numbers(brk.lines, LINE_N, brk.set.length) },
     uSea: { value: new THREE.Vector4(brk.speed, brk.fall, brk.wavelength / 2, 0) },
-    uPat: { value: patternTexture(anisotropy) },
+    uReef: { value: new THREE.Vector4(brk.xIn, brk.spot.xDie, brk.spot.xEnd, brk.dir) },
+    uBend: { value: new THREE.Vector4(brk.spot.bow[0], brk.spot.bow[1], brk.zIn, brk.zOut) },
+    uPat: { value: patternTexture(low ? 256 : 512, sky.sun, anisotropy) },
     uTime: { value: 0 },
     uSun: { value: sky.sun.clone() },
     uSunC: col2(sky.sunColor),
@@ -485,94 +874,214 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
     uAir: { value: new THREE.Vector4(sky.near, sky.far, sky.mist, 0.96) },
     uBlob: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
     uHole: { value: new THREE.Vector4() },
+    uLook: { value: new THREE.Vector2(1, 0) },
   };
-  for (const [k, hex] of Object.entries(INK)) {
+  for (const [k, hex] of Object.entries({ ...INK, ...ink })) {
     uniforms[`u${k[0].toUpperCase()}${k.slice(1)}`] = col2(hex);
   }
+  if (bed) {
+    const depth = new THREE.DataTexture(bed.raw || Uint8Array.from(sheet(bed.d, bed.n, bed.n, 1)), bed.n, bed.n, THREE.RedFormat);
+    depth.magFilter = THREE.LinearFilter;
+    depth.minFilter = THREE.LinearFilter;
+    depth.needsUpdate = true;
+    uniforms.uBed = { value: depth };
+    uniforms.uBedAt = { value: new THREE.Vector4(bed.x0, bed.z0, 1 / bed.size, bed.dye || 0.16) };
+    uniforms.uSurge = { value: new THREE.Vector4(bed.surge || 1.2, bed.edge || 2, bed.foam || 0, 0) };
+    uniforms.uShoal = col2(bed.shoal || 0x1f8fb0);
+    uniforms.uShoalLit = col2(bed.shoalLit || 0x5fd0c8);
+    uniforms.uCoral = col2(bed.coral || 0x3f8a7c);
+    uniforms.uFloor = col2(bed.floor || 0xcfe6b8);
+  }
 
-  /* ONE WAVE'S CLOTH: columns by rows, laid by the shader */
-  const cols = [];
-  for (let i = 0; i < COLS; i += 1) {
-    if (!low || i % 2 === 0 || i === C_TIP || i === C_CREST) {
-      cols.push(i);
+  /* HALF A WAVE'S CLOTH, columns by rows, laid by the shader. The other half is
+   * the same rows, begun from the far end, so both are wound the one way. It is
+   * indexed in strips a few columns wide: a card keeps the last few points it
+   * worked out, and each of these is sixteen reads of a table. */
+  const past = end > Z_LINE ? 0.12 : 0;
+  const cloth = (fine, nz) => {
+    /* the columns there are, by how many of the card's to a step: few on the
+     * flat, most where the face turns up */
+    const cols = [];
+    for (const [to, by] of [[C_FOOT, 4], [C_FACE, 2], [C_ROOF, 1], [C_CREST, 2], [C_BACK, 3], [COLS - 1, 4]]) {
+      const from = cols.length ? cols.pop() : 0;
+      const n = Math.max(1, Math.round(((to - from) * 2) / (by * fine)));
+      for (let k = 0; k <= n; k += 1) {
+        cols.push(Math.round((from + ((to - from) * k) / n) * 2) / 2);
+      }
     }
-  }
-  const nz = low ? 96 : 200;
-  const nv = cols.length * (nz + 1);
-  const aCol = new Float32Array(nv);
-  const aRow = new Float32Array(nv);
-  const aReach = new Float32Array(nv);
-  let o = 0;
-  for (let j = 0; j <= nz; j += 1) {
-    for (const i of cols) {
-      aCol[o] = i;
-      aRow[o] = (j / nz) * 2 - 1;
-      aReach[o] = brk.reach[i];
-      o += 1;
+    const rows = Math.round(nz * (1 + past));
+    const pos = new Float32Array(cols.length * (rows + 1) * 3);
+    let o = 0;
+    for (let j = 0; j <= rows; j += 1) {
+      for (const i of cols) {
+        pos[o] = i;
+        pos[o + 1] = j / nz;
+        pos[o + 2] = (brk.reach[Math.floor(i)] + brk.reach[Math.ceil(i)]) / 2;
+        o += 3;
+      }
     }
-  }
-  const idx = new Uint32Array(nz * (cols.length - 1) * 6);
-  o = 0;
-  for (let j = 0; j < nz; j += 1) {
-    for (let i = 0; i < cols.length - 1; i += 1) {
-      const a = j * cols.length + i;
-      const b = a + cols.length;
-      idx[o] = a;
-      idx[o + 1] = a + 1;
-      idx[o + 2] = b;
-      idx[o + 3] = a + 1;
-      idx[o + 4] = b + 1;
-      idx[o + 5] = b;
-      o += 6;
+    const idx = new Uint16Array(rows * (cols.length - 1) * 6);
+    o = 0;
+    for (let from = 0; from < cols.length - 1; from += 8) {
+      const to = Math.min(cols.length - 1, from + 8);
+      for (let j = 0; j < rows; j += 1) {
+        for (let i = from; i < to; i += 1) {
+          const a = j * cols.length + i;
+          const b = a + cols.length;
+          idx[o] = a;
+          idx[o + 1] = a + 1;
+          idx[o + 2] = b;
+          idx[o + 3] = a + 1;
+          idx[o + 4] = b + 1;
+          idx[o + 5] = b;
+          o += 6;
+        }
+      }
     }
-  }
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
-  geo.setAttribute('aCol', new THREE.BufferAttribute(aCol, 1));
-  geo.setAttribute('aRow', new THREE.BufferAttribute(aRow, 1));
-  geo.setAttribute('aReach', new THREE.BufferAttribute(aReach, 1));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  const waves = new THREE.InstancedBufferAttribute(new Float32Array(LIVE * 4), 4);
-  waves.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('aWave', waves);
-  geo.instanceCount = LIVE;
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: frag(tier, false) });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'waves';
-  mesh.frustumCulled = false;
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const at = new THREE.InstancedBufferAttribute(new Float32Array(LIVE * 2 * 4), 4);
+    at.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aWave', at);
+    geo.instanceCount = 0;
+    return {
+      geo, at, n: 0, triangles: idx.length / 3, far: -rows / nz,
+    };
+  };
+  const sharp = anisotropy > 1 ? 2 : 1;
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT(end, past), fragmentShader: frag(tier, false, Boolean(bed), sharp, low ? 8 : 9) });
+  const near = low ? cloth(2, 50) : cloth(1, 92);
+  const off = low ? cloth(4, 25) : cloth(3, 48);
+  const [mesh, mesh2] = [near, off].map((c, i) => {
+    const m = new THREE.Mesh(c.geo, mat);
+    m.name = i ? 'waves far' : 'waves';
+    m.frustumCulled = false;
+    /* after the land, which hides a good part of it: water nobody sees is then
+     * thrown away by its depth and not by being painted over */
+    m.renderOrder = 2;
+    return m;
+  });
 
   /* THE SEA BEYOND: a ring of flat water to the horizon */
-  const ring = new THREE.PlaneGeometry(6400, 6400, 24, 24);
-  ring.rotateX(-Math.PI / 2);
-  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT, fragmentShader: frag('low', true) });
+  const ring = wheel();
+  /* over a lagoon the two meet under a quad's nose, so they are the one paint */
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: FAR_VERT, fragmentShader: frag(bed ? tier : 'low', true, Boolean(bed), sharp, low ? 8 : 9) });
   const sea = new THREE.Mesh(ring, farMat);
   sea.name = 'far sea';
   sea.frustumCulled = false;
-  sea.renderOrder = 1;
+  sea.renderOrder = 2;
 
   const group = new THREE.Group();
   group.name = 'sea';
-  group.add(mesh, sea);
+  group.add(mesh, mesh2, sea);
   const live = { first: 0, t: 0 };
+  const all = Array.from({ length: LIVE }, () => ({
+    k: NaN, j: 0, tk: 0, peel: 0, x: 0, d: 0, off: false, lo: true, hi: true,
+  }));
+  const order = [...all];
+  /*
+   * WHICH OF THEM ARE SENT, asked as the picture is drawn and of the lens it is
+   * drawn through. Half a wave is a box: from its peel to its end, and as wide
+   * as the water it owns. With no lens to ask, all of them.
+   */
+  const box = new THREE.Box3();
+  const bowAt = (z) => {
+    const v = (z - brk.spot.bow[1]) / 100;
+    return (brk.spot.bow[0] * v * v) / (1 + 0.12 * v * v);
+  };
+  const tall = brk.size.h * 1.5 + 4;
+  const [gone, back] = low ? COARSE.low : COARSE.high;
+  const put = (c, w, half) => {
+    c.at.setXYZW(c.n, w.j, w.tk, w.peel, half ? 0 : c.far);
+    c.n += 1;
+  };
+  function cull(frustum, eye, lens) {
+    if (lens) {
+      const e = lens.matrixWorld.elements;
+      const a = Math.round(Math.atan2(-e[10], -e[8]) / (Math.PI / 12)) * (Math.PI / 12);
+      uniforms.uLook.value.set(Math.cos(a), Math.sin(a));
+    }
+    near.n = 0;
+    off.n = 0;
+    for (const w of all) {
+      const c = Math.max(brk.zIn - 10, Math.min(brk.zOut + 25, w.peel));
+      const see = [true, true];
+      if (frustum) {
+        let d = Infinity;
+        for (let half = 0; half < 2; half += 1) {
+          /* half nought is the one at the low end of the world's z */
+          const up = half === (brk.dir > 0 ? 1 : 0);
+          const [z0, z1] = up ? [c, end] : [-end, c];
+          const b0 = bowAt(z0);
+          const b1 = bowAt(z1);
+          const mid = z0 < brk.spot.bow[1] && z1 > brk.spot.bow[1] ? 0 : b0;
+          const lo = Math.min(b0, b1, mid);
+          const hi = Math.max(b0, b1, mid);
+          const wide = brk.wavelength / 2 + 3;
+          box.min.set(w.x - wide - hi, -8, brk.dir > 0 ? z0 : -z1);
+          box.max.set(w.x + wide - lo, tall, brk.dir > 0 ? z1 : -z0);
+          see[half] = frustum.intersectsBox(box);
+          d = Math.min(d, box.distanceToPoint(eye));
+        }
+        w.off = d > (w.off ? back : gone);
+        w.d = d;
+      } else {
+        w.off = false;
+        w.d = 0;
+      }
+      [w.lo, w.hi] = see;
+    }
+    /* the nearest first, so what stands behind it is hidden before it is
+     * painted. They are in order but for the one or two the lens is among */
+    for (let i = 1; i < order.length; i += 1) {
+      for (let j = i; j > 0 && order[j].d < order[j - 1].d; j -= 1) {
+        [order[j], order[j - 1]] = [order[j - 1], order[j]];
+      }
+    }
+    for (const w of order) {
+      if (w.lo) {
+        put(w.off ? off : near, w, 0);
+      }
+      if (w.hi) {
+        put(w.off ? off : near, w, 1);
+      }
+    }
+    for (const [c, m] of [[near, mesh], [off, mesh2]]) {
+      c.geo.instanceCount = c.n;
+      m.visible = c.n > 0;
+      if (c.n) {
+        c.at.needsUpdate = true;
+      }
+    }
+  }
   const frame = (t) => {
     live.t = t;
     uniforms.uSea.value.w = t;
     uniforms.uTime.value = t % 3000;
     /* the oldest still in: the one whose crest has reached the sand */
-    const span = (X_BEACH + brk.wavelength * 0.5 - X_IN) / brk.speed;
+    const span = (brk.spot.xEnd - 10 + brk.wavelength * 0.5 - brk.xIn) / brk.speed;
     const first = Math.ceil((t - span) / brk.period);
     live.first = first;
+    const n = brk.set.length;
     for (let i = 0; i < LIVE; i += 1) {
       const k = first + i;
-      const n = SET.length;
-      waves.setXYZW(i, ((k % n) + n) % n, t - k * brk.period, brk.peelZ(k, t), k);
+      const w = all[i];
+      if (w.k !== k) {
+        w.k = k;
+        w.off = false;
+      }
+      w.j = ((k % n) + n) % n;
+      w.tk = t - k * brk.period;
+      w.peel = brk.raw.peelZ(k, t);
+      w.x = brk.crestX(k, t);
     }
-    waves.needsUpdate = true;
     const xOld = brk.crestX(first, t) + brk.wavelength / 2;
     const xNew = brk.crestX(first + LIVE - 1, t) - brk.wavelength / 2;
-    uniforms.uHole.value.set(xNew - 6, xOld - 6, Z_LINE - 0.5, 0);
+    uniforms.uHole.value.set(xNew - 6, xOld - 6, end - 0.5, 0);
   };
   frame(0);
+  cull(null, null);
   return {
     group,
     uniforms,
@@ -581,14 +1090,18 @@ export function buildSea(brk, sky, { low = false, anisotropy = 2 } = {}) {
     blob(i, x, y, z, r) {
       uniforms.uBlob.value[i].set(x, y, z, r);
     },
-    triangles: (idx.length / 3) * LIVE,
+    cull,
+    triangles: near.triangles * LIVE * 2,
     dispose() {
-      geo.dispose();
+      near.geo.dispose();
+      off.geo.dispose();
       ring.dispose();
       mat.dispose();
       farMat.dispose();
-      for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uPat']) {
-        uniforms[k].value.dispose();
+      for (const k of ['uPitchT', 'uCrumbT', 'uLinesT', 'uPat', 'uBed']) {
+        if (uniforms[k]) {
+          uniforms[k].value.dispose();
+        }
       }
     },
   };

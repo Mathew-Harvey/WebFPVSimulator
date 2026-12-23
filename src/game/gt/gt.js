@@ -1648,7 +1648,11 @@ export class GtGame {
   /* The best laps online, in the table's place when they are asked for, under
    * a word on which of the two lists this lap is for. */
   online(node) {
-    if (!this.env.board || this.here) {
+    if (!this.env.board) {
+      return;
+    }
+    if (this.here) {
+      node.append(make('p', 'gs-line', 'There is no world list here. Your best is kept on this machine.'));
       return;
     }
     const mode = modeOf(this.prefs.help);

@@ -144,7 +144,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import {
-  HILL_IDS, MAPS, mapById, onHill, onRing, onVenue,
+  HILL_IDS, MAPS, mapById, onHill, onRing, onVenue, onWave, SURF_SPOTS,
 } from './maps/registry.js';
 import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
@@ -560,8 +560,12 @@ MAP_MODULE_COUNT.dhridge = 24;
 for (const id of HILL_IDS.slice(2)) {
   MAP_MODULE_COUNT[id] = 41;
 }
-/* Ryujin Point (src/maps/surf/): every file under it. */
-MAP_MODULE_COUNT.surf = 10;
+/* Ryujin Point (src/maps/surf/): every file under it but the real breaks',
+ * which bring one that says where things are and one of ground each. */
+MAP_MODULE_COUNT.surf = 16;
+for (const id of Object.keys(SURF_SPOTS)) {
+  MAP_MODULE_COUNT[id] = id === 'surf' ? 16 : 19;
+}
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
 MAP_MODULE_COUNT.gtring = 38;
 /* and a circuit off a map has its own entry and its survey too, a drift place
@@ -611,7 +615,7 @@ const MAP_MODULE_PREFIX = {
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
   ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
-  surf: '/src/maps/surf/',
+  ...Object.fromEntries(Object.keys(SURF_SPOTS).map((id) => [id, '/src/maps/surf/'])),
   gtring: '/src/maps/gtring/',
   gteifel: '/src/maps/gtring/',
   gtparco: '/src/maps/gtring/',
@@ -677,7 +681,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set(['gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay', ...Object.keys(SURF_SPOTS), 'drift', 'dock', 'ekimae']);
 /* `side` is who is on the way: 'play', 'film', or nothing for a pilot who
  * only picked the place to fly in, who gets the page's own screen and none
  * of the driving tips (coverSide). */
@@ -5203,7 +5207,9 @@ export async function boot({ loading, bootStart, mapId }) {
     const dy = pose.py - mpHy;
     const dz = pose.pz - mpHz;
     const d2 = dx * dx + dy * dy + dz * dz;
-    /* The host's tag stays up however far: in a streamer room, the one the
+    /* A sea draws the nearest surfers of a full room, and one it does not
+     * draw has no tag over the place either.
+     * The host's tag stays up however far: in a streamer room, the one the
      * viewers came to find. So does the tag of the pilot being watched. */
     if (drawn && (!gone || pose.quiet < 5000 || ovOn || id === watchId)) {
       mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
@@ -5479,7 +5485,8 @@ export async function boot({ loading, bootStart, mapId }) {
       loadTogether().then((t) => t && t.quickBall(entry));
     };
     ui.onJoinCode = (code) => {
-      loadTogether().then((t) => t && t.joinCode(code));
+      /* No code: a pad's press on Join, asking for somewhere to type one. */
+      loadTogether().then((t) => t && (code ? t.joinCode(code) : t.fromGate('code')));
     };
     ui.onRooms = (way) => {
       loadTogether().then((t) => t && t.openLobby(way));
@@ -11007,9 +11014,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || onHill(view.id) || view.id === 'surf' || onRing(view.id) || onVenue(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || onHill(view.id) || onWave(view.id) || onRing(view.id) || onVenue(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'surf' ? 'Ryujin Point' : onHill(view.id) || onRing(view.id) || onVenue(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : onHill(view.id) || onWave(view.id) || onRing(view.id) || onVenue(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;
@@ -12941,7 +12948,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A race is on and this page came in after the lights: it films from its
      * quad, and the car waits for the round to end. */
     if (!from && together && together.roundWatch && together.roundWatch()) {
-      mpSay(RIDE_FILM_ONLY, 4500);
+      mpSay(rideFilmSays(), 4500);
       return;
     }
     rideLoading = true;
@@ -13046,6 +13053,8 @@ export async function boot({ loading, bootStart, mapId }) {
         at.post.flatPen(true);
       }
       ui.riding = true;
+      /* its panel on the Mini games page, where Leave lands */
+      ui.ridingCard = { gt: 'mg-gtring', drift: 'mg-drive', surf: 'mg-surf' }[rideGame.rig && rideGame.rig.game] || (onWave(ui.settings.map) ? 'mg-surf' : 'mg-dhsteps');
       document.body.classList.add('is-riding');
       /* at the wheel of a car, a wheel is not also the quad's sticks */
       input.driving = document.body.classList.contains('is-gt') || document.body.classList.contains('is-driving');
@@ -13190,7 +13199,10 @@ export async function boot({ loading, bootStart, mapId }) {
   };
   /* A room's rounds, for a rider: back to the top when one is counted in,
    * and the gate drops at GO. And, once a room, how to get on a bike. */
-  const roomSea = () => ((performance.now() - together.boardToLocal(0)) / 1000) % 5400;
+  const roomSea = () => {
+    const b = view && view.downhill && view.downhill.brk;
+    return ((performance.now() - together.boardToLocal(0)) / 1000) % (b && b.set ? 60 * b.period * b.set.length : 5400);
+  };
   /* The round this rider has been counted into: the room, the round's number
    * and its GO. The number alone was not enough: every room starts at one,
    * and so does a room the board has rebuilt, so the first race of the next
@@ -13263,12 +13275,22 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideToldRoom = '';
   /* Said once a round to a page that came in after the lights. */
   let rideToldFilm = false;
-  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
+  /* What is on, for a page that came in on it, and that it is over: in the
+   * words of the game it is. */
+  const RIDE_FILM = {
+    car: ['A race is on.\nFilm it from your quad: B gets you a car when it is over.', 'That race is over.\nPress B to drive in the next one.'],
+    drift: ['A round is on.\nFilm it from your quad: B gets you a car when it is over.', 'That round is over.\nPress B to drive in the next one.'],
+    bike: ['A race is on.\nFilm it from your quad: B gets you a bike when it is over.', 'That race is over.\nPress B to ride in the next one.'],
+    surf: ['A heat is on.\nFilm it from your quad: B gets you a board when it is over.', 'That heat is over.\nPress B to surf in the next one.'],
+  };
+  const rideFilmSays = (over = 0) => RIDE_FILM[onHill(view.id) ? 'bike' : onWave(view.id) ? 'surf' : view.downhill.kind === 'drift' ? 'drift' : 'car'][over];
+  let rideFilmAt = 0;
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
     /* A sea is the same sea for everybody in the room: seconds on the board's
-     * clock, going round every hour and a half, a whole number of sets. */
+     * clock, going round every sixty sets of the spot, about an hour and a
+     * half: a whole number of them, or the wave under everybody is another. */
     if (view && view.downhill && view.downhill.clock) {
       view.downhill.clock.share = room ? roomSea : null;
     }
@@ -13282,11 +13304,20 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const watch = Boolean(together.roundWatch && together.roundWatch());
     if (!watch) {
+      /* and the way in, once it is over: nothing said it */
+      if (rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+        mpSay(rideFilmSays(1), 6000);
+      }
       rideToldFilm = false;
+      rideFilmAt = 0;
     } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
-      rideToldFilm = true;
+      /* after the room's own welcome, which lies over this line */
+      rideFilmAt = rideFilmAt || performance.now() + 5000;
       rideToldRoom = room.code;
-      mpSay(RIDE_FILM_ONLY, 6000);
+      if (performance.now() > rideFilmAt) {
+        rideToldFilm = true;
+        mpSay(rideFilmSays(), 6000);
+      }
     }
     if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */
@@ -16821,6 +16852,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (ui.settings.sound) {
         audio.wake();
       }
+      audio.hush(false);
       /* The experimental timer loop was stopped below when the page hid;
        * back on screen it resumes, and its first frame reads the same
        * capped dt an rAF return does, because prevWall was left alone. */
@@ -16846,6 +16878,7 @@ export async function boot({ loading, bootStart, mapId }) {
     audioRpm[2] = 0;
     audioRpm[3] = 0;
     audio.update(audioRpm, 0);
+    audio.hush(true);
     /*
      * A HIDDEN TAB PAUSES, THE WAY EVERY OTHER GAME DOES.
      *

@@ -66,6 +66,7 @@ uniform sampler2D uRlSpot;
 uniform vec4 uRlBox;
 uniform float uRlT;
 varying vec4 vDhKind;
+varying vec4 vDhRel;
 /* Grass, wood, rock, road and water. st is how steep, m the pen's mark for
  * it: { which drawing, how big, how heavy, how big far off }. */
 vec3 rlHill( vec4 n1, vec4 n2, float st, vec4 GR, vec4 RK, vec4 DT, out vec4 m ) {
@@ -129,7 +130,9 @@ const HILL = () => (I) => `
     c = dhMark( c, uv, m.x, m.y, m.z, m.w );`;
 
 /* vDhAt is how far left of the line, half of what is ridden, where the wheels
- * go, and how far down; vDhKind how much of it is grass, slab, boards, loam. */
+ * go, and how far down; vDhKind how much of it is grass, slab, boards, loam;
+ * vDhRel is ./relief.js's: how deep in the rut, how loose, how high,
+ * and how far it leans to the sun. */
 const TRAIL = (T) => (I, low) => `
     float d = vDhAt.x;
     float x = d - vDhAt.z;
@@ -154,7 +157,9 @@ const TRAIL = (T) => (I, low) => `
     } else {
       vec2 w1 = texture( uDhLand, vec2( s / 47.0, 0.37 ) ).rg;
       float turfy = vDhKind.x;
-      float loose = 1.0 - dhE( e - 0.45 - 0.9 * n1.g + 0.4 * n2.r, 0.02 );
+      /* what is thrown out of a corner lies in clods along the outside */
+      float thrown = dhE( vDhRel.y * 1.5 + ( n2.r - 0.5 ) * 0.9 + ( n1.g - 0.5 ) * 0.5 - 0.62, 0.02 );
+      float loose = max( thrown, 1.0 - dhE( e - 0.45 - 0.9 * n1.g + 0.4 * n2.r, 0.02 ) );
       float worn = 1.0 - dhE( abs( x ) - 0.55 + 0.35 * turfy - ( n1.r - 0.5 ) * 0.9 - ( n2.r - 0.5 ) * 0.42, 0.02 );
       vec3 base = mix( ${col(T.dirt)}, ${col(T.loam)}, vDhKind.w );
       c = dhTones( base, n1.r * 0.45 + n2.g * 0.55 );
@@ -164,7 +169,7 @@ const TRAIL = (T) => (I, low) => `
       for ( int k = 0; k < ${low ? 1 : 2}; k ++ ) {
         float side = float( k ) * 2.0 - 1.0;
         float r = x - side * 0.17 - ( k == 0 ? w1.r - 0.5 : w1.g - 0.5 ) * 1.5 - ( n2.g - 0.5 ) * 0.07;
-        float on = smoothstep( 0.36, 0.46, k == 0 ? w1.g : w1.r ) * ${f(T.ruts)};
+        float on = smoothstep( 0.36, 0.46, k == 0 ? w1.g : w1.r ) * ${f(T.ruts)} * ( 1.0 - 0.8 * vDhRel.x ) * ( 1.0 - thrown );
         float a = abs( r );
         float core = ( 1.0 - dhE( a - 0.052, 0.006 ) ) * on;
         float lip = ( 1.0 - dhE( abs( r + 0.085 ) - 0.026, 0.006 ) ) * on;
@@ -172,8 +177,22 @@ const TRAIL = (T) => (I, low) => `
         c *= 1.0 - core * ( 0.4 + 0.2 * tread );
         c *= 1.0 + 0.22 * lip;
       }
+      /* THE RUT ITSELF, which is damp at the bottom and has the last wheel's
+       * knobs pressed in it */
+      float damp = dhE( vDhRel.x + ( n2.g - 0.5 ) * 0.5 - 0.34, 0.03 );
+      float tx = abs( x + ( w1.r - 0.5 ) * 0.22 );
+      float knob = step( 0.5, fract( s * 13.0 + tx * 9.0 ) ) * ( 1.0 - step( 0.055, tx ) ) * step( 0.008, tx ) * ( 1.0 - smoothstep( 0.02, 0.06, px ) );
+      c = mix( c, c * vec3( 0.6, 0.57, 0.6 ) * ( 1.0 - 0.3 * knob ), damp * ( 1.0 - 0.6 * vDhKind.y ) );
+      /* THE SUN ON THE BUMPS, in flat steps with a hand's wandering edge: the
+       * side of each that is turned to it, the side that is not, and the top
+       * of what stands highest */
+      float lean = vDhRel.w - 0.502 + ( n2.r - 0.5 ) * 0.09 * smoothstep( 0.0, 0.05, abs( vDhRel.w - 0.502 ) );
+      float high = vDhRel.z - 0.333 + ( n2.r - 0.5 ) * 0.1;
+      c *= 1.0 + 0.17 * dhE( lean - 0.08, 0.02 ) + 0.1 * dhE( high - 0.24, 0.03 );
+      c *= mix( vec3( 1.0 ), vec3( 0.74, 0.7, 0.76 ), dhE( -0.06 - lean, 0.02 ) );
+      c *= mix( vec3( 1.0 ), vec3( 0.84, 0.81, 0.86 ), dhE( -0.17 - lean, 0.02 ) );
       /* stones: a few in the packed dirt, many in the loose */
-      float many = max( dhE( n1.g - ${f(1 - T.stones * 0.8)} - 0.08, 0.05 ) * ( 1.0 - worn * 0.6 ), 1.0 - smoothstep( 0.3, 1.1, e ) );
+      float many = max( max( dhE( n1.g - ${f(1 - T.stones * 0.8)} - 0.08, 0.05 ) * ( 1.0 - worn * 0.6 ), 1.0 - smoothstep( 0.3, 1.1, e ) ), thrown * 0.8 );
       c = mix( c, ${col(T.stone)} * ( 0.4 + 0.62 * n2.b ), n2.a * many );
       /* A SLAB or a bed of rock: planes of it, cracked, dust in the cracks */
       float rk = dhE( vDhKind.y + ( n1.r - 0.5 ) * 0.9 + ( n2.g - 0.5 ) * 0.3 - 0.52, 0.02 );
@@ -231,10 +250,11 @@ const FAR = (T) => (I, low) => `
     c = mix( c, ${col(0xeef2fa)}, dhE( sn, 0.03 ) );`;
 
 /*
- * Materials { hill, trail, far } for a real track. `spots` is ./spot.js's.
+ * Materials { hill, trail, far } for a real track. `spots` is ./spot.js's and
+ * `dirt` what the pen is told a trail is (../light.js).
  */
 export function realPaint({
-  id, low, anisotropy, sun, look, spots,
+  id, low, anisotropy, sun, look, spots, dirt = 0,
 }) {
   const T = { ...LOOK, ...(look || {}) };
   const tex = spots.texture(low ? 1 : 4);
@@ -247,11 +267,11 @@ export function realPaint({
     anisotropy,
     sun,
     uniforms,
-    vert: ['\nattribute vec4 dhKind;\nvarying vec4 vDhKind;\n', '\n  vDhKind = dhKind;\n'],
+    vert: ['\nattribute vec4 dhKind;\nattribute vec4 dhRel;\nvarying vec4 vDhKind;\nvarying vec4 vDhRel;\n', '\n  vDhKind = dhKind;\n  vDhRel = dhRel;\n'],
     head: HEAD(T),
     own: {
       hill: { body: HILL(T), tint: T.tint },
-      trail: { body: TRAIL(T), tint: 0x5a4a5e },
+      trail: { body: TRAIL(T), tint: 0x5a4a5e, code: dirt },
       far: { body: FAR(T), tint: T.tint },
     },
   });

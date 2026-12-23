@@ -400,7 +400,7 @@ export class Walls {
   }
 
   add(ax, az, bx, bz, r, soft = 0) {
-    const i = this.size;
+    const i = this.d.length / 6;
     this.d.push(ax, az, bx, bz, r, soft);
     this.stamp.push(0);
     const L = Math.max(1, Math.ceil(Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2) / (CELL * 0.5)));

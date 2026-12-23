@@ -34,7 +34,8 @@
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { answerQuadPicker, openPage } from '../tests/lib/page.js';
+import { answerQuadPicker, openPage as openOne } from '../tests/lib/page.js';
+import { ALL_MAPS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,6 +45,17 @@ const wanted = (name) => !only.size || only.has(name);
 const sleep = (ms) => new Promise((r) => {
   setTimeout(r, ms);
 });
+
+/* A map the web leaves to the Steam edition is asked for with the lock off. */
+const openPage = (o) => {
+  const map = (/[?&]map=([\w-]+)/.exec(o.url || '') || [])[1];
+  return openOne(ALL_MAPS.some((m) => m.id === map && m.steamOnly) ? { ...o, url: `${o.url}&unlock=1` } : o);
+};
+/* `--map=drift,surf`: a scene that goes round several, on those alone. */
+const onMap = (id) => {
+  const maps = (process.argv.find((a) => a.startsWith('--map=')) || '').slice(6);
+  return !maps || maps.split(',').includes(id);
+};
 
 let failures = 0;
 function check(name, cond, detail = '') {
@@ -1392,6 +1404,86 @@ async function sceneRideLoads() {
       check('nor for the ghost in the next run', two.length === 0 && await ev(`${R} return Boolean(r.ghost);`), `${two.length} ${two.slice(0, 6).join(', ')}`);
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+/*
+ * WHEN A GAME BREAKS, or does not come. A fault in the middle of one was a
+ * still picture with a row of words over it that nobody saw, a module that
+ * never arrived was a quad on the deck with none at all, and the pedal still
+ * held was the throttle the moment the driver was out. Said, with a way on
+ * from it, and the quad and the menus good after every one of them.
+ */
+async function sceneRideBreaks() {
+  const low = `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true }));`;
+  const box = "const d = document.querySelector('.name-dialog'); const says = d && !d.hidden ? d.innerText : ''; const press = (t) => [...d.querySelectorAll('button')].find((b) => b.textContent === t).click();";
+  const quiet = "return document.body.className.split(' ').filter((c) => /^is-(riding|gt|driving)$/.test(c)).length === 0 && !window.__ride() && !window.__ui.riding;";
+  for (const map of ['drift', 'surf', 'gtring', 'dhsteps'].filter(onMap)) {
+    console.log(`ridebreaks: a fault in the middle, on ${map}`);
+    const page = await openPage({ root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch`, seed: [low, 'performance.setResourceTimingBufferSize(4000);'] });
+    const { ev, until } = asks(page);
+    try {
+      check('?ride=1 is into the game, with no quad asked about', await until("return Boolean(window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none');", 170000));
+      check('and it is not left in the address', await ev("return !/ride=/.test(location.search);"));
+      const sets = await ev(`const at = (t) => performance.getEntriesByType('resource').filter((e) => e.name.includes(t)); const cover = at('/src/ui/ridecover.js')[0]; const map = at('/src/maps/${{ dhsteps: 'downhill' }[map] || map}/').map((e) => e.startTime); return { cover: cover ? Math.round(cover.responseEnd) : -1, map: map.length ? Math.round(Math.min(...map)) : -1 };`);
+      check('the map\'s files set off with the loading screen\'s, not after them', sets.map > 0 && sets.cover > 0 && sets.map <= sets.cover, JSON.stringify(sets));
+      await sleep(600);
+      /* the pedal down, and out from under it */
+      await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+      await sleep(400);
+      if (map !== 'surf') {
+        await ev("window.__ui.onRide('stop'); return 1;");
+        await sleep(2500);
+        check('out of it with W still held, the quad stays on the deck', await ev('return window.__craftState().landed === true;'));
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+        await sleep(300);
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+        check('and W pressed again flies it', await until('return window.__craftState().landed === false;', 15000));
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+        await ev("window.__ui.onRide('start'); return 1;");
+        check('back into the game', await until('return Boolean(window.__ride());', 30000));
+        await sleep(400);
+      }
+      await ev("const r = window.__ride(); r.frame = () => { throw new Error('made up fault'); }; return 1;");
+      check('a fault says so', await until(`${box} return /The game stopped/.test(says) && /Fly your quad/.test(says) && /Back to the menu/.test(says);`, 8000), await ev(`${box} return says;`));
+      check('with no word of the machine\'s own', await ev(`${box} return !/made up/.test(says) && !/made up/.test(document.getElementById('ui').innerText);`));
+      check('and the game is gone', await ev(quiet));
+      check('the fault is kept for a report', await ev("return window.__frameFault.message === 'made up fault';"));
+      await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+      await sleep(1000);
+      if (map === 'drift' || map === 'gtring') {
+        await ev(`${box} press('Fly your quad'); return 1;`);
+        await sleep(300);
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+        check('the quad flies after it', await until('return window.__craftState().landed === false;', 15000));
+        await page.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+      } else {
+        await ev(`${box} press('Back to the menu'); return 1;`);
+        check('the menu is a press away', await until("return window.__ui.screen === 'title' && window.__ui.onGate();", 10000), await ev('return window.__ui.screen;'));
+      }
+    } finally {
+      await page.close();
+    }
+  }
+  for (const [map, file, name] of [['drift', '*/game/drift/drive.js*', 'Drift Matsuri'], ['dhsteps', '*/game/ride.js*', 'Sakamichi Steps']].filter(([id]) => onMap(`${id}-gone`))) {
+    console.log(`ridebreaks: ${name}, and the game itself never arrives`);
+    const page = await openPage({ root: ROOT, width: 640, height: 360, url: '/index.html', seed: [low] });
+    const { ev, until } = asks(page);
+    try {
+      await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+      await page.cdp.send('Network.enable', {}, page.sessionId);
+      await page.cdp.send('Network.setBlockedURLs', { urls: [file] }, page.sessionId);
+      await ev(`const u = window.__ui; u.rideAsk = true; u.playMapGame('${map}', false); return 1;`);
+      check('it says so, by name', await until(`${box} return says.includes('${name} did not load') && /Try again/.test(says) && /Back/.test(says);`, 170000), await ev(`${box} return says || window.__ui.screen;`));
+      check('with the loading screen out of the way', await until("return getComputedStyle(document.getElementById('loading')).display === 'none';", 3000));
+      await page.cdp.send('Network.setBlockedURLs', { urls: [] }, page.sessionId);
+      await sleep(1000);
+      await ev(`${box} press('Try again'); return 1;`);
+      await sleep(3000);
+      check('Try again is in the game', await until('return Boolean(window.__ride && window.__ride());', 170000).catch(() => false), await ev('return location.search + " " + window.__ui.screen;'));
     } finally {
       await page.close();
     }
@@ -2929,6 +3021,66 @@ async function sceneGtTouch() {
  * src/ui/ui.js): the same rows, in the same order, with the same words.
  */
 const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Leave, While you play, Camera, (Help|Gears), ((Steady cam|Arrows on the road|Waves|Gears), )?((Your best beside you|Beside you), )?Film from a quad, Settings$/;
+
+/*
+ * THE REST OF THE SIMULATOR BESIDE THE GAMES: what a pilot who came to fly
+ * meets of them. Freestyle opens on places to fly in, a place picked from it
+ * loads behind the page's own screen and not a driving game's, a wheel on the
+ * desk is named where joysticks are chosen, and on a small phone the tag that
+ * says what a game is is not under the game's name.
+ */
+async function sceneFit() {
+  console.log('fit: the menus of a pilot who came to fly, on a small phone');
+  const page = await openPage({
+    root: ROOT,
+    width: 360,
+    height: 640,
+    url: '/index.html',
+    seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: 'low', graphicsAuto: false, airframe: '5inch', airframeAsked: true }));
+      const rig = { id: 'MOZA R9 Base (Vendor: 346e Product: 0002)', index: 0, connected: true, mapping: '', timestamp: 1, axes: [0, -1, -1, 0], buttons: [] };
+      navigator.getGamepads = () => [rig];
+      window.__dress = [];
+      document.addEventListener('DOMContentLoaded', () => {
+        const l = document.getElementById('loading');
+        new MutationObserver(() => window.__dress.push(l.className)).observe(l, { attributes: true, attributeFilter: ['class'] });
+      });`],
+  });
+  const { ev, until } = asks(page);
+  const up = (id) => `const m = window.__map ? window.__map() : null; return Boolean(m && m.ready && m.id === '${id}' && getComputedStyle(document.getElementById('loading')).display === 'none');`;
+  try {
+    await until('return Boolean(window.__shellReady && window.__ui && window.__ui.onGate());', 150000);
+    await ev("window.__ui.act('gate-games'); return 1;");
+    await sleep(1500);
+    const over = await ev(`const out = []; for (const c of document.querySelectorAll('.gate-page-games .gate-card')) { const k = c.querySelector('.gate-card-kicker'); const n = c.querySelector('.gate-card-name'); if (!k || !n || !k.offsetParent) continue; const a = k.getBoundingClientRect(); for (const e of [n, ...n.querySelectorAll('canvas')]) { const b = e.getBoundingClientRect(); /* the lettering's canvas has a margin of its own round the ink */ const top = e === n ? b.top : b.top + b.height * 0.12; if (top < a.bottom - 1) { out.push(n.textContent + ' ' + Math.round(a.bottom - top)); break; } } } return { cards: document.querySelectorAll('.gate-page-games .gate-card').length, out };`);
+    check('no name is over its card\'s tag at 360 by 640', over.cards > 5 && over.out.length === 0, `${over.cards} cards: ${over.out.join(', ')}`);
+    const stick = await ev("const u = window.__ui; u.act('controls'); await new Promise((q) => setTimeout(q, 300)); let r = u.items().find((i) => i.label === 'Choose joystick'); if (!r) { u.show('pilot'); r = u.items().find((i) => i.label === 'Choose joystick'); } return r ? r.note : u.screen;");
+    check('a wheel on the desk is named beside Choose joystick', /^MOZA R9 Base is for driving\./.test(stick), stick);
+    const list = await ev("const u = window.__ui; u.show('title'); u.act('way-freestyle-5inch'); for (let i = 0; i < 60 && !u.pickerLib; i += 1) await new Promise((q) => setTimeout(q, 250)); return u.pickerLib ? u.pickerLib.sortShelf(u.pickerEntries(), 'maps', 'rated').official.map((e) => e.item.action.slice(4)) : [u.screen];");
+    const games = new Set(ALL_MAPS.filter((m) => /^(gt|dh|surf$|drift$|dock$|ekimae$)/.test(m.id)).map((m) => m.id));
+    check('Freestyle opens on places to fly in, with the games\' tracks after them', list.length > 20 && list.slice(0, 20).every((id) => !games.has(id)) && list.some((id) => games.has(id)), list.join());
+    await ev("const u = window.__ui; window.__dress.length = 0; u.pickerAction('fly', u.pickerEntries().find((e) => e.item.action === 'map:dhsteps')); return 1;");
+    await answerQuadPicker(page, 12000).catch(() => {});
+    check('a hill picked to fly on is loaded', await until(up('dhsteps'), 170000));
+    const plain = await ev('return window.__dress;');
+    check('behind the page\'s own loading screen', !plain.some((c) => /is-ride/.test(c)), plain.join('|'));
+    const key = (type) => page.cdp.send('Input.dispatchKeyEvent', { type, key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 }, page.sessionId);
+    await until("return window.__ui.screen === 'flight' && window.__craftState().landed === true;", 15000);
+    await sleep(600);
+    check('and it waits on the deck, whatever the wheel\'s pedals say', await ev('return window.__craftState().landed === true;'));
+    await key('keyDown');
+    check('W flies it', await until('return window.__craftState().landed === false;', 15000), await ev('return window.__ui.screen;'));
+    await key('keyUp');
+    await ev("const u = window.__ui; u.act('title'); await new Promise((q) => setTimeout(q, 600)); window.__dress.length = 0; performance.clearResourceTimings(); u.rideAsk = true; u.playMapGame('surf', false); return 1;");
+    check('and a player on the way into the surf', await until(up('surf'), 170000), await ev('return window.__ui.screen;'));
+    const dressed = await ev('return window.__dress;');
+    check('has the game\'s', dressed.some((c) => /is-ride/.test(c)), dressed.join('|'));
+    const sets = await ev("const at = (t) => performance.getEntriesByType('resource').filter((e) => e.name.includes(t)); const cover = at('/src/ui/ridecover.js')[0]; const map = at('/src/maps/surf/').map((e) => e.startTime); return { cover: cover ? Math.round(cover.responseEnd) : -1, map: map.length ? Math.round(Math.min(...map)) : -1 };");
+    check('and the wave\'s own files did not wait for its picture', sets.map > 0 && sets.cover > 0 && sets.map <= sets.cover, JSON.stringify(sets));
+  } finally {
+    await page.close();
+  }
+}
+
 /* What every game on the ground has the same (docs/mini-games-pattern.md):
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */
@@ -3187,6 +3339,8 @@ try {
   if (wanted('ride')) await sceneRide();
   if (wanted('rideedges')) await sceneRideEdges();
   if (wanted('rideloads')) await sceneRideLoads();
+  if (wanted('ridebreaks')) await sceneRideBreaks();
+  if (wanted('fit')) await sceneFit();
   if (wanted('ridetouch')) await sceneRideTouch();
   if (wanted('drive')) await sceneDrive();
   if (wanted('drivetouch')) await sceneDriveTouch();

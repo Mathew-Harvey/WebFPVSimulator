@@ -1990,6 +1990,7 @@ export class Ride {
       G.bend = mix('bend');
       G.bar = mix('bar');
       G.v = this.editV;
+      G.braking = 0;
       G.s = s;
       G.distance = mix('dist');
       if (jump) {

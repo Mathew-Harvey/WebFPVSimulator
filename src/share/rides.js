@@ -228,6 +228,9 @@ const AGAIN_MS = [30000, 120000, 600000];
 let tries = 0;
 let timer = 0;
 let sending = false;
+/* How the last list drawn hears of it. Held by the list's own element and only
+ * lent to this file, because it reaches the whole game that list is of: held
+ * here, the car, its paint and its sounds stayed for as long as the page did. */
 let whenSent = null;
 
 export function owe(ride) {
@@ -260,8 +263,9 @@ export async function sendOwed() {
       try {
         const list = await put(ride);
         tries = 0;
-        if (whenSent) {
-          whenSent(ride, list);
+        const say = whenSent && whenSent.deref();
+        if (say) {
+          say(ride, list);
         }
       } catch (e) {
         if (e.code === 'AWAY') {
@@ -641,7 +645,7 @@ export function mountRideBoard({
     }
   };
   /* A post that waited for the board has gone up while this is on screen. */
-  whenSent = (ride, now) => {
+  host.whenSent = (ride, now) => {
     if (!gone() && ride.hill === course && ride.mode === mode) {
       list = now;
       state = 'here';
@@ -649,6 +653,7 @@ export function mountRideBoard({
       paint();
     }
   };
+  whenSent = new WeakRef(host.whenSent);
   paint();
   read().then(() => {
     if (gone() || !auto || !readPilotName() || owedOn(course, mode)) {

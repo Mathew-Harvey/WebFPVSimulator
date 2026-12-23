@@ -81098,3 +81098,16 @@ THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release 
 thrown away. A new check in the rideedges scene, which fails on the light before.
 
 LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.
+
+## 2026-12-23, NIGHT: A MAP THAT WAS LEFT STAYED IN MEMORY
+
+check:rounds, all four games and then again, failed on the bikes and on surf after the new spots were joined: 120 MB of script
+the first time on the bikes and 208 the second. Three things held a world after it was left, found by a heap snapshot:
+- three.js keeps its draw lists per scene and never empties the end of a list that got shorter, so the last map's meshes, their
+  materials and every picture on them stayed. The swap in src/main.js throws the lists away once the old map is disposed. This
+  was true of every map, a quad's as well, and is on the live site.
+- src/share/rides.js held the last results list so that a late post could be told to it, and with it the whole game it was of.
+  The list's own element holds it now and the file has a weak hold.
+- `window.__surf`, a hook no check used, held surf's world. Gone.
+After: 120 then 142, 73 then 90, 91 then 96, 107 then 109 MB, where GT's first was 175. No limit was moved. LATENCY: less to
+collect in flight, and the lists are made again on a map's first frame, behind the loading screen.

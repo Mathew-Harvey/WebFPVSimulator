@@ -4,8 +4,8 @@
  * read off the run that was just ridden and never a stock tip.
  *
  * The times are off the model itself (scripts/ride-check.js holds them to
- * it). Assisted with the pedal held down and nothing else is bronze and no
- * more. Silver needs the corners or the jumps, gold needs both. By hand the
+ * it). Assisted with the pedal held down and nothing else gets a rider down and
+ * wins nothing. The corners or the jumps are a medal, gold needs both. By hand the
  * same three are a rider who gets down, one who is quick, and one who takes
  * the inside line with the brakes late.
  *

@@ -217,7 +217,7 @@ const TAKE_MAX = 9000;
 const TAKE_MS = 33;
 const GHOST_MAX_MS = 600000;
 /* The splits written out on the results. */
-const SPLIT_LINES = 7;
+const SPLIT_LINES = 6;
 /* How long a radio's stick is held forward to press what is picked, ms. */
 const PRESS_MS = 450;
 /* The first runs are told more, by hand where to brake: this many, and how

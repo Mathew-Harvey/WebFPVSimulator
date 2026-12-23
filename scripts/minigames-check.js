@@ -1205,13 +1205,20 @@ async function sceneRideEdges() {
     await tap('w', 'KeyW', 87);
     await sleep(500);
     check('W on the results leaves them up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    const from = await pick();
     await tap('ArrowDown', 'ArrowDown', 40);
-    check('and Down is the next one along', await pick() === 'Watch your film', await pick());
+    const next = await pick();
     await tap('ArrowUp', 'ArrowUp', 38);
-    check('Ride again is picked first', await pick() === 'Ride again', await pick());
-    await hold({ steer: 1 });
-    await hold({ steer: 1 });
-    check('the bars over twice is the film', await pick() === 'Watch your film', await pick());
+    check('Down is the next one along and Up is back', next !== from && await pick() === from, `${from}, ${next}, ${await pick()}`);
+    for (let k = 0; k < 4 && await pick() !== 'Ride again'; k += 1) {
+      await tap('ArrowDown', 'ArrowDown', 40);
+    }
+    check('and Ride again is one of them', await pick() === 'Ride again', await pick());
+    /* the shared page's order: Ride again, Set up, the film, the way out */
+    for (let k = 0; k < 3 && await pick() !== 'Watch your film'; k += 1) {
+      await hold({ steer: 1 });
+    }
+    check('the bars over again and again come to the film', await pick() === 'Watch your film', await pick());
     await hold({ pedal: 1 });
     check('and the pedal opens it', await until(`${R} return Boolean(r.screen);`, 5000));
     await sleep(300);
@@ -1406,7 +1413,7 @@ async function sceneRideLoads() {
       await until('return Boolean(window.__ride())', 20000);
       await sleep(2500);
       /* the page before the ride, a kit picked on it, and the gate */
-      await ev(`${R} r.sheet.turn(r.rows().findIndex((q) => q.name !== 'Track' && q.turn), 1); return 1;`);
+      await ev(`${R} r.sheet.turn((r.rows ? r.rows() : r.rowsOf()).findIndex((q) => q.name !== 'Track' && q.turn), 1); return 1;`);
       await sleep(600);
       check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
       await ev(`${R} window.__made.length = 0; r.setDown(); return 1;`);
@@ -1577,7 +1584,8 @@ async function sceneRideTouch() {
       await ev(`${R} window.__real = r.read; r.read = () => Object.assign(r.sticks, { pedal: r.edit ? 0 : 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); r.restart(); r.held = false; let n = 0; while (r.state !== 'done' && n < 9000) { r.frame(16.67, null, false); n += 1; } r.read = window.__real; r.held = true; return 1;`);
       await sleep(900);
       const res = await ev("const p = document.querySelector('.ride-done'); const q = p.getBoundingClientRect(); const bad = [...p.querySelectorAll('button, select, .ride-medals span, .gs-line')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.top < 0 || b.bottom > innerHeight || b.left < q.left || b.right > q.right); }).map((e) => e.textContent.slice(0, 20)); return [p.hidden, bad, p.scrollHeight - p.clientHeight, p.querySelectorAll('.ride-medals .is-won').length];");
-      check('the results fit the glass whole, with the bronze a held pedal is worth', !res[0] && res[1].length === 0 && res[2] <= 1 && res[3] === 1, JSON.stringify(res));
+      /* and no medal: the pedal alone gets a rider down, not onto the list */
+      check('the results fit the glass whole, and a held pedal wins no medal', !res[0] && res[1].length === 0 && res[2] <= 1 && res[3] === 0, JSON.stringify(res));
       await ev(`${R} r.restart(); return 1;`);
       await sleep(300);
       check('Pause is on the glass', await tap('.touch-pause'));

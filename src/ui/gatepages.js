@@ -70,7 +70,7 @@ const HAND = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
  * a phone and five on the solo page's small panel, and the box they stood in
  * went over the panel's own name (2026-12-23).
  */
-const MINI_LINE = 'Race cars, drift cars, bikes, big waves, dogfights and more. Alone or with friends.';
+const MINI_LINE = 'Cars, bikes, big waves and dogfights. Alone or with friends.';
 
 /*
  * The cover's panels. Multiplayer is the wider one and wears the NEW

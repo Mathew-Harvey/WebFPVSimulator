@@ -281,7 +281,7 @@ const CSS = `
 @media (max-height: 520px) {
   .name-dialog-box.qp-page.df-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
   .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; }
-  .tp { gap: 11px; padding: 9px 12px 11px; } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
+  .tp { gap: 11px; padding: 9px max(12px, env(safe-area-inset-right) - 6px) 11px max(12px, env(safe-area-inset-left) - 6px); } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
   .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }

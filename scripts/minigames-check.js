@@ -549,6 +549,17 @@ async function sceneMenu() {
     check('and Back is the cover, on Mini games', await until("const u = window.__ui; return u.gatePageNow() === 'cover' && (u.items()[u.cursor] || {}).card === 'games';", 5000));
     await ev("window.__ui.act('gate-solo'); return 1;");
     check('Fly solo has the Mini games door', await until("return window.__ui.gatePageNow() === 'solo' && window.__ui.items().some((i) => i.card === 'games')", 5000));
+    /* and in the windows a laptop's browser leaves, where three lines on a
+     * small panel pushed its name off the top of it */
+    for (const [w, h] of [[1366, 768], [1280, 720], [1366, 657], [1280, 585]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+      await until(`return innerWidth === ${w} && innerHeight === ${h};`, 5000);
+      await sleep(400);
+      const lost = await ev("return [...document.querySelectorAll('.gate-page-solo .gate-card')].filter((e) => { const n = e.querySelector('.gate-card-name').getBoundingClientRect(); return n.height < 10 || n.top < e.getBoundingClientRect().top + 12; }).map((e) => e.querySelector('.gate-card-name').textContent).join(', ');");
+      check(`every panel of Fly solo has its name on it, ${w} by ${h}`, lost === '', lost);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await until('return innerWidth === 1280;', 5000);
     await ev("window.__ui.act('gate-games'); return 1;");
     check('Mini games turns to its page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
     const cards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
@@ -2622,6 +2633,22 @@ async function sceneDriveTouch() {
       check('and a thumb taken away lets the hand brake go', await ev(`${R} return !r.touch.hand;`));
       await touch('touchEnd', []);
       await page.shot?.(`drivetouch-${w}`);
+      if (h < 480) {
+        /* A phone with a notch: Pause stands in from it, so what is beside
+         * Pause has to as well. Camera stood under it. */
+        await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 47, bottom: 21, right: 47 } }, page.sessionId);
+        await sleep(300);
+        const bad = await ev(`const all = [...document.querySelectorAll('.touch-pause, .dr-touch button')].filter((e) => e.offsetParent).map((e) => { const b = e.getBoundingClientRect(); return { n: e.textContent, l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+          const out = all.filter((q) => q.l < 46 || q.r > innerWidth - 46).map((q) => q.n + ' in the notch');
+          for (const q of all) for (const o of all) if (q !== o && !/Gas|Brake|Hand/.test(q.n) && q.l < o.r && o.l < q.r && q.t < o.b && o.t < q.b) out.push(q.n + ' over ' + o.n);
+          return all.length + ' buttons ' + out.join(', ');`);
+        check('beside a notch no button is in it or on another', bad === '6 buttons ', bad);
+        await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }, page.sessionId);
+      }
+      /* come to by a link to the map, never by the Mini games page */
+      await ev("window.__ui.act('pause'); window.__ui.show('paused'); window.__ui.act('title'); return 1;");
+      check('Leave is the Mini games page, on its card', await until("const u = window.__ui; return u.screen === 'title' && u.onGate() && u.gatePageNow() === 'games' && (u.items()[u.cursor] || {}).card === 'mg-drive';", 15000),
+        await ev("const u = window.__ui; return u.screen + ' ' + u.gatePageNow() + ' ' + (u.items()[u.cursor] || {}).card;"));
       const errs = pageErrors(page);
       check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
     } finally {
@@ -3773,7 +3800,7 @@ async function sceneHands(map, card, verb) {
   /* to the button with those words, the way it lies, and never past where the
    * light can go */
   const walk = async (H, to) => {
-    for (const k of ['down', 'right', 'right', 'right', 'down', 'left', 'left', 'left', 'up', 'right', 'right', 'right']) {
+    for (const k of ['down', 'right', 'right', 'right', 'right', 'down', 'left', 'left', 'left', 'left', 'up', 'right', 'right', 'right', 'right']) {
       if (await lit() === to) {
         return true;
       }
@@ -3864,7 +3891,7 @@ async function sceneHands(map, card, verb) {
       await sleep(500);
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
-      check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,)?Leave$/.test(has), has);
+      check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,)?(Change track,)?Leave$/.test(has), has);
       if (H === PAD && map === 'gtring') {
         /* the windows a laptop's browser leaves: twelve cars and the Post
          * button over the yellow one, which stood on top of it */

@@ -128,7 +128,9 @@ body.is-gt .df-hud { display: none !important; }
 /* A phone held upright: the pedals have the bottom to themselves, and the
  * speed is over them. */
 @media (orientation: portrait) and (max-width: 700px) { .gt.has-touch .gt-slip { top: 68px; } .gt.has-touch .gt-tower { top: 172px; } .gt.has-touch .gt-lights { top: 324px; } .gt.has-touch .gt-dash { right: 14px; margin-right: 0; bottom: 152px; transform-origin: 100% 100%; } .gt.has-touch .gt-tip { max-width: calc(100vw - 32px); width: calc(100vw - 32px); padding: 9px 12px; font-size: 14px; } .gt.has-touch .gt-tip, .gt.has-touch .gt-lights:not([hidden]) ~ .gt-tip { top: auto; bottom: 262px; } .gt-note { white-space: normal; width: max-content; max-width: calc(100vw - 40px); box-sizing: border-box; text-align: center; } }
-@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; } }
+@media (max-height: 480px) { .gt-flag { top: 58px; padding: 5px 12px; border-width: 3px; font-size: 14px; } .gt-which span { display: none; }
+  /* (and clear of the notch at either end: Pause steps in from it, on to Camera) */
+  .gt-touch { left: env(safe-area-inset-left); right: env(safe-area-inset-right); } .gt-slip, .gt-tower { left: max(16px, env(safe-area-inset-left)); } .gt-side.is-l { left: calc(192px + max(16px, env(safe-area-inset-left))); } .gt-side.is-r { right: max(60px, env(safe-area-inset-right)); } }
 @media (prefers-reduced-motion: reduce) { .gt-rush { display: none; } }
 `;
 

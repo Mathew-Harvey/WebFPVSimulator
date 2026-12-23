@@ -13046,6 +13046,8 @@ export async function boot({ loading, bootStart, mapId }) {
         at.post.flatPen(true);
       }
       ui.riding = true;
+      /* its panel on the Mini games page, where Leave lands */
+      ui.ridingCard = { gt: 'mg-gtring', drift: 'mg-drive', surf: 'mg-surf' }[rideGame.rig && rideGame.rig.game] || (ui.settings.map === 'surf' ? 'mg-surf' : 'mg-dhsteps');
       document.body.classList.add('is-riding');
       /* at the wheel of a car, a wheel is not also the quad's sticks */
       input.driving = document.body.classList.contains('is-gt') || document.body.classList.contains('is-driving');

@@ -1324,7 +1324,7 @@ const SURF_OFF_BOARD = 'The board keeps no runs for Ryujin Point, so a run flown
 /* Which Mini games card a filming map's game is: Drift Matsuri's round
  * is played on four other maps under their own cards. */
 function filmCard(map) {
-  return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : map === 'surf' ? 'mg-surf' : onRing(map) ? 'mg-gtring' : 'mg-drift';
+  return map === 'moto' ? 'mg-moto' : onHill(map) ? 'mg-dhsteps' : map === 'surf' ? 'mg-surf' : onRing(map) ? 'mg-gtring' : onVenue(map) ? 'mg-drive' : 'mg-drift';
 }
 
 /* Kamome Wharf, the same way. */
@@ -7010,6 +7010,8 @@ export class Ui {
     /* The downhill courses' ride mode (src/game/ride.js): whether the
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
+    /* and the panel of what they are riding (src/main.js) */
+    this.ridingCard = '';
     /* There are drift cars here, so there is one to drive (src/main.js). */
     this.driveCars = '';
     /* and it is a map a pilot made, with no battles on it to film: out of
@@ -25301,7 +25303,7 @@ export class Ui {
     }
     const game = was && was.game ? String(was.game) : '';
     if (game) {
-      this.gameLast = game === 'drift' ? filmCard(this.settings.map) : `mg-${game}`;
+      this.gameLast = game === 'drift' ? (this.riding && this.ridingCard) || filmCard(this.settings.map) : `mg-${game}`;
       this.quitToGames = true;
       this.act('title');
       this.quitToGames = false;
@@ -26062,7 +26064,7 @@ export class Ui {
         const game = Boolean(r && (r.ball || r.goats || r.drift || r.dogfight || r.ribbon || r.infected));
         if (game) {
           /* On the panel of the game just left. */
-          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? filmCard(this.settings.map)
+          this.gameLast = r.ball ? 'mg-ball' : r.goats ? 'mg-goats' : r.infected ? 'mg-infected' : r.drift ? (this.riding && this.ridingCard) || filmCard(this.settings.map)
             : r.ribbon ? 'mg-ribbon' : 'mg-dogfight';
         }
         if (this.onRoom) {
@@ -27179,8 +27181,11 @@ export class Ui {
      * to land on the menu of the way the game seated, a list with a Fly on
      * it that flew the empty stadium, unless the game had happened to
      * start from the Mini games page. */
+    /* (and out of a car, off a bike or a board: a friend's link, Try again and
+     * the pause of a map all put a rider on one without that page) */
+    const ridden = Boolean(this.riding && this.ridingCard);
     const fromGame = action === 'title' && (from === 'paused' || from === 'flight' || from === 'results')
-      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames)
+      && this.roomsOn && (Boolean(this.dogfight) || Boolean(this.quitToGames) || ridden
         || (this.gatePage === 'games' && Boolean(this.gameLast)));
     if (action === 'title' && this.dogfight && (from === 'paused' || from === 'flight' || from === 'results')) {
       this.dogfight = null;
@@ -27196,6 +27201,9 @@ export class Ui {
       this.mode = null;
       this.craftGate = true;
       this.gatePage = 'games';
+      if (ridden) {
+        this.gameLast = this.ridingCard;
+      }
       this.gateTurn = 'back';
       this.setCursor(this.titleStop());
       this.renderMenu();

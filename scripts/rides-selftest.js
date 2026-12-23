@@ -62,14 +62,14 @@ const said = (p) => p.then(() => '', (e) => e.message);
 /* Every list there is, from the tracks themselves, and a result a good player
  * of it could have; a track with no line here is given ten minutes. */
 const GOOD = {
-  dhsteps: 88000, dhridge: 97000, gtring: 98000, gtparco: 118000, gtardennes: 149000, gteifelgp: 128000, gteifel: 421000,
+  dhsteps: 128000, dhridge: 137000, gtring: 98000, gtparco: 118000, gtardennes: 149000, gteifelgp: 128000, gteifel: 421000,
   gtreiho: 109000, gtmount: 131000, gtridge: 94000, gtnuit: 246000,
 };
 const TIMES = ALL_LISTS.filter((l) => !l.marks).flatMap((l) => [[l.id, 'assist', (GOOD[l.id] || 600000) + 3000], [l.id, 'manual', GOOD[l.id] || 600000]]);
 const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 143], [l.id, 'manual', 158]]);
 
 console.log('rides: numbers');
-check('a time is as good when it is no longer', asGood({ ms: 90000 }, { ms: 90000 }) && !asGood({ ms: 90001 }, { ms: 90000 }));
+check('a time is as good when it is no longer', asGood({ ms: 130000 }, { ms: 130000 }) && !asGood({ ms: 130001 }, { ms: 130000 }));
 check('marks are as good when they are no fewer', asGood({ points: 80 }, { points: 80 }) && !asGood({ points: 79 }, { points: 80 }));
 check('a row is read by the number it has', valueOf({ ms: 5 }) === 5 && valueOf({ points: 0 }) === 0);
 
@@ -120,7 +120,7 @@ console.log('rides: a board that is not well');
   });
   await new Promise((k) => stub.listen(0, '127.0.0.1', k));
   const at = `http://127.0.0.1:${stub.address().port}`;
-  const ride = { hill: 'dhridge', mode: 'assist', name: 'Rides test', flag: '', ms: 90000, crashes: 0 };
+  const ride = { hill: 'dhridge', mode: 'assist', name: 'Rides test', flag: '', ms: 130000, crashes: 0 };
   const away = /^The board is not answering\. Your best is saved here/;
   const from = Date.now();
   const [hang, broken, page, no, words, off, old] = await Promise.all([
@@ -197,33 +197,33 @@ if (!boardDir) {
       if (g === 0) {
         const third = (r) => said(postRide({ name: 'Third rider', crashes: 0, ...r }, at));
         check('a mark on a list of times is refused', /not a time/.test(await third({ hill: 'dhridge', mode: 'assist', points: 90 })));
-        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 90000 })));
+        check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 130000 })));
         /* WHOSE ROW. Sam posts; another Sam, on another machine, is not told
          * they are the first one, and the first is still known by the row. */
         const L = { course: 'dhridge', mode: 'manual' };
         globalThis.window = { location: { search: `?board=${encodeURIComponent(at)}`, hostname: 'localhost' }, addEventListener() {} };
         kept.set('webfpv.pilot.name', 'Sam');
-        const sam = { hill: 'dhridge', mode: 'manual', name: 'Sam', flag: '', ms: 96000, crashes: 0 };
+        const sam = { hill: 'dhridge', mode: 'manual', name: 'Sam', flag: '', ms: 136000, crashes: 0 };
         kept.set('webfpv.ride.owed.v1', '{}');
         owe(sam);
-        check('a post that waits for the board is kept', owedOn('dhridge', 'manual')?.ms === 96000);
+        check('a post that waits for the board is kept', owedOn('dhridge', 'manual')?.ms === 136000);
         await sendOwed();
         const seen = await readList(L);
-        check('and goes up once it answers', !owedOn('dhridge', 'manual') && seen.mine?.ms === 96000 && !seen.other && mineOn('dhridge', 'manual').id === seen.mine.id, JSON.stringify(seen.mine));
+        check('and goes up once it answers', !owedOn('dhridge', 'manual') && seen.mine?.ms === 136000 && !seen.other && mineOn('dhridge', 'manual').id === seen.mine.id, JSON.stringify(seen.mine));
         await sendOwed();
         check('and once only', (await fetchRides(L, at)).total === seen.total);
         const mineKept = kept.get('webfpv.ride.mine.v1');
         kept.delete('webfpv.ride.mine.v1');
-        const namesake = await readList({ ...L, best: { ms: 99000, crashes: 0 } });
+        const namesake = await readList({ ...L, best: { ms: 139000, crashes: 0 } });
         check('somebody else with the name is not shown the row as theirs', !namesake.mine && namesake.other?.name === 'Sam', JSON.stringify(namesake.mine));
-        const early = await readList({ ...L, best: { ms: 96000, crashes: 0 } });
+        const early = await readList({ ...L, best: { ms: 136000, crashes: 0 } });
         check('a row posted before ids were kept is known by its number', early.mine?.name === 'Sam' && Boolean(mineOn('dhridge', 'manual')));
         kept.set('webfpv.ride.mine.v1', mineKept);
         kept.set('webfpv.pilot.name', 'Samantha');
         check('and a rider who changes their name still has their row', (await readList(L)).mine?.name === 'Sam');
         const flagged = await postRide({ ...sam, flag: 'JP' }, at);
         check('a flag is changed on the row that is up', flagged.me.flag === 'JP' && flagged.me.id === seen.mine.id && !flagged.improved, JSON.stringify(flagged.me));
-        const phone = await postRide({ ...sam, name: 'Call 0412345678', ms: 95000 }, at).then(() => null, (e) => e);
+        const phone = await postRide({ ...sam, name: 'Call 0412345678', ms: 135000 }, at).then(() => null, (e) => e);
         check('a phone number is not a name, and is said to be the name', phone?.code === 'NAME' && /phone number/.test(phone.message), phone?.message);
         const soon = await postRide({ ...sam, hill: 'gtring', ms: 53999 }, at).then(() => null, (e) => e);
         check('a lap no car could do is refused, and says track', /track/.test(soon?.message || '') && !/course/.test(soon?.message || ''), soon?.message);
@@ -232,7 +232,7 @@ if (!boardDir) {
         const off = await fetch(`${at}/api/rides/${seen.mine.id}/remove`, { method: 'POST', headers: { authorization: 'Bearer rides-selftest-rides-selftest-rides' } });
         owe(sam);
         await sendOwed();
-        check('a result that was taken off does not come back by itself', off.ok && !(await fetchRides({ ...L, name: 'Sam' }, at)).me && mineOn('dhridge', 'manual').off === 96000 && !owedOn('dhridge', 'manual'), `${off.status}`);
+        check('a result that was taken off does not come back by itself', off.ok && !(await fetchRides({ ...L, name: 'Sam' }, at)).me && mineOn('dhridge', 'manual').off === 136000 && !owedOn('dhridge', 'manual'), `${off.status}`);
       }
     } finally {
       board.kill();

@@ -265,8 +265,8 @@ export const VENUES = {
       fill: { color: 0xa4bcec, intensity: 0.96, at: [-46, 34, -34] },
       bounce: { color: 0xe09a72, intensity: 0.4, at: [8, -18, 30] },
       hemi: { sky: 0xd2e0f2, ground: 0xc89a78, intensity: 1.5 },
-      fog: { color: 0xdbe2e6, near: 0.8, far: 1.5 },
-      mist: 0.7,
+      fog: { color: 0xdbe2e6, near: 1, far: 1.9 },
+      mist: 0.5,
       sky: {
         top: 0x6aa4c4, mid: 0xb4d4dc, haze: 0xfff0d6, bands: 26,
         cloud: 0xfffaf0, cloudOpacity: 0.7, cloudShade: 0xc4cedc, cloudShadeOpacity: 0.5,

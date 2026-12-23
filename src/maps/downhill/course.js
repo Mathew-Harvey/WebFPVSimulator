@@ -108,8 +108,9 @@ export function sc(t, out) {
  * through its lanes, down its stone stairs, along an alley under the
  * washing, over a tram and a canal, across the roof of the bathhouse,
  * through the arcade under the railway and the hall where the ice is kept,
- * and off the end of a loading dock. About 640 m, 72 m of fall: a minute,
- * near enough, where the first lay of it was 410 m and over in thirty five
+ * and off the end of a loading dock. 1,486 m and 140 m of fall, two minutes
+ * near enough: the owner's word of 2026-12-23 is that a track is a minute and
+ * a half to three and a half, and the first lay of it was over in thirty five
  * seconds.
  */
 const STEPS = {
@@ -128,7 +129,7 @@ const STEPS = {
     { len: 10, turn: -45, grade: 0.07, half: 2.6, berm: -1 },
     { len: 30, grade: 0.08, half: 1.6, alley: true, name: 'Noodle alley' },
     { len: 24, grade: 0.07, half: 2.4 },
-    { len: 26, grade: 0.07, half: 2.4, f: { kind: 'step', at: 7, ramp: 4, lip: 1.0, height: 2.4, land: 7 }, name: 'Garden wall' },
+    { len: 26, grade: 0.07, half: 2.4, f: { kind: 'step', at: 3, ramp: 4, lip: 0.5, height: 2.2, land: 9 }, name: 'Garden wall' },
     { len: 13, turn: 90, grade: 0.07, half: 2.6, berm: 1, name: 'Lantern corner' },
     { len: 22, grade: 0.4, half: 2.2, f: { kind: 'stairs', rise: 0.18 }, name: 'Long stairs' },
     { len: 12, grade: 0.05, half: 2.4 },
@@ -202,7 +203,8 @@ const STEPS = {
  * a start hut on the summit, a chute, a rock slab, wooden step downs, a
  * fire road gap, a canyon gap, a cliff drop, a deck of logs built out over
  * the slope, a run of boulders, two gaps one straight after the other and a
- * last jump into the finish arena. About 710 m, 130 m of fall.
+ * last jump into the finish arena. 1,798 m and 246 m of fall, two minutes
+ * and a quarter.
  */
 const RIDGE = {
   id: 'dhridge',
@@ -214,10 +216,10 @@ const RIDGE = {
     { len: 16, turn: 45, grade: 0.2, half: 2.6, berm: 1 },
     { len: 26, grade: 0.5, half: 3.0, slab: true, name: 'Red slab' },
     { len: 16, turn: -45, grade: 0.15, half: 2.6, berm: -1 },
-    { len: 30, grade: 0.12, half: 2.6, f: { kind: 'step', at: 6, ramp: 4, lip: 1.2, height: 4.5, land: 8 }, name: 'Timber step down' },
+    { len: 36, grade: 0.12, half: 2.6, f: { kind: 'step', at: 3, ramp: 4, lip: 0.7, height: 4.2, land: 12 }, name: 'Timber step down' },
     { len: 20, turn: 90, grade: 0.11, half: 2.6, berm: 1 },
     { len: 20, turn: 90, grade: 0.11, half: 2.6, berm: 1, name: 'Eagle turn' },
-    { len: 36, grade: 0.12, half: 2.2, forest: true, name: 'Pine chute' },
+    { len: 42, grade: 0.12, half: 2.2, forest: true, name: 'Pine chute' },
     { len: 32, grade: 0.1, half: 2.6, f: { kind: 'gap', at: 6, ramp: 5, lip: 1.4, gap: 12, depth: 4.5, land: 6, reach: 22 }, name: 'Fire road gap' },
     { len: 14, turn: -40, grade: 0.1, half: 2.6, berm: -1 },
     { len: 26, turn: 80, grade: 0.1, half: 2.6, berm: 1 },
@@ -248,7 +250,7 @@ const RIDGE = {
     { len: 36, grade: 0.08, half: 2.8, f: { kind: 'gap', at: 6, ramp: 5, lip: 1.5, gap: 13, depth: 7, land: 8, water: true, reach: 22 }, name: 'Waterfall gap' },
     { len: 16, turn: -35, grade: 0.1, half: 2.6, berm: -1 },
     { len: 16, turn: 35, grade: 0.1, half: 2.6, berm: 1 },
-    { len: 28, grade: 0.12, half: 2.6, f: { kind: 'step', at: 6, ramp: 4, lip: 1.1, height: 3.6, land: 8 }, name: 'Quarry step' },
+    { len: 28, grade: 0.12, half: 2.6, f: { kind: 'step', at: 3, ramp: 4, lip: 0.5, height: 3.2, land: 10 }, name: 'Quarry step' },
     { len: 20, turn: 90, grade: 0.11, half: 2.6, berm: 1 },
     { len: 34, grade: 0.14, half: 2.8, rocks: true, name: 'Quarry rocks' },
     { len: 20, turn: 90, grade: 0.11, half: 2.6, berm: 1 },

@@ -3468,7 +3468,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
       }
     }
-    together.driftReady(Boolean(g.film));
+    together.driftReady(Boolean(g.film), g.takeMs);
     const st = together.takeDrift();
     if (st) {
       g.heard(st, together.boardToLocal);
@@ -12857,7 +12857,7 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
-        mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
+        mpSay(view.downhill.words || view.downhill.rideTip || 'Film the rider, or press B to ride.\nOne on the track at a time: you take turns.', 7000);
       }
     }
     const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;

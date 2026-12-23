@@ -69,12 +69,19 @@ import { tr, trf } from '../i18n/i18n.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
-/* This browser's own bests, one a course a mode: { ms, splits }. */
+/* This browser's own bests, one a course a mode: { ms, splits }. A track laid
+ * out again is another track: a best with another number of splits in it was
+ * ridden on the old one, and nobody would ever beat it. */
 const BEST_KEY = 'webfpv.downhill.best2.';
 const PREF_KEY = 'webfpv.downhill.ride';
-function readBest(id, mode) {
+function readBest(id, mode, splits) {
   try {
-    const v = JSON.parse(localStorage.getItem(`${BEST_KEY}${id}.${mode}`) || 'null');
+    const key = `${BEST_KEY}${id}.${mode}`;
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    if (v && Array.isArray(v.splits) && v.splits.length !== splits) {
+      localStorage.removeItem(key);
+      return null;
+    }
     return v && v.ms > 0 && Array.isArray(v.splits) && v.splits.every(Number.isFinite) ? v : null;
   } catch (e) {
     return null;
@@ -206,6 +213,8 @@ const SHOT_MAX_MS = 6500;
 const TAKE_MAX = 9000;
 const TAKE_MS = 33;
 const GHOST_MAX_MS = 600000;
+/* The splits written out on the results. */
+const SPLIT_LINES = 7;
 /* What to try, said when the same place has thrown a rider twice. */
 const HINTS = {
   'Into the wall': 'Brake sooner, then steer',
@@ -320,7 +329,7 @@ export class Ride {
     };
     /* where the clock is split: the top of each feature the course names */
     this.marks = dh.course.zones.filter((z) => z.s0 > 20 && z.s0 < dh.course.finishS - 10).map((z) => ({ s: z.s0, name: z.name }));
-    this.best = readBest(this.course.id, this.mode);
+    this.best = readBest(this.course.id, this.mode, this.marks.length);
     this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.armGhost();
     this.gp = {};
@@ -690,7 +699,7 @@ export class Ride {
     this.prefs.mode = this.mode;
     writePrefs(this.prefs);
     this.model.mode = this.mode;
-    this.best = readBest(this.course.id, this.mode);
+    this.best = readBest(this.course.id, this.mode, this.marks.length);
     this.bestGhost = this.best && readGhost(this.course.id, this.mode, this.best.ms);
     this.next = null;
     this.armGhost();
@@ -1091,7 +1100,7 @@ export class Ride {
   queue(dtMs) {
     const R = this.env.room && this.env.room() ? this.bikes.guests : null;
     const T = this.turns;
-    if (!R || this.edit) {
+    if (!R) {
       T.clear();
     } else {
       const seat = this.env.seat ? this.env.seat() : null;
@@ -1107,7 +1116,8 @@ export class Ride {
       return;
     }
     const says = this.state !== 'wait' || !T.held ? ''
-      : (T.out ? trf('{0} is on the track. Your turn is next.', T.out.name) : trf('{0} drops in first: you went last.', T.held));
+      : (T.out ? (T.next ? trf('{0} is on the track. {1} goes next.', T.held, T.next) : trf('{0} is on the track. Your turn is next.', T.held))
+        : trf('{0} goes next. Your turn is coming.', T.held));
     if (this.turnSaid !== says) {
       const was = this.turnSaid;
       this.turnSaid = says;
@@ -1199,7 +1209,6 @@ export class Ride {
         if (this.state === 'wait' && m.v > 0.3) {
           this.state = 'run';
           this.watching = false;
-          this.turns.went();
           this.clockMs = 0;
           this.runMs = 0;
           if (this.sound) {
@@ -1772,15 +1781,19 @@ export class Ride {
       cell('To your best', delta(r.ms - r.was));
     }
     P.append(facts, this.medalRow(r.mode, r.ms), sheetNode('p', 'gs-line', coach(this.course.id, r)));
+    /* a two minute track is split at twenty places, which is right on the way
+     * down and a wall of numbers afterwards: SPLIT_LINES of them, evenly */
     const list = el('div', 'ride-p-splits');
-    this.marks.forEach((k, i) => {
-      if (r.splits[i] === undefined) {
-        return;
+    const n = this.marks.length;
+    const rows = Math.min(n, SPLIT_LINES);
+    for (let j = 1; j <= rows; j += 1) {
+      const i = Math.round((j * n) / rows) - 1;
+      if (r.splits[i] !== undefined) {
+        const line = el('div');
+        line.append(el('span', '', this.marks[i].name), el('b', '', fmt(r.splits[i])));
+        list.append(line);
       }
-      const line = el('div');
-      line.append(el('span', '', k.name), el('b', '', fmt(r.splits[i])));
-      list.append(line);
-    });
+    }
     const slot = el('div', 'ride-p-board', '');
     const go = sheetNode('div', 'gs-acts');
     go.append(press('Ride again', () => this.restart(), 'gs-go'));
@@ -1805,6 +1818,12 @@ export class Ride {
         this.pick = Math.max(0, this.picks.indexOf(b));
       },
     });
+    /* the next medal's rider is ridden now, over the film: at the gate it
+     * would be a held frame */
+    const next = nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0);
+    if (next) {
+      setTimeout(() => paceOf(this.course, this.mode, medalsOf(this.course.id, this.mode, this.best ? this.best.ms : 0), this.marks), 600);
+    }
     if (this.env.board) {
       this.env.board({
         host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,

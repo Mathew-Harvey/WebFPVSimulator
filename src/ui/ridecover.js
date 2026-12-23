@@ -59,12 +59,12 @@ const TIPS_KEYS = [
   'Pull back with S on a big jump for a backflip. Q and E whip the bike. Land straight.',
   'Tap the brake with the bars over and the back wheel comes round. Drifts, flips and whips all pay.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
-  'The rider beside you is on the next medal\'s time. Stay with them and it is yours.',
+  'One rider, one hill, one clock. Every split is against the next medal, green when you are up on it.',
   'Brake before the corner and not in it. Look where you want to go and let it run.',
   'Land on the slope and not on the flat. The bike keeps its speed and so do you.',
-  'V changes the camera. Try the bot quad behind you, then race your own best.',
+  'V changes the camera. G puts your own best run on the track with you, as a ghost.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
-  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
+  'Filming? One rider comes down at a time. Be at the gate before they drop in, and hold them in frame over a gap for the money shot.',
 ];
 const TIPS_TOUCH = [
   'Ride it or film it. Pick Ride and you are on the bike. Pick Film and you are the camera.',
@@ -74,7 +74,7 @@ const TIPS_TOUCH = [
   'Tricks, drifts and tight corners in a row build flow. Each one is worth more than the last.',
   'Every trick you land gives you a push. The stylish line is the fast one.',
   'Filming? Stay close, stay low, and hold the rider in the frame through the jump.',
-  'Filming? Two riders in one picture score half as much again, and two over a gap is the money shot.',
+  'Filming? One rider comes down at a time. Be at the gate before they drop in, and hold them in frame over a gap for the money shot.',
 ];
 
 const SURF_KEYS = [

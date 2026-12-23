@@ -43,19 +43,27 @@ const HOME_S = 2;
 /* A tie is two riders this near the gate, metres. */
 const TIE_S = 26;
 const IDLE_MS = 12000;
-/* How long somebody who has just been down waits for one who has not. */
+/* How long the track is held for each rider at the gate whose turn is before
+ * this one's, and how long somebody stands there with it open before they are
+ * not in the line at all: one turn let go by. */
 const POLITE_MS = 15000;
+const AWAY_MS = 20000;
 
 export class Turns {
   constructor(course) {
     this.course = course;
     this.seen = new Map();
+    this.now = 0;
     this.clear();
   }
 
   clear() {
+    /* when this rider last had the track, or -1 for not yet */
+    this.mine = -1;
     /* who is on the way down, { g, name, s }, or null */
     this.out = null;
+    /* who at the gate goes next, before this rider, by name, or '' */
+    this.next = '';
     /* who this gate is held for, by name, or '' */
     this.held = '';
     /* how far to one side to stand at the gate, -1 to 1 */
@@ -63,15 +71,8 @@ export class Turns {
     /* who was away first, when this rider has to go back */
     this.yield = '';
     this.since = LOOK_MS;
-    this.last = this.last || false;
     this.freeMs = 0;
     this.seen.clear();
-  }
-
-  /* This rider has dropped in: the next turn is somebody else's. */
-  went() {
-    this.last = true;
-    this.freeMs = 0;
   }
 
   /* How far down the line a bike is: near where it last was, or anywhere. */
@@ -107,17 +108,22 @@ export class Turns {
    * y, z, hx, hz }); `you` this page's seat; `me` { wait, run, s }.
    */
   look(dtMs, guests, you, me) {
-    if (this.freeMs !== null) {
-      this.freeMs += dtMs;
-    }
+    this.now += dtMs;
+    this.freeMs += dtMs;
     this.since += dtMs;
     if (this.since < LOOK_MS) {
       return;
     }
     const dt = this.since;
     this.since = 0;
+    if (me.run && me.s >= TIE_S && !this.rode) {
+      this.mine = this.now;
+    }
+    this.rode = me.run && me.s >= TIE_S;
+    const busy = Boolean(this.out) || me.run;
     let out = null;
-    let waiting = null;
+    let first = null;
+    let before = 0;
     let ahead = 0;
     let others = 0;
     for (const g of guests) {
@@ -127,18 +133,26 @@ export class Turns {
       }
       let q = this.seen.get(g.id);
       if (!q) {
-        q = { i: -1, x: g.x, y: g.y, z: g.z, still: 0 };
+        q = { i: -1, x: g.x, y: g.y, z: g.z, still: 0, went: -1, rode: false };
         this.seen.set(g.id, q);
       }
       q.i = this.place(g, q.i);
       const moved = Math.abs(g.x - q.x) + Math.abs(g.y - q.y) + Math.abs(g.z - q.z) > 0.25;
-      q.still = moved ? 0 : q.still + dt;
+      /* nobody is asleep for waiting while somebody else is on the hill, and
+       * that is two minutes and more */
+      const s = this.course.points[q.i].s;
+      q.still = moved ? 0 : (s < GATE_S && busy ? q.still : q.still + dt);
       if (moved) {
         q.x = g.x;
         q.y = g.y;
         q.z = g.z;
       }
-      const s = this.course.points[q.i].s;
+      /* a turn is one once it is past where a tie sends somebody back */
+      const rides = s >= TIE_S && s < this.course.finishS;
+      if (rides && !q.rode) {
+        q.went = this.now;
+      }
+      q.rode = rides;
       if (s >= GATE_S && s < this.course.finishS + HOME_S) {
         if (q.still < IDLE_MS && (!out || s > out.s)) {
           out = { g, name: g.name || '', s, id: g.id };
@@ -148,23 +162,24 @@ export class Turns {
         if (g.id < you) {
           ahead += 1;
         }
-        if (q.still < 60000) {
-          waiting = waiting || g;
+        /* the longest since they last rode goes first, and somebody who has
+         * not been down yet before anybody who has. Two who have not are for
+         * the gate to settle: this page cannot know what was ridden before
+         * it came in, and each waiting for the other is worse than a tie. */
+        if (q.still < AWAY_MS && this.mine >= 0 && q.went < this.mine) {
+          before += 1;
+          if (!first || q.went < first.went || (q.went === first.went && g.id < first.id)) {
+            first = { name: g.name || '?', went: q.went, id: g.id };
+          }
         }
       }
     }
-    if (out) {
+    if (out || me.run) {
       this.freeMs = 0;
     }
     this.out = out;
-    if (!waiting) {
-      this.last = this.last && Boolean(out);
-    }
-    if (out && this.last && !me.run) {
-      /* somebody else has had theirs since */
-      this.last = false;
-    }
-    this.held = out ? out.name || '?' : (this.last && waiting && this.freeMs < POLITE_MS ? waiting.name || '?' : '');
+    this.next = first ? first.name : '';
+    this.held = out ? out.name || '?' : (this.freeMs < before * POLITE_MS ? this.next : '');
     /* the middle for one, then left and right of it by seat */
     this.beside = others ? (ahead % 2 ? 1 : -1) * (this.held ? 1 : 0.6) * (ahead < 2 ? 1 : 0.5) : 0;
     if (me.run && out && me.s < TIE_S && out.s < TIE_S && out.id < you) {

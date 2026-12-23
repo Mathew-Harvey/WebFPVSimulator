@@ -29,8 +29,8 @@ import { tr, trf } from '../i18n/i18n.js';
 
 export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
-  dhsteps: { assist: [58500, 55700, 52600], manual: [61500, 56500, 53000] },
-  dhridge: { assist: [52500, 49600, 48000], manual: [55000, 51300, 48700] },
+  dhsteps: { assist: [121000, 117000, 111400], manual: [126500, 119300, 116000] },
+  dhridge: { assist: [135000, 129000, 123900], manual: [141000, 134000, 131000] },
 };
 const NONE = [0, 0, 0];
 

@@ -72,10 +72,10 @@ export const TRACKS = Object.freeze({
   ],
   bike: [
     {
-      id: 'dhsteps', map: 'dhsteps', name: 'Sakamichi Steps', level: 'Easy', facts: ['Harbour town'], line: 'Down the shrine stairs, along the rooftops and over the canal. Start here.',
+      id: 'dhsteps', map: 'dhsteps', name: 'Sakamichi Steps', level: 'Easy', facts: ['Harbour town', '1.5 km'], line: 'Down the shrine stairs, along the rooftops and over the canal. Start here.',
     },
     {
-      id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
+      id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
     },
   ],
   surf: [

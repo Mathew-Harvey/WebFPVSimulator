@@ -2341,6 +2341,9 @@ export function createTogether(shell) {
    * by who they are, as last said. */
   const surfMarks = new Map();
   let driftCan = false;
+  /* How long a take of the map here is, for the board's clock: a whole ride
+   * down a hill runs over two minutes, the drift map's take is one. */
+  let driftTakeMs = 0;
   function driftHeard(dr) {
     if (!dr || !race) {
       driftNow = null;
@@ -2372,7 +2375,7 @@ export function createTogether(shell) {
       toast('A round needs two. Add a bot or send the link.', 'warn');
       return true;
     }
-    sendStart({ t: 'drStart' });
+    sendStart(driftTakeMs ? { t: 'drStart', takeMs: driftTakeMs } : { t: 'drStart' });
     return true;
   }
 
@@ -7408,9 +7411,11 @@ export function createTogether(shell) {
         session.link.raceSend(msg);
       }
     },
-    /* Whether this page has the drift map's judge, so a round can start. */
-    driftReady(on) {
+    /* Whether this page has the drift map's judge, so a round can start, and
+     * how long the take it judges is. */
+    driftReady(on, takeMs = 0) {
       driftCan = Boolean(on);
+      driftTakeMs = on && takeMs > 0 ? Math.round(takeMs) : 0;
     },
     driftStart,
     /* The room's bot seats and their poses, for the games and the roster

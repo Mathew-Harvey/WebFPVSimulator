@@ -15932,7 +15932,10 @@ export class Ui {
         } else if (!this.rideAsk && (game === 'goats' || game === 'drift' || game === 'infected')) {
           this.armRoomGame(world, entry, game, false);
         } else {
-          this.onFlyTogether(world);
+          /* A room to race, drive, surf or ride in plays the same round as
+           * the filmers' (`drift` on the board): without its name the host
+           * pressed start and nobody else's page heard it. */
+          this.onFlyTogether(game === 'drift' ? { ...world, game } : world);
         }
         return;
       }
@@ -17745,7 +17748,11 @@ export class Ui {
          * for a room and the map is the last press (together.js openHost).
          * A card's own Fly together, on a page that is not hosting, still
          * shows the room's options first. */
-        this.onFlyTogether(hp && hp.move ? { ...world, move: true } : hp && hp.game ? { ...world, game: hp.game, direct: true } : { ...world, direct: Boolean(hp) });
+        /* And a room on a map with a game of its own on the ground is that
+         * game's, however it was opened (playMapGameOn). Not the drift cars'
+         * three maps, which a room has always been able to just fly. */
+        const own = entry.item && /^map:(gt|dh|surf)/.test(entry.item.action || '') ? { game: 'drift' } : null;
+        this.onFlyTogether(hp && hp.move ? { ...world, move: true } : hp && hp.game ? { ...world, game: hp.game, direct: true } : { ...world, ...own, direct: Boolean(hp) });
       }
       return;
     }

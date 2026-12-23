@@ -5353,6 +5353,9 @@ async function sceneCards(id, map) {
     await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
     check('and out in it at one press or none', await page.until("!document.querySelector('.gs.is-setup')", 20000).then(() => true, () => false));
     check('and a friend who joins by the code sees them in it', await until(() => [...seen.values()].some((r) => (r & 0x20) === 0x20), 20000), [...seen].join(' '));
+    /* The start a host presses has to reach the friend: for a day no room
+     * opened from a card had a game, so nobody's race began but the host's. */
+    check('the room is the game\'s, and not a free flight', Boolean(kite.s.room) && kite.s.room.game === 'drift', JSON.stringify(kite.s.room && kite.s.room.game));
     await wait(1500);
     check('with nothing laid over the whole of it', await page.evaluate("[...document.querySelectorAll('.surf-wipe')].every((e) => e.hidden || Number(e.style.getPropertyValue('--w')) < 0.9)"));
     await shot('out');

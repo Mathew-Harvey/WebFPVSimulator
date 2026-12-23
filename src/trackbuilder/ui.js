@@ -66,7 +66,7 @@ import { drawProfile } from './profile.js';
 import { DEG, RAD, wrapAngle } from './geometry.js';
 import { localBoundsOf, planShapeOf, turnsOf } from './view2d.js';
 import {
-  PROP_GROUPS, GAP_POINTS, clampDim, fitDims, hollowDoorHeight, styleDims, styleOf as propStyleOf, tiltOf,
+  PROP_GROUPS, GAP_POINTS, DRIFT_CAR_STYLES, DRIFT_LIVERIES, clampDim, fitDims, hollowDoorHeight, styleDims, styleOf as propStyleOf, tiltOf,
 } from '../props/types.js';
 /* What a room's furniture may be sized to, so the fields hold to it. */
 import { isRoomType, clampRoomSize, ROOM_SIZE_MIN, ROOM_SIZE_MAX } from '../props/room.js';
@@ -341,6 +341,7 @@ const STYLE_LABELS = {
   road: 'Road', footbridge: 'Footbridge',
   kei: 'Kei car', keivan: 'Kei van', hatch: 'Hatch', sedan: 'Sedan', wagon: 'Wagon',
   minivan: 'Minivan', van: 'Van', boxtruck: 'Box truck', minibus: 'Minibus', r32: 'R32', e82: 'E82',
+  six: 'The Six', coupe: 'The Coupe', eight: 'The Eight',
   sakura: 'Sakura', street: 'Street', pine: 'Pine',
 };
 
@@ -971,6 +972,28 @@ export class Panels {
       this.renderLetterInspector(host, element);
     }
 
+    if (element.type === 'trackCar') {
+      host.append(el('h3', null, 'Car'));
+      const seg = el('div', 'tb-seg');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Car');
+      for (const item of this.driftCarItems(element)) {
+        const b = button(item.label, item.on ? 'tb-seg-btn on' : 'tb-seg-btn', item.run, item.title);
+        b.setAttribute('aria-pressed', item.on ? 'true' : 'false');
+        seg.append(b);
+      }
+      host.append(seg);
+      host.append(el('h3', null, 'Livery'));
+      const paint = el('div', 'tb-seg');
+      paint.setAttribute('role', 'group');
+      paint.setAttribute('aria-label', 'Livery');
+      for (const item of this.driftLiveryItems(element)) {
+        const b = button(item.label, item.on ? 'tb-seg-btn on' : 'tb-seg-btn', item.run, item.title);
+        b.setAttribute('aria-pressed', item.on ? 'true' : 'false');
+        paint.append(b);
+      }
+      host.append(paint);
+    }
     if (def.kind === KIND.STRUCTURE) {
       this.renderStructureInspector(host, element, def);
       return;
@@ -1294,6 +1317,25 @@ export class Panels {
         }
       }
     });
+  }
+
+  /* A drift car's choices, as buttons: which car, and which of its four paints. */
+  driftCarItems(element) {
+    const id = element.id;
+    return DRIFT_CAR_STYLES.map((style) => ({
+      label: styleLabel(style),
+      on: element.style === style,
+      run: () => this.host.edit('style', (d) => { const e2 = elementById(d, id); if (e2) { e2.style = style; } }),
+    }));
+  }
+
+  driftLiveryItems(element) {
+    const id = element.id;
+    return Array.from({ length: DRIFT_LIVERIES }, (_, i) => ({
+      label: String(i + 1),
+      on: (element.livery ?? 1) === i + 1,
+      run: () => this.host.edit('livery', (d) => { const e2 = elementById(d, id); if (e2) { e2.livery = i + 1; } }),
+    }));
   }
 
   renderStructureInspector(host, element, def) {
@@ -3097,6 +3139,9 @@ export class Panels {
       } else if (def.kind === KIND.ROAD) {
         card.append(this.cardChoice('Shape', this.roadShapeItems(element), 'Whether the road closes into a loop'));
         card.append(this.cardChoice('Lanes', this.roadLaneItems(element), 'How many lanes it has'));
+      } else if (element.type === 'trackCar') {
+        card.append(this.cardChoice('Car', this.driftCarItems(element), 'Which of the driving game\u2019s drift cars'));
+        card.append(this.cardChoice('Livery', this.driftLiveryItems(element), 'Which of its four paints'));
       } else if (def.kind === KIND.VEHICLE) {
         card.append(this.cardChoice('Driving', this.vehicleDrivingItems(element, def), 'Traffic, or the drift car'));
         card.append(this.cardChoice('Direction', this.vehicleDirectionItems(element), 'Which way it drives its road'));

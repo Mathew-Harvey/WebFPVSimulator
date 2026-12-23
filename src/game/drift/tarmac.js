@@ -193,6 +193,8 @@ export class Tarmac {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      /* flat on the road, so one pass is both its sides */
+      forceSinglePass: true,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -1,

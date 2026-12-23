@@ -51,8 +51,11 @@ import { openPage } from '../tests/lib/page.js';
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const FPS = 30;
 const SECONDS = 8;
-const WIDE = 960;
-const TALL = 540;
+/* --stills --big is stills the size of a loading picture (assets/cover), to
+ * pick one from, and its card (assets/thumbs) from another. */
+const BIG = process.argv.includes('--big') && process.argv.includes('--stills');
+const WIDE = BIG ? 1600 : 960;
+const TALL = BIG ? 900 : 540;
 const GOOD = 1000 * 1000;
 const MOST = 1.6 * 1024 * 1024;
 const CAMS = ['heli', 'trackside', 'chase', 'seat'];

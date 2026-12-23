@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { ALL_MAPS, MAPS, lockedMap } from '../src/maps/registry.js';
 import { FREE, TRACKS } from '../src/maps/tracks.js';
 import { locked, lockedPlace, tracksOf } from '../src/share/steamlock.js';
+import { PLANS } from '../src/game/gt/plans.js';
 import { STEAM_PLACES } from '../src/share/patreon.js';
 import { answerQuadPicker, openPage } from '../tests/lib/page.js';
 
@@ -64,6 +65,9 @@ check('no two tracks of a game share an id or a name', games.every((g) => new Se
 check('every track has a map in the registry', every.every((t) => ALL_MAPS.some((m) => m.id === t.map)), every.filter((t) => !ALL_MAPS.some((m) => m.id === t.map)).map((t) => t.id).join());
 check('and a picture', every.every((t) => existsSync(join(ROOT, t.art || `assets/thumbs/${t.map}.jpg`))), every.filter((t) => !existsSync(join(ROOT, t.art || `assets/thumbs/${t.map}.jpg`))).map((t) => t.id).join());
 check('and one short line, a level, and three facts at the most', every.every((t) => t.line.length > 20 && t.line.length <= 110 && /[.!]$/.test(t.line) && ['Easy', 'Medium', 'Hard'].includes(t.level) && t.facts.length <= 3 && t.facts.every((f) => f.length <= 18)), every.filter((t) => t.line.length > 110).map((t) => t.id).join());
+/* (a survey measured again moves both, and the card is written by hand) */
+const card = (t) => { const p = PLANS[t.map]; return p ? `${p.name} ${p.km.toFixed(1)} km ${p.turns} corners` : 'no plan'; };
+check('a circuit\'s card says the length and the corners of the road there is', TRACKS.car.every((t) => card(t) === `${t.name} ${t.facts.join(' ')}`), TRACKS.car.filter((t) => card(t) !== `${t.name} ${t.facts.join(' ')}`).map((t) => `${t.id}: ${t.facts.join(' ')}, and it is ${card(t)}`).join());
 check('no dash in any of it, and no real place named', every.every((t) => !/[\u2013\u2014]/.test(JSON.stringify(t)) && !/n.rburgring|nordschleife|spa.francorchamps|monza|suzuka|le mans|sarthe|bathurst|panorama|laguna|seca|silverstone|brands hatch|imola|interlagos|road america|sebring|daytona|ebisu|tsukuba|okayama|fuji|nazar|teahupo|maverick|jaws|pe.?ahi|mullaghmore|waimea|pipeline|cortes|shipstern|fort william|leogang|val di sole|champery|hardline|rampage/i.test(`${t.name} ${t.line} ${t.facts}`)));
 const alone = ALL_MAPS.filter((m) => m.steamOnly).map((m) => m.id);
 check('every map that is locked whole is on a list, and none of them is a free one', alone.every((id) => every.some((t) => t.map === id) && !Object.values(FREE).includes(id)), alone.join());
@@ -146,7 +150,7 @@ async function visit(url, body, { width = 1280, height = 720 } = {}) {
     await page.close();
   }
 }
-const FILES = "window.__seen.filter((n) => /gtring\\/real|gtring\\/(eifel|parco|ardennes)|downhill\\/ridge|teasers\\//.test(n))";
+const FILES = "window.__seen.filter((n) => /gtring\\/real|gtring\\/(eifel|parco|ardennes|reiho|mount|ridge|nuit)|downhill\\/ridge|teasers\\//.test(n))";
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 
 if (!only || only === 'web') {
@@ -177,6 +181,47 @@ if (!only || only === 'web') {
     check('and not one file of a locked track was fetched all the while', await ev(`return ${FILES}.every((n) => /teasers\\/(gtparco|dhridge)\\.mp4$/.test(n))`), await ev(`return ${FILES}.join(' ')`));
   });
 }
+/* The owner, 2026-12-23: "ensure all the car tracks, and waves like the bike
+ * tracks, on the web they get one with the rest showing a teaser vid and
+ * prompting the steam game". So each is pressed, whatever game it is of. */
+if (!only || only === 'every') {
+  console.log('every: each track of each game, picked on the web');
+  await visit(`/index.html?board=${board}`, async ({ page, ev, until }) => {
+    await until("return Boolean(window.__shellReady && window.__ui && window.__ui.onGate())", 150000);
+    const plays = await ev("return document.createElement('video').canPlayType('video/mp4; codecs=\"avc1.640020\"') !== '';");
+    console.log(`      this browser ${plays ? 'plays' : 'has no decoder for'} the films, so each is asked to ${plays ? 'play' : 'arrive'}`);
+    for (const g of games) {
+      await ev("const u = window.__ui; u.act('gate-games'); return 1;");
+      const wrong = [];
+      for (const t of TRACKS[g]) {
+        await ev(`window.__ui.trackDoor('${g}', { at: '${t.id}' }); return 1;`);
+        await until("return Boolean(document.querySelector('.tp-page .qp-fly'))", 20000);
+        const free = t.id === FREE[g];
+        const word = await ev("return document.querySelector('.tp-page .qp-fly').textContent;");
+        if ((word === 'Get it on Steam') === free) {
+          wrong.push(`${t.name}: its button says ${word}`);
+        }
+        if (!free) {
+          await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+          const up = await until(`return document.querySelector('.sl h2')?.textContent === ${JSON.stringify(t.name)} && document.querySelector('.sl .is-go')?.textContent === 'Get it on Steam'`, 5000);
+          const film = await until(plays
+            ? `const v = document.querySelector('.sl video.is-on'); return Boolean(v) && v.currentSrc.endsWith('/teasers/${t.id}.mp4') && v.currentTime > 0.1 && v.muted;`
+            : `return performance.getEntriesByType('resource').some((e) => e.name.endsWith('/teasers/${t.id}.mp4') && e.responseStatus < 400);`, 8000);
+          if (!up || !film) {
+            wrong.push(`${t.name}: ${up ? '' : 'no offer '}${film ? '' : 'no film'}`);
+          }
+          await page.tap('Escape');
+          await until("return !document.querySelector('.sl')", 4000);
+        }
+        await sleep(300);
+        await page.tap('Escape');
+        await until("return !document.querySelector('.tp-page')", 4000);
+      }
+      check(`${g}: ${TRACKS[g].length} tracks, ${FREE[g]} free and each of the others its film and then Steam`, wrong.length === 0, wrong.join('; '));
+    }
+  });
+}
+
 if (!only || only === 'room') {
   console.log('room: a room on a locked circuit');
   await visit(`/index.html?mp=1&room=ABCDEF&map=gteifel&craft=5inch&board=${board}`, async ({ page, ev, until }) => {

@@ -305,6 +305,84 @@ export const MAPS = [
     load: () => import('./downhill/ridge.js'),
   },
   /*
+   * THE EIGHT DOWNHILL TRACKS COPIED FROM REAL ONES (src/maps/downhill/real/),
+   * the owner, 2026-12-23: "at least 8 famous tracks" and "make them perfect
+   * copies of existing famous tracks". Each is that place's own ground, from
+   * open surveys (NOTICE), under a name of ours.
+   */
+  {
+    id: 'dhstein',
+    name: 'Steinbock',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A Swiss mountain from the pasture to the gondola station. Stones, four hairpins, a timber step up, a wood full of roots, the big table, a road gap and two bridges.',
+    buildMs: MAP_BUILD_MS.dhstein,
+    load: () => import('./downhill/dhstein.js'),
+  },
+  {
+    id: 'dhboreal',
+    name: 'Mont Boréal',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A French Canadian mountain above a wide river, all of it: summit slabs, a sunken straight, forest turns, the open ski run, a rock garden and a last drop to the lifts.',
+    buildMs: MAP_BUILD_MS.dhboreal,
+    load: () => import('./downhill/dhboreal.js'),
+  },
+  {
+    id: 'dhkaiser',
+    name: 'Kaiserhang',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian ski mountain from the hut to the stadium. Steep dug turns, a drop on to the road, a wood that is all roots and switchbacks, and the piste flat out into the finish.',
+    buildMs: MAP_BUILD_MS.dhkaiser,
+    load: () => import('./downhill/dhkaiser.js'),
+  },
+  {
+    id: 'dhedel',
+    name: 'Edelweiss Park',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian bike park: four tunnels, a motorway of jumps, a wooden wall ride, a steep black wood and a jump over the stream to finish.',
+    buildMs: MAP_BUILD_MS.dhedel,
+    load: () => import('./downhill/dhedel.js'),
+  },
+  {
+    id: 'dhloup',
+    name: 'Plan du Loup',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The steepest there is. A Swiss forest that falls away under the front wheel, two staircases of roots, the scar of a landslide and a gap over the stream at the bottom.',
+    buildMs: MAP_BUILD_MS.dhloup,
+    load: () => import('./downhill/dhloup.js'),
+  },
+  {
+    id: 'dhours',
+    name: "Pic de l'Ours",
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A bare French peak with a funicular up the side. Rock from the first turn, a stone railway to ride under, two blind leaps, dark woods and a roof to jump off into the finish.',
+    buildMs: MAP_BUILD_MS.dhours,
+    load: () => import('./downhill/dhours.js'),
+  },
+  {
+    id: 'dhrenard',
+    name: 'Mont Renard',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'High pasture in the French Alps: a chute out of the start, a hop over the road, a sprint by the lake, off camber grass, steep woods and three jumps to the line.',
+    buildMs: MAP_BUILD_MS.dhrenard,
+    load: () => import('./downhill/dhrenard.js'),
+  },
+  {
+    id: 'dhhollow',
+    name: 'Timber Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Appalachian mountain with the resort on top and the lifts at the bottom. Big doubles, the longest road gap of the lot, a fan of bermed turns and the longest rock garden of them all.',
+    buildMs: MAP_BUILD_MS.dhhollow,
+    load: () => import('./downhill/dhhollow.js'),
+  },
+  /*
    * RYUJIN POINT, the big wave mini game, on the owner's ask of 22 December
    * 2026 ("make a big wave surfing mini game, where i can chase and film or
    * surf"): a headland with a swell peeling down it, surfers towed into it,
@@ -425,7 +503,7 @@ export const MAPS = [
     name: 'Eifelwald',
     mode: 'freestyle',
     steamOnly: true,
-    note: 'The long one: twenty kilometres of old mountain road through the forest, over a hundred corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
+    note: 'The long one: twenty kilometres of old mountain road through the forest, eighty eight corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
     buildMs: MAP_BUILD_MS.gteifel,
     load: () => import('./gtring/eifel.js'),
   },
@@ -470,7 +548,7 @@ export const MAPS = [
     name: 'Mount Banksia',
     mode: 'freestyle',
     steamOnly: true,
-    note: 'A road over a mountain, and a race on it. Up through the cutting between white walls, along the skyline, down through the gum trees and flat out for home, with nowhere at all to run wide.',
+    note: 'A road over a mountain, and a race on it. Up the hill between white walls, along the skyline, down through the gum trees and flat out for home, with nowhere at all to run wide.',
     buildMs: MAP_BUILD_MS.gtmount,
     load: () => import('./gtring/mount.js'),
   },
@@ -1115,6 +1193,14 @@ export const WORLD_ADDED = {
   sqtrees: '2026-12-15T09:44:00Z',
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
+  dhstein: '2026-12-23T04:00:00Z',
+  dhboreal: '2026-12-23T04:00:00Z',
+  dhkaiser: '2026-12-23T04:00:00Z',
+  dhedel: '2026-12-23T04:00:00Z',
+  dhloup: '2026-12-23T04:00:00Z',
+  dhours: '2026-12-23T04:00:00Z',
+  dhrenard: '2026-12-23T04:00:00Z',
+  dhhollow: '2026-12-23T04:00:00Z',
   surf: '2026-12-22T14:00:00Z',
   surfcannon: '2026-12-23T03:00:00Z',
   surfbank: '2026-12-23T03:00:00Z',
@@ -1242,8 +1328,23 @@ export const GT_RINGS = {
   gtardennes: GTARDENNES_DOC_ID, gtnuit: GTNUIT_DOC_ID, gtmount: GTMOUNT_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
-export const HILL_IDS = ['dhsteps', 'dhridge', 'dhstein', 'dhboreal', 'dhkaiser', 'dhedel', 'dhloup', 'dhours', 'dhrenard', 'dhhollow'];
-export const onHill = (id) => HILL_IDS.includes(id);
+/* Every track the bikes come down, each by its document. One mini game
+ * (src/game/ride.js), and the last eight are real ones measured
+ * (src/maps/downhill/real/). */
+export const HILLS = {
+  dhsteps: DHSTEPS_DOC_ID,
+  dhridge: DHRIDGE_DOC_ID,
+  dhstein: 'trk-0bb8a6a0',
+  dhboreal: 'trk-4c02ff11',
+  dhkaiser: 'trk-0b92fbe8',
+  dhedel: 'trk-944e4bc1',
+  dhloup: 'trk-3d655f04',
+  dhours: 'trk-2981659f',
+  dhrenard: 'trk-7769f98d',
+  dhhollow: 'trk-945cc9c1',
+};
+export const HILL_IDS = Object.keys(HILLS);
+export const onHill = (id) => Boolean(HILLS[id]);
 /* The drift places (src/maps/gtring/venues.js), each by its document: the same
  * machine, with drift cars on it and no race. */
 export const VENUE_DOCS = {

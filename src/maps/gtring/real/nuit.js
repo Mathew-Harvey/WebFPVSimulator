@@ -340,7 +340,7 @@ export default {
     [13686.8, "L'Aube"],
     [928.5, "La Rampe"],
     [1096.8, "Porte du Ciel"],
-    [1156.2, "La Passerelle"],
+    [1156.2, "Le Marronnier"],
     [1368.2, "La Glissade"],
     [1488.9, "Le Toboggan"],
     [1743.5, "Les Ronces"],

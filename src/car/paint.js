@@ -309,6 +309,12 @@ export function paintCar(B, L, size = 2048) {
     /* the inside: what faces the sun, and what is over the head */
     flock: ['#736a7e', 'matte'],
     cloth: ['#5c5369', 'matte'],
+    /* a slick that has been driven on: paler than its walls, so it is round */
+    tread: ['#7d7383', 'matte'],
+    /* what a dash's screen and the lamps outside leave along an edge, day or
+     * night: lit by itself, so a cabin after dark has a shape */
+    glow: ['#54749c', 'lamp'],
+    warm: ['#8a6248', 'lamp'],
   });
   return P.texture();
 }

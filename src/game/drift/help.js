@@ -43,7 +43,7 @@
  */
 
 import { DriftBot, HELPER, planOf } from './bot.js';
-import { at, find } from './course.js';
+import { at } from './course.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
@@ -63,12 +63,25 @@ const OWN = 3;
 /* Halfway: how much too fast for the bend is left to the driver before the gas
  * is eased and before it is braked for, m/s; and the angle at which a slide
  * that is still going round is a spin, rad */
-const EASY = 0.5;
-const HOT = 1.5;
+const EASY = 0;
+const HOT = 1.2;
 const GOING = 0.98;
-/* of the other seat's own pace, and how far ahead a car running wide is seen, s */
-const PACE = 1.05;
+/* what a bend is slid at down the middle of the road, and what is braked for
+ * it, m/s2: a judge pays for no more than the first, and who has no line yet
+ * cannot use the room a quicker one needs */
+const MIDDLE = 8.2;
+const BRAKES = 5;
+/* how far ahead a car running wide is seen, s, how much of the road's edge it
+ * is kept off, m, and how much further round going wide hangs it out, and less
+ * cutting in, rad */
 const SOON = 0.6;
+const ROOM = 1.6;
+const MORE = 0.3;
+const LESS = 0.35;
+/* how long a bend is asked for before it is thrown in for them, s, and how
+ * long the lever is pulled */
+const ASKED = 0.22;
+const PULLED = 0.5;
 
 /*
  * What a whole key, or a thumb on glass, means to a wheel with this beside it:
@@ -99,6 +112,11 @@ export class Help {
     this.since = 9;
     this.other = 0;
     this.own = 0;
+    /* Halfway: how long a bend has been asked for with nothing come of it, what
+     * is left of a pull on the lever, and until the next */
+    this.asked = 0;
+    this.pulled = 0;
+    this.rest = 0;
     /* what the car was last given, for the page and the checks */
     this.out = { throttle: 0, brake: 0, steer: 0, hand: 0 };
   }
@@ -119,24 +137,81 @@ export class Help {
     }
   }
 
-  half(dt, car, I) {
+  /* The speed each metre of the road can be slid at down the middle of it. */
+  safe() {
+    if (!this.speeds) {
+      const { C } = this;
+      const { n, ds } = C;
+      const w = Math.max(1, Math.round(5 / ds));
+      const v = new Float32Array(n);
+      for (let i = 0; i < n; i += 1) {
+        let k = 0;
+        for (let q = -w; q <= w; q += 1) {
+          k += C.k[C.wrap(i + q)] / (2 * w + 1);
+        }
+        const bank = C.lean ? Math.max(0, 9.81 * C.lean[i] * Math.sign(k)) * 0.8 : 0;
+        v[i] = Math.min(40, Math.sqrt((MIDDLE - clamp(4.5 - C.half, 0, 1) + bank) / Math.max(0.001, Math.abs(k))));
+      }
+      for (let q = (C.closed ? 2 : 1) * n - 2; q >= 0; q -= 1) {
+        const i = q % n;
+        const slow = Math.max(1.5, BRAKES + (C.rise ? 9.81 * C.rise[i] : 0));
+        v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * slow * ds));
+      }
+      this.speeds = v;
+    }
+    return this.speeds;
+  }
+
+  /* `ask` is what the hands ask for, `hold` what holds an angle for them
+   * (./hold.js) and `whole` that they are keys. */
+  half(dt, car, ask, hold, whole) {
     const { bot, C, out } = this;
-    const { plan, on } = bot;
-    find(C, car.x, car.z, on);
+    const speed = this.safe();
+    const bend = bot.bendAt(car);
+    const { on } = bot;
     const v = car.speed;
     const ahead = C.wrap(Math.round((on.s + v * 0.35) / C.ds));
-    const along = car.vx * bot.p.hx + car.vz * bot.p.hz;
-    at(C, on.s, 0, bot.p);
-    const over = along > 0 ? v - plan.speed[ahead] * PACE : 0;
-    /* on its way off the road: less gas, and some brake, while there is road */
     const w = at(C, on.s, 0, this.w);
-    const wide = clamp((Math.abs(on.d + (-car.vx * w.hz + car.vz * w.hx) * SOON) - C.half + 1.2) / 1.4, 0, 1) * (v > 7 ? 1 : 0);
-    out.steer = I.steer;
-    out.hand = I.hand;
-    out.brake = Math.max(I.brake, clamp((over - HOT) * 0.22, 0, 0.7), wide * 0.35);
-    out.throttle = out.brake > 0.2 && I.brake < 0.05 ? Math.min(I.throttle, 0.25) : I.throttle * (1 - 0.6 * clamp((over - EASY) / 2, 0, 1));
-    /* further round than it can be held, or on its way there */
+    const along = car.vx * w.hx + car.vz * w.hz;
+    const over = along > 0 ? v - speed[ahead] : 0;
     const a = Math.abs(car.slip);
+    const angle = -car.slip * bend;
+    /* where it is going to be, how far past the last of the road */
+    const to = on.d + (-car.vx * w.hz + car.vz * w.hx) * SOON;
+    const past = clamp((Math.abs(to) - C.half + ROOM) / ROOM, 0, 1) * (v > 7 ? 1 : 0);
+    const wide = -Math.sign(to) * bend > 0;
+    const lane = bend && a > 0.15 ? bend * past * (wide ? MORE : -LESS) : 0;
+    /* the other way, in a bend that goes on and is not being cut across, is
+     * less of it and not the end of it (TRIM in ./hold.js) */
+    const next = bot.plan.want[C.wrap(Math.round((on.s + 4 + v * 0.5) / C.ds))];
+    const stays = bend !== 0 && next * bend > 0.1 && to * bend < C.half * 0.2;
+    /* running wide, the other way would only send it wider: not listened to
+     * until it is back on the road, for a nose that looks too far round is what
+     * somebody new steers away from, and here it is what is saving them */
+    const hands = wide && past > 0.3 && ask.steer * bend < 0 ? { ...ask, steer: 0 } : ask;
+    const steer = hold.step(dt, car, hands, whole, stays ? bend : 0, lane);
+    out.steer = steer;
+    out.hand = ask.hand;
+    /* HELD INTO A BEND AND NOT COMING ROUND, it is thrown in for them: a car
+     * that is only steered at a bend this fast goes straight on */
+    const into = ask.steer * bend > 0.4;
+    this.asked = into && angle < 0.2 ? this.asked + dt : 0;
+    this.rest -= dt;
+    if (this.asked > ASKED && this.rest <= 0 && v > 8 && over < 4) {
+      this.pulled = PULLED;
+      this.rest = PULLED + 0.9;
+    }
+    this.pulled = into && angle < 0.34 ? this.pulled - dt : 0;
+    const pull = this.pulled > 0;
+    if (pull) {
+      out.hand = 1;
+    }
+    /* on its way off the road: some brake, while there is road, but not where
+     * hanging out further does it, or the wheels are asked for both */
+    const stop = Math.max(clamp((over - HOT) * 0.22, 0, 0.7), past * (angle > 0.2 ? 0.1 : 0.35));
+    out.brake = pull ? 0 : Math.max(ask.brake, stop);
+    out.throttle = out.brake > 0.2 && ask.brake < 0.05 ? Math.min(ask.throttle, 0.25) : ask.throttle * (1 - 0.6 * Math.max(clamp((over - EASY) / 2, 0, 1), wide ? past : 0));
+    /* further round than it can be held, or on its way there */
     const going = -car.slip * car.yawRate > 0 ? Math.abs(car.yawRate) - Math.abs(car.held) / Math.max(v, 4) : 0;
     const gone = clamp((a + Math.max(0, going) * 0.16 - GOING) / 0.2, 0, 1);
     if (gone > 0 && v > 4 && a < 2.2) {

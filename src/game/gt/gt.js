@@ -276,7 +276,7 @@ export class GtGame {
       dh.veil(this.fx.fx);
     }
     this.line = new DriveLine(env.scene, dh.quality);
-    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
+    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens);
     this.cockpit = null;
     this.mountTouch();
     /* a wheel set up on this machine before is woken; without one, nothing
@@ -661,6 +661,7 @@ export class GtGame {
     }
     this.sheet = new SetupSheet(this.hud.box, () => this.setting(), {
       turned: () => this.changed(),
+      first: ['Lap', 'Track', 'Car', 'Paint', 'Help'],
     });
     if (at !== null) {
       this.sheet.at = at;
@@ -795,13 +796,13 @@ export class GtGame {
    * paddles. A pad is the pages' own (src/ui/padkeys.js). */
   menu(ch) {
     const hits = this.hands.take();
-    if (this.busy() || this.paging || this.screen) {
+    if (this.busy() || this.paging) {
       return;
     }
     const W = this.device && this.device.ready ? this.device.read() : null;
     if (W && W.on) {
       const was = this.wheelWas || (this.wheelWas = {});
-      const k = menuPress(W, was, this.state === 'garage');
+      const k = menuPress(W, was, this.state === 'garage' || 'Tab');
       if (k) {
         this.menuKey(k);
       }
@@ -811,7 +812,7 @@ export class GtGame {
         this.menuKey(MENU[h]);
       }
     }
-    if (!ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
+    if (this.screen || !ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
       return;
     }
     /* the pages walk by its roll and pitch themselves; its yaw presses */
@@ -827,6 +828,10 @@ export class GtGame {
   menuKey(code) {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
+    }
+    if (this.screen) {
+      this.screen.press(code);
+      return true;
     }
     /* the results answer as every game's do (src/ui/padkeys.js) */
     return (this.state === 'done' || this.table) && padRowKey(code);
@@ -854,6 +859,13 @@ export class GtGame {
   }
 
   quiet() {
+    /* the rivals hold an engine each as well, or it drones on over the menu
+     * and every race leaves thirty more nodes for the life of the page */
+    for (const o of this.others) {
+      if (o.sound) {
+        o.sound.dispose();
+      }
+    }
     for (const s of this.sounds.values()) {
       s.dispose();
     }
@@ -934,7 +946,7 @@ export class GtGame {
      * of smoke or the first look from the seat, where it is a late frame */
     this.seated();
     if (this.dh.warm) {
-      this.dh.warm();
+      this.dh.warm(this.cars.bikes[this.me].car.root);
     }
     this.t = 0;
     this.heatSaid = 0;
@@ -1058,7 +1070,7 @@ export class GtGame {
    * and what the last race made of the driver. */
   levelSaid(level) {
     const { next } = this.prefs;
-    return `${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
+    return `Level ${level + 1} of ${LEVELS.length}${next < 0 ? '' : (next === level ? '. About right for you' : `. Your last race says ${LEVELS[next].name}`)}`;
   }
 
   helpWith(m) {
@@ -1170,6 +1182,12 @@ export class GtGame {
     }
     this.chaseGhost(c);
     this.fx.eye = this.cam;
+    this.fx.own = this.me;
+    if (!this.useQuat && !this.hands.back && this.driving) {
+      /* nobody's smoke is drawn over the car that is driven */
+      const p = this.cars.bikes[this.me].pose;
+      this.fx.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], this.cam);
+    }
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
     this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done, dt);
     this.lens(dt, paused);
@@ -1370,14 +1388,15 @@ export class GtGame {
     w.setLock((m.rack() * m.spec.lock * 180) / Math.PI);
     const j = this.jolt || 0;
     this.jolt = j * Math.exp(-dt / 0.045);
-    this.buzzT = (this.buzzT || 0) + dt;
     const F = m.wheels;
     const v = clamp(m.speed / 30, 0, 1);
     const kerb = (F[0].kind === 'kerb' ? 1 : 0) + (F[1].kind === 'kerb' ? 1 : 0);
     const loose = (F[0].kind === 'gravel' || F[0].kind === 'grass' ? 1 : 0) + (F[1].kind === 'gravel' || F[1].kind === 'grass' ? 1 : 0);
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
-    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
+    /* made in the wheel's own loop and not here, sixty times a second, which
+     * is too few for it; and the teeth of a kerb go by as fast as the car */
+    w.push(m.rim + j, m.rimK, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
     w.lights(m.rpm / m.spec.redline);
   }
 
@@ -1844,7 +1863,7 @@ export class GtGame {
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
     const next = ideal && targetsFor(ideal)[this.best ? reached(this.best.t, ideal) : 0];
     if (next) {
-      fact(`${next.name} lap`, fmt(next.t, 1));
+      fact(`For ${next.name}`, fmt(next.t, 1));
     }
     left.append(facts);
     const right = N.appendChild(make('div', 'gt-list'));
@@ -1861,7 +1880,10 @@ export class GtGame {
       extra: this.cup && !this.cupOver ? ['End the cup', () => {
         saveCup(null);
         this.garage();
-      }] : null,
+      }] : (seat || this.here || this.cup || !this.env.toTrack ? null : ['Change track', () => {
+        this.garage();
+        this.sheet.s.rows.find((r) => r.name === 'Track').open();
+      }]),
     });
     row.foot.classList.add('gt-acts');
     N.append(row.foot);
@@ -1869,6 +1891,8 @@ export class GtGame {
     H.hurry(0);
     H.showPage(N);
     this.panel = N;
+    /* a paddle still held from the last corner is not a press on this page */
+    this.wheelWas = null;
     row.open();
     if (!this.cup) {
       this.online(right);
@@ -1967,7 +1991,7 @@ export class GtGame {
       this.cars.show(b);
       if (c.free > 0) {
         /* put back, and nobody's to run into yet */
-        b.car.visible = blink(now);
+        b.hid = !blink(now);
       }
     }
     const b = this.cars.bikes[this.me];
@@ -3055,9 +3079,20 @@ export class GtGame {
       wheel.setPointerCapture(id);
       e.preventDefault();
     });
-    wheel.addEventListener('pointermove', (e) => {
+    /* A browser holds a move back to the next picture. Where it will say so
+     * as it happens (../../input/touchsticks.js) the wheels have it a picture
+     * sooner; what is drawn under the thumb can wait for the picture. */
+    const turn = (e) => {
       if (e.pointerId === id) {
         T.steer = clamp((e.clientX - x0) / 78, -1, 1);
+      }
+    };
+    if ('onpointerrawupdate' in window) {
+      wheel.addEventListener('pointerrawupdate', turn);
+    }
+    wheel.addEventListener('pointermove', (e) => {
+      if (e.pointerId === id) {
+        turn(e);
         nub.style.transform = `translateX(${T.steer * 52}px)`;
       }
     });

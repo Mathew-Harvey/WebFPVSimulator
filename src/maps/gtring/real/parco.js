@@ -2,8 +2,7 @@
  * parco.js: the fast circuit in the royal park, as it lies: its line,
  * its width, its heights and its camber, its kerbs, run offs and walls, and
  * what stands by it. Made by scripts/gt-circuits.py and not by hand, from
- * the photographs and heights of Regione Lombardia, CC BY
- * 4.0
+ * the photographs (AGEA 2021) and heights of Regione Lombardia
  * and OpenStreetMap, (c) OpenStreetMap contributors, Open Database Licence:
  * NOTICE has all of it.
  *
@@ -147,11 +146,11 @@ export default {
     [1, 4218.3, 4292.3],
   ],
   corner: [
-    [924.4, "First Chicane"],
-    [954.8, "First Chicane Exit"],
+    [924.4, "Gatehouse Chicane"],
+    [954.8, "Gatehouse Exit"],
     [1404.4, "The Long Right"],
-    [2136.1, "Second Chicane"],
-    [2179.6, "Second Chicane Exit"],
+    [2136.1, "Fountain Chicane"],
+    [2179.6, "Fountain Exit"],
     [2548.6, "Oak Bend"],
     [2874.1, "Chestnut Bend"],
     [3277.9, "Farmhouse Kink"],

@@ -188,6 +188,7 @@
     "check:glloss": "node scripts/glloss-check.js",
     "check:sunworld": "node scripts/sunworld-check.js",
     "check:drawn": "node scripts/drawn-check.js",
+    "check:newart": "node scripts/newart-check.js",
     "gen:catalog": "node scripts/fc-catalog-gen.js",
     "gen:music": "node scripts/music.js",
     "gen:icons": "node scripts/icons.js sakura . && node scripts/icons.js amber src/trackbuilder",

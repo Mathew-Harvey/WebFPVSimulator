@@ -6,6 +6,8 @@
  * two dozen flat colours in the same outline, all of a square's in one mesh.
  * A square is one or the other, so nothing is worked out a tree at a time
  * and what a frame does is look at how far off some hundreds of squares are.
+ * At a drift place, on Medium and High, the second one is the first one's own
+ * picture (./crowns.js), and the flat colours are left to throw its shadow.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -25,6 +27,7 @@
 
 import * as THREE from 'three';
 import { treeMeshes } from './trees.js';
+import { paintCrowns } from './crowns.js';
 
 const SQUARE = 96;
 /* How many squares a side are drawn as one from far off. */
@@ -51,16 +54,23 @@ const PLAIN = {
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
+  /* an oak of the dry hills is wider than it is tall, and no two sides of it
+   * are alike: three crowns run together, flat over the top */
+  oak: {
+    n: 5,
+    heads: [[0.13, 0.06, 0.3, 0.9, 0.39], [-0.27, 0.1, 0.34, 0.8, 0.31], [0.03, -0.28, 0.24, 0.7, 0.3]],
+    paint: [0x243f38, 0x4f6d3a, 0x93a04c],
+    stem: [0.3, 0.035, 0x5e4c44],
+  },
   momiji: { n: 6, rings: [[0, 0.022, 0x5c464a], [0.26, 0.018, 0x5c464a], [0.26, 0.13, 0x6a2a3a], [0.46, 0.36, 0xb83a30], [0.72, 0.32, 0xe8622e], [0.98, 0.08, 0xffa84a]] },
   icho: { n: 6, rings: [[0, 0.022, 0x6e5a4c], [0.26, 0.018, 0x6e5a4c], [0.26, 0.12, 0x74503a], [0.44, 0.33, 0xcf942e], [0.7, 0.31, 0xf8c83c], [0.98, 0.09, 0xffee8c]] },
-  oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
   /* a gum is not one crown but three or four heads at the ends of its arms,
    * and is told from all other trees by the sky between them */
   gum: {
     n: 4,
     heads: [[0, 0, 0.7, 0.95, 0.13], [0.17, 0.06, 0.5, 0.75, 0.13], [-0.13, 0.14, 0.58, 0.84, 0.115], [-0.05, -0.19, 0.54, 0.77, 0.12]],
     paint: [0x4c6a55, 0x7f9a68, 0xc3ca8c],
-    stem: [0.32, 0.017, 0xe2d8c8],
+    stem: [0.32, 0.021, 0xa8978a],
   },
   pine: { n: 5, rings: [[0, 0.018, 0x8a5644], [0.66, 0.013, 0xa86c50], [0.66, 0.12, 0x1f463c], [0.77, 0.29, 0x376741], [0.9, 0.22, 0x648f45], [1.0, 0.07, 0xa9b455]] },
   plane: { n: 5, rings: [[0, 0.02, 0xcfc6ae], [0.32, 0.018, 0xcfc6ae], [0.32, 0.2, 0x33604c], [0.42, 0.26, 0x5a8c48], [0.86, 0.25, 0x93b64c], [0.98, 0.12, 0xcdd66a]] },
@@ -168,11 +178,13 @@ function plainInto(q, t, low) {
 
 /*
  * `list` is ./plant.js's. Returns { group, frame(camera position), dispose }.
+ * `pictures` is a renderer, for a place whose far trees are pictures, and
+ * `tops` more of them: { kind, x, y, z, h }, far off and always there.
  * `material` paints the ones near and `plain` the far, alike but not the same
  * one: a material on one drawn thing and on many at once is two programs, and
  * the renderer works out which from nothing twice a frame.
  */
-export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier], far: furthest = FAR[tier] }) {
+export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, close: closest = CLOSE[tier], near: nearer = NEAR[tier], far: furthest = FAR[tier], pictures = null, tops = [] }) {
   const group = new THREE.Group();
   group.name = 'woods';
   const shapes = {};
@@ -183,6 +195,12 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       }], material, low)[0].geometry));
     }
   }
+  const crowns = pictures && !low && Object.keys(shapes).length ? paintCrowns(pictures, Object.fromEntries(Object.entries(shapes).map(([kind, looks]) => [kind, looks.map((l) => l[0])])), { size: tier === 'high' ? 320 : 224, tall: TALL, anisotropy: tier === 'high' ? 4 : 2 }) : null;
+  const paged = () => ({ pos: [], card: [], col: [], idx: [], n: 0 });
+  const pagesOf = (c) => ({
+    position: new THREE.Float32BufferAttribute(c.pos, 3), aCard: new THREE.Float32BufferAttribute(c.card, 4), color: new THREE.Float32BufferAttribute(c.col, 3),
+  });
+  const indexOf = (b) => (b.n > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1));
   const squares = new Map();
   for (const t of list) {
     const key = Math.floor(t.x / square) * 65536 + Math.floor(t.z / square);
@@ -217,17 +235,21 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
     let gang = gangs.get(k4);
     if (!gang) {
       gang = {
-        b: { pos: [], nor: [], col: [], idx: [], n: 0 }, parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, lo: Infinity, hi: -Infinity, is: -1,
+        b: { pos: [], nor: [], col: [], idx: [], n: 0 }, c: crowns ? paged() : null, parts: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, lo: Infinity, hi: -Infinity, is: -1,
       };
       gangs.set(k4, gang);
     }
     const far = gang.b;
     const from = far.idx.length;
+    const from2 = crowns ? gang.c.idx.length : 0;
     const kinds = {};
     let lo = Infinity;
     let hi = -Infinity;
     for (const t of q.trees) {
       plainInto(far, t, low);
+      if (crowns) {
+        crowns.add(gang.c, t);
+      }
       (kinds[t.kind] = kinds[t.kind] || []).push(t);
       lo = Math.min(lo, t.y);
       hi = Math.max(hi, t.y + t.h);
@@ -257,7 +279,9 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
       few: q.trees.length < 5 ? 0.3 : 1,
     };
     out.push(part);
-    gang.parts.push({ part, from, count: far.idx.length - from, ball });
+    gang.parts.push({
+      part, from, count: far.idx.length - from, ball, from2, count2: crowns ? gang.c.idx.length - from2 : 0,
+    });
     gang.x0 = Math.min(gang.x0, q.x0);
     gang.x1 = Math.max(gang.x1, q.x1);
     gang.z0 = Math.min(gang.z0, q.z0);
@@ -266,46 +290,80 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
     gang.hi = Math.max(gang.hi, hi);
   }
   const whole = [...gangs.values()];
+  /* never drawn to the eye: what throws a picture's shadow */
+  const casts = [];
   for (const f of whole) {
-    const lie = (from, count, ball) => {
+    const lie = (at, index, coat, from, count, ball) => {
       const g = new THREE.BufferGeometry();
-      for (const [nm, a] of Object.entries(f.at)) {
+      for (const [nm, a] of Object.entries(at)) {
         g.setAttribute(nm, a);
       }
-      g.setIndex(f.index);
+      g.setIndex(index);
       g.setDrawRange(from, count);
       g.boundingSphere = ball;
-      const m = new THREE.Mesh(g, plain);
+      const m = new THREE.Mesh(g, coat);
       m.name = 'trees far';
-      m.receiveShadow = !low;
+      m.receiveShadow = !low && !crowns;
       m.matrixAutoUpdate = false;
       m.visible = false;
       group.add(m);
       return m;
     };
-    f.at = {
+    const at = {
       position: new THREE.Float32BufferAttribute(f.b.pos, 3), normal: new THREE.Float32BufferAttribute(f.b.nor, 3), color: new THREE.Float32BufferAttribute(f.b.col, 3),
     };
-    f.index = f.b.n > 65535 ? new THREE.Uint32BufferAttribute(f.b.idx, 1) : new THREE.Uint16BufferAttribute(f.b.idx, 1);
+    const index = indexOf(f.b);
+    const at2 = crowns ? pagesOf(f.c) : null;
+    const index2 = crowns ? indexOf(f.c) : null;
     for (const p of f.parts) {
-      p.part.far = lie(p.from, p.count, p.ball);
+      const solid = lie(at, index, plain, p.from, p.count, p.ball);
+      if (crowns) {
+        casts.push(solid);
+        p.part.far = lie(at2, index2, crowns.material, p.from2, p.count2, p.ball);
+      } else {
+        p.part.far = solid;
+      }
     }
-    f.far = f.parts.length > 1 ? lie(0, f.b.idx.length, new THREE.Sphere(new THREE.Vector3((f.x0 + f.x1) / 2, (f.lo + f.hi) / 2, (f.z0 + f.z1) / 2), Math.hypot(f.x1 - f.x0 + 12, f.hi - f.lo, f.z1 - f.z0 + 12) / 2)) : null;
+    const all = new THREE.Sphere(new THREE.Vector3((f.x0 + f.x1) / 2, (f.lo + f.hi) / 2, (f.z0 + f.z1) / 2), Math.hypot(f.x1 - f.x0 + 12, f.hi - f.lo, f.z1 - f.z0 + 12) / 2);
+    f.far = f.parts.length > 1 ? (crowns ? lie(at2, index2, crowns.material, 0, f.c.idx.length, all) : lie(at, index, plain, 0, f.b.idx.length, all)) : null;
+    f.c = null;
     f.b = null;
+  }
+  let skyline = null;
+  if (crowns && tops.length) {
+    const q = paged();
+    tops.forEach((t) => crowns.add(q, shapes[t.kind] ? t : { ...t, kind: crowns.kinds[0] }));
+    const g = new THREE.BufferGeometry();
+    for (const [nm, a] of Object.entries(pagesOf(q))) {
+      g.setAttribute(nm, a);
+    }
+    g.setIndex(indexOf(q));
+    skyline = new THREE.Mesh(g, crowns.material);
+    skyline.name = 'trees far';
+    skyline.frustumCulled = false;
+    skyline.matrixAutoUpdate = false;
+    group.add(skyline);
   }
   const c2 = closest * closest;
   const n2 = nearer * nearer;
   const f2 = furthest * furthest;
   let lx = Infinity;
   let lz = Infinity;
+  let lens = 1;
   return {
     group,
     squares: out,
-    /* which of the two each square is: asked again every few metres */
-    frame(at) {
-      if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
+    /* which of the two each square is: asked again every few metres. `reach`
+     * is how much nearer the lens brings a thing: what is as large on the
+     * screen as a tree by the road has its leaves, as far as twice that on
+     * Low, and what is off the side of a long lens is not drawn at all. */
+    frame(at, reach = 1) {
+      const z = Math.min(low ? 2 : 2.5, reach);
+      if (Math.abs(z - lens) < 0.2 && z !== 1 === (lens !== 1) && (at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
         return;
       }
+      lens = z;
+      const near2 = n2 * z * z;
       lx = at.x;
       lz = at.z;
       for (let i = 0; i < out.length; i += 1) {
@@ -313,7 +371,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         const dx = Math.max(q.x0 - lx, lx - q.x1, 0);
         const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
         const d = dx * dx + dz * dz;
-        const is = d < n2 * q.few ? 1 : (d < f2 ? 2 : 0);
+        const is = d < near2 * q.few ? 1 : (d < f2 ? 2 : 0);
         const close = d < c2;
         if (close !== q.close) {
           q.close = close;
@@ -357,6 +415,15 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         if (f.far) {
           f.far.geometry.dispose();
         }
+      }
+      for (const m of casts) {
+        m.geometry.dispose();
+      }
+      if (skyline) {
+        skyline.geometry.dispose();
+      }
+      if (crowns) {
+        crowns.dispose();
       }
       for (const q of out) {
         q.far.geometry.dispose();

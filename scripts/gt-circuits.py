@@ -117,12 +117,12 @@ IGN = dict(
     ground=dict(id='ign-1m', z=16, px=512, kind='bil', url=IGNF + '&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=normal&FORMAT=image/x-bil;bits=32'),
 )
 SPW = dict(
-    from_='the photographs and heights of the Service public de\n * Wallonie',
+    from_='the photographs and heights of the Service public de\n * Wallonie, CC BY 4.0',
     photo=dict(id='spw-photo', z=18, px=512, url=GEO + '/IMAGERIE/ORTHO_LAST/MapServer/export?bbox={box}&bboxSR=3857&imageSR=3857&size={px},{px}&f=image&format=png24'),
     ground=dict(id='spw-50cm', kind='asked', apart=3, url=GEO + '/RELIEF/WALLONIE_MNT_2021_2022/MapServer/identify?geometry={lon:.7f},{lat:.7f}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent={a:.6f},{b:.6f},{c:.6f},{d:.6f}&imageDisplay=400,400,96&returnGeometry=false&f=json'),
 )
 LOMBARDY = dict(
-    from_='the photographs and heights of Regione Lombardia, CC BY\n * 4.0',
+    from_='the photographs (AGEA 2021) and heights of Regione Lombardia',
     photo=dict(id='lom-photo', z=18, px=512, url=LOM + '/Ortofoto2021/ImageServer' + IMAGE + '&format=png'),
     ground=dict(id='lom-5m', z=15, kind='float', url=LOM + '/DTM5_RL_img/ImageServer' + FLOATS),
 )
@@ -132,7 +132,7 @@ RLP = dict(
     ground=dict(id='rlp-1m', kind='sheets', url='https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_{e}_{n}_1_rp_2025.tif'),
 )
 # the land the two in the Eifel lie in, for its woods
-NW = [f'nw{i}.osm' for i in range(1, 17)]
+NW = [f'eifelwoods{i}.osm' for i in range(1, 17)]
 # what it is, where the map of the world has it, where along that the start
 # is, how much of the lap goes before it, how far the map's own line is eased
 # (the surveys are written against it: never change `lam` or `even`), whether
@@ -143,14 +143,14 @@ NW = [f'nw{i}.osm' for i in range(1, 17)]
 # is where nobody has said; `marks` are what is seen from the road and stands
 # further off than the survey looks
 WANT = {
-    'reiho': dict(says='the circuit under the sacred mountain', osm=['fuji.osm'], way='148622740', lat=35.37, even=8, start=4155, lead=300, lam=2, width=14, marks=dict(peak=(35.36056, 138.72778)), **GSI),
-    'ridge': dict(says='the circuit in the dry golden hills', osm=['laguna.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, soft=30, **USGS),
-    'mount': dict(says='the road over the mountain', osm=['bathurst.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, push=13, **NSW),
-    'nuit': dict(says='the long lap through the pines', osm=['lm1.osm', 'lm2.osm', 'lm3.osm', 'lm4.osm'], relation='2126739', lat=47.93, even=8, start=1422, lead=400, lam=3, width=11, apart=40, grain=24, **IGN),
-    'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['spa1.osm', 'spa2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, soft=30, **SPW),
-    'parco': dict(says='the fast circuit in the royal park', osm=['monza1.osm', 'monza2.osm'], relation='284565', lat=45.62, even=8, start=1929, lead=300, lam=2, width=11, fine=False, **LOMBARDY),
-    'eifelgp': dict(says='the short modern circuit in the Eifel', osm=['ngp.osm'], relation='38567', lat=50.33, even=8, start=3729, lead=300, lam=2, width=11, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
-    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=20, soft=30, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
+    'reiho': dict(says='the circuit under the sacred mountain', osm=['reiho.osm'], way='148622740', lat=35.37, even=8, start=4155, lead=300, lam=2, width=14, marks=dict(peak=(35.36056, 138.72778)), **GSI),
+    'ridge': dict(says='the circuit in the dry golden hills', osm=['ridge.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, soft=30, **USGS),
+    'mount': dict(says='the road over the mountain', osm=['mount.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, push=13, **NSW),
+    'nuit': dict(says='the long lap through the pines', osm=['nuit1.osm', 'nuit2.osm', 'nuit3.osm', 'nuit4.osm'], relation='2126739', lat=47.93, even=8, start=1422, lead=400, lam=3, width=11, apart=40, grain=24, **IGN),
+    'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['ardennes1.osm', 'ardennes2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, soft=30, **SPW),
+    'parco': dict(says='the fast circuit in the royal park', osm=['parco1.osm', 'parco2.osm'], relation='284565', lat=45.62, even=8, start=1929, lead=300, lam=2, width=11, fine=False, **LOMBARDY),
+    'eifelgp': dict(says='the short modern circuit in the Eifel', osm=['eifelgp.osm'], relation='38567', lat=50.33, even=8, start=3729, lead=300, lam=2, width=11, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
+    'eifel': dict(says='the long road through the Eifel forest', osm=['eifel.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=20, soft=30, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
 }
 
 
@@ -269,6 +269,55 @@ def between(v, spans, n):
         for q in range(a, b + 1):
             v[q % n] = v[a % n] + (v[b % n] - v[a % n]) * (q - a) / (b - a)
     return v
+
+
+def rounded(line, half, most=0.88):
+    """The middle of the road laid no sharper than its inner edge can bear.
+
+    A line `half` metres inside a bend of the middle that is less than that
+    round folds over itself, and a car there is in two places at once. A real
+    hairpin that is wider than it is sharp has a nose to it, whose radius is
+    its own, and what goes round it as one road is a line nearer the nose: so
+    where half the width is more than `most` of the middle's radius the
+    middle is let in toward the inside, by as little and as smoothly as does.
+    The inner edge, and its kerb, stay where they were measured. The outer
+    one comes in by twice as much, over what is still tarmac (`came`).
+
+    Gives the line and how far each place of it moved to its right."""
+    n = len(line)
+    soft = lambda v: 0.125 * np.roll(v, 1, 0) + 0.75 * v + 0.125 * np.roll(v, -1, 0)
+
+    def bent(P):
+        """The bend at each place as the ring will have it, and its right."""
+        d = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+        long = np.hypot(*d.T)[:, None]
+        N = np.stack([-d[:, 1], d[:, 0]], 1) / long
+        return 8 * (((np.roll(P, -1, 0) + np.roll(P, 1, 0)) / 2 - P) * N).sum(1) / long[:, 0] ** 2, N
+
+    N = bent(line)[1]
+    k = bent(soft(line))[0]
+    moved = np.zeros(n)
+    sharp = [j for j in range(n) if half[j] * abs(k[j]) > most]
+    while sharp:
+        j = max(sharp, key=lambda q: half[q] * abs(k[q]))
+        sg = np.sign(k[j])
+        at = (j + np.arange(-16, 17)) % n
+        see = (j + np.arange(-20, 21)) % n
+        share = lambda v: ((half - v) * sg * bent(soft(line + N * (sg * v)[:, None]))[0])[see]
+        v = np.zeros(n)
+        D = np.diff(np.eye(len(at)), 2, axis=0) * 3
+        for _ in range(60):
+            f = share(v)
+            J = np.array([(share(v + (np.arange(n) == q) * 0.01) - f) / 0.01 for q in at]).T
+            over = f > most - 0.004
+            if not over.any():
+                break
+            A, x = J[over], v[at]
+            want = np.linalg.solve(0.002 * (np.eye(len(at)) * 0.1 + D.T @ D) + A.T @ A, A.T @ (most - 0.01 - f[over] + A @ x))
+            v[at] = x + 0.4 * (np.maximum(0, want) - x)
+        moved += sg * np.where(v < 0.01, 0, v)
+        sharp = [q for q in sharp if q not in see]
+    return line + N * moved[:, None], moved
 
 
 COLOURS = dict(white=0xF1EEE6, cream=0xEFE3C4, grey=0xA9ABAD, silver=0xC6CACD, black=0x2B2A31, red=0xB8392F, orange=0xE07A2E, brown=0x7A5840, blue=0x2F66A8, green=0x55764C, yellow=0xE8BC34, sand=0xCDB48A, stone=0xA89F90, concrete=0xB6B0A6, turquoise=0x3FB3B8, tin=0xB4B8B8, slate=0x5B626C, glass=0x5E7F94, brick=0xA2553F, wood=0x8A6547, wooden=0x8A6547, steel=0x9AA0A6, terracotta=0xB5623F, tiled=0xA85E42)
@@ -467,6 +516,16 @@ def lay(sources, name, o, margin=420):
         lean = lean + eased(laid_, 40 / STEP, 2) * 0.6
         lean = 0.09 * np.tanh(lean / 0.09)
 
+    line, moved = rounded(line, wide / 2)
+    d = np.roll(line, -1, 0) - np.roll(line, 1, 0)
+    N = np.stack([-d[:, 1], d[:, 0]], 1) / np.hypot(*d.T)[:, None]
+    wide = wide - 2 * np.abs(moved)
+    # what each side's edge comes in by: the outside of it alone
+    came = [2 * np.maximum(moved, 0), 2 * np.maximum(-moved, 0)]
+    if moved.any():
+        j = np.abs(moved).argmax()
+        print(f'  {name}: laid rounder at {of[j]:.0f}, its middle {abs(moved[j]):.2f} m in, over {(np.abs(moved) > 0.05).sum() * STEP} m')
+
     # BESIDE IT. Everything is by the survey's metres: `new` says where each
     # of those is on the lap as laid
     s_new = np.arange(n + 1) * 1.0
@@ -514,11 +573,20 @@ def lay(sources, name, o, margin=420):
             w = 0.25 * np.roll(w, 1) + 0.5 * w + 0.25 * np.roll(w, -1)
         return w
 
+    def past(v, side, none=0):
+        """Metres past the edge, where the edge has been brought in."""
+        return v + np.where(v == none, 0, came[side])
+
+    def paved(v, side):
+        return np.where(came[side] > 0.2, v + came[side], v)
+
     walls = lines('wall', o.get('wall', 4.0))
     woods = lines('wood', 200)
     pave, trap = runs('pave'), runs('gravel')
     base_y = np.interp(np.arange(m), np.r_[of, m], np.r_[y, y[:1]])
     base_b = np.interp(np.arange(m), np.r_[of, m], np.r_[lean, lean[:1]])
+    # (the road's plane is where it was: its middle is another line of it)
+    y = y + lean * moved
     fall = []
     half = (hi - lo) / 2
     for side in (0, 1):
@@ -688,7 +756,8 @@ def lay(sources, name, o, margin=420):
         f"  y: '{steps(F(y - low), 100)}',",
         f"  w: '{steps(F(wide), 10)}',",
         f"  b: '{steps(F(-lean), 1000)}',",
-        *(f"  {k_}{side}: '{steps(F(ringed(v[side], soft)), sc)}'," for k_, v, sc, soft in (('e', walls, 10, 0), ('f', fall, 100, 1), ('p', pave, 10, 1), ('g', trap, 10, 0), ('o', woods, 1, 0)) for side in (0, 1)),
+        *(f"  {k_}{side}: '{steps(F(then(ringed(v[side], soft), side)), sc)}'," for k_, v, sc, soft, then in (('e', walls, 10, 0, past), ('f', fall, 100, 1, lambda v, side: v), ('p', pave, 10, 1, paved), ('g', trap, 10, 0, past), ('o', woods, 1, 0, lambda v, side: past(v, side, 200))) for side in (0, 1)),
+        *(f"  i{side}: '{steps(F(came[side]), 10)}'," for side in (0, 1) if moved.any()),
         *table('kerb', kerbs),
         *table('paint', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1), *r[3:]] for r in paint]),
         *table('tyres', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1)] for r in S.get('tyres', [])]),

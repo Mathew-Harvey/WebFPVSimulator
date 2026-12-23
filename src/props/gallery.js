@@ -49,6 +49,7 @@ import { TIMES, GROUNDS, kitLook, paintLights, paintSky, paintPost } from '../ma
 import { buildSky } from '../maps/city/vendored/core/sky.js';
 import { cel } from '../maps/city/vendored/core/toon.js';
 import { PROPS, FURNITURE, partsOf, planBounds } from './catalog.js';
+import { ensureDriftCars } from './driftcarhook.js';
 import { PROP_GROUPS, styleDims } from './types.js';
 import { PropKit } from './kit.js';
 import { placedYaw } from './solids.js';
@@ -144,6 +145,12 @@ if (!only && !row) {
 if (only && FURNITURE[only]) {
   const def = ELEMENTS[only];
   items.push({ id: `el-${only}`, type: only, dims: { ...defaultDims(only, 'full'), ...dimsOver }, position: { x: 0, y: 0, z: def.defaultZ ?? 0 }, yaw: 0, pitch: def.pitch ?? 0, flagSide: def.flagSide });
+}
+
+/* A drift car is drawn by the driving game's model, which a map fetches
+ * only when it holds one. */
+if (items.some((it) => it.type === 'driftCar')) {
+  await ensureDriftCars();
 }
 
 /* Lay them out in a row, left to right, each on its own footprint. */

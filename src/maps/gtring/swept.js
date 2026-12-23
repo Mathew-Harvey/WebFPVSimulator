@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import {
-  circuit, pointAt, ring, roadHeight,
+  acrossAt, circuit, pointAt, ring, roadHeight,
 } from './course.js';
 import { circuitGround, hash2, quayZ, SEA } from './ground.js';
 import { cellOf, drawPrints, MAKERS } from './prints.js';
@@ -171,7 +171,8 @@ export function roadMeshes(material, low) {
 
   /* metres right of the middle of column c on a side, rising with c:
    * 0 the middle, 1 the white line's edge, 2 to 4 the kerb, 5 to 10 the
-   * verge out to the wall, 11 behind it */
+   * verge out to the wall, 11 behind it; 12 and 13 the two sides of the lip
+   * of a trough (./course.js troughs) */
   const place = (side, i, c) => {
     if (c === 0) {
       return 0;
@@ -179,6 +180,9 @@ export function roadMeshes(material, low) {
     const half = R.half[i];
     if (c === 1) {
       return half;
+    }
+    if (c > 11) {
+      return R.dip.lip[i] + (c === 13 ? 0.22 : 0);
     }
     const e = R.edge[side][i];
     const w = R.kerb[side][i];
@@ -226,7 +230,7 @@ export function roadMeshes(material, low) {
     const g = (R.y[(i + 1) % n] - R.y[(i + n - 1) % n]) / (2 * R.step);
     const o = 0.35;
     const j = (i + 1) % n;
-    const lo = Math.abs(d) < R.half[i] - o ? -R.bank[i] : (roadHeight(R, i, j, 0, d + o) - roadHeight(R, i, j, 0, d - o)) / (2 * o);
+    const lo = R.dip && R.dip.sg[i] && Math.abs(d) < R.half[i] + 0.1 ? acrossAt(R, i, j, 0, d) : Math.abs(d) < R.half[i] - o ? -R.bank[i] : (roadHeight(R, i, j, 0, d + o) - roadHeight(R, i, j, 0, d - o)) / (2 * o);
     let nx = -g * R.hx[i] + lo * R.hz[i];
     let nz = -g * R.hz[i] - lo * R.hx[i];
     const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
@@ -262,7 +266,8 @@ export function roadMeshes(material, low) {
     for (let side = 0; side < 2; side += 1) {
       const deep = Math.max(R.edge[side][i] - R.half[i], R.edge[side][jj] - R.half[jj]) > NARROW;
       const kerbed = R.kerb[side][i] > 0.05 || R.kerb[side][jj] > 0.05;
-      const cols = [0, 1, ...(kerbed ? KERBED : []), ...(deep ? WIDE : NEAR)];
+      const lipped = R.dip && (R.dip.on[i] > 0 || R.dip.on[jj] > 0) && (R.dip.sg[i] || R.dip.sg[jj]) === (side ? 1 : -1);
+      const cols = [0, ...(lipped ? [12, 13] : []), 1, ...(kerbed ? KERBED : []), ...(deep ? WIDE : NEAR)];
       for (let c = 0; c + 1 < cols.length; c += 1) {
         quad(q, side, vert(q, side, i, cols[c]), vert(q, side, i, cols[c + 1]), vert(q, side, j, cols[c + 1]), vert(q, side, j, cols[c]));
       }
@@ -931,17 +936,26 @@ const NAVY = '#223a70';
  * THE CORNERS' NAMES on their boards and THE PAINT ON THE ROAD, on one page
  * drawn here. The boards are paper on navy and the paint is rolled on by
  * hand: broken up, no two letters square. Returns { meshes, dispose }.
+ *
+ * The page is drawn at half the size on Low, and smaller at every setting the
+ * more names there are, or the words of a long circuit are a fifth of all its
+ * pictures. It is four across once there are more than two dozen: a long
+ * circuit has eighty, and a page taller than 4096 is one some phones cannot
+ * hold.
  */
 export function wordMeshes(B, cel, low) {
   const names = [...new Set(B.names.map((n) => n.text))];
-  const cols = 2;
+  const cols = names.length > 24 ? 4 : 2;
   const cw = 512;
   const ch = 128;
   const rows = Math.ceil(names.length / cols) + CHALK.length / cols;
+  const fine = low ? (names.length > 64 ? 0.4 : 0.5) : (names.length > 30 ? 0.6 : 1);
+  const tall = ch * rows;
   const c = document.createElement('canvas');
-  c.width = cw * cols;
-  c.height = ch * rows;
+  c.width = cw * cols * fine;
+  c.height = tall * fine;
   const g = c.getContext('2d');
+  g.scale(fine, fine);
   let seed = 4211;
   const R = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -996,8 +1010,8 @@ export function wordMeshes(B, cel, low) {
   tex.anisotropy = low ? 2 : 8;
   const cell = (i, top) => {
     const u = (i % cols) / cols;
-    const v = 1 - (top + Math.floor(i / cols) * ch) / c.height;
-    return { u0: u + 0.002, u1: u + 1 / cols - 0.002, v1: v - 0.001, v0: v - ch / c.height + 0.001 };
+    const v = 1 - (top + Math.floor(i / cols) * ch) / tall;
+    return { u0: u + 0.002, u1: u + 1 / cols - 0.002, v1: v - 0.001, v0: v - ch / tall + 0.001 };
   };
   const mats = [];
   const out = [];
@@ -1116,17 +1130,25 @@ export function flagMesh(list, cel, colourOf, low) {
   list.forEach((f, k) => {
     const c = new THREE.Color(colourOf(f.m));
     const base = pos.length / 3;
-    for (let i = 0; i <= nx; i += 1) {
+    /* `band`: the strip by the pole in white, so that one stood on a hut's
+     * roof reads as a flag and not as a board nobody has written on. Its far
+     * edge is a second pair of corners in the same place, and no triangle. */
+    const n = f.band ? nx + 1 : nx;
+    for (let i = 0; i <= n; i += 1) {
+      const white = f.band && i < 2;
       for (let j = 0; j < 2; j += 1) {
-        const u = i / nx;
+        const u = f.band ? Math.max(0, i - 1 + (i === 1 ? 1 : 0)) / nx : i / nx;
         pos.push(f.x + u * W * 0.94, f.y - 0.08 - j * H * (1 - u * 0.12), f.z + u * W * 0.34);
         nor.push(-0.34, 0.1, 0.94);
         const s = i === 0 ? 0.86 : 1;
-        col.push(c.r * s, c.g * s, c.b * s);
+        col.push((white ? 0.9 : c.r) * s, (white ? 0.88 : c.g) * s, (white ? 0.82 : c.b) * s);
         at.push(u, (k * 0.731) % 6.28);
       }
     }
-    for (let i = 0; i < nx; i += 1) {
+    for (let i = 0; i < n; i += 1) {
+      if (f.band && i === 1) {
+        continue;
+      }
       const a = base + i * 2;
       idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
     }

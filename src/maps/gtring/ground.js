@@ -35,7 +35,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  acrossAt, circuit, INKS, nearest, perRing, pointAt, ring, roadHeight, unpack,
+  acrossAt, circuit, INKS, nearest, perRing, pointAt, pressed, ring, roadHeight, unpack,
 } from './course.js';
 import { venueGround, venueTyres } from './venueground.js';
 
@@ -322,6 +322,49 @@ export const circuitGround = perRing((R) => {
     }
   }
 
+  /* a wood of a few trees is a crag of leaves standing in a field and not a
+   * wood: what has none on most sides of it has none itself, and then what
+   * is left that is not twenty squares together has none either */
+  if (C.data) {
+    const was = Float64Array.from(crown);
+    const cut = (k) => {
+      H[k] -= crown[k];
+      crown[k] = 0;
+    };
+    for (let j = 1; j < NZ - 1; j += 1) {
+      for (let i = 1; i < NX - 1; i += 1) {
+        const k = j * NX + i;
+        let by = 0;
+        for (let v = -NX; was[k] > 0 && v <= NX; v += NX) {
+          by += (was[k + v - 1] > 1 ? 1 : 0) + (v !== 0 && was[k + v] > 1 ? 1 : 0) + (was[k + v + 1] > 1 ? 1 : 0);
+        }
+        if (was[k] > 0 && by < 4) {
+          cut(k);
+        }
+      }
+    }
+    const seen = new Uint8Array(NX * NZ);
+    for (let k = 0; k < NX * NZ; k += 1) {
+      if (seen[k] || crown[k] === 0) {
+        continue;
+      }
+      const all = [k];
+      seen[k] = 1;
+      for (let q = 0; q < all.length; q += 1) {
+        const i = all[q] % NX;
+        for (const [n, ok] of [[all[q] - 1, i > 0], [all[q] + 1, i < NX - 1], [all[q] - NX, true], [all[q] + NX, true]]) {
+          if (ok && n >= 0 && n < NX * NZ && !seen[n] && crown[n] > 0) {
+            seen[n] = 1;
+            all.push(n);
+          }
+        }
+      }
+      if (all.length < 20) {
+        all.forEach(cut);
+      }
+    }
+  }
+
   /* 3: the blocks a long way from the circuit, two triangles each */
   const bx = (NX - 1) / BLOCK;
   const bz = (NZ - 1) / BLOCK;
@@ -486,7 +529,17 @@ export function tyreGround() {
     return venueTyres(G);
   }
   const at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
+  const look = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };
   let hint = -1;
+  /* the bend a few metres either side of here, the tightest of it */
+  const tight = (i) => {
+    let k = 0;
+    for (let q = -16; q <= 16; q += 4) {
+      const v = R.k[(i + q + R.n) % R.n];
+      k = v * v > k * k ? v : k;
+    }
+    return k;
+  };
   const ask = (x, z, o) => {
     if (!nearest(x, z, hint, at)) {
       hint = -1;
@@ -496,6 +549,22 @@ export function tyreGround() {
       o.drag = 3;
       o.kind = 'grass';
       return;
+    }
+    if (hint >= 0 && (at.d < 0 ? -at.d : at.d) > R.half[at.i] + 1 && tight(at.at) * (at.d < 0 ? -1 : 1) > 0.03) {
+      /* off the road by where it was a moment ago. Over the point a hairpin
+       * turns about, both legs of it are as near, and a wheel that went on
+       * down the one was still being asked after on the other, further from
+       * it by the metre: so it is looked for afresh, and that is believed
+       * where it is plainly nearer. */
+      const was = at.d < 0 ? -at.d : at.d;
+      if (nearest(x, z, -1, look) && (look.d < 0 ? -look.d : look.d) < was - 3) {
+        at.s = look.s;
+        at.d = look.d;
+        at.i = look.i;
+        at.j = look.j;
+        at.t = look.t;
+        at.at = look.at;
+      }
     }
     hint = at.at;
     const { i, j, t, d } = at;
@@ -520,6 +589,9 @@ export function tyreGround() {
       const off = d - R.lineD[i];
       const o1 = (off < 0 ? -off : off) - 2;
       o.grip = o1 > 0 ? 1.01 - 0.035 * (o1 > 3 ? 1 : o1 / 3) : 1.01;
+      if (R.dip) {
+        o.grip *= pressed(R, i, d);
+      }
       return;
     }
     if (R.measured) {

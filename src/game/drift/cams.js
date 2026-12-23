@@ -41,9 +41,9 @@ export const CAMS = ['chase', 'low', 'bonnet', 'seat', 'quad'];
 export const CAM_NAMES = {
   chase: 'Chase camera', low: 'Low camera', bonnet: 'Bonnet camera', seat: 'Driver\u2019s seat', quad: 'Bot quad camera',
 };
-const RIG = {
-  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.52, ease: 7.5 },
-  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.62, ease: 8.5 },
+export const RIG = {
+  chase: { back: 5.7, up: 1.72, look: 1.02, ahead: 2.6, fov: 58, wide: 13, share: 0.72, ease: 7.5 },
+  low: { back: 4.5, up: 0.72, look: 0.78, ahead: 1.6, fov: 64, wide: 15, share: 0.76, ease: 8.5 },
 };
 
 export class Cams {
@@ -247,7 +247,7 @@ export class Cams {
     this.e.set(lean.x, -head, lean.z, 'YXZ');
     E.applyEuler(this.e);
     C[0] = p[0] + E.x;
-    C[1] = p[1] + E.y;
+    C[1] = p[1] + this.cabin.car.lean.position.y + E.y;
     C[2] = p[2] + E.z;
     const a = head + this.turn;
     /* the lean of the car as it is seen along the way the head is turned */

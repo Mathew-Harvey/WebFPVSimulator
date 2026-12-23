@@ -31,7 +31,9 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { circuit, nearest, offEdge, pointAt } from './course.js';
+import {
+  circuit, nearest, offEdge, pointAt, squarely,
+} from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
 import { works } from './sheds.js';
@@ -61,7 +63,8 @@ export function clear(C, x, z) {
   if (!nearest(x, z, -1, NEAR)) {
     return 99;
   }
-  return Math.abs(NEAR.d) - C.edge[NEAR.d < 0 ? 0 : 1][NEAR.at];
+  const past = Math.abs(NEAR.d) - C.edge[NEAR.d < 0 ? 0 : 1][NEAR.at];
+  return past > 0 && !squarely(C, x, z) ? -1 : past;
 }
 
 /* The ground without the crown of a wood on it. */
@@ -624,7 +627,8 @@ function roofed(Y, t) {
  * GARAGES in bays, open to the lane, cars in most of them, some open at the
  * back too; a storey of glass over them behind a deck people stand on; and
  * the roof, with its edge in a colour. The floor of each bay is the ground's
- * own there, so a lane on a slope is one.
+ * own there, so a lane on a slope is one. `o.over(F, { a, b, y ... })` makes
+ * what stands on the deck of each length instead of that storey of glass.
  */
 export function pits(Y, t, o = {}) {
   const { B, R, C } = Y;
@@ -714,7 +718,13 @@ export function pits(Y, t, o = {}) {
     F.solid(a, b, v0 - 2.6, v1, y - 0.1, y + 0.5, 'pit deck');
     F.box(shade(c, 0.94), a, b, v0 + D, v1, y - 6, y, { k: 'panel', bare: 'ft' });
     F.solid(a, b, v0 + D + 1, v1, y - 5, y, 'pit back');
-    if (e > 1.6) {
+    if (o.over) {
+      /* what is over the garages is what tells one circuit's pits from
+       * another's (./sights.js) */
+      o.over(F, {
+        a, b, y, y0: k ? (y + Math.max(...ys.slice(Math.round(((k - 1) * n) / m), i0 + 1)) + 4.2) / 2 : y, y1: k + 1 < m ? (y + Math.max(...ys.slice(i1, Math.round(((k + 2) * n) / m) + 1)) + 4.2) / 2 : y, v0, v1, e, w, first: k === 0, last: k + 1 === m, k,
+      });
+    } else if (e > 1.6) {
       const set = o.setback ?? 3;
       F.box(WHITE, a, b, v0 - 2.6, v0 - 2.46, y + 0.5, y + 1.5, { k: 'plain' });
       const f = o.glass === false ? 'office' : 'glass';
@@ -822,7 +832,7 @@ const SPANS = ['one', 'two', 'webfpv', 'ring'];
 
 /* The frame of something across the road: u along the way the cars go, v
  * from the left hand to the right, y the road's own there. */
-function across(Y, t) {
+export function across(Y, t) {
   const p = pointAt(t.s, 0, {});
   const F = new Frame(Y.B, p.x, p.z, p.hx, p.hz, p.y);
   const i = Math.floor(t.s / Y.C.step) % Y.C.n;
@@ -844,7 +854,7 @@ function across(Y, t) {
   };
 }
 
-const footAt = (Y, F, u, v) => {
+export const footAt = (Y, F, u, v) => {
   const p = F.at(u, 0, v);
   return Math.min(Y.foot(p[0], p[2]) - F.y, 1) - 0.8;
 };
@@ -860,10 +870,14 @@ export function gantry(Y, t, o = {}) {
   const size = has(t, /thin|slim/) ? 0.8 : 1.15;
   const y = H - size / 2;
   const legs = [];
-  if (over[0] || v0 < L) {
+  /* some stand over a road beside this one and not over this one at all: a
+   * leg at each end, and a board as long as their own beam. Measured by this
+   * road they had one of less than no length, upside down */
+  const beside = v1 < L + 1 || v0 > R - 1;
+  if (beside || over[0] || v0 < L) {
     legs.push(v0);
   }
-  if (over[1] || v1 > R) {
+  if (beside || over[1] || v1 > R) {
     legs.push(v1);
   }
   if (!legs.length) {
@@ -880,8 +894,10 @@ export function gantry(Y, t, o = {}) {
     F.solid(-size * 0.45, size * 0.45, v - size * 0.45, v + size * 0.45, f, H, 'gantry leg');
     F.box(0xcfc9c4, -0.9, 0.9, v - 0.9, v + 0.9, f, Math.max(f + 0.9, 0.35), { k: 'panel' });
   }
-  const mid = (Math.max(a, L) + Math.min(b, R)) / 2;
-  const wide = Math.min(b, R) - Math.max(a, L) - 1;
+  const from = beside ? a : Math.max(a, L);
+  const to = beside ? b : Math.min(b, R);
+  const mid = (from + to) / 2;
+  const wide = to - from - 1;
   const w = Math.min(o.wide || 15, wide * 0.86);
   const h = w > 11 ? w * 0.082 : 1.05;
   const print = o.print || SPANS[(Y.count.gantry || 0) % SPANS.length];
@@ -1035,7 +1051,15 @@ export function footbridge(Y, t, o = {}) {
     F.solid(-wide - 0.5, wide + 0.5, at - 1.6, at + 1.6, f, h, 'bridge tower');
     F.box(0xd9372f, -wide - 0.6, wide + 0.6, at - 1.7, at + 1.7, h, h + 0.3, {});
     if (Math.abs(v) > Math.abs(e) + 9) {
-      const w = e + out * 2.2;
+      let w = e + out * 2.2;
+      /* the wall may open out within the width of the bridge */
+      const inWay = () => [-wide + 0.3, 0, wide - 0.3].some((u) => {
+        const [x, , z] = F.at(u, 0, w - out * 0.5);
+        return clear(Y.C, x, z) < 0.4;
+      });
+      while (Math.abs(w) < Math.abs(v) - 2 && inWay()) {
+        w += out * 0.5;
+      }
       const g = footAt(Y, F, 0, w);
       F.box(shade(c, 0.9), -wide + 0.3, wide - 0.3, w - 0.5, w + 0.5, g, y, { k: 'panel', bare: 't' });
       F.solid(-wide + 0.3, wide - 0.3, w - 0.5, w + 0.5, g, y, 'bridge pier');
@@ -1240,7 +1264,7 @@ function marquee(Y, F, L, v0, v1, c, h = 3) {
   }
 }
 
-function building(Y, t) {
+export function building(Y, t) {
   const cut = cutBack(Y.C, t);
   if (!cut) {
     Y.lost.push(t);

@@ -33,7 +33,7 @@ import { Walls, courseOf } from './course.js';
 export const STRETCHES = {
   gtring: [['Suzume and Kabuto', 1690, 2612], ['Torii', 1110, 1420], ['Tobari', 640, 960]],
   gteifel: [['The Teacup', 14370, 15110], ['Otter Brook', 3800, 4560], ['Millers Drop', 10130, 10990], ['Owl Wood', 8010, 8330]],
-  gtparco: [['Chestnut Bend', 2745, 3000], ['Second Chicane', 2010, 2290]],
+  gtparco: [['Chestnut Bend', 2745, 3000], ['Fountain Chicane', 2010, 2290]],
   gtardennes: [['Woodcutters to Foresters', 2390, 3470], ['Lantern Hairpin', 350, 600], ['Quarry Bend', 4890, 5160], ['Tollgate', 6690, 6975]],
   gteifelgp: [['The Bowl', 595, 1400], ['The Hollow', 2355, 2700], ['Chapel Bend', 4735, 5060], ['Duckpond Bend', 1640, 2060], ['Castle', 3355, 3830]],
   gtreiho: [['Kasumi to Yuhi', 3010, 3840], ['Kappa Hairpin', 1880, 2140], ['Ishidan', 2715, 3260]],
@@ -112,7 +112,7 @@ export function circuitCourse(id, name, which, from = -1) {
   const [part, a, b] = S[which % S.length];
   const i0 = Math.round(a / R.step);
   const m = Math.round((b - a) / R.step) + 1;
-  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name}, ${part}`, closed: false });
+  const C = piece(R, i0, m, { id: stretchId(id, S[which % S.length]), name: `${name} · ${part}`, closed: false });
   /* the road goes on behind it: where a room's cars line up */
   C.before = (back, d) => pointAt(a - back, d, {});
   C.part = part;

@@ -293,6 +293,27 @@ console.log('letting go');
     return R;
   };
   const quiet = (R) => R.base.force === 0 && !R.base.playing;
+  {
+    /* a kerb between two pictures: one push, and 100 ms of the wheel's own
+     * reports, at a rate no picture comes at */
+    const R = await started();
+    const swings = async (buzz) => {
+      R.wheel.push(0, 0, 0, buzz, 170);
+      const seen = [];
+      for (let t = 0; t < 100; t += 1) {
+        R.time.t += 1;
+        R.base.tick();
+        await null;
+        await null;
+        seen.push(R.base.force);
+      }
+      return seen.filter((f, k) => k && Math.sign(f) !== Math.sign(seen[k - 1])).length;
+    };
+    const still = await swings(0);
+    const kerb = await swings(1);
+    ok('a kerb trembles in the rim between one picture and the next', kerb >= 4 && still <= 1, `${kerb} swings, ${still} without`);
+    await R.wheel.close();
+  }
   for (const k of ['blur', 'pagehide']) {
     const R = await started();
     const before = R.base.force;

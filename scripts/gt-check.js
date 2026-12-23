@@ -38,10 +38,12 @@ import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { CRAFT_WORLD_R } from '../src/game/collide.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
-import { pick, ring, pointAt, nearest } from '../src/maps/gtring/course.js';
+import { pick, ring, pointAt, nearest, roadHeight } from '../src/maps/gtring/course.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { circuitGround, tyreGround } from '../src/maps/gtring/ground.js';
 import { buildLayout } from '../src/maps/gtring/layout.js';
+import { lensOf } from '../src/maps/gtring/lensline.js';
+import { sightOf } from '../src/maps/downhill/sight.js';
 import { moversOf } from '../src/maps/gtring/movers.js';
 import { drivenOf } from '../src/maps/gtring/driven.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
@@ -156,7 +158,13 @@ async function road() {
       }
     }
   }
-  check('it is a hill a car can climb', steep > 0.05 && steep < (MAP.real ? 0.24 : 0.2), `${(steep * 100).toFixed(0)} in a hundred at the steepest`);
+  /* what the hill is, off the road's own middle: a surveyed one may be as
+   * flat as a park, and then the wheels have to say so too */
+  let hill = 0;
+  for (let i = 0; i < R.n; i += 1) {
+    hill = Math.max(hill, Math.abs(R.y[(i + 1) % R.n] - R.y[i]) / R.step);
+  }
+  check('it is a hill a car can climb', (MAP.real ? steep > hill * 0.9 && steep < hill + 0.06 : steep > 0.05) && steep < (MAP.real ? 0.24 : 0.2), `${(steep * 100).toFixed(1)} in a hundred at the steepest under a wheel, ${(hill * 100).toFixed(1)} along the middle of the road`);
   check('no step in the road a tyre could feel', jump < 0.003, `${(jump * 1000).toFixed(1)} mm at worst, at ${where}`);
   check('a place on it is found again where it was put', lost < 0.15, `${lost.toFixed(3)} m at worst`);
 
@@ -298,9 +306,12 @@ async function place() {
   let open = 0;
   let asked = 0;
   for (let s = 0; s < R.length; s += 10) {
+    /* (where the wall is at s, and not where it was at the place measured
+     * before it: where it runs in steeply the two are metres apart) */
     const i = Math.floor(s / R.step) % R.n;
+    const t = s / R.step - Math.floor(s / R.step);
     for (const side of [0, 1]) {
-      const e = R.edge[side][i];
+      const e = R.edge[side][i] + (R.edge[side][(i + 1) % R.n] - R.edge[side][i]) * t;
       asked += 1;
       let met = false;
       for (let d = e - 0.3; d < e + 2.4 && !met; d += 0.15) {
@@ -369,6 +380,24 @@ async function place() {
   check('they stay on the road', off < 0.1, `${two(off)} m over the edge at worst`);
   check('on it, not over it', high < 1.2, `${two(high)} m between the box and the road at worst`);
   check('and go all the way round', seen.every((s) => s.size >= Math.floor(R.length / 200)));
+  /* put away while somebody races and brought back a minute on: it stands at
+   * the height of the road it is on, and not of the road it was on */
+  const fresh = {};
+  let wrong = 0;
+  let leg = 0;
+  for (let a = 0; a < R.n; a += 37) {
+    for (let b = 0; b < R.n; b += 53) {
+      if (Math.abs(R.x[a] - R.x[b]) + Math.abs(R.z[a] - R.z[b]) > 40) {
+        under(0, R.x[a], R.z[a], o);
+        under(0, R.x[b], R.z[b], o);
+        if (nearest(R.x[b], R.z[b], -1, fresh)) {
+          wrong = Math.max(wrong, Math.abs(o.y - roadHeight(R, fresh.i, fresh.j, fresh.t, fresh.d)));
+          leg = Math.max(leg, Math.abs(o.s - fresh.s));
+        }
+      }
+    }
+  }
+  check('one that jumps along the lap lands on the road it jumps to', wrong < 0.02 && leg < 0.5, `${two(wrong)} m over or under it at worst, ${two(leg)} m along`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -522,6 +551,7 @@ async function cars() {
 /* A person's hands                                                    */
 /* ------------------------------------------------------------------ */
 
+const WARY = 0.98;
 /* Somebody who has the hang of it: sees the road ahead as it was a fifth of
  * a second ago, is never quite on the line, and has keys or a stick. */
 function person({
@@ -558,6 +588,7 @@ function person({
   };
   let spun = false;
   let over = false;
+  let wary = 1;
   for (let f = 0; f < 60 * 420 * LONG && !over; f += 1) {
     past.push([m.x, m.z, m.hx, m.hz, m.speed, c.at.i, m.yawRate]);
     const o = past[Math.max(0, past.length - 12)];
@@ -578,7 +609,8 @@ function person({
       const tz = R.z[j] + R.hx[j] * l - o[1];
       const a = Math.atan2(o[2] * tz - o[3] * tx, o[2] * tx + o[3] * tz) - o[6] * 0.16;
       const v = o[4];
-      const vw = S.v[(o[5] + Math.round((v * 0.33) / R.step)) % R.n];
+      /* (whoever has been in a wall goes a little slower after it) */
+      const vw = S.v[(o[5] + Math.round((v * 0.33) / R.step)) % R.n] * wary;
       const go = asleep || help === 0 || v < vw;
       if (who === 'keys') {
         keys = new Set(asleep ? ['KeyW'] : []);
@@ -642,7 +674,10 @@ function person({
         over = practice && out.laps.length >= laps;
       }
       out.offs += e.kind === 'off' ? 1 : 0;
-      out.walls += e.kind === 'hit' && !e.other && e.hard > 3 ? 1 : 0;
+      if (e.kind === 'hit' && !e.other && e.hard > 3) {
+        out.walls += 1;
+        wary = Math.max(0.8, wary * WARY);
+      }
       over = over || e.kind === 'finish';
     }
     race.events.length = 0;
@@ -801,48 +836,81 @@ async function first() {
 /* The other drivers                                                   */
 /* ------------------------------------------------------------------ */
 
+/* One step of rival, over a few races: the same seeds and the same names at
+ * every step, so what is between two of them is the step and not the draw. */
 async function bots(level) {
-  const race = new Race({
-    laps: RACE, level, bots: 11, seed: 2 + level, shuffle: level * 3,
-  });
   let passes = 0;
   let walls = 0;
   let backs = 0;
-  const places = [];
-  while (!race.finished() && race.t < 400 * LONG) {
-    race.step(1 / 60);
-    for (const e of race.events) {
-      passes += e.kind === 'place' && race.clock > 20 && e.to < e.from ? 1 : 0;
-      walls += e.kind === 'hit' && !e.other && e.hard > 4 ? 1 : 0;
-      backs += e.kind === 'back' ? 1 : 0;
-      if (e.kind === 'finish') {
-        places.push(e.car);
+  let home = 0;
+  const spans = [];
+  const laps = [];
+  let best = Infinity;
+  for (const seed of SEEDS) {
+    const race = new Race({
+      laps: RACE, level, bots: 11, seed: seed * 13, shuffle: seed * 3,
+    });
+    while (!race.finished() && race.t < 400 * LONG) {
+      race.step(1 / 60);
+      for (const e of race.events) {
+        passes += e.kind === 'place' && race.clock > 20 && e.to < e.from ? 1 : 0;
+        walls += e.kind === 'hit' && !e.other && e.hard > 4 ? 1 : 0;
+        backs += e.kind === 'back' ? 1 : 0;
       }
+      race.events.length = 0;
     }
-    race.events.length = 0;
+    const done = race.cars.filter((c) => c.done).map((c) => c.time);
+    home += done.length;
+    spans.push(Math.max(...done) - Math.min(...done));
+    for (const c of race.cars) {
+      best = Math.min(best, c.best);
+      /* (a lap of the longest is all there is of a race there) */
+      laps.push(Number.isFinite(c.best) ? c.best : c.last);
+    }
   }
-  const name = LEVELS[level].name;
-  const home = race.cars.filter((c) => c.done);
-  const best = Math.min(...race.cars.map((c) => c.best));
-  const span = Math.max(...home.map((c) => c.time)) - Math.min(...home.map((c) => c.time));
-  check(`${name}: all eleven get home`, home.length === 11, `${home.length} of 11, ${backs} put back`);
-  check(`${name}: they pass one another`, passes >= 2, `${passes} after the first twenty seconds`);
-  check(`${name}: and not into the walls`, walls <= 6 * Math.max(1, LONG / 2), `${walls} hard ones`);
-  check(`${name}: the field is a race and not a queue of one`, span > 3 && span < 50 * Math.max(1, LONG / 2), `${span.toFixed(1)} s from first to last`);
-  return best;
+  const n = SEEDS.length;
+  const { name } = LEVELS[level];
+  laps.sort((a, b) => a - b);
+  check(`${name}: all eleven get home`, home === 11 * n, `${home} of ${11 * n}, ${backs} put back`);
+  check(`${name}: they pass one another`, passes / n >= 3, `${two(passes / n)} a race after the first twenty seconds`);
+  check(`${name}: and not into the walls`, walls <= 6 * n * Math.max(1, LONG / 2), `${walls} hard ones`);
+  check(`${name}: the field is a race and not a queue of one`, spans.every((s) => s > 3 && s < 50 * Math.max(1, LONG / 2)), `${spans.map((s) => s.toFixed(1)).join(', ')} s from first to last`);
+  return { best, mid: laps[laps.length >> 1] };
 }
+const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9];
 
 async function rivals() {
-  const best = [];
+  const all = [];
   for (let l = 0; l < LEVELS.length; l += 1) {
-    best.push(await bots(l));
+    all.push(await bots(l));
   }
-  check('each level is quicker than the last', best.every((b, i) => !i || b < best[i - 1]), best.map((b) => b.toFixed(1)).join(', '));
-  /* each step is as far from the last as every other, near enough: a race is
-   * a race, and the quickest lap of one is somebody's luck with the traffic */
-  const gaps = best.slice(1).map((b, i) => ((best[i] - b) / best[0]) * 100);
-  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-  check('and by as much each time', Math.min(...gaps) > mean * 0.45 && Math.max(...gaps) < mean * 1.6, `${gaps.map((g) => g.toFixed(1)).join(', ')} in a hundred`);
+  const mid = all.map((a) => a.mid);
+  const best = all.map((a) => a.best);
+  check('each level is quicker than the last', mid.every((b, i) => !i || b < mid[i - 1]), mid.map((b) => b.toFixed(1)).join(', '));
+  /* Each step is as far from the last as every other. In a race a lap is half
+   * the traffic it met, and the middle of six fields still wandered by half a
+   * part in a hundred from one six to the next; so the driver in the middle
+   * of each step's field does it alone, in each of the cars. */
+  const alone = LEVELS.map((l) => {
+    let sum = 0;
+    for (const car of GT3_ORDER) {
+      const race = new Race({
+        laps: 9, level: 0, bots: 1, seed: 5, field: [{ car, k: 0 }],
+      });
+      const c = race.cars[0];
+      c.bot.pace = paceFor(R0().id, l.mid);
+      c.bot.who = DRIVERS[0];
+      c.bot.swing = 0;
+      while (!Number.isFinite(c.best) || c.lap < 3) {
+        race.step(1 / 60);
+        race.events.length = 0;
+      }
+      sum += c.best;
+    }
+    return sum / GT3_ORDER.length;
+  });
+  const gaps = alone.slice(1).map((b, i) => (alone[i] / b - 1) * 100);
+  check('and by as much each time', Math.min(...gaps) >= 1 && Math.max(...gaps) <= 1.8, `${gaps.map((g) => g.toFixed(2)).join(', ')} in a hundred, for the middle of each field`);
   check('and the quickest is no quicker than the car', best.at(-1) > Math.min(...GT3_ORDER.map((id) => speedsFor(GT3_CARS[id], 1).time)) - 0.5, `${best.at(-1).toFixed(2)} s`);
 }
 
@@ -1012,7 +1080,7 @@ function start() {
  * as many still means what it did, and a race says which to try next. */
 function steps() {
   check('eight to ten steps of rival, by names of their own', LEVELS.length >= 8 && LEVELS.length <= 10 && new Set(LEVELS.map((l) => l.id)).size === LEVELS.length && new Set(LEVELS.map((l) => l.name)).size === LEVELS.length, LEVELS.map((l) => l.name).join(', '));
-  const by = LEVELS.slice(1).map((l, i) => LEVELS[i].lap - l.lap);
+  const by = LEVELS.slice(1).map((l, i) => LEVELS[i].mid / l.mid - 1);
   check('as far apart as one another', Math.max(...by) - Math.min(...by) < 1e-9, `${(by[0] * 100).toFixed(1)} in a hundred of a lap`);
   check('and the four there were are four of them, in order', LEVELS_WERE.length === 4 && LEVELS_WERE.every((l, i) => LEVELS[l] && (!i || l > LEVELS_WERE[i - 1])));
   check('and the three helps are three of the four', HELP_WERE.join() === `0,2,${MANUAL}` && AIDS.length === MANUAL + 1 && FEET.length === AIDS.length && Object.values(LEAD).every((l) => l.length === AIDS.length && l.every((k, i) => !i || k <= l[i - 1])));
@@ -1251,9 +1319,20 @@ async function counts() {
     laps.length = 0;
     race.outLap(c);
     const out = c.lap === 0 && !c.lapOk;
-    run(8);
+    /* when it goes over the line, by its own distance */
+    let line = 0;
+    let ok = false;
+    for (let k = 0; k < 480; k += 1) {
+      const was = c.dist;
+      const then = race.clock;
+      run(1 / 60);
+      if (was < 0 && c.dist >= 0) {
+        line = then + ((race.clock - then) * -was) / (c.dist - was);
+        ok = c.lapOk;
+      }
+    }
     check('R in practice is an out lap, and the line it crosses is no lap', begun && out && laps.length === 0 && c.lap === 1, `${laps.map((e) => e.time.toFixed(2)).join() || 'none'}, on lap ${c.lap}`);
-    check('and the clock of the lap starts at the line', c.lapOk && race.clock - c.lapStart < 6 && Math.abs(race.clock - c.lapStart - (c.dist / c.speed)) < 1.5, `${(race.clock - c.lapStart).toFixed(2)} s for ${c.dist.toFixed(0)} m`);
+    check('and the clock of the lap starts at the line', ok && line > 0 && Math.abs(c.lapStart - line) < 0.02, `over it at ${line.toFixed(3)} s, and the lap's clock from ${c.lapStart.toFixed(3)}`);
   }
   /* the laps there are to beat, and the ones no car could have done */
   {
@@ -1817,6 +1896,29 @@ async function film() {
     }
     return seen < 7;
   });
+  /* and as the page stands them, by what is drawn there and what is solid: from
+   * end to end of its shot, every two metres, there is nothing in front of a
+   * pole's lens, and nothing hung by it. A flag once was, and the shot was red. */
+  const W = buildLayout();
+  const lens = lensOf(W.B, sightOf(W.parts, W.G));
+  const D = new Director(null, W.G.floor, () => lens);
+  const shut = [];
+  for (const r of D.rigs) {
+    let hid = 0;
+    let n = 0;
+    for (let s = r.from; s <= r.to; s += 2) {
+      pointAt(s, 0, q);
+      n += 1;
+      hid += overWalls(r.eye, [q.x, q.y + 1, q.z]) && lens.open(r.eye, [q.x, q.y + 1, q.z]) ? 0 : 1;
+    }
+    if (hid > n * 0.06 || !lens.room(r.eye)) {
+      shut.push(`${r.name || Math.round(r.from)} ${hid} of ${n}`);
+    }
+  }
+  const flags = W.B.pennants || [];
+  const nigh = Math.min(...D.rigs.map((r) => Math.min(...flags.map((f) => Math.hypot(f.x + 1 - r.eye[0], f.y - 0.7 - r.eye[1], f.z + 0.4 - r.eye[2])))));
+  check('every pole camera has a clear line to the road it films', D.rigs.length > ring().corners.length * 0.5 && !shut.length, `${D.rigs.length} of ${ring().corners.length} corners, ${Math.round((100 * D.rigs.reduce((a, r) => a + r.to - r.from, 0)) / ring().length)}% of the lap${shut.length ? `, not: ${shut.join(', ')}` : ''}`);
+  check('and no flag flies by its lens', !flags.length || nigh > 4, `${flags.length} flags, the nearest ${nigh.toFixed(1)} m from one`);
   check('and no corner is filmed from behind a hoarding', rigs.length > ring().corners.length * 0.5 && !blind.length, `${rigs.length} poles for ${ring().corners.length} corners${blind.length ? `, blind: ${blind.map((r) => r.name || r.i).join(', ')}` : ''}`);
 }
 
@@ -1910,16 +2012,42 @@ function tyres() {
 function gravel() {
   const R = ring();
   const spots = [];
-  const deep = (i, side) => R.trap[side][i % R.n] > 0 && R.edge[side][i % R.n] > R.half[i % R.n] + R.trap[side][i % R.n] + 5;
+  const g = tyreGround();
+  const p = {};
+  const o = {};
+  /* how far across the road a car is that has gone `far` straight on */
+  const ahead = (i, d, far) => {
+    pointAt(i * R.step, d, p);
+    return nearest(p.x + R.hx[i] * far, p.z + R.hz[i] * far, -1, o) ? o.d : 0;
+  };
+  /* gravel under all four wheels of a car there: a trap may have a road of
+   * tarmac laid through it, and that is no trap */
+  const deep = (i, side, d) => {
+    const u = i % R.n;
+    if (!(R.trap[side][u] > 0 && R.edge[side][u] > d + 2)) {
+      return false;
+    }
+    return [-1, 1].every((w) => {
+      pointAt(u * R.step, (side ? 1 : -1) * d + w, p);
+      g.forget();
+      g(p.x, p.z, o);
+      return o.kind === 'gravel';
+    });
+  };
   for (let i = 0; i < R.n; i += 1) {
     for (const side of [0, 1]) {
       const from = R.half[i] + R.trap[side][i];
+      if (!(R.trap[side][i] > 0)) {
+        continue;
+      }
+      /* straight on from there, which is how a car goes that nobody steers */
+      const d = from + 2.5;
       let long = 0;
-      while (long < 44 / R.step && deep(i + long, side)) {
+      while (long < 44 / R.step && deep(i + long, side, Math.abs(ahead(i, (side ? 1 : -1) * d, long * R.step)))) {
         long += 1;
       }
       if (long >= 44 / R.step) {
-        spots.push({ i, side, d: (side ? 1 : -1) * (from + 2.5), up: R.y[(i + 6) % R.n] - R.y[i] });
+        spots.push({ i, side, d: (side ? 1 : -1) * d, up: R.y[(i + 6) % R.n] - R.y[i] });
       }
     }
   }

@@ -68,6 +68,7 @@ export const MATERIALS = {
   dhLine: { c: 0xf4f0e6, tint: 0x8a83a8, noCast: true },
   dhRail: { c: 0x8a8c96, tint: 0x4a4a60 },
   dhWater: { c: 0x3e8a86, tint: 0x24485a, noCast: true },
+  dhPuddle: { c: 0x72868c, tint: 0x3a4652, noCast: true },
   dhWindow: { c: 0x2c3444, tint: 0x1a1e2c },
   dhWindowLit: { f: 0xffd88a, noCast: true, light: true },
   dhFrame: { c: 0xeee8da, tint: 0x8a83a8 },
@@ -97,6 +98,8 @@ export const MATERIALS = {
   dhRock: { c: 0xb4604a, tint: 0x5a3048 },
   dhRockDark: { c: 0x84443a, tint: 0x40263c },
   dhRockGrey: { c: 0x9a8e86, tint: 0x524a62 },
+  /* limestone and granite cut white, for the blocks set along a berm */
+  dhRockWhite: { c: 0xe2ddd0, tint: 0x8c86a4 },
   dhDirt: { c: 0xc89a62, tint: 0x6a4a4e, noCast: true },
   dhDirtDark: { c: 0x9a6c44, tint: 0x4e3444 },
   /* where the tyres run and where the loose stuff they throw has landed */

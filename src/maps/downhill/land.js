@@ -339,13 +339,13 @@ const TRAIL = {
     /* rain left in the low places */
     float wet = n1.r * 0.6 + n2.r * 0.4 - 0.69 - worn * 0.03;
     float pool = dhE( wet, 0.006 );
-    c *= 1.0 - 0.28 * smoothstep( -0.05, 0.0, wet );
+    c *= 1.0 - 0.42 * smoothstep( -0.09, -0.01, wet );
     /* what a puddle shows: the sky, the clouds in it, and the low sun's side
      * of it gold; more of it the flatter it is looked at */
     vec3 look = normalize( vDhP - cameraPosition );
     float gold = clamp( dot( vec3( look.x, 0.0, look.z ), uDhSunWay ), 0.0, 1.0 );
-    vec3 sky = mix( ${col(0x86b2dc)}, ${col(0xf4e6d8)}, dhE( n2.g - 0.5, 0.02 ) );
-    sky = mix( sky, ${col(0xffd9a0)} * 1.7, gold * gold * 0.85 );
+    vec3 sky = mix( ${col(0x6f9ccb)}, ${col(0xb4cfe6)}, dhE( n2.g - 0.5, 0.02 ) );
+    sky = mix( sky, ${col(0xffd9a0)} * 1.4, gold * gold * gold * 0.6 );
     c = mix( c, sky, pool * mix( 0.88, 0.5, clamp( -look.y * 1.6, 0.0, 1.0 ) ) );`,
 };
 

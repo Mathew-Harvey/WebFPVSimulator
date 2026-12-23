@@ -355,8 +355,8 @@
   [3497, "Mill Stones"],
   [3573, "Alder Bend"],
   [3641, "Last Ford"],
-  [3853, "Tall Timbers"],
-  [3929, "Short Timbers"],
+  [3853, "Charcoal Bend"],
+  [3929, "Charcoal Exit"],
   [4277, "Plum Brook"],
   [4657, "Kite Field"],
   [4773, "Windsock"],
@@ -364,7 +364,7 @@
   [5129, "Barley Field"],
   [5937, "Signpost"],
   [6193, "Raven Down"],
-  [6565, "The Burrow"],
+  [6565, "The Flume"],
   [6713, "Badger Dip"]
 ],
 "bridged": [

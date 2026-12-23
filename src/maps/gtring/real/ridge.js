@@ -318,7 +318,7 @@ export default {
   ],
   corner: [
     [461.8, "Quail Rise"],
-    [649.6, "Dry Lake"],
+    [649.6, "Sagebrush"],
     [729.3, "Second Thoughts"],
     [993.9, "Heron"],
     [1257.2, "Bullrush"],

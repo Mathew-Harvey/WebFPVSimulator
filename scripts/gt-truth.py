@@ -73,7 +73,7 @@ const R = ring();
 const list = (v) => Array.from(v);
 const foot = [0, 1].map((side) => list(R.edge[side]).map((e, i) => roadHeight(R, i, i, 0, side ? e : -e)));
 process.stdout.write(JSON.stringify({
-  n: R.n, length: R.length, startS: R.startS, x: list(R.x), z: list(R.z), y: list(R.y), hx: list(R.hx), hz: list(R.hz), half: list(R.half), bank: list(R.bank), edge: R.edge.map(list), kerb: R.kerb.map(list), gap: R.kerbGap.map(list), open: R.open.map(list), foot, corners: R.corners, measured: R.measured, pads: R.pads,
+  n: R.n, length: R.length, startS: R.startS, x: list(R.x), z: list(R.z), y: list(R.y), hx: list(R.hx), hz: list(R.hz), half: list(R.half), bank: list(R.bank), edge: R.edge.map(list), kerb: R.kerb.map(list), gap: R.kerbGap.map(list), came: R.came ? R.came.map(list) : [0, 1].map(() => list(R.half).fill(0)), open: R.open.map(list), foot, corners: R.corners, measured: R.measured, pads: R.pads,
 }));
 """
 
@@ -156,7 +156,8 @@ def truth(sources, name, g, pictures):
     near = np.round(at).astype(int) % m
     edges = []
     for side in (0, 1):
-        q = lay(P + N * (R['half'] * (side * 2 - 1))[:, None])
+        # (with what is still road where the outside of a hairpin is brought in)
+        q = lay(P + N * ((R['half'] + R['came'][side]) * (side * 2 - 1))[:, None])
         edges.append(nearest(q, E[side], near, 14)[0])
     edge = np.r_[edges[0], edges[1]]
 

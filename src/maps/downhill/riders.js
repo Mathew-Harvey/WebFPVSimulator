@@ -56,7 +56,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { courseOf, pointAt } from './course.js';
+import { courseOf, pointAt, sc } from './course.js';
 import { groundOf } from './ground.js';
 
 /* A rider's top speed, m/s (about 50 km/h), and the most it corners at,
@@ -135,6 +135,54 @@ function knot(from, hx, hz, n, out, last) {
 const WEAVE = [0, 0.5877852523, 0.9510565163, 0.9510565163, 0.5877852523, 0, -0.5877852523, -0.9510565163, -0.9510565163, -0.5877852523];
 
 /*
+ * THE WAY BACK UP A LONG HILL. The curve wayBack draws is pulled one way at
+ * the finish and the same way at the gate, and where the way back is hardly
+ * longer than the way down it folds on itself. So on an open course it is
+ * the oldest road there is between two headings: round a circle `m` metres
+ * across half, straight, and round another the same.
+ */
+function looped(from, a, to, b, m, out) {
+  const c0 = { x: from.x + a.hz * m, z: from.z - a.hx * m };
+  const c1 = { x: to.x + b.hz * m, z: to.z - b.hx * m };
+  let dx = c1.x - c0.x;
+  let dz = c1.z - c0.z;
+  const l = Math.sqrt(dx * dx + dz * dz) || 1;
+  dx /= l;
+  dz /= l;
+  /* a stride under two metres long, which the module cuts in two */
+  const STRIDE = 1.85;
+  const T = sc(STRIDE / m, {});
+  const apart = (p, q) => (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z);
+  /* round c from heading (hx, hz) until it is (tx, tz), a stride at a time */
+  const round = (c, hx, hz, tx, tz) => {
+    for (let k = 0; k < 7 * m; k += 1) {
+      const nx = hx * T.c + hz * T.s;
+      const nz = hz * T.c - hx * T.s;
+      const was = hx * tz - hz * tx;
+      const now = nx * tz - nz * tx;
+      if (was <= 0 && now > 0 && nx * tx + nz * tz > 0) {
+        return;
+      }
+      hx = nx;
+      hz = nz;
+      out.push({ x: c.x - hz * m, z: c.z + hx * m });
+    }
+  };
+  round(c0, a.hx, a.hz, dx, dz);
+  const s0 = { x: c0.x - dz * m, z: c0.z + dx * m };
+  const n = Math.max(1, Math.round(l / STRIDE));
+  for (let k = 1; k <= n; k += 1) {
+    out.push({ x: s0.x + (dx * l * k) / n, z: s0.z + (dz * l * k) / n });
+  }
+  round(c1, dx, dz, b.hx, b.hz);
+  /* the last of it within a stride of the gate's own knot */
+  while (out.length > 1 && apart(out[out.length - 1], to) < 0.4) {
+    out.pop();
+  }
+  out.push({ x: to.x, z: to.z });
+}
+
+/*
  * The way back, `m` how hard it pulls away: the knot past the arena, a
  * Hermite curve heading on from there and round to the gate, heading in, a
  * point a metre or so apart, and the knot before the gate, every point
@@ -154,7 +202,10 @@ function wayBack(course, ground, m) {
   const az = a.hz * m;
   const bx = b.hx * m;
   const bz = b.hz * m;
-  const K = 3000;
+  const K = course.open ? 0 : 3000;
+  if (course.open) {
+    looped(from, a, to, b, m, out);
+  }
   let last = from;
   let acc = 0;
   for (let i = 1; i <= K; i += 1) {
@@ -190,13 +241,17 @@ function wayBack(course, ground, m) {
   }
   /* Down into the hill from the finish and up out of it into the gate, over
    * the knots and a few points more, so no segment of the road is a cliff. */
-  const y = low - UNDER;
+  let y = low - UNDER;
   const y0 = course.rideLine(course.length);
   const y1 = course.rideLine(0);
   const EASE = 50;
   const n = out.length;
   for (let i = 0; i < n; i += 1) {
     const p = out[i];
+    if (course.open) {
+      /* and on a long hill it follows the ground down there */
+      y = ground.floor(p.x, p.z) - UNDER;
+    }
     if (i < EASE) {
       const t = (i + 1) / EASE;
       p.y = y0 + (y - y0) * t;
@@ -317,6 +372,25 @@ function read(X, Y, x) {
   return Y[lo] + (Y[hi] - Y[lo]) * (span > 0 ? (x - X[lo]) / span : 0);
 }
 
+/*
+ * A LONG COURSE FOR THE MODULE'S TABLE, which holds 8,192 points of one road
+ * and cuts whatever is over a metre long in two. A metre in plan down a hill
+ * is a little over one, so those are marked off along the fall instead: the
+ * places on the course a metre of road apart.
+ */
+function marked(course) {
+  const out = [];
+  let s = 0;
+  while (s < course.length - 0.4) {
+    const p = pointAt(course, s, { s });
+    out.push(p);
+    const g = course.rideLine(s + 0.97) - course.rideLine(s);
+    s += 0.98 / Math.sqrt(1 + (g * g) / 0.94);
+  }
+  out.push(pointAt(course, course.length, { s: course.length }));
+  return out;
+}
+
 const RIDES = new Map();
 
 /*
@@ -338,7 +412,8 @@ export function ridersOf(id) {
    * riders' line, then the way back. */
   /* At a lip the line is the lip's top, not the hole's floor under it: the
    * nearer side of a sheer face. */
-  const line = course.points.map((p) => ({ x: p.x, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)), z: p.z }));
+  const P = course.open ? marked(course) : course.points;
+  const line = P.map((p) => ({ x: p.x, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)), z: p.z }));
   const NC = line.length;
   /*
    * As long a way back as it takes for one rider to be under the hill for all
@@ -347,8 +422,8 @@ export function ridersOf(id) {
    */
   let back;
   let W;
-  let lo = 100;
-  let hi = 6000;
+  let lo = course.open ? 9 : 100;
+  let hi = course.open ? 600 : 6000;
   const enough = (m) => {
     back = wayBack(course, ground, m);
     W = timed(line.concat(back));
@@ -391,7 +466,6 @@ export function ridersOf(id) {
     }
     const span = D[b] - D[a];
     const t = span > 0 ? (dist - D[a]) / span : 0;
-    const P = course.points;
     return P[a].s + (P[b].s - P[a].s) * t;
   }
   const road = {
@@ -413,7 +487,7 @@ export function ridersOf(id) {
   const swap = read(T, D, W.lap / 2 + T[NC - 1]);
   const overAt = (() => {
     let i = 0;
-    while (i < NC - 1 && course.points[i].s < course.finishS) {
+    while (i < NC - 1 && P[i].s < course.finishS) {
       i += 1;
     }
     return T[i];

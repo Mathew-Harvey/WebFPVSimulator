@@ -32,7 +32,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { onRing, onWave } from '../maps/registry.js';
+import { onHill, onRing, onVenue, onWave } from '../maps/registry.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -734,11 +734,12 @@ export function askBall(ui, kit, mapName, action = '', how = 'bots') {
  */
 export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
-  const downhill = action === 'map:dhsteps' || action === 'map:dhridge';
-  const surf = onWave(action.slice(4));
-  const ring = onRing(action.slice(4));
+  const at = action.slice(4);
+  const downhill = onHill(at);
+  const surf = onWave(at);
+  const ring = onRing(at);
   return askRules(ui, kit, mapName, {
-    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf || ring ? mapName : 'Drift Matsuri')),
+    kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring || onVenue(at) ? mapName : 'Drift Matsuri')),
     words: moto ? ['Set the', 'chase'] : ['Set the', 'shoot'],
     label: moto ? `Set the chase on ${mapName}` : `Set the shoot on ${mapName}`,
     rows: DRIFT_ROWS,

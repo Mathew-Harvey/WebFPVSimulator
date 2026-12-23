@@ -44,6 +44,7 @@
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
+import { sendAll } from '../../render/sendall.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
@@ -370,88 +371,15 @@ async function walk(map, shell, course, step) {
 }
 
 /*
- * AND EVERYTHING SENT AT ONCE. What the walk's nine places did not see was
- * still sent to the GPU by the first frame that did, up to most of a megabyte
- * of a house in the middle of a run, and the riders with it at the finish.
- * So one frame has every mesh there is in it, whatever hides it, one
- * triangle of each: the buffers go now, and it costs a draw apiece.
- *
- * `only` is a group in the scene to send by itself, for what is hung in it
- * after the map is up. The lights stay as they are, because how many there
- * are is part of the program.
+ * `real` is what ./real/index.js hands over for a track copied from a real
+ * one: { C, sky, earth, stands, greens, draw, chunkOf, frame, ... }, each in
+ * place of what is made up here.
  */
-export function sendAll(renderer, scene, camera, target, only = null) {
-  const was = [];
-  const cut = new Map();
-  const masks = [];
-  if (only) {
-    const mine = new Set();
-    only.traverse((o) => mine.add(o));
-    scene.traverse((o) => {
-      if (!o.isLight && !mine.has(o)) {
-        masks.push([o, o.layers.mask]);
-        o.layers.mask = 0;
-      }
-    });
-  }
-  /* the shadows are nobody's business here: a pass with the scene masked out
-   * would leave an empty map behind for the next frame */
-  const shadows = renderer.shadowMap;
-  const { autoUpdate, needsUpdate } = shadows;
-  if (only) {
-    shadows.autoUpdate = false;
-    shadows.needsUpdate = false;
-  }
-  (only || scene).traverse((o) => {
-    if (o.isLight) {
-      /* one more light on is another program for everything it falls on */
-      return;
-    }
-    was.push([o, o.visible, o.frustumCulled, o.count]);
-    o.visible = true;
-    o.frustumCulled = false;
-    const g = o.geometry;
-    if (g && g.isBufferGeometry) {
-      if (!cut.has(g)) {
-        cut.set(g, [g.drawRange.start, g.drawRange.count]);
-        g.setDrawRange(0, 3);
-      }
-      if (o.isInstancedMesh) {
-        o.count = Math.min(1, o.instanceMatrix.count);
-      }
-    }
-  });
-  const prior = renderer.getRenderTarget();
-  try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-  } finally {
-    renderer.setRenderTarget(prior);
-    if (only) {
-      shadows.autoUpdate = autoUpdate;
-      shadows.needsUpdate = needsUpdate;
-    }
-    for (const [o, mask] of masks) {
-      o.layers.mask = mask;
-    }
-    for (const [o, visible, culled, count] of was) {
-      o.visible = visible;
-      o.frustumCulled = culled;
-      if (o.isInstancedMesh) {
-        o.count = count;
-      }
-    }
-    for (const [g, [start, count]] of cut) {
-      g.setDrawRange(start, count);
-    }
-  }
-  return cut.size;
-}
-
-export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {
+export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options, real = null) {
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
-  const C = buildCourse(id, { low });
+  const C = real ? real.C : buildCourse(id, { low });
+  const sky = real ? real.sky : SKIES[id];
   const { parts, I, course, ground } = C;
   const paint = PAINT[id];
   const hillBins = new LandBins(150);
@@ -462,16 +390,20 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     draw: (kit) => {
       const from = pointAt(course, 0, {});
       const to = pointAt(course, course.length, {});
-      drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to], hillBins);
-      drawSlab(kit, course, ground, paint, trailBins);
+      if (real) {
+        real.draw(kit, low);
+      } else {
+        drawHill(kit, ground, paint.hill, [{ x: from.x, z: from.z, hx: -from.hx, hz: -from.hz }, to], hillBins);
+        drawSlab(kit, course, ground, paint, trailBins);
+      }
       drawIsle(kit, Object.assign(Object.create(I), { balls: [] }), low);
       drawBalls(kit, I.balls, low, cellOf);
       drawPines(kit, I.pines, low);
-      drawRocks(kit, I.rocks, low);
+      drawRocks(kit, I.rocks, low, real && ((r) => Math.max(low ? 0 : 1, (r > 1.4 ? 3 : (r > 0.7 ? 2 : 1)) - (low ? 2 : (qid === 'medium' ? 1 : 0)))));
     },
     floor: ground.floor,
     padBase: C.spawn.y,
-    chunkOf: (x, z, p) => cellOf(p, x, z),
+    chunkOf: real ? real.chunkOf : (x, z, p) => cellOf(p, x, z),
   };
   const doc = downhillDocument(docId, name, C.spawn, C.gaps);
   /* What is being done, in words, for the loading screen, with a moment for
@@ -488,21 +420,22 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }, 0)));
   });
   const town = id === 'dhsteps';
-  await step(0.02, town ? 'Building the houses' : 'Raising the mountain');
+  const doing = real ? real.doing : (town ? ['Building the houses', 'Laying the cobbles', 'Hanging the banners'] : ['Raising the mountain', 'Digging the trail', 'Planting the hillside']);
+  await step(0.02, doing[0]);
   const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.02 + f * 0.55), {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky: SKIES[id],
+    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky,
   });
   houseInk(map.post);
-  gradeOf(map.post, SKIES[id]);
+  gradeOf(map.post, sky);
   map.id = id;
   map.source = id;
-  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads']) {
+  for (const nm of ['plot', 'kerb', 'verge', 'terrain', 'ruts', 'roads', ...(real ? ['backdrop'] : [])]) {
     const m = map.scene.getObjectByName(nm);
     if (m) {
       m.visible = false;
     }
   }
-  await step(0.6, town ? 'Laying the cobbles' : 'Digging the trail');
+  await step(0.6, doing[1]);
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
   /* the marks on every surface, before the programs are built */
@@ -510,11 +443,19 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     low, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2),
   }) : null;
   /* THE GROUND, painted: the hill and the trail, a mesh a square of each */
-  const land = landPaint({ id, low, sun: SKIES[id].sun.at, anisotropy: qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2) });
+  const anisotropy = qid === 'high' || qid === 'ultra' ? 4 : (low ? 1 : 2);
+  const tier = low ? 'low' : (qid === 'medium' ? 'medium' : 'high');
+  const ownEarth = real ? real.earth({ low, qid, anisotropy, sky }) : null;
+  const land = ownEarth ? ownEarth.land : landPaint({ id, low, sun: sky.sun.at, anisotropy });
   const earth = new THREE.Group();
   earth.name = 'land';
-  earth.add(...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false));
+  earth.add(...(ownEarth ? ownEarth.meshes : [...hillBins.meshes(land.hill, 'hill', !low), ...trailBins.meshes(land.trail, 'trail', false)]));
   map.scene.add(earth);
+  const stands = real ? real.stands({ low, tier }) : { still: [], near: [] };
+  if (real) {
+    map.scene.add(...stands.still, ...stands.near);
+    map.setCullRadius(real.seen[tier]);
+  }
   const glass = I.panes.length ? drawWindows(I.panes, low) : null;
   if (glass) {
     map.scene.add(glass.mesh);
@@ -532,18 +473,19 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     highest = Math.max(highest, p.y);
   }
   const light = lightOf(map, shell.renderer, {
-    tier: low ? 'low' : (qid === 'medium' ? 'medium' : 'high'),
+    tier,
     shadows: qualityFor(qid).shadows,
     points: down,
     low: lowest - 6,
     high: lowest + (highest - lowest) * 0.6 + 14,
-    mist: !town ? 0.34 : 0.16,
-    sunAir: SKIES[id].air,
+    mist: real ? sky.mist || 0.12 : (town ? 0.16 : 0.34),
+    sunAir: sky.air,
+    follow: real ? real.follow : 0,
   });
   /* the ridge on Low has little in front of anything, and is as well without */
-  const first = low && !town ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
+  const first = real || (low && !town) ? null : depthFirst(map.scene, props ? [props, earth] : [earth],
     (o) => o.material.isMeshToonMaterial && !o.material.transparent && !o.parent.name.startsWith('props:nn'));
-  const near = props && !low ? nearCull(props, NEAR_R[qid] || NEAR_R.high) : null;
+  const near = props && (real || !low) ? nearCull(props, NEAR_R[qid] || (low ? 45 : NEAR_R.high)) : null;
   const focus = map.updateShadowFocus;
   const seen = new THREE.Vector3();
   map.updateShadowFocus = (target) => {
@@ -560,20 +502,21 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     map.scene.add(wireLines(I));
   }
 
-  await step(0.7, town ? 'Hanging the banners' : 'Planting the hillside');
+  await step(0.7, doing[2]);
   /* THE BARRIERS' VINYL, one mesh, and THE CROWD near the camera. */
-  const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2);
+  const vinyl = drawBarriers(THREE, cel, wornOf, I, id, low, qid === 'medium' ? 1.5 : 2, real ? name : '');
   map.scene.add(vinyl.mesh);
-  const crowd = I.people.length ? buildCrowd(I.people, course, low) : null;
+  const crowd = I.people.length ? buildCrowd(I.people, course, low, real && tier === 'medium' ? 110 : undefined) : null;
   if (crowd) {
     map.scene.add(crowd.group);
   }
 
   /* WHAT GROWS, near the camera; nothing through a wall or a prop */
-  const boards = rampsOf(course);
+  const boards = real ? [] : rampsOf(course);
   const growth = buildGrowth({
     id, course, ground, quality: qid,
     bare: (s) => boards.some(([a, b]) => s > a - 0.3 && s < b + 0.3) || Boolean(legAt(course, s).slab),
+    greens: real ? real.greens : null,
     spots: parts.filter((p) => p.t === 'box').map((p) => ({
       x: (p.lo[0] + p.hi[0]) / 2, z: (p.lo[2] + p.hi[2]) / 2, hx: (p.hi[0] - p.lo[0]) / 2, hz: (p.hi[2] - p.lo[2]) / 2,
     })).filter((p) => p.hx > 0.2 && p.hz > 0.2),
@@ -589,7 +532,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.restKeepOut = null;
   map.uploadTraffic = (sim) => uploadTraffic(sim, R.traffic);
   map.chaseCars = () => [];
-  map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now);
+  map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now, shell.camera.position);
   /* paper off the finish arch's feet when a rider, or the pilot, comes in */
   const end = pointAt(C.course, C.course.finishS, {});
   const reach = legAt(C.course, C.course.finishS).half;
@@ -598,9 +541,19 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   })), low ? 60 : 220);
   map.scene.add(confetti.mesh);
   const ahead = new THREE.Vector3();
+  const dome = real ? map.scene.children.filter((o) => o.material && o.material.isShaderMaterial && o.material.uniforms.uTop) : [];
   const crowdFrame = () => {
     const now = performance.now();
     light.drift(now);
+    if (real) {
+      const eye = shell.camera.position;
+      real.frame(eye, now);
+      /* the sky goes with the eye: there are four hundred metres of hill
+       * under it */
+      for (const o of dome) {
+        o.position.copy(eye);
+      }
+    }
     shell.camera.getWorldDirection(ahead);
     growth.frame(shell.camera.position, now, ahead);
     if (crowd) {
@@ -642,6 +595,9 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       m.geometry.dispose();
     }
     confetti.dispose();
+    if (real) {
+      real.dispose();
+    }
     if (crowd) {
       crowd.dispose();
     }
@@ -649,7 +605,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   };
   const stats = map.stats;
   map.stats = () => ({
-    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, riders: riders.stats(), barriers: vinyl.triangles, growth: growth.stats(), crowd: crowd ? crowd.stats() : null,
+    ...(stats ? stats() : {}), palette, near: near ? near.stats() : null, riders: riders.stats(), barriers: vinyl.triangles, growth: growth.stats(), crowd: crowd ? crowd.stats() : null, ...(real ? real.stats() : {}),
   });
 
   /* THE GAME, for the shell (filmFeed in src/main.js): the judge, which
@@ -780,7 +736,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     }
   };
   await step(0.84, 'Setting the sun');
-  light.bake([props, vinyl.mesh, earth].filter(Boolean));
+  light.bake([props, vinyl.mesh, earth, ...stands.still].filter(Boolean));
   await step(0.88, 'Mixing the inks');
   await warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
   await walk(map, shell, course, step);

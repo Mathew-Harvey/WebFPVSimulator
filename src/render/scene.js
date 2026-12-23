@@ -89,7 +89,12 @@ const ROOM_HEIGHT = ROOM_HEIGHT_TRUE * MICRO_SCALE;
 const RACEGOW_PIPE_OD = RACEGOW_PIPE_OD_TRUE * MICRO_SCALE;
 const RACEGOW_GATE_OPENING_MAX = RACEGOW_GATE_OPENING_MAX_TRUE * MICRO_SCALE;
 import { qualityFor } from './quality.js';
+import { warmPrograms } from './warm.js';
 import { makeShadowRate } from './shadowrate.js';
+import { SUN_FIELD, paintSun } from './sunlooks.js';
+import { sunWorld } from './sunworld.js';
+import { drawWorld, indoorsOf, landOf, propOf } from './drawn.js';
+import { drawInView } from './inview.js';
 /* The shape of the built in circuit, shared with the map screen's thumbnail
  * so the picture of the course and the course cannot drift apart. */
 import { circuitPoint, CIRCUIT_POINTS, CIRCUIT_STATIONS } from '../game/circuit.js';
@@ -119,8 +124,9 @@ import {
 } from '../art/clubhouse.js';
 import { Colliders } from '../game/collide.js';
 /* A living room's furniture: a table, a chair and a banner, made of boxes. */
-import { isRoomType, roomSolids, ROOM_COLOURS } from '../props/room.js';
-import { addSolids } from '../props/solids.js';
+import { isRoomType, roomSolids, ROOM_COLOURS, ROOM_SIZES } from '../props/room.js';
+import { driftCarObject, ensureDriftCars } from '../props/driftcarhook.js';
+import { addSolids, placedYaw } from '../props/solids.js';
 /* A hoop and a hex gate: the outline of the hole, and of the run of tubes round it. A letter's holes are
  * polygons, which push in and cut into triangles for the same two jobs. */
 import {
@@ -3143,6 +3149,23 @@ function courseProps(course, height, scene, colliders, baker, kit, padDecks = []
        * exact rather than inscribed.
        */
       const solids = roomSolids(s.type, s.dims, s.x, y, s.z, s.yaw);
+      /* A DRIFT CAR is the driving game's own model once it has come (src/props/driftcars.js, fetched by
+       * buildFieldScene for a course that holds one), scaled to the piece's three sizes and standing in the
+       * same boxes, which stay the solids and are not drawn. Without the model the boxes are drawn. */
+      const model = s.type === 'trackCar' ? driftCarObject(s.style, s.livery) : null;
+      if (model) {
+        const car = model.clone(true);
+        car.position.set(s.x, y, s.z);
+        car.rotation.y = placedYaw('quarter', s.yaw);
+        car.scale.set(s.dims.width / ROOM_SIZES.trackCar.width, s.dims.height / ROOM_SIZES.trackCar.height, s.dims.depth / ROOM_SIZES.trackCar.depth);
+        car.traverse((o) => {
+          o.castShadow = o.isMesh;
+          o.receiveShadow = o.isMesh;
+        });
+        scene.add(car);
+        addSolids(colliders, solids);
+        continue;
+      }
       for (const o of solids) {
         const [x0, y0, z0, x1, y1, z1] = o.box;
         const part = new THREE.Mesh(
@@ -5475,11 +5498,25 @@ function clouds(rng, count = 26, size = 1) {
  * function has finished a whole thing.
  */
 export async function buildFieldScene(shell, onProgress, course = null, quality = null) {
+  /* The drift car's model, for a course that holds one and for no other (src/props/driftcarhook.js). */
+  if (course && course.structures && course.structures.some((st) => st.type === 'trackCar')) {
+    await ensureDriftCars();
+  }
   const q = quality && quality.field ? quality : qualityFor(quality);
+  /*
+   * THE PILOT'S NEW ART STYLE ROW: the one low sun, the shadows that are kept
+   * and the drawn surfaces the freestyle maps have (./sunworld.js, ./drawn.js,
+   * and `dress` at the foot of this function). A night race and a room keep
+   * the light they have, which is what each of them is for, and take the
+   * surfaces. The clouds' shadows drifting over the turf go with the row on:
+   * they were three octaves of noise on half the screen, and what crosses the
+   * turf now is the trees' and the gates' own.
+   */
+  const newArt = q.newArt === true;
   /* Before any material is built, because celMaterial reads the flag at
    * build: Low turns the drifting cloud shading off with the shadow maps
    * (quality.js, field.clouds), fill rate back on the machines Low is for. */
-  setCelCloudShadows(q.field.clouds !== false);
+  setCelCloudShadows(q.field.clouds !== false && !newArt);
   setComicQuality(q);
   const renderer = shell.renderer;
   const camera = shell.camera;
@@ -5514,6 +5551,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * and a room is built instead: four walls, a ceiling, and a bulb.
    */
   const indoor = Boolean(course && course.trackClass === 'micro');
+  const sunLook = newArt && !indoor && !night ? SUN_FIELD : null;
   /*
    * THE HALL THIS COURSE IS FLOWN IN: ROOM's colours and RaceGOW's size, and
    * a bigger floor only for a course with a piece standing outside RaceGOW's
@@ -5544,7 +5582,8 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * fog is short and dark instead: it is what makes the far wall recede and
    * it is doing the job the sky dome does outdoors.
    */
-  scene.background = new THREE.Color(indoor ? ROOM.air : (night ? NIGHT.horizon : HORIZON));
+  const horizon = sunLook ? sunLook.sky.horizon : (night ? NIGHT.horizon : HORIZON);
+  scene.background = new THREE.Color(indoor ? ROOM.air : horizon);
   /* The ink reads this: a room's course is a frame of tubes a few pixels
    * across (buildComposer in src/render/post.js). */
   scene.userData.indoor = indoor;
@@ -5565,9 +5604,15 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    */
   scene.fog = indoor
     ? new THREE.Fog(ROOM.air, 5.5 * MICRO_SCALE, 44 * MICRO_SCALE)
-    : (night ? new THREE.Fog(NIGHT.horizon, NIGHT.fogNear, NIGHT.fogFar) : new THREE.Fog(HORIZON, FOG_NEAR, FOG_FAR));
+    : (night ? new THREE.Fog(NIGHT.horizon, NIGHT.fogNear, NIGHT.fogFar) : new THREE.Fog(horizon, FOG_NEAR, FOG_FAR));
   if (!indoor) {
     const sky = skyDome(q, night);
+    if (sunLook) {
+      const u = sky.material.uniforms;
+      u.uHigh.value.set(sunLook.sky.high);
+      u.uHorizon.value.set(horizon);
+      u.uSun.value.fromArray(sunLook.dir).normalize();
+    }
     sky.layers.set(1);
     scene.add(sky);
     /* Not on Low, where the one draw call they cost is the one the night
@@ -5636,20 +5681,32 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * 45 to 75 above the band and its ink 110 or more below the plaster. At
      * 15 each the far plaster crossed the bloom threshold and glowed.
      */
-    for (const lx of [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
-      for (const lz of [-hall.depth * 0.25, hall.depth * 0.25]) {
-        const lamp = new THREE.PointLight(ROOM.light, 10 * MICRO_SCALE ** 1.7, hall.depth * 2.5, 1.7);
+    /*
+     * TWO AGAIN IN THE NEW ART STYLE, on the centre line. Every lit pixel in
+     * the room worked out all four, and what that saves is more than the
+     * drawing on the walls and the floor costs (`dress`), so a room is not
+     * slower for being drawn on. They hang nearer the middle than the four
+     * and do not add up to them, or the two end walls glow: the hemisphere
+     * has the rest.
+     */
+    const lampZ = hall.depth * (newArt ? 0.16 : 0.25);
+    for (const lx of newArt ? [0] : [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
+      for (const lz of [-lampZ, lampZ]) {
+        const lamp = new THREE.PointLight(ROOM.light, (newArt ? 14 : 10) * MICRO_SCALE ** 1.7, hall.depth * 2.5, 1.7);
         lamp.position.set(lx, hall.height - 0.9 * MICRO_SCALE, lz);
         lamp.castShadow = false;
         scene.add(lamp);
       }
     }
-    scene.add(new THREE.HemisphereLight(0xfbf6f4, 0xc8b5b8, 0.6));
+    scene.add(new THREE.HemisphereLight(0xfbf6f4, 0xc8b5b8, newArt ? 0.96 : 0.6));
   }
 
   /* The key light's direction: the sun's on the field, the ceiling's in a
    * room. updateShadowFocus below re-aims it every frame along this. */
-  const keyDir = indoor ? ROOM_KEY_DIR : (night ? NIGHT.moonDir : SUN_DIR);
+  const keyDir = indoor ? ROOM_KEY_DIR : (night ? NIGHT.moonDir : SUN_DIR.clone());
+  if (sunLook) {
+    keyDir.fromArray(sunLook.dir).normalize();
+  }
   const sun = new THREE.DirectionalLight(
     indoor ? ROOM.light : (night ? NIGHT.moon : 0xffe9c4),
     indoor ? 0.45 : (night ? NIGHT.moonI : 1.45),
@@ -5664,13 +5721,17 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * without it a room also saves the whole shadow pass.
    */
   sun.castShadow = q.shadows && !indoor && !night;
-  const shadowMap = q.field.shadowMap || 2048;
+  /* With the shadows of the place itself kept (`dress`), what is left for
+   * this one is the craft and whoever else is flying: half the box, at the
+   * texel it had. */
+  const keepShadows = Boolean(sunLook) && sun.castShadow && renderer.capabilities.isWebGL2;
+  const shadowMap = (q.field.shadowMap || 2048) / (keepShadows ? 2 : 1);
   sun.shadow.mapSize.set(shadowMap, shadowMap);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 320;
   sun.shadow.bias = -0.0012;
   sun.shadow.normalBias = 0.03;
-  const shadowExtent = q.field.shadowHalf || 72;
+  const shadowExtent = (q.field.shadowHalf || 72) / (keepShadows ? 2 : 1);
   sun.shadow.camera.left = -shadowExtent;
   sun.shadow.camera.right = shadowExtent;
   sun.shadow.camera.top = shadowExtent;
@@ -5682,9 +5743,13 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
   /* Sky above, warm grass bounce below: this is what keeps shadowed faces
    * from going dead grey. Indoors the pair above does that job instead. */
   if (!indoor) {
-    scene.add(night
+    const hemi = night
       ? new THREE.HemisphereLight(NIGHT.hemiSky, NIGHT.hemiGround, NIGHT.hemiI)
-      : new THREE.HemisphereLight(0x8fb8e8, 0x4a6b34, 0.42));
+      : new THREE.HemisphereLight(0x8fb8e8, 0x4a6b34, 0.42);
+    scene.add(hemi);
+    if (sunLook) {
+      paintSun({ sun, hemi }, sunLook);
+    }
   }
 
   /*
@@ -7433,6 +7498,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * re-parented into whichever map is active. Read through the shell every
    * time and never captured: swapCraft replaces the group between runs, so
    * a local taken here is the aircraft the pilot USED to be flying. */
+  /* What the field is made of, for `dress`: before the craft, and before
+   * Dan walks into a RaceGOW room (../maps/custom.js). */
+  const place = scene.children.slice();
   scene.add(shell.quad);
 
   /*
@@ -7498,10 +7566,85 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * the focus point can move without the depth map's sampling grid moving
    * under the world.
    */
-  const shadowTexel = q.field.shadowMap > 0
-    ? (2 * (q.field.shadowHalf || 72)) / q.field.shadowMap
-    : 0;
+  const shadowTexel = q.field.shadowMap > 0 ? (2 * shadowExtent) / shadowMap : 0;
   const shadowFocus = new THREE.Vector3();
+
+  /*
+   * THE NEW LOOK'S PASS OVER THE FINISHED FIELD, called by the shell once
+   * everything is in it (loadMap in ../main.js) and `post`, the composer, is
+   * on it. Nothing the field is built of ever moves: the sails wave in their
+   * vertex shader and the glow is a uniform.
+   */
+  let sunlight = null;
+  let drawnOn = null;
+  let inView = null;
+  async function dress(post) {
+    if (!newArt || drawnOn || sunlight) {
+      return;
+    }
+    const marked = [];
+    for (const o of place) {
+      o.traverseVisible((m) => marked.push(m));
+    }
+    if (sunLook) {
+      scene.updateMatrixWorld(true);
+      /* The bush on the horizon is flat paint half a kilometre off. Its
+       * shadow falls on nothing anybody sees, and it would have made the map
+       * of the whole place three times as coarse. */
+      const casters = marked.filter((o) => {
+        if (!o.isMesh || !o.castShadow) {
+          return false;
+        }
+        o.castShadow = !o.material.isMeshBasicMaterial;
+        return o.castShadow;
+      });
+      const high = q.id === 'high';
+      sunlight = sunWorld(renderer, {
+        look: sunLook,
+        sun,
+        dome: null,
+        fog: scene.fog.color,
+        casters: keepShadows ? casters : null,
+        shadow: keepShadows ? {
+          size: high ? 2304 : 1216,
+          span: high
+            ? { half: [84, 62], reach: [64, 44], top: 24 }
+            : { half: [66, 50], reach: [50, 35], top: 24 },
+          far: high ? 1536 : 1024,
+          bias: high ? 0.08 : 0.1,
+          normalBias: high ? 0.05 : 0.07,
+        } : null,
+      });
+    }
+    /* Nothing here casts into the pass every frame draws any more: the kept
+     * map has them, or on Low, by night and in a room nobody had. And the
+     * mown pitch is a painted picture, stripes and lines, that the grass goes
+     * over the top of. */
+    for (const o of marked) {
+      if (!o.isMesh) {
+        continue;
+      }
+      o.userData.still = true;
+      o.castShadow = false;
+      if (o.material.map && o.material.userData.comicGround) {
+        o.material.userData.drawnOver = true;
+      }
+    }
+    inView = drawInView(renderer, scene, { most: 32 });
+    drawnOn = drawWorld(renderer, marked, {
+      size: q.city.drawn,
+      /* A room is all wall, near and square on: nothing there to sharpen. */
+      sharp: q.id === 'high' && !indoor ? 4 : 1,
+      crowns: true,
+      surfaceOf: (hex, ny, name, o) => {
+        if (o.material.userData.comicGround) {
+          return o.material.map ? 'grass' : landOf(hex);
+        }
+        return indoor ? indoorsOf(undefined, hex, ny, true) : propOf(hex, ny);
+      },
+    });
+    await warmPrograms(renderer, scene, camera, post.composer.renderTarget1);
+  }
 
   function updateShadowFocus(target) {
     /*
@@ -7532,6 +7675,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     sun.target.position.copy(shadowFocus);
     sun.target.updateMatrixWorld();
     shadowRate.step(shadowFocus);
+    if (sunlight) {
+      sunlight.step(target);
+    }
   }
 
   function updateWind(t) {
@@ -7734,6 +7880,13 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     },
     updateShadowFocus, updateWind, setNextGate, setGuidance, targetAim, approachSide,
     graphics: q.id,
+    newArt,
+    dress,
+    stats: () => ({
+      keptShadow: sunlight ? sunlight.stats() : null,
+      drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
+    }),
     /* Kept as no-ops so the shell has one call shape. The racing line is
      * a planner tool now; the target in the air is the green glow. */
     setRacingLine() {},
@@ -7825,6 +7978,12 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * them. Present so the shell has one call shape. */
     updateAnim: () => {},
     dispose() {
+      if (sunlight) {
+        sunlight.dispose();
+      }
+      if (drawnOn) {
+        drawnOn.dispose();
+      }
       if (raceLine) {
         raceLine.dispose();
         raceLine = null;

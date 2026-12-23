@@ -38,6 +38,7 @@
 
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
+import { SUN_SNOW } from '../../render/sunlooks.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { INK_COLOR } from '../../render/comic.js';
@@ -307,7 +308,7 @@ export async function buildMap(shell, onProgress, options) {
   };
   const doc = northpoleDocument();
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), document: doc, extra, sponsorMarks: false, markSpots: poleMarkSpots(partnerAllowed),
+    ...(options || {}), sunLook: SUN_SNOW, document: doc, extra, sponsorMarks: false, markSpots: poleMarkSpots(partnerAllowed),
   });
   poleInk(map.post);
   map.id = 'northpole';

@@ -143,16 +143,16 @@ function barParts(fine) {
     const mid = h(0.335);
     const hand = (pts) => pts.map(([x, y, z]) => [mid[0] + x, mid[1] + y, s * z]);
     P.tube(C.glove, hand([[-0.075, 0.004, 0.352], [-0.045, 0.026, 0.342], [-0.012, 0.031, 0.334]]), [0.032, 0.042, 0.037], { along: 8, round: 16, flat: 0.52 });
-    P.tube(C.gloveAccent, hand([[-0.052, 0.036, 0.368], [-0.028, 0.044, 0.36], [-0.008, 0.043, 0.352]]), [0.007, 0.011, 0.008], { along: 5, round: 8, flat: 0.6 });
+    P.tube(C.black, hand([[-0.052, 0.036, 0.368], [-0.028, 0.044, 0.36], [-0.008, 0.043, 0.352]]), [0.007, 0.011, 0.008], { along: 5, round: 8, flat: 0.6 });
     P.tube(C.palm, hand([[-0.052, 0.034, 0.316], [-0.03, 0.043, 0.312], [-0.01, 0.043, 0.308]]), [0.006, 0.01, 0.007], { along: 5, round: 8, flat: 0.6 });
     const fingers = [[0.375, 0.0118], [0.349, 0.0128], [0.323, 0.013]];
     for (const [z, r] of fingers) {
       P.tube(C.glove, hand([[-0.018, 0.031, z], [0.012, 0.032, z], [0.03, 0.01, z], [0.02, -0.018, z], [-0.004, -0.024, z]]), [r * 1.1, r * 1.12, r * 1.06, r, r * 0.9], { along: 12, round: 10 });
-      P.tube(C.gloveAccent, hand([[0.004, 0.0425, z], [0.016, 0.037, z]]), r * 0.62, { along: 2, round: 8, flat: 0.7 });
+      P.tube(C.black, hand([[0.004, 0.0425, z], [0.016, 0.037, z]]), r * 0.62, { along: 2, round: 8, flat: 0.7 });
     }
     /* the brake finger, over the bar and out to the blade */
     P.tube(C.glove, hand([[-0.018, 0.03, 0.297], [0.016, 0.034, 0.292], [0.048, 0.02, 0.29], [0.066, -0.002, 0.292], [0.056, -0.016, 0.294]]), [0.014, 0.0138, 0.0128, 0.012, 0.0105], { along: 12, round: 10 });
-    P.tube(C.gloveAccent, hand([[0.008, 0.0465, 0.293], [0.024, 0.0435, 0.291]]), 0.0084, { along: 2, round: 8, flat: 0.7 });
+    P.tube(C.black, hand([[0.008, 0.0465, 0.293], [0.024, 0.0435, 0.291]]), 0.0084, { along: 2, round: 8, flat: 0.7 });
     /* the thumb, round the inside */
     P.tube(C.glove, hand([[-0.045, 0.012, 0.302], [-0.022, -0.008, 0.287], [0.004, -0.022, 0.284], [0.022, -0.022, 0.29]]), [0.0165, 0.0155, 0.0135, 0.0115], { along: 8, round: 10 });
     /* THE ARM: the glove's cuff, the wrist and the sleeve with its bands,

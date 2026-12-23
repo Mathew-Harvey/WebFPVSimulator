@@ -92,7 +92,9 @@ export const MATERIALS = {
   homeCabinet: { c: 0xefe6d2, tint: 0x9a94ac, noReceive: true },
   homeCounter: { c: 0x4a3a33, tint: 0x2e2836, noReceive: true },
   homeSteel: { c: 0xb9bdc4, tint: 0x6f6d8a, noReceive: true },
-  homeWood: { c: 0x7a5a43, tint: 0x4a3c55, noReceive: true },
+  /* `crown` is Nick's autumn maples, which take this brown for want of a
+   * colour of their own, when they are drawn in leaves (leafBalls, ./kit.js). */
+  homeWood: { c: 0x7a5a43, tint: 0x4a3c55, noReceive: true, crown: 0xa8502f },
   homeShelf: { c: 0x3a2e2c, tint: 0x2a2434, noReceive: true },
   homeChair: { c: 0x2f3440, tint: 0x282838, noReceive: true },
   homeStone: { c: 0x7c7670, tint: 0x4a4560, noReceive: true },

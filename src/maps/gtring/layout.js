@@ -248,11 +248,17 @@ function walls(B, C, set, known) {
    * square they are in */
   const rims = new Map();
   const near = {};
-  for (let i = 0; known && i < n * 2; i += 1) {
-    const j = i >> 1;
+  for (let i = 0; known && i < n * 2; i += 0.5) {
+    const j = Math.floor(i / 2);
     for (let side = 0; side < 2; side += 1) {
       const e = C.edge[side];
-      pointAt((i / 2) * C.step, (side ? 1 : -1) * ((i & 1 ? (e[j] + e[(j + 1) % n]) / 2 : e[j]) - 0.7), near);
+      const f = i / 2 - j;
+      /* half way is enough where the edge runs with the road, and four to a
+       * step where it cuts across it */
+      if (f % 0.5 && Math.abs(e[(j + 1) % n] - e[j]) < 1) {
+        continue;
+      }
+      pointAt((i / 2) * C.step, (side ? 1 : -1) * (e[j] + (e[(j + 1) % n] - e[j]) * f - 0.7), near);
       const key = Math.floor(near.x / 8) * 10007 + Math.floor(near.z / 8);
       if (!rims.has(key)) {
         rims.set(key, []);

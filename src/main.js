@@ -144,7 +144,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import {
-  MAPS, mapById, onHill, onRing, onVenue, onWave, SURF_SPOTS,
+  HILL_IDS, MAPS, mapById, onHill, onRing, onVenue, onWave, SURF_SPOTS,
 } from './maps/registry.js';
 import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
@@ -554,8 +554,12 @@ MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
 /* The downhill courses (src/maps/downhill/): every file under it but the
  * other course's entry. */
-MAP_MODULE_COUNT.dhsteps = 23;
-MAP_MODULE_COUNT.dhridge = 23;
+MAP_MODULE_COUNT.dhsteps = 24;
+MAP_MODULE_COUNT.dhridge = 24;
+/* and the ones copied from real ones, their own files besides */
+for (const id of HILL_IDS.slice(2)) {
+  MAP_MODULE_COUNT[id] = 41;
+}
 /* Ryujin Point (src/maps/surf/): every file under it but the real breaks',
  * which bring one that says where things are and one of ground each. */
 MAP_MODULE_COUNT.surf = 16;
@@ -563,9 +567,11 @@ for (const id of Object.keys(SURF_SPOTS)) {
   MAP_MODULE_COUNT[id] = id === 'surf' ? 16 : 19;
 }
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
-MAP_MODULE_COUNT.gtring = 16;
+MAP_MODULE_COUNT.gtring = 38;
+/* and a circuit off a map has its own entry and its survey too, a drift place
+ * its place as well */
 for (const id of ['gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'gtreiho', 'gtmount', 'gtridge', 'gtnuit', 'drkiri', 'drhoshi', 'drtoge', 'drbowl', 'drfuta', 'drmomi', 'drharbor', 'drclay']) {
-  MAP_MODULE_COUNT[id] = 18;
+  MAP_MODULE_COUNT[id] = id.startsWith('gt') ? 40 : 41;
 }
 /* Where a map's modules live, so the loading bar can count them. Data, not a
  * ternary: the ternary read "field or else city", so a third map counted its
@@ -608,8 +614,7 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
-  dhsteps: '/src/maps/downhill/',
-  dhridge: '/src/maps/downhill/',
+  ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
   ...Object.fromEntries(Object.keys(SURF_SPOTS).map((id) => [id, '/src/maps/surf/'])),
   gtring: '/src/maps/gtring/',
   gteifel: '/src/maps/gtring/',
@@ -732,6 +737,11 @@ async function loadMap(shell, id, loading, options) {
     loading.doing = doing || loading.doing;
     loading.progress('world', f);
   }, options);
+  /* The new art style's pass over the finished map, for the reason given at
+   * `dress` in ./maps/built/index.js. Nothing with the row off. */
+  if (map.newArt && typeof map.dress === 'function') {
+    await map.dress();
+  }
   /* Near first on a world that asks for it (`nearFirst`, the house maps),
    * three's own order everywhere else: see nearFirstSort. */
   if (typeof shell.renderer.setOpaqueSort === 'function') {
@@ -12819,6 +12829,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     const was = rideGame;
+    if (rideView && rideView.post && rideView.post.flatPen) {
+      rideView.post.flatPen(false);
+    }
     rideGame = null;
     rideView = null;
     forgetSlowPicture();
@@ -13034,6 +13047,10 @@ export async function boot({ loading, bootStart, mapId }) {
         busy: () => !ui.nameDialog.hidden || document.body.classList.contains('is-lists'),
         board: gameBoard,
       });
+      /* a road seen from a metre up asks for a pen of its own */
+      if (at.post && at.post.flatPen) {
+        at.post.flatPen(true);
+      }
       ui.riding = true;
       document.body.classList.add('is-riding');
       /* at the wheel of a car, a wheel is not also the quad's sticks */

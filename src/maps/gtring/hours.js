@@ -116,6 +116,29 @@ const MADE = {
     night: 0.55,
     beam: 0.7,
   },
+  /* A mountain road on the night of a full moon, which one drift place always
+   * is (./venues.js) and no circuit is picked in. A race goes round under its
+   * own lamps with nine others; here there is one car to follow and a road
+   * nobody has lit, so the moon does it: the tar is a dark blue and not a
+   * black, the lines and the rails are nearly white, and the wood behind is a
+   * tone paler than what stands before it. */
+  moonlit: {
+    rise: 47,
+    sun: { color: 0xb4c8ff, intensity: 2.7 },
+    fill: { color: 0x5a6cc0, intensity: 0.55 },
+    bounce: { color: 0x565c8c, intensity: 0.2 },
+    hemi: { sky: 0x6f84cc, ground: 0x3c4274, intensity: 1.5 },
+    fog: 0x3a4c86,
+    sky: {
+      top: 0x0a1230, mid: 0x1c2f66, haze: 0x4f68ac, bands: 52, cloud: 0x5f76b4, cloudOpacity: 0.82, cloudShade: 0x243566, cloudShadeOpacity: 0.8,
+    },
+    hills: { far: 0x33478a, near: 0x1f2f62 },
+    grade: { shadowTint: 0xb0b8ec, lightTint: 0xf2f5ff, saturation: 1.12, vignette: 0.2, warmth: 0 },
+    air: 0x6c86cc,
+    coat: 0xa6bcf4,
+    night: 1,
+    beam: 2.6,
+  },
   night: {
     rise: 34,
     sun: { color: 0x9db4ff, intensity: 1.25 },
@@ -156,6 +179,7 @@ export function hourOf(base, hour) {
     hills: w.hills,
     grade: { ...base.grade, ...day.grade, ...w.grade },
     air: w.air,
+    coat: w.coat,
     night: w.night,
     beam: w.beam,
   };
@@ -172,12 +196,13 @@ const lines = (n) => `
     uniform vec3 uGtLampD[ ${n} ];
     uniform vec3 uGtLampS[ ${n} ];
     uniform vec3 uGtBeam;
+    uniform float uGtNear;
     vec3 gtLit( vec3 c, vec2 uv ) {
       float gtD = texture2D( tGtDepth, uv ).x;
       float gtZ = uGtView.z * uGtView.w / ( uGtView.w - ( uGtView.w - uGtView.z ) * gtD );
-      /* past the last of it there is nothing to ask, and nearer than this is
+      /* past the last of it there is nothing to ask, and nearer than uGtNear is
        * the inside of the car one sits in */
-      if ( gtZ > 180.0 || gtZ < 1.9 ) return c;
+      if ( gtZ > 180.0 || gtZ < uGtNear ) return c;
       vec3 gtP = vec3( ( uv * 2.0 - 1.0 ) * uGtView.xy * gtZ, -gtZ );
       float gtL = 0.0;
       for ( int i = 0; i < ${n}; i ++ ) {
@@ -189,7 +214,10 @@ const lines = (n) => `
           /* wide and flat, with a top to it, and a long hot middle */
           vec2 e = vec2( s / ( 1.8 + 0.72 * d ), h / ( h > 0.0 ? 0.35 + 0.085 * d : 0.9 + 0.2 * d ) );
           vec2 q = vec2( s / ( 0.9 + 0.17 * d ), h / ( h > 0.0 ? 0.3 + 0.045 * d : 0.8 + 0.12 * d ) );
-          float a = 0.4 * ( 1.0 - smoothstep( 0.7, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( 0.66, 1.0, dot( q, q ) ) );
+          /* an edge on the road, and none to the top of it: smoke drawn through
+           * a hard one was cut in two along a ruler */
+          vec2 soft = h > 0.0 ? vec2( 0.0 ) : vec2( 0.7, 0.66 );
+          float a = 0.4 * ( 1.0 - smoothstep( soft.x, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( soft.y, 1.0, dot( q, q ) ) );
           float g = d / 60.0;
           gtL = max( gtL, a * smoothstep( 0.0, 1.4, d ) / ( 1.0 + g * g ) * uGtLampP[ i ].w );
         }
@@ -226,6 +254,7 @@ export function hoursOf({
     uGtLampD: { value: Array.from({ length: n }, () => new THREE.Vector3(0, 0, -1)) },
     uGtLampS: { value: Array.from({ length: n }, () => new THREE.Vector3(1, 0, 0)) },
     uGtBeam: { value: new THREE.Vector3() },
+    uGtNear: { value: 0 },
   };
   let day = null;
   const halo = post.glow ? post.glow.bright.uLamp.value : 0;
@@ -346,6 +375,10 @@ export function hoursOf({
         }
       }
       near.sort(NEARER);
+      /* only from inside a car is what is near the lens the car: for a lens low
+       * over the road it is road, and unlit it was a straight dark band across
+       * the foot of the picture */
+      u.uGtNear.value = near.length && near[0].far2 < 2.9 ? 1.9 : 0;
       const view = camera.matrixWorldInverse;
       for (let i = 0; i < n; i += 1) {
         const b = near[i];

@@ -7,6 +7,7 @@
  *
  *   node scripts/gt-lines.js                 every circuit, 90 s each
  *   node scripts/gt-lines.js gtparco 60      one of them, for so long
+ *   node scripts/gt-lines.js gteifel 45 14800 15180    or a length of it
  *
  * The line course.js finds for itself bends least all the way round, which
  * is two or three seconds a lap off: it will not give a corner away for the
@@ -35,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { GT3_CARS } from '../src/car/specs-gt3.js';
 import { pushAt } from '../src/game/gt/line.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
-import { pick, ring } from '../src/maps/gtring/course.js';
+import { leanAt, pick, pressed, ring } from '../src/maps/gtring/course.js';
 import { EVERY, LINES } from '../src/maps/gtring/lines.js';
 
 const here = fileURLToPath(import.meta.url);
@@ -44,7 +45,9 @@ const TOP = 92;
 /* how quickly a car is thrown from one lock to the other, as line.js has it */
 const SWAP = 24;
 
-async function learn(id, seconds) {
+/* `from` and `to`, metres round the lap: only that much of it is learnt again,
+ * and the rest is left as it was to the last centimetre. */
+async function learn(id, seconds, from1, to1) {
   const C = CIRCUITS[id];
   pick(id, (await C.real()).default);
   const R = ring();
@@ -91,14 +94,15 @@ async function learn(id, seconds) {
     for (let q = a - 10; q <= b + 10; q += 1) {
       const i = w(q);
       const k = Math.abs(K[i]);
-      const left = k - mu * (down + crest[i]);
-      const v = left > 1e-6 ? Math.sqrt(((mu + Math.sign(K[i]) * R.bank[i]) * G) / left) : TOP;
+      const lean = Math.sign(K[i]) * leanAt(R, i, D[i]);
+      const left = k - mu * pressed(R, i, D[i]) * (down + crest[i]);
+      const v = left > 1e-6 ? Math.sqrt(((mu * pressed(R, i, D[i]) + lean) * G) / left) : TOP;
       const turn = Math.abs(K[w(q + 4)] - K[w(q - 4)]) / (8 * R.step);
       M[i] = Math.min(TOP, v, Math.cbrt(SWAP / Math.max(1e-6, turn)));
     }
   };
   const spare = (i, v) => {
-    const a = mu * Math.max(2, G + (down + crest[i]) * v * v);
+    const a = mu * pressed(R, i, D[i]) * Math.max(2, G + (down + crest[i]) * v * v);
     const y = Math.min(a, v * v * Math.abs(K[i]));
     return Math.sqrt(a * a - y * y);
   };
@@ -146,10 +150,15 @@ async function learn(id, seconds) {
   let kept = 0;
   for (let q = 0; q % 256 || Date.now() < end; q += 1) {
     const wide = Math.floor(6 * 2 ** (rnd() * 4.4));
-    const c = Math.floor(rnd() * n);
+    const c = to1 ? Math.floor((from1 + rnd() * (to1 - from1)) / R.step) : Math.floor(rnd() * n);
     const by = (rnd() - 0.5) * (wide > 40 ? 2.4 : 0.9) * (rnd() < 0.5 ? 0.2 : 1);
     const a = c - wide;
     const b = c + wide;
+    /* a move that reaches past what is written down again would be cut off
+     * there, which is a step in the line and a bend nobody can see */
+    if (to1 && (a * R.step < from1 - 52 || b * R.step > to1 + 52)) {
+      continue;
+    }
     const t = run(a - BACK, b + ON);
     for (let k = a; k <= b; k += 1) {
       const i = w(k);
@@ -175,10 +184,16 @@ async function learn(id, seconds) {
   /* every EVERY metres, in centimetres, each as the step from the last */
   const m = Math.round(R.length / EVERY);
   let last = 0;
+  let was1 = 0;
+  const kept1 = to1 && LINES[id].d.split(' ').map((v) => {
+    was1 += Number(v);
+    return was1;
+  });
   const text = Array.from({ length: m }, (q, j) => {
     const u = (j * n) / m;
     const i = Math.floor(u);
-    const v = Math.round((D[i] + (D[w(i + 1)] - D[i]) * (u - i)) * 100);
+    const mine = !to1 || (j * EVERY > from1 - 60 && j * EVERY < to1 + 60);
+    const v = mine ? Math.round((D[i] + (D[w(i + 1)] - D[i]) * (u - i)) * 100) : kept1[j];
     const d = v - last;
     last = v;
     return d;
@@ -188,9 +203,9 @@ async function learn(id, seconds) {
   };
 }
 
-const [, , one, long] = process.argv;
+const [, , one, long, from, to] = process.argv;
 if (one === '--child') {
-  console.log(JSON.stringify(await learn(long, Number(process.argv[4]))));
+  console.log(JSON.stringify(await learn(long, Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6]))));
 } else {
   const ids = one ? one.split(',') : Object.keys(CIRCUITS).filter((id) => id.startsWith('gt') && CIRCUITS[id].real);
   const out = { ...LINES };
@@ -199,7 +214,7 @@ if (one === '--child') {
     while (go.length) {
       const id = go.shift();
       const said = await new Promise((done) => {
-        const p = spawn(process.execPath, [here, '--child', id, long || '90'], { stdio: ['ignore', 'pipe', 'inherit'] });
+        const p = spawn(process.execPath, [here, '--child', id, long || '90', from || '0', to || '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
         let t = '';
         p.stdout.on('data', (d) => {
           t += d;
@@ -211,6 +226,6 @@ if (one === '--child') {
     }
   };
   await Promise.all([work(), work(), work()]);
-  const licence = readFileSync(here, 'utf8').split('\n').slice(16, 31).join('\n');
+  const licence = readFileSync(here, 'utf8').split('\n').slice(17, 32).join('\n');
   writeFileSync(new URL('../src/maps/gtring/lines.js', import.meta.url), `/*\n * The quickest way round each surveyed circuit: scripts/gt-lines.js writes\n * this. Run it again and do not edit it. For each, the length of the road it\n * was learnt on, metres, and how far right of its middle the line runs every\n * EVERY metres, centimetres, each as the step from the one before.\n *\n${licence}\n\nexport const EVERY = ${EVERY};\nexport const LINES = {\n${Object.keys(out).sort().map((id) => `  ${id}: {\n    length: ${out[id].length},\n    d: '${out[id].d}',\n  },`).join('\n')}\n};\n`);
 }

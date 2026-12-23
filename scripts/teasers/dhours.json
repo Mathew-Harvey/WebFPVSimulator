@@ -1,0 +1,25 @@
+{
+ "moments": [
+  {
+   "at": 0.0401,
+   "cam": "trackside",
+   "seconds": 2.2
+  },
+  {
+   "at": 0.6154,
+   "cam": "trackside",
+   "seconds": 2.2
+  },
+  {
+   "at": 0.6555,
+   "cam": "seat",
+   "seconds": 1.4
+  },
+  {
+   "at": 0.955,
+   "cam": "trackside",
+   "seconds": 2.2,
+   "side": "left"
+  }
+ ]
+}

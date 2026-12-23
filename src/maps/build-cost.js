@@ -120,6 +120,15 @@ export const MAP_BUILD_MS = {
    * they are measured. */
   dhsteps: 2600,
   dhridge: 2600,
+  /* and the ones copied from real ones: a kilometre of mountain each */
+  dhstein: 4200,
+  dhboreal: 5300,
+  dhkaiser: 5000,
+  dhedel: 5000,
+  dhloup: 4800,
+  dhours: 4900,
+  dhrenard: 5100,
+  dhhollow: 4900,
   /* Ryujin Point (src/maps/surf/): a headland, a bay and the sea. An
    * estimate until it is measured. */
   surf: 2600,

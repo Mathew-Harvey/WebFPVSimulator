@@ -49,6 +49,7 @@
 
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
+import { SUN_SNOW } from '../../render/sunlooks.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { paintMaterial } from '../../art/stf.js';
@@ -591,7 +592,7 @@ export async function buildMap(shell, onProgress, options) {
   const doc = arcticDocument();
   const spots = arcticMarkSpots(partnerAllowed);
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: doc, extra, sponsorMarks: false, markSpots: spots,
+    ...(options || {}), sunLook: SUN_SNOW, inkFacets: false, document: doc, extra, sponsorMarks: false, markSpots: spots,
   });
   map.id = 'arctic';
   map.source = 'arctic';

@@ -24,7 +24,7 @@
  */
 
 import * as THREE from 'three';
-import { pointAt, ring } from '../../maps/gtring/course.js';
+import { leanAt, pointAt, ring } from '../../maps/gtring/course.js';
 
 const COUNT = 34;
 const APART = 2;
@@ -42,8 +42,11 @@ export class DriveLine {
       -l - t, 0, -w, -l, 0, -w, l - t, 0, 0, l, 0, 0, -l - t, 0, w, -l, 0, w,
     ], 3));
     g.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]);
+    /* one pass: it lies flat, so its back is never behind its front, and in
+     * two the renderer turns the side over and looks its program up again
+     * each time, five times a picture */
     this.material = new THREE.MeshBasicMaterial({
-      transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     this.material.name = 'driveLine';
     this.mesh = new THREE.InstancedMesh(g, this.material, COUNT);
@@ -102,7 +105,7 @@ export class DriveLine {
         dz /= l;
         /* across is level enough: the road's own lean is under two degrees */
         const q = Math.sqrt(dx * dx + dz * dz) || 1;
-        const lean = R.bank[j];
+        const lean = leanAt(R, j, R.lineD[j]);
         const o = k * 16;
         M[o] = dx;
         M[o + 1] = dy;

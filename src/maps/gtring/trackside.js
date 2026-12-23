@@ -25,7 +25,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { nearest, pointAt } from './course.js';
+import { nearest, pointAt, squarely } from './course.js';
 import { circuitGround } from './ground.js';
 import { Frame } from './kit.js';
 import { camper, TEAM, tent } from './places.js';
@@ -240,12 +240,12 @@ function manned(B, C, G, take, free, known) {
       /* clear of the wall, and of what the wall does next */
       let off = known ? 1.9 : 1.5;
       pointAt(s, sg * (C.edge[side][at(s)] + off), p);
-      for (let q = 0; known && q < 27 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3)); q += 1) {
+      for (let q = 0; known && q < 27 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3) && squarely(C, p.x - p.hz * o, p.z + p.hx * o)); q += 1) {
         off = 1.9 + (q % 3) * 0.8;
         s = c.s0 - 42 + [0, -8, 8, -16, 16, -24, -32, -40, -48][Math.floor(q / 3)];
         pointAt(s, sg * (C.edge[side][at(s)] + off), p);
       }
-      if (free(p.x, p.z, 1)) {
+      if (free(p.x, p.z, 1) && (!known || [-1.6, 1.6].every((o) => squarely(C, p.x - p.hz * o, p.z + p.hx * o)))) {
         B.names.push({ x: p.x, y: p.y + 2.35, z: p.z, w: 3.6, h: 0.9, hx: -p.hx, hz: -p.hz, text: c.name.toUpperCase() });
         for (const o of [-1.5, 1.5]) {
           B.post('dhMetal', p.x - p.hz * o + p.hx * 0.08, p.z + p.hx * o + p.hz * 0.08, p.y - 0.6, p.y + 2.7, 0.05, { name: 'corner board' });

@@ -112,6 +112,8 @@ function check(name, cond, detail = '') {
   console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
 
+/* `unlock`: one of the tracks it listens to is the Steam game's, and it is
+ * opened here as it is there */
 const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html?unlock=1', seed: [TAP] });
 const ev = async (body) => {
   const r = await page.cdp.send('Runtime.evaluate', {

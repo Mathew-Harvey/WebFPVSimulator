@@ -27,9 +27,10 @@
  * them (`most`), has no pen: one quad a puff and not two, and fewer puffs.
  *
  * IT IS NEVER DRAWN OVER THE CAR THAT IS DRIVEN. A chase lens is in the car's
- * own smoke, so whatever is between the two is put aside of the car, to the
- * side it was on: a slide has its cloud behind it and beside it, and the car
- * and the bend ahead of it are clear.
+ * own smoke, so whatever is between the two keeps under the line from the lens
+ * to the car's sill: it runs back from the tyres along the lines they drew,
+ * low at the car and opening toward the lens, and beside the car it stands as
+ * high as it likes. The car and the bend ahead of it are clear.
  *
  *   new CarFx({ light, shade, ink, most, skids, rim })
  *     group               add to the scene
@@ -117,40 +118,65 @@ const VERT = /* glsl */ `
       /* it opens, and goes by getting small */
       float r = aLook.x * ( 1.0 + aLook.y * open ) * ( 1.0 - smoothstep( 0.5, 1.0, u ) );
       at += vec3( aGo.x, 0.0, aGo.z ) * carried;
-      at.y += aGo.y * open + r * ( aLook.w > 1.5 ? 0.62 : 0.84 );
-      mvPosition = modelViewMatrix * vec4( at, 1.0 );
+      vec2 flat2 = vec2( 1.0 );
+      float high = aGo.y * open + r * ( aLook.w > 1.5 ? 0.62 : 0.84 );
+      mvPosition = modelViewMatrix * vec4( at.x, at.y + high, at.z, 1.0 );
       if ( uSee > 0.0 && aLook.w < 0.5 ) {
         vec3 own = ( modelViewMatrix * vec4( uCar, 1.0 ) ).xyz;
+        vec3 up = ( modelViewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz;
         vec3 nose = ( modelViewMatrix * vec4( uWay.x, 0.0, uWay.y, 0.0 ) ).xyz * 2.3;
         vec3 door = ( modelViewMatrix * vec4( -uWay.y, 0.0, uWay.x, 0.0 ) ).xyz * 1.0;
         float far = -mvPosition.z;
         float see = max( 1.0, -own.z );
-        /* another car's smoke comes back over the bend and the car that is being
-         * chased: small there, and out of the middle for longer */
-        float reach = aLook.w < -0.5 ? 9.0 : 2.2;
-        r *= aLook.w < -0.5 ? 0.62 : 1.0;
-        /* out of the way of the car: the wedge from the lens that its four
-         * corners fill */
+        /* the wedge from the lens that the car's four corners fill */
         vec2 A = own.xz + nose.xz + door.xz;
         vec2 B = own.xz + nose.xz - door.xz;
         vec2 C = own.xz - nose.xz + door.xz;
         vec2 D = own.xz - nose.xz - door.xz;
-        vec4 k = vec4( A.x, B.x, C.x, D.x ) / max( vec4( 0.6 ), -vec4( A.y, B.y, C.y, D.y ) );
-        float lo = min( min( k.x, k.y ), min( k.z, k.w ) ) * far - r * 0.94;
-        float hi = max( max( k.x, k.y ), max( k.z, k.w ) ) * far + r * 0.94;
-        /* to the side it is on, and to the tail's the further round the tail is:
-         * that is where the smoke of a slide comes from */
-        float tail = clamp( nose.x * 1.4, -1.0, 1.0 );
-        float mid = mix( 0.5 * ( lo + hi ), tail > 0.0 ? hi : lo, abs( tail ) );
-        float clear = mvPosition.x < mid ? min( mvPosition.x, lo ) : max( mvPosition.x, hi );
-        mvPosition.x = mix( mvPosition.x, clear, 1.0 - smoothstep( see + reach * 0.5, see + reach, far ) );
+        vec4 deep = max( vec4( 0.6 ), -vec4( A.y, B.y, C.y, D.y ) );
+        vec4 k = vec4( A.x, B.x, C.x, D.x ) / deep;
+        float lo = min( min( k.x, k.y ), min( k.z, k.w ) ) * far;
+        float hi = max( max( k.x, k.y ), max( k.z, k.w ) ) * far;
+        if ( aLook.w < -0.5 ) {
+          /* another car's smoke comes back over the bend and the car that is
+           * being chased: small there, and out of the middle for longer */
+          r *= 0.62;
+          lo -= r * 0.94;
+          hi += r * 0.94;
+          float clear = mvPosition.x < 0.5 * ( lo + hi ) ? min( mvPosition.x, lo ) : max( mvPosition.x, hi );
+          mvPosition.x = mix( mvPosition.x, clear, 1.0 - smoothstep( see + 4.5, see + 9.0, far ) );
+        } else {
+          /* the driver's own lies where the tyres left it, between the car and
+           * the lens, and is not put aside: a slide's smoke all put aside is a
+           * heap beside the car. It keeps low instead. Its top is under the
+           * line from the lens to the car's sill, which is a hand's breadth at
+           * the tyre and up to the waist near the lens, so it runs back from
+           * the tyres and opens; and beside the car it is as high as it likes */
+          vec4 sill = ( vec4( own.y - up.y * 0.34 ) + vec4( nose.y + door.y, nose.y - door.y, -nose.y + door.y, -nose.y - door.y ) ) / deep;
+          float foot = min( min( sill.x, sill.y ), min( sill.z, sill.w ) ) * far;
+          vec3 road = mvPosition.xyz - up * high;
+          float room = max( 0.0, foot - road.y );
+          float past = max( lo - road.x, road.x - hi );
+          float free = smoothstep( see + 1.1, see + 2.4, far );
+          /* a wisp at the tyre itself, or it begins in the middle of the road */
+          float most = max( room * 0.56 + 0.07, past * 1.06 );
+          float full = r;
+          r = mix( min( r, max( 0.0, most ) ), r, free );
+          float beside = max( free, smoothstep( 0.55, 1.0, past / max( 0.05, r * 0.94 ) ) );
+          /* what it may not have in height it has in width, a low bank of it;
+           * but not where it stands high beside the car, or it leans over it */
+          flat2.x = 1.0 + 1.1 * ( 1.0 - r / max( full, 0.02 ) ) * ( 1.0 - beside );
+          high = min( high, mix( max( 0.04, room - r + 0.05 ), high, beside ) );
+          mvPosition.xyz = road + up * high;
+        }
       }
+      at.y += high;
       /* and small on its way to the lens, or the driver's camera is in it */
-      r *= smoothstep( 0.4, 2.6, -mvPosition.z - r );
+      r *= smoothstep( 0.5, 1.7, -mvPosition.z - r );
       float a = aLook.z * ( 0.6 + 0.6 * u );
       float c = cos( a );
       float s = sin( a );
-      vec2 out2 = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y );
+      vec2 out2 = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * flat2;
       vHigh = ( at.y - aBorn.y + out2.y * r ) / 2.6;
       if ( vRim > 0.5 ) {
         /* the pen: a little larger, and further off by most of the puff, so
@@ -321,6 +347,11 @@ export function smokeIn(night = 0) {
     /* under a stadium's lights at dusk: pale still, and mauve in its shade */
     return { light: 0xdccfe0, shade: 0x8a7eb2, ink: 0x2a2438 };
   }
+  if (night > 1.5) {
+    /* under a full moon, on a road with nothing else to light it: a cloud is
+     * the brightest thing there is but the lamps */
+    return { light: 0xb0bdec, shade: 0x6270b4, ink: 0x10132a };
+  }
   return night > 0.6 ? { light: 0x565d86, shade: 0x2f3560, ink: 0x10132a } : { light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438 };
 }
 
@@ -330,8 +361,10 @@ export class CarFx {
   } = {}) {
     this.most = most;
     /* how long between two puffs of a tyre at its worst, s: as many as are kept
-     * for as long as they live, two cars' worth */
-    this.apart = most > 240 ? 0.038 : 0.05;
+     * for as long as they live, two cars' worth. The driver's own come closer
+     * together: they are seen from close behind, where a gap between two is a
+     * row of balls */
+    this.apart = most > 240 ? 0.026 : 0.05;
     this.group = new THREE.Group();
     this.group.name = 'carFx';
     const g = new THREE.InstancedBufferGeometry();
@@ -416,6 +449,8 @@ export class CarFx {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        /* flat on the road, so one pass is both its sides */
+        forceSinglePass: true,
         polygonOffset: true,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -3,
@@ -565,7 +600,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
-          t += this.apart + 0.05 * (1 - much);
+          t += (slot ? Math.max(0.038, this.apart) : this.apart) + 0.05 * (1 - much);
         }
         t = Math.max(t, 0);
       } else {

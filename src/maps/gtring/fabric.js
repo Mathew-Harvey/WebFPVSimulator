@@ -636,14 +636,22 @@ export function peakMesh(m, r, sun) {
   const SPURS = [-0.94, -0.72, -0.55, -0.4, -0.27, -0.15, -0.05, 0.06, 0.17, 0.3, 0.43, 0.6, 0.78, 0.96];
   const DEEP = [0.5, 0.3, 0.42, 0.24, 0.36, 0.2, 0.34, 0.23, 0.38, 0.22, 0.34, 0.28, 0.44, 0.3, 0.5];
   const BACK = [0.62, 0.52, 0.6, 0.47, 0.56, 0.44, 0.52, 0.5, 0.42, 0.57, 0.46, 0.6, 0.5, 0.64];
-  const at = (t, y) => {
+  const at = ([t, y], near) => {
+    /* on a ball round the eye and not on a board stood across it, which looks
+     * the same and leaned out through the sky: Low, whose sky is a coarser
+     * ball, had a scrap of snow for a mountain */
     const u = t * wide;
-    pos.push(cx * r - cz * u, y * high - 4, cz * r + cx * u);
+    const v = y * high - 4;
+    const k = (r - near) / Math.sqrt(r * r + u * u + v * v);
+    pos.push((cx * r - cz * u) * k, v * k, (cz * r + cx * u) * k);
   };
   const tri = (a, b, c, k) => {
-    at(...a);
-    at(...b);
-    at(...c);
+    /* snow in front of the rock and the ink in front of both, by enough for
+     * the coarsest depth there is out there */
+    const near = k === INK ? 12 : (SNOW.includes(k) ? 6 : 0);
+    at(a, near);
+    at(b, near);
+    at(c, near);
     for (const p of [a, b, c]) {
       /* the haze it stands in */
       const e = Math.max(0, Math.min(1, 1 - (p[1] - 0.02) / 0.34)) * (k === INK ? 0.9 : 1);
@@ -807,7 +815,7 @@ export function keepMesh(list, day) {
     const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
     const f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
     const lit = (e[1] * f[2] - e[2] * f[1]) * sx + (e[2] * f[0] - e[0] * f[2]) * sy + (e[0] * f[1] - e[1] * f[0]) * sz > 0;
-    const c = hue(q.c).map((v, i) => v * (lit ? 0.55 : 0.2) + air[i] * (lit ? 0.3 : 0.36));
+    const c = hue(q.c).map((v, i) => v * (lit ? 0.6 : 0.3) + air[i] * (lit ? 0.28 : 0.32));
     for (const P of [A, B, C, A, C, D]) {
       const k = Math.max(0, Math.min(1, 1.15 - (P[1] - low) / 78));
       pos.push(...P);
@@ -825,10 +833,22 @@ export function keepMesh(list, day) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'keep';
   mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  let drawn = 1;
   return {
     mesh,
-    from(x, z) {
-      mesh.visible = (x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]) > 520 * 520;
+    from(x, y, z) {
+      const d = Math.sqrt((x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]));
+      mesh.visible = d > 520;
+      /* the painted hills go with the eye and are never more than half a
+       * mile off, so from further than that it was behind them: it is drawn
+       * as much smaller as it is nearer, which is the same picture */
+      const k = d > 700 ? 700 / d : 1;
+      if (mesh.visible && k + drawn < 2) {
+        drawn = k;
+        mesh.matrix.makeScale(k, k, k).setPosition(x * (1 - k), y * (1 - k), z * (1 - k));
+        mesh.matrixWorldNeedsUpdate = true;
+      }
     },
     tone(was, now) {
       const a = hue(was);

@@ -128,11 +128,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CARS = Object.keys(DRIFT_CARS);
 /* The maps that ship, which carry no name of their own in their document. */
 const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wharf' };
-/* The roads the board keeps a list for, by what it calls them. The yard is
+/* The roads the board keeps a list for, by what it calls them. A track driven
+ * a stretch at a time has one, of the stretch that is judged there. The yard is
  * the starter map alone (STARTER_ID, src/maps/built/starter.js): any other
  * built map is a pilot's own road, and a score on it is theirs. */
 const YARD = 'm:trk-1b4a7d00';
-const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' ? YARD : l.id, l.id]));
+const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' ? YARD : l.run || l.id, l.id]));
+/* The list of a track, whichever of its stretches is picked, or none. */
+const listFor = (id) => listsOf('drift').find((l) => l.track === String(id).split(':')[0]) || null;
 
 /* what each car is like, in a line */
 const SAID = {
@@ -740,7 +743,7 @@ export class Drive {
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
-      lists: { list: BOARDS[away ? away.id : this.C.id] || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
+      lists: { list: (away ? null : BOARDS[this.C.id]) || (listFor(away ? away.id : this.C.id) || {}).id || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
     };
   }
@@ -1454,7 +1457,8 @@ export class Drive {
       }
       right.append(list);
       if (this.mode === 'run' && this.env.board && !BOARDS[this.C.id]) {
-        right.append(make('p', 'gs-line', 'There is no world list for this road. Your best is kept on this machine.'));
+        const at = listFor(this.C.id);
+        right.append(make('p', 'gs-line', at ? trf('The world list here is for {0}. Your best on this one is kept on this machine.', tr(at.part)) : 'There is no world list for this road. Your best is kept on this machine.'));
       }
       go = ['Drive again', () => this.restart()];
     } else {

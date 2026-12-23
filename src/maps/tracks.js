@@ -9,6 +9,10 @@
  *   level   'Easy', 'Medium' or 'Hard'
  *   facts   two or three short ones
  *   art     its picture, when that is not assets/thumbs/<map>.jpg
+ *   run     of a track driven a stretch at a time, the one its list is of:
+ *           [name, from, to], metres round. It is the first of its stretches
+ *           (src/game/drift/stretches.js), which is what is judged there and
+ *           what the page opens on. `npm run check:rides` holds the two alike.
  *
  * FREE is the one of each game the web has. The rest are the Steam edition's:
  * the ones with a map of their own are not in the web's copy at all
@@ -73,28 +77,28 @@ export const TRACKS = Object.freeze({
   ],
   drift: [
     {
-      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
+      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], run: ['The Wall and the Bowl', 48, 330], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
     },
     {
-      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
+      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], run: ['The Judged Run', 730, 1304], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
     },
     {
-      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
+      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], run: ['The Full Run', 640, 1358], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
     },
     {
-      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
+      id: 'drfuta', map: 'drfuta', name: 'Futamine Circuit', level: 'Hard', facts: ['2.1 km', '7 corners'], run: ['The Judged Run', 110, 760], line: 'Fast in, sideways round the hairpin by the moat, then a last right that never seems to end.',
     },
     {
-      id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
+      id: 'drmomi', map: 'drmomi', name: 'Momijisawa Circuit', level: 'Medium', facts: ['1.8 km', '13 corners'], run: ['The Judged Run', 270, 700], line: 'Half a kilometre flat out, a flick left, then hold it right round the hairpin and on into the maples.',
     },
     {
-      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
+      id: 'drharbor', map: 'drharbor', name: 'Port Calista', level: 'Hard', facts: ['3.2 km', 'City streets'], run: ['The Arena Run', 2440, 2960], line: 'A wall on both sides, palms over your head, and a hairpin by the beach to finish.',
     },
     {
-      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
+      id: 'drclay', map: 'drclay', name: 'Copper Hollow', level: 'Medium', facts: ['4.1 km', 'Red hills'], run: ['Down to the Bridge', 3440, 4070], line: 'Down the long straight between the pines, left and right through the dip, and up under the bridge.',
     },
     {
-      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
+      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], run: ['The Five Hairpins', 2620, 3440], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
     },
     {
       id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees.',
@@ -152,7 +156,9 @@ export const TRACKS = Object.freeze({
  * typed anywhere but the time nothing honest is under. A track has one list,
  * under its own id, held twice: with help and without. The exceptions are the
  * lists that were here before the rule: Ryujin Point's are its three sizes of
- * wave, and a drift on the yard everybody has.
+ * wave, and a drift on the yard everybody has. `part` is what a list is of
+ * where it is not of the whole track, and `run` what the drift game calls that
+ * stretch of road.
  */
 export const LIST_WAYS = Object.freeze([['assist', 'Assisted'], ['manual', 'Manual']]);
 /* The two games judges mark: more is better. The other two are timed. */
@@ -161,8 +167,8 @@ const SIZES = { surf: [['surf-clean', 'Clean'], ['surf-heavy', 'Heavy'], ['surf-
 const YARD = { id: 'built', map: 'built', name: 'Hibari Yard', part: '' };
 
 export function listsOf(game) {
-  const out = (TRACKS[game] || []).flatMap((t) => (SIZES[t.id] || [[t.id, '']]).map(([id, part]) => ({
-    id, map: t.map, name: t.name, part, track: t.id,
+  const out = (TRACKS[game] || []).flatMap((t) => (SIZES[t.id] || [[t.id, t.run ? t.run[0] : '']]).map(([id, part]) => ({
+    id, map: t.map, name: t.name, part, track: t.id, ...(t.run ? { run: `${t.id}:${t.run[1]}-${t.run[2]}` } : null),
   })));
   return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
     ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,

@@ -50,6 +50,7 @@ const {
 } = await import('../src/share/rides.js');
 const { bestOn, cardBests, clock, listById, sayValue } = await import('../src/share/ridelists.js');
 const { ALL_LISTS, FREE, TRACKS } = await import('../src/maps/tracks.js');
+const { STRETCHES, stretchId } = await import('../src/game/drift/stretches.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -77,6 +78,19 @@ console.log('rides: one number, wherever it is read');
 {
   check('a time never says sixty seconds', clock(119970) === '1:59.970' && clock(119999.6) === '2:00.000' && clock(59999) === '0:59.999', clock(119999.6));
   check('every track has its lists', Object.values(TRACKS).flat().every((t) => ALL_LISTS.some((l) => l.track === t.id)));
+  /* A drift place is driven a stretch at a time, and a run is known by the
+   * stretch: for a day not one of the eight places' lists could be posted to,
+   * the free one's among them, because each was looked for by the place's own
+   * name. The list is of the stretch that is judged there, the first. */
+  const off = TRACKS.drift.filter((t) => STRETCHES[t.id]).filter((t) => {
+    const l = listById(t.id);
+    const S = STRETCHES[t.id][0];
+    return !t.run || t.run.join() !== S.join() || l.run !== stretchId(t.id, S) || l.part !== S[0];
+  }).map((t) => t.id);
+  check('a drift place\'s list is of the stretch that is judged there, by the name its runs are kept by', off.length === 0 && TRACKS.drift.some((t) => t.run) && TRACKS.drift.every((t) => !t.run || STRETCHES[t.id]), off.join());
+  kept.set(`webfpv.drive.best.v1.${stretchId(FREE.drift, STRETCHES[FREE.drift][0])}.assist`, JSON.stringify({ total: 36.7 }));
+  check('so the free place\'s best is found for it', (bestOn(listById(FREE.drift), 'assist') || {}).points === 367);
+  kept.clear();
   kept.set('webfpv.gt.best.v1.gteifel.shiden', JSON.stringify({ t: 404.8, splits: [] }));
   kept.set('webfpv.gt.best.v1.gtparco.raiko.raw', JSON.stringify({ t: 113.1, splits: [] }));
   check('a lap of a long circuit is on the card when that is the circuit it opens on', cardBests('gtparco')['mg-gtring'] === 'lap 1:53.100, Parco Veloce' && !cardBests()['mg-gtring'], JSON.stringify(cardBests('gtparco')));

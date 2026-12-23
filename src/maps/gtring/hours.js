@@ -214,7 +214,10 @@ const lines = (n) => `
           /* wide and flat, with a top to it, and a long hot middle */
           vec2 e = vec2( s / ( 1.8 + 0.72 * d ), h / ( h > 0.0 ? 0.35 + 0.085 * d : 0.9 + 0.2 * d ) );
           vec2 q = vec2( s / ( 0.9 + 0.17 * d ), h / ( h > 0.0 ? 0.3 + 0.045 * d : 0.8 + 0.12 * d ) );
-          float a = 0.4 * ( 1.0 - smoothstep( 0.7, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( 0.66, 1.0, dot( q, q ) ) );
+          /* an edge on the road, and none to the top of it: smoke drawn through
+           * a hard one was cut in two along a ruler */
+          vec2 soft = h > 0.0 ? vec2( 0.0 ) : vec2( 0.7, 0.66 );
+          float a = 0.4 * ( 1.0 - smoothstep( soft.x, 1.0, dot( e, e ) ) ) + 0.6 * ( 1.0 - smoothstep( soft.y, 1.0, dot( q, q ) ) );
           float g = d / 60.0;
           gtL = max( gtL, a * smoothstep( 0.0, 1.4, d ) / ( 1.0 + g * g ) * uGtLampP[ i ].w );
         }

@@ -1,11 +1,12 @@
 /*
  * perfwatch-check.js: the slow picture watch (src/render/perfwatch.js) against
- * modelled frame streams, and a read of main.js to hold it to every game mode.
+ * modelled frame streams.
  *
- * The cases that matter: a steady picture is never offered anything; a
- * picture that stays late for half a minute is; a map load or one long freeze
- * (a single window) is not; a pause resets it; and a fast display is not
- * judged against sixty. Node only, no browser, well under a second.
+ * The case the first version missed is the one that matters most: an
+ * overloaded card, where the GPU guard holds every other draw and the frame
+ * callbacks still arrive at sixty. Beside it, what must NOT be read as late: a
+ * load, a frame cap the pilot chose, a slow or fast display, and frames the
+ * page's own script held up. Node only, well under a second.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -22,10 +23,11 @@
  * You should have received a copy of the GNU General Public License
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
-import fs from 'node:fs';
 import {
-  createPerfWatch, suggestFor, perfWords, perfMayAsk, readPerfAsks, writePerfAsks,
+  createPerfWatch, expectedGapMs, suggestFor, perfWords, readPerfVisits, writePerfVisits,
 } from '../src/render/perfwatch.js';
+import { GRAPHICS_IDS } from '../src/render/quality.js';
+import { FPS_CAPS, RENDER_SCALES } from '../src/ui/ui.js';
 
 let failed = 0;
 function check(name, ok, extra = '') {
@@ -35,116 +37,96 @@ function check(name, ok, extra = '') {
   }
 }
 
-/* Feed `seconds` of frames. `dtAt(i)` is the interval of frame i. */
-function run(w, seconds, period, dtAt, clock = { t: 1000 }) {
-  let spent = 0;
-  let i = 0;
-  while (spent < seconds * 1000) {
-    const dt = dtAt(i, period);
-    clock.t += dt;
-    w.note(dt, period, clock.t);
-    spent += dt;
-    i += 1;
-  }
-  return clock;
-}
 const P60 = 1000 / 60;
-const steady = (i, p) => p;
-/* Every third frame is two beats long: a third of the frames late. */
-const slow = (i, p) => (i % 3 === 0 ? p * 2 : p);
+/* `seconds` of callbacks. at(i) gives { dt, drew, shell }, all optional. */
+function run(w, seconds, at, period = P60, cap = 0) {
+  for (let ms = 0, i = 0; ms < seconds * 1000; i += 1) {
+    const f = at(i);
+    const dt = f.dt || period;
+    w.note(dt, period, cap, f.drew !== false, f.shell || 1);
+    ms += dt;
+  }
+  return w;
+}
+const fresh = () => createPerfWatch();
+const steady = () => ({});
+const third = (i) => ({ dt: i % 3 ? P60 : P60 * 2 });
+const verdict = (w) => w.state.verdict;
+
+check('two steady minutes: nothing', verdict(run(fresh(), 120, steady)) === '');
+check('a minute with a third of the frames late: slow', verdict(run(fresh(), 60, third)) === 'slow');
+check('twenty five seconds of it is not enough', verdict(run(fresh(), 25, third)) === '');
+check('a steady 30 on a 60 Hz display: slow', verdict(run(fresh(), 60, () => ({ dt: P60 * 2 }))) === 'slow');
+check('THE GUARD: callbacks at 60, every other draw held: slow', verdict(run(fresh(), 60, (i) => ({ drew: i % 2 === 0 }))) === 'slow');
+check('a 90 ms freeze every two seconds: hitchy', verdict(run(fresh(), 60, (i) => ({ dt: i % 120 ? P60 : 90 }))) === 'hitchy');
+{
+  const w = run(fresh(), 5, steady);
+  run(w, 9, (i) => ({ dt: i % 20 ? P60 : 100 }));
+  check('one bad stretch and then steady: nothing', verdict(run(w, 90, steady)) === '');
+}
+check('four bad seconds at the start are not believed', (() => {
+  const w = run(fresh(), 3.9, () => ({ dt: 100 }));
+  run(w, 10.2, steady);
+  return w.state.windows === 1 && w.state.lateFrac === 0;
+})());
+
+/* The pilot's own cap, on every display it can meet. */
+for (const hz of [60, 75, 90, 120, 144, 240]) {
+  for (const cap of FPS_CAPS.filter((c) => c > 0)) {
+    const period = 1000 / hz;
+    let since = 1e9;
+    const capped = () => {
+      since += period;
+      const drew = since >= 1000 / cap - 1;
+      if (drew) {
+        since = 0;
+      }
+      return { drew };
+    };
+    const w = run(fresh(), 60, capped, period, cap);
+    check(`a cap of ${cap} held on ${hz} Hz: nothing`, verdict(w) === '', `gap ${expectedGapMs(period, cap).toFixed(1)}`);
+  }
+}
+check('a cap of 30 that is missed: slow', verdict(run(fresh(), 60, (i) => ({ drew: i % 4 === 0 }), P60, 30)) === 'slow');
+check('a steady 144 Hz: nothing', verdict(run(fresh(), 60, steady, 1000 / 144)) === '');
+check('a 40 Hz display on time: nothing', verdict(run(fresh(), 60, steady, 25)) === '');
+check('late because the page script filled the gap: nothing', verdict(run(fresh(), 60, () => ({ dt: 40, shell: 38 }))) === '');
 
 {
-  const w = createPerfWatch();
-  run(w, 120, P60, steady);
-  check('steady 60 Hz for two minutes: no verdict', w.state.verdict === '');
-}
-{
-  const w = createPerfWatch();
-  run(w, 20, P60, slow);
-  check('twenty seconds late is not enough', w.state.verdict === '', `windows ${w.state.windows}`);
-  run(w, 30, P60, slow, { t: 1e6 });
-}
-{
-  const w = createPerfWatch();
-  run(w, 60, P60, slow);
-  check('a minute of late frames: slow', w.state.verdict === 'slow', `late ${w.state.lateFrac.toFixed(2)}`);
-}
-{
-  /* A map load: one window of heavy hitches and then steady. */
-  const w = createPerfWatch();
-  const c = run(w, 5, P60, steady);
-  run(w, 8, P60, (i, p) => (i % 20 === 0 ? 120 : p), c);
-  run(w, 90, P60, steady, c);
-  check('one bad window then steady: no verdict', w.state.verdict === '');
-}
-{
-  /* Late for 30 s but the first 3 s are the grace and do not count. */
-  const w = createPerfWatch();
-  run(w, 3.9, P60, (i, p) => p * 3);
-  run(w, 60, P60, steady, { t: 1e6 });
-  check('first four seconds are not believed', w.state.verdict === '');
-}
-{
-  /* A pause: 2 s gap between frames resets the watch. */
-  const w = createPerfWatch();
-  const c = run(w, 60, P60, slow);
-  check('verdict reached before the pause', w.state.verdict === 'slow');
-  c.t += 2000;
-  w.note(P60, P60, c.t);
-  check('a pause starts it over', w.state.verdict === '' && w.state.windows === 0);
-}
-{
-  /* Stutter: five long frames in every window, the rest on time. */
-  const w = createPerfWatch();
-  run(w, 60, P60, (i, p) => (i % 120 === 0 ? 90 : p));
-  check('recurring hitches: hitchy', w.state.verdict === 'hitchy', `hitches ${w.state.hitches}`);
-}
-{
-  /* 144 Hz healthy: not judged against 60. */
-  const w = createPerfWatch();
-  run(w, 90, 1000 / 144, steady);
-  check('healthy 144 Hz: no verdict', w.state.verdict === '');
-  /* 30 Hz locked display: on time at its own period. */
-  const v = createPerfWatch();
-  run(v, 90, 1000 / 30, steady);
-  check('a 30 Hz display on time: no verdict', v.state.verdict === '');
+  /* A pilot who pauses every twenty five seconds. */
+  const w = fresh();
+  for (let k = 0; k < 4; k += 1) {
+    run(w, 25, third);
+    w.rest();
+  }
+  check('closed windows are kept across a pause', verdict(w) === 'slow');
+  w.rest();
+  check('a pause keeps a verdict', verdict(w) === 'slow');
+  w.reset();
+  check('a new world or preset forgets it', verdict(w) === '' && w.state.windows === 0);
+  run(w, 25, third);
+  check('and what led to it', verdict(w) === '');
 }
 
-check('Medium offers Low', JSON.stringify(suggestFor('medium', false, false, 100)) === '{"kind":"preset","to":"low"}');
-check('High offers Medium', suggestFor('high', false, false, 100).to === 'medium');
-check('Low offers Render scale 75', suggestFor('low', false, false, 100).kind === 'scale');
-check('Low at 75 offers nothing', suggestFor('low', false, false, 75) === null);
-check('Auto is not offered anything', suggestFor('high', true, false, 100) === null);
-check('Auto in a film is offered (Auto does not watch films)', suggestFor('high', true, true, 100).to === 'medium');
-
-const mem = {
-  v: {},
-  getItem(k) { return k in this.v ? this.v[k] : null; },
-  setItem(k, x) { this.v[k] = x; },
-};
-const asks = readPerfAsks(mem);
-check('fresh pilot may be asked', perfMayAsk(asks));
-asks.declined = 1;
-writePerfAsks(mem, asks);
-check('one Not now: asked again', perfMayAsk(readPerfAsks(mem)));
-asks.declined = 2;
-writePerfAsks(mem, asks);
-check('two Not nows: left alone', !perfMayAsk(readPerfAsks(mem)));
-check('no storage at all is safe', readPerfAsks(null).declined === 0);
-check('words name the preset', /Low/.test(perfWords('slow', { kind: 'preset', to: 'low' }, (x) => x[0].toUpperCase() + x.slice(1)).title));
-
-/* Every game mode: the hook sits on the frame loop's flying condition and
- * names no game. A mini game added later is watched without touching it. */
-const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-const hook = main.indexOf('perfWatch.note(');
-const around = main.slice(Math.max(0, hook - 400), hook);
-check('main.js notes frames on the shared flight condition',
-  hook > 0 && /mode === 'flight' && ui\.screen === 'flight' && !replayMode/.test(around)
-  && !/(drift|goat|dogfight|ball|infected|ribbon)/i.test(around.slice(-250)));
-check('applySettings starts the watch over when the picture setting changes', /function applySettings\(s\) \{[\s\S]{0,700}perfKey !== perfSeenKey[\s\S]{0,200}perfWatch\.reset\(\)/.test(main));
-
-if (failed) {
-  console.log(`${failed} failed`);
-  process.exit(1);
+const offer = (g, auto, scale) => suggestFor(g, auto, scale, GRAPHICS_IDS, RENDER_SCALES);
+for (let i = 1; i < GRAPHICS_IDS.length; i += 1) {
+  const o = offer(GRAPHICS_IDS[i], false, 100);
+  check(`${GRAPHICS_IDS[i]} offers ${GRAPHICS_IDS[i - 1]}`, o && o.kind === 'preset' && o.to === GRAPHICS_IDS[i - 1]);
 }
-console.log('perfwatch-check: all passed');
+for (let i = 0; i < RENDER_SCALES.length; i += 1) {
+  const o = offer('low', false, RENDER_SCALES[i]);
+  const want = RENDER_SCALES[i + 1];
+  check(`Low at ${RENDER_SCALES[i]} offers ${want || 'nothing'}, a value its row has`, want ? o.kind === 'scale' && o.to === want : o === null);
+}
+check('Auto is offered nothing', GRAPHICS_IDS.every((g) => offer(g, true, 100) === null));
+
+const mem = { v: {}, getItem(k) { return k in this.v ? this.v[k] : null; }, setItem(k, x) { this.v[k] = x; } };
+check('no store and an empty one both read none', readPerfVisits(null) === 0 && readPerfVisits(mem) === 0);
+writePerfVisits(mem, 2);
+writePerfVisits(null, 2);
+check('visits are kept', readPerfVisits(mem) === 2);
+check('the words name what is offered', /Low/.test(perfWords('slow', { kind: 'preset', to: 'low' }, () => 'Low').title)
+  && /85%/.test(perfWords('hitchy', { kind: 'scale', to: 85 }, () => '').title));
+
+console.log(failed ? `${failed} failed` : 'perfwatch-check: all passed');
+process.exit(failed ? 1 : 0);

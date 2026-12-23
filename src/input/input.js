@@ -902,6 +902,21 @@ const RIG_DEVICES = new Set([
 ]);
 const rigIds = new Map();
 
+/*
+ * AND SOMEBODY MAY FLY WITH ONE. Leaving them out took the sticks from a
+ * pilot who did, and said nothing. So a part of a rig is never taken for the
+ * sticks by itself, it is named where a joystick is chosen (`rigs` in
+ * padSummary), it has a card there like anything else plugged in, and one
+ * chosen by hand is flown with: only a game with a car in it takes it away,
+ * for as long as somebody is at the wheel (`driving`).
+ */
+let rigFlown = '';
+let rigsAsked = false;
+/* The names of the ones left out by the last listing, one list kept and
+ * filled again: listing is every 2 ms. */
+const rigsLeft = [];
+const rigNames = new Map();
+
 export function rigPad(id) {
   let is = rigIds.get(id);
   if (is === undefined) {
@@ -914,12 +929,22 @@ export function rigPad(id) {
 
 function listGamepads() {
   const out = [];
+  rigsLeft.length = 0;
   const list = typeof navigator !== 'undefined' && navigator.getGamepads
     ? navigator.getGamepads()
     : [];
   for (let i = 0; i < list.length; i += 1) {
     const gp = list[i];
-    if (gp && gp.connected && gp.axes && gp.axes.length >= 4 && !rigPad(gp.id)) {
+    if (gp && gp.connected && gp.axes && rigPad(gp.id) && gp.id !== rigFlown) {
+      if (!rigNames.has(gp.id)) {
+        rigNames.set(gp.id, shortPadName(gp.id));
+      }
+      rigsLeft.push(rigNames.get(gp.id));
+      if (!rigsAsked) {
+        continue;
+      }
+    }
+    if (gp && gp.connected && gp.axes && gp.axes.length >= 4) {
       out.push(firefoxTriggerView(gp));
     }
   }
@@ -1062,7 +1087,9 @@ function loadPadChoice() {
       return { kind: 'none' };
     }
     if (raw && raw.kind === 'pad' && typeof raw.id === 'string' && Number.isInteger(raw.index)) {
-      return { kind: 'pad', id: raw.id, index: raw.index };
+      return {
+        kind: 'pad', id: raw.id, index: raw.index, ...(raw.rig ? { rig: true } : {}),
+      };
     }
   } catch (e) {
     /* Private mode or a corrupt blob: fly the old first-pad rule. */
@@ -1084,6 +1111,7 @@ function savePadChoice(choice) {
       kind: 'pad',
       id: choice.id,
       index: choice.index,
+      ...(choice.rig ? { rig: true } : {}),
     }));
   } catch (e) {
     /* private mode */
@@ -2131,6 +2159,11 @@ export class InputManager {
      * androidExtraAxesPad. Assignable, so a self test can be a phone. */
     this.androidChrome = androidChromeHost();
     this.padChoice = loadPadChoice();
+    /* A wheel is flown with only where it was chosen by hand (`rig`): the
+     * page used to take the first one it saw and keep that as the choice. */
+    rigFlown = this.padChoice.rig ? this.padChoice.id : '';
+    /* Somebody is at the wheel of a car: main.js. */
+    this.driving = false;
     this.padPick = null;
     this.padPickQueued = null;
     this.padPickResult = null;
@@ -3535,12 +3568,17 @@ export class InputManager {
     }
     if (choice && choice.kind === 'pad') {
       const exact = this.matchPad(pads, choice);
-      if (exact) {
+      if (exact && !(this.driving && rigPad(exact.id))) {
         return exact;
       }
       return null;
     }
-    return pads[0];
+    for (let i = 0; i < pads.length; i += 1) {
+      if (!rigPad(pads[i].id)) {
+        return pads[i];
+      }
+    }
+    return null;
   }
 
   matchPad(pads, choice) {
@@ -3563,6 +3601,7 @@ export class InputManager {
 
   setPadChoice(choice) {
     this.padChoice = choice;
+    rigFlown = choice && choice.rig ? choice.id : '';
     savePadChoice(choice);
     this.navRest = null;
     this.padArmed = false;
@@ -3659,8 +3698,11 @@ export class InputManager {
   }
 
   startPadPick(reason) {
+    /* the pilot who asked sees everything that is plugged in */
+    rigsAsked = !reason || reason === 'menu';
     const pads = listGamepads();
     if (!pads.length) {
+      rigsAsked = false;
       return false;
     }
     this.padPick = {
@@ -3708,10 +3750,12 @@ export class InputManager {
 
   cancelPadPick() {
     this.padPick = null;
+    rigsAsked = false;
     this.padPickResult = 'cancelled';
   }
 
   skipPadPick() {
+    rigsAsked = false;
     this.setPadChoice({ kind: 'none' });
     this.padWasPresent = false;
     this.padPick = null;
@@ -3728,7 +3772,10 @@ export class InputManager {
     if (!gp) {
       return false;
     }
-    this.setPadChoice({ kind: 'pad', id: gp.id, index: gp.index });
+    this.setPadChoice({
+      kind: 'pad', id: gp.id, index: gp.index, ...(rigPad(gp.id) ? { rig: true } : {}),
+    });
+    rigsAsked = false;
     this.padWasPresent = true;
     this.padPick = null;
     this.padPickResult = 'accepted';
@@ -3822,6 +3869,7 @@ export class InputManager {
       /* Plugged in and listed by the browser, but with too few axes to fly,
        * so no card: see unflyableGamepads. The words are the Ui's. */
       unflyable: unflyableGamepads(),
+      rigs: rigsLeft,
     };
   }
 
@@ -3910,6 +3958,8 @@ export class InputManager {
     return {
       count: pads.length,
       using,
+      /* Parts of a wheel plugged in and left to the cars, by name. */
+      rigs: rigsLeft,
       /*
        * What the shell needs to say when a radio cannot be used, rather
        * than leaving the pilot to work it out from a cursor that moves and

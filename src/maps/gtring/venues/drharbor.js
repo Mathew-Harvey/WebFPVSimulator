@@ -192,7 +192,7 @@ function walls(K, half, L) {
  * with piers across them, a parapet, and what stands on a roof. `tall` is the
  * survey's, or a floor or two where it has none.
  */
-const SKIN = [['dhWhite', 'dhNavy'], ['dhPlaster', 'dhWindow'], ['dhPlasterBlue', 'dhNavy'], ['dhWhite', 'dhTeal'], ['dhPlasterPink', 'dhWindow'], ['dhPlasterRust', 'dhWindow'], ['dhWhite', 'dhWindow'], ['dhPlasterOchre', 'dhNavy']];
+const SKIN = [['dhWhite', 'dhNavy'], ['dhPlaster', 'dhWindow'], ['dhPlasterBlue', 'dhNavy'], ['dhPlasterGreen', 'dhWindow'], ['dhPlasterPink', 'dhWindow'], ['dhPlasterRust', 'dhWindow'], ['dhWhite', 'dhWindow'], ['dhPlasterOchre', 'dhNavy']];
 const TRIM = ['dhShutterBlue', 'dhRed', 'dhTeal', 'dhNavy', 'dhTileTerra', 'dhYellow'];
 /* what the survey has wrong or a pilot is better without: [id, how tall] */
 const TALL = { 1413556586: 16, 27525573: 46, 1499394620: 52, 222718032: 27, 27251869: 15, 441496866: 19 };
@@ -349,10 +349,10 @@ function arena(K) {
     const s = p[1] + (q[1] - p[1]) * t;
     return [cx + c * (rx + o), y, cz + s * (rz + o)];
   };
-  const H = 17;
+  const H = 20;
   for (let k = 0; k < N; k += 1) {
     const [a, b] = [k / N, (k + 1) / N];
-    for (const [m, h0, h1] of [['dhNavy', -1, 5.2], ['dhShutterBlue', 5.2, 10.6], ['dhTeal', 10.6, 14.4], ['dhWhite', 14.4, H]]) {
+    for (const [m, h0, h1] of [['dhNavy', -1, 3.4], ['dhTeal', 3.4, 14.6], ['dhPlasterBlue', 14.6, 17.6], ['dhWhite', 17.6, H]]) {
       F.face(m, [on(a, h0, 0), on(b, h0, 0), on(b, h1, 0), on(a, h1, 0)]);
     }
     /* the roof: two rings and a cap */
@@ -367,7 +367,7 @@ function arena(K) {
     const at = (t, h) => on(u0 + way * t * long * per, y + h + tilt * t * long, 0.12);
     const back = [0.02, 0.5, 0.86, 1, 0.94, 0.78, 0.58, 0.38, 0.2, 0.1];
     const n = back.length - 1;
-    const thick = long * 0.13;
+    const thick = long * 0.155;
     const both = (mm, pts) => F.sheet(mm, pts);
     for (let k = 0; k < n; k += 1) {
       const [s, t] = [k / n, (k + 1) / n];
@@ -378,7 +378,7 @@ function arena(K) {
     both(m, [at(0.98, 0.02 * long), at(1.05, -0.01 * long), at(1.15, -0.09 * long)]);
     both(m, [at(0.28, -thick * 0.2), at(0.46, -thick * 1.35), at(0.42, -thick * 0.1)]);
   };
-  for (const [u, y, long, way, tilt, m] of [[0.03, 8.4, 24, 1, 0.05, 'dhNavy'], [0.16, 6.2, 15, 1, 0.1, 'dhPurple'], [0.3, 9.6, 26, 1, -0.05, 'dhNavy'], [0.44, 7, 17, 1, 0.08, 'dhPurple'], [0.62, 8.6, 25, 1, 0.04, 'dhNavy'], [0.78, 6.6, 16, 1, 0.09, 'dhPurple'], [0.89, 9.4, 23, 1, -0.04, 'dhNavy']]) {
+  for (const [u, y, long, way, tilt, m] of [[0.02, 9.4, 40, 1, 0.03, 'dhNavy'], [0.15, 6.6, 22, 1, 0.12, 'dhPurple'], [0.235, 10.6, 42, 1, -0.05, 'dhNavy'], [0.375, 7, 24, 1, 0.1, 'dhPurple'], [0.47, 9, 40, 1, 0.04, 'dhNavy'], [0.61, 10.4, 25, 1, -0.05, 'dhPurple'], [0.7, 9.2, 42, 1, 0.02, 'dhNavy'], [0.85, 7.4, 30, 1, 0.08, 'dhPurple']]) {
     whale(u, y, long, way, tilt, m);
   }
   for (let k = 0; k < 26; k += 1) {
@@ -425,6 +425,11 @@ function over(K, a, b, h, w, { m = 'dhWhite', rail = 'dhShutterBlue', name = 'fo
   const F = K.at(a[0], a[1], b[0], b[1], y);
   const L = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
   const v = w / 2;
+  /* no palm grows up through it */
+  for (let u = 0; u < L; u += 3) {
+    const p = F.p(u, 0, 0);
+    K.take(p[0] - v - 1.6, p[2] - v - 1.6, p[0] + v + 1.6, p[2] + v + 1.6);
+  }
   F.box(m, 0, h, -v, L, h + 0.55, v, { name, foot: true });
   for (const g of [-1, 1]) {
     const n = Math.max(1, Math.round(L / 3));
@@ -469,7 +474,8 @@ function bridges(K) {
     const y = K.G.floor((a + b) / 2, -44);
     const F = K.at(a, -56, a + 1, -56, y);
     const w = b - a;
-    F.box('dhConcrete', 0, 5.4, 0, w, 6.6, 34, { name: 'terrace', foot: true, top: 'dhStone' });
+    K.take(a - 3, -58, b + 3, -20);
+    F.box('dhPlaster', 0, 5.4, 0, w, 6.6, 34, { name: 'terrace', foot: true, top: 'dhStone' });
     for (const v of [-0.12, 33.8]) {
       F.box('dhWhite', 0, 6.6, v, w, 7.6, v + 0.3, { name: 'terrace' });
     }
@@ -478,8 +484,8 @@ function bridges(K) {
       F.box('dhTeal', u - 0.03, 5.7, 0, u + 0.33, 6.2, 34, { solid: false });
     }
     for (let u = 1.5; u < w; u += 5.7) {
-      F.box('dhConcrete', u - 0.45, -1.2, 0.2, u + 0.45, 5.4, 1.2, { name: 'pier' });
-      F.box('dhConcrete', u - 0.45, -1.2, 32.6, u + 0.45, 5.4, 33.6, { name: 'pier' });
+      F.box('dhPlaster', u - 0.45, -1.2, 0.2, u + 0.45, 5.4, 1.2, { name: 'pier' });
+      F.box('dhPlaster', u - 0.45, -1.2, 32.6, u + 0.45, 5.4, 33.6, { name: 'pier' });
     }
     for (let k = 0; k < 6; k += 1) {
       K.person(...F.p(K.R.range(1, w - 1), 6.62, 1), K.R.chance(0.5));
@@ -567,7 +573,7 @@ function marina(K) {
         const [u0, u1] = [(l * q) / n, (l * (q + 1)) / n];
         const [h0, h1] = [top(u0), top(u1)];
         F.sheet('dhStone', [[u0, tide - 2, 0], [u1, tide - 2, 0], [u1, h1, 0], [u0, h0, 0]]);
-        F.sheet('dhConcrete', [[u0, h0, 0], [u1, h1, 0], [u1, h1 - 0.02, g * 8], [u0, h0 - 0.02, g * 8]]);
+        F.sheet('dhConcrete', [[u0, h0, 0], [u1, h1, 0], [u1, h1 - 0.02, g * 11], [u0, h0 - 0.02, g * 11]]);
         F.sheet('dhWhite', [[u0, h0, g * 0.02], [u1, h1, g * 0.02], [u1, h1 + 0.35, g * 0.02], [u0, h0 + 0.35, g * 0.02]]);
         F.sheet('dhWhite', [[u0, h0 + 0.35, g * 0.02], [u1, h1 + 0.35, g * 0.02], [u1, h1 + 0.35, g * 0.42], [u0, h0 + 0.35, g * 0.42]]);
         F.sheet('dhWhite', [[u0, h0, g * 0.42], [u1, h1, g * 0.42], [u1, h1 + 0.35, g * 0.42], [u0, h0 + 0.35, g * 0.42]]);

@@ -244,6 +244,10 @@ const LAND = (T) => (I) => `
     }
     c = dhMark( c, uv, m.x, m.y, m.z, far );`;
 
+/* The sea of the big circuits, with less of its pale: that one is seen along
+ * from a road, and this one from over it. */
+const CALM = (I, low) => SEA(I, low).replace('dhE( h - 0.64, 0.01 ) * 0.7', 'dhE( h - 0.67, 0.01 ) * 0.34');
+
 /* A red and a white of a kerb, m. */
 const KERB_CUT = 3.2;
 
@@ -322,7 +326,7 @@ export function venuePaint({ low, anisotropy, sun }) {
     own: {
       road: { body: ROAD(T, C), tint: 0x565270 },
       land: { body: LAND(T), tint: 0x4e4c6c },
-      ...(C.data.tide ? { sea: { body: SEA, tint: 0x5a6a94 } } : {}),
+      ...(C.data.tide ? { sea: { body: CALM, tint: 0x5a6a94 } } : {}),
     },
   });
   for (const k of ['road', 'land']) {

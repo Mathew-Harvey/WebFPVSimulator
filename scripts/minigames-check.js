@@ -3801,8 +3801,14 @@ async function sceneHands(map, card, verb) {
    * light can go */
   const walk = async (H, to) => {
     for (const k of ['down', 'right', 'right', 'right', 'right', 'down', 'left', 'left', 'left', 'left', 'up', 'right', 'right', 'right', 'right']) {
-      if (await lit() === to) {
+      const on = await lit();
+      if (on === to) {
         return true;
+      }
+      /* (left and right on a row turn it: the walk went by Track and the race
+       * after it was on another circuit, still loading when it was looked for) */
+      if ((k === 'left' || k === 'right') && /^row /.test(String(on))) {
+        continue;
       }
       await H.way(k);
     }

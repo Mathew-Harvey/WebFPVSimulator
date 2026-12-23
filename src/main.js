@@ -48,12 +48,13 @@ import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
 import { attachAnywhere } from './game/anywhere/attach.js';
-import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
+import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, GRAPHICS_IDS, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
 import { MangaLayer } from './render/manga.js';
 import { measureBudget } from './render/budget.js';
 import { createFlightPerf } from './render/flightperf.js';
+import { createPerfWatch, PERF_MAX_PASSES, PERF_MAX_VISITS, perfWords, readPerfVisits, suggestFor, writePerfVisits } from './render/perfwatch.js';
 import { estimateSceneBytes } from './render/vram.js';
 import { createGpuGate } from './render/gpugate.js';
 import { AUTO_FLOOR, autoPresetMove, autoWatch, createAutoScale } from './render/autoscale.js';
@@ -93,7 +94,7 @@ import { uploadWorld, setWorldFrame, setMover, setBoxHeight, kindOf, setVehicleC
 import { Chase, CHASE_EVERY, pays } from './game/chase.js';
 import { sincos } from './props/trig.js';
 import { setCraftAirframe, CRAFT_R, CRAFT_WORLD_R, CRAFT_V_UP, CRAFT_V_DOWN, craftVerticalHalf, craftVerticalOffset, canPerch, heldStill, stuckClockStep, STUCK_SPEED, STUCK_RATE, shouldScorePass, shouldEnterTurtle, uprightPlantQuat, turtleFlipEase, turtleFlipLift, turtleSlerpQuat, TURTLE_STICK_MIN, TURTLE_SPEED, TURTLE_RATE, TURTLE_FLIP_MS, TURTLE_INVERT_UPZ, TURTLE_EXIT_UPZ, turtleClearance, findRestSpot, PROP_PLANE_MAX_UP_DOT, GRAZE_SPEED_MAX, BOUNCE_SPEED_MAX, BOUNCE_COOLDOWN_MS, LAND_DESCENT_MAX, LAND_HORIZONTAL_MAX, LAND_TILT_MAX_DEG, LAND_TILT_HARD_DEG, LAND_TIP_SPEED_MAX, GROUND_MU, GROUND_E, CLIP_SPAWN_GRACE_MS, CrashJudge, putDullBounce, DULL_OUT_MAX, STUCK_LEAN_UPZ, emptyWorldReport, foldWorldReport } from './game/collide.js';
-import { Ui, formatTime, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
+import { Ui, formatTime, RENDER_SCALES, WEIGHT_STOCK, clampWeight, gravityScaleFor, loadSettings, pacingTimerOn, realPhysicsFor, realPhysicsDefault, setRealPhysics, physicsForced } from './ui/ui.js';
 import { TAKEOFF, guideKind, stepOf, textOf } from './ui/firstflight.js';
 import {
   AIR_GRIP_STOCK,
@@ -1140,6 +1141,12 @@ export async function boot({ loading, bootStart, mapId }) {
    * an iPad, read once from the user agent: Auto's headroom watch under the
    * timer leaves that Low alone (autoWatch in autoscale.js). */
   const deviceLowByDefault = detectDefaultGraphics() === 'low';
+  /* Declared here, far above the frame loop, because applySettings runs at
+   * boot and reads them: see perfwatch.js. */
+  const perfWatch = createPerfWatch();
+  let perfOffered = false;
+  let perfPasses = 0;
+  let perfSeenKey = '';
   const autoWatchArg = { timer: false, forced: false, pacing: 'auto', graphics: 'low', deviceLow: false };
   /* Whether the browser granted the short path to the glass, for the Low
    * latency view row's note: it is a request, and not every platform can
@@ -9256,6 +9263,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A new world, so Auto starts over before it is built: at full
      * resolution, with no evidence from the old one. See autoForget. */
     autoForget();
+    forgetSlowPicture();
     if (!keepPlace) {
       mode = 'title';
       if (!pickerRoomOpen()) {
@@ -10030,6 +10038,14 @@ export async function boot({ loading, bootStart, mapId }) {
   }
 
   function applySettings(s) {
+    /* A new preset or resolution is a new picture: the slow picture watch
+     * starts over, because the frames after a change are the change. Only
+     * those three settings: every menu press comes through here. */
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    if (perfKey !== perfSeenKey) {
+      perfSeenKey = perfKey;
+      forgetSlowPicture();
+    }
     /* Which clock draws the frames, from the Frame pacing row and the
      * graphics preset together (pacingTimerOn in ui.js), unless the ?loop=
      * URL is forcing one for the session. Every route a preset changes by
@@ -11879,6 +11895,9 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     if (s) {
       applySettings(s);
+    }
+    if (action === 'resume' || action === 'restart' || action === 'fly' || action === 'title') {
+      passOverOffer();
     }
     /* Before anything waits: the press is the gesture fullscreen needs. */
     if (action === 'fly' || action === 'restart' || action === 'resume') {
@@ -16464,6 +16483,17 @@ export async function boot({ loading, bootStart, mapId }) {
     if (mode === 'flight' && ui.screen === 'flight' && !replayMode) {
       flightPerf.note(dt, blockMs);
     }
+    /* The slow picture watch, every game mode: see perfwatch.js. The offer is
+     * built once, when the verdict lands, and shown only on the pause and
+     * results pages. */
+    if (mode === 'flight' && ui.screen === 'flight' && !replayMode && worldLive && !swapInFlight && !capturing) {
+      perfWatch.note(dt, latency.displayPeriodMs(), capHz, drawThis, blockMs - renderMs);
+      if (perfWatch.state.verdict && !perfOffered) {
+        offerSmootherPicture();
+      }
+    } else {
+      perfWatch.rest();
+    }
     /* The Show FPS readout counts the frames that were DRAWN, here, where
      * the draw's condition is known, and not the callbacks: see notePerf
      * and the note above PERF_TEXT_MS in ui.js. Off is this one test. */
@@ -16796,6 +16826,55 @@ export async function boot({ loading, bootStart, mapId }) {
   const renderStats = { calls: 0, triangles: 0 };
   /* The flight's own frame record, for the bug report: see flightperf.js. */
   const flightPerf = createFlightPerf();
+  /* A picture that keeps running late, noticed in any game mode and offered
+   * one step down on the pause and results pages: see perfwatch.js. */
+  function perfStorage() {
+    try {
+      return window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+  function offerSmootherPicture() {
+    perfOffered = true;
+    const s = ui.settings;
+    const offer = perfPasses < PERF_MAX_PASSES && readPerfVisits(perfStorage()) < PERF_MAX_VISITS
+      ? suggestFor(normalizeGraphics(s.graphics), Boolean(s.graphicsAuto), s.renderScale, GRAPHICS_IDS, RENDER_SCALES)
+      : null;
+    ui.perfOffer = offer ? { offer, ...perfWords(perfWatch.state.verdict, offer, graphicsLabel) } : null;
+  }
+  /* The evidence and the offer describe one world at one preset and one
+   * resolution. */
+  function forgetSlowPicture() {
+    perfWatch.reset();
+    perfOffered = false;
+    ui.perfOffer = null;
+  }
+  /* The pilot left the page the offer was on without taking it. The screen is
+   * still that page here: the action comes before the next show(). */
+  function passOverOffer() {
+    if (!ui.perfOffer || (ui.screen !== 'paused' && ui.screen !== 'results')) {
+      return;
+    }
+    perfPasses += 1;
+    if (perfPasses >= PERF_MAX_PASSES) {
+      ui.perfOffer = null;
+      writePerfVisits(perfStorage(), readPerfVisits(perfStorage()) + 1);
+    }
+  }
+  ui.onPerfOffer = () => {
+    const { offer } = ui.perfOffer;
+    if (offer.kind === 'preset') {
+      /* As the Graphics row does: only a pilot off Auto is offered this. */
+      ui.settings.graphics = offer.to;
+    } else {
+      ui.settings.renderScale = offer.to;
+    }
+    ui.persistSettings();
+    applySettings(ui.settings);
+    ui.renderMenu();
+  };
+  document.addEventListener('visibilitychange', () => perfWatch.rest());
   /* Input to screen and the refresh rate, for Settings and the report: see
    * latency.js. */
   const latency = createLatencyMeter();
@@ -16900,6 +16979,8 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Handles the screenshot harness uses to reach a screen that would
    * otherwise need a flown lap. Nothing in the shell reads them. */
   window.__ui = ui;
+  /* The slow picture watch, for scripts/perfoffer-check.js. */
+  window.__perfWatch = perfWatch;
   /* The input layer, for the same reason: the radio dead ends cannot be
    * exercised from the shell alone, because the thing that is broken is
    * what a gamepad reports, and headless Chromium has no gamepad. The

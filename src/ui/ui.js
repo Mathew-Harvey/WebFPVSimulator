@@ -7228,6 +7228,9 @@ export class Ui {
     this.airHintDone = false;
     /* The same for flight feel tuning's card: see setAirSlider. */
     this.tuneHintDone = false;
+    /* The smoother picture offer and what takes it: see items(). */
+    this.perfOffer = null;
+    this.onPerfOffer = null;
     /*
      * THE INVITATION TO HELP TUNE FLIGHT FEEL (src/ui/tuneinvite.js). What
      * the page has stored is read here, once, and kept: the frame loop never
@@ -11182,7 +11185,23 @@ export class Ui {
    * repeated section headings and Back, which do.
    */
   items() {
-    return stampIds(this.buildItems(), this.screen);
+    const rows = this.buildItems();
+    /*
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause and
+     * results pages, the calm moments, and never mid flight. Under the first
+     * row, so the cursor still lands on Resume or Fly again. One row, and on
+     * the solo pause it takes the Flight feel form's place while it is up:
+     * that list has no height to spare at 1280 by 720, and a row more pushed
+     * Quit to title under the command bar.
+     */
+    if (this.perfOffer && (this.screen === 'paused' || this.screen === 'results')) {
+      const feel = this.screen === 'paused' ? rows.findIndex((r) => r.action === 'feel') : -1;
+      if (feel > 0) {
+        rows.splice(feel, 1);
+      }
+      rows.splice(1, 0, { label: this.perfOffer.title, action: 'perf-take', note: this.perfOffer.note });
+    }
+    return stampIds(rows, this.screen);
   }
 
   buildItems() {
@@ -25976,6 +25995,14 @@ export class Ui {
     /* While the Browser or Steam page is up, a pad's press belongs to it
      * and not to the row behind it. */
     if ((this.steamPage && this.steamPage.steamPageOpen()) || offerOpen()) {
+      return;
+    }
+    /* The smoother picture offer's row: see items(). */
+    if (action === 'perf-take') {
+      if (this.onPerfOffer && this.perfOffer) {
+        this.cursor = 0;
+        this.onPerfOffer();
+      }
       return;
     }
     /* A dogfight's pause rows. */

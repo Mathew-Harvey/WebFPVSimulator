@@ -81136,3 +81136,27 @@ collect in flight, and the lists are made again on a map's first frame, behind t
 - The one was check 16, that the town is only fetched when it is chosen. It fails on main at 78e55753 the same way. Its two real questions, nothing of the town before it is chosen and the field costing the same after a visit, were answered right in all of these runs. What it could not do was count: the browser keeps 250 of its records of what was fetched and drops the rest, the front page takes over 200, and the town's 72 files came out as 45 on main and 34 here. The run asks for more room first now.
 - With that it counts 72 where the loading bar was told 70, in a town nobody has touched on this branch. `MAP_MODULE_COUNT` says 72. It is the bar's weight and nothing else. No threshold was changed.
 - LATENCY: no change. One number a loading bar is drawn from, and a test.
+
+## 2026-12-24, NIGHT: THE WHOLE SUITE, AND THE TITLE CAMERA OVER THE BIKES' HILLS
+
+Every `check:` and `lint:` script was run once on ab65538a with `npm run verify`, on the coordinator's ask. What it found:
+- OURS, FIXED: `lint:attract`, the title camera in something solid on 42 of 320 steps at Sakamichi Steps. Its line is a closed
+  one and the map gave only the way down, so it closed itself from the finish to the gate straight through the town, and on the
+  way down it met two houses and a row of poles. `courseTour` (downhill/index.js) now lifts the line over whatever stands in it
+  (`clear.over` in sight.js) and flies back up the hill in the open, bowed to one side so that both ends are a turn. 0 of 320 on
+  all ten. The check only walked the maps the web lists, so a track kept for Steam was never tried: it walks them all now.
+- `npm run verify`, check 16, counted 34 of the town's 70 files: the browser keeps 250 names. Mended on the release branch the
+  same hour (0d27b92b), and theirs is the one kept. With it and the camera in, 18 of 18, and one that needs a compiler skipped.
+- FAILING THE SAME WAY ON LIVE MAIN, so not the mini games': check:goats, check:hostwhoop, check:realrow, check:tune,
+  check:wall, check:features (the quad scene's "4 stars", which is drawn as a star now), check:builder (two cases of 67),
+  check:steamfit, check:longflight (frames counted on a processor), lint:input, lint:shell (12 of its 13), lint:nouns (it reads
+  the French "course", a race, as ours). lint:catalog needs Betaflight's source, which is not here.
+- OTHER GAMES': check:steamlock and the thumbs scene of check:features want eight surf spots' films and pictures; lint:attract
+  has Hoshizaka on 2 steps and Squadding Quads Field on 1; lint:shell has the pause list 49 px under the bar at 1280 by 720 where
+  it was 10, from one more row.
+- check:stall failed once beside three other checks (0.051 where live reads 0.02 to 0.034) and then passed twice, three pairs
+  each, with live's own figures.
+
+WENT WRONG: the first lift evened a line up from under a house into the tree over it, so it is done again until nothing is met.
+
+LATENCY: no change. The line is worked out once, while the map loads, and only the title flies it.

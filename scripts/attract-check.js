@@ -63,7 +63,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { openPage } from '../tests/lib/page.js';
-import { MAPS } from '../src/maps/registry.js';
+import { ALL_MAPS } from '../src/maps/registry.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -159,18 +159,20 @@ const WALK = `(() => {
 })()`;
 
 const wanted = process.argv.slice(2);
-const targets = MAPS
+const targets = ALL_MAPS
   .filter((m) => m.mode === 'freestyle')
   .filter((m) => !wanted.length || wanted.includes(m.id));
 
 if (!targets.length) {
-  const known = MAPS.filter((m) => m.mode === 'freestyle').map((m) => m.id).join(', ');
+  const known = ALL_MAPS.filter((m) => m.mode === 'freestyle').map((m) => m.id).join(', ');
   console.error(`No world to check. Known: ${known}`);
   process.exit(2);
 }
 
 const page = await openPage({
   root,
+  /* A track the web keeps for Steam has a title flight there too. */
+  url: '/index.html?unlock=1',
   width: 960,
   height: 540,
   /*

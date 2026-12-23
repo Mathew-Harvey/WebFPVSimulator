@@ -296,13 +296,48 @@ function drawSlab(kit, course, ground, paint, trail) {
 /* The title flight                                                    */
 /* ------------------------------------------------------------------ */
 
-/* Down the course, seven metres over it, every six metres. */
-function courseTour(course) {
+/*
+ * Down the course, seven metres over it, every six metres, and back up the
+ * hill to the gate, because the camera's line is a closed one. It used to be
+ * left to close itself, straight through the town. Wherever something stands
+ * in the way the line is lifted over it, five points early and five late, and
+ * the lift is then evened out over as many, which can only leave it higher.
+ * The way back bows out to one side, so that both ends are a turn and not
+ * a stop.
+ */
+function courseTour(course, ground, clear) {
   const out = [];
   const P = {};
   for (let s = 0; s < course.length; s += 6) {
     pointAt(course, s, P);
     out.push({ x: P.x, y: course.rideH(s) + 7, z: P.z });
+  }
+  const a = out[out.length - 1];
+  const b = out[0];
+  const far = Math.hypot(b.x - a.x, b.z - a.z);
+  const n = Math.ceil(far / 6);
+  for (let i = 1; i < n; i += 1) {
+    const t = i / n;
+    const side = 24 * Math.min(1, Math.sin(Math.PI * t) * far * 0.02);
+    const x = a.x + (b.x - a.x) * t + ((b.z - a.z) / far) * side;
+    const z = a.z + (b.z - a.z) * t - ((b.x - a.x) / far) * side;
+    out.push({ x, y: Math.max(a.y + (b.y - a.y) * t, ground.floor(x, z) + 9), z });
+  }
+  const N = out.length;
+  const at = (i) => (i + N) % N;
+  const NEAR = Array.from({ length: 11 }, (_, k) => k - 5);
+  /* Again, because a line lifted over a house can come up under a tree. */
+  for (let go = 0; go < 6; go += 1) {
+    const lift = out.map((p, i) => Math.max(
+      clear.over(out[at(i - 1)], p, p.y, 1.5), clear.over(p, out[at(i + 1)], p.y, 1.5),
+    ) - p.y);
+    if (!lift.some((v) => v > 0)) {
+      break;
+    }
+    const wide = lift.map((v, i) => Math.max(...NEAR.map((k) => lift[at(i + k)])));
+    out.forEach((p, i) => {
+      p.y += NEAR.reduce((v, k) => v + wide[at(i + k)], 0) / NEAR.length;
+    });
   }
   return out;
 }
@@ -694,6 +729,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
      * carClock), and for as long as somebody real is on a bike. */
     waits: () => self.on || riders.friendOut(),
   };
+  const clear = sightOf(C.parts, ground);
   map.downhill = {
     /* one of a room's riders this frame, and the frame's end */
     guest(id2, pose, handle, now) {
@@ -704,10 +740,10 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
       }
     },
     sweep: riders.guestSweep,
-    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), people: crowd ? crowd.list : [], clear: sightOf(C.parts, ground),
+    id, course, ground, riders: R, bikes: riders, self, playerBike: riders.playerBike, spawn: C.spawn, crowds: heardAt(I.people), people: crowd ? crowd.list : [], clear,
   };
   map.attract = {
-    path: courseTour(course), speed: 9, lookAhead: 20, aimDrop: 4,
+    path: courseTour(course, ground, clear), speed: 9, lookAhead: 20, aimDrop: 4,
   };
   map.cardLens = cardLens;
   const unworn = [];

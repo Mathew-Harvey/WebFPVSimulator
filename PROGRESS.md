@@ -81083,3 +81083,16 @@ surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test
 - Joined with the race cars' wheel hub that counts the body's own movement: it moved the drift cars a hair, enough to put 5 of 3,302 road checks out, so every rival's level and the chase were found again on the joined tree (`CH`: see 0.6, hard 1.6, near 1.1). A tune of rivals is a tune of one exact car.
 - WRONG IN A CHECK, not in the game: `controls-drift` drove on Drift Matsuri, which the web now sells as part of the Steam edition, so its car never left the garage. It opens with `unlock=1` as the others do. And it pressed a wheel's button in the very picture the question came up in, which the page rightly takes for a button already down: the check reads for 0.15 s first now. 105 pass.
 - On the joined tree, this turn: check:drive 3,302 over 22 roads, check:feel 164, bench:drift 78, check:wheel 65, check:anywhere 202, check:drift 29, check:rig 146, check:venues 80, check:driverview, lint:preload. `npm run verify` was not run: the quad's plant, the ABI and the build are untouched.
+
+## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
+
+THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
+with a bike on it. It has a drawing of its own now (`soil` in skin.js): lumps of every size lit on top and dark at the foot,
+crumbs between, nearly no ink, and dry needles where no wheel goes. What lies loose at the side of a dry trail wears it too.
+It takes the place of the drawing that was read there, so a pixel reads as often as it did. One more layer in the shared
+sheet of drawings, about 0.7 MB on the card, on every map that uses the sheet.
+
+THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release thread): it lets go of a material when it is
+thrown away. A new check in the rideedges scene, which fails on the light before.
+
+LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.

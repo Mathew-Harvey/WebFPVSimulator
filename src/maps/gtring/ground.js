@@ -35,7 +35,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  acrossAt, circuit, INKS, nearest, perRing, pointAt, ring, roadHeight, unpack,
+  acrossAt, circuit, INKS, nearest, perRing, pointAt, pressed, ring, roadHeight, unpack,
 } from './course.js';
 import { venueGround, venueTyres } from './venueground.js';
 
@@ -520,6 +520,9 @@ export function tyreGround() {
       const off = d - R.lineD[i];
       const o1 = (off < 0 ? -off : off) - 2;
       o.grip = o1 > 0 ? 1.01 - 0.035 * (o1 > 3 ? 1 : o1 / 3) : 1.01;
+      if (R.dip) {
+        o.grip *= pressed(R, i, d);
+      }
       return;
     }
     if (R.measured) {

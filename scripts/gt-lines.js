@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { GT3_CARS } from '../src/car/specs-gt3.js';
 import { pushAt } from '../src/game/gt/line.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
-import { leanAt, pick, ring } from '../src/maps/gtring/course.js';
+import { leanAt, pick, pressed, ring } from '../src/maps/gtring/course.js';
 import { EVERY, LINES } from '../src/maps/gtring/lines.js';
 
 const here = fileURLToPath(import.meta.url);
@@ -94,14 +94,15 @@ async function learn(id, seconds, from1, to1) {
     for (let q = a - 10; q <= b + 10; q += 1) {
       const i = w(q);
       const k = Math.abs(K[i]);
-      const left = k - mu * (down + crest[i]);
-      const v = left > 1e-6 ? Math.sqrt(((mu + Math.sign(K[i]) * leanAt(R, i, D[i])) * G) / left) : TOP;
+      const lean = Math.sign(K[i]) * leanAt(R, i, D[i]);
+      const left = k - mu * pressed(R, i, D[i]) * (down + crest[i]);
+      const v = left > 1e-6 ? Math.sqrt(((mu * pressed(R, i, D[i]) + lean) * G) / left) : TOP;
       const turn = Math.abs(K[w(q + 4)] - K[w(q - 4)]) / (8 * R.step);
       M[i] = Math.min(TOP, v, Math.cbrt(SWAP / Math.max(1e-6, turn)));
     }
   };
   const spare = (i, v) => {
-    const a = mu * Math.max(2, G + (down + crest[i]) * v * v);
+    const a = mu * pressed(R, i, D[i]) * Math.max(2, G + (down + crest[i]) * v * v);
     const y = Math.min(a, v * v * Math.abs(K[i]));
     return Math.sqrt(a * a - y * y);
   };

@@ -184,9 +184,9 @@ const ROAD = (T, C, EXIT) => (I, low) => `
           float bay = s / 4.6 + 0.5;
           float row1 = step( 1.75, side );
           float hb = gtHash( floor( bay ) + row1 * 17.0 );
-          vec3 slab = dhTones( mix( ${col(0xbdb6aa)}, ${col(0xd2cbbd)}, hb ), n1.r * 0.4 + n2.g * 0.6 );
+          vec3 slab = dhTones( mix( ${col(0xbcbab4)}, ${col(0xd4d2cb)}, hb ), n1.r * 0.4 + n2.g * 0.6 );
           slab *= 0.94 + 0.1 * dhE( n2.r - 0.4 - 0.2 * hb, 0.03 );
-          slab = mix( slab, ${col(0x8d877f)}, 0.34 * dhE( st.g * 0.3 + n1.g * 0.7 - 0.56, 0.03 ) );
+          slab = mix( slab, ${col(0x8b8883)}, 0.34 * dhE( st.g * 0.3 + n1.g * 0.7 - 0.56, 0.03 ) );
           slab *= 1.0 - 0.3 * rub * ( 0.5 + 0.5 * dhE( st.r - 0.42, 0.05 ) );
           slab *= 1.0 - 0.26 * lane * on;
           float jt = abs( fract( bay ) - 0.5 ) * 4.6;

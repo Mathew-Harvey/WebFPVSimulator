@@ -28,7 +28,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 import {
-  circuit, leanAt, perRing, ring, roadHeight,
+  circuit, leanAt, perRing, pressed, ring, roadHeight,
 } from '../../maps/gtring/course.js';
 
 const G = 9.81;
@@ -117,7 +117,7 @@ export function speedsFor(spec, grip = 1) {
    * side of it to the other is still going the first way */
   const swap = circuit().swap || SWAP;
   const v = new Float64Array(n);
-  const hold = (i, s) => mu * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
+  const hold = (i, s) => mu * pressed(R, i, R.lineD[i]) * Math.max(2, G + (down * s * s) / m + P.crest[i] * s * s);
   for (let i = 0; i < n; i += 1) {
     const k = Math.abs(P.k[i]);
     const help = Math.sign(P.k[i]) * leanAt(R, i, R.lineD[i]) * G;

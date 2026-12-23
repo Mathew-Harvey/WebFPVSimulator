@@ -1488,6 +1488,16 @@ export function acrossAt(R, i, j, t, d) {
 /* And at a point of the ring, as R.bank has it: the lean of whichever part
  * of a troughed bend the racing line is on. */
 export const leanAt = (R, i, d) => (R.dip ? -acrossAt(R, i, i, 0, d) : R.bank[i]);
+/*
+ * HOW MUCH MORE A TROUGH HOLDS than its tar. A car that goes round leaning
+ * on a wall is pressed into it by its own speed, twice its weight at a
+ * hundred. The car model keeps its weight upright and is told only how the
+ * ground faces, so the rest of that is said here, as grip: 1 anywhere else.
+ */
+export function pressed(R, i, d) {
+  const T = R.dip;
+  return T && T.on[i] > 0 && T.sg[i] * d > T.lip[i] + 0.1 && T.sg[i] * d < T.out[i] + 0.4 ? 1 + 0.32 * T.on[i] : 1;
+}
 /* The same at a measured place: flat across the tar, the kerb a round of its
  * own on the edge of it, and then straight to where the land takes over. */
 function venueHeight(R, i, j, t, d) {

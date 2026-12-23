@@ -1412,7 +1412,7 @@ async function sceneRideBreaks() {
   const quiet = "return document.body.className.split(' ').filter((c) => /^is-(riding|gt|driving)$/.test(c)).length === 0 && !window.__ride() && !window.__ui.riding;";
   for (const map of ['drift', 'surf', 'gtring', 'dhsteps'].filter(onMap)) {
     console.log(`ridebreaks: a fault in the middle, on ${map}`);
-    const page = await openPage({ root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch`, seed: [low] });
+    const page = await openPage({ root: ROOT, width: 640, height: 360, url: `/index.html?map=${map}&fly=1&ride=1&craft=5inch`, seed: [low, 'performance.setResourceTimingBufferSize(4000);'] });
     const { ev, until } = asks(page);
     try {
       check('?ride=1 is into the game, with no quad asked about', await until("return Boolean(window.__ride && window.__ride() && getComputedStyle(document.getElementById('loading')).display === 'none');", 170000));

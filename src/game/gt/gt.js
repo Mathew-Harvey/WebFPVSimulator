@@ -1388,14 +1388,15 @@ export class GtGame {
     w.setLock((m.rack() * m.spec.lock * 180) / Math.PI);
     const j = this.jolt || 0;
     this.jolt = j * Math.exp(-dt / 0.045);
-    this.buzzT = (this.buzzT || 0) + dt;
     const F = m.wheels;
     const v = clamp(m.speed / 30, 0, 1);
     const kerb = (F[0].kind === 'kerb' ? 1 : 0) + (F[1].kind === 'kerb' ? 1 : 0);
     const loose = (F[0].kind === 'gravel' || F[0].kind === 'grass' ? 1 : 0) + (F[1].kind === 'gravel' || F[1].kind === 'grass' ? 1 : 0);
     const lock = Math.max(F[0].slide, F[1].slide) > 1.4 && this.hands.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + loose * 0.35 + lock * 0.5) * v;
-    w.push(m.rim + j + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), m.rimK, m.spec.oil * Math.min(1, m.speed / 40));
+    /* made in the wheel's own loop and not here, sixty times a second, which
+     * is too few for it; and the teeth of a kerb go by as fast as the car */
+    w.push(m.rim + j, m.rimK, m.spec.oil * Math.min(1, m.speed / 40), buzz, kerb ? clamp(m.speed * 5.5, 60, 240) : 120);
     w.lights(m.rpm / m.spec.redline);
   }
 

@@ -322,6 +322,49 @@ export const circuitGround = perRing((R) => {
     }
   }
 
+  /* a wood of a few trees is a crag of leaves standing in a field and not a
+   * wood: what has none on most sides of it has none itself, and then what
+   * is left that is not twenty squares together has none either */
+  if (C.data) {
+    const was = Float64Array.from(crown);
+    const cut = (k) => {
+      H[k] -= crown[k];
+      crown[k] = 0;
+    };
+    for (let j = 1; j < NZ - 1; j += 1) {
+      for (let i = 1; i < NX - 1; i += 1) {
+        const k = j * NX + i;
+        let by = 0;
+        for (let v = -NX; was[k] > 0 && v <= NX; v += NX) {
+          by += (was[k + v - 1] > 1 ? 1 : 0) + (v !== 0 && was[k + v] > 1 ? 1 : 0) + (was[k + v + 1] > 1 ? 1 : 0);
+        }
+        if (was[k] > 0 && by < 4) {
+          cut(k);
+        }
+      }
+    }
+    const seen = new Uint8Array(NX * NZ);
+    for (let k = 0; k < NX * NZ; k += 1) {
+      if (seen[k] || crown[k] === 0) {
+        continue;
+      }
+      const all = [k];
+      seen[k] = 1;
+      for (let q = 0; q < all.length; q += 1) {
+        const i = all[q] % NX;
+        for (const [n, ok] of [[all[q] - 1, i > 0], [all[q] + 1, i < NX - 1], [all[q] - NX, true], [all[q] + NX, true]]) {
+          if (ok && n >= 0 && n < NX * NZ && !seen[n] && crown[n] > 0) {
+            seen[n] = 1;
+            all.push(n);
+          }
+        }
+      }
+      if (all.length < 20) {
+        all.forEach(cut);
+      }
+    }
+  }
+
   /* 3: the blocks a long way from the circuit, two triangles each */
   const bx = (NX - 1) / BLOCK;
   const bz = (NZ - 1) / BLOCK;

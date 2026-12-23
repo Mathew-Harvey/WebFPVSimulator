@@ -111,12 +111,12 @@ const CSS = `
 .gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-two .gs-row small { display: none; }
 /* the rows a page folds away, and what the row in hand has to say */
 .gs-note { min-height: 40px; margin: 6px 0 0; } .gs-note > :is(p, .gs-bars) { margin: 0; } .gs-note .gs-bars { grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; }
-.gs .gs-row.is-more { grid-template-columns: 1fr; min-height: 0; } .gs .gs-row.is-more button { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
+.gs .gs-row.is-more.is-more { grid-template-columns: minmax(0, 1fr); min-height: 0; } .gs .gs-row.is-more.is-more button { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 12px; height: auto; min-height: 36px; padding: 5px 8px; font: 800 12.5px/1.25 var(--ui-font); box-shadow: none; background: none; border-style: dashed; }
 .gs-row.is-more b { font: 900 italic 15px/1.1 var(--ui-font); } .gs-row.is-more em { font-style: normal; opacity: .78; }
-.gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs.is-two .gs-row.is-more:has(span) { grid-column: 1 / -1; }
+.gs.is-tight .gs-note { min-height: 34px; margin-top: 3px; } .gs .gs-row.is-more:has(span) { grid-column: 1 / -1; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 /* a finger is no smaller for the page being tight */
-@media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-acts button { min-height: 44px; } }
+@media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row.is-more.is-more button { min-height: 44px; } .gs .gs-acts button { min-height: 44px; } }
 @media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
 @media (max-width: 400px) { .gs-row { grid-template-columns: 76px 44px minmax(0, 1fr) 44px; gap: 5px; } .gs-row > b { font-size: 16px; } }
 /* a phone held upright: under the two buttons the shell keeps in the corner,
@@ -137,11 +137,11 @@ const CSS = `
   .gs-row > span { font-size: 12.5px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { height: auto; min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
-  .gs .gs-row.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
+  .gs .gs-row.is-more.is-more button { min-height: 44px; padding: 2px 6px; font-size: 12px; } .gs.is-short .gs-row > span { font-size: 12px; }
   .gs .gs-note { min-height: 17px; margin-top: 2px; } .gs .gs-note .gs-bars { grid-template-columns: repeat(4, auto 1fr); gap: 6px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 4px; font-size: 13px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
+  .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 2px; font-size: 12.5px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
   .gs-more:has(> button:nth-child(4)), .gs.is-wide .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .gs.is-two { width: min(600px, calc(var(--vw) - 130px)); padding-top: 7px; } .gs.is-two .gs-row { min-height: 44px; } .gs.is-two .gs-line { display: none; }
   .gs.is-low .gs-title { display: inline-flex; margin: 0 0 0 12px; font-size: 21px; vertical-align: middle; } .gs.is-low .gs-row { min-height: 44px; }

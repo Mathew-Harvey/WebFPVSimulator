@@ -691,10 +691,13 @@ function mount(Y) {
 /* ------------------------------------------------------------------ */
 
 /*
- * HALF A GIANT TYRE over the climb: black, tread round its outside, a name
- * in yellow round its wall both ways, a white deck through it to walk across
- * on and the covered ways down to the grass either side.
+ * HALF A GIANT TYRE over the climb: teal walls with a cream band round the
+ * rim, coral tread, the place's own name in pale mint lamps round it both
+ * ways with a star at each end, a white deck through it to walk across on
+ * and the covered ways down to the grass either side. The colours are ours on
+ * purpose: a black one lettered in yellow would be somebody else's.
  */
+const MINT = 0xd4fff2;
 function tyreBridge(Y, t) {
   const { C, B } = Y;
   const p = pointAt(t.s, 0, {});
@@ -710,9 +713,11 @@ function tyreBridge(Y, t) {
   const flat = Math.min(1, 14.2 / r1);
   const N = 40;
   const at = (a, r, u) => [u, r * Math.sin(a) * flat, -r * Math.cos(a)];
-  const prof = [[r0, -w * 0.74, 0x2a2831], [r0 + 0.4, -w * 0.94, 0x34323c], [r1 - 1.1, -w, 0x34323c], [r1 - 0.35, -w * 0.9, 0x2a2831], [r1, -w * 0.72, 0x2a2831],
-    [r1, -w * 0.4, 0x211f28], [r1 + 0.14, -w * 0.36, 0x3b3944], [r1 + 0.14, w * 0.36, 0x3b3944], [r1, w * 0.4, 0x211f28], [r1, w * 0.72, 0x2a2831],
-    [r1 - 0.35, w * 0.9, 0x2a2831], [r1 - 1.1, w, 0x34323c], [r0 + 0.4, w * 0.94, 0x34323c], [r0, w * 0.74, 0x2a2831], [r0, -w * 0.74, 0x24222b]];
+  const prof = [[r0, -w * 0.74, 0xfff4dc], [r0 + 0.4, -w * 0.94, 0xfff4dc], [r0 + 0.8, -w * 0.955, 0x2796a0], [r1 - 1.1, -w, 0x2796a0],
+    [r1 - 0.35, -w * 0.9, 0xe0604c], [r1, -w * 0.72, 0xee6e56],
+    [r1, -w * 0.4, 0x1c6f7a], [r1 + 0.14, -w * 0.36, 0xf5836a], [r1 + 0.14, w * 0.36, 0x1c6f7a], [r1, w * 0.4, 0xee6e56], [r1, w * 0.72, 0xe0604c],
+    [r1 - 0.35, w * 0.9, 0x2796a0], [r1 - 1.1, w, 0x2796a0], [r0 + 0.8, w * 0.955, 0xfff4dc], [r0 + 0.4, w * 0.94, 0xfff4dc], [r0, w * 0.74, 0x2b8088],
+    [r0, -w * 0.74, 0]];
   for (let k = 0; k < N; k += 1) {
     const a0 = (Math.PI * k) / N;
     const a1 = (Math.PI * (k + 1)) / N;
@@ -726,8 +731,8 @@ function tyreBridge(Y, t) {
   /* what it says, letter by letter round the arch, on both walls */
   const text = 'GRANDE NUIT';
   for (const s of [-1, 1]) {
-    const from = 0.2;
-    const len = Math.PI - 0.4;
+    const from = 0.42;
+    const len = Math.PI - 0.84;
     const u = s * (w + 0.04);
     spell(text, len, 2.35, 0.68, (x0, y0, x1, y1) => {
       /* left to right for whoever looks at that wall */
@@ -738,8 +743,6 @@ function tyreBridge(Y, t) {
       };
       const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.09));
       for (let k = 0; k < n; k += 1) {
-        const f = (v, e) => v + (e - v);
-        void f;
         const a = P(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
         const b = P(x0 + ((x1 - x0) * (k + 1)) / n, y0 + ((y1 - y0) * (k + 1)) / n);
         const dx = b[2] - a[2];
@@ -754,12 +757,20 @@ function tyreBridge(Y, t) {
         const c3 = [u, b[1] + ey + hy, b[2] + ex + hx];
         const c4 = [u, a[1] - ey + hy, a[2] - ex + hx];
         if (s < 0) {
-          F.quad(GOLD, c1, c2, c3, c4, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+          F.quad(MINT, c1, c2, c3, c4, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
         } else {
-          F.quad(GOLD, c2, c1, c4, c3, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+          F.quad(MINT, c2, c1, c4, c3, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
         }
       }
     });
+    /* the star at each end: five kites round a middle */
+    for (const a of [0.24, Math.PI - 0.24]) {
+      const [, my, mz] = at(a, r0 + 2.1, u);
+      const tip = (q, r) => [u, my + r * Math.cos((Math.PI * q) / 5), mz + s * r * Math.sin((Math.PI * q) / 5)];
+      for (let q = 0; q < 10; q += 2) {
+        F.quad(MINT, [u, my, mz], tip(q - 1, 0.5), tip(q, 1.15), tip(q + 1, 0.5), 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+      }
+    }
   }
   const n = 14;
   const rm = (r0 + r1) / 2;
@@ -1662,6 +1673,75 @@ function seen(Y, F, wide, from, s) {
   }
 }
 
+/* THE PITS UNDER A WING: over the garages a floor of white and one of glass
+ * set back behind a terrace, and over both one long white roof with the
+ * section of a wing, thick at its front edge, which stands out over the lane
+ * high up on leaning struts, and thin and low behind. Boards of larch under
+ * it. It goes down the hill with the straight and not in steps. */
+function wingOver(Y) {
+  const { R } = Y;
+  const LARCH = 0xb98452;
+  const GREEN = 0x1f5f4c;
+  return (F, q) => {
+    const { a, b, y, v0, v1, w } = q;
+    const one = y + 0.5;
+    const two = one + 3.5;
+    const top = two + 3.3;
+    F.box(0xf4f2ee, a, b, v0 + 0.4, v1 - 0.4, one, two, { k: 'office', bare: 't', shift: a });
+    F.solid(a, b, v0 + 0.4, v1 - 0.4, one, two, 'pit club');
+    F.box(0xf4f2ee, a, b, v0 - 1.5, v1, two, two + 0.35, { under: true, low: 0xc4c8cc, solid: 'pit terrace' });
+    F.box(0xe9e5de, a + (q.first ? 1.5 : 0), b - (q.last ? 1.5 : 0), v0 + 3, v1 - 2, two + 0.35, top - 0.2, { k: 'glass', bare: 't', shift: a });
+    F.quad(0xf4f2ee, [b, top - 0.2, v0 + 3], [a, top - 0.2, v0 + 3], [a, top + 0.7, v0 + 3], [b, top + 0.7, v0 + 3]);
+    F.solid(a, b, v0 + 3, v1 - 2, two, top, 'pit club');
+    /* rails of glass to both decks */
+    for (const [v, h] of [[v0 - 2.5, one], [v0 - 1.45, two + 0.35]]) {
+      F.box(0xa8cfe0, a, b, v - 0.05, v + 0.05, h, h + 0.95, { bare: 't' });
+      F.box(0xf4f2ee, a, b, v - 0.09, v + 0.09, h + 0.95, h + 1.05, {});
+      F.solid(a, b, v - 0.1, v + 0.1, h, h + 1.05, 'pit rail');
+    }
+    /* THE WING: [v, over the terrace, how thick] from the front edge back */
+    const W = [[v0 - 8.6, 3.5, 0.1], [v0 - 8.1, 3.75, 0.75], [v0 - 5.2, 3.7, 0.95], [v0, 3.35, 0.85], [(v0 + v1) / 2, 2.75, 0.6], [v1 - 1, 2.0, 0.35], [v1 + 2.4, 1.5, 0.12]];
+    const e0 = q.y0 - y + top - 1.8;
+    const e1 = q.y1 - y + top - 1.8;
+    const u0 = a - (q.first ? 2.4 : 0);
+    const u1 = b + (q.last ? 2.4 : 0);
+    for (let k = 0; k + 1 < W.length; k += 1) {
+      const [va, ha, ta] = W[k];
+      const [vb, hb, tb] = W[k + 1];
+      const run = Math.hypot(vb - va, hb - ha);
+      F.quad(0xf8f6f1, [u0, e0 + hb, vb], [u1, e1 + hb, vb], [u1, e1 + ha, va], [u0, e0 + ha, va], k > 1 ? 'sheet' : 'plain', [u0, run, u1, run, u1, 0, u0, 0]);
+      F.quad(k < 3 ? LARCH : shade(LARCH, 0.8), [u0, e0 + ha - ta, va], [u1, e1 + ha - ta, va], [u1, e1 + hb - tb, vb], [u0, e0 + hb - tb, vb], k ? 'boards' : 'plain', [u0, 0, u1, 0, u1, run, u0, run]);
+      for (const [end, u, e] of [[q.first, u0, e0], [q.last, u1, e1]]) {
+        if (end) {
+          const P = [[u, e + ha - ta, va], [u, e + hb - tb, vb], [u, e + hb, vb], [u, e + ha, va]];
+          F.quad(0xe4e6e8, ...(u < 0 ? P : [P[1], P[0], P[3], P[2]]));
+        }
+      }
+      const h = (e0 + e1) / 2 + Math.min(ha, hb) - Math.max(ta, tb);
+      F.solid(u0, u1, va, vb, h, (e0 + e1) / 2 + Math.max(ha, hb), 'pit wing');
+    }
+    /* its front edge, in the green of the place */
+    F.quad(GREEN, [u1, e1 + 3.05, v0 - 8.63], [u0, e0 + 3.05, v0 - 8.63], [u0, e0 + 3.6, v0 - 8.63], [u1, e1 + 3.6, v0 - 8.63]);
+    /* the struts it leans on, a V to each second garage */
+    for (let u = a + w; u < b - 1; u += w * 2) {
+      const e = e0 + ((e1 - e0) * (u - a)) / (b - a);
+      for (const s of [-1, 1]) {
+        F.bar(0xf4f2ee, [u, one, v0 - 2.2], [u + s * w * 0.5, e + 2.7, v0 - 5.6], 0.3);
+        F.rod('pit strut', [u, one + 0.3, v0 - 2.35], [u + s * w * 0.45, e + 2.5, v0 - 5.3], 0.17);
+      }
+    }
+    for (let u = a + 1; u < b - 1; u += 1.3) {
+      if (R.chance(0.3)) {
+        Y.person(F, u, two + 0.35, v0 - 0.9 + R.range(-0.2, 1.6), R.chance(0.3));
+      }
+    }
+    if (q.k % 2 === 0) {
+      F.box(GREEN, (a + b) / 2 - 7, (a + b) / 2 + 7, v0 - 2.72, v0 - 2.62, y - 0.42, y + 0.92, {});
+      Y.board(F, (a + b) / 2, y + 0.25, v0 - 2.75, 13.6, 1.05, q.k % 4 ? 'grid' : 'ring');
+    }
+  };
+}
+
 function ardennes(Y) {
   return {
     take(t) {
@@ -1695,10 +1775,8 @@ function ardennes(Y) {
         return helmet(Y, t);
       }
       if (t.kind === 'pits' && has(t, /long plain white roof/)) {
-        /* white from end to end, and glass nearly out to the edge of it */
-        pits(Y, t, {
-          body: 0xe6e8ec, roof: 0xf4f2ee, lip: 0x2a3a52, setback: 1.5,
-        });
+        /* white from end to end, under a wing */
+        pits(Y, { ...t, body: 0xdfe1e4 }, { over: wingOver(Y) });
         return true;
       }
       if (t.kind === 'pits' && has(t, /old pits/)) {
@@ -1804,6 +1882,38 @@ function castle(Y, x, z, k, hill) {
     const l = r * Math.sin(3.14159 / n) + 0.3;
     G.box(i % 2 ? S : shade(S, 0.95), -l, l, -0.9 * k, 0.9 * k, -9, high[i] * k * 0.8, { k: 'stone', solid: 'castle wall' });
     G.box(shade(S, 1.06), -l * 0.4, l * 0.5, -0.9 * k, 0.9 * k, high[i] * k * 0.8, (high[i] + 1.3) * k * 0.8, { k: 'stone' });
+  }
+  /* THE GATE in it, two stumps and an arch between them, wide enough for a
+   * cart and for a quad */
+  {
+    const m = (9.5 / n) * 6.28318;
+    const G = F.to(Math.cos(m) * r * 0.97, Math.sin(m) * r * 0.97, 0, m + Math.PI / 2);
+    const l = r * Math.sin(3.14159 / n) + 0.3;
+    const g = Math.max(...[-3, 0, 3].flatMap((u) => [-1.6, 0, 1.6].map((v) => {
+      const p = G.at(u, 0, v);
+      return hill ? y - 1 : Y.foot(p[0], p[2]);
+    }))) - y;
+    const t = 1.5 * k;
+    for (const s of [-1, 1]) {
+      const [a, b] = s < 0 ? [-l, -3.8] : [3.8, l];
+      G.box(shade(S, 1.04), a, b, -t, t, -9, g + 9.6, { k: 'stone', solid: 'castle gate' });
+      for (let q = 0; q < 3; q += 1) {
+        const u = a + ((b - a) * (q + 0.5)) / 3;
+        G.box(S, u - 0.12 * (b - a), u + 0.12 * (b - a), -t, t, g + 9.6, g + 11, { k: 'stone' });
+      }
+    }
+    G.box(S, -3.8, 3.8, -t * 0.8, t * 0.8, g + 6.6, g + 9.2, { k: 'stone', under: true, low: shade(S, 0.55), solid: 'castle gate' });
+    for (const v of [-t * 0.8 - 0.02, t * 0.8 + 0.02]) {
+      /* the round of the arch, in its two corners */
+      for (const s of [-1, 1]) {
+        const P = [[s * 3.8, g + 4.4, v], [s * 3.8, g + 6.6, v], [s * 1.4, g + 6.6, v], [s * 2.9, g + 6, v]];
+        G.quad(shade(S, 0.9), ...(s * v > 0 ? P : [P[1], P[0], P[3], P[2]]));
+      }
+    }
+    const c = G.at(0, 0, 0);
+    Y.tools.gaps.push({
+      x: c[0], z: c[2], w: 5.4, h0: y + g + 0.4, h1: y + g + 5.6, along: Math.abs(G.hx) > Math.abs(G.hz) ? 'x' : 'z', name: 'Castle gate',
+    });
   }
   for (const [a, h, q] of [[0.1, 11, 3.6], [2.55, 13, 4], [4.35, 6, 3.6]]) {
     F.lathe([S, shade(S, 1.08)], Math.cos(a) * r, Math.sin(a) * r, [[q * k, -9], [q * k * 0.94, h * k * 0.8], [0, h * k * 0.8]], 12, 'stone');
@@ -1983,6 +2093,76 @@ function crescent(Y, t) {
   Y.claim(t, 3);
 }
 
+/* A STEEL FRAME OVER A LANE by the road: the way in with its three booths,
+ * the way out. It spans whichever of its two sides is the longer. */
+function portal(Y, t, name, lanes) {
+  const cut = cutBack(Y.C, t, 0.6);
+  if (!cut) {
+    return;
+  }
+  const long = t.along > t.across;
+  const half = long ? t.along : (cut[1] - cut[0]) / 2;
+  const G = Y.frame(t, 'mid', cut).to(0, (cut[0] + cut[1]) / 2, 0, long ? 0 : Math.PI / 2);
+  const y = (u, v = 0) => {
+    const p = G.at(u, 0, v);
+    return Y.foot(p[0], p[2]) - G.y;
+  };
+  const H = Math.max(y(-half), y(0), y(half)) + 4.6;
+  const c = 0xe9e6df;
+  for (let k = 0; k <= lanes; k += 1) {
+    const u = -half + (2 * half * k) / lanes;
+    const f = y(u) - 0.6;
+    G.box(c, u - 0.16, u + 0.16, -0.16, 0.16, f, H, { bare: 't' });
+    G.solid(u - 0.18, u + 0.18, -0.18, 0.18, f, H, 'gate post');
+    if (lanes > 1 && k) {
+      /* somebody in each to take the money, and an arm that is up */
+      const e = y(u - 0.8, 1.6);
+      G.box([0x2d5fa8, RED, 0x2f7f68][k % 3], u - 1, u + 0.1, 0.5, 2.6, e - 0.4, e + 2.5, { k: 'plain', top: WHITE, solid: 'toll booth' });
+      G.box(0x9fc6dc, u - 1.03, u + 0.13, 0.7, 2.4, e + 1.1, e + 2, {});
+      G.bar(RED, [u - 0.5, e + 0.9, 0.3], [u - 1.1, e + 3.4, 0.3], 0.14);
+    }
+  }
+  G.box(c, -half - 0.3, half + 0.3, -0.9, lanes > 1 ? 3 : 0.9, H, H + 0.5, { topK: 'sheet', under: true, low: 0xb9b4b2, solid: 'gate roof' });
+  G.box(NAVY, -half * 0.7, half * 0.7, -0.98, -0.9, H - 0.1, H + 0.9, {});
+  Y.board(G, 0, H + 0.4, -1, Math.min(9, half * 1.3), 0.86, 'ringS');
+  const w = (2 * half) / lanes;
+  const m = lanes > 1 ? -half + w * 0.5 - 0.5 : 0;
+  const p = G.at(m, 0, 0);
+  const g = Math.max(y(m - w * 0.3), y(m), y(m + w * 0.3));
+  Y.tools.gaps.push({
+    x: p[0], z: p[2], w: Math.min(7, w - (lanes > 1 ? 1.6 : 1.2)), h0: G.y + g + 0.3, h1: G.y + H - 0.3, along: Math.abs(G.hx) > Math.abs(G.hz) ? 'x' : 'z', name,
+  });
+  Y.claim(t, 1);
+}
+
+/* THE FILLING STATION over the road from the straight, where everybody who
+ * drives here queues: a white roof on four posts, a stripe round it, pumps. */
+function station(Y, t) {
+  const F = Y.frame(t, 'mid');
+  const L = t.along;
+  const W = t.across;
+  const H = 5.4;
+  F.box(WHITE, -L, L, -W, W, H, H + 1, { topK: 'sheet', under: true, low: 0xe9e5de, solid: 'station roof' });
+  F.box(0x2d5fa8, -L - 0.05, L + 0.05, -W - 0.05, W + 0.05, H + 0.2, H + 0.55, { bare: 't' });
+  for (const u of [-L * 0.62, L * 0.62]) {
+    for (const v of [-W * 0.45, W * 0.45]) {
+      F.box(STEEL, u - 0.2, u + 0.2, v - 0.2, v + 0.2, F.lo - 0.6, H, { bare: 't' });
+      F.solid(u - 0.2, u + 0.2, v - 0.2, v + 0.2, F.lo - 0.6, H, 'station post');
+      F.box(0xd2ccc6, u - 2.4, u + 2.4, v - 0.5, v + 0.5, F.lo - 0.4, 0.2, {});
+      for (const e of [-1.4, 1.4]) {
+        F.box(RED, u + e - 0.4, u + e + 0.4, v - 0.3, v + 0.3, 0.2, 1.9, { top: WHITE, solid: 'pump' });
+        F.box(0xf3efe6, u + e - 0.3, u + e + 0.3, v - 0.33, v + 0.33, 1, 1.6, {});
+      }
+    }
+  }
+  [[-L * 0.2, 0, 1], [L * 0.62, 0, 2], [L * 0.2, -W * 0.8, 4]].forEach(([u, v, k]) => parkedCar(F.to(u, v), [0, WHITE, 0xd9372f, 0, 0x2d5fa8][k]));
+  const p = F.at(-L * 0.05, 0, 0);
+  Y.tools.gaps.push({
+    x: p[0], z: p[2], w: L * 0.7, h0: F.y + Math.max(1.8, F.hi + 1.8), h1: F.y + H - 0.2, along: Math.abs(F.hx) > Math.abs(F.hz) ? 'x' : 'z', name: 'Filling station',
+  });
+  Y.claim(t);
+}
+
 /* A picture for a block of a terrace: what colour the step is at u and v,
  * nought to one across and up. Flags of ours. */
 const FLAGS = [
@@ -2029,12 +2209,140 @@ export function painted(Y, t) {
   });
 }
 
+/* THE PITS BEHIND ONE LONG WINDOW: glass out as far as the deck goes from
+ * one end to the other, a fin at every garage, a grey band under it and one
+ * over it with the name on, and up on the flat roof a terrace where people
+ * stand all day behind a white rail. */
+function windowOver(Y) {
+  const { R } = Y;
+  const BAND = 0xd8dade;
+  return (F, q) => {
+    const { a, b, y, v0, v1, w } = q;
+    const f = v0 - 2.3;
+    const lo = y + 0.5;
+    const hi = lo + 4.6;
+    const top = hi + 1.5;
+    F.box(0xe9e5de, a, b, f, v1 - 0.3, lo, hi, { k: 'glass', bare: 't', backK: 'office', shift: a });
+    F.box(BAND, a - 0.15, b + 0.15, f - 0.35, v1, hi, top, { topK: 'panel', under: true, low: 0x8b909c });
+    F.box(0x3a4356, a - 0.16, b + 0.16, f - 0.37, v1 + 0.02, hi + 0.12, hi + 0.34, { bare: 't' });
+    F.box(0x3a4356, a, b, v0 - 2.66, v0 - 2.6, y - 0.05, y + 0.2, {});
+    F.solid(a, b, f, v1, lo, top, 'pit club');
+    for (let u = a; u <= b + 0.1; u += w) {
+      F.box(0xf4f3f0, u - 0.11, u + 0.11, f - 0.55, f, lo, hi, { bare: 'bt' });
+    }
+    /* the terrace on the roof */
+    F.box(0xf4f3f0, a, b, f - 0.12, f - 0.04, top + 0.95, top + 1.05, {});
+    F.solid(a, b, f - 0.15, f, top, top + 1.05, 'pit rail');
+    F.dress(() => {
+      for (let u = a + 0.4; u < b; u += 1.9) {
+        F.box(0xf4f3f0, u - 0.05, u + 0.05, f - 0.12, f - 0.04, top, top + 0.95, { bare: 't' });
+      }
+    });
+    for (let u = a + 0.6; u < b - 0.6; u += 0.9) {
+      if (R.chance(0.42)) {
+        Y.person(F, u, top, f + 0.5 + R.range(0, 1.5), R.chance(0.35));
+      }
+    }
+    const m = (a + b) / 2;
+    F.box(q.k % 2 ? 0xf4f3f0 : 0x2f3f63, m - 9, m + 9, v1 - 8, v1 - 2.4, top, top + 2.8, { k: 'office', solid: 'roof pavilion' });
+    F.box(0xf4f3f0, m - 9.6, m + 9.6, v1 - 9.4, v1 - 1.8, top + 2.8, top + 3.05, { under: true, low: 0xb9bec6, solid: 'roof pavilion' });
+    if (q.k % 2) {
+      F.box(NAVY, m - 10.6, m + 10.6, f - 0.46, f - 0.36, hi + 0.36, top - 0.02, {});
+      Y.board(F, m, (hi + top) / 2 + 0.17, f - 0.5, 14.4, 1.1, 'ring');
+    }
+  };
+}
+
+/* RACE CONTROL, a tower with its corners rounded off, each floor a band of
+ * glass on a white sill, the top one wider than the rest and leaning out
+ * under a dark rim: whoever is up there sees the start, the pits and the
+ * first corner. */
+function control(Y, t) {
+  const cut = cutBack(Y.C, t);
+  if (!cut) {
+    return;
+  }
+  const F = Y.frame(t, 'low', cut);
+  const vm = (cut[0] + cut[1]) / 2;
+  const a = t.along * 0.78;
+  const b = (cut[1] - cut[0]) / 2;
+  const r = Math.min(a, b) * 0.72;
+  const n = 6;
+  const edge = [];
+  for (const [cu, cv, from] of [[a - r, b - r, 0], [r - a, b - r, 1], [r - a, r - b, 2], [a - r, r - b, 3]]) {
+    for (let k = 0; k <= n; k += 1) {
+      const e = ((from + k / n) * Math.PI) / 2;
+      edge.push([cu + Math.cos(e) * r, cv + Math.sin(e) * r]);
+    }
+  }
+  const N = edge.length;
+  const ring = (m0, y0, m1, y1, hue, k) => {
+    let l = 0;
+    for (let q = N; q > 0; q -= 1) {
+      const [p, s] = [edge[q % N], edge[q - 1]];
+      const w = Math.hypot(s[0] - p[0], s[1] - p[1]);
+      const at = (e, m, y) => [e[0] + (m * e[0]) / a, y, vm + e[1] + (m * e[1]) / b];
+      F.quad(hue, at(p, m0, y0), at(s, m0, y0), at(s, m1, y1), at(p, m1, y1), k, [l, y0, l + w, y0, l + w, y1, l, y1]);
+      l += w;
+    }
+  };
+  const S = 0xf1efea;
+  ring(-0.5, F.lo - 1, -0.5, 4, 0x8d93a0, 'panel');
+  let y = 4;
+  for (let k = 0; k < 4; k += 1) {
+    ring(-0.5, y, 0.15, y, 0xb9bec6, 'plain');
+    ring(0.15, y, 0.15, y + 0.95, S, 'plain');
+    ring(0.15, y + 0.95, -0.25, y + 0.95, S, 'plain');
+    ring(-0.25, y + 0.95, -0.25, y + 3.6, 0xe9e5de, 'glass');
+    y += 3.6;
+  }
+  ring(-0.25, y, 1.3, y + 0.5, 0xb9bec6, 'plain');
+  ring(1.3, y + 0.5, 1.3, y + 1.3, S, 'plain');
+  ring(1.3, y + 1.3, 2.3, y + 4.4, 0xe9e5de, 'glass');
+  ring(2.3, y + 4.4, 3, y + 4.4, 0x5b6170, 'plain');
+  ring(3, y + 4.4, 3, y + 5.2, 0x2a3148, 'plain');
+  ring(3, y + 5.2, -a, y + 5.5, 0xd4d6da, 'sheet');
+  for (const [u, v] of [[1, 0.7], [0.82, 1]]) {
+    F.solid(-a * u, a * u, vm - b * v, vm + b * v, F.lo - 1, y, 'tower');
+    F.solid(-(a + 2) * u, (a + 2) * u, vm - (b + 2) * v, vm + (b + 2) * v, y, y + 5.4, 'tower');
+  }
+  /* the name on the sill of the top floor, the masts on the roof */
+  F.box(NAVY, -7.4, 7.4, vm - b - 1.5, vm - b - 1.32, y + 0.05, y + 1.4, {});
+  Y.board(F, 0, y + 0.72, vm - b - 1.54, 14, 1.1, 'ring');
+  mast(Y, F.to(a * 0.45, vm, y + 5.4), 9, { dishes: false, bands: true });
+  for (const u of [-a * 0.7, -a * 0.45, -a * 0.2]) {
+    Y.flag(F, u, y + 5.4, vm, 6, Y.tools.teams[Math.abs(Math.round(u)) % Y.tools.teams.length]);
+  }
+  Y.claim(t);
+  Y.note('tower');
+}
+
 function eifel(Y) {
   const { C } = Y;
   return {
     take(t) {
       if (t.kind === 'tower' && has(t, /roller coaster/)) {
         coaster(Y, t);
+        return true;
+      }
+      if (t.kind === 'pits') {
+        pits(Y, { ...t, roof: null }, { over: windowOver(Y) });
+        return true;
+      }
+      if (t.kind === 'tower' && has(t, /race control: an oval/)) {
+        control(Y, t);
+        return true;
+      }
+      if (t.kind === 'gantry' && has(t, /gate lane|toll gate|way out/)) {
+        if (has(t, /toll/)) {
+          portal(Y, t, 'Toll gate', 3);
+        } else {
+          portal(Y, t, has(t, /way out/) ? 'Way out' : 'Way in', 1);
+        }
+        return true;
+      }
+      if (t.kind === 'roofed' && has(t, /fuel pumps/)) {
+        station(Y, t);
         return true;
       }
       if (t.kind === 'sign' && has(t, /coaster rails|rails of a roller coaster/)) {
@@ -2127,7 +2435,7 @@ function eifel(Y) {
         x = at[0] + (x - at[0]) * k;
         z = at[1] + (z - at[1]) * k;
       }
-      castle(Y, x, z, inside ? 1.9 : 2.5, inside ? null : { foot: -22, top: 104 });
+      castle(Y, x, z, inside ? 1.9 : 3.1, inside ? null : { foot: -22, top: 122 });
     },
   };
 }

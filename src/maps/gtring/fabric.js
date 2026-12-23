@@ -815,7 +815,7 @@ export function keepMesh(list, day) {
     const e = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
     const f = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
     const lit = (e[1] * f[2] - e[2] * f[1]) * sx + (e[2] * f[0] - e[0] * f[2]) * sy + (e[0] * f[1] - e[1] * f[0]) * sz > 0;
-    const c = hue(q.c).map((v, i) => v * (lit ? 0.55 : 0.2) + air[i] * (lit ? 0.3 : 0.36));
+    const c = hue(q.c).map((v, i) => v * (lit ? 0.6 : 0.3) + air[i] * (lit ? 0.28 : 0.32));
     for (const P of [A, B, C, A, C, D]) {
       const k = Math.max(0, Math.min(1, 1.15 - (P[1] - low) / 78));
       pos.push(...P);
@@ -833,10 +833,22 @@ export function keepMesh(list, day) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'keep';
   mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  let drawn = 1;
   return {
     mesh,
-    from(x, z) {
-      mesh.visible = (x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]) > 520 * 520;
+    from(x, y, z) {
+      const d = Math.sqrt((x - mid[0]) * (x - mid[0]) + (z - mid[2]) * (z - mid[2]));
+      mesh.visible = d > 520;
+      /* the painted hills go with the eye and are never more than half a
+       * mile off, so from further than that it was behind them: it is drawn
+       * as much smaller as it is nearer, which is the same picture */
+      const k = d > 700 ? 700 / d : 1;
+      if (mesh.visible && k + drawn < 2) {
+        drawn = k;
+        mesh.matrix.makeScale(k, k, k).setPosition(x * (1 - k), y * (1 - k), z * (1 - k));
+        mesh.matrixWorldNeedsUpdate = true;
+      }
     },
     tone(was, now) {
       const a = hue(was);

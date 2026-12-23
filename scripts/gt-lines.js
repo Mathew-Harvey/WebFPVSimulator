@@ -154,6 +154,11 @@ async function learn(id, seconds, from1, to1) {
     const by = (rnd() - 0.5) * (wide > 40 ? 2.4 : 0.9) * (rnd() < 0.5 ? 0.2 : 1);
     const a = c - wide;
     const b = c + wide;
+    /* a move that reaches past what is written down again would be cut off
+     * there, which is a step in the line and a bend nobody can see */
+    if (to1 && (a * R.step < from1 - 52 || b * R.step > to1 + 52)) {
+      continue;
+    }
     const t = run(a - BACK, b + ON);
     for (let k = a; k <= b; k += 1) {
       const i = w(k);

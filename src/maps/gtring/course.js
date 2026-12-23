@@ -45,6 +45,8 @@
  *                road's own plane carried out to it, metres
  *   kerbGap[2]   metres of tar between the white line and the kerb,
  *   kerbHigh[2]  how far it stands up, metres,
+ *   came[2]      null, or how much nearer the middle the road's edge is laid
+ *                than it is, metres: only outside a hairpin with a sharp nose
  *   kerbInk[2]   and its paint, see INKS
  *   hump[2]      { from, wide, ink }: a sausage or a row of blocks behind
  *                that, from the road's edge, metres, wide 0 where none
@@ -730,6 +732,10 @@ function beside(R, C, road) {
   R.pave = pair((q) => line(data[`p${q}`], 10, 0));
   R.trap = pair((q) => line(data[`g${q}`], 10, 0));
   R.tree = pair((q) => line(data[`o${q}`], 1, 0));
+  /* a hairpin whose nose is sharper than the road is wide is laid with its
+   * outer edge brought in (`rounded` in scripts/gt-circuits.py), and what
+   * stands by that edge stays where it stands */
+  R.came = data.i0 ? pair((q) => line(data[`i${q}`], 10, 0)) : null;
   for (const side of [0, 1]) {
     for (let i = 0; i < n; i += 1) {
       /* half way from "none" to "some" is some, at the distance it is */
@@ -793,6 +799,17 @@ function beside(R, C, road) {
     span(R, to(a), to(b), (i, share) => {
       R.tyre[side][i] = share >= 0.5 ? 1 : R.tyre[side][i];
     });
+  }
+  for (let side = 0; side < (R.came ? 2 : 0); side += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const by = R.came[side][i];
+      R.kerbGap[side][i] += by;
+      R.hump[side].from[i] += by;
+      for (const Q of [R.band[side], R.band2[side]]) {
+        Q.from[i] += by;
+        Q.to[i] += by;
+      }
+    }
   }
   R.things = data.thing.map((t) => {
     const q = t.slice();

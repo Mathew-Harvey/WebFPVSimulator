@@ -385,7 +385,7 @@ export function lodge(Y, t, F, cut, o = {}) {
   for (let k = 0; k < m; k += 1) {
     const u = -L + ((k + 0.5) * 2 * L) / m;
     for (const s of [0, Math.PI]) {
-      const Q = S.to(s ? -u : u, 0, 0, s);
+      const Q = S.to(0, 0, 0, s);
       const z = -D * 0.66;
       const y = H + rise * 0.3;
       Q.box(o.timber ? beam : wall, u - 0.75, u + 0.75, z, -D * 0.2, y, y + 1.25, { bare: 'bt' });

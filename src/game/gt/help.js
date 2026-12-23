@@ -44,7 +44,7 @@ export const HELP_WERE = [0, 2, 3];
  * their hands in their lap. Without it the go key held down and nothing else
  * won a first race on the long circuits, since the help is never late on the
  * brakes and never off the line: steering has to be worth something. */
-const CARE = 0.14;
+const CARE = 0.17;
 
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
@@ -136,6 +136,8 @@ export const FEET = [1, 1, 1, 0.8];
 export class Wheel {
   constructor() {
     this.keep = null;
+    /* where the arrows were across the road when it was last asked, metres */
+    this.line = 0;
     this.on = false;
     /* how long it has been left alone, 0 to 1 */
     this.idle = 0;
@@ -194,9 +196,13 @@ export class Wheel {
       } else if (lead > LINE) {
         /* with most of the help, hands off the wheel is back to the arrows,
          * a little at a time: the way round and not only along the road */
+        /* (the place it keeps moves across with the arrows as they cross the
+         * road, or it is into every quick bend early and out of it wide) */
+        this.keep += (R.lineD[i] - this.line) * this.idle;
         this.keep += (R.lineD[i] - this.keep) * Math.min(1, dt * HOME);
         this.idle = Math.min(1, this.idle + dt * 2);
       }
+      this.line = R.lineD[i];
       const a = (i + Math.round((6 + v * 0.42) / R.step)) % R.n;
       const to = Math.max(-room, Math.min(room, this.keep + (R.lineD[a] - R.lineD[i]) * this.idle));
       const tx = R.x[a] - R.hz[a] * to - m.x;

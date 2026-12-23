@@ -793,7 +793,8 @@ export class Race {
     /* off the road with all four wheels */
     const half = Math.abs(c.d);
     const kerb = R.kerb[c.d < 0 ? 0 : 1][c.at.i];
-    const out = half - 0.84 > R.half[c.at.i] + kerb + 0.1;
+    const came = R.came ? R.came[c.d < 0 ? 0 : 1][c.at.i] : 0;
+    const out = half - 0.84 > R.half[c.at.i] + came + kerb + 0.1;
     if (out) {
       c.offT += h;
       if (c.offT > 0.12 && !c.isOff) {

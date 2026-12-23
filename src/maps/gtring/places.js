@@ -627,7 +627,8 @@ function roofed(Y, t) {
  * GARAGES in bays, open to the lane, cars in most of them, some open at the
  * back too; a storey of glass over them behind a deck people stand on; and
  * the roof, with its edge in a colour. The floor of each bay is the ground's
- * own there, so a lane on a slope is one.
+ * own there, so a lane on a slope is one. `o.over(F, { a, b, y ... })` makes
+ * what stands on the deck of each length instead of that storey of glass.
  */
 export function pits(Y, t, o = {}) {
   const { B, R, C } = Y;
@@ -717,7 +718,13 @@ export function pits(Y, t, o = {}) {
     F.solid(a, b, v0 - 2.6, v1, y - 0.1, y + 0.5, 'pit deck');
     F.box(shade(c, 0.94), a, b, v0 + D, v1, y - 6, y, { k: 'panel', bare: 'ft' });
     F.solid(a, b, v0 + D + 1, v1, y - 5, y, 'pit back');
-    if (e > 1.6) {
+    if (o.over) {
+      /* what is over the garages is what tells one circuit's pits from
+       * another's (./sights.js) */
+      o.over(F, {
+        a, b, y, y0: k ? (y + Math.max(...ys.slice(Math.round(((k - 1) * n) / m), i0 + 1)) + 4.2) / 2 : y, y1: k + 1 < m ? (y + Math.max(...ys.slice(i1, Math.round(((k + 2) * n) / m) + 1)) + 4.2) / 2 : y, v0, v1, e, w, first: k === 0, last: k + 1 === m, k,
+      });
+    } else if (e > 1.6) {
       const set = o.setback ?? 3;
       F.box(WHITE, a, b, v0 - 2.6, v0 - 2.46, y + 0.5, y + 1.5, { k: 'plain' });
       const f = o.glass === false ? 'office' : 'glass';
@@ -863,10 +870,14 @@ export function gantry(Y, t, o = {}) {
   const size = has(t, /thin|slim/) ? 0.8 : 1.15;
   const y = H - size / 2;
   const legs = [];
-  if (over[0] || v0 < L) {
+  /* some stand over a road beside this one and not over this one at all: a
+   * leg at each end, and a board as long as their own beam. Measured by this
+   * road they had one of less than no length, upside down */
+  const beside = v1 < L + 1 || v0 > R - 1;
+  if (beside || over[0] || v0 < L) {
     legs.push(v0);
   }
-  if (over[1] || v1 > R) {
+  if (beside || over[1] || v1 > R) {
     legs.push(v1);
   }
   if (!legs.length) {
@@ -883,8 +894,10 @@ export function gantry(Y, t, o = {}) {
     F.solid(-size * 0.45, size * 0.45, v - size * 0.45, v + size * 0.45, f, H, 'gantry leg');
     F.box(0xcfc9c4, -0.9, 0.9, v - 0.9, v + 0.9, f, Math.max(f + 0.9, 0.35), { k: 'panel' });
   }
-  const mid = (Math.max(a, L) + Math.min(b, R)) / 2;
-  const wide = Math.min(b, R) - Math.max(a, L) - 1;
+  const from = beside ? a : Math.max(a, L);
+  const to = beside ? b : Math.min(b, R);
+  const mid = (from + to) / 2;
+  const wide = to - from - 1;
   const w = Math.min(o.wide || 15, wide * 0.86);
   const h = w > 11 ? w * 0.082 : 1.05;
   const print = o.print || SPANS[(Y.count.gantry || 0) % SPANS.length];

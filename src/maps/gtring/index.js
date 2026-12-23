@@ -62,6 +62,7 @@ import { fansMesh } from './fans.js';
 import {
   fabricMeshes, keepMesh, paneOf, peakMesh, turnPanes, turning, wireMesh,
 } from './fabric.js';
+import { HORIZONS, horizonMesh } from './horizon.js';
 import { wheelParts } from './sights.js';
 import { sightOf } from '../downhill/sight.js';
 import { lensOf } from './lensline.js';
@@ -324,8 +325,9 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
       q.m.visible = dx * dx + dz * dz < q.d * q.d;
     }
   };
+  /* a wood that is wet through is darker and bluer than one that is not */
   const leafy = () => cel({
-    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
+    color: set.woods?.wet || 0xffffff, vertexColors: true, bands: 2, tint: 0x46507c, cache: false,
   });
   const leaves = leafy();
   const leavesFar = leafy();
@@ -397,7 +399,15 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
    * bigger than its sky */
   const horizon = set.real ? map.scene.children.filter((o) => o.name === 'backdrop' || (o.material && o.material.isShaderMaterial && o.material.uniforms.uTop)) : [];
   const rings = map.scene.getObjectByName('backdrop');
-  const peak = B.far.length && rings ? peakMesh(B.far[0], rings.children[0].geometry.attributes.position.getX(0) + 14, sky.sun.at) : null;
+  const ringAt = (k) => rings.children[k].geometry.attributes.position.getX(0);
+  let peak = null;
+  if (rings && HORIZONS[ID]) {
+    /* its own ridges stand where the two plain ones did */
+    peak = horizonMesh(HORIZONS[ID], [ringAt(0), ringAt(1)], sky, low);
+    rings.visible = false;
+  } else if (rings && B.far.length) {
+    peak = peakMesh(B.far[0], ringAt(0) + 14, sky.sun.at);
+  }
   if (peak) {
     map.scene.add(peak.mesh);
     horizon.push(peak.mesh);
@@ -458,7 +468,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     light.drift(now);
     thin(shell.camera.position);
     if (keep) {
-      keep.from(shell.camera.position.x, shell.camera.position.z);
+      keep.from(shell.camera.position.x, shell.camera.position.y, shell.camera.position.z);
     }
     if (wood) {
       const eye = shell.camera.position;
@@ -701,9 +711,6 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
   map.downhill.warm = (mine = null) => {
-    if (mine) {
-      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
-    }
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
         shell.renderer.initTexture(t);
@@ -718,7 +725,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         }
       }
     });
-    return warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    /* the programs asked for first, all of them side by side, and then the
+     * shapes: drawn first, each is made alone and waited for */
+    const made = warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    if (mine) {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
+    }
+    return made;
   };
   await walk(map, shell, C, step);
   return map;

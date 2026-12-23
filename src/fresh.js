@@ -578,6 +578,7 @@
     'src/maps/gtring/fabric.js',
     'src/maps/gtring/fans.js',
     'src/maps/gtring/ground.js',
+    'src/maps/gtring/horizon.js',
     'src/maps/gtring/hours.js',
     'src/maps/gtring/index.js',
     'src/maps/gtring/kit.js',

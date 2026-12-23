@@ -206,7 +206,7 @@ export const SKIES = {
     fog: { color: 0xabbdd2, near: 1, far: 2.3 },
     mist: 0.36,
     sky: {
-      top: 0x2b415e, mid: 0x5d7892, haze: 0xffeca8, bands: 26,
+      top: 0x2b415e, mid: 0x5d7892, haze: 0xf4ecc6, bands: 26,
       cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x4a5a78, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x56678a,
     },
     hills: {
@@ -690,7 +690,16 @@ function shaftsOf(post, dir, warm) {
  * Windows move by whole texels, so an edge falls where it fell before.
  */
 const SLICE = 45000;
-function followed(half, tier, toSun, u) {
+/* A map with nothing in it yet, made on the card: one that has only been
+ * named is not a map a shader may compare against, and whatever is drawn
+ * reading it is refused, the pass that sends the whole place first of all. */
+function blank(renderer, rt) {
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt);
+  renderer.clear(true, true, false);
+  renderer.setRenderTarget(was);
+}
+function followed(renderer, half, tier, toSun, u) {
   const n = 2048;
   const maps = [0, 1].map(() => {
     const depth = new THREE.DepthTexture(n, n, THREE.UnsignedShortType);
@@ -774,6 +783,7 @@ function followed(half, tier, toSun, u) {
   };
   u.uDhFarPx.value = 1 / n;
   u.uDhFarMap.value = maps[0].depth;
+  blank(renderer, maps[0].rt);
   return {
     take(roots) {
       const s = new THREE.Sphere();
@@ -922,11 +932,12 @@ export function lightOf(map, renderer, opts) {
     sun.shadow.map = rt;
     sun.shadow.normalBias = 0.03;
     sun.shadow.bias = -0.0002;
+    blank(renderer, rt);
     u.uDhNear.value = depth;
     u.uDhNearPx.value = 1 / n;
   }
 
-  const walks = far && opts.follow ? followed(opts.follow, tier, toSun, u) : null;
+  const walks = far && opts.follow ? followed(renderer, opts.follow, tier, toSun, u) : null;
   let farRt = null;
   let boxed = null;
   if (far && !walks) {
@@ -936,6 +947,7 @@ export function lightOf(map, renderer, opts) {
     depth.minFilter = THREE.LinearFilter;
     depth.magFilter = THREE.LinearFilter;
     farRt = new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat });
+    blank(renderer, farRt);
     u.uDhFarMap.value = depth;
     u.uDhFarPx.value = 1 / n;
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10);

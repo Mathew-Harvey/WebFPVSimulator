@@ -28,7 +28,8 @@
  *            how far apart the trees stand by the road, and which trees
  *            `wild`: how much of the country past seventy metres is wood
  *            that no map names; `loose`: trees in knots in the open, how
- *            many, how far out, how many to a knot
+ *            many, how far out, how many to a knot; `wet`: what colour is
+ *            laid over all of its leaves
  *   cork     lengths of a hairpin with a trough of concrete round the inside
  *            { a, b, bank, trough, wide, name }: the lean of the tar
  *            outside it, of the concrete, and how wide the concrete is
@@ -173,13 +174,15 @@ export const CIRCUITS = {
   gtardennes: {
     id: 'gtardennes', name: 'Ardennes', sky: 'gtardennes', real: () => import('./real/ardennes.js'), room: 0.95, laps: 2, seat: 'forest', stand: 5750, wet: true,
     walls: 'steel', pair: 4,
-    woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]] },
+    aprons: [[236, 74, 104, 19]],
+    woods: { share: 0.76, tall: [15, 24], apart: 8, kinds: [['sugi', 0.72], ['round', 1]], wet: 0xa9cfc0 },
     words: { ring: 'ARDENNES', short: 'ARDENNES', straight: 'TIMBER ROAD', one: 'THE PLUNGE', two: 'FOREST ROAD' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },
   },
   gteifelgp: {
     id: 'gteifelgp', name: 'Eifelwald Short', sky: 'gteifelgp', real: () => import('./real/eifelgp.js'), room: 0.95, laps: 3, seat: 'forest', stand: 1025,
     walls: 'steel', pair: 4,
+    aprons: [[5286, 74, 128, 22]],
     woods: { share: 0.42, tall: [13, 22], apart: 8.6, kinds: [['sugi', 0.55], ['round', 1]] },
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'SHORT CIRCUIT', one: 'THE BOWL', two: 'LAST CHANCE' },
     lens: { eye: [-150, 26, 292], at: [-20, 8, 232] },

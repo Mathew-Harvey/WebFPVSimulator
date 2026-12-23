@@ -295,7 +295,7 @@ async function bike(r, set) {
     lens: (v) => {
       r.fov = v;
       r.useQuat = false;
-      r.bars.group.visible = false;
+      r.bikes.inside(false);
     },
     clear: (a, b) => (!r.env.clear || r.env.clear(a, b)) && !crowded(r.dh.people || [], a, b),
     floor: (x, z) => r.dh.ground.floor(x, z),

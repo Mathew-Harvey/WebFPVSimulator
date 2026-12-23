@@ -3064,6 +3064,15 @@ async function sceneFilm() {
       check('and it is up, over everything', over, over ? '' : await ev("const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return t ? t.tagName + '.' + t.className + ' in ' + t.parentNode.className : 'nothing'"));
       const off = await ev(`${R} let worst = 0; for (const q of window.__seen) { r.screen.seek(q[0]); r.playEdit(0); worst = Math.max(worst, Math.hypot(r.pose.x - q[1], r.pose.y - q[2], r.pose.z - q[3])); } return worst;`);
       check('it is the actual run: the rider is where they were', off < 0.35, `${off.toFixed(3)} m at worst`);
+      /* WOUND ON, the rider is still there: a jump down the hill asked the
+       * springs for all of the ground between, and the bike was gone from the
+       * film for good, with the lens after it. */
+      const lost = await ev(`${R} const { pointAt } = await import('/src/maps/downhill/course.js'); const { jointNow } = await import('/src/maps/downhill/rig.js'); const pn = performance.now; let ck = pn.call(performance); performance.now = () => ck; const out = [];
+        try { let dist = r.bikes.bikes[r.k].went; let was = 0;
+          for (const s of [30, 420, 60, 700, 120]) { const p = pointAt(r.course, s, {}); const y = r.course.surf(s); dist += s - was; was = s;
+            for (let i = 0; i < 4; i += 1) { ck += 16; dist += 0.16; r.bikes.poseBike(r.k, p.x, p.z, p.hx, p.hz, { s: s + i * 0.16, d: 0, y, v: 10, pitch: 0, roll: 0, yaw: 0, air: 0, down: 0, steer: 0, brake: 0, pedal: false, load: 0, tuck: 0, flip: 0 }, dist, 0); }
+            if (![...jointNow('head'), ...jointNow('wheelF'), ...r.bikes.bikes[r.k].head].every((v) => Math.abs(v) < 4)) out.push(s); } } finally { performance.now = pn; } r.bikes.bikes[r.k].springs.reset(); r.screen.seek(200); r.playEdit(0); return out.join(' ');`);
+      check('and still there when the film is wound on and back', lost === '', lost && `gone at ${lost}`);
       await ev(press('The edit'));
       check('and from the helmet too', await until(`${R} return r.edit.view === 1 && r.useQuat && r.bikes.bikes[r.k].mesh.visible && r.bikes.bikes[r.k].mesh.inside === true;`, 5000));
       const saves = await ev("return { video: document.querySelectorAll('video').length, link: document.querySelectorAll('a[download]').length, save: [...document.querySelectorAll('.fs button')].some((b) => /Save film$/.test(b.textContent)), menu: !document.querySelector('.fs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), rec: performance.getEntriesByType('resource').some((e) => /filmsave/.test(e.name)) };");

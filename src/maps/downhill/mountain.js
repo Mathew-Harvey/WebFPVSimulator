@@ -28,7 +28,7 @@
  */
 
 import { pointAt } from './course.js';
-import { hash2 } from './ground.js';
+import { hash2, outOf } from './ground.js';
 
 /* A point `d` to the left of the line at s (negative is right), and the
  * unit vector pointing away from the line on that side. */
@@ -143,41 +143,180 @@ function ropeBridge(B, K, ground, t, at) {
   K.claimed.take(...(alongX ? [at - 2, e0 - 2, at + 2, e1 + 2] : [e0 - 2, at - 2, e1 + 2, at + 2]));
 }
 
-/* The fire road under the first gap: a parked truck, people on the road
- * either side of the jump. */
-function fireRoad(B, R, K, ground, course, t) {
-  const leg = course.legs.find((l) => l.name === 'Fire road gap');
+/* A road under a gap: people on it either side of the jump, and what is
+ * parked there, a truck and a team's tent on the fire road, a timber lorry
+ * with its load on the logging road. It is as long as its cut is. */
+function road(B, R, K, ground, course, t) {
+  const leg = course.legs.find((l) => l.name === t.name);
   const p = pointAt(course, leg.s0, {});
   const alongX = t.along === 'x';
   const mid = alongX ? (t.z0 + t.z1) / 2 : (t.x0 + t.x1) / 2;
   const at = alongX ? p.x : p.z;
   for (const sd of [-1, 1]) {
-    const u = at + sd * (leg.half + 6);
+    const u = at + sd * (leg.half + 4.5);
     const a = alongX ? [u, t.z0 + 1.2] : [t.x0 + 1.2, u];
     const b = alongX ? [u, t.z1 - 1.2] : [t.x1 - 1.2, u];
     K.crowd(B, R, ground, a, b, 2, alongX ? [sd, 0] : [0, sd], { barrier: 'dhTimber' });
   }
-  /* the truck, well clear */
-  const u = at + 28;
+  const u = at + 16;
   const y = t.floor;
-  if (alongX) {
-    B.box('dhWhite', u - 2.6, y + 0.5, mid - 1.0, u + 1.0, y + 1.5, mid + 1.0, { name: 'truck' });
-    B.box('dhWhite', u + 1.0, y + 0.5, mid - 1.0, u + 2.6, y + 2.3, mid + 1.0, { name: 'truck cab' });
-    B.paint('dhWindow', u + 2.6, y + 1.5, mid - 0.8, u + 2.64, y + 2.1, mid + 0.8);
+  const log = t.name === 'Logging road gap';
+  const box = (m, a0, a1, y0, y1, w, o) => (alongX
+    ? B.box(m, u + a0, y + y0, mid - w, u + a1, y + y1, mid + w, o)
+    : B.box(m, mid - w, y + y0, u + a0, mid + w, y + y1, u + a1, o));
+  if (log) {
+    box('dhIron', -4.4, 1.6, 0.62, 0.86, 1.05, { name: 'lorry bed' });
+    box('dhRed', 1.7, 3.7, 0.5, 2.7, 1.1, { name: 'lorry cab' });
+    box('dhWindow', 3.7, 3.74, 1.6, 2.4, 0.9, { solid: false });
+    const L = (k, h) => (alongX ? [[u - 4.6, y + h, mid + k], [u + 1.3, y + h, mid + k]] : [[mid + k, y + h, u - 4.6], [mid + k, y + h, u + 1.3]]);
+    for (const [k, h] of [[-0.7, 1.12], [-0.1, 1.12], [0.55, 1.12], [-0.4, 1.62], [0.25, 1.62], [-0.08, 2.1]]) {
+      const [a, b] = L(k, h);
+      B.cap('dhTimber', a, b, 0.28, { kind: 'wall', name: 'logs' });
+    }
   } else {
-    B.box('dhWhite', mid - 1.0, y + 0.5, u - 2.6, mid + 1.0, y + 1.5, u + 1.0, { name: 'truck' });
-    B.box('dhWhite', mid - 1.0, y + 0.5, u + 1.0, mid + 1.0, y + 2.3, u + 2.6, { name: 'truck cab' });
+    box('dhWhite', -2.6, 1.0, 0.5, 1.5, 1.0, { name: 'truck' });
+    box('dhWhite', 1.0, 2.6, 0.5, 2.3, 1.0, { name: 'truck cab' });
+    box('dhWindow', 2.6, 2.64, 1.5, 2.1, 0.8, { solid: false });
   }
   B.dress(() => {
-    for (const k of [-1.8, 0.6, 1.9]) {
+    for (const k of log ? [-3.8, -2.8, 0.9, 2.8] : [-1.8, 1.6]) {
       for (const sd of [-1, 1]) {
-        const x = alongX ? u + k : mid + sd * 1.0;
-        const z = alongX ? mid + sd * 1.0 : u + k;
-        B.ball('dhIron', x, y + 0.42, z, 0.42, 1);
+        B.ball('dhIron', alongX ? u + k : mid + sd, y + 0.42, alongX ? mid + sd : u + k, 0.42, 1);
       }
     }
   });
-  K.tent(B, ...(alongX ? [at - 20, mid] : [mid, at - 20]), y, 4, 4, 'dhTentRed', { table: true });
+  K.tent(B, ...(alongX ? [at - 16, mid] : [mid, at - 16]), y, 4, 4, log ? 'dhTent' : 'dhTentRed', { table: true });
+}
+
+/*
+ * THE WATERFALL at the top end of a gap's gorge: the stream comes over the
+ * lip in one white fold between two shoulders of rock, breaks on a ledge
+ * and goes under the jump. Drawn only, water being what a quad gets wet in:
+ * the rock behind it is the hill, and that is solid.
+ */
+function waterfall(B, R, K, ground, course, t) {
+  const alongX = t.along === 'x';
+  const mid = alongX ? (t.z0 + t.z1) / 2 : (t.x0 + t.x1) / 2;
+  const wide = (alongX ? t.z1 - t.z0 : t.x1 - t.x0) / 2;
+  const lo = alongX ? t.x0 : t.z0;
+  const hi = alongX ? t.x1 : t.z1;
+  const at = (u, d) => (alongX ? [u, mid + d] : [mid + d, u]);
+  const tops = [ground.hill(...at(lo - 5, 0)), ground.hill(...at(hi + 5, 0))];
+  const up = tops[1] > tops[0] ? 1 : -1;
+  const end = up > 0 ? hi : lo;
+  const top = Math.max(...tops);
+  const fall = top - t.floor;
+  if (fall < 3) {
+    return;
+  }
+  const sheet = (m, u, w, y0, y1, d = 0.12) => {
+    const [ax, az] = at(u - d, -w);
+    const [bx, bz] = at(u + d, w);
+    B.box(m, Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), { solid: false });
+  };
+  const face = end - up * 4.4;
+  const w = Math.min(wide * 0.42, 2.6);
+  const ledge = t.floor + fall * 0.34;
+  /* the rock it falls down: a step you hit, and the shoulders either side */
+  const [sx0, sz0] = at(end + up * 1.5, -w - 0.8);
+  const [sx1, sz1] = at(face + up * 0.25, w + 0.8);
+  B.box('dhRockDark', Math.min(sx0, sx1), t.floor - 1, Math.min(sz0, sz1), Math.max(sx0, sx1), top - 0.1, Math.max(sz0, sz1), { name: 'fall' });
+  const [lx0, lz0] = at(face + up * 0.4, -w - 0.5);
+  const [lx1, lz1] = at(face - up * 1.0, w + 0.5);
+  B.box('dhRockDark', Math.min(lx0, lx1), t.floor - 1, Math.min(lz0, lz1), Math.max(lx0, lx1), ledge, Math.max(lz0, lz1), { name: 'fall ledge' });
+  sheet('dhWater', face, w * 0.8, ledge - 0.1, top + 0.02);
+  sheet('dhWater', face - up * 1.12, w * 0.98, t.floor - 0.2, ledge + 0.06);
+  B.dress(() => {
+    /* the white in it: a few broad folds and many threads, no two the same
+     * length, some gone before the bottom and some begun half way */
+    for (let k = 0; k < 26; k += 1) {
+      const d = R.range(-1, 1) * w * 0.76;
+      const fat = k < 6 ? R.range(0.16, 0.34) : R.range(0.03, 0.09);
+      const up2 = k % 2 === 0;
+      const y0 = up2 ? ledge : t.floor;
+      const y1 = up2 ? top : ledge;
+      const from = R.chance(0.6) ? 0 : R.range(0, 0.45);
+      const to = R.chance(0.55) ? 1 : R.range(0.55, 0.95);
+      const a = at(face - up * (up2 ? 0.1 : 1.2), up2 ? d : d * 1.2);
+      const h = y1 - y0;
+      B.cyl('dhWhite', [a[0], y1 - h * from, a[1]], [a[0], y1 - h * to, a[1]], fat, 7, fat * R.range(0.5, 0.95));
+    }
+    /* and where it breaks */
+    for (let k = 0; k < 24; k += 1) {
+      const low = k > 7;
+      const c = at((low ? face - up * R.range(1.3, 2.7) : face - up * R.range(0.2, 0.9)), R.range(-w, w));
+      B.ball('dhWhite', c[0], (low ? t.floor + 0.1 : ledge + 0.06), c[1], R.range(0.22, 0.72), 0.55);
+    }
+  });
+  for (const sd of [-1, 1]) {
+    for (const [u, r] of [[0.2, 1.7], [2.6, 1.1]]) {
+      const c = at(face - up * u, sd * (w + r * 0.9));
+      K.rock(B, R, c[0], c[1], t.floor, r, u < 1 ? fall * 0.75 : 1.2, 'dhRockGrey');
+    }
+  }
+}
+
+/* A yard by the line where a deck starts: the sawmill's, a shed open to the
+ * trail with the saw in it and logs stacked beside; the boathouse's, a shed
+ * with the boats drawn up. Put down where the ground beside the line is
+ * free, and turned to face it. */
+function yard(B, R, K, ground, course, leg, kind) {
+  for (const sd of [1, -1]) {
+    for (let f = 0; f <= 1; f += 0.1) {
+      const s = leg.s0 - 6 + (leg.s1 - leg.s0) * f;
+      const c = beside(course, s, sd * (leg.half + 7));
+      const box = [c.x - 4.6, c.z - 4.6, c.x + 4.6, c.z + 4.6];
+      if (!K.rectClear(K.clear, ...box, 1.4) || !K.claimed.free(...box, 0.4)) {
+        continue;
+      }
+      const { lo, hi } = K.spanOf(ground, c.x - 3, c.z - 3, c.x + 3, c.z + 3);
+      if (hi - lo > 4.2) {
+        continue;
+      }
+      K.claimed.take(...box);
+      const y = hi + 0.15;
+      const ax = Math.abs(c.hx) > 0.5;
+      const rect = (m, u0, u1, d0, d1, y0, y1, o) => {
+        /* u along the line, d out from the middle away from it */
+        const x0 = ax ? c.x + u0 : c.x + c.out[0] * d0;
+        const x1 = ax ? c.x + u1 : c.x + c.out[0] * d1;
+        const z0 = ax ? c.z + c.out[1] * d0 : c.z + u0;
+        const z1 = ax ? c.z + c.out[1] * d1 : c.z + u1;
+        B.box(m, Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), o);
+      };
+      rect('dhStone', -3.6, 3.6, -2.8, 2.8, lo - 1, y, { name: 'yard floor' });
+      rect('dhTimber', -3.3, 3.3, 2.3, 2.5, y, y + 3.0, { name: 'shed wall' });
+      for (const e of [-1, 1]) {
+        rect('dhTimberDark', e * 3.3 - 0.1, e * 3.3 + 0.1, -0.6, 2.5, y, y + 3.0, { name: 'shed wall' });
+        rect('dhTimberDark', e * 3.2 - 0.14, e * 3.2 + 0.14, -2.4, -2.12, y, y + 3.5, { name: 'shed post' });
+      }
+      /* the roof, one pitch down to the back, in sheets */
+      for (let k = 0; k < 4; k += 1) {
+        const d0 = -3.0 + k * 1.55;
+        rect(k % 2 ? 'dhRed' : 'dhTimberDark', -3.9, 3.9, d0, d0 + 1.7, y + 3.62 - k * 0.2, y + 3.76 - k * 0.2, { name: 'shed roof' });
+      }
+      const line = (m, u0, u1, d, h, r0) => {
+        const a = ax ? [c.x + u0, y + h, c.z + c.out[1] * d] : [c.x + c.out[0] * d, y + h, c.z + u0];
+        const b = ax ? [c.x + u1, y + h, c.z + c.out[1] * d] : [c.x + c.out[0] * d, y + h, c.z + u1];
+        B.cap(m, a, b, r0, { kind: 'wall', name: 'log' });
+      };
+      if (kind === 'saw') {
+        rect('dhTimber', -2.6, 1.6, 0.2, 1.1, y, y + 0.8, { name: 'saw bench' });
+        line('dhTimber', -2.3, 1.1, 0.65, 1.08, 0.27);
+        rect('dhMetal', 1.1, 1.16, 0.25, 1.05, y + 0.8, y + 1.7, { name: 'saw' });
+        for (const [k, h] of [[-1.7, 0.3], [-1.1, 0.3], [-0.5, 0.3], [-1.4, 0.82], [-0.8, 0.82], [-1.1, 1.34]]) {
+          line(h > 0.5 ? 'dhTimber' : 'dhTimberDark', -2.9, 1.5, k - 0.6, h, 0.29);
+        }
+      } else {
+        [['dhTeal', -1.7], ['dhYellow', 0.4], ['dhRed', 2.3]].forEach(([m, u]) => {
+          rect(m, u - 0.55, u + 0.55, -1.7, 1.5, y + 0.12, y + 0.62, { name: 'boat' });
+          rect('dhTimber', u - 0.4, u + 0.4, -1.5, 1.3, y + 0.62, y + 0.66, { solid: false });
+        });
+        rect('dhWhite', -2.6, 2.6, 2.16, 2.3, y + 1.4, y + 2.6, { solid: false });
+      }
+      return;
+    }
+  }
 }
 
 /*
@@ -263,65 +402,92 @@ function arena(B, R, K, ground, course, leg) {
   bannerArch(B, course, leg.s0 + 2, leg, 'dhBannerYellow');
 }
 
+/* Which way the crowd stands at a feature: how far down its leg, from and
+ * to, how far out from the edge, and how many deep. */
+const WATCH = {
+  step: [0.4, 0.78, 1.4, 2],
+  drop: [0.25, 0.7, 1.6, 2],
+  gap: [0.66, 0.97, 1.5, 2],
+};
+
 export function buildMountain(B, course, ground, R, K) {
   const legNamed = (name) => course.legs.find((l) => l.name === name);
+  const legsWith = (flag) => course.legs.filter((l) => l[flag]);
 
   summit(B, R, K, ground, course);
   arena(B, R, K, ground, course, legNamed('Finish arena'));
-  logDeck(B, R, K, ground, course, legNamed('Log deck'));
+  for (const leg of course.legs) {
+    if (leg.f && leg.f.crib) {
+      logDeck(B, R, K, ground, course, leg);
+    }
+  }
   for (const t of ground.trenches) {
     if (t.water) {
-      const leg = legNamed('Canyon gap');
+      const leg = legNamed(t.name);
       const p = pointAt(course, leg.s0, {});
       /* two bridges, each where both banks stand level with each other
        * and well over the water, one each side of the line */
       const line = t.along === 'x' ? p.x : p.z;
+      const ends = t.along === 'x' ? [t.x0, t.x1] : [t.z0, t.z1];
+      if (t.name === 'Waterfall gap') {
+        waterfall(B, R, K, ground, course, t);
+      }
       for (const dir of [1, -1]) {
-        for (let k = 16; k < 160; k += 2) {
+        for (let k = 11; k < 160; k += 1) {
           const at = line + dir * k;
+          if (at - 2 < ends[0] || at + 2 > ends[1]) {
+            break;
+          }
           const e0 = (t.along === 'x' ? t.z0 : t.x0) - 5;
           const e1 = (t.along === 'x' ? t.z1 : t.x1) + 5;
           const y0 = t.along === 'x' ? ground.floor(at, e0) : ground.floor(e0, at);
           const y1 = t.along === 'x' ? ground.floor(at, e1) : ground.floor(e1, at);
-          if (Math.abs(y0 - y1) < 4 && Math.min(y0, y1) > t.floor + 5) {
+          const pads = t.along === 'x' ? [[at, e0], [at, e1]] : [[e0, at], [e1, at]];
+          if (Math.abs(y0 - y1) < 4 && Math.min(y0, y1) > t.floor + 5 && pads.every(([x, z]) => K.clear(x, z) > 1.5)) {
             ropeBridge(B, K, ground, t, at);
             break;
           }
         }
       }
-    } else if (t.name === 'Fire road gap') {
-      fireRoad(B, R, K, ground, course, t);
+    } else if (t.name.includes('road')) {
+      road(B, R, K, ground, course, t);
     }
   }
+  yard(B, R, K, ground, course, legNamed('Sawmill deck'), 'saw');
+  yard(B, R, K, ground, course, legNamed('Boathouse deck'), 'boats');
+
   /* banners over the line at the features */
-  bannerArch(B, course, legNamed('Timber step down').s0 + 2, legNamed('Timber step down'), 'dhBanner');
-  bannerArch(B, course, legNamed('Rock garden').s0 + 2, legNamed('Rock garden'), 'dhBannerYellow');
-  bannerArch(B, course, legNamed('First twin').s0 + 1.5, legNamed('First twin'), 'dhBanner');
+  ['Timber step down', 'Rock garden', 'First twin', 'Quarry step', 'River stones', 'Rhythm one'].forEach((name, i) => {
+    const leg = legNamed(name);
+    bannerArch(B, course, leg.s0 + 1.8, leg, i % 2 ? 'dhBannerYellow' : 'dhBanner');
+  });
 
   /* the people out on the hill, at the features */
-  const step = legNamed('Timber step down');
   const sOf = (leg, f) => leg.s0 + (leg.s1 - leg.s0) * f;
-  watchers(B, R, K, ground, course, sOf(step, 0.4), sOf(step, 0.75), step.half + 1.4);
-  watchers(B, R, K, ground, course, sOf(step, 0.45), sOf(step, 0.8), -(step.half + 1.4));
-  const rocks = legNamed('Rock garden');
-  watchers(B, R, K, ground, course, sOf(rocks, 0.2), sOf(rocks, 0.6), rocks.half + 3.2, 1);
-  const drop = legNamed('Cliff drop');
-  watchers(B, R, K, ground, course, sOf(drop, 0.15), sOf(drop, 0.5), -(drop.half + 1.8));
-  const arenaJump = legNamed('Arena jump');
-  watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), arenaJump.half + 1.6, 3);
-  watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), -(arenaJump.half + 1.6), 3);
-  const deckDrop = legNamed('Deck drop');
-  watchers(B, R, K, ground, course, sOf(deckDrop, 0.3), sOf(deckDrop, 0.75), deckDrop.half + 1.6);
-  watchers(B, R, K, ground, course, sOf(deckDrop, 0.35), sOf(deckDrop, 0.8), -(deckDrop.half + 1.6));
-  for (const twin of [legNamed('First twin'), legNamed('Second twin')]) {
-    watchers(B, R, K, ground, course, sOf(twin, 0.7), sOf(twin, 0.97), twin.half + 1.5, 2);
-    watchers(B, R, K, ground, course, sOf(twin, 0.7), sOf(twin, 0.97), -(twin.half + 1.5), 2);
+  for (const leg of course.legs) {
+    const w = leg.f && WATCH[leg.f.kind];
+    if (!w || leg.name === 'Arena jump') {
+      continue;
+    }
+    for (const sd of [-1, 1]) {
+      /* stepped along a little, so the two sides are not one wall */
+      const d = sd < 0 ? 0.05 : 0;
+      watchers(B, R, K, ground, course, sOf(leg, w[0] + d), sOf(leg, Math.min(0.98, w[1] + d)), sd * (leg.half + w[2]), w[3]);
+    }
   }
-  const slab = legNamed('Red slab');
-  watchers(B, R, K, ground, course, sOf(slab, 0.1), sOf(slab, 0.35), slab.half + 2, 1);
+  for (const leg of legsWith('rocks')) {
+    watchers(B, R, K, ground, course, sOf(leg, 0.2), sOf(leg, 0.6), (leg.index % 2 ? 1 : -1) * (leg.half + 3.2), 1);
+  }
+  const arenaJump = legNamed('Arena jump');
+  for (const sd of [-1, 1]) {
+    watchers(B, R, K, ground, course, sOf(arenaJump, 0.35), sOf(arenaJump, 0.7), sd * (arenaJump.half + 1.6), 3);
+  }
+  for (const leg of legsWith('slab')) {
+    watchers(B, R, K, ground, course, sOf(leg, 0.1), sOf(leg, 0.35), leg.half + 2, 1);
+  }
 
-  /* THE ROCK GARDEN: boulders down both edges of the line, and more on
-   * the summit and round the cliff. */
+  /* THE ROCK GARDENS: boulders down both edges of the line, and more on
+   * the summit, by the slabs and round the cliffs. */
   let rocksN = 0;
   const boulder = (x, z, r, h, m) => {
     if (K.clear(x, z) < r + 0.3 || !K.claimed.free(x - r, z - r, x + r, z + r)) {
@@ -331,16 +497,25 @@ export function buildMountain(B, course, ground, R, K) {
     K.claimed.take(x - r, z - r, x + r, z + r);
     rocksN += 1;
   };
-  for (const garden of [rocks, legNamed('Boulder run')]) {
+  /* each garden has its own stone: the ridge's red, the quarry's pale
+   * blocks, the river's low rounded ones */
+  const STONE = {
+    'Rock garden': [0.5, 1.4, 'dhRock', 'dhRockDark', 1.1],
+    'Boulder run': [0.7, 2.3, 'dhRock', 'dhRockDark', 1.1],
+    'Quarry rocks': [0.8, 2.6, 'dhRockGrey', 'dhStone', 1.35],
+    'River stones': [0.5, 1.6, 'dhRockGrey', 'dhStoneDark', 0.7],
+  };
+  for (const garden of legsWith('rocks')) {
+    const [r0, r1, m0, m1, tall] = STONE[garden.name];
     for (let s = garden.s0; s < garden.s1; s += 1.8) {
       for (const sd of [-1, 1]) {
-        const r = garden === rocks ? R.range(0.5, 1.4) : R.range(0.7, 2.3);
+        const r = R.range(r0, r1);
         const q = beside(course, s, sd * (garden.half + r + R.range(0.4, 2.5)));
-        boulder(q.x, q.z, r, r * R.range(0.8, 1.4), R.chance(0.3) ? 'dhRockDark' : 'dhRock');
+        boulder(q.x, q.z, r, r * tall * R.range(0.75, 1.3), R.chance(0.3) ? m1 : m0);
       }
     }
   }
-  for (const leg of [drop, legNamed('Red slab'), legNamed('Ridge chute')]) {
+  for (const leg of [...course.legs.filter((l) => l.f && l.f.kind === 'drop' && !l.f.crib), ...legsWith('slab'), legNamed('Ridge chute')]) {
     for (let s = leg.s0; s < leg.s1; s += 3) {
       for (const sd of [-1, 1]) {
         if (R.chance(0.5)) {
@@ -353,24 +528,25 @@ export function buildMountain(B, course, ground, R, K) {
   }
 
   /* THE FOREST: a jittered lattice over the whole hill, thick in clumps
-   * and in the pine chute, thin on the bare summit, none in the trenches
-   * or on the line. */
-  const chutes = [legNamed('Pine chute'), legNamed('Fern gully')].map((leg) => {
-    const a = pointAt(course, leg.s0 - 10, {});
+   * and where the trail runs through the trees, thin on the bare summit,
+   * none in the trenches or on the line. */
+  const chutes = legsWith('forest').map((leg) => {
+    const a = pointAt(course, leg.s0 - 6, {});
     const b = pointAt(course, leg.s1 + 4, {});
-    return [Math.min(a.x, b.x) - 30, Math.max(a.x, b.x) + 30, Math.min(a.z, b.z), Math.max(a.z, b.z)];
+    return [Math.min(a.x, b.x) - 18, Math.max(a.x, b.x) + 18, Math.min(a.z, b.z) - 18, Math.max(a.z, b.z) + 18];
   });
   const inChute = (x, z) => chutes.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   const top = course.start.h;
   let trees = 0;
   const lattice = 6.5;
-  for (let gz = -215; gz < 215; gz += lattice) {
-    for (let gx = -215; gx < 215; gx += lattice) {
+  const far = ground.style.plot + 9;
+  for (let gz = -far; gz < far; gz += lattice) {
+    for (let gx = -far; gx < far; gx += lattice) {
       const i = Math.round(gx / lattice);
       const j = Math.round(gz / lattice);
       const x = gx + hash2(i, j, 3) * lattice;
       const z = gz + hash2(i, j, 7) * lattice;
-      if (x * x + z * z > 220 * 220) {
+      if (outOf(ground.style, x, z) > far) {
         continue;
       }
       const y = ground.floor(x, z);
@@ -399,7 +575,7 @@ export function buildMountain(B, course, ground, R, K) {
         continue;
       }
       const h = c < 6 ? R.range(9, 14) : R.range(8, 17);
-      K.pine(B, R, x, z, y, h, c < 5 ? c + 0.4 : Infinity, c < 16);
+      K.pine(B, R, x, z, y, h, c < 5 ? c + 0.4 : Infinity, c < 9);
       trees += 1;
     }
   }

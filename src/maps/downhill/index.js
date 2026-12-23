@@ -104,7 +104,7 @@ const PAINT = {
     hill: {
       /* how steep, and whether it is meadow or the forest's floor: lower
        * down, and in clearings */
-      fields: (slope, h, x, z) => [slope, (h - 98) / 68 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
+      fields: (slope, h, x, z) => [slope, (h - 118) / 105 + (paintNoise(x, z, 27, 6) - 0.5) * 1.5],
       trench: (t) => (t === 'water' ? 'dhWater' : 'dhDirt'),
     },
     top: (leg, kind) => {
@@ -112,7 +112,7 @@ const PAINT = {
         return 'dhTimber';
       }
       if (leg.slab) {
-        return 'dhRock';
+        return leg.slab === true ? 'dhRock' : leg.slab;
       }
       return 'dhDirt';
     },

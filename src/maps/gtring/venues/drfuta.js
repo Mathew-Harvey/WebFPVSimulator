@@ -112,8 +112,9 @@ export default {
     ['white', 0.18, ...beside(SHORT, 5.6, true)],
     ['white', 0.18, ...beside(INNER, -5.4, false)],
     ['white', 0.18, ...beside(INNER, 5.4, false)],
-    ['red', 0.8, ...beside(SHORT.slice(16, 26), -6.4, false)],
-    ['red', 0.8, ...beside(SHORT.slice(48, 58), 6.4, false)],
+    ['red', 0.8, ...beside(SHORT.slice(14, 30), 6.1, false)],
+    ['red', 0.8, ...beside(SHORT.slice(66, 84), 6.1, false)],
+    ['red', 0.8, ...beside(SHORT.slice(30, 42), 6.1, false)],
     /* the pad in the oval, where a helicopter may come down */
     ['yellow', 0.7, ...Array.from({ length: 17 }, (_, k) => [36.5 + 6 * Math.cos(k * Math.PI / 8), -200.5 + 6 * Math.sin(k * Math.PI / 8)]).flat()],
     ['yellow', 0.8, 34.4, -203.6, 34.4, -197.4], ['yellow', 0.8, 38.6, -203.6, 38.6, -197.4], ['yellow', 0.8, 34.4, -200.5, 38.6, -200.5],
@@ -133,7 +134,7 @@ export default {
   ],
   trees: [
     ['round', -164, 112, 6.5], ['round', -266, 66, 9], ['round', -254, 54, 8], ['round', -246, 72, 7.4], ['round', -100, 236, 7], ['round', -140, 250, 9], ['round', -168, 214, 7],
-    ['round', 102, 268, 9], ['round', -112, 286, 7.4], ['sakura', -31, 6, 5.4], ['sakura', -34, 24, 5], ['sakura', 24, 12, 5], ['sakura', 12, 34, 5.6], ['round', 180, -262, 8], ['round', 178, -240, 7], ['round', 184, -286, 8.4], ['round', 276, -250, 8], ['round', -170, -290, 8],
+    ['round', 102, 268, 9], ['round', -112, 286, 7.4], ['oak', -31, 6, 5.4], ['round', -34, 24, 5.6], ['oak', 24, 12, 5], ['round', 12, 34, 6.4], ['round', 180, -262, 8], ['round', 178, -240, 7], ['round', 184, -286, 8.4], ['round', 276, -250, 8], ['round', -170, -290, 8],
   ],
   clear: [[-12, 12, 26]],
   build(K) {
@@ -230,7 +231,7 @@ export default {
     K.row(-40, 80, -52, 108, 0.42, -0.9, 9.4, 0.7);
     K.row(316, -100, 282, -20, 0.92, 0.38, 6, 0.5);
     K.row(40, 254, 86, 206, 0.7, 0.72, 5.2, 0.6);
-    K.lorry(-67.6, -28, -65.8, -36, { print: 'okami', cab: 'dhNavy' });
+    K.lorry(-86.8, -34, -86.2, -42, { print: 'okami', cab: 'dhNavy' });
     K.lorry(-79.6, -20, -78, -28, { print: 'tengu', cab: 'dhRed' });
     K.lorry(-106.4, -188, -104.6, -196, { print: 'raiko', cab: 'dhTeal' });
     for (let k = 0; k < 6; k += 1) {
@@ -527,18 +528,20 @@ function posts(K) {
 }
 
 /* THE MOUNTAIN WITH TWO TOPS, alone at the edge of the plain, and the low
- * blue line of hills it stands at the end of. Nought is east, a quarter turn
+ * blue line of hills it stands at the end of. It stands no further off than
+ * this because the sky's own hills go round whoever looks, and from the far
+ * side of the map a mountain past them would be cut off by them. Nought is east, a quarter turn
  * less is north: from the back straight it is behind whoever drives, and from
  * the run out to the far hairpin it is dead ahead. */
 function mountain(K) {
   const { B, R } = K;
   const hue = { hue: 0x7f9cd0, shade: 0x5d7cbc, foot: 0xaac6e6 };
   B.peaks = [{
-    far: 890, ...hue, crest: [[-1.06, 4], [-0.98, 14], [-0.9, 22], [-0.84, 36], [-0.79, 50], [-0.745, 74], [-0.71, 98], [-0.685, 122], [-0.668, 134], [-0.648, 120], [-0.63, 116], [-0.608, 130], [-0.592, 140], [-0.57, 124], [-0.54, 96], [-0.505, 74], [-0.46, 58], [-0.42, 62], [-0.37, 44], [-0.3, 36], [-0.24, 40], [-0.17, 24], [-0.08, 18], [0.02, 6]],
+    far: 640, ...hue, crest: [[-1.06, 5], [-0.98, 12], [-0.9, 18], [-0.84, 28], [-0.79, 38], [-0.745, 55], [-0.71, 72], [-0.685, 89], [-0.668, 98], [-0.648, 88], [-0.63, 85], [-0.608, 95], [-0.592, 102], [-0.57, 91], [-0.54, 71], [-0.505, 55], [-0.46, 43], [-0.42, 46], [-0.37, 33], [-0.3, 28], [-0.24, 30], [-0.17, 19], [-0.08, 15], [0.02, 6]],
   }];
   const low = [];
   for (let k = 0; k <= 26; k += 1) {
-    low.push([-2.7 + k * 0.066, k % 26 ? R.range(9, 24) : 2]);
+    low.push([-2.7 + k * 0.066, k % 26 ? R.range(8, 19) : 2]);
   }
-  B.peaks.push({ far: 885, hue: 0x9db8de, shade: 0x86a4d2, foot: 0xb8d0ec, crest: low });
+  B.peaks.push({ far: 636, hue: 0x9db8de, shade: 0x86a4d2, foot: 0xb8d0ec, crest: low });
 }

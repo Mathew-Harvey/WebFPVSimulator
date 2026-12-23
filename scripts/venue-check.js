@@ -41,7 +41,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 /* The text of the files the paints are written down in. */
-const PAINTS = () => ['downhill', 'gtring'].flatMap((d) => readdirSync(new URL(`../src/maps/${d}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(`../src/maps/${d}/${f}`, import.meta.url), 'utf8'))).join('\n');
+const PAINTS = () => ['maps/downhill', 'maps/gtring', 'props'].flatMap((d) => readdirSync(new URL(`../src/${d}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(`../src/${d}/${f}`, import.meta.url), 'utf8'))).join('\n');
 
 /* As much of three.js as a mesh is made of: the page has it from a CDN, and
  * nothing here is drawn. */

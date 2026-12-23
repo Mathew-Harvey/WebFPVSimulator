@@ -70,7 +70,7 @@ export function venueWorks(set, L, {
     },
     paint: venuePaint,
     pen: venuePen,
-    earth: (paint) => [...venueLand(paint.land), ...venueRoad(paint.road, low)],
+    earth: (paint) => [...venueLand(paint.land, low), ...venueRoad(paint.road, low)],
     stand(cel, coat) {
       const along = kerbsideMeshes(B, coat, low);
       const lines = paintedLines(dress.lines || [], () => cel({

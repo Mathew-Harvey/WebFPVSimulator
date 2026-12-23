@@ -10,6 +10,7 @@
  *
  *   venue    it is one: no pit lane, stands or gantry but its own
  *   sky      one of ../downhill/light.js SKIES, or a sky of its own
+ *   plain    it lies on a plain: the land beyond is drawn coarser on Low
  *   woods    how tall its trees are, how far apart, and which
  *   tones    what its ground is painted with, over ./venuepaint.js TONES
  *   words    what is lettered on its boards: `ring` over the start, `short` on
@@ -148,6 +149,7 @@ export const VENUES = {
     id: 'drfuta',
     name: 'Futamine Circuit',
     venue: true,
+    plain: true,
     sky: {
       sun: { color: 0xffe0a6, intensity: 3.5, at: [-54, 44, 34], soft: 1 },
       fill: { color: 0x9fb8f0, intensity: 0.95, at: [48, 34, -34] },

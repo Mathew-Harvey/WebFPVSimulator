@@ -79567,3 +79567,10 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Pass: `lint:preload`, `lint:quality`, `lint:boot`, `check:freeze`, `check:cat`, `check:town-patrons`, `check:windmill`. A copy of `check:freeze` with the setting on, on Low and High: nothing still is drawn out of its place. Its line "the train is live" fails there when the train is out of sight, which is now meant; if the setting is ever on by default, that line has to ask about a train in view.
 - The rest of the entry above's list was not run again: with the setting off, which is how those run, no line of this is reached.
 - Not flown by a person, and not timed on a graphics card. Steam not touched.
+
+## 2026-12-23 | graphics | The new art style's next step goes to main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 00:25:23Z on the card "Where do you want to fly tonight's art draft?" ("It goes live behind New art style. Players with it off see no change."). It covers PR 324, the two entries above, on the web's main. It is not a word for the setting to be on by default, for other maps, or for Steam.
+- Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
+- Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
+- Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.

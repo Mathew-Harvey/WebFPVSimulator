@@ -326,7 +326,8 @@ export class SurfModel {
      * wave faster than that does, and takes a board that is slower with it */
     const P = spot.panel || EVEN;
     this.panel = P[size.id] ? { ...P, ...P[size.id] } : P;
-    this.hand = handFor(size.id, size.h);
+    const H = spot.hand || EVEN;
+    this.hand = { ...handFor(size.id, size.h), ...H, ...H[size.id] };
     this.least = size.rope || size.h > 15 ? 0.8 * size.speed : 9;
   }
 
@@ -412,8 +413,10 @@ export class SurfModel {
     this.jolt = 0;
     this.hands = 0;
     this.idle = 0;
+    this.rail = 1;
     this.first = true;
     this.down = false;
+    this.rose = false;
     this.asked = false;
     this.moves = 0;
     this.made = false;
@@ -667,6 +670,8 @@ export class SurfModel {
     this.hands += on ? dt : 0;
     /* on Manual a foot on the tail is not a hand on the rail */
     this.idle = on && (this.mode === 'assist' || steer > 0.05 || steer < -0.05) ? 0 : this.idle + dt;
+    /* and how much of the last few seconds there was one there, 0 to 1 */
+    this.rail += ((steer > 0.05 || steer < -0.05 ? 1 : 0) - this.rail) * dt * 0.4;
     if (riding && this.mode === 'assist') {
       steer = this.help(steer, st, dt);
     } else if (riding) {
@@ -707,6 +712,16 @@ export class SurfModel {
       const go = this.due * this.net;
       this.gas = Math.max(this.gas, go);
       this.brake *= 1 - go;
+    } else if (riding && this.hand.foot) {
+      /* A SLAB sucks the water up its face at ten metres a second and more, and
+       * a key is all of the back foot: held through the turn at the foot of it,
+       * for the second it takes a hand to see what it did, it took a board from
+       * seventeen to four, and the wave took the board over the back with it.
+       * So in that turn the foot lets up while there is still way on. On the
+       * wall it is all their own: that is how anybody gets into the barrel. */
+      const low = clamp(this.lean * 2.5, 0, 1) * clamp((0.35 - this.high) / 0.2, 0, 1);
+      const deep = this.tube > 0 ? clamp((this.ph - 0.75) / 0.35, 0, 1) : 0;
+      this.brake *= 1 - Math.max(low, deep) * (1 - clamp((this.rel - this.hand.foot) / 3, 0, 1));
     }
     let spring = 0;
     if (!riding) {
@@ -1272,6 +1287,23 @@ export class SurfModel {
       const over = clamp((this.high + (Math.max(0, this.climb) * SEES) / Math.max(SMALL, this.h) - 0.75) / 0.2, 0, 1);
       steer = Math.min(steer, steer + (this.trim(0.7, 0) - steer) * over * this.hand.turn);
     }
+    if (!st.pop && !this.loaded && this.z < this.brk.zOut - 24) {
+      /* On a slab all of that is over in half a second, in the barrel as well
+       * as out of it, and half of a hand's keys come after they were wanted:
+       * so there the knees see the roof coming, for as long as there is
+       * somebody at the rail: a second after the last key they do not. */
+      if (this.hand.save) {
+        const over = clamp((this.high + (Math.max(0, this.climb) * SEES) / Math.max(SMALL, this.h) - 0.75) / 0.2, 0, 1);
+        steer = Math.min(steer, steer + (this.trim(0.5, 0) - steer) * over * this.hand.save * (1 - clamp((this.idle - 0.4) / 0.4, 0, 1)));
+      }
+      /* and the first turn at the foot of one is along it and up, never
+       * straight up, which stopped them dead under it. Once they have been up
+       * the wall again the rail is all their own. */
+      this.rose = this.rose || (!this.first && this.down && this.high > 0.4 && this.climb > 0);
+      if (this.hand.tip && !this.rose && steer > 0.05) {
+        steer = Math.min(steer, Math.max(0, this.nose(this.hand.tip)));
+      }
+    }
     /* And with the lip on its way the same key is down and not round: out on the
      * open wall it goes on into a cutback, and here a cutback is back under
      * what is about to fall on them. Held on and on it does let them. */
@@ -1758,9 +1790,11 @@ export class SurfModel {
     /* with the stick held over, or nobody on it for five seconds, the helping
      * hand is doing the standing. There is none in Manual, but there are fins,
      * and a second and more with no key down and no foot is theirs: a clock
-     * that let go for three seconds in four had nines out of the giants */
+     * that let go for three seconds in four had nines out of the giants, and
+     * one that leant on the front foot and tapped the rail for a seventh of a
+     * second now and then had eights on the slabs */
     const held = this.mode === 'assist' ? Math.max(clamp((want - 0.5) / 0.2, 0, 1), clamp(this.idle - 5, 0, 1))
-      : clamp((this.idle - 1.1) / 0.6, 0, 1) * (1 - clamp(8 * Math.max(this.hasten, this.quit), 0, 1));
+      : Math.max(clamp((0.2 - this.rail) / 0.08, 0, 1), clamp((this.idle - 1.1) / 0.6, 0, 1) * (1 - clamp(8 * Math.max(this.hasten, this.quit), 0, 1)));
     /* a rail tapped on a key is over further than a thumb would have it, and
      * in Manual that is how a line is held */
     const off = Math.max(wrong, held, clamp((lean - (this.mode === 'assist' ? 0.3 : 0.5)) / 0.3, 0, 1));

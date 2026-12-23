@@ -12,6 +12,11 @@
  *           and how suddenly it all stands up
  *   set     where along the ride it barrels, stalls and races
  *   bow, step   how far the reef bends it, and the stair in its face
+ *   hand    what Manual does for a hand on keys, where it is a slab: `foot`
+ *           the least a held back foot leaves of their way in the turn at the
+ *           foot of it and deep in a barrel, m/s; `save` how much of the rail
+ *           is taken back for a roof they are going up to too fast; `tip` how
+ *           steep the first turn up it goes, radians (../../game/surfmodel.js)
  *
  * This file is part of WebFPVSimulator.
  *
@@ -108,6 +113,7 @@ const MOTU = {
   },
   panel: { tube: 1.08, drop: 1.3, air: 0.8, turn: 0.9, clean: { tube: 1.02 }, giant: { tube: 1.25 } },
   lift: 6,
+  hand: { foot: 13, save: 0.85, clean: { foot: 11, save: 1 }, heavy: { push: 7.5 } },
   bots: { look: 24, end: 24, last: 40, jump: 0.12, deep: 0, slow: 0.86, lead: 0.55, clear: -0.35, late: 0.6, drop: 1.8, run: 0 },
   waves: [
     ['The opener', [[0, 1.08, 0.9, 0.85], [0.3, 1, 0.95, 1], [0.7, 0.96, 0.9, 0.9], [0.86, 0.88, 0.75, 0.22], [1, 0.72, 0.45, 0]]],
@@ -261,8 +267,9 @@ const STAIR = {
   step: {
     out: 0.16, deep: 0.16, at: 0.6, gap: -0.27, n: 2, fall: 0.05, from: -4.2, to: 0,
   },
-  panel: { drop: 0.72, tube: 1.2, most: 0.75, clean: { tube: 1.35 }, giant: { tube: 1.8, drop: 0.78 } },
+  panel: { drop: 0.68, tube: 1.2, most: 0.75, clean: { tube: 1.35 }, giant: { tube: 1.8, drop: 0.78 } },
   lift: 6.5,
+  hand: { foot: 15, save: 0.6, tip: 0.4, giant: { foot: 9, tip: 0.2 } },
   bots: { look: 26, end: 26, last: 42, jump: 0.2, deep: 0.1, slow: 0.66, lead: 0.55, clear: -0.35, late: 1.1, drop: 1.8, run: 0.2 },
   waves: [
     ['The opener', [[0, 0.95, 0.9, 0.5], [0.3, 1.02, 0.92, 0.9], [0.62, 1.04, 0.9, 0.9], [0.8, 0.94, 0.8, 0.3], [1, 0.9, 0.5, 0.05]]],
@@ -336,6 +343,7 @@ const CANNON = {
   },
   panel: { tube: 2.35, drop: 1.2, turn: 1.1, clean: { tube: 1.8 }, giant: { tube: 2.35, drop: 0.85, turn: 1.4, most: 0.55, end: 1.5 } },
   lift: 7.5,
+  hand: { foot: 13, save: 0.7, push: 18, clean: { foot: 15, save: 1, push: 6 }, giant: { foot: 0 } },
   bots: { look: 32, end: 20, last: 34, jump: 0.3, deep: 0.2, slow: 0.78, lead: 0.55, clear: -0.35, late: 1.4, drop: 0.95, run: 0.2 },
   waves: [
     ['The opener', [[0, 1.12, 0.96, 0.95], [0.2, 1.16, 0.98, 1], [0.64, 1, 0.96, 1], [0.78, 0.9, 0.88, 0.18], [1, 0.9, 0.5, 0.05]]],
@@ -372,6 +380,7 @@ const BANSHEE = {
   },
   panel: { tube: 1.05, turn: 1.15, most: 0.7, run: 1.4, air: 0.7, drop: 0.8, clean: { tube: 1.02 }, giant: { tube: 1.4, drop: 0.7, turn: 1.5, most: 1 } },
   lift: 8,
+  hand: { foot: 13, save: 0.7, tip: 0.6 },
   bots: { look: 34, end: 30, last: 0, jump: 0.08, deep: 0.1, slow: 0.66, lead: 0.55, clear: -0.35, late: 1.1, drop: 0.95, run: 0.3 },
   waves: [
     ['The opener', [[0, 1.08, 0.9, 0.7], [0.18, 1.16, 0.95, 1], [0.56, 1.02, 0.92, 1], [0.7, 0.9, 0.88, 0.3], [0.82, 0.82, 0.8, 0.02], [1, 0.82, 0.5, 0]]],

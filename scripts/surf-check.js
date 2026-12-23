@@ -665,7 +665,7 @@ function ride(B, mode, k, hands, { rope = -1.9, net = 1, card = null, quiet = fa
     r.bad += Number.isFinite(m.x + m.y + m.z + m.speed) ? 0 : 1;
   }
   return Object.assign(r, {
-    made: m.state === 'out', stuck: m.state !== 'out' && m.state !== 'down', why: m.why, ride: m.ride, top: m.top * 3.6, mark: c.mark(), down: m.z - from, card: c,
+    made: m.state === 'out', rode: m.made, stuck: m.state !== 'out' && m.state !== 'down', why: m.why, ride: m.ride, top: m.top * 3.6, mark: c.mark(), down: m.z - from, card: c,
   });
 }
 
@@ -816,6 +816,9 @@ function blind({ rope, first, beat }, seed) {
  * worth 9.3 a wave at Ryujin Point. The last three of each are from a second
  * search the same day, on the slower seas: letting go of every key for two
  * seconds in three was worth 6.2 a wave in Manual on the giants, and is not.
+ * On the slabs the last two or three are from a search of Manual alone the same
+ * evening, once keys had been given a hand there: a foot forward and a tap up
+ * now and then was an 8 on half of the waves at Cannon Reef, and had been before.
  */
 const CLOCKS = {
   surf: [
@@ -835,6 +838,8 @@ const CLOCKS = {
     ['giant', 'assist', 0.35, 'rope -1.0 A0.80 | D0.82 A1.78'],
     ['clean', 'assist', 0, 'rope -1.2 A0.37 | D0.32 AW0.85 DS0.40'],
     ['heavy', 'assist', 0.35, 'rope -1.0 A0.80 | DJ0.51 AJ1.44'],
+    ['heavy', 'manual', 1, 'rope -2.1 AW0.42 | -0.18 W1.08 D0.12'],
+    ['giant', 'manual', 1, 'rope -1.0 W0.24 | -1.35 DW1.05 AW0.80'],
   ],
   surfforte: [
     ['clean', 'manual', 1, 'rope -1.0 AW0.33 | -0.85 W0.24 W1.23 DW0.77'],
@@ -871,6 +876,8 @@ const CLOCKS = {
     ['giant', 'manual', 1, 'rope -1.5 -0.87 | AW0.44 -0.20 -1.97 DW0.83'],
     ['heavy', 'manual', 1, 'rope -1.3 A1.07 | AW0.47 -0.25 W1.49 DW0.68'],
     ['giant', 'assist', 1, 'rope -1.2 A1.17 | S0.18 S0.16 S0.22'],
+    ['clean', 'manual', 1, 'rope -1.6 AW0.64 | AW0.34 W0.41 W1.49 DW0.85'],
+    ['giant', 'manual', 1, 'rope -1.3 W0.67 | AW0.48 -0.41 W1.28 D1.02'],
   ],
   surfbank: [
     ['clean', 'assist', 1, 'rope -1.0 A0.80 | DJ0.77 AJ3.32'],
@@ -889,6 +896,9 @@ const CLOCKS = {
     ['clean', 'assist', 0, 'rope -1.6 A0.53 | D0.83 AS0.68 -0.20'],
     ['heavy', 'assist', 0, 'rope -1.0 A0.74 | D0.93 A1.18'],
     ['clean', 'assist', 0.35, 'rope -1.2 A0.80 | D0.50 A1.56'],
+    ['heavy', 'manual', 1, 'rope -1.9 -1.38 | -0.23 W0.98 D0.14'],
+    ['giant', 'manual', 1, 'rope -1.2 AW0.33 | -0.36 W0.11 A0.08 -0.28'],
+    ['giant', 'manual', 1, 'rope -1.2 AW0.06 | S0.94 A0.16 AS2.18 AW0.70'],
   ],
   surfbanshee: [
     ['giant', 'manual', 1, 'rope -1.2 AW0.26 | AW0.32 S0.41 -1.60 DW0.68'],
@@ -898,6 +908,8 @@ const CLOCKS = {
     ['giant', 'assist', 0.35, 'rope -1.1 AW0.04 | D0.94 A1.31'],
     ['giant', 'assist', 1, 'rope -1.1 AW1.03 | D1.06 A1.51'],
     ['giant', 'assist', 0, 'rope -1.1 A1.17 | D1.03 A1.40'],
+    ['giant', 'manual', 1, 'rope -1.2 -0.96 | AS0.29 A0.32 -1.00 DW0.68'],
+    ['heavy', 'manual', 1, 'rope -1.1 AW0.74 | J0.30 W0.66 W1.20 DW0.40'],
   ],
 };
 
@@ -1252,14 +1264,19 @@ function onKeys(seed, skill, lag) {
 {
   const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
   const share = {};
+  const slabs = [];
   const least = [];
   const rope = [];
   for (const id of Object.keys(LIKE)) {
     for (const size of ['clean', 'heavy', 'giant']) {
       const B = makeBreak(size, spot(id));
       const runs = [[0.7, 0.26], [0.6, 0.3]].flatMap(([skill, lag]) => [0, 1, 2, 3, 4, 5].flatMap((k) => [5, 6].map((n) => ride(B, 'manual', k, onKeys(n + k * 7, skill, lag), { rope: null }))));
-      const n = runs.filter((r) => r.made).length;
+      /* ridden to the end of it. Until 2026-12-23 anybody who was not knocked
+       * off counted, and that was everybody who stopped dead at the foot of
+       * Devil's Stair and went out over the back of it in four seconds */
+      const n = runs.filter((r) => r.rode).length;
       share[size] = (share[size] || 0) + n / runs.length / 9;
+      if (spot(id).hand) slabs.push([mean(runs.map((r) => r.tube)), `${B.spot.name}, ${size}`]);
       least.push([n, `${B.spot.name}, ${size}`]);
       /* and how long the ski has them, from where it is taken to a late drop */
       const m = new SurfModel(B, 'manual');
@@ -1274,7 +1291,11 @@ function onKeys(seed, skill, lag) {
     }
   }
   const worst = least.reduce((a, b) => (b[0] < a[0] ? b : a));
-  check('somebody who can surf it, on keys, in Manual: most small ones ridden, about half of the rest, and nowhere none', share.clean > 0.55 && share.clean < 0.85 && share.heavy > 0.38 && share.heavy < share.clean && share.giant > 0.35 && share.giant < share.clean && worst[0] >= 2, `${Object.entries(share).map(([z, v]) => `${z} ${(10 * v).toFixed(1)}`).join(', ')} of 10; hardest at ${worst[1]}, ${worst[0]} of 24`);
+  check('somebody who can surf it, on keys, in Manual: most small ones ridden, about half of the rest, and nowhere none', share.clean > 0.55 && share.clean < 0.85 && share.heavy > 0.38 && share.heavy < share.clean && share.giant > 0.35 && share.giant < share.clean && worst[0] >= 3, `${Object.entries(share).map(([z, v]) => `${z} ${(10 * v).toFixed(1)}`).join(', ')} of 10; hardest at ${worst[1]}, ${worst[0]} of 24`);
+  /* and on a slab they are in the barrel, which is what it is for: it was a
+   * second and a half of one, and under the lip or stopped dead before that */
+  const thin = slabs.reduce((a, b) => (b[0] < a[0] ? b : a));
+  check('and on the slabs they get their seconds in the barrel', slabs.length === 12 && thin[0] > 2 && mean(slabs.map((q) => q[0])) > 4.5, `${mean(slabs.map((q) => q[0])).toFixed(1)} s, least ${thin[0].toFixed(1)} s at ${thin[1]}`);
   const long = rope.reduce((a, b) => (b[0] > a[0] ? b : a));
   check('and nobody is long on the rope', long[0] < 7.5 && mean(rope.map((q) => q[0])) < 5, `${mean(rope.map((q) => q[0])).toFixed(1)} s, and ${long[0].toFixed(1)} s at ${long[1]}`);
 

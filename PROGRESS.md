@@ -81294,3 +81294,47 @@ higher (0.6 of the face, was 0.52) and is a little taller (0.16, was 0.13), foun
 each. A drop there then paid more than Foghorn Ledge's, which is the one known for its drop: its worth is 0.72, was
 0.78. No threshold was changed. `npm run check:surf`: 125 passed. Its cover, small pictures, small map and teaser are
 made again. Latency: no change, the same points and the same shader.
+
+## 2026-12-23, night: surf in Manual on keys, and the turns measured again
+
+Asked for by the coordinator while the owner sleeps, out of the two weak spots the last entry's report named.
+
+**The turns stay.** They were called three times too wide. Measured again over 2,300 of them: a turn at the bottom is
+2.1 g on average and 2.75 at most, one at the top the same, where instrumented surfers pull 1.4 and 2.0. Theirs is a
+turn at 7 m/s on a wave of head height and ours is at 13 to 18 on one of six to fifteen metres, and the width goes with
+the square of the speed. To make them as narrow would be six g. The weak spot was the comparison.
+
+**Manual on keys.** `check:surf` counted anybody who was not knocked off as having ridden the wave, so it could not see
+that at Devil's Stair nobody had: 0 to 2 of 24 got to the end, the rest stopped dead at the foot of it and went out over
+the back in four to ten seconds. Motu Mana and Cannon Reef were 1 to 5 of 24 but for their giants. It counts the ones
+who got to the end now. The cause is one thing: a slab sucks its water up at ten metres a second, and a key held for the
+quarter second it takes to see what it did is a whole foot on the tail, so the turn at the foot took a board from 17 to
+4 m/s. Four numbers a spot can give (`hand` in `spots.js`, used in `surfmodel.js`), given to the four slabs only: the
+foot lets up in that turn, and deep in the barrel, while there is still way on; the knees see the roof coming; the first
+turn at the foot is along the wall and not straight up it. Assisted is not touched, nor any other wave.
+
+To the end, of 24, and seconds in the barrel (clean, heavy, giant), before and after:
+
+| | before | after |
+|---|---|---|
+| Motu Mana | 2, 4, 9; 1.6, 3.9, 4.7 s | 6, 5, 13; 6.0, 8.3, 6.6 s |
+| Devil's Stair | 0, 0, 0; 0.5, 0.3, 0.7 s | 9, 12, 9; 6.3, 5.7, 6.1 s |
+| Cannon Reef | 1, 2, 12; 1.6, 3.6, 2.9 s | 4, 9, 14; 3.9, 3.1, 2.9 s |
+| Banshee Head | 12, 13, 5; 6.4, 5.4, 4.9 s | 14, 15, 15; 7.8, 6.2, 6.1 s |
+
+(Devil's Stair's "before" is with its new face. With the old one it was 2, 1, 0.) The bots, who are the good surfers
+here, ride as they did: 12 of 12, and 9 of 12 on the Stair's giant.
+
+**A hole that was there before.** Searching for keys on a blind beat again, which has to be done after any change to
+Manual, found one at Cannon Reef's Heavy, which has a list: the front foot down and a seventh of a second of rail now
+and then was over 7 on half the waves. It was 5.3 a wave at Motu Mana, and both are the same on the tree before this.
+Now a barrel in Manual pays only somebody who has had a rail in hand for a fifth of the last few seconds, and Cannon
+Reef's barrel pushes harder. The nine worst new beats are in the check.
+
+What went wrong on the way: letting the foot up everywhere on the wall had keys riding 19 of 24 and the good surfers in
+no barrel at all, because a foot on the tail is how anybody gets in to one. `check:surf` said so.
+
+One line of the check was changed: hardest anywhere asks 3 of 24 to the end where it asked 2 who were not knocked off,
+which is harder. A new line asks for the seconds in the barrel on the slabs. `npm run check:surf`: 126 passed.
+`npm run verify` on 2c9c8efd, before this: 18 of 18 that can run here, check 1 needs the compiler. Latency: a few
+additions a step in Manual only, nothing drawn.

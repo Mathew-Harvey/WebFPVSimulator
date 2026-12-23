@@ -44,7 +44,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
 import { airframeById } from '../configs/airframes.js';
-import { MAPS } from '../src/maps/registry.js';
+/* every map, the ones only Steam has too: the page is opened with ?unlock=1 */
+import { ALL_MAPS as MAPS } from '../src/maps/registry.js';
 import { starterMap } from '../src/maps/built/starter.js';
 import { SETTINGS_KEY, seatAirframe } from '../src/ui/ui.js';
 

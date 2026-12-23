@@ -5432,6 +5432,10 @@ const GROUND = {
     stop: 'Out of the car and back on your quad. B does the same.',
     ends: 'Ends the drive.',
   },
+  /* a map or a track somebody made, before a car is picked */
+  own: {
+    start: ['Drive it yourself', 'Get in a drift car or a race car and drive here. B does the same.', 'Get in a drift car or a race car. Friends drive with you, or film you. B does the same.'],
+  },
   gt: {
     start: ['Race it yourself', 'Pick a car and race it. B does the same.', 'Get in a race car. Friends race you, or film you. B does the same.'],
     again: 'The same race, or the same practice, from the beginning. R puts you back on the road.',
@@ -5451,11 +5455,11 @@ const GROUND = {
 const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
 
 /* Which of them this map is, or nothing. */
-function groundGame(map, cars = false) {
+function groundGame(map, cars = '') {
   if (map === 'dhsteps' || map === 'dhridge') {
     return 'bike';
   }
-  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : (cars ? 'drift' : ''));
+  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : cars || '');
 }
 
 function groundStart(kind, room = false) {
@@ -5483,7 +5487,7 @@ function groundItems(kind, room = false, now = null) {
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info, map = '', riding = false, cars = false, now = null) {
+function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   const dr = info.drift;
   const ring = onRing(map);
   const surf = map === 'surf';
@@ -7000,7 +7004,7 @@ export class Ui {
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
     /* There are drift cars here, so there is one to drive (src/main.js). */
-    this.driveCars = false;
+    this.driveCars = '';
     this.rideAsk = false;
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */

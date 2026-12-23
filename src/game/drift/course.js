@@ -565,6 +565,10 @@ export function room(C, W, most = 24) {
   C.roomL = new Float32Array(C.n);
   C.roomR = new Float32Array(C.n);
   for (let i = 0; i < C.n; i += 1) {
+    if (W.level) {
+      /* walls with a height, asked at the road's */
+      W.at(W.level(C.x[i], C.z[i]));
+    }
     C.roomR[i] = W.ray(C.x[i], C.z[i], -C.tz[i], C.tx[i], most);
     C.roomL[i] = W.ray(C.x[i], C.z[i], C.tz[i], -C.tx[i], most);
   }

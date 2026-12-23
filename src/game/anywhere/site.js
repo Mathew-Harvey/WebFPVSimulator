@@ -40,6 +40,7 @@ export class Site {
     this.race = Boolean(m.race);
     this.ground = new Ground(m.colliders, { land: m.land || null });
     this.sides = new Sides(this.ground, m.colliders);
+    this.sides.level = (x, z) => this.ground.floor(x, z);
     const { gates, spawn } = gatesOf(m.doc);
     this.box = boxOf(m.doc.field, this.race);
     this.roads = this.race ? [] : roadsOf(m.doc, m.traffic);
@@ -64,6 +65,11 @@ export class Site {
   /* Whether a car can be put down here at all. */
   get ok() {
     return Boolean(this.start || this.ways.length);
+  }
+
+  /* Whether a race car has a lap here, with others or alone. */
+  get raceable() {
+    return this.trialAt >= 0;
   }
 
   get why() {

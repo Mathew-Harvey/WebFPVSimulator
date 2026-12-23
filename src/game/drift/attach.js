@@ -400,7 +400,7 @@ export function driftersOf(dh, map) {
     const group = new THREE.Group();
     group.name = 'drifters';
     map.scene.add(group);
-    const guests = new Guests(group, {
+    const guests = new Guests(group, map.light || {
       sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, cheap: dh.quality === 'low',
     });
     let fx = null;

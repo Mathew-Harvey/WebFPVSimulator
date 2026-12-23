@@ -314,7 +314,7 @@ export class Drive {
     this.toGarage();
     const go = then;
     then = false;
-    if (this.parts) {
+    if (this.parts && !dh.own) {
       this.prefs.ring = dh.id;
       write(PREFS, this.prefs);
       if (go && !this.friends()) {
@@ -364,7 +364,7 @@ export class Drive {
     if (this.tarmac) {
       this.tarmac.dispose();
     }
-    this.tarmac = this.lite || dh.tyres ? null : new Tarmac(C, planOf(C, 2));
+    this.tarmac = this.lite || (dh.paved ? !dh.paved(C) : dh.tyres) ? null : new Tarmac(C, planOf(C, 2));
     if (this.tarmac) {
       this.group.add(this.tarmac.mesh);
     }
@@ -624,7 +624,7 @@ export class Drive {
       rows,
       go: { label: 'Drive', act: () => this.begin() },
       more: [
-        ...(this.parts && this.env.swap ? [{ label: 'Race cars', act: () => this.env.swap('') }] : []),
+        ...(this.parts && this.env.swap && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
       keys: this.help(),
@@ -649,6 +649,9 @@ export class Drive {
 
   /* In a room the others are the rivals: there is no battle with a bot. */
   modes() {
+    if (this.dh.freeOnly) {
+      return [MODES[2]];
+    }
     return this.friends() ? [MODES[2], MODES[0]] : MODES;
   }
 
@@ -682,7 +685,7 @@ export class Drive {
       },
     ];
     const away = this.away();
-    if (this.parts && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
+    if (this.dh.tracks && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
       const all = this.dh.tracks;
       const i = all.findIndex((q) => q.id === (this.track || this.dh.id));
       rows.unshift({
@@ -707,7 +710,7 @@ export class Drive {
       const free = f.mode === 'free';
       const n = this.parts.length;
       const i = this.part();
-      rows.push({
+      rows.push(this.dh.own ? this.wayRow(free, n, i) : {
         name: 'Stretch',
         value: this.C.part,
         small: free ? `${(this.C.length / 1000).toFixed(1)} km, from ${this.parts[i]}` : `${this.C.corners.length} ${this.C.corners.length === 1 ? 'bend' : 'bends'}, ${Math.round(this.C.length / 10) * 10} m`,
@@ -749,6 +752,25 @@ export class Drive {
       rows.push(controlsRow(this.rig, w, () => this.controls()));
     }
     return rows;
+  }
+
+  /* On a map a player made: which way round it, or where a free drive of all
+   * of it begins. */
+  wayRow(free, n, i) {
+    const { C, dh } = this;
+    const w = C.way;
+    const long = `${Math.round(C.length / 10) * 10} m`;
+    return {
+      name: free ? 'Start on' : 'Where',
+      value: C.part,
+      small: dh.freeOnly ? dh.why : (free ? 'Then go anywhere on the map' : (w && w.of ? `${w.by} of ${w.of} gates, ${long}` : `${C.corners.length} ${C.corners.length === 1 ? 'bend' : 'bends'}, ${long}`)),
+      ...(n > 1 ? {
+        turn: (d) => {
+          this.prefs.part = { ...this.prefs.part, [dh.id]: (i + d + n) % n };
+          this.relay();
+        },
+      } : {}),
+    };
   }
 
   /* The steering wheel, and the page that sets it up. */
@@ -889,6 +911,9 @@ export class Drive {
     this.fx.clear(true);
     this.cams.cut();
     this.take.clear();
+    if (this.dh.back) {
+      this.dh.back.clear();
+    }
     this.runMs = 0;
     this.outMs = 0;
     this.held = true;
@@ -936,6 +961,10 @@ export class Drive {
     if (this.state === 'garage') {
       return;
     }
+    if (this.mode === 'free' && this.state === 'run' && this.dh.back) {
+      this.putBack();
+      return;
+    }
     if (this.mode === 'free' && this.state === 'run') {
       /* put back on the road where it is, pointing along it */
       const s = this.me.on.s;
@@ -950,6 +979,45 @@ export class Drive {
       return;
     }
     this.grid();
+  }
+
+  /* On a map with no edge to it: back on the last place that was good to
+   * stand on, or on the way there is, or where it all began. */
+  putBack() {
+    const { me, C, dh } = this;
+    const p = dh.back.take(me.car, this.clock);
+    if (p) {
+      me.car.world.ground.forget(p.y);
+      me.car.reset(p);
+      me.on.i = -1;
+      find(C, me.car.x, me.car.z, me.on, true);
+    } else {
+      me.seat(C.none ? 0 : me.on.s, 0, 0);
+    }
+    me.judge.lose('back');
+    me.judge.events.length = 0;
+    this.stuckMs = 0;
+    this.cams.cut();
+  }
+
+  /* Watched while it is driven there: where it could be put back, and
+   * whether it is off the map, or on its side and going nowhere. */
+  mind(dt) {
+    const { me, dh } = this;
+    const { car } = me;
+    dh.back.see(dt, car, me.hit.n > 0);
+    const over = Math.abs(car.roll) > 0.49 || Math.abs(car.pitch) > 0.59;
+    this.stuckMs = over && car.speed < 1.5 ? (this.stuckMs || 0) + dt * 1000 : 0;
+    if (this.stuckMs > 1500 || dh.gone(car)) {
+      if (this.mode === 'free') {
+        this.putBack();
+      } else {
+        me.seat(me.on.s, 0, 0);
+        me.judge.lose('back');
+        this.stuckMs = 0;
+        this.cams.cut();
+      }
+    }
   }
 
   /* The line, crossed as often as the run asks. */
@@ -2025,6 +2093,9 @@ export class Drive {
       return;
     }
     this.runMs += dt * 1000;
+    if (this.dh.back) {
+      this.mind(dt);
+    }
     const gap = Math.abs(me.car.slip) > SLIDE ? this.tail(me.car) : 9;
     me.judge.step(dt, me.car, me.on, me.hit, gap, lead);
     if (duel) {

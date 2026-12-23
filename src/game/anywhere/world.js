@@ -474,4 +474,15 @@ export class Sides extends Walls {
     this.visit = visit;
     super.each(x, z, this.pass);
   }
+
+  /* A look along the ground, which nothing but what is in the way stops. */
+  ray(x, z, dx, dz, most) {
+    const { slack, x: px } = this;
+    this.slack = 0;
+    this.x = NaN;
+    const far = super.ray(x, z, dx, dz, most);
+    this.slack = slack;
+    this.x = px;
+    return far;
+  }
 }

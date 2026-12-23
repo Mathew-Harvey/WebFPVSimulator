@@ -68,6 +68,8 @@ STEP = 2
 AGENT = {'User-Agent': 'track-survey/1.0'}
 GSI = 'https://cyberjapandata.gsi.go.jp/xyz'
 USGS = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile'
+LASER = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage'
+NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage'
 AWS = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium'
 
 LICENCE = """
@@ -110,6 +112,8 @@ bends of such a place, whose heights no survey there is fine enough for: the
 wall round it, how wide the lane under it is and how steep its thirds are, the
 low one first; the ground between them is level, at the middle of what the
 survey has there. `photo` is the zoom of the photograph.
+`fine` takes the United States' laser heights, a metre a cell, and its
+photograph as it was taken, from the services those are kept on.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -171,6 +175,17 @@ SITES = {
         ],
         tones=dict(dark=20, pale=250, dry=60),
     ),
+    # The race lap, traced on the photograph along the black that cars leave
+    # there, wall to wall. OpenStreetMap has it as a chain of streets that meet
+    # in corners no car can turn (relation 18052024): `astray` are those.
+    'drharbor': dict(
+        says='three kilometres of city streets round a harbour', origin=(33.7655, -118.1905), reach=700, fine=True,
+        ways=[-397980014, -27248456, -1315971771, -1054964326, 27248467, 1054964329, 551063704, 397977607, 125415817, 397977606, -397980025, -397980024, -397980017, -967780507, -607819369, 375502671, -398028511, -398028513, -398028512, -398028505, -398028509, 398031760, 398031751, 398031769, 398031755, 13352560, 398031742, 351202547, 398031747, 561149109, 561149111, 561149112, 561149114, 398031764, 398031781, 398031774, 1315971767, 561149115, -1315971769, 983179937, -659566229, -1315971772, -144928364, -382627475, -382627473, -607819368, -397980026, -397980021], start=(215, 400.6), lead=30, verge=(2.6, 2.6), lam=1.0, bumps=9, margin=150, apart=5, beyond=2600, sea=1.0, osmwood=False,
+        astray=[(-378, 200, 14), (-564, 62, 14), (-199, 270, 14), (-173, -38, 14), (-513, 276, 34), (-628, 196, 14), (584, 138, 16)],
+        line=[(-60,363.5,7),(0,390,7),(36,404,7),(73,412,7.2),(107,415,7.2),(151,413,7.2),(183,408,7.2),(218,400,7.2),(247,390,7.2),(269,380,7.2),(303,360,7),(339,335,7),(400,292.4,7),(435,267.6,7),(471,242,7),(505,218.2,7),(535,197,7),(556,179,6.8),(572,163.8,6.6),(581.6,154.2,6.6),(587.4,147.2,6.6),(590.4,139.4,6.6),(586.9,131.7,6.6),(579.1,128.5,6.6),(571.3,132.1,6.6),(563,140.4,6.6),(552,149,6.8),(541,154,6.9),(528,156,6.9),(513,154.6,6.9),(496,151,6.9),(484.5,146.4,6.8),(475,139.6,6.8),(467,129.6,6.6),(461.8,118,6.4),(459.4,103,6.2),(459,80,6.2),(460.2,60,6.2),(461.4,40,6.2),(460.8,22,6.2),(458.4,9,6.2),(453.4,0,6.2),(446,-7.4,6.2),(436,-13.4,6.4),(424,-17.4,6.6),(410,-20,6.6),(382,-23,6.6),(343,-26.8,6.6),(280,-31.8,6.6),(216,-36.8,6.6),(169,-41,6.6),(124,-43,6.6),(81,-43,6.6),(25,-41.6,6.6),(-45,-38.4,6.6),(-104,-38,6.6),(-142,-38,6.4),(-156,-37.2,6.2),(-168,-32.4,6.2),(-173,-20,6.2),(-173.4,0,6.6),(-173.6,55,6.8),(-173.8,110,6.8),(-174,150,6.8),(-174.4,186,6.8),(-175.6,208,6.6),(-178.6,226,6.4),(-184.4,243,6.2),(-190.8,256.4,6.2),(-195.4,262.2,6.2),(-201.6,265.8,6.2),(-208.6,266.8,6.2),(-216,264.6,6.4),(-231,256.6,6.8),(-293,224,7),(-330,203,7),(-369,180.4,7),(-412,154.6,7),(-458,127.4,7),(-500,102.6,7),(-538,78.4,6.8),(-552.4,69.2,6.4),(-558.6,66.4,6.2),(-565.8,66.2,6.2),(-572.4,69.2,6.2),(-577,74.6,6.2),(-583.4,84.4,6),(-593.4,100,5.6),(-604.4,117,5.4),(-613.4,134,5.4),(-620.6,151,5.4),(-625.6,167,5.4),(-629,184,5.4),(-628.8,196,5.6),(-624.4,206,5.6),(-616,214.4,5.6),(-602,224.6,5.6),(-586,235.4,5.4),(-570,245,5.2),(-555,252.6,5.2),(-544.8,259.2,5.2),(-538.4,266.8,5.2),(-535.4,275.6,5.2),(-533.2,285,5.2),(-526.4,293,5.2),(-514.6,296.6,5.2),(-503,293.2,5.2),(-496,285.4,5.2),(-490.4,276.6,5.2),(-481,269.8,5.2),(-470,266.4,5.2),(-456,263.2,5.2),(-440,258,5.2),(-424,251.4,5.2),(-411,243,5.2),(-401.4,231.6,5.4),(-394.4,219.6,5.6),(-387,209.8,6),(-377.6,204.4,6.2),(-366,204.8,6.4),(-352,211.8,6.8),(-330,224,7),(-285,248.6,7),(-233,276.4,7),(-196,296.6,7),(-136,326,7)],
+        cover=[],
+        tones=dict(dark=70, pale=236, dry=9),
+    ),
 }
 
 
@@ -230,6 +245,52 @@ class Tiles:
         return whole, x - x0 * 256, y - y0 * 256
 
 
+class Sheets:
+    """The Geological Survey's own picture services, asked for in squares of
+    `side` metres as fine as `cell`: its laser heights, or its photograph."""
+
+    def __init__(self, folder, name, url, cell, lat, side=600):
+        self.k = round(math.cos(math.radians(lat)), 6)
+        self.folder, self.name, self.url, self.cell, self.side = folder, name, url, cell, side
+        self.kept = {}
+        os.makedirs(folder, exist_ok=True)
+
+    def sheet(self, q):
+        if q not in self.kept:
+            # squares of the web's own map, whose metre is 1 / k of a real one
+            w = self.side / self.k
+            n = int(round(self.side / self.cell))
+            box = ','.join(f'{v:.3f}' for v in (q[0] * w, q[1] * w, q[0] * w + w, q[1] * w + w))
+            tif = self.name == 'laser'
+            f = os.path.join(self.folder, f'{self.name}_{self.side}_{self.cell:g}_{q[0]}_{q[1]}')
+            url = f'{self.url}?bbox={box}&bboxSR=3857&imageSR=3857&size={n},{n}&f=image&' + ('format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation' if tif else 'format=png&bandIds=0,1,2')
+            for again in range(12):
+                try:
+                    b = fetch(url, f, 0 if not again else 3)
+                    break
+                except urllib.error.HTTPError:
+                    if again == 11:
+                        raise
+            a = Image.open(io.BytesIO(b))
+            self.kept[q] = np.asarray(a if tif else a.convert('RGB')).astype(float)[::-1]
+        return self.kept[q]
+
+    def at(self, lat, lon):
+        x = np.radians(lon) * 6378137 * self.k / self.side
+        y = np.log(np.tan(np.pi / 4 + np.radians(lat) / 2)) * 6378137 * self.k / self.side
+        n = int(round(self.side / self.cell))
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        out = np.zeros(x.shape + (() if self.name == 'laser' else (3,)))
+        want = sorted(set(zip(i.ravel().tolist(), j.ravel().tolist())))
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(self.sheet, want))
+        for q in want:
+            a = self.sheet(q)
+            m = (i == q[0]) & (j == q[1])
+            out[m] = between(a, np.clip((x[m] - q[0]) * n - 0.5, 0, n - 1), np.clip((y[m] - q[1]) * n - 0.5, 0, n - 1))
+        return out
+
+
 def between(a, x, y):
     """a[y, x] blended between its four neighbours."""
     i, j = np.floor(x).astype(int), np.floor(y).astype(int)
@@ -256,6 +317,10 @@ class Place:
         else:
             self.heights = [Tiles(t, 'aws', AWS + '/{z}/{x}/{y}.png', 15)]
             self.photo = Tiles(t, 'usgs', USGS + '/{z}/{y}/{x}', o.get('photo', 16))
+        # the United States' laser survey, a metre a cell, and the photograph
+        # as it was taken, 0.3 m a pixel here
+        self.laser = Sheets(t, 'laser', LASER, 1.0, self.la) if o.get('fine') else None
+        self.sharp = Sheets(t, 'naip', NAIP, 0.4, self.la) if o.get('fine') else None
         r = o['reach']
         dy, dx = r / DEGREE, r / self.k
         url = f'https://api.openstreetmap.org/api/0.6/map?bbox={self.lo - dx:.5f},{self.la - dy:.5f},{self.lo + dx:.5f},{self.la + dy:.5f}'
@@ -277,6 +342,10 @@ class Place:
     def high(self, x, z, coarse=False):
         """Metres above the sea, off the finest survey there is there."""
         lat, lon = self.earth(x, z)
+        if self.laser and not coarse:
+            out = self.laser.at(lat, lon)
+            out[(out < -50) | (out > 9000)] = np.nan
+            return out if self.o.get('sea') is None else np.where(np.isnan(out), 0, out)
         out = np.full(lat.shape, np.nan)
         for t in self.heights[-1:] if coarse else self.heights:
             left = np.isnan(out)
@@ -310,6 +379,8 @@ class Place:
 
     def seen(self, x, z):
         """The photograph there, 0 to 255, red green blue."""
+        if self.sharp:
+            return self.sharp.at(*self.earth(x, z))
         whole, px, py = self.photo.field(*self.earth(x, z))
         return between(whole.astype(float), px, py)
 

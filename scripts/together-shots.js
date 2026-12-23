@@ -5029,8 +5029,10 @@ async function sceneDrive() {
     check('and there is no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
     await shot('garage');
     check('the friend is told which car this is', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.kit === 0 && x.data.marks.length === 0), 15000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data)));
-    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
+    /* a car with nobody driving it yet is on nobody's road (drive.js wire) */
+    check('and not that it stands on the line while its driver is in the garage', await until(() => hearing() && (me.ride & 0x20) === 0, 10000));
     await page.evaluate(`(() => { ${R}.begin('free'); return 1; })()`);
+    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
     /* the page's car goes where the friend is going, a little behind */
     await page.evaluate(`(() => { const r = ${R}; const me = r.me; me.seat(${G}[0] ? r.C.startS : 0, 0, 0); return 1; })()`);
     s = C.startS + 14;

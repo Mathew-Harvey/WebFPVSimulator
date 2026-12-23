@@ -246,6 +246,26 @@ export class MotorAudio {
     this.liveT = -1;
   }
 
+  /*
+   * THE GAMES' SOUND, OFF WHILE THE TAB IS AWAY.
+   *
+   * Every one of them is set once a frame, and a hidden page has no frames: a
+   * race car left at full throttle held its note at -33 dBFS for as long as
+   * its driver was in another tab. The quad's own mix is taken down by one
+   * last update there; this is the same for whatever comes in by preMaster.
+   * It comes back a moment after the page does, when the first frame has said
+   * what each of them is to be, so a game that is paused comes back silent.
+   */
+  hush(on) {
+    if (!this.preMaster) {
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const g = this.preMaster.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(on ? 0 : 1, on ? t : t + 0.4, 0.04);
+  }
+
   /* P12: steady state AudioNode count. */
   nodeCount() {
     return this.nodes.length;
@@ -470,7 +490,12 @@ export class MotorAudio {
     shaper.connect(master);
     master.connect(out);
     this.master = master;
-    this.preMaster = shaper;
+    /* What everything that is not the quad comes in by: the cars, bikes and
+     * waves of the games on the ground, and the cars going by a quad
+     * (src/car/carsound.js, src/game/ridesound.js). One gain for the lot, so
+     * a page put away is quiet in one place: see hush. */
+    this.preMaster = keep(ctx.createGain());
+    this.preMaster.connect(shaper);
 
     /* Stem buses. Everything a setting can move lands on one of these. */
     /*

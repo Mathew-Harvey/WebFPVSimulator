@@ -32,7 +32,8 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { onHill, onRing, onVenue } from '../maps/registry.js';
+import { onHill, onRing, onVenue, onWave } from '../maps/registry.js';
+import { padFaces, standardPad } from './padkeys.js';
 import { normaliseRules, MAX_BOTS } from '../game/dogfight.js';
 import { normaliseRibbonRules } from '../game/ribbons.js';
 import { normaliseGoatRules } from '../game/goatround.js';
@@ -239,6 +240,25 @@ export function page(ui, kicker, titleWords, alt, label) {
   return { box, head, title, caption };
 }
 
+/* The keys a page names, in the hands it is read with. A player holding a pad,
+ * on a Steam Deck above all, was told to press Enter and Esc. The arrows stay
+ * as they are: a D-pad has the same four on it. */
+const PAD_SAYS = { Enter: 'a', Esc: 'b' };
+export function sayHands(box, pad) {
+  const g = pad ? standardPad() : null;
+  const f = g && padFaces(g);
+  for (const k of box.querySelectorAll('kbd')) {
+    const key = k.dataset.key || k.textContent;
+    if (PAD_SAYS[key]) {
+      k.dataset.key = key;
+      const says = f ? f[PAD_SAYS[key]] : key;
+      if (k.textContent !== says) {
+        k.textContent = says;
+      }
+    }
+  }
+}
+
 /* Show a page on the overlay and wire the keys, the resize lettering and
  * the quiet start. `keys(e)` returns true when it took the key. */
 export function show(ui, kit, p, body, keys, resolve) {
@@ -257,12 +277,15 @@ export function show(ui, kit, p, body, keys, resolve) {
   };
   letter();
   window.addEventListener('resize', letter);
+  sayHands(p.box, ui.lastInput === 'pad');
   const openedAt = performance.now();
   const onKey = (e) => {
     if (!p.box.isConnected) {
       document.removeEventListener('keydown', onKey, true);
       return;
     }
+    /* a pad's press comes here as a key the page made up */
+    sayHands(p.box, !e.isTrusted);
     if (keys(e)) {
       e.preventDefault();
       e.stopPropagation();
@@ -736,7 +759,7 @@ export function askDrift(ui, kit, mapName, action = '') {
   const moto = action === 'map:moto';
   const at = action.slice(4);
   const downhill = onHill(at);
-  const surf = action === 'map:surf';
+  const surf = onWave(at);
   const ring = onRing(at);
   return askRules(ui, kit, mapName, {
     kicker: moto ? 'Ridgeline MX' : (downhill ? 'Downhill' : (surf ? 'Big wave' : ring || onVenue(at) ? mapName : 'Drift Matsuri')),

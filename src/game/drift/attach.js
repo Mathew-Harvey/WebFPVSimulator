@@ -54,7 +54,7 @@ export function lightFor(look, cheap = false) {
     sky: night ? 0xb4b8f6 : T.sky.mid,
     low: T.hemi.ground,
     sun: night ? 0xffe3b0 : T.sun.color,
-    night: night ? 2.6 : (T.flats ? 0.45 : 0),
+    night: night ? (T.lamps || 2.6) : (T.flats ? 0.45 : 0),
     cheap,
   };
 }

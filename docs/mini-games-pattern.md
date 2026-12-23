@@ -209,13 +209,19 @@ registry and from `steamlock.js`.
 - The card in `GATE_GAMES` says `tracks: '<game>'` and `ui.trackDoor` does the
   rest. A card that stands for one track of a game says `track: '<id>'` as well.
 - Outlines come from the tracks themselves: `node scripts/gt-plans.js` for the
-  circuits, `node scripts/track-plans.js > src/ui/trackplans.js` for the roads.
+  circuits, `node scripts/track-plans.js` for the roads and the waves.
   Run it when a track is added or its line moves.
 - A garage's Track row is `{ name: 'Track', value, turn, open }`. `turn` steps
   through the tracks, `open` is `env.pickTrack(game, ...)`: the same page over
   the garage, which wants a track back and nothing else.
 - A locked track keeps its card. Its yellow button is `LOCKED_GO` and opens
   `offer`; the other ways to play are hidden. Only its picture is fetched.
+- `npm run check:surfsolids` flies the plant at what is drawn at the eight big
+  wave spots, through what looks open, and into the sea, a boat and a surfer. A
+  `B.cyl`, a `B.ball` and a face are drawn and never solid: give each a
+  `B.hidden` or a `cap` with `draw: false`.
+- `node scripts/rounds-check.js --games=surfmotu,surfbank --who=1` goes from one
+  track to another and says what of the last is still on the graphics card.
 - `node scripts/minigames-check.js --only=tracks` presses all of it: the keys, a
   pad, a finger, a locked track, a code and a map a player made. Add the new
   game's card to the list at its top.

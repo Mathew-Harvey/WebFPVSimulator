@@ -82,8 +82,12 @@
  *           riding, then gets on a bike itself with B, the friend's quad
  *           follows it, V looks through the friend's camera, a round puts
  *           it back at the gate, and its edit is cut from their footage
- *   surf     a room on the big wave: a friend surfs the same wave the page
+ *   surf     a room on the big wave (surfmotu and the rest of the waves by their
+ *           own names, one each): a friend surfs the same wave the page
  *           sees and is filmed, then the page surfs and the friend films it
+ *   surfroom  a room at the Steam edition's waves: in while a heat is on, a
+ *           round, the board gone for ten seconds, the room moved to another
+ *           wave, and what a friend on the web is told
  *
  *   live     a listed room with a round on is in the lobby's Live now band; a
  *            page that joins from it is a quad that films, and B gives it no
@@ -137,7 +141,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../tests/lib/page.js';
 import { SETTINGS_KEY } from '../src/ui/ui.js';
-import { FREE } from '../src/maps/tracks.js';
+import { ALL_LISTS, FREE } from '../src/maps/tracks.js';
 import { roomsUrl } from '../src/net/link.js';
 import { RoomSession } from '../src/net/room.js';
 import { roomUrl } from '../src/net/roomlinks.js';
@@ -154,9 +158,11 @@ import { circuitGround } from '../src/maps/gtring/ground.js';
 import { pick } from '../src/maps/gtring/course.js';
 import { trafficOf } from '../src/maps/built/traffic.js';
 import { driftDocument } from '../src/maps/drift/yard.js';
+import { SPOTS } from '../src/maps/surf/spots.js';
+import { startOf } from '../src/maps/surf/takes.js';
 import { makeBreak } from '../src/maps/surf/wave.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
-import { SurfModel, SURF_STEP, TOW_FROM } from '../src/game/surfmodel.js';
+import { SurfModel, SURF_STEP } from '../src/game/surfmodel.js';
 import { SurfBot } from '../src/game/surfbot.js';
 import { RoomRace } from '../src/net/roomrace.js';
 
@@ -343,6 +349,8 @@ async function roomCardOf(code, file, ms = 8000) {
     listing, bytes: bytes.length, size, type: res.headers.get('content-type'),
   };
 }
+
+const placeOf = (map) => ALL_LISTS.find((l) => l.map === map).name;
 
 /* A pilot in Node, with a made up avatar and what it heard. */
 function bot(handle, seed) {
@@ -4841,109 +4849,146 @@ async function landsIn(page) {
 }
 
 /*
- * THE SAME SEA, AND YOUR FRIEND FILMS. A room's sea is a function of the
- * board's clock, so the friend here is only a pilot in Node who knows that
- * clock and the same wave: they surf it with the surfer's own model, and if
- * the two pages' seas were not one sea, they would be standing in the air.
+ * A PILOT IN NODE WHO SURFS, OR FILMS. A room's sea is a function of the
+ * board's clock, so all they know is that clock and the same wave: they ride
+ * it with the surfer's own model, and if the pages' sea were not that one they
+ * would be standing in the air. `hands` is what they are doing.
  */
-async function sceneSurf() {
-  console.log('\nsurf: one sea, surfed and filmed by two');
-  const kite = bot('Kite Runner', 377);
-  const clock = new RoomRace({ send: (m) => kite.s.link.raceSend(m), you: () => kite.s.you });
-  const room = await hostRoom(kite, {
-    name: 'Big wave', way: 'freestyle', map: 'surf', mapName: 'Ryujin Point', scale: 50, game: 'drift',
-  });
-  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=surf`, seedFor({ met: true, name: 'Tube Pilot', map: 'surf' }));
-  const shot = shooter(page, 'surf');
-  const R = 'window.__ride && window.__ride()';
-  const DH = 'window.__downhill()';
-  const brk = makeBreak('heavy');
-  const model = new SurfModel(brk, 'assist');
-  const surfer = new SurfBot(0.8, 3);
-  const sea = () => (clock.clock.toBoard(performance.now()) / 1000) % 5400;
-  let me = null;
-  const hearing = () => {
-    kite.s.eachRemote((id, pose) => {
-      me = { ...pose, id };
-    });
-    return me;
+function onTheSea(b, map, { skill = 0.8, seed = 3, size = 'heavy' } = {}) {
+  const clock = new RoomRace({ send: (m) => b.s.link.raceSend(m), you: () => b.s.you });
+  const it = {
+    hands: null, me: null, said: [], brk: null, k: null, rides: 0,
   };
-  let hands = null;
-  let k = null;
+  let model;
+  const surfer = new SurfBot(skill, seed);
   let t = 0;
-  const said = [];
+  it.goes = (to) => {
+    it.brk = makeBreak(size, SPOTS[to]);
+    model = new SurfModel(it.brk, 'assist');
+    it.k = null;
+  };
+  it.goes(map);
+  const round = () => 60 * it.brk.period * it.brk.set.length;
+  it.sea = () => (clock.clock.toBoard(performance.now()) / 1000) % round();
+  /* how far the sea of a page that says `its` is from this one, seconds */
+  it.off = (its, late) => Math.abs(((it.sea() - late - its + round() * 1.5) % round()) - round() / 2);
+  it.hearing = (only = null) => {
+    b.s.eachRemote((id, pose) => {
+      if (only === null || id === only) it.me = { ...pose, id };
+    });
+    return it.me;
+  };
   const timer = setInterval(() => {
-    for (const h of kite.heard.splice(0)) {
+    for (const h of b.heard.splice(0)) {
       if (h.name === 'pong') clock.pong(h.data, performance.now());
-      else said.push(h);
+      else it.said.push(h);
     }
-    if (!kite.s.inRoom) return;
+    if (!b.s.inRoom) return;
     clock.frame();
     if (!clock.clock.known) return;
-    const now = sea();
-    if (hands === 'surf') {
-      const due = (w) => w * brk.period + TOW_FROM * brk.fall + brk.lineAt(w, -190)[0];
-      if (k === null || model.state === 'down' || model.state === 'out' || Math.abs(now - t) > 2) {
-        k = Math.ceil((now - due(0)) / brk.period);
-        t = due(k);
-        model.reset(k, t);
+    const { brk } = it;
+    const now = it.sea();
+    if (it.hands === 'surf') {
+      if (it.k === null || model.state === 'down' || model.state === 'out' || Math.abs(now - t) > 2) {
+        it.k = Math.ceil((now - startOf(brk, 0)) / brk.period);
+        t = startOf(brk, it.k);
+        model.reset(it.k, t);
+        it.rides += 1;
       }
       while (t < now) {
         model.step(SURF_STEP, surfer.think(model, SURF_STEP, t), t);
         model.tricks.length = 0;
         t += SURF_STEP;
       }
-      const zx = model.fy * model.nz - model.fz * model.ny;
-      const zy = model.fz * model.nx - model.fx * model.nz;
-      const zz = model.fx * model.ny - model.fy * model.nx;
+      /* the model rides a left as the right it is in a mirror */
+      const d = brk.dir;
+      const [fx, fy, fz, nx, ny, nz] = [model.fx, model.fy, model.fz * d, model.nx, model.ny, model.nz * d];
+      const zx = fy * nz - fz * ny;
+      const zy = fz * nx - fx * nz;
+      const zz = fx * ny - fy * nx;
       /* the turn whose columns are ahead, up and right */
-      const w = Math.sqrt(Math.max(1e-6, 1 + model.fx + model.ny + zz)) / 2;
-      kite.s.uplink(toWire(brk, model.k, model.x, now), model.y, model.z, (model.nz - zy) / (4 * w), (zx - model.fz) / (4 * w), (model.fy - model.nx) / (4 * w), w, false, 0, 0x20 | (model.state === 'air' ? 0x40 : 0));
-    } else if (hands === 'film' && hearing() && me.ride) {
-      const p = unwire({ ...me }, brk, now);
+      const w = Math.sqrt(Math.max(1e-6, 1 + fx + ny + zz)) / 2;
+      b.s.uplink(toWire(brk, model.k, model.x, now), model.y, model.z * d, (nz - zy) / (4 * w), (zx - fz) / (4 * w), (fy - nx) / (4 * w), w, false, 0, 0x20 | (model.state === 'air' ? 0x40 : 0));
+    } else if (it.hands === 'film' && it.hearing() && it.me.ride) {
+      const p = unwire({ ...it.me }, brk, now);
       const yaw = Math.atan2(-(-9), -(-5));
-      kite.s.uplink(p.px + 9, p.py + 1.5, p.pz + 5, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), true, 0, 0);
+      b.s.uplink(p.px + 9, p.py + 1.5, p.pz + 5, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), true, 0, 0);
     }
   }, 40);
+  it.stop = () => clearInterval(timer);
+  return it;
+}
+
+/* How far apart the page's sea and this pilot's are. The page's is written
+ * down as it is set, with the time it was, and held to what the sea should have
+ * been then: how long a page with no graphics card takes to draw a frame, or to
+ * answer, is not in it. The closest of a dozen, for the readings the machine
+ * held up between the two. */
+async function seasApart(page, it) {
+  let off = 9;
+  for (let i = 0; i < 12; i += 1) {
+    const [its, at] = await page.evaluate(`new Promise((done) => {
+      const c = window.__downhill().clock;
+      let t = c.t;
+      Object.defineProperty(c, 't', {
+        configurable: true,
+        get: () => t,
+        set: (v) => {
+          Object.defineProperty(c, 't', { value: v, writable: true, configurable: true, enumerable: true });
+          done([v, Date.now()]);
+        },
+      });
+    })`);
+    off = Math.min(off, it.off(its, (Date.now() - at) / 1000));
+    await wait(130);
+  }
+  return off;
+}
+
+/* THE SAME SEA, AND YOUR FRIEND FILMS, at any of the waves. */
+async function sceneSurf(map = 'surf') {
+  const place = placeOf(map);
+  console.log(`\nsurf: one sea, surfed and filmed by two, ${place}`);
+  const kite = bot('Kite Runner', 377);
+  const room = await hostRoom(kite, {
+    name: 'Big wave', way: 'freestyle', map, mapName: place, scale: 50, game: 'drift',
+  });
+  const page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${map}${map === 'surf' ? '' : '&unlock=1'}`, seedFor({ met: true, name: 'Tube Pilot', map }));
+  const shot = shooter(page, map);
+  const R = 'window.__ride && window.__ride()';
+  const DH = 'window.__downhill()';
+  const them = onTheSea(kite, map);
+  const { brk, said, hearing } = them;
+  const D = brk.dir;
   try {
-    hands = 'surf';
+    them.hands = 'surf';
     await joinByCode(page, room.code);
     await page.until(`${T} && window.__together().inRoom`, 15000);
     await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
     const guest = `${DH}.bikes.guests.find((g) => g.on && g.name === 'Kite Runner')`;
     await landsIn(page);
     check('the friend on a board is drawn on one, and not as a quad', await page.until(`Boolean(${guest})`, 60000).then(() => true, () => false));
-    /* Each reading is taken on a frame as it is drawn, with the time it was,
-     * and held to what the sea should have been then: how long the page takes
-     * to draw one, or to answer, is not in it. The closest of a dozen, for the
-     * readings the machine held up between the two. */
-    let off = 9;
-    for (let i = 0; i < 12; i += 1) {
-      const [its, at] = await page.evaluate(`new Promise((r) => requestAnimationFrame(() => r([${DH}.clock.t, Date.now()])))`);
-      const then = sea() - (Date.now() - at) / 1000;
-      off = Math.min(off, Math.abs((((then - its + 2700) % 5400) + 5400) % 5400 - 2700));
-      await wait(130);
-    }
-    check('and the two seas are one sea', off < 0.35, `${off.toFixed(3)} s apart`);
+    const off = await seasApart(page, them);
+    check('and the two seas are one sea', off < 0.3, `${off.toFixed(3)} s apart`);
     /* A rider is on the wave for half of its time and is out between. */
-    const seen = await page.until(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return g.z > -120 && g.z < 60 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000).then(() => true, () => false);
+    const seen = await page.until(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return g.z * ${D} > -120 && g.z * ${D} < 60 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000).then(() => true, () => false);
     check('they stand on its water, not in it and not over it', seen, JSON.stringify(await page.evaluate(`(() => { const g = ${guest}; return g ? { x: g.x, y: g.y, z: g.z } : null; })()`)));
     check('and the page\'s judge has them as a subject', await page.until(`(() => { const g = window.__dogfight && window.__dogfight(); if (!g || !g.pen) return false; const p = g.pen.poses(); return g.film.cars.some((c) => c.friend && p[c.slot] && p[c.slot].on); })()`, 20000).then(() => true, () => false));
-    await page.evaluate(`(() => { window.__rideShot = setInterval(() => { const g = ${guest}; if (g) window.__setCam(g.x + 11, g.y + 0.5, g.z + 8, g.x - 1, g.y + 1.5, g.z); }, 16); return 1; })()`);
-    await page.until(`(() => { const g = ${guest}; return Boolean(g) && g.z > -90 && g.z < 90; })()`, 40000).catch(() => {});
+    await page.evaluate(`(() => { window.__rideShot = setInterval(() => { const g = ${guest}; if (g) window.__setCam(g.x + 11, g.y + 0.5, g.z + ${8 * D}, g.x - 1, g.y + 1.5, g.z); }, 16); return 1; })()`);
+    await page.until(`(() => { const g = ${guest}; return Boolean(g) && g.z * ${D} > -90 && g.z * ${D} < 90; })()`, 40000).catch(() => {});
     await shot('friend-surfs');
     kite.s.link.raceSend({ t: 'drMark', marks: [74], kit: 4 });
     check('a friend is in the suit they picked', await page.until(`(() => { const g = ${guest}; return Boolean(g) && ${DH}.bikes.all[g.i].kit === 4; })()`, 60000).then(() => true, () => false));
     await page.evaluate('(() => { clearInterval(window.__rideShot); window.__setCam(null); return 1; })()');
 
-    hands = 'film';
+    them.hands = 'film';
     await page.tap('KeyB');
     check('B puts the page on a board', await page.until(`Boolean(${R})`, 30000).then(() => true, () => false));
-    check('and the friend hears a surfer', await until(() => hearing() && (me.ride & 0x20) === 0x20, 20000), `${JSON.stringify(me)} of ${JSON.stringify(await page.evaluate('window.__ride().wire()'))}`);
+    check('and the friend hears a surfer', await until(() => hearing() && (them.me.ride & 0x20) === 0x20, 20000), `${JSON.stringify(them.me)} of ${JSON.stringify(await page.evaluate('window.__ride().wire()'))}`);
     check('on the wave the page says they are on', await until(async () => {
-      const at = await page.evaluate(`(() => { const r = window.__ride(); return [r.state, r.model.x, r.model.z]; })()`);
+      const at = await page.evaluate(`(() => { const r = window.__ride(); return [r.state, r.model.x, r.model.z * ${D}]; })()`);
       if (!hearing() || at[0] === 'wait') return false;
-      const p = unwire({ ...me }, brk, sea());
+      const p = unwire({ ...them.me }, brk, them.sea());
       return Math.hypot(p.px - at[1], p.pz - at[2]) < 12;
     }, 40000, 200));
     check('and hears what the judges gave the page, and its suit', await until(() => said.some((h) => h.name === 'drMark' && Array.isArray(h.data.marks) && h.data.kit === 0), 20000), said.map((h) => h.name).join());
@@ -4960,7 +5005,7 @@ async function sceneSurf() {
     await shot('friends-camera');
     await page.evaluate("(() => { window.__input.keys.delete('KeyW'); return 1; })()");
     /* and the friend on a board as well: one heat between them */
-    hands = 'surf';
+    them.hands = 'surf';
     kite.s.link.raceSend({ t: 'drMark', marks: [74, 31], kit: 4 });
     check('a friend surfing is in the page\'s heat, with their marks', await page.until(`${R}.standings().some((q) => q.name === 'Kite Runner' && q.marks.join() === '7.4,3.1' && !q.me)`, 60000).then(() => true, () => false), JSON.stringify(await page.evaluate(`${R}.standings()`)));
     await wait(1300);
@@ -4971,16 +5016,144 @@ async function sceneSurf() {
     check('the pause menu is a surfer\'s in a room', ['Start again', 'Camera', 'Help', 'Film from a quad'].every((x) => rows.includes(x)) && !rows.includes('Waves'), rows.join(', '));
     await shot('pause');
     await page.evaluate("(() => { window.__ui.act('ride-stop'); return 1; })()");
-    check('off the board, the friend hears a quad again', await until(() => hearing() && !me.ride, 20000));
+    check('off the board, the friend hears a quad again', await until(() => hearing() && !them.me.ride, 20000));
     endChecks(page, /thumbs\/drift\.jpg/);
   } catch (e) {
     failures += 1;
     console.log(`  FAIL  ${e.message}`);
     await shot('failed').catch(() => {});
   } finally {
-    clearInterval(timer);
+    them.stop();
     kite.s.leave();
     await page.close();
+  }
+}
+
+/*
+ * A DAY AT THE STEAM SPOTS WITH FRIENDS. One friend surfs, one films, and the
+ * page comes in when a heat is on already: told so, on the same sea, seeing
+ * them both. Then a round is counted in for all of them, the board is gone for
+ * ten seconds and the sea goes on under everybody, the host takes the room to
+ * another wave, one that breaks the other way, and a friend on the web, who
+ * has neither, is told where it is at the door and when the room moves.
+ */
+async function sceneSurfRoom() {
+  const [one, two] = ['surfniho', 'surfbanshee'];
+  console.log(`\nsurfroom: ${placeOf(one)} with a surfer and a filmer, then ${placeOf(two)}`);
+  const kite = bot('Kite Runner', 577);
+  const moss = bot('Moss Comet', 579);
+  const room = await hostRoom(kite, {
+    name: 'Big wave', way: 'freestyle', map: one, mapName: placeOf(one), scale: 50, game: 'drift',
+  });
+  const surfer = onTheSea(kite, one, { skill: 0.9, seed: 5 });
+  const filmer = onTheSea(moss, one);
+  const seed = (name, map) => seedFor({ met: true, name, map });
+  let page = null;
+  let web = null;
+  const yes = (e, ms = 20000, p = page) => p.until(e, ms).then(() => true, () => false);
+  const R = '(window.__ride && window.__ride())';
+  const DH = 'window.__downhill()';
+  const guest = `${DH}.bikes.guests.find((g) => g.on && g.name === 'Kite Runner')`;
+  const nice = (p) => p.evaluate("(document.querySelector('#tg') || {}).innerText || ''");
+  try {
+    await joinRoom(moss, room.code, kite.s.invite);
+    surfer.hands = 'surf';
+    filmer.hands = 'film';
+    await until(() => surfer.k !== null, 8000);
+    kite.s.link.raceSend({ t: 'drStart', kind: 'race', ms: 480000 });
+    await wait(4000);
+
+    page = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=${one}&unlock=1`, seed('Tube Pilot', one));
+    const shot = shooter(page, 'surfroom');
+    await joinByCode(page, room.code);
+    check('somebody who comes in while a heat is on is in the room', await yes(`${T} && window.__together().inRoom`, 30000));
+    check('they are told so, and what they can do meanwhile', await yes("/A heat is on[^]*gets you a board/.test(document.body.innerText)", 60000));
+    check('with nothing of the room\'s over it', !(await overlaps(page, '#tg .tg-banner', ['.banner'])));
+    await shot('late');
+    await page.tap('KeyB');
+    await wait(900);
+    check('and B puts nobody on a board in the middle of it', !(await page.evaluate(`Boolean(${R})`)));
+    let off = await seasApart(page, surfer);
+    check('one sea', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('the other surfer is on it, on a wave they can both see', await yes(`Boolean(${guest})`, 60000));
+    kite.s.link.raceSend({ t: 'drPit' });
+    await page.until('window.__dogfight && window.__dogfight().state && window.__dogfight().state.phase === \'pit\'', 15000).catch(() => {});
+    await page.tap('KeyB');
+    check('once it is over B gets them a board', await yes(`Boolean(${R})`, 30000));
+    await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
+    check('and the third is a camera on this page\'s ride', await yes(`${R}.live().some((f) => f.name === 'Moss Comet' && !f.bot)`, 60000));
+    check('and not a surfer', await page.evaluate(`!${DH}.bikes.guests.some((g) => g.on && g.name === 'Moss Comet')`));
+
+    const goes = surfer.rides;
+    kite.s.link.raceSend({ t: 'drStart', kind: 'race', ms: 480000 });
+    check('a round is counted in for them too', await yes(`${R}.gateUntil > performance.now()`, 15000));
+    await shot('counted');
+    check('and the page is towed in off it', await yes(`['tow', 'ride'].includes(${R}.state) && performance.now() > ${R}.gateUntil - 6000`, 60000));
+    kite.s.link.raceSend({ t: 'drMark', marks: [74, 31], kit: 4 });
+    check('the table has the two of them, best first', await yes(`(() => { const q = ${R}.standings(); return q.length === 2 && q[0].name === 'Kite Runner' && q[0].marks.join() === '7.4,3.1' && q[1].me; })()`), JSON.stringify(await page.evaluate(`${R}.standings()`)));
+    check('and nobody who only films', await page.evaluate(`!${R}.standings().some((q) => q.name === 'Moss Comet')`));
+    check('the other one keeps surfing', await until(() => surfer.rides > goes, 60000));
+
+    /* THE BOARD IS GONE for ten seconds, and the sea is not. */
+    /* asked twice in the same way: the sea of a picture, and when it was made */
+    const sea = `new Promise((r) => requestAnimationFrame(() => r([${DH}.clock.t, Date.now()])))`;
+    const [at, then] = await page.evaluate(sea);
+    await killBoard();
+    await page.until(`${T} && ['retrying', 'connecting'].includes(window.__together().link)`, 8000);
+    await wait(10000);
+    const during = await page.evaluate(sea);
+    check('the sea goes on while the board is gone', Math.abs((during[0] - at) - (during[1] - then) / 1000) < 0.4, `${((during[0] - at) - (during[1] - then) / 1000).toFixed(2)} s off in ten`);
+    check('and the page is still on the wave', await page.evaluate(`Boolean(${R}) && document.body.classList.contains('is-riding')`));
+    await shot('board-gone');
+    await freshBoard();
+    check('back in when it is', await yes(`${T} && window.__together().inRoom`, 30000) && await until(() => kite.s.inRoom && moss.s.inRoom, 20000));
+    check('still surfing', await page.evaluate(`Boolean(${R}) && document.body.classList.contains('is-riding')`));
+    await wait(5000);
+    off = await seasApart(page, surfer);
+    check('and it is one sea again', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('with the friend on it', await yes(`Boolean(${guest})`, 60000));
+
+    /* A FRIEND ON THE WEB, who has neither of these waves. */
+    web = await open(`/index.html?mp=1&board=${encodeURIComponent(boardOrigin)}&map=surf`, seed('Web Pilot', 'surf'));
+    const webShot = shooter(web, 'surfroom');
+    await joinByCode(web, room.code);
+    check('a friend on the web is told where that wave is', await sheetIs(web, 'cant').then(() => true, () => false) && new RegExp(`${placeOf(one)}, which is in webFPV on Steam`).test(await nice(web)), (await nice(web)).replace(/\s+/g, ' ').slice(0, 260));
+    await wait(700);
+    await webShot('web-door');
+    await web.close();
+    web = null;
+
+    /* THE HOST TAKES THE ROOM to a wave that breaks the other way. */
+    await wait(3000);
+    kite.s.link.mapVote(two, placeOf(two), 50);
+    check('the room is asked to follow to another wave', await yes(SEES(`Kite Runner is taking the room there`, '#tg .tg-vote'), 15000));
+    await shot('asked');
+    await tapLoose(page, 'KeyY');
+    moss.s.link.answerVote(true);
+    check('the page goes there', await yes(`window.__map && window.__map().ready && window.__map().id === '${two}' && ${T} && window.__together().inRoom`, 120000));
+    for (const [b, it] of [[kite, surfer], [moss, filmer]]) {
+      it.goes(two);
+      if (b.s.link.moved) await joinRoom(b, room.code, b.s.link.moved.invite);
+    }
+    check('and they are on a board there', await yes(`Boolean(${R}) && document.body.classList.contains('is-riding')`, 60000));
+    await page.evaluate("(() => { const b = document.querySelector('.gs.is-setup .gs-go'); if (b) b.click(); return 1; })()");
+    check('with the friend', await yes(`Boolean(${guest})`, 60000));
+    off = await seasApart(page, surfer);
+    check('on one sea', off < 0.3, `${off.toFixed(3)} s apart`);
+    check('that they stand on', await yes(`(() => { const g = ${guest}; if (!g) return false; const w = ${DH}.wet; return Math.abs(g.z) < 120 && w(g.x, g.y - 0.9, g.z) && !w(g.x, g.y + 1.6, g.z); })()`, 60000));
+    await wait(1500);
+    await shot('moved');
+    endChecks(page, /thumbs\/drift\.jpg|assets\/cover|ERR_CONNECTION/);
+  } catch (e) {
+    failures += 1;
+    console.log(`  FAIL  ${e.message}`);
+    if (page) await shooter(page, 'surfroom')('failed').catch(() => {});
+  } finally {
+    surfer.stop();
+    filmer.stop();
+    for (const b of [kite, moss]) b.s.leave();
+    if (page) await page.close();
+    if (web) await web.close();
   }
 }
 
@@ -5928,7 +6101,10 @@ try {
   if (wanted('goats')) { await freshBoard(); await sceneGoats(); }
   if (wanted('downhill')) { await freshBoard(); await sceneDownhill(); }
   if (wanted('live')) { await freshBoard(); await sceneLive(); }
-  if (wanted('surf')) { await freshBoard(); await sceneSurf(); }
+  for (const map of ['surf', ...Object.keys(SPOTS)]) {
+    if (map === 'surf' ? wanted(map) : only.has(map)) { await freshBoard(); await sceneSurf(map); }
+  }
+  if (wanted('surfroom')) { await freshBoard(); await sceneSurfRoom(); }
   if (wanted('gt')) { await freshBoard(); await sceneGt(); }
   for (const [map, name] of [['dhsteps', 'Sakamichi Steps'], ['surf', 'Ryujin Point'], ['drift', 'Drift Matsuri'], ['gtring', 'Ryusei Ring']]) {
     if (wanted('groundpad') || only.has(`groundpad-${map}`)) { await freshBoard(); await sceneGroundPad(map, name); }

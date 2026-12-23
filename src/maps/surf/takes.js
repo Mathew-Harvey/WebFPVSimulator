@@ -25,9 +25,8 @@
  */
 
 import { SurfBot } from '../../game/surfbot.js';
-import { SurfModel, SURF_STEP, TOW_FROM, TOW_Z } from '../../game/surfmodel.js';
+import { SurfModel, SURF_STEP, TOW_FROM } from '../../game/surfmodel.js';
 import { WaveCard } from '../../game/surfjudge.js';
-import { SET } from './wave.js';
 
 export const HZ = 30;
 const STEPS = Math.round(1 / (HZ * SURF_STEP));
@@ -38,10 +37,31 @@ export const WIDE = 17;
 export const DOING = { tow: 0, ride: 1, air: 2, down: 3, out: 4 };
 /* How long a surfer is seen after it is over, seconds. */
 const AFTER = 5;
+/* The one of them that does not make it, a wave in six: they stay in it too
+ * long, from this many seconds into their ride. A sea nobody ever falls in is
+ * a sea nobody is afraid of. */
+const FALLS = 4;
+const TOO_LONG = 6;
+/* The bot with the board held back and the lip coming. */
+const LATE = {
+  steer: 0, drive: 0, stall: 1, pop: false,
+};
 
 /* The riders, a wave of the set each. */
 export const NAMES = ['Kaia', 'Tama', 'Noa', 'Ren', 'Isla', 'Bodhi'];
 const SKILLS = [0.7, 0.55, 0.95, 0.8, 0.6, 0.9];
+
+/* A pose of the model's as the world has it, where the spot is a left: what
+ * points down the line points the other way, and right is left. */
+export function turned(q) {
+  q.z = -q.z;
+  q.fz = -q.fz;
+  q.nz = -q.nz;
+  q.vz = -q.vz;
+  q.lean = -q.lean;
+  q.yaw = -q.yaw;
+  return q;
+}
 
 /* One ride, start to finish. */
 export function rideWave(brk, k, skill, seed) {
@@ -55,11 +75,12 @@ export function rideWave(brk, k, skill, seed) {
 
 /* The same, stopping for breath: a ride is a tenth of a second of work, and
  * a page that is up cannot be still for that. */
-function* rideSteps(brk, k, skill, seed) {
+function* rideSteps(sea, k, skill, seed, trip = false) {
+  const brk = sea.raw;
   const m = new SurfModel(brk, 'manual');
   const bot = new SurfBot(skill, seed);
   const card = new WaveCard();
-  const start = k * brk.period + brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+  const start = k * brk.period + startOf(brk, k);
   m.reset(k, start);
   bot.reset();
   const rows = [];
@@ -78,7 +99,8 @@ function* rideSteps(brk, k, skill, seed) {
       );
       sprung = 0;
     }
-    m.step(SURF_STEP, bot.think(m, SURF_STEP, t), t);
+    const s = bot.think(m, SURF_STEP, t);
+    m.step(SURF_STEP, trip && m.state === 'ride' && m.ride > TOO_LONG && m.ph > -1.6 ? LATE : s, t);
     if (m.event === 'go') {
       go = t;
     }
@@ -102,22 +124,23 @@ function* rideSteps(brk, k, skill, seed) {
 }
 
 /* The rope of wave k is taken here, seconds into the wave's own time. */
-export const startOf = (brk, k) => brk.lineAt(k, TOW_Z)[0] + TOW_FROM * brk.fall;
+export const startOf = (brk, k) => brk.raw.lineAt(k, brk.towZ)[0] + TOW_FROM * brk.fall;
 
 /*
  * A ride for each wave of the set: the first of a few tries that is worth
  * watching, since nobody films a surfer who falls at the start. `out[k]` is
  * there as soon as it is known, in the order they are wanted.
  */
-export function* takeSteps(brk, out, order = SET.map((w, k) => k)) {
+export function* takeSteps(brk, out, order = brk.set.map((w, k) => k)) {
   for (const k of order) {
     let best = null;
     for (let i = 0; i < 4; i += 1) {
-      const r = yield* rideSteps(brk, k, SKILLS[k], 11 + k * 7 + i * 31);
-      if (!best || r.n + (r.made ? 200 : 0) > best.n + (best.made ? 200 : 0)) {
+      const r = yield* rideSteps(brk, k, SKILLS[k], 11 + k * 7 + i * 31, k === FALLS);
+      const ok = r.made !== (k === FALLS);
+      if (!best || r.n + (ok ? 200 : 0) > best.n + (best.made !== (k === FALLS) ? 200 : 0)) {
         best = r;
       }
-      if (r.made) {
+      if (ok) {
         break;
       }
     }
@@ -174,5 +197,5 @@ export function takeAt(T, brk, k, t, out) {
   out.vz = (D[b + 2] - D[a + 2]) * HZ;
   out.k = k;
   out.since = t - k * brk.period - T.go;
-  return out;
+  return brk.dir < 0 ? turned(out) : out;
 }

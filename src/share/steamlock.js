@@ -77,8 +77,8 @@ export function lockedPlace(map) {
 export const artOf = (t) => new URL(`../../${t.art || `assets/thumbs/${t.map}.jpg`}`, import.meta.url).href;
 
 const WORDS = {
-  car: ['circuit', 'circuits', 'Race'],
-  drift: ['road', 'roads', 'Drive'],
+  car: ['track', 'tracks', 'Race'],
+  drift: ['track', 'tracks', 'Drive'],
   bike: ['track', 'tracks', 'Ride'],
   surf: ['wave', 'waves', 'Surf'],
 };

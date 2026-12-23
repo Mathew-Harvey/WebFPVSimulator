@@ -9,6 +9,7 @@
  *                fetched, not a file of it, and its teaser only when it is
  *                asked about
  *   Steam        has all of them and never sees the offer
+ *   ground       B on a place anybody may fly is no way round the lock
  *   an address   ?edition=steam and ?unlock=1 open nothing on a public one
  *   rooms        one on a locked track says so and offers, and joins nothing
  *
@@ -219,6 +220,30 @@ if (!only || only === 'every') {
       }
       check(`${g}: ${TRACKS[g].length} tracks, ${FREE[g]} free and each of the others its film and then Steam`, wrong.length === 0, wrong.join('; '));
     }
+  });
+}
+
+/* A map anybody may fly, with drift cars on it that only the Steam edition may
+ * drive: B on the ground there was a way round the page above. */
+if (!only || only === 'ground') {
+  console.log('ground: B on the ground, on a place anybody may fly');
+  await visit(`/index.html?map=drift&fly=1&craft=5inch&board=${board}`, async ({ page, ev, until }) => {
+    await until("return Boolean(window.__shellReady && window.__map && window.__map() && window.__map().ready)", 150000);
+    await answerQuadPicker(page, 30000).catch(() => {});
+    check('it is flown as it always was', await until("return window.__ui.screen === 'flight' && window.__map().id === 'drift'", 20000));
+    await page.tap('KeyB');
+    check('B is the garage', await until("const r = window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go'));", 60000));
+    const row = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row')].find((e) => e.firstElementChild.textContent === 'Track')?.textContent || ''");
+    check('which names the place it is on', /Drift Matsuri/.test(row) && !/Hoshizaka/.test(row), row);
+    check('its yellow button is Steam', await ev("return document.querySelector('.gs.is-setup .gs-go').textContent === 'Get it on Steam'"), await ev("return document.querySelector('.gs.is-setup .gs-go').textContent"));
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+    check('and is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Drift Matsuri'", 5000));
+    await page.tap('Escape');
+    check('Back is the garage, and nobody has driven', await until("const r = window.__ride(); return !document.querySelector('.sl') && Boolean(r) && r.state === 'garage';", 4000));
+    await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
+    await until("return Boolean(document.querySelector('.sl'))", 5000);
+    await ev("[...document.querySelectorAll('.sl button')][1].click(); return 1;");
+    check('the free one is a press away, in the car', await until("const r = window.__ride(); return window.__map().id === 'drhoshi' && Boolean(r && r.state === 'garage' && document.querySelector('.gs.is-setup .gs-go')?.textContent === 'Drive');", 90000), await ev("return window.__map().id"));
   });
 }
 

@@ -26,6 +26,8 @@ export function racersFor(kit) {
   const tier = dh.quality;
   const cars = buildCars({
     movers: { riders: [], under() {} }, parked: [], low: tier === 'low', tier,
+    /* the map's hour in their paint and, after dark, their lamps on */
+    hour: kit.made.look ? kit.light : null,
   });
   map.scene.add(cars.group);
   return {

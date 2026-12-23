@@ -389,6 +389,53 @@ survey each is from. Every sign, every colour and every name in the game is the
 project's own. None of these bodies has anything to do with WebFPV or has said
 anything of it, and nor has any of the places.
 
+## The Big wave spots' coasts, reefs and houses
+
+    Files       src/maps/surf/real/, one for each of the eight spots that are
+                drawn from a survey, and the nine small maps on the page they
+                are picked on (the ones with `wave` in src/ui/trackplans.js)
+    Made by     scripts/surf-spots.py, which says how, and
+                scripts/track-plans.js from what that made
+
+Where the shore runs, how high the land behind it stands, how deep the water
+over the reef is, and where the houses, the roads and the field walls are.
+Heights and depths are read off the surveys at the places the game needs,
+turned to face its own swell, brought to the surveyed coastline, thinned and
+packed: they are changed, and are not the surveys themselves. The first spot,
+Ryujin Point, is nobody's survey: it was made up here.
+
+    All eight       (c) OpenStreetMap contributors, Open Database License 1.0
+                    (https://www.openstreetmap.org/copyright,
+                    https://opendatacommons.org/licenses/odbl/): coastlines,
+                    reefs, houses, roads and field walls
+    All eight       produced using Copernicus WorldDEM-30 (c) DLR e.V.
+                    2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018
+                    provided under COPERNICUS by the European Union and ESA;
+                    all rights reserved. The organisations in charge of the
+                    Copernicus programme by law or by delegation do not incur
+                    any liability for any use of the Copernicus WorldDEM-30
+    bank.js         The sea's floor and the shore: NOAA National Centers for
+    cannon.js       Environmental Information (NCEI), digital elevation
+    fog.js          models (https://www.ncei.noaa.gov/products/
+    niho.js         coastal-elevation-models), in the public domain. Not to
+                    be used for navigation
+    cannon.js       Map services and data available from U.S. Geological
+    fog.js          Survey, National Geospatial Program: photographs from the
+    niho.js         air, in the public domain, read for which field is which.
+                    None of them, nor any part of one, is in this repository
+
+THE FILES THEMSELVES ARE A DATABASE MADE FROM OPENSTREETMAP'S, and stay under
+the Open Database License 1.0: anybody may take src/maps/surf/real/ and the
+plans above on its terms and on those of the surveys beside it, and it is all
+here to be taken, with the script that made it. That covers the Steam edition
+too, which carries the same files. What is drawn from them, the pictures, the
+models and the game, is a work produced from that database and not a copy of
+it, and is the project's own under its own licence. A player is told whose data
+it is in the credits (src/ui/credits.js).
+
+Every name in the game is the project's own. None of these bodies has anything
+to do with WebFPV or has said anything of it, and nor has any of the places.
+
 ## The downhill hills' trails and ground
 
     Files       src/maps/downhill/real/*.data.js, one for each measured hill

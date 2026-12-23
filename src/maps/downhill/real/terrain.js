@@ -48,6 +48,7 @@ class Sheet {
     this.idx = [];
     this.at = size ? [] : null;
     this.kind = size ? [] : null;
+    this.rel = size ? [] : null;
     this.n = 0;
   }
 
@@ -66,6 +67,7 @@ class Sheet {
     if (this.at) {
       g.setAttribute('dhAt', new THREE.Float32BufferAttribute(this.at, 4));
       g.setAttribute('dhKind', new THREE.BufferAttribute(new Uint8Array(this.kind), 4, true));
+      g.setAttribute('dhRel', new THREE.BufferAttribute(new Uint8Array(this.rel), 4, true));
     }
     g.setIndex(this.n > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere();
@@ -281,11 +283,39 @@ const KINDS = {
 };
 
 /*
- * THE RIBBON. A row of corners across it each metre, or each half on High,
- * and two at a sheer face; the line everybody rides wanders across it as
- * ../index.js drawSlab has it, and is all the mesh says of it.
+ * WHERE THE CORNERS OF A ROW GO, from its right edge to its left. They keep
+ * to what there is to draw and not to a rule: close in the wheels' track,
+ * one on the crest of what they threw out, and three where it comes down to
+ * the hill. `near` is how far off the track the close ones are.
  */
-export function trailMeshes(ground, material, { along = 1, across = 15, length = 128, line }) {
+const ACROSS = {
+  low: { near: [0.26], heap: [0], edge: [0.5, 0] },
+  medium: { near: [0.18, 0.4], heap: [0], edge: [0.7, 0.35, 0] },
+  high: { near: [0.12, 0.24, 0.37, 0.62, 1], heap: [-0.3, 0, 0.32], edge: [0.7, 0.35, 0] },
+};
+function acrossOf(tier, track, half, wr, wl) {
+  const q = ACROSS[tier];
+  const side = (w, from) => {
+    const last = w - q.edge[0];
+    const own = [...q.near.map((v) => from + v), ...q.heap.map((v) => half - 0.12 + v)];
+    /* no room for one is no reason to have them cross */
+    let was = Math.min(from, last - 0.02 * (own.length + 1));
+    return [...own.map((v, k) => {
+      was = Math.max(was + 0.02, Math.min(v, last - 0.02 * (own.length - k)));
+      return was;
+    }), ...q.edge.map((v) => w - v)];
+  };
+  return [...side(wr, -track).map((v) => -v).reverse(), track, ...side(wl, track)];
+}
+
+/*
+ * THE RIBBON, { meshes, frame(eye) }: a row of corners across it each metre
+ * and two at a sheer face, with `fine` rows to the metre where ./relief.js
+ * has something there to draw. A mesh a stretch of it, which past `near`
+ * metres from the lens is drawn from the rows a metre apart and every other
+ * corner of those: the same corners, and the other end of the same list.
+ */
+export function trailMeshes(ground, relief, material, { tier, fine, near, sun, length = 128 }) {
   const { course, hill } = ground;
   const { S } = course.profile;
   const st = [];
@@ -293,14 +323,22 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
     const s = S[k];
     const twin = (k > 0 && S[k - 1] === s) || (k + 1 < S.length && S[k + 1] === s);
     const last = st.length ? st[st.length - 1].s : -9;
-    if (twin) {
-      st.push({ s, side: k > 0 && S[k - 1] === s ? 1 : -1 });
-    } else if (k === S.length - 1 || s - last >= along - 1e-6) {
-      st.push({ s, side: 0 });
+    if (twin || k === S.length - 1 || s - last >= 1 - 1e-6) {
+      const far = s - last;
+      const busy = far <= 1.001 ? Math.max(relief.busy(last), relief.busy((s + last) / 2), relief.busy(s)) : 0;
+      /* bumps and ruts are what the close rows are for: lumps are longer */
+      const n = busy > 0.06 ? fine : (busy > 0.012 ? (fine + 1) >> 1 : 1);
+      for (let q = 1; q < n; q += 1) {
+        st.push({ s: last + (far * q) / n, side: 0, own: false });
+      }
+      st.push({ s, side: twin ? (k > 0 && S[k - 1] === s ? 1 : -1) : 0, own: true });
     }
   }
-  const M = across;
-  const rows = st.map(({ s, side }) => {
+  const told = {};
+  /* where the light comes from, along the ground */
+  const far1 = Math.sqrt(sun[0] * sun[0] + sun[2] * sun[2]) || 1;
+  const [sx, sz] = [sun[0] / far1, sun[2] / far1];
+  const rows = st.map(({ s, side, own }) => {
     const i = Math.min(course.length - 1, Math.floor(s));
     const f = s - i;
     const a = course.points[i];
@@ -315,24 +353,27 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
     const wl = ground.wideAt(s, 1);
     const wr = ground.wideAt(s, -1);
     const e = side ? side * 1e-5 : 0;
-    const row = { s, side, p: [], bare: ground.bridged(s) };
-    const k = [KINDS[course.groundAt(s)] || KINDS.dirt, course.halfAt(s), line(s, course.halfAt(s))];
-    for (let q = 0; q < M; q += 1) {
-      /* closer together at the edges, where it comes down to the hill */
-      const v = (q / (M - 1)) * 2 - 1;
-      const u = v < 0 ? -v : v;
-      const w = v < 0 ? wr : wl;
-      const edge = [0, 0.35, 0.7];
-      const from = 1 - (2 * 2) / (M - 1);
-      const d = u > from ? w - edge[Math.round((1 - u) * (M - 1) / 2)] : (w - 0.7) * (u / from);
-      const sd = v < 0 ? -d : d;
+    /* and as if it were never quite square to them, or the bumps across a
+     * trail with the sun on its flank would have no dark side at all */
+    const slant = (v) => v / ((v < 0 ? -v : v) + 0.35);
+    const row = {
+      s, side, own, fore: slant(hx * sx + hz * sz), left: slant(hz * sx - hx * sz), p: [], bare: ground.bridged(s),
+    };
+    const half = course.halfAt(s);
+    const track = relief.trackAt(s);
+    const k = [KINDS[course.groundAt(s)] || KINDS.dirt, half, track];
+    for (const sd of acrossOf(tier, track, half, wr, wl)) {
       const px = x + hz * sd;
       const pz = z - hx * sd;
-      row.p.push({ x: px, y: ground.ribbon(s + e, sd, px, pz), z: pz, d: sd });
+      const up = relief.drawn(s, sd, told);
+      row.p.push({
+        x: px, y: ground.ribbon(s + e, sd, px, pz) + up, z: pz, d: sd, rut: told.rut, loose: told.loose, up,
+      });
     }
     row.k = k;
     return row;
   });
+  const M = rows[0].p.length;
   const out = [];
   let q = null;
   const wants = (row) => {
@@ -344,6 +385,7 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
         q.put(p.x, p.y, p.z, p.nx, p.ny, p.nz);
         q.at.push(p.d, row.k[1], row.k[2], row.s);
         q.kind.push(...row.k[0].map((v) => v * 255));
+        q.rel.push(Math.round(p.rut * 255), Math.round(p.loose * 255), Math.round((p.up + 0.06) * 1416), Math.max(0, Math.min(255, Math.round(128 + p.lit * 380))));
       }
     }
     return row.at;
@@ -361,6 +403,10 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
       const [ax, ay, az] = [b.x - a.x, b.y - a.y, b.z - a.z];
       const [bx, by, bz] = [l.x - m.x, l.y - m.y, l.z - m.z];
       const p = row.p[c];
+      /* how far the bump itself leans to the light, whatever the hill does */
+      const down = (b.up - a.up) / Math.max(0.1, fore.s - back.s);
+      const over = (l.up - m.up) / Math.max(0.05, l.d - m.d);
+      p.lit = -(down * row.fore + over * row.left);
       p.nx = ay * bz - az * by;
       p.ny = az * bx - ax * bz;
       p.nz = ax * by - ay * bx;
@@ -372,13 +418,17 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
     }
   });
   let from = -Infinity;
+  /* the last row of the metre's own, and what is drawn from those alone */
+  let key = null;
   for (let r = 0; r + 1 < rows.length; r += 1) {
     const a = rows[r];
     const b = rows[r + 1];
-    if (!q || a.s - from > length) {
+    if (!q || (a.own && a.s - from > length)) {
       q = new Sheet(1);
       q.from = a.s;
       from = a.s;
+      q.far = [];
+      q.both = [];
       out.push(q);
     }
     if (b.s === a.s) {
@@ -392,11 +442,12 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
           /* no wheel's groove down the face: the line is put out of reach */
           q.at.push(p.d, a.k[1], 9, a.s);
           q.kind.push(0, 0, a.k[0][2] * 255, 255);
+          q.rel.push(0, 0, 85, 128);
           return k;
         });
         /* the far bank's is the same corners the other way up, so one order
          * of them faces the gap from both sides */
-        q.idx.push(v[0], v[2], v[1], v[1], v[2], v[3]);
+        q.both.push(v[0], v[2], v[1], v[1], v[2], v[3]);
       }
       continue;
     }
@@ -406,35 +457,88 @@ export function trailMeshes(ground, material, { along = 1, across = 15, length =
       /* c runs right to left, so left is on the far side */
       q.idx.push(i + c, j + c, i + c + 1, i + c + 1, j + c, j + c + 1);
     }
+    if (a.own) {
+      key = a;
+    }
+    if (!b.own) {
+      continue;
+    }
+    const i0 = wants(key);
+    const by = M > 9 ? 2 : 1;
+    for (let c = 0; c + by < M; c += by) {
+      q.far.push(i0 + c, j + c, i0 + c + by, i0 + c + by, j + c, j + c + by);
+    }
     /* ITS SIDES, where it stands over the hill: an open bridge has a deck's
      * edge (./build.js) and air */
-    if (a.bare && b.bare) {
+    if (key.bare && b.bare) {
       continue;
     }
     for (const c of [0, M - 1]) {
-      const [p0, p1] = [a.p[c], b.p[c]];
+      const [p0, p1] = [key.p[c], b.p[c]];
       const g0 = hill(p0.x, p0.z);
       const g1 = hill(p1.x, p1.z);
       if (p0.y - g0 < 0.06 && p1.y - g1 < 0.06) {
         continue;
       }
       const side = c ? 1 : -1;
-      const P = course.points[Math.min(course.length, Math.round(a.s))];
+      const P = course.points[Math.min(course.length, Math.round(key.s))];
       const v = [[p0, p0.y], [p1, p1.y], [p0, Math.min(g0, p0.y) - 0.4], [p1, Math.min(g1, p1.y) - 0.4]].map(([p, y]) => {
         const k = q.put(p.x, y, p.z, P.hz * side, 0.15, -P.hx * side);
         /* cut earth, not the pale rim of the trail: the ground's own drawing
          * let down over the edge from inside it */
-        const w = a.k[1];
-        q.at.push(side * (0.7 * w - Math.min(1.4 * w, p.y - y)), w, 9, p === p0 ? a.s : b.s);
-        q.kind.push(0, a.k[0][1] * 255, a.k[0][2] * 255, 200);
+        const w = key.k[1];
+        q.at.push(side * (0.7 * w - Math.min(1.4 * w, p.y - y)), w, 9, p === p0 ? key.s : b.s);
+        q.kind.push(0, key.k[0][1] * 255, key.k[0][2] * 255, 200);
+        q.rel.push(0, 0, 85, 128);
         return k;
       });
       if (side > 0) {
-        q.idx.push(v[0], v[1], v[2], v[1], v[3], v[2]);
+        q.both.push(v[0], v[1], v[2], v[1], v[3], v[2]);
       } else {
-        q.idx.push(v[0], v[2], v[1], v[1], v[2], v[3]);
+        q.both.push(v[0], v[2], v[1], v[1], v[2], v[3]);
       }
     }
   }
-  return out.map((s) => s.mesh(material, 'trail'));
+  const parts = out.map((o) => {
+    const all = o.idx.length;
+    o.idx = o.idx.concat(o.both, o.far);
+    const mesh = o.mesh(material, 'trail');
+    const c = mesh.geometry.boundingSphere;
+    const part = {
+      mesh, near: all + o.both.length, from: all, far: o.both.length + o.far.length, on: -1, x: [], z: [],
+    };
+    /* a stretch of trail is long and bent: how far off it is, is how far its
+     * own line is, and not a ball round all of it */
+    for (let k = 0; k < o.at.length; k += 4 * M * 8) {
+      part.x.push(o.pos[(k / 4) * 3]);
+      part.z.push(o.pos[(k / 4) * 3 + 2]);
+    }
+    part.c = c;
+    mesh.geometry.setDrawRange(0, part.near);
+    return part;
+  });
+  return {
+    meshes: parts.map((p) => p.mesh),
+    frame(eye) {
+      for (let i = 0; i < parts.length; i += 1) {
+        const p = parts[i];
+        const cx = p.c.center.x - eye.x;
+        const cz = p.c.center.z - eye.z;
+        /* a little further to leave than to come back to */
+        const reach = near + (p.on === 1 ? 6 : 0);
+        let on = 0;
+        if (cx * cx + cz * cz < (reach + p.c.radius) * (reach + p.c.radius)) {
+          for (let k = 0; k < p.x.length && !on; k += 1) {
+            const dx = p.x[k] - eye.x;
+            const dz = p.z[k] - eye.z;
+            on = dx * dx + dz * dz < reach * reach ? 1 : 0;
+          }
+        }
+        if (on !== p.on) {
+          p.on = on;
+          p.mesh.geometry.setDrawRange(on ? 0 : p.from, on ? p.near : p.far);
+        }
+      }
+    },
+  };
 }

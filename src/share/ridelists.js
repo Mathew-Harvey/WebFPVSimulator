@@ -79,17 +79,14 @@ const KEPT = {
     return v && v.ms > 0 ? { ms: Math.round(v.ms), crashes: v.crashes || 0 } : null;
   },
   drift(l, way) {
-    const v = read(`webfpv.drive.best.v1.${l.id === 'built' ? YARD_DRIFT : l.id}${way === 'assist' ? '.assist' : ''}`);
+    const v = read(`webfpv.drive.best.v1.${l.id === 'built' ? YARD_DRIFT : l.run || l.id}${way === 'assist' ? '.assist' : ''}`);
     return v && v.total > 0 ? { points: Math.round(v.total * 10), crashes: 0 } : null;
   },
   surf(l, way) {
     const all = read('webfpv.surf.best.v1') || {};
-    if (l.id.startsWith('surf-')) {
-      const v = all[`${l.id.slice(5)}.${way}`];
-      return v > 0 ? { points: Math.round(v * 10), crashes: 0 } : null;
-    }
-    /* any other wave has one list, whatever the size of the day */
-    const v = Math.max(0, ...Object.entries(all).filter(([k, n]) => k.startsWith(`${l.id}:`) && k.endsWith(`.${way}`) && Number.isFinite(n)).map(([, n]) => n));
+    /* one size of wave counts, at every spot (src/game/surf.js, COUNTS), and
+     * Ryujin Point's marks are kept with no spot said (bestKey there) */
+    const v = all[`${l.track === 'surf' ? '' : `${l.track}:`}heavy.${way}`];
     return v > 0 ? { points: Math.round(v * 10), crashes: 0 } : null;
   },
 };
@@ -132,7 +129,8 @@ export function cardBests(ring = FREE.car) {
   const hills = ALL_LISTS.filter((l) => l.game === 'bike');
   put('mg-dhsteps', hills.map((l) => bestOf([l])).find(Boolean), (v, l) => `ride ${v}, ${l.name}`);
   put('mg-gtring', bestOf(ALL_LISTS.filter((l) => l.id === ring)), (v, l) => `lap ${v}, ${l.name}`);
-  put('mg-surf', bestOf(ALL_LISTS.filter((l) => l.track === FREE.surf)), (v) => `heat ${v}`);
+  /* and so is a heat: of the first spot there is one at */
+  put('mg-surf', ALL_LISTS.filter((l) => l.game === 'surf').map((l) => bestOf([l])).find(Boolean), (v, l) => `heat ${v}, ${l.name}`);
   let run = bestOf(ALL_LISTS.filter((l) => l.game === 'drift'));
   try {
     const st = globalThis.localStorage;

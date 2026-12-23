@@ -1352,14 +1352,14 @@ export function createTogether(shell) {
    * a number (flowSeq), so one the pilot cancelled, or left for another,
    * is not finished for them when the board's answer lands.
    */
-  async function joinFlow(code, invite = '', { pressed = false, own = null } = {}) {
+  async function joinFlow(code, invite = '', { pressed = false, own = null, been = '' } = {}) {
     const c = normaliseCode(code);
     if (!c) {
       sheetCant('notFound', { code });
       return;
     }
     if (!online) {
-      gate(() => joinFlow(c, invite, { pressed, own }));
+      gate(() => joinFlow(c, invite, { pressed, own, been }));
       return;
     }
     sheetConnecting({ code: c, step: 0 });
@@ -1400,11 +1400,16 @@ export function createTogether(shell) {
       sheetJoin(r, invite);
       return;
     }
-    joinNow(r, invite);
+    joinNow(r, invite, been);
   }
 
-  /* After the pilot has said yes to this room. */
-  function joinNow(r, invite) {
+  /* After the pilot has said yes to this room. `been`: the map this page
+   * was loaded for on the way in, if it was. Still on another one, the map
+   * is not in this copy (a newer page's, a Steam one, a track taken off the
+   * board), and sent there again it loaded, found the same and was sent
+   * again, twice a second for as long as the tab was open. So that is said,
+   * once. A room that moved in the meantime is a new map and is gone to. */
+  function joinNow(r, invite, been = '') {
     const here = heldRoom();
     if (here && here.code === r.code) {
       /* Their own room, pressed in Open rooms or reached by its link. It
@@ -1414,7 +1419,11 @@ export function createTogether(shell) {
       return;
     }
     leaveFirst(`Joining ${r.name} takes you out of this room. The others carry on without you.`, () => gate(() => {
-      if (!sameWorld(r) || !sameCraft(r)) {
+      if (been === r.map && !sameWorld(r)) {
+        sheetCant('noWorld', { code: r.code, room: r });
+        return;
+      }
+      if (!sameWorld(r) || (!sameCraft(r) && been !== r.map)) {
         travel(r, invite);
         return;
       }
@@ -1499,7 +1508,9 @@ export function createTogether(shell) {
   function travel(r, invite, own = false) {
     sheetConnecting({ code: r.code, room: r, step: 2 });
     try {
-      writeJoinToken(window.sessionStorage, { code: r.code, invite, own: own ? r : null }, Date.now());
+      writeJoinToken(window.sessionStorage, {
+        code: r.code, invite, own: own ? r : null, map: r.map,
+      }, Date.now());
     } catch (e) {
       /* No session storage: the card asks once more after the reload. */
     }
@@ -7072,7 +7083,7 @@ export function createTogether(shell) {
     } catch (e) {
       token = null;
     }
-    joinFlow(a.code, a.invite || (token ? token.invite : ''), { pressed: Boolean(token), own: token ? token.own : null });
+    joinFlow(a.code, a.invite || (token ? token.invite : ''), { pressed: Boolean(token), own: token ? token.own : null, been: (token && token.map) || '' });
   }
 
   /* ---------------------------------------------------------------- */

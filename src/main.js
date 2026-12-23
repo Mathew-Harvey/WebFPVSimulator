@@ -156,6 +156,9 @@ import { setLifeScale } from './ui/scorehud.js';
 import { drawn } from './render/whendrawn.js';
 import { planStages, moduleCounter, yieldToPaint } from './ui/loading.js';
 import { pollPadRow, setPadSource } from './ui/padkeys.js';
+import {
+  Parked, QUIET_MS, reading, roundOf, stillOut,
+} from './game/rideround.js';
 import { loadSim, simErrorName, SIM_OK, SIM_ERR_BAD_ARG } from '../tests/lib/simmod.js';
 
 /*
@@ -5081,6 +5084,7 @@ export async function boot({ loading, bootStart, mapId }) {
   /* Who in the room is on a bike, by id, for the round's table; and the
    * turn from a bike's nose to a quad's, for the camera that watches. */
   const mpRiders = new Set();
+  const mpParked = new Parked();
   const watchQuat = new THREE.Quaternion();
   const BIKE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
   const mpDraw = (id, pose, pilot) => {
@@ -5094,8 +5098,14 @@ export async function boot({ loading, bootStart, mapId }) {
       ? fightView.roomPilot(fightGame, id, pilot) : pilot;
     /* On a bike (src/game/ride.js), and this map has them: the bike is the
      * map's to draw. Off one, and this page riding: another lens on it. */
+    /* A rider nothing has been heard of is off the road, for the eye and for
+     * the bumper: in a menu, in another tab, or gone (QUIET_MS). Not handed
+     * to the map this frame, they are swept off it, which is what every one of
+     * the four games asks before it hits, tows or races anybody. Their name
+     * stays a moment, dimmed, and then goes too. */
+    const gone = Boolean(pose.ride) && pose.quiet > QUIET_MS;
     if (pose.ride) {
-      if (view && view.downhill) {
+      if (view && view.downhill && !gone) {
         /* A surfer is sent as a place on a wave: back in the sea first. */
         if (view.downhill.unwire) {
           view.downhill.unwire(pose);
@@ -5116,8 +5126,10 @@ export async function boot({ loading, bootStart, mapId }) {
     const d2 = dx * dx + dy * dy + dz * dz;
     /* The host's tag stays up however far: in a streamer room, the one the
      * viewers came to find. So does the tag of the pilot being watched. */
-    mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
-      ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, ovOn && ovKeep && ovPick && id !== ovPick);
+    if (!gone || pose.quiet < 5000 || ovOn || id === watchId) {
+      mpCraft.add(id, pose, drawnAs, d2, ovOn || id === mpHostId || id === watchId || drawnAs.pin === true,
+        ovOn && ovPlaces ? (ovPlaces.get(id) || 0) : 0, ovOn && id === ovPick, gone || (ovOn && ovKeep && ovPick && id !== ovPick));
+    }
     if (ovField) {
       ovField.note(id, pose.px, pose.py, pose.pz, pose.cut, ovNow);
     }
@@ -5524,9 +5536,15 @@ export async function boot({ loading, bootStart, mapId }) {
     mpHx = eye.x;
     mpHy = eye.y;
     mpHz = eye.z;
-    const w = flying && rideGame && !rideFilm() ? rideGame.wire() : null;
+    /* A rider's place is told with the menu up as well, for as long as they
+     * are still moving: a room's sea and its race do not stop for one of them,
+     * and a car that froze in mid corner was a wall for the one behind. At
+     * rest with a page up, or the game paused, it is told no more (Parked). */
+    const w = rideGame && !rideFilm() && same && (inAir || ui.screen === 'paused') ? rideGame.wire() : null;
     if (w) {
-      session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      if (!mpParked.at(w, !inAir || reading(rideGame), nowWall)) {
+        session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
+      }
     } else if (flying) {
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
@@ -12589,6 +12607,8 @@ export async function boot({ loading, bootStart, mapId }) {
     rideGame.dispose();
     rideGame = null;
     rideView = null;
+    /* off and on again before GO is a new place at the gate */
+    rideRoundN = '';
     poseLock = false;
     camOverride = null;
     ui.riding = false;
@@ -12811,7 +12831,11 @@ export async function boot({ loading, bootStart, mapId }) {
   /* A room's rounds, for a rider: back to the top when one is counted in,
    * and the gate drops at GO. And, once a room, how to get on a bike. */
   const roomSea = () => ((performance.now() - together.boardToLocal(0)) / 1000) % 5400;
-  let rideRoundN = -1;
+  /* The round this rider has been counted into: the room, the round's number
+   * and its GO. The number alone was not enough: every room starts at one,
+   * and so does a room the board has rebuilt, so the first race of the next
+   * room looked like one this page had been in. */
+  let rideRoundN = '';
   let rideToldRoom = '';
   let rideTellAt = 0;
   function rideRoom() {
@@ -12822,6 +12846,7 @@ export async function boot({ loading, bootStart, mapId }) {
       view.downhill.clock.share = room ? roomSea : null;
     }
     if (!room || !view || !view.downhill) {
+      rideRoundN = '';
       return;
     }
     if (rideGame && rideToldRoom !== room.code) {
@@ -12840,8 +12865,9 @@ export async function boot({ loading, bootStart, mapId }) {
     if (!rideGame || !st) {
       return;
     }
-    if (st.phase === 'count' && st.n !== rideRoundN) {
-      rideRoundN = st.n;
+    const round = `${room.code}|${st.n}|${st.goAt}`;
+    if (st.phase === 'count' && round !== rideRoundN) {
+      rideRoundN = round;
       rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }

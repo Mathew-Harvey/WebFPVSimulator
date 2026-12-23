@@ -354,6 +354,9 @@ export class RoomSession {
     for (const r of this.remotes.values()) {
       const pilot = this.link.pilots.get(r.id) || this.link.bots.get(r.id);
       if (pilot && r.sample(t, this.scratch)) {
+        /* how long ago the last word from them was, for whoever draws a
+         * rider that must not stand on the road unheard of */
+        this.scratch.quiet = t - r.lastArrival;
         draw(r.id, this.scratch, pilot);
       }
     }

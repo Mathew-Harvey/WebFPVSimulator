@@ -58,7 +58,7 @@ const CSS = `
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
-.gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); background: var(--amber); }
+.gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }

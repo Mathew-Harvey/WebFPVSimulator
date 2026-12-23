@@ -17309,8 +17309,20 @@ export class Ui {
    * the pilot's own tracks, which the board has never seen, are made in
    * the same shape and pinned at the head of the pilots' half.
    */
+  /* The maps this player has saved in the builder, beside the one on its
+   * canvas, which is Your map's own card. */
+  savedMaps() {
+    const shelf = this.pickerShelf();
+    const seated = ownMapId();
+    return listTracks('full', 'freestyle').filter((t) => !t.preset && t.id !== seated).flatMap((t) => {
+      const [e] = this.pickerLib.entriesFrom({ worlds: [{ id: t.id, name: t.name, note: 'Yours, saved in this browser.', thumb: '' }] });
+      return e ? [{ ...e, key: `saved:${t.id}`, shelf, official: false, pin: true, stamp: 'Yours', item: { action: `saved:${t.id}`, label: t.name } }] : [];
+    });
+  }
+
   pickerEntries() {
     const board = boardOrigin();
+    const cars = Boolean(this.fightPick && this.fightPick.game === 'cars');
     const shelf = this.pickerShelf();
     const out = [];
     const cls = airframeById(this.settings.airframe).trackClass;
@@ -17375,6 +17387,14 @@ export class Ui {
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
          * recommended arenas (ARENA_PICKS). */
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
+        if (cars) {
+          /* a car goes where players built, and theirs come first */
+          if (id === 'built') {
+            out.push({ ...e, key: it.action, official: false, pin: true, stamp: own ? 'Yours' : '', item: it });
+            out.push(...this.savedMaps());
+          }
+          continue;
+        }
         out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
       } else if (it.boardMap) {
         const m = it.boardMap;
@@ -17551,6 +17571,8 @@ export class Ui {
         return 'Too small for a car';
       }
       doc = it.course && it.course.kind === 'local' ? (loadTrack(it.course.track.id) || {}).doc : null;
+    } else if (String(it.action).startsWith('saved:')) {
+      doc = (loadTrack(it.action.slice(6)) || {}).doc;
     } else if (it.action === 'map:built') {
       doc = (readAutosave('full', 'freestyle') || {}).doc;
     } else if (!String(it.action).startsWith('boardmap:')) {
@@ -17752,6 +17774,10 @@ export class Ui {
         return;
       }
       this.dogfight = null;
+      if (String(entry.item.action).startsWith('saved:')) {
+        this.driveLocal(entry.item.action.slice(6), this.fightPick.wheels);
+        return;
+      }
       this.rideAsk = true;
       this.rideWheels = this.fightPick.wheels;
     }
@@ -18234,6 +18260,8 @@ export class Ui {
    * is for now, and the way out of it. Built once, shown and hidden.
    */
   paintHostPick() {
+    /* a car wants none of the quad's own rows, tabs or rooms: index.html */
+    document.body.classList.toggle('is-carpick', Boolean(this.fightPick && this.fightPick.game === 'cars'));
     const on = Boolean(this.hostPick || this.fightPick) && isCardScreen(this.screen) && Boolean(this.pickerHost && this.pickerHost.isConnected);
     if (!this.hostBand) {
       this.hostBand = el('div', 'host-band');
@@ -25298,6 +25326,9 @@ export class Ui {
   }
 
   pickerQuadOf(entry) {
+    if (this.fightPick && this.fightPick.game === 'cars') {
+      return null;
+    }
     const key = this.pickerQuadKey(entry);
     if (!key || this.roomInfo) {
       return null;

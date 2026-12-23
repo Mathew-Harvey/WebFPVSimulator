@@ -26,7 +26,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { trf } from '../../i18n/i18n.js';
+import { tr, trf } from '../../i18n/i18n.js';
 import {
   P, POSE, lerpPose, poseOf,
 } from '../../car/drawncar.js';

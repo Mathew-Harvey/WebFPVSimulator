@@ -27,6 +27,8 @@ scripts/gt-survey/NAME.json:
                 colours by letter in the order they come: r red, w white,
                 g green, y yellow, b blue, k black, c bare concrete. 'high' is
                 one that stands up, a sausage, behind or instead of a flat one
+  kerbgap       [[side, s0, s1, metres], ...] where a kerb stands off the white
+                line with tarmac between
   pave          [[side, s0, s1, wide], ...] tarmac past the edge, this wide
   gravel        [[side, s0, s1, from], ...] gravel from this far past the edge
                 as far as the wall
@@ -45,6 +47,8 @@ scripts/gt-survey/NAME.json:
   corner        [[s, name], ...] where each corner is tightest, and what WE
                 call it
   bank          [[s0, s1, slope], ...] where the survey cannot see the camber
+  height        [[s, metres], ...] the road's height where the ground survey
+                is plainly wrong, a line between two of them
   bridged       [[s0, s1], ...] where the road is on a bridge, and the ground
                 survey sees what is under it
 

@@ -152,7 +152,8 @@ export function press(text, act, cls = '') {
  *   more   [{ label, act }]: the white ones under it
  *   lists  { list, way }: the world list this page is about, by the track
  *          picked and the help it is set to. The Leaderboard button is put
- *          last by this file, for every game alike, where there are lists.
+ *          before the last by this file, for every game alike, where there
+ *          are lists.
  *   keys   the controls, for the hands this player has
  *
  * `back` is what Escape and B do, or nothing. `turned` is told each time a
@@ -185,7 +186,8 @@ export class SetupSheet {
     const s = this.read();
     const more = [...(s.more || [])];
     if (s.lists && hasLists(STEAM_EDITION)) {
-      more.push({ label: 'Leaderboard', act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
+      /* before the last of them: filming is last in every game */
+      more.splice(-1, 0, { label: 'Leaderboard', act: () => import('./listpage.js').then((m) => m.openLists(s.lists)).catch((e) => console.warn('lists: the page did not load', e)) });
     }
     s.more = more;
     this.s = s;

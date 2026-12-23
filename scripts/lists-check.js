@@ -257,6 +257,13 @@ try {
   await until("return /for Japan/.test(document.querySelector('.ride-b-foot').textContent);");
   const flagged = await fetch(`${AT}/api/rides?hill=dhsteps&flag=JP&name=Wren%20Hart`).then((r) => r.json());
   check('a flag picked after the post is on the row, and the row is the same one', flagged.me.flag === 'JP' && flagged.total === 13 && /You are 4 of 13 in the world and 1 of \d for Japan\./.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
+  for (const [w, h, m] of [...SIZES, [1024, 600]]) {
+    await size(w, h, m);
+    await sleep(150);
+    const wide = await ev("const t = document.querySelector('.ride-b-tabs'); const r = document.querySelector('#res').getBoundingClientRect(); const l = t.lastChild.getBoundingClientRect(); return [t.childElementCount, t.scrollWidth - t.clientWidth, Math.round(r.right - l.right)];");
+    check(`the lists and the Leaderboard are in one row at ${w} by ${h}, with a flag's own too`, wide[0] === 4 && wide[1] <= 1 && wide[2] >= 0, wide.join());
+  }
+  await size(1280, 720);
   /* a slower run than the best that is not up there */
   await ev("localStorage.removeItem('webfpv.ride.mine.v1'); localStorage.setItem('webfpv.pilot.name', 'Slow Coach'); return 1;");
   await mount({ best: 90500, run: 99000 });

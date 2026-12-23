@@ -87,3 +87,22 @@ our own names; and maps and tracks players made are never locked.
   and last frames both good stills. It is fetched when its track is picked and
   never before. The Steam edition does not carry them.
 - `npm run check:steamlock` holds all of that, and `-- --teasers` the videos.
+
+## With friends
+
+- A room opened from a game's card has `game: 'drift'` whatever the game, and
+  the board holds one round for all of them. A round is a race when the start
+  says `kind: 'race'`, with `ms`, how long it may be at most: `roundOf` in
+  `src/game/rideround.js` works it out from the map's `downhill` (`laps` and the
+  length for a circuit, the heat for a break, the hill for the bikes). It ends
+  when everybody in it is home, out or gone. Without `kind` it is a film take.
+- A friend lands on the game's set up page, where Film from a quad is a button.
+  A round counted in takes the page down by itself (`gate`).
+- `stillOut(ride)` says whether this player has still to finish, and
+  `reading(ride)` whether one of the game's pages is up. A game with a new state
+  name says so there.
+- A start over a race that is on is asked first. Whoever comes in during one is
+  told about how long it has left.
+- While this page is in a game, the room's banner stands on the room's own card
+  at the top right, and only its headline shows over a page. The top middle is
+  the game's.

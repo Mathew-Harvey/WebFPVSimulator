@@ -3448,6 +3448,7 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
     together.driftReady(Boolean(g.film));
+    g.wheel = rideGame && !rideFilm() ? (rideOut() ? 2 : 1) : 0;
     const st = together.takeDrift();
     if (st) {
       g.heard(st, together.boardToLocal);
@@ -5350,6 +5351,17 @@ export async function boot({ loading, bootStart, mapId }) {
     overviewState: () => ({
       pick: ovPick, keep: ovKeep, trail: ovTrail, flying: Boolean(watchCam && watchCam.on && ovOn),
     }),
+    /* The game on the ground this page is in: 0 for a quad, 1 out in it, 2
+     * with one of its pages up, 3 watching a film of it. */
+    ride: () => (!rideGame || rideFilm() ? 0 : (document.body.classList.contains('is-film') ? 3 : (reading(rideGame) ? 2 : 1))),
+    /* And what a room that moves to another track carries of it. */
+    rideAs: () => (rideGame && !rideFilm() ? (view && view.downhill && view.downhill.wheels === 'drift' ? 'drift' : 'ride') : (roomRound() ? 'quad' : '')),
+    /* Whether somebody else in the room is, for the room's page. */
+    rides: (id) => mpRiders.has(id),
+    stillOut: () => rideOut(),
+    /* What a start is here: a race and how long it may be, or null for a
+     * round with nobody in it but quads. */
+    round: () => (view && view.downhill && (rideGame || mpRiders.size > 0 || view.downhill.kind !== 'drift') ? roundOf(view.downhill) : null),
     /* The pilot's height over whatever is under them, for the pilot card,
      * in real metres as the OSD prints its own (hudLifeScale). */
     heightAt: (x, y, z) => (view ? (y - view.height(x, z, y, y)) / hudLifeScale() : 0),
@@ -5546,6 +5558,8 @@ export async function boot({ loading, bootStart, mapId }) {
         session.uplink(w.x, w.y, w.z, w.qx, w.qy, w.qz, w.qw, Boolean(w.grab), mpResets, 0x20 | (w.air ? 0x40 : 0) | (w.down ? 0x80 : 0));
       }
     } else if (flying) {
+      /* so that getting in is always told, parked where it was before or not */
+      mpParked.since = nowWall;
       const q = shell.quad.quaternion;
       /* Motor RPM, signed in 3D mode (src/native/sim_abi.h). */
       const spinning = Boolean(stateCurr) && Math.abs(stateCurr[14]) + Math.abs(stateCurr[15])
@@ -12116,11 +12130,11 @@ export async function boot({ loading, bootStart, mapId }) {
      * timer also calls: the voice is opened by a gesture or not at all. */
     lapVoice.prime();
     /* On a bike in a room, the ride's own keys come first: V is its cameras
-     * and Q its whip. And B is on or off the bike, for anybody in a room on
-     * a downhill course. */
-    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && together && together.room && together.room()
-      && !(together.sheetUp && together.sheetUp())) {
-      if (code === 'KeyB' && !repeat && !(rideGame && rideGame.busy())) {
+     * and Q its whip. And B is on or off the bike, for anybody on a course
+     * with one to get on, alone as well as in a room, as the pause's rows and
+     * the line under the takeoff have always said it is. */
+    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && !(together && together.sheetUp && together.sheetUp())) {
+      if (code === 'KeyB' && !repeat && rideOffered() && !(rideGame && rideGame.busy())) {
         if (rideGame) {
           rideStop();
         } else {
@@ -12128,7 +12142,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
+      if (rideGame && together && together.room && together.room() && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -12600,6 +12614,16 @@ export async function boot({ loading, bootStart, mapId }) {
     auto: Boolean(ui.settings.autoPost),
     ask: () => ui.askName({ title: 'Your name', detail: 'A place on the public board needs a name. It stays in this browser.' }),
   })).catch((e) => console.warn('ride: the board did not load', e));
+  /* Whether there is anything here to get on. Not where another game has the
+   * map: a room of Goats or Quad Ball on a circuit was told to press B, and
+   * one press took a player out of the match and into a car. */
+  function rideOffered() {
+    const room = together && together.room ? together.room() : null;
+    if (room) {
+      return !room.game || room.game === 'drift';
+    }
+    return !fightGame || fightKind === 'drift';
+  }
   function rideStop() {
     if (!rideGame) {
       return;
@@ -12715,10 +12739,12 @@ export async function boot({ loading, bootStart, mapId }) {
       });
       ui.riding = true;
       document.body.classList.add('is-riding');
-      /* The page before the ride, on the way in: not in a room, where a round
-       * may be about to drop its gate, and not when the same rider is put back
-       * on the same hill after a graphics setting. */
-      if (rideGame.setUp && !rideAgain && !(together && together.room && together.room())) {
+      /* The page before the ride, on the way in, alone and with friends: a
+       * round counted in takes it down by itself (gate). Not over a round that
+       * is being counted or is on, and not when the same rider is put back on
+       * the same hill after a graphics setting. */
+      const st = roomRound();
+      if (rideGame.setUp && !rideAgain && !(st && (st.phase === 'count' || st.phase === 'live'))) {
         rideGame.setUp();
       }
       rideAgain = false;
@@ -12836,6 +12862,70 @@ export async function boot({ loading, bootStart, mapId }) {
    * and so does a room the board has rebuilt, so the first race of the next
    * room looked like one this page had been in. */
   let rideRoundN = '';
+  /* The board's round, in a room whose game is one a rider is in; or null. */
+  const roomRound = () => (fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null);
+  const roundKey = (room, st) => `${room.code}|${st.n}|${st.goAt}`;
+  /* Whether this page's rider is still to come home in the round that is on. */
+  function rideOut() {
+    const room = together && together.room ? together.room() : null;
+    const st = roomRound();
+    return Boolean(room && st && rideGame && !rideFilm() && rideRoundN === roundKey(room, st) && stillOut(rideGame));
+  }
+  /*
+   * WHERE A FRIEND LANDS. A room opened from a game's card is people driving,
+   * surfing or riding, and whoever joined it was put down beside them on a
+   * quad, told how to take off. They land in the game now, on its set up page,
+   * where Film from a quad is one of the buttons. On the drift cars' own maps
+   * a room is as often a film shoot, so there it is the host who says: a host
+   * at the wheel, or everybody stays on their quads. Whoever has taken off is
+   * left alone, and a room that moves to another track takes each of its
+   * people as they were (`as`, together.js moved).
+   */
+  let rideLand = null;
+  function rideLanding(room) {
+    rideLand = together.takeLanding() || rideLand;
+    if (!rideLand) {
+      return;
+    }
+    if (rideGame || rideLand.code !== room.code || rideLand.as === 'quad' || room.game !== 'drift') {
+      rideLand = null;
+      return;
+    }
+    if (mode !== 'flight' || ui.screen !== 'flight') {
+      return;
+    }
+    const now = performance.now();
+    rideLand.until = rideLand.until || now + 12000;
+    if (!landed || now > rideLand.until) {
+      rideLand = null;
+    } else if (rideLand.as || view.downhill.kind !== 'drift' || mpRiders.has(mpHostId) || together.surfMark(mpHostId)) {
+      ui.rideWheels = rideLand.as === 'drift' ? 'drift' : '';
+      ui.rideAsk = true;
+      rideLand = null;
+    }
+  }
+  /* A race that is on without this pilot is said once, a moment after they
+   * can see it: to whoever has just come in, and to a filmer who gets in a car
+   * in the middle of it. */
+  let rideLateN = '';
+  let rideLateAt = 0;
+  function rideLate(room, st) {
+    const round = roundKey(room, st);
+    if (st.phase !== 'live' || st.kind === 'film' || rideLateN === round || rideRoundN === round || mode !== 'flight' || ui.screen !== 'flight') {
+      rideLateAt = 0;
+      return;
+    }
+    const who = together.ribbonWho();
+    if (!rideGame && who && (st.rows || []).some((q) => q.id === who.you)) {
+      return;
+    }
+    rideLateAt = rideLateAt || performance.now() + 4500;
+    if (performance.now() > rideLateAt) {
+      rideLateAt = 0;
+      rideLateN = round;
+      together.raceOn();
+    }
+  }
   let rideToldRoom = '';
   let rideTellAt = 0;
   function rideRoom() {
@@ -12849,10 +12939,11 @@ export async function boot({ loading, bootStart, mapId }) {
       rideRoundN = '';
       return;
     }
+    rideLanding(room);
     if (rideGame && rideToldRoom !== room.code) {
       rideToldRoom = room.code;
     }
-    if (rideToldRoom !== room.code && mode === 'flight' && ui.screen === 'flight') {
+    if (rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */
       rideTellAt = rideTellAt || performance.now() + 9000;
       if (performance.now() > rideTellAt) {
@@ -12861,13 +12952,13 @@ export async function boot({ loading, bootStart, mapId }) {
         mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
-    const st = fightGame && fightGame.room && fightKind === 'drift' ? fightGame.state : null;
-    if (!rideGame || !st) {
+    const st = roomRound();
+    if (!st) {
       return;
     }
-    const round = `${room.code}|${st.n}|${st.goAt}`;
-    if (st.phase === 'count' && round !== rideRoundN) {
-      rideRoundN = round;
+    rideLate(room, st);
+    if (rideGame && st.phase === 'count' && rideRoundN !== roundKey(room, st)) {
+      rideRoundN = roundKey(room, st);
       rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }

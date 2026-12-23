@@ -747,15 +747,29 @@ export const TOGETHER_CSS = `
 @media (min-width: 761px) and (max-width: 1279px) {
   #tg .tg-banner { left: calc((100% - min(360px, 40vw) - 12px) / 2); max-width: min(760px, calc(100% - min(360px, 40vw) - 54px)); }
 }
-/* over a game's own set up page it would lie on the rows: the foot of the
- * page, on the side the sheet is not */
-body.is-setup #tg .tg-banner { left: auto; right: 28px; top: auto !important; bottom: 28px; transform: none; animation: none; max-width: min(560px, calc(100% - 620px)); }
-@media (max-width: 960px) { body.is-setup #tg .tg-banner { max-width: 46%; } }
 #tg .tg-banner > div { min-width: 0; }
 #tg .tg-banner.mint { background: var(--mint); }
 #tg .tg-banner b { font: 900 italic 18px var(--ui); display: block; }
 #tg .tg-banner small { font-size: 14px; font-weight: 700; color: var(--quiet); }
 @keyframes tg-drop { from { transform: translate(-50%, -30px); opacity: 0; } }
+/* While this page drives, surfs or rides (placeForRide in together.js) the
+ * upper middle is the game's: its countdown, its calls and its results. The
+ * room's banner stands on the room's own card, and its toast under that. */
+#tg .tg-layer.riding .tg-banner {
+  left: auto; right: 14px; top: 92px !important; transform: none; animation: none; gap: 8px; flex-wrap: wrap; z-index: 2;
+  padding: 6px 12px 6px 6px; border-width: 3px; box-shadow: 4px 4px 0 var(--ink); width: min(300px, 40vw); max-width: none;
+}
+#tg .tg-layer.riding .tg-banner > div { flex: 1 1 0; }
+#tg .tg-layer.riding .tg-banner canvas { width: 34px; height: 34px; }
+#tg .tg-layer.riding .tg-banner b { font-size: 15px; line-height: 1.15; }
+#tg .tg-layer.riding .tg-banner small { display: block; font-size: 12px; line-height: 1.25; }
+#tg .tg-layer.riding.ridepage .tg-banner small, #tg .tg-layer.riding.ridepage .tg-banner .btn { display: none; }
+#tg .tg-layer.ridefilm .roomchip, #tg .tg-layer.ridefilm .tg-banner { display: none; }
+#tg:not(.has-modal) .tg-layer.riding .toast {
+  left: auto; right: 14px; top: 156px; bottom: auto; transform: none; animation: none; max-width: min(300px, 40vw); padding: 7px 12px; font-size: 13px;
+}
+/* The room's lines stand over the game's map, clear of the order above. */
+#tg .tg-layer.riding .log { bottom: clamp(150px, 30vh, 220px); }
 /* A banner that offers something takes a press: the callout's Watch. */
 #tg .tg-banner.offers { pointer-events: auto; }
 #tg .tg-banner.offers .btn { flex: none; }

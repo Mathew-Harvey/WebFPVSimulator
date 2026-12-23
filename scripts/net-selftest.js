@@ -514,9 +514,9 @@ console.log('room links');
   check('a stored invite that is not one is dropped', same(takeJoinToken(store, 'K7QX2M', 1200), { code: 'K7QX2M', invite: '', own: null }));
   /* The map a reload was for: a page that comes up on another one has been
    * sent already, and says so instead of going round again (joinNow). */
-  writeJoinToken(store, { code: 'K7QX2M', invite, map: 'gtparco', quad: true }, 1000);
+  writeJoinToken(store, { code: 'K7QX2M', invite, map: 'gtparco', as: 'quad' }, 1000);
   check('a press says which map it was carried to, and that its pilot films', same(takeJoinToken(store, 'K7QX2M', 1200), {
-    code: 'K7QX2M', invite, own: null, map: 'gtparco', quad: true,
+    code: 'K7QX2M', invite, own: null, map: 'gtparco', as: 'quad',
   }));
   /* The way back into the pilot's own room from another world (backToRoom
    * in together.js): the press says whose room it is, with what the

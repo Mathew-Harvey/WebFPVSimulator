@@ -216,13 +216,14 @@ function ownRoomOf(raw) {
  * when it is the one the pilot is in already, and going back to. `map`: the
  * world the reload is for, so a page that comes up on another one knows it
  * has been sent already and is not sent again (travel in together.js).
- * `quad`: they were filming from one, in a room whose others drive. */
+ * `as`: what they were in when the room moved, for a room whose map is a
+ * game on the ground, 'ride', 'drift' (the drift cars on a circuit) or 'quad'. */
 export function writeJoinToken(storage, {
-  code, invite = '', own = null, map = '', quad = false,
+  code, invite = '', own = null, map = '', as = '',
 }, now) {
   try {
     storage.setItem(JOIN_TOKEN_KEY, JSON.stringify({
-      code, invite, at: now, ...(ownRoomOf(own) ? { own: ownRoomOf(own) } : {}), ...(map ? { map } : {}), ...(quad ? { quad: true } : {}),
+      code, invite, at: now, ...(ownRoomOf(own) ? { own: ownRoomOf(own) } : {}), ...(map ? { map } : {}), ...(as ? { as } : {}),
     }));
     return true;
   } catch (e) {
@@ -252,6 +253,6 @@ export function takeJoinToken(storage, code, now) {
     invite: INVITE_RE.test(t.invite || '') ? t.invite : '',
     own: ownRoomOf(t.own),
     ...(typeof t.map === 'string' && t.map ? { map: t.map.slice(0, 64) } : {}),
-    ...(t.quad === true ? { quad: true } : {}),
+    ...(['ride', 'drift', 'quad'].includes(t.as) ? { as: t.as } : {}),
   };
 }

@@ -438,7 +438,8 @@ export const SET = [
  *   lift     the fastest its lip throws anybody up, m/s, or 0 for as ever
  *   panel    what its judges came to see, a kind of move and how much more it
  *            is worth here than it is at Ryujin Point: the barrel at a slab,
- *            the drop on a mountain
+ *            the drop on a mountain. By the name of a size, what is otherwise
+ *            on a day of that size: a wave is marked for what can be done on it
  *   bots     what the surfers out there do otherwise than at Ryujin Point
  * A size may have two more of its own, for the board that is taken out on it:
  *   glide    how much of a hull's drag is left: a wave the height of a house

@@ -193,6 +193,41 @@ const KINDS = {
       return P.bake();
     },
   },
+  /* The long open boat of the old prints: eight men at the oars, their heads
+   * down, a bow that stands up out of the sea and a sail's worth of wood in it. */
+  wasen: {
+    size: [11.4, 2.1, 1.9],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      const side = [0xd8a462, 0xc58a4c, 0xe0b678][paint % 3];
+      P.add(hull({
+        L: 11.4, B: 2.1, up: 0.62, down: 0.4, side, band: 0x7a4a2a, inside: 0xb98450, floor: 0.12, n: low ? 8 : 14, rise: 1.9, full: 0.34,
+      }));
+      /* the beams across her, their ends proud of the side */
+      for (const x of [-3.7, -1.9, -0.1, 1.7]) {
+        P.add(block(0.16, 0.1, 2.3, 0.03, 0x7a4a2a), [x, 0.66 + Math.max(0, x) * 0.05, 0]);
+      }
+      const coat = [C.navy, 0x2f5d9c, 0x24346a];
+      for (let i = 0; i < 4; i += 1) {
+        for (const s of [-1, 1]) {
+          const x = -4 + i * 1.8;
+          if (low && (i + (s > 0 ? 1 : 0)) % 2) {
+            continue;
+          }
+          const o = { round: low ? 5 : 8, along: 3, caps: low ? 1 : 2 };
+          /* bent over the oar */
+          P.tube(coat[(i + (s > 0 ? 1 : 0)) % 3], [[x, 0.4, s * 0.42], [x + 0.06, 0.78, s * 0.42], [x + 0.34, 1.06, s * 0.42]], [0.19, 0.2, 0.12], o);
+          P.tube(C.skin, [[x + 0.36, 1.08, s * 0.42], [x + 0.46, 1.24, s * 0.42]], [0.08, 0.1], { ...o, along: 1 });
+          P.tube(i % 2 ? C.white : C.hair, [[x + 0.42, 1.24, s * 0.42], [x + 0.46, 1.32, s * 0.42]], [0.105, 0.07], { ...o, along: 1 });
+          P.tube(C.skin, [[x + 0.3, 1, s * 0.52], [x + 0.62, 0.92, s * 0.62], [x + 0.86, 0.9, s * 0.72]], [0.055, 0.045, 0.04], { ...o, along: 2 });
+          P.tube(0x8a5a32, [[x + 0.8, 1, s * 0.34], [x + 0.5, 0.6, s * 1.4], [x - 0.3, -0.14, s * 3.3]], [0.035, 0.04, 0.07], { round: 5, along: 3, flat: 0.6 });
+        }
+      }
+      hand(P, -5, 0.32, 0, 0, 1 + paint, low);
+      P.tube(0x8a5a32, [[-4.6, 1.35, 0.2], [-6.2, 0.7, 0.35], [-8.2, -0.3, 0.5]], [0.04, 0.05, 0.1], { round: 5, along: 2, flat: 0.5 });
+      return P.bake();
+    },
+  },
   /* A sport fisher: a cabin, a flying bridge, and outriggers. */
   cruiser: {
     size: [13, 4.2, 5.4],
@@ -450,21 +485,134 @@ const KINDS = {
 };
 
 /*
+ * THE SAME THING FROM ACROSS THE BAY: every point of it goes to the middle of
+ * the points that share its square of `cell` metres, and what is left with no
+ * width is dropped. A boat's cleats and fingers go and its shape and its
+ * colours stay, because a square's points are kept apart by their colour. Made
+ * once at the load, from whatever the kind above drew.
+ */
+function coarse(g, cell) {
+  const P = g.attributes.position;
+  const N = g.attributes.normal;
+  const K = g.attributes.color;
+  const mid = new Map();
+  const out = new Map();
+  const of = [];
+  for (let i = 0; i < P.count; i += 1) {
+    const at = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)}`;
+    let m = mid.get(at);
+    if (!m) {
+      m = { x: 0, y: 0, z: 0, n: 0 };
+      mid.set(at, m);
+    }
+    m.x += P.getX(i);
+    m.y += P.getY(i);
+    m.z += P.getZ(i);
+    m.n += 1;
+    const key = `${at}:${K.getX(i).toFixed(2)},${K.getY(i).toFixed(2)},${K.getZ(i).toFixed(2)}`;
+    let v = out.get(key);
+    if (!v) {
+      v = {
+        i: out.size, m, x: 0, y: 0, z: 0, c: [K.getX(i), K.getY(i), K.getZ(i)],
+      };
+      out.set(key, v);
+    }
+    v.x += N.getX(i);
+    v.y += N.getY(i);
+    v.z += N.getZ(i);
+    of.push(v);
+  }
+  const idx = [];
+  const had = new Set();
+  const n = g.index ? g.index.count : P.count;
+  for (let t = 0; t < n; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => of[g.index ? g.index.getX(t + k) : t + k]);
+    if (a.m === b.m || b.m === c.m || c.m === a.m) {
+      continue;
+    }
+    const key = [a.i, b.i, c.i].sort((u, v) => u - v).join();
+    if (!had.has(key)) {
+      had.add(key);
+      idx.push(a.i, b.i, c.i);
+    }
+  }
+  const pos = new Float32Array(out.size * 3);
+  const nor = new Float32Array(out.size * 3);
+  const col = new Float32Array(out.size * 3);
+  for (const v of out.values()) {
+    const l = Math.hypot(v.x, v.y, v.z) || 1;
+    pos.set([v.m.x / v.m.n, v.m.y / v.m.n, v.m.z / v.m.n], v.i * 3);
+    nor.set([v.x / l, v.y / l, v.z / l], v.i * 3);
+    col.set(v.c, v.i * 3);
+  }
+  const f = new THREE.BufferGeometry();
+  f.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  f.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  f.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (g.attributes.uv) {
+    f.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.size * 2), 2));
+  }
+  f.setIndex(idx);
+  return f;
+}
+
+/*
  * A CROWD ACROSS THE WATER. The crowd (../downhill/crowd.js) is drawn within
  * a few squares of the lens and nowhere else, and five hundred people along a
  * cliff are what some of these places are from the sea. So past there each of
- * the same people is drawn once more, plain and small: one draw however many
- * there are, nothing moved from frame to frame, and the shader folds away
- * whoever is near enough for the other to have them. They thicken a little
- * with the distance, or a person across the bay is thinner than a pixel.
+ * the same people is drawn once more, plain and small: one draw a stretch of
+ * them, so a stretch behind the lens is not sent, nothing moved from frame to
+ * frame, and the shader folds away whoever is near enough for the other to
+ * have them. They thicken a little with the distance, or a person across the
+ * bay is thinner than a pixel. Nobody here is nearer than sixty metres, so
+ * nobody is more than a turned post with a coat, a face and hair: forty odd
+ * triangles, where they had a hundred and sixty.
  */
-function folkOf(people, at, low, lean = false) {
-  const P = new Parts(low ? 0.5 : 0.7);
-  const o = { round: low || lean ? 4 : 6, along: 1, caps: 1 };
-  P.tube(0x2b3350, [[0, 0, 0], [0, 0.86, 0]], [0.13, 0.16], o);
-  P.tube(0xffffff, [[0, 0.8, 0], [0.01, 1.15, 0], [0, 1.44, 0]], [0.19, 0.21, 0.12], { ...o, along: 2 });
-  P.tube(C.skin, [[0.01, 1.46, 0], [0.01, 1.66, 0]], [0.08, 0.1], o);
-  P.tube(C.hair, [[-0.01, 1.63, 0], [-0.01, 1.75, 0]], [0.115, 0.08], o);
+const STRETCH = 170;
+function folkShape(low) {
+  const n = low ? 4 : 5;
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const idx = [];
+  const c = new THREE.Color();
+  const turned = (hex, rings) => {
+    c.set(hex);
+    const from = pos.length / 3;
+    for (const [y, r, up] of rings) {
+      for (let i = 0; i < n; i += 1) {
+        const a = ((i + 0.5) / n) * Math.PI * 2;
+        pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+        nor.push(Math.cos(a) * Math.sqrt(1 - up * up), up, Math.sin(a) * Math.sqrt(1 - up * up));
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let k = 0; k + 1 < rings.length; k += 1) {
+      for (let i = 0; i < n; i += 1) {
+        const a = from + k * n + i;
+        const b = from + k * n + ((i + 1) % n);
+        idx.push(a, a + n, b, b, a + n, b + n);
+      }
+    }
+    return from + (rings.length - 1) * n;
+  };
+  turned(0x2b3350, [[0, 0.13, 0], [0.84, 0.17, 0]]);
+  turned(0xffffff, [[0.78, 0.2, 0], [1.2, 0.225, 0.1], [1.47, 0.1, 0.7]]);
+  turned(C.skin, [[1.45, 0.085, 0], [1.66, 0.11, 0.1]]);
+  const top = turned(C.hair, [[1.62, 0.125, 0.2], [1.78, 0.07, 0.8]]);
+  for (let i = 1; i + 1 < n; i += 1) {
+    idx.push(top, top + i + 1, top + i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  return g;
+}
+
+function folkOf(lists, low) {
   const mat = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
   });
@@ -488,34 +636,51 @@ function folkOf(people, at, low, lean = false) {
         #endif`);
   };
   mat.customProgramCacheKey = () => 'surfFolk';
-  const m = new THREE.InstancedMesh(P.bake(), mat, people.length);
-  m.name = 'folk';
-  m.frustumCulled = false;
-  m.castShadow = false;
-  m.receiveShadow = false;
+  const shape = folkShape(low);
   const M = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3();
   const size = new THREE.Vector3();
   const c = new THREE.Color();
-  people.forEach((p, i) => {
-    const h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
-    q.setFromAxisAngle(up, Math.atan2(-(at[1] - p.z), at[0] - p.x) + h - 0.5);
-    const k = 0.92 + 0.16 * ((h * 7) % 1);
-    m.setMatrixAt(i, M.compose(pos.set(p.x, p.y, p.z), q, size.set(k, k, k)));
-    m.setColorAt(i, c.set(SHIRTS[Math.floor(h * 97) % SHIRTS.length]));
+  const stretches = new Map();
+  for (const { people, at = [0, 0] } of lists) {
+    for (const p of people) {
+      const k = `${Math.floor(p.x / STRETCH)},${Math.floor(p.z / STRETCH)}`;
+      if (!stretches.has(k)) {
+        stretches.set(k, []);
+      }
+      stretches.get(k).push({ p, at });
+    }
+  }
+  const all = [...stretches.values()].map((list) => {
+    const m = new THREE.InstancedMesh(shape, mat, list.length);
+    m.name = 'folk';
+    m.castShadow = false;
+    m.receiveShadow = false;
+    list.forEach(({ p, at }, i) => {
+      const h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
+      q.setFromAxisAngle(up, Math.atan2(-(at[1] - p.z), at[0] - p.x) + h - 0.5);
+      const k = 0.92 + 0.16 * ((h * 7) % 1);
+      m.setMatrixAt(i, M.compose(pos.set(p.x, p.y, p.z), q, size.set(k, k, k)));
+      m.setColorAt(i, c.set(SHIRTS[Math.floor(h * 97) % SHIRTS.length]));
+    });
+    /* what three culls it by, and a little for how they thicken */
+    m.computeBoundingSphere();
+    m.boundingSphere.radius += 1;
+    return m;
   });
-  return { m, mat };
+  return { all, shape, mat };
 }
 
 export function buildFleet(all0, low = false) {
   const list = all0.filter((b) => b.kind !== 'folk');
-  const folk = all0.filter((b) => b.kind === 'folk' && b.people.length).map((b) => folkOf(b.people, b.at || [0, 0], low, b.lean));
+  const crowds = all0.filter((b) => b.kind === 'folk' && b.people.length);
+  const folk = crowds.length ? folkOf(crowds, low) : null;
   const group = new THREE.Group();
   group.name = 'fleet';
-  for (const f of folk) {
-    group.add(f.m);
+  if (folk) {
+    group.add(...folk.all);
   }
   const mat = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
@@ -531,16 +696,27 @@ export function buildFleet(all0, low = false) {
     }
     kinds.get(k).push(b);
   }
+  /* Each kind twice: as it is, and as it is from a way off (`coarse`). Which
+   * of the two a boat is in, and whether it is sent at all, is asked once a
+   * picture, of the lens it is drawn through. */
   const meshes = [];
   for (const [k, all] of kinds) {
-    const m = new THREE.InstancedMesh(KINDS[all[0].kind].make(all[0].paint, low), mat, all.length);
-    m.name = `fleet:${k}`;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false;
-    m.castShadow = false;
-    m.receiveShadow = false;
-    group.add(m);
-    meshes.push({ m, all });
+    const whole = KINDS[all[0].kind].make(all[0].paint, low);
+    whole.computeBoundingSphere();
+    const r = whole.boundingSphere.radius;
+    const [near, far] = [whole, coarse(whole, r / (low ? 9 : 13))].map((g, i) => {
+      const m = new THREE.InstancedMesh(g, mat, all.length);
+      m.name = `fleet:${k}${i ? ':far' : ''}`;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      group.add(m);
+      return m;
+    });
+    meshes.push({
+      near, far, all, r: r + whole.boundingSphere.center.length(), past: (low ? 12 : 20) * r + 15,
+    });
   }
   const q = new THREE.Quaternion();
   const pos = new THREE.Vector3();
@@ -557,8 +733,8 @@ export function buildFleet(all0, low = false) {
   let tick = 0;
   const frame = (brk, t) => {
     tick += 1;
-    for (const { m, all } of meshes) {
-      all.forEach((b, i) => {
+    for (const { all } of meshes) {
+      for (const b of all) {
         let { yaw } = b;
         let px = b.x;
         let pz = b.z;
@@ -603,9 +779,39 @@ export function buildFleet(all0, low = false) {
         b.at[0] = pos.x;
         b.at[1] = pos.y;
         b.at[2] = pos.z;
-        m.setMatrixAt(i, b.m);
-      });
-      m.instanceMatrix.needsUpdate = true;
+      }
+    }
+  };
+  /* Boats the lens sees, each in the mesh for how far off it is. With no lens
+   * to ask they are all sent, whole. */
+  const ball = new THREE.Sphere();
+  const cull = (frustum, eye) => {
+    for (const k of meshes) {
+      let n = 0;
+      let o = 0;
+      for (const b of k.all) {
+        ball.center.set(b.at[0], b.at[1], b.at[2]);
+        ball.radius = k.r;
+        if (frustum && !frustum.intersectsSphere(ball)) {
+          continue;
+        }
+        const d = eye ? ball.center.distanceTo(eye) : 0;
+        b.off = d > (b.off ? k.past * 0.92 : k.past);
+        if (b.off) {
+          k.far.setMatrixAt(o, b.m);
+          o += 1;
+        } else {
+          k.near.setMatrixAt(n, b.m);
+          n += 1;
+        }
+      }
+      for (const [m, count] of [[k.near, n], [k.far, o]]) {
+        m.count = count;
+        m.visible = count > 0;
+        if (count) {
+          m.instanceMatrix.needsUpdate = true;
+        }
+      }
     }
   };
   const v = new THREE.Vector3();
@@ -613,6 +819,7 @@ export function buildFleet(all0, low = false) {
     group,
     boats,
     frame,
+    cull,
     /* which of them a quad is in, or null */
     hit(a, b, c) {
       for (const o of boats) {
@@ -628,15 +835,19 @@ export function buildFleet(all0, low = false) {
       return null;
     },
     dispose() {
-      for (const { m } of meshes) {
-        m.geometry.dispose();
-        m.dispose();
+      for (const { near, far } of meshes) {
+        for (const m of [near, far]) {
+          m.geometry.dispose();
+          m.dispose();
+        }
       }
       mat.dispose();
-      for (const f of folk) {
-        f.m.geometry.dispose();
-        f.m.dispose();
-        f.mat.dispose();
+      if (folk) {
+        for (const m of folk.all) {
+          m.dispose();
+        }
+        folk.shape.dispose();
+        folk.mat.dispose();
       }
     },
   };

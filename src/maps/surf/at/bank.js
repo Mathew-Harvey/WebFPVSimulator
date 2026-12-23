@@ -317,6 +317,8 @@ void main() {
   float off = smoothstep( 350.0, 1300.0, d );
   al *= 0.25 + 0.75 * off;
   al *= smoothstep( 0.03, 0.3, high ) * ( 1.0 - smoothstep( 3200.0, 5800.0, d ) );
+  /* and gone before a ridge is so few pixels across that it is a row of dashes */
+  al *= 1.0 - smoothstep( 0.35, 1.0, fwidth( vL.x ) );
   gl_FragColor = vec4( seaAir( col, vW ), al );
 }
 `;
@@ -372,74 +374,6 @@ function swell(low) {
   o.frustumCulled = false;
   o.renderOrder = 6;
   o.visible = false;
-  return o;
-}
-
-/*
- * THE ENDS OF THE WAVES. The cloth a wave is made of stops a little past the
- * break, still as high as a man, and every other coast has rock there. Here
- * there is nothing to hide a cut end and a ship to look at it from. So each
- * end is carried on, sinking, until it is the flat sea: the sea's own shaders
- * with one line of them changed, its own numbers and its own paint, so no
- * join shows. It is made again when the sea is.
- */
-const ENDS = [420, 660];
-function ends(waves) {
-  const src = waves.material.vertexShader;
-  const was = /float z = c \+ 46\.0[^;]*;/;
-  const out = 'vW = q.p;';
-  if (!was.test(src) || !src.includes(out)) {
-    return null;
-  }
-  const g0 = waves.geometry;
-  const [col, row, reach] = ['aCol', 'aRow', 'aReach'].map((k) => g0.getAttribute(k).array);
-  let nc = 1;
-  while (row[nc] === row[0]) {
-    nc += 1;
-  }
-  const rows = 14;
-  const at = { c: [], r: [], q: [] };
-  const idx = [];
-  for (const s of [-1, 1]) {
-    const from = at.c.length;
-    for (let j = 0; j <= rows; j += 1) {
-      const u = s < 0 ? 1 - j / rows : j / rows;
-      for (let i = 0; i < nc; i += 1) {
-        at.c.push(col[i]);
-        at.r.push(s * (ENDS[0] + (ENDS[1] - ENDS[0]) * u));
-        at.q.push(reach[i]);
-      }
-    }
-    for (let j = 0; j < rows; j += 1) {
-      for (let i = 0; i + 1 < nc; i += 1) {
-        const a = from + j * nc + i;
-        const b = a + nc;
-        idx.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    }
-  }
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(at.c.length * 3), 3));
-  g.setAttribute('aCol', new THREE.Float32BufferAttribute(at.c, 1));
-  g.setAttribute('aRow', new THREE.Float32BufferAttribute(at.r, 1));
-  g.setAttribute('aReach', new THREE.Float32BufferAttribute(at.q, 1));
-  g.setAttribute('aWave', g0.getAttribute('aWave'));
-  g.setIndex(idx);
-  g.instanceCount = g0.instanceCount;
-  const m = new THREE.ShaderMaterial({
-    uniforms: waves.material.uniforms,
-    vertexShader: src.replace(was, 'float z = aRow;').replace(out, `float ebb = 1.0 - smoothstep( ${ENDS[0]}.0, ${ENDS[1]}.0, abs( aRow ) );
-  q.p.y = q.p.y * ebb - 0.12 * ( 1.0 - ebb );
-  q.n = normalize( mix( vec3( 0.0, 1.0, 0.0 ), q.n, ebb ) );
-  q.foam *= ebb;
-  q.thin *= ebb;
-  q.shade *= ebb;
-  vW = q.p;`),
-    fragmentShader: waves.material.fragmentShader,
-  });
-  const o = new THREE.Mesh(g, m);
-  o.name = 'wave ends';
-  o.frustumCulled = false;
   return o;
 }
 
@@ -874,16 +808,9 @@ function place({ low }) {
    * size is changed, because the sea is made again then */
   let sea = null;
   let lines = null;
-  let clouds = null;
   const frame = (map) => {
     if (!lines) {
       lines = map.scene.getObjectByName('swell');
-      const c = map.scene.getObjectByName('comicCumulus');
-      clouds = c ? c.parent : null;
-      if (clouds) {
-        clouds.scale.set(1, 0.36, 1);
-        clouds.rotation.y = 1.2;
-      }
     }
     if (lines && (!sea || !sea.parent || !sea.parent.parent)) {
       sea = map.scene.getObjectByName('waves');
@@ -895,15 +822,6 @@ function place({ low }) {
           }
         }
         lines.visible = true;
-        const o = ends(sea);
-        if (o) {
-          /* it goes when the sea it hangs from does */
-          sea.add(o);
-          sea.geometry.addEventListener('dispose', () => {
-            o.geometry.dispose();
-            o.material.dispose();
-          });
-        }
       }
     }
   };
@@ -912,7 +830,7 @@ function place({ low }) {
     eyes.push({ x: z * 0.4, z, hx: 0, hz: 0 });
   }
   return {
-    B, parts: B.P.list || B.P.parts || [], ground, spawn: { x: PAD.x, y: DECK.y, z: PAD.z, deg: 322 }, watch: eyes, people: B.people, fleet, frame, draw: (kit) => S.draw(kit, low),
+    B, parts: B.P.list || B.P.parts || [], ground, spawn: { x: PAD.x, y: DECK.y, z: PAD.z, deg: 121 }, watch: eyes, people: B.people, fleet, frame, draw: (kit) => S.draw(kit, low),
   };
 }
 
@@ -936,7 +854,13 @@ const BANK = {
   },
   air: { near: 900, far: 16000 },
   cull: 1500,
+  /* long and low, as cloud over the open sea at that hour is */
+  clouds: { turn: 1.2, flat: 0.36 },
   sea: {
+    /* the cloth a wave is made of stops a little past the break, still as high
+     * as a man, and every other coast has rock there. Here there is nothing to
+     * hide a cut end and a ship to look at it from. */
+    end: 660,
     sky: { sunColor: 0xffd68c, low: 0x7ea9dc, high: 0x2458a8, mist: 0.05, near: 900, far: 15000 },
     ink: { deep: 0x05183c, navy: 0x0a2f68, blue: 0x10509a, teal: 0x1a80b8, green: 0x54b8cc, glow: 0xffe8ac, foam: 0xfff6e4, foamShade: 0x9db6e0, line: 0x081630 },
     bed: { dye: 0.17, surge: 0.7, edge: 1.5, foam: 0.5, shoal: 0x1b6fa8, shoalLit: 0x45abc6, coral: 0x2c5c4c, floor: 0x86b4a2 },

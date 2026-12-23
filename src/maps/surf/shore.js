@@ -35,20 +35,33 @@ import { sweep } from '../downhill/shape.js';
 import { rng } from '../northpole/frame.js';
 import { DEEP } from './ground.js';
 
-const CELL = 130;
+export const CELL = 180;
 export const cellAt = (x, z) => `sf${Math.floor(x / CELL)}_${Math.floor(z / CELL)}`;
 
-/* Triangles by square and colour. */
+/*
+ * WHAT A SQUARE HAS TWICE: its people and its trees, once as they are and once
+ * as they are from across the bay. ./build.js puts the five parts of a square in
+ * one mesh in this order, `NEAR` people and trees, then all that has only the
+ * one shape, then the far people and trees, so any of the three pictures of it
+ * a lens may want is one run of the mesh and one draw.
+ */
+export const LAYER = {
+  folk: '~1', trees: '~2', folkFar: '~3', treesFar: '~4',
+};
+
+/* Triangles by square and colour, and by LAYER where there is one. */
 class Bins {
   constructor() {
     this.map = new Map();
   }
 
-  of(x, z, m) {
-    const k = `${cellAt(x, z)}|${m}`;
+  of(x, z, m, layer = '') {
+    const k = `${cellAt(x, z)}${layer}|${m}`;
     let b = this.map.get(k);
     if (!b) {
-      b = { chunk: cellAt(x, z), m, pos: [], nor: [] };
+      b = {
+        chunk: `${cellAt(x, z)}${layer}`, m, pos: [], nor: [],
+      };
       this.map.set(k, b);
     }
     return b;
@@ -68,9 +81,9 @@ class Bins {
 
 /* A place turned: u along it, v across, y up from its foot. */
 class Turned {
-  constructor(bins, x, y, z, yaw) {
+  constructor(bins, x, y, z, yaw, layer = '') {
     Object.assign(this, {
-      bins, x, y, z, c: Math.cos(yaw), s: Math.sin(yaw),
+      bins, x, y, z, c: Math.cos(yaw), s: Math.sin(yaw), layer,
     });
   }
 
@@ -80,7 +93,7 @@ class Turned {
 
   /* a face by its corners, [u, y, v] each, counter clockwise from outside */
   face(m, ...p) {
-    const b = this.bins.of(this.x, this.z, m);
+    const b = this.bins.of(this.x, this.z, m, this.layer);
     const q = p.map((v) => this.at(...v));
     const [a, d, e] = q;
     const n = [
@@ -134,7 +147,8 @@ class Turned {
  * s(kin), t(op), l(egs).
  */
 const both = (part, pts, rad) => [1, -1].map((q) => [part, pts.map(([x, y, z]) => [x, y, z * q]), rad]);
-const HEAD = (x, y) => [['s', [[x - 0.015, y - 0.2, 0], [x, y - 0.09, 0], [x + 0.012, y + 0.02, 0]], [0.05, 0.072, 0.088]], ['h', [[x - 0.05, y - 0.05, 0], [x - 0.022, y + 0.045, 0], [x + 0.005, y + 0.075, 0]], [0.07, 0.098, 0.075]]];
+const HEAD_WIDE = [0.05, 0.072, 0.088];
+const HEAD = (x, y) => [['s', [[x - 0.015, y - 0.2, 0], [x, y - 0.09, 0], [x + 0.012, y + 0.02, 0]], HEAD_WIDE], ['h', [[x - 0.05, y - 0.05, 0], [x - 0.022, y + 0.045, 0], [x + 0.005, y + 0.075, 0]], [0.07, 0.098, 0.075]]];
 const UP = [...both('s', [[0.02, 0.03, 0.12], [-0.01, 0.4, 0.11], [0, 0.72, 0.085]], [0.042, 0.055, 0.07]), ['l', [[0, 0.56, 0], [0, 0.76, 0], [0, 0.94, 0]], [0.19, 0.175, 0.145], 0.62], ['t', [[0, 0.88, 0], [0.012, 1.12, 0], [0, 1.35, 0], [-0.01, 1.45, 0]], [0.15, 0.165, 0.2, 0.07], 0.58], ...HEAD(0.005, 1.62)];
 const ARM = [0.05, 0.04, 0.034];
 const POSES = {
@@ -145,12 +159,17 @@ const POSES = {
   cheer: [...UP, ...both('s', [[0, 1.37, 0.165], [0.02, 1.58, 0.31], [0.05, 1.86, 0.28]], ARM)],
 };
 const cut = new Map();
-function pose(name, low) {
-  const k = `${name}${low}`;
+/* `far` is that somebody from a hundred metres off, forty triangles: no arms,
+ * and each part of them three sided and open where another covers its end. */
+function pose(name, low, far = false) {
+  const k = `${name}${low}${far}`;
   if (!cut.has(k)) {
-    cut.set(k, POSES[name].map(([part, pts, rad, flat = 1]) => {
+    /* the legs are the first skin there is, and the head the last */
+    const all = POSES[name];
+    const some = far ? all.filter(([part, pts, rad], i) => part !== 's' || i < 2 || rad === HEAD_WIDE) : all;
+    cut.set(k, some.map(([part, pts, rad, flat = 1]) => {
       const g = sweep(pts, rad, {
-        along: low ? 1 : pts.length - 1, round: low ? 4 : (part === 't' ? 8 : 5), caps: 1, flat, hex: 0xffffff,
+        along: low || far ? 1 : pts.length - 1, round: far ? 3 : (low ? 4 : (part === 't' ? 8 : 5)), caps: far && part !== 'h' ? 0 : 1, flat, hex: 0xffffff,
       }).toNonIndexed();
       /* the ends come to a point, and half of what makes a point is nothing */
       const [p, n] = [g.attributes.position.array, g.attributes.normal.array];
@@ -181,8 +200,8 @@ export class Shore {
     });
   }
 
-  turned(x, y, z, yaw) {
-    return new Turned(this.bins, x, y, z, yaw);
+  turned(x, y, z, yaw, layer = '') {
+    return new Turned(this.bins, x, y, z, yaw, layer);
   }
 
   /* Solid under something turned: square boxes stepped along it. */
@@ -433,12 +452,11 @@ export class Shore {
     const k = R.range(0.92, 1.08);
     const c = Math.cos(yaw) * k;
     const s = Math.sin(yaw) * k;
-    const all = pose(name, low || Boolean(o.far));
-    all.forEach((g, n) => {
+    const lay = (all, layer) => all.forEach((g, n) => {
       /* the last skin of a pose is a face: the rest are arms, which have
        * sleeves on where it is `cold` */
       const arm = o.cold && g.part === 's' && all.slice(n + 1).some((q) => q.part === 's');
-      const b = this.bins.of(x, z, paint[arm ? 't' : g.part]);
+      const b = this.bins.of(x, z, paint[arm ? 't' : g.part], layer);
       for (let i = 0; i < g.pos.length; i += 3) {
         const [px, py, pz] = [g.pos[i], g.pos[i + 1], g.pos[i + 2]];
         b.pos.push(x + px * c - pz * s, y + py * k, z + px * s + pz * c);
@@ -446,12 +464,15 @@ export class Shore {
         b.nor.push((nx * c - nz * s) / k, ny, (nx * s + nz * c) / k);
       }
     });
+    lay(pose(name, low || Boolean(o.far)), LAYER.folk);
     const h = name === 'sit' || name === 'lean' ? 0.9 : 1.7;
     if (R.chance(o.hats === undefined ? 0.35 : o.hats)) {
       /* a hat with a brim, which is most of what is seen of them from above */
-      const T = this.turned(x, y, z, yaw);
+      const T = this.turned(x, y, z, yaw, LAYER.folk);
       const [u, v] = name === 'sit' ? [-0.07, 0.86] : (name === 'lean' ? [-0.35, 0.78] : [0, 1.67]);
       const m = R.pick(HATS);
+      /* from a way off it is what colour the top of them is */
+      paint.h = m;
       const ring = (r, q) => Array.from({ length: 7 }, (_, i) => [(u + Math.cos(i * -0.8976) * r) * k, (v + q) * k, Math.sin(i * -0.8976) * r * k]);
       const [a, b, c1] = [ring(0.22, -0.02), ring(0.115, 0.01), ring(0.085, 0.11)];
       for (let i = 0; i < 7; i += 1) {
@@ -462,6 +483,7 @@ export class Shore {
       }
       T.face(m, ...c1);
     }
+    lay(pose(name, low, true), LAYER.folkFar);
     this.B.hidden(x - 0.26, y - 0.2, z - 0.26, x + 0.26, y + h * k, z + 0.26, 'wall', 'person');
   }
 
@@ -548,16 +570,17 @@ export class Shore {
 
   /* ---------------------------------------------------------------- */
 
-  drawPalms(low) {
+  drawPalms(low, far = false) {
     const { bins } = this;
+    const layer = far ? LAYER.treesFar : LAYER.trees;
     for (const p of this.palms) {
-      const near = p.near && !low;
+      const near = p.near && !low && !far;
       const c = Math.cos(p.a);
       const s = Math.sin(p.a);
       const mid = (t) => [p.x + c * p.k * t * t, p.y + (p.h + 0.3) * t, p.z + s * p.k * t * t];
-      const b = bins.of(p.x, p.z, 'dhPalmTrunk');
-      const segs = near ? 6 : 3;
-      const sides = near ? 7 : 4;
+      const b = bins.of(p.x, p.z, 'dhPalmTrunk', layer);
+      const segs = near ? 6 : (far ? 2 : 3);
+      const sides = near ? 7 : (far ? 3 : 4);
       const ring = (t, i) => {
         const a = (i / sides) * Math.PI * 2;
         const r = 0.24 * (1 - 0.45 * t) + (t < 0.1 ? 0.14 * (1 - t * 10) : 0);
@@ -574,8 +597,8 @@ export class Shore {
         }
       }
       const top = mid(1);
-      const n = near ? 15 : (low ? 7 : 11);
-      const cuts = near ? 6 : (low ? 2 : 4);
+      const n = near ? 15 : (low || far ? 7 : 11);
+      const cuts = near ? 6 : (low || far ? (low && far ? 1 : 2) : 4);
       const len = 2 + p.h * 0.17;
       for (let i = 0; i < n; i += 1) {
         const a = p.spin + (i / n) * Math.PI * 2 * 1.618 * 1.02;
@@ -585,7 +608,7 @@ export class Shore {
         const L = len * (0.9 + 0.2 * ((i * 7) % 5) * 0.25);
         /* a rib that goes out, up a little and over */
         const rib = (t) => [t * L * (1 - 0.18 * t), up * t * L * 0.62 - t * t * L * (0.62 + 0.12 * (1 - up))];
-        const q = bins.of(p.x, p.z, (i + (p.deep ? 1 : 0)) % 3 ? 'dhPalm' : 'dhPalmDeep');
+        const q = bins.of(p.x, p.z, (i + (p.deep ? 1 : 0)) % 3 ? 'dhPalm' : 'dhPalmDeep', layer);
         const wide = (t) => (0.12 + 0.62 * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.12)) ** 0.8) * (0.5 + p.h * 0.035);
         const pt = (t, side, w) => {
           const [o, y] = rib(t);
@@ -624,9 +647,12 @@ export class Shore {
     }
   }
 
-  drawTrees(low) {
+  drawTrees(low, off = false) {
     const { bins } = this;
-    const far = new THREE.IcosahedronGeometry(1, 1);
+    const layer = off ? LAYER.treesFar : LAYER.trees;
+    /* a clump from across the bay is a ball of twenty faces, a little bigger,
+     * because a ball with fewer sides has less in it */
+    const far = new THREE.IcosahedronGeometry(off ? 1.1 : 1, off ? 0 : 1);
     for (const t of this.trees) {
       const k = t.kind;
       const near = t.near && !low;
@@ -634,8 +660,8 @@ export class Shore {
       const bare = t.h * (k.bare === undefined ? 0.3 : k.bare);
       const mid = [t.x, t.y + (bare + t.h) / 2, t.z];
       const high = (t.h - bare) / 2;
-      const trunk = bins.of(t.x, t.z, k.trunk || 'dhBark');
-      const sides = near ? 7 : 4;
+      const trunk = bins.of(t.x, t.z, k.trunk || 'dhBark', layer);
+      const sides = off ? 3 : (near ? 7 : 4);
       for (let i = 0; i < sides; i += 1) {
         const a = (i / sides) * Math.PI * 2;
         const b = ((i + 1) / sides) * Math.PI * 2;
@@ -656,10 +682,10 @@ export class Shore {
         const c = [mid[0] + Math.cos(a) * out, mid[1] + up * high * 0.66, mid[2] + Math.sin(a) * out];
         const s = n === 1 ? r : r * (((near && k.lump) || 0.62) + 0.14 * ((i * 3) % 4) * 0.33);
         const sy = n === 1 ? high : Math.min(high, s * (k.flat || 0.86));
-        const src = (near ? clumpBlob(Math.floor(t.seed * 97 + i * 3) % 8) : far);
+        const src = (near && !off ? clumpBlob(Math.floor(t.seed * 97 + i * 3) % 8) : far);
         const p = src.attributes.position;
         const ix = src.index;
-        const q = bins.of(t.x, t.z, k.leaf[(i + (t.seed > 0.6 ? 1 : 0)) % 3 === 1 ? 1 : 0]);
+        const q = bins.of(t.x, t.z, k.leaf[(i + (t.seed > 0.6 ? 1 : 0)) % 3 === 1 ? 1 : 0], layer);
         const cs = Math.cos(a * 1.7);
         const sn = Math.sin(a * 1.7);
         const count = ix ? ix.count : p.count;
@@ -668,7 +694,7 @@ export class Shore {
           const x = p.getX(o);
           const y = p.getY(o);
           const z = p.getZ(o);
-          const lump = near ? 1 : 1 + 0.13 * Math.sin(x * 5 + t.seed * 40) * Math.sin(z * 5 + y * 4 + i);
+          const lump = near && !off ? 1 : 1 + 0.13 * Math.sin(x * 5 + t.seed * 40) * Math.sin(z * 5 + y * 4 + i);
           const wx = c[0] + (x * cs - z * sn) * s * lump;
           const wy = c[1] + y * sy * lump;
           const wz = c[2] + (x * sn + z * cs) * s * lump;
@@ -686,8 +712,10 @@ export class Shore {
   }
 
   draw(kit, low) {
-    this.drawPalms(low);
-    this.drawTrees(low);
+    for (const far of [false, true]) {
+      this.drawPalms(low, far);
+      this.drawTrees(low, far);
+    }
     this.bins.give(kit);
   }
 }
@@ -936,36 +964,52 @@ export function strata(S, line, o) {
  */
 export function cushion(S, x, y, z, r, h, m, n = 6) {
   const { R } = S;
-  const b = S.bins.of(x, z, m);
   const spin = R.range(0, 6.28);
   const lump = Array.from({ length: n }, () => R.range(0.82, 1.16));
-  const at = (i0, k, v) => {
-    const i = i0 % n;
-    const a = spin + (i / n) * Math.PI * 2;
-    const q = r * k * lump[i];
-    return [x + Math.cos(a) * q, y + h * v * (0.9 + 0.1 * lump[(i + 2) % n]), z + Math.sin(a) * q];
+  /* its outline at a bearing, between the lumps either side of it */
+  const wide = (a) => {
+    const u = (a / (Math.PI * 2)) * n;
+    const i = Math.floor(u);
+    const f = u - i;
+    return lump[i % n] * (1 - f) + lump[(i + 1) % n] * f;
   };
-  const put = (p) => {
-    b.pos.push(p[0], p[1], p[2]);
-    const v = [(p[0] - x) / r, (p[1] - y) / h + 0.15, (p[2] - z) / r];
-    const l = Math.hypot(...v) || 1;
-    b.nor.push(v[0] / l, v[1] / l, v[2] / l);
-  };
-  /* round where it is seen from beside it, and a hat where it is not */
-  const rings = n > 6 ? [[0.94, -0.15], [1, 0.36], [0.66, 0.84]] : [[0.9, -0.15], [0.92, 0.55]];
-  const top = [x, y + h, z];
-  for (let i = 0; i < n; i += 1) {
-    for (let k = 0; k + 1 < rings.length; k += 1) {
-      const [a, c, d, e] = [at(i, ...rings[k]), at(i + 1, ...rings[k]), at(i, ...rings[k + 1]), at(i + 1, ...rings[k + 1])];
-      for (const p of [a, d, c, c, d, e]) {
+  const lay = (sides, rings, layer) => {
+    const b = S.bins.of(x, z, m, layer);
+    const at = (i, k, v) => {
+      const a = ((i % sides) / sides) * Math.PI * 2;
+      const q = r * k * wide(a);
+      return [x + Math.cos(a + spin) * q, y + h * v * (0.9 + 0.1 * wide(a + 2)), z + Math.sin(a + spin) * q];
+    };
+    const put = (p) => {
+      b.pos.push(p[0], p[1], p[2]);
+      const v = [(p[0] - x) / r, (p[1] - y) / h + 0.15, (p[2] - z) / r];
+      const l = Math.hypot(...v) || 1;
+      b.nor.push(v[0] / l, v[1] / l, v[2] / l);
+    };
+    const top = [x, y + h, z];
+    for (let i = 0; i < sides; i += 1) {
+      for (let k = 0; k + 1 < rings.length; k += 1) {
+        const [a, c, d, e] = [at(i, ...rings[k]), at(i + 1, ...rings[k]), at(i, ...rings[k + 1]), at(i + 1, ...rings[k + 1])];
+        for (const p of [a, d, c, c, d, e]) {
+          put(p);
+        }
+      }
+      const last = rings[rings.length - 1];
+      for (const p of [at(i, ...last), top, at(i + 1, ...last)]) {
         put(p);
       }
     }
-    const last = rings[rings.length - 1];
-    for (const p of [at(i, ...last), top, at(i + 1, ...last)]) {
-      put(p);
-    }
+  };
+  /* ROUND BY THE LENS AND A HAT ACROSS THE BAY. Five sides and a lid is all
+   * there was of a wood, and flown over it was a tray of cut stones */
+  const ROUND = [[0.94, -0.15], [1, 0.36], [0.66, 0.84]];
+  const HAT = [[0.9, -0.15], [0.92, 0.55]];
+  if (S.low && n < 7) {
+    lay(n, HAT);
+    return;
   }
+  lay(S.low ? n : Math.max(9, n), ROUND, LAYER.trees);
+  lay(Math.min(6, n), HAT, LAYER.treesFar);
 }
 
 /*

@@ -136,7 +136,7 @@ function place({ low, coast }) {
     for (const b of [-0.4, 0.4]) {
       B.cyl('dhTimber', [x + w + 0.75, -1, z + b], [x + w + 0.75, y + 0.9, z + b], 0.05, 5);
     }
-    B.spawn = { x: x + 2.7, y, z, deg: 0 };
+    B.spawn = { x: x + 2.7, y, z, deg: 246 };
   }
 
   /* ---- the village: tin roofs in a row under the palms ---- */

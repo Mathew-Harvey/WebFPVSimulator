@@ -60,12 +60,19 @@ const SORT = 0.8;
  * earned another. */
 const AIRS = [1, 0.5, 0.2];
 const EARNED = 0.4;
+/* A turn there is enough of to be sick of, in points. One of a tenth of that is a
+ * tenth of a repeat: a wiggle at the top of a wave had made less of every
+ * real turn after it. */
+const FULL = 0.5;
 const BEND = 8;
-const STEEP = 1.12;
+const STEEP = 1.2;
 const TOP = 10.8;
 /* The most that turning is worth in one part of a wave, however much of it
- * there is: a wave of turns and nothing else is a good one, and no more. */
-const TURNS = 0.95;
+ * there is: a wave of turns and nothing else is a good one, and no more. And
+ * what of that there is for the one turn over and over, which is all that hands
+ * on a beat can do. */
+const TURNS = 1.9;
+const ONE = 0.42;
 /* Flow: the most it adds, how long it keeps, and how long it takes to go, s. */
 const FLOW_MOST = 0.3;
 const FLOW_KEEP = 2.2;
@@ -91,8 +98,9 @@ export class WaveCard {
     this.names = {};
     this.kinds = {};
     this.airs = 0;
-    this.earned = true;
+    this.earned = false;
     this.turned = [];
+    this.sorts = [];
     this.sum = 0;
     this.score = 0;
     this.tube = 0;
@@ -123,7 +131,13 @@ export class WaveCard {
     if (kind === 'air') {
       return this.earned ? AIRS[this.airs] || 0 : 0;
     }
-    const n = this.names[`${part}${name}`] || 0;
+    let n = this.names[`${part}${name}`] || 0;
+    if (kind === 'turn') {
+      /* a turn they have done to death is not new because the wave is */
+      for (let p = 0; p < part; p += 1) {
+        n += 0.5 * (this.names[`${p}${name}`] || 0);
+      }
+    }
     const like = this.kinds[`${part}${kind}`] || 0;
     if (kind === 'tube') {
       return TUBES ** like;
@@ -143,14 +157,15 @@ export class WaveCard {
     const flows = t.at !== undefined && (t.kind === 'turn' || t.kind === 'air' || t.kind === 'base');
     const times = flows ? this.times(at) : 1;
     const n = this.names[`${part}${t.name}`] || 0;
-    this.names[`${part}${t.name}`] = n + 1;
-    this.kinds[`${part}${t.kind}`] = (this.kinds[`${part}${t.kind}`] || 0) + 1;
+    const much = t.kind === 'turn' ? Math.min(1, t.pts / FULL) : 1;
+    this.names[`${part}${t.name}`] = n + much;
+    this.kinds[`${part}${t.kind}`] = (this.kinds[`${part}${t.kind}`] || 0) + much;
     if (t.kind === 'air') {
       if (w > 0) {
         this.airs += 1;
         this.earned = false;
       }
-    } else if (t.kind === 'tube' || (t.kind === 'turn' && t.pts >= EARNED)) {
+    } else if (t.kind === 'tube' || t.kind === 'drop' || (t.kind === 'turn' && t.pts >= EARNED)) {
       this.earned = true;
     }
     const was = this.score;
@@ -158,7 +173,10 @@ export class WaveCard {
     let plus = t.pts * w;
     if (t.kind === 'turn' || t.kind === 'base') {
       const had = this.turned[part] || 0;
-      const most = TURNS * (t.most || 1);
+      if (t.kind === 'turn' && !n) {
+        this.sorts[part] = (this.sorts[part] || 0) + 1;
+      }
+      const most = TURNS * (t.most || 1) * ((this.sorts[part] || 0) > 1 ? 1 : ONE);
       plus = Math.max(0, most - had) * (1 - Math.exp(-plus / most));
       this.turned[part] = had + plus;
     }

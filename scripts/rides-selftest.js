@@ -35,6 +35,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ALL_LISTS } from '../src/maps/tracks.js';
 import { asGood, fetchRides, postRide, valueOf } from '../src/share/rides.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -45,17 +46,14 @@ function check(name, ok, detail = '') {
 }
 const said = (p) => p.then(() => '', (e) => e.message);
 
-/* Every list there is, and a result a good player of it could have. */
-const TIMES = [
-  ['dhsteps', 'assist', 91000], ['dhsteps', 'manual', 88000], ['dhridge', 'assist', 101000], ['dhridge', 'manual', 97000],
-  ['gtring', 'assist', 101000], ['gtring', 'manual', 98000],
-  ['gtparco', 'assist', 118000], ['gtardennes', 'manual', 149000],
-  ['gteifelgp', 'assist', 128000], ['gteifel', 'manual', 421000],
-];
-const MARKS = [
-  ...['drift', 'ekimae', 'dock', 'built'].flatMap((s) => [[s, 'assist', 62], [s, 'manual', 88]]),
-  ...['clean', 'heavy', 'giant'].flatMap((s) => [[`surf-${s}`, 'assist', 143], [`surf-${s}`, 'manual', 158]]),
-];
+/* Every list there is, from the tracks themselves, and a result a good player
+ * of it could have; a track with no line here is given ten minutes. */
+const GOOD = {
+  dhsteps: 128000, dhridge: 137000, gtring: 98000, gtparco: 118000, gtardennes: 149000, gteifelgp: 128000, gteifel: 421000,
+  gtreiho: 109000, gtmount: 131000, gtridge: 94000, gtnuit: 246000,
+};
+const TIMES = ALL_LISTS.filter((l) => !l.marks).flatMap((l) => [[l.id, 'assist', (GOOD[l.id] || 600000) + 3000], [l.id, 'manual', GOOD[l.id] || 600000]]);
+const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 143], [l.id, 'manual', 158]]);
 
 console.log('rides: numbers');
 check('a time is as good when it is no longer', asGood({ ms: 90000 }, { ms: 90000 }) && !asGood({ ms: 90001 }, { ms: 90000 }));
@@ -162,7 +160,8 @@ if (!boardDir) {
         const third = (r) => said(postRide({ name: 'Third rider', crashes: 0, ...r }, at));
         check('a mark on a list of times is refused', /not a time/.test(await third({ hill: 'dhridge', mode: 'assist', points: 90 })));
         check('a time on a list of marks is refused', /not a score/.test(await third({ hill: 'drift', mode: 'assist', ms: 90000 })));
-        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
+        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-heavy', mode: 'manual', points: 201 })));
+        check('the waves for practice have no list', /not a list/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 150 })));
       }
     } finally {
       board.kill();

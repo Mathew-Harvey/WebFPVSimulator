@@ -8,7 +8,10 @@
  * the line; a person who sees late and presses keys rides in on Assisted at
  * every size, and can on Manual; the same hands give the same wave twice; a
  * stick let go of never throws anybody; and a surfer sent to a room comes
- * out of the wire where they were.
+ * out of the wire where they were. And, at all nine spots and every size
+ * ('the spots'), that each is the wave it is meant to be and that surfing it is
+ * worth more than a key held, a key mashed or a beat kept with the eyes shut;
+ * and ('what a mark is made of') what each thing done on a wave pays.
  *
  * Run: npm run check:surf
  *
@@ -30,8 +33,9 @@
 
 import { readFileSync } from 'node:fs';
 import {
-  makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, C_FACE, C_WALL, C_ROOF, C_TIP,
+  makeBreak, SIZES, PERIOD, SET, Z_IN, Z_OUT, X_IN, RYUJIN, C_FACE, C_WALL, C_ROOF, C_TIP,
 } from '../src/maps/surf/wave.js';
+import { SPOTS } from '../src/maps/surf/spots.js';
 import { toWire, unwire } from '../src/maps/surf/wire.js';
 import {
   SurfModel, SURF_STEP, TOW_FROM, WHY, keyHand,
@@ -69,11 +73,11 @@ function person(kind, mode) {
   let way = 0;
   let from = 0;
   const think = (m, t) => {
-    seen.push([t, m.high, m.ph, Math.atan2(m.fx * m.S.tx + m.fy * m.S.ty, m.fz), m.rel, m.climb]);
+    seen.push([t, m.high, m.ph, Math.atan2(m.fx * m.S.tx + m.fy * m.S.ty, m.fz), m.rel, m.climb, m.brk.lineAt(m.k, m.z + 24)[2]]);
     while (seen.length > 1 && seen[1][0] <= t - (stick ? 0.2 : 0.25)) seen.shift();
     if (t < next) return keys;
     next = t + (stick ? 0.03 : 0.12);
-    const [, high, ph, tip, rel, climb] = seen[0];
+    const [, high, ph, tip, rel, climb, far] = seen[0];
     keys = { steer: 0, drive: 0, stall: 0, pop: false };
     if (m.state === 'air') return keys;
     if (high < 0.3) up = true;
@@ -86,7 +90,7 @@ function person(kind, mode) {
     keys.steer = stick ? Math.max(-1, Math.min(1, off)) : (off > 0.22 ? 1 : (off < -0.22 ? -1 : 0));
     const bold = kind !== 'keys';
     if (m.ride < 1.2 || ph > (bold ? 0.9 : 0.2) || rel < 9) keys.drive = 1;
-    else if (ph < (bold ? 0.3 : -1.2) && high < 0.55 && rel > 12) keys.stall = 1;
+    else if (ph < (bold ? 0.3 : -1.2) && (high < 0.55 || (kind === 'brave' && far > 0.7)) && rel > 12) keys.stall = 1;
     return keys;
   };
   if (stick || mode !== 'manual') return think;
@@ -102,11 +106,76 @@ function person(kind, mode) {
 const ROPE = { steer: 0, drive: 0, stall: 0, pop: false };
 const LET_GO = { steer: 0, drive: 1, stall: 0, pop: false };
 
+/*
+ * AND THE HANDS THAT ARE NOT A PERSON WHO CAN SURF, tried on every wave there
+ * is. `reader` has never played: they do what the card says (the moves, below).
+ * `wild` hits everything.
+ */
+const NONE = { steer: 0, drive: 0, stall: 0, pop: false };
+const dice = (n) => {
+  let a = n * 7919 + 3;
+  return () => {
+    a = (a * 1103515245 + 12345) & 0x7fffffff;
+    return a / 0x7fffffff;
+  };
+};
+const reader = (r) => {
+  let seen = null;
+  let from = 0;
+  let until = 0;
+  let was = 0;
+  let act = NONE;
+  return (m, t, card) => {
+    const all = MOVES.find((x) => x.id === card.now);
+    const mv = all && all.first && m.state !== 'air' ? all.first : all;
+    /* a check gives them the wave behind the one they rode, which began before
+     * they were off it: the key they had down then is not still down */
+    if (t < was) until = 0;
+    if (mv !== seen || t < was) {
+      seen = mv;
+      from = t + 0.55 + r();
+    }
+    was = t;
+    if (t < until) return act;
+    if (t < from || !mv || card.tick > 0) return NONE;
+    until = t + 0.3 + r() * 0.35;
+    let key = mv.then && mv.key === 'crouch' && m.high > 0.8 ? mv.then : mv.key;
+    if (r() < 0.1) key = ['left', 'right', 'crouch'][Math.floor(r() * 3)];
+    act = {
+      steer: key === 'left' ? -1 : (key === 'right' || (key === 'crouch' && mv.then && m.high > 0.3) ? 1 : 0),
+      drive: key === 'go' ? 1 : 0,
+      stall: key === 'back' ? 1 : 0,
+      pop: key === 'crouch',
+    };
+    return act;
+  };
+};
+const wild = (r) => {
+  let until = 0;
+  let act = NONE;
+  return (m, t) => {
+    if (m.state === 'tow') return { ...NONE, drive: 1 };
+    if (t < until) return act;
+    until = t + 0.2 + r() * 0.5;
+    const q = r();
+    act = { steer: q < 0.35 ? -1 : (q < 0.7 ? 1 : 0), drive: r() < 0.4 ? 1 : 0, stall: r() < 0.15 ? 1 : 0, pop: r() < 0.2 };
+    return act;
+  };
+};
+
+/*
+ * When a wave is handed over: the page's own start of one (surf.js, `lead`) and
+ * the bots' (takes.js). Until 2026-12-23 every wave in this file began as the
+ * lip got to twenty nine metres further up the line than the board is, and so
+ * three seconds before the game begins it, which nobody playing it can.
+ */
+const atRope = (brk, k) => k * brk.period + brk.raw.lineAt(k, brk.towZ)[0] + TOW_FROM * brk.fall;
+
 /* One wave, start to end, by whoever `think` is. */
 function surf(brk, mode, k, think, trail = null) {
   const m = new SurfModel(brk, mode);
   const card = new WaveCard();
-  let t = k * brk.period + TOW_FROM * brk.fall + brk.lineAt(k, -185)[0];
+  let t = atRope(brk, k);
   m.reset(k, t);
   let tube = 0;
   let flow = 0;
@@ -193,10 +262,17 @@ for (const size of Object.keys(SIZES)) {
   const B = makeBreak(size);
   for (const [mode, kind, says, ok] of [
     ['assist', 'keys', 'on keys, rides in', (r) => r.made >= 8],
-    /* they stay in the barrel to the end of the wave, where it shuts */
-    ['assist', 'brave', 'on keys and after the barrel, gets the length of the wave and in it', (r) => r.long >= 7 && r.tubes >= 3],
+    /* They look for it, and wait for one that is coming, as the page says to.
+     * (Till 2026-12-23 they only slowed when they were low down, whatever was in
+     * front of them, and three of nine was asked: it was luck which three.) */
+    ['assist', 'brave', 'on keys and after the barrel, gets the length of the wave and in it', (r) => r.long >= 7 && r.tubes >= 6],
     ['manual', 'stick', 'on a stick, rides in', (r) => r.made >= 8],
-    ['manual', 'keys', 'on keys, has a ride and not a fall', (r) => r.mean > 9 && r.mark > 3],
+    /* This was a mark over 3 till 2026-12-23. They go up at one height and down
+     * at another, the same small turn from end to end, and never look at the
+     * lip: a beat, but for where it is kept. Turning on a beat had been worth a
+     * nine, and is not now, so what is asked of them is the ride. Somebody who
+     * does look has their mark asked for in 'the spots'. */
+    ['manual', 'keys', 'on keys, has a ride and not a fall', (r) => r.mean > 9 && r.mark > 1.2],
   ]) {
     const runs = [];
     for (let k = 0; k < 9; k += 1) runs.push(surf(B, mode, k, person(kind, mode)));
@@ -241,7 +317,8 @@ console.log('the panel');
   /* Flow: the same five moves, back to back and with a rest between. */
   const five = (gap) => {
     const w = new WaveCard();
-    ['a', 'b', 'c', 'd', 'e'].forEach((name, i) => w.add({ name, kind: 'turn', pts: 0.8, at: i * gap }));
+    /* a turn to a part of the wave, for one part holds only so much turning */
+    ['a', 'b', 'c', 'd', 'e'].forEach((name, i) => w.add({ name, kind: 'turn', pts: 0.8, at: i * gap, part: i }));
     return [w.score, w.flow(4 * gap), w.flow(4 * gap + 20)];
   };
   const [quick, full, gone] = five(2);
@@ -257,7 +334,7 @@ console.log('a hand on the board');
 function flyer(mode, until) {
   const B = makeBreak('heavy');
   const m = new SurfModel(B, mode);
-  let t = TOW_FROM * B.fall + B.lineAt(0, -185)[0];
+  let t = atRope(B, 0);
   m.reset(0, t);
   let up = true;
   let best = null;
@@ -275,7 +352,7 @@ function flyer(mode, until) {
     }
     m.step(SURF_STEP, s, t);
     t += SURF_STEP;
-    best = m.tricks.find((q) => q.kind === 'air' && q.secs === 0 && q.pts > 1.2) || null;
+    best = m.tricks.find((q) => q.kind === 'air' && q.secs === 0 && q.pts > 0.05) || null;
     m.tricks.length = 0;
   }
   return { best, why: m.why };
@@ -285,7 +362,9 @@ function flyer(mode, until) {
   const some = flyer('manual', (m) => m.vy > -4);
   const late = flyer('manual', () => true);
   const helped = flyer('assist', () => true);
-  check('held and let go is worth more than an air without', none.best && some.best && some.best.held > 0.4 && some.best.pts > none.best.pts + 0.4, `${none.best && none.best.pts.toFixed(1)} and ${some.best && some.best.pts.toFixed(1)}`);
+  /* A hop out on the shoulder, which was worth 1.8 for being a second long and
+   * is a tenth of a point now: what is held to is what a hand adds to it. */
+  check('held and let go is worth more than an air without', none.best && some.best && some.best.held > 0.4 && some.best.pts > none.best.pts * 1.5, `${none.best && none.best.pts.toFixed(2)} and ${some.best && some.best.pts.toFixed(2)}`);
   check('held into the water it throws them, in Manual', !late.best && late.why === 'grab', late.why);
   check('and Assisted lets go for them', Boolean(helped.best && helped.best.held > 0.4), helped.why);
 }
@@ -296,7 +375,7 @@ console.log('the moves');
 function until(mode, hands, stop, k = 0, top = 0.68) {
   const B = makeBreak('heavy');
   const m = new SurfModel(B, mode);
-  let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+  let t = atRope(B, k);
   m.reset(k, t);
   const seen = [];
   let up = false;
@@ -368,22 +447,23 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
 }
 {
   /* What the page says of a barrel is true: in Assisted, somebody who holds
-   * the key when it says one is coming, and does no more, is in one. */
+   * the key when it says one is coming, and goes when it says to go, is in one
+   * and out of it. The lines are coach()'s in src/game/surf.js. */
   let had = 0;
   let of = 0;
   for (const size of ['clean', 'heavy', 'giant']) {
     const B = makeBreak(size);
     for (let k = 0; k < SET.length; k += 1) {
       const m = new SurfModel(B, 'assist');
-      let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      let t = atRope(B, k);
       m.reset(k, t);
       let tube = 0;
       while (m.state !== 'down' && m.state !== 'out' && m.z < 200) {
         const s = { steer: 0, drive: 0, stall: 0, pop: false };
-        const said = m.state === 'ride' && m.ph >= -3 && m.ph <= 0.2 && m.tube === 0 && B.lineAt(k, m.z + 24)[2] > 0.7;
+        const said = m.state === 'ride' && m.ph >= -3 && m.ph <= 0.35 && m.tube === 0 && B.lineAt(k, m.z + 24)[2] > 0.7;
         if (m.state === 'tow') s.drive = m.ph > -1.9 ? 1 : 0;
         else if (m.tube > 0) {
-          s.drive = m.ph > 1 ? 1 : 0;
+          s.drive = m.due > 0.3 || m.ph > 1.4 ? 1 : 0;
           s.stall = m.ph < 0.2 ? 1 : 0;
         } else if (said) s.stall = 1;
         else if (m.ph > 0.2) s.drive = 1;
@@ -409,7 +489,7 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   const B = makeBreak('heavy');
   for (let k = 0; k < 9 && !L.over; k += 1) {
     const m = new SurfModel(B, 'assist');
-    let t = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+    let t = atRope(B, k);
     m.reset(k, t);
     let up = false;
     for (let i = 0; i < 240 * 40 && m.state !== 'down' && m.state !== 'out'; i += 1) {
@@ -448,58 +528,12 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
    * own key, held, turned the first of them back into the white water in five
    * seconds, and the second outscored people surfing it.
    */
-  const dice = (n) => {
-    let a = n * 7919 + 3;
-    return () => {
-      a = (a * 1103515245 + 12345) & 0x7fffffff;
-      return a / 0x7fffffff;
-    };
-  };
-  const NONE = { steer: 0, drive: 0, stall: 0, pop: false };
-  const reader = (r) => {
-    let seen = null;
-    let from = 0;
-    let until = 0;
-    let act = NONE;
-    return (m, t, card) => {
-      const all = MOVES.find((x) => x.id === card.now);
-      const mv = all && all.first && m.state !== 'air' ? all.first : all;
-      if (mv !== seen) {
-        seen = mv;
-        from = t + 0.55 + r();
-      }
-      if (t < until) return act;
-      if (t < from || !mv || card.tick > 0) return NONE;
-      until = t + 0.3 + r() * 0.35;
-      let key = mv.then && mv.key === 'crouch' && m.high > 0.8 ? mv.then : mv.key;
-      if (r() < 0.1) key = ['left', 'right', 'crouch'][Math.floor(r() * 3)];
-      act = {
-        steer: key === 'left' ? -1 : (key === 'right' || (key === 'crouch' && mv.then && m.high > 0.3) ? 1 : 0),
-        drive: key === 'go' ? 1 : 0,
-        stall: key === 'back' ? 1 : 0,
-        pop: key === 'crouch',
-      };
-      return act;
-    };
-  };
-  const wild = (r) => {
-    let until = 0;
-    let act = NONE;
-    return (m, t) => {
-      if (m.state === 'tow') return { ...NONE, drive: 1 };
-      if (t < until) return act;
-      until = t + 0.2 + r() * 0.5;
-      const q = r();
-      act = { steer: q < 0.35 ? -1 : (q < 0.7 ? 1 : 0), drive: r() < 0.4 ? 1 : 0, stall: r() < 0.15 ? 1 : 0, pop: r() < 0.2 };
-      return act;
-    };
-  };
   for (const size of Object.keys(SIZES)) {
     const Z = makeBreak(size);
     const go = (hands, k, card) => {
       const m = new SurfModel(Z, 'assist');
       const c = new WaveCard();
-      let t = k * Z.period + TOW_FROM * Z.fall + Z.lineAt(k, -185)[0];
+      let t = atRope(Z, k);
       m.reset(k, t);
       let did = [];
       let s = NONE;
@@ -542,6 +576,507 @@ function until(mode, hands, stop, k = 0, top = 0.68) {
   check('what is kept of it is only its own words', new SurfLesson(['rope', 'x', 4]).done.size === 1 && new SurfLesson('no').done.size === 0);
 }
 
+/* ---- every spot, every size, every sort of hands ---- */
+
+/* One wave at any spot, from the rope to the end of it. `rope` is the phase the
+ * hands let go of it at, or null for hands that do that themselves. */
+function ride(B, mode, k, hands, { rope = -1.9, net = 1, card = null, quiet = false } = {}) {
+  const m = new SurfModel(B, mode);
+  const c = new WaveCard();
+  let t = atRope(B, k);
+  m.net = net;
+  m.reset(k, t);
+  const r = {
+    face: 0, top: 0, tube: 0, tubes: 0, steps: 0, low: 0, bad: 0, down: 0, first: 0, by: {}, list: [],
+  };
+  let s = NONE;
+  let did = [];
+  let from = m.z;
+  let i = 0;
+  for (; i < 240 * 90 && m.state !== 'down' && m.state !== 'out'; i += 1) {
+    if (rope !== null && m.state === 'tow') {
+      s = { ...NONE, drive: m.ph > rope ? 1 : 0 };
+      if (card && i % 4 === 0) card.look(1 / 60, m, 0, []);
+    } else if (!card) {
+      s = hands(m, t);
+    } else if (i % 4 === 0) {
+      s = hands(m, t, card);
+      card.look(1 / 60, m, B.lineAt(k, m.z + 24)[2], did);
+      did = [];
+    }
+    m.step(SURF_STEP, s, t);
+    t += SURF_STEP;
+    if (m.event === 'go') {
+      did.push('rope');
+      from = m.z;
+    }
+    if (m.event === 'pump') did.push('pump');
+    if (m.event === 'step') r.steps += 1;
+    if (m.state === 'ride') r.face = Math.max(r.face, m.h);
+    if (m.state === 'ride' || m.state === 'air') r.low = Math.min(r.low, m.y);
+    if (m.tube > 0) {
+      r.tube += SURF_STEP;
+      r.tubes += m.tube <= SURF_STEP * 1.5 ? 1 : 0;
+    }
+    if (m.tube > 0 || m.state === 'air') c.hold(m.ride);
+    for (const q of m.tricks) {
+      c.add(q);
+      did.push(q.kind);
+      if (q.flips) did.push('flip');
+      if (q.kind === 'tube' && !r.first) r.first = m.ride;
+      r.by[q.kind] = (r.by[q.kind] || 0) + c.list[c.list.length - 1].plus;
+      if (!quiet) r.list.push(q);
+    }
+    m.tricks.length = 0;
+    r.bad += Number.isFinite(m.x + m.y + m.z + m.speed) ? 0 : 1;
+  }
+  return Object.assign(r, {
+    made: m.state === 'out', stuck: m.state !== 'out' && m.state !== 'down', why: m.why, ride: m.ride, top: m.top * 3.6, mark: c.mark(), down: m.z - from, card: c,
+  });
+}
+
+/*
+ * SOMEBODY WHO SURFS, on keys, in Assisted: a fifth of a second late, and they
+ * look. Late off the rope and to the bottom of it. Where a barrel is coming they
+ * wait for it, stay in it, and go when the page says go. Where there is a wall
+ * they go up it by the lip and come round at the top. Where it crumbles and the
+ * panel came for that they run in front of the white water. And over the back
+ * at the end.
+ */
+function looks(seed, late = -1.2) {
+  const r = dice(seed);
+  const seen = [];
+  let keys = NONE;
+  let next = 0;
+  let what = 'drop';
+  let from = 0;
+  let ran = 0;
+  let turned = 0;
+  let go = false;
+  return (m, t) => {
+    if (m.state === 'tow') return { ...NONE, drive: m.ph > late ? 1 : 0 };
+    const B = m.brk;
+    seen.push({
+      t, high: m.high, ph: m.ph, climb: m.climb, rel: m.rel, tube: m.tube, air: m.state === 'air', far: B.lineAt(m.k, m.z + 24)[2], pit: B.lineAt(m.k, m.z + 8)[2], z: m.z, due: m.due,
+    });
+    while (seen.length > 1 && seen[1].t <= t - 0.22) seen.shift();
+    if (t < next) return keys;
+    next = t + 0.08 + r() * 0.05;
+    const q = seen[0];
+    const k = { ...NONE };
+    keys = k;
+    const to = (w) => {
+      what = w;
+      from = t;
+    };
+    if (q.air) return k;
+    if (what === 'drop') {
+      k.steer = -1;
+      k.drive = (m.panel.run || 1) > 2 ? 1 : 0;
+      from = from || t;
+      if (q.high < 0.2 || t - from > (B.size.h > 12 ? 6.5 : 4)) to('up');
+      return k;
+    }
+    if (q.z > B.zOut - 10 && q.ph < 0) {
+      k.steer = 1;
+      k.stall = q.high > 0.7 ? 1 : 0;
+      return k;
+    }
+    if (q.tube > 0) {
+      if (q.due > 0.3 || q.ph > 1.4) go = true;
+      else if (q.due < 0.05 && q.ph < 1.15) go = false;
+      if (go) k.drive = 1;
+      else if (q.ph < 0.85) k.stall = 1;
+      what = 'down';
+      return k;
+    }
+    go = false;
+    const end = q.z > B.zOut - 75;
+    if (q.far > 0.6 && q.z < B.last && q.pit > 0.5 && q.ph > -2.4) {
+      k.stall = q.ph < 0.8 ? 1 : 0;
+      what = 'down';
+      return k;
+    }
+    const runs = (m.panel.run || 1) > 1.5;
+    if (what === 'run') {
+      if (t - from <= 7.5 && q.pit <= 0.5 && !end) {
+        k.stall = q.ph < 0.2 && q.rel > 1.02 * B.speed ? 1 : 0;
+        k.drive = q.ph > 0.2 ? 1 : 0;
+        k.steer = q.high < 0.22 ? 1 : (q.high > 0.6 ? -1 : 0);
+        return k;
+      }
+      what = 'down';
+    }
+    if (q.ph > 0.15) {
+      k.drive = 1;
+      if (what !== 'down') to('down');
+      if (!runs || end || q.ph > 0.45) return k;
+    }
+    if (what === 'up') {
+      k.steer = 1;
+      if (q.high > 0.68 - Math.max(0, q.climb) * 0.02) {
+        turned += 1;
+        to('down');
+      }
+      if (t - from > 2.6) to('down');
+      return k;
+    }
+    k.steer = -1;
+    k.stall = q.ph < -0.75 && q.rel > 12 ? 1 : 0;
+    k.drive = q.ph > -0.35 ? 1 : 0;
+    if (q.high < 0.3 || t - from > 2.4) {
+      if (runs && !end && ran < 1 + turned / 2 && q.far < 0.5) {
+        ran += 1;
+        to('run');
+      } else {
+        to('up');
+      }
+    }
+    return k;
+  };
+}
+
+/*
+ * A BLIND CLOCK: keys on a beat that never looks. 'rope -1.2 A0.8 | D1.1 A1.1'
+ * lets go of the rope at that phase, holds A for eight tenths, and then goes
+ * round the rest of it for ever. A hand is not a quartz, so each is up to an
+ * eighth long or short.
+ */
+const BEAT = {
+  '-': {}, A: { steer: -1 }, D: { steer: 1 }, S: { stall: 1 }, W: { drive: 1 }, J: { pop: true },
+};
+function clockOf(says) {
+  const w = says.split(/[ |]+/);
+  const [first, ...beat] = w.slice(2).map((x) => {
+    const [, keys, secs] = x.match(/^(-|[A-Z]+)([\d.]+)$/);
+    return [Object.assign({ ...NONE }, ...[...keys].map((c) => BEAT[c])), Number(secs)];
+  });
+  return { rope: Number(w[1]), first, beat };
+}
+function blind({ rope, first, beat }, seed) {
+  const r = dice(seed);
+  let i = -1;
+  let end = null;
+  let key = NONE;
+  return (m, t) => {
+    if (m.state === 'tow') return { ...NONE, drive: m.ph > rope ? 1 : 0 };
+    if (end === null || t >= end) {
+      const [keys, secs] = i < 0 ? first : beat[i % beat.length];
+      i += 1;
+      end = (end ?? t) + secs * (0.875 + 0.25 * r());
+      key = keys;
+    }
+    return key;
+  };
+}
+/*
+ * The best of each search over clocks: 2026-12-23, every spot, size and amount
+ * of help, five hundred to two thousand waves each (a third of them clocks out
+ * of the air and the rest changes to the ten best so far). Before it a clock was
+ * worth 9.3 a wave at Ryujin Point.
+ */
+const CLOCKS = {
+  surf: [
+    ['heavy', 'manual', 1, 'rope -1.2 AW1.50 | AW0.25 D1.51 AW0.39 S0.18'],
+    ['clean', 'assist', 1, 'rope -1.8 -0.09 | A1.29 D0.27 DS0.60'],
+    ['clean', 'assist', 0.35, 'rope -1.8 -0.03 | A1.72 D0.38 DS0.36'],
+    ['giant', 'assist', 0.35, 'rope -1.0 A0.89 | DJ0.81 AJ3.32'],
+  ],
+  surfmotu: [
+    ['heavy', 'assist', 0.35, 'rope -1.2 A0.69 | DS0.46 DW0.44 A1.19'],
+    ['heavy', 'assist', 0, 'rope -1.9 A0.08 | DS0.51 AW1.27 DJ0.46 J0.16'],
+    ['giant', 'assist', 0.35, 'rope -1.0 A0.80 | DJ0.89 AJ2.16'],
+    ['giant', 'manual', 1, 'rope -1.2 W0.72 | J1.29 DW2.34'],
+  ],
+  surfforte: [
+    ['clean', 'manual', 1, 'rope -1.0 AW0.33 | -0.85 W0.24 W1.23 DW0.77'],
+    ['giant', 'manual', 1, 'rope -1.1 AW0.14 | AW0.85 W0.77 W1.42 DW1.57'],
+    ['clean', 'assist', 1, 'rope -1.0 A0.80 | DJ0.77 AJ3.32'],
+    ['clean', 'assist', 0.35, 'rope -2.5 W1.14 | DJ0.73 AJ3.22'],
+  ],
+  surfniho: [
+    ['heavy', 'assist', 1, 'rope -1.0 A0.80 | DJ0.88 AJ3.75'],
+    ['clean', 'assist', 0.35, 'rope -1.0 A1.11 | DJ0.77 AJ3.70'],
+    ['heavy', 'manual', 1, 'rope -1.4 AW0.78 | AW0.34 D1.59 AW0.29 AW0.16'],
+    ['heavy', 'assist', 0.35, 'rope -1.0 A0.80 | DJ0.77 AJ3.30'],
+  ],
+  surffog: [
+    ['heavy', 'manual', 1, 'rope -1.2 AW0.91 | AW0.25 D1.63 AW0.48 AW0.12'],
+    ['clean', 'assist', 0.35, 'rope -1.5 -0.09 | A1.29 D0.27 DS0.60'],
+    ['heavy', 'assist', 1, 'rope -1.0 A0.80 | DJ0.69 AJ4.05'],
+    ['heavy', 'assist', 0, 'rope -1.1 AW1.22 | D0.94 A1.89'],
+  ],
+  surfstair: [
+    ['giant', 'manual', 1, 'rope -1.1 W0.67 | -0.89 W0.65 W1.23 DW1.78'],
+    ['heavy', 'manual', 1, 'rope -1.2 AW0.04 | AW0.37 S0.46 -1.58 DW0.90'],
+    ['heavy', 'assist', 1, 'rope -1.5 AW1.50 | AW0.41 DW2.28 AW0.37 DS0.34'],
+    ['giant', 'assist', 0.35, 'rope -1.2 A1.59 | AW0.27 D1.94 AW0.52 S0.16'],
+  ],
+  surfbank: [
+    ['clean', 'assist', 1, 'rope -1.0 A0.80 | DJ0.77 AJ3.32'],
+    ['giant', 'manual', 1, 'rope -1.2 AW0.02 | A0.77 W0.81 W1.53 DW1.19'],
+    ['heavy', 'assist', 1, 'rope -1.1 W1.12 | DW1.01 A2.39'],
+    ['heavy', 'assist', 0.35, 'rope -1.0 AW1.22 | DJ0.97 AJ1.99'],
+  ],
+  surfcannon: [
+    ['heavy', 'assist', 1, 'rope -1.8 -0.09 | A0.79 D0.53 DS0.40'],
+    ['giant', 'assist', 1, 'rope -1.1 A0.80 | D1.00 A0.87 AS0.72'],
+    ['giant', 'assist', 0, 'rope -1.0 A0.80 | DW1.09 AJ2.03'],
+    ['heavy', 'manual', 1, 'rope -1.0 W1.20 | DJ0.93 D0.96'],
+  ],
+  surfbanshee: [
+    ['giant', 'manual', 1, 'rope -1.2 AW0.26 | AW0.32 S0.41 -1.60 DW0.68'],
+    ['heavy', 'assist', 1, 'rope -1.8 -0.09 | A0.94 D0.27 DS0.58'],
+    ['heavy', 'assist', 0.35, 'rope -1.8 -0.09 | A1.25 D0.33 DS0.60'],
+    ['giant', 'assist', 1, 'rope -1.2 A0.69 | DS0.48 DW0.59 A1.65'],
+  ],
+};
+
+/* And a clock nobody has tried, so that this is a search every time it is run
+ * and not only the ones that were best on the day. */
+function anyClock(r) {
+  const of = (l) => l[Math.floor(r() * l.length)];
+  const says = [`rope ${of([-1.9, -1.2, -2.6])}`, `${of(['A', 'W', '-', 'AW'])}${(r() * 1.6).toFixed(2)} |`];
+  const beats = 2 + Math.floor(r() * 3);
+  for (let i = 0; i < beats; i += 1) says.push(`${of(['-', 'A', 'D', 'S', 'W', 'J', 'DJ', 'AJ', 'DS', 'AS', 'DW', 'AW'])}${(0.12 + r() * r() * 2.2).toFixed(2)}`);
+  return says.join(' ');
+}
+
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+/* The best two of three, over a whole list of waves. */
+const heats = (runs) => Array.from({ length: Math.floor(runs.length / 3) }, (_, i) => heatOf(runs.slice(i * 3, i * 3 + 3).map((r) => r.mark)).total);
+
+console.log('the spots');
+/*
+ * WHAT EACH OF THEM IS LIKE, on its Heavy, ridden by the bots: what the waves
+ * they are after are known for. Metres of face, seconds, km/h, seconds of
+ * barrel and what the marks were for. (Where a figure is written down of the
+ * real ones: the tallest is ridden at 65 to 80 km/h over the ground, the famous
+ * left by the beach is over in 5 to 10 seconds, and the bank in the ocean has
+ * had rides of a kilometre and more.)
+ */
+const LIKE = {
+  surf: ['a long point with a barrel you could live in', (r) => r.ride > 24 && r.ride < 40 && r.tube > 6 && r.by.tube > 4],
+  surfmotu: ['short, and most of it barrel', (r) => r.face > 6 && r.face < 10 && r.ride > 9 && r.ride < 18 && r.tube > 0.35 * r.ride && r.by.tube > 4],
+  surfforte: ['the tallest: a drop, a turn and a run, and no barrel', (r, all) => r.face === Math.max(...all.map((x) => x.face)) && r.tube < 1 && r.top > 85 && r.by.run + r.by.drop > 0.5 * r.mark],
+  surfniho: ['a fast steep wall, and then the bowl', (r) => r.face > 16 && r.top > 88 && r.tube > 3.5 && r.first > 9 && r.ride < 30],
+  surffog: ['a drop worth more than any other with a barrel after it, and a long way after it', (r, all) => r.first > 12 && r.by.drop === Math.max(...all.filter((x) => x.tube > 2).map((x) => x.by.drop))],
+  surfstair: ['thrown down the steps, and then a barrel', (r) => r.steps >= 1.4 && r.tube > 3.5 && r.ride < 22],
+  surfbank: ['the longest and the furthest, and fast all the way', (r, all) => r.ride > 38 && r.down > 480 && r.top > 90 && r.ride === Math.max(...all.map((x) => x.ride))],
+  surfcannon: ['small, and over before you know it', (r, all) => r.face < 8 && r.ride < 15 && r.tube > 2 && r.top === Math.min(...all.map((x) => x.top))],
+  surfbanshee: ['a wide barrel, and a shoulder after it', (r) => r.face > 11 && r.tube > 4 && r.first < 16 && r.ride - r.first > 3.5 && r.by.tube > 4],
+};
+{
+  const ids = Object.keys(LIKE);
+  const spot = (id) => (id === 'surf' ? RYUJIN : SPOTS[id]);
+  const every = [];
+  const go = (...a) => {
+    const r = ride(...a);
+    every.push(r);
+    return r;
+  };
+  const six = [0, 1, 2, 3, 4, 5];
+  const like = {};
+  const best = [];
+  const poor = [];
+  const novice = [];
+  const off = [];
+  const held = [];
+  const fresh = dice(1223);
+  for (const id of ids) {
+    const row = [];
+    let made = 99;
+    let least = 10;
+    for (const size of ['clean', 'heavy', 'giant']) {
+      const B = makeBreak(size, spot(id));
+      const at = `${B.spot.name}, ${size}`;
+      /* the bots, a good one and a fair one, who have no help */
+      const bots = [0.95, 0.7].flatMap((skill) => six.map((k) => {
+        const b = new SurfBot(skill, 11 + 7 * k + Math.round(skill * 100));
+        return go(B, 'manual', k, (m, t) => b.think(m, SURF_STEP, t), { rope: null });
+      }));
+      const good = six.map((k) => go(B, 'assist', k, looks(k + 1), { rope: null }));
+      made = Math.min(made, bots.filter((r) => r.made).length);
+      least = Math.min(least, mean(bots.map((r) => r.mark)));
+      const top = [...bots, ...good].map((r) => r.mark).sort((a, b) => b - a);
+      best.push([at, top[0] + top[1]]);
+      if (size === 'heavy') {
+        const by = {};
+        for (const kind of ['tube', 'drop', 'run', 'turn', 'air']) by[kind] = mean(bots.map((r) => r.by[kind] || 0));
+        like[id] = {
+          face: mid(bots.map((r) => r.face)), ride: mid(bots.map((r) => r.ride)), top: mid(bots.map((r) => r.top)), tube: mean(bots.map((r) => r.tube)), down: mid(bots.map((r) => r.down)), steps: mean(bots.map((r) => r.steps)), first: mid(bots.map((r) => r.first || r.ride)), mark: mean(bots.map((r) => r.mark)), by,
+        };
+      }
+      /* and what is not surfing, in Assisted, where it is easiest to get away
+       * with: a key held, nothing held, everything hit, and the clocks */
+      const lazy = Object.entries({
+        nothing: {}, A: { steer: -1 }, D: { steer: 1 }, W: { drive: 1 }, S: { stall: 1 },
+      }).map(([name, key]) => [name, mean([1, 4].map((k) => go(B, 'assist', k, () => ({ ...NONE, ...key })).mark))]);
+      lazy.push(['every key', mean(six.map((k) => go(B, 'assist', k, wild(dice(k + 3)), { rope: null }).mark))]);
+      const tries = CLOCKS[id].filter(([z]) => z === size).map(([, ...c]) => c);
+      const any = Array.from({ length: 32 }, (_, n) => {
+        const c = [n % 4 === 3 ? 'manual' : 'assist', [1, 0.35, 0, 1][n % 4], anyClock(fresh)];
+        return [c, go(B, c[0], n % 6, blind(clockOf(c[2]), n), { rope: null, net: c[1] }).mark];
+      });
+      any.sort((x, y) => y[1] - x[1]);
+      tries.push(...any.slice(0, 3).map(([c]) => c));
+      for (const [mode, net, says] of tries) {
+        lazy.push([`${mode} ${net}: ${says}`, mean(six.map((k) => go(B, mode, k, blind(clockOf(says), 14 + k), { rope: null, net })).map((r) => r.mark))]);
+      }
+      const worst = lazy.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const looked = mean(good.map((r) => r.mark));
+      const botted = mean(bots.map((r) => r.mark));
+      poor.push(...lazy.map(([name, mark]) => [at, mark, name, looked, name.startsWith('manual') ? botted : looked]));
+      row.push(`${looked.toFixed(1)}/${worst[1].toFixed(1)}`);
+      off.push(...[0, 2, 4].map((k) => go(B, 'manual', k, () => NONE)));
+      held.push(...[1, 3].map((k) => go(B, 'manual', k, () => ({ ...NONE, steer: -1 }))));
+    }
+    /* somebody who has never played, on the small one, by the cards */
+    const Z = makeBreak('clean', spot(id));
+    for (let n = 0; n < 6; n += 1) {
+      const card = new SurfLesson();
+      const hands = reader(dice(n));
+      novice.push([id, ...[0, 1, 2].map((w) => go(Z, 'assist', n + w, hands, { rope: null, card }))]);
+    }
+    const L = like[id];
+    check(`${spot(id).name}: a good surfer makes 7 of 10 at every size, in Manual, and is marked for it`, made >= 9 && least > 3, `${made} of 12 and ${least.toFixed(1)} a wave at worst; ${L.face.toFixed(0)} m, ${L.ride.toFixed(0)} s and ${L.down.toFixed(0)} m, ${L.top.toFixed(0)} km/h, ${L.tube.toFixed(1)} s of barrel; somebody who looks and the best of who does not: ${row.join(', ')}`);
+  }
+  const all = Object.values(like);
+  for (const id of ids) check(`${spot(id).name}: ${LIKE[id][0]}`, LIKE[id][1](like[id], all), Object.entries(like[id].by).filter(([, v]) => v > 0.1).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '));
+  const clock = poor.filter((p) => p[2].includes('rope')).reduce((a, b) => (b[1] > a[1] ? b : a));
+  check('no blind clock is worth 5 a wave, anywhere', clock[1] < 5, `${27 * 32} new ones and the best of the old; ${clock[1].toFixed(1)} at ${clock[0]}: ${clock[2]}`);
+  /* by the same help, a long way: and with help on, more than any of them gets
+   * with it off, where a drop straight down is there for whoever dares */
+  const near = poor.reduce((a, b) => (b[4] - b[1] < a[4] - a[1] ? b : a));
+  check('and nothing that is not surfing is worth as much as surfing, anywhere', poor.every((p) => p[4] > p[1] + 1 && p[3] > p[1] + 0.5), `nearest at ${near[0]}: ${near[4].toFixed(1)} and ${near[1].toFixed(1)}, ${near[2]}`);
+  const first = novice.map((n) => n[1]);
+  const full = novice.flatMap(([id, ...w]) => w.map((r) => r.ride > 0.6 * mid(novice.filter((x) => x[0] === id).map((x) => x[2].ride))));
+  check('somebody who has never played rides most waves in, on the small ones, by the cards', first.filter((r) => r.made).length >= 0.75 * first.length && full.filter(Boolean).length > 0.85 * full.length, `${first.filter((r) => r.made).length} of ${first.length} first waves, and ${full.filter(Boolean).length} of ${full.length} for the length of it`);
+  const lows = best.map((b) => b[1]);
+  check('the best heat there is comes to about the same everywhere', Math.min(...lows) > 15 && Math.max(...lows) - Math.min(...lows) < 5, `${Math.min(...lows).toFixed(1)} at ${best.find((b) => b[1] === Math.min(...lows))[0]}, to ${Math.max(...lows).toFixed(1)}`);
+  check('in Manual, hands off, it is over and worth nothing', off.every((r) => r.mark === 0 && !r.made && r.ride < 16) && mean(off.map((r) => r.ride)) < 9, `${mean(off.map((r) => r.ride)).toFixed(1)} s, ${Math.max(...off.map((r) => r.ride)).toFixed(0)} at most`);
+  check('and holding "down the face" there is not the end of the wave', mid(held.map((r) => r.ride)) > 9 && held.filter((r) => r.ride < 7).length < 0.1 * held.length, `${mid(held.map((r) => r.ride)).toFixed(0)} s, ${held.filter((r) => r.ride < 7).length} of ${held.length} under 7`);
+  check('nobody is stuck, or through the reef, or on it for ever', every.every((r) => !r.stuck && !r.bad && r.low > -5 && r.ride < 60), `${every.length} waves, ${Math.max(...every.map((r) => r.ride)).toFixed(0)} s the longest, ${Math.min(...every.map((r) => r.low)).toFixed(1)} m the lowest`);
+}
+{
+  /* The stair is felt, and is nowhere else: the step under a board is the step
+   * in the picture (stepAt, stepOut), and a wave without one is the wave it
+   * was before there were any. */
+  const S = SPOTS.surfstair;
+  const jolts = [];
+  for (const size of ['clean', 'heavy', 'giant']) {
+    const B = makeBreak(size, S);
+    for (let k = 0; k < 6; k += 1) {
+      const m = new SurfModel(B, 'assist');
+      const hands = looks(k + 1);
+      let t = atRope(B, k);
+      m.reset(k, t);
+      let n = 0;
+      while (m.state !== 'down' && m.state !== 'out' && m.ride < 5) {
+        m.step(SURF_STEP, hands(m, t), t);
+        t += SURF_STEP;
+        if (m.event === 'step') {
+          n += 1;
+          jolts.push(m.jolt);
+        }
+        m.tricks.length = 0;
+      }
+      jolts.push(n ? 9 : 0);
+    }
+  }
+  check('nobody gets down the stair without being thrown off a step of it', jolts.every((j) => j > 1.5), `${jolts.filter((j) => j !== 9).length} throws in 18 drops`);
+  const flat = makeBreak('heavy', { ...S, step: null });
+  const none = makeBreak('heavy', { ...S, step: { ...S.step, out: 0 } });
+  const with1 = makeBreak('heavy', S);
+  const p = {};
+  const q = {};
+  let same = true;
+  let other = 0;
+  for (let i = 0; i < 2000; i += 1) {
+    const k = i % 6;
+    const z = S.zIn + 40 + ((i * 37) % 160);
+    const t = flat.raw.lineAt(k, z)[0] + k * S.period + ((i % 29) / 10 - 2) * flat.fall;
+    flat.point(p, k, 6 + (i % 80), z, t);
+    none.point(q, k, 6 + (i % 80), z, t);
+    same = same && p.x === q.x && p.y === q.y;
+    with1.point(q, k, 6 + (i % 80), z, t);
+    other = Math.max(other, Math.hypot(p.x - q.x, p.y - q.y));
+  }
+  check('a wave with no step in it is the same wave to the bit, and one with is not', same && other > 0.5, `${other.toFixed(1)} m of step`);
+}
+
+console.log('what a mark is made of');
+{
+  const B = makeBreak('heavy');
+  const m = new SurfModel(B, 'manual');
+  /* a barrel of so many seconds as deep as it pays, and still in it; and out of
+   * the end of it, going */
+  const barrel = (secs, out = false) => {
+    m.reset(0, 0);
+    m.deepS = secs;
+    const c = new WaveCard();
+    c.add({ kind: 'tube', name: 'Deep barrel', pts: m.tubeWorth() * (out ? 1.4 : 1), at: secs });
+    return c.score;
+  };
+  const b = [1, 3, 5, 7, 10].map((s) => barrel(s));
+  check('a barrel pays for as long as they are in it, and slower past five seconds', b.every((v, i) => !i || v > b[i - 1] + 0.3) && (b[4] - b[2]) / 5 < (b[2] - b[1]) / 2, `1, 3, 5, 7 and 10 s: ${b.map((v) => v.toFixed(1)).join(', ')}`);
+  check('ten seconds is a nine before they are out of it, and out of it clean is the last point', b[4] >= 8.8 && b[4] < 9.7 && barrel(10, true) > b[4] + 0.4 && barrel(3, true) > b[1] + 1, `${b[4].toFixed(1)}, then ${barrel(10, true).toFixed(1)}; three seconds and out is ${barrel(3, true).toFixed(1)}`);
+
+  /* THE DROP. Paid at the bottom of it, on the way up again, for how far, how
+   * steep and how late; not for letting go, and not to anybody it threw. */
+  const drops = (size, id, hands, mode, rope) => [0, 1, 2, 3].map((k) => ride(makeBreak(size, id === 'surf' ? RYUJIN : SPOTS[id]), mode, k, hands(k), { rope }).list.find((q) => q.kind === 'drop'));
+  const down = () => {
+    let turned = false;
+    return (h) => {
+      turned = turned || h.high < 0.16;
+      return { ...NONE, steer: turned ? h.trim(1.3, 0) : h.trim(0.02, 0), drive: turned ? 0 : 1 };
+    };
+  };
+  const pts = (l) => mean(l.map((q) => (q ? q.pts : 0)));
+  const late = drops('heavy', 'surf', down, 'manual', -1.2);
+  const early = drops('heavy', 'surf', down, 'manual', -2.6);
+  const small = drops('clean', 'surf', down, 'manual', -1.2);
+  const big = drops('giant', 'surf', down, 'manual', -1.2);
+  const tall = drops('giant', 'surfforte', down, 'manual', -1.2);
+  const none = drops('heavy', 'surf', () => () => ({ ...NONE, drive: 1 }), 'assist', -1.2);
+  check('a drop pays for how late and how far', pts(late) > 1.3 * pts(early) && pts(big) > 1.25 * pts(small), `${pts(early).toFixed(1)} early and ${pts(late).toFixed(1)} late; ${pts(small).toFixed(1)}, ${pts(late).toFixed(1)} and ${pts(big).toFixed(1)} on the three sizes, and ${pts(tall).toFixed(1)} down the tallest there is`);
+  check('and letting go of the rope is not one', none.every((q) => !q || q.pts < 0.1), pts(none).toFixed(2));
+  check('it is paid at the bottom, still standing', [...late, ...tall].every((q) => q && q.at > 1.5 && q.fell > 0.35 * q.h), late.map((q) => `${q.fell.toFixed(0)} m by ${q.at.toFixed(1)} s`).join(', '));
+
+  /* TURNS AND AIRS. */
+  const card = (list) => {
+    const c = new WaveCard();
+    list.forEach((q) => c.add(q));
+    return c;
+  };
+  const turn = (name, part = 0, p = 1.2) => ({ kind: 'turn', name, pts: p, part });
+  const air = (name, part = 0) => ({ kind: 'air', name, pts: 1.4, part });
+  const two = card([turn('Cutback'), turn('Off the lip')]).score;
+  const same = card(Array.from({ length: 12 }, (_, i) => turn('Carve', Math.floor(i / 4)))).score;
+  const mixed = card(Array.from({ length: 12 }, (_, i) => turn(['Carve', 'Cutback', 'Off the lip', 'Tail slide'][i % 4], Math.floor(i / 4)))).score;
+  check('turns are worth having, and more for not being the same one', two > 0.8 && mixed > 1.8 * same && mixed < 7, `two ${two.toFixed(1)}, twelve the same ${same.toFixed(1)}, twelve of four sorts ${mixed.toFixed(1)}`);
+  const plus = (list) => card(list).list.filter((q) => q.kind === 'air').map((q) => q.plus);
+  const cold = plus([air('Air')]);
+  const pair = plus([turn('Carve'), air('Air'), air('Backflip')]);
+  const three = plus([turn('Carve'), air('Air'), turn('Cutback'), air('Backflip'), turn('Tail slide'), air('Air 360'), turn('Off the lip'), air('Air reverse')]);
+  check('airs are the one family, each half the last and less, with a turn between them', cold[0] === 0 && pair[1] === 0 && pair[0] > 0.5 && three[1] < 0.75 * three[0] && three[2] < 0.6 * three[1] && three[3] === 0, `${three.map((v) => v.toFixed(2)).join(', ')}; the second with nothing between, ${pair[1].toFixed(2)}`);
+  check('and a barrel is worth more than a drop, a drop than a turn, and a turn than an air is after them', barrel(3, true) > card([{ kind: 'drop', name: 'Late drop', pts: pts(tall) }]).score && pts(tall) > 1.4, `${barrel(3, true).toFixed(1)}, ${card([{ kind: 'drop', name: 'Late drop', pts: pts(tall) }]).score.toFixed(1)}, ${card([turn('Off the lip', 0, 1.4)]).score.toFixed(1)}`);
+
+  /* EACH PART OF A WAVE PAYS FRESH: the half of it, and all of it. */
+  const half = [turn('Carve'), turn('Off the lip'), { kind: 'tube', name: 'Barrel', pts: 2.5 }];
+  const whole = [...half, ...half.map((q) => ({ ...q, part: 1 }))];
+  const again = [...half, ...half];
+  check('a whole wave surfed is worth more than the half of it, or than the half twice', card(whole).score > 1.4 * card(half).score && card(whole).score > card(again).score + 0.4, `${card(half).score.toFixed(1)}, ${card(whole).score.toFixed(1)}, ${card(again).score.toFixed(1)}`);
+
+  /* THE NET: thinner is less help, and the least there is of it is more than
+   * none. By how long hands that only ever point it down the face last. */
+  const last = (mode, net) => mean([0, 1, 2, 3, 4, 5].map((k) => ride(B, mode, k, person('keys', 'assist'), { net }).ride));
+  const stays = (mode, net) => mean([0, 1, 2, 3, 4, 5].map((k) => ride(B, mode, k, () => ({ ...NONE, steer: -1 }), { net }).ride));
+  const [full, thin, hand] = [stays('assist', 1), stays('assist', 0), stays('manual', 1)];
+  check('Assisted at its thinnest is not Manual', thin > hand * 1.5 && full >= thin - 1 && last('assist', 0) > 20, `${full.toFixed(0)}, ${thin.toFixed(0)} and ${hand.toFixed(0)} s on the one key`);
+}
+
 console.log('the film');
 {
   /* A heat of three as the page records it, by a bot that jumps. */
@@ -552,7 +1087,7 @@ console.log('the film');
     for (let k = 0; k < 3; k += 1) {
       const m = new SurfModel(B, 'assist');
       const bot = new SurfBot(0.95, 40 + k);
-      const from = k * B.period + TOW_FROM * B.fall + B.lineAt(k, -185)[0];
+      const from = atRope(B, k);
       let t = from;
       m.reset(k, t);
       for (let i = 0; i < 240 * 45 && m.state !== 'down' && m.state !== 'out'; i += 1) {

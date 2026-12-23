@@ -79,7 +79,8 @@ const LOOK = {
   banded: 0.2,
   wet: 1.7,
   sandWet: 0.7,
-  strand: 0,
+  /* nothing grows between the beach and the rock shelf: it was a green line */
+  strand: 3.4,
   shade: 0x4a4668,
   woods: [330, 500],
   tops: 900,

@@ -555,9 +555,24 @@ export class Surf {
       if (this.slow > 0.5) {
         return trf('Let go of {0} now, and ride it.', this.said('back'));
       }
+      /* the end of a barrel is not to be seen from inside one, and a big one
+       * takes a second or two to get out of: said when it is time to go */
+      if (m.due > 0.3) {
+        const line = trf('The lip is right behind you. {0}, and keep going.', this.said('go'));
+        if (!this.ending) {
+          /* however lately it was said on the way in */
+          this.ending = true;
+          this.saidAt.delete(line);
+        }
+        return line;
+      }
+      this.ending = false;
       return trf('You are in the barrel. {0} if it closes in, {1} if you are getting out in front.', this.said('go'), this.said('back'));
     }
-    if (m.ph > 0.2) {
+    /* with a barrel there it is what they are waiting for, till it is over
+     * them: told to go at the last moment, they went, and there was none */
+    const barrel = m.brk.lineAt(m.k, m.z + 24)[2] > 0.7;
+    if (m.ph > (barrel ? 0.35 : 0.2)) {
       return trf('The lip is right behind you. {0}, and keep going.', this.said('go'));
     }
     /* what nobody does for them in Manual, said before it is a fall */
@@ -573,7 +588,7 @@ export class Surf {
     if (m.ph < -3) {
       return trf('You are out ahead of it. Hold {0} to turn back to the lip.', this.said('left'));
     }
-    if (m.brk.lineAt(m.k, m.z + 24)[2] <= 0.7) {
+    if (!barrel) {
       return '';
     }
     /* the lip takes a few seconds to catch up, and a hand that is doing it
@@ -2723,9 +2738,10 @@ export class Surf {
       L.u = u;
       H.dot.style.left = `${u}%`;
     }
-    flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5);
-    /* coming down on them, or about to shut on them */
-    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 : m.ph >= 0.25);
+    flag('hot', H.meter, 'is-hot', m.tube > 0 && m.ph < SHUTS - 0.5 && !(m.due > 0.3));
+    /* coming down on them, or about to shut on them, or in a barrel that is
+     * about to end with them in it, which is not to be seen from in there */
+    flag('now', H.meter, 'is-now', m.tube > 0 ? m.ph >= SHUTS - 0.5 || m.due > 0.3 : m.ph >= 0.25);
     /* the white water that wipes one wave off and the next one on */
     /* sitting out the back in a room, the wave is still to come: the sea is
      * seen till the last half second before it */

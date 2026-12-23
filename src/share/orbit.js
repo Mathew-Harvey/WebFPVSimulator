@@ -761,7 +761,12 @@ function cardFraming(view) {
  * A WORLD WITH A ROOF names its own lens, view.cardLens, { eye, at } in
  * world metres, and the card and the thumbnail are both taken from it:
  * from any side, at any reach, a shot from outside a closed hall is a
- * picture of its roof. Thomas More's Shop is the one that does. */
+ * picture of its roof. Thomas More's Shop is the one that does.
+ *
+ * `fov` on it is optional, degrees from top to bottom: some places are only
+ * themselves through a long lens, which stands what is far behind the near
+ * thing up as tall as it (a wave behind a fort), and no step to the side
+ * does that. */
 function placeCardCamera(view, camera, craft, THREE, shot = CARD_SHOT) {
   const lens = view && view.cardLens;
   const f = lens ? null : cardFraming(view);
@@ -772,6 +777,11 @@ function placeCardCamera(view, camera, craft, THREE, shot = CARD_SHOT) {
   if (lens) {
     target = new THREE.Vector3(lens.at[0], lens.at[1], lens.at[2]);
     camera.position.set(lens.eye[0], lens.eye[1], lens.eye[2]);
+    const fov = lens.fov || CAMERA_FOV_DEFAULT;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
   } else {
     target = new THREE.Vector3(f.cx, f.cy + f.aim, f.cz);
     const reach = f.reach * (f.path ? shot.path : shot.orbit);
@@ -1040,6 +1050,85 @@ async function drawCard(mapId, shareId, mapShareId) {
   }
 }
 
+/*
+ * STILLS, ?stills=1: the world built once, on High and with nobody's quad in
+ * it, and then as many pictures of it as whoever opened the page asks for.
+ * For the posed pictures the menus show of a place where something has to be
+ * HAPPENING, a surfer in the barrel and not an empty sea: the script that
+ * poses it (scripts/surf-pictures.js) moves the world on with tick() as far
+ * as the moment it wants and takes it with shoot(). Nothing a pilot opens
+ * names this, and nothing here knows what is being posed.
+ */
+async function bootStills(mapId) {
+  const THREE = await import('three');
+  const { buildShell } = await import('../render/shell.js');
+  const spec = mapById(mapId);
+  const shell = buildShell(canvas, { pixelRatio: 1, powerPreference: 'low-power' });
+  shell.camera.fov = CAMERA_FOV_DEFAULT;
+  const size = (w, h) => {
+    shell.renderer.setPixelRatio(1);
+    shell.renderer.setSize(w, h, false);
+    shell.camera.aspect = w / h;
+    shell.camera.updateProjectionMatrix();
+    return { w, h };
+  };
+  shell.resize = () => size(CARD_W, CARD_H);
+  shell.resize();
+  const mod = await spec.load();
+  const view = await mod.buildMap(shell, (f) => {
+    setStatus(`Building ${spec.name}, ${Math.round(f * 100)} percent.`);
+  }, { quality: CARD_QUALITY });
+  putOutGuidance(view);
+  /* as the card has it: see drawCard */
+  if (view.setCullRadius) {
+    view.setCullRadius(1e6);
+  }
+  shell.quad.visible = false;
+  let aim = null;
+  const lens = (l) => {
+    aim = placeCardCamera({ cardLens: l }, shell.camera, null, THREE);
+  };
+  const tick = () => {
+    view.updateAnim(CARD_AT_MS);
+    view.updateShadowFocus(aim || shell.quad.position);
+    view.updateWind(0, shell.quad.position, 0.85);
+  };
+  /* One JPEG as base64, w by h, drawn `scale` times that size and brought
+   * down (THUMB_SCALE's reason). */
+  const shoot = async ({ w, h, scale = THUMB_SCALE, quality = 0.86 }) => {
+    size(w * scale, h * scale);
+    if (view.post) {
+      /* every pixel of it, whatever a pilot's frame rate allows, and the pen
+       * as wide in the picture as it is on a pilot's screen */
+      view.post.forceScale = 1;
+      view.post.pixelBudget = w * h * scale * scale;
+      view.post.setSize(w * scale, h * scale);
+      view.post.ink.mat.uniforms.uThickness.value = 1.25 * scale;
+    }
+    for (let i = 0; i < CARD_WARMUP; i += 1) {
+      tick();
+      view.post.render();
+      await nextTick();
+    }
+    tick();
+    view.post.render();
+    /* No await between the draw above and this read. */
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, 0, 0, w, h);
+    const blob = await new Promise((resolve) => { out.toBlob(resolve, 'image/jpeg', quality); });
+    return base64Of(new Uint8Array(await blob.arrayBuffer()));
+  };
+  setStatus('');
+  window.__stills = {
+    view, shell, THREE, lens, tick, shoot,
+  };
+}
+
 /* The card, shown in place of the world, so a person who opens this page
  * with ?card=1 by hand sees what a crawler will be sent. */
 function showCard(card) {
@@ -1080,6 +1169,10 @@ async function boot() {
   }
   if (mapId === 'field') {
     mapId = 'custom';
+  }
+  if (params.get('stills') === '1') {
+    await bootStills(mapId);
+    return;
   }
   if (params.get('card') === '1') {
     await bootCard(mapId, shareId, mapShareId);

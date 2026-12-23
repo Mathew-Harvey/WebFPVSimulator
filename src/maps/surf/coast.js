@@ -31,7 +31,9 @@
 
 import * as THREE from 'three';
 import { VIEW_READS, landPaint } from '../downhill/land.js';
-import { hash, sheet, unpack } from './ground.js';
+import {
+  cutSquare, hash, sheet, unpack,
+} from './ground.js';
 
 /* Where the squeeze starts, and how much room everything past it gets. */
 export const WARP = 1200;
@@ -98,6 +100,8 @@ export const LOOK = {
    * the rock comes through it, for a cliff with soil on top and slips down it;
    * and half as much again for what is green, where it hangs on */
   scars: 0,
+  /* low bushes painted into the grass, for a heath: how much of it, 0 to 1 */
+  scrub: 0,
 };
 
 /* The plots of a farmed coast: what is grown where, how far a place is from
@@ -139,21 +143,32 @@ const BEDS = `
     rock = mix( rock, rock * vec3( 0.34, 0.3, 0.36 ), pen * steep * 0.8 * ( 1.0 - 0.7 * smoothstep( 200.0, 900.0, dist ) ) );`;
 
 const HILL = (I, low, {
-  beds, lanes, crops, scars,
+  beds, lanes, crops, scars, scrub,
 }) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.4 + ( n2.g - 0.5 ) * 0.2;
     float dist = distance( vDhP, cameraPosition );
     float hand = 1.0 - smoothstep( 40.0, 170.0, dist );
     float fine = mix( 0.5, n2.g, hand );
-    vec4 cv = texture( uCover, ( vDhP.xz - uCoverAt.xy ) * uCoverAt.zw );
+    vec2 mapAt = ( vDhP.xz - uCoverAt.xy ) * uCoverAt.zw;
+    vec4 cv = texture( uCover, mapAt );
+    /* THE EDGE OF THE MAP is a ruled line a kilometre long, and past it the
+     * land is painted by its height alone: so this side of it goes over to the
+     * far land's own colours by ragged patches, and its fields stop first */
+    vec2 inside = min( mapAt, 1.0 - mapAt ) / uCoverAt.zw;
+    float brim = dhE( 150.0 - min( inside.x, inside.y ) + ( n1.g - 0.5 ) * 260.0, 30.0 );
     /* no line on the map is a ruled one on the ground */
     float wob = ( n1.g - 0.5 ) * 0.34 + ( n2.r - 0.5 ) * 0.3;
     /* the grass: three greens in long drifts, deeper as it steepens */
     float drift = n1.g * 0.62 + n1.r * 0.2 + fine * 0.18 - 0.28 * clamp( vDhAt.x, 0.0, 1.0 );
     c = mix( uInk[ 2 ], uInk[ 1 ], dhE( drift - 0.34, 0.02 ) );
     c = mix( c, uInk[ 0 ], dhE( drift - 0.55, 0.02 ) );
+    c = mix( c, mix( uFar[ 1 ], uFar[ 0 ], dhE( drift - 0.46, 0.03 ) ), brim );
+    ${scrub ? `/* scrub lying in it, in drifts: a dark clump, its sunny side lit */
+    float clump = n2.r * 0.55 + n2.g * 0.2 + n1.r * 0.5 - ${f(0.86 - 0.2 * scrub)};
+    c = mix( c, c * vec3( 0.7, 0.78, 0.8 ), dhE( clump + 0.04, 0.02 ) );
+    c = mix( c, mix( uInk[ 5 ], uInk[ 4 ], dhE( clump - 0.07 + 0.1 * ( n2.g - 0.5 ), 0.02 ) ), dhE( clump, 0.015 ) );` : ''}
     /* turned earth, its rows drawn where they are near enough to be seen */
-    float till = dhE( cv.g - 0.5 + wob * 0.3, 0.02 );
+    float till = dhE( cv.g - 0.5 + wob * 0.3, 0.02 )${crops ? ' * ( 1.0 - brim )' : ''};
     vec3 earth = dhTones( mix( uInk[ 7 ], uInk[ 6 ], dhE( n1.r - 0.48, 0.03 ) ), fine * 0.6 + n1.g * 0.4 );
     ${low ? '' : `float row = abs( fract( dot( vDhP.xz, uRow ) ) - 0.5 );
     earth *= 1.0 - 0.2 * dhE( row - 0.27, 0.03 ) * ( 1.0 - smoothstep( 90.0, 260.0, dist ) );`}
@@ -189,6 +204,7 @@ const HILL = (I, low, {
     float tuft = mix( 0.62, n2.g + 0.25 * n2.r, 0.45 + 0.55 * hand ) + 0.5 * ( n1.g - 0.5 );
     vec3 leaf = mix( uInk[ 5 ], uInk[ 4 ], dhE( tuft - 0.56, 0.03 ) );
     leaf = mix( leaf, uInk[ 3 ], dhE( tuft + 0.1 * ( n1.r - 0.5 ) - 0.76, 0.03 ) );
+    leaf = mix( leaf, mix( uFar[ 3 ], uFar[ 2 ], dhE( tuft - 0.62, 0.03 ) ), brim );
     c *= 1.0 - 0.3 * ( 1.0 - trees ) * smoothstep( -0.1, 0.0, wood );
     c = mix( c, leaf, trees );
     /* rock, where it is too steep to hold anything and where it is bare */
@@ -221,6 +237,9 @@ const AWAY = ({ crops }) => `
     {
       vec3 plot = mix( mix( uInk[ 7 ], uInk[ 6 ], step( 0.5, plotT ) ), mix( uCrop[ 1 ], uCrop[ 0 ], plotT ), step( 0.4, plotH ) );
       plot = mix( plot, c, step( 0.7, plotH ) );
+      /* none of them up against the edge of the map, where they would not meet */
+      vec2 past = ( abs( ( vDhP.xz - uCoverAt.xy ) * uCoverAt.zw - 0.5 ) - 0.5 ) / uCoverAt.zw;
+      plot = mix( c, plot, dhE( max( past.x, past.y ) - 120.0 + ( n1.r - 0.5 ) * 220.0, 30.0 ) );
       c = mix( c, plot, dhE( plotEdge - 5.0, 0.5 ) * dhE( n1.g - 0.42, 0.02 ) * ( 1.0 - dhE( st - 0.3, 0.04 ) ) );
     }` : ''}
     vec3 leaf = mix( uFar[ 3 ], uFar[ 2 ], dhE( n2.g * 0.6 + n1.g * 0.4 - 0.5 - 0.16 * clamp( vDhAt.x - 0.4, 0.0, 1.0 ), 0.03 ) );
@@ -497,7 +516,7 @@ export function coastPaint(ground, look, {
   const cover = coverTexture(C, anisotropy, L.lanes && (ground.lane || (() => L.lanes)));
   const row = (L.row || 0.4);
   const paint = landPaint({
-    id: `coast${L.beds ? 'beds' : ''}${L.lanes ? 'lanes' : ''}${L.crops ? `crops${L.crops}` : ''}${L.scars ? `scars${L.scars}` : ''}`,
+    id: `coast${L.beds ? 'beds' : ''}${L.lanes ? 'lanes' : ''}${L.crops ? `crops${L.crops}` : ''}${L.scars ? `scars${L.scars}` : ''}${L.scrub ? `scrub${L.scrub}` : ''}`,
     low,
     sun,
     anisotropy,
@@ -563,95 +582,121 @@ uniform vec3 uReliefSun;
 /* The meshes                                                          */
 /* ------------------------------------------------------------------ */
 
-const SIDE = 32;
+/* A square of a grid is one draw, SIDE cells across. */
+const SIDE = 64;
 const SKIRT = 1.6;
+/* How far off what it stands for a triangle may be, of the grids that are flown
+ * over: metres up, slope, and which way it faces. The paint turns grass to rock
+ * by the slope and light to shade by the facing, so a field is as few triangles
+ * as it can be and a cliff is every one there is. */
+const TRUE = { low: [0.3, 0.2, 0.16], high: [0.1, 0.08, 0.08] };
 
-/* One square of a grid, every `s` corners, with a skirt under its edge so
- * that no crack shows where the next one is cut another way. */
-function square(g, i0, j0, s, skip) {
-  const i1 = Math.min(g.nx - 1, i0 + SIDE);
-  const j1 = Math.min(g.nz - 1, j0 + SIDE);
-  const cols = [];
-  const rows = [];
-  for (let i = i0; i < i1; i += s) {
-    cols.push(i);
+/* What the paint is told at every corner of a grid. */
+function faces(g) {
+  const n = g.nx * g.nz;
+  const out = { nx: new Float32Array(n), nz: new Float32Array(n), steep: new Float32Array(n) };
+  for (let j = 0; j < g.nz; j += 1) {
+    for (let i = 0; i < g.nx; i += 1) {
+      const o = j * g.nx + i;
+      const [gx, gz] = g.slope(i, j, 1);
+      const [wx, wz] = g.slope(i, j, 2);
+      const l = Math.sqrt(gx * gx + gz * gz + 1);
+      out.nx[o] = -gx / l;
+      out.nz[o] = -gz / l;
+      out.steep[o] = Math.sqrt(wx * wx + wz * wz);
+    }
   }
-  cols.push(i1);
-  for (let j = j0; j < j1; j += s) {
-    rows.push(j);
+  return out;
+}
+
+/* One square of a grid, cut no finer than it needs (./ground.js cutSquare),
+ * with a skirt under its edge so that no crack shows where the next one is cut
+ * another way. */
+function square(g, F, i0, j0, true_, skip) {
+  const mx = Math.min(SIDE, g.nx - 1 - i0);
+  const mz = Math.min(SIDE, g.nz - 1 - j0);
+  const w = SIDE + 1;
+  const here = (k) => (j0 + Math.floor(k / w)) * g.nx + i0 + (k % w);
+  const seen = (h) => (h < -3 ? -3 : h);
+  const [up, way, turn] = true_;
+  const off = (i, j, [ax, ay], [bx, by]) => {
+    const m = here(j * w + i);
+    const p = here(Math.min(mz, ay) * w + Math.min(mx, ax));
+    const q = here(Math.min(mz, by) * w + Math.min(mx, bx));
+    const d = Math.abs(seen(g.H[m]) - (seen(g.H[p]) + seen(g.H[q])) / 2);
+    /* the floor of the sea is not seen to be steep */
+    if (g.H[m] < -2.5) {
+      return d / 0.5;
+    }
+    const st = (o) => Math.min(1.6, F.steep[o]);
+    /* where it meets the other grid the two have to say the same */
+    const rim = i0 + i === 0 || j0 + j === 0 || i0 + i === g.nx - 1 || j0 + j === g.nz - 1;
+    return Math.max(
+      (d / up) * (rim ? 10 : 1),
+      Math.abs(st(m) - (st(p) + st(q)) / 2) / way,
+      Math.hypot(F.nx[m] - (F.nx[p] + F.nx[q]) / 2, F.nz[m] - (F.nz[p] + F.nz[q]) / 2) / turn,
+    );
+  };
+  const gone = skip ? (i, j) => skip(g.x0 + (i0 + i + 0.5) * g.step, g.z0 + (j0 + j + 0.5) * g.step) : null;
+  const { tris, cells } = cutSquare(SIDE, [mx, mz], off, gone);
+  const like = (a, b) => {
+    const [p, q] = [here(a), here(b)];
+    const y = (o) => Math.sqrt(Math.max(0, 1 - F.nx[o] ** 2 - F.nz[o] ** 2));
+    return F.nx[p] * F.nx[q] + y(p) * y(q) + F.nz[p] * F.nz[q];
+  };
+  for (const a of cells) {
+    const [b, c, d] = [a + 1, a + w, a + w + 1];
+    /* cut between the two corners that face most alike, so the edge of
+     * the light runs along the cuts */
+    if (like(a, d) >= like(b, c)) {
+      tris.push(a, d, b, a, c, d);
+    } else {
+      tris.push(a, c, b, b, c, d);
+    }
   }
-  rows.push(j1);
-  const n = cols.length;
   const pos = [];
   const nor = [];
   const at = [];
-  const put = (i, j, drop) => {
-    const h = g.H[j * g.nx + i];
-    const [gx, gz] = g.slope(i, j, 1);
-    const [wx, wz] = g.slope(i, j, 2);
-    const l = Math.sqrt(gx * gx + gz * gz + 1);
-    pos.push(g.x0 + i * g.step, h - drop, g.z0 + j * g.step);
-    nor.push(-gx / l, 1 / l, -gz / l);
-    at.push(Math.sqrt(wx * wx + wz * wz), h, 0, 0);
+  const put = (k, drop) => {
+    const o = here(k);
+    pos.push(g.x0 + (i0 + (k % w)) * g.step, g.H[o] - drop, g.z0 + (j0 + Math.floor(k / w)) * g.step);
+    nor.push(F.nx[o], Math.sqrt(Math.max(0, 1 - F.nx[o] ** 2 - F.nz[o] ** 2)), F.nz[o]);
+    at.push(F.steep[o], g.H[o], 0, 0);
+    return pos.length / 3 - 1;
   };
-  for (const j of rows) {
-    for (const i of cols) {
-      put(i, j, 0);
-    }
-  }
   const idx = [];
-  const y = (o) => pos[o * 3 + 1];
-  const like = (a, b) => nor[a * 3] * nor[b * 3] + nor[a * 3 + 1] * nor[b * 3 + 1] + nor[a * 3 + 2] * nor[b * 3 + 2];
-  const tri = (a, b, c) => {
-    if (Math.max(y(a), y(b), y(c)) > -2.5) {
-      idx.push(a, b, c);
+  const of = new Map();
+  const under = new Map();
+  const corner = (k) => {
+    if (!of.has(k)) {
+      of.set(k, put(k, 0));
+    }
+    return of.get(k);
+  };
+  const foot = (k) => {
+    if (!under.has(k)) {
+      under.set(k, put(k, SKIRT));
+    }
+    return under.get(k);
+  };
+  const wall = (a, b) => {
+    const [ax, bx] = [a % w, b % w];
+    const [ay, by] = [Math.floor(a / w), Math.floor(b / w)];
+    if ((ax === bx && (ax === 0 || ax === mx)) || (ay === by && (ay === 0 || ay === mz))) {
+      idx.push(foot(a), foot(b), corner(b), foot(a), corner(b), corner(a));
     }
   };
-  for (let q = 0; q + 1 < rows.length; q += 1) {
-    for (let p = 0; p + 1 < n; p += 1) {
-      if (skip && skip(g.x0 + (cols[p] + cols[p + 1]) * 0.5 * g.step, g.z0 + (rows[q] + rows[q + 1]) * 0.5 * g.step)) {
-        continue;
-      }
-      const a = q * n + p;
-      const b = a + 1;
-      const c = a + n;
-      const d = c + 1;
-      /* cut between the two corners that face most alike, so the edge of
-       * the light runs along the cuts */
-      if (like(a, d) >= like(b, c)) {
-        tri(a, d, b);
-        tri(a, c, d);
-      } else {
-        tri(a, c, b);
-        tri(b, c, d);
-      }
+  for (let t = 0; t < tris.length; t += 3) {
+    const [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]];
+    if (Math.max(g.H[here(a)], g.H[here(b)], g.H[here(c)]) > -2.5) {
+      idx.push(corner(a), corner(b), corner(c));
+      wall(a, b);
+      wall(b, c);
+      wall(c, a);
     }
   }
   if (!idx.length) {
     return null;
-  }
-  /* the skirt */
-  const rim = [];
-  for (let p = 0; p < n; p += 1) {
-    rim.push([p, cols[p], rows[0]]);
-  }
-  for (let q = 1; q < rows.length; q += 1) {
-    rim.push([q * n + n - 1, i1, rows[q]]);
-  }
-  for (let p = n - 2; p >= 0; p -= 1) {
-    rim.push([(rows.length - 1) * n + p, cols[p], j1]);
-  }
-  for (let q = rows.length - 2; q >= 0; q -= 1) {
-    rim.push([q * n, i0, rows[q]]);
-  }
-  let was = null;
-  for (const [o, i, j] of rim) {
-    const low = pos.length / 3;
-    put(i, j, SKIRT);
-    if (was) {
-      idx.push(was[0], o, was[1], o, low, was[1]);
-    }
-    was = [o, low];
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -662,30 +707,6 @@ function square(g, i0, j0, s, skip) {
   return geo;
 }
 
-/* How far the square is from what every other corner of it would draw. */
-function plain(g, i0, j0, most) {
-  const i1 = Math.min(g.nx - 1, i0 + SIDE);
-  const j1 = Math.min(g.nz - 1, j0 + SIDE);
-  if ((i1 - i0) % 2 || (j1 - j0) % 2) {
-    return false;
-  }
-  for (let j = j0; j <= j1; j += 1) {
-    for (let i = i0; i <= i1; i += 1) {
-      const a = i - (i - i0) % 2;
-      const b = j - (j - j0) % 2;
-      const c = Math.min(i1, a + 2);
-      const d = Math.min(j1, b + 2);
-      const u = (i - a) / 2;
-      const v = (j - b) / 2;
-      const h = g.H[b * g.nx + a] * (1 - u) * (1 - v) + g.H[b * g.nx + c] * u * (1 - v) + g.H[d * g.nx + a] * (1 - u) * v + g.H[d * g.nx + c] * u * v;
-      if (Math.abs(h - g.H[j * g.nx + i]) > most) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 export function landMeshes(ground, mat, { low = false, cast = true } = {}) {
   const group = new THREE.Group();
   group.name = 'land';
@@ -693,9 +714,10 @@ export function landMeshes(ground, mat, { low = false, cast = true } = {}) {
   for (const g of ground.grids) {
     const near = g === ground.fine;
     const inside = near ? null : (x, z) => ground.fine.has(x, z);
+    const F = faces(g);
     for (let j = 0; j + 1 < g.nz; j += SIDE) {
       for (let i = 0; i + 1 < g.nx; i += SIDE) {
-        const geo = square(g, i, j, near && plain(g, i, j, low ? 0.4 : 0.16) ? 2 : 1, inside);
+        const geo = square(g, F, i, j, low ? TRUE.low : TRUE.high, inside);
         if (!geo) {
           continue;
         }
@@ -785,12 +807,16 @@ function farTown(town, high, low) {
   return { pos, nor, at };
 }
 
+/* How many slices of the compass the far land is filed in. */
+const SLICES = 16;
+const spot = new THREE.Vector3();
+
 /* The land out to the hills behind. Its corners under the near grids are
  * dropped below them, so the two meet and never cross. `ground.town` is a
  * town of it, where a coast has one. `data.far.deep` is how far down its corners
  * in the water by the break go, where the trough of a wave would show them, and
- * `data.far.meet` how far under the near ground the ones at its edge do: 24, and
- * less where that ditch would be seen. */
+ * `data.far.meet` the most the ones at the edge of the near ground go under it:
+ * 24, and less where that ditch would be seen. */
 export function farMesh(data, ground, mat, low, relief) {
   const d = data.far;
   if (!d) {
@@ -816,64 +842,176 @@ export function farMesh(data, ground, mat, low, relief) {
       const gz = (Math.max(0, h(i, j + 1)) - Math.max(0, h(i, j - 1))) / (2 * st);
       const l = Math.sqrt(gx * gx + gz * gz + 1);
       const under = ground.mid.has(x, z);
+      /* no further down than the near ground there could need it to be: under
+       * level sand a deep corner is a ditch along the edge of the map */
+      let sink = 0;
+      if (under) {
+        const y0 = ground.mid.at(x, z);
+        for (const [u, v] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) {
+          for (const k of [0.5, 1]) {
+            if (ground.mid.has(x + u * k * st, z + v * k * st)) {
+              sink = Math.max(sink, Math.abs(ground.mid.at(x + u * k * st, z + v * k * st) - y0));
+            }
+          }
+        }
+        sink = Math.min(d.meet || 24, 0.8 + sink * 1.3);
+      }
       dry[o] = y > 0 ? 1 : 0;
-      pos.set([x, under ? ground.mid.at(x, z) - (d.meet || 24) : y > 6 ? relief.high(x, z) : Math.max(d.deep && Math.hypot(x, z) < 700 ? -d.deep : -1, y), z], o * 3);
+      pos.set([x, under ? ground.mid.at(x, z) - sink : y > 6 ? relief.high(x, z) : Math.max(d.deep && Math.hypot(x, z) < 700 ? -d.deep : -1, y), z], o * 3);
       nor.set([-gx / l, 1 / l, -gz / l], o * 3);
       at.set([Math.sqrt(gx * gx + gz * gz), Math.max(0, y), 0, 0], o * 4);
     }
   }
-  const cells = [];
-  for (let j = 0; j + 1 < nz; j += 1) {
-    for (let i = 0; i + 1 < nx; i += 1) {
-      const a = j * nx + i;
-      if (dry[a] + dry[a + 1] + dry[a + nx] + dry[a + nx + 1] === 0) {
-        continue;
-      }
-      const x = d.x0 + (i + 0.5) * st;
-      const z = d.z0 + (j + 0.5) * st;
-      const q = ground.mid;
-      if (x - st / 2 > q.x0 && x + st / 2 < q.x1 && z - st / 2 > q.z0 && z + st / 2 < q.z1) {
-        continue;
-      }
-      cells.push([Math.hypot(x, z), a]);
+  /* a cell all under water is no land, and one under the near ground is that */
+  const gone = (i, j) => {
+    if (i + 1 >= nx || j + 1 >= nz) {
+      return true;
     }
+    const a = j * nx + i;
+    if (dry[a] + dry[a + 1] + dry[a + nx] + dry[a + nx + 1] === 0) {
+      return true;
+    }
+    const x = d.x0 + (i + 0.5) * st;
+    const z = d.z0 + (j + 0.5) * st;
+    const q = ground.mid;
+    return x - st / 2 > q.x0 && x + st / 2 < q.x1 && z - st / 2 > q.z0 && z + st / 2 < q.z1;
+  };
+  /* cut no finer than the eye could tell from the break: a hand's width a
+   * hundred metres off, a man's height at two kilometres, and the shore itself
+   * to half a metre, because that is a line on the water */
+  let n = 1;
+  while (n < Math.max(nx, nz) - 1) {
+    n *= 2;
   }
-  /* the furthest first: where the squeezed depth cannot tell two ridges
-   * apart, the nearer is drawn over the other */
-  cells.sort((a, b) => b[0] - a[0]);
-  const idx = [];
-  for (const [, a] of cells) {
-    const [b, c, e] = [a + 1, a + nx, a + nx + 1];
-    if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) {
-      idx.push(a, e, b, a, c, e);
+  const w = n + 1;
+  const here = (k) => Math.floor(k / w) * nx + (k % w);
+  const flat = low ? 0.3 : 0.2;
+  const off = (i, j, [ax, ay], [bx, by]) => {
+    const m = j * nx + i;
+    const p = Math.min(nz - 1, ay) * nx + Math.min(nx - 1, ax);
+    const q = Math.min(nz - 1, by) * nx + Math.min(nx - 1, bx);
+    const y = pos[m * 3 + 1];
+    const up = y < 12 ? 0.5 : Math.max(1, Math.hypot(pos[m * 3], pos[m * 3 + 2]) * (low ? 0.002 : 0.001));
+    return Math.max(
+      Math.abs(y - (pos[p * 3 + 1] + pos[q * 3 + 1]) / 2) / up,
+      Math.hypot(nor[m * 3] - (nor[p * 3] + nor[q * 3]) / 2, nor[m * 3 + 2] - (nor[p * 3 + 2] + nor[q * 3 + 2]) / 2) / flat,
+    );
+  };
+  const cut = cutSquare(n, [nx - 1, nz - 1], off, gone);
+  for (const a of cut.cells) {
+    const [b, c, e] = [a + 1, a + w, a + w + 1];
+    const y = (k) => pos[here(k) * 3 + 1];
+    if (Math.abs(y(a) - y(e)) < Math.abs(y(b) - y(c))) {
+      cut.tris.push(a, e, b, a, c, e);
     } else {
-      idx.push(a, c, b, b, c, e);
+      cut.tris.push(a, c, b, b, c, e);
     }
   }
-  let [ps, ns, as] = [pos, nor, at];
+  /* BY BEARING, so that what is behind the lens is not sent and it is still the
+   * one draw: a slice of the compass is a run of the index, and the compass is
+   * in it twice, so any arc of it is a run too. In a slice the furthest is
+   * first: where the squeezed depth cannot tell two ridges apart, the nearer is
+   * drawn over the other. A town goes last, on the hill it stands on. */
+  const [ps, ns, as] = [[], [], []];
+  const used = new Map();
+  const corner = (k) => {
+    if (!used.has(k)) {
+      const o = here(k);
+      used.set(k, ps.length / 3);
+      ps.push(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]);
+      ns.push(nor[o * 3], nor[o * 3 + 1], nor[o * 3 + 2]);
+      as.push(at[o * 4], at[o * 4 + 1], 0, 0);
+    }
+    return used.get(k);
+  };
+  const slices = Array.from({ length: SLICES }, () => ({ tris: [], box: new THREE.Box3() }));
+  const file = (t, last) => {
+    let x = 0;
+    let z = 0;
+    for (const v of t) {
+      x += ps[v * 3] / 3;
+      z += ps[v * 3 + 2] / 3;
+    }
+    const s0 = slices[Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 1) * SLICES) % SLICES];
+    s0.tris.push([last ? -1 : Math.hypot(x, z), t]);
+    for (const v of t) {
+      s0.box.expandByPoint(spot.set(ps[v * 3], ps[v * 3 + 1], ps[v * 3 + 2]));
+    }
+  };
+  for (let t = 0; t < cut.tris.length; t += 3) {
+    file([corner(cut.tris[t]), corner(cut.tris[t + 1]), corner(cut.tris[t + 2])], false);
+  }
   if (ground.town && ground.town.length) {
     const t = farTown(ground.town, (x, z) => Math.max(1, relief.high(x, z)), low);
-    for (let i = 0; i < t.pos.length / 3; i += 1) {
-      idx.push(nx * nz + i);
+    const from = ps.length / 3;
+    for (const [to, add] of [[ps, t.pos], [ns, t.nor], [as, t.at]]) {
+      for (const v of add) {
+        to.push(v);
+      }
     }
-    const both = (a, b) => {
-      const out = new Float32Array(a.length + b.length);
-      out.set(a);
-      out.set(b, a.length);
-      return out;
-    };
-    [ps, ns, as] = [both(pos, t.pos), both(nor, t.nor), both(at, t.at)];
+    for (let i = 0; i < t.pos.length / 3; i += 3) {
+      file([from + i, from + i + 1, from + i + 2], true);
+    }
   }
+  const idx = [];
+  const from = [];
+  for (let k = 0; k < SLICES * 2; k += 1) {
+    from.push(idx.length);
+    const q = slices[k % SLICES];
+    if (k < SLICES) {
+      q.tris.sort((a, b) => b[0] - a[0]);
+    }
+    for (const [, t] of q.tris) {
+      idx.push(t[0], t[1], t[2]);
+    }
+  }
+  from.push(idx.length);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(ps, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(ns, 3));
-  geo.setAttribute('dhAt', new THREE.BufferAttribute(as, 4));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3));
+  geo.setAttribute('dhAt', new THREE.Float32BufferAttribute(as, 4));
   geo.setIndex(idx);
+  geo.setDrawRange(0, from[SLICES]);
   const m = new THREE.Mesh(geo, mat);
   m.name = 'away';
   m.frustumCulled = false;
   m.renderOrder = 1;
   m.matrixAutoUpdate = false;
+  /* The arc of it a lens sees. The squeeze is along the line of sight, so what
+   * is to one side of the lens stays there: its four sides are asked, and
+   * neither how near nor how far. */
+  const seen = new Uint8Array(SLICES);
+  m.userData.cull = (frustum) => {
+    let any = 0;
+    for (let k = 0; k < SLICES; k += 1) {
+      const { box, tris } = slices[k];
+      seen[k] = tris.length ? 1 : 0;
+      for (let p = 0; p < 4 && seen[k]; p += 1) {
+        const { normal, constant } = frustum.planes[p];
+        spot.set(normal.x > 0 ? box.max.x : box.min.x, normal.y > 0 ? box.max.y : box.min.y, normal.z > 0 ? box.max.z : box.min.z);
+        seen[k] = normal.dot(spot) + constant >= 0 ? 1 : 0;
+      }
+      any += seen[k];
+    }
+    m.visible = any > 0;
+    if (!any) {
+      return;
+    }
+    /* the widest gap nobody sees, and the arc is the rest */
+    let best = 0;
+    let start = 0;
+    for (let k = 0; k < SLICES; k += 1) {
+      let g = 0;
+      while (g < SLICES && !seen[(k + g) % SLICES]) {
+        g += 1;
+      }
+      if (g > best) {
+        best = g;
+        start = (k + g) % SLICES;
+      }
+    }
+    geo.setDrawRange(from[start], from[start + SLICES - best] - from[start]);
+  };
   return m;
 }
 

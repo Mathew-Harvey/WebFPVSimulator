@@ -550,7 +550,7 @@ function place({ low, coast }) {
     const x = lip(z) + 1.4;
     const y = Math.max(coast.floor(x + 3, z) - 0.2, coast.floor(x, z));
     coast.level(x + 1.2, z, 3.4, 2.7, 0, y, 1.3);
-    B.spawn = { x, y, z, deg: 96 };
+    B.spawn = { x, y, z, deg: 179 };
     taken.push([x, z, 2.9], [x - 3, z, 2.6]);
   }
 
@@ -1001,7 +1001,7 @@ function place({ low, coast }) {
   /* ---- the channel: whoever could get hold of anything that floats ---- */
   const at = [40, 60];
   const fleet = [
-    { kind: 'folk', people: B.people, at, lean: true },
+    { kind: 'folk', people: B.people, at },
     { kind: 'ski', x: 92, z: 206, roam: { r: 22, speed: 5 } },
     { kind: 'ski', x: 152, z: 200, roam: { r: 18, speed: 4 } },
     { kind: 'ski', x: 30, z: 226, roam: { r: 30, speed: 7 } },

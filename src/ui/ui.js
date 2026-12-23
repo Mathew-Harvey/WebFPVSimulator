@@ -3260,7 +3260,8 @@ function gameBestOf(key) {
   }
   const place = (/^webfpv\.drift\.best\.([a-z]+):/.exec(key) || [])[1];
   if (onWave(place)) {
-    return 'mg-surf';
+    /* the card is one spot's, so its best is too */
+    return place === lastWave() ? 'mg-surf' : '';
   }
   if (onRing(place)) {
     return 'mg-gtring';
@@ -3290,6 +3291,14 @@ function lastWave() {
   }
 }
 
+/* What the waves' one card says and shows: the spot its door opens, which is
+ * the one last surfed. It said Ryujin Point whichever that was, over the
+ * picture of it, and then somewhere else came up. */
+function waveCard() {
+  const map = lastWave();
+  return { map, label: mapById(map).name, art: `assets/gate/${map}.jpg` };
+}
+
 export function readGameBests() {
   const out = {};
   try {
@@ -3310,10 +3319,12 @@ export function readGameBests() {
     words[id] = `Best ${GAME_BEST_WORDS[id](n)}`;
   }
   /* The waves are surfed too (src/game/surf.js, BEST_KEY): the best heat there
-   * has been at any spot, on the waves that count. */
+   * has been at the spot the card is on, on the waves that count. */
   try {
+    const at = lastWave();
+    const mine = `${at === FREE.surf ? '' : `${at}:`}heavy.`;
     const heats = Object.entries(JSON.parse(globalThis.localStorage.getItem('webfpv.surf.best.v1') || '{}'));
-    const best = Math.max(0, ...heats.filter(([k, v]) => k.includes('heavy.') && Number.isFinite(v)).map(([, v]) => v));
+    const best = Math.max(0, ...heats.filter(([k, v]) => k.startsWith(mine) && Number.isFinite(v)).map(([, v]) => v));
     if (best > 0) {
       const heat = `heat ${best.toFixed(1)}`;
       words['mg-surf'] = words['mg-surf'] ? `${words['mg-surf']}, ${heat}` : `Best ${heat}`;
@@ -11317,6 +11328,8 @@ export class Ui {
             this.gameBests = readGameBests();
           }
           const bests = this.gameBests;
+          const { label, art } = waveCard();
+          const wave = { label, art };
           return [
             ...GATE_GAMES.map((c) => ({
               label: c.label,
@@ -11327,6 +11340,7 @@ export class Ui {
               chips: c.chips,
               best: bests[c.id] || '',
               action: `mg-play:${c.id}`,
+              ...(c.id === 'mg-surf' ? wave : null),
             })),
             ...tail,
           ];
@@ -15713,8 +15727,9 @@ export class Ui {
       return;
     }
     /* the waves' one card goes to the spot last surfed, and says which */
-    const map = ride === 'surf' ? lastWave() : id.slice(3);
-    const game = map === FREE.surf || ride !== 'surf' ? c.label : mapById(map).name;
+    const wave = ride === 'surf' ? waveCard() : null;
+    const map = wave ? wave.map : id.slice(3);
+    const game = wave ? wave.label : c.label;
     this.gameDooring = true;
     let how = null;
     try {
@@ -15727,7 +15742,7 @@ export class Ui {
         quick: id === 'mg-ball',
         ride,
         rooms,
-        art: c.art,
+        art: wave ? wave.art : c.art,
         thumb: ride ? `assets/thumbs/${map}.jpg` : '',
         label: `${game}: how do you want to play?`,
         bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',

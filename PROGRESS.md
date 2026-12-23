@@ -80359,3 +80359,41 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 - Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
+
+## 2026-12-23, Big wave surfing: how the eight new spots ride, and what a mark is made of (draft, not on main)
+
+`surfmodel.js`, `surfjudge.js`, `surfbot.js`, `spots.js`, small fixes in `surf.js` and `surflesson.js`, and
+`scripts/surf-check.js`. All of it worked out in node: nobody has surfed it in a browser yet.
+
+- **A beat with the eyes shut.** A search over clocks (keys on a fixed beat, never looking; 300 to 2,500 waves for each
+  of nine spots, three sizes, three amounts of help and Manual) found 9 a wave before this began and 5.6 at its best on
+  the way. It finds under 5 a wave everywhere now: 4.9 at most. What did it: a turn there is hardly any of is hardly
+  one, and counts as that much of a repeat; airs are one family (1, 0.5, 0.2) and want a turn or a barrel between them;
+  a foot stamped down the wrong way costs calm; a barrel in Manual pushes whoever is not in the middle of it; and one
+  the helping hand had to lead them out of is worth 0.4 of one. A clock's one lucky wave in Manual can still be a 9.
+- **The barrel** pays on past five seconds, slower: 3 s and out is 5.7, 10 s is 9.3 and out of it clean is 10. **The
+  drop** is armed on letting go and paid at the bottom turn. **Each part of a wave** pays fresh.
+- **Hands off in Manual** is over in 7.5 s on average and worth nothing. A held there lasts 11 s.
+- **Helped**, the end of a barrel is seen for them and they are led out of it; the same number (`due`) is now what the
+  page's own line and meter say "keep going" by. No new words.
+- **The eight** have their own waves, panels and bots. Two of Cannon Reef's waves, Two rooms and The ramp, have longer
+  barrels, so a picture posed on either has moved.
+- **A step in the stair** is under the board where it is in the picture. A wave with none is bit for bit what it was.
+
+Went wrong, and is worth knowing:
+
+- Every wave in `surf-check.js` began at the lip's time for -185 m while the board starts at -156, so three seconds
+  before the game starts one. It uses the page's start now (`atRope`). Its beginner also went on holding the last
+  wave's key into the next, because the next begins before the last is over: rides of 13 and 12 s that were not real.
+- The help led people away from a barrel about to open in front of them, because it could not see past the gap.
+- Three of the old asks were changed to the new rules, each with why beside it: a person in Manual who only turns on a
+  height is asked for their ride and a mark of 1.2 and not of 3; a held air has to be worth half as much again as a bare
+  one and not 0.4 more; and the one who is after the barrel now looks for it, and is asked for six of nine, not three.
+
+Still not right: on keys in Manual a hand as good as the bots makes 62 of 162 waves, the same as before; the bots make
+nearly every wave, which nobody does; and a beginner's marks are lower than they were (first wave at Ryujin Point 3.2
+from 4.5, elsewhere 1.7 from 1.9), for longer rides. No latency change expected: the only new work is one look down the
+line every tenth of a second. It was not timed.
+
+Checks: `npm run check:surf` 106 passed, none failed, 48 s. `npm run lint:i18n` ok. Not run: anything in a browser, and
+`npm run verify`, which cannot see any of this.

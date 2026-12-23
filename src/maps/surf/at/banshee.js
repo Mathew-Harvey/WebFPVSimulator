@@ -713,27 +713,12 @@ function place({ low, coast }) {
     });
   }
 
-  /* the cloud goes over from the sea, low and flattened by the wind it is in */
-  let sky = null;
-  const frame = (map, t) => {
-    if (sky === null) {
-      const c = map.scene.getObjectByName('comicCumulus');
-      sky = c ? c.parent : false;
-      if (sky) {
-        sky.scale.set(1, 0.72, 1);
-        c.position.y = 46;
-      }
-    }
-    if (sky) {
-      sky.rotation.y = 0.55 + t * 0.003;
-    }
-  };
   const watch = [];
   for (let z = -90; z < 90; z += 14) {
     watch.push({ x: 20 - z * 0.7, z, hx: 0, hz: 0 });
   }
   return {
-    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: { x: PAD.x - 2.6, y: coast.floor(PAD.x - 2.6, PAD.z), z: PAD.z, deg: 282 }, watch, people: B.people, fleet, frame, draw: (kit) => S.draw(kit, low),
+    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: { x: PAD.x - 2.6, y: coast.floor(PAD.x - 2.6, PAD.z), z: PAD.z, deg: 168 }, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
   };
 }
 
@@ -751,6 +736,8 @@ const BANSHEE = {
   horizon: skyline,
   air: { near: 700, far: 15000 },
   cull: 1500,
+  /* the cloud comes in from the sea, low and flattened by the wind it is in */
+  clouds: { turn: 0.73, flat: 0.72, lift: 46 },
   sea: {
     sky: { sunColor: 0xfff2cc, low: 0xaebabc, high: 0x54697a, mist: 0.06, near: 700, far: 14000 },
     ink: { deep: 0x07181f, navy: 0x0c2e36, blue: 0x11444a, teal: 0x195c54, green: 0x4c9c78, glow: 0xd4e8a4, foam: 0xf8f8ee, foamShade: 0x93a8b6, line: 0x08161e },

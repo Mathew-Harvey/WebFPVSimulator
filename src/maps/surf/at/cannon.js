@@ -31,7 +31,7 @@ import { SURF_SPOTS } from '../../registry.js';
 import { buildBreak } from '../build.js';
 import { KIND, hash, sheet } from '../ground.js';
 import real from '../real/cannon.js';
-import { Shore } from '../shore.js';
+import { Shore, cellAt } from '../shore.js';
 import { SPOTS } from '../spots.js';
 
 const ID = 'surfcannon';
@@ -608,7 +608,7 @@ function place({ low, coast }) {
     const r = R.range(1.4, 4.4);
     const h = r * R.range(0.35, 0.7);
     const y = Math.max(-0.7, coast.floor(x, z) - 0.4);
-    B.rocks.push({ x, y, z, r, h, m: 'dhBasalt', spin: R.range(0, 6.28), chunk: `sf${Math.floor(x / 130)}_${Math.floor(z / 130)}` });
+    B.rocks.push({ x, y, z, r, h, m: 'dhBasalt', spin: R.range(0, 6.28), chunk: cellAt(x, z) });
     B.hidden(x - r * 0.66, y - 1, z - r * 0.6, x + r * 0.66, y + h * 0.62, z + r * 0.6, 'wall', 'rock');
   }
 
@@ -713,23 +713,12 @@ function place({ low, coast }) {
       kind: 'sitter', x: -118 + (i % 5) * 8 + R.range(-3, 3), z: -4 + Math.floor(i / 5) * 13 + (i % 5) * -5 + R.range(-3, 3), yaw: 3.14 + R.range(-0.7, 0.7), paint: i % 6,
     });
   }
-  /* trade wind clouds, and not in the places the other islands have them */
-  let blown = false;
-  const frame = (map) => {
-    if (!blown) {
-      blown = true;
-      const c = map.scene.getObjectByName('comicCumulus');
-      if (c) {
-        c.parent.rotation.y = 3.2;
-      }
-    }
-  };
   const watch = [];
   for (let z = -60; z < 80; z += 14) {
     watch.push({ x: 20 - z * 0.6, z, hx: 0, hz: 0 });
   }
   return {
-    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: B.spawn, watch, people: B.people, fleet, frame, draw: (kit) => S.draw(kit, low),
+    B, parts: B.P.list || B.P.parts || [], ground: coast, spawn: B.spawn, watch, people: B.people, fleet, draw: (kit) => S.draw(kit, low),
   };
 }
 
@@ -747,6 +736,8 @@ const CANNON = {
   rim: Object.assign([0xb4b4b0, 0xc8c4b8, 0xdcd2bc], { calm: 9 }),
   air: { near: 420, far: 9000 },
   cull: 1300,
+  /* trade wind clouds, and not in the places the other islands have them */
+  clouds: { turn: 3.2 },
   sea: {
     sky: { sunColor: 0xffdc8a, low: 0xc4e4d4, high: 0x4f9fdc, mist: 0.07, near: 480, far: 10000 },
     ink: { deep: 0x0b4468, navy: 0x0f6488, blue: 0x128ca0, teal: 0x1cb8b0, green: 0x5fe0bc, glow: 0xf0f8a8, foam: 0xfff8e6, foamShade: 0xb4c8e4 },

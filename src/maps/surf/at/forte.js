@@ -76,6 +76,7 @@ const LOOK = {
   banded: 0,
   beds: 3.1,
   lanes: 1.5,
+  scrub: 0.3,
   shade: 0x4a4a74,
   woods: [26, 260],
   tops: 900,
@@ -779,7 +780,7 @@ function place({ low, coast }) {
     T.pane('dhStone', '+v', 2.4, -0.75, 0, 0.75, 2.25, 0.03);
     T.pane('dhCedarDark', '+v', 2.4, -0.55, 0, 0.55, 2.08, 0.06);
     B.hidden(511.85, ROOF - 0.2, 290.65, 516.95, ROOF + 2.7, 295.75, 'wall', 'stair');
-    B.spawn = { x: 514.4, y: ROOF + 2.7, z: 293.2, deg: 65 };
+    B.spawn = { x: 514.4, y: ROOF + 2.7, z: 293.2, deg: 150 };
   }
   /* two flags on the landward corners */
   for (const [x, z, m] of [[537, 300.2, 'dhTentRed'], [516, 285.4, 'dhBannerYellow']]) {
@@ -1191,7 +1192,7 @@ function place({ low, coast }) {
 
   /* ---- who is in the water ---- */
   const fleet = [
-    { kind: 'folk', people: B.people, at: [120, 100], lean: true },
+    { kind: 'folk', people: B.people, at: [120, 100] },
     { kind: 'ski', x: 232, z: 214, roam: { r: 26, speed: 6 } },
     { kind: 'ski', x: 286, z: 252, roam: { r: 18, speed: 4 } },
     { kind: 'ski', x: 176, z: 246, roam: { r: 34, speed: 8 } },

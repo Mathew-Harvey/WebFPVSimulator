@@ -95,7 +95,11 @@ export class SurfLesson {
     if (left('tube') && (m.tube > 0 || (pit > 0.6 && m.ph > -3.5))) {
       return 'tube';
     }
-    return ['pump', 'air', 'flip', 'tube'].find((id) => left(id) && (id !== 'tube' || pit > 0.6)) || null;
+    /* a jump is asked for where the lip throws anybody that far, and a flip
+     * where there is time for one: on a mountain neither, and somebody told to
+     * went over the back of it, wave after wave */
+    const lift = m.lift || 9;
+    return ['pump', 'air', 'flip', 'tube'].find((id) => left(id) && (id !== 'tube' || pit > 0.6) && (id !== 'air' || lift > 7) && (id !== 'flip' || lift >= 8)) || null;
   }
 
   /*

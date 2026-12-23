@@ -36,6 +36,7 @@ import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
+import { shadowOnly } from '../../render/shadowrate.js';
 import { mergeProps } from '../sunny/palette.js';
 import { cellOf } from '../northpole/frame.js';
 import { drawIsle, houseInk } from '../sqbando/draw.js';
@@ -51,13 +52,14 @@ import {
 } from './coast.js';
 import { buildFleet } from './fleet.js';
 import { realGround } from './ground.js';
+import { cellAt } from './shore.js';
 import { unwire } from './wire.js';
 import { buildSpray } from './spray.js';
 import { GUESTS, RIDERS, buildSurfers } from './surfers.js';
 import { DOING, NAMES } from './takes.js';
 import { BED } from './place.js';
 import { surfDocument } from './yard.js';
-import { SIZES, makeBreak } from './wave.js';
+import { SIZES, Z_LINE, makeBreak } from './wave.js';
 import { buildSea } from './sea.js';
 
 const WORDS = {
@@ -82,18 +84,177 @@ function crowdsOf(people) {
  * THE HEAPED CLOUDS, IN FRONT OF THE SKY. The light has the dome painted after
  * everything that stands in front of it, and the clouds write no depth, so it
  * went over them. They go after it, and as far off as it, so that every hill
- * there is stands in front of them.
+ * there is stands in front of them. A place turns the ring of them round by
+ * `turn`, presses them down to `flat` of their height and lifts them by `lift`,
+ * once, here, so that no two places have the one sky.
  */
-function cloudsLast(scene, camera) {
+function cloudsLast(scene, camera, { turn = 0, flat = 1, lift = 0 } = {}) {
   scene.traverse((o) => {
     if (o.name === 'comicCumulus') {
       const far = (camera.far / 1.8) * 0.985;
       o.renderOrder = 4;
       o.material.vertexShader = o.material.vertexShader.replace(/gl_Position = projectionMatrix \* (\w+);/, `gl_Position = projectionMatrix * vec4( $1.xyz * ( ${far.toFixed(1)} / length( $1.xyz ) ), 1.0 );`);
       o.material.needsUpdate = true;
+      o.parent.rotation.y = turn;
+      o.parent.scale.y = flat;
+      o.position.y = lift;
     }
   });
 }
+
+/*
+ * ONE MESH A SQUARE, AND THREE PICTURES OF IT. The square's people and trees
+ * come twice (./shore.js LAYER), each part a group of its own. Here they are put
+ * end to end in the square's one mesh, near people and trees, what there is one
+ * of, far people and trees, so which of them is drawn is where the draw starts
+ * and stops. The shadows are the near ones': only what is by the lens has one.
+ * What was built with the polar kit was filed by that map's squares, which are
+ * not these, so a place had two sets of squares lying over one another and a
+ * draw for each: those go in to the square here their middle is in.
+ * Returns the squares that have a choice.
+ */
+function layered(props) {
+  const groups = new Map();
+  const guest = new Set();
+  const middle = new THREE.Vector3();
+  for (const g of [...props.children]) {
+    const first = /^props:n/.test(g.name) && g.children.find((m) => m.geometry && !m.userData.shadowProxy);
+    if (!first) {
+      continue;
+    }
+    if (!first.geometry.boundingSphere) {
+      first.geometry.computeBoundingSphere();
+    }
+    middle.copy(first.geometry.boundingSphere.center);
+    const name = `props:${cellAt(middle.x, middle.z)}`;
+    const home = props.children.find((q) => q.name === name);
+    if (home) {
+      home.add(...g.children);
+      props.remove(g);
+    } else {
+      g.name = name;
+    }
+    guest.add(name.slice(6));
+  }
+  for (const g of [...props.children]) {
+    const [, key, n] = /^props:([^~]*)(?:~(\d))?$/.exec(g.name) || [];
+    if (!key || !key.startsWith('sf')) {
+      continue;
+    }
+    if (!groups.has(key)) {
+      groups.set(key, [null, null, null, null, null]);
+    }
+    /* 1 2 are drawn before what there is one of, 3 4 after */
+    groups.get(key)[n === undefined ? 2 : { 1: 0, 2: 1, 3: 3, 4: 4 }[n]] = g;
+  }
+  const out = [];
+  const one = (list) => {
+    const g = new THREE.BufferGeometry();
+    const parts = list.filter(Boolean).map((m) => m.geometry);
+    for (const [name, a] of Object.entries(parts[0].attributes)) {
+      const all = parts.map((p) => p.attributes[name]);
+      if (all.some((q) => !q)) {
+        continue;
+      }
+      const data = new a.array.constructor(all.reduce((n, q) => n + q.array.length, 0));
+      let o = 0;
+      for (const q of all) {
+        data.set(q.array, o);
+        o += q.array.length;
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize, a.normalized));
+    }
+    const idx = new Uint32Array(parts.reduce((n, p) => n + (p.index || p.attributes.position).count, 0));
+    const at = [];
+    let o = 0;
+    let base = 0;
+    for (const m of list) {
+      at.push(o);
+      if (!m) {
+        continue;
+      }
+      const p = m.geometry;
+      const n = (p.index || p.attributes.position).count;
+      for (let i = 0; i < n; i += 1) {
+        idx[o + i] = base + (p.index ? p.index.getX(i) : i);
+      }
+      o += n;
+      base += p.attributes.position.count;
+    }
+    at.push(o);
+    g.setIndex(new THREE.BufferAttribute(base < 65536 ? Uint16Array.from(idx) : idx, 1));
+    g.userData = { ...parts[0].userData };
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return [g, at];
+  };
+  for (const [key, five] of groups) {
+    if (!guest.has(key) && !five.some((g, i) => g && i !== 2)) {
+      continue;
+    }
+    const home = five[2] || five.find(Boolean);
+    const looks = new Map();
+    const shades = [];
+    five.forEach((g, i) => {
+      for (const m of g ? [...g.children] : []) {
+        g.remove(m);
+        if (m.userData.shadowProxy) {
+          if (i < 3) {
+            shades.push(m);
+          } else {
+            m.geometry.dispose();
+          }
+          continue;
+        }
+        const k = `${m.material.uuid}|${m.renderOrder}|${m.receiveShadow}`;
+        if (!looks.has(k)) {
+          looks.set(k, [null, null, null, null, null]);
+        }
+        const row = looks.get(k);
+        row[i] = row[i] ? new THREE.Mesh(one([row[i], m])[0], m.material) : m;
+      }
+      if (g && g !== home) {
+        props.remove(g);
+      }
+    });
+    home.name = home.name.replace(/~\d$/, '');
+    if (shades.length > 1 && shades.every((m) => m.material === shades[0].material)) {
+      shades[0].geometry = one(shades)[0];
+      shades.length = 1;
+      /* the hook that keeps it out of the picture holds on to its geometry */
+      shadowOnly(shades[0]);
+    }
+    if (shades.length) {
+      home.add(...shades);
+    }
+    for (const row of looks.values()) {
+      const first = row.find(Boolean);
+      const [geo, at] = one(row);
+      for (const m of row) {
+        if (m) {
+          m.geometry.dispose();
+        }
+      }
+      const m = new THREE.Mesh(geo, first.material);
+      m.name = first.name;
+      m.receiveShadow = first.receiveShadow;
+      m.castShadow = first.castShadow;
+      m.renderOrder = first.renderOrder;
+      m.matrixAutoUpdate = false;
+      home.add(m);
+      if (at[2] > at[0] || at[5] > at[3]) {
+        geo.setDrawRange(at[0], at[3] - at[0]);
+        out.push({
+          geo, at, box: geo.boundingBox, folk: true, trees: true,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/* How far off a square of people, and of trees, goes over to the far ones. */
+const PLAIN = { low: [50, 110], high: [90, 170] };
 
 /* Whether one place can be seen from another over the water between. */
 function clearOf(brk, a, b, t) {
@@ -112,12 +273,14 @@ function clearOf(brk, a, b, t) {
  * low, high, mist } }, and either `drawLand(ground, bins)` with a `horizon(r)`
  * of its own, or `real`, the packed ground of a real coast, with `look`
  * (./coast.js LOOK), `rim` its far colours, `rough` (./ground.js), `air` { near,
- * far } in metres, `cull` how far off its buildings are drawn, `sea` what
- * ./sea.js is told of its colour and its bottom.
+ * far } in metres, `cull` how far off its buildings are drawn, `clouds` how the
+ * heaped ones hang (cloudsLast), `sea` what ./sea.js is told of its colour, its
+ * bottom and how far down the line its waves go (`end`).
  */
 export async function buildBreak(def, shell, onProgress, options) {
-  /* a real coast's far land is drawn as far off as RIM, and the sky past it */
-  const SKY = def.real ? { ...def.sky, out: RIM + 110 } : def.sky;
+  /* the far land and the sea with it are drawn as far off as RIM, and the sky
+   * past them, or from the air the sea stops at a ring where the dome is */
+  const SKY = { ...def.sky, out: RIM + 110 };
   const qid = qualityFor(options && options.quality).id;
   const low = qid === 'low';
   const fine = qid === 'high' || qid === 'ultra';
@@ -135,7 +298,8 @@ export async function buildBreak(def, shell, onProgress, options) {
   const coast = def.real && def.real.mid ? realGround(def.real, { rough: def.rough }) : null;
   const place = def.place({ low, fine, coast });
   const { B, ground } = place;
-  const landBins = new LandBins(170);
+  /* few triangles to a square, so the squares are large: a draw costs more */
+  const landBins = new LandBins(340);
   const extra = {
     el: { id: 'surf', type: 'surf' },
     parts: low ? place.parts.filter((p) => !(p.fine && !p.solid)) : place.parts,
@@ -153,7 +317,7 @@ export async function buildBreak(def, shell, onProgress, options) {
     },
     floor: ground.floor,
     padBase: place.spawn.y,
-    chunkOf: (x, z) => `sf${Math.floor(x / 130)}_${Math.floor(z / 130)}`,
+    chunkOf: cellAt,
   };
   const map = await buildBuilt(shell, (f) => onProgress && onProgress(0.02 + f * 0.5), {
     ...(options || {}), document: surfDocument(def.docId, def.name, place.spawn), extra, sponsorMarks: false, markSpots: [], inkFacets: false, sky: SKY,
@@ -168,10 +332,11 @@ export async function buildBreak(def, shell, onProgress, options) {
       m.visible = false;
     }
   }
-  cloudsLast(map.scene, shell.camera);
+  cloudsLast(map.scene, shell.camera, def.clouds);
   await step(0.56, 'Painting the cliffs');
   const props = map.scene.getObjectByName('props');
   const palette = props ? mergeProps(props, map, shell) : { from: 0, to: 0 };
+  const squares = props ? layered(props) : [];
   const aniso = fine ? 4 : (low ? 1 : 2);
   const skin = props ? skinOf(props, {
     low,
@@ -229,8 +394,11 @@ export async function buildBreak(def, shell, onProgress, options) {
   const sky = {
     sun, sunColor: 0xffd490, low: 0xffd9a8, high: 0x5f9fdc, fog: SKY.fog.color, air: SKY.air, near: fog.near * 0.8, far: fog.far, mist: 0.2, ...water0.sky,
   };
+  /* a wave's cloth stops where its numbers do, still as high as a man, and from
+   * the air that was a ruled end lying on the sea: it is let down over the next
+   * hundred and sixty metres */
   const wet = {
-    low, anisotropy: aniso, ink: water0.ink || null, bed: def.real ? { ...def.real.bed, ...water0.bed } : null,
+    low, anisotropy: aniso, end: water0.end || Z_LINE + 160, ink: water0.ink || null, bed: def.real ? { ...def.real.bed, ...water0.bed } : (place.bed ? { ...place.bed, ...water0.bed } : null),
   };
   let sea = buildSea(brk, sky, wet);
   map.scene.add(sea.group);
@@ -266,6 +434,38 @@ export async function buildBreak(def, shell, onProgress, options) {
   surfers.learn();
   const crowds = place.people.length ? crowdsOf(place.people) : [];
 
+  /* WHAT THE LENS SEES OF THE WAVES, THE BOATS AND THE FAR LAND. three asks it
+   * of a mesh, and these are one mesh each to be one draw each: so it is asked
+   * here of each wave and each boat, once a picture, and what is behind the
+   * lens is not sent. Asked as the scene is drawn and not in the frame below,
+   * because the shell moves the lens after that. */
+  const cone = new THREE.Frustum();
+  const lens = new THREE.Matrix4();
+  map.scene.onBeforeRender = (r, s, camera) => {
+    cone.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const eye = shell.camera.position;
+    sea.cull(cone, eye);
+    const [few, plain] = PLAIN[low ? 'low' : 'high'];
+    for (const q of squares) {
+      const d = q.box.distanceToPoint(eye);
+      const folk = d < (q.folk ? few + 8 : few);
+      const trees = d < (q.trees ? plain + 8 : plain);
+      if (folk !== q.folk || trees !== q.trees) {
+        q.folk = folk;
+        q.trees = trees;
+        const { at } = q;
+        const from = folk ? at[0] : (trees ? at[1] : at[2]);
+        q.geo.setDrawRange(from, (trees ? (folk ? at[3] : at[4]) : at[5]) - from);
+      }
+    }
+    if (fleet) {
+      fleet.cull(cone, eye);
+    }
+    if (away) {
+      away.userData.cull(cone);
+    }
+  };
+
   const focus = map.updateShadowFocus;
   const seen = new THREE.Vector3();
   const ahead = new THREE.Vector3();
@@ -297,9 +497,10 @@ export async function buildBreak(def, shell, onProgress, options) {
       sea.blob(i, f.x, f.y, f.z, f.on ? (f.air ? 0.9 : 1.25) : 0);
     }
     if (far) {
-      /* what is past the coast is a bearing and an angle: it goes up with
-       * the lens as well */
-      far.position.set(shell.camera.position.x, def.horizon ? 0 : shell.camera.position.y, shell.camera.position.z);
+      /* what is past the coast is a bearing and an angle: it goes up with the
+       * lens as well, or from the air the mountain stands in the sea. A horizon
+       * that has the swell lying in it stays down (at/bank.js) */
+      far.position.set(shell.camera.position.x, def.horizon && !far.userData.rides ? 0 : shell.camera.position.y, shell.camera.position.z);
     }
     if (fleet) {
       fleet.frame(brk, clock.t, shell.camera.position);

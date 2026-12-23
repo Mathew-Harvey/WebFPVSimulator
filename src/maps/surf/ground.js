@@ -158,6 +158,131 @@ function finer(g) {
 }
 
 /*
+ * A SQUARE OF THE GROUND CUT BY WHAT IS IN IT: big triangles on a field and the
+ * grid's own on a cliff, with no crack anywhere in it. It is halved and halved
+ * again (right angled triangles, each cut from its corner to the middle of its
+ * long side), and it stops where `off(i, j, a, b)`, how badly the middle of a
+ * to b stands for the corner i, j, is under one at that middle and at every
+ * middle inside it.
+ *
+ * `n` is a power of two; `most` columns and rows of it are ground and the rest
+ * is past the edge; `gone(i, j)` is a cell that is somebody else's. Returns the
+ * corners of the triangles, three numbers each (j * (n + 1) + i), and the cells
+ * that came down to the grid's own two halves, for whoever wants to choose
+ * which way those are cut.
+ */
+export function cutSquare(n, [mx, mz], off, gone) {
+  const w = n + 1;
+  const bad = new Float32Array(w * w);
+  /* a line that must be kept: the edge of the ground, and of a hole in it */
+  for (let j = 0; j <= n; j += 1) {
+    for (let i = 0; i <= n; i += 1) {
+      if ((i === mx && mx < n) || (j === mz && mz < n)) {
+        bad[j * w + i] = Infinity;
+      } else if (gone && i && j && i < n && j < n) {
+        const g = gone(i, j);
+        if (gone(i - 1, j) !== g || gone(i, j - 1) !== g || gone(i - 1, j - 1) !== g) {
+          bad[j * w + i] = Infinity;
+        }
+      }
+    }
+  }
+  /* every triangle there could be, by its number: the smallest last, so going
+   * back through them each knows the worst of its two halves */
+  const total = n * n * 2 - 2;
+  const few = total - n * n;
+  const of = (id) => {
+    let k = id + 2;
+    let ax = 0;
+    let ay = 0;
+    let bx = 0;
+    let by = 0;
+    let cx = 0;
+    let cy = 0;
+    if (k & 1) {
+      bx = n;
+      by = n;
+      cx = n;
+    } else {
+      ax = n;
+      ay = n;
+      cy = n;
+    }
+    for (k >>= 1; k > 1; k >>= 1) {
+      const x = (ax + bx) >> 1;
+      const y = (ay + by) >> 1;
+      if (k & 1) {
+        bx = ax;
+        by = ay;
+        ax = cx;
+        ay = cy;
+      } else {
+        ax = bx;
+        ay = by;
+        bx = cx;
+        by = cy;
+      }
+      cx = x;
+      cy = y;
+    }
+    return [ax, ay, bx, by];
+  };
+  for (let id = total - 1; id >= 0; id -= 1) {
+    const [ax, ay, bx, by] = of(id);
+    const x = (ax + bx) >> 1;
+    const y = (ay + by) >> 1;
+    const m = y * w + x;
+    let e = bad[m];
+    if (e < 1 && x <= mx && y <= mz) {
+      e = Math.max(e, off(x, y, [ax, ay], [bx, by]));
+    }
+    if (id < few) {
+      const cx = x + y - ay;
+      const cy = y + ax - x;
+      e = Math.max(e, bad[((ay + cy) >> 1) * w + ((ax + cx) >> 1)], bad[((by + cy) >> 1) * w + ((bx + cx) >> 1)]);
+    }
+    bad[m] = e;
+  }
+  const out = [];
+  const small = new Map();
+  const walk = (ax, ay, bx, by, cx, cy) => {
+    const x = (ax + bx) >> 1;
+    const y = (ay + by) >> 1;
+    if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && bad[y * w + x] >= 1) {
+      walk(cx, cy, ax, ay, x, y);
+      walk(bx, by, cx, cy, x, y);
+      return;
+    }
+    const i = Math.floor((ax + bx + cx) / 3);
+    const j = Math.floor((ay + by + cy) / 3);
+    if (i >= mx || j >= mz || (gone && gone(i, j))) {
+      return;
+    }
+    if (Math.abs(ax - bx) === 1) {
+      const k = j * w + i;
+      if (small.has(k)) {
+        small.set(k, true);
+        return;
+      }
+      small.set(k, [ay * w + ax, by * w + bx, cy * w + cx]);
+      return;
+    }
+    out.push(ay * w + ax, by * w + bx, cy * w + cx);
+  };
+  walk(0, 0, n, n, n, 0);
+  walk(n, n, 0, 0, 0, n);
+  const cells = [];
+  for (const [k, t] of small) {
+    if (t === true) {
+      cells.push(k);
+    } else {
+      out.push(...t);
+    }
+  }
+  return { tris: out, cells };
+}
+
+/*
  * `rough` is { face, rib, turn, roll }: how many metres a cliff is broken up
  * by, how far apart its ribs stand, which way along the shore they are
  * counted (radians, the way across them), and how much a field rolls.
@@ -192,6 +317,20 @@ export function realGround(data, { rough = {} } = {}) {
         const lump = wash(x, z, rib * 0.45, 9) * 0.6 + wash(x, z, rib * 0.23, 11) * 0.4;
         const soft = h > 2.5 ? roll * (wash(x, z, 34, 3) + 0.4 * wash(x, z, 13, 7)) * (1 - steep) : 0;
         fine.H[o] = h + edge * (steep * face * (0.75 * ribs + 0.7 * lump) + soft);
+      }
+    }
+  }
+  /* THE EDGE OF THE FINE GROUND is on the coarse one's own cuts, and comes to
+   * its heights over the last few corners: each had its own idea of the ground
+   * there, and the step between them was a line across the sand */
+  for (let j = 0; j < fine.nz; j += 1) {
+    for (let i = 0; i < fine.nx; i += 1) {
+      const e = Math.min(i, j, fine.nx - 1 - i, fine.nz - 1 - j);
+      if (e < 8) {
+        const o = j * fine.nx + i;
+        const k = smooth(e, 0, 8);
+        const m = mid.at(Math.min(mid.x1 - 0.01, fine.x0 + i * fine.step), Math.min(mid.z1 - 0.01, fine.z0 + j * fine.step));
+        fine.H[o] = m + (fine.H[o] - m) * k;
       }
     }
   }

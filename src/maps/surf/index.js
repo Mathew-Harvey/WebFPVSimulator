@@ -156,7 +156,7 @@ function horizon(r) {
   /* the crater's far lip, seen over the near one */
   run((v) => 0.3 + (v - 0.985) * 6, (v) => 0.86 - (v - 0.985) * 5, 0.985, 1.012, 2, 0xa9bce6, 1.006);
   /* the hills round its foot, and the islands */
-  ridge(0.3, 1.9, 90, (u) => 10 + 9 * wob(u * 1.4, 0.3) + 14 * Math.sin(u * Math.PI), 0x86a8d6, 0.99);
+  ridge(0.3, 1.9, 90, (u) => (10 + 9 * wob(u * 1.4, 0.3)) * Math.min(1, 7 * u, 7 * (1 - u)) ** 0.7 + 14 * Math.sin(u * Math.PI), 0x86a8d6, 0.99);
   ridge(3.72, 4.02, 30, (u) => Math.sin(u * Math.PI) ** 0.6 * (17 + 5 * wob(u, 1)), 0x9dbbe0, 1);
   ridge(3.62, 3.86, 24, (u) => Math.sin(u * Math.PI) ** 0.7 * (9 + 3 * wob(u, 4)), 0x86a8d6, 0.99);
   ridge(4.36, 4.7, 30, (u) => Math.sin(u * Math.PI) ** 0.8 * (12 + 4 * wob(u, 2.2)), 0xa8c2e4, 1);
@@ -167,6 +167,7 @@ function horizon(r) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(g, m);
   mesh.name = 'horizon';
+  mesh.userData.rides = true;
   mesh.renderOrder = -7;
   mesh.frustumCulled = false;
   return mesh;
@@ -233,6 +234,18 @@ const RYUJIN = {
   place: buildPlace,
   drawLand,
   horizon,
+  air: { near: 420, far: 3000 },
+  /*
+   * THE WATER OF A PRINT: Prussian blue and what it goes to when it is thinned,
+   * and cream for the foam. What it gives back of the sky is the pale of it and
+   * not the gold: gold laid over blue came out as sand. The gold on it is the
+   * sun's own road, in leaves.
+   */
+  sea: {
+    sky: { low: 0xc4dcf0, high: 0x3f82cc },
+    ink: { deep: 0x0a2550, navy: 0x113f78, blue: 0x1a68a8, teal: 0x2a9ab4, green: 0x66cdb4, glow: 0xf2f0a4, foam: 0xfff4dd, foamShade: 0xa4c0e4, line: 0x0b1c3c },
+    bed: { dye: 0.15, surge: 1.4, edge: 2.4, foam: 0.4, shoal: 0x2384b4, shoalLit: 0x62c8c4, coral: 0x2f6f86, floor: 0xb8dcc4 },
+  },
   cardLens: CARD_LENS,
   light: {
     points: [-190, -130, -70, -10, 50, 110].map((x) => ({ x, y: 14, z: 290 })), low: -4, high: 26, mist: 0.12,

@@ -69,6 +69,10 @@ const DRAG = 0.0105;
 const DRAG_SLOW = 0.1;
 const DRIVE = 0.3;
 const STALL = 0.026;
+/* A barrel blows out of its own end, hardest from the back, and weight forward
+ * takes them along on it: how much of the drag that is. Without it a big one
+ * could be got into and not out of, for the lip ran as fast as they did. */
+const BLOWN = 0.5;
 const STALL_SLOW = 0.3;
 const RAIL = 34;
 const RAIL_K = 9;
@@ -139,6 +143,15 @@ const KNEES = 0.2;
  * back for it. */
 const SEES = 0.5;
 const SHOULDER = 1;
+/* How fast it lets them go up with a metre of wall to go, 1/s. */
+const STOP = 5;
+/* How far they can see down a barrel, m, and how much of it getting out takes,
+ * in what the peel does in a phase: to get going, and for every phase they are
+ * back in it. As it was measured, from slow. */
+const SIGHT = 150;
+const AHEAD = 27;
+const WAY_GO = 1;
+const WAY_OUT = 2;
 /* How long it takes the helping hand to bring a nose down from the top, s. */
 const NOSE_S = 0.26;
 /*
@@ -151,12 +164,24 @@ const TUBE = 1.5;
 const TUBE_ON = 1.3;
 const TUBE_KNEE = 5;
 const TUBE_OUT = 0.4;
+const LED = 0.6;
+/* How hard a barrel pushes on somebody who is not in the middle of it, m/s2 for
+ * a phase of the lip out, in Manual. Half of it at most with help. */
+const TIPPY = 5;
+/* What a foot stamped down the wrong way leaves of how still they were, with
+ * help and with none. */
+const STAMP = 0.3;
+const STAMP_HAND = 0.4;
 const DROP_M = 0.8;
 /* THE RUN, where the wave crumbles and there is no barrel: a second of it right
- * in front of the white water and going, for the first six and after. */
+ * in front of the white water and going, for the first six and after. Two of
+ * three seconds are worth less than one of six. */
 const RUN = 0.36;
 const RUN_ON = 0.04;
 const RUN_KNEE = 6;
+/* What is left of a turn there is hardly any of, and how much of one is one. */
+const TURN_LEAST = 0.4;
+const TURN_FULL = 1.4;
 /* A step in the face: how long the air is that it throws them into, before the
  * height of it, s, and how much a drop is worth for each one taken. */
 const STEP_AIR = 0.6;
@@ -222,8 +247,9 @@ export class SurfModel {
     this.lift = spot.lift || AIR_UP;
     /* and what the panel is there to see. The slowest a helping hand lets them go: the water comes up a big quick
      * wave faster than that does, and takes a board that is slower with it */
-    this.panel = spot.panel || EVEN;
-    this.least = size.rope ? 0.8 * size.speed : 9;
+    const P = spot.panel || EVEN;
+    this.panel = P[size.id] ? { ...P, ...P[size.id] } : P;
+    this.least = size.rope || size.h > 15 ? 0.8 * size.speed : 9;
   }
 
   /* On the rope, on wave k. */
@@ -253,6 +279,13 @@ export class SurfModel {
     this.deep = 0;
     this.deepS = 0;
     this.calm = 0.6;
+    this.foot = 0;
+    this.stamp = 0;
+    this.left = SIGHT;
+    this.look = 0;
+    this.safe = 9;
+    this.due = 0;
+    this.led = 0;
     this.run = 0;
     this.runS = 0;
     this.runGap = 0;
@@ -464,6 +497,11 @@ export class SurfModel {
     let steer = clamp(st.steer, -1, 1);
     this.want = steer;
     const riding = this.state === 'ride';
+    /* a foot stamped down on the board, front or back: what it does to the line
+     * they are standing on is for settle() */
+    const foot = st.stall > 0.6 ? -1 : (st.drive > 0.6 ? 1 : (st.stall < 0.3 && st.drive < 0.3 ? 0 : this.foot));
+    this.stamp = foot === this.foot ? 0 : foot;
+    this.foot = foot;
     const on = steer > 0.05 || steer < -0.05 || st.stall > 0.3 || st.pop;
     this.hands += on ? dt : 0;
     /* on Manual a foot on the tail is not a hand on the rail */
@@ -502,6 +540,11 @@ export class SurfModel {
       const last = clamp((this.z - this.brk.last) / 20, 0, 1) * clamp((this.ph + 0.9) / 0.6, 0, 1);
       this.gas = Math.max(this.gas, last);
       this.brake *= 1 - last;
+      /* and so is the end of a barrel, while the net is all there: a barrel is
+       * shorter than it looks from the back of it */
+      const go = this.due * this.net;
+      this.gas = Math.max(this.gas, go);
+      this.brake *= 1 - go;
     }
     let spring = 0;
     if (!riding) {
@@ -553,6 +596,9 @@ export class SurfModel {
       return;
     }
     if (this.mode === 'assist' && this.vy < -2 && this.y - this.S.y < 1.6 + 0.1 * -this.vy) {
+      /* the helping hand has let go for them, and it is not worth what doing
+       * it themselves would have been */
+      this.gripS *= this.gripped ? 0.5 : 1;
       this.gripped = false;
       return;
     }
@@ -600,7 +646,8 @@ export class SurfModel {
     this.yawBy(yaw * dt);
     const drive = this.gas;
     const stall = this.brake * (1 - 0.8 * this.slide) * (this.mode === 'assist' && this.quit > 0.5 ? 1.6 : 1);
-    const kd = DRAG * this.glide * (1 - DRIVE * drive) + STALL * stall + S.foam * 0.006;
+    const blow = this.tube > 0 ? BLOWN * clamp((S.ph - 0.4) / 0.6, 0, 1) : 0;
+    const kd = DRAG * this.glide * (1 - (DRIVE + blow) * drive) + STALL * stall + S.foam * 0.006;
     const hold = along * (kd * al + DRAG_SLOW * this.glide + STALL_SLOW * stall);
     const bite = 1 + (SLIDE_GRIP - 1) * this.slide;
     const rail = clamp(across * RAIL_K * bite, -RAIL * bite, RAIL * bite);
@@ -609,6 +656,14 @@ export class SurfModel {
     this.vx += (fx * push - bx * rail) * dt;
     this.vy += (fy * push - by * rail - G) * dt;
     this.vz += (fz * push - bz * rail) * dt;
+    const tippy = this.mode === 'assist' ? 0.5 * (1 - this.net) : 1;
+    if (this.tube > 0 && tippy > 0) {
+      /* Too deep and the foam has the tail and holds it; too far out and there
+       * is nothing but clean wall to run on. So it does not keep anybody who is
+       * not looking: left to its own it was as steady as a bath, and hands on a
+       * beat sat in one for fourteen seconds on the biggest waves there are. */
+      this.vz += TIPPY * tippy * clamp(0.95 - S.ph, -0.6, 0.6) * dt;
+    }
     if (spring > 0 && this.high < PUMP_LOW && S.ph < 1.2) {
       /* along the nose, and most of all while the board is being turned up
        * or down the hill, when there is something to push against */
@@ -641,7 +696,7 @@ export class SurfModel {
       const ay = a.y;
       const b = B.point(this.S2, this.k, C_OVER, this.z, t + dt);
       if ((b.x - ax) ** 2 + (b.y - ay) ** 2 < FOLD * FOLD) {
-        this.u = this.climb > 0 ? C_OVER : C_ROOF;
+        this.u = this.climb > 0 && !(this.legs > 0.3) ? C_OVER : C_ROOF;
       }
     }
     S = B.point(this.S, this.k, this.u, this.z, t + dt);
@@ -655,7 +710,14 @@ export class SurfModel {
     /* assist: knees that keep it on the water through a turn off the top */
     const legs = spring === 0 ? this.legs : 0;
     if (legs > 0 && S.ph < 1 && this.climb > 0) {
-      const k = this.climb * (1 - Math.exp((-45 / Math.min(10, S.h)) * legs * dt));
+      let k = this.climb * (1 - Math.exp((-45 / Math.min(10, S.h)) * legs * dt));
+      if (legs > 0.3 && S.ph < -0.2 && this.u < C_ROOF + 1) {
+        /* and never quicker than there is wall left to stop in: a hand a
+         * quarter of a second late on the key went over the back of a small
+         * wave with the help all on, three seconds after the rope */
+        const top = B.point(this.S2, this.k, C_ROOF - 1, this.z, t + dt).y;
+        k = Math.max(k, (this.climb - Math.max(0.3, (top - S.y) * STOP)) * legs);
+      }
       this.vx -= S.tx * k;
       this.vy -= S.ty * k;
       /* and what they take off the climb goes down the line. Thrown away, it
@@ -666,6 +728,11 @@ export class SurfModel {
       /* stays down */
     } else if (off > TOUCH || (off > 0.01 && away > 1.6) || (lipward && this.vy > 2.5) || (spring > 0 && away > 0.8)) {
       this.takeOff(S);
+      /* down a stair, off the foot of one step and on to the next, is the same
+       * fall whichever of the two ways it began */
+      if (B.spot.step && spring <= 0 && this.climb < -1) {
+        this.thrown = true;
+      }
       return;
     }
     if (B.spot.step && this.stair(S)) {
@@ -752,7 +819,9 @@ export class SurfModel {
     if (this.vy > this.lift) {
       this.vy = this.lift;
     }
-    const need = this.brk.speed + 0.8 + 0.16 * Math.max(0, this.vy);
+    /* and off the very top of it further out, while the net is all there */
+    const top = this.mode === 'assist' && this.u > C_TIP ? 2 * this.net : 0;
+    const need = this.brk.speed + 0.8 + top + 0.16 * Math.max(0, this.vy);
     if (this.high > 0.55 && this.vy > 2 && this.vx < need && this.quit < 0.3) {
       this.vx = need;
     }
@@ -920,9 +989,13 @@ export class SurfModel {
       /* helped round to the way it is going */
       this.point(this.fx * 0.4 + (rx / r) * 0.6, this.fy * 0.4 + (ry / r) * 0.6, this.fz * 0.4 + (rz / r) * 0.6);
     }
-    this.vx += S.nx * this.hit;
-    this.vy += S.ny * this.hit;
-    this.vz += S.nz * this.hit;
+    /* off a step they stay down where they touch: a board that skipped off
+     * the edge it had just come down over was across the hill a moment later,
+     * and that was the ride over a second after the rope, nothing done wrong */
+    const stop = off ? into : this.hit;
+    this.vx += S.nx * stop;
+    this.vy += S.ny * stop;
+    this.vz += S.nz * stop;
     this.state = 'ride';
     this.event = this.airMs > 180 ? 'land' : this.event;
     const up = this.airTop - this.airFrom.y;
@@ -947,8 +1020,8 @@ export class SurfModel {
       /* and one the helping hand had to turn round at the water is not one
        * that was put down */
       const down = clamp(0.5 + (Math.abs(go) - 0.45) * 1.25, 0.5, 1);
-      const did = 0.4 * Math.min(3, turns) + 0.8 * flips + (held ? 0.25 + 0.45 * Math.min(1.4, held) : 0) + (this.neat ? 0.3 : 0);
-      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, down * (0.15 + 0.85 * lip) * (0.35 + 0.65 * tall) * (0.75 + did));
+      const did = 0.2 * Math.min(4, turns) + 0.55 * flips + (held ? 0.15 + 0.35 * Math.min(1.4, held) : 0) + (this.neat ? 0.2 : 0);
+      this.score('air', held ? `${name}, ${this.grab.toLowerCase()}` : name, down * (0.12 + 0.88 * lip) * (0.35 + 0.65 * tall) * (0.7 + did));
       Object.assign(this.tricks[this.tricks.length - 1], {
         spins: turns, held, grab: held ? this.grab : '', flips, neat: this.neat,
       });
@@ -1082,6 +1155,33 @@ export class SurfModel {
     return clamp(out, -1, 1);
   }
 
+  /*
+   * HOW MUCH BARREL IS LEFT, down the line from here, m, and how late it is to
+   * be where they are in it, 0 to 1 (`due`): coming out from further back takes
+   * more of it, and on a big wave a great deal more. For the helping hand, and
+   * for the page to say it by.
+   */
+  seeOut() {
+    const B = this.brk;
+    const open = (far) => this.z + far < B.last + 14 && B.lineAt(this.k, this.z + far)[2] > 0.55;
+    let d = 3;
+    let from = 0;
+    /* and with one about to open in front of them it is that one: the hand that
+     * leads people out of a barrel was running them past the start of it */
+    if (this.tube === 0) {
+      while (d < AHEAD && !open(d)) d += 6;
+      if (d >= AHEAD) d = 3;
+      else from = d;
+    }
+    while (d < SIGHT && open(d)) d += 6;
+    this.left = d;
+    /* the furthest back in it they can be and still see the light */
+    const phase = B.fall * B.size.peel;
+    this.safe = 0.1 + (d / phase - WAY_GO) / WAY_OUT;
+    const need = phase * (WAY_GO + WAY_OUT * Math.max(0, this.ph - 0.1));
+    this.due = from > 0 ? 0 : this.tube > 0 || this.ph > 0.2 ? clamp((1.15 * need - d) / (0.3 * need), 0, 1) : 0;
+  }
+
   /* ---- what can go wrong ---- */
 
   danger(t) {
@@ -1094,6 +1194,7 @@ export class SurfModel {
     if (riding && ph > 0.35 && ph < 2.6 && !inFront && this.u >= C_FACE - 6 && this.u < C_ROOF && T.pit > 0.35) {
       this.tube += SURF_STEP;
       this.deepS += SURF_STEP * this.inside(ph);
+      this.led += SURF_STEP * (this.mode === 'assist' && this.due > 0.4 ? 1 - this.hasten : 0);
       this.deep = Math.max(this.deep, ph);
     } else if (this.tube > 0 && riding && this.rope && ph > 0.35 && !inFront && this.u >= C_FACE - 6 && this.u < C_ROOF) {
       /* The section went soft over them: they are behind the lip yet and have
@@ -1113,6 +1214,7 @@ export class SurfModel {
       this.tube = 0;
       this.deep = 0;
       this.deepS = 0;
+      this.led = 0;
       this.calm = 0.6;
     }
     if (!riding) {
@@ -1120,6 +1222,11 @@ export class SurfModel {
         this.wipe('hard');
       }
       return;
+    }
+    this.look -= 1;
+    if (this.look <= 0) {
+      this.look = 24;
+      this.seeOut();
     }
     this.chase(T, inFront);
     const tall = TALL + (LOW - TALL) * this.crouch;
@@ -1176,7 +1283,10 @@ export class SurfModel {
     const fast = clamp((this.rel - 0.8 * this.brk.speed) / (0.25 * this.brk.speed), 0, 1);
     if (near * fast > 0.25) {
       this.run += SURF_STEP;
-      this.runS += near * fast * this.settle(ph, -0.1, 0.65) * SURF_STEP;
+      /* with their weight forward: one the helping hand is keeping them ahead
+       * in is not one they are running */
+      const mine = this.mode === 'assist' ? 0.25 + 0.75 * this.hasten : 1;
+      this.runS += near * fast * mine * this.settle(ph, -0.1, 0.65) * SURF_STEP;
       this.runGap = 0;
     } else if (this.run > 0) {
       this.runGap += SURF_STEP;
@@ -1199,7 +1309,7 @@ export class SurfModel {
   /* What it is worth so far. */
   runWorth() {
     const s = this.runS;
-    return (RUN * Math.min(s, RUN_KNEE) + RUN_ON * Math.max(0, s - RUN_KNEE)) * (this.panel.run || 1);
+    return (RUN * Math.min(s, RUN_KNEE) * Math.sqrt(Math.min(1, s / RUN_KNEE)) + RUN_ON * Math.max(0, s - RUN_KNEE)) * (this.panel.run || 1);
   }
 
   wipe(why) {
@@ -1210,6 +1320,7 @@ export class SurfModel {
     this.tubeLost = this.tube;
     this.tube = 0;
     this.deepS = 0;
+    this.led = 0;
     this.spin = 6 + this.speed * 0.2;
   }
 
@@ -1285,17 +1396,26 @@ export class SurfModel {
    * when it is over them already (`hi`), forward when they are nearly out of
    * it (`lo`). It goes at once and is a second coming back. Hands on a fixed
    * beat, held in there by the net, had ten seconds of barrel and a nine
-   * without ever looking: what they cannot do is leave it alone.
+   * without ever looking: what they cannot do is leave it alone, or know which
+   * foot it wants. A foot put down is as good as it was needed: back while the
+   * middle of it is still to come, forward once it is past.
    */
   settle(ph, lo, hi) {
     const lean = this.lean < 0 ? -this.lean : this.lean;
     const want = this.want < 0 ? -this.want : this.want;
+    if (this.stamp) {
+      const wrong = clamp(0.5 - (this.stamp * (ph - (lo + hi) / 2)) / 0.4, 0, 1);
+      this.calm *= 1 - wrong * (1 - (this.mode === 'assist' ? STAMP : STAMP_HAND));
+      this.stamp = 0;
+    }
     const wrong = Math.max(this.quit * clamp((ph - hi) / 0.2, 0, 1), this.hasten * clamp((lo - ph) / 0.2, 0, 1));
     /* with the stick held over, or nobody on it for five seconds, the helping
      * hand is doing the standing */
     const held = this.mode === 'assist' ? Math.max(clamp((want - 0.5) / 0.2, 0, 1), clamp(this.idle - 5, 0, 1)) : 0;
-    const off = Math.max(wrong, held, clamp((lean - 0.3) / 0.3, 0, 1));
-    this.calm += off > 0 ? -this.calm * off * 14 * SURF_STEP : (1 - this.calm) * 1.4 * SURF_STEP;
+    /* a rail tapped on a key is over further than a thumb would have it, and
+     * in Manual that is how a line is held */
+    const off = Math.max(wrong, held, clamp((lean - (this.mode === 'assist' ? 0.3 : 0.5)) / 0.3, 0, 1));
+    this.calm += off > 0 ? -this.calm * off * 14 * SURF_STEP : (1 - this.calm) * SURF_STEP;
     return this.calm;
   }
 
@@ -1310,11 +1430,13 @@ export class SurfModel {
    * What the barrel they are in is worth so far, for a mark that ticks up as
    * they stand there: ten seconds of it, deep, is a nine on its own, and what
    * coming out adds is the rest. It stopped at five seconds, so twenty was
-   * worth what five was and less than hopping.
+   * worth what five was and less than hopping. One the helping hand had to
+   * lead them out of (`led`, how long it did, s) is worth less than half: a
+   * beat of taps on the brake with the eyes shut was seven points a wave.
    */
   tubeWorth() {
     const s = this.deepS;
-    return (TUBE * Math.min(s, TUBE_KNEE) + TUBE_ON * Math.max(0, s - TUBE_KNEE)) * (this.panel.tube || 1);
+    return (TUBE * Math.min(s, TUBE_KNEE) + TUBE_ON * Math.max(0, s - TUBE_KNEE)) * (this.panel.tube || 1) * (1 - LED * clamp((this.led - 0.4) / 1.2, 0, 1));
   }
 
   /* Which part of the wave they are in, 0 to PARTS - 1. */
@@ -1387,9 +1509,10 @@ export class SurfModel {
       Q.by = 0;
     }
     Q.yaw += this.yaw * dt;
-    /* how much of it was the helping hand's: brought round at the top with
-     * nothing pressed, or with the key that sent them up still down */
-    Q.by += this.mode === 'assist' && this.want > -0.2 ? Math.abs(this.yaw) * dt : 0;
+    /* how much of it was not theirs: brought round at the top by the helping
+     * hand, or in Manual by a board running flat, with nothing pressed or with
+     * the key that sent them up still down */
+    Q.by += this.yaw < 0 && this.want > -0.2 ? Math.abs(this.yaw) * dt : 0;
     Q.peak = Math.max(Q.peak, Math.abs(this.yaw) * Math.max(0, this.rel));
     const way = this.climb > 0.9 ? 1 : (this.climb < -0.9 ? -1 : 0);
     if (way && way !== Q.was) {
@@ -1404,7 +1527,10 @@ export class SurfModel {
           const pts = (0.1 + 1.8 * crit) * (0.07 + 0.93 * near) * (0.2 + 0.8 * hard) * Math.min(1.5, 0.55 + round * 0.45);
           const name = this.slid > 0.18 ? 'Tail slide' : this.fz < -0.15 ? 'Cutback' : (crit > 0.8 && near > 0.6 ? 'Off the lip' : (hard > 0.55 ? 'Carve' : 'Top turn'));
           if (pts > 0.12) {
-            this.score('turn', name, pts * (1 - 0.85 * clamp(Q.by / round, 0, 1)) * (this.slid > 0.18 ? 1.25 : 1));
+            /* one good one is worth more than two halves of one: a wave of
+             * quick small turns was as good as a wave surfed */
+            const full = pts * (this.slid > 0.18 ? 1.25 : 1) * (1 - 0.85 * clamp(Q.by / round, 0, 1));
+            this.score('turn', name, full * Math.min(1, TURN_LEAST + (1 - TURN_LEAST) * (full / TURN_FULL)));
             this.event = this.event || 'carve';
           }
         } else if (hard > 0.35 && this.high < 0.4) {

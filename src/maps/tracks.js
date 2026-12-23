@@ -108,3 +108,29 @@ export const TRACKS = Object.freeze({
     },
   ],
 });
+
+/*
+ * THE LISTS: which of the board's a game keeps (the board's src/rides.js and
+ * its Games tab, src/ui/listpage.js here, and Steam's), made from the tracks
+ * above, so a new track has its lists with its one line and nothing else is
+ * typed anywhere but the time nothing honest is under. A track has one list,
+ * under its own id, held twice: with help and without. Ryujin Point's is under
+ * the name it had when each size of its waves had one: the size that counts
+ * kept its list, and the other two are for practice, as they are at every
+ * spot. The drift has one more, on the yard everybody has.
+ */
+export const LIST_WAYS = Object.freeze([['assist', 'Assisted'], ['manual', 'Manual']]);
+/* The two games judges mark: more is better. The other two are timed. */
+const JUDGED = ['drift', 'surf'];
+const LIST_OF = { surf: 'surf-heavy' };
+const YARD = { id: 'built', map: 'built', name: 'Hibari Yard' };
+
+export function listsOf(game) {
+  const out = (TRACKS[game] || []).map((t) => ({
+    id: LIST_OF[t.id] || t.id, map: t.map, name: t.name, track: t.id,
+  }));
+  return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
+    ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,
+  }));
+}
+export const ALL_LISTS = Object.freeze(Object.keys(TRACKS).flatMap(listsOf));

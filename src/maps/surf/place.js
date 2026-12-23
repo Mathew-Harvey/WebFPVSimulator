@@ -27,6 +27,7 @@
 
 import { Pole, rng } from '../northpole/frame.js';
 import { crowd, tent } from '../downhill/build.js';
+import { Shore } from './shore.js';
 
 export const BED = -14;
 
@@ -44,6 +45,15 @@ export function shoreX(z) {
   return 312 + 16 * Math.sin(z / 95) + 6 * Math.sin(z / 31 + 1);
 }
 const lump = (x, z, s, k) => Math.sin(x / s + k) * Math.sin(z / (s * 0.83) - k * 1.7);
+
+/* THE FAR SIDE OF THE LAND. It stopped at the end of its grid, cut off square
+ * with the sky under it, and the haze was put close to hide that. It is an
+ * island, and goes down to the sea behind the hills as it does in front:
+ * steep, with bays in it. */
+function isle(x, z) {
+  const e = Math.min(640 - x + 9 * Math.sin(z / 37 + 1), 476 - z + 8 * Math.sin(x / 33) + 4 * Math.sin(x / 13 + 2), z + 520 + 12 * Math.sin(x / 45));
+  return smooth(e, 14, 74);
+}
 
 /* THE GROUND'S HEIGHT, before it is laid on its grid. */
 function rise(x, z) {
@@ -69,7 +79,7 @@ function rise(x, z) {
     const hill = smooth(s, 110, 300) * (52 + 24 * lump(x, z, 74, 1.9) + 10 * lump(x, z, 33, 0.2));
     h = Math.max(h, sand + dune + hill);
   }
-  return h;
+  return BED + (h - BED) * isle(x, z);
 }
 
 /* A grid of heights over a box, and the floor off it: the same two triangles
@@ -109,6 +119,8 @@ function grid(x0, x1, z0, z1, step) {
 export const STAND = { x: -18, z: 271, w: 15, d: 7 };
 export const LIGHT = { x: -168, z: 292 };
 export const TORII = { x: -118, z: 232 };
+/* On the crest, where it stands beside the mountain from the wave. */
+export const PAGODA = { x: -58, z: 326 };
 
 export function buildPlace({ low = false } = {}) {
   const head = grid(-228, 300, 236, 476, 4);
@@ -133,6 +145,8 @@ export function buildPlace({ low = false } = {}) {
   const topY = 16.5;
   level(STAND.x - 14, STAND.z + 1, STAND.x + 14, STAND.z + 16, topY);
   level(LIGHT.x - 9, LIGHT.z - 9, LIGHT.x + 9, LIGHT.z + 9, 19.5, 9);
+  const crest = Math.max(base(PAGODA.x, PAGODA.z), base(PAGODA.x, PAGODA.z - 9)) + 0.6;
+  level(PAGODA.x - 8, PAGODA.z - 8, PAGODA.x + 8, PAGODA.z + 8, crest, 9);
   for (const g of [head, shore]) {
     for (let j = 0; j < g.nz; j += 1) {
       for (let i = 0; i < g.nx; i += 1) {
@@ -141,7 +155,17 @@ export function buildPlace({ low = false } = {}) {
       }
     }
   }
-  const ground = { floor: base, grids: [head, shore] };
+  const ground = {
+    floor: base,
+    grids: [head, shore],
+    /* the way down at a place, and how steep: ./shore.js asks */
+    down(x, z, r = 4) {
+      const gx = (base(x + r, z) - base(x - r, z)) / (2 * r);
+      const gz = (base(x, z + r) - base(x, z - r)) / (2 * r);
+      const s = Math.sqrt(gx * gx + gz * gz);
+      return s > 1e-5 ? [-gx / s, -gz / s, s] : [0, 0, 0];
+    },
+  };
 
   const B = new Pole();
   B.people = [];
@@ -149,6 +173,8 @@ export function buildPlace({ low = false } = {}) {
   B.rocks = [];
   B.panes = [];
   const R = rng(90210);
+  /* what is drawn as a real coast's is: near one way, across the bay another */
+  const S = new Shore(ground, B, { low, seed: 5150 });
 
   /* ---- the contest stand: a scaffold deck, a roof, the judges' box ---- */
   {
@@ -280,6 +306,71 @@ export function buildPlace({ low = false } = {}) {
     B.box('dhWindow', hx + 1.6, hy + 1, hz - 3.06, hx + 3, hy + 2.1, hz - 3);
   }
 
+  /* ---- the pagoda, five roofs of it, and the cherries round its foot ---- */
+  {
+    const { x, z } = PAGODA;
+    const y0 = ground.floor(x, z);
+    const T = S.turned(x, y0, z, 0.32);
+    /* a square ring of four corners, `r` out and `y` up, and the four faces
+     * between two of them */
+    const ring = (r, y) => [[r, y, r], [r, y, -r], [-r, y, -r], [-r, y, r]];
+    const between = (m, a, b) => {
+      for (let i = 0; i < 4; i += 1) {
+        const j = (i + 1) % 4;
+        T.face(m, a[i], a[j], b[j], b[i]);
+      }
+    };
+    between('dhStone', ring(5.4, -2.4), ring(5.2, 0.9));
+    T.face('dhStone', ...ring(5.2, 0.9));
+    const floors = 5;
+    let y = 0.9;
+    for (let k = 0; k < floors; k += 1) {
+      const w = 3.3 - k * 0.36;
+      const h = k ? 2 : 2.7;
+      const out = 5.7 - k * 0.52;
+      between('dhPlaster', ring(w, y), ring(w, y + h));
+      for (const side of ['+v', '-v', '+u', '-u']) {
+        for (const u of low ? [-w, w - 0.34] : [-w, -w / 3 - 0.14, w / 3 - 0.14, w - 0.28]) {
+          T.pane('dhTorii', side, w, u, y, u + (low ? 0.34 : 0.28), y + h, 0.07);
+        }
+        T.pane(k % 2 ? 'dhWindowLit' : 'dhCedarDark', side, w, -w / 3 + 0.16, y + 0.1, w / 3 - 0.16, y + h - 0.5, 0.05);
+        /* the rail round a floor, one band of it */
+        if (k) {
+          T.pane('dhTorii', side, w + 0.5, -w - 0.5, y + 0.45, w + 0.5, y + 0.62, 0);
+        }
+      }
+      /* THE ROOF: out and down in two slopes, the lower the flatter, its
+       * corners turned up, and red underneath where the evening gets */
+      const lip = ring(out, y + h - 0.35);
+      const turn = lip.map(([u, v, q]) => [u * 1.05, v + 0.42, q * 1.05]);
+      const brow = ring(out * 0.66, y + h + 0.34);
+      const neck = ring(k === floors - 1 ? 0.28 : w * 0.82, y + h + (k === floors - 1 ? 2 : 1.12));
+      between('dhTileBlue', lip.map((p, i) => [turn[i][0], turn[i][1], turn[i][2]]), brow);
+      between('dhTileBlue', brow, neck);
+      between('dhTorii', ring(w, y + h - 0.1), turn.map(([u, v, q]) => [u, v - 0.2, q]));
+      between('dhWhite', turn.map(([u, v, q]) => [u, v - 0.2, q]), turn);
+      y += h + (k === floors - 1 ? 2 : 0.86);
+    }
+    /* the mast, and the rings on it */
+    B.cyl('dhIron', [x, y0 + y - 0.3, z], [x, y0 + y + 5, z], 0.12, 6, 0.05);
+    for (let i = 0; i < 5; i += 1) {
+      const r = 0.55 - i * 0.07;
+      B.cyl('dhLantern', [x, y0 + y + 0.7 + i * 0.62, z], [x, y0 + y + 0.86 + i * 0.62, z], r, low ? 6 : 12, r);
+    }
+    B.hidden(x - 3.6, y0 - 2, z - 3.6, x + 3.6, y0 + 9, z + 3.6, 'wall', 'pagoda');
+    B.hidden(x - 2.6, y0 + 9, z - 2.6, x + 2.6, y0 + y - 1, z + 2.6, 'wall', 'pagoda');
+    for (let k = 0; k < floors; k += 1) {
+      const r = (5.7 - k * 0.52) * 0.92;
+      const at = y0 + 0.9 + (k ? 2.7 + 0.86 + (k - 1) * 2.86 + 2 : 2.7);
+      B.hidden(x - r, at - 0.3, z - r, x + r, at + 0.3, z + r, 'wall', 'pagoda');
+    }
+    B.hidden(x - 0.3, y0 + y - 1, z - 0.3, x + 0.3, y0 + y + 5, z + 0.3, 'wall', 'pagoda');
+    const CHERRY = { leaf: ['dhSakura', 'dhSakura'], spread: 0.62, bare: 0.3, clumps: 7, flat: 0.62, lump: 0.42, out: 0.74 };
+    for (const [dx, dz, h] of [[-11, -8, 6.4], [-14, 3, 7.2], [10, -10, 5.8], [13, 2, 7], [18, -7, 5.6], [-20, -5, 6], [24, 4, 6.6], [-3, 13, 7.4], [-27, 4, 5.4], [31, -4, 5.6]]) {
+      S.tree(x + dx, z + dz, h, CHERRY, true);
+    }
+  }
+
   /* ---- the gate in the sea ---- */
   {
     const { x, z } = TORII;
@@ -329,7 +420,7 @@ export function buildPlace({ low = false } = {}) {
     const x = shoreSide ? R.range(360, 520) : R.range(-150, 260);
     const z = shoreSide ? R.range(-300, 230) : R.range(290, 430);
     const y = ground.floor(x, z);
-    if (y < 7 || Math.hypot(x - LIGHT.x, z - LIGHT.z) < 30 || (!shoreSide && z < edgeAt(x) + 24 && Math.abs(x) < 110)) {
+    if (y < 7 || Math.hypot(x - LIGHT.x, z - LIGHT.z) < 30 || Math.hypot(x - PAGODA.x, z - PAGODA.z) < 36 || (!shoreSide && z < edgeAt(x) + 24 && Math.abs(x) < 110)) {
       continue;
     }
     const h = R.range(6, 13);
@@ -432,6 +523,16 @@ export function buildPlace({ low = false } = {}) {
     B.deco('dhWhite', x - 1.2, y + 0.9, z - 2.7, x - 1.06, y + 1.12, z + 2.25);
     B.deco('dhWhite', x + 1.06, y + 0.9, z - 2.7, x + 1.2, y + 1.12, z + 2.25);
   }
+  /* the town come down to the sand to watch, in twos and threes */
+  for (let i = 0; i < (low ? 26 : 54); i += 1) {
+    const z = S.R.range(-190, 165);
+    const x = shoreX(z) + 6 + 34 * S.R.range(0, 1) ** 1.4;
+    const n = 1 + Math.floor(S.R.range(0, 2.6));
+    const sat = x > shoreX(z) + 12 && S.R.chance(0.6);
+    for (let k = 0; k < n; k += 1) {
+      S.folk(x + S.R.range(-0.3, 0.3), z + k * 0.95, Math.PI + S.R.range(-0.4, 0.4), sat ? (S.R.chance(0.3) ? 'lean' : 'sit') : S.R.pick(['stand', 'look', 'stand', 'cheer']));
+    }
+  }
   /* a sea wall along the top of the sand */
   for (let z = -260; z < 180; z += 20) {
     const x = Math.max(shoreX(z), shoreX(z + 20)) + 60;
@@ -439,12 +540,68 @@ export function buildPlace({ low = false } = {}) {
     B.box('dhConcrete', x, y - 4, z, x + 1, y + 1, z + 20);
   }
 
+  /*
+   * WHAT IS UNDER THE WATER, for its paint (./sea.js): deep out where the swell
+   * comes from, a shelf of rock along the foot of the headland, the reef that
+   * stands the wave up, in fingers with channels between them, and sand coming
+   * up to the beach. It is a picture of the bottom and not the ground's own
+   * height, which is one level out there.
+   */
+  const bed = {
+    x0: -640, z0: -640, size: 1280, n: 160, raw: new Uint8Array(160 * 160),
+  };
+  for (let j = 0; j < bed.n; j += 1) {
+    for (let i = 0; i < bed.n; i += 1) {
+      const x = bed.x0 + ((i + 0.5) * bed.size) / bed.n;
+      const z = bed.z0 + ((j + 0.5) * bed.size) / bed.n;
+      const wander = 0.6 * lump(x, z, 47, 0.8) + 0.4 * lump(x, z, 21, 2.3);
+      let d = 26 - 8 * smooth(x, -420, 120) + 5 * wander;
+      const off = Math.hypot((x + 20 - z * 0.12) / 150, (z - 20) / 215) + 0.2 * wander;
+      const fingers = Math.sin(z / 17 + 1.6 * lump(x, z, 60, 1)) * 0.5 + 0.5;
+      d -= (d - 8 - 9 * fingers) * (1 - smooth(off, 0.45, 1.05));
+      const h = ground.floor(x, z);
+      const beach = shoreX(z) - x;
+      d = Math.min(d, 1.2 + Math.max(0, beach) * 0.055 + 1.2 * wander + (beach < 0 ? 0 : 0.4));
+      if (x > POINT_X - 30 && z > 180) {
+        d = Math.min(d, Math.max(0.6, 1 + (cliffZ(x) - z) * 0.17 + 1.6 * wander + Math.max(0, POINT_X - x) * 0.3));
+      }
+      if (h > -1) {
+        d = 0;
+      }
+      bed.raw[j * bed.n + i] = Math.round(255 * Math.sqrt(Math.max(0, Math.min(40, d)) / 40));
+    }
+  }
+
+  /* ---- who is out on the water: in the channel, where the wave ends ---- */
+  const fleet = [
+    { kind: 'wasen', x: -62, z: 214, yaw: -2.5, paint: 0 },
+    { kind: 'wasen', x: -96, z: 206, yaw: -2.9, paint: 0 },
+    { kind: 'wasen', x: 150, z: 196, yaw: -0.6, paint: 0, roam: { r: 34, speed: 1.6 } },
+    { kind: 'launch', x: 34, z: 224, yaw: 2.9, paint: 0 },
+    { kind: 'ski', x: 6, z: 212, yaw: 2.2, paint: 0 },
+    { kind: 'ski', x: -150, z: 176, paint: 0, roam: { r: 24, speed: 6 } },
+  ];
+  for (let i = 0; i < 7; i += 1) {
+    fleet.push({
+      kind: 'sitter', x: -34 + i * 9 + R.range(-3, 3), z: 200 + (i % 3) * 5 + R.range(-2, 2), yaw: 3.1 + R.range(-0.6, 0.6), paint: 0,
+    });
+  }
+  for (let i = 0; i < (low ? 5 : 10); i += 1) {
+    const by = i % 2;
+    fleet.push({
+      kind: 'gull', x: (by ? LIGHT.x : TORII.x + 30) + R.range(-24, 24), z: (by ? LIGHT.z - 24 : TORII.z - 26) + R.range(-14, 14), yaw: 0, paint: 0, fly: (by ? 30 : 13) + ((i * 7) % 11) * 1.6, roam: { r: R.range(15, 30), speed: R.range(6, 9) },
+    });
+  }
+
+  /* and the gallery on the cliff, for whoever is too far off to be shown it */
+  fleet.push({ kind: 'folk', people: B.people, at: [-40, 140] });
+
   /* where the crowd looks: the end of the wave, along it */
   const watch = [];
   for (let z = 60; z < 220; z += 12) {
     watch.push({ x: -40, z, hx: 0, hz: 0 });
   }
   return {
-    B, parts: B.P.list || B.P.parts || [], ground, spawn: B.spawn, watch, people: B.people,
+    B, parts: B.P.list || B.P.parts || [], ground, spawn: B.spawn, watch, people: B.people, bed, fleet, draw: (kit) => S.draw(kit, low),
   };
 }

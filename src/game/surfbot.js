@@ -55,9 +55,7 @@ const WAY = {
   look: 44, end: 40, last: 62, jump: 0.34, deep: 0, slow: 0, lead: 0, clear: 9, turn: -2.2, top: 0, late: 0, drop: 2.2, run: 0.3, close: 0,
 };
 
-/* How far down the line a barrel is looked down, metres, and how far ahead of
- * where it will be a hand is, seconds. */
-const SEES = 100;
+/* How far ahead of where it will be a hand is, seconds. */
 const AHEAD = 0.7;
 
 export class SurfBot {
@@ -95,16 +93,6 @@ export class SurfBot {
       this.W = { ...WAY, ...bots };
     }
     return this.W;
-  }
-
-  /* How much barrel there is down the line from here, metres, as far as
-   * anybody can see. */
-  left(B, k, z) {
-    let d = 3;
-    while (d < SEES && z + d < B.last + 14 && B.lineAt(k, z + d)[2] > 0.55) {
-      d += 6;
-    }
-    return d;
   }
 
   to(what) {
@@ -170,7 +158,7 @@ export class SurfBot {
        * for standing still */
       this.to('cut');
     }
-    if (this.what === 'tube' && (this.left(B, m.k, m.z) < 9 || (far < 0.6 && m.tube === 0))) {
+    if (this.what === 'tube' && (m.left < 9 || (far < 0.6 && m.tube === 0))) {
       this.to('out');
     }
     /* a barrel that has not come is let go, and the face used, for a bit */
@@ -183,7 +171,7 @@ export class SurfBot {
     if (this.what === 'run' && (pit > 0.45 || this.for > 6 || end)) {
       this.to('away');
     }
-    if (this.what === 'away' && (ph < -0.45 || this.for > 4 || end)) {
+    if (this.what === 'away' && (ph < -0.45 || (this.for > 4 && ph < 0.25))) {
       /* clear of it, and a turn is worth making */
       this.to('down');
     }
@@ -230,7 +218,7 @@ export class SurfBot {
           const run = !jump && !this.puffed && pit < 0.4 && far < 0.5 && ph > -2 && this.rnd() < W.run;
           this.puffed = run;
           /* with the white water at its back there is no going up */
-          const shut = !jump && !run && ph > 0.25 && pit < 0.5 && !end;
+          const shut = !jump && !run && ph > 0.25 && pit < 0.5;
           this.to(jump ? 'air' : (run ? 'run' : (shut ? 'away' : 'up')));
         }
         break;
@@ -253,8 +241,7 @@ export class SurfBot {
          * And not where they are but where they will be: nobody drives when the
          * lip is over them who has not seen it coming.
          */
-        const room = (this.left(B, m.k, m.z) - 7) / (B.fall * B.size.peel * 1.6);
-        const deep = Math.min(0.7 + 0.65 * skill + W.deep - 0.022 * Math.max(0, B.size.h - 10), room);
+        const deep = Math.min(0.7 + 0.65 * skill + W.deep, m.safe);
         const at = ph + clamp(this.gain, -0.6, 0.6) * AHEAD;
         /* a small wave is waited for by all but stopping; a big one runs over
          * anybody who does */

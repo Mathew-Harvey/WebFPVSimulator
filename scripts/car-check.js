@@ -46,6 +46,7 @@ import {
 import { Contact, carToCar, newHit } from '../src/game/drift/contact.js';
 import { DriftBot, SKILLS, planOf } from '../src/game/drift/bot.js';
 import { Help } from '../src/game/drift/help.js';
+import { Hold, MOST } from '../src/game/drift/hold.js';
 import { Judge, seatMarks } from '../src/game/drift/judge.js';
 import { STRETCHES, circuitCourse, circuitWalls } from '../src/game/drift/stretches.js';
 import { CIRCUITS } from '../src/maps/gtring/circuits.js';
@@ -104,42 +105,58 @@ for (const id of CARS) {
   check(`${id} stops from it on good tyres`, car.x - x > 30 && car.x - x < 52, `${(car.x - x).toFixed(0)} m`);
 }
 
-/* A key held down, as src/game/drift/drive.js eases it: the tail comes out,
- * settles, and stays; let go and the car is straight again. */
-console.log('a slide on whole keys');
-const eased = (car, ask) => {
-  const out = ask > 0 ? -car.slip : car.slip;
-  return ask * (1 - 0.3 * clamp((car.speed - 14) / 26, 0, 1)) * (1 - 0.6 * clamp((out - 0.5) / 0.4, 0, 1));
-};
+/* A key, a stick and a thumb hold an angle (src/game/drift/hold.js): thrown in
+ * and held, the tail comes out, settles and stays; how far the stick is over is
+ * how far round it hangs; let go of everything and it is straight in a second
+ * or two; and the other way swings it over. */
+console.log('a slide held by hand');
+function slid(id, v, hands1, { whole = true, secs = 7 } = {}) {
+  const car = new CarModel(DRIFT_CARS[id]);
+  const H = new Hold();
+  const I = { ...hands(), most: MOST };
+  const A = {
+    steer: 0, throttle: 0, brake: 0, hand: 0,
+  };
+  const out = [];
+  car.auto = true;
+  car.reset({
+    x: 0, z: 0, hx: 1, hz: 0, speed: v,
+  });
+  for (let n = 0; n < 480 * secs; n += 1) {
+    if (n % 2 === 0) {
+      const [steer, throttle, hand] = hands1(n * CAR_STEP);
+      A.steer = steer;
+      A.throttle = throttle;
+      A.hand = hand;
+      I.throttle = throttle;
+      I.hand = hand;
+      I.steer = H.step(CAR_STEP * 2, car, A, whole);
+    }
+    car.step(CAR_STEP, I);
+    if (n % 48 === 0) {
+      out.push(deg(-car.slip));
+    }
+  }
+  return out;
+}
+const mean = (A, a, b) => A.slice(a * 10, b * 10).reduce((x, y) => x + y, 0) / ((b - a) * 10);
 for (const id of CARS) {
   for (const v of [13, 18, 24]) {
-    const car = new CarModel(DRIFT_CARS[id]);
-    const I = hands();
-    car.auto = true;
-    car.reset({
-      x: 0, z: 0, hx: 1, hz: 0, speed: v,
-    });
-    let st = 0;
-    let least = 9;
-    let most = 0;
-    let end = 0;
-    for (let n = 0; n < 480 * 8; n += 1) {
-      const t = n * CAR_STEP;
-      const to = t < 4 ? eased(car, 1) : 0;
-      st += clamp(to - st, -(to === 0 ? 9 : 4.6) * CAR_STEP, (to === 0 ? 9 : 4.6) * CAR_STEP);
-      I.steer = st;
-      I.throttle = t < 4 ? 1 : 0;
-      I.hand = t < 0.35 ? 1 : 0;
-      car.step(CAR_STEP, I);
-      const a = -car.slip;
-      if (t > 1 && t < 4) {
-        least = Math.min(least, a);
-        most = Math.max(most, a);
-      }
-      end = Math.abs(a);
-    }
-    check(`${id} at ${Math.round(v * 3.6)} km/h: thrown in and held, it holds`, least > 0.45 && most < 1.25, `${deg(least).toFixed(0)} to ${deg(most).toFixed(0)} degrees`);
-    check(`${id} at ${Math.round(v * 3.6)} km/h: let go of all of it, it straightens`, end < 0.2, `${deg(end).toFixed(0)} degrees`);
+    const at1 = (t) => (t < 0.35 ? 1 : 0);
+    const held = slid(id, v, (t) => [t < 4 ? 1 : 0, t < 4 ? 1 : 0, at1(t)]);
+    const mid = held.slice(12, 40);
+    const least = Math.min(...mid);
+    const most = Math.max(...mid);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: thrown in and held, it holds`, least > 30 && most < 62, `${least.toFixed(0)} to ${most.toFixed(0)} degrees`);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: let go of all of it, it is straight in a second and a half`, Math.abs(held[55]) < 6, `${held[55].toFixed(0)} degrees`);
+    const by = [0.2, 0.4, 0.6, 0.8, 1].map((x) => mean(slid(id, v, (t) => [x, 0.85, at1(t)], { whole: false, secs: 6 }), 3, 6));
+    check(`${id} at ${Math.round(v * 3.6)} km/h: the further over the stick, the further round, in steps`, by.every((a, i) => !i || (a > by[i - 1] + 5 && a < by[i - 1] + 20)) && by[4] > 50, by.map((a) => a.toFixed(0)).join(', '));
+    const [soft, hard] = [0.6, 1].map((g) => mean(slid(id, v, (t) => [0.5, g, at1(t)], { whole: false, secs: 6 }), 3, 6));
+    check(`${id} at ${Math.round(v * 3.6)} km/h: more gas is a little more angle`, hard > soft + 2 && hard < soft + 14, `${soft.toFixed(0)} and ${hard.toFixed(0)}`);
+    const tap = mean(slid(id, v, (t) => [t % 0.4 < 0.2 ? 1 : 0, 1, at1(t)], { secs: 6 }), 3, 6);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: a key tapped is about half of one held`, tap > 20 && tap < 42, `${tap.toFixed(0)} degrees`);
+    const over = slid(id, v, (t) => [t < 2.5 ? 1 : -1, 1, at1(t)]);
+    check(`${id} at ${Math.round(v * 3.6)} km/h: the other key swings it over`, over[24] > 30 && over[48] < -25 && Math.min(...over) > -65, `${over[24].toFixed(0)} to ${over[48].toFixed(0)}`);
   }
 }
 
@@ -200,8 +217,10 @@ class Novice {
   constructor(C, help, kind = 'keys') {
     this.C = C;
     this.kind = kind;
+    this.half = help === 'half';
     this.help = help ? new Help(C) : null;
-    this.input = hands();
+    this.hold = new Hold();
+    this.input = { ...hands(), most: this.help && !this.half ? 0 : MOST };
     this.on = { i: -1, s: 0, d: 0 };
     this.p = {};
     this.st = 0;
@@ -211,7 +230,7 @@ class Novice {
     this.stuck = 0;
   }
 
-  drive(dt, car) {
+  drive(dt, car, lead = null) {
     const { C, on, p, input: I } = this;
     this.t += dt;
     find(C, car.x, car.z, on);
@@ -230,11 +249,16 @@ class Novice {
     const ask = {
       throttle: 1, brake: 0, steer: 0, hand: 0,
     };
-    const to = eased(car, key);
-    const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
-    this.st += clamp(to - this.st, -rate * dt, rate * dt);
+    /* the key as src/game/drift/drive.js has it: a wheel turned out and back */
+    const rate = key === 0 || key * this.st < 0 ? 9 : 4.6;
+    this.st += clamp(key - this.st, -rate * dt, rate * dt);
     ask.steer = this.st;
-    Object.assign(I, this.help ? this.help.step(dt, car, ask) : ask);
+    if (this.help && !this.half) {
+      Object.assign(I, this.help.step(dt, car, ask, lead));
+    } else {
+      ask.steer = this.hold.step(dt, car, ask, true);
+      Object.assign(I, this.half ? this.help.half(dt, car, ask) : ask);
+    }
     this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
     this.lost = this.stuck > 1.6 || car.hx * p.hx + car.hz * p.hz < -0.2 && car.speed < 4;
     return I;
@@ -300,7 +324,7 @@ function drive(C, W, off, cars, seconds = 130) {
       if (e.hit.v > 2.5) {
         e.hard += 1;
       }
-      e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null);
+      e.judge.step(CAR_STEP * 8, e.car, e.on, e.hit, 9, null, e.went);
       e.judge.events.length = 0;
       e.hit.v = 0;
       e.hit.n = 0;
@@ -322,7 +346,7 @@ function drive(C, W, off, cars, seconds = 130) {
   }
   for (const e of list) {
     e.judge.bank();
-    e.v = e.judge.verdict(C.laps);
+    e.v = e.judge.verdict(C.laps, e.went / C.runLength);
     e.angle = deg(e.judge.angleT / Math.max(0.1, e.judge.cornerT));
   }
   return { ...sum, list };
@@ -334,6 +358,7 @@ function novices(C, W, off) {
     const go = (help, kind) => drive(C, W, off, [{ id, skill: 0, novice: { help, kind } }]);
     if (NOVICE) {
       console.log(`        ${id} on their own: ${say(go(false, 'keys'))}`);
+      console.log(`        ${id} halfway: ${say(go('half', 'keys'))}`);
       for (const kind of ['gas', 'tap', 'slow']) {
         console.log(`        ${id} ${kind}: ${say(go(true, kind))}`);
       }

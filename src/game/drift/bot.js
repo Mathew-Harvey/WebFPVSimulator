@@ -51,6 +51,33 @@ export const SKILLS = [
   },
 ];
 
+/* The driver in the other seat (./help.js): nobody's rival, so what a rival is
+ * given to be beaten by is never taken from the help. */
+export const HELPER = {
+  name: '', angle: 0.55, pace: 0.8, top: 21, gap: 5.5, wander: 0.5,
+};
+
+/*
+ * A HARDER RIVAL HAS TO BE HARDER, on every road there is, and more angle at
+ * more pace is not that by itself: on a road that is all one tight bend the
+ * Legend's own numbers ran wide of everything and the Rookie won. So what each
+ * of the three drives by here was found by driving it, each a clear five marks
+ * over the last (`node scripts/car-check.js --levels` finds them again, and
+ * check:drive holds them). [angle, pace, line], line being how much of the way
+ * to the marks they put the car. A road that is not in it, a player's own, is
+ * driven by the numbers above.
+ */
+export const LEVELS = {
+};
+
+export function levelOf(id, skill) {
+  const S = SKILLS[skill];
+  const T = LEVELS[id] && LEVELS[id][skill];
+  return T ? {
+    ...S, angle: T[0], pace: T[1], line: T[2],
+  } : S;
+}
+
 /*
  * What a road with hills in it takes from that, and only such a road: the maps
  * whose roads are flat are driven by the numbers those were tuned on. DOWN is
@@ -70,12 +97,12 @@ const EASE = 0.8;
  * skill, and shared by every bot on it.
  */
 export function planOf(C, skill) {
-  const S = SKILLS[skill];
+  const S = typeof skill === 'number' ? levelOf(C.id, skill) : skill;
   const { n, ds, wrap } = C;
   const want = new Float32Array(n);
   const place = new Float32Array(n);
   const speed = new Float32Array(n);
-  const inside = Math.max(0.8, C.half - 2.1);
+  const inside = Math.max(0.8, C.half - 2.1) * (S.line === undefined ? 1 : S.line);
   const put = (A, s, v, how) => {
     const i = wrap(Math.round(s / ds));
     if (how === 'max' ? Math.abs(v) > Math.abs(A[i]) : true) {

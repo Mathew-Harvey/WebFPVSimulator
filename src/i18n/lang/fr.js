@@ -3122,6 +3122,7 @@ export default {
 "5km4st": "D'origine",
 "gg2joh": "À ta façon",
 "ia18di": "Champ de vision, hauteur des yeux, siège et volant",
+"prsm9b": "Coupe",
 "1p7zw3l": "Regarder derrière",
 "131pw2r": "Retour en piste",
 "1rqmiap": "Niveau d'aide",

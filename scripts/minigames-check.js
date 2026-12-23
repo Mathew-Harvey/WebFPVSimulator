@@ -2802,8 +2802,15 @@ async function sceneGt() {
       return;
     }
     await ev(`${RIDES} ${DRIVE} return 1;`);
-    const said = await ev("return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
+    const labels = "return [...document.querySelectorAll('.gs.is-setup .gs-row > span, .gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')";
+    const short = await ev(labels);
+    check('where, in what and with how much help, and no more than that to begin with', short === 'Track, Car, Paint, Help, Race, Practice, Best laps, Drift cars, Film from a quad', short);
+    check('with the rest behind one button, which says how the nearest of them stand', await ev("const b = document.querySelector('.gs.is-setup .is-more button'); return Boolean(b) && /^More ?Laps .+Rivals .+How quick /.test(b.textContent);"), await ev("return (document.querySelector('.gs.is-setup .is-more') || {}).textContent || 'no button'"));
+    await ev(`${GR} const at = r.sheet.at; document.querySelector('.gs.is-setup .is-more button').click(); r.sheet.at = at; r.sheet.draw(); return 1;`);
+    const said = await ev(labels);
     check('a car, its paint, the race and the help to choose', said === 'Track, Car, Paint, Laps, Rivals, How quick, Light, Help, Gears, Controls, Driver\u2019s view, Race, Practice, Best laps, Drift cars, Film from a quad', said);
+    await ev(`${GR} document.querySelector('.gs.is-setup .is-more button').click(); r.page(); return 1;`);
+    check('and Less puts them away again', await ev(labels) === short);
     check('with the race first under the finger', await ev("return document.querySelector('.gs.is-setup .gs-acts .is-on').textContent === 'Race'"));
     /* the keys */
     const car = await ev(`${GR} return r.prefs.car;`);
@@ -3544,7 +3551,8 @@ async function sceneAnywhere() {
     return { page, ev, until, b: () => press(page, 'KeyB', 'b', 66) };
   };
   const labels = (ev) => ev("return window.__ui.items().map((i) => i.label).join(', ')");
-  const rows = (ev) => ev("return [...document.querySelectorAll('.gs.is-setup .gs-row')].map((e) => e.firstElementChild.textContent + ': ' + [...e.children].slice(1).map((c) => c.textContent).join('').replace(/[\\u2039\\u203a]/g, '')).join(', ')");
+  /* (every row: the race cars' page keeps most of them behind More) */
+  const rows = (ev) => ev("const m = document.querySelector('.gs.is-setup .is-more button'); if (m && /^More/.test(m.textContent)) m.click(); return [...document.querySelectorAll('.gs.is-setup .gs-row')].map((e) => e.firstElementChild.textContent + ': ' + [...e.children].slice(1).map((c) => c.textContent).join('').replace(/[\\u2039\\u203a]/g, '')).join(', ')");
   const acts = (ev) => ev("return [...document.querySelectorAll('.gs.is-setup .gs-acts button')].map((e) => e.textContent).join(', ')");
   const setUp = (until) => until(`${R} return Boolean(r && r.state === 'garage' && document.querySelector('.gs.is-setup .gs-go'));`, 90000);
   const BOT = `const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); const bot = new DriftBot(r.C, planOf(r.C, 1), 3);

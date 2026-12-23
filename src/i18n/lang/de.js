@@ -3122,6 +3122,7 @@ export default {
 "5km4st": "Wie gebaut",
 "gg2joh": "Nach deinem Wunsch",
 "ia18di": "Sichtfeld, Augenhöhe, Sitz und Lenkrad",
+"prsm9b": "Cup",
 "1p7zw3l": "Blick zurück",
 "131pw2r": "Zurück auf die Strecke",
 "1rqmiap": "Wie viel Hilfe",

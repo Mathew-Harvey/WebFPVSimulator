@@ -80296,7 +80296,6 @@ The release thread asked the ride's touch check at 740 by 360 and 360 by 640, an
 Looked at in pictures at both small sizes, before and after. Checks on this tree: ridetouch at five sizes (90), `minigames-check --only=ride`, `--only=surftouch` (it shares the results' styles), `lint:responsive`, `lint:boot`. `verify` was not run: nothing but style and a check moved here. No held phone has been tried.
 
 For the latency rule: no change. Style rules on pages and a tip, nothing in a frame, the input path or the step.
-<<<<<<< HEAD
 ## 2026-12-22, Ryujin Point: small phones
 
 The surfing's touch page was asked about at 844 by 390 and up, and nowhere
@@ -80358,7 +80357,24 @@ Asked for by the owner on all new code, run on b9a748ff (the joined branch at 8a
 - Main was 42b5798c, where this branch began, so this is a fast forward and the tree pushed is the tree the entries above checked, with this entry added.
 - Run again on it before the push: `check:drawn`, `check:sunworld`, `npm run verify`, `lint:preload`, `lint:boot`, `lint:quality`.
 - Not flown by a person yet, and not timed on a graphics card. What to look for: the town on High, turning on the spot at a junction, with Input to screen on. A house or tree popping in at the edge of the view, or a reading higher than with the setting off, would be wrong.
-=======
 
 **The owner's answer on the circuits' shapes** (2026-12-23 00:25Z, a tap on the card "Ship GT circuits shaped closely on real ones in the paid Steam game?"): "Yes, with our own names". All five ship on Steam and on the web as they are, and no real circuit, corner or car maker is ever named. It is an answer about the shapes and not a word to push: the pull request is still a draft.
->>>>>>> origin/claude/project-thread-e02isz
+
+## 2026-12-23, Downhill: one rider at a time, and tracks of two minutes
+
+The owner, 00:27Z: "one rider at a time only, its a time trial, tracks shoul dbe 1.5 - 3.5 mins long".
+
+- Both tracks laid out again: Sakamichi Steps 1,486 m, Raijin Ridge 1,798 m, a good run about two minutes on each.
+- Filming, one rider is on the hill. The module still has two on its road, half a lap of time apart, the other always
+  under the hill or standing at the gate. A take is a run, gate to line, however long the track is, on this game only.
+- Riding, nobody is beside you. Your own best run is a ghost you turn on in Set up. A medal's splits are still shown.
+- In a room the riders take turns: the gate is held while somebody is on their way down, and whoever waits watches them.
+- Medals, splits, tips, words in nine languages, and the checks brought to all that.
+- Went wrong: the module refused the road at first, a bend of the weave that slows a rider in turned over 30 degrees a
+  point. The speed table here was 5 percent off the module's until a long segment was cut into metres as it does.
+- A merge's marks were left in this file by the circuits' record; taken out.
+
+Checks, on this tree: `check:downhill` 46, `check:ride` 85, `minigames-check` downhill, ride, film, menu, ridetouch and
+rideloads pass; rideedges failed once on the pad's camera button beside two other jobs and passed alone. Not run:
+`npm run verify`, and nobody has ridden it. Latency: the ride's own path is the same one frame; one mover fewer and one
+drawn rider fewer a frame than before.

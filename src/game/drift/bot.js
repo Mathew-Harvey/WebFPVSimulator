@@ -202,7 +202,7 @@ function lineOf(C, pulls, lo, hi, rest) {
       if (Math.abs(e - d[i]) > 0.05) {
         over += 1;
         t[i] = e;
-        w[i] = 0.02;
+        w[i] = HANDS.bound;
       }
     }
     if (!over) {
@@ -233,6 +233,20 @@ function bends(C, place) {
     const bz = pz(b) - pz(i);
     const span = (Math.sqrt(ax * ax + az * az) + Math.sqrt(bx * bx + bz * bz)) / 2;
     out[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / Math.max(1, span);
+  }
+  /* A road made of straight pieces, as one laid by hand in the builder is,
+   * bends in steps, hard and not at all by turns, and no car is driven so: it
+   * is gone round as the one bend it looks like. */
+  const m = Math.max(1, Math.round(HANDS.smooth / ds));
+  for (let pass = 0; pass < 2; pass += 1) {
+    const was = out.slice();
+    for (let i = 0; i < n; i += 1) {
+      let sum = 0;
+      for (let q = -m; q <= m; q += 1) {
+        sum += was[wrap(i + q)];
+      }
+      out[i] = sum / (2 * m + 1);
+    }
   }
   return out;
 }
@@ -358,9 +372,9 @@ export function planOf(C, skill) {
  * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 0.9, angle: 1.2, most: 0.14, more: 0.15, least: 0.05, come: 2.6, hold: 0.1, turn: 0.9, near: 0.5,
+  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 0.9, angle: 1.2, most: 0.14, more: 0.15, least: 0.05, come: 2.6, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.12, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.18, swing: 0.15, hot: 5, run: 0.6, keep: 1.6, lift: 0.12,
-  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.003, rest0: 0.000002, lead: 8,
+  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.003, rest0: 0.000002, bound: 0.004, smooth: 5, lead: 8,
   lat: 9.2, brake: 6.5, scrub: 4.2, from: 3.5, full: 7.5, floor: 0.25,
 };
 
@@ -499,9 +513,10 @@ export class DriftBot {
     const have = dir * car.held;
     /* tighter than it is going is asked for with more angle and less gas */
     const miss = clamp((dir * need - have) / 10, -1, 1);
-    /* the front tyres are at their best near a third of the stick: more of
-     * it on a straight is a slide nobody asked for */
-    const like = clamp(bend * 1.6 + (bend * v - car.yawRate) * 0.42 - angle * 0.7, -0.45, 0.45);
+    /* Gripping, it is the front tyres' own answer: what they are turned past
+     * the way they go for each m/s2, over what a whole stick turns them. They
+     * are at their best near a third of it: more is a slide nobody asked for */
+    const like = clamp(need * H.front + bend * 1.6 + (bend * v - car.yawRate) * H.yaw - angle * 0.7, -0.45, 0.45);
     let steer = like;
     if (slide) {
       /* no further round than what is needed of it will hold it: a slide turns

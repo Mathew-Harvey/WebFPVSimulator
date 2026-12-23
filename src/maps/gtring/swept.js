@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import {
-  circuit, ring, roadHeight, KERB,
+  circuit, ring, roadHeight,
 } from './course.js';
 import { circuitGround, quayZ, SEA } from './ground.js';
 import { racePath, speedsFor } from '../../game/gt/line.js';
@@ -112,80 +112,204 @@ function brakes() {
 }
 
 /*
- * One ribbon from a metre and a half behind one wall to the same behind the
+ * THE RIBBON: from a metre and a half behind one wall to the same behind the
  * other, a row every two metres of the lap (every four on Low). What a
- * column carries is how far across it is, and the paint does the rest, so
- * the columns stand only where the ground bends: the kerbs' two edges, the
- * middle, and the fall of the verge.
+ * corner of it carries is the same all the way across its row, bar how far
+ * across it is, and the paint does the rest: so there are columns only where
+ * the ground bends, and only on the rows where it does. The road itself is a
+ * plane, a quad to each half. A kerb is three more columns (its front, the
+ * edge it stands up by and the foot of that), a verge two, and a run off
+ * sixty metres deep has six, because the ground under it turns away from the
+ * road's plane as the survey found it (./course.js laidHeight).
+ *
+ *   dhAt   how far right of the middle, how far round, how wide the kerb is
+ *          and how far past the edge the gravel begins
+ *   dhRd   where the cars' line crosses, how hard they brake there, how far
+ *          out the wall is and half the road's width
+ *   dhRo   how far past the edge the tarmac goes, between where and where it
+ *          is painted, and how far off the white line the kerb is
+ *   dhRi   the paint of the kerb, of the run off and of the hump behind it
+ *          (./course.js INKS), and where that hump is: codes, so they are
+ *          handed on flat, each quad's off its further row
  */
+const NARROW = 6.5;
+const OUTER = [0, 0.16, 0.34, 0.54, 0.76, 1];
+
 export function roadMeshes(material, low) {
   const R = ring();
   const G = circuitGround();
   const brk = brakes();
-  const bins = new Bins([['dhAt', 4], ['dhRd', 4]]);
+  const bins = new Bins([['dhAt', 4], ['dhRd', 4], ['dhRo', 4], ['dhRi', 4]]);
   const every = low ? 2 : 1;
-  /* metres past the road's edge; the first three are shares of its half */
-  const COLS = [0, 0.333, 0.697, 0, KERB * 0.5, KERB, KERB + 0.6, 2, 4.2];
-  const across = (side, i, c) => {
-    const e = G.rim[side][i];
-    const half = R.half[i];
-    const last = Math.min(half + COLS[COLS.length - 1], e);
-    if (c < 3) {
-      return COLS[c] * half;
+  const { n } = R;
+
+  /* what a row says of each side, worked out once: where a painted band or
+   * tarmac stops, the row past it goes on saying where it was, so its edge
+   * runs on along the road and does not dive under the kerb */
+  const said = [0, 1].map((side) => {
+    const Q = R.band[side];
+    const from = Float64Array.from(Q.from);
+    const to = Float64Array.from(Q.to);
+    for (let i = 0; i < n; i += 1) {
+      if (!Q.ink[i]) {
+        for (const q of [every, -every]) {
+          const j = (i + q + n) % n;
+          if (Q.ink[j]) {
+            from[i] = Q.from[j];
+            to[i] = Q.to[j];
+          }
+        }
+      }
     }
-    return c < COLS.length ? Math.min(half + COLS[c], e) : (c === COLS.length ? last + (e - last) * 0.5 : e);
+    return { from, to };
+  });
+  const humpCode = (side, i) => {
+    const H = R.hump[side];
+    return H.wide[i] > 0 ? Math.round(H.from[i] * 20) * 128 + Math.min(127, Math.round(H.wide[i] * 20)) : 0;
   };
-  const NC = COLS.length + 2;
-  /* where the kerb is narrower than its full width the columns follow it */
+
+  /* metres right of the middle of column c on a side, rising with c:
+   * 0 the middle, 1 the white line's edge, 2 to 4 the kerb, 5 to 10 the
+   * verge out to the wall, 11 behind it */
   const place = (side, i, c) => {
-    const w = R.kerb[side][i];
-    if (w > 0.2 && c >= 4 && c <= 6) {
-      return R.half[i] + [w * 0.5, w, w + 0.5][c - 4];
+    if (c === 0) {
+      return 0;
     }
-    return Math.max(across(side, i, c), 0);
+    const half = R.half[i];
+    if (c === 1) {
+      return half;
+    }
+    const e = R.edge[side][i];
+    const w = R.kerb[side][i];
+    const k = half + R.kerbGap[side][i];
+    if (c === 11) {
+      return G.rim[side][i];
+    }
+    const out = half + Math.min(3, (e - half) * 0.35);
+    if (c < 5) {
+      const foot = w > 0.05 ? k + w + 0.5 : Math.min(k + 0.5, out);
+      return Math.min(e - 0.02, c === 2 ? k + 0.01 : (c === 3 ? k + Math.max(w, 0.02) : foot));
+    }
+    const back = w > 0.05 ? Math.min(e - 0.01, k + w + 0.51) : 0;
+    return Math.max(back, out + (e - out) * OUTER[c - 5]);
   };
-  const vert = (q, side, i, c, last) => {
-    const id = (last ? R.n : i) * 64 + side * 32 + c;
+  const KERBED = [2, 3, 4];
+  const NEAR = [5, 7, 10, 11];
+  const WIDE = [5, 6, 7, 8, 9, 10, 11];
+
+  const corner = (q, i, side, d, y, nor) => {
+    const at = i % n;
+    const Q = said[side];
+    q.pos.push(R.x[at] - R.hz[at] * d, y, R.z[at] + R.hx[at] * d);
+    q.nor.push(nor[0], nor[1], nor[2]);
+    const e = R.edge[side][at];
+    q.dhAt.push(d, i >= n ? R.length : i * R.step, R.kerb[side][at], R.trap[side][at] > 0 ? R.trap[side][at] : e - R.half[at] + 1.2);
+    q.dhRd.push(R.lineD[at], brk[at], e, R.half[at]);
+    q.dhRo.push(R.pave[side][at], Q.from[at], Q.to[at], R.kerbGap[side][at]);
+    q.dhRi.push(R.kerbInk[side][at], R.band[side].ink[at], R.hump[side].wide[at] > 0 ? R.hump[side].ink[at] : 0, humpCode(side, at));
+    q.n += 1;
+    return q.n - 1;
+  };
+  /* the ground without what stands on it as a hump, which is drawn on top */
+  const flat = (at, d) => {
+    const { wide } = R.hump[d < 0 ? 0 : 1];
+    const was = wide[at];
+    wide[at] = 0;
+    const y = roadHeight(R, at, (at + 1) % n, 0, d);
+    wide[at] = was;
+    return y;
+  };
+  /* the way the ground there faces: along the lap off the road's own climb,
+   * across it off the ground either side of the place */
+  const facing = (i, side, d) => {
+    const g = (R.y[(i + 1) % n] - R.y[(i + n - 1) % n]) / (2 * R.step);
+    const o = 0.35;
+    const j = (i + 1) % n;
+    const lo = Math.abs(d) < R.half[i] - o ? -R.bank[i] : (roadHeight(R, i, j, 0, d + o) - roadHeight(R, i, j, 0, d - o)) / (2 * o);
+    let nx = -g * R.hx[i] + lo * R.hz[i];
+    let nz = -g * R.hz[i] - lo * R.hx[i];
+    const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
+    nx *= l;
+    nz *= l;
+    return [nx, l, nz];
+  };
+  const vert = (q, side, i, c) => {
+    const id = i * 64 + side * 32 + c;
     const had = q.ids.get(id);
     if (had !== undefined) {
       return had;
     }
-    const sg = side ? 1 : -1;
-    const d = sg * place(side, i, c);
-    const y = roadHeight(R, i, (i + 1) % R.n, 0, d);
-    const x = R.x[i] - R.hz[i] * d;
-    const z = R.z[i] + R.hx[i] * d;
-    const g = (R.y[(i + 1) % R.n] - R.y[(i + R.n - 1) % R.n]) / (2 * R.step);
-    const b = Math.abs(d) < 9 ? R.bank[i] : 0;
-    let nx = -g * R.hx[i] - b * R.hz[i];
-    let nz = -g * R.hz[i] + b * R.hx[i];
-    const l = 1 / Math.sqrt(1 + nx * nx + nz * nz);
-    nx *= l;
-    nz *= l;
-    const e = R.edge[side][i];
-    q.pos.push(x, y, z);
-    q.nor.push(nx, l, nz);
-    q.dhAt.push(d, last ? R.length : i * R.step, R.kerb[side][i], R.trap[side][i] > 0 ? R.trap[side][i] : e - R.half[i] + 1.2);
-    q.dhRd.push(R.lineD[i], brk[i], e, R.half[i]);
-    q.ids.set(id, q.n);
-    q.n += 1;
-    return q.n - 1;
+    const at = i % n;
+    const d = (side ? 1 : -1) * place(side, at, c);
+    const v = corner(q, i, side, d, flat(at, d), facing(at, side, d));
+    q.ids.set(id, v);
+    return v;
   };
-  for (let i = 0; i < R.n; i += every) {
-    const last = i + every >= R.n;
-    const j = last ? 0 : i + every;
-    const q = bins.of((R.x[i] + R.x[j]) / 2, (R.z[i] + R.z[j]) / 2);
+  /* the last corner of each triangle is on the further row, whichever hand */
+  const quad = (q, side, a, b, e, f) => {
+    if (side) {
+      q.idx.push(a, b, e, f, a, e);
+    } else {
+      q.idx.push(b, a, e, a, f, e);
+    }
+  };
+
+  for (let i = 0; i < n; i += every) {
+    const j = Math.min(n, i + every);
+    const jj = j % n;
+    const q = bins.of((R.x[i] + R.x[jj]) / 2, (R.z[i] + R.z[jj]) / 2);
     for (let side = 0; side < 2; side += 1) {
-      for (let c = 0; c + 1 < NC; c += 1) {
-        const a = vert(q, side, i, c, false);
-        const b = vert(q, side, i, c + 1, false);
-        const e = vert(q, side, j, c + 1, last);
-        const f = vert(q, side, j, c, last);
-        if (side) {
-          q.idx.push(a, b, e, a, e, f);
-        } else {
-          q.idx.push(a, e, b, a, f, e);
+      const deep = Math.max(R.edge[side][i] - R.half[i], R.edge[side][jj] - R.half[jj]) > NARROW;
+      const kerbed = R.kerb[side][i] > 0.05 || R.kerb[side][jj] > 0.05;
+      const cols = [0, 1, ...(kerbed ? KERBED : []), ...(deep ? WIDE : NEAR)];
+      for (let c = 0; c + 1 < cols.length; c += 1) {
+        quad(q, side, vert(q, side, i, cols[c]), vert(q, side, i, cols[c + 1]), vert(q, side, j, cols[c + 1]), vert(q, side, j, cols[c]));
+      }
+    }
+  }
+
+  /*
+   * A SAUSAGE, or a row of blocks: laid on the ribbon where there is one,
+   * round over its top, with an end to it. It is as high as the ground a
+   * tyre is told of (roadHeight), which goes by the point behind it.
+   */
+  const steps = low ? [0, 0.5, 1] : [0, 0.16, 0.5, 0.84, 1];
+  for (let side = 0; side < 2; side += 1) {
+    const H = R.hump[side];
+    const sg = side ? 1 : -1;
+    for (let i = 0; i < n; i += 1) {
+      const w = H.wide[i];
+      if (!(w > 0)) {
+        continue;
+      }
+      const j = i + 1;
+      const q = bins.of(R.x[i], R.z[i]);
+      const row = (on) => steps.map((u) => {
+        const at = on % n;
+        const d = sg * (R.half[at] + H.from[i] + w * u);
+        const lean = (u - 0.5) * 1.3 * sg;
+        const l = 1 / Math.sqrt(1 + lean * lean);
+        const v = corner(q, on, side, d, Math.max(roadHeight(R, i, j % n, on - i, d), flat(at, d)) + 0.006, [-R.hz[at] * lean * l, l, R.hx[at] * lean * l]);
+        /* the code is this one's, though its far end be on a row with none */
+        q.dhRi[v * 4 + 2] = H.ink[i];
+        q.dhRi[v * 4 + 3] = humpCode(side, i);
+        return v;
+      });
+      const a = row(i);
+      const b = row(j);
+      for (let c = 0; c + 1 < steps.length; c += 1) {
+        quad(q, side, a[c], a[c + 1], b[c + 1], b[c]);
+      }
+      const end = (list, turn) => {
+        for (let c = 1; c + 1 < list.length; c += 1) {
+          q.idx.push(...((side === 1) === turn ? [list[0], list[c], list[c + 1]] : [list[0], list[c + 1], list[c]]));
         }
+      };
+      if (!(H.wide[(i + n - 1) % n] > 0)) {
+        end(a, false);
+      }
+      if (!(H.wide[j % n] > 0)) {
+        end(b, true);
       }
     }
   }

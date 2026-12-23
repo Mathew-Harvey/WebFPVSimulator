@@ -136,9 +136,31 @@ const EASE = 0.8;
  * nobody put back on the road at any skill as the first thing asked of them. */
 const ROOMY = 3.8;
 const HAIRPIN = 45;
-const NARROW = {
+export const NARROW = {
   angle: 0.38, pace: 0.33, pin: 0.56, stop: 0.23, gas: 0.25, late: 0.8, look: 0.35, out: -0.28,
 };
+
+/*
+ * How the line that is DRIVEN bends, a metre at a time: out, in and out again
+ * is a wider bend than the road's own, and a middle that weaves in a wide road
+ * is not driven at all. Over a car's length each way, as C.k is.
+ */
+function bends(C, place, out) {
+  const { n, ds, wrap } = C;
+  const w = Math.max(2, Math.round(4 / ds));
+  const px = (i) => C.x[i] - C.tz[i] * place[i];
+  const pz = (i) => C.z[i] + C.tx[i] * place[i];
+  for (let i = 0; i < n; i += 1) {
+    const a = wrap(i - w);
+    const b = wrap(i + w);
+    const ax = px(i) - px(a);
+    const az = pz(i) - pz(a);
+    const bx = px(b) - px(i);
+    const bz = pz(b) - pz(i);
+    const span = (Math.sqrt(ax * ax + az * az) + Math.sqrt(bx * bx + bz * bz)) / 2;
+    out[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / Math.max(1, span);
+  }
+}
 
 /*
  * What a course asks for at each metre: the angle, right turning positive,
@@ -151,6 +173,7 @@ export function planOf(C, skill) {
   const want = new Float32Array(n);
   const place = new Float32Array(n);
   const speed = new Float32Array(n);
+  const bent = new Float32Array(n);
   /* from one side of a lane as wide as an oval's to the other and back is more
    * than there is time for between two bends, so there is a most to it */
   const inside = Math.max(0.8, Math.min(C.roam || 99, C.half - 2.1)) * (S.line === undefined ? 1 : S.line);
@@ -215,12 +238,14 @@ export function planOf(C, skill) {
       place[wrap(Math.round(wrapS(C, C.startS + f) / ds))] = K[q].d + (K[q + 1].d - K[q].d) * e;
     }
   }
+  bends(C, place, bent);
   /* what each bend is taken at, then what braking for the next one leaves */
-  const lat = 8.6 * S.pace;
+  const lat = HANDS.lat * S.pace;
+  const at1 = (i, q) => Math.abs(C.k[wrap(i + q)]) * (1 - HANDS.line) + Math.abs(bent[wrap(i + q)]) * HANDS.line;
   for (let i = 0; i < n; i += 1) {
     let k = 0;
     for (let q = -3; q <= 3; q += 1) {
-      k = Math.max(k, Math.abs(C.k[wrap(i + q)]));
+      k = Math.max(k, at1(i, q));
     }
     let hold = lat;
     if (C.rise) {
@@ -228,13 +253,18 @@ export function planOf(C, skill) {
       hold *= CARE * (1 - (k > 1 / 17 ? NARROW.pin : NARROW.pace) * narrow) * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
       hold += G * C.lean[i] * Math.sign(C.k[i]) * 0.7;
     }
-    speed[i] = Math.min(S.top, Math.sqrt(hold / Math.max(k, 0.001)));
+    bent[i] = k;
+    speed[i] = Math.min(S.top, Math.sqrt(Math.max(2, hold) / Math.max(k, 0.001)));
   }
   for (let pass = 0; pass < (C.closed ? 2 : 1); pass += 1) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        const slow = (5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0)) * (1 - NARROW.stop * narrow);
+        /* what the bend is already asking of the tyres is not there to stop
+         * with, and a hill going down takes its share as well */
+        const busy = speed[j] * speed[j] * bent[i];
+        const all = Math.sqrt(Math.max(HANDS.least * HANDS.least, HANDS.brake * HANDS.brake - HANDS.busy * busy * busy));
+        const slow = Math.max(1.5, (all + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0)) * (1 - NARROW.stop * narrow));
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
       }
     }
@@ -251,6 +281,7 @@ export function planOf(C, skill) {
 export const HANDS = {
   see: 5.038, seeV: 0.149, look: 1.104, early: 0.053, pace: 0.929, angle: 1.224, come: 2.448, hold: 0.002, turn: 0.855, near: 0.451, catch: 0.3,
   mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
+  lat: 8.6, brake: 5.5, busy: 0, least: 3, line: 0,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */

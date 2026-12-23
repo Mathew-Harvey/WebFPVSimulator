@@ -179,6 +179,24 @@ export function closePadRow(panel) {
   }
 }
 
+/* A page over a page: the row under it is kept while `open` puts its own
+ * there, and holdPadRow(null) gives it back, reading from fresh so the press
+ * that closed the one is not heard by the other. */
+let under = null;
+export function holdPadRow(open) {
+  if (open) {
+    under = row;
+    row = null;
+    open();
+    return;
+  }
+  row = under && under.panel.isConnected ? under : null;
+  under = null;
+  if (row) {
+    row.presses.was = null;
+  }
+}
+
 const usable = (b) => !b.disabled && b.offsetParent !== null;
 
 export function walkRow(panel, at, step, cls = 'is-pad') {

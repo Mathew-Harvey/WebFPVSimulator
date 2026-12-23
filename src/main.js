@@ -142,6 +142,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import { MAPS, mapById, onRing } from './maps/registry.js';
+import { lockedPlace, offer } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
 import { airframeById, simIdFor, worldScaleFor } from '../configs/airframes.js';
@@ -16112,6 +16113,7 @@ export async function boot({ loading, bootStart, mapId }) {
       }
       flyIfLinked();
       ui.adoptLinkedTune();
+      linkedOffer();
       rideCoverAt = riding ? performance.now() : 0;
     } else if (rideCoverAt > 0 && (rideGame || !(ui.rideAsk || rideLoading)
       || (ui.screen !== 'flight' && !linkFlying)
@@ -16142,6 +16144,33 @@ export async function boot({ loading, bootStart, mapId }) {
    * the context until the first key or click, and start() resumes it then.
    */
   let linkFlying = false; /* on its way off the title */
+  /*
+   * A LINK TO A TRACK THE STEAM EDITION HAS, from the board or a friend, on
+   * the web: the map it names is not in this copy, so the page came up as if
+   * it had named none. It says why, once, over the menu. A room's link has
+   * its own words for it (src/net/together.js).
+   */
+  let linkedPlace = (() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      return q.get('room') ? null : lockedPlace(q.get('map'));
+    } catch (e) {
+      return null;
+    }
+  })();
+  function linkedOffer() {
+    const at = linkedPlace;
+    linkedPlace = null;
+    if (at) {
+      offer({ game: at.game, track: at.track.id }).then((v) => {
+        if (v === 'free') {
+          ui.gameDoor({
+            car: 'mg-gtring', drift: 'mg-drive', bike: 'mg-dhsteps', surf: 'mg-surf',
+          }[at.game]);
+        }
+      });
+    }
+  }
   function flyIfLinked() {
     const wanted = ui.flyOnLoad;
     const course = flyOnLoadCourse;

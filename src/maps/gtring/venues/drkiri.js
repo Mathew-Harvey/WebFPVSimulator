@@ -121,7 +121,7 @@ export default {
     K.line({ kind: 'tyres', at: [16.6, 137, 25, 132.6, 33, 126.6] });
     K.line({ kind: 'tyres', at: [48.4, 84.2, 42, 86, 42.8, 93, 45.8, 99.4] });
     K.line({ kind: 'tyres', at: [6, 148.6, 0, 145.6, -5, 146.4] });
-    K.line({ kind: 'tyres', at: [-47.6, 55, -45.8, 53.6] });
+    K.line({ kind: 'tyres', at: [-47.1, 55.4, -45.3, 54.1] });
     K.line({ kind: 'tyres', at: [66.6, -48.4, 69.2, -50] });
     /* the blue sheet on the outside of the long right */
     K.line({ kind: 'sheet', at: [-72, 103, -68, 120.4, -64.2, 140.6, -58, 148.4, -50.4, 156.2], high: 1.9, colour: 0x4a8ed0 });

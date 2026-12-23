@@ -31,6 +31,7 @@
     "gen:preload": "node scripts/gen-preload.js",
     "check:drift": "node scripts/drift-check.js",
     "check:drive": "node scripts/car-check.js",
+    "check:venues": "node scripts/venue-check.js",
     "check:wheel": "node scripts/wheel-check.js",
     "check:ball": "node scripts/ball-selftest.js && node scripts/ball-check.js",
     "check:moto": "node scripts/moto-check.js",

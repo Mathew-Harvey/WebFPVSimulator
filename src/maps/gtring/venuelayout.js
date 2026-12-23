@@ -39,6 +39,7 @@ export function venueLayout(B, C, set, R, G, tools) {
     }
   }
   woods(K, C, set, R, G);
+  aside(B, spawn);
   return { x: spawn.x, y: G.floor(spawn.x, spawn.z) + 0.02, z: spawn.z, deg: spawn.deg };
 }
 
@@ -69,6 +70,18 @@ function plain(K, h) {
       }
     }
   }
+}
+
+/* Nobody stands where a quad starts, nor in the way it is pointing. */
+function aside(B, { x, z, deg }) {
+  const a = (deg * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uz = -Math.sin(a);
+  B.people = B.people.filter((p) => {
+    const u = (p.x - x) * ux + (p.z - z) * uz;
+    const v = Math.abs((p.z - z) * ux - (p.x - x) * uz);
+    return !(u > -4 && u < 26 && v < 1.4 + Math.max(0, u) * 0.12 + (u < 5 ? 2.4 : 0));
+  });
 }
 
 /*

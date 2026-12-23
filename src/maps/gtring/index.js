@@ -485,6 +485,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
     /* which cars are driven here: the race's, or the drift cars
      * (../../game/drift/circuit.js) when the set up page is asked for them */
     wheels: V ? undefined : '',
+    only: Boolean(V),
     get kind() {
       return V || this.wheels === 'drift' ? 'drift' : undefined;
     },

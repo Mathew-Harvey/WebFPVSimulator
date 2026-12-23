@@ -177,8 +177,9 @@ export function venueLand(material) {
       q.idx.push(I[0], I[k], I[k + 1]);
     }
   };
-  /* A square whose corners lie by two lengths of road, one on either hand: a
-   * strip of land between them that no corner of it knows of. */
+  /* A square whose corners lie by two lengths of road, one on either hand, or
+   * in the lap of a hairpin: a strip of land between them that no corner of it
+   * knows of. */
   const n = ring().n;
   const seen = { s: 0, d: 0, i: 0, j: 0, t: 0, at: 0 };
   const between = (...C4) => {
@@ -188,7 +189,7 @@ export function venueLand(material) {
     }
     return W.some((k) => {
       const far = Math.abs(k - W[0]);
-      return Math.min(far, n - far) > 12;
+      return Math.min(far, n - far) > 4;
     });
   };
   const B = (nx - 1) / G.bx;

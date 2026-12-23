@@ -579,6 +579,7 @@ def survey(sources, name, o, look):
     body = [
         'export default {',
         f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
+        f'  way: [{flat(joined(place, o["ways"], closed))}],',
         f"  x: '{steps(p[:, 0], 100)}',", f"  z: '{steps(p[:, 1], 100)}',", f"  y: '{steps(y - base, 100)}',", f"  w: '{steps(2 * half, 10)}',",
         f"  b: '{steps(bank, 1000)}',", f"  el: '{steps(el, 10)}',", f"  er: '{steps(er, 10)}',",
         f"  dem: {{ x0: {int(x0)}, z0: {int(z0)}, step: {apart}, nx: {nx}, nz: {nz}, scale: 10, h: '{steps((land - base).ravel(), 10)}' }},",

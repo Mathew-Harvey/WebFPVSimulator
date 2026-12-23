@@ -3483,6 +3483,10 @@
       html:has(#tg.has-modal) .screen-courses.is-gamepick > *,
       html:has(.name-dialog:not([hidden])):has(.screen-courses.is-gamepick) .frame-top,
       html:has(#tg.has-modal):has(.screen-courses.is-gamepick) .frame-top { visibility: hidden; }
+      /* Picking where to drive (src/ui/ui.js pickToDrive): the quad's rows
+         under the picker, the whoops' shelf and the rooms are not asked. */
+      .is-carpick :is(.screen-freestyle, .screen-courses) :is(.menu, .menu-scroll, .menu-foot, .menu-note),
+      .is-carpick .wp-rail > .wp-shelf:nth-child(n+3) { display: none; }
       .host-band > * { transform: skewX(4deg); }
       .host-band-words {
         flex: 1 1 auto; min-width: 0;

@@ -51,13 +51,13 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.tp-page'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive it yourself').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',
   surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
   gtring: "const m = await import('/src/game/gt/driver.js'); const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
-  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
+  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.begin('run'); r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.hold.step = (dt, car, ask) => { r.me.input.most = 0; return ask.steer; }; r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
 };
 HANDS.dhsteps = HANDS.dhridge;
 

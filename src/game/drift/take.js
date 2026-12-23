@@ -459,15 +459,15 @@ export class Take {
   }
 
   /* A lens behind the car looks at it through its smoke, and one beside the
-   * road through the other car's: what is between them is thinned, as it is
-   * for the driver, or half a corner is a picture of a cloud and no car. What
-   * is past the car is as thick as it was. */
+   * road through the other car's: what is between them is put aside, as it
+   * is for the driver, or half a corner is a picture of a cloud and no car.
+   * What is past the car is where it was. */
   thin(p) {
     const { fx, dh, cams } = this.D;
     const c = cams.cam;
-    fx.see = Math.hypot(c[0] - p[P.x], c[1] - p[P.y] - 0.6, c[2] - p[P.z]);
+    fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c);
     if (dh.guests && dh.guests.fx) {
-      dh.guests.fx.see = fx.see;
+      dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], c);
     }
   }
 

@@ -46,7 +46,8 @@
  *     real steering wheel, how far it is turned in radians, right positive,
  *     which the front wheels then follow and `steer` is not read. gear, for
  *     a real gate of a gearbox: the gear the lever is in, 0 out of all of
- *     them, null for none
+ *     them, null for none; most, for hands that hold an angle themselves, the
+ *     slip past which the help winds the wheels on against it (steerMost)
  *   push(jx, jz, px, pz)  an impulse, N s, at a point of the world: a wall
  *     or another car
  *
@@ -163,6 +164,10 @@ export class CarModel {
     /* what each corner carries at rest, and how far its spring is pressed */
     this.restF = (s.mass * G * s.frontShare) / 2;
     this.restR = (s.mass * G * (1 - s.frontShare)) / 2;
+    /* ground with more than one level has to know how high its car is */
+    if (this.world.ground && this.world.ground.of) {
+      this.world.ground.of(this);
+    }
     if (s.aids) {
       Object.assign(this.aids, s.aids);
     }
@@ -340,7 +345,8 @@ export class CarModel {
       const free = steer * reach + go * s.caster + (path - r) * s.steerDamp * more * (1 - 0.8 * hand);
       /* past the angle a slide can be held at, the help stops asking for
        * more of it and winds the wheels on against it */
-      const past = this.slip > s.steerMost ? this.slip - s.steerMost : (this.slip < -s.steerMost ? this.slip + s.steerMost : 0);
+      const most = input.most || s.steerMost;
+      const past = this.slip > most ? this.slip - most : (this.slip < -most ? this.slip + most : 0);
       const helped = steer * reach * (1 - on) + (free + past * 2.5) * on;
       want += (helped - want) * k;
     }

@@ -55,7 +55,7 @@ const CSS = `
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
 .dr-map canvas { display: block; }
-.dr-map i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
+.dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 104px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
 .dr.is-room .dr-vs { top: 164px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }
@@ -75,8 +75,10 @@ const CSS = `
 .dr-grade:is(.is-b, .is-c) { background: var(--amber); } .dr-grade:is(.is-d, .is-e) { background: var(--sakura); }
 .gs.dr-panel .ride-b-tabs button.is-on:not(.is-pick) { outline: none; }
 .dr-bars[hidden] { display: none; }
-.dr-bars div { display: grid; grid-template-columns: 78px 1fr 58px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
+.dr-bars div { display: grid; grid-template-columns: 88px 1fr 72px; align-items: center; gap: 8px; font: 900 13px/1.9 var(--ui-font); }
 .dr-bars u { height: 14px; border: 3px solid var(--i); background: #fff; position: relative; overflow: hidden; } .dr-bars u i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; }
+.dr-bars s { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; background: var(--i); }
+.dr-wins { display: flex; gap: 8px; margin: 8px 0 2px; } .dr-wins span { padding: 4px 10px; border: 3px solid var(--i); background: #fff; font: 900 13px/1.3 var(--ui-font); opacity: .55; } .dr-wins .is-beat { background: var(--mint); opacity: 1; }
 .dr-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .dr-duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 12px; align-items: center; font: 900 15px/1.5 var(--ui-font); margin: 6px 0 4px; } .dr-duel > :nth-child(3n) { text-align: right; } .dr-duel b { font: 900 italic 40px/1 var(--ui-font); } .dr-duel em { font-style: normal; font-size: 12px; opacity: .75; }
 .dr-room { margin: 10px 0 2px; font: 900 14px/1.3 var(--ui-font); } .dr-room-t { margin: 0 0 3px; font-size: 12px; text-transform: uppercase; }
@@ -104,6 +106,16 @@ const CSS = `
   .dr-dial { transform: scale(.66); transform-origin: 100% 100%; }
 }
 @media (max-height: 480px) and (pointer: coarse) { .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; } }
+/* and upright: three round buttons and a dial do not go side by side in the width
+ * of a phone, so the dial is up in the right corner, and what is read once is
+ * under what is read all the time */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 560px) {
+  .dr-dial { left: auto; right: 14px; bottom: auto; top: 64px; margin-left: 0; transform: scale(.52); transform-origin: 100% 0; }
+  .dr-tip { top: 268px; max-width: calc(100vw - 44px); box-sizing: border-box; }
+  .dr-vs, .dr.is-room .dr-vs { top: 180px; right: 14px; }
+  .dr-slide { width: 100%; margin-left: 0; left: 0; top: 30%; transform: scale(.8); } .dr-x { left: 50%; margin-left: 74px; }
+  .dr-flash { top: 44%; }
+}
 @media (prefers-reduced-motion: reduce) { .dr-x.is-pop { animation: none; } .dr-flash.is-on { transition: none; } }
 `;
 

@@ -63,6 +63,7 @@ const said = (p) => p.then(() => '', (e) => e.message);
  * of it could have; a track with no line here is given ten minutes. */
 const GOOD = {
   dhsteps: 88000, dhridge: 97000, gtring: 98000, gtparco: 118000, gtardennes: 149000, gteifelgp: 128000, gteifel: 421000,
+  gtreiho: 109000, gtmount: 131000, gtridge: 94000, gtnuit: 246000,
 };
 const TIMES = ALL_LISTS.filter((l) => !l.marks).flatMap((l) => [[l.id, 'assist', (GOOD[l.id] || 600000) + 3000], [l.id, 'manual', GOOD[l.id] || 600000]]);
 const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 62], [l.id, 'manual', 88]]);

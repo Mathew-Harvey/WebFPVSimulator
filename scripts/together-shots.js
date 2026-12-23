@@ -4994,7 +4994,7 @@ async function sceneGt() {
     check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
     const page1 = "(() => { const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Steering wheel, Get on the road, Drift cars, Film from a quad, Leave', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, Get on the road, Drift cars, Film from a quad, Leave', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
@@ -5151,8 +5151,10 @@ async function sceneDrive() {
     check('and there is no bot to battle in a room', !(await page.evaluate(`${R}.modes().some((m) => m[0] === 'battle')`)));
     await shot('garage');
     check('the friend is told which car this is', await until(() => kite.heard.some((x) => x.name === 'drMark' && x.data.kit === 0 && x.data.marks.length === 0), 15000), JSON.stringify(kite.heard.filter((x) => x.name === 'drMark').map((x) => x.data)));
-    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
+    /* a car with nobody driving it yet is on nobody's road (drive.js wire) */
+    check('and not that it stands on the line while its driver is in the garage', await until(() => hearing() && (me.ride & 0x20) === 0, 10000));
     await page.evaluate(`(() => { ${R}.begin('free'); return 1; })()`);
+    check('the friend hears a car', await until(() => hearing() && (me.ride & 0x20) === 0x20, 10000));
     /* the page's car goes where the friend is going, a little behind */
     await page.evaluate(`(() => { const r = ${R}; const me = r.me; me.seat(${G}[0] ? r.C.startS : 0, 0, 0); return 1; })()`);
     s = C.startS + 14;
@@ -5623,7 +5625,7 @@ async function sceneCards(id, map) {
     await page.until("Boolean(document.querySelector('.df-page'))", 30000);
     await wait(600);
     await shot('door');
-    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|Drive with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
+    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|(Race|Drive|Ride|Surf) with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
     for (let i = 0; i < 8; i += 1) {
       if (await page.evaluate("[...document.querySelectorAll('#tg .sheet')].some((e) => e.getBoundingClientRect().width > 0)")) break;
       if (await page.evaluate("Boolean(document.querySelector('.df-page'))")) await page.tap('Enter');

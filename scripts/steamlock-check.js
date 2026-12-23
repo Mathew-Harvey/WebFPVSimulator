@@ -71,7 +71,7 @@ check('nothing that was free to fly before the mini games is locked whole', ['ci
 check('the web has none of the locked maps', alone.length > 0 && alone.every((id) => !MAPS.some((m) => m.id === id) && lockedMap(id)));
 check('`locked` is true for every track but the free one', every.every((t) => locked(t.g, t.id) === (t.id !== FREE[t.g])), every.filter((t) => locked(t.g, t.id) !== (t.id !== FREE[t.g])).map((t) => t.id).join());
 check('and never for what a player made, or a map that is no game\'s', games.every((g) => !locked(g, 'built') && !locked(g, 'custom') && !locked(g, 'trk-1234') && !locked(g, '')));
-check('a circuit is the drift cars\' to unlock too, a stretch of one as well', locked('drift', 'gtring') && locked('drift', 'gtparco:1') && !locked('drift', 'drift'));
+check('a circuit is the drift cars\' to unlock too, a stretch of one as well', locked('drift', 'gtring') && locked('drift', 'gtparco:1') && !locked('drift', 'drhoshi'));
 check('every track is still shown', games.every((g) => tracksOf(g).length === TRACKS[g].length));
 check('a link to a locked map knows its game', alone.every((id) => (lockedPlace(id) || {}).game) && !lockedPlace('city') && !lockedPlace(''));
 check('the store\'s button is counted from here', STEAM_PLACES.includes('track'));
@@ -165,13 +165,15 @@ if (!only || only === 'web') {
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
     await ev("window.__ui.gameDoor('mg-dhridge'); return 1;");
-    check('a locked game on the page offers it too', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));
-    await ev("[...document.querySelectorAll('.sl button')][1].click(); return 1;");
-    check('and the free one is a press away', await until("return !document.querySelector('.sl') && Boolean(document.querySelector('.df-door')) && /Sakamichi/.test(document.querySelector('.qp-page')?.getAttribute('aria-label') || '')", 8000));
+    check('a locked game opens the track page on it', await until("return document.querySelector('.tp-pic h3')?.textContent === 'Raijin Ridge'", 20000));
+    await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+    check('whose yellow button is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));
+    await ev("const u = window.__ui; u.playMapGame = (map) => { window.__went = map; delete u.playMapGame; }; [...document.querySelectorAll('.sl button')][1].click(); return 1;");
+    check('and the free one is a press away', await until("return !document.querySelector('.sl') && !document.querySelector('.tp-page') && window.__went === 'dhsteps'", 8000), await ev("return String(window.__went);"));
     await page.tap('Escape');
     await ev("const u = window.__ui; u.closeNameDialog?.(null); u.mapGamePick = false; u.mode = 'freestyle'; u.show('freestyle'); return 1;");
     await until("return window.__ui.screen === 'freestyle'", 8000);
-    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
+    check('Freestyle lists none of them', await ev("const n = window.__ui.items().map((i) => i.action || ''); return n.includes('map:city') && !n.some((a) => /gteifel|gtparco|gtardennes|gtreiho|gtmount|gtridge|gtnuit|dhridge/.test(a))"), await ev("return window.__ui.screen + ' ' + window.__ui.items().map((i) => i.action || i.label).join(' ').slice(0, 300)"));
     check('and not one file of a locked track was fetched all the while', await ev(`return ${FILES}.every((n) => /teasers\\/(gtparco|dhridge)\\.mp4$/.test(n))`), await ev(`return ${FILES}.join(' ')`));
   });
 }

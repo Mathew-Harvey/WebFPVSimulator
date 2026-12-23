@@ -51,6 +51,70 @@ export const SKILLS = [
   },
 ];
 
+/* The driver in the other seat (./help.js): nobody's rival, so what a rival is
+ * given to be beaten by is never taken from the help. */
+export const HELPER = {
+  name: '', angle: 0.55, pace: 0.8, top: 21, gap: 5.5, wander: 0.5,
+};
+
+/*
+ * A HARDER RIVAL HAS TO BE HARDER, on every road there is, and more angle at
+ * more pace is not that by itself: on a road that is all one tight bend the
+ * Legend's own numbers ran wide of everything and the Rookie won. So what each
+ * of the three drives by here was found by driving it, each a clear five marks
+ * over the last (`node scripts/car-check.js --levels` finds them again, and
+ * check:drive holds them). [angle, pace, line], line being how much of the way
+ * to the marks they put the car. A road is known by its name and its length, so
+ * one that is laid again is found again; and one that is not in it, a player's
+ * own, is driven by the numbers above.
+ */
+export const LEVELS = {
+  'drift 731': [[0.54, 0.95, 1], [0.74, 0.74, 1], [0.84, 0.9, 1]],
+  'ekimae 1008': [[0.44, 0.8, 0.1], [0.64, 0.74, 1], [0.84, 0.9, 1]],
+  'dock 759': [[0.64, 0.74, 1], [0.54, 0.95, 1], [0.74, 0.85, 1]],
+  'm:trk-1b4a7d00 292': [[0.48, 0.62, 0.6], [0.54, 0.7, 0.9], [0.64, 0.78, 1]],
+  'm:trk-1b4a7d7a 336': [[0.6, 0.62, 0.6], [0.74, 0.7, 0.6], [0.79, 0.98, 0.8]],
+  'gtring:1690 921': [[0.54, 0.8, 1], [0.74, 0.74, 1], [0.84, 0.74, 1]],
+  'gtring:1110 310': [[0.36, 0.8, 0.1], [0.54, 0.74, 0.1], [0.54, 0.95, 1]],
+  'gtring:640 320': [[0.54, 0.74, 0.1], [0.74, 0.8, 1], [0.84, 0.74, 1]],
+  'gteifel:14370 740': [[0.54, 0.74, 0.1], [0.74, 0.9, 1], [0.74, 0.85, 1]],
+  'gteifel:3800 760': [[0.54, 0.95, 1], [0.74, 0.85, 1], [0.84, 0.95, 1]],
+  'gteifel:10130 860': [[0.54, 0.85, 1], [0.74, 0.95, 1], [0.84, 0.9, 1]],
+  'gteifel:8010 320': [[0.54, 0.8, 0.1], [0.74, 0.8, 1], [0.84, 0.9, 1]],
+  'gtparco:2920 280': [[0.54, 0.8, 1], [0.7, 0.88, 0.6], [0.84, 0.8, 1]],
+  'gtparco:2190 290': [[0.74, 0.85, 1], [0.84, 0.9, 1], [0.84, 0.8, 1]],
+  'gtardennes:2470 1090': [[0.54, 0.85, 1], [0.74, 0.85, 1], [0.84, 0.95, 1]],
+  'gtardennes:440 320': [[0.54, 0.74, 0.1], [0.7, 0.8, 0.3], [0.84, 0.8, 1]],
+  'gtardennes:4980 280': [[0.54, 0.74, 1], [0.7, 0.8, 0.6], [0.84, 0.85, 1]],
+  'gtardennes:6780 310': [[0.44, 0.74, 0.5], [0.84, 0.74, 1], [0.74, 0.95, 1]],
+  'gteifelgp:730 830': [[0.54, 0.74, 1], [0.7, 0.88, 0.6], [0.74, 0.95, 1]],
+  'gteifelgp:2500 710': [[0.44, 0.8, 0.5], [0.64, 0.8, 1], [0.74, 0.95, 1]],
+  'gteifelgp:4640 620': [[0.54, 0.9, 1], [0.7, 0.88, 0.3], [0.84, 0.9, 1]],
+  'gteifelgp:1960 280': [[0.54, 0.8, 1], [0.84, 0.85, 1], [0.74, 0.95, 1]],
+  'gteifelgp:3540 450': [[0.64, 0.9, 1], [0.74, 0.9, 1], [0.84, 0.9, 1]],
+  'drkiri:730 575': [[0.54, 0.74, 1], [0.54, 0.74, 0.1], [0.84, 0.95, 1]],
+  'drkiri:48 281': [[0.54, 0.74, 1], [0.74, 0.85, 1], [0.74, 0.74, 1]],
+  'drkiri:290 217': [[0.54, 0.8, 0.1], [0.64, 0.8, 1], [0.74, 0.95, 1]],
+  'drkiri:730 287': [[0.54, 0.95, 1], [0.54, 0.8, 0.1], [0.84, 0.95, 1]],
+  'drkiri:440 259': [[0.44, 0.8, 0.5], [0.54, 0.8, 0.1], [0.84, 0.95, 1]],
+};
+
+export const levelKey = (C) => `${C.id} ${Math.round(C.length)}`;
+
+export function levelOf(C, skill) {
+  const S = SKILLS[skill];
+  const L = LEVELS[levelKey(C)];
+  const T = L && L[skill];
+  return T ? {
+    ...S, angle: T[0], pace: T[1], line: T[2],
+  } : S;
+}
+
+/* Behind another car they drive by their own numbers, whatever the road: how
+ * near they sit and how well they copy is the score there, and a Legend who has
+ * been told to take it easy is in the back of a Pro who has not. */
+export const chaseOf = (C, skill) => planOf(C, SKILLS[skill]);
+
 /*
  * What a road with hills in it takes from that, and only such a road: the maps
  * whose roads are flat are driven by the numbers those were tuned on. DOWN is
@@ -63,6 +127,18 @@ const DOWN = 2.2;
 const CARE = 0.94;
 const KINK = 0.8;
 const EASE = 0.8;
+/* A mountain road is narrower than any track, and a car hung across one has a
+ * rail a metre from either end of it: from ROOMY down to a metre less, half
+ * the road in metres, all of this comes in. It is driven at less angle and
+ * less speed, with the brake sooner and the eye nearer, and it is slid in a
+ * bend up to HAIRPIN round and no wider one, which leaves no room for it. The
+ * numbers are the ones a search over the pass's three stretches came to, with
+ * nobody put back on the road at any skill as the first thing asked of them. */
+const ROOMY = 3.8;
+const HAIRPIN = 45;
+const NARROW = {
+  angle: 0.38, pace: 0.33, pin: 0.56, stop: 0.23, gas: 0.25, late: 0.8, look: 0.35, out: -0.28,
+};
 
 /*
  * What a course asks for at each metre: the angle, right turning positive,
@@ -70,12 +146,16 @@ const EASE = 0.8;
  * skill, and shared by every bot on it.
  */
 export function planOf(C, skill) {
-  const S = SKILLS[skill];
+  const S = typeof skill === 'number' ? levelOf(C, skill) : skill;
   const { n, ds, wrap } = C;
   const want = new Float32Array(n);
   const place = new Float32Array(n);
   const speed = new Float32Array(n);
-  const inside = Math.max(0.8, C.half - 2.1);
+  /* from one side of a lane as wide as an oval's to the other and back is more
+   * than there is time for between two bends, so there is a most to it */
+  const inside = Math.max(0.8, Math.min(C.roam || 99, C.half - 2.1)) * (S.line === undefined ? 1 : S.line);
+  const narrow = C.rise ? clamp(ROOMY - C.half, 0, 1) : 0;
+  const angle = S.angle * (1 - NARROW.angle * narrow);
   const put = (A, s, v, how) => {
     const i = wrap(Math.round(s / ds));
     if (how === 'max' ? Math.abs(v) > Math.abs(A[i]) : true) {
@@ -87,14 +167,15 @@ export function planOf(C, skill) {
   for (const c of C.corners) {
     const size = clamp(c.turn / 1.3, 0.7, 1);
     const lead = 9;
-    for (let s = -lead; s <= c.length + 3; s += ds) {
+    /* and there a bend that is not a hairpin is driven, not slid */
+    for (let s = narrow > 0.1 && c.radius > HAIRPIN ? 1e9 : -lead; s <= c.length + 3; s += ds) {
       const ease = clamp((s + lead) / lead, 0, 1) * clamp((c.length + 3 - s) / 7, 0, 1);
-      put(want, wrapS(C, c.s0 + s), c.dir * S.angle * size * ease, 'max');
+      put(want, wrapS(C, c.s0 + s), c.dir * angle * size * ease, 'max');
     }
     const big = clamp(c.turn / 1.5, 0.3, 1);
     knots.push({ s: fromStart(C, wrapS(C, c.s0 - 6)), d: -c.dir * inside * 0.75 * big });
     knots.push({ s: fromStart(C, c.apex), d: c.dir * inside * 0.95 * Math.max(big, 0.8) });
-    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * 0.75 * big });
+    knots.push({ s: fromStart(C, wrapS(C, c.s1 + 5)), d: -c.dir * inside * (0.75 - NARROW.out * narrow) * big });
   }
   /* two bends the same way with a short straight between are one slide, held
    * shallower across the gap */
@@ -103,9 +184,9 @@ export function planOf(C, skill) {
     const a = C.corners[q];
     const b = C.corners[(q + 1) % N];
     const gap = C.closed ? wrapS(C, b.s0 - a.s1) : b.s0 - a.s1;
-    if (a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
+    if (narrow < 0.1 && a !== b && a.dir === b.dir && gap > 0 && gap < 16) {
       for (let s = 0; s <= gap; s += ds) {
-        put(want, wrapS(C, a.s1 + s), a.dir * S.angle * 0.55, 'max');
+        put(want, wrapS(C, a.s1 + s), a.dir * angle * 0.55, 'max');
       }
     }
   }
@@ -144,7 +225,7 @@ export function planOf(C, skill) {
     let hold = lat;
     if (C.rise) {
       /* a bank gives, a hill going down takes */
-      hold *= CARE * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
+      hold *= CARE * (1 - (k > 1 / 17 ? NARROW.pin : NARROW.pace) * narrow) * (want[i] ? 1 : KINK) * (1 + clamp(C.rise[i], -0.2, 0.05) * DOWN);
       hold += G * C.lean[i] * Math.sign(C.k[i]) * 0.7;
     }
     speed[i] = Math.min(S.top, Math.sqrt(hold / Math.max(k, 0.001)));
@@ -153,12 +234,14 @@ export function planOf(C, skill) {
     for (let i = n - 1; i >= 0; i -= 1) {
       const j = wrap(i + 1);
       if (j !== i) {
-        const slow = 5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0);
+        const slow = (5.5 + (C.rise ? G * Math.min(0.02, C.rise[i]) : 0)) * (1 - NARROW.stop * narrow);
         speed[i] = Math.min(speed[i], Math.sqrt(speed[j] * speed[j] + 2 * slow * ds));
       }
     }
   }
-  return { want, place, speed, skill: S };
+  return {
+    want, place, speed, skill: S, narrow,
+  };
 }
 
 /*
@@ -169,6 +252,9 @@ export const HANDS = {
   see: 5.038, seeV: 0.149, look: 1.104, early: 0.053, pace: 0.929, angle: 1.224, come: 2.448, hold: 0.002, turn: 0.855, near: 0.451, catch: 0.3,
   mix: 0.082, again: 0.29, rest: 0.067, gas: 1.156, feed: 0.323, slow: 0.116, lift: 1.362, late: 6.028, throw: 0.176, fast: 8.77, stop: 0.186, run: 0.955,
 };
+
+/* how much of its pace one that waits gives up (waitFor) */
+const WAIT = 0.3;
 
 /* and what it adds to them behind another car */
 export const CH = { see: 0.45, hard: 0.8, late: 0.8 };
@@ -188,8 +274,20 @@ export class DriftBot {
     this.reset();
   }
 
+  /*
+   * A ROOKIE WAITS for whoever is behind them, a Pro a little and a Legend for
+   * nobody: `gap` is how far back the chaser is, m. Without it a chase was over
+   * at the first bend for anybody who took it slower than the car ahead, and
+   * the rest of the road was driven at the back of nothing.
+   */
+  waitFor(gap, skill) {
+    const from = [3, 9, 1e9][skill];
+    this.wait = clamp((gap - from) / 8, 0, 1);
+  }
+
   reset() {
     this.t = 0;
+    this.wait = 0;
     this.on.i = -1;
     this.throwT = 0;
     this.rest = 0;
@@ -231,7 +329,7 @@ export class DriftBot {
     const iA = C.wrap(i0 + Math.round((H.see + v * H.seeV) / C.ds));
     let want = this.grip ? 0 : plan.want[iA];
     const calm = Math.abs(want) < 0.05;
-    const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look)) / C.ds);
+    const iL = Math.round((3.2 + v * (calm ? 0.75 : H.look) * (1 - NARROW.look * plan.narrow)) / C.ds);
     const ahead = on.s + iL * C.ds;
     let d = plan.place[C.wrap(i0 + iL)] + Math.sin(this.t * 0.7 + this.seed * 2.1) * S.wander;
     let pace = plan.speed[C.wrap(i0 + Math.round(v * H.early))] * H.pace;
@@ -239,6 +337,7 @@ export class DriftBot {
     if (car.spec.poise) {
       pace *= 1 - (1 - car.spec.poise) * (S.pace > 0.9 ? 1 : (S.pace > 0.85 ? 0.5 : 0));
     }
+    pace *= 1 - WAIT * this.wait;
     /* how far too near the car ahead it is about to be, 0 to 1 */
     let close = 0;
     if (lead) {
@@ -333,8 +432,9 @@ export class DriftBot {
     if (slide) {
       const short = Math.abs(want) - out;
       /* more gas for more angle, and off it when there is too much */
-      gas = clamp(H.gas + short * H.feed - over * H.slow - miss * H.lift, 0, 1);
-      brake = clamp((over - H.late * (1 - close * CH.late)) * 0.2, 0, 0.6);
+      const near = plan.narrow;
+      gas = clamp(H.gas + short * H.feed - over * (H.slow + NARROW.gas * near) - miss * H.lift, 0, 1);
+      brake = clamp((over - H.late * (1 - close * CH.late) * (1 - NARROW.late * near)) * 0.2, 0, 0.6);
       gas = Math.min(gas, 1 - 0.8 * clamp((over - H.fast) / 3, 0, 1));
       if (brake > 0) {
         gas = Math.min(gas, 0.3);

@@ -34,7 +34,7 @@ export function circuitDocument(docId, name, spawn, gaps) {
   rows.push(['startPads', sx, sy, spawn.deg * (Math.PI / 180), { pads: 4, spacing: 1.5, padSize: 0.9 }, { z: spawn.y }]);
   for (const g of gaps) {
     const [px, py] = plan(g.x, g.z);
-    rows.push(['gap', px, py, (g.along === 'x' ? 0 : 90) * (Math.PI / 180), { width: g.w, height: g.h1 - g.h0 }, { z: g.h0, name: g.name }]);
+    rows.push(['gap', px, py, g.turn !== undefined ? g.turn : (g.along === 'x' ? 0 : 90) * (Math.PI / 180), { width: g.w, height: g.h1 - g.h0 }, { z: g.h0, name: g.name }]);
   }
   return {
     schemaVersion: 3,

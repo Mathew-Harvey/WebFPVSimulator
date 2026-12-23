@@ -41,13 +41,13 @@ export function clock(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${String(t % 1000).padStart(3, '0')}`;
 }
 
-/* What a list's number is read as: a time, a heat out of 20 kept in tenths,
- * or a run out of 100. */
+/* What a list's number is read as: a time, or a mark kept in tenths, a heat's
+ * out of 20 and a drift run's out of 100. */
 export function sayValue(list, v) {
   if (!list.marks) {
     return clock(v);
   }
-  return list.game === 'surf' ? (v / 10).toFixed(1) : String(Math.round(v));
+  return (v / 10).toFixed(1);
 }
 
 const read = (key) => {
@@ -80,7 +80,7 @@ const KEPT = {
   },
   drift(l, way) {
     const v = read(`webfpv.drive.best.v1.${l.id === 'built' ? YARD_DRIFT : l.id}${way === 'assist' ? '.assist' : ''}`);
-    return v && v.total > 0 ? { points: Math.round(v.total), crashes: 0 } : null;
+    return v && v.total > 0 ? { points: Math.round(v.total * 10), crashes: 0 } : null;
   },
   surf(l, way) {
     const all = read('webfpv.surf.best.v1') || {};
@@ -138,8 +138,8 @@ export function cardBests(ring = FREE.car) {
     for (let i = 0; i < st.length; i += 1) {
       const key = st.key(i) || '';
       const v = key.startsWith('webfpv.drive.best.v1.') ? read(key) : null;
-      if (v && v.total > 0 && (!run || v.total > run.best.points)) {
-        run = { list: listById('drift'), best: { points: v.total } };
+      if (v && v.total > 0 && (!run || v.total * 10 > run.best.points)) {
+        run = { list: listById('drift'), best: { points: Math.round(v.total * 10) } };
       }
     }
   } catch (e) {

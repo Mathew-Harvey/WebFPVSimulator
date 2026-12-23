@@ -217,7 +217,10 @@ function sheet(anisotropy) {
   return t;
 }
 
-/* `rows` each { x0, x1, y, z }: seats looking down -z, y their step. */
+/* `rows` each a row of seats from x0 z0 to x1 z1, y their step, looking along
+ * nx nz: right to left to whoever looks back at them. Left out, z0 and z1 are
+ * `z`, and they look to the left of the way from the one end to the other,
+ * which for a row along x is down -z. */
 export function fansMesh(rows, cel, { low, anisotropy }) {
   const pos = [];
   const nor = [];
@@ -227,11 +230,16 @@ export function fansMesh(rows, cel, { low, anisotropy }) {
     const at = pos.length / 3;
     const half = k % 2;
     const from = Math.floor(((k * 0.618) % 1) * PEOPLE) / PEOPLE;
-    const wide = Math.round((r.x1 - r.x0) / EACH) / PEOPLE;
-    for (const [x, u] of [[r.x0, 0], [r.x1, 1]]) {
+    const z0 = r.z0 ?? r.z;
+    const z1 = r.z1 ?? r.z;
+    const long = Math.hypot(r.x1 - r.x0, z1 - z0);
+    const nx = r.nx ?? (z1 - z0) / long;
+    const nz = r.nz ?? (r.x0 - r.x1) / long;
+    const wide = Math.max(1, Math.round(long / EACH)) / PEOPLE;
+    for (const [x, z, u] of [[r.x0, z0, 0], [r.x1, z1, 1]]) {
       for (const v of [0, 1]) {
-        pos.push(x, r.y + v * TALL, r.z);
-        nor.push(0, 0.5, -0.866);
+        pos.push(x, r.y + v * TALL, z);
+        nor.push(nx * 0.866, 0.5, nz * 0.866);
         /* seen from the road, a row runs right to left */
         uv.push(from + (1 - u) * wide, (half + v * 0.995) / 2);
       }

@@ -66,6 +66,7 @@ const CSS = `
 .gs-row > b { text-align: center; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-row small { display: block; margin-top: 2px; font: 800 12px/1.3 var(--ui-font); font-style: normal; }
 .gs-row button { height: 38px; padding: 0; font: 900 19px/1 var(--ui-font); color: var(--i); background: #fff; border: 3px solid var(--i); box-shadow: 3px 3px 0 var(--i); cursor: pointer; }
+.gs-row button.gs-open { width: 100%; height: auto; min-height: 38px; padding: 5px 8px; font: 900 italic 19px/1.1 var(--ui-font); }
 .gs-paints { display: flex; justify-content: center; gap: 7px; margin-top: 5px; }
 .gs-paints i { flex: 0 1 34px; box-sizing: border-box; min-width: 0; height: 23px; border: 3px solid var(--i); transform: skewX(-14deg); }
 .gs-paints i.is-on { outline: 3px solid var(--sakura); outline-offset: 1px; }
@@ -97,7 +98,7 @@ const CSS = `
    and two (fit() below) */
 .gs.is-tight { padding-top: 12px; } .gs.is-tight :is(.gs-keys, .gs-bars) { display: none; }
 .gs.is-tight .gs-title { margin: 5px 0 2px; } .gs.is-tight .gs-line { margin-bottom: 5px; } .gs.is-tight .gs-acts { margin-top: 10px; }
-.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row small { margin-top: 0; }
+.gs.is-tight .gs-row { min-height: 40px; padding-block: 0; } .gs.is-tight .gs-row button { height: 32px; } .gs.is-tight .gs-row button.gs-open { min-height: 32px; padding-block: 2px; font-size: 17px; } .gs.is-tight .gs-row small { margin-top: 0; }
 .gs.is-tight .gs-paints { margin-top: 2px; } .gs.is-tight .gs-paints i { height: 12px; }
 .gs.is-two { width: min(720px, calc(var(--vw) - 36px)); } .gs.is-two .gs-row small { display: none; }
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
@@ -114,7 +115,7 @@ const CSS = `
   .gs-line { margin: 0 0 4px; font-size: 13px; }
   .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
-  .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
+  .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs .gs-row button.gs-open { min-height: 34px; font-size: 14px; padding: 2px 3px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
   .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
@@ -238,7 +239,9 @@ export function resultActs(panel, {
  *   line   one line about it, or nothing
  *   bars   [[name, 0 to 1, colour]], or nothing
  *   best   the player's best here, in words, or nothing
- *   rows   [{ name, value, small, paints: [css], paint: index, turn(d) }]
+ *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
+ *          `open` is what pressing the value does, where there is a page of
+ *          them to look at: the arrows still turn the row
  *   go     { label, act }: the yellow button
  *   more   [{ label, act }]: the white ones under it
  *   lists  { list, way }: the world list this page is about, by the track
@@ -315,7 +318,15 @@ export class SetupSheet {
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
-      const v = make('b', '', r.value);
+      const v = make('b', '', r.open ? '' : r.value);
+      if (r.open) {
+        const o = press(r.value, () => {
+          this.at = i;
+          r.open();
+        }, 'gs-open');
+        o.setAttribute('aria-label', `${r.name}: ${r.value}`);
+        v.append(o);
+      }
       if (r.small) {
         v.append(make('small', '', r.small));
       }
@@ -332,6 +343,11 @@ export class SetupSheet {
       const n = press('\u203a', () => this.turn(i, 1));
       l.setAttribute('aria-label', `${r.name}, the one before`);
       n.setAttribute('aria-label', `${r.name}, the next`);
+      if (!r.turn) {
+        /* the only one there is */
+        l.style.visibility = 'hidden';
+        n.style.visibility = 'hidden';
+      }
       row.append(make('span', '', r.name), l, v, n);
       rows.append(row);
     });
@@ -387,6 +403,10 @@ export class SetupSheet {
 
   turn(i, d) {
     this.at = i;
+    if (!this.s.rows[i].turn) {
+      this.draw();
+      return;
+    }
     this.s.rows[i].turn(d);
     if (this.turned) {
       this.turned();
@@ -395,10 +415,16 @@ export class SetupSheet {
   }
 
   /* A key, or a pad's press by the key it stands for. True if it was one of
-   * the page's. Enter on a row starts too: a row is turned, not chosen. */
+   * the page's. Enter on a row starts too: a row is turned, not chosen,
+   * but for one with a page of its own, which it opens. */
   key(code) {
     if (!this.el) {
       return false;
+    }
+    /* a page over this one has the keys: a wheel's and a stick's come here */
+    if (this.over) {
+      this.over(code);
+      return true;
     }
     const g = this.s.rows.length;
     const down = code === 'ArrowDown' || code === 'KeyS';
@@ -426,7 +452,12 @@ export class SetupSheet {
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
-      (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
+      const row = this.s.rows[this.at];
+      if (row && row.open) {
+        row.open();
+      } else {
+        (this.at > g ? this.s.more[this.at - g - 1] : this.s.go).act();
+      }
     } else if (code === 'Escape') {
       if (this.back && this.back() !== false) {
         return true;

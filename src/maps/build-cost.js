@@ -126,11 +126,20 @@ export const MAP_BUILD_MS = {
   /* Ryusei Ring (src/maps/gtring/): a circuit of 2.6 km and its hill. An
    * estimate until it is measured. */
   gtring: 3200,
-  /* and the four real ones, on the same terms */
+  /* and the eight real ones, on the same terms */
   gteifel: 4200,
   gtparco: 3400,
   gtardennes: 3600,
   gteifelgp: 3200,
+  gtreiho: 3400,
+  gtmount: 3600,
+  gtridge: 3200,
+  gtnuit: 4000,
+  /* and the drift places of the same machine (src/maps/gtring/venues.js) */
+  drkiri: 2600,
+  drhoshi: 2200,
+  drtoge: 4200,
+  drbowl: 2600,
   /* Kazesuna Dunes (src/maps/dunes/): a kilometre of sand on a 4 m grid,
    * two hundred and thirty pines and the coast's buildings. An estimate
    * until it is measured. */

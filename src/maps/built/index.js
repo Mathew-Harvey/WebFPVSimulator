@@ -524,11 +524,18 @@ function meanOf(canvas) {
 
 /* Exported for src/props/gallery.js, whose open ground showed the town's
  * cut ends the same way. `hills` is a time of day's ridge colours
- * (./looks.js), the town's own by default. */
+ * (./looks.js), the town's own by default. A place with a horizon of its own
+ * says so in `hills.shape`, for either ring what is not the town's: how high
+ * (h), from where (y), its bumps and their phase, and `to`, a way across the
+ * ground it is higher towards, by the share `lean`. `hills.rides` is a place
+ * whose rings go up and down with the eye (src/maps/gtring/index.js), and
+ * so are a horizon from the top of its hills as well. */
 export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PAL.hill }) {
   const group = new THREE.Group();
   group.name = 'backdrop';
-  for (const L of BACKDROP) {
+  group.userData.rides = hills.rides === true;
+  for (const own of BACKDROP) {
+    const L = hills.shape && hills.shape[own.tone] ? { ...own, ...hills.shape[own.tone] } : own;
     const r = L.r * scale;
     const pos = new Float32Array((BACKDROP_STEPS + 1) * 2 * 3);
     const index = [];
@@ -539,7 +546,8 @@ export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PA
         const b = k + 1;
         y += Math.sin(a * m + b * 2.1 + L.phase) * (L.h / (b * 1.25));
       });
-      const top = L.y + Math.max(2, y * 0.55 + L.h * 0.55);
+      const more = L.to ? 1 + L.lean * (Math.cos(a) * L.to[0] + Math.sin(a) * L.to[1]) : 1;
+      const top = L.y + Math.max(2, (y * 0.55 + L.h * 0.55) * more);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       pos.set([x, top, z, x, -60, z], i * 6);
@@ -577,7 +585,7 @@ export function buildBackdrop(scene, scale, hills = { far: PAL.hillFar, near: PA
 const BACKDROP_FADE = [25, 60];
 
 export function fadeBackdrop(group, y, fogColor) {
-  const u = (y - BACKDROP_FADE[0]) / (BACKDROP_FADE[1] - BACKDROP_FADE[0]);
+  const u = group.userData.rides ? 0 : (y - BACKDROP_FADE[0]) / (BACKDROP_FADE[1] - BACKDROP_FADE[0]);
   const k = u <= 0 ? 0 : (u >= 1 ? 1 : u * u * (3 - 2 * u));
   if (group.userData.fade === k) {
     return;
@@ -2301,5 +2309,10 @@ export async function buildMap(shell, onProgress, options) {
   map.downhill = driving ? driving.attachDrive(map, {
     traffic, look, carSet, doc, quality: q.id, low: pipeline.shade ? pipeline.shade.low : null,
   }) : null;
+  /* What a car is told about this map if one is ever driven here
+   * (src/game/anywhere/attach.js), and nothing until then. */
+  map.made = extra ? null : {
+    doc, look, carSet, traffic, low: pipeline.shade ? pipeline.shade.low : null, race: false,
+  };
   return map;
 }

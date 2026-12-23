@@ -80391,3 +80391,52 @@ What went wrong. `git stash -u` refused (a file added with -N was not up to date
 Not checked: nobody has flown it. The drift seat rows and keys have no browser check of their own beyond `drive` and `drivewheel` passing; a real wheel and a real screen are the test.
 
 Latency: no change expected. The offsets are two additions on the existing per frame eye placement, and hiding a part is a draw call fewer. No new geometry, material, listener or per frame allocation. Checked by reading the diff and the checks above; no GPU here, so this is by construction and not by timing.
+
+## 2026-12-23: the four ground games with friends
+
+A review found the rooms of the race cars, drift cars, surf and bikes broken past their first race. What was wrong and what is so now:
+
+- The first race of a second room was never joined: the page remembered a race by its number, and every room's first is 1. It is the room, the number and the start time now.
+- The board ended every race after a film take's minute, so the next start put everybody back on the grid. The page says it is a race and how long at most, the board ends it when every driver is home, out or gone, and a start over a live race asks. The board goes out first: old page on new board and new page on old board were both run.
+- A friend in a menu or another tab stood on the road as a solid car. A rider not heard from for 1.2 s is off it. What went wrong on the way: a page says nothing while its pose does not change, so a car waiting on the grid would have vanished as well. The new two page scene caught it, and a rider at rest is said again every 300 ms.
+- A friend who joins lands in the game, with Film from a quad on its first page, and keeps their seat when the room changes track. A late one is told the race is on and for about how long.
+- B is offered only where there is something to get into, and works alone. The room's banners stand on its own card, and its words are the game's.
+- A room on a map this copy lacks is said once. It reloaded the page for ever.
+
+New: src/game/rideround.js; scenes rounds and ridemove in scripts/together-shots.js; getin-<map> in scripts/minigames-check.js; a race in scripts/driftroom-check.js. Not done: a rider who goes quiet vanishes rather than fades, and surf friends still skip the set up page.
+
+## 2026-12-23: the four games answer to a pad, and one row of buttons
+A game pad could not pause or leave Downhill, Sideways, Surf or GT on the web, and its D-pad did nothing on the menus that lead to them. Start now pauses and carries on, B goes back, A presses what is lit, and the D-pad and left stick walk every page, alone and in a room. `src/steam/pad.js` is the Steam edition's file unchanged, so a radio plugged in as a joystick is not taken for a pad.
+The results of all four are one row from `resultActs` in `src/ui/gamesheet.js`: again, Set up, Watch your film, Leaderboard (when something gives it a page), Leave. Set up pages end in Leave too. The pause opens on Resume, with Leave above the fold. The film's last card presses the button it lights and says its keys.
+Phones: set up, pause, results and film fit 844x390, 667x375, 390x844 and 360x800, with buttons a finger can hit. The word list is in `docs/mini-games-pattern.md`.
+What went wrong: a key held from the run skipped the results, so Enter, Space and Escape wait 300 ms there; that first swallowed keys after the film closed, and now does not. Under a set up page on an upright phone the white buttons hid Race, so both share one foot. One tap of the D-pad was two steps on a slow machine, so a repeat needs time and frames.
+Checks: `check:minigames -- --only=hands` drives set up, pause, results and film of each game by a pad alone and by keys alone, and `together-shots.js --only=groundpad` does the pad's part in a room. Every scene of `check:minigames`, `check:loud`, `check:rounds`, `check:steamlock --only=web` and `check:padnav` passed. `lint:shell` has the 12 problems it had before. gtwheel and two room runs failed once or twice on a busy machine and passed when run again. Verify was not run, and no real pad, radio or phone was used.
+Left: Settings rows are 40 px on a phone, a surf result scrolls when the phone is sideways, and GT's set up page has no room for its controls line on a desktop.
+
+## 2026-12-23: the leaderboards of the four games
+
+A list could only be read on the results of a run just finished, for that track alone. Each game's set up page and results have a Leaderboard button now (`src/ui/listpage.js`): every track, Assisted and Manual, ten rows and the player's own. The board's site has a Games tab with the same lists. Both take their tracks from `src/maps/tracks.js` (`ALL_LISTS`), so a new track is one line there and, if it is timed, one in the board's `LEAST`.
+
+What was wrong on the results: a refused name lost its reason; a namesake was shown as the player; the list arriving moved the buttons; a post could be of another number with no word said; a flag could not be changed once posted, nor picked with a pad; a result an admin removed came back with the next automatic post; with the board down nothing said the best was safe. All fixed in `src/share/rides.js` and the board's `src/rides.js`. The cards, the results and the list now read bests through one file, `src/share/ridelists.js`: a card had said 1:60.0 for 1:59.97.
+
+The least time the board believes is one line per track: 54, 106, 100, 127 and 355 s for the five circuits. A removed result leaves a hash in `rides_off`, never the row. Nothing already stored was deleted.
+
+What went wrong: the first list page had a Try again button 30 pixels wide, seen only in a picture. The Leaderboard button first went after Film from a quad, which is last in every game: the pattern check was not weakened, the button moved. The `pattern` scene had been asking the web for a locked hill and could not pass; it uses the local unlock now. The surf scene failed once on a loaded machine and passed alone.
+
+Left for the owner: the `RACE_BOARD` achievement comes with the first automatic upload, and a name on a list belongs to whoever posts the better result under it.
+
+## 2026-12-23: the fixes, the new tracks and the newest game work joined
+
+The owner, 00:50Z: "give all new features a full review on all aspects", "ensure the car racing games have at least 8 famouse tracks to try, with all but one locked behind steam same for bikes and surf spots", and 00:56Z: "make them perfect copies of existing famous tracks". The four review branches above, the rebuilt hills, the track and Controls pages, four drift places, the driver's view (PR 328) and the GT game's eight measured circuits, nine rivals, cup and flags are one branch.
+
+- One card a game on the Mini games page: eleven cards, the four big games first. The Downhill card opens its tracks.
+- `onHill(id)` in the registry is asked everywhere the two hills were named, so a new one needs no other line.
+- Drift marks are kept and sent in tenths, 1 to 1000. The board's least times: 100 and 111 s for the hills, 92, 110, 79 and 206 s for the four newer circuits, each under the 0.97 of its cars' ideal lap that the game itself refuses.
+- GT's Best laps page stays in its pause in practice. In the garage it was a second leaderboard beside the shared one, and is not there now. The cup has one more button in the shared results row.
+- A picture for each of the eight new driving tracks, stand ins until each is posed. `scripts/boardcards.js` drew a green field for a locked track: it asks for the local unlock now.
+
+What the join broke, and what found it. `press` and `openPadRow` were used and not imported in gt.js, so Best laps and the cup's results threw: minigames-check gt and gtcup. The bikes read a pad through the cars' hands, which the Controls page had rewritten without it, so with a pad plugged in a bike never started: minigames-check film and hands-dhsteps; the bikes have their own reader now (`src/input/padread.js`). Start on a pad paused a car twice in one frame, which is not at all: hands-gtring and hands-drhoshi; Start is the shell's. A room's race never got its take's length (`TAKE_MS`): driftroom-check. None of these is a thing `node --check` sees. The TypeScript compiler run over src/main.js with checkJs, read for names and methods that exist nowhere, finds all but the last kind in a minute and is worth running after any merge.
+
+Checks on the joined tree: minigames-check menu, tracks, pattern, fit, frontdoor, yard, hands on all four, gt, gtcup, gthours, gtfilm, gtsound, gttouch, gttrack, gtwheel, drive, drivetouch, drivewheel, drivecircuit, drivering, ride, rideedges, ridebreaks, ridetouch, surf, film; together-shots downhill, surf, gt, drive, drivecircuit, rounds, ridemove, the four cards, gamehostmaps, groundpad (downhill and surf failed beside others and passed alone); check:downhill 56, check:surf 69, check:venues 36, check:rig 146, check:wheel 64, check:driftroom, check:steamlock, check:rides against the new board, net-selftest, tips, padnav.
+Known and open: `check:drive` 533 passed and 141 failed (539 and 135 before the join), rivals and helped newcomers on the measured roads, with the drift thread; `check:gt` 227 and 2, rivals who do not pass each other, with the GT thread; `check:ride` 84 and 1, new words not yet in the nine languages. Not run: `npm run verify`. Not driven by a person.
+Latency: the flight path of a quad is not touched. Start is read where it was. No draw, pass or material added by the join.

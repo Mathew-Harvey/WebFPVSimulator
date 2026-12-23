@@ -763,7 +763,7 @@ export class Drive {
     return {
       name: free ? 'Start on' : 'Where',
       value: C.part,
-      small: dh.freeOnly ? dh.why : (free ? 'Then go anywhere on the map' : (w && w.of ? `${w.by} of ${w.of} gates, ${long}` : `${C.corners.length} ${C.corners.length === 1 ? 'bend' : 'bends'}, ${long}`)),
+      small: dh.freeOnly || dh.refused ? dh.why : (free ? 'Then go anywhere on the map' : (w && w.of ? `${w.by} of ${w.of} gates, ${long}` : `${C.corners.length} ${C.corners.length === 1 ? 'bend' : 'bends'}, ${long}`)),
       ...(n > 1 ? {
         turn: (d) => {
           this.prefs.part = { ...this.prefs.part, [dh.id]: (i + d + n) % n };

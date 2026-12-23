@@ -69,9 +69,16 @@ export class Kit {
 
   play(wheels) {
     const site = this.find();
+    if (!site.ok) {
+      /* nowhere to put one down: said, and the quad is kept */
+      this.dh.why = site.why;
+      return null;
+    }
     if (wheels === 'race' && site.raceable) {
       return import('./race.js').then((m) => m.raceHere(this));
     }
+    /* asked for a race car where one has no lap: told why, in a drift car */
+    this.refused = wheels === 'race';
     this.dh.wheels = '';
     return import('./drift.js').then((m) => m.driftHere(this));
   }

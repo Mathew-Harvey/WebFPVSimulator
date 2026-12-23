@@ -45,6 +45,7 @@ import { Back, Site } from '../src/game/anywhere/site.js';
 import { circuitHere } from '../src/game/anywhere/circuit.js';
 import { pick, ring } from '../src/maps/gtring/course.js';
 import { Race } from '../src/game/gt/race.js';
+import { driveOptions } from '../src/share/driveoptions.js';
 
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const LOUD = process.argv.includes('--loud');
@@ -292,6 +293,8 @@ for (const m of all) {
     check('and the way it should', ways.length > 0 && ways[0].kind === m.way, ways.length ? ways[0].kind : 'none');
   }
   check('what it has not is said', got === 'race' ? !S.why : S.why.length > 20 && S.why.length < 110);
+  const said = driveOptions(normalize(m.doc).doc);
+  check('and what a list of maps says of it is so', said.drift === S.ok && (said.race === 'race' ? got === 'race' : (said.race !== 'trial' || S.raceable)), `drift cars ${said.drift ? 'yes' : 'no'}, race cars ${said.race || 'not promised'}`);
   if (!S.ok) {
     continue;
   }
@@ -337,6 +340,14 @@ for (const m of all) {
     backs += r.backs;
   }
   check('driven at everything, it is never under it or in it', low > -0.5 && deep < 0.05 && !bad, `lowest ${low.toFixed(2)}, in a solid ${deep.toFixed(2)} m, ${far.toFixed(0)} m off, up ${high.toFixed(1)} m, put back ${backs}${bad}`);
+}
+
+if (on('lists')) {
+  console.log('lists');
+  const m = all.find((q) => q.micro);
+  const a = driveOptions(normalize(m.doc).doc);
+  check('a whoop room is no place for a car, and says so', !a.drift && !a.race && a.why.length > 10, a.why);
+  check('and nothing at all is no crash', !driveOptions(null).drift && !driveOptions({}).drift && driveOptions({ mode: 'freestyle', field: { width: 90, depth: 90 } }).race === 'race');
 }
 
 /* ---- edges, steps, ramps and decks ---- */

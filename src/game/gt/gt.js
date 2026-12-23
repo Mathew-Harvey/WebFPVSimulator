@@ -1803,12 +1803,34 @@ export class GtGame {
     cam[0] = p[0] - hx * back + jx * hz;
     cam[1] = L.up + high - fast * 0.16 + jy;
     cam[2] = p[2] - hz * back + jx * hx;
+    if (this.here) {
+      this.closeIn(p, cam);
+    }
     const floor = this.dh.ground.floor(cam[0], cam[2]) + 0.7;
     cam[1] = Math.max(cam[1], floor);
     cam[3] = p[0] + hx * 6;
     cam[4] = L.up + (far ? 1.05 : 0.98) + jy * 0.5;
     cam[5] = p[2] + hz * 6;
     this.fov = (far ? 52 : 57) + 15 * fast;
+  }
+
+  /* On a map somebody made there is a house where the run off would be: the
+   * lens comes in over the car as far as it takes to see it. */
+  closeIn(p, cam) {
+    const a = this.roofAt || (this.roofAt = [0, 0, 0]);
+    a[0] = p[0];
+    a[1] = p[1] + 1.35;
+    a[2] = p[2];
+    const x = cam[0] - a[0];
+    const y = cam[1] - a[1];
+    const z = cam[2] - a[2];
+    let u = 1;
+    while (u > 0.3 && !this.dh.clear(a, cam)) {
+      u -= 0.12;
+      cam[0] = a[0] + x * u;
+      cam[1] = a[1] + y * u + (1 - u) * 0.7;
+      cam[2] = a[2] + z * u;
+    }
   }
 
   /* From the seat, or from the bonnet: the eye goes where the car goes, and

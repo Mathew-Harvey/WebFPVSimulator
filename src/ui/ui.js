@@ -15803,6 +15803,46 @@ export class Ui {
     this.playMapGameOn(id, room);
   }
 
+  /*
+   * STRAIGHT INTO A CAR on a map or a track somebody made: whatever is in the
+   * seat of `map` ('built' for a map, 'custom' for a track). `wheels` is
+   * 'race' for the race cars and '' for the drift cars, and what can be done
+   * there is asked of src/share/driveoptions.js first. The set up page is up
+   * when the world is, as it is on the maps of the games.
+   */
+  driveHere(map, wheels = '') {
+    if (!this.onFlySeated) {
+      return false;
+    }
+    this.endFightPick();
+    this.endHostPick();
+    this.dogfight = null;
+    this.craftGate = false;
+    if (map === 'custom') {
+      this.act('map:custom');
+    } else {
+      this.mode = 'freestyle';
+      this.seatMap('built');
+    }
+    this.rideAsk = true;
+    this.rideWheels = wheels;
+    this.onFlySeated();
+    return true;
+  }
+
+  /* The same, for one of the pilot's own by its id in the library. */
+  driveLocal(id, wheels = '') {
+    const found = loadTrack(id);
+    if (!found || !found.doc || !this.seatLocal(id)) {
+      return false;
+    }
+    const map = found.doc.mode === 'freestyle' ? 'built' : 'custom';
+    if (map === 'built') {
+      this.useSharedMap(null);
+    }
+    return this.driveHere(map, wheels);
+  }
+
   playMapGameOn(id, room) {
     /* Ridgeline MX, the two downhill courses and Ryujin Point are Drift Matsuri's game
      * on other maps: the same round, the same room, the board's 'drift'. Midori Gakuen is Infected's. */

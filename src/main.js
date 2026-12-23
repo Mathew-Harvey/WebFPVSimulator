@@ -12660,6 +12660,11 @@ export async function boot({ loading, bootStart, mapId }) {
       if (view !== at || mode === 'title' || rideGame !== from) {
         return;
       }
+      if (!Ride) {
+        /* no car fits on this map: the line that says so, on the quad */
+        mpSay(at.downhill.why, 5000);
+        return;
+      }
       if (from) {
         rideStop();
       }

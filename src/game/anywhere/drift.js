@@ -110,6 +110,7 @@ function adapter(kit) {
     freeOnly: !S.ways.length,
     raceable: S.raceable,
     why: S.why,
+    refused: kit.refused,
     courseFor: (which, from = which) => {
       const i = which < 0 ? from : which;
       const w = S.pick(i);

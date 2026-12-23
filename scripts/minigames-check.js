@@ -2878,7 +2878,8 @@ async function sceneGt() {
     const tips = await ev(`${GR} const was = r.hands.who; const first = r.hands.first; const o = {}; for (const k of ['keys', 'pad', 'radio', 'wheel', 'touch']) { r.hands.who = k; r.hands.first = false; o[k] = r.tips(); } r.hands.who = was; r.hands.first = first; return o;`);
     check('the tips are for the one thing in the hand', /^W to go/.test(tips.keys) && !/stick|trigger/i.test(tips.keys) && /^Right trigger/.test(tips.pad) && /^Stick forward/.test(tips.radio) && !/\bW\b/.test(tips.radio) && /^Pedals/.test(tips.wheel) && /^Drag/.test(tips.touch), JSON.stringify(tips));
     /* the help turned off is another list */
-    while (await ev(`${GR} return r.prefs.help;`) !== 2) {
+    const manual = await ev("return (await import('/src/game/gt/help.js')).MANUAL;");
+    while (await ev(`${GR} return r.prefs.help;`) !== manual) {
       await row('ride-mode');
       await ev("window.__ui.act('resume'); return 1;");
     }
@@ -3046,6 +3047,10 @@ async function sceneGtWheel() {
       const pedal = (axis) => ({ dev, axis, from: 0.97, to: -0.97 });
       localStorage.setItem('fpv.wheel.v1', JSON.stringify({ range: 900, flip: 1, strength: 1, dev, binds: { steer: { dev, axis: 0, way: 1 }, gas: pedal(1), brake: pedal(2), up: { dev, button: 4 }, down: { dev, button: 5 }, view: { dev, button: 6 }, restart: { dev, button: 7 } } }));
       b.live(); window.__ui.onRide('start'); return 1;`);
+    /* (its row is one of those behind More, and what a row says of itself is
+     * said while it is in hand) */
+    await until("return Boolean(document.querySelector('.gs.is-setup .is-more button'));", 30000);
+    await ev(`${GR} r.sheet.at = r.sheet.s.rows.findIndex((q) => q.name === 'Controls'); r.sheet.draw(); return 1;`);
     check('it is in the garage by its name', await until("const g = document.querySelector('.gs.is-setup'); return Boolean(g && /Simagic EVO/.test(g.textContent) && /Force feedback on/.test(g.textContent));", 20000));
     const button = async (i) => {
       await ev(`window.__base.buttons = ${1 << i}; return 1;`);

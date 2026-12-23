@@ -315,7 +315,10 @@ export class SetupSheet {
     if (this.first) {
       const note = make('div', 'gs-note');
       const r = s.rows[this.at];
-      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && r.small) || s.best || ''));
+      /* with nothing to say of that one, the best there is, or what the top
+       * row has: that a lap is too tight for a field is why there is no race */
+      const top = s.rows.find((q) => q.small && this.first.includes(q.name));
+      note.append(r && r.name === 'Car' && s.bars ? bars : make('p', 'gs-line', (r && r.small) || s.best || (top ? top.small : '')));
       out.push(note);
     }
     const g = s.rows.length;

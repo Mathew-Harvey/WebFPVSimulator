@@ -1846,7 +1846,7 @@ async function sceneDriveRing() {
     await turn('Stretch');
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev("document.querySelector('.gs.is-setup .gs-go').click(); return 1;");
-    check('Drive is on the line there, on the stretch that was picked', await on('gtparco', 'wait') && await ev(`${R} return r.C.part;`) === 'Second Chicane', await ev(`${R} return r ? r.C.name : '';`));
+    check('Drive is on the line there, on the stretch that was picked', await on('gtparco', 'wait') && await ev(`${R} return r.C.part;`) === 'Fountain Chicane', await ev(`${R} return r ? r.C.name : '';`));
     check('and it is the one the card opens again', await ev("return JSON.parse(localStorage.getItem('webfpv.drive.prefs.v1')).ring") === 'gtparco');
     await ev("window.__first = window.__ride(); window.__ui.act('pause'); const s = window.__ui.settings; s.graphicsAuto = false; s.graphics = s.graphics === 'low' ? 'medium' : 'low'; window.__ui.onSettings(s); return 1;");
     await until(`return window.__map().ready && window.__map().graphics === window.__ui.settings.graphics && !window.__ride();`, 150000);

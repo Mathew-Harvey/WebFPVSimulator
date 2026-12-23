@@ -80739,3 +80739,12 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Every string the release added was listed against main (`extract` of both trees), put through `tr()` as the page would, and what still came back English was translated: 113 strings, among them the live races panel, the drift cars in the builders, the second run of a battle, the sections of the first two hills, the note about a wheel on the Stick help page. Nine languages, machine drafts. Names of tracks and cars stay as they are.
 - `scripts/teasers/dhours.json`: the last cut of Pic de l'Ours had a post across the rider; filmed again from further up.
 - Latency: no change. Words and films.
+
+## 2026-12-23: four notes from the GT thread on the drift side's files
+
+- The tremble of a kerb, loose ground or a locked wheel is worked out where the wheel is told (`push(nm, k, oil, buzz, quick)` in src/input/wheel.js), at the wheel's own rate, not once a picture. A slow frame made a slow kerb of it. `check:wheel` has a line for it: six swings in the 100 ms after one push. The race cars still make theirs once a frame and can hand it over the same way.
+- A thumb on the glass turns the front wheels at 14 a second and not 9: centre to full in 70 ms, it was 110. Both car games.
+- Parco Veloce's second stretch is "Fountain Chicane", our name for it. "Second Chicane" is what the real circuit calls its own. Nine languages with it.
+- Left alone: the paint on the drift roads already draws in one pass (`forceSinglePass`), it was only asked about.
+- LATENCY: none on the quad's path. Driving by touch answers about 40 ms sooner to full lock. By arithmetic, not timed.
+- Run: `check:wheel` 65, `check:rig` 146, `lint:i18n`, `minigames-check` drivewheel, drivetouch, gttouch, drivering: all pass. Not driven by a person, no real wheel.

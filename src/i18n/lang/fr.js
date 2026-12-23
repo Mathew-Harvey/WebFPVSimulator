@@ -3694,7 +3694,7 @@ export default {
 "u9030y": "Descente du Meunier",
 "azb2ri": "Bois du Hibou",
 "v8lorc": "Virage du Châtaignier",
-"qtrlvm": "Deuxième chicane",
+"1oce4x6": "Chicane de la Fontaine",
 "yjqmee": "Des Bûcherons aux Forestiers",
 "v9x63k": "Épingle de la Lanterne",
 "rouymo": "Virage de la Carrière",

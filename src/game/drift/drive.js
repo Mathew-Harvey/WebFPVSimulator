@@ -1861,13 +1861,12 @@ export class Drive {
      * src/game/gt/gt.js): the ribs of a kerb, loose ground, a front wheel
      * locked, each quicker than the rim's own torque says, and the oil in the
      * rack that a tremble dies in */
-    this.buzzT = ((this.buzzT || 0) + dt / 1000) % 1000;
     const [L, R] = car.wheels;
     const of = (a, b) => (L.kind === a || L.kind === b ? 1 : 0) + (R.kind === a || R.kind === b ? 1 : 0);
     const kerb = of('kerb', 'kerb');
     const lock = Math.max(L.slide, R.slide) > 1.4 && this.me.input.brake > 0.3 ? 1 : 0;
     const buzz = (kerb * 0.55 + of('gravel', 'grass') * 0.35 + lock * 0.5) * clamp(car.speed / 22, 0, 1);
-    w.push(car.rim + this.jolt + buzz * Math.sin(this.buzzT * (kerb ? 170 : 120)), car.rimK, OIL * Math.min(1, car.speed / 30));
+    w.push(car.rim + this.jolt, car.rimK, OIL * Math.min(1, car.speed / 30), buzz, kerb ? 170 : 120);
     w.lights(car.rpm / car.spec.redline);
     this.jolt *= Math.exp(-dt / 45);
   }

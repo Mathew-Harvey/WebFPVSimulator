@@ -64,7 +64,7 @@ export const GRID_GAP = 8.4;
 const TOP = 1.026;
 const STEP = 1.0147;
 export const LEVELS = [
-  ['beginner', 'Beginner', 0.05, 0.15], ['club', 'Club', 0.055, 0.085], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
+  ['beginner', 'Beginner', 0.044, 0.156], ['club', 'Club', 0.055, 0.085], ['regional', 'Regional', 0.035, 0.04], ['state', 'State', 0.03, 0.03], ['national', 'National', 0.024, 0.024],
   ['international', 'International', 0.018, 0.018], ['pro', 'Pro', 0.015, 0.015], ['elite', 'Elite', 0.0125, 0.0125], ['alien', 'Alien', 0.012, 0.01],
 ].map(([id, name, first, last], i, l) => {
   const mid = TOP * STEP ** (l.length - 1 - i);

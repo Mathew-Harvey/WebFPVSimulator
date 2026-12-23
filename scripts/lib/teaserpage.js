@@ -88,9 +88,7 @@ async function car(r, set) {
   const c = r.player;
   const who = new D.Driver(c.spec, { ...D.DRIVERS[0], name: c.name }, set.pace || 0.96, 5);
   who.put(c.s, c.d, c.speed);
-  who.car = c.model;
-  c.model.world.ground = who.ground;
-  who.ground.forget();
+  c.model = who.car;
   c.bot = who;
   r.driving = false;
   run(r, 900, () => Boolean(r.reel));

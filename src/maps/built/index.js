@@ -131,7 +131,7 @@ import { warmPrograms } from '../../render/warm.js';
 import { sunWorld } from '../../render/sunworld.js';
 import { SUN_YARD, sunLookOf, paintSun, paintSunPost } from '../../render/sunlooks.js';
 import { coloursOf, drawWorld, indoorsOf, landOf, propOf, snowOn } from '../../render/drawn.js';
-import { skyInView, skyLast } from '../../render/inview.js';
+import { drawInView, skyInView, skyLast } from '../../render/inview.js';
 
 /* The town's far plane, for the town's reason: the sky dome and the ridge
  * lines live out past the fog. See CAMERA_FAR in src/maps/city/index.js.
@@ -1845,6 +1845,7 @@ export async function buildMap(shell, onProgress, options) {
   const keepShadows = q.city.sunYard > 0 && !q.shadowsOff;
   let sunlight = null;
   let drawnOn = null;
+  let inView = null;
   /*
    * THE NEW LOOK'S OWN PASS OVER THE FINISHED MAP, and it has to be last.
    * Thirty odd maps are this file's and then their own: they merge the
@@ -1892,6 +1893,16 @@ export async function buildMap(shell, onProgress, options) {
       casters: still,
       shadow: still ? keptShadowOf(q, still, sunLook.dir) : null,
     });
+    /* What stands still in this world, for whatever asks (./inview.js): and
+     * nothing in it casts into the pass every frame draws, whose job the kept
+     * map has, or on Low no one. */
+    for (const o of marked) {
+      if (o.isMesh) {
+        o.userData.still = true;
+        o.castShadow = false;
+      }
+    }
+    inView = drawInView(renderer, scene, { most: 32 });
     const colours = coloursOf(kitColours(), !starter);
     /* Land a map shaped itself, as against this file's flat ground. */
     const wild = (o) => Boolean(o.material.userData.comicGround) && o.parent !== ground.group;
@@ -2245,6 +2256,7 @@ export async function buildMap(shell, onProgress, options) {
       /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
       keptShadow: sunlight ? sunlight.stats() : null,
       drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
       documentId: doc.id,
       repairs: repairs.length,
       elements: doc.elements.length,

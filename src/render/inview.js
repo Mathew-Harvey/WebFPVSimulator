@@ -329,6 +329,8 @@ export function skyInView(renderer, sky) {
   });
 }
 
+const sizeOf = (o) => o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
+
 function fits(o, uses) {
   const g = o.geometry;
   const m = o.material;
@@ -350,7 +352,7 @@ function fits(o, uses) {
   if (!g.boundingSphere) {
     g.computeBoundingSphere();
   }
-  return g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > CELL * 1.5;
+  return true;
 }
 
 /*
@@ -358,8 +360,12 @@ function fits(o, uses) {
  * which nothing will ever move. Call it once the map is merged,
  * with its world matrices up to date, before anything is drawn and before
  * anything is added to a geometry that goes by its vertices' order.
+ *
+ * `most` is how many cells a map may be across: past that they are made
+ * bigger. A mountain a kilometre wide in cells made for a street is thousands
+ * of boxes to ask about each frame, for a view that takes in half of it.
  */
-export function drawInView(renderer, root, { fogCut = false } = {}) {
+export function drawInView(renderer, root, { fogCut = false, most = Infinity } = {}) {
   const uses = new Map();
   root.traverse((o) => {
     if (o.isMesh && o.geometry) {
@@ -372,10 +378,20 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
       batches.push(o);
     }
   });
+  let cell = CELL;
+  if (most < Infinity) {
+    const all = new THREE.Box3();
+    const ball = new THREE.Sphere();
+    for (const o of batches) {
+      all.union(ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).getBoundingBox(new THREE.Box3()));
+    }
+    cell = Math.max(CELL, (all.max.x - all.min.x) / most, (all.max.z - all.min.z) / most);
+  }
+  const lap = (cell * LAP) / CELL;
 
   /* Where every triangle's middle is, and so how big the grid has to be. */
   const at = new THREE.Vector3();
-  const found = batches.map((o) => {
+  const found = batches.filter((o) => sizeOf(o) > cell * 1.5).map((o) => {
     const g = o.geometry;
     const pos = g.attributes.position;
     const ix = g.index;
@@ -397,8 +413,8 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
       const i = vert(b, t, 0);
       const j = vert(b, t, 1);
       const k = vert(b, t, 2);
-      const cx = Math.floor((b.P[i] + b.P[j] + b.P[k]) / 3 / CELL);
-      const cz = Math.floor((b.P[i + 2] + b.P[j + 2] + b.P[k + 2]) / 3 / CELL);
+      const cx = Math.floor((b.P[i] + b.P[j] + b.P[k]) / 3 / cell);
+      const cz = Math.floor((b.P[i + 2] + b.P[j + 2] + b.P[k + 2]) / 3 / cell);
       b.cx[t] = cx;
       b.cz[t] = cz;
       x0 = Math.min(x0, cx);
@@ -417,12 +433,12 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
   const cells = new Map();
   for (const b of found) {
     for (let t = 0; t < b.tris; t += 1) {
-      const X = b.cx[t] * CELL;
-      const Z = b.cz[t] * CELL;
+      const X = b.cx[t] * cell;
+      const Z = b.cz[t] * cell;
       let inside = true;
       for (let k = 0; k < 3; k += 1) {
         const i = vert(b, t, k);
-        inside = inside && b.P[i] > X - LAP && b.P[i] < X + CELL + LAP && b.P[i + 2] > Z - LAP && b.P[i + 2] < Z + CELL + LAP;
+        inside = inside && b.P[i] > X - lap && b.P[i] < X + cell + lap && b.P[i + 2] > Z - lap && b.P[i + 2] < Z + cell + lap;
       }
       if (!inside) {
         b.id[t] = 65535;
@@ -506,7 +522,7 @@ export function drawInView(renderer, root, { fogCut = false } = {}) {
   }
 
   return {
-    stats: () => ({ batches: found.length, cells: K, total, always, multi: draw.multi,
+    stats: () => ({ batches: found.length, cells: K, side: cell, total, always, multi: draw.multi,
       triangles: draw.tally.triangles, runs: draw.tally.runs }),
   };
 }

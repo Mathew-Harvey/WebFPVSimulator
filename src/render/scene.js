@@ -94,6 +94,7 @@ import { makeShadowRate } from './shadowrate.js';
 import { SUN_FIELD, paintSun } from './sunlooks.js';
 import { sunWorld } from './sunworld.js';
 import { drawWorld, indoorsOf, landOf, propOf } from './drawn.js';
+import { drawInView } from './inview.js';
 /* The shape of the built in circuit, shared with the map screen's thumbnail
  * so the picture of the course and the course cannot drift apart. */
 import { circuitPoint, CIRCUIT_POINTS, CIRCUIT_STATIONS } from '../game/circuit.js';
@@ -5480,9 +5481,6 @@ function clouds(rng, count = 26, size = 1) {
  */
 export async function buildFieldScene(shell, onProgress, course = null, quality = null) {
   const q = quality && quality.field ? quality : qualityFor(quality);
-  /* Before any material is built, because celMaterial reads the flag at
-   * build: Low turns the drifting cloud shading off with the shadow maps
-   * (quality.js, field.clouds), fill rate back on the machines Low is for. */
   /*
    * THE PILOT'S NEW ART STYLE ROW: the one low sun, the shadows that are kept
    * and the drawn surfaces the freestyle maps have (./sunworld.js, ./drawn.js,
@@ -5493,6 +5491,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * turf now is the trees' and the gates' own.
    */
   const newArt = q.newArt === true;
+  /* Before any material is built, because celMaterial reads the flag at
+   * build: Low turns the drifting cloud shading off with the shadow maps
+   * (quality.js, field.clouds), fill rate back on the machines Low is for. */
   setCelCloudShadows(q.field.clouds !== false && !newArt);
   setComicQuality(q);
   const renderer = shell.renderer;
@@ -7466,6 +7467,9 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * re-parented into whichever map is active. Read through the shell every
    * time and never captured: swapCraft replaces the group between runs, so
    * a local taken here is the aircraft the pilot USED to be flying. */
+  /* What the field is made of, for `dress`: before the craft, and before
+   * Dan walks into a RaceGOW room (../maps/custom.js). */
+  const place = scene.children.slice();
   scene.add(shell.quad);
 
   /*
@@ -7538,20 +7542,18 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
    * THE NEW LOOK'S PASS OVER THE FINISHED FIELD, called by the shell once
    * everything is in it (loadMap in ../main.js) and `post`, the composer, is
    * on it. Nothing the field is built of ever moves: the sails wave in their
-   * vertex shader and the glow is a uniform. So all of it is still but the
-   * craft, which come and go under roots of the shell's own.
+   * vertex shader and the glow is a uniform.
    */
   let sunlight = null;
   let drawnOn = null;
+  let inView = null;
   async function dress(post) {
     if (!newArt || drawnOn || sunlight) {
       return;
     }
     const marked = [];
-    for (const o of scene.children) {
-      if (o !== shell.quad) {
-        o.traverseVisible((m) => marked.push(m));
-      }
+    for (const o of place) {
+      o.traverseVisible((m) => marked.push(m));
     }
     if (sunLook) {
       scene.updateMatrixWorld(true);
@@ -7583,13 +7585,21 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
         } : null,
       });
     }
-    /* The mown pitch is a painted picture, stripes and lines, and the grass
-     * goes over the top of it. */
+    /* Nothing here casts into the pass every frame draws any more: the kept
+     * map has them, or on Low, by night and in a room nobody had. And the
+     * mown pitch is a painted picture, stripes and lines, that the grass goes
+     * over the top of. */
     for (const o of marked) {
-      if (o.isMesh && o.material.map && o.material.userData.comicGround) {
+      if (!o.isMesh) {
+        continue;
+      }
+      o.userData.still = true;
+      o.castShadow = false;
+      if (o.material.map && o.material.userData.comicGround) {
         o.material.userData.drawnOver = true;
       }
     }
+    inView = drawInView(renderer, scene, { most: 32 });
     drawnOn = drawWorld(renderer, marked, {
       size: q.city.drawn,
       sharp: q.id === 'high' ? 4 : 1,
@@ -7843,6 +7853,7 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
     stats: () => ({
       keptShadow: sunlight ? sunlight.stats() : null,
       drawn: drawnOn ? drawnOn.stats() : null,
+      inView: inView ? inView.stats() : null,
     }),
     /* Kept as no-ops so the shell has one call shape. The racing line is
      * a planner tool now; the target in the air is the green glow. */

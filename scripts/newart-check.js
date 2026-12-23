@@ -10,6 +10,9 @@
  *   - a map that comes up without it, with the switch on, or with half of it;
  *   - something that moves taken for something that does not: its shadow would
  *     stay behind on the ground, and its paint swim as it went;
+ *   - something in view left out, or the sky, drawn last, over or under what
+ *     it should not be: both are asked against the same view drawn whole and
+ *     in the old order;
  *   - a shader compiled the first time a pilot looks somewhere, which is a
  *     frame they feel in the sticks;
  *   - a shadow map drawn in lumps bigger than the shadows that were drawn
@@ -103,7 +106,8 @@ async function open(map, graphics, { seat = null, doc = null, airframe = '5inch'
 
 /* In the page. `still` is every number that says where a thing is, for each
  * mesh that has been told it never moves: its place, its copies' places, and
- * whether its shape has been written to. */
+ * whether its shape has been written to. A far tree in the town is given a
+ * plainer shape, which is not a move, so it is the shape it had that is asked. */
 const TOOLS = `
   const frames = async (n) => { const f = __boot().frames; while (__boot().frames < f + n) { await new Promise((r) => setTimeout(r, 4)); } };
   const all = () => { const o = []; __mapScene().traverse((x) => { if (x.isMesh) { o.push(x); } }); return o; };
@@ -111,11 +115,21 @@ const TOOLS = `
   const swap = async (map) => { await __setMap(map); for (let i = 0; i < 1200 && !(__map().ready && __map().id === map); i += 1) { await new Promise((r) => setTimeout(r, 50)); } await frames(2); };
   const path = (o) => { const n = []; for (let p = o; p; p = p.parent) { if (p.name) { n.push(p.name); } } return n.slice(0, 4).join(' < ') || o.type; };
   const placed = () => all().filter((o) => o.userData.keptShadow || (o.geometry.attributes.drawn && !o.isInstancedMesh) || (o.isInstancedMesh && o.geometry.attributes.drawn))
-    .map((o) => { o.updateWorldMatrix(true, false); return { o, m: o.matrixWorld.elements.slice(), c: o.isInstancedMesh ? [o.instanceMatrix.version, o.count] : [0, 0], p: o.geometry.attributes.position.version, kept: Boolean(o.userData.keptShadow), seen: o.visible }; });
+    .map((o) => { o.updateWorldMatrix(true, false); return { o, m: o.matrixWorld.elements.slice(), c: o.isInstancedMesh ? [o.instanceMatrix.version, o.count] : [0, 0], g: o.geometry, p: o.geometry.attributes.position.version, kept: Boolean(o.userData.keptShadow), seen: o.visible }; });
+  const O = Object.getPrototypeOf(Object.getPrototypeOf(new (__three.Mesh)()));
+  const eye = async (t) => { const c = document.getElementById('view'); let o = null;
+    for (let go = 0; go < 8 && !(o && o.some((v) => v > 0)); go += 1) { __lapTo(t); await frames(2);
+      o = await new Promise((r) => requestAnimationFrame(() => { const d = document.createElement('canvas'); d.width = 160; d.height = 90; const x = d.getContext('2d'); x.drawImage(c, 0, 0, 160, 90);
+        const a = x.getImageData(0, 0, 160, 90).data; const n = []; for (let i = 0; i < a.length; i += 4) { n.push(a[i] + a[i + 1] + a[i + 2]); } r(n); })); }
+    return o; };
+  const off = (p, q) => +(p.reduce((n, v, i) => n + (Math.abs(v - q[i]) > 60 ? 1 : 0), 0) / p.length).toFixed(4);
   const look = () => { const M = all(); let lights = 0; __mapScene().traverse((o) => { lights += o.isDirectionalLight ? 1 : 0; });
     const k = __map().keptShadow; return { on: __map().newArt ?? null, lights, toon: M.filter((o) => o.material && o.material.isMeshToonMaterial).length,
       sun: M.filter((o) => /\\|sun/.test(key(o))).length, drawn: M.filter((o) => o.geometry.attributes.drawn).length, keyed: M.filter((o) => /\\|drawn|\\|leaves/.test(key(o))).length,
       kept: k ? k.maps : 0, casters: k ? k.casters : 0, largest: k ? k.largest : 0, programs: __gpuMemory().programs }; };`;
+
+/* How much of each world's triangles were drawn, for the record. */
+const shares = [];
 
 /* The whole of it for one world, already on screen. `sun` is whether it
  * takes the low sun, `rooms` whether it may have nothing that casts. */
@@ -133,10 +147,25 @@ async function whole(name, { ev, errors }, graphics, { sun = true } = {}) {
     for (const [i, t] of [6100, 11700, 23900, 47300].entries()) { __lapTo(t); __setCam(...[[-30, 6, 30, 0, 3, 0], [40, 14, 20, 0, 0, 0], [0, 60, 1, 0, 0, 0], [12, 3, -40, 0, 6, 40]][i]); await frames(3);
       for (const w of from) { const o = w.o; if (!o.parent) { continue; } o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements;
         const d = e.reduce((n, v, k) => Math.max(n, Math.abs(v - w.m[k])), 0);
-        if (d > 0.002 || (o.isInstancedMesh && (o.instanceMatrix.version !== w.c[0] || o.count !== w.c[1])) || o.geometry.attributes.position.version !== w.p) { out.set(path(o), [w.kept, +d.toFixed(3)]); } } }
+        if (d > 0.002 || (o.isInstancedMesh && (o.instanceMatrix.version !== w.c[0] || o.count !== w.c[1])) || w.g.attributes.position.version !== w.p) { out.set(path(o), { kept: w.kept, by: +d.toFixed(3), copies: [w.c, o.isInstancedMesh ? [o.instanceMatrix.version, o.count] : 0], shape: [w.p, w.g.attributes.position.version] }); } } }
     return { still: from.length, moved: [...out].slice(0, 6), links: window.__links - links };`);
   check(`${name}: nothing taken for still has moved`, b.moved.length === 0, b);
   check(`${name}: nothing is compiled when the pilot looks about`, b.links === 0, b.links);
+  /* Petals fall and clouds drift by a clock of their own between two
+   * pictures, and a hole does not move: so the least of a few goes. */
+  const c = await ev(`const R = all().filter((o) => o.userData.inView || (Object.hasOwn(o, 'onAfterRender') && o.userData.puffs)); const own = R.map((o) => [o, o.onBeforeRender, o.onAfterRender]);
+    const less = (on) => own.forEach(([o, b, f]) => { o.onBeforeRender = on ? b : O.onBeforeRender; o.onAfterRender = on ? f : O.onAfterRender; o.geometry.drawRange.start = 0; o.geometry.drawRange.count = Infinity; });
+    const late = all().filter((o) => o.renderOrder >= 19); const at = late.map((o) => o.renderOrder); const early = (on) => late.forEach((o, i) => { o.renderOrder = on ? at[i] - 60 : at[i]; });
+    const out = { n: R.length, late: late.length, left: [], sky: [], share: [] };
+    for (const [i, p] of [[-30, 6, 30, 0, 3, 0], [40, 14, 20, 0, 0, 0], [6, 40, -50, 0, 0, 10]].entries()) { __setCam(...p); const t = 5000 + i * 7000; let a = null; let b = null;
+      for (let k = 0; k < 4 && !(a && a[0] <= a[1] + 0.002 && b[0] <= b[1] + 0.002); k += 1) {
+        const x = await eye(t); const nx = __renderStats().triangles; less(false); const y = await eye(t); const ny = __renderStats().triangles; less(true); early(true); const w = await eye(t); early(false); const z = await eye(t);
+        const still = off(x, z); if (!a || off(x, y) - still < a[0] - a[1]) { a = [off(x, y), still, +(nx / ny).toFixed(2)]; } if (!b || off(x, w) - still < b[0] - b[1]) { b = [off(x, w), still]; } }
+      out.left.push(a.slice(0, 2)); out.share.push(a[2]); out.sky.push(b); }
+    return out;`);
+  check(`${name}: what is left out is never in the picture`, c.left.every(([x, still]) => x <= still + 0.004), c);
+  check(`${name}: the sky drawn last is the sky that was drawn first`, c.sky.every(([x, still]) => x <= still + 0.012), c);
+  shares.push([name, c.share.reduce((n, v) => n + v, 0) / c.share.length]);
   const e = errors();
   check(`${name}: no page error`, e.length === 0, e.slice(0, 2));
   return a;
@@ -227,5 +256,6 @@ await Promise.all(Array.from({ length: LANES }, async () => {
     }
   }
 }));
+console.log(`  drawn of what is there, views averaged: ${shares.map(([n, v]) => `${n} ${v.toFixed(2)}`).join(', ')}`);
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `\nall ${passed} passed`);
 process.exit(failed ? 1 : 0);

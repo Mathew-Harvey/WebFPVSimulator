@@ -204,7 +204,7 @@ const LAND = (T) => (I) => `
       vec3 wood = dhTones( mix( ${col(T.under[0])}, ${col(T.under[1])}, dhE( n1.r * 0.6 + n2.g * 0.4 - 0.55, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
       c = mix( c, wood, dhE( vDhAt.y - 0.5 + ( n2.r - 0.5 ) * 0.4, 0.03 ) );
     }
-    float scree = dhE( st - 0.66, 0.015 );
+    float scree = ${T.cut === false ? '0.0' : '1.0'} * ( dhE( st - 0.66, 0.015 ) );
     if ( scree > 0.0 ) {
       /* CUT ROCK: beds of it one over the other, a dark line under each */
       float bed = vDhP.y * 0.62 + ( n1.r - 0.5 ) * 1.5 + ( n1.g - 0.5 ) * 0.5;

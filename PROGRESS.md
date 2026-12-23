@@ -80846,3 +80846,14 @@ The nine bike teasers are filmed again with the new bike, 1.4 to 1.6 MB each.
 
 WENT WRONG: the check on the sleeves failed on one run and passed on the next. It started from the crash of the check above
 it at the same spot, so it read a rider still getting up. It goes by the gate first now; its limit is as it was.
+
+THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
+with a bike on it. It has a drawing of its own now (`soil` in skin.js): lumps of every size lit on top and dark at the foot,
+crumbs between, nearly no ink, and dry needles where no wheel goes. What lies loose at the side of a dry trail wears it too.
+It takes the place of the drawing that was read there, so a pixel reads as often as it did. One more layer in the shared
+sheet of drawings, about 0.7 MB on the card, on every map that uses the sheet.
+
+THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release thread): it lets go of a material when it is
+thrown away. A new check in the rideedges scene, which fails on the light before.
+
+LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.

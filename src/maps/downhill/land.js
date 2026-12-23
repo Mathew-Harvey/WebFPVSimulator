@@ -366,7 +366,7 @@ export function landPaint({
   const ink = inkOf(anisotropy);
   const I = {};
   const cliff = ink.layer('rock').farAt.toFixed(1);
-  for (const n of ['rock', 'grass', 'dirt', 'cobble', 'paving', 'rubble', 'asphalt', 'water']) {
+  for (const n of ['rock', 'grass', 'dirt', 'soil', 'cobble', 'paving', 'rubble', 'asphalt', 'water']) {
     const q = ink.layer(n);
     I[n] = {
       at: q.at.toFixed(1), k: (1 / q.m).toFixed(5), ink: q.ink.toFixed(3), far: q.far ? (1 / q.far).toFixed(5) : '0.0',

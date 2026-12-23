@@ -34,6 +34,7 @@
 
 import * as THREE from 'three';
 import { landPaint } from '../land.js';
+import { INK } from '../skin.js';
 
 const col = (hex) => {
   const c = new THREE.Color(hex);
@@ -191,6 +192,13 @@ const TRAIL = (T) => (I, low) => `
       c *= 1.0 + 0.17 * dhE( lean - 0.08, 0.02 ) + 0.1 * dhE( high - 0.24, 0.03 );
       c *= mix( vec3( 1.0 ), vec3( 0.74, 0.7, 0.76 ), dhE( -0.06 - lean, 0.02 ) );
       c *= mix( vec3( 1.0 ), vec3( 0.84, 0.81, 0.86 ), dhE( -0.17 - lean, 0.02 ) );
+      /* THE WOODS' SOIL is lumps and crumbs, and so is what lies loose: a
+       * drawing of its own. Dark earth in three near tones read as one flat
+       * brown shape. And the dry needles lie on it wherever no wheel goes. */
+      float soil = vDhKind.w + ( n1.r - 0.5 ) * 0.5;
+      c = mix( c, mix( c, ${col(T.floor[0])}, 0.75 ), dhE( n2.g * 0.7 + n1.g * 0.3 - 0.54, 0.02 ) * vDhKind.w * ( 1.0 - worn ) * ( 1.0 - damp ) * 0.6 );
+      c *= 1.0 + vDhKind.w * ( 0.16 * dhE( n2.r - 0.56, 0.015 ) - 0.16 * dhE( 0.4 - n2.r, 0.015 ) );
+      if ( soil > 0.5 || loose > 0.5 ) m = vec4( ${I.soil.at}, ${I.soil.k}, ${I.soil.ink}, -1.0 );
       /* stones: a few in the packed dirt, many in the loose */
       float many = max( max( dhE( n1.g - ${f(1 - T.stones * 0.8)} - 0.08, 0.05 ) * ( 1.0 - worn * 0.6 ), 1.0 - smoothstep( 0.3, 1.1, e ) ), thrown * 0.8 );
       c = mix( c, ${col(T.stone)} * ( 0.4 + 0.62 * n2.b ), n2.a * many );
@@ -219,7 +227,14 @@ const TRAIL = (T) => (I, low) => `
     c = mix( c, dhTones( mix( ${col(T.dirt)}, ${col(T.loam)}, 0.45 ), n2.g * 0.5 + n1.r * 0.5 ), face * ( 1.0 - vDhKind.y ) );
     /* nor a crack of the ground's, which runs down it as a black bar */
     m.z *= 1.0 - face;
-    c = dhMark( c, uv, m.x, m.y, m.z, m.w );`;
+    if ( m.w < 0.0 ) {
+      /* soil's tones are its shape, so they are drawn harder than a mark's */
+      vec2 t = texture( uDhInk, vec3( uv * m.y, m.x ) ).rg;
+      c *= 0.36 + 1.24 * t.g;
+      c = mix( c, c * ${INK} + 0.004, t.r * m.z );
+    } else {
+      c = dhMark( c, uv, m.x, m.y, m.z, m.w );
+    }`;
 
 const FAR = (T) => (I, low) => `
     float ny = max( 0.05, normalize( vDhN ).y );

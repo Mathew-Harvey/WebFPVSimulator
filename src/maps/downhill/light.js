@@ -364,7 +364,7 @@ const vertBody = (tier) => `
   }
 `;
 
-const fragHead = (tier, near, far) => `
+const fragHead = (tier, near, far, soft) => `
 varying ${tier === 'low' ? 'vec2 vDhAir' : 'vec3 vDhW'};
 varying vec4 vDhFar;
 uniform vec3 uDhSun;
@@ -399,6 +399,24 @@ float dhNearAt( vec3 c ) {
   return 0.25 * ( texture( uDhNear, c + vec3( o.xx, 0.0 ) ) + texture( uDhNear, c + vec3( o.xy, 0.0 ) )
     + texture( uDhNear, c + vec3( o.yx, 0.0 ) ) + texture( uDhNear, c + vec3( o.yy, 0.0 ) ) );
 }` : ''}
+${soft ? `
+/* Four reads as those are, but set and weighed so that together they are one
+ * smooth hump four texels wide. Read alike, the hard edge cut out of them ran
+ * in steps, and on the ground at a rider's own lens each was a hand high. */
+float dhSoft( highp sampler2DShadow m, vec3 c, float px ) {
+  vec2 p = c.xy / px - 0.5;
+  vec2 f = fract( p );
+  p -= f;
+  vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g;
+  vec2 w1 = 4.0 - 3.0 * f * f * ( 1.0 + g );
+  vec2 w3 = f * f * f;
+  vec2 a = ( w0 + w1 ) / 6.0;
+  vec4 at = vec4( p - 0.5 + w1 / ( w0 + w1 ), p + 1.5 + w3 / ( 6.0 - w0 - w1 ) ) * px;
+  return mix(
+    mix( texture( m, vec3( at.zw, c.z ) ), texture( m, vec3( at.xw, c.z ) ), a.x ),
+    mix( texture( m, vec3( at.zy, c.z ) ), texture( m, vec3( at.xy, c.z ) ), a.x ), a.y );
+}` : ''}
 /* facing is how square a face is to the sun: one turned away is in shade
  * already, and the map is not read to be told so. */
 float dhShade( vec4 sc, float bias, float facing ) {
@@ -410,7 +428,7 @@ float dhShade( vec4 sc, float bias, float facing ) {
   c.z += bias;
   vec2 e = abs( c.xy - 0.5 );
   float out1 = c.z > 1.0 ? 1.0 : smoothstep( 0.45, 0.49, max( e.x, e.y ) );
-  ${far ? `if ( out1 < 1.0 ) s = dhNearAt( c );
+  ${far ? `if ( out1 < 1.0 ) s = ${soft ? 'dhSoft( uDhNear, c, uDhNearPx )' : 'dhNearAt( c )'};
   if ( out1 > 0.0 ) s = mix( s, dhFarAt( vDhFar.xyz ), out1 );` : 's = mix( dhNearAt( c ), 1.0, out1 );'}` : (far ? 's = dhFarAt( vDhFar.xyz );' : '')}
   }
   return dhCut( s ) * mix( 0.3, 1.0, smoothstep( -0.95, -0.62, vDhFar.w ) );
@@ -887,7 +905,9 @@ function unlit(m) {
 /*
  * `opts` is { tier: 'low' | 'medium' | 'high', shadows, points (the
  * course's), low and high of its ground, `follow` how far to each side a far
- * map that goes with the lens reaches, when the place is too big for one }.
+ * map that goes with the lens reaches, when the place is too big for one,
+ * `soft` for the near map read smooth: a rider's lens is a stride off the
+ * ground, where a racing car's or a wave's is not }.
  * Returns
  *   wear(root, rim, gloss, line)   light every toon material under root this
  *                              way, `line` how heavy its own outline is
@@ -905,6 +925,7 @@ export function lightOf(map, renderer, opts) {
   });
   const gl2 = renderer.capabilities.isWebGL2 !== false;
   const near = Boolean(gl2 && shadows && sun.castShadow);
+  const soft = Boolean(near && opts.soft);
   const far = Boolean(gl2 && (shadows || (tier === 'low' && !opts.shadowsOff)));
   const toSun = sun.position.clone().sub(sun.target.position).normalize();
   const u = {
@@ -1040,12 +1061,12 @@ export function lightOf(map, renderer, opts) {
           ${near ? '' : 'dhSunlit = dhShade( vec4( 0.0 ), 0.0, dot( geometryNormal, directLight.direction ) );'}`)
           .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/, near
             ? 'dhSunlit = ( directLight.visible && receiveShadow ) ? dhShade( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias, dot( geometryNormal, directLight.direction ) ) : 1.0;' : ''))
-        .replace('#include <common>', `#include <common>${fragHead(tier, near, far)}`)
+        .replace('#include <common>', `#include <common>${fragHead(tier, near, far, soft)}`)
         .replace('#include <opaque_fragment>', `${after(on)}\n#include <opaque_fragment>`)
         .replace('#include <fog_fragment>', fog(tier));
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
+    m.customProgramCacheKey = () => `${key}|dhLight:${tier}:${near ? 1 : 0}${far ? 1 : 0}${soft ? 's' : ''}${on.line ? 1 : 0}${on.rim ? 1 : 0}${on.gloss ? 1 : 0}`;
     m.needsUpdate = true;
   };
   sunInSky(map.scene, toSun, u.uDhSunAir.value);

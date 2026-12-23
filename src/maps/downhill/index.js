@@ -481,6 +481,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
     mist: real ? sky.mist || 0.12 : (town ? 0.16 : 0.34),
     sunAir: sky.air,
     follow: real ? real.follow : 0,
+    soft: true,
   });
   /* the ridge on Low has little in front of anything, and is as well without */
   const first = real || (low && !town) ? null : depthFirst(map.scene, props ? [props, earth] : [earth],

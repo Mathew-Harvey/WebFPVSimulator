@@ -1215,10 +1215,15 @@ async function sceneRideEdges() {
     await ev("window.__radio = { index: 0, id: 'Selftest radio (Vendor: 1209 Product: 4f54)', connected: true, mapping: '', timestamp: 1, axes: [0, 0, -1, 0, 0, 0], buttons: Array.from({ length: 8 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [window.__radio]; return 1;");
     await sleep(500);
     await ev(`${R} window.__real = r.read; window.__st = { pedal: 0, brake: 0, steer: 0 }; r.read = () => { r.keyHands = false; const q = window.__st; return window.__real.call(r, { pitch: q.brake - q.pedal, roll: q.steer, yaw: 0, throttle: 0 }); }; return 1;`);
-    const hold = async (o) => {
+    /* `till` is what a press held long enough does: the ride counts its own
+     * clock, and on a crowded machine 900 ms of ours is not enough of it */
+    const hold = async (o, till = '') => {
       const axes = (q) => `const G = window.__radio; G.axes[0] = ${q.steer || 0}; G.axes[1] = ${(q.pedal || 0) - (q.brake || 0)}; G.timestamp += 1;`;
       await ev(`Object.assign(window.__st, ${JSON.stringify(o)}); ${axes(o)} return 1;`);
-      await sleep(o.pedal ? 900 : 260);
+      if (till) {
+        await until(till, 6000);
+      }
+      await sleep(o.pedal && !till ? 900 : 260);
       await ev(`Object.assign(window.__st, { pedal: 0, brake: 0, steer: 0 }); ${axes({})} return 1;`);
       await sleep(260);
     };
@@ -1243,13 +1248,13 @@ async function sceneRideEdges() {
       await hold({ steer: 1 });
     }
     check('the bars over again and again come to the film', await pick() === 'Watch your film', await pick());
-    await hold({ pedal: 1 });
+    await hold({ pedal: 1 }, `${R} return Boolean(r.screen);`);
     check('and the pedal opens it', await until(`${R} return Boolean(r.screen);`, 5000));
     await sleep(300);
     await hold({ brake: 1 });
     check('the brake is back out of it', await until(`${R} return !r.screen && !r.hud.panel.hidden;`, 5000));
     await hold({ steer: 1 });
-    await hold({ pedal: 1 });
+    await hold({ pedal: 1 }, `${R} return Boolean(r.sheet);`);
     check('and the one before it is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
     await ev(`${R} r.setDown(); r.read = window.__real; return 1;`);
 

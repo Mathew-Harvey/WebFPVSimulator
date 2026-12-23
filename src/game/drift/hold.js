@@ -65,6 +65,8 @@ const MORE = 1.2;
 const SHUT = 1.1;
 const OVER = 3.4;
 const LIFT = 1.4;
+/* how long the gas takes to be felt in the angle, s */
+const SETTLE = 0.2;
 const KEY_MOST = 0.9;
 /* With help, in a bend: the other way takes the angle off this fast, rad/s,
  * and leaves this much of it. The nose of a car in a slide points at the
@@ -85,6 +87,9 @@ export class Hold {
 
   reset() {
     this.want = 0;
+    /* the gas as the angle takes it: a key is down or up, and the front wheels
+     * went from side to side with every tap of it */
+    this.gas = 0;
   }
 
   step(dt, car, ask, whole, bend = 0, lane = 0) {
@@ -99,6 +104,7 @@ export class Hold {
       return grip;
     }
     const gas = clamp(ask.throttle, 0, 1);
+    this.gas += (gas - this.gas) * Math.min(1, dt / SETTLE);
     if (whole) {
       const trims = bend !== 0 && x * bend < -0.05 && angle * bend > 0.12;
       const to = trims ? bend * KEEP : (size > 0.05 ? Math.sign(x) * KEY_MOST : 0);
@@ -120,7 +126,7 @@ export class Hold {
       }
       return grip;
     }
-    const want = (this.want === 0 ? 0 : this.want + Math.sign(this.want) * GAS * (gas - 0.6)) + lane;
+    const want = (this.want === 0 ? 0 : this.want + Math.sign(this.want) * GAS * (this.gas - 0.6)) + lane;
     /* straighter is asked for faster with the gas shut */
     const in1 = Math.abs(want) < Math.abs(angle) || want * angle < 0;
     const come = in1 ? 2.6 + LIFT * (1 - clamp(gas / 0.4, 0, 1)) : 2.6;

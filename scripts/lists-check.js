@@ -88,7 +88,7 @@ const NAMES = [['Moss Okafor', 'GB'], ['Kiri T', 'NZ'], ['Cy Wren', 'AU'], ['Rid
 await boardUp();
 /* twelve down the steps, and a few on tracks the web has locked */
 for (let i = 0; i < NAMES.length; i += 1) {
-  await post({ hill: 'dhsteps', name: NAMES[i][0].slice(0, 24), flag: NAMES[i][1], ms: 88000 + i * 1370 });
+  await post({ hill: 'dhsteps', name: NAMES[i][0].slice(0, 24), flag: NAMES[i][1], ms: 108000 + i * 1370 });
 }
 for (let i = 0; i < 5; i += 1) {
   await post({ hill: 'gteifel', name: NAMES[i][0], flag: NAMES[i][1], ms: 398000 + i * 5210 });
@@ -157,12 +157,12 @@ try {
   check('Back is the Mini games page', await until(`return !${DOOR} && window.__ui.gatePageNow() === 'games';`));
 
   console.log('lists: the Leaderboard page');
-  await ev("localStorage.setItem('webfpv.downhill.best2.dhsteps.assist', JSON.stringify({ ms: 97111, splits: [1], crashes: 0 })); return 1;");
+  await ev("localStorage.setItem('webfpv.downhill.best2.dhsteps.assist', JSON.stringify({ ms: 117111, splits: [1], crashes: 0 })); return 1;");
   await lists('dhsteps', 'assist');
   check('it opens on the track and the way it was asked for', await loaded() && /Downhill/.test(await text('.gl .gs-tag')) && /Sakamichi Steps/.test(await text('.gl .gs-row')) && /Assisted/.test(await text('.gl .gs-rows')), await text('.gl .gs-rows'));
   const rows = await ev("return [...document.querySelectorAll('.gl-rows > div')].map((d) => d.innerText.replace(/\\s+/g, ' '));");
-  check('ten rows, best first, each with its flag and its time to the thousandth', rows.length === 10 && rows[0] === '1 Moss Okafor GB 1:28.000' && rows[2] === '3 Cy Wren AU 1:30.740', rows.slice(0, 3).join(' | '));
-  check('the player is nobody on it, whatever they have at home, and is told their best', await ev("return !document.querySelector('.gl-rows .is-me');") && /Your best here is 1:37\.111\./.test(await text('.gl-foot')), await text('.gl-foot'));
+  check('ten rows, best first, each with its flag and its time to the thousandth', rows.length === 10 && rows[0] === '1 Moss Okafor GB 1:48.000' && rows[2] === '3 Cy Wren AU 1:50.740', rows.slice(0, 3).join(' | '));
+  check('the player is nobody on it, whatever they have at home, and is told their best', await ev("return !document.querySelector('.gl-rows .is-me');") && /Your best here is 1:57\.111\./.test(await text('.gl-foot')), await text('.gl-foot'));
   for (const [w, h, m] of SIZES) {
     await size(w, h, m);
     await sleep(200);
@@ -225,10 +225,10 @@ try {
   const mount = (o = {}) => ev(`const [{ mountRideBoard }, { sheetLook }] = await Promise.all([import('/src/share/rides.js'), import('/src/ui/gamesheet.js')]); sheetLook();
     const was = document.querySelector('#res'); if (was) was.remove();
     const P = document.createElement('div'); P.id = 'res'; P.className = 'gs ride-done'; P.style.cssText = 'position:fixed;z-index:99999;--ri:#1d1a2b';
-    P.innerHTML = '<span class="gs-tag">Sakamichi Steps, Assisted</span><h2 class="gs-title is-big">1:31.25</h2><div class="ride-done-list"><div class="ride-p-splits"><div><span>The stairs</span><b>0:21.10</b></div><div><span>The roofs</span><b>0:44.80</b></div><div><span>The canal</span><b>1:12.35</b></div></div><div class="ride-p-board"></div></div><div class="gs-acts"><button type="button" class="gs-go" id="res-go">Ride again</button></div>';
+    P.innerHTML = '<span class="gs-tag">Sakamichi Steps, Assisted</span><h2 class="gs-title is-big">1:51.25</h2><div class="ride-done-list"><div class="ride-p-splits"><div><span>The stairs</span><b>0:21.10</b></div><div><span>The roofs</span><b>0:44.80</b></div><div><span>The canal</span><b>1:12.35</b></div></div><div class="ride-p-board"></div></div><div class="gs-acts"><button type="button" class="gs-go" id="res-go">Ride again</button></div>';
     document.body.append(P);
     window.__asks = [];
-    mountRideBoard({ host: P.querySelector('.ride-p-board'), splits: P.querySelector('.ride-p-splits'), course: 'dhsteps', mode: 'assist', best: { ms: ${o.best || 91250}, crashes: 0 }, run: ${o.run || o.best || 91250}, fmt: (ms) => (ms / 1000).toFixed(2), auto: ${Boolean(o.auto)}, ask: (why) => { window.__asks.push(why || ''); return Promise.resolve(window.__names.shift() || null); } });
+    mountRideBoard({ host: P.querySelector('.ride-p-board'), splits: P.querySelector('.ride-p-splits'), course: 'dhsteps', mode: 'assist', best: { ms: ${o.best || 111250}, crashes: 0 }, run: ${o.run || o.best || 111250}, fmt: (ms) => (ms / 1000).toFixed(2), auto: ${Boolean(o.auto)}, ask: (why) => { window.__asks.push(why || ''); return Promise.resolve(window.__names.shift() || null); } });
     return document.querySelector('#res-go').getBoundingClientRect().top;`);
   const goAt = () => ev("return document.querySelector('#res-go').getBoundingClientRect().top;");
   const ready = () => until("return !/Reading the list/.test(document.querySelector('.ride-b-foot').textContent);");
@@ -237,7 +237,7 @@ try {
   await ready();
   check('the board answering moves no button', Math.abs(await goAt() - before) < 1, `${before} then ${await goAt()}`);
   check('and leaves the player on their own result', await ev("return document.querySelector('.ride-b-tabs .is-on').textContent === 'Splits' && getComputedStyle(document.querySelector('.ride-b-rows')).visibility === 'hidden';"));
-  check('the post says the number that goes up', await text('.ride-b-post') === 'Post 91.25', await text('.ride-b-post'));
+  check('the post says the number that goes up', await text('.ride-b-post') === 'Post 111.25', await text('.ride-b-post'));
   check('and the Leaderboard is a press away', await text('.ride-b-all') === 'Leaderboard');
   await shots('results');
   /* a word, then a phone number, then a name */
@@ -245,7 +245,7 @@ try {
   await until("return document.querySelector('.ride-b-rows .is-me') !== null;");
   const asks = await ev('return window.__asks;');
   check('a name the board will not have is said why, and asked for again', asks.length === 3 && asks[0] === '' && /a word in it/.test(asks[1]) && /phone number/.test(asks[2]), JSON.stringify(asks));
-  check('and the result in hand goes up under the next one', /4 Wren Hart 91\.25/.test(await text('.ride-b-rows .is-me')) && /You are 4 of 13 in the world/.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
+  check('and the result in hand goes up under the next one', /4 Wren Hart 111\.25/.test(await text('.ride-b-rows .is-me')) && /You are 4 of 13 in the world/.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
   await until("return document.getAnimations().length === 0", 500);
   check('nor does a post move a button', Math.abs(await goAt() - before) < 1, `${before} then ${await goAt()}`);
   await shots('results-posted');
@@ -266,29 +266,29 @@ try {
   await size(1280, 720);
   /* a slower run than the best that is not up there */
   await ev("localStorage.removeItem('webfpv.ride.mine.v1'); localStorage.setItem('webfpv.pilot.name', 'Slow Coach'); return 1;");
-  await mount({ best: 90500, run: 99000 });
+  await mount({ best: 110500, run: 119000 });
   await ready();
-  check('a post of another number than the one on the page says which', await text('.ride-b-post') === 'Post your best, 90.50', await text('.ride-b-post'));
+  check('a post of another number than the one on the page says which', await text('.ride-b-post') === 'Post your best, 110.50', await text('.ride-b-post'));
   /* somebody with the player's name */
   await ev("localStorage.setItem('webfpv.pilot.name', 'Cy Wren'); return 1;");
-  await mount({ best: 95000 });
+  await mount({ best: 115000 });
   await ready();
-  check('a rider with the player\'s name is not shown as them', await ev("return !document.querySelector('.ride-b-rows .is-me');") && /Another rider with your name has 90\.74 here/.test(await text('.ride-b-foot')) && await text('.ride-b-post') === 'Change name', await text('.ride-b-foot'));
+  check('a rider with the player\'s name is not shown as them', await ev("return !document.querySelector('.ride-b-rows .is-me');") && /Another rider with your name has 110\.74 here/.test(await text('.ride-b-foot')) && await text('.ride-b-post') === 'Change name', await text('.ride-b-foot'));
   await shots('results-namesake');
-  await mount({ best: 89900, auto: true });
+  await mount({ best: 109900, auto: true });
   await ready();
   await sleep(400);
   const cy = await fetch(`${AT}/api/rides?hill=dhsteps&name=Cy%20Wren`).then((r) => r.json());
-  check('nor written over by an automatic post', cy.me.ms === 90740 && /Is that you\?/.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
+  check('nor written over by an automatic post', cy.me.ms === 110740 && /Is that you\?/.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
 
   console.log('lists: posting by itself');
   await ev("localStorage.setItem('webfpv.pilot.name', 'Otto'); localStorage.removeItem('webfpv.ride.flag.v1'); return 1;");
-  await mount({ best: 93000, auto: true });
+  await mount({ best: 113000, auto: true });
   await until("return /Posted by itself/.test(document.querySelector('.ride-b-foot').textContent);");
   check('it says it was posted, and where it is', /Posted by itself\. You are \d+ of 14 in the world\.$/.test(await text('.ride-b-foot')), await text('.ride-b-foot'));
   const row = (await fetch(`${AT}/api/rides?hill=dhsteps&name=Otto`).then((r) => r.json())).me;
   await fetch(`${AT}/api/rides/${row.id}/remove`, { method: 'POST', headers: { authorization: `Bearer ${ADMIN}` } });
-  await mount({ best: 93000, run: 96400, auto: true });
+  await mount({ best: 113000, run: 116400, auto: true });
   await until("return /taken off|Post/.test(document.querySelector('.ride-b-foot').textContent) && !/Posting/.test(document.querySelector('.ride-b-foot').textContent);");
   await sleep(500);
   const back = (await fetch(`${AT}/api/rides?hill=dhsteps&name=Otto`).then((r) => r.json())).me;
@@ -297,7 +297,7 @@ try {
   console.log('lists: the board down');
   await boardDown();
   await ev("localStorage.setItem('webfpv.pilot.name', 'Nova'); return 1;");
-  const down0 = await mount({ best: 92000 });
+  const down0 = await mount({ best: 112000 });
   await ready();
   check('the player is told their best is saved', /not answering\. Your best is saved here/.test(await text('.ride-b-foot')) && await text('.ride-b-post') === 'Post when it answers', await text('.ride-b-foot'));
   await shots('results-away');
@@ -314,7 +314,7 @@ try {
   check('and is there when it is back', await until("return document.querySelectorAll('.gl-rows > div').length === 10;", 15000));
   check('and the post that waited has gone up, once', await until("return /Posted by itself/.test(document.querySelector('.ride-b-foot').textContent) && !localStorage.getItem('webfpv.ride.owed.v1');", 8000), await text('.ride-b-foot'));
   const nova = await fetch(`${AT}/api/rides?hill=dhsteps&name=Nova`).then((r) => r.json());
-  check('under the player\'s name', nova.me && nova.me.ms === 92000, JSON.stringify(nova.me));
+  check('under the player\'s name', nova.me && nova.me.ms === 112000, JSON.stringify(nova.me));
   await page.tap('Escape');
   /* the quads' standings are drawn by src/ui/ui.js */
   const kept = await ev(`const u = window.__ui; const t = document.createElement('div'); const was = [u.standingsTable, u.standingsFor, u.standingsTimes, u.standingsError, u.standingsScope];

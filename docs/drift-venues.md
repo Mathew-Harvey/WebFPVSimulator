@@ -224,3 +224,50 @@ and wide each kerb is, what stands inside the bends but for the tyres, the
 colours of what the pictures did not show, where people stand. The judged
 stretch is the one drift events there use, from the last bends over the line and
 round the first long left; its exact metres are ours.
+
+### Hoshizaka Drift Park (`drhoshi`)
+
+**What it copies.** The south course of Ebisu Circuit, Fukushima, Japan: a small
+track on a shelf cut in the hills, best known for the drop off the hilltop on
+to the straight and the wall round the outside of what follows. Origin 37.6424 N
+140.3711 E.
+
+**Measured.**
+- The line: 540 m a lap, traced by eye on the Authority's 2015 photograph
+  (`photo: 'nendophoto2015/png'`), not taken from OpenStreetMap: way 119769647
+  crosses itself, and the newest photograph shows the tar dug up. So
+  `check:venues` compares it with our own trace (0.9 m at worst, 0.1 on the
+  whole), which proves the build and not the trace. The trace lies on the
+  painted edges in the photograph.
+- The widths: 9.1 to 13.4 m. The heights: 14 m from the hilltop to the bowl, off
+  the same laser survey as Kirigaoka.
+- The buildings' outlines and the stands': OpenStreetMap's.
+
+**Seen in the photograph.** The wall and how near it stands (about a metre at its
+nearest), the low wall between the straight and the climb, the stands, the red
+and white kerbs, the green strips, the two islands, the long pit roofs, the
+flat inside the climb.
+
+**A guess, or ours.** How high every building is and what its walls look like,
+the kerbs' height, where people and cars stand. The cherry trees, the red gate on
+the upper island, the start gantry, the cone circle and every board are ours. The
+line of sea on the horizon is the sky's: the real place is inland.
+
+**Open.** The drift bots do not get round it cleanly: see `check:drive`.
+
+## 5. What the machine takes besides
+
+- `ways` in `scripts/drift-venues.py` may be a trace by hand, rows of
+  (x, z, width) with `trace=False`, where no way is good enough; `photo` is the
+  layer to read when the newest one is too new.
+- `K.stand`, `K.tent`, `K.lorry`, `K.marshal`, `K.flag`, `K.count` and `K.cones`
+  are in `venuekit.js`. A stand has the road on the LEFT of the way it is given.
+  Only its front row are people: the rest are strips (`fans.js`), so it is full at
+  any distance and on Low.
+- Marshals, count down boards and cones are put round every corner by themselves.
+  `dress.furnish: false` stops it; `K.take(x0, z0, x1, z1)` keeps them off a place.
+- `woods.reach` is how near a tree has all its leaves (`close`) and its own shape
+  (`near`), by preset. A small place is all near: without it Hoshizaka cost
+  nearly twice the full circuit's triangles on High.
+- A new kind of tree needs a line in `PLAIN` of `woods.js`, or the map does not
+  open. `check:venues` looks.

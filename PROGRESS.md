@@ -80830,3 +80830,7 @@ The check written for it found a second: springs started afresh at the edge of a
 metres, and climbed. Both are held by the film scene of minigames-check, which fails on the bike before, and the springs
 started at every metre of all ten tracks stay within 0.24. The film scene used to read only where the rider was, never
 whether they could be seen. A crash in a film throws the rider too, which it did not: the film told the bike nobody was down.
+
+Covers and cards of all ten bike tracks shot again with the new bike, no heavier than the ones they replace. Steinbock's dust
+was pure white: its file named no soil of its own, and a colour that is not there is white. It says its soil now, and
+check:ride asks that of every track.

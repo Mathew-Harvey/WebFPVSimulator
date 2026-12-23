@@ -57,8 +57,13 @@ try {
   await page.evaluate("(() => { const ui = window.__ui; ui.firstRun = false; ui.craftGate = false; ui.mode = 'freestyle'; ui.show('title'); ui.act('fly'); return 1; })()");
   await page.until("window.__mode === 'flight' && window.__screen === 'flight'", 60000);
 
-  await verdict();
-  await page.until('!!window.__ui.perfOffer', 20000).catch(() => {});
+  /* Headless frames can be slow enough to read as a pause and clear a verdict
+   * set from outside before the next frame sees it, so set it until it takes.
+   * In the page the verdict is reached inside the same frame that reads it. */
+  for (let i = 0; i < 20 && !(await page.evaluate('!!window.__ui.perfOffer')); i += 1) {
+    await verdict();
+    await new Promise((x) => { setTimeout(x, 300); });
+  }
   const offer = JSON.parse(await page.evaluate('JSON.stringify(window.__ui.perfOffer)'));
   check('a late picture makes an offer, one step down', offer && offer.offer.to === 'medium', offer && offer.title);
   check('and nothing is drawn mid flight', await page.evaluate("window.__screen === 'flight' && !document.querySelector('.screen-paused.is-on')"));
@@ -68,6 +73,16 @@ try {
   const r = await rows();
   check('the pause page carries it under Resume', r[0].a === 'resume' && r[1].a === 'perf-take' && r[2].a === 'perf-skip', JSON.stringify(r.slice(0, 3)));
 
+  /* Not on the results page, whose world a preset change would rebuild. */
+  await page.evaluate("window.__ui.show('results'), 1");
+  check('the results page carries no offer', !(await rows()).some((x) => x.a.startsWith('perf-')));
+  await page.evaluate("window.__ui.show('paused'), 1");
+  /* Resume with nothing changed keeps the offer; a changed preset drops it. */
+  await page.evaluate("window.__ui.act('resume'), 1");
+  await page.until("window.__mode === 'flight'", 20000);
+  check('resuming with the same picture keeps the offer', await page.evaluate('!!window.__ui.perfOffer'));
+  await page.evaluate("window.__ui.act('pause'), window.__ui.show('paused'), 1");
+  await page.until("window.__mode === 'paused'", 10000);
   await page.evaluate("window.__ui.act('perf-take'), 1");
   await new Promise((x) => { setTimeout(x, 800); });
   const s = JSON.parse(await page.evaluate('JSON.stringify(window.__ui.settings)'));
@@ -79,8 +94,10 @@ try {
   const again = async () => {
     await page.evaluate("window.__ui.act('resume'), 1");
     await page.until("window.__mode === 'flight'", 20000);
-    await page.evaluate("window.__perfWatch.state.verdict = 'slow', 1");
-    await new Promise((x) => { setTimeout(x, 1500); });
+    for (let k = 0; k < 8 && !(await page.evaluate('!!window.__ui.perfOffer')); k += 1) {
+      await page.evaluate("window.__perfWatch.state.verdict = 'slow', 1");
+      await new Promise((x) => { setTimeout(x, 300); });
+    }
     return page.evaluate('!!window.__ui.perfOffer');
   };
   const pause = () => page.evaluate("window.__ui.act('pause'), window.__ui.show('paused'), 1");

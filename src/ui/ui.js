@@ -10952,13 +10952,15 @@ export class Ui {
   items() {
     const rows = this.buildItems();
     /*
-     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause and
-     * results pages only, which are the calm moments, and never mid flight.
+     * THE SMOOTHER PICTURE OFFER (src/render/perfwatch.js), on the pause page
+     * only, the calm moment, and never mid flight. Not the results page: a
+     * preset change rebuilds the world, which the pause page survives and the
+     * results page would not (syncWorld's STAY_SCREENS).
      * Two rows under the first, so a pilot who stopped because it stuttered
      * sees it at once: take it, or Not now (asked at most twice).
      * main.js builds `perfOffer` once, when the evidence is firm.
      */
-    if (this.perfOffer && (this.screen === 'paused' || this.screen === 'results')) {
+    if (this.perfOffer && this.screen === 'paused') {
       const o = this.perfOffer;
       /* Under the first row, which is Resume or the run's own primary, so
        * the cursor still lands where it always did. */

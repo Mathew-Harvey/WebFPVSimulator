@@ -141,7 +141,7 @@ const around = main.slice(Math.max(0, hook - 400), hook);
 check('main.js notes frames on the shared flight condition',
   hook > 0 && /mode === 'flight' && ui\.screen === 'flight' && !replayMode/.test(around)
   && !/(drift|goat|dogfight|ball|infected|ribbon)/i.test(around.slice(-250)));
-check('applySettings starts the watch over', /function applySettings\(s\) \{[\s\S]{0,300}perfWatch\.reset\(\)/.test(main));
+check('applySettings starts the watch over when the picture setting changes', /function applySettings\(s\) \{[\s\S]{0,700}perfKey !== perfSeenKey[\s\S]{0,200}perfWatch\.reset\(\)/.test(main));
 
 if (failed) {
   console.log(`${failed} failed`);

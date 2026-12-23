@@ -9,7 +9,7 @@
  * was a choppy picture and a guess at which row in Settings to touch. This
  * watches every in-world frame the same way for every game mode (solo, rooms,
  * every mini game: they all draw through the same loop) and, once the evidence
- * is firm, lets the pause and results pages OFFER one step down. It never
+ * is firm, lets the pause page OFFER one step down. It never
  * changes anything itself and never says anything mid flight.
  *
  * LATENCY. One call per frame, a handful of compares and adds on numbers the
@@ -233,7 +233,7 @@ export function perfMayAsk(asks) {
   return asks.declined < PERF_MAX_ASKS;
 }
 
-/* The words, for the pause and results rows. Plain, no numbers a pilot has no
+/* The words, for the pause rows. Plain, no numbers a pilot has no
  * use for. */
 export function perfWords(verdict, offer, labelOf) {
   const what = verdict === 'hitchy'

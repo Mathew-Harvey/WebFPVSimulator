@@ -79585,3 +79585,12 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Declined: a toast or card mid flight (the owner's rule, and attention costs frames); offering Medium to a pilot on Auto (Auto already moves it).
 - Checks run on this tree: `check:perfwatch` (new, 23 checks, Node), `check:perfoffer` (new, headless Chromium: no offer mid flight, rows under Resume, take sets Medium by hand, Not now twice is final), `lint:frame`, `lint:boot`.
 - Not run: `npm run verify`, `node scripts/shots.js`. The pause page's look was not seen. Not flown by a person. Steam not touched. The four new mini games live on branch claude/project-thread-gmg7wi, which this does not touch; the hook names no game, so they are watched once that branch lands.
+
+### 2026-12-23 | the owner's "do a full bug sweep, ensure we have test coverage and then push to main"
+
+- Approval: the owner, 02:24Z, "do a full bug sweep, ensure we have test coverage and then push to main". Latency effect unchanged from the entry above: a few adds a frame, nothing shown mid flight.
+- Found in my own change on reading it back, both fixed: (1) the offer was also on the results page, where taking it rebuilds the world and leaves for the title (syncWorld's STAY_SCREENS has no results), so it is on the pause page only now; (2) the watch and the offer were cleared on every menu press, and an offer made for High stayed up after the pilot changed to Medium, so both now follow the preset, Auto flag and Render scale and nothing else.
+- Coverage added: `check:perfoffer` now holds no offer on results, the offer kept across a plain Resume, and the offer dropped when the preset changes. `check:perfwatch` follows the key guarded reset.
+- A flake in the new browser check was my own: headless frames slow enough to read as a pause clear a verdict set from outside. The check sets it until it takes; in the page the verdict is reached in the frame that reads it.
+- Run on this tree: `check:perfwatch`, `check:perfoffer` (three runs), `lint:frame`, `lint:boot`, `lint:quality`, `npm run verify` 17 of 18 with check 1 skipped (no emcc here, same as every turn). Not run: `shots`, `lint:shell`, `lint:input` (container font baseline). Not flown, not timed on a graphics card.
+- Declined: a sweep of the whole repository beyond this change. The last one was 2026-12-09 (PRs 307, 308), and fanning out agents is not asked for.

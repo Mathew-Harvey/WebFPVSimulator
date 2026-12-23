@@ -1077,6 +1077,7 @@ export async function boot({ loading, bootStart, mapId }) {
   const perfWatch = createPerfWatch();
   let perfOffered = false;
   let perfAsks = null;
+  let perfSeenKey = '';
   const autoWatchArg = { timer: false, forced: false, pacing: 'auto', graphics: 'low', deviceLow: false };
   /* Whether the browser granted the short path to the glass, for the Low
    * latency view row's note: it is a request, and not every platform can
@@ -9780,9 +9781,16 @@ export async function boot({ loading, bootStart, mapId }) {
 
   function applySettings(s) {
     /* A new preset or resolution is a new picture: the slow picture watch
-     * starts over, because the frames after a change are the change. */
-    perfWatch.reset();
-    perfOffered = false;
+     * starts over, because the frames after a change are the change. Only
+     * those three settings: every menu press comes through here. */
+    const perfKey = `${normalizeGraphics(s.graphics)}|${s.graphicsAuto ? 1 : 0}|${s.renderScale}`;
+    if (perfKey !== perfSeenKey) {
+      perfSeenKey = perfKey;
+      perfWatch.reset();
+      perfOffered = false;
+      /* An offer made for the old picture is wrong for the new one. */
+      ui.perfOffer = null;
+    }
     /* Which clock draws the frames, from the Frame pacing row and the
      * graphics preset together (pacingTimerOn in ui.js), unless the ?loop=
      * URL is forcing one for the session. Every route a preset changes by

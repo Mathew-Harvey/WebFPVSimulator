@@ -37,8 +37,11 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+
+/* The text of the files the paints are written down in. */
+const PAINTS = () => ['maps/downhill', 'maps/gtring', 'props'].flatMap((d) => readdirSync(new URL(`../src/${d}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(`../src/${d}/${f}`, import.meta.url), 'utf8'))).join('\n');
 
 /* As much of three.js as a mesh is made of: the page has it from a CDN, and
  * nothing here is drawn. */
@@ -272,6 +275,11 @@ for (const [id, set] of Object.entries(VENUES)) {
   check('nobody does', walkers === 0, `${L.B.people.length} people`);
   check('a quad has room to take off', reach > 1.5, `the nearest thing is ${reach.toFixed(1)} m away`);
   check('its gaps are open', shut.size === 0, shut.size ? [...shut].join(', ') : `${L.gaps.length} of them: ${L.gaps.map((g) => g.name).join(', ')}`);
+  /* a paint nobody has mixed stops the page and not this file, so its name is
+   * looked for where they are written down */
+  const mixed = PAINTS();
+  const bare = [...new Set([...(L.B.raws || new Map()).values()].map((q) => q.m))].filter((m) => !new RegExp(`\\b${m}\\s*:`).test(mixed));
+  check('every paint it asks for is one there is', !bare.length, bare.join(', '));
   const odd = [...new Set(L.B.trees.map((t) => t.kind))].filter((k) => !KNOWN.includes(k));
   check('its trees are kinds the woods can draw far off', !odd.length, odd.join(', ') || [...new Set(L.B.trees.map((t) => t.kind))].join(', '));
   console.log(`        ${L.parts.length} parts, ${L.B.trees.length} trees`);

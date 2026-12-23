@@ -49,6 +49,8 @@ const PLAIN = {
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
+  momiji: { n: 6, rings: [[0, 0.022, 0x5c464a], [0.26, 0.018, 0x5c464a], [0.26, 0.13, 0x6a2a3a], [0.46, 0.36, 0xb83a30], [0.72, 0.32, 0xe8622e], [0.98, 0.08, 0xffa84a]] },
+  icho: { n: 6, rings: [[0, 0.022, 0x6e5a4c], [0.26, 0.018, 0x6e5a4c], [0.26, 0.12, 0x74503a], [0.44, 0.33, 0xcf942e], [0.7, 0.31, 0xf8c83c], [0.98, 0.09, 0xffee8c]] },
   oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
   gum: { n: 5, rings: [[0, 0.016, 0xc8beae], [0.5, 0.014, 0xe2d8c8], [0.5, 0.1, 0x3c5852], [0.66, 0.26, 0x64825f], [0.84, 0.2, 0x93a878], [0.98, 0.05, 0xc6cd98]] },
   pine: { n: 5, rings: [[0, 0.018, 0x8a5644], [0.66, 0.013, 0xa86c50], [0.66, 0.12, 0x1f463c], [0.77, 0.29, 0x376741], [0.9, 0.22, 0x648f45], [1.0, 0.07, 0xa9b455]] },
@@ -62,13 +64,18 @@ const shadeOf = (hex) => {
   }
   return shades.get(hex);
 };
-function plainInto(q, t) {
+/* On Low a crown has five sides at the most and a trunk three, and nothing is
+ * drawn between the two: a hillside of them is a third fewer. */
+function plainInto(q, t, low) {
   const P = PLAIN[t.kind];
-  const { n } = P;
-  const base = q.n;
   const stem = P.rings.length - 4;
+  const base = [];
+  const sides = P.rings.map((o, k) => (low ? (k < stem ? 3 : Math.min(5, P.n)) : P.n));
   P.rings.forEach(([u, r, c], k) => {
     const [cr, cg, cb] = shadeOf(c);
+    const n = sides[k];
+    base.push(q.n);
+    q.n += n;
     for (let i = 0; i < n; i += 1) {
       const a = t.spin + ((i + (k % 2) * 0.5) / n) * 6.28318;
       const x = Math.cos(a);
@@ -82,14 +89,14 @@ function plainInto(q, t) {
     }
   });
   for (let k = 0; k + 1 < P.rings.length; k += 1) {
-    for (let i = 0; i < n; i += 1) {
+    const n = sides[k];
+    for (let i = 0; i < n && sides[k + 1] === n; i += 1) {
       const j = (i + 1) % n;
-      const a = base + k * n + i;
-      const b = base + k * n + j;
+      const a = base[k] + i;
+      const b = base[k] + j;
       q.idx.push(a, a + n, b, b, a + n, b + n);
     }
   }
-  q.n += P.rings.length * n;
 }
 
 /*
@@ -137,7 +144,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
     let lo = Infinity;
     let hi = -Infinity;
     for (const t of q.trees) {
-      plainInto(far, t);
+      plainInto(far, t, low);
       (kinds[t.kind] = kinds[t.kind] || []).push(t);
       lo = Math.min(lo, t.y);
       hi = Math.max(hi, t.y + t.h);

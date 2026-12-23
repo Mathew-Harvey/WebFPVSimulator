@@ -141,7 +141,7 @@ export function venueRoad(material, low) {
 const LAP = 0.5;
 const LAP_TWO = 0.7;
 
-export function venueLand(material) {
+export function venueLand(material, low) {
   const G = circuitGround();
   const over = coverOf();
   const { H, nx, nz, x0, z0, step } = G.grid;
@@ -251,12 +251,15 @@ export function venueLand(material) {
       bins.map.delete(k);
     }
   }
-  return [...bins.meshes(material, 'land', { order: 1 }), farMesh(material, G)];
+  return [...bins.meshes(material, 'land', { order: 1 }), farMesh(material, G, low)];
 }
 
-/* THE HILLS BEYOND, as far as they are seen: the tops of their woods. */
-function farMesh(material, G) {
-  const { far } = circuit().data;
+/* THE HILLS BEYOND, as far as they are seen: the tops of their woods. A plain
+ * has none to lose, and on Low is drawn from every second of its corners. */
+function farMesh(material, G, low) {
+  const all = circuit().data.far;
+  const by = low && circuit().plain ? 2 : 1;
+  const far = { ...all, nx: Math.ceil(all.nx / by), nz: Math.ceil(all.nz / by), step: all.step * by };
   const g0 = G.grid;
   const x1 = g0.x0 + (g0.nx - 1) * g0.step;
   const z1 = g0.z0 + (g0.nz - 1) * g0.step;

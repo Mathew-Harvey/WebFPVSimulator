@@ -160,6 +160,8 @@ export const WORLDS = {
   drkiri: { name: 'Kirigaoka Circuit', thumb: 'drkiri' },
   drtoge: { name: 'Yamagiri Pass', thumb: 'drtoge' },
   drbowl: { name: 'Palmera Speedway', thumb: 'drbowl' },
+  drfuta: { name: 'Futamine Circuit', thumb: 'drfuta' },
+  drmomi: { name: 'Momijisawa Circuit', thumb: 'drmomi' },
   school: { name: 'Midori Gakuen', thumb: 'school' },
   built: { name: 'Hibari Yard', thumb: 'yard' },
 };

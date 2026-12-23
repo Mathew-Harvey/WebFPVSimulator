@@ -10,6 +10,7 @@
  *
  *   venue    it is one: no pit lane, stands or gantry but its own
  *   sky      one of ../downhill/light.js SKIES, or a sky of its own
+ *   plain    it lies on a plain: the land beyond is drawn coarser on Low
  *   woods    how tall its trees are, how far apart, and which
  *   tones    what its ground is painted with, over ./venuepaint.js TONES
  *   words    what is lettered on its boards: `ring` over the start, `short` on
@@ -75,7 +76,7 @@ export const VENUES = {
     yard: [80, 10],
     laps: 3,
     pads: [],
-    woods: { tall: [12, 19], apart: 6.6, kinds: [['sugi', 0.82], ['round', 1]] },
+    woods: { tall: [12, 19], apart: 6.6, kinds: [['sugi', 0.82], ['round', 1]], reach: { high: { close: 12, near: 110 }, medium: { close: 8, near: 80 }, low: { near: 60 } } },
     tones: {
       grass: [0x687a50, 0x828c60], dry: [0xbfae88, 0xa8946e], bare: 0x9a8468, dust: 0xbdb3a0,
     },
@@ -141,5 +142,82 @@ export const VENUES = {
     ],
     slide: { pairs: 3, from: 30 },
     lens: { eye: [-34, 34, 74], at: [58, 2, -52] },
+  },
+  /* A circuit on the plain in the week the rice is ripe: level ground, a wide
+   * sky washed clear, the sun behind whoever drives at the mountain. */
+  drfuta: {
+    id: 'drfuta',
+    name: 'Futamine Circuit',
+    venue: true,
+    plain: true,
+    sky: {
+      sun: { color: 0xffe0a6, intensity: 3.5, at: [-54, 44, 34], soft: 1 },
+      fill: { color: 0x9fb8f0, intensity: 0.95, at: [48, 34, -34] },
+      bounce: { color: 0xecc48c, intensity: 0.36, at: [-8, -18, 30] },
+      hemi: { sky: 0xc8daf8, ground: 0xc8b48c, intensity: 1.6 },
+      fog: { color: 0xb8d2ee, near: 1, far: 2.4 },
+      sky: {
+        top: 0x1f6cc8, mid: 0x72b8ee, haze: 0xf6ecd2, bands: 26,
+        cloud: 0xffffff, cloudOpacity: 0.92, cloudShade: 0xa8c0e4, cloudShadeOpacity: 0.55,
+      },
+      hills: { far: 0xa8c4e6, near: 0x86a6d2 },
+      grade: { shadowTint: 0xc0c8e6, lightTint: 0xfff8e4, saturation: 1.18, lift: 0.006, vignette: 0.15, warmth: 0.03 },
+      air: 0xffe0a8,
+    },
+    real: surveyed(() => import('./real/drfuta.js'), () => import('./venues/drfuta.js')),
+    room: 0.9,
+    yard: [-60, -40],
+    laps: 3,
+    pads: [],
+    woods: { tall: [9, 14], apart: 7, kinds: [['round', 0.72], ['sugi', 1]], reach: { high: { close: 6, near: 110 }, medium: { close: 4, near: 80 }, low: { near: 60 } } },
+    tones: {
+      grass: [0x7f9a4e, 0x9caa5c], dry: [0xe2b849, 0xd0a038], bare: 0xb59a6e, dust: 0xc9b48a,
+    },
+    words: {
+      ring: 'FUTAMINE CIRCUIT', short: 'FUTAMINE', straight: 'FUTAMINE', one: 'FUTAMINE', two: 'FUTAMINE CIRCUIT',
+    },
+    names: [
+      [282, 'First Right'], [520, 'The Snake'], [690, 'Moat Hairpin'], [866, 'Bridge Bend'], [1016, 'The Sweeper'], [1312, 'Far Hairpin'], [1930, 'The Long Last'],
+    ],
+    slide: { pairs: 3, from: 60 },
+    lens: { eye: [-74, 26, -36], at: [10, 4, -76] },
+  },
+  /* The floor of a narrow valley in the week its maples turn: the straight down
+   * one side of it, the way back up the other, and the woods on both. */
+  drmomi: {
+    id: 'drmomi',
+    name: 'Momijisawa Circuit',
+    venue: true,
+    sky: {
+      sun: { color: 0xffd9a0, intensity: 3.5, at: [50, 40, 40], soft: 1 },
+      fill: { color: 0xa8b4ec, intensity: 0.95, at: [-46, 36, -34] },
+      bounce: { color: 0xf0b888, intensity: 0.4, at: [-8, -18, 30] },
+      hemi: { sky: 0xd2dcf6, ground: 0xcaa07c, intensity: 1.55 },
+      fog: { color: 0xd8cfe0, near: 1, far: 1.9 },
+      sky: {
+        top: 0x3a74c4, mid: 0x9cc4ea, haze: 0xffe4c4, bands: 26,
+        cloud: 0xfff6ea, cloudOpacity: 0.9, cloudShade: 0xc4b4dc, cloudShadeOpacity: 0.5,
+      },
+      hills: { far: 0xb4b2dc, near: 0x9a8ebc },
+      grade: { shadowTint: 0xc8bce4, lightTint: 0xfff2de, saturation: 1.16, lift: 0.006, vignette: 0.16, warmth: 0.05 },
+      air: 0xffdca8,
+    },
+    real: surveyed(() => import('./real/drmomi.js'), () => import('./venues/drmomi.js')),
+    room: 0.9,
+    yard: [0, 0],
+    laps: 3,
+    pads: [],
+    woods: { tall: [12, 20], apart: 10, kinds: [['momiji', 0.5], ['sugi', 0.82], ['icho', 1]], reach: { high: { close: 3, near: 58, square: 140 }, medium: { close: 2, near: 24, square: 140 }, low: { near: 20, square: 210 } } },
+    tones: {
+      grass: [0x9c9a50, 0xb4a85c], dry: [0xc8a05c, 0xb08648], bare: 0xa8805c, dust: 0xe0c498, kerb: [0xf6f0e2, 0x2c5c9c], leaf: [0x9c5038, 0xb8683a, 0x4a3c44],
+    },
+    words: {
+      ring: 'MOMIJISAWA CIRCUIT', short: 'MOMIJISAWA', straight: 'MOMIJISAWA', one: 'MOMIJISAWA', two: 'MOMIJISAWA CIRCUIT',
+    },
+    names: [
+      [420, 'The Flick'], [508, 'Tail Hairpin'], [650, 'Leaf Bend'], [716, 'Root Hairpin'], [872, 'The Bowl'], [1104, 'Pond Bend'], [1296, 'Stone Bend'], [1412, 'Maple Hairpin'], [1590, 'Last Right'],
+    ],
+    slide: { pairs: 3, from: 200 },
+    lens: { eye: [-150, 34, 300], at: [-196, 0, 200] },
   },
 };

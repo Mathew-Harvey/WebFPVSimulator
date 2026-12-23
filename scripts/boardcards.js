@@ -143,6 +143,8 @@ function cardPath(item, board, n) {
   const q = new URLSearchParams();
   if (item.kind === 'world') {
     q.set('map', item.id);
+    /* a map only the Steam edition opens is drawn here all the same */
+    q.set('unlock', '1');
     for (const [k, v] of Object.entries(item.shot || {})) {
       q.set(k, String(v));
     }
@@ -444,6 +446,8 @@ const WORLDS = [
   { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },
   { id: 'drtoge', file: 'drtoge.jpg', name: 'Yamagiri Pass' },
   { id: 'drbowl', file: 'drbowl.jpg', name: 'Palmera Speedway' },
+  { id: 'drfuta', file: 'drfuta.jpg', name: 'Futamine Circuit' },
+  { id: 'drmomi', file: 'drmomi.jpg', name: 'Momijisawa Circuit' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

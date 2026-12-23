@@ -430,10 +430,11 @@ export function unpack(text, scale) {
 
 /* A real one's: the points of its file with a curve through each four. What
  * is measured (`e0` in its file) is eased as little as it needs, because
- * every pass draws a tight corner in by a hand. */
+ * every pass draws a tight corner in by a hand: a drift place with a corner
+ * under ten metres says `soft`, how many passes its line gets. */
 function realRoad(C) {
   const { data } = C;
-  const [soft, softY, softW] = data.e0 ? [2, 5, 3] : [4, 12, 30];
+  const [soft, softY, softW] = data.e0 ? [2, 5, 3] : [data.soft || 4, 12, 30];
   let X = unpack(data.x, 100);
   let Z = unpack(data.z, 100);
   let Y = unpack(data.y, 100);

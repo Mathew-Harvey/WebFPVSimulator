@@ -110,6 +110,10 @@ bends of such a place, whose heights no survey there is fine enough for: the
 wall round it, how wide the lane under it is and how steep its thirds are, the
 low one first; the ground between them is level, at the middle of what the
 survey has there. `photo` is the zoom of the photograph.
+`sunk` is how far the ground under water is laid below what the survey has
+there, m, for water to lie in it: `a` pieces of `cover` are water then too.
+`soft` is how many times the page eases the line, 4 left out: fewer where a
+corner is under ten metres, which every pass draws in.
 `cover` are pieces of ground named by hand, drawn over what the photograph
 was taken for: [what, x, z, x, z, ...].
 """
@@ -140,6 +144,54 @@ SITES = {
             ('.', -53, -44, -50, -49, -43, -51, -36, -47, -16, -29, 1, -14.5, -5, 0, -10, 8, -16, 4, -14, -4, -15, -10, -20, -19, -28, -27, -40, -32, -50, -36),
             ('.', 99, 43, 108, 25, 113, 23, 119, 24.5, 126, 28, 127, 33, 125, 39, 116, 50, 100, 59.5, 90, 61, 94, 50),
             ('d', 56, 91, 90, 94, 118, 86, 140, 72, 155, 55, 160, 45, 152, 42, 146, 55, 130, 74, 110, 83, 90, 88, 58, 88),
+        ],
+    ),
+    'drfuta': dict(
+        says='two kilometres of the plain: two hairpins, a long straight and a longer last right', origin=(36.15, 139.9215), reach=620, japan=True,
+        ways=[1577050071, 1577050075, 1577050074, 1577050082, 1577050081, (110390474, 1, 12), (110390472, 1, 8), (110390474, 30, 42), 1577050073, 1577050072, 1577050076], start=(-172, -40), lead=44, half=(3.8, 9.5), verge=6.5, lam=2.0,
+        # the wood hides the left edge down the back straight
+        hands=[(-1, 40, 57.5), (-1, 31, 70), (-1, 20.5, 82.5), (-1, 12, 96.5), (-1, 5, 105), (-1, -2, 115), (-1, -9, 124.5), (-1, -20, 140), (-1, -29, 151)],
+        margin=170, beyond=2600, sunk=1.4,
+        # the plain round it, in the week the rice is ripe: which field is
+        # which is the photograph's, what grows in them is ours
+        cover=[
+            ('.', -380, -460, -250, -460, -246, -300, -236, -190, -232, -105, -262, 10, -262, 75, -262, 210, -262, 400, -380, 400),
+            ('g', -380, -196, -300, -205, -240, -194, -228, -112, -246, -106, -330, -98, -380, -122),
+            ('g', -318, -90, -250, -104, -268, 34, -290, 26, -330, -22), ('g', -345, 106, -264, 106, -264, 312, -350, 308), ('g', -380, 150, -354, 140, -354, 230, -380, 232),
+            ('g', -350, 326, -266, 326, -266, 400, -350, 400), ('g', -340, -455, -256, -455, -254, -372, -340, -376), ('g', -380, -290, -330, -278, -318, -216, -380, -206),
+            ('w', -380, -400, -350, -385, -345, -335, -305, -330, -300, -292, -345, -270, -380, -262), ('w', -300, -290, -238, -284, -236, -206, -262, -214, -270, -236, -300, -252),
+            ('w', -380, 14, -330, 20, -272, 50, -266, 72, -300, 80, -345, 100, -380, 96), ('g', -258, 160, -206, 146, -194, 188, -256, 214),
+            ('.', 112, -462, 440, -462, 440, 370, 300, 370, 292, 300, 306, 180, 338, 110, 362, -40, 366, -190, 330, -236, 262, -298, 212, -330, 160, -352, 120, -400),
+            ('g', 262, -372, 322, -428, 356, -392, 300, -322), ('g', 322, -302, 366, -346, 400, -244, 374, -228), ('g', 372, -96, 440, -80, 440, 14, 366, 6),
+            ('g', 362, 22, 440, 34, 440, 100, 344, 78), ('g', 336, 98, 440, 116, 440, 188, 322, 166), ('g', 312, 214, 440, 236, 440, 300, 298, 296), ('g', 150, -455, 230, -455, 258, -392, 196, -388),
+            ('g', 144, 250, 206, 168, 258, 188, 184, 284), ('w', 356, -210, 370, -200, 372, -60, 364, 30, 336, 112, 316, 158, 310, 152, 330, 104, 350, 20, 358, -60),
+            ('w', 126, -350, 150, -372, 214, -330, 206, -318, 160, -330), ('.', 60, 60, 100, 52, 180, 96, 232, 100, 230, 132, 180, 140, 120, 86, 76, 72),
+            ('g', 40, -322, 78, -322, 118, -300, 132, -262, 40, -290), ('g', 6, -204, 92, -170, 76, -144, 46, -140, 12, -164),
+            # the wide slope outside the last right is dust and dry grass
+            ('d', -196, 140, -170, 172, -130, 188, -92, 190, -52, 168, -62, 184, -96, 200, -140, 198, -180, 182, -206, 150),
+            # the water that lies along the inside of the last right
+            ('a', -42, -28, -26, -36, -8, -44, 2, -40, 1, -34, -14, -33, -24, -27, -30, -10, -36, 20, -40, 38, -43, 46, -38, 56, -47, 84, -50, 56, -48, 20, -44, -10),
+            ('a', 26, 11, 48, 4, 32, 26, 8, 58, -14, 88, -34, 116, -52, 134, -76, 150, -108, 158, -134, 154, -150, 142, -128, 146, -98, 150, -70, 142, -52, 126, -42, 108, -34, 84, -25, 63, -4, 57, 10, 40),
+        ],
+    ),
+    'drmomi': dict(
+        says='a kilometre and three quarters up and down a valley of maples', origin=(34.8056, 136.4960), reach=470, japan=True,
+        # the straight first and downhill to the hairpin: against the way's nodes
+        ways=[-1577092559, -1577092558, -384282896], start=(96, -52), lead=44, half=(3.8, 9.5), verge=6.5, lam=1.4,
+        # the shade of the wood lies over the outside of the second hairpin
+        hands=[(-1, -238, 124.5), (-1, -244, 119), (-1, -248.6, 111), (-1, -250.2, 101), (-1, -249, 94), (-1, -244, 88.6), (-1, -234, 85.4), (-1, -224, 86.6)],
+        margin=170, beyond=1600, sunk=1.2, soft=2,
+        cover=[
+            # the pits and the paddock, half of them in the shade of the hill
+            ('t', 118, -58, 112, -46, 60, 0, 0, 50, -60, 104, -84, 124, -60, 138, -36, 130, -4, 100, 22, 84, 38, 70, 66, 44, 100, 38, 140, 2, 166, -26, 200, -72, 250, -140, 232, -150, 180, -100, 140, -66),
+            # the ground inside the lap, but for the two ponds in it
+            ('g', 20, -8, 12, -30, 34, -66, 60, -64, 92, -62, 74, -44, 50, -20), ('g', -52, 14, -36, 24, -32, 40, -48, 66, -90, 98, -78, 60, -70, 30),
+            ('g', -190, 116, -150, 114, -110, 110, -124, 128, -172, 176, -204, 190, -204, 172, -196, 156), ('d', -200, 192, -188, 196, -183, 230, -182, 256, -192, 262, -199, 256, -206, 206),
+            ('g', -24, 14, -8, 4, 4, 14, -8, 24, -20, 30),
+            ('a', 25, -27, 40, -41, 47, -35, 32, -21), ('a', -185, 153, -172, 131, -165, 131, -158, 140, -176, 158),
+            # the slope outside the hairpin, dust and dry grass
+            ('d', -168, 300, -150, 286, -152, 252, -160, 236, -164, 262, -172, 284, -196, 292, -220, 288, -234, 266, -238, 238, -246, 240, -236, 286, -210, 304),
+            ('g', 100, -250, 112, -262, 128, -240, 190, -206, 214, -198, 226, -186, 200, -178, 150, -206, 116, -218),
         ],
     ),
     'drtoge': dict(
@@ -745,6 +797,11 @@ def survey(sources, name, o, look):
     if np.isnan(land).any():
         land = np.where(np.isnan(land), np.nanmedian(land), land)
     cover = covered(place, o, x0, z0, (nx - 1) * 2 + 1, (nz - 1) * 2 + 1, apart / 2)
+    # a laser gives water the height of its banks, or none: where the site says
+    # `sunk` the ground under water is laid that much lower, for it to lie in
+    dug = o.get('sunk', 0)
+    if dug:
+        land = np.where(cover[::2, ::2] == 'a', land - dug, land)
     # and the hills beyond, as far as there is anything to see of them
     out, wide = o.get('beyond', 1400), 50
     fx = round((x0 + nx * apart / 2 - out) / wide) * wide
@@ -765,9 +822,14 @@ def survey(sources, name, o, look):
             houses.append((wid, kind, tall, thin(pts, 0.35)))
         elif tags.get('natural') == 'water':
             h = float(np.nanmin(place.high(pts[:, 0], pts[:, 1])))
-            water.append((h - base, thin(pts, 0.8)))
+            water.append((h - base - dug / 3, thin(pts, 0.8)))
         elif tags.get('highway') and tags['highway'] != 'raceway' and tags.get('tunnel') != 'yes':
             roads.append((tags['highway'], float(tags.get('width', '0').split()[0]), thin(pts, 0.4) if len(pts) > 5 else [tuple(q) for q in pts]))
+    for row in o.get('cover', []) if dug else []:
+        if row[0] == 'a':
+            pts = np.array(row[1:], float).reshape(-1, 2)
+            h = float(np.percentile(place.high(pts[:, 0], pts[:, 1]), 25))
+            water.append((h - base - dug / 3, thin(pts, 0.8)))
     flat = lambda pts: ', '.join(f'{a:.1f}, {b:.1f}' for a, b in pts)
     flat2 = lambda rows: ', '.join('[' + ', '.join(f'{v:g}' for v in r) + ']' for r in rows)
     low = min(np.nanmin(land), y.min()) - base
@@ -784,6 +846,7 @@ def survey(sources, name, o, look):
     body = [
         'export default {',
         f'  venue: true, open: {"true" if not closed else "false"}, lead: {o.get("lead", 40 if closed else 0)}, low: {low:.1f}, sea: {base:.1f},',
+        *([f'  soft: {o["soft"]},'] if o.get('soft') else []),
         f'  way: [{flat(joined(place, o["ways"], closed, o.get("part")))}],',
         *([f'  astray: [{flat2(o["astray"])}],'] if o.get('astray') else []),
         f"  x: '{steps(p[:, 0], 100)}',", f"  z: '{steps(p[:, 1], 100)}',", f"  y: '{steps(y - base, 100)}',", f"  w: '{steps(2 * half, 10)}',",

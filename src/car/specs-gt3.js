@@ -74,7 +74,7 @@ export const GT3_CARS = {
   /* Front engine, long nose, all torque: calm, and early on the power. */
   tengu: {
     ...BASE, id: 'tengu', name: 'Tengu V8', engine: 'v8', about: 'Front V8. Steady, strong out of slow corners.',
-    wheelbase: 2.72, frontShare: 0.505, inertia: 2080, stopX: 0.825, aeroF: 3, downF: 1.47, downR: 2.05,
+    wheelbase: 2.72, frontShare: 0.505, inertia: 2080, stopX: 0.825, aeroF: 3, downF: 1.43, downR: 2.01,
     springF: 247000, springR: 156000, dampF: 11600, dampR: 9100, barF: 34000, barR: 18000,
     torque: [[1000, 391], [2500, 515], [4000, 603], [5500, 628], [6500, 603], [7300, 536], [7900, 412]],
     redline: 7600, final: 3.42, launch: 2700,

@@ -46,6 +46,8 @@ export const HELP_WERE = [0, 2, 3];
  * brakes and never off the line: steering has to be worth something. */
 const CARE = 0.17;
 
+import { settle } from './driver.js';
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 /*
@@ -229,7 +231,7 @@ export class Wheel {
     const slip = s.peakF * (0.72 * f + 0.27 * f * f * f);
     const go = Math.atan2(m.v + m.yawRate * m.a, Math.max(2, m.u));
     const path = m.held / v;
-    const x = (go + slip + (path - m.yawRate) * 0.12) / s.lock;
+    const x = (go + slip + settle((path - m.yawRate) * 0.12, m.slip)) / s.lock;
     I.steer = Math.max(-1, Math.min(1, x));
     if (feet > 0) {
       /* a key for a pedal is all of it too: no more of either than leaves

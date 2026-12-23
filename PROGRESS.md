@@ -80749,6 +80749,13 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - LATENCY: none on the quad's path. Driving by touch answers about 40 ms sooner to full lock. By arithmetic, not timed.
 - Run: `check:wheel` 65, `check:rig` 146, `lint:i18n`, `minigames-check` drivewheel, drivetouch, gttouch, drivering: all pass. Not driven by a person, no real wheel.
 
+## 2026-12-23: teasers for the ten drift places and Raijin Ridge
+
+- Eleven films, 0.93 to 1.62 MB, silent, eight seconds, each looked at a frame a second. Drift Matsuri and Ekimae were cut twice: the tool's own first cut ended inside the smoke on one and behind a wall on the other, so both have a file of moments now.
+- `assets/gate/drift.jpg` had no car in it and a strip of an old menu along its foot; it and the three road pictures are taken again from the stills.
+- Drift's last commit joined: kerbs at the wheel's own rate, a thumb that turns quicker, the Fountain Chicane.
+- Checks on the join: `check:drive` 1162, `check:newart --graphics=low` 440, `minigames-check` drivewheel, drive, tracks, `lint:preload`, `lint:i18n`. Latency: films and pictures load only when a locked track is picked or its page is open; no flight loop change.
+
 ## 2026-12-23: GT racing has eight circuits copied from real ones, and its review is worked through (draft, not on main)
 
 - The owner, 00:56Z: "make them perfect copies of existing famous tracks". 00:50Z: a full review of every new feature, and all but one locked behind Steam. 00:25Z, by card, on real shapes in the paid game: "Yes, with our own names". 10:08Z: "we will send all mini games at once to test".
@@ -80762,3 +80769,6 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - WENT WRONG: the wet woods of `gtardennes` were given a colour through `set.woods.wet`, and the made up ring has no `woods`: the FREE circuit no longer loaded, for about three hours, on this branch only. `check:gt` passed all of it, because it never draws. `minigames-check --only=gtload` now brings all nine up in a page and asks for no error and nothing refused.
 - WENT WRONG: the wall check read the wall two metres before the car, and called a quad into a wall 35 times in 1026 at `gteifelgp`. It reads it where the car is now; the threshold is as it was.
 - LATENCY: nothing here is in the flight loop, the plant, the module or the quad's input path, and none of it is fetched before the game is opened. Proxies only, there is no GPU here.
+- WENT WRONG: learning a stretch of the line round `gtardennes` again left a step in it at the join, a bend of 163 m radius on the flat out climb, and everybody lost 2.7 s a lap. `bench:gt` caught it (82 of 83). Learnt whole again, and `gt-lines.js` no longer lets a move reach past the stretch it writes down.
+- Run on this tree: `check:gt` on all nine (208, 206 on two, 232 on the long one, 0 failed; `gtardennes` again after its line), `bench:gt` 83 of 83, `check:wheel`, `check:drive`, `check:loud`, `check:rides`, `check:lists`, `check:steamlock` with `--teasers`, `minigames-check` gt, gtload, gtfilm, gttouch, gttrack, gtcup, gtwheel, gtsound, gthours, gtquad, fit, anywhere, pattern, menu, `together-shots` gt, the quick lints. Budgets on eight circuits, Low and Medium: 62 to 78 draws while driving on Low, 2 passes, 3.3 on Medium.
+- NOT run: `npm run verify` (nothing native, no build, no plant). Nobody has driven it, no real wheel, no GPU.

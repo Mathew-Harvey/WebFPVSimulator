@@ -123,6 +123,7 @@ const CSS = `
    which lay over the name of the place */
 @media (max-width: 640px) and (min-height: 481px) {
   .gs.is-setup { top: 90px; max-height: calc(var(--vh) - 108px); transform: rotate(-.6deg); }
+  .gs.is-setup .gs-row > b > button.gs-open { min-height: 44px; }
   .gs.is-setup.is-low .gs-title { font-size: 30px; } .gs.is-setup.is-low .gs-line { display: none; }
 }
 /* a phone on its side: the rows go two and two, so the button that starts it

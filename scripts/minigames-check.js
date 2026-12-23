@@ -530,6 +530,19 @@ async function sceneMenu() {
     check('the cover is Fly solo, Multiplayer, Mini games and the Builder', coverCards === 'solo,together,games,builder', coverCards);
     const coverDrawn = await until("const e = document.querySelector('.gate-page-cover .gate-card-games'); if (!e) return false; const r = e.getBoundingClientRect(); return r.width >= 120 && r.height >= 120 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2;", 5000);
     check('and the Mini games panel is drawn inside the window', coverDrawn);
+    /* On a phone whose browser keeps its bars the words on a panel stood over
+     * its name, and Mini games had none on it (2026-12-23): the name is under
+     * the panel's top edge, and the tag clear of it. */
+    for (const [w, h] of [[390, 664], [375, 667], [390, 844]]) {
+      await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true }, page.sessionId);
+      await until(`return innerWidth === ${w} && innerHeight === ${h};`, 5000);
+      await sleep(500);
+      const lost = await ev("return [...document.querySelectorAll('.gate-page-cover .gate-card')].filter((e) => { const n = e.querySelector('.gate-card-name').getBoundingClientRect(); const k = e.querySelector('.gate-card-kicker').getBoundingClientRect(); return n.height < 10 || n.top < e.getBoundingClientRect().top + 2 || n.top < k.top + 8; }).map((e) => e.querySelector('.gate-card-name').textContent).join(', ');");
+      check(`every panel of the cover has its name on it on a phone, ${w} by ${h}`, lost === '', lost);
+    }
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+    await until('return innerWidth === 1280;', 5000);
+    await sleep(300);
     await ev("document.querySelector('.gate-page-cover .gate-card-games').click(); return 1;");
     check('a click on it turns to the Mini games page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
     await ev("window.__ui.back(); return 1;");
@@ -3852,6 +3865,20 @@ async function sceneHands(map, card, verb) {
       const go = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-go')].find((q) => q.offsetParent).textContent;");
       const has = await ev("return [...document.querySelectorAll('.gs:not(.is-setup) .gs-foot button')].filter((q) => q.offsetParent).map((q) => q.textContent).join();");
       check(`the same buttons in the same order, ${by}`, /^[^,]+,Set up,Watch your film,(Leaderboard,)?Leave$/.test(has), has);
+      if (H === PAD && map === 'gtring') {
+        /* the windows a laptop's browser leaves: twelve cars and the Post
+         * button over the yellow one, which stood on top of it */
+        for (const [width, height] of [[1366, 768], [1366, 657], [1280, 720], [1280, 585]]) {
+          await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+          await until(`return innerWidth === ${width} && innerHeight === ${height};`, 5000);
+          await sleep(250);
+          const deep = await ev("const e = [...document.querySelectorAll('.gs:not(.is-setup)')].find((q) => q.offsetParent); return e.scrollHeight - e.clientHeight;");
+          check(`all of a race's results are in sight at ${width} by ${height}`, deep <= 1, `${deep} px under the fold`);
+        }
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 450, deviceScaleFactor: 1, mobile: false }, page.sessionId);
+        await until('return innerWidth === 800;', 5000);
+        await sleep(300);
+      }
       check(`with the yellow one lit, ${by}`, await lit() === go, await lit());
       check(`the film is one walk away, ${by}`, await walk(H, 'Watch your film'), await lit());
       await H.go();

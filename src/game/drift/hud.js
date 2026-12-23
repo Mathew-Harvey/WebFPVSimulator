@@ -107,7 +107,9 @@ const CSS = `
   .dr-map { transform: scale(.7); transform-origin: 0 100%; }
   .dr-dial { transform: scale(.66); transform-origin: 100% 100%; }
 }
-@media (max-height: 480px) and (pointer: coarse) { .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; } }
+/* (what the slide is worth goes on the left of it here: on the right it stood
+   under Restart) */
+@media (max-height: 480px) and (pointer: coarse) { .dr-x { left: 0; margin-left: 24px; } .dr-map { transform-origin: 0 0; top: 116px; } .dr-dial { transform: scale(.44); transform-origin: 50% 100%; bottom: 8px; } .dr-vs { top: 62px; } .dr-score { top: 52px; } }
 /* and upright: three round buttons and a dial do not go side by side in the width
  * of a phone, so the dial is up in the right corner, and what is read once is
  * under what is read all the time */

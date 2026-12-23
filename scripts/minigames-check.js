@@ -3015,14 +3015,10 @@ async function sceneHands(map, card, verb) {
     check('the D-pad and the left stick walk the mini games the way they point', one === 'mg-gtring' && two === 'mg-drive' && under === 'mg-dogfight' && side === 'mg-dhridge' && await at() === 'mg-gtring', [one, two, under, side, await at()].join());
     await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); return 1;`);
     await hit(BUTTON.a);
-    check('A opens the card', await until("return Boolean(document.querySelector('.df-door'))", 20000));
-    await sleep(500);
+    /* the drift card's page is its roads, the others' is who with */
+    check('A opens the card', await until(`return Boolean(document.querySelector('${map === 'drift' ? '.dp-road' : '.df-door'}'))`, 20000));
+    await sleep(700);
     await hit(BUTTON.a);
-    if (map === 'drift') {
-      await until("return Boolean(document.querySelector('.dp-road'))", 20000);
-      await sleep(700);
-      await hit(BUTTON.a);
-    }
     const ready = "const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');";
     if (!check('and A again is its set up page', await until(ready, 170000))) {
       return;

@@ -81,10 +81,10 @@ const CSS = `
 .gs:has(.gs-foot) { padding-bottom: 0; }
 .gs-foot { position: sticky; bottom: 0; z-index: 2; margin: 10px calc(-1 * var(--px)) 0; padding: 4px var(--px) 18px; background: var(--cream); }
 .gs-foot .gs-acts { margin-top: 0; } .gs-foot .gs-acts + .gs-acts { margin-top: 10px; }
-.gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+.gs-more { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs:is(.is-wide, .is-two) .gs-more:has(> button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.gs-foot + .gs-keys { margin: -6px 0 18px; }
+.gs-foot:has(+ .gs-keys) { padding-bottom: 12px; } .gs-foot + .gs-keys { margin: 0 0 18px; }
 .gs-foot button::after { display: inline-block; margin-left: 8px; padding: 2px 5px; font: 900 11px/1.1 var(--ui-font); font-style: normal; vertical-align: 1px; color: var(--cream); background: var(--i); }
 @media (hover: hover) { .gs:not(.is-padded) .gs-foot button[data-key]::after { content: attr(data-key); } }
 .gs.is-padded .gs-foot button[data-pad]::after { content: attr(data-pad); border-radius: 1em; padding: 2px 6px; }
@@ -114,7 +114,7 @@ const CSS = `
   .gs-row { grid-template-columns: 52px 44px minmax(0, 1fr) 44px; min-height: 44px; padding: 0 5px; margin: 0 -8px; }
   .gs-row > span { font-size: 13px; } .gs-row > b { font-size: 15px; } .gs-row small { display: none; }
   .gs-paints { margin-top: 3px; gap: 4px; } .gs-paints i { flex-basis: 24px; height: 17px; border-width: 2px; }
-  .gs-acts { margin-top: 8px; } .gs-row button { height: 44px; }
+  .gs-acts { margin-top: 8px; } .gs-row button, .gs.is-tight .gs-row button { height: 44px; }
   .gs-foot, .gs.is-wide .gs-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 9px; margin-top: 6px; padding-block: 4px 10px; }
   .gs-foot:not(:has(.gs-more > :nth-child(3))) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .gs-foot .gs-acts + .gs-acts { margin-top: 0; } .gs-foot .gs-acts button { min-height: 44px; padding: 3px 4px; font-size: 13px; } .gs-foot .gs-acts button.gs-go { font-size: 17px; }
@@ -412,8 +412,8 @@ export class SetupSheet {
     } else if (right || code === 'ArrowLeft' || code === 'KeyA') {
       if (this.at < g) {
         this.turn(this.at, right ? 1 : -1);
-      } else if (this.at > g) {
-        this.at = Math.max(g + 1, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
+      } else {
+        this.at = Math.max(g, Math.min(this.n - 1, this.at + (right ? 1 : -1)));
         this.draw();
       }
     } else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {

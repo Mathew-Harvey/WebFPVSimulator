@@ -66,6 +66,9 @@ const PUSHED = 0.6;
 /* A direction held down goes again after the first, then at the second. */
 const AGAIN_MS = 420;
 const REPEAT_MS = 160;
+/* and only once it has been seen down this many times: at ten pictures a
+ * second a tap lasts past AGAIN_MS, and one tap is one step */
+const AGAIN_LOOKS = 5;
 
 /* A radio that a browser calls a standard pad is not one: padExtras knows
  * them by name, here as in every other place that asks. */
@@ -123,6 +126,7 @@ export class PadPresses {
     this.was = null;
     this.pad = null;
     this.next = {};
+    this.looks = {};
   }
 
   poll(now = performance.now()) {
@@ -140,7 +144,8 @@ export class PadPresses {
         out[k] = true;
         any = true;
         this.next[k] = now + AGAIN_MS;
-      } else if (this.was && on && HELD.has(k) && this.next[k] && now >= this.next[k]) {
+        this.looks[k] = 0;
+      } else if (this.was && on && HELD.has(k) && this.next[k] && (this.looks[k] += 1) >= AGAIN_LOOKS && now >= this.next[k]) {
         out[k] = true;
         any = true;
         this.next[k] = now + REPEAT_MS;

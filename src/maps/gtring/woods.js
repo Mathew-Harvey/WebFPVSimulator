@@ -291,14 +291,21 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
   const f2 = FAR[tier] * FAR[tier];
   let lx = Infinity;
   let lz = Infinity;
+  let lens = 1;
   return {
     group,
     squares: out,
-    /* which of the two each square is: asked again every few metres */
-    frame(at) {
-      if ((at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
+    /* which of the two each square is: asked again every few metres. `reach`
+     * is how much nearer the lens brings a thing: what is as large on the
+     * screen as a tree by the road has its leaves, as far as twice that on
+     * Low, and what is off the side of a long lens is not drawn at all. */
+    frame(at, reach = 1) {
+      const z = Math.min(low ? 2 : 2.5, reach);
+      if (Math.abs(z - lens) < 0.2 && z !== 1 === (lens !== 1) && (at.x - lx) * (at.x - lx) + (at.z - lz) * (at.z - lz) < 36) {
         return;
       }
+      lens = z;
+      const near2 = n2 * z * z;
       lx = at.x;
       lz = at.z;
       for (let i = 0; i < out.length; i += 1) {
@@ -306,7 +313,7 @@ export function woodMeshes(list, material, plain, { low, tier, square = SQUARE, 
         const dx = Math.max(q.x0 - lx, lx - q.x1, 0);
         const dz = Math.max(q.z0 - lz, lz - q.z1, 0);
         const d = dx * dx + dz * dz;
-        const is = d < n2 * q.few ? 1 : (d < f2 ? 2 : 0);
+        const is = d < near2 * q.few ? 1 : (d < f2 ? 2 : 0);
         const close = d < c2;
         if (close !== q.close) {
           q.close = close;

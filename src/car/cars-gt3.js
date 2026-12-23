@@ -32,6 +32,8 @@ const GLASS_LIT = '#5f86b8';
 const GLASS_SKY = '#a8cbe0';
 const CREAM = '#f6f1e4';
 const hex = (v) => shade(v, 0);
+/* How high the bodywork ends behind the back tyres. */
+const OPEN = 0.59;
 
 /* ------------------------------------------------------------------ *
  * LIVERIES
@@ -62,6 +64,17 @@ const wave = (y, a, l, at = 0, x0 = -2.5, x1 = 2.5) => {
   return A;
 };
 
+/* A tail: the box between the tyres in one colour, and a hem in another along
+ * the foot of the bodywork over them. The bodywork itself stays the car's own
+ * colour: a tail that is all black is a slab, and it is what a race is spent
+ * looking at. */
+function skirt(P, low, line = null) {
+  P.rect(-1.1, 0, 1.1, OPEN, hex(low));
+  if (line !== null) {
+    P.rect(-1.1, OPEN, 1.1, OPEN + 0.032, typeof line === 'number' ? hex(line) : line);
+  }
+}
+
 const LIVERIES = {
   shiden: [
     {
@@ -77,11 +90,15 @@ const LIVERIES = {
       top(P, B, L) {
         P.fill([[2.5, -0.5], [1.5, -0.12], [1.72, 0], [0.7, -0.05], [0.7, 0.2], [1.95, 0.24], [1.7, 0.1], [2.5, 0]], hex(0x1f1c2b));
         P.rect(-1.0, -0.42, 0.3, 0.42, hex(0x1f1c2b));
-        P.rect(-2.5, -1.1, -1.5, 1.1, hex(0x1f1c2b));
+        /* a bolt runs out over each haunch, and the deck between is dark */
+        P.rect(-2.5, -0.4, -1.0, 0.4, hex(0x1f1c2b));
+        for (const s of [1, -1]) {
+          P.fill([[-0.9, s * 0.4], [-1.5, s * 0.62], [-1.42, s * 0.5], [-2.5, s * 0.72], [-2.5, s * 0.4]], hex(0x1f1c2b));
+        }
         plaque(P, 1.55, 0.42, 0.34, 0.26, L.num, -Math.PI / 2);
         P.text(String(L.num), -0.45, 0, 0.52, hex(0xf6c324), { turn: Math.PI / 2 });
       },
-      rear(P) { P.rect(-1.1, 0, 1.1, 1, hex(0x1f1c2b)); },
+      rear(P) { skirt(P, 0x1f1c2b, CREAM); },
     },
     {
       name: 'Glacier', body: 0xf1f1ee, accent: 0x18a7b8, trim: 0x1d3550, wheel: 0xf1f1ee, num: 63,
@@ -104,7 +121,7 @@ const LIVERIES = {
         plaque(P, 1.5, 0, 0.36, 0.28, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.34, hex(0x1d3550)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.6, hex(0x18a7b8)); },
+      rear(P) { skirt(P, 0x18a7b8, 0x1d3550); },
     },
     {
       name: 'Ember', body: 0xf0682a, accent: 0x22305c, trim: 0x22305c, wheel: 0xf6c324, num: 8,
@@ -123,7 +140,7 @@ const LIVERIES = {
         P.rect(-0.2, -1.1, -0.14, 1.1, hex(0x9ad1ea));
         plaque(P, 1.5, 0, 0.34, 0.26, L.num, -Math.PI / 2);
       },
-      rear(P) { P.rect(-1.1, 0, 1.1, 1, hex(0x22305c)); },
+      rear(P) { skirt(P, 0x22305c, 0x9ad1ea); },
     },
   ],
   tengu: [
@@ -145,7 +162,7 @@ const LIVERIES = {
         P.rect(-1.4, 0.36, 0.1, 0.5, CREAM);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.4, hex(0x231d2b)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.5, hex(0x231d2b)); },
+      rear(P) { skirt(P, 0x231d2b, CREAM); },
     },
     {
       name: 'Pine', body: 0x1f5a45, accent: 0xe3b04b, trim: 0x16241f, wheel: 0xe3b04b, num: 44,
@@ -164,6 +181,7 @@ const LIVERIES = {
         P.rect(-2.5, -0.3, -1.6, 0.3, hex(0xe3b04b));
         plaque(P, 1.56, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
+      rear(P) { skirt(P, 0x16241f, 0xe3b04b); },
     },
     {
       name: 'Slate storm', body: 0x646c7e, accent: 0xc6e23a, trim: 0x22242f, wheel: 0x22242f, num: 90,
@@ -182,7 +200,7 @@ const LIVERIES = {
         plaque(P, 1.7, 0.4, 0.36, 0.28, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.42, hex(0x22242f)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.5, hex(0x22242f)); },
+      rear(P) { skirt(P, 0x22242f, 0xc6e23a); },
     },
   ],
   raiko: [
@@ -203,6 +221,13 @@ const LIVERIES = {
       front(P) {
         for (const [z, c] of [[-0.15, 0xd9342b], [0, 0x22305c], [0.15, 0x57b2d6]]) {
           P.rect(z - 0.06, 0, z + 0.06, 1, hex(c));
+        }
+      },
+      /* its three stripes come down over the tail, as they go over the roof */
+      rear(P) {
+        skirt(P, 0x22305c);
+        for (const [z, c] of [[-0.15, 0xd9342b], [0, 0x22305c], [0.15, 0x57b2d6]]) {
+          P.rect(z - 0.06, OPEN, z + 0.06, 1, hex(c));
         }
       },
     },
@@ -228,7 +253,11 @@ const LIVERIES = {
         plaque(P, 1.36, 0.36, 0.36, 0.28, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.33, hex(0x3a2350)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.5, hex(0x3a2350)); },
+      rear(P) {
+        skirt(P, 0x3a2350, CREAM);
+        petal(P, 0.3, 0.45, 0.05, 0.7, hex(0xf08fae));
+        petal(P, -0.42, 0.4, 0.04, 2.1, hex(0xf08fae));
+      },
     },
     {
       name: 'Kingfisher', body: 0x2467c4, accent: 0xff8a2b, trim: 0x182549, wheel: 0xff8a2b, num: 55,
@@ -245,7 +274,7 @@ const LIVERIES = {
         plaque(P, 1.3, 0, 0.4, 0.3, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 1, hex(0xff8a2b)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.5, hex(0x182549)); },
+      rear(P) { skirt(P, 0x182549, 0xff8a2b); },
     },
   ],
   okami: [
@@ -266,7 +295,11 @@ const LIVERIES = {
         }
         P.text(String(L.num), -0.5, 0, 0.5, hex(0x57d3e6), { turn: Math.PI / 2 });
         plaque(P, 1.5, 0, 0.42, 0.32, L.num, -Math.PI / 2);
+        for (const s of [1, -1]) {
+          P.fill([[-1.5, s * 0.5], [-2.5, s * 0.36], [-2.5, s * 0.56]], hex(0x57d3e6));
+        }
       },
+      rear(P) { skirt(P, 0x181a33, 0x57d3e6); },
     },
     {
       name: 'Wasabi', body: 0x9bcf3f, accent: 0x1f2a24, trim: 0x1f2a24, wheel: 0x2a2f34, num: 71,
@@ -281,12 +314,15 @@ const LIVERIES = {
       top(P, B, L) {
         P.fill([[2.5, -0.62], [0.6, -0.5], [0.6, 0.5], [2.5, 0.62]], hex(0x1f2a24));
         P.rect(-1.5, -0.4, 0.2, 0.4, hex(0x1f2a24));
-        P.rect(-2.5, -1.1, -1.7, 1.1, hex(0x1f2a24));
+        P.rect(-2.5, -0.4, -1.5, 0.4, hex(0x1f2a24));
+        for (let i = 0; i < 3; i += 1) {
+          both((s) => P.fill([[-1.7 - i * 0.18, s * 0.42], [-1.78 - i * 0.18, s * 0.42], [-1.96 - i * 0.18, s * 1.1], [-1.88 - i * 0.18, s * 1.1]], hex(0x1f2a24)));
+        }
         P.text(String(L.num), -0.55, 0, 0.5, hex(0x9bcf3f), { turn: Math.PI / 2 });
         plaque(P, 1.5, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
       front(P) { P.rect(-1.1, 0, 1.1, 0.4, hex(0x1f2a24)); },
-      rear(P) { P.rect(-1.1, 0, 1.1, 1, hex(0x1f2a24)); },
+      rear(P) { skirt(P, 0x1f2a24, CREAM); },
     },
     {
       name: 'Wisteria', body: 0x6c4bb4, accent: 0xf3b33e, trim: 0x261a45, wheel: 0xf3b33e, num: 5,
@@ -307,7 +343,7 @@ const LIVERIES = {
         P.text(String(L.num), -0.5, 0, 0.44, INK, { turn: Math.PI / 2 });
         plaque(P, 1.36, 0, 0.42, 0.32, L.num, -Math.PI / 2);
       },
-      rear(P) { P.rect(-1.1, 0, 1.1, 0.55, hex(0x261a45)); },
+      rear(P) { skirt(P, 0x261a45, 0xf3b33e); },
     },
   ],
 };
@@ -436,15 +472,61 @@ function topOf(P, B, L, W) {
   P.disc(r - 0.24, -0.26, 0.025, INK, 'matte');
 }
 
-/* The bottom of every back: the tunnels between their fins, the rain light,
- * the plate. */
-function diffuserArt(P, wide = 0.86) {
-  poly(P, [[-wide, 0.08], [wide, 0.08], [wide - 0.1, 0.34], [-wide + 0.1, 0.34]], '#1c1826', 'matte');
-  for (let i = -4; i <= 4; i += 1) {
-    P.line([[i * 0.17, 0.09], [i * 0.155, 0.33]], 0.018, '#5b5669', 'paint');
+/*
+ * WHAT EVERY BACK HAS, under the make's own lamps: the light along the edge of
+ * the deck, the shade under the hem, the box between the tyres with its bolts,
+ * the tunnels of the floor between their fins, the rain light.
+ */
+function tailArt(P, B, L, f, o) {
+  const top = f.belt(B.tail);
+  const mid = top + f.crown(B.tail);
+  /* the light on the deck's edge, bowed as the edge is */
+  const edge = (y) => (g) => {
+    g.moveTo(-1.05, y - (mid - top));
+    g.quadraticCurveTo(0, y + (mid - top), 1.05, y - (mid - top));
+  };
+  P.line(edge(mid - 0.012), 0.03, o.light, null);
+  P.line(edge(mid - 0.036), 0.009, INK, null);
+  /* the corners turn away from the light */
+  both((s) => P.fill([[s * 0.8, OPEN], [s * 1.1, OPEN], [s * 1.1, 1], [s * 0.86, 1]], INK, null, 0.16));
+  P.line([[-1.05, OPEN + 0.004], [1.05, OPEN + 0.004]], 0.016, INK);
+  P.rect(-0.62, OPEN - 0.05, 0.62, OPEN, INK, null, 0.35);
+  both((s) => {
+    P.line([[s * 0.562, 0], [s * 0.562, OPEN]], 0.022, INK);
+    P.disc(s * 0.51, 0.5, 0.013, '#c9c6d0');
+    P.disc(s * 0.51, 0.34, 0.013, '#c9c6d0');
+  });
+  /* the tunnels */
+  P.rect(-0.62, 0, 0.62, 0.3, '#1c1826', 'matte');
+  P.line([[-0.6, 0.3], [0.6, 0.3]], 0.014, '#8f8a9e', 'paint');
+  for (let i = -3; i <= 3; i += 1) {
+    P.line([[i * 0.18, 0.05], [i * 0.17, 0.29]], 0.02, '#6d677c', 'paint');
   }
-  P.rect(-0.05, 0.13, 0.05, 0.25, INK, 'matte');
-  P.rect(-0.036, 0.145, 0.036, 0.235, '#d8302c', 'tail');
+}
+
+/* The rain light, over the middle of the floor. */
+function rainLight(P, y = 0.36) {
+  P.rect(-0.075, y - 0.055, 0.075, y + 0.055, INK, 'matte');
+  for (let i = 0; i < 3; i += 1) {
+    P.rect(-0.06 + i * 0.042, y - 0.038, -0.027 + i * 0.042, y + 0.038, '#ff4336', 'tail');
+  }
+}
+
+/* A lamp: a dark housing with a line of light in it, its core paler. `A` the
+ * housing, `line` what is lit, `w` how thick. */
+function lampOf(P, A, line, w = 0.034) {
+  P.fill(A, '#1a1420', 'matte');
+  P.line(A, 0.018, INK, 'matte', true);
+  P.line(line, w * 1.9, '#8e1a20', 'tail');
+  P.line(line, w, '#ff4a3c', 'tail');
+  P.line(line, w * 0.3, '#ffd2b8', 'tail');
+}
+
+/* A name plate, across the box between the tyres. */
+function backPlate(P, str, y, half = 0.24, size = 0.085) {
+  P.rect(-half - 0.014, y - 0.056, half + 0.014, y + 0.056, INK, 'matte');
+  P.rect(-half, y - 0.043, half, y + 0.043, CREAM);
+  P.text(str, 0, y - 0.004, size, INK, { skew: -0.08 });
 }
 
 /* A dark mouth with a mesh in it. */
@@ -474,10 +556,12 @@ function mouthOf(P, A, y0, y1, half) {
  * ------------------------------------------------------------------ */
 
 /* The big wing: hung from two necks bent over its back, ends to it. */
-function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, foot = x + 0.42 } = {}) {
+function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, foot = x + 0.42, lip = 'body' } = {}) {
   blade(S, x, y, half, chord, 0.04, 0);
-  /* a second lip off its trailing edge, for a seam in the light */
-  S.box({ x: 'ink', y: 'accent', z: 'ink' }, [x - chord / 2 - 0.035, y + 0.052, -half], [x - chord / 2 - 0.01, y + 0.092, half]);
+  /* a second lip stood on its trailing edge: from behind it is all there is
+   * of the wing, so it is the colour the car is known by, with the light
+   * along the top of it */
+  S.box({ x: lip, y: 'white', z: 'ink' }, [x - chord / 2 - 0.035, y + 0.045, -half], [x - chord / 2 - 0.012, y + 0.112, half]);
   for (const s of [1, -1]) {
     const z = s * 0.36;
     const deck = Math.max(f.belt(foot) + f.crown(foot) * 0.6, 0.6) - 0.05;
@@ -496,18 +580,35 @@ function rearWing(S, B, f, y, { half = 0.93, chord = 0.33, x = B.tail + 0.08, fo
   }
 }
 
-/* The floor at the back, its fins, and what comes out over it. */
-function diffuser(S, B, f) {
+/* And from sixty metres: the blade, its lip, two ends and what holds it, and
+ * the floor's edge out at the front. */
+const farWing = (y, dx = 0.08) => (S, B, f) => {
+  const x = B.tail + dx;
+  S.box({ x: 'body', y: 'accent', z: 'ink' }, [x - 0.2, y + 0.03, -0.93], [x + 0.16, y + 0.1, 0.93]);
+  for (const s of [1, -1]) {
+    S.box('accent', [x - 0.24, y - 0.1, s * 0.935 - 0.012], [x + 0.2, y + 0.1, s * 0.935 + 0.012]);
+    S.box('ink', [x + 0.1, f.belt(B.tail), s * 0.36 - 0.02], [x + 0.2, y + 0.05, s * 0.36 + 0.02]);
+  }
+  S.box('accent', [B.nose - 0.3, 0.09, -0.82], [B.nose + 0.13, 0.12, 0.82]);
+};
+
+/* The floor at the back, its fins, and what comes out over it: between the
+ * tyres, not across them. */
+function diffuser(S, B) {
   const x = B.tail;
-  const w = f.half(x) - 0.05;
+  const w = B.open.z - 0.045;
   /* the ramp up under the tail, dark, its lip, and the fins inside it */
   S.quad('dark', [x + 0.55, 0.09, -w], [x + 0.55, 0.09, w], [x + 0.01, 0.25, w], [x + 0.01, 0.25, -w]);
   S.box({ x: 'carbon', y: 'carbon', z: 'ink' }, [x - 0.055, 0.232, -w], [x + 0.04, 0.256, w]);
   for (let i = -3; i <= 3; i += 1) {
     const z = i * (w / 3);
     const out = Math.abs(i) === 3 ? 0.05 : 0.02;
-    plate(S, [[x + 0.5, 0.085], [x - out, 0.145], [x - out, 0.236], [x + 0.1, 0.236]], z, 0.006, 'carbon');
+    plate(S, [[x + 0.5, 0.085], [x - out, 0.145], [x - out, 0.236], [x + 0.1, 0.236]], z, 0.006, Math.abs(i) === 3 ? 'accent' : 'carbon');
   }
+  /* the loop it is towed by, out at one side where a crane's hook finds it */
+  S.box('red', [x - 0.115, 0.36, 0.4], [x + 0.03, 0.385, 0.425]);
+  S.box('red', [x - 0.115, 0.36, 0.475], [x + 0.03, 0.385, 0.5]);
+  S.box('red', [x - 0.135, 0.36, 0.4], [x - 0.11, 0.385, 0.5]);
 }
 
 /* Two little wings a side at the front, and the turned up edge of the arch
@@ -577,7 +678,6 @@ function pipes(S, x, y, zs, r = 0.045) {
 
 function eyes(S, B) {
   S.box('red', [B.nose + 0.02, 0.21, -0.42], [B.nose + 0.13, 0.235, -0.36]);
-  S.box('red', [B.tail - 0.1, 0.4, 0.5], [B.tail + 0.02, 0.425, 0.56]);
 }
 
 /* The profile's curves are drawn with the axles at 1.33 and -1.33: moved to
@@ -628,11 +728,14 @@ function profile(id, S) {
     chin: 0.06,
     flare: 0.05,
     flareW: 0.075,
+    /* no bumper behind the back tyres: they are what a race car sits on */
+    open: { y: OPEN, z: 0.57 },
     track: [c.trackF / 2 - 0.02, c.trackR / 2 - 0.015],
-    wheel: { r: c.tyreR, width: 0.31, rim: 0.262, dish: 0.06, seg: 30, nut: 'red', ...S.wheel },
+    wheel: { r: c.tyreR, width: 0.31, rim: 0.262, dish: 0.06, seg: 30, nut: 'red', tread: 'tread', ...S.wheel },
     liveries: LIVERIES[id],
     art: S.art,
     extras: S.extras,
+    far: farWing(...S.high),
   };
 }
 
@@ -643,6 +746,7 @@ const BODIES = {};
 
 /* Low, all wedge, the cabin run forward and a tail with an engine in it. */
 BODIES.shiden = profile('shiden', {
+  high: [1.17],
   nose: 2.26, tail: -2.2, over: 1,
   deck: [[-2.2, 0.84], [-1.6, 0.9], [-0.8, 0.94], [0.2, 0.9], [0.95, 0.76], [1.33, 0.67], [1.8, 0.57], [2.1, 0.47], [2.26, 0.39]],
   wing: [[-2.2, 0.88], [-1.75, 0.94], [-1.33, 0.95], [-0.8, 0.88], [-0.2, 0.78], [0.5, 0.71], [1.0, 0.74], [1.33, 0.76], [1.75, 0.67], [2.05, 0.52], [2.26, 0.41]],
@@ -695,16 +799,21 @@ BODIES.shiden = profile('shiden', {
       });
       P.text('S', 0, 0.36, 0.04, CREAM);
     },
-    rear(P, B, L) {
-      poly(P, [[-0.8, 0.52], [0.8, 0.52], [0.84, 0.76], [-0.84, 0.76]], '#25212f', 'matte');
-      mouthOf(P, [[-0.4, 0.55], [0.4, 0.55], [0.44, 0.73], [-0.44, 0.73]], 0.54, 0.74);
+    rear(P, B, L, f, o) {
+      tailArt(P, B, L, f, o);
+      /* the engine behind a grille the width of the deck, and a bolt of
+       * light either side of it */
+      mouthOf(P, [[-0.4, 0.63], [0.4, 0.63], [0.46, 0.79], [-0.46, 0.79]], 0.62, 0.8);
+      P.line([[-0.42, 0.71], [0.42, 0.71]], 0.02, '#8f8a9e', 'paint');
       both((s) => {
-        const y = [[s * 0.5, 0.63], [s * 0.66, 0.63], [s * 0.82, 0.73], [s * 0.82, 0.68], [s * 0.7, 0.6], [s * 0.82, 0.54], [s * 0.76, 0.54], [s * 0.64, 0.6], [s * 0.5, 0.6]];
-        P.fill(y, '#ff4a3c', 'tail');
+        lampOf(P, [[s * 0.5, 0.64], [s * 0.66, 0.61], [s * 0.93, 0.62], [s * 0.93, 0.8], [s * 0.78, 0.8], [s * 0.54, 0.72]],
+          [[s * 0.55, 0.68], [s * 0.7, 0.695], [s * 0.85, 0.765]]);
+        P.line([[s * 0.7, 0.69], [s * 0.85, 0.65]], 0.03, '#ff4a3c', 'tail');
+        louvres(P, s * 0.44 + 0.06, 0.41, 2, 0.06, 0.03, 0.05);
       });
-      P.rect(-0.26, 0.4, 0.26, 0.51, CREAM);
-      P.text('SHIDEN', 0, 0.452, 0.085, INK, { skew: -0.1 });
-      diffuserArt(P);
+      backPlate(P, 'SHIDEN', 0.475);
+      P.disc(-0.09, 0.345, 0.075, INK, 'matte');
+      P.disc(0.09, 0.345, 0.075, INK, 'matte');
     },
   },
   extras(S, { f }) {
@@ -725,6 +834,7 @@ BODIES.shiden = profile('shiden', {
 
 /* A long bonnet, a mouth, and the driver over the back wheels. */
 BODIES.tengu = profile('tengu', {
+  high: [1.22],
   nose: 2.28, tail: -2.24, over: 1,
   deck: [[-2.24, 0.94], [-1.7, 0.97], [-1.0, 0.95], [0, 0.92], [0.5, 0.89], [1.0, 0.86], [1.5, 0.79], [1.95, 0.69], [2.18, 0.6], [2.28, 0.52]],
   wing: [[-2.24, 0.92], [-1.7, 0.96], [-1.33, 0.97], [-0.8, 0.9], [-0.2, 0.83], [0.5, 0.82], [1.0, 0.84], [1.33, 0.85], [1.75, 0.79], [2.1, 0.67], [2.28, 0.53]],
@@ -787,19 +897,22 @@ BODIES.tengu = profile('tengu', {
       });
     },
     rear(P, B, L, f, o) {
-      P.rect(-0.9, 0.7, 0.9, 0.86, INK, 'matte');
+      tailArt(P, B, L, f, o);
+      /* three bars a side, as a mask's teeth */
+      P.fill([[-0.92, 0.67], [0.92, 0.67], [0.92, 0.85], [-0.92, 0.85]], '#1a1420', 'matte');
+      P.line([[-0.92, 0.67], [0.92, 0.67], [0.92, 0.85], [-0.92, 0.85]], 0.018, INK, 'matte', true);
       both((s) => {
         for (let i = 0; i < 3; i += 1) {
-          P.fill([[s * (0.38 + i * 0.17), 0.725], [s * (0.5 + i * 0.17), 0.725], [s * (0.54 + i * 0.17), 0.835], [s * (0.42 + i * 0.17), 0.835]], '#e0372f', 'tail');
+          const x = 0.4 + i * 0.165;
+          P.fill([[s * x, 0.695], [s * (x + 0.125), 0.695], [s * (x + 0.165), 0.825], [s * (x + 0.04), 0.825]], '#9c1c20', 'tail');
+          P.fill([[s * (x + 0.018), 0.712], [s * (x + 0.112), 0.712], [s * (x + 0.143), 0.808], [s * (x + 0.05), 0.808]], '#ff4a3c', 'tail');
+          P.line([[s * (x + 0.045), 0.73], [s * (x + 0.075), 0.795]], 0.012, '#ffd2b8', 'tail');
         }
       });
-      P.text('TENGU', 0, 0.78, 0.1, CREAM, { skew: -0.12 });
-      gap(P, [[-0.8, 0.66], [0.8, 0.66]]);
-      P.rect(-0.27, 0.46, 0.27, 0.6, INK, 'matte');
-      P.rect(-0.255, 0.473, 0.255, 0.587, CREAM);
-      P.text(String(L.num), 0, 0.528, 0.1, INK, { skew: 0 });
-      both((s) => louvres(P, s * 0.72 + 0.1, 0.5, 3, 0.07, 0.035, 0.07));
-      diffuserArt(P);
+      P.text('TENGU', 0, 0.76, 0.115, CREAM, { skew: -0.12 });
+      both((s) => louvres(P, s * 0.43 + 0.1, 0.42, 3, 0.07, 0.035, 0.07));
+      backPlate(P, String(L.num), 0.485, 0.17, 0.1);
+      rainLight(P);
     },
   },
   extras(S, { f }) {
@@ -817,6 +930,7 @@ BODIES.tengu = profile('tengu', {
 /* Round at both ends, the round lamps stood up in the wings, and wide hips
  * with the engine between them. */
 BODIES.raiko = profile('raiko', {
+  high: [1.24, 0.1],
   nose: 2.18, tail: -2.32, over: 1,
   deck: [[-2.32, 0.7], [-1.95, 0.85], [-1.4, 0.95], [-0.6, 0.94], [0.3, 0.88], [0.8, 0.8], [1.2, 0.7], [1.6, 0.63], [1.92, 0.55], [2.1, 0.47], [2.18, 0.42]],
   wing: [[-2.32, 0.74], [-1.95, 0.89], [-1.5, 0.97], [-1.2, 0.965], [-0.7, 0.86], [-0.1, 0.76], [0.6, 0.76], [1.0, 0.82], [1.4, 0.835], [1.75, 0.775], [1.98, 0.65], [2.18, 0.45]],
@@ -865,17 +979,22 @@ BODIES.raiko = profile('raiko', {
       });
       P.text('RAIKO', 0, 0.38, 0.05, INK, { skew: 0 });
     },
-    rear(P, B, L) {
+    rear(P, B, L, f, o) {
+      tailArt(P, B, L, f, o);
       /* one bar of light from hip to hip */
-      P.rect(-0.95, 0.615, 0.95, 0.7, INK, 'matte');
-      P.rect(-0.85, 0.636, 0.85, 0.68, '#e0372f', 'tail');
-      both((s) => P.rect(s * 0.6, 0.628, s * 0.84, 0.688, '#ff5a48', 'tail'));
-      P.text('RAIKO', 0, 0.555, 0.09, INK, { skew: -0.1 });
-      both((s) => louvres(P, s * 0.68 + 0.1, 0.46, 3, 0.07, 0.035, 0.08));
-      P.rect(-0.25, 0.4, 0.25, 0.505, INK, 'matte');
-      P.rect(-0.235, 0.412, 0.235, 0.493, CREAM);
-      P.text(String(L.num), 0, 0.45, 0.08, INK, { skew: 0 });
-      diffuserArt(P, 0.8);
+      const bar = [[-0.95, 0.63], [0.95, 0.63], [0.95, 0.715], [-0.95, 0.715]];
+      P.fill(bar, '#1a1420', 'matte');
+      P.line(bar, 0.016, INK, 'matte', true);
+      P.rect(-0.88, 0.648, 0.88, 0.697, '#9c1c20', 'tail');
+      P.rect(-0.86, 0.658, 0.86, 0.687, '#ff4a3c', 'tail');
+      both((s) => {
+        P.rect(s * 0.58, 0.648, s * 0.86, 0.697, '#ff5a48', 'tail');
+        P.line([[s * 0.6, 0.673], [s * 0.84, 0.673]], 0.011, '#ffd2b8', 'tail');
+        louvres(P, s * 0.42 + 0.1, 0.42, 3, 0.07, 0.035, 0.07);
+      });
+      backPlate(P, 'RAIKO', 0.49);
+      P.disc(-0.075, 0.345, 0.075, INK, 'matte');
+      P.disc(0.075, 0.345, 0.075, INK, 'matte');
     },
   },
   extras(S, { f }) {
@@ -893,6 +1012,7 @@ BODIES.raiko = profile('raiko', {
 
 /* A square shouldered thing with a jaw. */
 BODIES.okami = profile('okami', {
+  high: [1.27],
   nose: 2.18, tail: -2.24, over: 1,
   deck: [[-2.24, 0.97], [-1.8, 1.0], [-1.0, 0.98], [0, 0.95], [0.7, 0.91], [1.3, 0.87], [1.85, 0.8], [2.08, 0.73], [2.18, 0.63]],
   wing: [[-2.24, 0.96], [-1.8, 1.0], [-1.33, 1.01], [-0.8, 0.94], [-0.2, 0.87], [0.6, 0.87], [1.0, 0.88], [1.33, 0.89], [1.8, 0.84], [2.06, 0.76], [2.18, 0.65]],
@@ -943,21 +1063,19 @@ BODIES.okami = profile('okami', {
         P.fill([[s * 0.56, 0.2], [s * 0.64, 0.4], [s * 0.5, 0.36]], hex(L.accent), 'paint');
       });
     },
-    rear(P, B, L) {
+    rear(P, B, L, f, o) {
+      tailArt(P, B, L, f, o);
       both((s) => {
-        const lamp = [[s * 0.42, 0.72], [s * 0.42, 0.86], [s * 0.96, 0.88], [s * 0.96, 0.7]];
-        poly(P, lamp, '#8a1c22', 'tail');
-        for (let i = 0; i < 3; i += 1) {
-          P.fill([[s * (0.47 + i * 0.15), 0.74], [s * (0.53 + i * 0.15), 0.74], [s * (0.6 + i * 0.15), 0.85], [s * (0.54 + i * 0.15), 0.85]], '#ff5a48', 'tail');
-        }
+        /* a claw round each corner */
+        lampOf(P, [[s * 0.44, 0.69], [s * 0.42, 0.87], [s * 0.94, 0.89], [s * 0.94, 0.66], [s * 0.72, 0.65]],
+          [[s * 0.5, 0.83], [s * 0.87, 0.845], [s * 0.86, 0.71], [s * 0.72, 0.7]], 0.036);
+        P.line([[s * 0.52, 0.755], [s * 0.75, 0.77]], 0.026, '#ff4a3c', 'tail');
+        louvres(P, s * 0.47 + 0.06, 0.45, 2, 0.06, 0.03, 0.06);
+        P.disc(s * 0.28, 0.36, 0.085, INK, 'matte');
       });
-      P.text('OKAMI', 0, 0.8, 0.1, CREAM, { ink: 0.012 });
-      gap(P, [[-0.8, 0.67], [0.8, 0.67]]);
-      P.rect(-0.27, 0.48, 0.27, 0.61, INK, 'matte');
-      P.rect(-0.255, 0.493, 0.255, 0.597, CREAM);
-      P.text(String(L.num), 0, 0.542, 0.095, INK, { skew: 0 });
-      both((s) => louvres(P, s * 0.72 + 0.1, 0.5, 3, 0.07, 0.035, 0.08));
-      diffuserArt(P);
+      P.text('OKAMI', 0, 0.79, 0.11, CREAM, { ink: 0.014 });
+      backPlate(P, String(L.num), 0.5, 0.17, 0.1);
+      rainLight(P, 0.375);
     },
   },
   extras(S, { f }) {
@@ -968,7 +1086,7 @@ BODIES.okami = profile('okami', {
     mirrors(S, B.to(0.34), 0.92, 0.8);
     diffuser(S, B, f);
     rearWing(S, B, f, 1.27);
-    pipes(S, B.tail - 0.02, 0.36, [-0.62, 0.62], 0.05);
+    pipes(S, B.tail - 0.02, 0.36, [-0.28, 0.28], 0.055);
     eyes(S, B);
   },
 });

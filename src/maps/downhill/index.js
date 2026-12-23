@@ -44,6 +44,7 @@
 import * as THREE from 'three';
 import { buildMap as buildBuilt } from '../built/index.js';
 import { uploadTraffic } from '../built/traffic.js';
+import { sendAll } from '../../render/sendall.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { mergeProps } from '../sunny/palette.js';
@@ -367,85 +368,6 @@ async function walk(map, shell, course, step) {
   cam.position.copy(from);
   cam.quaternion.copy(turned);
   cam.updateMatrixWorld(true);
-}
-
-/*
- * AND EVERYTHING SENT AT ONCE. What the walk's nine places did not see was
- * still sent to the GPU by the first frame that did, up to most of a megabyte
- * of a house in the middle of a run, and the riders with it at the finish.
- * So one frame has every mesh there is in it, whatever hides it, one
- * triangle of each: the buffers go now, and it costs a draw apiece.
- *
- * `only` is a group in the scene to send by itself, for what is hung in it
- * after the map is up. The lights stay as they are, because how many there
- * are is part of the program.
- */
-export function sendAll(renderer, scene, camera, target, only = null) {
-  const was = [];
-  const cut = new Map();
-  const masks = [];
-  if (only) {
-    const mine = new Set();
-    only.traverse((o) => mine.add(o));
-    scene.traverse((o) => {
-      if (!o.isLight && !mine.has(o)) {
-        masks.push([o, o.layers.mask]);
-        o.layers.mask = 0;
-      }
-    });
-  }
-  /* the shadows are nobody's business here: a pass with the scene masked out
-   * would leave an empty map behind for the next frame */
-  const shadows = renderer.shadowMap;
-  const { autoUpdate, needsUpdate } = shadows;
-  if (only) {
-    shadows.autoUpdate = false;
-    shadows.needsUpdate = false;
-  }
-  (only || scene).traverse((o) => {
-    if (o.isLight) {
-      /* one more light on is another program for everything it falls on */
-      return;
-    }
-    was.push([o, o.visible, o.frustumCulled, o.count]);
-    o.visible = true;
-    o.frustumCulled = false;
-    const g = o.geometry;
-    if (g && g.isBufferGeometry) {
-      if (!cut.has(g)) {
-        cut.set(g, [g.drawRange.start, g.drawRange.count]);
-        g.setDrawRange(0, 3);
-      }
-      if (o.isInstancedMesh) {
-        o.count = Math.min(1, o.instanceMatrix.count);
-      }
-    }
-  });
-  const prior = renderer.getRenderTarget();
-  try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-  } finally {
-    renderer.setRenderTarget(prior);
-    if (only) {
-      shadows.autoUpdate = autoUpdate;
-      shadows.needsUpdate = needsUpdate;
-    }
-    for (const [o, mask] of masks) {
-      o.layers.mask = mask;
-    }
-    for (const [o, visible, culled, count] of was) {
-      o.visible = visible;
-      o.frustumCulled = culled;
-      if (o.isInstancedMesh) {
-        o.count = count;
-      }
-    }
-    for (const [g, [start, count]] of cut) {
-      g.setDrawRange(start, count);
-    }
-  }
-  return cut.size;
 }
 
 export async function buildDownhill(id, name, docId, cardLens, shell, onProgress, options) {

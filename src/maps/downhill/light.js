@@ -662,6 +662,10 @@ function followed(half, tier, toSun, u) {
     depth.magFilter = THREE.LinearFilter;
     return { depth, rt: new THREE.WebGLRenderTarget(n, n, { depthTexture: depth, format: THREE.RedFormat }), m: new THREE.Matrix4() };
   });
+  /* what is drawn into beside the depth is never read: one for the two, which
+   * is four megabytes a phone keeps */
+  maps[1].rt.texture.dispose();
+  maps[1].rt.texture = maps[0].rt.texture;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 10);
   const inv = cam.matrixWorldInverse;
   const look = () => {

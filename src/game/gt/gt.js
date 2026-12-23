@@ -274,7 +274,7 @@ export class GtGame {
       dh.veil(this.fx.fx);
     }
     this.line = new DriveLine(env.scene, dh.quality);
-    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z));
+    this.director = new Director(dh.clear, (x, z) => dh.ground.floor(x, z), dh.lens);
     this.cockpit = null;
     this.mountTouch();
     /* a wheel set up on this machine before is woken; without one, nothing
@@ -853,6 +853,13 @@ export class GtGame {
   }
 
   quiet() {
+    /* the rivals hold an engine each as well, or it drones on over the menu
+     * and every race leaves thirty more nodes for the life of the page */
+    for (const o of this.others) {
+      if (o.sound) {
+        o.sound.dispose();
+      }
+    }
     for (const s of this.sounds.values()) {
       s.dispose();
     }
@@ -933,7 +940,7 @@ export class GtGame {
      * of smoke or the first look from the seat, where it is a late frame */
     this.seated();
     if (this.dh.warm) {
-      this.dh.warm();
+      this.dh.warm(this.cars.bikes[this.me].car.root);
     }
     this.t = 0;
     this.heatSaid = 0;
@@ -1169,6 +1176,12 @@ export class GtGame {
     }
     this.chaseGhost(c);
     this.fx.eye = this.cam;
+    this.fx.own = this.me;
+    if (!this.useQuat && !this.hands.back && this.driving) {
+      /* nobody's smoke is drawn over the car that is driven */
+      const p = this.cars.bikes[this.me].pose;
+      this.fx.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], this.cam);
+    }
     this.fx.frame(this.cars.bikes, this.byK, paused ? 0 : dt);
     this.line.frame(c, m.speed, this.speeds, this.prefs.line && this.prefs.help < MANUAL && !c.done, dt);
     this.lens(dt, paused);
@@ -1969,7 +1982,7 @@ export class GtGame {
       this.cars.show(b);
       if (c.free > 0) {
         /* put back, and nobody's to run into yet */
-        b.car.visible = blink(now);
+        b.hid = !blink(now);
       }
     }
     const b = this.cars.bikes[this.me];
@@ -3057,9 +3070,20 @@ export class GtGame {
       wheel.setPointerCapture(id);
       e.preventDefault();
     });
-    wheel.addEventListener('pointermove', (e) => {
+    /* A browser holds a move back to the next picture. Where it will say so
+     * as it happens (../../input/touchsticks.js) the wheels have it a picture
+     * sooner; what is drawn under the thumb can wait for the picture. */
+    const turn = (e) => {
       if (e.pointerId === id) {
         T.steer = clamp((e.clientX - x0) / 78, -1, 1);
+      }
+    };
+    if ('onpointerrawupdate' in window) {
+      wheel.addEventListener('pointerrawupdate', turn);
+    }
+    wheel.addEventListener('pointermove', (e) => {
+      if (e.pointerId === id) {
+        turn(e);
         nub.style.transform = `translateX(${T.steer * 52}px)`;
       }
     });

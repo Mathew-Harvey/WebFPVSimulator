@@ -29,7 +29,7 @@
  */
 
 import * as THREE from 'three';
-import { buildShell, buildWheel } from './body.js';
+import { buildFar, buildShell, buildWheel } from './body.js';
 import { bodyFor } from './cars-drift.js';
 import { carMaterial, paintCar } from './paint.js';
 
@@ -97,11 +97,16 @@ export function lerpPose(a, b, t, out) {
   return out;
 }
 
-let blobTex = null;
-let blobUse = 0;
-function blob() {
-  if (!blobTex) {
-    const n = 64;
+/*
+ * The shade a car stands in, 5.6 m by 2.9 of road. A car that sits on its
+ * tyres (`feet`, a profile's axles and tracks) has a darker patch under each of
+ * them, on the same sheet: it is what makes one look planted.
+ */
+const BLOBS = new Map();
+function blob(key, feet) {
+  let B = BLOBS.get(key);
+  if (!B) {
+    const n = feet ? 128 : 64;
     const d = new Uint8Array(n * n * 4);
     for (let y = 0; y < n; y += 1) {
       for (let x = 0; x < n; x += 1) {
@@ -112,17 +117,31 @@ function blob() {
         d[i] = 22;
         d[i + 1] = 16;
         d[i + 2] = 40;
-        d[i + 3] = Math.round(178 * k * k * (3 - 2 * k));
+        let a = 178 * k * k * (3 - 2 * k);
+        if (feet) {
+          const px = ((x + 0.5) / n - 0.5) * 5.6;
+          const pz = Math.abs((y + 0.5) / n - 0.5) * 2.9;
+          for (let w = 0; w < 2; w += 1) {
+            /* behind the wheel as much as under it, and out past its wall */
+            const ex = (px - feet[w][0] + 0.06) / 0.5;
+            const ez = (pz - feet[w][1]) / 0.3;
+            const q = Math.max(0, 1 - ex * ex * ex * ex - ez * ez * ez * ez);
+            a = Math.max(a, 226 * Math.min(1, q * 1.5));
+          }
+        }
+        d[i + 3] = Math.round(a);
       }
     }
-    blobTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
-    blobTex.colorSpace = THREE.SRGBColorSpace;
-    blobTex.minFilter = THREE.LinearFilter;
-    blobTex.magFilter = THREE.LinearFilter;
-    blobTex.needsUpdate = true;
+    const tex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    B = { tex, use: 0 };
+    BLOBS.set(key, B);
   }
-  blobUse += 1;
-  return blobTex;
+  B.use += 1;
+  return B.tex;
 }
 
 /* One shell and one wheel a body, shared by every car that wears it. */
@@ -133,7 +152,7 @@ function shapesOf(B, cabin) {
   if (!s) {
     const a = buildShell(B, { cabin });
     const w = buildWheel(B.wheel);
-    s = { shell: a.shell, wheel: w.wheel, triangles: a.triangles + w.triangles * 4, use: 0 };
+    s = { shell: a.shell, wheel: w.wheel, far: null, triangles: a.triangles + w.triangles * 4, use: 0 };
     SHAPES.set(key, s);
   }
   s.use += 1;
@@ -234,13 +253,16 @@ export class DrawnCar {
     this.wheels.receiveShadow = true;
     this.wheels.matrixAutoUpdate = false;
     this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
+    this.under = this.body.open ? this.body.id : '';
+    const T0 = this.body.track;
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
-      map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      map: blob(this.under, this.body.open ? [[this.body.axleF, T0[0]], [this.body.axleR, T0[1]]] : null), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.position.y = 0.025;
     this.shade.renderOrder = 1;
     this.root.add(this.lean, this.wheels, this.shade);
+    this.line = null;
     this.beam = null;
     if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
@@ -298,6 +320,95 @@ export class DrawnCar {
     u.uHot.value = p[25];
   }
 
+  /* Made ready to be drawn from far off, for whoever will ask for it. */
+  farReady() {
+    const s = this.shapes;
+    if (!s.far) {
+      s.far = buildFar(this.body).shell;
+    }
+    return s.far;
+  }
+
+  /* As it is seen from far off: one light shape, wheels and shade in it, or
+   * the whole of it again. */
+  from(far) {
+    const g = far ? this.farReady() : this.shapes.shell;
+    if (this.shell.geometry !== g) {
+      this.shell.geometry = g;
+      this.wheels.visible = !far;
+      this.shade.visible = !far;
+      if (this.line) {
+        this.line.visible = !far;
+      }
+    }
+  }
+
+  /*
+   * THE PEN, WHERE THERE IS NO PEN: the shell once more, two centimetres
+   * bigger and inside out, in one flat ink. What shows of it is what stands
+   * out past the car: a line round its edge. One draw, and nothing is read.
+   */
+  outline(on) {
+    if (on && !this.line) {
+      const from = this.shapes.shell;
+      const at = from.attributes.position;
+      const ix = from.index.array;
+      /* a corner that is two in the shell, for its crease, is pushed out as
+       * one here, or the line is open there */
+      const key = (i) => `${Math.round(at.getX(i) * 500)},${Math.round(at.getY(i) * 500)},${Math.round(at.getZ(i) * 500)}`;
+      const seen = new Map();
+      const to = new Uint32Array(at.count);
+      const pos = [];
+      for (let i = 0; i < at.count; i += 1) {
+        const k = key(i);
+        let q = seen.get(k);
+        if (q === undefined) {
+          q = pos.length / 3;
+          seen.set(k, q);
+          pos.push(at.getX(i), at.getY(i), at.getZ(i));
+        }
+        to[i] = q;
+      }
+      const nor = new Float32Array(pos.length);
+      const index = [];
+      for (let i = 0; i < ix.length; i += 3) {
+        const [a, b, c] = [to[ix[i]] * 3, to[ix[i + 1]] * 3, to[ix[i + 2]] * 3];
+        const e = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]];
+        const f = [pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]];
+        const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+        const l = Math.hypot(...n);
+        if (l < 1e-9) {
+          continue;
+        }
+        for (const v of [a, b, c]) {
+          nor[v] += n[0] / l;
+          nor[v + 1] += n[1] / l;
+          nor[v + 2] += n[2] / l;
+        }
+        index.push(c / 3, b / 3, a / 3);
+      }
+      for (let i = 0; i < nor.length; i += 3) {
+        const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+        for (let k = 0; k < 3; k += 1) {
+          pos[i + k] += (nor[i + k] / l) * 0.02;
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(index);
+      g.boundingSphere = from.boundingSphere.clone();
+      this.line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x17131f, fog: false }));
+      this.line.name = 'car line';
+      this.line.matrixAutoUpdate = false;
+      this.shell.add(this.line);
+    } else if (!on && this.line) {
+      this.line.removeFromParent();
+      this.line.geometry.dispose();
+      this.line.material.dispose();
+      this.line = null;
+    }
+  }
+
   set visible(on) {
     this.root.visible = on;
   }
@@ -307,6 +418,7 @@ export class DrawnCar {
   }
 
   dispose() {
+    this.outline(false);
     this.root.removeFromParent();
     this.map.dispose();
     this.material.dispose();
@@ -318,15 +430,19 @@ export class DrawnCar {
       this.beam.geometry.dispose();
       this.beam.material.dispose();
     }
-    blobUse -= 1;
-    if (blobUse <= 0 && blobTex) {
-      blobTex.dispose();
-      blobTex = null;
+    const under = BLOBS.get(this.under);
+    under.use -= 1;
+    if (under.use <= 0) {
+      under.tex.dispose();
+      BLOBS.delete(this.under);
     }
     this.shapes.use -= 1;
     if (this.shapes.use <= 0) {
       this.shapes.shell.dispose();
       this.shapes.wheel.dispose();
+      if (this.shapes.far) {
+        this.shapes.far.dispose();
+      }
       SHAPES.delete(this.key);
     }
   }

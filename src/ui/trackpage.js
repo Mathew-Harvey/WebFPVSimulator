@@ -141,7 +141,7 @@ function bikeBest(t) {
  * a place in front of them, and one that comes after it says which it is. */
 const SURF_BEST = 'webfpv.surf.best.v1';
 function surfBest(t) {
-  const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => (t.id === FREE.surf ? k.split('.').length === 2 : k.startsWith(`${t.id}.`))).map(([, v]) => Number(v) || 0);
+  const all = Object.entries(read(SURF_BEST, {})).filter(([k]) => k.startsWith(`${t.id === 'surf' ? '' : `${t.id}:`}heavy.`)).map(([, v]) => Number(v) || 0);
   const top = Math.max(0, ...all);
   return top > 0 ? { text: trf('Best heat {0}', top.toFixed(1)) } : null;
 }

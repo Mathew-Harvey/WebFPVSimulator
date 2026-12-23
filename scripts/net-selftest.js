@@ -45,6 +45,7 @@ import {
 } from '../src/net/link.js';
 import { Peers } from '../src/net/peers.js';
 import { RoomSession } from '../src/net/room.js';
+import { QUIET_MS } from '../src/game/rideround.js';
 import {
   CODE_RE, JOIN_TOKEN_MS, addressInRoom, addressOutOfRoom, craftForRoom, isBuiltInWorld, normaliseCode,
   readRoomAddress, roomUrl, takeJoinToken, worldParamsOf, writeJoinToken,
@@ -1290,6 +1291,20 @@ console.log('when things go wrong');
     check('a pilot who stops dead is drawn where they stopped, not carried on past it',
       Math.abs(drawn.px - 1.8) < 0.02, `drawn at ${drawn.px && drawn.px.toFixed(3)}, stopped at 1.800`);
     check('and that costs one pose at rest, no more', afterStop <= 1, `${afterStop} poses after the stop`);
+    /* A car waiting on the grid is not one that has gone: it is said again
+     * well inside the time a page takes an unheard one off the road in. */
+    let last = clock;
+    let longest = 0;
+    const before = sent.length;
+    for (let f = 0; f < 300; f += 1) {
+      clock += 1000 / 60;
+      if (parked.uplink(1.8, 0.1, 2, 0, 0, 0, 1, true, 0, 0x20)) {
+        longest = Math.max(longest, clock - last);
+        last = clock;
+      }
+    }
+    check('a rider at rest is said over and over, three times before they could be missed', longest > 0 && longest * 3 < QUIET_MS, `${Math.round(longest)} ms apart at most`);
+    check('at a few poses a second and no more', sent.length - before <= 20, `${sent.length - before} in 5 s`);
     parked.link.leave();
   }
 

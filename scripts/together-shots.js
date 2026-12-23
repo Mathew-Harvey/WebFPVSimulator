@@ -90,7 +90,7 @@
  *            race one starts for both, outlasts a film take, asks before it is
  *            started again, and race one of their next room starts for both
  *   ridemove a room moves from the circuit to the break with a driver in it,
- *            and a room of Goats at the break, where B gets nobody a board
+ *            and a room of Ribbon at the break, where B gets nobody a board
  *   cards    each game on the ground with friends from its own card, to the
  *            host out in it and a friend seeing them (cards-surf is one)
  *
@@ -5394,7 +5394,7 @@ async function sceneRounds() {
      * a line that has said nothing for seventy. */
     for (let i = 0; i < 4; i += 1) {
       board.kill('SIGUSR2');
-      await wait(600);
+      await wait(1000);
     }
     check('and is still on more than a minute later', await host.evaluate(`(${st}).phase`) === 'live' && await friend.evaluate(racing), JSON.stringify(await host.evaluate(st)));
     await host.tap('KeyG');
@@ -5423,7 +5423,7 @@ async function sceneRounds() {
     await friend.tap('KeyB');
     check('somebody who gets in while it is on is told so', await yes(friend, "/A race is on/.test((document.querySelector('#tg .tg-banner') || {}).textContent || '')", 25000));
     await picture(friend, 'late');
-    check('and the host, still racing, can start again without being asked', await (async () => {
+    check('and with nobody else in it, the host starts the next at one press', await (async () => {
       await host.until(`(window.__ui.roomInfo || {}).drift && window.__ui.roomInfo.drift.racing === false`, 8000).catch(() => {});
       await host.tap('KeyG');
       return yes(friend, `(${st}).n === 3`, 8000);
@@ -5453,7 +5453,7 @@ async function sceneRounds() {
  * same map has nothing to get into: its B took a player out of the match.
  */
 async function sceneRideMove() {
-  console.log('\nridemove: a room moves from the circuit to the break, and a room of Goats on the circuit');
+  console.log('\nridemove: a room moves from the circuit to the break, and a room of Ribbon at the break');
   const kite = bot('Kite Runner', 397);
   const room = await hostRoom(kite, {
     name: 'Track Hoppers', way: 'freestyle', game: 'drift', map: 'gtring', mapName: 'Ryusei Ring', scale: 100,
@@ -5477,14 +5477,14 @@ async function sceneRideMove() {
     await page.until('!window.__together().inRoom', 8000);
     await freshBoard();
     const other = await hostRoom(moss, {
-      name: 'Goat Ring', way: 'freestyle', game: 'herd', map: 'surf', mapName: 'Ryujin Point', scale: 100,
+      name: 'Ribbon Bay', way: 'freestyle', game: 'ribbon', map: 'surf', mapName: 'Ryujin Point', scale: 100,
     });
     await joinByCode(page, other.code);
     await page.until(`${T} && window.__together().inRoom && window.__mode === 'flight' && window.__ui.screen === 'flight'`, 30000);
     await wait(2500);
     await tapLoose(page, 'KeyB');
     await wait(1500);
-    check('in a room of Goats there, B takes nobody out of it', await page.evaluate('!window.__ride() && !window.__ui.riding'));
+    check('in a room of Ribbon there, B takes nobody out of it', await page.evaluate('!window.__ride() && !window.__ui.riding'));
     endChecks(page, /thumbs\/drift\.jpg|assets\/cover/);
   } catch (e) {
     failures += 1;

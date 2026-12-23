@@ -1,0 +1,86 @@
+/*
+ * tracks.js: every track of every game on the ground, in the order its page
+ * shows them (src/ui/trackpage.js), each as a player reads about it.
+ *
+ *   id      what the game and its lists call it
+ *   map     the map it is on (src/maps/registry.js)
+ *   name    ours, never a real place's
+ *   line    one plain sentence on what it is like
+ *   level   'Easy', 'Medium' or 'Hard'
+ *   facts   two or three short ones
+ *   art     its picture, when that is not assets/thumbs/<map>.jpg
+ *
+ * FREE is the one of each game the web has. The rest are the Steam edition's:
+ * the ones with a map of their own are not in the web's copy at all
+ * (`steamOnly` in the registry), and the ones on a map anybody may fly are
+ * locked to the game and not to the quad (src/share/steamlock.js). A map or
+ * a track a player made is in no list here and is never locked: the owner,
+ * 2026-12-23, "for user maps, and user created tracks drifting an driving
+ * should be available".
+ *
+ * It says nothing about how a track is driven, scored or built, and imports
+ * nothing, so the Steam repository's lists are made from it as it stands.
+ *
+ * This file is part of WebFPVSimulator.
+ *
+ * WebFPVSimulator is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at
+ * your option) any later version.
+ *
+ * WebFPVSimulator is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY, without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+export const FREE = Object.freeze({
+  car: 'gtring', drift: 'drift', bike: 'dhsteps', surf: 'surf',
+});
+
+export const TRACKS = Object.freeze({
+  car: [
+    {
+      id: 'gtring', map: 'gtring', name: 'Ryusei Ring', level: 'Easy', facts: ['2.6 km', '14 corners'], line: 'Flat out past the harbour, up through the shrine gates and back down to the sea. Start here.',
+    },
+    {
+      id: 'gtparco', map: 'gtparco', name: 'Parco Veloce', level: 'Medium', facts: ['5.8 km', '10 corners'], line: 'Long straights under the trees, three chicanes and a last corner that never ends.',
+    },
+    {
+      id: 'gteifelgp', map: 'gteifelgp', name: 'Eifelwald Short', level: 'Medium', facts: ['5.2 km', '15 corners'], line: 'A tight first corner, a long climb and room to race wheel to wheel all the way round.',
+    },
+    {
+      id: 'gtardennes', map: 'gtardennes', name: 'Ardennes', level: 'Hard', facts: ['7.0 km', '19 corners'], line: 'Down the hill, through the dip and flat out up the other side, blind over the top.',
+    },
+    {
+      id: 'gteifel', map: 'gteifel', name: 'Eifelwald', level: 'Hard', facts: ['20.8 km', '81 corners'], line: 'Old mountain road through the forest, and one long lap to remember it all.',
+    },
+  ],
+  drift: [
+    {
+      id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees. Start here.',
+    },
+    {
+      id: 'dock', map: 'dock', name: 'Kamome Wharf', level: 'Medium', facts: [], art: 'assets/gate/road-dock.jpg', line: 'Long slides between the containers, right by the water.',
+    },
+    {
+      id: 'ekimae', map: 'ekimae', name: 'Ekimae Drift', level: 'Hard', facts: [], art: 'assets/gate/road-ekimae.jpg', line: 'City streets with the walls close on both sides.',
+    },
+  ],
+  bike: [
+    {
+      id: 'dhsteps', map: 'dhsteps', name: 'Sakamichi Steps', level: 'Easy', facts: ['Harbour town'], line: 'Down the shrine stairs, along the rooftops and over the canal. Start here.',
+    },
+    {
+      id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
+    },
+  ],
+  surf: [
+    {
+      id: 'surf', map: 'surf', name: 'Ryujin Point', level: 'Medium', facts: ['Right hander'], line: 'Winter swell as tall as a temple, and a long wall to run along.',
+    },
+  ],
+});

@@ -52,6 +52,7 @@
  */
 
 import { MAP_BUILD_MS } from './build-cost.js';
+import { TRACKS_UNLOCKED } from '../steam/edition.js';
 
 export const MAPS = [
   {
@@ -298,6 +299,7 @@ export const MAPS = [
     id: 'dhridge',
     name: 'Raijin Ridge',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'A big mountain downhill line down a red rock ridge. Riders drop off the summit, down the slab, off the timber step down, over the fire road and the canyon, off the cliff and into the arena. Follow them down and film the big hits.',
     buildMs: MAP_BUILD_MS.dhridge,
     load: () => import('./downhill/ridge.js'),
@@ -343,6 +345,7 @@ export const MAPS = [
     id: 'gteifel',
     name: 'Eifelwald',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'The long one: twenty kilometres of old mountain road through the forest, over a hundred corners, two banked hairpins and one lap to remember it all. Race it, or fly the bridges and chase the cars down the hill.',
     buildMs: MAP_BUILD_MS.gteifel,
     load: () => import('./gtring/eifel.js'),
@@ -351,6 +354,7 @@ export const MAPS = [
     id: 'gtparco',
     name: 'Parco Veloce',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'A royal park, long straights under the trees, three chicanes and the last corner that never ends. The fastest lap in GT racing, with the old banking still crumbling in the woods.',
     buildMs: MAP_BUILD_MS.gtparco,
     load: () => import('./gtring/parco.js'),
@@ -359,6 +363,7 @@ export const MAPS = [
     id: 'gtardennes',
     name: 'Ardennes',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'Down the hill, through the dip and flat out up the other side, blind over the top. Seven kilometres of forest, valley and quick corners that the best drivers love most.',
     buildMs: MAP_BUILD_MS.gtardennes,
     load: () => import('./gtring/ardennes.js'),
@@ -367,6 +372,7 @@ export const MAPS = [
     id: 'gteifelgp',
     name: 'Eifelwald Short',
     mode: 'freestyle',
+    steamOnly: true,
     note: 'The modern circuit beside the old one: a tight first corner in front of the stands, a long climb, a fast last chicane, and room to race wheel to wheel all the way round.',
     buildMs: MAP_BUILD_MS.gteifelgp,
     load: () => import('./gtring/eifelgp.js'),
@@ -819,6 +825,31 @@ export const MAPS = [
     load: () => import('./concert/index.js'),
   },
 ];
+
+/*
+ * THE TRACKS ONLY THE STEAM EDITION HAS. The owner, 2026-12-23: "ensure the
+ * car racing games have at least 8 famouse tracks to try, with all but one
+ * locked behind steam same for bikes and surf spots". One word on an entry,
+ * `steamOnly`, says so, and on the web the entry is taken out of the list
+ * here, before anything has read it: a card, a link, a room or a saved
+ * setting that names one meets a map this copy does not have, which every
+ * one of them has always had an answer to, and nothing of it is ever
+ * fetched. ALL_MAPS keeps the lot, for a name to show and for the checks.
+ * What a player is told about one is src/share/steamlock.js.
+ */
+export const ALL_MAPS = Object.freeze([...MAPS]);
+if (!TRACKS_UNLOCKED) {
+  for (let i = MAPS.length - 1; i >= 0; i -= 1) {
+    if (MAPS[i].steamOnly) {
+      MAPS.splice(i, 1);
+    }
+  }
+}
+
+/* The entry of a map this copy leaves to the Steam edition, or null. */
+export function lockedMap(id) {
+  return (!TRACKS_UNLOCKED && ALL_MAPS.find((m) => m.id === id && m.steamOnly)) || null;
+}
 
 /* The house's document id (src/maps/house/yard.js), here so the stamps can
  * key the map without loading the house to find it (src/share/stamps.js). */

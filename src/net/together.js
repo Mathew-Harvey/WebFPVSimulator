@@ -61,6 +61,8 @@ import {
 } from './roombots.js';
 import { RoomSession } from './room.js';
 import { ROOM_MAX, STREAM_MAX, roomsUrl } from './link.js';
+import { lockedMap } from '../maps/registry.js';
+import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
 import { RoomRace, RACE_LAPS_MAX } from './roomrace.js';
 import { TOGETHER_CSS } from './togetherstyle.js';
 import {
@@ -385,7 +387,7 @@ function thumbOf(room) {
   if (!room || !room.map) {
     return '';
   }
-  if (isBuiltInWorld(room.map)) {
+  if (isBuiltInWorld(room.map) || lockedMap(room.map)) {
     return `assets/thumbs/${room.map === 'city' ? 'city' : room.map}.jpg`;
   }
   /* The Steam edition carries the board's maps and tracks as a shelf, with
@@ -1271,16 +1273,29 @@ export function createTogether(shell) {
    * the board. The Steam edition flies the worlds it ships and the board's
    * maps and tracks it carries as a shelf (src/steam/shelf.js in the Steam
    * repository answers the board's lists from it), and shows a room on any
-   * other greyed (the owner, 2026-10-25).
+   * other greyed (the owner, 2026-10-25). And the web leaves the mini
+   * games' other tracks to the Steam edition (src/share/steamlock.js), so a
+   * room on one of those is greyed here, with where to get it.
    */
   let shipped = null;
   let shippedLoading = null;
 
   function hasWorldNow(r) {
+    if (r && lockedMap(r.map)) {
+      return false;
+    }
     if (!STEAM_EDITION || !r || isBuiltInWorld(r.map)) {
       return true;
     }
     return Boolean(shipped && shipped.has(r.map));
+  }
+
+  /* The offer for a room's map this copy leaves to the Steam edition. */
+  function offerPlace(map) {
+    const at = lockedPlace(map);
+    if (at) {
+      offer({ game: at.game, track: map, free: false });
+    }
   }
 
   async function hasWorld(r) {
@@ -1374,7 +1389,7 @@ export function createTogether(shell) {
       return;
     }
     if (!flies) {
-      sheetCant('noWorld', { code: c, room: r });
+      sheetCant(lockedMap(r.map) ? 'steamWorld' : 'noWorld', { code: c, room: r });
       return;
     }
     if (r.n >= r.max) {
@@ -3458,12 +3473,16 @@ export function createTogether(shell) {
     const full = r.n >= r.max;
     const missing = !hasWorldNow(r);
     /* A map this copy lacks has no picture in it either. */
-    const pic = missing ? '' : thumbOf(r);
+    const pic = missing && !lockedMap(r.map) ? '' : thumbOf(r);
     return h(`button.room${full || missing ? '.is-full' : ''}`, {
       type: 'button',
       'data-k': `room-${r.code}`,
       on: {
         click: () => {
+          if (missing && lockedMap(r.map)) {
+            offerPlace(r.map);
+            return;
+          }
           if (missing) {
             toast('This room flies a map your copy does not have.', 'warn');
             return;
@@ -3484,7 +3503,7 @@ export function createTogether(shell) {
       h('h4', { text: r.name }),
       h('span.map', { text: `${r.mapName}${r.host ? ` · ${r.host} hosting` : ''}` }),
       h('div.tags', null,
-        missing ? tag('Not in your copy', 'slate') : null,
+        missing ? tag(lockedMap(r.map) ? 'On Steam' : 'Not in your copy', 'slate') : null,
         r.streamer ? tag('Streamer room', 'amber') : null,
         r.schoolSafe ? tag('School safe', 'mint') : null,
         (r.tags || []).map((t) => {
@@ -4275,6 +4294,8 @@ export function createTogether(shell) {
     busy: ['ROOMS ARE FULL', 'wow', () => 'Every room the board can hold is open right now. Try again soon.', 'solo'],
     offline: ["CAN'T REACH THE BOARD", 'oops', () => `Rooms need the internet. Your flight is fine: fly solo, and try again when you are back online.${steamLine('No internet at the field? The Steam edition runs race nights on a LAN.')}`, 'retry'],
     noWorld: ['NOT IN YOUR GAME', 'wow', (c) => `${c.room ? c.room.name : 'That room'} flies ${c.room && c.room.mapName ? c.room.mapName : 'a map'} that this copy of WebFPV does not have. Rooms on the maps and tracks in your game will work.`, 'lobby'],
+    steamWorld: ['THAT ONE IS ON STEAM', 'wow', (c) => `${c.room.name} is on ${c.room.mapName}, which is in webFPV on Steam. Ask the host for a track you both have, or go and get it.`, 'steam'],
+    steamMove: ['THAT ONE IS ON STEAM', 'wow', (c) => `${c.who} is taking the room to ${c.room.mapName}, which is in webFPV on Steam. This room stays open here for you and whoever else stays.`, 'steam'],
     noOnline: ['ROOMS ARE OFF', 'calm', () => 'This copy of WebFPV cannot go online, so rooms are off. Everything else works as it did.', 'solo'],
   };
 
@@ -4294,12 +4315,15 @@ export function createTogether(shell) {
     if (next === 'reload') {
       actions.push(btn('Reload', '', () => window.location.reload(), { 'data-k': 'reload', 'data-autofocus': true }));
     }
+    if (next === 'steam') {
+      actions.push(btn('Have a look', '', () => offerPlace(ctx.room.map), { 'data-k': 'steam', 'data-autofocus': true }));
+    }
     /* A room of the pilot's own that would not open has no shelf to go
      * back to: the map they picked is under this card. */
-    if (next === 'lobby' || (next === 'retry' && !ctx.again)) {
+    if (next === 'lobby' || (next === 'steam' && why !== 'steamMove') || (next === 'retry' && !ctx.again)) {
       actions.push(btn('Back to rooms', actions.length ? 'ghost' : '', () => { closeAll(); openLobby(lobbyWay); }, { 'data-k': 'lobby' }));
     }
-    actions.push(btn('Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
+    actions.push(btn(why === 'steamMove' ? 'Keep flying' : 'Fly solo', 'ghost', () => closeAll(), { 'data-k': 'solo' }));
     open('cant', () => scrimmed(h('div.card-mid.sheet.halftone', null,
       lettered(head, [INKS.cream, why === 'banned' || why === 'kicked' ? INKS.bail : INKS.amber], 44, 640),
       h('div.state-row', null, h('div.who', null, bust(why === 'kicked' || why === 'banned' ? (ctx.hostAvatar || store.avatar) : store.avatar, expr)), h('div.say', { text: say(ctx) })),
@@ -4712,6 +4736,16 @@ export function createTogether(shell) {
     if (!v || isHost()) {
       return;
     }
+    /* A map this copy does not have is not gone to: they would leave the
+     * room for one they cannot load. They are staying, and may look. */
+    if (go && !hasWorldNow(v)) {
+      if (lockedMap(v.map)) {
+        hideVoteSplash();
+        const host = pilot(v.host);
+        sheetCant('steamMove', { room: { map: v.map, mapName: v.mapName }, who: host ? host.handle : 'The host' });
+      }
+      return;
+    }
     session.link.answerVote(go);
     hideVoteSplash();
     infoForShell();
@@ -4779,24 +4813,30 @@ export function createTogether(shell) {
   function showVoteSplash(v, host, by, ms, key) {
     const who = host ? host.handle : 'The host';
     const keys = by === 'keys';
-    const how = {
+    const steam = Boolean(lockedMap(v.map));
+    const missing = !hasWorldNow(v);
+    const how = missing ? '' : {
       keys: 'Press Y to follow, N to stay.',
       touch: 'Tap Follow or Stay.',
       pad: 'Pause, then Room, to follow.',
     }[by] || 'Follow, or stay here.';
+    const goes = steam ? 'See it on Steam' : 'Follow';
     const pic = thumbOf({ map: v.map, way: room() ? room().way : 'freestyle' });
     voteBox.dataset.key = key;
     voteBox.replaceChildren(h('div.vsheet.sheet.halftone.amber-edge', { role: 'alertdialog', 'aria-label': `${who} is moving the room to ${v.mapName}` },
       h('span.kicker', { text: 'The host is changing the map' }),
-      lettered(`FOLLOW ${who.toUpperCase()}?`, [INKS.cream, INKS.amber], 44, 600),
+      lettered(missing ? `${who.toUpperCase()} IS OFF` : `FOLLOW ${who.toUpperCase()}?`, [INKS.cream, INKS.amber], 44, 600),
       h('div.vrow', null,
         pic ? h('div.vpic', { style: { backgroundImage: `url("${pic}")` } }) : null,
         h('div.vwords', null, h('b', { text: v.mapName }),
-          h('span', { text: `${who} is taking the room there. Stay and you keep flying here with whoever else stays.` }))),
+          h('span', {
+            text: missing ? `${steam ? 'That one is in webFPV on Steam.' : 'Your copy does not have that one.'} You keep flying here with whoever else stays.`
+              : `${who} is taking the room there. Stay and you keep flying here with whoever else stays.`,
+          }))),
       by === 'pad' ? null : h('div.btnrow', null,
-        btn(keys ? 'Follow  (Y)' : 'Follow', 'mint', () => answerVote(true), { 'data-k': 'vote-go' }),
+        missing && !steam ? null : btn(keys ? `${goes}  (Y)` : goes, 'mint', () => answerVote(true), { 'data-k': 'vote-go' }),
         btn(keys ? 'Stay  (N)' : 'Stay', 'ghost', () => answerVote(false), { 'data-k': 'vote-stay' })),
-      h('small.vhow', { text: `${how} Say nothing and you stay.` }),
+      how ? h('small.vhow', { text: `${how} Say nothing and you stay.` }) : null,
       h('div.vbar', null, h('i', { style: { animationDuration: `${Math.round(ms)}ms` } }))));
     voteBox.hidden = false;
     clearTimeout(voteTimer);
@@ -4993,7 +5033,7 @@ export function createTogether(shell) {
     }
     const mine = myAnswer(v);
     return [
-      btn(mine === true ? `Going to ${v.mapName}` : `Go to ${v.mapName}`, mine === true ? 'mint' : 'ghost', () => answerVote(true), { 'data-k': 'vote-go' }),
+      hasWorldNow(v) || lockedMap(v.map) ? btn(lockedMap(v.map) ? `${v.mapName} is on Steam` : mine === true ? `Going to ${v.mapName}` : `Go to ${v.mapName}`, mine === true ? 'mint' : 'ghost', () => answerVote(true), { 'data-k': 'vote-go' }) : null,
       btn(mine === false ? 'Staying here' : 'Stay here', mine === false ? 'sakura' : 'ghost', () => answerVote(false), { 'data-k': 'vote-stay' }),
     ];
   }
@@ -6930,6 +6970,13 @@ export function createTogether(shell) {
   function pollPad(nav, nowMs) {
     if (!nav) {
       return false;
+    }
+    /* The Steam offer over a sheet reads the pad itself; the sheet under it
+     * waits for the sticks to rest again. */
+    if (offerOpen()) {
+      padWait = true;
+      padPrev = { ...nav };
+      return true;
     }
     if (modal.hidden && overviewing) {
       overviewPad(nav);

@@ -58,3 +58,32 @@ A game keeps the pad buttons it has if changing them would hurt the feel. The ke
 ## The look
 
 Cream paper, ink border of 5, hard ink shadow of 10, one degree of tilt. Titles in 900 italic. Amber is the thing to press, mint is a best or a post, sakura is where the cursor is, red is the tag. No hatching. No grey glass panels over a game.
+
+## Tracks, the Steam lock and the teasers
+
+The owner, 2026-12-23: each game has at least eight tracks, all but one locked
+behind Steam on the web; a locked one, picked, plays a teaser video and prompts
+for the Steam game; the eight are accurate copies of real famous places under
+our own names; and maps and tracks players made are never locked.
+
+- `src/maps/tracks.js` lists every track of each game in the order its page
+  shows them, and `FREE` names the web's one. A new track is a registry entry
+  with `steamOnly: true` and one line here. It imports nothing.
+- On the web a `steamOnly` map is not in `MAPS` at all, so no card, link, room
+  or saved setting can load one. `ALL_MAPS` has the lot, `lockedMap(id)` says
+  whether an id is one. On a checkout `?unlock=1` or `?edition=steam` opens
+  them, for the checks. Neither does anything on a public address.
+- `src/share/steamlock.js`: `locked(game, track)`, `tracksOf(game)`, `artOf(t)`,
+  `slip()` (the "On Steam" mark), `LOCKED_GO` (the yellow button's words) and
+  `offer({ game, track, free })`, which resolves 'free' when the player asks for
+  the free track and '' for Back. The games are 'car', 'drift', 'bike', 'surf'.
+- `src/ui/trackpage.js` is the one picker, for all four games.
+- The world lists on the web are the free track's only. Steam has two for each
+  track, Assisted and Manual.
+- A teaser is `assets/teasers/<track id>.mp4`: 8 seconds, silent, 960 by 540, 30
+  frames a second, H.264, no larger than 1.6 MB, best under 1 MB. It is the game
+  itself, on High, with nothing written on it and no instruments: three or four
+  cuts, the place's most famous corner, wave or drop among them, and the first
+  and last frames both good stills. It is fetched when its track is picked and
+  never before. The Steam edition does not carry them.
+- `npm run check:steamlock` holds all of that, and `-- --teasers` the videos.

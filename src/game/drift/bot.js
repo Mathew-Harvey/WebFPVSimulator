@@ -394,7 +394,7 @@ export function planOf(C, skill) {
  * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
+  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, drop: 1.8, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
   mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, go: 1, lift: 0.14, push: 0.12,
   crook: 0.35, edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
   lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, out: 2, floor: 0.2,
@@ -552,7 +552,7 @@ export class DriftBot {
        * that is let go for a metre is not there for the rest of the bend */
       const bear = dir * (plan.line[iT] * v * v - pull * H.share - tip);
       const most = clamp(H.most + (bear - 5) * H.more, H.least, 1);
-      const ask = Math.min(most, Math.abs(want) * clamp(1 + (miss > 0 ? miss : Math.min(0, miss + H.dead)) * H.angle, H.low, 1.4));
+      const ask = Math.min(most, Math.abs(want) * clamp(1 + (miss > 0 ? miss * H.angle : Math.min(0, miss + H.dead) * H.drop), H.low, 1.4));
       /* what the car would have to be turning at to come to that angle */
       const rate = have / Math.max(v, 4) + clamp(ask - out, -0.5, 0.5) * H.come;
       const held = dir * clamp(H.hold + (rate - dir * car.yawRate) * H.turn + (ask - out) * H.near, -1, 1);
@@ -601,6 +601,9 @@ export class DriftBot {
       const flat = FLAT[0] - FLAT[1] * a;
       gas = ask < mid ? 0.5 * clamp((ask - shut) / (mid - shut), 0, 1) : 0.5 + 0.5 * clamp((ask - mid) / Math.max(0.5, flat - mid), 0, 1);
       brake = clamp((shut - ask) / STOP, 0, 0.4);
+      /* turning in harder than it wants to, and only a little fast: a dab of
+       * brake there turns it in harder still, and the gas pushes it out */
+      brake *= 1 - clamp((-miss - 0.1) / 0.2, 0, 1) * clamp((3 - over) / 2, 0, 1);
       /* less gas is more in a low gear; and the line comes before the speed,
        * more so when it is the outside of the bend that is running out */
       gas *= clamp(0.3 + 0.035 * v, 0.55, 1.2);

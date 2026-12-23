@@ -658,5 +658,11 @@ export default [
 "{0} is still open.",
 "Code {0}.",
 "Loading {0}",
-"{0}, Seated"
+"{0}, Seated",
+"You are {0} ahead. Stay close and it is yours.",
+"You are {0} behind. Sit on their door to win it back.",
+"Your flag: {0}",
+"The board keeps no runs for {0}, so a run flown there stays here.",
+"{0} is for driving. The cars use it and the quad does not, unless you choose it here.",
+"{0} are for driving. The cars use them and the quad does not, unless you choose one here."
 ];

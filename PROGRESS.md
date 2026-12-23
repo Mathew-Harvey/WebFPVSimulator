@@ -80732,3 +80732,10 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Found while writing the Steam smoke for the hills: both car games have a Track row on their set up page and the bikes had none, so changing hill meant leaving to the menu. `src/game/ride.js` has the same row now: turned a hill at a time where there is more than one to ride (Steam), and opened onto the page of every hill, locked ones with their film and offer (web). Ride goes to the picked hill and stands at its gate, with no second set up page. The Leaderboard button asks for the picked hill's times. None in a room, whose hill is the host's.
 - Checks: `minigames-check --only=ridetrack` is new (web and Steam, 844 by 390), and ride, rideedges, ridetouch, rideloads, fit and pattern pass, with `check:ride` 333. An Escape in the first moment after the page opens can be missed; one a moment later is not.
 - Latency: no change. The row is drawn only while the set up page is up.
+
+## 2026-12-23: drift's last round joined, and the words nobody had translated
+
+- The drift branch at 0d4e64b7, already joined with this one, fast forwarded: its record above and in the drift entries. The new art style's grade no longer turns a bright sun green on the hills, circuits and drift places.
+- Every string the release added was listed against main (`extract` of both trees), put through `tr()` as the page would, and what still came back English was translated: 113 strings, among them the live races panel, the drift cars in the builders, the second run of a battle, the sections of the first two hills, the note about a wheel on the Stick help page. Nine languages, machine drafts. Names of tracks and cars stay as they are.
+- `scripts/teasers/dhours.json`: the last cut of Pic de l'Ours had a post across the rider; filmed again from further up.
+- Latency: no change. Words and films.

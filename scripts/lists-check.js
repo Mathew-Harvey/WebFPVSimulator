@@ -191,7 +191,7 @@ try {
     await loaded();
     const seen = await ev(`const out = []; for (let i = 0; i < ${listsOf(game).length}; i += 1) { out.push(document.querySelector('.gl .gs-row > b').innerText.replace(/\\s+/g, ' ')); document.querySelectorAll('.gl .gs-row button')[1].click(); } return out;`);
     const want = listsOf(game);
-    check(`${game}: all ${want.length} lists of its ${TRACKS[game].length} tracks are there`, new Set(seen).size === want.length && want.every((l) => seen.some((s) => s.startsWith(l.name) && s.includes(l.part))), seen.join(' | '));
+    check(`${game}: all ${want.length} lists of its ${TRACKS[game].length} tracks are there`, new Set(seen).size === want.length && want.every((l) => seen.some((s) => s.startsWith(l.name))), seen.join(' | '));
     await page.tap('Escape');
     await until("return !document.querySelector('.gl');");
   }

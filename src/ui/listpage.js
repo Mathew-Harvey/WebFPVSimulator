@@ -253,9 +253,6 @@ export function openLists({ list = '', way = 'assist' } = {}) {
       const best = bestOn(l, LIST_WAYS[at.way][0]);
       const part = got && got[scopes[at.scope][0]];
       head.replaceChildren(make('span', '', l.name));
-      if (l.part) {
-        head.append(make('span', '', l.part));
-      }
       body.rows.replaceChildren();
       foot.replaceChildren();
       const say = (text) => body.rows.append(make('p', '', text));
@@ -320,7 +317,7 @@ export function openLists({ list = '', way = 'assist' } = {}) {
         locked: shut1,
         rows: [
           {
-            name: 'Track', value: l.name, small: l.part, turn: (d) => { at.list = round(at.list, d, lists.length); },
+            name: 'Track', value: l.name, turn: (d) => { at.list = round(at.list, d, lists.length); },
           },
           {
             name: 'Help', value: LIST_WAYS[at.way][1], turn: (d) => { at.way = round(at.way, d, LIST_WAYS.length); },

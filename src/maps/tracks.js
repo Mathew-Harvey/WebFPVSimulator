@@ -144,7 +144,31 @@ export const TRACKS = Object.freeze({
   ],
   surf: [
     {
-      id: 'surf', map: 'surf', name: 'Ryujin Point', level: 'Medium', facts: ['Right hander'], line: 'Winter swell as tall as a temple, and a long wall to run along.',
+      id: 'surf', map: 'surf', name: 'Ryujin Point', level: 'Medium', facts: ['Right hander', 'Four storeys tall', 'Long wall'], line: 'Winter swell as tall as a temple, and a long wall to run along.',
+    },
+    {
+      id: 'surfcannon', map: 'surfcannon', name: 'Cannon Reef', level: 'Medium', facts: ['Left hander', 'Two storeys tall', 'Square barrel'], line: 'A stone\'s throw off a beach full of people: square, quick and hollow from end to end.',
+    },
+    {
+      id: 'surfbank', map: 'surfbank', name: 'Hundred Mile Bank', level: 'Medium', facts: ['Right hander', 'Six storeys tall', 'Longest ride'], line: 'The top of a drowned mountain, far out of sight of land, and the longest ride of them all.',
+    },
+    {
+      id: 'surfforte', map: 'surfforte', name: 'Forte Grande', level: 'Medium', facts: ['Right hander', 'Seven storeys tall', 'Big drop'], line: 'The tallest wave of all, and white water as big as a house that never tires.',
+    },
+    {
+      id: 'surffog', map: 'surffog', name: 'Foghorn Ledge', level: 'Hard', facts: ['Right hander', 'Five storeys tall', 'Big drop'], line: 'Cold grey water, a drop straight off the ledge, then the rocks.',
+    },
+    {
+      id: 'surfniho', map: 'surfniho', name: 'Niho Nui', level: 'Hard', facts: ['Right hander', 'Six storeys tall', 'Fast wall'], line: 'A fast steep wall with the wind up its face, and a bowl at the end that goes square.',
+    },
+    {
+      id: 'surfbanshee', map: 'surfbanshee', name: 'Banshee Head', level: 'Hard', facts: ['Left hander', 'Four storeys tall', 'Thick barrel'], line: 'A winter storm on a slab of rock, twice as thick as it is tall.',
+    },
+    {
+      id: 'surfmotu', map: 'surfmotu', name: 'Motu Mana', level: 'Hard', facts: ['Left hander', 'Two storeys tall', 'Long barrel'], line: 'It does not break, it folds: one thick glass barrel over live coral.',
+    },
+    {
+      id: 'surfstair', map: 'surfstair', name: 'Devil\u2019s Stair', level: 'Hard', facts: ['Right hander', 'Three storeys tall', 'Steps in the face'], line: 'The face drops away in steps halfway down. Take them in the air and land in the barrel.',
     },
   ],
 });
@@ -154,22 +178,24 @@ export const TRACKS = Object.freeze({
  * its Games tab, src/ui/listpage.js here, and Steam's), made from the tracks
  * above, so a new track has its lists with its one line and nothing else is
  * typed anywhere but the time nothing honest is under. A track has one list,
- * under its own id, held twice: with help and without. The exceptions are the
- * lists that were here before the rule: Ryujin Point's are its three sizes of
- * wave, and a drift on the yard everybody has. `part` is what a list is of
- * where it is not of the whole track, and `run` what the drift game calls that
- * stretch of road.
+ * under its own id, held twice: with help and without. Ryujin Point's is under
+ * the name it had when each size of its waves had one: the size that counts
+ * kept its list, and the other two are for practice, as they are at every
+ * spot. The drift has one more, on the yard everybody has. `part` is what a
+ * list is of where it is not of the whole track, and `run` what the drift game
+ * calls that stretch of road.
  */
 export const LIST_WAYS = Object.freeze([['assist', 'Assisted'], ['manual', 'Manual']]);
 /* The two games judges mark: more is better. The other two are timed. */
 const JUDGED = ['drift', 'surf'];
-const SIZES = { surf: [['surf-clean', 'Clean'], ['surf-heavy', 'Heavy'], ['surf-giant', 'Giant']] };
-const YARD = { id: 'built', map: 'built', name: 'Hibari Yard', part: '' };
+const LIST_OF = { surf: 'surf-heavy' };
+const YARD = { id: 'built', map: 'built', name: 'Hibari Yard' };
 
 export function listsOf(game) {
-  const out = (TRACKS[game] || []).flatMap((t) => (SIZES[t.id] || [[t.id, t.run ? t.run[0] : '']]).map(([id, part]) => ({
-    id, map: t.map, name: t.name, part, track: t.id, ...(t.run ? { run: `${t.id}:${t.run[1]}-${t.run[2]}` } : null),
-  })));
+  const out = (TRACKS[game] || []).map((t) => ({
+    id: LIST_OF[t.id] || t.id, map: t.map, name: t.name, part: t.run ? t.run[0] : '', track: t.id,
+    ...(t.run ? { run: `${t.id}:${t.run[1]}-${t.run[2]}` } : null),
+  }));
   return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
     ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,
   }));

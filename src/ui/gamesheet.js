@@ -117,7 +117,7 @@ const CSS = `
 .gs.is-two .gs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
 /* a finger is no smaller for the page being tight */
 @media (pointer: coarse) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row.is-more.is-more button { min-height: 44px; } .gs .gs-acts button { min-height: 44px; } }
-@media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
+@media (max-width: 480px) { .gs .gs-row button, .gs.is-tight .gs-row button { height: 44px; } .gs .gs-row button.gs-open { height: auto; min-height: 44px; } .gs-paints { gap: 3px; } .gs-paints i { border-width: 2px; } }
 /* three white buttons across it: the longest word ran out over the edge of its own */
 @media (max-width: 480px) { .gs .gs-more button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 15px); } }
 /* four white buttons across a phone cut the word on the third */
@@ -273,6 +273,7 @@ let unfolded = false;
  *   line   one line about it, or nothing
  *   bars   [[name, 0 to 1, colour]], or nothing
  *   best   the player's best here, in words, or nothing
+ *   say    what has to be known before it starts, there on every window
  *   rows   [{ name, value, small, paints: [css], paint: index, turn(d), open }]
  *          `open` is what pressing the value does, where there is a page of
  *          them to look at: the arrows still turn the row, and a row with
@@ -389,6 +390,9 @@ export class SetupSheet {
     if (s.best && !this.first) {
       out.push(make('p', 'gs-line', s.best));
     }
+    if (s.say) {
+      out.push(make('p', 'gs-line is-said', s.say));
+    }
     const rows = make('div', 'gs-rows');
     s.rows.forEach((r, i) => {
       const row = make('div', `gs-row${i === this.at ? ' is-on' : ''}`);
@@ -489,6 +493,9 @@ export class SetupSheet {
 
   settle(top) {
     this.fit();
+    /* and once more when the page's watcher has put it in the player's own
+     * language, which is longer than English more often than not */
+    requestAnimationFrame(this.fitted);
     this.el.scrollTop = top;
     const on = this.el.querySelector('.gs-row.is-on');
     if (on && this.el.classList.contains('is-low')) {

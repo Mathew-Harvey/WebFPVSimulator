@@ -97,14 +97,14 @@ console.log('rides: one number, wherever it is read');
   kept.set('webfpv.gt.best.v1.shiden', JSON.stringify({ t: 119.97, splits: [] }));
   kept.set('webfpv.gt.best.v1.okami', JSON.stringify({ t: 121.2, splits: [] }));
   kept.set('webfpv.downhill.best2.dhsteps.assist', JSON.stringify({ ms: 121340, splits: [1], crashes: 2 }));
-  kept.set('webfpv.surf.best.v1', JSON.stringify({ 'heavy.assist': 17.2, 'clean.manual': 9.9 }));
+  kept.set('webfpv.surf.best.v1', JSON.stringify({ 'heavy.assist': 17.2, 'clean.manual': 9.9, 'surfmotu:heavy.manual': 14.1, 'surfmotu:giant.manual': 18 }));
   kept.set('webfpv.drive.best.v1.gtring:2.assist', JSON.stringify({ total: 71 }));
   kept.set('webfpv.drive.best.v1.drift', JSON.stringify({ total: 58 }));
   const on = (id, way) => { const l = listById(id); const v = bestOn(l, way); return v ? sayValue(l, valueOf(v)) : ''; };
   const c = cardBests(FREE.car);
   check('the card says the lap the results have', c['mg-gtring'] === `lap ${on('gtring', 'assist')}, Ryusei Ring` && on('gtring', 'assist') === '1:59.970', c['mg-gtring']);
   check('and the run', c['mg-dhsteps'] === `ride ${on('dhsteps', 'assist')}, Sakamichi Steps` && on('dhsteps', 'assist') === '2:01.340' && bestOn(listById('dhsteps'), 'assist').crashes === 2, c['mg-dhsteps']);
-  check('and the heat, of the size it was', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}` && on('surf-heavy', 'assist') === '17.2' && on('surf-clean', 'manual') === '9.9' && !on('surf-clean', 'assist'), c['mg-surf']);
+  check('and the heat, on the waves that count, and says where', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}, Ryujin Point` && on('surf-heavy', 'assist') === '17.2' && !on('surf-heavy', 'manual') && on('surfmotu', 'manual') === '14.1', c['mg-surf']);
   check('and the drift, on any road', c['mg-drive'] === 'run 71.0' && on('drift', 'manual') === '58.0' && !on('drift', 'assist'), c['mg-drive']);
   check('nothing played is nothing said', !on('gteifelgp', 'manual') && !c['mg-dhridge']);
   kept.clear();
@@ -245,7 +245,8 @@ if (!boardDir) {
         check('a phone number is not a name, and is said to be the name', phone?.code === 'NAME' && /phone number/.test(phone.message), phone?.message);
         const soon = await postRide({ ...sam, hill: 'gtring', ms: 53999 }, at).then(() => null, (e) => e);
         check('a lap no car could do is refused, and says track', /track/.test(soon?.message || '') && !/course/.test(soon?.message || ''), soon?.message);
-        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 201 })));
+        check('more marks than there are is refused', /not a score/.test(await third({ hill: 'surf-heavy', mode: 'manual', points: 201 })));
+        check('the waves for practice have no list', /not a list/.test(await third({ hill: 'surf-giant', mode: 'manual', points: 150 })));
         /* THE ONE AN ADMIN TOOK OFF: the browser still has it as its best. */
         const off = await fetch(`${at}/api/rides/${seen.mine.id}/remove`, { method: 'POST', headers: { authorization: 'Bearer rides-selftest-rides-selftest-rides' } });
         owe(sam);

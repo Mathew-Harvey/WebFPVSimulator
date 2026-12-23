@@ -50,6 +50,9 @@ import { Tarmac } from './tarmac.js';
 import { Cabin } from './cabin.js';
 import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
+import {
+  seatView, setSeat, seatRows, seatKey, dress,
+} from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
@@ -125,7 +128,7 @@ const write = (k, v) => {
 };
 function prefs() {
   const p = read(PREFS, {}) || {};
-  return {
+  const out = {
     car: CARS.includes(p.car) ? p.car : CARS[0],
     livery: Number.isFinite(p.livery) ? p.livery : 0,
     mode: MODES.some((m) => m[0] === p.mode) ? p.mode : 'run',
@@ -138,11 +141,36 @@ function prefs() {
     ring: typeof p.ring === 'string' ? p.ring : '',
     /* the driver's seat: how wide it sees, up and down, in degrees; how much
      * the head turns into a slide; whether the wheel is drawn */
-    wide: Number.isFinite(p.wide) ? clamp(p.wide, 28, 90) : 64,
     glance: Number.isFinite(p.glance) ? clamp(p.glance, 0, 1) : 0.5,
-    bare: p.bare === true,
     sat: p.sat === true,
   };
+  /* How wide it sees and whether the wheel is drawn are the seat's, shared
+   * with the other car game (src/car/seatview.js); the wheel page reads and
+   * sets them here as it always has. Not written with the rest. */
+  const S = seatView();
+  if ((p.wide !== undefined && !S.fov && Number.isFinite(p.wide) && p.wide !== 64) || p.bare === true) {
+    if (p.wide !== undefined && !S.fov && Number.isFinite(p.wide) && p.wide !== 64) {
+      setSeat({ fov: clamp(p.wide, 28, 90) });
+    }
+    if (p.bare === true && S.wheel) {
+      setSeat({ wheel: false });
+    }
+    /* once: what was carried over is let go of here */
+    write(PREFS, out);
+  } else if (p.wide !== undefined || p.bare !== undefined) {
+    write(PREFS, out);
+  }
+  Object.defineProperties(out, {
+    wide: {
+      get: () => seatView().fov || 64,
+      set: (v) => setSeat({ fov: clamp(v, 28, 90) }),
+    },
+    bare: {
+      get: () => !seatView().wheel,
+      set: (v) => setSeat({ wheel: !v }),
+    },
+  });
+  return out;
 }
 
 /* One car on the course: its physics, its place, its contact, its pose. */
@@ -740,6 +768,7 @@ export class Drive {
     });
     const w = this.wheel;
     const set = Boolean(w && w.ready);
+    rows.push(...seatRows(64));
     if (!this.hasTouch || set) {
       rows.push({
         name: 'Steering wheel',
@@ -1529,8 +1558,14 @@ export class Drive {
       case 'KeyE':
         this.shiftAsk = 1;
         return true;
-      default:
-        return false;
+      default: {
+        /* the seat, set while driving it */
+        const said = this.prefs.cam === 'seat' ? seatKey(code, 64) : '';
+        if (said) {
+          this.say(said, '', 'good', 1100);
+        }
+        return Boolean(said);
+      }
     }
   }
 
@@ -2232,9 +2267,9 @@ export class Drive {
     }
     this.seated();
     this.cabin.show(true);
-    this.cabin.bare(this.prefs.bare);
+    dress(this.cabin);
     this.cams.wide = this.prefs.wide;
-    this.cams.glance = this.prefs.glance;
+    this.cams.glance = this.prefs.glance * seatView().head;
     let K = null;
     if (who) {
       K = this.does || (this.does = { rim: null, hand: 0, boost: 0 });

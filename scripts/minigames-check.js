@@ -2737,16 +2737,23 @@ async function sceneGtWheel() {
     await button(6);
     check('a button of it changes the camera', await until(`${GR} return r.prefs.cam !== '${cam}';`, 4000));
     /* the view from the seat, set to the screen it is on */
-    await ev(`${GR} r.prefs.cam = 'cockpit'; r.prefs.fov = 0; r.camPos = null; r.look.ready = false; return 1;`);
+    await ev(`${GR} r.prefs.cam = 'cockpit'; r.seatNow.fov = 0; r.camPos = null; r.look.ready = false; return 1;`);
     check('the seat sees wider as it goes quicker', await until(`${GR} return r.fov >= 62;`, 4000));
     await page.tap('Minus');
     await page.tap('Minus');
-    check('two presses of minus are a view that stays where it is put', await until(`${GR} return r.prefs.fov === 58 && r.fov === 58 && Math.abs(r.look.into) < 0.001;`, 4000), String(await ev(`${GR} return [r.prefs.fov, r.fov, r.look.into];`)));
-    check('and it is kept, with a row of its own in the garage', await ev(`${GR} const i = r.rowsOf().findIndex((q) => q.name === 'View from the seat'); const a = r.rowsOf()[i].value; r.rowsOf()[i].turn(1); r.save(); const b = r.rowsOf()[i].value; return [a, b, JSON.parse(localStorage.getItem('webfpv.gt.prefs.v1')).fov].join();`) === '58°,55°,55');
+    check('two presses of minus are a view that stays where it is put', await until(`${GR} return r.seatNow.fov === 58 && r.fov === 58 && Math.abs(r.look.into) < 0.001;`, 4000), String(await ev(`${GR} return [r.seatNow.fov, r.fov, r.look.into];`)));
+    check('and it is kept, with a row of its own in the garage', await ev(`${GR} const i = r.rowsOf().findIndex((q) => q.name === 'View from the seat'); const a = r.rowsOf()[i].value; r.rowsOf()[i].turn(1); r.save(); const b = r.rowsOf()[i].value; return [a, b, JSON.parse(localStorage.getItem('webfpv.car.seat.v1')).fov].join();`) === '58°,63°,63');
+    /* the rest of the seat: height and distance move the eye, and the wheel and the dash can be put away */
+    const lift = await ev(`${GR} const S = r.seatNow; S.height = 0; r.lens(0, true); const y0 = r.cam[1]; S.height = 0.02; r.lens(0, true); const up = r.cam[1] - y0; S.near = 0.05; r.lens(0, true); S.near = 0; S.height = 0; return up;`);
+    check('eye height lifts the eye by what it says, the same pose either side', Math.abs(lift - 0.02) < 0.004, String(lift));
+    await ev(`${GR} r.rowsOf().find((q) => q.name === 'Wheel and hands').turn(1); r.rowsOf().find((q) => q.name === 'Dash and pillars').turn(1); return 1;`);
+    check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
+    await ev(`${GR} r.rowsOf().find((q) => q.name === 'Wheel and hands').turn(1); r.rowsOf().find((q) => q.name === 'Dash and pillars').turn(1); r.seatNow.height = 0; return 1;`);
+    check('and brought back', await until(`${GR} return r.cockpit.tilt.visible && r.cockpit.inside.visible;`, 4000));
     await ev(`${GR} r.prefs.cam = 'chase'; r.camPos = null; r.look.ready = false; return 1;`);
     await sleep(300);
     await page.tap('Minus');
-    check('and from outside the car the key is nothing', await ev(`${GR} return r.prefs.fov === 55 && r.fov !== 55;`));
+    check('and from outside the car the key is nothing', await ev(`${GR} return r.seatNow.fov === 63 && r.fov !== 63;`));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     check('the pause lets go of the wheel', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__ui.act('resume'); return 1;");

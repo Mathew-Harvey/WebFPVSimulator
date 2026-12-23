@@ -179,11 +179,17 @@ function hands(pad) {
   }
 }
 
+/* When a page came up, for QUIET_MS below. A page in place of another, the set
+ * up page from the results or the results after their film, has nothing to be
+ * quiet about: whoever pressed was on a page already. */
+let leftAt = -Infinity;
+const openedNow = () => (row || under || performance.now() - leftAt < 500 ? -Infinity : performance.now());
+
 export function openPadRow(panel, {
   back = null, first = null, cls = 'is-pad', onto = null, sticks = true, keys = null,
 } = {}) {
   row = {
-    panel, back, cls, onto, at: first, own: keys, presses: new PadPresses(sticks), down: new Set(), openedAt: performance.now(),
+    panel, back, cls, onto, at: first, own: keys, presses: new PadPresses(sticks), down: new Set(), openedAt: openedNow(),
   };
   if (first) {
     light(panel, first, cls);
@@ -198,7 +204,7 @@ const KEYS = {
 };
 export function openPadKeys(panel, keys) {
   row = {
-    panel, keys, cls: 'is-pad', presses: new PadPresses(true), down: new Set(), openedAt: performance.now(),
+    panel, keys, cls: 'is-pad', presses: new PadPresses(true), down: new Set(), openedAt: openedNow(),
   };
 }
 
@@ -229,6 +235,7 @@ export function closePadRow(panel) {
   if (row && (!panel || row.panel === panel)) {
     row.panel.querySelectorAll(`.${row.cls}`).forEach((b) => b.classList.remove(row.cls));
     row = null;
+    leftAt = performance.now();
   }
 }
 

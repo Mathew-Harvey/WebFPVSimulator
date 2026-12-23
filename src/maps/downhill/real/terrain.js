@@ -34,6 +34,8 @@ const NN = TILE + 1;
 /* How many squares of the plot a mesh is, each way: beside the line, in the
  * fields round it, and past them. */
 const GROUP = [5, 9, 24];
+/* And about how many pieces of each the whole hill may be. */
+const PIECES = [34, 22, 8];
 /* What each is drawn at further off, in steps of its own corners, and how
  * far off, in shares of `near`. */
 const RUNGS = [[2, 4], [2], [2]];
@@ -92,10 +94,17 @@ export function hillMeshes(ground, material, near = Infinity) {
   const { TW, TH, x0, z0, fine } = plot;
   const bins = new Map();
   const nr = {};
+  /* a long hill's pieces are the larger, so that a view down the whole of it
+   * is no more pieces than a view down a short one */
+  const sum = [0, 0, 0];
+  for (const l of fine) {
+    sum[l] += 1;
+  }
+  const groups = GROUP.map((g, l) => Math.max(g, Math.round(Math.sqrt(sum[l] / PIECES[l]))));
   for (let j = 0; j < TH; j += 1) {
     for (let i = 0; i < TW; i += 1) {
       const level = fine[j * TW + i];
-      const g = GROUP[level];
+      const g = groups[level];
       const key = `${'nmw'[level]}${Math.floor(i / g)},${Math.floor(j / g)}`;
       let q = bins.get(key);
       if (!q) {

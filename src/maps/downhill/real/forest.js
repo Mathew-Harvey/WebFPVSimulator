@@ -38,9 +38,11 @@ import { added, unpack } from './course.js';
 /* A square of plain trees to a mesh: a plot is cut in no more than so many. */
 const SQUARE = 160;
 const SQUARES = 26;
-const CLOSE = { low: 16, medium: 26, high: 40 };
+const CLOSE = { low: 16, medium: 24, high: 32 };
 const NEAR = { low: 55, medium: 85, high: 130 };
 const STEP = 5;
+/* Past which the plain ones are plainer still. */
+const FEW = 330;
 /* The height the near ones are modelled at. */
 const TALL = 20;
 
@@ -166,8 +168,17 @@ function plainInto(q, t, low) {
       const e = (i + 1) % n;
       if (tip) {
         q.idx.push(at + i, at + n, at + e);
+        q.few.push(base + i, at + n, base + e);
       } else {
         q.idx.push(at + i, at + n + i, at + e, at + e, at + n + i, at + n + e);
+        if (k.form !== 'sugi') {
+          /* the widest ring to the top, and the hem to it */
+          const [a, b] = j === 0 ? [0, 1] : [1, tops];
+          if (j < 2) {
+            const [u, v] = [base + a * n, base + b * n];
+            q.few.push(u + i, v + i, u + e, u + e, v + i, v + e);
+          }
+        }
       }
     }
     at += n;
@@ -226,7 +237,7 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
     const key = `${Math.floor(t.x / wide)},${Math.floor(t.z / wide)}`;
     let q = squares.get(key);
     if (!q) {
-      q = { pos: [], nor: [], col: [], foot: [], idx: [], n: 0 };
+      q = { pos: [], nor: [], col: [], foot: [], idx: [], few: [], n: 0 };
       squares.set(key, q);
     }
     plainInto(q, t, low);
@@ -246,7 +257,19 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
     m.castShadow = false;
     m.matrixAutoUpdate = false;
     group.add(m);
-    far.push(m);
+    /* a long way off, the same corners and a third of the faces */
+    const f = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(g.attributes)) {
+      f.setAttribute(k, a);
+    }
+    f.setIndex(q.n > 65535 ? new THREE.Uint32BufferAttribute(q.few, 1) : new THREE.Uint16BufferAttribute(q.few, 1));
+    f.boundingSphere = g.boundingSphere;
+    const e = m.clone();
+    e.geometry = f;
+    e.visible = false;
+    group.add(e);
+    const c = g.boundingSphere;
+    far.push({ m, e, x: c.center.x, z: c.center.z, r: c.radius * 0.7 });
   }
 
   /* THE DETAILED ONES */
@@ -267,9 +290,16 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
     c.push(t);
   }
   const reach = Math.ceil(near / CELL);
-  for (const kind of new Set(list.map((t) => t.kind))) {
+  /* a kind there is plenty of comes in two shapes, and one there is little
+   * of in one: each shape is a draw of its own, and two again up close */
+  const plenty = {};
+  for (const t of list) {
+    plenty[t.kind] = (plenty[t.kind] || 0) + 1;
+  }
+  const shapeOf = (t) => (plenty[t.kind] > list.length * 0.22 ? t.spin * 100 & 1 : 0);
+  for (const kind of Object.keys(plenty)) {
     for (let shape = 0; shape < 2; shape += 1) {
-      const mine = list.filter((t) => t.kind === kind && (t.spin * 100 & 1) === shape);
+      const mine = list.filter((t) => t.kind === kind && shapeOf(t) === shape);
       if (!mine.length) {
         continue;
       }
@@ -307,7 +337,7 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
     }
   }
   const of = (t, fine) => {
-    const shape = t.spin * 100 & 1;
+    const shape = shapeOf(t);
     for (let i = 0; i < lots.length; i += 1) {
       const q = lots[i];
       if (q.kind === t.kind && q.shape === shape && q.fine === fine) {
@@ -338,6 +368,12 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
       }
       lx = at.x;
       lz = at.z;
+      for (let i = 0; i < far.length; i += 1) {
+        const q = far[i];
+        const off = Math.sqrt((q.x - lx) * (q.x - lx) + (q.z - lz) * (q.z - lz)) - q.r > FEW;
+        q.m.visible = !off;
+        q.e.visible = off;
+      }
       for (let i = 0; i < lots.length; i += 1) {
         lots[i].m.count = 0;
       }
@@ -376,8 +412,9 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
         q.m.geometry.dispose();
         q.m.dispose();
       }
-      for (const m of far) {
-        m.geometry.dispose();
+      for (const q of far) {
+        q.m.geometry.dispose();
+        q.e.geometry.dispose();
       }
       leaf.dispose();
       flat.dispose();

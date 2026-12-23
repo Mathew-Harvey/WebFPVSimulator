@@ -39,17 +39,15 @@ const hue = (hex) => {
   const c = new THREE.Color(hex);
   return [c.r, c.g, c.b];
 };
-/* The far ones: rings of [height, reach] from the hem up, with a colour. */
+/* The far ones: rings of [height, reach] from the hem up, with a colour. A
+ * kind of tree that has no line here stops the whole map, so
+ * scripts/venue-check.js reads them, a line each. */
 const PLAIN = {
   sugi: { n: 5, rings: [[0.1, 0.17, 0x1d4440], [0.42, 0.115, 0x38704a], [0.44, 0.145, 0x29594a], [0.98, 0.004, 0x7ea652]] },
   round: { n: 6, rings: [[0.26, 0.12, 0x2a5545], [0.46, 0.35, 0x4a8547], [0.72, 0.31, 0x82b24c], [0.98, 0.08, 0xc0d45c]] },
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
 };
-
-/* what scripts/venue-check.js holds a place's trees to: a kind with no far
- * shape stops the whole map */
-export const KNOWN = Object.keys(PLAIN);
 
 function plainInto(q, t) {
   const P = PLAIN[t.kind];

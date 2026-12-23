@@ -37,6 +37,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 /* As much of three.js as a mesh is made of: the page has it from a CDN, and
@@ -70,7 +71,7 @@ const { nearest, pick, ring } = await import('../src/maps/gtring/course.js');
 const { VENUES } = await import('../src/maps/gtring/venues.js');
 const { buildLayout } = await import('../src/maps/gtring/layout.js');
 const { circuitGround } = await import('../src/maps/gtring/ground.js');
-const { KNOWN } = await import('../src/maps/gtring/woods.js');
+const KNOWN = [...readFileSync(new URL('../src/maps/gtring/woods.js', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): \{ n: /gm)].map((m) => m[1]);
 const { venueLand, venueRoad } = await import('../src/maps/gtring/venuemesh.js');
 
 let failed = 0;

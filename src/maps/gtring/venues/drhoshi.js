@@ -65,9 +65,6 @@ export default {
     ['white', 0.16, 40, -8, 46, 24],
     ...[0, 1, 2, 3, 4, 5, 6].map((k) => ['white', 0.1, 76 + k * 2.9, 0.4 + k * 0.7, 74.8 + k * 2.9, 5.4 + k * 0.7]),
   ],
-  areas: [
-    ['dirty', 36, -14, 80, 0, 98, 10, 92, 30, 74, 36, 52, 34, 40, 24, 32, 4],
-  ],
   trees: [
     /* cherries: over the climb, on the two islands, round the hilltop and
      * behind the stands */
@@ -76,13 +73,16 @@ export default {
     ['sakura', -27.6, -39.4, 5.6],
     ...[[-31, 30.4], [-8, 50.6], [30, 72.6], [40, 78], [86, 95], [101, 88], [112, 83], [160, 60], [163, 44], [159, 28], [150, 14], [139, 7]].map(([x, z], k) => ['sakura', x, z, 7 + ((k * 3) % 4) * 0.7]),
   ],
-  clear: [[58, 13, 14], [-38, -41, 6]],
+  clear: [[-38, 0, 14], [-24, -8, 9], [58, 13, 14], [-38, -41, 6]],
   build(K) {
     const { R, G } = K;
     /* the survey's outlines of the stands: built below, step by step */
     for (const id of [826511833, 826511834, 826511835, 826511837]) {
       K.built.add(id);
     }
+
+    /* the green in the neck between the two halves of the lap stays bare */
+    K.take(44, 46, 100, 62);
 
     /* ---------------- the walls ---------------- */
     K.line({ kind: 'concrete', at: STAND_WALL, high: 1.05, plain: true, colour: 0xf4f0e6, prints: ['ringS', null, 'tengu', 'shiden', null, 'fly', 'raiko', null, 'okami', 'bolt'], each: 3.4, face: -1, band: [0.2, 0.9], name: 'the wall' });
@@ -231,7 +231,7 @@ function clubhouse(K) {
   F.box('dhPlasterOchre', L - T, -1.4, 0, L, 9.2, W * 0.62, { name: 'clubhouse tower', top: 'dhConcrete' });
   F.box('dhWhite', L - T, -1.4, W * 0.62, L, 3.6, W, { name: 'clubhouse', top: 'dhTimber' });
   F.box('dhConcreteDark', -0.08, -1.4, -0.08, L + 0.08, 0.45, W + 0.08, { solid: false });
-  F.box('dhRed', -0.06, 3.1, -0.06, L + 0.06, 3.6, W + 0.06, { solid: false });
+  F.box('dhRed', -0.06, 3.0, -0.06, L + 0.06, 3.5, W + 0.06, { solid: false });
   F.roof('hip', 'dhTileBlue', L - T, 0, L, W * 0.62, 9.2, 1.9, { side: 'dhPlasterOchre', over: 0.9 });
   for (const y of [4.7, 7.1]) {
     F.window('v-', 0, L - T / 2, y - 0.2, T - 1.4, 1.5, { deep: 0.08, bars: 3 });
@@ -260,23 +260,32 @@ function clubhouse(K) {
   }
 }
 
-/* A long roof on posts, cars and tyres under it. */
+/* A long roof on posts, stepped down the hill a bay at a time, cars under it
+ * and a wall behind. */
 function pits(K, id, m) {
-  const { F, L, W } = K.house(id);
+  const { F: A, L, W } = K.house(id);
   const n = Math.round(L / 6);
-  F.box(m, -0.4, 3.1, -0.4, L + 0.4, 3.28, W + 0.4, { name: 'pit roof', foot: true });
-  F.box('dhWhite', -0.45, 2.86, -0.46, L + 0.45, 3.32, -0.36, { solid: false });
-  F.box('dhWhite', -0.45, 2.86, W + 0.36, L + 0.45, 3.32, W + 0.46, { solid: false });
-  F.box('dhMetal', 0, -0.8, W - 0.14, L, 3.1, W, { name: 'pit wall' });
-  for (let k = 0; k <= n; k += 1) {
-    const u = (L * k) / n;
-    F.post('dhWhite', u, 0.15, -0.6, 3.1, 0.09);
-    if (k < n) {
-      F.box('dhWhite', u - 0.04, -0.6, W * 0.5, u + 0.04, 2.2, W - 0.14, { name: 'pit wall' });
-      if (K.R.chance(0.7)) {
-        const [x, , z] = F.p(u + L / n / 2, 0, W * 0.5);
-        K.car(x, z, F.hz, -F.hx, K.R.chance(0.6) ? 'coupe' : 'sedan', [0xf2f0ea, 0xc9362e, 0x2f62b4, 0xe8c02c, 0x3b3f4a][k % 5]);
-      }
+  const l = L / n;
+  for (let k = 0; k < n; k += 1) {
+    const at = (v) => {
+      const [x, , z] = A.p((k + 0.5) * l, 0, v);
+      return K.G.floor(x, z);
+    };
+    /* no bay where the bank is, only where there is a floor to park on */
+    if (Math.abs(at(0.3) - at(W * 0.6)) > 1.1) {
+      continue;
+    }
+    const F = A.sub(k * l, 0, 0, at(W * 0.4) - A.y);
+    F.box(m, -0.1, 3.1, -0.4, l + 0.1, 3.26, W + 0.4, { name: 'pit roof', foot: true });
+    F.box('dhWhite', -0.12, 2.84, -0.47, l + 0.12, 3.3, -0.37, { solid: false });
+    F.box('dhMetal', 0, -1.6, W - 0.14, l, 3.1, W, { name: 'pit wall' });
+    for (const u of [0.1, l - 0.1]) {
+      F.post('dhWhite', u, 0.15, -1.2, 3.1, 0.09);
+    }
+    F.box('dhWhite', -0.04, -1.2, W * 0.5, 0.04, 2.2, W - 0.14, { name: 'pit wall' });
+    if (K.R.chance(0.75)) {
+      const [x, , z] = F.p(l / 2, 0, W * 0.5);
+      K.car(x, z, F.hz, -F.hx, K.R.chance(0.6) ? 'coupe' : 'sedan', [0xf2f0ea, 0xc9362e, 0x2f62b4, 0xe8c02c, 0x3b3f4a][k % 5]);
     }
   }
 }

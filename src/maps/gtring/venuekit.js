@@ -669,10 +669,23 @@ export class VenueKit {
       const h = lift + r * rise;
       F.box(m, 0, r ? h - rise : -0.8, r * deep, L, h, (r + 1) * deep, { name: 'stand' });
       F.box(r % 2 ? 'dhWhite' : 'dhYellow', 0, h - 0.07, r * deep - 0.02, L, h, r * deep, { solid: false, fine: true });
-      for (let u = 0.45; u < L - 0.3; u += 0.62) {
-        if (this.R.chance(full)) {
-          this.person(...F.p(u + this.R.range(-0.12, 0.12), h, (r + 0.55) * deep), this.R.chance(cheer));
+      /* the front row are people; behind it they are drawn on strips
+       * (./fans.js), a few seats long with gaps between, or only the nearest
+       * two hundred seats of a full stand would have anybody in them */
+      if (r === 0) {
+        for (let u = 0.45; u < L - 0.3; u += 0.62) {
+          if (this.R.chance(full)) {
+            this.person(...F.p(u + this.R.range(-0.12, 0.12), h, 0.55 * deep), this.R.chance(cheer));
+          }
         }
+        continue;
+      }
+      for (let u = this.R.range(0.1, 0.9); u < L - 0.8;) {
+        const seats = Math.min(Math.floor((L - 0.1 - u) / 0.66), 2 + Math.floor(this.R.range(0, 7)));
+        const [x0, , z0] = F.p(u, 0, (r + 0.5) * deep);
+        const [x1, , z1] = F.p(u + seats * 0.66, 0, (r + 0.5) * deep);
+        this.B.fans.push({ x0, z: z0, x1, z1, y: F.y + h + 0.02 });
+        u += seats * 0.66 + this.R.range(0, 5) * (1 - full);
       }
     }
     const D = rows * deep;

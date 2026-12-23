@@ -76,14 +76,19 @@ const SHED = 9.6;
  * first lap, when there are ten of them in one corner. */
 const GAP = 0.025;
 const GAP_FIRST = 0.12;
+/* How far into a race, metres, before they get on with it. */
+const SETTLED = 3000;
 /* How far behind a car beside it, metres, is far enough to be the one that
  * gives the bend up: going round the outside of it, and on the inside, where
  * it takes most of two car lengths because the other one can see it there. */
 const BEHIND_OUT = 3;
 const BEHIND_IN = 9;
+/* The middle of the road to the furthest across it a car can be, metres, where
+ * two abreast have no bend left between them. */
+const NARROW = 3.4;
 /* Of the bends taken with somebody right behind, how many go wrong for the
  * driver with no head at all. */
-const SLIPS = 0.4;
+const SLIPS = 0.6;
 /* What more of the car the one with no fear at all uses to get by. */
 const DARE = 0.07;
 
@@ -244,8 +249,9 @@ export class Driver {
     /* round a tight bend a car stands across its lane */
     const wide = WIDE + Math.min(1.2, 16 * Math.max(Math.abs(R.k[i]), Math.abs(R.k[(i + 6) % n])));
 
-    /* on the first lap there are ten others on cold tyres, and they know it */
-    const calm = me.lap !== undefined && me.lap <= 1 && cars.length > 3;
+    /* at first there are ten others on cold tyres, and they know it. Not for
+     * all of a first lap: where a race is one lap that was all of the race */
+    const calm = me.lap !== undefined && me.lap <= 1 && me.dist < SETTLED && cars.length > 3;
 
     /* how far it is to the next real corner, and which way it goes */
     let toCorner = 400;
@@ -309,8 +315,10 @@ export class Driver {
         }
         /* and into a bend it is the one behind that gives the road up, and
          * who is behind is who has less to show for it: on the inside a nose
-         * by the other's back wheel is enough, round the outside it is not */
-        if (g > ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
+         * by the other's back wheel is enough, round the outside it is not.
+         * Where the road is two cars wide and no more, nobody goes round a
+         * bend with anybody */
+        if (g > (room < NARROW ? 0 : ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT)) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
           limit = Math.min(limit, c.speed + (g > 3.4 ? -1 : 0.2));
         }
       }
@@ -367,7 +375,7 @@ export class Driver {
 
     /* HOW MUCH OF THE CAR is used just now: the form it is in, and, with
      * somebody close behind into a bend, the odd one that goes wrong: in too
-     * deep, a metre and a half wide of the line and late on the gas */
+     * deep, two metres wide of the line and late on the gas */
     this.formT -= dt;
     if (this.formT <= 0) {
       this.formT = 14 + this.rand() * 26;
@@ -379,8 +387,8 @@ export class Driver {
     } else if (turn >= 0 && turn !== this.turn && toCorner < 6 + v * 0.5) {
       this.turn = turn;
       if (behind && gapB < 13 && v > 14 && !calm && !beside && this.rand() < SLIPS * (1 - who.head)) {
-        this.lost = 2.4;
-        this.lostTo = -dir * 1.5;
+        this.lost = 3;
+        this.lostTo = -dir * 2.2;
       }
     }
     const W = this.car.wheels;
@@ -481,7 +489,7 @@ export class Driver {
     if (Math.abs(this.off) > 0.5 || Math.abs(this.want) > 0.5 || beside) {
       const s = this.spec;
       const mu = s.gripF * 0.88 * this.edge;
-      const q = 6;
+      const q = 4;
       const { grade } = racePath();
       for (let m = 2; m < 12 + v * 0.75; m += 4) {
         const j = (i + m) % n;

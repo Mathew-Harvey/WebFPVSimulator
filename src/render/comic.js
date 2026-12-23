@@ -1369,8 +1369,75 @@ function taperPen(pipeline) {
   return true;
 }
 
+/*
+ * THE PEN OF SOMEBODY WHO IS ON THE GROUND. From a metre up the road ahead
+ * is seen almost along itself, and there a layer of tarmac, paint or rubber
+ * lying a centimetre proud of the next is a step of one part in a hundred in
+ * depth, which is twice what the pen draws a line from. So the road past 25 m
+ * was covered in short level strokes that crawled as the car came at them.
+ *
+ * Inverse depth says how flat to the eye a surface lies as well as where it
+ * turns: the difference of the two sides, where the edge test takes their
+ * sum. A test asks for that much more before it draws. On a road far off it
+ * is several times the threshold, on a wall across the road next to nothing,
+ * and where one thing stands in front of another it is half of what the edge
+ * itself reads, so an outline keeps its line. From the reads already made.
+ *
+ * A material of its own, put on the pass while a car, a bike or a board is
+ * ridden (src/main.js, where `rideGame` is made), so a quad's picture is
+ * drawn by the very program it was drawn by before.
+ */
+const INK_TEST = 'float edge = smoothstep( uSens * 0.32, uSens, convex );';
+const INK_LIE = `float lie = 0.5 * max( abs( dc / dl - dc / dr ), abs( dc / du - dc / dd ) );
+      float edge = smoothstep( uSens * 0.32 + lie, uSens + lie, convex );`;
+const INK_HOLLOW = 'smoothstep( uConcave, uConcave * 3.4, concave )';
+const INK_HOLLOW_LIE = 'smoothstep( uConcave + lie, uConcave * 3.4 + lie, concave )';
+
+/* On while somebody drives, rides or surfs, off for the quad. Says whether the
+ * pass has this pen. A map changes its pen while it is built and the smoke asks
+ * for a line of its own (src/car/veil.js), so this one is made from what that
+ * one is when it is asked for. */
+function flatPen(pipeline, on) {
+  const { ink } = pipeline;
+  const mat = ink.mat;
+  let pen = mat;
+  if (on && mat.fragmentShader.includes(INK_TEST) && mat.fragmentShader.includes(INK_HOLLOW)) {
+    if (!pipeline.lie || pipeline.lie.userData.of !== mat.fragmentShader) {
+      if (pipeline.lie) {
+        pipeline.lie.dispose();
+      }
+      pipeline.lie = new THREE.ShaderMaterial({
+        uniforms: mat.uniforms,
+        defines: { ...mat.defines },
+        vertexShader: mat.vertexShader,
+        fragmentShader: mat.fragmentShader.replace(INK_TEST, INK_LIE).replace(INK_HOLLOW, INK_HOLLOW_LIE),
+        depthTest: false,
+        depthWrite: false,
+      });
+      pipeline.lie.name = 'inkLie';
+      pipeline.lie.userData.of = mat.fragmentShader;
+    }
+    pen = pipeline.lie;
+  }
+  ink.quad.material = pen;
+  return pen !== mat;
+}
+
 export function comicPipeline(pipeline, { blobs = false } = {}) {
   pipeline.penTaper = taperPen(pipeline);
+  if (pipeline.ink && pipeline.ink.quad) {
+    pipeline.lie = null;
+    pipeline.flatPen = (on) => flatPen(pipeline, on);
+    const { dispose } = pipeline;
+    pipeline.dispose = function flatPenDispose(...args) {
+      if (this.lie) {
+        this.ink.quad.material = this.ink.mat;
+        this.lie.dispose();
+        this.lie = null;
+      }
+      return dispose.apply(this, args);
+    };
+  }
   /* The pen and the grade below are uniforms and draw on WebGL 1 as they
    * do on 2. The three shader edits are WebGL 2 GLSL, so see comicGL2. */
   const gl2 = comicGL2(pipeline.renderer);

@@ -80784,7 +80784,6 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
 
-<<<<<<< HEAD
 ## 2026-12-23: the race cars measured part by part, and what that found (draft, not on main)
 
 - The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this, particularly the car SIM". 15:40Z: "you can ensure the road, and tyre physics and suspe Sion and breaks all compute correctly , you can build a monitoring and measurement rig and tune it against a known good physics and feel".
@@ -80806,7 +80805,6 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - THE CLUB'S FIELD is a longer one: its best half a hundredth slower and its last a hundredth and a half. Somebody with the hang of it laps at the middle of it to the tenth, so half their race was with cars of their own pace and one race in 32 on Ryusei Ring came to 8th. Same 32 now: 4.2 on average for 5.0, worst 7th. The middle of it, and so the steps between the levels, have not moved. Beginner has its last a hundredth nearer, for on Eifelwald Short the last was 51.6 s behind the first.
 - The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
 - LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Twelve race cars for a sixtieth of a second cost 0.047 ms of script here against 0.058 before (a ratio, no GPU).
-=======
 ## 2026-12-23, night: the drift car measured beside real ones and put right
 
 - The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
@@ -80822,4 +80820,3 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
 - LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
 - Not driven by a person. No real wheel, no sound heard, no graphics card.
->>>>>>> origin/claude/project-thread-rkda2f

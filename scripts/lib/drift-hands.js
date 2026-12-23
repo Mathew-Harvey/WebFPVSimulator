@@ -276,10 +276,9 @@ export class Person {
     }
   }
 
-  drive(dt, car) {
-    const { who, act, input: I } = this;
-    /* as src/game/drift/drive.js has it */
-    car.aids.abs = this.kind === 'wheel' ? 0 : 1;
+  /* What they do with what is in their hands, as the game reads it. */
+  hands(dt, car) {
+    const { who, act } = this;
     this.t += dt;
     this.lookT -= dt;
     this.throwT -= dt;
@@ -302,9 +301,11 @@ export class Person {
         this.decide(this.now);
       }
     }
-    const ask = {
-      steer: 0, throttle: act.gas, brake: act.brake, hand: act.hand,
-    };
+    const ask = this.ask || (this.ask = {});
+    ask.steer = 0;
+    ask.throttle = act.gas;
+    ask.brake = act.brake;
+    ask.hand = act.hand;
     if (this.kind !== 'keys') {
       /* a foot and a trigger take a tenth of a second from end to end */
       this.gas += clamp(act.gas - this.gas, -10 * dt, 10 * dt);
@@ -314,21 +315,32 @@ export class Person {
     }
     if (this.kind === 'wheel') {
       this.rim(dt, car, ask);
-    } else {
-      if (this.kind === 'keys') {
-        const to = this.mode === true ? eased(car, act.steer) : act.steer;
-        const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
-        this.st += clamp(to - this.st, -rate * dt, rate * dt);
-      } else {
-        this.st += clamp(act.steer - this.st, -8 * dt, 8 * dt);
-      }
+    } else if (this.kind === 'keys') {
+      const to = this.mode === true ? eased(car, act.steer) : act.steer;
+      const rate = to === 0 || to * this.st < 0 ? 9 : 4.6;
+      this.st += clamp(to - this.st, -rate * dt, rate * dt);
       ask.steer = this.st;
-      if (this.mode === true) {
-        Object.assign(I, this.help.step(dt, car, ask));
-      } else {
-        const whole = this.kind === 'keys';
-        Object.assign(I, this.mode === 'half' ? this.help.half(dt, car, ask, this.hold, whole) : { ...ask, steer: this.hold.step(dt, car, ask, whole) });
-      }
+    } else {
+      this.st += clamp(act.steer - this.st, -8 * dt, 8 * dt);
+      ask.steer = this.st;
+    }
+    return ask;
+  }
+
+  /* And what the car is given for it, as src/game/drift/drive.js has it. */
+  drive(dt, car) {
+    const { input: I } = this;
+    const ask = this.hands(dt, car);
+    const whole = this.kind === 'keys';
+    car.aids.abs = this.kind === 'wheel' ? 0 : 1;
+    if (this.kind === 'wheel') {
+      Object.assign(I, ask);
+    } else if (this.mode === true) {
+      Object.assign(I, this.help.step(dt, car, ask));
+    } else if (this.mode === 'half') {
+      Object.assign(I, this.help.half(dt, car, ask, this.hold, whole));
+    } else {
+      Object.assign(I, ask, { steer: this.hold.step(dt, car, ask, whole) });
     }
     this.stuck = car.speed < 1.2 && this.t > 2 ? this.stuck + dt : 0;
     this.lost = this.stuck > 1.6 || (this.now && this.now.facing < -0.2 && car.speed < 4);
@@ -341,7 +353,7 @@ export class Person {
    * put on top of that is late like everything else.
    */
   rim(dt, car, ask) {
-    const { act, input: I } = this;
+    const { act } = this;
     const e = this.now;
     const f = this.hand;
     const lock = car.spec.lock;
@@ -356,10 +368,7 @@ export class Person {
     }
     const at0 = this.wheelAt || 0;
     this.wheelAt = at0 + clamp(to - at0, -15 * dt, 15 * dt);
-    I.rim = this.wheelAt;
-    I.steer = this.wheelAt / (rack * lock);
-    I.throttle = ask.throttle;
-    I.brake = ask.brake;
-    I.hand = ask.hand;
+    ask.rim = this.wheelAt;
+    ask.steer = this.wheelAt / (rack * lock);
   }
 }

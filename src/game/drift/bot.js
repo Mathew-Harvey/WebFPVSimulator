@@ -52,9 +52,13 @@ export const SKILLS = [
 ];
 
 /* The driver in the other seat (./help.js): nobody's rival, so what a rival is
- * given to be beaten by is never taken from the help. */
+ * given to be beaten by is never taken from the help. They hang it out less
+ * than a judge wants and go a long way wide of the posts: somebody new gets as
+ * much for it as with a better one there (40 of a hundred, the mean of nine
+ * roads), and somebody who has learnt the game, who got 53 for holding a key
+ * down, gets 43, and 50 and more for driving it themselves. */
 export const HELPER = {
-  name: '', angle: 0.5, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.6, tipped: 3,
+  name: '', angle: 0.44, pace: 0.95, top: 28, gap: 5.5, wander: 0.3, line: 0.4, tipped: 3,
 };
 
 /*

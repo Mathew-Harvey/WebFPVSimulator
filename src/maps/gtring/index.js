@@ -711,9 +711,6 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   /* and again for what a game has hung in the world since, with its pictures:
    * asked for on the grid, so none of it is made in a corner */
   map.downhill.warm = (mine = null) => {
-    if (mine) {
-      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
-    }
     const send = (t) => {
       if (t && t.isTexture && t.image && !t.isRenderTargetTexture) {
         shell.renderer.initTexture(t);
@@ -728,7 +725,13 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
         }
       }
     });
-    return warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    /* the programs asked for first, all of them side by side, and then the
+     * shapes: drawn first, each is made alone and waited for */
+    const made = warmPrograms(shell.renderer, map.scene, shell.camera, map.post.rtScene);
+    if (mine) {
+      sendAll(shell.renderer, map.scene, shell.camera, map.post.rtScene, mine);
+    }
+    return made;
   };
   await walk(map, shell, C, step);
   return map;

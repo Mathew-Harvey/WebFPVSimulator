@@ -2696,6 +2696,11 @@ async function sceneGt() {
     check('which says the best lap in this car', await ev(`${GR} const b = JSON.parse(localStorage.getItem('webfpv.gt.best.v1.' + r.prefs.car)); return document.querySelector('.gs.is-setup').textContent.includes(b.t.toFixed(3).slice(-3));`));
     await row('ride-stop');
     check('Film from a quad is out of the car', await until('return window.__ride() === null && !document.body.classList.contains("is-riding") && !document.body.classList.contains("is-gt")', 5000));
+    /* twenty friends and twelve bodies, the far ones there first */
+    const crowd = await ev(`const D = window.__downhill(); const cam = D.hours.map.post.camera.position; const C = D.course; let at = 0; for (let i = 0, b = 1e9; i < C.n; i += 1) { const d = Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z); if (d < b) { b = d; at = i; } }
+      const now = performance.now(); let out = []; for (let turn = 0; turn < 4; turn += 1) { out = []; for (let q = 19; q >= 0; q -= 1) { const i = (at + Math.round((8 + q * 14) / C.step)) % C.n; const yaw = Math.atan2(-C.hz[i], C.hx[i]); const pose = { ride: 0x20, spinning: false, resets: 0, px: C.x[i], py: C.y[i], pz: C.z[i], qx: 0, qy: Math.sin(yaw / 2), qz: 0, qw: Math.cos(yaw / 2) }; const drawn = D.guest(700 + q, pose, 'Friend ' + q, now + turn * 50, 0); out.push([Math.hypot(C.x[i] - cam.x, C.z[i] - cam.z), drawn]); } }
+      const near = out.filter((o) => o[1]).map((o) => o[0]); const far = out.filter((o) => !o[1]).map((o) => o[0]); return { near: near.length, far: far.length, worst: Math.max(...near), best: Math.min(...far) };`);
+    check('more friends than cars: the nearest are drawn, and the rest have no name in the air', crowd.near >= 8 && crowd.far > 0 && crowd.near + crowd.far === 20 && crowd.worst < crowd.best + 16, JSON.stringify(crowd));
     check('and the page of the car has gone with it', await ev("return !document.querySelector('.gt') && window.__ui.screen === 'flight'"));
     await ev("window.__ui.act('pause'); window.__ui.show('paused'); return 1;");
     const back = await ev("return window.__ui.items().map((i) => i.label).join(', ')");
@@ -2842,7 +2847,8 @@ async function sceneGtTrack() {
   const { page, ev, until } = await garaged({ width: 1280, height: 720, seed: ['window.webfpvDesktop = {};'] });
   const on = (id, state) => until(`${GR} return Boolean(r && r.R && r.R.id === '${id}' && r.state === '${state}');`, 150000);
   try {
-    await ev(`${GR} r.sheet.turn(0, 1); return 1;`);
+    /* (which comes after which is the garage's own business) */
+    await ev(`${GR} for (let i = 0; i < 12 && (!i || r.prefs.track !== 'gteifel'); i += 1) r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
     check('the Track row turns, and shows the circuit from above', /Eifelwald.*20\.8 km/.test(said) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));

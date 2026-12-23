@@ -133,7 +133,8 @@ import { rollAvatar } from '../src/net/avatar.js';
 import { QUICK } from '../src/net/together.js';
 import { starterMap } from '../src/maps/built/starter.js';
 import { courseOf, pointAt } from '../src/maps/downhill/course.js';
-import { Race } from '../src/game/gt/race.js';
+import { Race, slotIn } from '../src/game/gt/race.js';
+import { Heard, Teller } from '../src/game/gt/tell.js';
 import { DRIVERS, Driver } from '../src/game/gt/driver.js';
 import { at as roadAt, driftCourse, find as roadFind } from '../src/game/drift/course.js';
 import { circuitCourse } from '../src/game/drift/stretches.js';
@@ -4829,9 +4830,16 @@ async function sceneGt() {
   const heard = new Map();
   /* A driver who is not stopped by what a first gear start does to one put
    * in by hand: the driver's own car is the car. */
+  let n = 0;
+  let you = -1;
+  let told = 0;
+  const flown = new Set();
+  /* the third car's second paint, and what its page says of its finish */
+  const teller = new Teller((marks, kit) => kite.s.link.raceSend({ t: 'drMark', marks, kit }));
+  const ears = new Heard();
   const grid = (goIn, slot) => {
     const r = new Race({
-      laps: goIn === null ? 9 : 1, level: 1, bots: 0, seed: 3, practice: goIn === null, ...(goIn === null ? null : { goIn }), player: { car: 'raiko', slot: 0 },
+      laps: goIn === null ? 9 : 1, level: 1, bots: 0, seed: 3, practice: goIn === null, you: kite.s.you, ...(goIn === null ? null : { goIn }), player: { car: 'raiko', slot: 0 },
     });
     const c = r.player;
     const d = new Driver(c.spec, { ...DRIVERS[0], name: 'Kite' }, 0.93, 5);
@@ -4849,8 +4857,20 @@ async function sceneGt() {
     for (let t = dt; t > 0; t -= 0.05) {
       race.step(Math.min(0.05, t), null);
     }
+    for (const e of race.events) {
+      if (e.kind === 'finish' && e.car === race.player && !race.practice) teller.finish(n, 0, 1, e.car);
+    }
+    race.events.length = 0;
+    teller.frame(dt * 1000, 7);
+    for (; told < kite.heard.length; told += 1) {
+      const { name, data } = kite.heard[told];
+      const f = name === 'drMark' && !race.practice ? ears.hear(data.by, data.marks, n) : null;
+      if (f) race.told(f.who ? 200 + f.who : data.by, 1 - f.down, f.time, f.penalty);
+    }
     kite.s.eachRemote((id, p) => {
       if (!(p.ride & 0x20)) return;
+      /* (the props turning are a drift car's, and it is not in the race) */
+      if (p.spinning) flown.add(id);
       heard.set(id, p.ride);
       const yaw = Math.atan2(2 * (p.qw * p.qy + p.qx * p.qz), 1 - 2 * (p.qy * p.qy + p.qz * p.qz));
       const was = heard.get(`at${id}`) || { x: p.px, z: p.pz, t: now - 50 };
@@ -4873,11 +4893,12 @@ async function sceneGt() {
     await page.until(`${T} && window.__together().inRoom`, 15000);
     await page.until("window.__mode === 'flight' && window.__ui.screen === 'flight'", 90000);
     check('the friend is out in the car they picked, not on a quad', await page.until("window.__downhill().guests.some((g) => g.on && g.name === 'Kite Runner' && window.__downhill().bikes.bikes[g.k].entry.car === 'raiko')", 30000).then(() => true, () => false));
+    check('and in the paint they picked', await page.until("window.__downhill().guests.some((g) => g.on && g.name === 'Kite Runner' && g.want === 2 && g.car === 'raiko' && g.paint === 1)", 15000).then(() => true, () => false), JSON.stringify(await page.evaluate("window.__downhill().guests.filter((g) => g.on).map((g) => [g.name, g.car, g.paint, g.want, g.k])")));
     await page.tap('KeyB');
     check('B puts the page in the garage', await page.until(`Boolean(${R} && (${R}).state === 'garage')`, 60000).then(() => true, () => false));
     const page1 = "(() => { const s = document.querySelector('.gs.is-setup'); return [...s.querySelectorAll('.gs-row > span'), ...s.querySelectorAll('.gs-acts button')].map((e) => e.textContent).join(', '); })()";
     const rows = await page.evaluate(page1);
-    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Steering wheel, Get on the road, Drift cars, Film from a quad', rows);
+    check('whose page is a guest\'s: no laps, no rivals, no start that is the host\'s', rows === 'Car, Paint, Light, Help, Gears, Controls, Driver\u2019s view, Get on the road, Best laps, Drift cars, Film from a quad', rows);
     await wait(700);
     await shot('garage');
     check('nobody in the garage is a car on the road to anybody else', !heard.size, [...heard.keys()].join(', '));
@@ -4885,7 +4906,7 @@ async function sceneGt() {
     check('on the road, the friend sees a car', await until(() => heard.size > 0, 10000));
     check('and is one in the page\'s own practice', await page.until(`(${R}).race.cars.some((c) => c.guest && c.name === 'Kite Runner' && c.on)`, 10000).then(() => true, () => false));
 
-    const you = await page.evaluate('window.__together().you');
+    you = await page.evaluate('window.__together().you');
     kite.s.link.sendJson({ t: 'makeHost', id: you });
     check('the page is given the room', await page.until('window.__roomBots().mine()', 10000).then(() => true, () => false));
     for (let i = 0; i < 3; i += 1) {
@@ -4903,10 +4924,13 @@ async function sceneGt() {
     check('the board counts it in and the page is on the grid', counted);
     const g = JSON.parse(await page.evaluate(`JSON.stringify({ left: -(${R}).race.clock, slot: (${R}).player.slot, bots: (${R}).race.cars.filter((c) => c.bot).length, n: window.__dogfight().state.n })`));
     check('three bots in front of it', g.bots === 3 && g.slot >= 3, JSON.stringify(g));
-    const people = [kite.s.you, you].sort((a, b) => a - b);
-    race = grid(g.left, 3 + ((people.indexOf(kite.s.you) + g.n) % 2));
+    n = g.n;
+    const ids = [kite.s.you, 203, 201, you, 202];
+    check('in the place every page works out for it, and not the friend\'s', g.slot === slotIn(ids, you, n) && g.slot !== slotIn(ids, kite.s.you, n), JSON.stringify(ids));
+    race = grid(g.left, slotIn(ids, kite.s.you, n));
     await page.evaluate(`(() => { const g = window.__ride(); g.laps = 1; g.race.laps = 1; return 1; })()`);
     check('the bots are cars to the friend', await until(() => [201, 202, 203].every((id) => (heard.get(id) & 0x20) === 0x20), 10000), [...heard.keys()].join(', '));
+    check('and none of them one of the drift cars, who are not in the race', ![201, 202, 203].some((id) => flown.has(id)), [...flown].join(', '));
     await page.until(`(${R}).race.lights >= 3`, 20000).catch(() => {});
     await shot('lights');
     check('the two people have a grid slot each', await page.evaluate(`(() => { const c = (${R}).race.cars.filter((q) => !q.bot); return c.length === 2 && Math.abs(c[0].dist - c[1].dist) > 4; })()`));
@@ -4931,6 +4955,15 @@ async function sceneGt() {
     const times = (list) => list.map((c) => `${c.name}:${c.done ? c.time.toFixed(2) : `out ${c.dist.toFixed(0)}`}`).join(' ');
     console.log(`        page ${await page.evaluate(`(${times})((${R}).result.list)`)}\n        friend ${times(race.rank())}`);
     check('everybody comes home in the same order on both sides', order(there.map(String)) === order(here.map(String)), `${order(there)} / ${order(here)}`);
+    const own = [await page.evaluate(`(${R}).player.time`), await page.evaluate(`(${R}).race.cars.find((c) => c.guest).time`), race.player.time, race.cars.find((c) => c.id === you).time];
+    check('and the two people\'s times are the same on both, to the last figure', Math.abs(own[0] - own[3]) < 1e-6 && Math.abs(own[1] - own[2]) < 1e-6, own.map((t) => t.toFixed(3)).join(', '));
+    const bots = async () => JSON.parse(await page.evaluate(`JSON.stringify((${R}).race.cars.filter((c) => c.bot && !c.player).map((c) => [c.id, c.time]))`)).map(([id, t]) => [id, t - race.cars.find((c) => c.id === id).time]);
+    let apart = [];
+    await until(async () => {
+      apart = await bots();
+      return apart.every((q) => Math.abs(q[1]) < 1e-6);
+    }, 15000);
+    check('and the bots\' as well', apart.length === 3 && apart.every((q) => Math.abs(q[1]) < 1e-6), apart.map((q) => `${q[0]} ${q[1].toFixed(3)}`).join(', '));
     await shot('table');
     await page.evaluate(`(() => { (${R}).again(); return 1; })()`);
     check('the host\'s Race again is everybody\'s, or the road to themselves till it can be', await page.until(`(${R}).state === 'race' && !(${R}).table`, 20000).then(() => true, () => false));

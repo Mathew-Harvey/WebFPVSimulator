@@ -104,6 +104,8 @@ export class Teller {
     this.again = 0;
     this.kit = -1;
     this.queue = [];
+    /* how many of them have been said once, and how often one has again */
+    this.said = 0;
     this.at = 0;
     this.named = new Set();
   }
@@ -111,15 +113,17 @@ export class Teller {
   /* A new race: what was said of the last is not said again. */
   clear() {
     this.queue.length = 0;
+    this.said = 0;
     this.at = 0;
     this.named.clear();
   }
 
-  /* A finish, once. */
+  /* A finish, once. The driver's own goes in front of what the bots have not
+   * had said for them yet: it is the one somebody is waiting for. */
   finish(n, who, laps, c) {
     if (!this.named.has(who)) {
       this.named.add(who);
-      this.queue.push(...pairsOf(n, who, laps, c));
+      this.queue.splice(who ? this.queue.length : this.said, 0, ...pairsOf(n, who, laps, c));
     }
   }
 
@@ -139,11 +143,16 @@ export class Teller {
       return;
     }
     if (this.queue.length) {
-      /* round and round: what the board dropped comes by again */
-      const slow = this.at >= this.queue.length;
-      this.send(this.queue[this.at % this.queue.length], kit);
-      this.at += 1;
-      this.wait = slow ? EVERY_MS * 2 : EVERY_MS;
+      if (this.said < this.queue.length) {
+        this.send(this.queue[this.said], kit);
+        this.said += 1;
+        this.wait = EVERY_MS;
+      } else {
+        /* round and round: what the board dropped comes by again */
+        this.send(this.queue[this.at % this.queue.length], kit);
+        this.at += 1;
+        this.wait = EVERY_MS * 2;
+      }
       this.again = AGAIN_MS;
     } else if (this.again <= 0) {
       this.send([], kit);

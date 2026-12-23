@@ -1470,7 +1470,7 @@ export class GtGame {
     /* first over the line has won if there is nothing to be added to it, and
      * in a room when the others have had the time to say when they were */
     const first = c.place === 1 && !c.penalty;
-    this.claim = first && this.inRoom ? this.t + 2.6 : 0;
+    this.claim = first && this.inRoom ? this.t + 3.2 : 0;
     if (this.hud) {
       this.hud.say(first && !this.inRoom ? 'You win!' : 'Finish!', this.inRoom ? 1800 : 2600, c.place <= 3 ? 'good' : '');
       if (c.penalty) {

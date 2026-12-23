@@ -1383,6 +1383,29 @@ async function wire() {
       T.frame(16, 7);
     }
     const gap = Math.min(...sent.slice(1).map((q, i) => q[0] - sent[i][0]));
+    /* the driver over the line while the bots' are still being said */
+    {
+      const heard = new Heard();
+      const got = [];
+      let ms = 0;
+      const Q = new Teller((m) => {
+        const f = heard.hear(1, m, 2);
+        if (f && !got.some((g) => g[0] === f.who)) {
+          got.push([f.who, ms]);
+        }
+      });
+      for (let i = 1; i < 6; i += 1) {
+        Q.finish(2, i, 1, { time: 60 + i, penalty: 0, finLap: 1 });
+      }
+      for (; ms < 12000; ms += 16) {
+        if (ms === 1600) {
+          Q.finish(2, 0, 1, { time: 62, penalty: 0, finLap: 1 });
+        }
+        Q.frame(16, 7);
+      }
+      const own = got.find((g) => g[0] === 0);
+      check('a driver\'s own finish is over inside two and a half seconds, and all of the bots\' inside ten', own && own[1] - 1600 < 2500 && got.length === 6 && got[5][1] < 10500, got.map((g) => `${g[0]} at ${(g[1] / 1000).toFixed(1)}`).join(', '));
+    }
     check('none of them sooner than it hears', gap >= Math.min(EVERY_MS, 400) && sent.some((q) => q[1] === 2) && sent.every((q) => q[2] === 7), `${gap} ms, ${sent.length} in fifteen seconds`);
   }
 }

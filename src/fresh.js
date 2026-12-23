@@ -494,6 +494,7 @@
     'src/maps/gtring/ardennes.js',
     'src/maps/gtring/cars.js',
     'src/maps/gtring/circuits.js',
+    'src/maps/gtring/clear.js',
     'src/maps/gtring/course.js',
     'src/maps/gtring/cover.js',
     'src/maps/gtring/document.js',

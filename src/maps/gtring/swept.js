@@ -586,8 +586,8 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
     const ties = tied(run, look);
     /* which way each foot of it faces, met with its neighbours: to the road */
     const face = P.map((p, k) => {
-      const a = P[(k + n - 1) % n];
-      const b = P[(k + 1) % n];
+      const a = P[(k + n - 1) % n].gone ? p : P[(k + n - 1) % n];
+      const b = p.gone ? p : P[(k + 1) % n];
       const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       return [(sg * (b.z - a.z)) / l, (-sg * (b.x - a.x)) / l];
     });
@@ -595,6 +595,9 @@ export function wallMeshes(B, C, cel, worn, low, sharp) {
     for (let k = 0; k < n; k += 1) {
       const a = P[k];
       const b = P[(k + 1) % n];
+      if (a.gone) {
+        continue;
+      }
       const fa = face[k];
       const fb = face[(k + 1) % n];
       const q = bins.of((a.x + b.x) / 2, (a.z + b.z) / 2);
@@ -751,7 +754,7 @@ export function tyreMeshes(B, material, low) {
     for (let k = 0; k < n; k += 1) {
       const a = P[k];
       const b = P[(k + 1) % n];
-      if (!a.tyre || !b.tyre) {
+      if (a.gone || !a.tyre || !b.tyre) {
         continue;
       }
       const L = Math.hypot(b.x - a.x, b.z - a.z);

@@ -241,7 +241,7 @@ function walls(B, C, set, known) {
   const { every, back } = RAIL;
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
-    const pts = [];
+    let pts = [];
     const foot = (i) => {
       const d = sg * (C.edge[side][i] + back);
       return [C.x[i] - C.hz[i] * d, C.z[i] + C.hx[i] * d];
@@ -280,6 +280,9 @@ function walls(B, C, set, known) {
         city: known ? set.walls === 'concrete' || C.edge[side][i] < C.half[i] + 2.6 : z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
+    if (known) {
+      pts = outerOf(C, side, pts);
+    }
     /* where the wall runs straight, one length does for several */
     const straight = (k, m) => {
       const a = pts[k];
@@ -296,16 +299,60 @@ function walls(B, C, set, known) {
     };
     for (let k = 0, m = 1; k < pts.length; k += m) {
       m = 1;
-      while (known && m < 5 && k + m < pts.length && straight(k, m + 1)) {
+      if (pts[k].gone) {
+        continue;
+      }
+      while (known && m < 5 && k + m < pts.length && !pts[k + m].gone && straight(k, m + 1)) {
         m += 1;
       }
       const a = pts[k];
       const b = pts[(k + m) % pts.length];
-      B.cap('dhMetal', [a.x, a.y + 0.28, a.z], [b.x, b.y + 0.28, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
-      B.cap('dhMetal', [a.x, a.y + 0.78, a.z], [b.x, b.y + 0.78, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
+      /* one that runs away from the road at a slant is thin, so that a car
+       * at the edge of the run off is beside it and not in it */
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const along = (i) => Math.abs((b.x - a.x) * C.hx[i] + (b.z - a.z) * C.hz[i]) / l;
+      const r = known ? Math.max(0.09, Math.min(0.3, 1.02 * Math.min(along(a.i), along(b.i)) - 0.27)) : 0.3;
+      for (const h of r < 0.22 ? [0.16, 0.42, 0.68, 0.94] : [0.28, 0.78]) {
+        B.cap('dhMetal', [a.x, a.y + h, a.z], [b.x, b.y + h, b.z], r, { name: 'barrier', kind: 'wall', draw: false });
+      }
     }
     B.barriers.push({ side: sg, pts });
   }
+}
+
+/*
+ * ONLY THE OUTSIDE OF IT. Where the run off is deep on the inside of a bend
+ * the wall of one stretch runs out across the run off of the next, and comes
+ * back: a loop of rail in the middle of the tarmac. What lies on ground a
+ * car may be on is left out, up to where the two cross. A point that is
+ * `gone` has no wall from it to the next.
+ */
+function outerOf(C, side, pts) {
+  const own = (x, z) => nearest(x, z, -1, at) && Math.abs(at.d) < C.edge[at.d < 0 ? 0 : 1][at.i] - 0.1;
+  const inside = pts.map((p) => own(p.x, p.z));
+  const out = [];
+  for (let k = 0; k < pts.length; k += 1) {
+    const j = (k + 1) % pts.length;
+    if (!inside[k]) {
+      out.push(pts[k]);
+    }
+    if (inside[k] === inside[j]) {
+      continue;
+    }
+    const [a, b] = inside[k] ? [pts[j], pts[k]] : [pts[k], pts[j]];
+    let [t0, t1] = [0, 1];
+    for (let q = 0; q < 7; q += 1) {
+      const t = (t0 + t1) / 2;
+      if (own(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) {
+        t1 = t;
+      } else {
+        t0 = t;
+      }
+    }
+    const e = (n) => a[n] + (b[n] - a[n]) * t0;
+    out.push({ ...a, x: e('x'), y: e('y'), z: e('z'), tyre: false, gone: !inside[k] });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

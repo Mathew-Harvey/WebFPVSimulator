@@ -101,7 +101,7 @@ export const ACTIONS = [
     id: 'near', group: 'On the road', name: 'See less from the seat', code: 'Minus', keys: ['Minus', 'NumpadSubtract'],
   },
   {
-    id: 'pause', group: 'On the road', name: 'Pause', for: ['wheel', 'stick'], usual: { button: 6 },
+    id: 'pause', group: 'On the road', name: 'Pause', for: ['wheel', 'pad', 'stick'], pad: [{ button: 9 }], usual: { button: 6 },
   },
   ...['1', '2', '3', '4', '5', '6', '7', 'r'].map((g) => ({
     id: `g${g}`, group: 'Gear lever', name: g === 'r' ? 'Reverse' : `Gear ${g}`, for: ['wheel'],
@@ -629,7 +629,7 @@ export class Rig {
       o[id] = this.value(this.padBinds(id), L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near', 'pause']) {
       const on = this.value(this.padBinds(id), L) > 0.5;
       if (id === 'view') {
         o.view = on;
@@ -908,6 +908,27 @@ export function menuPress(W, was, rows) {
   was.down = W.down;
   was.restart = M.restart;
   return k;
+}
+
+/* What was pressed on a rim, a joystick or a pad while the shell's pause is up,
+ * as the keys that walk it: the button that paused goes on again. `W` what
+ * the wheel says or null, `was` as in menuPress, fresh for each pause. The
+ * shell reads a pad's own way about it, so only the pause is its here. */
+export function pausePress(rig, W, was) {
+  rig.read(null);
+  const out = rig.takeHits().map((h) => (h === 'pause' ? 'Escape' : MENU[h])).filter(Boolean);
+  if (W && W.on) {
+    const seen = was.seen;
+    const k = menuPress(W, was, true);
+    if (k) {
+      out.push(k);
+    }
+    if (W.menu.pause && !was.pause && seen) {
+      out.push('Escape');
+    }
+    was.pause = W.menu.pause;
+  }
+  return out;
 }
 
 export const KINDS = [

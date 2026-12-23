@@ -57,7 +57,7 @@ import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
 import { SetupSheet, make, press } from '../../ui/gamesheet.js';
 import {
-  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, theRig,
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress, theRig,
 } from '../../input/rig.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
 
@@ -1838,6 +1838,15 @@ export class Drive {
   frame(dtMs, ch, paused) {
     const dt = Math.min(100, dtMs);
     this.roomFrame(dt);
+    /* the pause is the shell's, and a rim and a joystick walk it too */
+    if (paused && !this.paging && this.env.menu) {
+      const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
+      for (const k of pausePress(this.rig, W, this.pausedAs || (this.pausedAs = {}))) {
+        this.env.menu(k);
+      }
+    } else if (!paused) {
+      this.pausedAs = null;
+    }
     if (this.hud && this.hud.last.paused !== paused) {
       this.hud.last.paused = paused;
       this.hud.box.classList.toggle('is-paused', paused);

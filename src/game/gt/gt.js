@@ -59,7 +59,7 @@ import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
 import {
-  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress,
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, pausePress,
 } from '../../input/rig.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
@@ -927,6 +927,15 @@ export class GtGame {
     const dt = Math.min(0.1, dtMs / 1000);
     const now = performance.now();
     const H = this.hud;
+    /* the pause is the shell's, and a rim and a joystick walk it too */
+    if (paused && !this.paging && this.env.menu) {
+      const W = this.device && this.device.ready ? this.device.read() : null;
+      for (const k of pausePress(this.rig, W, this.pausedAs || (this.pausedAs = {}))) {
+        this.env.menu(k);
+      }
+    } else if (!paused) {
+      this.pausedAs = null;
+    }
     if (H) {
       H.flag('paused', H.box, 'is-paused', paused);
     }

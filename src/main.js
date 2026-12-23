@@ -12691,6 +12691,12 @@ export async function boot({ loading, bootStart, mapId }) {
             ui.show('paused');
           }
         },
+        /* a rim's or a joystick's own buttons on the pause */
+        menu: (code) => {
+          if (ui.screen !== 'flight' && !ui.overPage) {
+            ui.handleKey(code, false);
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */

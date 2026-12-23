@@ -149,6 +149,8 @@ body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibi
 `;
 
 const DEG = 180 / Math.PI;
+/* how far a driver looks into a slide before anybody has said (drive.js) */
+const GLANCE = 0.5;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 /* ------------------------------------------------------------- drawings */
@@ -841,6 +843,7 @@ export function openControls(root, {
     flow = false;
     page = el('div', 'ct-page');
     onOk = null;
+    onSlide = null;
     if (!ready()) {
       side.replaceChildren(page);
       ({ wheel: hello, pad: findPad, stick: findStick })[kind]();
@@ -910,6 +913,7 @@ export function openControls(root, {
   let aside = false;
   let moving = '';
   let movedAt = 0;
+  let onSlide = null;
   function stand() {
     const on = Boolean(peek) && !flow && ready() && tab === 'view' && !closed;
     if (on !== aside || !title.textContent) {
@@ -1096,6 +1100,9 @@ export function openControls(root, {
       }
       put(Number(r.value));
       n.textContent = tr(show(get()));
+      if (onSlide) {
+        onSlide();
+      }
       if (kind === 'wheel' && wheel) {
         wheel.save();
       }
@@ -1400,6 +1407,14 @@ export function openControls(root, {
       }, pc, 'How far the driver\u2019s head turns to where the car is going.', 'glance');
     }
     const S = seatView();
+    const built = button('Back to as built', () => {
+      resetSeat();
+      if (seat && seat.glance !== undefined) {
+        seat.glance = GLANCE;
+        keep();
+      }
+      redraw();
+    });
     const flip = (k, on, off) => button(S[k] ? off : on, () => {
       setSeat({ [k]: !S[k] });
       redraw();
@@ -1407,11 +1422,12 @@ export function openControls(root, {
     page.append(acts(
       flip('wheel', 'Show the wheel on the screen', 'Hide the wheel on the screen'),
       flip('dash', 'Show the dash and pillars', 'Hide the dash and pillars'),
-      ...(seatSet() ? [button('Back to as built', () => {
-        resetSeat();
-        redraw();
-      })] : []),
+      built,
     ));
+    onSlide = () => {
+      built.disabled = !(seatSet() || (seat && seat.glance !== undefined && seat.glance !== GLANCE));
+    };
+    onSlide();
   }
 
   /* ---------------------------------------------------------- finding one */

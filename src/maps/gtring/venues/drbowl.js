@@ -33,10 +33,30 @@ const POLES = [
   [-86.0, -69.4, 15, 21, -78.0, -52.0], [-105.2, -44.4, 15, 21, -86.0, -38.0], [-109.6, -15.0, 15, 21, -90.0, -15.0], [-105.2, 12.4, 15, 19, -84.0, 6.0], [95.6, 11.0, 15, 20, 122.0, 11.0], [90.8, 43.2, 15, 20, 118.0, 54.0], [73.2, 68.4, 15, 20, 84.0, 94.0], [78.0, -35.6, 15, 20, 98.0, -48.0],
   [157.0, 11.0, 27, 25, 138.0, 10.0], [141.0, -32.0, 27, 25, 118.0, -22.0], [128.0, 104.0, 27, 25, 110.0, 84.0], [-4.0, 108.0, 27, 24, 0.0, 84.0], [-36.0, -116.4, 27, 25, -10.0, -76.0], [-172.0, -58.0, 27, 25, -152.0, -50.0], [-136.0, 56.0, 27, 25, -114.0, 36.0], [-130.0, -112.0, 27, 25, -114.0, -92.0],
 ];
-const FLOOD = 0xfff0d2;
+const FLOOD = 0xfff4e0;
 const PALMS = [
   170.0, -65.0, 166.0, -50.0, 163.0, -33.0, 165.0, -18.0, 167.0, -3.0, 169.0, 11.0, 171.0, 27.0, 182.0, -60.0, 181.0, -44.4, 180.0, -30.0, 181.0, -7.0, 183.0, 9.0, 185.0, 27.0, 201.0, -61.0, 202.0, -47.6, 201.0, -32.0, 203.0, -20.0, 204.0, -4.0, 130.4, -104.0, 123.6, -91.6, 119.6, -82.0, 116.4, -70.0, 76.0, -129.0, 56.0, -129.0, 36.0, -127.0, -180.0, -97.0, -152.0, -133.6, -102.0, -136.0, 190.0, 50.0, 186.0, 70.0, 180.0, 90.0, 174.0, 110.0, 168.0, 130.0,
 ];
+
+/* A line by the points it was read at, bent through them: what a machine
+ * painted round an oval has no corners. */
+function bent([ink, w, ...at]) {
+  const n = at.length / 2;
+  const shut = at[0] === at[at.length - 2] && at[1] === at[at.length - 1];
+  const P = (k, a) => at[2 * (shut ? (k + n - 1) % (n - 1) : Math.max(0, Math.min(n - 1, k))) + a];
+  const out = [ink, w];
+  for (let k = 0; k + 1 < n; k += 1) {
+    for (let q = 0; q < 6; q += 1) {
+      const t = q / 6;
+      for (const a of [0, 1]) {
+        const [p0, p1, p2, p3] = [P(k - 1, a), P(k, a), P(k + 1, a), P(k + 2, a)];
+        out.push(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t));
+      }
+    }
+  }
+  out.push(at[at.length - 2], at[at.length - 1]);
+  return out;
+}
 
 export default {
   kerbs: [],
@@ -53,6 +73,10 @@ export default {
   start: 'white',
   picture: 2048,
   areas: [
+    /* all of the site is tar, and the two crescents between the ovals green */
+    ['tar', -202, -182, -78, -182, 58, -196, 202, -142, 270, -110, 350, -74, 350, 170, 274, 202, 150, 168, 30, 110, -78, 66, -178, 38, -250, 10, -250, -150],
+    ['green', -45, -82, -52, -86, -78, -89, -104, -84, -126, -68, -138, -42, -136, -22, -128, -2, -114, 14, -92, 30, -102, 12, -107, -2, -108, -18, -104, -35, -96, -53, -82, -67, -62, -78],
+    ['green', 74, -32, 92, -22, 110, -6, 119, 16, 120, 40, 114, 60, 98, 76, 78, 82, 50, 82, 72, 67, 87, 46, 93, 24, 94, 6, 89, -14],
     ['new', 34.0, 104.4, 270.0, 206.0, 270.0, 213.0, 32.0, 111.0],
     ['new', 120.0, -158.0, 210.0, -120.0, 210.0, -178.0, 110.0, -178.0],
     ['swept', -62.0, -58.0, 46.0, -22.0, 68.0, 10.0, 56.0, 54.0, 18.0, 60.0, 22.0, 10.0, -10.0, -16.0, -62.0, -6.0, -82.0, -18.0],
@@ -67,8 +91,7 @@ export default {
     ['white', 0.15, 30.0, -37.0, 46.0, -29.0, 60.0, -17.0, 70.0, -2.0, 75.0, 14.0, 74.4, 30.0, 68.0, 45.0, 56.0, 56.0, 40.0, 61.6, 22.0, 62.0, 2.0, 56.0],
     ['white', 0.14, -30.0, -103.0, -34.4, -88.4],
     ['white', 0.14, 110.0, -34.0, 99.6, -22.4],
-    ['yellow', 0.3, 114.4, 118.0, 121.2, 125.0, 114.4, 132.0, 107.6, 125.0, 114.4, 118.0],
-  ],
+  ].map(bent),
   trees: [
     ...[-86.0, -140.0, -78.0, -138.0, -70.0, -134.4, -60.0, -130.0, -50.0, -125.6, -41.0, -122.0, -32.0, -117.6, -24.0, -114.0, -15.0, -111.6, 10.0, 114.0, 22.0, 119.6, 34.0, 125.6, 46.0, 132.0, 58.0, 138.0, 70.0, 144.4, 82.0, 150.4, 94.0, 156.8, 106.0, 163.2, 192.0, -106.0, 196.0, -122.0, 190.0, -98.0, 185.0, -76.0, 58.0, -172.0, 70.0, -167.0, 94.0, -159.0, 114.0, -151.0].reduce((out, v, k, all) => {
       if (k % 2) {
@@ -100,7 +123,7 @@ export default {
     K.line({ kind: 'fence', at: bank, up: 1.15, high: 3, name: 'catch fence' });
     K.line({ kind: 'concrete', at: [bank[bank.length - 2], bank[bank.length - 1], ...WALL.slice(2), bank[0], bank[1]], high: 1.15, colour: 0xf2f0ea, plain: true, name: 'speedway wall' });
     K.line({ kind: 'fence', at: [bank[bank.length - 2], bank[bank.length - 1], ...WALL.slice(2, 12)], up: 1.15, high: 3, name: 'catch fence' });
-    const small = run(1, 394, 530, 0.6);
+    const small = run(1, 394, 498, 0.6);
     K.line({ kind: 'concrete', at: small, high: 0.86, colour: 0xf6f4ee, prints: ['check', 'fly', 'petal', 'bolt'], each: 5.2, band: [0.12, 0.74], face: -1, name: 'small oval wall' });
     K.line({ kind: 'concrete', at: EAST, high: 0.86, colour: 0xf6f4ee, plain: true, name: 'small oval wall' });
 
@@ -145,7 +168,7 @@ function flood(K, [x, z, tall, wide, tx, tz]) {
     F.box('dhIron', 0.2, y - 0.3, -w, 0.42, y + 0.34, w, { solid: q === 0, foot: true, name: 'lamps' });
     F.box('dhWindowLit', 0.42, y - 0.24, -w + 0.1, 0.5, y + 0.28, w - 0.1, { solid: false, foot: true });
   }
-  K.B.glow.push({ x: tx, y: F.y + tall, z: tz, r: wide, hex: FLOOD, k: tall > 20 ? 0.62 : 0.74, cone: false });
+  K.B.glow.push({ x: tx, y: F.y + tall, z: tz, r: wide, hex: FLOOD, k: tall > 20 ? 0.24 : 0.3, cone: false });
 }
 
 /* A palm: a trunk with a lean to it, a skirt of dead leaves, and eleven that
@@ -357,18 +380,20 @@ function lots(K) {
 function peaks(B, R) {
   const range = (from, to, far, low, high, hue, shade, foot) => {
     const crest = [];
-    const n = Math.round((to - from) / 0.045);
-    let h = 0.5;
+    const n = Math.round((to - from) / 0.034);
+    let h = 0.6;
     for (let k = 0; k <= n; k += 1) {
-      h += R.range(-0.34, 0.34);
-      h = h < 0.1 ? 0.2 : (h > 1 ? 0.86 : h);
+      /* the long rise and fall of the range, and a top or a saddle on it */
+      h += R.range(-0.2, 0.2);
+      h = h < 0.25 ? 0.36 : (h > 0.9 ? 0.78 : h);
+      const top = k % 2 ? R.range(0.02, 0.2) : -R.range(0.02, 0.16);
       const ends = Math.min(1, (3 * k) / n, (3 * (n - k)) / n);
-      crest.push([from + ((to - from) * k) / n, (low + (high - low) * h) * (0.35 + 0.65 * ends)]);
+      crest.push([from + ((to - from) * k) / n, (low + (high - low) * (h + top)) * (0.3 + 0.7 * ends)]);
     }
     B.peaks.push({ crest, far, hue, shade, foot });
   };
   B.peaks = [];
   /* nought is east and a quarter turn less than that is north */
-  range(-2.95, -0.25, 880, 92, 158, 0xe59a86, 0x6b5a98, 0xb58aa8);
-  range(-2.7, -0.5, 830, 44, 84, 0xc47a78, 0x54488a, 0x9a78a2);
+  range(-3.05, -0.2, 880, 120, 236, 0x8a72b0, 0x5a50a0, 0xb48ab4);
+  range(-2.8, -0.42, 830, 48, 104, 0x6a5a9c, 0x443e84, 0x8c74a8);
 }

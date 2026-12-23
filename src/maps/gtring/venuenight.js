@@ -205,26 +205,53 @@ export function nightMeshes(lamps, town, low) {
 export function peaksMesh(ranges) {
   const pos = [];
   const col = [];
-  const c = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
-  for (const { crest, far, hue, shade, foot } of ranges) {
-    c[0].set(hue);
-    c[1].set(shade);
-    c[2].set(foot);
-    const at = (k, down) => {
-      const [a, h] = crest[k];
-      const spur = k % 2 ? 1 : 0;
-      const r = far - (1 - down) * (spur ? 78 : 12);
-      return [Math.cos(a) * r, h * down * (spur || down === 1 ? 1 : 0.8) - 6, Math.sin(a) * r];
+  const [lit, shade, foot, c] = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  for (const { crest, far, hue, shade: dark, foot: low } of ranges) {
+    lit.set(hue);
+    shade.set(dark);
+    foot.set(low);
+    const n = crest.length - 1;
+    const high = (u) => {
+      const k = Math.max(0, Math.min(n - 1e-6, u));
+      const i = Math.floor(k);
+      return crest[i][1] + (crest[i + 1][1] - crest[i][1]) * (k - i);
     };
-    for (let k = 0; k + 1 < crest.length; k += 1) {
-      const lit = k % 2 ? 1 : 0;
-      for (const [d0, d1] of [[0, 0.3], [0.3, 0.66], [0.66, 1]]) {
-        const q = [at(k, d0), at(k + 1, d0), at(k + 1, d1), at(k, d1)];
-        for (const [i, d] of [[0, d0], [1, d0], [2, d1], [0, d0], [2, d1], [3, d1]]) {
-          pos.push(...q[i]);
-          c[3].copy(c[2]).lerp(c[lit], Math.min(1, 0.12 + d * 1.1));
-          col.push(c[3].r, c[3].g, c[3].b);
-        }
+    /* `u` along the crest, `d` of the way up it, `near` metres this side */
+    const put = (u, d, near, own) => {
+      const k = Math.max(0, Math.min(n, u));
+      const i = Math.min(n - 1, Math.floor(k));
+      const a = crest[i][0] + (crest[i + 1][0] - crest[i][0]) * (k - i);
+      const r = far - near;
+      pos.push(Math.cos(a) * r, high(k) * d - 6, Math.sin(a) * r);
+      c.copy(foot).lerp(own, Math.min(1, 0.1 + d * 1.05));
+      col.push(c.r, c.g, c.b);
+    };
+    const quad = (q, near, own) => {
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        put(q[i][0], q[i][1], near, own);
+      }
+    };
+    for (let k = 0; k < n; k += 1) {
+      for (const [d0, d1] of [[0, 0.4], [0.4, 1]]) {
+        quad([[k, d0], [k + 1, d0], [k + 1, d1], [k, d1]], 0, shade);
+      }
+    }
+    /* THE SPURS: down from each top a ridge that turns as it goes, and all on
+     * one side of it in what light there is, to the next gully */
+    for (let k = 1; k < n; k += 1) {
+      if (crest[k][1] < crest[k - 1][1] || crest[k][1] < crest[k + 1][1]) {
+        continue;
+      }
+      let m = k + 1;
+      while (m < n && crest[m + 1][1] < crest[m][1]) {
+        m += 1;
+      }
+      const w = m - k;
+      const turn = k % 3 ? 1 : -0.6;
+      const at = [[k, 1], [k + 0.16 * turn, 0.8], [k - 0.12 * turn, 0.58], [k + 0.3 * turn, 0.34], [k + 0.1 * turn, 0]];
+      const end = [[m, 1], [m - 0.1 * w, 0.8], [m - 0.34 * w, 0.58], [m - 0.2 * w, 0.34], [m - 0.42 * w, 0]];
+      for (let i = 0; i + 1 < at.length; i += 1) {
+        quad([at[i + 1], end[i + 1], end[i], at[i]], 6, lit);
       }
     }
   }

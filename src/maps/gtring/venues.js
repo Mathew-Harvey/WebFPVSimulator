@@ -18,7 +18,7 @@
  *   slide    { pairs, from }: how many pairs of drift cars a pilot films, and
  *            where on the lap the first is when the map opens
  *   lens     the picture on the map's card { eye, at }
- *   hour     one of ./hours.js HOURS, where it is only ever that hour
+ *   hour     one of ./hours.js's, where it is only ever that hour
  *
  * This file is part of WebFPVSimulator.
  *
@@ -99,7 +99,7 @@ export const VENUES = {
     name: 'Palmera Speedway',
     venue: true,
     sky: 'gtparco',
-    hour: 'dusk',
+    hour: 'floodlit',
     real: surveyed(() => import('./real/drbowl.js'), () => import('./venues/drbowl.js')),
     room: 0.8,
     yard: [20, 0],
@@ -107,7 +107,7 @@ export const VENUES = {
     pads: [],
     woods: { tall: [4, 7], apart: 7, kinds: [['round', 1]] },
     tones: {
-      grass: [0x6f9446, 0x8aa65a], dry: [0xc9b083, 0xb89a6a], bare: 0xb09268, dust: 0xcdb48c,
+      grass: [0x6f9446, 0x8aa65a], dry: [0xc9b083, 0xb89a6a], bare: 0xb09268, dust: 0xa39d98,
     },
     words: {
       ring: 'PALMERA SPEEDWAY', short: 'PALMERA', straight: 'PALMERA', one: 'DRIFT FINALS', two: 'PALMERA SPEEDWAY',

@@ -80511,7 +80511,7 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Eight hills, measured: the line, the width, the lean and the height of every metre of trail, the ground and the woods beside it, the roads, lifts and houses and the far hills, from public laser surveys and OpenStreetMap (NOTICE has each). `scripts/downhill-tracks.py` packs them, `docs/real-downhill.md` is how one is made. Our own names on all of it. The town and the ridge stay, and do not count to the eight.
 - The bike on open ground: it leaves where the hill falls away and not at a mark, a bank holds a tyre, a hollow can be pumped, rough grass slows, and a rider thrown twice by one place is put down past it (it was four times, which on a hill of fifty corners was a quarter of an hour to the bottom).
 - Look: no hatching left on rock, boughs or chips. Dust off the back wheel, paler than its ground, and none of it near the lens.
-- Cost: every hill inside the budget on Medium and High by `/tmp` counting of draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
+- Cost: every hill about at the budget on Medium and High, counting draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
 - What went wrong, and what found it:
   - Gaps called a clear jump "cased" on every other run: the holes were read off the last flights written. They are read off the hill now.
   - The replay from the helmet threw on every frame, on the pushed branch too: the film's rider had none of what only the bike knows. `minigames-check film` pressed the button and asked nothing of the picture; it asks now that the lens is on the rider and moving.
@@ -80546,3 +80546,39 @@ gap now, on all eight. Watchers no longer stand on the boards of a ramp.
 
 **Pictures**: a loading picture and a thumbnail for each of the eight, out of
 the game itself (`node scripts/teaser.js ID --stills --big`).
+
+**Dust, again.** The puffs wrote no depth, and the ink is drawn from depth, so
+every line of the crowd behind them was scribbled over them. They write it now
+and are one outlined plume. No wheel lines or cracks down the cut face of a
+jump: a bank is earth.
+
+**The results page** ran 32 px over the smallest phone and 10 px over an
+upright tablet, so its last buttons had to be scrolled to. Six splits and not
+seven, one line each, and on a small phone the badge stands beside the time.
+`minigames-check --only=ridetouch` found it. Three of its neighbours' answers
+were out of date and were put right, not loosened: a held pedal wins no medal
+(it has not since the medals were set harder, and `check:ride` says so), the
+order of the buttons is the shared page's, and rideloads turned the kit
+through a name only the race game has.
+
+**Eight teasers**, eight seconds each, under `assets/teasers`, filmed from the
+game (`node scripts/teaser.js ID`). Each was looked at.
+
+**What each hill costs**, counted at 24 places down each (draws and thousands
+of triangles, the middle place): Low 106 to 137 and 241 to 352, Medium 141 to
+192 and 431 to 683, High 159 to 205 and 654 to 1,084. The free town is 484,
+907 and 1,201 thousand, so every hill asks for fewer triangles than the track
+everybody gets, and for more draw calls (the town 50 to 89). A few middles sit
+a little over the budget the mini games set themselves: Mont Boreal's most
+(its detailed trees come in a little later for it), Timber Hollow's by under
+a tenth. Most take one pass more than the budget has on Low and Medium. Counted, not timed.
+
+Checked here: `check:ride` 333 and `check:downhill` 216 over all ten,
+`minigames-check` downhill, film, ride, menu, ridetouch, rideloads, rideedges,
+`together-shots --only=downhill`, `check:rounds` on the town and on
+Kaiserhang, `check:rides` and `check:lists` against the release branch's board,
+`check:drift`, `lint:i18n`, `preload`, `boot`, `quality`. `check:gt
+--map=gtring` has two that fail ("they pass one another", State and Elite),
+and they fail the same on the release branch without this. `npm run verify`
+was not run: nothing here is physics, the ABI or the build. Nobody has ridden
+these hills yet.

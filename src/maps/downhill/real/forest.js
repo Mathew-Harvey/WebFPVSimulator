@@ -229,7 +229,7 @@ function folding(m, u) {
  * Returns { group, near (what throws a near shadow), frame(camera position),
  * stats(), dispose }. `cel` paints them; `tier` low, medium or high.
  */
-export function forestMeshes(list, cel, { low, tier, leaves }) {
+export function forestMeshes(list, cel, { low, tier, leaves, near: part = 1 }) {
   const paint = () => cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x40586e, cache: false,
   });
@@ -295,7 +295,8 @@ export function forestMeshes(list, cel, { low, tier, leaves }) {
 
   /* THE DETAILED ONES */
   const close = CLOSE[tier];
-  const near = NEAR[tier];
+  /* a hill that is all woods brings its detailed ones in a little later */
+  const near = NEAR[tier] * part;
   eye.value.z = near;
   const lots = [];
   /* the most of a kind that ever stand round one place, by the square */

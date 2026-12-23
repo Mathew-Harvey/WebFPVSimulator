@@ -210,6 +210,7 @@ export const SPEC = {
     { name: 'Last pair', s0: 2462, s1: 2520 },
   ],
 
+  near: 0.75,
   /* low wind bent fir on the top, birch among it half way, and maples, all
    * but a few, below the gondola's bowl */
   woods: (t, roll) => {

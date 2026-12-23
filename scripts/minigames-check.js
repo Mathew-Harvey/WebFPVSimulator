@@ -1413,7 +1413,7 @@ async function sceneRideLoads() {
       await until('return Boolean(window.__ride())', 20000);
       await sleep(2500);
       /* the page before the ride, a kit picked on it, and the gate */
-      await ev(`${R} r.sheet.turn((r.rows ? r.rows() : r.rowsOf()).findIndex((q) => q.name !== 'Track' && q.turn), 1); return 1;`);
+      await ev(`${R} r.sheet.turn(r.sheet.s.rows.findIndex((q) => q.name !== 'Track' && q.turn), 1); return 1;`);
       await sleep(600);
       check('and there was plenty to make', await ev('return window.__made.length > 100;'), String(await ev('return window.__made.length;')));
       await ev(`${R} window.__made.length = 0; r.setDown(); return 1;`);

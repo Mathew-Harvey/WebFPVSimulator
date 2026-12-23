@@ -214,7 +214,7 @@ function handOver(course, spec) {
     },
     /* and what stands on it: a group each */
     stands({ low, tier }) {
-      woods = forestMeshes(C.trees, cel, { low, tier, leaves: spec.leaves });
+      woods = forestMeshes(C.trees, cel, { low, tier, leaves: spec.leaves, near: spec.near });
       litter = nearMeshes(C.I.litter, cel, { low, tier });
       tape = tapeMeshes(C.I.tape, spec.stripes || [0xe8453c, 0xf6f2ea], low);
       own.push(woods, litter, tape);

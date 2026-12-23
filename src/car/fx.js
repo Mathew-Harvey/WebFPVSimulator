@@ -10,19 +10,28 @@
  * frame. The black lines are a second batch, a strip a tyre, written the
  * same way.
  *
- * THE SMOKE IS DRAWN, as a comic draws it: a cauliflower of a cloud with a
- * lit side, a shaded side and an ink edge, that opens, lifts and shrinks away.
- * It is solid from its first moment to its last: smoke that was seen through
- * was the car with its bones showing. The light side takes the colour of the
- * map's sun and the shaded one of its sky. A puff the lens is about to go
- * through is gone before it gets there: driving the chase car is hard enough.
+ * THE SMOKE IS DRAWN, as a comic draws it: one body of it, rolling out behind
+ * the car and hanging there, with a lit crest, a shaded belly and an ink edge
+ * round the whole of it. It is solid from its first moment to its last, and it
+ * thins by getting small: smoke that was seen through was the car with its
+ * bones showing. The light side takes the colour of the map's sun and the
+ * shaded one of its sky. A puff the lens is about to go through is gone before
+ * it gets there: driving the chase car is hard enough.
+ *
+ * ONE BODY, OUT OF PUFFS. A puff with a pen line of its own beside another
+ * with one is popcorn, however many there are. So the pen is a second quad
+ * behind the first, a little larger and a little further off: where two puffs
+ * stand together the one's face is over the other's line, and only the edge
+ * of all of them is left. And what is lit is by how high in the cloud a place
+ * is, more than by where it is on its own puff. Low, which asks for few of
+ * them (`most`), has no pen: one quad a puff and not two, and fewer puffs.
  *
  * IT IS NEVER DRAWN OVER THE CAR THAT IS DRIVEN. A chase lens is in the car's
  * own smoke, so whatever is between the two is put aside of the car, to the
  * side it was on: a slide has its cloud behind it and beside it, and the car
  * and the bend ahead of it are clear.
  *
- *   new CarFx({ light, shade, ink, most })
+ *   new CarFx({ light, shade, ink, most, skids, rim })
  *     group               add to the scene
  *     smoke(x, y, z, vx, vz, much, tint)      a puff off a tyre
  *     sparks(x, y, z, vx, vz, n)              off a wall
@@ -69,10 +78,10 @@ const VERT = /* glsl */ `
   uniform vec3 uShade;
   varying vec2 vUv;
   varying float vCut;
-  varying float vInk;
   varying float vAlpha;
   varying float vKind;
-  varying float vPen;
+  varying float vRim;     /* 1 for the pen behind a puff */
+  varying float vHigh;    /* how high in the cloud, 0 at the road */
   varying vec3 vFill;
   varying vec3 vDark;
   #include <fog_pars_vertex>
@@ -81,8 +90,10 @@ const VERT = /* glsl */ `
     float u = age / aGo.w;
     vec2 corner = position.xy;
     vKind = aLook.w;
-    vPen = 1.0;
-    if ( u < 0.0 || u >= 1.0 ) {
+    vRim = position.z;
+    vHigh = 0.0;
+    /* nothing but smoke has a pen behind it */
+    if ( u < 0.0 || u >= 1.0 || ( vRim > 0.5 && aLook.w > 0.5 ) ) {
       gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
       return;
     }
@@ -99,7 +110,6 @@ const VERT = /* glsl */ `
       vec2 d = normalize( v.xy + vec2( 1e-4 ) );
       mvPosition.xy += d * corner.x * ( aLook.x * 6.0 ) * ( 1.0 - u ) + vec2( -d.y, d.x ) * corner.y * aLook.x;
       vCut = 0.0;
-      vInk = 0.0;
       vAlpha = 1.0;
     } else {
       /* it leaves with its share of the car's speed and slows to a stop */
@@ -140,12 +150,21 @@ const VERT = /* glsl */ `
       float a = aLook.z * ( 0.6 + 0.6 * u );
       float c = cos( a );
       float s = sin( a );
-      mvPosition.xy += vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y ) * r;
+      vec2 out2 = vec2( c * corner.x - s * corner.y, s * corner.x + c * corner.y );
+      vHigh = ( at.y - aBorn.y + out2.y * r ) / 2.6;
+      if ( vRim > 0.5 ) {
+        /* the pen: a little larger, and further off by most of the puff, so
+         * that the one beside it is in front of it; and as large as it was, so
+         * far off */
+        float back = 0.35 + r * 0.8;
+        float z = max( 0.5, -mvPosition.z );
+        mvPosition.xy += out2 * ( r * 1.03 + 0.012 + 0.0022 * z );
+        mvPosition.xy *= ( z + back ) / z;
+        mvPosition.z -= back;
+      } else {
+        mvPosition.xy += out2 * r;
+      }
       vCut = 0.1;
-      vInk = 0.075;
-      /* most are gone round lightly: every one drawn heavy, a thick cloud is the
-       * scales of a fish and not smoke */
-      vPen = mix( 0.4, 1.0, step( 0.6, fract( aLook.z * 3.17 ) ) );
       vAlpha = r > 0.03 ? 1.0 : 0.0;
       /* one of the four clouds, by its turn */
       float pick = floor( fract( aLook.z * 7.31 ) * 4.0 );
@@ -163,10 +182,10 @@ const FRAG = /* glsl */ `
   uniform vec3 uInk;
   varying vec2 vUv;
   varying float vCut;
-  varying float vInk;
   varying float vAlpha;
   varying float vKind;
-  varying float vPen;
+  varying float vRim;
+  varying float vHigh;
   varying vec3 vFill;
   varying vec3 vDark;
   #include <fog_pars_fragment>
@@ -180,10 +199,13 @@ const FRAG = /* glsl */ `
       /* how deep in the cloud, how lit, and the pen */
       vec3 m = texture2D( uMap, vUv ).rgb;
       if ( m.r < vCut || a < 0.5 ) discard;
-      col = mix( vDark, vFill, smoothstep( 0.42, 0.5, m.g ) );
-      if ( vKind < 0.5 ) {
-        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * 0.07 );
-        col = mix( col, uInk, pen * 0.85 * vPen );
+      if ( vRim > 0.5 ) {
+        col = uInk;
+      } else {
+        /* the crest of the cloud is lit and its belly is not, with the lumps of
+         * this puff in the line between them; a flame is its own light */
+        float lit = vKind < 0.5 ? m.g * 0.5 + 0.12 + 0.62 * clamp( vHigh, 0.0, 0.8 ) : m.g;
+        col = mix( vDark, vFill, smoothstep( 0.43, 0.49, lit ) );
       }
     }
     gl_FragColor = vec4( col, a );
@@ -304,14 +326,18 @@ export function smokeIn(night = 0) {
 
 export class CarFx {
   constructor({
-    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true,
+    light = 0xf6f1e8, shade = 0xb2a8cc, ink = 0x2a2438, most = 420, skids = true, rim = most > 240,
   } = {}) {
     this.most = most;
+    /* how long between two puffs of a tyre at its worst, s: as many as are kept
+     * for as long as they live, two cars' worth */
+    this.apart = most > 240 ? 0.038 : 0.05;
     this.group = new THREE.Group();
     this.group.name = 'carFx';
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], 3));
+    /* the face, and then the pen behind it, which the face has hidden most of */
+    g.setIndex(rim ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 1, 2, 0, 2, 3]);
     const at = (n) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n);
       a.setUsage(THREE.DynamicDrawUsage);
@@ -428,7 +454,7 @@ export class CarFx {
 
   smoke(x, y, z, vx, vz, much, tint = null, other = false) {
     const h = rand();
-    const life = 1.1 + 1.5 * much * (0.7 + 0.6 * h);
+    const life = 1.2 + 1.9 * much * (0.7 + 0.6 * h);
     /* a few big ones among the small, as much cloud between them as if they
      * were all the one size */
     const size = 0.74 + 0.62 * rand() ** 2;
@@ -537,7 +563,7 @@ export class CarFx {
         for (let i = 0; t <= 0 && i < 5; i += 1) {
           const back = Math.min(dt, -t);
           this.smoke(x - vx * back - hx * 0.25, y + 0.05, z - vz * back - hz * 0.25, vx - hx * 5 * much, vz - hz * 5 * much, much, tint, slot > 0);
-          t += 0.034 + 0.075 * (1 - much);
+          t += this.apart + 0.075 * (1 - much);
         }
         t = Math.max(t, 0);
       } else {

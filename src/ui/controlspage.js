@@ -57,6 +57,7 @@ import {
 } from './padkeys.js';
 
 const CSS = `
+:lang(ja) .ct { word-break: auto-phrase; } :lang(ko) .ct { word-break: keep-all; overflow-wrap: break-word; }
 .ct { position: absolute; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 14px; background: rgba(22,18,36,.66); pointer-events: auto; --i: #1d1a2b; --cream: #fff6e0; --paper: #f4ead0; --sakura: #ffb7cd; --mint: #8fe3c0; --amber: #ffc24b; color: var(--i); font: 800 14px/1.4 var(--ui-font); }
 .ct *, .ct *::before { box-sizing: border-box; }
 .ct [hidden] { display: none !important; }

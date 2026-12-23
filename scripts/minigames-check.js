@@ -2083,6 +2083,28 @@ async function sceneDriveWheel() {
     check('the pause lets go of the wheel', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__ui.act('resume'); return 1;");
     check('and going on takes it up again', await until('return window.__base.playing;', 5000));
+    /* What comes after a run, with nothing in hand but the rim. Its film had
+     * no way out: a pad was read there and a rim was not. */
+    const lit = () => ev("const b = document.querySelector('.dr-panel .is-pick, .fs-end:not([hidden]) .is-pad'); return b ? b.textContent : '';");
+    await ev(`${R} window.__base.pedals = [0, 0, 0]; r.finish(); return 1;`);
+    check('the results come up lit on Drive again', await until(`${R} return r.state === 'done' && !r.hud.panel.hidden;`, 15000) && await lit() === 'Drive again', await lit());
+    await sleep(900);
+    for (let i = 0; i < 6 && await lit() !== 'Watch your film'; i += 1) {
+      await button(5);
+    }
+    check('the gear down paddle walks them', await lit() === 'Watch your film', await lit());
+    await button(4);
+    check('the other one plays the film', await until(`${R} return Boolean(r.take.screen) && r.take.screen.playing;`, 10000));
+    await sleep(300);
+    await button(4);
+    check('and holds it', await until(`${R} return r.take.screen && !r.take.screen.playing;`, 5000));
+    await ev(`${R} r.take.screen.over(); return 1;`);
+    for (let i = 0; i < 6 && await lit() !== 'Close'; i += 1) {
+      await button(5);
+    }
+    check('at its end the rim walks to Close', await lit() === 'Close', await lit());
+    await button(4);
+    check('which is the results again', await until(`${R} return !r.take.screen && !r.hud.panel.hidden;`, 5000));
     await ev("window.__ui.onRide('stop'); return 1;");
     check('getting out lets go of it', await until('return !window.__base.playing && window.__base.force === 0;', 3000));
     await ev("window.__base.pedals = [0, 0, 0]; window.__to = 0; window.__ui.onRide('start'); return 1;");

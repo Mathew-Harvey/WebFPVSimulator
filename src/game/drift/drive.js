@@ -1525,6 +1525,8 @@ export class Drive {
     N.append(two, this.acts.foot);
     N.hidden = false;
     N.scrollTop = 0;
+    /* a paddle still held from the last bend is not a press on this page */
+    this.wheelWas = null;
     this.acts.open();
     const course = BOARDS[this.C.id];
     if (this.mode === 'run' && this.env.board && course && this.best && this.best.total) {
@@ -1862,7 +1864,7 @@ export class Drive {
     }
     const W = this.wheel && this.wheel.ready ? this.wheel.read() : null;
     if (W && W.on) {
-      const k = menuPress(W, this.wheelWas || (this.wheelWas = {}), this.state === 'garage');
+      const k = menuPress(W, this.wheelWas || (this.wheelWas = {}), this.state === 'garage' || 'Tab');
       if (k) {
         this.menuKey(k);
       }
@@ -1881,8 +1883,12 @@ export class Drive {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
     }
+    if (this.take.screen) {
+      this.take.screen.press(code);
+      return true;
+    }
     /* the results answer as every game's do (src/ui/padkeys.js) */
-    return this.state === 'done' && !this.take.screen && padRowKey(code);
+    return this.state === 'done' && padRowKey(code);
   }
 
   sum() {

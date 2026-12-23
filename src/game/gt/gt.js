@@ -795,13 +795,13 @@ export class GtGame {
    * paddles. A pad is the pages' own (src/ui/padkeys.js). */
   menu(ch) {
     const hits = this.hands.take();
-    if (this.busy() || this.paging || this.screen) {
+    if (this.busy() || this.paging) {
       return;
     }
     const W = this.device && this.device.ready ? this.device.read() : null;
     if (W && W.on) {
       const was = this.wheelWas || (this.wheelWas = {});
-      const k = menuPress(W, was, this.state === 'garage');
+      const k = menuPress(W, was, this.state === 'garage' || 'Tab');
       if (k) {
         this.menuKey(k);
       }
@@ -811,7 +811,7 @@ export class GtGame {
         this.menuKey(MENU[h]);
       }
     }
-    if (!ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
+    if (this.screen || !ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
       return;
     }
     /* the pages walk by its roll and pitch themselves; its yaw presses */
@@ -827,6 +827,10 @@ export class GtGame {
   menuKey(code) {
     if (this.state === 'garage') {
       return Boolean(this.sheet && this.sheet.key(code));
+    }
+    if (this.screen) {
+      this.screen.press(code);
+      return true;
     }
     /* the results answer as every game's do (src/ui/padkeys.js) */
     return (this.state === 'done' || this.table) && padRowKey(code);
@@ -1872,6 +1876,8 @@ export class GtGame {
     H.hurry(0);
     H.showPage(N);
     this.panel = N;
+    /* a paddle still held from the last corner is not a press on this page */
+    this.wheelWas = null;
     row.open();
     if (!this.cup) {
       this.online(right);

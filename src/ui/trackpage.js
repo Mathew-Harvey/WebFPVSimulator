@@ -222,6 +222,7 @@ const CSS = `
 .tp-page .qp-kicker, .tp-page .qp-title { grid-column: 1; }
 .tp-tips { grid-column: 2; grid-row: 1 / 3; font: 800 12px/1.5 var(--ui-font); color: var(--cream); text-align: right; }
 .tp-tips kbd { padding: 0 5px; font: 800 11px var(--ui-font); color: var(--i); background: #fff; border: 2px solid var(--i); }
+:lang(ja) .tp-page { word-break: auto-phrase; } :lang(ko) .tp-page { word-break: keep-all; overflow-wrap: break-word; }
 .tp { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; padding: 18px 20px 20px; min-height: 0; }
 .tp-stage { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(300px, 1fr); min-height: 0; background: #fff; border: 5px solid var(--i); box-shadow: 7px 7px 0 var(--i); }
 .tp-pic { position: relative; min-height: 0; overflow: hidden; background: #2b2740; border-right: 5px solid var(--i); }

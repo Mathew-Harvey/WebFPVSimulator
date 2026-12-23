@@ -45,6 +45,8 @@ import { STEAM_EDITION } from '../steam/edition.js';
 
 const CSS = `
 /* --z: a sheet is as big a part of a big screen as it is of a laptop's */
+/* a line breaks between words where the writing has no spaces to show it */
+:lang(ja) .gs { word-break: auto-phrase; } :lang(ko) .gs { word-break: keep-all; overflow-wrap: break-word; }
 .gs { --z: 1; --vh: calc(100vh / var(--z)); --vw: calc(100vw / var(--z)); zoom: var(--z); --i: var(--ri, #1d1a2b); position: absolute; left: clamp(18px, 4.6vw, 68px); top: 50%; transform: translateY(-50%) rotate(-1deg); box-sizing: border-box; width: min(480px, calc(var(--vw) - 36px)); max-height: calc(var(--vh) * .92); overflow: auto; scrollbar-width: none; --px: 24px; padding: 20px var(--px); color: var(--i); background: var(--cream); border: 5px solid var(--i); box-shadow: 10px 10px 0 var(--i); pointer-events: auto; }
 .gs.is-wide { width: min(620px, calc(var(--vw) - 36px)); }
 @media (min-width: 1700px) and (min-height: 950px) { .gs { --z: 1.3; } }

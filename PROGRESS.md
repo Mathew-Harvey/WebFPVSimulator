@@ -80784,6 +80784,7 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 
 - `npm run verify` on the tree at 4ae8d438 (bikes, drift, GT, live race films and builder cars joined; surf's spots not): 18 of 18 that can run here pass, check 1 needs the compiler this container lacks. World golden bit for bit, 36 of 36; no file of the plant, the patches or the build differs from main. `together-shots` live, lobby and drive pass.
 
+<<<<<<< HEAD
 ## 2026-12-23: the race cars measured part by part, and what that found (draft, not on main)
 
 - The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural, people will be especially critical of this, particularly the car SIM". 15:40Z: "you can ensure the road, and tyre physics and suspe Sion and breaks all compute correctly , you can build a monitoring and measurement rig and tune it against a known good physics and feel".
@@ -80805,3 +80806,20 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - THE CLUB'S FIELD is a longer one: its best half a hundredth slower and its last a hundredth and a half. Somebody with the hang of it laps at the middle of it to the tenth, so half their race was with cars of their own pace and one race in 32 on Ryusei Ring came to 8th. Same 32 now: 4.2 on average for 5.0, worst 7th. The middle of it, and so the steps between the levels, have not moved. Beginner has its last a hundredth nearer, for on Eifelwald Short the last was 51.6 s behind the first.
 - The stuck on a wall check watches a car that is slow at its last moment for nine seconds more: one was turning round in the gravel, and no wall.
 - LATENCY: no change to flying: nothing here is in the flight loop, the plant, the module or the quad's input. Twelve race cars for a sixtieth of a second cost 0.047 ms of script here against 0.058 before (a ratio, no GPU).
+=======
+## 2026-12-23, night: the drift car measured beside real ones and put right
+
+- The owner, 15:37Z: "Ensure the car, bike and surf physics and movement are natural ... race room or modded ac flight feel should be tur target physics". 15:40Z: "build a monitoring and measurement rig and tune it against a known good physics and feel". 15:35Z: "Push everything to test", which the release thread does. Nothing here is on main.
+- The rig is `scripts/car-transient.js` (`npm run check:feel`, a second to run, 161 rows): what the car does between one thing and the next. Tables, sources and what is only our estimate: `docs/car-physics-rig.md`. Two research cars run through our model hold the angle and circle they were measured at within about 7 in a hundred, so the model's own shape was right.
+- FOUND: the front tyres were stiffer for their load than the back. The car took 0.90 s to answer a step of the wheel, had a critical speed near 110 km/h, and ran wide when the foot came off. All of `bench:drift` passed on it, because that asks only what a car settles to. Now 0.17 s, and it runs a little wide by itself as a real one does.
+- FOUND: a stick was 0.6 s becoming a turn, the steering help following the wheels round. `lead()` in `hold.js` gives it at once what the help would have come to: 0.20 s. A key gets a third of that, being all of the stick whatever was meant.
+- FOUND: it stopped from 100 in 30 m. Now 34 m at 1.16 g. The engine holds back half as hard again, so lifting off tucks the nose in by 6 to 13 in a hundred.
+- FOUND: the rim's stiffness told to a real wheel between pictures was twice the truth, the tyres now having to roll first (`rimK`).
+- On screen: front wheels lean over as they turn, on their caster, and the chase lens gives a hand's breadth under gas and brakes.
+- Rivals set again on every road. The chasing rival no longer adds gas for its line's sake with a car close ahead, and does not pull the lever when it is slow already: 17 hard knocks in 82 chases became 5, and it sits 8.9 m behind and not 9.8. `--levels=all --fine` is a closer search for a road the short lists do not part them on.
+- WENT WRONG: with wheels of their own weight, a car off a ten storey roof was still bouncing 7.5 m high six seconds later. `check:anywhere` caught it. Stops and rims give back a tenth now.
+- WENT WRONG: the first go at `lead()` threw a half held stick into a slide at 140 km/h. It stops adding once the car is turning as fast as was asked.
+- CHANGED IN THE CHECKS, and why. `check:wheel` asks how the pull changes over a hundredth of a second, not over 4 ms, in which a tyre that has to roll has not answered yet; and a swing is the force crossing nought, not leaving it. In the new rig, before it was ever a gate: the lever is pulled as the car is turned in, not when it is half way round; the rim's own band is the bench's, 1,800. The brake band's near end is 33 m, not 34. No existing gate's number moved.
+- LATENCY: nothing on the quad's path. The car's model costs 0.62 microseconds a step and not 0.50, a thousandth of a millisecond a frame, timed here in Node. A stick is answered 0.4 s sooner by the car itself.
+- Not driven by a person. No real wheel, no sound heard, no graphics card.
+>>>>>>> origin/claude/project-thread-rkda2f

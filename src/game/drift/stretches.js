@@ -37,7 +37,7 @@ export const STRETCHES = {
   gtardennes: [['Woodcutters to Foresters', 2390, 3470], ['Lantern Hairpin', 350, 600], ['Quarry Bend', 4890, 5160], ['Tollgate', 6690, 6975]],
   gteifelgp: [['The Bowl', 595, 1400], ['The Hollow', 2355, 2700], ['Chapel Bend', 4735, 5060], ['Duckpond Bend', 1640, 2060], ['Castle', 3355, 3830]],
   gtreiho: [['Kasumi to Yuhi', 3010, 3840], ['Kappa Hairpin', 1880, 2140], ['Ishidan', 2715, 3260]],
-  gtridge: [['The Drop', 2540, 3080], ['Lake Hairpin', 520, 860], ['Last Bend', 3370, 3610]],
+  gtridge: [['The Laundry Chute', 2540, 3080], ['Dry Lake', 520, 860], ['Last Fence', 3370, 3610]],
   gtmount: [['Snakebite and Boomerang', 3850, 4160], ['Magpie Corner', 400, 650]],
   gtnuit: [['La Cuvette and Le Hameau', 9960, 10530], ['Porte du Ciel', 970, 1270], ['Rond-Point', 7880, 8110]],
   /* and the drift places (../../maps/gtring/venues.js): what is judged there
@@ -45,7 +45,7 @@ export const STRETCHES = {
   drhoshi: [['The Wall and the Bowl', 48, 330], ['Hilltop to the Drop', 376, 600], ['The Wall to the Climb', 40, 420]],
   drkiri: [['The Judged Run', 730, 1304], ['The Horseshoe', 48, 330], ['Pylon Bend', 290, 508], ['Quarry Bend and the Hook', 730, 1018], ['The Long Right', 440, 700]],
   drtoge: [['The Five Hairpins', 2620, 3440], ['The Long Hairpin', 1840, 2360], ['The Top Hairpin', 1000, 1236], ['Fox Bend', 740, 1236], ['The Lookout', 220, 710]],
-  drbowl: [['The Full Run', 0, 650], ['The Small Bank', 296, 592], ['The Island', 480, 720], ['The Big Bank', 0, 300]],
+  drbowl: [['The Full Run', 640, 1358], ['The Small Bank', 296, 592], ['The Island', 480, 720], ['The Big Bank', 640, 1008]],
   drfuta: [['The Judged Run', 110, 760], ['The Bridge', 760, 1110], ['The Far Hairpin', 1150, 1450]],
   drmomi: [['The Judged Run', 270, 700], ['The Snake', 560, 960], ['The Way Home', 1440, 1700], ['Stone Bend', 1140, 1376]],
   drharbor: [['The Arena Run', 2440, 2960], ['The Gate', 2440, 2836], ['Pier Street', 1560, 1790], ['Arcade Corner', 1120, 1350]],

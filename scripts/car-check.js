@@ -631,7 +631,8 @@ for (const [id, list] of Object.entries(STRETCHES)) {
 if (LEVELLING) {
   process.exit(0);
 }
-if (ALL && !NOVICE) {
+/* (over every road there is: with only a circuit asked for there are none) */
+if (ALL && !NOVICE && runs) {
   check('the better the bot, the further round it hangs', angles[0] < angles[1] && angles[1] < angles[2], angles.map((a) => (a / (runs / 3)).toFixed(0)).join(', '));
 }
 

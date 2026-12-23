@@ -181,7 +181,9 @@ export class Wheel {
       if (soon * ask > 0) {
         ask *= 1 - Math.min(1, lead * 1.2) * clamp((Math.abs(soon) - room + 1.1) / 1.6, 0, 1);
       }
-      wide = Math.abs(soon) - room - 2.6;
+      /* (and where a wall stands nearer than the run off that allows, off the
+       * road is the wall) */
+      wide = Math.abs(soon) - Math.min(room + 2.6, R.edge[soon < 0 ? 0 : 1][j] - 0.9);
     }
     let k = ask * Math.min(most, 0.09) * (1 - 0.42 * lead);
     if (lead > 0) {

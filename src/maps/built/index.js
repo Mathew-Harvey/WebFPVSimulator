@@ -106,6 +106,7 @@ import { rotorAngle, sailsOf } from '../../props/windmill.js';
 import { MOVER_SLOTS } from '../../game/plantworld.js';
 import { bakeSpecial, callsEverySighting, NINETY_SHARE, ninetyOf } from '../specials.js';
 import { poleWireAnchors } from '../../props/street.js';
+import { ensureDriftCars } from '../../props/driftcarhook.js';
 import { sincos } from '../../props/trig.js';
 import { makeStfMark } from '../../art/stf.js';
 import { makePartnerMark, signAspect } from '../../art/partnermark.js';
@@ -1636,6 +1637,11 @@ export async function buildMap(shell, onProgress, options) {
    * hundred draw calls at most and a chunk switched off takes all of its
    * batches with it.
    */
+  /* A drift car is drawn by the driving game's model, fetched only for a
+   * map that holds one (../../props/driftcarhook.js). */
+  if (placed.items.some((it) => it.el && it.el.type === 'driftCar')) {
+    await ensureDriftCars();
+  }
   const kit = new PropKit(kitLook(look.timeId), { clumps: q.city.leafClumps !== false });
   /* The parts that turn are collected rather than baked in: mountTurning. */
   kit.turners = [];

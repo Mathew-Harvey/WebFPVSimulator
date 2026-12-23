@@ -97,6 +97,7 @@ import {
   barsAlong, frameOutline, outlineOf, paneFan, paneOfPolygon,
 } from '../props/aperture.js';
 import { placedYaw } from '../props/solids.js';
+import { driftCarsReady, ensureDriftCars } from '../props/driftcarhook.js';
 import { primaryOpening } from '../props/letters.js';
 /* A map's traffic, as the physics is handed it, and where each car starts:
  * already on the 2D view's graph, so importing them here loads nothing. The
@@ -4680,6 +4681,19 @@ export class View3D {
     const cached = this.assets.get(key);
     if (cached) {
       return cached.group ? cached : null;
+    }
+    if (el.type === 'driftCar' && !driftCarsReady()) {
+      /* The drift car's model is fetched when a map holds one (src/props/driftcarhook.js).
+       * Until it is here the piece is its solids, nothing is remembered of
+       * it, and the view is drawn again when it arrives. */
+      if (!this.driftCarsPending) {
+        this.driftCarsPending = ensureDriftCars().then(() => {
+          this.driftCarsPending = null;
+          this.dirty = true;
+          this.host.requestDraw();
+        });
+      }
+      return null;
     }
     const kit = this.fs.kit;
     let group;

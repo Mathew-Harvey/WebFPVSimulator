@@ -80700,3 +80700,35 @@ Red, and not from this branch: `check:gt --map=gteifelgp`, "the wall that stops 
 Seen: a judged run and a whole tandem battle, both halves, on all eight, driven by a bot in a browser drawing in software. Every one plays to its end with no page error.
 
 NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, pedals or hand brake was plugged in (the direction and strength of the pull want a real one), nobody has heard it, and nothing was timed on a graphics card.
+
+## 2026-12-23: the eight real bike tracks and main's new art style joined
+
+- Joined: the bikes at 4509b77f (Steinbock, Edelweiss Park, Mont Renard, Pic de l'Ours, Timber Hollow, Mont Boréal, Kaiserhang, Plan du Loup, with covers, thumbnails and teasers) and main at 78e55753 (the new art style on every map, off by default).
+- The join broke two things and both are mended: git put a second `sendAll` back in `src/maps/downhill/index.js`, so no hill loaded (found by `check:newart`), and a filming round set on a new hill was headed Drift Matsuri and talked about cars (`askDrift` knew two hills by name; it asks `onHill` now, and a drift place is headed by its own name). Every file under src and scripts is parsed after a join from now on.
+- Run on this tree: `check:downhill` 216, `check:ride` 333, `check:steamlock`; `minigames-check` ride, ridetouch, rideloads, downhill, menu, tracks, pattern, fit, and rideedges (red beside eight others, green alone). `check:newart` on Medium: 439 and the one red above, mended after.
+- Not run: `npm run verify`, `check:newart` again since. Not ridden by a person.
+## 2026-12-23: the drift cars as pieces in the map builder
+
+- Ask (the owner, 10:33Z): "all the cars that where built for drifting should be available in the track and freestyle builder now to add to a player built track or map". Read as: the Six, the Coupe and the Eight of the driving game become a piece in the map builder's palette (Street), drawn by the model that is driven. On the joined mini games branch, because the cars are not on main.
+- New piece `driftCar` (`src/props/types.js`, `street.js`, `catalog.js`): styles `six`, `coupe`, `eight`, Livery = the variant, round the car's own list. Parked and solid (boxes in the car's proportions, like the town's parked cars), quarter turns, schema row added.
+- Drawn by `DrawnCar` (`src/car/drawncar.js`) through `kit.town('driftcar')`, so a piece is folded into the map's batches: no per frame work, no extra draw calls per car beyond the batches of its materials.
+- The model is about 100 KB of code and a painted livery, so it is NOT imported by the kit. `src/props/driftcarhook.js` (a few lines) is; `ensureDriftCars()` fetches `driftcars.js` only for a map that holds a drift car (`buildMap`), the builder's 3D view when one is shown, and the gallery. A map with none downloads nothing. Until the model has arrived a piece is its solids.
+- Not done, by design: the race track builder offers no scenery of any kind (a track's document drops every asset), so no car piece there; asked the owner. The older `vehicle` piece (traffic on a road, `drift` switch) is untouched.
+- Checks run: `check:clip` 2710 passed (new suite, drift cars), `lint:preload`, `fresh-check --static`; the props gallery looked at in headless Chromium for the Six and the Eight (the car shows, shadowed, on the ground). `lint:catalog` cannot run here (no Betaflight sources in the container).
+- Latency: no change to the flight loop or input path. A map with a drift car pays its livery painting once at load (1024 px a car and livery, shared by every copy) and the car's batches in the draw; a map with none pays nothing. Proxy only: no GPU in this container, so it is draw counts, not milliseconds.
+- Not run: `npm run verify`. Not placed by a person in the real builder.
+
+### The drift car on a race track (same day, the coordinator's word that the ask names the track builder too)
+
+- New race piece `trackCar` (not `driftCar`, which is the map's asset and a different kind): a room piece (`src/props/room.js`), so the physics, the plan, the warnings, snapping and the build sheet take it with no new code, as a table is taken. Five inch palette only, after the barrier. `style` (six, coupe, eight) and `livery` (1 to 4) are element fields, written only on this piece; an unknown style reads as the first car and a livery is held to 1..4. A track with none is byte for byte what it was, and every published track loads as before (suite `suiteTrackCar`, and `check:clip` 2716).
+- The game draws the driven model over the boxes (`scene.js` room branch), scaled to the piece's three sizes; the boxes stay the solids. The model is fetched by `buildFieldScene` only for a course holding one (`ensureDriftCars`), so a track with none downloads nothing. The builder's 3D room draws the boxes (its race preview is plain, not the town's art): said on the PR.
+- Board (draft, own PR): `PLAN_FURNITURE` in `src/validate.js` and `public/plan.js`, so a car is a quarter turned footprint on a card's plan; the document is stored as sent. Ships before the sim.
+- Looked at, in headless Chromium: placed in the real builder with real clicks, saved to the autosave, reloaded through Fly this track/map, and flown to the start: the Six stands beside the first gate on a track, and on a map. Not flown past takeoff, no real wheel, no GPU timing.
+- Latency: no flight loop or input change. A track with a car pays one livery painting at load and two draw calls (shell and wheels) per car; none for a track without.
+
+## 2026-12-23: the drift cars as builder pieces joined, and the bikes' set up page picks its track
+
+- PR 331 (and board PR 101) merged into the release branch, no conflict in code. `check:clip` 2716, `lint:preload` and the board's tests pass on the join.
+- Found while writing the Steam smoke for the hills: both car games have a Track row on their set up page and the bikes had none, so changing hill meant leaving to the menu. `src/game/ride.js` has the same row now: turned a hill at a time where there is more than one to ride (Steam), and opened onto the page of every hill, locked ones with their film and offer (web). Ride goes to the picked hill and stands at its gate, with no second set up page. The Leaderboard button asks for the picked hill's times. None in a room, whose hill is the host's.
+- Checks: `minigames-check --only=ridetrack` is new (web and Steam, 844 by 390), and ride, rideedges, ridetouch, rideloads, fit and pattern pass, with `check:ride` 333. An Escape in the first moment after the page opens can be missed; one a moment later is not.
+- Latency: no change. The row is drawn only while the set up page is up.

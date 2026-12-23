@@ -66,6 +66,7 @@ import { Turns } from './rideturns.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
 import { closePadRow, litNow, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
+import { locked, tracksOf } from '../share/steamlock.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
 
@@ -737,6 +738,7 @@ export class Ride {
     this.restart();
     this.camPos = null;
     this.sheetMs = 0;
+    this.track = this.course.id;
     this.sheet = new SetupSheet(this.hud.box, () => said(this.sheetSays()), {
       turned: () => {
         if (this.sound) {
@@ -773,16 +775,51 @@ export class Ride {
     return (n ? trf('Your best is {0}, {1}.', fmt(ms), tr(MEDALS[n - 1])) : trf('Your best is {0}.', fmt(ms))) + after;
   }
 
+  /* The hills this copy may ride, for the Track row: none in a room, whose
+   * hill is the host's. The page it opens shows the locked ones as well. */
+  tracks() {
+    if (!this.env.toTrack || !this.env.pickTrack || (this.env.room && this.env.room())) {
+      return [];
+    }
+    return tracksOf('bike').filter((t) => !locked('bike', t.id));
+  }
+
+  /* The row that picks one: turned a hill at a time, or on the page with all
+   * of them. Ride goes there, and the rider is at its gate when it is up. */
+  trackRow() {
+    const all = this.tracks();
+    if (!all.length) {
+      return [];
+    }
+    const i = Math.max(0, all.findIndex((t) => t.map === this.track));
+    return [{
+      name: 'Track',
+      value: all[i].name,
+      small: all[i].facts.map((f) => tr(f)).join(', '),
+      turn: all.length > 1 ? (d) => {
+        this.track = all[(i + d + all.length) % all.length].map;
+      } : null,
+      open: () => this.env.pickTrack('bike', { at: this.track, sheet: this.sheet }).then((to) => {
+        if (to && this.sheet) {
+          this.track = to.map;
+          this.sheet.draw();
+        }
+      }),
+    }];
+  }
+
   sheetSays() {
     const P = this.prefs;
+    const away = this.track !== this.course.id;
     const kits = this.bikes.kits;
     const live = this.camMode === 'friend';
     const pad = this.hands.pad();
     return {
       tag: this.course.name,
       title: 'Set up',
-      line: this.goal(),
+      line: away ? '' : this.goal(),
       rows: [
+        ...this.trackRow(),
         {
           name: 'Kit',
           value: kits[P.kit][0],
@@ -823,8 +860,8 @@ export class Ride {
           },
         },
       ],
-      go: { label: 'Ride', act: () => this.setDown() },
-      lists: { list: this.course.id, way: this.mode },
+      go: { label: 'Ride', act: () => (away ? this.env.toTrack(this.track) : this.setDown()) },
+      lists: { list: this.track, way: this.mode },
       more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'

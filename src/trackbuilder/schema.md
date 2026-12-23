@@ -320,6 +320,7 @@ Each row's `kind` decides everything the tool does with it.
 | `table` | none | obstacle | **never** | `width depth height`. A living room's table: a top on four legs, solid, with room to fly under it between the legs. The whoop palette's only, and it stands on the floor. It turns in quarter turns, and a `yaw` between two of them is built at the nearest. The boxes it is made of are worked out from those three sizes alone, in `src/props/room.js`. |
 | `chair` | none | obstacle | **never** | `width depth height`. A seat on four legs and a solid back. `width` runs along the way it faces and its back is behind it, on the minus x side of its own frame. Otherwise as a `table`. |
 | `banner` | none | obstacle | **never** | `width depth height`. A thin panel on two feet, down to the floor. `width` runs along the panel and `depth` is how far its feet reach across it. Otherwise as a `table`. |
+| `trackCar` | none | obstacle | **never** | `width depth height`, a car's length, width and roof (4.5, 1.76, 1.4), and two more fields on the element: `style`, `six`, `coupe` or `eight`, and `livery`, 1 to 4. One of the driving game's drift cars, parked: a floor, a body and a cabin in boxes, and the car itself drawn over them once its model has loaded. The five inch palette only. A style this build does not know reads as `six`, a livery past the last as 4. Written only on this piece, so no other track's bytes change. |
 | `startPads` | S | start | **never**, it is the line itself | `pads spacing padSize` |
 | `label` | L | annotation | **never** | `textHeight` |
 | `groundLogo` | O | decal | **never** | `width depth` |
@@ -733,6 +734,7 @@ different wreck, advert or colour.
 | `lamp` | W | Street | any |  | `height` 7 m [3, 12] |
 | `vending` | none | Street | quarter |  | `count` 2 [1, 4] count, `variant` 1 [1, 99] count |
 | `car` | none | Street | quarter | `kei` `keivan` `hatch` `sedan` `wagon` `minivan` `van` `boxtruck` `minibus` `r32` `e82` | `variant` 1 [1, 99] count |
+| `driftCar` | none | Street | quarter | `six` `coupe` `eight` | `variant` 1 [1, 99] count |
 | `rail` | N | Skate | any |  | `length` 6 m [1.5, 30], `height` 0.7 m [0.3, 3] |
 | `ledge` | M | Skate | quarter |  | `length` 6 m [1, 30], `height` 0.5 m [0.2, 2], `depth` 0.9 m [0.3, 4] |
 | `stairs` | H | Skate | quarter |  | `steps` 7 [2, 24] count, `width` 4 m [1.2, 12], `landing` 3 m [0.8, 12] |

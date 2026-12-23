@@ -43,6 +43,7 @@ import { cel, flat } from '../maps/city/vendored/core/toon.js';
 import { bake } from '../maps/city/vendored/core/util.js';
 import * as TownTex from '../maps/city/vendored/core/textures.js';
 import { buildCar, CAR } from '../art/cars.js';
+import { driftCarObject } from './driftcarhook.js';
 import { makeVendingMachine } from '../maps/city/vendored/world/vending.js';
 import { paintGateHeader, paintGateSleeve, bannerCanvas, BANNER_SIZE } from '../art/banners.js';
 import { styleOf, tiltOf } from './types.js';
@@ -1395,6 +1396,13 @@ export class PropKit {
       obj = buildCar({ kind: opts.kind, color: CAR[opts.colour] ?? CAR.white, variant: opts.variant });
     } else if (kind === 'vending') {
       obj = makeVendingMachine(opts.variant ?? 0, opts.seed ?? 1);
+    } else if (kind === 'driftcar') {
+      /* The driving game's own car (./driftcars.js), here once it has come:
+       * a map or the builder that holds one fetches it first. */
+      obj = driftCarObject(opts.style, opts.variant);
+      if (!obj) {
+        return;
+      }
     } else {
       return;
     }

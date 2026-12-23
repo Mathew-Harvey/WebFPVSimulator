@@ -316,6 +316,12 @@ try {
   const nova = await fetch(`${AT}/api/rides?hill=dhsteps&name=Nova`).then((r) => r.json());
   check('under the player\'s name', nova.me && nova.me.ms === 92000, JSON.stringify(nova.me));
   await page.tap('Escape');
+  /* the quads' standings are drawn by src/ui/ui.js */
+  const kept = await ev(`const u = window.__ui; const t = document.createElement('div'); const was = [u.standingsTable, u.standingsFor, u.standingsTimes, u.standingsError, u.standingsScope];
+    u.standingsTable = t; u.standingsFor = { id: 'x', name: 'X' }; u.standingsTimes = [{ name: 'Will Rush', lapMs: 30000, hasGhost: true }, { name: '', lapMs: 31000 }]; u.standingsError = null; u.standingsScope = '';
+    try { u.paintStandings(); } finally { [u.standingsTable, u.standingsFor, u.standingsTimes, u.standingsError, u.standingsScope] = was; }
+    return [[...t.querySelectorAll('[data-i18n=off]')].map((e) => e.textContent).join(), t.textContent];`);
+  check('a pilot\'s name on the standings is kept from the translator, and nothing else is', kept[0] === 'Will Rush' && /Will Rush.*ghost.*Unnamed pilot/.test(kept[1]), kept.join(' | '));
   const errs = page.errors.filter((e) => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(String(e)));
   check('no errors on the page', errs.length === 0, errs.slice(0, 3).join(' | '));
   check('every list has a name', ALL_LISTS.every((l) => l.name));

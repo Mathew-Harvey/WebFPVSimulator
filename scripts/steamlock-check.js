@@ -160,9 +160,11 @@ if (!only || only === 'web') {
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
     await ev("window.__ui.gameDoor('mg-dhridge'); return 1;");
-    check('a locked game on the page offers it too', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));
+    check('a locked game opens the track page on it', await until("return document.querySelector('.tp-pic h3')?.textContent === 'Raijin Ridge'", 20000));
+    await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
+    check('whose yellow button is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));
     await ev("[...document.querySelectorAll('.sl button')][1].click(); return 1;");
-    check('and the free one is a press away', await until("return !document.querySelector('.sl') && Boolean(document.querySelector('.df-door')) && /Sakamichi/.test(document.querySelector('.qp-page')?.getAttribute('aria-label') || '')", 8000));
+    check('and the free one is a press away', await until("return !document.querySelector('.sl') && document.querySelector('.tp-pic h3')?.textContent === 'Sakamichi Steps' && document.querySelector('.tp-page .qp-fly').textContent === 'Ride it yourself'", 8000));
     await page.tap('Escape');
     await ev("const u = window.__ui; u.closeNameDialog?.(null); u.mapGamePick = false; u.mode = 'freestyle'; u.show('freestyle'); return 1;");
     await until("return window.__ui.screen === 'freestyle'", 8000);

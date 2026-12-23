@@ -144,7 +144,7 @@ import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
 import {
-  MAPS, mapById, onHill, onRing, onVenue,
+  HILL_IDS, MAPS, mapById, onHill, onRing, onVenue,
 } from './maps/registry.js';
 import { lockedPlace, offer, offerOpen } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
@@ -554,8 +554,12 @@ MAP_MODULE_COUNT.sqbando = 4;
 MAP_MODULE_COUNT.sqtrees = 3;
 /* The downhill courses (src/maps/downhill/): every file under it but the
  * other course's entry. */
-MAP_MODULE_COUNT.dhsteps = 23;
-MAP_MODULE_COUNT.dhridge = 23;
+MAP_MODULE_COUNT.dhsteps = 24;
+MAP_MODULE_COUNT.dhridge = 24;
+/* and the ones copied from real ones, their own files besides */
+for (const id of HILL_IDS.slice(2)) {
+  MAP_MODULE_COUNT[id] = 41;
+}
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
 /* Ryusei Ring (src/maps/gtring/): the GT3 circuit's own files. */
@@ -606,8 +610,7 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
-  dhsteps: '/src/maps/downhill/',
-  dhridge: '/src/maps/downhill/',
+  ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
   surf: '/src/maps/surf/',
   gtring: '/src/maps/gtring/',
   gteifel: '/src/maps/gtring/',

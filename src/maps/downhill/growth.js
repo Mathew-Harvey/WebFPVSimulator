@@ -320,16 +320,17 @@ function plant(id, course, ground, spots, share, bare) {
 
 /*
  * `spots` are the footprints nothing grows through, { x, z, hx, hz }, and
- * `bare(s)` is whether the course is boards or rock at s.
+ * `bare(s)` is whether the course is boards or rock at s. `greens(share)` is
+ * the plants themselves, where somebody else knows where they grow.
  * Returns { group, frame(eye, now, ahead), stats(), dispose() }; `ahead` the way the
  * camera looks, because what is behind it need not be sent to the card.
  */
 export function buildGrowth({
-  id, course, ground, spots, quality, bare = () => false,
+  id, course, ground, spots, quality, bare = () => false, greens = null,
 }) {
   const low = quality === 'low';
   const reach = REACH[quality] || REACH.high;
-  const plants = plant(id, course, ground, spots, SHARE[quality] || 1, bare);
+  const plants = greens ? greens(SHARE[quality] || 1) : plant(id, course, ground, spots, SHARE[quality] || 1, bare);
   const group = new THREE.Group();
   group.name = 'growth';
   const was = new THREE.Vector3();
@@ -388,7 +389,7 @@ export function buildGrowth({
     g.setAttribute('dhHue', new THREE.InterleavedBufferAttribute(buf, 4, 4));
     g.instanceCount = 0;
     const m = cel({
-      color: 0xffffff, bands: 2, tint: id === 'dhridge' ? 0x4c5a68 : 0x545a78, flat: false, cache: false, side: THREE.DoubleSide,
+      color: 0xffffff, bands: 2, tint: id === 'dhsteps' ? 0x545a78 : 0x4c5a68, flat: false, cache: false, side: THREE.DoubleSide,
     });
     const was = m.onBeforeCompile;
     const user = was && 'comicUser' in was ? was.comicUser : was;

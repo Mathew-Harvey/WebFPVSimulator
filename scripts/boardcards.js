@@ -430,6 +430,16 @@ const WORLDS = [
    * (CARD_LENS in src/maps/downhill/steps.js and ridge.js). */
   { id: 'dhsteps', file: 'dhsteps.jpg', name: 'Sakamichi Steps' },
   { id: 'dhridge', file: 'dhridge.jpg', name: 'Raijin Ridge' },
+  /* and the ones measured from real hills, added 23 December 2026: each
+   * one's lens is in src/maps/downhill/<id>.js. */
+  { id: 'dhstein', file: 'dhstein.jpg', name: 'Steinbock' },
+  { id: 'dhedel', file: 'dhedel.jpg', name: 'Edelweiss Park' },
+  { id: 'dhrenard', file: 'dhrenard.jpg', name: 'Mont Renard' },
+  { id: 'dhours', file: 'dhours.jpg', name: "Pic de l'Ours" },
+  { id: 'dhhollow', file: 'dhhollow.jpg', name: 'Timber Hollow' },
+  { id: 'dhboreal', file: 'dhboreal.jpg', name: 'Mont Boréal' },
+  { id: 'dhkaiser', file: 'dhkaiser.jpg', name: 'Kaiserhang' },
+  { id: 'dhloup', file: 'dhloup.jpg', name: 'Plan du Loup' },
   /* Ryujin Point, the same day: CARD_LENS in src/maps/surf/index.js. */
   { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point' },
   /* The race circuits' pictures have the field on the road, which this page

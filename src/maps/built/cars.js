@@ -153,6 +153,9 @@ const PUFF_HALF = 0.4;
 const PUFF_GROW = 2.2;
 const PUFF_RISE = 0.6;
 const PUFF_CARRY = 0.25;
+/* How near an eye a puff is gone, and how much further off it is whole. */
+const EYE_NONE = 1.6;
+const EYE_WHOLE = 4;
 /* How near the eye a puff's nearest side may come, m: it starts to thin
  * at the first and is gone by the second. */
 const SMOKE_CLEAR = [5, 1.5];
@@ -500,8 +503,10 @@ export class Smoke {
     this.spin[i] = (h2 - 0.5) * 0.8;
   }
 
-  /* Every puff at clock `now`, ms, into the batch's buffers. */
-  draw(now) {
+  /* Every puff at clock `now`, ms, into the batch's buffers. With an `eye`,
+   * a puff is smaller the nearer it is to it and gone at arm's length: one
+   * that a camera rides through is a hand over the lens. */
+  draw(now, eye = null) {
     const C = this.centre.array;
     const P = this.puff.array;
     let live = 0;
@@ -521,7 +526,14 @@ export class Smoke {
       live += 1;
       const u = age / this.life;
       const grow = 1 - (1 - u) * (1 - u);
-      const half = this.size[i] * (1 + PUFF_GROW * grow);
+      let half = this.size[i] * (1 + PUFF_GROW * grow);
+      if (eye) {
+        const ex = this.x[i] - eye.x;
+        const ey = this.y[i] - eye.y;
+        const ez = this.z[i] - eye.z;
+        const near = (Math.sqrt(ex * ex + ey * ey + ez * ez) - EYE_NONE) / EYE_WHOLE;
+        half *= near < 0 ? 0 : (near < 1 ? near : 1);
+      }
       /* It leaves with its share of the car's speed and slows to a stop. */
       const carried = this.life * (u - 0.5 * u * u);
       const x = this.x[i] + this.vx[i] * carried;

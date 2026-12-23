@@ -28,18 +28,42 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { register } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadSim, SIM_OK } from '../tests/lib/simmod.js';
 import * as pw from '../src/game/plantworld.js';
 import { uploadTraffic } from '../src/maps/built/traffic.js';
-import { courseOf, pointAt, legAt } from '../src/maps/downhill/course.js';
+import { courseOf, pointAt, legAt, takeCourse } from '../src/maps/downhill/course.js';
+import { takeGround } from '../src/maps/downhill/ground.js';
+import { realCourse } from '../src/maps/downhill/real/course.js';
 import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
 import { Film, gradeOf } from '../src/game/film.js';
 import { HILL_IDS } from '../src/maps/registry.js';
 import { TRACKS } from '../src/maps/tracks.js';
 import { buildCourse } from '../src/maps/downhill/build.js';
+
+/* A real hill's builder shares files with what paints it, and those ask for
+ * three.js, which is the page's and not Node's. Nothing here paints: it is
+ * given names that make nothing. */
+const { readdirSync, readFileSync } = await import('node:fs');
+const MAPS = new URL('../src/maps/', import.meta.url);
+const names = new Set();
+for (const dir of ['downhill/', 'downhill/real/', 'gtring/', 'built/', 'northpole/']) {
+  for (const f of readdirSync(new URL(dir, MAPS)).filter((n) => /\.js$/.test(n) && !/\.data\.js$/.test(n))) {
+    for (const [, n] of readFileSync(new URL(dir + f, MAPS), 'utf8').matchAll(/\bTHREE\.(\w+)/g)) {
+      names.add(n);
+    }
+  }
+}
+const NOTHING = `const N = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : (k === Symbol.iterator ? function* () {} : (k === 'prototype' ? t.prototype : N))), set: () => true, apply: () => N, construct: () => N });
+export { ${[...names].map((k) => `N as ${k}`).join(', ')} };`;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(name, context, next) {
+  return name === 'three' ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(NOTHING)}`)}, shortCircuit: true } : next(name, context);
+}`)}`);
+const { buildReal } = await import('../src/maps/downhill/real/build.js');
+const { LOOK } = await import('../src/maps/downhill/real/paint.js');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
@@ -83,15 +107,26 @@ function inside(p, x, y, z) {
   return dx * dx + dy * dy + dz * dz < p.r * p.r;
 }
 
-for (const id of ['dhsteps', 'dhridge']) {
+/* --only=dhkaiser is one of them */
+const ONE = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+for (const id of ONE ? [ONE] : HILL_IDS) {
   console.log(id);
+  const spec = id === 'dhsteps' || id === 'dhridge' ? null : (await import(`../src/maps/downhill/real/${id}.js`)).SPEC;
+  const raise = () => buildReal(courseOf(id), { ...LOOK, ...(spec.look || {}) });
+  let first = null;
+  if (spec) {
+    takeCourse(realCourse(spec));
+    first = raise();
+    takeGround(id, first.ground);
+  }
   const c = courseOf(id);
   /* a minute and a half to three and a half at a rider's 12 to 14 m/s, the
    * owner's word of 2026-12-23; scripts/ride-check.js holds the time itself */
   check('the course walks out', c.length > 1150 && c.length < 2900 && c.finishS < c.length, `${c.length.toFixed(0)} m`);
   check('it falls all the way', c.surf(0) - c.surf(c.length - 0.1) > 40, `${(c.surf(0) - c.surf(c.length - 0.1)).toFixed(1)} m`);
-  const gaps = c.flights.filter((f) => f.kind === 'gap');
-  check('it has gaps, and the riders are in the air over each', gaps.length >= 2 && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + 1), `${gaps.length}`);
+  const gaps = spec ? c.gaps.map((g) => ({ a: g.s0, b: g.s1 })) : c.flights.filter((f) => f.kind === 'gap');
+  /* a measured hill has what the real one has, which may be jumps alone */
+  check('it has gaps, and the riders are in the air over each', c.flights.length >= 2 && gaps.length >= (spec ? 0 : 2) && gaps.every((f) => c.rideH((f.a + f.b) / 2) > c.surf((f.a + f.b) / 2) + (spec ? 0.5 : 1)), `${gaps.length}`);
 
   /* the module drives the riders */
   const R = ridersOf(id);
@@ -205,29 +240,50 @@ for (const id of ['dhsteps', 'dhridge']) {
   check('and the grade is a take as long as this one\'s', gradeOf(one.score, R.takeMs) !== 'D' && gradeOf(one.score * (60000 / R.takeMs), 60000) === gradeOf(one.score, R.takeMs), `${gradeOf(one.score, R.takeMs)}`);
 
   /* the place */
-  const a = buildCourse(id);
-  const b = buildCourse(id);
+  const a = first || buildCourse(id);
+  const b = spec ? raise() : buildCourse(id);
   check('the place is built the same twice', JSON.stringify(a.parts) === JSON.stringify(b.parts), `${a.parts.length} parts`);
-  const solids = a.parts.filter((p) => p.solid);
+  /* a measured hill is as wide as it is just there, and a rider's shoulders
+   * are a hand wider than the wheels; the made up ones are as wide as their
+   * leg. Thin things are looked for at their own size and a hand more. */
+  const HAND = spec ? 0.12 : 0;
+  const solids = a.parts.filter((p) => p.solid && !(spec && /^(start deck|stage)$/.test(p.name)));
+  const cells = new Map();
+  for (const p of solids) {
+    const q = p.t === 'box'
+      ? { ...p, lo: p.lo.map((v) => v - HAND), hi: p.hi.map((v) => v + HAND) } : { ...p, r: p.r + HAND };
+    const lo = p.t === 'box' ? q.lo : [0, 1, 2].map((k) => Math.min(p.a[k], p.b[k]) - q.r);
+    const hi = p.t === 'box' ? q.hi : [0, 1, 2].map((k) => Math.max(p.a[k], p.b[k]) + q.r);
+    for (let i = Math.floor(lo[0] / 2); i <= Math.floor(hi[0] / 2); i += 1) {
+      for (let j = Math.floor(lo[2] / 2); j <= Math.floor(hi[2] / 2); j += 1) {
+        const k = `${i},${j}`;
+        cells.set(k, cells.get(k) || []);
+        cells.get(k).push(q);
+      }
+    }
+  }
   let hit = '';
-  for (let s = 0.5; s < c.length - 0.5 && !hit; s += 0.5) {
-    const leg = legAt(c, s);
+  const [STEP_D, STEP_H, TOP_H] = spec ? [0.25, 0.2, 1.95] : [0.5, 0.5, 2.4];
+  for (let s = 0.501; s < c.length - 0.5 && !hit; s += 0.5) {
+    const half = spec ? c.halfAt(s) : legAt(c, s).half;
     const P = pointAt(c, s, {});
     const y0 = Math.max(c.rideH(s), c.surf(s));
-    for (let d = -leg.half + 0.3; d <= leg.half - 0.3 && !hit; d += 0.5) {
+    for (let d = -half + 0.3; d <= half - 0.3 && !hit; d += STEP_D) {
       const x = P.x + P.hz * d;
       const z = P.z - P.hx * d;
-      for (let h = 0.3; h <= 2.4 && !hit; h += 0.5) {
-        for (const p of solids) {
-          if (inside(p, x, y0 + h, z)) {
-            hit = `${p.name || p.t} at ${s.toFixed(1)} m`;
-            break;
-          }
-        }
+      const near = cells.get(`${Math.floor(x / 2)},${Math.floor(z / 2)}`) || [];
+      for (let h = 0.3; h <= TOP_H && !hit; h += STEP_H) {
+        const p = near.find((o) => inside(o, x, y0 + h, z));
+        hit = p ? `${p.name || p.t} at ${s.toFixed(1)} m, ${d.toFixed(1)} off the line` : '';
       }
     }
   }
   check('nothing solid stands where the riders ride', hit === '', hit);
+  if (spec) {
+    /* its boards are turned to a trail that runs any way it likes, so what is
+     * behind one is a row of small boxes: they were looked at instead */
+    continue;
+  }
   /* a sign hangs on something: one a few metres off what carries it is read
    * backwards from the other side */
   const boxes = a.parts.filter((p) => p.t === 'box');

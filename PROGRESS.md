@@ -80511,3 +80511,80 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Joined the GT branch at 28 commits past the last join: rivals that pass one another at every level, places, targets and a five race cup, each circuit's own hour, tails with tyres, a set up page that folds its rows behind More settings (`first` in gamesheet.js, only GT turns it on).
 - Three page tests were red on the join and none of it was the game: gttrack read the second track's name where it had picked Eifelwald, gthours looked for the drift cars' button on the web where that circuit has a lock on it, gtwheel left the Controls row in hand so the paddle opened it. Each asks the same thing as before.
 - Run on this tree: `check:gt` 231; `minigames-check` gt, gtcup, gthours, gttouch, gttrack, gtwheel, gtfilm, gtsound, fit, drivecircuit; `together-shots` gt: all pass.
+## 2026-12-23: Downhill has eight tracks copied from real ones, joined with the release branch
+
+- Asked: the owner, 00:50Z, at least eight famous tracks for the bikes with all but one behind Steam, and 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks". A draft: no word for test, main or Steam. No physics, ABI or build change to the quad; the bike is not the plant.
+- Eight hills, measured: the line, the width, the lean and the height of every metre of trail, the ground and the woods beside it, the roads, lifts and houses and the far hills, from public laser surveys and OpenStreetMap (NOTICE has each). `scripts/downhill-tracks.py` packs them, `docs/real-downhill.md` is how one is made. Our own names on all of it. The town and the ridge stay, and do not count to the eight.
+- The bike on open ground: it leaves where the hill falls away and not at a mark, a bank holds a tyre, a hollow can be pumped, rough grass slows, and a rider thrown twice by one place is put down past it (it was four times, which on a hill of fifty corners was a quarter of an hour to the bottom).
+- Look: no hatching left on rock, boughs or chips. Dust off the back wheel, paler than its ground, and none of it near the lens.
+- Cost: every hill about at the budget on Medium and High, counting draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
+- What went wrong, and what found it:
+  - Gaps called a clear jump "cased" on every other run: the holes were read off the last flights written. They are read off the hill now.
+  - The replay from the helmet threw on every frame, on the pushed branch too: the film's rider had none of what only the bike knows. `minigames-check film` pressed the button and asked nothing of the picture; it asks now that the lens is on the rider and moving.
+  - `check:ride` had only ever been asked of the two drawn tracks. Asked of all ten it found a corner no careful rider could hold on Plan du Loup (a brake does not hold a bike there: a bank was dug, `berms` in the spec), a landing that threw the picture over (the lean waits for the legs now), and 128 lines in no language but English.
+  - Dust was clouds of brown with a line round them, which is a boulder.
+  - The teasers' lens stood behind the crowd: the sight it asks for knew the solids and nobody standing on them.
+- Thresholds, argued and not moved to pass: on a real hill the jumps alone are not a medal, because real tracks are corners; and the longest two are won inside the owner's three and a half minutes but a rider who does nothing but pedal takes 224 and 231 s. Making them shorter would have been a different hill.
+- LATENCY: nothing in the quad's flight path. A ride's frame has one more small buffer written for the dust, in a batch that was there already, and no pass, material or shader program added. Counted, not timed: no graphics card here.
+
+**The place checks now ask all ten hills** (`npm run check:downhill`, and
+`--only=ID` for one). They had only ever asked the two made up ones, and on
+the eight measured ones they found, all in the riders' way: crowns of seven
+trees hung over the trail at head height or under, two lift towers of the
+Kaiserhang's old lift stood in it, a corner of the station on Pic de l'Ours,
+and two stones. The trees go (`overhangs` in `real/forest.js`), a tower in the
+trail moves along its own rope to the first place beside it, the station is
+0.4 m further up, and a stone keeps its own width off. And one that was not a
+solid: the riders a pilot films took off from the FLOOR of a gap wherever the
+flight begins at the lip itself, through the wall of it, because the height
+they leave from was read at the far side of the step. On four hills.
+The check asks a measured hill at its own width, a hand wider than each solid,
+since at a coarse step a net's post a hand thick was found or missed by luck.
+Two of its rules are looser there and say why: a hill copied from a real one
+may have no gap at all, only jumps, and its boards are turned any way, which
+the point behind a sign cannot see.
+
+**A hole under every far bank.** The face of a landing that stands over its gap
+was wound the wrong way round, so the graphics card threw it away and the
+picture went through it, to the sky or the woods: a flat pink sheet behind the
+logs on Kaiserhang at dusk. The dressing had hidden most of it. It faces the
+gap now, on all eight. Watchers no longer stand on the boards of a ramp.
+
+**Pictures**: a loading picture and a thumbnail for each of the eight, out of
+the game itself (`node scripts/teaser.js ID --stills --big`).
+
+**Dust, again.** The puffs wrote no depth, and the ink is drawn from depth, so
+every line of the crowd behind them was scribbled over them. They write it now
+and are one outlined plume. No wheel lines or cracks down the cut face of a
+jump: a bank is earth.
+
+**The results page** ran 32 px over the smallest phone and 10 px over an
+upright tablet, so its last buttons had to be scrolled to. Six splits and not
+seven, one line each, and on a small phone the badge stands beside the time.
+`minigames-check --only=ridetouch` found it. Three of its neighbours' answers
+were out of date and were put right, not loosened: a held pedal wins no medal
+(it has not since the medals were set harder, and `check:ride` says so), the
+order of the buttons is the shared page's, and rideloads turned the kit
+through a name only the race game has.
+
+**Eight teasers**, eight seconds each, under `assets/teasers`, filmed from the
+game (`node scripts/teaser.js ID`). Each was looked at.
+
+**What each hill costs**, counted at 24 places down each (draws and thousands
+of triangles, the middle place): Low 106 to 137 and 241 to 352, Medium 141 to
+192 and 431 to 683, High 159 to 205 and 654 to 1,084. The free town is 484,
+907 and 1,201 thousand, so every hill asks for fewer triangles than the track
+everybody gets, and for more draw calls (the town 50 to 89). A few middles sit
+a little over the budget the mini games set themselves: Mont Boreal's most
+(its detailed trees come in a little later for it), Timber Hollow's by under
+a tenth. Most take one pass more than the budget has on Low and Medium. Counted, not timed.
+
+Checked here: `check:ride` 333 and `check:downhill` 216 over all ten,
+`minigames-check` downhill, film, ride, menu, ridetouch, rideloads, rideedges,
+`together-shots --only=downhill`, `check:rounds` on the town and on
+Kaiserhang, `check:rides` and `check:lists` against the release branch's board,
+`check:drift`, `lint:i18n`, `preload`, `boot`, `quality`. `check:gt
+--map=gtring` has two that fail ("they pass one another", State and Elite),
+and they fail the same on the release branch without this. `npm run verify`
+was not run: nothing here is physics, the ABI or the build. Nobody has ridden
+these hills yet.

@@ -210,20 +210,22 @@ class Pen {
     this.stroke(pts, w, 0.95, 1.2);
   }
 
-  /* A few short heavy ticks side by side, each a wedge: how a pen says
-   * that an edge is chipped or a face is rough. */
+  /* Chips: a short heavy wedge, and now and then a smaller one across the
+   * foot of it. Never a row side by side: that is hatching, and a hill of
+   * it reads as hatched. */
   ticks(n, len, w, a = 0.95) {
     for (let i = 0; i < n; i += 1) {
       const x = this.r(S);
       const y = this.r(S);
       const t = this.r(-0.5, 0.5) + (this.r() < 0.5 ? 0.9 : 2.2);
-      const m = 2 + Math.floor(this.r(4));
+      const m = this.r() < 0.35 ? 2 : 1;
       for (let k = 0; k < m; k += 1) {
-        const l = len * this.r(0.5, 1.1);
-        const ox = x + k * w * 2.6 * Math.sin(t) + this.r(-2, 2);
-        const oy = y - k * w * 2.6 * Math.cos(t) + this.r(-2, 2);
-        const c = Math.cos(t);
-        const q = Math.sin(t);
+        const l = len * (k ? 0.45 : this.r(0.6, 1.2));
+        const u = t + k * this.r(1.1, 1.9);
+        const ox = x + k * this.r(-3, 3);
+        const oy = y + k * this.r(-3, 3);
+        const c = Math.cos(u);
+        const q = Math.sin(u);
         this.ink(a);
         const st = this.g.fillStyle;
         this.wrap(ox - l, oy - l, ox + l, oy + l, (g) => {
@@ -292,8 +294,8 @@ class Pen {
    * BROKEN ROCK, worked out a pixel at a time: `cx` by `cy` blocks to the
    * tile, each with a lit face, a face and a dark face cut by hard edges,
    * black in the joints between them, wide in some and closed in others (more
-   * of them closed as `shut` goes up). The
-   * dark faces are ticked.
+   * of them closed as `shut` goes up). A dark face is
+   * a darker tone and nothing else: lines across it are hatching.
    */
   blocks(cx, cy, o = {}) {
     const { line = 0.05, amp = 26, step = 34, tilt = 0.6, warp = 0.35, lay = 0, shut = 0.72 } = o;
@@ -358,14 +360,13 @@ class Pen {
         const dark = Math.max(0, Math.min(1, (f - 0.16) / (px * 1.6) + 0.5));
         const bed = lay ? (((y / S) * lay + (n1[q] - 0.5) * 0.7 + bc.v * 0.01) % 1 + 1) % 1 : 1;
         const bedded = lay ? Math.max(0, 1 - bed / 0.12) * (n2[q] > 0.45 ? 1 : 0) : 0;
-        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step + (n2[q] - 0.5) * 22 - bedded * 26));
+        d[q * 4 + 1] = Math.max(0, Math.min(255, 128 + bc.v - lit * -step - dark * step * 1.2 + (n2[q] - 0.5) * 22 - bedded * 26));
         const w = line * Math.max(0, n1[q] * 2.6 - shut);
         let ink = Math.max(0, Math.min(1, (w - edge) / (px * 1.4) + 0.5));
         if (w <= 0) {
           ink = 0;
         }
-        const lines = dark > 0.5 ? Math.max(0, 1 - Math.abs((((x + y * 0.6) / 13 + n1[q] * 2) % 1) - 0.5) * 5) * (n3[q] > 0.42 ? 0.75 : 0) : 0;
-        d[q * 4] = Math.max(d[q * 4], 255 * Math.max(ink, lines));
+        d[q * 4] = Math.max(d[q * 4], 255 * ink);
       }
     }
     this.g.putImageData(img, 0, 0);
@@ -806,7 +807,7 @@ const SURFACES = {
       }
     },
   },
-  /* needles: a pine's boughs, short falling strokes in tufts */
+  /* needles: a pine's boughs, clumps of them, each with a lit edge */
   needle: {
     m: 2.2,
     ink: 0.86,
@@ -830,10 +831,20 @@ const SURFACES = {
           }
           g.fill();
         });
-        for (let k = 0; k < 4; k += 1) {
-          const u = -0.75 + k * 0.5;
-          p.stroke([[x + u * w * 0.8, y + w * 0.05], [x + u * w, y + w * 0.46]], 3.6, 0.9, 1);
-        }
+        /* the clump's lit edge along the top of it, and nothing drawn on it:
+         * a row of strokes to a clump and the tree is hatched */
+        p.tone(196, 0.8);
+        const lit = p.g.fillStyle;
+        p.wrap(x - w, y - w, x + w, y + w, (g) => {
+          g.fillStyle = lit;
+          g.beginPath();
+          g.moveTo(x - w, y + w * 0.36);
+          g.quadraticCurveTo(x - w * 0.4, y - w * 0.4, x, y - w * 0.42);
+          g.quadraticCurveTo(x + w * 0.4, y - w * 0.4, x + w, y + w * 0.36);
+          g.quadraticCurveTo(x + w * 0.35, y - w * 0.22, x, y - w * 0.27);
+          g.quadraticCurveTo(x - w * 0.35, y - w * 0.22, x - w, y + w * 0.36);
+          g.fill();
+        });
       }
     },
   },

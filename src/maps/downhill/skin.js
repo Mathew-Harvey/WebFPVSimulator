@@ -737,6 +737,56 @@ const SURFACES = {
       p.ticks(13, 12, 3.2, 0.75);
     },
   },
+  /* the soil of a wood, turned over by wheels: lumps of every size, each lit
+   * on top and dark at its foot, crumbs between them, and a twig or two. All
+   * of it in tone and next to none in ink: a pen's line round every lump
+   * would be a net over the trail. */
+  soil: {
+    m: 2.6,
+    ink: 0.5,
+    draw: (p) => {
+      p.wash(36, 24, 90, 60);
+      const lump = (r, dark, lit) => {
+        const x = p.r(S);
+        const y = p.r(S);
+        const a = p.r(-0.5, 0.5);
+        const n = 6 + Math.floor(p.r(3));
+        const at = Array.from({ length: n }, (_, i) => [(i + p.r(-0.25, 0.25)) / n * TAU, p.r(0.78, 1.12)]);
+        const face = (v, alpha, k, ox, oy) => {
+          p.tone(v, alpha);
+          const st = p.g.fillStyle;
+          p.wrap(x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5, (g) => {
+            g.fillStyle = st;
+            g.beginPath();
+            for (const [t, q] of at) {
+              g.lineTo(x + ox + Math.cos(t + a) * r * q * k, y + oy + Math.sin(t + a) * r * q * k * 0.74);
+            }
+            g.closePath();
+            g.fill();
+          });
+        };
+        face(dark, 0.9, 1.06, r * 0.1, r * 0.24);
+        face((dark + lit) / 2, 1, 1, 0, 0);
+        face(lit, 1, 0.68, -r * 0.1, -r * 0.14);
+      };
+      for (let i = 0; i < 520; i += 1) {
+        lump(p.r(1.6, 4), p.r(10, 60), p.r(150, 225));
+      }
+      for (let i = 0; i < 170; i += 1) {
+        lump(p.r(4, 9), p.r(5, 45), p.r(165, 245));
+      }
+      for (let i = 0; i < 34; i += 1) {
+        lump(p.r(10, 17), p.r(5, 35), p.r(170, 235));
+      }
+      for (let i = 0; i < 9; i += 1) {
+        const x = p.r(S);
+        const y = p.r(S);
+        const l = p.r(14, 40);
+        const t = p.r(TAU);
+        p.stroke([[x, y], [x + Math.cos(t) * l * 0.5, y + Math.sin(t) * l * 0.5 + p.r(-3, 3)], [x + Math.cos(t) * l, y + Math.sin(t) * l]], 2.6, 0.8, 1);
+      }
+    },
+  },
   /* a boulder, or a cliff an arm's length off: broken blocks */
   rock: {
     m: 4.4,

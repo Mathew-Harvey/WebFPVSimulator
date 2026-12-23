@@ -991,8 +991,19 @@ export function lightOf(map, renderer, opts) {
   }
 
   const done = new WeakSet();
-  const own = [];
-  const rims = [];
+  const own = new Set();
+  const rims = new Map();
+  /* A CAR COMES AND GOES while its map stays, and its paint with it: what is
+   * thrown away is let go of here too, or it is all kept until the map goes. */
+  const gone = ({ target: m }) => {
+    m.removeEventListener('dispose', gone);
+    if (PLAIN.has(m) && PLAIN.get(m).by === own) {
+      unlit(m);
+    }
+    own.delete(m);
+    rims.delete(m);
+    done.delete(m);
+  };
   const lit = (m, rim, gloss, line) => {
     unlit(m);
     const was = m.onBeforeCompile;
@@ -1006,7 +1017,7 @@ export function lightOf(map, renderer, opts) {
     }
     const on = { line: line > 0, rim: rim > 0 && tier !== 'low', gloss: gloss > 0 && tier !== 'low' };
     const my = { uDhRim: { value: rim }, uDhGloss: { value: gloss }, uDhLine: { value: line } };
-    rims.push({ my, rim, gloss });
+    rims.set(m, { my, rim, gloss });
     m.onBeforeCompile = function dhLight(shader, r) {
       if (user) {
         user.call(this, shader, r);
@@ -1048,7 +1059,7 @@ export function lightOf(map, renderer, opts) {
     u.uDhSunAir.value.set(T.air);
     u.uDhLean.value.set(toSun.x / toSun.y, toSun.z / toSun.y);
     const k = Math.min(1, T.sun.intensity / strong);
-    for (const q of rims) {
+    for (const q of rims.values()) {
       q.my.uDhRim.value = q.rim * k;
       q.my.uDhGloss.value = q.gloss * k;
     }
@@ -1074,7 +1085,8 @@ export function lightOf(map, renderer, opts) {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (m && m.isMeshToonMaterial && !m.transparent && !done.has(m)) {
             done.add(m);
-            own.push(m);
+            own.add(m);
+            m.addEventListener('dispose', gone);
             lit(m, rim, gloss, line);
           }
         }
@@ -1140,6 +1152,7 @@ export function lightOf(map, renderer, opts) {
     },
     dispose() {
       for (const m of own) {
+        m.removeEventListener('dispose', gone);
         if (PLAIN.has(m) && PLAIN.get(m).by === own) {
           unlit(m);
         }

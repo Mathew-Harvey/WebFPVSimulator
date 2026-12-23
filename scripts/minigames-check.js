@@ -1360,6 +1360,16 @@ async function sceneRideEdges() {
         for (const side of ['R', 'L']) { const p = [...jointNow('upper' + side)]; const q = [...jointNow('fore' + side)]; const d = q.map((v, i) => v - p[i]); const u = Math.max(0, Math.min(1, d.reduce((t, v, i) => t + v * (e[i] - p[i]), 0) / d.reduce((t, v) => t + v * v, 0))); const n = Math.hypot(...p.map((v, i) => v + d[i] * u - e[i])); if (n < worst) { worst = n; where = lean; } } }
       return [worst, where]; } finally { performance.now = pn; r.read = real; r.model.pose = pose; r.camMode = was; }`);
     check('no sleeve comes through the lens at any lean', arm[0] > 0.24, `${arm[0].toFixed(3)} at a lean of ${arm[1]}`);
+    /* A car comes and goes while its map stays: its paint is lit when it
+     * comes, and let go of when it is thrown away, or every one is kept until
+     * the map goes. */
+    const paint = await ev(`const THREE = await import('three'); const { lightOf } = await import('/src/maps/downhill/light.js');
+      const scene = new THREE.Scene(); const sun = new THREE.DirectionalLight(); sun.position.set(40, 60, 20); scene.add(sun);
+      const light = lightOf({ scene }, { capabilities: { isWebGL2: true } }, { tier: 'medium', shadows: false, points: [], low: 0, high: 40, mist: 0.2 });
+      const m = new THREE.MeshToonMaterial(); const car = new THREE.Group(); car.add(new THREE.Mesh(new THREE.BufferGeometry(), m));
+      const was = []; const now = () => was.push(m.customProgramCacheKey().includes('dhLight') ? 'lit' : 'plain');
+      light.wear(car, 0.5); now(); m.dispose(); now(); light.wear(car, 0.5); now(); light.dispose(); now(); return was.join();`);
+    check('paint that is thrown away is let go of by the light, and can be lit again', paint === 'lit,plain,lit,plain', paint);
 
     /* AN EVENING ON THE HILL does not fill the tab. */
     const kept = await ev(`${R} r.restart(); r.state = 'run'; r.runMs = 0; for (let i = 0; i < 240 * 60 * 25; i += 1) { r.runMs += 1000 / 240; r.record(); } return [r.take.length, r.take[r.take.length - 1].t - r.runMs, r.take[0].t];`);

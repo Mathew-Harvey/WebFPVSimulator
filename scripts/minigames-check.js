@@ -2121,6 +2121,11 @@ async function sceneControls(game, only = RIGS) {
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [0, 1, 2, 3].map((i) => window.__pads[i] || null) });
       window.__pad = (id, axes, n, mapping = '') => { const p = { id, index: window.__pads.length, connected: true, mapping, timestamp: 0, axes: Array(axes).fill(0), buttons: Array.from({ length: n }, () => ({ pressed: false, value: 0 })), vibrationActuator: { playEffect: async () => { window.__shook = (window.__shook || 0) + 1; } } }; window.__pads.push(p); return p; };
       window.__wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      /* a button is down for as long as a thumb is, and for the pages' next few
+       * looks at it: they look once a frame, and with three other browsers on
+       * this machine one frame was longer than the press, which was then a
+       * press nobody made */
+      window.__held = (ms) => new Promise((f) => { const from = performance.now(); let n = 0; const look = () => { n += 1; if (n > 3 && performance.now() - from >= ms) f(); else requestAnimationFrame(look); }; look(); });
       /* a hand on an axis, a finger on a button, and both let go of */
       window.__axis = async (p, i, to, ms = 160) => { const a = p.axes[i]; for (let k = 1; k <= 8; k += 1) { p.axes[i] = a + ((to - a) * k) / 8; await window.__wait(ms / 8); } };
       window.__push = (p, i, v = 1) => { p.buttons[i] = { pressed: v > 0.5, value: v }; };
@@ -2132,8 +2137,8 @@ async function sceneControls(game, only = RIGS) {
     const at = (text) => until(`return (document.querySelector('.ct-big') || {}).textContent === ${JSON.stringify(text)};`, 9000);
     const click = (text) => ev(`const b = [...document.querySelectorAll('.ct button')].find((x) => x.textContent === ${JSON.stringify(text)}); if (b) b.click(); return Boolean(b);`);
     const pull = (dev, i, to, from = 0) => ev(`const p = window.__pads[${dev}]; await window.__axis(p, ${i}, ${to}); await window.__wait(120); await window.__axis(p, ${i}, ${from}); await window.__wait(420); return 1;`);
-    const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__wait(${ms}); window.__push(p, ${i}, 0); await window.__wait(120); return 1;`);
-    const rim = (i) => ev(`window.__base.buttons = ${1 << i}; await window.__wait(160); window.__base.buttons = 0; await window.__wait(120); return 1;`);
+    const tap = (dev, i, ms = 160) => ev(`const p = window.__pads[${dev}]; window.__push(p, ${i}); await window.__held(${ms}); window.__push(p, ${i}, 0); await window.__held(120); return 1;`);
+    const rim = (i) => ev(`window.__base.buttons = ${1 << i}; await window.__held(160); window.__base.buttons = 0; await window.__held(120); return 1;`);
     const key = (code) => ev(`window.__key('${code}', true); await window.__wait(120); window.__key('${code}', false); await window.__wait(80); return 1;`);
 
     /* what each of them is: how it is set up, and what a driver does with it */

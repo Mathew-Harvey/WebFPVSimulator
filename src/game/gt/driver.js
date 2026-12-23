@@ -88,6 +88,8 @@ const BEHIND_IN = 9;
 /* The middle of the road to the furthest across it a car can be, metres, where
  * two abreast have no bend left between them. */
 const NARROW = 3.4;
+/* How tight, metres, a bend is that two do not go round nose to tail. */
+const TIGHT = 18;
 /* Of the bends taken with somebody right behind, how many go wrong for the
  * driver with no head at all. */
 const SLIPS = 0.6;
@@ -265,9 +267,11 @@ export class Driver {
     let toCorner = 400;
     let dir = 0;
     let turn = -1;
+    let tight = false;
     for (let q = 0; q < R.corners.length; q += 1) {
       const c = R.corners[q];
       const g = ((c.s0 - me.s + L) % L);
+      tight = tight || (c.radius < TIGHT && (g < 12 || g > L - (c.s1 - c.s0) - 6));
       if (g < toCorner && c.radius < 100) {
         toCorner = g;
         dir = c.dir;
@@ -297,9 +301,10 @@ export class Driver {
       let g = wrap(c.s - me.s, L);
       if (g < 40 && g > -26) {
         /* metres round the lap are shorter than metres on the inside of a
-         * bend, and a car is as long there as anywhere */
+         * bend, and a car is as long there as anywhere: inside a hairpin of
+         * twelve metres on a road of twenty, a quarter */
         const j = (i + n + Math.round((g * 0.5) / R.step)) % n;
-        g *= clamp(1 - R.k[j] * (c.d + me.d) * 0.5, 0.45, 1.5);
+        g *= clamp(1 - R.k[j] * (c.d + me.d) * 0.5, 0.2, 1.5);
       }
       if ((g > 75 && !(g < 230 && c.speed < 12 && v > 30)) || g < -26) {
         continue;
@@ -329,6 +334,12 @@ export class Driver {
         if (g > (room < NARROW ? 0 : ((me.d - c.d) * dir > 0 ? BEHIND_IN : BEHIND_OUT)) && toCorner < 30 + v * 1.2 && Math.abs(across) < 3.2) {
           limit = Math.min(limit, c.speed + (room < NARROW ? -2 : (g > 3.4 ? -1 : 0.2)));
         }
+      }
+      if (tight && g > 1.5 && g < 12 && Math.abs(across) < 4) {
+        /* round a hairpin a car is as good as sideways on the road, and the
+         * tail of the one in front swings over where this one's nose is: who
+         * is behind stays behind till it is out of it */
+        limit = Math.min(limit, Math.max(3, c.speed - 1));
       }
       if (g > 0.5 && g < 24 && dv > 1 && !(this.away > 0) && !stopped(c)) {
         limit = Math.min(limit, this.clear(me, c, v));

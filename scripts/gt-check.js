@@ -306,9 +306,12 @@ async function place() {
   let open = 0;
   let asked = 0;
   for (let s = 0; s < R.length; s += 10) {
+    /* (where the wall is at s, and not where it was at the place measured
+     * before it: where it runs in steeply the two are metres apart) */
     const i = Math.floor(s / R.step) % R.n;
+    const t = s / R.step - Math.floor(s / R.step);
     for (const side of [0, 1]) {
-      const e = R.edge[side][i];
+      const e = R.edge[side][i] + (R.edge[side][(i + 1) % R.n] - R.edge[side][i]) * t;
       asked += 1;
       let met = false;
       for (let d = e - 0.3; d < e + 2.4 && !met; d += 0.15) {

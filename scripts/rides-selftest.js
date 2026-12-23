@@ -167,9 +167,13 @@ if (!boardDir) {
   for (let i = 0; i < all.length; i += 6) {
     groups.push(all.slice(i, i + 6));
   }
-  await Promise.all(groups.map(async (lists, g) => {
+  await Promise.all(groups.map(async (lists) => {
     const dir = mkdtempSync(join(tmpdir(), 'rides-'));
-    const port = 20000 + ((process.pid * 7 + g) % 20000);
+    /* one nobody has: a port worked out from the process's own number was
+     * another's now and then, on a machine with other checks running */
+    const port = await new Promise((r) => {
+      const s = http.createServer().listen(0, '127.0.0.1', () => { const { port: n } = s.address(); s.close(() => r(n)); });
+    });
     const env = {
       ...process.env, PORT: String(port), BOARD_FILE: join(dir, 'board.json'), BOARD_ADMIN_TOKEN: 'rides-selftest-rides-selftest-rides',
     };

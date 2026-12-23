@@ -77,14 +77,15 @@ export function attachAnywhere(map, made) {
   let friends = null;
   dh.guest = (id, pose, handle, now, paint) => {
     if (had && pose.spinning) {
-      guest(id, pose, handle, now, paint);
-    } else if (friends) {
-      friends.guest(id, pose, handle, now, paint);
-    } else {
-      fetched().then((k) => {
-        friends = gone ? null : k;
-      }).catch(() => {});
+      return guest(id, pose, handle, now, paint);
     }
+    if (friends) {
+      return friends.guest(id, pose, handle, now, paint);
+    }
+    fetched().then((k) => {
+      friends = gone ? null : k;
+    }).catch(() => {});
+    return false;
   };
   dh.sweep = (now) => {
     if (sweep) {

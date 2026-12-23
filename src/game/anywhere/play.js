@@ -25,6 +25,9 @@
 import { lightFor } from '../drift/attach.js';
 import { Site } from './site.js';
 
+/* Half the shadow box while somebody drives, m. */
+const NEAR = 46;
+
 export class Kit {
   constructor(dh, map, made, own) {
     this.dh = dh;
@@ -94,22 +97,49 @@ export class Kit {
     return this.wait;
   }
 
+  /*
+   * THE SHADOWS OF A MAP ARE AS WIDE AS ITS VIEW, up to 160 m from edge to
+   * edge, for somebody who sees it from the air. From the road that is a
+   * blur under one's own car and a saw tooth under every balcony, so while
+   * there is a driver the same picture is laid over the ground they can see
+   * the shadows of. It holds fewer things, so it costs no more. The quad has
+   * its own back when they get out.
+   */
+  near(on) {
+    if (!this.box) {
+      const sun = this.map.scene.children.find((o) => o.isDirectionalLight && o.castShadow);
+      if (!sun) {
+        return;
+      }
+      this.box = { lens: sun.shadow.camera, half: sun.shadow.camera.right };
+    }
+    const { lens, half } = this.box;
+    const h = on ? Math.min(half, NEAR) : half;
+    if (lens.right !== h) {
+      lens.right = h;
+      lens.top = h;
+      lens.left = -h;
+      lens.bottom = -h;
+      lens.updateProjectionMatrix();
+    }
+  }
+
+  /* Whether they are drawn: a name with no car under it is a name in the air. */
   guest(id, pose, handle, now, paint) {
     if (pose.spinning) {
       if (this.dh.drifters) {
-        this.dh.drifters.put(id, pose, handle, now, paint);
-      } else {
-        this.drifters();
+        return this.dh.drifters.put(id, pose, handle, now, paint);
       }
-      return;
+      this.drifters();
+      return false;
     }
     if (this.cars) {
-      this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2));
-    } else {
-      this.racers().catch(() => {
-        this.wait = null;
-      });
+      return this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2)) >= 0;
     }
+    this.racers().catch(() => {
+      this.wait = null;
+    });
+    return false;
   }
 
   /* Friends in drift cars, on a map with none of its own. */

@@ -36,12 +36,14 @@ export function driftHere(kit) {
     constructor(dh, root, env) {
       super(adapter(kit), root, env);
       at.driving = this;
+      kit.near(true);
     }
 
     dispose() {
       super.dispose();
       at.driving = null;
       this.dh.unlay();
+      kit.near(false);
     }
   });
 }

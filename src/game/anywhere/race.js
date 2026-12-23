@@ -62,6 +62,7 @@ export async function raceHere(kit) {
       this.laid = laid;
       this.tipped = 0;
       this.dh.low = made.low || null;
+      kit.near(true);
     }
 
     frame(dtMs, ch, paused) {
@@ -79,6 +80,7 @@ export async function raceHere(kit) {
 
     dispose() {
       super.dispose();
+      kit.near(false);
       if (this.laid) {
         this.laid.dispose();
       }

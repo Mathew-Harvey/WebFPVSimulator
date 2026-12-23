@@ -524,12 +524,12 @@
   ["building", 4812, 4829, 49, 59, 5, "white tent roofed hall in the paddock"]
 ],
 "corner": [
-  [395, "First Hook"],
-  [575, "The Arena"],
-  [848, "Arena Kehre"],
-  [957, "Arena Gate"],
+  [395, "The Elbow"],
+  [575, "The Bowl"],
+  [848, "Bowl Hairpin"],
+  [957, "Bowl Gate"],
   [1432, "Meadow Bend"],
-  [1602, "Millpond Bend"],
+  [1602, "Duckpond Bend"],
   [2218, "The Hollow"],
   [2588, "Hill S"],
   [2734, "Hill S"],

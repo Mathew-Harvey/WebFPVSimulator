@@ -1142,6 +1142,8 @@ export const GT_RINGS = {
   gtardennes: GTARDENNES_DOC_ID, gtnuit: GTNUIT_DOC_ID, gtmount: GTMOUNT_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+export const HILL_IDS = ['dhsteps', 'dhridge', 'dhstein', 'dhboreal', 'dhkaiser', 'dhedel', 'dhloup', 'dhours', 'dhrenard', 'dhhollow'];
+export const onHill = (id) => HILL_IDS.includes(id);
 /* The drift places (src/maps/gtring/venues.js), each by its document: the same
  * machine, with drift cars on it and no race. */
 export const VENUE_DOCS = {

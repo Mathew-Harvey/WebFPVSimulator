@@ -42,7 +42,7 @@ import { GRASS_CODE } from './light.js';
 import * as THREE from 'three';
 import { cel } from '../city/vendored/core/toon.js';
 import { Smoke } from '../built/cars.js';
-import { hash01 } from './riders.js';
+import { ROLL, WHO, hash01 } from './riders.js';
 import { wornOf } from './skin.js';
 import {
   FRONT_X, REAR_X, WHEEL_R, colourOf, riderColours, riderGeometry, wheelGeometry,
@@ -134,7 +134,7 @@ export function buildRiders(look, R, low = false) {
   group.add(dust.mesh);
 
   const ride = {
-    on: false, lap: 0, s: 0, y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0,
+    on: false, lap: 0, s: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false, pedal: undefined,
   };
   const E = new THREE.Euler();
   const Q = new THREE.Quaternion();
@@ -245,6 +245,24 @@ export function buildRiders(look, R, low = false) {
     set.instanceMatrix.needsUpdate = true;
   }
 
+  /*
+   * ONE RIDER AT A TIME, and the next is somebody else: WHO by turns, in two
+   * bikes' worth of mesh. The colours of all of them are made with the bikes,
+   * so a change of rider is one small buffer, while that bike is hidden.
+   */
+  const whoColours = WHO.map((w) => riderColours(w.slice(1), low).array);
+  let shift = 0;
+  function wearWho(bike, lap) {
+    const n = (R.who(bike.slot, lap) + shift) % WHO.length;
+    if (bike.who !== n) {
+      bike.who = n;
+      bike.label = WHO[n][0];
+      const c = bike.mesh.geometry.attributes.color;
+      c.array.set(whoColours[n]);
+      c.needsUpdate = true;
+    }
+  }
+
   /* The pilot's own bike in another of KITS, before a ride and never in one:
    * the same shape with other colours in it. */
   let kitNow = 0;
@@ -326,6 +344,7 @@ export function buildRiders(look, R, low = false) {
     }
     const a = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
     const b = 1 - a;
+    const away = friendOut();
     for (let k = 0; k < bikes.length; k += 1) {
       const bike = bikes[k];
       if (bike.slot < 0) {
@@ -343,10 +362,18 @@ export function buildRiders(look, R, low = false) {
       }
       const dist = p.distance * b + q.distance * a;
       R.rideAt(bike.slot, dist, p.speed * b + q.speed * a, (p.curvature || 0) * b + (q.curvature || 0) * a, ride);
-      if (!ride.on) {
+      if (!ride.on || away) {
         hide(k);
         continue;
       }
+      wearWho(bike, ride.lap);
+      if (ride.still || ride.s < ROLL) {
+        /* on the line itself, off a stand (riders.js) */
+        ride.pedal = ride.still ? false : undefined;
+        poseBike(k, ride.x, ride.z, ride.hx, ride.hz, ride, ride.s, 0);
+        continue;
+      }
+      ride.pedal = undefined;
       const x = p.x * b + q.x * a;
       const z = p.z * b + q.z * a;
       let hx = p.hx * b + q.hx * a;
@@ -377,7 +404,7 @@ export function buildRiders(look, R, low = false) {
       dust.clear();
     }
     lastStep = step;
-    if (step % DUST_EVERY !== 0) {
+    if (step % DUST_EVERY !== 0 || friendOut()) {
       return;
     }
     for (let k = 0; k < bikes.length; k += 1) {
@@ -387,7 +414,7 @@ export function buildRiders(look, R, low = false) {
         continue;
       }
       R.rideOf(bike.slot, pose, ride);
-      if (!ride.on) {
+      if (!ride.on || ride.still) {
         continue;
       }
       const landed = bike.wasAir > 0 && ride.air === 0;
@@ -447,6 +474,16 @@ export function buildRiders(look, R, low = false) {
   const grd = {
     y: 0, pitch: 0, roll: 0, yaw: 0, air: 0,
   };
+  /* Whether somebody in the room is on a bike: the hill is theirs, and the
+   * page's own rider stays off it. */
+  function friendOut() {
+    for (let i = 0; i < guests.length; i += 1) {
+      if (guests[i].on) {
+        return true;
+      }
+    }
+    return false;
+  }
   function guestPut(id, pose, name, now) {
     if (filming) {
       return;
@@ -685,6 +722,11 @@ export function buildRiders(look, R, low = false) {
       wheels.instanceMatrix.needsUpdate = true;
     },
     playerBike: own - 1,
+    friendOut,
+    /* the next take is somebody else's: who, by the take */
+    turn(n) {
+      shift = n;
+    },
     solo(k) {
       soloK = k;
     },

@@ -112,7 +112,7 @@ export class Kit {
       return false;
     }
     if (this.cars) {
-      return this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2)) >= 0;
+      return this.cars.guestPut(id, pose, handle, now, ((pose.ride >> 6) & 1) | ((pose.ride >> 6) & 2), paint) >= 0;
     }
     this.racers().catch(() => {
       this.wait = null;

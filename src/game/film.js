@@ -31,8 +31,8 @@
  *            that is where the judges are looking.
  *
  * The best car in the picture is the SUBJECT, and the shot is scored on it,
- * BASE points a second at its best, for a TAKE of TAKE_MS from the first
- * feed in the air. A crash ends the take early and keeps what was filmed.
+ * BASE points a second at its best, for a TAKE of TAKE_MS (or the map's own
+ * length) from the first feed in the air. A crash ends the take early and keeps what was filmed.
  * Things worth a callout are events: ACTION at the start, a MONEY SHOT (a
  * tandem in a zone, framed and steady for MONEY_HOLD_MS), THROUGH THE SMOKE
  * (low behind a sliding car), LOST (the shot gone for LOST_MS after holding
@@ -49,6 +49,13 @@
  *                                    which group it runs in
  *   film.setGroups(groups)           [{ name, size }]
  *   film.setZones(zones)             [{ name, x, z, r }], world metres
+ *   film.setTake(ms)                 how long this map's take is, TAKE_MS
+ *                                    unless it says so: a downhill course's
+ *                                    is one run from the gate to the line
+ *   film.setAlone(true)              a map with one thing to film at a time:
+ *                                    nobody can be asked for two in the
+ *                                    picture there, so the money shot is the
+ *                                    one of them in a zone
  *   film.step(step, cam, poses, crashed)
  *                                    step: the lap clock, whole ms
  *                                    cam: { x, y, z, fx, fy, fz, ux, uy, uz,
@@ -145,9 +152,11 @@ export const GRADES = [
   { at: 1500, grade: 'C' },
   { at: 0, grade: 'D' },
 ];
-export function gradeOf(score) {
+/* The grades are for TAKE_MS of filming: a longer take is held to as much
+ * more, so an S is the same flying on every map. */
+export function gradeOf(score, takeMs = TAKE_MS) {
   for (const g of GRADES) {
-    if (score >= g.at) {
+    if (score * TAKE_MS >= g.at * takeMs) {
       return g.grade;
     }
   }
@@ -183,12 +192,14 @@ export class Film {
     this.cars = [];
     this.groups = [];
     this.zones = [];
+    this.takeMs = TAKE_MS;
+    this.alone = false;
     /* Scratch, sized to the groups when they come. */
     this.seen = new Int32Array(8);
     this.live = {
       on: false, running: false, done: false, timeMs: 0, score: 0,
       subject: '', frame: 0, close: 0, smooth: 1, tandem: 0, zone: '', onShotMs: 0, grade: 'D',
-      sx: 0, sy: 0,
+      sx: 0, sy: 0, takeMs: TAKE_MS,
     };
     this.events = [];
     this.reset();
@@ -214,6 +225,15 @@ export class Film {
 
   setZones(zones) {
     this.zones = zones.map((z) => ({ name: z.name, x: z.x, z: z.z, r2: z.r * z.r }));
+  }
+
+  setTake(ms) {
+    this.takeMs = ms > 0 ? Math.round(ms) : TAKE_MS;
+    this.live.takeMs = this.takeMs;
+  }
+
+  setAlone(on) {
+    this.alone = Boolean(on);
   }
 
   reset() {
@@ -414,7 +434,7 @@ export class Film {
     }
 
     /* The money shot. */
-    if (tandem && zone >= 0 && bestV >= MONEY_SHOT && smooth >= MONEY_STEADY) {
+    if ((tandem || (this.alone && best >= 0)) && zone >= 0 && bestV >= MONEY_SHOT && smooth >= MONEY_STEADY) {
       this.moneyHold += dt;
       if (this.moneyHold >= MONEY_HOLD_MS && this.moneyZone !== zone) {
         this.moneyZone = zone;
@@ -440,7 +460,7 @@ export class Film {
     const t = step - this.startStep;
     live.on = true;
     live.running = true;
-    live.timeMs = t > TAKE_MS ? TAKE_MS : t;
+    live.timeMs = t > this.takeMs ? this.takeMs : t;
     live.score = this.score;
     live.subject = best >= 0 ? (this.groups[this.cars[best].group]?.name || this.cars[best].label) : '';
     live.frame = best >= 0 ? bestF : 0;
@@ -451,10 +471,10 @@ export class Film {
     live.onShotMs = this.onShot;
     live.sx = bestSx;
     live.sy = bestSy;
-    live.grade = gradeOf(this.score);
+    live.grade = gradeOf(this.score, this.takeMs);
 
-    if (crashed || t >= TAKE_MS) {
-      this.finish(step, crashed && t < TAKE_MS ? 'crash' : 'cut');
+    if (crashed || t >= this.takeMs) {
+      this.finish(step, crashed && t < this.takeMs ? 'crash' : 'cut');
     }
   }
 
@@ -466,8 +486,9 @@ export class Film {
     this.summary = {
       reason,
       score: Math.round(this.score),
-      grade: gradeOf(this.score),
-      seconds: Math.round(Math.min(TAKE_MS, step - this.startStep) / 100) / 10,
+      grade: gradeOf(this.score, this.takeMs),
+      takeMs: this.takeMs,
+      seconds: Math.round(Math.min(this.takeMs, step - this.startStep) / 100) / 10,
       inShot: this.frameMs / fl,
       frame: this.frameMs ? this.frameSum / fr : 0,
       close: this.frameMs ? this.closeSum / fr : 0,

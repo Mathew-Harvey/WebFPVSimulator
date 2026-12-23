@@ -112,7 +112,7 @@ function check(name, cond, detail = '') {
   console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
 }
 
-const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html', seed: [TAP] });
+const page = await openPage({ root: ROOT, width: 480, height: 270, url: '/index.html?unlock=1', seed: [TAP] });
 const ev = async (body) => {
   const r = await page.cdp.send('Runtime.evaluate', {
     expression: `(async()=>{const u = window.__ui; const r = window.__ride && window.__ride(); ${body}})()`, awaitPromise: true, returnByValue: true,
@@ -156,7 +156,7 @@ try {
     check(`${game} is a little over it`, over >= LEAST && over <= MOST, `${over.toFixed(1)} dB`);
     await ev("u.act('pause'); u.show('paused'); return 1;");
     await until("return u.screen === 'paused' && u.items().length > 4;", 15000);
-    await ev("const i = u.items().find((q) => q && /^(Back to Mini games|Quit to title)$/.test(q.label)); u.act(i.action); return 1;");
+    await ev("const i = u.items().find((q) => q && /^Leave$/.test(q.label)); u.act(i.action); return 1;");
     await until("return u.onGate() && !window.__ride();", 60000);
   }
 } catch (e) {

@@ -13,7 +13,9 @@
  *   rooms        one on a locked track says so and offers, and joins nothing
  *
  * `--teasers` also asks for the video of every locked track, its length, its
- * size and its silence. They are made last, so it is a question of its own.
+ * size and its silence, and says which have none (scripts/teaser.js makes
+ * them). They are made last, so it is a question of its own, and
+ * `--teasers --only=teasers` asks it with no page opened.
  *
  * This file is part of WebFPVSimulator.
  *
@@ -91,7 +93,10 @@ check('and the desktop always', asks('', 'app', true) === '111');
 /* ---- the teasers ---- */
 
 if (process.argv.includes('--teasers')) {
-  for (const t of every.filter((x) => x.id !== FREE[x.g])) {
+  const locks = every.filter((x) => x.id !== FREE[x.g]);
+  const none = locks.filter((t) => !existsSync(join(ROOT, 'assets/teasers', `${t.id}.mp4`)));
+  console.log(`teasers: ${locks.length - none.length} of ${locks.length} filmed${none.length ? `. None yet for ${none.map((t) => `${t.name} (npm run teaser -- ${t.id})`).join(', ')}` : ''}`);
+  for (const t of locks) {
     const at = join(ROOT, 'assets/teasers', `${t.id}.mp4`);
     if (!existsSync(at)) {
       check(`${t.name} has its teaser`, false, `assets/teasers/${t.id}.mp4`);
@@ -159,7 +164,7 @@ if (!only || only === 'web') {
     check('Escape is the menu, as if the link had named nothing', await until("const u = window.__ui; return !document.querySelector('.sl') && u.onGate() && u.screen === 'title' && u.settings.map !== 'gtparco'", 4000));
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
-    await ev("window.__ui.gameDoor('mg-dhridge'); return 1;");
+    await ev("window.__ui.trackDoor('bike', { at: 'dhridge' }); return 1;");
     check('a locked game opens the track page on it', await until("return document.querySelector('.tp-pic h3')?.textContent === 'Raijin Ridge'", 20000));
     await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
     check('whose yellow button is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));

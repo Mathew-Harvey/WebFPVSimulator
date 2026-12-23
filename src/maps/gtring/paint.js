@@ -71,7 +71,7 @@ const TONES = {
     tar: 0x80858d, pave: 0x908e8c, turf: [0xc2ae6a, 0xb0a05c], dry: 0xd8c488, meadow: [0xb4a45e, 0xcab878], under: [0x8a8450, 0x9c8654], sand: 0xc9b890, leaf: [0x6a7a4c, 0xa89a62, 0x46543c], inks: { g: 0x3a9a70, d: 0xc8b47a },
   },
   gtmount: {
-    tar: 0x706f6e, pave: 0x8c877c, turf: [0x8f9a4e, 0x7e8c46], dry: 0xbcaa5c, meadow: [0x94a052, 0xc0ae60], under: [0x74783e, 0x96844a], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
+    tar: 0x706f6e, pave: 0x8c877c, turf: [0xb0a062, 0x9b9154], dry: 0xcfb670, meadow: [0xa09e58, 0xcdb46e], under: [0x7f7c44, 0xa38f52], sand: 0xdcc79c, leaf: [0x5c7a4a, 0x93a25a, 0x3a5444],
   },
   gtridge: {
     tar: 0x868c90, pave: 0x9c9a94, turf: [0xd0b266, 0xc0a258], dry: 0xe2c67e, meadow: [0xd2b266, 0xe0c67c], under: [0xb4985a, 0xa88a50], sand: 0xd6bf94, leaf: [0x54703e, 0x8a9a4c, 0x36503a], inks: { y: 0xf2c02e },
@@ -138,7 +138,7 @@ const ROAD = (T, C, EXIT) => (I, low) => `
       float tone = st.r * 0.46 + n2.g * 0.3 + n1.r * 0.24;
       c = ${col(T.tar)} * ( 0.91 + 0.06 * dhE( tone - 0.44, 0.015 ) + 0.07 * dhE( tone - 0.58, 0.015 ) );
       float x = d - vDhRd.x;
-      ${low ? '' : `/* the stones in it, till they are too small to see, and off the line
+      ${low || C.wet ? '' : `/* the stones in it, till they are too small to see, and off the line
        * the crumbs of rubber everybody's tyres have thrown there */
       vec4 ag = texture( uDhLand, way * 2.7 );
       c *= 1.0 + ( ag.b - 0.5 ) * ag.a * 0.42 + ( ag.g - 0.5 ) * 0.1;
@@ -187,7 +187,18 @@ const ROAD = (T, C, EXIT) => (I, low) => `
           c = mix( c, slab, step( 0.0, in2 ) );
         }
       }` : ''}
-      ${low ? '' : `/* A LOW SUN ON WORN TAR: looking toward it, and flat along the road,
+      ${low ? '' : C.wet ? `/* AFTER RAIN: dark, dry where the cars have gone round and wet to
+       * either side of it, standing in the hollows; and the sky lies in it,
+       * the more the flatter it is seen, in long broken pieces */
+      float wet = dhE( n1.r * 0.42 + st.g * 0.38 + n2.g * 0.2 - 0.41 - 0.22 * rub, 0.03 );
+      c *= 0.9 - 0.2 * wet;
+      vec3 look = normalize( vDhP - cameraPosition );
+      float sh = clamp( 1.0 + look.y * ( 3.0 - 1.6 * wet ), 0.0, 1.0 );
+      float to = clamp( dot( look.xz, uDhSunWay.xz ), 0.0, 1.0 );
+      to *= to;
+      sh *= sh;
+      vec3 sky = mix( ${col(0xa9c6e4)}, ${col(0xfff0cc)}, to );
+      c = mix( c, sky, sh * ( 0.1 + 0.68 * wet * ( 0.7 + 0.3 * dhE( st.r - 0.5, 0.03 ) ) ) );` : `/* A LOW SUN ON WORN TAR: looking toward it, and flat along the road,
        * the stones shine, most where tyres have polished them */
       vec3 look = normalize( vDhP - cameraPosition );
       float sh = clamp( 1.0 + look.y * 3.4, 0.0, 1.0 );
@@ -333,12 +344,14 @@ const ROAD = (T, C, EXIT) => (I, low) => `
 const LAND = (T, C) => (I) => `
     float st = vDhAt.x + ( n1.r - 0.5 ) * 0.42 + ( n2.g - 0.5 ) * 0.2;
     float open = dhE( n1.g * 0.6 + n2.r * 0.4 - 0.5 + vDhAt.w * 0.002, 0.02 );
-    vec3 meadow = dhTones( mix( ${col(T.meadow[0])}, ${col(T.meadow[1])}, smoothstep( 0.52, 0.76, n1.r ) ), n2.g * 0.6 + n1.g * 0.4 );
+    /* past sixty metres it says how dry the field is (./swept.js) */
+    float fld = max( vDhAt.z - 60.0, 0.0 ) * 0.018;
+    vec3 meadow = dhTones( mix( ${col(T.meadow[0])}, ${col(T.meadow[1])}, smoothstep( 0.52, 0.76, n1.r + fld ) ), n2.g * 0.6 + n1.g * 0.4 );
     vec3 wood = dhTones( mix( ${col(T.under[0])}, ${col(T.under[1])}, dhE( n1.r * 0.6 + n2.g * 0.4 - 0.55, 0.02 ) ), n2.g * 0.7 + n1.r * 0.3 );
-    c = mix( meadow, wood, open * smoothstep( 6.0, 26.0, vDhAt.z ) );
+    c = mix( meadow, wood, open * smoothstep( 6.0, 26.0, vDhAt.z ) * ( 1.0 - fld ) );
     /* flowers in the banks */
     float bloom = n2.a * dhE( n1.g - 0.55, 0.03 );
-    c = mix( c, mix( ${col(0xf4dc7a)}, ${col(0xf6f0ea)}, dhE( n1.r - 0.5, 0.02 ) ) * ( 0.7 + 0.4 * n2.b ), bloom * 0.8 );
+    c = mix( c, mix( ${col(0xf4dc7a)}, ${col(0xf6f0ea)}, n1.r ) * ( 0.7 + 0.4 * n2.b ), bloom * 0.8 );
     /* a trodden path behind the wall */
     float path = dhE( 1.9 + ( n2.r - 0.5 ) * 1.5 + ( n1.r - 0.5 ) * 1.2 - vDhAt.z, 0.06 );
     c = mix( c, dhTones( ${col(0xb8946a)}, n2.g * 0.6 + n1.g * 0.4 ), path );

@@ -71,9 +71,12 @@ const FAR_ROUND = 70;
  * `air` is the light in the haze on the sun's side.
  */
 export const SKIES = {
+  /* Where the sun stands is where it reaches the most of the track, 97 in a
+   * hundred of its metres, and all of the last one: from the other side of
+   * the summit the finish was at the bottom of the gorge's own shadow. */
   dhridge: {
-    sun: { color: 0xffd596, intensity: 3.3, at: [56, 50, -28], soft: 1 },
-    fill: { color: 0x7f9cf4, intensity: 0.74, at: [-48, 34, -30] },
+    sun: { color: 0xffd596, intensity: 3.3, at: [-52, 50, -34], soft: 1 },
+    fill: { color: 0x7f9cf4, intensity: 0.74, at: [48, 34, 30] },
     bounce: { color: 0xf0b88a, intensity: 0.36, at: [-10, -18, -30] },
     hemi: { sky: 0xb2ccff, ground: 0xbc9880, intensity: 1.3 },
     fog: { color: 0xa9c4e6, near: 1, far: 1.1 },
@@ -126,10 +129,12 @@ export const SKIES = {
     sun: { color: 0xffe2b4, intensity: 3.85, at: [50, 44, 40], soft: 1 },
     fill: { color: 0x9db4ee, intensity: 0.94, at: [-46, 34, -34] },
     bounce: { color: 0xd8c39a, intensity: 0.32, at: [8, -18, 30] },
-    hemi: { sky: 0xc4d4f4, ground: 0xa8a888, intensity: 1.44 },
-    fog: { color: 0xb2caea, near: 1, far: 3.1 },
+    hemi: { sky: 0xcad8f2, ground: 0xb0ae92, intensity: 1.5 },
+    fog: { color: 0xccd8e6, near: 1, far: 1.9 },
+    /* how thick it lies in the low ground */
+    mist: 0.52,
     sky: {
-      top: 0x2468c4, mid: 0x7cb6ee, haze: 0xffe6c4, bands: 26,
+      top: 0x4a84c8, mid: 0xa6c8e8, haze: 0xffecd2, bands: 26,
       cloud: 0xfff6e8, cloudOpacity: 0.9, cloudShade: 0xa9b8dc, cloudShadeOpacity: 0.6,
     },
     hills: {
@@ -172,10 +177,11 @@ export const SKIES = {
     fill: { color: 0x8fa6e4, intensity: 1.0, at: [-46, 34, -34] },
     bounce: { color: 0xb8c49c, intensity: 0.3, at: [8, -18, 30] },
     hemi: { sky: 0xb2c4e8, ground: 0x94a488, intensity: 1.38 },
-    fog: { color: 0xa2bce0, near: 1, far: 2.6 },
+    fog: { color: 0xabbdd2, near: 1, far: 2.3 },
+    mist: 0.36,
     sky: {
-      top: 0x265493, mid: 0x68a0d6, haze: 0xf2ead2, bands: 26,
-      cloud: 0xf0f2f4, cloudOpacity: 0.96, cloudShade: 0x7d90b8, cloudShadeOpacity: 0.8,
+      top: 0x2f5486, mid: 0x7f9fc0, haze: 0xffeec4, bands: 26,
+      cloud: 0xf6f1e6, cloudOpacity: 0.98, cloudShade: 0x5d6f94, cloudShadeOpacity: 0.92, streak: 0.85, heapShade: 0x6d7fa4,
     },
     hills: {
       far: 0x8fa9c8, near: 0x5f7fa2, rides: true,
@@ -196,7 +202,7 @@ export const SKIES = {
     fill: { color: 0x8caef2, intensity: 0.92, at: [20, 34, 44] },
     bounce: { color: 0xead0a0, intensity: 0.36, at: [6, -18, 30] },
     hemi: { sky: 0xbcd4fa, ground: 0xc6b48e, intensity: 1.46 },
-    fog: { color: 0xb6d0ee, near: 1, far: 3.1 },
+    fog: { color: 0xcfd5d0, near: 1, far: 3.4 },
     sky: {
       top: 0x2a68c0, mid: 0x82b8ea, haze: 0xfff0d6, bands: 26,
       cloud: 0xfffaf0, cloudOpacity: 0.86, cloudShade: 0xa6bce6, cloudShadeOpacity: 0.55,
@@ -219,15 +225,19 @@ export const SKIES = {
     fill: { color: 0x84aef6, intensity: 0.9, at: [-38, 34, -32] },
     bounce: { color: 0xe2b88c, intensity: 0.38, at: [-8, -18, -28] },
     hemi: { sky: 0xbcd8ff, ground: 0xbaaa88, intensity: 1.42 },
-    fog: { color: 0x9cc0ea, near: 1, far: 3 },
+    /* the haze over dry paddocks is dust and grass seed: a blue one laid a
+     * lake in the valley */
+    fog: { color: 0xc8cfb4, near: 1, far: 4.6 },
     sky: {
       top: 0x1658c0, mid: 0x5ea8f0, haze: 0xe0eef4, bands: 26,
       cloud: 0xffffff, cloudOpacity: 0.84, cloudShade: 0xaec6ea, cloudShadeOpacity: 0.5,
     },
     hills: {
-      far: 0x8aaede, near: 0x6a8cbc, rides: true,
+      /* blue ranges, and in front of them the near side of the valley, which
+       * is paddocks and not water */
+      far: 0x86a8d6, near: 0x9db08c, rides: true,
       shape: {
-        far: { h: 40, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
+        far: { h: 46, y: -4, bumps: [2, 3, 5, 8, 12, 17, 23], phase: 0.4 },
         near: { h: 26, y: -8, bumps: [2, 3, 6, 9, 14, 21, 29], phase: 2.6 },
       },
     },
@@ -613,10 +623,14 @@ function shaftsOf(post, dir, warm) {
       pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
     }
     amount.value = k;
-    if (k > 0) {
-      const w = Math.max(2, post.size.x >> 2);
-      const h = Math.max(2, post.size.y >> 2);
-      if (rt.width !== w || rt.height !== h) {
+    /* A picture of a new size is drawn once whatever is in view, the first
+     * of all behind the loading page: its program and its texture were made
+     * the first time the sun came into frame, half way down the town. */
+    const w = Math.max(2, post.size.x >> 2);
+    const h = Math.max(2, post.size.y >> 2);
+    const fresh = rt.width !== w || rt.height !== h;
+    if (k > 0 || fresh) {
+      if (fresh) {
         rt.setSize(w, h);
       }
       const target = r.getRenderTarget();

@@ -1,6 +1,6 @@
 /*
- * riders.js: the bot riders of a downhill course, as the physics module
- * takes them, and what each does over the ground. Pure: no Three.js, so the
+ * riders.js: the bot rider of a downhill course, as the physics module
+ * takes them, and what they do over the ground. Pure: no Three.js, so the
  * Node check drives the same numbers the browser draws and the camera judge
  * reads (scripts/downhill-check.js).
  *
@@ -11,15 +11,25 @@
  * rider is solid to a quad. Nothing here is a new kind of mover: the
  * module is handed a box on a road.
  *
+ * ONE RIDER AT A TIME, against the clock: the owner, 2026-12-23, "one rider
+ * at a time only, its a time trial". So a rider stands at the gate, drops
+ * in, and has the hill to themselves until they have crossed the line and
+ * stopped, and only then does the next one roll up to the gate.
+ *
  * ONE ROAD, A LOOP. A downhill course has a top and a bottom, and the
  * module drives a closed road lap after lap. So the road is the course from
- * the start gate to the end of the finish arena, then back to the gate the
- * way a chairlift would take it, deep under the hill where nobody sees it:
- * a smooth curve from the finish round to the gate, every point well under
- * the ground above it. A rider on the way back is not drawn (`rideOf` says
- * `on: false`), and its box is in the rock. Every rider has the same top
- * speed and cornering, so they come down one after another at the same
- * spacing, lap after lap.
+ * the start gate to the end of the finish arena, then back to the gate deep
+ * under the hill where nobody sees it, every point well under the ground
+ * above it. There are two riders on it, half a lap of time apart, and the
+ * way back is made as long as it has to be for that: the one is under the
+ * hill for all of the other's run. The road has a knot in it just past the
+ * arena and another just before the gate, tight enough that the module slows
+ * a rider to a walk for each: so they brake to a stand after the line, and
+ * leave the gate slowly.
+ *
+ * WHAT IS DRAWN AT THE TWO ENDS is a rider standing: at the gate from when
+ * the one before has finished until their own turn, and in the arena once
+ * they are down. Their box is in the rock for that, or a wheel's turn away.
  *
  * WHAT A RIDER DOES OVER THE GROUND is this file's, a pure function of how
  * far round the loop it is: its height (the course's ground, or the arc of
@@ -46,7 +56,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { courseOf, legAt, sc } from './course.js';
+import { courseOf, pointAt } from './course.js';
 import { groundOf } from './ground.js';
 
 /* A rider's top speed, m/s (about 50 km/h), and the most it corners at,
@@ -59,25 +69,28 @@ export const LATERAL = 7;
 /* A rider's solid, metres: wheel to wheel, bar to bar, ground to helmet. */
 export const BIKE = { length: 1.8, width: 0.75, height: 1.7 };
 
-/* How many riders a course has, and their kit: [bike frame, jersey]. */
-export const RIDERS = 5;
-export const LIVERIES = [
-  ['dhOrange', 'dhNavy'], ['dhTeal', 'dhYellow'], ['dhRed', 'dhWhite'], ['dhLime', 'dhPurple'], ['dhWhite', 'dhRed'],
+/* How many of them the module drives, one of the two on the hill at once, and
+ * who they are by turns: [name, bike frame, jersey]. */
+export const RIDERS = 2;
+export const WHO = [
+  ['Kaito', 'dhOrange', 'dhNavy'], ['Rin', 'dhTeal', 'dhYellow'], ['Sora', 'dhRed', 'dhWhite'], ['Haru', 'dhLime', 'dhPurple'], ['Mei', 'dhWhite', 'dhRed'],
 ];
-/* They come down in twos, and one on their own: a pair in one picture is worth
- * half again to a film, and over a gap or a drop it is the money shot
- * (src/game/film.js). PACKS is who rides with whom, spread evenly round the
- * loop. BEHIND is how long after the first the second comes by, seconds: the
- * module starts them so many metres apart and keeps them so many seconds
- * apart, so metres would be a different gap wherever a pair was put down. */
-export const PACKS = [[0, 1], [2, 3], [4]];
-const BEHIND = 0.8;
+/* From the lap clock's nought to the first rider dropping in, seconds: time
+ * for whoever is filming to be off the deck and beside the gate. And how long
+ * the hill is empty between one rider stopping and the next dropping in. */
+export const LEAD = 4;
+export const REST = 7;
+/* How long the take runs on after the line, seconds. */
+const TAIL = 1.5;
 /* The module's own pull and brake, m/s/s (VEHICLE_ACCEL and VEHICLE_BRAKE in
- * src/native/world.c). */
+ * src/native/world.c), and the half chord it reads a bend across, metres
+ * (ROAD_WINDOW). */
 const PULL = 2.5;
 const STOP = 4;
-const packOf = (slot) => PACKS.findIndex((p) => p.includes(slot));
-export const RIDER_NAMES = ['Kaito', 'Rin', 'Sora', 'Haru', 'Mei'];
+const WINDOW = 1.5;
+/* The first metres off the gate are drawn from a stand and not at the speed
+ * the module comes out of its knot at. */
+export const ROLL = 8;
 
 /* How deep under the hill the way back runs, metres. */
 const UNDER = 30;
@@ -100,25 +113,51 @@ export const STYLE_TUCK = 3;
 export const STYLE_NAMES = ['Clean', 'Whip', 'Table top', 'Tuck'];
 
 /*
- * The way back: a Hermite curve from the end of the line, heading on, round
- * to the start gate, heading in, a point a metre or so apart, every point
- * UNDER metres under the lowest ground along it. Plan x, z and a height.
+ * THE KNOT: a tight weave along a heading, `n` weaves of 3 m each, a point
+ * every 0.3 m, starting at `from` and going `dir` along (hx, hz). What the
+ * module makes of it is a bend a metre and a half across, which nobody takes
+ * faster than a jog. No point of it turns past the module's 30 degrees.
  */
-function wayBack(course, ground) {
+function knot(from, hx, hz, n, out, last) {
+  const STEP = 0.3;
+  const K = Math.round((3 * n) / STEP);
+  for (let i = 1; i <= K; i += 1) {
+    const u = i * STEP;
+    /* in over four points at the end the course is at, and over a whole
+     * weave at the other */
+    const v = K * STEP - u;
+    const t = last ? Math.min(1, u / 3, v / 1.2) : Math.min(1, u / 1.2, v / 3);
+    const w = 0.4 * t * WEAVE[(i % 10 + 10) % 10];
+    out.push({ x: from.x + hx * u - hz * w, z: from.z + hz * u + hx * w });
+  }
+}
+/* sin(2 pi i / 10), as numbers: nothing here is left to an engine's sine. */
+const WEAVE = [0, 0.5877852523, 0.9510565163, 0.9510565163, 0.5877852523, 0, -0.5877852523, -0.9510565163, -0.9510565163, -0.5877852523];
+
+/*
+ * The way back, `m` how hard it pulls away: the knot past the arena, a
+ * Hermite curve heading on from there and round to the gate, heading in, a
+ * point a metre or so apart, and the knot before the gate, every point
+ * UNDER metres under the lowest ground along it. The longer `m`, the longer
+ * the way.
+ */
+function wayBack(course, ground, m) {
   const P = course.points;
   const a = P[P.length - 1];
   const b = P[0];
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const dist = Math.sqrt(dx * dx + dz * dz);
-  const m = dist * 0.8 + 40;
+  const KNOT = 6;
+  const out = [];
+  knot(a, a.hx, a.hz, KNOT / 3, out, false);
+  const from = out[out.length - 1];
+  const to = { x: b.x - b.hx * (KNOT + 0.3), z: b.z - b.hz * (KNOT + 0.3) };
   const ax = a.hx * m;
   const az = a.hz * m;
   const bx = b.hx * m;
   const bz = b.hz * m;
-  const dense = [];
-  const K = 4000;
-  for (let i = 1; i < K; i += 1) {
+  const K = 3000;
+  let last = from;
+  let acc = 0;
+  for (let i = 1; i <= K; i += 1) {
     const t = i / K;
     const t2 = t * t;
     const t3 = t2 * t;
@@ -126,48 +165,35 @@ function wayBack(course, ground) {
     const h10 = t3 - 2 * t2 + t;
     const h01 = -2 * t3 + 3 * t2;
     const h11 = t3 - t2;
-    dense.push({
-      x: h00 * a.x + h10 * ax + h01 * b.x + h11 * bx,
-      z: h00 * a.z + h10 * az + h01 * b.z + h11 * bz,
-    });
-  }
-  /* A point a metre or so apart along it, and none in the last half
-   * metre before the gate. */
-  const out = [];
-  let last = { x: a.x, z: a.z };
-  let acc = 0;
-  for (const p of dense) {
+    const p = {
+      x: h00 * from.x + h10 * ax + h01 * to.x + h11 * bx,
+      z: h00 * from.z + h10 * az + h01 * to.z + h11 * bz,
+    };
     const ex = p.x - last.x;
     const ez = p.z - last.z;
     acc += Math.sqrt(ex * ex + ez * ez);
     last = p;
-    if (acc >= 1) {
-      out.push({ x: p.x, z: p.z });
+    const rx = to.x - p.x;
+    const rz = to.z - p.z;
+    if (i === K || (acc >= 1 && rx * rx + rz * rz > 0.4)) {
+      out.push(p);
       acc = 0;
     }
   }
-  while (out.length) {
-    const p = out[out.length - 1];
-    const ex = p.x - b.x;
-    const ez = p.z - b.z;
-    if (Math.sqrt(ex * ex + ez * ez) >= 0.6) {
-      break;
-    }
-    out.pop();
-  }
+  knot(to, b.hx, b.hz, KNOT / 3, out, true);
   let low = Infinity;
-  for (const p of out) {
-    const h = ground.floor(p.x, p.z);
+  for (let i = 0; i < out.length; i += 4) {
+    const h = ground.floor(out[i].x, out[i].z);
     if (h < low) {
       low = h;
     }
   }
-  /* Down into the hill from the finish and up out of it into the gate
-   * over EASE points each, so no segment of the road is a cliff. */
+  /* Down into the hill from the finish and up out of it into the gate, over
+   * the knots and a few points more, so no segment of the road is a cliff. */
   const y = low - UNDER;
   const y0 = course.rideLine(course.length);
   const y1 = course.rideLine(0);
-  const EASE = 40;
+  const EASE = 50;
   const n = out.length;
   for (let i = 0; i < n; i += 1) {
     const p = out[i];
@@ -184,13 +210,122 @@ function wayBack(course, ground) {
   return out;
 }
 
+/*
+ * How the module will drive a closed road: metres round to each point (D),
+ * and seconds (T), worked out as it does (src/native/world.c profile_for):
+ * what the bend allows at each point, then no quicker up or down to it than
+ * it can pull or brake, twice round because the road has no start. The
+ * module's own table is what moves a rider; this is only for where to put
+ * them down and how long a run is, and scripts/downhill-check.js holds the
+ * one to the other.
+ */
+function timed(road) {
+  /* the module cuts a segment longer than a metre into equal pieces, and a
+   * bend is felt a piece either side: so are they here */
+  const pts = [];
+  const D0 = [0];
+  const own = [];
+  for (let i = 0; i < road.length; i += 1) {
+    const p = road[i];
+    const q = road[(i + 1) % road.length];
+    const ex = q.x - p.x;
+    const ey = q.y - p.y;
+    const ez = q.z - p.z;
+    const len = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    const k = Math.max(1, Math.ceil(len));
+    own.push(pts.length);
+    for (let j = 0; j < k; j += 1) {
+      pts.push({ x: p.x + (ex * j) / k, z: p.z + (ez * j) / k });
+      D0.push(D0[D0.length - 1] + len / k);
+    }
+  }
+  own.push(pts.length);
+  const N = pts.length;
+  const D = Float64Array.from(D0);
+  const loop = D[N];
+  const bend = new Float64Array(N);
+  const A = { x: 0, z: 0 };
+  const C = { x: 0, z: 0 };
+  /* the place WINDOW behind or ahead of point i, walked to from it */
+  const walk = (i, way, out) => {
+    let left = WINDOW;
+    let k = i;
+    for (let n = 0; n < 40; n += 1) {
+      const seg = way > 0 ? k : (k + N - 1) % N;
+      const len = D[seg + 1] - D[seg];
+      const to = way > 0 ? (k + 1) % N : seg;
+      if (len >= left) {
+        const f = left / len;
+        out.x = pts[k].x + (pts[to].x - pts[k].x) * f;
+        out.z = pts[k].z + (pts[to].z - pts[k].z) * f;
+        return;
+      }
+      left -= len;
+      k = to;
+    }
+  };
+  for (let i = 0; i < N; i += 1) {
+    walk(i, -1, A);
+    walk(i, 1, C);
+    const abx = pts[i].x - A.x;
+    const abz = pts[i].z - A.z;
+    const bcx = C.x - pts[i].x;
+    const bcz = C.z - pts[i].z;
+    const cx = C.x - A.x;
+    const cz = C.z - A.z;
+    const den = Math.sqrt(abx * abx + abz * abz) * Math.sqrt(bcx * bcx + bcz * bcz) * Math.sqrt(cx * cx + cz * cz);
+    const k = den > 0 ? (2 * Math.abs(abx * bcz - abz * bcx)) / den : 0;
+    bend[i] = k > 2 ? 2 : k;
+  }
+  const v = new Float64Array(N);
+  for (let i = 0; i < N; i += 1) {
+    const k = Math.max(bend[i], bend[(i + 1) % N], bend[(i + N - 1) % N]);
+    v[i] = k > 0 ? Math.min(TOP, Math.sqrt(LATERAL / k)) : TOP;
+  }
+  for (let n = 0; n < 2 * N; n += 1) {
+    const i = n % N;
+    const j = (i + 1) % N;
+    v[j] = Math.min(v[j], Math.sqrt(v[i] * v[i] + 2 * PULL * (D[i + 1] - D[i])));
+  }
+  for (let n = 2 * N - 1; n >= 0; n -= 1) {
+    const i = n % N;
+    const j = (i + 1) % N;
+    v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * STOP * (D[i + 1] - D[i])));
+  }
+  const T = new Float64Array(N + 1);
+  for (let i = 0; i < N; i += 1) {
+    T[i + 1] = T[i] + (2 * (D[i + 1] - D[i])) / (v[i] + v[(i + 1) % N]);
+  }
+  return {
+    D: Float64Array.from(own, (i) => D[i]), T: Float64Array.from(own, (i) => T[i]), loop, lap: T[N],
+  };
+}
+
+/* Y at x on a table of two rising columns. */
+function read(X, Y, x) {
+  let lo = 0;
+  let hi = X.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (X[mid] <= x) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  const span = X[hi] - X[lo];
+  return Y[lo] + (Y[hi] - Y[lo]) * (span > 0 ? (x - X[lo]) / span : 0);
+}
+
 const RIDES = new Map();
 
 /*
  * The riders of course `id`: {
  *   course, loop (the road's length), traffic (for ../built/traffic.js
  *   uploadTraffic), riders: [{ slot, number, name, livery, element }],
- *   rideOf(slot, pose, out), posed(poses)
+ *   rideOf(slot, pose, out), posed(poses), who(slot, lap),
+ *   runMs (from the gate to the line), takeMs (from the lap clock's nought
+ *   until the rider is over it), lapMs
  * }
  */
 export function ridersOf(id) {
@@ -199,49 +334,65 @@ export function ridersOf(id) {
   }
   const course = courseOf(id);
   const ground = groundOf(id);
-  const back = wayBack(course, ground);
   /* The road's points, in the world: the course a metre apart at the
    * riders' line, then the way back. */
   /* At a lip the line is the lip's top, not the hole's floor under it: the
    * nearer side of a sheer face. */
-  const pts = course.points.map((p) => ({ x: p.x, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)), z: p.z }));
-  for (const p of back) {
-    pts.push({ x: p.x, y: p.y, z: p.z });
+  const line = course.points.map((p) => ({ x: p.x, y: Math.max(course.rideLine(p.s), course.rideLine(p.s - 1e-6)), z: p.z }));
+  const NC = line.length;
+  /*
+   * As long a way back as it takes for one rider to be under the hill for all
+   * of the other's run and REST besides. The time it takes rises with `m`,
+   * so it is halved to, half a second near enough and never under.
+   */
+  let back;
+  let W;
+  let lo = 100;
+  let hi = 6000;
+  const enough = (m) => {
+    back = wayBack(course, ground, m);
+    W = timed(line.concat(back));
+    return W.lap / 2 - W.T[NC - 1] - REST;
+  };
+  for (let n = 0; n < 14; n += 1) {
+    const m = (lo + hi) / 2;
+    const over = enough(m);
+    if (over >= 0 && over < 0.5) {
+      hi = m;
+      break;
+    }
+    if (over < 0) {
+      lo = m;
+    } else {
+      hi = m;
+    }
   }
+  enough(hi);
+  const pts = line.concat(back);
   /* The module drives a road's length in three dimensions, so a rider's
    * `distance` is metres along the road with its fall in them. D[i] is that
    * at point i, and a course point's plan s is read back from it. */
-  const D = new Float64Array(pts.length + 1);
-  for (let i = 0; i < pts.length; i += 1) {
-    const p = pts[i];
-    const q = pts[(i + 1) % pts.length];
-    const ex = q.x - p.x;
-    const ey = q.y - p.y;
-    const ez = q.z - p.z;
-    D[i + 1] = D[i] + Math.sqrt(ex * ex + ey * ey + ez * ez);
-  }
-  const loop = D[pts.length];
-  const NC = course.points.length;
+  const { D, T, loop } = W;
   const courseEnd = D[NC - 1];
   /* plan s at a distance into the loop, or -1 on the way back */
   function sOf(dist) {
     if (dist > courseEnd) {
       return -1;
     }
-    let lo = 0;
-    let hi = NC - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
+    let a = 0;
+    let b = NC - 1;
+    while (b - a > 1) {
+      const mid = (a + b) >> 1;
       if (D[mid] <= dist) {
-        lo = mid;
+        a = mid;
       } else {
-        hi = mid;
+        b = mid;
       }
     }
-    const span = D[hi] - D[lo];
-    const t = span > 0 ? (dist - D[lo]) / span : 0;
+    const span = D[b] - D[a];
+    const t = span > 0 ? (dist - D[a]) / span : 0;
     const P = course.points;
-    return P[lo].s + (P[hi].s - P[lo].s) * t;
+    return P[a].s + (P[b].s - P[a].s) * t;
   }
   const road = {
     index: 0,
@@ -254,49 +405,19 @@ export function ridersOf(id) {
     modulePoints: pts.length,
     line: null,
   };
-  /* About how fast the module takes the road at each point: what the bend
-   * allows, then no quicker up or down to it than it can pull or brake, twice
-   * round because the road has no start. Only a pair's gap is read off it. */
-  const N = pts.length;
-  const pace = new Float64Array(N);
-  for (let i = 0; i < N; i += 1) {
-    const a = pts[(i + N - 3) % N];
-    const b = pts[i];
-    const q = pts[(i + 3) % N];
-    const ax = b.x - a.x;
-    const az = b.z - a.z;
-    const bx = q.x - b.x;
-    const bz = q.z - b.z;
-    const la = Math.sqrt(ax * ax + az * az) || 1;
-    const lb = Math.sqrt(bx * bx + bz * bz) || 1;
-    const turn = Math.abs(ax * bz - az * bx) / (la * lb) / ((la + lb) / 2);
-    pace[i] = turn > 1e-6 ? Math.min(TOP, Math.sqrt(LATERAL / turn)) : TOP;
-  }
-  for (let n = 0; n < 2 * N; n += 1) {
-    const i = n % N;
-    const j = (i + 1) % N;
-    pace[j] = Math.min(pace[j], Math.sqrt(pace[i] * pace[i] + 2 * PULL * (D[i + 1] - D[i])));
-    const q = N - 1 - i;
-    pace[q] = Math.min(pace[q], Math.sqrt(pace[(q + 1) % N] * pace[(q + 1) % N] + 2 * STOP * (D[q + 1] - D[q])));
-  }
-  /* where a rider at `dist` is `secs` later */
-  const ahead = (dist, secs) => {
+  /* where a rider is `secs` before the gate; where on the way back one is
+   * when the next drops in, and is no longer in the arena; and where when
+   * that one is down, and this one is next at the gate */
+  const before = (secs) => read(T, D, W.lap - secs);
+  const gone = read(T, D, W.lap / 2);
+  const swap = read(T, D, W.lap / 2 + T[NC - 1]);
+  const overAt = (() => {
     let i = 0;
-    while (i < N - 1 && D[i + 1] <= dist) {
+    while (i < NC - 1 && course.points[i].s < course.finishS) {
       i += 1;
     }
-    let d = dist;
-    for (let left = secs; left > 0; i = (i + 1) % N) {
-      const step = D[i + 1] - (d % loop);
-      const took = step / pace[i];
-      if (took >= left) {
-        return d + left * pace[i];
-      }
-      left -= took;
-      d += step;
-    }
-    return d;
-  };
+    return T[i];
+  })();
   const riders = [];
   const vehicles = [];
   for (let k = 0; k < RIDERS; k += 1) {
@@ -304,8 +425,7 @@ export function ridersOf(id) {
     vehicles.push({
       slot: k,
       road: 0,
-      /* the first of a pair is ahead */
-      offset: ahead((packOf(k) * loop) / PACKS.length, (PACKS[packOf(k)].length - 1 - PACKS[packOf(k)].indexOf(k)) * BEHIND),
+      offset: before(LEAD + (k * W.lap) / RIDERS),
       topSpeed: TOP,
       lateral: LATERAL,
       drift: 0,
@@ -318,20 +438,27 @@ export function ridersOf(id) {
       variant: 1 + k,
       seed: k + 1,
       element,
-      name: RIDER_NAMES[k],
+      name: WHO[k][0],
     });
     riders.push({
-      slot: k, number: k + 1, name: RIDER_NAMES[k], livery: LIVERIES[k % LIVERIES.length], element, pack: packOf(k),
+      slot: k, number: k + 1, name: WHO[k][0], livery: WHO[k].slice(1), element,
     });
   }
+  /* Who is down on slot k's nth lap: the first turn off the gate is lap 1 of
+   * slot 0, then of slot 1, then lap 2 of slot 0. */
+  const who = (slot, lap) => {
+    const n = (Math.max(1, lap) - 1) * RIDERS + slot;
+    return n % WHO.length;
+  };
   const traffic = {
     roads: [road], vehicles, problems: [], drawn: [], field: null,
   };
 
   /*
    * A rider's ride at a pose's distance round the loop, into `out`:
-   *   on      drawn (on the course, not on the way back)
+   *   on      drawn: on the course, or standing at one end of it
    *   s       how far down the course
+   *   x, z, hx, hz   where that is and which way it goes, on the line
    *   y       the height of the bike's wheels' ground line
    *   pitch   nose up positive, rad
    *   roll    lean, left positive, rad
@@ -339,19 +466,40 @@ export function ridersOf(id) {
    *   air     0 on the ground, else how far through the flight, 0 to 1
    *   style   in the air, which (STYLE_*)
    *   lap     which time down
+   *   still   standing: at the gate before a run, or in the arena after one
    */
-  const SCR = { s: 0, c: 1 };
   const flights = course.flights;
+  const at = {};
   function rideAt(slot, distance, speed, curvature, out) {
     const lap = Math.floor(distance / loop);
-    const s = sOf(distance - lap * loop);
+    const into = distance - lap * loop;
+    let s = sOf(into);
     out.lap = lap;
-    out.s = s;
-    if (!(s >= 0 && s <= course.length)) {
-      out.on = false;
-      out.air = 0;
-      return out;
+    out.still = s < 0;
+    if (s < 0) {
+      if (into >= swap) {
+        s = 0;
+        out.lap = lap + 1;
+      } else if (into < gone && lap > 0) {
+        s = course.length;
+      } else {
+        out.on = false;
+        out.air = 0;
+        out.s = -1;
+        return out;
+      }
+      speed = 0;
+      curvature = 0;
+    } else if (s < ROLL) {
+      const t = s / ROLL;
+      s = ROLL * t * t * (2 - t);
     }
+    out.s = s;
+    pointAt(course, s, at);
+    out.x = at.x;
+    out.z = at.z;
+    out.hx = at.hx;
+    out.hz = at.hz;
     out.on = true;
     const y = course.rideH(s);
     let yl = course.rideLine(s);
@@ -401,13 +549,11 @@ export function ridersOf(id) {
         break;
       }
     }
-    void sc;
-    void SCR;
     return out;
   }
 
   const ride = {
-    on: false, lap: 0, s: 0, y: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0,
+    on: false, lap: 0, s: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, pitch: 0, roll: 0, yaw: 0, air: 0, style: 0, still: false,
   };
   function rideOf(slot, pose, out) {
     if (!pose || !pose.on) {
@@ -418,8 +564,8 @@ export function ridersOf(id) {
     return rideAt(slot, pose.distance, pose.speed || 0, pose.curvature || 0, out);
   }
 
-  /* The poses where the riders are drawn, for the camera judge: up in the
-   * air over a gap, and off (not to be filmed) on the way back. */
+  /* The poses where the riders are drawn, for the camera judge: up in the air
+   * over a gap, and off (not to be filmed) while they stand. */
   const scratch = [];
   function posed(poses) {
     for (let m = 0; m < poses.length; m += 1) {
@@ -448,12 +594,13 @@ export function ridersOf(id) {
         continue;
       }
       rideOf(m, p, ride);
-      q.on = ride.on;
-      q.x = p.x;
+      q.on = ride.on && !(ride.still && ride.s > 0);
+      const near = ride.still || ride.s < ROLL;
+      q.x = near ? ride.x : p.x;
       q.y = ride.y;
-      q.z = p.z;
-      q.hx = p.hx;
-      q.hz = p.hz;
+      q.z = near ? ride.z : p.z;
+      q.hx = near ? ride.hx : p.hx;
+      q.hz = near ? ride.hz : p.hz;
       q.tx = p.tx;
       q.tz = p.tz;
       q.vx = p.vx;
@@ -469,9 +616,21 @@ export function ridersOf(id) {
   }
 
   const out = {
-    course, ground, loop, traffic, riders, rideOf, rideAt, posed, back, sOf,
+    course,
+    ground,
+    loop,
+    traffic,
+    riders,
+    rideOf,
+    rideAt,
+    posed,
+    back,
+    sOf,
+    who,
+    runMs: Math.round(overAt * 1000),
+    takeMs: Math.round((LEAD + overAt + TAIL) * 1000),
+    lapMs: Math.round(W.lap * 1000),
   };
   RIDES.set(id, out);
-  void legAt;
   return out;
 }

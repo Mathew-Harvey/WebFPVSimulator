@@ -49,7 +49,7 @@
 import { RoomLink } from './link.js';
 import { Peers } from './peers.js';
 import {
-  KIND_POSE, POSE_UP_BYTES, SCALES, decodeFrame, decodePoseAt, encodePose, poseFlags,
+  KIND_POSE, POSE_ENTRY_BYTES, POSE_UP_BYTES, SCALES, decodeFrame, decodePoseAt, encodePose, poseFlags,
 } from './pose.js';
 import { RemotePilot } from './remote.js';
 
@@ -61,6 +61,11 @@ const POSE_SLACK_MS = 4;
  * them, and one minus the cosine of half a hundredth of a degree is about
  * 3.8e-9. */
 const SAME_TURN_DOT = 1 - 3.8e-9;
+/* A rider at rest is said again this often, where a quad at rest is said once
+ * and then not at all. A car nobody has heard from for QUIET_MS
+ * (src/game/rideround.js) is taken off the road, and one waiting on the grid
+ * has to stay on it. */
+const RIDER_REST_MS = 300;
 /* How often the links are looked at for a retry. */
 const PEER_TICK_MS = 1000;
 /*
@@ -94,6 +99,11 @@ export class RoomSession {
     this.unitsAt = -Infinity;
     this.resendAt = 0;
     this.remotes = new Map();
+    /* what a place is said in on a map too big for the usual (./lapwire.js),
+     * and the last that came of everybody, as it came: whoever is parked has
+     * said so once, and may have before this page had the map to read it by */
+    this.wire = null;
+    this.raw = new Map();
     this.up = new Uint8Array(POSE_UP_BYTES);
     this.lastSentAt = -Infinity;
     this.last = {
@@ -121,6 +131,58 @@ export class RoomSession {
     });
     this.peerTickAt = 0;
     this.peerPoses = 0;
+  }
+
+  /* The map this page is on now, by its `wire`, or null for one that needs
+   * none. */
+  lay(wire) {
+    const to = wire || null;
+    if (to === this.wire) {
+      return;
+    }
+    this.wire = to;
+    this.remotes.clear();
+    this.last.flags = -1;
+    this.last.still = false;
+    if (!to) {
+      return;
+    }
+    const at = this.now();
+    for (const [id, bytes] of this.raw) {
+      if (this.link.pilots.has(id) || this.link.bots.has(id)) {
+        this.take(id, bytes, 0, at);
+      }
+    }
+  }
+
+  /* A pose for the wire, whoever's: this pilot's or a bot's. */
+  encode(out, clockMs, flags, px, py, pz, qx, qy, qz, qw, who = 0) {
+    return this.wire ? this.wire.encode(out, this.units, clockMs, flags, px, py, pz, qx, qy, qz, qw, who)
+      : encodePose(out, this.units, clockMs, flags, px, py, pz, qx, qy, qz, qw);
+  }
+
+  /* The fifteen bytes of a pose at `at` of a frame, on a map with a wire of
+   * its own or kept for when there is one. */
+  take(id, u8, at, now) {
+    let r = this.remotes.get(id);
+    if (!r) {
+      r = new RemotePilot(id);
+      this.remotes.set(id, r);
+    }
+    const view = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    return r.push(this.wire.decode(view, at, this.units, this.wireScratch || (this.wireScratch = {})), now);
+  }
+
+  /* The last of theirs, as it came. */
+  keep(id, u8, at) {
+    let b = this.raw.get(id);
+    if (!b) {
+      b = new Uint8Array(POSE_ENTRY_BYTES - 1);
+      this.raw.set(id, b);
+    }
+    for (let i = 0; i < b.length; i += 1) {
+      b[i] = u8[at + i];
+    }
   }
 
   get inRoom() {
@@ -159,6 +221,7 @@ export class RoomSession {
     this.peers.reset();
     this.link.leave();
     this.remotes.clear();
+    this.raw.clear();
   }
 
   /* Stage 4: a quick chat word, a typed line, a report. */
@@ -192,6 +255,7 @@ export class RoomSession {
           this.unitsAt = t;
           this.resendAt = t + UNIT_SETTLE_MS;
           this.remotes.clear();
+          this.raw.clear();
         }
       }
       if (name === 'welcome') {
@@ -199,6 +263,7 @@ export class RoomSession {
          * held for the old ones would be drawn at the wrong pilots, and the
          * links are to the old ids too. */
         this.remotes.clear();
+        this.raw.clear();
         this.last.flags = -1;
         this.peers.reset();
         this.peers.setIce(data.ice, data.you);
@@ -208,8 +273,12 @@ export class RoomSession {
       for (const id of [...this.remotes.keys()]) {
         if (id > 200 && !this.link.bots.has(id)) this.remotes.delete(id);
       }
+      for (const id of [...this.raw.keys()]) {
+        if (id > 200 && !this.link.bots.has(id)) this.raw.delete(id);
+      }
     } else if (name === 'left') {
       this.remotes.delete(data.id);
+      this.raw.delete(data.id);
       this.peers.drop(data.id, false);
     } else if (name === 'ice') {
       this.peers.setIce(data.ice, this.link.you);
@@ -225,6 +294,14 @@ export class RoomSession {
   /* A pose that came over a direct link: the 16 bytes the pilot sent. */
   peerPose(id, bytes) {
     if (!this.link.pilots.has(id) || bytes.length !== POSE_UP_BYTES || bytes[0] !== KIND_POSE || this.settling()) {
+      return;
+    }
+    this.keep(id, bytes, 1);
+    if (this.wire) {
+      if (this.take(id, bytes, 1, this.now())) {
+        this.posesHeard += 1;
+        this.peerPoses += 1;
+      }
       return;
     }
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -250,8 +327,17 @@ export class RoomSession {
       return;
     }
     const at = this.now();
-    decodeFrame(bytes, this.units, (id, pose) => {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let e = 0;
+    decodeFrame(u8, this.units, (id, pose) => {
+      const from = 2 + e * POSE_ENTRY_BYTES;
+      e += 1;
       if (id === this.link.you || !(this.link.pilots.has(id) || this.link.bots.has(id))) {
+        return;
+      }
+      this.keep(id, u8, from);
+      if (this.wire) {
+        this.posesHeard += this.take(id, u8, from, at) ? 1 : 0;
         return;
       }
       let r = this.remotes.get(id);
@@ -311,10 +397,10 @@ export class RoomSession {
      * and that is all a stop costs: one pose.
      */
     const same = flags === L.flags && ix === L.ix && iy === L.iy && iz === L.iz && dot >= SAME_TURN_DOT;
-    if (same && L.still) {
+    if (same && L.still && !(ride && t - this.lastSentAt >= RIDER_REST_MS)) {
       return false;
     }
-    encodePose(this.up, this.units, Math.round(t), flags, px, py, pz, qx, qy, qz, qw);
+    this.encode(this.up, Math.round(t), flags, px, py, pz, qx, qy, qz, qw);
     const viaBoard = this.link.sendPose(this.up);
     const viaLinks = this.peers.send(this.up);
     if (t - this.peerTickAt > PEER_TICK_MS) {
@@ -354,6 +440,9 @@ export class RoomSession {
     for (const r of this.remotes.values()) {
       const pilot = this.link.pilots.get(r.id) || this.link.bots.get(r.id);
       if (pilot && r.sample(t, this.scratch)) {
+        /* how long ago the last word from them was, for whoever draws a
+         * rider that must not stand on the road unheard of */
+        this.scratch.quiet = t - r.lastArrival;
         draw(r.id, this.scratch, pilot);
       }
     }

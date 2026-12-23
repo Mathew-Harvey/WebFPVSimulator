@@ -223,6 +223,7 @@ export const VENUES = {
     ],
     slide: { pairs: 3, from: 200 },
     lens: { eye: [-150, 34, 300], at: [-196, 0, 200] },
+  },
   /* Three kilometres of city streets by the sea, a wall and a fence on both
    * sides of nearly all of it, the way round it is raced. */
   drharbor: {

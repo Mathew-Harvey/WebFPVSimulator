@@ -37,15 +37,15 @@ import { FilmScreen } from '../ui/filmscreen.js';
 /* The least time between two moments kept, and room for a take at that,
  * with a second over. */
 const EVERY_MS = 15;
-const ROOM = Math.ceil((TAKE_MS + 1000) / EVERY_MS);
 /* t, the lens's place, its turn, its angle. */
 const HEAD = 9;
 
 export class Tape {
-  constructor(bikes) {
+  constructor(bikes, takeMs = TAKE_MS) {
     this.bikes = bikes;
     this.stride = HEAD + bikes.FILM_MOST * bikes.FILM_STRIDE;
-    this.data = new Float32Array(ROOM * this.stride);
+    this.room = Math.ceil((takeMs + 1000) / EVERY_MS);
+    this.data = new Float32Array(this.room * this.stride);
     this.n = 0;
     this.from = 0;
   }
@@ -60,7 +60,7 @@ export class Tape {
 
   /* This frame, as it is about to be drawn. */
   put(now, camera) {
-    if (this.n >= ROOM) {
+    if (this.n >= this.room) {
       return;
     }
     if (this.n === 0) {

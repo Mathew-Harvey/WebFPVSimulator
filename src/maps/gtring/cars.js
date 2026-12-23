@@ -32,6 +32,12 @@ import { SKIES } from '../downhill/light.js';
 export const ENTRIES = GT3_ENTRIES;
 /* A room's other cars: one of the twelve is this page's own. */
 export const GUESTS = 11;
+/* And the most people a room holds (src/net/link.js STREAM_MAX): those there
+ * is no car to draw are in the race all the same. */
+const ROOM = 64;
+/* A car that has just been put back and can be driven through: there and gone,
+ * two and a half times a second, which is slow enough for anybody's eyes. */
+export const blink = (now) => now % 400 < 260;
 
 /* What a film keeps of a pose, by place: ../../car/drawncar.js P. */
 const KEPT = [P.x, P.y, P.z, P.hx, P.hz, P.pitch, P.roll, P.steer, P.comp, P.comp + 1, P.comp + 2, P.comp + 3, P.spin, P.spin + 2, P.brake, P.throttle, P.revs, P.gear, P.smokeL, P.smokeR, P.smokeF, P.flame, P.speed];
@@ -65,7 +71,7 @@ export function buildCars({ movers, parked, low, tier }) {
     group.add(car.root);
     const m = seatOf.indexOf(k);
     return {
-      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1,
+      k, entry: e, livery: own.livery, slot: m < 0 ? -1 : movers.riders[m].slot, name: m < 0 ? '' : movers.riders[m].name, number: own.livery.num, car, mesh: car.root, size: SIZE, on: false, still: false, x: 0, y: 0, z: 0, hx: 1, hz: 0, v: 0, accel: 0, at: 0, pose: new Float32Array(POSE), guest: -1, wears: k,
     };
   });
 
@@ -238,20 +244,68 @@ export function buildCars({ movers, parked, low, tier }) {
    * would each see the other behind, so in a race it is drawn where it will
    * have got to. */
   const LEAD = 0.15;
-  /* Theirs, of the three there are of each car: the same on every page
-   * where nobody has it. */
-  const freeFor = (id, want) => {
-    const ok = (b) => b.guest < 0 && b.k !== own && !b.held;
-    const all = bikes.filter((b) => b.entry.car === GT3_ORDER[want]);
-    for (let i = 0; i < all.length; i += 1) {
-      const b = all[(i + id) % all.length];
-      if (ok(b)) {
+  /* Theirs, of the three there are of each car: the one in the paint they
+   * picked if it is standing about, and any of the three if not, which is
+   * then given that paint. Nobody has said: the same on every page. */
+  const freeFor = (id, want, paint) => {
+    let some = null;
+    let spare = null;
+    for (let i = 0; i < bikes.length; i += 1) {
+      const b = bikes[(i + id) % bikes.length];
+      if (b.guest >= 0 || b.k === own || b.held) {
+        continue;
+      }
+      if (b.entry.car !== GT3_ORDER[want]) {
+        spare = spare && spare.slot < 0 ? spare : b;
+      } else if (b.entry.livery === paint) {
         return b;
+      } else {
+        some = some || b;
       }
     }
-    return bikes.find((b) => ok(b) && b.slot < 0) || bikes.find(ok);
+    return some || spare;
   };
-  function guestPut(id, pose, name, now, want = -1) {
+  /* A car in another of its own make's paints: that one's picture, on both,
+   * so nothing is painted and nothing sent. */
+  function dress(b, livery) {
+    const to = b.entry.livery === livery ? b : bikes.find((q) => q.entry.car === b.entry.car && q.entry.livery === livery);
+    if (!to || b.wears === to.k) {
+      return;
+    }
+    b.wears = to.k;
+    b.livery = gt3Body(to.entry.car, to.entry.livery).livery;
+    b.car.material.map = to.car.map;
+    b.car.rims.map = to.car.map;
+  }
+  /* Back from a friend, in its own paint. */
+  function release(g) {
+    const b = bikes[g.k];
+    b.guest = -1;
+    dress(b, b.entry.livery);
+    if (g.k !== own && !b.held) {
+      hide(g.k);
+    }
+    g.k = -1;
+  }
+  /* A room holds more people than there are cars to draw: the nearest have
+   * them. `d2` is how far off the one asking is. */
+  function takeFrom(d2) {
+    let last = null;
+    for (const h of guests) {
+      if (h.on && h.k >= 0 && (!last || h.d2 > last.d2)) {
+        last = h;
+      }
+    }
+    if (last && last.d2 > d2 * 1.5 + 100) {
+      release(last);
+      return true;
+    }
+    return false;
+  }
+  /* `kit` is the car and the paint they say they picked, a number of the
+   * twelve, or -1; `eye` where the lens is. The place in `guests` it has, whose
+   * `k` is -1 when there is no car left to draw it as. */
+  function guestPut(id, pose, name, now, want = -1, kit = -1, eye = null) {
     if (filming) {
       return -1;
     }
@@ -259,44 +313,52 @@ export function buildCars({ movers, parked, low, tier }) {
     if (i < 0) {
       i = guests.findIndex((q) => q.id < 0);
       if (i < 0) {
-        if (guests.length >= GUESTS) {
+        if (guests.length >= ROOM) {
           return -1;
         }
         i = guests.length;
         guests.push({
-          id: -1, k: -1, name: '', on: false, seen: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, dist: 0, v: 0, accel: 0, steer: 0, yaw: 0,
+          id: -1, k: -1, name: '', on: false, seen: 0, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vy: 0, vz: 0, at: 0, dist: 0, v: 0, accel: 0, steer: 0, yaw: 0, want: -1, paint: -1, d2: 0, back: 0, free: 0,
         });
       }
     }
     const g = guests[i];
     const fresh = g.id !== id || !g.on;
-    if (g.k < 0 || g.want !== want || g.k === own || bikes[g.k].held) {
-      if (g.k >= 0) {
-        bikes[g.k].guest = -1;
-        if (g.k !== own && !bikes[g.k].held) {
-          hide(g.k);
-        }
-        g.k = -1;
-      }
-      const b = freeFor(id, want);
-      if (!b) {
-        return -1;
-      }
-      g.want = want;
-      g.k = b.k;
-      b.guest = i;
+    const from = eye || (own >= 0 ? bikes[own] : g);
+    g.d2 = (pose.px - from.x) * (pose.px - from.x) + (pose.pz - from.z) * (pose.pz - from.z);
+    const paint = kit >= want * 3 && kit < want * 3 + 3 ? kit - want * 3 : -1;
+    if (g.k >= 0 && (g.want !== want || g.k === own || bikes[g.k].held || (paint !== g.paint && bikes[g.k].entry.car !== GT3_ORDER[want]))) {
+      release(g);
     }
+    g.want = want;
+    g.car = GT3_ORDER[want] || GT3_ORDER[0];
+    g.paint = paint;
+    if (g.k < 0) {
+      let b = freeFor(id, want, paint);
+      if (!b && takeFrom(g.d2)) {
+        b = freeFor(id, want, paint);
+      }
+      if (b) {
+        g.k = b.k;
+        b.guest = i;
+      }
+    }
+    const b = g.k < 0 ? null : bikes[g.k];
+    if (b && paint >= 0 && b.entry.car === g.car) {
+      dress(b, paint);
+    }
+    if (!fresh && pose.resets !== g.back) {
+      g.free = now + 3000;
+    }
+    g.back = pose.resets;
     g.id = id;
     g.name = name;
     g.seen = now;
     g.on = true;
-    const b = bikes[g.k];
-    b.name = name;
     GQ.set(pose.qx, pose.qy, pose.qz, pose.qw);
     GE.setFromQuaternion(GQ, 'YZX');
     const yaw = GE.y;
     const dt = (now - g.at) / 1000;
-    const p = b.pose;
     if (fresh || pose.cut || !(dt > 0) || dt > 0.5) {
       g.vx = 0;
       g.vy = 0;
@@ -328,6 +390,11 @@ export function buildCars({ movers, parked, low, tier }) {
     g.dx = g.x + g.vx * lead;
     g.dy = g.y + g.vy * lead;
     g.dz = g.z + g.vz * lead;
+    if (!b) {
+      return i;
+    }
+    b.name = name;
+    const p = b.pose;
     p[0] = g.dx;
     p[1] = g.dy;
     p[2] = g.dz;
@@ -343,6 +410,9 @@ export function buildCars({ movers, parked, low, tier }) {
     p[P.speed] = g.v;
     revsOf(p, g.v);
     show(b);
+    if (g.free > now) {
+      b.car.visible = blink(now);
+    }
     return i;
   }
   function guestSweep(now) {
@@ -354,9 +424,7 @@ export function buildCars({ movers, parked, low, tier }) {
         g.on = false;
         g.id = -1;
         if (g.k >= 0) {
-          bikes[g.k].guest = -1;
-          hide(g.k);
-          g.k = -1;
+          release(g);
         }
         park();
       }
@@ -393,7 +461,7 @@ export function buildCars({ movers, parked, low, tier }) {
         q.y = under.y;
       } else if (m === SELF && self.on) {
         copy(q, self);
-      } else if (m > SELF && guests[m - SELF - 1] && guests[m - SELF - 1].on) {
+      } else if (m > SELF && m <= SELF + GUESTS && guests[m - SELF - 1] && guests[m - SELF - 1].on && guests[m - SELF - 1].k >= 0) {
         copy(q, guests[m - SELF - 1]);
       }
     }
@@ -518,8 +586,12 @@ export function buildCars({ movers, parked, low, tier }) {
     const map = paintCar(b.car.body, b.livery, size);
     b.car.map.dispose();
     b.car.map = map;
-    b.car.material.map = map;
-    b.car.rims.map = map;
+    for (const q of bikes) {
+      if (q.wears === b.k) {
+        q.car.material.map = map;
+        q.car.rims.map = map;
+      }
+    }
     b.size = size;
   }
 
@@ -584,6 +656,9 @@ export function buildCars({ movers, parked, low, tier }) {
       own = on ? k : -1;
       for (const b of bikes) {
         b.held = held.includes(b.k);
+        if (b.held || b.k === own) {
+          dress(b, b.entry.livery);
+        }
         if (b.guest < 0 || b.held || b.k === own) {
           hide(b.k);
         }

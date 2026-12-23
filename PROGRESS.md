@@ -81304,3 +81304,12 @@ Checks, on the finished tree: `minigames-check --only=surf,surffilm,surfsave,sur
 passed; `check:surfsolids`, `check:rides`, `check:steamlock`, `check:padnav`, `check:loud`, `lint:i18n`, `lint:preload`,
 `lint:quality` and `net-selftest` passed; `together-shots --only=` surfroom, ribbon, dogfight, downhill, race, gt, surf,
 surffog and surfniho passed. Not run: `npm run verify`.
+
+## 2026-12-23 (night, the release thread): surf's last round and the bikes' camera joined
+
+- Joined: surf's last round (57766703: how the board and the surfer move, eight teaser films, the pad's quick press, the room's clock, the fade on leaving) and the bikes' title camera (df9b2e5f). GT, drift and the bikes' finished rounds were joined earlier the same night.
+- The title camera clipped a bridge, a gantry or a tree on six circuits, two drift places, one surf spot and Squadding Quads Field. The bikes' lift is now `liftOver` in `src/maps/downhill/sight.js` and the circuits use it too; Niho Nui's loop is tighter and the Field's goes higher over one tree.
+- WRONG: `lint:attract` walked every loop in 320 straight steps, so on a lap of 20 km each step was 64 m and cut the corners. A long loop is now walked a sixth of a second at a time. All 76 worlds walked, none clips anything.
+- The pause menu hung 49 px under the command bar at 1280 by 720, one row more than live. Its rows are 4 px shorter there: 1 px now, where live is 10.
+- The eight surf spots' pictures are on `scripts/boardcards.js`'s list, as posed ones.
+- Quad flying timed against live main, paired, drawn in software, noise about 5 percent: the town on Low +1.3 then -3.5 percent with the sides swapped, the yard on Low -0.5, Bardwell's house on Low +1.1, the town on Medium +1.2, the yard on Medium +1.9. Script a frame the same or lower. Draw calls and triangles a frame the same as live's on Low in the town and the yard.

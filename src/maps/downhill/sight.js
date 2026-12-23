@@ -130,3 +130,29 @@ export function sightOf(parts, ground) {
   };
   return clear;
 }
+
+/*
+ * A closed line of { x, y, z } for the title camera, lifted over whatever
+ * stands in its way: five points early and five late, and the lift is then
+ * evened out over as many, which can only leave it higher. `clear` is
+ * sightOf's.
+ */
+export function liftOver(line, clear) {
+  const N = line.length;
+  const at = (i) => (i + N) % N;
+  const NEAR = Array.from({ length: 11 }, (_, k) => k - 5);
+  /* Again, because a line lifted over a house can come up under a tree. */
+  for (let go = 0; go < 6; go += 1) {
+    const lift = line.map((p, i) => Math.max(
+      clear.over(line[at(i - 1)], p, p.y, 1.5), clear.over(p, line[at(i + 1)], p.y, 1.5),
+    ) - p.y);
+    if (!lift.some((v) => v > 0)) {
+      break;
+    }
+    const wide = lift.map((v, i) => Math.max(...NEAR.map((k) => lift[at(i + k)])));
+    line.forEach((p, i) => {
+      p.y += NEAR.reduce((v, k) => v + wide[at(i + k)], 0) / NEAR.length;
+    });
+  }
+  return line;
+}

@@ -440,8 +440,17 @@ const WORLDS = [
   { id: 'dhboreal', file: 'dhboreal.jpg', name: 'Mont Boréal' },
   { id: 'dhkaiser', file: 'dhkaiser.jpg', name: 'Kaiserhang' },
   { id: 'dhloup', file: 'dhloup.jpg', name: 'Plan du Loup' },
-  /* Ryujin Point, the same day: CARD_LENS in src/maps/surf/index.js. */
-  { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point' },
+  /* The surf spots, whose pictures have somebody on the wave, which this
+   * page cannot stand there: scripts/surf-pictures.js takes them. */
+  { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point', posed: true },
+  { id: 'surfcannon', file: 'surfcannon.jpg', name: 'Cannon Reef', posed: true },
+  { id: 'surfbank', file: 'surfbank.jpg', name: 'Hundred Mile Bank', posed: true },
+  { id: 'surfforte', file: 'surfforte.jpg', name: 'Forte Grande', posed: true },
+  { id: 'surffog', file: 'surffog.jpg', name: 'Foghorn Ledge', posed: true },
+  { id: 'surfniho', file: 'surfniho.jpg', name: 'Niho Nui', posed: true },
+  { id: 'surfbanshee', file: 'surfbanshee.jpg', name: 'Banshee Head', posed: true },
+  { id: 'surfmotu', file: 'surfmotu.jpg', name: 'Motu Mana', posed: true },
+  { id: 'surfstair', file: 'surfstair.jpg', name: 'Devil\u2019s Stair', posed: true },
   /* The race circuits' pictures have the field on the road, which this page
    * cannot stand there: scripts/gt-cards.js takes them. So a full run leaves
    * them be, and --only ID is a plain one while there is no other. */

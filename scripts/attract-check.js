@@ -69,8 +69,12 @@ import { SETTINGS_KEY } from '../src/ui/ui.js';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /* Samples per loop. At the shortest attract period here that is a step of
- * well under a metre, which is finer than anything the colliders resolve. */
+ * well under a metre, which is finer than anything the colliders resolve. A
+ * lap of a real circuit is twenty kilometres, though, and 320 straight steps
+ * of it cut every corner through the trees, so a long loop is asked for
+ * again with a sample every sixth of a second. */
 const SAMPLES = 320;
+const STEP_MS = 167;
 
 /*
  * The half extent the path is swept with. Not the craft's: this is a camera,
@@ -103,7 +107,11 @@ const SKY_DEG = 10;
  * Reimplementing either in Node would be checking a copy.
  */
 const WALK = `(() => {
-  const path = window.__attract(${SAMPLES});
+  let path = window.__attract(${SAMPLES});
+  const want = Math.ceil(path.periodMs / ${STEP_MS});
+  if (want > ${SAMPLES}) {
+    path = window.__attract(want);
+  }
   const n = path.samples.length;
   let through = 0;
   let close = 0;

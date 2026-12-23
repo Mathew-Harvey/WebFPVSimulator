@@ -696,7 +696,7 @@ export function spawnAt() {
 }
 
 export function tourPoints() {
-  return [[-20, H + 10, 60], [40, H + 14, 20], [60, H + 8, -30], [-50, H + 16, -60], [-80, H + 10, 10], [0, H + 20, 40]];
+  return [[-20, H + 10, 60], [40, H + 14, 20], [60, H + 13, -30], [-50, H + 16, -60], [-80, H + 10, 10], [0, H + 20, 40]];
 }
 
 let LAYOUT = null;

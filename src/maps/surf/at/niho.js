@@ -1096,7 +1096,7 @@ const NIHO = {
     points: [[452, 48, 6], [486, 49, -20], [470, 6, 190], [540, 52, 0]].map(([x, y, z]) => ({ x, y, z })), low: -4, high: 16, mist: 0.12,
   },
   cardLens: { eye: [165, 14, 180], at: [172, 9, 60] },
-  attract: { at: [380, 60, 60], wide: 170, deep: 120 },
+  attract: { at: [380, 60, 60], wide: 150, deep: 120 },
 };
 
 export const CARD_LENS = NIHO.cardLens;

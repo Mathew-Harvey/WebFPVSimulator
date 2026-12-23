@@ -38,7 +38,7 @@
 import { CarModel, CAR_STEP } from '../../car/carmodel.js';
 import { hitWalls, hitCars, HIT } from '../../car/carcontact.js';
 import { GT3_CARS, GT3_ORDER } from '../../car/specs-gt3.js';
-import { ring, nearest } from '../../maps/gtring/course.js';
+import { circuit, ring, nearest } from '../../maps/gtring/course.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
 import { Driver, DRIVERS, mulberry } from './driver.js';
 import { speedsFor } from './line.js';
@@ -204,14 +204,14 @@ export class Race {
       if (!c.model && !c.guest) {
         const under = tyreGround();
         c.ground = under;
-        c.model = new CarModel(c.spec, {
-          ground: (x, z, out) => {
-            under(x, z, out);
-            if (out.drag > 0) {
-              out.drag *= bog(c.model ? c.model.speed : 0);
-            }
-          },
-        });
+        const ground = (x, z, out) => {
+          under(x, z, out);
+          if (out.drag > 0) {
+            out.drag *= bog(c.model ? c.model.speed : 0);
+          }
+        };
+        ground.of = under.of;
+        c.model = new CarModel(c.spec, { ground });
         c.tyres = new Tyres(c.model);
         c.heatT = 0;
       }
@@ -225,7 +225,7 @@ export class Race {
       /* where it is on the lap, for everybody's eyes */
       s: 0, d: 0, speed: 0, on: true, lap: 0, dist: 0, place: 0, pace: c.bot ? c.bot.pace : 1,
       lapStart: 0, sector: 0, splits: [0, 0, 0], best: Infinity, last: 0, lapOk: true, warns: 0, penalty: 0, done: false, time: 0,
-      off: 0, hits: 0, wall: 0, walls: wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
+      off: 0, hits: 0, wall: 0, walls: circuit().touch ? null : wallsOf(), hint: -1, model: null, x: 0, y: 0, z: 0, hx: 1, hz: 0, vx: 0, vz: 0, offT: 0, wrong: 0,
       ...c,
     };
     /* when it went by each fifty metres of the race, the last 256 of them */
@@ -241,12 +241,14 @@ export class Race {
   gridAt(slot) {
     const R = this.R;
     const s = R.startS - 6 - slot * GRID_GAP;
-    return { s, d: slot % 2 ? -2.7 : 2.7 };
+    /* on a narrow road, each as far over as it goes */
+    const w = Math.min(2.7, R.half[Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n] - 1.25);
+    return { s, d: slot % 2 ? -w : w };
   }
 
   toGrid(c) {
-    const g = this.practice ? { s: this.R.startS - 160, d: 0 } : this.gridAt(c.slot);
-    this.placeCar(c, g.s, g.d, this.practice ? 38 : 0);
+    const g = this.practice ? { s: this.R.startS - Math.min(160, this.L * 0.3), d: 0 } : this.gridAt(c.slot);
+    this.placeCar(c, g.s, g.d, this.practice ? circuit().rolling || 38 : 0);
     if (c.bot) {
       c.bot.away = 60 + (c.slot % 4) * 25;
       c.bot.row = g.d;
@@ -262,7 +264,7 @@ export class Race {
       c.bot.put(s, d, speed);
     } else if (c.model) {
       const i = Math.floor((((s % R.length) + R.length) % R.length) / R.step) % R.n;
-      c.ground.forget();
+      c.ground.forget(R.y[i]);
       c.model.reset({
         x: R.x[i] - R.hz[i] * d, z: R.z[i] + R.hx[i] * d, hx: R.hx[i], hz: R.hz[i], speed,
       });
@@ -370,7 +372,7 @@ export class Race {
         }
       }
       if (c.model) {
-        const hard = hitWalls(c.model, SIZE, c.walls);
+        const hard = c.walls ? hitWalls(c.model, SIZE, c.walls) : circuit().touch(c.model);
         if (hard > 0) {
           c.wall = this.clock;
           this.knock(c, null, hard);

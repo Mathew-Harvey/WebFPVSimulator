@@ -30,6 +30,7 @@
  */
 
 const BASE = {
+  length: 4.62, width: 1.98,
   mass: 1340, inertia: 1950, inertiaP: 1750, inertiaR: 480,
   wheelbase: 2.68, frontShare: 0.48, trackF: 1.7, trackR: 1.68, cg: 0.39,
   tyreR: 0.345, wheelI: 1.35,

@@ -264,16 +264,17 @@ export class Hud {
     this.mx = (x) => 10 + (x - x0) * k;
     this.mz = (z) => h - 10 - (z1 - z) * k;
     let d = '';
-    for (let i = 0; i < R.n; i += 6) {
+    for (let i = 0; i < R.n; i += R.n > 360 ? 6 : 3) {
       d += `${d ? 'L' : 'M'}${this.mx(R.x[i]).toFixed(1)} ${this.mz(R.z[i]).toFixed(1)}`;
     }
     d += 'Z';
     const s = svg('svg', { class: 'gt-map', viewBox: `0 0 ${w} ${h}` });
     s.append(svg('path', { d, stroke: '#17131f', 'stroke-width': 11 }), svg('path', { d, stroke: '#fbf3e2', 'stroke-width': 5 }));
     const i = Math.round(R.startS / R.step);
-    const ax = this.mx(R.x[i] - R.hz[i] * 26);
-    const az = this.mz(R.z[i] + R.hx[i] * 26);
-    s.append(svg('path', { d: `M${ax} ${az}L${this.mx(R.x[i] + R.hz[i] * 26)} ${this.mz(R.z[i] - R.hx[i] * 26)}`, stroke: '#e8433f', 'stroke-width': 4 }));
+    const out = Math.min(26, 8 / k);
+    const ax = this.mx(R.x[i] - R.hz[i] * out);
+    const az = this.mz(R.z[i] + R.hx[i] * out);
+    s.append(svg('path', { d: `M${ax} ${az}L${this.mx(R.x[i] + R.hz[i] * out)} ${this.mz(R.z[i] - R.hx[i] * out)}`, stroke: '#e8433f', 'stroke-width': 4 }));
     this.spots = [];
     this.spotsOf = s;
     return s;
@@ -456,6 +457,9 @@ export class Hud {
   }
 }
 
+/* How long a lap is, and how many corners there are in it. */
+export const lapLong = (p) => `${p.km < 1 ? `${Math.round(p.km * 100) * 10} m` : `${p.km.toFixed(1)} km`}, ${p.turns} ${p.turns === 1 ? 'corner' : 'corners'}`;
+
 /* The circuit that is picked, from above, beside the car in the garage. */
 export class Plan {
   constructor(host) {
@@ -467,7 +471,8 @@ export class Plan {
   }
 
   show(id, best) {
-    const p = PLANS[id];
+    /* a lap of a map somebody made comes with a plan of its own */
+    const p = typeof id === 'string' ? PLANS[id] : id;
     this.box.hidden = false;
     if (this.id !== id) {
       this.id = id;
@@ -481,7 +486,7 @@ export class Plan {
       this.box.replaceChildren(s, this.name, this.line);
       this.name.textContent = p.name;
     }
-    this.line.textContent = `${p.km.toFixed(1)} km, ${p.turns} corners${best ? `. Your best ${fmt(best)}` : ''}`;
+    this.line.textContent = `${lapLong(p)}${best ? `. Your best ${fmt(best)}` : ''}`;
   }
 
   hide() {

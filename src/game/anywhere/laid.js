@@ -50,7 +50,7 @@ export class Laid {
     };
     const quad = (a, b, c, d, k) => {
       /* the right hand side is +d: wound so it is seen from above */
-      pos.push(...a, ...c, ...b, ...b, ...c, ...d);
+      pos.push(...a, ...b, ...c, ...b, ...d, ...c);
       for (let q = 0; q < 6; q += 1) {
         col.push(k.r, k.g, k.b);
       }

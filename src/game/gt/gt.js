@@ -46,7 +46,7 @@ import {
 } from './help.js';
 import { Hands, KIN } from './hands.js';
 import {
-  Hud, Plan, colourOf, el, fmt, signed, says,
+  Hud, Plan, colourOf, el, fmt, lapLong, signed, says,
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
@@ -163,7 +163,7 @@ export const modeOf = (help) => (help >= 2 ? 'manual' : 'assist');
 const listOf = (car, help, id = ring().id) => `${id === 'gtring' ? '' : `${id}.`}${car}${help >= 2 ? '.raw' : ''}`;
 export function bestOf(car, help = 0, id = ring().id) {
   const b = read(BEST_KEY + listOf(car, help, id), null);
-  return b && b.t > 20 && b.t < 900 && Array.isArray(b.splits) ? b : null;
+  return b && b.t > (PLANS[id] ? 20 : 5) && b.t < 900 && Array.isArray(b.splits) ? b : null;
 }
 /* A ghost is a place every tenth of a second, and a quarter where a lap is
  * minutes long. */
@@ -184,6 +184,7 @@ export class GtGame {
     this.dh = dh;
     this.env = env;
     this.cars = dh.bikes;
+    this.here = dh.here || null;
     this.prefs = readPrefs(ring().id);
     this.save();
     this.hands = new Hands();
@@ -317,8 +318,27 @@ export class GtGame {
   /* The laps this race would be, by the circuit that is picked. */
   get lapsNow() {
     const { track, lapsOn } = this.prefs;
-    const all = lapsFor(track);
-    return all.includes(lapsOn[track]) ? lapsOn[track] : (usual[track] || 3);
+    const all = this.lapsOf(track);
+    const own = this.here ? this.here.usual : usual[track] || 3;
+    return all.includes(lapsOn[this.here ? 'own' : track]) ? lapsOn[this.here ? 'own' : track] : own;
+  }
+
+  /* On a map somebody made (dh.here) the lap is that map's: how many of it a
+   * race may be, and how many cars there is room for. */
+  lapsOf(track) {
+    return this.here ? this.here.laps : lapsFor(track);
+  }
+
+  get rivals() {
+    return this.here ? this.here.rivals : RIVALS;
+  }
+
+  get many() {
+    return this.rivals[Math.min(this.prefs.rivals, this.rivals.length - 1)] || 0;
+  }
+
+  planOf(track) {
+    return this.here ? this.here.plan : PLANS[track];
   }
 
   rowsOf() {
@@ -328,12 +348,16 @@ export class GtGame {
     const seat = this.env.seat ? this.env.seat() : null;
     const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
     const paints = GT3_BODIES[p.car].liveries;
-    const plan = PLANS[p.track];
+    const plan = this.planOf(p.track);
+    const race = !this.here || this.here.race;
     const rows = [
-      ...(seat || !this.env.toTrack ? [] : [{
+      ...(this.here ? [{
+        name: 'Lap', value: this.here.name, small: `${lapLong(plan)}${this.here.why ? `. ${this.here.why}` : ''}`,
+      }] : []),
+      ...(seat || this.here || !this.env.toTrack ? [] : [{
         name: 'Track',
         value: plan.name,
-        small: `${plan.km.toFixed(1)} km, ${plan.turns} corners`,
+        small: lapLong(plan),
         turn: (d) => {
           p.track = TRACKS[turn(TRACKS, TRACKS.indexOf(p.track), d)];
         },
@@ -355,23 +379,23 @@ export class GtGame {
         },
       },
     ];
-    if (!seat) {
-      const all = lapsFor(p.track);
+    if (!seat && race) {
+      const all = this.lapsOf(p.track);
       rows.push({
         name: 'Laps',
         value: String(this.lapsNow),
         turn: (d) => {
-          p.lapsOn[p.track] = all[turn(all, all.indexOf(this.lapsNow), d)];
+          p.lapsOn[this.here ? 'own' : p.track] = all[turn(all, all.indexOf(this.lapsNow), d)];
         },
       }, {
         name: 'Rivals',
-        value: String(RIVALS[p.rivals]),
+        value: String(this.many),
         turn: (d) => {
-          p.rivals = turn(RIVALS, p.rivals, d);
+          p.rivals = turn(this.rivals, Math.min(p.rivals, this.rivals.length - 1), d);
         },
       });
     }
-    if (!seat || seat.host) {
+    if ((!seat || seat.host) && race) {
       rows.push({
         name: 'How quick',
         value: LEVELS[p.level].name,
@@ -427,7 +451,7 @@ export class GtGame {
   /* Off to it, on the circuit that is picked: here, or on its own map once
    * that is up. */
   begin(practice) {
-    if (this.prefs.track !== this.R.id && this.env.toTrack) {
+    if (!this.here && this.prefs.track !== this.R.id && this.env.toTrack) {
       then = practice ? 'practice' : 'race';
       this.save();
       this.env.toTrack(this.prefs.track);
@@ -461,7 +485,8 @@ export class GtGame {
         }
       },
     };
-    const alone = { label: seat ? 'Get on the road' : 'Practice', act: () => this.begin(true) };
+    const clock = this.here && !this.here.race;
+    const alone = { label: seat ? 'Get on the road' : (clock ? 'Drive' : 'Practice'), act: () => this.begin(true) };
     const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
@@ -470,10 +495,10 @@ export class GtGame {
     const guest = seat && !seat.host;
     /* the room picked the circuit, and its own card is where the plan goes */
     if (this.plan && !seat) {
-      this.plan.show(p.track, best ? best.t : 0);
+      this.plan.show(this.here ? this.here.plan : p.track, best ? best.t : 0);
     }
     return {
-      tag: PLANS[p.track].name,
+      tag: this.planOf(p.track).name,
       title: spec.name,
       line: spec.about,
       bars: [
@@ -484,8 +509,8 @@ export class GtGame {
       ],
       best: best ? `Your best lap ${fmt(best.t)}` : '',
       rows: this.rowsOf(),
-      go: guest ? alone : race,
-      more: guest ? film : [alone, ...film],
+      go: guest || clock ? alone : race,
+      more: guest || clock ? film : [alone, ...film],
       keys: says(this.keysText()),
     };
   }
@@ -705,12 +730,12 @@ export class GtGame {
       const j = (seed * (i + 7) * 31 + i * 13) % (i + 1);
       [free[i], free[j]] = [free[j], free[i]];
     }
-    const bots = practice ? 0 : (room ? room.bots.length : RIVALS[p.rivals]);
+    const bots = practice ? 0 : (room ? room.bots.length : this.many);
     const field = free.slice(0, bots);
     const n = field.length + 1;
     /* a room's race is the circuit's own distance: long enough to pass in,
      * short enough to go again */
-    this.laps = room ? circuit().laps : this.lapsNow;
+    this.laps = room ? circuit().laps || 3 : this.lapsNow;
     this.inRoom = Boolean(room);
     this.table = false;
     this.newBest = false;
@@ -1344,7 +1369,7 @@ export class GtGame {
 
   /* The best laps online, in the table's place when they are asked for. */
   online(node) {
-    if (!this.env.board) {
+    if (!this.env.board || this.here) {
       return;
     }
     const mode = modeOf(this.prefs.help);
@@ -1468,7 +1493,12 @@ export class GtGame {
       return;
     }
     const c = this.player;
-    if (R.practice) {
+    if (R.practice && this.here) {
+      /* somewhere on a map with no edge to it: on the lap again, at the
+       * place it was left */
+      R.bringBack(c);
+      c.lapOk = false;
+    } else if (R.practice) {
       R.placeCar(c, this.R.startS - 160, 0, 38);
       c.dist = Math.max(0, c.lap - 1) * this.R.length - 160;
       c.lap = Math.max(0, c.lap - 1);
@@ -2115,7 +2145,7 @@ export class GtGame {
   }
 
   crowdAt(x, z) {
-    const C = this.dh.crowds;
+    const C = this.dh.crowds || [];
     let c = 0;
     for (let i = 0; i < C.length; i += 1) {
       const dx = C[i].x - x;

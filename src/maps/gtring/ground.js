@@ -323,6 +323,9 @@ export const circuitGround = perRing((R) => {
  *   the gravel   stops a car, which is what it is for
  */
 export function tyreGround() {
+  if (circuit().tyres) {
+    return circuit().tyres();
+  }
   const G = circuitGround();
   const { R } = G;
   const at = { s: 0, d: 0, i: 0, j: 0, t: 0, at: -1 };

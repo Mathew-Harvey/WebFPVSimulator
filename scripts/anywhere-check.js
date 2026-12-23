@@ -42,6 +42,9 @@ import { Contact, newHit } from '../src/game/drift/contact.js';
 import { DriftBot, planOf } from '../src/game/drift/bot.js';
 import { Ground, Sides } from '../src/game/anywhere/world.js';
 import { Back, Site } from '../src/game/anywhere/site.js';
+import { circuitHere } from '../src/game/anywhere/circuit.js';
+import { pick, ring } from '../src/maps/gtring/course.js';
+import { Race } from '../src/game/gt/race.js';
 
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const LOUD = process.argv.includes('--loud');
@@ -65,6 +68,16 @@ function site(m) {
   const { doc } = normalize(m.doc);
   const { placed } = seatDocument(doc);
   const K = new Colliders();
+  if (m.land) {
+    /* what stands on a hill stands at its height, as src/render/scene.js
+     * puts it there */
+    for (const o of placed.solids) {
+      const a = o.box || o.cap;
+      const up = m.land((a[0] + a[3]) / 2, (a[2] + a[5]) / 2);
+      a[1] += up;
+      a[4] += up;
+    }
+  }
   addSolids(K, placed.solids);
   K.build();
   const t = performance.now();
@@ -172,6 +185,43 @@ function drive(S, i, skill, laps = 1) {
   };
 }
 
+/* The race cars on the lap there is: a race with everybody there is room for,
+ * or one alone against the clock. */
+function race(S, laps = 2) {
+  const C = circuitHere(S, S.trialAt);
+  pick(C);
+  const { length } = ring();
+  const bots = C.race ? C.rivals[C.rivals.length - 1] + 1 : 1;
+  const G = new Race({
+    laps, level: 1, bots, seed: 11,
+  });
+  const n = { back: 0, hit: 0, wall: 0 };
+  let deep = 0;
+  let low = 9;
+  let t = 0;
+  const t0 = performance.now();
+  while (!G.finished() && t < 30 + (laps * length) / 5) {
+    G.step(1 / 30, null);
+    t += 1 / 30;
+    for (const c of G.cars) {
+      deep = Math.max(deep, inside(S, c.model));
+      low = Math.min(low, c.model.y - S.ground.open(c.model.x, c.model.z));
+    }
+    for (const e of G.events) {
+      if (e.kind === 'back') {
+        n.back += 1;
+      } else if (e.kind === 'hit') {
+        n[e.other ? 'hit' : 'wall'] += 1;
+      }
+    }
+    G.events.length = 0;
+  }
+  const done = G.cars.filter((c) => c.done);
+  return {
+    C, G, n, deep, low, t, bots, done: done.length, best: Math.min(...G.cars.map((c) => c.best)), us: ((performance.now() - t0) * 1000) / (t * 60 * bots), length,
+  };
+}
+
 /* Somebody with their foot down and no plan, put back when they are stuck. */
 function mad(S, secs, seed) {
   const R = new Rig(S, ['r32', 'e82', 'v8'][seed % 3]);
@@ -266,6 +316,10 @@ for (const m of all) {
   for (let i = 0; i < ways.length; i += 1) {
     const r = drive(S, i, i % 2, 1);
     check(`a bot gets along ${ways[i].name.toLowerCase()}`, r.went >= r.need && r.lost <= Math.ceil(r.C.length / 100) && !r.R.bad && !r.R.deep && r.R.low > -0.4, `${Math.round(r.went)} of ${Math.round(r.need)} m in ${r.t.toFixed(0)} s, put back ${r.lost}, hit at ${r.R.hard.toFixed(1)} m/s${r.R.bad}`);
+  }
+  if (S.raceable) {
+    const r = race(S);
+    check(r.C.race ? 'a race is run on it' : 'a race car gets round it', r.done === r.bots && r.deep < 0.05 && r.low > -0.4 && r.n.back <= r.bots && Number.isFinite(r.best), `${r.done} of ${r.bots} home in ${r.t.toFixed(0)} s, a lap of ${Math.round(r.length)} m in ${r.best.toFixed(1)}, put back ${r.n.back}, touched ${r.n.hit}, walls ${r.n.wall}, ${r.us.toFixed(0)} us a car a frame`);
   }
   let low = 9;
   let deep = 0;

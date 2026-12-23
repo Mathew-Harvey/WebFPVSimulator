@@ -47,6 +47,7 @@
 import * as THREE from 'three';
 import { buildShell } from './render/shell.js';
 import { applyLook } from './render/look.js';
+import { attachAnywhere } from './game/anywhere/attach.js';
 import { applyPixelRatio, autoMinPixels, bootGuessGraphics, detectDefaultGraphics, graphicsLabel, inkLinesOn, internalScale, normalizeGraphics, pixelRatioFor, qualityFor, qualityOf, setInkLines } from './render/quality.js';
 import { readGpuInfo } from './render/gpuinfo.js';
 import { makeAttractCamera } from './render/attract.js';
@@ -720,6 +721,12 @@ async function loadMap(shell, id, loading, options) {
    * document, and the shell has to tell two of them apart: see
    * loadedCourseKey, and the fallback in syncWorld. */
   map.shared = (options && options.shared) || null;
+  /* A map or a track somebody made can be driven on, by whoever wants to:
+   * src/game/anywhere/. Never a career lesson's own world, which comes as a
+   * document nobody published. */
+  if (map.made && !(options && options.document && !options.shared)) {
+    map.downhill = attachAnywhere(map, map.made);
+  }
   loading.done('world');
   return map;
 }
@@ -12101,9 +12108,10 @@ export async function boot({ loading, bootStart, mapId }) {
     /* On a bike in a room, the ride's own keys come first: V is its cameras
      * and Q its whip. And B is on or off the bike, for anybody in a room on
      * a downhill course. */
-    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && together && together.room && together.room()
-      && !(together.sheetUp && together.sheetUp())) {
-      if (code === 'KeyB' && !repeat && !(rideGame && rideGame.busy())) {
+    const inRoom = Boolean(together && together.room && together.room());
+    if (view && view.downhill && mode === 'flight' && ui.screen === 'flight' && (inRoom || view.downhill.own)
+      && !(together && together.sheetUp && together.sheetUp())) {
+      if (code === 'KeyB' && !repeat && rideKey(inRoom)) {
         if (rideGame) {
           rideStop();
         } else {
@@ -12111,7 +12119,7 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
+      if (inRoom && rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
@@ -12654,6 +12662,11 @@ export async function boot({ loading, bootStart, mapId }) {
       if (view !== at || mode === 'title' || rideGame !== from) {
         return;
       }
+      if (!Ride) {
+        /* no car fits on this map: the line that says so, on the quad */
+        mpSay(at.downhill.why, 5000);
+        return;
+      }
       if (from) {
         rideStop();
       }
@@ -12672,7 +12685,12 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
-        pause: () => ui.act('pause'),
+        pause: () => {
+          if (mode === 'flight' && ui.screen === 'flight') {
+            ui.act('pause');
+            ui.show('paused');
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -12854,6 +12872,9 @@ export async function boot({ loading, bootStart, mapId }) {
       if (performance.now() > rideTellAt) {
         rideToldRoom = room.code;
         rideTellAt = 0;
+        if (view.downhill.quiet) {
+          return;
+        }
         mpSay(view.downhill.words || view.downhill.rideTip || 'Fly and film the riders, or press B to ride\nand let your friends film you.', 7000);
       }
     }
@@ -12866,8 +12887,28 @@ export async function boot({ loading, bootStart, mapId }) {
       rideGame.gate(together.boardToLocal(st.goAt), st.n);
     }
   }
+  /* What the pause calls getting in here, or in the car what the car is. */
+  function driveCarsHere() {
+    const dh = view && view.downhill;
+    if (!dh || (dh.kind !== 'drift' && !dh.own)) {
+      return '';
+    }
+    return dh.own && !rideGame ? 'own' : dh.kind;
+  }
+  /* Whether B gets in or out of the car now. In a room it always has. Flown
+   * alone it is for the maps a pilot made, never in a round, and on a track
+   * only from the ground: a lap is not lost to a wrong key. */
+  function rideKey(inRoom) {
+    const dh = view.downhill;
+    if (rideGame) {
+      return (inRoom || dh.own) && !rideGame.busy();
+    }
+    if (dh.quiet) {
+      return landed;
+    }
+    return inRoom || (Boolean(dh.own) && !fightGame);
+  }
   function rideTick(dt) {
-    ui.driveCars = Boolean(view && view.downhill && view.downhill.kind === 'drift');
     if (ui.rideAsk && mode === 'flight' && ui.screen === 'flight' && view && view.downhill) {
       ui.rideAsk = false;
       if (view.downhill.wheels !== undefined) {
@@ -15051,6 +15092,8 @@ export async function boot({ loading, bootStart, mapId }) {
         shell.quad.visible = true;
       }
     }
+    ui.driveCars = driveCarsHere();
+    ui.driveOwn = Boolean(view && view.downhill && view.downhill.own && !view.downhill.films);
     if (view && view.downhill) {
       rideRoom();
     }

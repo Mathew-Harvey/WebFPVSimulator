@@ -400,7 +400,7 @@ export class Walls {
   }
 
   add(ax, az, bx, bz, r, soft = 0) {
-    const i = this.size;
+    const i = this.d.length / 6;
     this.d.push(ax, az, bx, bz, r, soft);
     this.stamp.push(0);
     const L = Math.max(1, Math.ceil(Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2) / (CELL * 0.5)));
@@ -565,6 +565,10 @@ export function room(C, W, most = 24) {
   C.roomL = new Float32Array(C.n);
   C.roomR = new Float32Array(C.n);
   for (let i = 0; i < C.n; i += 1) {
+    if (W.level) {
+      /* walls with a height, asked at the road's */
+      W.at(W.level(C.x[i], C.z[i]));
+    }
     C.roomR[i] = W.ray(C.x[i], C.z[i], -C.tz[i], C.tx[i], most);
     C.roomL[i] = W.ray(C.x[i], C.z[i], C.tz[i], -C.tx[i], most);
   }

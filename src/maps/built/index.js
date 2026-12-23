@@ -2301,5 +2301,10 @@ export async function buildMap(shell, onProgress, options) {
   map.downhill = driving ? driving.attachDrive(map, {
     traffic, look, carSet, doc, quality: q.id, low: pipeline.shade ? pipeline.shade.low : null,
   }) : null;
+  /* What a car is told about this map if one is ever driven here
+   * (src/game/anywhere/attach.js), and nothing until then. */
+  map.made = extra ? null : {
+    doc, look, carSet, traffic, low: pipeline.shade ? pipeline.shade.low : null, race: false,
+  };
   return map;
 }

@@ -5434,6 +5434,10 @@ const GROUND = {
     stop: 'Out of the car and back on your quad. B does the same.',
     ends: 'Ends the drive.',
   },
+  /* a map or a track somebody made, before a car is picked */
+  own: {
+    start: ['Drive it yourself', 'Get in a drift car or a race car and drive here. B does the same.', 'Get in a drift car or a race car. Friends drive with you, or film you. B does the same.'],
+  },
   gt: {
     start: ['Race it yourself', 'Pick a car and race it. B does the same.', 'Get in a race car. Friends race you, or film you. B does the same.'],
     again: 'The same race, or the same practice, from the beginning. R puts you back on the road.',
@@ -5453,11 +5457,11 @@ const GROUND = {
 const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
 
 /* Which of them this map is, or nothing. */
-function groundGame(map, cars = false) {
+function groundGame(map, cars = '') {
   if (map === 'dhsteps' || map === 'dhridge') {
     return 'bike';
   }
-  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : (cars ? 'drift' : ''));
+  return map === 'surf' ? 'surf' : (onRing(map) ? 'gt' : cars || '');
 }
 
 function groundStart(kind, room = false) {
@@ -5465,7 +5469,7 @@ function groundStart(kind, room = false) {
   return G ? [{ label: G.start[0], action: 'ride-start', note: G.start[room ? 2 : 1] }] : [];
 }
 
-function groundItems(kind, room = false, now = null) {
+function groundItems(kind, room = false, now = null, own = false) {
   const G = GROUND[kind];
   const row = (label, action, note) => ({
     label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
@@ -5477,7 +5481,7 @@ function groundItems(kind, room = false, now = null) {
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
-    row('Film from a quad', 'ride-stop', G.stop),
+    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', G.stop),
   ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
 }
 
@@ -5485,7 +5489,7 @@ function groundItems(kind, room = false, now = null) {
  * A Drift Matsuri room's pause rows: the host starts a round and seats
  * bots. Every take is one minute, so there is no length to set.
  */
-function driftRoomItems(info, map = '', riding = false, cars = false, now = null) {
+function driftRoomItems(info, map = '', riding = false, cars = '', now = null) {
   const dr = info.drift;
   const ring = onRing(map);
   const surf = map === 'surf';
@@ -7002,7 +7006,10 @@ export class Ui {
      * pilot is on a bike, whether they asked to be, and the shell's hand. */
     this.riding = false;
     /* There are drift cars here, so there is one to drive (src/main.js). */
-    this.driveCars = false;
+    this.driveCars = '';
+    /* and it is a map a pilot made, with no battles on it to film: out of
+     * the car is only back on the quad. */
+    this.driveOwn = false;
     this.rideAsk = false;
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */
@@ -13058,10 +13065,10 @@ export class Ui {
       const kind = groundGame(s.map, this.driveCars) || 'bike';
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        ...groundItems(kind, false, this.onRideNow && this.onRideNow()),
+        ...groundItems(kind, false, this.onRideNow && this.onRideNow(), this.driveOwn),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: GROUND[kind].ends },
+        { label: miniGameExitLabel(this.roomsOn && !this.driveOwn), action: 'title', note: GROUND[kind].ends },
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {
@@ -15811,6 +15818,46 @@ export class Ui {
       return;
     }
     this.playMapGameOn(id, room);
+  }
+
+  /*
+   * STRAIGHT INTO A CAR on a map or a track somebody made: whatever is in the
+   * seat of `map` ('built' for a map, 'custom' for a track). `wheels` is
+   * 'race' for the race cars and '' for the drift cars, and what can be done
+   * there is asked of src/share/driveoptions.js first. The set up page is up
+   * when the world is, as it is on the maps of the games.
+   */
+  driveHere(map, wheels = '') {
+    if (!this.onFlySeated) {
+      return false;
+    }
+    this.endFightPick();
+    this.endHostPick();
+    this.dogfight = null;
+    this.craftGate = false;
+    if (map === 'custom') {
+      this.act('map:custom');
+    } else {
+      this.mode = 'freestyle';
+      this.seatMap('built');
+    }
+    this.rideAsk = true;
+    this.rideWheels = wheels;
+    this.onFlySeated();
+    return true;
+  }
+
+  /* The same, for one of the pilot's own by its id in the library. */
+  driveLocal(id, wheels = '') {
+    const found = loadTrack(id);
+    if (!found || !found.doc || !this.seatLocal(id)) {
+      return false;
+    }
+    const map = found.doc.mode === 'freestyle' ? 'built' : 'custom';
+    if (map === 'built') {
+      this.useSharedMap(null);
+    }
+    return this.driveHere(map, wheels);
   }
 
   playMapGameOn(id, room) {

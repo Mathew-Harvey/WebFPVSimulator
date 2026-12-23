@@ -26,19 +26,26 @@
 import * as THREE from 'three';
 
 const AT = /if \( dhG < 0\.14 \) edge \*= 0\.14;/;
+/* The race track's own pass (../render/post.js), which draws the line last
+ * and has the picture's alpha in hand. */
+const TRACK = 'edge *= step(d0, 0.999)';
 
 /* `post` the map's, `fx` a CarFx. False where there is no such ink (Low),
  * and the smoke is left as it was. */
 export function veilInk(post, fx) {
-  const mat = post && post.ink && post.ink.mat;
+  const mat = post && ((post.ink && post.ink.mat) || (post.outline && post.outline.material));
   if (!mat) {
     return false;
   }
   if (!mat.userData.veiled) {
-    if (!AT.test(mat.fragmentShader)) {
+    const F = mat.fragmentShader;
+    if (AT.test(F)) {
+      mat.fragmentShader = F.replace(AT, 'edge *= mix( 0.06, 1.0, smoothstep( 0.1, 0.4, dhG ) );');
+    } else if (F.includes(TRACK)) {
+      mat.fragmentShader = F.replace(TRACK, `edge *= smoothstep(0.1, 0.7, base.a);\n      ${TRACK}`);
+    } else {
       return false;
     }
-    mat.fragmentShader = mat.fragmentShader.replace(AT, 'edge *= mix( 0.06, 1.0, smoothstep( 0.1, 0.4, dhG ) );');
     mat.userData.veiled = true;
     mat.needsUpdate = true;
   }

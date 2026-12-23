@@ -32,6 +32,8 @@
 
 const BOUNCE = 0.12;
 const RUB = 0.22;
+/* what a wheel rolls over, m: KERB in ../anywhere/world.js */
+const OVER = 0.22;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const newHit = () => ({
@@ -95,6 +97,10 @@ export class Contact {
     this.car = car;
     this.hit = hit;
     if (this.walls && this.walls.size) {
+      if (this.walls.at) {
+        /* a map with more than one level (../anywhere/world.js) */
+        this.walls.at(car.y, 1.3, car.x, car.z);
+      }
       this.walls.each(car.x, car.z, this.one);
     }
   }
@@ -108,6 +114,10 @@ export class Contact {
     const ex = D[o + 2] - ax;
     const ez = D[o + 3] - az;
     const r = D[o + 4];
+    /* on a map with levels a part of the car that is over the top of a thing
+     * does not touch its side */
+    const { hi, gentle } = this.walls;
+    const top = hi ? hi[i] - OVER : 0;
     const L = Math.sqrt(ex * ex + ez * ez);
     const hl = car.spec.length / 2;
     const hw = car.spec.width / 2;
@@ -123,6 +133,9 @@ export class Contact {
       const nx = -uz * side;
       const nz = ux * side;
       for (let q = 0; q < 8; q += 1) {
+        if (hi && car.y + car.pitch * PX[q] * hl - car.roll * PY[q] * hw > top) {
+          continue;
+        }
         const px = car.x + car.hx * PX[q] * hl - car.hz * PY[q] * hw;
         const pz = car.z + car.hz * PX[q] * hl + car.hx * PY[q] * hw;
         const along = (px - ax) * ux + (pz - az) * uz;
@@ -131,7 +144,7 @@ export class Contact {
         }
         const deep = r - ((px - ax) * nx + (pz - az) * nz);
         if (deep > 0 && deep < 1.6) {
-          touch(car, px, pz, nx, nz, deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
+          touch(car, px, pz, nx, nz, hi && deep > gentle ? gentle : deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
         }
       }
     }
@@ -142,7 +155,7 @@ export class Contact {
       const s = -wx * car.hz + wz * car.hx;
       const df = hl + r - Math.abs(f);
       const ds = hw + r - Math.abs(s);
-      if (df <= 0 || ds <= 0) {
+      if (df <= 0 || ds <= 0 || (hi && car.y + car.pitch * f - car.roll * s > top)) {
         continue;
       }
       /* out by the nearer face */
@@ -160,7 +173,7 @@ export class Contact {
         nz = car.hx * g;
         deep = ds;
       }
-      touch(car, car.x + wx, car.z + wz, nx, nz, deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
+      touch(car, car.x + wx, car.z + wz, nx, nz, hi && deep > gentle ? gentle : deep, 0, 0, 0.7, this.hit, 0, WALL_ARM);
     }
   }
 }

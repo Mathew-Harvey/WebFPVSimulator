@@ -75,8 +75,11 @@ let NOW = CIRCUITS.gtring;
 let RING = null;
 let CELLS = null;
 export const circuit = () => NOW;
+/* `id` may be a circuit of its own instead of the name of one of ours: a lap
+ * of a map a pilot made (src/game/anywhere/circuit.js), which brings its road
+ * worked out, its edges and what its ground is. */
 export function pick(id, data = null) {
-  const to = CIRCUITS[id];
+  const to = typeof id === 'string' ? CIRCUITS[id] : id;
   if (to === NOW && (RING || !data)) {
     return NOW;
   }
@@ -276,7 +279,8 @@ function evenLine(R, room) {
     X[i] = R.x[i] - R.hz[i] * d;
     Z[i] = R.z[i] + R.hx[i] * d;
   };
-  for (let gap = 64; gap >= 1; gap /= 2) {
+  /* (a lap of a few hundred metres has no neighbours that far) */
+  for (let gap = n > 512 ? 64 : (n > 256 ? 32 : 16); gap >= 1; gap /= 2) {
     const rounds = gap > 1 ? 60 : 24;
     const stops = [];
     for (let i = 0; i < n; i += gap) {
@@ -567,7 +571,7 @@ export function ring() {
     return RING;
   }
   const C = NOW;
-  const road = C.nodes ? drawnRoad(C) : realRoad(C);
+  const road = C.road || (C.nodes ? drawnRoad(C) : realRoad(C));
   const {
     n, length, x, z, y, half,
   } = road;
@@ -590,7 +594,7 @@ export function ring() {
   }
   k = ease(k, 6);
 
-  const bank = road.bank || ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
+  const bank = C.bank || road.bank || ease(k.map((v) => Math.max(-BANK_MAX, Math.min(BANK_MAX, v * BANK_K))), 20);
   for (const b of C.cork || []) {
     let turns = 0;
     for (let i = 0; i < n; i += 1) {
@@ -610,6 +614,12 @@ export function ring() {
   R.lineD = (C.real ? racingLine : evenLine)(R, half.map((h) => h - C.room));
   if (road.out) {
     return venueRing(R, road, C);
+  }
+  if (C.fit) {
+    C.fit(R);
+    R.corners = findCorners(R, road);
+    R.startS = road.startS;
+    return R;
   }
 
   /*

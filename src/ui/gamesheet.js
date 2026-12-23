@@ -222,6 +222,11 @@ export class SetupSheet {
       const n = press('\u203a', () => this.turn(i, 1));
       l.setAttribute('aria-label', `${r.name}, the one before`);
       n.setAttribute('aria-label', `${r.name}, the next`);
+      if (!r.turn) {
+        /* the only one there is */
+        l.style.visibility = 'hidden';
+        n.style.visibility = 'hidden';
+      }
       row.append(make('span', '', r.name), l, v, n);
       rows.append(row);
     });
@@ -275,6 +280,10 @@ export class SetupSheet {
 
   turn(i, d) {
     this.at = i;
+    if (!this.s.rows[i].turn) {
+      this.draw();
+      return;
+    }
     this.s.rows[i].turn(d);
     if (this.turned) {
       this.turned();

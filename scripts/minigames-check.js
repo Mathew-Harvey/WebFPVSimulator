@@ -2030,7 +2030,7 @@ async function sceneDriveWheel() {
       b.live(); window.__ui.onRide('start'); return 1;`);
     await until('return Boolean(window.__ride())', 20000);
     check('nor of the driver\'s part of it, for one with no wheel', await ev("return performance.getEntriesByType('resource').filter((e) => /input\\/wheel|controlspage/.test(e.name)).length") === 0);
-    await ev(`${R} const i = r.rows().findIndex((q) => q.name === 'Controls'); r.sheet.turn(i, 1); return 1;`);
+    await ev(`${R} r.rows().find((q) => q.name === 'Controls').open(); return 1;`);
     await until("return Boolean(document.querySelector('.ct-kind[data-kind=wheel]'));", 15000);
     await ev("document.querySelector('.ct-kind[data-kind=wheel]').click(); return 1;");
     check('the garage\'s Controls row opens its page, and the wheel is one of five', await at('Connect your wheel'));
@@ -2294,7 +2294,7 @@ async function sceneControls(game, only = RIGS) {
       }
       await ev("if (!window.__ride()) window.__ui.onRide('start'); return 1;");
       await until(`${R} return Boolean(r && r.state === 'garage' && r.sheet && !r.paging);`, 60000);
-      await ev(`${R} const L = r.rows ? r.rows() : r.rowsOf(); r.sheet.turn(L.findIndex((q) => q.name === 'Controls'), 1); return 1;`);
+      await ev(`${R} const L = r.rows ? r.rows() : r.rowsOf(); L.find((q) => q.name === 'Controls').open(); return 1;`);
       await until("return Boolean(document.querySelector('.ct-kind'));", 15000);
       await ev(`document.querySelector('.ct-kind[data-kind=${K.kind}]').click(); await window.__wait(400); return 1;`);
       if (K.setUp) {
@@ -3252,7 +3252,7 @@ async function sceneGtTrack() {
     await ev(`${GR} for (let i = 0; i < 12 && (!i || r.prefs.track !== 'gteifel'); i += 1) r.sheet.turn(0, 1); return 1;`);
     const said = await ev("return document.querySelector('.gt-plan').textContent + ' / ' + document.querySelector('.gs.is-setup').textContent;");
     const { TRACKS } = await import('../src/maps/tracks.js');
-    const next = TRACKS.car[1];
+    const next = TRACKS.car.find((t) => t.id === 'gteifel');
     check('the Track row turns, and shows the circuit from above', said.startsWith(`${next.name}${next.facts[0]}`) && await ev("return document.querySelectorAll('.gt-plan path').length === 3"), said.slice(0, 120));
     check('and nothing is loaded for looking', await ev("return window.__map().id === 'gtring'"));
     await ev(`${GR} while (r.prefs.track !== 'gtparco') r.sheet.turn(0, 1); r.prefs.lapsOn.gtparco = 1; r.prefs.rivals = 0; r.prefs.help = 0; document.querySelector('.gs.is-setup .gs-go').click(); return 1;`);

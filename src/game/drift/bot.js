@@ -41,20 +41,20 @@ const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const SKILLS = [
   {
-    name: 'Rookie', angle: 0.55, pace: 0.8, top: 21, gap: 5.5, wander: 0.5,
+    name: 'Rookie', angle: 0.5, pace: 0.96, top: 23, gap: 5.5, wander: 0.4,
   },
   {
-    name: 'Pro', angle: 0.7, pace: 0.88, top: 25, gap: 2.8, wander: 0.25,
+    name: 'Pro', angle: 0.66, pace: 0.99, top: 26, gap: 2.8, wander: 0.2,
   },
   {
-    name: 'Legend', angle: 0.84, pace: 0.93, top: 30, gap: 1.4, wander: 0.1,
+    name: 'Legend', angle: 0.84, pace: 1.01, top: 30, gap: 1.4, wander: 0.05,
   },
 ];
 
 /* The driver in the other seat (./help.js): nobody's rival, so what a rival is
  * given to be beaten by is never taken from the help. */
 export const HELPER = {
-  name: '', angle: 0.55, pace: 0.8, top: 21, gap: 5.5, wander: 0.5,
+  name: '', angle: 0.5, pace: 0.95, top: 21, gap: 5.5, wander: 0.3,
 };
 
 /*
@@ -355,7 +355,7 @@ export function planOf(C, skill) {
       let need = 0;
       for (let q = -4; q <= 4; q += 1) {
         const m = wrap(i + q + 3);
-        need += (Math.sign(want[i]) * line[m] * speed[m] * speed[m]) / 9;
+        need += (Math.sign(want[i]) * (line[m] * speed[m] * speed[m] - (C.lean ? G * C.lean[m] : 0))) / 9;
       }
       want[i] *= clamp((need - H.from) / (H.full - H.from), H.floor, 1);
     }
@@ -372,10 +372,10 @@ export function planOf(C, skill) {
  * car goes, how hard the marks pull, what a bend is taken at and braked for.
  */
 export const HANDS = {
-  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 0.9, angle: 1.2, most: 0.14, more: 0.15, least: 0.05, come: 2.6, hold: 0.1, turn: 0.9, near: 0.5,
-  mix: 0.12, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.18, swing: 0.15, hot: 5, run: 0.6, keep: 1.6, lift: 0.12,
-  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.003, rest0: 0.000002, bound: 0.004, smooth: 5, lead: 8,
-  lat: 9.2, brake: 6.5, scrub: 4.2, from: 3.5, full: 7.5, floor: 0.25,
+  front: 0.016, yaw: 0.42, see: 3, seeV: 0.2, tau: 0.3, quick: 1.2, damp: 1.186, angle: 1.2, dead: 0.15, low: 0.2, share: 0.3, most: 0.2, more: 0.16, least: 0.05348, come: 2.781, hold: 0.1, turn: 0.9, near: 0.5,
+  mix: 0.134, again: 0.3, rest: 0.1, catch: 0.35, throw: 0.1538, swing: 0.1378, hot: 3.851, run: 0.642, keep: 1.6, lift: 0.12,
+  edge: 1.9, wall: 2.4, wide: 0.0003, clip: 0.002757, rest0: 0.000002, bound: 0.004, smooth: 4.335, lead: 8,
+  lat: 9.6, brake: 7.143, scrub: 4.2, from: 5.5, full: 8.8, floor: 0.2,
 };
 
 /* how much of its pace one that waits gives up (waitFor) */
@@ -501,8 +501,10 @@ export class DriftBot {
     const lean = (plan.place[C.wrap(i0 + 3)] - plan.place[C.wrap(i0 - 3)]) / (6 * C.ds);
     const off = on.d - d;
     const pull = clamp(2 * H.damp * H.quick * (across - along * lean) + H.quick * H.quick * off, -6, 6);
-    const need = clamp(plan.line[iT] * v * v - pull, -11, 11);
-    const bend = need / Math.max(9, v * v);
+    /* less what a road that is tipped gives of it */
+    const tip = C.lean ? G * C.lean[i0] : 0;
+    const need = clamp(plan.line[iT] * v * v - pull - tip, -11, 11);
+    const bend = (need + tip) / Math.max(9, v * v);
 
     /* slip is the way it goes seen from the car: sliding a right hander the
      * car points right of its way, and that is a slip to the left, negative */
@@ -520,9 +522,12 @@ export class DriftBot {
     let steer = like;
     if (slide) {
       /* no further round than what is needed of it will hold it: a slide turns
-       * in whatever the hands say, less of it the less it hangs out */
-      const most = clamp(H.most + (dir * need - 5) * H.more, H.least, 1);
-      const ask = Math.min(most, Math.abs(want) * clamp(1 + miss * H.angle, 0.7, 1.4));
+       * in whatever the hands say, less of it the less it hangs out. By the
+       * bend and not by where the car is in it, or most of the way: a slide
+       * that is let go for a metre is not there for the rest of the bend */
+      const bear = dir * (plan.line[iT] * v * v - pull * H.share - tip);
+      const most = clamp(H.most + (bear - 5) * H.more, H.least, 1);
+      const ask = Math.min(most, Math.abs(want) * clamp(1 + (miss > 0 ? miss : Math.min(0, miss + H.dead)) * H.angle, H.low, 1.4));
       /* what the car would have to be turning at to come to that angle */
       const rate = have / Math.max(v, 4) + clamp(ask - out, -0.5, 0.5) * H.come;
       const held = dir * clamp(H.hold + (rate - dir * car.yawRate) * H.turn + (ask - out) * H.near, -1, 1);

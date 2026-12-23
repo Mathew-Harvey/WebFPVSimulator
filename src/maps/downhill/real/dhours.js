@@ -351,7 +351,7 @@ function station(B, K) {
   const { x, z, way } = RAIL;
   const up = back(way);
   const y = Math.max(...[-6, 0, 6].map((u) => K.ground.land(...spot(x, z, up, 0, u)))) + 0.6;
-  const hall = spot(x, z, up, -1.9, 0.2);
+  const hall = spot(x, z, up, -1.5, 0.2);
   block(B, K, ...hall, way, 12.6, 8.2, y, 6.6, { wall: 'dhWallStone', roof: 'dhTileGrey', rows: [3.4], skip: ['f'] });
   const main = spot(x, z, up, 9, 0.2);
   block(B, K, ...main, left(way), 17.2, 9.4, y + 0.4, 8.2, { wall: 'dhWallStone', roof: 'dhTileGrey', rows: [1, 4.6] });

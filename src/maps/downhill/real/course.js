@@ -408,7 +408,7 @@ export function realCourse(spec) {
   /* THE FLIGHTS a good rider makes of it, ridden once and written down
    * (scripts/downhill-run.js): where the riders the page sends are drawn. */
   const flights = (spec.flights || []).map((f) => ({
-    a: f[0], b: f[1], ha: surf(f[0]) + 0.05, hb: surf(f[1] + 1e-6) + 0.05, apex: f[2], kind: gaps.some((q) => q.s0 >= f[0] - 1 && q.s0 < f[1]) ? 'gap' : 'jump', name: '', floor: surf((f[0] + f[1]) / 2), depth: 1,
+    a: f[0], b: f[1], ha: Math.max(surf(f[0] - 1e-6), surf(f[0] - 0.06)) + 0.05, hb: surf(f[1] + 1e-6) + 0.05, apex: f[2], kind: gaps.some((q) => q.s0 >= f[0] - 1 && q.s0 < f[1]) ? 'gap' : 'jump', name: '', floor: surf((f[0] + f[1]) / 2), depth: 1,
   }));
   const rideH = (s) => {
     for (let i = 0; i < flights.length; i += 1) {

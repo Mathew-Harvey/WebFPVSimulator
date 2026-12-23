@@ -80487,3 +80487,36 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - LATENCY: a little less script a frame on a ride, nothing added in flight. By reading, not timed on a graphics card.
 - Known: `minigames-check drivecircuit` fails its judged run on The Hollow with no points, and `check:drive` 141 lines, both the drift rivals' driving on tight roads, which the drift thread is on.
 - Seen in the desktop build's own pictures, on a machine drawing in software: a race on a newly picked circuit came out from under its loading screen with the parked quad in the picture and the race's instruments over it. The loading screen went on the first pass of the loop, and that pass's draw had been held back by the GPU guard (or a frame cap), so the canvas still had the picture from before. It waits for a pass that drew. The same for the first frame of any map. LATENCY: one boolean a frame, no draw added.
+
+## 2026-12-23: Downhill has eight tracks copied from real ones, joined with the release branch
+
+- Asked: the owner, 00:50Z, at least eight famous tracks for the bikes with all but one behind Steam, and 00:56Z, "all our own tracks need to be amazing" and "make them perfect copies of existing famous tracks". A draft: no word for test, main or Steam. No physics, ABI or build change to the quad; the bike is not the plant.
+- Eight hills, measured: the line, the width, the lean and the height of every metre of trail, the ground and the woods beside it, the roads, lifts and houses and the far hills, from public laser surveys and OpenStreetMap (NOTICE has each). `scripts/downhill-tracks.py` packs them, `docs/real-downhill.md` is how one is made. Our own names on all of it. The town and the ridge stay, and do not count to the eight.
+- The bike on open ground: it leaves where the hill falls away and not at a mark, a bank holds a tyre, a hollow can be pumped, rough grass slows, and a rider thrown twice by one place is put down past it (it was four times, which on a hill of fifty corners was a quarter of an hour to the bottom).
+- Look: no hatching left on rock, boughs or chips. Dust off the back wheel, paler than its ground, and none of it near the lens.
+- Cost: every hill inside the budget on Medium and High by `/tmp` counting of draws and triangles over the whole ride (Medium 190 and 270 draws, 600k and 1,100k triangles, High 240 and 330, 1,000k and 1,300k); the far woods are drawn with a third of the faces and the crowd is capped at 110 on Medium.
+- What went wrong, and what found it:
+  - Gaps called a clear jump "cased" on every other run: the holes were read off the last flights written. They are read off the hill now.
+  - The replay from the helmet threw on every frame, on the pushed branch too: the film's rider had none of what only the bike knows. `minigames-check film` pressed the button and asked nothing of the picture; it asks now that the lens is on the rider and moving.
+  - `check:ride` had only ever been asked of the two drawn tracks. Asked of all ten it found a corner no careful rider could hold on Plan du Loup (a brake does not hold a bike there: a bank was dug, `berms` in the spec), a landing that threw the picture over (the lean waits for the legs now), and 128 lines in no language but English.
+  - Dust was clouds of brown with a line round them, which is a boulder.
+  - The teasers' lens stood behind the crowd: the sight it asks for knew the solids and nobody standing on them.
+- Thresholds, argued and not moved to pass: on a real hill the jumps alone are not a medal, because real tracks are corners; and the longest two are won inside the owner's three and a half minutes but a rider who does nothing but pedal takes 224 and 231 s. Making them shorter would have been a different hill.
+- LATENCY: nothing in the quad's flight path. A ride's frame has one more small buffer written for the dust, in a batch that was there already, and no pass, material or shader program added. Counted, not timed: no graphics card here.
+
+**The place checks now ask all ten hills** (`npm run check:downhill`, and
+`--only=ID` for one). They had only ever asked the two made up ones, and on
+the eight measured ones they found, all in the riders' way: crowns of seven
+trees hung over the trail at head height or under, two lift towers of the
+Kaiserhang's old lift stood in it, a corner of the station on Pic de l'Ours,
+and two stones. The trees go (`overhangs` in `real/forest.js`), a tower in the
+trail moves along its own rope to the first place beside it, the station is
+0.4 m further up, and a stone keeps its own width off. And one that was not a
+solid: the riders a pilot films took off from the FLOOR of a gap wherever the
+flight begins at the lip itself, through the wall of it, because the height
+they leave from was read at the far side of the step. On four hills.
+The check asks a measured hill at its own width, a hand wider than each solid,
+since at a coarse step a net's post a hand thick was found or missed by luck.
+Two of its rules are looser there and say why: a hill copied from a real one
+may have no gap at all, only jumps, and its boards are turned any way, which
+the point behind a sign cannot see.

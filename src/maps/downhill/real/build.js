@@ -41,7 +41,7 @@ import { person, rock } from '../build.js';
 import { Hill } from './hill.js';
 import { realGround } from './ground.js';
 import { spotsOf } from './spot.js';
-import { treeSolids, treesOf } from './forest.js';
+import { overhangs, treeSolids, treesOf } from './forest.js';
 import { gable } from './gable.js';
 import * as FURNITURE from './furniture.js';
 
@@ -100,8 +100,8 @@ function startHut(B, K) {
   const wide = Math.min(half * 2 - 0.2, 4);
   for (const [s, f] of [[0.72, 1], [-3.72, -1]]) {
     const q = at(s, 0);
-    B.slab('dhBanner', q.x, y + 2.35, q.z, way, 0.08, wide / 4 + 0.06, wide + 0.06, { name: 'start board' });
-    B.prints.push({ c: [q.x, q.z], face: [p.hx * f, p.hz * f], print: 'word', y: y + 2.38 + wide / 8, w: wide, h: wide / 4, d: 0.055 });
+    B.slab('dhBanner', q.x, y + 2.5, q.z, way, 0.08, wide / 4 + 0.06, wide + 0.06, { name: 'start board' });
+    B.prints.push({ c: [q.x, q.z], face: [p.hx * f, p.hz * f], print: 'word', y: y + 2.53 + wide / 8, w: wide, h: wide / 4, d: 0.055 });
   }
   /* the wand the clock starts on, and its box */
   const g = at(0.1, half - 0.5);
@@ -296,6 +296,19 @@ function lift(B, K, q) {
       const a = along(x, z);
       if (!on.some((o) => Math.abs(o.s - a.s) < 40)) {
         on.push({ ...a, h: sort === 2 ? 8 : 12 });
+      }
+    }
+  }
+  /* a tower the survey has in the trail stood beside it: along its own rope
+   * to the first place clear of the riders */
+  const nr = {};
+  const inWay = (x, z) => ground.find(x, z, nr) && Math.abs(nr.d) - nr.half < 1;
+  for (const t of on) {
+    for (let k = 1; k < 24 && inWay(t.x, t.z); k += 1) {
+      const by = Math.ceil(k / 2) * (k % 2 ? 0.5 : -0.5);
+      const [x, z] = [t.x + t.way[0] * by, t.z + t.way[1] * by];
+      if (!inWay(x, z)) {
+        Object.assign(t, { x, z, s: t.s + by });
       }
     }
   }
@@ -647,7 +660,7 @@ function litter(B, K) {
     B.litter.push({
       kind: 'stone', x, y: y - r * 0.3, z, sx: r * R.range(0.85, 1.25), sy: tall, sz: r * R.range(0.8, 1.1), spin: R.range(0, TAU), lean: R.range(-0.2, 0.2), leanX: R.range(-0.2, 0.2), tone,
     });
-    if (tall - r * 0.3 > 0.22) {
+    if (tall - r * 0.3 > 0.22 && !(ground.find(x, z, K.nr) && Math.abs(K.nr.d) < K.nr.half + r * 0.75)) {
       B.cap('dhRock', [x, y, z], [x, y + tall - r * 0.3 - r * 0.5, z], r * 0.75, { kind: 'wall', name: 'stone', draw: false });
     }
   };
@@ -790,7 +803,7 @@ export function buildReal(course, tones) {
   const beside = (x, z) => cells.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)) || [];
   K.beside = beside;
   const grow = () => {
-    trees = treesOf(course, ground, spec.woods || (() => 'spruce'));
+    trees = treesOf(course, ground, spec.woods || (() => 'spruce')).filter((t) => !overhangs(course, ground, t));
   };
   grow();
   K.spots = spotsOf(plot, lay, trees);
@@ -827,7 +840,7 @@ export function buildReal(course, tones) {
   const big = [...place.stones.map(([x, z, h]) => ({ x: x / 10, z: z / 10, h: h / 10, r: Math.max(0.5, h / 10 * R.range(0.7, 1.05)) })),
     ...(spec.boulders || []).map(([s, d, r, h]) => ({ ...at(s, d), r, h }))];
   for (const q of big) {
-    if (ground.find(q.x, q.z, K.nr) && Math.abs(K.nr.d) - K.nr.half < q.r * 0.9 + 0.1) {
+    if (ground.find(q.x, q.z, K.nr) && Math.abs(K.nr.d) - K.nr.half < q.r + 0.2) {
       continue;
     }
     rock(B, R, q.x, q.z, ground.hill(q.x, q.z), q.r, q.h, tones.boulder || 'dhRockGrey');

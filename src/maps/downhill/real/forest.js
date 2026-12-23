@@ -118,6 +118,27 @@ export function treesOf(course, ground, woods) {
   return out;
 }
 
+/* A tree whose boughs hang in the riders' way: somewhere under its crown is
+ * trail, with less than CLEAR between the two. */
+const CLEAR = 2.75;
+const ROUND = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
+export function overhangs(course, ground, t) {
+  const k = KINDS[t.kind];
+  const sugi = k.form === 'sugi';
+  const c = t.h * k.wide * (sugi ? 0.6 : 0.8) + 0.15;
+  const mid = t.y + (sugi ? t.h * k.from + c : t.h * 0.42 + c * 0.6);
+  const nr = {};
+  for (let r = 0.25; r < 1; r += 0.12) {
+    const low = mid - c * Math.sqrt(1 - r * r) - CLEAR;
+    for (const [x, z] of ROUND) {
+      if (ground.find(t.x + x * r * c, t.z + z * r * c, nr) && Math.abs(nr.d) < nr.half && low < course.rideH(nr.s)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /* Each a solid: a trunk to where its boughs start, and the thick of its
  * crown. A quad goes between any two and into neither. */
 export function treeSolids(B, trees) {

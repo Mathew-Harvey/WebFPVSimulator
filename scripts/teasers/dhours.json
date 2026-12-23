@@ -18,7 +18,8 @@
   {
    "at": 0.9675,
    "cam": "trackside",
-   "seconds": 2.2
+   "seconds": 2.2,
+   "side": "left"
   }
  ]
 }

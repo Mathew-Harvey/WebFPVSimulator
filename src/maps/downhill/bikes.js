@@ -141,8 +141,11 @@ export function buildRiders(look, R, low = false) {
   /* a hill's dust is its own earth's colour, and in the rain it is clods */
   const earth = R.course.spec && R.course.spec.look;
   const wet = Boolean(earth && earth.wet);
+  /* paler than what it came off, with that for its shade: the same colour as
+   * the ground, a puff with a line round it is a stone */
+  const pale = (hex) => new THREE.Color(hex).lerp(new THREE.Color(0xf6ead6), 0.4).getHex();
   const dust = new Smoke(THREE, look, {
-    max: low ? 90 : 200, life: wet ? 0.45 : 1.1, fill: town ? 0xd8d0c4 : (earth ? earth.loose : 0xd6b48c), shade: town ? 0xa8a094 : (earth ? earth.worn : 0xa88562), name: 'dust',
+    max: low ? 90 : 200, life: wet ? 0.45 : 1.1, fill: town ? 0xd8d0c4 : (earth ? pale(earth.loose) : 0xe2c8a6), shade: town ? 0xa8a094 : (earth ? earth.loose : 0xb8956e), name: 'dust',
   });
   group.add(dust.mesh);
 
@@ -452,14 +455,16 @@ export function buildRiders(look, R, low = false) {
       return;
     }
     const n = landed ? (low ? 3 : BURST) : 1;
-    const size = (0.1 + 0.09 * Math.min(1, v / 14) + 0.17 * dig + (landed ? 0.14 : 0)) * (0.5 + 0.5 * loose) * (wet ? 0.45 : 1);
+    const size = (0.1 + 0.09 * Math.min(1, v / 14) + 0.17 * dig + (landed ? 0.02 : 0)) * (0.5 + 0.5 * loose) * (wet ? 0.45 : 1);
     const back = -0.62;
     for (let i = 0; i < n; i += 1) {
       const h1 = hash01(t, k, 3 + i * 5);
       const h2 = hash01(t + 7, k, 11 + i * 5);
       const h3 = hash01(t + 13, k, 17 + i * 5);
       const out = side * dig * 5;
-      const wide = landed ? (h3 - 0.5) * 5 : 0;
+      /* a landing goes out flat to both sides: heaped up behind the wheel it
+       * was a boulder */
+      const wide = landed ? (i - (n - 1) / 2) * 3.4 + (h3 - 0.5) * 2 : 0;
       dust.put(t, bike.x + bike.hx * back, bike.y + 0.08, bike.z + bike.hz * back,
         bike.hx * v * 0.35 - bike.hz * (out + wide), bike.hz * v * 0.35 + bike.hx * (out + wide), size, h1, h2, h3);
     }

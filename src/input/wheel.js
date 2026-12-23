@@ -955,7 +955,10 @@ export class Wheel {
 
   /* ---------------------------------------------------- pushing it */
 
-  push(nm, k = 0, oil = 0) {
+  /* `buzz` is a tremble on top, N m, and `quick` how fast, radians a second.
+   * It is worked out where the wheel is told and not where the picture is
+   * drawn, so a slow frame does not make a slow kerb of it. */
+  push(nm, k = 0, oil = 0, buzz = 0, quick = 0) {
     if (!Number.isFinite(nm)) {
       this.calm();
       return;
@@ -963,6 +966,8 @@ export class Wheel {
     this.nm = nm;
     this.k = Number.isFinite(k) ? Math.min(0, k) : 0;
     this.oil = oil;
+    this.tremble = Number.isFinite(buzz) ? buzz : 0;
+    this.quick = quick;
     this.at = this.angle;
     const t = this.now();
     const gap = t - this.toldAt;
@@ -1013,6 +1018,9 @@ export class Wheel {
     const c = this.cfg;
     const g = c.strength * this.fade;
     let t = (this.nm + this.k * clamp(this.angle - this.at, -0.35, 0.35)) * g;
+    if (this.tremble) {
+      t += this.tremble * Math.sin((this.now() / 1000) * this.quick) * g;
+    }
     t -= this.rate * c.damp * this.fade;
     if (this.oil > 0) {
       /* the car's own steering damper: all of it on a tremble, and never so

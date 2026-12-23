@@ -2253,7 +2253,7 @@ export async function buildMap(shell, onProgress, options) {
     source: chosen.source,
     stats: () => ({
       source: chosen.source,
-      /* null on every map but the starter in the new art style: see src/render/sunworld.js. */
+      /* Null unless the new art style is on: see `dress`. */
       keptShadow: sunlight ? sunlight.stats() : null,
       drawn: drawnOn ? drawnOn.stats() : null,
       inView: inView ? inView.stats() : null,

@@ -486,6 +486,18 @@ function mark(o, surfaceOf) {
   return out;
 }
 
+/* The tiles as they were last drawn, for the next map: they are the same on
+ * every one, and drawing them is a third to a half of a second of a load. The
+ * texture on show holds these bytes anyway, so while a map is up this is not
+ * a second copy. */
+let page = null;
+function pageOf(size) {
+  if (!page || page.size !== size) {
+    page = { size, data: drawSurfaces(size) };
+  }
+  return page.data;
+}
+
 /*
  * Mark everything under `roots` that is still, and hand the toon materials
  * their tiles. `size` is a tile's side in texels, `sharp` the filtering along
@@ -497,7 +509,7 @@ export function drawWorld(renderer, roots, { size, sharp = 1, surfaceOf = () => 
     return null;
   }
   const t0 = performance.now();
-  const tile = new THREE.DataArrayTexture(drawSurfaces(size), size, size, N);
+  const tile = new THREE.DataArrayTexture(pageOf(size), size, size, N);
   tile.format = THREE.RedFormat;
   tile.type = THREE.UnsignedByteType;
   tile.wrapS = THREE.RepeatWrapping;

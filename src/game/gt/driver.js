@@ -71,6 +71,7 @@ const LIFTED = 0.47;
 const SLIDE = 0.055;
 const TAIL = 1.1;
 /* What can be shed off the line, where there is a bend to be held too, m/s2. */
+const SW = +(process.env.SW||1);
 const SHED = 9.6;
 /* The gap kept to the car in front, metres a metre a second: more of it on the
  * first lap, when there are ten of them in one corner. */
@@ -343,7 +344,7 @@ export class Driver {
 
     /* HOW MUCH OF THE CAR is used just now: the swing of a race, and, with
      * somebody close behind, the odd corner that goes wrong */
-    const swing = Math.sin(this.clock * 0.062 + this.phase) * 0.006 + Math.sin(this.clock * 0.171 + this.phase * 2.3) * 0.004;
+    const swing = Math.sin(this.clock * 0.062 + this.phase) * 0.006 * SW + Math.sin(this.clock * 0.171 + this.phase * 2.3) * 0.004 * SW;
     if (this.lost > 0) {
       this.lost -= dt;
     } else if (behind && gapB < 11 && v > 25 && this.rand() < dt * 0.03 * (1 - who.head)) {
@@ -369,9 +370,11 @@ export class Driver {
       const g = c && c.on ? wrap(c.s - me.s, L) : -99;
       const left = c ? (this.passSide > 0 ? room - c.d : room + c.d) : 0;
       if (g < -6.5) {
+        { const Q=(globalThis.WHY=globalThis.WHY||{}); Q.done=(Q.done||0)+1; }
         this.pass = 0;
         this.rest = 0.6;
       } else if (this.pass <= 0 || g > 45 || (g > 5 && left < 2) || (g > 5.2 && !parked && (bend > 0.012 || racePath().grade[(i + 12) % R.n] < -0.12))) {
+        { const w=this.pass <= 0?'time':g>45?'far':(g > 5 && left < 2)?'shut':'bend'; const Q=(globalThis.WHY=globalThis.WHY||{}); Q[w]=(Q[w]||0)+1; const K=w+'G'+(g<-3?'ahead':g<3?'beside':g<8?'near':'back'); Q[K]=(Q[K]||0)+1; }
         /* the door was shut, or the corner came first */
         this.pass = 0;
         this.rest = 1.6 + 2.4 * this.rand();
@@ -382,9 +385,9 @@ export class Driver {
       const closing = v - front.speed;
       const time = gapF / Math.max(6, v);
       const better = this.pace - (front.pace || 0);
-      const run = parked || closing > 0.5 || (time < 0.5 && better > 0.003) || front.speed < 20;
+      const run = parked || closing > 0.5 || (time < +(process.env.TI||0.5) && better > 0.003) || front.speed < 20;
       const steep = racePath().grade[(i + 12) % R.n] < -0.1;
-      if (parked || (run && !steep && !(calm && me.dist < 420) && time < 0.45 + 0.7 * who.nerve && gapF > 4 && bend < 0.0075 && (toCorner > 25 + v * 0.5 || closing > 6))) {
+      if (parked || (run && !steep && !(calm && me.dist < 420) && gapF < 8 + 4 * who.nerve + Math.max(0, closing) * +(process.env.CL||2.5) && gapF > 4 && bend < 0.0075 && (toCorner > 25 + v * 0.5 || closing > 6))) {
         /* the inside of what comes next, unless they are already there */
         const inside = dir || 1;
         const roomIn = inside > 0 ? room - front.d : room + front.d;

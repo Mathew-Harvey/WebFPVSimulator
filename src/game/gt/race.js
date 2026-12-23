@@ -61,7 +61,7 @@ export const LEVELS = [
   ['beginner', 'Beginner'], ['club', 'Club'], ['regional', 'Regional'], ['state', 'State'], ['national', 'National'],
   ['international', 'International'], ['pro', 'Pro'], ['elite', 'Elite'], ['alien', 'Alien'],
 ].map(([id, name], i, l) => ({
-  id, name, lap: QUICKEST + STEP * (l.length - 1 - i), spread: 0.055 - 0.0045 * i,
+  id, name, lap: QUICKEST + STEP * (l.length - 1 - i), spread: [0.1, 0.075, 0.06, 0.05, 0.042, 0.036, 0.03, 0.025, 0.02][i],
 }));
 /* Where the four there used to be are now: by the laps they did, and not by
  * what they were called. */
@@ -252,7 +252,10 @@ export class Race {
       /* and where a lap is a race, not so near: with the quickest gone from
        * the front there would be twenty kilometres and nobody to pass */
       const share = this.L > 9000 ? Math.max(0, Math.min(1, tidy + ((i * 5) % 11) / 11 - 0.5)) : tidy;
-      const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * share) + (this.rand() - 0.5) * 0.008);
+      /* and nobody's qualifying is exactly what they are worth, which is what
+       * gives them each other to pass */
+      const worth = Math.max(0, Math.min(1, share + (this.rand() - 0.5) * +(process.env.JI||0.4)));
+      const pace = Math.min(1, paceFor(this.R.id, level.lap + level.spread * worth));
       const slot = slots.shift();
       const c = this.add({
         id: own && own.id ? own.id : `bot${i}`, name: own && own.name ? own.name : who.name, spec, slot, bot: new Driver(spec, who, pace, (o.seed || 1) * 77 + i), livery: i + 1, k: own ? own.k : i,

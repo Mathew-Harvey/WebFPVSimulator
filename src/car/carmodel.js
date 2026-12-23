@@ -595,7 +595,8 @@ export class CarModel {
       const push = (A.push * A.load + B.push * B.load) / (A.load + B.load + 1);
       const lean = Math.min(1, Math.abs(this.accY) / (G * 1.2));
       const let0 = 1.12 + s.tcSide * (1 - this.aids.tc) - 0.22 * lean;
-      const cut = clamp((push - let0) / 0.3, 0, 1);
+      /* (straight on, and out of the gravel, the one above is all there is) */
+      const cut = clamp((push - let0) / 0.3, 0, 1) * Math.min(1, lean * 2.4);
       this.tcCut += (cut - this.tcCut) * Math.min(1, dt * (cut > this.tcCut ? 40 : 5));
       throttle *= 1 - this.tcCut;
     }

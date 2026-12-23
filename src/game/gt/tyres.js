@@ -42,27 +42,27 @@ const START = 50;
 const AIR = 22;
 /* Joules for a degree, of the tread and of what it is on. */
 const TREAD = 5200;
-const CARCASS = 30000;
+const CARCASS = 24000;
 /* Of the work of sliding, what stays in the rubber and not in the road. */
-const KEPT = 0.62;
+const KEPT = 0.95;
 /* And the most that can be, watts: past it the rubber is left on the road
  * and in the air, hot, and what is under it is no warmer for it. */
 const SMEAR = 24000;
 /* From the rolling, for each newton carried and metre rolled. */
-const FLEX = 0.0085;
+const FLEX = 0.016;
 /* Watts for a degree over the air: standing, and for each m/s. */
 const STILL = 26;
-const WIND = 1.2;
+const WIND = 2.1;
 /* Watts for a degree between the two. */
-const THROUGH = 210;
+const THROUGH = 260;
 
 /* The window, and what is left of the grip outside it. */
-const COLD = 74;
+const COLD = 68;
 const HOT = 106;
 export function warmOf(t) {
   if (t < COLD) {
-    const e = Math.min(1, (COLD - t) / 45);
-    return 1 - 0.06 * e * (2 - e);
+    const e = Math.min(1, (COLD - t) / 30);
+    return 1 - 0.06 * e * e * (3 - 2 * e);
   }
   if (t > HOT) {
     const e = Math.min(1, (t - HOT) / 60);
@@ -109,6 +109,6 @@ export class Tyres {
 
   state(i) {
     const t = this.at[i] * 0.75 + this.in[i] * 0.25;
-    return t < COLD - 8 ? -1 : (t <= HOT ? 0 : (t < HOT + 18 ? 1 : 2));
+    return t < COLD - 4 ? -1 : (t <= HOT ? 0 : (t < HOT + 18 ? 1 : 2));
   }
 }

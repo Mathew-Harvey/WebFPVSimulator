@@ -47,10 +47,14 @@ import { drivenOf } from '../src/maps/gtring/driven.js';
 import { GT3_CARS, GT3_ORDER, GT3_VOICE } from '../src/car/specs-gt3.js';
 import { CarModel, CAR_STEP } from '../src/car/carmodel.js';
 import { VOICES } from '../src/car/carsound.js';
-import { Race, LEVELS, wallsOf } from '../src/game/gt/race.js';
+import {
+  Race, LEVELS, LEVELS_WERE, wallsOf, paceFor, stepFor,
+} from '../src/game/gt/race.js';
 import { Driver, DRIVERS } from '../src/game/gt/driver.js';
 import { Hands } from '../src/game/gt/hands.js';
-import { AIDS, Nowhere, assist, mind, Wheel, LEAD, FEET } from '../src/game/gt/help.js';
+import {
+  AIDS, HELP_WERE, MANUAL, Nowhere, assist, mind, Wheel, LEAD, FEET,
+} from '../src/game/gt/help.js';
 import { speedsFor } from '../src/game/gt/line.js';
 import { fmt } from '../src/game/gt/hud.js';
 import { Tyres, warmOf } from '../src/game/gt/tyres.js';
@@ -386,7 +390,7 @@ async function cars() {
     const spec = GT3_CARS[id];
     const m = new CarModel(spec, { ground: flat });
     m.reset({ x: 0, z: 0, hx: 1, hz: 0, speed: 0 });
-    Object.assign(m.aids, AIDS[1]);
+    Object.assign(m.aids, AIDS[2]);
     m.auto = true;
     const I = {
       throttle: 1, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
@@ -467,11 +471,11 @@ async function cars() {
   };
   let broke = '';
   for (const id of GT3_ORDER) {
-    const race = new Race({ laps: 9, bots: 3, level: 3, seed: 5, player: { car: id, slot: 0 } });
+    const race = new Race({ laps: 9, bots: 3, level: 8, seed: 5, player: { car: id, slot: 0 } });
     const I = {
       throttle: 0, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
     };
-    Object.assign(race.player.model.aids, AIDS[2]);
+    Object.assign(race.player.model.aids, AIDS[MANUAL]);
     race.player.model.auto = false;
     let next = 0;
     for (let t = 0; t < 60 && !broke; ) {
@@ -500,7 +504,7 @@ async function cars() {
 
   /* the same hands are the same lap */
   const lap = () => {
-    const race = new Race({ laps: 2, bots: 6, level: 1, seed: 21 });
+    const race = new Race({ laps: 2, bots: 6, level: 4, seed: 21 });
     for (let i = 0; i < 60 * 60; i += 1) {
       race.step(1 / 60);
       race.events.length = 0;
@@ -529,6 +533,8 @@ function person({
   const W = new Wheel();
   const lost = new Nowhere();
   Object.assign(m.aids, AIDS[help]);
+  c.easy = help === 0;
+  c.tyres.steady = c.easy;
   m.auto = true;
   /* and nobody hurls a car with little help down twenty kilometres of road
    * eight metres wide the way they do round a lap they know */
@@ -655,18 +661,22 @@ async function hands() {
       const m = Math.ceil(LONG / 2);
       const quick = (o, most) => o.laps.length === lapsOf && o.laps[lapsOf - 1] < T * most && o.laps[lapsOf - 1] > T;
       check(`keys and Full help get round in ${n}`, quick(a, 1.2) && a.spins === 0 && a.walls <= 1 && a.offs <= 2 * m, told(a));
-      const b = person({ help: 1, who: 'keys', car, laps: lapsOf });
+      const s = person({ help: 1, who: 'keys', car, laps: lapsOf });
+      check('keys and Steering help too', quick(s, 1.3) && s.spins <= m && s.walls <= 2 * m, told(s));
+      const b = person({ help: 2, who: 'keys', car, laps: lapsOf });
       check('keys and Some help too', quick(b, 1.4) && b.spins <= 2 * m && b.walls <= 2 * m, told(b));
-      const c = person({ help: 2, who: 'radio', car, laps: lapsOf });
+      const c = person({ help: MANUAL, who: 'radio', car, laps: lapsOf });
       /* nothing helps this one, on a road it has seen once: a wall every
        * kilometre and a half of it, at the most */
       check('and a radio with none', quick(c, 1.3) && c.spins <= 2 * m && c.walls <= Math.max(4, Math.ceil((R.length * lapsOf) / 1500)), told(c));
       continue;
     }
     check(`keys and Full help get round in ${n}`, a.laps.length === 2 && a.laps[1] < 74 && a.laps[1] > 62 && a.spins === 0 && a.walls === 0 && a.offs <= 2, told(a));
-    const b = person({ help: 1, who: 'keys', car });
+    const s = person({ help: 1, who: 'keys', car });
+    check('keys and Steering help too', s.laps.length === 2 && s.laps[1] < 77 && s.spins === 0 && s.walls <= 1, told(s));
+    const b = person({ help: 2, who: 'keys', car });
     check(`keys and Some help too`, b.laps.length === 2 && b.laps[1] < 80 && b.spins <= 1 && b.walls <= 1, told(b));
-    const c = person({ help: 2, who: 'radio', car });
+    const c = person({ help: MANUAL, who: 'radio', car });
     check(`and a radio with none`, c.laps.length === 2 && c.laps[1] < 74 && c.spins <= 1 && c.walls <= 1, told(c));
   }
   /* the least a person can do: hold the throttle and nothing else */
@@ -692,7 +702,7 @@ async function parked() {
    * run into from behind as it slows may be pushed on: a knock, no more */
   const R = ring();
   for (const [name, slot, at] of [['on the grid', 2, 0], ['on the grid further back', 6, 0], ['out on the road', 9, R.length * 0.26]]) {
-    const race = new Race({ laps: 9, level: 2, bots: 11, seed: 3, player: { car: 'shiden', slot } });
+    const race = new Race({ laps: 9, level: 6, bots: 11, seed: 3, player: { car: 'shiden', slot } });
     const p = race.player;
     let hard = 0;
     let put = at === 0;
@@ -719,7 +729,7 @@ async function duel() {
   const places = [];
   for (const seed of MAP.real ? [4, 9] : [4, 9, 12, 17]) {
     const o = person({
-      help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 0, laps: RACE, seed,
+      help: 0, who: 'keys', car: GT3_ORDER[seed % 4], practice: false, bots: 11, level: 1, laps: RACE, seed,
     });
     places.push(o.place);
     check(`a race against the Club finishes`, o.laps.length === RACE && o.race.player.done, `P${o.place} of 12, ${told(o)}`);
@@ -727,8 +737,8 @@ async function duel() {
   check('and somebody with the hang of it is near the front, not alone there', places.every((p) => p <= 7), `P${places.join(', P')}`);
 }
 
-/* A first race, by people who cannot drive: all the help and the Club, which
- * is what the garage opens on. Holding the go key and nothing else used to
+/* A first race, by people who cannot drive: all the help and the slowest of
+ * the rivals, which is what the garage opens on. Holding the go key and nothing else used to
  * win it on the long circuits. */
 async function first() {
   const seeds = LONG > 5 ? [4] : [4, 9];
@@ -738,7 +748,7 @@ async function first() {
   const say = (l) => l.map((o) => `P${o.place}, ${told(o)}`).join('; ');
   const idle = go({ asleep: true });
   check('the go key held and nothing else gets home', idle.every((o) => o.race.player.done), say(idle));
-  /* the twenty kilometres are one lap, and the Club is well strung out */
+  /* the twenty kilometres are one lap, and the field is well strung out */
   check('and is nowhere near winning', idle.every((o) => o.place >= (LONG > 5 ? 4 : 6)), idle.map((o) => `P${o.place}`).join(', '));
   const some = go({ first: true });
   check('somebody on their first go gets home, and without a wall every lap', some.every((o) => o.race.player.done && o.walls <= RACE * Math.max(1, Math.ceil(LONG))), say(some));
@@ -824,7 +834,190 @@ async function rivals() {
     best.push(await bots(l));
   }
   check('each level is quicker than the last', best.every((b, i) => !i || b < best[i - 1]), best.map((b) => b.toFixed(1)).join(', '));
-  check('and the quickest is no quicker than the car', best[3] > Math.min(...GT3_ORDER.map((id) => speedsFor(GT3_CARS[id], 1).time)) - 0.5, `${best[3].toFixed(2)} s`);
+  /* each step is as far from the last as every other, near enough: a race is
+   * a race, and the quickest lap of one is somebody's luck with the traffic */
+  const gaps = best.slice(1).map((b, i) => ((best[i] - b) / best[0]) * 100);
+  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  check('and by as much each time', Math.min(...gaps) > mean * 0.45 && Math.max(...gaps) < mean * 1.6, `${gaps.map((g) => g.toFixed(1)).join(', ')} in a hundred`);
+  check('and the quickest is no quicker than the car', best.at(-1) > Math.min(...GT3_ORDER.map((id) => speedsFor(GT3_CARS[id], 1).time)) - 0.5, `${best.at(-1).toFixed(2)} s`);
+}
+
+/* A field of twelve is a race and not a crash: who touches whom, how hard, and
+ * whether a quick driver at the back of it gets to the front all the same. */
+async function pack() {
+  const hits = [];
+  let hardest = 0;
+  let passes = 0;
+  for (const level of [1, 4, 8]) {
+    for (const seed of LONG > 5 ? [4] : [4, 5]) {
+      const race = new Race({
+        laps: RACE, level, bots: 11, seed: seed * 7 + level, shuffle: seed * 3 + level,
+      });
+      let n = 0;
+      while (!race.finished() && race.t < 400 * LONG) {
+        race.step(1 / 60);
+        for (const e of race.events) {
+          if (e.kind === 'hit' && e.other && e.hard > 1.5) {
+            n += 1;
+            hardest = Math.max(hardest, e.hard);
+          }
+          passes += e.kind === 'place' && race.clock > 20 && e.to < e.from ? 1 : 0;
+        }
+        race.events.length = 0;
+      }
+      hits.push(n);
+    }
+  }
+  const mean = hits.reduce((a, b) => a + b, 0) / hits.length;
+  check('a race goes by with hardly a touch', mean < 5, `${hits.join(', ')} knocks over a metre and a half a second, ${mean.toFixed(1)} a race`);
+  check('and none of them a crash', hardest < 9, `${hardest.toFixed(1)} m/s the hardest`);
+  check('and they still pass one another', passes >= hits.length * 2, `${(passes / hits.length).toFixed(1)} a race after the first twenty seconds`);
+  if (LONG > 5) {
+    return;
+  }
+  /* somebody as good as the best of them, ninth on the Club's grid */
+  const ends = [];
+  for (const seed of [3, 8]) {
+    const race = new Race({
+      laps: 4, level: 1, bots: 11, seed,
+    });
+    const c = race.cars.find((q) => q.slot === 8);
+    c.bot.pace = paceFor(R0().id, 1.01);
+    c.pace = c.bot.pace;
+    while (!c.done && race.t < 900) {
+      race.step(1 / 60);
+      race.events.length = 0;
+    }
+    ends.push(c.place);
+  }
+  check('a much quicker driver gets through them from ninth', ends.every((p) => p <= 3), `P${ends.join(', P')} after four laps`);
+}
+const R0 = () => ring();
+
+/* The pedals and the back tyres, by themselves on a flat road. */
+function grip() {
+  if (MAP.real) {
+    return;
+  }
+  for (const id of GT3_ORDER) {
+    const spec = GT3_CARS[id];
+    const m = new CarModel(spec, { ground: flat });
+    const I = {
+      throttle: 0, brake: 1, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    m.reset({ speed: 78 });
+    m.auto = true;
+    const at = {};
+    while (m.speed > 12) {
+      m.step(CAR_STEP, I);
+      for (const v of [250, 100]) {
+        if (!at[v] && m.speed <= v / 3.6) {
+          at[v] = -m.accX / 9.81;
+        }
+      }
+    }
+    /* What a GT3 car on slicks and iron discs is said to pull: two to two and
+     * a half g from high speed with the wing on it, and one and a half to one
+     * point seven once it is slow and there is none (the owner's own brief).
+     * The other end of it is measured: 200 to a stop in 68 to 95 m,
+     * scripts/gt-bench.js. It was over three. */
+    check(`${spec.name} brakes like one`, at[250] > 2 && at[250] < 2.5 && at[100] > 1.5 && at[100] < 1.7, `${two(at[250])} g at 250, ${two(at[100])} g at 100`);
+    /* the front goes first, and with the ABS off it does go */
+    m.reset({ speed: 40 });
+    m.aids.abs = 0;
+    let front = 0;
+    let back = 0;
+    for (let t = 0; t < 1; t += CAR_STEP) {
+      m.step(CAR_STEP, I);
+      front = front || (m.wheels[0].omega < 1 ? t : 0);
+      back = back || (m.wheels[2].omega < 1 ? t : 0);
+    }
+    check('and with no ABS the front locks, and first', front > 0 && (!back || front < back), `front at ${two(front)} s, back ${back ? `at ${two(back)}` : 'never'}`);
+
+    /* a bend at ninety, and then all the gas there is: what the car does
+     * sideways, with each of the helps and with none */
+    const thrown = (aids, g, v = 25) => {
+      m.reset({ speed: v });
+      Object.assign(m.aids, aids);
+      I.brake = 0;
+      let st = 0;
+      for (let t = 0; t < 4; t += CAR_STEP) {
+        st = Math.max(0, Math.min(1, st + (g * 9.81 - Math.abs(m.accY)) * 0.06 * CAR_STEP));
+        I.steer = st;
+        I.throttle = Math.max(0, Math.min(1, (v - m.speed) * 0.8 + 0.15));
+        m.step(CAR_STEP, I);
+      }
+      I.throttle = 1;
+      let most = 0;
+      for (let t = 0; t < 3; t += CAR_STEP) {
+        m.step(CAR_STEP, I);
+        most = Math.max(most, m.speed > 4 ? Math.abs(m.slip) * (180 / Math.PI) : 0);
+      }
+      I.throttle = 0;
+      I.brake = 1;
+      return most;
+    };
+    const bare = { ...AIDS[MANUAL], steer: 0 };
+    const weak = Math.max(thrown(bare, 1.25), thrown(bare, 1.4), thrown(bare, 1.25, 17));
+    const strong = Math.max(thrown({ ...AIDS[2], steer: 0 }, 1.25), thrown({ ...AIDS[0], steer: 0 }, 1.25));
+    const none = thrown({ ...bare, tc: 0 }, 1.25, 17);
+    check('flat out in a bend, traction control holds it', weak < 20 && strong < 8 && strong < weak, `${weak.toFixed(0)} degrees with the car's own, ${strong.toFixed(0)} with more`);
+    check('and without it, it goes round', none > 60, `${none.toFixed(0)} degrees`);
+  }
+}
+
+/* The lights: a foot that was flat before they went out, one that was ready,
+ * and one that waited for them. */
+function start() {
+  if (MAP.real) {
+    return;
+  }
+  const away = (car, before, easy) => {
+    const race = new Race({
+      laps: 2, bots: 0, level: 0, seed: 3, player: { car, slot: 0 },
+    });
+    const c = race.player;
+    const m = c.model;
+    Object.assign(m.aids, AIDS[easy ? 0 : MANUAL]);
+    c.easy = easy;
+    c.tyres.steady = easy;
+    const I = {
+      throttle: before, brake: 0, steer: 0, hand: 0, clutch: 0, shift: 0,
+    };
+    while (race.phase === 'grid') {
+      race.step(1 / 120, I);
+    }
+    const { x, z } = m;
+    while (race.clock < 3) {
+      I.throttle = race.clock > 0.2 ? 1 : before;
+      race.step(1 / 120, I);
+    }
+    return Math.hypot(m.x - x, m.z - z);
+  };
+  for (const car of GT3_ORDER) {
+    const flatOut = away(car, 1, false);
+    const ready = away(car, 0.6, false);
+    const waited = away(car, 0, false);
+    const helped = away(car, 1, true);
+    check(`${GT3_CARS[car].name}: flat before the lights go out is a bad start`, flatOut < ready - 6 && flatOut < waited - 4 && flatOut > 15, `${flatOut.toFixed(0)} m in three seconds, ${ready.toFixed(0)} off half a pedal, ${waited.toFixed(0)} for a key pressed when they went`);
+    check('and not with Full help', helped > ready - 4, `${helped.toFixed(0)} m`);
+  }
+}
+
+/* The steps of rival and of help, as lists: what was picked before there were
+ * as many still means what it did, and a race says which to try next. */
+function steps() {
+  check('eight to ten steps of rival, by names of their own', LEVELS.length >= 8 && LEVELS.length <= 10 && new Set(LEVELS.map((l) => l.id)).size === LEVELS.length && new Set(LEVELS.map((l) => l.name)).size === LEVELS.length, LEVELS.map((l) => l.name).join(', '));
+  const by = LEVELS.slice(1).map((l, i) => LEVELS[i].lap - l.lap);
+  check('as far apart as one another', Math.max(...by) - Math.min(...by) < 1e-9, `${(by[0] * 100).toFixed(1)} in a hundred of a lap`);
+  check('and the four there were are four of them, in order', LEVELS_WERE.length === 4 && LEVELS_WERE.every((l, i) => LEVELS[l] && (!i || l > LEVELS_WERE[i - 1])));
+  check('and the three helps are three of the four', HELP_WERE.join() === `0,2,${MANUAL}` && AIDS.length === MANUAL + 1 && FEET.length === AIDS.length && Object.values(LEAD).every((l) => l.length === AIDS.length && l.every((k, i) => !i || k <= l[i - 1])));
+  const worst = Math.max(...LEVELS.map((l) => Math.abs(1 - paceFor('gtring', 1 + (l.lap - 1)) - (1 - paceFor('gtring', l.lap)))));
+  check('a pace is a pace', worst === 0 && paceFor('gtring', 1) === 1 && paceFor('somewhere else', 1.1) < 1);
+  check('winning is the next step up', stepFor(2, 100, 100) === 3 && stepFor(LEVELS.length - 1, 100, 100) === LEVELS.length - 1);
+  check('winning by a mile is two', stepFor(2, 95, 100) === 4);
+  check('a place in the middle is the right step', stepFor(3, 101.4, 100) === 3, String(stepFor(3, 101.4, 100)));
+  check('and being left behind is a step or two down, and never off the end', stepFor(5, 108, 100) === 3 && stepFor(0, 130, 100) === 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1021,12 +1214,12 @@ async function rules() {
 async function room() {
   /* two pages: one drives five of the bots, each shows the other its cars */
   const A = new Race({
-    laps: 1, level: 1, bots: 5, seed: 3, goIn: 6, player: { car: 'shiden', slot: 6 },
+    laps: 1, level: 4, bots: 5, seed: 3, goIn: 6, player: { car: 'shiden', slot: 6 },
   });
   A.player.slot = 6;
   A.toGrid(A.player);
   const B = new Race({
-    laps: 1, level: 1, bots: 0, seed: 3, goIn: 6, player: { car: 'okami', slot: 0 },
+    laps: 1, level: 4, bots: 0, seed: 3, goIn: 6, player: { car: 'okami', slot: 0 },
   });
   B.player.slot = 5;
   B.toGrid(B.player);
@@ -1194,7 +1387,7 @@ async function film() {
     },
   };
   const race = new Race({
-    laps: 1, bots: 3, level: 1, seed: 6,
+    laps: 1, bots: 3, level: 4, seed: 6,
   });
   at.push(...race.cars);
   const log = new Log(fake, 120);
@@ -1239,7 +1432,7 @@ function tyres() {
   for (const car of GT3_ORDER) {
     /* a lap and a bit at a rival's pace, on this circuit's own bends */
     const race = new Race({
-      laps: 2, practice: true, bots: 0, level: 3, seed: 4, player: { car },
+      laps: 2, practice: true, bots: 0, level: 8, seed: 4, player: { car },
     });
     const c = race.player;
     const d = new Driver(c.spec, { ...DRIVERS[0], name: 'x' }, 0.97, 5);
@@ -1249,15 +1442,20 @@ function tyres() {
     const heat = new Tyres(c.model);
     let most = 0;
     let least = 1;
-    for (let f = 0; f < 60 * 100; f += 1) {
+    const cold = c.model.wheels[2].warm;
+    const said = heat.state(2);
+    let right = 0;
+    for (let f = 0; f < 60 * 160; f += 1) {
       race.step(1 / 60, null);
       race.events.length = 0;
       heat.step(1 / 60);
+      const now = Math.min(...c.model.wheels.map((w) => w.warm));
+      right = right || (now > 0.985 ? f / 60 : 0);
       most = Math.max(most, ...heat.at);
-      for (const w of c.model.wheels) {
-        least = Math.min(least, w.warm);
-      }
+      /* from the second lap on */
+      least = f > 60 * 100 ? Math.min(least, now) : 1;
     }
+    check(`${car}: it starts cold, says so, and is felt`, said === -1 && cold < 0.97 && cold > 0.93 && right > 15 && right < 110, `${((1 - cold) * 100).toFixed(1)}% of the grip missing on the grid, right after ${right.toFixed(0)} s`);
     check(`${car}: driven well, its tyres stay where they hold`, least > 0.985 && most > 78 && most < 125, `${(least * 100).toFixed(1)}% of the grip at the least, ${most.toFixed(0)} degrees at the most`);
   }
   /* and thrown at a long bend for half a minute, they do not */
@@ -1279,6 +1477,9 @@ function tyres() {
     }
     return g;
   };
+  /* from a set that is right, and not one off the rack */
+  heat.at.fill(85);
+  heat.in.fill(85);
   const fresh = go(4, 1.6, 36);
   const worn = go(30, 1.6, 36);
   check('slid round one long bend they go off', heat.state(0) === 2 && m.wheels[0].warm < 0.97 && worn < fresh, `${heat.at[0].toFixed(0)} degrees, ${fresh.toFixed(3)} g then ${worn.toFixed(3)}`);
@@ -1287,7 +1488,20 @@ function tyres() {
   check('and they come back when they are let be', heat.state(0) <= 0 && m.wheels[0].warm > 0.995, `${heat.at[0].toFixed(0)} degrees after fourteen seconds`);
   heat.at.fill(NaN);
   heat.reset();
-  check('and a new race is a new set', heat.at.every((t) => t === heat.at[0]) && m.wheels.every((w) => w.warm > 0.99));
+  check('and a new race is a new set', heat.at.every((t) => t === heat.at[0]) && m.wheels.every((w) => w.warm === warmOf(heat.at[0])));
+  /* a rival's are the same tyres, and all the help's are always right */
+  const race = new Race({ laps: 1, level: 4, bots: 2, seed: 4, player: { car: 'shiden', slot: 2 } });
+  const b = race.cars.find((c) => c.bot);
+  check('the rivals start on cold ones too', b.model.wheels[0].warm === warmOf(b.tyres.at[0]) && b.model.wheels[0].warm < 0.97 && b.model.wheels[0].warm === race.player.model.wheels[0].warm);
+  const was = b.tyres.at[2];
+  while (race.clock < 30) {
+    race.step(1 / 60);
+    race.events.length = 0;
+  }
+  check('and theirs warm as they go', b.tyres.at[2] > was + 5, `${was.toFixed(0)} degrees, then ${b.tyres.at[2].toFixed(0)}`);
+  heat.steady = true;
+  heat.reset();
+  check('and with Full help they are at their best from the first', m.wheels.every((w) => w.warm === 1));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1330,7 +1544,7 @@ function gravel() {
         x: R.x[q.i] - R.hz[q.i] * q.d, z: R.z[q.i] + R.hx[q.i] * q.d, hx: R.hx[q.i], hz: R.hz[q.i], speed,
       });
       m.auto = true;
-      Object.assign(m.aids, AIDS[2]);
+      Object.assign(m.aids, AIDS[MANUAL]);
       for (const w of m.wheels) {
         w.warm = 0.935;
       }
@@ -1355,7 +1569,7 @@ function gravel() {
 /* ------------------------------------------------------------------ */
 
 const PARTS = {
-  gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, rules, room, film,
+  gravel, tyres, road, place, cars, hands, plans, parked, duel, first, rivals, pack, grip, start, steps, rules, room, film,
 };
 
 if (part) {

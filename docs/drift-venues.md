@@ -55,6 +55,11 @@ that, in the order it is easiest done.
    | `tones` | `dark`, `pale`, `dry`: where the photograph's brightness is wood, dust, straw |
    | `margin`, `apart` | how far past the road the fine heights go (190 m) and how far apart they are (4 m) |
    | `bumps` | how long a bump may be and still be smoothed out of the road, m |
+   | `fine` | True: the United States' laser heights, a metre a cell, and its photograph 0.4 m a pixel, from the services they are kept on. The photograph's fails about one time in two; what came is kept, so run it again |
+   | `sharp` | 'line': the fine photograph for the line's edges only, and the tiled one for the ground |
+   | `line`, `astray` | the road traced by hand, [x, z, half width], and where the map of the world goes another way |
+   | `sea`, `tide`, `ponds`, `isles` | what is lower than `sea` is the sea's bed; how high the water is; still waters [height, x, z, ...] and what stands out of them |
+   | `ground` | one letter for all of the ground the hand's `cover` does not name, with no photograph asked |
 
    LOOK at `/tmp/look/dr<short>-road.png`: red and green are the edges found,
    over the photograph, numbered in metres round. They must lie on the painted
@@ -146,7 +151,8 @@ it and nothing in front.
 `box`, `face`, `sheet`, `bar`, `post`, `truss`, `roof('gable'|'hip'|'shed')`,
 `window`, `door`, `inset`, `folds`, `print`. Pass `{ solid: false }` to what
 nobody can hit, and `{ fine: true }` to what is only worth drawing near by and
-never on Low. `print` puts one of the page of prints on a wall: `tengu`,
+never on Low, `'far'` to what is drawn at any distance and not on Low, `'mid'` to
+what Low draws a quarter of a kilometre off and no further. `print` puts one of the page of prints on a wall: `tengu`,
 `shiden`, `raiko`, `okami`, `fly`, `petal`, `bolt`, `wave`, `check`, `chevL`,
 `chevR`, `stripe` (two to a row, 4 by 1) and `ring`, `one`, `two`, `ringS`, whose
 words are the place's own `words`.

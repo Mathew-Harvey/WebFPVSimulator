@@ -11,7 +11,13 @@
  *   venue    it is one: no pit lane, stands or gantry but its own
  *   sky      one of ../downhill/light.js SKIES, or a sky of its own
  *   woods    how tall its trees are, how far apart, and which
- *   tones    what its ground is painted with, over ./venuepaint.js TONES
+ *            `reach`: for each preset, how near a tree is drawn whole
+ *            (`near`, `close`), how far off it is drawn at all (`far`), and
+ *            the `square` they are drawn by
+ *   wide     for a place kilometres long: how many times bigger than a small
+ *            one's the squares are that it is drawn by
+ *   tones    what its ground is painted with, over ./venuepaint.js TONES;
+ *            `cut: false` where what is steep is not cut rock
  *   words    what is lettered on its boards: `ring` over the start, `short` on
  *            a small one, `straight`, `one` and `two` on long ones
  *   names    [metres round the lap, name] of its corners

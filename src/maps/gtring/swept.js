@@ -931,17 +931,24 @@ const NAVY = '#223a70';
  * THE CORNERS' NAMES on their boards and THE PAINT ON THE ROAD, on one page
  * drawn here. The boards are paper on navy and the paint is rolled on by
  * hand: broken up, no two letters square. Returns { meshes, dispose }.
+ *
+ * The page is drawn at half the size on Low, and four across once there are
+ * more names than two dozen: a long circuit has eighty, and a page taller
+ * than 4096 is one some phones cannot hold.
  */
 export function wordMeshes(B, cel, low) {
   const names = [...new Set(B.names.map((n) => n.text))];
-  const cols = 2;
+  const cols = names.length > 24 ? 4 : 2;
   const cw = 512;
   const ch = 128;
   const rows = Math.ceil(names.length / cols) + CHALK.length / cols;
+  const fine = low ? 0.5 : 1;
+  const tall = ch * rows;
   const c = document.createElement('canvas');
-  c.width = cw * cols;
-  c.height = ch * rows;
+  c.width = cw * cols * fine;
+  c.height = tall * fine;
   const g = c.getContext('2d');
+  g.scale(fine, fine);
   let seed = 4211;
   const R = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -996,8 +1003,8 @@ export function wordMeshes(B, cel, low) {
   tex.anisotropy = low ? 2 : 8;
   const cell = (i, top) => {
     const u = (i % cols) / cols;
-    const v = 1 - (top + Math.floor(i / cols) * ch) / c.height;
-    return { u0: u + 0.002, u1: u + 1 / cols - 0.002, v1: v - 0.001, v0: v - ch / c.height + 0.001 };
+    const v = 1 - (top + Math.floor(i / cols) * ch) / tall;
+    return { u0: u + 0.002, u1: u + 1 / cols - 0.002, v1: v - 0.001, v0: v - ch / tall + 0.001 };
   };
   const mats = [];
   const out = [];

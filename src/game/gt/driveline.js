@@ -42,8 +42,11 @@ export class DriveLine {
       -l - t, 0, -w, -l, 0, -w, l - t, 0, 0, l, 0, 0, -l - t, 0, w, -l, 0, w,
     ], 3));
     g.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]);
+    /* one pass: it lies flat, so its back is never behind its front, and in
+     * two the renderer turns the side over and looks its program up again
+     * each time, five times a picture */
     this.material = new THREE.MeshBasicMaterial({
-      transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     this.material.name = 'driveLine';
     this.mesh = new THREE.InstancedMesh(g, this.material, COUNT);

@@ -97,11 +97,16 @@ export function lerpPose(a, b, t, out) {
   return out;
 }
 
-let blobTex = null;
-let blobUse = 0;
-function blob() {
-  if (!blobTex) {
-    const n = 64;
+/*
+ * The shade a car stands in, 5.6 m by 2.9 of road. A car that sits on its
+ * tyres (`feet`, a profile's axles and tracks) has a darker patch under each of
+ * them, on the same sheet: it is what makes one look planted.
+ */
+const BLOBS = new Map();
+function blob(key, feet) {
+  let B = BLOBS.get(key);
+  if (!B) {
+    const n = feet ? 128 : 64;
     const d = new Uint8Array(n * n * 4);
     for (let y = 0; y < n; y += 1) {
       for (let x = 0; x < n; x += 1) {
@@ -112,17 +117,31 @@ function blob() {
         d[i] = 22;
         d[i + 1] = 16;
         d[i + 2] = 40;
-        d[i + 3] = Math.round(178 * k * k * (3 - 2 * k));
+        let a = 178 * k * k * (3 - 2 * k);
+        if (feet) {
+          const px = ((x + 0.5) / n - 0.5) * 5.6;
+          const pz = Math.abs((y + 0.5) / n - 0.5) * 2.9;
+          for (let w = 0; w < 2; w += 1) {
+            /* behind the wheel as much as under it, and out past its wall */
+            const ex = (px - feet[w][0] + 0.06) / 0.5;
+            const ez = (pz - feet[w][1]) / 0.3;
+            const q = Math.max(0, 1 - ex * ex * ex * ex - ez * ez * ez * ez);
+            a = Math.max(a, 226 * Math.min(1, q * 1.5));
+          }
+        }
+        d[i + 3] = Math.round(a);
       }
     }
-    blobTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
-    blobTex.colorSpace = THREE.SRGBColorSpace;
-    blobTex.minFilter = THREE.LinearFilter;
-    blobTex.magFilter = THREE.LinearFilter;
-    blobTex.needsUpdate = true;
+    const tex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    B = { tex, use: 0 };
+    BLOBS.set(key, B);
   }
-  blobUse += 1;
-  return blobTex;
+  B.use += 1;
+  return B.tex;
 }
 
 /* One shell and one wheel a body, shared by every car that wears it. */
@@ -234,8 +253,10 @@ export class DrawnCar {
     this.wheels.receiveShadow = true;
     this.wheels.matrixAutoUpdate = false;
     this.wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 0), 2.6);
+    this.under = this.body.open ? this.body.id : '';
+    const T0 = this.body.track;
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9), new THREE.MeshBasicMaterial({
-      map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      map: blob(this.under, this.body.open ? [[this.body.axleF, T0[0]], [this.body.axleR, T0[1]]] : null), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.position.y = 0.025;
@@ -318,10 +339,11 @@ export class DrawnCar {
       this.beam.geometry.dispose();
       this.beam.material.dispose();
     }
-    blobUse -= 1;
-    if (blobUse <= 0 && blobTex) {
-      blobTex.dispose();
-      blobTex = null;
+    const under = BLOBS.get(this.under);
+    under.use -= 1;
+    if (under.use <= 0) {
+      under.tex.dispose();
+      BLOBS.delete(this.under);
     }
     this.shapes.use -= 1;
     if (this.shapes.use <= 0) {

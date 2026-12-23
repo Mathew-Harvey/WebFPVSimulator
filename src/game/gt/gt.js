@@ -853,6 +853,13 @@ export class GtGame {
   }
 
   quiet() {
+    /* the rivals hold an engine each as well, or it drones on over the menu
+     * and every race leaves thirty more nodes for the life of the page */
+    for (const o of this.others) {
+      if (o.sound) {
+        o.sound.dispose();
+      }
+    }
     for (const s of this.sounds.values()) {
       s.dispose();
     }

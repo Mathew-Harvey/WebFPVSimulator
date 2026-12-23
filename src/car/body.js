@@ -57,7 +57,7 @@ export const ATLAS = {
   /* flat paints, sixteen across */
   flat: { x: 0, y: 0.9, w: 0.6, h: 0.09 },
 };
-export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth'];
+export const FLATS = ['ink', 'dark', 'carbon', 'metal', 'steel', 'body', 'trim', 'accent', 'red', 'glass', 'white', 'lamp', 'tan', 'gold', 'rubber', 'brake', 'soot', 'flock', 'cloth', 'tread', 'glow', 'warm'];
 
 const CREASE = Math.cos((34 * Math.PI) / 180);
 
@@ -313,6 +313,10 @@ function flank(B, v) {
 /*
  * The shell of a profile, as { shell, triangles }. `cabin: false` leaves the
  * glass and the roof off, for a view from the driver's seat.
+ *
+ * `B.open`, { y, z }, is how a race car is behind its back wheels: outboard of
+ * z there is no bumper under y, so from behind there are two fat tyres under
+ * its corners. What is between them is a box of its own, down to the sill.
  */
 export function buildShell(B, { cabin = true } = {}) {
   const S = new Skin();
@@ -353,14 +357,16 @@ export function buildShell(B, { cabin = true } = {}) {
     }
     return s * (B.swell ?? 0.03);
   };
+  const { open } = B;
   const low = (x) => {
     for (const w of wheels) {
       const d = Math.abs(x - w);
       if (d <= R) {
-        return B.wheelY + Math.sqrt(Math.max(0, R * R - d * d));
+        const y = B.wheelY + Math.sqrt(Math.max(0, R * R - d * d));
+        return open && x < B.axleR ? Math.max(open.y, y) : y;
       }
     }
-    return f.sill(x);
+    return open && x < B.axleR ? open.y : f.sill(x);
   };
   const sideAt = (x, v, side) => {
     const a = low(x);
@@ -384,8 +390,10 @@ export function buildShell(B, { cabin = true } = {}) {
       const deep = [];
       const flare = [];
       const out = [];
+      /* the ring starts where the bodywork does */
+      const from = open && w === B.axleR ? Math.asin((open.y - B.wheelY) / R) : -0.12 * Math.PI;
       for (let i = 0; i <= 20; i += 1) {
-        const t = -0.12 * Math.PI + (i / 20) * 1.24 * Math.PI;
+        const t = from + (i / 20) * (1.12 * Math.PI - from);
         const c = Math.cos(t);
         const s = Math.sin(t);
         const at = (r, z) => [w - r * c, Math.max(f.sill(w) - 0.02, B.wheelY + r * s), side * z];
@@ -442,7 +450,7 @@ export function buildShell(B, { cabin = true } = {}) {
     const G = ROWS.map((v) => across.map((u) => {
       const s = sideAt(x, v, 1);
       const t = topAt(x, u);
-      const b = f.sill(x);
+      const b = view === 'rear' && open ? open.y : f.sill(x);
       const y = b + (t[1] - b) * v;
       const chin = view === 'front' ? (1 - v) * (B.chin ?? 0.05) : -(1 - v) * 0.03;
       return [x + bow(x) * (1 - u * u) * (0.55 + 0.45 * v) + chin * (1 - u * u * u * u), y, u * s[2]];
@@ -452,7 +460,36 @@ export function buildShell(B, { cabin = true } = {}) {
   face(x1, 'front', true);
   face(x0, 'rear', false);
   /* the floor, so nothing is seen through from under */
-  S.quad('dark', [x0 + 0.02, B.floor, -0.72], [x1 - 0.05, B.floor, -0.72], [x1 - 0.05, B.floor, 0.72], [x0 + 0.02, B.floor, 0.72]);
+  const back = open ? B.axleR : x0 + 0.02;
+  S.quad('dark', [back, B.floor, -0.72], [x1 - 0.05, B.floor, -0.72], [x1 - 0.05, B.floor, 0.72], [back, B.floor, 0.72]);
+  if (open) {
+    const { y, z } = open;
+    const x = B.axleR;
+    const half = Math.abs(sideAt(x0, 0, 1)[2]);
+    /* what hangs between the tyres, tucked in a little under the tail */
+    const tail = (u, v) => x0 + bow(x0) * (1 - u * u) * 0.55 - 0.03 * (1 - u * u * u * u) + (1 - v) * 0.05;
+    const G = [];
+    for (let r = 0; r <= 2; r += 1) {
+      const v = r / 2;
+      G.push([-1, -0.5, 0, 0.5, 1].map((q) => [tail((q * z) / half, v), f.sill(x0) + (y - f.sill(x0)) * v, q * z]));
+    }
+    S.sheet('rear', G, false);
+    S.quad('dark', [x0 + 0.02, B.floor, -z], [x, B.floor, -z], [x, B.floor, z], [x0 + 0.02, B.floor, z]);
+    for (const side of [1, -1]) {
+      const foot = tail(z / half, 0);
+      const head = tail(z / half, 1);
+      const wall = [[foot, f.sill(x0), side * z], [x, B.floor, side * z], [x, y, side * z], [head, y, side * z]];
+      const arch = x - Math.sqrt(R * R - (y - B.wheelY) ** 2);
+      const lid = [[x0 + 0.002, y, side * z], [arch, y, side * z], [arch, y, side * (f.half(arch) - 0.01)], [x0 + 0.002, y, side * half]];
+      if (side > 0) {
+        S.quad('dark', ...wall);
+        S.quad('dark', ...lid);
+      } else {
+        S.quad('dark', wall[3], wall[2], wall[1], wall[0]);
+        S.quad('dark', lid[3], lid[2], lid[1], lid[0]);
+      }
+    }
+  }
 
   if (cabin) {
     /* the glass house: a hump along the car, its sides leaning in */
@@ -517,7 +554,7 @@ export function buildWheel(W) {
     }
   };
   /* the tread, the shoulders and the walls */
-  ring(r, -w + 0.03, r, w - 0.03, 'rubber', true);
+  ring(r, -w + 0.03, r, w - 0.03, W.tread ?? 'rubber', true);
   ring(r, w - 0.03, r - 0.022, w, 'rubber', true);
   ring(r - 0.022, w, rim + 0.012, w - 0.006, 'dark', true);
   ring(r, -w + 0.03, r - 0.022, -w, 'rubber');

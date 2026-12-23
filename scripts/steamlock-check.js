@@ -164,7 +164,7 @@ if (!only || only === 'web') {
     check('Escape is the menu, as if the link had named nothing', await until("const u = window.__ui; return !document.querySelector('.sl') && u.onGate() && u.screen === 'title' && u.settings.map !== 'gtparco'", 4000));
     await ev("window.__ui.act('gate-games'); return 1;");
     await until("return window.__ui.gatePageNow() === 'games'", 5000);
-    await ev("window.__ui.gameDoor('mg-dhridge'); return 1;");
+    await ev("window.__ui.trackDoor('bike', { at: 'dhridge' }); return 1;");
     check('a locked game opens the track page on it', await until("return document.querySelector('.tp-pic h3')?.textContent === 'Raijin Ridge'", 20000));
     await ev("document.querySelector('.tp-page .qp-fly').click(); return 1;");
     check('whose yellow button is the offer', await until("return document.querySelector('.sl h2')?.textContent === 'Raijin Ridge'", 5000));

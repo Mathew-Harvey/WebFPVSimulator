@@ -66,7 +66,7 @@ const GOOD = {
   gtreiho: 109000, gtmount: 131000, gtridge: 94000, gtnuit: 246000,
 };
 const TIMES = ALL_LISTS.filter((l) => !l.marks).flatMap((l) => [[l.id, 'assist', (GOOD[l.id] || 600000) + 3000], [l.id, 'manual', GOOD[l.id] || 600000]]);
-const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 62], [l.id, 'manual', 88]]);
+const MARKS = ALL_LISTS.filter((l) => l.marks).flatMap((l) => [[l.id, 'assist', 143], [l.id, 'manual', 158]]);
 
 console.log('rides: numbers');
 check('a time is as good when it is no longer', asGood({ ms: 90000 }, { ms: 90000 }) && !asGood({ ms: 90001 }, { ms: 90000 }));
@@ -89,9 +89,9 @@ console.log('rides: one number, wherever it is read');
   const on = (id, way) => { const l = listById(id); const v = bestOn(l, way); return v ? sayValue(l, valueOf(v)) : ''; };
   const c = cardBests(FREE.car);
   check('the card says the lap the results have', c['mg-gtring'] === `lap ${on('gtring', 'assist')}, Ryusei Ring` && on('gtring', 'assist') === '1:59.970', c['mg-gtring']);
-  check('and the run', c['mg-dhsteps'] === `ride ${on('dhsteps', 'assist')}` && on('dhsteps', 'assist') === '2:01.340' && bestOn(listById('dhsteps'), 'assist').crashes === 2, c['mg-dhsteps']);
+  check('and the run', c['mg-dhsteps'] === `ride ${on('dhsteps', 'assist')}, Sakamichi Steps` && on('dhsteps', 'assist') === '2:01.340' && bestOn(listById('dhsteps'), 'assist').crashes === 2, c['mg-dhsteps']);
   check('and the heat, of the size it was', c['mg-surf'] === `heat ${on('surf-heavy', 'assist')}` && on('surf-heavy', 'assist') === '17.2' && on('surf-clean', 'manual') === '9.9' && !on('surf-clean', 'assist'), c['mg-surf']);
-  check('and the drift, on any road', c['mg-drive'] === 'run 71' && on('drift', 'manual') === '58' && !on('drift', 'assist'), c['mg-drive']);
+  check('and the drift, on any road', c['mg-drive'] === 'run 71.0' && on('drift', 'manual') === '58.0' && !on('drift', 'assist'), c['mg-drive']);
   check('nothing played is nothing said', !on('gteifelgp', 'manual') && !c['mg-dhridge']);
   kept.clear();
 }

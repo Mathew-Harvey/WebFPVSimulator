@@ -40,8 +40,8 @@ const src = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
 const GAMES = {
   bike: ['src/game/ride.js'],
   surf: ['src/game/surf.js'],
-  gt: ['src/game/gt/gt.js', 'src/game/gt/hands.js'],
-  drift: ['src/game/drift/drive.js'],
+  gt: ['src/game/gt/gt.js', 'src/game/gt/hands.js', 'src/input/rig.js'],
+  drift: ['src/game/drift/drive.js', 'src/input/rig.js'],
 };
 /* Where a pilot over the place is told how to get in. */
 const PLACES = {
@@ -72,7 +72,7 @@ function game(id) {
     rows: new Set([
       ...[...mine.matchAll(/start: \['([^']+)'/g)].map((m) => m[1]),
       ...[...mine.matchAll(/\[\[?'([^']+)', '/g)].map((m) => m[1]),
-      ...[...rowsAll.matchAll(/row\('([^']+)'/g)].map((m) => m[1]),
+      ...[...rowsAll.matchAll(/row\((?:\w+ \? '[^']+' : )?'([^']+)'/g)].map((m) => m[1]),
     ]),
     notes: [...mine.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'")).filter((s) => /\. |\.$/.test(s)),
   };

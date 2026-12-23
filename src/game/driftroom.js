@@ -329,8 +329,8 @@ export class DriftRoom extends DogfightRoom {
       this.pops[ME] = Math.round(this.scoreOf(ME));
       this.tell(ME, now);
     }
-    if (this.state.kind === 'race' && !this.ended && this.wheel < 2 && now - this.takeFrom > TAKE_MS + CUT_MS) {
-      this.cut(now - this.takeFrom > TAKE_MS + CUT_MS * 2);
+    if (this.state.kind === 'race' && !this.ended && this.wheel < 2 && now - this.takeFrom > this.takeMs + CUT_MS) {
+      this.cut(now - this.takeFrom > this.takeMs + CUT_MS * 2);
     }
   }
 

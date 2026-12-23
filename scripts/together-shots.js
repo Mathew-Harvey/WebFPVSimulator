@@ -5462,7 +5462,7 @@ async function sceneRounds() {
     await host.evaluate("(() => { const u = window.__ui; u.settings.airframeAsked = true; u.act('gate-games'); u.gameDoor('mg-gtring'); return 1; })()");
     await host.until("Boolean(document.querySelector('.df-page'))", 30000);
     await wait(500);
-    await host.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|Drive with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
+    await host.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^Make a game$|with friends$/i.test(e.textContent.trim())); b.click(); return 1; })()");
     for (let i = 0; i < 8 && !(await host.evaluate("[...document.querySelectorAll('#tg .sheet')].some((e) => e.getBoundingClientRect().width > 0)")); i += 1) {
       if (await host.evaluate("Boolean(document.querySelector('.df-page'))")) await host.tap('Enter');
       await wait(700);
@@ -5835,7 +5835,7 @@ try {
   if (wanted('drivecircuit')) { await freshBoard(); await sceneDriveCircuit(); }
   if (wanted('rounds')) { await freshBoard({ clock: true }); await sceneRounds(); }
   if (wanted('ridemove')) { await freshBoard(); await sceneRideMove(); }
-  for (const [id, map] of [['mg-dhridge', 'dhridge'], ['mg-surf', 'surf'], ['mg-drive', 'drift'], ['mg-gtring', 'gtring']]) {
+  for (const [id, map] of [['mg-dhsteps', 'dhsteps'], ['mg-surf', 'surf'], ['mg-drive', 'drhoshi'], ['mg-gtring', 'gtring']]) {
     if (wanted('cards') || only.has(`cards-${map}`)) { await freshBoard(); await sceneCards(id, map); }
   }
   if (wanted('gamehost')) { await freshBoard(); await sceneGameHost('dogfight'); await freshBoard(); await sceneGameHost('ribbon'); }

@@ -1112,7 +1112,6 @@
       'src/share/ridelists.js',
       'src/share/driveoptions.js',
       'src/share/steamlock.js',
-      'src/maps/tracks.js',
       'src/ui/padkeys.js',
       'src/share/patreon.js',
       'src/share/stats.js',

@@ -127,9 +127,10 @@ export function cardBests(ring = FREE.car) {
       out[card] = says(sayValue(hit.list, valueOf(hit.best)), hit.list);
     }
   };
-  for (const l of ALL_LISTS.filter((q) => q.game === 'bike')) {
-    put(`mg-${l.id}`, bestOf([l]), (v) => `ride ${v}`);
-  }
+  /* the free hill's, or the first with one: a time is of a hill, and the
+   * quickest of all of them is only the shortest */
+  const hills = ALL_LISTS.filter((l) => l.game === 'bike');
+  put('mg-dhsteps', hills.map((l) => bestOf([l])).find(Boolean), (v, l) => `ride ${v}, ${l.name}`);
   put('mg-gtring', bestOf(ALL_LISTS.filter((l) => l.id === ring)), (v, l) => `lap ${v}, ${l.name}`);
   put('mg-surf', bestOf(ALL_LISTS.filter((l) => l.track === FREE.surf)), (v) => `heat ${v}`);
   let run = bestOf(ALL_LISTS.filter((l) => l.game === 'drift'));

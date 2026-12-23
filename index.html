@@ -2926,14 +2926,14 @@
          when a panel is chosen (src/ui/ui.js gameDoor), not by a switch. */
       .gate-page-games .gate-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-template-rows: repeat(3, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
         grid-template-areas:
           "ring ring ring drive drive drive surf surf surf steps steps steps"
-          "ridge ridge ridge dog dog dog rib rib rib ball ball ball"
-          "goat goat goat inf inf inf drift drift drift moto moto moto";
+          "dog dog dog rib rib rib ball ball ball goat goat goat"
+          "inf inf inf inf drift drift drift drift moto moto moto moto";
       }
-      /* Twelve panels are pictures with a name on them. The words of the one
-         under the cursor are read, and all twelve at once were a page of
+      /* Eleven panels are pictures with a name on them. The words of the one
+         under the cursor are read, and all of them at once were a page of
          boxes with no picture left (2026-12-22). */
       .gate-page-games .gate-card:not(.on, :hover) .gate-card-blurb { display: none; }
       .gate-page-games .gate-card:is(.on, :hover) .gate-card-chips { display: none; }
@@ -2955,7 +2955,6 @@
       .gate-card-mg-ball { grid-area: ball; }
       .gate-card-mg-moto { grid-area: moto; }
       .gate-card-mg-dhsteps { grid-area: steps; }
-      .gate-card-mg-dhridge { grid-area: ridge; }
       .gate-card-mg-surf { grid-area: surf; }
       .gate-card-mg-gtring { grid-area: ring; }
       .gate-card-mg-infected { grid-area: inf; }

@@ -64,6 +64,7 @@ import {
 } from '../../input/rig.js';
 import { closePadRow, padRowKey } from '../../ui/padkeys.js';
 import { locked, tracksOf } from '../../share/steamlock.js';
+import { FREE, listsOf } from '../../maps/tracks.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
@@ -124,9 +125,8 @@ const NAMES = { drift: 'Drift Matsuri', ekimae: 'Ekimae Drift', dock: 'Kamome Wh
 /* The roads the board keeps a list for, by what it calls them. The yard is
  * the starter map alone (STARTER_ID, src/maps/built/starter.js): any other
  * built map is a pilot's own road, and a score on it is theirs. */
-const BOARDS = {
-  drift: 'drift', ekimae: 'ekimae', dock: 'dock', 'm:trk-1b4a7d00': 'built',
-};
+const YARD = 'm:trk-1b4a7d00';
+const BOARDS = Object.fromEntries(listsOf('drift').map((l) => [l.id === 'built' ? YARD : l.id, l.id]));
 
 /* what each car is like, in a line */
 const SAID = {
@@ -734,7 +734,7 @@ export class Drive {
         ...(this.parts && this.env.swap && !this.dh.only && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
         ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
-      lists: { list: BOARDS[away ? away.id : this.C.id] || 'drift', way: this.willHelp() ? 'assist' : 'manual' },
+      lists: { list: BOARDS[away ? away.id : this.C.id] || FREE.drift, way: this.willHelp() ? 'assist' : 'manual' },
       keys: this.help(),
     };
   }

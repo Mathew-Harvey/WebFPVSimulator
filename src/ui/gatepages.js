@@ -206,8 +206,8 @@ export const GATE_MINI = {
  * them. A new mini game is one more entry here and its two actions.
  *
  * A game on the ground has `tracks` instead, which of the four it is: its
- * panel opens the page its track is picked on (src/ui/trackpage.js), on
- * `track` where the panel is one track's, and that page asks the rest.
+ * panel opens the page its track is picked on (src/ui/trackpage.js), and that
+ * page asks the rest.
  */
 export const GATE_GAMES = [
   /* The ones a player rides, drives or surfs, first: they are the newest. */
@@ -236,8 +236,8 @@ export const GATE_GAMES = [
   {
     id: 'mg-surf',
     tracks: 'surf',
-    label: 'Ryujin Point',
-    kicker: 'New! Big wave',
+    label: 'Big wave',
+    kicker: 'New! Surf it',
     art: 'assets/gate/surf.jpg',
     caption: 'Get towed into a giant and surf it to the barrel, or chase the surfers through it with your quad.',
     chips: ['Surfing'],
@@ -247,26 +247,13 @@ export const GATE_GAMES = [
   {
     id: 'mg-dhsteps',
     tracks: 'bike',
-    track: 'dhsteps',
-    label: 'Sakamichi Steps',
-    kicker: 'New!',
+    label: 'Downhill',
+    kicker: 'New! Ride it',
     art: 'assets/gate/dhsteps.jpg',
-    caption: 'Ride down a harbour town, or chase the riders with your quad: stairs, rooftops and a canal gap.',
-    chips: ['Downhill'],
+    caption: 'One rider, one hill, one clock. Ride a mountain bike to the bottom, or chase it down with your quad.',
+    chips: ['Mountain bikes'],
     action: 'gate-dhsteps',
     room: 'gate-dhsteps-room',
-  },
-  {
-    id: 'mg-dhridge',
-    tracks: 'bike',
-    track: 'dhridge',
-    label: 'Raijin Ridge',
-    kicker: 'New!',
-    art: 'assets/gate/dhridge.jpg',
-    caption: 'Ride a big mountain line, or chase the riders with your quad: a canyon gap, a cliff drop and the pines.',
-    chips: ['Downhill'],
-    action: 'gate-dhridge',
-    room: 'gate-dhridge-room',
   },
   /* And the ones flown from start to finish. */
   {

@@ -538,14 +538,14 @@ async function sceneMenu() {
     await ev("window.__ui.act('gate-games'); return 1;");
     check('Mini games turns to its page', await until("return window.__ui.gatePageNow() === 'games'", 5000));
     const cards = await ev("return window.__ui.items().map((i) => i.card).join(',')");
-    check('with twelve games and no switch', cards === 'mg-gtring,mg-drive,mg-surf,mg-dhsteps,mg-dhridge,mg-dogfight,mg-ribbon,mg-ball,mg-goats,mg-infected,mg-drift,mg-moto', cards);
+    check('with eleven games and no switch', cards === 'mg-gtring,mg-drive,mg-surf,mg-dhsteps,mg-dogfight,mg-ribbon,mg-ball,mg-goats,mg-infected,mg-drift,mg-moto', cards);
     /* The list above is the page's model, which the grid can hide a card
      * from: Quad Ball and Ridgeline MX were in it for a day with no grid
      * area, and sat in an implicit row nobody could see (2026-10-30). So
      * the cards are read where they are drawn: every one has a real size
      * and lies inside the window, at the two sizes a pilot has. */
     const drawn = `const out = []; for (const e of document.querySelectorAll('.gate-card')) { const m = [...e.classList].map((c) => /^gate-card-(mg-[a-z]+)$/.exec(c)).find(Boolean); if (!m) continue; const r = e.getBoundingClientRect(); out.push(m[1] + ':' + (r.width >= 120 && r.height >= 30 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2 ? 'ok' : 'hidden ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join('/'))); } return out.join(' ');`;
-    const wanted = 'mg-gtring,mg-drive,mg-surf,mg-dhsteps,mg-dhridge,mg-dogfight,mg-ribbon,mg-ball,mg-goats,mg-infected,mg-drift,mg-moto'.split(',');
+    const wanted = 'mg-gtring,mg-drive,mg-surf,mg-dhsteps,mg-dogfight,mg-ribbon,mg-ball,mg-goats,mg-infected,mg-drift,mg-moto'.split(',');
     for (const [w, h] of [[1366, 768], [1280, 720], [1024, 600]]) {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', {
         width: w, height: h, deviceScaleFactor: 1, mobile: false,
@@ -622,14 +622,6 @@ async function sceneMenu() {
       }
       check(`and ${escs ? 'Escape' : 'its Back button'} is back on the page, on ${name}`, await until(onPage(card), 5000));
     }
-    /* A track that is the Steam edition's says so, and nothing is loaded
-     * (src/share/steamlock.js). */
-    await sleep(500);
-    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-dhridge')); u.select(); return 1;");
-    check('Raijin Ridge on the web says it is on Steam', await until("const e = document.querySelector('.sl'); return Boolean(e && /Raijin Ridge/.test(e.textContent));", 10000));
-    await sleep(300);
-    await page.tap('Escape');
-    check('and Escape is back on the page, on the ridge', await until(`return !document.querySelector('.sl');`, 5000) && await until(onPage('mg-dhridge'), 5000));
     await play('mg-goats', false);
     check('goat herding alone opens Set the herd', await until("return Boolean(document.querySelector('.df-page'))", 30000));
     /* The map cards the game is flown through are not drawn behind its
@@ -3419,7 +3411,7 @@ const WATCH = `window.__pressed = []; window.addEventListener('click', (e) => { 
 const HANDS_RUN = {
   dhsteps: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); r.held = false;',
   surf: "const { SurfBot } = await import('/src/game/surfbot.js'); const b = new SurfBot(0.9, 5); r.read = () => b.think(r.model, 1 / 60, r.t);",
-  drift: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.held = false; r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
+  drhoshi: "const { DriftBot, planOf } = await import('/src/game/drift/bot.js'); r.held = false; r.count = 0; r.countSaid = 0; const b = new DriftBot(r.C, planOf(r.C, 1), 3); r.readHands = function () { const i = b.drive(1 / 60, this.me.car, null); Object.assign(this.me.input, { throttle: i.throttle, brake: i.brake, steer: i.steer, hand: i.hand, clutch: 0, shift: 0 }); };",
   gtring: "const m = await import('/src/game/gt/driver.js'); r.laps = 1; r.race.laps = 1; const c = r.player; const d = new m.Driver(c.spec, { ...m.DRIVERS[0], name: 'x' }, 0.9, 5); d.put(c.s, c.d, c.speed); c.model = d.car; c.bot = d;",
 };
 const RUN_OUT = (map) => `const r = window.__ride(); ${HANDS_RUN[map]} let n = 0; while (r.state !== 'done' && n < 40000) { r.frame(1000 / 60, null, false); n += 1; if (n % 300 === 0) await new Promise((k) => setTimeout(k, 0)); } delete r.read; delete r.readHands; return r.state;`;
@@ -3478,26 +3470,22 @@ async function sceneHands(map, card, verb) {
     await stick(0, -1);
     const side = await at();
     await hit(BUTTON.up);
-    check('the D-pad and the left stick walk the mini games the way they point', one === 'mg-gtring' && two === 'mg-drive' && under === 'mg-dogfight' && side === 'mg-dhridge' && await at() === 'mg-gtring', [one, two, under, side, await at()].join());
+    check('the D-pad and the left stick walk the mini games the way they point', one === 'mg-gtring' && two === 'mg-drive' && under === 'mg-dogfight' && side === 'mg-drift' && await at() === 'mg-gtring', [one, two, under, side, await at()].join());
     await ev(`const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === '${card}')); return 1;`);
     await hit(BUTTON.a);
-    /* the drift card's page is its roads, the others' is who with */
-    check('A opens the card', await until(`return Boolean(document.querySelector('${map === 'drift' ? '.dp-road' : '.df-door'}'))`, 20000));
+    check('A opens the card on its tracks', await until("return Boolean(document.querySelector('.tp-page'))", 20000));
     await sleep(700);
-    if (map === 'drift') {
-      const on = () => ev("return [document.activeElement.textContent, document.querySelector('.dp-road.is-at b').textContent].join();");
-      const onRoad = () => ev("return document.activeElement.classList.contains('dp-road');");
-      for (let i = 0; i < 4 && (!i || await onRoad()); i += 1) {
+    {
+      const on = () => ev("return document.activeElement.textContent;");
+      const onCard = () => ev("return document.activeElement.classList.contains('tp-card');");
+      for (let i = 0; i < 6 && (!i || await onCard()); i += 1) {
         await hit(BUTTON.down);
       }
-      await hit(BUTTON.right);
-      check('the D-pad goes down the roads to the buttons under them and along those', /^(Drive with friends|Film from a quad),/.test(await on()), await on());
-      await hit(BUTTON.up);
-      check('and up again to the road', await onRoad(), await on());
-      for (let i = 0; i < 3 && !/Drift Matsuri$/.test(await on()); i += 1) {
+      check('the D-pad goes down to the buttons under the tracks', !await onCard(), await on());
+      for (let i = 0; i < 6 && !await onCard(); i += 1) {
         await hit(BUTTON.up);
       }
-      check('and to the first of them', /Drift Matsuri$/.test(await on()), await on());
+      check('and up again to the track', await onCard(), await on());
     }
     await hit(BUTTON.a);
     const ready = "const r = window.__ride && window.__ride(); return Boolean(r && document.querySelector('.gs.is-setup .gs-go') && getComputedStyle(document.getElementById('loading')).display === 'none');";
@@ -3555,7 +3543,7 @@ async function sceneHands(map, card, verb) {
       check(`the film says what works it, ${by}`, say.length > 10, say);
       await (H === PAD ? H.go() : tap('Space'));
       check(`it pauses, ${by}`, await until("return /Play$/.test(document.querySelector('.fs-play').textContent);", 4000));
-      const film = map === 'drift' ? 'window.__ride().take.screen' : 'window.__ride().screen';
+      const film = map === 'drhoshi' ? 'window.__ride().take.screen' : 'window.__ride().screen';
       await ev(`${film}.over(); return 1;`);
       const yellow = await ev("const g = document.querySelectorAll('.fs-end .is-go'); return g.length === 1 ? g[0].textContent : g.length + ' yellow';");
       check(`its last card lights the one yellow button, ${by}`, await lit() === yellow && yellow === 'Watch it again', `${await lit()}, ${yellow}`);
@@ -3637,7 +3625,7 @@ async function sceneTracks() {
       check('nothing of the page is fetched before it is asked for', early === '', early);
       const names = await ev("return window.__ui.items().map((i) => i.label).slice(0, 5).join(', ');");
       check('the race cars\' card is not one circuit\'s name', /^GT racing,/.test(names), names);
-      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Drift Matsuri'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
+      for (const [id, game, go, first] of [['mg-gtring', 'car', 'Race it yourself', 'Ryusei Ring'], ['mg-drive', 'drift', 'Drive it yourself', 'Hoshizaka Drift Park'], ['mg-dhsteps', 'bike', 'Ride it yourself', 'Sakamichi Steps'], ['mg-surf', 'surf', 'Surf it yourself', 'Ryujin Point']]) {
         await press(ev, id);
         check(`${game}: its card opens the page`, await up(at));
         const has = JSON.parse(await ev(`const ways = [...document.querySelectorAll('.tp-page .qp-caption .qp-btn')].map((b) => b.textContent); return JSON.stringify({ ways, name: document.querySelector('.tp-pic h3').textContent, focus: ${on}, code: Boolean(document.querySelector('.tp-code')) });`));
@@ -3947,7 +3935,7 @@ function asks(page) {
 
 try {
   if (wanted('pattern')) await scenePattern();
-  for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drift', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
+  for (const [map, card, verb] of [['dhsteps', 'mg-dhsteps', 'Ride'], ['surf', 'mg-surf', 'Surf'], ['drhoshi', 'mg-drive', 'Drive'], ['gtring', 'mg-gtring', 'Race']]) {
     if (wanted('hands') || only.has(`hands-${map}`)) {
       await sceneHands(map, card, verb);
     }

@@ -57,7 +57,7 @@ function puddle(B, K, s, d, len, wide) {
   for (let i = 0; i < out.length; i += 1) {
     pos.push(...c, ...out[i], ...out[(i + 1) % out.length]);
   }
-  B.raw('dhPlasterBlue', pos);
+  B.raw('dhPuddle', pos);
 }
 
 /* WATER RUNNING down a rut from s0 to s1: threads of it, a finger wide, that
@@ -77,7 +77,7 @@ function runs(B, K, s0, s1, d) {
     }
     was = q;
   }
-  B.raw('dhPlasterBlue', pos);
+  B.raw('dhPuddle', pos);
 }
 
 /* AN UMBRELLA over somebody: eight ribs, two colours by turns, a stick. */

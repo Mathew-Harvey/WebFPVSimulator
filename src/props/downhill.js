@@ -68,6 +68,7 @@ export const MATERIALS = {
   dhLine: { c: 0xf4f0e6, tint: 0x8a83a8, noCast: true },
   dhRail: { c: 0x8a8c96, tint: 0x4a4a60 },
   dhWater: { c: 0x3e8a86, tint: 0x24485a, noCast: true },
+  dhPuddle: { c: 0x72868c, tint: 0x3a4652, noCast: true },
   dhWindow: { c: 0x2c3444, tint: 0x1a1e2c },
   dhWindowLit: { f: 0xffd88a, noCast: true, light: true },
   dhFrame: { c: 0xeee8da, tint: 0x8a83a8 },

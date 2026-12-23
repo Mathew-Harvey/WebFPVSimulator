@@ -182,7 +182,7 @@ const FRAG = /* glsl */ `
       if ( m.r < vCut || a < 0.5 ) discard;
       col = mix( vDark, vFill, smoothstep( 0.42, 0.5, m.g ) );
       if ( vKind < 0.5 ) {
-        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * 0.22 * vPen );
+        float pen = max( 1.0 - smoothstep( vCut + vInk * 0.6, vCut + vInk, m.r ), m.b * 0.07 );
         col = mix( col, uInk, pen * 0.85 * vPen );
       }
     }

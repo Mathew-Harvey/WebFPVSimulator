@@ -1222,6 +1222,8 @@ export class Drive {
   /* The line, crossed as often as the run asks, or the clock run out. */
   finish() {
     this.state = 'out';
+    this.nosing = false;
+    this.hideTip();
     this.outMs = OUT_MS;
     const { C, me } = this;
     me.judge.bank();

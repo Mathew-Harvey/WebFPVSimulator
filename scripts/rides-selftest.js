@@ -167,7 +167,7 @@ if (!boardDir) {
   for (let i = 0; i < all.length; i += 6) {
     groups.push(all.slice(i, i + 6));
   }
-  await Promise.all(groups.map(async (lists) => {
+  await Promise.all(groups.map(async (lists, g) => {
     const dir = mkdtempSync(join(tmpdir(), 'rides-'));
     /* one nobody has: a port worked out from the process's own number was
      * another's now and then, on a machine with other checks running */

@@ -1,0 +1,9 @@
+{
+  "set": { "car": "e82", "livery": 0 },
+  "moments": [
+    { "at": 0.541, "cam": "trackside", "seconds": 1.4 },
+    { "at": 0.282, "cam": "heli", "seconds": 2 },
+    { "at": 0.538, "cam": "seat", "seconds": 1.5 },
+    { "at": 0.702, "cam": "trackside", "seconds": 2.3 }
+  ]
+}

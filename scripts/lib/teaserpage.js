@@ -160,8 +160,9 @@ async function drift(r, set) {
   const p = r.prefs;
   p.help = false;
   p.skill = set.level === undefined ? 1 : set.level;
-  p.car = set.car || p.car;
-  p.livery = set.livery || 0;
+  /* asked of the game and not written in its settings, where a car that is
+   * already on the road never reads it */
+  r.car(set.car || p.car, set.livery || 0);
   p.ghost = false;
   r.panel = () => {};
   r.begin('battle');

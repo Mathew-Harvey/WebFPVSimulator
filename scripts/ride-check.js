@@ -35,6 +35,8 @@ import { realCourse } from '../src/maps/downhill/real/course.js';
 import { HILL_IDS } from '../src/maps/registry.js';
 import { paceOf } from '../src/game/ridepace.js';
 import { Turns } from '../src/game/rideturns.js';
+import { KEEPS, Shocks, beneath } from '../src/maps/downhill/shocks.js';
+import { ANKLE, BONES, FORE, REST, SHIN, THIGH, UPPER, WRIST, jointNow, pose } from '../src/maps/downhill/rig.js';
 import { coach, medalTimes, medalsOf, nextMedal } from '../src/game/ridegoals.js';
 
 /* Every track, the two that were drawn and the ones measured from real ones,
@@ -544,6 +546,123 @@ for (const id of HILLS_ASKED) {
  * three of those pages against each other, a tenth of a second late as the
  * wire is, each with its foot on the pedal the whole time.
  */
+console.log('\nthe springs, the body and the skeleton');
+/*
+ * What the bike looks like over the ground (shocks.js, rig.js): the whole of a
+ * run ridden with it, and asked at every step what a picture would show.
+ * Nothing in the ride reads any of it, so this is the only thing that would
+ * notice a wheel in the ground or a leg that got longer.
+ */
+/* from the ankle to the pedal and from the wrist to the grip */
+const SOLE = Math.hypot(...ANKLE);
+const PALM = Math.hypot(...WRIST);
+for (const id of HILLS_ASKED) {
+  const c = courseOf(id);
+  const m = new RideModel(c, 'manual');
+  const S = new Shocks();
+  const st = {};
+  const u = {};
+  const bones = new Float32Array(BONES.length * 16);
+  const seen = {
+    fork: 0, shock: 0, deep: 0, body: 0, sunk: 0, limb: 0, wheel: 0, odd: 0, jump: 0,
+  };
+  let was = 0;
+  let n = 0;
+  let before = null;
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (let t = 0; m.s < c.finishS && t < 420; t += RIDE_STEP) {
+    riderSticks(m, 0.8, st);
+    m.step(st);
+    n += 1;
+    if (m.down > 0) {
+      S.reset();
+      before = null;
+      was = m.v;
+      continue;
+    }
+    beneath(c, m.s, m.d, m.y + m.rise, m.pitch, u);
+    S.go(RIDE_STEP, {
+      v: m.v, vy: m.vy, ax: (m.v - was) / RIDE_STEP, front: u.front, rear: u.rear, air: m.air, down: m.air ? m.y - c.surf(m.s) : 0, roll: -m.lean, yaw: 0, pitch: m.pitch, steer: -m.bar * 0.3, bend: m.bend || 0, brake: m.braking, pedal: m.pedalling, load: m.load, flip: 0,
+    });
+    S.turn(RIDE_STEP, m.v * RIDE_STEP, m.pedalling > 0);
+    was = m.v;
+    seen.odd += KEEPS.some((k) => !Number.isFinite(S[k])) ? 1 : 0;
+    seen.fork = Math.max(seen.fork, S.fork);
+    seen.shock = Math.max(seen.shock, S.shock);
+    seen.deep += S.fork > 0.97 ? 1 : 0;
+    seen.body = Math.max(seen.body, Math.abs(S.heave), Math.abs(S.hipY), Math.abs(S.chestY));
+    if (!m.air) {
+      seen.sunk = Math.max(seen.sunk, Math.min(0.26, u.front) - S.front, Math.min(0.26, u.rear) - S.rear);
+    }
+    if (n % 40 === 0) {
+      const p = { ...REST };
+      KEEPS.forEach((k) => {
+        p[k] = S[k];
+      });
+      pose(bones, p, m.bar * 0.3, 0);
+      for (const s of ['R', 'L']) {
+        seen.limb = Math.max(seen.limb, Math.abs(far(jointNow(`thigh${s}`), jointNow(`shin${s}`)) - THIGH), Math.abs(far(jointNow(`upper${s}`), jointNow(`fore${s}`)) - UPPER), far(jointNow(`shin${s}`), jointNow(`foot${s}`)) - SHIN - SOLE, far(jointNow(`fore${s}`), jointNow(`hand${s}`)) - FORE - PALM);
+      }
+      seen.wheel = Math.max(seen.wheel, Math.abs(jointNow('wheelF')[1] - 0.37 - S.front), Math.abs(jointNow('wheelR')[1] - 0.37 - S.rear));
+      seen.odd += bones.some((v) => !Number.isFinite(v)) ? 1 : 0;
+      const head = jointNow('head');
+      seen.jump = before ? Math.max(seen.jump, far(head, before) * 6) : seen.jump;
+      before = head;
+    }
+  }
+  const say = Object.entries(seen).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ');
+  check(`${id}: both ends use what travel they have, and are not on their stops`, seen.fork > 0.8 && seen.shock > 0.8 && seen.deep / n < 0.02, `${say} in ${n}`);
+  check(`${id}: a wheel on the ground is never in it, and is drawn where it is`, seen.sunk < 1e-6 && seen.wheel < 0.03);
+  check(`${id}: the body stays on the bike, and no arm or leg changes length`, seen.body < 0.7 && seen.limb < 0.02 && seen.jump < 6 && seen.odd === 0);
+}
+{
+  /* let alone it stands still, at the height it was built at */
+  const S = new Shocks();
+  const o = {
+    v: 0, vy: 0, ax: 0, front: 0, rear: 0, air: false, down: 0, roll: 0, yaw: 0, pitch: 0, steer: 0, bend: 0, brake: 0, pedal: 0, load: 0, flip: 0,
+  };
+  S.go(1 / 60, o);
+  S.heave = -0.1;
+  S.tilt = 0.1;
+  S.hipY = -0.25;
+  for (let i = 0; i < 240; i += 1) {
+    S.go(1 / 60, o);
+  }
+  const off = Math.max(...KEEPS.filter((k) => k !== 'crank' && k !== 'elbows').map((k) => Math.abs(S[k])));
+  check('pushed down and let go, the bike and its rider come back up and stop', off < 0.004, off.toFixed(4));
+  /* and a frame rate is no part of it */
+  const ride = (hz) => {
+    const q = new Shocks();
+    let top = 0;
+    for (let i = 0; i < hz * 2; i += 1) {
+      const x = (i / hz) * 8;
+      q.go(1 / hz, { ...o, v: 8, front: 0.06 * Math.max(0, Math.sin(x + 0.8)), rear: 0.06 * Math.max(0, Math.sin(x - 0.45)) });
+      top = Math.max(top, Math.abs(q.heave));
+    }
+    return top;
+  };
+  const [slow, fast] = [ride(40), ride(144)];
+  check('forty pictures a second and a hundred and forty four ride alike', Math.abs(slow - fast) < 0.012, `${slow.toFixed(4)} ${fast.toFixed(4)}`);
+}
+{
+  /* THE WEIGHT ON THE TYRES: the same bend holds more in a hollow and less
+   * over a crest, and level ground is what it was */
+  const m = new RideModel(courseOf(HILLS_ASKED[0]), 'manual');
+  const over = (curve) => {
+    m.reset(40);
+    m.v = 11;
+    m.hollow = () => curve;
+    for (let i = 0; i < 60; i += 1) {
+      m.v = 11;
+      m.air = false;
+      m.step({ pedal: 0, brake: 0, steer: 0, whip: 0 });
+    }
+    return m.heft;
+  };
+  const [dip, flat, crest] = [over(0.06), over(0), over(-0.06)];
+  check('the tyres hold more in a hollow and less over a crest', dip > 1.15 && Math.abs(flat - 1) < 1e-6 && crest < 0.97, `${dip.toFixed(2)} ${flat.toFixed(2)} ${crest.toFixed(2)}`);
+}
+
 console.log('\nturns');
 {
   const c = courseOf('dhsteps');

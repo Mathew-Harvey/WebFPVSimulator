@@ -208,6 +208,18 @@ const hipJ = [0, 0, 0];
 const shoJ = [0, 0, 0];
 const J = [0, 0, 0];
 
+/* A joint too far from what its limb has hold of, brought towards it: a
+ * shoulder comes forward out of a turned back, and a hip out of a pelvis. */
+function within(j, w, most) {
+  const d = Math.sqrt((w[0] - j[0]) ** 2 + (w[1] - j[1]) ** 2 + (w[2] - j[2]) ** 2);
+  if (d > most) {
+    const k = 1 - most / d;
+    for (let q = 0; q < 3; q += 1) {
+      j[q] += (w[q] - j[q]) * k;
+    }
+  }
+}
+
 /* A turn about AXIS through HEAD. */
 function steered(M, o, a) {
   const c = Math.cos(a);
@@ -390,21 +402,19 @@ export function stand(M, p, steer = 0, roll = 0) {
   for (let i = 0; i < 2; i += 1) {
     const s = i ? -1 : 1;
     over(M, at(BONE.pelvis), 0, -0.02, s * HIP_Z, hipJ);
+    within(hipJ, ank[i], (THIGH + SHIN) * 0.995);
     /* the inside knee comes out in a corner and the outside one leans in */
     limb(M, at(BONE.thighR + i), at(BONE.shinR + i), hipJ, ank[i], THIGH, SHIN, 1, 0.3, s * (0.42 - s * p.knees * 0.3), 1, J);
     over(M, Ch, 0, -0.012, s * SHOULDER_Z, shoJ);
     if (p.inside) {
       /* seen by their own eyes the arms come in from the sides and from
        * behind, past a pair of shoulders nobody can see, and not up through
-       * the lens: as far as they still reach the grips */
-      const w = wri[i];
-      const to = [shoJ[0] - 0.1, shoJ[1] - 0.05, shoJ[2] + s * 0.1];
-      const d = Math.sqrt((w[0] - to[0]) ** 2 + (w[1] - to[1]) ** 2 + (w[2] - to[2]) ** 2);
-      const k = Math.max(0, 1 - ((UPPER + FORE) * 0.965) / d);
-      for (let q = 0; q < 3; q += 1) {
-        shoJ[q] = to[q] + (w[q] - to[q]) * k;
-      }
+       * the lens */
+      shoJ[0] -= 0.1;
+      shoJ[1] -= 0.05;
+      shoJ[2] += s * 0.1;
     }
+    within(shoJ, wri[i], (UPPER + FORE) * 0.99);
     limb(M, at(BONE.upperR + i), at(BONE.foreR + i), shoJ, wri[i], UPPER, FORE, -0.42, -0.55 + 0.75 * p.elbows, s * 0.95, 1, J);
   }
   return M;

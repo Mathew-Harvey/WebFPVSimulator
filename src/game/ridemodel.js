@@ -71,6 +71,14 @@ const GRIP_STAIRS = 6;
  * and does not begin like a switch. */
 const GRIP_AHEAD = 0.14;
 const GRIP_RATE = 13;
+/* THE WEIGHT ON THEM. A hollow taken fast presses the bike into the ground and
+ * a crest lets it float, and the tyres hold by what is on them: how much of
+ * that the rider's legs let through to the grip, the least and the most it
+ * comes to, and how fast. */
+const HEFT = 0.55;
+const HEFT_LEAST = 0.94;
+const HEFT_MOST = 1.25;
+const HEFT_RATE = 14;
 /* THE LINE, on assist: how fast the bike goes across for a line, a second
  * and m/s, how sharply it sets off and settles, and how much of what the
  * corner leaves the tyres it may use on the way. */
@@ -407,6 +415,8 @@ export class RideModel {
     this.slope = this.slopeAt(s);
     this.pitch = Math.atan(this.slope);
     this.slip = 0;
+    this.heft = 1;
+    this.counter = 0;
     this.grip = this.gripAt(s);
     this.scrape = 0;
     this.braking = 0;
@@ -771,13 +781,16 @@ export class RideModel {
         }
         this.driftMs = 0;
       }
-      a -= brake * BRAKE * (1 - 0.5 * this.drift) * (this.v > 0.2 ? 1 : 0);
       /* THE BARS: the curvature asked for, and what the tyres give of it */
       const v2 = Math.max(4, this.v * this.v);
       const here = open ? this.gripAt(this.s) : gripOf(leg, bend !== 0 ? Math.sign(bend) : 0);
       const next = this.gripAt(this.s + this.v * GRIP_AHEAD);
       this.grip += ((next > here ? next : here) - this.grip) * Math.min(1, h * GRIP_RATE);
-      const all = this.grip * (1 + DRIFT_HOLD * this.drift);
+      let press = 1 + (HEFT * this.v * this.v * this.hollow(this.s)) / G;
+      press = press > HEFT_MOST ? HEFT_MOST : (press < HEFT_LEAST ? HEFT_LEAST : press);
+      this.heft += (press - this.heft) * Math.min(1, h * HEFT_RATE);
+      const all = this.grip * this.heft * (1 + DRIFT_HOLD * this.drift);
+      a -= brake * BRAKE * (1 - 0.5 * this.drift) * (this.v > 0.2 ? 1 : 0);
       const used = (brake * BRAKE) / all;
       const hold = (all * Math.sqrt(Math.max(0.2, 1 - used * used))) / v2;
       let ask;
@@ -795,7 +808,7 @@ export class RideModel {
         ask = ask > hold ? hold : (ask < -hold ? -hold : ask);
       } else {
         const b = this.bar;
-        ask = (0.5 * b + 0.5 * b * b * b) * Math.min(BAR_MAX, 1.35 * hold) * (1 + DRIFT_TURN * this.drift);
+        ask = (0.5 * b + 0.5 * b * b * b) * Math.min(BAR_MAX, (1.35 * hold) / this.heft) * (1 + DRIFT_TURN * this.drift);
         if (st.keys) {
           const side = b < 0 ? -1 : 1;
           const bends = bend * side > 0 ? bend * side : 0;
@@ -952,7 +965,10 @@ export class RideModel {
       lean = lean > 0.92 ? 0.92 : (lean < -0.92 ? -0.92 : lean);
       /* just down off a jump the legs come first and the lean after them */
       this.settle = this.settle > h ? this.settle - h : 0;
+      const leant = this.lean;
       this.lean += (lean - this.lean) * Math.min(1, h * 15 * (1 - (0.6 * this.settle) / SETTLE_S));
+      /* a bike is leaned by turning the bars the other way first */
+      this.counter += ((this.lean - leant) / h - this.counter) * Math.min(1, h * 30);
       this.whip += (0 - this.whip) * Math.min(1, h * 10);
       this.flip += (0 - this.flip) * Math.min(1, h * 12);
     } else {
@@ -1147,7 +1163,7 @@ export class RideModel {
     out.pedal = this.pedalling > 0;
     out.flip = this.flip + (this.air ? this.flipV * lead * (this.flip > 0 && this.flip < TAU ? 1 : 0) : 0);
     out.tuck = this.air ? 0 : Math.max(this.load, this.push > 0 ? 0.45 : 0);
-    out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)));
+    out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)) - Math.min(0.2, Math.max(-0.2, this.counter * 0.05)));
     if (this.down > 0) {
       const t = 1 - this.down / DOWN_MS;
       const u = Math.min(1, t * 4);

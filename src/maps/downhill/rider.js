@@ -665,9 +665,9 @@ function portLine(wide) {
 
 const HIDDEN = new Set(['pelvis', 'belly', 'chest', 'hem', 'head'].map((n) => BONES.indexOf(n)));
 
-/* The whole shape, stood still. */
-export function riderMesh(low) {
-  const M = new Mesh(low ? 0.5 : 1);
+/* The whole shape, stood still: `fine` is how many of its sides it has. */
+export function riderMesh(low, fine = low ? 0.5 : 1) {
+  const M = new Mesh(fine);
   frame(M, low);
   swing(M, low);
   shock(M, low);
@@ -692,10 +692,10 @@ export function riderMesh(low) {
  */
 export class RiderKit {
   constructor({
-    low = false, number = '27', sky, under, sun, dust = 0xb8956e, wet = false,
+    low = false, fine, number = '27', sky, under, sun, dust = 0xb8956e, wet = false,
   } = {}) {
     this.low = low;
-    this.mesh = riderMesh(low);
+    this.mesh = riderMesh(low, fine);
     this.shape = this.mesh.bake();
     this.triangles = this.mesh.triangles;
     this.picture = kitPicture({ low, number });

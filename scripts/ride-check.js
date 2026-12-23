@@ -115,6 +115,9 @@ const calm = (c, m) => {
 for (const id of HILLS_ASKED) {
   console.log(id);
   const c = courseOf(id);
+  /* the dust and the mud on the rider are this, and no colour at all is white */
+  const soil = c.spec && c.spec.look;
+  check('the dust has the soil\'s own colour', !soil || (soil.dirt > 0 && soil.loose > 0), soil && `${soil.dirt} ${soil.loose}`);
   const plain = {};
   for (const mode of ['assist', 'manual']) {
     const a = run(id, mode);

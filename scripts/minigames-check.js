@@ -1631,6 +1631,25 @@ async function sceneGtSound() {
   } finally {
     await page.close();
   }
+  /* An engine is thirty nodes that play until they are told not to, and the
+   * two rivals that are heard have one each: every race left theirs droning
+   * under the menu, and the quad, for as long as the page was open. */
+  const g = await garaged({
+    width: 640,
+    height: 400,
+    seed: [`window.__live = new Set(); const S = AudioScheduledSourceNode.prototype;
+      for (const K of [S, AudioBufferSourceNode.prototype]) { if (!Object.hasOwn(K, 'start')) continue; const go = K.start; K.start = function (...a) { if (this.loop || this instanceof OscillatorNode) window.__live.add(this); return go.apply(this, a); }; }
+      const stop = S.stop; S.stop = function (...a) { window.__live.delete(this); return stop.apply(this, a); };`],
+  });
+  try {
+    const visits = await g.ev(`${GR} const out = []; const base = window.__live.size; let most = 0;
+      for (let v = 0; v < 5; v += 1) { r.start(false); for (let i = 0; i < 40; i += 1) r.frame(1000 / 60, null, false); most = Math.max(most, window.__live.size - base); r.quiet(); out.push(window.__live.size - base); }
+      return JSON.stringify({ most, out });`);
+    const { most, out } = JSON.parse(visits);
+    check('after five races no engine is left running, one\'s own nor a rival\'s', most > 6 && out.every((n) => n === 0), visits);
+  } finally {
+    await g.page.close();
+  }
 }
 
 /*
@@ -3082,6 +3101,14 @@ async function sceneGtWheel() {
     /* the rest of the seat: height and distance move the eye, and the wheel and the dash can be put away */
     const lift = await ev(`${GR} const S = r.seatNow; S.height = 0; r.lens(0, true); const y0 = r.cam[1]; S.height = 0.02; r.lens(0, true); const up = r.cam[1] - y0; S.near = 0.05; r.lens(0, true); S.near = 0; S.height = 0; return up;`);
     check('eye height lifts the eye by what it says, the same pose either side', Math.abs(lift - 0.02) < 0.004, String(lift));
+    /* the driver's arms are the driver's, and not the wheel's: with the wheel
+     * turned as far as it goes either way a cuff stands a hand over the edge
+     * of the dash and no more, seven degrees under the way the road goes */
+    const arms = JSON.parse(await ev(`${GR} const { handAt } = await import('/src/game/gt/cockpit.js'); const c = r.cockpit; const A = c.sleeves; const at = A.geometry.attributes.position; const v = c.eye.clone(); const e = c.eye; const up = (q) => Math.atan2(q.y - e.y, Math.hypot(q.x - e.x, q.z - e.z));
+      const m = c.group.matrix.clone(); let most = -9; let where = 0; let elbow = 0; const was = c.wheel.rotation.x;
+      for (let k = -24; k <= 24; k += 1) { const a = (4.7 * k) / 24; c.arms(handAt(a)); for (let i = 0; i < 2; i += 1) { A.getMatrixAt(i, m); for (let q = 0; q < at.count; q += 1) { const h = up(v.fromBufferAttribute(at, q).applyMatrix4(m)); if (h > most) { most = h; where = a; } } elbow = Math.max(elbow, v.set(1, 0, 0).applyMatrix4(m).distanceTo(c.elbow[i])); } }
+      c.arms(handAt(was)); return JSON.stringify({ most, where, elbow });`));
+    check('no arm across the glass at any turn of the wheel, and each elbow stays by the seat', arms.most < -0.12 && arms.elbow < 0.001, JSON.stringify(arms));
     await ev(`${GR} r.seatNow.wheel = false; r.seatNow.dash = false; return 1;`);
     check('the wheel, the hands and the dash are put away', await until(`${GR} return r.cockpit && !r.cockpit.tilt.visible && !r.cockpit.inside.visible && r.cockpit.group.visible;`, 4000));
     await ev(`${GR} r.seatNow.wheel = true; r.seatNow.dash = true; r.seatNow.height = 0; return 1;`);

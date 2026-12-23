@@ -51,7 +51,7 @@ import { Cabin } from './cabin.js';
 import { tr, trf } from '../../i18n/i18n.js';
 import { Cams, CAMS, CAM_NAMES } from './cams.js';
 import {
-  seatView, seatRow, seatKey, dress,
+  seatView, seatRow, seatKey, dress, through, whole,
 } from '../../car/seatview.js';
 import { DriveHud, big, el } from './hud.js';
 import { Take } from './take.js';
@@ -816,10 +816,12 @@ export class Drive {
         wheel: () => this.wake(),
         set: this.wheel,
         seat: this.prefs,
+        peek: (w) => this.peekAt(w),
         tab,
         done: () => {
           this.paging = null;
           this.hands.src = '';
+          this.wheelWas = null;
           if (then) {
             then();
           } else if (this.state === 'garage' && !this.over) {
@@ -833,6 +835,34 @@ export class Drive {
         this.sheets();
       }
     }
+  }
+
+  /* The eye in the driver's seat while the Controls page sets it up. */
+  peekAt(w) {
+    if (!w) {
+      whole();
+    }
+    if (Boolean(w) !== Boolean(this.peek)) {
+      this.cams.cut();
+    }
+    this.peek = w;
+  }
+
+  /* The car as it stands, or, while the slider for it is moved, as it would be
+   * in a slide: how far the head looks round is nothing to see at a stand. */
+  peekPose(p) {
+    if (this.peek.show !== 'glance' && this.peek.show !== 'head') {
+      return p;
+    }
+    const q = this.peekP || (this.peekP = []);
+    for (let i = 0; i < p.length; i += 1) {
+      q[i] = p[i];
+    }
+    const a = Math.atan2(p[4], p[3]) + 0.7;
+    q[P.speed] = 14;
+    q[P.vx] = Math.cos(a) * 14;
+    q[P.vz] = Math.sin(a) * 14;
+    return q;
   }
 
   help() {
@@ -1837,6 +1867,13 @@ export class Drive {
   /* In the garage: the car on the line, looked at from all round. */
   sit(dt) {
     this.padMenu();
+    if (this.peek) {
+      const q = this.me.draw(0);
+      this.drawn.me.put(q);
+      this.inside(true, q, dt / 1000, this.me);
+      this.cams.drive('seat', this.peekPose(q), dt / 1000);
+      return;
+    }
     this.inside(false);
     this.spin += dt * 0.00016;
     const p = this.me.draw(0);
@@ -2299,6 +2336,11 @@ export class Drive {
       this.cams.cut();
     }
     const chase = this.mode === 'battle' && !this.leading && this.them && this.drawn.them && this.drawn.them.visible;
+    if (this.peek) {
+      this.inside(true, p, dt, this.me);
+      this.cams.drive('seat', this.peekPose(p), 0.016);
+      return;
+    }
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
@@ -2566,6 +2608,7 @@ export class Drive {
 
   aim(camera) {
     this.cams.aim(camera);
+    through(camera, this.peek);
     if (this.state === 'done' && this.hud && !this.hud.panel.hidden && camera.aspect > 1.2) {
       /* the verdict is on the left: the car goes in the right of the frame */
       camera.rotateY(Math.atan(Math.tan((this.cams.fov * Math.PI) / 360) * camera.aspect * 0.42));

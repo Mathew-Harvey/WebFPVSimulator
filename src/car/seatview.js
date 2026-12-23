@@ -118,6 +118,31 @@ export function eyeAt(out, base) {
   return out;
 }
 
+/*
+ * THE SEAT LOOKED AT WHILE IT IS SET UP. The Controls page's View tab covers
+ * part of the window (`W`, { x, y } from the right and from the bottom), and
+ * the picture is slid into the part it leaves, not turned: the same picture
+ * the driver will have, moved over. With null it is whole again, and so it is
+ * after whole(), for a game that is gone before it has drawn another frame.
+ */
+let slid = null;
+export function whole() {
+  if (slid) {
+    slid.clearViewOffset();
+    slid = null;
+  }
+}
+export function through(camera, W) {
+  if (!W) {
+    whole();
+    return;
+  }
+  const h = 1000;
+  const w = h * camera.aspect;
+  camera.setViewOffset(w, h, (W.x * w) / 2, (W.y * h) / 2, w, h);
+  slid = camera;
+}
+
 /* The seat's parts that are on the screen or are not. Either car's seat has
  * `wheelOn(on)` for the wheel and the hands and `dashOn(on)` for the dash. */
 export function dress(seat) {

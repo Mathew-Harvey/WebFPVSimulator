@@ -126,7 +126,8 @@ export const nameOf = (a, game) => (a.names && a.names[game]) || a.name;
 const PAGES = 'In the menus';
 const meet = (a, b, kind) => (a.group === PAGES) === (b.group === PAGES)
   && ['drift', 'gt'].some((g) => [a, b].every((x) => !x.only || x.only === g || (x.wheel && kind === 'wheel')));
-const sameOne = (p, q) => (typeof p === 'string' || typeof q === 'string' ? p === q
+/* The same button, or the same half of the same axis. */
+export const sameOne = (p, q) => (typeof p === 'string' || typeof q === 'string' ? p === q
   : p.dev === q.dev && p.button === q.button && p.axis === q.axis && p.hat === q.hat && Math.sign(p.to - p.from || 0) === Math.sign(q.to - q.from || 0));
 
 /* One button, one job, for a wheel's or a joystick's `B`: `b` is on `id` now,
@@ -882,11 +883,21 @@ export const MENU = {
 export function menuPress(W, was, rows) {
   const M = W.menu;
   let k = '';
+  /* what is down already when a page is first looked at was pressed on
+   * whatever was there before it */
+  const first = !was.seen;
+  was.seen = true;
   for (const id of Object.keys(MENU)) {
-    if (M[id] && !was[id]) {
+    if (M[id] && !was[id] && !first) {
       k = MENU[id];
     }
     was[id] = M[id];
+  }
+  if (first) {
+    was.up = W.up;
+    was.down = W.down;
+    was.restart = M.restart;
+    return '';
   }
   if (!k && ((W.up && !was.up) || (M.restart && !was.restart))) {
     k = 'Enter';

@@ -50,7 +50,7 @@ import {
 } from './hud.js';
 import { Cockpit } from './cockpit.js';
 import {
-  SEAT_KEY, seatView, setSeat, seatRow, seatKey, eyeAt, dress,
+  SEAT_KEY, seatView, setSeat, seatRow, seatKey, eyeAt, dress, through, whole,
 } from '../../car/seatview.js';
 import {
   Director, HEAD, Log, cutsOf, nearestS,
@@ -618,10 +618,12 @@ export class GtGame {
         game: 'gt',
         wheel: () => this.wake(),
         set: this.device,
+        peek: (w) => this.peekAt(w),
         tab,
         done: () => {
           this.paging = null;
           this.hands.first = true;
+          this.wheelWas = null;
           if (then) {
             then();
           } else if (this.state === 'garage' && !this.gone) {
@@ -635,6 +637,35 @@ export class GtGame {
         this.page();
       }
     }
+  }
+
+  /* The eye in the driver's seat while the Controls page sets it up. */
+  peekAt(w) {
+    if (!w) {
+      whole();
+      this.inside(false);
+    }
+    if (Boolean(w) !== Boolean(this.peek)) {
+      this.look.ready = false;
+      this.camPos = null;
+    }
+    this.peek = w;
+  }
+
+  /* The car stands, and while the slider for the head is moved it is in a
+   * bend and on its brakes, or there would be nothing of it to see. */
+  peekSeat(dt) {
+    const b = this.cars.bikes[this.me];
+    const bend = this.peek.show === 'head';
+    const m = this.peekCar || (this.peekCar = { rpm: 0, gear: 1, spec: { redline: 1 } });
+    m.speed = bend ? 14 : 0;
+    m.steerAt = bend ? 0.25 : 0;
+    m.yawRate = 0;
+    this.shift = 0;
+    this.inside(true);
+    this.seat(dt, false, true, m, b.pose, b);
+    this.look.over = bend ? 0.9 : 0;
+    this.look.fore = 0;
   }
 
   /* The set up page and the results from a radio's sticks and a wheel's
@@ -1648,6 +1679,10 @@ export class GtGame {
   /* ---------------------------------------------------------------- */
 
   showroom(dt) {
+    if (this.peek) {
+      this.peekSeat(dt);
+      return;
+    }
     const p = this.cars.bikes[this.me].pose;
     const a = STAND.look + Math.sin(this.spinAt * 0.16) * 0.55;
     const fx = p[P.hx];
@@ -1719,6 +1754,10 @@ export class GtGame {
     const b = this.cars.bikes[this.me];
     const p = b.pose;
     this.shift = 0;
+    if (this.peek) {
+      this.peekSeat(0.016);
+      return;
+    }
     if (this.camMode === 'friend') {
       const f = this.filmers.get(this.friend);
       if (f && performance.now() - f.at < FILMER_GONE_MS) {
@@ -1898,13 +1937,13 @@ export class GtGame {
     this.cam[5] = this.cam[2] + p[4] * 10;
     this.fov = fov || (inside ? 62 : 66) + 9 * clamp((v - 14) / 56, 0, 1);
     if (inside) {
-      const c = this.player;
+      const c = this.race ? this.player : null;
       const D = this.dial || (this.dial = {});
       D.revs = m.rpm / m.spec.redline;
       D.gear = m.gear;
       D.v = v;
-      D.place = this.race.practice ? '' : `P${c.place}`;
-      D.lap = this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
+      D.place = !c || this.race.practice ? '' : `P${c.place}`;
+      D.lap = !c || this.race.practice ? '' : `${clamp(c.lap, 1, this.laps)}/${this.laps}`;
       D.said = '';
       this.cockpit.set(m.steerAt, D, performance.now());
     }
@@ -1934,7 +1973,8 @@ export class GtGame {
       camera.quaternion.copy(this.quat);
     }
     /* a page is on the left: what it is about goes to the right of it */
-    if ((this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
+    through(camera, this.peek);
+    if (!this.peek && (this.state === 'garage' || this.table || (this.reel && !this.screen)) && camera.aspect > 1.2) {
       camera.rotateY(Math.atan(Math.tan((this.fov * Math.PI) / 360) * camera.aspect * (this.shift || 0.36)));
     }
     if (Math.abs(camera.fov - this.fov) > 0.02) {

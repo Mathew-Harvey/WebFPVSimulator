@@ -141,7 +141,7 @@ import { clubsRacing, postClubLap, clubLapRefusal } from './share/clubs.js';
 import { STEAM_EDITION } from './steam/edition.js';
 import { createShowcase } from './render/showcase.js';
 import { celTimeCount } from './render/celmat.js';
-import { MAPS, mapById, onRing } from './maps/registry.js';
+import { HILL_IDS, MAPS, mapById, onHill, onRing } from './maps/registry.js';
 import { lockedPlace, offer } from './share/steamlock.js';
 import { MAP_PRELOAD } from './maps/preload.js';
 import { TUNES, tuneById, tunePath } from '../configs/registry.js';
@@ -547,8 +547,8 @@ MAP_MODULE_COUNT.sqtrees = 3;
 MAP_MODULE_COUNT.dhsteps = 23;
 MAP_MODULE_COUNT.dhridge = 23;
 /* and the ones copied from real ones, their own files besides */
-for (const id of ['dhstein']) {
-  MAP_MODULE_COUNT[id] = 38;
+for (const id of HILL_IDS.slice(2)) {
+  MAP_MODULE_COUNT[id] = 39;
 }
 /* Ryujin Point (src/maps/surf/): every file under it. */
 MAP_MODULE_COUNT.surf = 10;
@@ -598,9 +598,7 @@ const MAP_MODULE_PREFIX = {
   northpole: '/src/maps/northpole/',
   sqbando: '/src/maps/sqbando/',
   sqtrees: '/src/maps/sqtrees/',
-  dhsteps: '/src/maps/downhill/',
-  dhridge: '/src/maps/downhill/',
-  dhstein: '/src/maps/downhill/',
+  ...Object.fromEntries(HILL_IDS.map((id) => [id, '/src/maps/downhill/'])),
   surf: '/src/maps/surf/',
   gtring: '/src/maps/gtring/',
   gteifel: '/src/maps/gtring/',
@@ -655,7 +653,7 @@ function raceTimeOf(settings) {
 
 /* The Downhill maps, Ryusei Ring, Ryujin Point and the drift cars' roads have a loading screen of their
  * own: src/ui/ridecover.js. */
-const COVERED = new Set(['dhstein', 'dhridge', 'dhsteps', 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
+const COVERED = new Set([...HILL_IDS, 'gtring', 'gtparco', 'gtardennes', 'gteifelgp', 'gteifel', 'surf', 'drift', 'dock', 'ekimae']);
 async function coverFor(loading, id) {
   if (COVERED.has(id) && !loading.undress) {
     try {
@@ -10908,9 +10906,9 @@ export async function boot({ loading, bootStart, mapId }) {
       return;
     }
     /* Nor for Drift Matsuri: DRIFT_OFF_BOARD in src/ui/ui.js. */
-    if (view.id === 'drift' || view.id === 'moto' || view.id === 'dhsteps' || view.id === 'dhridge' || view.id === 'surf' || onRing(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
+    if (view.id === 'drift' || view.id === 'moto' || onHill(view.id) || view.id === 'surf' || onRing(view.id) || view.id === 'dome' || view.id === 'towers' || view.id === 'rally' || view.id === 'fmx' || view.id === 'hayate') {
       notice = {
-        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : view.id === 'dhsteps' ? 'Sakamichi Steps' : view.id === 'dhridge' ? 'Raijin Ridge' : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
+        text: `The board keeps no runs for ${view.id === 'moto' ? 'Ridgeline MX' : onHill(view.id) ? mapById(view.id).name : view.id === 'surf' ? 'Ryujin Point' : onRing(view.id) ? mapById(view.id).name : (view.id === 'dome' ? 'Bakuon Dome' : (view.id === 'towers' ? 'Kumoi Towers' : (view.id === 'rally' ? 'Tanada RX' : (view.id === 'fmx' ? 'Shiroyama FMX' : (view.id === 'hayate' ? 'Hayate Circuit' : 'Drift Matsuri')))))}, so its runs stay here.`,
         untilMs: performance.now() + 4200,
       };
       return;

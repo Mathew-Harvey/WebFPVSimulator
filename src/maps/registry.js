@@ -315,9 +315,72 @@ export const MAPS = [
     name: 'Steinbock',
     mode: 'freestyle',
     steamOnly: true,
-    note: 'A Swiss mountain from the pasture to the gondola station. Stones, four hairpins, a timber step up, a wood full of roots, the big table, a road gap and two bridges. Four hundred metres down in two and a half minutes.',
+    note: 'A Swiss mountain from the pasture to the gondola station. Stones, four hairpins, a timber step up, a wood full of roots, the big table, a road gap and two bridges.',
     buildMs: MAP_BUILD_MS.dhstein,
     load: () => import('./downhill/dhstein.js'),
+  },
+  {
+    id: 'dhboreal',
+    name: 'Mont Boréal',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A French Canadian mountain above a wide river, all of it: summit slabs, a sunken straight, forest turns, the open ski run, a rock garden and a last drop to the lifts.',
+    buildMs: MAP_BUILD_MS.dhboreal,
+    load: () => import('./downhill/dhboreal.js'),
+  },
+  {
+    id: 'dhkaiser',
+    name: 'Kaiserhang',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian ski mountain from the hut to the stadium. Steep dug turns, a drop on to the road, a wood that is all roots and switchbacks, and the piste flat out into the finish.',
+    buildMs: MAP_BUILD_MS.dhkaiser,
+    load: () => import('./downhill/dhkaiser.js'),
+  },
+  {
+    id: 'dhedel',
+    name: 'Edelweiss Park',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Austrian bike park: four tunnels, a motorway of jumps, a wooden wall ride, a steep black wood and a jump over the stream to finish.',
+    buildMs: MAP_BUILD_MS.dhedel,
+    load: () => import('./downhill/dhedel.js'),
+  },
+  {
+    id: 'dhloup',
+    name: 'Plan du Loup',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'The steepest there is. A Swiss forest that falls away under the front wheel, two staircases of roots, the scar of a landslide and a gap over the road at the bottom.',
+    buildMs: MAP_BUILD_MS.dhloup,
+    load: () => import('./downhill/dhloup.js'),
+  },
+  {
+    id: 'dhours',
+    name: "Pic de l'Ours",
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'A bare French peak with a funicular up the side. Rock from the first turn, a wall, two road gaps, dark woods and the footbridge jump in to town.',
+    buildMs: MAP_BUILD_MS.dhours,
+    load: () => import('./downhill/dhours.js'),
+  },
+  {
+    id: 'dhrenard',
+    name: 'Mont Renard',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'High pasture in the French Alps: a chute out of the start, a huge road gap, a sprint by the lake, off camber grass, steep woods and three jumps to the line.',
+    buildMs: MAP_BUILD_MS.dhrenard,
+    load: () => import('./downhill/dhrenard.js'),
+  },
+  {
+    id: 'dhhollow',
+    name: 'Timber Hollow',
+    mode: 'freestyle',
+    steamOnly: true,
+    note: 'An Appalachian mountain with the resort on top and the lifts at the bottom. Big doubles, the longest road gap of the lot, a fan of bermed turns and the longest rock garden of them all.',
+    buildMs: MAP_BUILD_MS.dhhollow,
+    load: () => import('./downhill/dhhollow.js'),
   },
   /*
    * RYUJIN POINT, the big wave mini game, on the owner's ask of 22 December
@@ -938,6 +1001,14 @@ export const WORLD_ADDED = {
   sqtrees: '2026-12-15T09:44:00Z',
   dhsteps: '2026-12-22T09:00:00Z',
   dhridge: '2026-12-22T09:00:00Z',
+  dhstein: '2026-12-23T04:00:00Z',
+  dhboreal: '2026-12-23T04:00:00Z',
+  dhkaiser: '2026-12-23T04:00:00Z',
+  dhedel: '2026-12-23T04:00:00Z',
+  dhloup: '2026-12-23T04:00:00Z',
+  dhours: '2026-12-23T04:00:00Z',
+  dhrenard: '2026-12-23T04:00:00Z',
+  dhhollow: '2026-12-23T04:00:00Z',
   surf: '2026-12-22T14:00:00Z',
   gtring: '2026-12-22T21:00:00Z',
   gteifel: '2026-12-22T21:00:00Z',
@@ -1026,6 +1097,23 @@ export const GT_RINGS = {
   gtring: GTRING_DOC_ID, gtparco: GTPARCO_DOC_ID, gtardennes: GTARDENNES_DOC_ID, gteifelgp: GTEIFELGP_DOC_ID, gteifel: GTEIFEL_DOC_ID,
 };
 export const onRing = (id) => Boolean(GT_RINGS[id]);
+/* Every track the bikes come down, each by its document. One mini game
+ * (src/game/ride.js), and the last eight are real ones measured
+ * (src/maps/downhill/real/). */
+export const HILLS = {
+  dhsteps: DHSTEPS_DOC_ID,
+  dhridge: DHRIDGE_DOC_ID,
+  dhstein: 'trk-0bb8a6a0',
+  dhboreal: 'trk-4c02ff11',
+  dhkaiser: 'trk-0b92fbe8',
+  dhedel: 'trk-944e4bc1',
+  dhloup: 'trk-3d655f04',
+  dhours: 'trk-2981659f',
+  dhrenard: 'trk-7769f98d',
+  dhhollow: 'trk-945cc9c1',
+};
+export const HILL_IDS = Object.keys(HILLS);
+export const onHill = (id) => Boolean(HILLS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */
 export const RALLY_DOC_ID = 'trk-7a11c0b5';
 /* Hotaru Valley's (src/maps/hotaru/yard.js), the same way. */

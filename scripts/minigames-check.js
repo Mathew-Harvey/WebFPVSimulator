@@ -54,9 +54,13 @@ function check(name, cond, detail = '') {
   }
 }
 
+/* What makes a page the Steam edition, where every track of a mini game is
+ * open (src/share/steamlock.js). */
+const STEAM_SEED = 'window.webfpvDesktop = {};';
+
 /* A page on `map`, flying, past the quad picker. */
-async function flying(map, craft = '5inch') {
-  const page = await openPage({ root: ROOT, width: 800, height: 450, url: `/index.html?map=${map}&craft=${craft}&fly=1` });
+async function flying(map, craft = '5inch', seed = []) {
+  const page = await openPage({ root: ROOT, width: 800, height: 450, url: `/index.html?map=${map}&craft=${craft}&fly=1`, seed });
   const ev = async (body) => {
     const r = await page.cdp.send('Runtime.evaluate', {
       expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true,
@@ -602,7 +606,6 @@ async function sceneMenu() {
       ['mg-ball', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-moto', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dhsteps', false, "Boolean(document.querySelector('.qp-page'))", 1],
-      ['mg-dhridge', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-gtring', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-surf', false, "Boolean(document.querySelector('.qp-page'))", 1],
       ['mg-dogfight', true, "Boolean(window.__ui.hostPick && window.__ui.hostPick.game === 'dogfight')", 1],
@@ -625,6 +628,14 @@ async function sceneMenu() {
       }
       check(`and ${escs ? 'Escape' : 'its Back button'} is back on the page, on ${name}`, await until(onPage(card), 5000));
     }
+    /* A track that is the Steam edition's says so, and nothing is loaded
+     * (src/share/steamlock.js). */
+    await sleep(500);
+    await ev("const u = window.__ui; u.setCursor(u.items().findIndex((i) => i.card === 'mg-dhridge')); u.select(); return 1;");
+    check('Raijin Ridge on the web says it is on Steam', await until("const e = document.querySelector('.sl'); return Boolean(e && /Raijin Ridge/.test(e.textContent));", 10000));
+    await sleep(300);
+    await page.tap('Escape');
+    check('and Escape is back on the page, on the ridge', await until(`return !document.querySelector('.sl');`, 5000) && await until(onPage('mg-dhridge'), 5000));
     await play('mg-goats', false);
     check('goat herding alone opens Set the herd', await until("return Boolean(document.querySelector('.df-page'))", 30000));
     /* The map cards the game is flown through are not drawn behind its
@@ -888,9 +899,9 @@ async function sceneLoadKeys() {
  * HUD, the bots go to the cars and score their own takes on the map's
  * judge, and the end of the take ends the round with a table.
  */
-async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri') {
+async function sceneDriftBots(map = 'drift', label = 'Drift Matsuri', seed = []) {
   console.log(`${{ drift: 'driftbots', gtring: 'gtquad' }[map] || 'downhill'}: ${label} with bots`);
-  const { page, ev, until } = await flying(map);
+  const { page, ev, until } = await flying(map, '5inch', seed);
   try {
     await ev("window.__ui.dogfight = { game: 'drift', bots: 3, skill: 'ace' }; return 1;");
     check('the round is built on the map\'s judge', await until(`${G} return Boolean(g && g.film && g.driftRules && g.driftRules.bots === 3);`, 30000));
@@ -1162,15 +1173,15 @@ async function sceneRideEdges() {
     root: ROOT,
     width: 1280,
     height: 720,
-    url: '/index.html?map=dhridge&fly=1',
-    seed: ["localStorage.setItem('webfpv.downhill.ride', '{\"mode\":7,\"cam\":[]}'); localStorage.setItem('webfpv.downhill.best2.dhridge.assist', '{\"ms\":50000,\"splits\":[\"x\",null]}'); localStorage.setItem('webfpv.downhill.best2.dhridge.manual', '{nonsense'); localStorage.setItem('webfpv.ride.ghost.v1.dhridge.assist', '{\"ms\":50000,\"at\":[1,2]}');"],
+    url: '/index.html?map=dhsteps&fly=1',
+    seed: ["localStorage.setItem('webfpv.downhill.ride', '{\"mode\":7,\"cam\":[]}'); localStorage.setItem('webfpv.downhill.best2.dhsteps.assist', '{\"ms\":50000,\"splits\":[\"x\",null]}'); localStorage.setItem('webfpv.downhill.best2.dhsteps.manual', '{nonsense'); localStorage.setItem('webfpv.ride.ghost.v1.dhsteps.assist', '{\"ms\":50000,\"at\":[1,2]}');"],
   });
   const { ev, until } = asks(page);
   /* a whole run on the ride's own frames, `ms` of them each, the assisted
    * rider's pedal down */
   const run = (ms) => ev(`${R} r.restart(); r.held = false; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false }); let n = 0; while (r.state !== 'done' && n < 90000) { r.frame(${ms}, null, false); n += 1; } r.read = real; r.held = true; return r.result ? r.result.ms : -1;`);
   try {
-    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
+    await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
     await answerQuadPicker(page, 60000).catch(() => {});
     await until("return window.__ui.screen === 'flight'", 20000);
     await ev("window.__ui.onRide('start'); return 1;");
@@ -1341,7 +1352,8 @@ async function sceneRideLoads() {
       width: 320,
       height: 180,
       url: `/index.html?map=${map}&fly=1`,
-      seed: [`localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
+      /* the ridge is the Steam edition's */
+      seed: [...(map === 'dhridge' ? [STEAM_SEED] : []), `localStorage.setItem('webfpv.settings.v3', JSON.stringify({ graphics: '${gfx}', graphicsAuto: false }));
         window.__made = [];
         for (const k of ['linkProgram', 'texImage2D', 'texStorage2D', 'texImage3D', 'texStorage3D', 'bufferData']) {
           const real = WebGL2RenderingContext.prototype[k];
@@ -1392,11 +1404,11 @@ async function sceneRideLoads() {
 async function sceneRideTouch() {
   for (const [w, h] of [[844, 390], [1024, 768], [390, 844], [740, 360], [360, 640]]) {
     console.log(`ridetouch: the bike on the glass at ${w} by ${h}`);
-    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhridge&fly=1' });
+    const page = await openPage({ root: ROOT, width: w, height: h, touch: true, url: '/index.html?map=dhsteps&fly=1' });
     const { ev, until } = asks(page);
     const R = 'const r = window.__ride();';
     try {
-      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
+      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhsteps');", 150000);
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight'", 20000);
       await ev("window.__ui.onRide('start'); return 1;");
@@ -2356,10 +2368,12 @@ async function sceneFilm() {
   const press = (words) => `const b = [...document.querySelectorAll('.ride-done .gs-acts button, .df-result .df-btn, .fs button')].find((e) => e.lastChild && e.lastChild.textContent === '${words}' && e.offsetParent); if (b) b.click(); return Boolean(b);`;
   /* a whole run ridden by the ride's own frames, pedalling, off the clock */
   const RUN = `${R} const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, pop: false }); let n = 0; const seen = []; while (r.state !== 'done' && n < 9000) { r.frame(16, null, false); n += 1; if (n % 97 === 0 && r.state === 'run') { seen.push([r.runMs, r.pose.x, r.pose.y, r.pose.z]); } } r.read = real; r.held = true; window.__seen = seen; return r.state === 'done' && seen.length > 8;`;
+  /* the web's own track, and one of the Steam edition's */
   for (const steam of [false, true]) {
+    const hill = steam ? 'dhridge' : 'dhsteps';
     console.log(`film: a run watched back, ${steam ? 'in the Steam edition' : 'on the web'}`);
     const page = await openPage({
-      root: ROOT, width: 960, height: 540, url: '/index.html?map=dhridge&fly=1', seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
+      root: ROOT, width: 960, height: 540, url: `/index.html?map=${hill}&fly=1`, seed: steam ? [PAD_SEED, DESK_SEED] : [PAD_SEED],
     });
     const { ev, until } = asks(page);
     const hit = async (i) => {
@@ -2371,7 +2385,7 @@ async function sceneFilm() {
       await set(false);
     };
     try {
-      await until("const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === 'dhridge');", 150000);
+      await until(`const m = window.__map ? window.__map() : null; return Boolean(window.__shellReady && m && m.ready && m.id === '${hill}');`, 150000);
       await answerQuadPicker(page, 60000).catch(() => {});
       await until("return window.__ui.screen === 'flight'", 20000);
       await ev("window.__ui.onRide('start'); return 1;");
@@ -2445,7 +2459,7 @@ async function sceneFilm() {
     }
   }
   console.log('film: a take shot from the air, watched back');
-  const { page, ev, until } = await flying('dhridge');
+  const { page, ev, until } = await flying('dhsteps');
   try {
     await ev("window.__ui.dogfight = { game: 'drift', bots: 0, skill: 'ace' }; return 1;");
     await until(`${G} return Boolean(g && g.film);`, 30000);
@@ -2898,7 +2912,7 @@ const PAUSE_ROWS = /^Resume, Start again, (Set up, )?Camera, (Help|Gears), ((Ste
  * its set up page with every button inside the window, whatever its height,
  * and what the pause list says beside each row. */
 async function scenePattern() {
-  for (const [id, first] of [['dhridge', 'Ride'], ['surf', 'Surf'], ['drift', 'Drive'], ['gtring', 'Race']]) {
+  for (const [id, first] of [['dhsteps', 'Ride'], ['surf', 'Surf'], ['drift', 'Drive'], ['gtring', 'Race']]) {
     console.log(`pattern: the set up page on ${id}`);
     const page = await openPage({ root: ROOT, width: 1280, height: 800, url: `/index.html?map=${id}&craft=5inch&fly=1` });
     const { ev, until } = asks(page);
@@ -2984,7 +2998,7 @@ try {
   /* The two downhill courses are the same round on bikes. */
   if (wanted('downhill')) {
     await sceneDriftBots('dhsteps', 'Sakamichi Steps');
-    await sceneDriftBots('dhridge', 'Raijin Ridge');
+    await sceneDriftBots('dhridge', 'Raijin Ridge', [STEAM_SEED]);
   }
   /* Filming the race cars is that round too. */
   if (wanted('gtquad')) {

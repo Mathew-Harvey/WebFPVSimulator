@@ -43,7 +43,7 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--$
 const gfx = arg('gfx', 'low');
 const rounds = Number(arg('rounds', '2'));
 const newArt = arg('newart', '0') === '1';
-const games = arg('games', 'dhridge,surf,drift,gtring').split(',');
+const games = arg('games', 'dhsteps,surf,drift,gtring').split(',');
 
 /* From the card, and what drives it: the game's own bot, or a held pedal. */
 const CARDS = {

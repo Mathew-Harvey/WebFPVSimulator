@@ -496,10 +496,14 @@ function shaftsOf(post, dir, warm) {
       pass.mat.uniforms.uWide.value = post.size.x / post.size.y;
     }
     amount.value = k;
-    if (k > 0) {
-      const w = Math.max(2, post.size.x >> 2);
-      const h = Math.max(2, post.size.y >> 2);
-      if (rt.width !== w || rt.height !== h) {
+    /* A picture of a new size is drawn once whatever is in view, the first
+     * of all behind the loading page: its program and its texture were made
+     * the first time the sun came into frame, half way down the town. */
+    const w = Math.max(2, post.size.x >> 2);
+    const h = Math.max(2, post.size.y >> 2);
+    const fresh = rt.width !== w || rt.height !== h;
+    if (k > 0 || fresh) {
+      if (fresh) {
         rt.setSize(w, h);
       }
       const target = r.getRenderTarget();

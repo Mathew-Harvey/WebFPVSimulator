@@ -1130,17 +1130,25 @@ export function flagMesh(list, cel, colourOf, low) {
   list.forEach((f, k) => {
     const c = new THREE.Color(colourOf(f.m));
     const base = pos.length / 3;
-    for (let i = 0; i <= nx; i += 1) {
+    /* `band`: the strip by the pole in white, so that one stood on a hut's
+     * roof reads as a flag and not as a board nobody has written on. Its far
+     * edge is a second pair of corners in the same place, and no triangle. */
+    const n = f.band ? nx + 1 : nx;
+    for (let i = 0; i <= n; i += 1) {
+      const white = f.band && i < 2;
       for (let j = 0; j < 2; j += 1) {
-        const u = i / nx;
+        const u = f.band ? Math.max(0, i - 1 + (i === 1 ? 1 : 0)) / nx : i / nx;
         pos.push(f.x + u * W * 0.94, f.y - 0.08 - j * H * (1 - u * 0.12), f.z + u * W * 0.34);
         nor.push(-0.34, 0.1, 0.94);
         const s = i === 0 ? 0.86 : 1;
-        col.push(c.r * s, c.g * s, c.b * s);
+        col.push((white ? 0.9 : c.r) * s, (white ? 0.88 : c.g) * s, (white ? 0.82 : c.b) * s);
         at.push(u, (k * 0.731) % 6.28);
       }
     }
-    for (let i = 0; i < nx; i += 1) {
+    for (let i = 0; i < n; i += 1) {
+      if (f.band && i === 1) {
+        continue;
+      }
       const a = base + i * 2;
       idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
     }

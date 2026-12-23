@@ -148,7 +148,7 @@ export const VENUES = {
     id: 'drharbor',
     name: 'Port Calista',
     venue: true,
-    sky: 'gtring',
+    sky: 'gtmount',
     real: surveyed(() => import('./real/drharbor.js'), () => import('./venues/drharbor.js')),
     room: 1,
     yard: [-20, 120],
@@ -156,7 +156,7 @@ export const VENUES = {
     pads: [],
     woods: { tall: [5, 8], apart: 8, kinds: [['round', 1]] },
     tones: {
-      tar: 0x6a6e76, grass: [0x7a9c46, 0x96ae58], dry: [0xb9a878, 0xa8905f], bare: 0xb39a70, dust: 0xe6d6ac, yard: 0x8f939a, fresh: 0x53575f, leaf: [0xb8aa9c, 0xc9bba6, 0x94899a],
+      tar: 0x6a6e76, grass: [0x7a9c46, 0x96ae58], dry: [0xb9a878, 0xa8905f], bare: 0xb39a70, dust: 0xdccba6, yard: 0x999da4, fresh: 0x676b73, rock: [0xb4b0aa, 0xcac5bc], leaf: [0xb8aa9c, 0xc9bba6, 0x94899a],
     },
     words: {
       ring: 'PORT CALISTA', short: 'CALISTA', straight: 'PORT CALISTA', one: 'STREETS BY THE SEA', two: 'PORT CALISTA',

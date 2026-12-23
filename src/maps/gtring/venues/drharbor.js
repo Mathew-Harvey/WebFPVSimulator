@@ -37,6 +37,8 @@ const BENDS = [[712, 790, 1], [900, 1000, 0], [1076, 1128, 0], [1216, 1276, 0], 
  * from, to] */
 const TYRES = [[1, 742, 764], [0, 1236, 1256], [1, 1660, 1684], [0, 1952, 1974]];
 const LAGOON = [14, 270, 22, 240, 45, 224, 71, 218, 98, 229, 120, 251, 150, 259, 188, 266, 214, 285, 216, 308, 202, 338, 180, 349, 135, 362, 90, 362, 45, 356, 22, 345, 0, 330, -38, 316, -75, 304, -104, 292, -101, 281, -75, 289, -30, 300, 8, 314, 34, 322, 51, 311, 45, 292, 22, 281];
+/* the walls of the harbour and of the marina, land on the left hand */
+const QUAYS = [[8, 513, 9, 428, -45, 406, -98, 384, -124, 379, -158, 375, -176, 401, -199, 424, -221, 435, -255, 429, -281, 416, -308, 398, -330, 375, -335, 360, -360, 338, -390, 325, -428, 321, -461, 324, -495, 341, -525, 368, -540, 398, -548, 431, -546, 472, -535, 488], [746, 330, 679, 248, 480, 387, 278, 529, 225, 566]];
 /* lawns with trees on them: [x0, z0, x1, z1, how many] along a line */
 const TREES = [[150, 442, 465, 292, 15], [518, 259, 660, 131, 9], [150, 240, 300, 270, 13], [112, 379, 300, 322, 9], [-90, 375, 0, 414, 9], [-285, 169, -202, 229, 6], [188, -118, 248, -105, 7], [274, -101, 356, -86, 8], [409, -82, 476, -69, 6], [-671, 30, -660, 210, 14], [-652, 38, -604, 90, 9], [600, 75, 660, -8, 8], [-592, 270, -566, 292, 4], [-338, 338, -278, 368, 5], [0, 338, 68, 368, 6]];
 
@@ -58,8 +60,6 @@ const D = {
   patches: [[60, 84, -7, 7], [318, 330, -6.8, 0], [842, 868, -3, 3], [1300, 1322, 0, 6.6], [1520, 1534, -6.6, 6.6], [1812, 1850, -6.4, 0], [2056, 2070, -6.5, 6.5], [2330, 2372, 0, 6.5], [2620, 2646, -6, 0], [2782, 2794, -6.8, 6.8], [2960, 2990, -6.8, 0]],
   areas: [
     /* the side roads and car parks, newer than what is round them */
-    ['new', 281, 75, 450, -8, 458, 142, 416, 225, 352, 292, 330, 289, 281, 165],
-    ['new', 375, 442, 645, 259, 630, 225, 352, 409],
     ['new', -375, 229, -330, 229, -240, 285, -270, 309, -330, 270],
     /* the beach the hairpin turns its back on, blown over the road's end */
     ['swept', 525, 165, 638, 75, 675, 120, 570, 210],
@@ -192,7 +192,7 @@ function walls(K, half, L) {
  * with piers across them, a parapet, and what stands on a roof. `tall` is the
  * survey's, or a floor or two where it has none.
  */
-const SKIN = [['dhPlaster', 'dhWindow'], ['dhWhite', 'dhWindow'], ['dhPlasterOchre', 'dhWindow'], ['dhPlasterBlue', 'dhWindow'], ['dhPlasterPink', 'dhWindow'], ['dhConcrete', 'dhWindow']];
+const SKIN = [['dhWhite', 'dhNavy'], ['dhPlaster', 'dhWindow'], ['dhPlasterBlue', 'dhNavy'], ['dhWhite', 'dhTeal'], ['dhPlasterPink', 'dhWindow'], ['dhPlasterRust', 'dhWindow'], ['dhWhite', 'dhWindow'], ['dhPlasterOchre', 'dhNavy']];
 const TRIM = ['dhShutterBlue', 'dhRed', 'dhTeal', 'dhNavy', 'dhTileTerra', 'dhYellow'];
 /* what the survey has wrong or a pilot is better without: [id, how tall] */
 const TALL = { 1413556586: 16, 27525573: 46, 1499394620: 52, 222718032: 27, 27251869: 15, 441496866: 19 };
@@ -549,6 +549,36 @@ function marina(K) {
     K.flat('dhWater', w.at, w.y);
   }
   K.line({ kind: 'concrete', at: [...LAGOON, LAGOON[0], LAGOON[1]], high: 0.34, plain: true, colour: 0xe8e0d0, every: 14, name: 'lagoon edge' });
+  /* THE QUAY, along the measured edge of the water: a stone face down into it, a
+   * walk along the top as high as the land behind, and palms on that */
+  for (const Q of QUAYS) {
+    for (let k = 0; k + 3 < Q.length; k += 2) {
+      const [ax, az, bx, bz] = Q.slice(k, k + 4);
+      const l = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+      const F = K.at(ax, az, bx, bz, 0);
+      /* which side of it the land is on */
+      const g = K.G.land(...[0, 2].map((c) => F.p(l / 2, 0, -9)[c])) > tide + 0.5 ? -1 : 1;
+      const n = Math.max(1, Math.round(l / 12));
+      const top = (u) => {
+        const p = F.p(u, 0, g * 9);
+        return Math.max(tide + 1.6, K.G.land(p[0], p[2])) + 0.04;
+      };
+      for (let q = 0; q < n; q += 1) {
+        const [u0, u1] = [(l * q) / n, (l * (q + 1)) / n];
+        const [h0, h1] = [top(u0), top(u1)];
+        F.sheet('dhStone', [[u0, tide - 2, 0], [u1, tide - 2, 0], [u1, h1, 0], [u0, h0, 0]]);
+        F.sheet('dhConcrete', [[u0, h0, 0], [u1, h1, 0], [u1, h1 - 0.02, g * 8], [u0, h0 - 0.02, g * 8]]);
+        F.sheet('dhWhite', [[u0, h0, g * 0.02], [u1, h1, g * 0.02], [u1, h1 + 0.35, g * 0.02], [u0, h0 + 0.35, g * 0.02]]);
+        F.sheet('dhWhite', [[u0, h0 + 0.35, g * 0.02], [u1, h1 + 0.35, g * 0.02], [u1, h1 + 0.35, g * 0.42], [u0, h0 + 0.35, g * 0.42]]);
+        F.sheet('dhWhite', [[u0, h0, g * 0.42], [u1, h1, g * 0.42], [u1, h1 + 0.35, g * 0.42], [u0, h0 + 0.35, g * 0.42]]);
+        F.solid(u0, tide - 2, g > 0 ? 0 : -0.42, u1, Math.max(h0, h1) + 0.35, g > 0 ? 0.42 : 0, 'quay');
+        const p = F.p((u0 + u1) / 2, 0, g * 4.6);
+        if (q % 2 === 0 && K.open(p[0], p[2], 2) && K.free(p[0], p[2], 1)) {
+          K.palm(p[0], p[2], { tall: [8, 12] });
+        }
+      }
+    }
+  }
   /* a boat: its hull, a cabin and, on two in three, a mast */
   const boat = (x, z, hx, hz, long) => {
     const F = K.at(x, z, x + hx, z + hz, tide);
@@ -809,14 +839,29 @@ function paddock(K) {
     K.person(x + 20.5, K.G.floor(x + 20.5, z + 1), z + 1, false);
     K.person(x + 27, K.G.floor(x + 27, z + 2.2), z + 2.2, false);
   });
-  const line = (a, b, c, d, full) => {
+  /* a row of places with lines between them, and cars in some */
+  const line = (a, b, c, d, full, deep = 5.4) => {
     const l = Math.sqrt((c - a) * (c - a) + (d - b) * (d - b));
-    K.row(a, b, c, d, -(d - b) / l, (c - a) / l, 2.9, full);
+    const [ux, uz] = [(c - a) / l, (d - b) / l];
+    for (let u = -1.45; u < l + 1.5; u += 2.9) {
+      D.lines.push(['white', 0.11, a + ux * u - (uz * -deep) / 2, b + uz * u + (ux * -deep) / 2, a + ux * u - (uz * deep) / 2, b + uz * u + (ux * deep) / 2]);
+    }
+    if (full) {
+      K.row(a, b, c, d, -uz, ux, 2.9, full);
+    }
   };
-  line(300, 96, 300, 128, 0.7);
-  line(318, 196, 392, 196, 0.6);
-  line(318, 214, 380, 214, 0.5);
-  line(410, 410, 560, 306, 0.5);
-  line(416, 419, 566, 315, 0.45);
+  for (const [x, full] of [[296, 0.7], [312, 0.5], [328, 0]]) {
+    line(x, 60, x, 128, full);
+  }
+  for (const [x, full] of [[362, 0.4], [378, 0.6], [394, 0.3], [410, 0]]) {
+    line(x, -6, x, 60, full);
+  }
+  line(312, 196, 392, 196, 0.6);
+  line(312, 212, 380, 212, 0.4);
+  line(312, 180, 400, 180, 0);
+  line(404, 408, 560, 299, 0.5);
+  line(413, 421, 569, 312, 0.5);
+  line(424, 436, 570, 334, 0.3);
+  line(250, 508, 380, 420, 0.4);
   line(112, 440, 112, 520, 0.6);
 }

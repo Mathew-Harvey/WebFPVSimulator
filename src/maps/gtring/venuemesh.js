@@ -859,7 +859,7 @@ export function tideMesh(material) {
     for (const x of AT) {
       pos.push(ox + x, C.data.tide, oz + z);
       nor.push(0, 1, 0);
-      at.push(Math.min(90, 14 + Math.max(0, Math.hypot(x, z) - 300) * 0.16), 0, 0, 0);
+      at.push(Math.min(90, 46 + Math.max(0, Math.hypot(x, z) - 420) * 0.1), 0, 0, 0);
     }
   }
   for (let j = 0; j + 1 < n; j += 1) {

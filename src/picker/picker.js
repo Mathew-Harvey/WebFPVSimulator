@@ -153,11 +153,13 @@ function ratingOf(raw) {
  *   tracks   the board's /api/tracks list, as it sends it
  *   maps     the board's /api/maps list
  *   worlds   [{ id, name, note, thumb, added, rating, flownSeconds,
- *            lead }], the shipped worlds, each with its thumbnail's address
- *            as the host can reach it, the day it shipped (WORLD_ADDED in
- *            src/maps/registry.js) so Newest can place it, and `lead` for
- *            one the host wants first whatever the order (a map in its
- *            season)
+ *            lead, ground }], the shipped worlds, each with its thumbnail's
+ *            address as the host can reach it, the day it shipped
+ *            (WORLD_ADDED in src/maps/registry.js) so Newest can place it,
+ *            `lead` for one the host wants first whatever the order (a map
+ *            in its season), and `ground` for a mini game's track, a circuit
+ *            or a surf spot, which Top rated puts after the places made to
+ *            fly in until pilots have rated it
  *   board    the board's origin, which the pictures are fetched from
  *
  * Every entry carries the item it came from as `item`, so a host's button
@@ -178,6 +180,7 @@ export function entriesFrom({
       note: w.note || '',
       official: true,
       lead: Boolean(w.lead),
+      ground: Boolean(w.ground),
       rating: ratingOf(w.rating),
       hours: secondsOf(w.flownSeconds),
       best: null,
@@ -280,7 +283,9 @@ function byNewest(a, b) {
  * day it shipped, its stars and its hours like any map, and is ordered by
  * them. Only a host's `lead` stays first (the North Pole over Christmas),
  * and the sort is stable, so worlds nobody has rated or flown yet keep the
- * host's order among themselves.
+ * host's order among themselves. The mini games' tracks are the newest worlds
+ * there are, so with no stars given Top rated opened Freestyle on nine
+ * circuits and a surf spot: `ground` settles that tie before the days do.
  */
 export function sortShelf(entries, shelf, order = 'rated', needle = '') {
   const want = String(needle || '').trim().toLowerCase();
@@ -292,7 +297,7 @@ export function sortShelf(entries, shelf, order = 'rated', needle = '') {
     ? (a, b) => byNewest(a, b) || byScore(a, b)
     : order === 'flown'
       ? (a, b) => (b.hours || 0) - (a.hours || 0) || b.times - a.times || byScore(a, b)
-      : (a, b) => byScore(a, b) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
+      : (a, b) => byScore(a, b) || Number(a.ground || 0) - Number(b.ground || 0) || (b.hours || 0) - (a.hours || 0) || byNewest(a, b);
   const lead = on.filter((e) => e.official && e.lead);
   const official = on.filter((e) => e.official && !e.lead).sort(cmp);
   /* A host's pinned entries, the simulator's own tracks in this browser,

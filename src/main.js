@@ -12683,7 +12683,12 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
-        pause: () => ui.act('pause'),
+        pause: () => {
+          if (mode === 'flight' && ui.screen === 'flight') {
+            ui.act('pause');
+            ui.show('paused');
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -15086,6 +15091,7 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     }
     ui.driveCars = driveCarsHere();
+    ui.driveOwn = Boolean(view && view.downhill && view.downhill.own && !view.downhill.films);
     if (view && view.downhill) {
       rideRoom();
     }

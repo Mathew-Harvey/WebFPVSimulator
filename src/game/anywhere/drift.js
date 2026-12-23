@@ -79,6 +79,7 @@ function adapter(kit) {
   const shade = new THREE.Color(0xaea4cc);
   return {
     own: true,
+    films: own,
     kind: 'drift',
     id: S.id,
     course: { name: S.name },

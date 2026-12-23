@@ -5467,7 +5467,7 @@ function groundStart(kind, room = false) {
   return G ? [{ label: G.start[0], action: 'ride-start', note: G.start[room ? 2 : 1] }] : [];
 }
 
-function groundItems(kind, room = false, now = null) {
+function groundItems(kind, room = false, now = null, own = false) {
   const G = GROUND[kind];
   const row = (label, action, note) => ({
     label, action, note, ...(now && now[action] ? { value: now[action] } : {}),
@@ -5479,7 +5479,7 @@ function groundItems(kind, room = false, now = null) {
     row(G.mode[0], 'ride-mode', G.mode[1]),
     ...[...G.more, ...(room ? [] : G.solo || [])].map((r) => row(...r)),
     ...(G.ghost && !room ? [row(G.ghostWord || 'Your best beside you', 'ride-ghost', G.ghostWord ? G.ghost : `${G.ghost} Turn it on or off.`)] : []),
-    row('Film from a quad', 'ride-stop', G.stop),
+    row(own ? 'Fly the quad' : 'Film from a quad', 'ride-stop', G.stop),
   ].filter((r) => r.action !== 'ride-garage' || !now || now['ride-garage'] !== false);
 }
 
@@ -7005,6 +7005,9 @@ export class Ui {
     this.riding = false;
     /* There are drift cars here, so there is one to drive (src/main.js). */
     this.driveCars = '';
+    /* and it is a map a pilot made, with no battles on it to film: out of
+     * the car is only back on the quad. */
+    this.driveOwn = false;
     this.rideAsk = false;
     this.onRide = null;
     /* What the ride's pause rows are set to now, by their action. */
@@ -13060,10 +13063,10 @@ export class Ui {
       const kind = groundGame(s.map, this.driveCars) || 'bike';
       return [
         { label: 'Resume', action: 'resume', primary: true },
-        ...groundItems(kind, false, this.onRideNow && this.onRideNow()),
+        ...groundItems(kind, false, this.onRideNow && this.onRideNow(), this.driveOwn),
         { label: 'Elsewhere', section: true },
         { label: 'Settings', action: 'pilot', note: 'Your name, your radio, graphics and sound.' },
-        { label: miniGameExitLabel(this.roomsOn), action: 'title', note: GROUND[kind].ends },
+        { label: miniGameExitLabel(this.roomsOn && !this.driveOwn), action: 'title', note: GROUND[kind].ends },
       ];
     }
     if (this.screen === 'paused' && this.dogfight) {

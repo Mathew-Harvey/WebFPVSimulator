@@ -66,6 +66,8 @@ export function attachAnywhere(map, made) {
     return kit;
   };
   dh.own = true;
+  /* its own drift cars to film from the air, or only the quad to go back to */
+  dh.films = Boolean(had);
   dh.quiet = Boolean(made.race);
   dh.wheels = '';
   Object.defineProperty(dh, 'kind', { get: () => (dh.wheels === 'race' ? 'gt' : 'drift'), configurable: true });

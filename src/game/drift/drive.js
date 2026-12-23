@@ -625,7 +625,7 @@ export class Drive {
       go: { label: 'Drive', act: () => this.begin() },
       more: [
         ...(this.parts && this.env.swap && (!this.dh.own || this.dh.raceable) ? [{ label: 'Race cars', act: () => this.env.swap(this.dh.own ? 'race' : '') }] : []),
-        ...(this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : []),
+        ...(this.env.onFilm ? [{ label: this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : []),
       ],
       keys: this.help(),
     };
@@ -1211,7 +1211,7 @@ export class Drive {
     act('Watch your film', () => this.take.watch());
     act('Set up', () => this.toGarage());
     if (this.env.onFilm) {
-      act('Film from a quad', () => this.env.onFilm());
+      act(this.dh.own && !this.dh.films ? 'Fly the quad' : 'Film from a quad', () => this.env.onFilm());
     }
     right.append(first, acts);
     N.append(two);

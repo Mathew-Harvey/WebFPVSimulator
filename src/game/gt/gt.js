@@ -487,7 +487,7 @@ export class GtGame {
     };
     const clock = this.here && !this.here.race;
     const alone = { label: seat ? 'Get on the road' : (clock ? 'Drive' : 'Practice'), act: () => this.begin(true) };
-    const film = this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [];
+    const film = this.env.onFilm ? [{ label: this.here ? 'Fly the quad' : 'Film from a quad', act: () => this.env.onFilm() }] : [];
     /* the drift cars know these roads too (../drift/circuit.js) */
     if (this.env.swap) {
       film.unshift({ label: 'Drift cars', act: () => this.env.swap('drift') });
@@ -1464,7 +1464,7 @@ export class GtGame {
     const more = make('div', 'gs-acts');
     more.append(press('Watch your film', () => this.showFilm()), press('Set up', () => this.garage()));
     if (this.env.onFilm) {
-      more.append(press('Film from a quad', () => this.env.onFilm()));
+      more.append(press(this.here ? 'Fly the quad' : 'Film from a quad', () => this.env.onFilm()));
     }
     acts.append(first, more);
     H.race.hidden = true;

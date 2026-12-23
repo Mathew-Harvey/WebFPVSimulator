@@ -60,6 +60,7 @@ import {
   MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress, theRig,
 } from '../../input/rig.js';
 import { closePadRow, openPadRow } from '../../ui/padkeys.js';
+import { locked, tracksOf } from '../../share/steamlock.js';
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 const PREFS = 'webfpv.drive.prefs.v1';
@@ -326,8 +327,40 @@ export class Drive {
 
   /* The circuit that is picked, when it is not the one that is up. */
   away() {
-    const { tracks, id } = this.dh;
-    return (tracks && this.track && this.track !== id && !this.friends() && tracks.find((q) => q.id === this.track)) || null;
+    return (this.track && this.track !== this.dh.id && !this.friends() && this.tracks().find((q) => q.id === this.track)) || null;
+  }
+
+  /* Every track of ours this copy may drift on, for the Track row: the drift
+   * places, then the race circuits. Only a circuit that is up knows the
+   * stretches of the others (`parts`), and a map a player made has none. */
+  tracks() {
+    if (this.dh.own || !this.env.toTrack || !this.env.pickTrack) {
+      return [];
+    }
+    if (!this.trackList) {
+      const near = this.dh.tracks || [];
+      this.trackList = [...tracksOf('drift'), ...tracksOf('car')].filter((t) => !locked('drift', t.id))
+        .map((t) => near.find((q) => q.id === t.map) || { id: t.map, name: t.name, parts: null, best: [t.id] });
+    }
+    return this.trackList;
+  }
+
+  /* The page they are picked on, over the garage. */
+  async pickTrack() {
+    const to = await this.env.pickTrack('drift', { at: this.track || this.dh.id, sheet: this.sheet });
+    if (!to || !this.sheet) {
+      return;
+    }
+    const f = this.prefs;
+    this.track = to.map;
+    if (to.part >= 0) {
+      f.part = { ...f.part, [to.map]: to.part };
+      if (to.map === this.dh.id && this.parts) {
+        this.relay();
+      }
+    }
+    write(PREFS, f);
+    this.sheet.draw();
   }
 
   /* The road to be driven now: the map's own, or the stretch that is picked. */
@@ -614,7 +647,7 @@ export class Drive {
     const rows = this.rows();
     const power = Math.max(...s.torque.map(([n, q]) => (n * q) / 9549));
     const away = this.away();
-    const best = away ? read(BEST + this.list(undefined, away.best[this.part(away.id, away.parts.length)]), null) : this.best;
+    const best = away ? read(BEST + this.list(undefined, away.best[away.parts ? this.part(away.id, away.parts.length) : 0]), null) : this.best;
     const said = f.mode === 'battle' || (away && f.mode === 'free') ? '' : (best && best.total ? `Best here: ${best.total}, ${best.grade}` : '');
     return {
       tag: away ? away.name : this.C.name,
@@ -634,7 +667,7 @@ export class Drive {
 
   /* The best on the stretch that is picked, on a circuit that is not up. */
   bestThere(q, what) {
-    const b = read(BEST + this.list(undefined, q.best[this.part(q.id, q.parts.length)]), null);
+    const b = read(BEST + this.list(undefined, q.best[q.parts ? this.part(q.id, q.parts.length) : 0]), null);
     return b && Number.isFinite(b[what]) ? b[what] : null;
   }
 
@@ -686,18 +719,19 @@ export class Drive {
       },
     ];
     const away = this.away();
-    if (this.dh.tracks && this.env.toTrack && this.dh.tracks.length > 1 && !this.friends()) {
-      const all = this.dh.tracks;
-      const i = all.findIndex((q) => q.id === (this.track || this.dh.id));
+    const roads = this.friends() ? [] : this.tracks();
+    if (roads.length) {
+      const i = Math.max(0, roads.findIndex((q) => q.id === (this.track || this.dh.id)));
       rows.unshift({
         name: 'Track',
-        value: all[i].name,
-        turn: (d) => {
-          this.track = all[(i + d + all.length) % all.length].id;
-        },
+        value: roads[i].name,
+        turn: roads.length > 1 ? (d) => {
+          this.track = roads[(i + d + roads.length) % roads.length].id;
+        } : null,
+        open: () => this.pickTrack(),
       });
     }
-    if (away) {
+    if (away && away.parts) {
       const n = away.parts.length;
       const i = this.part(away.id, n);
       rows.push({
@@ -707,7 +741,7 @@ export class Drive {
           f.part = { ...f.part, [away.id]: (i + d + n) % n };
         },
       });
-    } else if (this.parts) {
+    } else if (!away && this.parts) {
       const free = f.mode === 'free';
       const n = this.parts.length;
       const i = this.part();

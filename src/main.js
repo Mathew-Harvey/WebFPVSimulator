@@ -12699,6 +12699,7 @@ export async function boot({ loading, bootStart, mapId }) {
           rideStart(rideGame);
         },
         toTrack,
+        pickTrack: (game, ask) => ui.trackOver(game, ask),
         room: () => Boolean(together && together.room && together.room()),
         /* who this page is in it, which are bots, and the host's Start */
         seat: () => {

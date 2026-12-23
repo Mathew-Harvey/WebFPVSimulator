@@ -15782,6 +15782,24 @@ export class Ui {
     this.playMapGame(to.map, to.how === 'friends');
   }
 
+  /* The same page over a garage, which wants a track and nothing else. Null
+   * for the one it had. */
+  async trackOver(game, { at = '', sheet }) {
+    if (this.gameDooring || !this.nameDialog.hidden) {
+      return null;
+    }
+    this.gameDooring = true;
+    try {
+      const pages = await import('./trackpage.js');
+      return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet });
+    } catch (e) {
+      console.warn('garage: the track page did not load', e);
+      return null;
+    } finally {
+      this.gameDooring = false;
+    }
+  }
+
   /*
    * A CAR ON A MAP SOMEBODY MADE: the picker's shelves with the pilots' half
    * showing, as Maps and Tracks opens them, and a pick goes straight into the
@@ -17531,7 +17549,7 @@ export class Ui {
       }
       doc = it.course && it.course.kind === 'local' ? (loadTrack(it.course.track.id) || {}).doc : null;
     } else if (it.action === 'map:built') {
-      doc = (readAutosave('freestyle') || {}).doc;
+      doc = (readAutosave('full', 'freestyle') || {}).doc;
     } else if (!String(it.action).startsWith('boardmap:')) {
       return 'No car here';
     }

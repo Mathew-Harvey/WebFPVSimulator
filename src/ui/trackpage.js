@@ -215,7 +215,7 @@ export function rememberTrack(game, id) {
 /* ------------------------------------------------------------- the look */
 
 const CSS = `
-.name-dialog-box.qp-page.tp-page { --i: var(--ink-line); width: min(1320px, calc(100vw - 32px)); height: min(860px, calc(100vh - 32px)); max-height: none; }
+.name-dialog-box.qp-page.df-page.tp-page { --i: var(--ink-line); width: min(1560px, calc(100vw - 32px)); height: min(960px, calc(100vh - 32px)); max-height: none; }
 .tp-page button { font-family: var(--ui-font); }
 .tp-page [hidden] { display: none !important; }
 .tp-page .qp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
@@ -234,6 +234,7 @@ const CSS = `
 .tp-pic .sl-slip { position: absolute; z-index: 1; right: 16px; top: 15px; font-size: 17px; transform: rotate(3deg); }
 .tp-medal { position: absolute; z-index: 1; right: 18px; bottom: 17px; min-width: 30px; padding: 9px 13px; text-align: center; font: 900 italic 30px/1 var(--ui-font); color: var(--i); background: var(--amber, #ffb03a); border: 4px solid var(--i); box-shadow: 4px 4px 0 var(--i); transform: rotate(4deg); }
 .tp-info { display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto auto; align-content: end; gap: 11px; min-height: 0; padding: 15px 18px 16px; }
+.tp-info.is-plain { grid-template-rows: none; align-content: center; } .tp-info.is-plain .tp-plan { display: none; } .tp-info.is-plain p { font-size: 19px; }
 .tp-plan { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
 .tp-plan path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .tp-plan text { font: 900 italic 10px var(--ui-font); fill: #d9302c; }
@@ -241,7 +242,7 @@ const CSS = `
 .tp-facts b { font: 900 italic 25px/1.05 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tp-info p { margin: 0; font: 800 16px/1.38 var(--ui-font); }
 .tp-best { justify-self: start; padding: 7px 11px; font: 900 italic 16px/1.1 var(--ui-font); background: var(--mint, #7fd3b4); border: 3px solid var(--i); transform: rotate(-1deg); }
-.tp-best.is-none { padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
+.tp-best.is-none { margin-left: -3px; padding-left: 0; font-style: normal; font-weight: 800; font-size: 14px; background: none; border-color: transparent; transform: none; }
 .tp-rows { display: grid; gap: 7px; }
 .tp-row { display: grid; grid-template-columns: 74px 44px minmax(0, 1fr) 44px; align-items: center; gap: 7px; min-height: 46px; padding: 2px 4px; background: var(--qp-paper); border: 3px solid var(--i); font: 900 14px/1.1 var(--ui-font); }
 .tp-row > span { padding-left: 7px; } .tp-row > b { font: 900 italic 17px/1.1 var(--ui-font); text-align: center; }
@@ -270,30 +271,36 @@ const CSS = `
 @media (max-width: 1180px) { .tp-tips, .tp-ask { display: none; } .tp-page .qp-btn.qp-fly { min-width: 200px; } }
 @media (max-height: 760px) { .tp { gap: 14px; padding: 13px 16px 16px; } .tp-info { gap: 7px; padding: 10px 14px 12px; } .tp-facts b { font-size: 21px; } .tp-info p { font-size: 14px; } .tp-page .qp-caption { padding-block: 9px; } }
 @media (max-width: 1000px) { .tp-stage { grid-template-columns: minmax(0, 1.3fr) minmax(270px, 1fr); } .tp-card > b { font-size: 15px; } .tp-page .qp-btn { padding: 12px 12px; font-size: 14px; } .tp-page .qp-btn.qp-fly { min-width: 170px; font-size: 18px; padding: 13px 14px; } .tp-code { width: 116px; } }
+@media (max-height: 800px) { .tp-info.is-two p { display: none; } }
 /* a phone on its side: small cards, and the words that matter */
 @media (max-height: 520px) {
-  .name-dialog-box.qp-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
+  .name-dialog-box.qp-page.df-page.tp-page { width: calc(100vw - 12px); height: calc(100vh - 12px); box-shadow: none; }
   .tp-page .qp-head { padding: 5px 14px 4px; border-bottom-width: 0; } .tp-page .qp-title { font-size: 21px; }
   .tp { gap: 11px; padding: 9px 12px 11px; } .tp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right-width: 4px; }
   .tp-pic h3 { left: 11px; right: 11px; bottom: 9px; font-size: 24px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--i); } .tp-pic .tp-level { left: 9px; top: 8px; font-size: 13px; padding: 4px 8px; } .tp-pic .sl-slip { right: 9px; top: 8px; font-size: 12px; padding: 4px 8px; } .tp-pic .tp-medal { right: 9px; bottom: 9px; font-size: 18px; padding: 5px 9px; }
-  .tp-info { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info > :not(.tp-plan) { grid-column: 2; }
+  .tp-info.is-plain p { font-size: 13px; } .tp-info:not(.is-plain) { grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 4px 12px; padding: 7px 10px; } .tp-plan { grid-row: 1 / 4; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 17px; } .tp-info p { font-size: 12.5px; line-height: 1.25; } .tp-best { padding: 3px 8px; font-size: 13px; border-width: 2px; } .tp-best.is-none { font-size: 12px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: 58px 44px minmax(0, 1fr) 44px; min-height: 40px; padding: 0 3px; border-width: 2px; font-size: 12px; } .tp-row > b { font-size: 14px; } .tp-row button { height: 34px; }
+  .tp-info.is-two .tp-rows { grid-template-columns: 1fr 1fr; } .tp-info.is-two .tp-row { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 4px; } .tp-info.is-two .tp-row > span { display: none; } .tp-info.is-two .tp-row > b { font-size: 12.5px; }
   .tp-cards { gap: 9px; } .tp-card, .tp-cards.is-few .tp-card { height: 44px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 4px; font-size: 13px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { top: -6px; right: -4px; padding: 2px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { top: -6px; right: -4px; padding: 2px 5px; font-size: 10px; border-width: 2px; }
-  .tp-page .qp-caption { flex-wrap: nowrap; gap: 9px; padding: 6px 12px; } .tp-page .qp-btn { min-height: 40px; padding: 6px 10px; font-size: 13px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-page .qp-btn.qp-fly { min-width: 0; flex: 1 1 150px; padding: 6px 10px; font-size: 16px; } .tp-code { width: 100px; } .tp-page .tp-join .qp-btn { padding: 6px 9px; }
+  .tp-page .qp-caption { flex-wrap: nowrap; gap: 9px; padding: 6px 12px; } .tp-page .qp-btn { min-height: 40px; padding: 6px 10px; font-size: 13px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-page .qp-btn.qp-fly { min-width: 0; flex: 1 1 150px; padding: 6px 10px; font-size: 16px; } .tp-code { width: 118px; } .tp-page .tp-join .qp-btn { padding: 6px 9px; }
 }
 /* and one held upright */
 @media (max-width: 640px) {
   .tp-page .qp-head { padding: 9px 14px 7px; } .tp-page .qp-title { font-size: 25px; }
   .tp { gap: 13px; padding: 12px 12px 15px; } .tp-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 1fr) auto; border-width: 4px; box-shadow: 4px 4px 0 var(--i); } .tp-pic { border-right: 0; border-bottom: 4px solid var(--i); }
   .tp-pic h3 { left: 12px; right: 12px; bottom: 10px; font-size: 30px; -webkit-text-stroke-width: 6px; } .tp-pic .tp-level { font-size: 14px; } .tp-pic .sl-slip { font-size: 13px; }
-  .tp-info { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info > :not(.tp-plan) { grid-column: 2; }
+  .tp-info { padding: 9px 12px 10px; } .tp-info.is-plain p { font-size: 15px; } .tp-info:not(.is-plain) { grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: repeat(3, auto); align-content: center; gap: 6px 13px; padding: 9px 12px 10px; } .tp-plan { grid-row: 1 / 4; height: 88px; align-self: center; } .tp-info:not(.is-plain) > :not(.tp-plan) { grid-column: 2; }
   .tp-facts { gap: 0 14px; } .tp-facts b { font-size: 19px; } .tp-info p { font-size: 13.5px; line-height: 1.28; } .tp-best { padding: 4px 8px; font-size: 14px; } .tp-best.is-none { padding: 0; border: 0; font-size: 13px; }
   .tp-rows { grid-column: 1 / -1 !important; } .tp-row { grid-template-columns: 62px 44px minmax(0, 1fr) 44px; min-height: 44px; } .tp-row > b { font-size: 15px; } .tp-row button { height: 40px; }
-  .tp-cards { grid-template-columns: repeat(var(--up, 3), minmax(0, 1fr)); gap: 10px; } .tp-card, .tp-cards.is-few .tp-card { height: 58px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 5px; font-size: 13px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { padding: 3px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { padding: 3px 5px; font-size: 10px; border-width: 2px; }
+  .tp-info.is-two p { display: none; }
+  .tp-cards { grid-template-columns: repeat(var(--up, 3), minmax(0, 1fr)); gap: 10px; } .tp-card, .tp-cards.is-few .tp-card { height: 58px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .tp-card > b { left: 6px; right: 4px; bottom: 5px; font-size: 12.5px; } .tp-card .tp-level { display: none; } .tp-card .sl-slip { padding: 3px 5px; font-size: 9px; border-width: 2px; } .tp-card .tp-medal { padding: 3px 5px; font-size: 10px; border-width: 2px; }
   .tp-page .qp-caption { gap: 9px; padding: 10px 12px; } .tp-page .qp-btn { flex: 1 1 40%; min-height: 44px; padding: 8px 6px; text-align: center; } .tp-page .qp-btn.qp-fly { flex: 1 1 100%; min-height: 52px; font-size: 21px; } .tp-join { flex: 1 1 55%; margin: 0; } .tp-page .tp-join .qp-btn { flex: 0 0 auto; padding: 8px 12px; } .tp-code { flex: 1; width: 40px; } .tp-page .qp-btn.tp-back { flex: 1 1 20%; }
   .tp-page .qp-btn.is-off { display: none; }
 }
+@media (max-width: 640px) { .tp-cards.is-many .tp-card.is-made { grid-column: span 2; } }
+@media (max-width: 380px) { .tp-card > b { font-size: 11px; } }
+@media (max-width: 790px) and (min-width: 641px) and (max-height: 520px) { .tp-page .qp-btn { padding: 6px 7px; font-size: 12px; } .tp-page .qp-btn.qp-fly { flex-basis: 120px; font-size: 14px; } .tp-code { width: 92px; padding: 0 6px; font-size: 14px; } .tp-code::placeholder { font-size: 11px; } .tp-page .qp-caption { gap: 7px; } }
 @media (max-width: 640px) and (max-height: 700px) { .tp-card, .tp-cards.is-few .tp-card { height: 46px; } .tp-info p { display: none; } .tp-plan { height: 60px; } }
 `;
 
@@ -312,7 +319,7 @@ const svg = (tag, at) => {
  * stretch that is picked over it. */
 function drawPlan(host, p, part) {
   host.replaceChildren();
-  host.style.visibility = p ? '' : 'hidden';
+  host.parentNode.classList.toggle('is-plain', !p);
   if (!p) {
     return;
   }
@@ -339,6 +346,15 @@ function drawPlan(host, p, part) {
   const nx = (-(b.y - a.y) / l) * wide(8);
   const ny = ((b.x - a.x) / l) * wide(8);
   host.append(svg('path', { d: `M${a.x - nx} ${a.y - ny}L${a.x + nx} ${a.y + ny}`, stroke: '#d9302c', 'stroke-width': wide(4) }));
+  /* and which way round it goes */
+  const on = Math.min(all - 2, from * all + wide(15));
+  const c = line.getPointAtLength(on);
+  const e = line.getPointAtLength(on + 2);
+  const far = Math.hypot(e.x - c.x, e.y - c.y) || 1;
+  const ux = (e.x - c.x) / far;
+  const uy = (e.y - c.y) / far;
+  const w = wide(6);
+  host.append(svg('path', { d: `M${c.x - ux * w - uy * w} ${c.y - uy * w + ux * w}L${c.x} ${c.y}L${c.x - ux * w + uy * w} ${c.y - uy * w - ux * w}`, stroke: '#d9302c', 'stroke-width': wide(3.4) }));
   /* the word goes on the side with room for it */
   const up = a.y > p.h / 2;
   const t = svg('text', { x: Math.max(12, Math.min(p.w - 12, a.x)), y: a.y + (up ? -wide(9) : wide(17)), 'text-anchor': 'middle', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' });
@@ -374,10 +390,11 @@ const say = (tag, cls, text) => el(tag, cls, text ? tr(text) : text);
  *     part  the stretch of a road, by its place in the list, where it has any
  *
  * `at` is the track to open on, `rooms` whether there is anybody to play with.
- * `riding` is a garage asking for a track and nothing else: `at` is the one it
+ * `riding` is a garage asking for a track and nothing else, by its own set up
+ * sheet, which passes its keys on while this is over it: `at` is the track it
  * has, and how is 'self'.
  */
-export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding = false, part: firstPart = null } = {}) {
+export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding = null } = {}) {
   const G = GAMES[game];
   return new Promise((resolve) => {
     if (!document.getElementById('tp-css')) {
@@ -406,7 +423,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     let at = all.findIndex((c) => c.t.id === wanted || (c.kind === 'rings' && rings.some((r) => r.id === wanted)));
     at = at < 0 ? 0 : at;
     const parts = new Map();
-    const partAt = new Map(firstPart === null ? [] : [[wanted, firstPart]]);
+    const partAt = new Map();
 
     /* what is picked: the track itself, a circuit for the circuits' card */
     const now = () => (all[at].kind === 'rings' ? rings[ringAt] : all[at].t);
@@ -439,10 +456,13 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     const cards = el('div', 'tp-cards');
     const n = all.length;
     cards.style.setProperty('--n', String(n <= 6 ? Math.max(4, n) : Math.ceil(n / 2)));
-    cards.style.setProperty('--up', n <= 4 ? '2' : '3');
+    cards.style.setProperty('--up', n <= 4 ? '2' : (n <= 6 ? '3' : '4'));
     cards.classList.toggle('is-few', n <= 5);
+    cards.classList.toggle('is-many', n > 6);
+    /* one track is its own large picture, with nothing to compare it to */
+    cards.hidden = n === 1;
     const tiles = all.map(({ t, kind }, i) => {
-      const c = btn('tp-card', '');
+      const c = btn(`tp-card is-${kind}`, '');
       const im = el('img');
       im.alt = '';
       im.loading = 'lazy';
@@ -503,8 +523,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         img.src = src;
       }
       name.textContent = tr(t.name);
-      level.hidden = !t.level;
-      levelOf(level, t.level || '');
+      level.hidden = !card.level;
+      levelOf(level, card.level || '');
       steam.hidden = !off;
       const list = parts.get(t.id);
       const i = partNow();
@@ -538,9 +558,8 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
         rows.push(['Stretch', tr(list[i].name), (d) => {
           partAt.set(t.id, (i + d + list.length) % list.length);
         }]);
-      } else if (G.stretches && !list && kind !== 'made' && !shut()) {
+      } else if (G.stretches && !(list && list.length) && kind !== 'made' && !shut()) {
         const asked = G.stretches(t);
-        parts.set(t.id, []);
         if (asked) {
           asked.then((l) => {
             parts.set(t.id, l);
@@ -548,8 +567,11 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
               paint();
             }
           }).catch(() => {});
+          /* its row is there from the start, so nothing moves when it lands */
+          rows.push(['Stretch', '\u2026', () => {}]);
         }
       }
+      info.classList.toggle('is-two', rows.length > 1);
       rowBox.replaceChildren(...rows.map(([label, value, turn]) => {
         const r = el('div', 'tp-row');
         r.tabIndex = 0;
@@ -590,6 +612,7 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     let asking = false;
     const done = (v) => {
       if (close(v) && riding) {
+        riding.over = null;
         closePadRow(p.box);
         holdPadRow(null);
       }
@@ -752,11 +775,12 @@ export function askTrack(ui, kit, game, { at: first = '', rooms = true, riding =
     }
     const close = show(ui, kit, p, body, key, resolve);
     if (riding) {
-      holdPadRow(() => openPadKeys(p.box, (k) => key({ key: k })));
+      const told = (k) => key({ key: k === 'NumpadEnter' ? 'Enter' : k, code: k });
+      riding.over = told;
+      holdPadRow(() => openPadKeys(p.box, told));
     }
     paint();
-    focus(tiles[at]);
-    tiles[at].scrollIntoView({ block: 'nearest' });
+    focus(n > 1 ? tiles[at] : goBtn);
   });
 }
 

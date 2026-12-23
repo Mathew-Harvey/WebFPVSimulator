@@ -51,7 +51,14 @@ const PLAIN = {
   matsu: { n: 6, rings: [[0.4, 0.1, 0x1d3c40], [0.62, 0.3, 0x2d6146], [0.84, 0.24, 0x568f47], [0.98, 0.05, 0x9fbb52]] },
   sakura: { n: 7, rings: [[0.3, 0.14, 0xb0648f], [0.48, 0.4, 0xe487ad], [0.72, 0.36, 0xffbfd3], [0.97, 0.1, 0xffe9ee]] },
   straw: { n: 6, rings: [[0.26, 0.12, 0x50503f], [0.46, 0.35, 0x7d6a4c], [0.72, 0.31, 0xb0905a], [0.98, 0.08, 0xd9bd72]] },
-  oak: { n: 6, rings: [[0.16, 0.2, 0x243f38], [0.4, 0.55, 0x3a5836], [0.66, 0.46, 0x65803c], [0.94, 0.12, 0xa3a850]] },
+  /* an oak of the dry hills is wider than it is tall, and no two sides of it
+   * are alike: three crowns run together, flat over the top */
+  oak: {
+    n: 5,
+    heads: [[0.13, 0.06, 0.3, 0.9, 0.39], [-0.27, 0.1, 0.34, 0.8, 0.31], [0.03, -0.28, 0.24, 0.7, 0.3]],
+    paint: [0x243f38, 0x4f6d3a, 0x93a04c],
+    stem: [0.3, 0.035, 0x5e4c44],
+  },
   /* a gum is not one crown but three or four heads at the ends of its arms,
    * and is told from all other trees by the sky between them */
   gum: {

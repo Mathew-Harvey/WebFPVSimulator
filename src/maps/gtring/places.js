@@ -822,7 +822,7 @@ const SPANS = ['one', 'two', 'webfpv', 'ring'];
 
 /* The frame of something across the road: u along the way the cars go, v
  * from the left hand to the right, y the road's own there. */
-function across(Y, t) {
+export function across(Y, t) {
   const p = pointAt(t.s, 0, {});
   const F = new Frame(Y.B, p.x, p.z, p.hx, p.hz, p.y);
   const i = Math.floor(t.s / Y.C.step) % Y.C.n;
@@ -844,7 +844,7 @@ function across(Y, t) {
   };
 }
 
-const footAt = (Y, F, u, v) => {
+export const footAt = (Y, F, u, v) => {
   const p = F.at(u, 0, v);
   return Math.min(Y.foot(p[0], p[2]) - F.y, 1) - 0.8;
 };

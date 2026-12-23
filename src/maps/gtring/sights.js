@@ -29,6 +29,7 @@
  */
 
 import { nearest, pointAt } from './course.js';
+import { ridge } from './drygold.js';
 import { Frame, spell, SURFACE } from './kit.js';
 import {
   camp, clear, cutBack, fence, footbridge, has, mast, parkedCar, pits, shade, terrace, walkway,
@@ -2116,7 +2117,7 @@ function eifel(Y) {
 /* ------------------------------------------------------------------ */
 
 const OF = {
-  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gtardennes: ardennes, gteifelgp: eifel, gteifel: eifel,
+  gtreiho: reiho, gtmount: mount, gtnuit: nuit, gtparco: parco, gtardennes: ardennes, gteifelgp: eifel, gteifel: eifel, gtridge: ridge,
 };
 
 export function sightsOf(Y) {

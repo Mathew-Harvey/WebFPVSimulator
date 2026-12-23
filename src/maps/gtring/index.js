@@ -305,7 +305,7 @@ export async function buildCircuit(ID, docId, shell, onProgress, options) {
   });
   const leaves = leafy();
   const leavesFar = leafy();
-  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier] } : {}) }) : null;
+  const wood = set.real ? woodMeshes(B.trees, leaves, leavesFar, { low, tier, ...(V ? { square: V.square, ...set.woods.reach?.[tier], pictures: shell.renderer, tops: B.tops } : {}) }) : null;
   const woods = wood ? wood.group : new THREE.Group();
   woods.name = 'woods';
   if (!wood) {

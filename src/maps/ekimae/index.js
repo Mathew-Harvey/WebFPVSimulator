@@ -43,6 +43,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildMap as buildBuilt } from '../built/index.js';
+import { repaint, SUMMER } from '../drift/paint.js';
 import { warmPrograms } from '../../render/warm.js';
 import { qualityFor } from '../../render/quality.js';
 import { paintMaterial } from '../../art/stf.js';
@@ -546,8 +547,9 @@ export async function buildMap(shell, onProgress, options) {
     },
   };
   const map = await buildBuilt(shell, onProgress, {
-    ...(options || {}), inkFacets: false, document: doc, extra, markSpots: ekimaeMarkSpots(),
+    ...(options || {}), inkFacets: false, document: doc, extra, markSpots: ekimaeMarkSpots(), sky: SUMMER,
   });
+  repaint(map, 'street');
   map.id = 'ekimae';
   map.source = 'ekimae';
   /* One batch a look in each chunk rather than one a colour. */

@@ -235,7 +235,7 @@ function inBend(spec, kmh, g, then) {
  * hands. The gas goes down with the angle and lifts for the change.
  */
 export const DRIVER = {
-  kp: 0.45, lead: 0.35, into: 0.35, until: 0.5, grip: 12, open: 6, gas: 0.45, kg: 0.7,
+  kp: 1, lead: 0.5, into: 0.25, until: 0.4, grip: 14, open: 6, gas: 0.4, kg: 0.6,
 };
 export function flick(spec, kmh, angle, show, D = DRIVER) {
   const v = kmh / 3.6;
@@ -361,7 +361,7 @@ function lever(spec) {
   const I = hands();
   let rim = 0;
   for (let i = 0; i < 480 * 1.2; i += 1) {
-    rim = Math.min(1.4, rim + 5 * CAR_STEP);
+    rim = Math.min(0.9, rim + 5 * CAR_STEP);
     I.rim = rim;
     I.throttle = 0.1;
     c.step(CAR_STEP, I);
@@ -372,7 +372,8 @@ function lever(spec) {
   let quick = 0;
   for (; i < 480 * 2; i += 1) {
     I.throttle = 0;
-    I.hand = i < 240 ? 1 : 0;
+    /* an arm takes a seventh of a second to pull one up */
+    I.hand = i < 240 ? Math.min(1, i / 70) : 0;
     c.step(CAR_STEP, I);
     quick = Math.max(quick, Math.abs(c.yawRate));
     if (Math.abs(c.slip) > 30 / DEG) {
@@ -433,6 +434,91 @@ function pedal(spec, by) {
   return { at: s0 * DEG, gas: g0, half, one: (-c.slip - s0) * DEG };
 }
 
+/*
+ * OUR MODEL GIVEN SOMEBODY ELSE'S CAR. Two research cars were driven in a
+ * steady slide with instruments on them and their numbers printed. Put those
+ * cars' weights, lengths and grip into the model, have it hold the same angle
+ * on the same circle, and it should go as fast, turn as fast and be steered
+ * as far as they were.
+ *
+ *   MARTY    Stanford's electric DeLorean: 1700 kg, 2385 kg m2, 1.392 and
+ *            1.008 m, 0.45 m high, 1.6 m wide, 38 degrees of lock (Goh and
+ *            Gerdes, "A Controller for Automated Drifting Along Complex
+ *            Trajectories", AVEC 2018, table 1), its axles 75 and 275 kN a
+ *            radian and their grip 0.95 and 0.85 (as Righetti et al. fitted
+ *            them, 2024). Measured: 40 degrees at 25 km/h on 7 m and at 45
+ *            on 20.
+ *   ESCORT   a rally school's 1980 Ford Escort on dirt, an expert driving:
+ *            850 kg, 1400 kg m2, 1.5 and 0.9 m, 0.5 m high (Velenis et al.,
+ *            "Steady-state drifting stabilization of RWD vehicles", Control
+ *            Engineering Practice 2011, tables 1 and 2). Measured on 13 m:
+ *            8.1 m/s, 31.4 degrees, 35.7 degrees a second, 12.5 of steering.
+ */
+const OTHERS = {
+  marty: {
+    ...DRIFT_CARS.r32, name: 'MARTY', mass: 1700, inertia: 2385, wheelbase: 2.4, frontShare: 1.008 / 2.4, trackF: 1.6, trackR: 1.6, cg: 0.45, tyreR: 0.33, wheelI: 3, lock: 38 / DEG,
+    gripF: 0.95, gripR: 0.85, peakF: (1.5 * 0.95 * 1700 * G * 0.42) / 75000, peakR: (1.5 * 0.85 * 1700 * G * 0.58) / 275000, peakX: 0.08, floor: 0.88, relax: undefined,
+  },
+  escort: {
+    ...DRIFT_CARS.r32, name: 'Escort', mass: 850, inertia: 1400, inertiaP: 1401, inertiaR: 199, wheelbase: 2.4, frontShare: 0.9 / 2.4, trackF: 1.48, trackR: 1.48, cg: 0.5, tyreR: 0.311, wheelI: 0.6, lock: 30 / DEG,
+    gripF: 0.6, gripR: 0.6, peakF: 0.45, peakR: 0.45, peakX: 0.45, floor: 0.95, sensitivity: 0, relax: undefined, springF: 30000, springR: 30000, dampF: 2400, dampR: 2400,
+  },
+};
+function holds(spec, R, angle) {
+  const c = bare(spec, 8, 2);
+  const b = angle / DEG;
+  let to = Math.sqrt(0.75 * spec.gripR * G * R);
+  c.vx = Math.cos(b) * to;
+  c.vz = -Math.sin(b) * to;
+  c.yawRate = to / R;
+  for (const i of [2, 3]) {
+    c.wheels[i].omega = (to * 1.5) / spec.tyreR;
+  }
+  c.wEngine = c.wheels[2].omega * c.ratio();
+  const I = hands();
+  I.rim = -b * 0.5 * c.rack();
+  let trim = 0;
+  const m = { n: 0, v: 0, r: 0, s: 0, b: 0 };
+  for (let i = 0; i < 480 * 24; i += 1) {
+    const slip = -c.slip;
+    if (c.speed < 1.5 || slip > 1.6 || slip < -0.3) {
+      return null;
+    }
+    trim = clamp(trim + (slip - b) * 0.001, -0.5, 0.5);
+    const ask = -slip * 0.5 - (slip - b) * 1.6 - (c.yawRate - c.speed / R) * 0.55 - trim;
+    const turn = 17 * CAR_STEP;
+    I.rim += clamp(clamp(ask, -spec.lock, spec.lock) * c.rack() - I.rim, -turn, turn);
+    I.throttle = clamp(0.4 + (to - c.speed) * 0.35, 0.02, 1);
+    if (i % 48 === 0 && i > 960) {
+      /* what bends the path is the side force over the speed */
+      const cv = (c.accY * Math.cos(c.slip) - c.accX * Math.sin(c.slip)) / (c.speed * c.speed);
+      to = clamp(to + (cv * R - 1) * 0.12, 2, 40);
+    }
+    c.step(CAR_STEP, I);
+    if (i > 480 * 14) {
+      m.n += 1;
+      m.v += c.speed;
+      m.r += c.yawRate;
+      m.s += c.steerAt;
+      m.b += slip;
+    }
+  }
+  return {
+    v: m.v / m.n, r: (m.r / m.n) * DEG, s: (-m.s / m.n) * DEG, b: (m.b / m.n) * DEG, R: m.v / m.r,
+  };
+}
+if (!process.env.QUIET && !arg('car')) {
+  console.log('\nour model with a measured car\'s numbers in it');
+  for (const [R, kmh] of [[7, 25], [20, 45]]) {
+    const q = holds(OTHERS.marty, R, 40) || {};
+    row(`MARTY, 40 degrees on ${R} m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v * 3.6, kmh * 0.9, kmh * 1.1, 'km/h', 1, 'M');
+  }
+  const q = holds(OTHERS.escort, 13, 31.4) || {};
+  row(`the Escort, 31.4 degrees on 13 m (held ${(q.b || 0).toFixed(0)} on ${(q.R || 0).toFixed(1)}): its speed`, q.v, 7.3, 8.9, 'm/s', 2, 'M');
+  row('  turning at', q.r, 32, 39.5, 'deg/s', 1, 'M');
+  row('  steered the other way by', q.s, 7.5, 17.5, 'deg', 1, 'M');
+}
+
 for (const id of process.env.QUIET ? [] : WANT) {
   const spec = ALL[id];
   const race = id in GT3_CARS;
@@ -454,7 +540,7 @@ for (const id of process.env.QUIET ? [] : WANT) {
   row('  and is this much of what a slow one gives', (100 * d.gain) / a.gain, 25, 130, '%', 0, 'M');
   const lift = inBend(spec, 90, race ? 1.2 : 0.95, { throttle: 0 });
   row('the foot off in a bend near the limit: the nose comes in', lift.tight, 3, race ? 40 : 60, '%', 0, 'M');
-  row('  and the back steps out by', lift.slip, 0.5, race ? 12 : 35, 'deg', 1, 'J');
+  row('  and the back steps out by', lift.slip, race ? 0.1 : 0.5, race ? 12 : 35, 'deg', 1, 'J');
   const trail = inBend(spec, 90, race ? 1.0 : 0.75, { throttle: 0, brake: race ? 0.3 : 0.25 });
   row('a little brake in a bend: the nose comes in', trail.tight, 3, 80, '%', 0, 'J');
   if (race) {

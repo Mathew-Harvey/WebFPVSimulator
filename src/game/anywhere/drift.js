@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { CarFx } from '../../car/fx.js';
+import { veilInk } from '../../car/veil.js';
 import { Drive } from '../drift/drive.js';
 import { driftCourse } from '../drift/course.js';
 import { Back } from './site.js';
@@ -99,9 +100,11 @@ function adapter(kit) {
         c.setRGB(c.r * f[0], c.g * f[1], c.b * f[2]);
         s.setRGB(s.r * f[0], s.g * f[1], s.b * f[2]);
       }
-      return new CarFx({
+      const fx = new CarFx({
         light: c, shade: s, ink: T && T.ink != null ? T.ink : 0x2a2438, most, skids: true,
       });
+      veilInk(map.post, fx);
+      return fx;
     },
     floor: (x, z) => ground.floor(x, z),
     tyres: () => S.tyres(),

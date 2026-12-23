@@ -101,9 +101,19 @@ export class Site {
     return { ground: this.ground.tyres((x, z, o) => this.lie(x, z, o)) };
   }
 
+  /* What a best here is kept under: the map, and the line itself, so a map
+   * that was edited since does not hold a new road to an old road's score. */
   key(i) {
     const w = this.ways[i];
-    return w && i > 0 ? `${this.id}:${w.kind}${i}` : this.id;
+    if (!w) {
+      return this.id;
+    }
+    let h = 2166136261;
+    for (const p of w.pts) {
+      h = Math.imul(h ^ Math.round(p.x * 2), 16777619);
+      h = Math.imul(h ^ Math.round(p.z * 2), 16777619);
+    }
+    return `${this.id}:${w.kind}-${(h >>> 0).toString(36)}`;
   }
 
   /* A way as the drift game's course, or the ground a car stands on where

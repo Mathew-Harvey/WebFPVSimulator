@@ -80775,3 +80775,9 @@ NOT run: `npm run verify`. NOT proven: nobody has driven it, no real wheel, peda
 - Run on this tree: `check:gt` on all nine (208, 206 on two, 232 on the long one, 0 failed; `gtardennes` again after its line), `bench:gt` 83 of 83, `check:wheel`, `check:drive`, `check:loud`, `check:rides`, `check:lists`, `check:steamlock` with `--teasers`, `minigames-check` gt, gtload, gtfilm, gttouch, gttrack, gtcup, gtwheel, gtsound, gthours, gtquad, fit, anywhere, pattern, menu, `together-shots` gt, the quick lints. Budgets on eight circuits, Low and Medium: 62 to 78 draws while driving on Low, 2 passes, 3.3 on Medium.
 - WENT WRONG: at the press of Race the seat was drawn before its shaders were asked for, so one was made alone in the draw. `check:rounds` saw it. They are asked for first now, side by side.
 - NOT run: `npm run verify` (nothing native, no build, no plant). Nobody has driven it, no real wheel, no GPU.
+
+## 2026-12-23: GT finished and joined, and every locked track pressed
+
+- GT at 55c76531: rivals behave at hairpins, its eight teasers, a check that brings up all nine circuits (`gtload`). On the join `check:gt` 232, `check:venues` 80, `minigames-check` gt, gtload, gttrack pass; the eight films were looked at.
+- The owner, 14:36Z: "ensure all the car tracks, and waves like the bike tracks, on the web they get one with the rest showing a teaser vid and prompting the steam game". `check:steamlock` has a part for it, `--only=every`: each track of each game picked on the web, its film seen to play and the button seen to be Steam's, and the free one seen not to ask. It reads the lists, so the surf spots are asked about the day they are on one. 27 locked, 27 play. What players made stays free (his 00:54Z word).
+- Latency: no change.

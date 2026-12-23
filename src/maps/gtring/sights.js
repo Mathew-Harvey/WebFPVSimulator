@@ -691,10 +691,13 @@ function mount(Y) {
 /* ------------------------------------------------------------------ */
 
 /*
- * HALF A GIANT TYRE over the climb: black, tread round its outside, a name
- * in yellow round its wall both ways, a white deck through it to walk across
- * on and the covered ways down to the grass either side.
+ * HALF A GIANT TYRE over the climb: teal walls with a cream band round the
+ * rim, coral tread, the place's own name in pale mint lamps round it both
+ * ways with a star at each end, a white deck through it to walk across on
+ * and the covered ways down to the grass either side. The colours are ours on
+ * purpose: a black one lettered in yellow would be somebody else's.
  */
+const MINT = 0xd4fff2;
 function tyreBridge(Y, t) {
   const { C, B } = Y;
   const p = pointAt(t.s, 0, {});
@@ -710,9 +713,11 @@ function tyreBridge(Y, t) {
   const flat = Math.min(1, 14.2 / r1);
   const N = 40;
   const at = (a, r, u) => [u, r * Math.sin(a) * flat, -r * Math.cos(a)];
-  const prof = [[r0, -w * 0.74, 0x2a2831], [r0 + 0.4, -w * 0.94, 0x34323c], [r1 - 1.1, -w, 0x34323c], [r1 - 0.35, -w * 0.9, 0x2a2831], [r1, -w * 0.72, 0x2a2831],
-    [r1, -w * 0.4, 0x211f28], [r1 + 0.14, -w * 0.36, 0x3b3944], [r1 + 0.14, w * 0.36, 0x3b3944], [r1, w * 0.4, 0x211f28], [r1, w * 0.72, 0x2a2831],
-    [r1 - 0.35, w * 0.9, 0x2a2831], [r1 - 1.1, w, 0x34323c], [r0 + 0.4, w * 0.94, 0x34323c], [r0, w * 0.74, 0x2a2831], [r0, -w * 0.74, 0x24222b]];
+  const prof = [[r0, -w * 0.74, 0xfff4dc], [r0 + 0.4, -w * 0.94, 0xfff4dc], [r0 + 0.8, -w * 0.955, 0x2796a0], [r1 - 1.1, -w, 0x2796a0],
+    [r1 - 0.35, -w * 0.9, 0xe0604c], [r1, -w * 0.72, 0xee6e56],
+    [r1, -w * 0.4, 0x1c6f7a], [r1 + 0.14, -w * 0.36, 0xf5836a], [r1 + 0.14, w * 0.36, 0x1c6f7a], [r1, w * 0.4, 0xee6e56], [r1, w * 0.72, 0xe0604c],
+    [r1 - 0.35, w * 0.9, 0x2796a0], [r1 - 1.1, w, 0x2796a0], [r0 + 0.8, w * 0.955, 0xfff4dc], [r0 + 0.4, w * 0.94, 0xfff4dc], [r0, w * 0.74, 0x2b8088],
+    [r0, -w * 0.74, 0]];
   for (let k = 0; k < N; k += 1) {
     const a0 = (Math.PI * k) / N;
     const a1 = (Math.PI * (k + 1)) / N;
@@ -726,8 +731,8 @@ function tyreBridge(Y, t) {
   /* what it says, letter by letter round the arch, on both walls */
   const text = 'GRANDE NUIT';
   for (const s of [-1, 1]) {
-    const from = 0.2;
-    const len = Math.PI - 0.4;
+    const from = 0.42;
+    const len = Math.PI - 0.84;
     const u = s * (w + 0.04);
     spell(text, len, 2.35, 0.68, (x0, y0, x1, y1) => {
       /* left to right for whoever looks at that wall */
@@ -738,8 +743,6 @@ function tyreBridge(Y, t) {
       };
       const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.09));
       for (let k = 0; k < n; k += 1) {
-        const f = (v, e) => v + (e - v);
-        void f;
         const a = P(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
         const b = P(x0 + ((x1 - x0) * (k + 1)) / n, y0 + ((y1 - y0) * (k + 1)) / n);
         const dx = b[2] - a[2];
@@ -754,12 +757,20 @@ function tyreBridge(Y, t) {
         const c3 = [u, b[1] + ey + hy, b[2] + ex + hx];
         const c4 = [u, a[1] - ey + hy, a[2] - ex + hx];
         if (s < 0) {
-          F.quad(GOLD, c1, c2, c3, c4, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+          F.quad(MINT, c1, c2, c3, c4, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
         } else {
-          F.quad(GOLD, c2, c1, c4, c3, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+          F.quad(MINT, c2, c1, c4, c3, 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
         }
       }
     });
+    /* the star at each end: five kites round a middle */
+    for (const a of [0.24, Math.PI - 0.24]) {
+      const [, my, mz] = at(a, r0 + 2.1, u);
+      const tip = (q, r) => [u, my + r * Math.cos((Math.PI * q) / 5), mz + s * r * Math.sin((Math.PI * q) / 5)];
+      for (let q = 0; q < 10; q += 2) {
+        F.quad(MINT, [u, my, mz], tip(q - 1, 0.5), tip(q, 1.15), tip(q + 1, 0.5), 'lamp', [0, 0, 1, 0, 1, 1, 0, 1]);
+      }
+    }
   }
   const n = 14;
   const rm = (r0 + r1) / 2;

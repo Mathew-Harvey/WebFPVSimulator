@@ -610,7 +610,7 @@ export async function buildDownhill(id, name, docId, cardLens, shell, onProgress
   map.restKeepOut = null;
   map.uploadTraffic = (sim) => uploadTraffic(sim, R.traffic);
   map.chaseCars = () => [];
-  map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now);
+  map.poseCars = (prev, curr, alpha, now) => riders.place(prev, curr, alpha, now, shell.camera.position);
   /* paper off the finish arch's feet when a rider, or the pilot, comes in */
   const end = pointAt(C.course, C.course.finishS, {});
   const reach = legAt(C.course, C.course.finishS).half;

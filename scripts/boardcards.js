@@ -143,6 +143,8 @@ function cardPath(item, board, n) {
   const q = new URLSearchParams();
   if (item.kind === 'world') {
     q.set('map', item.id);
+    /* a track that is the Steam edition's own is a green field without it */
+    q.set('unlock', '1');
     for (const [k, v] of Object.entries(item.shot || {})) {
       q.set(k, String(v));
     }
@@ -428,6 +430,16 @@ const WORLDS = [
    * (CARD_LENS in src/maps/downhill/steps.js and ridge.js). */
   { id: 'dhsteps', file: 'dhsteps.jpg', name: 'Sakamichi Steps' },
   { id: 'dhridge', file: 'dhridge.jpg', name: 'Raijin Ridge' },
+  /* and the ones measured from real hills, added 23 December 2026: each
+   * one's lens is in src/maps/downhill/<id>.js. */
+  { id: 'dhstein', file: 'dhstein.jpg', name: 'Steinbock' },
+  { id: 'dhedel', file: 'dhedel.jpg', name: 'Edelweiss Park' },
+  { id: 'dhrenard', file: 'dhrenard.jpg', name: 'Mont Renard' },
+  { id: 'dhours', file: 'dhours.jpg', name: "Pic de l'Ours" },
+  { id: 'dhhollow', file: 'dhhollow.jpg', name: 'Timber Hollow' },
+  { id: 'dhboreal', file: 'dhboreal.jpg', name: 'Mont Boréal' },
+  { id: 'dhkaiser', file: 'dhkaiser.jpg', name: 'Kaiserhang' },
+  { id: 'dhloup', file: 'dhloup.jpg', name: 'Plan du Loup' },
   /* Ryujin Point, the same day: CARD_LENS in src/maps/surf/index.js. */
   { id: 'surf', file: 'surf.jpg', name: 'Ryujin Point' },
   { id: 'gtring', file: 'gtring.jpg', name: 'Ryusei Ring' },
@@ -435,6 +447,15 @@ const WORLDS = [
   { id: 'gtparco', file: 'gtparco.jpg', name: 'Parco Veloce' },
   { id: 'gtardennes', file: 'gtardennes.jpg', name: 'Ardennes' },
   { id: 'gteifelgp', file: 'gteifelgp.jpg', name: 'Eifelwald Short' },
+  { id: 'gtreiho', file: 'gtreiho.jpg', name: 'Reiho Speedway' },
+  { id: 'gtmount', file: 'gtmount.jpg', name: 'Mount Banksia' },
+  { id: 'gtridge', file: 'gtridge.jpg', name: 'Golden Ridge' },
+  { id: 'gtnuit', file: 'gtnuit.jpg', name: 'Grande Nuit' },
+  /* The drift places: each one's lens is in src/maps/gtring/venues.js. */
+  { id: 'drhoshi', file: 'drhoshi.jpg', name: 'Hoshizaka Drift Park' },
+  { id: 'drkiri', file: 'drkiri.jpg', name: 'Kirigaoka Circuit' },
+  { id: 'drtoge', file: 'drtoge.jpg', name: 'Yamagiri Pass' },
+  { id: 'drbowl', file: 'drbowl.jpg', name: 'Palmera Speedway' },
   /* Midori Gakuen, added 8 November 2026: the Infected mini game's school,
    * a closed building, so its picture is the map's own lens, down the
    * hallway in the evening light (CARD_LENS in src/maps/school/school.js). */

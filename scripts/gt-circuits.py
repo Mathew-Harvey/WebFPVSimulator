@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
 """
-gt-circuits.py: the four circuits that lie on real ground, from open data to
-src/maps/gtring/real/*.js. Run by hand, once, and its output committed: the
+gt-circuits.py: the circuits that lie on real ground, from public surveys to
+src/maps/gtring/real/*.js. Run by hand and its output committed: the
 simulator never runs it and nothing in the build does.
 
-  python3 scripts/gt-circuits.py SOURCES [--out DIR]
+  python3 scripts/gt-circuits.py SOURCES [--only NAME,NAME] [--out DIR]
 
 SOURCES is a folder with what it reads, none of which is in the repository:
 
-  nord.xml       the long circuit's relation, 38566, with its ways and nodes,
-                 from the OpenStreetMap API: .../api/0.6/relation/38566/full
+  *.osm, *.xml   pieces of the map of the world with the circuit's ways in
+                 them, from the OpenStreetMap API: .../api/0.6/map?bbox=...
                  (c) OpenStreetMap contributors, Open Database Licence
-  Monza.csv, Spa.csv, Nuerburgring.csv
-                 tracks/ of the TUM racetrack database: a middle line and the
-                 width each side of it. LGPL-3.0, from OpenStreetMap too
-  circuits.json  f1-circuits.geojson of bacinger/f1-circuits, MIT: only to
-                 find where on the earth the three lines above lie, which
-                 their own files do not say
-  tiles/         filled by this: Terrain Tiles on AWS (EU-DEM, SRTM and
-                 others), the heights
+  NAME/auto.npz  the road's edges, height and camber, metre by metre, as
+                 scripts/gt-survey.py measured them
+  cache/         the aerial photographs and laser height surveys it did that
+                 on, kept as they are asked for: each country's own, named
+                 below and in NOTICE
 
-WHAT IT DOES. The line is laid through its points as one smooth loop, a place
-every four metres, and so are its widths and its heights. The heights are of
-the ground with its trees on, seen from the air every six metres or so, so
-the road's own are held much smoother than the land's. The whole is then
-turned to have the start straight run where the pits of ../layout.js stand,
-which are Ryusei Ring's, and the road is brought level past them. What is
-round it is a grid of heights sixty metres apart. All of it is written as
-steps from the number before, in centimetres.
+and scripts/gt-survey/NAME.json, what people looking at the photographs wrote
+down: kerbs, run offs, walls, trees, buildings, the corners.
+
+WHAT IT DOES. The middle of the road is half way between its two measured
+edges, a place every four metres, with no more smoothing than the measuring
+needs. Its height and its camber are the survey's own. Everything beside it
+is carried over by how far round the lap it is and how far past the edge.
+What stands there is put down on the ground in metres, turned the way it is
+turned. The whole is then moved and turned so the start line is where the map
+wants it with the road at six metres, and nothing about it is flattened. The
+land round it is a grid of heights off the same survey, and where there is
+forest is OpenStreetMap's. All of it is written as steps from the number
+before.
 
 Needs numpy and Pillow.
 
@@ -51,19 +53,18 @@ import argparse
 import json
 import math
 import os
-import urllib.request
+import re
+import warnings
 import xml.etree.ElementTree as ET
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEP = 4
-ZOOM = 14
 DEGREE = 111320
 # where the middle of the start line is in the map: layout.js's pits are by it
 START = np.array([3.0, 232.0])
-RELATION = '38566'
 
 LICENCE = """
  * WebFPVSimulator is free software: you can redistribute it and/or modify
@@ -81,61 +82,76 @@ LICENCE = """
  */
 """
 
-FROM_OSM = """its line, its
- * heights, its widths and the hills it runs through. Made by
- * scripts/gt-circuits.py and not by hand. The line and widths are from
- * OpenStreetMap, (c) OpenStreetMap contributors, Open Database Licence; the
- * heights from the Terrain Tiles on AWS (EU-DEM, SRTM and others), as
- * NOTICE says."""
-FROM_TUM = """its line, its
- * heights, its widths and the land it lies in. Made by
- * scripts/gt-circuits.py and not by hand. The line and widths are from the
- * TUM racetrack database (LGPL-3.0, itself from OpenStreetMap, (c)
- * OpenStreetMap contributors, Open Database Licence); the heights from the
- * Terrain Tiles on AWS (EU-DEM, SRTM and others), as NOTICE says."""
+TOLD = """its line,
+ * its width, its heights and its camber, its kerbs, run offs and walls, and
+ * what stands by it. Made by scripts/gt-circuits.py and not by hand, from
+ * {from_}
+ * and OpenStreetMap, (c) OpenStreetMap contributors, Open Database Licence:
+ * NOTICE has all of it."""
 
-# file: what it is, its source, where along it the start is, and by how much
-# the line is smoothed (lam), how far each side of the start is level (flat)
-# and over how far it comes back to its own heights (ease), all in metres
+GEO = 'https://geoservices.wallonie.be/arcgis/rest/services'
+LOM = 'https://www.cartografia.servizirl.it/arcgis2/rest/services/BaseMap'
+SIX = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public'
+IMAGE = '/exportImage?bbox={box}&bboxSR=3857&imageSR=3857&size={px},{px}&f=image'
+FLOATS = IMAGE + '&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation'
+IGNF = 'https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&CRS=EPSG:3857&BBOX={box}&WIDTH={px}&HEIGHT={px}'
+# Each country's own photographs of itself from the air, and its heights.
+GSI = dict(
+    from_='the photographs and the one metre laser survey of the\n * Geospatial Information Authority of Japan',
+    photo=dict(id='gsi-photo', z=18, url='https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'),
+    ground=dict(id='gsi-1m', z=17, kind='gsi', url='https://cyberjapandata.gsi.go.jp/xyz/dem1a_png/{z}/{x}/{y}.png'),
+)
+USGS = dict(
+    from_='the photographs (NAIP) and heights (3DEP) of the United\n * States Geological Survey, in the public domain',
+    photo=dict(id='usgs-photo', z=17, px=1024, at_once=2, url='https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer' + IMAGE + '&format=jpg'),
+    ground=dict(id='usgs-1m', z=16, px=512, at_once=3, kind='float', url='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer' + FLOATS),
+)
+NSW = dict(
+    from_='the photographs and heights of Spatial Services, New\n * South Wales, (c) State of New South Wales, CC BY 4.0',
+    photo=dict(id='nsw-photo', z=20, url=SIX + '/NSW_Imagery/MapServer/tile/{z}/{y}/{x}'),
+    ground=dict(id='nsw-5m', z=15, kind='float', url=SIX + '/NSW_5M_Elevation/ImageServer' + FLOATS),
+)
+IGN = dict(
+    from_='the photographs and heights (RGE ALTI) of IGN France,\n * Licence Ouverte 2.0',
+    photo=dict(id='ign-photo', z=18, px=512, url=IGNF + '&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&FORMAT=image/jpeg'),
+    ground=dict(id='ign-1m', z=16, px=512, kind='bil', url=IGNF + '&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=normal&FORMAT=image/x-bil;bits=32'),
+)
+SPW = dict(
+    from_='the photographs and heights of the Service public de\n * Wallonie',
+    photo=dict(id='spw-photo', z=18, px=512, url=GEO + '/IMAGERIE/ORTHO_LAST/MapServer/export?bbox={box}&bboxSR=3857&imageSR=3857&size={px},{px}&f=image&format=png24'),
+    ground=dict(id='spw-50cm', kind='asked', apart=3, url=GEO + '/RELIEF/WALLONIE_MNT_2021_2022/MapServer/identify?geometry={lon:.7f},{lat:.7f}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent={a:.6f},{b:.6f},{c:.6f},{d:.6f}&imageDisplay=400,400,96&returnGeometry=false&f=json'),
+)
+LOMBARDY = dict(
+    from_='the photographs and heights of Regione Lombardia, CC BY\n * 4.0',
+    photo=dict(id='lom-photo', z=18, px=512, url=LOM + '/Ortofoto2021/ImageServer' + IMAGE + '&format=png'),
+    ground=dict(id='lom-5m', z=15, kind='float', url=LOM + '/DTM5_RL_img/ImageServer' + FLOATS),
+)
+RLP = dict(
+    from_='the photographs and heights of (c) GeoBasis-DE / LVermGeoRP,\n * dl-de/by-2-0',
+    photo=dict(id='rlp-photo', z=18, px=512, url='https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=rp_dop20&STYLES=&SRS=EPSG:3857&BBOX={box}&WIDTH={px}&HEIGHT={px}&FORMAT=image/jpeg'),
+    ground=dict(id='rlp-1m', kind='sheets', url='https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_{e}_{n}_1_rp_2025.tif'),
+)
+# the land the two in the Eifel lie in, for its woods
+NW = [f'nw{i}.osm' for i in range(1, 17)]
+# what it is, where the map of the world has it, where along that the start
+# is, how much of the lap goes before it, how far the map's own line is eased
+# (the surveys are written against it: never change `lam` or `even`), whether
+# the heights are close enough together to show camber (`fine`), how hard a
+# hump may push a car that is flat out (`push`, m/s2: more on the two roads
+# that are known for it), how short a rise or a dip is kept (`soft`, metres:
+# less where the crests are what a place is known for), and how far off a wall
+# is where nobody has said; `marks` are what is seen from the road and stands
+# further off than the survey looks
 WANT = {
-    'eifel': dict(says='the long road through the Eifel forest', start=20620, lead=600, lam=15, flat=235, ease=260),
-    'parco': dict(says='the fast circuit in the royal park', csv='Monza', where='it-1922', start=130, lead=300, lam=2, flat=235, ease=200),
-    'ardennes': dict(says='the circuit in the hills of the Ardennes', csv='Spa', where='be-1925', start=30, lead=200, lam=2, flat=150, ease=190),
-    'eifelgp': dict(says='the short modern circuit in the Eifel', csv='Nuerburgring', where='de-1927', start=5000, lead=300, lam=2, flat=200, ease=200),
+    'reiho': dict(says='the circuit under the sacred mountain', osm=['fuji.osm'], way='148622740', lat=35.37, even=8, start=4155, lead=300, lam=2, width=14, marks=dict(peak=(35.36056, 138.72778)), **GSI),
+    'ridge': dict(says='the circuit in the dry golden hills', osm=['laguna.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, soft=30, **USGS),
+    'mount': dict(says='the road over the mountain', osm=['bathurst.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, push=13, **NSW),
+    'nuit': dict(says='the long lap through the pines', osm=['lm1.osm', 'lm2.osm', 'lm3.osm', 'lm4.osm'], relation='2126739', lat=47.93, even=8, start=1422, lead=400, lam=3, width=11, apart=40, grain=24, **IGN),
+    'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['spa1.osm', 'spa2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, soft=30, **SPW),
+    'parco': dict(says='the fast circuit in the royal park', osm=['monza1.osm', 'monza2.osm'], relation='284565', lat=45.62, even=8, start=1929, lead=300, lam=2, width=11, fine=False, **LOMBARDY),
+    'eifelgp': dict(says='the short modern circuit in the Eifel', osm=['ngp.osm'], relation='38567', lat=50.33, even=8, start=3729, lead=300, lam=2, width=11, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
+    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=20, soft=30, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
 }
-
-
-class Heights:
-    """Metres above the sea at a latitude and longitude, from the tiles."""
-
-    def __init__(self, folder):
-        self.folder = folder
-        self.tiles = {}
-        os.makedirs(folder, exist_ok=True)
-
-    def tile(self, x, y):
-        if (x, y) not in self.tiles:
-            f = os.path.join(self.folder, f'{ZOOM}_{x}_{y}.png')
-            if not os.path.exists(f):
-                url = f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{ZOOM}/{x}/{y}.png'
-                with urllib.request.urlopen(url, timeout=30) as r, open(f, 'wb') as out:
-                    out.write(r.read())
-            a = np.asarray(Image.open(f).convert('RGB')).astype(float)
-            self.tiles[(x, y)] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
-        return self.tiles[(x, y)]
-
-    def at(self, lat, lon):
-        n = 2**ZOOM * 256
-        px = (lon + 180) / 360 * n - 0.5
-        s = math.sin(math.radians(lat))
-        py = (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n - 0.5
-        x, y = math.floor(px), math.floor(py)
-        u, v = px - x, py - y
-
-        def g(a, b):
-            return self.tile(a // 256, b // 256)[b % 256, a % 256]
-
-        return (g(x, y) * (1 - u) + g(x + 1, y) * u) * (1 - v) + (g(x, y + 1) * (1 - u) + g(x + 1, y + 1) * u) * v
 
 
 # A line is points in metres, x east and z south of its first point, with
@@ -147,74 +163,62 @@ def along(points):
     return np.r_[0, np.cumsum(np.hypot(*np.diff(np.r_[points, points[:1]], axis=0).T))]
 
 
-def long_circuit(sources):
-    r = ET.parse(os.path.join(sources, 'nord.xml')).getroot()
-    nodes = {n.get('id'): (float(n.get('lat')), float(n.get('lon'))) for n in r.findall('node')}
-    ways = {w.get('id'): w for w in r.findall('way')}
-    relation = [x for x in r.findall('relation') if x.get('id') == RELATION][0]
+def long_circuit(sources, o):
+    """A relation of OpenStreetMap's, or one closed way of it: its ways laid
+    end to end the way they are driven, whichever way about they are listed."""
+    nodes, ways, relations = {}, {}, {}
+    for name in o['osm']:
+        r = ET.parse(os.path.join(sources, name)).getroot()
+        nodes.update({n.get('id'): (float(n.get('lat')), float(n.get('lon'))) for n in r.findall('node')})
+        ways.update({w.get('id'): w for w in r.findall('way')})
+        relations.update({x.get('id'): x for x in r.findall('relation')})
+    if 'way' in o:
+        members = [o['way']]
+    else:
+        members = [m.get('ref') for m in relations[o['relation']].findall('member') if m.get('type') == 'way' and m.get('role') != 'pit_lane']
+    runs = []
+    for m in members:
+        tags = {k.get('k'): k.get('v') for k in ways[m].findall('tag')}
+        runs.append(([nd.get('ref') for nd in ways[m].findall('nd')], float(tags.get('width', o.get('width', 8))), tags.get('oneway') == 'yes'))
+    # from the first of them, or the first that says which way it is driven,
+    # on along whichever begins where the last one ended
+    at = next((i for i, r in enumerate(runs) if r[2]), 0)
+    if not any(r[2] for r in runs) and len(runs) > 1 and runs[0][0][-1] not in runs[1][0]:
+        runs = [(r[0][::-1], r[1], r[2]) for r in runs[::-1]]
+    home = runs[at][0][0]
     places, widths = [], []
-    for m in relation.findall('member'):
-        if m.get('type') != 'way':
-            continue
-        way = ways[m.get('ref')]
-        tags = {k.get('k'): k.get('v') for k in way.findall('tag')}
-        for nd in way.findall('nd')[:-1]:
-            places.append(nodes[nd.get('ref')])
-            widths.append(float(tags.get('width', 8)))
+    left = list(runs)
+    run = left.pop(at)
+    while True:
+        for ref in run[0][:-1]:
+            places.append(nodes[ref])
+            widths.append(run[1])
+        end = run[0][-1]
+        if end == home:
+            break
+        on = [r for r in left if r[0][0] == end] or [r for r in left if r[0][-1] == end and not r[2]]
+        assert on, f'a gap in the road at {end}'
+        run = on[0]
+        left.remove(run)
+        if run[0][0] != end:
+            run = (run[0][::-1], run[1], run[2])
     la0, lo0 = places[0]
-    k = math.cos(math.radians(50.35)) * DEGREE
-    return np.array([[(b - lo0) * k, -(a - la0) * DEGREE] for a, b in places]), np.array(widths), (la0, lo0, k)
-
-
-def short_circuit(sources, csv, where):
-    """The database's line, moved to the middle of the road by its widths and
-    then turned and shifted onto the same circuit's outline on the earth."""
-    with open(os.path.join(sources, 'circuits.json'), encoding='utf-8') as f:
-        feature = [x for x in json.load(f)['features'] if x['properties']['id'] == where][0]
-    c = feature['geometry']['coordinates']
-    lo0, la0 = c[0][:2]
-    k = math.cos(math.radians(la0)) * DEGREE
-    outline = np.array([[(p[0] - lo0) * k, -(p[1] - la0) * DEGREE] for p in c])
-    if np.allclose(outline[0], outline[-1]):
-        outline = outline[:-1]
-    a = np.loadtxt(os.path.join(sources, f'{csv}.csv'), delimiter=',')
-    line = a[:, :2] * [1, -1]
-    widths = a[:, 2] + a[:, 3]
-    d = np.roll(line, -1, 0) - np.roll(line, 1, 0)
-    d /= np.hypot(*d.T)[:, None]
-    line = line + np.c_[-d[:, 1], d[:, 0]] * ((a[:, 2] - a[:, 3]) / 2)[:, None]
-
-    n = 720
-
-    def even(p):
-        s = along(p)
-        q = np.r_[p, p[:1]]
-        u = np.arange(n) / n * s[-1]
-        return np.c_[np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])]
-
-    one = np.array([1, 1j])
-    want = even(outline)
-    middle = want.mean(0)
-    best = None
-    for back in (0, 1):
-        have = even(line[::-1] if back else line)
-        for shift in range(n):
-            t = np.roll(have, -shift, 0)
-            p = (t - t.mean(0)) @ one
-            q = (want - middle) @ one
-            turn = np.conj(p) @ q
-            turn /= abs(turn)
-            e = np.sqrt(np.mean(abs(p * turn - q) ** 2))
-            if best is None or e < best[0]:
-                best = (e, back, turn, t.mean(0))
-    _, back, turn, mean = best
-    z = (line - mean) @ one * turn
-    points = np.c_[z.real, z.imag] + middle
-    if back:
-        points, widths = points[::-1], widths[::-1]
-    # a judgement and not a measurement: a little wider than the database has
-    # it, and never under 9.4 m, so there is room for two abreast everywhere
-    return points, np.maximum(widths * 1.08, 9.4), (la0, lo0, k)
+    # metres to a degree east and to a degree north, on the earth as it is
+    p = math.radians(o['lat'])
+    k = 111412.84 * math.cos(p) - 93.5 * math.cos(3 * p) if 'photo' in o else math.cos(p) * DEGREE
+    kz = 111132.92 - 559.82 * math.cos(2 * p) + 1.175 * math.cos(4 * p) if 'photo' in o else DEGREE
+    line, widths = np.array([[(b - lo0) * k, -(a - la0) * kz] for a, b in places]), np.array(widths)
+    if 'even' in o:
+        # a straight is drawn with a point at each end of it and nothing
+        # between, and a smooth curve through those bows out on the way
+        full, wide = [], []
+        for i, p in enumerate(line):
+            q = line[(i + 1) % len(line)]
+            m = max(1, int(math.ceil(np.hypot(*(q - p)) / o['even'])))
+            full += [p + (q - p) * j / m for j in range(m)]
+            wide += [widths[i]] * m
+        line, widths = np.array(full), np.array(wide)
+    return line, widths, (la0, lo0, k, kz)
 
 
 def loop(values, at, n, lam, order=3):
@@ -241,72 +245,488 @@ def steps(values, scale):
     return ' '.join(map(str, [v[0]] + [b - a for a, b in zip(v, v[1:])]))
 
 
-def lay(points, widths, geo, heights, o, margin=420, apart=60):
-    la0, lo0, k = geo
-    s = along(points)
-    n = int(round(s[-1] / STEP))
-    at = s[:-1] / s[-1] * n
-    line = loop(points, at, n, o['lam'])
-    high = loop(np.array([heights.at(la0 - p[1] / DEGREE, lo0 + p[0] / k) for p in points])[:, None], at, n, 3e6)[:, 0]
-    wide = loop(widths[:, None], at, n, 40, 2)[:, 0]
+def eased(values, cut, order=3):
+    """Values at even places round a loop with what is shorter than `cut`
+    places taken out, each place with a `cut` of its own if it is a list: the
+    loop that lies nearest them and changes least."""
+    n = len(values)
+    co = {2: [1, -2, 1], 3: [-1, 3, -3, 1]}[order]
+    lam = np.broadcast_to((np.asarray(cut, float) / (2 * math.pi)) ** (2 * order), (n,))
+    a = np.eye(n)
+    i = np.arange(n)
+    for p, u in enumerate(co):
+        for q, v in enumerate(co):
+            a[(i + p) % n, (i + q) % n] += lam * u * v
+    return np.linalg.solve(a, values)
 
-    # the start straight runs along -x
-    i0 = int(round(o['start'] / STEP))
-    a = line[(i0 + 20) % n] - line[(i0 - 20) % n]
-    a /= np.hypot(*a)
-    turn = np.array([[-a[0], -a[1]], [a[1], -a[0]]])
-    origin = line[i0]
+
+def between(v, spans, n):
+    """v, a value a metre, with each span of it made the line from what it is
+    before to what it is after."""
+    v = v.copy()
+    for a, b in spans:
+        a, b = int(math.floor(a)) - 1, int(math.ceil(b)) + 1
+        for q in range(a, b + 1):
+            v[q % n] = v[a % n] + (v[b % n] - v[a % n]) * (q - a) / (b - a)
+    return v
+
+
+COLOURS = dict(white=0xF1EEE6, cream=0xEFE3C4, grey=0xA9ABAD, silver=0xC6CACD, black=0x2B2A31, red=0xB8392F, orange=0xE07A2E, brown=0x7A5840, blue=0x2F66A8, green=0x55764C, yellow=0xE8BC34, sand=0xCDB48A, stone=0xA89F90, concrete=0xB6B0A6, turquoise=0x3FB3B8, tin=0xB4B8B8, slate=0x5B626C, glass=0x5E7F94, brick=0xA2553F, wood=0x8A6547, wooden=0x8A6547, steel=0x9AA0A6, terracotta=0xB5623F, tiled=0xA85E42)
+OVER = ('roof', 'roofs', 'tiles', 'tiled', 'canopy', 'gable', 'gables', 'hip', 'top')
+
+
+def shared(P, out, at):
+    """How far out from each of a closed line's places another part of it is
+    as near as the place itself is. `out` is which way, a unit each."""
+    n = len(P)
+    most = np.full(len(at), np.inf)
+    for c, i in enumerate(at):
+        D = P - P[i]
+        to = D @ out[i]
+        gap = np.abs(np.arange(n) - i)
+        ok = (to > 0.02) & (np.minimum(gap, n - gap) >= 6)
+        if ok.any():
+            most[c] = ((D[ok] ** 2).sum(1) / (2 * to[ok])).min()
+    return most
+
+
+def colours(note):
+    """What a note says a thing is painted: (its body, its roof), or None."""
+    words = [w for w in re.findall(r"[a-z]+", note.lower())]
+    body = roof = None
+    for i, w in enumerate(words):
+        if w not in COLOURS or (w == 'tin' and i and words[i - 1] in COLOURS) or (w == 'wood' and i and words[i - 1] in ('in', 'the')):
+            continue
+        c = np.array([COLOURS[w] >> 16, COLOURS[w] >> 8 & 255, COLOURS[w] & 255], float)
+        if w == 'brick' and words[i + 1 : i + 2] == ['red']:
+            continue
+        near = words[max(0, i - 2) : i]
+        if 'pale' in near or 'light' in near:
+            c += (255 - c) * 0.42
+        elif 'dark' in near:
+            c *= 0.62
+        v = int(c[0]) << 16 | int(c[1]) << 8 | int(c[2])
+        after = words[i + 1 : i + 5]
+        cut = next((k for k, q in enumerate(after) if q in COLOURS and q not in ('tin', 'tiled')), len(after))
+        if w == 'tiled' or any(q in OVER for q in after[:cut]):
+            roof = v if roof is None else roof
+        else:
+            body = v if body is None else body
+    return body, roof
+
+
+def forest(sources, o):
+    """Where the map of the world says there are trees: rings of (lat, lon) in
+    the order to draw them, big woods, the clearings in those, small woods."""
+    big, open_, fill = [], [], []
+    for name in o.get('woods', o['osm']):
+        r = ET.parse(os.path.join(sources, name)).getroot()
+        nodes = {n.get('id'): (float(n.get('lat')), float(n.get('lon'))) for n in r.findall('node')}
+        ways = {w.get('id'): [nd.get('ref') for nd in w.findall('nd')] for w in r.findall('way')}
+
+        def wooded(x):
+            t = {k.get('k'): k.get('v') for k in x.findall('tag')}
+            return t.get('landuse') == 'forest' or t.get('natural') == 'wood'
+
+        def ring(refs, to):
+            p = [nodes[q] for q in refs if q in nodes]
+            # one that runs off the piece of map there is says nothing
+            if len(p) > 3 and refs[0] == refs[-1] and len(p) == len(refs):
+                to.append(p)
+
+        for w in r.findall('way'):
+            if wooded(w) and ways[w.get('id')][0] == ways[w.get('id')][-1]:
+                ring(ways[w.get('id')], fill)
+        for x in r.findall('relation'):
+            if not wooded(x):
+                continue
+            for role, to in (('outer', big), ('inner', open_)):
+                left = [ways[m.get('ref')] for m in x.findall('member') if m.get('role') == role and m.get('ref') in ways]
+                while left:
+                    run = left.pop()
+                    grown = True
+                    while run[0] != run[-1] and grown:
+                        grown = False
+                        for q in left:
+                            if run[-1] in (q[0], q[-1]):
+                                run = run + (q if q[0] == run[-1] else q[::-1])[1:]
+                                left.remove(q)
+                                grown = True
+                                break
+                    ring(run, to)
+    return big, open_, fill
+
+
+def lay(sources, name, o, margin=420):
+    """The whole of a circuit's file, off its survey."""
+    g = survey_tool()
+    L = g.Line(sources, name)
+    S = g.survey_of(name)
+    auto = np.load(os.path.join(sources, name, 'auto.npz'))
+    m = L.n
+    ground = g.source(sources, L.o['ground'])
+    fine = o.get('fine', True)
+    lo, hi = g.laid(L, auto['left'], S, 0), g.laid(L, auto['right'], S, 1)
+    across = np.stack([-L.H[:, 1], L.H[:, 0]], 1)
+    EL, ER = L.P + across * lo[:, None], L.P + across * hi[:, None]
+
+    # THE MIDDLE: half way between, walked out evenly from the start line,
+    # and eased by as much as the bend there can bear
+    C = (EL + ER) / 2
+    for _ in range(6):
+        C = 0.25 * np.roll(C, 1, 0) + 0.5 * C + 0.25 * np.roll(C, -1, 0)
+    t = along(C)
+    n = int(round(t[-1] / STEP))
+    u = np.arange(n) * t[-1] / n
+    of = np.interp(u, t, np.arange(m + 1.0))  # the survey's metre at each place
+    q = np.r_[C, C[:1]]
+    line = np.c_[np.interp(u, t, q[:, 0]), np.interp(u, t, q[:, 1])]
+
+    def bend(P):
+        d = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+        h = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+        k = (np.roll(h, -2) - np.roll(h, 2) + math.pi) % (2 * math.pi) - math.pi
+        return np.abs(k) / (4 * STEP)
+
+    k = bend(eased(line, 9))
+    k = np.max([np.roll(k, j) for j in range(-4, 5)], 0)
+    cut = np.clip(2.6 * (1 / np.maximum(k, 1e-4)) ** 0.72, 18, 120)
+    line = eased(line, eased(cut, 8, 2).clip(16, 120) / STEP)
+    d = np.roll(line, -1, 0) - np.roll(line, 1, 0)
+    H = d / np.hypot(*d.T)[:, None]
+    N = np.stack([-H[:, 1], H[:, 0]], 1)
+
+    # how far each edge is out from it, square on
+    def reach(E, sign):
+        out = np.zeros(n)
+        for j in range(n):
+            i = (int(of[j]) + np.arange(-14, 16)) % m
+            a = (E[i] - line[j]) @ H[j]
+            b = (E[i] - line[j]) @ N[j]
+            x = np.nonzero((a[:-1] <= 0) & (a[1:] > 0))[0]
+            best = min((b[c] + (b[c + 1] - b[c]) * -a[c] / (a[c + 1] - a[c]) for c in x), key=lambda v: abs(abs(v) - 5), default=b[np.abs(a).argmin()])
+            out[j] = sign * best
+        return out
+
+    left, right = reach(EL, -1), reach(ER, 1)
+    wide = eased(left + right, 26 / STEP, 2)
+
+    # HOW HIGH, and how it leans: what the laser saw, but not off a bridge,
+    # and not where somebody who looked says otherwise
+    y, slope = auto['y'].copy(), auto['slope'].copy()
+    bridged = [list(b) for b in S.get('bridged', [])]
+    for v in (y, slope):
+        bad = ~np.isfinite(v)
+        v[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), v[~bad])
+    spans = [[a - 3, b + 3] for a, b in bridged]
+    y, slope = between(y, spans, m), between(slope, spans, m)
+    said = sorted(S.get('height', []))
+    for (a, p), (b, r) in zip(said, said[1:]):
+        if b - a <= 320:
+            i = np.arange(int(a), int(b) + 1)
+            y[i % m] = p + (r - p) * (i - a) / (b - a)
+    y = np.interp(of, np.arange(m), y)
+    y = eased(y, o.get('soft', 46 if fine else 74) / STEP, 2)
+    # the laser takes a kerb of a side road or the lip of a culvert for the
+    # road, and at eighty metres a second that is a ramp: where a car would be
+    # pushed harder than anybody has said it is there, a longer easing
+    pace = np.minimum(78.0**2, 21 / np.maximum(bend(line), 1e-4))
+    # and nobody is flat out where the road is straight for a car's length
+    # between two bends: as fast as the last let it leave and the next let
+    # it come
+    for _ in range(2):
+        for j in range(n):
+            pace[j] = min(pace[j], pace[j - 1] + 2 * 7 * STEP)
+        for j in range(n - 1, -1, -1):
+            pace[j] = min(pace[j], pace[(j + 1) % n] + 2 * 13 * STEP)
+    for _ in range(5):
+        push = np.abs(np.roll(y, -2) - 2 * y + np.roll(y, 2)) / (2 * STEP) ** 2 * pace
+        bad = push > o.get('push', 9.4)
+        if not bad.any():
+            break
+        w = eased(np.max([np.roll(bad, j) for j in range(-6, 7)], 0).astype(float), 60 / STEP, 2).clip(0, 1)
+        y = y * (1 - w) + eased(y, 100 / STEP, 2) * w
+        print(f'  {name}: too steep a hump at', ', '.join(f'{of[j]:.0f}' for j in np.flatnonzero(bad)[::3]))
+    lean = slope.copy()
+    if not fine:
+        # five metres between heights is wider than half the road: a hillside
+        # shows through as camber. Half of it, and never much, and half what
+        # a road builder lays a bend with
+        lean = 0.05 * np.tanh(slope / 0.09)
+    # nothing is laid steeper than this but by somebody's word
+    lean = np.clip(lean, -0.16, 0.16)
+    for a, b, v in S.get('bank', []):
+        i = np.arange(int(a), int(b) + 1) % m
+        lean[i] = v
+    lean = np.interp(of, np.arange(m), lean)
+    lean = eased(lean, (40 if fine else 60) / STEP, 2)
+    if not fine:
+        dh = np.unwrap(np.arctan2(H[:, 1], H[:, 0]))
+        turn_ = ((np.roll(dh, -1) - np.roll(dh, 1) + math.pi) % (2 * math.pi) - math.pi) / (2 * STEP)
+        laid_ = np.clip(-turn_ * 2.6, -0.06, 0.06)
+        lean = lean + eased(laid_, 40 / STEP, 2) * 0.6
+        lean = 0.09 * np.tanh(lean / 0.09)
+
+    # BESIDE IT. Everything is by the survey's metres: `new` says where each
+    # of those is on the lap as laid
+    s_new = np.arange(n + 1) * 1.0
+    chord = along(line)
+    at_ = np.interp(np.arange(m), np.r_[of, m], s_new)
     lead = int(round(o['lead'] / STEP))
-    line = np.roll((line - origin) @ turn.T + START, lead - i0, 0)
-    high = np.roll(high, lead - i0)
-    wide = np.roll(wide, lead - i0)
+    lapped = chord[-1]
+    roll = np.r_[np.roll(line, lead, 0), np.roll(line, lead, 0)[:1]]
+    first = np.r_[0, np.cumsum(np.hypot(*np.diff(roll, axis=0).T))]
 
-    # six metres over nothing at the line, and level past the pits
-    base = high[lead]
-    off = np.abs(((np.arange(n) - lead + n // 2) % n) - n // 2) * float(STEP)
-    t = np.clip((off - o['flat']) / o['ease'], 0, 1)
-    high = 6 + (high - base) * t * t * (3 - 2 * t)
+    def new(s):
+        """Metres round the file's lap of the survey's s, on past its end."""
+        laps = math.floor(s / m)
+        j = float(np.interp(s - laps * m, np.arange(m + 1), np.r_[at_, n])) + lead
+        laps += int(j // n)
+        j %= n
+        return float(np.interp(j, np.arange(n + 1), first)) + laps * lapped
 
-    # the land, its tree tops softened once
-    x0, z0 = np.floor((line.min(0) - margin) / apart) * apart
-    nx = int(math.ceil((line[:, 0].max() + margin - x0) / apart)) + 1
-    nz = int(math.ceil((line[:, 1].max() + margin - z0) / apart)) + 1
-    land = np.zeros((nz, nx))
-    for j in range(nz):
-        for i in range(nx):
-            q = (np.array([x0 + i * apart, z0 + j * apart]) - START) @ turn + origin
-            land[j, i] = heights.at(la0 - q[1] / DEGREE, lo0 + q[0] / k) - base + 6
-    e = np.pad(land, 1, mode='edge')
-    land = (4 * e[1:-1, 1:-1] + 2 * (e[:-2, 1:-1] + e[2:, 1:-1] + e[1:-1, :-2] + e[1:-1, 2:]) + e[:-2, :-2] + e[2:, 2:] + e[:-2, 2:] + e[2:, :-2]) / 16
+    def lines(what, least):
+        out = []
+        for side in (0, 1):
+            v = np.full(m, least, float)
+            for r in S.get(what, []):
+                if r[0] == side:
+                    xs, ys = zip(*r[1])
+                    i = np.arange(int(math.ceil(xs[0])), int(math.floor(xs[-1])) + 1)
+                    v[i % m] = np.interp(i, xs, ys)
+            out.append(v)
+        return out
 
-    low = min(land.min(), high.min())
-    return '\n'.join([
+    def runs(what):
+        out = []
+        for side in (0, 1):
+            v = np.zeros(m)
+            for r in S.get(what, []):
+                if r[0] == side:
+                    i = np.arange(int(round(r[1])), int(round(r[2])) + 1) % m
+                    v[i] = np.maximum(v[i], max(0.1, r[3])) if what == 'pave' else np.where(v[i] > 0, np.minimum(v[i], max(0.1, r[3])), max(0.1, r[3]))
+            out.append(v)
+        return out
+
+    def ringed(v, soft=1):
+        w = np.interp(of, np.arange(m), v)
+        for _ in range(soft):
+            w = 0.25 * np.roll(w, 1) + 0.5 * w + 0.25 * np.roll(w, -1)
+        return w
+
+    walls = lines('wall', o.get('wall', 4.0))
+    woods = lines('wood', 200)
+    pave, trap = runs('pave'), runs('gravel')
+    base_y = np.interp(np.arange(m), np.r_[of, m], np.r_[y, y[:1]])
+    base_b = np.interp(np.arange(m), np.r_[of, m], np.r_[lean, lean[:1]])
+    fall = []
+    half = (hi - lo) / 2
+    for side in (0, 1):
+        sg = side * 2 - 1
+        E = ER if side else EL
+        jump = 6 if L.o['ground'].get('kind') == 'asked' else 2
+        i = np.arange(0, m, jump)
+        # behind a tight bend, and between two roads with nothing between
+        # them, only as far as where the one road's ground is the other's
+        # (`folded` in course.js): the same place from both, so no step in it
+        out = np.minimum(walls[side][i], shared(C, across * sg, i) - half[i])
+        p = E[i] + across[i] * (sg * np.maximum(out - 0.2, 0.3))[:, None]
+        h = ground.at(*L.earth(p[:, None, :]))[:, 0]
+        f = h - (base_y[i] + base_b[i] * sg * (half[i] + out))
+        f = np.where(np.isfinite(f), f, 0)
+        # a wall by the road has the road's own ground at its foot
+        f = f * np.clip((out - 1.5) / 2.5, 0, 1)
+        most = 0.32 * np.maximum(out - 1.5, 0)
+        f = np.interp(np.arange(m), np.r_[i, m], np.r_[np.clip(f, -most, most), np.clip(f, -most, most)[:1]])
+        f = between(f, [[a - 4, b + 4] for a, b in bridged], m)
+        fall.append(f)
+
+    # TURNED: the start straight along -x, or +x where it is driven the other
+    # way round, the line at START with the road at six metres
+    a = line[20] - line[-20]
+    a /= np.hypot(*a)
+    turn = np.array([[-a[0], -a[1]], [a[1], -a[0]]]) * (-1 if o.get('east') else 1)
+    origin = line[0].copy()
+    low = y[0] - 6
+
+    def put(p):
+        return (np.asarray(p) - origin) @ turn.T + START
+
+    def back(p):
+        return (np.asarray(p) - START) @ turn + origin
+
+    F = lambda v: np.roll(v, lead, 0)
+    laidline = F(put(line))
+
+    # WHAT STANDS THERE
+    things = []
+    mid = (lo + hi) / 2
+    for r in S.get('thing', []):
+        kind, s0, s1, d0, d1, high = r[:6]
+        note = r[6] if len(r) > 6 else ''
+        d0, d1 = sorted((d0, d1))
+        dm = (d0 + d1) / 2
+        body, roof = colours(note)
+
+        def spot(s, d):
+            i = int(math.floor(s))
+            f = s - i
+            P = L.P[i % m] * (1 - f) + L.P[(i + 1) % m] * f
+            return P + across[i % m] * d
+
+        head = lambda s: L.H[int(round(s)) % m]
+        parts = 1
+        if kind in ('stand', 'roofed', 'building', 'pits', 'water', 'tents', 'carpark') and s1 - s0 > 16:
+            deg = 0
+            ss = np.linspace(s0, s1, 9)
+            for p, q_ in zip(ss, ss[1:]):
+                c = np.clip(head(p) @ head(q_), -1, 1)
+                deg += math.degrees(math.acos(c))
+            parts = min(int(math.ceil(deg / 9)), max(1, int((s1 - s0) // 9))) if deg > 9 and kind not in ('tents', 'carpark') else 1
+        for c in range(parts):
+            a0, a1 = s0 + (s1 - s0) * c / parts, s0 + (s1 - s0) * (c + 1) / parts
+            p, q_ = spot(a0, dm), spot(a1, dm)
+            v = q_ - p
+            size = np.hypot(*v)
+            h_ = v / size if size > 3 else head((a0 + a1) / 2)
+            h_ = h_ if h_ @ head((a0 + a1) / 2) > 0 else head((a0 + a1) / 2)
+            c0 = put((p + q_) / 2)
+            hw = h_ @ turn.T
+            s_ = (a0 + a1) / 2
+            things.append([kind, *(round(float(x), 2) for x in c0), *(round(float(x), 4) for x in hw), round(float(size / 2), 2), round((d1 - d0) / 2, 2), high, round(new(s_), 1), round(float(dm - mid[int(round(s_)) % m]), 2), body, roof, note])
+
+    # PAINT, two bands at the most past one place, each in the same one of
+    # the two as the band it goes on from
+    paint = []
+    rows = sorted((list(r) for r in S.get('paint', [])), key=lambda r: (r[0], r[1], r[3]))
+    merged = []
+    for r in rows:
+        w = next((q_ for q_ in merged if q_[0] == r[0] and abs(q_[1] - r[1]) < 8 and abs(q_[2] - r[2]) < 8 and abs(q_[4] - r[3]) < 0.35 and len(q_[5]) + len(r[5]) < 4), None)
+        if w:
+            w[4], w[5] = r[4], w[5] + r[5]
+        else:
+            merged.append(r)
+    # a strip of carpet behind a kerb is the one to go without where there are
+    # more: what is wide is seen
+    for r in sorted(merged, key=lambda r: r[5] == 'g' and r[4] - r[3] < 2.7):
+        over = [q_ for q_ in paint if q_[0] == r[0] and min(q_[2], r[2]) - max(q_[1], r[1]) > 0.5]
+        before = [q_ for q_ in paint if q_[0] == r[0] and abs(q_[2] - r[1]) < 4 and q_[5] == r[5] and abs(q_[3] - r[3]) < 4]
+        taken = {q_[6] for q_ in over}
+        slot = before[-1][6] if before and before[-1][6] not in taken else next((q_ for q_ in (0, 1) if q_ not in taken), None)
+        if slot is None:
+            print(f'  {name}: a third band of paint left out at', r)
+            continue
+        paint.append(r + [slot])
+
+    gaps = S.get('kerbgap', [])
+    kerbs = []
+    for r in S.get('kerb', []):
+        side, a0, a1, w, ink = r[:5]
+        gap = next((q_[3] for q_ in gaps if q_[0] == side and min(q_[2], a1) - max(q_[1], a0) > 0.5 * (a1 - a0)), 0)
+        up = 1 if 'high' in r[5:] else 0
+        if up:
+            # one that stands behind a flat one: its width is what is left
+            under = [q_ for q_ in S['kerb'] if q_ is not r and q_[0] == side and 'high' not in q_[5:] and min(q_[2], a1) - max(q_[1], a0) > 0.5 * (a1 - a0)]
+            if under and w > under[0][3] + 0.3:
+                gap, w = under[0][3], w - under[0][3]
+        kerbs.append([side, round(new(a0), 1), round(new(a1), 1), round(w, 2), ink, round(gap, 2), up])
+
+    # THE LAND, and where its trees are
+    apart = o.get('apart', 30)
+    x0, z0 = np.floor((laidline.min(0) - margin) / apart) * apart
+    nx = int(math.ceil((laidline[:, 0].max() + margin - x0) / apart)) + 1
+    nz = int(math.ceil((laidline[:, 1].max() + margin - z0) / apart)) + 1
+    gx, gz = np.meshgrid(x0 + np.arange(nx) * apart, z0 + np.arange(nz) * apart)
+    grid = np.stack([gx, gz], -1)
+    if L.o['ground'].get('kind') == 'asked':
+        coarse = g.Asked(ground.folder if hasattr(ground, 'folder') else os.path.join(sources, 'cache', 'spw-land'), {**L.o['ground'], 'apart': 24})
+        land = coarse.at(*L.earth(back(grid)))
+    else:
+        dem = g.source(sources, L.o.get('land', L.o['ground']))
+        near = [back(grid + np.array([p, q_])) for p in (-0.3 * apart, 0, 0.3 * apart) for q_ in (-0.3 * apart, 0, 0.3 * apart)]
+        with np.errstate(all='ignore'), warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            land = np.nanmean([dem.at(*L.earth(p)) for p in near], 0)
+    if np.isnan(land).any():
+        bad = np.argwhere(np.isnan(land))
+        ok = np.argwhere(~np.isnan(land))
+        for r in bad:
+            land[tuple(r)] = land[tuple(ok[np.abs(ok - r).sum(1).argmin()])]
+    land -= low
+
+    big, open_, small = forest(sources, o)
+    cell = o.get('grain', 20)
+    wx, wz = int(math.ceil((nx - 1) * apart / cell)), int(math.ceil((nz - 1) * apart / cell))
+    up = 4
+    im = Image.new('L', (wx * up, wz * up), 0)
+    pen = ImageDraw.Draw(im)
+    la0, lo0, kx, kz = L.geo
+    for rings, v in ((big, 1), (open_, 0), (small, 1)):
+        for r in rings:
+            e = np.array(r)
+            p = put(np.c_[(e[:, 1] - lo0) * kx, -(e[:, 0] - la0) * kz])
+            pen.polygon([tuple(q_) for q_ in (p - [x0, z0]) / cell * up], fill=v)
+    share = np.asarray(im).reshape(wz, up, wx, up).mean((1, 3))
+    trees = (share > 0.5).astype(int).ravel()
+    turns = np.flatnonzero(np.diff(np.r_[0, trees]))
+    lengths = np.diff(np.r_[0, turns, len(trees)])
+
+    marks = {k_: [round(float(v), 1) for v in put([(b - lo0) * kx, -(a - la0) * kz])] for k_, (a, b) in o.get('marks', {}).items()}
+    if S.get('old'):
+        marks['old'] = [[round(float(v), 1) for v in put(p)] for p in S['old']]
+    names = [[round(new(s), 1), nm] for s, nm in S.get('corner', [])]
+    js = lambda v: json.dumps(v, separators=(', ', ': '), ensure_ascii=True)
+
+    def table(key, rows):
+        return [f'  {key}: ['] + [f'    {js(r)},' for r in rows] + ['  ],']
+
+    text = '\n'.join([
         'export default {',
-        f'  lead: {lead * STEP}, low: {low:.1f},',
-        f"  x: '{steps(line[:, 0], 100)}',",
-        f"  z: '{steps(line[:, 1], 100)}',",
-        f"  y: '{steps(high, 100)}',",
-        f"  w: '{steps(wide, 10)}',",
+        f'  lead: {np.interp(lead, np.arange(n + 1), first):.2f}, low: {min(land.min(), y.min() - low):.1f}, length: {lapped:.1f}, above: {low:.1f},',
+        f"  x: '{steps(laidline[:, 0], 100)}',",
+        f"  z: '{steps(laidline[:, 1], 100)}',",
+        f"  y: '{steps(F(y - low), 100)}',",
+        f"  w: '{steps(F(wide), 10)}',",
+        f"  b: '{steps(F(-lean), 1000)}',",
+        *(f"  {k_}{side}: '{steps(F(ringed(v[side], soft)), sc)}'," for k_, v, sc, soft in (('e', walls, 10, 0), ('f', fall, 100, 1), ('p', pave, 10, 1), ('g', trap, 10, 0), ('o', woods, 1, 0)) for side in (0, 1)),
+        *table('kerb', kerbs),
+        *table('paint', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1), *r[3:]] for r in paint]),
+        *table('tyres', [[r[0], round(new(r[1]), 1), round(new(r[2]), 1)] for r in S.get('tyres', [])]),
+        *table('corner', names),
+        *table('thing', things),
+        f'  marks: {js(marks)},',
         f"  dem: {{ x0: {int(x0)}, z0: {int(z0)}, step: {apart}, nx: {nx}, nz: {nz}, h: '{steps(land.ravel(), 2)}' }},",
+        f"  wood: {{ x0: {int(x0)}, z0: {int(z0)}, step: {cell}, nx: {wx}, nz: {wz}, runs: '{' '.join(map(str, lengths))}' }},",
         '};', '',
     ])
+    print(f'{name}: {lapped:.1f} m, {n} places, y {y.min() - low:.1f} to {y.max() - low:.1f}, width {wide.min():.1f} to {wide.max():.1f}, camber {lean.min():.3f} to {lean.max():.3f}, land {nx} by {nz}, forest {share.mean() * 100:.0f}%, {len(things)} things, {len(kerbs)} kerbs, {len(text) // 1024} KB')
+    return text
+
+
+def survey_tool():
+    """scripts/gt-survey.py, whose name an import cannot say."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location('gt_survey', os.path.join(ROOT, 'scripts', 'gt-survey.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Real circuits, from open data.')
+    ap = argparse.ArgumentParser(description='Real circuits, from public surveys.')
     ap.add_argument('sources')
+    ap.add_argument('--only', help='these, by name, with commas')
     ap.add_argument('--out', default=os.path.join(ROOT, 'src', 'maps', 'gtring', 'real'))
     args = ap.parse_args()
-    heights = Heights(os.path.join(args.sources, 'tiles'))
     os.makedirs(args.out, exist_ok=True)
     for name, o in WANT.items():
-        points, widths, geo = short_circuit(args.sources, o['csv'], o['where']) if 'csv' in o else long_circuit(args.sources)
-        text = lay(points, widths, geo, heights, o)
-        told = FROM_TUM if 'csv' in o else FROM_OSM
-        head = f"/*\n * {name}.js: {o['says']}, as it lies: {told}\n *\n * This file is part of WebFPVSimulator.\n *{LICENCE}"
+        if args.only and name not in args.only.split(','):
+            continue
+        text = lay(args.sources, name, o)
+        head = f"/*\n * {name}.js: {o['says']}, as it lies: {TOLD.format(from_=o['from_'])}\n *\n * This file is part of WebFPVSimulator.\n *{LICENCE}"
         with open(os.path.join(args.out, f'{name}.js'), 'w', encoding='utf-8') as f:
             f.write(f'{head}\n{text}')
-        print(name, len(text))
 
 
 if __name__ == '__main__':

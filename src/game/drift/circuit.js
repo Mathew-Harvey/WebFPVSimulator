@@ -29,7 +29,7 @@
 
 import { mapById } from '../../maps/registry.js';
 import { tyreGround } from '../../maps/gtring/ground.js';
-import { CarFx } from '../../car/fx.js';
+import { CarFx, smokeIn } from '../../car/fx.js';
 import { driftersOf } from './attach.js';
 import { Drive } from './drive.js';
 import { STRETCHES, circuitCourse, circuitWalls } from './stretches.js';
@@ -71,7 +71,7 @@ export function driftOf(dh, map) {
     map,
     quality: dh.quality,
     light: {
-      sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf, cheap: low,
+      ...(map.light || { sky: map.sky.mid, low: 0x5d5a74, sun: 0xfff0cf }), cheap: low,
     },
     /* the race's own cars are out of the way while this one is out */
     carSet: { hide: (on) => dh.bikes.race(on, -1, []) },
@@ -80,7 +80,7 @@ export function driftOf(dh, map) {
     clear: (a, b) => dh.clear(a, b) && overWalls(a, b),
     fxFor: (most) => {
       const fx = new CarFx({
-        light: 0xf4efe6, shade: 0xaea4cc, ink: 0x2a2438, most, skids: true,
+        ...smokeIn(map.light && map.light.night), most, skids: true,
       });
       if (dh.veil) {
         dh.veil(fx);
@@ -98,6 +98,8 @@ export function driftOf(dh, map) {
       best: STRETCHES[id].map((s) => `${id}:${s[1]}`),
     })),
     parts: STRETCHES[dh.id].map((s) => s[0]),
+    /* a drift place has no race on it to go over to */
+    only: Boolean(dh.only),
     courseFor: (which, from) => circuitCourse(dh.id, name, which, from),
     wallsFor: (C) => {
       walls = circuitWalls(C);
@@ -111,6 +113,8 @@ export function circuitDrive(map) {
   return class extends Drive {
     constructor(dh, root, env) {
       super(driftOf(dh, map), root, env);
+      /* for the lamps of a place that is dark: whose they are */
+      dh.wheel = this;
     }
   };
 }

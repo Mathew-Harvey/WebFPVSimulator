@@ -242,7 +242,7 @@ export class DrawnCar {
     this.shade.renderOrder = 1;
     this.root.add(this.lean, this.wheels, this.shade);
     this.beam = null;
-    if (beam && light.night > 0.2) {
+    if (beam && light.night > 0.2 && !light.lamps) {
       this.beam = beams(this.body, Math.min(1, 0.45 + 0.55 * light.night), this.material.userData.car.uBrake);
       this.root.add(this.beam);
     }

@@ -33,8 +33,19 @@ const PAINT = {
   sugi: [0x7ea652, 0x40794a, 0x29594a, 0x1a3a3e],
   round: [0xc0d45c, 0x82b24c, 0x4a8547, 0x2a5545],
   sakura: [0xffe9ee, 0xffbfd3, 0xf093b6, 0xb0648f],
+  /* and what grows by the surveyed ones: a gum's leaves hang and are more
+   * grey than green, an oak of the dry hills is nearly black under, a pine of
+   * the sands is all crown and no branch, a plane is clipped every winter,
+   * and a wood at the foot of a white mountain is straw and rust in autumn */
+  gum: [0xd2d693, 0x9db074, 0x66855c, 0x3a5650],
+  oak: [0xa3a850, 0x65803c, 0x3f5e38, 0x243f38],
+  pine: [0xa9b455, 0x648f45, 0x376741, 0x1f463c],
+  plane: [0xcdd66a, 0x93b64c, 0x5a8c48, 0x33604c],
+  straw: [0xd9bd72, 0xb0905a, 0x7d6a4c, 0x50503f],
 };
-const TRUNK = { matsu: 0x8a5a48, sugi: 0x7c5646, round: 0x6d5448, sakura: 0x5a4148 };
+const TRUNK = {
+  matsu: 0x8a5a48, sugi: 0x7c5646, round: 0x6d5448, sakura: 0x5a4148, gum: 0xe2d8c8, oak: 0x5e4c44, pine: 0xa86c50, plane: 0xcfc6ae, straw: 0x6f5c50,
+};
 /* Another place's trees: `form` is which of the ones above it is built as,
  * then its paint and its bark, and for a tall one how far up its boughs
  * start, how wide it is for its height and how thick its trunk
@@ -119,10 +130,11 @@ const shade = (paint, u) => {
  * the whole crown and not as a thing of its own, with `tufts` sprays of leaf
  * standing out of it. The lump is the mass and the shadow in it; the sprays
  * are what break its edge against the sky, which is where the eye reads
- * leaves. `o` { ball, tufts, blades, size, paint, k, seed, hub, tall, flat }.
+ * leaves. `o` { ball, tufts, blades, size, paint, k, seed, hub, tall, flat },
+ * and for leaves that hang, `hang` how much and `slim` how narrow they are.
  */
 function clump(q, x, y, z, r, o) {
-  const { ball, paint, k, hub, seed } = o;
+  const { ball, paint, k, hub, seed, hang = 0.18, slim = 0.42 } = o;
   const { at, idx } = BALLS[ball];
   const base = q.n;
   /* how high in the crown the middle of it is: the low ones are in shade */
@@ -168,16 +180,16 @@ function clump(q, x, y, z, r, o) {
       const c = Math.cos(t);
       const v = Math.sin(t);
       const fx = sx * c + ux * v;
-      const fy = uy * v - 0.18;
+      const fy = uy * v - hang;
       const fz = sz * c + uz * v;
       const gx = -sx * v + ux * c;
       const gy = uy * c;
       const gz = -sz * v + uz * c;
       const P = (f, g, l) => [px + (fx * f + gx * g + dx * l) * s, py + (fy * f + gy * g + dy * l) * s, pz + (fz * f + gz * g + dz * l) * s];
       const j = vert(q, ...P(-0.1, 0, 0.1), ...n, c0, k);
-      vert(q, ...P(0.5, 0.42, 0.3), ...n, c1, k);
+      vert(q, ...P(0.5, slim, 0.3), ...n, c1, k);
       vert(q, ...P(1.12, 0, 0.2), ...n, c1, k * 1.04);
-      vert(q, ...P(0.5, -0.42, 0.3), ...n, c1, k);
+      vert(q, ...P(0.5, -slim, 0.3), ...n, c1, k);
       q.idx.push(j, j + 1, j + 2, j, j + 2, j + 3);
     }
   }
@@ -219,9 +231,11 @@ function skirt(q, x, y, z, r, h, o) {
   }
 }
 
-/* A length of trunk or branch. */
-function limb(q, a, b, ra, rb, sides, hex, k) {
-  const c = hue(hex);
+/* A length of trunk or branch. `strip` is a second colour, up some of its
+ * sides: bark that comes away in ribbons. */
+function limb(q, a, b, ra, rb, sides, hex, k, strip) {
+  const bark = hue(hex);
+  const peel = strip === undefined ? bark : hue(strip);
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -248,6 +262,7 @@ function limb(q, a, b, ra, rb, sides, hex, k) {
     const nx = ux * e + vx * s;
     const ny = vy * s;
     const nz = uz * e + vz * s;
+    const c = i % 3 === 1 ? peel : bark;
     vert(q, a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, nx, ny, nz, c, k * 0.72);
     vert(q, b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, nx, ny, nz, c, k);
   }
@@ -276,7 +291,7 @@ export function treeMeshes(list, material, low) {
     const form = own.form || t.kind;
     const k = 0.88 + 0.22 * R(1);
     const o = {
-      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 32 : (low ? (by ? 7 : 3) : 9), size: near ? 0.3 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
+      paint, k, seed, spin: 0, hub: [x, y + h * 0.62, z], tall: h * 0.4, flat: 0.8, ball: near ? 1 : 0, blades: near ? 3 : 2, tufts: near ? 21 : (low ? (by ? 7 : 3) : 9), size: near ? 0.36 : 0.46, n: 0, core: near ? 8 : 5, up: 0,
     };
     const bark = TRUNK[t.kind];
     const S = low ? 4 : (near ? 7 : 5);
@@ -335,7 +350,117 @@ export function treeMeshes(list, material, low) {
       }
       continue;
     }
-    /* the round heads: cherry and green */
+    if (t.kind === 'gum') {
+      /* pale and bare to where it parts in four or five, each arm going its
+       * own way up with an elbow in it, and leaves in ragged heads at the end
+       * and hung along the last of it: no two at one height, and more sky
+       * between them than there is leaf */
+      const lean = R(3) * 6.28;
+      const e = h * 0.07 * R(4);
+      const w = h * 0.021 + 0.09;
+      const fork = [x + Math.cos(lean) * e, y + h * (0.24 + 0.13 * R(6)), z + Math.sin(lean) * e];
+      limb(q, [x, y - 0.5, z], fork, w * 1.12, w * 0.8, S, bark, k, 0xb08a70);
+      const arms = low ? 4 : 5;
+      o.ball = 0;
+      o.hang = 0.62;
+      o.slim = 0.25;
+      o.tufts = near ? 19 : (low ? (by ? 6 : 3) : 7);
+      o.size = near ? 0.42 : 0.62;
+      for (let i = 0; i < arms; i += 1) {
+        const a = lean + (i / arms) * 6.28 + 1.0 * (R(20 + i) - 0.5);
+        const lone = i === 0;
+        const out = h * (lone ? 0.04 : 0.13 + 0.13 * R(30 + i));
+        const u = lone ? 0.84 : 0.52 + 0.27 * R(40 + i);
+        const tip = [fork[0] + Math.cos(a) * out, y + h * u, fork[2] + Math.sin(a) * out];
+        /* the elbow: out first, and then up */
+        const f = 0.5 + 0.2 * R(70 + i);
+        const elbow = [fork[0] + Math.cos(a + 0.3) * out * f * 1.15, fork[1] + (tip[1] - fork[1]) * f * 0.8, fork[2] + Math.sin(a + 0.3) * out * f * 1.15];
+        const sides = low ? 3 : (near ? 5 : 4);
+        limb(q, fork, elbow, w * 0.62, w * 0.42, sides, bark, k * 0.98);
+        limb(q, elbow, tip, w * 0.42, w * 0.18, sides, bark, k * 0.96);
+        const heads = low ? 1 : (near ? 3 : 2);
+        for (let j = 0; j < heads; j += 1) {
+          const v = R(50 + i * 3 + j);
+          const b = a + (j === 1 ? 1.5 : -1.3) + v;
+          const m = j ? h * (0.075 + 0.03 * v) : h * 0.012;
+          o.seed = seed + i * 31 + j * 7;
+          o.flat = 0.62 + 0.4 * R(80 + i * 3 + j);
+          clump(q, tip[0] + Math.cos(b) * m, tip[1] + h * (j ? (j === 1 ? -0.055 : 0.05) - 0.03 * v : 0.035), tip[2] + Math.sin(b) * m, h * (low ? 0.125 : (j ? 0.062 : 0.088)) * (0.8 + 0.5 * v), o);
+        }
+      }
+      continue;
+    }
+    if (t.kind === 'pine') {
+      /* a mast of red bark, and a flat topped raft of needles on it */
+      const a = R(3) * 6.28;
+      const e = h * 0.05 * R(4);
+      const w = h * 0.017 + 0.1;
+      const knee = [x + Math.cos(a) * e, y + h * 0.42, z + Math.sin(a) * e];
+      const head = [x + Math.cos(a) * e * 0.4, y + h * 0.8, z + Math.sin(a) * e * 0.4];
+      limb(q, [x, y - 0.5, z], knee, w, w * 0.82, S, bark, k);
+      limb(q, knee, head, w * 0.82, w * 0.5, S, bark, k);
+      const pads = low ? 4 : (near ? 8 : 6);
+      for (let i = 0; i < pads; i += 1) {
+        const last = i === pads - 1;
+        const b = a + i * 2.4 + R(30 + i) * 0.8;
+        const u = last ? 0.93 : 0.71 + 0.15 * (i / pads) + 0.03 * R(35 + i);
+        const out = last ? 0 : h * (0.19 - 0.09 * (i / pads)) * (0.8 + 0.4 * R(50 + i));
+        const c = [head[0] + Math.cos(b) * out, y + h * u, head[2] + Math.sin(b) * out];
+        if (!low && !last) {
+          limb(q, [head[0], y + h * (u - 0.09), head[2]], [c[0], c[1] - 0.1, c[2]], w * 0.42, w * 0.18, 4, bark, k * 0.86);
+        }
+        o.seed = seed + i * 31;
+        o.flat = 0.5;
+        clump(q, c[0], c[1], c[2], h * (last ? 0.145 : 0.128) * (0.88 + 0.3 * R(60 + i)) * (low ? 1.2 : 1), o);
+      }
+      continue;
+    }
+    if (t.kind === 'plane') {
+      /* a pale trunk, and a crown the shears have been round: straight up its
+       * sides and flat across the top */
+      const w = h * 0.024 + 0.1;
+      limb(q, [x, y - 0.5, z], [x, y + h * 0.44, z], w, w * 0.8, S, bark, k);
+      const tiers = low ? 2 : 3;
+      const round = low ? 3 : (near ? 5 : 4);
+      for (let i = 0; i < tiers; i += 1) {
+        const u = low ? 0.5 + 0.27 * i : 0.42 + 0.19 * i;
+        for (let j = 0; j < round; j += 1) {
+          const a = seed + i * 0.7 + (j / round) * 6.28;
+          o.seed = seed + i * 31 + j * 7;
+          o.flat = 0.92;
+          clump(q, x + Math.cos(a) * h * 0.135, y + h * u, z + Math.sin(a) * h * 0.135, h * (low ? 0.17 : 0.128), o);
+        }
+      }
+      o.flat = 0.5;
+      clump(q, x, y + h * 0.9, z, h * 0.2, o);
+      continue;
+    }
+    if (t.kind === 'oak') {
+      /* wider than it is high, and most of it is one dark mass on a trunk
+       * that has hardly left the ground when it parts */
+      const w = h * 0.045 + 0.08;
+      const fork = y + h * 0.24;
+      limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.8, S, bark, k);
+      const pads = low ? 5 : (near ? 11 : 8);
+      const wide = h * 0.5;
+      for (let i = 0; i < pads; i += 1) {
+        const last = i === pads - 1;
+        const ring = i % 2;
+        const b = R(5) * 6.28 + i * 2.4;
+        const out = last ? 0 : wide * (ring ? 0.42 : 0.82) * (0.84 + 0.32 * R(50 + i));
+        const u = last ? 0.76 : (ring ? 0.64 : 0.46) + 0.08 * (R(30 + i) - 0.5);
+        const px = x + Math.cos(b) * out;
+        const pz = z + Math.sin(b) * out;
+        if (!low && !last && !ring) {
+          limb(q, [x, fork - 0.2, z], [px, y + h * u - 0.1, pz], w * 0.56, w * 0.24, 4, bark, k);
+        }
+        o.seed = seed + i * 31;
+        o.flat = 0.66;
+        clump(q, px, y + h * u, pz, wide * (last ? 0.56 : 0.45) * (0.86 + 0.3 * R(60 + i)), o);
+      }
+      continue;
+    }
+    /* the round heads: cherry and green, and the straw ones */
     const fork = y + h * 0.36;
     const w = h * 0.03 + 0.06;
     limb(q, [x, y - 0.5, z], [x, fork, z], w, w * 0.72, S, bark, k);

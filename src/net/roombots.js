@@ -45,7 +45,7 @@
  * along with WebFPVSimulator. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { encodePose, POSE_UP_BYTES } from './pose.js';
+import { POSE_UP_BYTES } from './pose.js';
 
 export const KIND_BOTS = 2;
 export const BOT_ID_FIRST = 201;
@@ -148,7 +148,10 @@ export function createRoomBots(session) {
     for (const [id, p] of at) {
       if (!list.some((s) => s.id === id)) continue;
       quatOf(p[3], p[4], p[5], p[6], p[7], p[8], q);
-      encodePose(up, session.units, Math.round(t), 0x04 | p[9], p[0], p[1], p[2], q.x, q.y, q.z, q.w);
+      /* 0x04 is a quad's props turning, and on somebody driving it says which
+       * kind of car (pose.js): set on a race's bots it made each of them a
+       * drift car on every friend's page, and none was in their race. */
+      session.encode(up, Math.round(t), p[9] || 0x04, p[0], p[1], p[2], q.x, q.y, q.z, q.w, id);
       const o = 2 + n * 16;
       frame[o] = id;
       frame.set(up.subarray(1, 16), o + 1);
@@ -198,7 +201,8 @@ export function createRoomBots(session) {
     off(name, fn) {
       if (name === 'seats') fns.delete(fn);
     },
-    /* `ride` as a pilot's own: ./pose.js FLAG_RIDE, for a bot in a car. */
+    /* `ride` as a pilot's own: ./pose.js FLAG_RIDE, for a bot in a car, and
+     * with it how many times it has been put back on the road. */
     pose(id, x, y, z, fx, fy, fz, ux, uy, uz, ride = 0) {
       let p = at.get(id);
       if (!p) {

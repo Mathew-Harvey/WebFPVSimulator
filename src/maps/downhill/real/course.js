@@ -179,7 +179,18 @@ export function realCourse(spec) {
   const halves = added(unpack(D.half, n));
   const W = D.cutN;
   const mid = (W - 1) / 2;
-  const cut = planed(unpack(D.cut, n * W), W, n);
+  const cut = Float64Array.from(planed(unpack(D.cut, n * W), W, n));
+  /* and what was dug and packed on it for the race since: a bank `up` metres
+   * high along the outside of a corner, on the side a rider goes out to */
+  for (const q of spec.berms || []) {
+    for (let i = Math.max(0, q.s0); i < Math.min(n, q.s1); i += 1) {
+      const a = clamp(Math.min(i - q.s0, q.s1 - i) / 4, 0, 1);
+      for (let k = 0; k < W; k += 1) {
+        const t = clamp((q.side * (k - mid) * D.cutStep + 0.4) / 3, 0, 1);
+        cut[i * W + k] += 50 * q.up * a * t * (0.4 + 0.6 * t);
+      }
+    }
+  }
 
   /* THE LINE, and which way it goes at each metre of it. */
   const points = [];

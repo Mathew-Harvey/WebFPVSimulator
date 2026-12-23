@@ -160,9 +160,10 @@ export const SPEC = {
   gaps: [{ s0: LEAP, s1: 1626, lip: 0.8, ramp: 8, deep: 3, up: 1.3, land: 4, name: 'Stream gap' }],
   /* the lip of the long drop was rounded off for the race */
   lifts: [{ s0: 1508, s1: 1520, up: -0.55, t0: 0.45, t1: 0.55 }],
-  /* two hairpins and a bend come straight off a pitch no brake holds a bike on: they
+  /* two hairpins and two bends come straight off a pitch no brake holds a bike on: they
    * were dug out wide, with a bank of logs and clay to lean on */
-  wide: [{ s0: 762, s1: 780, half: 2.7 }, { s0: 846, s1: 864, half: 2.7 }, { s0: 577, s1: 592, half: 2.3 }],
+  wide: [{ s0: 762, s1: 780, half: 2.7 }, { s0: 846, s1: 864, half: 2.7 }, { s0: 577, s1: 592, half: 2.3 }, { s0: 664, s1: 692, half: 2.7 }],
+  berms: [{ s0: 664, s1: 682, side: 1, up: 1.5 }],
   zones: [
     { name: 'Over the edge', s0: 180, s1: 204 },
     { name: 'Grey crag', s0: 204, s1: 248 },
@@ -202,6 +203,7 @@ export const SPEC = {
     grass: [0x5f9442, 0x86a84e], dry: 0xa09a58,
     floor: [0x54432f, 0x4f7238], moss: 0x7aa53e,
     rock: [0x8d9196, 0xb2b5b4],
+    wet: true,
     dirt: 0x6e5740, loose: 0x8a735a, worn: 0x473629, loam: 0x49382b,
     stone: 0x8f9296, slab: 0x9a9fa2, gravel: 0xa7a89f, tar: 0x5c5e68,
     water: [0x4d7f86, 0x9fc0c4],

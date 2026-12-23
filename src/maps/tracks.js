@@ -38,7 +38,7 @@
  */
 
 export const FREE = Object.freeze({
-  car: 'gtring', drift: 'drift', bike: 'dhsteps', surf: 'surf',
+  car: 'gtring', drift: 'drhoshi', bike: 'dhsteps', surf: 'surf',
 });
 
 export const TRACKS = Object.freeze({
@@ -47,13 +47,25 @@ export const TRACKS = Object.freeze({
       id: 'gtring', map: 'gtring', name: 'Ryusei Ring', level: 'Easy', facts: ['2.6 km', '14 corners'], line: 'Flat out past the harbour, up through the shrine gates and back down to the sea. Start here.',
     },
     {
-      id: 'gtparco', map: 'gtparco', name: 'Parco Veloce', level: 'Medium', facts: ['5.8 km', '10 corners'], line: 'Long straights under the trees, three chicanes and a last corner that never ends.',
+      id: 'gtreiho', map: 'gtreiho', name: 'Reiho Speedway', level: 'Easy', facts: ['4.6 km', '15 corners'], line: 'A mile flat out under the white mountain, then slow and tight all the way back up the hill. Wide everywhere.',
     },
     {
-      id: 'gteifelgp', map: 'gteifelgp', name: 'Eifelwald Short', level: 'Medium', facts: ['5.2 km', '15 corners'], line: 'A tight first corner, a long climb and room to race wheel to wheel all the way round.',
+      id: 'gtparco', map: 'gtparco', name: 'Parco Veloce', level: 'Medium', facts: ['5.8 km', '12 corners'], line: 'Long straights under the trees, three chicanes and a last corner that never ends.',
+    },
+    {
+      id: 'gteifelgp', map: 'gteifelgp', name: 'Eifelwald Short', level: 'Medium', facts: ['5.1 km', '15 corners'], line: 'A tight first corner, a long climb and room to race wheel to wheel all the way round.',
+    },
+    {
+      id: 'gtridge', map: 'gtridge', name: 'Golden Ridge', level: 'Medium', facts: ['3.6 km', '15 corners'], line: 'Short and steep. Uphill to a crest you cannot see over, then a drop of five storeys in two corners.',
     },
     {
       id: 'gtardennes', map: 'gtardennes', name: 'Ardennes', level: 'Hard', facts: ['7.0 km', '19 corners'], line: 'Down the hill, through the dip and flat out up the other side, blind over the top.',
+    },
+    {
+      id: 'gtnuit', map: 'gtnuit', name: 'Grande Nuit', level: 'Hard', facts: ['13.6 km', '35 corners'], line: 'The long lap through the pines with the sun going down, headlights on and very little rest.',
+    },
+    {
+      id: 'gtmount', map: 'gtmount', name: 'Mount Banksia', level: 'Hard', facts: ['6.2 km', '23 corners'], line: 'Up the mountain and down again between white walls, with no room at all to be wrong.',
     },
     {
       id: 'gteifel', map: 'gteifel', name: 'Eifelwald', level: 'Hard', facts: ['20.8 km', '81 corners'], line: 'Old mountain road through the forest, and one long lap to remember it all.',
@@ -61,7 +73,19 @@ export const TRACKS = Object.freeze({
   ],
   drift: [
     {
-      id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees. Start here.',
+      id: 'drhoshi', map: 'drhoshi', name: 'Hoshizaka Drift Park', level: 'Easy', facts: ['540 m', '6 corners'], line: 'Drop off the hill, throw it in past the wall and climb back up for another go. Start here.',
+    },
+    {
+      id: 'drkiri', map: 'drkiri', name: 'Kirigaoka Circuit', level: 'Medium', facts: ['1.0 km', '9 corners'], line: 'One long left at the end of the straight, then throw it the other way. The place to learn to link bends.',
+    },
+    {
+      id: 'drbowl', map: 'drbowl', name: 'Palmera Speedway', level: 'Medium', facts: ['710 m', 'Banked'], line: 'Round the bank with the back bumper on the wall, then down across the island under the lights.',
+    },
+    {
+      id: 'drtoge', map: 'drtoge', name: 'Yamagiri Pass', level: 'Hard', facts: ['3.8 km', 'Downhill'], line: 'A mountain road at night, two lanes and a rail, and five hairpins one after the other.',
+    },
+    {
+      id: 'drift', map: 'drift', name: 'Drift Matsuri', level: 'Easy', facts: [], art: 'assets/gate/road-drift.jpg', line: 'Wide and fast, under the cherry trees.',
     },
     {
       id: 'dock', map: 'dock', name: 'Kamome Wharf', level: 'Medium', facts: [], art: 'assets/gate/road-dock.jpg', line: 'Long slides between the containers, right by the water.',
@@ -77,6 +101,30 @@ export const TRACKS = Object.freeze({
     {
       id: 'dhridge', map: 'dhridge', name: 'Raijin Ridge', level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off the summit, over the canyon, off the cliff and into the arena.',
     },
+    {
+      id: 'dhstein', map: 'dhstein', name: 'Steinbock', level: 'Medium', facts: ['Mountain', '1.7 km'], line: 'Rock gardens, a gap over a road and a kicker into the finish field. Fast from the first turn.',
+    },
+    {
+      id: 'dhedel', map: 'dhedel', name: 'Edelweiss Park', level: 'Medium', facts: ['Mountain', '2.1 km'], line: 'Wide and quick at the top, a wall of planks to ride along, then the steepest wood on the hill.',
+    },
+    {
+      id: 'dhrenard', map: 'dhrenard', name: 'Mont Renard', level: 'Medium', facts: ['Mountain', '2.3 km'], line: 'Flat out through the flowers and round the lake, a leap over a gully, then three tables into the crowd.',
+    },
+    {
+      id: 'dhours', map: 'dhours', name: "Pic de l'Ours", level: 'Hard', facts: ['Mountain', '1.8 km'], line: 'Off a bare peak over a town, under a red railway twice, and off a wooden roof into the finish.',
+    },
+    {
+      id: 'dhhollow', map: 'dhhollow', name: 'Timber Hollow', level: 'Hard', facts: ['Mountain', '1.9 km'], line: 'Over a road, down twin ledges and through a very long field of stones, in October mist.',
+    },
+    {
+      id: 'dhboreal', map: 'dhboreal', name: 'Mont Boréal', level: 'Hard', facts: ['Mountain', '2.6 km'], line: 'The longest one. Bare granite at the top, a flat out ski run, and red maples all the way to the river.',
+    },
+    {
+      id: 'dhkaiser', map: 'dhkaiser', name: 'Kaiserhang', level: 'Hard', facts: ['Mountain', '2.1 km'], line: 'Black spruce, wet roots and a leap under the cables, then a golden slope down into the lights.',
+    },
+    {
+      id: 'dhloup', map: 'dhloup', name: 'Plan du Loup', level: 'Hard', facts: ['Mountain', '1.7 km'], line: 'The steepest there is, in the rain. Root stairs, a wall of clay and a leap over a stream at the end.',
+    },
   ],
   surf: [
     {
@@ -84,3 +132,28 @@ export const TRACKS = Object.freeze({
     },
   ],
 });
+
+/*
+ * THE LISTS: which of the board's a game keeps (the board's src/rides.js and
+ * its Games tab, src/ui/listpage.js here, and Steam's), made from the tracks
+ * above, so a new track has its lists with its one line and nothing else is
+ * typed anywhere but the time nothing honest is under. A track has one list,
+ * under its own id, held twice: with help and without. The exceptions are the
+ * lists that were here before the rule: Ryujin Point's are its three sizes of
+ * wave, and a drift on the yard everybody has.
+ */
+export const LIST_WAYS = Object.freeze([['assist', 'Assisted'], ['manual', 'Manual']]);
+/* The two games judges mark: more is better. The other two are timed. */
+const JUDGED = ['drift', 'surf'];
+const SIZES = { surf: [['surf-clean', 'Clean'], ['surf-heavy', 'Heavy'], ['surf-giant', 'Giant']] };
+const YARD = { id: 'built', map: 'built', name: 'Hibari Yard', part: '' };
+
+export function listsOf(game) {
+  const out = (TRACKS[game] || []).flatMap((t) => (SIZES[t.id] || [[t.id, '']]).map(([id, part]) => ({
+    id, map: t.map, name: t.name, part, track: t.id,
+  })));
+  return (game === 'drift' ? [...out, { ...YARD, track: YARD.id }] : out).map((l) => ({
+    ...l, game, marks: JUDGED.includes(game), free: l.track === FREE[game] || l.track === YARD.id,
+  }));
+}
+export const ALL_LISTS = Object.freeze(Object.keys(TRACKS).flatMap(listsOf));

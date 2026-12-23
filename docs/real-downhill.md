@@ -44,6 +44,9 @@ Later stretches of a list win over earlier ones.
   A gap has to clear with W held and nothing else, on Assisted.
 - `lifts: [{ s0, s1, up, t0, t1 }]`: ground added: a table, a roller.
 - `wide: [{ s0, s1, half }]`: half the trail's width, 1.55 to 3.4.
+- `berms: [{ s0, s1, side, up }]`: a bank `up` metres high packed along the
+  outside of a corner, side 1 on the left and -1 on the right. For a corner a
+  careful rider still leaves by hand (`npm run check:ride -- --only=ID`).
 - `zones: [{ name, s0, s1 }]`: 6 to 10 of the best bits, two words each, in our
   own words. They are the splits and what the film calls them.
 - `woods(t, roll)`: what a tree is, from `t.h`, `t.y` and a roll from 0 to 1:

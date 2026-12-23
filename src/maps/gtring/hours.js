@@ -96,6 +96,26 @@ const MADE = {
     night: 0.8,
     beam: 0.9,
   },
+  /* A stadium at dusk with its own lights on, which no circuit is picked in
+   * and one drift place always is (./venues.js). The key is the light poles',
+   * so it stands high and is nearly white: a sun at thirteen degrees skims a
+   * flat acre of tar, and leaves it dark in patches. */
+  floodlit: {
+    rise: 40,
+    sun: { color: 0xffe0bc, intensity: 2.7 },
+    fill: { color: 0x8f9ce0, intensity: 0.8 },
+    bounce: { color: 0xa88aa8, intensity: 0.25 },
+    hemi: { sky: 0x98a2dc, ground: 0x6c6488, intensity: 1.25 },
+    fog: 0xb596b4,
+    sky: {
+      top: 0x233a86, mid: 0x7d78c0, haze: 0xffb176, bands: 52, cloud: 0xffb494, cloudOpacity: 0.85, cloudShade: 0x7d6cac, cloudShadeOpacity: 0.7,
+    },
+    hills: { far: 0x8a7cb0, near: 0x5f5790 },
+    grade: { shadowTint: 0xb0aedc, lightTint: 0xfff2e2, saturation: 1.1, vignette: 0.2, warmth: 0.02 },
+    air: 0xffa878,
+    night: 0.55,
+    beam: 0.7,
+  },
   night: {
     rise: 34,
     sun: { color: 0x9db4ff, intensity: 1.25 },
@@ -114,12 +134,14 @@ const MADE = {
   },
 };
 
-/* The circuit's own sky, at `hour`. */
+/* The circuit's own sky, at `hour`. One whose own is late says `night` and
+ * `beam` itself, and in `day` what the others are to have instead of its. */
 export function hourOf(base, hour) {
   const w = MADE[hour];
   if (!w) {
-    return { ...base, night: 0, beam: 0 };
+    return { ...base, night: base.night || 0, beam: base.beam || 0 };
   }
+  const day = base.day || {};
   const [x, , z] = base.sun.at;
   const flat = Math.sqrt(x * x + z * z) || 1;
   const up = Math.tan((w.rise * Math.PI) / 180);
@@ -128,11 +150,11 @@ export function hourOf(base, hour) {
     sun: { ...base.sun, ...w.sun, at: [(x / flat) * 60, up * 60, (z / flat) * 60] },
     fill: { ...base.fill, ...w.fill },
     bounce: { ...base.bounce, ...w.bounce },
-    hemi: { ...base.hemi, ...w.hemi },
+    hemi: { ...base.hemi, ...day.hemi, ...w.hemi },
     fog: { ...base.fog, color: w.fog },
-    sky: { ...base.sky, ...w.sky },
+    sky: { ...base.sky, ...day.sky, ...w.sky },
     hills: w.hills,
-    grade: { ...base.grade, ...w.grade },
+    grade: { ...base.grade, ...day.grade, ...w.grade },
     air: w.air,
     night: w.night,
     beam: w.beam,
@@ -181,7 +203,7 @@ const lines = (n) => `
  * { map, light: ../downhill/light.js's, cars: ./cars.js's, tier, base: the
  * circuit's own sky, roots: what stands still and casts, windows:
  * the mesh ../downhill/windows.js made }. Returns
- *   set(hour)       one of HOURS, now; whether it was another
+ *   set(hour)       one of HOURS, or a place's own, now; whether it was another
  *   hour, sky       which it is, and what that is
  *   stand(...)      a lamp on the car in the garage
  *   frame(camera)   where the lamps are this frame
@@ -242,10 +264,33 @@ export function hoursOf({
     }
     panes.needsUpdate = true;
   };
+  /* what is lit by itself, for the hour there is */
+  const shine = () => {
+    cars.relight(T);
+    lamps(T.beam > 0);
+    /* somebody is home, and on High what shines has a halo */
+    home(T.beam > 0);
+    if (post.glow) {
+      post.glow.bright.uLamp.value = T.beam > 0 ? 0.7 * T.night : halo;
+      post.glow.bright.uKnee.value = T.beam > 0 ? 0.62 : knee;
+    }
+    /* what is in a beam is as bright as this and that colour, whatever the
+     * dark it is laid over: so over a blue night it is mostly red that has
+     * to be added */
+    const h = new THREE.Color(T.hemi.sky);
+    const w = new THREE.Color(0xffeac4);
+    const over = (a, b) => Math.min(60, (T.beam * a) / (b * T.hemi.intensity));
+    u.uGtBeam.value.set(over(w.r, h.r), over(w.g, h.g), over(w.b, h.b));
+  };
   const near = [];
   const stage = [0, 0, 0, 0, 0, 0];
   let stood = false;
   const v = new THREE.Vector3();
+  /* a circuit whose own hour is a dark one opens with its lamps on, and
+   * before the shaders are made, so none is made twice */
+  if (T.beam > 0) {
+    shine();
+  }
   return {
     /* for a check, which draws a frame of it and reads it back */
     map,
@@ -256,7 +301,7 @@ export function hoursOf({
       return T;
     },
     set(hour) {
-      const to = HOURS.includes(hour) ? hour : 'own';
+      const to = MADE[hour] ? hour : 'own';
       if (to === now) {
         return false;
       }
@@ -264,21 +309,7 @@ export function hoursOf({
       T = hourOf(base, now);
       map.relight(now === 'own' ? null : T);
       light.turn(T, roots);
-      cars.relight(T);
-      lamps(T.beam > 0);
-      /* somebody is home, and on High what shines has a halo */
-      home(T.beam > 0);
-      if (post.glow) {
-        post.glow.bright.uLamp.value = T.beam > 0 ? 0.7 * T.night : halo;
-        post.glow.bright.uKnee.value = T.beam > 0 ? 0.62 : knee;
-      }
-      /* what is in a beam is as bright as this and that colour, whatever the
-       * dark it is laid over: so over a blue night it is mostly red that has
-       * to be added */
-      const h = new THREE.Color(T.hemi.sky);
-      const w = new THREE.Color(0xffeac4);
-      const over = (a, b) => Math.min(60, (T.beam * a) / (b * T.hemi.intensity));
-      u.uGtBeam.value.set(over(w.r, h.r), over(w.g, h.g), over(w.b, h.b));
+      shine();
       return true;
     },
     /* a lamp stood at x, y, z this frame, on what is at tx, ty, tz: the

@@ -625,6 +625,17 @@ export class Cabin {
     }
   }
 
+  /* The dash and its dials put away, or back: the seat's own setting
+   * (src/car/seatview.js). */
+  dashOn(on) {
+    this.inside.visible = on;
+    this.panel.visible = on;
+  }
+
+  wheelOn(on) {
+    this.bare(!on);
+  }
+
   /* The wheel and the hands put away, for somebody who has real ones in front
    * of the screen. */
   bare(on) {

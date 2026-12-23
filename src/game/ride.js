@@ -30,7 +30,7 @@
  * THE STICKS, as the quad's on a radio:
  *   pitch forward  pedal          pitch back   brake, and a pop off a lip
  *   roll           steer          yaw          whip the bike in the air
- * and on a game pad as every game on wheels has it (./gt/hands.js reads it):
+ * and on a game pad as every game on wheels has it (../input/padread.js reads it):
  * the right trigger pedals and the left one brakes, the left stick steers,
  * A hops, the right stick whips, the right shoulder is the camera and Y held
  * is the top of the hill. On a keyboard, the way every bike game has them: W or up to pedal, S,
@@ -58,13 +58,13 @@ import { pointAt, legAt } from '../maps/downhill/course.js';
 import { RideModel, RIDE_STEP, surfaceOf } from './ridemodel.js';
 import { RideBars, EYE } from './ridebars.js';
 import { RideSound } from './ridesound.js';
-import { Hands } from './gt/hands.js';
+import { PadRead } from '../input/padread.js';
 import { FilmScreen } from '../ui/filmscreen.js';
-import { SetupSheet, make, press as button, sheetLook } from '../ui/gamesheet.js';
+import { SetupSheet, make, resultActs, sheetLook } from '../ui/gamesheet.js';
 import { paceOf } from './ridepace.js';
 import { Turns } from './rideturns.js';
 import { MEDALS, coach, medalTimes, medalsOf, nextMedal } from './ridegoals.js';
-import { closePadRow, openPadRow, setPadRow } from '../ui/padkeys.js';
+import { closePadRow, litNow, padRowKey } from '../ui/padkeys.js';
 import { tr, trf } from '../i18n/i18n.js';
 
 export const MODE_NAMES = { assist: 'Assisted', manual: 'Manual' };
@@ -253,7 +253,6 @@ const el = (tag, cls, text) => {
  * the page's own watcher (src/ui/ui.js) stands down in flight. In English
  * tr() hands its string straight back. */
 const sheetNode = (tag, cls, text) => (text === undefined ? make(tag, cls) : make(tag, cls, tr(text)));
-const press = (label, act, cls) => button(tr(label), act, cls);
 /* The people who filmed it: one, two, or a list and the last. */
 const both = (names) => {
   const all = names.map(tr);
@@ -333,11 +332,9 @@ export class Ride {
     this.take = [];
     this.takeMs = TAKE_MS;
     this.edit = null;
-    /* the results' buttons, and the one the bars have picked */
-    this.picks = null;
-    this.pick = 0;
-    this.steered = false;
+    /* the results from a radio: the brake let go of, and the pedal held */
     this.brakeUp = false;
+    this.pressMs = 0;
     this.touch = {
       steer: 0, pedal: false, brake: false, hop: false,
     };
@@ -355,7 +352,7 @@ export class Ride {
       }
     }
     this.dress(this.prefs.kit);
-    this.hands = new Hands();
+    this.hands = new PadRead();
     this.sheet = null;
     this.againMs = 0;
     this.sound = env.audio ? new RideSound(env.audio) : null;
@@ -647,7 +644,7 @@ export class Ride {
     this.prefs.ghost = !this.prefs.ghost;
     writePrefs(this.prefs);
     this.armGhost();
-    this.say(!this.prefs.ghost ? 'Ghost off' : (this.bestGhost ? 'Ghost on: your best run' : 'Ghost on, once you have a best run'), 1000);
+    this.say(!this.prefs.ghost ? 'Nobody beside you' : (this.bestGhost ? 'Your best beside you' : 'Your best beside you, once you have one'), 1000);
   }
 
   /* The splits are against the next medal while there is one to win, and
@@ -816,8 +813,8 @@ export class Ride {
           },
         },
         {
-          name: 'Ghost',
-          value: P.ghost ? 'Your best run' : 'Off',
+          name: 'Beside you',
+          value: P.ghost ? 'Your best run' : 'Nobody',
           small: P.ghost ? (this.bestGhost ? 'See through, on the same clock.' : 'There from your second run on.') : 'You and the clock.',
           turn: () => {
             P.ghost = !P.ghost;
@@ -827,12 +824,13 @@ export class Ride {
         },
       ],
       go: { label: 'Ride', act: () => this.setDown() },
+      lists: { list: this.course.id, way: this.mode },
       more: this.env.onFilm ? [{ label: 'Film from a quad', act: () => this.env.onFilm() }] : [],
       keys: this.hasTouch
         ? 'Drag on the left to steer. Pedal, Brake and Hop are on the right.'
         : pad
-        ? 'Right trigger pedals, left trigger brakes, left stick steers. A hops.\nRight shoulder: camera. Hold Y: top of the hill.'
-        : 'W pedals, S brakes, A and D steer. Q and E whip.\nHold Space and let go over a roller for speed, or at a lip to jump.\nR: top of the hill. V: camera. G: ghost.',
+        ? 'Right trigger pedals, left trigger brakes, left stick steers. A hops.\nRight shoulder: camera. Hold Y: start again.'
+        : 'W pedals, S brakes, A and D steer. Q and E whip.\nHold Space and let go over a roller for speed, or at a lip to jump.\nR: start again. V: camera. G: your best.',
     };
   }
 
@@ -853,52 +851,42 @@ export class Ride {
     return Boolean((at && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) || (this.env.busy && this.env.busy()));
   }
 
+  /* Neither the keys nor a game pad: a radio, whose sticks are the bike's. */
+  radio() {
+    return !this.keyHands && !this.hands.pad();
+  }
+
   /*
-   * THE RESULTS BY HAND: steer picks along the row, or Up and Down on the
-   * keyboard, Enter or A or a stick held forward presses what is picked, and in the film the brake comes back out, so a rider on a pad
-   * or a radio never has to reach for the mouse. The keyboard's Tab and
-   * Enter work as they do anywhere.
+   * THE RESULTS FROM A RADIO: its stick walks them with every other hand's
+   * (src/ui/padkeys.js), and the pedal presses what is lit, so a rider on one
+   * with no button to spare never has to reach for the mouse. It presses by
+   * being held there a moment, because what a rider crossing the line has
+   * their stick on is the pedal. In the film the brake comes back out.
    */
   choose(st, paused, dtMs = 0) {
-    if (paused || this.busy()) {
+    if (paused || this.busy() || !this.radio()) {
       return;
     }
     if (this.screen) {
-      if (!this.keyHands && st.brake > 0.7 && this.brakeUp && !this.screen.saving) {
+      if (st.brake > 0.7 && this.brakeUp && !this.screen.saving) {
         this.unwatch();
       }
       this.brakeUp = st.brake < 0.2;
       return;
     }
     this.brakeUp = false;
-    if (!this.picks || !this.hud || this.hud.panel.hidden) {
-      return;
-    }
-    const s = Math.abs(st.steer) > 0.6 ? Math.sign(st.steer) : 0;
-    if (s && !this.steered) {
-      this.picked(Math.max(0, Math.min(this.picks.length - 1, this.pick + s)));
-    }
-    this.steered = s !== 0 || Math.abs(st.steer) > 0.3;
-    /* The pedal picks for a stick with no buttons near it, and only by being
-     * held there from a rest: a keyboard has Enter and a pad has A, and what
-     * a rider crossing the line has their finger on is the pedal. */
-    if (this.keyHands || this.hands.pad()) {
-      this.pressMs = 0;
-      return;
-    }
-    this.pressMs = st.pedal > 0.6 ? (this.pressMs || 0) + dtMs : 0;
+    this.pressMs = st.pedal > 0.6 ? this.pressMs + dtMs : 0;
     if (this.pressMs > PRESS_MS) {
       this.pressMs = 0;
+      const at = litNow();
       this.held = true;
-      this.picks[this.pick].click();
+      if (at) {
+        at.click();
+      } else {
+        this.restart();
+        this.held = false;
+      }
     }
-  }
-
-  picked(i) {
-    this.pick = i;
-    this.hud.panel.querySelectorAll('.is-pick').forEach((b) => b.classList.remove('is-pick'));
-    this.picks[i].classList.add('is-pick');
-    setPadRow(this.picks[i]);
   }
 
   /* A key the ride owns, true if it was one. */
@@ -909,45 +897,19 @@ export class Ride {
     if (this.sheet) {
       return this.sheet.key(code);
     }
-    const over = Boolean(this.hud && !this.hud.panel.hidden && !this.screen);
+    /* the results answer as every game's do (src/ui/padkeys.js) */
+    if (this.hud && !this.hud.panel.hidden && !this.screen && padRowKey(code)) {
+      return true;
+    }
     switch (code) {
       case 'KeyG':
-        if (over) {
-          this.setUp();
-        } else if (!this.edit) {
+        if (!this.edit) {
           this.toggleGhost();
         }
         return true;
-      case 'KeyF':
-        if (over) {
-          this.watch();
-        }
-        return over;
       case 'KeyR':
-      case 'Enter':
-      case 'NumpadEnter':
-        if (code !== 'KeyR' && this.hud && this.hud.panel.contains(document.activeElement)) {
-          /* a button of the results has the focus: it is that one's */
-          return false;
-        }
-        if (code === 'KeyR' || this.state === 'done') {
-          if (code !== 'KeyR' && this.picks && this.pick > 0 && !this.hud.panel.hidden) {
-            this.picks[this.pick].click();
-          } else {
-            this.restart();
-          }
-        }
+        this.restart();
         return true;
-      case 'ArrowUp':
-      case 'ArrowDown':
-      case 'KeyW':
-      case 'KeyS':
-        if (over && this.picks) {
-          const on = code === 'ArrowDown' || code === 'KeyS' ? 1 : -1;
-          this.picked(Math.max(0, Math.min(this.picks.length - 1, this.pick + on)));
-          return true;
-        }
-        return false;
       case 'KeyV':
         this.toggleCam();
         return true;
@@ -1488,9 +1450,24 @@ export class Ride {
     return c > 1 ? 1 : c;
   }
 
+  /* What the back wheel is doing to the ground, for the dust of it: this run,
+   * or the one that is being shown again. */
+  dust() {
+    const m = this.model;
+    const again = Boolean(this.edit);
+    if (!again && (this.state !== 'run' || m.down > 0)) {
+      return;
+    }
+    const s = again ? this.editS || 0 : m.s;
+    const lean = again ? this.pose.roll || 0 : m.lean;
+    const dig = Math.min(1, Math.abs(lean) * 1.2 + (again ? 0 : (m.slip || 0) + (m.braking || 0) * 0.6));
+    this.bikes.kickMine(this.k, again ? this.editV || 0 : m.v, again ? this.editAir : m.air, dig, lean < 0 ? 1 : -1, surfaceOf(this.course, legAt(this.course, s), m.onRamp(s)).kind);
+  }
+
   place(dist) {
     const p = this.pose;
     this.bikes.poseBike(this.k, p.x, p.z, p.hx, p.hz, p, dist, p.steer || 0);
+    this.dust();
     if (this.edit) {
       return;
     }
@@ -1565,7 +1542,7 @@ export class Ride {
     const bend = m.air ? 0 : (m.bend || 0);
     /* where the corner comes out, not where the wheel is: half of it is the
      * bend a moment on */
-    const on = m.air || down ? bend : (m.bendAbout(m.s + m.v * 0.55, m.v * 0.2) + bend) / 2;
+    const on = m.air || down ? bend : (this.model.bendAbout(m.s + m.v * 0.55, m.v * 0.2) + bend) / 2;
     const into = down ? 0 : -(on * 2.1 + m.bar * 0.06) * Math.min(1, m.v / 6);
     /* a flip the head goes round with, whole; a tumble it does not */
     const flip = down ? 0 : p.flip || 0;
@@ -1611,7 +1588,7 @@ export class Ride {
       const rx = this.v3.x - p.x;
       const rz = this.v3.z - p.z;
       const out = rx * p.hz - rz * p.hx;
-      const edge = m.halfAt(m.s, legAt(this.course, m.s)) - EYE_IN;
+      const edge = this.model.halfAt(m.s, legAt(this.course, m.s)) - EYE_IN;
       const at = Math.max(-edge, Math.min(edge, m.d + out * EYE_LEAN)) - m.d;
       this.v3.x += p.hz * (at - out);
       this.v3.z -= p.hx * (at - out);
@@ -1901,29 +1878,12 @@ export class Ride {
       }
     }
     const slot = el('div', 'ride-p-board', '');
-    const go = sheetNode('div', 'gs-acts');
-    go.append(press('Ride again', () => this.restart(), 'gs-go'));
-    const more = sheetNode('div', 'gs-acts');
-    more.append(press('Watch your film', () => this.watch()), press('Set up', () => this.setUp()));
-    if (this.env.onFilm) {
-      more.append(press('Film from a quad', () => this.env.onFilm()));
-    }
+    const acts = resultActs(P, { go: ['Ride again', () => this.restart()], setUp: () => this.setUp(), film: () => this.watch(), pedal: true });
     const lists = el('div', 'ride-done-list');
     lists.append(list, slot);
-    P.append(lists, go, more);
+    P.append(lists, acts.foot);
     P.hidden = false;
-    this.picks = [...go.children, ...more.children];
-    this.steered = true;
-    this.picked(0);
-    /* a pad's cross and its A go along the whole panel, the board with it */
-    openPadRow(P, {
-      cls: 'is-pick',
-      first: this.picks[0],
-      sticks: false,
-      onto: (b) => {
-        this.pick = Math.max(0, this.picks.indexOf(b));
-      },
-    });
+    acts.open();
     /* the next medal's rider is ridden now, over the film: at the gate it
      * would be a held frame */
     const next = nextMedal(this.course.id, this.mode, this.best ? this.best.ms : 0);
@@ -1932,7 +1892,7 @@ export class Ride {
     }
     if (this.env.board) {
       this.env.board({
-        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, fmt,
+        host: slot, splits: list, course: this.course.id, mode: r.mode, best: this.best, run: r.ms, fmt,
       });
     }
   }
@@ -2226,7 +2186,9 @@ export class Ride {
       G.bend = mix('bend');
       G.bar = mix('bar');
       G.v = this.editV;
+      G.braking = 0;
       G.s = s;
+      G.d = d;
       G.distance = mix('dist');
       if (jump) {
         this.look.ready = false;

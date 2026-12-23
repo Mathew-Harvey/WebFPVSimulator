@@ -10,12 +10,14 @@
  * band the real one is in; a row out of its band fails the run. Where the
  * bands come from:
  *
- *   laps    the quickest of a GT3 field in qualifying: Monza 1:45.4 (2026,
- *           gt-report.com), Spa 2:15.5 superpole and the Nurburgring Grand
- *           Prix circuit 1:53.7 (2025, gt-world-challenge-europe.com). The
- *           long Nurburgring is raced with the short one joined on: its 2026
- *           pole of 8:11.1 (pitdebrief.com) is 186 km/h over 25.4 km, and
- *           the old circuit alone is the quicker part of it.
+ *   laps    the quickest of a GT3 field in qualifying on the road each
+ *           circuit was surveyed from, out of the results its series printed
+ *           between 2024 and 2026: pole laps of the sprint and endurance
+ *           championships in Europe, Asia, Australia and America. The long
+ *           forest circuit is raced with the short one joined on: its pole of
+ *           8:11.1 is 186 km/h over 25.4 km, and the old circuit alone is
+ *           the quicker part of it. No place is named here: REAL below has
+ *           the seconds.
  *   the rim 6 to 8 Nm at the wheel of a GT3 car, some drivers' 10 to 12
  *           (fanatec.com, "How realistic is Fanatec torque").
  *   the car a GT3's own rules: about 500 to 550 horsepower and 1300 kg with
@@ -263,14 +265,14 @@ if (!fast) {
 
 console.log('\na lap of each, against the quickest of a real field');
 const REAL = {
-  gtparco: ['Monza', 105.4], gtardennes: ['Spa', 135.5], gteifelgp: ['Nurburgring, Grand Prix', 113.7], gteifel: ['Nurburgring, the old circuit', 398],
+  gtreiho: 98.8, gtparco: 105.4, gteifelgp: 113.7, gtridge: 80.6, gtardennes: 135.5, gtnuit: 232.4, gtmount: 121.1, gteifel: 398,
 };
 for (const id of Object.keys(REAL)) {
   const C = CIRCUITS[id];
   pick(id, (await C.real()).default);
   const all = GT3_ORDER.map((k) => speedsFor(GT3_CARS[k], 1).time);
-  const [name, real] = REAL[id];
-  console.log(` ${C.name}, ${(ring().length / 1000).toFixed(2)} km: ${all.map(mmss).join(', ')}. ${name}: ${mmss(real)}`);
+  const real = REAL[id];
+  console.log(` ${C.name}, ${(ring().length / 1000).toFixed(2)} km: ${all.map(mmss).join(', ')}. The real field: ${mmss(real)}`);
   row('the best of them over the real one', Math.min(...all) / real, 0.96, 1.05, 'x', 3);
   row('and the four of them apart by', 100 * (Math.max(...all) / Math.min(...all) - 1), 0, 1.6, '%', 2);
 }

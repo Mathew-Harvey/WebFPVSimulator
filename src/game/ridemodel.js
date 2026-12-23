@@ -94,6 +94,8 @@ const KEY_TRUE_K = 2.4;
 const POP = 3;
 const LAND_HARD = 15.5;
 const LAND_LEAN = 0.6;
+/* How long a landing is taken with the legs before the lean is all there, s. */
+const SETTLE_S = 0.22;
 /* How square a wall has to be met to stop the run, m/s into it. */
 const WALL_HARD = 3.4;
 const DOWN_MS = 1150;
@@ -132,6 +134,9 @@ const SHARE_LEAN = 0.92;
 /* Thrown by the same place this many times running, a rider is put down on
  * the far side of it: it has cost them far more than it takes to ride. */
 const FALLS_MOST = 4;
+/* and sooner on a real hill, which has fifty corners where a drawn one has
+ * eight: four falls at each was a quarter of an hour to the bottom */
+const FALLS_OPEN = 2;
 /* A hop: how long it takes to load, s, what it is worth let go at once and
  * loaded full, m/s, and how near a lip it has to be let go to be a good one. */
 const LOAD_S = 0.3;
@@ -423,6 +428,7 @@ export class RideModel {
     this.event = '';
     this.hit = 0;
     this.landed = 0;
+    this.settle = 0;
     this.distance = 0;
     this.check = 0;
     for (let i = 0; i < this.checks.length; i += 1) {
@@ -437,7 +443,7 @@ export class RideModel {
   respawn() {
     let c = this.checks[this.check];
     this.why0 = this.why;
-    this.past = this.falls >= FALLS_MOST;
+    this.past = this.falls >= (this.course.open ? FALLS_OPEN : FALLS_MOST);
     if (this.past) {
       c = { s: Math.min(this.fellTo + 0.5, this.course.finishS - 6), v: 8 };
       this.falls = 0;
@@ -944,7 +950,9 @@ export class RideModel {
        * that turns first and leans after is a car */
       let lean = Math.atan((this.v * this.v * give) / G) * 0.94;
       lean = lean > 0.92 ? 0.92 : (lean < -0.92 ? -0.92 : lean);
-      this.lean += (lean - this.lean) * Math.min(1, h * 15);
+      /* just down off a jump the legs come first and the lean after them */
+      this.settle = this.settle > h ? this.settle - h : 0;
+      this.lean += (lean - this.lean) * Math.min(1, h * 15 * (1 - (0.6 * this.settle) / SETTLE_S));
       this.whip += (0 - this.whip) * Math.min(1, h * 10);
       this.flip += (0 - this.flip) * Math.min(1, h * 12);
     } else {
@@ -1064,6 +1072,7 @@ export class RideModel {
         /* a landing soaks up some speed, more the harder it is */
         this.v *= 1 - Math.min(0.25, this.hit * 0.015);
         this.landed = this.airMs;
+        this.settle = this.airMs > 280 ? SETTLE_S : 0;
         this.event = this.wobble === WOBBLE_S ? 'wobble' : (this.airMs > 280 ? 'land' : 'touch');
         /* each jump of the track pays once a run, by the speed it was hit at,
          * and a hop off flat ground pays nothing */

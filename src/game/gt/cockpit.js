@@ -195,6 +195,18 @@ export class Cockpit {
     void light;
   }
 
+  /* The wheel with the gloves on it, and the dash with its screen and the
+   * pillars, on the screen or not: the seat's own setting
+   * (src/car/seatview.js). */
+  wheelOn(on) {
+    this.tilt.visible = on;
+  }
+
+  dashOn(on) {
+    this.inside.visible = on;
+    this.screen.visible = on;
+  }
+
   show(on) {
     if (this.group.visible !== on) {
       this.group.visible = on;

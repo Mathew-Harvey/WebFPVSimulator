@@ -31,6 +31,14 @@ export const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const TIMES = {
   dhsteps: { assist: [121000, 117000, 112000], manual: [126500, 119300, 116000] },
   dhridge: { assist: [137000, 130000, 124500], manual: [141000, 134000, 131000] },
+  dhstein: { assist: [169300, 163300, 156700], manual: [164900, 157000, 152800] },
+  dhedel: { assist: [182500, 177900, 171500], manual: [179100, 172400, 167800] },
+  dhrenard: { assist: [194600, 190900, 185000], manual: [190600, 183100, 178200] },
+  dhours: { assist: [175800, 171600, 166500], manual: [170600, 162200, 157800] },
+  dhhollow: { assist: [167000, 162900, 158300], manual: [163600, 156300, 152100] },
+  dhboreal: { assist: [218900, 213300, 206500], manual: [215400, 206800, 201300] },
+  dhkaiser: { assist: [223900, 215200, 206400], manual: [214200, 203900, 198400] },
+  dhloup: { assist: [199100, 192900, 186600], manual: [191000, 174600, 170000] },
 };
 const NONE = [0, 0, 0];
 

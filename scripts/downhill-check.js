@@ -37,6 +37,8 @@ import { uploadTraffic } from '../src/maps/built/traffic.js';
 import { courseOf, pointAt, legAt } from '../src/maps/downhill/course.js';
 import { LEAD, REST, RIDERS, WHO, ridersOf } from '../src/maps/downhill/riders.js';
 import { Film, gradeOf } from '../src/game/film.js';
+import { HILL_IDS } from '../src/maps/registry.js';
+import { TRACKS } from '../src/maps/tracks.js';
 import { buildCourse } from '../src/maps/downhill/build.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -240,9 +242,12 @@ for (const id of ['dhsteps', 'dhridge']) {
 /* the menu knows both maps */
 const ui = await readFile(join(root, 'src/ui/ui.js'), 'utf8');
 const gate = await readFile(join(root, 'src/ui/gatepages.js'), 'utf8');
-for (const id of ['dhsteps', 'dhridge']) {
-  check(`${id} has a Mini games card and its action`, gate.includes(`id: 'mg-${id}'`) && ui.includes(`'gate-${id}'`));
+check('the hills have one Mini games card between them', gate.includes("id: 'mg-dhsteps'") && !gate.includes("id: 'mg-dhridge'"));
+const ground = Object.values(TRACKS).flat();
+for (const id of HILL_IDS) {
+  check(`${id} is a bike track of the menus, on its own map`, !ground.some((t) => t.map === id) || TRACKS.bike.some((t) => t.id === id && t.map === id));
 }
+check('and every bike track is one of the hills', TRACKS.bike.every((t) => HILL_IDS.includes(t.map)));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

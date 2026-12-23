@@ -1,0 +1,24 @@
+{
+ "moments": [
+  {
+   "at": 0.0269,
+   "cam": "chase",
+   "seconds": 1.8
+  },
+  {
+   "at": 0.6139,
+   "cam": "trackside",
+   "seconds": 2.2
+  },
+  {
+   "at": 0.7729,
+   "cam": "trackside",
+   "seconds": 2.0
+  },
+  {
+   "at": 0.8314,
+   "cam": "heli",
+   "seconds": 2.0
+  }
+ ]
+}

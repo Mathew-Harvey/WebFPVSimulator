@@ -51,6 +51,9 @@ export { ROOM_SLOTS };
 
 /* How often a take's score is said while it runs. */
 const REEL_EVERY_MS = 500;
+/* How long after a take the last scores of it are waited for, in a race's
+ * round, which does not end with them. */
+const CUT_MS = 2500;
 
 export class DriftRoom extends DogfightRoom {
   /*
@@ -69,6 +72,9 @@ export class DriftRoom extends DogfightRoom {
     this.toldScore = new Int32Array(ROOM_SLOTS).fill(-1);
     this.toldDone = new Uint8Array(ROOM_SLOTS);
     this.toldAt = new Float64Array(ROOM_SLOTS);
+    /* What this page's pilot is in, said by the shell each time round: 0 on a
+     * quad and filming, 1 driving but not in the round's race, 2 in it. */
+    this.wheel = 0;
   }
 
   /* The take's own judge, this page's pilot's or a bot's flown here, or
@@ -174,12 +180,21 @@ export class DriftRoom extends DogfightRoom {
       }
     }
     const nowMs = this.now();
+    const wasCut = this.ended;
+    const wasDismissed = this.dismissed;
     if (state.phase === 'count' || state.phase === 'live') {
       this.startedMs = this.clockMs + Math.round(goLocal - nowMs);
       this.roundMs = 0;
       this.over = false;
       this.ended = false;
       this.dismissed = false;
+      /* a race's round goes on after its films are cut (cut) */
+      if (state.kind === 'race' && state.phase === 'live' && wasCut && !fresh) {
+        this.ended = true;
+        this.over = true;
+        this.dismissed = wasDismissed;
+        return;
+      }
       if (state.phase === 'live' && !this.taking) {
         this.roll();
       }
@@ -191,14 +206,7 @@ export class DriftRoom extends DogfightRoom {
           this.pops[i] = row.score;
         }
       }
-      if (!this.ended) {
-        this.ended = true;
-        this.over = true;
-        this.dismissed = false;
-        this.overAtMs = this.clockMs;
-        this.taking = false;
-        this.event('over', this.winner, -1, 0, '', 0, 0, 0);
-      }
+      this.end();
     } else {
       this.startedMs = -1;
       this.over = false;
@@ -207,6 +215,37 @@ export class DriftRoom extends DogfightRoom {
       this.winner = -1;
       this.taking = false;
     }
+  }
+
+  end() {
+    if (!this.ended) {
+      this.ended = true;
+      this.over = true;
+      this.dismissed = false;
+      this.overAtMs = this.clockMs;
+      this.taking = false;
+      this.event('over', this.winner, -1, 0, '', 0, 0, 0);
+    }
+  }
+
+  /*
+   * A RACE IS LONGER THAN A TAKE, and whoever films it still films a minute
+   * of it, as they did when the board called time on both together. So their
+   * table is this page's to put up, from what everybody has said of their
+   * reel by now, and the race goes on under it.
+   */
+  cut(late) {
+    let best = 0;
+    this.winner = -1;
+    for (let i = 0; i < ROOM_SLOTS; i += 1) {
+      if (this.inFight[i] && this.pops[i] >= best && this.pops[i] > 0) {
+        this.winner = this.pops[i] > best ? i : -1;
+        best = this.pops[i];
+      }
+    }
+    this.end();
+    /* driving, or got out of the car after the films were cut: no table */
+    this.dismissed = late || this.wheel > 0;
   }
 
   /* A take's score the board passed on, { n, by, score, done }. */
@@ -229,7 +268,12 @@ export class DriftRoom extends DogfightRoom {
   tell(i, now) {
     const score = Math.round(this.scoreOf(i));
     const f = i === ME ? this.film : this.films[i];
-    const done = Boolean(f && f.done) || now - this.takeFrom > this.takeMs + 1000;
+    const driven = i === ME && this.wheel > 0;
+    const done = driven ? this.wheel === 1 : Boolean(f && f.done) || now - this.takeFrom > this.takeMs + 1000;
+    if (driven && !done) {
+      /* in the race: they are done when they are home and not before */
+      return;
+    }
     if (this.toldDone[i] || (score === this.toldScore[i] && !done) || (!done && now - this.toldAt[i] < REEL_EVERY_MS)) {
       return;
     }
@@ -273,15 +317,20 @@ export class DriftRoom extends DogfightRoom {
     if (!this.taking || this.state.phase !== 'live') {
       return;
     }
-    if (this.inFight[ME]) {
-      this.pops[ME] = Math.round(this.scoreOf(ME));
-      this.tell(ME, now);
-    }
+    /* The bots first: a race is over when its last pilot is, and a bot's
+     * last word after that is heard by nobody. */
     for (let i = 1; i < ROOM_SLOTS; i += 1) {
       if (this.isBot[i] && !this.puppet[i] && this.idOf[i] >= 0 && this.inFight[i]) {
         this.pops[i] = Math.round(this.dScore[i]);
         this.tell(i, now);
       }
+    }
+    if (this.inFight[ME]) {
+      this.pops[ME] = Math.round(this.scoreOf(ME));
+      this.tell(ME, now);
+    }
+    if (this.state.kind === 'race' && !this.ended && this.wheel < 2 && now - this.takeFrom > this.takeMs + CUT_MS) {
+      this.cut(now - this.takeFrom > this.takeMs + CUT_MS * 2);
     }
   }
 

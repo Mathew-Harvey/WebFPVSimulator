@@ -97,6 +97,12 @@ export class Kit {
     return this.wait;
   }
 
+  /* Somebody gets in, or out: what of the map is only one of theirs. */
+  seated(on) {
+    this.near(on);
+    this.dh.cue(!on);
+  }
+
   /*
    * THE SHADOWS OF A MAP ARE AS WIDE AS ITS VIEW, up to 160 m from edge to
    * edge, for somebody who sees it from the air. From the road that is a

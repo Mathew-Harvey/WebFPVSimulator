@@ -3508,12 +3508,18 @@ async function sceneAnywhere() {
     await setUp(until);
     check('B on the ground is the set up page', await ev(`${R} return Boolean(r && r.state === 'garage');`));
     check('round the track', /Where: Round the track/.test(await rows(ev)), await rows(ev));
+    const cue = 'const v = window.__downhill().map; return v.targetAim().active;';
+    check('the pilot\'s next gate is dark for a driver', await ev(cue) === false);
     await ev(`${R} r.begin('run'); return 1;`);
     const went = await ev(`${R} ${BOT} for (let n = 0; n < 60 * 20 && r.state !== 'done'; n += 1) { if (r.state === 'wait') r.me.input.throttle = 1; r.frame(16.7, null, false); } delete r.readHands; delete r.hold.step; return r.me.went;`);
     check('and it can be driven', went > 150, String(went));
     await b();
     await until('return window.__ride() === null;', 5000);
     check('the quad is where it was, on its pads', await until("return window.__ui.screen === 'flight' && !window.__ride();", 3000));
+    check('its next gate lit again', await ev(cue) === true);
+    /* this machine draws no shadows, so the box is asked with a sun of ours */
+    const box = await ev("const { Kit } = await import('/src/game/anywhere/play.js'); const lens = { right: 80, updateProjectionMatrix() {} }; const k = Object.assign(Object.create(Kit.prototype), { dh: { cue() {} }, map: { scene: { children: [{ isDirectionalLight: true, castShadow: true, shadow: { camera: lens } }] } } }); k.seated(true); const near = lens.right; k.seated(false); return `${near} ${lens.right} ${lens.left}`;");
+    check('a driver\'s shadows are near ones, and the quad has its own back', box === '46 80 -80', box);
   });
 
   await run('a town with a lap too tight for a field', 'town', async ({ ev, until }) => {

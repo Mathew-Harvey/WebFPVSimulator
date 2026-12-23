@@ -65,6 +65,27 @@ export function attachAnywhere(map, made) {
     }
     return kit;
   };
+  /* THE PILOT'S NEXT GATE, its glow and the ribbon through the air to it, is
+   * not the driver's: put out while there is one, and whatever it is by then
+   * lit again for the quad. */
+  let lit = true;
+  const cues = ['setNextGate', 'setTrackGate'].filter((k) => map[k]).map((k) => {
+    const light = map[k];
+    let last = [-1, -1];
+    map[k] = (...to) => {
+      last = to;
+      if (lit) {
+        light(...to);
+      }
+    };
+    return () => light(...(lit ? last : [-1, -1]));
+  });
+  dh.cue = (on) => {
+    if (on !== lit) {
+      lit = on;
+      cues.forEach((f) => f());
+    }
+  };
   dh.own = true;
   /* its own drift cars to film from the air, or only the quad to go back to */
   dh.films = Boolean(had);

@@ -42,20 +42,20 @@ const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 /*
  * late    from seeing to doing, s
  * wrong   how far out a bend's speed and an angle are judged, a share
- * angle   how far round they want it, rad
+ * angle   how far round they want it, of what somebody good does
  * marks   how much of the way to the painted marks they aim
- * look    how far ahead they look, s
+ * look    how far ahead they look, of what somebody good does
  * brakes  whether they brake for a bend at all
  */
 export const PEOPLE = {
   good: {
-    late: 0.2, wrong: 0.05, angle: 0.74, marks: 0.8, look: 0.75, brakes: true, dare: 0.98,
+    late: 0.2, wrong: 0.05, angle: 1, marks: 0.8, look: 1, brakes: true, dare: 0.98,
   },
   improver: {
-    late: 0.28, wrong: 0.13, angle: 0.55, marks: 0.45, look: 0.65, brakes: true, dare: 0.92,
+    late: 0.28, wrong: 0.13, angle: 0.8, marks: 0.45, look: 0.85, brakes: true, dare: 0.92,
   },
   new: {
-    late: 0.25, wrong: 0.2, angle: 0.5, marks: 0, look: 0.75, brakes: false, dare: 1,
+    late: 0.25, wrong: 0.2, angle: 0.8, marks: 0, look: 0.75, brakes: false, dare: 1,
   },
 };
 
@@ -66,13 +66,19 @@ export const PEOPLE = {
  */
 export const WAYS = {
   keys: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 10.322, stop: 5.877, l0: 3.882, lv: 0.261, miss: 0.556, gas: 0.498, soon: 0.209, more: 0.042, less: 0.045, back: 0.237, see: 3.485, clip: 0.529, zone: 0.733, lift: 0.24, brake: 1.566, thr: 0.329, over: 0.192, angle: 0.692, look: 1.04,
+  },
+  'keys alone': {
+    lat: 6.565, stop: 8.889, l0: 3.181, lv: 1.063, miss: 0.453, gas: 0.512, soon: 0.123, more: 0.045, less: 0.093, back: 0.18, see: 5.662, clip: 1.586, zone: 1.362, lift: 0.304, brake: 0.969, thr: 0.237, over: 0.165, angle: 0.762, look: 1.1,
   },
   pad: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 8.276, stop: 5.754, l0: 3.906, lv: 0.984, miss: 0.322, gas: 0.623, soon: 0.218, more: 0.045, less: 0.069, back: 0.262, see: 4.96, clip: 0.551, zone: 1.63, lift: 0.6, brake: 1.394, thr: 0.34, over: 0.286, angle: 0.587, look: 1.073,
+  },
+  'pad alone': {
+    lat: 8.276, stop: 5.754, l0: 3.906, lv: 0.984, miss: 0.322, gas: 0.623, soon: 0.195, more: 0.045, less: 0.052, back: 0.262, see: 4.96, clip: 0.765, zone: 1.63, lift: 0.6, brake: 1.357, thr: 0.322, over: 0.286, angle: 0.587, look: 1.1,
   },
   wheel: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.55, less: 0.28, back: 1, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 7.799, stop: 3.298, l0: 4.394, lv: 0.899, miss: 0.464, gas: 0.441, soon: 0.209, more: 0.528, less: 0.586, back: 0.837, see: 4.666, clip: 0.426, zone: 0.8, lift: 0.645, brake: 1.291, thr: 0.323, over: 0.091, angle: 0.816, look: 0.795,
   },
 };
 
@@ -82,7 +88,7 @@ const FELT = 0.12;
 export class Person {
   constructor(C, { who = 'good', kind = 'keys', help = false, seed = 1 } = {}) {
     this.C = C;
-    this.w = WAYS[kind];
+    this.w = WAYS[help ? kind : `${kind} alone`] || WAYS[kind];
     this.who = PEOPLE[who];
     this.kind = kind;
     this.mode = kind === 'wheel' ? false : help;
@@ -157,7 +163,7 @@ export class Person {
       }
     }
     /* where they look, and what is painted there */
-    const see = on.s + w.see + v * who.look;
+    const see = on.s + w.see + v * (this.w.look * who.look);
     let d = 0;
     let near = 22;
     for (const m of C.marks) {
@@ -226,7 +232,7 @@ export class Person {
       const size = clamp(e.turn / 1.2, 0.6, 1);
       /* going wide wants more angle and less gas, cutting in the other way */
       const miss = clamp((bend * (e.need - e.turning * e.v)) / 9, -1.2, 1.2);
-      const want = clamp(who.angle * size + w.miss * miss, -0.35, 0.95);
+      const want = clamp((this.w.angle * who.angle) * size + w.miss * miss, -0.35, 0.95);
       act.want = want * bend;
       if (slide < 0.24 && e.v > 7 && this.rest <= 0 && over < 3.5 && e.turn > 0.35 && miss > -0.35) {
         this.throwT = w.thr;

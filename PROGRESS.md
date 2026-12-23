@@ -80496,3 +80496,10 @@ Latency: the flight path of a quad is not touched. Start is read where it was. N
 - Check: `node scripts/together-shots.js --only=live` (new), `--only=lobby`: pass against the board branch. Not flown by a person, no GPU timing.
 - Latency: no change to the flight loop or the input path. One extra fetch every 15 s while the lobby page is up, and a boolean read when B is pressed in a room.
 - Found, not mine: this file holds merge conflict markers at the 2026-12-22 GT entry (lines 80299 to 80364), from the joined branch.
+
+## 2026-12-23: drift's last four places and the live race films joined
+
+- The owner, 09:15Z: "We will hold off going to main till all the mini games are complete". Everything here stays on the draft.
+- Joined: the drift branch at fbf767b4 (eight real places, rewritten rivals) and PR 327 (live races in the lobby, filmed from a quad). Two clashes, both in the words said on joining a room with cars: a pilot who came in after the lights is told to film, and one who can have a car is told of B.
+- Run on this tree: `check:drive` 1087, `check:venues` 80, `check:steamlock`, `lint:boot`; `together-shots` live, lobby, gt, drive; `minigames-check` drivecircuit (red this morning, green with the new rivals), gt, gtcup, tracks, drive, pattern, menu, fit: all pass. `check:gt` 227 and 2 red: at State and Elite no rival passes another after the first twenty seconds, which the GT thread is on.
+- Not run: `npm run verify`. Not driven by a person, no graphics card timing.

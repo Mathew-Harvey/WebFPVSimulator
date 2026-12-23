@@ -5659,9 +5659,16 @@ export async function buildFieldScene(shell, onProgress, course = null, quality 
      * 45 to 75 above the band and its ink 110 or more below the plaster. At
      * 15 each the far plaster crossed the bloom threshold and glowed.
      */
-    for (const lx of [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
+    /*
+     * TWO AGAIN IN THE NEW ART STYLE, on the centre line, of nearly twice the
+     * light. Every lit pixel in the room worked out all four, and what that
+     * saves is more than the drawing on the walls and the floor costs
+     * (`dress`), so a room is not slower for being drawn on. The track is
+     * lit as it was, from over its middle, and the pools are easier to see.
+     */
+    for (const lx of newArt ? [0] : [-hall.width * ROOM_LAMP_X, hall.width * ROOM_LAMP_X]) {
       for (const lz of [-hall.depth * 0.25, hall.depth * 0.25]) {
-        const lamp = new THREE.PointLight(ROOM.light, 10 * MICRO_SCALE ** 1.7, hall.depth * 2.5, 1.7);
+        const lamp = new THREE.PointLight(ROOM.light, (newArt ? 19 : 10) * MICRO_SCALE ** 1.7, hall.depth * 2.5, 1.7);
         lamp.position.set(lx, hall.height - 0.9 * MICRO_SCALE, lz);
         lamp.castShadow = false;
         scene.add(lamp);

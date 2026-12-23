@@ -55,7 +55,7 @@ const CSS = `
 .dr-kmh small { font-size: 15px; -webkit-text-stroke-width: 5px; margin-left: 5px; }
 .dr-map { position: absolute; left: 22px; bottom: 20px; }
 .dr-map canvas { display: block; }
-.dr-map i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
+.dr-map i { position: absolute; will-change: transform; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--amber); border: 3px solid var(--i); }
 .dr-map i.is-them { background: var(--sakura); } .dr-map i.is-friend { background: var(--mint); }
 .dr-vs { position: absolute; right: 26px; top: 104px; padding: 9px 14px; background: var(--cream); border: 4px solid var(--i); box-shadow: 6px 6px 0 var(--i); transform: rotate(1.2deg); font: 800 14px/1.5 var(--ui-font); min-width: 168px; }
 .dr.is-room .dr-vs { top: 164px; } .dr-vs b { display: block; font: 900 italic 22px/1.05 var(--ui-font); }

@@ -311,9 +311,6 @@ export class Drive {
     (env.scene || dh.map.scene).add(this.group);
     this.fx = dh.fxFor(this.lite ? 200 : 420);
     this.group.add(this.fx.group);
-    if (!this.lite) {
-      this.fx.veil();
-    }
     this.cams = new Cams((a, b) => dh.clear(a, b), this.floor, Boolean(dh.floor));
     this.cam = this.cams.cam;
     this.take = new Take(this);
@@ -2657,9 +2654,11 @@ export class Drive {
     this.inside(this.prefs.cam === 'seat', p, dt, this.me);
     this.cams.drive(this.prefs.cam, p, dt, chase ? this.rivalPose : null);
     const from = BEHIND.has(this.prefs.cam) ? this.cams.cam : null;
-    this.fx.see = from ? Math.hypot(from[0] - p[P.x], from[2] - p[P.z]) : 0;
-    if (this.dh.guests && this.dh.guests.fx) {
-      this.dh.guests.fx.see = this.fx.see;
+    if (from) {
+      this.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+      if (this.dh.guests && this.dh.guests.fx) {
+        this.dh.guests.fx.clearOf(p[P.x], p[P.y], p[P.z], p[P.hx], p[P.hz], from);
+      }
     }
   }
 

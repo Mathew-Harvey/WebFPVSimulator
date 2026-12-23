@@ -79676,3 +79676,8 @@ The owner's ask (via the project thread, 2026-12-22): show the Steam card to gam
 - Fail, and on main 5dbc2556 with the same lines, run this turn: `check:goats` (the parts gone), `lint:nouns` (148 names). `lint:memory` did not finish here on either tree in 100 s; in its place five maps were gone round three times with the switch on, on Medium: geometries, textures, programs and heap on the third round are what they were on the first or the second.
 - Every map was looked at from five places on Low, Medium and High, before and after. No person has flown one.
 - Not flown by a person, and not timed on a graphics card. Steam not touched. The four new mini games' maps are on their own branch and are not in this; those that go through `src/maps/built` get it when the two meet, and `check:newart` will ask.
+
+### To main, still off by default
+
+- Approval: the owner tapped "Main, still off by default" at 09:14:11Z on the card "Where do you want the new art style on every map?" ("It goes live. Pilots see no change until they turn New art style on in Settings, Screen, and you can fly every map there."). It covers PR 330, the entry above, on the web's main. It is not a word for the setting to be on by default, or for Steam.
+- Main had not moved from 862576f1, so this is a fast forward and the tree is the one checked above with these lines added. Nothing was run again for that but `lint:preload`.

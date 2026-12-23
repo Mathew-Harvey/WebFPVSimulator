@@ -287,8 +287,9 @@ import { formatScore } from '../game/score.js';
 import { PRACTICE_LAPS } from '../game/race.js';
 import { JOKE_MS, quotedJoke } from './loading.js';
 import { fillCredits } from './credits.js';
-import { FREE } from '../maps/tracks.js';
-import { lockedPlace, offer, offerOpen } from '../share/steamlock.js';
+import { driveOptions } from '../share/driveoptions.js';
+import { offerOpen } from '../share/steamlock.js';
+import { padArrows } from './padkeys.js';
 import { INSTAGRAM_NOTE, PATREON_NOTE, PAYPAL_NOTE, TIP_NOTE, STEAM_LABEL, STEAM_PAGE_NOTE, openInstagram, openPaypal, openSupport, openTip, openWishlist, patreonAnchor, wishlistAnchor } from '../share/patreon.js';
 import { mountRatesPanel } from './ratespanel.js';
 import { mountPidsPanel } from './pidspanel.js';
@@ -15688,27 +15689,12 @@ export class Ui {
     if (!c || this.gameDooring) {
       return;
     }
-    if (id === 'mg-drive') {
-      this.driveDoor();
+    if (c.tracks) {
+      this.trackDoor(c.tracks, { at: c.track, card: id });
       return;
     }
-    /* A game of a track the web leaves to the Steam edition: its teaser, and
-     * the way to the one that is here (src/share/steamlock.js). */
-    const place = lockedPlace(id.slice(3));
-    if (place) {
-      if (this.onUiSound) {
-        this.onUiSound('select');
-      }
-      if (await offer({ game: place.game, track: place.track.id }) === 'free') {
-        this.gameDoor(`mg-${FREE[place.game]}`);
-      }
-      return;
-    }
-    const ride = id === 'mg-surf' ? 'surf' : (id === 'mg-dhsteps' || id === 'mg-dhridge' ? 'bike' : (id === 'mg-gtring' ? 'car' : ''));
     const rooms = Boolean(this.roomsOn && this.onFlyTogether);
-    /* A game on the ground is still asked about with no rooms: riding it and
-     * filming it are two games, and the panel's own way is the filming. */
-    if (!rooms && !ride) {
+    if (!rooms) {
       this.act(c.action);
       return;
     }
@@ -15722,10 +15708,7 @@ export class Ui {
       how = await pages.askPlayHow(this, { letterHeading }, {
         game: c.label,
         quick: id === 'mg-ball',
-        ride,
         rooms,
-        art: c.art,
-        thumb: ride ? `assets/thumbs/${id.slice(3)}.jpg` : '',
         label: `${c.label}: how do you want to play?`,
         bots: id === 'mg-ball' ? 'Pick your side and the bots fill every other seat. Starts in seconds, nobody to wait for.' : '',
       });
@@ -15747,45 +15730,99 @@ export class Ui {
       /* Quad Ball's room way is its door's: the door has been answered. */
       this.ballHow = how.how;
     }
-    if (how.how === 'ride') {
-      this.act(`${c.action}-ride`);
-      return;
-    }
-    /* with friends is on the bike too, as the drift cars' is at the wheel */
-    this.rideAsk = Boolean(ride) && how.how !== 'bots';
+    this.rideAsk = false;
     this.act(how.how === 'bots' ? c.action : c.room);
   }
 
   /*
-   * THE DRIFT GAME'S DOOR (drivepages.js): which road, and alone, with
-   * friends or behind the camera. Alone and with friends both end at the
-   * wheel (rideAsk, which src/main.js reads once the map is up).
+   * THE DOOR OF A GAME ON THE GROUND (src/ui/trackpage.js): which track, and
+   * alone, with friends or behind the camera, on one page. `game` is 'car',
+   * 'drift', 'bike' or 'surf'; `at` the track to open on, the last one played
+   * unless told; `card` the panel to come back to. Alone and with friends
+   * both end at the wheel (rideAsk, which src/main.js reads once the map is
+   * up). Maps and tracks players made are the map picker's own shelf, told
+   * that a car is going there (pickToDrive).
    */
-  async driveDoor() {
+  async trackDoor(game, { at = '', card = '' } = {}) {
+    if (this.gameDooring) {
+      return;
+    }
     this.gameDooring = true;
     let to = null;
     try {
-      const pages = await import('./drivepages.js');
+      const pages = await import('./trackpage.js');
       if (this.onUiSound) {
         this.onUiSound('select');
       }
-      to = await pages.askDrive(this, { letterHeading }, { rooms: Boolean(this.roomsOn && this.onFlyTogether) });
+      this.dialogSticks = true;
+      to = await pages.askTrack(this, { letterHeading }, game, { at, rooms: Boolean(this.roomsOn && this.onFlyTogether) });
     } catch (e) {
-      console.warn('mini games: the drift page did not load', e);
+      console.warn('mini games: the track page did not load', e);
     } finally {
+      this.dialogSticks = false;
       this.gameDooring = false;
     }
     if (!to || !this.onGate()) {
       return;
     }
+    if (to.how === 'join') {
+      if (this.onJoinCode) {
+        this.onJoinCode(to.code);
+      }
+      return;
+    }
+    /* The way back is this panel: the other games' doors say so by act(),
+     * and this one goes past it, so Back to Mini games was the cover. */
+    this.gameReturn = true;
+    const own = card || (GATE_GAMES.find((g) => g.tracks === game) || {}).id || '';
+    this.gameLast = own;
+    if (to.how === 'made') {
+      this.pickToDrive(game, to.wheels, own);
+      return;
+    }
     this.rideAsk = to.how !== 'film';
     /* a circuit has two kinds of car on it, and gives the race's unless told */
     this.rideWheels = to.wheels;
-    /* the way back is this panel: the other games' doors say so by act(),
-     * and this one goes past it, so Back to Mini games was the cover */
-    this.gameReturn = true;
-    this.gameLast = 'mg-drive';
     this.playMapGame(to.map, to.how === 'friends');
+  }
+
+  /* The same page over a garage, which wants a track and nothing else. Null
+   * for the one it had. */
+  async trackOver(game, { at = '', sheet }) {
+    if (this.gameDooring || !this.nameDialog.hidden) {
+      return null;
+    }
+    this.gameDooring = true;
+    try {
+      const pages = await import('./trackpage.js');
+      return await pages.askTrack(this, { letterHeading }, game, { at, riding: sheet });
+    } catch (e) {
+      console.warn('garage: the track page did not load', e);
+      return null;
+    } finally {
+      this.gameDooring = false;
+    }
+  }
+
+  /*
+   * A CAR ON A MAP SOMEBODY MADE: the picker's shelves with the pilots' half
+   * showing, as Maps and Tracks opens them, and a pick goes straight into the
+   * car. Back is the track page it was opened from. What a car could do on
+   * one of the player's own is known before it loads (driveoptions.js); a
+   * map off the board says so itself when it is up, where there is no room.
+   */
+  pickToDrive(game, wheels, card) {
+    this.endHostPick();
+    this.mapGamePick = false;
+    this.fightPick = { from: 'gate', game: 'cars', of: game, wheels, card };
+    this.fightArmed = true;
+    this.pilotsView = true;
+    if (this.onGate()) {
+      this.craftGate = false;
+      this.settings.airframeAsked = true;
+    }
+    this.pickerShelfChosen('maps');
+    this.paintHostPick();
   }
 
   /*
@@ -17273,8 +17310,20 @@ export class Ui {
    * the pilot's own tracks, which the board has never seen, are made in
    * the same shape and pinned at the head of the pilots' half.
    */
+  /* The maps this player has saved in the builder, beside the one on its
+   * canvas, which is Your map's own card. */
+  savedMaps() {
+    const shelf = this.pickerShelf();
+    const seated = ownMapId();
+    return listTracks('full', 'freestyle').filter((t) => !t.preset && t.id !== seated).flatMap((t) => {
+      const [e] = this.pickerLib.entriesFrom({ worlds: [{ id: t.id, name: t.name, note: 'Yours, saved in this browser.', thumb: '' }] });
+      return e ? [{ ...e, key: `saved:${t.id}`, shelf, official: false, pin: true, stamp: 'Yours', item: { action: `saved:${t.id}`, label: t.name } }] : [];
+    });
+  }
+
   pickerEntries() {
     const board = boardOrigin();
+    const cars = Boolean(this.fightPick && this.fightPick.game === 'cars');
     const shelf = this.pickerShelf();
     const out = [];
     const cls = airframeById(this.settings.airframe).trackClass;
@@ -17339,6 +17388,14 @@ export class Ui {
         /* A dogfight's or a ribbon cutting's arena picker stamps the two
          * recommended arenas (ARENA_PICKS). */
         const rec = this.arenaPicking() && ARENA_IDS.includes(id);
+        if (cars) {
+          /* a car goes where players built, and theirs come first */
+          if (id === 'built') {
+            out.push({ ...e, key: it.action, official: false, pin: true, stamp: own ? 'Yours' : '', item: it });
+            out.push(...this.savedMaps());
+          }
+          continue;
+        }
         out.push({ ...e, key: it.action, stamp: own ? 'Yours' : rec ? 'Recommended' : '', stampCls: rec ? 'is-official' : '', item: it });
       } else if (it.boardMap) {
         const m = it.boardMap;
@@ -17499,7 +17556,39 @@ export class Ui {
     return null;
   }
 
+  /*
+   * Why no car goes where a card points, in the words its button has for it,
+   * or '' where one does (pickToDrive). A map off the board is taken at its
+   * word: nothing here has its document yet, and the map says so itself.
+   */
+  driveCant(entry) {
+    const it = entry && entry.item;
+    if (!it) {
+      return 'No car here';
+    }
+    let doc = null;
+    if (this.screen === 'courses') {
+      if (this.pickerShelf() === 'whoop') {
+        return 'Too small for a car';
+      }
+      doc = it.course && it.course.kind === 'local' ? (loadTrack(it.course.track.id) || {}).doc : null;
+    } else if (String(it.action).startsWith('saved:')) {
+      doc = (loadTrack(it.action.slice(6)) || {}).doc;
+    } else if (it.action === 'map:built') {
+      doc = (readAutosave('full', 'freestyle') || {}).doc;
+    } else if (!String(it.action).startsWith('boardmap:')) {
+      return 'No car here';
+    }
+    const can = doc ? driveOptions(doc) : null;
+    return can && !(this.fightPick.wheels === 'race' ? can.race : can.drift) ? 'No room for a car' : '';
+  }
+
   pickerActions(entry) {
+    if (this.fightPick && this.fightPick.game === 'cars') {
+      const cant = this.driveCant(entry);
+      return cant ? [{ id: 'host-cant', label: cant, primary: true, disabled: true }]
+        : [{ id: this.screen === 'courses' ? 'card-fly' : 'fly', label: this.fightPick.wheels === 'race' ? 'Race here' : 'Drive here', primary: true }];
+    }
     /* Picking a dogfight's arena: the one button fights there. */
     if (this.fightPick) {
       return [
@@ -17679,6 +17768,19 @@ export class Ui {
     }
     if (!this.fightPick && !this.quadPicking) {
       this.dogfight = null;
+    }
+    /* straight into a car when it is up, which main.js reads once */
+    if (this.fightPick && this.fightPick.game === 'cars' && (id === 'fly' || id === 'card-fly')) {
+      if (this.driveCant(entry)) {
+        return;
+      }
+      this.dogfight = null;
+      if (String(entry.item.action).startsWith('saved:')) {
+        this.driveLocal(entry.item.action.slice(6), this.fightPick.wheels);
+        return;
+      }
+      this.rideAsk = true;
+      this.rideWheels = this.fightPick.wheels;
     }
     if (this.screen === 'courses') {
       this.cardSubject = entry.key;
@@ -18159,6 +18261,8 @@ export class Ui {
    * is for now, and the way out of it. Built once, shown and hidden.
    */
   paintHostPick() {
+    /* a car wants none of the quad's own rows, tabs or rooms: index.html */
+    document.body.classList.toggle('is-carpick', Boolean(this.fightPick && this.fightPick.game === 'cars'));
     const on = Boolean(this.hostPick || this.fightPick) && isCardScreen(this.screen) && Boolean(this.pickerHost && this.pickerHost.isConnected);
     if (!this.hostBand) {
       this.hostBand = el('div', 'host-band');
@@ -18195,8 +18299,12 @@ export class Ui {
       const drift = Boolean(this.fightPick && this.fightPick.game === 'drift');
       const ball = Boolean(this.fightPick && this.fightPick.game === 'ball');
       const infected = Boolean(this.fightPick && this.fightPick.game === 'infected');
+      const cars = Boolean(this.fightPick && this.fightPick.game === 'cars');
+      const race = cars && this.fightPick.wheels === 'race';
       const [kick, title, line, tab] = !this.hostPick
-        ? (infected
+        ? (cars
+          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick a map to race on' : 'Pick a map to drive on', 'What players have made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
+          : infected
           ? ['Infected', 'After school', 'Seat the bots, then fly.', 'Infected']
           : ball
           ? ['Quad Ball', 'The ball is out', 'Set the match, then fly.', 'Quad Ball']
@@ -24513,7 +24621,7 @@ export class Ui {
      * in the radio's voice, which has no pointer to double click with, nor
      * the phone's, where a double tap is the browser's to interpret. */
     if (this.fightPick && isCardScreen(this.screen) && !pad) {
-      out.push({ keys: ['Double click'], text: this.fightPick.game === 'dogfight' ? 'Fight here' : 'Fly here' });
+      out.push({ keys: ['Double click'], text: this.fightPick.game === 'dogfight' ? 'Fight here' : (this.fightPick.game === 'cars' ? 'Drive here' : 'Fly here') });
     } else if (this.hostPick && isCardScreen(this.screen) && !pad) {
       out.push({ keys: ['Double click'], text: this.hostPick.move ? 'Move here' : 'Host here' });
     } else if (this.screen === 'courses' && !pad) {
@@ -25219,6 +25327,9 @@ export class Ui {
   }
 
   pickerQuadOf(entry) {
+    if (this.fightPick && this.fightPick.game === 'cars') {
+      return null;
+    }
     const key = this.pickerQuadKey(entry);
     if (!key || this.roomInfo) {
       return null;
@@ -25510,6 +25621,7 @@ export class Ui {
      * is for flying, which is where the pilot was. */
     if (this.fightPick && isCardScreen(this.screen)) {
       const fromGate = this.fightPick.from === 'gate';
+      const cars = this.fightPick.game === 'cars' ? this.fightPick : null;
       this.endFightPick();
       if (this.onUiSound) {
         this.onUiSound('back');
@@ -25517,11 +25629,15 @@ export class Ui {
       if (fromGate) {
         this.mode = null;
         this.craftGate = true;
-        this.gatePage = this.backToGames() || (this.roomsOn ? 'cover' : 'solo');
+        this.gatePage = this.backToGames() || (cars ? 'games' : (this.roomsOn ? 'cover' : 'solo'));
         this.gateTurn = 'back';
         this.show('title');
         this.setCursor(this.titleStop());
         this.renderMenu();
+        if (cars) {
+          /* the page it was opened from, on the same card */
+          this.trackDoor(cars.of, { at: 'made', card: cars.card });
+        }
       }
       return;
     }
@@ -25977,7 +26093,7 @@ export class Ui {
       return;
     }
     if (action === 'gate-drive' || action === 'gate-drive-room') {
-      this.driveDoor();
+      this.trackDoor('drift');
       return;
     }
     if (action === 'gate-moto' || action === 'gate-moto-room') {
@@ -27347,6 +27463,13 @@ export class Ui {
       return;
     }
     if (this.nameDialog && !this.nameDialog.hidden) {
+      /* The track page is walked with either stick (src/ui/trackpage.js). */
+      if (this.quadDialog && this.dialogSticks) {
+        const both = padArrows(true);
+        for (const k of ['up', 'down', 'left', 'right']) {
+          now[k] = now[k] || both[k];
+        }
+      }
       /*
        * BACK CLOSES A DIALOG, once the sticks have been seen at rest since
        * it opened (MENUS-PLAN.md 2.9). A radio pilot could not answer the

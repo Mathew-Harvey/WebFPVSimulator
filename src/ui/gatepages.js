@@ -204,31 +204,38 @@ export const GATE_MINI = {
  * says which: `action` is the panel's way alone, `room` its way with
  * friends. `chips` are the three words under the line, as the mockup set
  * them. A new mini game is one more entry here and its two actions.
+ *
+ * A game on the ground has `tracks` instead, which of the four it is: its
+ * panel opens the page its track is picked on (src/ui/trackpage.js), on
+ * `track` where the panel is one track's, and that page asks the rest.
  */
 export const GATE_GAMES = [
   /* The ones a player rides, drives or surfs, first: they are the newest. */
   {
     id: 'mg-gtring',
-    label: 'Ryusei Ring',
-    kicker: 'New! GT racing',
+    tracks: 'car',
+    label: 'GT racing',
+    kicker: 'New! Race it',
     art: 'assets/gate/gtring.jpg',
     caption: 'Race a GT car against bots or friends, or chase the pack with your quad and film it.',
-    chips: ['Race cars'],
+    chips: ['Race circuits'],
     action: 'gate-gtring',
     room: 'gate-gtring-room',
   },
   {
     id: 'mg-drive',
+    tracks: 'drift',
     label: 'Sideways',
     kicker: 'New! Drive it',
     art: 'assets/gate/drive.jpg',
     caption: 'Get in a drift car. Throw it in, hold it on the gas, and battle a bot door to door.',
-    chips: ['Three roads', 'Race circuits'],
+    chips: ['Drift cars'],
     action: 'gate-drive',
     room: 'gate-drive-room',
   },
   {
     id: 'mg-surf',
+    tracks: 'surf',
     label: 'Ryujin Point',
     kicker: 'New! Big wave',
     art: 'assets/gate/surf.jpg',
@@ -239,6 +246,8 @@ export const GATE_GAMES = [
   },
   {
     id: 'mg-dhsteps',
+    tracks: 'bike',
+    track: 'dhsteps',
     label: 'Sakamichi Steps',
     kicker: 'New!',
     art: 'assets/gate/dhsteps.jpg',
@@ -249,6 +258,8 @@ export const GATE_GAMES = [
   },
   {
     id: 'mg-dhridge',
+    tracks: 'bike',
+    track: 'dhridge',
     label: 'Raijin Ridge',
     kicker: 'New!',
     art: 'assets/gate/dhridge.jpg',

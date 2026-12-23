@@ -30,7 +30,7 @@ import { CIRCUITS } from '../src/maps/gtring/circuits.js';
 import { pick, ring } from '../src/maps/gtring/course.js';
 
 /* The points left that say the shape to within `far`: Douglas and Peucker. */
-function thin(P, far) {
+export function thin(P, far) {
   const keep = new Uint8Array(P.length);
   keep[0] = 1;
   keep[P.length - 1] = 1;
@@ -81,6 +81,9 @@ export async function planOf(id) {
     name: C.name,
     km: Math.round(R.length / 10) / 100,
     turns: R.corners.length,
+    /* where on the lap the line is drawn from, metres: a stretch of it is
+     * found by this (src/ui/trackpage.js) */
+    from: Math.round(R.startS),
     w: Math.round((x1 - x0) * k),
     h: Math.round((z1 - z0) * k),
     d: P.slice(0, -1).map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L'),
@@ -92,7 +95,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const out = [];
   for (const id of ['gteifel', 'gtardennes', 'gtparco', 'gteifelgp', 'gtring']) {
     const p = await planOf(id);
-    out.push(`  ${id}: {\n    name: '${p.name}', km: ${p.km}, turns: ${p.turns}, w: ${p.w}, h: ${p.h},\n    d: 'M${p.d}Z',\n  },`);
+    out.push(`  ${id}: {\n    name: '${p.name}', km: ${p.km}, turns: ${p.turns}, from: ${p.from}, w: ${p.w}, h: ${p.h},\n    d: 'M${p.d}Z',\n  },`);
   }
   console.log(`/*\n * The circuits from above, for the garage: scripts/gt-plans.js writes this,\n * from the roads themselves. Run it again and do not edit it. The survey the\n * real ones are drawn from is OpenStreetMap's: see NOTICE.\n *\n${licence}\n\nexport const PLANS = {\n${out.join('\n')}\n};`);
 }

@@ -51,7 +51,7 @@ const CARDS = {
   dhsteps: "u.act('gate-dhsteps-ride')",
   surf: "u.act('gate-surf-ride')",
   gtring: "u.act('gate-gtring-ride')",
-  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.dp-road'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive').click()",
+  drift: "u.act('mg-play:mg-drive'); for (let i = 0; i < 100 && !document.querySelector('.tp-page'); i += 1) await new Promise((d) => setTimeout(d, 100)); await new Promise((d) => setTimeout(d, 600)); [...document.querySelectorAll('.qp-btn')].find((b) => b.textContent === 'Drive it yourself').click()",
 };
 const HANDS = {
   dhridge: 'r.read = () => Object.assign(r.sticks, { pedal: 1, brake: 0, steer: 0, whip: 0, hop: false, flip: 0, pop: false, keys: false });',

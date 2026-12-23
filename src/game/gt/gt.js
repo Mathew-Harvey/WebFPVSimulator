@@ -357,9 +357,16 @@ export class GtGame {
         name: 'Track',
         value: plan.name,
         small: lapLong(plan),
-        turn: (d) => {
+        turn: TRACKS.length > 1 ? (d) => {
           p.track = TRACKS[turn(TRACKS, TRACKS.indexOf(p.track), d)];
-        },
+        } : null,
+        open: () => this.env.pickTrack('car', { at: p.track, sheet: this.sheet }).then((to) => {
+          if (to && this.sheet) {
+            p.track = to.map;
+            this.changed();
+            this.sheet.draw();
+          }
+        }),
       }]),
       {
         name: 'Car',

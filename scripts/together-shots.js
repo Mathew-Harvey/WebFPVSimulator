@@ -5329,7 +5329,7 @@ async function sceneCards(id, map) {
     await page.until("Boolean(document.querySelector('.df-page'))", 30000);
     await wait(600);
     await shot('door');
-    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|Drive with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
+    await page.evaluate("(() => { const b = [...document.querySelectorAll('.df-page button')].find((e) => /^(Make a game|(Race|Drive|Ride|Surf) with friends)$/i.test(e.textContent.trim())); b.click(); return 1; })()");
     for (let i = 0; i < 8; i += 1) {
       if (await page.evaluate("[...document.querySelectorAll('#tg .sheet')].some((e) => e.getBoundingClientRect().width > 0)")) break;
       if (await page.evaluate("Boolean(document.querySelector('.df-page'))")) await page.tap('Enter');

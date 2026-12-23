@@ -98,18 +98,25 @@ const SLIDE_TURN = 1.55;
 /* The spin in the air by the rail, and over by the back foot, rad/s. */
 const SPIN = 5.6;
 const FLIP = 6.6;
-/* The fastest a lip throws anybody up, m/s. */
+/* The fastest a lip throws anybody up, m/s, where the spot does not say. */
 const AIR_UP = 8.4;
 /* Where the rope has the surfer: which column of the wave, and how long
  * before the lip they may still be holding it. */
 const TOW_U = 45;
 const TOW_LAST = -0.95;
 const TOW_V = 8;
+/* and, where the spot has a ski that whips them in, how far down the face it
+ * has them pointing when it does, radians, and which column they let go from:
+ * nearer the top, for there is no drop from half way down. */
+const TOW_DOWN = -1.0;
+const TOW_HIGH = 48;
 export const TOW_FROM = -3.3;
 /* Head height, stood and crouched. */
 const TALL = 1.55;
 const LOW = 1.0;
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
+/* A panel that has no favourites. */
+const EVEN = {};
 
 export const WHY = {
   lip: 'The lip got you',
@@ -157,13 +164,22 @@ export class SurfModel {
   on(brk) {
     this.brk = brk.raw;
     this.dir = brk.dir;
+    /* the board and the rope that suit it (../maps/surf/wave.js) */
+    const { size, spot } = this.brk;
+    this.glide = size.glide || 1;
+    this.rope = size.rope || 0;
+    this.lift = spot.lift || AIR_UP;
+    /* and what the panel is there to see. The slowest a helping hand lets them go: the water comes up a big quick
+     * wave faster than that does, and takes a board that is slower with it */
+    this.panel = spot.panel || EVEN;
+    this.least = size.rope ? 0.8 * size.speed : 9;
   }
 
   /* On the rope, on wave k. */
   reset(k, t) {
     this.k = k;
     this.state = 'tow';
-    this.u = TOW_U;
+    this.u = this.rope ? TOW_HIGH : TOW_U;
     this.x = 0;
     this.y = 0;
     this.z = this.brk.towZ;
@@ -240,6 +256,11 @@ export class SurfModel {
     this.vx = B.speed + S.q * S.tx * 0.2;
     this.point(0.5, 0, 0.86);
     this.ph = S.ph;
+    if (this.rope) {
+      /* on a big wave they look down it before they let go */
+      const w = clamp((S.ph - TOW_FROM) / 1.2, 0, 1);
+      this.aim(TOW_DOWN * w * w * (3 - 2 * w));
+    }
     this.h = S.h;
     this.high = S.y / S.h;
     this.speed = Math.hypot(this.vx, this.vz);
@@ -256,6 +277,15 @@ export class SurfModel {
     this.fx = x / l;
     this.fy = y / l;
     this.fz = z / l;
+  }
+
+  /* The nose `tip` radians up the face from along the crest. */
+  aim(tip) {
+    const { S } = this;
+    this.point(0.12, 0, 1);
+    const c = Math.cos(tip);
+    const s = Math.sin(tip);
+    this.point(this.fx * c + S.tx * s, this.fy * c + S.ty * s, this.fz * c);
   }
 
   /* Turned by `a` about the way up, to the surfer's right. */
@@ -280,6 +310,18 @@ export class SurfModel {
     }
     this.state = 'ride';
     this.event = 'go';
+    if (this.rope) {
+      /*
+       * THE SKI WHIPS THEM IN. The water goes up a tall wave as fast as a car,
+       * and a board let go no quicker than that hangs under the lip with its
+       * nose down for four or five seconds, going nowhere, which is no drop
+       * at all: so it is let go at the speed the ski had it over the water.
+       */
+      const { S } = this;
+      this.vx = this.brk.speed + S.q * S.tx + this.fx * this.rope;
+      this.vy = S.q * S.ty + this.fy * this.rope;
+      this.vz = this.fz * this.rope;
+    }
     this.drop = { ph: this.ph, y0: this.y, h: this.h, v0: this.speed, done: false };
     this.t0 = t;
   }
@@ -358,7 +400,7 @@ export class SurfModel {
     if (riding && this.mode === 'assist') {
       /* the back foot lets up before the board is too slow to stay on the
        * wall, and the front one leans in when the barrel is shutting */
-      this.brake *= clamp((this.ride - 1.2) * 2, 0, 1) * clamp((this.rel - 9) / 2.5, 0, 1) * clamp((0.9 - this.high) / 0.2, 0, 1);
+      this.brake *= clamp((this.ride - 1.2) * 2, 0, 1) * clamp((this.rel - this.least) / 2.5, 0, 1) * clamp((0.9 - this.high) / 0.2, 0, 1);
       /* out ahead of it, the weight comes back a little by itself: the wave is
        * worth surfing where it is breaking */
       if (this.gas < 0.3) {
@@ -468,8 +510,8 @@ export class SurfModel {
     this.yawBy(yaw * dt);
     const drive = this.gas;
     const stall = this.brake * (1 - 0.8 * this.slide) * (this.mode === 'assist' && this.quit > 0.5 ? 1.6 : 1);
-    const kd = DRAG * (1 - DRIVE * drive) + STALL * stall + S.foam * 0.006;
-    const hold = along * (kd * al + DRAG_SLOW + STALL_SLOW * stall);
+    const kd = DRAG * this.glide * (1 - DRIVE * drive) + STALL * stall + S.foam * 0.006;
+    const hold = along * (kd * al + DRAG_SLOW * this.glide + STALL_SLOW * stall);
     const bite = 1 + (SLIDE_GRIP - 1) * this.slide;
     const rail = clamp(across * RAIL_K * bite, -RAIL * bite, RAIL * bite);
     const give = al > 6 ? (CARVE * (1 - this.slide) * (1 - this.quit) * rail * across) / al : 0;
@@ -564,8 +606,8 @@ export class SurfModel {
     /* a lip only throws so far, and a board leaving it is pushed out as well
      * as up: enough to come down on the face it left. Leaning on the
      * tail as it goes over the top pulls it off the back: a kick out */
-    if (this.vy > AIR_UP) {
-      this.vy = AIR_UP;
+    if (this.vy > this.lift) {
+      this.vy = this.lift;
     }
     const need = this.brk.speed + 0.8 + 0.16 * Math.max(0, this.vy);
     if (this.high > 0.55 && this.vy > 2 && this.vx < need && this.quit < 0.3) {
@@ -822,6 +864,12 @@ export class SurfModel {
     if (riding && ph > 0.35 && ph < 2.6 && !inFront && this.u >= C_FACE - 6 && this.u < C_ROOF && T.pit > 0.35) {
       this.tube += SURF_STEP;
       this.deep = Math.max(this.deep, ph);
+    } else if (this.tube > 0 && riding && this.rope && ph > 0.35 && !inFront && this.u >= C_FACE - 6 && this.u < C_ROOF) {
+      /* The section went soft over them: they are behind the lip yet and have
+       * come out of nothing. It counts when they do. Counted at once, a hand
+       * asleep on one key on the biggest waves was paid for a barrel half a
+       * second before the white water had it. */
+      this.deep = Math.max(this.deep, ph);
     } else if (this.tube > 0 && riding) {
       if (this.tube > 0.45) {
         this.score('tube', this.tube > 2.4 ? 'Deep barrel' : 'Barrel', this.tubeWorth(), this.tube);
@@ -952,12 +1000,12 @@ export class SurfModel {
 
   /* What the barrel they are in is worth so far. */
   tubeWorth() {
-    return Math.min(6.5, 0.5 + this.tube * 1.15 + 0.5 * Math.max(0, this.deep - 0.8));
+    return Math.min(6.5, 0.5 + this.tube * 1.15 + 0.5 * Math.max(0, this.deep - 0.8)) * (this.panel.tube || 1);
   }
 
   score(kind, name, pts, secs = 0) {
     this.tricks.push({
-      kind, name, pts, secs, at: this.ride, ph: this.ph, h: this.h, v: this.speed,
+      kind, name, pts: kind === 'tube' ? pts : pts * (this.panel[kind] || 1), secs, at: this.ride, ph: this.ph, h: this.h, v: this.speed,
     });
   }
 
@@ -973,7 +1021,13 @@ export class SurfModel {
       D.done = true;
       const fell = (D.y0 - this.y) / 10;
       const late = clamp((D.ph + 4) / 3, 0, 1);
-      this.score('drop', late > 0.85 ? 'Late drop' : 'The drop', 0.4 + 0.9 * fell + 0.9 * late * late);
+      /* Off a ski it is worth what of the wave they went down, and nothing
+       * to somebody who turned up at once. A wave ridden half way up and let
+       * die used to be a drop at the end of it, eighteen seconds late. */
+      const share = this.rope ? clamp((fell * 10) / (0.45 * D.h), 0, 1) * (this.ride < 8 ? 1 : 0) : 1;
+      if (share > 0.2) {
+        this.score('drop', late > 0.85 ? 'Late drop' : 'The drop', share === 1 ? 0.4 + 0.9 * fell + 0.9 * late * late : (0.4 + 0.9 * late * late) * share + 0.9 * fell);
+      }
     }
     const Q = this.turn;
     /* one turn at a time: rolling onto the other rail begins another */

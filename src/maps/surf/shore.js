@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { clumpBlob } from '../../render/clump.js';
 import { crowd } from '../downhill/build.js';
+import { sweep } from '../downhill/shape.js';
 import { rng } from '../northpole/frame.js';
 import { DEEP } from './ground.js';
 
@@ -123,6 +124,55 @@ class Turned {
     }
   }
 }
+
+/*
+ * SOMEBODY SEEN ACROSS THE BAY. The crowd (../downhill/crowd.js) is drawn
+ * near the lens and nowhere else, and a beach full of people is what some of
+ * these places are from the water. So these are of the ground: round, three
+ * hundred triangles each, facing +u with their seat or their feet at nought.
+ * A piece is [what of them it is, its line, how thick, how flat]: h(air),
+ * s(kin), t(op), l(egs).
+ */
+const both = (part, pts, rad) => [1, -1].map((q) => [part, pts.map(([x, y, z]) => [x, y, z * q]), rad]);
+const HEAD = (x, y) => [['s', [[x - 0.015, y - 0.2, 0], [x, y - 0.09, 0], [x + 0.012, y + 0.02, 0]], [0.05, 0.072, 0.088]], ['h', [[x - 0.05, y - 0.05, 0], [x - 0.022, y + 0.045, 0], [x + 0.005, y + 0.075, 0]], [0.07, 0.098, 0.075]]];
+const UP = [...both('s', [[0.02, 0.03, 0.12], [-0.01, 0.4, 0.11], [0, 0.72, 0.085]], [0.042, 0.055, 0.07]), ['l', [[0, 0.56, 0], [0, 0.76, 0], [0, 0.94, 0]], [0.19, 0.175, 0.145], 0.62], ['t', [[0, 0.88, 0], [0.012, 1.12, 0], [0, 1.35, 0], [-0.01, 1.45, 0]], [0.15, 0.165, 0.2, 0.07], 0.58], ...HEAD(0.005, 1.62)];
+const ARM = [0.05, 0.04, 0.034];
+const POSES = {
+  sit: [...both('s', [[0.12, 0.14, 0.1], [0.4, 0.4, 0.13], [0.62, 0.05, 0.12]], [0.08, 0.06, 0.042]), ['l', [[-0.05, 0.1, 0], [0.08, 0.15, 0], [0.22, 0.25, 0]], [0.16, 0.17, 0.14], 0.7], ['t', [[-0.05, 0.14, 0], [-0.09, 0.34, 0], [-0.1, 0.54, 0], [-0.1, 0.64, 0]], [0.145, 0.16, 0.195, 0.07], 0.6], ...both('s', [[-0.1, 0.56, 0.16], [0.1, 0.36, 0.24], [0.36, 0.38, 0.08]], ARM), ...HEAD(-0.06, 0.82)],
+  lean: [...both('s', [[0.12, 0.13, 0.09], [0.48, 0.15, 0.13], [0.88, 0.05, 0.15]], [0.08, 0.058, 0.042]), ['l', [[-0.04, 0.1, 0], [0.1, 0.13, 0], [0.24, 0.13, 0]], [0.16, 0.16, 0.14], 0.7], ['t', [[-0.05, 0.12, 0], [-0.17, 0.3, 0], [-0.3, 0.47, 0], [-0.35, 0.56, 0]], [0.145, 0.16, 0.195, 0.07], 0.6], ...both('s', [[-0.31, 0.49, 0.16], [-0.5, 0.26, 0.24], [-0.52, 0.03, 0.22]], ARM), ...HEAD(-0.34, 0.74)],
+  stand: [...UP, ...both('s', [[0, 1.37, 0.165], [-0.03, 1.1, 0.235], [0.08, 0.86, 0.22]], ARM)],
+  look: [...UP, ['s', [[0, 1.37, 0.165], [0.12, 1.42, 0.3], [0.12, 1.66, 0.11]], ARM], ['s', [[0, 1.37, -0.165], [-0.07, 1.13, -0.3], [0.03, 0.96, -0.15]], ARM]],
+  cheer: [...UP, ...both('s', [[0, 1.37, 0.165], [0.02, 1.58, 0.31], [0.05, 1.86, 0.28]], ARM)],
+};
+const cut = new Map();
+function pose(name, low) {
+  const k = `${name}${low}`;
+  if (!cut.has(k)) {
+    cut.set(k, POSES[name].map(([part, pts, rad, flat = 1]) => {
+      const g = sweep(pts, rad, {
+        along: low ? 1 : pts.length - 1, round: low ? 4 : (part === 't' ? 8 : 5), caps: 1, flat, hex: 0xffffff,
+      }).toNonIndexed();
+      /* the ends come to a point, and half of what makes a point is nothing */
+      const [p, n] = [g.attributes.position.array, g.attributes.normal.array];
+      const out = { part, pos: [], nor: [] };
+      for (let i = 0; i < p.length; i += 9) {
+        const same = (a, b) => Math.abs(p[i + a] - p[i + b]) + Math.abs(p[i + a + 1] - p[i + b + 1]) + Math.abs(p[i + a + 2] - p[i + b + 2]) < 2e-3;
+        if (!same(0, 3) && !same(3, 6) && !same(0, 6)) {
+          out.pos.push(...p.slice(i, i + 9));
+          out.nor.push(...n.slice(i, i + 9));
+        }
+      }
+      g.dispose();
+      return out;
+    }));
+  }
+  return cut.get(k);
+}
+const TOPS = ['dhWhite', 'dhNavy', 'dhTeal', 'dhOrange', 'dhYellow', 'dhRed', 'dhSkin', 'dhPurple', 'dhLime', 'dhSkinTan'];
+const LEGS = ['dhNavy', 'dhSkin', 'dhSkinTan', 'dhIron', 'dhPole', 'dhSkin'];
+const HAIR = ['dhIron', 'dhBark', 'dhIron', 'dhCedarDark', 'dhPot', 'dhIron', 'dhPlasterOchre'];
+const HATS = ['dhPlasterOchre', 'dhWhite', 'dhPlasterOchre', 'dhNavy', 'dhRed'];
+const SKINS = ['dhSkin', 'dhSkinTan', 'dhSkin', 'dhSkinDark'];
 
 export class Shore {
   constructor(coast, B, { low = false, fine = false, seed = 90210 } = {}) {
@@ -303,7 +353,8 @@ export class Shore {
 
   /*
    * A tree of clumps. `kind` is { leaf: [lit, deep], trunk, spread, bare (how
-   * much of it is trunk), clumps, flat }.
+   * much of it is trunk), clumps, flat, lump (how big each is), out (how far
+   * from the middle they are set) }.
    */
   tree(x, z, h, kind, near = false, y = this.coast.floor(x, z)) {
     this.trees.push({
@@ -366,6 +417,102 @@ export class Shore {
       const q = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n];
       crowd(this.B, this.R, this.coast, p, q, rows, [nx * s, nz * s], opts);
     }
+  }
+
+  /*
+   * Somebody of the ground: `name` one of POSES, facing `yaw` (radians from +x
+   * toward +z), and solid. `o` is { y, tops, legs, hats, cold } where a place has its
+   * own, and `far` for one nobody gets close to.
+   */
+  folk(x, z, yaw, name = 'stand', o = {}) {
+    const { R, low } = this;
+    const y = o.y === undefined ? this.coast.floor(x, z) : o.y;
+    const paint = {
+      h: R.pick(HAIR), s: R.pick(SKINS), t: R.pick(o.tops || TOPS), l: R.pick(o.legs || LEGS),
+    };
+    const k = R.range(0.92, 1.08);
+    const c = Math.cos(yaw) * k;
+    const s = Math.sin(yaw) * k;
+    const all = pose(name, low || Boolean(o.far));
+    all.forEach((g, n) => {
+      /* the last skin of a pose is a face: the rest are arms, which have
+       * sleeves on where it is `cold` */
+      const arm = o.cold && g.part === 's' && all.slice(n + 1).some((q) => q.part === 's');
+      const b = this.bins.of(x, z, paint[arm ? 't' : g.part]);
+      for (let i = 0; i < g.pos.length; i += 3) {
+        const [px, py, pz] = [g.pos[i], g.pos[i + 1], g.pos[i + 2]];
+        b.pos.push(x + px * c - pz * s, y + py * k, z + px * s + pz * c);
+        const [nx, ny, nz] = [g.nor[i], g.nor[i + 1], g.nor[i + 2]];
+        b.nor.push((nx * c - nz * s) / k, ny, (nx * s + nz * c) / k);
+      }
+    });
+    const h = name === 'sit' || name === 'lean' ? 0.9 : 1.7;
+    if (R.chance(o.hats === undefined ? 0.35 : o.hats)) {
+      /* a hat with a brim, which is most of what is seen of them from above */
+      const T = this.turned(x, y, z, yaw);
+      const [u, v] = name === 'sit' ? [-0.07, 0.86] : (name === 'lean' ? [-0.35, 0.78] : [0, 1.67]);
+      const m = R.pick(HATS);
+      const ring = (r, q) => Array.from({ length: 7 }, (_, i) => [(u + Math.cos(i * -0.8976) * r) * k, (v + q) * k, Math.sin(i * -0.8976) * r * k]);
+      const [a, b, c1] = [ring(0.22, -0.02), ring(0.115, 0.01), ring(0.085, 0.11)];
+      for (let i = 0; i < 7; i += 1) {
+        const j = (i + 1) % 7;
+        T.face(m, a[i], a[j], b[j], b[i]);
+        T.face(m, a[j], a[i], b[i], b[j]);
+        T.face(m, b[i], b[j], c1[j], c1[i]);
+      }
+      T.face(m, ...c1);
+    }
+    this.B.hidden(x - 0.26, y - 0.2, z - 0.26, x + 0.26, y + h * k, z + 0.26, 'wall', 'person');
+  }
+
+  /* A parked car, its nose toward `yaw`: `van` for one with a roof you could
+   * carry boards on. */
+  car(x, z, yaw, m = 'dhWhite', van = false) {
+    const y = this.coast.floor(x, z);
+    const T = this.turned(x, y, z, yaw);
+    const [l, w] = van ? [2.35, 0.95] : [2.05, 0.86];
+    const waist = van ? 1.05 : 0.86;
+    const top = van ? 2.0 : 1.42;
+    T.box(m, -l, 0.3, -w, l, waist, w);
+    /* the glass house: raked at the nose, and less so at the tail */
+    const a0 = -l + (van ? 0.06 : 0.35);
+    const a1 = -l + (van ? 0.16 : 0.75);
+    const b0 = l - (van ? 0.75 : 1.05);
+    const b1 = l - (van ? 1.25 : 1.75);
+    const n = w - 0.05;
+    const q = w - 0.18;
+    T.face('dhWindow', [a0, waist, n], [b0, waist, n], [b1, top, q], [a1, top, q]);
+    T.face('dhWindow', [b0, waist, -n], [a0, waist, -n], [a1, top, -q], [b1, top, -q]);
+    T.face('dhWindow', [b0, waist, n], [b0, waist, -n], [b1, top, -q], [b1, top, q]);
+    T.face(van ? m : 'dhWindow', [a0, waist, -n], [a0, waist, n], [a1, top, q], [a1, top, -q]);
+    T.box(m, a1 - 0.05, top - 0.02, -q - 0.04, b1 + 0.06, top + 0.08, q + 0.04);
+    for (const s of [-1, 1]) {
+      for (const u of [(a0 + b0) / 2 - 0.05, van ? a0 + 0.5 : a0 + 0.3]) {
+        const k = s * (n - 0.02);
+        const j = s * (q + 0.02);
+        const p = [[u, waist, k], [u + 0.12, waist, k], [u + 0.12, top, j], [u, top, j]];
+        T.face(m, ...(s > 0 ? p : p.reverse()));
+      }
+      T.pane('dhIron', s > 0 ? '+v' : '-v', w, -l, 0.24, l, 0.42, 0.02);
+    }
+    T.pane('dhYellow', '+u', l, -w + 0.1, 0.58, -w + 0.4, 0.76, 0.02);
+    T.pane('dhYellow', '+u', l, w - 0.4, 0.58, w - 0.1, 0.76, 0.02);
+    T.pane('dhRed', '-u', l, -w + 0.06, 0.6, -w + 0.3, 0.78, 0.02);
+    T.pane('dhRed', '-u', l, w - 0.3, 0.6, w - 0.06, 0.78, 0.02);
+    const sides = this.low ? 6 : 12;
+    for (const u of [-l + 0.72, l - 0.72]) {
+      for (const s of [-1, 1]) {
+        const v = s * (w + 0.03);
+        const rim = Array.from({ length: sides }, (_, i) => {
+          const a = (i / sides) * Math.PI * 2 * s;
+          return [u + Math.cos(a) * 0.34, 0.34 + Math.sin(a) * 0.34, v];
+        });
+        T.face('dhIron', ...rim);
+        T.face('dhMetal', ...rim.map(([a, b]) => [u + (a - u) * 0.5, 0.34 + (b - 0.34) * 0.5, v + s * 0.02]));
+      }
+    }
+    this.solid(x, z, l, w, yaw, y, y + top, 'car');
+    return { T, top };
   }
 
   /*
@@ -505,9 +652,9 @@ export class Shore {
       for (let i = 0; i < n; i += 1) {
         const a = t.seed * 6.28 + i * 2.4;
         const up = n === 1 ? 0 : (i / (n - 1)) * 1.3 - 0.62;
-        const out = n === 1 ? 0 : r * 0.55 * Math.sqrt(Math.max(0, 1 - up * up));
+        const out = n === 1 ? 0 : r * (k.out || 0.55) * Math.sqrt(Math.max(0, 1 - up * up));
         const c = [mid[0] + Math.cos(a) * out, mid[1] + up * high * 0.66, mid[2] + Math.sin(a) * out];
-        const s = n === 1 ? r : r * (0.62 + 0.14 * ((i * 3) % 4) * 0.33);
+        const s = n === 1 ? r : r * (((near && k.lump) || 0.62) + 0.14 * ((i * 3) % 4) * 0.33);
         const sy = n === 1 ? high : Math.min(high, s * (k.flat || 0.86));
         const src = (near ? clumpBlob(Math.floor(t.seed * 97 + i * 3) % 8) : far);
         const p = src.attributes.position;
@@ -543,4 +690,287 @@ export class Shore {
     this.drawTrees(low);
     this.bins.give(kit);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Cliffs                                                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * THE LINE A HEIGHT MAKES. `g(x, z)` over the box, looked at every `st`
+ * metres, cut where it is nought: lists of [x, z], each the way that has the
+ * low ground on the side strata() calls out.
+ */
+export function contour(g, [x0, x1, z0, z1], st) {
+  const nx = Math.floor((x1 - x0) / st) + 1;
+  const nz = Math.floor((z1 - z0) / st) + 1;
+  const V = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      V[j * nx + i] = g(x0 + i * st, z0 + j * st) || 1e-6;
+    }
+  }
+  const at = new Map();
+  const next = new Map();
+  const cross = (i, j, p, q, key) => {
+    const a = V[j * nx + i];
+    const b = V[q * nx + p];
+    if (a > 0 === b > 0) {
+      return null;
+    }
+    const t = a / (a - b);
+    at.set(key, [x0 + (i + (p - i) * t) * st, z0 + (j + (q - j) * t) * st]);
+    return key;
+  };
+  for (let j = 0; j + 1 < nz; j += 1) {
+    for (let i = 0; i + 1 < nx; i += 1) {
+      const e = [
+        cross(i, j, i + 1, j, (j * nx + i) * 2), cross(i + 1, j, i + 1, j + 1, (j * nx + i + 1) * 2 + 1),
+        cross(i, j + 1, i + 1, j + 1, ((j + 1) * nx + i) * 2), cross(i, j, i, j + 1, (j * nx + i) * 2 + 1),
+      ].filter((k) => k !== null);
+      for (let k = 0; k + 1 < e.length; k += 2) {
+        const [p, q] = [at.get(e[k]), at.get(e[k + 1])];
+        /* the high ground lies against (dz, -dx) */
+        let up = 0;
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          const v = V[(j + b) * nx + i + a];
+          up += v * ((x0 + (i + a) * st - p[0]) * (q[1] - p[1]) - (z0 + (j + b) * st - p[1]) * (q[0] - p[0]));
+        }
+        const [s, t] = up < 0 ? [e[k], e[k + 1]] : [e[k + 1], e[k]];
+        next.set(s, t);
+      }
+    }
+  }
+  const ends = new Set(next.values());
+  const out = [];
+  for (const pass of [0, 1]) {
+    for (const k of [...next.keys()]) {
+      if (!next.has(k) || (pass === 0 && ends.has(k))) {
+        continue;
+      }
+      const line = [at.get(k)];
+      let q = k;
+      while (next.has(q)) {
+        const r = next.get(q);
+        next.delete(q);
+        line.push(at.get(r));
+        q = r;
+      }
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/* How far each corner of a grid is from the lines, up to `most`. */
+export function offLine(g, lines, most) {
+  const D = new Float32Array(g.nx * g.nz).fill(most);
+  for (const line of lines) {
+    for (let k = 0; k + 1 < line.length; k += 1) {
+      const [ax, az] = line[k];
+      const [bx, bz] = line[k + 1];
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx) - most - g.x0) / g.step));
+      const i1 = Math.min(g.nx - 1, Math.floor((Math.max(ax, bx) + most - g.x0) / g.step));
+      const j0 = Math.max(0, Math.ceil((Math.min(az, bz) - most - g.z0) / g.step));
+      const j1 = Math.min(g.nz - 1, Math.floor((Math.max(az, bz) + most - g.z0) / g.step));
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+      for (let j = j0; j <= j1; j += 1) {
+        for (let i = i0; i <= i1; i += 1) {
+          const x = g.x0 + i * g.step;
+          const z = g.z0 + j * g.step;
+          const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
+          const d = Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+          const o = j * g.nx + i;
+          if (d < D[o]) {
+            D[o] = d;
+          }
+        }
+      }
+    }
+  }
+  return D;
+}
+
+/* A flat face through `pts`, the side toward `way` its front. */
+function plate(b, pts, way) {
+  const [a, d, e] = pts;
+  const n = [
+    (d[1] - a[1]) * (e[2] - a[2]) - (d[2] - a[2]) * (e[1] - a[1]),
+    (d[2] - a[2]) * (e[0] - a[0]) - (d[0] - a[0]) * (e[2] - a[2]),
+    (d[0] - a[0]) * (e[1] - a[1]) - (d[1] - a[1]) * (e[0] - a[0]),
+  ];
+  const s = n[0] * way[0] + n[1] * way[1] + n[2] * way[2] < 0 ? -1 : 1;
+  const l = (Math.hypot(...n) || 1) * s;
+  for (let i = 1; i + 1 < pts.length; i += 1) {
+    const t = s > 0 ? [a, pts[i], pts[i + 1]] : [a, pts[i + 1], pts[i]];
+    for (const p of t) {
+      b.pos.push(p[0], p[1], p[2]);
+      b.nor.push(n[0] / l, n[1] / l, n[2] / l);
+    }
+  }
+}
+
+/*
+ * A CLIFF IN BEDS. A grid of heights cannot hold a face that is sheer, so one
+ * is built, in front of a step in the ground: block by block along `line`, and
+ * up each block its beds of rock, the hard ones out over the soft. Every joint
+ * and ledge is an edge, so the pen finds them all.
+ *
+ * `o` is { beds: [{ y0, y1, out, m, lid }], foot(x, z), top(x, z), wide: [lo,
+ * hi], deep, jut (how far one block stands out from the next), sway (and how
+ * far a run of them does), lean (how far back it goes a metre up), lid (what
+ * the top is), keep(x, z), warp(x, z) (how much the beds rise and fall), bite(x,
+ * z) (how far it is eaten back there, metres) }. Returns its blocks: { x, z, nx,
+ * nz, out, y0, y1, w, yaw }.
+ */
+export function strata(S, line, o) {
+  const { R } = S;
+  const deep = o.deep || 6;
+  const V = [line[0]];
+  let want = R.range(...o.wide);
+  let gone = 0;
+  for (let k = 0; k + 1 < line.length; k += 1) {
+    const [ax, az] = line[k];
+    const [bx, bz] = line[k + 1];
+    const l = Math.hypot(bx - ax, bz - az);
+    while (gone + l >= want) {
+      const t = (want - gone) / l;
+      V.push([ax + (bx - ax) * t, az + (bz - az) * t]);
+      want += R.range(...o.wide);
+    }
+    gone += l;
+  }
+  V.push(line[line.length - 1]);
+  const made = [];
+  let along = 0;
+  for (let k = 0; k + 1 < V.length; k += 1) {
+    const [a, b] = [V[k], V[k + 1]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    along += l;
+    const x = (a[0] + b[0]) / 2;
+    const z = (a[1] + b[1]) / 2;
+    const jut = R.range(0, o.jut || 0) + (o.sway || 0) * Math.sin(along * 0.11) * Math.sin(along * 0.037 + 1);
+    const nip = R.range(-0.3, 0.3);
+    if (l < 0.4 || (o.keep && !o.keep(x, z))) {
+      made.push(null);
+      continue;
+    }
+    const tx = (b[0] - a[0]) / l;
+    const tz = (b[1] - a[1]) / l;
+    const foot = Math.min(o.foot(a[0], a[1]), o.foot(b[0], b[1])) - 1.4;
+    const top = o.top(x, z);
+    const beds = [];
+    const up = (o.warp ? o.warp(x, z) : 0) + (nip > 0.22 ? 0.4 : 0);
+    const bite = o.bite ? o.bite(x, z) : 0;
+    for (const q of o.beds) {
+      const y0 = Math.max(foot, q.y0 + up);
+      const y1 = Math.min(top, q.y1 + up);
+      if (y1 - y0 > 0.25) {
+        beds.push({
+          ...q, m: bite > 1.5 ? o.dark || q.m : q.m, y0, y1, out: q.out + jut + R.range(-0.18, 0.18) - (R.chance(0.09) ? 1 : 0) - (o.lean || 0) * (y0 - foot) - bite,
+        });
+      }
+    }
+    made.push({
+      a, b, x, z, nx: tz, nz: -tx, tx, tz, y0: foot, y1: beds.length ? beds[beds.length - 1].y1 : foot, beds, w: l, yaw: Math.atan2(tz, tx),
+    });
+  }
+  const give = [];
+  made.forEach((p, k) => {
+    if (!p || !p.beds.length) {
+      return;
+    }
+    const at = (e, u, y) => [e[0] + p.nx * u, y, e[1] + p.nz * u];
+    let sum = 0;
+    let tall = 0;
+    p.beds.forEach((q, i) => {
+      const bin = S.bins.of(p.x, p.z, q.m);
+      plate(bin, [at(p.a, q.out, q.y0), at(p.b, q.out, q.y0), at(p.b, q.out, q.y1), at(p.a, q.out, q.y1)], [p.nx, 0, p.nz]);
+      const over = p.beds[i + 1];
+      const back = over ? over.out - 0.3 : -deep;
+      if (!over || over.out < q.out - 0.04) {
+        plate(S.bins.of(p.x, p.z, over ? q.lid || q.m : o.lid || q.lid || q.m), [at(p.a, q.out, q.y1), at(p.b, q.out, q.y1), at(p.b, back, q.y1), at(p.a, back, q.y1)], [0, 1, 0]);
+      }
+      const under = p.beds[i - 1];
+      if (under && under.out < q.out - 0.04) {
+        plate(bin, [at(p.a, q.out, q.y0), at(p.b, q.out, q.y0), at(p.b, under.out - 0.3, q.y0), at(p.a, under.out - 0.3, q.y0)], [0, -1, 0]);
+      }
+      /* a side, where the next block does not stand against it */
+      for (const s of [-1, 1]) {
+        const o2 = made[k + s];
+        const e = s < 0 ? p.a : p.b;
+        if (o2) {
+          const bend = (p.nx * o2.tx + p.nz * o2.tz) * s;
+          const m = o2.beds.find((v) => v.y0 <= q.y0 + 0.5 && v.y1 >= q.y1 - 0.5);
+          if (m && m.out >= q.out - 0.02 && bend > -0.02) {
+            continue;
+          }
+        }
+        plate(bin, [at(e, q.out, q.y0), at(e, -deep, q.y0), at(e, -deep, q.y1), at(e, q.out, q.y1)], [p.tx * s, 0, p.tz * s]);
+      }
+      sum += q.out * (q.y1 - q.y0);
+      tall += q.y1 - q.y0;
+    });
+    const out = sum / tall;
+/* solid: the ground is behind it, so a row of boxes along the face */
+    const n = Math.max(1, Math.round(p.w / 3.4));
+    const thick = Math.min(out + deep, 4.6);
+    const hw = p.w / n / 2;
+    const ex = (Math.abs(p.tx) * hw + Math.abs(p.nx) * (thick / 2)) * 0.94;
+    const ez = (Math.abs(p.tz) * hw + Math.abs(p.nz) * (thick / 2)) * 0.94;
+    for (let i = 0; i < n; i += 1) {
+      const u = -p.w / 2 + hw * (2 * i + 1);
+      const v = out - thick / 2;
+      const [cx, cz] = [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v];
+      S.B.hidden(cx - ex, p.y0, cz - ez, cx + ex, p.y1, cz + ez, 'wall', 'cliff');
+    }
+    give.push({ ...p, out, near: Boolean(o.near), rim: Boolean(o.rim) });
+  });
+  return give;
+}
+
+/*
+ * A BLOCK THAT CAME DOWN, half `w` by half `d` and `h` high, its foot at y:
+ * as many flat faces as it has corners, squarer the nearer `square` is to one.
+ */
+export function fallen(S, x, y, z, w, h, d, yaw, m, { square = 0.6, tilt = 0.12, lid = null, solid = true, sides = 0 } = {}) {
+  const { R } = S;
+  const n = sides || (S.low ? 5 : 7);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const lx = R.range(-tilt, tilt);
+  const lz = R.range(-tilt, tilt);
+  const spin = R.range(0, 6.28);
+  const arm = Array.from({ length: n }, (_, i) => {
+    const a = spin + ((i + R.range(-0.25, 0.25)) / n) * Math.PI * 2;
+    const [p, q] = [Math.cos(a), Math.sin(a)];
+    const r = (1 - square + square / Math.max(Math.abs(p), Math.abs(q))) * R.range(0.86, 1.04);
+    return [p * r * w, q * r * d];
+  });
+  const rise = arm.map(() => R.range(-0.09, 0.05) * h);
+  const rings = [[-0.35, 0.9], [0.22, 1], [0.76, 0.93], [1, 0.7]].map(([v, k]) => arm.map(([u, t], i) => {
+    const e = v * h + (v > 0.3 ? rise[i] : 0);
+    const [px, pz] = [u * k, t * k];
+    return [x + px * c - pz * s + e * lx, y + e + px * lx * 0.6 + pz * lz * 0.6, z + px * s + pz * c + e * lz];
+  }));
+  const b = S.bins.of(x, z, m);
+  for (let k = 0; k + 1 < rings.length; k += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const j = (i + 1) % n;
+      const p = rings[k][i];
+      const q = rings[k][j];
+      const way = [(p[0] + q[0]) / 2 - x, 0.3 * h * k, (p[2] + q[2]) / 2 - z];
+      plate(b, [p, q, rings[k + 1][j], rings[k + 1][i]], way);
+    }
+  }
+  const t = rings[3];
+  const mid = [0, 1, 2].map((i) => t.reduce((v, p) => v + p[i], 0) / n);
+  const q = S.bins.of(x, z, lid || m);
+  for (let i = 0; i < n; i += 1) {
+    plate(q, [mid, t[i], t[(i + 1) % n]], [0, 1, 0]);
+  }
+  if (solid) {
+    S.solid(x, z, w * 0.86, d * 0.86, yaw, y - 0.35 * h, y + h * 0.95, 'rock');
+  }
+  return y + h;
 }

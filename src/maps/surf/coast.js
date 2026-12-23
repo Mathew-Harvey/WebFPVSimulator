@@ -75,6 +75,11 @@ export const LOOK = {
   crag: 1.3,
   /* how big its patches are */
   patch: 900,
+  /* a town out there (farMesh, below): its walls and its roofs */
+  town: [0xfff4e2, 0xc8643c],
+  /* how high the sand goes out there, in metres, for a beach that runs on
+   * past where a quad can reach */
+  farSand: 0,
 };
 
 const HILL = (I, low) => `
@@ -153,8 +158,12 @@ const AWAY = () => `
     c = mix( c, c * vec3( 0.7, 0.78, 0.84 ), 0.7 * dhE( -0.19 - cut, 0.02 ) );
     c = mix( c, c * vec3( 1.24, 1.2, 1.02 ), 0.75 * dhE( cut - 0.08, 0.02 ) );
     vec3 rock = mix( uFar[ 7 ], uFar[ 6 ], dhE( n2.g - 0.5, 0.03 ) );
-    c = mix( c, rock * ( 0.82 + 0.3 * smoothstep( -0.15, 0.15, gully ) ), dhE( st - uFarAt.w, 0.04 ) );`;
-const FACES = `  {
+    c = mix( c, rock * ( 0.82 + 0.3 * smoothstep( -0.15, 0.15, gully ) ), dhE( st - uFarAt.w, 0.04 ) );
+    vec3 shore = mix( uInk[ 9 ], uInk[ 8 ], dhE( n2.g * 0.7 + n1.r * 0.3 - 0.42, 0.03 ) );
+    c = mix( c, shore, dhE( uFarAt2.y * ( 0.75 + 0.5 * n1.g ) - vDhAt.y, 0.3 ) * step( 0.01, uFarAt2.y ) );
+    /* a wall or a roof of the far town is its own paint and none of that */
+    c = mix( c, vDhAt.z > 1.5 ? uTown[ 1 ] : uTown[ 0 ] * ( vDhAt.z > 0.75 ? 1.0 : 0.36 ), step( 0.25, vDhAt.z ) );`;
+const FACES = `  if ( vDhAt.z < 0.25 ) {
     ${RELIEF}
     vec3 way = vec3( rel.r * 2.0 - 1.0, 0.0, rel.g * 2.0 - 1.0 );
     way.y = sqrt( max( 0.04, 1.0 - dot( way, way ) ) );
@@ -362,6 +371,7 @@ uniform sampler2D uCover;
 uniform vec4 uCoverAt;
 uniform vec3 uInk[ ${INKS.length} ];
 uniform vec3 uFar[ ${FARS.length} ];
+uniform vec3 uTown[ 2 ];
 uniform vec4 uCoast;
 uniform vec4 uBand;
 uniform vec4 uFarAt;
@@ -377,10 +387,11 @@ uniform vec3 uReliefSun;
       uCoverAt: { value: new THREE.Vector4(C.x0, C.z0, 1 / (C.nx * C.step), 1 / (C.nz * C.step)) },
       uInk: { value: list(INKS, L.near, LOOK.near) },
       uFar: { value: list(FARS, L.far, LOOK.far) },
+      uTown: { value: L.town.map((hex) => new THREE.Color(hex)) },
       uCoast: { value: new THREE.Vector4(L.bare, L.wet, L.strand || 0, L.sandWet === undefined ? 0.9 : L.sandWet) },
       uBand: { value: new THREE.Vector4(1 / L.band, L.banded, 0, 0) },
       uFarAt: { value: new THREE.Vector4(L.woods[0], L.woods[1] - L.woods[0], L.tops, L.crag) },
-      uFarAt2: { value: new THREE.Vector4(L.patch, 0, 0, 0) },
+      uFarAt2: { value: new THREE.Vector4(L.patch, L.farSand, 0, 0) },
       uRelief: { value: relief && relief.texture },
       uReliefAt: { value: relief && relief.at },
       uReliefSun: { value: new THREE.Vector3(...sun).normalize() },
@@ -555,8 +566,68 @@ export function landMeshes(ground, mat, { low = false, cast = true } = {}) {
   return group;
 }
 
+/*
+ * A TOWN IN THE FAR LAND. A house past WARP has to be squeezed as the ground
+ * it stands on is, or the ground is drawn over it. So a town out there is
+ * triangles of the far land's own mesh and its paint knows them by the third
+ * number of a corner: a half for a window, one for a wall, two for a roof. `town` is [{ x, z, w, d,
+ * yaw, h }]: where, half its sides, how it is turned, how high its walls are.
+ */
+function farTown(town, high, low) {
+  const pos = [];
+  const nor = [];
+  const at = [];
+  const tri = (k, a, b, c) => {
+    const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...c).sub(new THREE.Vector3(...a))).normalize();
+    for (const p of [a, b, c]) {
+      pos.push(...p);
+      nor.push(n.x, n.y, n.z);
+      at.push(0, 0, k, 0);
+    }
+  };
+  for (const o of town) {
+    const c = Math.cos(o.yaw);
+    const s = Math.sin(o.yaw);
+    const y = high(o.x, o.z);
+    const p = (u, h, v) => [o.x + u * c - v * s, h, o.z + u * s + v * c];
+    const foot = y - 4;
+    const top = y + o.h;
+    const ridge = top + o.d * 0.5;
+    const { w, d } = o;
+    const e = 0.5;
+    for (const q of [1, -1]) {
+      const a = p(-w * q, foot, d * q);
+      const b = p(w * q, foot, d * q);
+      const g = p(w * q, top, d * q);
+      const f = p(-w * q, top, d * q);
+      tri(1, a, b, g);
+      tri(1, a, g, f);
+      const i = p(w * q, foot, -d * q);
+      const j = p(w * q, top, -d * q);
+      tri(1, b, i, j);
+      tri(1, b, j, g);
+      tri(1, g, j, p(w * q, ridge, 0));
+      const r0 = p(-(w + e) * q, top - 0.2, (d + e) * q);
+      const r1 = p((w + e) * q, top - 0.2, (d + e) * q);
+      const r2 = p((w + e) * q, ridge, 0);
+      const r3 = p(-(w + e) * q, ridge, 0);
+      tri(2, r0, r1, r2);
+      tri(2, r0, r2, r3);
+      /* a row of windows a floor, run together as they are from there */
+      for (let h = 1; !low && h < o.h - 1; h += 3) {
+        const v = d + 0.06;
+        const m = [p(-w * 0.72 * q, y + h, v * q), p(w * 0.72 * q, y + h, v * q), p(w * 0.72 * q, y + h + 1.1, v * q), p(-w * 0.72 * q, y + h + 1.1, v * q)];
+        tri(0.5, m[0], m[1], m[2]);
+        tri(0.5, m[0], m[2], m[3]);
+      }
+    }
+  }
+  return { pos, nor, at };
+}
+
 /* The land out to the hills behind. Its corners under the near grids are
- * dropped below them, so the two meet and never cross. */
+ * dropped below them, so the two meet and never cross. `ground.town` is a
+ * town of it, where a coast has one. */
 export function farMesh(data, ground, mat, low, relief) {
   const d = data.far;
   if (!d) {
@@ -616,10 +687,24 @@ export function farMesh(data, ground, mat, low, relief) {
       idx.push(a, c, b, b, c, e);
     }
   }
+  let [ps, ns, as] = [pos, nor, at];
+  if (ground.town && ground.town.length) {
+    const t = farTown(ground.town, (x, z) => Math.max(1, relief.high(x, z)), low);
+    for (let i = 0; i < t.pos.length / 3; i += 1) {
+      idx.push(nx * nz + i);
+    }
+    const both = (a, b) => {
+      const out = new Float32Array(a.length + b.length);
+      out.set(a);
+      out.set(b, a.length);
+      return out;
+    };
+    [ps, ns, as] = [both(pos, t.pos), both(nor, t.nor), both(at, t.at)];
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('dhAt', new THREE.BufferAttribute(at, 4));
+  geo.setAttribute('position', new THREE.BufferAttribute(ps, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(ns, 3));
+  geo.setAttribute('dhAt', new THREE.BufferAttribute(as, 4));
   geo.setIndex(idx);
   const m = new THREE.Mesh(geo, mat);
   m.name = 'away';

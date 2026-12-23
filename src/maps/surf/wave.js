@@ -431,6 +431,16 @@ export const SET = [
  *   bow      how far the crest hangs back at a hundred metres, and from where
  *   pitch crumble   the handles of its two kinds of slice
  *   step     the stair in its face, or nothing
+ * and of who rides it (../../game/surfmodel.js, ../../game/surfbot.js):
+ *   lift     the fastest its lip throws anybody up, m/s, or 0 for as ever
+ *   panel    what its judges came to see, a kind of move and how much more it
+ *            is worth here than it is at Ryujin Point: the barrel at a slab,
+ *            the drop on a mountain
+ *   bots     what the surfers out there do otherwise than at Ryujin Point
+ * A size may have two more of its own, for the board that is taken out on it:
+ *   glide    how much of a hull's drag is left: a wave the height of a house
+ *            is ridden on something long, narrow and weighted
+ *   rope     how fast over the water the ski whips them in, m/s
  */
 export const RYUJIN = {
   id: 'surf',
@@ -449,6 +459,9 @@ export const RYUJIN = {
   pitch: PITCH,
   crumble: CRUMBLE,
   step: null,
+  lift: 0,
+  panel: null,
+  bots: null,
 };
 /* How far down the line from the start of it the rope is taken. */
 export const TOW_IN = 34;

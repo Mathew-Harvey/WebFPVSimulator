@@ -125,6 +125,20 @@ export const MATERIALS = {
   dhSiding: { c: 0xdcd2bc, tint: 0x746c88 },
   dhSidingBlue: { c: 0x8fb0c4, tint: 0x465a7c },
   dhBasalt: { c: 0x4c4850, tint: 0x2a2638 },
+  /* the golden rock under an old fort, and what has fallen off it */
+  dhRockSand: { c: 0xd2a56c, tint: 0x6a4c5e },
+  dhSandstone: { c: 0xc4a87e, tint: 0x5c4a5e },
+  /* and who is on them, who are not all the one colour */
+  dhSkinTan: { c: 0xc88a5c, tint: 0x6e4258 },
+  dhSkinDark: { c: 0x8a5638, tint: 0x44283c },
+  /* beds of mudstone, wet at the foot and iron stained above, and the weed
+   * that hangs off the edge of it */
+  dhShale: { c: 0x6b6764, tint: 0x33304a },
+  dhShaleDeep: { c: 0x474549, tint: 0x232136 },
+  dhShaleTan: { c: 0x9d8a6c, tint: 0x4e4052 },
+  dhShalePale: { c: 0xb3aa9a, tint: 0x5e5870 },
+  dhKelp: { c: 0x7a6426, tint: 0x3a2c38 },
+  dhPool: { c: 0x7f9ba6, tint: 0x3c4c66, noCast: true },
   /* THE RACE: tape, flags, banners, nets, kit */
   dhTape: { c: 0xf0e8d8, tint: 0x8a83a8, noCast: true },
   dhTapeRed: { c: 0xe0383a, tint: 0x6a3456, noCast: true },

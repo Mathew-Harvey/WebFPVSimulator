@@ -27,6 +27,32 @@
 
 const clamp = (v, a, b) => (v < a ? a : (v > b ? b : v));
 
+/*
+ * HOW A WAVE IS SURFED, where nothing is said of it. A spot has its own where
+ * its wave wants another line (`bots` in ../maps/surf/spots.js): what is a
+ * long look ahead at a point is past the end of a slab.
+ *   look    how far down the line it reads, metres: a barrel worth waiting for
+ *           is one there is this much of
+ *   end     how much of the wave is the end of it, and `last` where the last
+ *           move is made
+ *   jump    how often it goes off the lip
+ *   deep    how far back under it sits, on top of what its skill dares
+ *   slow    how slow it lets the board go waiting for the lip, of the wave's
+ *           own speed: slower than the water comes up it and it is carried
+ *           over the falls
+ *   lead    how long before the top it starts to come round, seconds. Without
+ *           it is a height, which on a wave the size of a block of flats was
+ *           the bottom of it: they went up and down in the one breath
+ *   clear   how far ahead of the lip it has to be to go over the back
+ *   turn    how far ahead of the lip it lets itself get before it cuts back
+ *   top     how high it takes a turn
+ *   late    how much later it lets go of the rope
+ *   drop    how long it gives itself to get to the bottom, seconds
+ */
+const WAY = {
+  look: 44, end: 40, last: 62, jump: 0.34, deep: 0, slow: 0, lead: 0, clear: 9, turn: -2.2, top: 0, late: 0, drop: 2.2,
+};
+
 export class SurfBot {
   constructor(skill = 0.8, seed = 1) {
     this.skill = skill;
@@ -52,6 +78,15 @@ export class SurfBot {
     this.bored = 0;
   }
 
+  /* How this wave is surfed. */
+  way(bots) {
+    if (this.bots !== bots || !this.W) {
+      this.bots = bots;
+      this.W = { ...WAY, ...bots };
+    }
+    return this.W;
+  }
+
   to(what) {
     this.what = what;
     this.for = 0;
@@ -62,13 +97,14 @@ export class SurfBot {
   think(m, dt, t) {
     const { st, skill } = this;
     const B = m.brk;
+    const W = this.way(B.spot.bots);
     this.for += dt;
     st.steer = 0;
     st.drive = 0;
     st.stall = 0;
     st.pop = false;
     if (m.state === 'tow') {
-      st.drive = m.ph > this.goAt ? 1 : 0;
+      st.drive = m.ph > this.goAt + W.late ? 1 : 0;
       this.what = 'drop';
       this.for = 0;
       return st;
@@ -92,12 +128,11 @@ export class SurfBot {
       return st;
     }
     const pit = B.lineAt(m.k, m.z + 9)[2];
-    const pit2 = B.lineAt(m.k, m.z + 26)[2];
-    const far = B.lineAt(m.k, m.z + 44)[2];
+    const far = B.lineAt(m.k, m.z + W.look)[2];
     const { ph } = m;
-    const end = m.z > B.zOut - 40;
+    const end = m.z > B.zOut - W.end;
     /* somewhere to be: how near the lip, for what it is doing */
-    if (this.what === 'drop' && (m.high < 0.16 || this.for > 2.2)) {
+    if (this.what === 'drop' && (m.high < 0.16 || this.for > W.drop)) {
       this.to('up');
     }
     if (this.what !== 'tube' && this.what !== 'drop' && pit > 0.62 && far > 0.6 && ph > -1.8 && !end && this.bored <= 0) {
@@ -121,7 +156,7 @@ export class SurfBot {
     if (this.what === 'out' && ph < 0.05) {
       this.to('down');
     }
-    if ((this.what === 'up' || this.what === 'down') && ph < -2.2 && m.fz > 0) {
+    if ((this.what === 'up' || this.what === 'down') && ph < W.turn && m.fz > 0) {
       this.to('cut');
     }
     switch (this.what) {
@@ -130,9 +165,9 @@ export class SurfBot {
         st.drive = 1;
         break;
       case 'up': {
-        const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill;
+        const top = ph > 0.05 ? 0.6 : 0.84 + 0.08 * skill + W.top;
         st.steer = m.trim(1.3, 0);
-        if (m.high > top - m.climb * 0.045) {
+        if (m.high > top - m.climb * (W.lead ? Math.min(0.045, W.lead / m.h) : 0.045)) {
           this.to('down');
         }
         break;
@@ -153,8 +188,8 @@ export class SurfBot {
         st.pop = skill > 0.55 && ph > -1.1 && m.rel < 17 && m.high < 0.52;
         if (m.high < 0.3 || (this.for > 1.6 && m.high < 0.45)) {
           /* the last of the wave is there to be hit */
-          const last = m.z > B.zOut - 62 && !this.sent && skill > 0.5;
-          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < 0.34);
+          const last = m.z > B.zOut - W.last && !this.sent && skill > 0.5;
+          const jump = ph < -0.7 && pit < 0.5 && skill > 0.4 && (last || this.rnd() < W.jump);
           this.sent = this.sent || (jump && last);
           this.to(jump ? 'air' : 'up');
         }
@@ -172,13 +207,14 @@ export class SurfBot {
         }
         break;
       case 'tube': {
-        const deep = 0.55 + 0.6 * skill;
+        const deep = 0.55 + 0.6 * skill + W.deep;
         /* a small wave is waited for by all but stopping; a big one runs over
          * anybody who does */
         const big = B.size.h > 14;
-        const slow = big ? 11.5 : 6;
+        const least = W.slow * B.speed || 11.5;
+        const slow = W.slow || big ? least : 6;
         const want = clamp((deep - ph) * 0.9, -1, 1);
-        st.stall = m.rel > (ph < -0.6 ? slow : 11.5) ? clamp(want * (big ? 1 : 2), 0, 1) : 0;
+        st.stall = m.rel > (ph < -0.6 ? slow : least) ? clamp(want * (big ? 1 : 2), 0, 1) : 0;
         st.drive = clamp(-want * 2, 0, 1);
         st.steer = m.trim(ph > 0 ? 0.3 : 0.4, 0);
         break;
@@ -187,7 +223,7 @@ export class SurfBot {
         st.drive = 1;
         st.steer = m.trim(0.36, 0);
     }
-    if (end && m.z > B.zOut - 18 && this.what !== 'tube') {
+    if (end && m.z > B.zOut - 18 && this.what !== 'tube' && ph < W.clear) {
       /* the end of it: up, and over the back */
       st.steer = 1;
       st.stall = m.high > 0.7 ? 1 : 0;

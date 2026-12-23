@@ -8,7 +8,11 @@
  *
  * `list` is [{ kind, x, z, yaw, paint, roam }]: `kind` one of KINDS, `yaw` the
  * way its bow points (radians from +x toward +z), `paint` which of its colours,
- * `roam` { r, speed } for one that goes round and round about its place.
+ * `roam` { r, speed } for one that goes round and round about its place, `fly`
+ * how high up it does it, for a gull.
+ *
+ * And one that is not a boat: { kind: 'folk', people, at: [x, z] } is a crowd
+ * seen from across the water (folkOf, below), `people` the place's own list.
  *
  * FOR THE LATENCY RULE: one draw a kind and colour, however many there are,
  * and two looks at the sea for every fourth boat a frame.
@@ -212,6 +216,46 @@ const KINDS = {
       return P.bake();
     },
   },
+  /* A rescue boat: a fat tube round a hard floor, a console and two aboard. */
+  rib: {
+    size: [6.6, 2.7, 2.3],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      const [tube, trim] = [[C.orange, C.dark], [C.grey, C.red], [C.dark, C.yellow], [C.red, C.white]][paint % 4];
+      const side = (z) => [[-3.1, 0.42, z], [-1, 0.42, z], [1.2, 0.5, z], [2.5, 0.72, z * 0.62], [3.15, 0.92, 0]];
+      for (const z of [-1.02, 1.02]) {
+        P.tube(tube, side(z), [0.2, 0.33, 0.33, 0.3, 0.25], { round: 10, along: 12 });
+        P.tube(trim, side(z).map(([x, y, q]) => [x * 1.01, y + 0.02, q * 1.31]), 0.055, { round: 5, along: 12 });
+      }
+      P.add(block(5.2, 0.3, 1.9, 0.1, C.dark), [-0.5, 0.16, 0]);
+      P.add(block(1.5, 0.3, 1.1, 0.12, C.dark), [2.1, 0.34, 0]);
+      P.add(block(0.8, 1, 0.75, 0.08, C.white), [0.2, 0.8, 0]);
+      P.add(block(0.06, 0.5, 0.7, 0.02, C.glass), [0.5, 1.5, 0]);
+      P.add(block(1.1, 0.5, 0.5, 0.1, C.dark), [-0.9, 0.55, 0]);
+      P.tube(C.steel, [[-2.6, 0.5, -0.8], [-2.6, 2, -0.75], [-2.6, 2, 0.75], [-2.6, 0.5, 0.8]], 0.05, { round: 5, along: 9 });
+      P.add(block(0.55, 1, 0.5, 0.1, C.dark), [-3.2, 0.7, 0]);
+      hand(P, -0.3, 0.32, 0, 0, 1 + paint, low);
+      hand(P, -1.7, 0.32, 0.5, 1.2, 4 + paint, low);
+      if (!low) {
+        hand(P, 1.5, 0.45, -0.3, -0.8, 6 + paint, low, true);
+      }
+      return P.bake();
+    },
+  },
+  /* A gull on the wind: `fly` in its list is how high. */
+  gull: {
+    size: [0.1, 0.1, 0.1],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      P.tube(C.white, [[-0.36, 0, 0], [-0.05, 0, 0], [0.22, 0.02, 0], [0.34, 0.03, 0]], [0.03, 0.1, 0.085, 0.03], { round: 7, along: 5 });
+      P.tube(C.yellow, [[0.33, 0.03, 0], [0.42, 0.01, 0]], [0.025, 0.01], { round: 4, along: 1 });
+      for (const z of [-1, 1]) {
+        P.tube(paint % 2 ? C.grey : C.steel, [[0.04, 0.04, z * 0.05], [0.12, 0.2, z * 0.42], [-0.02, 0.12, z * 0.78]], [0.11, 0.1, 0.06], { round: 6, along: 5, flat: 0.22 });
+        P.tube(C.dark, [[-0.02, 0.12, z * 0.78], [-0.12, 0.04, z * 0.98]], [0.055, 0.012], { round: 5, along: 2, flat: 0.3 });
+      }
+      return P.bake();
+    },
+  },
   /* What brings everybody to a bank with no harbour near it. */
   ship: {
     size: [34, 8, 13],
@@ -244,6 +288,34 @@ const KINDS = {
       for (let i = 0; i < (low ? 4 : 9); i += 1) {
         hand(P, -7.5 + i * 1.05, 2.15, i % 2 ? 3 : -3, i % 2 ? 1.6 : -1.6, i, low);
       }
+      return P.bake();
+    },
+  },
+  /* A rubber boat with a wheel in the middle and a lens over the bow: what
+   * gets round a cape in the dark and in past the rocks. */
+  rib: {
+    size: [6, 2.5, 2.2],
+    make(paint, low) {
+      const P = new Parts(low ? 0.6 : 1);
+      const [tube, trim] = [[C.grey, C.orange], [C.orange, C.dark], [C.dark, C.yellow]][paint % 3];
+      const o = { round: low ? 6 : 10, along: 8, caps: 2 };
+      for (const s of [-1, 1]) {
+        P.tube(tube, [[-3, 0.42, s * 0.98], [-0.6, 0.42, s * 1], [1.5, 0.52, s * 0.78], [2.6, 0.72, s * 0.3], [2.95, 0.8, 0]], [0.24, 0.27, 0.26, 0.24, 0.2], o);
+        P.tube(trim, [[-2.6, 0.7, s * 1], [0.8, 0.71, s * 0.96]], 0.03, { round: 4, along: 1 });
+      }
+      P.add(hull({
+        L: 5.4, B: 1.7, up: 0.4, down: 0.42, side: C.white, band: C.white, inside: C.grey, floor: 0.24, n: low ? 6 : 10,
+      }));
+      P.add(block(0.55, 0.85, 0.75, 0.08, C.white), [-0.3, 0.72, 0]);
+      P.add(block(0.05, 0.4, 0.7, 0.02, C.glass), [-0.02, 1.3, 0]);
+      P.add(block(0.75, 0.42, 0.6, 0.08, C.dark), [-1.25, 0.5, 0]);
+      P.add(block(0.5, 1.05, 0.44, 0.1, C.dark), [-3, 0.95, 0]);
+      for (const s of [-1, 1]) {
+        P.tube(C.steel, [[-2.5, 0.6, s * 0.8], [-2.4, 2, s * 0.72], [-2.4, 2.1, 0]], 0.035, { round: 5, along: 3 });
+      }
+      hand(P, -0.95, 0.26, 0, 0, 3 + paint, low);
+      hand(P, 1.2, 0.26, 0.1, 0.4, 5 + paint, low, true);
+      P.tube(C.dark, [[1.45, 1.1, 0.25], [1.95, 1.12, 0.42]], [0.07, 0.09], { round: 7, along: 1 });
       return P.bake();
     },
   },
@@ -283,9 +355,74 @@ const KINDS = {
   },
 };
 
-export function buildFleet(list, low = false) {
+/*
+ * A CROWD ACROSS THE WATER. The crowd (../downhill/crowd.js) is drawn within
+ * a few squares of the lens and nowhere else, and five hundred people along a
+ * cliff are what some of these places are from the sea. So past there each of
+ * the same people is drawn once more, plain and small: one draw however many
+ * there are, nothing moved from frame to frame, and the shader folds away
+ * whoever is near enough for the other to have them. They thicken a little
+ * with the distance, or a person across the bay is thinner than a pixel.
+ */
+function folkOf(people, at, low) {
+  const P = new Parts(low ? 0.5 : 0.7);
+  const o = { round: low ? 4 : 6, along: 1, caps: 1 };
+  P.tube(0x2b3350, [[0, 0, 0], [0, 0.86, 0]], [0.13, 0.16], o);
+  P.tube(0xffffff, [[0, 0.8, 0], [0.01, 1.15, 0], [0, 1.44, 0]], [0.19, 0.21, 0.12], { ...o, along: 2 });
+  P.tube(C.skin, [[0.01, 1.46, 0], [0.01, 1.66, 0]], [0.08, 0.1], o);
+  P.tube(C.hair, [[-0.01, 1.63, 0], [-0.01, 1.75, 0]], [0.115, 0.08], o);
+  const mat = cel({
+    color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
+  });
+  const was = mat.onBeforeCompile;
+  const user = was && 'comicUser' in was ? was.comicUser : was;
+  mat.onBeforeCompile = function surfFolk(shader, renderer) {
+    if (user) {
+      user.call(this, shader, renderer);
+    }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <color_vertex>', `
+        vColor = vec3( color );
+        #ifdef USE_INSTANCING_COLOR
+          if ( color.r > 0.98 && color.b > 0.98 ) vColor = instanceColor;
+        #endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float dhOff = distance( instanceMatrix[ 3 ].xz, cameraPosition.xz );
+          transformed *= step( ${low ? '30.0' : '62.0'}, dhOff );
+          transformed.xz *= clamp( dhOff / 200.0, 1.0, 1.9 );
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'surfFolk';
+  const m = new THREE.InstancedMesh(P.bake(), mat, people.length);
+  m.name = 'folk';
+  m.frustumCulled = false;
+  m.castShadow = false;
+  m.receiveShadow = false;
+  const M = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const pos = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const c = new THREE.Color();
+  people.forEach((p, i) => {
+    const h = Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1;
+    q.setFromAxisAngle(up, Math.atan2(-(at[1] - p.z), at[0] - p.x) + h - 0.5);
+    const k = 0.92 + 0.16 * ((h * 7) % 1);
+    m.setMatrixAt(i, M.compose(pos.set(p.x, p.y, p.z), q, size.set(k, k, k)));
+    m.setColorAt(i, c.set(SHIRTS[Math.floor(h * 97) % SHIRTS.length]));
+  });
+  return { m, mat };
+}
+
+export function buildFleet(all0, low = false) {
+  const list = all0.filter((b) => b.kind !== 'folk');
+  const folk = all0.filter((b) => b.kind === 'folk' && b.people.length).map((b) => folkOf(b.people, b.at || [0, 0], low));
   const group = new THREE.Group();
   group.name = 'fleet';
+  for (const f of folk) {
+    group.add(f.m);
+  }
   const mat = cel({
     color: 0xffffff, vertexColors: true, bands: 2, tint: 0x5c5680, cache: false,
   });
@@ -364,7 +501,7 @@ export function buildFleet(list, low = false) {
         z.crossVectors(x, y);
         basis.makeBasis(x, y, z);
         q.setFromRotationMatrix(basis);
-        pos.set(px, (h0 + h1) / 2, pz);
+        pos.set(px, b.fly ? b.fly + Math.sin(t * 0.4 + b.i) : (h0 + h1) / 2, pz);
         b.m.compose(pos, q, one);
         b.at[0] = pos.x;
         b.at[1] = pos.y;
@@ -399,6 +536,11 @@ export function buildFleet(list, low = false) {
         m.dispose();
       }
       mat.dispose();
+      for (const f of folk) {
+        f.m.geometry.dispose();
+        f.m.dispose();
+        f.mat.dispose();
+      }
     },
   };
 }

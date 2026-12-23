@@ -96,7 +96,39 @@ const LAND_HARD = 15.5;
 const LAND_LEAN = 0.6;
 /* How square a wall has to be met to stop the run, m/s into it. */
 const WALL_HARD = 3.4;
-const DOWN_MS = 1500;
+const DOWN_MS = 1150;
+/* A brush with the wall, a landing a little crooked or a hand short: the bike
+ * wobbles for this long, s, and has lost this share of its speed. Only a real
+ * hit is a fall: one fall cost more than all the skill in a run did. */
+const WOBBLE_S = 0.7;
+/* How long a rider pedals without moving before they are put back, s. */
+const STUCK_S = 1.6;
+const BRUSH = 0.16;
+const CROOKED = 0.95;
+const SHORT_M = 1.3;
+/* OPEN GROUND (../maps/downhill/real/course.js). A rider's legs take up this
+ * much of a fall away under the wheels, metres, before the bike is in the air,
+ * read this far ahead, s, near and further. */
+const LEAVE = [[0.16, 0.1], [0.4, 0.6]];
+const LEAVE_V = 4;
+/* How far past the trail's edge the rough grass goes before the tape, metres,
+ * and what riding on it costs, m/s2. */
+const VERGE = 0.5;
+const VERGE_DRAG = 3.2;
+/* What a bank is worth to a tyre: the most of it, and of a slope the wrong
+ * way, as a rise a metre. What rough ground takes off the speed, m/s2. */
+const BANK_MOST = 0.75;
+const BANK_LEAST = -0.42;
+const ROUGH_DRAG = 0.55;
+/* THE PUMP: the bars held down and let go in a hollow or down the back of a
+ * roller push the bike on, m/s for a full load, and how hollow the ground has
+ * to be there, a rise a metre a metre. */
+const PUMP = 0.34;
+const PUMP_BEND = 0.05;
+/* THE ASSIST'S BRAKE is careful with a rider who only pedals, and leaves the
+ * corner to one who leans into it: the share of the hold it brakes down to. */
+const SHARE_PEDAL = 0.66;
+const SHARE_LEAN = 0.92;
 /* Thrown by the same place this many times running, a rider is put down on
  * the far side of it: it has cost them far more than it takes to ride. */
 const FALLS_MOST = 4;
@@ -189,6 +221,10 @@ export function surfaceOf(course, leg, ramp) {
   if (leg.f && leg.f.kind === 'stairs') {
     return { rough: 1, kind: 'stairs' };
   }
+  if (course.open) {
+    const k = course.groundAt(leg.at === undefined ? leg.s0 : leg.at);
+    return { rough: 0.2, kind: k };
+  }
   if (course.id === 'dhridge') {
     return leg.rocks ? { rough: 0.8, kind: 'rock' } : (leg.slab ? { rough: 0.25, kind: 'rock' } : { rough: 0.4, kind: 'dirt' });
   }
@@ -209,6 +245,8 @@ export class RideModel {
   constructor(course, mode = 'assist') {
     this.course = course;
     this.mode = mode;
+    /* the jumps already paid for this run */
+    this.sent = new Set();
     this.ground = wheelGround(course);
     this.style = 0;
     this.holes = course.flights.filter((f) => f.kind === 'gap').map((f) => {
@@ -238,6 +276,11 @@ export class RideModel {
      * back too slow to make the jump they just missed is a rider stuck.
      */
     this.checks = [{ s: 0.5, v: 0 }];
+    if (course.open) {
+      this.openHill();
+      this.fresh();
+      return;
+    }
     for (let i = 1; i < course.legs.length; i += 1) {
       const l = course.legs[i];
       if (!l.f || l.f.kind === 'finish') {
@@ -252,8 +295,52 @@ export class RideModel {
     this.fresh();
   }
 
+  /*
+   * OPEN GROUND, read once: how fast each metre can be cornered, squared and
+   * before anybody's share of it, off the bend and the bank that are there.
+   * And somewhere to be put back every forty metres or so: on a straight,
+   * and for a gap far enough up from it to clear it.
+   */
+  openHill() {
+    const c = this.course;
+    const n = c.bend.length;
+    this.holdV2 = new Float64Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const k = Math.abs(c.bendAt(i));
+      this.holdV2[i] = k > 1 / 160 ? this.gripOn(i, 0, Math.sign(c.bendAt(i))) / k : 1e6;
+    }
+    let last = 0;
+    for (const l of c.legs) {
+      const s = l.s0 + 1;
+      if (l.turn || s - last < 36 || s > c.finishS - 12) {
+        continue;
+      }
+      const gap = (c.gaps || []).find((g) => g.s0 > s && g.s0 - s < 24);
+      const v = gap ? Math.sqrt((G * (gap.s1 - gap.s0 + 2)) / 0.9) : 9;
+      this.checks.push({ s, v });
+      last = s;
+    }
+  }
+
+  /* What the tyres hold at s, d metres off the middle, turned to `side`. */
+  gripOn(s, d, side) {
+    const c = this.course;
+    let bank = side ? c.bankAt(s, d) * side : 0;
+    bank = bank > BANK_MOST ? BANK_MOST : (bank < BANK_LEAST ? BANK_LEAST : bank);
+    return GRIP * c.holdAt(s) + G * bank;
+  }
+
+  halfAt(s, leg) {
+    return this.course.open ? this.course.halfAt(s) : leg.half;
+  }
+
+  bendAt(s, leg) {
+    return this.course.open ? this.course.bendAt(s) : bendOf(leg);
+  }
+
   /* A run from the top, with nothing remembered of the last one. */
   fresh() {
+    this.sent = new Set();
     this.fell = -1;
     this.falls = 0;
     this.back = null;
@@ -302,6 +389,14 @@ export class RideModel {
     this.lean = 0;
     this.whip = 0;
     this.whipPeak = 0;
+    this.wobble = 0;
+    this.still = 0;
+    this.trust = 0;
+    this.carry = 0;
+    this.from = s;
+    this.early = false;
+    this.pumped = 0;
+    this.rise = this.course.open ? this.course.riseAt(s, 0) : 0;
     this.slope = this.slopeAt(s);
     this.pitch = Math.atan(this.slope);
     this.slip = 0;
@@ -352,6 +447,17 @@ export class RideModel {
     }
     this.reset(c.s);
     this.v = Math.min(c.v, this.cornerSpeed(c.s, 12));
+  }
+
+  /* Not down, but not clean either: some speed gone and the bars shaking. */
+  shaken(share, why) {
+    this.v *= 1 - share;
+    this.wobble = WOBBLE_S;
+    this.push = 0;
+    this.flow = 1;
+    this.flowMs = 0;
+    this.event = 'wobble';
+    this.why = why;
   }
 
   crash(why) {
@@ -446,7 +552,46 @@ export class RideModel {
     this.flipArm = false;
     this.flipAuto = false;
     this.y = this.ground(this.s) + 0.01;
+    this.from = this.s;
+    this.early = !near && this.lips.some((f) => f.s > this.s && f.s - this.s < this.v * 0.7);
+    this.flat = !near;
     this.event = 'lip';
+  }
+
+  /* Whether the bars let go here push the bike on: in a hollow, or where the
+   * ground turns up from falling away. */
+  hollow(s) {
+    const a = this.slopeAt(s - 0.7);
+    const b = this.slopeAt(s + 0.9);
+    return (b - a) / 1.6;
+  }
+
+  /* Whether the bike is about to leave the ground, within half a second. */
+  coming(s) {
+    if (!this.course.open) {
+      return this.lips.some((f) => f.s >= s && f.s - s < this.v * 0.55);
+    }
+    for (let u = s + 0.5; u < s + this.v * 0.55; u += 0.5) {
+      if (this.leaves(u, this.slopeAt(u - 0.25))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* Whether the ground has fallen away from under a bike going this fast. */
+  leaves(s, k) {
+    if (this.v < LEAVE_V) {
+      return false;
+    }
+    const y = this.ground(s);
+    for (const [t, take] of LEAVE) {
+      const on = s + this.v * t;
+      if (on > this.course.length - 1 || y + this.v * k * t - 0.5 * G * t * t - this.ground(on) < take) {
+        return false;
+      }
+    }
+    return true;
   }
 
   slopeAt(s) {
@@ -462,12 +607,19 @@ export class RideModel {
 
   /* What the ground at s holds. */
   gripAt(s) {
+    if (this.course.open) {
+      return this.gripOn(s, this.d, Math.sign(this.course.bendAt(s)));
+    }
     const l = legAt(this.course, s);
     return gripOf(l, l.turn ? Math.sign(l.turn) : 0);
   }
 
   /* The line's bend, taken over w metres either side of s. */
   bendAbout(s, w) {
+    if (this.course.open) {
+      const c = this.course;
+      return (c.bendAt(s - w) + 2 * c.bendAt(s) + c.bendAt(s + w)) / 4;
+    }
     const a = legAt(this.course, s - w);
     const b = legAt(this.course, s + w);
     if (a === b || w <= 0) {
@@ -493,6 +645,20 @@ export class RideModel {
    */
   cornerSpeed(s, reach = 45, share = 0.86, decel = 5) {
     let best = Infinity;
+    if (this.course.open) {
+      const i0 = Math.max(0, Math.floor(s));
+      const i1 = Math.min(this.holdV2.length - 1, i0 + Math.ceil(reach));
+      const h0 = this.course.points[i0].base;
+      for (let i = i0; i <= i1; i += 1) {
+        /* what the brakes can take off by there, less what the hill gives
+         * back: on a steep pitch that is most of it */
+        const on = i > s ? i - s : 0;
+        const take = 2 * ((decel + 1.2) * on - G * (h0 - this.course.points[i].base));
+        const q = share * this.holdV2[i] + (take > 2 * on ? take : 2 * on);
+        best = q < best ? q : best;
+      }
+      return Math.sqrt(best);
+    }
     for (const l of this.course.legs) {
       if (!l.turn || l.s1 <= s) {
         continue;
@@ -535,8 +701,13 @@ export class RideModel {
       return;
     }
     const leg = legAt(c, this.s);
-    const half = leg.half - BAR_HALF;
-    const bend = bendOf(leg);
+    const open = Boolean(c.open);
+    const trail = this.halfAt(this.s, leg) - BAR_HALF;
+    const half = open ? trail + VERGE : trail;
+    const bend = this.bendAt(this.s, leg);
+    if (this.wobble > 0) {
+      this.wobble -= h;
+    }
     this.bend = bend;
     /* A stick is already where the hand put it, and only needs its noise
      * taken off. A key is all or nothing: it goes over at the pace a rider
@@ -556,7 +727,10 @@ export class RideModel {
     if (!this.air) {
       const assist = this.mode === 'assist';
       if (assist) {
-        const vc = this.cornerSpeed(this.s);
+        /* leaned into it, now or for the one that is coming */
+        const to0 = Math.sign(this.bendAbout(this.s + this.v * 0.35, 2));
+        this.trust += ((this.bar * to0 > 0.25 ? 1 : 0) - this.trust) * Math.min(1, h * 5);
+        const vc = this.cornerSpeed(this.s, 45, SHARE_PEDAL + (SHARE_LEAN - SHARE_PEDAL) * this.trust, 5);
         if (this.v > vc) {
           brake = Math.max(brake, Math.min(1, (this.v - vc) * 0.9));
         }
@@ -567,6 +741,11 @@ export class RideModel {
       this.slope = k;
       const sin = k / Math.sqrt(1 + k * k);
       let a = -G * sin - DRAG * this.v * this.v - (this.v > 0.05 ? ROLLING : 0);
+      if (open) {
+        a -= this.v > 1 ? c.roughAt(this.s) * ROUGH_DRAG : 0;
+        const past = Math.abs(this.d) - trail;
+        a -= past > 0 && this.v > 2 ? VERGE_DRAG * Math.min(1, past / VERGE) : 0;
+      }
       a += this.pedalling * PEDAL * Math.max(0, 1 - this.v / PEDAL_TOP);
       if (this.push > 0 && brake < 0.1) {
         a += PUSH * Math.min(1, this.push * 3) * Math.max(0, Math.min(1, (PEDAL_TOP + PUSH_TOP - this.v) / 4));
@@ -587,7 +766,7 @@ export class RideModel {
       a -= brake * BRAKE * (1 - 0.5 * this.drift) * (this.v > 0.2 ? 1 : 0);
       /* THE BARS: the curvature asked for, and what the tyres give of it */
       const v2 = Math.max(4, this.v * this.v);
-      const here = gripOf(leg, bend !== 0 ? Math.sign(bend) : 0);
+      const here = open ? this.gripAt(this.s) : gripOf(leg, bend !== 0 ? Math.sign(bend) : 0);
       const next = this.gripAt(this.s + this.v * GRIP_AHEAD);
       this.grip += ((next > here ? next : here) - this.grip) * Math.min(1, h * GRIP_RATE);
       const all = this.grip * (1 + DRIFT_HOLD * this.drift);
@@ -597,7 +776,7 @@ export class RideModel {
       if (assist) {
         /* across at a rider's pace and settled there, whatever the speed:
          * how fast to be crossing now, and the lean that gets it there */
-        const want = -this.bar * half * 0.92;
+        const want = -this.bar * (open ? trail : half) * 0.92;
         let vd = (want - this.d) * LINE_K;
         vd = vd > LINE_V ? LINE_V : (vd < -LINE_V ? -LINE_V : vd);
         let k1 = (-(vd + this.v * sinp) * LINE_A) / v2;
@@ -633,6 +812,19 @@ export class RideModel {
       a -= this.slip * 3.2;
       this.turnRate = this.v * give;
       this.v += a * h;
+      /* STUCK: pedalling and going nowhere, at the foot of something too
+       * steep to start on or against a wall. Put back, as after a fall. */
+      this.still = this.v < 0.6 && st.pedal > 0.3 && st.brake < 0.2 ? this.still + h : 0;
+      if (this.still > STUCK_S) {
+        this.still = 0;
+        this.why = '';
+        this.falls = this.fell === leg.s0 ? this.falls + 1 : 1;
+        this.fell = leg.s0;
+        this.fellTo = leg.s1;
+        this.respawn();
+        this.event = 'respawn';
+        return;
+      }
       if (this.v < 0) {
         this.v = 0;
       }
@@ -649,11 +841,14 @@ export class RideModel {
          * (psi below 0) goes into the left wall */
         const into = -sinp * side * this.v;
         this.d = half * side;
-        if (into > WALL_HARD) {
-          this.crash(c.id === 'dhridge' ? 'Off the line' : 'Into the wall');
+        if (into > WALL_HARD + 1.8) {
+          this.crash(open || c.id === 'dhridge' ? 'Off the line' : 'Into the wall');
           return;
         }
-        if (into > 0) {
+        if (into > 1.6 && this.wobble <= 0) {
+          this.shaken(BRUSH + into * 0.03, open || c.id === 'dhridge' ? 'Off the line' : 'Into the wall');
+          this.psi = 0;
+        } else if (into > 0) {
           this.v -= Math.min(this.v, into * 0.35);
           this.psi *= 1 - Math.min(1, h * 30);
         }
@@ -675,16 +870,59 @@ export class RideModel {
       if (st.hop) {
         this.load = Math.min(1, this.load + h / LOAD_S);
       }
-      const near = this.v > 1.5 && this.load > 0 && this.lips.some((f) => f.s >= s1 && f.s - s1 < HOP_LIP_M);
-      if (!lip && this.load > 0 && !st.hop) {
+      const near = this.v > 1.5 && this.load > 0 && !open && this.lips.some((f) => f.s >= s1 && f.s - s1 < HOP_LIP_M);
+      /* let go a little before the lip, the assist keeps it for the lip */
+      if (assist && this.load > 0 && !st.hop && !lip && !this.carry && this.coming(s1)) {
+        this.carry = this.load;
+      }
+      if (this.carry) {
+        this.load = this.carry;
+      }
+      const leaving = open && !lip && this.leaves(s1, this.slopeAt(s1 - 0.25));
+      if (!lip && this.load > 0 && !st.hop && !this.carry && !leaving) {
+        const dip = this.v > 3 ? this.hollow(s1) : 0;
         this.s = s1;
-        this.hop(k, near);
+        if (dip > PUMP_BEND) {
+          /* THE PUMP */
+          const got = PUMP * this.load * Math.min(1, 0.4 + dip * 4);
+          this.v += this.v < PEDAL_TOP + PUSH_TOP ? got : 0;
+          this.pumped += 1;
+          this.y = this.ground(s1);
+          this.vy = this.v * k;
+          this.load = 0;
+          this.event = 'pump';
+        } else {
+          this.hop(k, near);
+          this.goodPop = this.goodPop && !open;
+        }
+      } else if (leaving) {
+        const kl = this.slopeAt(s1 - 0.25);
+        this.air = true;
+        this.airMs = 0;
+        this.vy = this.v * kl + (this.load > 0 ? HOP + HOP_FULL * this.load : (st.pop ? 0.8 : 0));
+        this.goodPop = this.load > 0.6;
+        this.load = 0;
+        this.carry = 0;
+        this.flipArm = false;
+        this.flipAuto = false;
+        this.whip = 0;
+        this.whipPeak = 0;
+        this.s = s1;
+        this.y = this.ground(s1);
+        this.from = s1;
+        this.early = false;
+        this.flat = false;
+        this.event = 'lip';
       } else if (lip && this.v > 1.5) {
         const kl = (this.ground(lip.s - 0.05) - this.ground(lip.s - 0.65)) / 0.6;
         const gap = this.holes.some((o) => Math.abs(o.a - lip.s) < 0.01);
         this.air = true;
         this.airMs = 0;
         const legs = this.load > 0 ? HOP + HOP_FULL * this.load : 0;
+        this.carry = 0;
+        this.from = lip.s;
+        this.early = false;
+        this.flat = false;
         this.vy = this.v * kl + Math.max(legs, st.pop || gap ? POP : 0);
         this.goodPop = this.load > 0.6;
         this.load = 0;
@@ -715,7 +953,7 @@ export class RideModel {
       this.vy -= G * h;
       this.v -= DRAG * 0.5 * this.v * this.v * h;
       const ds = this.v * cosp * along * h;
-      const s1 = this.s + ds;
+      let s1 = this.s + ds;
       const y1 = this.y + this.vy * h;
       this.d -= this.v * sinp * h;
       /* a rider leans the bike a little in the air, and no more */
@@ -725,7 +963,14 @@ export class RideModel {
       this.lean += (0 - this.lean) * Math.min(1, h * 3);
       /* the whip: the yaw stick throws the bike sideways, and it comes
        * back as the stick does */
-      this.whip += (st.whip * 1.1 - this.whip) * Math.min(1, h * 6);
+      let throwTo = st.whip * 1.1;
+      let quick = 6;
+      if (this.mode === 'assist' && (this.whip > 0.2 || this.whip < -0.2) && this.airLeft() < 0.34) {
+        /* the assist has it straight again for the ground */
+        throwTo = 0;
+        quick = 15;
+      }
+      this.whip += (throwTo - this.whip) * Math.min(1, h * quick);
       const wa = this.whip < 0 ? -this.whip : this.whip;
       if (wa > this.whipPeak) {
         this.whipPeak = wa;
@@ -760,7 +1005,7 @@ export class RideModel {
         }
       }
       const surf = c.surf(s1);
-      const g1 = this.ground(s1);
+      let g1 = this.ground(s1);
       const under = (surf > g1 ? surf : g1);
       this.s = s1;
       if (y1 <= under) {
@@ -772,11 +1017,19 @@ export class RideModel {
         }
         for (const hole of this.holes) {
           if (s1 > hole.a && s1 < hole.b) {
+            if (hole.b - s1 < SHORT_M && !this.early) {
+              /* a hand short: the back wheel catches the landing's edge */
+              this.s = hole.b + 0.05;
+              this.shaken(0.38, 'Cased it');
+              break;
+            }
             this.y = under;
-            this.crash('Cased it');
+            this.crash(this.early ? 'Too early' : 'Cased it');
             return;
           }
         }
+        s1 = this.s;
+        g1 = this.ground(s1);
         const k = this.slopeAt(s1);
         const vn = (this.vy - this.v * k) / Math.sqrt(1 + k * k);
         if (vn < -LAND_HARD) {
@@ -784,10 +1037,13 @@ export class RideModel {
           this.crash('Too deep');
           return;
         }
-        if (wa > LAND_LEAN) {
+        if (wa > CROOKED) {
           this.y = under;
           this.crash('Landed sideways');
           return;
+        }
+        if (wa > LAND_LEAN) {
+          this.shaken(0.22, 'Landed sideways');
         }
         const off = wrap(this.flip);
         if (Math.abs(off) > FLIP_OFF) {
@@ -806,9 +1062,14 @@ export class RideModel {
         /* a landing soaks up some speed, more the harder it is */
         this.v *= 1 - Math.min(0.25, this.hit * 0.015);
         this.landed = this.airMs;
-        this.event = this.airMs > 280 ? 'land' : 'touch';
-        if (this.airMs > 280) {
-          const pts = Math.round(this.airMs / 10);
+        this.event = this.wobble === WOBBLE_S ? 'wobble' : (this.airMs > 280 ? 'land' : 'touch');
+        /* each jump of the track pays once a run, by the speed it was hit at,
+         * and a hop off flat ground pays nothing */
+        const place = Math.floor(this.from / 7);
+        const fresh = !this.flat && !this.sent.has(place) && !this.sent.has(place - 1);
+        if (this.airMs > 280 && fresh && this.event !== 'wobble') {
+          this.sent.add(place);
+          const pts = Math.round((this.airMs / 10) * Math.min(1.3, this.v / 11));
           if (turns > 0) {
             this.paid(turns > 1 ? `${turns} flips` : 'Backflip', turns * 500 + pts);
           }
@@ -835,6 +1096,10 @@ export class RideModel {
      * and the bike takes it over the length of its forks. */
     const tilt = this.air ? Math.atan2(this.vy, Math.max(1, this.v)) * 0.6 : Math.atan(this.slope);
     this.pitch += (tilt - this.pitch) * Math.min(1, h * (this.air ? 9 : 11));
+    if (c.open) {
+      /* up a bank with the wheels on it, and across to one in the air */
+      this.rise += (c.riseAt(this.s, this.d) - this.rise) * Math.min(1, h * (this.air ? 3 : 16));
+    }
     this.distance += this.v * h;
     while (this.check + 1 < this.checks.length && this.s >= this.checks[this.check + 1].s) {
       this.check += 1;
@@ -860,7 +1125,7 @@ export class RideModel {
     const p = pointAt(this.course, s, out);
     out.x = p.x + p.hz * d;
     out.z = p.z - p.hx * d;
-    out.y = y;
+    out.y = y + this.rise;
     out.flip = this.flip + (this.air ? this.flipV * lead * (this.flip > 0 && this.flip < TAU ? 1 : 0) : 0);
     out.tuck = this.air ? 0 : Math.max(this.load, this.push > 0 ? 0.45 : 0);
     out.steer = -this.bar * 0.32 * (this.v < 4 ? 1.4 : 1) + (this.air ? this.whip * 0.5 : 0) - (this.air ? 0 : Math.min(0.2, Math.max(-0.2, (this.bend || 0) * 0.9)));
@@ -912,7 +1177,7 @@ export function riderSticks(m, skill, out) {
   for (let i = 0; i < 6; i += 1) {
     const ds = look / 6;
     const l = legAt(c, m.s + ahead);
-    turned += bendOf(l) * ds;
+    turned += m.bendAt(m.s + ahead, l) * ds;
     x += Math.sin(turned) * ds;
     ahead += ds;
   }
@@ -920,7 +1185,7 @@ export function riderSticks(m, skill, out) {
   const k = (2 * (right * Math.cos(m.psi) - look * Math.sin(m.psi))) / (look * look);
   const l = legAt(c, m.s);
   const v2 = Math.max(4, m.v * m.v);
-  const top = Math.min(BAR_MAX, 1.35 * (gripOf(l, l.turn ? Math.sign(l.turn) : 0) / v2));
+  const top = Math.min(BAR_MAX, 1.35 * ((c.open ? m.gripAt(m.s) : gripOf(l, l.turn ? Math.sign(l.turn) : 0)) / v2));
   let b = k / top;
   b = b > 1 ? 1 : (b < -1 ? -1 : b);
   /* back through the bars' curve: b = 0.5 x + 0.5 x^3, two rounds of it */

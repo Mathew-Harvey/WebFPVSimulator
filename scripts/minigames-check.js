@@ -1200,11 +1200,20 @@ async function sceneRideEdges() {
     await ev(`${R} window.__real = r.read; window.__st = { pedal: 0, brake: 0, steer: 0 }; r.read = () => { r.keyHands = false; const q = window.__st; return window.__real.call(r, { pitch: q.brake - q.pedal, roll: q.steer, yaw: 0, throttle: 0 }); }; return 1;`);
     const hold = async (o) => {
       await ev(`Object.assign(window.__st, ${JSON.stringify(o)}); return 1;`);
-      await sleep(260);
+      await sleep(o.pedal ? 900 : 260);
       await ev('Object.assign(window.__st, { pedal: 0, brake: 0, steer: 0 }); return 1;');
       await sleep(260);
     };
     const pick = () => ev("const b = document.querySelector('.ride-done .gs-acts .is-pick'); return b ? b.textContent : '';");
+    /* W is what a rider crossing the line is holding: it moves the mark and
+     * never throws the results away */
+    const tap = (key, code, n) => ev(`for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { key: '${key}', code: '${code}', keyCode: ${n}, bubbles: true })); return 1;`);
+    await tap('w', 'KeyW', 87);
+    await sleep(500);
+    check('W on the results leaves them up', await ev(`${R} return !r.hud.panel.hidden && r.state === 'done' && Boolean(r.edit);`));
+    await tap('ArrowDown', 'ArrowDown', 40);
+    check('and Down is the next one along', await pick() === 'Watch your film', await pick());
+    await tap('ArrowUp', 'ArrowUp', 38);
     check('Ride again is picked first', await pick() === 'Ride again', await pick());
     await hold({ steer: 1 });
     check('the bars over is the film', await pick() === 'Watch your film', await pick());
@@ -1218,6 +1227,23 @@ async function sceneRideEdges() {
     await hold({ pedal: 1 });
     check('and the next one along is the set up page', await until(`${R} return Boolean(r.sheet) && r.state === 'wait';`, 5000), await ev(`${R} return r.mode + ' ' + r.state;`));
     await ev(`${R} r.setDown(); r.read = window.__real; return 1;`);
+
+    /* THE HELMET STAYS OVER THE TRAIL: the inside of every corner held, and
+     * the eye never past the edge of it. */
+    const eye = await ev(`${R} r.takeMode('assist'); r.restart(); r.held = false; r.camMode = 'helmet'; const m = r.model; m.reset(30); m.v = 8; r.state = 'run';
+      let worst = -9; let n = 0;
+      for (let i = 0; i < 3000 && m.s < r.course.finishS - 40; i += 1) {
+        let near = 0;
+        for (const l of r.course.legs) { if (l.turn && l.s0 < m.s + m.v * 0.5 && l.s1 > m.s) { near = Math.sign(l.turn); break; } }
+        const st = { pedal: 1, brake: 0, steer: near * 0.9, whip: 0, flip: 0, hop: false, keys: true };
+        for (let k = 0; k < 8; k += 1) m.step(st);
+        m.pose(r.pose, 0); r.place(0); r.helmet(33, false);
+        if (m.down > 0 || !near) continue;
+        const p = r.pose; const d = m.d + (r.cam[0] - p.x) * p.hz - (r.cam[2] - p.z) * p.hx;
+        worst = Math.max(worst, Math.abs(d) - m.halfAt(m.s, r.course.legs.find((l) => m.s < l.s1))); n += 1;
+      }
+      r.restart(); return [worst, n];`);
+    check('the helmet never looks from past the edge of the trail', eye[1] > 200 && eye[0] < -0.1, eye.map((q) => q.toFixed(2)).join(' '));
 
     /* A PAD: the triggers, the stick, the shoulder and a held Y. */
     await ev("window.__pad = { id: 'Xbox Wireless Controller', connected: true, mapping: 'standard', index: 0, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad]; return 1;");
@@ -1240,9 +1266,17 @@ async function sceneRideEdges() {
       await sleep(160);
     };
     const camWas = await ev(`${R} return r.camMode;`);
-    await press1(5);
-    check('the right shoulder is the camera', await ev(`${R} return r.camMode !== '${camWas}';`));
-    await press1(5);
+    /* held until it is seen: this machine can take longer over one frame than
+     * a finger does over a button */
+    const shoulder = async (want) => {
+      await btn(5, 1);
+      const seen = await until(`${R} return (r.camMode === '${camWas}') === ${want};`, 4000);
+      await btn(5, 0);
+      await sleep(400);
+      return seen;
+    };
+    check('the right shoulder is the camera', await shoulder(false));
+    await shoulder(true);
     await btn(3, 1);
     check('and Y held is the top of the hill', await until(`${R} return r.state === 'wait';`, 4000));
     await btn(3, 0);
@@ -1277,9 +1311,12 @@ async function sceneRideEdges() {
 
     /* THE SAME PLACE TWICE says what to try. */
     const crash = () => ev(`${R} r.held = false; r.state = 'run'; r.model.reset(60); r.model.v = 9; r.model.crash('Off the line'); r.happen('crash'); r.model.event = ''; const a = r.flash; r.model.down = 1; const real = r.read; r.read = () => Object.assign(r.sticks, { pedal: 0, brake: 0, steer: 0, hop: false, flip: 0 }); r.frame(20, null, false); r.read = real; return a + ' / ' + r.flash;`);
+    const early = await crash();
+    check('the first times down, the first crash says what to try', /Brake sooner/.test(early), early);
+    await ev(`${R} r.restart(); r.prefs.taught = 9; return 1;`);
     const first = await crash();
     const second = await crash();
-    check('a second crash in the same place says what to try', !/Brake/.test(first) && /Brake sooner/.test(second), `${first} then ${second}`);
+    check('later on, a second crash in the same place says what to try', !/Brake/.test(first) && /Brake sooner/.test(second), `${first} then ${second}`);
     await ev(`${R} r.restart(); return 1;`);
     check('and another run forgets it', !/Brake/.test(await crash()));
 

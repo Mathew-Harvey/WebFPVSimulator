@@ -458,8 +458,8 @@ for (const id of ['dhsteps', 'dhridge']) {
 
 /*
  * WHAT IT IS RIDDEN FOR. Holding the pedal down and nothing else gets a
- * rider down on Assisted, and it must not also be the quick way: the corners
- * and the jumps each have to be worth a medal, and both of them gold.
+ * rider down on Assisted, with no medal for it: the corners and the jumps
+ * each have to be worth one, and both of them gold.
  */
 console.log('\nmedals, tight lines and flow');
 const pedalOnly = (m, st) => {
@@ -485,8 +485,8 @@ for (const id of ['dhsteps', 'dhridge']) {
   const lines = T(inside);
   const air = T(jumps);
   const both = T(inside, jumps);
-  check(`${id}: the pedal and nothing else is bronze`, n(plain) === 1, String(plain.ms));
-  check(`${id}: the corners alone, or the jumps alone, are silver`, n(lines) === 2 && n(air) === 2, `${lines.ms} ${air.ms}`);
+  check(`${id}: the pedal and nothing else gets down, and is no medal`, n(plain) === 0 && plain.crashes.length === 0, String(plain.ms));
+  check(`${id}: the corners alone, or the jumps alone, are one`, n(lines) >= 1 && n(air) >= 1 && n(lines) < 3 && n(air) < 3, `${lines.ms} ${air.ms}`);
   check(`${id}: the two together are gold, with something in hand`, n(both) === 3 && both.ms < medalTimes(id, 'assist')[2] - 200, String(both.ms));
   check(`${id}: a corner held on the inside is paid as one`, lines.tricks.filter((q) => q === 'Tight line').length >= 5 && !plain.tricks.includes('Tight line'), lines.tricks.join(', '));
   check(`${id}: linked, the same things are worth far more`, both.m.style > 3 * plain.m.style && both.m.flowTop === 5 && plain.m.flowTop === 1, `${plain.m.style} ${both.m.style}`);

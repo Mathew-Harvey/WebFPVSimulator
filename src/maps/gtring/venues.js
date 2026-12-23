@@ -41,6 +41,27 @@ const surveyed = (survey, dress) => async () => {
 };
 
 export const VENUES = {
+  drhoshi: {
+    id: 'drhoshi',
+    name: 'Hoshizaka Drift Park',
+    venue: true,
+    sky: 'gtring',
+    real: surveyed(() => import('./real/drhoshi.js'), () => import('./venues/drhoshi.js')),
+    room: 0.9,
+    yard: [35, 5],
+    laps: 3,
+    pads: [],
+    woods: { tall: [12, 18], apart: 6.6, kinds: [['sugi', 0.55], ['round', 0.94], ['sakura', 1]] },
+    tones: { grass: [0x6f9448, 0x8fae52], dry: [0xa8a860, 0x8f9a54], bare: 0x9a8468, dust: 0xbdb3a0 },
+    words: {
+      ring: 'HOSHIZAKA DRIFT PARK', short: 'HOSHIZAKA', straight: 'HOSHIZAKA', one: 'THE DROP', two: 'HOSHIZAKA DRIFT PARK',
+    },
+    names: [
+      [20, 'The Drop'], [165, 'The Bowl'], [224, 'Stand Hairpin'], [292, 'The Dip'], [350, 'The Climb'], [466, 'Hilltop'], [524, 'Tower Bend'],
+    ],
+    slide: { pairs: 2, from: 480 },
+    lens: { eye: [-34, 21, 22], at: [70, 0, 46] },
+  },
   drkiri: {
     id: 'drkiri',
     name: 'Kirigaoka Circuit',

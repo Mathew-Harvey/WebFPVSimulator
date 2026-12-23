@@ -384,6 +384,14 @@ export const MAPS = [
    * docs/drift-venues.md); the drift cars run there and nobody races.
    */
   {
+    id: 'drhoshi',
+    name: 'Hoshizaka Drift Park',
+    mode: 'freestyle',
+    note: 'A tiny track on a shelf in the hills, cherry trees over it and stands all round: drop off the hill, throw it in past the wall, and climb back up for another go. Chase the drift cars, or take one and join in.',
+    buildMs: MAP_BUILD_MS.drhoshi,
+    load: () => import('./gtring/drhoshi.js'),
+  },
+  {
     id: 'drkiri',
     name: 'Kirigaoka Circuit',
     mode: 'freestyle',
@@ -945,6 +953,7 @@ export const WORLD_ADDED = {
   gtardennes: '2026-12-22T21:00:00Z',
   gteifelgp: '2026-12-22T21:00:00Z',
   drkiri: '2026-12-23T06:00:00Z',
+  drhoshi: '2026-12-23T06:00:00Z',
 };
 
 export const HOUSE_DOC_ID = 'trk-4e0b5e11';
@@ -1031,6 +1040,7 @@ export const onRing = (id) => Boolean(GT_RINGS[id]);
  * machine, with drift cars on it and no race. */
 export const VENUE_DOCS = {
   drkiri: 'trk-d41f7e01',
+  drhoshi: 'trk-d41f7e02',
 };
 export const onVenue = (id) => Boolean(VENUE_DOCS[id]);
 /* Tanada RX's (src/maps/rally/yard.js), the same way. */

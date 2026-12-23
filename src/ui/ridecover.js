@@ -44,6 +44,7 @@ const COVERS = {
   gtparco: { name: 'Parco Veloce', line: 'Flat out under the old trees, then brake later than that', tag: 'GT racing', car: 'gt' },
   gtardennes: { name: 'Ardennes', line: 'Down the hill, through the dip and up over the blind crest', tag: 'GT racing', car: 'gt' },
   gteifelgp: { name: 'Eifelwald Short', line: 'Wheel to wheel from the hairpin to the last chicane', tag: 'GT racing', car: 'gt' },
+  drhoshi: { name: 'Hoshizaka Drift Park', line: 'Off the drop sideways, and do not look at the wall', tag: 'Sideways', car: 'drift' },
   drkiri: { name: 'Kirigaoka Circuit', line: 'One long left, then throw it the other way', tag: 'Sideways', car: 'drift' },
   drift: { name: 'Drift Matsuri', line: 'Flat out under the cherry trees', tag: 'Sideways', car: 'drift' },
   dock: { name: 'Kamome Wharf', line: 'Sideways between the containers at sundown', tag: 'Sideways', car: 'drift' },

@@ -202,7 +202,12 @@ export class Judge {
     } else if (this.sliding) {
       this.under += ms;
       if (this.under > OVER_MS || off) {
+        /* why it is over, where it is not that they straightened up */
+        const why = off ? 'off' : (v < SLIDE_V && a > SLIDE ? 'slow' : '');
         this.bank();
+        if (why) {
+          this.say(why);
+        }
       }
     }
     this.marks(dt, car, on, a);

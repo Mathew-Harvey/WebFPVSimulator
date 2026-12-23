@@ -1495,6 +1495,11 @@ export class Drive {
       right.append(b
         ? bars([['Run', v.run, 50], ['Closeness', v.close, 30], ['Copying', v.copy, 20]])
         : bars([['Line', v.line, 40], ['Drift angle', v.angle, 30], ['Style', v.style, 30]]));
+      if (!last && !this.late) {
+        /* what the second run is for */
+        const by = mine - theirs;
+        line(Math.abs(by) <= AGAIN ? 'Nothing in it. The second run decides.' : trf(by > 0 ? 'You are {0} ahead. Stay close and it is yours.' : 'You are {0} behind. Sit on their door to win it back.', mark(Math.abs(by))));
+      }
       line(b && this.passedMs > 1500 ? 'You went past them. A chase is paid behind the car ahead, never in front of it.' : (b && v.close < 14 ? 'Closer: put your nose on their door and match the angle.' : this.advice(v)));
       if (!last || tie) {
         go = [last ? 'One more time' : 'Now you chase', () => this.nextRound()];
@@ -2660,8 +2665,14 @@ export class Drive {
           }
           break;
         case 'spin':
-          this.say('Spun!', '', 'bad', 1000);
+          this.say('Spun!', e.n > 200 ? `${big(e.n)} lost` : '', 'bad', 1000);
           S && S.event('lose');
+          break;
+        case 'off':
+          this.say('Off the road!', '', 'bad', 1000);
+          break;
+        case 'slow':
+          this.say('Too slow to slide', '', '', 1000);
           break;
         case 'hit':
         case 'bang':

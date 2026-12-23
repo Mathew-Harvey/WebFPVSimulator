@@ -44,7 +44,7 @@ import { racePath, speedsFor } from './line.js';
 import {
   AIDS, FEET, LEAD, Nowhere, Wheel, assist, mind,
 } from './help.js';
-import { Hands } from './hands.js';
+import { Hands, KIN } from './hands.js';
 import {
   Hud, Plan, colourOf, el, fmt, signed, says,
 } from './hud.js';
@@ -55,6 +55,9 @@ import {
 import { DriveLine } from './driveline.js';
 import { TrackFx, smoking } from './trackfx.js';
 import { PLANS } from './plans.js';
+import {
+  MENU, MOUSE_SAYS, OWN, actionOf, controlsRow, drivenWith, menuPress,
+} from '../../input/rig.js';
 
 /* How much of the driving is done for whoever is at the wheel. */
 /* How loud a race car is: as loud as the drift cars once the field is round
@@ -184,6 +187,9 @@ export class GtGame {
     this.prefs = readPrefs(ring().id);
     this.save();
     this.hands = new Hands();
+    this.rig = this.hands.rig;
+    this.rig.game = 'gt';
+    this.rig.watchMouse(this.rig.cfg.use === 'mouse');
     this.wheel = new Wheel();
     this.nowhere = new Nowhere();
     this.hud = root ? new Hud(root) : null;
@@ -400,13 +406,8 @@ export class GtGame {
     });
     const w = this.device;
     const set = Boolean(w && w.ready);
-    if (!this.hasTouch || set) {
-      rows.push({
-        name: 'Steering wheel',
-        value: set ? (w.name || 'Set up') : 'Set up',
-        small: set ? (w.speak ? 'Force feedback on' : 'No force feedback') : 'Pedals and force feedback',
-        turn: () => this.wheelPage(),
-      });
+    if (!this.hasTouch || set || this.hands.pad()) {
+      rows.push(controlsRow(this.rig, w, () => this.controls()));
     }
     /* only where it is looked through, or where somebody is likely to */
     if (set || (!this.hasTouch && (p.cam === 'cockpit' || p.cam === 'bonnet'))) {
@@ -558,24 +559,36 @@ export class GtGame {
     return this.device;
   }
 
-  async wheelPage() {
+  /* The Controls page, over the garage or over the pause. */
+  async controls(then = null) {
     if (this.paging) {
       return;
     }
+    const garage = this.state === 'garage';
     this.paging = true;
     try {
-      const [m] = await Promise.all([import('../../ui/wheelpage.js'), this.wake()]);
-      if (this.gone || this.state !== 'garage') {
+      const m = await import('../../ui/controlspage.js');
+      if (this.gone || garage !== (this.state === 'garage')) {
         this.paging = null;
         return;
       }
       /* one page at a time: this one shuts, and is back on the same row */
-      const { at } = this.sheet;
-      this.shut();
-      this.paging = m.openWheelPage(this.env.root || this.hud.root, this.device, {
+      const at = garage && this.sheet ? this.sheet.at : null;
+      if (garage) {
+        this.shut();
+      }
+      this.calm();
+      this.paging = m.openControls(this.env.root || this.hud.root, {
+        rig: this.rig,
+        game: 'gt',
+        wheel: () => this.wake(),
+        set: this.device,
         done: () => {
           this.paging = null;
-          if (this.state === 'garage' && !this.gone) {
+          this.hands.first = true;
+          if (then) {
+            then();
+          } else if (this.state === 'garage' && !this.gone) {
             this.page(at);
           }
         },
@@ -591,23 +604,24 @@ export class GtGame {
   /* The set up page and the results from a radio's sticks and a wheel's
    * paddles. A pad is the pages' own (src/ui/padkeys.js). */
   menu(ch) {
-    this.hands.take();
+    const hits = this.hands.take();
     if (this.busy() || this.paging || this.screen) {
       return;
     }
     const W = this.device && this.device.ready ? this.device.read() : null;
     if (W && W.on) {
       const was = this.wheelWas || (this.wheelWas = {});
-      if ((W.up && !was.up) || (W.menu.restart && !was.restart)) {
-        this.menuKey('Enter');
-      } else if (W.down && !was.down && this.state === 'garage') {
-        this.menuKey('ArrowDown');
+      const k = menuPress(W, was, this.state === 'garage');
+      if (k) {
+        this.menuKey(k);
       }
-      was.up = W.up;
-      was.down = W.down;
-      was.restart = W.menu.restart;
     }
-    if (!ch || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
+    for (const h of hits) {
+      if (MENU[h]) {
+        this.menuKey(MENU[h]);
+      }
+    }
+    if (!ch || this.rig.stick.on || (this.env.keyboard && this.env.keyboard()) || this.hands.pad()) {
       return;
     }
     const x = Math.abs(ch.roll) > 0.6 ? Math.sign(ch.roll) : 0;
@@ -793,16 +807,24 @@ export class GtGame {
   /* The controls for the hands there are, at the foot of the set up page. */
   keysText() {
     const more = 'V camera, C look back, R back on the track, M help, G ghost.';
-    if (this.device && this.device.ready) {
+    const c = this.rig.cfg;
+    const kind = drivenWith(this.rig, this.device);
+    if (OWN[kind] && (kind === 'stick' || this.rig.changed(kind))) {
+      return OWN[kind];
+    }
+    if (kind === 'mouse') {
+      return `${MOUSE_SAYS}\n${more}`;
+    }
+    if (kind === 'wheel') {
       return 'Your wheel and pedals drive it, the paddles change gear.\nV camera, R back on the track, M help, G ghost.';
     }
     if (this.hasTouch) {
       return 'Drag on the left to steer. Go and Brake are on the right.';
     }
-    if (this.hands.pad()) {
+    if (kind === 'pad') {
       return 'Triggers for gas and brake, left stick steers.\nY camera, X look back, up on the pad: back on the track.';
     }
-    if (this.env.keyboard && !this.env.keyboard()) {
+    if (c.use !== 'keys' && this.env.keyboard && !this.env.keyboard()) {
       return `Pitch is gas and brake, roll steers. ${more}`;
     }
     return `W gas, S brake, A and D steer${this.prefs.manual ? ', E and Q gears' : ''}.\n${more}`;
@@ -817,7 +839,14 @@ export class GtGame {
       return `Pedals to go and stop, your wheel to steer. ${h === 0 ? 'It brakes for the corners if you do not.' : (h < 2 ? 'Red arrows are where to brake.' : '')}\n${this.prefs.manual ? 'Paddles change gear. ' : ''}V: camera. R: back on the track.`;
     }
     const brakes = h === 0 ? 'It brakes for the corners, you pick the line.' : 'Follow the arrows on the road: red is where to brake.';
-    if (this.hands.who === 'pad') {
+    const { who } = this.hands;
+    if (OWN[who] && (who === 'stick' || this.rig.changed(who))) {
+      return `${OWN[who]}\n${h < 2 ? brakes : ''}`;
+    }
+    if (who === 'mouse') {
+      return `${MOUSE_SAYS}\n${h < 2 ? brakes : ''}`;
+    }
+    if (who === 'pad') {
       return `Right trigger to go, left to brake, stick to steer. ${h < 2 ? brakes : ''}\nY: camera. X: look back.${this.prefs.manual ? ' Bumpers: gears.' : ''} Hold A: handbrake.`;
     }
     return `W or stick forward to go, S or stick back to brake, A and D or stick to steer.\n${h < 2 ? `${brakes}\n` : ''}V: camera. C: look back. R: back on the track.${this.prefs.manual ? ' E and Q: gears.' : ''}`;
@@ -877,11 +906,7 @@ export class GtGame {
       const keys = this.env.keys && !this.busy() ? this.env.keys() : null;
       const I = away ? Object.assign(this.hands.read(dt, null, null, true, m.speed), ROLL) : this.hands.read(dt, keys, ch, this.env.keyboard && this.env.keyboard(), m.speed);
       for (const h of this.hands.take()) {
-        if (h === 'y') {
-          this.toggleCam();
-        } else if (h === 'up' || h === 'reset') {
-          this.rescue();
-        }
+        this.act(h);
       }
       if (this.hands.who !== this.lastWho) {
         this.lastWho = this.hands.who;
@@ -987,7 +1012,7 @@ export class GtGame {
   /* The wheel, by what is in the driver's hands: ./help.js. */
   wheelFor(I, m, c, dt) {
     const h = this.prefs.help;
-    const { who } = this.hands;
+    const who = KIN[this.hands.who] || this.hands.who;
     const keys = who === 'keys';
     const lead = (LEAD[keys ? 'keys' : (who === 'touch' ? 'touch' : 'stick')])[h];
     const on = (keys || lead > 0) && m.gear > 0 && this.wheel.steer(I, m, c, this.R, I.steer, lead, this.R.half[c.at.i] - 1.05, keys || who === 'touch' ? FEET[h] : 0, dt);
@@ -2364,6 +2389,11 @@ export class GtGame {
       }
       return false;
     }
+    return this.does(this.rig.canon(code));
+  }
+
+  /* On the road, by the key a thing came on. */
+  does(code) {
     if (code === 'KeyR') {
       this.rescue();
       return true;
@@ -2406,6 +2436,22 @@ export class GtGame {
       return;
     }
     this.start(this.race ? this.race.practice : false);
+  }
+
+  /* A button of a pad, a joystick, a rim or a mouse, by its name in the rig:
+   * the key that does the same. The gears are levels and not presses here, and
+   * a rim's menu buttons have no menu on the road. */
+  act(id) {
+    if (id === 'pause') {
+      if (this.env.pause) {
+        this.env.pause();
+      }
+      return;
+    }
+    const a = id === 'up' || id === 'down' || id === 'back' ? null : actionOf(id);
+    if (a && a.code) {
+      this.does(a.code);
+    }
   }
 
   /* What the pause's rows are set to now, by what each does. */
@@ -2572,6 +2618,7 @@ export class GtGame {
     if (typeof document !== 'undefined') {
       document.body.classList.remove('is-gt');
     }
+    this.rig.watchMouse(false);
     this.leaveRace();
     if (this.cockpit) {
       this.cockpit.dispose();

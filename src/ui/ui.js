@@ -5393,6 +5393,7 @@ function dogfightRoomItems(info) {
  * (`now`, the ride's own pauseValues). The owner, 2026-12-22: "the uiux is
  * consistent across all mini games".
  */
+const CONTROLS_ROW = ['Controls', 'ride-controls', 'Your wheel, pad, joystick or keys: try them, set them up, change the buttons.'];
 const GROUND = {
   bike: {
     start: ['Ride it yourself', 'Get on a bike and ride it, filmed by a bot quad. B does the same.', 'Get on a bike, and your friends and the bots film you. B does the same.'],
@@ -5425,7 +5426,7 @@ const GROUND = {
     cam: 'Chase, low, bonnet, the driver\'s seat or a bot quad. V does the same.',
     camRoom: 'Chase, low, bonnet, the driver\'s seat, a bot quad, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Assisted holds the slide for you. Manual is you and the car. M does the same.'],
-    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.']],
+    more: [['Gears', 'ride-steady', 'Who changes them. Q and E, or the shoulder buttons, in Manual. L does the same.'], CONTROLS_ROW],
     ghost: 'Your best run drives beside you.',
     setUp: 'Another car, another paint, another way to play.',
     stop: 'Out of the car and back on your quad. B does the same.',
@@ -5438,7 +5439,7 @@ const GROUND = {
     cam: 'Behind the car, on its bonnet or from the seat. V does the same.',
     camRoom: 'Behind the car, on its bonnet or from the seat, or the camera of a friend who is filming you. V does the same.',
     mode: ['Help', 'Full brakes for the corners. Some leaves the brakes to you. Race car only is you and the car.'],
-    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.']],
+    more: [['Arrows on the road', 'ride-steady', 'The racing line, green to go and red to brake. L does the same.'], CONTROLS_ROW],
     ghost: 'In practice your best lap drives round with you.',
     setUp: 'Another car, another paint, another race.',
     stop: 'Out of the car and back on your quad. B does the same.',
@@ -5447,7 +5448,7 @@ const GROUND = {
 };
 /* The rows of these that only change a setting: the page stays, so the
  * player sees what it is now and can press it again. */
-const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size']);
+const GROUND_STAYS = new Set(['ride-cam', 'ride-mode', 'ride-steady', 'ride-ghost', 'ride-size', 'ride-controls']);
 
 /* Which of them this map is, or nothing. */
 function groundGame(map, cars = false) {
@@ -27271,7 +27272,8 @@ export class Ui {
      * bound keys and nothing else. Edges are still tracked, so the page does
      * not see the held switch as a press when it stops listening.
      */
-    if (this.padListening) {
+    /* nor from a page of a game's own over this menu (its Controls) */
+    if (this.padListening || this.overPage) {
       this.padPrev = now;
       return;
     }

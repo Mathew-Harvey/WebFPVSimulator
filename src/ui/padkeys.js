@@ -159,9 +159,9 @@ export function openPadRow(panel, {
 const KEYS = {
   up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'Enter', b: 'Escape',
 };
-export function openPadKeys(panel, keys) {
+export function openPadKeys(panel, keys, sticks = true) {
   row = {
-    panel, keys, cls: 'is-pad', presses: new PadPresses(true),
+    panel, keys, cls: 'is-pad', presses: new PadPresses(sticks),
   };
 }
 

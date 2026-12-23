@@ -12109,12 +12109,24 @@ export async function boot({ loading, bootStart, mapId }) {
         }
         return;
       }
-      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space)$/.test(code)) {
+      if (rideGame && /^(Key[RVCMQEWASDOF]|Arrow\w+|Space|Minus|Equal)$/.test(code)) {
         if (!repeat) {
           rideGame.key(code);
         }
         return;
       }
+    }
+    /* A key a driver has put something of the car's on is the car's
+     * (src/input/rig.js), whatever the shell has it for. In a room only the
+     * ones put there by hand: the keys that came with it go by the list
+     * above, and G is the room's. */
+    if (rideGame && rideGame.rig && mode === 'flight' && ui.screen === 'flight' && code !== 'Escape'
+      && rideGame.rig.mine(code, Boolean(together && together.room && together.room()))
+      && !(together && together.sheetUp && together.sheetUp())) {
+      if (!repeat) {
+        rideGame.key(code);
+      }
+      return;
     }
     /* A room's sheets, while one is up, and its few keys in flight
      * (src/net/together.js): 1 to 7, Q, Tab, Enter and G. */
@@ -12658,6 +12670,7 @@ export async function boot({ loading, bootStart, mapId }) {
         },
         keys: () => input.keys,
         keyboard: () => input.source === 'the keyboard',
+        pause: () => ui.act('pause'),
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -12774,6 +12787,13 @@ export async function boot({ loading, bootStart, mapId }) {
       }
     } else if (rideGame && what === 'cam') {
       rideGame.toggleCam();
+    } else if (rideGame && what === 'controls' && rideGame.controls) {
+      /* over the pause, which waits under it with the pad and the keys taken */
+      ui.overPage = true;
+      rideGame.controls(() => {
+        ui.overPage = false;
+        ui.renderMenu();
+      });
     } else if (rideGame && what === 'mode') {
       rideGame.toggleMode();
     } else if (rideGame && what === 'steady') {

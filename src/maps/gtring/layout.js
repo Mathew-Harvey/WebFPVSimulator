@@ -41,6 +41,7 @@ import { dressReal } from './trackside.js';
 import { furnish, Yard } from './places.js';
 import { sightsOf } from './sights.js';
 import { venueLayout } from './venuelayout.js';
+import { openGaps } from './clear.js';
 
 /* The squares things are filed under: big for what is seen from afar, small
  * for dressing drawn only near the camera. */
@@ -159,6 +160,10 @@ export const buildLayout = perRing((C) => {
     forest(B, C, R, G, free);
   }
 
+  if (known) {
+    openGaps(gaps, B.P.list);
+  }
+
   /* filed by where they are */
   const file = (p, x, z) => {
     if (!p.chunk) {
@@ -237,10 +242,33 @@ function walls(B, C, set, known) {
   for (let side = 0; side < 2; side += 1) {
     const sg = side ? 1 : -1;
     const pts = [];
-    for (let i = 0; i < n; i += every) {
+    const foot = (i) => {
       const d = sg * (C.edge[side][i] + back);
-      const x = C.x[i] - C.hz[i] * d;
-      const z = C.z[i] + C.hx[i] * d;
+      return [C.x[i] - C.hz[i] * d, C.z[i] + C.hx[i] * d];
+    };
+    /* a length that would lie off the edge, where the run off opens out all
+     * at once, is cut in short ones that do not */
+    const short = (i) => {
+      const j = i + every < n ? i + every : 0;
+      const [ax, az] = foot(i);
+      const [bx, bz] = foot(j);
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      for (let q = i + 1; q < Math.min(n, i + every); q += 1) {
+        const [x, z] = foot(q);
+        if (Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) > 0.3 * l) {
+          return true;
+        }
+      }
+      return false;
+    };
+    let cut = false;
+    for (let i = 0; i < n; i += 1) {
+      if (i % every === 0) {
+        cut = known && short(i);
+      } else if (!cut) {
+        continue;
+      }
+      const [x, z] = foot(i);
       const p = pointAt(i * C.step, sg * C.edge[side][i], {});
       pts.push({
         x,
@@ -252,9 +280,27 @@ function walls(B, C, set, known) {
         city: known ? set.walls === 'concrete' || C.edge[side][i] < C.half[i] + 2.6 : z > 205 && z < 260 && x > set.flat[0] - 60 && x < set.flat[1] + 60,
       });
     }
-    for (let k = 0; k < pts.length; k += 1) {
+    /* where the wall runs straight, one length does for several */
+    const straight = (k, m) => {
       const a = pts[k];
-      const b = pts[(k + 1) % pts.length];
+      const b = pts[(k + m) % pts.length];
+      for (let q = 1; q < m; q += 1) {
+        const p = pts[(k + q) % pts.length];
+        const t = q / m;
+        const [ex, ey, ez] = [a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y, a.z + (b.z - a.z) * t - p.z];
+        if (ex * ex + ez * ez > 0.0016 || ey * ey > 0.0036) {
+          return false;
+        }
+      }
+      return true;
+    };
+    for (let k = 0, m = 1; k < pts.length; k += m) {
+      m = 1;
+      while (known && m < 5 && k + m < pts.length && straight(k, m + 1)) {
+        m += 1;
+      }
+      const a = pts[k];
+      const b = pts[(k + m) % pts.length];
       B.cap('dhMetal', [a.x, a.y + 0.28, a.z], [b.x, b.y + 0.28, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
       B.cap('dhMetal', [a.x, a.y + 0.78, a.z], [b.x, b.y + 0.78, b.z], 0.3, { name: 'barrier', kind: 'wall', draw: false });
     }

@@ -327,7 +327,8 @@ export class Frame {
       this.rod(name, L ? [c, h, vm - e] : [um - e, h, c], L ? [c, h, vm + e] : [um + e, h, c], r);
     };
     const rows = (from, to, r, fn) => {
-      const n = Math.max(1, Math.ceil((to - from - 2 * r) / (r * 1.6)) + 1);
+      /* a hair closer than side by side: nothing gets between two */
+      const n = Math.max(1, Math.ceil((to - from - 2 * r) / (r * 1.9)) + 1);
       for (let i = 0; i < n; i += 1) {
         fn(n === 1 ? (from + to) / 2 : from + r + ((to - from - 2 * r) * i) / (n - 1));
       }

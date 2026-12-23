@@ -221,7 +221,13 @@ function manned(B, C, G, take, free, known) {
     if (c.name && c.name !== last) {
       last = c.name;
       const s = c.s0 - 42;
-      pointAt(s, sg * (C.edge[side][at(s)] + 1.5), p);
+      /* clear of the wall, and of what the wall does next */
+      let off = known ? 1.9 : 1.5;
+      pointAt(s, sg * (C.edge[side][at(s)] + off), p);
+      while (known && off < 9 && ![-1.6, 1.6].every((o) => offRoad(C, p.x - p.hz * o, p.z + p.hx * o, 0.3))) {
+        off += 0.8;
+        pointAt(s, sg * (C.edge[side][at(s)] + off), p);
+      }
       if (free(p.x, p.z, 1)) {
         B.names.push({ x: p.x, y: p.y + 2.35, z: p.z, w: 3.6, h: 0.9, hx: -p.hx, hz: -p.hz, text: c.name.toUpperCase() });
         for (const o of [-1.5, 1.5]) {

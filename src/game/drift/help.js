@@ -63,13 +63,17 @@ const OWN = 3;
 /* Halfway: how much too fast for the bend is left to the driver before the gas
  * is eased and before it is braked for, m/s; and the angle at which a slide
  * that is still going round is a spin, rad */
-const EASY = 0.5;
-const HOT = 1.5;
+const EASY = 0;
+const HOT = 1.2;
 const GOING = 0.98;
-/* of the other seat's own pace, how far ahead a car running wide is seen, s,
- * how much of the road's edge it is kept off, m, and how much further round
- * going wide hangs it out, and less cutting in, rad */
-const PACE = 1.05;
+/* what a bend is slid at down the middle of the road, and what is braked for
+ * it, m/s2: a judge pays for no more than the first, and who has no line yet
+ * cannot use the room a quicker one needs */
+const MIDDLE = 8.2;
+const BRAKES = 5;
+/* how far ahead a car running wide is seen, s, how much of the road's edge it
+ * is kept off, m, and how much further round going wide hangs it out, and less
+ * cutting in, rad */
 const SOON = 0.6;
 const ROOM = 1.6;
 const MORE = 0.3;
@@ -133,18 +137,43 @@ export class Help {
     }
   }
 
+  /* The speed each metre of the road can be slid at down the middle of it. */
+  safe() {
+    if (!this.speeds) {
+      const { C } = this;
+      const { n, ds } = C;
+      const w = Math.max(1, Math.round(5 / ds));
+      const v = new Float32Array(n);
+      for (let i = 0; i < n; i += 1) {
+        let k = 0;
+        for (let q = -w; q <= w; q += 1) {
+          k += C.k[C.wrap(i + q)] / (2 * w + 1);
+        }
+        const bank = C.lean ? Math.max(0, 9.81 * C.lean[i] * Math.sign(k)) * 0.8 : 0;
+        v[i] = Math.min(40, Math.sqrt((MIDDLE + bank) / Math.max(0.001, Math.abs(k))));
+      }
+      for (let q = (C.closed ? 2 : 1) * n - 2; q >= 0; q -= 1) {
+        const i = q % n;
+        const slow = Math.max(1.5, BRAKES + (C.rise ? 9.81 * C.rise[i] : 0));
+        v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * slow * ds));
+      }
+      this.speeds = v;
+    }
+    return this.speeds;
+  }
+
   /* `ask` is what the hands ask for, `hold` what holds an angle for them
    * (./hold.js) and `whole` that they are keys. */
   half(dt, car, ask, hold, whole) {
     const { bot, C, out } = this;
-    const { plan } = bot;
+    const speed = this.safe();
     const bend = bot.bendAt(car);
     const { on } = bot;
     const v = car.speed;
     const ahead = C.wrap(Math.round((on.s + v * 0.35) / C.ds));
     const w = at(C, on.s, 0, this.w);
     const along = car.vx * w.hx + car.vz * w.hz;
-    const over = along > 0 ? v - plan.speed[ahead] * PACE : 0;
+    const over = along > 0 ? v - speed[ahead] : 0;
     const a = Math.abs(car.slip);
     const angle = -car.slip * bend;
     /* where it is going to be, how far past the last of the road */
@@ -173,7 +202,7 @@ export class Help {
      * hanging out further does it, or the wheels are asked for both */
     const stop = Math.max(clamp((over - HOT) * 0.22, 0, 0.7), past * (angle > 0.2 ? 0.1 : 0.35));
     out.brake = pull ? 0 : Math.max(ask.brake, stop);
-    out.throttle = out.brake > 0.2 && ask.brake < 0.05 ? Math.min(ask.throttle, 0.25) : ask.throttle * (1 - 0.6 * clamp((over - EASY) / 2, 0, 1));
+    out.throttle = out.brake > 0.2 && ask.brake < 0.05 ? Math.min(ask.throttle, 0.25) : ask.throttle * (1 - 0.6 * Math.max(clamp((over - EASY) / 2, 0, 1), wide ? past : 0));
     /* further round than it can be held, or on its way there */
     const going = -car.slip * car.yawRate > 0 ? Math.abs(car.yawRate) - Math.abs(car.held) / Math.max(v, 4) : 0;
     const gone = clamp((a + Math.max(0, going) * 0.16 - GOING) / 0.2, 0, 1);

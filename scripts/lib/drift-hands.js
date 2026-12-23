@@ -66,15 +66,18 @@ export const PEOPLE = {
  */
 export const WAYS = {
   keys: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.6, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
   },
   pad: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.6, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.05, less: 0.05, back: 0.25, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
   },
   wheel: {
-    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.6, gas: 0.5, soon: 0.16, more: 0.55, less: 0.28, back: 1, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
+    lat: 9.2, stop: 5.5, l0: 4, lv: 0.4, miss: 0.4, gas: 0.5, soon: 0.16, more: 0.55, less: 0.28, back: 1, see: 6, clip: 0.62, zone: 0.8, lift: 0.6, brake: 1.6, thr: 0.42, over: 0.25,
   },
 };
+
+/* what comes up a rim and a seat is answered sooner than what is seen, s */
+const FELT = 0.12;
 
 export class Person {
   constructor(C, { who = 'good', kind = 'keys', help = false, seed = 1 } = {}) {
@@ -92,6 +95,8 @@ export class Person {
     this.p = {};
     this.q = {};
     this.seen = [];
+    this.felt = [];
+    this.hand = null;
     this.dice = (seed * 7919 + 17) >>> 0;
     this.slow = [0, 0, 0];
     this.t = 0;
@@ -220,8 +225,8 @@ export class Person {
     if (bend) {
       const size = clamp(e.turn / 1.2, 0.6, 1);
       /* going wide wants more angle and less gas, cutting in the other way */
-      const miss = clamp((bend * (e.need - e.turning * e.v)) / 9, -1, 1);
-      const want = clamp(who.angle * size * (1 + w.miss * miss), 0.05, 0.95);
+      const miss = clamp((bend * (e.need - e.turning * e.v)) / 9, -1.2, 1.2);
+      const want = clamp(who.angle * size + w.miss * miss, -0.35, 0.95);
       act.want = want * bend;
       if (slide < 0.24 && e.v > 7 && this.rest <= 0 && over < 3.5 && e.turn > 0.35 && miss > -0.35) {
         this.throwT = w.thr;
@@ -264,7 +269,7 @@ export class Person {
     } else if (this.kind === 'pad') {
       if (held) {
         const x = (Math.abs(act.want) - 0.26 - 0.26 * (act.gas - 0.6)) / 0.79;
-        act.steer = Math.abs(act.want) < 0.14 ? 0 : bend * clamp(x + n2 * who.wrong, 0.05, 1);
+        act.steer = Math.abs(act.want) < 0.14 ? 0 : Math.sign(act.want) * clamp(x + n2 * who.wrong, 0.05, 1);
       } else {
         act.steer = clamp((Math.abs(angle) > 0.2 ? e.way : e.nose) * 2 + n2 * 0.05, -1, 1);
       }
@@ -286,6 +291,10 @@ export class Person {
         this.slow[i] += (this.roll() * 5.5 - this.slow[i]) * 0.035;
       }
       this.seen.push(this.look(car));
+      this.felt.push({ angle: -car.slip, yaw: car.yawRate - car.held / Math.max(1, car.speed) });
+      if (this.felt.length > FELT * 60) {
+        this.hand = this.felt.shift();
+      }
       while (this.seen.length > who.late * 60) {
         this.now = this.seen.shift();
       }
@@ -334,14 +343,15 @@ export class Person {
   rim(dt, car, ask) {
     const { act, input: I } = this;
     const e = this.now;
+    const f = this.hand;
     const lock = car.spec.lock;
     const rack = car.rack();
     let to = 0;
-    if (e) {
+    if (e && f) {
       const go = Math.atan2(car.v + car.yawRate * car.a, Math.max(car.u, 1.5));
-      const sliding = clamp((Math.abs(e.angle) - 0.08) / 0.14, 0, 1);
-      const grip = clamp((e.nose + this.slow[2] * 0.02) * 0.55, -0.3, 0.3);
-      const held = clamp(go * this.w.back, -lock, lock) + clamp(((act.want || 0) - e.angle) * this.w.more - (e.yaw - e.turning) * this.w.less, -0.5, 0.5);
+      const sliding = clamp((Math.abs(f.angle) - 0.08) / 0.14, 0, 1);
+      const grip = clamp((e.nose * 0.6 + e.way * 0.4 + this.slow[2] * 0.01) * 0.4 - f.yaw * 0.12, -0.25, 0.25);
+      const held = clamp(go * this.w.back, -lock, lock) + clamp(((act.want || 0) - f.angle) * this.w.more - f.yaw * this.w.less, -0.5, 0.5);
       to = clamp(grip + (held - grip) * sliding, -lock, lock) * rack;
     }
     const at0 = this.wheelAt || 0;

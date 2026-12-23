@@ -81376,3 +81376,10 @@ additions a step in Manual only, nothing drawn.
 - Surf's last two commits joined (2c9c8efd, f76048bc: Devil's Stair's face, Manual on a keyboard at the slab waves).
 - FOUND by the last round of checks: the results of a bike run were 11 px too tall for a phone 360 across, after the sheet moved down under the corner buttons. Mended in `src/ui/gamesheet.js`.
 - `minigames-check --only=gtsound` failed because the engines are now faded before they are stopped. It waits 400 ms and still asks for none left. `together-shots` gate and vote still asked for the front screen and the picker of before the Builder card and Copy link; they fail the same on live main, and now ask for what is there.
+
+## 2026-12-24, before morning in Perth: all four mini games go to `test` together
+
+- The owner, 2026-12-23 15:35Z: "You are now on your own for the night, get everything polished and completed all outstanding doing tasks and any new ones you identify that are needed for seamless integration. Push everything to test I'll pull it tomorrow and test locally tomorrow". So GT, drift, surf and the bikes, finished, go to `test` in both repositories, the board first. Main waits for his word, and so does the Steam edition's main.
+- On the tree that goes there: `npm run verify` 18 of 18 that can run here (check 1 needs the compiler), check:surf 126, together-shots gate, vote and surfroom. On the same game code but for surf's last two commits and the phone results: check:downhill, check:gt, check:drive, check:ride, check:feel, check:rides, check:lists, check:world, check:loud, every scene of check:steamlock, check:rounds, 30 scenes of minigames-check and 15 of together-shots, and check:newart on Low for 27 of the 36 tracks.
+- NOT finished yet: check:newart on Medium and High for all of them. It takes a minute and a half a track here and was cut off by the clock, with nothing failed up to then that it had printed.
+- LATENCY: no change to flight. Physics and the quad's input path are untouched; `src/input/input.js` keeps a pad's press shorter than a frame, for the menus and the games on the ground.

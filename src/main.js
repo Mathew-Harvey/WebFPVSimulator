@@ -12941,7 +12941,7 @@ export async function boot({ loading, bootStart, mapId }) {
     /* A race is on and this page came in after the lights: it films from its
      * quad, and the car waits for the round to end. */
     if (!from && together && together.roundWatch && together.roundWatch()) {
-      mpSay(RIDE_FILM_ONLY, 4500);
+      mpSay(rideFilmSays(), 4500);
       return;
     }
     rideLoading = true;
@@ -13265,7 +13265,15 @@ export async function boot({ loading, bootStart, mapId }) {
   let rideToldRoom = '';
   /* Said once a round to a page that came in after the lights. */
   let rideToldFilm = false;
-  const RIDE_FILM_ONLY = 'A race is on.\nFilm it from your quad: B gets you a car when it is over.';
+  /* What is on, for a page that came in on it, and that it is over: in the
+   * words of the game it is. */
+  const RIDE_FILM = {
+    car: ['A race is on.\nFilm it from your quad: B gets you a car when it is over.', 'That race is over.\nPress B to drive in the next one.'],
+    drift: ['A round is on.\nFilm it from your quad: B gets you a car when it is over.', 'That round is over.\nPress B to drive in the next one.'],
+    bike: ['A race is on.\nFilm it from your quad: B gets you a bike when it is over.', 'That race is over.\nPress B to ride in the next one.'],
+    surf: ['A heat is on.\nFilm it from your quad: B gets you a board when it is over.', 'That heat is over.\nPress B to surf in the next one.'],
+  };
+  const rideFilmSays = (over = 0) => RIDE_FILM[onHill(view.id) ? 'bike' : view.id === 'surf' ? 'surf' : view.downhill.kind === 'drift' ? 'drift' : 'car'][over];
   let rideTellAt = 0;
   function rideRoom() {
     const room = together && together.room ? together.room() : null;
@@ -13284,11 +13292,15 @@ export async function boot({ loading, bootStart, mapId }) {
     }
     const watch = Boolean(together.roundWatch && together.roundWatch());
     if (!watch) {
+      /* and the way in, once it is over: nothing said it */
+      if (rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
+        mpSay(rideFilmSays(1), 6000);
+      }
       rideToldFilm = false;
     } else if (!rideToldFilm && !rideGame && mode === 'flight' && ui.screen === 'flight') {
       rideToldFilm = true;
       rideToldRoom = room.code;
-      mpSay(RIDE_FILM_ONLY, 6000);
+      mpSay(rideFilmSays(), 6000);
     }
     if (!watch && rideToldRoom !== room.code && !rideLand && !ui.rideAsk && !rideLoading && rideOffered() && mode === 'flight' && ui.screen === 'flight') {
       /* After the room's own welcome, which lies over this line. */

@@ -81039,3 +81039,16 @@ far off is not fetched; it asks for them now, the pictures were always there.
 CHECKS on the joined tree: check:surf 114, check:ride, check:rides, check:lists, steamlock web, minigames-check surf, surftouch,
 surfsave, menu, frontdoor, tracks, lint:preload, lint:i18n; the board's npm test and check:pages 490; in the Steam build npm test
 533, every spot and every hill loaded and played. LATENCY: nothing new per frame in flight. One gain node more in the audio graph.
+
+## 2026-12-24, NIGHT: the bikes' soil, and the light lets go of a car that left
+
+THE WOODS' SOIL HAS SOIL IN IT. The dark earth of the real tracks was three near tones of one brown and read as a flat shape
+with a bike on it. It has a drawing of its own now (`soil` in skin.js): lumps of every size lit on top and dark at the foot,
+crumbs between, nearly no ink, and dry needles where no wheel goes. What lies loose at the side of a dry trail wears it too.
+It takes the place of the drawing that was read there, so a pixel reads as often as it did. One more layer in the shared
+sheet of drawings, about 0.7 MB on the card, on every map that uses the sheet.
+
+THE LIGHT KEPT THE PAINT OF EVERY CAR THAT LEFT (light.js, found by the release thread): it lets go of a material when it is
+thrown away. A new check in the rideedges scene, which fails on the light before.
+
+LATENCY: no change. The same number of texture reads a pixel, draws and triangles unchanged; counted, not timed.

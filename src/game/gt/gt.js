@@ -1844,7 +1844,7 @@ export class GtGame {
     const ideal = this.here ? 0 : idealOf(this.prefs.car);
     const next = ideal && targetsFor(ideal)[this.best ? reached(this.best.t, ideal) : 0];
     if (next) {
-      fact(`${next.name} lap`, fmt(next.t, 1));
+      fact(`For ${next.name}`, fmt(next.t, 1));
     }
     left.append(facts);
     const right = N.appendChild(make('div', 'gt-list'));

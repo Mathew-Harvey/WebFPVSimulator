@@ -12691,6 +12691,12 @@ export async function boot({ loading, bootStart, mapId }) {
             ui.show('paused');
           }
         },
+        /* a rim's or a joystick's own buttons on the pause */
+        menu: (code) => {
+          if (ui.screen !== 'flight' && !ui.overPage) {
+            ui.handleKey(code, false);
+          }
+        },
         onFilm: () => rideStop(),
         /* another kind of car on the same road: this one is got out of and
          * the other is there to be set up */
@@ -15870,7 +15876,14 @@ export async function boot({ loading, bootStart, mapId }) {
         ? { text: `Auto reset switch: ${padSum.autoReset}.\nA switch sets it on or off; a button toggles it.`, untilMs: nowWall + 3600 }
         : { text: `Auto reset switch: ${padSum.autoReset}, until you reload.\nThis browser would not keep it.`, untilMs: nowWall + 4800 };
     }
-    const queuedPick = input.takePadPickQueue();
+    /* Not over a car: which of the things plugged in is the quad's is nothing
+     * to a driver, whose own Controls page has them all. It is asked once they
+     * are out of it. Nor on the way into one, which waits for the flight
+     * screen and would have waited behind the question. Only the question the
+     * page asks by itself waits: one asked for by hand always opens. */
+    const pickWaits = /^(boot|hotplug|missing)$/.test(input.padPickQueued || '')
+      && (rideGame ? rideGame.rig : ui.rideAsk || rideLoading);
+    const queuedPick = pickWaits ? null : input.takePadPickQueue();
     if (queuedPick) {
       openPadPick(queuedPick);
     }

@@ -87,15 +87,28 @@ export class Learn {
           }
           return { dev: s.id, axis: i, hat: Math.round(v * 1e3) / 1e3 };
         }
-        if (this.taken(s.id, 'axis', i, v - q.from)) {
+        /* on its way back it is still on the side it went to, and not on
+         * neither */
+        if (this.taken(s.id, 'axis', i, Math.abs(q.far - q.from) > 0.1 ? q.far - q.from : v - q.from)) {
           continue;
-        }
-        if (Math.abs(v - q.from) > Math.abs(q.far - q.from)) {
-          q.far = v;
         }
         if (q.from === 0 && q.far === 0 && Math.abs(v) > 0.5) {
           /* its first word, and where it really was */
           q.from = v;
+          q.far = v;
+          q.leap = v;
+        }
+        if (q.leap && v === 0) {
+          /* unless it goes straight back: a direction pad told as two axes, or
+           * a switch told as one, which is nought when nobody is on it */
+          return {
+            dev: s.id, axis: i, from: 0, to: q.leap,
+          };
+        }
+        if (q.leap && Math.abs(v - q.leap) > 0.02) {
+          q.leap = 0;
+        }
+        if (Math.abs(v - q.from) > Math.abs(q.far - q.from)) {
           q.far = v;
         }
         if (this.press) {
@@ -190,9 +203,16 @@ export class LearnTurn {
         const k = `${s.id}|${i}`;
         const q = this.seen.get(k);
         if (!q) {
-          this.seen.set(k, { from: v });
+          this.seen.set(k, { from: v, at: v });
           continue;
         }
+        if (q.from === 0 && q.at === 0 && Math.abs(v) > 0.4) {
+          /* a pedal's first word, all of it at once: a browser says 0 for
+           * everything until the first thing on it moves, and the first thing
+           * is the wheel */
+          q.from = v;
+        }
+        q.at = v;
         const d = v - q.from;
         q.d = d;
         if (Math.abs(d) > 0.05 && (!this.best || this.best.k === k || Math.abs(d) > Math.abs(this.best.d) * 1.15)) {

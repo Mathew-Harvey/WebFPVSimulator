@@ -36,19 +36,25 @@
  *
  * `wheel` brings the wheel (a promise), `set` is it where it is here already,
  * and `seat` the drift cars' { glance, keep() }: how far the head turns into a
- * slide. `tab` is the one to open on. Answers { close }.
+ * slide. `peek(w)` puts the eye in the car's own seat for as long as the View
+ * tab is open: the page stands aside, and `w` is how much of the window it
+ * still covers, { x, y } from the right and from the bottom, and which slider
+ * is being moved; null puts the camera back. `tab` is the one to open on.
+ * Answers { close }.
  */
 
 import { rigPad } from '../input/input.js';
 import { Learn, LearnRange, LearnTurn } from '../input/learn.js';
 import {
-  KINDS, actionsFor, bindName, drivenWith, isSony, keyName, kindOf, nameOf, padSources, plainName, usualStick, valueOf,
+  KINDS, MENU, actionsFor, bindName, drivenWith, isSony, keyName, kindOf, nameOf, padSources, plainName, putOn, sameOne, usualStick, valueOf,
 } from '../input/rig.js';
 import { tr } from '../i18n/i18n.js';
 import {
   resetSeat, seatSet, seatSlides, seatView, setSeat,
 } from '../car/seatview.js';
-import { closePadRow, openPadKeys } from './padkeys.js';
+import {
+  closePadRow, openPadKeys, padFaces, standardPad,
+} from './padkeys.js';
 
 const CSS = `
 .ct { position: absolute; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 14px; background: rgba(22,18,36,.66); pointer-events: auto; --i: #1d1a2b; --cream: #fff6e0; --paper: #f4ead0; --sakura: #ffb7cd; --mint: #8fe3c0; --amber: #ffc24b; color: var(--i); font: 800 14px/1.4 var(--ui-font); }
@@ -74,6 +80,7 @@ const CSS = `
 .ct-kind.is-live::before { content: ''; position: absolute; left: 7px; top: 7px; width: 13px; height: 13px; border: 3px solid var(--i); border-radius: 50%; background: var(--mint); }
 .ct-body { display: grid; grid-template-columns: minmax(0, 432px) minmax(0, 1fr); min-height: 0; border-top: 4px solid var(--i); border-bottom: 4px solid var(--i); }
 .ct-live { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 16px 18px; background: #fff; border-right: 4px solid var(--i); overflow: auto; }
+.ct-live > * { flex: none; }
 .ct-live h3, .ct-side h3 { margin: 0; font: 900 italic 22px/1.1 var(--ui-font); overflow-wrap: anywhere; }
 .ct-live small, .ct-side small { font: 800 12px/1.35 var(--ui-font); }
 .ct-show { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
@@ -125,6 +132,11 @@ const CSS = `
 @media (max-width: 820px) { .ct-three { grid-template-columns: 1fr; } .ct-three li { grid-template-columns: 84px 1fr; } .ct-three svg { grid-row: 1 / 3; height: 58px; } }
 .ct-found { display: grid; gap: 9px; margin: 0 0 14px; } .ct .ct-found button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 14px; text-align: left; } .ct-found b { font: 900 italic 18px/1.1 var(--ui-font); } .ct-found span { grid-row: 1 / 3; grid-column: 2; align-self: center; }
 .ct-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 24px; } .ct-foot p { flex: 1 1 220px; margin: 0; font: 800 13px/1.35 var(--ui-font); } .ct-foot label { display: flex; align-items: center; gap: 8px; font: 900 13px/1.2 var(--ui-font); cursor: pointer; } .ct-foot input { width: 20px; height: 20px; margin: 0; accent-color: #f0567f; }
+.ct-out { display: grid; gap: 9px; padding: 11px 13px; background: var(--amber); border: 4px solid var(--i); font: 900 14px/1.35 var(--ui-font); } .ct-out b { font: 900 italic 18px/1.1 var(--ui-font); } .ct .ct-out button { justify-self: start; }
+.ct-foot p span { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; white-space: nowrap; } .ct-foot p b { min-width: 26px; padding: 4px 7px; font: 900 12px/1 var(--ui-font); text-align: center; background: #fff; border: 2.5px solid var(--i); }
+.ct-said.is-no { color: #b3201c; }
+.ct.is-peek { place-items: stretch end; padding: 0; background: none; pointer-events: none; } .ct.is-peek .ct-sheet { pointer-events: auto; width: clamp(370px, 40vw, 600px); height: 100%; border-width: 0 0 0 5px; box-shadow: none; } .ct.is-peek :is(.ct-kinds, .ct-live, .ct-foot label) { display: none; } .ct.is-peek .ct-foot p { flex: 1 1 150px; } .ct.is-peek .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); border-top: 0; } .ct.is-peek .ct-tabs { border-top: 4px solid var(--i); } .ct.is-peek .ct-set { grid-template-columns: minmax(0, 1fr) 76px; } .ct.is-peek .ct-set input { grid-row: 2; grid-column: 1 / -1; }
+body.is-ctpeek :is(.screen-paused, .frame-top, .frame-bot, .music-dock) { visibility: hidden; }
 @media (max-height: 720px) and (min-width: 821px) { .ct-head { padding: 10px 20px 8px; } .ct-head h2 { font-size: 26px; } .ct-kinds { padding: 0 20px 11px; } .ct .ct-kind { min-height: 58px; padding: 5px 9px; } .ct-kind svg { height: 42px; } .ct-show > svg { height: 132px; } .ct-feet u { height: 88px; } .ct-live { padding: 11px 14px; gap: 9px; } .ct-foot { padding: 8px 20px; } .ct-big { font-size: 30px; } .ct-page { padding: 11px 18px 14px; } }
 @media (max-width: 1080px) { .ct-body { grid-template-columns: minmax(0, 350px) minmax(0, 1fr); } .ct .ct-kind { grid-template-columns: 1fr; justify-items: center; text-align: center; } .ct-kind svg { grid-row: auto; height: 38px; } .ct-act { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 230px); } }
 @media (max-width: 820px) {
@@ -133,10 +145,29 @@ const CSS = `
   .ct-body { display: block; } .ct-live { border-right: 0; border-bottom: 4px solid var(--i); overflow: visible; } .ct-page { overflow: visible; padding: 14px; } .ct .ct-tabs button { font-size: 14px; }
   .ct-foot { position: sticky; bottom: 0; z-index: 2; padding: 9px 14px; background: var(--cream); border-top: 4px solid var(--i); } .ct-body { border-bottom: 0; } .ct-set { grid-template-columns: minmax(0, 1fr) 70px; } .ct-set input { grid-row: 2; grid-column: 1 / -1; min-height: 30px; }
   .ct-act, .ct-act.is-one { grid-template-columns: 15px minmax(0, 1fr) minmax(0, 178px); min-height: 48px; } .ct .ct-slots button { min-height: 40px; }
+  .ct.is-peek { place-items: end stretch; } .ct.is-peek .ct-sheet { width: 100%; height: 58%; border-width: 5px 0 0; }
+}
+/* a big screen is often sat back from: the page grows with it */
+@media (min-width: 1700px) and (min-height: 960px) { .ct:not(.is-peek) .ct-sheet { zoom: 1.2; } }
+/* and held upright: what is asked comes first, and what it does now is short */
+@media (max-width: 820px) and (min-height: 521px) {
+  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; overflow: visible; margin-top: 0; padding: 10px 14px 13px; } .ct .ct-kind { min-height: 74px; padding: 9px 2px 6px; border-width: 3px; box-shadow: 3px 3px 0 var(--i); } .ct .ct-kind span { display: none; } .ct .ct-kind b { align-self: center; font-size: 12px; letter-spacing: -.01em; } .ct .ct-kind svg { height: 34px; } .ct-kind em { top: -11px; right: -3px; padding: 3px 5px; font-size: 11px; }
+  .ct-body { display: flex; flex-direction: column; } .ct.is-ask .ct-live { order: 2; border: 0; border-top: 4px solid var(--i); } .ct-live { gap: 9px; padding: 11px 14px; } .ct-live h3 { font-size: 18px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 104px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 62px; } .ct:not(.is-ask) .ct-boards { display: none; }
+}
+/* a phone on its side: the five on one line, and the rest of it the page's */
+@media (max-height: 520px) and (min-width: 560px) {
+  .ct { padding: 0; } .ct-sheet { display: grid; height: 100%; overflow: hidden; border-width: 0; box-shadow: none; } .ct:not(.is-peek) .ct-sheet { grid-template-rows: auto minmax(0, 1fr) auto; } .ct:not(.is-peek) .ct-head { display: none; } .ct.is-peek .ct-head { padding: 7px 14px; } .ct.is-peek .ct-head h2 { font-size: 20px; }
+  .ct-kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 11px 14px 9px; overflow: visible; } .ct .ct-kind { grid-template-columns: 1fr; min-height: 40px; padding: 3px 6px; border-width: 3px; box-shadow: 2px 2px 0 var(--i); } .ct .ct-kind :is(svg, span) { display: none; } .ct .ct-kind b { align-self: center; font-size: 13px; } .ct-kind em { top: -9px; right: -5px; padding: 2px 5px; font-size: 10px; border-width: 2px; } .ct-kind.is-live::before { left: 4px; top: 4px; width: 10px; height: 10px; border-width: 2px; }
+  .ct-body { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); border-width: 3px 0; } .ct-live { padding: 9px 12px; gap: 7px; overflow: auto; border-right: 4px solid var(--i); border-bottom: 0; } .ct-page { padding: 9px 14px; overflow: auto; } .ct .ct-tabs button { padding: 9px 4px 7px; font-size: 13px; }
+  .ct-live h3 { font-size: 17px; } .ct-show > svg, .ct-live.is-bare .ct-show > svg { height: 96px; } .ct-feet { gap: 4px; } .ct-feet div { width: 34px; font-size: 10px; } .ct-feet u, .ct-live.is-bare .ct-feet u { height: 56px; } .ct-big { margin: 2px 0 4px; font-size: 24px; } .ct-do { font-size: 16px; } .ct-page p { margin-bottom: 7px; } .ct-steps { margin-bottom: 8px; } .ct-acts { margin-top: 8px; }
+  .ct-foot { position: static; flex-wrap: nowrap; padding: 5px 14px; border-top: 0; } .ct .ct-foot button.is-go { padding: 9px 18px; font-size: 16px; } .ct .ct-foot p { flex: 1 1 0; }
+  .ct.is-peek { place-items: stretch end; } .ct.is-peek .ct-sheet { width: 46%; height: 100%; border-width: 0 0 0 5px; } .ct.is-peek .ct-body { grid-template-columns: minmax(0, 1fr); }
 }
 `;
 
 const DEG = 180 / Math.PI;
+/* how far a driver looks into a slide before anybody has said (drive.js) */
+const GLANCE = 0.5;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 /* ------------------------------------------------------------- drawings */
@@ -186,7 +217,7 @@ const PEDALS = [
   { k: 'up', name: 'Gear up', say: 'Pull the paddle, or push the lever, for the next gear up.', press: true },
   { k: 'down', name: 'Gear down', say: 'And the one for the next gear down.', press: true },
 ];
-const GATE = ['1', '2', '3', '4', '5', '6', 'r'].map((g) => ({
+const GATE = ['1', '2', '3', '4', '5', '6', '7', 'r'].map((g) => ({
   k: `g${g}`, name: g === 'r' ? 'Reverse' : `Gear ${g}`, say: g === 'r' ? 'Put the lever in reverse.' : `Put the lever in ${g}.`, press: true,
 }));
 const MENUS = [
@@ -207,6 +238,7 @@ const STICKS = [
   { k: 'view', name: 'Camera', say: 'Press the button that changes the camera.', press: true },
 ];
 
+const OUT = 'It was unplugged. Plug it back in, and this goes on from here.';
 const WHY = {
   none: 'No wheel was picked. Turn it on, plug it in by USB and try again.',
   refused: 'Your browser did not open it. Try again, and pick it from the list.',
@@ -233,7 +265,7 @@ const drawn = (html) => {
 };
 
 export function openControls(root, {
-  rig, game = 'drift', wheel: bring = null, set = null, seat = null, tab: first = '', done = null,
+  rig, game = 'drift', wheel: bring = null, set = null, seat = null, peek = null, tab: first = '', done = null,
 } = {}) {
   if (!document.getElementById('ct-css')) {
     const st = el('style');
@@ -269,7 +301,8 @@ export function openControls(root, {
   box.setAttribute('aria-label', 'Controls');
   const sheet = el('div', 'ct-sheet');
   const head = el('div', 'ct-head');
-  head.append(el('span', 'ct-tag', 'Controls'), el('h2', '', 'What are you driving with?'));
+  const title = el('h2');
+  head.append(el('span', 'ct-tag', 'Controls'), title);
   const kinds = el('div', 'ct-kinds');
   const body = el('div', 'ct-body');
   const live = el('div', 'ct-live');
@@ -311,8 +344,44 @@ export function openControls(root, {
   });
   const ok = button('Done', () => close(), 'is-go');
   foot.append(ok, note, onlyL);
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  let saidAt = -1e9;
   const tell = (text) => {
     note.textContent = text ? tr(text) : '';
+    saidAt = text ? performance.now() : -1e9;
+  };
+  /* With nothing else to say, how to get about: in the words of what is in
+   * the hands. A pad's buttons are tried here as well as pressed, so until its
+   * mark is on something B has to be held. */
+  const guide = () => {
+    if (performance.now() - saidAt < 6000) {
+      return;
+    }
+    let L = [];
+    const p = standardPad();
+    const B = (wheel && wheel.ready && wheel.cfg.binds.mOk) || (rig.cfg.stick.binds && rig.cfg.stick.binds.mOk);
+    if (wait) {
+      L = [];
+    } else if (p) {
+      const f = padFaces(p);
+      L = [['Direction pad', 'Move'], ...(mark ? [[f.a, 'Pick'], [f.b, 'Back']] : [[f.b, 'Hold it to go back']])];
+    } else if (B) {
+      L = [['', 'Your own menu buttons move, choose and go back.']];
+    } else if (!coarse) {
+      L = [['Tab', 'Move'], ['Enter', 'Pick'], ['Esc', 'Back']];
+    }
+    const c = L.join();
+    if (note.dataset.guide !== c || !note.firstElementChild) {
+      note.dataset.guide = c;
+      note.replaceChildren(...L.map(([k, text]) => {
+        const s = el('span');
+        if (k) {
+          s.append(el('b', '', k));
+        }
+        s.append(el('span', '', text));
+        return s;
+      }));
+    }
   };
 
   /* ------------------------------------------------------- what is there */
@@ -388,16 +457,21 @@ export function openControls(root, {
   };
 
   /* One of the five: shown, and driven with from now on if it is ready. */
-  const go = async (k) => {
+  const go = async (k, on = '') => {
     stopWait();
     tick = null;
     onOk = null;
     kind = k;
-    tab = '';
+    tab = on;
     last = null;
     tell('');
     if (k === 'wheel' && !wheel && bring) {
-      side.replaceChildren(el('div', 'ct-page', ''));
+      const now = el('div', 'ct-page');
+      now.append(el('div', 'ct-big', 'Looking for your wheel'));
+      side.replaceChildren(now);
+      drawLive();
+      toldTiles = '';
+      drawTiles();
       try {
         wheel = await bring();
       } catch (e) {
@@ -431,6 +505,13 @@ export function openControls(root, {
         const id = s.id.toLowerCase();
         /* the browser's own word for a base that is open already is the same
          * wheel told of twice */
+        if (!mine.has(s.id) && kindOf(s.pad, rigPad) === 'pad') {
+          return false;
+        }
+        /* and one that is set up as the joystick is not part of the wheel */
+        if (!mine.has(s.id) && stickOn() && s.id === rig.cfg.stick.binds.steer.dev) {
+          return false;
+        }
         const twice = hid.some(([v, p]) => id.includes(v) && id.includes(p));
         return mine.has(s.id) || (!twice && kindOf(s.pad, rigPad) === 'wheel') || (!wheel || !wheel.ready ? !twice : false);
       });
@@ -468,6 +549,21 @@ export function openControls(root, {
     const L = sources();
     const name = { keys: 'Keyboard', mouse: 'Mouse and keyboard', wheel: (wheel && wheel.name) || 'Steering wheel' }[kind] || about(kind);
     live.append(el('h3', '', there(kind) || L.length ? name : KINDS.find((k) => k.id === kind).name));
+    if (ready() && !there(kind)) {
+      /* set up before, and not here now */
+      const out = el('div', 'ct-out');
+      out.append(el('b', '', 'Not plugged in'), el('span', '', kind === 'wheel' ? 'Turn it on and plug it in. It is taken up again by itself, set up as it was.' : 'Plug it in and press a button on it. It is taken up again by itself, set up as it was.'));
+      if (kind === 'wheel' && wheel.canPush && !wheel.device) {
+        out.append(button('Connect', async () => {
+          await wheel.connect();
+          if (!closed) {
+            tell(WHY[wheel.why] || '');
+            draw();
+          }
+        }));
+      }
+      live.append(out);
+    }
     const show = el('div', 'ct-show');
     const art = drawn(ART[kind]);
     const feet = el('div', 'ct-feet');
@@ -527,7 +623,7 @@ export function openControls(root, {
       }
       live.append(el('small', '', 'Green keys do something. Press one and it lights up.'));
     }
-    const boards = el('div');
+    const boards = el('div', 'ct-boards');
     for (const s of L) {
       if (L.length > 1 || (kind === 'wheel' && s.name && s.name !== name)) {
         boards.append(el('small', '', s.name || plainName(s.id)));
@@ -559,7 +655,8 @@ export function openControls(root, {
     }
     const lastBox = el('div', 'ct-last');
     if (L.length) {
-      live.append(boards, lastBox);
+      /* one thing to do at a time: not while something else is asked for */
+      live.append(...(flow || !ready() ? [] : [lastBox]), boards);
     }
     live.classList.toggle('is-bare', !L.length && !flat && kind !== 'mouse');
     const lights = kind === 'pad' ? [...art.querySelectorAll('[data-b],[data-t]')].map((n) => [Number(n.dataset.b || n.dataset.t), n, n.getAttribute('fill')]) : [];
@@ -731,8 +828,6 @@ export function openControls(root, {
       }
       return;
     }
-    rig.read(kind === 'keys' || kind === 'mouse' ? down : null);
-    rig.takeHits();
     const S = kind === 'pad' ? rig.pad : (kind === 'stick' ? rig.stick : rig.keys);
     V.x = S.on ? S.x : 0;
     for (const k of ['gas', 'brake', 'hand', 'clutch']) {
@@ -773,6 +868,7 @@ export function openControls(root, {
     flow = false;
     page = el('div', 'ct-page');
     onOk = null;
+    onSlide = null;
     if (!ready()) {
       side.replaceChildren(page);
       ({ wheel: hello, pad: findPad, stick: findStick })[kind]();
@@ -802,21 +898,66 @@ export function openControls(root, {
     })[tab]();
   };
 
-  const redraw = () => {
+  /* The page is made again: the mark and the focus are where they were. */
+  const same = (make) => {
+    const L = usable();
+    const m = mark ? L.indexOf(mark) : -1;
+    const f = L.indexOf(document.activeElement);
+    make();
+    stand();
+    const N = usable();
+    unmark();
+    if (m >= 0 && N.length) {
+      mark = N[Math.min(m, N.length - 1)];
+      mark.classList.add('is-pad');
+    }
+    if (f >= 0 && N[f] && document.activeElement !== N[f]) {
+      N[f].focus({ preventScroll: true });
+    }
+  };
+  const redraw = () => same(() => {
     const top = page.scrollTop;
     drawSide();
     page.scrollTop = top;
     drawLive();
     toldTiles = '';
     drawTiles();
-  };
+  });
   function draw() {
-    only.checked = Boolean(rig.cfg.only);
-    drawSide();
-    drawLive();
-    toldTiles = '';
-    drawTiles();
-    unmark();
+    same(() => {
+      only.checked = Boolean(rig.cfg.only);
+      drawSide();
+      drawLive();
+      toldTiles = '';
+      drawTiles();
+    });
+  }
+
+  /* While the View tab is open the page stands aside and the car's own seat is
+   * what is behind it. */
+  let aside = false;
+  let moving = '';
+  let movedAt = 0;
+  let onSlide = null;
+  function stand() {
+    box.classList.toggle('is-ask', flow || !ready());
+    const on = Boolean(peek) && !flow && ready() && tab === 'view' && !closed;
+    if (on !== aside || !title.textContent) {
+      aside = on;
+      box.classList.toggle('is-peek', on);
+      document.body.classList.toggle('is-ctpeek', on);
+      title.textContent = tr(on ? 'Your seat' : 'What are you driving with?');
+      if (!on && peek) {
+        peek(null);
+      }
+    }
+    if (on) {
+      const q = sheet.getBoundingClientRect();
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      const low = q.width > w * 0.9;
+      peek({ x: low ? 0 : q.width / w, y: low ? q.height / h : 0, show: moving });
+    }
   }
 
   /* ------------------------------------------------ what is on each button */
@@ -824,25 +965,7 @@ export function openControls(root, {
   const bind = (id, b, at) => {
     let lost = null;
     if (kind === 'wheel' || kind === 'stick') {
-      const B = { ...binds() };
-      const same = (q) => q && b && q.dev === b.dev && q.button === b.button && q.axis === b.axis && q.hat === b.hat && Math.sign(q.to - q.from || 0) === Math.sign(b.to - b.from || 0);
-      for (const a of actionsFor(kind, game)) {
-        if (a.id !== id && same(B[a.id])) {
-          delete B[a.id];
-          lost = a;
-        }
-      }
-      if (b) {
-        B[id] = b;
-      } else {
-        delete B[id];
-      }
-      if (kind === 'wheel') {
-        wheel.save({ binds: B });
-      } else {
-        rig.cfg.stick.binds = B;
-        rig.save();
-      }
+      lost = keepBinds(id, b);
     } else {
       lost = rig.bind(kind, id, b, at);
     }
@@ -851,6 +974,18 @@ export function openControls(root, {
     } else {
       tell(b ? 'Saved.' : 'Cleared.');
     }
+  };
+
+  /* A wheel's or a joystick's `id`, on `b` now. What lost it, or null. */
+  const keepBinds = (id, b) => {
+    const q = putOn(binds(), id, b, kind);
+    if (kind === 'wheel') {
+      wheel.save({ binds: q.binds });
+    } else {
+      rig.cfg.stick.binds = q.binds;
+      rig.save();
+    }
+    return q.lost;
   };
 
   const stopWait = () => {
@@ -895,7 +1030,9 @@ export function openControls(root, {
     padRow();
     if (!keyed) {
       const steer = a.id === 'steer';
-      const not = kind === 'wheel' ? [binds().steer, ...((wheel && wheel.cfg.twins) || [])] : (steer ? [] : [kind === 'pad' ? null : binds().steer]);
+      const p = rig.padNow();
+      const turns = kind === 'pad' ? { ...rig.padBinds('steer')[0], dev: p && p.id } : binds().steer;
+      const not = kind === 'wheel' ? [turns, ...((wheel && wheel.cfg.twins) || [])] : (steer ? [] : [turns]);
       const L = new Learn({ press: !a.axis, not });
       let ms = 0;
       tick = (dt) => {
@@ -970,7 +1107,7 @@ export function openControls(root, {
 
   /* --------------------------------------------------- trimmed by hand */
 
-  const slide = (to, name, lo, hi, step, get, put, show, small = '') => {
+  const slide = (to, name, lo, hi, step, get, put, show, small = '', id = '') => {
     const d = el('div', 'ct-set');
     const r = el('input');
     r.type = 'range';
@@ -981,8 +1118,17 @@ export function openControls(root, {
     r.setAttribute('aria-label', name);
     const n = el('em', '', show(get()));
     r.addEventListener('input', () => {
+      if (aside) {
+        /* shown for as long as it is being moved, and a moment after */
+        moving = id;
+        movedAt = performance.now();
+        stand();
+      }
       put(Number(r.value));
       n.textContent = tr(show(get()));
+      if (onSlide) {
+        onSlide();
+      }
       if (kind === 'wheel' && wheel) {
         wheel.save();
       }
@@ -1188,11 +1334,12 @@ export function openControls(root, {
         const f = el('div', 'ct-found');
         for (const s of mine) {
           const b = button('', () => {
-            pad.id = s.pad.id;
+            pad.id = s.id;
             rig.save();
             redraw();
           });
-          b.append(el('b', '', plainName(s.id)), el('span', '', rig.padNow() === s.pad ? 'In use' : 'Use this one'));
+          const two = /#(\d+)$/.exec(s.id);
+          b.append(el('b', '', `${plainName(s.id)}${two ? ` ${two[1]}` : ''}`), el('span', '', rig.padNow() === s.pad ? 'In use' : 'Use this one'));
           f.append(b);
         }
         page.append(f);
@@ -1277,15 +1424,23 @@ export function openControls(root, {
       }
     };
     for (const o of seatSlides(game === 'gt' ? 60 : 64)) {
-      slide(page, o.name, o.a, o.b, o.step, o.at, o.to, o.says, o.small);
+      slide(page, o.name, o.a, o.b, o.step, o.at, o.to, o.says, o.small, o.id);
     }
     if (seat && seat.glance !== undefined) {
       slide(page, 'Look into the slide', 0, 1, 0.05, () => seat.glance, (v) => {
         seat.glance = v;
         keep();
-      }, pc, 'How far the driver\u2019s head turns to where the car is going.');
+      }, pc, 'How far the driver\u2019s head turns to where the car is going.', 'glance');
     }
     const S = seatView();
+    const built = button('Back to as built', () => {
+      resetSeat();
+      if (seat && seat.glance !== undefined) {
+        seat.glance = GLANCE;
+        keep();
+      }
+      redraw();
+    });
     const flip = (k, on, off) => button(S[k] ? off : on, () => {
       setSeat({ [k]: !S[k] });
       redraw();
@@ -1293,11 +1448,12 @@ export function openControls(root, {
     page.append(acts(
       flip('wheel', 'Show the wheel on the screen', 'Hide the wheel on the screen'),
       flip('dash', 'Show the dash and pillars', 'Hide the dash and pillars'),
-      ...(seatSet() ? [button('Back to as built', () => {
-        resetSeat();
-        redraw();
-      })] : []),
+      built,
     ));
+    onSlide = () => {
+      built.disabled = !(seatSet() || (seat && seat.glance !== undefined && seat.glance !== GLANCE));
+    };
+    onSlide();
   }
 
   /* ---------------------------------------------------------- finding one */
@@ -1399,6 +1555,7 @@ export function openControls(root, {
     flow = true;
     page = el('div', 'ct-page');
     side.replaceChildren(page);
+    stand();
     page.append(el('small', '', kick), el('div', 'ct-big', title), ...what.filter(Boolean));
     drawLive();
     const g = page.querySelector('.is-go');
@@ -1456,6 +1613,10 @@ export function openControls(root, {
     onOk = next;
     const rim = live.querySelector('.ct-rim');
     tick = () => {
+      if (gone()) {
+        said.textContent = tr(OUT);
+        return;
+      }
       const b = L.look(wheel.sources());
       if (b) {
         said.textContent = tr(`Set to ${L.range() || '?'}\u00b0 from end to end`);
@@ -1465,6 +1626,9 @@ export function openControls(root, {
       }
     };
   }
+
+  /* Pulled out in the middle of it. */
+  const gone = () => kind === 'wheel' && Boolean(wheel.cfg.dev) && wheel.canPush && !wheel.device;
 
   /* -------------------------------------------------- the rest, by pressing */
 
@@ -1478,25 +1642,15 @@ export function openControls(root, {
     const q = list[i];
     const steps = el('div', 'ct-steps');
     list.forEach((x, k) => steps.append(el('i', k < i ? 'is-in' : (k === i ? 'is-at' : ''))));
-    const B = binds();
-    const later = new Set(list.slice(i).map((x) => x.k));
-    const not = Object.entries(B).filter(([k]) => !later.has(k)).map(([, b]) => b).concat((kind === 'wheel' && wheel.cfg.twins) || []);
-    const L = new Learn({ press: q.press, not });
+    /* the wheel itself, and the same wheel told of twice, are never the
+     * answer; what was shown a moment ago is one, and a wrong one */
+    const not = (kind === 'wheel' ? [binds().steer, ...(wheel.cfg.twins || [])] : (q.turn ? [] : [binds().steer])).filter(Boolean);
+    const shown = list.slice(0, i).filter((x) => x.k !== 'steer');
+    const listenTo = () => new Learn({ press: q.press, not });
+    let L = listenTo();
     const said = el('p', 'ct-do ct-said', q.say);
-    const put = (b) => {
-      const n = { ...binds() };
-      if (b) {
-        n[q.k] = b;
-      } else {
-        delete n[q.k];
-      }
-      if (kind === 'wheel') {
-        wheel.save({ binds: n });
-      } else {
-        rig.cfg.stick.binds = n;
-        rig.save();
-      }
-    };
+    const put = (b) => keepBinds(q.k, b);
+    let away = false;
     step(
       (kind === 'wheel' ? wheel.name : rig.cfg.stick.name) || 'Steering wheel',
       q.name,
@@ -1508,17 +1662,28 @@ export function openControls(root, {
           learn(list, i + 1, then);
         }),
         i ? button('The one before', () => learn(list, i - 1, then)) : null,
-        button('Stop', () => {
-          tick = null;
-          draw();
-        }),
+        button('Stop', () => go(kind)),
       ),
     );
     tick = (dt) => {
+      if (gone() !== away) {
+        away = !away;
+        said.classList.toggle('is-no', away);
+        said.textContent = tr(away ? OUT : q.say);
+      }
       const b = L.look(kind === 'wheel' ? wheel.sources() : pads(), dt);
       if (!b || (q.turn && (b.axis === undefined || b.hat !== undefined))) {
         return;
       }
+      const had = shown.find((x) => binds()[x.k] && sameOne(binds()[x.k], b));
+      if (had) {
+        /* the same one again */
+        said.classList.add('is-no');
+        said.textContent = `${tr(had.name)}: ${tr('that is what this one does already. Try another.')}`;
+        L = listenTo();
+        return;
+      }
+      said.classList.remove('is-no');
       tick = () => {};
       if (q.turn) {
         const mid = Math.abs(b.from) < 0.05 ? 0 : b.from;
@@ -1633,19 +1798,20 @@ export function openControls(root, {
     mark.focus({ preventScroll: true });
     mark.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  function padRow() {
-    closePadRow(box);
-    if (wait) {
-      return;
-    }
-    openPadKeys(box, (code) => {
+  const menuKey = (code) => {
       const d = {
         ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
       }[code];
       if (d) {
-        if (mark && mark.type === 'range' && d[0]) {
+        if (mark && mark.isConnected && d[0] && mark.type === 'range') {
           mark.value = Number(mark.value) + d[0] * Number(mark.step) * 2;
           mark.dispatchEvent(new Event('input'));
+          return;
+        }
+        if (mark && mark.isConnected && d[0] && mark.tagName === 'SELECT') {
+          /* a list cannot be opened from a pad: it is turned over in place */
+          mark.selectedIndex = clamp(mark.selectedIndex + d[0], 0, mark.options.length - 1);
+          mark.dispatchEvent(new Event('change'));
           return;
         }
         walk(...d);
@@ -1656,8 +1822,50 @@ export function openControls(root, {
       } else if (code === 'Enter' && onOk) {
         onOk();
       }
-    }, false);
+  };
+  function padRow() {
+    closePadRow(box);
+    if (!wait) {
+      openPadKeys(box, menuKey, false);
+    }
   }
+
+  /* A rim's own menu buttons and a joystick's, once they are known, and B on a
+   * pad with nothing marked: held, since pressed it is only being tried. */
+  let rim = null;
+  let holdB = 0;
+  const others = (hits, dt) => {
+    const L = hits.filter((h) => MENU[h]);
+    const M = wheel && wheel.ready && wheel.out.on ? wheel.out.menu : null;
+    if (M) {
+      for (const k of Object.keys(MENU)) {
+        if (rim && M[k] && !rim[k]) {
+          L.push(k);
+        }
+      }
+      rim = Object.assign(rim || {}, M);
+    } else {
+      rim = null;
+    }
+    const p = !mark && !wait && !tick ? standardPad() : null;
+    holdB = p && p.buttons[1].pressed ? holdB + dt : 0;
+    if (holdB > 700) {
+      close();
+      return;
+    }
+    if (!wait && !(flow && tick && !onOk)) {
+      for (const h of L) {
+        if (!closed) {
+          /* no hand on a rim is trying its way back to see what it does */
+          if (h === 'mBack') {
+            close();
+          } else {
+            menuKey(MENU[h]);
+          }
+        }
+      }
+    }
+  };
 
   function keys(e) {
     if (closed) {
@@ -1743,6 +1951,7 @@ export function openControls(root, {
       return;
     }
     closed = true;
+    stand();
     cancelAnimationFrame(raf);
     closePadRow(box);
     window.removeEventListener('keydown', keys, true);
@@ -1764,7 +1973,7 @@ export function openControls(root, {
   const poses = new Map();
   const found = () => {
     const L = pads();
-    const now = L.map((s) => s.id).join('|') + Boolean(wheel && wheel.device) + (wheel ? wheel.more.length : 0);
+    const now = L.map((s) => s.id).join('|') + Boolean(wheel && wheel.device) + (wheel ? wheel.more.length + Math.min(1, wheel.S.buttons.length) : 0);
     const other = now !== had;
     had = now;
     let moved = '';
@@ -1790,12 +1999,18 @@ export function openControls(root, {
     }
   };
 
+  let wide = 0;
   const frame = (t) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(100, t - was);
     was = t;
     if (wheel) {
       wheel.read();
+    }
+    rig.read(kind === 'keys' || kind === 'mouse' ? down : null);
+    others(rig.takeHits(), dt);
+    if (closed) {
+      return;
     }
     if (paint) {
       paint();
@@ -1811,16 +2026,25 @@ export function openControls(root, {
     }
     found();
     drawTiles();
+    guide();
+    if (aside && moving && t - movedAt > 2200) {
+      moving = '';
+      wide = 0;
+    }
+    if (aside && wide !== window.innerWidth + window.innerHeight * 1e4) {
+      wide = window.innerWidth + window.innerHeight * 1e4;
+      stand();
+    }
   };
 
   padRow();
   raf = requestAnimationFrame(frame);
   /* a wheel by its maker's number is a wheel to set up, for somebody who has
    * not said otherwise */
-  if (!chosen && !(wheel && wheel.ready) && rigPads().length) {
+  if (!chosen && first !== 'view' && !(wheel && wheel.ready) && rigPads().length) {
     kind = 'wheel';
   }
-  go(kind);
+  go(kind, first);
   if (!chosen && there(kind)) {
     tell('');
   }

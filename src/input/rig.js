@@ -38,6 +38,8 @@
  * touched is still the one the game would give it.
  */
 
+import { tr } from '../i18n/i18n.js';
+
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
 
 export const KEPT_RIG = 'fpv.drive.v1';
@@ -95,13 +97,13 @@ export const ACTIONS = [
     id: 'ghost', group: 'On the road', name: 'Ghost', code: 'KeyG', keys: ['KeyG'],
   },
   {
-    id: 'wide', group: 'On the road', name: 'See more from the seat', code: 'Equal', keys: ['Equal', 'NumpadAdd'], only: 'gt',
+    id: 'wide', group: 'On the road', name: 'See more from the seat', code: 'Equal', keys: ['Equal', 'NumpadAdd'],
   },
   {
-    id: 'near', group: 'On the road', name: 'See less from the seat', code: 'Minus', keys: ['Minus', 'NumpadSubtract'], only: 'gt',
+    id: 'near', group: 'On the road', name: 'See less from the seat', code: 'Minus', keys: ['Minus', 'NumpadSubtract'],
   },
   {
-    id: 'pause', group: 'On the road', name: 'Pause', for: ['wheel', 'stick'], usual: { button: 6 },
+    id: 'pause', group: 'On the road', name: 'Pause', for: ['wheel', 'pad', 'stick'], pad: [{ button: 9 }], usual: { button: 6 },
   },
   ...['1', '2', '3', '4', '5', '6', '7', 'r'].map((g) => ({
     id: `g${g}`, group: 'Gear lever', name: g === 'r' ? 'Reverse' : `Gear ${g}`, for: ['wheel'],
@@ -120,21 +122,77 @@ export function actionsFor(kind, game) {
 
 export const nameOf = (a, game) => (a.names && a.names[game]) || a.name;
 
+/* Two things that are never both asked for may be on one button: one of them
+ * is the other game's, or one is only for the pages and the other only for the
+ * road. */
+const PAGES = 'In the menus';
+const meet = (a, b, kind) => (a.group === PAGES) === (b.group === PAGES)
+  && ['drift', 'gt'].some((g) => [a, b].every((x) => !x.only || x.only === g || (x.wheel && kind === 'wheel')));
+/* The same button, or the same half of the same axis. */
+export const sameOne = (p, q) => (typeof p === 'string' || typeof q === 'string' ? p === q
+  : p.dev === q.dev && p.button === q.button && p.axis === q.axis && p.hat === q.hat && Math.sign(p.to - p.from || 0) === Math.sign(q.to - q.from || 0));
+
+/* One button, one job, for a wheel's or a joystick's `B`: `b` is on `id` now,
+ * null for nothing. Answers the new ones, and what lost it. */
+export function putOn(B, id, b, kind = 'wheel') {
+  const binds = { ...B };
+  const me = BY.get(id);
+  let lost = null;
+  if (!b) {
+    delete binds[id];
+    return { binds, lost };
+  }
+  for (const a of ACTIONS) {
+    if (a !== me && binds[a.id] && meet(a, me, kind) && sameOne(binds[a.id], b)) {
+      delete binds[a.id];
+      lost = a;
+    }
+  }
+  binds[id] = b;
+  return { binds, lost };
+}
+
 /* ------------------------------------------------- what is plugged in */
 
 const RADIO = /radiomaster|edgetx|opentx|jumper|frsky|taranis|betafpv|flysky|tbs|tango/i;
 
-/* The browser's pads, each by its name, two of the same told apart by their
- * order. Added to `L`. */
+/*
+ * The browser's pads, each by its name, and two of the same by a number after
+ * it. The number stays with the one it was given to for as long as that is
+ * plugged in, so pulling one of two button boxes out does not turn the other
+ * into it. Added to `L`.
+ */
+const PLACES = new WeakMap();
 export function padSources(nav, L = []) {
-  const pads = nav && nav.getGamepads ? nav.getGamepads() : [];
-  const seen = {};
-  for (const p of pads || []) {
+  const pads = nav && nav.getGamepads ? nav.getGamepads() : null;
+  if (!pads) {
+    return L;
+  }
+  let at = PLACES.get(nav);
+  if (!at) {
+    at = [];
+    PLACES.set(nav, at);
+  }
+  for (let i = 0; i < Math.max(at.length, pads.length); i += 1) {
+    const p = pads[i];
+    if (at[i] && !(p && p.connected !== false && p.id === at[i].name)) {
+      at[i] = null;
+    }
+  }
+  for (let i = 0; i < pads.length; i += 1) {
+    const p = pads[i];
     if (p && p.connected !== false) {
-      const n = (seen[p.id] || 0) + 1;
-      seen[p.id] = n;
+      if (!at[i]) {
+        let n = 1;
+        while (at.some((q) => q && q.name === p.id && q.n === n)) {
+          n += 1;
+        }
+        at[i] = {
+          name: p.id, n, id: n > 1 ? `${p.id}#${n}` : p.id, told: [],
+        };
+      }
       L.push({
-        id: n > 1 ? `${p.id}#${n}` : p.id, axes: p.axes, buttons: p.buttons, pad: p,
+        id: at[i].id, axes: p.axes, buttons: p.buttons, pad: p, told: at[i].told,
       });
     }
   }
@@ -157,6 +215,16 @@ export function valueOf(b, L) {
       }
       const v = s.axes[b.axis];
       if (v === undefined) {
+        return 0;
+      }
+      /* a browser says a nought for a pedal that has not been touched since it
+       * was plugged in, which on one that rests at an end of its axis is half
+       * way down: it is up until it has said anything else */
+      if (v !== 0) {
+        if (s.told) {
+          s.told[b.axis] = true;
+        }
+      } else if (s.told && !s.told[b.axis]) {
         return 0;
       }
       if (b.hat !== undefined) {
@@ -256,10 +324,60 @@ export const FRESH_RIG = {
   },
 };
 
+/* What was kept, with anything in it that is not what it should be left out:
+ * an older version's, another program's, or half of one. */
+const LIMIT = {
+  speed: [0.3, 2], reach: [0.2, 1], curve: [0, 0.95], dead: [0, 0.5], slack: [0, 0.5], shake: [0, 2],
+};
+const isOne = (b) => Boolean(b && typeof b === 'object' && (Number.isInteger(b.button) || Number.isInteger(b.axis)));
+
+/* A wheel's or a joystick's binds, only those that can be read. */
+export function cleanBinds(B) {
+  const out = {};
+  for (const [k, b] of Object.entries(B && typeof B === 'object' && !Array.isArray(B) ? B : {})) {
+    const pedal = k === 'steer' || !isOne(b) || b.axis === undefined || b.hat !== undefined || (Number.isFinite(b.from) && Number.isFinite(b.to) && b.from !== b.to);
+    if (BY.has(k) && isOne(b) && pedal && (k !== 'steer' || b.axis !== undefined)) {
+      out[k] = { ...b };
+    }
+  }
+  return out;
+}
+
+function cleanRig(k) {
+  const from = k && typeof k === 'object' ? k : {};
+  const c = {
+    use: KINDS.some((q) => q.id === from.use) ? from.use : '',
+    only: from.only === true,
+  };
+  for (const n of ['keys', 'mouse', 'pad', 'stick']) {
+    const was = from[n] && typeof from[n] === 'object' ? from[n] : {};
+    c[n] = { ...FRESH_RIG[n] };
+    for (const [f, usual] of Object.entries(FRESH_RIG[n])) {
+      if (typeof usual === 'number' && Number.isFinite(was[f])) {
+        c[n][f] = clamp(was[f], ...LIMIT[f]);
+      } else if (typeof usual === 'string' && typeof was[f] === 'string') {
+        c[n][f] = was[f];
+      }
+    }
+    if (n === 'stick') {
+      const B = was.binds ? cleanBinds(was.binds) : null;
+      c.stick.binds = B && B.steer ? B : null;
+      continue;
+    }
+    c[n].binds = {};
+    for (const [id, L] of Object.entries(was.binds && typeof was.binds === 'object' ? was.binds : {})) {
+      if (BY.has(id) && Array.isArray(L)) {
+        c[n].binds[id] = L.filter((b) => (n === 'pad' ? isOne(b) : typeof b === 'string' && b));
+      }
+    }
+  }
+  return c;
+}
+
 const asks = () => ({
   on: false, moved: false, x: 0, gas: 0, brake: 0, hand: 0, clutch: 0, up: false, down: false, back: false,
 });
-const MOUSE = /^(Mouse\d|Wheel(Up|Down))$/;
+const ROLLS = ['WheelUp', 'WheelDown'];
 
 export class Rig {
   constructor(store = null, env = {}) {
@@ -267,15 +385,9 @@ export class Rig {
     this.nav = env.navigator || (typeof navigator === 'undefined' ? null : navigator);
     this.page = env.page || (typeof window === 'undefined' ? null : window);
     this.now = env.now || (() => performance.now());
-    const k = (store && store.get()) || {};
-    const c = {};
-    for (const [n, v] of Object.entries(FRESH_RIG)) {
-      c[n] = v && typeof v === 'object' ? { ...v, ...(k[n] && typeof k[n] === 'object' ? k[n] : null) } : (typeof k[n] === typeof v ? k[n] : v);
-    }
-    for (const n of ['keys', 'mouse', 'pad']) {
-      c[n].binds = { ...c[n].binds };
-    }
-    this.cfg = c;
+    this.cfg = cleanRig(store && store.get());
+    /* what each action is on, made when it is asked for after a change */
+    this.lists = {};
     this.kind = 'drift';
     this.keys = asks();
     this.pad = asks();
@@ -301,11 +413,13 @@ export class Rig {
     if (g !== this.kind) {
       this.kind = g;
       this.table = null;
+      this.lists = {};
     }
   }
 
   save() {
     this.table = null;
+    this.lists = {};
     if (this.store) {
       this.store.set(this.cfg);
     }
@@ -320,23 +434,26 @@ export class Rig {
 
   /* ---------------------------------------------- which button is it */
 
+  /* Everything an action is on. What the driver put somewhere is there and
+   * nowhere else: what it came with in this game steps aside for it. */
+  on(kind, id) {
+    const L = this.lists[kind] || (this.lists[kind] = {});
+    if (!L[id]) {
+      const put = this.cfg[kind].binds;
+      const a = BY.get(id);
+      const usual = kind === 'pad' ? (this.kind === 'gt' && a.padGt) || a.pad : (kind === 'mouse' && a.mouse) || a[this.kind] || a.keys;
+      L[id] = put[id] || (usual || []).filter((q) => !Object.keys(put).some((o) => o !== id && meet(BY.get(o), a, kind) && put[o].some((p) => sameOne(p, q))));
+    }
+    return L[id];
+  }
+
   /* The keys, or the mouse and the keys, an action is on. */
   codes(id, kind = this.cfg.use === 'mouse' ? 'mouse' : 'keys') {
-    const own = this.cfg[kind].binds[id];
-    if (own) {
-      return own;
-    }
-    const a = BY.get(id);
-    return (kind === 'mouse' && a.mouse) || a[this.kind] || a.keys || [];
+    return this.on(kind, id);
   }
 
   padBinds(id) {
-    const own = this.cfg.pad.binds[id];
-    if (own) {
-      return own;
-    }
-    const a = BY.get(id);
-    return (this.kind === 'gt' && a.padGt) || a.pad || [];
+    return this.on('pad', id);
   }
 
   /* What is on each key, made when it is first asked for after a change. */
@@ -361,7 +478,7 @@ export class Rig {
         }
       }
       /* a key moved off a thing no longer does it */
-      for (const a of ACTIONS) {
+      for (const a of mine) {
         for (const k of [a.code, ...(a[this.kind] || a.keys || [])]) {
           if (k && !taken.has(k)) {
             canon.set(k, '');
@@ -407,24 +524,40 @@ export class Rig {
     return bindName(B && B[id]);
   }
 
+  /* A line that says what these are on: 'Y: Camera, View: Start again', in the
+   * words printed on what is in the hands, wherever they have been put. What
+   * is on nothing is left out. */
+  hints(kind, ...ids) {
+    return ids.map((id) => {
+      const a = BY.get(id);
+      const mine = !a.only || a.only === this.kind || (a.wheel && kind === 'wheel');
+      const [w] = mine ? this.words(id, kind, { or: '|' }).split('|') : [''];
+      return w ? `${tr(w)}: ${tr(nameOf(a, this.kind))}` : '';
+    }).filter(Boolean).join(', ');
+  }
+
   /* `at` which of the two an action may have. Whatever else was on it loses
    * it, and is answered. */
   bind(kind, id, b, at = 0) {
-    const keyed = kind === 'keys' || kind === 'mouse';
-    const list = (x) => (keyed ? this.codes(x, kind) : this.padBinds(x));
-    const same = (p, q) => (keyed ? p === q : p.button === q.button && p.axis === q.axis && p.hat === q.hat && Math.sign(p.to - p.from || 0) === Math.sign(q.to - q.from || 0));
+    const put = this.cfg[kind].binds;
+    const now = this.on(kind, id).filter((q, i) => i !== at && !(b && sameOne(q, b)));
     let lost = null;
-    for (const a of actionsFor(kind, this.kind)) {
-      if (a.id !== id && b && list(a.id).some((q) => same(q, b))) {
-        this.cfg[kind].binds[a.id] = list(a.id).filter((q) => !same(q, b));
-        lost = a;
-      }
-    }
-    const now = list(id).filter((q, i) => i !== at && !(b && same(q, b)));
     if (b) {
+      for (const a of ACTIONS) {
+        if (a.id === id || !meet(a, BY.get(id), kind) || (a.for && !a.for.includes(kind)) || !this.on(kind, a.id).some((q) => sameOne(q, b))) {
+          continue;
+        }
+        if (put[a.id]) {
+          put[a.id] = put[a.id].filter((q) => !sameOne(q, b));
+        }
+        /* the other game's, if it is not on this page */
+        if (!lost || !a.only || a.only === this.kind) {
+          lost = a;
+        }
+      }
       now.splice(Math.min(at, now.length), 0, b);
     }
-    this.cfg[kind].binds[id] = now;
+    put[id] = now;
     this.save();
     return lost;
   }
@@ -437,14 +570,22 @@ export class Rig {
     if (!all) {
       return null;
     }
+    const want = this.cfg.pad.id;
     let first = null;
+    let n = 0;
     for (const p of all) {
       if (p && p.connected && p.mapping === 'standard' && p.buttons.length >= 12 && !RADIO.test(p.id)) {
-        if (!this.cfg.pad.id || p.id === this.cfg.pad.id) {
+        if (!want || p.id === want) {
           return p;
         }
         first = first || p;
+        n += 1;
       }
+    }
+    /* two of the same: the one of the two that was picked */
+    if (n > 1 && /#\d+$/.test(want)) {
+      const s = padSources(this.nav).find((q) => q.id === want);
+      return s ? s.pad : first;
     }
     return first;
   }
@@ -502,7 +643,7 @@ export class Rig {
       o[id] = this.value(this.padBinds(id), L) > 0.5;
       any = any || o[id];
     }
-    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near']) {
+    for (const id of ['up', 'down', 'view', 'restart', 'help', 'steady', 'ghost', 'wide', 'near', 'pause']) {
       const on = this.value(this.padBinds(id), L) > 0.5;
       if (id === 'view') {
         o.view = on;
@@ -564,6 +705,14 @@ export class Rig {
       }
       return false;
     };
+    if (mouse) {
+      /* a turn of the mouse's wheel is a press and not a hold */
+      for (const k of ROLLS) {
+        if (M.has(k) && this.now() > this.wheelEnds) {
+          M.delete(k);
+        }
+      }
+    }
     const l = has('left');
     const r = has('right');
     o.on = true;
@@ -577,14 +726,6 @@ export class Rig {
     o.back = has('back');
     o.moved = l || r || o.gas > 0 || o.brake > 0 || o.hand > 0 || o.clutch > 0;
     o.turns = l || r;
-    if (mouse) {
-      /* a turn of the mouse's wheel is a press and not a hold */
-      for (const k of ['WheelUp', 'WheelDown']) {
-        if (M.has(k) && this.now() > this.wheelEnds) {
-          M.delete(k);
-        }
-      }
-    }
   }
 
   /* Once a frame. `K` the keys that are down, or null. */
@@ -756,11 +897,21 @@ export const MENU = {
 export function menuPress(W, was, rows) {
   const M = W.menu;
   let k = '';
+  /* what is down already when a page is first looked at was pressed on
+   * whatever was there before it */
+  const first = !was.seen;
+  was.seen = true;
   for (const id of Object.keys(MENU)) {
-    if (M[id] && !was[id]) {
+    if (M[id] && !was[id] && !first) {
       k = MENU[id];
     }
     was[id] = M[id];
+  }
+  if (first) {
+    was.up = W.up;
+    was.down = W.down;
+    was.restart = M.restart;
+    return '';
   }
   if (!k && ((W.up && !was.up) || (M.restart && !was.restart))) {
     k = 'Enter';
@@ -771,6 +922,27 @@ export function menuPress(W, was, rows) {
   was.down = W.down;
   was.restart = M.restart;
   return k;
+}
+
+/* What was pressed on a rim, a joystick or a pad while the shell's pause is up,
+ * as the keys that walk it: the button that paused goes on again. `W` what
+ * the wheel says or null, `was` as in menuPress, fresh for each pause. The
+ * shell reads a pad's own way about it, so only the pause is its here. */
+export function pausePress(rig, W, was) {
+  rig.read(null);
+  const out = rig.takeHits().map((h) => (h === 'pause' ? 'Escape' : MENU[h])).filter(Boolean);
+  if (W && W.on) {
+    const seen = was.seen;
+    const k = menuPress(W, was, true);
+    if (k) {
+      out.push(k);
+    }
+    if (W.menu.pause && !was.pause && seen) {
+      out.push('Escape');
+    }
+    was.pause = W.menu.pause;
+  }
+  return out;
 }
 
 export const KINDS = [

@@ -70,7 +70,7 @@
  *   w.close()
  */
 
-import { padSources, valueOf } from './rig.js';
+import { cleanBinds, padSources, valueOf } from './rig.js';
 
 const DEG = 180 / Math.PI;
 const clamp = (x, a, b) => (x < a ? a : (x > b ? b : x));
@@ -302,6 +302,12 @@ class Simagic {
 class Logitech {
   constructor(d) {
     this.d = d;
+    /* the five pairs of lamps over the rim, on those that have them */
+    this.lamps = [0xc24f, 0xc29b, 0xc267].includes(d.productId);
+  }
+
+  lights(n) {
+    return this.out(0xf8, 0x12, (1 << n) - 1);
   }
 
   out(...b) {
@@ -326,6 +332,9 @@ class Logitech {
   }
 
   async stop() {
+    if (this.lamps) {
+      await this.lights(0);
+    }
     await this.out(0x13);
   }
 }
@@ -508,6 +517,8 @@ export const FRESH = {
  * names of src/input/rig.js. */
 export const PRESSES = ['restart', 'view', 'back', 'help', 'steady', 'ghost', 'wide', 'near', 'pause', 'mUp', 'mDown', 'mLeft', 'mRight', 'mOk', 'mBack'];
 
+const LEVER = ['gr', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'];
+
 const SEND_MS = 2;
 const OIL_MOST = 2.5;
 const FADE_MS = 700;
@@ -540,14 +551,34 @@ function settle(S, t) {
 
 const keyOf = (d) => `hid:${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
 
+/* What was kept, with anything in it that is not what it should be as it
+ * came: an older version's, or half of one. */
+const LIMIT = {
+  range: [90, 2880], peak: [0, 60], strength: [0, 2], brakeCurve: [1, 4], damp: [0, 1], lock: [0, 1440],
+};
+function cleanWheel(k) {
+  const from = k && typeof k === 'object' ? k : {};
+  const c = { ...FRESH, more: [], binds: cleanBinds(from.binds) };
+  for (const [f, [lo, hi]] of Object.entries(LIMIT)) {
+    if (Number.isFinite(from[f])) {
+      c[f] = clamp(from[f], lo, hi);
+    }
+  }
+  c.flip = from.flip === -1 ? -1 : 1;
+  c.more = Array.isArray(from.more) ? from.more.filter((x) => typeof x === 'string') : [];
+  c.twins = Array.isArray(from.twins) ? from.twins.filter((x) => x && typeof x === 'object') : [];
+  c.dev = typeof from.dev === 'string' ? from.dev : '';
+  c.name = typeof from.name === 'string' ? from.name : '';
+  return c;
+}
+
 export class Wheel {
   constructor(store, env = {}) {
     this.store = store;
     this.nav = env.navigator || (typeof navigator === 'undefined' ? {} : navigator);
     this.now = env.now || (() => performance.now());
     this.page = env.page || (typeof window === 'undefined' ? null : window);
-    const kept = (store && store.get()) || {};
-    this.cfg = { ...FRESH, ...kept, binds: { ...(kept.binds || {}) } };
+    this.cfg = cleanWheel(store && store.get());
     this.device = null;
     this.speak = null;
     this.S = fresh();
@@ -710,8 +741,14 @@ export class Wheel {
       this.why = 'busy';
       return false;
     }
+    /* two of the same are told apart by a number, the first there is free */
+    const base = keyOf(d);
+    let key = base;
+    for (let n = 2; this.more.some((m) => m.key === key); n += 1) {
+      key = `${base}#${n}`;
+    }
     const m = {
-      d, key: keyOf(d), name: d.productName || '', map, S: fresh(),
+      d, key, base, name: d.productName || '', map, S: fresh(),
     };
     m.report = (e) => {
       const at = map.get(e.reportId);
@@ -721,8 +758,8 @@ export class Wheel {
     };
     d.addEventListener('inputreport', m.report);
     this.more.push(m);
-    if (!this.cfg.more.includes(m.key)) {
-      this.cfg.more = [...this.cfg.more, m.key];
+    if (!this.cfg.more.includes(base)) {
+      this.cfg.more = [...this.cfg.more, base];
       this.save();
     }
     return true;
@@ -730,7 +767,10 @@ export class Wheel {
 
   /* No longer read: its binds stay, for when it is back. */
   forget(key) {
-    this.cfg.more = this.cfg.more.filter((k) => k !== key);
+    const [base] = key.split('#');
+    if (!this.more.some((m) => m.base === base && m.key !== key)) {
+      this.cfg.more = this.cfg.more.filter((k) => k !== base);
+    }
     this.more = this.more.filter((m) => {
       if (m.key !== key) {
         return true;
@@ -884,15 +924,15 @@ export class Wheel {
     o.up = press('up');
     o.down = press('down');
     o.gear = null;
-    if (B.g1) {
-      o.gear = 0;
-      for (let g = 1; g <= 7; g += 1) {
-        if (B[`g${g}`] && press(`g${g}`)) {
-          o.gear = g;
+    for (let g = 0; g <= 7; g += 1) {
+      const b = B[LEVER[g]];
+      /* a lever that has been pulled out is not in neutral: there is none */
+      if (b && L.some((s) => s.id === b.dev)) {
+        if (press(LEVER[g])) {
+          o.gear = g || -1;
+        } else if (o.gear === null) {
+          o.gear = 0;
         }
-      }
-      if (B.gr && press('gr')) {
-        o.gear = -1;
       }
     }
     for (const k of PRESSES) {
@@ -948,6 +988,24 @@ export class Wheel {
       return;
     }
     this.drive();
+  }
+
+  /* The rev lamps on a rim that has them and says how: `share` of the way to
+   * the red. Sent when one more or one less is lit, and never in the way of
+   * the force. */
+  lights(share) {
+    const s = this.speak;
+    if (!s || !s.lamps || !this.live || this.busy) {
+      return;
+    }
+    const n = clamp(Math.ceil((share - 0.6) / 0.075), 0, 5);
+    if (n !== this.lit) {
+      this.lit = n;
+      this.busy = true;
+      s.lights(n).then(() => {
+        this.busy = false;
+      }, () => this.lost());
+    }
   }
 
   /* The torque for where the rim is now. */
@@ -1048,6 +1106,7 @@ export class Wheel {
       });
     }
     this.live = false;
+    this.lit = 0;
     return this.line;
   }
 

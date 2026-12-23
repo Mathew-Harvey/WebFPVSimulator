@@ -144,6 +144,11 @@ export const CIRCUITS = {
     id: 'gteifel', name: 'Eifelwald', sky: 'gteifel', real: () => import('./real/eifel.js'), room: 1.2, laps: 1, seat: 'forest', stand: 1520,
     walls: 'steel', pair: 4,
     woods: { share: 0.8, tall: [15, 25], apart: 8.4, kinds: [['sugi', 0.66], ['round', 1]] },
+    /* where the survey has the concrete, and 8 m more at both ends for the
+     * lean to come and go in, which is what the paint leaves bare. The lean
+     * is between the trough's own and the tar's outside of it, since the road
+     * has one lean from edge to edge here */
+    cork: [{ a: 14903.5, b: 15070.5, bank: 0.27, name: 'The Carousel' }, { a: 19863, b: 19933.5, bank: 0.22, name: 'Little Carousel' }],
     words: { ring: 'EIFELWALD', short: 'EIFEL', straight: 'FOREST STRAIGHT', one: 'KEEP LEFT', two: 'THE LONG LAP' },
     lens: { eye: [-96, 22, 262], at: [40, 8, 226] },
   },

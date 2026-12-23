@@ -24,6 +24,9 @@ knows about where it put things.
   wall     how far the walls are from where they were found, metres
   map      how far the road's middle is from OpenStreetMap's line, which
            nobody here drew: a check on the measuring itself
+  kerbs    of the metres where the survey or the ring has a kerb, how many the
+           other has none at, in hundredths (its ends run out over a step of
+           the ring, so those are not asked), and how far its width is off
   length   the lap as laid against the circuit's own figure, in hundredths
 
 Pictures: the road's edges (cyan), its walls (magenta) and its kerbs (yellow)
@@ -202,10 +205,27 @@ def truth(sources, name, g, pictures):
         e = nearest(q, line, near, 40)[0]
         walls.append(e[R['open'][side] == 0])
     walls = np.r_[walls[0], walls[1]]
+    # the kerbs, by how far round they are
+    odd, had, wide = 0, 0, []
+    for side in (0, 1):
+        w = np.zeros(m)
+        ends = np.zeros(m, bool)
+        for r in S.get('kerb', []):
+            if r[0] == side and 'high' not in r[5:]:
+                q = np.arange(int(round(r[1])), int(round(r[2])) + 1) % m
+                w[q] = np.maximum(w[q], r[3])
+                for e in r[1:3]:
+                    ends[np.arange(int(e) - 5, int(e) + 6) % m] = True
+        a, b = w[near], R['kerb'][side]
+        ask = ~ends[near] & ((a > 0) | (b > 0.2))
+        had += ask.sum()
+        odd += (ask & ((a > 0) != (b > 0.2))).sum()
+        wide.append((a - b)[ask & (a > 0) & (b > 0.2)])
+    kerbs = [100 * odd / max(1, had), *share(np.concatenate(wide), 95)]
     mapped = nearest(lay(P), L.P, near, 14)[0]
     long = R['length'] / LAPS[name] - 1
-    row = [name, R['length'], long * 100, *share(edge, 50, 95, 100), *share(high, 50, 95, 100), *share(lean * 100, 50, 95), *share(feet, 50, 95), *share(walls, 50, 95), *share(mapped, 50, 95)]
-    print(('{:<9}{:>8.0f} {:>+6.2f}' + ' {:>6.2f} {:>5.2f} {:>5.2f}' * 2 + ' {:>7.2f} {:>5.2f}' * 4).format(*row), flush=True)
+    row = [name, R['length'], long * 100, *share(edge, 50, 95, 100), *share(high, 50, 95, 100), *share(lean * 100, 50, 95), *share(feet, 50, 95), *share(walls, 50, 95), *share(mapped, 50, 95), *kerbs, len(R['corners'])]
+    print(('{:<9}{:>8.0f} {:>+6.2f}' + ' {:>6.2f} {:>5.2f} {:>5.2f}' * 2 + ' {:>7.2f} {:>5.2f}' * 5 + '{:>6}').format(*row), flush=True)
     bad = np.argsort(-np.maximum(edges[0], edges[1]))
     seen_at = []
     for j in bad:
@@ -276,8 +296,8 @@ def main():
     ap.add_argument('--pictures', help='a folder for the pictures')
     args = ap.parse_args()
     g = tool('gt-survey')
-    print('            lap m  of its    edges m            height m           camber /100   foot m        wall m        map m')
-    print('                  own, %    half   95%   all    half   95%   all     half   95%    half   95%    half   95%    half   95%')
+    print('            lap m  of its    edges m            height m           camber /100   foot m        wall m        map m    kerbs, %  95%  corners')
+    print('                  own, %    half   95%   all    half   95%   all     half   95%    half   95%    half   95%    half   95%     off    m')
     for name in LAPS:
         if (args.only and name not in args.only.split(',')) or not os.path.exists(os.path.join(ROOT, 'src', 'maps', 'gtring', 'real', f'{name}.js')):
             continue

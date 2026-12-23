@@ -138,17 +138,19 @@ NW = [f'nw{i}.osm' for i in range(1, 17)]
 # (the surveys are written against it: never change `lam` or `even`), whether
 # the heights are close enough together to show camber (`fine`), how hard a
 # hump may push a car that is flat out (`push`, m/s2: more on the two roads
-# that are known for it), and how far off a wall is where nobody has said; `marks` are what is seen from the road
-# and stands further off than the survey looks
+# that are known for it), how short a rise or a dip is kept (`soft`, metres:
+# less where the crests are what a place is known for), and how far off a wall
+# is where nobody has said; `marks` are what is seen from the road and stands
+# further off than the survey looks
 WANT = {
     'reiho': dict(says='the circuit under the sacred mountain', osm=['fuji.osm'], way='148622740', lat=35.37, even=8, start=4155, lead=300, lam=2, width=14, marks=dict(peak=(35.36056, 138.72778)), **GSI),
-    'ridge': dict(says='the circuit in the dry golden hills', osm=['laguna.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, **USGS),
+    'ridge': dict(says='the circuit in the dry golden hills', osm=['laguna.osm'], relation='21195763', lat=36.584, even=8, east=True, start=2522, lead=200, lam=2, width=12, soft=30, **USGS),
     'mount': dict(says='the road over the mountain', osm=['bathurst.osm'], relation='6942508', lat=-33.448, even=8, east=True, start=244, lead=300, lam=3, width=10, fine=False, wall=2.0, push=13, **NSW),
     'nuit': dict(says='the long lap through the pines', osm=['lm1.osm', 'lm2.osm', 'lm3.osm', 'lm4.osm'], relation='2126739', lat=47.93, even=8, start=1422, lead=400, lam=3, width=11, apart=40, grain=24, **IGN),
-    'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['spa1.osm', 'spa2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, **SPW),
+    'ardennes': dict(says='the circuit in the hills of the Ardennes', osm=['spa1.osm', 'spa2.osm'], relation='284560', lat=50.436, even=8, start=6699, lead=200, lam=2, width=11, soft=30, **SPW),
     'parco': dict(says='the fast circuit in the royal park', osm=['monza1.osm', 'monza2.osm'], relation='284565', lat=45.62, even=8, start=1929, lead=300, lam=2, width=11, fine=False, **LOMBARDY),
     'eifelgp': dict(says='the short modern circuit in the Eifel', osm=['ngp.osm'], relation='38567', lat=50.33, even=8, start=3729, lead=300, lam=2, width=11, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
-    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=15, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
+    'eifel': dict(says='the long road through the Eifel forest', osm=['nord.xml'], relation='38566', lat=50.35, even=8, start=20620, lead=600, lam=8, width=9, apart=45, grain=24, wall=1.6, push=20, soft=30, woods=NW, marks=dict(castle=(50.346741, 6.953517)), **RLP),
 }
 
 
@@ -424,11 +426,19 @@ def lay(sources, name, o, margin=420):
             i = np.arange(int(a), int(b) + 1)
             y[i % m] = p + (r - p) * (i - a) / (b - a)
     y = np.interp(of, np.arange(m), y)
-    y = eased(y, (46 if fine else 74) / STEP, 2)
+    y = eased(y, o.get('soft', 46 if fine else 74) / STEP, 2)
     # the laser takes a kerb of a side road or the lip of a culvert for the
     # road, and at eighty metres a second that is a ramp: where a car would be
     # pushed harder than anybody has said it is there, a longer easing
-    pace = np.minimum(78.0**2, 21 / np.maximum(np.interp(np.arange(n), np.arange(n), bend(line)), 1e-4))
+    pace = np.minimum(78.0**2, 21 / np.maximum(bend(line), 1e-4))
+    # and nobody is flat out where the road is straight for a car's length
+    # between two bends: as fast as the last let it leave and the next let
+    # it come
+    for _ in range(2):
+        for j in range(n):
+            pace[j] = min(pace[j], pace[j - 1] + 2 * 7 * STEP)
+        for j in range(n - 1, -1, -1):
+            pace[j] = min(pace[j], pace[(j + 1) % n] + 2 * 13 * STEP)
     for _ in range(5):
         push = np.abs(np.roll(y, -2) - 2 * y + np.roll(y, 2)) / (2 * STEP) ** 2 * pace
         bad = push > o.get('push', 9.4)
@@ -443,10 +453,12 @@ def lay(sources, name, o, margin=420):
         # shows through as camber. Half of it, and never much, and half what
         # a road builder lays a bend with
         lean = 0.05 * np.tanh(slope / 0.09)
+    # nothing is laid steeper than this but by somebody's word
+    lean = np.clip(lean, -0.16, 0.16)
     for a, b, v in S.get('bank', []):
         i = np.arange(int(a), int(b) + 1) % m
         lean[i] = v
-    lean = np.interp(of, np.arange(m), np.clip(lean, -0.13, 0.13))
+    lean = np.interp(of, np.arange(m), lean)
     lean = eased(lean, (40 if fine else 60) / STEP, 2)
     if not fine:
         dh = np.unwrap(np.arctan2(H[:, 1], H[:, 0]))

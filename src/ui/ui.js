@@ -18302,7 +18302,7 @@ export class Ui {
       const race = cars && this.fightPick.wheels === 'race';
       const [kick, title, line, tab] = !this.hostPick
         ? (cars
-          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick a map to race on' : 'Pick a map to drive on', 'Maps and tracks players made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
+          ? [race ? 'GT racing' : 'Sideways', race ? 'Pick a map to race on' : 'Pick a map to drive on', 'What players have made. Double click one, or choose it and press the yellow button.', race ? 'GT racing' : 'Sideways']
           : infected
           ? ['Infected', 'After school', 'Seat the bots, then fly.', 'Infected']
           : ball
